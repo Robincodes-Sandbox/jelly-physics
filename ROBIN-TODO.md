@@ -14,3 +14,9 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
    0.05, 0.1 and 0.2 m, stacked, with the bands; https://pixel-game-4.projects.localhost/ runs them live. Same
    geometry in pixels, so only tempo differs (smaller pixel, faster water). Judge the water's tempo; the sand is
    known WRONG (splashes like a liquid, no heap) and waits on the granular spike. Record in `docs/adr/0005-scale-spike.md`.
+6. **Rigid bodies: does the tumbling read right?** https://pixel-game-4.projects.localhost/report/restart/topple-strip.png
+   (0.5 s a frame) and https://pixel-game-4.projects.localhost/report/restart/topple.mp4: a tall rock block and a
+   brick column tip, an 8-brick stack pushed along its height falls as a curved chain, planks, stones and a brick
+   thrown at a rock step tumble and come to rest by 3 s. Live at https://pixel-game-4.projects.localhost/ (scene
+   "topple"; pick rock, wood or brick with "body" beside the palette and drag a rectangle; press a body to carry
+   and throw it). Fracture's look waits on your verdict: too bouncy, too floaty, too stiff?

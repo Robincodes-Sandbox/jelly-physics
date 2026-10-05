@@ -31,11 +31,13 @@ Playwright (`/Users/robin/Projects/node_modules`): 2000 particles at 10 to 12 ms
 GPU path takes ADR 0014 too (same band verdicts as its APIC, roughness and holes better at 5 cm).
 
 Rigid spike (step 4) under way, ADR 0017: rapier2d 0.35.3 (deterministic build), bodies as pixel masks with
-rectangle contact, `Body` and `Push` commands, scene 4 topple (not in the report). `tests/rigid.rs` passes:
-20-stack, 105-pyramid, tipping threshold, stack topples as one, bullet and plank, repeatability. Open: viewer body
-tool, native vs wasm hash with bodies, topple filmstrip for Robin, hinge and motor wheel, 2,000 sleeping bodies,
-then fracture (ADR to write: contact time from elastic transit) and body-matter coupling. rapier traps:
-`docs/learnings/rapier.md`.
+rectangle contact, `Body`, `Push`, `Grab`/`Hand`/`Release` commands, scene 4 topple (not in the report).
+`tests/rigid.rs` passes: 20-stack, 105-pyramid, tipping threshold, stack topples as one, bullet and plank,
+repeatability, the hand lifts a stone but not a boulder. Topple hashes match native and wasm. Viewer: a solid draws
+a body or paints ground; pressing a body grabs it (40ccf3e, live). Topple filmstrip made for Robin (ROBIN-TODO 6;
+ignored folder, regenerate with `jp film 4 0.015 6 public/report/restart/topple.mp4 0.05 3`). Open: hinge and motor
+wheel, 2,000 sleeping bodies, then fracture (ADR to write: contact time from elastic transit) and body-matter
+coupling. rapier traps: `docs/learnings/rapier.md`.
 
 Next after the rigid spike: Sandbox cost wants grids per active
 region before it holds more than a few thousand particles in a browser. Take notes and commit at

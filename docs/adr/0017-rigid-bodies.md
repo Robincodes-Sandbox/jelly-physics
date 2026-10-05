@@ -78,8 +78,8 @@ pixel is 1.5 cm (ADR 0015), so a hand-sized stone is 8 px and a plank 2 to 4 px 
 - Particle-only hashes are unchanged (dam break, sand pour and strata at 0.05 m, 200 ticks). Wood (500 kg/m^3,
   22 degrees) and brick (1900 kg/m^3, 31 degrees) are appended to the table. Rock gains restitution 0.3 and its
   brief 5.5 friction angle, 33 degrees.
-- Still open for item 3: a hinge and motor driving a wheel; 2,000 sleeping bodies within budget; and the topple filmstrip for
-  Robin.
+- The topple filmstrip went to Robin (ROBIN-TODO 6): `jp film 4 0.015 6 public/report/restart/topple.mp4 0.05 3`.
+- Still open for item 3: a hinge and motor driving a wheel; 2,000 sleeping bodies within budget.
 - **Fracture (not built) needs its own ADR.** Brief 5.5's sigma = J / (dt_c A_c), with dt_c one step, ties strength
   to the tick rate. The proposal is the elastic transit time instead, dt_c = 2 L / c with c = sqrt(E / rho): a
   material property, not a solver one.
