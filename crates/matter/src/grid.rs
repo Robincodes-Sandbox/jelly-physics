@@ -39,11 +39,17 @@ pub struct Mac {
     pub granular: Vec<bool>,
     pub sin_phi: Vec<f32>,
     pub cohesion_pa: Vec<f32>,
+    /// Mass-weighted dynamic viscosity of the cell's liquid, Pa s; grains and empty cells read 0.
+    pub viscosity_pa_s: Vec<f32>,
     pub p: Vec<f32>,
+    /// The cell holds particles of more than one density; only then does anything slip (slip.rs).
+    pub mixed: Vec<bool>,
     pub solid_px: Vec<bool>,
     cmass: Vec<f32>,
     cvol: Vec<f32>,
     gmass: Vec<f32>,
+    /// Density of the first particle seen in each cell this substep, 0 for none.
+    first_rho: Vec<f32>,
 }
 
 #[inline]
@@ -109,14 +115,22 @@ impl Mac {
         resize(&mut self.uvalid, nu, false);
         resize(&mut self.vvalid, nv, false);
         resize(&mut self.cell, nc, AIR);
-        for v in [&mut self.occupancy, &mut self.rho, &mut self.sin_phi, &mut self.cohesion_pa, &mut self.p] {
+        for v in [&mut self.occupancy, &mut self.rho, &mut self.sin_phi, &mut self.cohesion_pa, &mut self.viscosity_pa_s, &mut self.p] {
             resize(v, nc, 0.0);
         }
-        for v in [&mut self.cmass, &mut self.cvol, &mut self.gmass] {
+        for v in [&mut self.cmass, &mut self.cvol, &mut self.gmass, &mut self.first_rho] {
             resize(v, nc, 0.0);
         }
         resize(&mut self.granular, nc, false);
+        resize(&mut self.mixed, nc, false);
         resize(&mut self.solid_px, nc * 4, false);
+    }
+
+    /// The cell holding a point, if it is inside the box.
+    pub fn cell_of(&self, x_m: f32, y_m: f32) -> Option<usize> {
+        let (gx, gy) = self.grid_coords(x_m, y_m);
+        let (i, j) = (floor_i32(gx), floor_i32(gy));
+        (i >= 0 && j >= 0 && (i as usize) < self.nx && (j as usize) < self.ny).then(|| self.ci(i as usize, j as usize))
     }
 
     /// Particle coordinates in grid units.
@@ -126,8 +140,7 @@ impl Mac {
     }
 
     /// Solid pixels from fixed terrain; cells from solids and particle volume; per-cell density and grain constants.
-    /// With `elastic`, grain cells are AIR to the projection: elastoplastic grains carry their own pressure.
-    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams, elastic: bool) {
+    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams) {
         let w = 2 * self.nx;
         // Chunk by chunk over the overlap with the box, a row slice at a time; `solid_px` starts false.
         let fixed: Vec<bool> = (0..=table.len()).map(|m| table.family(MaterialId(m as u16)) == Some(Family::Fixed)).collect();
@@ -150,7 +163,7 @@ impl Mac {
         }
         let p = &world.particles;
         let vol = self.s * self.s * self.s;
-        let mut last: (u16, f32, f32, bool) = (u16::MAX, 0.0, 0.0, false);
+        let mut last: (u16, f32, f32, bool, f32) = (u16::MAX, 0.0, 0.0, false, 0.0);
         for k in 0..p.len() {
             let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
             let c = self.ci(floor_i32(gx) as usize, floor_i32(gy) as usize);
@@ -159,10 +172,18 @@ impl Mac {
                 let gran = mat.map(|m| m.family == Family::Granular).unwrap_or(false);
                 let phi = mat.map(|m| m.friction_angle_deg).unwrap_or(0.0);
                 let coh = mat.map(|m| m.cohesion_pa).unwrap_or(0.0);
-                last = (p.material[k], sin(phi * DEG), coh, gran);
+                let visc = mat.filter(|m| m.family == Family::Liquid).map(|m| m.viscosity_pa_s).unwrap_or(0.0);
+                last = (p.material[k], sin(phi * DEG), coh, gran, visc);
+            }
+            let d = p.mass_kg[k] / vol;
+            if self.first_rho[c] == 0.0 {
+                self.first_rho[c] = d;
+            } else if self.first_rho[c] != d {
+                self.mixed[c] = true;
             }
             self.cmass[c] += p.mass_kg[k];
             self.cvol[c] += vol;
+            self.viscosity_pa_s[c] += p.mass_kg[k] * last.4;
             if last.3 {
                 self.gmass[c] += p.mass_kg[k];
                 self.sin_phi[c] += p.mass_kg[k] * last.1;
@@ -180,6 +201,9 @@ impl Mac {
                     .count();
                 self.occupancy[c] = self.cvol[c] / cell_vol;
                 self.rho[c] = if self.cvol[c] > 0.0 { self.cmass[c] / self.cvol[c] } else { 0.0 };
+                if self.cmass[c] > 0.0 {
+                    self.viscosity_pa_s[c] /= self.cmass[c];
+                }
                 if self.gmass[c] > 0.0 {
                     self.sin_phi[c] /= self.gmass[c];
                     self.cohesion_pa[c] /= self.gmass[c];
@@ -187,7 +211,7 @@ impl Mac {
                 self.granular[c] = self.gmass[c] * 2.0 > self.cmass[c];
                 self.cell[c] = if solid >= 2 {
                     SOLID
-                } else if self.occupancy[c] >= fill && !(elastic && self.granular[c]) {
+                } else if self.occupancy[c] >= fill {
                     MATTER
                 } else {
                     AIR
@@ -299,12 +323,12 @@ impl Mac {
     /// Moves particles by their velocity plus the position correction, and keeps them out of solid pixels by
     /// cancelling the blocked component. The cancelled normal speed buys Coulomb friction on the other component,
     /// with `mu` per material id.
-    pub fn advect(&self, p: &mut Particles, mu: &[f32], dt: f32) {
+    pub fn advect(&self, p: &mut Particles, mu: &[f32], slip: &[f32], dt: f32) {
         for k in 0..p.len() {
             let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
             let cx = self.sample(&self.du, self.nx + 1, gx, gy - 0.5);
-            let cy = self.sample(&self.dv, self.nx, gx - 0.5, gy);
-            // The correction is a relaxation: capped at a quarter cell per substep so it never outruns the CFL.
+            let cy = self.sample(&self.dv, self.nx, gx - 0.5, gy) + slip.get(k).copied().unwrap_or(0.0);
+            // The correction and the slip are relaxations: capped at a quarter cell per substep so it never outruns the CFL.
             let cap = 0.25 * self.h / dt;
             let c2 = cx * cx + cy * cy;
             let k_cap = if c2 > cap * cap { cap / sqrt(c2) } else { 1.0 };

@@ -1,7 +1,7 @@
 //! Measures read particle positions in pixels and speeds in m/s, as the snapshot carries them. Each has a probe test
 //! below built to make it fail if it lies (brief 9.1.7); `PROBED` lists the measures that have one.
 
-pub const PROBED: &[&str] = &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap"];
+pub const PROBED: &[&str] = &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap", "layer_order"];
 
 /// Right edge of the rightmost pixel column holding at least `min_count` particles below `max_y`.
 /// A lone droplet thrown ahead of the front is not the front.
@@ -52,6 +52,29 @@ pub fn surface_profile(px: &[f32], py: &[f32], speed: &[f32], x0: i32, x1: i32, 
 pub fn packing(counts: &[f32], surface: &[f32]) -> f32 {
     let area: f32 = surface.iter().sum();
     if area == 0.0 { 0.0 } else { counts.iter().sum::<f32>() / area }
+}
+
+/// Mean height in pixels of each listed material's particles; NaN for one with none.
+pub fn mean_heights(py: &[f32], material: &[u16], ids: &[u16]) -> Vec<f32> {
+    ids.iter()
+        .map(|&id| {
+            let (sum, n) = py.iter().zip(material).filter(|p| *p.1 == id).fold((0.0f64, 0u32), |a, (&y, _)| (a.0 + f64::from(y), a.1 + 1));
+            if n == 0 { f32::NAN } else { (sum / f64::from(n)) as f32 }
+        })
+        .collect()
+}
+
+/// Pairs of layers (density, mean height) where the denser one sits higher: 0 is stable stratification.
+pub fn layer_inversions(layers: &[(f32, f32)]) -> f32 {
+    let mut n = 0;
+    for (i, a) in layers.iter().enumerate() {
+        for b in &layers[i + 1..] {
+            if a.0 != b.0 && (a.0 > b.0) == (a.1 > b.1) {
+                n += 1;
+            }
+        }
+    }
+    n as f32
 }
 
 /// Standard deviation of column heights over the columns, in pixels.
@@ -187,6 +210,19 @@ mod probes {
         let sb = surface_profile(&bx, &by, &vec![0.0; bx.len()], 0, 4, 0.0, 0.1);
         assert_eq!(sb, vec![6.0; 4]);
         assert_eq!(packing(&heap_profile(&bx, &vec![0.0; bx.len()], 0, 4, 0.1), &sb), 1.0);
+    }
+
+    #[test]
+    fn layer_order_counts_each_denser_layer_above_a_lighter_one() {
+        let stable = [(2700.0, 5.0), (1100.0, 15.0), (1000.0, 25.0), (830.0, 35.0)];
+        assert_eq!(layer_inversions(&stable), 0.0);
+        let one = [(2700.0, 5.0), (1100.0, 25.0), (1000.0, 15.0), (830.0, 35.0)];
+        assert_eq!(layer_inversions(&one), 1.0);
+        let upside_down = [(2700.0, 35.0), (1100.0, 25.0), (1000.0, 15.0), (830.0, 5.0)];
+        assert_eq!(layer_inversions(&upside_down), 6.0);
+        let h = mean_heights(&[1.0, 3.0, 10.0], &[2, 2, 5], &[2, 5, 7]);
+        assert_eq!(h[..2], [2.0, 10.0]);
+        assert!(h[2].is_nan());
     }
 
     #[test]

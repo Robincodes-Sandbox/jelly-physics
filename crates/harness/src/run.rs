@@ -3,7 +3,7 @@
 
 use crate::bands::{judge, Band, Kind};
 use crate::measures as m;
-use crate::scenes::{self, SceneId, DAM, POUR, WALL};
+use crate::scenes::{self, SceneId, DAM, POUR, STRATA, STRATA_LIQUIDS, WALL};
 use jp_materials::{Settings, Table};
 use jp_render::{render, Image};
 use jp_sim::Sim;
@@ -159,8 +159,23 @@ fn sample(scene: SceneId, snap: &jp_sim::Snapshot, sim: &Sim) -> (Vec<&'static s
             names.extend(["stream_gap_px", "heap_peak_px", "heap_aspect", "max_speed_m_s"]);
             row.extend([f64::from(gap), f64::from(peak), f64::from(m::aspect(&profile)), f64::from(vmax)]);
         }
+        SceneId::Strata => {
+            let layers = strata_layers(snap, sim);
+            // In the order of STRATA_LIQUIDS.
+            names.extend(["y_oil_px", "y_lava_px", "y_water_px", "y_crude_px", "y_brine_px", "layer_inversions"]);
+            row.extend(layers.iter().map(|l| f64::from(l.1)));
+            row.push(f64::from(m::layer_inversions(&layers)));
+        }
+        SceneId::Sandbox => {}
     }
     (names, row)
+}
+
+/// (density, mean height) of each strata liquid.
+fn strata_layers(snap: &jp_sim::Snapshot, sim: &Sim) -> Vec<(f32, f32)> {
+    let ids: Vec<u16> = STRATA_LIQUIDS.iter().map(|n| sim.table.id(n).map_or(0, |m| m.0)).collect();
+    let ys = m::mean_heights(&snap.py, &snap.material, &ids);
+    ids.iter().zip(ys).map(|(&id, y)| (sim.table.get(jp_materials::MaterialId(id)).map_or(0.0, |m| m.density_kg_m3), y)).collect()
 }
 
 /// Index of the first sample at or after t.
@@ -232,6 +247,24 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             bands.push(judge("largest gap in the falling stream", Kind::Realism, worst_gap, 0.0, 2.0, "px",
                 "brief 2.1: a pour is a continuous stream, not a spray of dots", "stream_gap"));
         }
+        SceneId::Strata => {
+            let drop = at(&t, f64::from(STRATA.drop_s) + 0.1);
+            let n = r.series.col("particles");
+            bands.push(judge("particles, grain drop to run end", Kind::Conservation, n[n.len() - 1], n[drop], n[drop], "", "exact", "exact"));
+            let inv = r.series.col("layer_inversions");
+            let before = at(&t, f64::from(STRATA.drop_s) - 0.1);
+            bands.push(judge("liquid layers out of density order, before the drop", Kind::Law, inv[before], 0.0, 0.0, "pairs",
+                "hydrostatics: a denser liquid lies under a lighter one (oil 830, crude 900, water 1000, brine 1100, lava 2700)", "layer_order"));
+            bands.push(judge("liquid layers out of density order, at the end", Kind::Law, inv[inv.len() - 1], 0.0, 0.0, "pairs",
+                "grains falling through do not unsort the liquids once they settle", "layer_order"));
+            let ms = r.series.col("mean_speed_m_s");
+            let mean = |a: usize, b: usize| ms[a..b].iter().sum::<f64>() / (b - a).max(1) as f64;
+            let after = mean(drop, at(&t, f64::from(STRATA.drop_s) + 1.1));
+            let last = mean(at(&t, t[t.len() - 1] - 1.0), ms.len());
+            bands.push(judge("mean speed, last second over the second after the drop", Kind::Realism, last / after, 0.0, 0.5,
+                "ratio", "nothing feeds the motion: the splash decays (a 30 m tank sloshes for longer than the run)", "mean_speed"));
+        }
+        SceneId::Sandbox => {}
     }
     bands
 }

@@ -1,17 +1,19 @@
 //! Candidate B of brief 5.4: elastoplastic grains (Klar et al. 2016) with the MLS-MPM transfer (Hu et al. 2018), on
-//! the same staggered grid and APIC transfers as the liquid.
+//! the same staggered grid and APIC transfers as the liquid, split by what owns what (ADR 0010):
 //!
-//! Each grain particle carries an elastic deformation gradient F_E. Its Kirchhoff stress comes from a Hencky (log)
-//! strain energy, tau = U (2 mu e + lambda tr(e) I) U^T with F_E = U exp(e) V^T. The stress enters the grid as a
-//! shift of the particle's affine terms, c -= dt (4 / h^2) tau / rho_0, which is the MLS-MPM force with V_0 = m / rho_0.
-//! After G2P, F_E = (I + dt C) F_E, and its log strain is returned to the Drucker-Prager cone: pulled apart, the grain
-//! relaxes fully (it carries no tension); sheared past the cone, the deviatoric strain shrinks onto it. The volume a
-//! grain gains by separating is stored and spent first when it is compressed again, so heaps pack instead of keeping
-//! the gaps they fell with.
+//! - Volume belongs to the geometry. Grain cells are matter in the pressure projection, with their own density, so a
+//!   heap is incompressible, weighs on a liquid beneath it and packs to one particle per pixel through the overfill
+//!   correction. F_E carries no volume: its log strain is made traceless after every step.
+//! - Shear belongs to F_E. Its Kirchhoff stress, tau = U (2 mu e) U^T with F_E = U exp(e) V^T, enters the grid as a
+//!   shift of the particle's affine terms, c -= dt (4 / h^2) tau / rho_0 (the MLS-MPM force with V_0 = m / rho_0).
+//! - Strength comes from the projection's pressure: Mohr-Coulomb in the plane, the largest shear stress at most
+//!   p sin(phi) + c cos(phi). Past it, the strain shrinks onto the limit. A grain at a free surface (p = 0) and dry
+//!   carries no shear and runs; deeper in a heap it holds.
+//! - A grain in a cell the liquid holds is suspended: it touches no other grain and forgets its strain.
 //!
-//! Grain cells take no part in the pressure projection: their pressure is their elastic stress.
+//! The pressure is the full pressure, liquid included; effective stress (less the pore pressure) is a later item.
 
-use jp_base::dmath::{exp, ln, sin, sqrt, DEG};
+use jp_base::dmath::{cos, exp, ln, sin, sqrt, DEG};
 use jp_materials::{Family, MaterialId, Table};
 use jp_world::Particles;
 
@@ -24,11 +26,11 @@ const SIGMA_MAX: f32 = 20.0;
 #[derive(Clone, Copy, Debug)]
 pub struct Lame {
     mu: f32,
-    lambda: f32,
-    /// Drucker-Prager cone slope, sqrt(2/3) 2 sin(phi) / (3 - sin(phi)).
-    alpha: f32,
     rho0: f32,
-    /// Speed of the pressure wave, sqrt((lambda + 2 mu) / rho), which bounds the explicit step.
+    sin_phi: f32,
+    /// c cos(phi): the shear a grain holds with no pressure on it.
+    cohesive_shear_pa: f32,
+    /// Speed of the shear wave, sqrt(mu / rho), which bounds the explicit step; the pressure wave is the projection's.
     wave_m_s: f32,
 }
 
@@ -40,13 +42,10 @@ pub fn lame(table: &Table) -> Vec<Option<Lame>> {
             if m.family != Family::Granular || m.youngs_modulus_pa <= 0.0 {
                 return None;
             }
-            let (e, nu) = (m.youngs_modulus_pa, m.poisson_ratio);
-            let mu = e / (2.0 * (1.0 + nu));
-            let lambda = e * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
-            let sp = sin(m.friction_angle_deg * DEG);
-            let alpha = sqrt(2.0 / 3.0) * 2.0 * sp / (3.0 - sp);
+            let mu = m.youngs_modulus_pa / (2.0 * (1.0 + m.poisson_ratio));
+            let phi = m.friction_angle_deg * DEG;
             let rho0 = m.density_kg_m3;
-            Some(Lame { mu, lambda, alpha, rho0, wave_m_s: sqrt((lambda + 2.0 * mu) / rho0) })
+            Some(Lame { mu, rho0, sin_phi: sin(phi), cohesive_shear_pa: m.cohesion_pa * cos(phi), wave_m_s: sqrt(mu / rho0) })
         })
         .collect()
 }
@@ -101,8 +100,7 @@ pub fn stress_shift(p: &Particles, lame: &[Option<Lame>], dt: f32, h: f32, out: 
         let Some(Some(l)) = lame.get(p.material[k] as usize) else { continue };
         let (u, s, _) = svd([p.fe_xx[k], p.fe_xy[k], p.fe_yx[k], p.fe_yy[k]]);
         let e = log_strain(s);
-        let tr = e[0] + e[1];
-        let (t0, t1) = (2.0 * l.mu * e[0] + l.lambda * tr, 2.0 * l.mu * e[1] + l.lambda * tr);
+        let (t0, t1) = (2.0 * l.mu * e[0], 2.0 * l.mu * e[1]);
         // tau = U diag(t) U^T
         let txx = u[0] * u[0] * t0 + u[1] * u[1] * t1;
         let txy = u[0] * u[2] * t0 + u[1] * u[3] * t1;
@@ -112,20 +110,20 @@ pub fn stress_shift(p: &Particles, lame: &[Option<Lame>], dt: f32, h: f32, out: 
     }
 }
 
-/// F_E = (I + dt C) F_E, then the return mapping to the Drucker-Prager cone.
-pub fn deform(p: &mut Particles, lame: &[Option<Lame>], dt: f32) {
+/// F_E = (I + dt C) F_E, made traceless, its shear capped by the pressure in the grain's cell.
+pub fn deform(p: &mut Particles, lame: &[Option<Lame>], mac: &Mac, dt: f32) {
     for k in 0..p.len() {
         let Some(Some(l)) = lame.get(p.material[k] as usize) else { continue };
+        let Some(c) = mac.cell_of(p.x_m[k], p.y_m[k]) else { continue };
+        if !mac.granular[c] {
+            (p.fe_xx[k], p.fe_xy[k], p.fe_yx[k], p.fe_yy[k], p.dilation[k]) = (1.0, 0.0, 0.0, 1.0, 0.0);
+            continue;
+        }
         let (gxx, gxy, gyx, gyy) = (1.0 + dt * p.cux[k], dt * p.cuy[k], dt * p.cvx[k], 1.0 + dt * p.cvy[k]);
-        let (a, b, c, d) = (p.fe_xx[k], p.fe_xy[k], p.fe_yx[k], p.fe_yy[k]);
-        let f = [gxx * a + gxy * c, gxx * b + gxy * d, gyx * a + gyy * c, gyx * b + gyy * d];
+        let (a, b, cc, d) = (p.fe_xx[k], p.fe_xy[k], p.fe_yx[k], p.fe_yy[k]);
+        let f = [gxx * a + gxy * cc, gxx * b + gxy * d, gyx * a + gyy * cc, gyx * b + gyy * d];
         let (u, s, v) = svd(f);
-        // Volume correction (Tampubolon et al. 2017): the stored dilation counts as stretch, so a grain compresses
-        // freely back to its packed volume; whatever the return mapping removes from the trace is stored again.
-        let raw = log_strain(s);
-        let half = 0.5 * p.dilation[k];
-        let e = project([raw[0] + half, raw[1] + half], l);
-        p.dilation[k] += (raw[0] + raw[1]) - (e[0] + e[1]);
+        let e = shear_cap(log_strain(s), mac.p[c], l);
         let (s0, s1) = (exp(e[0]), exp(e[1]));
         // F = U diag(s) V^T
         p.fe_xx[k] = u[0] * s0 * v[0] + u[1] * s1 * v[1];
@@ -187,22 +185,13 @@ pub fn boundary_friction(mac: &mut Mac) {
     }
 }
 
-/// Klar et al. 2016, section 7.3, in two dimensions.
-fn project(e: [f32; 2], l: &Lame) -> [f32; 2] {
-    let tr = e[0] + e[1];
-    if tr >= 0.0 {
-        return [0.0, 0.0];
-    }
-    let (d0, d1) = (e[0] - 0.5 * tr, e[1] - 0.5 * tr);
-    let n = sqrt(d0 * d0 + d1 * d1);
-    if n == 0.0 {
-        return e;
-    }
-    let dgamma = n + (2.0 * l.lambda + 2.0 * l.mu) / (2.0 * l.mu) * tr * l.alpha;
-    if dgamma <= 0.0 {
-        return e;
-    }
-    [e[0] - dgamma * d0 / n, e[1] - dgamma * d1 / n]
+/// The traceless part of a principal log strain, (d, -d), with |d| capped where the largest shear stress, 2 mu |d|,
+/// reaches p sin(phi) + c cos(phi). Pressure below zero counts as none.
+fn shear_cap(e: [f32; 2], pressure_pa: f32, l: &Lame) -> [f32; 2] {
+    let d = 0.5 * (e[0] - e[1]);
+    let limit = (l.sin_phi * pressure_pa.max(0.0) + l.cohesive_shear_pa) / (2.0 * l.mu);
+    let d = d.clamp(-limit, limit);
+    [d, -d]
 }
 
 #[cfg(test)]
@@ -231,16 +220,18 @@ mod tests {
     }
 
     #[test]
-    fn the_cone_frees_tension_and_caps_shear() {
-        let l = Lame { mu: 1.0e6, lambda: 1.0e6, alpha: 0.5, rho0: 1600.0, wave_m_s: 0.0 };
-        assert_eq!(project([0.01, 0.0], &l), [0.0, 0.0]);
-        // Under compression with little shear: elastic, unchanged.
-        let e = [-0.01, -0.012];
-        assert_eq!(project(e, &l), e);
-        // Pure shear at light compression: pulled back onto the cone, trace kept.
-        let p = project([0.05, -0.06], &l);
-        assert!((p[0] + p[1] - (-0.01)).abs() < 1e-6);
-        let dev = 0.5 * (p[0] - p[1]).abs() * sqrt(2.0);
-        assert!(dev < 0.05 * sqrt(2.0));
+    fn shear_is_traceless_and_capped_by_pressure_and_cohesion() {
+        let l = Lame { mu: 1.0e6, rho0: 1600.0, sin_phi: 0.5, cohesive_shear_pa: 0.0, wave_m_s: 0.0 };
+        // Volume is dropped: an even squeeze leaves nothing.
+        assert_eq!(shear_cap([-0.01, -0.01], 1.0e4, &l), [0.0, 0.0]);
+        // Within the limit, the shear is kept: 2 mu d = 2e3 Pa against 0.5 x 1e4.
+        assert_eq!(shear_cap([0.002, -0.002], 1.0e4, &l), [0.002, -0.002]);
+        // Past it, cut to p sin(phi) / 2 mu; with no pressure, dry grains hold nothing.
+        let e = shear_cap([0.02, -0.02], 1.0e4, &l);
+        assert!((e[0] - 0.0025).abs() < 1e-7 && (e[1] + 0.0025).abs() < 1e-7, "{e:?}");
+        assert_eq!(shear_cap([0.02, -0.02], -5.0, &l), [0.0, 0.0]);
+        // Cohesion holds c cos(phi) of shear at the surface.
+        let wet = Lame { cohesive_shear_pa: 4.0e3, ..l };
+        assert_eq!(shear_cap([0.02, -0.02], 0.0, &wet), [0.002, -0.002]);
     }
 }

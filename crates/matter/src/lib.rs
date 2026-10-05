@@ -5,6 +5,8 @@
 //! Reads: particles, fixed world pixels (as solid boundaries). Writes: particles only.
 
 mod elastoplastic;
+mod slip;
+mod viscosity;
 mod granular;
 mod grid;
 mod multigrid;
@@ -37,6 +39,7 @@ pub struct StepStats {
 pub struct MatterSolver {
     mac: Mac,
     shift: Vec<[f32; 4]>,
+    slip: Vec<f32>,
 }
 
 impl MatterSolver {
@@ -88,7 +91,10 @@ impl MatterSolver {
             elastoplastic::stress_shift(&world.particles, l, dt, 2.0 * params.pixel_size_m, &mut self.shift);
         }
         mac.particle_to_grid(&world.particles, &self.shift);
-        mac.classify(world, table, params, elastic.is_some());
+        mac.classify(world, table, params);
+        // Before gravity: diffusing the gravity step against no-slip walls leaves a shear the projection cannot
+        // remove, and a liquid at rest starts to turn.
+        viscosity::diffuse(mac, dt, &params.settings);
         mac.apply_gravity(dt, params.gravity_m_s2);
         if elastic.is_some() {
             elastoplastic::boundary_friction(mac);
@@ -102,7 +108,7 @@ impl MatterSolver {
         mac.extrapolate(3);
         mac.grid_to_particle(&mut world.particles);
         if let Some(l) = elastic {
-            elastoplastic::deform(&mut world.particles, l, dt);
+            elastoplastic::deform(&mut world.particles, l, mac, dt);
         }
         // Coulomb coefficient per material id against terrain: tan(phi) for grains, none for liquids.
         let mu: Vec<f32> = (0..=table.len())
@@ -114,7 +120,8 @@ impl MatterSolver {
                 _ => 0.0,
             })
             .collect();
-        mac.advect(&mut world.particles, &mu, dt);
+        slip::vertical(mac, &world.particles, params.gravity_m_s2, params.settings.slip_drag_coefficient, &mut self.slip);
+        mac.advect(&mut world.particles, &mu, &self.slip, dt);
         solve
     }
 }

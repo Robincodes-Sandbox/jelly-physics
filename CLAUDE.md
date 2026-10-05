@@ -31,7 +31,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `cargo test --release --workspace` | unit tests and measure probes |
 | `cargo build --release -p jp-harness` | builds `./target/release/jp` |
 | `jp report` | every scene at 0.05, 0.1, 0.2 m: bands, contact sheets, films into `public/report/` (needs ffmpeg); non-zero on an unlisted WRONG |
-| `jp series <scene> <s> <every> [until_s]` | the recorded series as text, and the bands; scene 0 dam break, 1 sand pour |
+| `jp series <scene> <s> <every> [until_s]` | the recorded series as text, and the bands; scene 0 dam break, 1 sand pour, 2 strata, 3 sandbox (unjudged) |
 | `jp hash <scene> <s> <ticks>` / `node tools/wasm-hash.mjs <scene> <s> <ticks>` | native and wasm state hashes; must match |
 | `jp frame <scene> <s> <seconds> <out.png>` | one rendered frame, for looking |
 | `jp bench <scale> <ticks>` | the dam break with every length multiplied, timed: 1 is 9k particles, 2.33 is 50k, 5 is 230k |
@@ -58,7 +58,8 @@ The binding principles are the brief's part 3.5. In short:
 - **The pixel is the unit of matter, not of motion.**
 - **Physical laws are the tests.** A scene that looks wrong with every check green has a missing check: write it
   first.
-- **The defining scenes come first.** No material breadth before M1's exit.
+- **The defining scenes come first.** Overridden by Robin, 2026-10-05: breadth and scale before realism polish
+  (ADR 0010). Realism bands stay and stay WRONG where they fail.
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
 - **Sleeping is exact,** with a parity test. **Determinism:** no clock, GPU, platform maths or thread-count
