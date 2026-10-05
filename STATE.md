@@ -23,6 +23,16 @@ A web engine (ADR 0006): native may add rendering, effects and budget, never dif
 parity is the contract. The dev loop is `tools/watch.sh` (rebuild on change, open pages reload). A native renderer,
 when it comes, is wgpu so the same renderer can also compile to WebGPU.
 
+## Breadth phase (Robin, 2026-10-05; ADR 0010)
+
+Ten materials in data and in the strata scene (viewer scene 2, `jp series 2`): five liquids sort by density, four
+grains drop in at 6 s, snow floats, the rest sink to the lava. Layer-order bands PASS at 0.05 and 0.1 m (0.2 m still
+sorting at the drop). New: implicit viscosity, cohesion, slip, grains in the projection with shear-only F. Sand pour
+moved: repose 25.5 deg, packing 0.61, both still WRONG. Live commit cd256cb.
+
+Breadth next, in order: sandbox page (scene 3 exists natively; web needs pour/fill/erase exports, a material palette
+and one pane); then scale (exact sleeping with parity test, grids per active region, the out-of-world rule).
+
 ## Next
 
 1. Robin picks the pixel size from the films (ROBIN-TODO 5). Then it goes in `data/settings.toml` and ADR 0005.
