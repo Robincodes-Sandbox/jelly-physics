@@ -58,6 +58,7 @@ pub struct MatterSettings {
     pub matter_cell_fill: f32,
     pub density_correction: f32,
     pub correction_max_iterations: u32,
+    pub flip_relax_s: f32,
     pub viscosity_min_pa_s: f32,
     pub viscosity_tolerance: f32,
     pub viscosity_max_iterations: u32,

@@ -40,6 +40,8 @@ pub struct MatterSolver {
     mac: Mac,
     shift: Vec<[f32; 4]>,
     slip: Vec<f32>,
+    u_old: Vec<f32>,
+    v_old: Vec<f32>,
 }
 
 impl MatterSolver {
@@ -91,6 +93,13 @@ impl MatterSolver {
             elastoplastic::stress_shift(&world.particles, l, dt, 2.0 * params.pixel_size_m, &mut self.shift);
         }
         mac.particle_to_grid(&world.particles, &self.shift);
+        // The FLIP fraction a substep keeps: a particle's own motion relaxes to the grid's over flip_relax_s, so the
+        // damping is the same however many substeps a tick takes. Implicit Euler, no platform exp.
+        let tau = params.settings.flip_relax_s;
+        let flip = if tau > 0.0 { tau / (tau + dt) } else { 0.0 };
+        if flip > 0.0 {
+            mac.extrapolated_copy(3, &mut self.u_old, &mut self.v_old);
+        }
         mac.classify(world, table, params);
         // Before gravity: diffusing the gravity step against no-slip walls leaves a shear the projection cannot
         // remove, and a liquid at rest starts to turn.
@@ -106,7 +115,14 @@ impl MatterSolver {
         }
         mac.enforce_solids();
         mac.extrapolate(3);
-        mac.grid_to_particle(&mut world.particles);
+        // FLIP for liquids only: grains take the grid's velocity, so the friction the grid applied stays applied.
+        let blend: Vec<f32> = (0..=table.len())
+            .map(|id| match table.get(jp_materials::MaterialId(id as u16)) {
+                Some(m) if m.family == jp_materials::Family::Liquid => flip,
+                _ => 0.0,
+            })
+            .collect();
+        mac.grid_to_particle(&mut world.particles, (&self.u_old, &self.v_old), &blend);
         if let Some(l) = elastic {
             elastoplastic::deform(&mut world.particles, l, mac, dt);
         }

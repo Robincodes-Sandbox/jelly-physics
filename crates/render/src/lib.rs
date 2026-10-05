@@ -129,6 +129,20 @@ pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
         }
     }
 
+    // Spray: a liquid particle outside the surface is a drop, one pixel in the surface colour.
+    for k in 0..snap.px.len() {
+        let id = jp_materials::MaterialId(snap.material[k]);
+        let Some(m) = table.get(id) else { continue };
+        if m.family != Family::Liquid {
+            continue;
+        }
+        if let Some((x, y)) = inside(snap.px[k], snap.py[k])
+            && smooth[y * w + x] < SURFACE_THRESHOLD
+        {
+            img.put(x, y, mix(m.colour_rgb, [235, 245, 250], 0.25));
+        }
+    }
+
     // Grains: one pixel each, in their own colour, so colour travels with the grain.
     for k in 0..snap.px.len() {
         let id = jp_materials::MaterialId(snap.material[k]);

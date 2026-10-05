@@ -68,17 +68,24 @@ impl Mac {
         }
     }
 
-    pub fn grid_to_particle(&self, p: &mut Particles) {
+    /// APIC, blended per material with FLIP: `flip[id]` of the particle's own velocity is kept and moved by the
+    /// grid's change since `old` (the faces before this substep's forces), the rest taken from the grid. The affine
+    /// terms stay APIC's.
+    pub fn grid_to_particle(&self, p: &mut Particles, old: (&[f32], &[f32]), flip: &[f32]) {
         let h = self.h;
         let k4 = 4.0 / (h * h);
         for k in 0..p.len() {
             let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
+            let a = flip.get(p.material[k] as usize).copied().unwrap_or(0.0);
+            let blend = |new: f32, field: &[f32], w: usize, fx: f32, fy: f32, mine: f32| {
+                if a > 0.0 { a * (mine + new - gather(field, w, fx, fy, h).0) + (1.0 - a) * new } else { new }
+            };
             let (vel, cx, cy) = gather(&self.u, self.nx + 1, gx, gy - 0.5, h);
-            p.vx_m_s[k] = vel;
+            p.vx_m_s[k] = blend(vel, old.0, self.nx + 1, gx, gy - 0.5, p.vx_m_s[k]);
             p.cux[k] = k4 * cx;
             p.cuy[k] = k4 * cy;
             let (vel, cx, cy) = gather(&self.v, self.nx, gx - 0.5, gy, h);
-            p.vy_m_s[k] = vel;
+            p.vy_m_s[k] = blend(vel, old.1, self.nx, gx - 0.5, gy, p.vy_m_s[k]);
             p.cvx[k] = k4 * cx;
             p.cvy[k] = k4 * cy;
         }

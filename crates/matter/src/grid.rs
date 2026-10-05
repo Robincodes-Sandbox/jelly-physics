@@ -255,6 +255,19 @@ impl Mac {
 
     /// Fill faces with no particle weight from valid neighbours, so particles near a surface read sensible
     /// velocities.
+    /// `u` and `v` as they stand, extended `layers` faces past the matter like `extrapolate`: the velocities before
+    /// this substep's forces, which FLIP subtracts.
+    pub fn extrapolated_copy(&self, layers: usize, u: &mut Vec<f32>, v: &mut Vec<f32>) {
+        let (nx, ny) = (self.nx, self.ny);
+        let (mut uv, mut vv, mut was) = (self.uvalid.clone(), self.vvalid.clone(), Vec::new());
+        u.clone_from(&self.u);
+        v.clone_from(&self.v);
+        for _ in 0..layers {
+            extrapolate_layer(u, &mut uv, &mut was, nx + 1, ny);
+            extrapolate_layer(v, &mut vv, &mut was, nx, ny + 1);
+        }
+    }
+
     pub fn extrapolate(&mut self, layers: usize) {
         let (nx, ny) = (self.nx, self.ny);
         let mut was = Vec::new();

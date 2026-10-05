@@ -26,11 +26,12 @@ fn main() -> ExitCode {
         Some("report") => report_all(),
         Some("hash") => hash(&args[2..]),
         Some("frame") => frame(&args[2..]),
+        Some("film") => film(&args[2..]),
         Some("series") => series(&args[2..], gpu),
         Some("bench") if gpu => gpu_bench::run(&args[2..]),
         Some("bench") => bench(&args[2..]),
         Some("live") => live::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | series | bench | live, --gpu for series and bench".into()),
+        _ => Err("usage: jp report | hash | frame | film | series | bench | live, --gpu for series and bench".into()),
     };
     match result {
         Ok(code) => code,
@@ -39,6 +40,34 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// `jp film <scene index> <pixel size m> <seconds> <out.mp4> <flip relax s,...> [upscale]`: the scene once per FLIP relaxation time,
+/// stacked top to bottom in that order, at 30 frames a second of simulated time.
+fn film(a: &[String]) -> Result<ExitCode, String> {
+    let get = |i: usize| a.get(i).cloned().ok_or("missing argument".to_string());
+    let scene = SceneId::from_index(get(0)?.parse().map_err(|e| format!("{e}"))?).ok_or("no such scene")?;
+    let s: f32 = get(1)?.parse().map_err(|e| format!("{e}"))?;
+    let secs: f64 = get(2)?.parse().map_err(|e| format!("{e}"))?;
+    let blends: Vec<f32> = get(4)?.split(',').map(|x| x.parse().map_err(|e| format!("{e}"))).collect::<Result<_, String>>()?;
+    let up: u32 = a.get(5).map(|x| x.parse().map_err(|e| format!("{e}"))).transpose()?.unwrap_or(3);
+    let mut films: Vec<Vec<jp_render::Image>> = Vec::new();
+    for b in &blends {
+        let (mut sim, sc) = run::new_sim(scene, s)?;
+        sim.settings.matter.flip_relax_s = *b;
+        let mut frames = Vec::new();
+        for tick in 0..sim.step().ticks(secs) {
+            sim.advance(&run::commands_at(&sc, tick));
+            if tick % FILM_EVERY == 0 {
+                frames.push(jp_render::render(&sim.snapshot(), &sim.table, sc.view));
+            }
+        }
+        films.push(frames);
+    }
+    let n = films.iter().map(Vec::len).min().unwrap_or(0);
+    let frames: Vec<jp_render::Image> = (0..n).map(|i| media::stack(&films.iter().map(|f| &f[i]).collect::<Vec<_>>(), 4)).collect();
+    media::mp4(&PathBuf::from(get(3)?), &frames, 30, up)?;
+    Ok(ExitCode::SUCCESS)
 }
 
 /// `jp frame <scene index> <pixel size m> <seconds> <out.png>`: one rendered frame, for looking.
