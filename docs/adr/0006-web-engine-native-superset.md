@@ -30,3 +30,8 @@ the landscape works, every design decision would fork.
   Native tooling is the headless harness (`jp`), which is also the test suite.
 - A native window comes with the native renderer, not before. That renderer is wgpu + winit, which also compiles
   to WebGPU in a canvas, so rendering work done natively can still ship to the web at reduced effect settings.
+
+## Amendment, 2026-10-05: GPU compute (ADR 0011)
+
+The solver moves to wgpu compute, which runs natively and as WebGPU in the browser from one source. One set of
+mechanics still holds; equal hashes across platforms no longer do. Bands are the contract between web and native.

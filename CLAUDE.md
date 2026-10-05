@@ -32,7 +32,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `cargo build --release -p jp-harness` | builds `./target/release/jp` |
 | `jp report` | every scene at 0.05, 0.1, 0.2 m: bands, contact sheets, films into `public/report/` (needs ffmpeg); non-zero on an unlisted WRONG |
 | `jp series <scene> <s> <every> [until_s]` | the recorded series as text, and the bands; scene 0 dam break, 1 sand pour, 2 strata, 3 sandbox (unjudged) |
-| `jp hash <scene> <s> <ticks>` / `node tools/wasm-hash.mjs <scene> <s> <ticks>` | native and wasm state hashes; must match |
+| `jp hash <scene> <s> <ticks>` / `node tools/wasm-hash.mjs <scene> <s> <ticks>` | CPU reference hashes, native and wasm; must match. The GPU path matches only itself on one device |
 | `jp frame <scene> <s> <seconds> <out.png>` | one rendered frame, for looking |
 | `jp bench <scale> <ticks>` | the dam break with every length multiplied, timed: 1 is 9k particles, 2.33 is 50k, 5 is 230k |
 | `cargo build --release -p jp-web --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/jp_web.wasm public/viewer/jp.wasm` | the viewer's wasm; rebuild after any sim change |
@@ -62,8 +62,8 @@ The binding principles are the brief's part 3.5. In short:
   (ADR 0010). Realism bands stay and stay WRONG where they fail.
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
-- **Sleeping is exact,** with a parity test. **Determinism:** no clock, GPU, platform maths or thread-count
-  dependence in the simulation.
+- **Sleeping is exact,** with a parity test. **Determinism:** the CPU reference has no clock, platform maths or
+  thread-count dependence; the GPU path is deterministic per device, integer atomics for scatter (ADR 0011).
 - **Data with units.** No magic constants. Spec ids in tests; a behaviour change changes the spec in the same commit.
 - Files: soft limit 400 lines, hard 600. No `unwrap` in non-test code. No printing from libraries.
 - Dependencies: established crates only, pinned, each with an ADR.

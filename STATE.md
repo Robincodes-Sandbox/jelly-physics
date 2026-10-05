@@ -33,6 +33,13 @@ moved: repose 25.5 deg, packing 0.61, both still WRONG. Live commit cd256cb.
 Breadth next, in order: sandbox page (scene 3 exists natively; web needs pour/fill/erase exports, a material palette
 and one pane); then scale (exact sleeping with parity test, grids per active region, the out-of-world rule).
 
+## Scale: GPU compute (Robin, 2026-10-05; ADR 0011)
+
+Target a hundred times strata (about 2M particles) at 60 Hz. The solver moves to wgpu compute, native and WebGPU
+from one source; the CPU solver stays as the test reference; hashes are per device, bands judge both. Order: CPU
+work that shapes the kernels (sleeping tiles with parity test, grains without the elastic substep bound, warm-started
+pressure), then a liquid-only GPU spike, 2M at 60 Hz on the 5060 Ti, measured on the M5 too. Sandbox page waits.
+
 ## Next
 
 1. Robin picks the pixel size from the films (ROBIN-TODO 5). Then it goes in `data/settings.toml` and ADR 0005.
