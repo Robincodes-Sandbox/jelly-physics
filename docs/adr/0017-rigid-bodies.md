@@ -24,9 +24,15 @@ pixel is 1.5 cm (ADR 0015), so a hand-sized stone is 8 px and a plank 2 to 4 px 
 3. **Contact shape: rectangles, not contours.** Maximal runs along each row, merged up while the ends match, one
    compound per material, so each keeps its own friction (tan of its friction angle) and restitution. This is exact
    to the mask rather than within half a pixel. No flat top or bottom face has an internal seam, and it needs no
-   decomposition step. Static ground is the anchored world pixels as the same rectangles, rebuilt when
-   `World::revision` changes. Brief 5.5's marching squares plus decomposition stays the option if rectangle counts
-   get large for ragged masks.
+   decomposition step. Static ground is the anchored world pixels as the same rectangles, one compound per material
+   and chunk (64 px), rebuilt for a chunk when that chunk's pixels change (`Chunk::revision`, bookkeeping, not
+   hashed). Brief 5.5's marching squares plus decomposition stays the option if rectangle counts get large for
+   ragged masks.
+   - Per chunk, an edit costs its chunk, not the world, and wakes only bodies touching that chunk's ground. Rebuilt
+     whole, the first fill anywhere woke all 2,014 bodies in the sleeping bench.
+   - Rectangles side by side leave seams, at chunk edges and between ground materials, and a sliding body catches
+     on them. A contact hook drops any ground contact that leaves through an internal face, one where the pixel
+     across it is ground too (`seams.rs`). The pixels decide, as a chain shape's ghost vertices would.
 4. **Tolerances from the pixel, in metres.** `length_unit` 1. Slop 0.02 px, speculative margin 4 and contact reuse
    10 times that. The speed cap is 400 m/s. Eight substeps a tick (480 Hz). Contact spring 120 Hz with damping
    ratio 10, the same for dynamic and static pairs.
@@ -63,6 +69,9 @@ pixel is 1.5 cm (ADR 0015), so a hand-sized stone is 8 px and a plank 2 to 4 px 
    can only be dragged. Erase removes bodies whose centre is in the rectangle. In the viewer, a solid makes a body
    (drawn as a rectangle) or ground, chosen beside the palette, and pressing on a body takes hold of it.
 
+10. **Per-tick work follows the awake set.** Our own loops (bullet flags, clearing forces, bodies leaving the world)
+    walk rapier's awake bodies plus those added since the last step, and take a body mutably only to change it.
+
 ## Consequences
 
 - `tests/rigid.rs`, all at 1.5 cm, all pass:
@@ -73,13 +82,24 @@ pixel is 1.5 cm (ADR 0015), so a hand-sized stone is 8 px and a plank 2 to 4 px 
   - an evenly loaded 8-block stack keeps every block within sin 0.035 of the base's tilt at 20 degrees;
   - a 2 px stone at 100 m/s stays above a sleeping 2 px wood plank on two posts, and the plank sinks under 1 px;
   - the topple scene repeats bit for bit;
-  - the hand lifts an 8 px stone to 0.3 m within 3 cm and leaves a 60 px cube on the floor.
-- Topple scene hashes match native and wasm: `a0750bc7e51745d7` at 300 ticks, `193bc0f1569728c5` at 600.
+  - the hand lifts an 8 px stone to 0.3 m within 3 cm and leaves a 60 px cube on the floor;
+  - an 8 px rock box at 5 m/s slides across two chunk seams and stops 0.9 percent short of v^2 / (2 mu g), lifting
+    0.001 px. Without the seam hook it flipped over at the first seam.
+- Topple scene hashes match native and wasm: `186d96d4bb08e798` at 300 ticks, `36bf2ca6f9d21c6e` at 600 (they
+  changed with the per-chunk ground; before, `a0750bc7e51745d7` and `193bc0f1569728c5`).
+- **2,000 sleeping bodies (brief 10), `jp bench bodies 2000 5`: PASS.** The active screen is the sandbox in use: the
+  topple scene's first 2.5 s with a 40 px water pour, about 6.4 ms a tick. Beside 2,000 sleeping rock boxes it is
+  0.9 percent slower, and 3.6 percent beside 4,000. Machine noise on this scene is of the same size, about 10
+  percent between runs. The rigid solver alone is shown too: the topple goes from 0.011 to about 0.04 ms a tick, 15
+  ns a sleeping body, all of it rapier's contact-graph upkeep while anything is awake. With everything asleep the
+  2,000 cost nothing measurable. Before this work they cost 65 us a tick even when asleep, and the first ground
+  edit cost 5.5 ms and woke them all.
 - Particle-only hashes are unchanged (dam break, sand pour and strata at 0.05 m, 200 ticks). Wood (500 kg/m^3,
   22 degrees) and brick (1900 kg/m^3, 31 degrees) are appended to the table. Rock gains restitution 0.3 and its
   brief 5.5 friction angle, 33 degrees.
 - The topple filmstrip went to Robin (ROBIN-TODO 6): `jp film 4 0.015 6 public/report/restart/topple.mp4 0.05 3`.
-- Still open for item 3: a hinge and motor driving a wheel; 2,000 sleeping bodies within budget.
+- Still open for item 3: a hinge and motor driving a wheel. Contacts between bodies still have internal faces
+  where a ragged mask splits into rectangles; the seam hook covers the ground only.
 - **Fracture (not built) needs its own ADR.** Brief 5.5's sigma = J / (dt_c A_c), with dt_c one step, ties strength
   to the tick rate. The proposal is the elastic transit time instead, dt_c = 2 L / c with c = sqrt(E / rho): a
   material property, not a solver one.

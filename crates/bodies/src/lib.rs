@@ -3,14 +3,16 @@
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
 mod mask;
+mod seams;
 
 pub use mask::{rects, MassProps, Mask, Rect};
 
 use jp_base::dmath::{tan, DEG};
 use jp_base::hash::StateHasher;
 use jp_materials::{MaterialId, Settings, Table};
-use jp_world::{World, FLAG_ANCHORED};
+use jp_world::{ChunkKey, World, FLAG_ANCHORED};
 use rapier2d::prelude::*;
+use std::collections::{BTreeMap, HashMap};
 
 /// One body: the mask, what follows from it, and the solver's handle.
 #[derive(Clone, Debug)]
@@ -46,14 +48,22 @@ pub struct Bodies {
     world: PhysicsWorld,
     bodies: Vec<Body>,
     next_id: u32,
-    ground: Vec<ColliderHandle>,
+    /// The ground's colliders by chunk, with the chunk revision they were built from.
+    ground: BTreeMap<ChunkKey, (u64, Vec<ColliderHandle>)>,
     /// The world revision the ground colliders were built from.
     ground_revision: Option<u64>,
+    /// Bodies given a force this tick, cleared after the step. Only these are touched mutably: rapier counts every
+    /// body taken mutably as modified and revisits it in the next step, which made 2,000 sleeping bodies cost.
+    forced: Vec<RigidBodyHandle>,
+    /// Each body's place in `bodies`, so the per-tick work walks the solver's awake set, not every body.
+    index: HashMap<RigidBodyHandle, usize>,
+    /// Bodies added since the last step: the solver's awake set takes them in only during the step.
+    fresh: Vec<RigidBodyHandle>,
 }
 
 impl Default for Bodies {
     fn default() -> Self {
-        Bodies { world: PhysicsWorld::new(), bodies: Vec::new(), next_id: 0, ground: Vec::new(), ground_revision: None }
+        Bodies { world: PhysicsWorld::new(), bodies: Vec::new(), next_id: 0, ground: BTreeMap::new(), ground_revision: None, forced: Vec::new(), index: HashMap::new(), fresh: Vec::new() }
     }
 }
 
@@ -111,6 +121,8 @@ impl Bodies {
         }
         let id = self.next_id;
         self.next_id += 1;
+        self.index.insert(handle, self.bodies.len());
+        self.fresh.push(handle);
         self.bodies.push(Body { id, mask, mass, handle });
         Some(id)
     }
@@ -159,6 +171,20 @@ impl Bodies {
             }
             !inside
         });
+        self.reindex();
+    }
+
+    fn reindex(&mut self) {
+        self.index = self.bodies.iter().enumerate().map(|(i, b)| (b.handle, i)).collect();
+    }
+
+    /// The awake bodies and those added since the last step, ascending.
+    fn awake(&self) -> Vec<usize> {
+        let handles = self.world.islands.active_bodies().chain(self.fresh.iter().copied());
+        let mut out: Vec<usize> = handles.filter_map(|h| self.index.get(&h).copied()).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 
     /// The body whose mask covers the point, and the point in that body's frame, metres. `s` is the pixel size.
@@ -181,37 +207,40 @@ impl Bodies {
         let arm = Vector::new(c * r.x - sn * r.y, sn * r.x + c * r.y);
         rb.add_force(f, true);
         rb.add_torque(arm.x * f.y - arm.y * f.x, true);
+        self.forced.push(b.handle);
     }
 
-    /// The anchored world pixels as fixed rectangles, one compound per material, rebuilt when the world's pixels
-    /// change.
+    /// The anchored world pixels as fixed rectangles, one compound per material and chunk, rebuilt for a chunk when
+    /// its pixels change. Cost follows the edit, not the world, and only bodies resting on the changed chunk wake.
     fn sync_ground(&mut self, world: &World, table: &Table, s: f32) {
         if self.ground_revision == Some(world.revision()) {
             return;
         }
         self.ground_revision = Some(world.revision());
-        for h in self.ground.drain(..) {
-            self.world.remove_collider(h);
-        }
         let cs = jp_world::CHUNK_SIZE;
-        let keys: Vec<_> = world.chunks().map(|(k, _)| *k).collect();
-        let (Some(x0), Some(y0)) = (keys.iter().map(|k| k.x).min(), keys.iter().map(|k| k.y).min()) else { return };
-        let (x1, y1) = (keys.iter().map(|k| k.x + 1).max().unwrap_or(x0 + 1), keys.iter().map(|k| k.y + 1).max().unwrap_or(y0 + 1));
-        let (w, h) = ((x1 - x0) * cs, (y1 - y0) * cs);
-        let mut cells = vec![0u16; (w * h) as usize];
-        for (k, c) in world.chunks() {
-            for i in 0..(cs * cs) as usize {
-                if c.material[i] != 0 && c.flags[i] & FLAG_ANCHORED != 0 {
-                    let (x, y) = ((k.x - x0) * cs + i as i32 % cs, (k.y - y0) * cs + i as i32 / cs);
-                    cells[(y * w + x) as usize] = c.material[i];
-                }
+        let gone: Vec<ChunkKey> = self.ground.keys().filter(|k| world.chunk(**k).is_none()).copied().collect();
+        for k in gone {
+            for h in self.ground.remove(&k).map(|g| g.1).unwrap_or_default() {
+                self.world.remove_collider(h);
             }
         }
-        let origin = Vector::new((x0 * cs) as f32 * s, (y0 * cs) as f32 * s);
-        for c in colliders(table, s, w, h, &cells) {
-            let mut c = c;
-            c.set_translation(origin);
-            self.ground.push(self.world.insert_collider(c, None));
+        for (k, c) in world.chunks() {
+            if self.ground.get(k).is_some_and(|g| g.0 == c.revision) {
+                continue;
+            }
+            for h in self.ground.remove(k).map(|g| g.1).unwrap_or_default() {
+                self.world.remove_collider(h);
+            }
+            let cells: Vec<u16> =
+                c.material.iter().zip(&c.flags).map(|(m, f)| if f & FLAG_ANCHORED != 0 { *m } else { 0 }).collect();
+            let origin = Vector::new((k.x * cs) as f32 * s, (k.y * cs) as f32 * s);
+            let mut handles = Vec::new();
+            for mut collider in colliders(table, s, cs, cs, &cells) {
+                collider.set_translation(origin);
+                collider.set_active_hooks(ActiveHooks::MODIFY_SOLVER_CONTACTS);
+                handles.push(self.world.insert_collider(collider, None));
+            }
+            self.ground.insert(*k, (c.revision, handles));
         }
     }
 
@@ -239,18 +268,25 @@ impl Bodies {
         p.max_ccd_substeps = settings.bodies.max_ccd_substeps as usize;
         self.mark_bullets(s, dt);
         self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
-        self.world.step();
-        for b in &self.bodies {
-            if let Some(rb) = self.world.bodies.get_mut(b.handle) {
+        let seams = seams::Seams { world, pixel_m: s };
+        self.world.step_with_events(&seams, &());
+        self.fresh.clear();
+        for h in self.forced.drain(..) {
+            if let Some(rb) = self.world.bodies.get_mut(h) {
                 rb.reset_forces(false);
                 rb.reset_torques(false);
             }
         }
+        // A sleeping body has not moved, so only an awake one can have left. Removed in creation order, so the
+        // outflow sums the same way every run.
+        let below = |b: &Body| self.world.bodies.get(b.handle).is_none_or(|rb| rb.center_of_mass().y < 0.0);
+        if !self.awake().into_iter().any(|i| below(&self.bodies[i])) {
+            return 0.0;
+        }
         let mut gone = 0.0;
         let mut keep = Vec::with_capacity(self.bodies.len());
         for b in std::mem::take(&mut self.bodies) {
-            let below = self.world.bodies.get(b.handle).is_none_or(|rb| rb.center_of_mass().y < 0.0);
-            if below {
+            if self.world.bodies.get(b.handle).is_none_or(|rb| rb.center_of_mass().y < 0.0) {
                 gone += b.mass.mass_kg;
                 self.world.remove_body(b.handle);
             } else {
@@ -258,6 +294,7 @@ impl Bodies {
             }
         }
         self.bodies = keep;
+        self.reindex();
         gone
     }
 
@@ -267,28 +304,35 @@ impl Bodies {
     /// of the tick it wakes in, so a struck plank would fall into its supports.
     fn mark_bullets(&mut self, s: f32, dt: f32) {
         let mut paths = Vec::new();
-        for b in &self.bodies {
-            let Some(rb) = self.world.bodies.get_mut(b.handle) else { continue };
+        for i in self.awake() {
+            let b = &self.bodies[i];
+            let Some(rb) = self.world.bodies.get(b.handle) else { continue };
             let thin = b.mask.w.min(b.mask.h) as f32 * s;
             let v = rb.linvel();
             let fast = v.length() * dt > thin / 2.0;
-            rb.enable_ccd(fast);
             if fast {
                 let (c, r) = (rb.center_of_mass(), reach(b, s));
                 let end = c + v * dt;
                 paths.push((c.min(end) - Vector::splat(r), c.max(end) + Vector::splat(r)));
+            }
+            if fast != rb.is_ccd_enabled()
+                && let Some(rb) = self.world.bodies.get_mut(b.handle)
+            {
+                rb.enable_ccd(fast);
             }
         }
         if paths.is_empty() {
             return;
         }
         for b in &self.bodies {
-            let Some(rb) = self.world.bodies.get_mut(b.handle) else { continue };
+            let Some(rb) = self.world.bodies.get(b.handle) else { continue };
             if !rb.is_sleeping() {
                 continue;
             }
             let (c, r) = (rb.center_of_mass(), reach(b, s));
-            if paths.iter().any(|(lo, hi)| c.x + r >= lo.x && c.x - r <= hi.x && c.y + r >= lo.y && c.y - r <= hi.y) {
+            if paths.iter().any(|(lo, hi)| c.x + r >= lo.x && c.x - r <= hi.x && c.y + r >= lo.y && c.y - r <= hi.y)
+                && let Some(rb) = self.world.bodies.get_mut(b.handle)
+            {
                 rb.wake_up(true);
             }
         }

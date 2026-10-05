@@ -35,8 +35,9 @@ rectangle contact, `Body`, `Push`, `Grab`/`Hand`/`Release` commands, scene 4 top
 `tests/rigid.rs` passes: 20-stack, 105-pyramid, tipping threshold, stack topples as one, bullet and plank,
 repeatability, the hand lifts a stone but not a boulder. Topple hashes match native and wasm. Viewer: a solid draws
 a body or paints ground; pressing a body grabs it (40ccf3e, live). Topple filmstrip made for Robin (ROBIN-TODO 6;
-ignored folder, regenerate with `jp film 4 0.015 6 public/report/restart/topple.mp4 0.05 3`). Open: hinge and motor
-wheel, 2,000 sleeping bodies, then fracture (ADR to write: contact time from elastic transit) and body-matter
+ignored folder, regenerate with `jp film 4 0.015 6 public/report/restart/topple.mp4 0.05 3`). 2,000 sleeping bodies PASS
+(`jp bench bodies 2000 5`, 0.9 % on the sandbox in use); ground per chunk with a seam hook so slides don't catch.
+Open: hinge and motor wheel, then fracture (ADR to write: contact time from elastic transit) and body-matter
 coupling. rapier traps: `docs/learnings/rapier.md`.
 
 Next after the rigid spike: Sandbox cost wants grids per active

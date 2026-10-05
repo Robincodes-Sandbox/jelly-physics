@@ -50,17 +50,24 @@ impl World {
         if p.material == MaterialId::EMPTY {
             if let Some(c) = self.chunks.get_mut(&key) {
                 c.set(i, p);
+                c.revision = self.revision;
                 if c.count == 0 {
                     self.chunks.remove(&key);
                 }
             }
             return;
         }
-        self.chunks.entry(key).or_default().set(i, p);
+        let c = self.chunks.entry(key).or_default();
+        c.set(i, p);
+        c.revision = self.revision;
     }
 
     pub fn chunks(&self) -> impl Iterator<Item = (&ChunkKey, &Chunk)> {
         self.chunks.iter()
+    }
+
+    pub fn chunk(&self, key: ChunkKey) -> Option<&Chunk> {
+        self.chunks.get(&key)
     }
 
     pub fn revision(&self) -> u64 {

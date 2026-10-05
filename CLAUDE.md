@@ -35,6 +35,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `jp hash <scene> <s> <ticks>` / `node tools/wasm-hash.mjs <scene> <s> <ticks>` | CPU reference hashes, native and wasm; must match. The GPU path matches only itself on one device |
 | `jp frame <scene> <s> <seconds> <out.png>` | one rendered frame, for looking |
 | `jp bench <scale> <ticks>` | the dam break with every length multiplied, timed: 1 is 9k particles, 2.33 is 50k, 5 is 230k |
+| `jp bench bodies <n> <repeats>` | brief 10's sleeping-bodies budget: the sandbox in use alone and beside n sleeping bodies; non-zero over 10 percent |
 | `jp bench --gpu <scale> <ticks>` | the same on the GPU solver: adapter, ms per substep, per-phase GPU timestamps; 15 is 2M |
 | `jp series <scene> <s> <every> --gpu` | the series and bands with the matter step on the GPU (liquid of one density only, for now) |
 | `jp live [scale]` / `jp live [scale] --check <dir>` | the dam break in a window on the GPU: drag pours, right- or shift-drag pushes, space pauses, R resets; `--check` scripts the pointer, prints numbers each second, writes stills |

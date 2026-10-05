@@ -203,3 +203,32 @@ fn the_hand_lifts_a_stone_but_not_a_boulder() {
         assert!(fell.abs() < 0.01, "released, it is back on the floor; {fell} m up");
     }
 }
+
+/// A box sliding on the floor stops at v^2 / (2 mu g), rock on rock mu = tan 33 degrees, and keeps flat on the way:
+/// the ground is built per chunk (64 px), and the slide crosses two chunk seams, which must not catch it.
+#[test]
+fn a_sliding_box_stops_where_friction_says() {
+    let mut sim = sandbox();
+    let v = 5.0f32;
+    let rock = sim.table.id("rock").unwrap();
+    sim.advance(&[Command::Body {
+        material: rock,
+        rect: PixelRect { x0: 40, y0: WALL, x1: 48, y1: WALL + 8 },
+        launch: Launch { vx_m_s: v, vy_m_s: 0.0, spin_rad_s: 0.0 },
+    }]);
+    // Measured from the launch point: the body is stepped in the tick it is added.
+    let (x0, y0) = (44.0, WALL as f32 + 4.0);
+    let mu = (33.0f32).to_radians().tan();
+    let expect = v * v / (2.0 * mu * sim.settings.gravity_m_s2) / S;
+    let (mut lift, mut tilt) = (0.0f32, 0.0f32);
+    for _ in 0..120 {
+        sim.advance(&[]);
+        let c = centres(&sim)[0];
+        lift = lift.max((c.1 - y0).abs());
+        tilt = tilt.max(c.2.abs());
+    }
+    let slid = centres(&sim)[0].0 - x0;
+    assert!((slid / expect - 1.0).abs() < 0.03, "slid {slid} px, friction says {expect} px");
+    assert!(lift < 0.2, "the box left the floor by {lift} px");
+    assert!(tilt < 0.01, "the box tipped, sin {tilt}");
+}

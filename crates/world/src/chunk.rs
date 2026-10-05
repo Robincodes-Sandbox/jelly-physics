@@ -31,6 +31,9 @@ pub struct Chunk {
     pub flags: Vec<u8>,
     /// Non-empty pixels.
     pub count: u32,
+    /// The world's revision at this chunk's last write, so a solver that builds from pixels rebuilds only the chunks
+    /// that changed. Bookkeeping, not state: it is not hashed.
+    pub revision: u64,
 }
 
 impl Default for Chunk {
@@ -42,6 +45,7 @@ impl Default for Chunk {
             moisture: vec![0.0; AREA],
             flags: vec![0; AREA],
             count: 0,
+            revision: 0,
         }
     }
 }
