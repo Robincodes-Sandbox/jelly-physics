@@ -232,16 +232,18 @@ impl Mac {
     /// velocities.
     pub fn extrapolate(&mut self, layers: usize) {
         let (nx, ny) = (self.nx, self.ny);
+        let mut was = Vec::new();
         for _ in 0..layers {
-            extrapolate_layer(&mut self.u, &mut self.uvalid, nx + 1, ny);
-            extrapolate_layer(&mut self.v, &mut self.vvalid, nx, ny + 1);
+            extrapolate_layer(&mut self.u, &mut self.uvalid, &mut was, nx + 1, ny);
+            extrapolate_layer(&mut self.v, &mut self.vvalid, &mut was, nx, ny + 1);
         }
     }
-
 }
 
-fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], w: usize, h: usize) {
-    let was: Vec<bool> = valid.to_vec();
+/// One layer of invalid faces takes the mean of its valid neighbours, in the order left, right, below, above.
+fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], was: &mut Vec<bool>, w: usize, h: usize) {
+    was.clear();
+    was.extend_from_slice(valid);
     for j in 0..h {
         for i in 0..w {
             let f = j * w + i;
@@ -249,11 +251,20 @@ fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], w: usize, h: usize) {
                 continue;
             }
             let (mut sum, mut n) = (0.0f32, 0u32);
-            for (di, dj) in [(-1isize, 0isize), (1, 0), (0, -1), (0, 1)] {
-                let (a, b) = (i as isize + di, j as isize + dj);
-                if a >= 0 && b >= 0 && (a as usize) < w && (b as usize) < h && was[b as usize * w + a as usize] {
-                    sum += val[b as usize * w + a as usize];
-                    n += 1;
+            if i > 0 && j > 0 && i + 1 < w && j + 1 < h {
+                for g in [f - 1, f + 1, f - w, f + w] {
+                    if was[g] {
+                        sum += val[g];
+                        n += 1;
+                    }
+                }
+            } else {
+                for (di, dj) in [(-1isize, 0isize), (1, 0), (0, -1), (0, 1)] {
+                    let (a, b) = (i as isize + di, j as isize + dj);
+                    if a >= 0 && b >= 0 && (a as usize) < w && (b as usize) < h && was[b as usize * w + a as usize] {
+                        sum += val[b as usize * w + a as usize];
+                        n += 1;
+                    }
                 }
             }
             if n > 0 {

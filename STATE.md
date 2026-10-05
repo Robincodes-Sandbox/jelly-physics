@@ -27,8 +27,9 @@ when it comes, is wgpu so the same renderer can also compile to WebGPU.
 2. M0 leftovers done 2026-10-05: layer test, run-twice determinism test, tick-order ADR 0007.
 3. Granular spike: the impact splash (ADR 0005, open). Then the liquid spike for gate depth and settling.
 4. Performance (ADR 0008). Step 1 done: multigrid-preconditioned PCG over row runs; dam break 2.5 ms/tick at 9k
-   particles, 20 at 50k, 112 at 230k (`jp bench`). Next in the ADR's order: grids per active region, classify from
-   chunks, exact sleeping, native threads over fixed partitions.
+   particles, 20 at 50k, 112 at 230k (`jp bench`). Step 3 (classify from chunks) and a bit-identical tidy round
+   done: 50k about 15 % faster. Single-thread tuning is now at the noise floor; next are the structural steps:
+   exact sleeping, native threads over fixed partitions (1-against-N hash test), grids per active region.
 
 ## Waiting on Robin
 

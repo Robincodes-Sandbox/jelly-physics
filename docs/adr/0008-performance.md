@@ -48,6 +48,23 @@ machine vary 30 %): 2 Jacobi sweeps, weight 0.8, coarse correction 1.6.
 Verdicts unchanged across both scenes and all three sizes; native and wasm hashes still agree. The solve is no
 longer most of the tick at 9k; transfers (P2G, G2P), `material_at` and the bounding-box passes are next.
 
+## Step 3 and a tidy round, 2026-10-05
+
+Bit-identical throughout: the same arithmetic in the same order, so every hash is unchanged and the verdicts with it.
+
+- `classify` reads chunk rows over the box's overlap, with a fixed-material table, instead of `material_at` per pixel.
+- The APIC transfers moved to `transfer.rs`; each stencil row is a three-face slice, one bounds check per row.
+- Multigrid restriction and prolongation walk row runs (runs now split at row ends) instead of a per-cell parent
+  index; restriction sums the four children in the old order, so it rounds the same.
+- `extrapolate_layer` reuses one scratch buffer and skips the bounds tests away from the box edge.
+
+Same-load A/B at 50k particles: 21.5 to 18.5 ms/tick. Profile shares, 50k: `precondition` 1083 to 312 samples,
+transfers 1714 to 1429, `material_at` 533 to gone, extrapolation 424 to 324.
+
+What is left is the work itself: Jacobi sweeps 21 %, transfers 21 %, PCG vector updates and dot products 10 %
+(the f64 dots are one serial chain), then the box-wide passes. Further single-thread tuning is within the machine's
+noise; the next multipliers are structural, steps 2, 4 and 5.
+
 ## Rules that hold throughout
 
 Determinism (ADR 0004): no reduction order may depend on thread count; f32 only; native and wasm hashes equal.
