@@ -1,6 +1,6 @@
 # 0005 Scale spike: the pixel-size films and what the solver needed to make them
 
-Status: films made, pixel size waiting on Robin. 2026-10-05.
+Status: films made, 2026-10-05. Settled by ADR 0015: a 1.5 cm play pixel.
 
 ## Question
 

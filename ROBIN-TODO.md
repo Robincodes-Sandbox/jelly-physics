@@ -14,7 +14,3 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
    0.05, 0.1 and 0.2 m, stacked, with the bands; https://pixel-game-4.projects.localhost/ runs them live. Same
    geometry in pixels, so only tempo differs (smaller pixel, faster water). Judge the water's tempo; the sand is
    known WRONG (splashes like a liquid, no heap) and waits on the granular spike. Record in `docs/adr/0005-scale-spike.md`.
-6. **Fluid restart: does this read as water?** https://pixel-game-4.projects.localhost/report/restart/dam-apic-vs-flip.mp4
-   is the dam break at a 1.5 cm pixel (7.2 m tank, 9k particles), 3 screen px per world pixel. Top: the old transfer.
-   Bottom: the new one (ADR 0014), where the sheet off the far wall breaks into drops and lone drops show as pixels.
-   Yes means build the per-pixel look and the live view on it; no means the method changes.

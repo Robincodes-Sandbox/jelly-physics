@@ -21,9 +21,12 @@ Done (e0bb56c, ADR 0014): liquids keep their own motion, FLIP relaxed to the gri
 drawn as spray pixels. Dam break at 1.5 cm: holes 0.0126 to 0.0057, roughness passes, the far-wall sheet breaks into
 drops, still water settles. GPU path still APIC.
 
-Waiting on Robin: the film `public/report/restart/dam-apic-vs-flip.mp4` (APIC top, FLIP below, 1.5 cm pixel, 7.2 m
-tank). If it reads as water: ADR amending brief 7 for the per-pixel look, pick the pixel size, port FLIP to the GPU,
-bring back a live view (headless check mode first). If not: the method changes (step 3's fallback).
+Robin approved the bottom pane of `public/report/restart/dam-apic-vs-flip.mp4` ("the bottom one looks good"). ADR
+0015: crisp world pixels, liquid body plus spray pixels, a 1.5 cm play pixel. Steps 1 to 3 done on the CPU path.
+
+Next, in order: sandbox page in the browser at 1.5 cm (one pane, pour and erase with the pointer, material palette,
+CPU wasm, no native window); port ADR 0014 to the GPU path; then the rigid spike (step 4). Take notes and commit at
+each verified step (Robin, 2026-10-05).
 
 ## Direction from Robin (2026-10-05, after the films)
 

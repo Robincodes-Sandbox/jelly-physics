@@ -14,3 +14,10 @@
   "they flow and move very realistically, but can run simulation using larger pixels for speed."
   Lesson: the GPU tank chased particle counts and a smooth-surface render; the game is visible pixels whose
   behaviour comes from material properties, with objects that break back into pixels. Big pixels are allowed.
+
+## 2026-10-05, APIC vs FLIP film at a 1.5 cm pixel (e0bb56c)
+
+- "oh shit yeah that's looking better! Yeah the bottom one looks good." The FLIP transfer (ADR 0014) with lone
+  drops drawn as pixels, at a 1.5 cm pixel, is the accepted water look. Build on it.
+- "make sure you're taking notes and committing as you go please." Every verified step gets a commit, a line in
+  STATE.md, and a note here or in the ADR before moving on.
