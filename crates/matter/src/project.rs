@@ -77,7 +77,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
             rhs[c] = -(mac.u[mac.ui(i + 1, j)] - mac.u[mac.ui(i, j)] + mac.v[mac.vi(i, j + 1)] - mac.v[mac.vi(i, j)]) / h;
         }
     }
-    let r = pcg(mac, &diag, &ax, &ay, &rhs, s);
+    let r = pcg(mac, &diag, &ax, &ay, &rhs, s, s.pcg_max_iterations);
     solve = (solve.0.max(r.0), solve.1.max(r.1));
     let (mut du, mut dv) = (std::mem::take(&mut mac.u), std::mem::take(&mut mac.v));
     gradient(mac, dt, &urho, &vrho, &mut du, &mut dv, true);
@@ -91,7 +91,9 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
         let mut any = false;
         for c in 0..nx * ny {
             rhs[c] = 0.0;
-            if mac.cell[c] == MATTER && mac.occupancy[c] > 1.0 {
+            let (i, j) = ((c % nx) as isize, (c / nx) as isize);
+            let enclosed = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().all(|&(a, b)| mac.kind(i + a, j + b) != AIR);
+            if mac.cell[c] == MATTER && (mac.occupancy[c] > 1.0 || enclosed) {
                 rhs[c] = s.density_correction * (mac.occupancy[c] - 1.0) / dt;
                 any = true;
             }
@@ -99,8 +101,9 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
         if any {
             // The pressure stays in `mac.p` for the friction step; the correction's potential is scratch.
             let pressure = mac.p.clone();
-            let r = pcg(mac, &diag, &ax, &ay, &rhs, s);
-            solve = (solve.0.max(r.0), solve.1.max(r.1));
+            // A positional nudge, not a constraint: a few iterations move it most of the way, and the next substep
+            // sees what is left. The reported solve stays the pressure solve's.
+            pcg(mac, &diag, &ax, &ay, &rhs, s, s.correction_max_iterations);
             gradient(mac, dt, &urho, &vrho, &mut du, &mut dv, false);
             mac.p = pressure;
         }
@@ -159,7 +162,7 @@ fn max_abs(runs: &[(usize, usize)], a: &[f32]) -> f32 {
 /// Solves A p = rhs over MATTER cells with conjugate gradients, preconditioned by a multigrid cycle (ADR 0008); p is
 /// left in `mac.p`. Vectors are the multigrid's padded fine level and only matter cells are visited, in index
 /// order; every other entry stays zero, which is what the neighbour terms rely on.
-fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &MatterSettings) -> (u32, f32) {
+fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &MatterSettings, max_iterations: u32) -> (u32, f32) {
     let (nx, n) = (mac.nx, mac.nx * mac.ny);
     let idx: Vec<u32> = (0..n as u32).filter(|&c| mac.cell[c as usize] == MATTER).collect();
     mac.p.iter_mut().for_each(|x| *x = 0.0);
@@ -178,8 +181,8 @@ fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &Mat
     mg.precondition(&r, &mut z);
     let mut search = z.clone();
     let mut sigma = dot(&runs, &z, &r);
-    let mut out = (s.pcg_max_iterations, 1.0f32);
-    for it in 0..s.pcg_max_iterations {
+    let mut out = (max_iterations, 1.0f32);
+    for it in 0..max_iterations {
         mg.apply_a(&search, &mut sv);
         let denom = dot(&runs, &sv, &search);
         if denom == 0.0 {

@@ -48,8 +48,9 @@ fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
     valid[f] = select(0u, 1u, ok);
 }
 
-// The pressure solves in potential form: u -= phi_r - phi_l. b1 removes divergence; b2 pushes out `corr` of each
-// cell's overfill this substep, as a displacement that moves particles and never enters their velocity.
+// The pressure solves in potential form: u -= phi_r - phi_l. b1 removes divergence; b2 corrects `corr` of each
+// cell's overfill this substep, and of its underfill when no neighbour is air (ADR 0012), as a displacement that
+// moves particles and never enters their velocity.
 @compute @workgroup_size(256)
 fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -60,5 +61,7 @@ fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     let fv = nu() + j * P.nx + i;
     b1[c] = -(vel[fu + 1u] - vel[fu] + vel[fv + P.nx] - vel[fv]);
     let occ = f32(count[c]) * 0.25;
-    b2[c] = select(0.0, P.corr * (occ - 1.0) * P.h / P.dt, occ > 1.0);
+    let ii = i32(i); let jj = i32(j);
+    let enclosed = kind_at(ii - 1, jj) != AIR && kind_at(ii + 1, jj) != AIR && kind_at(ii, jj - 1) != AIR && kind_at(ii, jj + 1) != AIR;
+    b2[c] = select(0.0, P.corr * (occ - 1.0) * P.h / P.dt, occ > 1.0 || enclosed);
 }

@@ -67,7 +67,7 @@ pub(crate) fn bench_scene(a: &[String]) -> Result<(f32, u64, jp_sim::Sim, scenes
     Ok((k, ticks, sim, sc))
 }
 
-/// `jp bench <geometry scale> <ticks>`: the dam break at 0.1 m with every length multiplied, timed. Scale 2.33 is
+/// `jp bench <geometry scale> <ticks> [last frame.png]`: the dam break at 0.1 m with every length multiplied, timed. Scale 2.33 is
 /// about 50,000 particles, 5 about 230,000 (brief M1).
 fn bench(a: &[String]) -> Result<ExitCode, String> {
     let (k, ticks, mut sim, sc) = bench_scene(a)?;
@@ -79,6 +79,9 @@ fn bench(a: &[String]) -> Result<ExitCode, String> {
         substeps += u64::from(st.matter.substeps);
     }
     let ms = start.elapsed().as_secs_f64() * 1000.0 / ticks as f64;
+    let snap = sim.snapshot();
+    let sp = jp_harness::measures::holes(&snap.px, &snap.py, 2.0);
+    println!("holes {:.4} spread {:.3} area per particle {:.3}", sp.holes, sp.spread, sp.area_per_particle);
     println!(
         "scale {k} particles {} ms/tick {ms:.2} substeps/tick {:.2} pcg iterations (max per tick, mean) {:.1} hash {:016x}",
         sim.world.particles.len(),
@@ -86,6 +89,9 @@ fn bench(a: &[String]) -> Result<ExitCode, String> {
         iters as f64 / ticks as f64,
         sim.hash()
     );
+    if let Some(out) = a.get(2) {
+        media::png(&PathBuf::from(out), &jp_render::render(&snap, &sim.table, sc.view), 1)?;
+    }
     Ok(ExitCode::SUCCESS)
 }
 

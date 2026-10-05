@@ -175,12 +175,15 @@ fn sample(scene: SceneId, snap: &jp_sim::Snapshot, sim: &Sim) -> (Vec<&'static s
             let h = DAM.column_h as f32;
             let front = m::front(&snap.px, &snap.py, WALL as f32 + 0.25 * h, 2);
             let profile = m::heap_profile(&snap.px, &vec![0.0; snap.px.len()], WALL, WALL + DAM.tank_w, 1.0);
-            names.extend(["front_from_gate_px", "gate_depth_px", "back_depth_px", "roughness_px"]);
+            let sp = m::holes(&snap.px, &snap.py, 2.0);
+            names.extend(["front_from_gate_px", "gate_depth_px", "back_depth_px", "roughness_px", "holes", "area_per_particle"]);
             row.extend([
                 f64::from((front - gate).max(0.0)),
                 f64::from(m::column_depth(&snap.px, gate - 1.0, gate + 1.0)),
                 f64::from(m::column_depth(&snap.px, WALL as f32, WALL as f32 + 2.0)),
                 f64::from(m::roughness(&profile)),
+                f64::from(sp.holes),
+                f64::from(sp.area_per_particle),
             ]);
         }
         SceneId::SandPour => {
@@ -248,6 +251,14 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             let rough = r.series.col("roughness_px");
             bands.push(judge("surface roughness at the end", Kind::Realism, rough[rough.len() - 1] / h_px, 0.0, 0.05, "H",
                 "brief 9.2: flat by 5 s for a 4 m column (t* 7.8); judged at the run's end", "roughness"));
+            // Until the front reaches the far wall: after that, spray between droplets reads as enclosed holes.
+            let reach = front.iter().fold(0.0f64, |a, &v| a.max(v));
+            let impact = front.iter().position(|&v| v >= reach).unwrap_or(front.len() - 1).max(1);
+            let worst = |name: &str| r.series.col(name)[1..=impact].iter().fold(0.0f64, |a, &v| a.max(v));
+            bands.push(judge("body area per particle, worst until the far wall", Kind::Conservation, worst("area_per_particle"), 0.95, 1.05, "px",
+                "incompressible: the body keeps its starting area of one pixel a particle", "holes"));
+            bands.push(judge("empty cells inside the body, worst until the far wall", Kind::Realism, worst("holes"), 0.0, 0.005, "",
+                "a hole inside water is a void the solver opened; the renderer draws each as a streak", "holes"));
         }
         SceneId::SandPour => {
             let p = POUR;

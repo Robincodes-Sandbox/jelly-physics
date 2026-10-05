@@ -1,7 +1,7 @@
 //! Measures read particle positions in pixels and speeds in m/s, as the snapshot carries them. Each has a probe test
 //! below built to make it fail if it lies (brief 9.1.7); `PROBED` lists the measures that have one.
 
-pub const PROBED: &[&str] = &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap", "layer_order"];
+pub const PROBED: &[&str] = &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap", "layer_order", "holes"];
 
 /// Right edge of the rightmost pixel column holding at least `min_count` particles below `max_y`.
 /// A lone droplet thrown ahead of the front is not the front.
@@ -132,6 +132,68 @@ pub fn stream_gap(px: &[f32], py: &[f32], x0: f32, x1: f32, y0: f32, y1: f32) ->
     gap
 }
 
+/// How evenly matter fills its body, on cells of `cell` pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spacing {
+    /// Fraction of the cells enclosed by matter (occupied cells somewhere left, right, above and below) that are empty.
+    pub holes: f32,
+    /// Coefficient of variation of the count over cells whose eight neighbours are all occupied.
+    pub spread: f32,
+    /// Pixels of body (cells occupied or enclosed) per particle: 1 at the packing a scene starts with, above it the
+    /// matter has gained volume.
+    pub area_per_particle: f32,
+}
+
+/// Incompressible liquid at rest scores holes 0, a small spread and an area per particle of 1 (plus its surface row).
+pub fn holes(px: &[f32], py: &[f32], cell: f32) -> Spacing {
+    let (mut w, mut h) = (0usize, 0usize);
+    let at = |x: f32| (x / cell).floor().max(0.0) as usize;
+    for k in 0..px.len() {
+        w = w.max(at(px[k]) + 1);
+        h = h.max(at(py[k]) + 1);
+    }
+    let mut n = vec![0u32; w * h];
+    for k in 0..px.len() {
+        n[at(py[k]) * w + at(px[k])] += 1;
+    }
+    let (mut row, mut col) = (vec![(usize::MAX, 0usize); h], vec![(usize::MAX, 0usize); w]);
+    for y in 0..h {
+        for x in 0..w {
+            if n[y * w + x] > 0 {
+                row[y] = (row[y].0.min(x), row[y].1.max(x));
+                col[x] = (col[x].0.min(y), col[x].1.max(y));
+            }
+        }
+    }
+    let (mut enclosed, mut empty, mut body) = (0u32, 0u32, 0u32);
+    let (mut s1, mut s2, mut m) = (0.0f64, 0.0f64, 0u32);
+    for y in 0..h {
+        for x in 0..w {
+            let c = n[y * w + x];
+            let inside = row[y].0 < x && x < row[y].1 && col[x].0 < y && y < col[x].1;
+            body += u32::from(c > 0 || inside);
+            if row[y].0 < x && x < row[y].1 && col[x].0 < y && y < col[x].1 {
+                enclosed += 1;
+                empty += u32::from(c == 0);
+            }
+            if x > 0 && y > 0 && x + 1 < w && y + 1 < h && (0..9).all(|i| n[(y + i / 3 - 1) * w + x + i % 3 - 1] > 0) {
+                s1 += f64::from(c);
+                s2 += f64::from(c) * f64::from(c);
+                m += 1;
+            }
+        }
+    }
+    let frac = if enclosed == 0 { 0.0 } else { empty as f32 / enclosed as f32 };
+    let cv = if m == 0 {
+        0.0
+    } else {
+        let mean = s1 / f64::from(m);
+        ((s2 / f64::from(m) - mean * mean).max(0.0).sqrt() / mean) as f32
+    };
+    let area = body as f32 * cell * cell / px.len().max(1) as f32;
+    Spacing { holes: frac, spread: cv, area_per_particle: area }
+}
+
 #[cfg(test)]
 mod probes {
     use super::*;
@@ -239,5 +301,34 @@ mod probes {
         assert!((stream_gap(&xs, &ys, 0.0, 1.0, 0.0, 50.0) - 11.0).abs() < 1e-4); // centre to centre across ten empty pixels
         let ys: Vec<f32> = (0..50).map(|i| i as f32 + 0.5).collect();
         assert!(stream_gap(&xs[..1].repeat(50), &ys, 0.0, 1.0, 0.0, 50.0) <= 1.0);
+    }
+
+    #[test]
+    fn holes_sees_voids_and_clumps() {
+        let (px, py) = block(0, 40, 0, 40);
+        assert_eq!(holes(&px, &py, 2.0), Spacing { holes: 0.0, spread: 0.0, area_per_particle: 1.0 });
+        // Every particle in a 4x4 patch removed: 4 of the 400 cells, all enclosed.
+        let keep: Vec<usize> = (0..px.len()).filter(|&k| !(px[k] > 20.0 && px[k] < 24.0 && py[k] > 20.0 && py[k] < 24.0)).collect();
+        let (hx, hy): (Vec<f32>, Vec<f32>) = keep.iter().map(|&k| (px[k], py[k])).unzip();
+        let f = holes(&hx, &hy, 2.0).holes;
+        assert!(f > 0.0 && f < 0.02, "{f}");
+        // A checkerboard of emptied cells over the middle 12x12: 72 holes in 18x18 enclosed cells.
+        let board = |x: f32, y: f32| (8.0..32.0).contains(&x) && (8.0..32.0).contains(&y) && ((x / 2.0) as i32 + (y / 2.0) as i32) % 2 == 0;
+        let (bx, by): (Vec<f32>, Vec<f32>) = (0..px.len()).filter(|&k| !board(px[k], py[k])).map(|k| (px[k], py[k])).unzip();
+        let sp = holes(&bx, &by, 2.0);
+        let f = sp.holes;
+        // The body keeps its area while it loses a ninth of its particles (72 cells of 4 of 1600).
+        assert!((sp.area_per_particle - 1600.0 / (1600.0 - 288.0)).abs() < 1e-4, "{sp:?}");
+        assert!((f - 72.0 / 324.0).abs() < 1e-6, "{f}");
+        // Every other cell doubled: counts of 8 and 4, a spread of a third, no holes.
+        let (mut dx, mut dy) = (px.clone(), py.clone());
+        for k in 0..px.len() {
+            if ((px[k] / 2.0) as i32 + (py[k] / 2.0) as i32) % 2 == 0 {
+                dx.push(px[k]);
+                dy.push(py[k]);
+            }
+        }
+        let sp = holes(&dx, &dy, 2.0);
+        assert!(sp.holes == 0.0 && (sp.spread - 1.0 / 3.0).abs() < 0.01, "{sp:?}");
     }
 }

@@ -49,7 +49,10 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
     let (w, h) = (view.w as f32 * s, view.h as f32 * s);
     let outside = (0..p.len()).filter(|&i| !(p.x_m[i].is_finite() && p.y_m[i].is_finite() && (0.0..w).contains(&p.x_m[i]) && (0.0..h).contains(&p.y_m[i]))).count();
     let n = ticks.saturating_sub(1).max(1) as f64;
+    let snap = sim.snapshot();
+    let sp = jp_harness::measures::holes(&snap.px, &snap.py, 2.0);
     println!("adapter {}", g.adapter);
+    println!("holes {:.4} spread {:.3} area per particle {:.3}", sp.holes, sp.spread, sp.area_per_particle);
     println!(
         "scale {k} particles {} cells {}x{} levels {} dispatches/substep {} first tick {:.0} ms",
         g.particles(),
