@@ -33,6 +33,11 @@ pub struct Material {
     pub friction_angle_deg: f32,
     #[serde(default)]
     pub cohesion_pa: f32,
+    /// Elastoplastic grains (ADR 0009): the elastic response under the yield surface.
+    #[serde(default)]
+    pub youngs_modulus_pa: f32,
+    #[serde(default)]
+    pub poisson_ratio: f32,
     pub colour_rgb: [u8; 3],
     #[serde(default)]
     pub deep_rgb: Option<[u8; 3]>,
@@ -46,6 +51,8 @@ pub struct Material {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MatterSettings {
+    pub granular_model: GranularModel,
+    pub elastic_cfl: f32,
     pub cfl: f32,
     pub max_substeps: u32,
     pub matter_cell_fill: f32,
@@ -59,6 +66,16 @@ pub struct MatterSettings {
     pub multigrid_correction: f32,
 }
 
+
+/// The two candidates of brief 5.4, while the granular spike decides between them (ADR 0009).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GranularModel {
+    /// A: frictional yield on the incompressible solver.
+    Frictional,
+    /// B: elastoplastic MPM with a Drucker-Prager yield surface.
+    Elastoplastic,
+}
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -9,7 +9,9 @@
   (commands in CLAUDE.md), viewer at `public/` running three pixel sizes live, report at `public/report/`.
 - Native and wasm hashes agree on both scenes at all sizes.
 - Verdict: WRONG. Dam break passes mass, front speed and back-wall collapse; gate depth 0.56 H (band at most 0.50)
-  and end roughness are WRONG. Sand pour is WRONG throughout: it splashes like water and never heaps.
+  and end roughness are WRONG. Sand pour now uses candidate B (elastoplastic grains, ADR 0009): it heaps and nearly
+  holds, but repose is 12 to 21 deg (band 30 to 36), packing 1.2 to 1.4 per pixel (band 0.9 to 1.05), and it creeps
+  above 0.05 m.
 
 ## Direction from Robin (2026-10-05, after the films)
 
@@ -25,8 +27,13 @@ when it comes, is wgpu so the same renderer can also compile to WebGPU.
 
 1. Robin picks the pixel size from the films (ROBIN-TODO 5). Then it goes in `data/settings.toml` and ADR 0005.
 2. M0 leftovers done 2026-10-05: layer test, run-twice determinism test, tick-order ADR 0007.
-3. Granular spike: the impact splash (ADR 0005, open). Then the liquid spike for gate depth and settling.
-4. Performance (ADR 0008). Step 1 done: multigrid-preconditioned PCG over row runs; dam break 2.5 ms/tick at 9k
+3. Granular spike, in progress (ADR 0009): B beats A, which never rests. Two causes are found: the heap is too few
+   cells tall for the method (a 3x pour lifts the angle from 17 to 25 deg), and F drifts from the packing through
+   the dilation bank. Next there: one volume mechanism for grains (geometry owns volume, F keeps shear), and a
+   repose scene big enough for the method.
+4. Rigid spike (brief 11.1, item 3), not started. The brief runs it alongside liquid, before granular; it is the
+   largest missing piece of M1. Proposed to Robin as the next spike, 2026-10-05.
+5. Performance (ADR 0008). Step 1 done: multigrid-preconditioned PCG over row runs; dam break 2.5 ms/tick at 9k
    particles, 20 at 50k, 112 at 230k (`jp bench`). Step 3 (classify from chunks) and a bit-identical tidy round
    done: 50k about 15 % faster. Single-thread tuning is now at the noise floor; next are the structural steps:
    exact sleeping, native threads over fixed partitions (1-against-N hash test), grids per active region.

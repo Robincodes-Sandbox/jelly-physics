@@ -42,6 +42,48 @@ pub fn tan(x: f32) -> f32 {
     sin(x) / cos(x)
 }
 
+const LN2: f32 = core::f32::consts::LN_2;
+
+/// Natural logarithm for x > 0 (0 and below give the log of the smallest normal): x = m 2^e with m in
+/// [sqrt(1/2), sqrt(2)), ln m = 2 atanh((m - 1) / (m + 1)) by its odd series. Relative error under 1e-6.
+pub fn ln(x: f32) -> f32 {
+    let x = x.max(f32::MIN_POSITIVE);
+    let bits = x.to_bits();
+    let mut e = ((bits >> 23) & 0xff) as i32 - 127;
+    let mut m = f32::from_bits((bits & 0x007f_ffff) | 0x3f80_0000);
+    if m > core::f32::consts::SQRT_2 {
+        m *= 0.5;
+        e += 1;
+    }
+    let t = (m - 1.0) / (m + 1.0);
+    let t2 = t * t;
+    let mut term = t;
+    let mut sum = t;
+    let mut k = 1.0f32;
+    for _ in 0..6 {
+        term *= t2;
+        k += 2.0;
+        sum += term / k;
+    }
+    e as f32 * LN2 + 2.0 * sum
+}
+
+/// e^x, clamped to the normal range: x = k ln 2 + r with |r| <= ln 2 / 2, e^r by its Taylor series, times 2^k.
+pub fn exp(x: f32) -> f32 {
+    let x = x.clamp(-87.0, 88.0);
+    let k = floor(x / LN2 + 0.5);
+    let r = x - k * LN2;
+    let mut term = 1.0f32;
+    let mut sum = 1.0f32;
+    let mut n = 0.0f32;
+    for _ in 0..9 {
+        n += 1.0;
+        term = term * r / n;
+        sum += term;
+    }
+    sum * f32::from_bits(((k as i32 + 127) as u32) << 23)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,5 +95,17 @@ mod tests {
             assert!((sin(x) - x.sin()).abs() < 2e-6, "{i}");
             assert!((tan(x) - x.tan()).abs() / x.tan().max(1.0) < 1e-5, "{i}");
         }
+    }
+
+    #[test]
+    fn ln_and_exp_match_platform_closely() {
+        for i in 1..4000 {
+            let x = i as f32 * 0.001;
+            assert!((ln(x) - x.ln()).abs() <= 1e-6 * x.ln().abs().max(1.0), "ln {x}");
+            let y = (i as f32 - 2000.0) * 0.01;
+            assert!((exp(y) - y.exp()).abs() <= 2e-6 * y.exp(), "exp {y}");
+        }
+        assert!((ln(1e30) - 1e30f32.ln()).abs() < 1e-4);
+        assert!((ln(1e-30) - 1e-30f32.ln()).abs() < 1e-4);
     }
 }

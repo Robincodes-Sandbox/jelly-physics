@@ -42,16 +42,21 @@ fn gather(field: &[f32], w: usize, fx: f32, fy: f32, h: f32) -> (f32, f32, f32) 
 }
 
 impl Mac {
-    pub fn particle_to_grid(&mut self, p: &Particles) {
+    /// `shift` is empty, or per particle an addition to (cux, cuy, cvx, cvy) that carries a stress (elastoplastic).
+    pub fn particle_to_grid(&mut self, p: &Particles, shift: &[[f32; 4]]) {
         let vol = self.s * self.s * self.s;
         let h = self.h;
         let (uw, vw) = (self.nx + 1, self.nx);
         for k in 0..p.len() {
             let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
             let m = p.mass_kg[k];
+            let (mut cu, mut cv) = ((p.cux[k], p.cuy[k]), (p.cvx[k], p.cvy[k]));
+            if let Some(d) = shift.get(k) {
+                (cu, cv) = ((cu.0 + d[0], cu.1 + d[1]), (cv.0 + d[2], cv.1 + d[3]));
+            }
             // u: offset (0, 1/2); v: offset (1/2, 0)
-            scatter(&mut self.um, &mut self.uvol, &mut self.u, uw, gx, gy - 0.5, h, m, p.vx_m_s[k], (p.cux[k], p.cuy[k]), vol);
-            scatter(&mut self.vm, &mut self.vvol, &mut self.v, vw, gx - 0.5, gy, h, m, p.vy_m_s[k], (p.cvx[k], p.cvy[k]), vol);
+            scatter(&mut self.um, &mut self.uvol, &mut self.u, uw, gx, gy - 0.5, h, m, p.vx_m_s[k], cu, vol);
+            scatter(&mut self.vm, &mut self.vvol, &mut self.v, vw, gx - 0.5, gy, h, m, p.vy_m_s[k], cv, vol);
         }
         for f in 0..self.u.len() {
             self.uvalid[f] = self.um[f] > 0.0;

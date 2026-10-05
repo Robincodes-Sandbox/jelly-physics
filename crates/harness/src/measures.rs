@@ -1,7 +1,7 @@
 //! Measures read particle positions in pixels and speeds in m/s, as the snapshot carries them. Each has a probe test
 //! below built to make it fail if it lies (brief 9.1.7); `PROBED` lists the measures that have one.
 
-pub const PROBED: &[&str] = &["front", "column_depth", "roughness", "heap_profile", "flank_angle", "aspect", "stream_gap"];
+pub const PROBED: &[&str] = &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap"];
 
 /// Right edge of the rightmost pixel column holding at least `min_count` particles below `max_y`.
 /// A lone droplet thrown ahead of the front is not the front.
@@ -32,6 +32,26 @@ pub fn heap_profile(px: &[f32], speed: &[f32], x0: i32, x1: i32, rest_m_s: f32) 
         }
     }
     h
+}
+
+/// Height of the top resting particle per column over x0..x1, in pixels above `floor_y`: the heap's surface as it is
+/// seen, which a column count undercounts when the heap is loose. Columns with nothing at rest read 0.
+pub fn surface_profile(px: &[f32], py: &[f32], speed: &[f32], x0: i32, x1: i32, floor_y: f32, rest_m_s: f32) -> Vec<f32> {
+    let mut h = vec![0.0f32; (x1 - x0).max(0) as usize];
+    for k in 0..px.len() {
+        let x = px[k].floor() as i32;
+        if x >= x0 && x < x1 && speed[k] < rest_m_s {
+            let c = &mut h[(x - x0) as usize];
+            *c = c.max(py[k] - floor_y + 0.5);
+        }
+    }
+    h
+}
+
+/// Particles per pixel of area under the surface: 1 is the packing a pour starts with, below it the heap is loose.
+pub fn packing(counts: &[f32], surface: &[f32]) -> f32 {
+    let area: f32 = surface.iter().sum();
+    if area == 0.0 { 0.0 } else { counts.iter().sum::<f32>() / area }
 }
 
 /// Standard deviation of column heights over the columns, in pixels.
@@ -151,6 +171,22 @@ mod probes {
         speed[0] = 3.0;
         let h = heap_profile(&px, &speed, 0, 4, 0.1);
         assert_eq!(h, vec![4.0, 5.0, 5.0, 5.0]);
+    }
+
+    #[test]
+    fn surface_reads_height_through_a_loose_heap() {
+        // A column of five particles at every other pixel stands ten pixels high but counts five.
+        let px = vec![0.5; 5];
+        let py: Vec<f32> = (0..5).map(|i| 2.0 * i as f32 + 0.5).collect();
+        let speed = vec![0.0; 5];
+        let s = surface_profile(&px, &py, &speed, 0, 1, 0.0, 0.1);
+        assert_eq!(s, vec![9.0]);
+        let c = heap_profile(&px, &speed, 0, 1, 0.1);
+        assert!((packing(&c, &s) - 5.0 / 9.0).abs() < 1e-6);
+        let (bx, by) = block(0, 4, 0, 6);
+        let sb = surface_profile(&bx, &by, &vec![0.0; bx.len()], 0, 4, 0.0, 0.1);
+        assert_eq!(sb, vec![6.0; 4]);
+        assert_eq!(packing(&heap_profile(&bx, &vec![0.0; bx.len()], 0, 4, 0.1), &sb), 1.0);
     }
 
     #[test]

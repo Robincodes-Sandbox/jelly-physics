@@ -126,7 +126,8 @@ impl Mac {
     }
 
     /// Solid pixels from fixed terrain; cells from solids and particle volume; per-cell density and grain constants.
-    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams) {
+    /// With `elastic`, grain cells are AIR to the projection: elastoplastic grains carry their own pressure.
+    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams, elastic: bool) {
         let w = 2 * self.nx;
         // Chunk by chunk over the overlap with the box, a row slice at a time; `solid_px` starts false.
         let fixed: Vec<bool> = (0..=table.len()).map(|m| table.family(MaterialId(m as u16)) == Some(Family::Fixed)).collect();
@@ -186,7 +187,7 @@ impl Mac {
                 self.granular[c] = self.gmass[c] * 2.0 > self.cmass[c];
                 self.cell[c] = if solid >= 2 {
                     SOLID
-                } else if self.occupancy[c] >= fill {
+                } else if self.occupancy[c] >= fill && !(elastic && self.granular[c]) {
                     MATTER
                 } else {
                     AIR

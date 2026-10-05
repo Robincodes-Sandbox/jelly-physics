@@ -4,6 +4,7 @@
 //!
 //! Reads: particles, fixed world pixels (as solid boundaries). Writes: particles only.
 
+mod elastoplastic;
 mod granular;
 mod grid;
 mod multigrid;
@@ -11,7 +12,7 @@ mod project;
 mod transfer;
 
 use grid::Mac;
-use jp_materials::{MatterSettings, Table};
+use jp_materials::{GranularModel, MatterSettings, Table};
 use jp_world::World;
 
 #[derive(Clone, Debug)]
@@ -35,6 +36,7 @@ pub struct StepStats {
 #[derive(Default)]
 pub struct MatterSolver {
     mac: Mac,
+    shift: Vec<[f32; 4]>,
 }
 
 impl MatterSolver {
@@ -45,6 +47,8 @@ impl MatterSolver {
         }
         let h = 2.0 * params.pixel_size_m;
         let s = &params.settings;
+        let lame = if s.granular_model == GranularModel::Elastoplastic { elastoplastic::lame(table) } else { Vec::new() };
+        let wave = elastoplastic::wave_speed(&world.particles, &lame);
         let mut elapsed = 0.0f32;
         let mut n = 0u32;
         while elapsed < dt_s {
@@ -53,6 +57,9 @@ impl MatterSolver {
             let remaining = dt_s - elapsed;
             let left = s.max_substeps.saturating_sub(n).max(1) as f32;
             let mut sub = (s.cfl * h / vmax.max(1e-6)).min(remaining);
+            if let Some(c) = wave {
+                sub = sub.min(s.elastic_cfl * h / c);
+            }
             if sub < remaining / left {
                 sub = remaining / left;
                 stats.hit_substep_guard = n + 1 >= s.max_substeps;
@@ -60,7 +67,8 @@ impl MatterSolver {
             if remaining - sub < 1e-7 * dt_s {
                 sub = remaining;
             }
-            let r = self.substep(world, table, params, sub);
+            let elastic = if wave.is_some() { Some(lame.as_slice()) } else { None };
+            let r = self.substep(world, table, params, sub, elastic);
             stats.pcg_iterations_max = stats.pcg_iterations_max.max(r.0);
             stats.pcg_residual_max = stats.pcg_residual_max.max(r.1);
             elapsed += sub;
@@ -71,18 +79,31 @@ impl MatterSolver {
         stats
     }
 
-    fn substep(&mut self, world: &mut World, table: &Table, params: &MatterParams, dt: f32) -> (u32, f32) {
+    /// `elastic` holds the Lame constants when elastoplastic grains are present (candidate B, ADR 0009).
+    fn substep(&mut self, world: &mut World, table: &Table, params: &MatterParams, dt: f32, elastic: Option<&[Option<elastoplastic::Lame>]>) -> (u32, f32) {
         let mac = &mut self.mac;
         mac.fit(&world.particles, params.pixel_size_m);
-        mac.particle_to_grid(&world.particles);
-        mac.classify(world, table, params);
+        self.shift.clear();
+        if let Some(l) = elastic {
+            elastoplastic::stress_shift(&world.particles, l, dt, 2.0 * params.pixel_size_m, &mut self.shift);
+        }
+        mac.particle_to_grid(&world.particles, &self.shift);
+        mac.classify(world, table, params, elastic.is_some());
         mac.apply_gravity(dt, params.gravity_m_s2);
+        if elastic.is_some() {
+            elastoplastic::boundary_friction(mac);
+        }
         mac.enforce_solids();
         let solve = project::project(mac, dt, &params.settings);
-        granular::friction(mac, dt);
+        if params.settings.granular_model == GranularModel::Frictional {
+            granular::friction(mac, dt);
+        }
         mac.enforce_solids();
         mac.extrapolate(3);
         mac.grid_to_particle(&mut world.particles);
+        if let Some(l) = elastic {
+            elastoplastic::deform(&mut world.particles, l, dt);
+        }
         // Coulomb coefficient per material id against terrain: tan(phi) for grains, none for liquids.
         let mu: Vec<f32> = (0..=table.len())
             .map(|id| match table.get(jp_materials::MaterialId(id as u16)) {

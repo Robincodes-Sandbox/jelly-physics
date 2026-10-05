@@ -210,7 +210,8 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             bands.push(judge("mass against particle count", Kind::Conservation, mass_err, 0.0, 1e-6, "relative", "every particle keeps its mass", "exact"));
             let snap = sim.snapshot();
             let sp = speeds(&snap);
-            let profile = m::heap_profile(&snap.px, &sp, WALL, p.floor_w - WALL, 0.1);
+            let counts = m::heap_profile(&snap.px, &sp, WALL, p.floor_w - WALL, 0.1);
+            let profile = m::surface_profile(&snap.px, &snap.py, &sp, WALL, p.floor_w - WALL, WALL as f32, 0.1);
             let phi = 33.0;
             let (l, rr) = m::flank_angles(&profile).unwrap_or((f32::NAN, f32::NAN));
             bands.push(judge("repose angle, mean of flanks", Kind::Law, f64::from(0.5 * (l + rr)), phi - 3.0, phi + 3.0, "deg",
@@ -218,6 +219,8 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             let tan_phi = (phi as f64).to_radians().tan();
             bands.push(judge("heap aspect (spire check)", Kind::Realism, f64::from(m::aspect(&profile)), 0.0, 1.2 * tan_phi, "",
                 "brief 9.1.6: height over half-width no more than the friction angle allows, 20 percent margin", "aspect"));
+            bands.push(judge("heap packing, particles per pixel under the surface", Kind::Realism, f64::from(m::packing(&counts, &profile)), 0.9, 1.05, "",
+                "a pour starts at one particle per pixel; a heap at rest holds that within 10 percent, not a loose froth", "packing"));
             let ms = r.series.col("mean_speed_m_s");
             let last_s = at(&t, t[t.len() - 1] - 1.0);
             let creep = ms[last_s..].iter().fold(0.0f64, |a, &b| a.max(b));

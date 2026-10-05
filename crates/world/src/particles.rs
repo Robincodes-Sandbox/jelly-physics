@@ -14,6 +14,13 @@ pub struct Particles {
     pub cuy: Vec<f32>,
     pub cvx: Vec<f32>,
     pub cvy: Vec<f32>,
+    /// Elastic deformation gradient, row-major, for elastoplastic grains; identity for everything else.
+    pub fe_xx: Vec<f32>,
+    pub fe_xy: Vec<f32>,
+    pub fe_yx: Vec<f32>,
+    pub fe_yy: Vec<f32>,
+    /// Log volume an elastoplastic grain gained by separating; compression spends it before any stress builds.
+    pub dilation: Vec<f32>,
     pub mass_kg: Vec<f32>,
     pub material: Vec<u16>,
     pub seed: Vec<u8>,
@@ -55,6 +62,11 @@ impl Particles {
         self.cuy.push(0.0);
         self.cvx.push(0.0);
         self.cvy.push(0.0);
+        self.fe_xx.push(1.0);
+        self.fe_xy.push(0.0);
+        self.fe_yx.push(0.0);
+        self.fe_yy.push(1.0);
+        self.dilation.push(0.0);
         self.mass_kg.push(s.mass_kg);
         self.material.push(s.material.0);
         self.seed.push(s.seed);
@@ -71,6 +83,9 @@ impl Particles {
 
     pub(crate) fn hash(&self, h: &mut StateHasher) {
         for v in [&self.x_m, &self.y_m, &self.vx_m_s, &self.vy_m_s, &self.cux, &self.cuy, &self.cvx, &self.cvy] {
+            h.f32s(v);
+        }
+        for v in [&self.fe_xx, &self.fe_xy, &self.fe_yx, &self.fe_yy, &self.dilation] {
             h.f32s(v);
         }
         h.f32s(&self.mass_kg);
@@ -103,6 +118,9 @@ impl Particles {
             filt(v, &mask);
         }
         for v in [&mut self.cvx, &mut self.cvy, &mut self.mass_kg, &mut self.enthalpy_j_kg, &mut self.moisture] {
+            filt(v, &mask);
+        }
+        for v in [&mut self.fe_xx, &mut self.fe_xy, &mut self.fe_yx, &mut self.fe_yy, &mut self.dilation] {
             filt(v, &mask);
         }
         filt(&mut self.material, &mask);
