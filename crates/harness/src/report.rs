@@ -45,6 +45,7 @@ table{{border-collapse:collapse;margin:6px 0 12px}} td,th{{border:1px solid #2a2
 figcaption{{color:#8b8e96;font-size:11px}} video{{image-rendering:pixelated;border:1px solid #2a2c31;max-width:100%}}
 .muted{{color:#8b8e96}} .headline{{font-size:16px;padding:8px 12px;border:1px solid #2a2c31;display:inline-block}}
 </style>
+<script>let b=null;setInterval(async()=>{{const r=await fetch('build.txt',{{cache:'no-store'}}).catch(()=>null);if(!r?.ok||r.headers.get('content-type')?.startsWith('text/html'))return;const t=await r.text();if(b!==null&&t!==b)location.reload();b=t;}},2000);</script>
 <h1>Jelly Physics v4: harness report</h1>
 <p class="muted">commit {} &middot; physics version {}</p>
 <p class="headline">verdict <span class="{}">{}</span> <span class="muted">(worst of {} judgements)</span></p>

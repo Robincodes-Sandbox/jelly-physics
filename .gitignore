@@ -7,3 +7,4 @@ node_modules/
 .claude/skills/speckit-*
 /target/
 /public/report/
+/public/viewer/build.txt

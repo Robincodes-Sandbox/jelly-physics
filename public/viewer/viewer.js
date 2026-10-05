@@ -82,6 +82,18 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// tools/watch.sh rewrites build.txt after each rebuild; reload onto it, keeping the scene.
+let build = null;
+setInterval(async () => {
+  const r = await fetch('viewer/build.txt', { cache: 'no-store' }).catch(() => null);
+  if (!r?.ok || r.headers.get('content-type')?.startsWith('text/html')) return;
+  const b = await r.text();
+  if (build !== null && b !== build) { sessionStorage.setItem('jp-scene', $('scene').value); location.reload(); }
+  build = b;
+}, 1000);
+const kept = sessionStorage.getItem('jp-scene');
+if (kept !== null) $('scene').value = kept;
+
 $('scene').onchange = start;
 $('restart').onclick = start;
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'resume' : 'pause'; };
