@@ -26,3 +26,11 @@
 
 - "Nice. starts getting ludicrously slow after just a bit of water, sand, gravel etc". The body tools land; the
   matter step at the 1.5 cm play pixel is the cost. Measure per material before changing anything.
+
+## 2026-10-05, sandbox after the button styles (cbdae0a)
+
+"It looks like the interface is maybe 2x too big (it's way off bottom of screen)." Fixed in df25ab5: the scale fits
+height as well as width. "The whole sand pile, all particles are still jittering. Are we still calculating a lot for
+particles that could be assumed to be mostly at rest? Can some particles be allocated more compute time than
+others?" Measured: a settled 1.5 cm heap creeps at 0.008 m/s mean (0.5 px/s), 0.019 max, 12 s in, still 13 substeps
+a tick. Answer: settle and mobilise (brief 4.4), chunk activity (4.3), substeps per region (ADR 0008).
