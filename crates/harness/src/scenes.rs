@@ -78,9 +78,11 @@ pub fn build(id: SceneId, table: &Table, tick_hz: u32) -> Scene {
                 fill(rock, rect(0, 0, right + WALL, WALL)),
                 fill(rock, rect(0, WALL, WALL, WALL + g.tank_h)),
                 fill(rock, rect(right, WALL, right + WALL, WALL + g.tank_h)),
+                // A lid: the run-up at the far wall reaches past any wall a 10 m column can be given.
+                fill(rock, rect(0, WALL + g.tank_h, right + WALL, 2 * WALL + g.tank_h)),
                 fill(mat(table, "water"), rect(WALL, WALL, WALL + g.column_w, WALL + g.column_h)),
             ];
-            let view = View { x0: 0, y0: 0, w: (right + WALL) as usize, h: (WALL + g.tank_h + 8) as usize };
+            let view = View { x0: 0, y0: 0, w: (right + WALL) as usize, h: (2 * WALL + g.tank_h) as usize };
             Scene { id, commands, duration_s: 10.0, view }
         }
         SceneId::SandPour => {

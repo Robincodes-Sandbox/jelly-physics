@@ -132,8 +132,8 @@ fn sample(scene: SceneId, snap: &jp_sim::Snapshot, sim: &Sim) -> (Vec<&'static s
     let sp = speeds(snap);
     let mean_speed = if sp.is_empty() { 0.0 } else { sp.iter().map(|&v| f64::from(v)).sum::<f64>() / n };
     let st = &sim.last.matter;
-    let common = [snap.seconds, mass, n, mean_speed, f64::from(st.substeps), f64::from(st.pcg_iterations_max)];
-    let mut names = vec!["t_s", "mass_kg", "particles", "mean_speed_m_s", "substeps", "pcg_iterations"];
+    let common = [snap.seconds, mass, n, mean_speed, f64::from(st.substeps), f64::from(st.pcg_iterations_max), f64::from(st.grid_cells)];
+    let mut names = vec!["t_s", "mass_kg", "particles", "mean_speed_m_s", "substeps", "pcg_iterations", "grid_cells"];
     let mut row: Vec<f64> = common.to_vec();
     match scene {
         SceneId::DamBreak => {

@@ -26,6 +26,16 @@ Rust is installed (rustup via brew) but may not be on PATH. Prefix
 `export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"`. Name any install command before running it.
 There is no `timeout` command on macOS. Record the project's commands here as they come into being.
 
+| command | does |
+|---|---|
+| `cargo test --release --workspace` | unit tests and measure probes |
+| `cargo build --release -p jp-harness` | builds `./target/release/jp` |
+| `jp report` | every scene at 0.05, 0.1, 0.2 m: bands, contact sheets, films into `public/report/` (needs ffmpeg); non-zero on an unlisted WRONG |
+| `jp series <scene> <s> <every> [until_s]` | the recorded series as text, and the bands; scene 0 dam break, 1 sand pour |
+| `jp hash <scene> <s> <ticks>` / `node tools/wasm-hash.mjs <scene> <s> <ticks>` | native and wasm state hashes; must match |
+| `jp frame <scene> <s> <seconds> <out.png>` | one rendered frame, for looking |
+| `cargo build --release -p jp-web --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/jp_web.wasm public/viewer/jp.wasm` | the viewer's wasm; rebuild after any sim change |
+
 ## Docs index
 
 | file | read when |
