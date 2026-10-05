@@ -159,19 +159,21 @@ fn max_abs(idx: &[u32], a: &[f32]) -> f32 {
 fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &MatterSettings) -> (u32, f32) {
     let (nx, n) = (mac.nx, mac.nx * mac.ny);
     let idx: Vec<u32> = (0..n as u32).filter(|&c| mac.cell[c as usize] == MATTER).collect();
+    // Matter cells hold particles, and fit() keeps a margin of cells around every particle, so all four neighbours
+    // of a matter cell exist. Coefficients to non-matter neighbours are zero, so no boundary tests are needed.
+    debug_assert!(idx.iter().all(|&c| {
+        let (i, j) = (c as usize % nx, c as usize / nx);
+        i > 0 && i + 1 < nx && j > 0 && j + 1 < mac.ny
+    }));
     // MIC(0) with tau 0.97 and safety 0.25.
     let mut precon = vec![0.0f32; n];
     for &c in &idx {
         let c = c as usize;
         let (mut e, d) = (diag[c], diag[c]);
-        if c % nx > 0 {
-            let l = c - 1;
-            e -= (ax[l] * precon[l]) * (ax[l] * precon[l]) + 0.97 * (ax[l] * ay[l] * precon[l] * precon[l]);
-        }
-        if c >= nx {
-            let b = c - nx;
-            e -= (ay[b] * precon[b]) * (ay[b] * precon[b]) + 0.97 * (ay[b] * ax[b] * precon[b] * precon[b]);
-        }
+        let l = c - 1;
+        e -= (ax[l] * precon[l]) * (ax[l] * precon[l]) + 0.97 * (ax[l] * ay[l] * precon[l] * precon[l]);
+        let b = c - nx;
+        e -= (ay[b] * precon[b]) * (ay[b] * precon[b]) + 0.97 * (ay[b] * ax[b] * precon[b] * precon[b]);
         if e < 0.25 * d {
             e = d;
         }
@@ -180,44 +182,20 @@ fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &Mat
     let apply_precon = |r: &[f32], z: &mut [f32], q: &mut [f32]| {
         for &c in &idx {
             let c = c as usize;
-            let mut t = r[c];
-            if c % nx > 0 {
-                t -= ax[c - 1] * precon[c - 1] * q[c - 1];
-            }
-            if c >= nx {
-                t -= ay[c - nx] * precon[c - nx] * q[c - nx];
-            }
+            // The row below is ready long before the cell to the left: subtract it first, off the critical path.
+            let t = r[c] - ay[c - nx] * precon[c - nx] * q[c - nx] - ax[c - 1] * precon[c - 1] * q[c - 1];
             q[c] = t * precon[c];
         }
         for &c in idx.iter().rev() {
             let c = c as usize;
-            let mut t = q[c];
-            if c % nx + 1 < nx {
-                t -= ax[c] * precon[c] * z[c + 1];
-            }
-            if c + nx < n {
-                t -= ay[c] * precon[c] * z[c + nx];
-            }
+            let t = q[c] - ay[c] * precon[c] * z[c + nx] - ax[c] * precon[c] * z[c + 1];
             z[c] = t * precon[c];
         }
     };
     let apply_a = |x: &[f32], out: &mut [f32]| {
         for &c in &idx {
             let c = c as usize;
-            let mut t = diag[c] * x[c];
-            if c % nx > 0 {
-                t += ax[c - 1] * x[c - 1];
-            }
-            if c % nx + 1 < nx {
-                t += ax[c] * x[c + 1];
-            }
-            if c >= nx {
-                t += ay[c - nx] * x[c - nx];
-            }
-            if c + nx < n {
-                t += ay[c] * x[c + nx];
-            }
-            out[c] = t;
+            out[c] = diag[c] * x[c] + ax[c - 1] * x[c - 1] + ax[c] * x[c + 1] + ay[c - nx] * x[c - nx] + ay[c] * x[c + nx];
         }
     };
     let p = &mut mac.p;
