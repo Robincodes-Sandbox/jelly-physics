@@ -52,7 +52,13 @@ pub struct MatterSettings {
     pub density_correction: f32,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
+    pub multigrid_sweeps: u32,
+    pub multigrid_weight: f32,
+    pub multigrid_coarse_cells: u32,
+    pub multigrid_coarse_sweeps: u32,
+    pub multigrid_correction: f32,
 }
+
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

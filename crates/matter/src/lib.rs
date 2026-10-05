@@ -6,6 +6,7 @@
 
 mod granular;
 mod grid;
+mod multigrid;
 mod project;
 
 use grid::Mac;

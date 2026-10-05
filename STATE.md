@@ -26,11 +26,9 @@ when it comes, is wgpu so the same renderer can also compile to WebGPU.
 1. Robin picks the pixel size from the films (ROBIN-TODO 5). Then it goes in `data/settings.toml` and ADR 0005.
 2. M0 leftovers done 2026-10-05: layer test, run-twice determinism test, tick-order ADR 0007.
 3. Granular spike: the impact splash (ADR 0005, open). Then the liquid spike for gate depth and settling.
-4. Performance ADR, web first and native headroom, all within the determinism rules: grids per active region
-   instead of one bounding box, sleeping (exact), PCG warm start and a multigrid preconditioner, wasm simd128,
-   native threads over a fixed partition with fixed-order reductions (wasm threads later: needs COOP/COEP headers).
-   Baseline now: 9,216 particles at 10-14 ms/tick native, single-threaded; the viewer runs three copies at 0.6x real
-   time. Brief M1 asks for costs at 50,000 and 230,000 particles.
+4. Performance (ADR 0008). Step 1 done: multigrid-preconditioned PCG over row runs; dam break 2.5 ms/tick at 9k
+   particles, 20 at 50k, 112 at 230k (`jp bench`). Next in the ADR's order: grids per active region, classify from
+   chunks, exact sleeping, native threads over fixed partitions.
 
 ## Waiting on Robin
 

@@ -4,7 +4,7 @@
 //! enters their velocity, so the correction cannot add kinetic energy (after Kugelstadt et al. 2019).
 
 use crate::grid::{Mac, AIR, MATTER, SOLID};
-use jp_base::dmath::sqrt;
+use crate::multigrid::Multigrid;
 use jp_materials::MatterSettings;
 
 /// Density on a face: from particle weights where there are any, else from the matter cells beside it.
@@ -142,101 +142,76 @@ fn gradient(mac: &mut Mac, dt: f32, urho: &[f32], vrho: &[f32], u: &mut [f32], v
     }
 }
 
-fn dot(idx: &[u32], a: &[f32], b: &[f32]) -> f64 {
+fn dot(runs: &[(usize, usize)], a: &[f32], b: &[f32]) -> f64 {
     let mut s = 0.0f64;
-    for &c in idx {
-        s += f64::from(a[c as usize]) * f64::from(b[c as usize]);
+    for &(i, e) in runs {
+        for (x, y) in a[i..e].iter().zip(&b[i..e]) {
+            s += f64::from(*x) * f64::from(*y);
+        }
     }
     s
 }
 
-fn max_abs(idx: &[u32], a: &[f32]) -> f32 {
-    idx.iter().fold(0.0f32, |m, &c| m.max(a[c as usize].abs()))
+fn max_abs(runs: &[(usize, usize)], a: &[f32]) -> f32 {
+    runs.iter().fold(0.0f32, |m, &(i, e)| a[i..e].iter().fold(m, |m, x| m.max(x.abs())))
 }
 
-/// Solves A p = rhs over MATTER cells; p is left in `mac.p`. Only matter cells are visited, in index order; every
-/// other cell of every vector stays zero, which is what the neighbour terms rely on.
+/// Solves A p = rhs over MATTER cells with conjugate gradients, preconditioned by a multigrid cycle (ADR 0008); p is
+/// left in `mac.p`. Vectors are the multigrid's padded fine level and only matter cells are visited, in index
+/// order; every other entry stays zero, which is what the neighbour terms rely on.
 fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &MatterSettings) -> (u32, f32) {
     let (nx, n) = (mac.nx, mac.nx * mac.ny);
     let idx: Vec<u32> = (0..n as u32).filter(|&c| mac.cell[c as usize] == MATTER).collect();
-    // Matter cells hold particles, and fit() keeps a margin of cells around every particle, so all four neighbours
-    // of a matter cell exist. Coefficients to non-matter neighbours are zero, so no boundary tests are needed.
-    debug_assert!(idx.iter().all(|&c| {
-        let (i, j) = (c as usize % nx, c as usize / nx);
-        i > 0 && i + 1 < nx && j > 0 && j + 1 < mac.ny
-    }));
-    // MIC(0) with tau 0.97 and safety 0.25.
-    let mut precon = vec![0.0f32; n];
-    for &c in &idx {
-        let c = c as usize;
-        let (mut e, d) = (diag[c], diag[c]);
-        let l = c - 1;
-        e -= (ax[l] * precon[l]) * (ax[l] * precon[l]) + 0.97 * (ax[l] * ay[l] * precon[l] * precon[l]);
-        let b = c - nx;
-        e -= (ay[b] * precon[b]) * (ay[b] * precon[b]) + 0.97 * (ay[b] * ax[b] * precon[b] * precon[b]);
-        if e < 0.25 * d {
-            e = d;
-        }
-        precon[c] = if e > 0.0 { 1.0 / sqrt(e) } else { 0.0 };
+    mac.p.iter_mut().for_each(|x| *x = 0.0);
+    let mut mg = Multigrid::build(nx, mac.ny, diag, ax, ay, &idx, s);
+    let (len, pad) = (mg.len(), mg.pad());
+    let runs: Vec<(usize, usize)> = mg.runs().iter().map(|&(a, e)| (a as usize, e as usize)).collect();
+    let mut r = vec![0.0f32; len];
+    for &(a, e) in &runs {
+        r[a..e].copy_from_slice(&rhs[a - pad..e - pad]);
     }
-    let apply_precon = |r: &[f32], z: &mut [f32], q: &mut [f32]| {
-        for &c in &idx {
-            let c = c as usize;
-            // The row below is ready long before the cell to the left: subtract it first, off the critical path.
-            let t = r[c] - ay[c - nx] * precon[c - nx] * q[c - nx] - ax[c - 1] * precon[c - 1] * q[c - 1];
-            q[c] = t * precon[c];
-        }
-        for &c in idx.iter().rev() {
-            let c = c as usize;
-            let t = q[c] - ay[c] * precon[c] * z[c + nx] - ax[c] * precon[c] * z[c + 1];
-            z[c] = t * precon[c];
-        }
-    };
-    let apply_a = |x: &[f32], out: &mut [f32]| {
-        for &c in &idx {
-            let c = c as usize;
-            out[c] = diag[c] * x[c] + ax[c - 1] * x[c - 1] + ax[c] * x[c + 1] + ay[c - nx] * x[c - nx] + ay[c] * x[c + nx];
-        }
-    };
-    let p = &mut mac.p;
-    p.iter_mut().for_each(|x| *x = 0.0);
-    let mut r = vec![0.0f32; n];
-    for &c in &idx {
-        r[c as usize] = rhs[c as usize];
-    }
-    let r0 = max_abs(&idx, &r);
+    let r0 = max_abs(&runs, &r);
     if r0 == 0.0 {
         return (0, 0.0);
     }
-    let (mut z, mut q, mut sv) = (vec![0.0f32; n], vec![0.0f32; n], vec![0.0f32; n]);
-    apply_precon(&r, &mut z, &mut q);
+    let (mut p, mut z, mut sv) = (vec![0.0f32; len], vec![0.0f32; len], vec![0.0f32; len]);
+    mg.precondition(&r, &mut z);
     let mut search = z.clone();
-    let mut sigma = dot(&idx, &z, &r);
-    let mut resid = 1.0f32;
+    let mut sigma = dot(&runs, &z, &r);
+    let mut out = (s.pcg_max_iterations, 1.0f32);
     for it in 0..s.pcg_max_iterations {
-        apply_a(&search, &mut sv);
-        let denom = dot(&idx, &sv, &search);
+        mg.apply_a(&search, &mut sv);
+        let denom = dot(&runs, &sv, &search);
         if denom == 0.0 {
-            return (it, resid);
+            out.0 = it;
+            break;
         }
         let alpha = (sigma / denom) as f32;
-        for &c in &idx {
-            let c = c as usize;
-            p[c] += alpha * search[c];
-            r[c] -= alpha * sv[c];
+        for &(a, e) in &runs {
+            for (pk, sk) in p[a..e].iter_mut().zip(&search[a..e]) {
+                *pk += alpha * sk;
+            }
+            for (rk, vk) in r[a..e].iter_mut().zip(&sv[a..e]) {
+                *rk -= alpha * vk;
+            }
         }
-        resid = max_abs(&idx, &r) / r0;
-        if resid <= s.pcg_tolerance {
-            return (it + 1, resid);
+        out.1 = max_abs(&runs, &r) / r0;
+        if out.1 <= s.pcg_tolerance {
+            out.0 = it + 1;
+            break;
         }
-        apply_precon(&r, &mut z, &mut q);
-        let sigma_new = dot(&idx, &z, &r);
+        mg.precondition(&r, &mut z);
+        let sigma_new = dot(&runs, &z, &r);
         let beta = (sigma_new / sigma) as f32;
-        for &c in &idx {
-            let c = c as usize;
-            search[c] = z[c] + beta * search[c];
+        for &(a, e) in &runs {
+            for (sk, zk) in search[a..e].iter_mut().zip(&z[a..e]) {
+                *sk = zk + beta * *sk;
+            }
         }
         sigma = sigma_new;
     }
-    (s.pcg_max_iterations, resid)
+    for &(a, e) in &runs {
+        mac.p[a - pad..e - pad].copy_from_slice(&p[a..e]);
+    }
+    out
 }

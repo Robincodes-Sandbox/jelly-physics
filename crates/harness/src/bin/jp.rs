@@ -5,7 +5,7 @@
 use jp_harness::bands::Verdict;
 use jp_harness::report::{self, Film, Page};
 use jp_harness::run::{self, RunConfig};
-use jp_harness::{media, scenes::SceneId};
+use jp_harness::{media, scenes::{self, SceneId}};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -22,6 +22,7 @@ fn main() -> ExitCode {
         Some("hash") => hash(&args[2..]),
         Some("frame") => frame(&args[2..]),
         Some("series") => series(&args[2..]),
+        Some("bench") => bench(&args[2..]),
         _ => Err("usage: jp report | jp hash <scene index> <pixel size m> <ticks>".into()),
     };
     match result {
@@ -45,6 +46,35 @@ fn frame(a: &[String]) -> Result<ExitCode, String> {
     }
     let img = jp_render::render(&sim.snapshot(), &sim.table, sc.view);
     media::png(&PathBuf::from(get(3)?), &img, 2)?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `jp bench <geometry scale> <ticks>`: the dam break at 0.1 m with every length multiplied, timed. Scale 2.33 is
+/// about 50,000 particles, 5 about 230,000 (brief M1).
+fn bench(a: &[String]) -> Result<ExitCode, String> {
+    let get = |i: usize| a.get(i).ok_or("missing argument".to_string());
+    let k: f32 = get(0)?.parse().map_err(|e| format!("{e}"))?;
+    let ticks: u64 = get(1)?.parse().map_err(|e| format!("{e}"))?;
+    let sz = |x: i32| (x as f32 * k).round() as i32;
+    let d = scenes::DAM;
+    let g = scenes::DamGeometry { column_w: sz(d.column_w), column_h: sz(d.column_h), tank_w: sz(d.tank_w), tank_h: sz(d.tank_h) };
+    let (mut sim, _) = run::new_sim(SceneId::DamBreak, 0.1)?;
+    let sc = scenes::dam(&sim.table, g);
+    let (mut iters, mut substeps) = (0u64, 0u64);
+    let start = std::time::Instant::now();
+    for t in 0..ticks {
+        let st = sim.advance(&run::commands_at(&sc, t));
+        iters += u64::from(st.matter.pcg_iterations_max);
+        substeps += u64::from(st.matter.substeps);
+    }
+    let ms = start.elapsed().as_secs_f64() * 1000.0 / ticks as f64;
+    println!(
+        "scale {k} particles {} ms/tick {ms:.2} substeps/tick {:.2} pcg iterations (max per tick, mean) {:.1} hash {:016x}",
+        sim.world.particles.len(),
+        substeps as f64 / ticks as f64,
+        iters as f64 / ticks as f64,
+        sim.hash()
+    );
     Ok(ExitCode::SUCCESS)
 }
 

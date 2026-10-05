@@ -34,6 +34,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `jp series <scene> <s> <every> [until_s]` | the recorded series as text, and the bands; scene 0 dam break, 1 sand pour |
 | `jp hash <scene> <s> <ticks>` / `node tools/wasm-hash.mjs <scene> <s> <ticks>` | native and wasm state hashes; must match |
 | `jp frame <scene> <s> <seconds> <out.png>` | one rendered frame, for looking |
+| `jp bench <scale> <ticks>` | the dam break with every length multiplied, timed: 1 is 9k particles, 2.33 is 50k, 5 is 230k |
 | `cargo build --release -p jp-web --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/jp_web.wasm public/viewer/jp.wasm` | the viewer's wasm; rebuild after any sim change |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 
