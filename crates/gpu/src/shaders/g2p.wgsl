@@ -1,0 +1,81 @@
+// Grid to particle (APIC) and advection: velocity and affine terms from the extrapolated faces, the position
+// correction sampled the same way and capped at a quarter cell per substep, then a sweep in half-pixel steps that
+// stops at solid pixels by cancelling the blocked component.
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
+@group(0) @binding(2) var<storage, read_write> parts: array<Part>;
+@group(0) @binding(3) var<storage, read_write> vel: array<f32>;
+@group(0) @binding(4) var<storage, read_write> dvel: array<f32>;
+@group(0) @binding(5) var<storage, read_write> solid_px: array<u32>;
+@group(0) @binding(6) var<storage, read_write> stat: array<atomic<u32>>;
+
+// x: value, y and z: the affine sums (unscaled).
+fn gather(field: ptr<function, array<f32, 9>>, fx: f32, fy: f32) -> vec3<f32> {
+    let bx = bspline(fx); let by = bspline(fy);
+    var wx = array<f32, 3>(bx.y, bx.z, bx.w);
+    var wy = array<f32, 3>(by.y, by.z, by.w);
+    var o = vec3<f32>(0.0);
+    for (var b = 0u; b < 3u; b++) {
+        let dy = (by.x + f32(b)) - fy;
+        for (var a = 0u; a < 3u; a++) {
+            let wt = wx[a] * wy[b];
+            let val = (*field)[b * 3u + a];
+            o += vec3<f32>(wt * val, wt * val * ((bx.x + f32(a)) - fx) * P.h, wt * val * dy * P.h);
+        }
+    }
+    return o;
+}
+
+fn load(off: u32, w: u32, fx: f32, fy: f32, from_d: bool) -> array<f32, 9> {
+    let bx = u32(bspline(fx).x); let by = u32(bspline(fy).x);
+    var o: array<f32, 9>;
+    for (var b = 0u; b < 3u; b++) {
+        for (var a = 0u; a < 3u; a++) {
+            let f = off + (by + b) * w + bx + a;
+            o[b * 3u + a] = select(vel[f], dvel[f], from_d);
+        }
+    }
+    return o;
+}
+
+fn solid_at(p: vec2<f32>) -> bool {
+    let px = i32(floor((p.x - P.ox) / P.s));
+    let py = i32(floor((p.y - P.oy) / P.s));
+    let w = 2 * i32(P.nx);
+    if (px < 0 || py < 0 || px >= w || py >= 2 * i32(P.ny)) { return false; }
+    return solid_px[u32(py * w + px)] != 0u;
+}
+
+@compute @workgroup_size(256)
+fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np) { return; }
+    var p = parts[k];
+    let g = grid_xy(p.x);
+    let k4 = 4.0 / (P.h * P.h);
+    var f = load(0u, P.nx + 1u, g.x, g.y - 0.5, false);
+    let gu = gather(&f, g.x, g.y - 0.5);
+    f = load(nu(), P.nx, g.x - 0.5, g.y, false);
+    let gv = gather(&f, g.x - 0.5, g.y);
+    p.v = vec2<f32>(gu.x, gv.x);
+    p.cu = k4 * gu.yz;
+    p.cv = k4 * gv.yz;
+    f = load(0u, P.nx + 1u, g.x, g.y - 0.5, true);
+    let cx = gather(&f, g.x, g.y - 0.5).x;
+    f = load(nu(), P.nx, g.x - 0.5, g.y, true);
+    let cy = gather(&f, g.x - 0.5, g.y).x;
+    let cap = 0.25 * P.h / P.dt;
+    let c2 = cx * cx + cy * cy;
+    let kc = select(1.0, cap / sqrt(c2), c2 > cap * cap);
+    let dx = P.dt * (p.v + kc * vec2<f32>(cx, cy));
+    let steps = u32(2.0 * max(abs(dx.x), abs(dx.y)) / P.s) + 1u;
+    let st = dx / f32(steps);
+    for (var n = 0u; n < steps; n++) {
+        let x1 = p.x + st;
+        if (!solid_at(x1)) { p.x = x1; }
+        else if (!solid_at(vec2<f32>(p.x.x, x1.y))) { p.x.y = x1.y; p.v.x = 0.0; break; }
+        else if (!solid_at(vec2<f32>(x1.x, p.x.y))) { p.x.x = x1.x; p.v.y = 0.0; break; }
+        else { p.v = vec2<f32>(0.0); break; }
+    }
+    parts[k] = p;
+    atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v)));
+}

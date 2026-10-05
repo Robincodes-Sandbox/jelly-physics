@@ -15,6 +15,8 @@ pub struct RunConfig {
     pub film_every: u64,
     /// Stop early at this simulated time; bands are then judged on a partial run.
     pub until_s: Option<f64>,
+    /// Run the matter step on the GPU solver (ADR 0011), reading particles back every tick.
+    pub gpu: bool,
 }
 
 #[derive(Default)]
@@ -89,11 +91,16 @@ pub fn run(cfg: &RunConfig) -> Result<RunResult, String> {
         particles_end: 0,
     };
     let mut sim_s = 0.0f64;
+    #[cfg(feature = "gpu")]
+    let mut gpu: Option<jp_gpu::GpuMatter> = None;
     for tick in 0..=ticks {
         if tick > 0 {
             let cmds = commands_at(&sc, tick - 1);
             let t0 = std::time::Instant::now();
-            let st = sim.advance(&cmds);
+            #[cfg(feature = "gpu")]
+            let st = if cfg.gpu { sim.advance_with(&cmds, |w, t, s, dt| gpu_step(&mut gpu, w, t, s, dt, true))? } else { sim.advance(&cmds) };
+            #[cfg(not(feature = "gpu"))]
+            let st = if cfg.gpu { return Err("built without the gpu feature".into()) } else { sim.advance(&cmds) };
             sim_s += t0.elapsed().as_secs_f64();
             out.max_substeps = out.max_substeps.max(st.matter.substeps);
             out.max_pcg_iterations = out.max_pcg_iterations.max(st.matter.pcg_iterations_max);
@@ -120,6 +127,33 @@ pub fn run(cfg: &RunConfig) -> Result<RunResult, String> {
     out.particles_end = sim.world.particles.len() as u32;
     out.bands = judge_run(cfg.scene, &out, &sim);
     Ok(out)
+}
+
+#[cfg(feature = "gpu")]
+/// The GPU matter step, built on first use from the world as the tick's commands left it. Particles are read back
+/// every tick when `read_back`, so the CPU side can sample and judge them: a spike cost, not the GPU path's shape.
+pub fn gpu_step(
+    gpu: &mut Option<jp_gpu::GpuMatter>,
+    world: &mut jp_world::World,
+    table: &jp_materials::Table,
+    settings: &jp_materials::Settings,
+    dt: f32,
+    read_back: bool,
+) -> Result<jp_matter::StepStats, String> {
+    let g = match gpu {
+        Some(g) => g,
+        None => gpu.insert(jp_gpu::GpuMatter::new(world, table, settings)?),
+    };
+    let st = g.step(dt)?;
+    if read_back {
+        g.read_particles(&mut world.particles)?;
+    }
+    Ok(jp_matter::StepStats {
+        substeps: st.substeps,
+        max_speed_m_s: st.max_speed_m_s,
+        grid_cells: g.cells.0 * g.cells.1,
+        ..Default::default()
+    })
 }
 
 fn speeds(snap: &jp_sim::Snapshot) -> Vec<f32> {

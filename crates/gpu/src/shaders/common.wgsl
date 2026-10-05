@@ -1,0 +1,41 @@
+// Shared by every kernel. Grid cell (i, j) covers pixels 2i..2i+1, 2j..2j+1 from the box origin; u lives on vertical
+// faces (i, j + 1/2), v on horizontal faces (i + 1/2, j). Face arrays hold u then v: u at [0, nu), v at [nu, nu + nv).
+
+struct Params {
+    nx: u32, ny: u32, np: u32, ncell: u32,
+    ox: f32, oy: f32, h: f32, s: f32,
+    dt: f32, g: f32, fill: f32, corr: f32,
+    omega: f32, mgk: f32, _a: f32, _b: f32,
+}
+
+// Per dispatch: the grid level's size and a few kernel-specific words.
+struct Cfg { nx: u32, ny: u32, n: u32, a: u32, b: u32, c: u32, d: u32, e: u32 }
+
+@group(0) @binding(0) var<uniform> cfg: Cfg;
+@group(0) @binding(1) var<uniform> P: Params;
+
+const AIR: u32 = 0u;
+const MATTER: u32 = 1u;
+const SOLID: u32 = 2u;
+// Fixed point for the scatter: integer atomics make the sum independent of the order threads land in.
+const FX: f32 = 1048576.0;
+
+fn idx(id: vec3<u32>) -> u32 { return id.x + id.y * 65535u * 256u; }
+fn nu() -> u32 { return (P.nx + 1u) * P.ny; }
+fn nv() -> u32 { return P.nx * (P.ny + 1u); }
+
+// Quadratic B-spline: the base index and the three weights.
+fn bspline(f: f32) -> vec4<f32> {
+    let b = floor(f - 0.5);
+    let d = f - b;
+    let a = 1.5 - d;
+    let e = d - 1.0;
+    let c = d - 0.5;
+    return vec4<f32>(b, 0.5 * a * a, 0.75 - e * e, 0.5 * c * c);
+}
+
+// Grid coordinates of a particle, kept inside the stencil's reach of the box edge.
+fn grid_xy(x: vec2<f32>) -> vec2<f32> {
+    let g = (x - vec2<f32>(P.ox, P.oy)) / P.h;
+    return clamp(g, vec2<f32>(1.5), vec2<f32>(f32(P.nx) - 2.5, f32(P.ny) - 2.5));
+}

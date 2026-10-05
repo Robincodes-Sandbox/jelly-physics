@@ -7,6 +7,8 @@ use jp_harness::report::{self, Film, Page};
 use jp_harness::run::{self, RunConfig};
 use jp_harness::{media, scenes::{self, SceneId}};
 use std::path::PathBuf;
+
+mod gpu_bench;
 use std::process::ExitCode;
 
 const SIZES: [f32; 3] = [0.05, 0.1, 0.2];
@@ -16,14 +18,17 @@ const FILM_EVERY: u64 = 2;
 const KNOWN: &[(&str, &str)] = &[];
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+    let gpu = args.iter().any(|a| a == "--gpu");
+    args.retain(|a| a != "--gpu");
     let result = match args.get(1).map(String::as_str) {
         Some("report") => report_all(),
         Some("hash") => hash(&args[2..]),
         Some("frame") => frame(&args[2..]),
-        Some("series") => series(&args[2..]),
+        Some("series") => series(&args[2..], gpu),
+        Some("bench") if gpu => gpu_bench::run(&args[2..]),
         Some("bench") => bench(&args[2..]),
-        _ => Err("usage: jp report | jp hash <scene index> <pixel size m> <ticks>".into()),
+        _ => Err("usage: jp report | hash | frame | series | bench, --gpu for series and bench".into()),
     };
     match result {
         Ok(code) => code,
@@ -49,17 +54,23 @@ fn frame(a: &[String]) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// `jp bench <geometry scale> <ticks>`: the dam break at 0.1 m with every length multiplied, timed. Scale 2.33 is
-/// about 50,000 particles, 5 about 230,000 (brief M1).
-fn bench(a: &[String]) -> Result<ExitCode, String> {
+/// The dam break at 0.1 m with every length multiplied by the first argument; the second is the tick count.
+pub(crate) fn bench_scene(a: &[String]) -> Result<(f32, u64, jp_sim::Sim, scenes::Scene), String> {
     let get = |i: usize| a.get(i).ok_or("missing argument".to_string());
     let k: f32 = get(0)?.parse().map_err(|e| format!("{e}"))?;
     let ticks: u64 = get(1)?.parse().map_err(|e| format!("{e}"))?;
     let sz = |x: i32| (x as f32 * k).round() as i32;
     let d = scenes::DAM;
     let g = scenes::DamGeometry { column_w: sz(d.column_w), column_h: sz(d.column_h), tank_w: sz(d.tank_w), tank_h: sz(d.tank_h) };
-    let (mut sim, _) = run::new_sim(SceneId::DamBreak, 0.1)?;
+    let (sim, _) = run::new_sim(SceneId::DamBreak, 0.1)?;
     let sc = scenes::dam(&sim.table, g);
+    Ok((k, ticks, sim, sc))
+}
+
+/// `jp bench <geometry scale> <ticks>`: the dam break at 0.1 m with every length multiplied, timed. Scale 2.33 is
+/// about 50,000 particles, 5 about 230,000 (brief M1).
+fn bench(a: &[String]) -> Result<ExitCode, String> {
+    let (k, ticks, mut sim, sc) = bench_scene(a)?;
     let (mut iters, mut substeps) = (0u64, 0u64);
     let start = std::time::Instant::now();
     for t in 0..ticks {
@@ -92,13 +103,13 @@ fn hash(a: &[String]) -> Result<ExitCode, String> {
 }
 
 /// `jp series <scene index> <pixel size m> <every n ticks>`: the recorded series as text, for diagnosis.
-fn series(a: &[String]) -> Result<ExitCode, String> {
+fn series(a: &[String], gpu: bool) -> Result<ExitCode, String> {
     let get = |i: usize| a.get(i).cloned().ok_or("missing argument".to_string());
     let scene = SceneId::from_index(get(0)?.parse().map_err(|e| format!("{e}"))?).ok_or("no such scene")?;
     let s: f32 = get(1)?.parse().map_err(|e| format!("{e}"))?;
     let every: usize = get(2)?.parse().map_err(|e| format!("{e}"))?;
     let until_s = a.get(3).and_then(|v| v.parse().ok());
-    let r = run::run(&RunConfig { scene, pixel_size_m: s, film_every: 0, until_s })?;
+    let r = run::run(&RunConfig { scene, pixel_size_m: s, film_every: 0, until_s, gpu })?;
     println!("{}", r.series.names.join("\t"));
     for row in r.series.rows.iter().step_by(every.max(1)) {
         println!("{}", row.iter().map(|v| format!("{v:.4}")).collect::<Vec<_>>().join("\t"));
@@ -130,7 +141,7 @@ fn report_all() -> Result<ExitCode, String> {
         let mut frames = vec![];
         for s in SIZES {
             eprintln!("running {} at {s} m", scene.name());
-            let r = run::run(&RunConfig { scene, pixel_size_m: s, film_every: FILM_EVERY, until_s: None })?;
+            let r = run::run(&RunConfig { scene, pixel_size_m: s, film_every: FILM_EVERY, until_s: None, gpu: false })?;
             for (t, img) in &r.sheet {
                 media::png(&media_dir.join(report::media_name(&r, *t)), img, 2)?;
             }

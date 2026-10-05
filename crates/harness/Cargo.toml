@@ -10,3 +10,15 @@ jp-materials.workspace = true
 jp-world.workspace = true
 jp-sim.workspace = true
 jp-render.workspace = true
+jp-gpu = { workspace = true, optional = true }
+jp-matter.workspace = true
+
+[features]
+default = ["gpu"]
+# The GPU solver (ADR 0011). Off for jp-web, which takes the scenes but runs the CPU reference in wasm.
+gpu = ["dep:jp-gpu"]
+
+[[bin]]
+name = "jp"
+path = "src/bin/jp/main.rs"
+required-features = ["gpu"]

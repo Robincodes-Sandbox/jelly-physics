@@ -58,20 +58,43 @@ impl Sim {
 
     /// One tick. Commands are applied in the order given, before any solver runs.
     pub fn advance(&mut self, commands: &[Command]) -> TickStats {
+        let r: Result<TickStats, std::convert::Infallible> = self.tick_with(commands, |world, table, settings, dt, matter| {
+            let params = MatterParams {
+                pixel_size_m: settings.pixel_size_m,
+                gravity_m_s2: settings.gravity_m_s2,
+                settings: settings.matter.clone(),
+            };
+            Ok(matter.step(world, table, &params, dt))
+        });
+        match r {
+            Ok(t) => t,
+            Err(e) => match e {},
+        }
+    }
+
+    /// One tick in the same order, with the matter step done by `matter_step` (the GPU solver, ADR 0011).
+    pub fn advance_with<E>(
+        &mut self,
+        commands: &[Command],
+        matter_step: impl FnOnce(&mut World, &Table, &Settings, f32) -> Result<StepStats, E>,
+    ) -> Result<TickStats, E> {
+        self.tick_with(commands, |world, table, settings, dt, _| matter_step(world, table, settings, dt))
+    }
+
+    fn tick_with<E>(
+        &mut self,
+        commands: &[Command],
+        matter_step: impl FnOnce(&mut World, &Table, &Settings, f32, &mut MatterSolver) -> Result<StepStats, E>,
+    ) -> Result<TickStats, E> {
         let dt = self.step().dt_s();
         for c in commands {
             command::apply(self, c);
         }
         command::run_pours(self, dt);
-        let params = MatterParams {
-            pixel_size_m: self.settings.pixel_size_m,
-            gravity_m_s2: self.settings.gravity_m_s2,
-            settings: self.settings.matter.clone(),
-        };
-        let matter = self.matter.step(&mut self.world, &self.table, &params, dt);
+        let matter = matter_step(&mut self.world, &self.table, &self.settings, dt, &mut self.matter)?;
         self.tick += 1;
         self.last = TickStats { matter, particles: self.world.particles.len() as u32 };
-        self.last
+        Ok(self.last)
     }
 
     /// Hash of every piece of simulation state.

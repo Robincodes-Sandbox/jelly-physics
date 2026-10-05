@@ -36,9 +36,14 @@ and one pane); then scale (exact sleeping with parity test, grids per active reg
 ## Scale: GPU compute (Robin, 2026-10-05; ADR 0011)
 
 Target a hundred times strata (about 2M particles) at 60 Hz. The solver moves to wgpu compute, native and WebGPU
-from one source; the CPU solver stays as the test reference; hashes are per device, bands judge both. Order: CPU
-work that shapes the kernels (sleeping tiles with parity test, grains without the elastic substep bound, warm-started
-pressure), then a liquid-only GPU spike, 2M at 60 Hz on the 5060 Ti, measured on the M5 too. Sandbox page waits.
+from one source; the CPU solver stays as the test reference; hashes are per device, bands judge both. Robin put the
+GPU spike first.
+
+Spike live (`crates/gpu`, `jp bench --gpu`, `jp series ... --gpu`): liquid of one density, fixed box. The dam break
+on it gets the CPU's verdicts band for band. 2.07M particles run at 178 ms a substep on the M5; the particle work is
+13 ms, the two pressure solves 162 ms, bandwidth-bound over a box that is 84% air (ADR 0011, spike results).
+In flight: solves over active tiles only, warm start, fused passes. Then the 5060 Ti, grains on the GPU, WebGPU
+viewer, native window. Sandbox page waits.
 
 ## Next
 

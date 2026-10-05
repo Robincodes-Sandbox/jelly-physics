@@ -22,3 +22,9 @@ multigrid_weight = 0.8         # Jacobi weight: 4/5 damps the high frequencies o
 multigrid_coarse_cells = 16   # stop aggregating at this many active cells
 multigrid_coarse_sweeps = 20  # Jacobi sweeps on the coarsest level
 multigrid_correction = 1.6    # coarse correction scale; piecewise-constant aggregation under-corrects
+
+[gpu]
+pcg_iterations = 12           # conjugate gradient iterations per pressure solve, fixed
+correction_iterations = 6     # for the overfill correction, a relaxation that needs less
+coarsest_cells = 4096         # stop coarsening at this many cells; that level is one workgroup
+coarse_sweep_pairs = 16       # Jacobi sweep pairs on the coarsest level

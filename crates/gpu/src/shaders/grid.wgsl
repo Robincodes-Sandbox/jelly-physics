@@ -1,0 +1,64 @@
+// Classify cells, turn the scatter into face velocities, and build both right-hand sides.
+@group(0) @binding(2) var<storage, read_write> count: array<u32>;
+@group(0) @binding(3) var<storage, read_write> solid: array<u32>;
+@group(0) @binding(4) var<storage, read_write> kind: array<u32>;
+@group(0) @binding(5) var<storage, read_write> acc: array<i32>;
+@group(0) @binding(6) var<storage, read_write> vel: array<f32>;
+@group(0) @binding(7) var<storage, read_write> valid: array<u32>;
+@group(0) @binding(8) var<storage, read_write> b1: array<f32>;
+@group(0) @binding(9) var<storage, read_write> b2: array<f32>;
+
+fn kind_at(i: i32, j: i32) -> u32 {
+    if (i < 0 || j < 0 || i >= i32(P.nx) || j >= i32(P.ny)) { return AIR; }
+    return kind[u32(j) * P.nx + u32(i)];
+}
+
+// A cell is MATTER at `fill` of its rest volume: four pixels, so occupancy is count / 4.
+@compute @workgroup_size(256)
+fn classify(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= P.ncell) { return; }
+    var k = AIR;
+    if (solid[c] != 0u) { k = SOLID; } else if (f32(count[c]) * 0.25 >= P.fill) { k = MATTER; }
+    kind[c] = k;
+}
+
+// Faces on a solid boundary hold the solid's velocity (zero); gravity acts on faces with particle weight.
+@compute @workgroup_size(256)
+fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nu() + nv()) { return; }
+    var w: i32; var m: i32; var a: u32; var b: u32; var g = 0.0;
+    if (f < nu()) {
+        let i = i32(f % (P.nx + 1u)); let j = i32(f / (P.nx + 1u));
+        w = acc[f]; m = acc[nu() + f];
+        a = kind_at(i - 1, j); b = kind_at(i, j);
+    } else {
+        let e = f - nu();
+        let i = i32(e % P.nx); let j = i32(e / P.nx);
+        w = acc[2u * nu() + e]; m = acc[2u * nu() + nv() + e];
+        a = kind_at(i, j - 1); b = kind_at(i, j);
+        g = P.g * P.dt;
+    }
+    var ok = w > 0;
+    var val = 0.0;
+    if (ok) { val = f32(m) / f32(w) - g; }
+    if (a == SOLID || b == SOLID) { val = 0.0; ok = (a == SOLID) != (b == SOLID); }
+    vel[f] = val;
+    valid[f] = select(0u, 1u, ok);
+}
+
+// The pressure solves in potential form: u -= phi_r - phi_l. b1 removes divergence; b2 pushes out `corr` of each
+// cell's overfill this substep, as a displacement that moves particles and never enters their velocity.
+@compute @workgroup_size(256)
+fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= P.ncell) { return; }
+    if (kind[c] != MATTER) { b1[c] = 0.0; b2[c] = 0.0; return; }
+    let i = c % P.nx; let j = c / P.nx;
+    let fu = j * (P.nx + 1u) + i;
+    let fv = nu() + j * P.nx + i;
+    b1[c] = -(vel[fu + 1u] - vel[fu] + vel[fv + P.nx] - vel[fv]);
+    let occ = f32(count[c]) * 0.25;
+    b2[c] = select(0.0, P.corr * (occ - 1.0) * P.h / P.dt, occ > 1.0);
+}

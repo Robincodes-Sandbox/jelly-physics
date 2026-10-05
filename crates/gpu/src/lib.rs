@@ -1,0 +1,313 @@
+//! The matter solver on the GPU (ADR 0011): the same staggered grid, APIC transfers and pressure projection as
+//! `jp-matter`, as wgpu compute kernels. The CPU solver stays the reference; this one is judged by the same bands.
+//!
+//! Spike scope: liquid of one density in a fixed box, no viscosity, slip or grains. Deterministic per device: the
+//! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
+
+mod kernels;
+mod solve;
+
+use bytemuck::{Pod, Zeroable};
+use jp_materials::{Family, MaterialId, Settings, Table};
+use jp_world::{Particles, World, CHUNK_SIZE};
+use kernels::{groups, Cfg, Gpu, Op};
+use solve::{Shared, Solver};
+
+/// Cells of empty margin around the box (as in `jp-matter`).
+const MARGIN: i32 = 4;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+struct Params {
+    nx: u32,
+    ny: u32,
+    np: u32,
+    ncell: u32,
+    ox: f32,
+    oy: f32,
+    h: f32,
+    s: f32,
+    dt: f32,
+    g: f32,
+    fill: f32,
+    corr: f32,
+    omega: f32,
+    mgk: f32,
+    _a: f32,
+    _b: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+struct Part {
+    x: [f32; 2],
+    v: [f32; 2],
+    cu: [f32; 2],
+    cv: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct GpuStats {
+    pub substeps: u32,
+    pub max_speed_m_s: f32,
+}
+
+pub struct GpuMatter {
+    gpu: Gpu,
+    params: wgpu::Buffer,
+    p: Params,
+    parts: wgpu::Buffer,
+    stat: wgpu::Buffer,
+    tick_ops: Vec<Op>,
+    substep_ops: Vec<Op>,
+    /// Named phases of `substep_ops`, by end index.
+    phases: Vec<(&'static str, usize)>,
+    cfl: f32,
+    max_substeps: u32,
+    vmax: f32,
+    pub adapter: String,
+    pub levels: usize,
+    pub cells: (u32, u32),
+}
+
+fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
+    let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for (k, ch) in world.chunks() {
+        for (i, &m) in ch.material.iter().enumerate() {
+            if table.family(MaterialId(m)) == Some(Family::Fixed) {
+                let (x, y) = (k.x * CHUNK_SIZE + i as i32 % CHUNK_SIZE, k.y * CHUNK_SIZE + i as i32 / CHUNK_SIZE);
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+            }
+        }
+    }
+    (x0, y0, x1, y1)
+}
+
+impl GpuMatter {
+    /// Takes the world's particles and fixed terrain at this moment; the terrain is fixed for the run.
+    pub fn new(world: &World, table: &Table, settings: &Settings) -> Result<GpuMatter, String> {
+        let s = settings.pixel_size_m;
+        let pa = &world.particles;
+        if pa.is_empty() {
+            return Err("no particles".into());
+        }
+        if (0..pa.len()).any(|k| pa.mass_kg[k] != pa.mass_kg[0]) {
+            return Err("the GPU spike takes a liquid of one density".into());
+        }
+        let (mut x0, mut y0, mut x1, mut y1) = box_of(world, table);
+        for k in 0..pa.len() {
+            let (px, py) = (jp_base::dmath::floor_i32(pa.x_m[k] / s), jp_base::dmath::floor_i32(pa.y_m[k] / s));
+            (x0, y0, x1, y1) = (x0.min(px), y0.min(py), x1.max(px), y1.max(py));
+        }
+        let ox_px = x0.div_euclid(2) * 2 - 2 * MARGIN;
+        let oy_px = y0.div_euclid(2) * 2 - 2 * MARGIN;
+        let nx = ((x1 - ox_px) / 2 + 1 + MARGIN) as u32;
+        let ny = ((y1 - oy_px) / 2 + 1 + MARGIN) as u32;
+        let nc = nx * ny;
+
+        let (gpu, adapter) = pollster::block_on(device())?;
+        let mut gpu = gpu;
+        let m = &settings.matter;
+        let p = Params {
+            nx,
+            ny,
+            np: pa.len() as u32,
+            ncell: nc,
+            ox: ox_px as f32 * s,
+            oy: oy_px as f32 * s,
+            h: 2.0 * s,
+            s,
+            dt: 1.0 / settings.tick_hz as f32,
+            g: settings.gravity_m_s2,
+            fill: m.matter_cell_fill,
+            corr: m.density_correction,
+            omega: m.multigrid_weight,
+            mgk: m.multigrid_correction,
+            _a: 0.0,
+            _b: 0.0,
+        };
+        let params = gpu.storage_uniform(&p);
+
+        // Fixed terrain: solid pixels, and cells with at least two of their four pixels solid.
+        let (pw, ph) = (2 * nx as usize, 2 * ny as usize);
+        let mut solid_px = vec![0u32; pw * ph];
+        for (y, row) in solid_px.chunks_mut(pw).enumerate() {
+            for (x, v) in row.iter_mut().enumerate() {
+                let m = world.material_at(ox_px + x as i32, oy_px + y as i32);
+                *v = u32::from(table.family(m) == Some(Family::Fixed));
+            }
+        }
+        let solid_cell: Vec<u32> = (0..nc as usize)
+            .map(|c| {
+                let (i, j) = (c % nx as usize, c / nx as usize);
+                let n = solid_px[2 * j * pw + 2 * i] + solid_px[2 * j * pw + 2 * i + 1] + solid_px[(2 * j + 1) * pw + 2 * i] + solid_px[(2 * j + 1) * pw + 2 * i + 1];
+                u32::from(n >= 2)
+            })
+            .collect();
+        let parts_host: Vec<Part> = (0..pa.len())
+            .map(|k| Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]] })
+            .collect();
+
+        let nf = (nx + 1) * ny + nx * (ny + 1);
+        let w4 = |n: u32| 4 * u64::from(n);
+        let parts = gpu.storage_init("particles", bytemuck::cast_slice(&parts_host));
+        let acc = gpu.storage("scatter", w4(2 * nf));
+        let count = gpu.storage("count", w4(nc));
+        let solid = gpu.storage_init("solid cells", bytemuck::cast_slice(&solid_cell));
+        let solid_pxb = gpu.storage_init("solid pixels", bytemuck::cast_slice(&solid_px));
+        let kind = gpu.storage("kind", w4(nc));
+        let (vel, valid, vel2, valid2, dvel) =
+            (gpu.storage("vel", w4(nf)), gpu.storage("valid", w4(nf)), gpu.storage("vel2", w4(nf)), gpu.storage("valid2", w4(nf)), gpu.storage("dvel", w4(nf)));
+        let (b1, b2) = (gpu.storage("b1", w4(nc)), gpu.storage("b2", w4(nc)));
+        let stat = gpu.storage("stat", 16);
+
+        let solver = Solver::new(
+            &mut gpu,
+            &Shared { params: &params, kind: &kind, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
+            &[&b1, &b2],
+        );
+        let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
+        let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 3);
+        let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 8);
+        let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 6);
+        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 5);
+        let zero = gpu.pipe(&zero_m, "zero");
+        let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
+        let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
+        let tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
+        let mut ops = vec![zero_op(&mut gpu, &acc, 2 * nf), zero_op(&mut gpu, &count, nc)];
+        let gp = |n: u32| groups(n);
+        let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count]);
+        ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(p.np) });
+        let mut phases = vec![("scatter", ops.len())];
+        let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2]);
+        ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
+        ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
+        ops.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: gb, groups: gp(nc) });
+        solver.record_coarsen(&mut ops);
+        phases.push(("grid", ops.len()));
+        let grad = gpu.pipe(&upd_m, "gradient");
+        let ext = gpu.pipe(&upd_m, "extrapolate");
+        let on_vel = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x, &vel, &valid, &vel2, &valid2]);
+        let on_dvel = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x, &dvel, &valid2, &vel2, &valid]);
+        solver.record(&mut ops, 0, settings.gpu.pcg_iterations);
+        phases.push(("pressure solve", ops.len()));
+        ops.push(Op { pipe: grad, bind: on_vel, groups: gp(nf) });
+        ops.push(zero_op(&mut gpu, &dvel, nf));
+        solver.record(&mut ops, 1, settings.gpu.correction_iterations);
+        ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
+        phases.push(("overfill solve", ops.len()));
+        let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x, &vel2, &valid2, &vel, &valid]);
+        ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
+        ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
+        ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
+        phases.push(("extrapolate", ops.len()));
+        let gb = gpu.bind(&g2p_m, cfg, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat]);
+        ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(p.np) });
+        phases.push(("gather", ops.len()));
+
+        Ok(GpuMatter {
+            levels: solver.levels(),
+            gpu,
+            params,
+            p,
+            parts,
+            stat,
+            tick_ops,
+            substep_ops: ops,
+            phases,
+            cfl: m.cfl,
+            max_substeps: m.max_substeps,
+            vmax: 0.0,
+            adapter,
+            cells: (nx, ny),
+        })
+    }
+
+    pub fn particles(&self) -> u32 {
+        self.p.np
+    }
+
+    pub fn dispatches_per_substep(&self) -> usize {
+        self.substep_ops.len()
+    }
+
+    /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
+    pub fn step(&mut self, dt_s: f32) -> Result<GpuStats, String> {
+        let n = ((dt_s * self.vmax / (self.cfl * self.p.h)).ceil() as u32).clamp(1, self.max_substeps);
+        self.p.dt = dt_s / n as f32;
+        self.gpu.queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&self.p));
+        let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("tick") });
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("tick"), timestamp_writes: None });
+            self.gpu.encode(&mut pass, &self.tick_ops);
+            for _ in 0..n {
+                self.gpu.encode(&mut pass, &self.substep_ops);
+            }
+        }
+        self.gpu.queue.submit([enc.finish()]);
+        let stat = self.gpu.read(&self.stat, 4)?;
+        let v2 = f32::from_bits(u32::from_le_bytes([stat[0], stat[1], stat[2], stat[3]]));
+        self.vmax = v2.max(0.0).sqrt();
+        Ok(GpuStats { substeps: n, max_speed_m_s: self.vmax })
+    }
+
+    /// One substep at the last tick's size, each phase its own pass with GPU timestamps: (phase, ms). Empty when
+    /// the adapter has no timestamp queries.
+    pub fn profile(&mut self) -> Result<Vec<(&'static str, f64)>, String> {
+        if !self.gpu.device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
+            return Ok(vec![]);
+        }
+        let n = self.phases.len() as u32;
+        let set = self.gpu.device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("phases"), ty: wgpu::QueryType::Timestamp, count: 2 * n });
+        let resolve = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("timestamps"),
+            size: 16 * u64::from(n),
+            usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("profile") });
+        let mut start = 0;
+        for (k, &(name, end)) in self.phases.iter().enumerate() {
+            let k = k as u32;
+            let tw = wgpu::ComputePassTimestampWrites { query_set: &set, beginning_of_pass_write_index: Some(2 * k), end_of_pass_write_index: Some(2 * k + 1) };
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some(name), timestamp_writes: Some(tw) });
+            self.gpu.encode(&mut pass, &self.substep_ops[start..end]);
+            start = end;
+        }
+        enc.resolve_query_set(&set, 0..2 * n, &resolve, 0);
+        self.gpu.queue.submit([enc.finish()]);
+        let bytes = self.gpu.read(&resolve, 16 * u64::from(n))?;
+        let ts: &[u64] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
+        let period_ms = f64::from(self.gpu.queue.get_timestamp_period()) * 1e-6;
+        Ok(self.phases.iter().enumerate().map(|(k, &(name, _))| (name, ts[2 * k + 1].wrapping_sub(ts[2 * k]) as f64 * period_ms)).collect())
+    }
+
+    /// Writes positions, velocities and affine terms back into `p`, which must be the particles the solver was
+    /// built from.
+    pub fn read_particles(&self, p: &mut Particles) -> Result<(), String> {
+        let bytes = self.gpu.read(&self.parts, 32 * u64::from(self.p.np))?;
+        let parts: &[Part] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
+        for (k, q) in parts.iter().enumerate().take(p.len()) {
+            (p.x_m[k], p.y_m[k], p.vx_m_s[k], p.vy_m_s[k]) = (q.x[0], q.x[1], q.v[0], q.v[1]);
+            (p.cux[k], p.cuy[k], p.cvx[k], p.cvy[k]) = (q.cu[0], q.cu[1], q.cv[0], q.cv[1]);
+        }
+        Ok(())
+    }
+}
+
+async fn device() -> Result<(Gpu, String), String> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() })
+        .await
+        .map_err(|e| format!("no GPU adapter: {e}"))?;
+    let info = adapter.get_info();
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor { label: Some("jp"), required_limits: adapter.limits(),
+            required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
+            ..Default::default() })
+        .await
+        .map_err(|e| format!("{e}"))?;
+    Ok((Gpu::new(device, queue), format!("{} ({:?})", info.name, info.backend)))
+}

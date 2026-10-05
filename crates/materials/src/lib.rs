@@ -88,6 +88,18 @@ pub struct Settings {
     pub tick_hz: u32,
     pub gravity_m_s2: f32,
     pub matter: MatterSettings,
+    pub gpu: GpuSettings,
+}
+
+/// The GPU solver's fixed iteration counts (ADR 0011): it runs a set number of iterations rather than testing a
+/// tolerance, so no tick waits on a readback.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GpuSettings {
+    pub pcg_iterations: u32,
+    pub correction_iterations: u32,
+    pub coarsest_cells: u32,
+    pub coarse_sweep_pairs: u32,
 }
 
 #[derive(Deserialize)]
