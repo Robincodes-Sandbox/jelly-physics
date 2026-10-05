@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 mod body_bench;
 mod gpu_bench;
+mod sandbox_bench;
 mod live;
 use std::process::ExitCode;
 
@@ -30,6 +31,7 @@ fn main() -> ExitCode {
         Some("film") => film(&args[2..]),
         Some("series") => series(&args[2..], gpu),
         Some("bench") if args.get(2).map(String::as_str) == Some("bodies") => body_bench::run(&args[3..]),
+        Some("bench") if args.get(2).map(String::as_str) == Some("sandbox") => sandbox_bench::run(&args[3..]),
         Some("bench") if gpu => gpu_bench::run(&args[2..]),
         Some("bench") => bench(&args[2..]),
         Some("live") => live::run(&args[2..]),

@@ -40,8 +40,11 @@ ignored folder, regenerate with `jp film 4 0.015 6 public/report/restart/topple.
 Open: hinge and motor wheel, then fracture (ADR to write: contact time from elastic transit) and body-matter
 coupling. rapier traps: `docs/learnings/rapier.md`.
 
-Next after the rigid spike: Sandbox cost wants grids per active
-region before it holds more than a few thousand particles in a browser. Take notes and commit at
+Sandbox speed (Robin: "ludicrously slow after just a bit of water, sand, gravel"): `jp bench sandbox` measures
+it. elastic_cfl 0.5 to 1.0 halves grain cost (sand 76 to about 35 ms a tick at 4,800 particles native); one new
+WRONG, sand-pour 0.2 m repose 29.4 deg (ADR 0009 amendment). Water stays at 15 ms for 4,800: every pass is over the
+grid's bounding box, about 500 ns a particle a substep. Next for speed, before more in the browser: grids per active
+region, extrapolation near matter only (ADR 0008). Take notes and commit at
 each verified step (Robin, 2026-10-05).
 
 ## Direction from Robin (2026-10-05, after the films)

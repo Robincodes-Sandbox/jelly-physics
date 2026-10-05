@@ -65,3 +65,19 @@ a grain one.
 2. A repose scene big enough for the method, as well as the small one: report both, so the resolution limit
    stays visible.
 3. Then hourglass, Lube collapse, the cut and the box on sand (brief 11.1, item 4).
+
+## Amendment, 2026-10-05: elastic_cfl 0.5 to 1.0
+
+Robin: the sandbox "starts getting ludicrously slow after just a bit of water, sand, gravel". `jp bench sandbox
+<material,...> <seconds>` pours 40 px of each at the 1.5 cm play pixel. Grains were bound by the elastic wave at 25
+substeps a tick against water's 6. At 1.0 they take 13. Native, 4,800 particles: sand 76 to about 35 ms a tick,
+gravel 42 to about 25, water unchanged at 15.
+
+Bands against the 0.5 run, `jp report` at both:
+- At 1.5 cm, sand-pour repose 42.5 to 31.0 deg and aspect, both WRONG to PASS.
+- Strata 0.05 m particle count WRONG to PASS; 0.1 and 0.2 m still lose 7 and 37 particles (21539 and 21483 before).
+- New WRONG: sand-pour 0.2 m repose 33.6 to 29.4 deg, under the 30 deg floor. Grain speed in the last second at
+  0.2 m rose 0.048 to 0.067 m/s (WRONG either way). Shown as WRONG, not listed as known.
+
+The rest of the cost is structural: every pass runs over the grid's bounding box, about 500 ns a particle a substep
+against brief 10's 30 to 60. Grids per active region and extrapolation only near matter (ADR 0008) are next for it.

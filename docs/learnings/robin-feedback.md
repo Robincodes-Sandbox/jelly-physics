@@ -21,3 +21,8 @@
   drops drawn as pixels, at a 1.5 cm pixel, is the accepted water look. Build on it.
 - "make sure you're taking notes and committing as you go please." Every verified step gets a commit, a line in
   STATE.md, and a note here or in the ADR before moving on.
+
+## 2026-10-05, sandbox with bodies (0975f3e)
+
+- "Nice. starts getting ludicrously slow after just a bit of water, sand, gravel etc". The body tools land; the
+  matter step at the 1.5 cm play pixel is the cost. Measure per material before changing anything.
