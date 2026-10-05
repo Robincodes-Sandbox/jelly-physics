@@ -1,0 +1,81 @@
+//! The APIC transfers between particles and the faces of the grid (Jiang et al. 2015), quadratic B-spline weights.
+//! Each stencil row is a slice of three faces, so a row costs one bounds check.
+
+use crate::grid::{weights, Mac};
+use jp_world::Particles;
+
+/// Adds one particle's mass, volume and affine momentum to the 3 x 3 faces around (fx, fy) on a face array `w` wide.
+#[allow(clippy::too_many_arguments)]
+fn scatter(mass: &mut [f32], vol: &mut [f32], mom: &mut [f32], w: usize, fx: f32, fy: f32, h: f32, m: f32, v: f32, c: (f32, f32), pvol: f32) {
+    let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
+    for b in 0..3 {
+        let f = (by + b) as usize * w + bx as usize;
+        let dy = ((by + b) as f32 - fy) * h;
+        let (rm, rv, rp) = (&mut mass[f..f + 3], &mut vol[f..f + 3], &mut mom[f..f + 3]);
+        for a in 0..3 {
+            let wt = wx[a] * wy[b as usize];
+            let dx = ((bx + a as i32) as f32 - fx) * h;
+            rm[a] += wt * m;
+            rv[a] += wt * pvol;
+            rp[a] += wt * m * (v + c.0 * dx + c.1 * dy);
+        }
+    }
+}
+
+/// The velocity at (fx, fy) and its affine terms, weighted sums of the 3 x 3 faces around it.
+fn gather(field: &[f32], w: usize, fx: f32, fy: f32, h: f32) -> (f32, f32, f32) {
+    let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
+    let (mut vel, mut cx, mut cy) = (0.0f32, 0.0f32, 0.0f32);
+    for b in 0..3 {
+        let f = (by + b) as usize * w + bx as usize;
+        let dy = (by + b) as f32 - fy;
+        let row = &field[f..f + 3];
+        for a in 0..3 {
+            let wt = wx[a] * wy[b as usize];
+            let val = row[a];
+            vel += wt * val;
+            cx += wt * val * ((bx + a as i32) as f32 - fx) * h;
+            cy += wt * val * dy * h;
+        }
+    }
+    (vel, cx, cy)
+}
+
+impl Mac {
+    pub fn particle_to_grid(&mut self, p: &Particles) {
+        let vol = self.s * self.s * self.s;
+        let h = self.h;
+        let (uw, vw) = (self.nx + 1, self.nx);
+        for k in 0..p.len() {
+            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
+            let m = p.mass_kg[k];
+            // u: offset (0, 1/2); v: offset (1/2, 0)
+            scatter(&mut self.um, &mut self.uvol, &mut self.u, uw, gx, gy - 0.5, h, m, p.vx_m_s[k], (p.cux[k], p.cuy[k]), vol);
+            scatter(&mut self.vm, &mut self.vvol, &mut self.v, vw, gx - 0.5, gy, h, m, p.vy_m_s[k], (p.cvx[k], p.cvy[k]), vol);
+        }
+        for f in 0..self.u.len() {
+            self.uvalid[f] = self.um[f] > 0.0;
+            self.u[f] = if self.uvalid[f] { self.u[f] / self.um[f] } else { 0.0 };
+        }
+        for f in 0..self.v.len() {
+            self.vvalid[f] = self.vm[f] > 0.0;
+            self.v[f] = if self.vvalid[f] { self.v[f] / self.vm[f] } else { 0.0 };
+        }
+    }
+
+    pub fn grid_to_particle(&self, p: &mut Particles) {
+        let h = self.h;
+        let k4 = 4.0 / (h * h);
+        for k in 0..p.len() {
+            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
+            let (vel, cx, cy) = gather(&self.u, self.nx + 1, gx, gy - 0.5, h);
+            p.vx_m_s[k] = vel;
+            p.cux[k] = k4 * cx;
+            p.cuy[k] = k4 * cy;
+            let (vel, cx, cy) = gather(&self.v, self.nx, gx - 0.5, gy, h);
+            p.vy_m_s[k] = vel;
+            p.cvx[k] = k4 * cx;
+            p.cvy[k] = k4 * cy;
+        }
+    }
+}

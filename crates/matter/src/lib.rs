@@ -8,6 +8,7 @@ mod granular;
 mod grid;
 mod multigrid;
 mod project;
+mod transfer;
 
 use grid::Mac;
 use jp_materials::{MatterSettings, Table};

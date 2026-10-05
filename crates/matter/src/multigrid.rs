@@ -28,10 +28,8 @@ struct Level {
     inv_d: Vec<f32>,
     /// Active cells, padded indices, ascending.
     idx: Vec<u32>,
-    /// The same cells as half-open runs of consecutive indices: the sweeps run over these as plain slices.
+    /// The same cells as half-open runs of consecutive indices within a row: the sweeps run over these as slices.
     runs: Vec<(u32, u32)>,
-    /// The aggregate of each active cell on the next level, padded index there; empty on the coarsest.
-    parent: Vec<u32>,
     b: Vec<f32>,
     x: Vec<f32>,
     t: Vec<f32>,
@@ -42,7 +40,7 @@ impl Level {
         let pad = nx + 1;
         let len = nx * ny + 2 * pad;
         let z = || vec![0.0f32; len];
-        Level { nx, ny, pad, diag: z(), ax: z(), ay: z(), inv_d: z(), idx: vec![], runs: vec![], parent: vec![], b: z(), x: z(), t: z() }
+        Level { nx, ny, pad, diag: z(), ax: z(), ay: z(), inv_d: z(), idx: vec![], runs: vec![], b: z(), x: z(), t: z() }
     }
 
     /// Over the active cells, out = A x, b - A x, or x + w D^-1 (b - A x).
@@ -98,12 +96,10 @@ impl Level {
         let (nxc, nyc) = (self.nx.div_ceil(2), self.ny.div_ceil(2));
         let mut co = Level::new(nxc, nyc);
         let mut active = vec![false; co.diag.len()];
-        self.parent.clear();
         for &c in &self.idx {
             let c = c as usize;
             let (i, j) = ((c - self.pad) % self.nx, (c - self.pad) / self.nx);
             let p = co.pad + (j / 2) * nxc + i / 2;
-            self.parent.push(p as u32);
             active[p] = true;
             co.diag[p] += self.diag[c];
             // A cell's right and upper couplings: inside the aggregate they fold into its diagonal, twice (both
@@ -125,11 +121,40 @@ impl Level {
         co
     }
 
+    /// b on this coarse level = the sum of the fine residual `t` over each aggregate, children in ascending index
+    /// order. Off the active fine cells `t` is zero; a child past the right edge would wrap a row, so it is skipped.
+    fn restrict(&mut self, fine: &Level, t: &[f32]) {
+        let (nx, nxc) = (fine.nx, self.nx);
+        for &(a, e) in &self.runs {
+            let (a, e) = (a as usize, e as usize);
+            let (jc, ic0) = ((a - self.pad) / nxc, (a - self.pad) % nxc);
+            for (n, b) in self.b[a..e].iter_mut().enumerate() {
+                let i = 2 * (ic0 + n);
+                let f = fine.pad + 2 * jc * nx + i;
+                *b = if i + 1 < nx { t[f] + t[f + 1] + t[f + nx] + t[f + nx + 1] } else { t[f] + t[f + nx] };
+            }
+        }
+    }
+
+    /// x on this fine level += k times the coarse x of each cell's aggregate.
+    fn prolong(&mut self, co: &Level, k: f32) {
+        let nx = self.nx;
+        for &(a, e) in &self.runs {
+            let (a, e) = (a as usize, e as usize);
+            let (j, i0) = ((a - self.pad) / nx, (a - self.pad) % nx);
+            let base = co.pad + (j / 2) * co.nx;
+            for (n, x) in self.x[a..e].iter_mut().enumerate() {
+                *x += k * co.x[base + (i0 + n) / 2];
+            }
+        }
+    }
+
     fn finish(&mut self) {
         self.runs.clear();
+        let (pad, nx) = (self.pad as u32, self.nx as u32);
         for &c in &self.idx {
             match self.runs.last_mut() {
-                Some(r) if r.1 == c => r.1 = c + 1,
+                Some(r) if r.1 == c && (c - pad) % nx != 0 => r.1 = c + 1,
                 _ => self.runs.push((c, c + 1)),
             }
         }
@@ -208,23 +233,16 @@ impl Multigrid {
             let (head, tail) = self.levels.split_at_mut(l + 1);
             let (lv, co) = (&mut head[l], &mut tail[0]);
             lv.smooth(sweeps, w, true);
-            for &p in &co.idx {
-                co.b[p as usize] = 0.0;
-            }
             let mut t = std::mem::take(&mut lv.t);
             lv.sweep(&lv.x, &mut t, Mode::Residual);
-            for (k, &c) in lv.idx.iter().enumerate() {
-                co.b[lv.parent[k] as usize] += t[c as usize];
-            }
+            co.restrict(lv, &t);
             lv.t = t;
         }
         self.levels[last].smooth(self.coarse_sweeps, w, true);
         for l in (0..last).rev() {
             let (head, tail) = self.levels.split_at_mut(l + 1);
             let (lv, co) = (&mut head[l], &tail[0]);
-            for (n, &c) in lv.idx.iter().enumerate() {
-                lv.x[c as usize] += k * co.x[lv.parent[n] as usize];
-            }
+            lv.prolong(co, k);
             lv.smooth(sweeps, w, false);
         }
         let f = &self.levels[0];

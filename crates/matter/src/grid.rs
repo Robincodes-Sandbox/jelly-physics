@@ -1,11 +1,11 @@
-//! The staggered grid over the awake particles, the quadratic B-spline kernel and the APIC transfers.
+//! The staggered grid over the awake particles and the quadratic B-spline kernel; the transfers are in `transfer`.
 //!
 //! Grid cell (i, j) covers pixels (ox + 2i .. ox + 2i + 1, oy + 2j .. oy + 2j + 1). u lives on vertical faces at
 //! (i, j + 1/2), v on horizontal faces at (i + 1/2, j), in grid units.
 
 use jp_base::dmath::{floor, floor_i32, sin, sqrt, DEG};
 use jp_materials::{Family, MaterialId, Table};
-use jp_world::{Particles, World};
+use jp_world::{Particles, World, CHUNK_SIZE};
 
 pub const AIR: u8 = 0;
 pub const MATTER: u8 = 1;
@@ -125,60 +125,26 @@ impl Mac {
         ((x_m - self.ox_px as f32 * self.s) / self.h, (y_m - self.oy_px as f32 * self.s) / self.h)
     }
 
-    pub fn particle_to_grid(&mut self, p: &Particles) {
-        let vol = self.s * self.s * self.s;
-        let h = self.h;
-        for k in 0..p.len() {
-            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
-            let m = p.mass_kg[k];
-            // u: offset (0, 1/2)
-            let (fx, fy) = (gx, gy - 0.5);
-            let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
-            for b in 0..3 {
-                for a in 0..3 {
-                    let (i, j) = ((bx + a) as usize, (by + b) as usize);
-                    let w = wx[a as usize] * wy[b as usize];
-                    let dx = ((bx + a) as f32 - fx) * h;
-                    let dy = ((by + b) as f32 - fy) * h;
-                    let f = self.ui(i, j);
-                    self.um[f] += w * m;
-                    self.uvol[f] += w * vol;
-                    self.u[f] += w * m * (p.vx_m_s[k] + p.cux[k] * dx + p.cuy[k] * dy);
-                }
-            }
-            // v: offset (1/2, 0)
-            let (fx, fy) = (gx - 0.5, gy);
-            let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
-            for b in 0..3 {
-                for a in 0..3 {
-                    let (i, j) = ((bx + a) as usize, (by + b) as usize);
-                    let w = wx[a as usize] * wy[b as usize];
-                    let dx = ((bx + a) as f32 - fx) * h;
-                    let dy = ((by + b) as f32 - fy) * h;
-                    let f = self.vi(i, j);
-                    self.vm[f] += w * m;
-                    self.vvol[f] += w * vol;
-                    self.v[f] += w * m * (p.vy_m_s[k] + p.cvx[k] * dx + p.cvy[k] * dy);
-                }
-            }
-        }
-        for f in 0..self.u.len() {
-            self.uvalid[f] = self.um[f] > 0.0;
-            self.u[f] = if self.uvalid[f] { self.u[f] / self.um[f] } else { 0.0 };
-        }
-        for f in 0..self.v.len() {
-            self.vvalid[f] = self.vm[f] > 0.0;
-            self.v[f] = if self.vvalid[f] { self.v[f] / self.vm[f] } else { 0.0 };
-        }
-    }
-
     /// Solid pixels from fixed terrain; cells from solids and particle volume; per-cell density and grain constants.
     pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams) {
         let w = 2 * self.nx;
-        for py in 0..2 * self.ny {
-            for px in 0..w {
-                let m = world.material_at(self.ox_px + px as i32, self.oy_px + py as i32);
-                self.solid_px[py * w + px] = m != MaterialId::EMPTY && table.family(m) == Some(Family::Fixed);
+        // Chunk by chunk over the overlap with the box, a row slice at a time; `solid_px` starts false.
+        let fixed: Vec<bool> = (0..=table.len()).map(|m| table.family(MaterialId(m as u16)) == Some(Family::Fixed)).collect();
+        let (x0, y0, x1, y1) = (self.ox_px, self.oy_px, self.ox_px + w as i32, self.oy_px + 2 * self.ny as i32);
+        for (k, ch) in world.chunks() {
+            let (cx, cy) = (k.x * CHUNK_SIZE, k.y * CHUNK_SIZE);
+            let (ax, ex) = (cx.max(x0), (cx + CHUNK_SIZE).min(x1));
+            let (ay, ey) = (cy.max(y0), (cy + CHUNK_SIZE).min(y1));
+            if ax >= ex || ay >= ey {
+                continue;
+            }
+            for y in ay..ey {
+                let row = ((y - cy) * CHUNK_SIZE) as usize;
+                let src = &ch.material[row + (ax - cx) as usize..row + (ex - cx) as usize];
+                let at = (y - y0) as usize * w + (ax - x0) as usize;
+                for (o, &m) in self.solid_px[at..at + src.len()].iter_mut().zip(src) {
+                    *o = fixed.get(m as usize).copied().unwrap_or(false);
+                }
             }
         }
         let p = &world.particles;
@@ -272,43 +238,6 @@ impl Mac {
         }
     }
 
-    pub fn grid_to_particle(&self, p: &mut Particles) {
-        let h = self.h;
-        let k4 = 4.0 / (h * h);
-        for k in 0..p.len() {
-            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
-            let (fx, fy) = (gx, gy - 0.5);
-            let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
-            let (mut vel, mut cx, mut cy) = (0.0f32, 0.0f32, 0.0f32);
-            for b in 0..3 {
-                for a in 0..3 {
-                    let w = wx[a as usize] * wy[b as usize];
-                    let val = self.u[self.ui((bx + a) as usize, (by + b) as usize)];
-                    vel += w * val;
-                    cx += w * val * ((bx + a) as f32 - fx) * h;
-                    cy += w * val * ((by + b) as f32 - fy) * h;
-                }
-            }
-            p.vx_m_s[k] = vel;
-            p.cux[k] = k4 * cx;
-            p.cuy[k] = k4 * cy;
-            let (fx, fy) = (gx - 0.5, gy);
-            let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
-            let (mut vel, mut cx, mut cy) = (0.0f32, 0.0f32, 0.0f32);
-            for b in 0..3 {
-                for a in 0..3 {
-                    let w = wx[a as usize] * wy[b as usize];
-                    let val = self.v[self.vi((bx + a) as usize, (by + b) as usize)];
-                    vel += w * val;
-                    cx += w * val * ((bx + a) as f32 - fx) * h;
-                    cy += w * val * ((by + b) as f32 - fy) * h;
-                }
-            }
-            p.vy_m_s[k] = vel;
-            p.cvx[k] = k4 * cx;
-            p.cvy[k] = k4 * cy;
-        }
-    }
 }
 
 fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], w: usize, h: usize) {
