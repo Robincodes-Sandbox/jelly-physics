@@ -5,12 +5,14 @@
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
 mod kernels;
+mod live;
 mod solve;
 
 use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{Particles, World, CHUNK_SIZE};
 use kernels::{groups, Cfg, Gpu, Op};
+pub use live::{Input, Live};
 use solve::{Shared, Solver};
 
 /// Cells of empty margin around the box (as in `jp-matter`).
@@ -68,6 +70,11 @@ pub struct GpuMatter {
     pub adapter: String,
     pub levels: usize,
     pub cells: (u32, u32),
+    /// Particle slots: `p.np` are live, the rest wait for `live` to pour into them.
+    capacity: u32,
+    /// The box's solid pixels row by row (2 nx by 2 ny).
+    solid_px: Vec<u32>,
+    solid_pxb: wgpu::Buffer,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -86,6 +93,13 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
 impl GpuMatter {
     /// Takes the world's particles and fixed terrain at this moment; the terrain is fixed for the run.
     pub fn new(world: &World, table: &Table, settings: &Settings) -> Result<GpuMatter, String> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let (gpu, adapter, _) = pollster::block_on(device(&instance, None))?;
+        GpuMatter::build(gpu, adapter, world, table, settings, world.particles.len() as u32)
+    }
+
+    /// As `new`, on a given device, with room for `capacity` particles.
+    fn build(mut gpu: Gpu, adapter: String, world: &World, table: &Table, settings: &Settings, capacity: u32) -> Result<GpuMatter, String> {
         let s = settings.pixel_size_m;
         let pa = &world.particles;
         if pa.is_empty() {
@@ -105,8 +119,7 @@ impl GpuMatter {
         let ny = ((y1 - oy_px) / 2 + 1 + MARGIN) as u32;
         let nc = nx * ny;
 
-        let (gpu, adapter) = pollster::block_on(device())?;
-        let mut gpu = gpu;
+        let capacity = capacity.max(pa.len() as u32);
         let m = &settings.matter;
         let p = Params {
             nx,
@@ -144,9 +157,10 @@ impl GpuMatter {
                 u32::from(n >= 2)
             })
             .collect();
-        let parts_host: Vec<Part> = (0..pa.len())
+        let mut parts_host: Vec<Part> = (0..pa.len())
             .map(|k| Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]] })
             .collect();
+        parts_host.resize(capacity as usize, Part::default());
 
         let nf = (nx + 1) * ny + nx * (ny + 1);
         let w4 = |n: u32| 4 * u64::from(n);
@@ -178,7 +192,7 @@ impl GpuMatter {
         let mut ops = vec![zero_op(&mut gpu, &acc, 2 * nf), zero_op(&mut gpu, &count, nc)];
         let gp = |n: u32| groups(n);
         let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count]);
-        ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(p.np) });
+        ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
         let mut phases = vec![("scatter", ops.len())];
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2]);
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
@@ -203,7 +217,7 @@ impl GpuMatter {
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         phases.push(("extrapolate", ops.len()));
         let gb = gpu.bind(&g2p_m, cfg, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat]);
-        ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(p.np) });
+        ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         phases.push(("gather", ops.len()));
 
         Ok(GpuMatter {
@@ -221,6 +235,9 @@ impl GpuMatter {
             vmax: 0.0,
             adapter,
             cells: (nx, ny),
+            capacity,
+            solid_px,
+            solid_pxb,
         })
     }
 
@@ -312,10 +329,13 @@ impl GpuMatter {
     }
 }
 
-async fn device() -> Result<(Gpu, String), String> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+async fn device(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<(Gpu, String, wgpu::Adapter), String> {
     let adapter = instance
-        .request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() })
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: surface,
+            ..Default::default()
+        })
         .await
         .map_err(|e| format!("no GPU adapter: {e}"))?;
     let info = adapter.get_info();
@@ -325,5 +345,5 @@ async fn device() -> Result<(Gpu, String), String> {
             ..Default::default() })
         .await
         .map_err(|e| format!("{e}"))?;
-    Ok((Gpu::new(device, queue), format!("{} ({:?})", info.name, info.backend)))
+    Ok((Gpu::new(device, queue), format!("{} ({:?})", info.name, info.backend), adapter))
 }

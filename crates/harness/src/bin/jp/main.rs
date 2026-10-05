@@ -9,6 +9,7 @@ use jp_harness::{media, scenes::{self, SceneId}};
 use std::path::PathBuf;
 
 mod gpu_bench;
+mod live;
 use std::process::ExitCode;
 
 const SIZES: [f32; 3] = [0.05, 0.1, 0.2];
@@ -28,7 +29,8 @@ fn main() -> ExitCode {
         Some("series") => series(&args[2..], gpu),
         Some("bench") if gpu => gpu_bench::run(&args[2..]),
         Some("bench") => bench(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | series | bench, --gpu for series and bench".into()),
+        Some("live") => live::run(&args[2..]),
+        _ => Err("usage: jp report | hash | frame | series | bench | live, --gpu for series and bench".into()),
     };
     match result {
         Ok(code) => code,

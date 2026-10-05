@@ -37,6 +37,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `jp bench <scale> <ticks>` | the dam break with every length multiplied, timed: 1 is 9k particles, 2.33 is 50k, 5 is 230k |
 | `jp bench --gpu <scale> <ticks>` | the same on the GPU solver: adapter, ms per substep, per-phase GPU timestamps; 15 is 2M |
 | `jp series <scene> <s> <every> --gpu` | the series and bands with the matter step on the GPU (liquid of one density only, for now) |
+| `jp live [scale]` / `jp live [scale] --check <dir>` | the dam break in a window on the GPU: drag pours, right- or shift-drag pushes, space pauses, R resets; `--check` scripts the pointer, prints numbers each second, writes stills |
 | `cargo build --release -p jp-web --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/jp_web.wasm public/viewer/jp.wasm` | the viewer's wasm; rebuild after any sim change |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 
