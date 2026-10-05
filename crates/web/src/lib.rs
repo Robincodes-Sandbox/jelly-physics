@@ -5,7 +5,7 @@ use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::{Scene, SceneId};
 use jp_render::{render, Image};
 use jp_materials::{Family, MaterialId};
-use jp_sim::{Command, PixelRect, Sim};
+use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::cell::RefCell;
 
 struct Viewer {
@@ -76,6 +76,51 @@ pub extern "C" fn jp_erase(h: u32, x0: i32, y0: i32, x1: i32, y1: i32) {
     with(h, |v| v.queued.push(Command::Erase { rect: PixelRect { x0, y0, x1, y1 } }), ());
 }
 
+/// A solid rectangle x0..x1 by y0..y1 (y up) as one free body at rest.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_body(h: u32, material: u32, x0: i32, y0: i32, x1: i32, y1: i32) {
+    let material = MaterialId(material as u16);
+    with(h, |v| v.queued.push(Command::Body { material, rect: PixelRect { x0, y0, x1, y1 }, launch: Launch::default() }), ());
+}
+
+/// The middle of pixel (x, y) in metres.
+fn centre(v: &Viewer, x: i32, y: i32) -> (f32, f32) {
+    let s = v.sim.settings.pixel_size_m;
+    ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s)
+}
+
+/// Takes hold of the body over pixel (x, y) from the next tick; 1 if there is one, else 0.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_grab(h: u32, x: i32, y: i32) -> u32 {
+    with(h, |v| {
+        let (x_m, y_m) = centre(v, x, y);
+        let found = v.sim.bodies.body_at(x_m, y_m, v.sim.settings.pixel_size_m).is_some();
+        if found {
+            v.queued.push(Command::Grab { x_m, y_m });
+        }
+        u32::from(found)
+    }, 0)
+}
+
+/// Moves the hand to pixel (x, y).
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_hand(h: u32, x: i32, y: i32) {
+    with(h, |v| {
+        let (x_m, y_m) = centre(v, x, y);
+        v.queued.push(Command::Hand { x_m, y_m });
+    }, ());
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_release(h: u32) {
+    with(h, |v| v.queued.push(Command::Release), ());
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_bodies(h: u32) -> u32 {
+    with(h, |v| v.sim.bodies.len() as u32, 0)
+}
+
 /// The world pixel at the view's bottom-left corner, x then y.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_view_x0(h: u32) -> i32 {
@@ -98,7 +143,7 @@ pub extern "C" fn jp_material_count(h: u32) -> u32 {
     with(h, |v| v.sim.table.len() as u32, 0)
 }
 
-/// 0 fixed, 1 liquid, 2 granular; 255 for no such material.
+/// 0 solid, 1 liquid, 2 granular; 255 for no such material.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_material_family(h: u32, id: u32) -> u32 {
     let f = |v: &mut Viewer| match v.sim.table.family(MaterialId(id as u16)) {

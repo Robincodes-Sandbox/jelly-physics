@@ -33,6 +33,11 @@ contact_hz = 120.0            # contact spring; a quarter of the substep rate is
 contact_damping_ratio = 10.0  # rapier's default, overdamped: a loaded stack settles without ringing
 max_ccd_substeps = 1          # a fast body's tick is split at most this many times at an impact
 
+[hand]
+grip_hz = 4.0                 # the held point follows the pointer within about a quarter second
+grip_damping_ratio = 1.0      # critically damped: no overshoot
+max_force_n = 300.0           # a person lifting with both arms, about 30 kg
+
 [gpu]
 pcg_iterations = 6
 correction_iterations = 3

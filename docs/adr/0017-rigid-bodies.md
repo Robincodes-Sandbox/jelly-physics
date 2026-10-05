@@ -57,6 +57,12 @@ pixel is 1.5 cm (ADR 0015), so a hand-sized stone is 8 px and a plank 2 to 4 px 
      stack tips at f per block = m g w / (n h); the joint k blocks from the top needs n / k times that. The stack
      goes as one, and that is the test.
 
+9. **The hand.** `Grab`, `Hand` and `Release` commands: the pointer holds a point of a body and pulls it with a
+   critically damped 4 Hz spring on the body's own mass, plus its weight. The pull is capped at 300 N, a person
+   lifting with both arms. A stone follows the pointer and can be thrown; a 33 kg boulder (322 N) stays down and
+   can only be dragged. Erase removes bodies whose centre is in the rectangle. In the viewer, a solid makes a body
+   (drawn as a rectangle) or ground, chosen beside the palette, and pressing on a body takes hold of it.
+
 ## Consequences
 
 - `tests/rigid.rs`, all at 1.5 cm, all pass:
@@ -66,12 +72,14 @@ pixel is 1.5 cm (ADR 0015), so a hand-sized stone is 8 px and a plank 2 to 4 px 
     sliding;
   - an evenly loaded 8-block stack keeps every block within sin 0.035 of the base's tilt at 20 degrees;
   - a 2 px stone at 100 m/s stays above a sleeping 2 px wood plank on two posts, and the plank sinks under 1 px;
-  - the topple scene repeats bit for bit.
+  - the topple scene repeats bit for bit;
+  - the hand lifts an 8 px stone to 0.3 m within 3 cm and leaves a 60 px cube on the floor.
+- Topple scene hashes match native and wasm: `a0750bc7e51745d7` at 300 ticks, `193bc0f1569728c5` at 600.
 - Particle-only hashes are unchanged (dam break, sand pour and strata at 0.05 m, 200 ticks). Wood (500 kg/m^3,
   22 degrees) and brick (1900 kg/m^3, 31 degrees) are appended to the table. Rock gains restitution 0.3 and its
   brief 5.5 friction angle, 33 degrees.
-- Still open for item 3: a hinge and motor driving a wheel; 2,000 sleeping bodies within budget; a native against
-  wasm hash with bodies; and the topple filmstrip for Robin.
+- Still open for item 3: a hinge and motor driving a wheel; 2,000 sleeping bodies within budget; and the topple filmstrip for
+  Robin.
 - **Fracture (not built) needs its own ADR.** Brief 5.5's sigma = J / (dt_c A_c), with dt_c one step, ties strength
   to the tick rate. The proposal is the elastic transit time instead, dt_c = 2 L / c with c = sqrt(E / rho): a
   material property, not a solver one.

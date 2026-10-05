@@ -132,6 +132,35 @@ impl Bodies {
         self.bodies.iter().filter_map(|b| self.world.bodies.get(b.handle).map(|rb| (b, pose(rb))))
     }
 
+    pub fn get(&self, id: u32) -> Option<(&Body, Pose)> {
+        self.iter().find(|(b, _)| b.id == id)
+    }
+
+    /// Where a point fixed in a body's frame is in the world, metres, and how fast it moves, m/s.
+    pub fn point_motion(&self, id: u32, local_m: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
+        let (b, p) = self.get(id)?;
+        let at = |x: f32, y: f32| [p.x_m + x * p.cos - y * p.sin, p.y_m + x * p.sin + y * p.cos];
+        let point = at(local_m[0], local_m[1]);
+        let com = at(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
+        let (rx, ry) = (point[0] - com[0], point[1] - com[1]);
+        Some((point, [p.vx_m_s - p.spin_rad_s * ry, p.vy_m_s + p.spin_rad_s * rx]))
+    }
+
+    /// Removes every body whose centre of mass lies in x0..x1 by y0..y1, metres. A tool, not physics.
+    pub fn remove_in(&mut self, x0: f32, y0: f32, x1: f32, y1: f32) {
+        let world = &mut self.world;
+        self.bodies.retain(|b| {
+            let inside = world.bodies.get(b.handle).is_some_and(|rb| {
+                let c = rb.center_of_mass();
+                c.x >= x0 && c.x < x1 && c.y >= y0 && c.y < y1
+            });
+            if inside {
+                world.remove_body(b.handle);
+            }
+            !inside
+        });
+    }
+
     /// The body whose mask covers the point, and the point in that body's frame, metres. `s` is the pixel size.
     pub fn body_at(&self, x_m: f32, y_m: f32, s: f32) -> Option<(u32, [f32; 2])> {
         self.iter().find_map(|(b, p)| {

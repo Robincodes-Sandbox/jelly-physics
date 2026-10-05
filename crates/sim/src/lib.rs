@@ -36,6 +36,7 @@ pub struct Sim {
     matter: MatterSolver,
     pours: Vec<command::ActivePour>,
     pushes: Vec<command::ActivePush>,
+    hold: Option<command::Hold>,
     pub bodies: Bodies,
     /// Mass that has fallen out of the bottom of the world, kg. Mass is conserved as particles and bodies plus this.
     pub outflow_kg: f64,
@@ -53,6 +54,7 @@ impl Sim {
             matter: MatterSolver::default(),
             pours: Vec::new(),
             pushes: Vec::new(),
+            hold: None,
             bodies: Bodies::default(),
             outflow_kg: 0.0,
         }
@@ -131,6 +133,9 @@ impl Sim {
         }
         for p in &self.pushes {
             p.hash(&mut h);
+        }
+        if let Some(hold) = &self.hold {
+            hold.hash(&mut h);
         }
         self.bodies.hash(&mut h);
         h.u64(self.outflow_kg.to_bits());

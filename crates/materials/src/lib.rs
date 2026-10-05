@@ -96,6 +96,7 @@ pub struct Settings {
     pub gravity_m_s2: f32,
     pub matter: MatterSettings,
     pub bodies: BodySettings,
+    pub hand: HandSettings,
     pub gpu: GpuSettings,
 }
 
@@ -109,6 +110,16 @@ pub struct BodySettings {
     pub contact_hz: f32,
     pub contact_damping_ratio: f32,
     pub max_ccd_substeps: u32,
+}
+
+/// The pointer's hand on a body (ADR 0017): a damped spring to the pointer that also carries the body's weight, no
+/// stronger than a person. A body heavier than the hand can lift stays on the ground and is dragged.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandSettings {
+    pub grip_hz: f32,
+    pub grip_damping_ratio: f32,
+    pub max_force_n: f32,
 }
 
 /// The GPU solver's fixed iteration counts (ADR 0011): it runs a set number of iterations rather than testing a

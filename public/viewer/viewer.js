@@ -7,7 +7,7 @@ const TICK_S = 1 / 60;
 const BUDGET_MS = 12;
 // A held pointer pours one row a tick: at 60 rows/s and 1.5 cm the stream leaves at 0.9 m/s, a tap running.
 const ROWS_PER_S = 60;
-const FAMILY = ['fixed', 'liquid', 'granular'];
+const FAMILY = ['solid', 'liquid', 'granular'];
 
 // Instantiated from bytes rather than streamed, so a server without the application/wasm type still works.
 const res = await fetch('viewer/jp.wasm');
@@ -25,7 +25,7 @@ let owed = 0;
 let last = performance.now();
 let simSpent = 0, realSpent = 0;
 let material = 0;
-const pointer = { x: 0, y: 0, down: false, erase: false, lx: 0, ly: 0 };
+const pointer = { x: 0, y: 0, down: false, erase: false, lx: 0, ly: 0, grab: false, rect: null };
 
 function materialName(h, id) {
   const ptr = jp.jp_material_name(h, id);
@@ -68,27 +68,45 @@ function start() {
     pointer.y = jp.jp_view_y0(h) + ht - 1 - Math.floor((e.clientY - r.top) / scale);
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
+  // Pressed on a body, the pointer is a hand; with a solid in body mode it draws the body's rectangle.
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
+    pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
+    const solid = jp.jp_material_family(h, material) === 0;
+    pointer.rect = !pointer.erase && !pointer.grab && solid && $('solid').value === 'body' ? [pointer.x, pointer.y] : null;
   };
   canvas.onpointermove = at;
-  canvas.onpointerup = () => { pointer.down = false; };
+  canvas.onpointerup = () => {
+    if (pointer.grab) jp.jp_release(h);
+    if (pointer.rect) {
+      const [x0, y0, x1, y1] = box();
+      jp.jp_body(h, material, x0, y0, x1, y1);
+    }
+    pointer.down = false; pointer.grab = false; pointer.rect = null;
+  };
   pane = { h, w, ht, label, ctx: canvas.getContext('2d'), t: 0, ms: 0 };
   palette(h);
   owed = 0; simSpent = 0; realSpent = 0;
   draw();
 }
 
-// The pointer's command for the coming tick: erase a square, paint fixed matter, or pour loose matter. Erase and
-// paint are stamped along the path since the last tick, half a brush apart, so a fast drag leaves no gaps; a pour
-// is a rate, so it runs from where the pointer is.
+// The rectangle from the press to the pointer, both pixels included: x0, y0, x1, y1 with the ends exclusive.
+function box() {
+  const [ax, ay] = pointer.rect;
+  return [Math.min(ax, pointer.x), Math.min(ay, pointer.y), Math.max(ax, pointer.x) + 1, Math.max(ay, pointer.y) + 1];
+}
+
+// The pointer's command for the coming tick: move the hand, erase a square, paint solid ground, or pour loose
+// matter. Erase and paint are stamped along the path since the last tick, half a brush apart, so a fast drag leaves
+// no gaps; a pour is a rate, so it runs from where the pointer is. A body's rectangle waits for the release.
 function tool(h) {
-  if (!pointer.down) return;
+  if (!pointer.down || pointer.rect) return;
+  if (pointer.grab) { jp.jp_hand(h, pointer.x, pointer.y); return; }
   const r = Number($('brush').value);
-  const fixed = jp.jp_material_family(h, material) === 0;
-  if (!pointer.erase && !fixed) {
+  const solid = jp.jp_material_family(h, material) === 0;
+  if (!pointer.erase && !solid) {
     jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S);
     return;
   }
@@ -107,8 +125,14 @@ function draw() {
   const ptr = jp.jp_render(p.h);
   const px = new Uint8ClampedArray(jp.memory.buffer, ptr, p.w * p.ht * 4);
   p.ctx.putImageData(new ImageData(new Uint8ClampedArray(px), p.w, p.ht), 0, 0);
+  if (pointer.rect) {
+    const [x0, y0, x1, y1] = box();
+    p.ctx.strokeStyle = '#e6e7ea';
+    p.ctx.lineWidth = 1;
+    p.ctx.strokeRect(x0 - jp.jp_view_x0(p.h) + 0.5, p.ht - (y1 - jp.jp_view_y0(p.h)) + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+  }
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
-  p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${p.ms.toFixed(1)} ms/tick`;
+  p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${jp.jp_bodies(p.h)} bodies  ${p.ms.toFixed(1)} ms/tick`;
 }
 
 function frame(now) {

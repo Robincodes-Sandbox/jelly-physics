@@ -180,3 +180,26 @@ fn a_tumbling_run_repeats() {
     };
     assert_eq!(hash(), hash());
 }
+
+/// The hand is a person's strength, 300 N: it lifts a stone held at its top, and a 60 px rock cube (33 kg, 322 N of
+/// weight) does not leave the floor.
+#[test]
+fn the_hand_lifts_a_stone_but_not_a_boulder() {
+    for (side, lifts) in [(8, true), (60, false)] {
+        let mut sim = sandbox();
+        sim.advance(&[body(&sim, "rock", 200, WALL, side, side)]);
+        let top = ((200.0 + side as f32 / 2.0) * S, (WALL + side) as f32 * S - S / 2.0);
+        sim.advance(&[Command::Grab { x_m: top.0, y_m: top.1 }, Command::Hand { x_m: top.0, y_m: top.1 + 0.3 }]);
+        run(&mut sim, 60);
+        let rise = (centres(&sim)[0].1 - (WALL as f32 + side as f32 / 2.0)) * S;
+        if lifts {
+            assert!((rise - 0.3).abs() < 0.03, "the stone should hang at the hand, 0.3 m up; it rose {rise} m");
+        } else {
+            assert!(rise.abs() < 0.005, "the boulder should stay down; it rose {rise} m");
+        }
+        sim.advance(&[Command::Release]);
+        run(&mut sim, 60);
+        let fell = (centres(&sim)[0].1 - (WALL as f32 + side as f32 / 2.0)) * S;
+        assert!(fell.abs() < 0.01, "released, it is back on the floor; {fell} m up");
+    }
+}

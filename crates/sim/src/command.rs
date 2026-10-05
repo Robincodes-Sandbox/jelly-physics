@@ -27,7 +27,13 @@ pub enum Command {
     /// A steady force on whichever body covers (x_m, y_m), for a number of ticks: a finger pushing. The point moves
     /// with the body; the force keeps its direction in the world.
     Push { x_m: f32, y_m: f32, fx_n: f32, fy_n: f32, duration_ticks: u32 },
-    /// Remove everything in a rectangle. A tool, not physics.
+    /// The hand takes hold of whichever body covers (x_m, y_m), at that point.
+    Grab { x_m: f32, y_m: f32 },
+    /// The hand moves to (x_m, y_m); a held body is pulled after it.
+    Hand { x_m: f32, y_m: f32 },
+    /// The hand lets go.
+    Release,
+    /// Remove everything in a rectangle: world pixels, particles, and bodies centred in it. A tool, not physics.
     Erase { rect: PixelRect },
     /// A stream of loose matter leaving a spout downward. The pixel is the unit of matter, so the rate is in rows of
     /// pixels a second; the exit speed follows as rows_per_s times the pixel size.
@@ -58,6 +64,21 @@ pub(crate) struct ActivePush {
     local_m: [f32; 2],
     force_n: [f32; 2],
     ticks_left: u32,
+}
+
+/// The hand's hold: a point fixed in a body, and where the hand is.
+#[derive(Clone, Debug)]
+pub(crate) struct Hold {
+    body: u32,
+    local_m: [f32; 2],
+    to_m: [f32; 2],
+}
+
+impl Hold {
+    pub(crate) fn hash(&self, h: &mut StateHasher) {
+        h.u32s(&[self.body]);
+        h.f32s(&[self.local_m[0], self.local_m[1], self.to_m[0], self.to_m[1]]);
+    }
 }
 
 impl ActivePush {
@@ -126,6 +147,15 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) {
                 sim.pushes.push(ActivePush { body, local_m, force_n: [fx_n, fy_n], ticks_left: duration_ticks });
             }
         }
+        Command::Grab { x_m, y_m } => {
+            sim.hold = sim.bodies.body_at(x_m, y_m, s).map(|(body, local_m)| Hold { body, local_m, to_m: [x_m, y_m] });
+        }
+        Command::Hand { x_m, y_m } => {
+            if let Some(h) = &mut sim.hold {
+                h.to_m = [x_m, y_m];
+            }
+        }
+        Command::Release => sim.hold = None,
         Command::Erase { rect } => {
             for y in rect.y0..rect.y1 {
                 for x in rect.x0..rect.x1 {
@@ -134,6 +164,7 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) {
             }
             let (x0, y0, x1, y1) = (rect.x0 as f32 * s, rect.y0 as f32 * s, rect.x1 as f32 * s, rect.y1 as f32 * s);
             sim.world.particles.retain(|p, k| !(p.x_m[k] >= x0 && p.x_m[k] < x1 && p.y_m[k] >= y0 && p.y_m[k] < y1));
+            sim.bodies.remove_in(x0, y0, x1, y1);
         }
         Command::Pour { material, x, y, width, rows_per_s, duration_ticks } => {
             sim.pours.push(ActivePour { material, x, y, width, rows_per_s, ticks_left: duration_ticks, rows_owed: 0.0 });
@@ -161,11 +192,26 @@ pub(crate) fn run_pours(sim: &mut Sim, dt: f32) {
     sim.pours = pours;
 }
 
-/// Each push's force for the coming rigid step.
+/// Each push's force, and the hand's, for the coming rigid step.
 pub(crate) fn run_pushes(sim: &mut Sim) {
     for p in &mut sim.pushes {
         sim.bodies.add_force(p.body, p.local_m, p.force_n);
         p.ticks_left = p.ticks_left.saturating_sub(1);
     }
     sim.pushes.retain(|p| p.ticks_left > 0);
+    let Some(h) = sim.hold.clone() else { return };
+    let (Some((b, _)), Some((at, v))) = (sim.bodies.get(h.body), sim.bodies.point_motion(h.body, h.local_m)) else {
+        sim.hold = None;
+        return;
+    };
+    // A damped spring to the hand on the body's own mass, plus its weight, capped at the hand's strength.
+    let (m, hand) = (b.mass.mass_kg as f32, &sim.settings.hand);
+    let w = std::f32::consts::TAU * hand.grip_hz;
+    let pull = |d: f32, v: f32| m * (w * w * d - 2.0 * hand.grip_damping_ratio * w * v);
+    let mut f = [pull(h.to_m[0] - at[0], v[0]), pull(h.to_m[1] - at[1], v[1]) + m * sim.settings.gravity_m_s2];
+    let size = f[0].hypot(f[1]);
+    if size > hand.max_force_n {
+        f = [f[0] * hand.max_force_n / size, f[1] * hand.max_force_n / size];
+    }
+    sim.bodies.add_force(h.body, h.local_m, f);
 }
