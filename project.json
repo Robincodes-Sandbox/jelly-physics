@@ -1,0 +1,7 @@
+{
+    "title": "pixel-game-4",
+    "description": "Jelly Physics v4: a pixel world built on continuum mechanics. Liquids, grains, rock, fire and jelly each move by their own physics; Rust, native first, web as showcase.",
+    "tags": ["game", "physics", "rust", "sim", "wasm", "creatures"],
+    "color": "#b76352",
+    "status": "active"
+}

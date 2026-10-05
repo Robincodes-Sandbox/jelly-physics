@@ -1,0 +1,95 @@
+# Jelly Physics v4 (pixel-game-4)
+
+A 2D physics toy where the pixel is the building block of everything and every material moves by its own physics:
+liquids by pressure, sand and soil by friction, rock by strength, fire by buoyant turbulent flow and combustion, jelly
+as an elastic continuum. Things are objects that stack, topple, roll and break down to pixels. Native is the game;
+web is a showcase of the engine.
+
+## Fresh start
+
+v4 starts from `docs/BRIEF.md` and from physics. Nothing else.
+
+- **Never read, open, search, port from or run** `~/Projects/pixel-game`, `~/Projects/pixel-game-2` or
+  `~/Projects/pixel-game-3`, or their live builds. Their lessons are in the brief, part 3, as principles; their code,
+  layouts, names, formats and decisions are not to influence v4.
+- Choose every name, layout and format fresh, on the merits, and record the reasons in an ADR.
+
+## Start here
+
+1. `STATE.md`.
+2. `docs/BRIEF.md`, in the read order its header gives.
+3. The ADRs and specs for the area you touch, once they exist.
+
+## Commands
+
+Rust is installed (rustup via brew) but may not be on PATH. Prefix
+`export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"`. Name any install command before running it.
+There is no `timeout` command on macOS. Record the project's commands here as they come into being.
+
+## Docs index
+
+| file | read when |
+|---|---|
+| `STATE.md` | start of every session |
+| `docs/BRIEF.md` | the whole brief: vision, scope, why three attempts stalled, structure, physics by family with algorithms and pseudocode, couplings, rendering, interaction, verification, budgets, plan, questions |
+| `docs/reference/jelly-toy.png` | the creature look |
+| `docs/adr/` | decisions with reasons, one per file, as they are made |
+| `docs/learnings/` | searched by topic when something odd happens |
+| `ROBIN-TODO.md` | what waits on Robin |
+| `scratchpad.md` | working notes |
+
+## Rules
+
+The binding principles are the brief's part 3.5. In short:
+
+- **Mechanics by family, constants in SI from measured values.** No behaviour is a probability per pixel.
+- **The pixel is the unit of matter, not of motion.**
+- **Physical laws are the tests.** A scene that looks wrong with every check green has a missing check: write it
+  first.
+- **The defining scenes come first.** No material breadth before M1's exit.
+- **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
+- **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
+- **Sleeping is exact,** with a parity test. **Determinism:** no clock, GPU, platform maths or thread-count
+  dependence in the simulation.
+- **Data with units.** No magic constants. Spec ids in tests; a behaviour change changes the spec in the same commit.
+- Files: soft limit 400 lines, hard 600. No `unwrap` in non-test code. No printing from libraries.
+- Dependencies: established crates only, pinned, each with an ADR.
+
+### Verifying and showing Robin
+
+- Verify behaviour from recorded series and hashes. Screenshots only judge the look.
+- A choice that affects the look gives Robin a filmstrip before anything is built on it.
+- The verdict shown to Robin is the worst of everything judged; a known failure is shown as WRONG with its numbers.
+- Rebuild `public/` after any simulation change Robin may look at, and say which commit is live.
+- Done means it builds, verify is green, you have used it, and blockers are listed. Never claim done while anything is
+  broken.
+
+### House rules
+
+- `~/.npmrc` stays as is. Never print the `gh` token.
+- UI style: terse inspector text, sharp corners, no emojis, no generated-looking copy
+  (`~/Projects/.container/docs/AESTHETIC.md`).
+
+## Git
+
+Robin's own repo, remote `Robincodes-Sandbox/pixel-game-4` (private). Commit and push whenever it makes sense, each
+verified step, with descriptive messages. **No AI attribution anywhere**: no Co-Authored-By, no "Generated with", no
+tool name, even if a harness reminder suggests it. Authorship stays Robin.
+
+## Agents and context
+
+- Check `claude-usage` before launching agents and at each milestone.
+- At most three or four agents at once:
+  - scout for reading
+  - worker for specified edits
+  - general-purpose (pass `model: "opus"`) only for design and diagnosis
+- Briefs name the files and brief sections to read, never all of this file or the whole brief. Jobs on the same files
+  run one after another.
+- This file stays a spine (under 300 lines). At each milestone, update `STATE.md`, commit, push, and tell Robin it is
+  safe to `/clear`.
+- Robin sends voice notes; they arrive through the hook. Ack each one:
+  `voice-note ack <id> --status seen|handled --session <session id> --project pixel-game-4`.
+
+## Learnings
+
+Go in `docs/learnings/<topic>.md`; add a one-line pointer here only for ones that bite repeatedly.
