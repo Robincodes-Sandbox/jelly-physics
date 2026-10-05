@@ -24,8 +24,7 @@ when it comes, is wgpu so the same renderer can also compile to WebGPU.
 ## Next
 
 1. Robin picks the pixel size from the films (ROBIN-TODO 5). Then it goes in `data/settings.toml` and ADR 0005.
-2. Unwritten from M0: the layer test promised in ADR 0002 (`crates/harness/tests/layers.rs`); a same-run-twice
-   determinism test; the tick-order ADR.
+2. M0 leftovers done 2026-10-05: layer test, run-twice determinism test, tick-order ADR 0007.
 3. Granular spike: the impact splash (ADR 0005, open). Then the liquid spike for gate depth and settling.
 4. Performance ADR, web first and native headroom, all within the determinism rules: grids per active region
    instead of one bounding box, sleeping (exact), PCG warm start and a multigrid preconditioner, wasm simd128,

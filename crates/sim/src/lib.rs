@@ -1,6 +1,6 @@
 //! The tick: applies commands, runs the solvers in a fixed order, publishes a snapshot. It owns no physics.
 //!
-//! M0 order (ADR 0005): apply commands, pours, matter step. The other stages of brief 4.4 slot in as their solvers
+//! The order is ADR 0007: apply commands, pours, matter step. The other stages of brief 4.4 slot in as their solvers
 //! arrive.
 
 mod command;
