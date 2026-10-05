@@ -13,14 +13,21 @@ a{color:#9fb6c8}
 .pane .label{color:#8b8e96;margin-bottom:3px}
 canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
 #status{color:#8b8e96}
+#palette{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+#palette button.on{border-color:#c9cbd0;color:#e6e7ea}
+#palette i{display:inline-block;width:8px;height:8px;margin-right:6px}
+.hint{color:#6c6f77}
 </style>
 <header>
   <h1>jelly physics v4</h1>
-  <select id="scene"><option value="0">dam break</option><option value="1">sand pour</option><option value="2">strata</option></select>
+  <select id="scene"><option value="3">sandbox</option><option value="0">dam break</option><option value="1">sand pour</option><option value="2">strata</option></select>
+  <select id="brush"><option value="4">4 px</option><option value="8" selected>8 px</option><option value="16">16 px</option></select>
   <button id="restart">restart</button>
   <button id="pause">pause</button>
   <span id="status">loading</span>
   <a href="report/">report</a>
 </header>
+<div id="palette"></div>
+<div class="hint">drag: pour or paint  right-drag or shift-drag: erase</div>
 <div id="panes"></div>
 <script type="module" src="viewer/viewer.js"></script>

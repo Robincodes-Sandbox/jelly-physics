@@ -715,6 +715,7 @@ name = "jp-web"
 version = "0.1.0"
 dependencies = [
  "jp-harness",
+ "jp-materials",
  "jp-render",
  "jp-sim",
 ]

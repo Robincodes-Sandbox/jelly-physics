@@ -32,6 +32,8 @@ pub struct Sim {
     pub last: TickStats,
     matter: MatterSolver,
     pours: Vec<command::ActivePour>,
+    /// Mass that has fallen out of the bottom of the world, kg. Mass is conserved as particles plus this.
+    pub outflow_kg: f64,
 }
 
 impl Sim {
@@ -45,6 +47,7 @@ impl Sim {
             last: TickStats::default(),
             matter: MatterSolver::default(),
             pours: Vec::new(),
+            outflow_kg: 0.0,
         }
     }
 
@@ -92,9 +95,21 @@ impl Sim {
         }
         command::run_pours(self, dt);
         let matter = matter_step(&mut self.world, &self.table, &self.settings, dt, &mut self.matter)?;
+        self.leave_world();
         self.tick += 1;
         self.last = TickStats { matter, particles: self.world.particles.len() as u32 };
         Ok(self.last)
+    }
+
+    /// The world's bottom edge is y = 0: matter below it has left and is counted as outflow. Without an edge a hole
+    /// in the floor sends particles falling forever and the matter grid stretches after them.
+    fn leave_world(&mut self) {
+        let p = &mut self.world.particles;
+        let gone: f64 = (0..p.len()).filter(|&k| p.y_m[k] < 0.0).map(|k| f64::from(p.mass_kg[k])).sum();
+        if gone > 0.0 {
+            p.retain(|p, k| p.y_m[k] >= 0.0);
+            self.outflow_kg += gone;
+        }
     }
 
     /// Hash of every piece of simulation state.
@@ -105,6 +120,7 @@ impl Sim {
         for p in &self.pours {
             p.hash(&mut h);
         }
+        h.u64(self.outflow_kg.to_bits());
         h.finish()
     }
 

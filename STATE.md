@@ -24,8 +24,12 @@ drops, still water settles. GPU path still APIC.
 Robin approved the bottom pane of `public/report/restart/dam-apic-vs-flip.mp4` ("the bottom one looks good"). ADR
 0015: crisp world pixels, liquid body plus spray pixels, a 1.5 cm play pixel. Steps 1 to 3 done on the CPU path.
 
-Next, in order: sandbox page in the browser at 1.5 cm (one pane, pour and erase with the pointer, material palette,
-CPU wasm, no native window); port ADR 0014 to the GPU path; then the rigid spike (step 4). Take notes and commit at
+Done (ADR 0016): the sandbox page, https://pixel-game-4.projects.localhost/, one pane at 1.5 cm, palette from the
+table, drag pours or paints, right-drag erases; the world's bottom edge with outflow mass. Tested headless with
+Playwright (`/Users/robin/Projects/node_modules`): 2000 particles at 10 to 12 ms a tick in wasm.
+
+Next, in order: port ADR 0014 to the GPU path; then the rigid spike (step 4). Sandbox cost wants grids per active
+region before it holds more than a few thousand particles in a browser. Take notes and commit at
 each verified step (Robin, 2026-10-05).
 
 ## Direction from Robin (2026-10-05, after the films)

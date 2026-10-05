@@ -11,3 +11,4 @@ crate-type = ["cdylib", "rlib"]
 jp-sim.workspace = true
 jp-render.workspace = true
 jp-harness.workspace = true
+jp-materials.workspace = true

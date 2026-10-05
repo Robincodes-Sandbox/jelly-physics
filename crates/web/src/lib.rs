@@ -4,13 +4,16 @@
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::{Scene, SceneId};
 use jp_render::{render, Image};
-use jp_sim::Sim;
+use jp_materials::{Family, MaterialId};
+use jp_sim::{Command, PixelRect, Sim};
 use std::cell::RefCell;
 
 struct Viewer {
     sim: Sim,
     scene: Scene,
     frame: Image,
+    /// The pointer's commands, applied with the next tick's.
+    queued: Vec<Command>,
 }
 
 thread_local! {
@@ -29,7 +32,7 @@ pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
     let frame = Image::new(scene.view.w, scene.view.h);
     VIEWERS.with(|v| {
         let mut v = v.borrow_mut();
-        v.push(Viewer { sim, scene, frame });
+        v.push(Viewer { sim, scene, frame, queued: Vec::new() });
         v.len() as u32 - 1
     })
 }
@@ -40,16 +43,100 @@ pub extern "C" fn jp_reset() {
     VIEWERS.with(|v| v.borrow_mut().clear());
 }
 
-/// Advances one tick; returns simulated seconds. Stops at the scene's duration.
+/// Advances one tick with the scene's commands for it and anything the pointer queued; returns simulated seconds.
+/// Runs past the scene's duration, which only bounds the judged runs.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_step(h: u32) -> f64 {
     with(h, |v| {
-        if v.sim.seconds() < v.scene.duration_s {
-            let cmds = commands_at(&v.scene, v.sim.tick);
-            v.sim.advance(&cmds);
-        }
+        let mut cmds = commands_at(&v.scene, v.sim.tick);
+        cmds.append(&mut v.queued);
+        v.sim.advance(&cmds);
         v.sim.seconds()
     }, 0.0)
+}
+
+/// One tick of a pour, `width` pixels wide with its top row at (x, y), y up, at `rows_per_s`. Held down, the
+/// pointer sends one a tick.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_pour(h: u32, material: u32, x: i32, y: i32, width: i32, rows_per_s: f32) {
+    let material = MaterialId(material as u16);
+    with(h, |v| v.queued.push(Command::Pour { material, x, y, width, rows_per_s, duration_ticks: 1 }), ());
+}
+
+/// Fills x0..x1 by y0..y1 (y up) with a material.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_fill(h: u32, material: u32, x0: i32, y0: i32, x1: i32, y1: i32) {
+    let material = MaterialId(material as u16);
+    with(h, |v| v.queued.push(Command::Fill { material, rect: PixelRect { x0, y0, x1, y1 } }), ());
+}
+
+/// Removes everything in x0..x1 by y0..y1 (y up).
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_erase(h: u32, x0: i32, y0: i32, x1: i32, y1: i32) {
+    with(h, |v| v.queued.push(Command::Erase { rect: PixelRect { x0, y0, x1, y1 } }), ());
+}
+
+/// The world pixel at the view's bottom-left corner, x then y.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_view_x0(h: u32) -> i32 {
+    with(h, |v| v.scene.view.x0, 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_view_y0(h: u32) -> i32 {
+    with(h, |v| v.scene.view.y0, 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_pixel_size(h: u32) -> f32 {
+    with(h, |v| v.sim.settings.pixel_size_m, 0.0)
+}
+
+/// Materials are 1 to jp_material_count.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_material_count(h: u32) -> u32 {
+    with(h, |v| v.sim.table.len() as u32, 0)
+}
+
+/// 0 fixed, 1 liquid, 2 granular; 255 for no such material.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_material_family(h: u32, id: u32) -> u32 {
+    let f = |v: &mut Viewer| match v.sim.table.family(MaterialId(id as u16)) {
+        Some(Family::Fixed) => 0,
+        Some(Family::Liquid) => 1,
+        Some(Family::Granular) => 2,
+        None => 255,
+    };
+    with(h, f, 255)
+}
+
+/// The material's base colour as 0xRRGGBB.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_material_colour(h: u32, id: u32) -> u32 {
+    with(h, |v| v.sim.table.get(MaterialId(id as u16)).map_or(0, |m| {
+        let [r, g, b] = m.colour_rgb;
+        (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
+    }), 0)
+}
+
+thread_local! {
+    static NAME: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The material's name as UTF-8, valid until the next call; its length from jp_name_len.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_material_name(h: u32, id: u32) -> *const u8 {
+    let name = with(h, |v| v.sim.table.get(MaterialId(id as u16)).map(|m| m.name.clone()).unwrap_or_default(), String::new());
+    NAME.with(|n| {
+        let mut n = n.borrow_mut();
+        *n = name.into_bytes();
+        n.as_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_name_len() -> u32 {
+    NAME.with(|n| n.borrow().len() as u32)
 }
 
 /// Renders the latest snapshot; returns a pointer to RGBA rows, top row first.
