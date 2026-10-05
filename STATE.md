@@ -5,10 +5,10 @@
 Robin on the first live window (3599374): it does not look like fluid, it has drifted from the idea, start the fluid
 again. What he wants, in his words, is in `docs/learnings/robin-feedback.md`: pixel based, realistic flow, larger
 pixels for speed, material properties decide behaviour, rocks and wood tumble as objects and break back into pixels.
-Nothing new is built until Robin agrees the plan below. The GPU live window (`jp live`) is parked; it steals focus,
-so never run it for checks.
+Robin agreed the plan below ("yeah go for it"). The GPU live window (`jp live`) is parked; it steals focus, so never
+run it for checks.
 
-Proposed plan, waiting on Robin:
+Plan:
 1. Pixel look: every world pixel crisp, a few screen pixels each; liquid drawn per pixel, splashes as single pixels.
    Amends brief 7 (liquids as a smooth surface) by ADR.
 2. Hand-sized world: pixel 1 to 2 cm, about 320 by 180, so a fall across the screen takes the 0.6 s the eye expects.
@@ -16,6 +16,14 @@ Proposed plan, waiting on Robin:
    that keeps splash energy, the density correction, the scale). Filmstrip against the current one before anything
    is built on it; if it still reads wrong, replace the method.
 4. Then the rigid spike: objects of pixels with material strength, breaking into smaller objects and pixels.
+
+Done (e0bb56c, ADR 0014): liquids keep their own motion, FLIP relaxed to the grid over 0.05 s; lone liquid particles
+drawn as spray pixels. Dam break at 1.5 cm: holes 0.0126 to 0.0057, roughness passes, the far-wall sheet breaks into
+drops, still water settles. GPU path still APIC.
+
+Waiting on Robin: the film `public/report/restart/dam-apic-vs-flip.mp4` (APIC top, FLIP below, 1.5 cm pixel, 7.2 m
+tank). If it reads as water: ADR amending brief 7 for the per-pixel look, pick the pixel size, port FLIP to the GPU,
+bring back a live view (headless check mode first). If not: the method changes (step 3's fallback).
 
 ## Direction from Robin (2026-10-05, after the films)
 
