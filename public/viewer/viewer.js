@@ -52,16 +52,23 @@ function start() {
   const h = jp.jp_create(Number($('scene').value), SIZE);
   jp.jp_render(h);
   const w = jp.jp_width(h), ht = jp.jp_height(h);
-  const scale = Math.max(1, Math.floor((window.innerWidth - 44) / w));
+  let scale = 1;
   const div = document.createElement('div');
   div.className = 'pane';
   const label = document.createElement('div');
   label.className = 'label';
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = ht;
-  canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
   div.append(label, canvas);
   $('panes').append(div);
+  // Whole screen pixels per world pixel, the largest that fits the window both ways.
+  const fit = () => {
+    const room = window.innerHeight - canvas.getBoundingClientRect().top + window.scrollY - 24;
+    scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44) / w, room / ht)));
+    canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
+  };
+  fit();
+  window.onresize = fit;
   const at = (e) => {
     const r = canvas.getBoundingClientRect();
     pointer.x = jp.jp_view_x0(h) + Math.floor((e.clientX - r.left) / scale);
