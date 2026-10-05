@@ -35,7 +35,8 @@ struct Params {
     corr: f32,
     omega: f32,
     mgk: f32,
-    _a: f32,
+    /// The FLIP fraction this substep keeps, flip_relax_s / (flip_relax_s + dt) (ADR 0014).
+    flip: f32,
     _b: f32,
 }
 
@@ -65,6 +66,7 @@ pub struct GpuMatter {
     /// Named phases of `substep_ops`, by end index.
     phases: Vec<(&'static str, usize)>,
     cfl: f32,
+    flip_relax_s: f32,
     max_substeps: u32,
     vmax: f32,
     pub adapter: String,
@@ -136,7 +138,7 @@ impl GpuMatter {
             corr: m.density_correction,
             omega: m.multigrid_weight,
             mgk: m.multigrid_correction,
-            _a: 0.0,
+            flip: 0.0,
             _b: 0.0,
         };
         let params = gpu.storage_uniform(&p);
@@ -174,6 +176,7 @@ impl GpuMatter {
             (gpu.storage("vel", w4(nf)), gpu.storage("valid", w4(nf)), gpu.storage("vel2", w4(nf)), gpu.storage("valid2", w4(nf)), gpu.storage("dvel", w4(nf)));
         let (b1, b2) = (gpu.storage("b1", w4(nc)), gpu.storage("b2", w4(nc)));
         let stat = gpu.storage("stat", 16);
+        let (old, oldv) = (gpu.storage("old", w4(nf)), gpu.storage("old valid", w4(nf)));
 
         let solver = Solver::new(
             &mut gpu,
@@ -184,7 +187,7 @@ impl GpuMatter {
         let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 3);
         let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 8);
         let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 6);
-        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 5);
+        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 6);
         let zero = gpu.pipe(&zero_m, "zero");
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
@@ -197,11 +200,19 @@ impl GpuMatter {
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2]);
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
+        let ext = gpu.pipe(&upd_m, "extrapolate");
+        if m.flip_relax_s > 0.0 {
+            // The field before the solve, extrapolated three layers into `old` for the FLIP increment; vel2 and
+            // valid2 are free until the solve's own extrapolation.
+            for (from, to) in [((&vel, &valid), (&old, &oldv)), ((&old, &oldv), (&vel2, &valid2)), ((&vel2, &valid2), (&old, &oldv))] {
+                let b = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], from.0, from.1, to.0, to.1]);
+                ops.push(Op { pipe: ext, bind: b, groups: gp(nf) });
+            }
+        }
         ops.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: gb, groups: gp(nc) });
         solver.record_levels(&mut ops);
         phases.push(("grid", ops.len()));
         let grad = gpu.pipe(&upd_m, "gradient");
-        let ext = gpu.pipe(&upd_m, "extrapolate");
         let on_vel = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x[0], &vel, &valid, &vel2, &valid2]);
         let on_dvel = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[1], &dvel, &valid2, &vel2, &valid]);
         solver.record(&mut ops, 0, settings.gpu.pcg_iterations);
@@ -216,7 +227,7 @@ impl GpuMatter {
         ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         phases.push(("extrapolate", ops.len()));
-        let gb = gpu.bind(&g2p_m, cfg, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat]);
+        let gb = gpu.bind(&g2p_m, cfg, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old]);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         phases.push(("gather", ops.len()));
 
@@ -231,6 +242,7 @@ impl GpuMatter {
             substep_ops: ops,
             phases,
             cfl: m.cfl,
+            flip_relax_s: m.flip_relax_s,
             max_substeps: m.max_substeps,
             vmax: 0.0,
             adapter,
@@ -253,6 +265,7 @@ impl GpuMatter {
     pub fn step(&mut self, dt_s: f32) -> Result<GpuStats, String> {
         let n = ((dt_s * self.vmax / (self.cfl * self.p.h)).ceil() as u32).clamp(1, self.max_substeps);
         self.p.dt = dt_s / n as f32;
+        self.p.flip = if self.flip_relax_s > 0.0 { self.flip_relax_s / (self.flip_relax_s + self.p.dt) } else { 0.0 };
         self.gpu.queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&self.p));
         let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("tick") });
         {

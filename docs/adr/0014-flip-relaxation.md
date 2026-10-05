@@ -30,6 +30,11 @@ which is a number of the solver, not of the water.
   0.58). The sheet off the far wall breaks into drops.
 - 15 to 45% more time a tick: the extra extrapolated copy and gather, and more substeps because the flow keeps its
   speed (1.5 cm: 3.4 to 4.9 ms).
-- The GPU solver is still pure APIC. Porting the same rule is a copy of the post-P2G field and one more gather in
-  G2P; until then the two paths differ in behaviour, not only in hash.
+- The GPU solver takes the same rule. Its `faces` kernel is at WebGPU's eight storage buffers and adds gravity as
+  it normalises, so `u_old` is the post-gravity field, extrapolated three layers by the existing kernel into two
+  new buffers, and G2P adds `g dt` back to the gathered vertical; the weights sum to one, so that is exact away
+  from walls. GPU dam break, APIC to FLIP: roughness 0.0551 to 0.0521 at 1.5 cm and 0.143 to 0.110 at 5 cm; holes
+  0.0112 to 0.0116 at 1.5 cm and 0.0139 to 0.0095 at 5 cm; back wall passes at both. Smaller gains than the CPU's,
+  whose solve is not cut to 6/3 iterations. 1.5 cm costs 19 to 25 ms a tick on the M5 at 9k particles, all
+  dispatch overhead (ADR 0011).
 - `jp film <scene> <s> <seconds> <out.mp4> <relax s,...>` stacks runs at several relaxation times; 0 is APIC.

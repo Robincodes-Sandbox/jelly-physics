@@ -28,7 +28,9 @@ Done (ADR 0016): the sandbox page, https://pixel-game-4.projects.localhost/, one
 table, drag pours or paints, right-drag erases; the world's bottom edge with outflow mass. Tested headless with
 Playwright (`/Users/robin/Projects/node_modules`): 2000 particles at 10 to 12 ms a tick in wasm.
 
-Next, in order: port ADR 0014 to the GPU path; then the rigid spike (step 4). Sandbox cost wants grids per active
+GPU path takes ADR 0014 too (same band verdicts as its APIC, roughness and holes better at 5 cm).
+
+Next: the rigid spike (step 4). Sandbox cost wants grids per active
 region before it holds more than a few thousand particles in a browser. Take notes and commit at
 each verified step (Robin, 2026-10-05).
 

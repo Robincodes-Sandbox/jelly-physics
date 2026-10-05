@@ -1,4 +1,5 @@
-// Grid to particle (APIC) and advection: velocity and affine terms from the extrapolated faces, the position
+// Grid to particle (APIC blended with FLIP, ADR 0014) and advection: velocity and affine terms from the extrapolated
+// faces, the particle's own velocity kept by P.flip and moved by the grid's change since the scatter, the position
 // correction sampled the same way and capped at a quarter cell per substep, then a sweep in half-pixel steps that
 // stops at solid pixels by cancelling the blocked component.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
@@ -7,6 +8,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
 @group(0) @binding(4) var<storage, read_write> dvel: array<f32>;
 @group(0) @binding(5) var<storage, read_write> solid_px: array<u32>;
 @group(0) @binding(6) var<storage, read_write> stat: array<atomic<u32>>;
+// The faces straight after the scatter, gravity included, extrapolated like vel.
+@group(0) @binding(7) var<storage, read_write> old: array<f32>;
 
 // x: value, y and z: the affine sums (unscaled).
 fn gather(field: ptr<function, array<f32, 9>>, fx: f32, fy: f32) -> vec3<f32> {
@@ -25,13 +28,14 @@ fn gather(field: ptr<function, array<f32, 9>>, fx: f32, fy: f32) -> vec3<f32> {
     return o;
 }
 
-fn load(off: u32, w: u32, fx: f32, fy: f32, from_d: bool) -> array<f32, 9> {
+// Source 0 the solved faces, 1 the correction, 2 the faces before the solve.
+fn load(off: u32, w: u32, fx: f32, fy: f32, src: u32) -> array<f32, 9> {
     let bx = u32(bspline(fx).x); let by = u32(bspline(fy).x);
     var o: array<f32, 9>;
     for (var b = 0u; b < 3u; b++) {
         for (var a = 0u; a < 3u; a++) {
             let f = off + (by + b) * w + bx + a;
-            o[b * 3u + a] = select(vel[f], dvel[f], from_d);
+            o[b * 3u + a] = select(select(vel[f], dvel[f], src == 1u), old[f], src == 2u);
         }
     }
     return o;
@@ -52,16 +56,26 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     var p = parts[k];
     let g = grid_xy(p.x);
     let k4 = 4.0 / (P.h * P.h);
-    var f = load(0u, P.nx + 1u, g.x, g.y - 0.5, false);
+    var f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 0u);
     let gu = gather(&f, g.x, g.y - 0.5);
-    f = load(nu(), P.nx, g.x - 0.5, g.y, false);
+    f = load(nu(), P.nx, g.x - 0.5, g.y, 0u);
     let gv = gather(&f, g.x - 0.5, g.y);
-    p.v = vec2<f32>(gu.x, gv.x);
+    let vg = vec2<f32>(gu.x, gv.x);
+    if (P.flip > 0.0) {
+        // The old field holds this substep's gravity; the weights sum to one, so it comes off the gather whole.
+        f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 2u);
+        let ou = gather(&f, g.x, g.y - 0.5).x;
+        f = load(nu(), P.nx, g.x - 0.5, g.y, 2u);
+        let ov = gather(&f, g.x - 0.5, g.y).x + P.g * P.dt;
+        p.v = P.flip * (p.v + vg - vec2<f32>(ou, ov)) + (1.0 - P.flip) * vg;
+    } else {
+        p.v = vg;
+    }
     p.cu = k4 * gu.yz;
     p.cv = k4 * gv.yz;
-    f = load(0u, P.nx + 1u, g.x, g.y - 0.5, true);
+    f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 1u);
     let cx = gather(&f, g.x, g.y - 0.5).x;
-    f = load(nu(), P.nx, g.x - 0.5, g.y, true);
+    f = load(nu(), P.nx, g.x - 0.5, g.y, 1u);
     let cy = gather(&f, g.x - 0.5, g.y).x;
     let cap = 0.25 * P.h / P.dt;
     let c2 = cx * cx + cy * cy;
