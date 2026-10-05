@@ -1,0 +1,86 @@
+//! Particles: the moving form of loose matter, one per pixel of matter, struct-of-arrays.
+
+use jp_base::hash::StateHasher;
+use jp_materials::MaterialId;
+
+#[derive(Clone, Debug, Default)]
+pub struct Particles {
+    pub x_m: Vec<f32>,
+    pub y_m: Vec<f32>,
+    pub vx_m_s: Vec<f32>,
+    pub vy_m_s: Vec<f32>,
+    /// APIC affine rows: the gradient of u and of v, per second.
+    pub cux: Vec<f32>,
+    pub cuy: Vec<f32>,
+    pub cvx: Vec<f32>,
+    pub cvy: Vec<f32>,
+    pub mass_kg: Vec<f32>,
+    pub material: Vec<u16>,
+    pub seed: Vec<u8>,
+    pub enthalpy_j_kg: Vec<f32>,
+    pub moisture: Vec<f32>,
+    pub still_ticks: Vec<u16>,
+    pub id: Vec<u32>,
+    pub next_id: u32,
+}
+
+/// What a new particle carries in.
+#[derive(Clone, Copy, Debug)]
+pub struct Spawn {
+    pub x_m: f32,
+    pub y_m: f32,
+    pub vx_m_s: f32,
+    pub vy_m_s: f32,
+    pub mass_kg: f32,
+    pub material: MaterialId,
+    pub seed: u8,
+    pub enthalpy_j_kg: f32,
+    pub moisture: f32,
+}
+
+impl Particles {
+    pub fn len(&self) -> usize {
+        self.x_m.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.x_m.is_empty()
+    }
+
+    pub fn push(&mut self, s: Spawn) {
+        self.x_m.push(s.x_m);
+        self.y_m.push(s.y_m);
+        self.vx_m_s.push(s.vx_m_s);
+        self.vy_m_s.push(s.vy_m_s);
+        self.cux.push(0.0);
+        self.cuy.push(0.0);
+        self.cvx.push(0.0);
+        self.cvy.push(0.0);
+        self.mass_kg.push(s.mass_kg);
+        self.material.push(s.material.0);
+        self.seed.push(s.seed);
+        self.enthalpy_j_kg.push(s.enthalpy_j_kg);
+        self.moisture.push(s.moisture);
+        self.still_ticks.push(0);
+        self.id.push(self.next_id);
+        self.next_id = self.next_id.wrapping_add(1);
+    }
+
+    pub fn total_mass_kg(&self) -> f64 {
+        self.mass_kg.iter().map(|&m| f64::from(m)).sum()
+    }
+
+    pub(crate) fn hash(&self, h: &mut StateHasher) {
+        for v in [&self.x_m, &self.y_m, &self.vx_m_s, &self.vy_m_s, &self.cux, &self.cuy, &self.cvx, &self.cvy] {
+            h.f32s(v);
+        }
+        h.f32s(&self.mass_kg);
+        h.u16s(&self.material);
+        h.u8s(&self.seed);
+        h.f32s(&self.enthalpy_j_kg);
+        h.f32s(&self.moisture);
+        h.u32s(&self.id);
+        h.u64(u64::from(self.next_id));
+        // still_ticks is hashed through its effect once settling exists; include it now so nothing escapes.
+        h.u16s(&self.still_ticks);
+    }
+}

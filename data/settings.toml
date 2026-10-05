@@ -1,0 +1,13 @@
+# Solver settings. Units in the key names.
+
+pixel_size_m = 0.1            # the scale spike films 0.05, 0.1 and 0.2; Robin picks
+tick_hz = 60
+gravity_m_s2 = 9.81
+
+[matter]
+cfl = 1.0                     # a particle crosses at most this many matter cells per substep
+max_substeps = 64             # a guard against a blow-up, reported when hit; not a throttle
+matter_cell_fill = 0.5        # a cell holding at least this fraction of its rest particle volume is MATTER
+density_correction = 0.3      # fraction of a cell's overfill pushed out per substep
+pcg_tolerance = 1e-5          # relative residual
+pcg_max_iterations = 400

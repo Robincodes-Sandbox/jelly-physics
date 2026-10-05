@@ -1,0 +1,146 @@
+//! The material table and solver settings, loaded from TOML with units in the key names (ADR 0003).
+
+use serde::Deserialize;
+
+pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
+pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Family {
+    Fixed,
+    Liquid,
+    Granular,
+}
+
+/// Index into the table; 0 is empty space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+pub struct MaterialId(pub u16);
+
+impl MaterialId {
+    pub const EMPTY: MaterialId = MaterialId(0);
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Material {
+    pub name: String,
+    pub family: Family,
+    pub density_kg_m3: f32,
+    #[serde(default)]
+    pub viscosity_pa_s: f32,
+    #[serde(default)]
+    pub friction_angle_deg: f32,
+    #[serde(default)]
+    pub cohesion_pa: f32,
+    pub colour_rgb: [u8; 3],
+    #[serde(default)]
+    pub deep_rgb: Option<[u8; 3]>,
+    #[serde(default)]
+    pub absorption_per_m: f32,
+    #[serde(default)]
+    pub colour_spread: f32,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MatterSettings {
+    pub cfl: f32,
+    pub max_substeps: u32,
+    pub matter_cell_fill: f32,
+    pub density_correction: f32,
+    pub pcg_tolerance: f32,
+    pub pcg_max_iterations: u32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Settings {
+    pub pixel_size_m: f32,
+    pub tick_hz: u32,
+    pub gravity_m_s2: f32,
+    pub matter: MatterSettings,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TableFile {
+    material: Vec<Material>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Table {
+    materials: Vec<Material>,
+}
+
+#[derive(Debug)]
+pub struct LoadError(pub String);
+
+impl core::fmt::Display for LoadError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Table {
+    pub fn parse(src: &str) -> Result<Table, LoadError> {
+        let file: TableFile = toml::from_str(src).map_err(|e| LoadError(format!("materials: {e}")))?;
+        for m in &file.material {
+            if !(m.density_kg_m3 > 0.0) {
+                return Err(LoadError(format!("materials: {}: density_kg_m3 must be positive", m.name)));
+            }
+        }
+        Ok(Table { materials: file.material })
+    }
+    pub fn builtin() -> Result<Table, LoadError> {
+        Table::parse(MATERIALS_TOML)
+    }
+    pub fn get(&self, id: MaterialId) -> Option<&Material> {
+        (id.0 as usize).checked_sub(1).and_then(|i| self.materials.get(i))
+    }
+    pub fn id(&self, name: &str) -> Option<MaterialId> {
+        self.materials.iter().position(|m| m.name == name).map(|i| MaterialId(i as u16 + 1))
+    }
+    pub fn family(&self, id: MaterialId) -> Option<Family> {
+        self.get(id).map(|m| m.family)
+    }
+    pub fn len(&self) -> usize {
+        self.materials.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.materials.is_empty()
+    }
+}
+
+impl Settings {
+    pub fn parse(src: &str) -> Result<Settings, LoadError> {
+        toml::from_str(src).map_err(|e| LoadError(format!("settings: {e}")))
+    }
+    pub fn builtin() -> Result<Settings, LoadError> {
+        Settings::parse(SETTINGS_TOML)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builtin_data_loads() {
+        let t = Table::builtin().unwrap();
+        assert_eq!(t.id("water"), Some(MaterialId(2)));
+        assert_eq!(t.family(MaterialId(3)), Some(Family::Granular));
+        assert!(t.get(MaterialId::EMPTY).is_none());
+        Settings::builtin().unwrap();
+    }
+
+    #[test]
+    fn errors_name_the_field() {
+        let e = Table::parse("[[material]]\nname = \"x\"\nfamily = \"liquid\"\ndensity_kg_m3 = \"heavy\"\n").unwrap_err();
+        assert!(e.0.contains("density_kg_m3"), "{e}");
+        let e = Table::parse("[[material]]\nname='x'\nfamily='liquid'\ndensty_kg_m3=1.0\ncolour_rgb=[0,0,0]\nsource=''\n")
+            .unwrap_err();
+        assert!(e.0.contains("densty_kg_m3"), "{e}");
+    }
+}

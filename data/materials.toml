@@ -1,0 +1,32 @@
+# The material table. Every numeric key carries its unit in its name. Every measured constant has a source; values
+# marked "typical, from memory" are brief part 5 values still to be checked before they become a band.
+# Order matters: a material's id is its position here, starting at 1 (0 is empty).
+
+[[material]]
+name = "rock"
+family = "fixed"          # anchored terrain until the rigid and ground solvers exist
+density_kg_m3 = 2600.0
+colour_rgb = [92, 86, 80]
+colour_spread = 0.10      # fraction of brightness the colour seed may vary
+source = "granite 2600 to 2700 kg/m3, typical, from memory"
+
+[[material]]
+name = "water"
+family = "liquid"
+density_kg_m3 = 1000.0
+viscosity_pa_s = 0.001
+colour_rgb = [96, 170, 200]
+deep_rgb = [16, 52, 84]
+absorption_per_m = 0.9    # Beer-Lambert darkening for the look; not physics
+colour_spread = 0.0
+source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical"
+
+[[material]]
+name = "sand"
+family = "granular"
+density_kg_m3 = 1600.0    # bulk, dry
+friction_angle_deg = 33.0
+cohesion_pa = 0.0
+colour_rgb = [214, 184, 120]
+colour_spread = 0.16
+source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory"

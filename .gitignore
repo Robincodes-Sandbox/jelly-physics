@@ -5,3 +5,4 @@ node_modules/
 
 # Regenerable via `specify init`
 .claude/skills/speckit-*
+/target/

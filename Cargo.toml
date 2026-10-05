@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[workspace.dependencies]
+jp-base = { path = "crates/base" }
+jp-materials = { path = "crates/materials" }
+jp-world = { path = "crates/world" }
+jp-matter = { path = "crates/matter" }
+jp-sim = { path = "crates/sim" }
+jp-render = { path = "crates/render" }
+jp-harness = { path = "crates/harness" }
+serde = { version = "=1.0.228", features = ["derive"] }
+toml = { version = "=1.1.2", default-features = false, features = ["parse", "serde", "std"] }
+
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+debug = false
