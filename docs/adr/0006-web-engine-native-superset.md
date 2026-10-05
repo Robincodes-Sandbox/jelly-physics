@@ -28,4 +28,5 @@ the landscape works, every design decision would fork.
   partition and fixed-order reductions, so the thread count cannot change the hash; ADR 0004).
 - The dev loop is the browser: `tools/watch.sh` rebuilds the wasm on any change and the open page reloads.
   Native tooling is the headless harness (`jp`), which is also the test suite.
-- A native window comes with the native renderer, not before.
+- A native window comes with the native renderer, not before. That renderer is wgpu + winit, which also compiles
+  to WebGPU in a canvas, so rendering work done natively can still ship to the web at reduced effect settings.
