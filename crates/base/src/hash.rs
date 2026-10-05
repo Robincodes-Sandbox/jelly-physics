@@ -31,7 +31,9 @@ impl StateHasher {
     }
     pub fn f32s(&mut self, v: &[f32]) {
         for x in v {
-            self.bytes(&x.to_bits().to_le_bytes());
+            // Signed zero is canonical: f32::max and min may return either zero on wasm, with no effect on the physics.
+            let c = if *x == 0.0 { 0.0 } else { *x };
+            self.bytes(&c.to_bits().to_le_bytes());
         }
     }
     pub fn u64(&mut self, x: u64) {

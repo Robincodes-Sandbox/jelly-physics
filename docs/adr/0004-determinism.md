@@ -13,3 +13,10 @@
 - M0 is single-threaded. Threads come with fixed tiles in the liquid spike, with a 1-against-N hash test.
 - Native against wasm: the harness compares the hash after a fixed number of ticks of the same scene, run natively
   and in the wasm build under Node (`tools/wasm-hash.mjs`).
+
+## Addendum, 2026-10-05: signed zero
+
+The first native-against-wasm comparison diverged once grains touched the floor: `f32::max` and `min` lower
+differently on wasm and can return -0 where aarch64 returns +0. The physics is unaffected, so the state hash treats
+both zeros as one. NaN is not canonicalised: a NaN in the state is a bug, and a hash mismatch should show it.
+Checked equal for 300 to 720 ticks of both scenes at 0.05, 0.1 and 0.2 m (`jp hash` against `tools/wasm-hash.mjs`).

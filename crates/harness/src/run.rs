@@ -1,0 +1,234 @@
+//! Runs a scene headless: commands in, a series and a hash every tick, frames for the contact sheet and the film,
+//! then the bands.
+
+use crate::bands::{judge, Band, Kind};
+use crate::measures as m;
+use crate::scenes::{self, SceneId, DAM, POUR, WALL};
+use jp_materials::{Settings, Table};
+use jp_render::{render, Image};
+use jp_sim::Sim;
+
+pub struct RunConfig {
+    pub scene: SceneId,
+    pub pixel_size_m: f32,
+    /// Keep a film frame every this many ticks; 0 keeps none.
+    pub film_every: u64,
+    /// Stop early at this simulated time; bands are then judged on a partial run.
+    pub until_s: Option<f64>,
+}
+
+#[derive(Default)]
+pub struct Series {
+    pub names: Vec<&'static str>,
+    pub rows: Vec<Vec<f64>>,
+}
+
+impl Series {
+    pub fn col(&self, name: &str) -> Vec<f64> {
+        let Some(i) = self.names.iter().position(|n| *n == name) else { return vec![] };
+        self.rows.iter().map(|r| r[i]).collect()
+    }
+}
+
+pub struct RunResult {
+    pub scene: SceneId,
+    pub pixel_size_m: f32,
+    pub series: Series,
+    pub hashes: Vec<u64>,
+    pub sheet: Vec<(f64, Image)>,
+    pub film: Vec<Image>,
+    pub bands: Vec<Band>,
+    pub wall_ms_per_tick: f64,
+    pub max_substeps: u32,
+    pub max_pcg_iterations: u32,
+    pub substep_guard_hits: u32,
+    pub particles_end: u32,
+}
+
+/// Contact sheet times: the first second every 0.2 s, then every second.
+pub fn sheet_ticks(duration_s: f64, hz: u32) -> Vec<u64> {
+    let mut t: Vec<f64> = (0..5).map(|i| i as f64 * 0.2).collect();
+    let mut s = 1.0;
+    while s <= duration_s + 1e-9 {
+        t.push(s);
+        s += 1.0;
+    }
+    t.iter().map(|x| (x * f64::from(hz)).round() as u64).collect()
+}
+
+pub fn new_sim(scene: SceneId, pixel_size_m: f32) -> Result<(Sim, scenes::Scene), String> {
+    let table = Table::builtin().map_err(|e| e.0)?;
+    let mut settings = Settings::builtin().map_err(|e| e.0)?;
+    settings.pixel_size_m = pixel_size_m;
+    let sc = scenes::build(scene, &table, settings.tick_hz);
+    Ok((Sim::new(table, settings, 0x5eed), sc))
+}
+
+/// Commands stamped for the tick about to run.
+pub fn commands_at(sc: &scenes::Scene, tick: u64) -> Vec<jp_sim::Command> {
+    sc.commands.iter().filter(|c| c.tick == tick).map(|c| c.command.clone()).collect()
+}
+
+pub fn run(cfg: &RunConfig) -> Result<RunResult, String> {
+    let (mut sim, sc) = new_sim(cfg.scene, cfg.pixel_size_m)?;
+    let hz = sim.settings.tick_hz;
+    let ticks = sim.step().ticks(cfg.until_s.map_or(sc.duration_s, |u| u.min(sc.duration_s)));
+    let sheet_at = sheet_ticks(sc.duration_s, hz);
+    let mut out = RunResult {
+        scene: cfg.scene,
+        pixel_size_m: cfg.pixel_size_m,
+        series: Series::default(),
+        hashes: vec![],
+        sheet: vec![],
+        film: vec![],
+        bands: vec![],
+        wall_ms_per_tick: 0.0,
+        max_substeps: 0,
+        max_pcg_iterations: 0,
+        substep_guard_hits: 0,
+        particles_end: 0,
+    };
+    let mut sim_s = 0.0f64;
+    for tick in 0..=ticks {
+        if tick > 0 {
+            let cmds = commands_at(&sc, tick - 1);
+            let t0 = std::time::Instant::now();
+            let st = sim.advance(&cmds);
+            sim_s += t0.elapsed().as_secs_f64();
+            out.max_substeps = out.max_substeps.max(st.matter.substeps);
+            out.max_pcg_iterations = out.max_pcg_iterations.max(st.matter.pcg_iterations_max);
+            out.substep_guard_hits += u32::from(st.matter.hit_substep_guard);
+        }
+        out.hashes.push(sim.hash());
+        let snap = sim.snapshot();
+        let (names, row) = sample(cfg.scene, &snap, &sim);
+        out.series.names = names;
+        out.series.rows.push(row);
+        let want_sheet = sheet_at.contains(&tick);
+        let want_film = cfg.film_every > 0 && tick % cfg.film_every == 0;
+        if want_sheet || want_film {
+            let img = render(&snap, &sim.table, sc.view);
+            if want_sheet {
+                out.sheet.push((snap.seconds, img.clone()));
+            }
+            if want_film {
+                out.film.push(img);
+            }
+        }
+    }
+    out.wall_ms_per_tick = 1000.0 * sim_s / ticks.max(1) as f64;
+    out.particles_end = sim.world.particles.len() as u32;
+    out.bands = judge_run(cfg.scene, &out, &sim);
+    Ok(out)
+}
+
+fn speeds(snap: &jp_sim::Snapshot) -> Vec<f32> {
+    (0..snap.px.len()).map(|k| (snap.vx_m_s[k] * snap.vx_m_s[k] + snap.vy_m_s[k] * snap.vy_m_s[k]).sqrt()).collect()
+}
+
+fn sample(scene: SceneId, snap: &jp_sim::Snapshot, sim: &Sim) -> (Vec<&'static str>, Vec<f64>) {
+    let mass = sim.world.particles.total_mass_kg();
+    let n = snap.px.len() as f64;
+    let sp = speeds(snap);
+    let mean_speed = if sp.is_empty() { 0.0 } else { sp.iter().map(|&v| f64::from(v)).sum::<f64>() / n };
+    let st = &sim.last.matter;
+    let common = [snap.seconds, mass, n, mean_speed, f64::from(st.substeps), f64::from(st.pcg_iterations_max)];
+    let mut names = vec!["t_s", "mass_kg", "particles", "mean_speed_m_s", "substeps", "pcg_iterations"];
+    let mut row: Vec<f64> = common.to_vec();
+    match scene {
+        SceneId::DamBreak => {
+            let gate = (WALL + DAM.column_w) as f32;
+            let h = DAM.column_h as f32;
+            let front = m::front(&snap.px, &snap.py, WALL as f32 + 0.25 * h, 2);
+            let profile = m::heap_profile(&snap.px, &vec![0.0; snap.px.len()], WALL, WALL + DAM.tank_w, 1.0);
+            names.extend(["front_from_gate_px", "gate_depth_px", "back_depth_px", "roughness_px"]);
+            row.extend([
+                f64::from((front - gate).max(0.0)),
+                f64::from(m::column_depth(&snap.px, gate - 1.0, gate + 1.0)),
+                f64::from(m::column_depth(&snap.px, WALL as f32, WALL as f32 + 2.0)),
+                f64::from(m::roughness(&profile)),
+            ]);
+        }
+        SceneId::SandPour => {
+            let g = POUR;
+            let (x0, x1) = (g.spout_x as f32, (g.spout_x + g.spout_w) as f32);
+            let gap = m::stream_gap(&snap.px, &snap.py, x0, x1, g.spout_y as f32 - 30.0, g.spout_y as f32 - 10.0);
+            let profile = m::heap_profile(&snap.px, &sp, WALL, g.floor_w - WALL, 1.0);
+            let peak = profile.iter().fold(0.0f32, |a, &h| a.max(h));
+            let vmax = sp.iter().fold(0.0f32, |a, &b| a.max(b));
+            names.extend(["stream_gap_px", "heap_peak_px", "heap_aspect", "max_speed_m_s"]);
+            row.extend([f64::from(gap), f64::from(peak), f64::from(m::aspect(&profile)), f64::from(vmax)]);
+        }
+    }
+    (names, row)
+}
+
+/// Index of the first sample at or after t.
+fn at(t: &[f64], when: f64) -> usize {
+    t.iter().position(|&x| x >= when - 1e-9).unwrap_or(t.len().saturating_sub(1))
+}
+
+fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
+    let s = f64::from(r.pixel_size_m);
+    let g = f64::from(sim.settings.gravity_m_s2);
+    let t = r.series.col("t_s");
+    let mass = r.series.col("mass_kg");
+    let mut bands = vec![];
+    match scene {
+        SceneId::DamBreak => {
+            let h_px = f64::from(DAM.column_h);
+            let h_m = h_px * s;
+            let tstar = (h_m / g).sqrt();
+            let m0 = mass[1.min(mass.len() - 1)];
+            bands.push(judge("mass, after the fill to end", Kind::Conservation, mass[mass.len() - 1], m0, m0, "kg", "exact: no particle is created or deleted", "exact"));
+            // Front speed between t* = 1.0 and 1.8, in units of sqrt(gH).
+            let front = r.series.col("front_from_gate_px");
+            let (a, b) = (at(&t, 1.0 * tstar), at(&t, 1.8 * tstar));
+            let speed = (front[b] - front[a]) * s / (t[b] - t[a]) / (g * h_m).sqrt();
+            bands.push(judge("front speed, t* 1.0 to 1.8", Kind::Law, speed, 1.4, 2.05, "sqrt(gH)",
+                "Ritter 1892: 2 sqrt(gH) frictionless; lower bound from memory of Martin and Moyce 1952, unchecked", "front"));
+            let gd = r.series.col("gate_depth_px");
+            let (a, b) = (at(&t, 0.6 * tstar), at(&t, 1.6 * tstar));
+            let mean = gd[a..=b].iter().sum::<f64>() / (b - a + 1) as f64 / h_px;
+            bands.push(judge("depth at the gate, t* 0.6 to 1.6", Kind::Law, mean, 0.38, 0.50, "H",
+                "Ritter: 4H/9 = 0.444; band width from memory, unchecked", "column_depth"));
+            let back = r.series.col("back_depth_px");
+            let i = at(&t, 1.566 * tstar);
+            bands.push(judge("height at the back wall, t* 1.57 (1 s for a 4 m column)", Kind::Realism, back[i] / h_px, 0.0, 0.70, "H",
+                "brief 2.2: a released column collapses in about a second; v3 stood at 0.8", "column_depth"));
+            let rough = r.series.col("roughness_px");
+            bands.push(judge("surface roughness at the end", Kind::Realism, rough[rough.len() - 1] / h_px, 0.0, 0.05, "H",
+                "brief 9.2: flat by 5 s for a 4 m column (t* 7.8); judged at the run's end", "roughness"));
+        }
+        SceneId::SandPour => {
+            let p = POUR;
+            let pour_end = at(&t, f64::from(p.pour_s) + 0.1);
+            let n = r.series.col("particles");
+            bands.push(judge("particles, pour end to run end", Kind::Conservation, n[n.len() - 1], n[pour_end], n[pour_end], "", "exact", "exact"));
+            let m_p = 1600.0 * s * s * s;
+            let mass_err = (mass[mass.len() - 1] - n[n.len() - 1] * m_p).abs() / mass[mass.len() - 1].max(1e-12);
+            bands.push(judge("mass against particle count", Kind::Conservation, mass_err, 0.0, 1e-6, "relative", "every particle keeps its mass", "exact"));
+            let snap = sim.snapshot();
+            let sp = speeds(&snap);
+            let profile = m::heap_profile(&snap.px, &sp, WALL, p.floor_w - WALL, 0.1);
+            let phi = 33.0;
+            let (l, rr) = m::flank_angles(&profile).unwrap_or((f32::NAN, f32::NAN));
+            bands.push(judge("repose angle, mean of flanks", Kind::Law, f64::from(0.5 * (l + rr)), phi - 3.0, phi + 3.0, "deg",
+                "angle of repose close to phi = 33 deg (dry sand 30 to 35, from memory); held 60 s in the granular spike", "flank_angle"));
+            let tan_phi = (phi as f64).to_radians().tan();
+            bands.push(judge("heap aspect (spire check)", Kind::Realism, f64::from(m::aspect(&profile)), 0.0, 1.2 * tan_phi, "",
+                "brief 9.1.6: height over half-width no more than the friction angle allows, 20 percent margin", "aspect"));
+            let ms = r.series.col("mean_speed_m_s");
+            let last_s = at(&t, t[t.len() - 1] - 1.0);
+            let creep = ms[last_s..].iter().fold(0.0f64, |a, &b| a.max(b));
+            bands.push(judge("mean grain speed, last second", Kind::Realism, creep, 0.0, 0.02, "m/s",
+                "a heap at rest does not creep", "mean_speed"));
+            let gap = r.series.col("stream_gap_px");
+            let (a, b) = (at(&t, 1.0), at(&t, f64::from(p.pour_s) - 0.2));
+            let worst_gap = gap[a..=b].iter().fold(0.0f64, |x, &y| x.max(y));
+            bands.push(judge("largest gap in the falling stream", Kind::Realism, worst_gap, 0.0, 2.0, "px",
+                "brief 2.1: a pour is a continuous stream, not a spray of dots", "stream_gap"));
+        }
+    }
+    bands
+}

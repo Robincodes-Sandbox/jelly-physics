@@ -3,3 +3,10 @@ name = "jp-harness"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+[dependencies]
+jp-base.workspace = true
+jp-materials.workspace = true
+jp-world.workspace = true
+jp-sim.workspace = true
+jp-render.workspace = true

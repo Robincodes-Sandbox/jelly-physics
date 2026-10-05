@@ -84,3 +84,30 @@ impl Particles {
         h.u16s(&self.still_ticks);
     }
 }
+
+impl Particles {
+    /// Keeps the particles for which `keep` is true, preserving their order.
+    pub fn retain(&mut self, keep: impl Fn(&Particles, usize) -> bool) {
+        let mask: Vec<bool> = (0..self.len()).map(|k| keep(self, k)).collect();
+        fn filt<T: Copy>(v: &mut Vec<T>, mask: &[bool]) {
+            let mut w = 0;
+            for r in 0..v.len() {
+                if mask[r] {
+                    v[w] = v[r];
+                    w += 1;
+                }
+            }
+            v.truncate(w);
+        }
+        for v in [&mut self.x_m, &mut self.y_m, &mut self.vx_m_s, &mut self.vy_m_s, &mut self.cux, &mut self.cuy] {
+            filt(v, &mask);
+        }
+        for v in [&mut self.cvx, &mut self.cvy, &mut self.mass_kg, &mut self.enthalpy_j_kg, &mut self.moisture] {
+            filt(v, &mask);
+        }
+        filt(&mut self.material, &mask);
+        filt(&mut self.seed, &mask);
+        filt(&mut self.still_ticks, &mask);
+        filt(&mut self.id, &mask);
+    }
+}

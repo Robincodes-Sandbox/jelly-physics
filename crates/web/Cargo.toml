@@ -3,3 +3,11 @@ name = "jp-web"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jp-sim.workspace = true
+jp-render.workspace = true
+jp-harness.workspace = true

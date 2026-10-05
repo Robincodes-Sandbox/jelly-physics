@@ -1,0 +1,125 @@
+//! Commands: the only way anything enters the simulation. The harness builds scenes from the same commands the
+//! viewer's tools send.
+
+use crate::Sim;
+use jp_base::{hash::StateHasher, rng::random_u64};
+use jp_materials::{Family, MaterialId};
+use jp_world::{Pixel, Spawn, FLAG_ANCHORED};
+
+const PURPOSE_COLOUR: u32 = 1;
+
+/// Pixels x0..x1, y0..y1 (end exclusive), y up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PixelRect {
+    pub x0: i32,
+    pub y0: i32,
+    pub x1: i32,
+    pub y1: i32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Command {
+    /// Fill a rectangle: fixed materials become anchored world pixels; loose matter becomes particles at rest.
+    Fill { material: MaterialId, rect: PixelRect },
+    /// Remove everything in a rectangle. A tool, not physics.
+    Erase { rect: PixelRect },
+    /// A stream of loose matter leaving a spout downward. The pixel is the unit of matter, so the rate is in rows of
+    /// pixels a second; the exit speed follows as rows_per_s times the pixel size.
+    Pour { material: MaterialId, x: i32, y: i32, width: i32, rows_per_s: f32, duration_ticks: u32 },
+}
+
+/// A command and the tick it applies at: a replay is an initial state plus a list of these.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stamped {
+    pub tick: u64,
+    pub command: Command,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct ActivePour {
+    material: MaterialId,
+    x: i32,
+    y: i32,
+    width: i32,
+    rows_per_s: f32,
+    ticks_left: u32,
+    rows_owed: f32,
+}
+
+impl ActivePour {
+    pub(crate) fn hash(&self, h: &mut StateHasher) {
+        h.u16s(&[self.material.0]);
+        h.u32s(&[self.x as u32, self.y as u32, self.width as u32, self.ticks_left]);
+        h.f32s(&[self.rows_per_s, self.rows_owed]);
+    }
+}
+
+fn spawn(sim: &mut Sim, material: MaterialId, x_m: f32, y_m: f32, vy_m_s: f32) {
+    let s = sim.settings.pixel_size_m;
+    let Some(m) = sim.table.get(material) else { return };
+    let id = sim.world.particles.next_id;
+    let seed = random_u64(sim.seed, sim.tick, u64::from(id), PURPOSE_COLOUR) as u8;
+    sim.world.particles.push(Spawn {
+        x_m,
+        y_m,
+        vx_m_s: 0.0,
+        vy_m_s,
+        mass_kg: m.density_kg_m3 * s * s * s,
+        material,
+        seed,
+        enthalpy_j_kg: 0.0,
+        moisture: 0.0,
+    });
+}
+
+pub(crate) fn apply(sim: &mut Sim, c: &Command) {
+    let s = sim.settings.pixel_size_m;
+    match *c {
+        Command::Fill { material, rect } => {
+            let Some(family) = sim.table.family(material) else { return };
+            for y in rect.y0..rect.y1 {
+                for x in rect.x0..rect.x1 {
+                    if family == Family::Fixed {
+                        let seed = random_u64(sim.seed, sim.tick, ((x as u32 as u64) << 32) | y as u32 as u64, 2) as u8;
+                        let p = Pixel { material, seed, flags: FLAG_ANCHORED, ..Default::default() };
+                        sim.world.set_pixel(x, y, p);
+                    } else {
+                        spawn(sim, material, (x as f32 + 0.5) * s, (y as f32 + 0.5) * s, 0.0);
+                    }
+                }
+            }
+        }
+        Command::Erase { rect } => {
+            for y in rect.y0..rect.y1 {
+                for x in rect.x0..rect.x1 {
+                    sim.world.set_pixel(x, y, Pixel::default());
+                }
+            }
+            let (x0, y0, x1, y1) = (rect.x0 as f32 * s, rect.y0 as f32 * s, rect.x1 as f32 * s, rect.y1 as f32 * s);
+            sim.world.particles.retain(|p, k| !(p.x_m[k] >= x0 && p.x_m[k] < x1 && p.y_m[k] >= y0 && p.y_m[k] < y1));
+        }
+        Command::Pour { material, x, y, width, rows_per_s, duration_ticks } => {
+            sim.pours.push(ActivePour { material, x, y, width, rows_per_s, ticks_left: duration_ticks, rows_owed: 0.0 });
+        }
+    }
+}
+
+/// Each pour emits whole rows; a row owed for part of a tick has already travelled that far, so it starts lower.
+pub(crate) fn run_pours(sim: &mut Sim, dt: f32) {
+    let s = sim.settings.pixel_size_m;
+    let mut pours = std::mem::take(&mut sim.pours);
+    for p in &mut pours {
+        p.rows_owed += p.rows_per_s * dt;
+        let speed = p.rows_per_s * s;
+        while p.rows_owed >= 1.0 {
+            p.rows_owed -= 1.0;
+            let y_m = (p.y as f32 + 0.5) * s - p.rows_owed * s;
+            for x in p.x..p.x + p.width {
+                spawn(sim, p.material, (x as f32 + 0.5) * s, y_m, -speed);
+            }
+        }
+        p.ticks_left = p.ticks_left.saturating_sub(1);
+    }
+    pours.retain(|p| p.ticks_left > 0);
+    sim.pours = pours;
+}

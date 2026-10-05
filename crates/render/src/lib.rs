@@ -1,1 +1,157 @@
-pub fn _x(){}
+//! Draws a snapshot into an RGBA image, by phase (brief 7): liquid as a surface coloured by depth, grains as pixels
+//! in their own colour, fixed terrain as crisp pixels. Reads the snapshot only. Display maths need not be
+//! deterministic, so this crate may use the platform's `exp`.
+
+use jp_materials::{Family, Table};
+use jp_sim::Snapshot;
+
+const BACKGROUND: [u8; 3] = [20, 21, 24];
+/// Smoothed particle density above which a pixel is liquid; one particle a pixel is 1.0.
+const SURFACE_THRESHOLD: f32 = 0.4;
+
+#[derive(Clone, Debug)]
+pub struct Image {
+    pub w: usize,
+    pub h: usize,
+    /// Row 0 is the top of the picture.
+    pub rgba: Vec<u8>,
+}
+
+impl Image {
+    pub fn new(w: usize, h: usize) -> Image {
+        let mut rgba = vec![255; w * h * 4];
+        for px in rgba.chunks_exact_mut(4) {
+            px[..3].copy_from_slice(&BACKGROUND);
+        }
+        Image { w, h, rgba }
+    }
+    fn put(&mut self, x: usize, y_up: usize, c: [u8; 3]) {
+        let row = self.h - 1 - y_up;
+        let i = (row * self.w + x) * 4;
+        self.rgba[i..i + 3].copy_from_slice(&c);
+    }
+    /// Copies `other` into this image with its top-left corner at (x, row).
+    pub fn blit(&mut self, other: &Image, x: usize, row: usize) {
+        for r in 0..other.h.min(self.h.saturating_sub(row)) {
+            let n = other.w.min(self.w.saturating_sub(x)) * 4;
+            let d = ((row + r) * self.w + x) * 4;
+            let s = r * other.w * 4;
+            self.rgba[d..d + n].copy_from_slice(&other.rgba[s..s + n]);
+        }
+    }
+}
+
+/// The world rectangle to draw, in pixels: x0..x0 + w, y0..y0 + h, y up.
+#[derive(Clone, Copy, Debug)]
+pub struct View {
+    pub x0: i32,
+    pub y0: i32,
+    pub w: usize,
+    pub h: usize,
+}
+
+fn shade(c: [u8; 3], f: f32) -> [u8; 3] {
+    c.map(|v| (v as f32 * f).clamp(0.0, 255.0) as u8)
+}
+
+fn mix(a: [u8; 3], b: [u8; 3], t: f32) -> [u8; 3] {
+    [0, 1, 2].map(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t).clamp(0.0, 255.0) as u8)
+}
+
+fn seeded(c: [u8; 3], spread: f32, seed: u8) -> [u8; 3] {
+    shade(c, 1.0 + spread * (seed as f32 / 255.0 - 0.5) * 2.0)
+}
+
+pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
+    let mut img = Image::new(view.w, view.h);
+    let (w, h) = (view.w, view.h);
+    let inside = |x: f32, y: f32| -> Option<(usize, usize)> {
+        let (fx, fy) = ((x - view.x0 as f32).floor(), (y - view.y0 as f32).floor());
+        (fx >= 0.0 && fy >= 0.0 && (fx as usize) < w && (fy as usize) < h).then_some((fx as usize, fy as usize))
+    };
+
+    // Liquid: splat, smooth over about one matter cell, threshold to a surface, colour by depth below it.
+    let mut density = vec![0.0f32; w * h];
+    let mut liquid_mat = vec![0u16; w * h];
+    for k in 0..snap.px.len() {
+        let m = snap.material[k];
+        if table.family(jp_materials::MaterialId(m)) != Some(Family::Liquid) {
+            continue;
+        }
+        let (x, y) = (snap.px[k] - view.x0 as f32 - 0.5, snap.py[k] - view.y0 as f32 - 0.5);
+        let (ix, iy) = (x.floor(), y.floor());
+        let (fx, fy) = (x - ix, y - iy);
+        for (dx, dy, wt) in [(0, 0, (1.0 - fx) * (1.0 - fy)), (1, 0, fx * (1.0 - fy)), (0, 1, (1.0 - fx) * fy), (1, 1, fx * fy)] {
+            let (a, b) = (ix as i64 + dx, iy as i64 + dy);
+            if a >= 0 && b >= 0 && (a as usize) < w && (b as usize) < h {
+                let i = b as usize * w + a as usize;
+                density[i] += wt;
+                liquid_mat[i] = m;
+            }
+        }
+    }
+    let mut smooth = vec![0.0f32; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            let mut s = 0.0;
+            for dy in -1i64..=1 {
+                for dx in -1i64..=1 {
+                    let (a, b) = (x as i64 + dx, y as i64 + dy);
+                    if a >= 0 && b >= 0 && (a as usize) < w && (b as usize) < h {
+                        s += density[b as usize * w + a as usize];
+                    }
+                }
+            }
+            smooth[y * w + x] = s / 9.0;
+        }
+    }
+    for x in 0..w {
+        let mut depth = 0usize;
+        let mut mat = 0u16;
+        for y in (0..h).rev() {
+            let i = y * w + x;
+            if smooth[i] < SURFACE_THRESHOLD {
+                depth = 0;
+                continue;
+            }
+            if liquid_mat[i] != 0 {
+                mat = liquid_mat[i];
+            }
+            let Some(m) = table.get(jp_materials::MaterialId(mat)) else { continue };
+            let deep = m.deep_rgb.unwrap_or(m.colour_rgb);
+            let t = 1.0 - (-m.absorption_per_m * depth as f32 * snap.pixel_size_m).exp();
+            let mut c = mix(m.colour_rgb, deep, t);
+            if depth == 0 {
+                c = mix(c, [235, 245, 250], 0.45);
+            }
+            img.put(x, y, c);
+            depth += 1;
+        }
+    }
+
+    // Grains: one pixel each, in their own colour, so colour travels with the grain.
+    for k in 0..snap.px.len() {
+        let id = jp_materials::MaterialId(snap.material[k]);
+        let Some(m) = table.get(id) else { continue };
+        if m.family != Family::Granular {
+            continue;
+        }
+        if let Some((x, y)) = inside(snap.px[k], snap.py[k]) {
+            img.put(x, y, seeded(m.colour_rgb, m.colour_spread, snap.seed[k]));
+        }
+    }
+
+    // Fixed terrain.
+    let cs = snap.chunk_size;
+    for c in &snap.chunks {
+        for i in 0..c.material.len() {
+            let Some(m) = table.get(jp_materials::MaterialId(c.material[i])) else { continue };
+            let x = (c.key.x * cs + i as i32 % cs) as f32 + 0.5;
+            let y = (c.key.y * cs + i as i32 / cs) as f32 + 0.5;
+            if let Some((x, y)) = inside(x, y) {
+                img.put(x, y, seeded(m.colour_rgb, m.colour_spread, c.seed[i]));
+            }
+        }
+    }
+    img
+}

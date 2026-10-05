@@ -10,7 +10,7 @@ const AREA: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
 pub const FLAG_ANCHORED: u8 = 1;
 
 /// Chunk coordinates; ordered by row then column so iteration is stable.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct ChunkKey {
     pub y: i32,
     pub x: i32,

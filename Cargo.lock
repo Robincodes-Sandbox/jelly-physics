@@ -31,6 +31,13 @@ version = "0.1.0"
 [[package]]
 name = "jp-harness"
 version = "0.1.0"
+dependencies = [
+ "jp-base",
+ "jp-materials",
+ "jp-render",
+ "jp-sim",
+ "jp-world",
+]
 
 [[package]]
 name = "jp-materials"
@@ -43,18 +50,38 @@ dependencies = [
 [[package]]
 name = "jp-matter"
 version = "0.1.0"
+dependencies = [
+ "jp-base",
+ "jp-materials",
+ "jp-world",
+]
 
 [[package]]
 name = "jp-render"
 version = "0.1.0"
+dependencies = [
+ "jp-materials",
+ "jp-sim",
+]
 
 [[package]]
 name = "jp-sim"
 version = "0.1.0"
+dependencies = [
+ "jp-base",
+ "jp-materials",
+ "jp-matter",
+ "jp-world",
+]
 
 [[package]]
 name = "jp-web"
 version = "0.1.0"
+dependencies = [
+ "jp-harness",
+ "jp-render",
+ "jp-sim",
+]
 
 [[package]]
 name = "jp-world"
