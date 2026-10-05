@@ -17,6 +17,10 @@ The approach is sound; water and the dam break read as real, sand reads as water
 challenge. Build for web first, with headroom for native: the same simulation runs on both, larger and more complex
 scenes are allowed to run slower on web and faster on native. Pixel size not yet picked.
 
+A web engine (ADR 0006): native may add rendering, effects and budget, never different mechanics or landscape; hash
+parity is the contract. The dev loop is `tools/watch.sh` (rebuild on change, open pages reload). A native renderer,
+when it comes, is wgpu so the same renderer can also compile to WebGPU.
+
 ## Next
 
 1. Robin picks the pixel size from the films (ROBIN-TODO 5). Then it goes in `data/settings.toml` and ADR 0005.
