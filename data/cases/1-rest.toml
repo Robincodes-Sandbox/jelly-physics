@@ -1,0 +1,193 @@
+# Rest: what has stopped stays stopped, still to the eye and free to the clock. Robin, 2026-10-05: speed, then the
+# look, then accuracy. A settled pile that flickers fails the look; one that still costs full price fails speed.
+# flicker: fraction of particles changing pixel per tick. drift_px_s: mean distance moved over the last second.
+
+[[case]]
+id = "rest/sand-bed"
+category = "rest"
+title = "a flat sand bed, wall to wall, stays still"
+about = "A level bed has no slope, so friction holds every grain: any motion after it has settled under its own weight is the solver's, not the sand's."
+world = [60, 30]
+seconds = 4
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 60, 16]
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 3
+range = [0, 0.001]
+kind = "look"
+basis = "a settled bed shows no pixel changing; 0.001 is one grain in a thousand a tick"
+[[case.expect]]
+series = "drift_px_s"
+reduce = "max"
+from = 3
+range = [0, 0.05]
+kind = "look"
+basis = "under a pixel in 20 s"
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 3
+range = [0, 0.05]
+kind = "speed"
+basis = "at rest it should cost a tenth of the moving budget (0.5 us a particle, brief 10) or less: the settle step's job"
+
+[[case]]
+id = "rest/sand-heap"
+category = "rest"
+title = "a poured sand heap comes to rest"
+about = "Poured from a spout, a heap builds at its angle of repose and stops when the pour stops. The sandbox case Robin saw jittering."
+world = [90, 50]
+seconds = 7
+[[case.do]]
+pour = "sand"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 3
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "sand"
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 6
+range = [0, 0.001]
+kind = "look"
+basis = "the heap stops flickering within 3 s of the pour ending"
+[[case.expect]]
+series = "drift_px_s"
+reduce = "max"
+from = 6
+range = [0, 0.05]
+kind = "look"
+basis = "under a pixel in 20 s"
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 6
+range = [0, 0.05]
+kind = "speed"
+basis = "a resting heap costs a tenth of the moving budget or less"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [28, 38]
+kind = "law"
+basis = "dry sand, angle of repose 30 to 35 deg; a small heap reads a few degrees either way"
+
+[[case]]
+id = "rest/gravel-heap"
+category = "rest"
+title = "a poured gravel heap comes to rest"
+about = "As the sand heap, in gravel."
+world = [90, 50]
+seconds = 7
+[[case.do]]
+pour = "gravel"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 3
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 6
+range = [0, 0.001]
+kind = "look"
+basis = "the heap stops flickering within 3 s of the pour ending"
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 6
+range = [0, 0.05]
+kind = "speed"
+basis = "a resting heap costs a tenth of the moving budget or less"
+
+[[case]]
+id = "rest/soil-heap"
+category = "rest"
+title = "a poured soil heap comes to rest"
+about = "As the sand heap, in soil, which has cohesion."
+world = [90, 50]
+seconds = 7
+[[case.do]]
+pour = "soil"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 3
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 6
+range = [0, 0.001]
+kind = "look"
+basis = "the heap stops flickering within 3 s of the pour ending"
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 6
+range = [0, 0.05]
+kind = "speed"
+basis = "a resting heap costs a tenth of the moving budget or less"
+
+[[case]]
+id = "rest/water-pool"
+category = "rest"
+title = "a still pool stays flat and still"
+about = "Water at rest is flat and has hydrostatic pressure only; nothing should move once the first settling is over."
+world = [60, 30]
+seconds = 4
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 16]
+[[case.series]]
+name = "level spread"
+measure = "level_spread_px"
+material = "water"
+[[case.expect]]
+series = "speed_mean"
+reduce = "max"
+from = 2
+range = [0, 0.005]
+kind = "look"
+basis = "still water: 5 mm/s is a third of a pixel a second"
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 3
+range = [0, 0.01]
+kind = "look"
+basis = "a still pool shows under one pixel in a hundred changing a tick"
+[[case.expect]]
+series = "level spread"
+reduce = "max"
+from = 2
+range = [0, 1]
+kind = "law"
+basis = "a free surface at rest is level: within a pixel"
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 3
+range = [0, 0.05]
+kind = "speed"
+basis = "a still pool costs a tenth of the moving budget or less (brief: a sleeping lake has no projection)"
+
+[[case]]
+id = "rest/box-sleeps"
+category = "rest"
+title = "a dropped rock box comes to rest and sleeps"
+about = "A body that has stopped sleeps and costs nothing (ADR 0017)."
+world = [40, 30]
+seconds = 4
+[[case.do]]
+body = "rock"
+rect = [16, 10, 24, 18]
+[[case.expect]]
+series = "bodies_awake"
+reduce = "last"
+range = [0, 0]
+kind = "speed"
+basis = "rapier sleeps a body still for 2 s"

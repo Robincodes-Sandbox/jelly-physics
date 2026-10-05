@@ -2,6 +2,7 @@
 //! laws, contact sheets, films and the report (brief 9).
 
 pub mod bands;
+pub mod case;
 pub mod measures;
 pub mod media;
 pub mod report;

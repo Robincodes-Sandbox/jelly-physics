@@ -1,0 +1,84 @@
+# Diagnosis: one case swept over one parameter at a time, to see which mechanism a symptom follows. Not verdicts on
+# the simulation; the sweep is the point. Compare flicker and drift across the variants.
+
+[[case]]
+id = "diag/heap-elastic-cfl"
+category = "diagnosis"
+title = "resting sand heap against elastic_cfl"
+about = "Does the substep size feed the creep?"
+world = [90, 50]
+seconds = 7
+sweep = { key = "matter.elastic_cfl", values = [0.25, 0.5, 1.0] }
+[[case.do]]
+pour = "sand"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 3
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 6
+range = [0, 0.001]
+kind = "look"
+basis = "as rest/sand-heap"
+
+[[case]]
+id = "diag/heap-stiffness"
+category = "diagnosis"
+title = "resting sand heap against Young's modulus"
+about = "Sand's stiffness is softened to 2 MPa; real sand is 10 to 100 MPa. Does a stiffer grain creep less?"
+world = [90, 50]
+seconds = 7
+sweep = { key = "sand.youngs_modulus_pa", values = [5e5, 2e6, 1e7] }
+[[case.do]]
+pour = "sand"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 3
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 6
+range = [0, 0.001]
+kind = "look"
+basis = "as rest/sand-heap"
+
+[[case]]
+id = "diag/heap-density-correction"
+category = "diagnosis"
+title = "resting sand heap against the density correction"
+about = "The density correction nudges particles out of overfull cells every substep (ADR 0012). Does it keep the heap stirring?"
+world = [90, 50]
+seconds = 7
+sweep = { key = "matter.density_correction", values = [0.0, 0.1, 0.3] }
+[[case.do]]
+pour = "sand"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 3
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 6
+range = [0, 0.001]
+kind = "look"
+basis = "as rest/sand-heap"
+
+[[case]]
+id = "diag/bed-density-correction"
+category = "diagnosis"
+title = "flat sand bed against the density correction"
+about = "The flat bed has no slope at all: whatever moves is the solver."
+world = [60, 30]
+seconds = 4
+sweep = { key = "matter.density_correction", values = [0.0, 0.3] }
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 60, 16]
+[[case.expect]]
+series = "flicker"
+reduce = "max"
+from = 3
+range = [0, 0.001]
+kind = "look"
+basis = "as rest/sand-bed"

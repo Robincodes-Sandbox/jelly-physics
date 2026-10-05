@@ -1,0 +1,87 @@
+# Bodies: objects of pixels on the rigid solver (ADR 0017). tests/rigid.rs holds the exact checks; these are for
+# looking and for cost.
+
+[[case]]
+id = "bodies/slide"
+category = "bodies"
+title = "a rock box slid across the floor stops where friction says"
+about = "Launched at 5 m/s on rock, mu = tan 33 deg: it stops after v^2 / (2 mu g) = 1.96 m, 131 px."
+world = [220, 30]
+seconds = 2
+[[case.do]]
+at = 0.05
+body = "rock"
+rect = [10, 0, 18, 8]
+v = [5, 0]
+[[case.series]]
+name = "x"
+measure = "body_x_px"
+[[case.series]]
+name = "tilt"
+measure = "body_tilt"
+[[case.expect]]
+series = "x"
+reduce = "last"
+range = [141, 149]
+kind = "law"
+basis = "14 + 131 px, 3 percent"
+[[case.expect]]
+series = "tilt"
+reduce = "max"
+range = [-0.01, 0.01]
+kind = "look"
+basis = "a sliding box stays flat"
+
+[[case]]
+id = "bodies/stack"
+category = "bodies"
+title = "a stack of ten rock boxes stands"
+about = "Ten 8 px boxes stacked: nothing moves, the stack sleeps."
+world = [40, 90]
+seconds = 4
+[[case.do]]
+body = "rock"
+rect = [16, 0, 24, 8]
+[[case.do]]
+body = "rock"
+rect = [16, 8, 24, 16]
+[[case.do]]
+body = "rock"
+rect = [16, 16, 24, 24]
+[[case.do]]
+body = "rock"
+rect = [16, 24, 24, 32]
+[[case.do]]
+body = "rock"
+rect = [16, 32, 24, 40]
+[[case.do]]
+body = "rock"
+rect = [16, 40, 24, 48]
+[[case.do]]
+body = "rock"
+rect = [16, 48, 24, 56]
+[[case.do]]
+body = "rock"
+rect = [16, 56, 24, 64]
+[[case.do]]
+body = "rock"
+rect = [16, 64, 24, 72]
+[[case.do]]
+body = "rock"
+rect = [16, 72, 24, 80]
+[[case.series]]
+name = "top box y"
+measure = "body_y_px"
+body = 9
+[[case.expect]]
+series = "top box y"
+reduce = "span"
+range = [0, 0.5]
+kind = "look"
+basis = "the top box moves under half a pixel in all"
+[[case.expect]]
+series = "bodies_awake"
+reduce = "last"
+range = [0, 0]
+kind = "speed"
+basis = "a standing stack sleeps"

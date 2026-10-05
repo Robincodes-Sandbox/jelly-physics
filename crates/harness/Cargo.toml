@@ -12,6 +12,8 @@ jp-sim.workspace = true
 jp-render.workspace = true
 jp-gpu = { workspace = true, optional = true }
 jp-matter.workspace = true
+serde.workspace = true
+toml.workspace = true
 winit = { version = "=0.30.13", optional = true }
 
 [features]

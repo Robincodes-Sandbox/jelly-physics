@@ -8,3 +8,4 @@ node_modules/
 /target/
 /public/report/
 /public/viewer/build.txt
+/public/cases/data/

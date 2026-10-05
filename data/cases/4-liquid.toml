@@ -1,0 +1,84 @@
+# Liquids: pressure levels them, density sorts them.
+
+[[case]]
+id = "liquid/dam-front"
+category = "liquid"
+title = "a released water column runs along the floor"
+about = "A column of height H released on a dry floor sends a front out at under Ritter's 2 sqrt(gH); experiments (Martin and Moyce 1952) run at about 1.5 to 1.8 sqrt(gH) once under way (from memory, to check). H = 30 px = 0.45 m: sqrt(gH) = 2.10 m/s."
+world = [160, 40]
+seconds = 1
+sample_hz = 30
+[[case.do]]
+fill = "water"
+rect = [0, 0, 30, 30]
+[[case.series]]
+name = "front"
+measure = "front_px"
+material = "water"
+[[case.expect]]
+series = "front"
+reduce = "last"
+to = 0.3
+range = [60, 96]
+kind = "law"
+basis = "front at 0.3 s: 30 px plus 1.2 to 2.0 sqrt(gH) for the time (1.2 allows the start-up), 30 + 50 to 84 px less the first 0.03 s"
+
+[[case]]
+id = "liquid/u-tube"
+category = "liquid"
+title = "water finds its level through a gap"
+about = "Two basins joined under a wall: pressure drives water through until both surfaces stand level."
+world = [80, 40]
+seconds = 6
+[[case.do]]
+fill = "rock"
+rect = [38, 5, 42, 40]
+[[case.do]]
+fill = "water"
+rect = [0, 0, 38, 30]
+[[case.series]]
+name = "left"
+measure = "level_px"
+material = "water"
+region = [0, 0, 38, 40]
+[[case.series]]
+name = "difference"
+measure = "level_px"
+material = "water"
+region = [42, 0, 80, 40]
+minus = "left"
+[[case.expect]]
+series = "difference"
+reduce = "last"
+range = [-1.5, 1.5]
+kind = "law"
+basis = "communicating vessels stand level; a pixel and a half of reading"
+
+[[case]]
+id = "liquid/oil-rises"
+category = "liquid"
+title = "oil under water rises to the top"
+about = "Oil (830 kg/m3) placed under water rises through it and floats."
+world = [40, 50]
+seconds = 6
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 40, 12]
+[[case.do]]
+fill = "water"
+rect = [0, 12, 40, 24]
+[[case.series]]
+name = "water"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "oil above water"
+measure = "com_y_px"
+material = "oil"
+minus = "water"
+[[case.expect]]
+series = "oil above water"
+reduce = "last"
+range = [8, 16]
+kind = "law"
+basis = "sorted, two 12 px layers have centres 12 px apart; a mixed band between counts against it"

@@ -1,0 +1,215 @@
+//! Runs one case: every tick stepped and tracked, every sample recorded, a frame kept per sample in two views (the
+//! look, and particles coloured by speed), then the expectations judged.
+
+use super::measure::{self, Filter, Tracker};
+use super::{Case, Expect};
+use crate::scenes::WALL;
+use jp_render::{render, Image, View};
+use jp_sim::Sim;
+
+/// The series every case records, before its own.
+pub const DEFAULT: &[(&str, &str)] = &[
+    ("ms_tick", "ms"),
+    ("us_particle", "us"),
+    ("work", "particle-substeps"),
+    ("substeps", ""),
+    ("pcg", ""),
+    ("grid_cells", ""),
+    ("guard", ""),
+    ("particles", ""),
+    ("mass_kg", "kg"),
+    ("speed_mean", "m/s"),
+    ("speed_max", "m/s"),
+    ("moving", ""),
+    ("flicker", ""),
+    ("drift_px_s", "px/s"),
+    ("bodies_awake", ""),
+];
+
+pub struct Judged {
+    pub expect: Expect,
+    pub value: f64,
+    pub pass: bool,
+}
+
+pub struct CaseRun {
+    pub case: Case,
+    pub t: Vec<f64>,
+    /// Name, unit, values per sample.
+    pub series: Vec<(String, &'static str, Vec<f64>)>,
+    pub look: Vec<Image>,
+    pub speed: Vec<Image>,
+    pub judged: Vec<Judged>,
+    pub hash: u64,
+    pub ms_tick: f64,
+    pub work: f64,
+}
+
+impl CaseRun {
+    pub fn pass(&self) -> bool {
+        self.judged.iter().all(|j| j.pass)
+    }
+    pub fn col(&self, name: &str) -> Option<&[f64]> {
+        self.series.iter().find(|s| s.0 == name).map(|s| s.2.as_slice())
+    }
+}
+
+/// Speed on a log scale, 0.1 mm/s to 1 m/s: dark blue at rest, through cyan and yellow, to red and white.
+fn ramp(v: f32) -> [u8; 3] {
+    let t = ((v.max(1e-5).log10() + 4.0) / 4.0).clamp(0.0, 1.0);
+    let stops: [[f32; 3]; 5] = [[10.0, 14.0, 60.0], [20.0, 140.0, 200.0], [230.0, 220.0, 60.0], [230.0, 60.0, 40.0], [255.0, 255.0, 255.0]];
+    let f = t * 4.0;
+    let i = (f.floor() as usize).min(3);
+    let u = f - i as f32;
+    let c = |j: usize| (stops[i][j] + (stops[i + 1][j] - stops[i][j]) * u) as u8;
+    [c(0), c(1), c(2)]
+}
+
+/// The look dimmed, with each particle's pixel coloured by its speed.
+fn speed_view(look: &Image, sim: &Sim, view: View) -> Image {
+    let mut img = Image { w: look.w, h: look.h, rgba: look.rgba.clone() };
+    for px in img.rgba.chunks_exact_mut(4) {
+        let g = ((u16::from(px[0]) + u16::from(px[1]) + u16::from(px[2])) / 3 / 4) as u8;
+        px[..3].copy_from_slice(&[g, g, g]);
+    }
+    let p = &sim.world.particles;
+    let s = sim.settings.pixel_size_m;
+    for k in 0..p.x_m.len() {
+        let x = (p.x_m[k] / s).floor() as i32 - view.x0;
+        let y = (p.y_m[k] / s).floor() as i32 - view.y0;
+        if x >= 0 && y >= 0 && (x as usize) < view.w && (y as usize) < view.h {
+            let i = ((view.h - 1 - y as usize) * view.w + x as usize) * 4;
+            img.rgba[i..i + 3].copy_from_slice(&ramp(p.vx_m_s[k].hypot(p.vy_m_s[k])));
+        }
+    }
+    img
+}
+
+fn reduce(e: &Expect, t: &[f64], v: &[f64], seconds: f64) -> f64 {
+    let (from, to) = (e.from.unwrap_or(0.0), e.to.unwrap_or(seconds));
+    let w: Vec<(f64, f64)> = t.iter().zip(v).filter(|(t, _)| **t >= from - 1e-9 && **t <= to + 1e-9).map(|(a, b)| (*a, *b)).collect();
+    // `last` is the last sample as it stands, NaN included: a measure that has lost its subject at the end fails.
+    // Elsewhere a NaN is a sample with nothing to measure (no heap before the pour, no body before its first tick).
+    if e.reduce == "last" {
+        return w.last().map_or(f64::NAN, |p| p.1);
+    }
+    let w: Vec<(f64, f64)> = w.into_iter().filter(|p| !p.1.is_nan()).collect();
+    if w.is_empty() {
+        return f64::NAN;
+    }
+    let vals = || w.iter().map(|p| p.1);
+    match e.reduce.as_str() {
+        "max" => vals().fold(f64::NEG_INFINITY, f64::max),
+        "min" => vals().fold(f64::INFINITY, f64::min),
+        "mean" => vals().sum::<f64>() / w.len() as f64,
+        "last" => w[w.len() - 1].1,
+        "first" => w[0].1,
+        "span" => vals().fold(f64::NEG_INFINITY, f64::max) - vals().fold(f64::INFINITY, f64::min),
+        "settle" => {
+            let below = e.below.unwrap_or(0.0);
+            // The first time from which every later sample in the window is at or below the threshold.
+            let mut at = f64::INFINITY;
+            for (t, v) in w.iter().rev() {
+                if *v <= below { at = *t } else { break }
+            }
+            at - from
+        }
+        _ => f64::NAN,
+    }
+}
+
+pub fn run(case: &Case) -> Result<CaseRun, String> {
+    let (table, settings) = case.data()?;
+    let commands = case.commands(&table, settings.tick_hz)?;
+    let hz = settings.tick_hz;
+    let mut sim = Sim::new(table, settings, 0x5eed);
+    let [w, h] = case.world;
+    let view = View { x0: 0, y0: 0, w: (w + 2 * WALL) as usize, h: (h + WALL + if case.lid { WALL } else { 0 }) as usize };
+    let ticks = (case.seconds * f64::from(hz)).round() as u64;
+    let every = ((f64::from(hz) / case.sample_hz).round() as u64).max(1);
+    let window = (case.sample_hz.round() as usize).max(1);
+    let filters: Vec<Filter> = case
+        .series
+        .iter()
+        .map(|sp| {
+            let material = match &sp.material {
+                Some(n) => Some(sim.table.id(n).ok_or(format!("{}: no material {n}", case.id))?.0),
+                None => None,
+            };
+            let region = sp.region.map(|r| [(r[0] + WALL) as f32, (r[1] + WALL) as f32, (r[2] + WALL) as f32, (r[3] + WALL) as f32]);
+            Ok(Filter { material, region, body: sp.body })
+        })
+        .collect::<Result<_, String>>()?;
+    let all = Filter { material: None, region: None, body: None };
+    let mut series: Vec<(String, &'static str, Vec<f64>)> = DEFAULT.iter().map(|(n, u)| (n.to_string(), *u, vec![])).collect();
+    series.extend(case.series.iter().map(|sp| (sp.name.clone(), measure::unit(&sp.measure), vec![])));
+    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0 };
+    let mut tr = Tracker::default();
+    // Per interval: wall time, particle-substeps, and the worst of the solver's counts.
+    let (mut ms, mut work, mut sub, mut pcg, mut cells, mut guard, mut n) = (0.0f64, 0.0f64, 0u32, 0u32, 0u32, 0u32, 0u32);
+    let (mut ms_all, mut work_all) = (0.0f64, 0.0f64);
+    for tick in 0..=ticks {
+        if tick > 0 {
+            let cmds: Vec<_> = commands.iter().filter(|c| c.tick == tick - 1).map(|c| c.command.clone()).collect();
+            let t0 = std::time::Instant::now();
+            let st = sim.advance(&cmds);
+            let dt = t0.elapsed().as_secs_f64() * 1e3;
+            let wk = f64::from(st.particles) * f64::from(st.matter.substeps);
+            (ms, work, n) = (ms + dt, work + wk, n + 1);
+            (ms_all, work_all) = (ms_all + dt, work_all + wk);
+            sub = sub.max(st.matter.substeps);
+            pcg = pcg.max(st.matter.pcg_iterations_max);
+            cells = cells.max(st.matter.grid_cells);
+            guard += u32::from(st.matter.hit_substep_guard);
+            tr.tick(&sim);
+        }
+        if tick % every != 0 {
+            continue;
+        }
+        out.t.push(sim.seconds());
+        let nn = f64::from(n.max(1));
+        let count = sim.world.particles.x_m.len().max(1) as f64;
+        let defaults = [ms / nn, ms / nn * 1e3 / count, work / nn, f64::from(sub), f64::from(pcg), f64::from(cells), f64::from(guard)];
+        for (i, v) in defaults.iter().enumerate() {
+            out.series[i].2.push(*v);
+        }
+        for (j, name) in ["count", "mass_kg", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "bodies_awake"].iter().enumerate() {
+            out.series[defaults.len() + j].2.push(measure::take(name, &sim, &all, &tr, window)?);
+        }
+        for (i, sp) in case.series.iter().enumerate() {
+            let mut v = measure::take(&sp.measure, &sim, &filters[i], &tr, window).map_err(|e| format!("{}: {e}", case.id))?;
+            if let Some(other) = &sp.minus {
+                let o = out.series.iter().find(|x| &x.0 == other).and_then(|x| x.2.last()).ok_or(format!("{}: minus {other}: no such earlier series", case.id))?;
+                v -= o;
+            }
+            out.series[DEFAULT.len() + i].2.push(v);
+        }
+        tr.sampled(&sim, window);
+        (ms, work, sub, pcg, cells, guard, n) = (0.0, 0.0, 0, 0, 0, 0, 0);
+        let look = render(&sim.snapshot(), &sim.table, view);
+        out.speed.push(speed_view(&look, &sim, view));
+        out.look.push(look);
+    }
+    out.hash = sim.hash();
+    out.ms_tick = ms_all / ticks.max(1) as f64;
+    out.work = work_all / ticks.max(1) as f64;
+    let mut expects = case.expect.clone();
+    // Every case: the substep guard is never hit (a blow-up, not a throttle).
+    expects.push(Expect {
+        series: "guard".into(),
+        reduce: "max".into(),
+        from: None,
+        to: None,
+        below: None,
+        range: [0.0, 0.0],
+        kind: "speed".into(),
+        basis: "the substep guard is a blow-up detector; hitting it means the step was cut short".into(),
+    });
+    for e in expects {
+        let v = out.col(&e.series).ok_or(format!("{}: expect on unknown series {}", case.id, e.series))?;
+        let value = reduce(&e, &out.t, v, case.seconds);
+        let pass = value.is_finite() && value >= e.range[0] && value <= e.range[1];
+        out.judged.push(Judged { expect: e, value, pass });
+    }
+    Ok(out)
+}

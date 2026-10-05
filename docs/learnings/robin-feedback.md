@@ -34,3 +34,8 @@ height as well as width. "The whole sand pile, all particles are still jittering
 particles that could be assumed to be mostly at rest? Can some particles be allocated more compute time than
 others?" Measured: a settled 1.5 cm heap creeps at 0.008 m/s mean (0.5 px/s), 0.019 max, 12 s in, still 13 substeps
 a tick. Answer: settle and mobilise (brief 4.4), chunk activity (4.3), substeps per region (ADR 0008).
+
+## Priority (2026-10-05)
+
+"priority is speed then appearance then physical accuracy". Cases carry a kind in that order (ADR 0018). A slightly
+creeping heap frozen still and cheap beats one that is accurate and jittering; the accuracy bands stay and show WRONG.

@@ -1,0 +1,80 @@
+# Cost: what the sandbox does in use, at the 1.5 cm pixel. Timings are wall clock: run this category with --jobs 1
+# when the numbers matter. work is particle-substeps a tick and does not depend on the machine.
+# Budget, brief 10: about 20,000 moving particles within 10 ms on the web, so 0.5 us a particle a tick.
+
+[[case]]
+id = "cost/water-pour"
+category = "cost"
+title = "water poured into a tank"
+about = "A tap running into a tank: the commonest thing in the sandbox."
+world = [160, 80]
+seconds = 5
+[[case.do]]
+pour = "water"
+spout = [20, 76, 16]
+rows_per_s = 60
+for_s = 4
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 2
+range = [0, 0.5]
+kind = "speed"
+basis = "brief 10: 20,000 particles within 10 ms on the web"
+
+[[case]]
+id = "cost/sand-pour"
+category = "cost"
+title = "sand poured into a tank"
+about = "As the water pour, in sand: the grains' elastic substeps decide its cost."
+world = [160, 80]
+seconds = 5
+[[case.do]]
+pour = "sand"
+spout = [70, 76, 16]
+rows_per_s = 60
+for_s = 4
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 2
+range = [0, 0.5]
+kind = "speed"
+basis = "brief 10: 20,000 particles within 10 ms on the web"
+
+[[case]]
+id = "cost/mixed-pour"
+category = "cost"
+title = "water, sand and gravel poured side by side"
+about = "What Robin did when it got slow: a bit of water, sand and gravel."
+world = [200, 90]
+seconds = 6
+[[case.do]]
+pour = "water"
+spout = [20, 86, 12]
+rows_per_s = 60
+for_s = 4
+[[case.do]]
+pour = "sand"
+spout = [90, 86, 12]
+rows_per_s = 60
+for_s = 4
+[[case.do]]
+pour = "gravel"
+spout = [160, 86, 12]
+rows_per_s = 60
+for_s = 4
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 2
+range = [0, 0.5]
+kind = "speed"
+basis = "brief 10: 20,000 particles within 10 ms on the web"
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 5.5
+range = [0, 0.1]
+kind = "speed"
+basis = "a second and a half after the pours stop, most of it is at rest and should cost little"

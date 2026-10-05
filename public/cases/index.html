@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cases - jelly physics v4</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{background:#121316;color:#c9cbd0;font:12px/1.45 ui-monospace,Menlo,monospace;margin:20px}
+header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:14px;font-weight:600;color:#e6e7ea;margin:0}
+h2{font-size:13px;font-weight:600;color:#e6e7ea;margin:0 0 4px}
+h3{font-size:12px;font-weight:600;color:#8b8e96;margin:14px 0 4px;text-transform:lowercase}
+button,select{background:#1b1d21;color:#c9cbd0;border:1px solid #33363c;border-radius:0;font:inherit;padding:3px 10px;cursor:pointer}
+select:hover{border-color:#5a5e66}
+button{box-shadow:2px 2px 0 #000;transition:transform 60ms,box-shadow 60ms,color 60ms,border-color 60ms}
+button:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 #000;color:#fff;border-color:#c9cbd0}
+button:active{transform:translate(1px,1px);box-shadow:inset 1px 1px 0 #000}
+button.hit{animation:hit 110ms steps(1) 3}
+@keyframes hit{0%{background:#e6e7ea;color:#121316;border-color:#fff}50%{background:#1b1d21;color:#fff;border-color:#c9cbd0}}
+a{color:#9fb6c8}
+label{color:#8b8e96;cursor:pointer}
+#case{max-width:46ch}
+.dim{color:#6c6f77}
+.pass{color:#7fbf7f}.wrong{color:#e0705a}
+.verdict{font-weight:600;padding:0 6px;border:1px solid currentColor;margin-right:8px}
+#about{max-width:110ch;margin:4px 0 10px}
+#films{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+#films canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
+.cap{color:#8b8e96;margin-bottom:3px}
+#scrub{display:flex;gap:10px;align-items:center;margin:6px 0}
+#scrub input{width:360px}
+#ramp{display:inline-block;width:160px;height:8px;vertical-align:middle;margin:0 6px}
+table{border-collapse:collapse}
+td,th{padding:2px 10px 2px 0;text-align:left;vertical-align:top;font-weight:normal}
+th{color:#6c6f77}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.wrong td{color:#e0a090}
+#charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px 14px}
+.chart canvas{display:block;width:100%;height:96px;border:1px solid #2a2c31;cursor:crosshair}
+.chart .cap span:last-child{float:right;color:#c9cbd0}
+.chart.judged .cap{color:#c9cbd0}
+</style>
+<header>
+  <h1>cases</h1>
+  <button id="prev" title="left arrow">prev</button>
+  <select id="case"></select>
+  <button id="next" title="right arrow">next</button>
+  <label><input type="checkbox" id="onlywrong"> only WRONG</label>
+  <span id="counts" class="dim"></span>
+  <a href="../">sandbox</a>
+  <a href="../report/">report</a>
+</header>
+<div><span id="verdict" class="verdict"></span><h2 id="title" style="display:inline"></h2></div>
+<div id="about" class="dim"></div>
+<div id="films"></div>
+<div id="scrub">
+  <button id="play" title="space">play</button>
+  <input type="range" id="frame" min="0" value="0">
+  <span id="time"></span>
+  <span class="dim">speed 0.1 mm/s<canvas id="ramp" width="160" height="1"></canvas>1 m/s</span>
+</div>
+<h3>expectations</h3>
+<table id="expect"></table>
+<h3>series</h3>
+<div id="charts"></div>
+<h3>parameters</h3>
+<table id="params"></table>
+<h3>history</h3>
+<table id="history"></table>
+<p class="dim">jp cases [filter] writes these; tests/history/cases.jsonl keeps every run. Left and right step through cases, space plays.</p>
+<script>
+addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  b.classList.remove('hit');
+  void b.offsetWidth;
+  b.classList.add('hit');
+});
+addEventListener('animationend', (e) => e.target.classList.remove('hit'));
+</script>
+<script type="module" src="cases.js"></script>

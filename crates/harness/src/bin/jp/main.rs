@@ -9,6 +9,7 @@ use jp_harness::{media, scenes::{self, SceneId}};
 use std::path::PathBuf;
 
 mod body_bench;
+mod cases;
 mod gpu_bench;
 mod sandbox_bench;
 mod live;
@@ -30,12 +31,13 @@ fn main() -> ExitCode {
         Some("frame") => frame(&args[2..]),
         Some("film") => film(&args[2..]),
         Some("series") => series(&args[2..], gpu),
+        Some("cases") => cases::run(&args[2..]),
         Some("bench") if args.get(2).map(String::as_str) == Some("bodies") => body_bench::run(&args[3..]),
         Some("bench") if args.get(2).map(String::as_str) == Some("sandbox") => sandbox_bench::run(&args[3..]),
         Some("bench") if gpu => gpu_bench::run(&args[2..]),
         Some("bench") => bench(&args[2..]),
         Some("live") => live::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | film | series | bench | live, --gpu for series and bench".into()),
+        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live, --gpu for series and bench".into()),
     };
     match result {
         Ok(code) => code,

@@ -47,6 +47,20 @@ grid's bounding box, about 500 ns a particle a substep. Next for speed, before m
 region, extrapolation near matter only (ADR 0008). Take notes and commit at
 each verified step (Robin, 2026-10-05).
 
+Cases (ADR 0018; Robin: "build a powerful test harness ... let me view these in an interface"; priority speed, then
+look, then accuracy): `jp cases`, `data/cases/*.toml`, page at `/cases/`. 28 cases, 8 PASS, 20 WRONG on the first
+runs. What they say:
+- Rest costs as much as motion: settled heaps 3 to 5 us a particle a tick against 0.05 wanted; pours 0.8 (water) to
+  4 (sand) against the 0.5 budget. Settle/mobilise (brief 4.4) is the fix for both cost and look.
+- Heap jitter follows the density correction (ADR 0012): flicker 0.088 at 0.3, 0.015 at 0; elastic_cfl and Young's
+  modulus do not move it. A flat bed is still at either.
+- A filled sand column 16 x 32 px barely spreads (front 22.6 px, Lube says about 64). Sand pours fine, so the fault
+  is in sand that starts as a block.
+- A rock box slid at 5 m/s stops 4.4 % short in a fresh world; `tests/rigid.rs` passes the same at 3 % in the sandbox.
+- Small poured heaps read 27 to 47 deg depending on size: the repose measure is unreliable under about 15 px of heap.
+Next: density correction only where cells are overfull and moving, then settle/mobilise, judged by `rest/*` and
+`cost/*`.
+
 ## Direction from Robin (2026-10-05, after the films)
 
 The approach is sound; water and the dam break read as real, sand reads as water (known). Smoothness is the next big

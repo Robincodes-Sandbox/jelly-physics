@@ -1,0 +1,79 @@
+# Grains: friction decides the shape. Measured values from memory where marked, to be checked against sources
+# before they are trusted as bands.
+
+[[case]]
+id = "granular/column-collapse"
+category = "granular"
+title = "a sand column collapses against a wall"
+about = "Lube et al. 2005, quasi-2D collapse of a granular column of aspect a = h/w released against a wall: runout (L - w)/w is about 1.2 a below a = 1.7 and 1.9 a^(2/3) above (from memory, to check). Here a = 2: 3.0."
+world = [120, 50]
+seconds = 3
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 16, 32]
+[[case.series]]
+name = "runout"
+measure = "front_px"
+material = "sand"
+[[case.expect]]
+series = "runout"
+reduce = "last"
+range = [56, 80]
+kind = "law"
+basis = "runout 3.0 w (Lube 2005, a = 2) is front 64 px; a quarter either way: 52 to 80, but not less than the 56 a 30 deg slope gives"
+
+[[case]]
+id = "granular/sand-repose"
+category = "granular"
+title = "sand poured to a heap holds its angle"
+about = "Dry sand's angle of repose is 30 to 35 degrees."
+world = [140, 60]
+seconds = 7
+[[case.do]]
+pour = "sand"
+spout = [66, 56, 8]
+rows_per_s = 30
+for_s = 5
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "sand"
+[[case.series]]
+name = "aspect"
+measure = "heap_aspect"
+material = "sand"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [30, 36]
+kind = "law"
+basis = "dry sand 30 to 35 deg, half a degree of reading"
+[[case.expect]]
+series = "aspect"
+reduce = "last"
+range = [0, 0.78]
+kind = "look"
+basis = "no spire: a cone of 38 deg has aspect tan 38 = 0.78"
+
+[[case]]
+id = "granular/gravel-repose"
+category = "granular"
+title = "gravel poured to a heap holds its angle"
+about = "Angular gravel stands steeper than sand, 35 to 40 degrees (typical, from memory)."
+world = [140, 60]
+seconds = 7
+[[case.do]]
+pour = "gravel"
+spout = [66, 56, 8]
+rows_per_s = 30
+for_s = 5
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "gravel"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [33, 42]
+kind = "law"
+basis = "gravel 35 to 40 deg, two degrees of reading"
