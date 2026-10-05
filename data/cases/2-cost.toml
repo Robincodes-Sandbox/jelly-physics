@@ -78,3 +78,26 @@ from = 5.5
 range = [0, 0.1]
 kind = "speed"
 basis = "a second and a half after the pours stop, most of it is at rest and should cost little"
+
+[[case]]
+id = "cost/water-pour-one-grain"
+category = "cost"
+title = "the water pour with four grains of sand in the corner"
+about = "As cost/water-pour, plus a 2 x 2 px patch of sand far from the water. The substep is one for the whole world, so the grains set it for the water too."
+world = [160, 80]
+seconds = 5
+[[case.do]]
+pour = "water"
+spout = [20, 76, 16]
+rows_per_s = 60
+for_s = 4
+[[case.do]]
+fill = "sand"
+rect = [156, 0, 158, 2]
+[[case.expect]]
+series = "us_particle"
+reduce = "mean"
+from = 2
+range = [0, 0.5]
+kind = "speed"
+basis = "brief 10: 20,000 particles within 10 ms on the web"

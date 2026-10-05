@@ -95,3 +95,5 @@
 {"commit":"4591278-dirty","id":"diag/heap-density-correction/matter.density_correction=0.3","pass":false,"ms_tick":2.593623,"work":7354.285714,"hash":"f6a24235ce441fe8","values":{"flicker max 6..":0.087963,"guard max":0}}
 {"commit":"4591278-dirty","id":"diag/bed-density-correction/matter.density_correction=0.0","pass":true,"ms_tick":3.103405,"work":12480,"hash":"73f2eb65924f2183","values":{"flicker max 3..":0,"guard max":0}}
 {"commit":"4591278-dirty","id":"diag/bed-density-correction/matter.density_correction=0.3","pass":true,"ms_tick":2.96485,"work":12480,"hash":"73f2eb65924f2183","values":{"flicker max 3..":0,"guard max":0}}
+{"commit":"c049372-dirty","id":"cost/water-pour","pass":false,"ms_tick":1.346739,"work":6704,"hash":"f4b26cdde59cb669","values":{"us_particle mean 2..":0.538095,"guard max":0}}
+{"commit":"c049372-dirty","id":"cost/water-pour-one-grain","pass":false,"ms_tick":6.58671,"work":30087.2,"hash":"9e4619fb71e41ef9","values":{"us_particle mean 2..":2.606983,"guard max":0}}
