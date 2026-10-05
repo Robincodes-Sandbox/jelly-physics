@@ -57,14 +57,14 @@ fn frame(a: &[String]) -> Result<ExitCode, String> {
 }
 
 /// The dam break at 0.1 m with every length multiplied by the first argument; the second is the tick count.
-pub(crate) fn bench_scene(a: &[String]) -> Result<(f32, u64, jp_sim::Sim, scenes::Scene), String> {
+pub(crate) fn bench_scene(a: &[String], pixel_size_m: f32) -> Result<(f32, u64, jp_sim::Sim, scenes::Scene), String> {
     let get = |i: usize| a.get(i).ok_or("missing argument".to_string());
     let k: f32 = get(0)?.parse().map_err(|e| format!("{e}"))?;
     let ticks: u64 = get(1)?.parse().map_err(|e| format!("{e}"))?;
     let sz = |x: i32| (x as f32 * k).round() as i32;
     let d = scenes::DAM;
     let g = scenes::DamGeometry { column_w: sz(d.column_w), column_h: sz(d.column_h), tank_w: sz(d.tank_w), tank_h: sz(d.tank_h) };
-    let (sim, _) = run::new_sim(SceneId::DamBreak, 0.1)?;
+    let (sim, _) = run::new_sim(SceneId::DamBreak, pixel_size_m)?;
     let sc = scenes::dam(&sim.table, g);
     Ok((k, ticks, sim, sc))
 }
@@ -72,7 +72,7 @@ pub(crate) fn bench_scene(a: &[String]) -> Result<(f32, u64, jp_sim::Sim, scenes
 /// `jp bench <geometry scale> <ticks> [last frame.png]`: the dam break at 0.1 m with every length multiplied, timed. Scale 2.33 is
 /// about 50,000 particles, 5 about 230,000 (brief M1).
 fn bench(a: &[String]) -> Result<ExitCode, String> {
-    let (k, ticks, mut sim, sc) = bench_scene(a)?;
+    let (k, ticks, mut sim, sc) = bench_scene(a, 0.1)?;
     let (mut iters, mut substeps) = (0u64, 0u64);
     let start = std::time::Instant::now();
     for t in 0..ticks {

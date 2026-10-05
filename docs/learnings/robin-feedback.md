@@ -1,0 +1,16 @@
+
+## 2026-10-05, first live window (`jp live`, commit 3599374)
+
+- "when I click to add particles they're like 100px wide bars that drop down though. overall super slow."
+  Measured: at 0.1 m pixels the tank is 38 m tall, so it reads as slow motion; at a human-scale 6 mm pixel the
+  solve needs 13 substeps a frame at cfl 1 (about 17 fps). The solve is 427 small dispatches a substep; particles
+  are under 5% of the time.
+- "app keeps jumping up in front of windows, please stop it stealing context!" Never open windows on Robin's
+  screen for checks; checks run headless.
+- "it just doesn't look like realistic fluid at all. start again."
+- "I'm not even sure what you're building here, it's deviating massively from original idea. fluid should act as
+  fluid sure but should be pixel based still." And: "rocks, wood etc they tumble and fall as objects, but can
+  splinter, break, in doing so they return to pixel/particle form." "think in terms of material properties too."
+  "they flow and move very realistically, but can run simulation using larger pixels for speed."
+  Lesson: the GPU tank chased particle counts and a smooth-surface render; the game is visible pixels whose
+  behaviour comes from material properties, with objects that break back into pixels. Big pixels are allowed.

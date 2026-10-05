@@ -1,4 +1,5 @@
-//! `jp live [geometry scale]`: the scaled dam break in a window on the GPU solver, drawn from the particle buffer.
+//! `jp live [geometry scale] [--px <pixel size, m>]`: the scaled dam break in a window on the GPU solver, drawn from
+//! the particle buffer.
 //! Drag to pour water; right-drag or shift-drag to push it; space pauses, R resets, Esc quits.
 //!
 //! `--check <dir>` drives the pointer from a script instead (a pour sweeping across, then a push through the
@@ -18,11 +19,16 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
 
+/// A world pixel of 6 mm: at scale 4 the tank is about 2.3 m tall, so a fall across the screen takes the 0.7 s a
+/// hand expects. At the 0.1 m of the films it is 38 m and everything reads as slow motion.
+const DEFAULT_PIXEL_M: f32 = 0.006;
+
 /// Room for poured particles beyond the scene's own.
 const POUR_CAPACITY: u32 = 2_000_000;
 
 struct App {
     scale: String,
+    px: f32,
     window: Option<Arc<Window>>,
     live: Option<Live>,
     input: Input,
@@ -57,9 +63,13 @@ fn script(t: u32, w: f32, h: f32) -> Input {
 
 impl App {
     fn open(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
-        let attrs = Window::default_attributes().with_title("jp live").with_inner_size(LogicalSize::new(1440.0, 640.0));
+        // A scripted check opens behind whatever is in front and never takes focus.
+        let attrs = Window::default_attributes()
+            .with_title("jp live")
+            .with_inner_size(LogicalSize::new(1440.0, 640.0))
+            .with_active(self.check.is_none());
         let window = Arc::new(el.create_window(attrs).map_err(|e| format!("{e}"))?);
-        let (_, _, mut sim, sc) = crate::bench_scene(&[self.scale.clone(), "1".into()])?;
+        let (_, _, mut sim, sc) = crate::bench_scene(&[self.scale.clone(), "1".into()], self.px)?;
         sim.advance_with(&run::commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
         let size = window.inner_size();
         let live = Live::new(window.clone(), size.width, size.height, &sim.world, &sim.table, &sim.settings, POUR_CAPACITY)?;
@@ -114,8 +124,9 @@ impl ApplicationHandler for App {
                 self.frames += 1;
                 if let Some(dir) = self.check.clone() {
                     if self.tick % 60 == 0 {
-                        let ms = 1000.0 * self.started.elapsed().as_secs_f64() / f64::from(self.tick);
-                        println!("t {:.0} s particles {} substeps {} max speed {:.2} m/s mean frame {ms:.1} ms", f64::from(self.tick) / 60.0, live.matter.particles(), live.substeps, live.vmax);
+                        let ms = 1000.0 * self.started.elapsed().as_secs_f64() / 60.0;
+                        self.started = Instant::now();
+                        println!("t {:.0} s particles {} substeps {} max speed {:.2} m/s frame over the last second {ms:.1} ms", f64::from(self.tick) / 60.0, live.matter.particles(), live.substeps, live.vmax);
                     }
                     if STILLS.contains(&self.tick) {
                         let r = live.capture().and_then(|(w, h, rgba)| {
@@ -150,10 +161,21 @@ impl ApplicationHandler for App {
 
 pub fn run(a: &[String]) -> Result<ExitCode, String> {
     let check = a.iter().position(|x| x == "--check").map(|i| a.get(i + 1).map(PathBuf::from).ok_or("--check needs a directory")).transpose()?;
+    let px = match a.iter().position(|x| x == "--px") {
+        Some(i) => a.get(i + 1).ok_or("--px needs a size in metres")?.parse().map_err(|e| format!("--px: {e}"))?,
+        None => DEFAULT_PIXEL_M,
+    };
     let scale = a.first().filter(|x| !x.starts_with("--")).cloned().unwrap_or_else(|| "4".into());
-    let el = EventLoop::new().map_err(|e| format!("{e}"))?;
+    let mut builder = EventLoop::builder();
+    #[cfg(target_os = "macos")]
+    if check.is_some() {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        builder.with_activation_policy(ActivationPolicy::Accessory).with_activate_ignoring_other_apps(false);
+    }
+    let el = builder.build().map_err(|e| format!("{e}"))?;
     let mut app = App {
         scale,
+        px,
         window: None,
         live: None,
         input: Input::default(),

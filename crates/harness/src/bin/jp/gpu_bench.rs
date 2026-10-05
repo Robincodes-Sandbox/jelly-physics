@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 pub fn run(a: &[String]) -> Result<ExitCode, String> {
-    let (k, ticks, mut sim, sc) = crate::bench_scene(a)?;
+    let (k, ticks, mut sim, sc) = crate::bench_scene(a, 0.1)?;
     let mut gpu: Option<GpuMatter> = None;
     let film: Option<(PathBuf, u64)> = match (a.get(2), a.get(3)) {
         (Some(out), Some(every)) => Some((PathBuf::from(out), every.parse().map_err(|e| format!("{e}"))?)),

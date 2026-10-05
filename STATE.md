@@ -1,17 +1,21 @@
 # State
 
-## Now
+## Now: restart of the fluid, back to the original idea (Robin, 2026-10-05 evening)
 
-2026-10-05. M0 foundation and the scale spike are built and pushed.
+Robin on the first live window (3599374): it does not look like fluid, it has drifted from the idea, start the fluid
+again. What he wants, in his words, is in `docs/learnings/robin-feedback.md`: pixel based, realistic flow, larger
+pixels for speed, material properties decide behaviour, rocks and wood tumble as objects and break back into pixels.
+Nothing new is built until Robin agrees the plan below. The GPU live window (`jp live`) is parked; it steals focus,
+so never run it for checks.
 
-- Workspace of eight layer crates (ADR 0002), TOML data (0003), determinism (0004), scale spike (0005).
-- Matter solver (APIC, MAC, PCG projection, candidate-A grains), sim with commands, CPU renderer, harness `jp`
-  (commands in CLAUDE.md), viewer at `public/` running three pixel sizes live, report at `public/report/`.
-- Native and wasm hashes agree on both scenes at all sizes.
-- Verdict: WRONG. Dam break passes mass, front speed and back-wall collapse; gate depth 0.56 H (band at most 0.50)
-  and end roughness are WRONG. Sand pour now uses candidate B (elastoplastic grains, ADR 0009): it heaps and nearly
-  holds, but repose is 12 to 21 deg (band 30 to 36), packing 1.2 to 1.4 per pixel (band 0.9 to 1.05), and it creeps
-  above 0.05 m.
+Proposed plan, waiting on Robin:
+1. Pixel look: every world pixel crisp, a few screen pixels each; liquid drawn per pixel, splashes as single pixels.
+   Amends brief 7 (liquids as a smooth surface) by ADR.
+2. Hand-sized world: pixel 1 to 2 cm, about 320 by 180, so a fall across the screen takes the 0.6 s the eye expects.
+3. Fluid: keep the pressure projection (what levels a pool and sloshes a tank), redo what sits on top (transfer
+   that keeps splash energy, the density correction, the scale). Filmstrip against the current one before anything
+   is built on it; if it still reads wrong, replace the method.
+4. Then the rigid spike: objects of pixels with material strength, breaking into smaller objects and pixels.
 
 ## Direction from Robin (2026-10-05, after the films)
 

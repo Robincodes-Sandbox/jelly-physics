@@ -50,7 +50,7 @@ const BRUSH_WEIGHT: f32 = 0.35;
 /// The field is at least this many pixels a cell: one pixel shows the particle lattice as moire.
 const MIN_FIELD_CELL_PX: u32 = 2;
 /// The pour is a nozzle this fraction of the box wide, emitting downward at this fraction of `vref`.
-const NOZZLE_WIDTH: f32 = 0.03;
+const NOZZLE_WIDTH: f32 = 0.008;
 const NOZZLE_SPEED: f32 = 0.25;
 
 pub struct Live {
