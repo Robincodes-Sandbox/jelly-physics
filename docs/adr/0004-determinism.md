@@ -7,7 +7,7 @@
 - Every loop runs in a fixed order: chunks in a `BTreeMap` by key, particles by index, grid cells row-major. No
   `HashMap` iteration in the simulation.
 - Random numbers are a hash of (seed, tick, entity id, purpose) (`jp-base::rng`), never a stream.
-- The state hash (`jp-base::hash`, FNV-1a 64 over the raw bits) covers every particle field and every chunk field;
+- The state hash (`jp-base::hash`, one multiply-xorshift round per 64-bit word of raw bits (FNV-1a per byte until 2026-10-05: a quarter of a harness tick)) covers every particle field and every chunk field;
   the harness records it every tick.
 - `PHYSICS_VERSION` in `jp-sim` is bumped with any behaviour change and stamped on reports and replays.
 - M0 is single-threaded. Threads come with fixed tiles in the liquid spike, with a 1-against-N hash test.

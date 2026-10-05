@@ -142,28 +142,27 @@ fn gradient(mac: &mut Mac, dt: f32, urho: &[f32], vrho: &[f32], u: &mut [f32], v
     }
 }
 
-fn dot(a: &[f32], b: &[f32]) -> f64 {
+fn dot(idx: &[u32], a: &[f32], b: &[f32]) -> f64 {
     let mut s = 0.0f64;
-    for k in 0..a.len() {
-        s += f64::from(a[k]) * f64::from(b[k]);
+    for &c in idx {
+        s += f64::from(a[c as usize]) * f64::from(b[c as usize]);
     }
     s
 }
 
-fn max_abs(a: &[f32]) -> f32 {
-    a.iter().fold(0.0f32, |m, x| m.max(x.abs()))
+fn max_abs(idx: &[u32], a: &[f32]) -> f32 {
+    idx.iter().fold(0.0f32, |m, &c| m.max(a[c as usize].abs()))
 }
 
-/// Solves A p = rhs over MATTER cells; p is left in `mac.p`. Every reduction runs in index order.
+/// Solves A p = rhs over MATTER cells; p is left in `mac.p`. Only matter cells are visited, in index order; every
+/// other cell of every vector stays zero, which is what the neighbour terms rely on.
 fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &MatterSettings) -> (u32, f32) {
     let (nx, n) = (mac.nx, mac.nx * mac.ny);
-    let fluid: Vec<bool> = mac.cell.iter().map(|&c| c == MATTER).collect();
+    let idx: Vec<u32> = (0..n as u32).filter(|&c| mac.cell[c as usize] == MATTER).collect();
     // MIC(0) with tau 0.97 and safety 0.25.
     let mut precon = vec![0.0f32; n];
-    for c in 0..n {
-        if !fluid[c] {
-            continue;
-        }
+    for &c in &idx {
+        let c = c as usize;
         let (mut e, d) = (diag[c], diag[c]);
         if c % nx > 0 {
             let l = c - 1;
@@ -179,11 +178,8 @@ fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &Mat
         precon[c] = if e > 0.0 { 1.0 / sqrt(e) } else { 0.0 };
     }
     let apply_precon = |r: &[f32], z: &mut [f32], q: &mut [f32]| {
-        for c in 0..n {
-            if !fluid[c] {
-                q[c] = 0.0;
-                continue;
-            }
+        for &c in &idx {
+            let c = c as usize;
             let mut t = r[c];
             if c % nx > 0 {
                 t -= ax[c - 1] * precon[c - 1] * q[c - 1];
@@ -193,11 +189,8 @@ fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &Mat
             }
             q[c] = t * precon[c];
         }
-        for c in (0..n).rev() {
-            if !fluid[c] {
-                z[c] = 0.0;
-                continue;
-            }
+        for &c in idx.iter().rev() {
+            let c = c as usize;
             let mut t = q[c];
             if c % nx + 1 < nx {
                 t -= ax[c] * precon[c] * z[c + 1];
@@ -209,11 +202,8 @@ fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &Mat
         }
     };
     let apply_a = |x: &[f32], out: &mut [f32]| {
-        for c in 0..n {
-            if !fluid[c] {
-                out[c] = 0.0;
-                continue;
-            }
+        for &c in &idx {
+            let c = c as usize;
             let mut t = diag[c] * x[c];
             if c % nx > 0 {
                 t += ax[c - 1] * x[c - 1];
@@ -232,35 +222,40 @@ fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &Mat
     };
     let p = &mut mac.p;
     p.iter_mut().for_each(|x| *x = 0.0);
-    let mut r = rhs.to_vec();
-    let r0 = max_abs(&r);
+    let mut r = vec![0.0f32; n];
+    for &c in &idx {
+        r[c as usize] = rhs[c as usize];
+    }
+    let r0 = max_abs(&idx, &r);
     if r0 == 0.0 {
         return (0, 0.0);
     }
     let (mut z, mut q, mut sv) = (vec![0.0f32; n], vec![0.0f32; n], vec![0.0f32; n]);
     apply_precon(&r, &mut z, &mut q);
     let mut search = z.clone();
-    let mut sigma = dot(&z, &r);
+    let mut sigma = dot(&idx, &z, &r);
     let mut resid = 1.0f32;
     for it in 0..s.pcg_max_iterations {
         apply_a(&search, &mut sv);
-        let denom = dot(&sv, &search);
+        let denom = dot(&idx, &sv, &search);
         if denom == 0.0 {
             return (it, resid);
         }
         let alpha = (sigma / denom) as f32;
-        for c in 0..n {
+        for &c in &idx {
+            let c = c as usize;
             p[c] += alpha * search[c];
             r[c] -= alpha * sv[c];
         }
-        resid = max_abs(&r) / r0;
+        resid = max_abs(&idx, &r) / r0;
         if resid <= s.pcg_tolerance {
             return (it + 1, resid);
         }
         apply_precon(&r, &mut z, &mut q);
-        let sigma_new = dot(&z, &r);
+        let sigma_new = dot(&idx, &z, &r);
         let beta = (sigma_new / sigma) as f32;
-        for c in 0..n {
+        for &c in &idx {
+            let c = c as usize;
             search[c] = z[c] + beta * search[c];
         }
         sigma = sigma_new;
