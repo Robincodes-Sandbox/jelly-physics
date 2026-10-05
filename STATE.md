@@ -43,8 +43,14 @@ Spike live (`crates/gpu`, `jp bench --gpu`, `jp series ... --gpu`): liquid of on
 on it gets the CPU's verdicts band for band. 2.07M particles run at 178 ms a substep on the M5; the particle work is
 13 ms, the solves the rest. Solves now run over active tiles with warm start at 6/3 iterations: 68 ms a substep
 (ADR 0011, spike results). Film: `public/report/gpu/dam-2m.mp4` (`jp bench --gpu 15 600 <out.mp4> 4`).
-In flight: fused passes, packed cell kind, then the 5060 Ti. Then the 5060 Ti, grains on the GPU, WebGPU
-viewer, native window. Sandbox page waits.
+Two-sided density correction (ADR 0012) closed the interior voids; strata layer order regressed (WRONG, cause open).
+
+Native window live (ADR 0013, commit 3599374): `jp live [scale]` runs the dam break on the GPU with pour and push,
+drawn from the particle buffer; 147k particles at 14 ms a frame. Robin asked whether it embeds in a web page: yes,
+that is next. Next, in order: the WebGPU build of `Live` into a canvas on the project page (web-sys and
+wasm-bindgen need an ADR; async device init; browser buffer limits), an energy band on a pushed scene (splash
+reaches 90 m/s against vref 27), a human-scale box for live, mixed materials on the GPU. Then fused passes and the
+5060 Ti. Sandbox page waits.
 
 ## Next
 
