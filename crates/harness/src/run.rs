@@ -62,7 +62,7 @@ pub fn new_sim(scene: SceneId, pixel_size_m: f32) -> Result<(Sim, scenes::Scene)
     let table = Table::builtin().map_err(|e| e.0)?;
     let mut settings = Settings::builtin().map_err(|e| e.0)?;
     settings.pixel_size_m = pixel_size_m;
-    let sc = scenes::build(scene, &table, settings.tick_hz);
+    let sc = scenes::build(scene, &table, &settings);
     Ok((Sim::new(table, settings, 0x5eed), sc))
 }
 
@@ -203,7 +203,7 @@ fn sample(scene: SceneId, snap: &jp_sim::Snapshot, sim: &Sim) -> (Vec<&'static s
             row.extend(layers.iter().map(|l| f64::from(l.1)));
             row.push(f64::from(m::layer_inversions(&layers)));
         }
-        SceneId::Sandbox => {}
+        SceneId::Sandbox | SceneId::Topple => {}
     }
     (names, row)
 }
@@ -309,7 +309,7 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             bands.push(judge("mean speed, last second over the second after the drop", Kind::Realism, last / after, 0.0, 0.5,
                 "ratio", "nothing feeds the motion: the splash decays (a 30 m tank sloshes for longer than the run)", "mean_speed"));
         }
-        SceneId::Sandbox => {}
+        SceneId::Sandbox | SceneId::Topple => {}
     }
     bands
 }

@@ -10,6 +10,19 @@ pub struct SnapChunk {
     pub seed: Vec<u8>,
 }
 
+/// A body as drawn: its mask, and the frame's origin in pixels and rotation.
+#[derive(Clone, Debug, Default)]
+pub struct SnapBody {
+    pub x_px: f32,
+    pub y_px: f32,
+    pub cos: f32,
+    pub sin: f32,
+    pub w: i32,
+    pub h: i32,
+    pub material: Vec<u16>,
+    pub seed: Vec<u8>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
     pub tick: u64,
@@ -24,6 +37,7 @@ pub struct Snapshot {
     pub vy_m_s: Vec<f32>,
     pub material: Vec<u16>,
     pub seed: Vec<u8>,
+    pub bodies: Vec<SnapBody>,
 }
 
 impl Snapshot {
@@ -46,6 +60,20 @@ impl Snapshot {
             vy_m_s: p.vy_m_s.clone(),
             material: p.material.clone(),
             seed: p.seed.clone(),
+            bodies: sim
+                .bodies
+                .iter()
+                .map(|(b, q)| SnapBody {
+                    x_px: q.x_m / s,
+                    y_px: q.y_m / s,
+                    cos: q.cos,
+                    sin: q.sin,
+                    w: b.mask.w,
+                    h: b.mask.h,
+                    material: b.mask.material.clone(),
+                    seed: b.mask.seed.clone(),
+                })
+                .collect(),
         }
     }
 

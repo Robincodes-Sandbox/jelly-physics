@@ -1,9 +1,9 @@
 //! Scenes are command lists, built with the same commands the viewer's tools send. Geometry is in pixels, so the
 //! scale spike runs the same picture at different pixel sizes.
 
-use jp_materials::{MaterialId, Table};
+use jp_materials::{MaterialId, Settings, Table};
 use jp_render::View;
-use jp_sim::{Command, PixelRect, Stamped};
+use jp_sim::{Command, Launch, PixelRect, Stamped};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SceneId {
@@ -12,19 +12,24 @@ pub enum SceneId {
     Strata,
     /// An empty walled tank for the viewer's tools; not judged.
     Sandbox,
+    /// Bodies in the sandbox tank: a tall block tipped, a stack pushed over, planks and stones down a step. The rigid
+    /// spike's film (ADR 0017); judged by `tests/rigid.rs`.
+    Topple,
 }
 
 impl SceneId {
     /// The judged scenes: the report runs these.
     pub const ALL: [SceneId; 3] = [SceneId::DamBreak, SceneId::SandPour, SceneId::Strata];
     /// Every scene, by the index the command line and the viewer use.
-    pub const INDEXED: [SceneId; 4] = [SceneId::DamBreak, SceneId::SandPour, SceneId::Strata, SceneId::Sandbox];
+    pub const INDEXED: [SceneId; 5] =
+        [SceneId::DamBreak, SceneId::SandPour, SceneId::Strata, SceneId::Sandbox, SceneId::Topple];
     pub fn name(self) -> &'static str {
         match self {
             SceneId::DamBreak => "dam-break",
             SceneId::SandPour => "sand-pour",
             SceneId::Strata => "strata",
             SceneId::Sandbox => "sandbox",
+            SceneId::Topple => "topple",
         }
     }
     pub fn from_index(i: u32) -> Option<SceneId> {
@@ -94,21 +99,26 @@ fn mat(table: &Table, name: &str) -> MaterialId {
     table.id(name).unwrap_or(MaterialId::EMPTY)
 }
 
-pub fn build(id: SceneId, table: &Table, tick_hz: u32) -> Scene {
+pub fn build(id: SceneId, table: &Table, settings: &Settings) -> Scene {
+    let tick_hz = settings.tick_hz;
     let rock = mat(table, "rock");
     let fill = |material, r| Stamped { tick: 0, command: Command::Fill { material, rect: r } };
     match id {
         SceneId::DamBreak => dam(table, DAM),
         SceneId::Strata => strata(table, STRATA, tick_hz),
-        SceneId::Sandbox => {
+        SceneId::Sandbox | SceneId::Topple => {
             let (w, h) = (SANDBOX_W, SANDBOX_H);
-            let commands = vec![
+            let mut commands = vec![
                 fill(rock, rect(0, 0, w + 2 * WALL, WALL)),
                 fill(rock, rect(0, WALL, WALL, WALL + h)),
                 fill(rock, rect(w + WALL, WALL, w + 2 * WALL, WALL + h)),
             ];
             let view = View { x0: 0, y0: 0, w: (w + 2 * WALL) as usize, h: (h + WALL) as usize };
-            Scene { id, commands, duration_s: f64::INFINITY, view }
+            if id == SceneId::Sandbox {
+                return Scene { id, commands, duration_s: f64::INFINITY, view };
+            }
+            commands.extend(topple(table, settings).into_iter().map(|command| Stamped { tick: 0, command }));
+            Scene { id, commands, duration_s: 6.0, view }
         }
         SceneId::SandPour => {
             let g = POUR;
@@ -173,4 +183,36 @@ pub fn strata(table: &Table, g: StrataGeometry, tick_hz: u32) -> Scene {
     }
     let view = View { x0: 0, y0: 0, w: (right + WALL) as usize, h: (WALL + g.tank_h) as usize };
     Scene { id: SceneId::Strata, commands, duration_s: 20.0, view }
+}
+
+/// The rigid spike's picture, in pixels inside the sandbox tank. Forces are in newtons for a 1.5 cm pixel, where the
+/// film is made; at other sizes the same pushes are relatively stronger or weaker.
+fn topple(table: &Table, settings: &Settings) -> Vec<Command> {
+    let (rock, wood, brick) = (mat(table, "rock"), mat(table, "wood"), mat(table, "brick"));
+    let (s, g) = (settings.pixel_size_m, settings.gravity_m_s2);
+    let kg = |m: MaterialId, w: i32, h: i32| table.get(m).map_or(0.0, |t| t.density_kg_m3) * (w * h) as f32 * s * s * s;
+    let body = |material, x0, y0, w, h, launch| Command::Body { material, rect: rect(x0, y0, x0 + w, y0 + h), launch };
+    let still = Launch::default();
+    let push = |x: f32, y: f32, fx_n: f32| Command::Push { x_m: x * s, y_m: y * s, fx_n, fy_n: 0.0, duration_ticks: 90 };
+    let mut c = Vec::new();
+    // A tall rock block, 8 by 64 px, pushed at its top at 1.5 times the tipping force m g w / 2h.
+    c.push(body(rock, 40, WALL, 8, 64, still));
+    c.push(push(44.0, (WALL + 63) as f32, 1.5 * kg(rock, 8, 64) * g * 8.0 / 128.0));
+    // Eight brick blocks, 8 by 16 px, pushed evenly along the stack at twice the force that tips it at the base,
+    // m g w / (n h) a block.
+    for i in 0..8 {
+        c.push(body(brick, 110, WALL + 16 * i, 8, 16, still));
+    }
+    for i in 0..8 {
+        c.push(push(114.0, (WALL + 16 * i + 8) as f32, 2.0 * kg(brick, 8, 16) * g * 8.0 / 128.0));
+    }
+    // A rock step, and wood planks and stones thrown at it.
+    c.push(Command::Fill { material: rock, rect: rect(260, WALL, WALL + SANDBOX_W, WALL + 30) });
+    c.push(Command::Fill { material: rock, rect: rect(330, WALL + 30, WALL + SANDBOX_W, WALL + 60) });
+    c.push(body(wood, 180, WALL + 150, 48, 4, Launch { vx_m_s: 1.5, vy_m_s: 0.0, spin_rad_s: 2.0 }));
+    c.push(body(wood, 220, WALL + 190, 32, 3, Launch { vx_m_s: 1.0, vy_m_s: 1.0, spin_rad_s: -3.0 }));
+    c.push(body(rock, 300, WALL + 160, 10, 10, Launch { vx_m_s: -0.5, vy_m_s: 0.0, spin_rad_s: 4.0 }));
+    c.push(body(rock, 360, WALL + 170, 14, 9, Launch { vx_m_s: -2.0, vy_m_s: 0.5, spin_rad_s: 0.0 }));
+    c.push(body(brick, 250, WALL + 120, 16, 8, Launch { vx_m_s: 0.0, vy_m_s: 0.0, spin_rad_s: 1.0 }));
+    c
 }

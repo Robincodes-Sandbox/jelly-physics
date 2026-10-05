@@ -8,7 +8,8 @@ pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Family {
-    Fixed,
+    /// Holds its shape: anchored world pixels when painted, a rigid body when it moves (ADR 0017).
+    Solid,
     Liquid,
     Granular,
 }
@@ -38,6 +39,10 @@ pub struct Material {
     pub youngs_modulus_pa: f32,
     #[serde(default)]
     pub poisson_ratio: f32,
+    /// Solids: the coefficient of restitution of a collision with a like body. Their Coulomb friction is
+    /// tan(friction_angle_deg), the same law grains use.
+    #[serde(default)]
+    pub restitution: f32,
     pub colour_rgb: [u8; 3],
     #[serde(default)]
     pub deep_rgb: Option<[u8; 3]>,
@@ -90,7 +95,20 @@ pub struct Settings {
     pub tick_hz: u32,
     pub gravity_m_s2: f32,
     pub matter: MatterSettings,
+    pub bodies: BodySettings,
     pub gpu: GpuSettings,
+}
+
+/// The rigid solver (ADR 0017).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BodySettings {
+    pub contact_slop_px: f32,
+    pub max_speed_m_s: f32,
+    pub solver_iterations: u32,
+    pub contact_hz: f32,
+    pub contact_damping_ratio: f32,
+    pub max_ccd_substeps: u32,
 }
 
 /// The GPU solver's fixed iteration counts (ADR 0011): it runs a set number of iterations rather than testing a

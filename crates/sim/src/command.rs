@@ -3,6 +3,7 @@
 
 use crate::Sim;
 use jp_base::{hash::StateHasher, rng::random_u64};
+use jp_bodies::{Launch, Mask};
 use jp_materials::{Family, MaterialId};
 use jp_world::{Pixel, Spawn, FLAG_ANCHORED};
 
@@ -21,6 +22,11 @@ pub struct PixelRect {
 pub enum Command {
     /// Fill a rectangle: fixed materials become anchored world pixels; loose matter becomes particles at rest.
     Fill { material: MaterialId, rect: PixelRect },
+    /// A solid rectangle as one free body, launched with the given motion.
+    Body { material: MaterialId, rect: PixelRect, launch: Launch },
+    /// A steady force on whichever body covers (x_m, y_m), for a number of ticks: a finger pushing. The point moves
+    /// with the body; the force keeps its direction in the world.
+    Push { x_m: f32, y_m: f32, fx_n: f32, fy_n: f32, duration_ticks: u32 },
     /// Remove everything in a rectangle. A tool, not physics.
     Erase { rect: PixelRect },
     /// A stream of loose matter leaving a spout downward. The pixel is the unit of matter, so the rate is in rows of
@@ -44,6 +50,21 @@ pub(crate) struct ActivePour {
     rows_per_s: f32,
     ticks_left: u32,
     rows_owed: f32,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct ActivePush {
+    body: u32,
+    local_m: [f32; 2],
+    force_n: [f32; 2],
+    ticks_left: u32,
+}
+
+impl ActivePush {
+    pub(crate) fn hash(&self, h: &mut StateHasher) {
+        h.u32s(&[self.body, self.ticks_left]);
+        h.f32s(&[self.local_m[0], self.local_m[1], self.force_n[0], self.force_n[1]]);
+    }
 }
 
 impl ActivePour {
@@ -79,7 +100,7 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) {
             let Some(family) = sim.table.family(material) else { return };
             for y in rect.y0..rect.y1 {
                 for x in rect.x0..rect.x1 {
-                    if family == Family::Fixed {
+                    if family == Family::Solid {
                         let seed = random_u64(sim.seed, sim.tick, ((x as u32 as u64) << 32) | y as u32 as u64, 2) as u8;
                         let p = Pixel { material, seed, flags: FLAG_ANCHORED, ..Default::default() };
                         sim.world.set_pixel(x, y, p);
@@ -87,6 +108,22 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) {
                         spawn(sim, material, (x as f32 + 0.5) * s, (y as f32 + 0.5) * s, 0.0);
                     }
                 }
+            }
+        }
+        Command::Body { material, rect, launch } => {
+            if sim.table.family(material) != Some(Family::Solid) {
+                return;
+            }
+            let (tick, seed) = (sim.tick, sim.seed);
+            let id = u64::from(sim.bodies.next_id()) << 40;
+            let mask = Mask::filled(rect.x1 - rect.x0, rect.y1 - rect.y0, material, |x, y| {
+                random_u64(seed, tick, id | ((x as u32 as u64) << 20) | y as u32 as u64, PURPOSE_COLOUR) as u8
+            });
+            sim.bodies.add(&sim.table, &sim.settings, mask, rect.x0 as f32 * s, rect.y0 as f32 * s, launch);
+        }
+        Command::Push { x_m, y_m, fx_n, fy_n, duration_ticks } => {
+            if let Some((body, local_m)) = sim.bodies.body_at(x_m, y_m, s) {
+                sim.pushes.push(ActivePush { body, local_m, force_n: [fx_n, fy_n], ticks_left: duration_ticks });
             }
         }
         Command::Erase { rect } => {
@@ -122,4 +159,13 @@ pub(crate) fn run_pours(sim: &mut Sim, dt: f32) {
     }
     pours.retain(|p| p.ticks_left > 0);
     sim.pours = pours;
+}
+
+/// Each push's force for the coming rigid step.
+pub(crate) fn run_pushes(sim: &mut Sim) {
+    for p in &mut sim.pushes {
+        sim.bodies.add_force(p.body, p.local_m, p.force_n);
+        p.ticks_left = p.ticks_left.saturating_sub(1);
+    }
+    sim.pushes.retain(|p| p.ticks_left > 0);
 }

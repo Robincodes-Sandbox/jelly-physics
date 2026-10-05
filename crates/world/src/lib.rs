@@ -27,6 +27,9 @@ pub struct Pixel {
 pub struct World {
     chunks: BTreeMap<ChunkKey, Chunk>,
     pub particles: Particles,
+    /// Counts writes to world pixels, so a solver that builds from them knows when to rebuild. Bookkeeping, not
+    /// state: it is not hashed.
+    revision: u64,
 }
 
 impl World {
@@ -43,6 +46,7 @@ impl World {
     /// Writes a pixel; writing empty space into a chunk that becomes empty drops the chunk, so storage follows matter.
     pub fn set_pixel(&mut self, x: i32, y: i32, p: Pixel) {
         let (key, i) = chunk::locate(x, y);
+        self.revision += 1;
         if p.material == MaterialId::EMPTY {
             if let Some(c) = self.chunks.get_mut(&key) {
                 c.set(i, p);
@@ -57,6 +61,10 @@ impl World {
 
     pub fn chunks(&self) -> impl Iterator<Item = (&ChunkKey, &Chunk)> {
         self.chunks.iter()
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn chunk_count(&self) -> usize {

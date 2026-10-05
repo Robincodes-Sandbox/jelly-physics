@@ -1,5 +1,5 @@
 //! Draws a snapshot into an RGBA image, by phase (brief 7): liquid as a surface coloured by depth, grains as pixels
-//! in their own colour, fixed terrain as crisp pixels. Reads the snapshot only. Display maths need not be
+//! in their own colour, solid terrain and bodies as crisp pixels. Reads the snapshot only. Display maths need not be
 //! deterministic, so this crate may use the platform's `exp`.
 
 use jp_materials::{Family, Table};
@@ -155,7 +155,30 @@ pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
         }
     }
 
-    // Fixed terrain.
+    // Bodies: each screen pixel maps back into the body's frame and takes the mask pixel it lands in, so a turned
+    // body stays crisp and has no holes.
+    for b in &snap.bodies {
+        let corners = [(0.0, 0.0), (b.w as f32, 0.0), (0.0, b.h as f32), (b.w as f32, b.h as f32)]
+            .map(|(u, v)| (b.x_px + u * b.cos - v * b.sin, b.y_px + u * b.sin + v * b.cos));
+        let lo = |f: fn(&(f32, f32)) -> f32| corners.iter().map(f).fold(f32::INFINITY, f32::min).floor() as i32;
+        let hi = |f: fn(&(f32, f32)) -> f32| corners.iter().map(f).fold(f32::NEG_INFINITY, f32::max).ceil() as i32;
+        for y in lo(|c| c.1)..hi(|c| c.1) {
+            for x in lo(|c| c.0)..hi(|c| c.0) {
+                let (dx, dy) = (x as f32 + 0.5 - b.x_px, y as f32 + 0.5 - b.y_px);
+                let (u, v) = ((dx * b.cos + dy * b.sin).floor() as i32, (-dx * b.sin + dy * b.cos).floor() as i32);
+                if u < 0 || v < 0 || u >= b.w || v >= b.h {
+                    continue;
+                }
+                let i = (v * b.w + u) as usize;
+                let Some(m) = table.get(jp_materials::MaterialId(b.material[i])) else { continue };
+                if let Some((x, y)) = inside(x as f32 + 0.5, y as f32 + 0.5) {
+                    img.put(x, y, seeded(m.colour_rgb, m.colour_spread, b.seed[i]));
+                }
+            }
+        }
+    }
+
+    // Solid terrain.
     let cs = snap.chunk_size;
     for c in &snap.chunks {
         for i in 0..c.material.len() {

@@ -4,11 +4,13 @@
 
 [[material]]
 name = "rock"
-family = "fixed"          # anchored terrain until the rigid and ground solvers exist
+family = "solid"
 density_kg_m3 = 2600.0
+friction_angle_deg = 33.0 # Coulomb mu 0.65
+restitution = 0.3
 colour_rgb = [92, 86, 80]
 colour_spread = 0.10      # fraction of brightness the colour seed may vary
-source = "granite 2600 to 2700 kg/m3, typical, from memory"
+source = "granite 2600 to 2700 kg/m3, friction 0.6 to 0.7, restitution 0.2 to 0.4; brief 5.5, typical"
 
 [[material]]
 name = "water"
@@ -112,3 +114,23 @@ poisson_ratio = 0.2
 colour_rgb = [236, 240, 246]
 colour_spread = 0.04
 source = "settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory"
+
+[[material]]
+name = "wood"
+family = "solid"
+density_kg_m3 = 500.0
+friction_angle_deg = 22.0 # Coulomb mu 0.4
+restitution = 0.3
+colour_rgb = [150, 104, 60]
+colour_spread = 0.12
+source = "pine 400 to 600 kg/m3, friction 0.3 to 0.5, restitution 0.3; brief 5.5, typical"
+
+[[material]]
+name = "brick"
+family = "solid"
+density_kg_m3 = 1900.0
+friction_angle_deg = 31.0 # Coulomb mu 0.6
+restitution = 0.2
+colour_rgb = [166, 74, 52]
+colour_spread = 0.10
+source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, typical"

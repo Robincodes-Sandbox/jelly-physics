@@ -1,0 +1,302 @@
+//! Rigid bodies of pixels (brief 5.5, ADR 0017). A body is a pixel mask and a pose. The mask is the truth for mass
+//! and drawing; rectangles fitted to it are only for contact. Static ground is the anchored world pixels, as
+//! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
+
+mod mask;
+
+pub use mask::{rects, MassProps, Mask, Rect};
+
+use jp_base::dmath::{tan, DEG};
+use jp_base::hash::StateHasher;
+use jp_materials::{MaterialId, Settings, Table};
+use jp_world::{World, FLAG_ANCHORED};
+use rapier2d::prelude::*;
+
+/// One body: the mask, what follows from it, and the solver's handle.
+#[derive(Clone, Debug)]
+pub struct Body {
+    pub id: u32,
+    pub mask: Mask,
+    pub mass: MassProps,
+    handle: RigidBodyHandle,
+}
+
+/// Where a body is: its frame's origin in metres, the frame's rotation as cosine and sine, and its motion.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    pub x_m: f32,
+    pub y_m: f32,
+    pub cos: f32,
+    pub sin: f32,
+    pub vx_m_s: f32,
+    pub vy_m_s: f32,
+    pub spin_rad_s: f32,
+    pub sleeping: bool,
+}
+
+/// How a new body starts moving.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Launch {
+    pub vx_m_s: f32,
+    pub vy_m_s: f32,
+    pub spin_rad_s: f32,
+}
+
+pub struct Bodies {
+    world: PhysicsWorld,
+    bodies: Vec<Body>,
+    next_id: u32,
+    ground: Vec<ColliderHandle>,
+    /// The world revision the ground colliders were built from.
+    ground_revision: Option<u64>,
+}
+
+impl Default for Bodies {
+    fn default() -> Self {
+        Bodies { world: PhysicsWorld::new(), bodies: Vec::new(), next_id: 0, ground: Vec::new(), ground_revision: None }
+    }
+}
+
+fn friction(table: &Table, id: u16) -> (f32, f32) {
+    table.get(MaterialId(id)).map_or((0.0, 0.0), |m| (tan(m.friction_angle_deg * DEG), m.restitution))
+}
+
+/// The materials present among `ids`, ascending, so colliders are built in a fixed order.
+fn materials_in(ids: &[u16]) -> Vec<u16> {
+    let mut seen: Vec<u16> = ids.iter().copied().filter(|m| *m != 0).collect();
+    seen.sort_unstable();
+    seen.dedup();
+    seen
+}
+
+/// One compound collider per material: each keeps its own friction and restitution.
+fn colliders(table: &Table, s: f32, w: i32, h: i32, cells: &[u16]) -> Vec<Collider> {
+    let mut out = Vec::new();
+    for m in materials_in(cells) {
+        let shapes: Vec<(rapier2d::math::Pose, SharedShape)> = rects(0, 0, w, h, |x, y| cells[(y * w + x) as usize] == m)
+            .into_iter()
+            .map(|r| {
+                let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
+                let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
+                (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
+            })
+            .collect();
+        let (mu, e) = friction(table, m);
+        out.push(ColliderBuilder::compound(shapes).density(0.0).friction(mu).restitution(e).build());
+    }
+    out
+}
+
+impl Bodies {
+    /// Adds a body with its frame's origin at (x_m, y_m), unrotated. A mask with no matter adds nothing.
+    pub fn add(&mut self, table: &Table, settings: &Settings, mask: Mask, x_m: f32, y_m: f32, launch: Launch) -> Option<u32> {
+        let s = settings.pixel_size_m;
+        let mass = mask.mass(table, f64::from(s));
+        if mass.mass_kg <= 0.0 {
+            return None;
+        }
+        let props = MassProperties::new(
+            Vector::new(mass.com_m[0] as f32, mass.com_m[1] as f32),
+            mass.mass_kg as f32,
+            mass.inertia_kg_m2 as f32,
+        );
+        let rb = RigidBodyBuilder::dynamic()
+            .translation(Vector::new(x_m, y_m))
+            .linvel(Vector::new(launch.vx_m_s, launch.vy_m_s))
+            .angvel(launch.spin_rad_s)
+            .additional_mass_properties(props);
+        let handle = self.world.insert_body(rb);
+        for c in colliders(table, s, mask.w, mask.h, &mask.material) {
+            self.world.insert_collider(c, Some(handle));
+        }
+        let id = self.next_id;
+        self.next_id += 1;
+        self.bodies.push(Body { id, mask, mass, handle });
+        Some(id)
+    }
+
+    /// The id the next body will take.
+    pub fn next_id(&self) -> u32 {
+        self.next_id
+    }
+
+    pub fn len(&self) -> usize {
+        self.bodies.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.bodies.is_empty()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&Body, Pose)> {
+        self.bodies.iter().filter_map(|b| self.world.bodies.get(b.handle).map(|rb| (b, pose(rb))))
+    }
+
+    /// The body whose mask covers the point, and the point in that body's frame, metres. `s` is the pixel size.
+    pub fn body_at(&self, x_m: f32, y_m: f32, s: f32) -> Option<(u32, [f32; 2])> {
+        self.iter().find_map(|(b, p)| {
+            let (dx, dy) = (x_m - p.x_m, y_m - p.y_m);
+            let local = [dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos];
+            let (u, v) = ((local[0] / s).floor() as i32, (local[1] / s).floor() as i32);
+            (b.mask.at(u, v) != 0).then_some((b.id, local))
+        })
+    }
+
+    /// A force for the coming step at a point fixed in the body's frame; the force keeps its direction in the world.
+    /// The moment is taken about the centre of mass from the mask, which a body added this tick already has.
+    pub fn add_force(&mut self, id: u32, local_m: [f32; 2], force_n: [f32; 2]) {
+        let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return };
+        let Some(rb) = self.world.bodies.get_mut(b.handle) else { return };
+        let (r, f) = (Vector::new(local_m[0] - b.mass.com_m[0] as f32, local_m[1] - b.mass.com_m[1] as f32), Vector::new(force_n[0], force_n[1]));
+        let (c, sn) = (rb.rotation().cos(), rb.rotation().sin());
+        let arm = Vector::new(c * r.x - sn * r.y, sn * r.x + c * r.y);
+        rb.add_force(f, true);
+        rb.add_torque(arm.x * f.y - arm.y * f.x, true);
+    }
+
+    /// The anchored world pixels as fixed rectangles, one compound per material, rebuilt when the world's pixels
+    /// change.
+    fn sync_ground(&mut self, world: &World, table: &Table, s: f32) {
+        if self.ground_revision == Some(world.revision()) {
+            return;
+        }
+        self.ground_revision = Some(world.revision());
+        for h in self.ground.drain(..) {
+            self.world.remove_collider(h);
+        }
+        let cs = jp_world::CHUNK_SIZE;
+        let keys: Vec<_> = world.chunks().map(|(k, _)| *k).collect();
+        let (Some(x0), Some(y0)) = (keys.iter().map(|k| k.x).min(), keys.iter().map(|k| k.y).min()) else { return };
+        let (x1, y1) = (keys.iter().map(|k| k.x + 1).max().unwrap_or(x0 + 1), keys.iter().map(|k| k.y + 1).max().unwrap_or(y0 + 1));
+        let (w, h) = ((x1 - x0) * cs, (y1 - y0) * cs);
+        let mut cells = vec![0u16; (w * h) as usize];
+        for (k, c) in world.chunks() {
+            for i in 0..(cs * cs) as usize {
+                if c.material[i] != 0 && c.flags[i] & FLAG_ANCHORED != 0 {
+                    let (x, y) = ((k.x - x0) * cs + i as i32 % cs, (k.y - y0) * cs + i as i32 / cs);
+                    cells[(y * w + x) as usize] = c.material[i];
+                }
+            }
+        }
+        let origin = Vector::new((x0 * cs) as f32 * s, (y0 * cs) as f32 * s);
+        for c in colliders(table, s, w, h, &cells) {
+            let mut c = c;
+            c.set_translation(origin);
+            self.ground.push(self.world.insert_collider(c, None));
+        }
+    }
+
+    /// One tick of the rigid step. Returns the mass of the bodies that fell out of the bottom of the world (y = 0,
+    /// ADR 0016), which are removed.
+    pub fn step(&mut self, world: &World, table: &Table, settings: &Settings, dt: f32) -> f64 {
+        if self.bodies.is_empty() {
+            return 0.0;
+        }
+        let s = settings.pixel_size_m;
+        self.sync_ground(world, table, s);
+        let p = &mut self.world.integration_parameters;
+        p.dt = dt;
+        // Lengths in metres (length_unit 1), tolerances from the pixel: what the eye can see is the scale.
+        let slop = settings.bodies.contact_slop_px * s;
+        p.length_unit = 1.0;
+        p.normalized_allowed_linear_error = slop;
+        p.normalized_prediction_distance = 4.0 * slop;
+        p.normalized_contact_recycle_distance = 10.0 * slop;
+        p.normalized_max_linear_velocity = settings.bodies.max_speed_m_s;
+        p.num_solver_iterations = settings.bodies.solver_iterations as usize;
+        let spring = SpringCoefficients::new(settings.bodies.contact_hz, settings.bodies.contact_damping_ratio);
+        p.contact_softness = spring;
+        p.static_contact_softness = spring;
+        p.max_ccd_substeps = settings.bodies.max_ccd_substeps as usize;
+        self.mark_bullets(s, dt);
+        self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
+        self.world.step();
+        for b in &self.bodies {
+            if let Some(rb) = self.world.bodies.get_mut(b.handle) {
+                rb.reset_forces(false);
+                rb.reset_torques(false);
+            }
+        }
+        let mut gone = 0.0;
+        let mut keep = Vec::with_capacity(self.bodies.len());
+        for b in std::mem::take(&mut self.bodies) {
+            let below = self.world.bodies.get(b.handle).is_none_or(|rb| rb.center_of_mass().y < 0.0);
+            if below {
+                gone += b.mass.mass_kg;
+                self.world.remove_body(b.handle);
+            } else {
+                keep.push(b);
+            }
+        }
+        self.bodies = keep;
+        gone
+    }
+
+    /// The solver sweeps a bullet against every other body but never one bullet against another, so a body is a
+    /// bullet only on a tick it crosses more than half its own thinnest side; a thin plank at rest is a target. A
+    /// bullet wakes every body its path this tick may reach: a sleeping body's resting contacts are not in the solve
+    /// of the tick it wakes in, so a struck plank would fall into its supports.
+    fn mark_bullets(&mut self, s: f32, dt: f32) {
+        let mut paths = Vec::new();
+        for b in &self.bodies {
+            let Some(rb) = self.world.bodies.get_mut(b.handle) else { continue };
+            let thin = b.mask.w.min(b.mask.h) as f32 * s;
+            let v = rb.linvel();
+            let fast = v.length() * dt > thin / 2.0;
+            rb.enable_ccd(fast);
+            if fast {
+                let (c, r) = (rb.center_of_mass(), reach(b, s));
+                let end = c + v * dt;
+                paths.push((c.min(end) - Vector::splat(r), c.max(end) + Vector::splat(r)));
+            }
+        }
+        if paths.is_empty() {
+            return;
+        }
+        for b in &self.bodies {
+            let Some(rb) = self.world.bodies.get_mut(b.handle) else { continue };
+            if !rb.is_sleeping() {
+                continue;
+            }
+            let (c, r) = (rb.center_of_mass(), reach(b, s));
+            if paths.iter().any(|(lo, hi)| c.x + r >= lo.x && c.x - r <= hi.x && c.y + r >= lo.y && c.y - r <= hi.y) {
+                rb.wake_up(true);
+            }
+        }
+    }
+
+    /// Every body's mask and motion, in a fixed order. The solver's contact caches are not hashed; their effect is.
+    pub fn hash(&self, h: &mut StateHasher) {
+        for (b, p) in self.iter() {
+            h.u64(u64::from(b.id));
+            h.u32s(&[b.mask.w as u32, b.mask.h as u32]);
+            h.u16s(&b.mask.material);
+            h.u8s(&b.mask.seed);
+            h.f32s(&[p.x_m, p.y_m, p.cos, p.sin, p.vx_m_s, p.vy_m_s, p.spin_rad_s]);
+            h.u64(u64::from(p.sleeping));
+        }
+    }
+}
+
+/// The farthest a body's pixels reach from its centre of mass, as the corner of its mask frame farthest from it.
+fn reach(b: &Body, s: f32) -> f32 {
+    let (cx, cy) = (b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
+    let (w, h) = (b.mask.w as f32 * s, b.mask.h as f32 * s);
+    cx.max(w - cx).hypot(cy.max(h - cy))
+}
+
+fn pose(rb: &RigidBody) -> Pose {
+    let t = rb.translation();
+    let r = rb.rotation();
+    let v = rb.linvel();
+    Pose {
+        x_m: t.x,
+        y_m: t.y,
+        cos: r.cos(),
+        sin: r.sin(),
+        vx_m_s: v.x,
+        vy_m_s: v.y,
+        spin_rad_s: rb.angvel(),
+        sleeping: rb.is_sleeping(),
+    }
+}

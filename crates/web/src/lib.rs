@@ -102,7 +102,7 @@ pub extern "C" fn jp_material_count(h: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_material_family(h: u32, id: u32) -> u32 {
     let f = |v: &mut Viewer| match v.sim.table.family(MaterialId(id as u16)) {
-        Some(Family::Fixed) => 0,
+        Some(Family::Solid) => 0,
         Some(Family::Liquid) => 1,
         Some(Family::Granular) => 2,
         None => 255,

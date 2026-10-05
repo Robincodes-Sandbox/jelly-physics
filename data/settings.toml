@@ -25,6 +25,14 @@ multigrid_coarse_cells = 16   # stop aggregating at this many active cells
 multigrid_coarse_sweeps = 20  # Jacobi sweeps on the coarsest level
 multigrid_correction = 1.6    # coarse correction scale; piecewise-constant aggregation under-corrects
 
+[bodies]
+contact_slop_px = 0.02        # overlap a contact may keep at rest; the speculative margin is 4 and contact reuse 10 times it (ADR 0017)
+max_speed_m_s = 400.0         # a guard on the rigid solver, above any thrown or fired body
+solver_iterations = 8         # the rigid solver's substeps a tick: 480 Hz
+contact_hz = 120.0            # contact spring; a quarter of the substep rate is the stiffest that holds a 20-stack (240 at 480 Hz topples it); 20 rock boxes compress 0.57 px in all
+contact_damping_ratio = 10.0  # rapier's default, overdamped: a loaded stack settles without ringing
+max_ccd_substeps = 1          # a fast body's tick is split at most this many times at an impact
+
 [gpu]
 pcg_iterations = 6
 correction_iterations = 3

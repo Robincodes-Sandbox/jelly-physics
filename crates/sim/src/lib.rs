@@ -1,15 +1,17 @@
 //! The tick: applies commands, runs the solvers in a fixed order, publishes a snapshot. It owns no physics.
 //!
-//! The order is ADR 0007: apply commands, pours, matter step. The other stages of brief 4.4 slot in as their solvers
-//! arrive.
+//! The order is ADR 0007: apply commands, pours, rigid step, matter step. The other stages of brief 4.4 slot in as
+//! their solvers arrive.
 
 mod command;
 mod snapshot;
 
 pub use command::{Command, PixelRect, Stamped};
-pub use snapshot::{SnapChunk, Snapshot};
+pub use jp_bodies::Launch;
+pub use snapshot::{SnapBody, SnapChunk, Snapshot};
 
 use jp_base::{hash::StateHasher, time::FixedStep};
+use jp_bodies::Bodies;
 use jp_materials::{Settings, Table};
 use jp_matter::{MatterParams, MatterSolver, StepStats};
 use jp_world::World;
@@ -21,6 +23,7 @@ pub const PHYSICS_VERSION: u32 = 1;
 pub struct TickStats {
     pub matter: StepStats,
     pub particles: u32,
+    pub bodies: u32,
 }
 
 pub struct Sim {
@@ -32,7 +35,9 @@ pub struct Sim {
     pub last: TickStats,
     matter: MatterSolver,
     pours: Vec<command::ActivePour>,
-    /// Mass that has fallen out of the bottom of the world, kg. Mass is conserved as particles plus this.
+    pushes: Vec<command::ActivePush>,
+    pub bodies: Bodies,
+    /// Mass that has fallen out of the bottom of the world, kg. Mass is conserved as particles and bodies plus this.
     pub outflow_kg: f64,
 }
 
@@ -47,6 +52,8 @@ impl Sim {
             last: TickStats::default(),
             matter: MatterSolver::default(),
             pours: Vec::new(),
+            pushes: Vec::new(),
+            bodies: Bodies::default(),
             outflow_kg: 0.0,
         }
     }
@@ -94,10 +101,12 @@ impl Sim {
             command::apply(self, c);
         }
         command::run_pours(self, dt);
+        command::run_pushes(self);
+        self.outflow_kg += self.bodies.step(&self.world, &self.table, &self.settings, dt);
         let matter = matter_step(&mut self.world, &self.table, &self.settings, dt, &mut self.matter)?;
         self.leave_world();
         self.tick += 1;
-        self.last = TickStats { matter, particles: self.world.particles.len() as u32 };
+        self.last = TickStats { matter, particles: self.world.particles.len() as u32, bodies: self.bodies.len() as u32 };
         Ok(self.last)
     }
 
@@ -120,6 +129,10 @@ impl Sim {
         for p in &self.pours {
             p.hash(&mut h);
         }
+        for p in &self.pushes {
+            p.hash(&mut h);
+        }
+        self.bodies.hash(&mut h);
         h.u64(self.outflow_kg.to_bits());
         h.finish()
     }

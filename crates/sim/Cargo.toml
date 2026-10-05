@@ -9,3 +9,4 @@ jp-base.workspace = true
 jp-materials.workspace = true
 jp-world.workspace = true
 jp-matter.workspace = true
+jp-bodies.workspace = true
