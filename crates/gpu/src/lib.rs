@@ -164,7 +164,7 @@ impl GpuMatter {
         let solver = Solver::new(
             &mut gpu,
             &Shared { params: &params, kind: &kind, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
-            &[&b1, &b2],
+            &[(&b1, true), (&b2, false)],
         );
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 3);
@@ -184,12 +184,12 @@ impl GpuMatter {
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: gb, groups: gp(nc) });
-        solver.record_coarsen(&mut ops);
+        solver.record_levels(&mut ops);
         phases.push(("grid", ops.len()));
         let grad = gpu.pipe(&upd_m, "gradient");
         let ext = gpu.pipe(&upd_m, "extrapolate");
-        let on_vel = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x, &vel, &valid, &vel2, &valid2]);
-        let on_dvel = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x, &dvel, &valid2, &vel2, &valid]);
+        let on_vel = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x[0], &vel, &valid, &vel2, &valid2]);
+        let on_dvel = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[1], &dvel, &valid2, &vel2, &valid]);
         solver.record(&mut ops, 0, settings.gpu.pcg_iterations);
         phases.push(("pressure solve", ops.len()));
         ops.push(Op { pipe: grad, bind: on_vel, groups: gp(nf) });
@@ -197,7 +197,7 @@ impl GpuMatter {
         solver.record(&mut ops, 1, settings.gpu.correction_iterations);
         ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
         phases.push(("overfill solve", ops.len()));
-        let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x, &vel2, &valid2, &vel, &valid]);
+        let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid]);
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
@@ -252,14 +252,15 @@ impl GpuMatter {
         Ok(GpuStats { substeps: n, max_speed_m_s: self.vmax })
     }
 
-    /// One substep at the last tick's size, each phase its own pass with GPU timestamps: (phase, ms). Empty when
-    /// the adapter has no timestamp queries.
-    pub fn profile(&mut self) -> Result<Vec<(&'static str, f64)>, String> {
+    /// One substep at the last tick's size, each dispatch its own pass with GPU timestamps, summed by phase and by
+    /// kernel: (name, ms, dispatches), phases first. Empty when the adapter has no timestamp queries. Passes cost a
+    /// little more than the dispatches inside one pass do.
+    pub fn profile(&mut self) -> Result<Vec<(String, f64, usize)>, String> {
         if !self.gpu.device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
             return Ok(vec![]);
         }
-        let n = self.phases.len() as u32;
-        let set = self.gpu.device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("phases"), ty: wgpu::QueryType::Timestamp, count: 2 * n });
+        let n = self.substep_ops.len() as u32;
+        let set = self.gpu.device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("ops"), ty: wgpu::QueryType::Timestamp, count: 2 * n });
         let resolve = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("timestamps"),
             size: 16 * u64::from(n),
@@ -267,20 +268,35 @@ impl GpuMatter {
             mapped_at_creation: false,
         });
         let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("profile") });
-        let mut start = 0;
-        for (k, &(name, end)) in self.phases.iter().enumerate() {
+        for (k, op) in self.substep_ops.iter().enumerate() {
             let k = k as u32;
             let tw = wgpu::ComputePassTimestampWrites { query_set: &set, beginning_of_pass_write_index: Some(2 * k), end_of_pass_write_index: Some(2 * k + 1) };
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some(name), timestamp_writes: Some(tw) });
-            self.gpu.encode(&mut pass, &self.substep_ops[start..end]);
-            start = end;
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: None, timestamp_writes: Some(tw) });
+            self.gpu.encode(&mut pass, std::slice::from_ref(op));
         }
         enc.resolve_query_set(&set, 0..2 * n, &resolve, 0);
         self.gpu.queue.submit([enc.finish()]);
         let bytes = self.gpu.read(&resolve, 16 * u64::from(n))?;
         let ts: &[u64] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
         let period_ms = f64::from(self.gpu.queue.get_timestamp_period()) * 1e-6;
-        Ok(self.phases.iter().enumerate().map(|(k, &(name, _))| (name, ts[2 * k + 1].wrapping_sub(ts[2 * k]) as f64 * period_ms)).collect())
+        let ms = |k: usize| ts[2 * k + 1].wrapping_sub(ts[2 * k]) as f64 * period_ms;
+        let mut out: Vec<(String, f64, usize)> = Vec::new();
+        let mut start = 0;
+        for &(name, end) in &self.phases {
+            out.push((name.to_string(), (start..end).map(ms).sum(), end - start));
+            start = end;
+        }
+        let mut kernels: Vec<(String, f64, usize)> = Vec::new();
+        for (k, op) in self.substep_ops.iter().enumerate() {
+            let name = &self.gpu.pipe_names[op.pipe];
+            match kernels.iter_mut().find(|e| &e.0 == name) {
+                Some(e) => (e.1, e.2) = (e.1 + ms(k), e.2 + 1),
+                None => kernels.push((name.clone(), ms(k), 1)),
+            }
+        }
+        kernels.sort_by(|a, b| b.1.total_cmp(&a.1));
+        out.extend(kernels);
+        Ok(out)
     }
 
     /// Writes positions, velocities and affine terms back into `p`, which must be the particles the solver was

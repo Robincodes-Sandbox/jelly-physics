@@ -62,5 +62,12 @@ solves (MG-preconditioned CG, 12 and 6 iterations), three extrapolation layers, 
 - `jp bench --gpu 15`: 2.07M particles, 3612 x 912 cells, 178 ms a substep. By GPU timestamps: scatter 2.4,
   grid 2.3, divergence solve 106.6, overfill solve 55.3, extrapolate 4.6, gather 3.7 ms. The particle work is
   13 ms; the solves are 91% and bandwidth-bound, 0.7 ms a pass over the whole box of which 84% is air.
-- Next: the solves touch only cells with matter (active tiles), are warm-started from the last potential, and
-  fuse passes. That is the work between this and 60 Hz.
+- Step 2, same day: every multigrid level and the CG work only on active 16 x 16 tiles, dispatched indirectly
+  from a per-substep tile list; dots key their partials by tile number, so the list's scheduling order changes
+  nothing and the run-twice hash holds. The divergence solve warm-starts from the last substep's potential. Per
+  kernel, a fine-level pass then costs about 0.18 ms over 520k active cells, half the M5's bandwidth; the sum of
+  kernels matches the wall time, so dispatch overhead is not the cost, the pass count is.
+- Iterations by the bands (dam break, 0.1 m): 12/6 and 6/3 give the same verdicts; at 4/2 the back-wall band
+  goes WRONG (0.72 H). Settings now 6/3: 68 ms a substep at 2.07M on the M5 (from 178).
+- Next: fuse passes (dots into their producers, residual into restriction, prolong into the sweep), pack the cell
+  kind, then measure on the 5060 Ti (about three times the M5's bandwidth).

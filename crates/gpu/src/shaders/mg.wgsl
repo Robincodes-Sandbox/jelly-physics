@@ -4,7 +4,9 @@
 // children's residuals (halved: the Galerkin operator of piecewise-constant transfer is twice the rediscretised one);
 // prolongation adds the parent's value times `mgk`, the same at both ends, so the cycle stays symmetric for CG.
 // Each level binds two sets: (b, src y, dst x, res r, coarse = coarser b) and (b, src x, dst y, res r, coarse =
-// coarser y); the ping-pong between x and y is which set is bound.
+// coarser y); the ping-pong between x and y is which set is bound. Every kernel but `coarsen` and `bottom` runs over
+// active tiles only: `list` is this level's, `listc` the coarser level's. Cells outside active tiles keep stale
+// values that nothing reads, since every stencil reads only MATTER neighbours.
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 @group(0) @binding(3) var<storage, read_write> kindc: array<u32>;
 @group(0) @binding(4) var<storage, read_write> b: array<f32>;
@@ -12,6 +14,8 @@
 @group(0) @binding(6) var<storage, read_write> dst: array<f32>;
 @group(0) @binding(7) var<storage, read_write> res: array<f32>;
 @group(0) @binding(8) var<storage, read_write> coarse: array<f32>;
+@group(0) @binding(9) var<storage, read_write> list: array<u32>;
+@group(0) @binding(10) var<storage, read_write> listc: array<u32>;
 
 fn kind_l(i: i32, j: i32) -> u32 {
     if (i < 0 || j < 0 || i >= i32(cfg.nx) || j >= i32(cfg.ny)) { return AIR; }
@@ -61,33 +65,36 @@ fn coarsen(@builtin(global_invocation_id) id: vec3<u32>) {
     kindc[cc] = select(select(AIR, SOLID, all_solid), MATTER, any_matter);
 }
 
+fn own(w: vec3<u32>, li: u32) -> u32 { return tile_cell(list[w.x], li, cfg.nx, cfg.ny); }
+
 // dst = omega b / diag: a sweep from zero.
 @compute @workgroup_size(256)
-fn first(@builtin(global_invocation_id) id: vec3<u32>) {
-    let c = idx(id);
-    if (c < cfg.n) { first_cell(c); }
+fn first(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let c = own(w, li);
+    if (c != NONE) { first_cell(c); }
 }
 
 // dst = src + omega (b - A src) / diag
 @compute @workgroup_size(256)
-fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
-    let c = idx(id);
-    if (c < cfg.n) { sweep_cell(c); }
+fn sweep(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let c = own(w, li);
+    if (c != NONE) { sweep_cell(c); }
 }
 
 // res = b - A src
 @compute @workgroup_size(256)
-fn residual(@builtin(global_invocation_id) id: vec3<u32>) {
-    let c = idx(id);
-    if (c >= cfg.n) { return; }
+fn residual(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let c = own(w, li);
+    if (c == NONE) { return; }
     res[c] = select(0.0, b[c] - lap(c).y, kind[c] == MATTER);
 }
 
-// coarse = half the sum of the children's residuals
+// coarse = half the sum of the children's residuals, over the coarser level's active tiles. A MATTER coarse cell's
+// children all lie in one fine tile (tiles are even), which is active, so their residuals are fresh.
 @compute @workgroup_size(256)
-fn restrict_residual(@builtin(global_invocation_id) id: vec3<u32>) {
-    let cc = idx(id);
-    if (cc >= cfg.c * cfg.d) { return; }
+fn restrict_residual(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let cc = tile_cell(listc[w.x], li, cfg.c, cfg.d);
+    if (cc == NONE) { return; }
     if (kindc[cc] != MATTER) { coarse[cc] = 0.0; return; }
     let ci = cc % cfg.c; let cj = cc / cfg.c;
     var s = 0.0;
@@ -102,9 +109,9 @@ fn restrict_residual(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // dst += mgk coarse[parent]
 @compute @workgroup_size(256)
-fn prolong(@builtin(global_invocation_id) id: vec3<u32>) {
-    let c = idx(id);
-    if (c >= cfg.n || kind[c] != MATTER) { return; }
+fn prolong(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let c = own(w, li);
+    if (c == NONE || kind[c] != MATTER) { return; }
     let i = c % cfg.nx; let j = c / cfg.nx;
     dst[c] += P.mgk * coarse[(j / 2u) * cfg.c + i / 2u];
 }

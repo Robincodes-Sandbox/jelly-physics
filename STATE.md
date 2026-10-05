@@ -41,8 +41,9 @@ GPU spike first.
 
 Spike live (`crates/gpu`, `jp bench --gpu`, `jp series ... --gpu`): liquid of one density, fixed box. The dam break
 on it gets the CPU's verdicts band for band. 2.07M particles run at 178 ms a substep on the M5; the particle work is
-13 ms, the two pressure solves 162 ms, bandwidth-bound over a box that is 84% air (ADR 0011, spike results).
-In flight: solves over active tiles only, warm start, fused passes. Then the 5060 Ti, grains on the GPU, WebGPU
+13 ms, the solves the rest. Solves now run over active tiles with warm start at 6/3 iterations: 68 ms a substep
+(ADR 0011, spike results). Film: `public/report/gpu/dam-2m.mp4` (`jp bench --gpu 15 600 <out.mp4> 4`).
+In flight: fused passes, packed cell kind, then the 5060 Ti. Then the 5060 Ti, grains on the GPU, WebGPU
 viewer, native window. Sandbox page waits.
 
 ## Next

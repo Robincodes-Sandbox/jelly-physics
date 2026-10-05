@@ -20,15 +20,24 @@ pub struct Cfg {
     pub e: u32,
 }
 
+/// Workgroup counts, given or read from an indirect-arguments buffer (an index into `Gpu::indirect`) that an
+/// earlier dispatch in the same pass wrote.
+#[derive(Clone, Copy, Debug)]
+pub enum Dispatch {
+    Direct([u32; 2]),
+    Indirect(usize),
+}
+
 /// Indices into `Gpu::pipes` and `Gpu::binds`.
 #[derive(Clone, Copy, Debug)]
 pub struct Op {
     pub pipe: usize,
     pub bind: usize,
-    pub groups: [u32; 2],
+    pub groups: Dispatch,
 }
 
 pub struct Module {
+    label: String,
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     shader: wgpu::ShaderModule,
@@ -38,19 +47,22 @@ pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub pipes: Vec<wgpu::ComputePipeline>,
+    /// Each pipeline's module and entry point, for profiles.
+    pub pipe_names: Vec<String>,
     pub binds: Vec<wgpu::BindGroup>,
+    pub indirect: Vec<wgpu::Buffer>,
     cfgs: Vec<(Cfg, wgpu::Buffer)>,
 }
 
 /// Workgroups of 256 for `n` items, folded into a second dimension past the 65535 limit (the shaders' `idx`).
-pub fn groups(n: u32) -> [u32; 2] {
+pub fn groups(n: u32) -> Dispatch {
     let g = n.div_ceil(256).max(1);
-    if g <= 65535 { [g, 1] } else { [65535, g.div_ceil(65535)] }
+    Dispatch::Direct(if g <= 65535 { [g, 1] } else { [65535, g.div_ceil(65535)] })
 }
 
 impl Gpu {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue) -> Gpu {
-        Gpu { device, queue, pipes: Vec::new(), binds: Vec::new(), cfgs: Vec::new() }
+        Gpu { device, queue, pipes: Vec::new(), pipe_names: Vec::new(), binds: Vec::new(), indirect: Vec::new(), cfgs: Vec::new() }
     }
 
     pub fn module(&self, label: &str, source: &str, storage: u32) -> Module {
@@ -84,10 +96,11 @@ impl Gpu {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(code.into()),
         });
-        Module { layout, pipeline_layout, shader }
+        Module { label: label.to_string(), layout, pipeline_layout, shader }
     }
 
     pub fn pipe(&mut self, m: &Module, entry: &str) -> usize {
+        self.pipe_names.push(format!("{}.{entry}", m.label));
         let p = self.device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some(entry),
             layout: Some(&m.pipeline_layout),
@@ -136,6 +149,17 @@ impl Gpu {
         })
     }
 
+    /// Indirect dispatch arguments that kernels also write: (x, y, z) workgroups, padded to 16 bytes.
+    pub fn indirect_args(&mut self, label: &str) -> usize {
+        self.indirect.push(self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(label),
+            size: 16,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        }));
+        self.indirect.len() - 1
+    }
+
     /// A uniform buffer the queue rewrites (the shared `Params`).
     pub fn storage_uniform<T: Pod>(&self, v: &T) -> wgpu::Buffer {
         self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -159,7 +183,10 @@ impl Gpu {
         for op in ops {
             pass.set_pipeline(&self.pipes[op.pipe]);
             pass.set_bind_group(0, &self.binds[op.bind], &[]);
-            pass.dispatch_workgroups(op.groups[0], op.groups[1], 1);
+            match op.groups {
+                Dispatch::Direct([x, y]) => pass.dispatch_workgroups(x, y, 1),
+                Dispatch::Indirect(i) => pass.dispatch_workgroups_indirect(&self.indirect[i], 0),
+            }
         }
     }
 

@@ -1,13 +1,15 @@
 //! The pressure solve as recorded dispatches: conjugate gradients on the fine level, a multigrid V-cycle as the
 //! preconditioner (`shaders/mg.wgsl`), dot products by fixed tree (`shaders/reduce.wgsl`). A fixed number of
-//! iterations: no tick waits on the GPU to test a residual.
+//! iterations: no tick waits on the GPU to test a residual. Every level works on its active tiles only
+//! (`shaders/tiles.wgsl`), dispatched indirectly from the tile count the substep found.
 
-use crate::kernels::{groups, Cfg, Gpu, Module, Op};
+use crate::kernels::{groups, Cfg, Dispatch, Gpu, Module, Op};
 
 /// Scalars: 0 sigma, 1 d.q, 2 sigma new.
 const SIGMA: u32 = 0;
 const DQ: u32 = 1;
 const SIGMA_NEW: u32 = 2;
+const TILE: u32 = 16;
 
 struct Level {
     nx: u32,
@@ -15,11 +17,26 @@ struct Level {
     /// (b, src y, dst x, res, coarse b) and (b, src x, dst y, res, coarse y).
     s1: usize,
     s2: usize,
+    /// Tiles across and down; the tiles bind group; the indirect arguments over this level's active tiles.
+    tiles: [u32; 2],
+    tile_bind: usize,
+    args: usize,
+}
+
+struct Rhs {
+    /// The cg bind group, and the same with cfg.a = 1 (first direction).
+    bind: usize,
+    bind_first: usize,
+    warm: bool,
+    /// dot(z, r) into sigma, into sigma new, dot(d, q).
+    dots: [usize; 3],
 }
 
 pub struct Solver {
     levels: Vec<Level>,
     coarsen: usize,
+    tiles_reset: usize,
+    tiles_mark: usize,
     first: usize,
     sweep: usize,
     residual: usize,
@@ -27,19 +44,16 @@ pub struct Solver {
     prolong: usize,
     bottom: usize,
     start: usize,
+    start_r: usize,
     apply: usize,
     step_x: usize,
     direction: usize,
     roll: usize,
     dot1: usize,
     dot2: usize,
-    /// Per right-hand side: (cg bind, cg bind with cfg.a = 1).
-    cg: Vec<(usize, usize)>,
-    /// dot(z, r) into sigma, into sigma new, dot(d, q).
-    dots: [usize; 3],
-    parts: u32,
-    /// The fine level's potential, the solution.
-    pub x: wgpu::Buffer,
+    rhs: Vec<Rhs>,
+    /// The fine level's potential per right-hand side, the solutions. A warm-started one carries over substeps.
+    pub x: Vec<wgpu::Buffer>,
 }
 
 pub struct Shared<'a> {
@@ -52,21 +66,19 @@ pub struct Shared<'a> {
 }
 
 impl Solver {
-    /// `rhs` are the right-hand sides this solver will be asked for, by index.
-    pub fn new(gpu: &mut Gpu, sh: &Shared, rhs: &[&wgpu::Buffer]) -> Solver {
-        let mg = gpu.module("mg", include_str!("shaders/mg.wgsl"), 7);
-        let cgm = gpu.module("cg", include_str!("shaders/cg.wgsl"), 8);
-        let red = gpu.module("reduce", include_str!("shaders/reduce.wgsl"), 4);
+    /// `rhs` are the right-hand sides this solver will be asked for, by index, each with whether it warm-starts.
+    pub fn new(gpu: &mut Gpu, sh: &Shared, rhs: &[(&wgpu::Buffer, bool)]) -> Solver {
+        let mg = gpu.module("mg", include_str!("shaders/mg.wgsl"), 9);
+        let cgm = gpu.module("cg", include_str!("shaders/cg.wgsl"), 10);
+        let red = gpu.module("reduce", include_str!("shaders/reduce.wgsl"), 7);
+        let tl = gpu.module("tiles", include_str!("shaders/tiles.wgsl"), 4);
         let n = sh.nx * sh.ny;
         let f32s = |n: u32| 4 * u64::from(n);
-        let (x, r, z, d, q) =
-            (gpu.storage("x", f32s(n)), gpu.storage("r", f32s(n)), gpu.storage("z", f32s(n)), gpu.storage("d", f32s(n)), gpu.storage("q", f32s(n)));
-        let parts = n.div_ceil(2048);
-        let part = gpu.storage("partials", f32s(parts));
+        let (r, z, d, q) = (gpu.storage("r", f32s(n)), gpu.storage("z", f32s(n)), gpu.storage("d", f32s(n)), gpu.storage("q", f32s(n)));
         let scal = gpu.storage("scalars", 32);
-        let (dummy_a, dummy_b) = (gpu.storage("dummy a", 16), gpu.storage("dummy b", 16));
+        let dummy = gpu.storage("dummy", 16);
 
-        // Level buffers: kind, b, x, y, r. The fine level's b is CG's r and its y is CG's z.
+        // Level buffers: kind, b, x, y, r, tile flags and list. The fine level's b is CG's r and its y is CG's z.
         let mut dims = vec![(sh.nx, sh.ny)];
         while dims.len() < 16 {
             let (w, h) = dims[dims.len() - 1];
@@ -81,16 +93,21 @@ impl Solver {
             x: wgpu::Buffer,
             y: Option<wgpu::Buffer>,
             r: wgpu::Buffer,
+            flags: wgpu::Buffer,
+            list: wgpu::Buffer,
+            args: usize,
         }
-        let bufs: Vec<Bufs> = dims
-            .iter()
-            .enumerate()
-            .map(|(l, &(w, h))| {
-                let m = w * h;
-                let own = |name: &str| (l > 0).then(|| gpu.storage(name, f32s(m)));
-                Bufs { kind: own("kind l"), b: own("b l"), x: gpu.storage("x l", f32s(m)), y: own("y l"), r: gpu.storage("r l", f32s(m)) }
-            })
-            .collect();
+        let tiles_of = |w: u32, h: u32| [w.div_ceil(TILE), h.div_ceil(TILE)];
+        let mut bufs: Vec<Bufs> = Vec::new();
+        for (l, &(w, h)) in dims.iter().enumerate() {
+            let m = w * h;
+            let [tx, ty] = tiles_of(w, h);
+            let own = |name: &str| (l > 0).then(|| gpu.storage(name, f32s(m)));
+            let (kind, b, y) = (own("kind l"), own("b l"), own("y l"));
+            let (x, r) = (gpu.storage("x l", f32s(m)), gpu.storage("r l", f32s(m)));
+            let (flags, list) = (gpu.storage("tile flags", f32s(tx * ty)), gpu.storage("tile list", f32s(tx * ty)));
+            bufs.push(Bufs { kind, b, x, y, r, flags, list, args: gpu.indirect_args("tile args") });
+        }
         let kind = |l: usize| bufs[l].kind.as_ref().unwrap_or(sh.kind);
         let b = |l: usize| bufs[l].b.as_ref().unwrap_or(&r);
         let y = |l: usize| bufs[l].y.as_ref().unwrap_or(&z);
@@ -99,27 +116,42 @@ impl Solver {
             let last = l + 1 == dims.len();
             let (cw, ch) = dims.get(l + 1).copied().unwrap_or((0, 0));
             let cfg = Cfg { nx: w, ny: h, n: w * h, a: sh.coarse_sweep_pairs, c: cw, d: ch, ..Cfg::default() };
-            let kc = if last { &dummy_a } else { kind(l + 1) };
-            let (cb, cy) = if last { (&dummy_b, &dummy_b) } else { (b(l + 1), y(l + 1)) };
-            let s1 = gpu.bind(&mg, cfg, sh.params, &[kind(l), kc, b(l), y(l), &bufs[l].x, &bufs[l].r, cb]);
-            let s2 = gpu.bind(&mg, cfg, sh.params, &[kind(l), kc, b(l), &bufs[l].x, y(l), &bufs[l].r, cy]);
-            levels.push(Level { nx: w, ny: h, s1, s2 });
+            let (kc, cb, cy, cl) = if last { (&dummy, &dummy, &dummy, &dummy) } else { (kind(l + 1), b(l + 1), y(l + 1), &bufs[l + 1].list) };
+            let bl = &bufs[l];
+            let s1 = gpu.bind(&mg, cfg, sh.params, &[kind(l), kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl]);
+            let s2 = gpu.bind(&mg, cfg, sh.params, &[kind(l), kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl]);
+            let args = gpu.indirect[bl.args].clone();
+            let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args]);
+            levels.push(Level { nx: w, ny: h, s1, s2, tiles: tiles_of(w, h), tile_bind, args: bl.args });
         }
         let cfg = Cfg { nx: sh.nx, ny: sh.ny, n, ..Cfg::default() };
-        let cg = rhs
+        let fine = &bufs[0];
+        let [tx, ty] = tiles_of(sh.nx, sh.ny);
+        let part = gpu.storage("partials", f32s(tx * ty));
+        let dot = |gpu: &mut Gpu, a: &wgpu::Buffer, bb: &wgpu::Buffer, slot: u32| {
+            let c = Cfg { a: slot, b: tx * ty, ..cfg };
+            gpu.bind(&red, c, sh.params, &[a, bb, &part, &scal, sh.kind, &fine.list, &fine.flags])
+        };
+        let x: Vec<wgpu::Buffer> = rhs.iter().map(|_| gpu.storage("x", f32s(n))).collect();
+        let rhs = rhs
             .iter()
-            .map(|bb| {
-                let s = [sh.kind, &scal, &x, &r, &z, &d, &q, *bb];
-                (gpu.bind(&cgm, cfg, sh.params, &s), gpu.bind(&cgm, Cfg { a: 1, ..cfg }, sh.params, &s))
+            .zip(&x)
+            .map(|(&(bb, warm), x)| {
+                let s = [sh.kind, &scal, x, &r, &z, &d, &q, bb, &fine.list, &fine.flags];
+                let c = Cfg { b: u32::from(warm), ..cfg };
+                Rhs {
+                    bind: gpu.bind(&cgm, c, sh.params, &s),
+                    bind_first: gpu.bind(&cgm, Cfg { a: 1, ..c }, sh.params, &s),
+                    warm,
+                    dots: [dot(gpu, &z, &r, SIGMA), dot(gpu, &z, &r, SIGMA_NEW), dot(gpu, &d, &q, DQ)],
+                }
             })
             .collect();
-        let dot = |gpu: &mut Gpu, a: &wgpu::Buffer, bb: &wgpu::Buffer, slot: u32| {
-            gpu.bind(&red, Cfg { n, a: slot, b: parts, ..Cfg::default() }, sh.params, &[a, bb, &part, &scal])
-        };
-        let dots = [dot(gpu, &z, &r, SIGMA), dot(gpu, &z, &r, SIGMA_NEW), dot(gpu, &d, &q, DQ)];
         let p = |gpu: &mut Gpu, m: &Module, e: &str| gpu.pipe(m, e);
         Solver {
             coarsen: p(gpu, &mg, "coarsen"),
+            tiles_reset: p(gpu, &tl, "reset"),
+            tiles_mark: p(gpu, &tl, "mark"),
             first: p(gpu, &mg, "first"),
             sweep: p(gpu, &mg, "sweep"),
             residual: p(gpu, &mg, "residual"),
@@ -127,6 +159,7 @@ impl Solver {
             prolong: p(gpu, &mg, "prolong"),
             bottom: p(gpu, &mg, "bottom"),
             start: p(gpu, &cgm, "start"),
+            start_r: p(gpu, &cgm, "start_r"),
             apply: p(gpu, &cgm, "apply"),
             step_x: p(gpu, &cgm, "step_x"),
             direction: p(gpu, &cgm, "direction"),
@@ -134,9 +167,7 @@ impl Solver {
             dot1: p(gpu, &red, "dot1"),
             dot2: p(gpu, &red, "dot2"),
             levels,
-            cg,
-            dots,
-            parts,
+            rhs,
             x,
         }
     }
@@ -145,56 +176,63 @@ impl Solver {
         self.levels.len()
     }
 
-    /// Coarse cell types from the fine level's, once per substep after classification.
-    pub fn record_coarsen(&self, ops: &mut Vec<Op>) {
+    /// Coarse cell types from the fine level's, then every level's active tiles; once per substep after
+    /// classification.
+    pub fn record_levels(&self, ops: &mut Vec<Op>) {
         for l in 0..self.levels.len().saturating_sub(1) {
             let c = &self.levels[l + 1];
             ops.push(Op { pipe: self.coarsen, bind: self.levels[l].s1, groups: groups(c.nx * c.ny) });
+        }
+        for lv in &self.levels {
+            ops.push(Op { pipe: self.tiles_reset, bind: lv.tile_bind, groups: Dispatch::Direct([1, 1]) });
+            ops.push(Op { pipe: self.tiles_mark, bind: lv.tile_bind, groups: Dispatch::Direct(lv.tiles) });
         }
     }
 
     fn vcycle(&self, ops: &mut Vec<Op>, l: usize) {
         let lv = &self.levels[l];
-        let g = groups(lv.nx * lv.ny);
+        let g = Dispatch::Indirect(lv.args);
         let op = |pipe, bind, groups| Op { pipe, bind, groups };
         if l + 1 == self.levels.len() {
-            ops.push(op(self.bottom, lv.s2, [1, 1]));
+            ops.push(op(self.bottom, lv.s2, Dispatch::Direct([1, 1])));
             return;
         }
         let c = &self.levels[l + 1];
         ops.push(op(self.first, lv.s1, g));
         ops.push(op(self.sweep, lv.s2, g));
         ops.push(op(self.residual, lv.s1, g));
-        ops.push(op(self.restrict, lv.s1, groups(c.nx * c.ny)));
+        ops.push(op(self.restrict, lv.s1, Dispatch::Indirect(c.args)));
         self.vcycle(ops, l + 1);
         ops.push(op(self.prolong, lv.s2, g));
         ops.push(op(self.sweep, lv.s1, g));
         ops.push(op(self.sweep, lv.s2, g));
     }
 
-    fn dot(&self, ops: &mut Vec<Op>, which: usize) {
-        ops.push(Op { pipe: self.dot1, bind: self.dots[which], groups: [self.parts, 1] });
-        ops.push(Op { pipe: self.dot2, bind: self.dots[which], groups: [1, 1] });
+    fn dot(&self, ops: &mut Vec<Op>, bind: usize) {
+        ops.push(Op { pipe: self.dot1, bind, groups: Dispatch::Indirect(self.levels[0].args) });
+        ops.push(Op { pipe: self.dot2, bind, groups: Dispatch::Direct([1, 1]) });
     }
 
-    /// Solves into `x` for right-hand side `rhs` (an index into the list given to `new`).
+    /// Solves into `x[rhs]` for right-hand side `rhs` (an index into the list given to `new`).
     pub fn record(&self, ops: &mut Vec<Op>, rhs: usize, iterations: u32) {
-        let (bind, bind_first) = self.cg[rhs];
-        let lv = &self.levels[0];
-        let g = groups(lv.nx * lv.ny);
+        let rh = &self.rhs[rhs];
+        let g = Dispatch::Indirect(self.levels[0].args);
         let op = |pipe, bind| Op { pipe, bind, groups: g };
-        ops.push(op(self.start, bind));
+        ops.push(op(self.start, rh.bind));
+        if rh.warm {
+            ops.push(op(self.start_r, rh.bind));
+        }
         self.vcycle(ops, 0);
-        self.dot(ops, 0);
-        ops.push(op(self.direction, bind_first));
+        self.dot(ops, rh.dots[0]);
+        ops.push(op(self.direction, rh.bind_first));
         for _ in 0..iterations {
-            ops.push(op(self.apply, bind));
-            self.dot(ops, 2);
-            ops.push(op(self.step_x, bind));
+            ops.push(op(self.apply, rh.bind));
+            self.dot(ops, rh.dots[2]);
+            ops.push(op(self.step_x, rh.bind));
             self.vcycle(ops, 0);
-            self.dot(ops, 1);
-            ops.push(op(self.direction, bind));
-            ops.push(Op { pipe: self.roll, bind, groups: [1, 1] });
+            self.dot(ops, rh.dots[1]);
+            ops.push(op(self.direction, rh.bind));
+            ops.push(Op { pipe: self.roll, bind: rh.bind, groups: Dispatch::Direct([1, 1]) });
         }
     }
 }
