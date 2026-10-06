@@ -30,10 +30,11 @@ fn scatter(mass: &Shared<f32>, vol: &Shared<f32>, mom: &Shared<f32>, w: usize, f
     }
 }
 
-/// The velocity at (fx, fy) and its affine terms, weighted sums of the 3 x 3 faces around it.
-fn gather(field: &[f32], w: usize, fx: f32, fy: f32, h: f32) -> (f32, f32, f32) {
+/// The velocity at (fx, fy) and its affine terms, weighted sums of the 3 x 3 faces around it; with `old`, also the
+/// velocity of `old` there, on the same weights (FLIP's grid change).
+fn gather(field: &[f32], old: Option<&[f32]>, w: usize, fx: f32, fy: f32, h: f32) -> (f32, f32, f32, f32) {
     let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
-    let (mut vel, mut cx, mut cy) = (0.0f32, 0.0f32, 0.0f32);
+    let (mut vel, mut cx, mut cy, mut was) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     for b in 0..3 {
         let f = (by + b) as usize * w + bx as usize;
         let dy = (by + b) as f32 - fy;
@@ -45,8 +46,13 @@ fn gather(field: &[f32], w: usize, fx: f32, fy: f32, h: f32) -> (f32, f32, f32) 
             cx += wt * val * ((bx + a as i32) as f32 - fx) * h;
             cy += wt * val * dy * h;
         }
+        if let Some(old) = old {
+            for (a, &o) in old[f..f + 3].iter().enumerate() {
+                was += wx[a] * wy[b as usize] * o;
+            }
+        }
     }
-    (vel, cx, cy)
+    (vel, cx, cy, was)
 }
 
 impl Mac {
@@ -132,17 +138,15 @@ impl Mac {
             for k in job * PARTICLES..((job + 1) * PARTICLES).min(n) {
                 let (gx, gy) = self.grid_coords(x[k], y[k]);
                 let a = flip.get(material[k] as usize).copied().unwrap_or(0.0);
-                let blend = |new: f32, field: &[f32], w: usize, fx: f32, fy: f32, mine: f32| {
-                    if a > 0.0 { a * (mine + new - gather(field, w, fx, fy, h).0) + (1.0 - a) * new } else { new }
-                };
+                let blend = |new: f32, was: f32, mine: f32| if a > 0.0 { a * (mine + new - was) + (1.0 - a) * new } else { new };
                 // SAFETY: particle k belongs to this job alone.
                 let (vx, vy, cux, cuy, cvx, cvy) = unsafe { (vx.at(k), vy.at(k), cux.at(k), cuy.at(k), cvx.at(k), cvy.at(k)) };
-                let (vel, cx, cy) = gather(&self.u, self.nx + 1, gx, gy - 0.5, h);
-                *vx = blend(vel, old.0, self.nx + 1, gx, gy - 0.5, *vx);
+                let (vel, cx, cy, was) = gather(&self.u, (a > 0.0).then_some(old.0), self.nx + 1, gx, gy - 0.5, h);
+                *vx = blend(vel, was, *vx);
                 *cux = k4 * cx;
                 *cuy = k4 * cy;
-                let (vel, cx, cy) = gather(&self.v, self.nx, gx - 0.5, gy, h);
-                *vy = blend(vel, old.1, self.nx, gx - 0.5, gy, *vy);
+                let (vel, cx, cy, was) = gather(&self.v, (a > 0.0).then_some(old.1), self.nx, gx - 0.5, gy, h);
+                *vy = blend(vel, was, *vy);
                 *cvx = k4 * cx;
                 *cvy = k4 * cy;
             }
