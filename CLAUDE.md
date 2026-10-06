@@ -41,7 +41,10 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `jp bench --gpu <scale> <ticks>` | the same on the GPU solver: adapter, ms per substep, per-phase GPU timestamps; 15 is 2M |
 | `jp series <scene> <s> <every> --gpu` | the series and bands with the matter step on the GPU (liquid of one density only, for now) |
 | `jp live [scale]` / `jp live [scale] --check <dir>` | the dam break in a window on the GPU: drag pours, right- or shift-drag pushes, space pauses, R resets; `--check` scripts the pointer, prints numbers each second, writes stills |
-| `cargo build --release -p jp-web --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/jp_web.wasm public/viewer/jp.wasm` | the viewer's wasm; rebuild after any sim change |
+| `tools/build-web.sh [--single]` | both viewer builds (ADR 0024): `public/viewer/jp.wasm` (stable, simd128 via `.cargo/config.toml`) and the threaded `public/viewer/mt/` (nightly, atomics, wasm-bindgen 0.2.129 CLI); rebuild after any sim change |
+| `node tools/viewer-bench.mjs [drags\|gravel\|heavy] [url] [--threads n]` | the viewer in headless Chromium with scripted pours: ms a tick and sim/real each second |
+| `node tools/wasm-bench.mjs [file.wasm]` | the heavy pour replayed tick by tick under Node, hash at the end; run under `/usr/bin/time -l` for instructions |
+| `RAYON_NUM_THREADS=1 /usr/bin/time -l jp cases cost/ --jobs 1` | the cost measure on a loaded machine: instructions retired; then `git checkout tests/history/cases.jsonl` |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 
 ## Docs index

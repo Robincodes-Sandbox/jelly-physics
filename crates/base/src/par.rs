@@ -43,6 +43,8 @@ pub fn sum_f64<F: Fn(usize) -> f64 + Sync + Send>(jobs: usize, items: usize, min
             return parts.iter().fold(0.0, |s, x| s + x);
         }
     }
+    #[cfg(not(feature = "threads"))]
+    let _ = (items, min);
     (0..jobs).map(f).fold(0.0, |s, x| s + x)
 }
 

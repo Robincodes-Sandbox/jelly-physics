@@ -35,7 +35,8 @@ floor, free faces invalidated. Tried and reverted, each measured on `rest/sand-h
   let it through or froze heaps mid-slump.
 - **Invalidating free faces under the elastoplastic model too.** Regressed its bands, which were measured with the
   leak; gated to frictional.
-- **Sweeps.** 30 is as good as 50 or 100 on the laws and up to 1 ms a tick cheaper on a sand pour.
+- **Sweeps.** 30 is as good as 50 or 100 on the laws and up to 1 ms a tick cheaper on a sand pour, at cfl 1 only.
+  At cfl 2 it leaves heaps at 27 to 30 deg; see below.
 
 ## In the browser, frictional against elastoplastic (2026-10-06, f8f504d)
 
@@ -43,3 +44,27 @@ Headless Chromium on the viewer at 1.5 cm, the same scripted drags (three sand p
 still), ms a tick from the inspector: peak 25.5 against 7.5, after the pours 12 to 16 against 1.4, and the elastic
 build fell behind real time (sim 24.6 s at 25 s wall) where the frictional one kept up. Script: drag with Playwright,
 read `.label` each second; swap the wasm by building with the other `granular_model` and restore after.
+
+## Longer substeps (ADR 0023, 2026-10-06)
+
+Robin, after threads and spans: still very slow dropping gravel into water. No pass dominated (about 250 ns a
+particle a substep each); the substep count did. cfl 1 to 3 with friction at 90 sweeps: cost cases 144.9 G to
+91.2 G instructions.
+
+- **A fixed sweep count hides a dt dependence.** Raising cfl with 30 friction sweeps flattened heaps (27 deg). It
+  looked like dt; sweeping the count showed convergence: at 60+ sweeps repose is the same from cfl 1 to 3.
+- **Converging one solve can expose another.** With friction converged, strata ran its pressure solve to the cap on
+  a pocket of liquid sealed by settled tiles: a Neumann-only system whose rhs sums to 1e-7, not 0. Two case worlds
+  did not reproduce it; a hand-built grid in a unit test did (5 iterations against 400).
+- **Measure by instructions retired.** `RAYON_NUM_THREADS=1 /usr/bin/time -l jp cases <filter> --jobs 1`, then
+  `git checkout tests/history/cases.jsonl`. Wall clock here swings 30 % or more with the other sessions.
+
+## The browser build (ADR 0024)
+
+- Threads in Chromium measured within noise of one thread at a load of 8 to 14. The Node replay
+  (`tools/wasm-bench.mjs`, instructions retired) is the number to trust for single-threaded wasm.
+- simd128: 9 % fewer instructions, same hash.
+- Caddy runs as root on this machine: `brew services restart caddy` leaves the old config. Use
+  `caddy reload --config /opt/homebrew/etc/Caddyfile --adapter caddyfile`.
+- zsh does not word-split `$s`: a variable holding `--set a=b` reaches `jp` as one argument and the setting looks
+  ignored. Use `${=s}`.

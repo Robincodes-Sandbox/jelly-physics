@@ -82,8 +82,16 @@ stays selectable. One thread: robin-floor 15.44 to 2.51 ms a tick (6.2x, PASS), 
 water plus one grain 3.9x. Native and wasm hashes match (scenes 1 to 3, 0.1 m, 300 ticks). Laws hold (column
 collapse 61.5 px, sand 35.2 deg, gravel 36.5). WRONG under it, numbers in the ADR: heap surfaces creep at 1 to 2 px/s,
 so heaps do not fully sleep, and the report's coarse sand pours freeze mid-slump steep asleep (40.8, 41.6 deg) against
-flat awake (29.7, 23.6); settle/heap peak 19.0; sand on water stays on top. Next: threads (deterministic, thread-count
-independent, native and wasm), then the creep.
+flat awake (29.7, 23.6); settle/heap peak 19.0; sand on water stays on top.
+
+Speed, 2026-10-06 (Robin: "still very slow when e.g. dropping gravel into water"). Threads over fixed partitions
+(ADR 0021, rayon, one hash for any thread count), grid passes over spans near matter (0022), then longer substeps
+(0023: cfl 3, friction 90 sweeps, sealed pockets solvable, PHYSICS_VERSION 2). Cost cases 144.9 G to 91.2 G
+instructions at one thread; gravel-into-water 7.84 to 4.63 ms a tick; the viewer's heavy pour in wasm 330 G to 152 G.
+Browser threads (0024: wasm-bindgen-rayon, nightly, COOP/COEP on Caddy, `tools/build-web.sh`) work and fall back to
+the single build; their gain is not measurable on this loaded machine. Report 19 WRONG (was 20): sand-pour heaps
+are steeper with friction converged (0.05 m 39.6 deg, aspect 0.786). Next: the steep heaps and the creep, a
+residual stop for the friction sweeps, then measure browser threads on a quiet machine.
 
 ## Direction from Robin (2026-10-05, after the films)
 

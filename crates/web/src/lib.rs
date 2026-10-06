@@ -8,6 +8,10 @@ use jp_materials::{Family, MaterialId};
 use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::cell::RefCell;
 
+/// The threaded build's pool: `await initThreadPool(n)` from JS before the first step (ADR 0024).
+#[cfg(feature = "threads")]
+pub use wasm_bindgen_rayon::init_thread_pool;
+
 struct Viewer {
     sim: Sim,
     scene: Scene,

@@ -9,14 +9,31 @@ const BUDGET_MS = 12;
 const ROWS_PER_S = 60;
 const FAMILY = ['solid', 'liquid', 'granular'];
 
-// Instantiated from bytes rather than streamed, so a server without the application/wasm type still works.
-const res = await fetch('viewer/jp.wasm');
-if (!res.ok || res.headers.get('content-type')?.startsWith('text/html')) {
-  document.getElementById('status').textContent = 'viewer/jp.wasm missing: build the web crate';
-  throw new Error('jp.wasm missing');
+// Threads need a cross-origin isolated page (COOP and COEP headers) for shared memory: then the threaded build
+// (ADR 0024), its pool of web workers sized by ?threads=n, default 4 (natively four beat ten, ADR 0021). Otherwise,
+// or with ?threads=1, the single-threaded jp.wasm, instantiated from bytes so a server without the application/wasm
+// type still works. Both run the same bits.
+const want = Number(new URLSearchParams(location.search).get('threads') ?? Math.min(4, navigator.hardwareConcurrency || 1));
+async function load() {
+  if (self.crossOriginIsolated && want > 1) {
+    try {
+      const mt = await import('./mt/jp_web.js');
+      const exports = await mt.default({ module_or_path: new URL('mt/jp_web_bg.wasm', import.meta.url) });
+      await mt.initThreadPool(want);
+      return [exports, want];
+    } catch (e) {
+      console.warn('threaded build failed, falling back:', e);
+    }
+  }
+  const res = await fetch('viewer/jp.wasm');
+  if (!res.ok || res.headers.get('content-type')?.startsWith('text/html')) {
+    document.getElementById('status').textContent = 'viewer/jp.wasm missing: build the web crate';
+    throw new Error('jp.wasm missing');
+  }
+  const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
+  return [instance.exports, 1];
 }
-const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
-const jp = instance.exports;
+const [jp, THREADS] = await load();
 const $ = (id) => document.getElementById(id);
 
 let pane = null;
@@ -29,7 +46,7 @@ const pointer = { x: 0, y: 0, down: false, erase: false, lx: 0, ly: 0, grab: fal
 
 function materialName(h, id) {
   const ptr = jp.jp_material_name(h, id);
-  return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, jp.jp_name_len()));
+  return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, jp.jp_name_len()).slice());
 }
 
 function palette(h) {
@@ -161,7 +178,7 @@ function frame(now) {
     if (owed > TICK_S) owed = 0;
     simSpent += stepped * TICK_S; realSpent += real;
     const rate = realSpent > 0 ? simSpent / realSpent : 1;
-    $('status').textContent = `physics v${jp.jp_physics_version()}  sim/real ${rate.toFixed(2)}`;
+    $('status').textContent = `physics v${jp.jp_physics_version()}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}`;
     draw();
     if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   }

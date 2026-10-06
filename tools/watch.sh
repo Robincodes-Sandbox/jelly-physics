@@ -7,10 +7,8 @@ export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 stamp=$(mktemp)
 build() {
   echo "$(date +%T) building"
-  if cargo build --release -p jp-web --target wasm32-unknown-unknown 2>&1 | grep -E "^(error|warning: unused)" -A5; then :; fi
-  if [ -f target/wasm32-unknown-unknown/release/jp_web.wasm ] && [ target/wasm32-unknown-unknown/release/jp_web.wasm -nt "$stamp" ]; then
-    cp target/wasm32-unknown-unknown/release/jp_web.wasm public/viewer/jp.wasm
-    echo "$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- crates data || echo '+dirty') $(date +%s)" > public/viewer/build.txt
+  # Both builds (ADR 0024); build-web.sh writes build.txt last, which the open page watches.
+  if tools/build-web.sh && [ public/viewer/jp.wasm -nt "$stamp" ]; then
     echo "$(date +%T) viewer live"
     if [ "$1" = "--report" ]; then
       cargo build --release -p jp-harness 2>&1 | grep -E "^error" -A5

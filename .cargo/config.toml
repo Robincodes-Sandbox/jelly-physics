@@ -1,0 +1,5 @@
+# Every current browser runs 128-bit wasm SIMD (Chrome 91, Firefox 89, Safari 16.4): about 9 percent fewer
+# instructions on the viewer's heavy pour, same hash (ADR 0024). tools/build-web.sh's threaded build sets RUSTFLAGS,
+# which replaces this, so it names simd128 itself.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

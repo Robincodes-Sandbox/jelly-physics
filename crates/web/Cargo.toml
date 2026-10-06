@@ -12,3 +12,9 @@ jp-sim.workspace = true
 jp-render.workspace = true
 jp-harness.workspace = true
 jp-materials.workspace = true
+wasm-bindgen = { version = "=0.2.129", optional = true }
+wasm-bindgen-rayon = { version = "=1.3.0", features = ["no-bundler"], optional = true }
+
+[features]
+# The threaded browser build (ADR 0024): nightly, atomics, wasm-bindgen's glue and a rayon pool of web workers.
+threads = ["dep:wasm-bindgen", "dep:wasm-bindgen-rayon", "jp-harness/threads"]
