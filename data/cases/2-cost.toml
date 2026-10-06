@@ -134,3 +134,34 @@ from = 6
 range = [0, 0.5]
 kind = "speed"
 basis = "brief 10: 20,000 particles within 10 ms on the web"
+
+[[case]]
+id = "cost/gravel-into-water"
+category = "cost"
+title = "gravel dropped into a pool"
+about = "Robin, 2026-10-06: still very slow when dropping gravel into water. The viewer's 408 x 224 px sandbox, a pool 40 px deep across the middle, gravel poured from high above it for three seconds."
+world = [408, 224]
+seconds = 7
+[[case.do]]
+fill = "water"
+rect = [100, 0, 308, 40]
+[[case.do]]
+at = 0.5
+pour = "gravel"
+spout = [204, 200, 12]
+rows_per_s = 60
+for_s = 3
+[[case.expect]]
+series = "us_pixel"
+reduce = "mean"
+from = 1
+range = [0, 0.5]
+kind = "speed"
+basis = "brief 10: 20,000 particles within 10 ms on the web"
+[[case.expect]]
+series = "us_pixel"
+reduce = "mean"
+from = 5.5
+range = [0, 0.1]
+kind = "speed"
+basis = "two seconds after the pour stops the pool is still and the gravel at rest on its floor"

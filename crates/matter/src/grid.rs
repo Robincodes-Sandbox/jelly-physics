@@ -15,6 +15,11 @@ pub const SOLID: u8 = 2;
 /// Cells of empty margin around the particles' bounding box; covers the stencil plus one substep of travel.
 const MARGIN: i32 = 4;
 
+/// Cells around every particle's cell that the grid passes visit (ADR 0022). A particle reads and writes faces within
+/// one cell of its own; outside the region a pass can differ from the whole box by one cell a local pass and three
+/// for the extrapolation, so six keeps every face a particle touches exactly as the whole box computes it.
+const REACH: usize = 6;
+
 #[derive(Default)]
 pub struct Mac {
     pub nx: usize,
@@ -46,6 +51,12 @@ pub struct Mac {
     /// The cell holds particles of more than one density; only then does anything slip (slip.rs).
     pub mixed: Vec<bool>,
     pub solid_px: Vec<bool>,
+    /// Per cell row, the cells `[a, e)` the passes visit: the rows' particles widened by `REACH` cells each way. Every
+    /// cell outside keeps its cleared value (air, no velocity, nothing valid).
+    pub span: Vec<(usize, usize)>,
+    /// The same for u faces (rows of cells) and v faces (`ny + 1` rows, between cell rows).
+    pub uspan: Vec<(usize, usize)>,
+    pub vspan: Vec<(usize, usize)>,
     cmass: Vec<f32>,
     cvol: Vec<f32>,
     gmass: Vec<f32>,
@@ -61,6 +72,15 @@ pub fn weights(f: f32) -> (i32, [f32; 3]) {
     let b = d - 1.0;
     let c = d - 0.5;
     (base as i32, [0.5 * a * a, 0.75 - b * b, 0.5 * c * c])
+}
+
+/// The smallest range holding both, either possibly empty.
+pub fn hull(a: (usize, usize), b: (usize, usize)) -> (usize, usize) {
+    match (a.0 < a.1, b.0 < b.1) {
+        (true, true) => (a.0.min(b.0), a.1.max(b.1)),
+        (true, false) => a,
+        (false, _) => b,
+    }
 }
 
 fn resize<T: Clone>(v: &mut Vec<T>, n: usize, x: T) {
@@ -125,6 +145,35 @@ impl Mac {
         resize(&mut self.granular, nc, false);
         resize(&mut self.mixed, nc, false);
         resize(&mut self.solid_px, nc * 4, false);
+        self.fit_spans(p);
+    }
+
+    /// `span`, `uspan` and `vspan` from the particles' cells: per row the leftmost and rightmost, then the hull over
+    /// `REACH` rows either way, widened by `REACH`.
+    fn fit_spans(&mut self, p: &Particles) {
+        let (nx, ny) = (self.nx, self.ny);
+        let mut ends = vec![(usize::MAX, 0usize); ny];
+        for k in 0..p.len() {
+            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
+            let (i, j) = (floor_i32(gx).max(0) as usize, (floor_i32(gy).max(0) as usize).min(ny - 1));
+            ends[j] = (ends[j].0.min(i), ends[j].1.max(i + 1));
+        }
+        self.span.clear();
+        for j in 0..ny {
+            let (mut a, mut e) = (usize::MAX, 0usize);
+            for r in j.saturating_sub(REACH)..(j + REACH + 1).min(ny) {
+                (a, e) = (a.min(ends[r].0), e.max(ends[r].1));
+            }
+            self.span.push(if a < e { (a.saturating_sub(REACH), (e + REACH).min(nx)) } else { (0, 0) });
+        }
+        self.uspan.clear();
+        self.uspan.extend(self.span.iter().map(|&(a, e)| if a < e { (a, e + 1) } else { (0, 0) }));
+        self.vspan.clear();
+        for j in 0..=ny {
+            let below = if j > 0 { self.span[j - 1] } else { (0, 0) };
+            let above = if j < ny { self.span[j] } else { (0, 0) };
+            self.vspan.push(hull(below, above));
+        }
     }
 
     /// The cell holding a point, if it is inside the box.
@@ -195,7 +244,7 @@ impl Mac {
         let cell_vol = self.h * self.h * self.s;
         let fill = params.settings.matter_cell_fill;
         for j in 0..self.ny {
-            for i in 0..self.nx {
+            for i in self.span[j].0..self.span[j].1 {
                 let c = self.ci(i, j);
                 let solid = [(0, 0), (1, 0), (0, 1), (1, 1)]
                     .iter()
@@ -234,7 +283,7 @@ impl Mac {
     /// left for extrapolation, so particles beside a wall read their own tangential velocity there: free slip.
     pub fn enforce_solids(&mut self) {
         for j in 0..self.ny {
-            for i in 0..=self.nx {
+            for i in self.uspan[j].0..self.uspan[j].1 {
                 let (a, b) = (self.kind(i as isize - 1, j as isize) == SOLID, self.kind(i as isize, j as isize) == SOLID);
                 if a || b {
                     let f = self.ui(i, j);
@@ -244,7 +293,7 @@ impl Mac {
             }
         }
         for j in 0..=self.ny {
-            for i in 0..self.nx {
+            for i in self.vspan[j].0..self.vspan[j].1 {
                 let (a, b) = (self.kind(i as isize, j as isize - 1) == SOLID, self.kind(i as isize, j as isize) == SOLID);
                 if a || b {
                     let f = self.vi(i, j);
@@ -259,7 +308,7 @@ impl Mac {
     /// them. They keep no velocity of their own (gravity, kernel spill), so extrapolation fills them from the matter.
     pub fn invalidate_free_faces(&mut self) {
         for j in 0..self.ny {
-            for i in 0..=self.nx {
+            for i in self.uspan[j].0..self.uspan[j].1 {
                 let (a, b) = (self.kind(i as isize - 1, j as isize), self.kind(i as isize, j as isize));
                 if a != SOLID && b != SOLID && a != MATTER && b != MATTER {
                     let f = self.ui(i, j);
@@ -268,7 +317,7 @@ impl Mac {
             }
         }
         for j in 0..=self.ny {
-            for i in 0..self.nx {
+            for i in self.vspan[j].0..self.vspan[j].1 {
                 let (a, b) = (self.kind(i as isize, j as isize - 1), self.kind(i as isize, j as isize));
                 if a != SOLID && b != SOLID && a != MATTER && b != MATTER {
                     let f = self.vi(i, j);
@@ -288,8 +337,8 @@ impl Mac {
         u.clone_from(&self.u);
         v.clone_from(&self.v);
         for _ in 0..layers {
-            extrapolate_layer(u, &mut uv, &mut was, nx + 1, ny);
-            extrapolate_layer(v, &mut vv, &mut was, nx, ny + 1);
+            extrapolate_layer(u, &mut uv, &mut was, nx + 1, ny, &self.uspan);
+            extrapolate_layer(v, &mut vv, &mut was, nx, ny + 1, &self.vspan);
         }
     }
 
@@ -297,18 +346,19 @@ impl Mac {
         let (nx, ny) = (self.nx, self.ny);
         let mut was = Vec::new();
         for _ in 0..layers {
-            extrapolate_layer(&mut self.u, &mut self.uvalid, &mut was, nx + 1, ny);
-            extrapolate_layer(&mut self.v, &mut self.vvalid, &mut was, nx, ny + 1);
+            extrapolate_layer(&mut self.u, &mut self.uvalid, &mut was, nx + 1, ny, &self.uspan);
+            extrapolate_layer(&mut self.v, &mut self.vvalid, &mut was, nx, ny + 1, &self.vspan);
         }
     }
 }
 
-/// One layer of invalid faces takes the mean of its valid neighbours, in the order left, right, below, above.
-fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], was: &mut Vec<bool>, w: usize, h: usize) {
+/// One layer of invalid faces takes the mean of its valid neighbours, in the order left, right, below, above; only
+/// the faces in `spans`, one range a row.
+fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], was: &mut Vec<bool>, w: usize, h: usize, spans: &[(usize, usize)]) {
     was.clear();
     was.extend_from_slice(valid);
     for j in 0..h {
-        for i in 0..w {
+        for i in spans[j].0..spans[j].1 {
             let f = j * w + i;
             if was[f] {
                 continue;

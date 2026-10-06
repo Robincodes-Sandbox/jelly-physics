@@ -31,7 +31,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
     let mut urho = vec![0.0f32; mac.u.len()];
     let mut vrho = vec![0.0f32; mac.v.len()];
     for j in 0..ny {
-        for i in 0..=nx {
+        for i in mac.uspan[j].0..mac.uspan[j].1 {
             let f = mac.ui(i, j);
             let a = if i > 0 { mac.rho[mac.ci(i - 1, j)] } else { 0.0 };
             let b = if i < nx { mac.rho[mac.ci(i, j)] } else { 0.0 };
@@ -39,7 +39,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
         }
     }
     for j in 0..=ny {
-        for i in 0..nx {
+        for i in mac.vspan[j].0..mac.vspan[j].1 {
             let f = mac.vi(i, j);
             let a = if j > 0 { mac.rho[mac.ci(i, j - 1)] } else { 0.0 };
             let b = if j < ny { mac.rho[mac.ci(i, j)] } else { 0.0 };
@@ -48,7 +48,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
     }
     let scale = dt / (h * h);
     for j in 0..ny {
-        for i in 0..nx {
+        for i in mac.span[j].0..mac.span[j].1 {
             let c = mac.ci(i, j);
             if mac.cell[c] != MATTER {
                 continue;
@@ -93,8 +93,8 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
     dv.iter_mut().for_each(|x| *x = 0.0);
     if s.density_correction > 0.0 {
         let mut any = false;
-        for c in 0..nx * ny {
-            rhs[c] = 0.0;
+        rhs.iter_mut().for_each(|x| *x = 0.0);
+        for c in (0..ny).flat_map(|j| (mac.span[j].0..mac.span[j].1).map(move |i| j * nx + i)) {
             let (i, j) = ((c % nx) as isize, (c / nx) as isize);
             let enclosed = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().all(|&(a, b)| mac.kind(i + a, j + b) != AIR);
             if mac.cell[c] == MATTER && (mac.occupancy[c] > 1.0 || enclosed) {
@@ -119,10 +119,10 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
 /// Subtracts dt / (rho h) times the pressure gradient from the faces beside matter, air at p = 0. `mark` records
 /// the faces as valid velocity.
 fn gradient(mac: &mut Mac, dt: f32, urho: &[f32], vrho: &[f32], u: &mut [f32], v: &mut [f32], mark: bool) {
-    let (nx, ny, h) = (mac.nx, mac.ny, mac.h);
+    let (ny, h) = (mac.ny, mac.h);
 
     for j in 0..ny {
-        for i in 0..=nx {
+        for i in mac.uspan[j].0..mac.uspan[j].1 {
             let (l, r) = (mac.kind(i as isize - 1, j as isize), mac.kind(i as isize, j as isize));
             if l == SOLID || r == SOLID || (l != MATTER && r != MATTER) {
                 continue;
@@ -135,7 +135,7 @@ fn gradient(mac: &mut Mac, dt: f32, urho: &[f32], vrho: &[f32], u: &mut [f32], v
         }
     }
     for j in 0..=ny {
-        for i in 0..nx {
+        for i in mac.vspan[j].0..mac.vspan[j].1 {
             let (b, t) = (mac.kind(i as isize, j as isize - 1), mac.kind(i as isize, j as isize));
             if b == SOLID || t == SOLID || (b != MATTER && t != MATTER) {
                 continue;

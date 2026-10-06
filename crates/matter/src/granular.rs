@@ -113,15 +113,20 @@ fn corner_limit(mac: &Mac, load: &[f32], g: f32, i: isize, j: isize) -> (f32, bo
 fn overburden(mac: &Mac, g: f32) -> Vec<f32> {
     let (nx, ny, h) = (mac.nx, mac.ny, mac.h);
     let mut load = vec![0.0f32; nx * ny];
-    for i in 0..nx {
-        let mut above = 0.0f32;
-        for j in (0..ny).rev() {
+    // Row by row from the top, a running weight per column; a column that leaves the visited span (air) restarts.
+    let (mut above, mut seen) = (vec![0.0f32; nx], vec![usize::MAX; nx]);
+    for j in (0..ny).rev() {
+        for i in mac.span[j].0..mac.span[j].1 {
+            if seen[i] != j + 1 {
+                above[i] = 0.0;
+            }
+            seen[i] = j;
             let c = mac.ci(i, j);
             if mac.cell[c] == MATTER {
-                load[c] = above + mac.rho[c] * g * h * 0.5;
-                above += mac.rho[c] * g * h;
+                load[c] = above[i] + mac.rho[c] * g * h * 0.5;
+                above[i] += mac.rho[c] * g * h;
             } else {
-                above = 0.0;
+                above[i] = 0.0;
             }
         }
     }
@@ -166,7 +171,9 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
         let out = unsafe { lists.at(band) };
         let mac = mac_ro;
         for j in band * BAND..((band + 1) * BAND).min(ny + 1) {
-            for i in 0..=nx {
+            // Corners touching a visited cell; every other cell is air, so nothing else holds a row.
+            let (a, e) = mac.vspan[j];
+            for i in a..if a < e { e + 1 } else { a } {
                 let (ii, jj) = (i as isize, j as isize);
                 if i < nx && j < ny {
                     let c = mac.ci(i, j);
