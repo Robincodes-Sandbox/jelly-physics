@@ -160,6 +160,12 @@ impl<'a, T> Shared<'a, T> {
         unsafe { &mut *self.ptr.add(i) }
     }
 
+    /// The first element, for loops whose indices were checked when they were built: reads and writes through it
+    /// carry no bounds check. Each access is the caller's to prove in bounds and exclusive, as `at`.
+    pub fn ptr(&self) -> *mut T {
+        self.ptr
+    }
+
     /// # Safety
     /// No other job reads or writes `a..e` while the slice lives.
     #[allow(clippy::mut_from_ref)]

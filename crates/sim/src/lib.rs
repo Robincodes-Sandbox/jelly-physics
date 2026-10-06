@@ -18,7 +18,7 @@ use jp_matter::{MatterParams, MatterSolver, StepStats};
 use jp_world::World;
 
 /// Bumped whenever simulated behaviour changes; stamped on reports and replays.
-pub const PHYSICS_VERSION: u32 = 4;
+pub const PHYSICS_VERSION: u32 = 5;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TickStats {
