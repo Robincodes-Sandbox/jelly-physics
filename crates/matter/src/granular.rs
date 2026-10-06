@@ -248,6 +248,13 @@ pub fn friction(mac: &mut Mac, warm: &mut Warm, dt: f32, g: f32, iterations: u32
                 }
             }
         }
+        // Red-black within the band: cell rows of even columns, then odd, then corner rows the same. Rows next to
+        // each other in the sweep then share no face, so each one's update need not wait for the last one's.
+        let key = |k: &Keep| (k.tau as u32) * 2 + (k.at % (nx as u32 + 1)) % 2;
+        let mut order: Vec<u32> = (0..out.0.len() as u32).collect();
+        order.sort_by_key(|&n| key(&out.1[n as usize]));
+        out.0 = order.iter().map(|&n| out.0[n as usize]).collect();
+        out.1 = order.iter().map(|&n| out.1[n as usize]).collect();
     });
     let rows_total: usize = bands.iter().map(|b| b.0.len()).sum();
     if rows_total == 0 {

@@ -159,9 +159,14 @@ function draw() {
   p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${jp.jp_bodies(p.h)} bodies  ${p.ms.toFixed(1)} ms/tick`;
 }
 
+// Frames drawn in the last whole second, for the status line.
+let fps = 0, frames = 0, fpsFrom = 0;
+
 function frame(now) {
   const real = Math.min((now - last) / 1000, 0.1);
   last = now;
+  frames++;
+  if (now - fpsFrom >= 1000) { fps = Math.round(frames * 1000 / (now - fpsFrom)); frames = 0; fpsFrom = now; }
   if (!paused && pane) {
     owed += real;
     const t0 = performance.now();
@@ -178,7 +183,7 @@ function frame(now) {
     if (owed > TICK_S) owed = 0;
     simSpent += stepped * TICK_S; realSpent += real;
     const rate = realSpent > 0 ? simSpent / realSpent : 1;
-    $('status').textContent = `physics v${jp.jp_physics_version()}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}`;
+    $('status').textContent = `physics v${jp.jp_physics_version()}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps`;
     draw();
     if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   }
