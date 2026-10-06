@@ -20,3 +20,9 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
    thrown at a rock step tumble and come to rest by 3 s. Live at https://pixel-game-4.projects.localhost/ (scene
    "topple"; pick rock, wood or brick with "body" beside the palette and drag a rectangle; press a body to carry
    and throw it). Fracture's look waits on your verdict: too bouncy, too floaty, too stiff?
+7. **Grains without the elastic wave: does the look hold?** https://pixel-game-4.projects.localhost/report/grains/
+   puts the grains now (top) against the frictional model (below, ADR 0020) on your sandbox floor, sand and gravel
+   pours, a column collapse and a settling heap; strips and films. Your floor goes from 15.4 to 2.5 ms a tick.
+   Differences to judge: the frictional heap is rounder and smoother, the column runs out where the old one stood,
+   and a resting heap's surface still creeps (WRONG, fix in hand). Yes makes it the default for every granular
+   material, then threads.

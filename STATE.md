@@ -81,8 +81,9 @@ without the elastic wave, then threads, and wants the fixes across every simulat
 `granular_model = "frictional"`; the default stays elastoplastic until Robin sees the filmstrip. One thread:
 robin-floor 15.44 to 2.51 ms a tick (6.2x, PASS), sand pour 3.5x, mixed pour 3.3x, water plus one grain 3.9x. Laws
 hold (column collapse 61.5 px, sand 35.2 deg, gravel 36.5); WRONG under it: heaps creep at the surface and do not
-sleep fully, settle/heap peak 19.0 (19.4 to 23.4), sand on water stays on top. Next: filmstrip, then the default
-switch, then threads (deterministic, thread-count independent, native and wasm).
+sleep fully, settle/heap peak 19.0 (19.4 to 23.4), sand on water stays on top. Filmstrip for Robin at /report/grains/ (ROBIN-TODO 7, regenerate:
+`jp cases <ids>` with and without `--set matter.granular_model=frictional`, frames from `public/cases/data/*-look.png`).
+Next: on his yes the default switch, then threads (deterministic, thread-count independent, native and wasm).
 
 ## Direction from Robin (2026-10-05, after the films)
 
