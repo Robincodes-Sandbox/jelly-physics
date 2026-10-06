@@ -93,6 +93,11 @@ the single build; their gain is not measurable on this loaded machine. Report 19
 are steeper with friction converged (0.05 m 39.6 deg, aspect 0.786). Next: the steep heaps and the creep, a
 residual stop for the friction sweeps, then measure browser threads on a quiet machine.
 
+Snow (Robin: "not acting realistically at all"): it spreads like dry sand and a block that should stand slumps
+(`snow/column` WRONG). Cause found in the corner shear rows, two fixes tried, neither clean yet: docs/learnings/snow.md.
+Speed research for the next 50 %: docs/research/2026-10-06-speed-2.md; the profile now is friction 34 %, projection
+21 %, particle-to-grid 16 %. First lever: warm-start the friction rows and stop the sweeps on a converged max change.
+
 ## Direction from Robin (2026-10-05, after the films)
 
 The approach is sound; water and the dam break read as real, sand reads as water (known). Smoothness is the next big

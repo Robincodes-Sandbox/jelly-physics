@@ -1,0 +1,91 @@
+# Snow: light, cohesive, compressible (brief 5.4).
+
+[[case]]
+id = "snow/pour"
+category = "snow"
+title = "snow poured from high up"
+about = "Snow at 300 kg/m3, phi 38, c 1 kPa. Unjudged for now: today it spreads like dry sand, the front still running at 7 s (docs/learnings/snow.md)."
+world = [140, 60]
+seconds = 7
+[[case.do]]
+pour = "snow"
+spout = [66, 56, 8]
+rows_per_s = 30
+for_s = 5
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "snow"
+[[case.series]]
+name = "aspect"
+measure = "heap_aspect"
+material = "snow"
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+material = "snow"
+[[case.series]]
+name = "top"
+measure = "top_px"
+material = "snow"
+[[case.series]]
+name = "front"
+measure = "front_px"
+material = "snow"
+
+[[case]]
+id = "snow/column"
+category = "snow"
+title = "a block of snow stands"
+about = "A vertical cut in cohesive matter stands to H_c = (4 c / rho g) tan(45 + phi / 2): 2.8 m for snow at 300 kg/m3, phi 38, c 1 kPa, so a 0.48 m block at 1.5 cm keeps its height."
+world = [120, 50]
+seconds = 4
+[[case.do]]
+fill = "snow"
+rect = [52, 0, 68, 32]
+[[case.series]]
+name = "front"
+measure = "front_px"
+material = "snow"
+[[case.series]]
+name = "top"
+measure = "top_px"
+material = "snow"
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+material = "snow"
+[[case.expect]]
+series = "top"
+reduce = "last"
+range = [29, 32]
+kind = "law"
+basis = "cut height 2.8 m against a 0.48 m block (Terzaghi); a pixel of reading"
+
+[[case]]
+id = "snow/on-water"
+category = "snow"
+title = "snow dropped on water"
+about = "Snow is lighter than water and floats until it soaks (unmodelled). Unjudged."
+world = [80, 50]
+seconds = 6
+[[case.do]]
+fill = "water"
+rect = [0, 0, 80, 16]
+[[case.do]]
+pour = "snow"
+spout = [36, 45, 8]
+rows_per_s = 30
+for_s = 2
+[[case.series]]
+name = "top"
+measure = "top_px"
+material = "snow"
+[[case.series]]
+name = "com_y"
+measure = "com_y_px"
+material = "snow"
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+material = "snow"
