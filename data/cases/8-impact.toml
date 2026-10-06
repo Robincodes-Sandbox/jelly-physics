@@ -1,0 +1,64 @@
+# Fast impacts: the substep is longest when something moves fast, so these are the cases that judge it (ADR 0023).
+
+[[case]]
+id = "impact/gravel-into-pool"
+category = "impact"
+title = "a block of gravel dropped 3 m into a pool"
+about = "A 20 x 20 px block of gravel falls 3 m and meets a pool 40 px deep, wall to wall, at 7.7 m/s: two substeps a tick at cfl 3. Free fall, then the grains sink and the water rises by their volume."
+world = [160, 300]
+seconds = 6
+[[case.do]]
+fill = "water"
+rect = [0, 0, 160, 40]
+[[case.do]]
+fill = "gravel"
+rect = [70, 240, 90, 260]
+[[case.series]]
+name = "gravel_y"
+measure = "com_y_px"
+material = "gravel"
+[[case.series]]
+name = "water_level"
+measure = "level_px"
+material = "water"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+[[case.expect]]
+series = "gravel_y"
+reduce = "mean"
+from = 0.6
+to = 0.6
+range = [128.0, 133.0]
+kind = "law"
+basis = "free fall from y 250: 132.3 px at 0.6 s; symplectic Euler leads by g dt t / 2 = 3.3 px at a 60 Hz tick"
+[[case.expect]]
+series = "mass_kg"
+reduce = "span"
+from = 0.05
+range = [0, 1e-9]
+kind = "conservation"
+basis = "exact"
+[[case.expect]]
+series = "gravel_y"
+reduce = "last"
+range = [0.0, 10.0]
+kind = "law"
+basis = "Archimedes: gravel at 1800 kg/m3 sinks through water to the floor, 400 px spread over it"
+[[case.expect]]
+series = "water_level"
+reduce = "mean"
+from = 4
+range = [41.3, 42.8]
+kind = "conservation"
+basis = "volume: the pool's 40 px plus the gravel's grains over 160 px of floor, 41.5 px with water in the bed's pores (solid fraction 0.6) to 42.5 px without; the mean over the last two seconds, as the pool still sloshes"
+[[case.expect]]
+series = "water_top"
+reduce = "max"
+range = [0.0, 250.0]
+kind = "law"
+basis = "energy: no splash rises above the height the gravel fell from"

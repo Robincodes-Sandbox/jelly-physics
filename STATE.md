@@ -98,7 +98,11 @@ Snow (Robin: "not acting realistically at all"): it spreads like dry sand and a 
 Speed research for the next 50 %: docs/research/2026-10-06-speed-2.md; the profile was friction 34 %, projection
 21 %, particle-to-grid 16 %. Done: friction warm start and quiet-band skip, 45 sweeps (ADR 0025, PHYSICS_VERSION 3):
 cost cases 91.4 G to 80.3 G, wasm heavy pour 152 G to 126 G, report 18 WRONG. A global early exit never fires (some
-grain always flows). Next: particles sorted by cell for the transfers and advection, then the pressure solve.
+grain always flows). Then cfl 4 (ADR 0026, PHYSICS_VERSION 4), judged by the new `impact/gravel-into-pool` case:
+cost cases 72.4 G, wasm heavy pour 84.4 G (-33 %). Session total so far: cost 91.4 G to 72.4 G (-21 %), heavy pour
+152 G to 84.4 G (-44 %). Tried and dropped: a pressure warm start (1.7 %). Unjudged candidates: pcg_tolerance 1e-4
+(-3 %), multigrid_sweeps 1 (-1 %). Sorting particles is weak natively (IPC 5.3, compute-bound). Next: the friction
+sweep's inner loop, then snow.
 
 ## Direction from Robin (2026-10-05, after the films)
 
