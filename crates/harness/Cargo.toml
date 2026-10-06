@@ -17,7 +17,9 @@ toml.workspace = true
 winit = { version = "=0.30.13", optional = true }
 
 [features]
-default = ["gpu"]
+default = ["gpu", "threads"]
+# Parallel loops (ADR 0021). Off for jp-web unless its own threads feature is on.
+threads = ["jp-base/threads"]
 # The GPU solver (ADR 0011). Off for jp-web, which takes the scenes but runs the CPU reference in wasm.
 gpu = ["dep:jp-gpu", "dep:winit"]
 
@@ -25,3 +27,6 @@ gpu = ["dep:jp-gpu", "dep:winit"]
 name = "jp"
 path = "src/bin/jp/main.rs"
 required-features = ["gpu"]
+
+[dev-dependencies]
+rayon.workspace = true

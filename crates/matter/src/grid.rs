@@ -4,6 +4,7 @@
 //! (i, j + 1/2), v on horizontal faces at (i + 1/2, j), in grid units.
 
 use jp_base::dmath::{floor, floor_i32, sin, sqrt, DEG};
+use jp_base::par::{self, Shared};
 use jp_materials::{Family, MaterialId, Table};
 use jp_world::{Particles, World, CHUNK_SIZE};
 
@@ -361,44 +362,52 @@ impl Mac {
     /// cancelling the blocked component. The cancelled normal speed buys Coulomb friction on the other component,
     /// with `mu` per material id.
     pub fn advect(&self, p: &mut Particles, mu: &[f32], slip: &[f32], dt: f32) {
-        for k in 0..p.len() {
-            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
-            let cx = self.sample(&self.du, self.nx + 1, gx, gy - 0.5);
-            let cy = self.sample(&self.dv, self.nx, gx - 0.5, gy) + slip.get(k).copied().unwrap_or(0.0);
-            // The correction and the slip are relaxations: capped at a quarter cell per substep so it never outruns the CFL.
-            let cap = 0.25 * self.h / dt;
-            let c2 = cx * cx + cy * cy;
-            let k_cap = if c2 > cap * cap { cap / sqrt(c2) } else { 1.0 };
-            let (dx, dy) = (dt * (p.vx_m_s[k] + k_cap * cx), dt * (p.vy_m_s[k] + k_cap * cy));
-            // Swept in steps of at most half a pixel, so nothing passes through a wall however fast it moves.
-            let steps = (2.0 * dx.abs().max(dy.abs()) / self.s) as u32 + 1;
-            let (sx, sy) = (dx / steps as f32, dy / steps as f32);
-            let m = mu.get(p.material[k] as usize).copied().unwrap_or(0.0);
-            let rub = |t: f32, n: f32| {
-                let by = m * n.abs();
-                if t > by { t - by } else if t < -by { t + by } else { 0.0 }
-            };
-            for _ in 0..steps {
-                let (x0, y0) = (p.x_m[k], p.y_m[k]);
-                let (x1, y1) = (x0 + sx, y0 + sy);
-                if !self.solid_at(x1, y1) {
-                    (p.x_m[k], p.y_m[k]) = (x1, y1);
-                } else if !self.solid_at(x0, y1) {
-                    p.y_m[k] = y1;
-                    p.vy_m_s[k] = rub(p.vy_m_s[k], p.vx_m_s[k]);
-                    p.vx_m_s[k] = 0.0;
-                    break;
-                } else if !self.solid_at(x1, y0) {
-                    p.x_m[k] = x1;
-                    p.vx_m_s[k] = rub(p.vx_m_s[k], p.vy_m_s[k]);
-                    p.vy_m_s[k] = 0.0;
-                    break;
-                } else {
-                    p.vx_m_s[k] = 0.0;
-                    p.vy_m_s[k] = 0.0;
-                    break;
+        let material = &p.material;
+        let (xs, ys) = (Shared::new(&mut p.x_m), Shared::new(&mut p.y_m));
+        let (vxs, vys) = (Shared::new(&mut p.vx_m_s), Shared::new(&mut p.vy_m_s));
+        let n = material.len();
+        par::for_each(par::jobs(n, crate::transfer::PARTICLES), |job| {
+            for k in job * crate::transfer::PARTICLES..((job + 1) * crate::transfer::PARTICLES).min(n) {
+                // SAFETY: particle k belongs to this job alone.
+                let (x, y, vx, vy) = unsafe { (xs.at(k), ys.at(k), vxs.at(k), vys.at(k)) };
+                let (gx, gy) = self.grid_coords(*x, *y);
+                let cx = self.sample(&self.du, self.nx + 1, gx, gy - 0.5);
+                let cy = self.sample(&self.dv, self.nx, gx - 0.5, gy) + slip.get(k).copied().unwrap_or(0.0);
+                // The correction and the slip are relaxations: capped at a quarter cell per substep so it never outruns the CFL.
+                let cap = 0.25 * self.h / dt;
+                let c2 = cx * cx + cy * cy;
+                let k_cap = if c2 > cap * cap { cap / sqrt(c2) } else { 1.0 };
+                let (dx, dy) = (dt * (*vx + k_cap * cx), dt * (*vy + k_cap * cy));
+                // Swept in steps of at most half a pixel, so nothing passes through a wall however fast it moves.
+                let steps = (2.0 * dx.abs().max(dy.abs()) / self.s) as u32 + 1;
+                let (sx, sy) = (dx / steps as f32, dy / steps as f32);
+                let m = mu.get(material[k] as usize).copied().unwrap_or(0.0);
+                let rub = |t: f32, n: f32| {
+                    let by = m * n.abs();
+                    if t > by { t - by } else if t < -by { t + by } else { 0.0 }
+                };
+                for _ in 0..steps {
+                    let (x0, y0) = (*x, *y);
+                    let (x1, y1) = (x0 + sx, y0 + sy);
+                    if !self.solid_at(x1, y1) {
+                        (*x, *y) = (x1, y1);
+                    } else if !self.solid_at(x0, y1) {
+                        *y = y1;
+                        *vy = rub(*vy, *vx);
+                        *vx = 0.0;
+                        break;
+                    } else if !self.solid_at(x1, y0) {
+                        *x = x1;
+                        *vx = rub(*vx, *vy);
+                        *vy = 0.0;
+                        break;
+                    } else {
+                        *vx = 0.0;
+                        *vy = 0.0;
+                        break;
+                    }
                 }
             }
-        }
+        });
     }
 }

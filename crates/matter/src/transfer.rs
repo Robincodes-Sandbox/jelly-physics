@@ -2,16 +2,24 @@
 //! Each stencil row is a slice of three faces, so a row costs one bounds check.
 
 use crate::grid::{weights, Mac};
+use jp_base::par::{self, Shared};
 use jp_world::Particles;
+
+/// Particles per parallel job (ADR 0021).
+pub const PARTICLES: usize = 2048;
+
+/// Cell rows per scatter band; at least 3 keeps bands two apart disjoint.
+const SCATTER_ROWS: usize = 8;
 
 /// Adds one particle's mass, volume and affine momentum to the 3 x 3 faces around (fx, fy) on a face array `w` wide.
 #[allow(clippy::too_many_arguments)]
-fn scatter(mass: &mut [f32], vol: &mut [f32], mom: &mut [f32], w: usize, fx: f32, fy: f32, h: f32, m: f32, v: f32, c: (f32, f32), pvol: f32) {
+fn scatter(mass: &Shared<f32>, vol: &Shared<f32>, mom: &Shared<f32>, w: usize, fx: f32, fy: f32, h: f32, m: f32, v: f32, c: (f32, f32), pvol: f32) {
     let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
     for b in 0..3 {
         let f = (by + b) as usize * w + bx as usize;
         let dy = ((by + b) as f32 - fy) * h;
-        let (rm, rv, rp) = (&mut mass[f..f + 3], &mut vol[f..f + 3], &mut mom[f..f + 3]);
+        // SAFETY: the caller's bands write disjoint face rows.
+        let (rm, rv, rp) = unsafe { (mass.slice(f, f + 3), vol.slice(f, f + 3), mom.slice(f, f + 3)) };
         for a in 0..3 {
             let wt = wx[a] * wy[b as usize];
             let dx = ((bx + a as i32) as f32 - fx) * h;
@@ -43,20 +51,62 @@ fn gather(field: &[f32], w: usize, fx: f32, fy: f32, h: f32) -> (f32, f32, f32) 
 
 impl Mac {
     /// `shift` is empty, or per particle an addition to (cux, cuy, cvx, cvy) that carries a stress (elastoplastic).
+    ///
+    /// ADR 0021: particles are binned by cell row into bands of `SCATTER_ROWS`. A particle in cell row r writes u
+    /// rows r - 1 to r + 1 and v rows r - 1 to r + 2, so bands two apart write disjoint faces: the even bands scatter
+    /// in parallel, then the odd ones, each band's particles in index order. A face's sum has that order whatever
+    /// the thread count.
     pub fn particle_to_grid(&mut self, p: &Particles, shift: &[[f32; 4]]) {
         let vol = self.s * self.s * self.s;
         let h = self.h;
         let (uw, vw) = (self.nx + 1, self.nx);
-        for k in 0..p.len() {
-            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
-            let m = p.mass_kg[k];
-            let (mut cu, mut cv) = ((p.cux[k], p.cuy[k]), (p.cvx[k], p.cvy[k]));
-            if let Some(d) = shift.get(k) {
-                (cu, cv) = ((cu.0 + d[0], cu.1 + d[1]), (cv.0 + d[2], cv.1 + d[3]));
-            }
-            // u: offset (0, 1/2); v: offset (1/2, 0)
-            scatter(&mut self.um, &mut self.uvol, &mut self.u, uw, gx, gy - 0.5, h, m, p.vx_m_s[k], cu, vol);
-            scatter(&mut self.vm, &mut self.vvol, &mut self.v, vw, gx - 0.5, gy, h, m, p.vy_m_s[k], cv, vol);
+        let nb = self.ny.div_ceil(SCATTER_ROWS).max(1);
+        let band_of = |k: usize| {
+            let (_, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
+            ((gy.max(0.0) as usize) / SCATTER_ROWS).min(nb - 1)
+        };
+        // A stable counting sort of particle indices by band.
+        let mut start = vec![0usize; nb + 1];
+        let bands: Vec<u32> = (0..p.len()).map(|k| band_of(k) as u32).collect();
+        for &b in &bands {
+            start[b as usize + 1] += 1;
+        }
+        for b in 0..nb {
+            start[b + 1] += start[b];
+        }
+        let mut order = vec![0u32; p.len()];
+        let mut fill = start.clone();
+        for (k, &b) in bands.iter().enumerate() {
+            order[fill[b as usize]] = k as u32;
+            fill[b as usize] += 1;
+        }
+        let (um, uvol, u) = (Shared::new(&mut self.um), Shared::new(&mut self.uvol), Shared::new(&mut self.u));
+        let (vm, vvol, v) = (Shared::new(&mut self.vm), Shared::new(&mut self.vvol), Shared::new(&mut self.v));
+        // `grid_coords`, without borrowing the grid.
+        let (ox, oy, s) = (self.ox_px as f32, self.oy_px as f32, self.s);
+        let coords = |x_m: f32, y_m: f32| ((x_m - ox * s) / h, (y_m - oy * s) / h);
+        // A job is one band of one component: u and v are separate arrays, so they scatter side by side.
+        for parity in 0..2 {
+            par::for_each(2 * nb.div_ceil(2), |job| {
+                let b = 2 * (job / 2) + parity;
+                if b >= nb {
+                    return;
+                }
+                for &k in &order[start[b]..start[b + 1]] {
+                    let k = k as usize;
+                    let (gx, gy) = coords(p.x_m[k], p.y_m[k]);
+                    let m = p.mass_kg[k];
+                    let d = shift.get(k).copied().unwrap_or([0.0; 4]);
+                    // u: offset (0, 1/2); v: offset (1/2, 0)
+                    if job % 2 == 0 {
+                        let cu = if shift.is_empty() { (p.cux[k], p.cuy[k]) } else { (p.cux[k] + d[0], p.cuy[k] + d[1]) };
+                        scatter(&um, &uvol, &u, uw, gx, gy - 0.5, h, m, p.vx_m_s[k], cu, vol);
+                    } else {
+                        let cv = if shift.is_empty() { (p.cvx[k], p.cvy[k]) } else { (p.cvx[k] + d[2], p.cvy[k] + d[3]) };
+                        scatter(&vm, &vvol, &v, vw, gx - 0.5, gy, h, m, p.vy_m_s[k], cv, vol);
+                    }
+                }
+            });
         }
         for f in 0..self.u.len() {
             self.uvalid[f] = self.um[f] > 0.0;
@@ -74,20 +124,28 @@ impl Mac {
     pub fn grid_to_particle(&self, p: &mut Particles, old: (&[f32], &[f32]), flip: &[f32]) {
         let h = self.h;
         let k4 = 4.0 / (h * h);
-        for k in 0..p.len() {
-            let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
-            let a = flip.get(p.material[k] as usize).copied().unwrap_or(0.0);
-            let blend = |new: f32, field: &[f32], w: usize, fx: f32, fy: f32, mine: f32| {
-                if a > 0.0 { a * (mine + new - gather(field, w, fx, fy, h).0) + (1.0 - a) * new } else { new }
-            };
-            let (vel, cx, cy) = gather(&self.u, self.nx + 1, gx, gy - 0.5, h);
-            p.vx_m_s[k] = blend(vel, old.0, self.nx + 1, gx, gy - 0.5, p.vx_m_s[k]);
-            p.cux[k] = k4 * cx;
-            p.cuy[k] = k4 * cy;
-            let (vel, cx, cy) = gather(&self.v, self.nx, gx - 0.5, gy, h);
-            p.vy_m_s[k] = blend(vel, old.1, self.nx, gx - 0.5, gy, p.vy_m_s[k]);
-            p.cvx[k] = k4 * cx;
-            p.cvy[k] = k4 * cy;
-        }
+        let (x, y, material) = (&p.x_m, &p.y_m, &p.material);
+        let (vx, vy) = (Shared::new(&mut p.vx_m_s), Shared::new(&mut p.vy_m_s));
+        let (cux, cuy, cvx, cvy) = (Shared::new(&mut p.cux), Shared::new(&mut p.cuy), Shared::new(&mut p.cvx), Shared::new(&mut p.cvy));
+        let n = x.len();
+        par::for_each(par::jobs(n, PARTICLES), |job| {
+            for k in job * PARTICLES..((job + 1) * PARTICLES).min(n) {
+                let (gx, gy) = self.grid_coords(x[k], y[k]);
+                let a = flip.get(material[k] as usize).copied().unwrap_or(0.0);
+                let blend = |new: f32, field: &[f32], w: usize, fx: f32, fy: f32, mine: f32| {
+                    if a > 0.0 { a * (mine + new - gather(field, w, fx, fy, h).0) + (1.0 - a) * new } else { new }
+                };
+                // SAFETY: particle k belongs to this job alone.
+                let (vx, vy, cux, cuy, cvx, cvy) = unsafe { (vx.at(k), vy.at(k), cux.at(k), cuy.at(k), cvx.at(k), cvy.at(k)) };
+                let (vel, cx, cy) = gather(&self.u, self.nx + 1, gx, gy - 0.5, h);
+                *vx = blend(vel, old.0, self.nx + 1, gx, gy - 0.5, *vx);
+                *cux = k4 * cx;
+                *cuy = k4 * cy;
+                let (vel, cx, cy) = gather(&self.v, self.nx, gx - 0.5, gy, h);
+                *vy = blend(vel, old.1, self.nx, gx - 0.5, gy, *vy);
+                *cvx = k4 * cx;
+                *cvy = k4 * cy;
+            }
+        });
     }
 }

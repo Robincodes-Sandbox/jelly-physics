@@ -46,6 +46,10 @@ pub struct MatterSolver {
 
 impl MatterSolver {
     pub fn step(&mut self, world: &mut World, table: &Table, params: &MatterParams, dt_s: f32) -> StepStats {
+        jp_base::par::install(|| self.step_on_pool(world, table, params, dt_s))
+    }
+
+    fn step_on_pool(&mut self, world: &mut World, table: &Table, params: &MatterParams, dt_s: f32) -> StepStats {
         let mut stats = StepStats::default();
         if world.particles.is_empty() {
             return stats;

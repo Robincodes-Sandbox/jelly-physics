@@ -3,3 +3,10 @@ name = "jp-base"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+[dependencies]
+rayon = { workspace = true, optional = true }
+
+[features]
+# Parallel loops over fixed partitions (ADR 0021). Results are the same bits with or without it.
+threads = ["dep:rayon"]

@@ -3,8 +3,9 @@
 //! Over-full cells are relieved by a second solve on the same matrix whose result moves particles but never
 //! enters their velocity, so the correction cannot add kinetic energy (after Kugelstadt et al. 2019).
 
+use jp_base::par::{self, Shared};
 use crate::grid::{Mac, AIR, MATTER, SOLID};
-use crate::multigrid::Multigrid;
+use crate::multigrid::{Multigrid, PARALLEL_CELLS};
 use jp_materials::MatterSettings;
 
 /// Density on a face: from particle weights where there are any, else from the matter cells beside it.
@@ -77,7 +78,10 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
             rhs[c] = -(mac.u[mac.ui(i + 1, j)] - mac.u[mac.ui(i, j)] + mac.v[mac.vi(i, j + 1)] - mac.v[mac.vi(i, j)]) / h;
         }
     }
-    let r = pcg(mac, &diag, &ax, &ay, &rhs, s, s.pcg_max_iterations);
+    // One hierarchy for both solves: the pressure and the correction share the matrix.
+    let idx: Vec<u32> = (0..n as u32).filter(|&c| mac.cell[c as usize] == MATTER).collect();
+    let mut mg = Multigrid::build(nx, ny, &diag, &ax, &ay, &idx, s);
+    let r = pcg(mac, &mut mg, &rhs, s, s.pcg_max_iterations);
     solve = (solve.0.max(r.0), solve.1.max(r.1));
     let (mut du, mut dv) = (std::mem::take(&mut mac.u), std::mem::take(&mut mac.v));
     gradient(mac, dt, &urho, &vrho, &mut du, &mut dv, true);
@@ -103,7 +107,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
             let pressure = mac.p.clone();
             // A positional nudge, not a constraint: a few iterations move it most of the way, and the next substep
             // sees what is left. The reported solve stays the pressure solve's.
-            pcg(mac, &diag, &ax, &ay, &rhs, s, s.correction_max_iterations);
+            pcg(mac, &mut mg, &rhs, s, s.correction_max_iterations);
             gradient(mac, dt, &urho, &vrho, &mut du, &mut dv, false);
             mac.p = pressure;
         }
@@ -145,71 +149,100 @@ fn gradient(mac: &mut Mac, dt: f32, urho: &[f32], vrho: &[f32], u: &mut [f32], v
     }
 }
 
-fn dot(runs: &[(usize, usize)], a: &[f32], b: &[f32]) -> f64 {
-    let mut s = 0.0f64;
-    for &(i, e) in runs {
-        for (x, y) in a[i..e].iter().zip(&b[i..e]) {
-            s += f64::from(*x) * f64::from(*y);
+/// Summed a band of runs at a time, the bands folded in order (ADR 0021).
+fn dot(runs: &[(usize, usize)], bands: &[(usize, usize)], a: &[f32], b: &[f32]) -> f64 {
+    let items = runs.last().map_or(0, |r| r.1) - runs.first().map_or(0, |r| r.0);
+    par::sum_f64(bands.len(), items, PARALLEL_CELLS, |k| {
+        let mut s = 0.0f64;
+        for &(i, e) in &runs[bands[k].0..bands[k].1] {
+            for (x, y) in a[i..e].iter().zip(&b[i..e]) {
+                s += f64::from(*x) * f64::from(*y);
+            }
         }
-    }
-    s
+        s
+    })
 }
 
-fn max_abs(runs: &[(usize, usize)], a: &[f32]) -> f32 {
-    runs.iter().fold(0.0f32, |m, &(i, e)| a[i..e].iter().fold(m, |m, x| m.max(x.abs())))
+/// A band's maxima in parallel, then the greatest: max is exact in any order.
+fn max_abs(runs: &[(usize, usize)], bands: &[(usize, usize)], cells: usize, a: &[f32]) -> f32 {
+    let mut part = vec![0.0f32; bands.len()];
+    let out = Shared::new(&mut part);
+    par::for_each_over(bands.len(), cells, PARALLEL_CELLS, |k| {
+        let m = runs[bands[k].0..bands[k].1].iter().fold(0.0f32, |m, &(i, e)| a[i..e].iter().fold(m, |m, x| m.max(x.abs())));
+        // SAFETY: one entry a job.
+        unsafe { *out.at(k) = m };
+    });
+    part.iter().fold(0.0f32, |m, &x| m.max(x))
 }
 
 /// Solves A p = rhs over MATTER cells with conjugate gradients, preconditioned by a multigrid cycle (ADR 0008); p is
 /// left in `mac.p`. Vectors are the multigrid's padded fine level and only matter cells are visited, in index
 /// order; every other entry stays zero, which is what the neighbour terms rely on.
-fn pcg(mac: &mut Mac, diag: &[f32], ax: &[f32], ay: &[f32], rhs: &[f32], s: &MatterSettings, max_iterations: u32) -> (u32, f32) {
-    let (nx, n) = (mac.nx, mac.nx * mac.ny);
-    let idx: Vec<u32> = (0..n as u32).filter(|&c| mac.cell[c as usize] == MATTER).collect();
+fn pcg(mac: &mut Mac, mg: &mut Multigrid, rhs: &[f32], s: &MatterSettings, max_iterations: u32) -> (u32, f32) {
     mac.p.iter_mut().for_each(|x| *x = 0.0);
-    let mut mg = Multigrid::build(nx, mac.ny, diag, ax, ay, &idx, s);
+    let cells = mg.cells();
     let (len, pad) = (mg.len(), mg.pad());
     let runs: Vec<(usize, usize)> = mg.runs().iter().map(|&(a, e)| (a as usize, e as usize)).collect();
+    let bands = mg.bands().to_vec();
+    // Every run on one job: the vector updates are per cell, so any partition gives the same bits.
+    let each = |f: &(dyn Fn(usize, usize) + Sync)| {
+        par::for_each_over(bands.len(), cells, PARALLEL_CELLS, |b| {
+            let (r0, r1) = bands[b];
+            for &(a, e) in &runs[r0..r1] {
+                f(a, e);
+            }
+        })
+    };
     let mut r = vec![0.0f32; len];
     for &(a, e) in &runs {
         r[a..e].copy_from_slice(&rhs[a - pad..e - pad]);
     }
-    let r0 = max_abs(&runs, &r);
+    let r0 = max_abs(&runs, &bands, cells, &r);
     if r0 == 0.0 {
         return (0, 0.0);
     }
     let (mut p, mut z, mut sv) = (vec![0.0f32; len], vec![0.0f32; len], vec![0.0f32; len]);
     mg.precondition(&r, &mut z);
     let mut search = z.clone();
-    let mut sigma = dot(&runs, &z, &r);
+    let mut sigma = dot(&runs, &bands, &z, &r);
     let mut out = (max_iterations, 1.0f32);
     for it in 0..max_iterations {
         mg.apply_a(&search, &mut sv);
-        let denom = dot(&runs, &sv, &search);
+        let denom = dot(&runs, &bands, &sv, &search);
         if denom == 0.0 {
             out.0 = it;
             break;
         }
         let alpha = (sigma / denom) as f32;
-        for &(a, e) in &runs {
-            for (pk, sk) in p[a..e].iter_mut().zip(&search[a..e]) {
-                *pk += alpha * sk;
-            }
-            for (rk, vk) in r[a..e].iter_mut().zip(&sv[a..e]) {
-                *rk -= alpha * vk;
-            }
+        {
+            let (ps, rs) = (Shared::new(&mut p), Shared::new(&mut r));
+            each(&|a, e| {
+                // SAFETY: runs are disjoint, one job each.
+                let (pk, rk) = unsafe { (ps.slice(a, e), rs.slice(a, e)) };
+                for (pk, sk) in pk.iter_mut().zip(&search[a..e]) {
+                    *pk += alpha * sk;
+                }
+                for (rk, vk) in rk.iter_mut().zip(&sv[a..e]) {
+                    *rk -= alpha * vk;
+                }
+            });
         }
-        out.1 = max_abs(&runs, &r) / r0;
+        out.1 = max_abs(&runs, &bands, cells, &r) / r0;
         if out.1 <= s.pcg_tolerance {
             out.0 = it + 1;
             break;
         }
         mg.precondition(&r, &mut z);
-        let sigma_new = dot(&runs, &z, &r);
+        let sigma_new = dot(&runs, &bands, &z, &r);
         let beta = (sigma_new / sigma) as f32;
-        for &(a, e) in &runs {
-            for (sk, zk) in search[a..e].iter_mut().zip(&z[a..e]) {
-                *sk = zk + beta * *sk;
-            }
+        {
+            let ss = Shared::new(&mut search);
+            each(&|a, e| {
+                // SAFETY: runs are disjoint, one job each.
+                for (sk, zk) in unsafe { ss.slice(a, e) }.iter_mut().zip(&z[a..e]) {
+                    *sk = zk + beta * *sk;
+                }
+            });
         }
         sigma = sigma_new;
     }

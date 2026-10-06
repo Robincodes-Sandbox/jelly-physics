@@ -12,10 +12,22 @@
 //!
 //! The stress lives where the MAC grid puts it: the normal deviatoric part s = (sigma_xx - sigma_yy) / 2 at cell
 //! centres, the shear tau at corners. Each is a row: a rate over its four faces, and an impulse bounded by the limit.
-//! Projected Gauss-Seidel over the rows, a fixed number of sweeps in index order, then the faces keep the result.
+//! Projected Gauss-Seidel over the rows, a fixed number of sweeps, then the faces keep the result.
+//!
+//! Threads (ADR 0021): the rows are cut into bands of `BAND` corner rows. A band's rows touch faces of its own rows
+//! and one row either side, so a band's sweep t needs only band b - 1's sweep t and band b + 1's sweep t - 1 done
+//! before it. Bands run as a wavefront on those two waits, which is the serial index-order sweep exactly, bit for
+//! bit, on any number of threads.
 
 use crate::grid::{Mac, MATTER, SOLID};
 use jp_base::dmath::sqrt;
+use jp_base::par::{self, Shared};
+
+/// Corner rows per band of stress rows; any value from 1 keeps bands two apart disjoint.
+const BAND: usize = 4;
+
+/// Stress rows below which the sweeps stay on one thread: less work than the waits cost.
+const PARALLEL_ROWS: usize = 4096;
 
 /// One stress row: four faces, `true` for u faces, with the sign each enters the rate with.
 #[derive(Clone, Copy)]
@@ -122,8 +134,8 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
         return;
     }
     let load = overburden(mac, g);
-    let mut rows: Vec<Row> = Vec::new();
-    let mut add = |mac: &Mac, faces: [(bool, isize, isize, f32); 4], lim: f32| {
+    let mut bands: Vec<Vec<Row>> = (0..(ny + 1).div_ceil(BAND)).map(|_| Vec::new()).collect();
+    let add = |out: &mut Vec<Row>, mac: &Mac, faces: [(bool, isize, isize, f32); 4], lim: f32| {
         if lim <= 0.0 {
             return;
         }
@@ -143,47 +155,66 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
             }
         }
         if row.k > 0.0 {
-            rows.push(row);
+            out.push(row);
         }
     };
-    for j in 0..=ny {
-        for i in 0..=nx {
-            let (ii, jj) = (i as isize, j as isize);
-            if i < nx && j < ny {
-                let c = mac.ci(i, j);
-                if mac.cell[c] == MATTER {
-                    // s: u right +, u left -, v top -, v bottom +.
-                    add(mac, [(true, ii + 1, jj, 1.0), (true, ii, jj, -1.0), (false, ii, jj + 1, -1.0), (false, ii, jj, 1.0)], limit(mac, &load, c));
+    // Each band's rows, built in parallel: a band reads the grid and writes only its own list.
+    let mac_ro: &Mac = mac;
+    let lists = Shared::new(&mut bands);
+    par::for_each_over(lists.len(), nx * ny, PARALLEL_ROWS, |band| {
+        // SAFETY: band `band` is this job's alone.
+        let out = unsafe { lists.at(band) };
+        let mac = mac_ro;
+        for j in band * BAND..((band + 1) * BAND).min(ny + 1) {
+            for i in 0..=nx {
+                let (ii, jj) = (i as isize, j as isize);
+                if i < nx && j < ny {
+                    let c = mac.ci(i, j);
+                    if mac.cell[c] == MATTER {
+                        // s: u right +, u left -, v top -, v bottom +.
+                        add(out, mac, [(true, ii + 1, jj, 1.0), (true, ii, jj, -1.0), (false, ii, jj + 1, -1.0), (false, ii, jj, 1.0)], limit(mac, &load, c));
+                    }
                 }
-            }
-            // tau at the corner (i, j): u above +, u below -, v right +, v left -.
-            let (lim, grain) = corner_limit(mac, &load, g, ii, jj);
-            if grain {
-                add(mac, [(true, ii, jj, 1.0), (true, ii, jj - 1, -1.0), (false, ii, jj, 1.0), (false, ii - 1, jj, -1.0)], lim);
+                // tau at the corner (i, j): u above +, u below -, v right +, v left -.
+                let (lim, grain) = corner_limit(mac, &load, g, ii, jj);
+                if grain {
+                    add(out, mac, [(true, ii, jj, 1.0), (true, ii, jj - 1, -1.0), (false, ii, jj, 1.0), (false, ii - 1, jj, -1.0)], lim);
+                }
             }
         }
-    }
-    if rows.is_empty() {
+    });
+    let rows_total: usize = bands.iter().map(Vec::len).sum();
+    if rows_total == 0 {
         return;
     }
-    let rho_of: Vec<[f32; 4]> = rows
+    let rho_of: Vec<Vec<[f32; 4]>> = bands
         .iter()
-        .map(|r| {
-            let mut out = [0.0f32; 4];
-            for n in 0..4 {
-                if r.free[n] {
-                    out[n] = face_rho(mac, r.faces[n].0, r.faces[n].1);
-                }
-            }
-            out
+        .map(|band| {
+            band.iter()
+                .map(|r| {
+                    let mut out = [0.0f32; 4];
+                    for n in 0..4 {
+                        if r.free[n] {
+                            out[n] = face_rho(mac, r.faces[n].0, r.faces[n].1);
+                        }
+                    }
+                    out
+                })
+                .collect()
         })
         .collect();
-    for _ in 0..iterations {
-        for (r, rho) in rows.iter_mut().zip(&rho_of) {
+    let (u, v) = (Shared::new(&mut mac.u), Shared::new(&mut mac.v));
+    let rows = Shared::new(&mut bands);
+    let sweep = |b: usize| {
+        // SAFETY: the wavefront (module doc) gives band b to one task at a time, and no running task touches a
+        // face of band b's rows.
+        let band = unsafe { rows.at(b) };
+        for (r, rho) in band.iter_mut().zip(&rho_of[b]) {
             let mut rate = 0.0f32;
-            for &(u, f, c) in &r.faces {
+            for &(isu, f, c) in &r.faces {
                 if f != usize::MAX {
-                    rate += c * if u { mac.u[f] } else { mac.v[f] };
+                    // SAFETY: as above.
+                    rate += c * unsafe { if isu { *u.at(f) } else { *v.at(f) } };
                 }
             }
             // The impulse that would stop this row's shear, clamped so the total stays within the limit.
@@ -195,15 +226,19 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
             }
             for n in 0..4 {
                 if r.free[n] {
-                    let (u, f, c) = r.faces[n];
+                    let (isu, f, c) = r.faces[n];
                     let dv = c * d / rho[n];
-                    if u {
-                        mac.u[f] -= dv;
-                    } else {
-                        mac.v[f] -= dv;
+                    // SAFETY: as above.
+                    unsafe {
+                        if isu {
+                            *u.at(f) -= dv;
+                        } else {
+                            *v.at(f) -= dv;
+                        }
                     }
                 }
             }
         }
-    }
+    };
+    par::wavefront(rows.len(), iterations as usize, rows_total >= PARALLEL_ROWS, sweep);
 }

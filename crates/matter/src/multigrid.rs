@@ -9,7 +9,14 @@
 //! Level arrays are padded by a row and a cell at each end, so the four neighbours of any cell exist; couplings to
 //! cells outside the matter are zero.
 
+use jp_base::par::{self, Shared};
 use jp_materials::MatterSettings;
+
+/// Rows of a level per parallel job (ADR 0021): a fixed partition, so results do not depend on the thread count.
+pub const BAND_ROWS: usize = 16;
+
+/// Active cells below which a level's sweeps stay on one thread.
+pub const PARALLEL_CELLS: usize = 32_768;
 
 #[derive(Clone, Copy)]
 enum Mode {
@@ -30,6 +37,8 @@ struct Level {
     idx: Vec<u32>,
     /// The same cells as half-open runs of consecutive indices within a row: the sweeps run over these as slices.
     runs: Vec<(u32, u32)>,
+    /// The runs in bands of `BAND_ROWS` rows, as ranges into `runs`: one parallel job each.
+    bands: Vec<(usize, usize)>,
     b: Vec<f32>,
     x: Vec<f32>,
     t: Vec<f32>,
@@ -40,17 +49,18 @@ impl Level {
         let pad = nx + 1;
         let len = nx * ny + 2 * pad;
         let z = || vec![0.0f32; len];
-        Level { nx, ny, pad, diag: z(), ax: z(), ay: z(), inv_d: z(), idx: vec![], runs: vec![], b: z(), x: z(), t: z() }
+        Level { nx, ny, pad, diag: z(), ax: z(), ay: z(), inv_d: z(), idx: vec![], runs: vec![], bands: vec![], b: z(), x: z(), t: z() }
     }
 
     /// Over the active cells, out = A x, b - A x, or x + w D^-1 (b - A x).
     fn sweep(&self, x: &[f32], out: &mut [f32], mode: Mode) {
         let nx = self.nx;
-        for &(a, e) in &self.runs {
-            let (a, e) = (a as usize, e as usize);
+        let out = Shared::new(out);
+        self.for_runs(|a, e| {
             let (d, xc, xl, xr, xd, xu) = (&self.diag[a..e], &x[a..e], &x[a - 1..e - 1], &x[a + 1..e + 1], &x[a - nx..e - nx], &x[a + nx..e + nx]);
             let (axl, axc, ayd, ayc) = (&self.ax[a - 1..e - 1], &self.ax[a..e], &self.ay[a - nx..e - nx], &self.ay[a..e]);
-            let (b, id, o) = (&self.b[a..e], &self.inv_d[a..e], &mut out[a..e]);
+            // SAFETY: runs are disjoint and each is visited by one job.
+            let (b, id, o) = (&self.b[a..e], &self.inv_d[a..e], unsafe { out.slice(a, e) });
             let len = e - a;
             match mode {
                 Mode::Jacobi(w) => {
@@ -70,7 +80,12 @@ impl Level {
                     }
                 }
             }
-        }
+        });
+    }
+
+    /// `f(a, e)` for every run, a band of runs a job.
+    fn for_runs<F: Fn(usize, usize) + Sync + Send>(&self, f: F) {
+        each_run(&self.runs, &self.bands, self.idx.len(), f);
     }
 
     /// Weighted Jacobi sweeps on A x = b. The first sweep from x = 0 is x = w D^-1 b.
@@ -125,28 +140,32 @@ impl Level {
     /// order. Off the active fine cells `t` is zero; a child past the right edge would wrap a row, so it is skipped.
     fn restrict(&mut self, fine: &Level, t: &[f32]) {
         let (nx, nxc) = (fine.nx, self.nx);
-        for &(a, e) in &self.runs {
-            let (a, e) = (a as usize, e as usize);
-            let (jc, ic0) = ((a - self.pad) / nxc, (a - self.pad) % nxc);
-            for (n, b) in self.b[a..e].iter_mut().enumerate() {
+        let (runs, bands, cells, pad) = (&self.runs, &self.bands, self.idx.len(), self.pad);
+        let b = Shared::new(&mut self.b);
+        each_run(runs, bands, cells, |a, e| {
+            let (jc, ic0) = ((a - pad) / nxc, (a - pad) % nxc);
+            // SAFETY: runs are disjoint, one job each.
+            for (n, b) in unsafe { b.slice(a, e) }.iter_mut().enumerate() {
                 let i = 2 * (ic0 + n);
                 let f = fine.pad + 2 * jc * nx + i;
                 *b = if i + 1 < nx { t[f] + t[f + 1] + t[f + nx] + t[f + nx + 1] } else { t[f] + t[f + nx] };
             }
-        }
+        });
     }
 
     /// x on this fine level += k times the coarse x of each cell's aggregate.
     fn prolong(&mut self, co: &Level, k: f32) {
         let nx = self.nx;
-        for &(a, e) in &self.runs {
-            let (a, e) = (a as usize, e as usize);
-            let (j, i0) = ((a - self.pad) / nx, (a - self.pad) % nx);
+        let (runs, bands, cells, pad) = (&self.runs, &self.bands, self.idx.len(), self.pad);
+        let x = Shared::new(&mut self.x);
+        each_run(runs, bands, cells, |a, e| {
+            let (j, i0) = ((a - pad) / nx, (a - pad) % nx);
             let base = co.pad + (j / 2) * co.nx;
-            for (n, x) in self.x[a..e].iter_mut().enumerate() {
+            // SAFETY: runs are disjoint, one job each.
+            for (n, x) in unsafe { x.slice(a, e) }.iter_mut().enumerate() {
                 *x += k * co.x[base + (i0 + n) / 2];
             }
-        }
+        });
     }
 
     fn finish(&mut self) {
@@ -158,11 +177,32 @@ impl Level {
                 _ => self.runs.push((c, c + 1)),
             }
         }
+        self.bands.clear();
+        let mut band = usize::MAX;
+        for (k, &(a, _)) in self.runs.iter().enumerate() {
+            let b = (a - pad) as usize / self.nx / BAND_ROWS;
+            if b != band {
+                self.bands.push((k, k + 1));
+                band = b;
+            } else if let Some(last) = self.bands.last_mut() {
+                last.1 = k + 1;
+            }
+        }
         for &c in &self.idx {
             let c = c as usize;
             self.inv_d[c] = if self.diag[c] > 0.0 { 1.0 / self.diag[c] } else { 0.0 };
         }
     }
+}
+
+/// `f(a, e)` for every run, a band of runs a job; on one thread under `PARALLEL_CELLS` active cells.
+fn each_run<F: Fn(usize, usize) + Sync + Send>(runs: &[(u32, u32)], bands: &[(usize, usize)], cells: usize, f: F) {
+    par::for_each_over(bands.len(), cells, PARALLEL_CELLS, |b| {
+        let (r0, r1) = bands[b];
+        for &(a, e) in &runs[r0..r1] {
+            f(a as usize, e as usize);
+        }
+    });
 }
 
 pub struct Multigrid {
@@ -203,6 +243,11 @@ impl Multigrid {
         self.levels[0].diag.len()
     }
 
+    /// The fine level's active cells.
+    pub fn cells(&self) -> usize {
+        self.levels[0].idx.len()
+    }
+
     /// The offset of fine cell 0 in a padded vector.
     pub fn pad(&self) -> usize {
         self.levels[0].pad
@@ -211,6 +256,11 @@ impl Multigrid {
     /// The fine level's active cells as half-open runs of padded indices, ascending.
     pub fn runs(&self) -> &[(u32, u32)] {
         &self.levels[0].runs
+    }
+
+    /// The fine level's runs in bands of `BAND_ROWS` rows, ranges into `runs()`: the parallel jobs.
+    pub fn bands(&self) -> &[(usize, usize)] {
+        &self.levels[0].bands
     }
 
     /// out = A x on the fine level, padded vectors.

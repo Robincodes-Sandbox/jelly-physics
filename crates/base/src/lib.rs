@@ -3,5 +3,6 @@
 
 pub mod dmath;
 pub mod hash;
+pub mod par;
 pub mod rng;
 pub mod time;
