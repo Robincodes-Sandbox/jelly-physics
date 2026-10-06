@@ -53,6 +53,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `docs/reference/jelly-toy.png` | the creature look |
 | `docs/adr/` | decisions with reasons, one per file, as they are made |
 | `docs/learnings/` | searched by topic when something odd happens |
+| `docs/research/` | literature surveys with links, dated: what the field offers and what it buys here |
 | `ROBIN-TODO.md` | what waits on Robin |
 | `scratchpad.md` | working notes |
 
