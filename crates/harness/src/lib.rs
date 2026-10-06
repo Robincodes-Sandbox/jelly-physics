@@ -4,6 +4,7 @@
 pub mod bands;
 pub mod case;
 pub mod measures;
+pub mod metrics;
 pub mod media;
 pub mod report;
 pub mod run;

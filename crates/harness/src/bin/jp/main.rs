@@ -12,6 +12,7 @@ mod body_bench;
 mod cases;
 mod gpu_bench;
 mod sandbox_bench;
+mod state;
 mod live;
 use std::process::ExitCode;
 
@@ -37,7 +38,8 @@ fn main() -> ExitCode {
         Some("bench") if gpu => gpu_bench::run(&args[2..]),
         Some("bench") => bench(&args[2..]),
         Some("live") => live::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live, --gpu for series and bench".into()),
+        Some("state") => state::run(&args[2..]),
+        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state, --gpu for series and bench".into()),
     };
     match result {
         Ok(code) => code,

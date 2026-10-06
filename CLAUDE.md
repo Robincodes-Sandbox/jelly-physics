@@ -45,6 +45,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `node tools/viewer-bench.mjs [drags\|gravel\|heavy] [url] [--threads n]` | the viewer in headless Chromium with scripted pours: ms a tick and sim/real each second |
 | `node tools/wasm-bench.mjs [file.wasm]` | the heavy pour replayed tick by tick under Node, hash at the end; run under `/usr/bin/time -l` for instructions |
 | `RAYON_NUM_THREADS=1 /usr/bin/time -l jp cases cost/ --jobs 1` | the cost measure on a loaded machine: instructions retired; then `git checkout tests/history/cases.jsonl` |
+| `jp state <file> [--run s] [--every n] [--csv out] [--frame out.png] [--save out]` | a viewer save (ADR 0031): what is in it; with `--run`, steps on with phases timed, metrics every n ticks, every tick to CSV. The viewer's `save` writes the file, `?metrics=1` records the same columns in the browser |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 
 ## Docs index

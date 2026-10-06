@@ -219,3 +219,41 @@ pub(crate) fn run_pushes(sim: &mut Sim) {
     }
     sim.bodies.add_force(h.body, h.local_m, f);
 }
+
+/// The commands still running, for a save file (ADR 0031).
+pub(crate) fn write_running(sim: &Sim, w: &mut jp_base::bytes::Writer) {
+    w.u32(sim.pours.len() as u32);
+    for p in &sim.pours {
+        w.u16(p.material.0);
+        [p.x, p.y, p.width].iter().for_each(|&v| w.i32(v));
+        w.f32(p.rows_per_s);
+        w.u32(p.ticks_left);
+        w.f32(p.rows_owed);
+    }
+    w.u32(sim.pushes.len() as u32);
+    for p in &sim.pushes {
+        w.u32(p.body);
+        [p.local_m[0], p.local_m[1], p.force_n[0], p.force_n[1]].iter().for_each(|&v| w.f32(v));
+        w.u32(p.ticks_left);
+    }
+    w.u8(u8::from(sim.hold.is_some()));
+    if let Some(h) = &sim.hold {
+        w.u32(h.body);
+        [h.local_m[0], h.local_m[1], h.to_m[0], h.to_m[1]].iter().for_each(|&v| w.f32(v));
+    }
+}
+
+pub(crate) fn read_running(sim: &mut Sim, r: &mut jp_base::bytes::Reader) -> Result<(), String> {
+    sim.pours.clear();
+    for _ in 0..r.u32()? {
+        let p = ActivePour { material: MaterialId(r.u16()?), x: r.i32()?, y: r.i32()?, width: r.i32()?, rows_per_s: r.f32()?, ticks_left: r.u32()?, rows_owed: r.f32()? };
+        sim.pours.push(p);
+    }
+    sim.pushes.clear();
+    for _ in 0..r.u32()? {
+        let p = ActivePush { body: r.u32()?, local_m: [r.f32()?, r.f32()?], force_n: [r.f32()?, r.f32()?], ticks_left: r.u32()? };
+        sim.pushes.push(p);
+    }
+    sim.hold = if r.u8()? != 0 { Some(Hold { body: r.u32()?, local_m: [r.f32()?, r.f32()?], to_m: [r.f32()?, r.f32()?] }) } else { None };
+    Ok(())
+}

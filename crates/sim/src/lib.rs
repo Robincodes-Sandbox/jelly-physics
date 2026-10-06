@@ -4,10 +4,12 @@
 //! other stages of brief 4.4 slot in as their solvers arrive.
 
 mod command;
+mod save;
 mod settle;
 mod snapshot;
 
 pub use command::{Command, PixelRect, Stamped};
+pub use save::{SaveHeader, SAVE_FORMAT};
 pub use jp_bodies::Launch;
 pub use snapshot::{SnapBody, SnapChunk, Snapshot};
 
@@ -25,7 +27,19 @@ pub struct TickStats {
     pub matter: StepStats,
     pub particles: u32,
     pub bodies: u32,
+    /// Particles made this tick by commands and pours, by waking settled pixels, and gone by settling and by
+    /// leaving the world.
+    pub added: u32,
+    pub woken: u32,
+    pub settled: u32,
+    pub left: u32,
+    /// Ms per tick phase in `TICK_PHASES` order, then the matter step's in `jp_matter::PHASES` order; zero unless a
+    /// profiler set `Sim::set_clock`.
+    pub phase_ms: [f64; TICK_PHASES.len() + jp_matter::PHASES.len()],
 }
+
+/// The tick's phases outside the matter step, timed when a clock is set.
+pub const TICK_PHASES: [&str; 6] = ["commands", "wake", "pours", "bodies", "matter", "settle"];
 
 pub struct Sim {
     pub world: World,
@@ -39,6 +53,7 @@ pub struct Sim {
     pushes: Vec<command::ActivePush>,
     hold: Option<command::Hold>,
     pub bodies: Bodies,
+    clock: Option<fn() -> f64>,
     /// Mass that has fallen out of the bottom of the world, kg. Mass is conserved as particles and bodies plus this.
     pub outflow_kg: f64,
 }
@@ -58,7 +73,14 @@ impl Sim {
             hold: None,
             bodies: Bodies::default(),
             outflow_kg: 0.0,
+            clock: None,
         }
+    }
+
+    /// A wall clock in ms for a profiler: phases are timed into `TickStats::phase_ms`. Results never read it.
+    pub fn set_clock(&mut self, clock: Option<fn() -> f64>) {
+        self.clock = clock;
+        self.matter.clock = clock;
     }
 
     pub fn step(&self) -> FixedStep {
@@ -103,23 +125,56 @@ impl Sim {
         matter_step: impl FnOnce(&mut World, &Table, &Settings, f32, &mut MatterSolver) -> Result<StepStats, E>,
     ) -> Result<TickStats, E> {
         let dt = self.step().dt_s();
+        let mut ms = [0.0f64; TICK_PHASES.len() + jp_matter::PHASES.len()];
+        let clock = self.clock;
+        let mut t = clock.map_or(0.0, |c| c());
+        let mut lap = |ms: &mut [f64], i: usize| {
+            if let Some(c) = clock {
+                let now = c();
+                ms[i] += now - t;
+                t = now;
+            }
+        };
+        let count = |sim: &Sim| sim.world.particles.len() as u32;
+        let n0 = count(self);
         let mut changed = Vec::new();
         for c in commands {
             changed.extend(command::apply(self, c));
         }
+        lap(&mut ms, 0);
+        let n1 = count(self);
         if settle {
             settle::wake(self, &changed);
         }
+        lap(&mut ms, 1);
+        let n2 = count(self);
         command::run_pours(self, dt);
         command::run_pushes(self);
+        lap(&mut ms, 2);
+        let n3 = count(self);
         self.outflow_kg += self.bodies.step(&self.world, &self.table, &self.settings, dt);
+        lap(&mut ms, 3);
         let matter = matter_step(&mut self.world, &self.table, &self.settings, dt, &mut self.matter)?;
         self.leave_world();
+        lap(&mut ms, 4);
+        let n4 = count(self);
         if settle {
             settle::settle(self);
         }
+        lap(&mut ms, 5);
+        let n5 = count(self);
+        ms[TICK_PHASES.len()..].copy_from_slice(&self.matter.phase_ms);
         self.tick += 1;
-        self.last = TickStats { matter, particles: self.world.particles.len() as u32, bodies: self.bodies.len() as u32 };
+        self.last = TickStats {
+            matter,
+            particles: n5,
+            bodies: self.bodies.len() as u32,
+            added: (n1 - n0.min(n1)) + (n3 - n2.min(n3)),
+            woken: n2 - n1.min(n2),
+            settled: n4 - n5.min(n4),
+            left: n3 - n4.min(n3),
+            phase_ms: ms,
+        };
         Ok(self.last)
     }
 

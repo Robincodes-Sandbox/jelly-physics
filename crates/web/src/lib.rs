@@ -15,6 +15,10 @@ pub use wasm_bindgen_rayon::init_thread_pool;
 struct Viewer {
     sim: Sim,
     scene: Scene,
+    scene_id: SceneId,
+    /// The last save, and the last metrics row, for JS to read out of linear memory.
+    saved: Vec<u8>,
+    metrics: Vec<f64>,
     frame: Image,
     /// The pointer's commands, applied with the next tick's.
     queued: Vec<Command>,
@@ -22,6 +26,18 @@ struct Viewer {
 
 thread_local! {
     static VIEWERS: RefCell<Vec<Viewer>> = const { RefCell::new(Vec::new()) };
+    /// Bytes JS writes in for `jp_load`, and the last error as text.
+    static INBOX: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+fn add(sim: Sim, scene: Scene, scene_id: SceneId) -> u32 {
+    let frame = Image::new(scene.view.w, scene.view.h);
+    VIEWERS.with(|v| {
+        let mut v = v.borrow_mut();
+        v.push(Viewer { sim, scene, scene_id, saved: Vec::new(), metrics: Vec::new(), frame, queued: Vec::new() });
+        v.len() as u32 - 1
+    })
 }
 
 fn with<T>(h: u32, f: impl FnOnce(&mut Viewer) -> T, default: T) -> T {
@@ -33,12 +49,74 @@ fn with<T>(h: u32, f: impl FnOnce(&mut Viewer) -> T, default: T) -> T {
 pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
     let Some(id) = SceneId::from_index(scene) else { return u32::MAX };
     let Ok((sim, scene)) = new_sim(id, pixel_size_m) else { return u32::MAX };
-    let frame = Image::new(scene.view.w, scene.view.h);
-    VIEWERS.with(|v| {
-        let mut v = v.borrow_mut();
-        v.push(Viewer { sim, scene, frame, queued: Vec::new() });
-        v.len() as u32 - 1
+    add(sim, scene, id)
+}
+
+/// Saves the viewer's whole state (ADR 0031); returns its length in bytes, read from `jp_saved`.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_save(h: u32) -> u32 {
+    with(h, |v| {
+        v.saved = v.sim.save(v.scene_id.index(), v.scene_id.name());
+        v.saved.len() as u32
+    }, 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_saved(h: u32) -> *const u8 {
+    with(h, |v| v.saved.as_ptr(), std::ptr::null())
+}
+
+/// Room for `len` bytes of a save for JS to write into before `jp_load`.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_inbox(len: u32) -> *mut u8 {
+    INBOX.with(|b| {
+        let mut b = b.borrow_mut();
+        *b = vec![0; len as usize];
+        b.as_mut_ptr()
     })
+}
+
+/// A viewer from the save in the inbox; its handle, or u32::MAX with the reason in `jp_error`.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_load() -> u32 {
+    let bytes = INBOX.with(|b| std::mem::take(&mut *b.borrow_mut()));
+    match jp_harness::run::load_state(&bytes) {
+        Ok((sim, scene, id)) => add(sim, scene, id),
+        Err(e) => {
+            ERROR.with(|x| *x.borrow_mut() = e);
+            u32::MAX
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_error() -> *const u8 {
+    ERROR.with(|x| x.borrow().as_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_error_len() -> u32 {
+    ERROR.with(|x| x.borrow().len() as u32)
+}
+
+/// The scene index a viewer runs, for the scene list after a load.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_scene(h: u32) -> u32 {
+    with(h, |v| v.scene_id.index(), 0)
+}
+
+/// The metrics of the last tick, `jp_harness::metrics::COLUMNS` in order, as f64s; `jp_metric_count` of them.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_metrics(h: u32) -> *const f64 {
+    with(h, |v| {
+        v.metrics = jp_harness::metrics::row(&v.sim).to_vec();
+        v.metrics.as_ptr()
+    }, std::ptr::null())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_metric_count() -> u32 {
+    jp_harness::metrics::COLUMNS.len() as u32
 }
 
 /// Drops every viewer.
@@ -179,6 +257,17 @@ pub extern "C" fn jp_material_name(h: u32, id: u32) -> *const u8 {
     NAME.with(|n| {
         let mut n = n.borrow_mut();
         *n = name.into_bytes();
+        n.as_ptr()
+    })
+}
+
+/// Metrics column `i`'s name, like `jp_material_name`.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_metric_name(i: u32) -> *const u8 {
+    let name = jp_harness::metrics::COLUMNS.get(i as usize).copied().unwrap_or("");
+    NAME.with(|n| {
+        let mut n = n.borrow_mut();
+        *n = name.as_bytes().to_vec();
         n.as_ptr()
     })
 }

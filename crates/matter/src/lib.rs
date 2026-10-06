@@ -34,6 +34,9 @@ pub struct StepStats {
     pub grid_cells: u32,
 }
 
+/// The matter step's phases, timed when a clock is set (`MatterSolver::clock`).
+pub const PHASES: [&str; 7] = ["p2g", "classify", "forces", "project", "friction", "g2p", "advect"];
+
 /// Owns the grid and its scratch buffers between ticks. Outside the particles, the one physics state that survives a
 /// tick is the friction's warm start (ADR 0025).
 #[derive(Default)]
@@ -44,15 +47,31 @@ pub struct MatterSolver {
     slip: Vec<f32>,
     u_old: Vec<f32>,
     v_old: Vec<f32>,
+    /// A wall clock in ms, set only by a profiler: it times the phases and never touches the results, so the CPU
+    /// reference stays clock-free.
+    pub clock: Option<fn() -> f64>,
+    /// Ms per phase over the last step, in `PHASES` order; zero without a clock.
+    pub phase_ms: [f64; PHASES.len()],
 }
 
 impl MatterSolver {
+    /// The state a save keeps: the friction's warm start. Everything else is rebuilt each substep.
+    pub fn write_warm(&self, w: &mut jp_base::bytes::Writer) {
+        self.warm.write(w);
+    }
+
+    pub fn read_warm(&mut self, r: &mut jp_base::bytes::Reader) -> Result<(), String> {
+        self.warm = granular::Warm::read(r)?;
+        Ok(())
+    }
+
     pub fn step(&mut self, world: &mut World, table: &Table, params: &MatterParams, dt_s: f32) -> StepStats {
         jp_base::par::install(|| self.step_on_pool(world, table, params, dt_s))
     }
 
     fn step_on_pool(&mut self, world: &mut World, table: &Table, params: &MatterParams, dt_s: f32) -> StepStats {
         let mut stats = StepStats::default();
+        self.phase_ms = [0.0; PHASES.len()];
         if world.particles.is_empty() {
             return stats;
         }
@@ -92,6 +111,16 @@ impl MatterSolver {
 
     /// `elastic` holds the Lame constants when elastoplastic grains are present (candidate B, ADR 0009).
     fn substep(&mut self, world: &mut World, table: &Table, params: &MatterParams, dt: f32, elastic: Option<&[Option<elastoplastic::Lame>]>) -> (u32, f32) {
+        let clock = self.clock;
+        let mut t = clock.map_or(0.0, |c| c());
+        let mut lap = |ms: &mut [f64; PHASES.len()], i: usize| {
+            if let Some(c) = clock {
+                let now = c();
+                ms[i] += now - t;
+                t = now;
+            }
+        };
+        let ms = &mut self.phase_ms;
         let mac = &mut self.mac;
         mac.fit(&world.particles, params.pixel_size_m);
         self.shift.clear();
@@ -99,6 +128,7 @@ impl MatterSolver {
             elastoplastic::stress_shift(&world.particles, l, dt, 2.0 * params.pixel_size_m, &mut self.shift);
         }
         mac.particle_to_grid(&world.particles, &self.shift);
+        lap(ms, 0);
         // The FLIP fraction a substep keeps: a particle's own motion relaxes to the grid's over flip_relax_s, so the
         // damping is the same however many substeps a tick takes. Implicit Euler, no platform exp.
         let tau = params.settings.flip_relax_s;
@@ -107,6 +137,7 @@ impl MatterSolver {
             mac.extrapolated_copy(3, &mut self.u_old, &mut self.v_old);
         }
         mac.classify(world, table, params);
+        lap(ms, 1);
         // Before gravity: diffusing the gravity step against no-slip walls leaves a shear the projection cannot
         // remove, and a liquid at rest starts to turn.
         viscosity::diffuse(mac, dt, &params.settings);
@@ -115,7 +146,9 @@ impl MatterSolver {
             elastoplastic::boundary_friction(mac);
         }
         mac.enforce_solids();
+        lap(ms, 2);
         let solve = project::project(mac, dt, &params.settings);
+        lap(ms, 3);
         let frictional = params.settings.granular_model == GranularModel::Frictional;
         if frictional {
             granular::friction(mac, &mut self.warm, dt, params.gravity_m_s2.abs(), params.settings.friction_iterations, params.settings.friction_tolerance_m_s);
@@ -127,6 +160,7 @@ impl MatterSolver {
             mac.invalidate_free_faces();
         }
         mac.extrapolate(3);
+        lap(ms, 4);
         // FLIP for liquids only: grains take the grid's velocity, so the friction the grid applied stays applied.
         let blend: Vec<f32> = (0..=table.len())
             .map(|id| match table.get(jp_materials::MaterialId(id as u16)) {
@@ -138,6 +172,7 @@ impl MatterSolver {
         if let Some(l) = elastic {
             elastoplastic::deform(&mut world.particles, l, mac, dt);
         }
+        lap(ms, 5);
         // Coulomb coefficient per material id against terrain: tan(phi) for grains, none for liquids.
         let mu: Vec<f32> = (0..=table.len())
             .map(|id| match table.get(jp_materials::MaterialId(id as u16)) {
@@ -150,6 +185,7 @@ impl MatterSolver {
             .collect();
         slip::vertical(mac, &world.particles, params.gravity_m_s2, params.settings.slip_drag_coefficient, &mut self.slip);
         mac.advect(&mut world.particles, &mu, &self.slip, dt);
+        lap(ms, 6);
         solve
     }
 }

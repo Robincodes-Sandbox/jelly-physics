@@ -115,6 +115,17 @@ cases first each: cohesion that holds (snow's variant B plus a free surface for 
 change as material transitions (ice, basalt as sintered grains), moisture in integer units, then the air grid with
 steam. Next: stage 1.
 
+Save files and the profiler (ADR 0031, on `matter-states`): the viewer's `save` and `load`, `?metrics=1` for a row
+of metrics a tick with a chart and CSV, and `jp state <file> --run s --csv out` natively with phases timed. The first
+profile is of a full tank overflowing (sandbox, 120k water and gravel, 32 ms a tick native at default threads):
+- the mass that "shrinks and grows" is outflow, not settle fighting wake. Matter spills over the walls and falls out
+  of the world: 154k particles left in one browser run, against 1k woken.
+- Water never settles while the tank drains over its rim.
+- Phases per tick: projection 11 ms, friction 7.5, p2g 3, advect 2.5, settle 2.4, classify 2.
+- Spikes of 70 to 136 ms are all friction (50 to 98 ms on single ticks). Unexplained so far.
+
+Next on speed: the friction spikes, then a full tank at rest costing near zero, then the awake budget.
+
 ## Direction from Robin (2026-10-05, after the films)
 
 The approach is sound; water and the dam break read as real, sand reads as water (known). Smoothness is the next big

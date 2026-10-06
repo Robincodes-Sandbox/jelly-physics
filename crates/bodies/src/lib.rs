@@ -100,6 +100,27 @@ fn colliders(table: &Table, s: f32, w: i32, h: i32, cells: &[u16]) -> Vec<Collid
 impl Bodies {
     /// Adds a body with its frame's origin at (x_m, y_m), unrotated. A mask with no matter adds nothing.
     pub fn add(&mut self, table: &Table, settings: &Settings, mask: Mask, x_m: f32, y_m: f32, launch: Launch) -> Option<u32> {
+        let pose = Pose { x_m, y_m, cos: 1.0, sin: 0.0, vx_m_s: launch.vx_m_s, vy_m_s: launch.vy_m_s, spin_rad_s: launch.spin_rad_s, sleeping: false };
+        let id = self.next_id;
+        self.insert(table, settings, mask, pose, id)?;
+        self.next_id += 1;
+        Some(id)
+    }
+
+    /// Puts back a saved body under its own id, rotated and moving as saved (ADR 0031). The contact solver's caches
+    /// start empty, so a restored pile matches the saved one in pose, not bit for bit in the steps after.
+    pub fn restore(&mut self, table: &Table, settings: &Settings, id: u32, mask: Mask, pose: Pose) -> Option<()> {
+        self.insert(table, settings, mask, pose, id)?;
+        self.next_id = self.next_id.max(id + 1);
+        Some(())
+    }
+
+    /// Sets the id the next body will take, so ids after a load continue the saved run's.
+    pub fn set_next_id(&mut self, id: u32) {
+        self.next_id = self.next_id.max(id);
+    }
+
+    fn insert(&mut self, table: &Table, settings: &Settings, mask: Mask, p: Pose, id: u32) -> Option<()> {
         let s = settings.pixel_size_m;
         let mass = mask.mass(table, f64::from(s));
         if mass.mass_kg <= 0.0 {
@@ -111,20 +132,26 @@ impl Bodies {
             mass.inertia_kg_m2 as f32,
         );
         let rb = RigidBodyBuilder::dynamic()
-            .translation(Vector::new(x_m, y_m))
-            .linvel(Vector::new(launch.vx_m_s, launch.vy_m_s))
-            .angvel(launch.spin_rad_s)
+            .translation(Vector::new(p.x_m, p.y_m))
+            .linvel(Vector::new(p.vx_m_s, p.vy_m_s))
+            .angvel(p.spin_rad_s)
+            .sleeping(p.sleeping)
             .additional_mass_properties(props);
         let handle = self.world.insert_body(rb);
+        if (p.cos, p.sin) != (1.0, 0.0)
+            && let Some(rb) = self.world.bodies.get_mut(handle)
+        {
+            rb.set_rotation(Rotation::from_cos_sin_unchecked(p.cos, p.sin), false);
+        }
         for c in colliders(table, s, mask.w, mask.h, &mask.material) {
             self.world.insert_collider(c, Some(handle));
         }
-        let id = self.next_id;
-        self.next_id += 1;
         self.index.insert(handle, self.bodies.len());
-        self.fresh.push(handle);
+        if !p.sleeping {
+            self.fresh.push(handle);
+        }
         self.bodies.push(Body { id, mask, mass, handle });
-        Some(id)
+        Some(())
     }
 
     /// The id the next body will take.

@@ -32,6 +32,9 @@ impl SceneId {
             SceneId::Topple => "topple",
         }
     }
+    pub fn index(self) -> u32 {
+        SceneId::INDEXED.iter().position(|&s| s == self).unwrap_or(0) as u32
+    }
     pub fn from_index(i: u32) -> Option<SceneId> {
         SceneId::INDEXED.get(i as usize).copied()
     }

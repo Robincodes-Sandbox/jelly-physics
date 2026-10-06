@@ -35,6 +35,11 @@ async function load() {
 }
 const [jp, THREADS] = await load();
 const $ = (id) => document.getElementById(id);
+const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
+const metrics = METRICS ? await import('./metrics.js').then((m) => m.create(jp)) : { n: 0 };
+const { record, plot } = metrics;
+if (METRICS) $('csv').hidden = false;
+$('csv').onclick = () => download(metrics.csv(), `${stem()}-metrics.csv`);
 
 let pane = null;
 let paused = false;
@@ -63,10 +68,23 @@ function palette(h) {
   }
 }
 
-function start() {
+// A viewer from the scene list, or from a save file's bytes (ADR 0031).
+function start(bytes) {
   jp.jp_reset();
+  let h;
+  if (bytes instanceof ArrayBuffer) {
+    new Uint8Array(jp.memory.buffer, jp.jp_inbox(bytes.byteLength), bytes.byteLength).set(new Uint8Array(bytes));
+    h = jp.jp_load();
+    if (h === 0xffffffff) {
+      const msg = new TextDecoder().decode(new Uint8Array(jp.memory.buffer, jp.jp_error(), jp.jp_error_len()).slice());
+      $('status').textContent = `load failed: ${msg}`;
+      bytes = null;
+    } else {
+      $('scene').value = String(jp.jp_scene(h));
+    }
+  }
+  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create(Number($('scene').value), SIZE);
   $('panes').replaceChildren();
-  const h = jp.jp_create(Number($('scene').value), SIZE);
   jp.jp_render(h);
   const w = jp.jp_width(h), ht = jp.jp_height(h);
   let scale = 1;
@@ -77,12 +95,16 @@ function start() {
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = ht;
   div.append(label, canvas);
+  if (METRICS) div.append(metrics.canvas, metrics.line);
   $('panes').append(div);
+  canvas.ondragover = (e) => e.preventDefault();
+  canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
   // Whole screen pixels per world pixel, the largest that fits the window both ways.
   const fit = () => {
     const room = window.innerHeight - canvas.getBoundingClientRect().top + window.scrollY - 24;
     scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44) / w, room / ht)));
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
+    if (METRICS) metrics.canvas.width = w * scale;
   };
   fit();
   window.onresize = fit;
@@ -111,6 +133,7 @@ function start() {
     pointer.down = false; pointer.grab = false; pointer.rect = null;
   };
   pane = { h, w, ht, label, ctx: canvas.getContext('2d'), t: 0, ms: 0 };
+  metrics.n = 0;
   palette(h);
   owed = 0; simSpent = 0; realSpent = 0;
   draw();
@@ -178,7 +201,9 @@ function frame(now) {
       const a = performance.now();
       tool(pane.h);
       pane.t = jp.jp_step(pane.h);
-      pane.ms = 0.9 * pane.ms + 0.1 * (performance.now() - a);
+      const ms = performance.now() - a;
+      pane.ms = 0.9 * pane.ms + 0.1 * ms;
+      if (METRICS) record(pane.h, ms);
       owed -= TICK_S;
       stepped++;
     }
@@ -190,6 +215,7 @@ function frame(now) {
     $('status').textContent = `physics v${jp.jp_physics_version()}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} = step ${stepMs.toFixed(1)} + draw ${drawMs.toFixed(1)} + other ${Math.max(0, frameMs - stepMs - drawMs).toFixed(1)} ms`;
     const d = performance.now();
     draw();
+    if (METRICS) plot();
     drawMs = 0.9 * drawMs + 0.1 * (performance.now() - d);
     if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   }
@@ -208,8 +234,27 @@ setInterval(async () => {
 const kept = sessionStorage.getItem('jp-scene');
 if (kept !== null) $('scene').value = kept;
 
-$('scene').onchange = start;
-$('restart').onclick = start;
+// Save: the whole state as a file to load back here or hand to `jp state`. The file is named for scene and tick.
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function stem() {
+  const tick = new Float64Array(jp.memory.buffer, jp.jp_metrics(pane.h), 1)[0];
+  return `jp-${$('scene').selectedOptions[0].text.replace(/ /g, '-')}-t${tick}`;
+}
+$('save').onclick = () => {
+  const n = jp.jp_save(pane.h);
+  download(new Blob([new Uint8Array(jp.memory.buffer, jp.jp_saved(pane.h), n).slice()]), `${stem()}.jpstate`);
+};
+$('load').onclick = () => $('file').click();
+$('file').onchange = (e) => { e.target.files[0]?.arrayBuffer().then(start); e.target.value = ''; };
+
+$('scene').onchange = () => start();
+$('restart').onclick = () => start();
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'resume' : 'pause'; };
 start();
 requestAnimationFrame(frame);

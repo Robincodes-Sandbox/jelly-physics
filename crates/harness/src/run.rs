@@ -66,6 +66,15 @@ pub fn new_sim(scene: SceneId, pixel_size_m: f32) -> Result<(Sim, scenes::Scene)
     Ok((Sim::new(table, settings, 0x5eed), sc))
 }
 
+/// A sim from a save file (ADR 0031), built from the scene and pixel size its header names.
+pub fn load_state(bytes: &[u8]) -> Result<(Sim, scenes::Scene, SceneId), String> {
+    let head = jp_sim::SaveHeader::read(bytes)?;
+    let id = SceneId::from_index(head.scene).ok_or(format!("no scene {}", head.scene))?;
+    let (mut sim, sc) = new_sim(id, head.pixel_size_m)?;
+    sim.restore(bytes)?;
+    Ok((sim, sc, id))
+}
+
 /// Commands stamped for the tick about to run.
 pub fn commands_at(sc: &scenes::Scene, tick: u64) -> Vec<jp_sim::Command> {
     sc.commands.iter().filter(|c| c.tick == tick).map(|c| c.command.clone()).collect()

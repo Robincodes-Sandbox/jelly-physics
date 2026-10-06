@@ -5,6 +5,7 @@
 
 mod chunk;
 mod particles;
+mod save;
 
 pub use chunk::{Chunk, ChunkKey, CHUNK_SIZE, FLAG_ANCHORED, FLAG_SETTLED};
 pub use particles::{Particles, Spawn};

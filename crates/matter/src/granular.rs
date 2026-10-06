@@ -75,6 +75,26 @@ pub struct Warm {
 }
 
 impl Warm {
+    /// The kept impulses for a save (ADR 0031); the sweeps' scratch is not state.
+    pub(crate) fn write(&self, w: &mut jp_base::bytes::Writer) {
+        w.i32(self.ox);
+        w.i32(self.oy);
+        w.u32(self.w as u32);
+        w.u32(self.hgt as u32);
+        w.f32(self.dt);
+        w.f32s(&self.s);
+        w.f32s(&self.tau);
+    }
+
+    pub(crate) fn read(r: &mut jp_base::bytes::Reader) -> Result<Warm, String> {
+        let (ox, oy, w, hgt, dt) = (r.i32()?, r.i32()?, r.u32()? as usize, r.u32()? as usize, r.f32()?);
+        let (s, tau) = (r.f32s()?, r.f32s()?);
+        if s.len() != w * hgt || tau.len() != w * hgt {
+            return Err("warm start is not its grid's size".into());
+        }
+        Ok(Warm { ox, oy, w, hgt, dt, s, tau, vel: Vec::new() })
+    }
+
     /// The impulse kept at corner or cell (i, j) of a grid whose origin is (ox, oy) cells, 0 for none.
     fn get(&self, tau: bool, ox: i32, oy: i32, i: isize, j: isize) -> f32 {
         let (i, j) = (i + (ox - self.ox) as isize, j + (oy - self.oy) as isize);
