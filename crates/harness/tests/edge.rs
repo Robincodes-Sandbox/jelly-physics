@@ -1,6 +1,7 @@
 //! The world's bottom edge: water drained through a hole in the floor leaves the world, and particles plus outflow
-//! keep the mass it started with.
+//! keep the mass it started with. Water that has come to rest is settled pixels (ADR 0019) and counts.
 
+use jp_harness::case::measure::Points;
 use jp_harness::run::new_sim;
 use jp_harness::scenes::{SceneId, WALL};
 use jp_sim::{Command, PixelRect};
@@ -14,7 +15,7 @@ fn water_through_a_hole_leaves_and_is_counted() {
         Command::Fill { material: rock, rect: PixelRect { x0: 0, y0: 0, x1: 408, y1: WALL } },
         Command::Fill { material: water, rect: PixelRect { x0: 40, y0: WALL, x1: 80, y1: WALL + 20 } },
     ]);
-    let mass = |s: &jp_sim::Sim| s.world.particles.mass_kg.iter().map(|&m| f64::from(m)).sum::<f64>() + s.outflow_kg;
+    let mass = |s: &jp_sim::Sim| Points::of(s).mass_kg.iter().map(|&m| f64::from(m)).sum::<f64>() + s.outflow_kg;
     let before = mass(&sim);
     sim.advance(&[Command::Erase { rect: PixelRect { x0: 50, y0: 0, x1: 70, y1: WALL } }]);
     for _ in 0..240 {

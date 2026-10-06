@@ -9,6 +9,7 @@ about = "Does the substep size feed the creep?"
 world = [90, 50]
 seconds = 7
 sweep = { key = "matter.elastic_cfl", values = [0.25, 0.5, 1.0] }
+set = { "matter.granular_model" = "elastoplastic" }  # a knob of the elastic model (ADR 0009), retired as default by 0020
 [[case.do]]
 pour = "sand"
 spout = [41, 46, 8]
@@ -30,6 +31,7 @@ about = "Sand's stiffness is softened to 2 MPa; real sand is 10 to 100 MPa. Does
 world = [90, 50]
 seconds = 7
 sweep = { key = "sand.youngs_modulus_pa", values = [5e5, 2e6, 1e7] }
+set = { "matter.granular_model" = "elastoplastic" }  # a knob of the elastic model (ADR 0009), retired as default by 0020
 [[case.do]]
 pour = "sand"
 spout = [41, 46, 8]

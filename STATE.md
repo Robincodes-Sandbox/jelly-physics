@@ -76,14 +76,14 @@ before the Rayleigh-Taylor wave grows). Bookkeeping costs about 10 % of a water 
 - strata loses 37 to 50 grains through the floor at 0.1 and 0.2 m with settling on or off (outflow, not settling).
 Next: the non-elastic grain model (ADR and filmstrip for Robin first), then wake on load.
 
-Frictional grains (ADR 0020, proposed; Robin's voice note 2026-10-06 09:02: "5 times faster"; he approved grains
-without the elastic wave, then threads, and wants the fixes across every simulation). Built behind
-`granular_model = "frictional"`; the default stays elastoplastic until Robin sees the filmstrip. One thread:
-robin-floor 15.44 to 2.51 ms a tick (6.2x, PASS), sand pour 3.5x, mixed pour 3.3x, water plus one grain 3.9x. Laws
-hold (column collapse 61.5 px, sand 35.2 deg, gravel 36.5); WRONG under it: heaps creep at the surface and do not
-sleep fully, settle/heap peak 19.0 (19.4 to 23.4), sand on water stays on top. Filmstrip for Robin at /report/grains/ (ROBIN-TODO 7, regenerate:
-`jp cases <ids>` with and without `--set matter.granular_model=frictional`, frames from `public/cases/data/*-look.png`).
-Next: on his yes the default switch, then threads (deterministic, thread-count independent, native and wasm).
+Frictional grains (ADR 0020, accepted; Robin's voice note 2026-10-06 09:02: "5 times faster"; he saw the filmstrip
+at /report/grains/ and said yes). The default for every granular material since this commit; the elastoplastic model
+stays selectable. One thread: robin-floor 15.44 to 2.51 ms a tick (6.2x, PASS), sand pour 3.5x, mixed pour 3.3x,
+water plus one grain 3.9x. Native and wasm hashes match (scenes 1 to 3, 0.1 m, 300 ticks). Laws hold (column
+collapse 61.5 px, sand 35.2 deg, gravel 36.5). WRONG under it, numbers in the ADR: heap surfaces creep at 1 to 2 px/s,
+so heaps do not fully sleep, and the report's coarse sand pours freeze mid-slump steep asleep (40.8, 41.6 deg) against
+flat awake (29.7, 23.6); settle/heap peak 19.0; sand on water stays on top. Next: threads (deterministic, thread-count
+independent, native and wasm), then the creep.
 
 ## Direction from Robin (2026-10-05, after the films)
 

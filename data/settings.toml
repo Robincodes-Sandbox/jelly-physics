@@ -5,7 +5,7 @@ tick_hz = 60
 gravity_m_s2 = 9.81
 
 [matter]
-granular_model = "elastoplastic"  # "frictional" (brief 5.4 A) or "elastoplastic" (B); the granular spike, ADR 0009
+granular_model = "frictional"    # "frictional" (brief 5.4 A) or "elastoplastic" (B); the granular spike, ADR 0009
 elastic_cfl = 1.0             # an elastic wave crosses at most this fraction of a cell per substep
 cfl = 1.0                     # a particle crosses at most this many matter cells per substep
 max_substeps = 64             # a guard against a blow-up, reported when hit; not a throttle

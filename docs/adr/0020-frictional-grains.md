@@ -1,6 +1,6 @@
 # 0020 Frictional grains (candidate A) for speed
 
-2026-10-06. Proposed: waiting on Robin's look at the filmstrip before it becomes the default. Amends 0009. Brief 5.4.
+2026-10-06. Accepted: Robin saw the filmstrip (report/grains) and said yes; the default for every granular material. Amends 0009. Brief 5.4.
 
 ## Context
 
@@ -48,6 +48,18 @@ WRONG under A, with numbers:
 - **Heaps a little low.** settle/heap peak 19.0 asleep (19.4 to 23.4), 15.0 awake: the awake heap compacts.
 - **Sand on water stays on top** (`settle/sand-on-water`: 9.9 against -12 to -4). The layer bridges the tank on wall
   friction with the water's pressure under it; real sand would let water through and finger down.
+
+The report (`jp report`, default switched), against the elastoplastic run of the same commit:
+
+- sand-pour repose, asleep: 0.05 m 28.2 to 35.5 deg (now PASS), 0.1 m 35.9 to 40.8 (now WRONG), 0.2 m 33.1 to
+  41.6 (now WRONG). Awake (settling off) the same pours read 31.0, 29.7 and 23.6: the creep again, and a parity gap
+  that grows with the pixel. Gravity is 49 px/s^2 at 0.2 m against 196 at 0.05, so the 2 px/s still threshold
+  catches a coarse heap mid-slump and freezes it steep. Stopping the creep closes both.
+- sand-pour stream gap at 0.2 m 1.95 to 2.5 px (WRONG): the spout's rows fall apart further without the elastic
+  wave holding them.
+- strata: no grains lost through the floor any more at any size (was 4 to 50); liquid layers out of order before the
+  drop at 0.1 m 1 to 2 pairs (free faces now carry no gravity for liquids too).
+- `diag/heap-elastic-cfl` and `diag/heap-stiffness` sweep knobs of the elastic model and are pinned to it.
 
 ## Consequences
 

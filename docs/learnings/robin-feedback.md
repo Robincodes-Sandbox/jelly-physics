@@ -45,3 +45,10 @@ creeping heap frozen still and cheap beats one that is accurate and jittering; t
 Asked why sand slows everything: the substep is global and the grains' elastic wave sets it. "ok yeah go for it, set
 up tests, figure out what's the best way to model all this, ensure it's a principle that will apply to plenty of other
 materials". The answer is ADR 0019: one rule for every material, the solver decides what moves.
+
+## Speed (2026-10-06)
+
+Voice note 09:02: "I want to try and get a 5 times optimization boost ... I want to see this, but running 5 times
+faster". Priority "speed then appearance then physical accuracy". Approved grains without the elastic wave, then
+threads: "ensure whatever solutions you add in apply across the board to all simulations". Saw the filmstrip
+(report/grains, frictional rounder and smoother, 6.2x on his floor): "ok great yeah that sounds good". ADR 0020.
