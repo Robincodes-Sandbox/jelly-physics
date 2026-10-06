@@ -36,6 +36,19 @@ dispatches a substep. The GPU path today:
 4. **Fewer passes before faster passes.** At tank sizes, dispatch count rather than bandwidth limits the cost.
    Fuse kernels where a pass only feeds the next one, as ADR 0011's next step already lists.
 
+## Rendering
+
+Robin, 2026-10-06: "use this pixel data as the basis for rendering out a more solid real-feeling world". Rendering
+reads the solver's GPU buffers in place, with no copies:
+
+- particles;
+- the grid's mass, velocity and pressure;
+- later, enthalpy and moisture.
+
+So the solver keeps what a renderer will want in its buffers: a density field per cell and a velocity per
+particle. It writes a material and pixel texture of the world each tick. Effects share the frame's GPU budget with
+the solver. The CPU fallback keeps the plain pixel render; it is there to keep things working, not to match.
+
 ## Open
 
 - The browser build's shape. wgpu needs wasm-bindgen and an async entry point. It could be a third viewer build,

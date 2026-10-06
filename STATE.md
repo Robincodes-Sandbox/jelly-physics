@@ -131,7 +131,9 @@ CPU as fallback when GPU isn't available"). ADR 0032 (proposed): the GPU becomes
 natively, the CPU wasm is the fallback, the state stays on the GPU, and families are ported in cost order, each
 judged by the CPU bands. The baseline: 94k water particles at 3.9 ms a tick on the M5 GPU (`jp bench --gpu 3.2`),
 against 32 ms on the CPU for a full tank of water and gravel. Next: step 1, the browser build on WebGPU, liquid only.
-`matter-states` waits at the same commit.
+`matter-states` waits at the same commit. Robin, same day: much more graphics to come. The pixel data is the
+basis for rendering a solid, real-feeling world, and rendering reads the GPU buffers in place (ADR 0032,
+Rendering).
 
 ## Direction from Robin (2026-10-05, after the films)
 
