@@ -152,7 +152,8 @@ times the tank (4.6M pixels), with most of it settled at any moment and waves le
    Off-screen regions use the same reduced model rather than stopping. Activity picks the model, not the camera, so
    the outcome doesn't depend on where you look. This replaces "sleeping is exact" with a parity band between the
    reduced and full models, which needs an ADR.
-7. The scene that defines it, from Robin: an island of real strata, soil, grass and plants growing, little people and
+7. An example, not a decision (Robin: "still to determine what that is! Don't bake use case into anything yet"). Others
+   he named: Terraria with a massively deformable world, Noita with realistic graphics. One of his: an island of real strata, soil, grass and plants growing, little people and
    houses. A big rock dropped in the ocean washes it all away. Mapping:
    - The ocean is a height field, and the shallow-water equations are what real tsunami codes solve.
    - At the shore it breaks into particles, and the coast wakes.
@@ -168,6 +169,18 @@ times the tank (4.6M pixels), with most of it settled at any moment and waves le
    - 4 ms of simulation on the M5 is the line, matching Robin's 200 to 300 fps.
    - Phones are a reduced tier.
    - The CPU fallback gets small worlds only.
+9. What every candidate shares: a big persistent world, mostly at rest; activity local to the player and to events;
+   edits by digging and blasts; heavy rendering. The optimisations that pay off for all of them, in order:
+   1. Cost follows activity: active tiles and a sparse grid, on CPU and GPU, plus a timed case for a big world with a
+      small active corner.
+   2. Settled matter as a reduced model on a slow clock (6).
+   3. Fewer GPU passes: fused kernels, since 350 dispatches a substep is a fixed cost that weak GPUs feel most.
+   4. State resident on the GPU, with rendering and async summaries read from it.
+   5. Chunk paging: settled chunks compressed, loaded when needed (the save format is chunked already).
+   6. A burst governor: cap substeps, then slow simulated time, as a data setting.
+   7. A particle cap and pooled memory (the wasm OOM at about 385k).
+   Kept as policy in data, not built in, because they depend on the use case: whether off-screen regions run, the
+   pixel size, the set of materials.
 
 ## Direction from Robin (2026-10-05, after the films)
 
