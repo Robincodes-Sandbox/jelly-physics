@@ -36,3 +36,10 @@ floor, free faces invalidated. Tried and reverted, each measured on `rest/sand-h
 - **Invalidating free faces under the elastoplastic model too.** Regressed its bands, which were measured with the
   leak; gated to frictional.
 - **Sweeps.** 30 is as good as 50 or 100 on the laws and up to 1 ms a tick cheaper on a sand pour.
+
+## In the browser, frictional against elastoplastic (2026-10-06, f8f504d)
+
+Headless Chromium on the viewer at 1.5 cm, the same scripted drags (three sand pours, gravel, two water pours, then
+still), ms a tick from the inspector: peak 25.5 against 7.5, after the pours 12 to 16 against 1.4, and the elastic
+build fell behind real time (sim 24.6 s at 25 s wall) where the frictional one kept up. Script: drag with Playwright,
+read `.label` each second; swap the wasm by building with the other `granular_model` and restore after.
