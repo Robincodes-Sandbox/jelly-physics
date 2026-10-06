@@ -126,6 +126,13 @@ profile is of a full tank overflowing (sandbox, 120k water and gravel, 32 ms a t
 
 Next on speed: the friction spikes, then a full tank at rest costing near zero, then the awake budget.
 
+GPU solver, branch `gpu-solver` from master at 43f9f5f (Robin, 2026-10-06: "speed is an absolute priority", "keep
+CPU as fallback when GPU isn't available"). ADR 0032 (proposed): the GPU becomes the default in the viewer and
+natively, the CPU wasm is the fallback, the state stays on the GPU, and families are ported in cost order, each
+judged by the CPU bands. The baseline: 94k water particles at 3.9 ms a tick on the M5 GPU (`jp bench --gpu 3.2`),
+against 32 ms on the CPU for a full tank of water and gravel. Next: step 1, the browser build on WebGPU, liquid only.
+`matter-states` waits at the same commit.
+
 ## Direction from Robin (2026-10-05, after the films)
 
 The approach is sound; water and the dam break read as real, sand reads as water (known). Smoothness is the next big
