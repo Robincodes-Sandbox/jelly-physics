@@ -107,7 +107,13 @@ order within a band at 55 sweeps (ADR 0028, PHYSICS_VERSION 6): cost cases 67.2 
 about 21 G to 16.7 G cycles. Viewer shows fps; brushes to 128 px. Settle's awake set is a bitmap (exact, -0.4 %).
 Survey 3, `docs/research/2026-10-06-speed-3.md`: what is left ranked (settling as the scale lever, transfers 2 to
 4 %, the GPU path), and the plan for bodies in matter (bricks: masks as moving held faces, impulses back to rapier,
-cases first). Next: body-matter coupling cases, the transfer layout, snow.
+cases first). Bodies in matter logged as ADR 0029 (proposed, parked by Robin).
+
+Matter states, branch `matter-states` (Robin, 2026-10-06: "I want the matter we have currently, liquids etc to
+interact more realistically"): ADR 0030 (proposed) and `docs/research/2026-10-06-matter-states.md`. Five stages,
+cases first each: cohesion that holds (snow's variant B plus a free surface for sand), heat on the tick clock, phase
+change as material transitions (ice, basalt as sintered grains), moisture in integer units, then the air grid with
+steam. Next: stage 1.
 
 ## Direction from Robin (2026-10-05, after the films)
 
