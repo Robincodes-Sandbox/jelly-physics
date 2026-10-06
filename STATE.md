@@ -152,6 +152,22 @@ times the tank (4.6M pixels), with most of it settled at any moment and waves le
    Off-screen regions use the same reduced model rather than stopping. Activity picks the model, not the camera, so
    the outcome doesn't depend on where you look. This replaces "sleeping is exact" with a parity band between the
    reduced and full models, which needs an ADR.
+7. The scene that defines it, from Robin: an island of real strata, soil, grass and plants growing, little people and
+   houses. A big rock dropped in the ocean washes it all away. Mapping:
+   - The ocean is a height field, and the shallow-water equations are what real tsunami codes solve.
+   - At the shore it breaks into particles, and the coast wakes.
+   - Roots add cohesion to soil, a measured few kPa.
+   - Houses are bodies, loaded by flow through ADR 0029.
+   - Erosion is sediment transport.
+   - Growth runs at rates, not per-pixel chances.
+   - People and plants run on the CPU, which the GPU solver frees. They read coarse per-tile summaries, one frame
+     late.
+8. Device floor, an estimate scaled from M5 memory bandwidth, to be measured:
+   - 60 Hz with about 30 to 50k awake particles on a WebGPU integrated GPU from about 2020: Iris Xe, Vega 8, M1,
+     Steam Deck.
+   - 4 ms of simulation on the M5 is the line, matching Robin's 200 to 300 fps.
+   - Phones are a reduced tier.
+   - The CPU fallback gets small worlds only.
 
 ## Direction from Robin (2026-10-05, after the films)
 
