@@ -146,6 +146,12 @@ times the tank (4.6M pixels), with most of it settled at any moment and waves le
 4. The CPU grid by active tiles, as the GPU's already is.
 5. A plan for the worst case: slow simulated time, freeze or coarsen far regions, and keep a draining lake as
    columns.
+6. Robin's frame for it: the settled world behaves like the earth's mantle, solid on short timescales and liquid on
+   long ones. So settled matter is not frozen. It runs a reduced model on a slow clock: height columns for liquid
+   (levelling, waves), creep for heaps, Darcy seepage through soil. Implicit steps keep it stable at a large dt.
+   Off-screen regions use the same reduced model rather than stopping. Activity picks the model, not the camera, so
+   the outcome doesn't depend on where you look. This replaces "sleeping is exact" with a parity band between the
+   reduced and full models, which needs an ADR.
 
 ## Direction from Robin (2026-10-05, after the films)
 
