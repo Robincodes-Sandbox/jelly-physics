@@ -101,3 +101,36 @@ from = 2
 range = [0, 0.5]
 kind = "speed"
 basis = "brief 10: 20,000 particles within 10 ms on the web"
+
+[[case]]
+id = "cost/robin-floor"
+category = "cost"
+title = "the sandbox floor from Robin's 09:02 voice note"
+about = "The viewer's whole 408 x 224 px sandbox with a floor of sand, a lava pool and water over both, and a tap running onto it: 11,000 to 15,000 particles, 40 to 60 ms a tick in the browser, sim/real 0.33. Robin wants it five times faster."
+world = [408, 224]
+seconds = 8
+[[case.do]]
+fill = "lava"
+rect = [130, 0, 270, 18]
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 130, 16]
+[[case.do]]
+fill = "sand"
+rect = [270, 0, 408, 16]
+[[case.do]]
+fill = "water"
+rect = [0, 16, 408, 22]
+[[case.do]]
+at = 1
+pour = "water"
+spout = [280, 120, 4]
+rows_per_s = 60
+for_s = 3
+[[case.expect]]
+series = "us_pixel"
+reduce = "mean"
+from = 6
+range = [0, 0.5]
+kind = "speed"
+basis = "brief 10: 20,000 particles within 10 ms on the web"

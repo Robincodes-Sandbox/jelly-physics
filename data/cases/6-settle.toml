@@ -286,3 +286,40 @@ from = 0.1
 range = [0, 1e-9]
 kind = "conservation"
 basis = "mass exact through sleep and wake"
+
+[[case]]
+id = "settle/sand-on-water"
+category = "settle"
+title = "a sand layer filled over water sinks through it"
+about = "The granular twin of settle/inversion: a sand layer filled on a water layer is still at first and must not sleep there. Sand is denser than water, so the end state is sand under water whichever way it gets there."
+world = [40, 50]
+seconds = 10
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 12]
+[[case.do]]
+fill = "sand"
+rect = [0, 12, 40, 20]
+[[case.series]]
+name = "water"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "sand above water"
+measure = "com_y_px"
+material = "sand"
+minus = "water"
+[[case.expect]]
+series = "sand above water"
+reduce = "last"
+range = [-12, -4]
+kind = "law"
+basis = "sorted, 320 px of sand under 480 px of water have centres 10 px apart; a mixed band between counts against it"
+[[case.expect]]
+series = "mass_kg"
+reduce = "span"
+from = 0.1
+range = [0, 1e-9]
+kind = "conservation"
+basis = "mass exact through sleep and wake"

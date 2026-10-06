@@ -138,3 +138,6 @@
 {"commit":"4eb2e23-dirty","id":"diag/heap-density-correction/matter.density_correction=0.3","pass":true,"ms_tick":1.371496,"work":3277.671429,"hash":"69a04afbd6f29e38","values":{"flicker max 6..":0,"guard max":0}}
 {"commit":"4eb2e23-dirty","id":"diag/bed-density-correction/matter.density_correction=0.0","pass":true,"ms_tick":0.350492,"work":1508,"hash":"750f00c5c0d70711","values":{"flicker max 3..":0,"guard max":0}}
 {"commit":"4eb2e23-dirty","id":"diag/bed-density-correction/matter.density_correction=0.3","pass":true,"ms_tick":0.35116,"work":1508,"hash":"750f00c5c0d70711","values":{"flicker max 3..":0,"guard max":0}}
+{"commit":"d30c3b2-dirty","id":"cost/robin-floor","pass":false,"ms_tick":14.415205,"work":64863.391667,"hash":"7d6cf94bdb59bffc","values":{"us_pixel mean 6..":1.402795,"guard max":0}}
+{"commit":"d30c3b2-dirty","id":"settle/sand-on-water/settle.enabled=true","pass":true,"ms_tick":1.325638,"work":9262.218333,"hash":"035771725d3bc631","values":{"sand above water last":-10.219964,"mass_kg span 0.1..":0,"guard max":0}}
+{"commit":"d30c3b2-dirty","id":"settle/sand-on-water/settle.enabled=false","pass":true,"ms_tick":1.497897,"work":10400,"hash":"136c4e345d236940","values":{"sand above water last":-9.249271,"mass_kg span 0.1..":0,"guard max":0}}
