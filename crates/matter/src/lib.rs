@@ -34,10 +34,12 @@ pub struct StepStats {
     pub grid_cells: u32,
 }
 
-/// Owns the grid and its scratch buffers between ticks; no physics state survives a tick outside the particles.
+/// Owns the grid and its scratch buffers between ticks. Outside the particles, the one physics state that survives a
+/// tick is the friction's warm start (ADR 0025).
 #[derive(Default)]
 pub struct MatterSolver {
     mac: Mac,
+    warm: granular::Warm,
     shift: Vec<[f32; 4]>,
     slip: Vec<f32>,
     u_old: Vec<f32>,
@@ -116,7 +118,7 @@ impl MatterSolver {
         let solve = project::project(mac, dt, &params.settings);
         let frictional = params.settings.granular_model == GranularModel::Frictional;
         if frictional {
-            granular::friction(mac, dt, params.gravity_m_s2.abs(), params.settings.friction_iterations);
+            granular::friction(mac, &mut self.warm, dt, params.gravity_m_s2.abs(), params.settings.friction_iterations, params.settings.friction_tolerance_m_s);
         }
         mac.enforce_solids();
         // ADR 0020: part of the frictional model. The elastoplastic model's bands were measured with these faces

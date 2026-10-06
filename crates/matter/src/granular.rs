@@ -12,7 +12,8 @@
 //!
 //! The stress lives where the MAC grid puts it: the normal deviatoric part s = (sigma_xx - sigma_yy) / 2 at cell
 //! centres, the shear tau at corners. Each is a row: a rate over its four faces, and an impulse bounded by the limit.
-//! Projected Gauss-Seidel over the rows, a fixed number of sweeps, then the faces keep the result.
+//! Projected Gauss-Seidel over the rows, a fixed number of sweeps from the last substep's impulses (ADR 0025), then the
+//! faces keep the result. A band of rows whose sweeps have stopped changing anything, with quiet neighbours, sits out.
 //!
 //! Threads (ADR 0021): the rows are cut into bands of `BAND` corner rows. A band's rows touch faces of its own rows
 //! and one row either side, so a band's sweep t needs only band b - 1's sweep t and band b + 1's sweep t - 1 done
@@ -40,6 +41,36 @@ struct Row {
     /// The impulse bound, limit * dt / h, and the impulse so far.
     bound: f32,
     acc: f32,
+    /// Where the row's impulse is kept for the next substep: `Warm::tau` for a corner, `Warm::s` for a cell.
+    tau: bool,
+    at: u32,
+}
+
+/// The rows' impulses at the end of the last substep, on its grid (ADR 0025). The next substep's rows start from the
+/// one at the same place in the world, scaled to their dt and clamped to their bound: a heap at rest needs the same
+/// stress substep after substep, and Gauss-Seidel from zero spends most of its sweeps finding it again.
+#[derive(Default)]
+pub struct Warm {
+    /// The grid's origin in cells, its corner rows' width and height, and the substep.
+    ox: i32,
+    oy: i32,
+    w: usize,
+    hgt: usize,
+    dt: f32,
+    s: Vec<f32>,
+    tau: Vec<f32>,
+}
+
+impl Warm {
+    /// The impulse kept at corner or cell (i, j) of a grid whose origin is (ox, oy) cells, 0 for none.
+    fn get(&self, tau: bool, ox: i32, oy: i32, i: isize, j: isize) -> f32 {
+        let (i, j) = (i + (ox - self.ox) as isize, j + (oy - self.oy) as isize);
+        if i < 0 || j < 0 || i as usize >= self.w || j as usize >= self.hgt {
+            return 0.0;
+        }
+        let at = j as usize * self.w + i as usize;
+        if tau { self.tau[at] } else { self.s[at] }
+    }
 }
 
 /// Velocity change per unit impulse on a face: its density, the heavier of the two cells it joins.
@@ -133,18 +164,26 @@ fn overburden(mac: &Mac, g: f32) -> Vec<f32> {
     load
 }
 
-pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
+pub fn friction(mac: &mut Mac, warm: &mut Warm, dt: f32, g: f32, iterations: u32, tolerance_m_s: f32) {
     let (nx, ny, h) = (mac.nx, mac.ny, mac.h);
     if !(0..nx * ny).any(|c| mac.granular[c] && mac.cell[c] == MATTER) {
+        warm.w = 0;
         return;
     }
+    // Cells are two pixels and the origin is even (grid.rs `fit`).
+    let (ox, oy) = (mac.ox_px.div_euclid(2), mac.oy_px.div_euclid(2));
+    let scale = if warm.dt > 0.0 { dt / warm.dt } else { 0.0 };
+    let warm_ro: &Warm = warm;
     let load = overburden(mac, g);
     let mut bands: Vec<Vec<Row>> = (0..(ny + 1).div_ceil(BAND)).map(|_| Vec::new()).collect();
-    let add = |out: &mut Vec<Row>, mac: &Mac, faces: [(bool, isize, isize, f32); 4], lim: f32| {
+    let add = |out: &mut Vec<Row>, mac: &Mac, faces: [(bool, isize, isize, f32); 4], lim: f32, (tau, i, j): (bool, isize, isize)| {
         if lim <= 0.0 {
             return;
         }
-        let mut row = Row { faces: [(true, 0, 0.0); 4], free: [false; 4], k: 0.0, bound: lim * dt / h, acc: 0.0 };
+        let bound = lim * dt / h;
+        let acc = (warm_ro.get(tau, ox, oy, i, j) * scale).clamp(-bound, bound);
+        let at = (j as usize * (nx + 1) + i as usize) as u32;
+        let mut row = Row { faces: [(true, 0, 0.0); 4], free: [false; 4], k: 0.0, bound, acc, tau, at };
         for (n, &(u, i, j, c)) in faces.iter().enumerate() {
             let (w, hgt) = if u { (nx + 1, ny) } else { (nx, ny + 1) };
             if i < 0 || j < 0 || i as usize >= w || j as usize >= hgt {
@@ -179,13 +218,13 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
                     let c = mac.ci(i, j);
                     if mac.cell[c] == MATTER {
                         // s: u right +, u left -, v top -, v bottom +.
-                        add(out, mac, [(true, ii + 1, jj, 1.0), (true, ii, jj, -1.0), (false, ii, jj + 1, -1.0), (false, ii, jj, 1.0)], limit(mac, &load, c));
+                        add(out, mac, [(true, ii + 1, jj, 1.0), (true, ii, jj, -1.0), (false, ii, jj + 1, -1.0), (false, ii, jj, 1.0)], limit(mac, &load, c), (false, ii, jj));
                     }
                 }
                 // tau at the corner (i, j): u above +, u below -, v right +, v left -.
                 let (lim, grain) = corner_limit(mac, &load, g, ii, jj);
                 if grain {
-                    add(out, mac, [(true, ii, jj, 1.0), (true, ii, jj - 1, -1.0), (false, ii, jj, 1.0), (false, ii - 1, jj, -1.0)], lim);
+                    add(out, mac, [(true, ii, jj, 1.0), (true, ii, jj - 1, -1.0), (false, ii, jj, 1.0), (false, ii - 1, jj, -1.0)], lim, (true, ii, jj));
                 }
             }
         }
@@ -212,7 +251,43 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
         .collect();
     let (u, v) = (Shared::new(&mut mac.u), Shared::new(&mut mac.v));
     let rows = Shared::new(&mut bands);
+    // The kept impulses onto the faces, as one wavefront sweep so each face's sum has the serial order.
+    let start = |b: usize| {
+        // SAFETY: as `sweep` below.
+        for (r, rho) in unsafe { rows.at(b) }.iter().zip(&rho_of[b]) {
+            if r.acc == 0.0 {
+                continue;
+            }
+            for n in 0..4 {
+                if r.free[n] {
+                    let (isu, f, c) = r.faces[n];
+                    // SAFETY: as `sweep` below.
+                    unsafe {
+                        if isu {
+                            *u.at(f) -= c * r.acc / rho[n];
+                        } else {
+                            *v.at(f) -= c * r.acc / rho[n];
+                        }
+                    }
+                }
+            }
+        }
+    };
+    par::wavefront(rows.len(), 1, rows_total >= PARALLEL_ROWS, start);
+    // Per band, the largest face velocity change of its latest visit, m/s.
+    let mut moved = vec![f32::MAX; rows.len()];
+    let moved = Shared::new(&mut moved);
+    let last = rows.len() - 1;
     let sweep = |b: usize| {
+        // A band whose own last visit and both neighbours' moved no face by more than the tolerance sits this sweep
+        // out: its faces have not changed. Band b - 1 has done this sweep and b + 1 the last one, as in the serial
+        // order, so the choice is the same on any thread count.
+        // SAFETY: neither neighbour is running while band b is (the wavefront's waits).
+        let quiet = |x: usize| unsafe { *moved.at(x) } <= tolerance_m_s;
+        if quiet(b) && (b == 0 || quiet(b - 1)) && (b == last || quiet(b + 1)) {
+            return;
+        }
+        let mut most = 0.0f32;
         // SAFETY: the wavefront (module doc) gives band b to one task at a time, and no running task touches a
         // face of band b's rows.
         let band = unsafe { rows.at(b) };
@@ -235,6 +310,7 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
                 if r.free[n] {
                     let (isu, f, c) = r.faces[n];
                     let dv = c * d / rho[n];
+                    most = most.max(dv.abs());
                     // SAFETY: as above.
                     unsafe {
                         if isu {
@@ -246,6 +322,17 @@ pub fn friction(mac: &mut Mac, dt: f32, g: f32, iterations: u32) {
                 }
             }
         }
+        // SAFETY: band b is this task's.
+        unsafe { *moved.at(b) = most };
     };
     par::wavefront(rows.len(), iterations as usize, rows_total >= PARALLEL_ROWS, sweep);
+    let n = (nx + 1) * (ny + 1);
+    (warm.ox, warm.oy, warm.w, warm.hgt, warm.dt) = (ox, oy, nx + 1, ny + 1, dt);
+    warm.s.clear();
+    warm.s.resize(n, 0.0);
+    warm.tau.clear();
+    warm.tau.resize(n, 0.0);
+    for r in bands.iter().flatten() {
+        if r.tau { warm.tau[r.at as usize] = r.acc } else { warm.s[r.at as usize] = r.acc }
+    }
 }

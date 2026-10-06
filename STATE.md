@@ -95,8 +95,10 @@ residual stop for the friction sweeps, then measure browser threads on a quiet m
 
 Snow (Robin: "not acting realistically at all"): it spreads like dry sand and a block that should stand slumps
 (`snow/column` WRONG). Cause found in the corner shear rows, two fixes tried, neither clean yet: docs/learnings/snow.md.
-Speed research for the next 50 %: docs/research/2026-10-06-speed-2.md; the profile now is friction 34 %, projection
-21 %, particle-to-grid 16 %. First lever: warm-start the friction rows and stop the sweeps on a converged max change.
+Speed research for the next 50 %: docs/research/2026-10-06-speed-2.md; the profile was friction 34 %, projection
+21 %, particle-to-grid 16 %. Done: friction warm start and quiet-band skip, 45 sweeps (ADR 0025, PHYSICS_VERSION 3):
+cost cases 91.4 G to 80.3 G, wasm heavy pour 152 G to 126 G, report 18 WRONG. A global early exit never fires (some
+grain always flows). Next: particles sorted by cell for the transfers and advection, then the pressure solve.
 
 ## Direction from Robin (2026-10-05, after the films)
 
