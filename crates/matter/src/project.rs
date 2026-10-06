@@ -8,6 +8,73 @@ use crate::grid::{Mac, AIR, MATTER, SOLID};
 use crate::multigrid::{Multigrid, PARALLEL_CELLS};
 use jp_materials::MatterSettings;
 
+/// The connected components of matter cells, and which have no air beside them. Such a pocket (liquid shut in by
+/// walls and settled tiles) has only Neumann boundaries: its pressure is fixed up to a constant, and its system has a
+/// solution only when its right-hand side sums to zero, which a divergence summed over a closed region does only up
+/// to rounding. Without this the solve ran to its iteration cap (ADR 0023).
+struct Pockets {
+    /// Per cell, its component; `u32::MAX` outside matter.
+    comp: Vec<u32>,
+    sealed: Vec<bool>,
+}
+
+impl Pockets {
+    fn find(mac: &Mac, idx: &[u32]) -> Pockets {
+        let nx = mac.nx;
+        let mut comp = vec![u32::MAX; nx * mac.ny];
+        let mut sealed = Vec::new();
+        let mut stack = Vec::new();
+        for &c0 in idx {
+            if comp[c0 as usize] != u32::MAX {
+                continue;
+            }
+            let id = sealed.len() as u32;
+            comp[c0 as usize] = id;
+            stack.push(c0 as usize);
+            let mut air = false;
+            while let Some(c) = stack.pop() {
+                let (i, j) = ((c % nx) as isize, (c / nx) as isize);
+                for (a, b) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                    match mac.kind(i + a, j + b) {
+                        AIR => air = true,
+                        MATTER => {
+                            let d = (j + b) as usize * nx + (i + a) as usize;
+                            if comp[d] == u32::MAX {
+                                comp[d] = id;
+                                stack.push(d);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            sealed.push(!air);
+        }
+        Pockets { comp, sealed }
+    }
+
+    /// Takes each sealed pocket's mean off its right-hand side, summed in cell order.
+    fn zero_mean(&self, idx: &[u32], rhs: &mut [f32]) {
+        if !self.sealed.contains(&true) {
+            return;
+        }
+        let mut sum = vec![(0.0f64, 0u32); self.sealed.len()];
+        for &c in idx {
+            let k = self.comp[c as usize] as usize;
+            if self.sealed[k] {
+                sum[k].0 += f64::from(rhs[c as usize]);
+                sum[k].1 += 1;
+            }
+        }
+        for &c in idx {
+            let k = self.comp[c as usize] as usize;
+            if self.sealed[k] {
+                rhs[c as usize] -= (sum[k].0 / f64::from(sum[k].1)) as f32;
+            }
+        }
+    }
+}
+
 /// Density on a face: from particle weights where there are any, else from the matter cells beside it.
 fn face_rho(mass: f32, vol: f32, ref_vol: f32, a: f32, b: f32) -> f32 {
     if vol > 0.05 * ref_vol {
@@ -81,6 +148,8 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
     // One hierarchy for both solves: the pressure and the correction share the matrix.
     let idx: Vec<u32> = (0..n as u32).filter(|&c| mac.cell[c as usize] == MATTER).collect();
     let mut mg = Multigrid::build(nx, ny, &diag, &ax, &ay, &idx, s);
+    let pockets = Pockets::find(mac, &idx);
+    pockets.zero_mean(&idx, &mut rhs);
     let r = pcg(mac, &mut mg, &rhs, s, s.pcg_max_iterations);
     solve = (solve.0.max(r.0), solve.1.max(r.1));
     let (mut du, mut dv) = (std::mem::take(&mut mac.u), std::mem::take(&mut mac.v));
@@ -103,6 +172,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
             }
         }
         if any {
+            pockets.zero_mean(&idx, &mut rhs);
             // The pressure stays in `mac.p` for the friction step; the correction's potential is scratch.
             let pressure = mac.p.clone();
             // A positional nudge, not a constraint: a few iterations move it most of the way, and the next substep
@@ -250,4 +320,36 @@ fn pcg(mac: &mut Mac, mg: &mut Multigrid, rhs: &[f32], s: &MatterSettings, max_i
         mac.p[a - pad..e - pad].copy_from_slice(&p[a..e]);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Water filling a rock box, no air anywhere, nearly still: the solve is singular, and one wall face carries a small
+    /// inflow the pocket cannot take, as liquid shut in by settled tiles did in strata at 0.1 m. Without the mean
+    /// removed it ran 400 iterations to a residual of 0.88 (ADR 0023).
+    #[test]
+    fn a_sealed_pocket_converges() {
+        let s = jp_materials::Settings::builtin().map(|s| s.matter).expect("builtin settings");
+        let (nx, ny) = (10, 10);
+        let mut mac = Mac::default();
+        (mac.nx, mac.ny, mac.s, mac.h) = (nx, ny, 0.01, 0.01);
+        mac.cell = (0..nx * ny).map(|c| if c % nx == 0 || c % nx == nx - 1 || c / nx == 0 || c / nx == ny - 1 { SOLID } else { MATTER }).collect();
+        mac.rho = vec![1000.0; nx * ny];
+        mac.occupancy = vec![1.0; nx * ny];
+        mac.p = vec![0.0; nx * ny];
+        let (nu, nv) = ((nx + 1) * ny, nx * (ny + 1));
+        mac.u = (0..nu).map(|f| if f % (nx + 1) > 1 && f % (nx + 1) < nx - 1 { 1e-3 * ((f * 7 % 11) as f32 - 5.0) } else { 0.0 }).collect();
+        mac.v = vec![0.0; nv];
+        let f = mac.ui(1, 4);
+        mac.u[f] = 1e-5;
+        (mac.um, mac.uvol, mac.du, mac.uvalid) = (vec![0.0; nu], vec![0.0; nu], vec![0.0; nu], vec![false; nu]);
+        (mac.vm, mac.vvol, mac.dv, mac.vvalid) = (vec![0.0; nv], vec![0.0; nv], vec![0.0; nv], vec![false; nv]);
+        mac.span = vec![(0, nx); ny];
+        mac.uspan = vec![(0, nx + 1); ny];
+        mac.vspan = vec![(0, nx); ny + 1];
+        let (iterations, residual) = project(&mut mac, 1.0 / 240.0, &s);
+        assert!(iterations < 40 && residual <= s.pcg_tolerance, "{iterations} iterations, residual {residual}");
+    }
 }

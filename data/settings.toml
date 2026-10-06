@@ -7,7 +7,7 @@ gravity_m_s2 = 9.81
 [matter]
 granular_model = "frictional"    # "frictional" (brief 5.4 A) or "elastoplastic" (B); the granular spike, ADR 0009
 elastic_cfl = 1.0             # an elastic wave crosses at most this fraction of a cell per substep
-cfl = 1.0                     # a particle crosses at most this many matter cells per substep
+cfl = 3.0                     # a particle crosses at most this many matter cells per substep; advection sweeps half pixels, so nothing tunnels (ADR 0023)
 max_substeps = 64             # a guard against a blow-up, reported when hit; not a throttle
 matter_cell_fill = 0.2        # a cell holding at least this fraction of its rest particle volume is MATTER
 density_correction = 0.3      # fraction of a cell's over- or underfill corrected per substep; underfill only inside the body
@@ -17,7 +17,7 @@ viscosity_min_pa_s = 0.01     # below this the grid's own dissipation stands in 
 viscosity_tolerance = 1e-5    # max residual over max right-hand side
 viscosity_max_iterations = 200
 slip_drag_coefficient = 0.44  # a pixel settling or rising through its cell's mixture: Newton drag on a sphere, Re 1e3 to 2e5 (Clift, Grace and Weber 1978)
-friction_iterations = 30      # Gauss-Seidel sweeps of the grains' friction rows a substep (granular.rs)
+friction_iterations = 90      # Gauss-Seidel sweeps of the grains' friction rows a substep (granular.rs); 30 left a cfl-2 pour's heap at 27 deg (ADR 0023)
 pcg_tolerance = 1e-5          # relative residual
 pcg_max_iterations = 400
 multigrid_sweeps = 2          # weighted Jacobi sweeps before and after each coarse correction
