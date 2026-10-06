@@ -181,6 +181,24 @@ times the tank (4.6M pixels), with most of it settled at any moment and waves le
    7. A particle cap and pooled memory (the wasm OOM at about 385k).
    Kept as policy in data, not built in, because they depend on the use case: whether off-screen regions run, the
    pixel size, the set of materials.
+10. Robin's next idea, from the "human lifetime against geological aeons" framing: occasional cataclysms that move the
+    whole world are simulated coarse, with pixels 4 to 8 times larger, while the camera is zoomed out. The fine
+    pixels are filled back in afterwards from matter and state. Notes:
+    - The engine already runs at any pixel size; `jp report` judges every scene at 0.05, 0.1 and 0.2 m. At 8x the
+      pixel count drops 64 times and the substeps about 8 times, so a 50x world runs coarse for about the cost of
+      today's tank.
+    - Coarsening sums integer mass per material for each coarse cell and averages state such as temperature,
+      moisture and dilation, so it is exact.
+    - Refining keeps the original fine pixels wherever a coarse cell didn't change, so a round trip at rest changes
+      nothing. Changed cells are filled by physics, for example deposits sorting by settling velocity (graded
+      bedding), with a deterministic seed per position, not noise.
+    - Content below the coarse scale can't be carried as pixels: grass, people, houses, layers one pixel thick. It
+      needs a per-cell inventory, or bodies tracked apart with damage from the coarse flow.
+    - Switching the whole world at once avoids a seam between coarse and fine; a two-scale interface is the hard
+      version.
+    - Scale-dependent behaviour (viscosity, cohesion, surface tension) needs its band at each size.
+    - Needs a survey: adaptive and two-scale particles (Solenthaler and Gross 2011), detail synthesis (wavelet
+      turbulence, Kim et al. 2008).
 
 ## Direction from Robin (2026-10-05, after the films)
 
