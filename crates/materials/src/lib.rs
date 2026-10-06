@@ -68,6 +68,7 @@ pub struct MatterSettings {
     pub viscosity_tolerance: f32,
     pub viscosity_max_iterations: u32,
     pub slip_drag_coefficient: f32,
+    pub friction_iterations: u32,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,

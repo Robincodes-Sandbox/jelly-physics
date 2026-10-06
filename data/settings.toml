@@ -17,6 +17,7 @@ viscosity_min_pa_s = 0.01     # below this the grid's own dissipation stands in 
 viscosity_tolerance = 1e-5    # max residual over max right-hand side
 viscosity_max_iterations = 200
 slip_drag_coefficient = 0.44  # a pixel settling or rising through its cell's mixture: Newton drag on a sphere, Re 1e3 to 2e5 (Clift, Grace and Weber 1978)
+friction_iterations = 30      # Gauss-Seidel sweeps of the grains' friction rows a substep (granular.rs)
 pcg_tolerance = 1e-5          # relative residual
 pcg_max_iterations = 400
 multigrid_sweeps = 2          # weighted Jacobi sweeps before and after each coarse correction

@@ -110,10 +110,16 @@ impl MatterSolver {
         }
         mac.enforce_solids();
         let solve = project::project(mac, dt, &params.settings);
-        if params.settings.granular_model == GranularModel::Frictional {
-            granular::friction(mac, dt);
+        let frictional = params.settings.granular_model == GranularModel::Frictional;
+        if frictional {
+            granular::friction(mac, dt, params.gravity_m_s2.abs(), params.settings.friction_iterations);
         }
         mac.enforce_solids();
+        // ADR 0020: part of the frictional model. The elastoplastic model's bands were measured with these faces
+        // carrying gravity; it keeps them until it retires.
+        if frictional {
+            mac.invalidate_free_faces();
+        }
         mac.extrapolate(3);
         // FLIP for liquids only: grains take the grid's velocity, so the friction the grid applied stays applied.
         let blend: Vec<f32> = (0..=table.len())

@@ -76,6 +76,14 @@ before the Rayleigh-Taylor wave grows). Bookkeeping costs about 10 % of a water 
 - strata loses 37 to 50 grains through the floor at 0.1 and 0.2 m with settling on or off (outflow, not settling).
 Next: the non-elastic grain model (ADR and filmstrip for Robin first), then wake on load.
 
+Frictional grains (ADR 0020, proposed; Robin's voice note 2026-10-06 09:02: "5 times faster"; he approved grains
+without the elastic wave, then threads, and wants the fixes across every simulation). Built behind
+`granular_model = "frictional"`; the default stays elastoplastic until Robin sees the filmstrip. One thread:
+robin-floor 15.44 to 2.51 ms a tick (6.2x, PASS), sand pour 3.5x, mixed pour 3.3x, water plus one grain 3.9x. Laws
+hold (column collapse 61.5 px, sand 35.2 deg, gravel 36.5); WRONG under it: heaps creep at the surface and do not
+sleep fully, settle/heap peak 19.0 (19.4 to 23.4), sand on water stays on top. Next: filmstrip, then the default
+switch, then threads (deterministic, thread-count independent, native and wasm).
+
 ## Direction from Robin (2026-10-05, after the films)
 
 The approach is sound; water and the dam break read as real, sand reads as water (known). Smoothness is the next big

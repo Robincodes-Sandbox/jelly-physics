@@ -18,3 +18,21 @@ to 15k particles, sim/real 0.33. Native, the case runs 14 to 15 ms a tick at abo
   matter (cells are 2 px; a floor is 20 cells tall), so the band is most of it and sorting it costs more.
 - **Granular over a liquid must still count as inverted.** Counting only liquids above (so sand on water may
   sleep) freezes a sand layer filled on water for good (case `settle/sand-on-water`).
+
+## Frictional grains (ADR 0020), what did not work on the way
+
+The model that holds: PGS friction rows after the projection, terrain as held faces, overburden as the normal stress
+floor, free faces invalidated. Tried and reverted, each measured on `rest/sand-heap`, `settle/heap` and
+`granular/column-collapse`:
+
+- **Projecting again after friction.** The second projection removes the friction's shear along with its divergence;
+  the heap slumps as if frictionless.
+- **Corner normal stress over grains only (air excluded).** Surface corners read the full step's weight and the
+  flanks over-stick; worse on every heap band.
+- **No density correction for grains.** Perfectly still heaps that compact to 6.5 px peak (20 wanted).
+- **Correction on overfill only, a yield gate, a sliding gate on speed, 3 deg hysteresis, a stronger correction.**
+  None moved the creep: the correction's churn and the surface slide are the same 1 to 2 px/s, and each gate either
+  let it through or froze heaps mid-slump.
+- **Invalidating free faces under the elastoplastic model too.** Regressed its bands, which were measured with the
+  leak; gated to frictional.
+- **Sweeps.** 30 is as good as 50 or 100 on the laws and up to 1 ms a tick cheaper on a sand pour.

@@ -254,6 +254,29 @@ impl Mac {
         }
     }
 
+    /// Faces with matter on neither side and no terrain are not constrained by anything: the projection never sees
+    /// them. They keep no velocity of their own (gravity, kernel spill), so extrapolation fills them from the matter.
+    pub fn invalidate_free_faces(&mut self) {
+        for j in 0..self.ny {
+            for i in 0..=self.nx {
+                let (a, b) = (self.kind(i as isize - 1, j as isize), self.kind(i as isize, j as isize));
+                if a != SOLID && b != SOLID && a != MATTER && b != MATTER {
+                    let f = self.ui(i, j);
+                    self.uvalid[f] = false;
+                }
+            }
+        }
+        for j in 0..=self.ny {
+            for i in 0..self.nx {
+                let (a, b) = (self.kind(i as isize, j as isize - 1), self.kind(i as isize, j as isize));
+                if a != SOLID && b != SOLID && a != MATTER && b != MATTER {
+                    let f = self.vi(i, j);
+                    self.vvalid[f] = false;
+                }
+            }
+        }
+    }
+
     /// Fill faces with no particle weight from valid neighbours, so particles near a surface read sensible
     /// velocities.
     /// `u` and `v` as they stand, extended `layers` faces past the matter like `extrapolate`: the velocities before
