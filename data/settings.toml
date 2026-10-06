@@ -38,6 +38,15 @@ grip_hz = 4.0                 # the held point follows the pointer within about 
 grip_damping_ratio = 1.0      # critically damped: no overshoot
 max_force_n = 300.0           # a person lifting with both arms, about 30 kg
 
+# ADR 0019: the solver decides what moves; settled pixels are matter it had already stopped.
+[settle]
+enabled = true                # false runs every particle every tick: the parity reference (brief 9)
+still_px_s = 2.0              # a resting heap's jitter peaks at 1.3 px/s (case rest/sand-heap); its pixel holds
+wake_px_s = 8.0               # a woken grain starts unstressed and sags at about 3.5 px/s while its stress rebuilds (case settle/pour-on-sleeping); above that, waking does not cascade. Arrivals land at 60 to 150 px/s
+settle_s = 0.5                # a tile settles when every particle in it has been still this long
+tile_px = 8                   # four by four matter cells
+margin_px = 2                 # how near a fast particle or a changed pixel wakes settled matter
+
 [gpu]
 pcg_iterations = 6
 correction_iterations = 3

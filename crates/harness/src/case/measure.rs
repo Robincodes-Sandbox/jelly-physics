@@ -9,6 +9,7 @@
 use crate::measures as m;
 use crate::scenes::WALL;
 use jp_sim::Sim;
+use jp_world::{CHUNK_SIZE, FLAG_SETTLED};
 use std::collections::{HashMap, VecDeque};
 
 /// A particle slower than this counts as resting for a surface: the heap as seen, not its creep.
@@ -21,15 +22,59 @@ pub struct Filter {
     pub body: Option<usize>,
 }
 
-impl Filter {
-    fn keeps(&self, sim: &Sim, k: usize) -> bool {
+/// Loose matter as points in world pixels: the particles, then settled pixels at their centres, at rest and without
+/// an id (ADR 0019). Every matter measure reads these, so a heap is the same heap asleep or awake.
+pub struct Points {
+    pub x: Vec<f32>,
+    pub y: Vec<f32>,
+    pub vx: Vec<f32>,
+    pub vy: Vec<f32>,
+    pub material: Vec<u16>,
+    pub mass_kg: Vec<f32>,
+    pub id: Vec<Option<u32>>,
+    pub particles: usize,
+}
+
+impl Points {
+    pub fn of(sim: &Sim) -> Points {
         let p = &sim.world.particles;
         let s = sim.settings.pixel_size_m;
+        let mut out = Points {
+            x: p.x_m.iter().map(|x| x / s).collect(),
+            y: p.y_m.iter().map(|y| y / s).collect(),
+            vx: p.vx_m_s.clone(),
+            vy: p.vy_m_s.clone(),
+            material: p.material.clone(),
+            mass_kg: p.mass_kg.clone(),
+            id: p.id.iter().map(|&i| Some(i)).collect(),
+            particles: p.len(),
+        };
+        for (k, c) in sim.world.chunks() {
+            for i in 0..c.material.len() {
+                if c.flags[i] & FLAG_SETTLED == 0 {
+                    continue;
+                }
+                let Some(m) = sim.table.get(jp_materials::MaterialId(c.material[i])) else { continue };
+                out.x.push((k.x * CHUNK_SIZE + i as i32 % CHUNK_SIZE) as f32 + 0.5);
+                out.y.push((k.y * CHUNK_SIZE + i as i32 / CHUNK_SIZE) as f32 + 0.5);
+                out.vx.push(0.0);
+                out.vy.push(0.0);
+                out.material.push(c.material[i]);
+                out.mass_kg.push(m.pixel_mass_kg(s));
+                out.id.push(None);
+            }
+        }
+        out
+    }
+}
+
+impl Filter {
+    fn keeps(&self, p: &Points, k: usize) -> bool {
         if self.material.is_some_and(|id| p.material[k] != id) {
             return false;
         }
         let Some([x0, y0, x1, y1]) = self.region else { return true };
-        let (x, y) = (p.x_m[k] / s, p.y_m[k] / s);
+        let (x, y) = (p.x[k], p.y[k]);
         x >= x0 && x < x1 && y >= y0 && y < y1
     }
 }
@@ -77,11 +122,11 @@ impl Tracker {
 
 pub fn unit(measure: &str) -> &'static str {
     match measure {
-        "count" | "bodies_awake" | "body_count" => "",
+        "count" | "particles" | "settled" | "awake" | "bodies_awake" | "body_count" => "",
         "mass_kg" | "outflow_kg" => "kg",
         "ke_j" => "J",
         "speed_mean" | "speed_max" | "body_speed_m_s" => "m/s",
-        "moving" | "flicker" | "packing" | "heap_aspect" | "body_tilt" => "",
+        "moving" | "flicker" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
         _ => "px",
@@ -89,39 +134,42 @@ pub fn unit(measure: &str) -> &'static str {
 }
 
 pub const NAMES: &[&str] = &[
-    "count", "mass_kg", "ke_j", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "com_x_px", "com_y_px",
-    "top_px", "front_px", "back_px", "repose_deg", "heap_peak_px", "heap_aspect", "packing", "level_px",
+    "count", "particles", "settled", "awake", "mass_kg", "ke_j", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "com_x_px", "com_y_px",
+    "top_px", "front_px", "back_px", "repose_deg", "heap_peak_px", "heap_aspect", "packing", "voids", "level_px",
     "level_spread_px", "body_x_px", "body_y_px", "body_tilt", "body_speed_m_s", "body_count", "bodies_awake", "outflow_kg",
 ];
 
 /// One measure now. `window` is the number of samples in a second, for drift.
-pub fn take(name: &str, sim: &Sim, f: &Filter, tr: &Tracker, window: usize) -> Result<f64, String> {
-    let p = &sim.world.particles;
+pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, window: usize) -> Result<f64, String> {
+    let p = pts;
     let s = sim.settings.pixel_size_m;
     let w = WALL as f32;
-    let keep: Vec<usize> = (0..p.x_m.len()).filter(|&k| f.keeps(sim, k)).collect();
+    let keep: Vec<usize> = (0..p.x.len()).filter(|&k| f.keeps(p, k)).collect();
     let n = keep.len() as f64;
-    let speed = |k: usize| f64::from(p.vx_m_s[k].hypot(p.vy_m_s[k]));
+    let speed = |k: usize| f64::from(p.vx[k].hypot(p.vy[k]));
     let mean = |v: &dyn Fn(usize) -> f64| if keep.is_empty() { 0.0 } else { keep.iter().map(|&k| v(k)).sum::<f64>() / n };
     let fold = |v: &dyn Fn(usize) -> f64, max: bool| {
         keep.iter().map(|&k| v(k)).fold(if max { f64::NEG_INFINITY } else { f64::INFINITY }, |a, b| if max { a.max(b) } else { a.min(b) })
     };
-    let x = |k: usize| f64::from(p.x_m[k] / s - w);
-    let y = |k: usize| f64::from(p.y_m[k] / s - w);
+    let x = |k: usize| f64::from(p.x[k] - w);
+    let y = |k: usize| f64::from(p.y[k] - w);
     let body = || sim.bodies.iter().nth(f.body.unwrap_or(0)).ok_or(format!("{name}: no body {}", f.body.unwrap_or(0)));
     // Surfaces: the top particle per column over the region's columns (or the whole floor).
     let surface = |rest: f32| {
         let (x0, x1) = f.region.map_or((WALL, WALL + 10_000), |r| (r[0] as i32, r[2] as i32));
-        let x1 = x1.min(keep.iter().map(|&k| (p.x_m[k] / s) as i32 + 1).max().unwrap_or(x0));
+        let x1 = x1.min(keep.iter().map(|&k| p.x[k] as i32 + 1).max().unwrap_or(x0));
         let floor = f.region.map_or(w, |r| r[1]);
-        let px: Vec<f32> = keep.iter().map(|&k| p.x_m[k] / s).collect();
-        let py: Vec<f32> = keep.iter().map(|&k| p.y_m[k] / s).collect();
-        let sp: Vec<f32> = keep.iter().map(|&k| p.vx_m_s[k].hypot(p.vy_m_s[k])).collect();
+        let px: Vec<f32> = keep.iter().map(|&k| p.x[k]).collect();
+        let py: Vec<f32> = keep.iter().map(|&k| p.y[k]).collect();
+        let sp: Vec<f32> = keep.iter().map(|&k| p.vx[k].hypot(p.vy[k])).collect();
         let x0 = x0.max(px.iter().fold(f32::INFINITY, |a, &b| a.min(b)) as i32);
         (m::surface_profile(&px, &py, &sp, x0, x1, floor, rest), m::heap_profile(&px, &sp, x0, x1, rest))
     };
     Ok(match name {
         "count" => n,
+        "particles" => keep.iter().filter(|&&k| k < p.particles).count() as f64,
+        "settled" => keep.iter().filter(|&&k| k >= p.particles).count() as f64,
+        "awake" => if keep.is_empty() { 0.0 } else { keep.iter().filter(|&&k| k < p.particles).count() as f64 / n },
         "mass_kg" => keep.iter().map(|&k| f64::from(p.mass_kg[k])).sum(),
         "ke_j" => keep.iter().map(|&k| 0.5 * f64::from(p.mass_kg[k]) * speed(k) * speed(k)).sum(),
         "speed_mean" => mean(&speed),
@@ -131,7 +179,7 @@ pub fn take(name: &str, sim: &Sim, f: &Filter, tr: &Tracker, window: usize) -> R
             if keep.is_empty() || tr.ticks == 0 {
                 0.0
             } else {
-                let c: u32 = keep.iter().map(|&k| tr.changes.get(&p.id[k]).copied().unwrap_or(0)).sum();
+                let c: u32 = keep.iter().filter_map(|&k| p.id[k]).map(|id| tr.changes.get(&id).copied().unwrap_or(0)).sum();
                 f64::from(c) / (n * f64::from(tr.ticks))
             }
         }
@@ -139,7 +187,11 @@ pub fn take(name: &str, sim: &Sim, f: &Filter, tr: &Tracker, window: usize) -> R
             let Some(old) = tr.past.front().filter(|_| tr.past.len() > window) else { return Ok(f64::NAN) };
             let d: Vec<f64> = keep
                 .iter()
-                .filter_map(|&k| old.get(&p.id[k]).map(|o| f64::from((p.x_m[k] / s - o.0).hypot(p.y_m[k] / s - o.1))))
+                // A settled pixel has not moved since it settled; its last second before that is not tracked.
+                .filter_map(|&k| match p.id[k] {
+                    Some(id) => old.get(&id).map(|o| f64::from((p.x[k] - o.0).hypot(p.y[k] - o.1))),
+                    None => Some(0.0),
+                })
                 .collect();
             if d.is_empty() { 0.0 } else { d.iter().sum::<f64>() / d.len() as f64 }
         }
@@ -157,6 +209,27 @@ pub fn take(name: &str, sim: &Sim, f: &Filter, tr: &Tracker, window: usize) -> R
         "packing" => {
             let (prof, counts) = surface(SURFACE_REST_M_S);
             f64::from(m::packing(&counts, &prof))
+        }
+        "voids" => {
+            // Empty pixels under each column's top occupied pixel, over all pixels there that are not terrain: the
+            // dark holes a viewer sees in a bed of matter, asleep or awake.
+            let occupied: std::collections::HashSet<(i32, i32)> = keep.iter().map(|&k| (p.x[k].floor() as i32, p.y[k].floor() as i32)).collect();
+            let mut top: std::collections::BTreeMap<i32, i32> = std::collections::BTreeMap::new();
+            for &(cx, cy) in &occupied {
+                let t = top.entry(cx).or_insert(cy);
+                *t = (*t).max(cy);
+            }
+            let (mut holes, mut all) = (0u32, 0u32);
+            for (&cx, &t) in &top {
+                for cy in WALL..=t {
+                    let filled = occupied.contains(&(cx, cy));
+                    if filled || sim.world.material_at(cx, cy) == jp_materials::MaterialId::EMPTY {
+                        all += 1;
+                        holes += u32::from(!filled);
+                    }
+                }
+            }
+            if all == 0 { f64::NAN } else { f64::from(holes) / f64::from(all) }
         }
         "level_px" | "level_spread_px" => {
             let (prof, _) = surface(f32::INFINITY);

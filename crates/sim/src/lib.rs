@@ -1,9 +1,10 @@
 //! The tick: applies commands, runs the solvers in a fixed order, publishes a snapshot. It owns no physics.
 //!
-//! The order is ADR 0007: apply commands, pours, rigid step, matter step. The other stages of brief 4.4 slot in as
-//! their solvers arrive.
+//! The order is ADR 0007 with ADR 0019's stages: apply commands, wake, pours, rigid step, matter step, settle. The
+//! other stages of brief 4.4 slot in as their solvers arrive.
 
 mod command;
+mod settle;
 mod snapshot;
 
 pub use command::{Command, PixelRect, Stamped};
@@ -70,7 +71,8 @@ impl Sim {
 
     /// One tick. Commands are applied in the order given, before any solver runs.
     pub fn advance(&mut self, commands: &[Command]) -> TickStats {
-        let r: Result<TickStats, std::convert::Infallible> = self.tick_with(commands, |world, table, settings, dt, matter| {
+        let settle = self.settings.settle.enabled;
+        let r: Result<TickStats, std::convert::Infallible> = self.tick_with(commands, settle, |world, table, settings, dt, matter| {
             let params = MatterParams {
                 pixel_size_m: settings.pixel_size_m,
                 gravity_m_s2: settings.gravity_m_s2,
@@ -84,29 +86,38 @@ impl Sim {
         }
     }
 
-    /// One tick in the same order, with the matter step done by `matter_step` (the GPU solver, ADR 0011).
+    /// One tick in the same order, with the matter step done by `matter_step` (the GPU solver, ADR 0011). Nothing
+    /// settles: the GPU solver builds its terrain once (ADR 0019).
     pub fn advance_with<E>(
         &mut self,
         commands: &[Command],
         matter_step: impl FnOnce(&mut World, &Table, &Settings, f32) -> Result<StepStats, E>,
     ) -> Result<TickStats, E> {
-        self.tick_with(commands, |world, table, settings, dt, _| matter_step(world, table, settings, dt))
+        self.tick_with(commands, false, |world, table, settings, dt, _| matter_step(world, table, settings, dt))
     }
 
     fn tick_with<E>(
         &mut self,
         commands: &[Command],
+        settle: bool,
         matter_step: impl FnOnce(&mut World, &Table, &Settings, f32, &mut MatterSolver) -> Result<StepStats, E>,
     ) -> Result<TickStats, E> {
         let dt = self.step().dt_s();
+        let mut changed = Vec::new();
         for c in commands {
-            command::apply(self, c);
+            changed.extend(command::apply(self, c));
+        }
+        if settle {
+            settle::wake(self, &changed);
         }
         command::run_pours(self, dt);
         command::run_pushes(self);
         self.outflow_kg += self.bodies.step(&self.world, &self.table, &self.settings, dt);
         let matter = matter_step(&mut self.world, &self.table, &self.settings, dt, &mut self.matter)?;
         self.leave_world();
+        if settle {
+            settle::settle(self);
+        }
         self.tick += 1;
         self.last = TickStats { matter, particles: self.world.particles.len() as u32, bodies: self.bodies.len() as u32 };
         Ok(self.last)

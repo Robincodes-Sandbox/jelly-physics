@@ -106,7 +106,7 @@ fn spawn(sim: &mut Sim, material: MaterialId, x_m: f32, y_m: f32, vy_m_s: f32) {
         y_m,
         vx_m_s: 0.0,
         vy_m_s,
-        mass_kg: m.density_kg_m3 * s * s * s,
+        mass_kg: m.pixel_mass_kg(s),
         material,
         seed,
         enthalpy_j_kg: 0.0,
@@ -114,11 +114,12 @@ fn spawn(sim: &mut Sim, material: MaterialId, x_m: f32, y_m: f32, vy_m_s: f32) {
     });
 }
 
-pub(crate) fn apply(sim: &mut Sim, c: &Command) {
+/// Applies a command; returns the pixels it changed, which wake settled matter beside them (ADR 0019).
+pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
     let s = sim.settings.pixel_size_m;
     match *c {
         Command::Fill { material, rect } => {
-            let Some(family) = sim.table.family(material) else { return };
+            let family = sim.table.family(material)?;
             for y in rect.y0..rect.y1 {
                 for x in rect.x0..rect.x1 {
                     if family == Family::Solid {
@@ -130,10 +131,11 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) {
                     }
                 }
             }
+            return Some(rect);
         }
         Command::Body { material, rect, launch } => {
             if sim.table.family(material) != Some(Family::Solid) {
-                return;
+                return None;
             }
             let (tick, seed) = (sim.tick, sim.seed);
             let id = u64::from(sim.bodies.next_id()) << 40;
@@ -165,11 +167,13 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) {
             let (x0, y0, x1, y1) = (rect.x0 as f32 * s, rect.y0 as f32 * s, rect.x1 as f32 * s, rect.y1 as f32 * s);
             sim.world.particles.retain(|p, k| !(p.x_m[k] >= x0 && p.x_m[k] < x1 && p.y_m[k] >= y0 && p.y_m[k] < y1));
             sim.bodies.remove_in(x0, y0, x1, y1);
+            return Some(rect);
         }
         Command::Pour { material, x, y, width, rows_per_s, duration_ticks } => {
             sim.pours.push(ActivePour { material, x, y, width, rows_per_s, ticks_left: duration_ticks, rows_owed: 0.0 });
         }
     }
+    None
 }
 
 /// Each pour emits whole rows; a row owed for part of a tick has already travelled that far, so it starts lower.

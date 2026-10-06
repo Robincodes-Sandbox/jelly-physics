@@ -39,3 +39,9 @@ a tick. Answer: settle and mobilise (brief 4.4), chunk activity (4.3), substeps 
 
 "priority is speed then appearance then physical accuracy". Cases carry a kind in that order (ADR 0018). A slightly
 creeping heap frozen still and cheap beats one that is accurate and jittering; the accuracy bands stay and show WRONG.
+
+## Settling (2026-10-06)
+
+Asked why sand slows everything: the substep is global and the grains' elastic wave sets it. "ok yeah go for it, set
+up tests, figure out what's the best way to model all this, ensure it's a principle that will apply to plenty of other
+materials". The answer is ADR 0019: one rule for every material, the solver decides what moves.

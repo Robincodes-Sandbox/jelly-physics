@@ -8,6 +8,8 @@ pub const CHUNK_SIZE: i32 = 64;
 const AREA: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
 
 pub const FLAG_ANCHORED: u8 = 1;
+/// Loose matter at rest, frozen out of the matter solver until motion comes near (ADR 0019).
+pub const FLAG_SETTLED: u8 = 2;
 
 /// Chunk coordinates; ordered by row then column so iteration is stable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

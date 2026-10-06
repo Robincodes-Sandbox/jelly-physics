@@ -6,7 +6,7 @@
 mod chunk;
 mod particles;
 
-pub use chunk::{Chunk, ChunkKey, CHUNK_SIZE, FLAG_ANCHORED};
+pub use chunk::{Chunk, ChunkKey, CHUNK_SIZE, FLAG_ANCHORED, FLAG_SETTLED};
 pub use particles::{Particles, Spawn};
 
 use jp_base::hash::StateHasher;

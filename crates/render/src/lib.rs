@@ -71,14 +71,19 @@ pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
     };
 
     // Liquid: splat, smooth over about one matter cell, threshold to a surface, colour by depth below it.
+    // Settled liquid pixels (ADR 0019) splat as particles at their centres, so a sleeping pool looks like a waking one.
+    let cs = snap.chunk_size;
+    let is_liquid = |m: u16| table.family(jp_materials::MaterialId(m)) == Some(Family::Liquid);
+    let settled_liquid = snap.chunks.iter().flat_map(|c| {
+        c.material.iter().enumerate().filter(|(_, m)| is_liquid(**m)).map(move |(i, &m)| {
+            ((c.key.x * cs + i as i32 % cs) as f32 + 0.5, (c.key.y * cs + i as i32 / cs) as f32 + 0.5, m)
+        })
+    });
+    let moving_liquid = (0..snap.px.len()).filter(|&k| is_liquid(snap.material[k])).map(|k| (snap.px[k], snap.py[k], snap.material[k]));
     let mut density = vec![0.0f32; w * h];
     let mut liquid_mat = vec![0u16; w * h];
-    for k in 0..snap.px.len() {
-        let m = snap.material[k];
-        if table.family(jp_materials::MaterialId(m)) != Some(Family::Liquid) {
-            continue;
-        }
-        let (x, y) = (snap.px[k] - view.x0 as f32 - 0.5, snap.py[k] - view.y0 as f32 - 0.5);
+    for (px, py, m) in moving_liquid.chain(settled_liquid) {
+        let (x, y) = (px - view.x0 as f32 - 0.5, py - view.y0 as f32 - 0.5);
         let (ix, iy) = (x.floor(), y.floor());
         let (fx, fy) = (x - ix, y - iy);
         for (dx, dy, wt) in [(0, 0, (1.0 - fx) * (1.0 - fy)), (1, 0, fx * (1.0 - fy)), (0, 1, (1.0 - fx) * fy), (1, 1, fx * fy)] {
@@ -178,11 +183,13 @@ pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
         }
     }
 
-    // Solid terrain.
-    let cs = snap.chunk_size;
+    // World pixels: terrain, and settled grains, which look as they did moving. Settled liquid is drawn above.
     for c in &snap.chunks {
         for i in 0..c.material.len() {
             let Some(m) = table.get(jp_materials::MaterialId(c.material[i])) else { continue };
+            if m.family == Family::Liquid {
+                continue;
+            }
             let x = (c.key.x * cs + i as i32 % cs) as f32 + 0.5;
             let y = (c.key.y * cs + i as i32 / cs) as f32 + 0.5;
             if let Some((x, y)) = inside(x, y) {

@@ -58,8 +58,23 @@ runs. What they say:
   is in sand that starts as a block.
 - A rock box slid at 5 m/s stops 4.4 % short in a fresh world; `tests/rigid.rs` passes the same at 3 % in the sandbox.
 - Small poured heaps read 27 to 47 deg depending on size: the repose measure is unreliable under about 15 px of heap.
-Next: density correction only where cells are overfull and moving, then settle/mobilise, judged by `rest/*` and
-`cost/*`.
+
+Settle and wake (ADR 0019; Robin: "figure out what's the best way to model all this, ensure it's a principle that will
+apply to plenty of other materials"): matter at rest is world, matter in motion is particles, the solver is the only
+law. Tiles of 8 px whose particles have all been under 2 px/s for 0.5 s become settled world pixels; a particle over
+8 px/s, a changed pixel, or an inverted pair (denser matter on a lighter liquid) within 2 px wakes them. Measures count
+settled pixels as matter at rest, so every band reads the same asleep or awake; the `settle/*` cases sweep
+`settle.enabled` for parity. Results: `rest/sand-bed`, `sand-heap`, `water-pool` and the diag heaps now PASS; a
+settled heap costs nothing (us_pixel 0 from 5 s); a settled heap has 1.8 % empty pixels under its surface against 30 %
+awake (one pixel a grain, grains bunch); `oil-rises` needed the inversion rule (a flat interface is still for 4 s
+before the Rayleigh-Taylor wave grows). Bookkeeping costs about 10 % of a water pour. Open, with numbers in the ADR:
+- a settled heap is rigid under load: `granular/gravel-repose` ends at 44 deg asleep against 35 awake, now WRONG. The
+  fix is to wake on load, which needs woken grains that don't sag (elastic state is lost; they sag at 3.5 px/s, so wake
+  sits at 8). The non-elastic grain model (brief 5.4 candidate A) removes the sag;
+- `rest/soil-heap` never rests in the solver (0.2 to 0.47 m/s at 6 s); `rest/gravel-heap` sleeps late (6.1 s);
+- `cost/water-pour-one-grain`: the grains sleep, then the water reaches and wakes them; the substep is still global;
+- strata loses 37 to 50 grains through the floor at 0.1 and 0.2 m with settling on or off (outflow, not settling).
+Next: the non-elastic grain model (ADR and filmstrip for Robin first), then wake on load.
 
 ## Direction from Robin (2026-10-05, after the films)
 

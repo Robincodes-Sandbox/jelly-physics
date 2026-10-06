@@ -117,6 +117,8 @@ pub struct Expect {
     /// speed, look, law or conservation: Robin's order of priority (2026-10-05) is speed, look, accuracy.
     pub kind: String,
     pub basis: String,
+    /// "key=value": judged only in a variant with that override, as a sweep's sleeping run.
+    pub when: Option<String>,
 }
 
 impl Case {

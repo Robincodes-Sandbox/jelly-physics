@@ -15,7 +15,7 @@ spout = [20, 76, 16]
 rows_per_s = 60
 for_s = 4
 [[case.expect]]
-series = "us_particle"
+series = "us_pixel"
 reduce = "mean"
 from = 2
 range = [0, 0.5]
@@ -35,7 +35,7 @@ spout = [70, 76, 16]
 rows_per_s = 60
 for_s = 4
 [[case.expect]]
-series = "us_particle"
+series = "us_pixel"
 reduce = "mean"
 from = 2
 range = [0, 0.5]
@@ -65,14 +65,14 @@ spout = [160, 86, 12]
 rows_per_s = 60
 for_s = 4
 [[case.expect]]
-series = "us_particle"
+series = "us_pixel"
 reduce = "mean"
 from = 2
 range = [0, 0.5]
 kind = "speed"
 basis = "brief 10: 20,000 particles within 10 ms on the web"
 [[case.expect]]
-series = "us_particle"
+series = "us_pixel"
 reduce = "mean"
 from = 5.5
 range = [0, 0.1]
@@ -95,7 +95,7 @@ for_s = 4
 fill = "sand"
 rect = [156, 0, 158, 2]
 [[case.expect]]
-series = "us_particle"
+series = "us_pixel"
 reduce = "mean"
 from = 2
 range = [0, 0.5]

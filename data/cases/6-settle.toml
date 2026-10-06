@@ -1,0 +1,288 @@
+# Settle and wake (ADR 0019): still matter becomes world pixels and costs nothing; motion nearby wakes it. Every case
+# sweeps settle.enabled, and both runs must meet the same bands: sleeping is an optimisation, not physics (brief 9).
+# particles: matter the solver runs. settled: matter frozen as pixels. mass_kg counts both.
+
+[[case]]
+id = "settle/heap"
+category = "settle"
+title = "a poured heap goes to sleep"
+about = "The sand-heap pour. Once the pour stops and the heap is still, it should leave the solver: no particles, no work, mass unchanged."
+world = [90, 50]
+seconds = 6
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+pour = "sand"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 3
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+material = "sand"
+[[case.series]]
+name = "voids"
+measure = "voids"
+material = "sand"
+[[case.expect]]
+series = "awake"
+when = "settle.enabled=true"
+reduce = "max"
+from = 5
+range = [0, 0.05]
+kind = "speed"
+basis = "two seconds after the pour, under one grain in twenty is still in the solver"
+[[case.expect]]
+series = "us_pixel"
+when = "settle.enabled=true"
+reduce = "mean"
+from = 5
+range = [0, 0.05]
+kind = "speed"
+basis = "a resting heap costs a tenth of the moving budget or less"
+[[case.expect]]
+series = "mass_kg"
+reduce = "span"
+from = 3.2
+range = [0, 1e-9]
+kind = "conservation"
+basis = "after the pour, settling and waking move mass between particles and pixels exactly"
+[[case.expect]]
+series = "peak"
+reduce = "last"
+range = [19.4, 23.4]
+kind = "law"
+basis = "a triangle of 720 px at 30 to 35 deg stands sqrt(720 tan phi) = 20.4 to 22.4 px, give or take the apex pixel (the old 14 to 22 band had the arithmetic wrong)"
+[[case.expect]]
+series = "voids"
+reduce = "max"
+from = 5
+range = [0, 0.03]
+kind = "look"
+basis = "a bed of sand reads as solid: at 0.98 grains a pixel, under 3 in 100 pixels under the surface show the background"
+
+[[case]]
+id = "settle/gate"
+category = "settle"
+title = "a sand bed behind a gate spills when the gate goes"
+about = "A bed held by a rock gate sleeps; erasing the gate changes pixels beside it, which wakes the edge, and the falling edge wakes what is behind it. The bed slumps to its angle of repose."
+world = [100, 30]
+seconds = 5
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+fill = "rock"
+rect = [40, 0, 42, 14]
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 40, 12]
+[[case.do]]
+at = 2
+erase = true
+rect = [40, 0, 42, 14]
+[[case.series]]
+name = "front"
+measure = "front_px"
+material = "sand"
+[[case.expect]]
+series = "awake"
+when = "settle.enabled=true"
+reduce = "max"
+from = 1.5
+to = 2
+range = [0, 0.05]
+kind = "speed"
+basis = "the bed sleeps before the gate goes"
+[[case.expect]]
+series = "front"
+reduce = "last"
+range = [50, 70]
+kind = "law"
+basis = "a 12 px face at 33 deg runs out about 18 px past the gate; the slumped toe spreads a little further"
+[[case.expect]]
+series = "mass_kg"
+reduce = "span"
+from = 0.1
+range = [0, 1e-9]
+kind = "conservation"
+basis = "mass exact through sleep and wake"
+
+[[case]]
+id = "settle/pour-on-sleeping"
+category = "settle"
+title = "a second pour lands on a sleeping heap"
+about = "A heap sleeps, then more sand falls on it. The landing wakes the surface where it hits; the heap grows as it would awake, and sleeps again."
+world = [90, 50]
+seconds = 8
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+pour = "sand"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 2
+[[case.do]]
+at = 4
+pour = "sand"
+spout = [41, 46, 8]
+rows_per_s = 30
+for_s = 1
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+material = "sand"
+[[case.expect]]
+series = "peak"
+reduce = "last"
+range = [19.4, 23.4]
+kind = "law"
+basis = "the same 720 grains as settle/heap, 20.4 to 22.4 px at 30 to 35 deg give or take a pixel: the second pour adds to the heap, it does not perch on it"
+[[case.expect]]
+series = "awake"
+when = "settle.enabled=true"
+reduce = "max"
+from = 7.5
+range = [0, 0.05]
+kind = "speed"
+basis = "asleep again two and a half seconds after the second pour"
+[[case.expect]]
+series = "mass_kg"
+reduce = "span"
+from = 5.1
+range = [0, 1e-9]
+kind = "conservation"
+basis = "mass exact through sleep and wake"
+
+[[case]]
+id = "settle/pool"
+category = "settle"
+title = "a still pool sleeps flat"
+about = "Water filled flat comes to rest and sleeps; asleep, it must stay level and cost nothing."
+world = [60, 30]
+seconds = 3
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 16]
+[[case.series]]
+name = "level spread"
+measure = "level_spread_px"
+material = "water"
+[[case.expect]]
+series = "awake"
+when = "settle.enabled=true"
+reduce = "max"
+from = 2
+range = [0, 0.05]
+kind = "speed"
+basis = "a still pool leaves the solver"
+[[case.expect]]
+series = "level spread"
+reduce = "max"
+from = 1
+range = [0, 1]
+kind = "law"
+basis = "level within a pixel, asleep or awake"
+
+[[case]]
+id = "settle/drain"
+category = "settle"
+title = "a sleeping pool drains when its gate goes"
+about = "Water behind a rock gate sleeps; erasing the gate wakes it and it runs out across the floor, levelling over the whole tank as it would awake."
+world = [100, 30]
+seconds = 6
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+fill = "rock"
+rect = [40, 0, 42, 20]
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 16]
+[[case.do]]
+at = 2
+erase = true
+rect = [40, 0, 42, 20]
+[[case.series]]
+name = "level"
+measure = "level_px"
+material = "water"
+[[case.series]]
+name = "level spread"
+measure = "level_spread_px"
+material = "water"
+[[case.series]]
+name = "front"
+measure = "front_px"
+material = "water"
+[[case.expect]]
+series = "awake"
+when = "settle.enabled=true"
+reduce = "max"
+from = 1.5
+to = 2
+range = [0, 0.05]
+kind = "speed"
+basis = "the pool sleeps before the gate goes"
+[[case.expect]]
+series = "front"
+reduce = "max"
+range = [99, 100]
+kind = "law"
+basis = "the water reaches the far wall"
+[[case.expect]]
+series = "level"
+reduce = "mean"
+from = 5
+range = [5.6, 6.8]
+kind = "law"
+basis = "640 px of water over 100 columns stands at 6.4 px on average; the tank still sloshes at 1.5 m/s at 6 s asleep or awake, so the spread is not judged"
+[[case.expect]]
+series = "mass_kg"
+reduce = "span"
+from = 0.1
+range = [0, 1e-9]
+kind = "conservation"
+basis = "mass exact through sleep and wake"
+
+[[case]]
+id = "settle/inversion"
+category = "settle"
+title = "oil under water does not sleep before it rises"
+about = "Oil filled under water is still at first: a flat interface is an unstable equilibrium and the Rayleigh-Taylor wave takes seconds to grow from noise. A column holding a liquid under denser matter is not at rest, so it must not settle. Sorted, the layers still slosh at 0.2 to 0.4 m/s at 10 s in both runs, so their sleep is not judged."
+world = [40, 50]
+seconds = 10
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 40, 12]
+[[case.do]]
+fill = "water"
+rect = [0, 12, 40, 24]
+[[case.series]]
+name = "water"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "oil above water"
+measure = "com_y_px"
+material = "oil"
+minus = "water"
+[[case.expect]]
+series = "oil above water"
+reduce = "last"
+range = [8, 16]
+kind = "law"
+basis = "sorted, two 12 px layers have centres 12 px apart; a mixed band between counts against it"
+[[case.expect]]
+series = "awake"
+when = "settle.enabled=true"
+reduce = "min"
+from = 0.1
+to = 4
+range = [0.95, 1]
+kind = "law"
+basis = "the inverted column stays in the solver while it is still: settling it would freeze the instability"
+[[case.expect]]
+series = "mass_kg"
+reduce = "span"
+from = 0.1
+range = [0, 1e-9]
+kind = "conservation"
+basis = "mass exact through sleep and wake"

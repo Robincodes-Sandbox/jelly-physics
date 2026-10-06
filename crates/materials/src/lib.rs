@@ -97,7 +97,20 @@ pub struct Settings {
     pub matter: MatterSettings,
     pub bodies: BodySettings,
     pub hand: HandSettings,
+    pub settle: SettleSettings,
     pub gpu: GpuSettings,
+}
+
+/// Settle and wake (ADR 0019): still particles become world pixels, and wake when motion comes near.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SettleSettings {
+    pub enabled: bool,
+    pub still_px_s: f32,
+    pub wake_px_s: f32,
+    pub settle_s: f32,
+    pub tile_px: i32,
+    pub margin_px: i32,
 }
 
 /// The rigid solver (ADR 0017).
@@ -150,6 +163,14 @@ pub struct LoadError(pub String);
 impl core::fmt::Display for LoadError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
+    }
+}
+
+impl Material {
+    /// The mass of one pixel of this material: a particle's mass, and a settled pixel's (ADR 0019). One expression,
+    /// so settling and waking move mass without changing it.
+    pub fn pixel_mass_kg(&self, pixel_size_m: f32) -> f32 {
+        self.density_kg_m3 * pixel_size_m * pixel_size_m * pixel_size_m
     }
 }
 

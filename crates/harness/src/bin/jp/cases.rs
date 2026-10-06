@@ -122,7 +122,7 @@ pub fn run(args: &[String]) -> Result<std::process::ExitCode, String> {
             }
             for j in &r.judged {
                 // History keeps six decimals; wall-clock series move with the machine, so only a tenth counts.
-                let timed = matches!(j.expect.series.as_str(), "ms_tick" | "us_particle");
+                let timed = matches!(j.expect.series.as_str(), "ms_tick" | "us_pixel");
                 let tol = |v: f64| if timed { 0.1 * v.abs() } else { 1e-6f64.max(1e-4 * v.abs()) };
                 if let Some(v) = out::field(last, &out::label(&j.expect))
                     && (v - j.value).abs() > tol(v)

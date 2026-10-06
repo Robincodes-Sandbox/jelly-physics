@@ -108,7 +108,7 @@ pub fn run(cfg: &RunConfig) -> Result<RunResult, String> {
         }
         out.hashes.push(sim.hash());
         let snap = sim.snapshot();
-        let (names, row) = sample(cfg.scene, &snap, &sim);
+        let (names, row) = sample(cfg.scene, &loose(&sim, &snap), &sim);
         out.series.names = names;
         out.series.rows.push(row);
         let want_sheet = sheet_at.contains(&tick);
@@ -156,12 +156,24 @@ pub fn gpu_step(
     })
 }
 
+/// The snapshot with settled pixels added as points at rest (ADR 0019), so every band reads the same matter asleep or
+/// awake. For measuring only; drawing takes the snapshot as it is.
+pub fn loose(sim: &Sim, snap: &jp_sim::Snapshot) -> jp_sim::Snapshot {
+    let pts = crate::case::measure::Points::of(sim);
+    let n = pts.x.len();
+    jp_sim::Snapshot { px: pts.x, py: pts.y, vx_m_s: pts.vx, vy_m_s: pts.vy, material: pts.material, seed: vec![0; n], ..snap.clone() }
+}
+
+fn loose_mass_kg(sim: &Sim) -> f64 {
+    crate::case::measure::Points::of(sim).mass_kg.iter().map(|&m| f64::from(m)).sum()
+}
+
 fn speeds(snap: &jp_sim::Snapshot) -> Vec<f32> {
     (0..snap.px.len()).map(|k| (snap.vx_m_s[k] * snap.vx_m_s[k] + snap.vy_m_s[k] * snap.vy_m_s[k]).sqrt()).collect()
 }
 
 fn sample(scene: SceneId, snap: &jp_sim::Snapshot, sim: &Sim) -> (Vec<&'static str>, Vec<f64>) {
-    let mass = sim.world.particles.total_mass_kg();
+    let mass = loose_mass_kg(sim);
     let n = snap.px.len() as f64;
     let sp = speeds(snap);
     let mean_speed = if sp.is_empty() { 0.0 } else { sp.iter().map(|&v| f64::from(v)).sum::<f64>() / n };
@@ -268,7 +280,7 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             let m_p = 1600.0 * s * s * s;
             let mass_err = (mass[mass.len() - 1] - n[n.len() - 1] * m_p).abs() / mass[mass.len() - 1].max(1e-12);
             bands.push(judge("mass against particle count", Kind::Conservation, mass_err, 0.0, 1e-6, "relative", "every particle keeps its mass", "exact"));
-            let snap = sim.snapshot();
+            let snap = loose(sim, &sim.snapshot());
             let sp = speeds(&snap);
             let counts = m::heap_profile(&snap.px, &sp, WALL, p.floor_w - WALL, 0.1);
             let profile = m::surface_profile(&snap.px, &snap.py, &sp, WALL, p.floor_w - WALL, WALL as f32, 0.1);

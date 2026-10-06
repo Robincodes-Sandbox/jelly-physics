@@ -139,11 +139,12 @@ impl Mac {
         ((x_m - self.ox_px as f32 * self.s) / self.h, (y_m - self.oy_px as f32 * self.s) / self.h)
     }
 
-    /// Solid pixels from fixed terrain; cells from solids and particle volume; per-cell density and grain constants.
+    /// Solid pixels from the world: every world pixel is fixed, terrain and settled matter alike (ADR 0019); cells from
+    /// solids and particle volume; per-cell density and grain constants.
     pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams) {
         let w = 2 * self.nx;
         // Chunk by chunk over the overlap with the box, a row slice at a time; `solid_px` starts false.
-        let fixed: Vec<bool> = (0..=table.len()).map(|m| table.family(MaterialId(m as u16)) == Some(Family::Solid)).collect();
+        let fixed: Vec<bool> = (0..=table.len()).map(|m| m != 0).collect();
         let (x0, y0, x1, y1) = (self.ox_px, self.oy_px, self.ox_px + w as i32, self.oy_px + 2 * self.ny as i32);
         for (k, ch) in world.chunks() {
             let (cx, cy) = (k.x * CHUNK_SIZE, k.y * CHUNK_SIZE);

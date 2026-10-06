@@ -10,13 +10,15 @@ use jp_sim::Sim;
 /// The series every case records, before its own.
 pub const DEFAULT: &[(&str, &str)] = &[
     ("ms_tick", "ms"),
-    ("us_particle", "us"),
+    ("us_pixel", "us"),
     ("work", "particle-substeps"),
     ("substeps", ""),
     ("pcg", ""),
     ("grid_cells", ""),
     ("guard", ""),
     ("particles", ""),
+    ("settled", ""),
+    ("awake", ""),
     ("mass_kg", "kg"),
     ("speed_mean", "m/s"),
     ("speed_max", "m/s"),
@@ -168,16 +170,18 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         }
         out.t.push(sim.seconds());
         let nn = f64::from(n.max(1));
-        let count = sim.world.particles.x_m.len().max(1) as f64;
+        let pts = measure::Points::of(&sim);
+        // Per pixel of loose matter, moving or settled: the cost of the world's matter, which settling is for.
+        let count = pts.x.len().max(1) as f64;
         let defaults = [ms / nn, ms / nn * 1e3 / count, work / nn, f64::from(sub), f64::from(pcg), f64::from(cells), f64::from(guard)];
         for (i, v) in defaults.iter().enumerate() {
             out.series[i].2.push(*v);
         }
-        for (j, name) in ["count", "mass_kg", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "bodies_awake"].iter().enumerate() {
-            out.series[defaults.len() + j].2.push(measure::take(name, &sim, &all, &tr, window)?);
+        for (j, name) in ["particles", "settled", "awake", "mass_kg", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "bodies_awake"].iter().enumerate() {
+            out.series[defaults.len() + j].2.push(measure::take(name, &sim, &pts, &all, &tr, window)?);
         }
         for (i, sp) in case.series.iter().enumerate() {
-            let mut v = measure::take(&sp.measure, &sim, &filters[i], &tr, window).map_err(|e| format!("{}: {e}", case.id))?;
+            let mut v = measure::take(&sp.measure, &sim, &pts, &filters[i], &tr, window).map_err(|e| format!("{}: {e}", case.id))?;
             if let Some(other) = &sp.minus {
                 let o = out.series.iter().find(|x| &x.0 == other).and_then(|x| x.2.last()).ok_or(format!("{}: minus {other}: no such earlier series", case.id))?;
                 v -= o;
@@ -204,8 +208,13 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         range: [0.0, 0.0],
         kind: "speed".into(),
         basis: "the substep guard is a blow-up detector; hitting it means the step was cut short".into(),
+        when: None,
     });
-    for e in expects {
+    let applies = |e: &Expect| match e.when.as_deref().and_then(|w| w.split_once('=')) {
+        Some((k, v)) => case.set.get(k).is_some_and(|x| super::toml_text(x) == v),
+        None => true,
+    };
+    for e in expects.into_iter().filter(|e| applies(e)) {
         let v = out.col(&e.series).ok_or(format!("{}: expect on unknown series {}", case.id, e.series))?;
         let value = reduce(&e, &out.t, v, case.seconds);
         let pass = value.is_finite() && value >= e.range[0] && value <= e.range[1];
