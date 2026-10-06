@@ -68,3 +68,13 @@ particle a substep each); the substep count did. cfl 1 to 3 with friction at 90 
   `caddy reload --config /opt/homebrew/etc/Caddyfile --adapter caddyfile`.
 - zsh does not word-split `$s`: a variable holding `--set a=b` reaches `jp` as one argument and the setting looks
   ignored. Use `${=s}`.
+
+## The friction sweep is latency-bound (ADRs 0027, 0028)
+
+- **Count cycles, not instructions, once a loop waits on memory.** Flat rows cut instructions 23 %; red-black order
+  cut cycles about 20 % with instructions nearly flat. Each update no longer waits on the face its neighbour just
+  wrote.
+- **Red-black converges slower per sweep.** At 45 sweeps sand-pour 0.05's creep went 0.0115 to 0.0206 (limit 0.02);
+  55 sweeps put it back. Re-check the creep bands whenever the order of a Gauss-Seidel changes.
+- **Don't run `cargo fmt`.** The repo is not rustfmt-formatted; it rewrites every file in the crate.
+- **`pgrep -f` finds the shell.** For `sample`, copy the build to a unique name and use `pgrep -n -x <name>`.

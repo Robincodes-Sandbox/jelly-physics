@@ -101,8 +101,13 @@ cost cases 91.4 G to 80.3 G, wasm heavy pour 152 G to 126 G, report 18 WRONG. A 
 grain always flows). Then cfl 4 (ADR 0026, PHYSICS_VERSION 4), judged by the new `impact/gravel-into-pool` case:
 cost cases 72.4 G, wasm heavy pour 84.4 G (-33 %). Session total so far: cost 91.4 G to 72.4 G (-21 %), heavy pour
 152 G to 84.4 G (-44 %). Tried and dropped: a pressure warm start (1.7 %). Unjudged candidates: pcg_tolerance 1e-4
-(-3 %), multigrid_sweeps 1 (-1 %). Sorting particles is weak natively (IPC 5.3, compute-bound). Next: the friction
-sweep's inner loop, then snow.
+(-3 %), multigrid_sweeps 1 (-1 %). Sorting particles is weak natively (IPC 5.3, compute-bound). Tag
+`speed-2026-10-06` on 985d569. Then the friction sweep: flat 64-byte rows over one u/v buffer (ADR 0027), red-black
+order within a band at 55 sweeps (ADR 0028, PHYSICS_VERSION 6): cost cases 67.2 G, heavy pour 77.4 G, grain sandbox
+about 21 G to 16.7 G cycles. Viewer shows fps; brushes to 128 px. Settle's awake set is a bitmap (exact, -0.4 %).
+Survey 3, `docs/research/2026-10-06-speed-3.md`: what is left ranked (settling as the scale lever, transfers 2 to
+4 %, the GPU path), and the plan for bodies in matter (bricks: masks as moving held faces, impulses back to rapier,
+cases first). Next: body-matter coupling cases, the transfer layout, snow.
 
 ## Direction from Robin (2026-10-05, after the films)
 

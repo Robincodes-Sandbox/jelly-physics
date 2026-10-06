@@ -9,7 +9,6 @@
 use crate::{PixelRect, Sim};
 use jp_materials::{Family, MaterialId};
 use jp_world::{Pixel, Spawn, CHUNK_SIZE, FLAG_SETTLED};
-use std::collections::HashSet;
 
 /// Where a loser of its own pixel looks next: the ring at one pixel, then at two, downward first, then sideways,
 /// then up, so settling fills holes before it builds on top. Past the ring, straight up its column within a tile.
@@ -218,15 +217,26 @@ pub(crate) fn settle(sim: &mut Sim) {
     if cand.is_empty() {
         return;
     }
-    // Pixels held by particles that stay awake: settling there would bury them in a fixed pixel.
-    let awake: HashSet<(i32, i32)> = (0..pts.len()).filter(|&k| !is_ready(k)).map(|k| (pts[k].0, pts[k].1)).collect();
+    // Pixels held by particles that stay awake: settling there would bury them in a fixed pixel. A bitmap over the
+    // tiles' box, which holds every particle.
+    let (px0, py0, pw, ph) = (tx0 * tile, ty0 * tile, tw * tile as usize, th * tile as usize);
+    let pi = |x: i32, y: i32| {
+        let (dx, dy) = (x - px0, y - py0);
+        (dx >= 0 && dy >= 0 && (dx as usize) < pw && (dy as usize) < ph).then(|| dy as usize * pw + dx as usize)
+    };
+    let mut awake = vec![false; pw * ph];
+    for k in (0..pts.len()).filter(|&k| !is_ready(k)) {
+        if let Some(i) = pi(pts[k].0, pts[k].1) {
+            awake[i] = true;
+        }
+    }
     let off = |k: usize| {
         let (dx, dy) = (p.x_m[k] / s - pts[k].0 as f32 - 0.5, p.y_m[k] / s - pts[k].1 as f32 - 0.5);
         dx * dx + dy * dy
     };
     cand.sort_by(|&a, &b| (pts[a].1, pts[a].0).cmp(&(pts[b].1, pts[b].0)).then(off(a).total_cmp(&off(b))).then(p.id[a].cmp(&p.id[b])));
     let world = &mut sim.world;
-    let free = |world: &jp_world::World, x: i32, y: i32| world.material_at(x, y) == MaterialId::EMPTY && !awake.contains(&(x, y));
+    let free = |world: &jp_world::World, x: i32, y: i32| world.material_at(x, y) == MaterialId::EMPTY && !pi(x, y).is_some_and(|i| awake[i]);
     let mut gone = vec![false; world.particles.len()];
     let mut losers = Vec::new();
     let mut place = |world: &mut jp_world::World, k: usize, x: i32, y: i32| {
