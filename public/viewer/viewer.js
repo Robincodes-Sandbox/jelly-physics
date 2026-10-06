@@ -161,9 +161,12 @@ function draw() {
 
 // Frames drawn in the last whole second, for the status line.
 let fps = 0, frames = 0, fpsFrom = 0;
+// Per frame, smoothed: ms in ticks, ms drawing, and the whole frame's interval, so time spent outside both shows.
+let stepMs = 0, drawMs = 0, frameMs = 16.7;
 
 function frame(now) {
   const real = Math.min((now - last) / 1000, 0.1);
+  frameMs = 0.9 * frameMs + 0.1 * (now - last);
   last = now;
   frames++;
   if (now - fpsFrom >= 1000) { fps = Math.round(frames * 1000 / (now - fpsFrom)); frames = 0; fpsFrom = now; }
@@ -179,12 +182,15 @@ function frame(now) {
       owed -= TICK_S;
       stepped++;
     }
+    stepMs = 0.9 * stepMs + 0.1 * (performance.now() - t0);
     // Work we could not do in time is not owed later: simulated time runs slower instead.
     if (owed > TICK_S) owed = 0;
     simSpent += stepped * TICK_S; realSpent += real;
     const rate = realSpent > 0 ? simSpent / realSpent : 1;
-    $('status').textContent = `physics v${jp.jp_physics_version()}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps`;
+    $('status').textContent = `physics v${jp.jp_physics_version()}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} = step ${stepMs.toFixed(1)} + draw ${drawMs.toFixed(1)} + other ${Math.max(0, frameMs - stepMs - drawMs).toFixed(1)} ms`;
+    const d = performance.now();
     draw();
+    drawMs = 0.9 * drawMs + 0.1 * (performance.now() - d);
     if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   }
   requestAnimationFrame(frame);
