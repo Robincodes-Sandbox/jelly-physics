@@ -135,6 +135,18 @@ against 32 ms on the CPU for a full tank of water and gravel. Next: step 1, the 
 basis for rendering a solid, real-feeling world, and rendering reads the GPU buffers in place (ADR 0032,
 Rendering).
 
+Scale, Robin, same day: a world built on real physics that can be destroyed and manipulated, possibly about 50
+times the tank (4.6M pixels), with most of it settled at any moment and waves less damaging. Feasible on the GPU at
+5 to 10 percent awake. What it takes:
+1. Liquid that settles reliably.
+2. Settled water keeps a shallow-water height field per column, so waves cross it without waking particles. It
+   wakes only where the surface breaks (the tall-cell and hybrid literature). This needs its own survey and ADR,
+   after the GPU port.
+3. A bounded wake, checked by a timed case.
+4. The CPU grid by active tiles, as the GPU's already is.
+5. A plan for the worst case: slow simulated time, freeze or coarsen far regions, and keep a draining lake as
+   columns.
+
 ## Direction from Robin (2026-10-05, after the films)
 
 The approach is sound; water and the dam break read as real, sand reads as water (known). Smoothness is the next big
