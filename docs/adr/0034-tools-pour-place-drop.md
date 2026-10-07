@@ -16,7 +16,23 @@ Robin, 2026-10-07, after the GPU picture matched the CPU's:
 Brief 8.1 already has pour, drop ("grown while the button is held ... a modifier anchors it as ground"), erase,
 inspect and explain. This ADR picks the verbs and the gestures.
 
-## Decision
+## Robin's reshape (2026-10-07, built)
+
+- **Two modes on the left, each with its own material list:** drop and draw. "Place" is gone as a separate verb.
+  Drop pours liquids and grains and drops objects. Draw has its own brush size and shape (circle or square for now).
+- **Draw is a pen.** "once drawn, that material acts like that material, e.g. you can draw sand but as soon as
+  you've finished the stroke it acts like realistic sand". The stroke holds still while the button is down, shown on
+  an overlay, and becomes its material on release.
+- **Structures are built, not drawn as ground.** "if we want structures, you have to build an actual structure ...
+  build a rock pillar, put a platform on it". So a drawn solid becomes a body shaped like the stroke. Until bodies
+  run on the GPU, a drawn solid is ground on both paths, and the hint says so.
+- **The platform reacts.** "if you pour a stream of water on one side, it dips due to the force etc, and what it's
+  sitting on might tilt too. unless it's sitting in a bed of sand for support". This is two-way coupling between
+  bodies and matter, planned in ADR 0036.
+
+Built in `public/viewer/tools.js`: the brush rows, the stroke, the overlay. Q and W switch modes. The table below
+is the earlier proposal, kept for the drop sizes and the gestures.
+
 
 The material is the noun and the tool is the verb. Each family has a default verb, and any material can be placed.
 

@@ -72,3 +72,11 @@ Then: "fine we gate it behind a gpu cap. Others can still play with the CPU sand
 relatively easily backport some things to". Asked whether the 746 dispatches a substep can come down: roadmap only,
 in STATE.
 Then: "let's not sacrifice anything in the GPU path just because we might be backporting it later".
+
+## Drop and draw (2026-10-07)
+
+"on the left have a materials button and a draw button. each opens up a new list of materials. draw has e.g. its own
+brush size, shape ... it is a draw pen, but once drawn, that material acts like that material". Then: "if we want
+structures, you have to build an actual structure! e.g. build a rock pillar, put a platform on it". The platform
+dips under a poured stream, and its support tilts unless it is bedded in sand: "COMPLEX I guess but start planning
+all that out please, how can our gpu solver help". ADR 0034 reshape, ADR 0036.

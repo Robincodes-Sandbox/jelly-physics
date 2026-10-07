@@ -20,8 +20,16 @@ a{color:#9fb6c8}
 .pane canvas.metrics{display:block;margin:6px 0 3px}
 canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
 #status{color:#8b8e96}
-#palette{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
-#palette button.on{border-color:#c9cbd0;color:#e6e7ea}
+#stage{display:flex;gap:14px;align-items:flex-start}
+#tools{width:150px;flex:none;display:flex;flex-direction:column;gap:10px}
+#tools .modes{display:flex;gap:4px}
+#tools .modes button{flex:1}
+#tools label{color:#8b8e96}
+#palette{display:flex;flex-direction:column;gap:4px}
+#palette button{text-align:left}
+#tools button.on{border-color:#c9cbd0;color:#e6e7ea;background:#26292e}
+.pane .view{position:relative}
+.pane canvas.over{position:absolute;left:1px;top:1px;border:0;pointer-events:none}
 #palette i{display:inline-block;width:8px;height:8px;margin-right:6px}
 .hint{color:#6c6f77}
 </style>
@@ -29,8 +37,6 @@ canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
   <h1>jelly physics v4</h1>
   <select id="scene"><option value="3">sandbox</option><option value="0">dam break</option><option value="1">sand pour</option><option value="2">strata</option><option value="4">topple</option></select>
   <select id="path" title="which solver runs the scene"><option value="webgpu">webgpu</option><option value="cpu">cpu</option></select>
-  <select id="solid" title="what a solid makes"><option value="body">solid: body</option><option value="ground">solid: ground</option></select>
-  <select id="brush"><option value="4">4 px</option><option value="8" selected>8 px</option><option value="16">16 px</option><option value="32">32 px</option><option value="64">64 px</option><option value="128">128 px</option></select>
   <button id="restart">restart</button>
   <button id="pause">pause</button>
   <button id="save" title="the whole state as a file">save</button>
@@ -41,9 +47,16 @@ canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
   <a href="report/">report</a>
   <a href="cases/">cases</a>
 </header>
-<div id="palette"></div>
-<div class="hint" id="hint">drag: pour, paint ground, or draw a body  drag a body: carry or throw it  right-drag or shift-drag: erase</div>
+<div id="stage">
+<aside id="tools">
+  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button></div>
+  <div id="palette"></div>
+  <label>size <select id="brush"><option value="4">4 px</option><option value="8" selected>8 px</option><option value="16">16 px</option><option value="32">32 px</option><option value="64">64 px</option><option value="128">128 px</option></select></label>
+  <div class="modes" id="shapes"><button id="s-circle">circle</button><button id="s-square">square</button></div>
+  <div class="hint" id="hint"></div>
+</aside>
 <div id="panes"></div>
+</div>
 <script>
 // A pressed button flashes three times; restarting the animation needs a reflow between removing and adding.
 addEventListener('click', (e) => {

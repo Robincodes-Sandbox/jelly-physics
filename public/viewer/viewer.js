@@ -5,6 +5,7 @@
 
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
+import { along, Stroke, drawOverlay } from './tools.js';
 
 const SIZE = 0.015;
 const TICK_S = 1 / 60;
@@ -35,28 +36,40 @@ let owed = 0;
 let last = performance.now();
 let simSpent = 0, realSpent = 0;
 let material = 0;
+// The tool mode (tools.js), the material picked in each, the draw brush's shape, the stroke being drawn and the
+// overlay it shows on; the overlay redraws when `dirty`.
+let mode = 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
+const picked = { drop: 0, draw: 0 };
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
-const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null };
+const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
 
 function materialName(h, id) {
   const ptr = jp.jp_material_name(h, id);
   return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, jp.jp_name_len()).slice());
 }
 
-// The GPU path pours water and draws solids as ground, nothing else yet.
+// The mode's materials. The GPU path drops water and draws water and solids, nothing else yet; a solid drawn there
+// is ground until bodies reach the GPU (ADR 0034). On the CPU path a dropped solid is a body drawn as a rectangle.
+function offered(h, id, gpuPath) {
+  const water = materialName(h, id) === 'water', solid = jp.jp_material_family(h, id) === 0;
+  if (!gpuPath) return true;
+  return mode === 'draw' ? water || solid : water;
+}
 function palette(h, gpuPath) {
   const box = $('palette');
   box.replaceChildren();
+  material = picked[mode];
   for (let id = 1; id <= jp.jp_material_count(h); id++) {
-    if (gpuPath && materialName(h, id) !== 'water' && jp.jp_material_family(h, id) !== 0) continue;
+    if (!offered(h, id, gpuPath)) continue;
     const b = document.createElement('button');
     const c = jp.jp_material_colour(h, id).toString(16).padStart(6, '0');
     b.innerHTML = `<i style="background:#${c}"></i>${materialName(h, id)}`;
     b.title = FAMILY[jp.jp_material_family(h, id)] ?? '';
-    b.onclick = () => { material = id; for (const x of box.children) x.classList.toggle('on', x === b); };
+    b.onclick = () => { material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b); };
     box.append(b);
-    if (material === 0 ? materialName(h, id) === 'water' : material === id) b.click();
+    if (material === id) b.click();
   }
+  if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water') ?? box.firstChild)?.click();
 }
 
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
@@ -88,7 +101,14 @@ async function start(bytes) {
   label.className = 'label';
   let canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = ht;
-  div.append(label, canvas);
+  // The overlay shows the brush and the stroke being drawn, at view pixels over the scene.
+  const holder = document.createElement('div');
+  holder.className = 'view';
+  over = document.createElement('canvas');
+  over.className = 'over';
+  over.width = w; over.height = ht;
+  holder.append(canvas, over);
+  div.append(label, holder);
   if (METRICS) div.append(metrics.canvas, metrics.line);
   $('panes').append(div);
   // On the GPU path the canvas is the surface, at device pixels: the solver letterboxes the world into it.
@@ -117,8 +137,10 @@ async function start(bytes) {
   // Whole screen pixels per world pixel, the largest that fits the window both ways.
   const fit = () => {
     const room = window.innerHeight - canvas.getBoundingClientRect().top + window.scrollY - 24;
-    scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44) / w, room / ht)));
+    const side = $('tools').getBoundingClientRect().width + 14;
+    scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44 - side) / w, room / ht)));
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
+    over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     if (METRICS) metrics.canvas.width = w * scale;
     if (view) {
       [canvas.width, canvas.height] = surface();
@@ -135,38 +157,97 @@ async function start(bytes) {
     pointer.cy = (e.clientY - r.top) * canvas.height / r.height;
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
-  // Pressed on a body, the pointer is a hand; with a solid in body mode it draws the body's rectangle.
+  // In drop mode on the CPU path, pressed on a body the pointer is a hand, and with a solid it draws a body's
+  // rectangle. In draw mode the stroke grows until the release, and then becomes its material.
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey; pointer.push = e.altKey; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
-    if (view) return;
+    if (view || mode === 'draw') return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
     const solid = jp.jp_material_family(h, material) === 0;
-    pointer.rect = !pointer.erase && !pointer.grab && solid && $('solid').value === 'body' ? [pointer.x, pointer.y] : null;
+    pointer.rect = !pointer.erase && !pointer.grab && solid ? [pointer.x, pointer.y] : null;
   };
-  canvas.onpointermove = at;
+  canvas.onpointermove = (e) => { at(e); dirty = true; };
+  canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
+  canvas.onpointerleave = () => { pointer.inside = false; dirty = true; };
   canvas.onpointerup = () => {
     if (pointer.grab) jp.jp_release(h);
     if (pointer.rect) {
       const [x0, y0, x1, y1] = box();
       jp.jp_body(h, material, x0, y0, x1, y1);
     }
+    if (stroke.any) {
+      stroke.commit((x0, y0, x1, y1) => view ? view.paint(material, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
+      dirty = true;
+    }
     pointer.down = false; pointer.grab = false; pointer.rect = null;
   };
   pane = { h, w, ht, label, view, adapter, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
   metrics.n = 0;
-  palette(h, !!view);
+  stroke = new Stroke(jp.jp_view_x0(h), jp.jp_view_y0(h), w, ht);
+  dirty = true;
+  setMode(mode);
   $('save').disabled = !!view;
-  $('solid').hidden = !!view;
-  $('hint').textContent = view ? HINT_GPU : HINT_CPU;
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   if (!view) draw();
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
 globalThis.jpDebug = { lose: () => pane?.view?.lose() };
-const HINT_CPU = 'drag: pour, paint ground, or draw a body  drag a body: carry or throw it  right-drag or shift-drag: erase';
-const HINT_GPU = 'drag: pour water or paint ground  right-drag or shift-drag: erase  alt-drag: push';
+const HINT = {
+  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. right- or shift-drag: erase', gpu: 'drag: pour. right- or shift-drag: erase. alt-drag: push' },
+  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. right- or shift-drag: erase', gpu: 'drag: draw; on release it acts as its material, solids as ground for now. right- or shift-drag: erase. alt-drag: push' },
+};
+
+// The mode's buttons, palette, shape row and hint.
+function setMode(m) {
+  mode = m;
+  $('m-drop').classList.toggle('on', m === 'drop');
+  $('m-draw').classList.toggle('on', m === 'draw');
+  $('shapes').hidden = m !== 'draw';
+  if (pane) palette(pane.h, !!pane.view);
+  $('hint').textContent = HINT[m][pane?.view ? 'gpu' : 'cpu'];
+  dirty = true;
+}
+function setShape(s) {
+  shape = s;
+  $('s-circle').classList.toggle('on', s === 'circle');
+  $('s-square').classList.toggle('on', s === 'square');
+  dirty = true;
+}
+$('m-drop').onclick = () => setMode('drop');
+$('m-draw').onclick = () => setMode('draw');
+$('s-circle').onclick = () => setShape('circle');
+$('s-square').onclick = () => setShape('square');
+$('brush').onchange = () => { dirty = true; };
+setShape('circle');
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('select, input') || e.metaKey || e.ctrlKey) return;
+  if (e.key === 'q') setMode('drop');
+  if (e.key === 'w') setMode('draw');
+});
+
+// The overlay, when something on it changed.
+function overlay() {
+  if (!dirty || !over || !pane) return;
+  dirty = false;
+  const r = Number($('brush').value);
+  const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'draw' ? shape : 'square');
+}
+
+// The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
+function brush(erase) {
+  const r = Number($('brush').value);
+  const s = mode === 'draw' ? shape : 'square';
+  if (pointer.erase) {
+    along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, erase);
+  } else {
+    along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, (x0, y0, x1, y1) => stroke.add(x0, y0, x1, y1));
+    dirty = true;
+  }
+  pointer.lx = pointer.x; pointer.ly = pointer.y;
+}
 
 // The rectangle from the press to the pointer, both pixels included: x0, y0, x1, y1 with the ends exclusive.
 function box() {
@@ -174,31 +255,16 @@ function box() {
   return [Math.min(ax, pointer.x), Math.min(ay, pointer.y), Math.max(ax, pointer.x) + 1, Math.max(ay, pointer.y) + 1];
 }
 
-// The pointer's command for the coming tick: move the hand, erase a square, paint solid ground, or pour loose
-// matter. Erase and paint are stamped along the path since the last tick, half a brush apart, so a fast drag leaves
-// no gaps; a pour is a rate, so it runs from where the pointer is. A body's rectangle waits for the release.
+// The pointer's command for the coming tick: move the hand, pour, or brush the stroke or the eraser along the path.
+// A pour is a rate, so it runs from where the pointer is. A body's rectangle waits for the release.
 function tool(h) {
   if (!pointer.down || pointer.rect) return;
   if (pointer.grab) { jp.jp_hand(h, pointer.x, pointer.y); return; }
+  if (mode === 'draw' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
   const r = Number($('brush').value);
-  const solid = jp.jp_material_family(h, material) === 0;
-  if (!pointer.erase && !solid) {
-    jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S);
-    return;
-  }
-  stamp(r, (x0, y0, x1, y1) => pointer.erase ? jp.jp_erase(h, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
+  jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S);
 }
 
-// Squares r wide along the path since the last tick, half a brush apart, so a fast drag leaves no gaps.
-function stamp(r, f) {
-  const dx = pointer.x - pointer.lx, dy = pointer.y - pointer.ly;
-  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, r / 2)));
-  for (let i = 1; i <= n; i++) {
-    const x0 = Math.round(pointer.lx + dx * i / n) - (r >> 1), y0 = Math.round(pointer.ly + dy * i / n) - (r >> 1);
-    f(x0, y0, x0 + r, y0 + r);
-  }
-  pointer.lx = pointer.x; pointer.ly = pointer.y;
-}
 
 function draw() {
   const p = pane;
@@ -255,6 +321,9 @@ function frame(now) {
     drawMs = 0.9 * drawMs + 0.1 * (performance.now() - d);
     if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   }
+  // Paused, the stroke and the eraser still follow the pointer.
+  if (pane && !pane.view && paused && (mode === 'draw' || pointer.erase)) tool(pane.h);
+  overlay();
   requestAnimationFrame(frame);
 }
 
@@ -274,12 +343,9 @@ function gpuFrame(real) {
   }
   let why = null;
   const r = Number($('brush').value);
-  const solid = jp.jp_material_family(p.h, material) === 0;
-  const pour = pointer.down && !pointer.erase && !pointer.push && !solid;
+  const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
-    if (pointer.down && !pointer.push && (pointer.erase || solid)) {
-      stamp(r, (x0, y0, x1, y1) => pointer.erase ? p.view.erase(x0, y0, x1, y1) : p.view.paint(material, x0, y0, x1, y1));
-    }
+    if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw')) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
     p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r);
     why = p.view.failed() ?? null;
   } catch (e) {

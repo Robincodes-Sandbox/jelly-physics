@@ -1,0 +1,86 @@
+// The pointer's tools (ADR 0034, as Robin reshaped it 2026-10-07): two modes, each with its own material list.
+// Drop pours liquids and grains and drops objects. Draw lays a stroke that holds still while the button is down
+// and, on release, becomes its material and acts as it: drawn sand slumps, drawn water flows. Both paths take the
+// same rectangles, so the tools carry over to the CPU sandbox as they are.
+
+// The brush's rows as rectangles [x0, y0, x1, y1), ends exclusive, centred on pixel (x, y): a square r wide, or the
+// pixels whose centres lie within r/2 of the brush's centre.
+export function brushRows(x, y, r, shape) {
+  const x0 = x - (r >> 1), y0 = y - (r >> 1);
+  if (shape === 'square') return [[x0, y0, x0 + r, y0 + r]];
+  const c = (r - 1) / 2, rr = (r / 2) * (r / 2);
+  const rows = [];
+  for (let j = 0; j < r; j++) {
+    const dy = j - c;
+    const half = Math.sqrt(Math.max(0, rr - dy * dy));
+    const a = Math.ceil(c - half), b = Math.floor(c + half);
+    if (b >= a) rows.push([x0 + a, y0 + j, x0 + b + 1, y0 + j + 1]);
+  }
+  return rows;
+}
+
+// Brushes along the segment from (ax, ay) to (bx, by), half a brush apart, so a fast drag leaves no gaps.
+export function along(ax, ay, bx, by, r, shape, f) {
+  const dx = bx - ax, dy = by - ay;
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, r / 2)));
+  for (let i = 1; i <= n; i++) {
+    for (const q of brushRows(Math.round(ax + dx * i / n), Math.round(ay + dy * i / n), r, shape)) f(...q);
+  }
+}
+
+// A stroke being drawn: the pixels it covers over the view, in world pixels from the view's corner (x0, y0).
+export class Stroke {
+  constructor(x0, y0, w, h) {
+    Object.assign(this, { x0, y0, w, h, mask: new Uint8Array(w * h), any: false });
+  }
+
+  add(x0, y0, x1, y1) {
+    const ax = Math.max(x0 - this.x0, 0), bx = Math.min(x1 - this.x0, this.w);
+    for (let y = Math.max(y0 - this.y0, 0); y < Math.min(y1 - this.y0, this.h); y++) {
+      if (bx > ax) { this.mask.fill(1, y * this.w + ax, y * this.w + bx); this.any = true; }
+    }
+  }
+
+  // The stroke as runs along each row, world pixels, ends exclusive; then it is empty.
+  commit(f) {
+    for (let y = 0; y < this.h && this.any; y++) {
+      let x = 0;
+      while (x < this.w) {
+        if (!this.mask[y * this.w + x]) { x++; continue; }
+        const a = x;
+        while (x < this.w && this.mask[y * this.w + x]) x++;
+        f(this.x0 + a, this.y0 + y, this.x0 + x, this.y0 + y + 1);
+      }
+    }
+    this.mask.fill(0);
+    this.any = false;
+  }
+}
+
+// The overlay at view resolution: the stroke in its material's colour, and the brush's outline at the pointer.
+export function drawOverlay(ctx, stroke, rgb, at, r, shape) {
+  const { w, h } = stroke;
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  const [cr, cg, cb] = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
+  if (stroke.any) {
+    for (let i = 0; i < w * h; i++) {
+      if (!stroke.mask[i]) continue;
+      const k = 4 * ((h - 1 - Math.floor(i / w)) * w + (i % w));
+      d[k] = cr; d[k + 1] = cg; d[k + 2] = cb; d[k + 3] = 200;
+    }
+  }
+  if (at) {
+    const inside = new Set();
+    for (const [x0, y0, x1, y1] of brushRows(at[0], at[1], r, shape)) for (let x = x0; x < x1; x++) inside.add(`${x},${y0}`);
+    for (const key of inside) {
+      const [x, y] = key.split(',').map(Number);
+      const edge = !inside.has(`${x - 1},${y}`) || !inside.has(`${x + 1},${y}`) || !inside.has(`${x},${y - 1}`) || !inside.has(`${x},${y + 1}`);
+      const vx = x - stroke.x0, vy = y - stroke.y0;
+      if (!edge || vx < 0 || vy < 0 || vx >= w || vy >= h) continue;
+      const k = 4 * ((h - 1 - vy) * w + vx);
+      d[k] = 230; d[k + 1] = 231; d[k + 2] = 234; d[k + 3] = 160;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}

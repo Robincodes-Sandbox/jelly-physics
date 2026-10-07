@@ -13,3 +13,5 @@ section.
 | rigid bodies | no | yes | (origin CPU) |
 | adapter check, one tick a frame when behind | yes (ADR 0035) | n/a | the one-tick rule is viewer code: cheap if the CPU path wants it |
 | fewer dispatches a substep | roadmap (STATE) | n/a | GPU only by nature |
+| drop and draw modes, held stroke, circle and square brush | yes | yes | viewer code, shared (`tools.js`) |
+| drawn solid as a stroke-shaped body | no (ground for now) | no (ground for now) | needs bodies on the GPU (ADR 0036); the CPU needs a mask body command |
