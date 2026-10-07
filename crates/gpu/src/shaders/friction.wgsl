@@ -1,0 +1,282 @@
+// Frictional yield for grains (ADR 0038), jp-matter's granular.rs on the GPU: after the projection, bounded stress
+// rows that stop the grains' shear up to the Mohr-Coulomb limit. The normal deviatoric stress s at cell centres, the
+// shear tau at corners, each a row over four faces; projected Gauss-Seidel in four colours (cell rows with i + j
+// even, odd, then corner rows the same), no two rows of a colour sharing a face. Warm started from the last substep's
+// impulses (ADR 0025). The limit takes the effective stress: the pore water's pressure comes off the projection's,
+// and the grains' weight above counts buoyant where they are under water.
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+@group(0) @binding(2) var<storage, read_write> parts: array<Part>;
+@group(0) @binding(3) var<storage, read_write> count: array<u32>;
+@group(0) @binding(4) var<storage, read_write> kind: array<u32>;
+@group(0) @binding(5) var<storage, read_write> cell: array<i32>;
+@group(0) @binding(6) var<storage, read_write> vel: array<f32>;
+@group(0) @binding(7) var<storage, read_write> phi: array<f32>;
+// Per cell, fixed point: [grain mass | grain mass sin(phi) | grain mass cohesion], masses relative to the reference's
+// pixel; cohesion at CFX.
+@group(0) @binding(8) var<storage, read_write> gsum: array<atomic<i32>>;
+// [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
+// per face 1 / density where the stress may move it, else 0].
+@group(0) @binding(9) var<storage, read_write> fr: array<f32>;
+// [cell row impulses | corner row impulses | the substep they were made at].
+@group(0) @binding(10) var<storage, read_write> acc: array<f32>;
+// Per material id: (granular, sin(phi), cohesion Pa, _); slot 0's w is the reference density, kg/m3.
+@group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
+
+const CFX: f32 = 256.0;
+
+fn nn() -> u32 { return (P.nx + 1u) * (P.ny + 1u); }
+fn rho_ref() -> f32 { return mats[0].w; }
+fn in_grid(i: i32, j: i32) -> bool { return i >= 0 && j >= 0 && i < i32(P.nx) && j < i32(P.ny); }
+fn kind_at(i: i32, j: i32) -> u32 {
+    if (!in_grid(i, j)) { return AIR; }
+    return kind[u32(j) * P.nx + u32(i)];
+}
+// Density of a cell from its particles, kg/m3; 0 with none.
+fn rho(c: u32) -> f32 {
+    let n = count[c];
+    if (n == 0u) { return 0.0; }
+    return rho_ref() * (1.0 + f32(cell[c]) / (f32(n) * FX));
+}
+// The projection's pressure, Pa: the potential is dt p / (rho_ref h) (update.wgsl `gradient`).
+fn pressure(c: u32) -> f32 { return phi[c] * rho_ref() * P.h / P.dt; }
+// Grains are over half the cell's mass, as grid.rs decides.
+fn granular(c: u32) -> bool {
+    let gm = f32(atomicLoad(&gsum[c])) / FX;
+    let all = f32(count[c]) + f32(cell[c]) / FX;
+    return gm > 0.0 && 2.0 * gm > all;
+}
+fn grain_sin(c: u32) -> f32 { return f32(atomicLoad(&gsum[P.ncell + c])) / f32(atomicLoad(&gsum[c])); }
+fn grain_coh(c: u32) -> f32 { return f32(atomicLoad(&gsum[2u * P.ncell + c])) / CFX * FX / f32(atomicLoad(&gsum[c])); }
+
+// Each grain adds its mass, friction and cohesion to its cell.
+@compute @workgroup_size(256)
+fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np) { return; }
+    let p = parts[k];
+    let mt = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
+    if (mt.x == 0.0) { return; }
+    let g = grid_xy(p.x);
+    let c = u32(g.y) * P.nx + u32(g.x);
+    let m = 1.0 + p.d;
+    atomicAdd(&gsum[c], i32(round(m * FX)));
+    atomicAdd(&gsum[P.ncell + c], i32(round(m * mt.y * FX)));
+    atomicAdd(&gsum[2u * P.ncell + c], i32(round(m * mt.z * CFX)));
+}
+
+// Down each column from the top, through runs of matter: the grains' weight above (a dry grain cell its weight, a
+// grain cell under liquid its buoyant weight, a liquid cell nothing), and the pore pressure, hydrostatic from the top
+// of the run's liquid. Then each cell row's bound, sin(phi) max(p - u, W') + c cos(phi).
+@compute @workgroup_size(256)
+fn column(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    if (i >= P.nx) { return; }
+    let gh = P.g * P.h;
+    let rl = rho_ref();
+    var w = 0.0; var u = 0.0; var wet = false;
+    for (var j = i32(P.ny) - 1; j >= 0; j--) {
+        let c = u32(j) * P.nx + i;
+        var bound = 0.0;
+        if (kind[c] != MATTER) {
+            w = 0.0; u = 0.0; wet = false;
+        } else {
+            let g = granular(c);
+            if (!g) { wet = true; }
+            let r = rho(c);
+            let rb = select(0.0, select(r, max(r - rl, 0.0), wet), g);
+            let wc = w + 0.5 * rb * gh;
+            let uc = select(0.0, u + 0.5 * rl * gh, wet);
+            w += rb * gh;
+            if (wet) { u += rl * gh; }
+            if (g) {
+                let sp = grain_sin(c);
+                bound = sp * max(pressure(c) - uc, wc) + grain_coh(c) * sqrt(max(1.0 - sp * sp, 0.0));
+            }
+        }
+        fr[c] = w;
+        fr[P.ncell + c] = u;
+        fr[2u * P.ncell + c] = bound;
+    }
+}
+
+// The corner (i, j)'s bound, granular.rs `corner_limit` with the effective stress: the projection's pressure over the
+// matter cells around it less the pore pressure at the corner's height, or the grains' weight above it averaged
+// over its two columns, whichever is larger; friction and cohesion the grains' mean. Zero where no grain meets it.
+@compute @workgroup_size(256)
+fn corners(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= nn()) { return; }
+    let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
+    var p = 0.0; var sp = 0.0; var co = 0.0; var nm = 0.0; var ng = 0.0;
+    for (var n = 0; n < 4; n++) {
+        let a = i - 1 + n % 2; let b = j - 1 + n / 2;
+        if (kind_at(a, b) != MATTER) { continue; }
+        let c = u32(b) * P.nx + u32(a);
+        p += max(pressure(c), 0.0);
+        nm += 1.0;
+        if (granular(c)) { sp += grain_sin(c); co += grain_coh(c); ng += 1.0; }
+    }
+    var bound = 0.0;
+    if (ng > 0.0) {
+        var w = 0.0; var u = 0.0; var nc = 0.0; var nu_ = 0.0;
+        for (var a = i - 1; a <= i; a++) {
+            let kd = kind_at(a, j);
+            if (kd == SOLID) { continue; }
+            nc += 1.0;
+            if (kd == MATTER) {
+                let c = u32(j) * P.nx + u32(a);
+                w += fr[c];
+                u += fr[P.ncell + c];
+                nu_ += 1.0;
+            }
+        }
+        w = select(0.0, w / nc, nc > 0.0);
+        u = select(0.0, u / nu_, nu_ > 0.0);
+        sp /= ng; co /= ng;
+        bound = sp * max(p / nm - u, w) + co * sqrt(max(1.0 - sp * sp, 0.0));
+    }
+    fr[3u * P.ncell + k] = bound;
+}
+
+// What a unit impulse does to each face: 1 / the heavier matter cell's density, as granular.rs `face_rho`; nothing
+// on terrain or where no matter touches.
+@compute @workgroup_size(256)
+fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nu() + nv()) { return; }
+    var i0: i32; var j0: i32; var i1: i32; var j1: i32;
+    if (f < nu()) {
+        i1 = i32(f % (P.nx + 1u)); j1 = i32(f / (P.nx + 1u)); i0 = i1 - 1; j0 = j1;
+    } else {
+        let e = f - nu();
+        i1 = i32(e % P.nx); j1 = i32(e / P.nx); i0 = i1; j0 = j1 - 1;
+    }
+    let a = kind_at(i0, j0); let b = kind_at(i1, j1);
+    var r = 0.0;
+    if (a == MATTER) { r = max(r, rho(u32(j0) * P.nx + u32(i0))); }
+    if (b == MATTER) { r = max(r, rho(u32(j1) * P.nx + u32(i1))); }
+    let held = a == SOLID || b == SOLID || (a != MATTER && b != MATTER);
+    fr[3u * P.ncell + nn() + f] = select(1.0 / r, 0.0, held || r <= 0.0);
+}
+
+// A row: its four faces (or NONE off the grid), their signs, and its impulse's slot and bound.
+struct Row { f: array<u32, 4>, c: array<f32, 4>, slot: u32, bound: f32 }
+
+fn u_face(i: i32, j: i32) -> u32 {
+    if (i < 0 || j < 0 || i > i32(P.nx) || j >= i32(P.ny)) { return NONE; }
+    return u32(j) * (P.nx + 1u) + u32(i);
+}
+fn v_face(i: i32, j: i32) -> u32 {
+    if (i < 0 || j < 0 || i >= i32(P.nx) || j > i32(P.ny)) { return NONE; }
+    return nu() + u32(j) * P.nx + u32(i);
+}
+
+// Row r: cells first, then corners. s: u right +, u left -, v top -, v bottom +. tau at corner (i, j): u above +, u
+// below -, v right +, v left -.
+fn row(r: u32) -> Row {
+    var o: Row;
+    if (r < P.ncell) {
+        let i = i32(r % P.nx); let j = i32(r / P.nx);
+        o.f = array<u32, 4>(u_face(i + 1, j), u_face(i, j), v_face(i, j + 1), v_face(i, j));
+        o.c = array<f32, 4>(1.0, -1.0, -1.0, 1.0);
+        o.bound = fr[2u * P.ncell + r] * P.dt / P.h;
+    } else {
+        let k = r - P.ncell;
+        let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
+        o.f = array<u32, 4>(u_face(i, j), u_face(i, j - 1), v_face(i, j), v_face(i - 1, j));
+        o.c = array<f32, 4>(1.0, -1.0, 1.0, -1.0);
+        o.bound = fr[3u * P.ncell + k] * P.dt / P.h;
+    }
+    o.slot = r;
+    return o;
+}
+
+fn fw(f: u32) -> f32 {
+    if (f == NONE) { return 0.0; }
+    return fr[3u * P.ncell + nn() + f];
+}
+fn velf(f: u32) -> f32 {
+    if (f == NONE) { return 0.0; }
+    return vel[f];
+}
+
+// The sum of c^2 / density over the row's free faces; zero for a row that moves nothing.
+fn stiffness(o: Row) -> f32 {
+    var k = 0.0;
+    for (var n = 0u; n < 4u; n++) { k += o.c[n] * o.c[n] * fw(o.f[n]); }
+    return k;
+}
+
+// The kept impulses, scaled to this substep and clamped to this substep's bound; zero for a row that does not exist.
+@compute @workgroup_size(256)
+fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
+    let r = idx(id);
+    if (r >= P.ncell + nn()) { return; }
+    let o = row(r);
+    let last = acc[P.ncell + nn()];
+    let scale = select(0.0, P.dt / last, last > 0.0);
+    var a = 0.0;
+    if (o.bound > 0.0 && stiffness(o) > 0.0) { a = clamp(acc[r] * scale, -o.bound, o.bound); }
+    acc[r] = a;
+}
+
+// The kept impulses onto the faces: each face sums the four rows that touch it, so no two threads write one face.
+@compute @workgroup_size(256)
+fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nu() + nv()) { return; }
+    let w = fw(f);
+    if (w == 0.0) { return; }
+    let cn = P.ncell;
+    var s = 0.0;
+    if (f < nu()) {
+        let i = i32(f % (P.nx + 1u)); let j = i32(f / (P.nx + 1u));
+        if (in_grid(i - 1, j)) { s += acc[u32(j) * P.nx + u32(i - 1)]; }
+        if (in_grid(i, j)) { s -= acc[u32(j) * P.nx + u32(i)]; }
+        s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
+        s -= acc[cn + u32(j + 1) * (P.nx + 1u) + u32(i)];
+    } else {
+        let e = f - nu();
+        let i = i32(e % P.nx); let j = i32(e / P.nx);
+        if (in_grid(i, j - 1)) { s -= acc[u32(j - 1) * P.nx + u32(i)]; }
+        if (in_grid(i, j)) { s += acc[u32(j) * P.nx + u32(i)]; }
+        s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
+        s -= acc[cn + u32(j) * (P.nx + 1u) + u32(i + 1)];
+    }
+    vel[f] -= w * s;
+}
+
+// One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
+// takes the impulse that would stop its shear, clamped so its total stays within the bound.
+@compute @workgroup_size(256)
+fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    var r: u32;
+    if (cfg.a < 2u) {
+        if (k >= P.ncell || ((k % P.nx + k / P.nx) & 1u) != cfg.a) { return; }
+        r = k;
+    } else {
+        if (k >= nn() || ((k % (P.nx + 1u) + k / (P.nx + 1u)) & 1u) != cfg.a - 2u) { return; }
+        r = P.ncell + k;
+    }
+    let o = row(r);
+    if (o.bound <= 0.0) { return; }
+    let st = stiffness(o);
+    if (st <= 0.0) { return; }
+    var rate = 0.0;
+    for (var n = 0u; n < 4u; n++) { rate += o.c[n] * velf(o.f[n]); }
+    let want = clamp(acc[r] + rate / st, -o.bound, o.bound);
+    let dp = want - acc[r];
+    acc[r] = want;
+    if (dp == 0.0) { return; }
+    for (var n = 0u; n < 4u; n++) {
+        let f = o.f[n];
+        if (f != NONE) { vel[f] -= o.c[n] * fw(f) * dp; }
+    }
+}
+
+// The substep the kept impulses belong to, for the next one's scale.
+@compute @workgroup_size(1)
+fn keep() {
+    acc[P.ncell + nn()] = P.dt;
+}

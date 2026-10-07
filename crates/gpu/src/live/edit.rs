@@ -63,6 +63,7 @@ impl Live {
                 }
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));
                 self.spawned += 1;
+                self.matter.grains |= self.matter.taken.is_grain(m);
                 self.placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], m, d, ..Part::default() });
             }
         }

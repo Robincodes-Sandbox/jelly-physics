@@ -1,8 +1,8 @@
-//! `jp cases [filter ...] [--jobs n] [--set key=value ...] [--print [series,...]] [--dump <s> <file.csv>]`
+//! `jp cases [filter ...] [--gpu] [--jobs n] [--set key=value ...] [--print [series,...]] [--dump <s> <file.csv>]`
 //!
 //! Runs every case whose id or category contains a filter (all when none), on n threads (default: all cores; pass 1
 //! when timing matters), writes `public/cases/data/`, appends `tests/history/cases.jsonl` and prints each verdict
-//! with its change since the last run. `--set` overrides a parameter in every selected case. `--print` writes the
+//! with its change since the last run. `--set` overrides a parameter in every selected case; `--gpu` steps the matter on the GPU solver. `--print` writes the
 //! series as text; `--dump` writes every particle at a time to CSV, for looking at one moment closely.
 
 use jp_harness::case::{self, out, run};
@@ -19,7 +19,7 @@ fn commit() -> String {
     out.ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_else(|| "unknown".into())
 }
 
-pub fn run(args: &[String]) -> Result<std::process::ExitCode, String> {
+pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String> {
     let mut filters = Vec::new();
     let mut jobs = std::thread::available_parallelism().map_or(4, |n| n.get());
     let mut sets = Vec::new();
@@ -66,6 +66,10 @@ pub fn run(args: &[String]) -> Result<std::process::ExitCode, String> {
     for c in &mut chosen {
         for (k, v) in &sets {
             c.set.insert(k.clone(), v.clone());
+        }
+        if gpu {
+            c.gpu = true;
+            c.id.push_str("/gpu");
         }
     }
     if let Some((t, file)) = dump {

@@ -34,7 +34,7 @@ fn main() -> ExitCode {
         Some("frame") => frame(&args[2..]),
         Some("film") => film(&args[2..]),
         Some("series") => series(&args[2..], gpu),
-        Some("cases") => cases::run(&args[2..]),
+        Some("cases") => cases::run(&args[2..], gpu),
         Some("bench") if args.get(2).map(String::as_str) == Some("bodies") => body_bench::run(&args[3..]),
         Some("bench") if args.get(2).map(String::as_str) == Some("sandbox") => sandbox_bench::run(&args[3..]),
         Some("bench") if gpu => gpu_bench::run(&args[2..]),
@@ -43,7 +43,7 @@ fn main() -> ExitCode {
         Some("state") => state::run(&args[2..]),
         Some("compare") => compare::run(&args[2..]),
         Some("twin") => twin::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare | twin, --gpu for series and bench".into()),
+        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare | twin, --gpu for series, bench and cases".into()),
     };
     match result {
         Ok(code) => code,

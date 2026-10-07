@@ -74,7 +74,11 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     f = load(nu(), P.nx, g.x - 0.5, g.y, 0u);
     let gv = gather(&f, g.x - 0.5, g.y);
     let vg = vec2<f32>(gu.x, gv.x);
-    if (P.flip > 0.0) {
+    // FLIP for liquids only: grains take the grid's velocity, so the friction the grid applied stays applied. cfg.e
+    // holds the grains, a bit per material id.
+    let mat = p.m & 0xffffu;
+    let grain = mat < 32u && ((cfg.e >> mat) & 1u) != 0u;
+    if (P.flip > 0.0 && !grain) {
         // The old field is the scatter before gravity and the walls, so the increment carries both.
         f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 2u);
         let ou = gather(&f, g.x, g.y - 0.5).x;

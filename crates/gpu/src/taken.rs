@@ -50,6 +50,11 @@ impl Taken {
         self.excess.get(m as usize).copied().flatten().map(|d| (u32::from(m), d))
     }
 
+    /// Whether a particle's material word is a grain's.
+    pub fn is_grain(&self, word: u32) -> bool {
+        self.granular.get((word & 0xffff) as usize).copied().unwrap_or(false)
+    }
+
     /// The grains as a bitmask of material ids, as the view tells them from liquids; ids over 31 are left out.
     pub fn grain_mask(&self) -> u32 {
         self.granular.iter().enumerate().filter(|&(id, &g)| g && id < 32).fold(0, |a, (id, _)| a | 1 << id)

@@ -85,6 +85,19 @@ last particle wins by the tag rule of ADR 0037. `gpu_picture.rs` holds it to 0 p
   colours a material (`jp_render::pixel_rgb`), terrain over it. `gpu_picture.rs`: sand and gravel poured into still
   water, 720 grains each, 0 pixels differ from `jp_render`; the seven liquid starts still 0. In the viewer behind
   `?grains`: they sink through water and spread flat, no friction yet.
+- Step 2, 2026-10-07. `friction.wgsl` and `friction.rs`: the CPU's rows (`granular.rs`), cell rows then corner
+  rows, each in two colours by (i + j) parity, one global dispatch a colour, `friction_iterations` sweeps; no tiles in
+  workgroup memory yet (a cost step, later). The bound carries the effective stress from the start: a scan down each
+  column sums the buoyant overburden (dry grain cells by their density, wet ones by density less the liquid's, liquid
+  cells nothing) and the pore pressure from the top of each wet run, and the row's limit is sin(phi) max(p - u, W') +
+  c cos(phi). The ops are recorded apart and encoded only once a grain is in the box, so a box of liquid pays nothing.
+  Grains take the grid's velocity in g2p (no FLIP), as on the CPU. `jp cases --gpu` runs any case with the matter on
+  the GPU (settling off; `GpuMatter::upload` takes what a command poured). Settling off on both paths, mean over the
+  last second: column collapse front 65.5 px GPU, 65.6 CPU (band 56 to 80); sand heap 42.2 deg GPU, 40.3 CPU; gravel
+  45.3, 43.0; the reading swings 1.2 to 1.5 deg a sample. The awake CPU heap is already steeper than the 30 to 36 band
+  the settled one is judged by; the GPU's is 2 deg steeper again, a fixed sweep count in a different order.
+  `tests/gpu_grains.rs` holds the front to its band and the heap to within 4 deg of the CPU's. In the viewer: a dry
+  heap stands, sand and gravel poured into water heap on the floor.
 
 ## CPU backport (ADR 0035)
 

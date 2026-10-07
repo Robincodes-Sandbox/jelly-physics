@@ -8,7 +8,6 @@ section.
 |---|---|---|---|
 | water, one density | yes (ADR 0032) | yes | (origin CPU) |
 | ground drawn and erased, water placed | yes (ADR 0034 step 1) | yes | (origin CPU): the edits are `Command::Fill`/`Erase`, which the GPU takes the result of |
-| sand, gravel, soil, snow | no | yes | (origin CPU) |
 | brine, oil | yes (ADR 0037) | yes | (origin CPU): the GPU follows `project.rs` and `slip.rs`, held to the CPU by `tests/gpu_liquids.rs` |
 | crude, lava | no (needs implicit viscosity) | yes | (origin CPU) |
 | rigid bodies | no | yes | (origin CPU) |
@@ -16,6 +15,6 @@ section.
 | fewer dispatches a substep | roadmap (STATE) | n/a | GPU only by nature |
 | drop and draw modes, held stroke, circle and square brush | yes | yes | viewer code, shared (`tools.js`) |
 | drawn solid as a stroke-shaped body | no (ground for now) | no (ground for now) | needs bodies on the GPU (ADR 0036); the CPU needs a mask body command |
-| sand, gravel, soil, snow on the GPU | ADR 0038, under way | yes | (origin CPU) |
-| effective stress for grains in liquid | ADR 0038 | no | small: `overburden` and `limit` in `granular.rs` |
+| sand, gravel, soil, snow on the GPU | ADR 0038 steps 1 and 2: drawn, friction | yes | (origin CPU) |
+| effective stress for grains in liquid | yes (ADR 0038 step 2, `friction.wgsl` `column`) | no | small: `overburden` and `limit` in `granular.rs` |
 | grain slip by grain size (Ferguson and Church) | ADR 0038 | no | small: `slip.rs` `terminal` |

@@ -5,6 +5,7 @@
 //! ground can be edited; no viscosity. Deterministic per device: the
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
+mod friction;
 mod ground;
 mod kernels;
 mod taken;
@@ -79,6 +80,10 @@ pub struct GpuMatter {
     stat: wgpu::Buffer,
     tick_ops: Vec<Op>,
     substep_ops: Vec<Op>,
+    /// The grains' friction (friction.rs), encoded into the substep at `friction_at` once `grains` is set.
+    friction_ops: Vec<Op>,
+    friction_at: usize,
+    pub(crate) grains: bool,
     /// Named phases of `substep_ops`, by end index.
     phases: Vec<(&'static str, usize)>,
     cfl: f32,
@@ -119,9 +124,28 @@ impl GpuMatter {
     /// Takes the world's particles and fixed terrain at this moment; the terrain is fixed for the run.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(world: &World, table: &Table, settings: &Settings) -> Result<GpuMatter, String> {
+        GpuMatter::with_room(world, table, settings, world.particles.len() as u32)
+    }
+
+    /// As `new`, with room for `capacity` particles, so a world that gains matter can be `upload`ed again.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_room(world: &World, table: &Table, settings: &Settings, capacity: u32) -> Result<GpuMatter, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let (gpu, adapter, _) = pollster::block_on(device(&instance, None))?;
-        GpuMatter::build(gpu, adapter, world, table, settings, world.particles.len() as u32)
+        GpuMatter::build(gpu, adapter, world, table, settings, capacity)
+    }
+
+    /// The world's particles in place of the solver's, the box and terrain kept: for a world whose commands added or
+    /// removed matter since the last step. Errs past the capacity.
+    pub fn upload(&mut self, world: &World) -> Result<(), String> {
+        let parts = self.taken.parts_of(world)?;
+        if parts.len() > self.capacity as usize {
+            return Err(format!("{} particles, room for {}", parts.len(), self.capacity));
+        }
+        self.gpu.queue.write_buffer(&self.parts, 0, bytemuck::cast_slice(&parts));
+        self.p.np = parts.len() as u32;
+        self.grains = parts.iter().any(|q| self.taken.is_grain(q.m));
+        Ok(())
     }
 
     /// As `new`, on a given device, with room for `capacity` particles.
@@ -247,6 +271,12 @@ impl GpuMatter {
         ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
         phases.push(("overfill solve", ops.len()));
         let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid, &wf]);
+        let friction_at = ops.len();
+        let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
+        let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
+        let mut zero_f = zero_op;
+        let friction_ops = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);
+        let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
         if m.granular_model == jp_materials::GranularModel::Frictional {
             ops.push(Op { pipe: gpu.pipe(&upd_m, "free"), bind: on_vel, groups: gp(nf) });
         }
@@ -254,7 +284,7 @@ impl GpuMatter {
         ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         phases.push(("extrapolate", ops.len()));
-        let gb = gpu.bind(&g2p_m, cfg, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc]);
+        let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc]);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         phases.push(("gather", ops.len()));
 
@@ -268,6 +298,9 @@ impl GpuMatter {
             stat,
             tick_ops,
             substep_ops: ops,
+            friction_ops,
+            friction_at,
+            grains,
             phases,
             cfl: m.cfl,
             flip_relax_s: m.flip_relax_s,
@@ -300,8 +333,23 @@ impl GpuMatter {
         self.p.np
     }
 
+    pub fn capacity(&self) -> u32 {
+        self.capacity
+    }
+
     pub fn dispatches_per_substep(&self) -> usize {
-        self.substep_ops.len()
+        self.substep_ops.len() + if self.grains { self.friction_ops.len() } else { 0 }
+    }
+
+    /// One substep's dispatches into `pass`, the friction among them once there are grains.
+    pub(crate) fn encode_substep(&self, pass: &mut wgpu::ComputePass<'_>) {
+        if self.grains {
+            self.gpu.encode(pass, &self.substep_ops[..self.friction_at]);
+            self.gpu.encode(pass, &self.friction_ops);
+            self.gpu.encode(pass, &self.substep_ops[self.friction_at..]);
+        } else {
+            self.gpu.encode(pass, &self.substep_ops);
+        }
     }
 
     /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
@@ -313,7 +361,7 @@ impl GpuMatter {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("tick"), timestamp_writes: None });
             self.gpu.encode(&mut pass, &self.tick_ops);
             for _ in 0..n {
-                self.gpu.encode(&mut pass, &self.substep_ops);
+                self.encode_substep(&mut pass);
             }
         }
         self.gpu.queue.submit([enc.finish()]);
@@ -373,6 +421,9 @@ impl GpuMatter {
     /// Writes positions, velocities and affine terms back into `p`, which must be the particles the solver was
     /// built from.
     pub fn read_particles(&self, p: &mut Particles) -> Result<(), String> {
+        if self.p.np == 0 {
+            return Ok(());
+        }
         let bytes = self.gpu.read(&self.parts, PART_BYTES * u64::from(self.p.np))?;
         let parts: &[Part] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
         for (k, q) in parts.iter().enumerate().take(p.len()) {

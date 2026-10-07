@@ -188,8 +188,11 @@ Grains on the GPU, ADR 0038 (proposed; Robin: "yes continue with the rest"): gra
 in four colours over tiles in workgroup memory, effective stress (the CPU's friction counts the water's weight), sand
 slipping at its grain's settling speed (Ferguson and Church), a seeded pixel each in the picture. Its order is the
 next work, ahead of the list below; warm start waits. Step 1 is done: grains ride the GPU as a heavy liquid, drawn
-pixel for pixel as `jp_render` draws them, offered in the viewer only with `?grains`. Next is step 2, the friction
-rows (a new `friction.wgsl`, tiles in workgroup memory), judged by the dry bands.
+pixel for pixel as `jp_render` draws them, offered in the viewer only with `?grains`. Step 2 is done: the friction
+rows on the GPU with effective stress in the bound, four colours a global dispatch each (tiles later); heaps stand dry
+and under water, column collapse in band, the heap within 2 deg of the CPU's awake one (`tests/gpu_grains.rs`,
+`jp cases --gpu`). Next: tar and honey (Robin, 2026-10-07: "tar (relatively runny, maybe hot) and honey"), which
+need implicit viscosity on the GPU; then step 3, the wet cases.
 
 Next on the GPU, in order:
 - accuracy (Robin accepted 2026-10-07): 1, a sub-cell (ghost-fluid) free surface; 2, the density correction run to

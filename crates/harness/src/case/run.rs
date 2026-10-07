@@ -120,11 +120,29 @@ fn reduce(e: &Expect, t: &[f64], v: &[f64], seconds: f64) -> f64 {
     }
 }
 
+#[cfg(feature = "gpu")]
+type Solver = Option<jp_gpu::GpuMatter>;
+#[cfg(not(feature = "gpu"))]
+type Solver = Option<()>;
+
+/// A tick with the matter step on the GPU, read back every tick for the measures.
+fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver) -> Result<jp_sim::TickStats, String> {
+    #[cfg(feature = "gpu")]
+    return sim.advance_with(cmds, |w, tb, st, dt| crate::run::gpu_step(solver, w, tb, st, dt, true));
+    #[cfg(not(feature = "gpu"))]
+    {
+        let _ = (sim, cmds, solver);
+        Err("built without the GPU solver".into())
+    }
+}
+
 pub fn run(case: &Case) -> Result<CaseRun, String> {
     let (table, settings) = case.data()?;
     let commands = case.commands(&table, settings.tick_hz)?;
     let hz = settings.tick_hz;
     let mut sim = Sim::new(table, settings, 0x5eed);
+    sim.settings.settle.enabled &= !case.gpu;
+    let mut solver = None;
     let [w, h] = case.world;
     let view = View { x0: 0, y0: 0, w: (w + 2 * WALL) as usize, h: (h + WALL + if case.lid { WALL } else { 0 }) as usize };
     let ticks = (case.seconds * f64::from(hz)).round() as u64;
@@ -154,7 +172,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         if tick > 0 {
             let cmds: Vec<_> = commands.iter().filter(|c| c.tick == tick - 1).map(|c| c.command.clone()).collect();
             let t0 = std::time::Instant::now();
-            let st = sim.advance(&cmds);
+            let st = if case.gpu { gpu_tick(&mut sim, &cmds, &mut solver)? } else { sim.advance(&cmds) };
             let dt = t0.elapsed().as_secs_f64() * 1e3;
             let wk = f64::from(st.particles) * f64::from(st.matter.substeps);
             (ms, work, n) = (ms + dt, work + wk, n + 1);

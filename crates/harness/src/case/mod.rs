@@ -49,6 +49,9 @@ pub struct Case {
     pub series: Vec<SeriesSpec>,
     #[serde(default)]
     pub expect: Vec<Expect>,
+    /// Matter on the GPU solver (`jp cases --gpu`), settling off; the id gets "/gpu".
+    #[serde(skip)]
+    pub gpu: bool,
 }
 
 fn default_pixel() -> f32 {

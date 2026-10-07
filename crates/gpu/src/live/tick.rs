@@ -65,7 +65,7 @@ impl Live {
                 g.encode(&mut pass, &m.tick_ops);
                 g.encode(&mut pass, &self.brush_ops);
                 for _ in 0..n {
-                    g.encode(&mut pass, &m.substep_ops);
+                    m.encode_substep(&mut pass);
                 }
                 g.encode(&mut pass, &self.leave_ops);
             }

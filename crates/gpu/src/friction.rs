@@ -1,0 +1,66 @@
+//! The grains' friction on the GPU (ADR 0038, `shaders/friction.wgsl`): the CPU's stress rows, swept in four colours
+//! a dispatch each, with the effective stress in the bound. Recorded apart from the substep and encoded only once a
+//! grain is in the box, so liquids alone pay nothing.
+
+use crate::kernels::{groups, Cfg, Dispatch, Gpu, Op};
+use jp_base::dmath::{sin, DEG};
+use jp_materials::{Family, MaterialId, Table};
+
+/// The buffers the rows read and write.
+pub(crate) struct Bufs<'a> {
+    pub parts: &'a wgpu::Buffer,
+    pub count: &'a wgpu::Buffer,
+    pub kind: &'a wgpu::Buffer,
+    pub cell: &'a wgpu::Buffer,
+    pub vel: &'a wgpu::Buffer,
+    pub phi: &'a wgpu::Buffer,
+}
+
+/// Per material id as `friction.wgsl` reads it: (granular, sin(phi), cohesion Pa, 0), slot 0's last word the
+/// reference density.
+fn mats(table: &Table, rho_ref: f32) -> Vec<[f32; 4]> {
+    let mut out: Vec<[f32; 4]> = (0..=table.len() as u16)
+        .map(|id| match table.get(MaterialId(id)) {
+            Some(m) if m.family == Family::Granular => [1.0, sin(m.friction_angle_deg * DEG), m.cohesion_pa, 0.0],
+            _ => [0.0; 4],
+        })
+        .collect();
+    out[0] = [0.0, 0.0, 0.0, rho_ref];
+    out
+}
+
+/// The friction's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
+/// sweeps of the four colours. `zero` clears a buffer of n words.
+pub(crate) fn ops(
+    gpu: &mut Gpu,
+    params: &wgpu::Buffer,
+    cfg: Cfg,
+    b: Bufs,
+    (table, rho_ref): (&Table, f32),
+    (capacity, sweeps): (u32, u32),
+    zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
+) -> Vec<Op> {
+    let (nx, ny) = (cfg.nx, cfg.ny);
+    let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
+    let w4 = |n: u32| 4 * u64::from(n);
+    let gsum = gpu.storage("grain sums", w4(3 * nc));
+    let fr = gpu.storage("friction rows", w4(3 * nc + nn + nf));
+    let acc = gpu.storage("friction impulses", w4(nc + nn + 1));
+    let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref)));
+    let m = gpu.module("friction", include_str!("shaders/friction.wgsl"), 10);
+    let bufs = [b.parts, b.count, b.kind, b.cell, b.vel, b.phi, &gsum, &fr, &acc, &mats];
+    let bind = gpu.bind(&m, cfg, params, &bufs);
+    let mut ops = vec![zero(gpu, &gsum, 3 * nc)];
+    for (name, n) in [("gather", capacity), ("column", nx), ("corners", nn), ("faces", nf), ("begin", nc + nn), ("apply", nf)] {
+        ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
+    }
+    let sweep = gpu.pipe(&m, "sweep");
+    let colours: Vec<Op> = (0..4u32)
+        .map(|a| Op { pipe: sweep, bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs), groups: groups(if a < 2 { nc } else { nn }) })
+        .collect();
+    for _ in 0..sweeps {
+        ops.extend_from_slice(&colours);
+    }
+    ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: Dispatch::Direct([1, 1]) });
+    ops
+}

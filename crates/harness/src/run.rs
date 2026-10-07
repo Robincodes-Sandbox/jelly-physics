@@ -149,9 +149,18 @@ pub fn gpu_step(
     dt: f32,
     read_back: bool,
 ) -> Result<jp_matter::StepStats, String> {
+    let n = world.particles.len() as u32;
+    if gpu.as_ref().is_some_and(|g| g.capacity() < n) {
+        *gpu = None;
+    }
     let g = match gpu {
-        Some(g) => g,
-        None => gpu.insert(jp_gpu::GpuMatter::new(world, table, settings)?),
+        Some(g) => {
+            if g.particles() != n {
+                g.upload(world)?;
+            }
+            g
+        }
+        None => gpu.insert(jp_gpu::GpuMatter::with_room(world, table, settings, (2 * n).max(4096))?),
     };
     let st = g.step(dt)?;
     if read_back {
