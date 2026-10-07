@@ -100,8 +100,6 @@ pub struct Live {
     in_flight: bool,
     pointer: Option<(f32, f32)>,
     pointer_v: (f32, f32),
-    /// Pixels the nozzle's outflow has travelled since its last row.
-    outflow: f32,
     frame: u64,
     /// Why the device can no longer be used, once it can't: lost, or an error a kernel or upload raised.
     failed: Arc<Mutex<Option<String>>>,
@@ -243,7 +241,6 @@ impl Live {
             in_flight: false,
             pointer: None,
             pointer_v: (0.0, 0.0),
-            outflow: 0.0,
             frame: 0,
             failed,
             paused: false,

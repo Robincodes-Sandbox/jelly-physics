@@ -140,10 +140,45 @@ physics:
   then shows its own picture of the same tick, so what differs is the physics alone. The GPU's own shader stays as
   an option.
 
+**Every difference between the paths, liquid only (2026-10-07).** Robin: "it has to behave the same"; flinging the
+pointer left and right threw blobs sideways on the GPU and not on the CPU. Both matter steps were read side by side.
+
+Fixed:
+- *The pour.* The GPU's nozzle poured at a quarter of sqrt(2gH) (1.8 m/s in the sandbox, against the CPU's 0.9),
+  gave each new particle the pointer's velocity (capped at `vref`), and skipped cells holding four particles. The
+  pointer's velocity was the flinging. The viewer now pours on the GPU by the CPU's rule (`Command::Pour`: one row
+  a tick at 60 rows/s, the brush wide, straight down, every cell), and the nozzle is gone.
+- *Free faces (ADR 0020).* After the projection the CPU marks faces with matter on neither side and no terrain as
+  unknown, so extrapolation fills them from the water nearby. The GPU kept their own scatter plus gravity, so spray
+  and thin sheets near a surface carried their own momentum. `update.wgsl`'s `free` now does the same. `jp twin`,
+  before and after: still water's surface 0.45 px from the CPU's, now 2.5e-5 px; slosh tracers 0.60 px median
+  apart at 10 s, now 0.14; packed 0.46, now 0.27, and its rest band WRONG (0.051 m/s), now ok (0.012); the drop's
+  fronts 5.6 and 5.9 m/s against the CPU's 2.5 and 3.6, now 3.8 and 5.2; the drop's tracers 3.7 px apart, now 2.4.
+
+Still different:
+- *Pressure iterations.* The CPU runs PCG to 1e-5 relative (up to 400); the GPU runs 8, which reaches the f32 floor
+  in still and slow water but not in a splash: at 24 the drop's fronts are 2.9 and 4.3 m/s, closer to the CPU's.
+- *Substeps.* The CPU sizes each substep from the fastest particle at that moment (1/60 s is 0.0084 then 0.0083);
+  the GPU splits a tick equally by the fastest speed of a tick or two before, read back without waiting. A sudden
+  speed-up gets one tick of too few substeps.
+- *The grid.* The CPU fits its grid to the particles every substep; the GPU's is the box with a margin, and it
+  deletes what leaves it (about 2 % of a full tank, at the rim).
+- *Arithmetic.* The CPU sums in a fixed order in software maths; the GPU sums by fixed-point atomics in hardware.
+  Rounding differs at 1e-7, and splashing water is chaotic: tracers part with an e-folding of 1.5 s in the dam break
+  and 4.5 s in the drop, from 0.03 to 0.08 px at 1 s. Matching shapes, levels and speeds is possible; matching where
+  each drop lands seconds after a splash is not, between any two implementations.
+- *Settling.* The viewer's CPU settles resting water (ADR 0019, exact by test); the GPU never does.
+- *Sealed pockets.* The CPU zero-means the pressure in water sealed from air; the GPU does not. Only water sealed in
+  rock.
+- *Tools.* The GPU's right-drag pushes water; the CPU's erases.
+- *The picture.* The GPU's own shader (above). Robin agreed the port of the CPU's renderer to the GPU, read from the
+  particle buffers in place.
+
 ## Open
 
-- The viewer's GPU pour and picture are not the CPU's. Both are shown above. Whether the viewer takes the CPU's
-  rule and the CPU's look, or the CPU takes the GPU's, is Robin's call once he has watched the page.
+- The CPU renderer as GPU kernels: splat to pixels by integer atomics, the 3 x 3 smoothing, the surface and depth
+  colour a column a thread, spray, terrain. Judged by drawing the same particles both ways and counting the pixels
+  that differ.
 
 - Strata (`jp report`) runs its PCG to the 400-iteration cap at 0.1 and 0.2 m and loses particles at one of
   them. It did so before the substep bound too; which scale fails moves with it. It is a CPU fault in mixed

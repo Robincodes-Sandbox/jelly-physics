@@ -80,8 +80,6 @@ pub struct GpuMatter {
     pub cells: (u32, u32),
     /// Particle slots: `p.np` are live, the rest wait for `live` to pour into them.
     capacity: u32,
-    /// The box's solid pixels row by row (2 nx by 2 ny).
-    solid_px: Vec<u32>,
     solid_pxb: wgpu::Buffer,
     /// Kept for `probe`: the solver's recordings, the cell kinds and the pressure right-hand side.
     solver: Solver,
@@ -239,6 +237,9 @@ impl GpuMatter {
         ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
         phases.push(("overfill solve", ops.len()));
         let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid]);
+        if m.granular_model == jp_materials::GranularModel::Frictional {
+            ops.push(Op { pipe: gpu.pipe(&upd_m, "free"), bind: on_vel, groups: gp(nf) });
+        }
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
@@ -266,7 +267,6 @@ impl GpuMatter {
             adapter,
             cells: (nx, ny),
             capacity,
-            solid_px,
             solid_pxb,
             solver,
             kind,

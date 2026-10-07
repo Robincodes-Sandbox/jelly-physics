@@ -145,9 +145,17 @@ dispatches a substep.
 Side by side (ADR 0032, same day): https://pixel-game-4.projects.localhost/compare/ runs one start on both paths in
 lock step, the GPU drawn by the CPU renderer at the CPU's tick. Building it showed two differences in the viewer
 apart from the physics: the GPU pour is twice as fast and takes the pointer's velocity, and the GPU shader draws a
-coarser field. Robin to decide which rule and look the viewer takes.
+coarser field. Robin chose the CPU's for both. The pour is done: the viewer pours by the CPU's rule on the GPU.
+
+Every difference between the paths is listed in ADR 0032 ("Every difference"). One was a solver fault: the GPU kept
+the velocity of faces with no matter on either side, which the CPU discards and refills (ADR 0020). Fixed in
+`update.wgsl` `free`; `jp twin` slosh tracers are now 0.14 px apart at 10 s against 0.60, and packed water's rest band
+went from WRONG to ok.
 
 Next on the GPU, in order:
+- the CPU renderer as GPU kernels (ADR 0032, Open);
+- accuracy with the speed (Robin, 2026-10-07, "what can we do to increase the accuracy"): proposals in the reply of
+  that day, to be written up as an ADR once he picks;
 - fused kernels: the multigrid's dispatches are most of the cost;
 - the renderer's faint vertical seams near the surface;
 - step 2, mixed densities and viscosity, each judged by `jp twin` and the CPU bands.

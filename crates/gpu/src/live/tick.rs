@@ -1,7 +1,7 @@
 //! One tick of the live view: the pointer, the pour, the substeps and the leavers in one submission, and the
 //! fastest speed and particle count picked up from an earlier one.
 
-use super::{pour, Input, Live, BRUSH_WEIGHT, STAT_BYTES, TALLY_BYTES};
+use super::{Input, Live, BRUSH_WEIGHT, STAT_BYTES, TALLY_BYTES};
 use std::sync::atomic::Ordering;
 
 impl Live {
@@ -37,12 +37,8 @@ impl Live {
             None if input.pour => self.pour(here, dt_s, input.width_px),
             None => 0,
         };
-        if offered == 0 {
-            self.outflow = 0.0;
-        }
         self.rb.offered += u64::from(offered);
         self.rb.bound = self.rb.bound.saturating_add(offered);
-        let full = if input.rows.is_some() { u32::MAX } else { pour::CELL_FULL };
 
         let m = &mut self.matter;
         let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
@@ -51,7 +47,6 @@ impl Live {
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
         g.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
         g.queue.write_buffer(&self.tally, 4, bytemuck::bytes_of(&offered));
-        g.queue.write_buffer(&self.tally, 12, bytemuck::bytes_of(&full));
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
         // The count is the GPU's: the pour claims slots, then it goes into Params.np over the CPU's stale copy.
         if offered > 0 {

@@ -1,13 +1,12 @@
-// Matter into and out of the live view. The nozzle's candidates come from the CPU; each takes a slot only while its
-// cell holds fewer than a cell's worth of particles at rest, so pouring into water adds nothing and a pour fills
-// empty space as the CPU's does. Matter leaves as it does on the CPU, below the world's bottom edge, and also past
+// Matter into and out of the live view. The pour's candidates come from the CPU, spawned by its rule; each inside
+// the grid takes a slot, as every spawn does on the CPU. Matter leaves as it does on the CPU, below the world's bottom edge, and also past
 // the grid's, which the solver cannot hold: piled into the clamped edge cells it would be crushed. The particle
 // count lives here and is copied into Params.np.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
-// np, the candidates this tick, the slots there are and the particles a cell takes; then this tick's leavers, and
+// np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
 // the holes they leave below the new count and the particles above it that fill them.
 struct Count {
-    np: atomic<u32>, n: u32, cap: u32, full: u32,
+    np: atomic<u32>, n: u32, cap: u32, _w: u32,
     gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, _p: u32,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
@@ -17,8 +16,6 @@ struct Count {
 // Holes at [0, cap), movers at [cap, 2 cap).
 @group(0) @binding(6) var<storage, read_write> moves: array<u32>;
 
-// `count` holds the last substep's particles per cell and is cleared before the next scatter, so claiming in it
-// here leaves the solver's view of the grid untouched.
 @compute @workgroup_size(256)
 fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -26,8 +23,6 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let p = cand[k];
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { return; }
-    let c = u32(g.y) * P.nx + u32(g.x);
-    if (atomicAdd(&count[c], 1u) >= live.full) { return; }
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) { parts[i] = p; }
 }

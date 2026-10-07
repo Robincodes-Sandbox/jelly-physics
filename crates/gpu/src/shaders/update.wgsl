@@ -50,3 +50,22 @@ fn extrapolate(@builtin(global_invocation_id) id: vec3<u32>) {
     if (j + 1u < hgt && valid[f + w] != 0u) { sum += vel[f + w]; n++; }
     if (n > 0u) { vel2[f] = sum / f32(n); valid2[f] = 1u; } else { vel2[f] = vel[f]; valid2[f] = 0u; }
 }
+
+// Faces with matter on neither side and no terrain: the projection never constrained them, so they keep no
+// velocity of their own and extrapolation fills them from the matter, as jp-matter's invalidate_free_faces (ADR
+// 0020).
+@compute @workgroup_size(256)
+fn free(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nu() + nv()) { return; }
+    var a: u32; var b: u32;
+    if (f < nu()) {
+        let i = i32(f % (P.nx + 1u)); let j = i32(f / (P.nx + 1u));
+        a = kind_at(i - 1, j); b = kind_at(i, j);
+    } else {
+        let e = f - nu();
+        let i = i32(e % P.nx); let j = i32(e / P.nx);
+        a = kind_at(i, j - 1); b = kind_at(i, j);
+    }
+    if (a != SOLID && b != SOLID && a != MATTER && b != MATTER) { valid[f] = 0u; }
+}

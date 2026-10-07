@@ -34,10 +34,5 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
    it compressed the same way at one. The alternative is a GPU-only bound, leaving the CPU fallback faster but
    packing under heavy pours. Keep it on both (current), or GPU only?
 
-9. **CPU and GPU side by side.** https://pixel-game-4.projects.localhost/compare/ has a button per start: still,
-   slosh, drop, dam, packed, the empty sandbox and the dam break. Both panes run the same ticks; the status line
-   says "in step" and which tick both pictures show. Drag on either pane to pour into both. The GPU pane is drawn
-   by the CPU renderer by default, so any difference you see is physics; switch the select to "own shader" to see
-   what the viewer draws. Two things the viewer does differently on the GPU, apart from the physics: its pour
-   leaves at twice the speed and takes the pointer's velocity, and its shader draws a coarser, darker field. Which
-   should the viewer use, the CPU's pour and look on both paths (my suggestion) or the GPU's?
+9. **CPU and GPU side by side.** Decided (CPU pour and look on both). The pour is done; the renderer port is next.
+   Waiting on you only to look: https://pixel-game-4.projects.localhost/ on webgpu, fling the pour left and right.
