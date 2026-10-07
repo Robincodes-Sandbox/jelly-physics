@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 # backend calls the browser through it. The versions are the ones wgpu 30 already resolves to.
 [dependencies]
 jp-gpu.workspace = true
-jp-harness.workspace = true
+jp-harness = { workspace = true, features = ["gpu-view"] }
 jp-materials.workspace = true
 jp-render.workspace = true
 jp-sim.workspace = true

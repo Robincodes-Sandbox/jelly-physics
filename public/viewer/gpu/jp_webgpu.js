@@ -145,8 +145,8 @@ export class GpuView {
     }
     /**
      * Start `i` of `jp_harness::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
-     * canvas the solver draws with its own shader; without one it draws nothing and `picture` gives the particles
-     * drawn by the CPU's renderer, a frame or two late, with the tick they show.
+     * canvas the solver draws by the CPU renderer's rules on the GPU; without one it draws nothing and `picture`
+     * gives the particles drawn by the CPU's renderer itself, a frame or two late, with the tick they show.
      * @param {HTMLCanvasElement | null | undefined} canvas
      * @param {number} i
      * @param {number} extra
@@ -340,6 +340,10 @@ function __wbg_get_imports() {
         },
         __wbg_finish_ec1c191f66a895b1: function(arg0, arg1) {
             const ret = arg0.finish(arg1);
+            return ret;
+        },
+        __wbg_getBindGroupLayout_fb40c3b93d37f466: function(arg0, arg1) {
+            const ret = arg0.getBindGroupLayout(arg1 >>> 0);
             return ret;
         },
         __wbg_getContext_635e36719cad2623: function() { return handleError(function (arg0, arg1, arg2) {

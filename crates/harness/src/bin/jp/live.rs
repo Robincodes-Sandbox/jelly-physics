@@ -72,7 +72,8 @@ impl App {
         let (_, _, mut sim, sc) = crate::bench_scene(&[self.scale.clone(), "1".into()], self.px)?;
         sim.advance_with(&run::commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
         let size = window.inner_size();
-        let live = Live::new(window.clone(), size.width, size.height, &sim.world, &sim.table, &sim.settings, POUR_CAPACITY)?;
+        let mut live = Live::new(window.clone(), size.width, size.height, &sim.world, &sim.table, &sim.settings, POUR_CAPACITY)?;
+        live.show(&jp_harness::look::gpu_look(&sim, sc.view));
         self.live = Some(live);
         self.window = Some(window);
         Ok(())

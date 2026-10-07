@@ -3,6 +3,8 @@
 
 pub mod bands;
 pub mod case;
+#[cfg(feature = "gpu-view")]
+pub mod look;
 pub mod measures;
 pub mod metrics;
 pub mod media;

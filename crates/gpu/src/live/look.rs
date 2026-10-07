@@ -1,0 +1,88 @@
+//! The picture by the CPU renderer's rules, pixel for pixel over a rectangle of world pixels. The colours come in as
+//! tables (`jp_harness::gpu_look` builds them with `jp_render`'s own functions), and `view.wgsl` does what
+//! `jp_render::render` does with them. One liquid, as the solver takes one.
+
+use super::picture::draw_bind;
+use super::{Ctl, Live};
+use crate::kernels::{groups, Cfg, Op};
+use crate::GpuMatter;
+
+/// What the view draws and in which colours: `w` by `h` world pixels from (x0, y0), y up.
+#[derive(Clone, Debug, Default)]
+pub struct Look {
+    pub x0: i32,
+    pub y0: i32,
+    pub w: usize,
+    pub h: usize,
+    /// Smoothed particles a pixel above which a pixel is liquid.
+    pub threshold: f32,
+    /// The liquid by depth below its surface, index 0 the surface row; the last entry serves anything deeper.
+    pub ramp: Vec<[u8; 3]>,
+    /// A particle outside the surface.
+    pub spray: [u8; 3],
+    pub background: [u8; 3],
+    /// Over the view in rows from the bottom: the fixed pixel drawn over everything, where there is one.
+    pub terrain: Vec<Option<[u8; 3]>>,
+}
+
+impl Look {
+    /// The box with nothing in it, black: what the view draws until it is shown a look.
+    pub(super) fn blank(x0: i32, y0: i32, w: usize, h: usize) -> Look {
+        Look { x0, y0, w, h, threshold: 1.0, ramp: vec![[0; 3]], ..Look::default() }
+    }
+}
+
+/// An opaque colour as the shaders unpack it.
+fn rgba(c: [u8; 3]) -> u32 {
+    u32::from(c[0]) | u32::from(c[1]) << 8 | u32::from(c[2]) << 16 | 0xff00_0000
+}
+
+/// The tables as `view.wgsl` reads them: the ramp, the drop, the background, then the terrain, zero where none.
+fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
+    let mut out: Vec<u32> = look.ramp.iter().map(|&c| rgba(c)).collect();
+    if out.is_empty() {
+        out.push(rgba(look.background));
+    }
+    out.push(rgba(look.spray));
+    out.push(rgba(look.background));
+    out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
+    out
+}
+
+/// The view's buffers and kernels for `view`, with the control block set to it: the picture's kernels, the brush's
+/// (it shares their bindings) and the draw's bindings.
+pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffer, draw: &wgpu::RenderPipeline, look: &Look) -> (Vec<Op>, Vec<Op>, wgpu::BindGroup) {
+    let (w, h) = (look.w.max(1), look.h.max(1));
+    let colours = packed(look, w, h);
+    let (w, h) = (w as u32, h as u32);
+    (ctl.vw, ctl.vh, ctl.vx0, ctl.vy0, ctl.nramp) = (w, h, look.x0, look.y0, look.ramp.len().max(1) as u32);
+    ctl.thr = look.threshold;
+    let (np, cap) = (w * h, matter.capacity);
+    let g = &mut matter.gpu;
+    g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
+    let dens = g.storage("view density", 4 * u64::from(np));
+    let flags = g.storage("view flags", 4 * u64::from(np));
+    let img = g.storage("view image", 4 * u64::from(np));
+    let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
+    let m = g.module("view", include_str!("../shaders/view.wgsl"), 6);
+    let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &[&matter.parts, &dens, &flags, &img, &look, ctl_buf]);
+    let view_ops = vec![
+        Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
+        Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
+        Op { pipe: g.pipe(&m, "boxsum"), bind: b, groups: groups(np) },
+        Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w) },
+        Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
+    ];
+    let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
+    let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look]);
+    (view_ops, brush_ops, bind)
+}
+
+impl Live {
+    /// Draws `look` from now on; the pointer maps onto its rectangle.
+    pub fn show(&mut self, look: &Look) {
+        let (v, b, d) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
+        (self.view_ops, self.brush_ops, self.draw_bind) = (v, b, d);
+        self.resize(self.config.width, self.config.height);
+    }
+}

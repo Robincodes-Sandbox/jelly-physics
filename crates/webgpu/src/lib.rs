@@ -44,18 +44,19 @@ impl GpuView {
             return Err(JsError::new("bodies run on the CPU solver"));
         }
         let (w, h) = (canvas.width(), canvas.height());
-        let live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
+        let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
+        live.show(&jp_harness::look::gpu_look(&sim, sc.view));
         Ok(GpuView::of(live, &sim, 0, None))
     }
 
     /// Start `i` of `jp_harness::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
-    /// canvas the solver draws with its own shader; without one it draws nothing and `picture` gives the particles
-    /// drawn by the CPU's renderer, a frame or two late, with the tick they show.
+    /// canvas the solver draws by the CPU renderer's rules on the GPU; without one it draws nothing and `picture`
+    /// gives the particles drawn by the CPU's renderer itself, a frame or two late, with the tick they show.
     pub async fn start(canvas: Option<HtmlCanvasElement>, i: u32, extra: u32) -> Result<GpuView, JsError> {
         let (sim, scene) = jp_harness::twin::start(i, false).map_err(|e| JsError::new(&e))?;
         let view = scene.view;
         let (w, h) = (view.w as u32, view.h as u32);
-        let live = match canvas {
+        let mut live = match canvas {
             Some(c) => {
                 let (cw, ch) = (c.width(), c.height());
                 Live::create(wgpu_target(c), cw, ch, &sim.world, &sim.table, &sim.settings, extra).await
@@ -63,6 +64,7 @@ impl GpuView {
             None => Live::offscreen(w, h, &sim.world, &sim.table, &sim.settings, extra).await,
         }
         .map_err(|e| JsError::new(&e))?;
+        live.show(&jp_harness::look::gpu_look(&sim, view));
         let mirrored = !live.has_surface();
         let mut v = GpuView::of(live, &sim, sim.tick, None);
         if mirrored {

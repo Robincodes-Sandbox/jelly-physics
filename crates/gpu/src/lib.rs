@@ -13,7 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{Particles, World, CHUNK_SIZE};
 use kernels::{groups, Cfg, Gpu, Op};
-pub use live::{Input, Live, Rows};
+pub use live::{Input, Live, Look, Rows};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
 use solve::{Shared, Solver};
@@ -78,9 +78,10 @@ pub struct GpuMatter {
     pub adapter: String,
     pub levels: usize,
     pub cells: (u32, u32),
+    /// The box's bottom-left world pixel.
+    pub origin_px: (i32, i32),
     /// Particle slots: `p.np` are live, the rest wait for `live` to pour into them.
     capacity: u32,
-    solid_pxb: wgpu::Buffer,
     /// Kept for `probe`: the solver's recordings, the cell kinds and the pressure right-hand side.
     solver: Solver,
     kind: wgpu::Buffer,
@@ -266,8 +267,8 @@ impl GpuMatter {
             vmax: 0.0,
             adapter,
             cells: (nx, ny),
+            origin_px: (ox_px, oy_px),
             capacity,
-            solid_pxb,
             solver,
             kind,
             b1,

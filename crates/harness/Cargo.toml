@@ -21,7 +21,9 @@ default = ["gpu", "threads"]
 # Parallel loops (ADR 0021). Off for jp-web unless its own threads feature is on.
 threads = ["jp-base/threads"]
 # The GPU solver (ADR 0011). Off for jp-web, which takes the scenes but runs the CPU reference in wasm.
-gpu = ["dep:jp-gpu", "dep:winit"]
+gpu = ["gpu-view", "dep:winit"]
+# The GPU view's colours from the CPU renderer (`look`), for the WebGPU build, which has no window of its own.
+gpu-view = ["dep:jp-gpu"]
 
 [[bin]]
 name = "jp"

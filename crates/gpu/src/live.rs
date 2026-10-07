@@ -3,12 +3,15 @@
 //! the fastest speed, which sizes the substeps, comes back a frame or two late through a mapped buffer. A lost
 //! device or a validation error is recorded rather than raised, for the caller to fall back on (ADR 0032).
 
+mod look;
 mod picture;
 mod pour;
 mod readback;
 mod tick;
 
-use crate::kernels::{groups, Cfg, Op};
+pub use look::Look;
+
+use crate::kernels::Op;
 use crate::{device, parts_of, GpuMatter, Part};
 use picture::{draw_pipeline, draw_to};
 use bytemuck::{Pod, Zeroable};
@@ -21,9 +24,10 @@ use std::sync::{Arc, Mutex};
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
 struct Ctl {
-    gw: u32,
-    gh: u32,
-    q: f32,
+    vw: u32,
+    vh: u32,
+    vx0: i32,
+    vy0: i32,
     bk: f32,
     bx: f32,
     by: f32,
@@ -38,9 +42,8 @@ struct Ctl {
     wpx: f32,
     wpy: f32,
     vref: f32,
-    _a: f32,
-    _b: f32,
-    _c: f32,
+    thr: f32,
+    nramp: u32,
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -68,8 +71,6 @@ pub struct Rows {
 
 /// How much velocity the brush hands over per tick at its centre.
 const BRUSH_WEIGHT: f32 = 0.35;
-/// The field is at least this many pixels a cell: one pixel shows the particle lattice as moire.
-const MIN_FIELD_CELL_PX: u32 = 2;
 /// The bytes read back each tick: the solver's stat, then the tally's first four words.
 const TALLY_BYTES: u64 = 16;
 const STAT_BYTES: u64 = 16;
@@ -184,6 +185,13 @@ impl Live {
             },
         };
         config.present_mode = wgpu::PresentMode::AutoVsync;
+        // The colours are the CPU renderer's sRGB bytes: written as they are, not encoded a second time.
+        if let Some(s) = &surface {
+            let plain = config.format.remove_srgb_suffix();
+            if s.get_capabilities(&adapter).formats.contains(&plain) {
+                config.format = plain;
+            }
+        }
         if let Some(s) = &surface {
             s.configure(&gpu.device, &config);
         }
@@ -191,25 +199,14 @@ impl Live {
         let mut matter = GpuMatter::build(gpu, adapter_name, world, table, settings, n.saturating_add(extra))?;
 
         let (wpx, wpy) = (2 * matter.cells.0, 2 * matter.cells.1);
-        let fit = (width as f32 / wpx as f32).min(height as f32 / wpy as f32);
-        let q = ((1.0 / fit).ceil() as u32).max(MIN_FIELD_CELL_PX);
-        let (gw, gh) = (wpx.div_ceil(q), wpy.div_ceil(q));
-        // The speed of a fall through the box's height: the scale for foam, and the cap on what the pointer hands over.
+        // The speed of a fall through the box's height: the cap on what the pointer hands over.
         let vref = (2.0 * settings.gravity_m_s2 * wpy as f32 * settings.pixel_size_m).sqrt();
-        let ctl = Ctl { gw, gh, q: q as f32, wpx: wpx as f32, wpy: wpy as f32, vref, ..Ctl::default() };
-        let g = &mut matter.gpu;
-        let ctl_buf = g.storage_init("view ctl", bytemuck::bytes_of(&ctl));
-        let dens = g.storage("density", 4 * u64::from(gw * gh));
-        let spd = g.storage("speed", 4 * u64::from(gw * gh));
-        let m = g.module("view", include_str!("shaders/view.wgsl"), 4);
-        let cfg = Cfg { n: matter.capacity, ..Cfg::default() };
-        let b = g.bind(&m, cfg, &matter.params, &[&matter.parts, &dens, &spd, &ctl_buf]);
-        let view_ops = vec![
-            Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(gw * gh) },
-            Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(matter.capacity) },
-        ];
-        let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(matter.capacity) }];
-        let (draw, draw_bind) = draw_pipeline(&g.device, config.format, [&ctl_buf, &dens, &spd, &matter.solid_pxb]);
+        let ctl = Ctl { wpx: wpx as f32, wpy: wpy as f32, vref, ..Ctl::default() };
+        let ctl_buf = matter.gpu.storage_init("view ctl", bytemuck::bytes_of(&ctl));
+        let draw = draw_pipeline(&matter.gpu.device, config.format);
+        let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
+        let mut ctl = ctl;
+        let (view_ops, brush_ops, draw_bind) = look::build(&mut matter, &mut ctl, &ctl_buf, &draw, &blank);
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n);
 
         let initial = parts_of(world);
@@ -260,9 +257,11 @@ impl Live {
         }
         let c = &mut self.ctl;
         (c.sw, c.sh) = (w as f32, h as f32);
-        c.scale = (c.sw / c.wpx).min(c.sh / c.wpy);
-        c.offx = 0.5 * (c.sw - c.wpx * c.scale);
-        c.offy = 0.5 * (c.sh - c.wpy * c.scale);
+        let (vw, vh) = (c.vw as f32, c.vh as f32);
+        c.scale = (c.sw / vw).min(c.sh / vh);
+        c.offx = 0.5 * (c.sw - vw * c.scale);
+        c.offy = 0.5 * (c.sh - vh * c.scale);
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
     /// Back to the particles the view was built with.
@@ -280,9 +279,9 @@ impl Live {
     fn to_world(&self, x: f32, y: f32) -> (f32, f32) {
         let c = &self.ctl;
         let s = self.matter.p.s;
-        let px = (x - c.offx) / c.scale;
-        let py = c.wpy - (y - c.offy) / c.scale;
-        (self.matter.p.ox + px * s, self.matter.p.oy + py * s)
+        let px = c.vx0 as f32 + (x - c.offx) / c.scale;
+        let py = c.vy0 as f32 + c.vh as f32 - (y - c.offy) / c.scale;
+        (px * s, py * s)
     }
 
     /// One tick of `dt_s` (unless paused) and one picture.

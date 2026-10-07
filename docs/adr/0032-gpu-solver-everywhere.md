@@ -171,14 +171,33 @@ Still different:
 - *Sealed pockets.* The CPU zero-means the pressure in water sealed from air; the GPU does not. Only water sealed in
   rock.
 - *Tools.* The GPU's right-drag pushes water; the CPU's erases.
-- *The picture.* The GPU's own shader (above). Robin agreed the port of the CPU's renderer to the GPU, read from the
-  particle buffers in place.
+- *The picture.* Ported (2026-10-07, below): the GPU draws what the CPU renderer draws, pixel for pixel.
+
+## The CPU's picture on the GPU (2026-10-07)
+
+Robin: "the gpu renderer still doesn't look like a pixel match for original cpu. that's the look I'm going for too -
+ignore flashy render pipelines for now, just show me the pixels". This replaces the earlier rendering plan. The GPU
+view now runs `jp_render::render`'s rules over the scene's view rectangle, at one world pixel per pixel, reading the
+particle buffer in place (`view.wgsl`):
+
+1. A bilinear splat at the same coordinates, summed with integer atomics in 2^-20 units. A flag records every pixel
+   a splat reached, standing in for the CPU's per-pixel material.
+2. The 3 x 3 box sum against the threshold.
+3. One thread per column, from the top. Depth restarts at each gap. Nothing is drawn above the column's first
+   reached pixel, as on the CPU. The colour is a depth ramp, and the terrain is drawn over it.
+4. Drops, where a particle sits outside the surface.
+
+The colours are tables built by `jp_render`'s own functions (`liquid_rgb`, `spray_rgb`, `pixel_rgb`, which
+`render` itself now calls). `jp_harness::look::gpu_look` builds them, because jp-gpu sits below jp-render (ADR
+0002). `draw.wgsl` only fits the image to the screen, nearest pixel. The surface uses the non-sRGB format, so the
+bytes arrive as written.
+
+`tests/gpu_picture.rs` runs each of the page's seven starts for a second on the GPU, pouring for half of it. It
+reads the particles back, draws them with `jp_render::render`, and compares the result with the GPU's own picture.
+All seven differ in 0 pixels. The test allows one in 2000, for float ties at the threshold. The foam, blur and
+depth-march shader is gone. Effects come back later, on top of this picture, not instead of it.
 
 ## Open
-
-- The CPU renderer as GPU kernels: splat to pixels by integer atomics, the 3 x 3 smoothing, the surface and depth
-  colour a column a thread, spray, terrain. Judged by drawing the same particles both ways and counting the pixels
-  that differ.
 
 - Strata (`jp report`) runs its PCG to the 400-iteration cap at 0.1 and 0.2 m and loses particles at one of
   them. It did so before the substep bound too; which scale fails moves with it. It is a CPU fault in mixed

@@ -1,10 +1,10 @@
-//! The picture: the field the view kernels splatted, drawn to a texture by one full-screen triangle.
+//! The picture: the image the view kernels drew, fitted to a texture by one full-screen triangle.
 
 use super::Live;
 
 impl Live {
-    /// The last frame's picture drawn again offscreen and read back: (width, height, RGBA rows from the top). Waits
-    /// for the GPU, so it is for checks and stills, not for every frame.
+    /// The particles as they stand drawn offscreen at the surface's size and read back: (width, height, RGBA rows
+    /// from the top). Waits for the GPU, so it is for checks and stills, not for every frame.
     pub fn capture(&self) -> Result<(u32, u32, Vec<u8>), String> {
         let (w, h) = (self.config.width, self.config.height);
         let g = &self.matter.gpu;
@@ -21,6 +21,10 @@ impl Live {
         let row = (4 * w).div_ceil(256) * 256;
         let buf = g.storage("capture", u64::from(row * h));
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("capture") });
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
+            g.encode(&mut pass, &self.view_ops);
+        }
         draw_to(&self.draw, &self.draw_bind, &mut enc, &tex);
         enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
@@ -57,8 +61,10 @@ pub(super) fn draw_to(draw: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, enc: 
     rp.draw(0..3, 0..1);
 }
 
-pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat, bufs: [&wgpu::Buffer; 4]) -> (wgpu::RenderPipeline, wgpu::BindGroup) {
-    let entries: Vec<wgpu::BindGroupLayoutEntry> = (0..4)
+/// The pipeline that fits the view's image to the target; its bindings are the view's control block, the image and
+/// the colour tables (for the background around it).
+pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
+    let entries: Vec<wgpu::BindGroupLayoutEntry> = (0..3)
         .map(|b| wgpu::BindGroupLayoutEntry {
             binding: b,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -69,7 +75,7 @@ pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat, 
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("draw"), entries: &entries });
     let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("draw"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("draw"), source: wgpu::ShaderSource::Wgsl(include_str!("../shaders/draw.wgsl").into()) });
-    let pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("draw"),
         layout: Some(&pl),
         vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
@@ -84,8 +90,10 @@ pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat, 
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
-    });
+    })
+}
+
+pub(super) fn draw_bind(device: &wgpu::Device, pipe: &wgpu::RenderPipeline, bufs: [&wgpu::Buffer; 3]) -> wgpu::BindGroup {
     let entries: Vec<wgpu::BindGroupEntry> = bufs.iter().enumerate().map(|(k, b)| wgpu::BindGroupEntry { binding: k as u32, resource: b.as_entire_binding() }).collect();
-    let bind = device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("draw"), layout: &layout, entries: &entries });
-    (pipe, bind)
+    device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("draw"), layout: &pipe.get_bind_group_layout(0), entries: &entries })
 }

@@ -5,9 +5,9 @@
 use jp_materials::{Family, Table};
 use jp_sim::Snapshot;
 
-const BACKGROUND: [u8; 3] = [20, 21, 24];
+pub const BACKGROUND: [u8; 3] = [20, 21, 24];
 /// Smoothed particle density above which a pixel is liquid; one particle a pixel is 1.0.
-const SURFACE_THRESHOLD: f32 = 0.4;
+pub const SURFACE_THRESHOLD: f32 = 0.4;
 
 #[derive(Clone, Debug)]
 pub struct Image {
@@ -60,6 +60,24 @@ fn mix(a: [u8; 3], b: [u8; 3], t: f32) -> [u8; 3] {
 
 fn seeded(c: [u8; 3], spread: f32, seed: u8) -> [u8; 3] {
     shade(c, 1.0 + spread * (seed as f32 / 255.0 - 0.5) * 2.0)
+}
+
+/// A liquid pixel `depth` pixels below its surface (0 is the surface row). The GPU view draws from a table of these.
+pub fn liquid_rgb(m: &jp_materials::Material, depth: usize, pixel_size_m: f32) -> [u8; 3] {
+    let deep = m.deep_rgb.unwrap_or(m.colour_rgb);
+    let t = 1.0 - (-m.absorption_per_m * depth as f32 * pixel_size_m).exp();
+    let c = mix(m.colour_rgb, deep, t);
+    if depth == 0 { mix(c, [235, 245, 250], 0.45) } else { c }
+}
+
+/// A liquid particle outside the surface: a drop.
+pub fn spray_rgb(m: &jp_materials::Material) -> [u8; 3] {
+    mix(m.colour_rgb, [235, 245, 250], 0.25)
+}
+
+/// A world pixel, grain or body pixel of material `m` with its seed.
+pub fn pixel_rgb(m: &jp_materials::Material, seed: u8) -> [u8; 3] {
+    seeded(m.colour_rgb, m.colour_spread, seed)
 }
 
 pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
@@ -123,13 +141,7 @@ pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
                 mat = liquid_mat[i];
             }
             let Some(m) = table.get(jp_materials::MaterialId(mat)) else { continue };
-            let deep = m.deep_rgb.unwrap_or(m.colour_rgb);
-            let t = 1.0 - (-m.absorption_per_m * depth as f32 * snap.pixel_size_m).exp();
-            let mut c = mix(m.colour_rgb, deep, t);
-            if depth == 0 {
-                c = mix(c, [235, 245, 250], 0.45);
-            }
-            img.put(x, y, c);
+            img.put(x, y, liquid_rgb(m, depth, snap.pixel_size_m));
             depth += 1;
         }
     }
@@ -144,7 +156,7 @@ pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
         if let Some((x, y)) = inside(snap.px[k], snap.py[k])
             && smooth[y * w + x] < SURFACE_THRESHOLD
         {
-            img.put(x, y, mix(m.colour_rgb, [235, 245, 250], 0.25));
+            img.put(x, y, spray_rgb(m));
         }
     }
 
