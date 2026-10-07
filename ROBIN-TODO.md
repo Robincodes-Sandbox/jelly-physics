@@ -53,3 +53,11 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
     To decide:
     - the order: bodies with water before grains (proposed), or grains first;
     - how a drawn solid gets anchored: a modifier key, or by touching the scene's ground.
+
+12. **On the phone, and the iPad later.** Same wifi as the Mac. Once per device, trust the Mac's local certificate:
+    - open http://192.168.0.59/ca.crt in Safari and allow the download;
+    - Settings, Profile Downloaded, Install;
+    - Settings, General, About, Certificate Trust Settings: turn on "Caddy Local Authority - 2026 ECC Root".
+    Then https://192.168.0.59/ (or https://robins-macbook-pro.local/). WebGPU needs iOS 26; older falls back to the CPU
+    wasm. "menu" opens the controls; the top right reads fps and ticks a second, 60 ticks/s being real time. Tell
+    me both numbers with water poured to about a third of the screen.

@@ -51,6 +51,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | https://pixel-game-4.projects.localhost/compare/ | the side-by-side page (ADR 0032): a button per start (twin setups, sandbox, dam break) runs it on cpu and gpu in lock step, the gpu drawn by the cpu renderer at the same tick or by its own shader; drag pours into both by the cpu's rule. Probe: Playwright, `jpCompare.run()` |
 | `cargo run --release -p jp-harness --example livepour [pour_s] [rest_s]` | the viewer's heavy pour on the live GPU path, headless: count, substeps, speeds, height, particles a pixel each second |
 | `cargo run --release -p jp-harness --features gpu --example viewbench [fill_px] [seconds]` | the sandbox filled `fill_px` deep on the live GPU path at canvas size: ms a tick queued and waited, the picture alone, substeps. Check `ioreg -r -c IOAccelerator -d 1 -w0 \| grep Utilization` first: another GPU tab skews it tenfold |
+| https://192.168.0.59/ or https://robins-macbook-pro.local/ | the sandbox for a phone or tablet on the wifi (`public/viewer/phone.js`: full screen, slide-in menu, fps and ticks a second). A Caddy block in `/opt/homebrew/etc/Caddyfile` outside the repo, same isolation headers; the device trusts Caddy's root once from `http://192.168.0.59/ca.crt`. The IP is DHCP's: the `.local` name survives a change |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 
 ## Docs index

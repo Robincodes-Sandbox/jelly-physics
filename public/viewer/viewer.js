@@ -6,6 +6,7 @@
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
 import { along, Stroke, drawOverlay } from './tools.js';
+import * as phone from './phone.js';
 
 const SIZE = 0.015;
 const TICK_S = 1 / 60;
@@ -21,6 +22,7 @@ const [jp, THREADS] = await cpu.load(want).catch((e) => {
   throw e;
 });
 const $ = (id) => document.getElementById(id);
+phone.setup();
 const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
 const metrics = METRICS ? await import('./metrics.js').then((m) => m.create(jp)) : { n: 0 };
 const { record, plot } = metrics;
@@ -140,6 +142,8 @@ async function start(bytes) {
     const room = window.innerHeight - canvas.getBoundingClientRect().top + window.scrollY - 24;
     const side = $('tools').getBoundingClientRect().width + 14;
     scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44 - side) / w, room / ht)));
+    // A phone fills the screen at whatever scale fits, whole pixels or not.
+    if (phone.on) scale = Math.min(window.innerWidth / w, window.innerHeight / ht);
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     if (METRICS) metrics.canvas.width = w * scale;
@@ -152,8 +156,9 @@ async function start(bytes) {
   window.onresize = fit;
   const at = (e) => {
     const r = canvas.getBoundingClientRect();
-    pointer.x = jp.jp_view_x0(h) + Math.floor((e.clientX - r.left) / scale);
-    pointer.y = jp.jp_view_y0(h) + ht - 1 - Math.floor((e.clientY - r.top) / scale);
+    const k = phone.on ? r.width / w : scale;
+    pointer.x = jp.jp_view_x0(h) + Math.floor((e.clientX - r.left) / k);
+    pointer.y = jp.jp_view_y0(h) + ht - 1 - Math.floor((e.clientY - r.top) / k);
     pointer.cx = (e.clientX - r.left) * canvas.width / r.width;
     pointer.cy = (e.clientY - r.top) * canvas.height / r.height;
   };
@@ -162,7 +167,7 @@ async function start(bytes) {
   // rectangle. In draw mode the stroke grows until the release, and then becomes its material.
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
-    pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey; pointer.push = e.altKey; at(e);
+    pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey || phone.erasing(); pointer.push = e.altKey; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
     if (view || mode === 'draw') return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
@@ -282,8 +287,8 @@ function draw() {
   p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${jp.jp_bodies(p.h)} bodies  ${p.ms.toFixed(1)} ms/tick`;
 }
 
-// Frames drawn in the last whole second, for the status line.
-let fps = 0, frames = 0, fpsFrom = 0;
+// Frames drawn and ticks stepped in the last whole second, for the status line and the phone's readout.
+let fps = 0, frames = 0, fpsFrom = 0, tps = 0, ticked = 0;
 // Per frame, smoothed: ms in ticks, ms drawing, and the whole frame's interval, so time spent outside both shows.
 let stepMs = 0, drawMs = 0, frameMs = 16.7;
 
@@ -292,7 +297,12 @@ function frame(now) {
   frameMs = 0.9 * frameMs + 0.1 * (now - last);
   last = now;
   frames++;
-  if (now - fpsFrom >= 1000) { fps = Math.round(frames * 1000 / (now - fpsFrom)); frames = 0; fpsFrom = now; }
+  if (now - fpsFrom >= 1000) {
+    fps = Math.round(frames * 1000 / (now - fpsFrom));
+    tps = Math.round(ticked * 1000 / (now - fpsFrom));
+    frames = 0; ticked = 0; fpsFrom = now;
+  }
+  phone.show(fps, tps);
   if (pane?.view) {
     gpuFrame(real);
   } else if (!paused && pane) {
@@ -308,6 +318,7 @@ function frame(now) {
       if (METRICS) record(pane.h, ms);
       owed -= TICK_S;
       stepped++;
+      ticked++;
     }
     stepMs = 0.9 * stepMs + 0.1 * (performance.now() - t0);
     // Work we could not do in time is not owed later: simulated time runs slower instead.
@@ -341,6 +352,7 @@ function gpuFrame(real) {
     ticks = Math.min(behindFor >= BEHIND_S ? 1 : 2, Math.floor(owed / TICK_S));
     owed -= ticks * TICK_S;
     if (owed > TICK_S) owed = 0;
+    ticked += ticks;
   }
   let why = null;
   const r = Number($('brush').value);
