@@ -35,6 +35,7 @@ solver_iterations = 8         # the rigid solver's substeps a tick: 480 Hz
 contact_hz = 120.0            # contact spring; a quarter of the substep rate is the stiffest that holds a 20-stack (240 at 480 Hz topples it); 20 rock boxes compress 0.57 px in all
 contact_damping_ratio = 10.0  # rapier's default, overdamped: a loaded stack settles without ringing
 max_ccd_substeps = 1          # a fast body's tick is split at most this many times at an impact
+added_mass_share = 1.0        # GPU path (ADR 0041): liquid a wet body carries, as a share of a disc across its longest side (a flat plate's added mass broadside); over the true value is stable, under can ring
 
 [hand]
 grip_hz = 4.0                 # the held point follows the pointer within about a quarter second

@@ -1,5 +1,19 @@
 # State
 
+## Latest (2026-10-07): drawn solids as bodies on the GPU path, ADR 0041
+
+- Live in the viewer: a solid drawn in draw mode falls as one object (rapier on the CPU, the matter's push read
+  back late); "in place" (E) keeps it as ground. Wood floats at Archimedes within a cell, brick sinks, a plank
+  dropped on a puddle no longer flies off (the inelastic limit). Tests: `gpu_bodies.rs`; viewer probe:
+  `node tools/body-probe.mjs [--shots dir] [--trace file]`.
+- Crash guards after the freeze (`docs/learnings/gpu-hangs.md`): g2p's walk capped, every shader loop bounded
+  (`bounded_loops.rs`), body speeds capped before the GPU, the viewer pauses on a runaway or repeated stalls.
+- Open, WRONG: wood lying on the floor when water covers it stays down. A seep through the contact gives the right
+  buoyancy at first, then the gap's suction, read late, pulls it back (ADR 0041 Open; `target/wip/bodies-seep.wgsl`).
+- Open: a plank slapping thin water throws a 60 to 70 m/s jet for about 0.4 s, frames 45 to 90 ms meanwhile.
+- Next: the floor seep; a pour with a body in `jp budget` to measure the 0.3 ms `bodies` line; viscosity follow-ups
+  (ADR 0039); pressure, loads and breakage per `scratchpad.md`; device-loss handling.
+
 ## Now: restart of the fluid, back to the original idea (Robin, 2026-10-05 evening)
 
 Robin on the first live window (3599374): it does not look like fluid, it has drifted from the idea, start the fluid

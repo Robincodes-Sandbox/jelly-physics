@@ -2,6 +2,8 @@
 //! laws, contact sheets, films and the report (brief 9).
 
 pub mod bands;
+#[cfg(feature = "gpu-view")]
+pub mod bodies;
 pub mod case;
 #[cfg(feature = "gpu-view")]
 pub mod look;

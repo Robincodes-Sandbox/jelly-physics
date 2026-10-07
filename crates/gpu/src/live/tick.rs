@@ -82,6 +82,7 @@ impl Live {
             let ready = self.ready.clone();
             self.staging.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
         }
+        self.copy_forces(n);
         Ok(())
     }
 

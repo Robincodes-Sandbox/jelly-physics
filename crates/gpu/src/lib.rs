@@ -5,6 +5,7 @@
 //! ground can be edited; no viscosity. Deterministic per device: the
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
+mod bodies;
 mod friction;
 mod viscosity;
 mod ground;
@@ -19,7 +20,8 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{Particles, World, CHUNK_SIZE};
 use kernels::{groups, Cfg, Gpu, Op};
-pub use live::{Input, Live, Look, Rows};
+pub use bodies::MAX_BODIES;
+pub use live::{BodyForces, BodyStamp, Input, Live, Look, Rows};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
 use solve::{Shared, Solver};
@@ -90,6 +92,11 @@ pub struct GpuMatter {
     viscous_ops: Vec<Op>,
     viscous_at: usize,
     pub(crate) viscous: bool,
+    /// Bodies as moving terrain (bodies.rs): the faces' velocity encoded at `body_faces_at` and the force sums and
+    /// push-out after the gather, once `has_bodies` is set.
+    bodies: bodies::GpuBodies,
+    body_faces_at: usize,
+    pub(crate) has_bodies: bool,
     /// Named phases of `substep_ops`, by end index.
     phases: Vec<(&'static str, usize)>,
     cfl: f32,
@@ -242,7 +249,7 @@ impl GpuMatter {
         let zero = gpu.pipe(&zero_m, "zero");
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
-        let tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
+        let mut tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
         let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 2 * nc)];
         let gp = |n: u32| groups(n);
         let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc]);
@@ -272,6 +279,7 @@ impl GpuMatter {
         let viscous_ops = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
         let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));
         ops.push(Op { pipe: gpu.pipe(&grid_m, "forces"), bind: gb, groups: gp(nf) });
+        let body_faces_at = ops.len();
         ops.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: gb, groups: gp(nc) });
         solver.record_levels(&mut ops);
         phases.push(("grid", ops.len()));
@@ -301,6 +309,10 @@ impl GpuMatter {
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc]);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         phases.push(("gather", ops.len()));
+        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, phi: &solver.x[0], parts: &parts, kind: &kind };
+        let mut zero_b = zero_op;
+        let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
+        tick_ops.push(bodies.zero);
 
         Ok(GpuMatter {
             levels: solver.levels(),
@@ -318,6 +330,9 @@ impl GpuMatter {
             viscous_ops,
             viscous_at,
             viscous,
+            bodies,
+            body_faces_at,
+            has_bodies: false,
             phases,
             cfl: m.cfl,
             flip_relax_s: m.flip_relax_s,
@@ -331,7 +346,7 @@ impl GpuMatter {
             solver,
             kind,
             b1,
-            ground: ground::Ground { px: solid_px, w: pw, solid, solid_pxb },
+            ground: ground::Ground { body: vec![0; solid_px.len()], px: solid_px, w: pw, solid, solid_pxb },
             taken,
         })
     }
@@ -360,10 +375,16 @@ impl GpuMatter {
 
     /// The ops recorded apart that this box needs, each with where it goes in the substep, in order.
     fn extras(&self) -> impl Iterator<Item = (usize, &[Op])> {
-        [(self.viscous, self.viscous_at, &self.viscous_ops), (self.grains, self.friction_at, &self.friction_ops)]
-            .into_iter()
-            .filter(|e| e.0)
-            .map(|(_, at, ops)| (at, ops.as_slice()))
+        let b = &self.bodies;
+        [
+            (self.viscous, self.viscous_at, &self.viscous_ops),
+            (self.has_bodies, self.body_faces_at, &b.faces),
+            (self.grains, self.friction_at, &self.friction_ops),
+            (self.has_bodies, self.substep_ops.len(), &b.end),
+        ]
+        .into_iter()
+        .filter(|e| e.0)
+        .map(|(_, at, ops)| (at, ops.as_slice()))
     }
 
     /// One substep's dispatches into `pass`, the viscosity among them once there is a viscous liquid and the friction

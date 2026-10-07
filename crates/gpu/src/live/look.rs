@@ -60,6 +60,12 @@ pub(super) fn terrain_word(c: Option<[u8; 3]>) -> u32 {
     c.map_or(0, rgba)
 }
 
+/// A body's pixel as the terrain table holds it: alpha 0xfe marks it, for `view.wgsl`'s depth (the picture ignores
+/// alpha).
+pub(super) fn body_word(c: Option<[u8; 3]>) -> u32 {
+    c.map_or(0, |c| rgba(c) & 0xfeff_ffff)
+}
+
 /// The tables as `view.wgsl` reads them: the background, a drop per material, a ramp per material padded with its
 /// deepest colour (the background where it has none), a grain colour per seed (the background where it is not a
 /// grain), then the terrain, zero where none.
@@ -124,6 +130,7 @@ impl Live {
         let (v, b, d, c) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
         (self.view_ops, self.brush_ops, self.draw_bind, self.colours) = (v, b, d, c);
         self.look = look.clone();
+        self.stamps.forget();
         self.resize(self.config.width, self.config.height);
     }
 }

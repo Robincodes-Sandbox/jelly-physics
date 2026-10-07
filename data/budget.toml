@@ -18,4 +18,5 @@ gather = 0.35
 friction = 2.6
 viscosity = 0.5
 view = 0.25
-reserve = 1.2            # unallocated: bodies, heat, reactions draw on this first
+bodies = 0.3             # ADR 0041: faces, force and push-out, only while a body exists; an estimate until a pour has one
+reserve = 0.9            # unallocated: heat, reactions draw on this first

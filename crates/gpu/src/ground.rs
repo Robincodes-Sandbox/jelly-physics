@@ -1,12 +1,16 @@
-//! The fixed terrain on the GPU, editable: solid pixels over the box (the particles' stops in `g2p.wgsl`) and the
-//! cells they make (the grid's solid boundary in `grid.wgsl`). An edit changes the host copy and uploads the rows it
-//! touched. Particles caught inside new ground leave with the next tick's leavers (`pour.wgsl`).
+//! The terrain on the GPU, editable: solid pixels over the box (the particles' stops in `g2p.wgsl`) and the cells they
+//! make (the grid's solid boundary in `grid.wgsl`). Each holds 1 for fixed ground and a body's slot plus 2 where a
+//! body stands this tick (ADR 0041), so every kernel that asks only whether a pixel is solid reads both. An edit
+//! changes the host copies and uploads what it touched. Particles caught inside new ground leave with the next
+//! tick's leavers (`pour.wgsl`); inside a body they are pushed out (`bodies.wgsl`).
 
 use crate::GpuMatter;
 
 pub(crate) struct Ground {
-    /// Over the box, rows from the bottom: 1 where the pixel is solid.
+    /// Over the box, rows from the bottom: 1 where the pixel is fixed ground.
     pub px: Vec<u32>,
+    /// The same pixels: a body's slot plus 2 where it stands, else 0.
+    pub body: Vec<u32>,
     pub w: usize,
     pub solid: wgpu::Buffer,
     pub solid_pxb: wgpu::Buffer,
@@ -18,12 +22,51 @@ pub(crate) fn cell(px: &[u32], w: usize, i: usize, j: usize) -> u32 {
     u32::from(n >= 2)
 }
 
+impl Ground {
+    pub fn rows(&self) -> usize {
+        self.px.len() / self.w.max(1)
+    }
+
+    /// Ground, else the body there, else 0.
+    fn at(&self, k: usize) -> u32 {
+        if self.px[k] != 0 { 1 } else { self.body[k] }
+    }
+
+    /// Ground where the fixed pixels make a cell, else a body's where two of the four pixels are bodies', else 0.
+    fn cell_at(&self, i: usize, j: usize) -> u32 {
+        if cell(&self.px, self.w, i, j) != 0 {
+            return 1;
+        }
+        let k = [2 * j * self.w + 2 * i, 2 * j * self.w + 2 * i + 1, (2 * j + 1) * self.w + 2 * i, (2 * j + 1) * self.w + 2 * i + 1];
+        let b = k.map(|k| self.body[k]);
+        if b.iter().filter(|v| **v != 0).count() >= 2 { b.into_iter().max().unwrap_or(0) } else { 0 }
+    }
+
+    /// Uploads box pixel rows r0..r1 by columns c0..c1, and the cells they fall in.
+    pub fn upload(&self, q: &wgpu::Queue, r0: usize, r1: usize, c0: usize, c1: usize) {
+        let (r1, c1) = (r1.min(self.rows()), c1.min(self.w));
+        if r0 >= r1 || c0 >= c1 {
+            return;
+        }
+        for y in r0..r1 {
+            let row: Vec<u32> = (c0..c1).map(|x| self.at(y * self.w + x)).collect();
+            q.write_buffer(&self.solid_pxb, 4 * (y * self.w + c0) as u64, bytemuck::cast_slice(&row));
+        }
+        let (nx, ny) = (self.w / 2, self.rows() / 2);
+        let (i0, i1) = (c0 / 2, c1.div_ceil(2).min(nx));
+        for j in r0 / 2..r1.div_ceil(2).min(ny) {
+            let row: Vec<u32> = (i0..i1).map(|i| self.cell_at(i, j)).collect();
+            q.write_buffer(&self.solid, 4 * (j * nx + i0) as u64, bytemuck::cast_slice(&row));
+        }
+    }
+}
+
 impl GpuMatter {
     /// Sets the world pixels `w` by `h` from (x0, y0), y up, solid where `solid` says, clipped to the box. Returns
     /// whether any pixel changed.
     pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, solid: &[bool]) -> bool {
         let g = &mut self.ground;
-        let (pw, ph) = (g.w as i32, (g.px.len() / g.w.max(1)) as i32);
+        let (pw, ph) = (g.w as i32, g.rows() as i32);
         let (ox, oy) = self.origin_px;
         let (mut lo, mut hi) = (i32::MAX, i32::MIN);
         for y in 0..h as i32 {
@@ -43,14 +86,9 @@ impl GpuMatter {
         if lo > hi {
             return false;
         }
-        // Whole rows of pixels, and the rows of cells they fall in.
-        let (r0, r1) = (lo as usize, hi as usize + 1);
-        let q = &self.gpu.queue;
-        q.write_buffer(&g.solid_pxb, 4 * (r0 * g.w) as u64, bytemuck::cast_slice(&g.px[r0 * g.w..r1 * g.w]));
-        let nx = g.w / 2;
-        let (j0, j1) = (r0 / 2, r1.div_ceil(2).min(ph as usize / 2));
-        let cells: Vec<u32> = (j0..j1).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| cell(&g.px, g.w, i, j)).collect();
-        q.write_buffer(&g.solid, 4 * (j0 * nx) as u64, bytemuck::cast_slice(&cells));
+        // Whole rows, rounded out to whole cells.
+        let r0 = lo as usize / 2 * 2;
+        g.upload(&self.gpu.queue, r0, (hi as usize + 2) / 2 * 2, 0, g.w);
         true
     }
 }

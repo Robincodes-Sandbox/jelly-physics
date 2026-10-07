@@ -29,8 +29,17 @@ Fixed:
 
 Any one of these is a blocker. Fix it before the web build, because Robin's browser will find it.
 
+Then, same day:
+
+- `crates/gpu/tests/bounded_loops.rs` scans every shader: no `while` or `loop`, and every `for` bounded by literals,
+  UPPERCASE constants or the box's sizes, or on a reviewed list with the reason.
+- Body face speeds are capped at 30 m/s before they reach the GPU, the stamp clamped to the box.
+- The viewer's guard pauses and says why: two frames in a row over 0.5 s, a body past 30 m/s, matter past 30 m/s for
+  half a second or past 200 m/s at once. A single fast reading is not a runaway: water squeezed from under a
+  landing plank leaves at 60 to 70 m/s for a few ticks, and the first guard (one reading over 30) paused on it.
+- `tools/body-probe.mjs` drives the viewer on Metal (`channel: 'chromium'` and `--use-angle=metal`; the old
+  headless mode has only SwiftShader, and the viewer then quietly runs the CPU path) and records every frame.
+
 ## Still to do
 
-- A test that scans the shaders and fails on a loop that isn't on a reviewed list.
-- A watchdog in the viewer: pause and say so when a frame's GPU work runs past about 200 ms.
 - Clean handling of device loss.

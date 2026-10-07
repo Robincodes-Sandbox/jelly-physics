@@ -237,6 +237,31 @@ impl Bodies {
         self.forced.push(b.handle);
     }
 
+    /// A force through the centre of mass and a torque about it, for the coming step: the matter's push summed over
+    /// a body's faces (ADR 0041).
+    pub fn add_wrench(&mut self, id: u32, force_n: [f32; 2], torque_n_m: f32) {
+        let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return };
+        let Some(rb) = self.world.bodies.get_mut(b.handle) else { return };
+        rb.add_force(Vector::new(force_n[0], force_n[1]), true);
+        rb.add_torque(torque_n_m, true);
+        self.forced.push(b.handle);
+    }
+
+    /// Liquid carried along with a body, kg, from the GPU path's coupling (ADR 0041): it moves with the body, so it
+    /// adds to the mass and inertia every force acts on, but not to the weight. Zero takes it away.
+    pub fn set_added_mass(&mut self, id: u32, added_kg: f32) {
+        let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return };
+        let Some(rb) = self.world.bodies.get_mut(b.handle) else { return };
+        let m = b.mass.mass_kg as f32;
+        let k = 1.0 + added_kg.max(0.0) / m;
+        if (rb.gravity_scale() - 1.0 / k).abs() <= 1e-3 * rb.gravity_scale() {
+            return;
+        }
+        let com = Vector::new(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
+        rb.set_additional_mass_properties(MassProperties::new(com, m * k, b.mass.inertia_kg_m2 as f32 * k), false);
+        rb.set_gravity_scale(1.0 / k, false);
+    }
+
     /// The anchored world pixels as fixed rectangles, one compound per material and chunk, rebuilt for a chunk when
     /// its pixels change. Cost follows the edit, not the world, and only bodies resting on the changed chunk wake.
     fn sync_ground(&mut self, world: &World, table: &Table, s: f32) {

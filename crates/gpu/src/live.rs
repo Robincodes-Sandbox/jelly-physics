@@ -3,6 +3,7 @@
 //! the fastest speed, which sizes the substeps, comes back a frame or two late through a mapped buffer. A lost
 //! device or a validation error is recorded rather than raised, for the caller to fall back on (ADR 0032).
 
+mod bodies;
 mod edit;
 mod look;
 mod picture;
@@ -10,6 +11,7 @@ mod pour;
 mod readback;
 mod tick;
 
+pub use bodies::{BodyForces, BodyStamp};
 pub use look::Look;
 
 use crate::kernels::Op;
@@ -125,6 +127,8 @@ pub struct Live {
     placed: Vec<Part>,
     /// Particles spawned so far, which draws each one's colour seed.
     spawned: u64,
+    /// The bodies stamped into the terrain and the picture, and their forces on the way back (ADR 0041).
+    stamps: bodies::Stamps,
 }
 
 impl Live {
@@ -267,6 +271,7 @@ impl Live {
             erase: None,
             placed: Vec::new(),
             spawned: 0,
+            stamps: bodies::Stamps::new(),
         };
         live.resize(width, height);
         Ok(live)

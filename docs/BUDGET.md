@@ -71,3 +71,4 @@ substep count multiplies every substep line. The pours do not yet include bodies
 | date | commit | change |
 |---|---|---|
 | 2026-10-07 | first budget | allocations set at the measured worst plus about 10 %; reserve 1.2 ms |
+| 2026-10-07 | bodies (ADR 0041) | `bodies` 0.3 ms from the reserve, now 0.9: three light kernels a substep, dispatched only while a body exists, so the reference pours are unchanged; estimated from the kernels' sizes until `jp budget` has a pour with a body |

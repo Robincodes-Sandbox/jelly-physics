@@ -41,6 +41,23 @@ export class Stroke {
     }
   }
 
+  // The stroke as one shape: its corner in world pixels, size, and mask rows from the bottom, cut to what was drawn;
+  // then it is empty. Null if nothing was.
+  take() {
+    let [ax, ay, bx, by] = [this.w, this.h, 0, 0];
+    for (let y = 0; y < this.h && this.any; y++) {
+      for (let x = 0; x < this.w; x++) {
+        if (this.mask[y * this.w + x]) { ax = Math.min(ax, x); bx = Math.max(bx, x + 1); ay = Math.min(ay, y); by = Math.max(by, y + 1); }
+      }
+    }
+    if (bx <= ax) return null;
+    const w = bx - ax, h = by - ay, mask = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) mask.set(this.mask.subarray((ay + y) * this.w + ax, (ay + y) * this.w + bx), y * w);
+    this.mask.fill(0);
+    this.any = false;
+    return { x0: this.x0 + ax, y0: this.y0 + ay, w, h, mask };
+  }
+
   // The stroke as runs along each row, world pixels, ends exclusive; then it is empty.
   commit(f) {
     for (let y = 0; y < this.h && this.any; y++) {

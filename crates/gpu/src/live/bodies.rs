@@ -1,0 +1,272 @@
+//! Bodies in the live view (ADR 0041): each tick the caller hands over every body's pixels and pose from its rigid
+//! step; they are stamped into the terrain and the picture where they moved, and the matter's push on each comes
+//! back a tick or two later through a mapped buffer, as the fastest speed does.
+
+use super::look::{body_word, terrain_at, terrain_word};
+use super::Live;
+use crate::bodies::{BodyRow, FORCE_UNIT, FORCE_WORDS, MAX_BODIES};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+/// One body as the caller's rigid step leaves it: its pixels in its own frame, `w` by `h` rows from the bottom with
+/// a colour where there is matter, and where that frame is.
+#[derive(Clone, Copy, Debug)]
+pub struct BodyStamp<'a> {
+    pub id: u32,
+    pub w: usize,
+    pub h: usize,
+    pub colours: &'a [Option<[u8; 3]>],
+    /// The frame's origin, the bottom-left corner of pixel (0, 0), metres; its rotation as cosine and sine.
+    pub origin_m: [f32; 2],
+    pub cos: f32,
+    pub sin: f32,
+    /// The centre of mass in the world, metres, its velocity, m/s, and the spin, rad/s anticlockwise.
+    pub com_m: [f32; 2],
+    pub v_m_s: [f32; 2],
+    pub spin_rad_s: f32,
+}
+
+/// What one slot was stamped with last.
+#[derive(Clone, Debug, Default)]
+struct Stamped {
+    id: u32,
+    pose: [f32; 4],
+    /// Box pixels it holds, look pixels it coloured, and the world pixel rectangle x0, y0, x1, y1 they lie in.
+    pixels: Vec<usize>,
+    looked: Vec<usize>,
+    rect: [i32; 4],
+}
+
+/// Copies of the force sums on their way back, one a tick: the browser's land up to three ticks late.
+const RING: usize = 4;
+
+/// One copy of a tick's force sums: the buffer, whether it is mapped and has landed, and the ids by slot, the
+/// substeps and the frame of the tick it was made after.
+struct Copy {
+    buf: wgpu::Buffer,
+    ready: Arc<AtomicBool>,
+    busy: bool,
+    ids: Vec<u32>,
+    substeps: u32,
+    frame: u64,
+}
+
+/// One tick's push on each body, a mean over its substeps: id, force x and y, N, torque about the centre of mass,
+/// N m, and faces wet; with the frame of that tick.
+pub type BodyForces = (u64, Vec<(u32, [f32; 4])>);
+
+pub(super) struct Stamps {
+    slots: Vec<Stamped>,
+    /// Over the look, rows from the bottom: a body's colour where one stands.
+    colours: Vec<Option<[u8; 3]>>,
+    ring: Vec<Copy>,
+}
+
+impl Stamps {
+    pub(super) fn new() -> Stamps {
+        Stamps { slots: Vec::new(), colours: Vec::new(), ring: Vec::new() }
+    }
+
+    /// Forgets what was stamped, so the next `set_bodies` draws every body again: for a picture rebuilt from its
+    /// terrain alone.
+    pub(super) fn forget(&mut self) {
+        for s in &mut self.slots {
+            s.pose = [f32::NAN; 4];
+        }
+    }
+}
+
+impl Live {
+    /// The bodies from now on, in slots in the order given, at most `MAX_BODIES`; none stops the bodies' kernels.
+    /// Only a body that moved, or changed slot, is stamped again.
+    pub fn set_bodies(&mut self, bodies: &[BodyStamp]) {
+        let bodies = &bodies[..bodies.len().min(MAX_BODIES)];
+        let rows: Vec<BodyRow> = bodies
+            .iter()
+            .map(|b| {
+                let (v, spin) = bounded(b.v_m_s, b.spin_rad_s, b.w.max(b.h) as f32 * self.matter.p.s);
+                BodyRow { com: b.com_m, v, spin, pad: [0.0; 3] }
+            })
+            .collect();
+        let m = &mut self.matter;
+        m.has_bodies = !bodies.is_empty();
+        if !rows.is_empty() {
+            m.gpu.queue.write_buffer(&m.bodies.table, 0, bytemuck::cast_slice(&rows));
+        }
+        let st = &mut self.stamps;
+        let moved: Vec<bool> = (0..bodies.len().max(st.slots.len()))
+            .map(|k| match (bodies.get(k), st.slots.get(k)) {
+                (Some(b), Some(s)) => s.id != b.id || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin],
+                _ => true,
+            })
+            .collect();
+        if !moved.contains(&true) {
+            return;
+        }
+        let lk = &self.look;
+        st.colours.resize(lk.w * lk.h, None);
+        let g = &mut m.ground;
+        let mut dirty: Vec<[i32; 4]> = Vec::new();
+        // Every moved slot's old pixels first, so a body that moved into another's old place keeps its new ones.
+        for (k, s) in st.slots.iter_mut().enumerate() {
+            if !moved[k] {
+                continue;
+            }
+            for &i in &s.pixels {
+                g.body[i] = 0;
+            }
+            for &c in &s.looked {
+                st.colours[c] = None;
+            }
+            dirty.push(s.rect);
+            s.pixels.clear();
+            s.looked.clear();
+        }
+        st.slots.resize(bodies.len(), Stamped::default());
+        let s_m = m.p.s;
+        let (ox, oy) = m.origin_px;
+        let (pw, ph) = (g.w as i32, g.rows() as i32);
+        for (k, b) in bodies.iter().enumerate() {
+            if !moved[k] {
+                continue;
+            }
+            let slot = &mut st.slots[k];
+            (slot.id, slot.pose) = (b.id, [b.origin_m[0], b.origin_m[1], b.cos, b.sin]);
+            // Cut to the box and the look: a body thrown far away would otherwise walk billions of pixels here.
+            let r = bounds(b, s_m);
+            let (lo_x, lo_y) = (ox.min(lk.x0), oy.min(lk.y0));
+            let (hi_x, hi_y) = ((ox + pw).max(lk.x0 + lk.w as i32), (oy + ph).max(lk.y0 + lk.h as i32));
+            let rect = [r[0].clamp(lo_x, hi_x), r[1].clamp(lo_y, hi_y), r[2].clamp(lo_x, hi_x), r[3].clamp(lo_y, hi_y)];
+            slot.rect = rect;
+            dirty.push(rect);
+            for y in rect[1]..rect[3] {
+                for x in rect[0]..rect[2] {
+                    let (dx, dy) = ((x as f32 + 0.5) * s_m - b.origin_m[0], (y as f32 + 0.5) * s_m - b.origin_m[1]);
+                    let (u, v) = ((dx * b.cos + dy * b.sin) / s_m, (-dx * b.sin + dy * b.cos) / s_m);
+                    if u < 0.0 || v < 0.0 || u >= b.w as f32 || v >= b.h as f32 {
+                        continue;
+                    }
+                    let Some(colour) = b.colours.get(v as usize * b.w + u as usize).copied().flatten() else { continue };
+                    let (bx, by) = (x - ox, y - oy);
+                    if bx >= 0 && by >= 0 && bx < pw && by < ph && g.px[(by * pw + bx) as usize] == 0 {
+                        let i = (by * pw + bx) as usize;
+                        g.body[i] = k as u32 + 2;
+                        slot.pixels.push(i);
+                    }
+                    if let Some(c) = look_index(lk, x, y) {
+                        st.colours[c] = Some(colour);
+                        slot.looked.push(c);
+                    }
+                }
+            }
+        }
+        st.slots.truncate(bodies.len());
+        let base = terrain_at(lk);
+        for r in dirty {
+            // Rounded out to whole cells: a cell's word reads all four of its pixels.
+            let (c0, r0) = (((r[0] - ox).max(0) / 2 * 2) as usize, ((r[1] - oy).max(0) / 2 * 2) as usize);
+            let (c1, r1) = ((r[2] - ox + 1).max(0) as usize, (r[3] - oy + 1).max(0) as usize);
+            g.upload(&m.gpu.queue, r0, r1, c0, c1);
+            let (lx0, lx1) = ((r[0] - lk.x0).max(0) as usize, ((r[2] - lk.x0).max(0) as usize).min(lk.w));
+            for y in r[1]..r[3] {
+                let ly = y - lk.y0;
+                if ly < 0 || ly as usize >= lk.h || lx0 >= lx1 {
+                    continue;
+                }
+                let row = ly as usize * lk.w;
+                let words: Vec<u32> = (lx0..lx1)
+                    .map(|x| lk.terrain[row + x].map_or_else(|| body_word(st.colours[row + x]), |c| terrain_word(Some(c))))
+                    .collect();
+                m.gpu.queue.write_buffer(&self.colours, 4 * (base + row + lx0) as u64, bytemuck::cast_slice(&words));
+            }
+        }
+    }
+
+    /// The matter's push on each body for every tick whose copy has landed since the last call, oldest first; each
+    /// tick is given once. Natively after `wait`, the tick just run; in the browser up to three ticks late, and a
+    /// tick whose copy found the ring full is lost.
+    pub fn body_forces(&mut self) -> Vec<BodyForces> {
+        let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
+        let mut out = Vec::new();
+        for c in &mut self.stamps.ring {
+            if !c.busy || !c.ready.swap(false, Ordering::Acquire) {
+                continue;
+            }
+            if let Ok(range) = c.buf.slice(..).get_mapped_range() {
+                let words: &[i32] = bytemuck::cast_slice(&range);
+                let (k, wet) = (1.0 / (FORCE_UNIT * c.substeps.max(1) as f32), 1.0 / c.substeps.max(1) as f32);
+                let forces = c.ids.iter().enumerate().map(|(i, &id)| {
+                    let w = &words[FORCE_WORDS * i..FORCE_WORDS * (i + 1)];
+                    (id, [w[0] as f32 * k, w[1] as f32 * k, w[2] as f32 * k, w[3] as f32 * wet])
+                });
+                out.push((c.frame, forces.collect()));
+            }
+            c.buf.unmap();
+            c.busy = false;
+        }
+        out.sort_by_key(|f| f.0);
+        out
+    }
+
+    /// Ticks run since the view was made; the coming tick is this plus one.
+    pub fn frames(&self) -> u64 {
+        self.frame
+    }
+
+    /// After a tick of `substeps`: copies the force sums back into a free buffer of the ring.
+    pub(super) fn copy_forces(&mut self, substeps: u32) {
+        let st = &mut self.stamps;
+        let g = &self.matter.gpu;
+        if st.slots.is_empty() || substeps == 0 {
+            return;
+        }
+        if st.ring.len() < RING && st.ring.iter().all(|c| c.busy) {
+            let buf = g.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("body forces readback"),
+                size: (4 * FORCE_WORDS * MAX_BODIES) as u64,
+                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            st.ring.push(Copy { buf, ready: Arc::new(AtomicBool::new(false)), busy: false, ids: Vec::new(), substeps: 0, frame: 0 });
+        }
+        let Some(c) = st.ring.iter_mut().find(|c| !c.busy) else { return };
+        let bytes = (4 * FORCE_WORDS * st.slots.len()) as u64;
+        let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("body forces") });
+        enc.copy_buffer_to_buffer(&self.matter.bodies.forces, 0, &c.buf, 0, bytes);
+        g.queue.submit([enc.finish()]);
+        let ready = c.ready.clone();
+        c.buf.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+        (c.ids, c.substeps, c.frame, c.busy) = (st.slots.iter().map(|s| s.id).collect(), substeps, self.frame, true);
+    }
+}
+
+/// Fastest a body's faces are handed to the GPU, m/s: a fall of 45 m, ten times the tallest box run. Past it the
+/// rigid step has blown up, and faces that fast would fling the liquid (docs/learnings/gpu-hangs.md).
+const MAX_FACE_SPEED_M_S: f32 = 30.0;
+
+/// A body's velocity and spin as its faces may carry them: finite, and no point of a body `size_m` across faster
+/// than `MAX_FACE_SPEED_M_S`.
+fn bounded(v: [f32; 2], spin: f32, size_m: f32) -> ([f32; 2], f32) {
+    let v = if v.iter().all(|x| x.is_finite()) { v } else { [0.0; 2] };
+    let spin = if spin.is_finite() { spin } else { 0.0 };
+    let speed = v[0].hypot(v[1]);
+    let k = if speed > MAX_FACE_SPEED_M_S { MAX_FACE_SPEED_M_S / speed } else { 1.0 };
+    let most_spin = MAX_FACE_SPEED_M_S / size_m.max(f32::MIN_POSITIVE);
+    ([v[0] * k, v[1] * k], spin.clamp(-most_spin, most_spin))
+}
+
+/// The world pixels a body's rotated frame can cover: x0, y0, x1, y1, ends exclusive.
+fn bounds(b: &BodyStamp, s: f32) -> [i32; 4] {
+    let (w, h) = (b.w as f32 * s, b.h as f32 * s);
+    let corners = [(0.0, 0.0), (w, 0.0), (0.0, h), (w, h)].map(|(u, v)| (b.origin_m[0] + u * b.cos - v * b.sin, b.origin_m[1] + u * b.sin + v * b.cos));
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for (x, y) in corners {
+        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+    }
+    [(x0 / s).floor() as i32, (y0 / s).floor() as i32, (x1 / s).ceil() as i32 + 1, (y1 / s).ceil() as i32 + 1]
+}
+
+fn look_index(lk: &super::Look, x: i32, y: i32) -> Option<usize> {
+    let (lx, ly) = (x - lk.x0, y - lk.y0);
+    (lx >= 0 && ly >= 0 && (lx as usize) < lk.w && (ly as usize) < lk.h).then(|| ly as usize * lk.w + lx as usize)
+}

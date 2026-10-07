@@ -78,6 +78,7 @@ function palette(h, gpuPath) {
 
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
 async function start(bytes) {
+  gpuRun = 0; slow = 0; fastFor = 0;
   const run = ++starting;
   pane?.view?.free();
   pane = null;
@@ -184,7 +185,13 @@ async function start(bytes) {
       const [x0, y0, x1, y1] = box();
       jp.jp_body(h, material, x0, y0, x1, y1);
     }
-    if (stroke.any) {
+    // On the GPU path a solid drawn falls as one object, unless drawn in place as ground.
+    const object = view && !$('inplace').checked && jp.jp_material_family(h, material) === 0;
+    if (stroke.any && object) {
+      const s = stroke.take();
+      if (s) view.body(material, s.x0, s.y0, s.w, s.h, s.mask);
+      dirty = true;
+    } else if (stroke.any) {
       stroke.commit((x0, y0, x1, y1) => view ? view.paint(material, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
       dirty = true;
     }
@@ -200,10 +207,10 @@ async function start(bytes) {
   if (!view) draw();
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
-globalThis.jpDebug = { lose: () => pane?.view?.lose() };
+globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view };
 const HINT = {
   drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. right- or shift-drag: erase', gpu: 'drag: pour. right- or shift-drag: erase. alt-drag: push' },
-  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. right- or shift-drag: erase', gpu: 'drag: draw; on release it acts as its material, solids as ground for now. right- or shift-drag: erase. alt-drag: push' },
+  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. right- or shift-drag: erase', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. right- or shift-drag: erase. alt-drag: push' },
 };
 
 // The mode's buttons, palette, shape row and hint.
@@ -212,6 +219,7 @@ function setMode(m) {
   $('m-drop').classList.toggle('on', m === 'drop');
   $('m-draw').classList.toggle('on', m === 'draw');
   $('shapes').hidden = m !== 'draw';
+  $('inplace-row').hidden = m !== 'draw' || !pane?.view;
   if (pane) palette(pane.h, !!pane.view);
   $('hint').textContent = HINT[m][pane?.view ? 'gpu' : 'cpu'];
   dirty = true;
@@ -232,6 +240,7 @@ addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input') || e.metaKey || e.ctrlKey) return;
   if (e.key === 'q') setMode('drop');
   if (e.key === 'w') setMode('draw');
+  if (e.key === 'e') $('inplace').checked = !$('inplace').checked;
 });
 
 // The overlay, when something on it changed.
@@ -294,7 +303,8 @@ let fps = 0, frames = 0, fpsFrom = 0, tps = 0, ticked = 0;
 let stepMs = 0, drawMs = 0, frameMs = 16.7;
 
 function frame(now) {
-  const real = Math.min((now - last) / 1000, 0.1);
+  const gap = (now - last) / 1000;
+  const real = Math.min(gap, 0.1);
   frameMs = 0.9 * frameMs + 0.1 * (now - last);
   last = now;
   frames++;
@@ -305,7 +315,7 @@ function frame(now) {
   }
   phone.show(fps, tps);
   if (pane?.view) {
-    gpuFrame(real);
+    gpuFrame(real, gap);
   } else if (!paused && pane) {
     owed += real;
     const t0 = performance.now();
@@ -345,7 +355,16 @@ function frame(now) {
 // so the pointer stays live while simulated time slows, and the status line says so. A failure goes to the CPU path.
 const BEHIND_RATE = 0.8, BEHIND_S = 3;
 let behindFor = 0;
-function gpuFrame(real) {
+// The guard (docs/learnings/gpu-hangs.md): a GPU stuck on one frame can freeze the whole machine, so the run pauses
+// and says why, before the next frame asks for more, on two frames in a row over STALL_S apart while the tab is in
+// view; a body past RUNAWAY_M_S (a fall of 45 m, far beyond any box); or matter past it for FAST_S, or at once past
+// BLOWUP_M_S, where the substeps reach their cap (cfl 4 cells x 64 substeps x 60 ticks at 1.5 cm, 230 m/s). Water
+// squeezed out from under a landing plank leaves at several times the plank's speed for a few ticks: a splash.
+const STALL_S = 0.5, RUNAWAY_M_S = 30, FAST_S = 0.5, BLOWUP_M_S = 200;
+// Frames since the GPU run started (the first few include the build), slow frames in a row, seconds matter was fast.
+let guarded = '', hidden = false, gpuRun = 0, slow = 0, fastFor = 0;
+document.addEventListener('visibilitychange', () => { hidden = true; });
+function gpuFrame(real, gap) {
   const p = pane;
   let ticks = 0;
   if (!paused) {
@@ -372,13 +391,28 @@ function gpuFrame(real) {
     start();
     return;
   }
+  const [matter, body] = [p.view.vmax(), p.view.body_speed()];
+  const vmax = Math.max(matter, body);
+  gpuRun++;
+  slow = gap > STALL_S && !hidden && gpuRun > 3 ? slow + 1 : 0;
+  fastFor = matter > RUNAWAY_M_S ? fastFor + real : 0;
+  const stalled = slow >= 2;
+  const runaway = !(body <= RUNAWAY_M_S) || !(matter <= BLOWUP_M_S) || fastFor > FAST_S;
+  if (!paused && (stalled || runaway)) {
+    guarded = stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`;
+    paused = true;
+    $('pause').textContent = 'resume';
+  }
+  if (!paused) guarded = '';
+  hidden = false;
   simSpent += ticks * TICK_S; realSpent += real;
   const rate = realSpent > 0 ? simSpent / realSpent : 1;
   if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   behindFor = paused || rate >= BEHIND_RATE ? 0 : behindFor + real;
   const behind = behindFor >= BEHIND_S ? '  behind real time, one tick a frame' : '';
   p.t = p.view.seconds();
-  $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${p.view.vmax().toFixed(2)} m/s`;
+  const guard = guarded ? `  ${guarded}` : '';
+  $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}${guard}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${vmax.toFixed(2)} m/s`;
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
   p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
 }

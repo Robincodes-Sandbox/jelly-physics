@@ -1,6 +1,7 @@
 # 0036 Structures on the GPU: bodies that feel the matter and each other
 
-Status: proposed, 2026-10-07. A plan; nothing is built. Builds on ADR 0017 (bodies as pixel masks), ADR 0029 (bodies in
+Status: proposed, 2026-10-07. Section 1 and section 3 are built in a first form by ADR 0041, with the rigid step on
+the CPU (rapier) rather than the GPU; the rest is a plan. Builds on ADR 0017 (bodies as pixel masks), ADR 0029 (bodies in
 matter, proposed and never built on the CPU), ADR 0032 (the GPU solver) and ADR 0035 (GPU first).
 
 ## Context

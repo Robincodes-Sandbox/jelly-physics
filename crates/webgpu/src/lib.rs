@@ -28,6 +28,8 @@ pub struct GpuView {
     mirror: Option<View>,
     picture: Vec<u8>,
     picture_tick: u64,
+    /// Drawn bodies (ADR 0041): their rigid step on `sim`, stamped into the GPU's terrain each tick.
+    bodies: jp_harness::bodies::Coupling,
 }
 
 #[wasm_bindgen]
@@ -44,7 +46,7 @@ impl GpuView {
         let start = commands_at(&sc, 0);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         if !sim.bodies.is_empty() {
-            return Err(JsError::new("bodies run on the CPU solver"));
+            return Err(JsError::new("a scene's own bodies run on the CPU solver"));
         }
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
@@ -81,6 +83,7 @@ impl GpuView {
         let rows = pour.then_some(Rows { x, y, width, rows_per_s });
         let input = Input { rows, material, ..Input::default() };
         for _ in 0..ticks {
+            self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
             self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
             self.ticks += 1;
         }
@@ -143,6 +146,7 @@ impl GpuView {
     pub fn frame(&mut self, ticks: u32, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material };
         for _ in 0..ticks {
+            self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
             self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
             self.ticks += 1;
         }
@@ -152,7 +156,7 @@ impl GpuView {
     fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> GpuView {
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0 }
+        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0, bodies: Default::default() }
     }
 
     /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed
@@ -167,6 +171,13 @@ impl GpuView {
             Some(Family::Liquid | Family::Granular) => self.live.place(x0, y0, x1, y1, material),
             _ => {}
         }
+    }
+
+    /// A solid `material` drawn as one object that falls and floats: the `w` by `h` world pixels from (x0, y0), y
+    /// up, rows from the bottom, where `mask` is non-zero. False for anything but a solid, or nothing drawn.
+    pub fn body(&mut self, material: u16, x0: i32, y0: i32, w: i32, h: i32, mask: &[u8]) -> bool {
+        let inside: Vec<bool> = mask.iter().map(|&b| b != 0).collect();
+        self.sim.add_shape(MaterialId(material), x0, y0, w, h, &inside).is_some()
     }
 
     /// Takes out ground and matter over world pixels x0..x1, y0..y1, as the CPU's `Erase`.
@@ -186,6 +197,7 @@ impl GpuView {
     }
 
     pub fn reset(&mut self) {
+        self.sim.bodies.remove_in(f32::MIN, f32::MIN, f32::MAX, f32::MAX);
         self.live.reset();
         self.reset_at = self.ticks;
     }
@@ -205,6 +217,30 @@ impl GpuView {
 
     pub fn vmax(&self) -> f32 {
         self.live.vmax
+    }
+
+    /// The fastest body, m/s; a point on its rim counts its spin. For the viewer's runaway guard.
+    pub fn body_speed(&self) -> f32 {
+        let s = self.sim.settings.pixel_size_m;
+        let mut most = 0.0f32;
+        for (b, p) in self.sim.bodies.iter() {
+            most = most.max(p.vx_m_s.hypot(p.vy_m_s) + p.spin_rad_s.abs() * b.mask.w.max(b.mask.h) as f32 * s);
+        }
+        most
+    }
+
+    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s), then a line per push the last
+    /// tick applied (frame, id, the push as measured: x, y, torque, wet faces; the reaction added back: x, y, torque).
+    pub fn body_trace(&self) -> String {
+        let s = self.sim.settings.pixel_size_m;
+        let mut out = String::new();
+        for (b, p) in self.sim.bodies.iter() {
+            out += &format!("body {} {:.1} {:.1} {:.2} {:.2} {:.2}\n", b.id, p.x_m / s, p.y_m / s, p.vx_m_s, p.vy_m_s, p.spin_rad_s);
+        }
+        for (frame, id, f, back) in &self.bodies.applied {
+            out += &format!("push {frame} {id} {:.1} {:.1} {:.2} {:.0} {:.1} {:.1} {:.2}\n", f[0], f[1], f[2], f[3], back[0], back[1], back[2]);
+        }
+        out
     }
 
     pub fn adapter(&self) -> String {

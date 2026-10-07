@@ -36,13 +36,14 @@ fn commit() {
     atomicMin(&live.np, live.cap);
 }
 
-// Inside ground drawn over it since: the particle is taken out, as the CPU's erase takes matter out.
+// Inside ground drawn over it since: the particle is taken out, as the CPU's erase takes matter out. A body's pixels
+// (slot + 2, ADR 0041) push their particles out instead.
 fn in_ground(p: vec2<f32>) -> bool {
     let px = i32(floor((p.x - P.ox) / P.s));
     let py = i32(floor((p.y - P.oy) / P.s));
     let w = 2 * i32(P.nx);
     if (px < 0 || py < 0 || px >= w || py >= 2 * i32(P.ny)) { return false; }
-    return solid_px[u32(py * w + px)] != 0u;
+    return solid_px[u32(py * w + px)] == 1u;
 }
 
 fn erased(p: vec2<f32>) -> bool {

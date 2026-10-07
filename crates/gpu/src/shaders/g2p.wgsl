@@ -12,6 +12,9 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(7) var<storage, read_write> old: array<f32>;
 // The cell's density where it mixes liquids, else 0 (mix.wgsl).
 @group(0) @binding(8) var<storage, read_write> slipc: array<f32>;
+// Cells a particle may move in one substep before it counts as a blow-up: four times the most the sizing allows
+// (settings `cfl`, 4).
+const WALK: f32 = 16.0;
 
 // x: value, y and z: the affine sums (unscaled).
 fn gather(field: ptr<function, array<f32, 9>>, fx: f32, fy: f32) -> vec3<f32> {
@@ -97,7 +100,14 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     let cap = 0.25 * P.h / P.dt;
     let c2 = cx * cx + cy * cy;
     let kc = select(1.0, cap / sqrt(c2), c2 > cap * cap);
-    let dx = P.dt * (p.v + kc * vec2<f32>(cx, cy));
+    var dx = P.dt * (p.v + kc * vec2<f32>(cx, cy));
+    // The substeps keep a move under `cfl` cells; one past WALK cells is a blow-up, and walking it a half pixel at a time
+    // would hold the GPU for seconds (the whole machine, on macOS). Cut short, and stopped there.
+    let far = max(abs(dx.x), abs(dx.y));
+    if (!(far <= WALK * P.h)) {
+        dx = select(vec2<f32>(0.0), dx * (WALK * P.h / far), far > 0.0);
+        p.v = vec2<f32>(0.0);
+    }
     let steps = u32(2.0 * max(abs(dx.x), abs(dx.y)) / P.s) + 1u;
     let st = dx / f32(steps);
     for (var n = 0u; n < steps; n++) {

@@ -96,6 +96,31 @@ impl ActivePour {
     }
 }
 
+/// A new body's pixel colours, by its id and the pixel.
+fn body_seed(sim: &Sim) -> impl Fn(i32, i32) -> u8 {
+    let (tick, seed) = (sim.tick, sim.seed);
+    let id = u64::from(sim.bodies.next_id()) << 40;
+    move |x, y| random_u64(seed, tick, id | ((x as u32 as u64) << 20) | y as u32 as u64, PURPOSE_COLOUR) as u8
+}
+
+impl Sim {
+    /// A drawn shape of a solid as one free body at rest: `w` by `h` world pixels from (x0, y0), y up, rows from the
+    /// bottom, matter where `inside` is set. Its id, or none for a material that is not solid or an empty shape.
+    pub fn add_shape(&mut self, material: MaterialId, x0: i32, y0: i32, w: i32, h: i32, inside: &[bool]) -> Option<u32> {
+        if self.table.family(material) != Some(Family::Solid) || w <= 0 || h <= 0 || inside.len() < (w * h) as usize {
+            return None;
+        }
+        let mut mask = Mask::filled(w, h, material, body_seed(self));
+        for (m, &on) in mask.material.iter_mut().zip(inside) {
+            if !on {
+                *m = 0;
+            }
+        }
+        let s = self.settings.pixel_size_m;
+        self.bodies.add(&self.table, &self.settings, mask, x0 as f32 * s, y0 as f32 * s, Launch::default())
+    }
+}
+
 fn spawn(sim: &mut Sim, material: MaterialId, x_m: f32, y_m: f32, vy_m_s: f32) {
     let s = sim.settings.pixel_size_m;
     let Some(m) = sim.table.get(material) else { return };
@@ -137,11 +162,7 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
             if sim.table.family(material) != Some(Family::Solid) {
                 return None;
             }
-            let (tick, seed) = (sim.tick, sim.seed);
-            let id = u64::from(sim.bodies.next_id()) << 40;
-            let mask = Mask::filled(rect.x1 - rect.x0, rect.y1 - rect.y0, material, |x, y| {
-                random_u64(seed, tick, id | ((x as u32 as u64) << 20) | y as u32 as u64, PURPOSE_COLOUR) as u8
-            });
+            let mask = Mask::filled(rect.x1 - rect.x0, rect.y1 - rect.y0, material, body_seed(sim));
             sim.bodies.add(&sim.table, &sim.settings, mask, rect.x0 as f32 * s, rect.y0 as f32 * s, launch);
         }
         Command::Push { x_m, y_m, fx_n, fy_n, duration_ticks } => {

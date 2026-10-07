@@ -94,8 +94,9 @@ fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // Each column from the top: depth counts liquid pixels from the surface and restarts at a gap, and the material is
-// the last splat's, carried down to pixels no particle reached; nothing is drawn above the column's first. The
-// terrain goes over the top.
+// the last splat's, carried down to pixels no particle reached; nothing is drawn above the column's first. A body's
+// pixel (alpha 0xfe, look.rs) counts as depth, so water under a floating body shades as deep as it lies; fixed ground
+// restarts it, as the CPU renderer does. The terrain goes over the top.
 @compute @workgroup_size(256)
 fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = idx(id);
@@ -106,17 +107,19 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var y = i32(ctl.vh) - 1; y >= 0; y--) {
         let c = u32(y) * ctl.vw + x;
         var col = bg;
-        if ((atomicLoad(&flags[c]) & LIQUID) == 0u) {
+        let t = terrain(c);
+        if ((t >> 24u) == 0xfeu) {
+            depth += 1u;
+        } else if ((atomicLoad(&flags[c]) & LIQUID) == 0u) {
             depth = 0u;
         } else {
-            let t = atomicLoad(&tag[c]);
-            if (t != 0u) { mat = t & 31u; }
+            let k = atomicLoad(&tag[c]);
+            if (k != 0u) { mat = k & 31u; }
             if (mat != 0u) {
                 col = look[1u + ctl.nmat + slot(mat) * ctl.nramp + min(depth, ctl.nramp - 1u)];
                 depth += 1u;
             }
         }
-        let t = terrain(c);
         img[c] = select(col, t, t != 0u);
     }
 }
