@@ -99,9 +99,9 @@ async function start(bytes) {
     canvas.style.width = `${w}px`; canvas.style.height = `${ht}px`;
     try {
       ({ view, name: adapter } = await gpu.open(canvas, Number($('scene').value), SIZE));
-      gpuWhy = '';
+      if (run === starting) gpuWhy = '';
     } catch (e) {
-      gpuWhy = e.message.split('\n')[0];
+      if (run === starting) gpuWhy = e.message.split('\n')[0];
       // A canvas holds one kind of context for good; the CPU path draws on a fresh one.
       const fresh = document.createElement('canvas');
       fresh.width = w; fresh.height = ht;
@@ -160,7 +160,7 @@ async function start(bytes) {
   $('save').disabled = !!view;
   $('solid').hidden = !!view;
   $('hint').textContent = view ? HINT_GPU : HINT_CPU;
-  owed = 0; simSpent = 0; realSpent = 0;
+  owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   if (!view) draw();
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
@@ -259,13 +259,16 @@ function frame(now) {
 }
 
 // Up to two ticks a frame, each submitted on its own, then one picture. The GPU's time is not visible from here:
-// when it falls behind, frames come further apart and sim/real drops. A failure goes to the CPU path.
+// when it falls behind, frames come further apart and sim/real drops. Behind for BEHIND_S, the frame takes one tick,
+// so the pointer stays live while simulated time slows, and the status line says so. A failure goes to the CPU path.
+const BEHIND_RATE = 0.8, BEHIND_S = 3;
+let behindFor = 0;
 function gpuFrame(real) {
   const p = pane;
   let ticks = 0;
   if (!paused) {
     owed += real;
-    ticks = Math.min(2, Math.floor(owed / TICK_S));
+    ticks = Math.min(behindFor >= BEHIND_S ? 1 : 2, Math.floor(owed / TICK_S));
     owed -= ticks * TICK_S;
     if (owed > TICK_S) owed = 0;
   }
@@ -292,8 +295,10 @@ function gpuFrame(real) {
   simSpent += ticks * TICK_S; realSpent += real;
   const rate = realSpent > 0 ? simSpent / realSpent : 1;
   if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
+  behindFor = paused || rate >= BEHIND_RATE ? 0 : behindFor + real;
+  const behind = behindFor >= BEHIND_S ? '  behind real time, one tick a frame' : '';
   p.t = p.view.seconds();
-  $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${p.view.vmax().toFixed(2)} m/s`;
+  $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${p.view.vmax().toFixed(2)} m/s`;
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
   p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
 }

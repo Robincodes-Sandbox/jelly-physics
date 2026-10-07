@@ -100,8 +100,7 @@ Right-drag erases, as on the CPU, and alt-drag pushes. `tests/gpu_ground.rs` che
 - nothing is left inside drawn rock or an erased square;
 - the picture differs from `jp_render::render` of the same world in 0 pixels.
 
-The new tools land on the CPU path first, since it already has every family, and on the GPU path as each family
-arrives.
+The new tools land on the GPU path only (ADR 0035), as each family arrives there.
 
 ## Consequences
 

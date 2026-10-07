@@ -19,9 +19,31 @@ async function glue() {
   return mod;
 }
 
+// What the solver needs of an adapter beyond WebGPU's guaranteed limits: the multigrid and conjugate-gradient
+// kernels bind 10 storage buffers in one stage, where 8 are guaranteed.
+const NEEDS = { maxStorageBuffersPerShaderStage: 10, maxComputeInvocationsPerWorkgroup: 256 };
+
+// The adapter the solver would get, judged before any wasm loads: its name, and why it will not do, if it will not.
+// A software adapter (SwiftShader, WARP) runs the kernels on the CPU, slower than the CPU path itself.
+export async function check() {
+  if (!('gpu' in navigator)) return { name: '', why: 'no WebGPU in this browser' };
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) return { name: '', why: 'no GPU adapter' };
+  const info = adapter.info ?? {};
+  const name = [info.vendor, info.architecture].filter(Boolean).join(' ') || info.description || 'unnamed adapter';
+  if (info.isFallbackAdapter || adapter.isFallbackAdapter) return { name, why: `${name} is a software adapter` };
+  for (const [k, need] of Object.entries(NEEDS)) {
+    const has = adapter.limits[k] ?? 0;
+    if (has < need) return { name, why: `${name} allows ${has} ${k}, the solver needs ${need}` };
+  }
+  return { name, why: '' };
+}
+
 // A view of the scene on a canvas that has no context yet, and the adapter's name, which wgpu leaves blank on the
 // web; throws with the reason the GPU path is not taken.
 export async function open(canvas, scene, size) {
+  const { name, why } = await check();
+  if (why) throw new Error(why);
   const m = await glue();
   let view;
   try {
@@ -29,8 +51,6 @@ export async function open(canvas, scene, size) {
   } catch (e) {
     throw new Error(e?.message ?? String(e));
   }
-  const info = (await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }))?.info;
-  const name = [info?.vendor, info?.architecture].filter(Boolean).join(' ') || 'unnamed adapter';
   return { view, name };
 }
 

@@ -76,6 +76,8 @@ The binding principles are the brief's part 3.5. In short:
   first.
 - **The defining scenes come first.** Overridden by Robin, 2026-10-05: breadth and scale before realism polish
   (ADR 0010). Realism bands stay and stay WRONG where they fail.
+- **GPU first** (Robin, 2026-10-07, ADR 0035): new features land on the GPU path only; the CPU path is frozen as
+  the fallback and the oracle, its tests kept green.
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
 - **Sleeping is exact,** with a parity test. **Determinism:** the CPU reference has no clock, platform maths or

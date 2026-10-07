@@ -161,6 +161,10 @@ held drop growing a pebble to a boulder; it waits on Robin (ROBIN-TODO 10). Its 
 grains, bodies. Step 1 is done: ground drawn and erased, and water placed, on the GPU path (`tests/gpu_ground.rs`).
 Next is liquids of several densities (ADR 0032 step 2).
 
+GPU first (ADR 0035, Robin 2026-10-07): new features land on the GPU path only. The CPU path is frozen as the
+fallback and the oracle. `gpu.js check()` refuses the GPU path on a missing or software adapter, or under 10 storage
+buffers a stage. When behind real time, the viewer takes one tick a frame and says so.
+
 In flight: `jp flow` (Robin, 2026-10-07: "a way of confirming that the actions and forces acting at any given point
 in the water ... look realistic"). The matter probe is committed (dd78798). `crates/harness/src/bin/jp/flow/` has the
 setups and the frame reader, not yet wired up. The checks, the page and ADR 0033 are still to write. The planned

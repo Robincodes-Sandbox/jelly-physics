@@ -61,3 +61,10 @@ boulder, up to a sensible limit, "interesting eventually seeing how that works w
 embed". Objects stay distinct from particles. A draw mode where things "stick in place, even e.g. ice, lava ... let it
 drip/flow, but not drop as particles". Probably no dropping metals. "how best to build this UI as a very expressive
 interface". He's still deciding ("I don't know"). The proposal is ADR 0034.
+
+## GPU first (2026-10-07)
+
+Robin asked whether the sand pour really ran on WebGPU. It ran on the CPU: the dropdown kept saying webgpu, and the
+status line gave the reason. "as we keep adding features to the GPU version, it's going to be harder to keep the CPU
+branch aligned ... we just focus purely on a GPU solution". He wants detection of systems that cannot run the toy, and
+the CPU fallback kept. He asked whether integrated graphics would cope. ADR 0035.
