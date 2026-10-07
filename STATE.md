@@ -8,9 +8,15 @@
 - Energy bands in `gpu_bodies.rs` (test-only, nothing at run time): never rising past 2 % of the fall, for a plank
   onto a puddle low and high, a block into a pool. `jp budget plank`: bodies 0.21 ms of 0.3.
 - Open, WRONG: heave underdamped (`wood_stops_bobbing`, 2.1 px against 2); wood on the floor under water stays down.
-- Next: the energy-never-rises band in `jp twin`'s wave setups; then material interactions (Robin, 2026-10-07:
-  "the list we discussed", `scratchpad.md`); the floor seep; Robin's wood-on-wood crash if it recurs (did not
-  reproduce headless before or after).
+- `jp twin` judges total energy never rising past the start (3c5f839): still, slosh, drop, dam pass on both paths.
+- Next, material interactions (Robin, 2026-10-07: "let's move ahead with ... material interactions, that list we
+  discussed"). The list is ADR 0030 and its 2026-10-07 amendment. Start with stage 0, the material contract ADR:
+  family, SI properties with sources, state (enthalpy, moisture, damage), a transition table, so a new material is a row
+  in `data/materials.toml`. Then stage 1 (cohesion, wake on load, load against strength). These are GPU first
+  (ADR 0035). The amendment's "friction fix on the CPU before grains go to the GPU" is overtaken: grains are on the
+  GPU (ADR 0038) and the CPU is frozen, so the fix lands in the GPU friction and the ADR says so.
+- Also open: the floor seep; heave damping; Robin's wood-on-wood crash if it recurs (it did not reproduce headless,
+  before or after ADR 0042).
 
 ## Before: drawn solids as bodies on the GPU path, ADR 0041
 
