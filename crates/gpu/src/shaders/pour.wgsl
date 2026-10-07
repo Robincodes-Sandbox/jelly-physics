@@ -2,7 +2,7 @@
 // the grid takes a slot, as every spawn does on the CPU. Matter leaves as it does on the CPU, below the world's bottom edge, and also past
 // the grid's, which the solver cannot hold: piled into the clamped edge cells it would be crushed. The particle
 // count lives here and is copied into Params.np.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 // np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
 // the holes they leave below the new count and the particles above it that fill them.
 struct Count {

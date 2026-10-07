@@ -75,22 +75,24 @@ export class GpuView {
     }
     /**
      * `ticks` ticks with the pointer at (x, y) in canvas pixels from the top left, pouring `width_px` world pixels
-     * wide or pushing, then one picture.
+     * wide of `material` or pushing, then one picture.
      * @param {number} ticks
      * @param {number} x
      * @param {number} y
      * @param {boolean} pour
      * @param {boolean} push
      * @param {number} width_px
+     * @param {number} material
      */
-    frame(ticks, x, y, pour, push, width_px) {
-        const ret = wasm.gpuview_frame(this.__wbg_ptr, ticks, x, y, pour, push, width_px);
+    frame(ticks, x, y, pour, push, width_px, material) {
+        const ret = wasm.gpuview_frame(this.__wbg_ptr, ticks, x, y, pour, push, width_px, material);
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
     }
     /**
-     * As `frame` with the CPU's pour, `width` world pixels from (x, y), y up, while `pour` is set; without a canvas,
+     * As `frame` with the CPU's pour of `material`, `width` world pixels from (x, y), y up, while `pour` is set;
+     * without a canvas,
      * a copy of the particles is asked for after the ticks.
      * @param {number} ticks
      * @param {number} x
@@ -98,9 +100,10 @@ export class GpuView {
      * @param {number} width
      * @param {number} rows_per_s
      * @param {boolean} pour
+     * @param {number} material
      */
-    frame_rows(ticks, x, y, width, rows_per_s, pour) {
-        const ret = wasm.gpuview_frame_rows(this.__wbg_ptr, ticks, x, y, width, rows_per_s, pour);
+    frame_rows(ticks, x, y, width, rows_per_s, pour, material) {
+        const ret = wasm.gpuview_frame_rows(this.__wbg_ptr, ticks, x, y, width, rows_per_s, pour, material);
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
         }
@@ -113,7 +116,7 @@ export class GpuView {
     }
     /**
      * `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed
-     * ground, loose matter is placed at rest. Only liquids of the solver's one kind are placed.
+     * ground, a liquid the solver takes is placed at rest.
      * @param {number} material
      * @param {number} x0
      * @param {number} y0

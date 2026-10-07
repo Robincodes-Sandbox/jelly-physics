@@ -23,20 +23,23 @@ fn classify(@builtin(global_invocation_id) id: vec3<u32>) {
     kind[c] = k;
 }
 
-// The scatter as face velocities, before any force: FLIP's old field is copied from this (as the CPU's is), so its
+// The scatter as face velocities, mass-weighted as jp-matter's, before any force: FLIP's old field is copied from this (as the CPU's is), so its
 // increment carries gravity and the solid boundary whole.
 @compute @workgroup_size(256)
 fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
     let f = idx(id);
     if (f >= nu() + nv()) { return; }
-    var w: i32; var m: i32;
+    let nf = nu() + nv();
+    var w: i32; var m: i32; var d: i32;
     if (f < nu()) {
-        w = acc[f]; m = acc[nu() + f];
+        w = acc[f]; m = acc[nu() + f]; d = acc[2u * nf + f];
     } else {
         let e = f - nu();
-        w = acc[2u * nu() + e]; m = acc[2u * nu() + nv() + e];
+        w = acc[2u * nu() + e]; m = acc[2u * nu() + nv() + e]; d = acc[2u * nf + nu() + e];
     }
-    vel[f] = select(0.0, f32(m) / f32(w), w > 0);
+    // Momentum over mass: the weight by volume plus the density excess (p2g.wgsl).
+    let wm = w + d;
+    vel[f] = select(0.0, f32(m) / f32(wm), w > 0 && wm > 0);
     valid[f] = select(0u, 1u, w > 0);
 }
 
@@ -64,7 +67,7 @@ fn forces(@builtin(global_invocation_id) id: vec3<u32>) {
     valid[f] = select(0u, 1u, ok);
 }
 
-// The pressure solves in potential form: u -= phi_r - phi_l. b1 removes divergence; b2 corrects `corr` of each
+// The pressure solves in potential form: u -= w (phi_r - phi_l), w the face weight (mix.wgsl). b1 removes divergence; b2 corrects `corr` of each
 // cell's overfill this substep, and of its underfill when no neighbour is air (ADR 0012), as a displacement that
 // moves particles and never enters their velocity.
 @compute @workgroup_size(256)

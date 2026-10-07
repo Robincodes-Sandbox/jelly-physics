@@ -159,7 +159,11 @@ finds 0 differing pixels on all seven starts. The foam shader is gone.
 Tools and the other ten materials (Robin, 2026-10-07): ADR 0034, proposed. The verbs are pour, place and drop, with a
 held drop growing a pebble to a boulder; it waits on Robin (ROBIN-TODO 10). Its GPU port order: ground, liquids,
 grains, bodies. Step 1 is done: ground drawn and erased, and water placed, on the GPU path (`tests/gpu_ground.rs`).
-Next is liquids of several densities (ADR 0032 step 2).
+Liquids of several densities on the GPU (ADR 0037, done 2026-10-07): brine and oil drop and draw on the GPU path.
+Particles carry material and density, the projection is weighted by `face_rho`'s rule (`mix.wgsl`), slip runs in
+mixed cells, and the picture draws each liquid in its own colours. `tests/gpu_liquids.rs`: an oil block rises and a
+brine block sinks within 0.8 px of the CPU each second. Water weighs exactly 1 everywhere, but its bits moved with
+the compile (`docs/learnings/gpu-bits.md`). Crude and lava wait for implicit viscosity, after warm start.
 
 GPU first (ADR 0035, Robin 2026-10-07): new features land on the GPU path only. The CPU path is frozen as the
 fallback and the oracle. `gpu.js check()` refuses the GPU path on a missing or software adapter, or under 10 storage
@@ -195,7 +199,8 @@ Next on the GPU, in order:
   5. Then measure again: below about 300, the time a dispatch takes, not the count, may become the limit.
   The aim is under 300 a substep, the multigrid's share of 3.2 ms falling with it. Weak GPUs gain most from it;
 - faint vertical seams near the surface, now in both pictures alike (the CPU renderer's own);
-- step 2, mixed densities and viscosity, each judged by `jp twin` and the CPU bands.
+- crude and lava: implicit viscosity and the Stokes cap on slip (ADR 0037 "Later"), after warm start;
+- then ADR 0036's order: bodies as moving terrain with water, the float, sink and jet cases.
 `matter-states` waits at the same commit. Robin, same day: much more graphics to come. The pixel data is the
 basis for rendering a solid, real-feeling world, and rendering reads the GPU buffers in place (ADR 0032,
 Rendering).

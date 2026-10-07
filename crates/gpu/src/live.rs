@@ -13,7 +13,7 @@ mod tick;
 pub use look::Look;
 
 use crate::kernels::Op;
-use crate::{device, parts_of, GpuMatter, Part};
+use crate::{device, GpuMatter, Part};
 use picture::{draw_pipeline, draw_to};
 use bytemuck::{Pod, Zeroable};
 use jp_materials::{Settings, Table};
@@ -45,6 +45,8 @@ struct Ctl {
     vref: f32,
     thr: f32,
     nramp: u32,
+    /// Material slots in the look (look.rs).
+    nmat: u32,
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -58,6 +60,8 @@ pub struct Input {
     pub width_px: u32,
     /// The CPU's pour instead of the nozzle, wherever the pointer is.
     pub rows: Option<Rows>,
+    /// What is poured: a liquid's material id, zero for the reference liquid (water).
+    pub material: u16,
 }
 
 /// One tick of the CPU's pour (`Command::Pour`): `width` world pixels from `x`, the top row at `y` (y up), at
@@ -218,7 +222,7 @@ impl Live {
         let erase_buf = matter.gpu.storage("eraser", 16);
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
-        let initial = parts_of(world);
+        let initial = matter.liquids.parts_of(world)?;
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
             size: STAT_BYTES + TALLY_BYTES,

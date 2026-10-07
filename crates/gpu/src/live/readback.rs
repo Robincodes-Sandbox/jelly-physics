@@ -2,12 +2,11 @@
 //! draws them with the CPU's renderer beside the CPU path.
 
 use super::Live;
-use crate::Part;
+use crate::{Part, PART_BYTES};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 const TALLY_BYTES: u64 = 16;
-const PART_BYTES: u64 = 32;
 
 /// A copy on its way back: the tally and the particles below a bound on the count, labelled by the caller.
 pub(super) struct Readback {
@@ -70,8 +69,8 @@ impl Live {
         true
     }
 
-    /// The copy once it has landed: its label and each particle's (x, y, vx, vy) in SI.
-    pub fn take_particles(&mut self) -> Option<(u64, Vec<[f32; 4]>)> {
+    /// The copy once it has landed: its label, each particle's (x, y, vx, vy) in SI, and each one's material.
+    pub fn take_particles(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<u16>)> {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
         let rb = &mut self.rb;
         let buf = rb.buf.as_ref().filter(|_| rb.in_flight)?;
@@ -83,13 +82,14 @@ impl Live {
         let out = buf.slice(..end).get_mapped_range().ok().map(|range| {
             let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(rb.copied) as usize;
             let parts: &[Part] = bytemuck::cast_slice(&range[TALLY_BYTES as usize..TALLY_BYTES as usize + np * PART_BYTES as usize]);
-            parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>()
+            let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
+            (at, parts.iter().map(|p| p.m as u16).collect::<Vec<_>>())
         });
         buf.unmap();
         rb.in_flight = false;
-        let parts = out?;
+        let (parts, materials) = out?;
         rb.bound = (parts.len() as u64 + rb.offered - rb.offered_at_copy).min(u64::from(u32::MAX)) as u32;
-        Some((rb.label, parts))
+        Some((rb.label, parts, materials))
     }
 
     /// Frames a copy has been waited on, for a caller that holds back its ticks when the GPU falls behind.
@@ -106,7 +106,7 @@ impl Live {
         if n == 0 {
             return Ok(vec![]);
         }
-        let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, 32 * u64::from(n))?);
+        let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, PART_BYTES * u64::from(n))?);
         Ok(parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect())
     }
 }

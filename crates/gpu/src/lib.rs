@@ -1,11 +1,13 @@
 //! The matter solver on the GPU (ADR 0011): the same staggered grid, APIC transfers and pressure projection as
 //! `jp-matter`, as wgpu compute kernels. The CPU solver stays the reference; this one is judged by the same bands.
 //!
-//! Spike scope: liquid of one density in a fixed box, no viscosity, slip or grains. Deterministic per device: the
+//! Scope: thin liquids of several densities (ADR 0037) in a box whose ground can be edited; no viscosity or grains
+//! yet. Deterministic per device: the
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
 mod ground;
 mod kernels;
+mod liquids;
 mod live;
 mod probe;
 mod solve;
@@ -41,7 +43,8 @@ struct Params {
     mgk: f32,
     /// The FLIP fraction this substep keeps, flip_relax_s / (flip_relax_s + dt) (ADR 0014).
     flip: f32,
-    _b: f32,
+    /// The slip's drag coefficient (jp-matter's slip.rs).
+    cd: f32,
 }
 
 #[repr(C)]
@@ -51,7 +54,13 @@ struct Part {
     v: [f32; 2],
     cu: [f32; 2],
     cv: [f32; 2],
+    /// The material, and its density relative to the reference liquid's less one (`liquids.rs`).
+    m: u32,
+    d: f32,
 }
+
+/// One particle's bytes on the GPU.
+pub(crate) const PART_BYTES: u64 = std::mem::size_of::<Part>() as u64;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GpuStats {
@@ -89,6 +98,7 @@ pub struct GpuMatter {
     b1: wgpu::Buffer,
     /// The fixed terrain, edited in place by `set_ground`.
     ground: ground::Ground,
+    liquids: liquids::Liquids,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -120,12 +130,8 @@ impl GpuMatter {
         if capacity == 0 {
             return Err("no particles".into());
         }
-        if (0..pa.len()).any(|k| table.family(MaterialId(pa.material[k])) != Some(Family::Liquid)) {
-            return Err("the GPU spike takes liquid only".into());
-        }
-        if (0..pa.len()).any(|k| pa.mass_kg[k] != pa.mass_kg[0]) {
-            return Err("the GPU spike takes a liquid of one density".into());
-        }
+        let liquids = liquids::Liquids::new(table, settings);
+        let mut parts_host = liquids.parts_of(world)?;
         let (mut x0, mut y0, mut x1, mut y1) = box_of(world, table);
         if x0 > x1 && pa.is_empty() {
             return Err("nothing to hold the liquid: no terrain and no particles".into());
@@ -158,7 +164,7 @@ impl GpuMatter {
             omega: m.multigrid_weight,
             mgk: m.multigrid_correction,
             flip: 0.0,
-            _b: 0.0,
+            cd: m.slip_drag_coefficient,
         };
         let params = gpu.storage_uniform(&p);
 
@@ -172,13 +178,14 @@ impl GpuMatter {
             }
         }
         let solid_cell: Vec<u32> = (0..nc as usize).map(|c| ground::cell(&solid_px, pw, c % nx as usize, c / nx as usize)).collect();
-        let mut parts_host = parts_of(world);
         parts_host.resize(capacity as usize, Part::default());
 
         let nf = (nx + 1) * ny + nx * (ny + 1);
         let w4 = |n: u32| 4 * u64::from(n);
         let parts = gpu.storage_init("particles", bytemuck::cast_slice(&parts_host));
-        let acc = gpu.storage("scatter", w4(2 * nf));
+        let acc = gpu.storage("scatter", w4(3 * nf));
+        let cellacc = gpu.storage("cell scatter", w4(2 * nc));
+        let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(nc)));
         let count = gpu.storage("count", w4(nc));
         let solid = gpu.storage_init("solid cells", bytemuck::cast_slice(&solid_cell));
         let solid_pxb = gpu.storage_init("solid pixels", bytemuck::cast_slice(&solid_px));
@@ -191,32 +198,36 @@ impl GpuMatter {
 
         let solver = Solver::new(
             &mut gpu,
-            &Shared { params: &params, kind: &kind, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
+            &Shared { params: &params, kind: &kind, wf: &wf, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
             &[(&b1, true), (&b2, false)],
         );
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
-        let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 3);
+        let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 4);
         let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 8);
-        let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 6);
-        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 6);
+        let mix_m = gpu.module("mix", include_str!("shaders/mix.wgsl"), 6);
+        let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 7);
+        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 7);
         let zero = gpu.pipe(&zero_m, "zero");
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
         let tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
-        let mut ops = vec![zero_op(&mut gpu, &acc, 2 * nf), zero_op(&mut gpu, &count, nc)];
+        let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 2 * nc)];
         let gp = |n: u32| groups(n);
-        let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count]);
+        let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc]);
         ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
         let mut phases = vec![("scatter", ops.len())];
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2]);
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
+        let mb = gpu.bind(&mix_m, cfg, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
+        ops.push(Op { pipe: gpu.pipe(&mix_m, "weights"), bind: mb, groups: gp(nf) });
+        ops.push(Op { pipe: gpu.pipe(&mix_m, "mixed"), bind: mb, groups: gp(nc) });
         let ext = gpu.pipe(&upd_m, "extrapolate");
         if m.flip_relax_s > 0.0 {
             // The scatter before any force, extrapolated three layers into `old` for the FLIP increment; vel2 and
             // valid2 are free until the solve's own extrapolation.
             for (from, to) in [((&vel, &valid), (&old, &oldv)), ((&old, &oldv), (&vel2, &valid2)), ((&vel2, &valid2), (&old, &oldv))] {
-                let b = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], from.0, from.1, to.0, to.1]);
+                let b = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], from.0, from.1, to.0, to.1, &wf]);
                 ops.push(Op { pipe: ext, bind: b, groups: gp(nf) });
             }
         }
@@ -225,8 +236,8 @@ impl GpuMatter {
         solver.record_levels(&mut ops);
         phases.push(("grid", ops.len()));
         let grad = gpu.pipe(&upd_m, "gradient");
-        let on_vel = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x[0], &vel, &valid, &vel2, &valid2]);
-        let on_dvel = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[1], &dvel, &valid2, &vel2, &valid]);
+        let on_vel = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x[0], &vel, &valid, &vel2, &valid2, &wf]);
+        let on_dvel = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[1], &dvel, &valid2, &vel2, &valid, &wf]);
         solver.record(&mut ops, 0, settings.gpu.pcg_iterations);
         phases.push(("pressure solve", ops.len()));
         ops.push(Op { pipe: grad, bind: on_vel, groups: gp(nf) });
@@ -234,7 +245,7 @@ impl GpuMatter {
         solver.record(&mut ops, 1, settings.gpu.correction_iterations);
         ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
         phases.push(("overfill solve", ops.len()));
-        let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid]);
+        let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid, &wf]);
         if m.granular_model == jp_materials::GranularModel::Frictional {
             ops.push(Op { pipe: gpu.pipe(&upd_m, "free"), bind: on_vel, groups: gp(nf) });
         }
@@ -242,7 +253,7 @@ impl GpuMatter {
         ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         phases.push(("extrapolate", ops.len()));
-        let gb = gpu.bind(&g2p_m, cfg, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old]);
+        let gb = gpu.bind(&g2p_m, cfg, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc]);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         phases.push(("gather", ops.len()));
 
@@ -270,6 +281,7 @@ impl GpuMatter {
             kind,
             b1,
             ground: ground::Ground { px: solid_px, w: pw, solid, solid_pxb },
+            liquids,
         })
     }
 
@@ -360,7 +372,7 @@ impl GpuMatter {
     /// Writes positions, velocities and affine terms back into `p`, which must be the particles the solver was
     /// built from.
     pub fn read_particles(&self, p: &mut Particles) -> Result<(), String> {
-        let bytes = self.gpu.read(&self.parts, 32 * u64::from(self.p.np))?;
+        let bytes = self.gpu.read(&self.parts, PART_BYTES * u64::from(self.p.np))?;
         let parts: &[Part] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
         for (k, q) in parts.iter().enumerate().take(p.len()) {
             (p.x_m[k], p.y_m[k], p.vx_m_s[k], p.vy_m_s[k]) = (q.x[0], q.x[1], q.v[0], q.v[1]);
@@ -368,12 +380,6 @@ impl GpuMatter {
         }
         Ok(())
     }
-}
-
-/// The world's particles as the solver holds them.
-fn parts_of(world: &World) -> Vec<Part> {
-    let pa = &world.particles;
-    (0..pa.len()).map(|k| Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]] }).collect()
 }
 
 async fn device(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<(Gpu, String, wgpu::Adapter), String> {

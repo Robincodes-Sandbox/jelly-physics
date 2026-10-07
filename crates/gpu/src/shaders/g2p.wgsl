@@ -1,8 +1,8 @@
 // Grid to particle (APIC blended with FLIP, ADR 0014) and advection: velocity and affine terms from the extrapolated
 // faces, the particle's own velocity kept by P.flip and moved by the grid's change since the scatter, the position
-// correction sampled the same way and capped at a quarter cell per substep, then a sweep in half-pixel steps that
+// correction sampled the same way, the slip added, and capped at a quarter cell per substep, then a sweep in half-pixel steps that
 // stops at solid pixels by cancelling the blocked component.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> vel: array<f32>;
 @group(0) @binding(4) var<storage, read_write> dvel: array<f32>;
@@ -10,6 +10,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
 @group(0) @binding(6) var<storage, read_write> stat: array<atomic<u32>>;
 // The faces straight after the scatter, before any force, extrapolated like vel.
 @group(0) @binding(7) var<storage, read_write> old: array<f32>;
+// The cell's density where it mixes liquids, else 0 (mix.wgsl).
+@group(0) @binding(8) var<storage, read_write> slipc: array<f32>;
 
 // x: value, y and z: the affine sums (unscaled).
 fn gather(field: ptr<function, array<f32, 9>>, fx: f32, fy: f32) -> vec3<f32> {
@@ -39,6 +41,17 @@ fn load(off: u32, w: u32, fx: f32, fy: f32, src: u32) -> array<f32, 9> {
         }
     }
     return o;
+}
+
+// Slip (jp-matter's slip.rs): a particle in a cell of mixed liquids sinks or rises through it at the terminal speed of
+// a blob one pixel across, by Newton drag, up positive. It moves the position only, never the velocity. The Stokes
+// cap binds only where the mixture is viscous (crude, lava), which the GPU path does not take yet.
+fn slip(p: Part, g: vec2<f32>) -> f32 {
+    let rf = slipc[u32(g.y) * P.nx + u32(g.x)];
+    let dr = 1.0 + p.d - rf;
+    if (rf <= 0.0 || dr == 0.0) { return 0.0; }
+    let speed = sqrt(4.0 / 3.0 * P.g * P.s * abs(dr) / (P.cd * rf));
+    return select(speed, -speed, dr > 0.0);
 }
 
 fn solid_at(p: vec2<f32>) -> bool {
@@ -76,7 +89,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 1u);
     let cx = gather(&f, g.x, g.y - 0.5).x;
     f = load(nu(), P.nx, g.x - 0.5, g.y, 1u);
-    let cy = gather(&f, g.x - 0.5, g.y).x;
+    let cy = gather(&f, g.x - 0.5, g.y).x + slip(p, g);
     let cap = 0.25 * P.h / P.dt;
     let c2 = cx * cx + cy * cy;
     let kc = select(1.0, cap / sqrt(c2), c2 > cap * cap);

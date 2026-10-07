@@ -15,7 +15,7 @@ use jp_world::{Particles, Spawn};
 fn read(live: &mut Live) -> Vec<[f32; 4]> {
     live.request_particles(0);
     loop {
-        if let Some((_, p)) = live.take_particles() {
+        if let Some((_, p, _)) = live.take_particles() {
             return p;
         }
         std::thread::yield_now();
@@ -44,7 +44,7 @@ fn gpu_ground_edits_match_cpu() {
     let n0 = read(&mut live).len();
     let pool = PixelRect { x0: v.x0 + 40, y0: v.y0 + 10, x1: v.x0 + 200, y1: v.y0 + 70 };
     let free = (pool.y0..pool.y1).flat_map(|y| (pool.x0..pool.x1).map(move |x| (x, y))).filter(|&(x, y)| sim.world.pixel(x, y).material.0 == 0).count();
-    live.place(pool.x0, pool.y0, pool.x1, pool.y1);
+    live.place(pool.x0, pool.y0, pool.x1, pool.y1, 0);
     for _ in 0..(free / 4096 + 2) {
         tick(&mut live);
     }

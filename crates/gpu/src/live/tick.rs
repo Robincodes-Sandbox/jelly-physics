@@ -33,8 +33,8 @@ impl Live {
         c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
         let offered = match input.rows {
             _ if self.paused => 0,
-            Some(r) => self.pour_rows(r, dt_s),
-            None if input.pour => self.pour(here, dt_s, input.width_px),
+            Some(r) => self.pour_rows(r, dt_s, input.material),
+            None if input.pour => self.pour(here, dt_s, input.width_px, input.material),
             None => {
                 let placed = std::mem::take(&mut self.placed);
                 self.offer(placed)

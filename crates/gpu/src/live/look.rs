@@ -1,6 +1,6 @@
 //! The picture by the CPU renderer's rules, pixel for pixel over a rectangle of world pixels. The colours come in as
 //! tables (`jp_harness::gpu_look` builds them with `jp_render`'s own functions), and `view.wgsl` does what
-//! `jp_render::render` does with them. One liquid, as the solver takes one.
+//! `jp_render::render` does with them, for each liquid by its own colours.
 
 use super::picture::draw_bind;
 use super::{Ctl, Live};
@@ -16,10 +16,11 @@ pub struct Look {
     pub h: usize,
     /// Smoothed particles a pixel above which a pixel is liquid.
     pub threshold: f32,
-    /// The liquid by depth below its surface, index 0 the surface row; the last entry serves anything deeper.
-    pub ramp: Vec<[u8; 3]>,
-    /// A particle outside the surface.
-    pub spray: [u8; 3],
+    /// Per material id: the liquid by depth below its surface, index 0 the surface row; the last entry serves
+    /// anything deeper. Empty for a material that is not a liquid.
+    pub ramps: Vec<Vec<[u8; 3]>>,
+    /// Per material id: a particle outside the surface.
+    pub spray: Vec<[u8; 3]>,
     pub background: [u8; 3],
     /// Over the view in rows from the bottom: the fixed pixel drawn over everything, where there is one.
     pub terrain: Vec<Option<[u8; 3]>>,
@@ -28,7 +29,7 @@ pub struct Look {
 impl Look {
     /// The box with nothing in it, black: what the view draws until it is shown a look.
     pub(super) fn blank(x0: i32, y0: i32, w: usize, h: usize) -> Look {
-        Look { x0, y0, w, h, threshold: 1.0, ramp: vec![[0; 3]], ..Look::default() }
+        Look { x0, y0, w, h, threshold: 1.0, ..Look::default() }
     }
 }
 
@@ -37,9 +38,16 @@ fn rgba(c: [u8; 3]) -> u32 {
     u32::from(c[0]) | u32::from(c[1]) << 8 | u32::from(c[2]) << 16 | 0xff00_0000
 }
 
+/// Material slots and the ramps' length as the packed colours hold them: every id has a slot, and every ramp is as
+/// long as the longest.
+fn slots(look: &Look) -> (usize, usize) {
+    (look.ramps.len().max(look.spray.len()).max(1), look.ramps.iter().map(Vec::len).max().unwrap_or(0).max(1))
+}
+
 /// Where the terrain table starts in the packed colours.
 pub(super) fn terrain_at(look: &Look) -> usize {
-    look.ramp.len().max(1) + 2
+    let (nmat, nramp) = slots(look);
+    1 + nmat * (1 + nramp)
 }
 
 /// An opaque colour, or zero for no terrain, as the terrain table holds it.
@@ -47,14 +55,17 @@ pub(super) fn terrain_word(c: Option<[u8; 3]>) -> u32 {
     c.map_or(0, rgba)
 }
 
-/// The tables as `view.wgsl` reads them: the ramp, the drop, the background, then the terrain, zero where none.
+/// The tables as `view.wgsl` reads them: the background, a drop per material, a ramp per material padded with its
+/// deepest colour (the background where it has none), then the terrain, zero where none.
 fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
-    let mut out: Vec<u32> = look.ramp.iter().map(|&c| rgba(c)).collect();
-    if out.is_empty() {
-        out.push(rgba(look.background));
+    let (nmat, nramp) = slots(look);
+    let bg = rgba(look.background);
+    let mut out = vec![bg];
+    out.extend((0..nmat).map(|m| look.spray.get(m).map_or(bg, |&c| rgba(c))));
+    for m in 0..nmat {
+        let ramp = look.ramps.get(m).map_or(&[][..], Vec::as_slice);
+        out.extend((0..nramp).map(|d| ramp.get(d).or(ramp.last()).map_or(bg, |&c| rgba(c))));
     }
-    out.push(rgba(look.spray));
-    out.push(rgba(look.background));
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
     out
 }
@@ -71,7 +82,8 @@ pub(super) fn build(
     let (w, h) = (look.w.max(1), look.h.max(1));
     let colours = packed(look, w, h);
     let (w, h) = (w as u32, h as u32);
-    (ctl.vw, ctl.vh, ctl.vx0, ctl.vy0, ctl.nramp) = (w, h, look.x0, look.y0, look.ramp.len().max(1) as u32);
+    let (nmat, nramp) = slots(look);
+    (ctl.vw, ctl.vh, ctl.vx0, ctl.vy0, ctl.nramp, ctl.nmat) = (w, h, look.x0, look.y0, nramp as u32, nmat as u32);
     ctl.thr = look.threshold;
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
@@ -79,15 +91,17 @@ pub(super) fn build(
     let dens = g.storage("view density", 4 * u64::from(np));
     let flags = g.storage("view flags", 4 * u64::from(np));
     let img = g.storage("view image", 4 * u64::from(np));
+    let tag = g.storage("view tags", 8 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
-    let m = g.module("view", include_str!("../shaders/view.wgsl"), 6);
-    let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &[&matter.parts, &dens, &flags, &img, &look, ctl_buf]);
+    let m = g.module("view", include_str!("../shaders/view.wgsl"), 7);
+    let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &[&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag]);
     let view_ops = vec![
         Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "boxsum"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w) },
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
+        Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
     ];
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look]);

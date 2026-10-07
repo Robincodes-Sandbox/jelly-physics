@@ -47,9 +47,11 @@ impl Live {
     }
 
     /// A particle at rest at the centre of each world pixel in x0..x1, y0..y1 that is not ground, as the CPU's
-    /// `Fill` spawns loose matter. They join the solver with the next ticks.
-    pub fn place(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+    /// `Fill` spawns loose matter, of `material` (zero for the reference liquid); nothing for one the GPU does not
+    /// take. They join the solver with the next ticks.
+    pub fn place(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, material: u16) {
         let s = self.matter.p.s;
+        let Some((m, d)) = self.matter.liquids.of(material) else { return };
         let (ox, oy) = self.matter.origin_px;
         let g = &self.matter.ground;
         let ph = (g.px.len() / g.w.max(1)) as i32;
@@ -59,7 +61,7 @@ impl Live {
                 if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.px[(by * g.w as i32 + bx) as usize] != 0 {
                     continue;
                 }
-                self.placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], ..Part::default() });
+                self.placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], m, d, ..Part::default() });
             }
         }
     }

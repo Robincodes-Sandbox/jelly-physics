@@ -3,7 +3,7 @@
 
 use super::{Live, Rows};
 use crate::kernels::{groups, Cfg, Op};
-use crate::{GpuMatter, Part};
+use crate::{GpuMatter, Part, PART_BYTES};
 
 /// The default pour is this fraction of the box wide.
 const NOZZLE_WIDTH: f32 = 0.008;
@@ -18,7 +18,7 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgp
     let cap = matter.capacity;
     let g = &mut matter.gpu;
     let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, 0]));
-    let cand = g.storage("pour candidates", 32 * u64::from(POUR_MAX));
+    let cand = g.storage("pour candidates", PART_BYTES * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
     let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 7);
     let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase]);
@@ -30,27 +30,28 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgp
 
 impl Live {
     /// The pointer's pour: the CPU's rule (`pour_rows`) at the viewer's tap rate, `width_px` wide (zero for a fraction
-    /// of the box), centred on `at`. Returns how many.
-    pub(super) fn pour(&mut self, at: (f32, f32), dt_s: f32, width_px: u32) -> u32 {
+    /// of the box), centred on `at`, of `material` (`Input::material`). Returns how many.
+    pub(super) fn pour(&mut self, at: (f32, f32), dt_s: f32, width_px: u32, material: u16) -> u32 {
         let s = self.matter.p.s;
         let width = if width_px > 0 { width_px as i32 } else { 2 * (0.5 * NOZZLE_WIDTH * self.ctl.wpx).max(3.0) as i32 };
         let (x, y) = (jp_base::dmath::floor_i32(at.0 / s), jp_base::dmath::floor_i32(at.1 / s));
-        self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s: TAP_ROWS_PER_S }, dt_s)
+        self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s: TAP_ROWS_PER_S }, dt_s, material)
     }
 
     /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick
     /// at the row rate, each `width` particles at pixel centres moving down at the row rate, after anything placed.
-    /// Returns how many.
-    pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32) -> u32 {
+    /// Returns how many; none of a material the GPU does not take.
+    pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32, material: u16) -> u32 {
         let s = self.matter.p.s;
+        let mat = self.matter.liquids.of(material);
         let speed = r.rows_per_s * s;
         let mut owed = r.rows_per_s * dt_s;
         let mut new = std::mem::take(&mut self.placed);
-        while owed >= 1.0 {
+        while let Some((m, d)) = mat.filter(|_| owed >= 1.0) {
             owed -= 1.0;
             let y = (r.y as f32 + 0.5) * s - owed * s;
             for x in r.x..r.x + r.width {
-                new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], ..Part::default() });
+                new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], m, d, ..Part::default() });
             }
         }
         self.offer(new)

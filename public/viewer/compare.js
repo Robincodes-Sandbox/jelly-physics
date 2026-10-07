@@ -159,7 +159,7 @@ function frame(now) {
         jp.jp_step(r.h);
       }
       if (ticks > 0) r.cpuMs = 0.9 * r.cpuMs + 0.1 * (performance.now() - a) / ticks;
-      r.view.frame_rows(ticks, x, pointer.y, bw, ROWS_PER_S, pointer.down);
+      r.view.frame_rows(ticks, x, pointer.y, bw, ROWS_PER_S, pointer.down, 0);
       if (r.view.failed()) throw new Error(r.view.failed());
       draw(false);
     } catch (e) {

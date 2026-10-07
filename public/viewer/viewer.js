@@ -48,12 +48,13 @@ function materialName(h, id) {
   return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, jp.jp_name_len()).slice());
 }
 
-// The mode's materials. The GPU path drops water and draws water and solids, nothing else yet; a solid drawn there
+// The mode's materials. The GPU path takes the thin liquids (ADR 0037) and draws solids as well; a solid drawn there
 // is ground until bodies reach the GPU (ADR 0034). On the CPU path a dropped solid is a body drawn as a rectangle.
+const GPU_LIQUIDS = ['water', 'brine', 'oil'];
 function offered(h, id, gpuPath) {
-  const water = materialName(h, id) === 'water', solid = jp.jp_material_family(h, id) === 0;
+  const liquid = GPU_LIQUIDS.includes(materialName(h, id)), solid = jp.jp_material_family(h, id) === 0;
   if (!gpuPath) return true;
-  return mode === 'draw' ? water || solid : water;
+  return mode === 'draw' ? liquid || solid : liquid;
 }
 function palette(h, gpuPath) {
   const box = $('palette');
@@ -346,7 +347,7 @@ function gpuFrame(real) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw')) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r);
+    p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material);
     why = p.view.failed() ?? null;
   } catch (e) {
     why = e?.message ?? String(e);

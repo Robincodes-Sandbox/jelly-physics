@@ -5,6 +5,8 @@
 @group(0) @binding(5) var<storage, read_write> valid: array<u32>;
 @group(0) @binding(6) var<storage, read_write> vel2: array<f32>;
 @group(0) @binding(7) var<storage, read_write> valid2: array<u32>;
+// Each face's weight, the reference density over its own (mix.wgsl).
+@group(0) @binding(8) var<storage, read_write> wf: array<f32>;
 
 fn kind_at(i: i32, j: i32) -> u32 {
     if (i < 0 || j < 0 || i >= i32(P.nx) || j >= i32(P.ny)) { return AIR; }
@@ -29,7 +31,7 @@ fn gradient(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let a = kind_at(i0, j0); let b = kind_at(i1, j1);
     if (a == SOLID || b == SOLID || (a != MATTER && b != MATTER)) { return; }
-    vel[f] -= phi_at(b, i1, j1) - phi_at(a, i0, j0);
+    vel[f] -= wf[f] * (phi_at(b, i1, j1) - phi_at(a, i0, j0));
     if (cfg.a == 1u) { valid[f] = 1u; }
 }
 

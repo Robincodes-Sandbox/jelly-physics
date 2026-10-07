@@ -73,12 +73,13 @@ impl GpuView {
         Ok(GpuView::of(live, sim, tick, mirror))
     }
 
-    /// As `frame` with the CPU's pour, `width` world pixels from (x, y), y up, while `pour` is set; without a canvas,
+    /// As `frame` with the CPU's pour of `material`, `width` world pixels from (x, y), y up, while `pour` is set;
+    /// without a canvas,
     /// a copy of the particles is asked for after the ticks.
     #[allow(clippy::too_many_arguments)]
-    pub fn frame_rows(&mut self, ticks: u32, x: i32, y: i32, width: i32, rows_per_s: f32, pour: bool) -> Result<(), JsError> {
+    pub fn frame_rows(&mut self, ticks: u32, x: i32, y: i32, width: i32, rows_per_s: f32, pour: bool, material: u16) -> Result<(), JsError> {
         let rows = pour.then_some(Rows { x, y, width, rows_per_s });
-        let input = Input { rows, ..Input::default() };
+        let input = Input { rows, material, ..Input::default() };
         for _ in 0..ticks {
             self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
             self.ticks += 1;
@@ -92,20 +93,21 @@ impl GpuView {
 
     /// Whether a new picture has landed since the last call; `picture` and `picture_tick` then give it.
     pub fn take_picture(&mut self) -> bool {
-        let Some((tick, parts)) = self.live.take_particles() else { return false };
+        let Some((tick, parts, materials)) = self.live.take_particles() else { return false };
         let Some(view) = self.mirror else { return false };
         let sim = &mut self.sim;
-        let water = sim.table.id("water").unwrap_or_default();
-        let mass = sim.table.get(water).map_or(0.0, |m| m.pixel_mass_kg(sim.settings.pixel_size_m));
+        let s = sim.settings.pixel_size_m;
         sim.world.particles = Particles::default();
-        for p in parts {
+        for (p, m) in parts.into_iter().zip(materials) {
+            let material = MaterialId(m);
+            let mass = sim.table.get(material).map_or(0.0, |m| m.pixel_mass_kg(s));
             sim.world.particles.push(Spawn {
                 x_m: p[0],
                 y_m: p[1],
                 vx_m_s: p[2],
                 vy_m_s: p[3],
                 mass_kg: mass,
-                material: water,
+                material,
                 seed: 0,
                 enthalpy_j_kg: 0.0,
                 moisture: 0.0,
@@ -136,9 +138,10 @@ impl GpuView {
     }
 
     /// `ticks` ticks with the pointer at (x, y) in canvas pixels from the top left, pouring `width_px` world pixels
-    /// wide or pushing, then one picture.
-    pub fn frame(&mut self, ticks: u32, x: f32, y: f32, pour: bool, push: bool, width_px: u32) -> Result<(), JsError> {
-        let input = Input { x, y, pour, push, width_px, rows: None };
+    /// wide of `material` or pushing, then one picture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn frame(&mut self, ticks: u32, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16) -> Result<(), JsError> {
+        let input = Input { x, y, pour, push, width_px, rows: None, material };
         for _ in 0..ticks {
             self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
             self.ticks += 1;
@@ -153,7 +156,7 @@ impl GpuView {
     }
 
     /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed
-    /// ground, loose matter is placed at rest. Only liquids of the solver's one kind are placed.
+    /// ground, a liquid the solver takes is placed at rest.
     pub fn paint(&mut self, material: u16, x0: i32, y0: i32, x1: i32, y1: i32) {
         let m = MaterialId(material);
         match self.sim.table.family(m) {
@@ -161,7 +164,7 @@ impl GpuView {
                 self.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0, y0, x1, y1 } });
                 self.ground(x0, y0, x1, y1);
             }
-            Some(Family::Liquid) => self.live.place(x0, y0, x1, y1),
+            Some(Family::Liquid) => self.live.place(x0, y0, x1, y1, material),
             _ => {}
         }
     }

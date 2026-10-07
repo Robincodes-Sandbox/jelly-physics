@@ -1,7 +1,9 @@
 // Conjugate gradients over the fine level's MATTER cells, run over its active tiles. Every kernel writes zero to the
 // non-MATTER cells of the tiles it runs on, so a dot over active tiles sees only MATTER. scal: 0 sigma, 1 d.q,
 // 2 sigma new.
-@group(0) @binding(2) var<storage, read_write> kind: array<u32>;
+// The fine level's coefficients (tiles.wgsl `coefs`): (diag, minus the weight to the right, minus the weight above,
+// matter).
+@group(0) @binding(2) var<storage, read_write> coef: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read_write> scal: array<f32>;
 @group(0) @binding(4) var<storage, read_write> x: array<f32>;
 @group(0) @binding(5) var<storage, read_write> r: array<f32>;
@@ -12,24 +14,23 @@
 @group(0) @binding(10) var<storage, read_write> list: array<u32>;
 @group(0) @binding(11) var<storage, read_write> flags: array<u32>;
 
-fn kind_l(i: i32, j: i32) -> u32 {
-    if (i < 0 || j < 0 || i >= i32(cfg.nx) || j >= i32(cfg.ny)) { return AIR; }
-    return kind[u32(j) * cfg.nx + u32(i)];
-}
+fn matter(c: u32) -> bool { return coef[c].w > 0.5; }
 
 fn own(w: vec3<u32>, li: u32) -> u32 { return tile_cell(list[w.x], li, cfg.nx, cfg.ny); }
 
-fn lap(c: u32) -> f32 {
-    let i = i32(c % cfg.nx); let j = i32(c / cfg.nx);
-    var dg = 0.0; var off = 0.0;
-    let nb = array<vec2<i32>, 4>(vec2(i + 1, j), vec2(i - 1, j), vec2(i, j + 1), vec2(i, j - 1));
-    for (var k = 0u; k < 4u; k++) {
-        let kk = kind_l(nb[k].x, nb[k].y);
-        if (kk == SOLID) { continue; }
-        dg += 1.0;
-        if (kk == MATTER) { off += x[u32(nb[k].y) * cfg.nx + u32(nb[k].x)]; }
-    }
-    return dg * x[c] - off;
+fn pick(c: u32, which: u32) -> f32 { return select(x[c], d[c], which == 1u); }
+
+// (A v)_c for v = x (which 0) or d (which 1). The neighbours are summed in the order the unit Laplacian summed them,
+// right, left, above, below, so weights of exactly 1 give the same bits.
+fn lap(c: u32, which: u32) -> f32 {
+    let i = c % cfg.nx; let j = c / cfg.nx;
+    let k = coef[c];
+    var off = 0.0;
+    if (i + 1u < cfg.nx && matter(c + 1u)) { off += -k.y * pick(c + 1u, which); }
+    if (i > 0u && matter(c - 1u)) { off += -coef[c - 1u].y * pick(c - 1u, which); }
+    if (j + 1u < cfg.ny && matter(c + cfg.nx)) { off += -k.z * pick(c + cfg.nx, which); }
+    if (j > 0u && matter(c - cfg.nx)) { off += -coef[c - cfg.nx].z * pick(c - cfg.nx, which); }
+    return k.x * pick(c, which) - off;
 }
 
 // Cold (cfg.b = 0): x = 0, r = b. Warm (cfg.b = 1): x keeps the last substep's solution where its tile was active
@@ -38,7 +39,7 @@ fn lap(c: u32) -> f32 {
 fn start(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let c = own(w, li);
     if (c == NONE) { return; }
-    let m = kind[c] == MATTER;
+    let m = matter(c);
     if (!m || cfg.b == 0u || (flags[list[w.x]] & 2u) == 0u) { x[c] = 0.0; }
     r[c] = select(0.0, b[c], m);
 }
@@ -47,8 +48,8 @@ fn start(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) l
 @compute @workgroup_size(256)
 fn start_r(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let c = own(w, li);
-    if (c == NONE || kind[c] != MATTER) { return; }
-    r[c] = b[c] - lap(c);
+    if (c == NONE || !matter(c)) { return; }
+    r[c] = b[c] - lap(c, 0u);
 }
 
 // q = A d
@@ -56,23 +57,13 @@ fn start_r(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index)
 fn apply(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let c = own(w, li);
     if (c == NONE) { return; }
-    if (kind[c] != MATTER) { q[c] = 0.0; return; }
-    let i = i32(c % cfg.nx); let j = i32(c / cfg.nx);
-    var dg = 0.0; var off = 0.0;
-    let nb = array<vec2<i32>, 4>(vec2(i + 1, j), vec2(i - 1, j), vec2(i, j + 1), vec2(i, j - 1));
-    for (var k = 0u; k < 4u; k++) {
-        let kk = kind_l(nb[k].x, nb[k].y);
-        if (kk == SOLID) { continue; }
-        dg += 1.0;
-        if (kk == MATTER) { off += d[u32(nb[k].y) * cfg.nx + u32(nb[k].x)]; }
-    }
-    q[c] = dg * d[c] - off;
+    q[c] = select(0.0, lap(c, 1u), matter(c));
 }
 
 @compute @workgroup_size(256)
 fn step_x(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let c = own(w, li);
-    if (c == NONE || kind[c] != MATTER) { return; }
+    if (c == NONE || !matter(c)) { return; }
     let alpha = select(0.0, scal[0] / scal[1], scal[1] != 0.0);
     x[c] += alpha * d[c];
     r[c] -= alpha * q[c];
@@ -85,7 +76,7 @@ fn direction(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_inde
     if (c == NONE) { return; }
     var beta = select(0.0, scal[2] / scal[0], scal[0] != 0.0);
     if (cfg.a == 1u) { beta = 0.0; }
-    d[c] = select(0.0, z[c] + beta * d[c], kind[c] == MATTER);
+    d[c] = select(0.0, z[c] + beta * d[c], matter(c));
 }
 
 @compute @workgroup_size(1)

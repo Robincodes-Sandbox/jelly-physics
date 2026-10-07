@@ -27,7 +27,7 @@ fn mismatch(i: u32, ticks: u32) -> Option<(usize, usize, usize)> {
     }
     live.request_particles(0);
     let parts = loop {
-        if let Some((_, p)) = live.take_particles() {
+        if let Some((_, p, _)) = live.take_particles() {
             break p;
         }
         std::thread::yield_now();

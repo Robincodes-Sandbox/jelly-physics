@@ -5,6 +5,7 @@ struct Ctl {
     bvy: f32, br: f32, sw: f32, sh: f32,
     scale: f32, offx: f32, offy: f32, wpx: f32,
     wpy: f32, vref: f32, thr: f32, nramp: u32,
+    nmat: u32,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;
@@ -24,7 +25,7 @@ fn rgb(c: u32) -> vec4<f32> {
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let x = (pos.x - ctl.offx) / ctl.scale;
     let y = f32(ctl.vh) - (pos.y - ctl.offy) / ctl.scale;
-    if (x < 0.0 || y < 0.0 || x >= f32(ctl.vw) || y >= f32(ctl.vh)) { return rgb(look[ctl.nramp + 1u]); }
+    if (x < 0.0 || y < 0.0 || x >= f32(ctl.vw) || y >= f32(ctl.vh)) { return rgb(look[0]); }
     let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
     return rgb(img[py * ctl.vw + px]);
 }
