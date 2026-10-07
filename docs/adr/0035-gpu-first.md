@@ -37,6 +37,13 @@ At run time, when sim/real stays under 0.8 for 3 s, the viewer takes one tick a 
 then slows while the pointer stays live, and the status line says "behind real time". A device lost mid-run still
 goes to the CPU path.
 
+Robin, same day: "Ultimately this is going to be a neat little game, I think it's fine we gate it behind a gpu
+cap. Others can still play with the CPU sandbox". So the game is GPU only, behind the check above. The CPU sandbox
+stays public. Features reach it as backports, chosen one by one:
+- Cheap to backport: tools and gestures (they are viewer code), material constants, ground editing, saves.
+- A port each: new mechanisms in the solver. The two paths are separate implementations, so a GPU-only mechanism
+  is a CPU implementation of its own, with its own tests.
+
 ## Consequences
 
 - The fallback falls behind the GPU path's feature set more with each port. That is accepted.

@@ -180,7 +180,20 @@ Next on the GPU, in order:
 - accuracy (Robin accepted 2026-10-07): 1, a sub-cell (ghost-fluid) free surface; 2, the density correction run to
   convergence. Targets: slosh keeps at least 0.99 of its amplitude a period; rest packs at most 1.05 a pixel. Each
   needs an ADR, a PHYSICS_VERSION bump, and both paths;
-- fused kernels: the multigrid's dispatches are most of the cost;
+- fewer dispatches (Robin asked, 2026-10-07; roadmap, not started). A substep runs about 746. The solve is 12 PCG
+  iterations: 8 for pressure and 4 for the correction. Each iteration is about 8 dispatches of CG plus a V-cycle
+  of 7 a level over about 6 levels, so roughly 600 of the 746 are the solve. They are already in one compute pass,
+  so the cost is each dispatch's fixed overhead plus the barrier between them. In expected yield:
+  1. Coarse levels in one workgroup: every level under about 4096 cells solved inside one dispatch in workgroup
+     memory. That removes about 20 dispatches an iteration, about 250 a substep.
+  2. Warm start: start from the last substep's pressure. If PCG then converges in 3 to 4 iterations, not 8, that
+     saves about 250. Judge it by `jp twin` and the residual.
+  3. Fuse within a V-cycle: residual with restrict, and prolong with the first sweep. About 2 a level an
+     iteration, about 150.
+  4. Fuse CG: apply with its dot, step with the residual dot, direction with roll. The dots become one-pass, with
+     a last-workgroup-done reduction. About 4 an iteration, about 50.
+  5. Then measure again: below about 300, the time a dispatch takes, not the count, may become the limit.
+  The aim is under 300 a substep, the multigrid's share of 3.2 ms falling with it. Weak GPUs gain most from it;
 - faint vertical seams near the surface, now in both pictures alike (the CPU renderer's own);
 - step 2, mixed densities and viscosity, each judged by `jp twin` and the CPU bands.
 `matter-states` waits at the same commit. Robin, same day: much more graphics to come. The pixel data is the

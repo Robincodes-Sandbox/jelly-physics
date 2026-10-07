@@ -68,3 +68,6 @@ Robin asked whether the sand pour really ran on WebGPU. It ran on the CPU: the d
 status line gave the reason. "as we keep adding features to the GPU version, it's going to be harder to keep the CPU
 branch aligned ... we just focus purely on a GPU solution". He wants detection of systems that cannot run the toy, and
 the CPU fallback kept. He asked whether integrated graphics would cope. ADR 0035.
+Then: "fine we gate it behind a gpu cap. Others can still play with the CPU sandbox which I assume we can
+relatively easily backport some things to". Asked whether the 746 dispatches a substep can come down: roadmap only,
+in STATE.
