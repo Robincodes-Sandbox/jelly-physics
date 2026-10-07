@@ -47,13 +47,15 @@ body.phone .pane canvas.over{left:0;top:0}
 #nav button,#nav select{padding:7px 10px}
 #menu{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));z-index:3;background:#1b1d21cc}
 #readout{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:1;padding:3px 6px;background:#121316cc;pointer-events:none}
-#radial{position:fixed;inset:0;z-index:20;background:#0b0c0e80}
-#radial .centre{position:absolute;width:0;height:0}
-#radial .centre::before{content:'';position:absolute;left:-3px;top:-3px;width:5px;height:5px;border:1px solid #c9cbd0}
-#radial button{position:absolute;left:0;top:0;white-space:nowrap;padding:3px 8px}
-#radial button.mode{padding:5px 12px}
-#radial button.on{border-color:#c9cbd0;color:#e6e7ea;background:#26292e}
-#radial i{display:inline-block;width:8px;height:8px;margin-right:6px}
+#radial{position:fixed;inset:0;z-index:20;background:#0b0c0e80;cursor:default}
+#radial svg{display:block}
+#radial path{stroke:#0b0c0e;stroke-width:1}
+#radial path.mode,#radial path.item{fill:#1b1d21}
+#radial path.on{fill:#26292e}
+#radial path.hot{fill:#33373e}
+#radial path.band{stroke:none;pointer-events:none}
+#radial .hole{fill:#121316;stroke:#33363c}
+#radial text{fill:#c9cbd0;font:12px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 </style>
 <header>
   <h1>jelly physics v4</h1>
