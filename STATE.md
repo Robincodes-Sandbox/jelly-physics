@@ -200,6 +200,18 @@ times the tank (4.6M pixels), with most of it settled at any moment and waves le
     - Needs a survey: adaptive and two-scale particles (Solenthaler and Gross 2011), detail synthesis (wavelet
       turbulence, Kim et al. 2008).
 
+Pressure, strength and engines (Robin, 2026-10-07: "expanding lava might crack settled rock", "engines driven by
+steam"). Proposed amendments to ADR 0030, waiting on his go:
+- Expose the projection's pressure in the inspector and the metrics.
+- Stage 1 adds load against strength for settled solids. The pressure on a settled piece's faces is set against its
+  tensile strength across its thinnest section, with a beam rule for spans. That one check covers cave roofs, dams,
+  crust over magma and bursting vessels.
+- Phase change includes freezing's 9 % expansion, which is frost wedging.
+- Stage 5's air grid is compressible (ideal gas), so steam in a sealed pocket holds pressure.
+- Bodies gain joints.
+A steam engine then needs nothing extra: heat, boiling, compressible gas, gas on a body face, joints. Its work is
+banded under Carnot.
+
 ## Direction from Robin (2026-10-05, after the films)
 
 The approach is sound; water and the dam break read as real, sand reads as water (known). Smoothness is the next big
