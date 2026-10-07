@@ -50,10 +50,10 @@ function materialName(h, id) {
   return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, jp.jp_name_len()).slice());
 }
 
-// The mode's materials. The GPU path takes the thin liquids (ADR 0037) and draws solids as well; a solid drawn there
-// is ground until bodies reach the GPU (ADR 0034). On the CPU path a dropped solid is a body drawn as a rectangle.
-// Grains run on the GPU without friction until ADR 0038 step 2; ?grains shows them there.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', ...(new URLSearchParams(location.search).has('grains') ? ['sand', 'gravel', 'soil', 'snow'] : [])];
+// The mode's materials. The GPU path takes the thin liquids (ADR 0037) and the grains (ADR 0038), and draws solids
+// as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
+// body drawn as a rectangle.
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'sand', 'gravel', 'soil', 'snow'];
 function offered(h, id, gpuPath) {
   const liquid = GPU_LIQUIDS.includes(materialName(h, id)), solid = jp.jp_material_family(h, id) === 0;
   if (!gpuPath) return true;

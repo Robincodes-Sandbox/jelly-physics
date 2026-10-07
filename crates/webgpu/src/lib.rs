@@ -156,7 +156,7 @@ impl GpuView {
     }
 
     /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed
-    /// ground, a liquid the solver takes is placed at rest.
+    /// ground, a liquid or a grain the solver takes is placed at rest.
     pub fn paint(&mut self, material: u16, x0: i32, y0: i32, x1: i32, y1: i32) {
         let m = MaterialId(material);
         match self.sim.table.family(m) {
@@ -164,7 +164,7 @@ impl GpuView {
                 self.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0, y0, x1, y1 } });
                 self.ground(x0, y0, x1, y1);
             }
-            Some(Family::Liquid) => self.live.place(x0, y0, x1, y1, material),
+            Some(Family::Liquid | Family::Granular) => self.live.place(x0, y0, x1, y1, material),
             _ => {}
         }
     }
