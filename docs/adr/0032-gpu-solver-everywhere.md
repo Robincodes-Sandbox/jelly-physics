@@ -29,12 +29,20 @@ dispatches a substep. The GPU path today:
    1. the browser build on WebGPU, liquid only, against the CPU fallback;
    2. mixed densities and viscosity;
    3. grains with friction: a Jacobi or coloured form of the PGS rows, swept to the band, not to the CPU's 55
-      sweeps;
+      sweeps. Before it, ADR 0030's stage 1 friction fix lands on the CPU, so the port takes the corrected rows;
    4. slip;
    5. settle and wake by active tiles, the GPU dispatching only those (ADR 0011's consequence);
    6. bodies coupling (ADR 0029) when it resumes.
 4. **Fewer passes before faster passes.** At tank sizes, dispatch count rather than bandwidth limits the cost.
    Fuse kernels where a pass only feeds the next one, as ADR 0011's next step already lists.
+
+5. **Measured like for like first** (Robin, 2026-10-07: "measure metrics first so we can compare like for like").
+   `jp compare` runs a fixed set of workloads on each path with the same metrics and appends them to
+   `tests/history/compare.jsonl`. The baseline is the commit before any port step. Every step is judged against it.
+6. **Before materials** (amended 2026-10-07, Robin agreed). Materials (ADR 0030) follow the port and are written
+   for both paths, each stage with a band on GPU against CPU. Mostly they keep matter moving: steam, smoke and fire,
+   and the gas grid every tick. That load suits the GPU. Before stage 2, look at writing the kernels once (rust-gpu)
+   rather than twice.
 
 ## Rendering
 

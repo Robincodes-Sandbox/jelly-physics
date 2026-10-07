@@ -57,3 +57,65 @@ hold.
 - PHYSICS_VERSION bumps at each stage.
 - Moisture turns from f32 to an integer count: a format change for snapshots, recorded in stage 4's ADR.
 - Basalt and ice join `materials.toml` as granular materials with cohesion.
+
+## Amendment, 2026-10-07: the plan as agreed with Robin
+
+Robin: "note down this plan for materials", after asking about pressure, which properties show, state changes and
+steam engines. The GPU solver goes first (ADR 0032, order amended the same day); the stages below follow it and are
+written for the GPU and the CPU together.
+
+**Stage 0, the material contract** (own ADR, before stage 1). A material is a family (which law moves it), properties
+in SI with sources, its state (enthalpy, moisture, damage) and a transition table. A new material is a row in
+`materials.toml`, never code. Every stage after adds to this shape.
+
+**Stage 1 grows two checks.**
+- *Wake on load:* a settled heap that is undercut slumps. Today a settled heap is rigid (gravel 44 deg asleep against
+  35 awake). Judged by an undercut case and by gravel repose matching asleep and awake.
+- *Load against strength* for settled solids. The projection's pressure on a settled piece's faces is set against its
+  tensile strength across its thinnest section, with the beam rule for spans (stress grows as span squared over
+  thickness squared). Past it, the piece breaks off as a body or as grains. One check covers cave roofs, dams, crust
+  over magma and bursting vessels. A stress field inside rock is not simulated: it costs much and shows little.
+
+Stage 1's friction fix lands on the CPU before grains are ported to the GPU, so the port takes the corrected rows.
+
+**Stage 3 adds freezing's 9 % expansion.** Confined, it splits rock (frost wedging) through the strength check.
+
+**Stage 5's air grid is compressible.** The ideal gas law means steam in a sealed pocket holds pressure and pushes on
+walls and bodies. Water flashing to steam (about 1,700 times its volume) against hot rock or lava is the violent case.
+This choice is made now because the incompressible projection cannot store gas pressure.
+
+**Bodies gain joints** (hinge, crank; rapier has them), alongside ADR 0029's coupling.
+
+With these, a steam engine needs nothing extra: heat, boiling, compressible gas, gas pressure on a body's face, joints,
+and the vessel's strength. Its band is a law: work out stays under the Carnot bound for heat in.
+
+**What is simulated, ranked by what shows:**
+
+| worth it | why |
+|---|---|
+| temperature as glow (black-body colour) | the largest visual gain for its cost; the renderer reads enthalpy |
+| viscosity with temperature | lava slows, wrinkles, crusts |
+| density | layering, floating; done |
+| friction angle, cohesion | whether a cliff stands; shapes the world |
+| moisture | wet sand darkens and stands, mud, drying clay cracks |
+| strength and fracture | things break into chunks |
+| gas and steam | plumes, pressure, bursts |
+
+Kept rough or out:
+- conductivity and specific heat beyond a factor of two (they only set a timescale);
+- liquid compressibility, rock elasticity, Poisson's ratio (invisible wave speeds);
+- surface tension (water's capillary length is 2.7 mm, under the 15 mm pixel; it acts only as wicking);
+- exact radiation;
+- slow chemistry.
+
+**State changes in scope:**
+- water to ice and back, and water to steam and back;
+- lava to basalt, and rock to lava (pillow lava under water);
+- wood to charcoal to ash, with smoke;
+- snow to firn to ice;
+- soil with water to mud, then cracked clay as it dries;
+- salt with water to brine, and back by evaporation;
+- sand to glass at about 1,700 C;
+- later, ore to metal, if engines need a strong vessel.
+
+The inspector and metrics show the projection's pressure (cheap; it is computed already).
