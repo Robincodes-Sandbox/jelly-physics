@@ -98,7 +98,7 @@ impl GpuView {
         let sim = &mut self.sim;
         let s = sim.settings.pixel_size_m;
         sim.world.particles = Particles::default();
-        for (p, m) in parts.into_iter().zip(materials) {
+        for (p, (m, seed)) in parts.into_iter().zip(materials) {
             let material = MaterialId(m);
             let mass = sim.table.get(material).map_or(0.0, |m| m.pixel_mass_kg(s));
             sim.world.particles.push(Spawn {
@@ -108,7 +108,7 @@ impl GpuView {
                 vy_m_s: p[3],
                 mass_kg: mass,
                 material,
-                seed: 0,
+                seed,
                 enthalpy_j_kg: 0.0,
                 moisture: 0.0,
             });

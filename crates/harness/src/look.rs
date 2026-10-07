@@ -1,5 +1,6 @@
 //! The GPU view's colours, made by `jp_render`'s own functions so the GPU draws what `jp_render::render` draws
-//! (ADR 0032): each liquid by depth and its drops (ADR 0037), the background, and the fixed pixels over the view.
+//! (ADR 0032): each liquid by depth and its drops (ADR 0037), each grain by its seed (ADR 0038), the background, and
+//! the fixed pixels over the view.
 
 use jp_materials::{Family, MaterialId};
 use jp_render::View;
@@ -15,7 +16,9 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
     // A column is at most the view's height deep.
     let ids = 0..=t.len();
     let ramps = ids.clone().map(|id| liquid(id).map_or_else(Vec::new, |m| (0..view.h).map(|d| jp_render::liquid_rgb(m, d, s)).collect())).collect();
-    let spray = ids.map(|id| liquid(id).map_or(jp_render::BACKGROUND, jp_render::spray_rgb)).collect();
+    let spray = ids.clone().map(|id| liquid(id).map_or(jp_render::BACKGROUND, jp_render::spray_rgb)).collect();
+    let grain = |id: usize| t.get(MaterialId(id as u16)).filter(|m| m.family == Family::Granular);
+    let grains = ids.map(|id| grain(id).map_or_else(Vec::new, |m| (0..=255).map(|k| jp_render::pixel_rgb(m, k)).collect())).collect();
     let mut terrain = Vec::with_capacity(view.w * view.h);
     for y in 0..view.h as i32 {
         for x in 0..view.w as i32 {
@@ -32,6 +35,7 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         threshold: jp_render::SURFACE_THRESHOLD,
         ramps,
         spray,
+        grains,
         background: jp_render::BACKGROUND,
         terrain,
     }

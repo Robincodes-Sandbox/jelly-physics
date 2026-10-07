@@ -10,8 +10,9 @@ use jp_harness::twin;
 use jp_render::render;
 use jp_world::{Particles, Spawn};
 
-/// Pixels of the view that differ, pixels the CPU drew as liquid, and the view's size; None without a GPU.
-fn mismatch(i: u32, ticks: u32) -> Option<(usize, usize, usize)> {
+/// Pixels of the view that differ, pixels the CPU drew as liquid, the view's size and the particles poured, pouring
+/// `material` (zero for water); None without a GPU.
+fn mismatch(i: u32, ticks: u32, material: u16) -> Option<(usize, usize, usize, usize)> {
     let (mut sim, scene) = twin::start(i, false).unwrap();
     let v = scene.view;
     let mut live = match Live::headless(v.w as u32, v.h as u32, &sim.world, &sim.table, &sim.settings, 200_000) {
@@ -22,23 +23,25 @@ fn mismatch(i: u32, ticks: u32) -> Option<(usize, usize, usize)> {
     let dt = 1.0 / sim.settings.tick_hz as f32;
     let rows = Rows { x: v.x0 + v.w as i32 / 3, y: v.y0 + v.h as i32 * 3 / 4, width: 24, rows_per_s: 60.0 };
     for t in 0..ticks {
-        let input = Input { rows: (t < ticks / 2).then_some(rows), ..Input::default() };
+        let input = Input { rows: (t < ticks / 2).then_some(rows), material, ..Input::default() };
         live.tick(dt, input).unwrap();
     }
     live.request_particles(0);
-    let parts = loop {
-        if let Some((_, p, _)) = live.take_particles() {
-            break p;
+    let (parts, words) = loop {
+        if let Some((_, p, w)) = live.take_particles() {
+            break (p, w);
         }
         std::thread::yield_now();
     };
     let (w, h, gpu) = live.capture().unwrap();
     assert_eq!((w as usize, h as usize), (v.w, v.h));
     let water = sim.table.id("water").unwrap();
-    let mass = sim.table.get(water).unwrap().pixel_mass_kg(sim.settings.pixel_size_m);
+    let poured = words.iter().filter(|w| w.0 == material).count();
     sim.world.particles = Particles::default();
-    for p in parts {
-        let e = Spawn { x_m: p[0], y_m: p[1], vx_m_s: p[2], vy_m_s: p[3], mass_kg: mass, material: water, seed: 0, enthalpy_j_kg: 0.0, moisture: 0.0 };
+    for (p, (m, seed)) in parts.into_iter().zip(words) {
+        let material = jp_materials::MaterialId(m);
+        let mass = sim.table.get(material).unwrap().pixel_mass_kg(sim.settings.pixel_size_m);
+        let e = Spawn { x_m: p[0], y_m: p[1], vx_m_s: p[2], vy_m_s: p[3], mass_kg: mass, material, seed, enthalpy_j_kg: 0.0, moisture: 0.0 };
         sim.world.particles.push(e);
     }
     let cpu = render(&sim.snapshot(), &sim.table, v).rgba;
@@ -46,15 +49,29 @@ fn mismatch(i: u32, ticks: u32) -> Option<(usize, usize, usize)> {
     let liquid = sim.table.get(water).unwrap();
     let ramp: Vec<[u8; 3]> = (0..v.h).map(|d| jp_render::liquid_rgb(liquid, d, sim.settings.pixel_size_m)).collect();
     let wet = cpu.chunks_exact(4).filter(|a| ramp.iter().any(|c| a[..3] == c[..])).count();
-    Some((bad, wet, v.w * v.h))
+    Some((bad, wet, v.w * v.h, poured))
 }
 
 #[test]
 fn gpu_picture_matches_cpu_renderer() {
     for (i, name) in twin::STARTS.iter().enumerate() {
-        let Some((bad, wet, n)) = mismatch(i as u32, 60) else { return };
+        let Some((bad, wet, n, _)) = mismatch(i as u32, 60, 0) else { return };
         eprintln!("{name}: {bad} of {n} pixels differ, {wet} liquid");
         assert!(wet * 200 > n, "{name}: only {wet} of {n} pixels are liquid, too few to judge");
+        assert!(bad * 2000 <= n, "{name}: {bad} of {n} pixels differ from the CPU renderer");
+    }
+}
+
+/// ADR 0038: grains poured into still water are drawn one pixel each in their seeded colour, over the liquid, as the
+/// CPU draws them.
+#[test]
+fn gpu_grains_match_cpu_renderer() {
+    let (sim, _) = twin::start(0, false).unwrap();
+    for name in ["sand", "gravel"] {
+        let id = sim.table.id(name).unwrap().0;
+        let Some((bad, wet, n, poured)) = mismatch(0, 60, id) else { return };
+        eprintln!("{name} into {}: {poured} grains, {bad} of {n} pixels differ, {wet} liquid", twin::STARTS[0]);
+        assert!(poured >= 200, "{name}: only {poured} grains poured");
         assert!(bad * 2000 <= n, "{name}: {bad} of {n} pixels differ from the CPU renderer");
     }
 }

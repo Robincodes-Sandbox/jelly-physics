@@ -21,6 +21,8 @@ pub struct Look {
     pub ramps: Vec<Vec<[u8; 3]>>,
     /// Per material id: a particle outside the surface.
     pub spray: Vec<[u8; 3]>,
+    /// Per material id: a grain by its colour seed, 256 entries; empty for a material that is not a grain.
+    pub grains: Vec<Vec<[u8; 3]>>,
     pub background: [u8; 3],
     /// Over the view in rows from the bottom: the fixed pixel drawn over everything, where there is one.
     pub terrain: Vec<Option<[u8; 3]>>,
@@ -41,14 +43,17 @@ fn rgba(c: [u8; 3]) -> u32 {
 /// Material slots and the ramps' length as the packed colours hold them: every id has a slot, and every ramp is as
 /// long as the longest.
 fn slots(look: &Look) -> (usize, usize) {
-    (look.ramps.len().max(look.spray.len()).max(1), look.ramps.iter().map(Vec::len).max().unwrap_or(0).max(1))
+    (look.ramps.len().max(look.spray.len()).max(look.grains.len()).max(1), look.ramps.iter().map(Vec::len).max().unwrap_or(0).max(1))
 }
 
 /// Where the terrain table starts in the packed colours.
 pub(super) fn terrain_at(look: &Look) -> usize {
     let (nmat, nramp) = slots(look);
-    1 + nmat * (1 + nramp)
+    1 + nmat * (1 + nramp + SEEDS)
 }
+
+/// Grain colours a material: one per seed.
+const SEEDS: usize = 256;
 
 /// An opaque colour, or zero for no terrain, as the terrain table holds it.
 pub(super) fn terrain_word(c: Option<[u8; 3]>) -> u32 {
@@ -56,7 +61,8 @@ pub(super) fn terrain_word(c: Option<[u8; 3]>) -> u32 {
 }
 
 /// The tables as `view.wgsl` reads them: the background, a drop per material, a ramp per material padded with its
-/// deepest colour (the background where it has none), then the terrain, zero where none.
+/// deepest colour (the background where it has none), a grain colour per seed (the background where it is not a
+/// grain), then the terrain, zero where none.
 fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     let (nmat, nramp) = slots(look);
     let bg = rgba(look.background);
@@ -65,6 +71,10 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     for m in 0..nmat {
         let ramp = look.ramps.get(m).map_or(&[][..], Vec::as_slice);
         out.extend((0..nramp).map(|d| ramp.get(d).or(ramp.last()).map_or(bg, |&c| rgba(c))));
+    }
+    for m in 0..nmat {
+        let grain = look.grains.get(m).map_or(&[][..], Vec::as_slice);
+        out.extend((0..SEEDS).map(|k| grain.get(k).map_or(bg, |&c| rgba(c))));
     }
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
     out
@@ -91,7 +101,7 @@ pub(super) fn build(
     let dens = g.storage("view density", 4 * u64::from(np));
     let flags = g.storage("view flags", 4 * u64::from(np));
     let img = g.storage("view image", 4 * u64::from(np));
-    let tag = g.storage("view tags", 8 * u64::from(np));
+    let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
     let m = g.module("view", include_str!("../shaders/view.wgsl"), 7);
     let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &[&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag]);

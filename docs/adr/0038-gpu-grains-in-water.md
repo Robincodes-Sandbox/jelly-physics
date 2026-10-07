@@ -77,6 +77,15 @@ last particle wins by the tag rule of ADR 0037. `gpu_picture.rs` holds it to 0 p
    settling speed within 25 % of Ferguson and Church.
 5. A filmstrip for Robin of sand and gravel poured into water, then the palette.
 
+## Progress
+
+- Step 1, 2026-10-07. `liquids.rs` is `taken.rs`. Particles spawned on the GPU path draw their seed from a spawn count
+  by the CPU's colour purpose; the readback returns material and seed. The view skips grains in the liquid splat and
+  the drops, tags the last grain in a pixel in a third section, and paints it after the drops from a table of 256
+  colours a material (`jp_render::pixel_rgb`), terrain over it. `gpu_picture.rs`: sand and gravel poured into still
+  water, 720 grains each, 0 pixels differ from `jp_render`; the seven liquid starts still 0. In the viewer behind
+  `?grains`: they sink through water and spread flat, no friction yet.
+
 ## CPU backport (ADR 0035)
 
 - Effective stress: the same two terms in `granular.rs` `overburden` and `limit`; a scan down each column is what

@@ -69,8 +69,9 @@ impl Live {
         true
     }
 
-    /// The copy once it has landed: its label, each particle's (x, y, vx, vy) in SI, and each one's material.
-    pub fn take_particles(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<u16>)> {
+    /// The copy once it has landed: its label, each particle's (x, y, vx, vy) in SI, and each one's material and
+    /// colour seed.
+    pub fn take_particles(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>)> {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
         let rb = &mut self.rb;
         let buf = rb.buf.as_ref().filter(|_| rb.in_flight)?;
@@ -83,7 +84,7 @@ impl Live {
             let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(rb.copied) as usize;
             let parts: &[Part] = bytemuck::cast_slice(&range[TALLY_BYTES as usize..TALLY_BYTES as usize + np * PART_BYTES as usize]);
             let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
-            (at, parts.iter().map(|p| p.m as u16).collect::<Vec<_>>())
+            (at, parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>())
         });
         buf.unmap();
         rb.in_flight = false;

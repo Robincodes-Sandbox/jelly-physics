@@ -47,6 +47,8 @@ struct Ctl {
     nramp: u32,
     /// Material slots in the look (look.rs).
     nmat: u32,
+    /// The grains, a bit per material id (`taken::Taken::grain_mask`).
+    gmask: u32,
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -121,6 +123,8 @@ pub struct Live {
     erase_buf: wgpu::Buffer,
     erase: Option<[f32; 4]>,
     placed: Vec<Part>,
+    /// Particles spawned so far, which draws each one's colour seed.
+    spawned: u64,
 }
 
 impl Live {
@@ -213,7 +217,7 @@ impl Live {
         let (wpx, wpy) = (2 * matter.cells.0, 2 * matter.cells.1);
         // The speed of a fall through the box's height: the cap on what the pointer hands over.
         let vref = (2.0 * settings.gravity_m_s2 * wpy as f32 * settings.pixel_size_m).sqrt();
-        let ctl = Ctl { wpx: wpx as f32, wpy: wpy as f32, vref, ..Ctl::default() };
+        let ctl = Ctl { wpx: wpx as f32, wpy: wpy as f32, vref, gmask: matter.taken.grain_mask(), ..Ctl::default() };
         let ctl_buf = matter.gpu.storage_init("view ctl", bytemuck::bytes_of(&ctl));
         let draw = draw_pipeline(&matter.gpu.device, config.format);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
@@ -222,7 +226,7 @@ impl Live {
         let erase_buf = matter.gpu.storage("eraser", 16);
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
-        let initial = matter.liquids.parts_of(world)?;
+        let initial = matter.taken.parts_of(world)?;
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
             size: STAT_BYTES + TALLY_BYTES,
@@ -262,6 +266,7 @@ impl Live {
             erase_buf,
             erase: None,
             placed: Vec::new(),
+            spawned: 0,
         };
         live.resize(width, height);
         Ok(live)

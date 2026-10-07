@@ -40,5 +40,5 @@ fn p2g(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = u32(g.y) * P.nx + u32(g.x);
     atomicAdd(&count[c], 1u);
     if (p.d != 0.0) { atomicAdd(&cell[c], i32(round(p.d * FX))); }
-    atomicOr(&cell[P.ncell + c], i32(1u << min(p.m, 30u)));
+    atomicOr(&cell[P.ncell + c], i32(1u << min(p.m & 0xffffu, 30u)));
 }

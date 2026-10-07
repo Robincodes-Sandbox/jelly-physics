@@ -1,13 +1,13 @@
 //! The matter solver on the GPU (ADR 0011): the same staggered grid, APIC transfers and pressure projection as
 //! `jp-matter`, as wgpu compute kernels. The CPU solver stays the reference; this one is judged by the same bands.
 //!
-//! Scope: thin liquids of several densities (ADR 0037) in a box whose ground can be edited; no viscosity or grains
-//! yet. Deterministic per device: the
+//! Scope: thin liquids of several densities (ADR 0037) and grains without friction yet (ADR 0038) in a box whose
+//! ground can be edited; no viscosity. Deterministic per device: the
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
 mod ground;
 mod kernels;
-mod liquids;
+mod taken;
 mod live;
 mod probe;
 mod solve;
@@ -54,7 +54,8 @@ struct Part {
     v: [f32; 2],
     cu: [f32; 2],
     cv: [f32; 2],
-    /// The material, and its density relative to the reference liquid's less one (`liquids.rs`).
+    /// The material with its colour seed above (`taken::word`), and its density relative to the reference liquid's
+    /// less one (`taken.rs`).
     m: u32,
     d: f32,
 }
@@ -98,7 +99,7 @@ pub struct GpuMatter {
     b1: wgpu::Buffer,
     /// The fixed terrain, edited in place by `set_ground`.
     ground: ground::Ground,
-    liquids: liquids::Liquids,
+    taken: taken::Taken,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -130,8 +131,8 @@ impl GpuMatter {
         if capacity == 0 {
             return Err("no particles".into());
         }
-        let liquids = liquids::Liquids::new(table, settings);
-        let mut parts_host = liquids.parts_of(world)?;
+        let taken = taken::Taken::new(table, settings);
+        let mut parts_host = taken.parts_of(world)?;
         let (mut x0, mut y0, mut x1, mut y1) = box_of(world, table);
         if x0 > x1 && pa.is_empty() {
             return Err("nothing to hold the liquid: no terrain and no particles".into());
@@ -281,7 +282,7 @@ impl GpuMatter {
             kind,
             b1,
             ground: ground::Ground { px: solid_px, w: pw, solid, solid_pxb },
-            liquids,
+            taken,
         })
     }
 

@@ -43,7 +43,7 @@ impl Live {
     /// Returns how many; none of a material the GPU does not take.
     pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32, material: u16) -> u32 {
         let s = self.matter.p.s;
-        let mat = self.matter.liquids.of(material);
+        let mat = self.matter.taken.of(material);
         let speed = r.rows_per_s * s;
         let mut owed = r.rows_per_s * dt_s;
         let mut new = std::mem::take(&mut self.placed);
@@ -51,6 +51,8 @@ impl Live {
             owed -= 1.0;
             let y = (r.y as f32 + 0.5) * s - owed * s;
             for x in r.x..r.x + r.width {
+                let m = crate::taken::word(m, crate::taken::seed(self.spawned));
+                self.spawned += 1;
                 new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], m, d, ..Part::default() });
             }
         }

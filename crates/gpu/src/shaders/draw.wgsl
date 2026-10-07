@@ -5,7 +5,7 @@ struct Ctl {
     bvy: f32, br: f32, sw: f32, sh: f32,
     scale: f32, offx: f32, offy: f32, wpx: f32,
     wpy: f32, vref: f32, thr: f32, nramp: u32,
-    nmat: u32,
+    nmat: u32, gmask: u32,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;
