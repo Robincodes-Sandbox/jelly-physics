@@ -36,3 +36,11 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
 
 9. **CPU and GPU side by side.** Decided (CPU pour and look on both). The pour is done; the renderer port is next.
    Waiting on you only to look: https://pixel-game-4.projects.localhost/ on webgpu, fling the pour left and right.
+
+10. **Tools and the interface: a proposal, ADR 0034.** `docs/adr/0034-tools-pour-place-drop.md`.
+    - The material is the noun, the verb is pour, place or drop. A press drops a 3 px pebble; holding grows it to a
+      48 px boulder over about 2 s; a flick throws it. Place paints in place at rest: rock sticks, lava oozes from
+      where it was drawn.
+    - The gestures carry the quantity: hold time, release velocity, pen pressure, the wheel. Also lines, "fill to
+      here" for lakes, and rewind as a scrub bar.
+    - To decide: the verbs and sizes; which of the gesture extras you want; whether metals are place only.

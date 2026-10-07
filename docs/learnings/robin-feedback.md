@@ -52,3 +52,12 @@ Voice note 09:02: "I want to try and get a 5 times optimization boost ... I want
 faster". Priority "speed then appearance then physical accuracy". Approved grains without the elastic wave, then
 threads: "ensure whatever solutions you add in apply across the board to all simulations". Saw the filmstrip
 (report/grains, frictional rounder and smoother, 6.2x on his floor): "ok great yeah that sounds good". ADR 0020.
+
+## Tools and materials on the GPU (2026-10-07)
+
+Robin, on the GPU picture matching the CPU's: "ludicrously good ... matches the original CPU version, much faster".
+Next: "implement the 10 we had in cpu mode". For stone, a click drops a pebble, holding grows it to a stone, a rock, a
+boulder, up to a sensible limit, "interesting eventually seeing how that works with e.g. cohesive materials, how rocks
+embed". Objects stay distinct from particles. A draw mode where things "stick in place, even e.g. ice, lava ... let it
+drip/flow, but not drop as particles". Probably no dropping metals. "how best to build this UI as a very expressive
+interface". He's still deciding ("I don't know"). The proposal is ADR 0034.
