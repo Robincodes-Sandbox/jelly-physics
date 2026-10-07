@@ -152,12 +152,27 @@ the velocity of faces with no matter on either side, which the CPU discards and 
 `update.wgsl` `free`; `jp twin` slosh tracers are now 0.14 px apart at 10 s against 0.60, and packed water's rest band
 went from WRONG to ok.
 
+The GPU's picture is the CPU's (406cc59, ADR 0032 "The CPU's picture on the GPU"). Robin: "just show me the
+pixels". The view kernels run `jp_render::render`'s rules, with colours from its own functions. `tests/gpu_picture.rs`
+finds 0 differing pixels on all seven starts. The foam shader is gone.
+
+In flight: `jp flow` (Robin, 2026-10-07: "a way of confirming that the actions and forces acting at any given point
+in the water ... look realistic"). The matter probe is committed (dd78798). `crates/harness/src/bin/jp/flow/` has the
+setups and the frame reader, not yet wired up. The checks, the page and ADR 0033 are still to write. The planned
+checks and their tolerances are in the 2026-10-07 transcript summary:
+- Newton for the whole body;
+- hydrostatics and wall forces;
+- Kelvin's theorem and the slosh's pressure mode;
+- effective viscosity from the energy loss;
+- the jet's floor force and stagnation pressure;
+- the drain's discharge coefficient.
+
 Next on the GPU, in order:
-- the CPU renderer as GPU kernels (ADR 0032, Open);
-- accuracy with the speed (Robin, 2026-10-07, "what can we do to increase the accuracy"): proposals in the reply of
-  that day, to be written up as an ADR once he picks;
+- accuracy (Robin accepted 2026-10-07): 1, a sub-cell (ghost-fluid) free surface; 2, the density correction run to
+  convergence. Targets: slosh keeps at least 0.99 of its amplitude a period; rest packs at most 1.05 a pixel. Each
+  needs an ADR, a PHYSICS_VERSION bump, and both paths;
 - fused kernels: the multigrid's dispatches are most of the cost;
-- the renderer's faint vertical seams near the surface;
+- faint vertical seams near the surface, now in both pictures alike (the CPU renderer's own);
 - step 2, mixed densities and viscosity, each judged by `jp twin` and the CPU bands.
 `matter-states` waits at the same commit. Robin, same day: much more graphics to come. The pixel data is the
 basis for rendering a solid, real-feeling world, and rendering reads the GPU buffers in place (ADR 0032,
