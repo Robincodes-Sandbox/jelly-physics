@@ -7,8 +7,11 @@
   conductivity, emissivity and a spawn temperature; lava spawns at 1150 C. Skipped until something hot exists.
 - `jp cases heat --gpu`: `heat/slabs` (conduction's time constant, the mean, the maximum principle) and
   `heat/newton` (cooling at the surface's rate) pass within 1 % of theory, energy kept to 1e-4.
-- `jp budget lava`: heat 0.03 ms of its 0.1 ms line (taken from the reserve, now 0.8).
-- Next in ADR 0045: lava's viscosity from temperature, the crust band, then glow after a filmstrip for Robin.
+- `jp budget lava`: heat 0.03 ms of its 0.1 ms line (taken from the reserve).
+- Lava's viscosity follows its temperature: log-linear from 300 Pa s at 1150 C to 1e6 at 800 C
+  (`viscosity_cold_pa_s`, `temperature_cold_c`, both or neither). `heat/lava-crust`: the surface of a pool in air
+  crosses 800 C at 30.15 s against 30.2 s from theory (c cut tenfold). Tar has no curve yet (spawns cold).
+- Next in ADR 0045: glow, after a filmstrip for Robin (lava cooling in air and under water).
 
 ## Latest (2026-10-07): bodies in the pressure solve (ADR 0042), the material contract (ADR 0043)
 

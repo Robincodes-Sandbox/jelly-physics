@@ -14,7 +14,12 @@ pub(crate) struct Bufs<'a> {
     pub acc: &'a wgpu::Buffer,
     pub wf: &'a wgpu::Buffer,
     pub vel: &'a wgpu::Buffer,
+    /// The particles' enthalpy (heat.rs), which a cooling liquid's viscosity follows.
+    pub state: &'a wgpu::Buffer,
 }
+
+/// The most particles a cell's sums leave room for, as heat.rs sizes its own.
+const CELL_PARTICLES: f32 = 32.0;
 
 /// The viscosity's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// red-black sweeps; the reference density `rho_ref`. `zero` clears a buffer of n words.
@@ -30,18 +35,27 @@ pub(crate) fn ops(
     let (nx, ny) = (cfg.nx, cfg.ny);
     let (nc, nf) = (nx * ny, (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
-    let vsum = gpu.storage("viscosity sums", w4(nc));
+    let vsum = gpu.storage("viscosity sums", w4(2 * nc));
     let fv = gpu.storage("viscous faces", w4(2 * nf));
-    let mut mats: Vec<[f32; 2]> = taken.viscosity.iter().map(|&mu| [mu, 0.0]).collect();
-    mats[0] = [taken.viscosity_min, rho_ref];
+    let mut mats: Vec<[f32; 4]> = taken
+        .viscosity
+        .iter()
+        .zip(&taken.viscosity_curve)
+        .map(|(&mu, c)| c.map_or([mu, 0.0, 0.0, 0.0], |(_, hot, cold, slope)| [mu, hot, cold, slope]))
+        .collect();
+    // The coarse sum's scale: a cell of the densest viscous liquid at the stiffest viscosity fits in 2^30.
+    let mu_max = taken.viscosity.iter().zip(&taken.viscosity_curve).map(|(&mu, c)| c.map_or(mu, |c| c.0)).fold(1.0, f32::max);
+    let coarse = (1u32 << 30) as f32 / (CELL_PARTICLES * taken.viscous_ratio_max * mu_max);
+    mats[0] = [taken.viscosity_min, rho_ref, coarse, 0.0];
     let mats = gpu.storage_init("viscous materials", bytemuck::cast_slice(&mats));
     let m = gpu.module("viscosity", include_str!("shaders/viscosity.wgsl"), 10);
     let bufs = [b.parts, b.count, b.kind, b.cell, b.acc, b.wf, b.vel, &vsum, &fv, &mats];
     let bind = gpu.bind(&m, cfg, params, &bufs);
-    let mut ops = vec![zero(gpu, &vsum, nc)];
-    for (name, n) in [("gather", capacity), ("faces", nf)] {
-        ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
-    }
+    let mu_m = gpu.module("viscosity_mu", include_str!("shaders/viscosity_mu.wgsl"), 4);
+    let mu_bind = gpu.bind(&mu_m, cfg, params, &[b.parts, b.state, &mats, &vsum]);
+    let mut ops = vec![zero(gpu, &vsum, 2 * nc)];
+    ops.push(Op { pipe: gpu.pipe(&mu_m, "gather"), bind: mu_bind, groups: groups(capacity) });
+    ops.push(Op { pipe: gpu.pipe(&m, "faces"), bind, groups: groups(nf) });
     let sweep = gpu.pipe(&m, "sweep");
     let colours: Vec<Op> = (0..2u32).map(|a| Op { pipe: sweep, bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs), groups: groups(nf) }).collect();
     for _ in 0..sweeps {

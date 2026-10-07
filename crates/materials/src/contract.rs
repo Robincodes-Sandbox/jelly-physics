@@ -20,7 +20,7 @@ const COMMON: &[&str] = &[
 /// Per family: the keys it must have, then the ones it may.
 fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
     match family {
-        Family::Liquid => (&["viscosity_pa_s", "deep_rgb"], &["absorption_per_m"]),
+        Family::Liquid => (&["viscosity_pa_s", "deep_rgb"], &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c"]),
         Family::Granular => (&["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"], &[]),
         Family::Solid => (&["friction_angle_deg", "restitution"], &[]),
     }
@@ -66,6 +66,17 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         ];
         if let Some((key, v, _)) = ranges.iter().find(|r| !r.2 || !r.1.is_finite()) {
             return fail(format!("{key} = {v} is out of range"));
+        }
+        let curve = ["viscosity_cold_pa_s", "temperature_cold_c"].map(|key| named.is_some_and(|r| r.contains_key(key)));
+        if curve[0] != curve[1] {
+            return fail("needs temperature_cold_c with viscosity_cold_pa_s, and the other way round".into());
+        }
+        // Thicker when colder, and below the 1e7 Pa s the GPU's fixed-point sums are sized for (ADR 0045).
+        if curve[0] && !(m.viscosity_cold_pa_s >= m.viscosity_pa_s && m.viscosity_cold_pa_s <= 1e7) {
+            return fail(format!("viscosity_cold_pa_s = {} is out of range", m.viscosity_cold_pa_s));
+        }
+        if curve[0] && !(m.temperature_cold_c < m.temperature_c && m.temperature_cold_c > -273.0) {
+            return fail(format!("temperature_cold_c = {} is out of range", m.temperature_cold_c));
         }
         if m.absorption_per_m < 0.0 || !m.absorption_per_m.is_finite() {
             return fail(format!("absorption_per_m = {} is out of range", m.absorption_per_m));

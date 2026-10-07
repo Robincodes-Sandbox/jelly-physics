@@ -1,0 +1,31 @@
+// Each particle's viscosity into its cell's sums (viscosity.wgsl reads them): a material's own, or for one that
+// thickens as it cools (ADR 0045) log-linear in enthalpy between its hot and cold points, held beyond them.
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct State { h: f32, w: u32 }
+@group(0) @binding(2) var<storage, read_write> parts: array<Part>;
+@group(0) @binding(3) var<storage, read_write> state: array<State>;
+// Per material id: (viscosity Pa s at the hot point, 0 below the minimum; enthalpy J/kg at the hot point, at the cold
+// point; d ln viscosity per J/kg of cooling), zero slope for a fixed viscosity. Slot 0: viscosity.wgsl's.
+@group(0) @binding(4) var<storage, read_write> mats: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read_write> vsum: array<atomic<i32>>;
+
+const VFX: f32 = 4096.0;
+// Up to here a particle goes in the fine sum; above, in the coarse one, at mats[0].z.
+const SPLIT: f32 = 4096.0;
+
+@compute @workgroup_size(256)
+fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np) { return; }
+    let p = parts[k];
+    let c = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
+    if ((p.m & 0xffffu) == 0u || c.x == 0.0) { return; }
+    let mu = c.x * exp(c.w * (c.y - clamp(state[k].h, c.z, c.y)));
+    let g = grid_xy(p.x);
+    let cell = 2u * (u32(g.y) * P.nx + u32(g.x));
+    if (mu <= SPLIT) {
+        atomicAdd(&vsum[cell], i32(round((1.0 + p.d) * mu * VFX)));
+    } else {
+        atomicAdd(&vsum[cell + 1u], i32(round((1.0 + p.d) * mu * mats[0].z)));
+    }
+}

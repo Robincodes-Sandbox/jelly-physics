@@ -43,6 +43,13 @@ pub(crate) fn states_of(world: &World) -> Vec<State> {
     world.particles.enthalpy_j_kg.iter().map(|&h| State { h, w: 0 }).collect()
 }
 
+/// The state array for `capacity` particles, starting from `states`: built before the passes that read it.
+pub(crate) fn state_buffer(gpu: &mut Gpu, states: &[State], capacity: u32) -> wgpu::Buffer {
+    let mut init = states.to_vec();
+    init.resize(capacity as usize, State::default());
+    gpu.storage_init("heat state", bytemuck::cast_slice(&init))
+}
+
 /// The buffers the pass reads besides its own.
 pub(crate) struct Bufs<'a> {
     pub parts: &'a wgpu::Buffer,
@@ -50,8 +57,9 @@ pub(crate) struct Bufs<'a> {
 }
 
 impl Heat {
-    /// For a box of `cfg.nx` by `cfg.ny` cells with room for `capacity` particles, starting from `states`.
-    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cfg: Cfg, b: Bufs, (table, settings): (&Table, &Settings), states: &[State], capacity: u32) -> Heat {
+    /// For a box of `cfg.nx` by `cfg.ny` cells with room for `capacity` particles, its `state` from `state_buffer`
+    /// holding `states`.
+    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cfg: Cfg, b: Bufs, (table, settings): (&Table, &Settings), (state, states): (wgpu::Buffer, &[State]), capacity: u32) -> Heat {
         let s = settings.pixel_size_m;
         let air = settings.heat.air_c - AMBIENT_C;
         let rows: Vec<_> = (1..=table.len() as u16).filter_map(|id| table.get(MaterialId(id))).collect();
@@ -73,9 +81,6 @@ impl Heat {
         }
         let header = [settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32, 0.0, 0.0, 0.0];
         mats[0] = header;
-        let mut init = states.to_vec();
-        init.resize(capacity as usize, State::default());
-        let state = gpu.storage_init("heat state", bytemuck::cast_slice(&init));
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
         let cells = gpu.storage("heat cells", 16 * u64::from(nc));

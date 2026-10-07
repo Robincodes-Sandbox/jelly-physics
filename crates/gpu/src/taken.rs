@@ -30,6 +30,11 @@ pub(crate) struct Taken {
     pub viscosity: Vec<f32>,
     /// Liquids from this viscosity up are solved for (`viscosity_min_pa_s`).
     pub viscosity_min: f32,
+    /// Per material id: how the viscosity follows enthalpy (ADR 0045), as `Material::viscosity_curve` gives it, for
+    /// the viscous liquids that have one.
+    pub viscosity_curve: Vec<Option<(f32, f32, f32, f32)>>,
+    /// The largest density relative to the reference among the viscous liquids.
+    pub viscous_ratio_max: f32,
 }
 
 impl Taken {
@@ -44,8 +49,11 @@ impl Taken {
         let all = 0..=table.len() as u16;
         let excess = all.clone().map(|id| liquid(id).or_else(|| grain(id)).map(|m| m.density_kg_m3 / rho_ref - 1.0)).collect();
         let granular = all.clone().map(|id| grain(id).is_some()).collect();
-        let viscosity = all.map(|id| liquid(id).map_or(0.0, |m| if m.viscosity_pa_s >= min { m.viscosity_pa_s } else { 0.0 })).collect();
-        Taken { excess, granular, reference, viscosity, viscosity_min: min }
+        let viscous = |id: u16| liquid(id).filter(|m| m.viscosity_pa_s >= min);
+        let viscosity = all.clone().map(|id| viscous(id).map_or(0.0, |m| m.viscosity_pa_s)).collect();
+        let viscosity_curve = all.clone().map(|id| viscous(id).and_then(|m| m.viscosity_curve())).collect();
+        let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
+        Taken { excess, granular, reference, viscosity, viscosity_min: min, viscosity_curve, viscous_ratio_max }
     }
 
     /// The particle's material and density excess for `material`, zero meaning the reference; None where the GPU

@@ -116,3 +116,45 @@ reduce = "max"
 range = [0, 80.01]
 kind = "law"
 basis = "the maximum principle"
+
+[[case]]
+id = "heat/lava-crust"
+category = "heat"
+title = "a lava layer in still air crusts at the surface when the h and capacity say"
+about = "Lava at 1150 C, 10 px deep, wall to wall, cooling through its top by convection and radiation, conducting from below. Its surface reaches 800 C, where it crusts, at the time the cells' own heat balance gives. Specific heat is cut tenfold: every time here is a tenth of the real one."
+gpu_only = true
+world = [40, 16]
+seconds = 40
+sample_hz = 10
+set = { "lava.specific_heat_j_kg_k" = 120.0 }
+[[case.do]]
+fill = "lava"
+rect = [0, 0, 40, 10]
+[[case.series]]
+name = "surface_c"
+measure = "temp_min_c"
+[[case.series]]
+name = "hottest_c"
+measure = "temp_max_c"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "surface_c"
+reduce = "settle"
+below = 800.0
+range = [24.1, 36.2]
+kind = "law"
+basis = "a column of 3 cm cells, rho c 2700 x 120, k 1.5, the top losing 10 W/m2 K plus 0.9 sigma (T^4 - Ta^4): the top cell at 800 C at 30.2 s (302 s at lava's real specific heat); within 20 %"
+[[case.expect]]
+series = "hottest_c"
+reduce = "max"
+range = [0, 1150.01]
+kind = "law"
+basis = "the maximum principle"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "the heat in the layer plus the tally to the air stays the start to 0.1 %"

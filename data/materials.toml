@@ -96,7 +96,9 @@ source = "crude or heavy oil 850 to 950 kg/m3, 0.05 to 1 Pa s; brief 5.3, typica
 name = "lava"
 family = "liquid"
 density_kg_m3 = 2700.0
-viscosity_pa_s = 300.0    # fixed until heat exists (M2); then it rises as the lava cools and crusts
+viscosity_pa_s = 300.0    # at temperature_c; log-linear to the cold point as it cools (ADR 0045)
+viscosity_cold_pa_s = 1e6 # where crust forms
+temperature_cold_c = 800.0
 colour_rgb = [255, 120, 36]
 deep_rgb = [150, 28, 8]
 absorption_per_m = 6.0
@@ -105,7 +107,7 @@ specific_heat_j_kg_k = 1200.0
 conductivity_w_m_k = 1.5
 emissivity = 0.9
 temperature_c = 1150.0       # spawned at; the rest at the 20 C ambient
-source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C, where it crusts (ADR 0045, from memory, unchecked); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "gravel"

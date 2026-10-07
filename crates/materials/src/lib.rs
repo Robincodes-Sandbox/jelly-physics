@@ -32,6 +32,12 @@ pub struct Material {
     pub density_kg_m3: f32,
     #[serde(default)]
     pub viscosity_pa_s: f32,
+    /// Liquids that thicken as they cool (ADR 0045): the viscosity at `temperature_cold_c`, log-linear in temperature
+    /// from `viscosity_pa_s` at `temperature_c`, held at either end beyond them. Zero where the viscosity is fixed.
+    #[serde(default)]
+    pub viscosity_cold_pa_s: f32,
+    #[serde(default)]
+    pub temperature_cold_c: f32,
     #[serde(default)]
     pub friction_angle_deg: f32,
     #[serde(default)]
@@ -209,6 +215,27 @@ impl Material {
     pub fn spawn_enthalpy_j_kg(&self) -> f32 {
         self.specific_heat_j_kg_k * (self.temperature_c - AMBIENT_C)
     }
+
+    /// The viscosity at enthalpy `h_j_kg` from 20 C, Pa s: `viscosity_pa_s` unless the row has a cold point.
+    pub fn viscosity_at(&self, h_j_kg: f32) -> f32 {
+        let Some((cold, h_hot, h_cold, slope)) = self.viscosity_curve() else {
+            return self.viscosity_pa_s;
+        };
+        let h = h_j_kg.clamp(h_cold, h_hot);
+        (self.viscosity_pa_s * (slope * (h_hot - h)).exp()).min(cold)
+    }
+
+    /// The cold end of the viscosity curve as the GPU reads it: (viscosity there Pa s, enthalpy at the hot point,
+    /// enthalpy at the cold point, d ln viscosity per J/kg of cooling).
+    pub fn viscosity_curve(&self) -> Option<(f32, f32, f32, f32)> {
+        if self.viscosity_cold_pa_s <= 0.0 {
+            return None;
+        }
+        let h_hot = self.spawn_enthalpy_j_kg();
+        let h_cold = self.specific_heat_j_kg_k * (self.temperature_cold_c - AMBIENT_C);
+        let slope = (self.viscosity_cold_pa_s / self.viscosity_pa_s).ln() / (h_hot - h_cold);
+        Some((self.viscosity_cold_pa_s, h_hot, h_cold, slope))
+    }
 }
 
 impl Table {
@@ -283,6 +310,16 @@ mod tests {
         refused(&water.replace("viscosity_pa_s=0.001\n", ""), "needs viscosity_pa_s");
         refused(&format!("{water}friction_angle_deg=30.0\n"), "friction_angle_deg has no reader in the liquid family");
         refused(&water.replace("0.001", "0.0"), "viscosity_pa_s = 0 is out of range");
+        let curve = |cold: &str| water.replace("source=", &format!("{cold}source="));
+        let t = Table::parse(&format!("[[material]]\n{}", curve("viscosity_cold_pa_s=1.0\ntemperature_cold_c=0.0\n"))).unwrap();
+        let m = t.get(MaterialId(1)).unwrap();
+        // Log-linear between 0.001 Pa s at 20 C and 1 at 0 C, held beyond: 10 C is the geometric mean.
+        let close = |a: f32, b: f32| (a / b - 1.0).abs() < 1e-4;
+        assert!(close(m.viscosity_at(0.0), 0.001) && close(m.viscosity_at(-800.0 * 10.0), 0.001f32.sqrt()));
+        assert!(close(m.viscosity_at(-800.0 * 50.0), 1.0) && close(m.viscosity_at(800.0 * 50.0), 0.001));
+        refused(&curve("viscosity_cold_pa_s=1.0\n"), "needs temperature_cold_c with viscosity_cold_pa_s");
+        refused(&curve("viscosity_cold_pa_s=0.0001\ntemperature_cold_c=0.0\n"), "viscosity_cold_pa_s = 0.0001 is out of range");
+        refused(&curve("viscosity_cold_pa_s=1.0\ntemperature_cold_c=30.0\n"), "temperature_cold_c = 30 is out of range");
         refused(&water.replace("source='s'", "source=' '"), "source is empty");
         refused(&water.replace("colour_spread=0.0", "colour_spread=1.5"), "colour_spread");
         let sand = "name='s'\nfamily='granular'\ndensity_kg_m3=1600.0\nfriction_angle_deg=33.0\ncohesion_pa=0.0\nyoungs_modulus_pa=2e6\npoisson_ratio=0.3\ncolour_rgb=[0,0,0]\ncolour_spread=0.1\n{HEAT}source='s'\n";

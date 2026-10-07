@@ -284,7 +284,9 @@ impl GpuMatter {
         // cannot remove.
         let viscous_at = ops.len();
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
-        let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel };
+        let states = heat::states_of(world);
+        let state = heat::state_buffer(&mut gpu, &states, capacity);
+        let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel, state: &state };
         let mut zero_v = zero_op;
         let viscous_ops = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
         let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));
@@ -326,7 +328,7 @@ impl GpuMatter {
         let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         tick_ops.push(bodies.zero);
         let hb = heat::Bufs { parts: &parts, solid: &solid };
-        let heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings), &heat::states_of(world), capacity);
+        let heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings), (state, &states), capacity);
 
         Ok(GpuMatter {
             levels: solver.levels(),

@@ -13,12 +13,14 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Per face, the reference density over the face's (mix.wgsl `weights`).
 @group(0) @binding(7) var<storage, read_write> wf: array<f32>;
 @group(0) @binding(8) var<storage, read_write> vel: array<f32>;
-// Per cell, sum of mass times viscosity at VFX, masses relative to the reference's pixel.
+// Per cell, two sums of mass times viscosity, masses relative to the reference's pixel (viscosity_mu.wgsl): the
+// particles up to SPLIT Pa s at VFX, those above at mats[0].z.
 @group(0) @binding(9) var<storage, read_write> vsum: array<atomic<i32>>;
 // Per face: [viscosity, 0 where the face is not solved | velocity before the solve].
 @group(0) @binding(10) var<storage, read_write> fv: array<f32>;
-// Per material id: (viscosity Pa s, 0 below the minimum; _); slot 0 holds (the minimum, the reference density).
-@group(0) @binding(11) var<storage, read_write> mats: array<vec2<f32>>;
+// Per material id, as viscosity_mu.wgsl reads them; slot 0 holds (the minimum, the reference density, the scale of
+// the second sum, _).
+@group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
 
 const VFX: f32 = 4096.0;
 
@@ -32,7 +34,8 @@ fn cell_mu(i: i32, j: i32) -> f32 {
     if (kind_at(i, j) != MATTER) { return -1.0; }
     let c = u32(j) * P.nx + u32(i);
     let m = f32(count[c]) + f32(cell[c]) / FX;
-    return select(0.0, f32(atomicLoad(&vsum[c])) / VFX / m, m > 0.0);
+    let sum = f32(atomicLoad(&vsum[2u * c])) / VFX + f32(atomicLoad(&vsum[2u * c + 1u])) / mats[0].z;
+    return select(0.0, sum / m, m > 0.0);
 }
 // The face's lattice position and the two cells beside it: u faces (i, j) between (i - 1, j) and (i, j), v faces
 // between (i, j - 1) and (i, j). Returns (i, j, lattice width, lattice height).
@@ -48,18 +51,6 @@ fn wall(f: u32) -> bool {
     let l = lattice(f);
     let b = behind(f, l);
     return kind_at(b.x, b.y) == SOLID || kind_at(l.x, l.y) == SOLID;
-}
-
-// Each particle adds its mass times its material's viscosity to its cell.
-@compute @workgroup_size(256)
-fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
-    let k = idx(id);
-    if (k >= P.np) { return; }
-    let p = parts[k];
-    let mu = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)].x;
-    if ((p.m & 0xffffu) == 0u || mu == 0.0) { return; }
-    let g = grid_xy(p.x);
-    atomicAdd(&vsum[u32(g.y) * P.nx + u32(g.x)], i32(round((1.0 + p.d) * mu * VFX)));
 }
 
 // Each face's viscosity, the mean over the matter cells beside it, kept where it passes the minimum, the face holds
