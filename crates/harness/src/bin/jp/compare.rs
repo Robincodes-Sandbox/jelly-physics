@@ -193,11 +193,11 @@ fn commit() -> String {
 }
 
 /// GPU busy above this, or a one-minute load above this many threads, is not a quiet machine.
-const BUSY_GPU_PCT: u32 = 15;
-const BUSY_LOAD: f64 = 2.0;
+pub(crate) const BUSY_GPU_PCT: u32 = 15;
+pub(crate) const BUSY_LOAD: f64 = 2.0;
 
 /// (one-minute load average, GPU device utilisation in percent) before a run; macOS only, None elsewhere.
-fn busy() -> (Option<f64>, Option<u32>) {
+pub(crate) fn busy() -> (Option<f64>, Option<u32>) {
     let out = |cmd: &str, args: &[&str]| std::process::Command::new(cmd).args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).to_string());
     let load = out("sysctl", &["-n", "vm.loadavg"]).and_then(|t| t.split_whitespace().nth(1).and_then(|v| v.parse().ok()));
     let gpu = out("ioreg", &["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]).and_then(|t| {

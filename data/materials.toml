@@ -134,3 +134,25 @@ restitution = 0.2
 colour_rgb = [166, 74, 52]
 colour_spread = 0.10
 source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, typical"
+
+[[material]]
+name = "tar"
+family = "liquid"
+density_kg_m3 = 1030.0
+viscosity_pa_s = 1.5      # hot, about 120 C; it sets hard below 60 C, which waits for heat (M2)
+colour_rgb = [46, 40, 36]
+deep_rgb = [8, 7, 6]
+absorption_per_m = 400.0
+colour_spread = 0.0
+source = "paving bitumen 50/70 1010 to 1050 kg/m3, 0.44 Pa s at 135 C (EN 12596), log-linear to about 200 Pa s at 60 C: 1.5 Pa s at 120 C"
+
+[[material]]
+name = "honey"
+family = "liquid"
+density_kg_m3 = 1420.0
+viscosity_pa_s = 7.4
+colour_rgb = [236, 168, 42]
+deep_rgb = [136, 58, 6]
+absorption_per_m = 18.0
+colour_spread = 0.0
+source = "honey at 20 C, 15 to 18 percent water: 1395 to 1455 kg/m3, 2 to 10 Pa s, industrial mean 7.4 (rheology surveys, FAO)"

@@ -1,0 +1,21 @@
+# The GPU frame budget (ADR 0040, docs/BUDGET.md): what one frame of the sandbox may cost on the target, by phase.
+# `jp budget` runs the reference pours against it and fails over. A feature that needs more takes it from the
+# reserve, or from another line by making that line cheaper first, and moves the numbers here in the same commit.
+target = "Apple M5, 10-core GPU (this machine), the mid-range device"
+frame_ms = 16.7          # 60 frames a second
+gpu_ms = 10.0            # the solver and the picture; the rest of the frame is the browser's: compositing, input, script
+dispatches = 2200        # a frame; each costs the browser CPU time to record, whatever the GPU does with it
+canvas = [1225, 672]     # the viewer's sandbox canvas, a 1512 px wide window
+pixel_m = 0.015          # the play pixel
+
+[phases]                 # ms a frame, worst second of the worst reference pour: substeps a tick times one substep
+scatter = 0.2
+grid = 0.2
+"pressure solve" = 2.9
+"overfill solve" = 1.7
+extrapolate = 0.1
+gather = 0.35
+friction = 2.6
+viscosity = 0.5
+view = 0.25
+reserve = 1.2            # unallocated: bodies, heat, reactions draw on this first

@@ -9,6 +9,7 @@ use jp_harness::{media, scenes::{self, SceneId}};
 use std::path::PathBuf;
 
 mod body_bench;
+mod budget;
 mod cases;
 mod compare;
 mod gpu_bench;
@@ -43,7 +44,8 @@ fn main() -> ExitCode {
         Some("state") => state::run(&args[2..]),
         Some("compare") => compare::run(&args[2..]),
         Some("twin") => twin::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare | twin, --gpu for series, bench and cases".into()),
+        Some("budget") => budget::run(&args[2..]),
+        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare | twin | budget, --gpu for series, bench and cases".into()),
     };
     match result {
         Ok(code) => code,

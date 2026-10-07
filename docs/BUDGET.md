@@ -1,0 +1,73 @@
+# Budget
+
+The running record of what a frame costs and who owns which part of it (ADR 0040). The numbers live in
+`data/budget.toml`; `jp budget` measures against them and fails over. When Robin asks about the budget, the answer is
+this file's template, refreshed from a fresh `jp budget` run.
+
+## Template
+
+```
+Budget, <date>, <commit>, <quiet | busy: load L, GPU U %>
+Target   <device>, 60 fps: 16.7 ms frame, GPU lane <gpu_ms> ms, <dispatches> dispatches
+Worst    <pour>: <total> ms of <gpu_ms> (<percent> % of the frame), <dispatches> dispatches
+Phase    alloc   worst   left    (pour)
+...
+Reserve  <ms> unallocated
+Changes  <what moved since last time, and what paid for it>
+Next     <the line nearest its ceiling, and the planned saving>
+```
+
+## Now
+
+```
+Budget, 2026-10-07, 7503437 + budget and viscosity, busy: load 4.9, GPU 54 % (another project's run)
+Target   Apple M5 10-core GPU, 60 fps: 16.7 ms frame, GPU lane 10.0 ms, 2200 dispatches
+Worst    sand pour into water: 6.69 ms of 10.0 (40 % of the frame), 1828 dispatches (mix)
+Phase             alloc   worst   left   (pour)
+pressure solve     2.90    2.68   0.22   water
+overfill solve     1.70    1.47   0.23   water
+friction           2.60    2.37   0.23   sand
+viscosity          0.50    0.42   0.08   honey
+gather             0.35    0.29   0.06   water
+view               0.25    0.17   0.08   water
+scatter            0.20    0.11   0.09   mix
+grid               0.20    0.12   0.08   water
+extrapolate        0.10    0.04   0.06   sand
+Reserve  1.20 ms unallocated; 3.31 ms of the GPU lane unused at the worst pour
+Changes  first budget
+Next     friction is 220 dispatches a substep (55 sweeps x 4 colours): tiling the sweeps in workgroup memory
+         (ADR 0038) is the planned saving, in milliseconds and in dispatches
+```
+
+## The frame
+
+| | ms | why |
+|---|---|---|
+| frame | 16.7 | 60 frames a second |
+| GPU lane | 10.0 | the solver and the picture's kernels |
+| left to the browser | 6.7 | compositing, the final draw, script, the odd stall; a margin for a slower tab |
+
+The CPU lane runs beside the GPU's: recording a frame's dispatches costs the browser a few microseconds each, so the
+count is budgeted too (2200 a frame). `tick waited` in `jp budget`'s table is a tick's wall time native, recording,
+submission and the wait included; it is not the budget, the timestamps are.
+
+## How it is measured
+
+- Four reference pours in the sandbox at 1.5 cm on the live GPU path at the viewer's canvas (1225 x 672): water into
+  110 px of water; sand, honey, and sand then honey into 60 px of water. Each pours 3 s (mix 2 + 2) through the
+  64 px nozzle and rests 2 s.
+- Each second, one substep is timed by phase (each phase one pass between two GPU timestamps) and by kernel (each
+  dispatch its own pass, a guide only), five times, the least kept: another process on the GPU only adds time.
+- A frame is the substeps a tick that second times the substep, plus the picture. The worst second of each pour is
+  set against the allocations; the total against the GPU lane.
+- A run on a busy machine (GPU over 15 %, load over 2) prints and records, but is not a verdict.
+- Every run appends to `tests/history/budget.jsonl`.
+
+Known limits: two substeps a tick in every reference pour (the 1/120 s cap); a violent splash that raises the
+substep count multiplies every substep line. The pours do not yet include bodies, heat or a full box.
+
+## Changes
+
+| date | commit | change |
+|---|---|---|
+| 2026-10-07 | first budget | allocations set at the measured worst plus about 10 %; reserve 1.2 ms |

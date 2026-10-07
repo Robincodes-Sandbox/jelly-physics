@@ -6,11 +6,13 @@
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
 mod friction;
+mod viscosity;
 mod ground;
 mod kernels;
 mod taken;
 mod live;
 mod probe;
+mod profile;
 mod solve;
 
 use bytemuck::{Pod, Zeroable};
@@ -84,6 +86,10 @@ pub struct GpuMatter {
     friction_ops: Vec<Op>,
     friction_at: usize,
     pub(crate) grains: bool,
+    /// The viscosity (viscosity.rs), encoded at `viscous_at` once `viscous` is set.
+    viscous_ops: Vec<Op>,
+    viscous_at: usize,
+    pub(crate) viscous: bool,
     /// Named phases of `substep_ops`, by end index.
     phases: Vec<(&'static str, usize)>,
     cfl: f32,
@@ -145,6 +151,7 @@ impl GpuMatter {
         self.gpu.queue.write_buffer(&self.parts, 0, bytemuck::cast_slice(&parts));
         self.p.np = parts.len() as u32;
         self.grains = parts.iter().any(|q| self.taken.is_grain(q.m));
+        self.viscous = parts.iter().any(|q| self.taken.is_viscous(q.m));
         Ok(())
     }
 
@@ -256,6 +263,14 @@ impl GpuMatter {
                 ops.push(Op { pipe: ext, bind: b, groups: gp(nf) });
             }
         }
+        // Before gravity, as the CPU: diffusing the gravity step against no-slip walls leaves a shear the projection
+        // cannot remove.
+        let viscous_at = ops.len();
+        let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
+        let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel };
+        let mut zero_v = zero_op;
+        let viscous_ops = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
+        let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));
         ops.push(Op { pipe: gpu.pipe(&grid_m, "forces"), bind: gb, groups: gp(nf) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: gb, groups: gp(nc) });
         solver.record_levels(&mut ops);
@@ -272,7 +287,6 @@ impl GpuMatter {
         phases.push(("overfill solve", ops.len()));
         let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid, &wf]);
         let friction_at = ops.len();
-        let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
         let friction_ops = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);
@@ -301,6 +315,9 @@ impl GpuMatter {
             friction_ops,
             friction_at,
             grains,
+            viscous_ops,
+            viscous_at,
+            viscous,
             phases,
             cfl: m.cfl,
             flip_relax_s: m.flip_relax_s,
@@ -338,18 +355,27 @@ impl GpuMatter {
     }
 
     pub fn dispatches_per_substep(&self) -> usize {
-        self.substep_ops.len() + if self.grains { self.friction_ops.len() } else { 0 }
+        self.substep_ops.len() + self.extras().map(|(_, ops)| ops.len()).sum::<usize>()
     }
 
-    /// One substep's dispatches into `pass`, the friction among them once there are grains.
+    /// The ops recorded apart that this box needs, each with where it goes in the substep, in order.
+    fn extras(&self) -> impl Iterator<Item = (usize, &[Op])> {
+        [(self.viscous, self.viscous_at, &self.viscous_ops), (self.grains, self.friction_at, &self.friction_ops)]
+            .into_iter()
+            .filter(|e| e.0)
+            .map(|(_, at, ops)| (at, ops.as_slice()))
+    }
+
+    /// One substep's dispatches into `pass`, the viscosity among them once there is a viscous liquid and the friction
+    /// once there are grains.
     pub(crate) fn encode_substep(&self, pass: &mut wgpu::ComputePass<'_>) {
-        if self.grains {
-            self.gpu.encode(pass, &self.substep_ops[..self.friction_at]);
-            self.gpu.encode(pass, &self.friction_ops);
-            self.gpu.encode(pass, &self.substep_ops[self.friction_at..]);
-        } else {
-            self.gpu.encode(pass, &self.substep_ops);
+        let mut from = 0;
+        for (at, ops) in self.extras() {
+            self.gpu.encode(pass, &self.substep_ops[from..at]);
+            self.gpu.encode(pass, ops);
+            from = at;
         }
+        self.gpu.encode(pass, &self.substep_ops[from..]);
     }
 
     /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
@@ -369,53 +395,6 @@ impl GpuMatter {
         let v2 = f32::from_bits(u32::from_le_bytes([stat[0], stat[1], stat[2], stat[3]]));
         self.vmax = v2.max(0.0).sqrt();
         Ok(GpuStats { substeps: n, max_speed_m_s: self.vmax })
-    }
-
-    /// One substep at the last tick's size, each dispatch its own pass with GPU timestamps, summed by phase and by
-    /// kernel: (name, ms, dispatches), phases first. Empty when the adapter has no timestamp queries. Passes cost a
-    /// little more than the dispatches inside one pass do.
-    pub fn profile(&mut self) -> Result<Vec<(String, f64, usize)>, String> {
-        if !self.gpu.device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
-            return Ok(vec![]);
-        }
-        let n = self.substep_ops.len() as u32;
-        let set = self.gpu.device.create_query_set(&wgpu::QuerySetDescriptor { label: Some("ops"), ty: wgpu::QueryType::Timestamp, count: 2 * n });
-        let resolve = self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("timestamps"),
-            size: 16 * u64::from(n),
-            usage: wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        });
-        let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("profile") });
-        for (k, op) in self.substep_ops.iter().enumerate() {
-            let k = k as u32;
-            let tw = wgpu::ComputePassTimestampWrites { query_set: &set, beginning_of_pass_write_index: Some(2 * k), end_of_pass_write_index: Some(2 * k + 1) };
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: None, timestamp_writes: Some(tw) });
-            self.gpu.encode(&mut pass, std::slice::from_ref(op));
-        }
-        enc.resolve_query_set(&set, 0..2 * n, &resolve, 0);
-        self.gpu.queue.submit([enc.finish()]);
-        let bytes = self.gpu.read(&resolve, 16 * u64::from(n))?;
-        let ts: &[u64] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
-        let period_ms = f64::from(self.gpu.queue.get_timestamp_period()) * 1e-6;
-        let ms = |k: usize| ts[2 * k + 1].wrapping_sub(ts[2 * k]) as f64 * period_ms;
-        let mut out: Vec<(String, f64, usize)> = Vec::new();
-        let mut start = 0;
-        for &(name, end) in &self.phases {
-            out.push((name.to_string(), (start..end).map(ms).sum(), end - start));
-            start = end;
-        }
-        let mut kernels: Vec<(String, f64, usize)> = Vec::new();
-        for (k, op) in self.substep_ops.iter().enumerate() {
-            let name = &self.gpu.pipe_names[op.pipe];
-            match kernels.iter_mut().find(|e| &e.0 == name) {
-                Some(e) => (e.1, e.2) = (e.1 + ms(k), e.2 + 1),
-                None => kernels.push((name.clone(), ms(k), 1)),
-            }
-        }
-        kernels.sort_by(|a, b| b.1.total_cmp(&a.1));
-        out.extend(kernels);
-        Ok(out)
     }
 
     /// Writes positions, velocities and affine terms back into `p`, which must be the particles the solver was

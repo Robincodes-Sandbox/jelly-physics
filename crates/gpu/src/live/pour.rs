@@ -54,6 +54,7 @@ impl Live {
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));
                 self.spawned += 1;
                 self.matter.grains |= self.matter.taken.is_grain(m);
+                self.matter.viscous |= self.matter.taken.is_viscous(m);
                 new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], m, d, ..Part::default() });
             }
         }

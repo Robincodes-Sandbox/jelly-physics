@@ -52,6 +52,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `cargo run --release -p jp-harness --example livepour [pour_s] [rest_s]` | the viewer's heavy pour on the live GPU path, headless: count, substeps, speeds, height, particles a pixel each second |
 | `cargo run --release -p jp-harness --features gpu --example viewbench [fill_px] [seconds]` | the sandbox filled `fill_px` deep on the live GPU path at canvas size: ms a tick queued and waited, the picture alone, substeps. Check `ioreg -r -c IOAccelerator -d 1 -w0 \| grep Utilization` first: another GPU tab skews it tenfold |
 | https://192.168.0.59/ or https://robins-macbook-pro.local/ | the sandbox for a phone or tablet on the wifi (`public/viewer/phone.js`: full screen, slide-in menu, fps and ticks a second). A Caddy block in `/opt/homebrew/etc/Caddyfile` outside the repo, same isolation headers; the device trusts Caddy's root once from `http://192.168.0.59/ca.crt`. The IP is DHCP's: the `.local` name survives a change |
+| `jp budget [water\|sand\|honey\|mix ...] [--kernels]` | the frame budget (ADR 0040): reference pours at the viewer's canvas on the live GPU path, timed by phase, against `data/budget.toml`; non-zero over budget on a quiet machine; appends `tests/history/budget.jsonl`. The answer to "what's the budget" is `docs/BUDGET.md`'s template from a fresh run |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 
 ## Docs index
@@ -59,6 +60,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | file | read when |
 |---|---|
 | `STATE.md` | start of every session |
+| `docs/BUDGET.md` | the frame budget: allocations, the latest reading, the changes; before adding any per-substep cost |
 | `docs/BRIEF.md` | the whole brief: vision, scope, why three attempts stalled, structure, physics by family with algorithms and pseudocode, couplings, rendering, interaction, verification, budgets, plan, questions |
 | `docs/reference/jelly-toy.png` | the creature look |
 | `docs/adr/` | decisions with reasons, one per file, as they are made |
@@ -82,6 +84,9 @@ The binding principles are the brief's part 3.5. In short:
   the fallback and the oracle, its tests kept green. Keep backports easy: shared rules below both paths, tools
   path-agnostic, a "CPU backport" section in each GPU feature's ADR, a row in `docs/backport.md`. Never at the GPU path's
   expense: where the best GPU design is hard to port, the GPU design wins.
+- **The frame budget** (Robin, 2026-10-07, ADR 0040): 10 ms of GPU a frame on this machine, allocated by phase in
+  `data/budget.toml`. A feature takes its time from the reserve or from a line made cheaper first, in the same commit;
+  `jp budget` stays green.
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
 - **Sleeping is exact,** with a parity test. **Determinism:** the CPU reference has no clock, platform maths or

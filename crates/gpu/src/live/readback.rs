@@ -98,6 +98,12 @@ impl Live {
         if self.rb.in_flight { self.rb.waited } else { 0 }
     }
 
+    /// Waits until the GPU has finished all that was submitted, for timing a tick from the CPU's side.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn wait(&self) -> Result<(), String> {
+        self.matter.gpu.device.poll(wgpu::PollType::wait_indefinitely()).map(|_| ()).map_err(|e| format!("{e}"))
+    }
+
     /// The live particles' positions and velocities as they stand, waiting for the GPU: (x, y, vx, vy) in SI.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn read_particles(&self) -> Result<Vec<[f32; 4]>, String> {

@@ -3,6 +3,13 @@
 use super::Live;
 
 impl Live {
+    /// The picture's kernels timed on the GPU, as `GpuMatter::profile` times a substep: phase "view" first, then each
+    /// kernel. The draw to the screen is left out, one quad.
+    pub fn profile_view(&self) -> Result<Vec<(String, f64, usize)>, String> {
+        let plan: Vec<(&'static str, &crate::kernels::Op)> = self.view_ops.iter().map(|op| ("view", op)).collect();
+        self.matter.time(&plan)
+    }
+
     /// The particles as they stand drawn offscreen at the surface's size and read back: (width, height, RGBA rows
     /// from the top). Waits for the GPU, so it is for checks and stills, not for every frame.
     pub fn capture(&self) -> Result<(u32, u32, Vec<u8>), String> {

@@ -1,6 +1,6 @@
-//! The materials the GPU solver takes (ADR 0037, ADR 0038): the liquids thin enough that the CPU solves no viscosity
-//! for them, and the grains. Each by its density relative to a reference liquid's, which the projection weighs its
-//! faces by. The viscous liquids wait for an implicit viscosity solve on the GPU.
+//! The materials the GPU solver takes (ADR 0037, ADR 0038, ADR 0039): the liquids, thin and viscous, and the grains.
+//! Each by its density relative to a reference liquid's, which the projection weighs its faces by; the viscous ones
+//! by their viscosity too.
 
 use crate::Part;
 use jp_materials::{Family, MaterialId, Settings, Table};
@@ -24,23 +24,28 @@ pub(crate) struct Taken {
     excess: Vec<Option<f32>>,
     /// Per material id: whether it is a grain.
     granular: Vec<bool>,
-    /// The reference liquid, whose density the potential is scaled to: water, else the first liquid taken.
+    /// The reference liquid, whose density the potential is scaled to: water, else the first thin liquid taken.
     pub reference: u16,
+    /// Per material id: the viscosity the GPU solves for, Pa s; zero for thin liquids and grains.
+    pub viscosity: Vec<f32>,
+    /// Liquids from this viscosity up are solved for (`viscosity_min_pa_s`).
+    pub viscosity_min: f32,
 }
 
 impl Taken {
     pub fn new(table: &Table, settings: &Settings) -> Taken {
-        let thin = |id: u16| {
-            table.get(MaterialId(id)).filter(|m| m.family == Family::Liquid && m.viscosity_pa_s < settings.matter.viscosity_min_pa_s)
-        };
+        let min = settings.matter.viscosity_min_pa_s;
+        let liquid = |id: u16| table.get(MaterialId(id)).filter(|m| m.family == Family::Liquid);
+        let thin = |id: u16| liquid(id).filter(|m| m.viscosity_pa_s < min);
         let grain = |id: u16| table.get(MaterialId(id)).filter(|m| m.family == Family::Granular);
         let ids = 1..=table.len() as u16;
         let reference = table.id("water").map(|m| m.0).filter(|&w| thin(w).is_some()).or_else(|| ids.clone().find(|&m| thin(m).is_some())).unwrap_or(0);
         let rho_ref = thin(reference).map_or(1.0, |m| m.density_kg_m3);
         let all = 0..=table.len() as u16;
-        let excess = all.clone().map(|id| thin(id).or_else(|| grain(id)).map(|m| m.density_kg_m3 / rho_ref - 1.0)).collect();
-        let granular = all.map(|id| grain(id).is_some()).collect();
-        Taken { excess, granular, reference }
+        let excess = all.clone().map(|id| liquid(id).or_else(|| grain(id)).map(|m| m.density_kg_m3 / rho_ref - 1.0)).collect();
+        let granular = all.clone().map(|id| grain(id).is_some()).collect();
+        let viscosity = all.map(|id| liquid(id).map_or(0.0, |m| if m.viscosity_pa_s >= min { m.viscosity_pa_s } else { 0.0 })).collect();
+        Taken { excess, granular, reference, viscosity, viscosity_min: min }
     }
 
     /// The particle's material and density excess for `material`, zero meaning the reference; None where the GPU
@@ -48,6 +53,11 @@ impl Taken {
     pub fn of(&self, material: u16) -> Option<(u32, f32)> {
         let m = if material == 0 { self.reference } else { material };
         self.excess.get(m as usize).copied().flatten().map(|d| (u32::from(m), d))
+    }
+
+    /// Whether a particle's material word is a viscous liquid's.
+    pub fn is_viscous(&self, word: u32) -> bool {
+        self.viscosity.get((word & 0xffff) as usize).is_some_and(|&mu| mu > 0.0)
     }
 
     /// Whether a particle's material word is a grain's.
@@ -65,7 +75,7 @@ impl Taken {
         let pa = &world.particles;
         (0..pa.len())
             .map(|k| {
-                let (m, d) = self.of(pa.material[k]).ok_or("the GPU solver takes water, brine, oil and grains; viscous liquids run on the CPU")?;
+                let (m, d) = self.of(pa.material[k]).ok_or("the GPU solver takes liquids and grains")?;
                 let m = word(m, pa.seed[k]);
                 Ok(Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]], m, d })
             })
