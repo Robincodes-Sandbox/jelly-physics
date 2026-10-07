@@ -28,5 +28,9 @@ name = "jp"
 path = "src/bin/jp/main.rs"
 required-features = ["gpu"]
 
+[[example]]
+name = "livepour"
+required-features = ["gpu"]
+
 [dev-dependencies]
 rayon.workspace = true

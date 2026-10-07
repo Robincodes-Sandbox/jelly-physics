@@ -7,5 +7,6 @@ node_modules/
 .claude/skills/speckit-*
 /target/
 /public/report/
+/public/twin/
 /public/viewer/build.txt
 /public/cases/data/

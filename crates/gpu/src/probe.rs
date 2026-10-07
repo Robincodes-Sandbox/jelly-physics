@@ -1,0 +1,76 @@
+//! Measures of the pressure solve on the state the solver holds, for diagnosis: the true residual after a given
+//! number of iterations, computed on the CPU from what the GPU solved. Changes nothing the next step sees.
+
+use crate::GpuMatter;
+
+const MATTER: u32 = 1;
+const SOLID: u32 = 2;
+
+impl GpuMatter {
+    /// For each count in `iterations`, the scatter and grid of a substep from the particles as they stand, then the
+    /// pressure solve from its warm start for that many iterations: ‖b − A x‖ / ‖b‖ over MATTER cells, in f64.
+    /// The warm start is restored after each.
+    pub fn pressure_residuals(&mut self, iterations: &[u32]) -> Result<Vec<f64>, String> {
+        let (nx, ny) = self.cells;
+        let bytes = 4 * u64::from(nx * ny);
+        let saved = self.gpu.storage("probe x", bytes);
+        let g = &self.gpu;
+        let copy = |from: &wgpu::Buffer, to: &wgpu::Buffer| {
+            let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+            enc.copy_buffer_to_buffer(from, 0, to, 0, bytes);
+            g.queue.submit([enc.finish()]);
+        };
+        copy(&self.solver.x[0], &saved);
+        let grid_end = self.phases.iter().find(|p| p.0 == "grid").map_or(0, |p| p.1);
+        let mut out = Vec::new();
+        for &k in iterations {
+            let mut ops = self.substep_ops[..grid_end].to_vec();
+            self.solver.record(&mut ops, 0, k);
+            let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("probe") });
+            {
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: None, timestamp_writes: None });
+                g.encode(&mut pass, &ops);
+            }
+            g.queue.submit([enc.finish()]);
+            let kind: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.kind, bytes)?);
+            let b: Vec<f32> = bytemuck::pod_collect_to_vec(&g.read(&self.b1, bytes)?);
+            let x: Vec<f32> = bytemuck::pod_collect_to_vec(&g.read(&self.solver.x[0], bytes)?);
+            out.push(residual(&kind, &b, &x, nx as usize, ny as usize));
+            copy(&saved, &self.solver.x[0]);
+        }
+        Ok(out)
+    }
+}
+
+/// The relative residual of the potential-form Laplacian: diag = non-solid neighbours, −1 per MATTER neighbour.
+fn residual(kind: &[u32], b: &[f32], x: &[f32], nx: usize, ny: usize) -> f64 {
+    let (mut rr, mut bb) = (0.0f64, 0.0f64);
+    for j in 0..ny {
+        for i in 0..nx {
+            let c = j * nx + i;
+            if kind[c] != MATTER {
+                continue;
+            }
+            let (mut d, mut off) = (0.0f64, 0.0f64);
+            for (di, dj) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
+                let (a, bj) = (i as i64 + di, j as i64 + dj);
+                if a < 0 || bj < 0 || a >= nx as i64 || bj >= ny as i64 {
+                    d += 1.0;
+                    continue;
+                }
+                let n = bj as usize * nx + a as usize;
+                if kind[n] == SOLID {
+                    continue;
+                }
+                d += 1.0;
+                if kind[n] == MATTER {
+                    off += f64::from(x[n]);
+                }
+            }
+            let r = f64::from(b[c]) - (d * f64::from(x[c]) - off);
+            rr += r * r;
+            bb += f64::from(b[c]) * f64::from(b[c]);
+        }
+    }
+    (rr / bb.max(1e-300)).sqrt()
+}

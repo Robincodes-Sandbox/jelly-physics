@@ -1,6 +1,9 @@
 // Viewer shell: one scene at the 1.5 cm play pixel (ADR 0015), stepped at 60 ticks a simulated second, with the
 // pointer as a tool. When the ticks cost more than real time, simulated time slows and the status line says so; no
-// tick is skipped. The three-size comparison lives in the report.
+// tick is skipped. The three-size comparison lives in the report. The GPU solver runs the scenes it takes when the
+// browser has WebGPU (gpu.js); everything else runs the CPU reference in wasm.
+
+import * as gpu from './gpu.js';
 
 const SIZE = 0.015;
 const TICK_S = 1 / 60;
@@ -42,22 +45,28 @@ if (METRICS) $('csv').hidden = false;
 $('csv').onclick = () => download(metrics.csv(), `${stem()}-metrics.csv`);
 
 let pane = null;
+// Why the last scene is not on the GPU path, for the status line; and a counter that lets a later start win.
+let gpuWhy = '';
+let starting = 0;
 let paused = false;
 let owed = 0;
 let last = performance.now();
 let simSpent = 0, realSpent = 0;
 let material = 0;
-const pointer = { x: 0, y: 0, down: false, erase: false, lx: 0, ly: 0, grab: false, rect: null };
+// World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
+const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, lx: 0, ly: 0, grab: false, rect: null };
 
 function materialName(h, id) {
   const ptr = jp.jp_material_name(h, id);
   return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, jp.jp_name_len()).slice());
 }
 
-function palette(h) {
+// The GPU path pours water and nothing else.
+function palette(h, waterOnly) {
   const box = $('palette');
   box.replaceChildren();
   for (let id = 1; id <= jp.jp_material_count(h); id++) {
+    if (waterOnly && materialName(h, id) !== 'water') continue;
     const b = document.createElement('button');
     const c = jp.jp_material_colour(h, id).toString(16).padStart(6, '0');
     b.innerHTML = `<i style="background:#${c}"></i>${materialName(h, id)}`;
@@ -68,8 +77,11 @@ function palette(h) {
   }
 }
 
-// A viewer from the scene list, or from a save file's bytes (ADR 0031).
-function start(bytes) {
+// A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
+async function start(bytes) {
+  const run = ++starting;
+  pane?.view?.free();
+  pane = null;
   jp.jp_reset();
   let h;
   if (bytes instanceof ArrayBuffer) {
@@ -92,11 +104,32 @@ function start(bytes) {
   div.className = 'pane';
   const label = document.createElement('div');
   label.className = 'label';
-  const canvas = document.createElement('canvas');
+  let canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = ht;
   div.append(label, canvas);
   if (METRICS) div.append(metrics.canvas, metrics.line);
   $('panes').append(div);
+  // On the GPU path the canvas is the surface, at device pixels: the solver letterboxes the world into it.
+  let view = null, adapter = '';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const surface = () => [Math.round(canvas.getBoundingClientRect().width * dpr), Math.round(canvas.getBoundingClientRect().height * dpr)];
+  if ($('path').value === 'webgpu' && !METRICS && !(bytes instanceof ArrayBuffer)) {
+    canvas.style.width = `${w}px`; canvas.style.height = `${ht}px`;
+    try {
+      ({ view, name: adapter } = await gpu.open(canvas, Number($('scene').value), SIZE));
+      gpuWhy = '';
+    } catch (e) {
+      gpuWhy = e.message.split('\n')[0];
+      // A canvas holds one kind of context for good; the CPU path draws on a fresh one.
+      const fresh = document.createElement('canvas');
+      fresh.width = w; fresh.height = ht;
+      canvas.replaceWith(fresh);
+      canvas = fresh;
+    }
+    if (run !== starting) { view?.free(); return; }
+  } else if ($('path').value === 'webgpu') {
+    gpuWhy = METRICS ? 'metrics record on the CPU path' : 'a save loads on the CPU path';
+  }
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
   // Whole screen pixels per world pixel, the largest that fits the window both ways.
@@ -105,6 +138,10 @@ function start(bytes) {
     scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44) / w, room / ht)));
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
     if (METRICS) metrics.canvas.width = w * scale;
+    if (view) {
+      [canvas.width, canvas.height] = surface();
+      view.resize(canvas.width, canvas.height);
+    }
   };
   fit();
   window.onresize = fit;
@@ -112,6 +149,8 @@ function start(bytes) {
     const r = canvas.getBoundingClientRect();
     pointer.x = jp.jp_view_x0(h) + Math.floor((e.clientX - r.left) / scale);
     pointer.y = jp.jp_view_y0(h) + ht - 1 - Math.floor((e.clientY - r.top) / scale);
+    pointer.cx = (e.clientX - r.left) * canvas.width / r.width;
+    pointer.cy = (e.clientY - r.top) * canvas.height / r.height;
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
   // Pressed on a body, the pointer is a hand; with a solid in body mode it draws the body's rectangle.
@@ -119,6 +158,7 @@ function start(bytes) {
     canvas.setPointerCapture(e.pointerId);
     pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
+    if (view) return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
     const solid = jp.jp_material_family(h, material) === 0;
     pointer.rect = !pointer.erase && !pointer.grab && solid && $('solid').value === 'body' ? [pointer.x, pointer.y] : null;
@@ -132,12 +172,18 @@ function start(bytes) {
     }
     pointer.down = false; pointer.grab = false; pointer.rect = null;
   };
-  pane = { h, w, ht, label, ctx: canvas.getContext('2d'), t: 0, ms: 0 };
+  pane = { h, w, ht, label, view, adapter, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
   metrics.n = 0;
-  palette(h);
+  palette(h, !!view);
+  $('save').disabled = !!view;
+  $('hint').textContent = view ? HINT_GPU : HINT_CPU;
   owed = 0; simSpent = 0; realSpent = 0;
-  draw();
+  if (!view) draw();
 }
+// From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
+globalThis.jpDebug = { lose: () => pane?.view?.lose() };
+const HINT_CPU = 'drag: pour, paint ground, or draw a body  drag a body: carry or throw it  right-drag or shift-drag: erase';
+const HINT_GPU = 'drag: pour water  right-drag or shift-drag: push it';
 
 // The rectangle from the press to the pointer, both pixels included: x0, y0, x1, y1 with the ends exclusive.
 function box() {
@@ -193,7 +239,9 @@ function frame(now) {
   last = now;
   frames++;
   if (now - fpsFrom >= 1000) { fps = Math.round(frames * 1000 / (now - fpsFrom)); frames = 0; fpsFrom = now; }
-  if (!paused && pane) {
+  if (pane?.view) {
+    gpuFrame(real);
+  } else if (!paused && pane) {
     owed += real;
     const t0 = performance.now();
     let stepped = 0;
@@ -212,7 +260,8 @@ function frame(now) {
     if (owed > TICK_S) owed = 0;
     simSpent += stepped * TICK_S; realSpent += real;
     const rate = realSpent > 0 ? simSpent / realSpent : 1;
-    $('status').textContent = `physics v${jp.jp_physics_version()}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} = step ${stepMs.toFixed(1)} + draw ${drawMs.toFixed(1)} + other ${Math.max(0, frameMs - stepMs - drawMs).toFixed(1)} ms`;
+    const why = gpuWhy ? `  (not webgpu: ${gpuWhy})` : '';
+    $('status').textContent = `physics v${jp.jp_physics_version()}  cpu wasm${why}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} = step ${stepMs.toFixed(1)} + draw ${drawMs.toFixed(1)} + other ${Math.max(0, frameMs - stepMs - drawMs).toFixed(1)} ms`;
     const d = performance.now();
     draw();
     if (METRICS) plot();
@@ -222,17 +271,58 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Up to two ticks a frame, each submitted on its own, then one picture. The GPU's time is not visible from here:
+// when it falls behind, frames come further apart and sim/real drops. A failure goes to the CPU path.
+function gpuFrame(real) {
+  const p = pane;
+  let ticks = 0;
+  if (!paused) {
+    owed += real;
+    ticks = Math.min(2, Math.floor(owed / TICK_S));
+    owed -= ticks * TICK_S;
+    if (owed > TICK_S) owed = 0;
+  }
+  let why = null;
+  try {
+    p.view.frame(ticks, pointer.cx, pointer.cy, pointer.down && !pointer.erase, pointer.down && pointer.erase, Number($('brush').value));
+    why = p.view.failed() ?? null;
+  } catch (e) {
+    why = e?.message ?? String(e);
+  }
+  if (why) {
+    console.warn('webgpu failed, falling back:', why);
+    gpuWhy = why.split('\n')[0];
+    $('path').value = 'cpu';
+    start();
+    return;
+  }
+  simSpent += ticks * TICK_S; realSpent += real;
+  const rate = realSpent > 0 ? simSpent / realSpent : 1;
+  if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
+  p.t = p.view.seconds();
+  $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${p.view.vmax().toFixed(2)} m/s`;
+  const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
+  p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
+}
+
 // tools/watch.sh rewrites build.txt after each rebuild; reload onto it, keeping the scene.
 let build = null;
 setInterval(async () => {
   const r = await fetch('viewer/build.txt', { cache: 'no-store' }).catch(() => null);
   if (!r?.ok || r.headers.get('content-type')?.startsWith('text/html')) return;
   const b = await r.text();
-  if (build !== null && b !== build) { sessionStorage.setItem('jp-scene', $('scene').value); location.reload(); }
+  if (build !== null && b !== build) {
+    sessionStorage.setItem('jp-scene', $('scene').value);
+    sessionStorage.setItem('jp-path', $('path').value);
+    location.reload();
+  }
   build = b;
 }, 1000);
 const kept = sessionStorage.getItem('jp-scene');
 if (kept !== null) $('scene').value = kept;
+// ?gpu=0 forces the CPU path; otherwise WebGPU is asked for first.
+const keptPath = sessionStorage.getItem('jp-path');
+$('path').value = new URLSearchParams(location.search).get('gpu') === '0' ? 'cpu' : keptPath ?? 'webgpu';
 
 // Save: the whole state as a file to load back here or hand to `jp state`. The file is named for scene and tick.
 function download(blob, name) {
@@ -255,6 +345,7 @@ $('file').onchange = (e) => { e.target.files[0]?.arrayBuffer().then(start); e.ta
 
 $('scene').onchange = () => start();
 $('restart').onclick = () => start();
+$('path').onchange = () => { gpuWhy = ''; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'resume' : 'pause'; };
 start();
 requestAnimationFrame(frame);

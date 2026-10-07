@@ -86,7 +86,7 @@ impl MatterSolver {
             stats.max_speed_m_s = stats.max_speed_m_s.max(vmax);
             let remaining = dt_s - elapsed;
             let left = s.max_substeps.saturating_sub(n).max(1) as f32;
-            let mut sub = (s.cfl * h / vmax.max(1e-6)).min(remaining);
+            let mut sub = (s.cfl * h / vmax.max(1e-6)).min(s.max_substep_s).min(remaining);
             if let Some(c) = wave {
                 sub = sub.min(s.elastic_cfl * h / c);
             }

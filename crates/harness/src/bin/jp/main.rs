@@ -14,6 +14,7 @@ mod compare;
 mod gpu_bench;
 mod sandbox_bench;
 mod state;
+mod twin;
 mod live;
 use std::process::ExitCode;
 
@@ -41,7 +42,8 @@ fn main() -> ExitCode {
         Some("live") => live::run(&args[2..]),
         Some("state") => state::run(&args[2..]),
         Some("compare") => compare::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare, --gpu for series and bench".into()),
+        Some("twin") => twin::run(&args[2..]),
+        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare | twin, --gpu for series and bench".into()),
     };
     match result {
         Ok(code) => code,

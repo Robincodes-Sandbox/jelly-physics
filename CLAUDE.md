@@ -41,12 +41,14 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `jp bench --gpu <scale> <ticks>` | the same on the GPU solver: adapter, ms per substep, per-phase GPU timestamps; 15 is 2M |
 | `jp series <scene> <s> <every> --gpu` | the series and bands with the matter step on the GPU (liquid of one density only, for now) |
 | `jp live [scale]` / `jp live [scale] --check <dir>` | the dam break in a window on the GPU: drag pours, right- or shift-drag pushes, space pauses, R resets; `--check` scripts the pointer, prints numbers each second, writes stills |
-| `tools/build-web.sh [--single]` | both viewer builds (ADR 0024): `public/viewer/jp.wasm` (stable, simd128 via `.cargo/config.toml`) and the threaded `public/viewer/mt/` (nightly, atomics, wasm-bindgen 0.2.129 CLI); rebuild after any sim change |
+| `tools/build-web.sh [--single]` | the viewer builds (ADR 0024): `public/viewer/jp.wasm` (stable, simd128 via `.cargo/config.toml`) the threaded `public/viewer/mt/` (nightly, atomics, wasm-bindgen 0.2.129 CLI) and the WebGPU `public/viewer/gpu/` (ADR 0032); rebuild after any sim change |
 | `node tools/viewer-bench.mjs [drags\|gravel\|heavy] [url] [--threads n]` | the viewer in headless Chromium with scripted pours: ms a tick and sim/real each second |
 | `node tools/wasm-bench.mjs [file.wasm]` | the heavy pour replayed tick by tick under Node, hash at the end; run under `/usr/bin/time -l` for instructions |
 | `RAYON_NUM_THREADS=1 /usr/bin/time -l jp cases cost/ --jobs 1` | the cost measure on a loaded machine: instructions retired; then `git checkout tests/history/cases.jsonl` |
 | `jp state <file> [--run s] [--every n] [--csv out] [--frame out.png] [--save out]` | a viewer save (ADR 0031): what is in it; with `--run`, steps on with phases timed, metrics every n ticks, every tick to CSV. The viewer's `save` writes the file, `?metrics=1` records the same columns in the browser |
 | `jp compare [filter ...] [--cpu-only] [--no-bands]` | ADR 0032 step 5: fixed workloads on cpu, cpu-awake (settling off) and gpu with the same metrics, then the dam break bands on both; appends `tests/history/compare.jsonl`; rows on a busy machine (GPU over 15 %, load over 2) are flagged and not a baseline |
+| `jp twin <still\|slosh\|drop\|dam\|packed\|all> [--seconds s] [--every ticks] [--set k=v ...]` | the same water on cpu (settle off) and gpu from one world: surface space-time, velocity quiver, energies, judged against theory (sloshing period, wave and dam-break front speeds, rest); every particle tracked across the paths (separation, dye pictures); CSVs and a page in `public/twin/<setup>/`, index at `/twin/`; `--set` as in `jp cases` |
+| `cargo run --release -p jp-harness --example livepour [pour_s] [rest_s]` | the viewer's heavy pour on the live GPU path, headless: count, substeps, speeds, height, particles a pixel each second |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 
 ## Docs index

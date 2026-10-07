@@ -9,5 +9,8 @@ bytemuck = { version = "=1.25.2", features = ["derive"] }
 jp-base.workspace = true
 jp-materials.workspace = true
 jp-world.workspace = true
-pollster = "=1.0.1"
 wgpu = "=30.0.1"
+
+# A browser gets its device by awaiting; only native code blocks on it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "=1.0.1"

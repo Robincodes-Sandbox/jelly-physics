@@ -1,7 +1,8 @@
 #!/bin/bash
-# Both browser builds of the viewer (ADR 0024): public/viewer/jp.wasm, single-threaded, stable Rust; and
-# public/viewer/mt/, threaded, nightly with atomics and a shared memory, a rayon pool of web workers behind
-# wasm-bindgen's glue. The viewer takes the threaded one when the page is cross-origin isolated.
+# The browser builds of the viewer: public/viewer/jp.wasm, single-threaded, stable Rust (ADR 0024);
+# public/viewer/gpu/, the GPU solver on WebGPU behind wasm-bindgen's glue, stable (ADR 0032); and public/viewer/mt/,
+# threaded, nightly with atomics and a shared memory, a rayon pool of web workers behind wasm-bindgen's glue. The
+# viewer asks for WebGPU first, then takes the threaded CPU build when the page is cross-origin isolated.
 # usage: tools/build-web.sh [--single]
 cd "$(dirname "$0")/.." || exit 1
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
@@ -10,6 +11,11 @@ out=target/wasm32-unknown-unknown/release/jp_web.wasm
 cargo build --release -p jp-web --target wasm32-unknown-unknown 2>&1 | grep -E "^(error|warning)" -A5
 [ -f "$out" ] || exit 1
 cp "$out" public/viewer/jp.wasm
+gpu=target/wasm32-unknown-unknown/release/jp_webgpu.wasm
+cargo build --release -p jp-webgpu --target wasm32-unknown-unknown 2>&1 | grep -E "^(error|warning)" -A5
+[ -f "$gpu" ] || exit 1
+rm -rf public/viewer/gpu
+wasm-bindgen --target web --no-typescript --out-dir public/viewer/gpu "$gpu" || exit 1
 if [ "$1" != "--single" ]; then
   # The linker exports what wasm-bindgen-rayon's workers need to set up their thread-local storage; without
   # --shared-memory and --import-memory the memory is not shared and postMessage fails to clone it.

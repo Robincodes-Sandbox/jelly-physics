@@ -26,3 +26,10 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
    Differences to judge: the frictional heap is rounder and smoother, the column runs out where the old one stood,
    and a resting heap's surface still creeps (WRONG, fix in hand). Yes makes it the default for every granular
    material, then threads.
+
+8. **GPU water: does it feel like the CPU's now?** https://pixel-game-4.projects.localhost/ with the path select on
+   webgpu, against the same pour on cpu. The pour no longer packs or churns. The particle-by-particle comparison
+   is at https://pixel-game-4.projects.localhost/twin/ (dye pictures per setup; still water identical, slosh within
+   0.6 px median after 10 s). The fix made the CPU take two substeps a tick, at about 1.6x its cost in calm scenes;
+   it compressed the same way at one. The alternative is a GPU-only bound, leaving the CPU fallback faster but
+   packing under heavy pours. Keep it on both (current), or GPU only?

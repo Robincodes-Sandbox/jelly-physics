@@ -1,5 +1,5 @@
 //! The pressure solve as recorded dispatches: conjugate gradients on the fine level, a multigrid V-cycle as the
-//! preconditioner (`shaders/mg.wgsl`), dot products by fixed tree (`shaders/reduce.wgsl`). A fixed number of
+//! preconditioner (`shaders/mg.wgsl`, Galerkin coarse operators as `jp-matter`'s), dot products by fixed tree (`shaders/reduce.wgsl`). A fixed number of
 //! iterations: no tick waits on the GPU to test a residual. Every level works on its active tiles only
 //! (`shaders/tiles.wgsl`), dispatched indirectly from the tile count the substep found.
 
@@ -37,6 +37,7 @@ pub struct Solver {
     coarsen: usize,
     tiles_reset: usize,
     tiles_mark: usize,
+    coefs: usize,
     first: usize,
     sweep: usize,
     residual: usize,
@@ -68,17 +69,19 @@ pub struct Shared<'a> {
 impl Solver {
     /// `rhs` are the right-hand sides this solver will be asked for, by index, each with whether it warm-starts.
     pub fn new(gpu: &mut Gpu, sh: &Shared, rhs: &[(&wgpu::Buffer, bool)]) -> Solver {
-        let mg = gpu.module("mg", include_str!("shaders/mg.wgsl"), 9);
+        let mg = gpu.module("mg", include_str!("shaders/mg.wgsl"), 10);
         let cgm = gpu.module("cg", include_str!("shaders/cg.wgsl"), 10);
         let red = gpu.module("reduce", include_str!("shaders/reduce.wgsl"), 7);
-        let tl = gpu.module("tiles", include_str!("shaders/tiles.wgsl"), 4);
+        let tl = gpu.module("tiles", include_str!("shaders/tiles.wgsl"), 5);
         let n = sh.nx * sh.ny;
         let f32s = |n: u32| 4 * u64::from(n);
         let (r, z, d, q) = (gpu.storage("r", f32s(n)), gpu.storage("z", f32s(n)), gpu.storage("d", f32s(n)), gpu.storage("q", f32s(n)));
         let scal = gpu.storage("scalars", 32);
-        let dummy = gpu.storage("dummy", 16);
+        // The coarsest level's missing coarser level: four buffers, not one, as WebGPU refuses a buffer bound twice
+        // in one group where either binding is writable.
+        let dummy: Vec<wgpu::Buffer> = (0..5).map(|_| gpu.storage("dummy", 16)).collect();
 
-        // Level buffers: kind, b, x, y, r, tile flags and list. The fine level's b is CG's r and its y is CG's z.
+        // Level buffers: kind, coefficients, b, x, y, r, tile flags and list. The fine level's b is CG's r and its y is CG's z.
         let mut dims = vec![(sh.nx, sh.ny)];
         while dims.len() < 16 {
             let (w, h) = dims[dims.len() - 1];
@@ -89,6 +92,7 @@ impl Solver {
         }
         struct Bufs {
             kind: Option<wgpu::Buffer>,
+            coef: wgpu::Buffer,
             b: Option<wgpu::Buffer>,
             x: wgpu::Buffer,
             y: Option<wgpu::Buffer>,
@@ -106,7 +110,8 @@ impl Solver {
             let (kind, b, y) = (own("kind l"), own("b l"), own("y l"));
             let (x, r) = (gpu.storage("x l", f32s(m)), gpu.storage("r l", f32s(m)));
             let (flags, list) = (gpu.storage("tile flags", f32s(tx * ty)), gpu.storage("tile list", f32s(tx * ty)));
-            bufs.push(Bufs { kind, b, x, y, r, flags, list, args: gpu.indirect_args("tile args") });
+            let coef = gpu.storage("coef l", 16 * u64::from(m));
+            bufs.push(Bufs { kind, coef, b, x, y, r, flags, list, args: gpu.indirect_args("tile args") });
         }
         let kind = |l: usize| bufs[l].kind.as_ref().unwrap_or(sh.kind);
         let b = |l: usize| bufs[l].b.as_ref().unwrap_or(&r);
@@ -116,12 +121,13 @@ impl Solver {
             let last = l + 1 == dims.len();
             let (cw, ch) = dims.get(l + 1).copied().unwrap_or((0, 0));
             let cfg = Cfg { nx: w, ny: h, n: w * h, a: sh.coarse_sweep_pairs, c: cw, d: ch, ..Cfg::default() };
-            let (kc, cb, cy, cl) = if last { (&dummy, &dummy, &dummy, &dummy) } else { (kind(l + 1), b(l + 1), y(l + 1), &bufs[l + 1].list) };
+            let (kc, cb, cy, cl, cc) =
+                if last { (&dummy[0], &dummy[1], &dummy[2], &dummy[3], &dummy[4]) } else { (kind(l + 1), b(l + 1), y(l + 1), &bufs[l + 1].list, &bufs[l + 1].coef) };
             let bl = &bufs[l];
-            let s1 = gpu.bind(&mg, cfg, sh.params, &[kind(l), kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl]);
-            let s2 = gpu.bind(&mg, cfg, sh.params, &[kind(l), kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl]);
+            let s1 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl, cc]);
+            let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc]);
             let args = gpu.indirect[bl.args].clone();
-            let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args]);
+            let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args, &bl.coef]);
             levels.push(Level { nx: w, ny: h, s1, s2, tiles: tiles_of(w, h), tile_bind, args: bl.args });
         }
         let cfg = Cfg { nx: sh.nx, ny: sh.ny, n, ..Cfg::default() };
@@ -152,6 +158,7 @@ impl Solver {
             coarsen: p(gpu, &mg, "coarsen"),
             tiles_reset: p(gpu, &tl, "reset"),
             tiles_mark: p(gpu, &tl, "mark"),
+            coefs: p(gpu, &tl, "coefs"),
             first: p(gpu, &mg, "first"),
             sweep: p(gpu, &mg, "sweep"),
             residual: p(gpu, &mg, "residual"),
@@ -176,9 +183,11 @@ impl Solver {
         self.levels.len()
     }
 
-    /// Coarse cell types from the fine level's, then every level's active tiles; once per substep after
-    /// classification.
+    /// The fine level's coefficients from its cell types, every coarser level's from the one above, then every
+    /// level's active tiles; once per substep after classification.
     pub fn record_levels(&self, ops: &mut Vec<Op>) {
+        let f = &self.levels[0];
+        ops.push(Op { pipe: self.coefs, bind: f.tile_bind, groups: groups(f.nx * f.ny) });
         for l in 0..self.levels.len().saturating_sub(1) {
             let c = &self.levels[l + 1];
             ops.push(Op { pipe: self.coarsen, bind: self.levels[l].s1, groups: groups(c.nx * c.ny) });

@@ -23,26 +23,42 @@ fn classify(@builtin(global_invocation_id) id: vec3<u32>) {
     kind[c] = k;
 }
 
-// Faces on a solid boundary hold the solid's velocity (zero); gravity acts on faces with particle weight.
+// The scatter as face velocities, before any force: FLIP's old field is copied from this (as the CPU's is), so its
+// increment carries gravity and the solid boundary whole.
 @compute @workgroup_size(256)
 fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
     let f = idx(id);
     if (f >= nu() + nv()) { return; }
-    var w: i32; var m: i32; var a: u32; var b: u32; var g = 0.0;
+    var w: i32; var m: i32;
+    if (f < nu()) {
+        w = acc[f]; m = acc[nu() + f];
+    } else {
+        let e = f - nu();
+        w = acc[2u * nu() + e]; m = acc[2u * nu() + nv() + e];
+    }
+    vel[f] = select(0.0, f32(m) / f32(w), w > 0);
+    valid[f] = select(0u, 1u, w > 0);
+}
+
+// Then the forces: faces on a solid boundary hold the solid's velocity (zero); gravity acts on faces with particle
+// weight.
+@compute @workgroup_size(256)
+fn forces(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nu() + nv()) { return; }
+    var a: u32; var b: u32; var g = 0.0;
     if (f < nu()) {
         let i = i32(f % (P.nx + 1u)); let j = i32(f / (P.nx + 1u));
-        w = acc[f]; m = acc[nu() + f];
         a = kind_at(i - 1, j); b = kind_at(i, j);
     } else {
         let e = f - nu();
         let i = i32(e % P.nx); let j = i32(e / P.nx);
-        w = acc[2u * nu() + e]; m = acc[2u * nu() + nv() + e];
         a = kind_at(i, j - 1); b = kind_at(i, j);
         g = P.g * P.dt;
     }
-    var ok = w > 0;
+    var ok = valid[f] != 0u;
     var val = 0.0;
-    if (ok) { val = f32(m) / f32(w) - g; }
+    if (ok) { val = vel[f] - g; }
     if (a == SOLID || b == SOLID) { val = 0.0; ok = (a == SOLID) != (b == SOLID); }
     vel[f] = val;
     valid[f] = select(0u, 1u, ok);

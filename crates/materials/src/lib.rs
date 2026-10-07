@@ -60,6 +60,7 @@ pub struct MatterSettings {
     pub elastic_cfl: f32,
     pub cfl: f32,
     pub max_substeps: u32,
+    pub max_substep_s: f32,
     pub matter_cell_fill: f32,
     pub density_correction: f32,
     pub correction_max_iterations: u32,

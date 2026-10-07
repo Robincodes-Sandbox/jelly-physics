@@ -214,7 +214,7 @@ pub fn toml_text(v: &toml::Value) -> String {
 }
 
 /// Replaces `key = ...` after the line `anchor` (before the next table header), or at the top level when no anchor.
-fn set_key(src: &str, anchor: Option<&str>, key: &str, value: &str) -> Option<String> {
+pub fn set_key(src: &str, anchor: Option<&str>, key: &str, value: &str) -> Option<String> {
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
     let mut inside = anchor.is_none();
     let mut done = false;

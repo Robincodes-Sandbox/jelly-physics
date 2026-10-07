@@ -57,8 +57,75 @@ So the solver keeps what a renderer will want in its buffers: a density field pe
 particle. It writes a material and pixel texture of the world each tick. Effects share the frame's GPU budget with
 the solver. The CPU fallback keeps the plain pixel render; it is there to keep things working, not to match.
 
+## Step 1: the browser build, liquid only (2026-10-07)
+
+**Shape.** A third viewer build, `crates/webgpu` (`jp-webgpu`), into `public/viewer/gpu/` through wasm-bindgen's
+glue, because wgpu's web backend calls the browser through it. Its dependencies are pinned to the versions wgpu
+=30.0.1 already resolves to: wasm-bindgen =0.2.129, wasm-bindgen-futures =0.4.79, web-sys =0.3.106. `gpu.js` asks
+for an adapter; the path select and `?gpu=0` choose. The CPU wasm runs instead when there is no adapter, when the
+scene has bodies or a script, or when the device is lost mid-run, and the status line says why.
+
+**The live path** (`crates/gpu/src/live.rs`, `live/`).
+- The particle count lives on the GPU. The pour offers candidates from the CPU. Each claims a slot through atomics
+  only while its cell holds less than a cell at rest.
+- Leavers below the world or past the grid's edge are compacted on the GPU. Which stayer fills which hole depends on
+  thread order, so the live view is not a reference.
+- `Live::headless` runs the same path without a surface, natively, for measuring:
+  `cargo run --release -p jp-harness --example livepour`.
+
+**Fixes found by comparing with the CPU.**
+- *FLIP's old field* was copied before the walls zeroed their faces. It carried gravity into the walls, and a
+  column at rest sank. Now it is copied after, as on the CPU.
+- *Four correction iterations, as the CPU uses.* At three, water packed two to a pixel stalled short of its level.
+  Test: `tests/gpu_level.rs`.
+- *Galerkin coarsening.*
+  - The GPU multigrid rediscretised each coarse level ("matter if any child", restriction × 0.5). At the free
+    surface and the walls that is a different operator from the fine one, so it preconditioned badly. Measured
+    with `GpuMatter::pressure_residuals` on 194 px of deep water: after 6 PCG iterations the relative residual was
+    0.2 to 0.5, and 32 iterations were needed.
+  - The levels now aggregate the fine operator (R A P with piecewise-constant transfers, as `multigrid.rs` does),
+    with per-cell coefficients (diag, ax, ay, matter) and prolongation × 1.6.
+  - The residual reaches the f32 floor, 2e-4, in 6 to 8 iterations; the CPU reaches 4e-6 in 14. Deep water now
+    holds its level: 194.0 px on both paths, v99 0.02 m/s against the CPU's 0.01.
+  - `pcg_iterations` = 8.
+- *At most 1/120 s a substep, on both paths* (`matter.max_substep_s`, PHYSICS_VERSION 7).
+  - The density correction is a fraction of the overfill a substep, capped at a quarter cell. At one substep a
+    tick it does half the work a second.
+  - The heavy pour (three 64 px nozzles in turn for 30 s, then 20 s of rest): the GPU at one substep packed to 1.9
+    particles a pixel and churned (v50 1.3 m/s). The CPU forced to one substep (cfl 8) packed to 2.2 to 2.5.
+  - The CPU had looked better only because water spilling out of its box kept falling at 8 m/s. That pushed it to
+    two substeps, while the GPU deletes spillers at its grid edge and so took one.
+  - With the bound, both rest at 1.37 a pixel with v99 1.5 m/s and v50 0.7 m/s. Slosh keeps 0.94 of its amplitude a
+    period on both, against 0.68 before.
+  - Cost on the CPU, quiet machine (`cost/`, one thread): 108 G instructions against 67 G, and water-pour at 0.94
+    ms a tick against 0.45. Every cost case that passed still passes.
+  - Cases:
+    - `liquid/oil-rises` needed 10 s rather than 6. Its overturn grows from round-off on a flat interface, and with
+      two substeps it starts 1.5 s later.
+    - `settle/gate`'s front moved from 50.75 to 49.99 px, against a band of 50 to 70 and a theory of about 60. It
+      shows WRONG; it is the grain friction shortfall ADR 0030 stage 1 fixes.
+    - The heap flicker diagnostics went to PASS.
+
+**Measuring like for like.** `jp twin` runs the same water on both paths from one world.
+- It records surfaces, velocity fields and energies, and tracks every particle by index: the separation of each
+  particle between paths, and dye pictures coloured by starting position.
+- At 10 s the median separation is 4e-6 px for still water, 0.6 px for the slosh and 0.46 px for packed water.
+- The drop and the dam break separate exponentially (e-folding 4.7 s and 1.5 s). The separation starts at the
+  surface and at the front, from below 0.2 px at 1 s. That is chaos, not a bias.
+
+**Cost** (M5, `jp bench --gpu`, two substeps a tick): 3.3 ms a substep at 50k particles, 5.8 ms at 230k and 36 ms at
+2M, with 745 to 947 dispatches a substep. The multigrid's sweeps are most of it, so fusing kernels comes before
+anything else.
+
+**Limits.**
+- The pressure and multigrid kernels bind 10 storage buffers. WebGPU's default is 8. The device asks for the
+  adapter's own limits; where they are lower, the pipelines fail and the viewer falls back to the CPU.
+- The GPU deletes water at the rim of a full box that the CPU keeps (about 2% of a full tank). This is the grid's
+  edge margin.
+
 ## Open
 
-- The browser build's shape. wgpu needs wasm-bindgen and an async entry point. It could be a third viewer build,
-  or folded into the threaded one.
+- Strata (`jp report`) runs its PCG to the 400-iteration cap at 0.1 and 0.2 m and loses particles at one of
+  them. It did so before the substep bound too; which scale fails moves with it. It is a CPU fault in mixed
+  densities, so it comes before step 2.
 - A GPU budget case at the viewer's tank size, timed. It needs a timer that the run-twice hash ignores.

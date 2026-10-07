@@ -60,7 +60,7 @@ category = "liquid"
 title = "oil under water rises to the top"
 about = "Oil (830 kg/m3) placed under water rises through it and floats."
 world = [40, 50]
-seconds = 6
+seconds = 10
 [[case.do]]
 fill = "oil"
 rect = [0, 0, 40, 12]

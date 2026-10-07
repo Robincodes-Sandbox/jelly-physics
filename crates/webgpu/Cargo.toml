@@ -1,0 +1,18 @@
+[package]
+name = "jp-webgpu"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# The browser build on WebGPU (ADR 0032): the GPU solver in a canvas, with wasm-bindgen's glue because wgpu's web
+# backend calls the browser through it. The versions are the ones wgpu 30 already resolves to.
+[dependencies]
+jp-gpu.workspace = true
+jp-harness.workspace = true
+jp-sim.workspace = true
+wasm-bindgen = "=0.2.129"
+wasm-bindgen-futures = "=0.4.79"
+web-sys = { version = "=0.3.106", features = ["HtmlCanvasElement"] }

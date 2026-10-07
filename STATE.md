@@ -130,7 +130,22 @@ GPU solver, branch `gpu-solver` from master at 43f9f5f (Robin, 2026-10-06: "spee
 CPU as fallback when GPU isn't available"). ADR 0032 (proposed): the GPU becomes the default in the viewer and
 natively, the CPU wasm is the fallback, the state stays on the GPU, and families are ported in cost order, each
 judged by the CPU bands. The baseline: 94k water particles at 3.9 ms a tick on the M5 GPU (`jp bench --gpu 3.2`),
-against 32 ms on the CPU for a full tank of water and gravel. Next: step 1, the browser build on WebGPU, liquid only.
+against 32 ms on the CPU for a full tank of water and gravel.
+
+Step 1 done (2026-10-07, ADR 0032 "Step 1"): the browser build on WebGPU, liquid only. It is the path select at
+https://pixel-game-4.projects.localhost/; `?gpu=0` or a lost device falls back to the CPU. Comparing with the CPU
+found three GPU faults and fixed them (FLIP's old field, three correction iterations, a non-Galerkin multigrid that
+preconditioned badly). It also found a fault on both paths: at one substep a tick the density correction did half
+its work and poured water packed. Now `matter.max_substep_s` = 1/120 s, PHYSICS_VERSION 7, costing the CPU about
+1.6x in calm scenes (ROBIN-TODO 8). `jp twin` compares the paths particle by particle. At 10 s, still water is
+identical, slosh and packed water are within a pixel median, and the drop and dam diverge by chaos from the
+surface and front. The GPU costs 3.3 ms a substep at 50k particles, 5.8 at 230k and 36 at 2M, at 745 to 947
+dispatches a substep.
+
+Next on the GPU, in order:
+- fused kernels: the multigrid's dispatches are most of the cost;
+- the renderer's faint vertical seams near the surface;
+- step 2, mixed densities and viscosity, each judged by `jp twin` and the CPU bands.
 `matter-states` waits at the same commit. Robin, same day: much more graphics to come. The pixel data is the
 basis for rendering a solid, real-feeling world, and rendering reads the GPU buffers in place (ADR 0032,
 Rendering).

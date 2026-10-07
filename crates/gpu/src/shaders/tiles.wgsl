@@ -6,6 +6,7 @@
 @group(0) @binding(3) var<storage, read_write> flags: array<u32>;
 @group(0) @binding(4) var<storage, read_write> list: array<u32>;
 @group(0) @binding(5) var<storage, read_write> args: array<atomic<u32>>;
+@group(0) @binding(6) var<storage, read_write> coef: array<vec4<f32>>;
 
 var<workgroup> any_matter: atomic<u32>;
 
@@ -28,4 +29,23 @@ fn mark(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li
         flags[t] = ((flags[t] & 1u) << 1u) | on;
         if (on == 1u) { list[atomicAdd(&args[0], 1u)] = t; }
     }
+}
+
+// The fine level's coefficients from its cell kinds (multigrid's `coef`): diag = non-solid neighbours, -1 to each
+// MATTER neighbour on the right and above. Over every cell.
+@compute @workgroup_size(256)
+fn coefs(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= cfg.nx * cfg.ny) { return; }
+    if (kind[c] != MATTER) { coef[c] = vec4<f32>(0.0); return; }
+    let i = c % cfg.nx; let j = c / cfg.nx;
+    var d = 0.0;
+    let nb = array<vec2<i32>, 4>(vec2(i32(i) + 1, i32(j)), vec2(i32(i) - 1, i32(j)), vec2(i32(i), i32(j) + 1), vec2(i32(i), i32(j) - 1));
+    var k = array<u32, 4>(AIR, AIR, AIR, AIR);
+    for (var q = 0u; q < 4u; q++) {
+        let p = nb[q];
+        if (p.x >= 0 && p.y >= 0 && p.x < i32(cfg.nx) && p.y < i32(cfg.ny)) { k[q] = kind[u32(p.y) * cfg.nx + u32(p.x)]; }
+        if (k[q] != SOLID) { d += 1.0; }
+    }
+    coef[c] = vec4<f32>(d, select(0.0, -1.0, k[0] == MATTER), select(0.0, -1.0, k[2] == MATTER), 1.0);
 }

@@ -1,0 +1,82 @@
+// Matter into and out of the live view. The nozzle's candidates come from the CPU; each takes a slot only while its
+// cell holds fewer than a cell's worth of particles at rest, so pouring into water adds nothing and a pour fills
+// empty space as the CPU's does. Matter leaves as it does on the CPU, below the world's bottom edge, and also past
+// the grid's, which the solver cannot hold: piled into the clamped edge cells it would be crushed. The particle
+// count lives here and is copied into Params.np.
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
+// np, the candidates this tick, the slots there are and the particles a cell takes; then this tick's leavers, and
+// the holes they leave below the new count and the particles above it that fill them.
+struct Count {
+    np: atomic<u32>, n: u32, cap: u32, full: u32,
+    gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, _p: u32,
+}
+@group(0) @binding(2) var<storage, read_write> parts: array<Part>;
+@group(0) @binding(3) var<storage, read_write> count: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read_write> cand: array<Part>;
+@group(0) @binding(5) var<storage, read_write> live: Count;
+// Holes at [0, cap), movers at [cap, 2 cap).
+@group(0) @binding(6) var<storage, read_write> moves: array<u32>;
+
+// `count` holds the last substep's particles per cell and is cleared before the next scatter, so claiming in it
+// here leaves the solver's view of the grid untouched.
+@compute @workgroup_size(256)
+fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= live.n) { return; }
+    let p = cand[k];
+    let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
+    if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { return; }
+    let c = u32(g.y) * P.nx + u32(g.x);
+    if (atomicAdd(&count[c], 1u) >= live.full) { return; }
+    let i = atomicAdd(&live.np, 1u);
+    if (i < live.cap) { parts[i] = p; }
+}
+
+// Claims past the last slot were not written: the count stops at the capacity.
+@compute @workgroup_size(1)
+fn commit() {
+    atomicMin(&live.np, live.cap);
+}
+
+// Below y = 0, or where grid_xy would clamp; a position that is not a number is out too.
+fn out(p: Part) -> bool {
+    let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
+    let lo = vec2<f32>(1.5);
+    let hi = vec2<f32>(f32(P.nx) - 2.5, f32(P.ny) - 2.5);
+    return !(p.x.y >= 0.0 && all(g >= lo) && all(g <= hi));
+}
+
+@compute @workgroup_size(256)
+fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= atomicLoad(&live.np)) { return; }
+    if (out(parts[k])) { atomicAdd(&live.gone, 1u); }
+}
+
+// The particles stay packed below the new count: each leaver under it is a hole, and as many stayers sit at or
+// above it. Which stayer fills which hole depends on the order threads land in; the live view is not a reference.
+@compute @workgroup_size(256)
+fn leave_pair(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    let np = atomicLoad(&live.np);
+    if (k >= np) { return; }
+    let m = np - atomicLoad(&live.gone);
+    let o = out(parts[k]);
+    if (k < m && o) { moves[atomicAdd(&live.holes, 1u)] = k; }
+    if (k >= m && !o) { moves[live.cap + atomicAdd(&live.movers, 1u)] = k; }
+}
+
+@compute @workgroup_size(256)
+fn leave_move(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= atomicLoad(&live.holes)) { return; }
+    parts[moves[k]] = parts[moves[live.cap + k]];
+}
+
+@compute @workgroup_size(1)
+fn leave_commit() {
+    atomicSub(&live.np, atomicLoad(&live.gone));
+    atomicStore(&live.gone, 0u);
+    atomicStore(&live.holes, 0u);
+    atomicStore(&live.movers, 0u);
+}

@@ -9,6 +9,7 @@ granular_model = "frictional"    # "frictional" (brief 5.4 A) or "elastoplastic"
 elastic_cfl = 1.0             # an elastic wave crosses at most this fraction of a cell per substep
 cfl = 4.0                     # a particle crosses at most this many matter cells per substep; advection sweeps half pixels, so nothing tunnels (ADR 0023)
 max_substeps = 64             # a guard against a blow-up, reported when hit; not a throttle
+max_substep_s = 0.0084        # at most 1/120 s: the density correction is a fraction a substep capped at a quarter cell, so at one substep a tick it does half the work a second and poured water packs to 1.9 to 2.5 a pixel and churns, on both paths (ADR 0032)
 matter_cell_fill = 0.2        # a cell holding at least this fraction of its rest particle volume is MATTER
 density_correction = 0.3      # fraction of a cell's over- or underfill corrected per substep; underfill only inside the body
 correction_max_iterations = 4 # the correction is a nudge, not a constraint: what is left is seen next substep
@@ -50,7 +51,7 @@ tile_px = 8                   # four by four matter cells
 margin_px = 2                 # how near a fast particle or a changed pixel wakes settled matter
 
 [gpu]
-pcg_iterations = 6
-correction_iterations = 3
-coarsest_cells = 4096         # stop coarsening at this many cells; that level is one workgroup
-coarse_sweep_pairs = 16       # Jacobi sweep pairs on the coarsest level
+pcg_iterations = 8              # Galerkin MGPCG reaches the f32 floor (2e-4 relative) in 6 to 8
+correction_iterations = 4     # as the CPU's: at 3, water packed two to a pixel stalls short of its level and clumps
+coarsest_cells = 64            # stop coarsening at this many cells; that level is one workgroup
+coarse_sweep_pairs = 32        # Jacobi sweep pairs on the coarsest level

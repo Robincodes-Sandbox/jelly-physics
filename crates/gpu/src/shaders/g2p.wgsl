@@ -8,7 +8,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32> }
 @group(0) @binding(4) var<storage, read_write> dvel: array<f32>;
 @group(0) @binding(5) var<storage, read_write> solid_px: array<u32>;
 @group(0) @binding(6) var<storage, read_write> stat: array<atomic<u32>>;
-// The faces straight after the scatter, gravity included, extrapolated like vel.
+// The faces straight after the scatter, before any force, extrapolated like vel.
 @group(0) @binding(7) var<storage, read_write> old: array<f32>;
 
 // x: value, y and z: the affine sums (unscaled).
@@ -62,11 +62,11 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     let gv = gather(&f, g.x - 0.5, g.y);
     let vg = vec2<f32>(gu.x, gv.x);
     if (P.flip > 0.0) {
-        // The old field holds this substep's gravity; the weights sum to one, so it comes off the gather whole.
+        // The old field is the scatter before gravity and the walls, so the increment carries both.
         f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 2u);
         let ou = gather(&f, g.x, g.y - 0.5).x;
         f = load(nu(), P.nx, g.x - 0.5, g.y, 2u);
-        let ov = gather(&f, g.x - 0.5, g.y).x + P.g * P.dt;
+        let ov = gather(&f, g.x - 0.5, g.y).x;
         p.v = P.flip * (p.v + vg - vec2<f32>(ou, ov)) + (1.0 - P.flip) * vg;
     } else {
         p.v = vg;

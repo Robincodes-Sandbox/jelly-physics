@@ -841,6 +841,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "jp-webgpu"
+version = "0.1.0"
+dependencies = [
+ "jp-gpu",
+ "jp-harness",
+ "jp-sim",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "jp-world"
 version = "0.1.0"
 dependencies = [

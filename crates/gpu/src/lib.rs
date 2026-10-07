@@ -6,6 +6,7 @@
 
 mod kernels;
 mod live;
+mod probe;
 mod solve;
 
 use bytemuck::{Pod, Zeroable};
@@ -13,6 +14,8 @@ use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{Particles, World, CHUNK_SIZE};
 use kernels::{groups, Cfg, Gpu, Op};
 pub use live::{Input, Live};
+/// For a caller that makes its own surface target, such as a browser canvas.
+pub use wgpu;
 use solve::{Shared, Solver};
 
 /// Cells of empty margin around the box (as in `jp-matter`).
@@ -60,6 +63,8 @@ pub struct GpuMatter {
     params: wgpu::Buffer,
     p: Params,
     parts: wgpu::Buffer,
+    /// Particles per cell, from the last substep's scatter.
+    count: wgpu::Buffer,
     stat: wgpu::Buffer,
     tick_ops: Vec<Op>,
     substep_ops: Vec<Op>,
@@ -68,6 +73,7 @@ pub struct GpuMatter {
     cfl: f32,
     flip_relax_s: f32,
     max_substeps: u32,
+    max_substep_s: f32,
     vmax: f32,
     pub adapter: String,
     pub levels: usize,
@@ -77,6 +83,10 @@ pub struct GpuMatter {
     /// The box's solid pixels row by row (2 nx by 2 ny).
     solid_px: Vec<u32>,
     solid_pxb: wgpu::Buffer,
+    /// Kept for `probe`: the solver's recordings, the cell kinds and the pressure right-hand side.
+    solver: Solver,
+    kind: wgpu::Buffer,
+    b1: wgpu::Buffer,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -94,6 +104,7 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
 
 impl GpuMatter {
     /// Takes the world's particles and fixed terrain at this moment; the terrain is fixed for the run.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn new(world: &World, table: &Table, settings: &Settings) -> Result<GpuMatter, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let (gpu, adapter, _) = pollster::block_on(device(&instance, None))?;
@@ -104,13 +115,19 @@ impl GpuMatter {
     fn build(mut gpu: Gpu, adapter: String, world: &World, table: &Table, settings: &Settings, capacity: u32) -> Result<GpuMatter, String> {
         let s = settings.pixel_size_m;
         let pa = &world.particles;
-        if pa.is_empty() {
+        if capacity == 0 {
             return Err("no particles".into());
+        }
+        if (0..pa.len()).any(|k| table.family(MaterialId(pa.material[k])) != Some(Family::Liquid)) {
+            return Err("the GPU spike takes liquid only".into());
         }
         if (0..pa.len()).any(|k| pa.mass_kg[k] != pa.mass_kg[0]) {
             return Err("the GPU spike takes a liquid of one density".into());
         }
         let (mut x0, mut y0, mut x1, mut y1) = box_of(world, table);
+        if x0 > x1 && pa.is_empty() {
+            return Err("nothing to hold the liquid: no terrain and no particles".into());
+        }
         for k in 0..pa.len() {
             let (px, py) = (jp_base::dmath::floor_i32(pa.x_m[k] / s), jp_base::dmath::floor_i32(pa.y_m[k] / s));
             (x0, y0, x1, y1) = (x0.min(px), y0.min(py), x1.max(px), y1.max(py));
@@ -159,9 +176,7 @@ impl GpuMatter {
                 u32::from(n >= 2)
             })
             .collect();
-        let mut parts_host: Vec<Part> = (0..pa.len())
-            .map(|k| Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]] })
-            .collect();
+        let mut parts_host = parts_of(world);
         parts_host.resize(capacity as usize, Part::default());
 
         let nf = (nx + 1) * ny + nx * (ny + 1);
@@ -202,13 +217,14 @@ impl GpuMatter {
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
         let ext = gpu.pipe(&upd_m, "extrapolate");
         if m.flip_relax_s > 0.0 {
-            // The field before the solve, extrapolated three layers into `old` for the FLIP increment; vel2 and
+            // The scatter before any force, extrapolated three layers into `old` for the FLIP increment; vel2 and
             // valid2 are free until the solve's own extrapolation.
             for (from, to) in [((&vel, &valid), (&old, &oldv)), ((&old, &oldv), (&vel2, &valid2)), ((&vel2, &valid2), (&old, &oldv))] {
                 let b = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], from.0, from.1, to.0, to.1]);
                 ops.push(Op { pipe: ext, bind: b, groups: gp(nf) });
             }
         }
+        ops.push(Op { pipe: gpu.pipe(&grid_m, "forces"), bind: gb, groups: gp(nf) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: gb, groups: gp(nc) });
         solver.record_levels(&mut ops);
         phases.push(("grid", ops.len()));
@@ -237,6 +253,7 @@ impl GpuMatter {
             params,
             p,
             parts,
+            count,
             stat,
             tick_ops,
             substep_ops: ops,
@@ -244,13 +261,27 @@ impl GpuMatter {
             cfl: m.cfl,
             flip_relax_s: m.flip_relax_s,
             max_substeps: m.max_substeps,
+            max_substep_s: m.max_substep_s,
             vmax: 0.0,
             adapter,
             cells: (nx, ny),
             capacity,
             solid_px,
             solid_pxb,
+            solver,
+            kind,
+            b1,
         })
+    }
+
+    /// Substeps for a tick of `dt_s` by the CFL on the last fastest speed and at most `max_substep_s` each, with the
+    /// substep and its FLIP fraction written into the parameters.
+    fn size_substeps(&mut self, dt_s: f32) -> u32 {
+        let lo = ((dt_s / self.max_substep_s).ceil() as u32).max(1);
+        let n = ((dt_s * self.vmax / (self.cfl * self.p.h)).ceil() as u32).max(lo).min(self.max_substeps);
+        self.p.dt = dt_s / n as f32;
+        self.p.flip = if self.flip_relax_s > 0.0 { self.flip_relax_s / (self.flip_relax_s + self.p.dt) } else { 0.0 };
+        n
     }
 
     pub fn particles(&self) -> u32 {
@@ -263,9 +294,7 @@ impl GpuMatter {
 
     /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
     pub fn step(&mut self, dt_s: f32) -> Result<GpuStats, String> {
-        let n = ((dt_s * self.vmax / (self.cfl * self.p.h)).ceil() as u32).clamp(1, self.max_substeps);
-        self.p.dt = dt_s / n as f32;
-        self.p.flip = if self.flip_relax_s > 0.0 { self.flip_relax_s / (self.flip_relax_s + self.p.dt) } else { 0.0 };
+        let n = self.size_substeps(dt_s);
         self.gpu.queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&self.p));
         let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("tick") });
         {
@@ -340,6 +369,12 @@ impl GpuMatter {
         }
         Ok(())
     }
+}
+
+/// The world's particles as the solver holds them.
+fn parts_of(world: &World) -> Vec<Part> {
+    let pa = &world.particles;
+    (0..pa.len()).map(|k| Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]] }).collect()
 }
 
 async fn device(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<(Gpu, String, wgpu::Adapter), String> {

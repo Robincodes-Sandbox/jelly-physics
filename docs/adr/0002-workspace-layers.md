@@ -17,6 +17,7 @@ reads every `Cargo.toml` and fails if an edge points up.
 | 5 | `jp-render` | snapshot to RGBA, CPU |
 | 6 | `jp-harness` | scenes, measures, bands, contact sheets, films, report |
 | 7 | `jp-web` | the wasm viewer shell |
+| 7 | `jp-webgpu` | the viewer's WebGPU path: the GPU solver in a canvas (ADR 0032) |
 
 ## One departure from the brief
 
