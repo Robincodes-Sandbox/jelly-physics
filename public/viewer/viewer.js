@@ -36,19 +36,19 @@ let last = performance.now();
 let simSpent = 0, realSpent = 0;
 let material = 0;
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
-const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, lx: 0, ly: 0, grab: false, rect: null };
+const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null };
 
 function materialName(h, id) {
   const ptr = jp.jp_material_name(h, id);
   return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, jp.jp_name_len()).slice());
 }
 
-// The GPU path pours water and nothing else.
-function palette(h, waterOnly) {
+// The GPU path pours water and draws solids as ground, nothing else yet.
+function palette(h, gpuPath) {
   const box = $('palette');
   box.replaceChildren();
   for (let id = 1; id <= jp.jp_material_count(h); id++) {
-    if (waterOnly && materialName(h, id) !== 'water') continue;
+    if (gpuPath && materialName(h, id) !== 'water' && jp.jp_material_family(h, id) !== 0) continue;
     const b = document.createElement('button');
     const c = jp.jp_material_colour(h, id).toString(16).padStart(6, '0');
     b.innerHTML = `<i style="background:#${c}"></i>${materialName(h, id)}`;
@@ -138,7 +138,7 @@ async function start(bytes) {
   // Pressed on a body, the pointer is a hand; with a solid in body mode it draws the body's rectangle.
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
-    pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey; at(e);
+    pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey; pointer.push = e.altKey; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
     if (view) return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
@@ -158,6 +158,7 @@ async function start(bytes) {
   metrics.n = 0;
   palette(h, !!view);
   $('save').disabled = !!view;
+  $('solid').hidden = !!view;
   $('hint').textContent = view ? HINT_GPU : HINT_CPU;
   owed = 0; simSpent = 0; realSpent = 0;
   if (!view) draw();
@@ -165,7 +166,7 @@ async function start(bytes) {
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
 globalThis.jpDebug = { lose: () => pane?.view?.lose() };
 const HINT_CPU = 'drag: pour, paint ground, or draw a body  drag a body: carry or throw it  right-drag or shift-drag: erase';
-const HINT_GPU = 'drag: pour water  right-drag or shift-drag: push it';
+const HINT_GPU = 'drag: pour water or paint ground  right-drag or shift-drag: erase  alt-drag: push';
 
 // The rectangle from the press to the pointer, both pixels included: x0, y0, x1, y1 with the ends exclusive.
 function box() {
@@ -185,12 +186,16 @@ function tool(h) {
     jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S);
     return;
   }
+  stamp(r, (x0, y0, x1, y1) => pointer.erase ? jp.jp_erase(h, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
+}
+
+// Squares r wide along the path since the last tick, half a brush apart, so a fast drag leaves no gaps.
+function stamp(r, f) {
   const dx = pointer.x - pointer.lx, dy = pointer.y - pointer.ly;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, r / 2)));
   for (let i = 1; i <= n; i++) {
     const x0 = Math.round(pointer.lx + dx * i / n) - (r >> 1), y0 = Math.round(pointer.ly + dy * i / n) - (r >> 1);
-    if (pointer.erase) jp.jp_erase(h, x0, y0, x0 + r, y0 + r);
-    else jp.jp_fill(h, material, x0, y0, x0 + r, y0 + r);
+    f(x0, y0, x0 + r, y0 + r);
   }
   pointer.lx = pointer.x; pointer.ly = pointer.y;
 }
@@ -265,8 +270,14 @@ function gpuFrame(real) {
     if (owed > TICK_S) owed = 0;
   }
   let why = null;
+  const r = Number($('brush').value);
+  const solid = jp.jp_material_family(p.h, material) === 0;
+  const pour = pointer.down && !pointer.erase && !pointer.push && !solid;
   try {
-    p.view.frame(ticks, pointer.cx, pointer.cy, pointer.down && !pointer.erase, pointer.down && pointer.erase, Number($('brush').value));
+    if (pointer.down && !pointer.push && (pointer.erase || solid)) {
+      stamp(r, (x0, y0, x1, y1) => pointer.erase ? p.view.erase(x0, y0, x1, y1) : p.view.paint(material, x0, y0, x1, y1));
+    }
+    p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r);
     why = p.view.failed() ?? null;
   } catch (e) {
     why = e?.message ?? String(e);

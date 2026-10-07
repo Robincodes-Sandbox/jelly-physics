@@ -4,6 +4,7 @@
 //! Spike scope: liquid of one density in a fixed box, no viscosity, slip or grains. Deterministic per device: the
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
+mod ground;
 mod kernels;
 mod live;
 mod probe;
@@ -86,6 +87,8 @@ pub struct GpuMatter {
     solver: Solver,
     kind: wgpu::Buffer,
     b1: wgpu::Buffer,
+    /// The fixed terrain, edited in place by `set_ground`.
+    ground: ground::Ground,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -159,7 +162,7 @@ impl GpuMatter {
         };
         let params = gpu.storage_uniform(&p);
 
-        // Fixed terrain: solid pixels, and cells with at least two of their four pixels solid.
+        // Fixed terrain: solid pixels, and the cells they make (`ground::cell`).
         let (pw, ph) = (2 * nx as usize, 2 * ny as usize);
         let mut solid_px = vec![0u32; pw * ph];
         for (y, row) in solid_px.chunks_mut(pw).enumerate() {
@@ -168,13 +171,7 @@ impl GpuMatter {
                 *v = u32::from(table.family(m) == Some(Family::Solid));
             }
         }
-        let solid_cell: Vec<u32> = (0..nc as usize)
-            .map(|c| {
-                let (i, j) = (c % nx as usize, c / nx as usize);
-                let n = solid_px[2 * j * pw + 2 * i] + solid_px[2 * j * pw + 2 * i + 1] + solid_px[(2 * j + 1) * pw + 2 * i] + solid_px[(2 * j + 1) * pw + 2 * i + 1];
-                u32::from(n >= 2)
-            })
-            .collect();
+        let solid_cell: Vec<u32> = (0..nc as usize).map(|c| ground::cell(&solid_px, pw, c % nx as usize, c / nx as usize)).collect();
         let mut parts_host = parts_of(world);
         parts_host.resize(capacity as usize, Part::default());
 
@@ -272,6 +269,7 @@ impl GpuMatter {
             solver,
             kind,
             b1,
+            ground: ground::Ground { px: solid_px, w: pw, solid, solid_pxb },
         })
     }
 

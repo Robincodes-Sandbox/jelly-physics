@@ -34,3 +34,17 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         terrain,
     }
 }
+
+/// The fixed ground of `sim` over world pixels x0..x1, y0..y1, rows from the bottom, in the colours `gpu_look` gives
+/// it: what `jp_gpu::Live::set_ground` takes after an edit.
+pub fn ground_colours(sim: &Sim, x0: i32, y0: i32, x1: i32, y1: i32) -> Vec<Option<[u8; 3]>> {
+    let t = &sim.table;
+    let mut out = Vec::new();
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let p = sim.world.pixel(x, y);
+            out.push(t.get(p.material).filter(|m| m.family == Family::Solid).map(|m| jp_render::pixel_rgb(m, p.seed)));
+        }
+    }
+    out
+}

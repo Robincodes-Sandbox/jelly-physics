@@ -156,6 +156,11 @@ The GPU's picture is the CPU's (406cc59, ADR 0032 "The CPU's picture on the GPU"
 pixels". The view kernels run `jp_render::render`'s rules, with colours from its own functions. `tests/gpu_picture.rs`
 finds 0 differing pixels on all seven starts. The foam shader is gone.
 
+Tools and the other ten materials (Robin, 2026-10-07): ADR 0034, proposed. The verbs are pour, place and drop, with a
+held drop growing a pebble to a boulder; it waits on Robin (ROBIN-TODO 10). Its GPU port order: ground, liquids,
+grains, bodies. Step 1 is done: ground drawn and erased, and water placed, on the GPU path (`tests/gpu_ground.rs`).
+Next is liquids of several densities (ADR 0032 step 2).
+
 In flight: `jp flow` (Robin, 2026-10-07: "a way of confirming that the actions and forces acting at any given point
 in the water ... look realistic"). The matter probe is committed (dd78798). `crates/harness/src/bin/jp/flow/` has the
 setups and the frame reader, not yet wired up. The checks, the page and ADR 0033 are still to write. The planned

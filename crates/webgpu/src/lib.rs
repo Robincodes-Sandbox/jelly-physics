@@ -8,7 +8,8 @@ use jp_gpu::{Input, Live, Rows};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::SceneId;
 use jp_render::{render, View};
-use jp_sim::{Command, Sim};
+use jp_materials::{Family, MaterialId};
+use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
@@ -20,9 +21,11 @@ pub struct GpuView {
     tick_s: f32,
     ticks: u64,
     reset_at: u64,
-    /// For the side-by-side page: the start's sim, whose terrain and table draw the particles read back with the
-    /// CPU's renderer, and its view; and the last picture with the tick it shows.
-    mirror: Option<(Sim, View)>,
+    /// The start's sim: the record of the ground, edited as the GPU's is, with the table and seeds its colours come
+    /// from. For the side-by-side page it also draws the particles read back with the CPU's renderer, in `mirror`,
+    /// with the last picture and the tick it shows.
+    sim: Sim,
+    mirror: Option<View>,
     picture: Vec<u8>,
     picture_tick: u64,
 }
@@ -46,7 +49,7 @@ impl GpuView {
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
         live.show(&jp_harness::look::gpu_look(&sim, sc.view));
-        Ok(GpuView::of(live, &sim, 0, None))
+        Ok(GpuView::of(live, sim, 0, None))
     }
 
     /// Start `i` of `jp_harness::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
@@ -65,12 +68,9 @@ impl GpuView {
         }
         .map_err(|e| JsError::new(&e))?;
         live.show(&jp_harness::look::gpu_look(&sim, view));
-        let mirrored = !live.has_surface();
-        let mut v = GpuView::of(live, &sim, sim.tick, None);
-        if mirrored {
-            v.mirror = Some((sim, view));
-        }
-        Ok(v)
+        let mirror = (!live.has_surface()).then_some(view);
+        let tick = sim.tick;
+        Ok(GpuView::of(live, sim, tick, mirror))
     }
 
     /// As `frame` with the CPU's pour, `width` world pixels from (x, y), y up, while `pour` is set; without a canvas,
@@ -93,7 +93,8 @@ impl GpuView {
     /// Whether a new picture has landed since the last call; `picture` and `picture_tick` then give it.
     pub fn take_picture(&mut self) -> bool {
         let Some((tick, parts)) = self.live.take_particles() else { return false };
-        let Some((sim, view)) = self.mirror.as_mut() else { return false };
+        let Some(view) = self.mirror else { return false };
+        let sim = &mut self.sim;
         let water = sim.table.id("water").unwrap_or_default();
         let mass = sim.table.get(water).map_or(0.0, |m| m.pixel_mass_kg(sim.settings.pixel_size_m));
         sim.world.particles = Particles::default();
@@ -110,7 +111,7 @@ impl GpuView {
                 moisture: 0.0,
             });
         }
-        self.picture = render(&sim.snapshot(), &sim.table, *view).rgba;
+        self.picture = render(&sim.snapshot(), &sim.table, view).rgba;
         self.picture_tick = tick;
         true
     }
@@ -145,10 +146,36 @@ impl GpuView {
         self.live.present().map_err(|e| JsError::new(&e))
     }
 
-    fn of(live: Live, sim: &Sim, ticks: u64, mirror: Option<(Sim, View)>) -> GpuView {
+    fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> GpuView {
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        GpuView { live, adapter, tick_s, ticks, reset_at: 0, mirror, picture: Vec::new(), picture_tick: 0 }
+        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0 }
+    }
+
+    /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed
+    /// ground, loose matter is placed at rest. Only liquids of the solver's one kind are placed.
+    pub fn paint(&mut self, material: u16, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let m = MaterialId(material);
+        match self.sim.table.family(m) {
+            Some(Family::Solid) => {
+                self.sim.edit(&Command::Fill { material: m, rect: PixelRect { x0, y0, x1, y1 } });
+                self.ground(x0, y0, x1, y1);
+            }
+            Some(Family::Liquid) => self.live.place(x0, y0, x1, y1),
+            _ => {}
+        }
+    }
+
+    /// Takes out ground and matter over world pixels x0..x1, y0..y1, as the CPU's `Erase`.
+    pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
+        self.ground(x0, y0, x1, y1);
+        self.live.erase(x0, y0, x1, y1);
+    }
+
+    fn ground(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let c = jp_harness::look::ground_colours(&self.sim, x0, y0, x1, y1);
+        self.live.set_ground(x0, y0, (x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize, &c);
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

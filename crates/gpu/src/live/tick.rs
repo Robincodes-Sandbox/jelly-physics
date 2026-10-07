@@ -35,8 +35,13 @@ impl Live {
             _ if self.paused => 0,
             Some(r) => self.pour_rows(r, dt_s),
             None if input.pour => self.pour(here, dt_s, input.width_px),
-            None => 0,
+            None => {
+                let placed = std::mem::take(&mut self.placed);
+                self.offer(placed)
+            }
         };
+        let erase = if self.paused { None } else { self.erase.take() };
+        self.matter.gpu.queue.write_buffer(&self.erase_buf, 0, bytemuck::cast_slice(&erase.unwrap_or([0.0; 4])));
         self.rb.offered += u64::from(offered);
         self.rb.bound = self.rb.bound.saturating_add(offered);
 

@@ -14,14 +14,14 @@ pub(super) const POUR_MAX: u32 = 4096;
 
 /// The tally (`Count` in pour.wgsl) holding `np` particles, the candidates' buffer, and the kernels before and after
 /// a tick.
-pub(super) fn ops(matter: &mut GpuMatter, np: u32) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, Vec<Op>) {
+pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, Vec<Op>) {
     let cap = matter.capacity;
     let g = &mut matter.gpu;
     let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, 0]));
     let cand = g.storage("pour candidates", 32 * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
-    let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 5);
-    let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves]);
+    let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 7);
+    let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase]);
     let op = |g: &mut crate::kernels::Gpu, name: &str, n: u32| Op { pipe: g.pipe(&m, name), bind: b, groups: groups(n) };
     let pour = vec![op(g, "pour", POUR_MAX), op(g, "commit", 1)];
     let leave = vec![op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
@@ -39,13 +39,13 @@ impl Live {
     }
 
     /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick
-    /// at the row rate, each `width` particles at pixel centres moving down at the row rate. Returns how many.
+    /// at the row rate, each `width` particles at pixel centres moving down at the row rate, after anything placed.
+    /// Returns how many.
     pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32) -> u32 {
-        let m = &mut self.matter;
-        let s = m.p.s;
+        let s = self.matter.p.s;
         let speed = r.rows_per_s * s;
         let mut owed = r.rows_per_s * dt_s;
-        let mut new = Vec::new();
+        let mut new = std::mem::take(&mut self.placed);
         while owed >= 1.0 {
             owed -= 1.0;
             let y = (r.y as f32 + 0.5) * s - owed * s;
@@ -53,9 +53,16 @@ impl Live {
                 new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], ..Part::default() });
             }
         }
-        new.truncate(POUR_MAX as usize);
+        self.offer(new)
+    }
+
+    /// Writes `new` as this tick's candidates, at most `POUR_MAX`; anything over waits for the next tick.
+    pub(super) fn offer(&mut self, mut new: Vec<Part>) -> u32 {
+        if new.len() > POUR_MAX as usize {
+            self.placed = new.split_off(POUR_MAX as usize);
+        }
         if !new.is_empty() {
-            m.gpu.queue.write_buffer(&self.cand, 0, bytemuck::cast_slice(&new));
+            self.matter.gpu.queue.write_buffer(&self.cand, 0, bytemuck::cast_slice(&new));
         }
         new.len() as u32
     }

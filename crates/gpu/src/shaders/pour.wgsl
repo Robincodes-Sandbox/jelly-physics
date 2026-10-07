@@ -15,6 +15,9 @@ struct Count {
 @group(0) @binding(5) var<storage, read_write> live: Count;
 // Holes at [0, cap), movers at [cap, 2 cap).
 @group(0) @binding(6) var<storage, read_write> moves: array<u32>;
+@group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
+// This tick's eraser in metres, x0 y0 x1 y1; empty when x1 <= x0.
+@group(0) @binding(8) var<storage, read_write> erase: vec4<f32>;
 
 @compute @workgroup_size(256)
 fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -33,12 +36,25 @@ fn commit() {
     atomicMin(&live.np, live.cap);
 }
 
-// Below y = 0, or where grid_xy would clamp; a position that is not a number is out too.
+// Inside ground drawn over it since: the particle is taken out, as the CPU's erase takes matter out.
+fn in_ground(p: vec2<f32>) -> bool {
+    let px = i32(floor((p.x - P.ox) / P.s));
+    let py = i32(floor((p.y - P.oy) / P.s));
+    let w = 2 * i32(P.nx);
+    if (px < 0 || py < 0 || px >= w || py >= 2 * i32(P.ny)) { return false; }
+    return solid_px[u32(py * w + px)] != 0u;
+}
+
+fn erased(p: vec2<f32>) -> bool {
+    return erase.z > erase.x && all(p >= erase.xy) && all(p < erase.zw);
+}
+
+// Below y = 0, or where grid_xy would clamp; a position that is not a number is out too. Then the edits.
 fn out(p: Part) -> bool {
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     let lo = vec2<f32>(1.5);
     let hi = vec2<f32>(f32(P.nx) - 2.5, f32(P.ny) - 2.5);
-    return !(p.x.y >= 0.0 && all(g >= lo) && all(g <= hi));
+    return !(p.x.y >= 0.0 && all(g >= lo) && all(g <= hi)) || in_ground(p.x) || erased(p.x);
 }
 
 @compute @workgroup_size(256)

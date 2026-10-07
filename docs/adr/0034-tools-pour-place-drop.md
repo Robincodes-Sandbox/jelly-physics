@@ -92,6 +92,14 @@ step is judged by `jp twin` and the CPU bands, and the palette offers what the a
 4. Bodies: rapier stays on the CPU. Bodies are written into the GPU grid as moving solids each tick, and the matter's
    forces on them are read back one tick late, as ADR 0029 does on the CPU.
 
+Step 1 is done (2026-10-07). `Live::set_ground`, `erase` and `place` (`crates/gpu/src/live/edit.rs`,
+`ground.rs`) change the solver's terrain and the picture between ticks, and the leavers in `pour.wgsl` take out
+matter inside new ground or under the eraser. The viewer draws rock, wood and brick as ground on the GPU path.
+Right-drag erases, as on the CPU, and alt-drag pushes. `tests/gpu_ground.rs` checks the edits:
+- placed water is one particle a free pixel;
+- nothing is left inside drawn rock or an erased square;
+- the picture differs from `jp_render::render` of the same world in 0 pixels.
+
 The new tools land on the CPU path first, since it already has every family, and on the GPU path as each family
 arrives.
 

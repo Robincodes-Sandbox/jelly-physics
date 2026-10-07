@@ -1,0 +1,66 @@
+//! Edits from the pointer between ticks: ground drawn or erased in place, liquid placed at rest, and matter erased.
+//! Each goes to the GPU with the next tick, as the CPU's commands do.
+
+use super::look::{terrain_at, terrain_word};
+use super::Live;
+use crate::Part;
+
+impl Live {
+    /// The world pixels `w` by `h` from (x0, y0), y up, made fixed ground in the colour given, or cleared where
+    /// `None`. The solver's terrain and the picture's both change; matter caught inside leaves with the next tick.
+    pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, colours: &[Option<[u8; 3]>]) {
+        let solid: Vec<bool> = colours.iter().map(Option::is_some).collect();
+        self.matter.set_ground(x0, y0, w, h, &solid);
+        let lk = &mut self.look;
+        let base = terrain_at(lk);
+        for y in 0..h as i32 {
+            let ly = y0 + y - lk.y0;
+            if ly < 0 || ly as usize >= lk.h {
+                continue;
+            }
+            let row = ly as usize * lk.w;
+            let (mut lo, mut hi) = (usize::MAX, 0);
+            for x in 0..w as i32 {
+                let lx = x0 + x - lk.x0;
+                if lx < 0 || lx as usize >= lk.w {
+                    continue;
+                }
+                let c = colours.get((y * w as i32 + x) as usize).copied().flatten();
+                lk.terrain[row + lx as usize] = c;
+                (lo, hi) = (lo.min(lx as usize), hi.max(lx as usize + 1));
+            }
+            if lo < hi {
+                let words: Vec<u32> = lk.terrain[row + lo..row + hi].iter().map(|&c| terrain_word(c)).collect();
+                self.matter.gpu.queue.write_buffer(&self.colours, 4 * (base + row + lo) as u64, bytemuck::cast_slice(&words));
+            }
+        }
+    }
+
+    /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick.
+    pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let s = self.matter.p.s;
+        let r = [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
+        self.erase = Some(match self.erase {
+            Some(e) => [e[0].min(r[0]), e[1].min(r[1]), e[2].max(r[2]), e[3].max(r[3])],
+            None => r,
+        });
+    }
+
+    /// A particle at rest at the centre of each world pixel in x0..x1, y0..y1 that is not ground, as the CPU's
+    /// `Fill` spawns loose matter. They join the solver with the next ticks.
+    pub fn place(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
+        let s = self.matter.p.s;
+        let (ox, oy) = self.matter.origin_px;
+        let g = &self.matter.ground;
+        let ph = (g.px.len() / g.w.max(1)) as i32;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let (bx, by) = (x - ox, y - oy);
+                if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.px[(by * g.w as i32 + bx) as usize] != 0 {
+                    continue;
+                }
+                self.placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], ..Part::default() });
+            }
+        }
+    }
+}

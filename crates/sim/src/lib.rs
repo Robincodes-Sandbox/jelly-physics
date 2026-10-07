@@ -117,6 +117,12 @@ impl Sim {
         }
     }
 
+    /// A command applied between ticks, without stepping: what the GPU view does to the world it keeps as the
+    /// record of its ground. Returns the pixels it changed.
+    pub fn edit(&mut self, c: &Command) -> Option<PixelRect> {
+        command::apply(self, c)
+    }
+
     /// One tick in the same order, with the matter step done by `matter_step` (the GPU solver, ADR 0011). Nothing
     /// settles: the GPU solver builds its terrain once (ADR 0019).
     pub fn advance_with<E>(

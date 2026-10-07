@@ -37,6 +37,16 @@ fn rgba(c: [u8; 3]) -> u32 {
     u32::from(c[0]) | u32::from(c[1]) << 8 | u32::from(c[2]) << 16 | 0xff00_0000
 }
 
+/// Where the terrain table starts in the packed colours.
+pub(super) fn terrain_at(look: &Look) -> usize {
+    look.ramp.len().max(1) + 2
+}
+
+/// An opaque colour, or zero for no terrain, as the terrain table holds it.
+pub(super) fn terrain_word(c: Option<[u8; 3]>) -> u32 {
+    c.map_or(0, rgba)
+}
+
 /// The tables as `view.wgsl` reads them: the ramp, the drop, the background, then the terrain, zero where none.
 fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     let mut out: Vec<u32> = look.ramp.iter().map(|&c| rgba(c)).collect();
@@ -51,7 +61,13 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
 
 /// The view's buffers and kernels for `view`, with the control block set to it: the picture's kernels, the brush's
 /// (it shares their bindings) and the draw's bindings.
-pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffer, draw: &wgpu::RenderPipeline, look: &Look) -> (Vec<Op>, Vec<Op>, wgpu::BindGroup) {
+pub(super) fn build(
+    matter: &mut GpuMatter,
+    ctl: &mut Ctl,
+    ctl_buf: &wgpu::Buffer,
+    draw: &wgpu::RenderPipeline,
+    look: &Look,
+) -> (Vec<Op>, Vec<Op>, wgpu::BindGroup, wgpu::Buffer) {
     let (w, h) = (look.w.max(1), look.h.max(1));
     let colours = packed(look, w, h);
     let (w, h) = (w as u32, h as u32);
@@ -75,14 +91,15 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     ];
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look]);
-    (view_ops, brush_ops, bind)
+    (view_ops, brush_ops, bind, look)
 }
 
 impl Live {
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
-        let (v, b, d) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
-        (self.view_ops, self.brush_ops, self.draw_bind) = (v, b, d);
+        let (v, b, d, c) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
+        (self.view_ops, self.brush_ops, self.draw_bind, self.colours) = (v, b, d, c);
+        self.look = look.clone();
         self.resize(self.config.width, self.config.height);
     }
 }

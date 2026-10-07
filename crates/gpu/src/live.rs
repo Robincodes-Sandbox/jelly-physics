@@ -3,6 +3,7 @@
 //! the fastest speed, which sizes the substeps, comes back a frame or two late through a mapped buffer. A lost
 //! device or a validation error is recorded rather than raised, for the caller to fall back on (ADR 0032).
 
+mod edit;
 mod look;
 mod picture;
 mod pour;
@@ -109,6 +110,13 @@ pub struct Live {
     pub substeps: u32,
     pub vmax: f32,
     rb: readback::Readback,
+    /// The look shown and its packed colours, which ground edits write into.
+    look: Look,
+    colours: wgpu::Buffer,
+    /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
+    erase_buf: wgpu::Buffer,
+    erase: Option<[f32; 4]>,
+    placed: Vec<Part>,
 }
 
 impl Live {
@@ -206,8 +214,9 @@ impl Live {
         let draw = draw_pipeline(&matter.gpu.device, config.format);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
-        let (view_ops, brush_ops, draw_bind) = look::build(&mut matter, &mut ctl, &ctl_buf, &draw, &blank);
-        let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n);
+        let (view_ops, brush_ops, draw_bind, colours) = look::build(&mut matter, &mut ctl, &ctl_buf, &draw, &blank);
+        let erase_buf = matter.gpu.storage("eraser", 16);
+        let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
         let initial = parts_of(world);
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
@@ -244,6 +253,11 @@ impl Live {
             substeps: 0,
             vmax: 0.0,
             rb: readback::Readback::new(n),
+            look: blank,
+            colours,
+            erase_buf,
+            erase: None,
+            placed: Vec::new(),
         };
         live.resize(width, height);
         Ok(live)

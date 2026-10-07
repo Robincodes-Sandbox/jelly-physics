@@ -1,0 +1,89 @@
+//! ADR 0034 step 1: ground drawn, erased and liquid placed on the GPU path as the CPU's `Fill` and `Erase` do. A rock
+//! block drawn into the sandbox's water takes out the water inside it, an erased square loses its matter, placed water
+//! adds a particle a free pixel, and the GPU's picture of the edited world matches `jp_render::render` of the same
+//! ground with the read-back particles.
+
+#![cfg(feature = "gpu")]
+
+use jp_gpu::{Input, Live};
+use jp_harness::look::{gpu_look, ground_colours};
+use jp_harness::twin;
+use jp_render::render;
+use jp_sim::{Command, PixelRect};
+use jp_world::{Particles, Spawn};
+
+fn read(live: &mut Live) -> Vec<[f32; 4]> {
+    live.request_particles(0);
+    loop {
+        if let Some((_, p)) = live.take_particles() {
+            return p;
+        }
+        std::thread::yield_now();
+    }
+}
+
+fn inside(p: &[[f32; 4]], s: f32, r: PixelRect) -> usize {
+    let px = |m: f32| (m / s).floor() as i32;
+    p.iter().filter(|q| (r.x0..r.x1).contains(&px(q[0])) && (r.y0..r.y1).contains(&px(q[1]))).count()
+}
+
+#[test]
+fn gpu_ground_edits_match_cpu() {
+    let sandbox = twin::STARTS.iter().position(|&n| n == "sandbox").unwrap() as u32;
+    let (mut sim, scene) = twin::start(sandbox, false).unwrap();
+    let v = scene.view;
+    let Ok(mut live) = Live::headless(v.w as u32, v.h as u32, &sim.world, &sim.table, &sim.settings, 200_000) else { return };
+    live.show(&gpu_look(&sim, v));
+    let s = sim.settings.pixel_size_m;
+    let dt = 1.0 / sim.settings.tick_hz as f32;
+    let tick = |live: &mut Live| live.tick(dt, Input::default()).unwrap();
+    let rock = sim.table.id("rock").unwrap();
+    let water = sim.table.id("water").unwrap();
+
+    // Water first, placed in a block above the floor: a particle a free pixel.
+    let n0 = read(&mut live).len();
+    let pool = PixelRect { x0: v.x0 + 40, y0: v.y0 + 10, x1: v.x0 + 200, y1: v.y0 + 70 };
+    let free = (pool.y0..pool.y1).flat_map(|y| (pool.x0..pool.x1).map(move |x| (x, y))).filter(|&(x, y)| sim.world.pixel(x, y).material.0 == 0).count();
+    live.place(pool.x0, pool.y0, pool.x1, pool.y1);
+    for _ in 0..(free / 4096 + 2) {
+        tick(&mut live);
+    }
+    let n1 = read(&mut live).len();
+    assert_eq!(n1 - n0, free, "placed {} of {free} free pixels", n1 - n0);
+
+    // Rock drawn into the water: nothing is left inside it.
+    let block = PixelRect { x0: v.x0 + 90, y0: v.y0 + 20, x1: v.x0 + 130, y1: v.y0 + 50 };
+    sim.edit(&Command::Fill { material: rock, rect: block });
+    let c = ground_colours(&sim, block.x0, block.y0, block.x1, block.y1);
+    live.set_ground(block.x0, block.y0, (block.x1 - block.x0) as usize, (block.y1 - block.y0) as usize, &c);
+    tick(&mut live);
+    let p = read(&mut live);
+    assert_eq!(inside(&p, s, block), 0, "water left inside the drawn rock");
+    assert!(p.len() < n1, "the rock took no water out");
+
+    // Erased: a square across the rock's edge loses its ground and its water.
+    let hole = PixelRect { x0: block.x0 - 10, y0: block.y0 + 5, x1: block.x0 + 10, y1: block.y0 + 25 };
+    sim.edit(&Command::Erase { rect: hole });
+    let c = ground_colours(&sim, hole.x0, hole.y0, hole.x1, hole.y1);
+    live.set_ground(hole.x0, hole.y0, 20, 20, &c);
+    live.erase(hole.x0, hole.y0, hole.x1, hole.y1);
+    tick(&mut live);
+    let p = read(&mut live);
+    assert_eq!(inside(&p, s, hole), 0, "matter left in the erased square");
+
+    // A few ticks on, the picture is the CPU renderer's of the same ground and particles.
+    for _ in 0..20 {
+        tick(&mut live);
+    }
+    let parts = read(&mut live);
+    let (_, _, gpu) = live.capture().unwrap();
+    let mass = sim.table.get(water).unwrap().pixel_mass_kg(s);
+    sim.world.particles = Particles::default();
+    for q in &parts {
+        sim.world.particles.push(Spawn { x_m: q[0], y_m: q[1], vx_m_s: q[2], vy_m_s: q[3], mass_kg: mass, material: water, seed: 0, enthalpy_j_kg: 0.0, moisture: 0.0 });
+    }
+    let cpu = render(&sim.snapshot(), &sim.table, v).rgba;
+    let bad = cpu.chunks_exact(4).zip(gpu.chunks_exact(4)).filter(|(a, b)| a[..3] != b[..3]).count();
+    eprintln!("placed {free}, {} particles at the end, {bad} of {} pixels differ", parts.len(), v.w * v.h);
+    assert!(bad * 2000 <= v.w * v.h, "{bad} pixels differ from the CPU renderer");
+}
