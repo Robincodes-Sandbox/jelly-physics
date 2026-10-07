@@ -16,3 +16,6 @@ section.
 | fewer dispatches a substep | roadmap (STATE) | n/a | GPU only by nature |
 | drop and draw modes, held stroke, circle and square brush | yes | yes | viewer code, shared (`tools.js`) |
 | drawn solid as a stroke-shaped body | no (ground for now) | no (ground for now) | needs bodies on the GPU (ADR 0036); the CPU needs a mask body command |
+| sand, gravel, soil, snow on the GPU | ADR 0038, under way | yes | (origin CPU) |
+| effective stress for grains in liquid | ADR 0038 | no | small: `overburden` and `limit` in `granular.rs` |
+| grain slip by grain size (Ferguson and Church) | ADR 0038 | no | small: `slip.rs` `terminal` |

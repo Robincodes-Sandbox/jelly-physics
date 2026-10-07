@@ -180,6 +180,15 @@ checks and their tolerances are in the 2026-10-07 transcript summary:
 - the jet's floor force and stagnation pressure;
 - the drain's discharge coefficient.
 
+Phone and tablet (d8b619b): https://192.168.0.59/ or https://robins-macbook-pro.local/ on the wifi, full screen,
+slide-in menu, fps and ticks a second only (`phone.js`); trust steps in ROBIN-TODO 12. Tag `good-2026-10-07` is
+2bb0cb7, the last good build before it.
+
+Grains on the GPU, ADR 0038 (proposed; Robin: "yes continue with the rest"): grains in the particle set, friction rows
+in four colours over tiles in workgroup memory, effective stress (the CPU's friction counts the water's weight), sand
+slipping at its grain's settling speed (Ferguson and Church), a seeded pixel each in the picture. Its order is the
+next work, ahead of the list below; warm start waits.
+
 Next on the GPU, in order:
 - accuracy (Robin accepted 2026-10-07): 1, a sub-cell (ghost-fluid) free surface; 2, the density correction run to
   convergence. Targets: slosh keeps at least 0.99 of its amplitude a period; rest packs at most 1.05 a pixel. Each
