@@ -5,6 +5,8 @@
 
 mod picture;
 mod pour;
+mod readback;
+mod tick;
 
 use crate::kernels::{groups, Cfg, Op};
 use crate::{device, parts_of, GpuMatter, Part};
@@ -12,7 +14,7 @@ use picture::{draw_pipeline, draw_to};
 use bytemuck::{Pod, Zeroable};
 use jp_materials::{Settings, Table};
 use jp_world::World;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 /// Mirrors `Ctl` in view.wgsl and draw.wgsl.
@@ -50,6 +52,18 @@ pub struct Input {
     pub push: bool,
     /// The nozzle's width in world pixels; zero for the default, a fraction of the box.
     pub width_px: u32,
+    /// The CPU's pour instead of the nozzle, wherever the pointer is.
+    pub rows: Option<Rows>,
+}
+
+/// One tick of the CPU's pour (`Command::Pour`): `width` world pixels from `x`, the top row at `y` (y up), at
+/// `rows_per_s`, spawned as `run_pours` spawns them, in every cell it reaches.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Rows {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub rows_per_s: f32,
 }
 
 /// How much velocity the brush hands over per tick at its centre.
@@ -95,6 +109,7 @@ pub struct Live {
     /// Substeps in the last frame's tick, and the fastest speed the substeps were sized by.
     pub substeps: u32,
     pub vmax: f32,
+    rb: readback::Readback,
 }
 
 impl Live {
@@ -130,8 +145,13 @@ impl Live {
     /// As `new` with no window: ticks as the live view does, the pour and the leavers included, and draws nothing.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn headless(width: u32, height: u32, world: &World, table: &Table, settings: &Settings, extra: u32) -> Result<Live, String> {
+        pollster::block_on(Live::offscreen(width, height, world, table, settings, extra))
+    }
+
+    /// As `create` with nothing to draw on; the particles are read back instead.
+    pub async fn offscreen(width: u32, height: u32, world: &World, table: &Table, settings: &Settings, extra: u32) -> Result<Live, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        pollster::block_on(Live::assemble(&instance, None, width, height, world, table, settings, extra))
+        Live::assemble(&instance, None, width, height, world, table, settings, extra).await
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -229,6 +249,7 @@ impl Live {
             paused: false,
             substeps: 0,
             vmax: 0.0,
+            rb: readback::Readback::new(n),
         };
         live.resize(width, height);
         Ok(live)
@@ -254,6 +275,7 @@ impl Live {
         g.queue.write_buffer(&self.tally, 0, bytemuck::bytes_of(&self.initial_np));
         self.matter.p.np = self.initial_np;
         self.np = self.initial_np;
+        self.rb.bound = self.initial_np;
         self.matter.vmax = 0.0;
     }
 
@@ -272,6 +294,11 @@ impl Live {
         self.present()
     }
 
+    /// Whether the view draws itself; without a surface it is read back instead.
+    pub fn has_surface(&self) -> bool {
+        self.surface.is_some()
+    }
+
     /// The reason the device failed, if it has: from then on nothing it computes or draws is to be trusted.
     pub fn failed(&self) -> Option<String> {
         self.failed.lock().ok().and_then(|f| f.clone())
@@ -282,101 +309,18 @@ impl Live {
         self.matter.gpu.device.destroy();
     }
 
-    /// The live particles' positions and velocities as they stand, waiting for the GPU: (x, y, vx, vy) in SI.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn read_particles(&self) -> Result<Vec<[f32; 4]>, String> {
-        let g = &self.matter.gpu;
-        let np: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.tally, 16)?);
-        let n = np.first().copied().unwrap_or(0);
-        if n == 0 {
-            return Ok(vec![]);
-        }
-        let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, 32 * u64::from(n))?);
-        Ok(parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect())
-    }
-
     /// Particles in the solver, poured ones included, as of a frame or two ago.
     pub fn particles(&self) -> u32 {
         self.np
-    }
-
-    /// One tick of `dt_s` unless paused, submitted on its own: the pour and the parameters are written before it
-    /// runs, so two ticks in one submission would share the second's. Draws nothing.
-    pub fn tick(&mut self, dt_s: f32, input: Input) -> Result<(), String> {
-        if let Some(e) = self.failed() {
-            return Err(e);
-        }
-        self.frame += 1;
-        self.collect_speed();
-        let here = self.to_world(input.x, input.y);
-        // A press starts from rest: the pointer's travel before it is not handed to the water.
-        let held = input.pour || input.push;
-        if !held {
-            self.pointer = None;
-            self.pointer_v = (0.0, 0.0);
-        }
-        if let Some(prev) = self.pointer {
-            let v = ((here.0 - prev.0) / dt_s, (here.1 - prev.1) / dt_s);
-            self.pointer_v = (0.5 * (self.pointer_v.0 + v.0), 0.5 * (self.pointer_v.1 + v.1));
-        }
-        self.pointer = Some(here);
-        let s = self.matter.p.s;
-        let c = &mut self.ctl;
-        let k = (self.pointer_v.0.hypot(self.pointer_v.1) / c.vref).max(1.0);
-        (c.bx, c.by, c.bvx, c.bvy) = (here.0, here.1, self.pointer_v.0 / k, self.pointer_v.1 / k);
-        c.br = (0.03 * c.wpx).max(12.0) * s;
-        c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
-        let offered = if input.pour && !self.paused {
-            self.pour(here, dt_s, input.width_px)
-        } else {
-            self.outflow = 0.0;
-            0
-        };
-
-        let m = &mut self.matter;
-        let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
-        (self.substeps, self.vmax) = (n, m.vmax);
-        let g = &m.gpu;
-        g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
-        g.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
-        g.queue.write_buffer(&self.tally, 4, bytemuck::bytes_of(&offered));
-        let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
-        // The count is the GPU's: the pour claims slots, then it goes into Params.np over the CPU's stale copy.
-        if offered > 0 {
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("pour"), timestamp_writes: None });
-            g.encode(&mut pass, &self.pour_ops);
-        }
-        enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
-        {
-            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
-            if n > 0 {
-                g.encode(&mut pass, &m.tick_ops);
-                g.encode(&mut pass, &self.brush_ops);
-                for _ in 0..n {
-                    g.encode(&mut pass, &m.substep_ops);
-                }
-                g.encode(&mut pass, &self.leave_ops);
-            }
-        }
-        // Again, so the picture drawn before the next tick does not show the leavers' old slots.
-        enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
-        if n > 0 && !self.in_flight {
-            enc.copy_buffer_to_buffer(&m.stat, 0, &self.staging, 0, STAT_BYTES);
-            enc.copy_buffer_to_buffer(&self.tally, 0, &self.staging, STAT_BYTES, TALLY_BYTES);
-        }
-        g.queue.submit([enc.finish()]);
-        if n > 0 && !self.in_flight {
-            self.in_flight = true;
-            let ready = self.ready.clone();
-            self.staging.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
-        }
-        Ok(())
     }
 
     /// The particles as they stand, splatted and drawn to the surface.
     pub fn present(&mut self) -> Result<(), String> {
         if let Some(e) = self.failed() {
             return Err(e);
+        }
+        if self.surface.is_none() {
+            return Ok(());
         }
         let g = &self.matter.gpu;
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("present") });
@@ -396,22 +340,6 @@ impl Live {
             g.queue.present(t);
         }
         Ok(())
-    }
-
-    /// Picks up the fastest speed and the particle count from an earlier tick once its readback has landed.
-    fn collect_speed(&mut self) {
-        let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
-        if !self.in_flight || !self.ready.swap(false, Ordering::Acquire) {
-            return;
-        }
-        if let Ok(range) = self.staging.slice(..).get_mapped_range() {
-            let v2 = f32::from_bits(u32::from_le_bytes([range[0], range[1], range[2], range[3]]));
-            self.matter.vmax = v2.max(0.0).sqrt();
-            let k = STAT_BYTES as usize;
-            self.np = u32::from_le_bytes([range[k], range[k + 1], range[k + 2], range[k + 3]]);
-        }
-        self.staging.unmap();
-        self.in_flight = false;
     }
 
 }

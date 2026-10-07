@@ -1,7 +1,7 @@
 //! Matter in and out of the live view: the nozzle's offers, which pour.wgsl takes where a cell has room, and the
 //! kernels that take out what left the world after each tick.
 
-use super::Live;
+use super::{Live, Rows};
 use crate::kernels::{groups, Cfg, Op};
 use crate::{GpuMatter, Part};
 
@@ -11,7 +11,7 @@ const NOZZLE_SPEED: f32 = 0.25;
 /// Nozzle particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600.
 pub(super) const POUR_MAX: u32 = 4096;
 /// Particles a cell holds at rest, one a pixel over its two by two: the pour stops adding to a cell at this.
-const CELL_FULL: u32 = 4;
+pub(super) const CELL_FULL: u32 = 4;
 
 /// The tally (`Count` in pour.wgsl) holding `np` particles, the candidates' buffer, and the kernels before and after
 /// a tick.
@@ -55,6 +55,28 @@ impl Live {
                 }
                 let py = m.p.oy + (y as f32 + 0.5 - self.outflow.fract()) * s;
                 new.push(Part { x: [m.p.ox + (x as f32 + 0.5) * s, py], v, ..Part::default() });
+            }
+        }
+        new.truncate(POUR_MAX as usize);
+        if !new.is_empty() {
+            m.gpu.queue.write_buffer(&self.cand, 0, bytemuck::cast_slice(&new));
+        }
+        new.len() as u32
+    }
+
+    /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick
+    /// at the row rate, each `width` particles at pixel centres moving down at the row rate. Returns how many.
+    pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32) -> u32 {
+        let m = &mut self.matter;
+        let s = m.p.s;
+        let speed = r.rows_per_s * s;
+        let mut owed = r.rows_per_s * dt_s;
+        let mut new = Vec::new();
+        while owed >= 1.0 {
+            owed -= 1.0;
+            let y = (r.y as f32 + 0.5) * s - owed * s;
+            for x in r.x..r.x + r.width {
+                new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], ..Part::default() });
             }
         }
         new.truncate(POUR_MAX as usize);

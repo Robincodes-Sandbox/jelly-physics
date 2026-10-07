@@ -1,0 +1,103 @@
+//! One tick of the live view: the pointer, the pour, the substeps and the leavers in one submission, and the
+//! fastest speed and particle count picked up from an earlier one.
+
+use super::{pour, Input, Live, BRUSH_WEIGHT, STAT_BYTES, TALLY_BYTES};
+use std::sync::atomic::Ordering;
+
+impl Live {
+    /// One tick of `dt_s` unless paused, submitted on its own: the pour and the parameters are written before it
+    /// runs, so two ticks in one submission would share the second's. Draws nothing.
+    pub fn tick(&mut self, dt_s: f32, input: Input) -> Result<(), String> {
+        if let Some(e) = self.failed() {
+            return Err(e);
+        }
+        self.frame += 1;
+        self.collect_speed();
+        let here = self.to_world(input.x, input.y);
+        // A press starts from rest: the pointer's travel before it is not handed to the water.
+        let held = input.pour || input.push;
+        if !held {
+            self.pointer = None;
+            self.pointer_v = (0.0, 0.0);
+        }
+        if let Some(prev) = self.pointer {
+            let v = ((here.0 - prev.0) / dt_s, (here.1 - prev.1) / dt_s);
+            self.pointer_v = (0.5 * (self.pointer_v.0 + v.0), 0.5 * (self.pointer_v.1 + v.1));
+        }
+        self.pointer = Some(here);
+        let s = self.matter.p.s;
+        let c = &mut self.ctl;
+        let k = (self.pointer_v.0.hypot(self.pointer_v.1) / c.vref).max(1.0);
+        (c.bx, c.by, c.bvx, c.bvy) = (here.0, here.1, self.pointer_v.0 / k, self.pointer_v.1 / k);
+        c.br = (0.03 * c.wpx).max(12.0) * s;
+        c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
+        let offered = match input.rows {
+            _ if self.paused => 0,
+            Some(r) => self.pour_rows(r, dt_s),
+            None if input.pour => self.pour(here, dt_s, input.width_px),
+            None => 0,
+        };
+        if offered == 0 {
+            self.outflow = 0.0;
+        }
+        self.rb.offered += u64::from(offered);
+        self.rb.bound = self.rb.bound.saturating_add(offered);
+        let full = if input.rows.is_some() { u32::MAX } else { pour::CELL_FULL };
+
+        let m = &mut self.matter;
+        let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
+        (self.substeps, self.vmax) = (n, m.vmax);
+        let g = &m.gpu;
+        g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
+        g.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+        g.queue.write_buffer(&self.tally, 4, bytemuck::bytes_of(&offered));
+        g.queue.write_buffer(&self.tally, 12, bytemuck::bytes_of(&full));
+        let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
+        // The count is the GPU's: the pour claims slots, then it goes into Params.np over the CPU's stale copy.
+        if offered > 0 {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("pour"), timestamp_writes: None });
+            g.encode(&mut pass, &self.pour_ops);
+        }
+        enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
+            if n > 0 {
+                g.encode(&mut pass, &m.tick_ops);
+                g.encode(&mut pass, &self.brush_ops);
+                for _ in 0..n {
+                    g.encode(&mut pass, &m.substep_ops);
+                }
+                g.encode(&mut pass, &self.leave_ops);
+            }
+        }
+        // Again, so the picture drawn before the next tick does not show the leavers' old slots.
+        enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
+        if n > 0 && !self.in_flight {
+            enc.copy_buffer_to_buffer(&m.stat, 0, &self.staging, 0, STAT_BYTES);
+            enc.copy_buffer_to_buffer(&self.tally, 0, &self.staging, STAT_BYTES, TALLY_BYTES);
+        }
+        g.queue.submit([enc.finish()]);
+        if n > 0 && !self.in_flight {
+            self.in_flight = true;
+            let ready = self.ready.clone();
+            self.staging.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+        }
+        Ok(())
+    }
+
+    /// Picks up the fastest speed and the particle count from an earlier tick once its readback has landed.
+    fn collect_speed(&mut self) {
+        let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
+        if !self.in_flight || !self.ready.swap(false, Ordering::Acquire) {
+            return;
+        }
+        if let Ok(range) = self.staging.slice(..).get_mapped_range() {
+            let v2 = f32::from_bits(u32::from_le_bytes([range[0], range[1], range[2], range[3]]));
+            self.matter.vmax = v2.max(0.0).sqrt();
+            let k = STAT_BYTES as usize;
+            self.np = u32::from_le_bytes([range[k], range[k + 1], range[k + 2], range[k + 3]]);
+        }
+        self.staging.unmap();
+        self.in_flight = false;
+    }
+}

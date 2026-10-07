@@ -846,7 +846,10 @@ version = "0.1.0"
 dependencies = [
  "jp-gpu",
  "jp-harness",
+ "jp-materials",
+ "jp-render",
  "jp-sim",
+ "jp-world",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

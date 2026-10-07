@@ -1,0 +1,112 @@
+//! The particles read back off the GPU: at once natively, for the measures, or without waiting, for a page that
+//! draws them with the CPU's renderer beside the CPU path.
+
+use super::Live;
+use crate::Part;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+const TALLY_BYTES: u64 = 16;
+const PART_BYTES: u64 = 32;
+
+/// A copy on its way back: the tally and the particles below a bound on the count, labelled by the caller.
+pub(super) struct Readback {
+    /// Sized for the whole capacity on the first copy.
+    buf: Option<wgpu::Buffer>,
+    ready: Arc<AtomicBool>,
+    in_flight: bool,
+    label: u64,
+    copied: u32,
+    /// No more particles than this are live: the last count read back plus every offer since that copy was made.
+    pub(super) bound: u32,
+    pub(super) offered: u64,
+    offered_at_copy: u64,
+    /// Frames asked for the copy since it was made.
+    pub(super) waited: u32,
+}
+
+impl Readback {
+    pub(super) fn new(np: u32) -> Readback {
+        Readback {
+            buf: None,
+            ready: Arc::new(AtomicBool::new(false)),
+            in_flight: false,
+            label: 0,
+            copied: 0,
+            bound: np,
+            offered: 0,
+            offered_at_copy: 0,
+            waited: 0,
+        }
+    }
+}
+
+impl Live {
+    /// Copies the particles as they will stand once the work submitted so far has run, labelled `label`, unless an
+    /// earlier copy is still on its way. Returns whether a copy was made.
+    pub fn request_particles(&mut self, label: u64) -> bool {
+        let rb = &mut self.rb;
+        if rb.in_flight {
+            return false;
+        }
+        let g = &self.matter.gpu;
+        let n = rb.bound.min(self.matter.capacity);
+        let size = TALLY_BYTES + PART_BYTES * u64::from(self.matter.capacity);
+        let buf = rb.buf.get_or_insert_with(|| g.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("particles readback"),
+            size,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        }));
+        let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("readback") });
+        enc.copy_buffer_to_buffer(&self.tally, 0, buf, 0, TALLY_BYTES);
+        if n > 0 {
+            enc.copy_buffer_to_buffer(&self.matter.parts, 0, buf, TALLY_BYTES, PART_BYTES * u64::from(n));
+        }
+        g.queue.submit([enc.finish()]);
+        let ready = rb.ready.clone();
+        buf.slice(..TALLY_BYTES + PART_BYTES * u64::from(n)).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+        (rb.in_flight, rb.label, rb.copied, rb.offered_at_copy, rb.waited) = (true, label, n, rb.offered, 0);
+        true
+    }
+
+    /// The copy once it has landed: its label and each particle's (x, y, vx, vy) in SI.
+    pub fn take_particles(&mut self) -> Option<(u64, Vec<[f32; 4]>)> {
+        let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
+        let rb = &mut self.rb;
+        let buf = rb.buf.as_ref().filter(|_| rb.in_flight)?;
+        if !rb.ready.swap(false, Ordering::Acquire) {
+            rb.waited += 1;
+            return None;
+        }
+        let end = TALLY_BYTES + PART_BYTES * u64::from(rb.copied);
+        let out = buf.slice(..end).get_mapped_range().ok().map(|range| {
+            let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(rb.copied) as usize;
+            let parts: &[Part] = bytemuck::cast_slice(&range[TALLY_BYTES as usize..TALLY_BYTES as usize + np * PART_BYTES as usize]);
+            parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>()
+        });
+        buf.unmap();
+        rb.in_flight = false;
+        let parts = out?;
+        rb.bound = (parts.len() as u64 + rb.offered - rb.offered_at_copy).min(u64::from(u32::MAX)) as u32;
+        Some((rb.label, parts))
+    }
+
+    /// Frames a copy has been waited on, for a caller that holds back its ticks when the GPU falls behind.
+    pub fn readback_waited(&self) -> u32 {
+        if self.rb.in_flight { self.rb.waited } else { 0 }
+    }
+
+    /// The live particles' positions and velocities as they stand, waiting for the GPU: (x, y, vx, vy) in SI.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read_particles(&self) -> Result<Vec<[f32; 4]>, String> {
+        let g = &self.matter.gpu;
+        let np: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.tally, 16)?);
+        let n = np.first().copied().unwrap_or(0);
+        if n == 0 {
+            return Ok(vec![]);
+        }
+        let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, 32 * u64::from(n))?);
+        Ok(parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect())
+    }
+}

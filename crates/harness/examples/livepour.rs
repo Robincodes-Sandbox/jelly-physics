@@ -21,7 +21,7 @@ fn main() -> Result<(), String> {
         let sec = t / hz;
         let k = (t - 1) / hz;
         let x = w as f32 * (0.25 + 0.25 * (k % 3) as f32) + ((t / 6) % 2) as f32 * 4.0;
-        let input = Input { x, y: h as f32 * 0.15, pour: sec < pour_s, push: false, width_px: 64 };
+        let input = Input { x, y: h as f32 * 0.15, pour: sec < pour_s, push: false, width_px: 64, rows: None };
         live.tick(dt, input)?;
         if t % hz == 0 {
             let p = live.read_particles()?;

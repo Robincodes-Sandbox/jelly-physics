@@ -4,6 +4,7 @@
 // browser has WebGPU (gpu.js); everything else runs the CPU reference in wasm.
 
 import * as gpu from './gpu.js';
+import * as cpu from './cpu.js';
 
 const SIZE = 0.015;
 const TICK_S = 1 / 60;
@@ -12,31 +13,12 @@ const BUDGET_MS = 12;
 const ROWS_PER_S = 60;
 const FAMILY = ['solid', 'liquid', 'granular'];
 
-// Threads need a cross-origin isolated page (COOP and COEP headers) for shared memory: then the threaded build
-// (ADR 0024), its pool of web workers sized by ?threads=n, default 4 (natively four beat ten, ADR 0021). Otherwise,
-// or with ?threads=1, the single-threaded jp.wasm, instantiated from bytes so a server without the application/wasm
-// type still works. Both run the same bits.
+// ?threads=n sizes the CPU build's pool, default 4; ?threads=1 takes the single-threaded build (cpu.js).
 const want = Number(new URLSearchParams(location.search).get('threads') ?? Math.min(4, navigator.hardwareConcurrency || 1));
-async function load() {
-  if (self.crossOriginIsolated && want > 1) {
-    try {
-      const mt = await import('./mt/jp_web.js');
-      const exports = await mt.default({ module_or_path: new URL('mt/jp_web_bg.wasm', import.meta.url) });
-      await mt.initThreadPool(want);
-      return [exports, want];
-    } catch (e) {
-      console.warn('threaded build failed, falling back:', e);
-    }
-  }
-  const res = await fetch('viewer/jp.wasm');
-  if (!res.ok || res.headers.get('content-type')?.startsWith('text/html')) {
-    document.getElementById('status').textContent = 'viewer/jp.wasm missing: build the web crate';
-    throw new Error('jp.wasm missing');
-  }
-  const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
-  return [instance.exports, 1];
-}
-const [jp, THREADS] = await load();
+const [jp, THREADS] = await cpu.load(want).catch((e) => {
+  document.getElementById('status').textContent = e.message;
+  throw e;
+});
 const $ = (id) => document.getElementById(id);
 const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
 const metrics = METRICS ? await import('./metrics.js').then((m) => m.create(jp)) : { n: 0 };

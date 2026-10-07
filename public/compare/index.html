@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>cpu and gpu, side by side</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{background:#121316;color:#c9cbd0;font:12px/1.45 ui-monospace,Menlo,monospace;margin:20px}
+header{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:14px;font-weight:600;color:#e6e7ea;margin:0}
+button,select{background:#1b1d21;color:#c9cbd0;border:1px solid #33363c;border-radius:0;font:inherit;padding:3px 10px;cursor:pointer}
+select:hover{border-color:#5a5e66}
+button{box-shadow:2px 2px 0 #000;transition:transform 60ms,box-shadow 60ms,color 60ms,border-color 60ms}
+button:disabled{opacity:.4;cursor:default}
+button:not(:disabled):hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 #000;color:#fff;border-color:#c9cbd0}
+button:active{transform:translate(1px,1px);box-shadow:inset 1px 1px 0 #000}
+button.on{border-color:#c9cbd0;color:#e6e7ea}
+label{color:#8b8e96}
+a{color:#9fb6c8}
+#starts{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+#panes{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.pane .label{color:#8b8e96;margin-bottom:3px;white-space:pre}
+canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31;touch-action:none}
+#status{color:#8b8e96}
+.hint{color:#6c6f77;margin-bottom:10px}
+</style>
+<header>
+  <h1>cpu and gpu, side by side</h1>
+  <select id="picture" title="how the gpu pane is drawn"><option value="cpu">gpu drawn by the cpu renderer</option><option value="gpu">gpu drawn by its own shader</option></select>
+  <label><input id="settle" type="checkbox"> cpu settles</label>
+  <select id="brush"><option value="4">4 px</option><option value="8" selected>8 px</option><option value="16">16 px</option><option value="32">32 px</option><option value="64">64 px</option></select>
+  <button id="pause">pause</button>
+  <button id="step" title="one tick on both, paused">tick</button>
+  <span id="status">loading</span>
+  <a href="../">viewer</a>
+  <a href="../twin/">twin</a>
+</header>
+<div id="starts"></div>
+<div class="hint">each button starts both panes from the same world after its first tick on the cpu, and both run the same ticks: the slower one holds the other back. drag on either pane: pour water into both, by the cpu's rule.</div>
+<div id="panes"></div>
+<script type="module" src="../viewer/compare.js"></script>

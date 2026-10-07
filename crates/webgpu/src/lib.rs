@@ -4,10 +4,12 @@
 //! wasm32 only: natively the solver has `jp live`.
 #![cfg(target_arch = "wasm32")]
 
-use jp_gpu::{Input, Live};
+use jp_gpu::{Input, Live, Rows};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::SceneId;
-use jp_sim::Command;
+use jp_render::{render, View};
+use jp_sim::{Command, Sim};
+use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
@@ -18,6 +20,11 @@ pub struct GpuView {
     tick_s: f32,
     ticks: u64,
     reset_at: u64,
+    /// For the side-by-side page: the start's sim, whose terrain and table draw the particles read back with the
+    /// CPU's renderer, and its view; and the last picture with the tick it shows.
+    mirror: Option<(Sim, View)>,
+    picture: Vec<u8>,
+    picture_tick: u64,
 }
 
 #[wasm_bindgen]
@@ -38,19 +45,108 @@ impl GpuView {
         }
         let (w, h) = (canvas.width(), canvas.height());
         let live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
-        let adapter = live.matter.adapter.clone();
-        Ok(GpuView { live, adapter, tick_s: 1.0 / sim.settings.tick_hz as f32, ticks: 0, reset_at: 0 })
+        Ok(GpuView::of(live, &sim, 0, None))
+    }
+
+    /// Start `i` of `jp_harness::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
+    /// canvas the solver draws with its own shader; without one it draws nothing and `picture` gives the particles
+    /// drawn by the CPU's renderer, a frame or two late, with the tick they show.
+    pub async fn start(canvas: Option<HtmlCanvasElement>, i: u32, extra: u32) -> Result<GpuView, JsError> {
+        let (sim, scene) = jp_harness::twin::start(i, false).map_err(|e| JsError::new(&e))?;
+        let view = scene.view;
+        let (w, h) = (view.w as u32, view.h as u32);
+        let live = match canvas {
+            Some(c) => {
+                let (cw, ch) = (c.width(), c.height());
+                Live::create(wgpu_target(c), cw, ch, &sim.world, &sim.table, &sim.settings, extra).await
+            }
+            None => Live::offscreen(w, h, &sim.world, &sim.table, &sim.settings, extra).await,
+        }
+        .map_err(|e| JsError::new(&e))?;
+        let mirrored = !live.has_surface();
+        let mut v = GpuView::of(live, &sim, sim.tick, None);
+        if mirrored {
+            v.mirror = Some((sim, view));
+        }
+        Ok(v)
+    }
+
+    /// As `frame` with the CPU's pour, `width` world pixels from (x, y), y up, while `pour` is set; without a canvas,
+    /// a copy of the particles is asked for after the ticks.
+    #[allow(clippy::too_many_arguments)]
+    pub fn frame_rows(&mut self, ticks: u32, x: i32, y: i32, width: i32, rows_per_s: f32, pour: bool) -> Result<(), JsError> {
+        let rows = pour.then_some(Rows { x, y, width, rows_per_s });
+        let input = Input { rows, ..Input::default() };
+        for _ in 0..ticks {
+            self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
+            self.ticks += 1;
+        }
+        if self.mirror.is_some() {
+            self.live.request_particles(self.ticks);
+            return Ok(());
+        }
+        self.live.present().map_err(|e| JsError::new(&e))
+    }
+
+    /// Whether a new picture has landed since the last call; `picture` and `picture_tick` then give it.
+    pub fn take_picture(&mut self) -> bool {
+        let Some((tick, parts)) = self.live.take_particles() else { return false };
+        let Some((sim, view)) = self.mirror.as_mut() else { return false };
+        let water = sim.table.id("water").unwrap_or_default();
+        let mass = sim.table.get(water).map_or(0.0, |m| m.pixel_mass_kg(sim.settings.pixel_size_m));
+        sim.world.particles = Particles::default();
+        for p in parts {
+            sim.world.particles.push(Spawn {
+                x_m: p[0],
+                y_m: p[1],
+                vx_m_s: p[2],
+                vy_m_s: p[3],
+                mass_kg: mass,
+                material: water,
+                seed: 0,
+                enthalpy_j_kg: 0.0,
+                moisture: 0.0,
+            });
+        }
+        self.picture = render(&sim.snapshot(), &sim.table, *view).rgba;
+        self.picture_tick = tick;
+        true
+    }
+
+    /// The last picture, RGBA rows from the top, the view's width by height.
+    pub fn picture(&self) -> Vec<u8> {
+        self.picture.clone()
+    }
+
+    pub fn picture_tick(&self) -> f64 {
+        self.picture_tick as f64
+    }
+
+    /// Ticks run, the start's first included, as `jp_tick` counts them on the CPU.
+    pub fn ticks(&self) -> f64 {
+        self.ticks as f64
+    }
+
+    /// Frames the last particle copy has been waited on: the GPU is that far behind the ticks asked of it.
+    pub fn behind(&self) -> u32 {
+        self.live.readback_waited()
     }
 
     /// `ticks` ticks with the pointer at (x, y) in canvas pixels from the top left, pouring `width_px` world pixels
     /// wide or pushing, then one picture.
     pub fn frame(&mut self, ticks: u32, x: f32, y: f32, pour: bool, push: bool, width_px: u32) -> Result<(), JsError> {
-        let input = Input { x, y, pour, push, width_px };
+        let input = Input { x, y, pour, push, width_px, rows: None };
         for _ in 0..ticks {
             self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
             self.ticks += 1;
         }
         self.live.present().map_err(|e| JsError::new(&e))
+    }
+
+    fn of(live: Live, sim: &Sim, ticks: u64, mirror: Option<(Sim, View)>) -> GpuView {
+        let adapter = live.matter.adapter.clone();
+        let tick_s = 1.0 / sim.settings.tick_hz as f32;
+        GpuView { live, adapter, tick_s, ticks, reset_at: 0, mirror, picture: Vec::new(), picture_tick: 0 }
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

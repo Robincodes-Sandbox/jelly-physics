@@ -13,7 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{Particles, World, CHUNK_SIZE};
 use kernels::{groups, Cfg, Gpu, Op};
-pub use live::{Input, Live};
+pub use live::{Input, Live, Rows};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
 use solve::{Shared, Solver};

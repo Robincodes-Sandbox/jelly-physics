@@ -142,6 +142,11 @@ identical, slosh and packed water are within a pixel median, and the drop and da
 surface and front. The GPU costs 3.3 ms a substep at 50k particles, 5.8 at 230k and 36 at 2M, at 745 to 947
 dispatches a substep.
 
+Side by side (ADR 0032, same day): https://pixel-game-4.projects.localhost/compare/ runs one start on both paths in
+lock step, the GPU drawn by the CPU renderer at the CPU's tick. Building it showed two differences in the viewer
+apart from the physics: the GPU pour is twice as fast and takes the pointer's velocity, and the GPU shader draws a
+coarser field. Robin to decide which rule and look the viewer takes.
+
 Next on the GPU, in order:
 - fused kernels: the multigrid's dispatches are most of the cost;
 - the renderer's faint vertical seams near the surface;

@@ -52,6 +52,21 @@ pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
     add(sim, scene, id)
 }
 
+/// A viewer from start `i` of `jp_harness::twin::STARTS`, its first tick already run, settling only when `settle`
+/// is 1; the side-by-side page starts the GPU pane from the same. Returns its handle, or u32::MAX on failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_start(i: u32, settle: u32) -> u32 {
+    let Ok((sim, scene)) = jp_harness::twin::start(i, settle == 1) else { return u32::MAX };
+    let id = scene.id;
+    add(sim, scene, id)
+}
+
+/// Simulated ticks run, for keeping two paths in step.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_tick(h: u32) -> f64 {
+    with(h, |v| v.sim.tick as f64, 0.0)
+}
+
 /// Saves the viewer's whole state (ADR 0031); returns its length in bytes, read from `jp_saved`.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_save(h: u32) -> u32 {

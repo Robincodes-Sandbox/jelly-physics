@@ -12,7 +12,10 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 jp-gpu.workspace = true
 jp-harness.workspace = true
+jp-materials.workspace = true
+jp-render.workspace = true
 jp-sim.workspace = true
+jp-world.workspace = true
 wasm-bindgen = "=0.2.129"
 wasm-bindgen-futures = "=0.4.79"
 web-sys = { version = "=0.3.106", features = ["HtmlCanvasElement"] }

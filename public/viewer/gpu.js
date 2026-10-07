@@ -30,3 +30,14 @@ export async function open(canvas, scene, size) {
   const name = [info?.vendor, info?.architecture].filter(Boolean).join(' ') || 'unnamed adapter';
   return { view, name };
 }
+
+// Start `i` of the side-by-side page's list, as the CPU pane's jp_start builds it. With a canvas the solver draws
+// with its own shader; with none, the page asks for `picture`, the particles drawn by the CPU's renderer.
+export async function start(canvas, i) {
+  const m = await glue();
+  try {
+    return await m.GpuView.start(canvas ?? undefined, i, EXTRA);
+  } catch (e) {
+    throw new Error(e?.message ?? String(e));
+  }
+}

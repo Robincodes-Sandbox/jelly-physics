@@ -123,7 +123,27 @@ anything else.
 - The GPU deletes water at the rim of a full box that the CPU keeps (about 2% of a full tank). This is the grid's
   edge margin.
 
+**Side by side (https://pixel-game-4.projects.localhost/compare/).** Robin asked to watch both paths at once, on
+the same tick, even if the slower path holds the other back. The page has one button for each start (the five twin
+setups, the empty sandbox and the dam break at the play pixel). Each start is built by `jp_harness::twin::start`
+in both wasm builds and runs its first tick on the CPU, as `jp twin` does, so both panes begin from the same bits.
+Each frame both paths run the same number of ticks. While the GPU's particle copy has been waited on for more than
+three frames, neither ticks. Building the page found two differences in what the viewer showed, apart from the
+physics:
+- The viewer's GPU pour is its own nozzle: a quarter of sqrt(2gH) downward (about 1.8 m/s in the sandbox, against
+  the CPU's 0.9), plus the pointer's velocity, into cells holding fewer than four particles. The page pours on the
+  GPU by the CPU's rule (`live::Rows`, the same rows at the same place and speed, every cell). Pours then give equal
+  counts on both panes.
+- The GPU draws with its own shader. It builds a density field at two pixels a cell or coarser, bilinear and
+  thresholded, in darker colours, with the grid's margin letterboxed in. The CPU renderer splats and smooths over
+  one pixel. By default the page reads the GPU's particles back and draws them with the CPU renderer. The CPU pane
+  then shows its own picture of the same tick, so what differs is the physics alone. The GPU's own shader stays as
+  an option.
+
 ## Open
+
+- The viewer's GPU pour and picture are not the CPU's. Both are shown above. Whether the viewer takes the CPU's
+  rule and the CPU's look, or the CPU takes the GPU's, is Robin's call once he has watched the page.
 
 - Strata (`jp report`) runs its PCG to the 400-iteration cap at 0.1 and 0.2 m and loses particles at one of
   them. It did so before the substep bound too; which scale fails moves with it. It is a CPU fault in mixed
