@@ -138,6 +138,10 @@ pub struct Settings {
 pub struct HeatSettings {
     pub air_c: f32,
     pub air_w_m2_k: f32,
+    /// The heat tool (ADR 0048): the coldest and hottest it takes matter to, and its rate at the centre, K/s.
+    pub tool_min_c: f32,
+    pub tool_max_c: f32,
+    pub tool_k_s: f32,
 }
 
 /// Settle and wake (ADR 0019): still particles become world pixels, and wake when motion comes near.

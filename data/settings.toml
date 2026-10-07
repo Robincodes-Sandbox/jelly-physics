@@ -61,3 +61,7 @@ viscosity_sweeps = 16          # red-black pairs (ADR 0039): honey at 1.5 cm cou
 [heat]
 air_c = 20.0                  # the ambient that enthalpy is measured from (ADR 0043); the air is a reservoir
 air_w_m2_k = 10.0             # natural convection in still air, 5 to 25 W/m2 K (Incropera, typical, from memory)
+# ADR 0048: the viewer's heat tool. Its range is also the heat pass's clamp, so the fixed-point sums are sized to it.
+tool_min_c = -50.0            # a freezer's coldest, well below where water freezes
+tool_max_c = 1200.0           # past basalt's melting point (about 1150 C)
+tool_k_s = 150.0              # at the brush's centre: a flame or a cold plate, a few seconds to melt or freeze a pixel

@@ -44,6 +44,9 @@ let material = 0;
 // overlay it shows on; the overlay redraws when `dirty`.
 let mode = 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, erase: 0 };
+// The heat tool's direction (ADR 0048): 1 warms, -1 cools.
+let heatSign = 1;
+const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8']];
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
 const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
 
@@ -69,6 +72,16 @@ function palette(h, gpuPath) {
   const box = $('palette');
   box.replaceChildren();
   if (mode === 'erase') return;
+  if (mode === 'heat') {
+    for (const [sign, name, c] of HEAT) {
+      const b = document.createElement('button');
+      b.innerHTML = `<i style="background:${c}"></i>${name}`;
+      b.onclick = () => { heatSign = sign; for (const x of box.children) x.classList.toggle('on', x === b); };
+      b.classList.toggle('on', sign === heatSign);
+      box.append(b);
+    }
+    return;
+  }
   material = picked[mode];
   for (let id = 1; id <= jp.jp_material_count(h); id++) {
     if (!offered(h, id, gpuPath)) continue;
@@ -213,6 +226,7 @@ async function start(bytes) {
     pointer.down = false; pointer.grab = false; pointer.rect = null;
   };
   pane = { h, w, ht, label, view, adapter, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
+  if (view && $('temp').checked) view.temperature_view(true);
   metrics.n = 0;
   stroke = new Stroke(jp.jp_view_x0(h), jp.jp_view_y0(h), w, ht);
   dirty = true;
@@ -232,6 +246,7 @@ globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view };
 const HINT = {
   drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: pour. shift-drag: erase. right-click: mode and material. alt-drag: push' },
   erase: { cpu: 'drag: erase. right-click: mode and material', gpu: 'drag: erase. right-click: mode and material. alt-drag: push' },
+  heat: { cpu: 'heat runs on the webgpu path only', gpu: 'drag: warm or cool, between -50 C and 1200 C. T: temperature view. right-click: mode. alt-drag: push' },
   draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. shift-drag: erase. right-click: mode and material', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. shift-drag: erase. right-click: mode and material. alt-drag: push' },
 };
 
@@ -240,12 +255,14 @@ function radial(x, y, h) {
   const gpuPath = !!pane?.view;
   const items = (m) => {
     const list = [];
+    if (m === 'heat') return HEAT;
     for (let id = 1; m !== 'erase' && id <= jp.jp_material_count(h); id++) {
       if (offered(h, id, gpuPath, m)) list.push([id, materialName(h, id), `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`]);
     }
     return list;
   };
-  openRadial(x, y, [['drop', 'drop'], ['draw', 'draw'], ['erase', 'erase']], items, (m, id) => { picked[m] = id; setMode(m); }, [mode, material]);
+  openRadial(x, y, [['drop', 'drop'], ['draw', 'draw'], ['erase', 'erase'], ['heat', 'heat']], items,
+    (m, id) => { if (m === 'heat') heatSign = id; else picked[m] = id; setMode(m); }, [mode, mode === 'heat' ? heatSign : material]);
 }
 
 // The mode's buttons, palette, shape row and hint.
@@ -254,7 +271,8 @@ function setMode(m) {
   $('m-drop').classList.toggle('on', m === 'drop');
   $('m-draw').classList.toggle('on', m === 'draw');
   $('m-erase').classList.toggle('on', m === 'erase');
-  $('shapes').hidden = m === 'drop';
+  $('m-heat').classList.toggle('on', m === 'heat');
+  $('shapes').hidden = m === 'drop' || m === 'heat';
   $('inplace-row').hidden = m !== 'draw' || !pane?.view;
   if (pane) palette(pane.h, !!pane.view);
   $('hint').textContent = HINT[m][pane?.view ? 'gpu' : 'cpu'];
@@ -269,6 +287,8 @@ function setShape(s) {
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
 $('m-erase').onclick = () => setMode('erase');
+$('m-heat').onclick = () => setMode('heat');
+$('temp').onchange = () => pane?.view?.temperature_view($('temp').checked);
 $('s-circle').onclick = () => setShape('circle');
 $('s-square').onclick = () => setShape('square');
 for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
@@ -280,6 +300,8 @@ addEventListener('keydown', (e) => {
   if (e.key === 'q') setMode('drop');
   if (e.key === 'w') setMode('draw');
   if (e.key === 'x') setMode('erase');
+  if (e.key === 'h') setMode('heat');
+  if (e.key === 't') { $('temp').checked = !$('temp').checked; pane?.view?.temperature_view($('temp').checked); }
   if (e.key === 'e') $('inplace').checked = !$('inplace').checked;
 });
 
@@ -289,7 +311,7 @@ function overlay() {
   dirty = false;
   const r = Number($('brush').value);
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : shape);
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : mode === 'heat' ? 'circle' : shape);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
@@ -317,6 +339,7 @@ function tool(h) {
   if (!pointer.down || pointer.rect) return;
   if (pointer.grab) { jp.jp_hand(h, pointer.x, pointer.y); return; }
   if (mode === 'draw' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
+  if (mode === 'heat') return;
   const r = Number($('brush').value);
   jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S);
 }
@@ -419,6 +442,7 @@ function gpuFrame(real, gap) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw')) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat') p.view.warm(pointer.cx, pointer.cy, r, heatSign);
     p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material);
     why = p.view.failed() ?? null;
   } catch (e) {

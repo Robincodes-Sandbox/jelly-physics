@@ -51,6 +51,9 @@ struct Ctl {
     nmat: u32,
     /// The grains, a bit per material id (`taken::Taken::grain_mask`).
     gmask: u32,
+    /// What the picture shows: 0 the matter, 1 its temperature (ADR 0048).
+    mode: u32,
+    _pad: u32,
 }
 
 /// The pointer this frame, in surface pixels from the top left.

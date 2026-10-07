@@ -109,8 +109,9 @@ pub(super) fn build(
     let img = g.storage("view image", 4 * u64::from(np));
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
-    let m = g.module("view", include_str!("../shaders/view.wgsl"), 7);
-    let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &[&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag]);
+    let m = g.module("view", include_str!("../shaders/view.wgsl"), 9);
+    let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats];
+    let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &bufs);
     let view_ops = vec![
         Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
@@ -118,6 +119,7 @@ pub(super) fn build(
         Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w) },
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
+        Op { pipe: g.pipe(&m, "thermal"), bind: b, groups: groups(np) },
     ];
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look]);
@@ -125,6 +127,12 @@ pub(super) fn build(
 }
 
 impl Live {
+    /// What the picture shows: the matter, or with `temperature` its temperature over it (ADR 0048).
+    pub fn set_temperature_view(&mut self, temperature: bool) {
+        self.ctl.mode = u32::from(temperature);
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
         let (v, b, d, c) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);

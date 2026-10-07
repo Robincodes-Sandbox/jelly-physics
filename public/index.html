@@ -74,11 +74,12 @@ body.phone .pane canvas.over{left:0;top:0}
 </header>
 <div id="stage">
 <aside id="tools">
-  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button></div>
+  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button><button id="m-heat" title="H: warm or cool what the brush covers (webgpu)">heat</button></div>
   <div id="palette"></div>
   <label title="or the wheel over the view">size <select id="brush"></select></label>
   <div class="modes" id="shapes"><button id="s-circle">circle</button><button id="s-square">square</button></div>
   <label id="inplace-row" title="E: a solid drawn stays where it is drawn, as ground, instead of falling as an object"><input type="checkbox" id="inplace"> in place</label>
+  <label id="temp-row" title="T: colour matter by its temperature, blue -50 C, grey 20 C, through yellow and red to white at 1200 C (webgpu)"><input type="checkbox" id="temp"> temperature</label>
   <div class="hint" id="hint"></div>
 </aside>
 <div id="panes"></div>

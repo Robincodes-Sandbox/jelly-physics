@@ -44,6 +44,34 @@ follows that stage: wood and oil glow and char first, then smoke and flame.
   goes when it is used up.
 - **E. Fire**, on the air grid.
 
+## Results so far
+
+**The heat tool and the temperature view** (stage A, first part). `heat.wgsl` `warm` changes the temperature of each
+particle within the brush by `tool_k_s` a second times a smooth falloff, held to `tool_min_c`..`tool_max_c`
+(`data/settings.toml`); one tool a tick. `view.wgsl` `thermal` colours each drawn particle by its temperature, 80 %
+over its own colour, when the view's `mode` is 1. In the viewer: mode `heat` (H), warm or cool, and the `temperature`
+box (T). `cargo run --release -p jp-harness --example heattool` checks it headless and writes `public/heat/tool.png`.
+
+**The hand-back kept no particle inside the maximum principle.** The tool's range became the heat pass's clamp, and
+with the clamp no longer at the spawn temperatures, look/lava-water read hottest 1163 C (lava spawns at 1150) and
+coldest 15.7 C (nothing below 20). Every particle took its cell's change of temperature, so a particle hotter than its
+cell's mean rose past anything around it. Now each particle goes to the cell's new temperature plus its own difference
+from the cell's old one, shrunk by the share s of the cell exchanged this tick (the conductances times the tick over
+the capacity, at most 1): T' = T + dT - s (T - T_cell). Since dT is at most s times the largest difference, no
+particle passes the extremes. The difference is measured in the gather's rounded units, so within a cell of one
+material the differences sum to zero exactly and energy stays exact (heat/newton's `kept` band holds; measured from
+the fixed-point mean instead, it drifted 1 %).
+
+| case | before | after |
+|---|---|---|
+| look/lava-water hottest, coldest | hidden by the clamp; 1163, 15.7 with it widened | inside, PASS |
+| look/lava-water coldest lava | 1111 C | 1077 C (band under 800, still WRONG) |
+| look/lava-air crust settles | 100 s | 80 s (band 47 to 70, still WRONG) |
+| heat/slabs, heat/newton | PASS | PASS |
+
+The view's kernel is one dispatch over the picture's pixels, returning at once when the view is off; the tool runs
+only while it is held. Neither touches the substep, so `data/budget.toml` is unchanged.
+
 ## CPU backport
 
-Each stage gets its row in `docs/backport.md`. The CPU's heat is not built, so phase change ports with heat.
+Each stage gets its row in `docs/backport.md`. The CPU's heat is not built, so the bounded hand-back, the tool and phase change port with it; the temperature view needs the CPU renderer to read enthalpy.

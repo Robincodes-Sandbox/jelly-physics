@@ -4,14 +4,14 @@
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 // The view: vw by vh world pixels from (vx0, vy0); the brush at (bx, by) m moving at (bvx, bvy), radius br m, weight
 // bk per tick; the screen mapping; the box's size in pixels; the speed cap; the surface threshold; the ramps' length;
-// the material slots; the grains, a bit per material id.
+// the material slots; the grains, a bit per material id; what the picture shows, 1 for temperature (ADR 0048).
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
     bvy: f32, br: f32, sw: f32, sh: f32,
     scale: f32, offx: f32, offy: f32, wpx: f32,
     wpy: f32, vref: f32, thr: f32, nramp: u32,
-    nmat: u32, gmask: u32,
+    nmat: u32, gmask: u32, mode: u32, _pad: u32,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> dens: array<atomic<u32>>;
@@ -26,6 +26,10 @@ struct Ctl {
 // [the last grain in it] as index + 1: the CPU renderer goes through particles in order and the last one wins, which
 // the highest index is.
 @group(0) @binding(8) var<storage, read_write> tag: array<atomic<u32>>;
+// The particles' enthalpy and heat.wgsl's materials, 8 words a row, the specific heat second: for the temperature view.
+struct State { h: f32, w: u32 }
+@group(0) @binding(9) var<storage, read_write> state: array<State>;
+@group(0) @binding(10) var<storage, read_write> heat: array<f32>;
 
 const LIQUID: u32 = 2u;
 
@@ -166,4 +170,45 @@ fn brush(@builtin(global_invocation_id) id: vec3<u32>) {
     if (d >= 1.0) { return; }
     let w = ctl.bk * (1.0 - d * d) * (1.0 - d * d);
     parts[k].v = mix(parts[k].v, vec2<f32>(ctl.bvx, ctl.bvy), w);
+}
+
+// The temperature view, from 20 C: cold blue, ambient grey, then yellow, orange, red and white hot at 1200 C. Hot
+// steps are on the square root so a warm bath and lava both read.
+fn thermal_colour(t: f32) -> vec3<f32> {
+    if (t < 0.0) {
+        let a = clamp(-t / 70.0, 0.0, 1.0);
+        return mix(vec3<f32>(0.45, 0.47, 0.5), vec3<f32>(0.1, 0.25, 0.95), sqrt(a));
+    }
+    let a = sqrt(clamp(t / 1180.0, 0.0, 1.0));
+    let stops = array<vec3<f32>, 5>(
+        vec3<f32>(0.45, 0.47, 0.5), vec3<f32>(0.9, 0.8, 0.2), vec3<f32>(0.95, 0.45, 0.1), vec3<f32>(0.85, 0.1, 0.05),
+        vec3<f32>(1.0, 0.95, 0.85));
+    let x = a * 4.0;
+    let i = min(u32(x), 3u);
+    return mix(stops[i], stops[i + 1u], x - f32(i));
+}
+
+// The particle drawn on pixel c, as the tags hold it: a grain, a drop, or the liquid under the surface; else none.
+fn drawn(c: u32) -> u32 {
+    let g = atomicLoad(&tag[2u * npix() + c]);
+    if (g != 0u) { return g; }
+    let d = atomicLoad(&tag[npix() + c]);
+    if (d != 0u) { return d >> 5u; }
+    if ((atomicLoad(&flags[c]) & LIQUID) == 0u) { return 0u; }
+    return atomicLoad(&tag[c]) >> 5u;
+}
+
+// In the temperature view, matter takes its temperature's colour over a fifth of its own; terrain stays as it is.
+@compute @workgroup_size(256)
+fn thermal(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= npix() || ctl.mode != 1u || terrain(c) != 0u) { return; }
+    let k = drawn(c);
+    if (k == 0u || k > P.np) { return; }
+    let m = clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 8u - 1u);
+    let t = state[k - 1u].h / heat[8u * m + 1u];
+    let own = vec3<f32>(f32(img[c] & 255u), f32((img[c] >> 8u) & 255u), f32((img[c] >> 16u) & 255u)) / 255.0;
+    let o = mix(own, thermal_colour(t), 0.8);
+    let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
+    img[c] = (img[c] & 0xff000000u) | b.x | (b.y << 8u) | (b.z << 16u);
 }

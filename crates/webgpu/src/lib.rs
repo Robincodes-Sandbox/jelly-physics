@@ -30,6 +30,8 @@ pub struct GpuView {
     picture_tick: u64,
     /// Drawn bodies (ADR 0041): their rigid step on `sim`, stamped into the GPU's terrain each tick.
     bodies: jp_harness::bodies::Coupling,
+    /// The heat tool for the next frame's ticks: canvas x, y, width in world pixels, 1 to warm or -1 to cool.
+    warming: Option<(f32, f32, u32, f32)>,
 }
 
 #[wasm_bindgen]
@@ -147,16 +149,20 @@ impl GpuView {
         let input = Input { x, y, pour, push, width_px, rows: None, material };
         for _ in 0..ticks {
             self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
+            if let Some((x, y, w, sign)) = self.warming {
+                self.live.warm(x, y, w, sign);
+            }
             self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
             self.ticks += 1;
         }
+        self.warming = None;
         self.live.present().map_err(|e| JsError::new(&e))
     }
 
     fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> GpuView {
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0, bodies: Default::default() }
+        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0, bodies: Default::default(), warming: None }
     }
 
     /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed
@@ -178,6 +184,17 @@ impl GpuView {
     pub fn body(&mut self, material: u16, x0: i32, y0: i32, w: i32, h: i32, mask: &[u8]) -> bool {
         let inside: Vec<bool> = mask.iter().map(|&b| b != 0).collect();
         self.sim.add_shape(MaterialId(material), x0, y0, w, h, &inside).is_some()
+    }
+
+    /// The heat tool over the next frame's ticks (ADR 0048): at (x, y) in canvas pixels from the top left,
+    /// `width_px` world pixels across, warming with `sign` 1 or cooling with -1.
+    pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {
+        self.warming = Some((x, y, width_px, sign));
+    }
+
+    /// The picture as the matter, or with `on` its temperature over it.
+    pub fn temperature_view(&mut self, on: bool) {
+        self.live.set_temperature_view(on);
     }
 
     /// Takes out ground and matter over world pixels x0..x1, y0..y1, as the CPU's `Erase`.

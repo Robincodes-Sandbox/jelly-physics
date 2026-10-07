@@ -1,7 +1,9 @@
 // Heat (ADR 0045), once a tick after the substeps, on the matter grid. Each particle carries enthalpy in J/kg from
 // 20 C in `state`, beside `parts`; temperature is h / c until phase change (stage 3). Gather sums each cell's heat
 // capacity and heat in fixed point; conduct moves heat across the cell faces from the old temperatures, capped so no
-// face overshoots; the hand-back gives every particle in a cell the cell's change of temperature.
+// face overshoots; the hand-back takes every particle in a cell to the cell's new temperature plus its own difference
+// from the cell's old one, shrunk by the share of the cell exchanged this tick (ADR 0048): the cell's energy is kept
+// exactly and no particle passes the hottest or coldest it could have reached.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 struct State { h: f32, w: u32 }
 // Per material id: a particle's heat capacity J/K, specific heat J/kg K, conductivity W/m K, emissivity, spawn
@@ -12,10 +14,13 @@ struct Mat { cap: f32, c: f32, k: f32, eps: f32, h0: f32, _a: f32, _b: f32, _c: 
 @group(0) @binding(4) var<storage, read_write> mats: array<Mat>;
 // Per cell: capacity, heat, capacity times conductivity, capacity times emissivity, in fixed point.
 @group(0) @binding(5) var<storage, read_write> cells: array<atomic<i32>>;
+// Per cell: the change of temperature, then the share of its capacity exchanged, 0 to 1.
 @group(0) @binding(6) var<storage, read_write> dtemp: array<f32>;
 @group(0) @binding(7) var<storage, read_write> solid: array<u32>;
 // The heat that left to the air this tick, in heat units.
 @group(0) @binding(8) var<storage, read_write> out: array<atomic<i32>>;
+// The heat tool (ADR 0048): centre x, y m, radius m, K this tick at the centre.
+@group(0) @binding(9) var<storage, read_write> tool: array<f32>;
 
 // cfg.a: J/K per capacity unit; cfg.b: J per heat unit; cfg.c: the largest conductivity, W/m K.
 fn cap_unit() -> f32 { return bitcast<f32>(cfg.a); }
@@ -70,12 +75,13 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.nx * P.ny) { return; }
     let a = cell(c);
-    if (a.x <= 0.0) { dtemp[c] = 0.0; return; }
+    if (a.x <= 0.0) { dtemp[c] = 0.0; dtemp[P.nx * P.ny + c] = 0.0; return; }
     let dt = tick_s();
     let i = c % P.nx;
     let j = c / P.nx;
     var dq = 0.0;
     var lost = 0.0;  // heat units
+    var share = 0.0;  // the conductances times the tick over the capacity; at most a quarter a face
     for (var f = 0u; f < 4u; f++) {
         let di = select(select(0, 1, f == 1u), -1, f == 0u);
         let dj = select(select(0, 1, f == 3u), -1, f == 2u);
@@ -90,6 +96,7 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             // would equalise the pair, the same on both sides, so the pair's transfers cancel exactly.
             let g = min(P.s * 2.0 * (a.z * b.z) / (a.z + b.z), 0.25 * min(a.x, b.x) / dt);
             dq += g * (b.y - a.y) * dt;
+            share += g * dt / a.x;
         } else if (solid[n] == 0u) {
             // Open to the air: convection plus radiation, sigma (T^4 - Ta^4) = sigma (T^2 + Ta^2)(T + Ta)(T - Ta).
             let tk = a.y + KELVIN;
@@ -100,9 +107,11 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             let q = round(g * (air_t() - a.y) * dt / heat_unit());
             dq += q * heat_unit();
             lost -= q;
+            share += g * dt / a.x;
         }
     }
     dtemp[c] = dq / a.x;
+    dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
     atomicAdd(&out[0], i32(lost));
 }
 
@@ -111,6 +120,26 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let m = mats[material(k)];
-    let h = state[k].h + m.c * dtemp[cell_of(parts[k].x)];
-    state[k].h = clamp(h, m.c * t_lo(), m.c * t_hi());
+    let c = cell_of(parts[k].x);
+    let a = cell(c);
+    let t = clamp(state[k].h / m.c, t_lo(), t_hi());
+    // The particle's difference from the cell in the units the gather summed, so the differences of one material's
+    // particles in a cell sum to zero exactly and shrinking them moves no energy.
+    let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
+    let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
+    state[k].h = m.c * clamp(t1, t_lo(), t_hi());
+}
+
+// The heat tool: each particle within the radius changes temperature by the tool's step times a smooth falloff, held
+// inside the clamp (the tool's range).
+@compute @workgroup_size(256)
+fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np) { return; }
+    let d = length(parts[k].x - vec2<f32>(tool[0], tool[1])) / tool[2];
+    if (!(d < 1.0)) { return; }
+    let m = mats[material(k)];
+    let t = state[k].h / m.c;
+    let w = (1.0 - d * d) * (1.0 - d * d);
+    state[k].h = m.c * clamp(t + tool[3] * w, t_lo(), t_hi());
 }

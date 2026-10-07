@@ -36,6 +36,14 @@ impl Live {
         }
     }
 
+    /// The heat tool over the next tick at (x, y) in surface pixels, `width_px` world pixels across: `sign` 1 warms, -1
+    /// cools (heat.rs `warm`).
+    pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {
+        let (wx, wy) = self.to_world(x, y);
+        let r = 0.5 * width_px.max(1) as f32 * self.matter.p.s;
+        self.matter.heat.warm(wx, wy, r, sign);
+    }
+
     /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         let s = self.matter.p.s;

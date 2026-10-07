@@ -27,6 +27,13 @@ pub(crate) struct Heat {
     pub mats: wgpu::Buffer,
     out: wgpu::Buffer,
     ops: Vec<Op>,
+    /// The heat tool's dispatch and its block: centre x, y m, radius m, K this tick at the centre (ADR 0048).
+    warm: Op,
+    tool: wgpu::Buffer,
+    /// The tool's block for the next tick, if it is in use.
+    pending: Option<[f32; 4]>,
+    /// The tool's rate, K/s, and the clamp's ends from 20 C.
+    tool_k_s: f32,
     /// Whether anything in the box is off the ambient, or ever was: the pass runs only then.
     pub on: bool,
     /// Per material id: the enthalpy it spawns with, J/kg.
@@ -63,7 +70,8 @@ impl Heat {
         let s = settings.pixel_size_m;
         let air = settings.heat.air_c - AMBIENT_C;
         let rows: Vec<_> = (1..=table.len() as u16).filter_map(|id| table.get(MaterialId(id))).collect();
-        let (mut lo, mut hi) = (air.min(0.0), air.max(0.0));
+        // The tool's range is the clamp too, so the sums are sized for anything it can make.
+        let (mut lo, mut hi) = (air.min(settings.heat.tool_min_c - AMBIENT_C), air.max(settings.heat.tool_max_c - AMBIENT_C));
         for m in &rows {
             (lo, hi) = (lo.min(m.temperature_c - AMBIENT_C), hi.max(m.temperature_c - AMBIENT_C));
         }
@@ -84,11 +92,13 @@ impl Heat {
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
         let cells = gpu.storage("heat cells", 16 * u64::from(nc));
-        let dtemp = gpu.storage("heat change", 4 * u64::from(nc));
+        let dtemp = gpu.storage("heat change", 8 * u64::from(nc));
         let out = gpu.storage("heat to air", 16);
-        let m = gpu.module("heat", include_str!("shaders/heat.wgsl"), 7);
+        let tool = gpu.storage("heat tool", 16);
+        let m = gpu.module("heat", include_str!("shaders/heat.wgsl"), 8);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
-        let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out]);
+        let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool]);
+        let warm = Op { pipe: gpu.pipe(&m, "warm"), bind, groups: groups(capacity) };
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let zero = gpu.pipe(&zero_m, "zero");
         let mut ops = vec![
@@ -99,7 +109,7 @@ impl Heat {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
-        Heat { state, mats: mats_b, out, ops, on, h0, header, heat_unit, to_air_j: 0.0 }
+        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0 }
     }
 
     /// Whether `material` (a particle's word) spawns off the ambient.
@@ -115,7 +125,18 @@ impl Heat {
         self.on |= states.iter().any(|q| q.h != 0.0);
     }
 
-    /// The pass for a tick of `dt_s` into `pass`, once heat is on; the tick's length is written first.
+    /// The heat tool over the next tick: within `radius_m` of (x, y) m, matter warms (`sign` 1) or cools (-1) at the
+    /// tool's rate, falling off smoothly to the edge and held inside its range. Turns the pass on.
+    pub fn warm(&mut self, x: f32, y: f32, radius_m: f32, sign: f32) {
+        if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
+            return;
+        }
+        self.pending = Some([x, y, radius_m, sign.clamp(-1.0, 1.0) * self.tool_k_s]);
+        self.on = true;
+    }
+
+    /// The pass for a tick of `dt_s` into `pass`, once heat is on; the tick's length is written first, and the tool's
+    /// block if it is in use, the tool's dispatch going first.
     pub fn encode(&mut self, gpu: &Gpu, pass: &mut wgpu::ComputePass<'_>, dt_s: f32) {
         if !self.on {
             return;
@@ -123,6 +144,11 @@ impl Heat {
         if self.header[4] != dt_s {
             self.header[4] = dt_s;
             gpu.queue.write_buffer(&self.mats, 0, bytemuck::cast_slice(&self.header));
+        }
+        if let Some(mut t) = self.pending.take() {
+            t[3] *= dt_s;
+            gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&t));
+            gpu.encode(pass, std::slice::from_ref(&self.warm));
         }
         gpu.encode(pass, &self.ops);
     }
