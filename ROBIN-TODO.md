@@ -43,4 +43,13 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
       where it was drawn.
     - The gestures carry the quantity: hold time, release velocity, pen pressure, the wheel. Also lines, "fill to
       here" for lakes, and rewind as a scrub bar.
-    - To decide: the verbs and sizes; which of the gesture extras you want; whether metals are place only.
+    - Reshaped by you and built (5d2782a): drop and draw on the left, draw a held pen. Still to decide: the drop
+      sizes for stones, which gesture extras, metals.
+
+11. **Structures: a plan, ADR 0036.** `docs/adr/0036-structures-on-the-gpu.md`. Bodies as moving terrain on the GPU,
+    every substep: the solver's own pressure and grain stress, summed over each body's faces, push and turn it.
+    Body against body is a spike between rapier on the CPU (one tick late) and contacts on the GPU (no readback; my
+    pick). The cases are laws: float depth, jet force, tipping angle, and passive earth pressure for the bedded pillar.
+    To decide:
+    - the order: bodies with water before grains (proposed), or grains first;
+    - how a drawn solid gets anchored: a modifier key, or by touching the scene's ground.
