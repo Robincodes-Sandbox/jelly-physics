@@ -1,5 +1,5 @@
 # Thick liquids (ADR 0039, the film wall drag of ADR 0045's notes): a block of honey slumping on the floor against a
-# wall, measured against lubrication theory, h_t = (rho g / 3 mu) (h^3 h_x)_x, solved at 5 mm from the same block.
+# wall, measured against lubrication theory, h_t = (rho g / 3 mu) (h^3 h_x)_x, solved on a 5 mm grid from the same block of 1.5 cm pixels.
 # GPU only.
 
 [[case]]
@@ -36,3 +36,159 @@ range = [17.6, 26.4]
 kind = "law"
 when = "honey.viscosity_pa_s=740.0"
 basis = "lubrication theory at 740 Pa s: 22 px at 10 s; within 20 %. WRONG at 34: not the sweeps (128 give the same); something outside the viscous solve spreads stiff liquid"
+
+[[case]]
+id = "thick/gravel-on-tar"
+category = "thick"
+title = "gravel dropped on tar stays on its surface"
+about = "A layer of tar 10 px deep at 20 C (1e5 Pa s); gravel poured from 16 px above. A 1.5 cm stone sinks through tar at Stokes' g d^2 drho / 18 mu, about 2 um/s: it lands, dents and stays on top."
+gpu_only = true
+world = [40, 32]
+seconds = 6
+sample_hz = 2
+[[case.do]]
+fill = "tar"
+rect = [0, 0, 40, 10]
+[[case.do]]
+pour = "gravel"
+spout = [14, 28, 12]
+rows_per_s = 20.0
+for_s = 1.0
+[[case.series]]
+name = "gravel_y"
+measure = "com_y_px"
+material = "gravel"
+[[case.series]]
+name = "tar_top"
+measure = "top_px"
+material = "tar"
+[[case.expect]]
+series = "gravel_y"
+reduce = "last"
+range = [9.5, 20.0]
+kind = "law"
+basis = "Stokes: a 1.5 cm stone in tar at 1e5 Pa s sinks about 2 um/s, nothing in 6 s; the stones' mean height stays above the tar's 10 px less half a pixel of dent"
+
+[[case]]
+id = "thick/water-under-tar"
+category = "thick"
+title = "water under a layer of tar stays under it"
+about = "Water 6 px deep under tar 8 px deep. Tar is the denser (1030 against 1000), so nothing should rise; and through 1e5 Pa s nothing could in seconds."
+gpu_only = true
+world = [40, 16]
+seconds = 6
+sample_hz = 2
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 6]
+[[case.do]]
+fill = "tar"
+rect = [0, 6, 40, 14]
+[[case.series]]
+name = "water_y"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+[[case.expect]]
+series = "water_y"
+reduce = "last"
+range = [2.0, 3.5]
+kind = "law"
+basis = "the lighter liquid is below and tar's viscosity holds it: water's mean height stays near its 3 px start"
+[[case.expect]]
+series = "water_top"
+reduce = "max"
+range = [4.0, 8.0]
+kind = "law"
+basis = "no water reaches through the tar: its highest particle stays within two pixels of the interface"
+
+[[case]]
+id = "thick/tar-on-puddle"
+category = "thick"
+title = "tar poured on a puddle pushes the water aside, never through itself"
+about = "A puddle 4 px deep (6 cm); tar poured on it 16 px wide at 20 rows a second for 1.5 s. Tar is barely the denser (1030 against 1000) and at 1e5 Pa s creeps at drho g L^2 / mu, about 30 um/s over 10 cm: it lands, dents the puddle and sits on it. The water it displaces goes out round its edges."
+gpu_only = true
+world = [60, 40]
+seconds = 6
+sample_hz = 2
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 4]
+[[case.do]]
+pour = "tar"
+spout = [22, 30, 16]
+rows_per_s = 20.0
+for_s = 1.5
+[[case.series]]
+name = "water_y"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+[[case.series]]
+name = "tar_y"
+measure = "com_y_px"
+material = "tar"
+[[case.series]]
+name = "tar_bottom"
+measure = "bottom_px"
+material = "tar"
+[[case.expect]]
+series = "water_y"
+reduce = "last"
+range = [1.5, 3.0]
+kind = "law"
+basis = "the water stays a puddle: its mean height starts at 2 px and rises only by what the tar displaces spreading over the box, under half a pixel"
+[[case.expect]]
+series = "tar_y"
+reduce = "last"
+range = [4.0, 30.0]
+kind = "law"
+basis = "tar sits on the puddle: its mean height stays above the water's 4 px surface"
+
+[[case]]
+id = "thick/honey-pour"
+category = "thick"
+title = "honey poured as the viewer pours it does not spray"
+about = "The viewer's pour: 8 px wide at 60 rows a second (0.9 m/s) from 50 px up, for 2 s, beside the same of water. At 1.5 cm a pixel honey's Ohnesorge number mu / sqrt(rho sigma d) is about 200: viscosity forbids drops, it lands as a rope and coils."
+gpu_only = true
+world = [96, 60]
+seconds = 5
+sample_hz = 4
+[[case.do]]
+pour = "honey"
+spout = [20, 56, 8]
+rows_per_s = 60.0
+for_s = 2.0
+[[case.do]]
+pour = "water"
+spout = [68, 56, 8]
+rows_per_s = 60.0
+for_s = 2.0
+[[case.series]]
+name = "honey_spray"
+measure = "detached"
+material = "honey"
+[[case.series]]
+name = "water_spray"
+measure = "detached"
+material = "water"
+[[case.series]]
+name = "honey_front"
+measure = "front_px"
+material = "honey"
+[[case.series]]
+name = "honey_back"
+measure = "back_px"
+material = "honey"
+[[case.expect]]
+series = "honey_spray"
+reduce = "max"
+range = [0.0, 0.01]
+kind = "look"
+basis = "Ohnesorge about 200 at the pixel: no drops form; under 1 % of honey's particles alone at any sample"

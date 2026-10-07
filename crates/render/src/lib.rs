@@ -3,6 +3,7 @@
 //! deterministic, so this crate may use the platform's `exp`.
 
 pub mod glow;
+pub mod optics;
 
 use jp_materials::{Family, Table};
 use jp_sim::Snapshot;
@@ -27,7 +28,7 @@ impl Image {
         }
         Image { w, h, rgba }
     }
-    fn put(&mut self, x: usize, y_up: usize, c: [u8; 3]) {
+    pub(crate) fn put(&mut self, x: usize, y_up: usize, c: [u8; 3]) {
         let row = self.h - 1 - y_up;
         let i = (row * self.w + x) * 4;
         self.rgba[i..i + 3].copy_from_slice(&c);
@@ -83,6 +84,13 @@ pub fn pixel_rgb(m: &jp_materials::Material, seed: u8) -> [u8; 3] {
 }
 
 pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
+    render_with(snap, table, view, None)
+}
+
+/// `render` with liquids drawn by optical depth (`optics`) where `liquid` gives a material's optics.
+pub type LiquidOptics<'a> = (optics::Optics, &'a dyn Fn(u16) -> Option<optics::Liquid>);
+
+pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option<LiquidOptics>) -> Image {
     let mut img = Image::new(view.w, view.h);
     let (w, h) = (view.w, view.h);
     let inside = |x: f32, y: f32| -> Option<(usize, usize)> {
@@ -146,6 +154,38 @@ pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
             img.put(x, y, liquid_rgb(m, depth, snap.pixel_size_m));
             depth += 1;
         }
+    }
+
+    if let Some((o, liquid)) = by_optics {
+        let mut mat = liquid_mat.clone();
+        for x in 0..w {
+            let mut carry = 0u16;
+            for y in (0..h).rev() {
+                let i = y * w + x;
+                if smooth[i] < SURFACE_THRESHOLD {
+                    carry = 0;
+                } else if mat[i] != 0 {
+                    carry = mat[i];
+                } else {
+                    mat[i] = carry;
+                }
+            }
+        }
+        let mut opaque = vec![false; w * h];
+        for c in &snap.chunks {
+            for (i, &m) in c.material.iter().enumerate() {
+                if m == 0 || is_liquid(m) {
+                    continue;
+                }
+                let (x, y) = (c.key.x * cs + i as i32 % cs - view.x0, c.key.y * cs + i as i32 / cs - view.y0);
+                if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h {
+                    opaque[y as usize * w + x as usize] = true;
+                }
+            }
+        }
+        let base = |m: u16| table.get(jp_materials::MaterialId(m)).map(|r| r.colour_rgb);
+        let f = optics::Field { w, h, smooth: &smooth, mat: &mat, opaque: &opaque };
+        optics::shade(&mut img, &f, snap.pixel_size_m, o, &base, liquid);
     }
 
     // Spray: a liquid particle outside the surface is a drop, one pixel in the surface colour.

@@ -89,7 +89,10 @@ pub struct GpuMatter {
     friction_ops: Vec<Op>,
     friction_at: usize,
     pub(crate) grains: bool,
-    /// The viscosity (viscosity.rs), encoded at `viscous_at` once `viscous` is set.
+    /// The viscosity (viscosity.rs), encoded once `viscous` is set: the gather and stiff faces at `viscous_pre_at`,
+    /// before the projection, the sweeps at `viscous_at` after it (ADR 0047).
+    viscous_pre: Vec<Op>,
+    viscous_pre_at: usize,
     viscous_ops: Vec<Op>,
     viscous_at: usize,
     pub(crate) viscous: bool,
@@ -234,7 +237,7 @@ impl GpuMatter {
         let parts = gpu.storage_init("particles", bytemuck::cast_slice(&parts_host));
         let acc = gpu.storage("scatter", w4(3 * nf));
         let cellacc = gpu.storage("cell scatter", w4(2 * nc));
-        let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(nc)));
+        let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(2 * nc)));
         let count = gpu.storage("count", w4(nc));
         let solid = gpu.storage_init("solid cells", bytemuck::cast_slice(&solid_cell));
         let solid_pxb = gpu.storage_init("solid pixels", bytemuck::cast_slice(&solid_px));
@@ -271,6 +274,7 @@ impl GpuMatter {
         let mb = gpu.bind(&mix_m, cfg, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
         ops.push(Op { pipe: gpu.pipe(&mix_m, "weights"), bind: mb, groups: gp(nf) });
         ops.push(Op { pipe: gpu.pipe(&mix_m, "mixed"), bind: mb, groups: gp(nc) });
+        let viscous_pre_at = ops.len();
         let ext = gpu.pipe(&upd_m, "extrapolate");
         if m.flip_relax_s > 0.0 {
             // The scatter before any force, extrapolated three layers into `old` for the FLIP increment; vel2 and
@@ -283,9 +287,9 @@ impl GpuMatter {
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
         let states = heat::states_of(world);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
-        let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel, state: &state };
+        let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel, state: &state, slip: &slipc };
         let mut zero_v = zero_op;
-        let viscous_ops = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
+        let (viscous_pre, viscous_ops) = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
         let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));
         ops.push(Op { pipe: gpu.pipe(&grid_m, "forces"), bind: gb, groups: gp(nf) });
         let body_faces_at = ops.len();
@@ -343,6 +347,8 @@ impl GpuMatter {
             friction_ops,
             friction_at,
             grains,
+            viscous_pre,
+            viscous_pre_at,
             viscous_ops,
             viscous_at,
             viscous,
@@ -399,6 +405,7 @@ impl GpuMatter {
         let b = &self.bodies;
         let mut out: Vec<(usize, &[Op], &'static str)> = Vec::new();
         if self.viscous {
+            out.push((self.viscous_pre_at, &self.viscous_pre, "viscosity"));
             out.push((self.viscous_at, &self.viscous_ops, "viscosity"));
         }
         if self.has_bodies {

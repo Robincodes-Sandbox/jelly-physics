@@ -139,7 +139,7 @@ pub fn unit(measure: &str) -> &'static str {
         "mass_kg" | "outflow_kg" => "kg",
         "ke_j" => "J",
         "speed_mean" | "speed_max" | "body_speed_m_s" => "m/s",
-        "moving" | "flicker" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
+        "moving" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
         "heat_j" | "heat_out_j" => "J",
@@ -150,8 +150,8 @@ pub fn unit(measure: &str) -> &'static str {
 }
 
 pub const NAMES: &[&str] = &[
-    "count", "particles", "settled", "awake", "mass_kg", "ke_j", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "com_x_px", "com_y_px",
-    "top_px", "front_px", "back_px", "repose_deg", "heap_peak_px", "heap_aspect", "packing", "voids", "level_px",
+    "count", "particles", "settled", "awake", "mass_kg", "ke_j", "speed_mean", "speed_max", "moving", "flicker", "detached", "drift_px_s", "com_x_px", "com_y_px",
+    "top_px", "bottom_px", "front_px", "back_px", "repose_deg", "heap_peak_px", "heap_aspect", "packing", "voids", "level_px",
     "level_spread_px", "body_x_px", "body_y_px", "body_tilt", "body_speed_m_s", "body_count", "bodies_awake", "outflow_kg",
     "heat_j", "heat_out_j", "heat_kept", "temp_max_c", "temp_min_c", "temp_mean_c",
 ];
@@ -192,6 +192,20 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "speed_mean" => mean(&speed),
         "speed_max" => if keep.is_empty() { 0.0 } else { fold(&speed, true) },
         "moving" => mean(&|k| f64::from(u8::from(speed(k) > f64::from(s)))),
+        // Spray: the share of the kept particles with no other particle, of any material, in the 3 by 3 pixels
+        // around their own. A thick liquid stretches into threads and sheets and should keep this near zero.
+        "detached" => {
+            let mut bins: std::collections::HashMap<(i32, i32), u32> = std::collections::HashMap::new();
+            for k in 0..p.x.len() {
+                *bins.entry((p.x[k].floor() as i32, p.y[k].floor() as i32)).or_default() += 1;
+            }
+            let alone = |k: usize| {
+                let (i, j) = (p.x[k].floor() as i32, p.y[k].floor() as i32);
+                let near: u32 = (-1..=1).flat_map(|a| (-1..=1).map(move |b| (i + a, j + b))).map(|c| bins.get(&c).copied().unwrap_or(0)).sum();
+                near <= 1
+            };
+            if keep.is_empty() { 0.0 } else { keep.iter().filter(|&&k| alone(k)).count() as f64 / n }
+        }
         "flicker" => {
             if keep.is_empty() || tr.ticks == 0 {
                 0.0
@@ -215,6 +229,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "com_x_px" => mean(&x),
         "com_y_px" => mean(&y),
         "top_px" => fold(&y, true),
+        "bottom_px" => fold(&y, false),
         "front_px" => fold(&x, true),
         "back_px" => fold(&x, false),
         "repose_deg" => {

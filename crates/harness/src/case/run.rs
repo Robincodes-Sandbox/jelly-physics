@@ -157,6 +157,11 @@ fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver) -> Res
 }
 
 pub fn run(case: &Case) -> Result<CaseRun, String> {
+    run_seeing(case, &mut |_, _| {})
+}
+
+/// `run`, handing the sim to `see` at each sample, after the look is drawn: for examples that draw it other ways.
+pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRun, String> {
     let (table, settings) = case.data()?;
     let commands = case.commands(&table, settings.tick_hz)?;
     let hz = settings.tick_hz;
@@ -232,6 +237,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         out.speed.push(speed_view(&look, &sim, view));
         out.look.push(look);
         out.heat.push(heat_sample(&sim, &pts));
+        see(&sim, view);
     }
     out.hash = sim.hash();
     out.ms_tick = ms_all / ticks.max(1) as f64;

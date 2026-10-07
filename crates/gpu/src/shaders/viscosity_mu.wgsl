@@ -8,6 +8,10 @@ struct State { h: f32, w: u32 }
 // point; d ln viscosity per J/kg of cooling), zero slope for a fixed viscosity. Slot 0: viscosity.wgsl's.
 @group(0) @binding(4) var<storage, read_write> mats: array<vec4<f32>>;
 @group(0) @binding(5) var<storage, read_write> vsum: array<atomic<i32>>;
+@group(0) @binding(6) var<storage, read_write> count: array<u32>;
+@group(0) @binding(7) var<storage, read_write> cell: array<i32>;
+// Per cell, [relative density of a mixed cell (mix.wgsl) | viscosity over the reference density, written here].
+@group(0) @binding(8) var<storage, read_write> slipc: array<f32>;
 
 const VFX: f32 = 4096.0;
 // Up to here a particle goes in the fine sum; above, in the coarse one, at mats[0].z.
@@ -29,4 +33,15 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     } else {
         atomicAdd(&vsum[cell + 1u], i32(round((1.0 + p.d) * mu * mats[0].z)));
     }
+}
+
+// Each cell's viscosity, the mass-weighted mean of its particles' as viscosity.wgsl's cell_mu, over the reference
+// density, for the Stokes cap on g2p's slip: a stone in tar, water under it, move at the creeping speed.
+@compute @workgroup_size(256)
+fn slip_mu(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= P.ncell) { return; }
+    let m = f32(count[c]) + f32(cell[c]) / FX;
+    let sum = f32(atomicLoad(&vsum[2u * c])) / VFX + f32(atomicLoad(&vsum[2u * c + 1u])) / mats[0].z;
+    slipc[P.ncell + c] = select(0.0, sum / m / mats[0].y, m > 0.0);
 }

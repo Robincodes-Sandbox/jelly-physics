@@ -47,13 +47,16 @@ fn load(off: u32, w: u32, fx: f32, fy: f32, src: u32) -> array<f32, 9> {
 }
 
 // Slip (jp-matter's slip.rs): a particle in a cell of mixed liquids sinks or rises through it at the terminal speed of
-// a blob one pixel across, by Newton drag, up positive. It moves the position only, never the velocity. The Stokes
-// cap binds only where the mixture is viscous (crude, lava), which the GPU path does not take yet.
+// a blob one pixel across, by Newton drag, up positive. It moves the position only, never the velocity. Capped at
+// Stokes' speed g d^2 drho / 18 mu where the cell is viscous (slip.rs's `terminal`): gravel on tar stays on top.
 fn slip(p: Part, g: vec2<f32>) -> f32 {
-    let rf = slipc[u32(g.y) * P.nx + u32(g.x)];
+    let c = u32(g.y) * P.nx + u32(g.x);
+    let rf = slipc[c];
     let dr = 1.0 + p.d - rf;
     if (rf <= 0.0 || dr == 0.0) { return 0.0; }
-    let speed = sqrt(4.0 / 3.0 * P.g * P.s * abs(dr) / (P.cd * rf));
+    var speed = sqrt(4.0 / 3.0 * P.g * P.s * abs(dr) / (P.cd * rf));
+    let nu = slipc[P.ncell + c];
+    if (nu > 0.0) { speed = min(speed, P.g * P.s * P.s * abs(dr) / (18.0 * nu)); }
     return select(speed, -speed, dr > 0.0);
 }
 

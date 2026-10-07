@@ -47,4 +47,6 @@ fn mixed(@builtin(global_invocation_id) id: vec3<u32>) {
     if (c >= P.ncell) { return; }
     let many = countOneBits(bitcast<u32>(cell[P.ncell + c])) > 1u;
     slipc[c] = select(0.0, rel_at(i32(c % P.nx), i32(c / P.nx)), many && kind[c] == MATTER);
+    // No viscosity until the viscous module, if it runs, writes the cell's (viscosity_mu.wgsl).
+    slipc[P.ncell + c] = 0.0;
 }

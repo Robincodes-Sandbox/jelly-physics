@@ -61,12 +61,12 @@ pub fn table(g: Glow, hi_c: f32, n: usize) -> Vec<[f32; 3]> {
     (0..n).map(|i| rgb(DRAPER_C + (hi_c - DRAPER_C) * i as f32 / (n.max(2) - 1) as f32, g)).collect()
 }
 
-fn to_linear(c: u8) -> f32 {
+pub(crate) fn to_linear(c: u8) -> f32 {
     let v = f32::from(c) / 255.0;
     if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
 }
 
-fn to_srgb(v: f32) -> u8 {
+pub(crate) fn to_srgb(v: f32) -> u8 {
     let v = v.clamp(0.0, 1.0);
     let s = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
     (s * 255.0).round() as u8

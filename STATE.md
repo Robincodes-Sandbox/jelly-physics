@@ -1,6 +1,23 @@
 # State
 
-## Latest (2026-10-07): thick liquids (ADR 0046), glow filmstrip
+## Latest (2026-10-07): stiff liquids in the projection (ADR 0047), harness cases, optics filmstrip
+
+- Gravel on tar now stays on top (`thick/gravel-on-tar` PASS: mean height 12.9 px, was 8.6) and water under tar
+  stays under (`thick/water-under-tar` PASS): the projection weighs viscous faces by 1 / (rho + 4 k mu), the GPU slip
+  has the CPU's Stokes cap.
+- **Tar is still too liquid** and this is the open problem: red-black Gauss-Seidel does not converge at tar's
+  k nu (about 450 a substep at 1.5 cm). `thick/tar-on-puddle` WRONG: the pile flattens in 6 s, and its height goes
+  with the sweep count (5.1, 7.5, 11.1 px at 16, 64, 256). Next: multigrid viscosity (ADR 0047, Next).
+- Honey sprays (`thick/honey-pour` WRONG: 2.5 % of particles detached, band 1 %): the facts are right (7.4 Pa s,
+  1420 kg/m3); the sim has no cohesion, so viewer-scale pours (Re about 170) break into drops that real honey
+  (Ohnesorge about 200) cannot form. Next property: surface tension / cohesion, for every liquid.
+- Harness: measures `detached` (particles with no neighbour in 3 by 3 px) and `bottom_px`; cases `thick/*` above;
+  `case::run::run_seeing` hands each sample's sim to a callback.
+- Optics filmstrip at `/optics/` (`--example opticstrip`, cases `data/cases/13-optics.toml`): Beer-Lambert per
+  channel along the light's path, with gloss, four variants. Waits on Robin's pick, as does `/glow/`.
+- Scale legend in the viewer: not done.
+
+## Before: thick liquids (ADR 0046), glow filmstrip
 
 - Honey and tar now spread at lubrication theory's rate: viscosity after the projection, no slip at the wall's
   face, a film's drag at its own thickness. `thick/honey-slump`: 54 px against 55 at 7.4 Pa s, 23.5 against 22 at

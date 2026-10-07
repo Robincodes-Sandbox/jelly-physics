@@ -1,0 +1,77 @@
+# Thick and dark liquids for the optics filmstrip: honey, tar, crude and oil as they pour, pool, coat gravel and meet
+# water. `cargo run --release -p jp-harness --example opticstrip` draws them by optical depth into `public/optics/`.
+# GPU only.
+
+[[case]]
+id = "look/honey"
+category = "look"
+title = "honey poured on the floor and over gravel"
+about = "Two spouts of honey: one onto the bare floor, one onto a gravel heap. A thin stream, a pool a few cm deep, a coat on stones."
+gpu_only = true
+world = [96, 48]
+seconds = 12
+sample_hz = 2
+[[case.do]]
+fill = "gravel"
+rect = [58, 0, 84, 8]
+[[case.do]]
+pour = "honey"
+spout = [20, 44, 6]
+rows_per_s = 20.0
+for_s = 5.0
+[[case.do]]
+at = 1.0
+pour = "honey"
+spout = [68, 44, 4]
+rows_per_s = 20.0
+for_s = 4.0
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
+
+[[case]]
+id = "look/tar-crude"
+category = "look"
+title = "tar and crude poured into a shallow pool of water"
+about = "Tar on the left, crude on the right, onto 7 cm of water. Both are black a pixel in; what tells them apart is gloss and how they hold their shape."
+gpu_only = true
+world = [96, 48]
+seconds = 12
+sample_hz = 2
+[[case.do]]
+fill = "water"
+rect = [0, 0, 96, 14]
+[[case.do]]
+pour = "tar"
+spout = [18, 44, 8]
+rows_per_s = 20.0
+for_s = 4.0
+[[case.do]]
+pour = "crude"
+spout = [66, 44, 8]
+rows_per_s = 20.0
+for_s = 4.0
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
+
+[[case]]
+id = "look/oil-water"
+category = "look"
+title = "oil poured onto deep water"
+about = "Cooking oil onto 22 cm of water: pale gold over clear water, which absorbs almost nothing at this depth."
+gpu_only = true
+world = [96, 60]
+seconds = 10
+sample_hz = 2
+[[case.do]]
+fill = "water"
+rect = [0, 0, 96, 44]
+[[case.do]]
+pour = "oil"
+spout = [40, 58, 12]
+rows_per_s = 20.0
+for_s = 3.0
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
