@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 mod body_bench;
 mod cases;
+mod compare;
 mod gpu_bench;
 mod sandbox_bench;
 mod state;
@@ -39,7 +40,8 @@ fn main() -> ExitCode {
         Some("bench") => bench(&args[2..]),
         Some("live") => live::run(&args[2..]),
         Some("state") => state::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state, --gpu for series and bench".into()),
+        Some("compare") => compare::run(&args[2..]),
+        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare, --gpu for series and bench".into()),
     };
     match result {
         Ok(code) => code,
