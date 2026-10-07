@@ -271,6 +271,20 @@ pub fn analyse(kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, g: f64) -> Ana
         tot(last(x)) - x.samples.first().map_or(0.0, tot)
     });
     rows.push(row("total energy, end minus start", "J", c, g_, None, Rule::None));
+    // Nothing poured or pushed: viscosity, friction and the transfer take energy away, nothing gives it. The rise
+    // above the start, at its highest, is held under 2 percent of the larger peak kinetic energy of the two paths
+    // (half a percent of the start's potential energy for still water, where nothing moves). Not for packed: its doubled
+    // particles start compressed, energy this sum does not count, and rising to twice the depth is that energy freed.
+    let (c, g_) = both(&|x| {
+        let tot = |a: &Sample| a.ke_j + a.pe_j;
+        let start = x.samples.first().map_or(0.0, tot);
+        x.samples.iter().map(|a| tot(a) - start).fold(0.0, f64::max)
+    });
+    let (kc, kg) = both(&|x| max_of(&series_of(x, |a| a.ke_j)));
+    let pe0 = cpu.samples.first().map_or(0.0, |a| a.pe_j.abs());
+    let allowed = (0.02 * kc.max(kg)).max(0.005 * pe0 * f64::from(kc.max(kg) < 1e-3 * pe0));
+    let judged = (kind != Kind::Packed).then_some(allowed);
+    rows.push(row("total energy, highest rise above the start", "J", c, g_, judged, Rule::Below));
     let (c, g_) = both(&|x| max_of(&series_of(x, |a| a.vmax_m_s)));
     rows.push(row("max speed, peak", "m/s", c, g_, None, Rule::None));
     let (c, g_) = both(&|x| last(x).v99_m_s);
