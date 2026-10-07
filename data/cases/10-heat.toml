@@ -145,7 +145,14 @@ reduce = "settle"
 below = 800.0
 range = [24.1, 36.2]
 kind = "law"
-basis = "a column of 3 cm cells, rho c 2700 x 120, k 1.5, the top losing 10 W/m2 K plus 0.9 sigma (T^4 - Ta^4): the top cell at 800 C at 30.2 s (302 s at lava's real specific heat); within 20 %"
+basis = "the grid against its own cells, not the physics: a column of 3 cm cells, rho c 2700 x 120, k 1.5, the top losing 10 W/m2 K plus 0.9 sigma (T^4 - Ta^4): the top cell at 800 C at 30.2 s (302 s at lava's real specific heat); within 20 %"
+[[case.expect]]
+series = "surface_c"
+reduce = "settle"
+below = 800.0
+range = [4.66, 7.0]
+kind = "law"
+basis = "the physics: the same layer solved in 1-D at 0.25 mm, the surface itself at 800 C at 5.83 s (58.3 s at real c); within 20 %. The surface is a skin far thinner than a cell: WRONG until the cells carry one"
 [[case.expect]]
 series = "hottest_c"
 reduce = "max"

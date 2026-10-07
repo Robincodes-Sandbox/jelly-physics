@@ -2,6 +2,8 @@
 //! in their own colour, solid terrain and bodies as crisp pixels. Reads the snapshot only. Display maths need not be
 //! deterministic, so this crate may use the platform's `exp`.
 
+pub mod glow;
+
 use jp_materials::{Family, Table};
 use jp_sim::Snapshot;
 

@@ -1,0 +1,92 @@
+# Lava at its real heat capacity for the glow filmstrip (ADR 0045): how hot its surface stays, and for how long, in
+# air and under water. `cargo run --release -p jp-harness --example glowstrip` draws them with glow variants into
+# `public/glow/`. GPU only.
+
+[[case]]
+id = "look/lava-air"
+category = "look"
+title = "a lava pool cooling in still air at its real heat capacity"
+about = "A block of lava 32 px wide and 8 deep at 1150 C slumps on a cold floor, losing heat through its top to 20 C air. Solved finely, its surface is below 800 C after about 58 s; the top cells' means take about 300 s (heat/lava-crust at a tenth of the capacity)."
+gpu_only = true
+world = [40, 16]
+seconds = 600
+sample_hz = 0.05
+[[case.do]]
+fill = "lava"
+rect = [4, 0, 36, 8]
+[[case.series]]
+name = "surface_c"
+measure = "temp_min_c"
+[[case.series]]
+name = "hottest_c"
+measure = "temp_max_c"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "hottest_c"
+reduce = "max"
+range = [0, 1150.01]
+kind = "law"
+basis = "the maximum principle"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "what the pool loses is what is tallied as leaving to the air"
+
+[[case]]
+id = "look/lava-water"
+category = "look"
+title = "lava poured into a pool of water at its real heat capacity"
+about = "A 3 s pour of lava at 1150 C into water 12 px deep. The lava sinks; the water around it heats and carries the heat to its surface. Without boiling (stage 5) the water only warms."
+gpu_only = true
+world = [60, 30]
+seconds = 120
+sample_hz = 0.25
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 12]
+[[case.do]]
+pour = "lava"
+spout = [16, 26, 8]
+rows_per_s = 20
+for_s = 3
+[[case.series]]
+name = "lava_coldest_c"
+measure = "temp_min_c"
+material = "lava"
+[[case.series]]
+name = "lava_mean_c"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "water_hottest_c"
+measure = "temp_max_c"
+material = "water"
+[[case.series]]
+name = "hottest_c"
+measure = "temp_max_c"
+[[case.series]]
+name = "coldest_c"
+measure = "temp_min_c"
+[[case.expect]]
+series = "hottest_c"
+reduce = "max"
+range = [0, 1150.01]
+kind = "law"
+basis = "the maximum principle"
+[[case.expect]]
+series = "coldest_c"
+reduce = "min"
+range = [19.99, 1200]
+kind = "law"
+basis = "the maximum principle"
+[[case.expect]]
+series = "lava_coldest_c"
+reduce = "min"
+range = [0, 800]
+kind = "look"
+basis = "lava under water crusts in seconds: film boiling at 400 W/m2 K (Mudawar 2004) to water at 100 C takes the surface below 800 C 5.0 s after contact (1-D at 0.25 mm). WRONG until the cells carry a skin and the contact row is built"
+

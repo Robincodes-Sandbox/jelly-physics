@@ -41,6 +41,9 @@ pub struct CaseRun {
     pub series: Vec<(String, &'static str, Vec<f64>)>,
     pub look: Vec<Image>,
     pub speed: Vec<Image>,
+    /// Per sample once anything is off the ambient (ADR 0045): each particle's x, y in pixels, temperature C and
+    /// material, for drawing glow over `look`.
+    pub heat: Vec<Option<HeatSample>>,
     pub judged: Vec<Judged>,
     pub hash: u64,
     pub ms_tick: f64,
@@ -65,6 +68,23 @@ fn ramp(v: f32) -> [u8; 3] {
     let u = f - i as f32;
     let c = |j: usize| (stops[i][j] + (stops[i + 1][j] - stops[i][j]) * u) as u8;
     [c(0), c(1), c(2)]
+}
+
+#[derive(Clone, Debug)]
+pub struct HeatSample {
+    pub x: Vec<f32>,
+    pub y: Vec<f32>,
+    pub t_c: Vec<f32>,
+    pub material: Vec<u16>,
+}
+
+fn heat_sample(sim: &Sim, pts: &measure::Points) -> Option<HeatSample> {
+    if pts.enthalpy.iter().all(|&h| h == 0.0) {
+        return None;
+    }
+    let c = |m: u16| sim.table.get(jp_materials::MaterialId(m)).map_or(1.0, |r| r.specific_heat_j_kg_k.max(1e-6));
+    let t_c = pts.enthalpy.iter().zip(&pts.material).map(|(&h, &m)| jp_materials::AMBIENT_C + h / c(m)).collect();
+    Some(HeatSample { x: pts.x.clone(), y: pts.y.clone(), t_c, material: pts.material.clone() })
 }
 
 /// The look dimmed, with each particle's pixel coloured by its speed.
@@ -163,7 +183,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     let all = Filter { material: None, region: None, body: None };
     let mut series: Vec<(String, &'static str, Vec<f64>)> = DEFAULT.iter().map(|(n, u)| (n.to_string(), *u, vec![])).collect();
     series.extend(case.series.iter().map(|sp| (sp.name.clone(), measure::unit(&sp.measure), vec![])));
-    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0 };
+    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], heat: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0 };
     let mut tr = Tracker::default();
     // Per interval: wall time, particle-substeps, and the worst of the solver's counts.
     let (mut ms, mut work, mut sub, mut pcg, mut cells, mut guard, mut n) = (0.0f64, 0.0f64, 0u32, 0u32, 0u32, 0u32, 0u32);
@@ -211,6 +231,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         let look = render(&sim.snapshot(), &sim.table, view);
         out.speed.push(speed_view(&look, &sim, view));
         out.look.push(look);
+        out.heat.push(heat_sample(&sim, &pts));
     }
     out.hash = sim.hash();
     out.ms_tick = ms_all / ticks.max(1) as f64;
