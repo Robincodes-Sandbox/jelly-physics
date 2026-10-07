@@ -1,6 +1,18 @@
 # State
 
-## Latest (2026-10-07): heat on the GPU (ADR 0045)
+## Latest (2026-10-07): thick liquids (ADR 0046), glow filmstrip
+
+- Honey and tar now spread at lubrication theory's rate: viscosity after the projection, no slip at the wall's
+  face, a film's drag at its own thickness. `thick/honey-slump`: 54 px against 55 at 7.4 Pa s, 23.5 against 22 at
+  740. Tar is 1e5 Pa s at 20 C; honey and tar thin when hot (curves extrapolate past the spawn point).
+- Glow filmstrip at `/glow/` (`--example glowstrip`) waits on Robin's pick of variant. Cell means cannot show
+  lava's crust (a mm skin inside a 3 cm cell): `heat/lava-crust` and `look/lava-*` carry WRONG physical bands. Next
+  for heat: a skin node (ADR 0045, Next).
+- Next for thick liquids, per Robin: yield stress (tar holds folds and plugs holes), adhesion (grains caught in
+  honey, goopy balls), tar stiffening and solidifying in water (heat, then ADR 0030 stage 3). Robin asked for the top
+  three new material properties: proposed in the session, not decided.
+
+## Before: heat on the GPU (ADR 0045)
 
 - Every particle carries enthalpy (the state array beside `parts`); once a tick, heat is conducted across the
   matter grid and lost to the air at open faces by convection and radiation. Rows name specific heat,

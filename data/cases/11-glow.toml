@@ -35,6 +35,13 @@ reduce = "span"
 range = [0, 0.001]
 kind = "conservation"
 basis = "what the pool loses is what is tallied as leaving to the air"
+[[case.expect]]
+series = "surface_c"
+reduce = "settle"
+below = 800.0
+range = [46.6, 70.0]
+kind = "look"
+basis = "the surface crusts: solved in 1-D at 0.25 mm (10 W/m2 K plus radiation at 0.9), 800 C at 58.3 s; within 20 %. WRONG until the cells carry a skin: a cell's mean is 3 cm of lava"
 
 [[case]]
 id = "look/lava-water"

@@ -73,6 +73,8 @@ pub struct Material {
 
 /// The ambient temperature enthalpy is measured from: a zeroed enthalpy is 20 C (ADR 0043).
 pub const AMBIENT_C: f32 = 20.0;
+/// A thick liquid heated past its spawn point runs thinner along its curve, never thinner than water.
+pub const THINNEST_PA_S: f32 = 1e-3;
 
 fn ambient_c() -> f32 {
     AMBIENT_C
@@ -221,8 +223,8 @@ impl Material {
         let Some((cold, h_hot, h_cold, slope)) = self.viscosity_curve() else {
             return self.viscosity_pa_s;
         };
-        let h = h_j_kg.clamp(h_cold, h_hot);
-        (self.viscosity_pa_s * (slope * (h_hot - h)).exp()).min(cold)
+        let h = h_j_kg.max(h_cold);
+        (self.viscosity_pa_s * (slope * (h_hot - h)).exp()).clamp(THINNEST_PA_S, cold)
     }
 
     /// The cold end of the viscosity curve as the GPU reads it: (viscosity there Pa s, enthalpy at the hot point,

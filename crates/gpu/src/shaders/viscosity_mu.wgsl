@@ -1,5 +1,5 @@
 // Each particle's viscosity into its cell's sums (viscosity.wgsl reads them): a material's own, or for one that
-// thickens as it cools (ADR 0045) log-linear in enthalpy between its hot and cold points, held beyond them.
+// thickens as it cools (ADR 0045) log-linear in enthalpy through its hot and cold points, held below the cold one.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 struct State { h: f32, w: u32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
@@ -20,7 +20,8 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let p = parts[k];
     let c = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
     if ((p.m & 0xffffu) == 0u || c.x == 0.0) { return; }
-    let mu = c.x * exp(c.w * (c.y - clamp(state[k].h, c.z, c.y)));
+    // Held at the cold point; past the hot (spawn) point the line runs on, thinner, to water's (THINNEST_PA_S).
+    let mu = max(c.x * exp(c.w * (c.y - max(state[k].h, c.z))), 1e-3);
     let g = grid_xy(p.x);
     let cell = 2u * (u32(g.y) * P.nx + u32(g.x));
     if (mu <= SPLIT) {

@@ -1,0 +1,38 @@
+# Thick liquids (ADR 0039, the film wall drag of ADR 0045's notes): a block of honey slumping on the floor against a
+# wall, measured against lubrication theory, h_t = (rho g / 3 mu) (h^3 h_x)_x, solved at 5 mm from the same block.
+# GPU only.
+
+[[case]]
+id = "thick/honey-slump"
+category = "thick"
+title = "a block of honey slumps as fast as its viscosity allows and no faster"
+about = "Honey 10 px wide and 10 high against the left wall, spreading along the floor. The front (half a pixel deep) from lubrication theory at 7.4 Pa s: 40 px at 2 s, 55 px at 10 s; at 740 Pa s, 16 and 22."
+gpu_only = true
+world = [120, 16]
+seconds = 10
+sample_hz = 2
+sweep = { key = "honey.viscosity_pa_s", values = [7.4, 740.0] }
+set = { "honey.viscosity_cold_pa_s" = 7300.0 }
+[[case.do]]
+fill = "honey"
+rect = [0, 0, 10, 10]
+[[case.series]]
+name = "front"
+measure = "front_px"
+[[case.series]]
+name = "top"
+measure = "top_px"
+[[case.expect]]
+series = "front"
+reduce = "last"
+range = [47.0, 63.0]
+kind = "law"
+when = "honey.viscosity_pa_s=7.4"
+basis = "lubrication theory at 7.4 Pa s: 55 px at 10 s; within 15 %. Was 100 px before the floor's pull was put at the wall's face and a film's at its own thickness"
+[[case.expect]]
+series = "front"
+reduce = "last"
+range = [17.6, 26.4]
+kind = "law"
+when = "honey.viscosity_pa_s=740.0"
+basis = "lubrication theory at 740 Pa s: 22 px at 10 s; within 20 %. WRONG at 34: not the sweeps (128 give the same); something outside the viscous solve spreads stiff liquid"

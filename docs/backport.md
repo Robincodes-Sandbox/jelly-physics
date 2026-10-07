@@ -24,3 +24,4 @@ section.
 | the material contract: rows checked by family at load | shared (ADR 0043, `jp-materials`) | shared | none; the GPU state array maps to the CPU's f32 channels when a stage is ported |
 | heat: enthalpy conducted on the grid, lost to the air (ADR 0045) | yes | no (enthalpy set at spawn, unread) | medium: the three kernels port as loops over particles and cells; settled pixels need the slow clock and a parity test |
 | viscosity from temperature (ADR 0045, `viscosity_cold_pa_s`) | yes | no (fixed per material) | small once heat is ported: `Material::viscosity_at` is shared, the CPU's per-cell viscosity takes the mean of it |
+| thick liquids (ADR 0046): viscosity after the projection, wall pull at the face, film drag | yes | no | small: reorder the CPU step, two terms in its row assembly |

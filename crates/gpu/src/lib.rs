@@ -280,9 +280,6 @@ impl GpuMatter {
                 ops.push(Op { pipe: ext, bind: b, groups: gp(nf) });
             }
         }
-        // Before gravity, as the CPU: diffusing the gravity step against no-slip walls leaves a shear the projection
-        // cannot remove.
-        let viscous_at = ops.len();
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
         let states = heat::states_of(world);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
@@ -308,6 +305,9 @@ impl GpuMatter {
         phases.push(("overfill solve", ops.len()));
         let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid, &wf]);
         let friction_at = ops.len();
+        // After the projection (ADR 0046): before it, each substep's pressure kick dt g slope reached the particles
+        // unresisted, a slip of a few px/s at any viscosity. A pool at rest projects to zero, which diffuses to zero.
+        let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
         let friction_ops = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);

@@ -71,6 +71,23 @@ fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
     fv[nf() + f] = vel[f];
 }
 
+// The pull of a terrain face along the flow, in units of k mu. Twice the cell's where the liquid above is solved too
+// (the ghost holds -u). A film on the floor thinner than a cell (no solved face above) shears across its own
+// thickness H, not the cell's: lubrication's wall stress 3 mu u / H^2, H the fill of the two cells beside the face
+// at four particles a full cell, held to a quarter cell at least.
+fn wall_pull(f: u32, l: vec4<i32>, base: i32, n: i32) -> f32 {
+    if (f >= nu() || n != 2) { return 2.0; }
+    if (l.y + 1 < l.w && fv[u32(base + (l.y + 1) * l.z + l.x)] > 0.0) { return 2.0; }
+    let b = behind(f, l);
+    var full = 0.0;
+    for (var s = 0; s < 2; s++) {
+        let i = select(l.x, b.x, s == 0);
+        if (i >= 0 && i < i32(P.nx)) { full += f32(count[u32(l.y) * P.nx + u32(i)]); }
+    }
+    let phi = clamp(full / 8.0, 0.25, 1.0);
+    return max(2.0, 3.0 / (phi * phi));
+}
+
 // One colour of a sweep: the faces with (i + j) % 2 == cfg.a take the value their row asks of their neighbours'.
 @compute @workgroup_size(256)
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -98,7 +115,11 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
             diag += c;
             sum += c * vel[g];
         } else if (wall(g)) {
-            diag += k * mu;
+            // No slip at the terrain's face. Along the wall (u above or below, v beside) the neighbour's position is
+            // a cell inside the terrain but the wall is half a cell away: the ghost holds -u, twice the pull. Across
+            // it the neighbour is the wall's own face, holding zero a cell away.
+            let along = (f < nu()) == (n >= 2);
+            diag += k * mu * select(1.0, wall_pull(f, l, base, n), along);
         }
     }
     vel[f] = sum / diag;
