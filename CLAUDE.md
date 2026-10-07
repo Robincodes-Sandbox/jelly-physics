@@ -103,6 +103,12 @@ The binding principles are the brief's part 3.5. In short:
 - Rebuild `public/` after any simulation change Robin may look at, and say which commit is live.
 - Done means it builds, verify is green, you have used it, and blockers are listed. Never claim done while anything is
   broken.
+- **Watch for what could take the machine down** (Robin, 2026-10-07: a body launched at 84 m/s froze the Mac and
+  needed a restart). A GPU job that runs long freezes all of macOS, cursor included, and only the driver can stop
+  it. In every headless run, treat these as blockers to fix before Robin's browser can hit them: speeds or forces far
+  beyond physical, non-finite values, substeps at the cap, a GPU tick far slower than usual, any shader loop whose
+  count comes from data. Every shader loop has a fixed ceiling, and anything handed to the GPU is finite and
+  bounded. `docs/learnings/gpu-hangs.md`.
 
 ### House rules
 
