@@ -10,10 +10,12 @@ mod viscosity;
 mod granular;
 mod grid;
 mod multigrid;
+pub mod probe;
 mod project;
 mod transfer;
 
 use grid::Mac;
+pub use probe::{Probe, STAGES};
 use jp_materials::{GranularModel, MatterSettings, Table};
 use jp_world::World;
 
@@ -52,6 +54,8 @@ pub struct MatterSolver {
     pub clock: Option<fn() -> f64>,
     /// Ms per phase over the last step, in `PHASES` order; zero without a clock.
     pub phase_ms: [f64; PHASES.len()],
+    /// The momentum budget of the next step, when set (ADR 0033); cleared by nobody but the caller.
+    pub probe: Option<Probe>,
 }
 
 impl MatterSolver {
@@ -81,6 +85,9 @@ impl MatterSolver {
         let wave = elastoplastic::wave_speed(&world.particles, &lame);
         let mut elapsed = 0.0f32;
         let mut n = 0u32;
+        if let Some(pr) = self.probe.as_mut() {
+            pr.begin_tick(&world.particles, dt_s);
+        }
         while elapsed < dt_s {
             let vmax = max_speed(world);
             stats.max_speed_m_s = stats.max_speed_m_s.max(vmax);
@@ -104,6 +111,10 @@ impl MatterSolver {
             elapsed += sub;
             n += 1;
         }
+        if let Some(pr) = self.probe.as_mut() {
+            pr.end_tick(&world.particles, params.pixel_size_m);
+            pr.kinds(&self.mac);
+        }
         stats.substeps = n;
         stats.grid_cells = (self.mac.nx * self.mac.ny) as u32;
         stats
@@ -122,6 +133,7 @@ impl MatterSolver {
         };
         let ms = &mut self.phase_ms;
         let mac = &mut self.mac;
+        let probe = &mut self.probe;
         mac.fit(&world.particles, params.pixel_size_m);
         self.shift.clear();
         if let Some(l) = elastic {
@@ -137,17 +149,29 @@ impl MatterSolver {
             mac.extrapolated_copy(3, &mut self.u_old, &mut self.v_old);
         }
         mac.classify(world, table, params);
+        if let Some(pr) = probe.as_mut() {
+            pr.snapshot(mac);
+        }
+        let mut mark = |mac: &Mac, stage: usize| {
+            if let Some(pr) = probe.as_mut() {
+                pr.mark(mac, stage, dt);
+            }
+        };
         lap(ms, 1);
         // Before gravity: diffusing the gravity step against no-slip walls leaves a shear the projection cannot
         // remove, and a liquid at rest starts to turn.
         viscosity::diffuse(mac, dt, &params.settings);
+        mark(mac, probe::VISCOSITY);
         mac.apply_gravity(dt, params.gravity_m_s2);
+        mark(mac, probe::GRAVITY);
         if elastic.is_some() {
             elastoplastic::boundary_friction(mac);
         }
         mac.enforce_solids();
+        mark(mac, probe::WALLS);
         lap(ms, 2);
         let solve = project::project(mac, dt, &params.settings);
+        mark(mac, probe::PRESSURE);
         lap(ms, 3);
         let frictional = params.settings.granular_model == GranularModel::Frictional;
         if frictional {
@@ -160,6 +184,7 @@ impl MatterSolver {
             mac.invalidate_free_faces();
         }
         mac.extrapolate(3);
+        mark(mac, probe::WALLS);
         lap(ms, 4);
         // FLIP for liquids only: grains take the grid's velocity, so the friction the grid applied stays applied.
         let blend: Vec<f32> = (0..=table.len())

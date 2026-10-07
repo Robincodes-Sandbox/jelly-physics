@@ -83,6 +83,15 @@ impl Sim {
         self.matter.clock = clock;
     }
 
+    /// Records the next ticks' matter momentum budget into `probe` (ADR 0033), or stops; the results never read it.
+    pub fn set_probe(&mut self, probe: Option<jp_matter::Probe>) {
+        self.matter.probe = probe;
+    }
+
+    pub fn take_probe(&mut self) -> Option<jp_matter::Probe> {
+        self.matter.probe.take()
+    }
+
     pub fn step(&self) -> FixedStep {
         FixedStep { tick_hz: self.settings.tick_hz }
     }
