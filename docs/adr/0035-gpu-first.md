@@ -44,6 +44,25 @@ stays public. Features reach it as backports, chosen one by one:
 - A port each: new mechanisms in the solver. The two paths are separate implementations, so a GPU-only mechanism
   is a CPU implementation of its own, with its own tests.
 
+### Keeping backports easy
+
+Robin, same day: "keep that in mind too that we retain relatively easy paths to backporting features, keep all
+relevant notes". So GPU work is built to keep backports easy:
+
+- **Shared logic lives below both paths.** Material data, constants, commands, the edit rules and the colours stay in
+  `jp_materials`, `jp_sim`, `jp_render` and `jp_harness::look`. Neither `jp_gpu` nor the viewer's GPU branch holds a
+  rule that the CPU would also need. The GPU ground edit already works this way: the CPU's `Command::Fill`/`Erase`
+  decide, and the GPU takes the result.
+- **Viewer tools don't care which path runs them.** A tool is written against a small surface (`paint`, `erase`,
+  `place`, `pour`, `push`) that both paths can offer. The `stamp` helper in `viewer.js` is the pattern.
+- **Every GPU feature's ADR has a "CPU backport" section:**
+  - what is shared and reaches the CPU free;
+  - what must be ported, and the CPU files it would touch;
+  - the CPU mechanism it follows, if any;
+  - the test that would judge the port: a twin against the GPU, or the bands.
+- **`docs/backport.md` is the ledger:** one row a feature, with its state on each path and a pointer to that
+  section. The CPU sandbox's feature list is read off it.
+
 ## Consequences
 
 - The fallback falls behind the GPU path's feature set more with each port. That is accepted.

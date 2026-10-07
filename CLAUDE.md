@@ -61,6 +61,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `docs/BRIEF.md` | the whole brief: vision, scope, why three attempts stalled, structure, physics by family with algorithms and pseudocode, couplings, rendering, interaction, verification, budgets, plan, questions |
 | `docs/reference/jelly-toy.png` | the creature look |
 | `docs/adr/` | decisions with reasons, one per file, as they are made |
+| `docs/backport.md` | the GPU-to-CPU backport ledger: what each path has, what a port would take |
 | `docs/learnings/` | searched by topic when something odd happens |
 | `docs/research/` | literature surveys with links, dated: what the field offers and what it buys here |
 | `ROBIN-TODO.md` | what waits on Robin |
@@ -77,7 +78,8 @@ The binding principles are the brief's part 3.5. In short:
 - **The defining scenes come first.** Overridden by Robin, 2026-10-05: breadth and scale before realism polish
   (ADR 0010). Realism bands stay and stay WRONG where they fail.
 - **GPU first** (Robin, 2026-10-07, ADR 0035): new features land on the GPU path only; the CPU path is frozen as
-  the fallback and the oracle, its tests kept green.
+  the fallback and the oracle, its tests kept green. Keep backports easy: shared rules below both paths, tools
+  path-agnostic, a "CPU backport" section in each GPU feature's ADR, a row in `docs/backport.md`.
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
 - **Sleeping is exact,** with a parity test. **Determinism:** the CPU reference has no clock, platform maths or

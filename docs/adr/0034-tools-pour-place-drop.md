@@ -100,7 +100,10 @@ Right-drag erases, as on the CPU, and alt-drag pushes. `tests/gpu_ground.rs` che
 - nothing is left inside drawn rock or an erased square;
 - the picture differs from `jp_render::render` of the same world in 0 pixels.
 
-The new tools land on the GPU path only (ADR 0035), as each family arrives there.
+The new tools land on the GPU path only (ADR 0035), as each family arrives there. They are written against the path-agnostic surface
+(`paint`, `erase`, `place`, `pour`, `push`, and `stone` to come). The CPU sandbox can then take each tool as viewer code,
+plus `Command::Stone` in `jp_sim`. Any decision a tool needs, such as the stone's mask, is made in `jp_sim` or
+`jp_bodies`, never in `jp_gpu`.
 
 ## Consequences
 
