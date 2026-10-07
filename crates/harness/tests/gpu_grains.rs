@@ -1,5 +1,5 @@
 //! ADR 0038 step 2: grain friction on the GPU solver. The column collapse runs out within its band, as on the CPU;
-//! the sand heap stands at the CPU's own angle, settling off on both, within the measure's spread.
+//! the sand heap stands within the case's band (ADR 0044: no longer the CPU's angle, whose box yield is too strong).
 
 #![cfg(feature = "gpu")]
 
@@ -37,10 +37,12 @@ fn gpu_column_collapse_runs_out_within_band() {
 }
 
 #[test]
-fn gpu_sand_heap_stands_at_the_cpu_angle() {
+fn gpu_sand_heap_stands_in_band() {
     let Some(gpu) = last_second("granular/sand-repose", "repose", true) else { return };
     let cpu = last_second("granular/sand-repose", "repose", false).unwrap();
     eprintln!("sand heap over the last second: gpu {gpu:.1} deg, cpu {cpu:.1} deg");
     assert!(gpu > 25.0, "the heap at {gpu:.1} deg has flowed out like a liquid");
-    assert!((gpu - cpu).abs() <= 4.0, "gpu {gpu:.1} deg against cpu {cpu:.1} deg");
+    // ADR 0044: the GPU's yield is the Mohr-Coulomb disc and the CPU's the box, up to sqrt 2 stronger, so the CPU
+    // heap stands steeper than the band; the GPU is held to the case's band, dry sand's 30 to 36 deg.
+    assert!((30.0..=36.0).contains(&gpu), "gpu {gpu:.1} deg (cpu {cpu:.1} deg), band 30 to 36");
 }

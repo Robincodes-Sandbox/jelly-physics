@@ -101,15 +101,21 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // The corner (i, j)'s bound, granular.rs `corner_limit` with the effective stress: the projection's pressure over the
 // matter cells around it less the pore pressure at the corner's height, or the grains' weight above it averaged
-// over its two columns, whichever is larger; friction and cohesion the grains' mean. Zero where no grain meets it.
+// over its two columns, whichever is larger; friction and cohesion the grains' mean. Zero where no grain meets it,
+// and on the free surface (ADR 0044): a corner that touches air carries no shear unless it also touches a wall, where
+// it is the grains' Coulomb contact.
 @compute @workgroup_size(256)
 fn corners(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= nn()) { return; }
     let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
-    var p = 0.0; var sp = 0.0; var co = 0.0; var nm = 0.0; var ng = 0.0;
+    var p = 0.0; var sp = 0.0; var co = 0.0; var nm = 0.0; var ng = 0.0; var wall = false;
+    let bl = kind_at(i - 1, j - 1) == AIR; let br = kind_at(i, j - 1) == AIR;
+    let tl = kind_at(i - 1, j) == AIR; let tr = kind_at(i, j) == AIR;
+    let surface = tl || tr || bl || br;
     for (var n = 0; n < 4; n++) {
         let a = i - 1 + n % 2; let b = j - 1 + n / 2;
+        if (kind_at(a, b) == SOLID) { wall = true; }
         if (kind_at(a, b) != MATTER) { continue; }
         let c = u32(b) * P.nx + u32(a);
         p += max(pressure(c), 0.0);
@@ -117,7 +123,7 @@ fn corners(@builtin(global_invocation_id) id: vec3<u32>) {
         if (granular(c)) { sp += grain_sin(c); co += grain_coh(c); ng += 1.0; }
     }
     var bound = 0.0;
-    if (ng > 0.0) {
+    if (ng > 0.0 && (!surface || wall)) {
         var w = 0.0; var u = 0.0; var nc = 0.0; var nu_ = 0.0;
         for (var a = i - 1; a <= i; a++) {
             let kd = kind_at(a, j);
@@ -246,8 +252,30 @@ fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
     vel[f] -= w * s;
 }
 
+// The other component of the deviatoric stress at row r's point, as impulse: the mean of the four corner rows around
+// a cell, or of the four cell rows around a corner.
+fn other(r: u32) -> f32 {
+    var t = 0.0;
+    if (r < P.ncell) {
+        let i = r % P.nx; let j = r / P.nx;
+        let k = P.ncell + j * (P.nx + 1u) + i;
+        t = acc[k] + acc[k + 1u] + acc[k + P.nx + 1u] + acc[k + P.nx + 2u];
+    } else {
+        let k = r - P.ncell;
+        let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
+        var m = 0.0;
+        for (var n = 0; n < 4; n++) {
+            let a = i - 1 + n % 2; let b = j - 1 + n / 2;
+            if (kind_at(a, b) == MATTER) { t += acc[u32(b) * P.nx + u32(a)]; m += 1.0; }
+        }
+        return t / max(m, 1.0);
+    }
+    return 0.25 * t;
+}
+
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
-// takes the impulse that would stop its shear, clamped so its total stays within the bound.
+// takes the impulse that would stop its shear, returned radially so that with the other component at its point the
+// total stays within the Mohr-Coulomb disc, sqrt(s^2 + tau^2) <= bound (ADR 0044).
 @compute @workgroup_size(256)
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -265,7 +293,10 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     if (st <= 0.0) { return; }
     var rate = 0.0;
     for (var n = 0u; n < 4u; n++) { rate += o.c[n] * velf(o.f[n]); }
-    let want = clamp(acc[r] + rate / st, -o.bound, o.bound);
+    let tw = acc[r] + rate / st;
+    let ot = other(r);
+    let mag = sqrt(tw * tw + ot * ot);
+    let want = select(tw, tw * o.bound / mag, mag > o.bound);
     let dp = want - acc[r];
     acc[r] = want;
     if (dp == 0.0) { return; }

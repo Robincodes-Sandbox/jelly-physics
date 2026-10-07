@@ -16,6 +16,7 @@ section.
 | drop and draw modes, held stroke, circle and square brush | yes | yes | viewer code, shared (`tools.js`) |
 | drawn solid as a stroke-shaped body | no (ground for now) | no (ground for now) | needs bodies on the GPU (ADR 0036); the CPU needs a mask body command |
 | sand, gravel, soil, snow on the GPU | ADR 0038 steps 1 and 2: drawn, friction | yes | (origin CPU) |
+| grain yield as the Mohr-Coulomb disc, traction-free surface, wall contacts kept | yes (ADR 0044) | no (box, rows at the surface) | small: the sweep's clamp and `corner_limit` in `granular.rs`, about 40 lines |
 | effective stress for grains in liquid | yes (ADR 0038 step 2, `friction.wgsl` `column`) | no | small: `overburden` and `limit` in `granular.rs` |
 | grain slip by grain size (Ferguson and Church) | ADR 0038 | no | small: `slip.rs` `terminal` |
 | bodies in the pressure solve, energy never rising | yes (ADR 0042) | no | the CPU PCG takes the same entries and two hooks (r -= K x, q += K d), the body's velocity carried through the substeps |

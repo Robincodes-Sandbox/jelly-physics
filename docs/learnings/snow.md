@@ -31,3 +31,21 @@ real (dilation or slip at the surface, which the rows do not model), so removing
 strong. Next: B, plus an explicit free-surface treatment for cohesionless grains (no tension at the surface: a
 surface cell whose shear would pull it from the heap yields), judged on column-collapse and the sand pours.
 Then air drag for airborne snow (flake fall speed 0.5 to 1.5 m/s, Locatelli and Hobbs 1974) and compaction.
+
+## On the GPU (2026-10-07, ADR 0044)
+
+The air faces were only part of it. Measured on the GPU path:
+
+- **The projection never sees the friction.** On the CPU (a particle dump) the column's top is at -48 cm/s by
+  0.05 s, for any density and friction on or off. That is free fall, and the base compacts. On the GPU it moves at
+  0.32 m/s by 0.05 s and sinks steadily. The pressure is solved as for a liquid, and
+  friction only holds what is left. Applying the warm start's kept impulses before the projection makes the column
+  stand: 31.3 px, vmax 1e-6 m/s. But it shortens the sand collapse to 49 px. Not committed: the fix is a coupled
+  solve.
+- **The yield was a box** (|s|, |tau| <= b separately), up to sqrt 2 too strong. The disc brings sand to 31.8 deg
+  and gravel to 40.1 (were 40.8, 47.8).
+- **Variant A is right once floor and wall contacts keep their rows.** Without that exception, lone grains slide
+  on the floor forever (front 118 px). Leaving air-only faces out of the rate (variant B) made no difference once
+  surface corners have no row: no surviving row reads one.
+- More sweeps change nothing (55 against 220 to 300). This is not convergence.
+- A trap: `jp cases --dump` steps the CPU sim, even for a GPU case.
