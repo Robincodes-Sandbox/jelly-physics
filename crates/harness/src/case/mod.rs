@@ -52,6 +52,9 @@ pub struct Case {
     /// Matter on the GPU solver (`jp cases --gpu`), settling off; the id gets "/gpu".
     #[serde(skip)]
     pub gpu: bool,
+    /// Judges a mechanism only the GPU path has (ADR 0035): run with `--gpu` only.
+    #[serde(default)]
+    pub gpu_only: bool,
 }
 
 fn default_pixel() -> f32 {

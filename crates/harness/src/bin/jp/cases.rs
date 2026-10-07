@@ -60,8 +60,10 @@ pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String>
     let all = case::load(&root().join("data/cases"))?;
     let mut chosen: Vec<case::Case> =
         all.iter().filter(|c| filters.is_empty() || filters.iter().any(|f| c.id.contains(f.as_str()) || c.category == *f)).cloned().collect();
+    let gpu_only = chosen.iter().filter(|c| c.gpu_only && !gpu).count();
+    chosen.retain(|c| gpu || !c.gpu_only);
     if chosen.is_empty() {
-        return Err(format!("no case matches {filters:?}"));
+        return Err(format!("no case matches {filters:?}{}", if gpu_only > 0 { " on the CPU: those are --gpu only" } else { "" }));
     }
     for c in &mut chosen {
         for (k, v) in &sets {

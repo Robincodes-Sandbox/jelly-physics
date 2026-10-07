@@ -1,5 +1,15 @@
 # State
 
+## Latest (2026-10-07): heat on the GPU (ADR 0045)
+
+- Every particle carries enthalpy (the state array beside `parts`); once a tick, heat is conducted across the
+  matter grid and lost to the air at open faces by convection and radiation. Rows name specific heat,
+  conductivity, emissivity and a spawn temperature; lava spawns at 1150 C. Skipped until something hot exists.
+- `jp cases heat --gpu`: `heat/slabs` (conduction's time constant, the mean, the maximum principle) and
+  `heat/newton` (cooling at the surface's rate) pass within 1 % of theory, energy kept to 1e-4.
+- `jp budget lava`: heat 0.03 ms of its 0.1 ms line (taken from the reserve, now 0.8).
+- Next in ADR 0045: lava's viscosity from temperature, the crust band, then glow after a filmstrip for Robin.
+
 ## Latest (2026-10-07): bodies in the pressure solve (ADR 0042), the material contract (ADR 0043)
 
 - The body's velocity is solved in the projection with the matter (operator A + K), so a solve cannot add energy.

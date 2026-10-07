@@ -76,6 +76,7 @@ impl Live {
                 if m.has_bodies {
                     g.encode(&mut pass, &[m.bodies.close]);
                 }
+                m.heat.encode(g, &mut pass, dt_s);
                 g.encode(&mut pass, &self.leave_ops);
             }
         }

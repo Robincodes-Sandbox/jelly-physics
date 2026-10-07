@@ -3,6 +3,10 @@
 // the grid's, which the solver cannot hold: piled into the clamped edge cells it would be crushed. The particle
 // count lives here and is copied into Params.np.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+// Beside each particle, and the materials' heat as heat.wgsl reads them (ADR 0045): a poured particle takes its
+// material's spawn enthalpy.
+struct State { h: f32, w: u32 }
+struct Mat { cap: f32, c: f32, k: f32, eps: f32, h0: f32, _a: f32, _b: f32, _c: f32 }
 // np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
 // the holes they leave below the new count and the particles above it that fill them.
 struct Count {
@@ -18,6 +22,8 @@ struct Count {
 @group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
 // This tick's eraser in metres, x0 y0 x1 y1; empty when x1 <= x0.
 @group(0) @binding(8) var<storage, read_write> erase: vec4<f32>;
+@group(0) @binding(9) var<storage, read_write> state: array<State>;
+@group(0) @binding(10) var<storage, read_write> mats: array<Mat>;
 
 @compute @workgroup_size(256)
 fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -27,7 +33,10 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { return; }
     let i = atomicAdd(&live.np, 1u);
-    if (i < live.cap) { parts[i] = p; }
+    if (i < live.cap) {
+        parts[i] = p;
+        state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u);
+    }
 }
 
 // Claims past the last slot were not written: the count stops at the capacity.
@@ -83,6 +92,7 @@ fn leave_move(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= atomicLoad(&live.holes)) { return; }
     parts[moves[k]] = parts[moves[live.cap + k]];
+    state[moves[k]] = state[moves[live.cap + k]];
 }
 
 @compute @workgroup_size(1)

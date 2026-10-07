@@ -7,6 +7,7 @@
 
 mod bodies;
 mod friction;
+mod heat;
 mod viscosity;
 mod ground;
 mod kernels;
@@ -124,6 +125,8 @@ pub struct GpuMatter {
     /// The fixed terrain, edited in place by `set_ground`.
     ground: ground::Ground,
     taken: taken::Taken,
+    /// Enthalpy beside the particles and its pass once a tick (ADR 0045).
+    pub(crate) heat: heat::Heat,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -162,6 +165,7 @@ impl GpuMatter {
             return Err(format!("{} particles, room for {}", parts.len(), self.capacity));
         }
         self.gpu.queue.write_buffer(&self.parts, 0, bytemuck::cast_slice(&parts));
+        self.heat.upload(&self.gpu.queue, &heat::states_of(world));
         self.p.np = parts.len() as u32;
         self.grains = parts.iter().any(|q| self.taken.is_grain(q.m));
         self.viscous = parts.iter().any(|q| self.taken.is_viscous(q.m));
@@ -321,6 +325,8 @@ impl GpuMatter {
         let mut zero_b = zero_op;
         let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         tick_ops.push(bodies.zero);
+        let hb = heat::Bufs { parts: &parts, solid: &solid };
+        let heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings), &heat::states_of(world), capacity);
 
         Ok(GpuMatter {
             levels: solver.levels(),
@@ -360,6 +366,7 @@ impl GpuMatter {
             b1,
             ground: ground::Ground { body: vec![0; solid_px.len()], px: solid_px, w: pw, solid, solid_pxb },
             taken,
+            heat,
         })
     }
 
@@ -434,8 +441,10 @@ impl GpuMatter {
             for _ in 0..n {
                 self.encode_substep(&mut pass);
             }
+            self.heat.encode(&self.gpu, &mut pass, dt_s);
         }
         self.gpu.queue.submit([enc.finish()]);
+        self.heat.collect(&self.gpu)?;
         let stat = self.gpu.read(&self.stat, 4)?;
         let v2 = f32::from_bits(u32::from_le_bytes([stat[0], stat[1], stat[2], stat[3]]));
         self.vmax = v2.max(0.0).sqrt();
@@ -454,7 +463,19 @@ impl GpuMatter {
             (p.x_m[k], p.y_m[k], p.vx_m_s[k], p.vy_m_s[k]) = (q.x[0], q.x[1], q.v[0], q.v[1]);
             (p.cux[k], p.cuy[k], p.cvx[k], p.cvy[k]) = (q.cu[0], q.cu[1], q.cv[0], q.cv[1]);
         }
+        if self.heat.on {
+            let bytes = self.gpu.read(&self.heat.state, heat::STATE_BYTES * u64::from(self.p.np))?;
+            let states: &[heat::State] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
+            for (h, q) in p.enthalpy_j_kg.iter_mut().zip(states) {
+                *h = q.h;
+            }
+        }
         Ok(())
+    }
+
+    /// Heat lost to the air in the last tick, J (ADR 0045).
+    pub fn heat_to_air_j(&self) -> f64 {
+        self.heat.to_air_j
     }
 }
 

@@ -20,8 +20,9 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgp
     let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, 0]));
     let cand = g.storage("pour candidates", PART_BYTES * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
-    let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 7);
-    let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase]);
+    let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 9);
+    let (state, mats) = (&matter.heat.state, &matter.heat.mats);
+    let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase, state, mats]);
     let op = |g: &mut crate::kernels::Gpu, name: &str, n: u32| Op { pipe: g.pipe(&m, name), bind: b, groups: groups(n) };
     let pour = vec![op(g, "pour", POUR_MAX), op(g, "commit", 1)];
     let leave = vec![op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
@@ -55,6 +56,7 @@ impl Live {
                 self.spawned += 1;
                 self.matter.grains |= self.matter.taken.is_grain(m);
                 self.matter.viscous |= self.matter.taken.is_viscous(m);
+                self.matter.heat.on |= self.matter.heat.spawns_hot(m);
                 new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], m, d, ..Part::default() });
             }
         }

@@ -206,7 +206,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             }
             out.series[DEFAULT.len() + i].2.push(v);
         }
-        tr.sampled(&sim, window);
+        tr.sampled(&sim, &pts, window);
         (ms, work, sub, pcg, cells, guard, n) = (0.0, 0.0, 0, 0, 0, 0, 0);
         let look = render(&sim.snapshot(), &sim.table, view);
         out.speed.push(speed_view(&look, &sim, view));

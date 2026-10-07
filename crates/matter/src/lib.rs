@@ -34,6 +34,8 @@ pub struct StepStats {
     pub pcg_residual_max: f32,
     pub max_speed_m_s: f32,
     pub grid_cells: u32,
+    /// Heat lost to the air this tick, J; the GPU path's (ADR 0045), zero on the CPU's.
+    pub heat_to_air_j: f64,
 }
 
 /// The matter step's phases, timed when a clock is set (`MatterSolver::clock`).

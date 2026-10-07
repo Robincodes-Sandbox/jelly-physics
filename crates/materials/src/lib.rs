@@ -52,7 +52,24 @@ pub struct Material {
     pub absorption_per_m: f32,
     #[serde(default)]
     pub colour_spread: f32,
+    /// Heat (ADR 0045): the capacity, the conductivity, the emissivity of its surface, and the temperature it
+    /// spawns at.
+    #[serde(default)]
+    pub specific_heat_j_kg_k: f32,
+    #[serde(default)]
+    pub conductivity_w_m_k: f32,
+    #[serde(default)]
+    pub emissivity: f32,
+    #[serde(default = "ambient_c")]
+    pub temperature_c: f32,
     pub source: String,
+}
+
+/// The ambient temperature enthalpy is measured from: a zeroed enthalpy is 20 C (ADR 0043).
+pub const AMBIENT_C: f32 = 20.0;
+
+fn ambient_c() -> f32 {
+    AMBIENT_C
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -104,6 +121,15 @@ pub struct Settings {
     pub hand: HandSettings,
     pub settle: SettleSettings,
     pub gpu: GpuSettings,
+    pub heat: HeatSettings,
+}
+
+/// Heat to the surroundings (ADR 0045): still air at a fixed temperature takes heat from any matter face open to it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeatSettings {
+    pub air_c: f32,
+    pub air_w_m2_k: f32,
 }
 
 /// Settle and wake (ADR 0019): still particles become world pixels, and wake when motion comes near.
@@ -178,6 +204,11 @@ impl Material {
     pub fn pixel_mass_kg(&self, pixel_size_m: f32) -> f32 {
         self.density_kg_m3 * pixel_size_m * pixel_size_m * pixel_size_m
     }
+
+    /// The enthalpy a pixel of it spawns with, J/kg from 20 C. No latent plateau until stage 3 (ADR 0045).
+    pub fn spawn_enthalpy_j_kg(&self) -> f32 {
+        self.specific_heat_j_kg_k * (self.temperature_c - AMBIENT_C)
+    }
 }
 
 impl Table {
@@ -241,7 +272,9 @@ mod tests {
     /// ADR 0043: a row names what its family needs and nothing it has no reader for, in range, with a source.
     #[test]
     fn rows_keep_the_contract() {
-        let water = "name='w'\nfamily='liquid'\ndensity_kg_m3=1000.0\nviscosity_pa_s=0.001\ncolour_rgb=[0,0,0]\ndeep_rgb=[0,0,0]\ncolour_spread=0.0\nsource='s'\n";
+        const HEAT: &str = "specific_heat_j_kg_k=800.0\nconductivity_w_m_k=0.3\nemissivity=0.9\ntemperature_c=20.0\n";
+        let water = "name='w'\nfamily='liquid'\ndensity_kg_m3=1000.0\nviscosity_pa_s=0.001\ncolour_rgb=[0,0,0]\ndeep_rgb=[0,0,0]\ncolour_spread=0.0\n{HEAT}source='s'\n";
+        let water = water.replace("{HEAT}", HEAT);
         Table::parse(&format!("[[material]]\n{water}")).unwrap();
         let refused = |row: &str, says: &str| {
             let e = Table::parse(&format!("[[material]]\n{row}")).unwrap_err();
@@ -252,10 +285,14 @@ mod tests {
         refused(&water.replace("0.001", "0.0"), "viscosity_pa_s = 0 is out of range");
         refused(&water.replace("source='s'", "source=' '"), "source is empty");
         refused(&water.replace("colour_spread=0.0", "colour_spread=1.5"), "colour_spread");
-        let sand = "name='s'\nfamily='granular'\ndensity_kg_m3=1600.0\nfriction_angle_deg=33.0\ncohesion_pa=0.0\nyoungs_modulus_pa=2e6\npoisson_ratio=0.3\ncolour_rgb=[0,0,0]\ncolour_spread=0.1\nsource='s'\n";
+        let sand = "name='s'\nfamily='granular'\ndensity_kg_m3=1600.0\nfriction_angle_deg=33.0\ncohesion_pa=0.0\nyoungs_modulus_pa=2e6\npoisson_ratio=0.3\ncolour_rgb=[0,0,0]\ncolour_spread=0.1\n{HEAT}source='s'\n";
+        let sand = sand.replace("{HEAT}", HEAT);
         Table::parse(&format!("[[material]]\n{sand}")).unwrap();
         refused(&sand.replace("poisson_ratio=0.3", "poisson_ratio=0.5"), "poisson_ratio");
         refused(&sand.replace("friction_angle_deg=33.0", "friction_angle_deg=90.0"), "friction_angle_deg");
+        refused(&sand.replace("emissivity=0.9", "emissivity=1.2"), "emissivity");
+        refused(&sand.replace("temperature_c=20.0\n", ""), "needs temperature_c");
+        refused(&sand.replace("specific_heat_j_kg_k=800.0", "specific_heat_j_kg_k=0.0"), "specific_heat_j_kg_k");
         let e = Table::parse(&format!("[[material]]\n{sand}[[material]]\n{sand}")).unwrap_err();
         assert!(e.0.contains("name is taken"), "{e}");
     }
