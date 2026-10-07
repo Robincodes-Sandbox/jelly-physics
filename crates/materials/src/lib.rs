@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+mod contract;
+
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
 pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
 
@@ -181,11 +183,8 @@ impl Material {
 impl Table {
     pub fn parse(src: &str) -> Result<Table, LoadError> {
         let file: TableFile = toml::from_str(src).map_err(|e| LoadError(format!("materials: {e}")))?;
-        for m in &file.material {
-            if !(m.density_kg_m3 > 0.0) {
-                return Err(LoadError(format!("materials: {}: density_kg_m3 must be positive", m.name)));
-            }
-        }
+        let raw: toml::Table = toml::from_str(src).map_err(|e| LoadError(format!("materials: {e}")))?;
+        contract::check(&file.material, &raw)?;
         Ok(Table { materials: file.material })
     }
     pub fn builtin() -> Result<Table, LoadError> {
@@ -237,5 +236,27 @@ mod tests {
         let e = Table::parse("[[material]]\nname='x'\nfamily='liquid'\ndensty_kg_m3=1.0\ncolour_rgb=[0,0,0]\nsource=''\n")
             .unwrap_err();
         assert!(e.0.contains("densty_kg_m3"), "{e}");
+    }
+
+    /// ADR 0043: a row names what its family needs and nothing it has no reader for, in range, with a source.
+    #[test]
+    fn rows_keep_the_contract() {
+        let water = "name='w'\nfamily='liquid'\ndensity_kg_m3=1000.0\nviscosity_pa_s=0.001\ncolour_rgb=[0,0,0]\ndeep_rgb=[0,0,0]\ncolour_spread=0.0\nsource='s'\n";
+        Table::parse(&format!("[[material]]\n{water}")).unwrap();
+        let refused = |row: &str, says: &str| {
+            let e = Table::parse(&format!("[[material]]\n{row}")).unwrap_err();
+            assert!(e.0.contains(says), "{row}: {e}");
+        };
+        refused(&water.replace("viscosity_pa_s=0.001\n", ""), "needs viscosity_pa_s");
+        refused(&format!("{water}friction_angle_deg=30.0\n"), "friction_angle_deg has no reader in the liquid family");
+        refused(&water.replace("0.001", "0.0"), "viscosity_pa_s = 0 is out of range");
+        refused(&water.replace("source='s'", "source=' '"), "source is empty");
+        refused(&water.replace("colour_spread=0.0", "colour_spread=1.5"), "colour_spread");
+        let sand = "name='s'\nfamily='granular'\ndensity_kg_m3=1600.0\nfriction_angle_deg=33.0\ncohesion_pa=0.0\nyoungs_modulus_pa=2e6\npoisson_ratio=0.3\ncolour_rgb=[0,0,0]\ncolour_spread=0.1\nsource='s'\n";
+        Table::parse(&format!("[[material]]\n{sand}")).unwrap();
+        refused(&sand.replace("poisson_ratio=0.3", "poisson_ratio=0.5"), "poisson_ratio");
+        refused(&sand.replace("friction_angle_deg=33.0", "friction_angle_deg=90.0"), "friction_angle_deg");
+        let e = Table::parse(&format!("[[material]]\n{sand}[[material]]\n{sand}")).unwrap_err();
+        assert!(e.0.contains("name is taken"), "{e}");
     }
 }

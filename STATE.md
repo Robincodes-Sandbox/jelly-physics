@@ -1,6 +1,6 @@
 # State
 
-## Latest (2026-10-07): bodies in the pressure solve, ADR 0042
+## Latest (2026-10-07): bodies in the pressure solve (ADR 0042), the material contract (ADR 0043)
 
 - The body's velocity is solved in the projection with the matter (operator A + K), so a solve cannot add energy.
   A plank onto a thin puddle throws water at 3.7 m/s in the viewer (60 to 71 before); wood on wood, dry or wet,
@@ -9,12 +9,14 @@
   onto a puddle low and high, a block into a pool. `jp budget plank`: bodies 0.21 ms of 0.3.
 - Open, WRONG: heave underdamped (`wood_stops_bobbing`, 2.1 px against 2); wood on the floor under water stays down.
 - `jp twin` judges total energy never rising past the start (3c5f839): still, slosh, drop, dam pass on both paths.
-- Next, material interactions (Robin, 2026-10-07: "let's move ahead with ... material interactions, that list we
-  discussed"). The list is ADR 0030 and its 2026-10-07 amendment. Start with stage 0, the material contract ADR:
-  family, SI properties with sources, state (enthalpy, moisture, damage), a transition table, so a new material is a row
-  in `data/materials.toml`. Then stage 1 (cohesion, wake on load, load against strength). These are GPU first
-  (ADR 0035). The amendment's "friction fix on the CPU before grains go to the GPU" is overtaken: grains are on the
-  GPU (ADR 0038) and the CPU is frozen, so the fix lands in the GPU friction and the ADR says so.
+- Viewer (927833f): a start select for the sandbox (pool, puddle, planks, oil on water, beach, sand under water),
+  the wheel sizes the brush, right-click opens a radial menu (drop, draw, erase, then the mode's materials), erase is
+  a mode (X), shift-drag still erases.
+- Material interactions (Robin: "move ahead with ... material interactions"): ADR 0030 and its amendment. Stage 0 is
+  done: ADR 0043, the material contract. Rows are checked at load by family (`materials/src/contract.rs`). It also
+  decides the GPU state array (enthalpy, moisture count, damage beside `parts`), the transition rows, and the single
+  GPU material buffer that stage 2 builds. Next: stage 1, on the GPU friction (ADR 0035; the CPU-first line is
+  overtaken): cohesion that holds (snow variant B), wake on load (undercut heap slumps), load against strength.
 - Also open: the floor seep; heave damping; Robin's wood-on-wood crash if it recurs (it did not reproduce headless,
   before or after ADR 0042).
 
