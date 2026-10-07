@@ -21,3 +21,4 @@ section.
 | bodies in the pressure solve, energy never rising | yes (ADR 0042) | no | the CPU PCG takes the same entries and two hooks (r -= K x, q += K d), the body's velocity carried through the substeps |
 | drawn solids as bodies, floating and sinking | yes (ADR 0041) | bodies without matter (ADR 0017) | the coupling in `harness/src/bodies.rs` is path-agnostic; needs the CPU projection's face pressures summed per body and the push-out |
 | the material contract: rows checked by family at load | shared (ADR 0043, `jp-materials`) | shared | none; the GPU state array maps to the CPU's f32 channels when a stage is ported |
+| heat: enthalpy conducted on the grid, lost to the air (ADR 0045) | yes | no (enthalpy set at spawn, unread) | medium: the three kernels port as loops over particles and cells; settled pixels need the slow clock and a parity test |

@@ -44,6 +44,7 @@ const WORKLOADS: &[Workload] = &[
     Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None },
     Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None },
     Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None },
+    Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None },
     Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)) },
 ];
 
@@ -166,13 +167,16 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
         let names = live.matter.phase_names();
         let step = least(PROFILES, || live.matter.profile())?;
         let view = least(PROFILES, || live.profile_view())?;
+        // Heat runs once a tick, not a substep (ADR 0045).
+        let heat = least(PROFILES, || live.matter.profile_heat())?;
         if step.is_empty() {
             return Err("this adapter has no timestamp queries: the budget cannot be read".into());
         }
         let mut phases: Vec<(String, f64)> = names.iter().map(|n| (n.to_string(), substeps * phase_ms(&step, n))).collect();
         phases.push(("view".into(), phase_ms(&view, "view")));
-        let kernels = step[names.len()..].iter().chain(&view[1..]).cloned().collect();
-        let dispatches = substeps * live.matter.dispatches_per_substep() as f64 + view[0].2 as f64;
+        phases.push(("heat".into(), phase_ms(&heat, "heat")));
+        let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(1)).cloned().collect();
+        let dispatches = substeps * live.matter.dispatches_per_substep() as f64 + view[0].2 as f64 + heat.first().map_or(0.0, |h| h.2 as f64);
         out.push(Second { phases, np: live.particles(), substeps, wall_ms: wall * 1e3 / f64::from(hz), dispatches, kernels });
     }
     Ok((w.name, out))

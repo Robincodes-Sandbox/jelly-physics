@@ -65,6 +65,7 @@ impl Live {
                 self.spawned += 1;
                 self.matter.grains |= self.matter.taken.is_grain(m);
                 self.matter.viscous |= self.matter.taken.is_viscous(m);
+                self.matter.heat.on |= self.matter.heat.spawns_hot(m);
                 self.placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], m, d, ..Part::default() });
             }
         }

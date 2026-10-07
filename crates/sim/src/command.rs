@@ -134,7 +134,7 @@ fn spawn(sim: &mut Sim, material: MaterialId, x_m: f32, y_m: f32, vy_m_s: f32) {
         mass_kg: m.pixel_mass_kg(s),
         material,
         seed,
-        enthalpy_j_kg: 0.0,
+        enthalpy_j_kg: m.spawn_enthalpy_j_kg(),
         moisture: 0.0,
     });
 }

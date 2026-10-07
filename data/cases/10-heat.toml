@@ -1,0 +1,118 @@
+# Heat (ADR 0045): enthalpy on particles, conducted on the matter grid once a tick, lost to the air at open faces.
+# GPU only (ADR 0035). The materials are given a heat capacity and conductivity by `set` so the timescales fit a few
+# seconds; the laws do not care which numbers they are run at. Theory in each basis, computed in ADR 0045's notes.
+
+[[case]]
+id = "heat/slabs"
+category = "heat"
+title = "hot oil on cold water reaches the mean at the rate conduction gives"
+about = "Two layers of equal volumetric heat capacity, the top at 80 C and the bottom at 20 C, insulated all round (no air loss, emissivity zero). The mean is 50 C. The top layer's mean temperature follows 50 + 30 sum over odd n of 8 / (n pi)^2 exp(-n^2 t / tau), tau = L^2 / (pi^2 alpha), L the whole depth."
+gpu_only = true
+world = [40, 40]
+seconds = 20
+set = { "heat.air_w_m2_k" = 0.0, "oil.emissivity" = 0.0, "water.emissivity" = 0.0, "oil.temperature_c" = 80.0, "oil.specific_heat_j_kg_k" = 5043.37, "oil.conductivity_w_m_k" = 19086.0, "water.conductivity_w_m_k" = 19086.0 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 20]
+[[case.do]]
+fill = "oil"
+rect = [0, 20, 40, 40]
+[[case.series]]
+name = "oil_c"
+measure = "temp_mean_c"
+material = "oil"
+[[case.series]]
+name = "mean_c"
+measure = "temp_mean_c"
+[[case.series]]
+name = "hottest_c"
+measure = "temp_max_c"
+[[case.series]]
+name = "coldest_c"
+measure = "temp_min_c"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "oil_c"
+reduce = "last"
+to = 8
+range = [57.0, 60.6]
+kind = "law"
+basis = "L = 0.6 m (40 px at 1.5 cm), rho c 4.186e6 J/m3 K both, k 19086 W/m K: tau 8 s and the top layer at 58.9 C at t = tau; tau within 20 % (6.4 to 9.6 s) puts it at 57.0 to 60.6 C"
+[[case.expect]]
+series = "mean_c"
+reduce = "span"
+range = [0, 0.1]
+kind = "conservation"
+basis = "conduction moves heat, it does not make it: the capacity-weighted mean stays at 50 C"
+[[case.expect]]
+series = "oil_c"
+reduce = "last"
+range = [51.07, 53.03]
+kind = "law"
+basis = "at 2.5 tau the top layer is 52.00 C; tau within 20 % puts it at 51.07 to 53.03 C"
+[[case.expect]]
+series = "hottest_c"
+reduce = "max"
+range = [0, 80.01]
+kind = "law"
+basis = "the maximum principle: nothing is hotter than the hottest start"
+[[case.expect]]
+series = "coldest_c"
+reduce = "min"
+range = [19.99, 100]
+kind = "law"
+basis = "the maximum principle: nothing is colder than the coldest start"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "nothing leaves an insulated box: the heat stays to 0.1 %"
+
+[[case]]
+id = "heat/newton"
+category = "heat"
+title = "a warm water layer cools at the rate its surface and capacity give"
+about = "A layer 8 px deep, wall to wall, at 80 C, losing heat only through its top face to 20 C air by convection (10 W/m2 K) and radiation (emissivity 0.96). Conductivity is raised so the Biot number is small and the layer cools as one: dT/dt = -H(T) (T - Ta) / (rho c d), with H = h + eps sigma (T^2 + Ta^2)(T + Ta) in kelvin. Specific heat is cut a thousandfold so it cools in seconds."
+gpu_only = true
+world = [40, 20]
+seconds = 10
+set = { "water.temperature_c" = 80.0, "water.specific_heat_j_kg_k" = 4.186, "water.conductivity_w_m_k" = 40.0 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 8]
+[[case.series]]
+name = "water_c"
+measure = "temp_mean_c"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.series]]
+name = "hottest_c"
+measure = "temp_max_c"
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+[[case.series]]
+name = "to_air"
+measure = "heat_out_j"
+[[case.expect]]
+series = "water_c"
+reduce = "last"
+range = [60.97, 64.43]
+kind = "law"
+basis = "rho c d = 1000 x 4.186 x 0.12 = 502 J/m2 K; integrating dT/dt from 80 C, 62.70 C at 10 s, a drop of 17.30 C; within 10 % of the drop is 15.57 to 19.03 C"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "what the layer loses is what is tallied as leaving to the air: their sum stays the start to 0.1 %"
+[[case.expect]]
+series = "hottest_c"
+reduce = "max"
+range = [0, 80.01]
+kind = "law"
+basis = "the maximum principle"

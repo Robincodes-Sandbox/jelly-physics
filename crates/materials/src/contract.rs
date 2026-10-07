@@ -4,7 +4,18 @@
 use crate::{Family, LoadError, Material};
 
 /// Every row has these.
-const COMMON: &[&str] = &["name", "family", "density_kg_m3", "colour_rgb", "colour_spread", "source"];
+const COMMON: &[&str] = &[
+    "name",
+    "family",
+    "density_kg_m3",
+    "colour_rgb",
+    "colour_spread",
+    "specific_heat_j_kg_k",
+    "conductivity_w_m_k",
+    "emissivity",
+    "temperature_c",
+    "source",
+];
 
 /// Per family: the keys it must have, then the ones it may.
 fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
@@ -38,7 +49,7 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
                 return fail(format!("{key} has no reader in the {:?} family", m.family).to_lowercase());
             }
         }
-        let ranges: [(&str, f32, bool); 8] = [
+        let ranges: [(&str, f32, bool); 12] = [
             ("density_kg_m3", m.density_kg_m3, m.density_kg_m3 > 0.0),
             ("colour_spread", m.colour_spread, (0.0..1.0).contains(&m.colour_spread)),
             ("viscosity_pa_s", m.viscosity_pa_s, m.family != Family::Liquid || m.viscosity_pa_s > 0.0),
@@ -47,6 +58,11 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             ("youngs_modulus_pa", m.youngs_modulus_pa, m.family != Family::Granular || m.youngs_modulus_pa > 0.0),
             ("poisson_ratio", m.poisson_ratio, (0.0..0.5).contains(&m.poisson_ratio)),
             ("restitution", m.restitution, (0.0..=1.0).contains(&m.restitution)),
+            ("specific_heat_j_kg_k", m.specific_heat_j_kg_k, m.specific_heat_j_kg_k > 0.0),
+            ("conductivity_w_m_k", m.conductivity_w_m_k, m.conductivity_w_m_k > 0.0),
+            ("emissivity", m.emissivity, (0.0..=1.0).contains(&m.emissivity)),
+            // Above absolute zero; below where any of these is not vapour.
+            ("temperature_c", m.temperature_c, m.temperature_c > -273.0 && m.temperature_c < 3000.0),
         ];
         if let Some((key, v, _)) = ranges.iter().find(|r| !r.2 || !r.1.is_finite()) {
             return fail(format!("{key} = {v} is out of range"));

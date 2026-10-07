@@ -96,6 +96,7 @@ pub struct Live {
     draw: wgpu::RenderPipeline,
     draw_bind: wgpu::BindGroup,
     initial: Vec<Part>,
+    initial_state: Vec<crate::heat::State>,
     initial_np: u32,
     /// The particle count, the pour's offers this tick and its limits, the leavers (`Count` in pour.wgsl); the
     /// candidates; the kernels that add particles before a tick and take out those that left after it.
@@ -231,6 +232,7 @@ impl Live {
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
         let initial = matter.taken.parts_of(world)?;
+        let initial_state = crate::heat::states_of(world);
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
             size: STAT_BYTES + TALLY_BYTES,
@@ -248,6 +250,7 @@ impl Live {
             draw,
             draw_bind,
             initial,
+            initial_state,
             initial_np: n,
             tally,
             cand,
@@ -296,6 +299,7 @@ impl Live {
     pub fn reset(&mut self) {
         let g = &self.matter.gpu;
         g.queue.write_buffer(&self.matter.parts, 0, bytemuck::cast_slice(&self.initial));
+        self.matter.heat.upload(&g.queue, &self.initial_state);
         g.queue.write_buffer(&self.tally, 0, bytemuck::bytes_of(&self.initial_np));
         self.matter.p.np = self.initial_np;
         self.np = self.initial_np;

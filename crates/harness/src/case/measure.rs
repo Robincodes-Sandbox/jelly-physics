@@ -31,6 +31,8 @@ pub struct Points {
     pub vy: Vec<f32>,
     pub material: Vec<u16>,
     pub mass_kg: Vec<f32>,
+    /// J/kg from 20 C (ADR 0045).
+    pub enthalpy: Vec<f32>,
     pub id: Vec<Option<u32>>,
     pub particles: usize,
 }
@@ -46,6 +48,7 @@ impl Points {
             vy: p.vy_m_s.clone(),
             material: p.material.clone(),
             mass_kg: p.mass_kg.clone(),
+            enthalpy: p.enthalpy_j_kg.clone(),
             id: p.id.iter().map(|&i| Some(i)).collect(),
             particles: p.len(),
         };
@@ -61,6 +64,7 @@ impl Points {
                 out.vy.push(0.0);
                 out.material.push(c.material[i]);
                 out.mass_kg.push(m.pixel_mass_kg(s));
+                out.enthalpy.push(c.enthalpy_j_kg[i]);
                 out.id.push(None);
             }
         }
@@ -87,6 +91,10 @@ pub struct Tracker {
     changes: HashMap<u32, u32>,
     ticks: u32,
     past: VecDeque<HashMap<u32, (f32, f32)>>,
+    /// Heat lost to the air since the start, J (ADR 0045).
+    pub heat_out_j: f64,
+    /// The heat in the box plus what had left it, at the first sample with any, J.
+    heat_start_j: Option<f64>,
 }
 
 impl Tracker {
@@ -103,10 +111,15 @@ impl Tracker {
             }
         }
         self.ticks += 1;
+        self.heat_out_j += sim.last.matter.heat_to_air_j;
     }
 
     /// After every sample is taken: positions remembered for `window` samples back, change counts cleared.
-    pub fn sampled(&mut self, sim: &Sim, window: usize) {
+    pub fn sampled(&mut self, sim: &Sim, pts: &Points, window: usize) {
+        if self.heat_start_j.is_none() {
+            let h = heat(pts, &(0..pts.x.len()).collect::<Vec<_>>());
+            self.heat_start_j = (h != 0.0).then_some(h + self.heat_out_j);
+        }
         let p = &sim.world.particles;
         let s = sim.settings.pixel_size_m;
         self.past.push_back((0..p.x_m.len()).map(|k| (p.id[k], (p.x_m[k] / s, p.y_m[k] / s))).collect());
@@ -129,6 +142,9 @@ pub fn unit(measure: &str) -> &'static str {
         "moving" | "flicker" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
+        "heat_j" | "heat_out_j" => "J",
+        "heat_kept" => "",
+        "temp_max_c" | "temp_min_c" | "temp_mean_c" => "C",
         _ => "px",
     }
 }
@@ -137,6 +153,7 @@ pub const NAMES: &[&str] = &[
     "count", "particles", "settled", "awake", "mass_kg", "ke_j", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "com_x_px", "com_y_px",
     "top_px", "front_px", "back_px", "repose_deg", "heap_peak_px", "heap_aspect", "packing", "voids", "level_px",
     "level_spread_px", "body_x_px", "body_y_px", "body_tilt", "body_speed_m_s", "body_count", "bodies_awake", "outflow_kg",
+    "heat_j", "heat_out_j", "heat_kept", "temp_max_c", "temp_min_c", "temp_mean_c",
 ];
 
 /// One measure now. `window` is the number of samples in a second, for drift.
@@ -256,6 +273,31 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "body_count" => sim.bodies.iter().count() as f64,
         "bodies_awake" => sim.bodies.iter().filter(|(_, q)| !q.sleeping).count() as f64,
         "outflow_kg" => sim.outflow_kg,
+        // Heat from 20 C, J; what has left to the air since the start; temperatures, the mean weighted by capacity.
+        "heat_j" => heat(p, &keep),
+        "heat_out_j" => tr.heat_out_j,
+        // The heat in the box plus what left it, over the start: 1 when energy is kept.
+        "heat_kept" => match tr.heat_start_j {
+            Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j) / h0,
+            _ => 1.0,
+        },
+        "temp_max_c" | "temp_min_c" | "temp_mean_c" => {
+            let c = |k: usize| f64::from(sim.table.get(jp_materials::MaterialId(p.material[k])).map_or(1.0, |m| m.specific_heat_j_kg_k));
+            let t = |k: usize| f64::from(jp_materials::AMBIENT_C) + f64::from(p.enthalpy[k]) / c(k);
+            match name {
+                "temp_max_c" => if keep.is_empty() { f64::NAN } else { fold(&t, true) },
+                "temp_min_c" => if keep.is_empty() { f64::NAN } else { fold(&t, false) },
+                _ => {
+                    let w: f64 = keep.iter().map(|&k| f64::from(p.mass_kg[k]) * c(k)).sum();
+                    keep.iter().map(|&k| f64::from(p.mass_kg[k]) * c(k) * t(k)).sum::<f64>() / w
+                }
+            }
+        }
         _ => return Err(format!("no measure {name}; known: {}", NAMES.join(", "))),
     })
+}
+
+/// The heat of particles `keep`, J from 20 C.
+fn heat(p: &Points, keep: &[usize]) -> f64 {
+    keep.iter().map(|&k| f64::from(p.mass_kg[k]) * f64::from(p.enthalpy[k])).sum()
 }

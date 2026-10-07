@@ -19,4 +19,5 @@ friction = 2.6
 viscosity = 0.5
 view = 0.25
 bodies = 0.3             # ADR 0041, 0042: faces, the coupling in the solve, force, push-out; 0.21 in the plank pour
-reserve = 0.9            # unallocated: heat, reactions draw on this first
+heat = 0.1               # ADR 0045: gather, conduct, hand back once a tick; 0 while nothing is off 20 C
+reserve = 0.8            # unallocated: reactions draw on this first

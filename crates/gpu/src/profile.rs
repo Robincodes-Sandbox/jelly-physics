@@ -15,6 +15,15 @@ impl GpuMatter {
         self.time(&self.plan())
     }
 
+    /// The heat pass (ADR 0045, once a tick) timed as `time` gives it, under "heat"; empty while heat is off. Runs the
+    /// pass twice, so the heat moves on by two ticks' worth: for budgets, not for judged runs.
+    pub fn profile_heat(&self) -> Result<Vec<(String, f64, usize)>, String> {
+        if !self.heat.on {
+            return Ok(Vec::new());
+        }
+        self.time(&self.heat.plan())
+    }
+
     /// The phases `profile` names first, in order: the substep's own, then the extras now encoded.
     pub fn phase_names(&self) -> Vec<&'static str> {
         let mut out: Vec<&'static str> = Vec::new();
