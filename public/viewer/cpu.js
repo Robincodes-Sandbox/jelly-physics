@@ -4,17 +4,18 @@
 // instantiated from bytes so a server without the application/wasm type still works. Both run the same bits.
 // Resolves to [exports, threads].
 export async function load(want) {
+  const v = await version();
   if (self.crossOriginIsolated && want > 1) {
     try {
-      const mt = await import('./mt/jp_web.js');
-      const exports = await mt.default({ module_or_path: new URL('mt/jp_web_bg.wasm', import.meta.url) });
+      const mt = await import(`./mt/jp_web.js${v}`);
+      const exports = await mt.default({ module_or_path: new URL(`mt/jp_web_bg.wasm${v}`, import.meta.url) });
       await mt.initThreadPool(want);
       return [exports, want];
     } catch (e) {
       console.warn('threaded build failed, falling back:', e);
     }
   }
-  const res = await fetch(new URL('jp.wasm', import.meta.url));
+  const res = await fetch(new URL(`jp.wasm${v}`, import.meta.url));
   if (!res.ok || res.headers.get('content-type')?.startsWith('text/html')) throw new Error('viewer/jp.wasm missing: build the web crate');
   const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
   return [instance.exports, 1];
@@ -23,4 +24,15 @@ export async function load(want) {
 // A name the wasm wrote into its memory.
 export function text(jp, ptr, len) {
   return new TextDecoder().decode(new Uint8Array(jp.memory.buffer, ptr, len).slice());
+}
+
+// The build's stamp as a query for the wasm and its glue. The server sends no cache headers, so without it a browser
+// may run a build from before the last one beside pages that expect the new exports.
+let stamp = null;
+export async function version() {
+  stamp ??= fetch(new URL('build.txt', import.meta.url), { cache: 'no-store' })
+    .then((r) => (r.ok && !r.headers.get('content-type')?.startsWith('text/html') ? r.text() : ''))
+    .catch(() => '')
+    .then((t) => (t.trim() ? `?v=${encodeURIComponent(t.trim().split(' ').pop())}` : ''));
+  return stamp;
 }

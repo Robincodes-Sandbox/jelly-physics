@@ -2,6 +2,8 @@
 // fastest speed, a frame or two late. It takes liquid of one density in fixed terrain; a scene it refuses, a browser
 // without an adapter, or a device lost mid-run sends the viewer to the CPU wasm, and the status line says why.
 
+import { version } from './cpu.js';
+
 // Room for poured particles beyond the scene's own, 32 bytes each on the GPU.
 const EXTRA = 1 << 19;
 
@@ -9,8 +11,9 @@ let mod = null;
 async function glue() {
   if (!('gpu' in navigator)) throw new Error('no WebGPU in this browser');
   if (!mod) {
-    const m = await import('./gpu/jp_webgpu.js');
-    await m.default({ module_or_path: new URL('gpu/jp_webgpu_bg.wasm', import.meta.url) });
+    const v = await version();
+    const m = await import(`./gpu/jp_webgpu.js${v}`);
+    await m.default({ module_or_path: new URL(`gpu/jp_webgpu_bg.wasm${v}`, import.meta.url) });
     mod = m;
   }
   return mod;
