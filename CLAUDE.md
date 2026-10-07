@@ -79,7 +79,8 @@ The binding principles are the brief's part 3.5. In short:
   (ADR 0010). Realism bands stay and stay WRONG where they fail.
 - **GPU first** (Robin, 2026-10-07, ADR 0035): new features land on the GPU path only; the CPU path is frozen as
   the fallback and the oracle, its tests kept green. Keep backports easy: shared rules below both paths, tools
-  path-agnostic, a "CPU backport" section in each GPU feature's ADR, a row in `docs/backport.md`.
+  path-agnostic, a "CPU backport" section in each GPU feature's ADR, a row in `docs/backport.md`. Never at the GPU path's
+  expense: where the best GPU design is hard to port, the GPU design wins.
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
 - **Sleeping is exact,** with a parity test. **Determinism:** the CPU reference has no clock, platform maths or

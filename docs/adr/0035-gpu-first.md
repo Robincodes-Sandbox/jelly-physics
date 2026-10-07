@@ -60,6 +60,9 @@ relevant notes". So GPU work is built to keep backports easy:
   - what must be ported, and the CPU files it would touch;
   - the CPU mechanism it follows, if any;
   - the test that would judge the port: a twin against the GPU, or the bands.
+- **The GPU path never gives anything up for a backport.** Robin, same day: "let's not sacrifice anything in the
+  GPU path just because we might be backporting it later". Where the best GPU design is hard to port, the GPU
+  design wins, and the backport section says so.
 - **`docs/backport.md` is the ledger:** one row a feature, with its state on each path and a pointer to that
   section. The CPU sandbox's feature list is read off it.
 

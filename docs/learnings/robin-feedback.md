@@ -71,3 +71,4 @@ the CPU fallback kept. He asked whether integrated graphics would cope. ADR 0035
 Then: "fine we gate it behind a gpu cap. Others can still play with the CPU sandbox which I assume we can
 relatively easily backport some things to". Asked whether the 746 dispatches a substep can come down: roadmap only,
 in STATE.
+Then: "let's not sacrifice anything in the GPU path just because we might be backporting it later".
