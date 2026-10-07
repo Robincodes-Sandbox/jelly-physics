@@ -29,19 +29,22 @@ struct Budget {
 }
 
 /// A reference pour: water `fill_px` deep, then each (material, seconds, x as a fraction of the canvas) in turn
-/// through the 64 px nozzle, then `rest_s` of nothing.
+/// through the 64 px nozzle, then `rest_s` of nothing. With `body`, a block of (material, width, height) px is dropped
+/// mid-box from 40 px above the water at the start, coupled as the viewer couples it (ADR 0042).
 struct Workload {
     name: &'static str,
     fill_px: i32,
     pours: &'static [(&'static str, u32, f32)],
     rest_s: u32,
+    body: Option<(&'static str, i32, i32)>,
 }
 
 const WORKLOADS: &[Workload] = &[
-    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2 },
-    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2 },
-    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2 },
-    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2 },
+    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None },
+    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None },
+    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None },
+    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None },
+    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)) },
 ];
 
 /// One second's reading: the frame by phase in ms, the particles, substeps a tick and the tick's wall time waited.
@@ -121,6 +124,11 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
     let mut live = Live::headless(cw, ch, &sim.world, &sim.table, &sim.settings, 400_000)?;
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     adapter.clone_from(&live.matter.adapter);
+    if let Some((name, bw, bh)) = w.body {
+        let m = sim.table.id(name).ok_or(format!("no {name} in the table"))?;
+        sim.add_shape(m, WALL + SANDBOX_W / 2 - bw / 2, WALL + w.fill_px + 40, bw, bh, &vec![true; (bw * bh) as usize]).ok_or("the body would not place")?;
+    }
+    let mut coupling = jp_harness::bodies::Coupling::default();
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     let mut plan: Vec<(Option<u16>, f32)> = Vec::new();
@@ -146,6 +154,9 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
         let (mut sub, mut wall) = (0u32, 0.0f64);
         for _ in 0..hz {
             let t = Instant::now();
+            if w.body.is_some() {
+                coupling.tick(&mut sim, &mut live, dt);
+            }
             live.tick(dt, input)?;
             live.wait()?;
             wall += t.elapsed().as_secs_f64();

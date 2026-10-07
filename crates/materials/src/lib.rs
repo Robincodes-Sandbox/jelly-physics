@@ -126,7 +126,6 @@ pub struct BodySettings {
     pub contact_hz: f32,
     pub contact_damping_ratio: f32,
     pub max_ccd_substeps: u32,
-    pub added_mass_share: f32,
 }
 
 /// The pointer's hand on a body (ADR 0017): a damped spring to the pointer that also carries the body's weight, no

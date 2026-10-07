@@ -45,6 +45,9 @@ impl Live {
         self.rb.offered += u64::from(offered);
         self.rb.bound = self.rb.bound.saturating_add(offered);
 
+        if self.matter.has_bodies {
+            self.body_state();
+        }
         let m = &mut self.matter;
         let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
         (self.substeps, self.vmax) = (n, m.vmax);
@@ -64,8 +67,14 @@ impl Live {
             if n > 0 {
                 g.encode(&mut pass, &m.tick_ops);
                 g.encode(&mut pass, &self.brush_ops);
+                if m.has_bodies {
+                    g.encode(&mut pass, &[m.bodies.open]);
+                }
                 for _ in 0..n {
                     m.encode_substep(&mut pass);
+                }
+                if m.has_bodies {
+                    g.encode(&mut pass, &[m.bodies.close]);
                 }
                 g.encode(&mut pass, &self.leave_ops);
             }

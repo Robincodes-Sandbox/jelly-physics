@@ -18,4 +18,5 @@ section.
 | sand, gravel, soil, snow on the GPU | ADR 0038 steps 1 and 2: drawn, friction | yes | (origin CPU) |
 | effective stress for grains in liquid | yes (ADR 0038 step 2, `friction.wgsl` `column`) | no | small: `overburden` and `limit` in `granular.rs` |
 | grain slip by grain size (Ferguson and Church) | ADR 0038 | no | small: `slip.rs` `terminal` |
+| bodies in the pressure solve, energy never rising | yes (ADR 0042) | no | the CPU PCG takes the same entries and two hooks (r -= K x, q += K d), the body's velocity carried through the substeps |
 | drawn solids as bodies, floating and sinking | yes (ADR 0041) | bodies without matter (ADR 0017) | the coupling in `harness/src/bodies.rs` is path-agnostic; needs the CPU projection's face pressures summed per body and the push-out |

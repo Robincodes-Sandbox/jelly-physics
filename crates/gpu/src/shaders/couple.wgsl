@@ -1,0 +1,147 @@
+// Bodies in the pressure solve (ADR 0042). A body's velocity is an unknown of the projection: the pressure on its
+// faces changes it in the same solve that moves the matter out of its way, so the solve is a projection in the kinetic
+// energy of matter and bodies together and cannot add energy. The operator is A + K, K = sum over bodies of
+// j W j^T: j at a cell is the sum over its faces with the body of (n, r x n), n from the cell into the body and r from
+// the centre of mass to the face; W = rho_ref h^2 s (1/M, 1/M, 1/I). The body keeps its velocity from one substep to
+// the next on the GPU; the CPU's rigid step gets the same push as impulses, late, and `tick_open` adds back the ones it
+// has not yet seen.
+struct Body {
+    com: vec2<f32>, v: vec2<f32>, w: f32, cw: f32, cv: vec2<f32>,
+    wm: f32, wi: f32, im: f32, ii: f32, rim: f32, first: u32, count: u32, pad: u32,
+}
+// One cell beside a body: j, and `turn` 0 unless an earlier body has the same cell (then 1, applied apart).
+struct Entry { cell: u32, turn: u32, jx: f32, jy: f32, jw: f32, slot: u32, p0: u32, p1: u32 }
+
+@group(0) @binding(2) var<storage, read_write> bodies: array<Body>;
+@group(0) @binding(3) var<storage, read_write> entries: array<Entry>;
+@group(0) @binding(4) var<storage, read_write> kind: array<u32>;
+// The vector K acts on, and the one the product goes into: d into q (cfg.b 0, added), or x into r (cfg.b 1, taken).
+@group(0) @binding(5) var<storage, read_write> vin: array<f32>;
+@group(0) @binding(6) var<storage, read_write> vout: array<f32>;
+// Per body, W j^T vin: the change of velocity and spin the potential vin would give it.
+@group(0) @binding(7) var<storage, read_write> jd: array<vec4<f32>>;
+// The force sums of bodies.wgsl, a tick's so far, and the part of them already in the velocity.
+@group(0) @binding(8) var<storage, read_write> forces: array<i32>;
+@group(0) @binding(9) var<storage, read_write> seen: array<i32>;
+// Per frame slot and body: the matter's change of velocity and spin over that tick as bits, and the frame.
+@group(0) @binding(10) var<storage, read_write> hist: array<vec4<u32>>;
+// The frame being run, the last the CPU has applied, bodies, entries.
+@group(0) @binding(11) var<storage, read_write> state: array<u32>;
+
+const FN: f32 = 1024.0;
+const ROUNDS: u32 = 16u;
+const MAX_BODIES: u32 = 256u;
+const HIST: u32 = 8u;
+// Fastest a body's point may move, m/s, as live/bodies.rs bounds the CPU's.
+const MAX_SPEED: f32 = 30.0;
+
+var<workgroup> sx: array<f32, 256>;
+var<workgroup> sy: array<f32, 256>;
+var<workgroup> sw: array<f32, 256>;
+
+fn bounded(b: u32) {
+    var v = bodies[b].v; var w = bodies[b].w;
+    if (!(abs(v.x) < 1e30 && abs(v.y) < 1e30)) { v = vec2<f32>(0.0); }
+    if (!(abs(w) < 1e30)) { w = 0.0; }
+    let speed = length(v);
+    if (speed > MAX_SPEED) { v *= MAX_SPEED / speed; }
+    let most = MAX_SPEED / max(bodies[b].rim, 1e-6);
+    bodies[b].v = v;
+    bodies[b].w = clamp(w, -most, most);
+}
+
+// One workgroup a body: jd = W j^T vin by a fixed tree, then vout += or -= j jd on the cells no earlier body shares.
+@compute @workgroup_size(256)
+fn couple(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let b = wid.x;
+    let first = bodies[b].first; let count = bodies[b].count;
+    var acc = vec3<f32>(0.0);
+    for (var r = 0u; r < ROUNDS; r++) {
+        let k = r * 256u + li;
+        if (k < count) {
+            let e = entries[first + k];
+            if (kind[e.cell] == MATTER) { acc += vec3<f32>(e.jx, e.jy, e.jw) * vin[e.cell]; }
+        }
+    }
+    sx[li] = acc.x; sy[li] = acc.y; sw[li] = acc.z;
+    workgroupBarrier();
+    for (var s = 128u; s > 0u; s >>= 1u) {
+        if (li < s) { sx[li] += sx[li + s]; sy[li] += sy[li + s]; sw[li] += sw[li + s]; }
+        workgroupBarrier();
+    }
+    let t = vec3<f32>(sx[0] * bodies[b].wm, sy[0] * bodies[b].wm, sw[0] * bodies[b].wi);
+    if (li == 0u) { jd[b] = vec4<f32>(t, 0.0); }
+    let sg = select(1.0, -1.0, cfg.b == 1u);
+    for (var r = 0u; r < ROUNDS; r++) {
+        let k = r * 256u + li;
+        if (k < count) {
+            let e = entries[first + k];
+            if (e.turn == 0u && kind[e.cell] == MATTER) { vout[e.cell] += sg * dot(vec3<f32>(e.jx, e.jy, e.jw), t); }
+        }
+    }
+}
+
+// The entries on cells an earlier body has too, after `couple`: one per cell, so no two threads write one.
+@compute @workgroup_size(256)
+fn couple_shared(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= state[3]) { return; }
+    let e = entries[k];
+    if (e.turn != 1u || kind[e.cell] != MATTER) { return; }
+    let sg = select(1.0, -1.0, cfg.b == 1u);
+    vout[e.cell] += sg * dot(vec3<f32>(e.jx, e.jy, e.jw), jd[e.slot].xyz);
+}
+
+// Tick start: the CPU's velocity plus the matter's pushes it has not yet applied, ticks after `applied` and before
+// this one, at most HIST - 1 of them.
+@compute @workgroup_size(256)
+fn tick_open(@builtin(global_invocation_id) id: vec3<u32>) {
+    let b = id.x;
+    if (b >= min(state[2], MAX_BODIES)) { return; }
+    var v = bodies[b].cv; var w = bodies[b].cw;
+    let frame = state[0];
+    let since = max(state[1] + 1u, select(0u, frame - (HIST - 1u), frame >= HIST - 1u));
+    for (var k = 0u; k < HIST - 1u; k++) {
+        let f = since + k;
+        if (f >= frame) { break; }
+        let h = hist[(f % HIST) * MAX_BODIES + b];
+        if (h.w == f) { v += bitcast<vec2<f32>>(h.xy); w += bitcast<f32>(h.z); }
+    }
+    bodies[b].v = v; bodies[b].w = w;
+    bounded(b);
+    for (var k = 0u; k < 4u; k++) { seen[4u * b + k] = 0; }
+}
+
+// Each substep before the faces: gravity.
+@compute @workgroup_size(256)
+fn fall(@builtin(global_invocation_id) id: vec3<u32>) {
+    let b = id.x;
+    if (b >= min(state[2], MAX_BODIES)) { return; }
+    bodies[b].v.y -= P.g * P.dt;
+}
+
+// After the pressure solve and bodies.wgsl's force: the push of this substep, the sums' growth since the last kick.
+@compute @workgroup_size(256)
+fn kick(@builtin(global_invocation_id) id: vec3<u32>) {
+    let b = id.x;
+    if (b >= min(state[2], MAX_BODIES)) { return; }
+    var d: array<f32, 3>;
+    for (var k = 0u; k < 3u; k++) {
+        d[k] = f32(forces[4u * b + k] - seen[4u * b + k]) / FN;
+        seen[4u * b + k] = forces[4u * b + k];
+    }
+    bodies[b].v += vec2<f32>(d[0], d[1]) * P.dt * bodies[b].im;
+    bodies[b].w += d[2] * P.dt * bodies[b].ii;
+    bounded(b);
+}
+
+// Tick end: the tick's push as a change of velocity and spin, for `tick_open` while the CPU has not yet applied it.
+@compute @workgroup_size(256)
+fn tick_close(@builtin(global_invocation_id) id: vec3<u32>) {
+    let b = id.x;
+    if (b >= min(state[2], MAX_BODIES)) { return; }
+    let k = P.dt / FN;
+    let dv = vec2<f32>(f32(forces[4u * b]), f32(forces[4u * b + 1u])) * k * bodies[b].im;
+    let dw = f32(forces[4u * b + 2u]) * k * bodies[b].ii;
+    hist[(state[0] % HIST) * MAX_BODIES + b] = vec4<u32>(bitcast<vec2<u32>>(dv), bitcast<u32>(dw), state[0]);
+}

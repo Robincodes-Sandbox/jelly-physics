@@ -3,8 +3,12 @@
 // matter out of its way; the pressure on those faces is summed into each body's force and torque, for the rigid
 // step on the CPU; and a particle left inside a body is put back at the nearest open pixel, moving with it.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
-// Mirrors `BodyRow` in bodies.rs: the centre of mass in metres, its velocity, and the spin, rad/s anticlockwise.
-struct Body { com: vec2<f32>, v: vec2<f32>, w: f32, p0: f32, p1: f32, p2: f32 }
+// Mirrors `BodyRow` in bodies.rs: the centre of mass in metres, its velocity, and the spin, rad/s anticlockwise, as
+// the pressure solve leaves them (couple.wgsl, which uses the rest).
+struct Body {
+    com: vec2<f32>, v: vec2<f32>, w: f32, cw: f32, cv: vec2<f32>,
+    wm: f32, wi: f32, im: f32, ii: f32, rim: f32, first: u32, count: u32, pad: u32,
+}
 
 @group(0) @binding(2) var<storage, read_write> solid: array<u32>;
 @group(0) @binding(3) var<storage, read_write> solid_px: array<u32>;
@@ -61,9 +65,9 @@ fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
     vel[f] = select(v.y, v.x, f < nu());
 }
 
-// After the pressure solve: the pressure in each matter cell pushes on every body face it touches, p h s along the
-// face's normal into the body. phi is the potential the projection solved for (update.wgsl): p = phi rho_ref h / dt,
-// cfg.a holding rho_ref's bits.
+// After the pressure solve, before couple.wgsl's kick: the pressure in each matter cell pushes on every body face it
+// touches, p h s along the face's normal into the body. phi is the potential the projection solved for (update.wgsl):
+// p = phi rho_ref h / dt, cfg.a holding rho_ref's bits.
 @compute @workgroup_size(256)
 fn force(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);

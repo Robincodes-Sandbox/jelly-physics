@@ -113,8 +113,7 @@ impl GpuMatter {
         let phase = |k: usize| self.phases.iter().find(|p| k < p.1).map_or("gather", |p| p.0);
         let mut out: Vec<(&'static str, &Op)> = Vec::new();
         let mut from = 0;
-        let extras = [(self.viscous, self.viscous_at, &self.viscous_ops, "viscosity"), (self.grains, self.friction_at, &self.friction_ops, "friction")];
-        for (_, at, ops, name) in extras.into_iter().filter(|e| e.0) {
+        for (at, ops, name) in self.extras() {
             out.extend((from..at).map(|k| (phase(k), &self.substep_ops[k])));
             out.extend(ops.iter().map(|op| (name, op)));
             from = at;

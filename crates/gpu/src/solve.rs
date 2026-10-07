@@ -55,6 +55,17 @@ pub struct Solver {
     rhs: Vec<Rhs>,
     /// The fine level's potential per right-hand side, the solutions. A warm-started one carries over substeps.
     pub x: Vec<wgpu::Buffer>,
+    /// CG's residual, search direction and the operator applied to it, for the bodies' term (ADR 0042).
+    pub r: wgpu::Buffer,
+    pub d: wgpu::Buffer,
+    pub q: wgpu::Buffer,
+}
+
+/// Where a recorded solve takes more terms in its operator: after `start_r` forms the warm start's residual, and
+/// after each `apply`; positions in the ops, a term goes before the op there.
+pub struct Hooks {
+    pub start: Option<usize>,
+    pub apply: Vec<usize>,
 }
 
 pub struct Shared<'a> {
@@ -178,6 +189,9 @@ impl Solver {
             levels,
             rhs,
             x,
+            r,
+            d,
+            q,
         }
     }
 
@@ -225,19 +239,22 @@ impl Solver {
     }
 
     /// Solves into `x[rhs]` for right-hand side `rhs` (an index into the list given to `new`).
-    pub fn record(&self, ops: &mut Vec<Op>, rhs: usize, iterations: u32) {
+    pub fn record(&self, ops: &mut Vec<Op>, rhs: usize, iterations: u32) -> Hooks {
         let rh = &self.rhs[rhs];
         let g = Dispatch::Indirect(self.levels[0].args);
         let op = |pipe, bind| Op { pipe, bind, groups: g };
         ops.push(op(self.start, rh.bind));
+        let mut hooks = Hooks { start: None, apply: Vec::new() };
         if rh.warm {
             ops.push(op(self.start_r, rh.bind));
+            hooks.start = Some(ops.len());
         }
         self.vcycle(ops, 0);
         self.dot(ops, rh.dots[0]);
         ops.push(op(self.direction, rh.bind_first));
         for _ in 0..iterations {
             ops.push(op(self.apply, rh.bind));
+            hooks.apply.push(ops.len());
             self.dot(ops, rh.dots[2]);
             ops.push(op(self.step_x, rh.bind));
             self.vcycle(ops, 0);
@@ -245,5 +262,6 @@ impl Solver {
             ops.push(op(self.direction, rh.bind));
             ops.push(Op { pipe: self.roll, bind: rh.bind, groups: Dispatch::Direct([1, 1]) });
         }
+        hooks
     }
 }

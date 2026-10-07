@@ -1,6 +1,18 @@
 # State
 
-## Latest (2026-10-07): drawn solids as bodies on the GPU path, ADR 0041
+## Latest (2026-10-07): bodies in the pressure solve, ADR 0042
+
+- The body's velocity is solved in the projection with the matter (operator A + K), so a solve cannot add energy.
+  A plank onto a thin puddle throws water at 3.7 m/s in the viewer (60 to 71 before); wood on wood, dry or wet,
+  lands and settles. ADR 0041's stopgaps are gone (added mass, reaction given back, inelastic limit).
+- Energy bands in `gpu_bodies.rs` (test-only, nothing at run time): never rising past 2 % of the fall, for a plank
+  onto a puddle low and high, a block into a pool. `jp budget plank`: bodies 0.21 ms of 0.3.
+- Open, WRONG: heave underdamped (`wood_stops_bobbing`, 2.1 px against 2); wood on the floor under water stays down.
+- Next: the energy-never-rises band in `jp twin`'s wave setups; then material interactions (Robin, 2026-10-07:
+  "the list we discussed", `scratchpad.md`); the floor seep; Robin's wood-on-wood crash if it recurs (did not
+  reproduce headless before or after).
+
+## Before: drawn solids as bodies on the GPU path, ADR 0041
 
 - Live in the viewer: a solid drawn in draw mode falls as one object (rapier on the CPU, the matter's push read
   back late); "in place" (E) keeps it as ground. Wood floats at Archimedes within a cell, brick sinks, a plank

@@ -92,11 +92,17 @@ pub struct GpuMatter {
     viscous_ops: Vec<Op>,
     viscous_at: usize,
     pub(crate) viscous: bool,
-    /// Bodies as moving terrain (bodies.rs): the faces' velocity encoded at `body_faces_at` and the force sums and
-    /// push-out after the gather, once `has_bodies` is set.
+    /// Bodies as moving terrain (bodies.rs): the faces' velocity encoded at `body_faces_at`, the bodies' term in the
+    /// pressure solve at `body_hooks`, the force sums and kick at `body_solved_at` and the push-out after the gather,
+    /// once `has_bodies` is set; the shared entries once `shared_cells` is.
     bodies: bodies::GpuBodies,
     body_faces_at: usize,
+    body_hooks: solve::Hooks,
+    body_solved_at: usize,
     pub(crate) has_bodies: bool,
+    pub(crate) shared_cells: bool,
+    /// The reference density, kg/m^3, the pressure's scale.
+    pub(crate) rho_ref: f32,
     /// Named phases of `substep_ops`, by end index.
     phases: Vec<(&'static str, usize)>,
     cfl: f32,
@@ -286,7 +292,8 @@ impl GpuMatter {
         let grad = gpu.pipe(&upd_m, "gradient");
         let on_vel = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x[0], &vel, &valid, &vel2, &valid2, &wf]);
         let on_dvel = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[1], &dvel, &valid2, &vel2, &valid, &wf]);
-        solver.record(&mut ops, 0, settings.gpu.pcg_iterations);
+        let body_hooks = solver.record(&mut ops, 0, settings.gpu.pcg_iterations);
+        let body_solved_at = ops.len();
         phases.push(("pressure solve", ops.len()));
         ops.push(Op { pipe: grad, bind: on_vel, groups: gp(nf) });
         ops.push(zero_op(&mut gpu, &dvel, nf));
@@ -309,7 +316,8 @@ impl GpuMatter {
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc]);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         phases.push(("gather", ops.len()));
-        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, phi: &solver.x[0], parts: &parts, kind: &kind };
+        let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
+        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };
         let mut zero_b = zero_op;
         let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         tick_ops.push(bodies.zero);
@@ -332,7 +340,11 @@ impl GpuMatter {
             viscous,
             bodies,
             body_faces_at,
+            body_hooks,
+            body_solved_at,
             has_bodies: false,
+            shared_cells: false,
+            rho_ref,
             phases,
             cfl: m.cfl,
             flip_relax_s: m.flip_relax_s,
@@ -370,28 +382,40 @@ impl GpuMatter {
     }
 
     pub fn dispatches_per_substep(&self) -> usize {
-        self.substep_ops.len() + self.extras().map(|(_, ops)| ops.len()).sum::<usize>()
+        self.substep_ops.len() + self.extras().iter().map(|e| e.1.len()).sum::<usize>()
     }
 
-    /// The ops recorded apart that this box needs, each with where it goes in the substep, in order.
-    fn extras(&self) -> impl Iterator<Item = (usize, &[Op])> {
+    /// The ops recorded apart that this box needs, each with where it goes in the substep and its phase, in order.
+    fn extras(&self) -> Vec<(usize, &[Op], &'static str)> {
         let b = &self.bodies;
-        [
-            (self.viscous, self.viscous_at, &self.viscous_ops),
-            (self.has_bodies, self.body_faces_at, &b.faces),
-            (self.grains, self.friction_at, &self.friction_ops),
-            (self.has_bodies, self.substep_ops.len(), &b.end),
-        ]
-        .into_iter()
-        .filter(|e| e.0)
-        .map(|(_, at, ops)| (at, ops.as_slice()))
+        let mut out: Vec<(usize, &[Op], &'static str)> = Vec::new();
+        if self.viscous {
+            out.push((self.viscous_at, &self.viscous_ops, "viscosity"));
+        }
+        if self.has_bodies {
+            let k = usize::from(self.shared_cells);
+            out.push((self.body_faces_at, &b.faces, "bodies"));
+            if let Some(at) = self.body_hooks.start {
+                out.push((at, &b.on_x[k], "bodies"));
+            }
+            out.extend(self.body_hooks.apply.iter().map(|&at| (at, b.on_d[k].as_slice(), "bodies")));
+            out.push((self.body_solved_at, &b.solved, "bodies"));
+        }
+        if self.grains {
+            out.push((self.friction_at, &self.friction_ops, "friction"));
+        }
+        if self.has_bodies {
+            out.push((self.substep_ops.len(), &b.end, "bodies"));
+        }
+        out.sort_by_key(|e| e.0);
+        out
     }
 
-    /// One substep's dispatches into `pass`, the viscosity among them once there is a viscous liquid and the friction
-    /// once there are grains.
+    /// One substep's dispatches into `pass`, the viscosity among them once there is a viscous liquid, the friction
+    /// once there are grains and the bodies' once there are bodies.
     pub(crate) fn encode_substep(&self, pass: &mut wgpu::ComputePass<'_>) {
         let mut from = 0;
-        for (at, ops) in self.extras() {
+        for (at, ops, _) in self.extras() {
             self.gpu.encode(pass, &self.substep_ops[from..at]);
             self.gpu.encode(pass, ops);
             from = at;

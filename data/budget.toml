@@ -18,5 +18,5 @@ gather = 0.35
 friction = 2.6
 viscosity = 0.5
 view = 0.25
-bodies = 0.3             # ADR 0041: faces, force and push-out, only while a body exists; an estimate until a pour has one
+bodies = 0.3             # ADR 0041, 0042: faces, the coupling in the solve, force, push-out; 0.21 in the plank pour
 reserve = 0.9            # unallocated: heat, reactions draw on this first

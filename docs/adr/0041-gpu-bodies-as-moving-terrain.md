@@ -4,6 +4,9 @@ Status: accepted, 2026-10-07. Builds ADR 0036 section 1 and section 3 in a first
 step stays on the CPU, in rapier (`jp-bodies`, ADR 0017), and the matter's push reaches it a tick or more late.
 Robin: a solid drawn "falls as a physical object", and an "in place" checkbox keeps it as ground.
 
+Amended 2026-10-07 by ADR 0042: the coupling below (faces imposing the body's velocity, added mass, the reaction
+given back, the inelastic limit) is replaced by the body's velocity solved in the projection. The rest stands.
+
 ## Context
 
 The viewer's GPU path had ground and liquids, no objects. ADR 0036 planned bodies integrated on the GPU, with a
@@ -69,7 +72,7 @@ no guard trips.
   averaged 8.1 N under noise of plus or minus 100 N: lifting a cell opens a gap the liquid must rush into, and that
   suction, read a tick late, pulls the body back. Next: damp the seep's own motion term, or let the coupling see a
   resting contact.
-- **The splash.** Water squeezed out from under a landing plank leaves at up to ten times the plank's speed, as a
+- **The splash** (solved by ADR 0042: 3.7 m/s at most in the viewer). Water squeezed out from under a landing plank leaves at up to ten times the plank's speed, as a
   flat plate slamming water does (60 to 71 m/s in the viewer, 29 m/s in the test) for about 0.4 s. The substeps rise
   to keep it under the CFL, and frames go from 8 ms to 45 to 90 ms: a hitch, not a hang. The body's faces drive the
   projection as if the body could not be slowed, so this jet's energy is not paid for by the body; the energy band

@@ -4,7 +4,8 @@
 
 use super::look::{body_word, terrain_at, terrain_word};
 use super::Live;
-use crate::bodies::{BodyRow, FORCE_UNIT, FORCE_WORDS, MAX_BODIES};
+use crate::bodies::{BodyRow, Entry, BODY_ENTRIES, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -24,6 +25,9 @@ pub struct BodyStamp<'a> {
     pub com_m: [f32; 2],
     pub v_m_s: [f32; 2],
     pub spin_rad_s: f32,
+    /// Mass, kg, and moment of inertia about the centre of mass, kg m^2, one pixel deep as the matter is.
+    pub mass_kg: f32,
+    pub inertia_kg_m2: f32,
 }
 
 /// What one slot was stamped with last.
@@ -60,11 +64,19 @@ pub(super) struct Stamps {
     /// Over the look, rows from the bottom: a body's colour where one stands.
     colours: Vec<Option<[u8; 3]>>,
     ring: Vec<Copy>,
+    /// Each slot's entries in the pressure solve (couple.wgsl), first and count, and the entries in all.
+    spans: Vec<(u32, u32)>,
+    entries: u32,
+    /// The ids by slot, the latest tick whose push `body_forces` has handed over, and the last tick before the slots
+    /// last changed: the GPU's own record of pushes the CPU has not yet applied counts only after both.
+    ids: Vec<u32>,
+    applied: u64,
+    floor: u64,
 }
 
 impl Stamps {
     pub(super) fn new() -> Stamps {
-        Stamps { slots: Vec::new(), colours: Vec::new(), ring: Vec::new() }
+        Stamps { slots: Vec::new(), colours: Vec::new(), ring: Vec::new(), spans: Vec::new(), entries: 0, ids: Vec::new(), applied: 0, floor: 0 }
     }
 
     /// Forgets what was stamped, so the next `set_bodies` draws every body again: for a picture rebuilt from its
@@ -78,31 +90,48 @@ impl Stamps {
 
 impl Live {
     /// The bodies from now on, in slots in the order given, at most `MAX_BODIES`; none stops the bodies' kernels.
-    /// Only a body that moved, or changed slot, is stamped again.
+    /// Only a body that moved, or changed slot, is stamped again, and the cells beside the bodies found again.
     pub fn set_bodies(&mut self, bodies: &[BodyStamp]) {
         let bodies = &bodies[..bodies.len().min(MAX_BODIES)];
-        let rows: Vec<BodyRow> = bodies
-            .iter()
-            .map(|b| {
-                let (v, spin) = bounded(b.v_m_s, b.spin_rad_s, b.w.max(b.h) as f32 * self.matter.p.s);
-                BodyRow { com: b.com_m, v, spin, pad: [0.0; 3] }
-            })
-            .collect();
-        let m = &mut self.matter;
-        m.has_bodies = !bodies.is_empty();
-        if !rows.is_empty() {
-            m.gpu.queue.write_buffer(&m.bodies.table, 0, bytemuck::cast_slice(&rows));
+        self.matter.has_bodies = !bodies.is_empty();
+        let ids: Vec<u32> = bodies.iter().map(|b| b.id).collect();
+        if ids != self.stamps.ids {
+            (self.stamps.ids, self.stamps.floor) = (ids, self.frame);
         }
-        let st = &mut self.stamps;
+        let st = &self.stamps;
         let moved: Vec<bool> = (0..bodies.len().max(st.slots.len()))
             .map(|k| match (bodies.get(k), st.slots.get(k)) {
                 (Some(b), Some(s)) => s.id != b.id || s.pose != [b.origin_m[0], b.origin_m[1], b.cos, b.sin],
                 _ => true,
             })
             .collect();
-        if !moved.contains(&true) {
-            return;
+        if moved.contains(&true) {
+            self.stamp(bodies, &moved);
+            self.find_entries(bodies);
         }
+        let m = &self.matter;
+        let kappa = m.rho_ref * m.p.h * m.p.h * m.p.s;
+        let rows: Vec<BodyRow> = bodies
+            .iter()
+            .zip(&self.stamps.spans)
+            .map(|(b, &(first, count))| {
+                let rim = b.w.max(b.h) as f32 * m.p.s;
+                let (cv, cw) = bounded(b.v_m_s, b.spin_rad_s, rim);
+                let inv = |x: f32| if x.is_finite() && x > 0.0 { 1.0 / x } else { 0.0 };
+                let (im, ii) = (inv(b.mass_kg), inv(b.inertia_kg_m2));
+                BodyRow { com: b.com_m, v: cv, spin: cw, cw, cv, wm: kappa * im, wi: kappa * ii, im, ii, rim, first, count, pad: 0 }
+            })
+            .collect();
+        if !rows.is_empty() {
+            m.gpu.queue.write_buffer(&m.bodies.table, 0, bytemuck::cast_slice(&rows));
+        }
+    }
+
+    /// Stamps the bodies that `moved` into the terrain and the picture, after taking every moved slot's old pixels
+    /// out.
+    fn stamp(&mut self, bodies: &[BodyStamp], moved: &[bool]) {
+        let m = &mut self.matter;
+        let st = &mut self.stamps;
         let lk = &self.look;
         st.colours.resize(lk.w * lk.h, None);
         let g = &mut m.ground;
@@ -182,6 +211,64 @@ impl Live {
         }
     }
 
+    /// Each body's entries in the pressure solve (couple.wgsl): every open cell beside one of its cells, with j
+    /// summed over the faces between them. In slot order and by cell, so the GPU's sums run in a fixed order; an
+    /// entry on a cell an earlier body has goes in the second pass, on one two earlier bodies have it is left out.
+    fn find_entries(&mut self, bodies: &[BodyStamp]) {
+        let m = &mut self.matter;
+        let (g, (nx, ny), h) = (&m.ground, m.cells, m.p.h);
+        let (nx, ny) = (nx as usize, ny as usize);
+        let centre = |i: usize, j: usize| [m.p.ox + (i as f32 + 0.5) * h, m.p.oy + (j as f32 + 0.5) * h];
+        let mut entries: Vec<Entry> = Vec::new();
+        let mut taken: HashMap<u32, u32> = HashMap::new();
+        let st = &mut self.stamps;
+        st.spans.clear();
+        for (k, (b, slot)) in bodies.iter().zip(&st.slots).enumerate() {
+            let word = k as u32 + 2;
+            let cells: BTreeSet<(usize, usize)> = slot.pixels.iter().map(|&i| ((i % g.w) / 2, (i / g.w) / 2)).collect();
+            let mut open: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
+            for &(i, j) in cells.iter().filter(|&&(i, j)| i < nx && j < ny && g.cell_at(i, j) == word) {
+                for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                    let (oi, oj) = (i as i32 + dx, j as i32 + dy);
+                    if oi < 0 || oj < 0 || oi as usize >= nx || oj as usize >= ny || g.cell_at(oi as usize, oj as usize) != 0 {
+                        continue;
+                    }
+                    // n from the open cell into the body; r from the centre of mass to the face between.
+                    let (n, c) = ([-dx as f32, -dy as f32], centre(i, j));
+                    let r = [c[0] + 0.5 * h * dx as f32 - b.com_m[0], c[1] + 0.5 * h * dy as f32 - b.com_m[1]];
+                    let e = open.entry(oj as u32 * nx as u32 + oi as u32).or_default();
+                    (e[0], e[1], e[2]) = (e[0] + n[0], e[1] + n[1], e[2] + r[0] * n[1] - r[1] * n[0]);
+                }
+            }
+            let first = entries.len();
+            for (cell, j) in open.into_iter().take(BODY_ENTRIES) {
+                let pass = taken.entry(cell).or_insert(0);
+                if *pass >= 2 || entries.len() >= MAX_ENTRIES {
+                    continue;
+                }
+                entries.push(Entry { cell, turn: *pass, j, slot: k as u32, pad: [0; 2] });
+                *pass += 1;
+            }
+            st.spans.push((first as u32, (entries.len() - first) as u32));
+        }
+        st.entries = entries.len() as u32;
+        m.shared_cells = entries.iter().any(|e| e.turn == 1);
+        let q = &m.gpu.queue;
+        if !entries.is_empty() {
+            q.write_buffer(&m.bodies.entries, 0, bytemuck::cast_slice(&entries));
+        }
+        let shared = if m.shared_cells { st.entries.div_ceil(256) } else { 0 };
+        q.write_buffer(&m.gpu.indirect[m.bodies.couple_args], 0, bytemuck::cast_slice(&[bodies.len() as u32, 1, 1, 0]));
+        q.write_buffer(&m.gpu.indirect[m.bodies.shared_args], 0, bytemuck::cast_slice(&[shared, 1, 1, 0]));
+    }
+
+    /// Before a tick's substeps, with bodies: the frame, the pushes the CPU has applied, the bodies and entries.
+    pub(super) fn body_state(&self) {
+        let st = &self.stamps;
+        let words = [self.frame as u32, st.applied.max(st.floor) as u32, st.slots.len() as u32, st.entries];
+        self.matter.gpu.queue.write_buffer(&self.matter.bodies.state, 0, bytemuck::cast_slice(&words));
+    }
+
     /// The matter's push on each body for every tick whose copy has landed since the last call, oldest first; each
     /// tick is given once. Natively after `wait`, the tick just run; in the browser up to three ticks late, and a
     /// tick whose copy found the ring full is lost.
@@ -200,6 +287,7 @@ impl Live {
                     (id, [w[0] as f32 * k, w[1] as f32 * k, w[2] as f32 * k, w[3] as f32 * wet])
                 });
                 out.push((c.frame, forces.collect()));
+                self.stamps.applied = self.stamps.applied.max(c.frame);
             }
             c.buf.unmap();
             c.busy = false;

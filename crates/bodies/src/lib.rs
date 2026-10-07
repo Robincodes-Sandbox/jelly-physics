@@ -247,19 +247,25 @@ impl Bodies {
         self.forced.push(b.handle);
     }
 
-    /// Liquid carried along with a body, kg, from the GPU path's coupling (ADR 0041): it moves with the body, so it
-    /// adds to the mass and inertia every force acts on, but not to the weight. Zero takes it away.
-    pub fn set_added_mass(&mut self, id: u32, added_kg: f32) {
+    /// A change of velocity `dv` and of spin `dw` that should have reached the body `late_s` ago: the matter's push
+    /// as the GPU path solved it with the body (ADR 0042), read back after the rigid step went on without it. The
+    /// body is moved by what that change would have moved it since, so a late push lands where it would have.
+    pub fn kick(&mut self, id: u32, dv: [f32; 2], dw: f32, late_s: f32) {
         let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return };
         let Some(rb) = self.world.bodies.get_mut(b.handle) else { return };
-        let m = b.mass.mass_kg as f32;
-        let k = 1.0 + added_kg.max(0.0) / m;
-        if (rb.gravity_scale() - 1.0 / k).abs() <= 1e-3 * rb.gravity_scale() {
-            return;
+        let v = rb.linvel() + Vector::new(dv[0], dv[1]);
+        rb.set_linvel(v, true);
+        rb.set_angvel(rb.angvel() + dw, true);
+        if late_s > 0.0 {
+            // About the centre of mass: the frame's origin turns with the body around it.
+            let com = Vector::new(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
+            let (r0, t0) = (*rb.rotation(), rb.translation());
+            let r1 = Rotation::new(r0.angle() + dw * late_s);
+            let t1 = t0 + r0 * com - r1 * com + Vector::new(dv[0], dv[1]) * late_s;
+            rb.set_rotation(r1, true);
+            rb.set_translation(t1, true);
         }
-        let com = Vector::new(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
-        rb.set_additional_mass_properties(MassProperties::new(com, m * k, b.mass.inertia_kg_m2 as f32 * k), false);
-        rb.set_gravity_scale(1.0 / k, false);
+        self.forced.push(b.handle);
     }
 
     /// The anchored world pixels as fixed rectangles, one compound per material and chunk, rebuilt for a chunk when

@@ -33,7 +33,7 @@ impl Ground {
     }
 
     /// Ground where the fixed pixels make a cell, else a body's where two of the four pixels are bodies', else 0.
-    fn cell_at(&self, i: usize, j: usize) -> u32 {
+    pub(crate) fn cell_at(&self, i: usize, j: usize) -> u32 {
         if cell(&self.px, self.w, i, j) != 0 {
             return 1;
         }
