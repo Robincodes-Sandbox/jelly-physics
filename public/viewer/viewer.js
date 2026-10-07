@@ -6,7 +6,9 @@
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
 import { along, Stroke, drawOverlay } from './tools.js';
+import { openRadial } from './radial.js';
 import * as phone from './phone.js';
+import { STARTS, apply } from './starts.js';
 
 const SIZE = 0.015;
 const TICK_S = 1 / 60;
@@ -41,7 +43,7 @@ let material = 0;
 // The tool mode (tools.js), the material picked in each, the draw brush's shape, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
 let mode = 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
-const picked = { drop: 0, draw: 0 };
+const picked = { drop: 0, draw: 0, erase: 0 };
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
 const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
 
@@ -54,14 +56,19 @@ function materialName(h, id) {
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
 const GPU_LIQUIDS = ['water', 'brine', 'oil', 'sand', 'gravel', 'soil', 'snow'];
-function offered(h, id, gpuPath) {
+function offered(h, id, gpuPath, m = mode) {
   const liquid = GPU_LIQUIDS.includes(materialName(h, id)), solid = jp.jp_material_family(h, id) === 0;
   if (!gpuPath) return true;
-  return mode === 'draw' ? liquid || solid : liquid;
+  return m === 'draw' ? liquid || solid : liquid;
+}
+function materialId(h, name) {
+  for (let id = 1; id <= jp.jp_material_count(h); id++) if (materialName(h, id) === name) return id;
+  return 0;
 }
 function palette(h, gpuPath) {
   const box = $('palette');
   box.replaceChildren();
+  if (mode === 'erase') return;
   material = picked[mode];
   for (let id = 1; id <= jp.jp_material_count(h); id++) {
     if (!offered(h, id, gpuPath)) continue;
@@ -165,13 +172,21 @@ async function start(bytes) {
     pointer.cy = (e.clientY - r.top) * canvas.height / r.height;
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
+  // The wheel steps the brush through its sizes: up larger, down smaller.
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const s = $('brush');
+    s.selectedIndex = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex + (e.deltaY < 0 ? 1 : -1)));
+    dirty = true;
+  }, { passive: false });
   // In drop mode on the CPU path, pressed on a body the pointer is a hand, and with a solid it draws a body's
   // rectangle. In draw mode the stroke grows until the release, and then becomes its material.
   canvas.onpointerdown = (e) => {
+    if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
     canvas.setPointerCapture(e.pointerId);
-    pointer.down = true; pointer.erase = e.button === 2 || e.shiftKey || phone.erasing(); pointer.push = e.altKey; at(e);
+    pointer.down = true; pointer.erase = mode === 'erase' || e.shiftKey || phone.erasing(); pointer.push = e.altKey; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
-    if (view || mode === 'draw') return;
+    if (view || mode !== 'drop') return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
     const solid = jp.jp_material_family(h, material) === 0;
     pointer.rect = !pointer.erase && !pointer.grab && solid ? [pointer.x, pointer.y] : null;
@@ -203,22 +218,43 @@ async function start(bytes) {
   dirty = true;
   setMode(mode);
   $('save').disabled = !!view;
+  $('start').hidden = $('scene').value !== '3';
+  if ($('scene').value === '3' && !(bytes instanceof ArrayBuffer)) {
+    apply($('start').value, (n) => materialId(h, n),
+      (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
+      (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh));
+  }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   if (!view) draw();
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
 globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view };
 const HINT = {
-  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. right- or shift-drag: erase', gpu: 'drag: pour. right- or shift-drag: erase. alt-drag: push' },
-  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. right- or shift-drag: erase', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. right- or shift-drag: erase. alt-drag: push' },
+  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: pour. shift-drag: erase. right-click: mode and material. alt-drag: push' },
+  erase: { cpu: 'drag: erase. right-click: mode and material', gpu: 'drag: erase. right-click: mode and material. alt-drag: push' },
+  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. shift-drag: erase. right-click: mode and material', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. shift-drag: erase. right-click: mode and material. alt-drag: push' },
 };
+
+// The right button's menu at the pointer: a mode, then one of its materials.
+function radial(x, y, h) {
+  const gpuPath = !!pane?.view;
+  const items = (m) => {
+    const list = [];
+    for (let id = 1; m !== 'erase' && id <= jp.jp_material_count(h); id++) {
+      if (offered(h, id, gpuPath, m)) list.push([id, materialName(h, id), `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`]);
+    }
+    return list;
+  };
+  openRadial(x, y, [['drop', 'drop'], ['draw', 'draw'], ['erase', 'erase']], items, (m, id) => { picked[m] = id; setMode(m); }, [mode, material]);
+}
 
 // The mode's buttons, palette, shape row and hint.
 function setMode(m) {
   mode = m;
   $('m-drop').classList.toggle('on', m === 'drop');
   $('m-draw').classList.toggle('on', m === 'draw');
-  $('shapes').hidden = m !== 'draw';
+  $('m-erase').classList.toggle('on', m === 'erase');
+  $('shapes').hidden = m === 'drop';
   $('inplace-row').hidden = m !== 'draw' || !pane?.view;
   if (pane) palette(pane.h, !!pane.view);
   $('hint').textContent = HINT[m][pane?.view ? 'gpu' : 'cpu'];
@@ -232,14 +268,18 @@ function setShape(s) {
 }
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
+$('m-erase').onclick = () => setMode('erase');
 $('s-circle').onclick = () => setShape('circle');
 $('s-square').onclick = () => setShape('square');
+for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
 $('brush').onchange = () => { dirty = true; };
+for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 setShape('circle');
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input') || e.metaKey || e.ctrlKey) return;
   if (e.key === 'q') setMode('drop');
   if (e.key === 'w') setMode('draw');
+  if (e.key === 'x') setMode('erase');
   if (e.key === 'e') $('inplace').checked = !$('inplace').checked;
 });
 
@@ -249,13 +289,13 @@ function overlay() {
   dirty = false;
   const r = Number($('brush').value);
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'draw' ? shape : 'square');
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : shape);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
 function brush(erase) {
   const r = Number($('brush').value);
-  const s = mode === 'draw' ? shape : 'square';
+  const s = mode === 'drop' ? 'square' : shape;
   if (pointer.erase) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, erase);
   } else {
@@ -426,12 +466,14 @@ setInterval(async () => {
   if (build !== null && b !== build) {
     sessionStorage.setItem('jp-scene', $('scene').value);
     sessionStorage.setItem('jp-path', $('path').value);
+    sessionStorage.setItem('jp-start', $('start').value);
     location.reload();
   }
   build = b;
 }, 1000);
 const kept = sessionStorage.getItem('jp-scene');
 if (kept !== null) $('scene').value = kept;
+$('start').value = sessionStorage.getItem('jp-start') ?? 'empty';
 // ?gpu=0 forces the CPU path; otherwise WebGPU is asked for first.
 const keptPath = sessionStorage.getItem('jp-path');
 $('path').value = new URLSearchParams(location.search).get('gpu') === '0' ? 'cpu' : keptPath ?? 'webgpu';
@@ -456,6 +498,7 @@ $('load').onclick = () => $('file').click();
 $('file').onchange = (e) => { e.target.files[0]?.arrayBuffer().then(start); e.target.value = ''; };
 
 $('scene').onchange = () => start();
+$('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').value); start(); };
 $('restart').onclick = () => start();
 $('path').onchange = () => { gpuWhy = ''; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'resume' : 'pause'; };

@@ -89,7 +89,9 @@ export function drawOverlay(ctx, stroke, rgb, at, r, shape) {
   }
   if (at) {
     const inside = new Set();
-    for (const [x0, y0, x1, y1] of brushRows(at[0], at[1], r, shape)) for (let x = x0; x < x1; x++) inside.add(`${x},${y0}`);
+    for (const [x0, y0, x1, y1] of brushRows(at[0], at[1], r, shape)) {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) inside.add(`${x},${y}`);
+    }
     for (const key of inside) {
       const [x, y] = key.split(',').map(Number);
       const edge = !inside.has(`${x - 1},${y}`) || !inside.has(`${x + 1},${y}`) || !inside.has(`${x},${y - 1}`) || !inside.has(`${x},${y + 1}`);

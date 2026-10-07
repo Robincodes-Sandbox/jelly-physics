@@ -23,7 +23,7 @@ canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
 #stage{display:flex;gap:14px;align-items:flex-start}
 #tools{width:150px;flex:none;display:flex;flex-direction:column;gap:10px}
 #tools .modes{display:flex;gap:4px}
-#tools .modes button{flex:1}
+#tools .modes button{flex:1;padding:3px 0}
 #tools label{color:#8b8e96}
 #palette{display:flex;flex-direction:column;gap:4px}
 #palette button{text-align:left}
@@ -47,10 +47,18 @@ body.phone .pane canvas.over{left:0;top:0}
 #nav button,#nav select{padding:7px 10px}
 #menu{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));z-index:3;background:#1b1d21cc}
 #readout{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:1;padding:3px 6px;background:#121316cc;pointer-events:none}
+#radial{position:fixed;inset:0;z-index:20;background:#0b0c0e80}
+#radial .centre{position:absolute;width:0;height:0}
+#radial .centre::before{content:'';position:absolute;left:-3px;top:-3px;width:5px;height:5px;border:1px solid #c9cbd0}
+#radial button{position:absolute;left:0;top:0;white-space:nowrap;padding:3px 8px}
+#radial button.mode{padding:5px 12px}
+#radial button.on{border-color:#c9cbd0;color:#e6e7ea;background:#26292e}
+#radial i{display:inline-block;width:8px;height:8px;margin-right:6px}
 </style>
 <header>
   <h1>jelly physics v4</h1>
   <select id="scene"><option value="3">sandbox</option><option value="0">dam break</option><option value="1">sand pour</option><option value="2">strata</option><option value="4">topple</option></select>
+  <select id="start" title="what the sandbox starts with"></select>
   <select id="path" title="which solver runs the scene"><option value="webgpu">webgpu</option><option value="cpu">cpu</option></select>
   <button id="restart">restart</button>
   <button id="pause">pause</button>
@@ -64,9 +72,9 @@ body.phone .pane canvas.over{left:0;top:0}
 </header>
 <div id="stage">
 <aside id="tools">
-  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button></div>
+  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button></div>
   <div id="palette"></div>
-  <label>size <select id="brush"><option value="4">4 px</option><option value="8" selected>8 px</option><option value="16">16 px</option><option value="32">32 px</option><option value="64">64 px</option><option value="128">128 px</option></select></label>
+  <label title="or the wheel over the view">size <select id="brush"></select></label>
   <div class="modes" id="shapes"><button id="s-circle">circle</button><button id="s-square">square</button></div>
   <label id="inplace-row" title="E: a solid drawn stays where it is drawn, as ground, instead of falling as an object"><input type="checkbox" id="inplace"> in place</label>
   <div class="hint" id="hint"></div>
