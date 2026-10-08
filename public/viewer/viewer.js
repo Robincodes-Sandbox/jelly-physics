@@ -331,7 +331,7 @@ for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey) return;
-  if (hose.key(e)) dirty = true;
+  if (hose.key(e, mode === 'drop' && !!pane?.view)) { dirty = true; return; }
   if (e.key === 'q') setMode('drop');
   if (e.key === 'w') setMode('draw');
   if (e.key === 'x') setMode('erase');
@@ -457,10 +457,11 @@ const BEHIND_RATE = 0.8, BEHIND_S = 3;
 let behindFor = 0;
 // The guard (docs/learnings/gpu-hangs.md): a GPU stuck on one frame can freeze the whole machine, so the run pauses
 // and says why, before the next frame asks for more, on two frames in a row over STALL_S apart while the tab is in
-// view; a body past RUNAWAY_M_S (a fall of 45 m, far beyond any box); or matter past it for FAST_S, or at once past
+// view; a body past RUNAWAY_M_S (a fall of 45 m, far beyond any box); or matter past it and SPLASH times the hose's
+// top speed in quadrature (ADR 0051: a full jet splashes at up to 1.4 times its 28.8 m/s), for FAST_S, or at once past
 // BLOWUP_M_S, where the substeps reach their cap (cfl 4 cells x 64 substeps x 60 ticks at 1.5 cm, 230 m/s). Water
 // squeezed out from under a landing plank leaves at several times the plank's speed for a few ticks: a splash.
-const STALL_S = 0.5, RUNAWAY_M_S = 30, FAST_S = 0.5, BLOWUP_M_S = 200;
+const STALL_S = 0.5, RUNAWAY_M_S = 30, SPLASH = 1.5, FAST_S = 0.5, BLOWUP_M_S = 200;
 // Frames since the GPU run started (the first few include the build), slow frames in a row, seconds matter was fast.
 let guarded = '', hidden = false, gpuRun = 0, slow = 0, fastFor = 0;
 document.addEventListener('visibilitychange', () => { hidden = true; });
@@ -502,7 +503,7 @@ function gpuFrame(real, gap) {
   const vmax = Math.max(matter, body);
   gpuRun++;
   slow = gap > STALL_S && !hidden && gpuRun > 3 ? slow + 1 : 0;
-  fastFor = matter > RUNAWAY_M_S ? fastFor + real : 0;
+  fastFor = matter > Math.hypot(RUNAWAY_M_S, SPLASH * p.view.hose_speed(1e30, material, 1)) ? fastFor + real : 0;
   const stalled = slow >= 2;
   const runaway = !(body <= RUNAWAY_M_S) || !(matter <= BLOWUP_M_S) || fastFor > FAST_S;
   if (!paused && (stalled || runaway)) {

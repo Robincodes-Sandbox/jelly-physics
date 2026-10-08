@@ -38,6 +38,39 @@ pub fn cos(x: f32) -> f32 {
     sqrt((1.0 - sin(x) * sin(x)).max(0.0))
 }
 
+/// sin and cos of any angle, for directions that turn all the way round (the hose's aim, ADR 0051): `x` is brought
+/// into [-pi, pi), then reflected about +-pi/2 into the polynomials' range, cos taking the sign of the side it was on,
+/// and cos by its own even series (`cos` above loses digits near pi/2). `sin` and `cos` stay as they are, since
+/// material constants and the reference hashes use them.
+pub fn sin_cos(x: f32) -> (f32, f32) {
+    const PI: f32 = core::f32::consts::PI;
+    if !x.is_finite() {
+        return (0.0, 1.0);
+    }
+    let x = x - 2.0 * PI * floor_i32((x + PI) / (2.0 * PI)) as f32;
+    if x > 0.5 * PI {
+        (sin(PI - x), -even_cos(PI - x))
+    } else if x < -0.5 * PI {
+        (sin(-PI - x), -even_cos(-PI - x))
+    } else {
+        (sin(x), even_cos(x))
+    }
+}
+
+/// cos by its even series, |x| <= pi/2, in the same fixed order as `sin`.
+fn even_cos(x: f32) -> f32 {
+    let x2 = x * x;
+    let mut t = 1.0f32;
+    let mut sum = 1.0f32;
+    let mut k = 0.0f32;
+    for _ in 0..7 {
+        t = -t * x2 / ((k + 1.0) * (k + 2.0));
+        sum += t;
+        k += 2.0;
+    }
+    sum
+}
+
 pub fn tan(x: f32) -> f32 {
     sin(x) / cos(x)
 }
@@ -95,6 +128,16 @@ mod tests {
             assert!((sin(x) - x.sin()).abs() < 2e-6, "{i}");
             assert!((tan(x) - x.tan()).abs() / x.tan().max(1.0) < 1e-5, "{i}");
         }
+    }
+
+    #[test]
+    fn sin_cos_turns_all_the_way_round() {
+        for i in -720..=720 {
+            let x = i as f32 * DEG;
+            let (s, c) = sin_cos(x);
+            assert!((s - x.sin()).abs() < 1e-5 && (c - x.cos()).abs() < 1e-5, "{i}: {s} {c}");
+        }
+        assert_eq!(sin_cos(f32::NAN), (0.0, 1.0));
     }
 
     #[test]

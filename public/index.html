@@ -92,13 +92,13 @@ body.phone .pane canvas.over{left:0;top:0}
 </header>
 <div id="stage">
 <aside id="tools">
-  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects; on webgpu a hose, arrows aim and press it">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button><button id="m-heat" title="H: warm or cool what the brush covers (webgpu)">heat</button></div>
+  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects; on webgpu a hose, A D aim it and W S press it (W is draw again from any other tool)">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button><button id="m-heat" title="H: warm or cool what the brush covers (webgpu)">heat</button></div>
   <div id="palette"></div>
   <div class="nozzle">
     <label title="or the wheel over the view">size<br><select id="brush"></select></label>
-    <div id="gauge" title="the hose's pressure, up and down; the top is the fastest jet the solver carries through this nozzle" hidden>
+    <div id="gauge" title="the hose's pressure, W S or up and down, from 1 to max: the fastest jet the solver carries through this nozzle" hidden>
       <div class="bar"><i id="g-fill"></i></div>
-      <div class="ends"><span id="g-max"></span><span id="g-now"></span><span id="g-min"></span></div>
+      <div class="ends"><span id="g-max">max</span><span id="g-now"></span><span id="g-min">1</span></div>
     </div>
   </div>
   <div class="modes" id="shapes"><button id="s-circle">circle</button><button id="s-square">square</button></div>

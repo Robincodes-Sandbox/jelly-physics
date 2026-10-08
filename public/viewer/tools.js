@@ -101,12 +101,12 @@ export function drawOverlay(ctx, stroke, rgb, at, r, shape, marks = []) {
       d[k] = 230; d[k + 1] = 231; d[k + 2] = 234; d[k + 3] = 160;
     }
   }
-  // The hose's arrow (hose.js), world pixels.
-  for (const [x, y] of marks) {
+  // The hose's arrow and gauge (hose.js), world pixels; a third entry set draws the pixel dim.
+  for (const [x, y, dim] of marks) {
     const vx = x - stroke.x0, vy = y - stroke.y0;
     if (vx < 0 || vy < 0 || vx >= w || vy >= h) continue;
     const k = 4 * ((h - 1 - vy) * w + vx);
-    d[k] = 255; d[k + 1] = 214; d[k + 2] = 120; d[k + 3] = 230;
+    if (dim) { d[k] = 139; d[k + 1] = 142; d[k + 2] = 150; d[k + 3] = 150; } else { d[k] = 255; d[k + 1] = 214; d[k + 2] = 120; d[k + 3] = 230; }
   }
   ctx.putImageData(img, 0, 0);
 }
@@ -122,7 +122,7 @@ export function download(blob, name) {
 
 // Each mode's hint on each path.
 export const HINT = {
-  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: hose. left, right: aim. up, down: pressure. shift-drag: erase. right-click: mode and material. alt-drag: push' },
+  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: hose. A, D or left, right: aim. W, S or up, down: pressure 1 to max. shift-drag: erase. right-click: mode and material. alt-drag: push' },
   erase: { cpu: 'drag: erase. right-click: mode and material', gpu: 'drag: erase. right-click: mode and material. alt-drag: push' },
   heat: { cpu: 'heat runs on the webgpu path only', gpu: 'drag: warm or cool, between -50 C and 1200 C. T: temperature view. right-click: mode. alt-drag: push' },
   draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. shift-drag: erase. right-click: mode and material', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. shift-drag: erase. right-click: mode and material. alt-drag: push' },

@@ -77,7 +77,8 @@ impl Live {
     }
 
     /// The hose for one tick: the rows owed at `speed`, the part of a row left over carried to the next tick, each
-    /// `width` particles across the aim centred on `c`, the earliest row furthest along it, all moving along the aim.
+    /// `width` particles across the aim centred on `c`, the earliest row furthest along it, all moving along the aim,
+    /// placed so that after this tick's substeps they run from the nozzle out.
     fn jet(&mut self, c: (f32, f32), width: i32, speed: f32, aim: f32, dt_s: f32, material: u16) -> u32 {
         let s = self.matter.p.s;
         let mut new = std::mem::take(&mut self.placed);
@@ -85,14 +86,14 @@ impl Live {
             self.jet_owed = 0.0;
             return self.offer(new);
         };
-        let aim = if aim.is_finite() { aim } else { 0.0 };
-        let (sin, cos) = (jp_base::dmath::sin(aim), jp_base::dmath::cos(aim));
+        let (sin, cos) = jp_base::dmath::sin_cos(aim);
         let (along, across) = ((sin, -cos), (cos, sin));
         let rows_max = (POUR_MAX as i32 / width.max(1)).max(1) as f32;
         self.jet_owed = (self.jet_owed + speed / s * dt_s).min(rows_max);
         while self.jet_owed >= 1.0 {
             self.jet_owed -= 1.0;
-            let ahead = self.jet_owed * s;
+            // A tick of travel back: the substeps carry the rows that far, so the stream starts at the nozzle.
+            let ahead = self.jet_owed * s - speed * dt_s;
             for i in 0..width {
                 let side = (i - (width >> 1)) as f32 * s;
                 let x = [c.0 + side * across.0 + ahead * along.0, c.1 + side * across.1 + ahead * along.1];

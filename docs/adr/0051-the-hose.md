@@ -31,9 +31,14 @@ words and seeds, and the grain, viscous, freezable and hot flags raised.
 Both limits come from the solver, not from taste. `hose_speed` clamps whatever it is handed, non-finite included, so
 the browser cannot send a speed the substep rule has not been sized for.
 
-The gauge has 24 steps, even in the logarithm of the pressure. A step is a share of the range, so it holds as the
-nozzle and the pixel change. The default is step 6, about 490 Pa and 1.0 m/s of water, which is the old tap. The aim
-turns in 15 degree steps and goes all the way round. Both are kept in the viewer's prefs.
+The gauge has 24 steps, even in the logarithm of the pressure, shown 1 to 24 with "1" and "max" at its ends. A step
+is a share of the range, so it holds as the nozzle and the pixel change. The default is step 7, about 490 Pa and
+1.0 m/s of water, which is the old tap. The aim turns in 15 degree steps and goes all the way round, its sine and
+cosine by `dmath::sin_cos` (the older `dmath::cos` is sqrt(1 - sin^2), right only within 90 degrees, and turned an
+upward aim into a downward one). Both are kept in the viewer's prefs.
+
+**The stream starts at the nozzle.** A tick's rows are placed one tick of travel behind where they would sit, since
+the tick's substeps carry them that far: at 28.8 m/s the stream otherwise began 32 px out from the nozzle.
 
 **The tap stays the tap.** With zero pressure and zero aim, `Input` takes the old `pour_rows` path unchanged. That is
 the default, so `jp budget`, `jp live`, the examples and recordings made before the hose run as they did. A recording
@@ -42,8 +47,16 @@ logs aim and pressure as two more arguments, and old ones replay with zeros.
 **Viewer:**
 
 - `hose.js` holds the state, the keys, the gauge and the arrow.
+- Left and right turn it, up and down press it. While the hose is the tool, A, D, W and S do the same (W otherwise
+  picks draw).
+- The cursor carries the arrow, longer with the pressure, and a small gauge right of the nozzle outline.
 - The drop button reads "hose" on the webgpu path.
 - The CPU path keeps its plain pour; the gauge is hidden there.
+
+**The guard knows the hose.** The viewer pauses when matter stays past 30 m/s for half a second (ADR 0041's runaway
+guard). A full jet runs 30 to 36 m/s and splashes to 40, so every sustained blast paused the run, which looked like a
+hang. Matter's limit is now 30 m/s and `SPLASH` = 1.5 times the hose's top speed added in quadrature: 52.6 m/s at
+1.5 cm, about 8 substeps, far from the 64 at which the instant `BLOWUP_M_S` guard sits. Bodies keep 30 m/s.
 
 ## Measured
 
@@ -58,6 +71,14 @@ In headless Chromium: the gauge reads 45 Pa to 415 kPa at 1.5 cm with an 8 px no
 scrolling the page; prefs keep `{aim, step}`.
 
 A fast jet splashes up and out of the open top of the sandbox, which is how the box treats anything that leaves it.
+
+After the aim and placement fixes (`examples/hosetrace`, `tarpour`): straight up at 2 kPa leaves at +1.84 m/s, where it
+left at -2.16; at 57 kPa every particle is rising after 0.5 s; -60 and +60 degrees give mean x 87 and 321 about 204.
+At full pressure the stream's near end sits at the nozzle up or down (156.4 px both), where it began 32 px out.
+
+The full blast in Chromium on Metal, 8 s at three aims: never paused, matter at most 36 m/s, 4 to 5 substeps. Frames
+of 20 to 58 ms with the GPU at 83 % from another tab; headless the same blast is 2.6 ms a tick, flat at 22k particles
+for 12 s.
 
 ## CPU backport
 
