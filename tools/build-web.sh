@@ -3,6 +3,7 @@
 # public/viewer/gpu/, the GPU solver on WebGPU behind wasm-bindgen's glue, stable (ADR 0032); and public/viewer/mt/,
 # threaded, nightly with atomics and a shared memory, a rayon pool of web workers behind wasm-bindgen's glue. The
 # viewer asks for WebGPU first, then takes the threaded CPU build when the page is cross-origin isolated.
+# The current branch's notes from docs/branches.md go under the page (tools/branch-notes.py).
 # usage: tools/build-web.sh [--single]
 cd "$(dirname "$0")/.." || exit 1
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
@@ -28,3 +29,4 @@ if [ "$1" != "--single" ]; then
   wasm-bindgen --target web --no-typescript --out-dir public/viewer/mt "$mt" || exit 1
 fi
 echo "$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- crates data || echo '+dirty') $(date +%s)" > public/viewer/build.txt
+python3 tools/branch-notes.py "$(git branch --show-current)" public

@@ -1,0 +1,84 @@
+# Branches
+
+What each branch is and what to try in its viewer. `tools/branch-viewers.sh` puts a section at the bottom of that
+branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
+Keep each section short and current; update it in the same commit as the work.
+
+## reactions
+
+Current work: materials that change form and react: heat, ice, fire, smoke, steam, salt. Not merged to master yet.
+
+### State
+- Everything on master, plus: the heat tool and temperature view, ice and freezing, the hose (A D aim, W S pressure),
+  nozzle size and pressure remembered per material, a 64 px nozzle cap, a round eraser, the 0.75 cm pixel option,
+  saved settings and hotkeys, and `rec` for recording a problem.
+- Fire, smoke and steam (ADR 0052) run on a coarse grid of air over the matter. Hot oil gives off vapour that burns;
+  water boils to steam at 100 C.
+- Salt (ADR 0053) dissolves into water, and salty water sinks under fresh. Salty water is not tinted yet, so you can
+  only see the grains shrink.
+- Known wrong: tar stands too stiff (towers rather than slumping), sand doesn't press into tar, and the lava crust case
+  is still outside its band.
+
+### Try
+- **Fire:** start "oil on water", H for heat, warm, and hold it on the oil surface for 3 to 5 s. Expect it to keep
+  burning after you let go, with flame at the bottom and grey smoke above as the soot cools. Does it read as fire?
+- **Steam:** start "pool", warm held on the surface. Expect a clear column while the steam is hot, white fog at its
+  cooler edges, and the air back to normal within a few seconds of letting go.
+- **Salt:** start "pool", pour salt on top. Grains sink and shrink; a pixel lasts about 45 s in fresh water, longer
+  in a heap. A thick bed on the floor dissolves only from its top.
+- **Boil it dry:** start "puddle", pour a little salt in, then warm the spot for a while. When the water is gone, a
+  salt grain should be left behind.
+- **Ice:** start "pool", cool dragged along the surface. A crust forms and floats; warm melts it back.
+- **Lava into water:** pour lava into a pool. It should crust over, and steam where hot meets the surface. Tell me
+  what it actually does.
+- If anything looks wrong, press `rec`, repeat it, then say what's wrong. I pick recordings up from there.
+
+## master
+
+The last merged state: stiff liquids (ADR 0047), from 7 October. 30 commits behind reactions.
+
+### State
+- Water, sand, gravel, soil, oil, crude, honey and tar on the GPU, rigid bodies, lava with heat. No ice, fire, smoke,
+  steam, salt or hose.
+
+### Try
+- Nothing new here. Use it to check that reactions hasn't made something worse: the same pour on both (a deep water
+  pool, a sand heap, a honey pour) should look and run about the same.
+
+## viscosity-mg
+
+Parked: a multigrid solver for thick liquids (ADR 0048 stage B). Converges, but it shows the approach is wrong for tar.
+
+### State
+- Built from its own code, not committed builds. Branched before ice, fire and salt.
+- With this solver, tar towers on a rigid stem, and a load laid on it doesn't press in. That is the problem it
+  exposed; the fix is a different way of coupling viscosity and pressure, not more of this.
+
+### Try
+- Pour tar in a column, then the same on reactions: here it stands taller and stiffer. Pour honey to compare the two
+  on something less extreme.
+- Pour sand onto a tar slab: it should sink slowly, and here it doesn't.
+
+## hinterland
+
+Parked: layers of stage behind the main one (ADR 0050), in their very early stages.
+
+### State
+- The last commit (flats WIP) doesn't build: the harness misses the new `Look` fields. So the viewer here is the
+  one committed before it, the same as reactions at the hose. The stacked layers exist only in the `flatsbench`
+  example so far, with no control for them in the page.
+
+### Try
+- Nothing to see in the viewer yet. ADR 0050 is the thing to read: the proposal and the questions at its end.
+
+## gpu-solver
+
+Old pointer, at the same commit as master. Nothing to try; it can be deleted.
+
+## heat
+
+Old: the first heat on the GPU (ADR 0045), since merged into reactions. Nothing to try; it can be deleted.
+
+## matter-states
+
+Old: save files and the profiler (ADR 0031), long since merged. Nothing to try; it can be deleted.

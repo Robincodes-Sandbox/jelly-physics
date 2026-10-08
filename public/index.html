@@ -124,4 +124,6 @@ addEventListener('click', (e) => {
 });
 addEventListener('animationend', (e) => e.target.classList.remove('hit'));
 </script>
+<section id="branch-notes"></section>
+<script>fetch('viewer/notes.html',{cache:'no-store'}).then((r)=>r.ok?r.text():'').then((t)=>{document.getElementById('branch-notes').innerHTML=t}).catch(()=>{})</script>
 <script type="module" src="viewer/viewer.js"></script>
