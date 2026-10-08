@@ -1,95 +1,132 @@
-# 0050 Hinterland: depth behind the glass
+# 0050 Hinterland: layers of stage behind the front
 
 Status: proposed, 2026-10-08; not built. A feature branch `hinterland` when Robin calls it. GPU first (ADR 0035).
 
 ## Context
 
-Robin, 2026-10-08: everything in the sandbox lives between two sheets of glass. A wave is as wide as the box, so it
-leaves a hollow under itself that a wave in open water would fill from the sides; a pour of sand stacks as a wedge, a
-cutaway with nothing to roll down behind it, and a pour fills the box faster than a heap in a room would. He wants
-three to five layers one behind the other, in parallax: the front layer is the simulation as it is now, the layers
-behind take some of its matter and do a restricted, cheap version of its physics, so a wave reads as a 3D wave and a
-heap as a 3D mound, while most of the matter stays against the front and the view stays a cutaway. Not a 3D solve.
+Robin, 2026-10-08, two notes the same morning.
 
-The name: the hinterland is the country behind the front, which is what these layers are. The front stays the game;
-the hinterland is where its matter goes when there is room for it behind.
+First: everything in the sandbox lives between two sheets of glass. A wave is as wide as the box, so it leaves a
+hollow under itself that open water would fill from the sides; a pour of sand stacks as a wedge, a cutaway with
+nothing to roll down behind it. He wants three to five layers one behind the other, in parallax, with some of the
+front's matter going back, enough that a wave reads as a 3D wave and a heap as a mound, while most of the matter stays
+against the front and the view stays a cutaway. Not a 3D solve.
+
+Second, the direction it serves: a theatre, or an old puppet show. Three or more flats of scenery with things happening
+between them. Soil placed in quantity makes an island shown as three distinct layers; grass grows on all of them at
+about the same rate, trees come up on a couple; characters as stick puppets appear behind each flat. And three scales
+of view, each with its own layers: close up, a settled world at household size (soil on a farm, a small house, water
+that does not sweep land away); one out, more destructive (rubble on a house, a boat on the sea, waves to surf); one
+further, everything at once (a meteor into the ocean). At each scale the layers mean different things: close up the
+island is three layers; one out it is one or two with ocean behind; further out it is one, with ocean before and
+behind. Visuals for now, not a game. **First: the simulation running fast with three layers.**
+
+The name: the hinterland is the country behind the front, which is what these layers are.
+
+## What it costs today
+
+The last clean `jp budget` (BUDGET.md, 2026-10-07): the worst reference pour takes 6.7 ms of the 10 ms GPU lane in
+1828 of the 2200 dispatches a frame allows. Three sandboxes run side by side as three solvers would be about 20 ms and
+5500 dispatches: neither fits. Two facts decide the design:
+
+- **Dispatches are fixed per grid, work is per active tile.** `tiles.wgsl` lists the tiles holding matter each
+  substep; every kernel runs over that list. A grid three times the size costs the same dispatches, and GPU time only
+  where there is matter.
+- **The GPU path does not settle** (ADR 0019, "What it does not do yet"). A tile of soil at rest is as dear as one of
+  soil in flight. A theatre's flats are mostly scenery at rest; without settling they cost as much as a storm.
 
 ## Decision (proposed)
 
-**The front is unchanged.** Layer 0 is today's simulation, particles and grid and bodies, bit for bit. With the
-hinterland off, every hash and case is the same; that is a test.
+**The layers are bands of one grid.** The GPU world becomes K bands (K from 1 to 5, a compile-time ceiling; 3 to
+start) stacked in one grid with a terrain wall between them, each band the sandbox as it is now: matter, bodies,
+heat, the tools. One solver, one set of dispatches, one active-tile list covering them all. With K = 1 every case and
+hash is as today; that is a test. Band 0 is the front; the tools act on the band the cursor is set to (front by
+default), so placing soil on the back flat is a choice in the toolbar.
 
-**The hinterland is a depth-averaged world on a coarse (x, z) grid.** Behind the front, K - 1 layers (K from 1 to 5,
-a compile-time ceiling of 5) of columns, one per front column or per 2 px, each holding what is in it as heights, not
-particles: per material family a height h(x, k) and, for liquid, a depth-mean velocity. The layers are a distance dz
-apart in depth; the box's depth K dz is a length in metres in the settings, the one knob, and every exchange follows
-from it by the same laws the front uses, so the "share that goes back" is not a constant but a consequence.
+**Settled tiles sleep on the GPU** (ADR 0019 brought across). A tile whose matter has stayed under the rest speed
+for the settle time, and whose neighbours' faces carry no flux into it, leaves the active list and is held as
+terrain to the tiles around it, its particles frozen in place; it wakes when matter, a body, a tool or heat crosses
+into it, or a neighbour's pressure on its face changes past a threshold. Exactness as ADR 0019 asks: a parity test,
+a scene run with sleeping on and off giving the same settled state within the rest band. This is what makes the
+flats nearly free: an island of soil, grass on it, a tree, cost nothing until something lands on them.
 
-- **Liquid: shallow water (Saint-Venant) on the (x, z) grid.** Each column carries h and the discharges q_x and q_z
-  on its faces; momentum by -g h grad(eta), the free-surface height eta = bed + h, with friction from the liquid's
-  viscosity (the lubrication wall stress, 3 mu u / h, as the front's films use). A wave in the hinterland travels at
-  sqrt(g h) in both directions. Row 0 of that grid is the front: its eta is the front's surface per column (the top
-  liquid particle, depth-averaged over the front's slab), so a crest at the front drains back and a trough fills from
-  behind at the transverse wave's rate. That is the hollow filled.
-- **Grains: a slope-limited heightfield.** Each column a heap height per material; between neighbouring columns, in x
-  and in z, a flux only where the slope is past the material's angle of repose, proportional to the excess (the
-  BCRE thin-layer model of a surface avalanche), using the repose angle the front's Mohr-Coulomb yield already
-  measures. A grain arriving on the front heap where the layer behind is lower by more than dz tan(phi) rolls back;
-  where it is not, it stays. So a heap grows a mound behind it while it is steep, and stops feeding it once the
-  shoulders are at repose; the front keeps most of the pour because the hinterland only takes its slope's excess.
-- **Mass is exact.** Matter crosses between the front and row 1 in whole particles: an integer accumulator per
-  column counts the transverse flux in particle masses; at a whole one the top particle of that column leaves the
-  front (its mass into h, its heat with it) or one is emitted at the column's surface with the column's velocity.
-  Deterministic: no draws, an order fixed by column index. A conservation band covers the sum over all layers.
-- **What stays at the front.** Bodies, structures, solids drawn in place, gases and fire: the first version leaks
-  only liquids and grains. A body floating at the front sees the front only.
+**Matter crosses between bands by the same laws in depth** (the first note). The bands are a distance dz apart, a
+length in metres in the settings and the one knob. Between band k and band k + 1, column by column:
 
-**Drawing.** Back to front: each layer k offset by parallax k * s * camera, slightly smaller, darker and bluer with
-depth (the look decides how much). The camera is fixed slightly above the box by default; the mouse on desktop and
-the gyroscope on a phone (`phone.js`, DeviceOrientation) move it a few pixels. Liquid's surface is joined across the
-layers into one lit sheet: a triangle strip over (x, z) through eta(x, 0..K), normals from its slopes, shaded as the
-front's water is, so the top of the water recedes into the box. Grains are not joined: a hinterland column draws as
-pixels of its material up to its height, coloured by a hash of (x, y, k) so a mound has texture, one pixel a pixel.
+- **Grains** roll back where the front heap stands higher than the one behind by more than dz tan(phi), phi the
+  material's repose angle from its Mohr-Coulomb yield: a flux proportional to the excess (the BCRE thin-layer
+  avalanche), so a steep heap feeds a mound behind it and stops once the shoulders are at repose. The share that goes
+  back is a consequence of dz and phi, not a constant.
+- **Liquid** flows back where its surface stands higher than the band behind, and forward where it is lower, at the
+  transverse shallow-water rate (a discharge per column driven by g h d(eta)/dz, with its own momentum): a crest
+  drains back, a trough fills from behind. That is the hollow under a wave filled.
+- **Whole particles cross.** An integer accumulator per column counts the flux in particle masses; at a whole one the
+  top particle of that column moves to the same column of the next band, its velocity and heat with it. Mass exact,
+  deterministic, no draws, a fixed column order.
+- Bodies, structures, solids placed in place, gases and fire stay in their band for now.
 
-**Cost.** K - 1 rows of W columns: 4 x 816 columns at 1.5 cm, about 3,300 cells, a handful of dispatches at the
-tick's rate with its own CFL substeps (sqrt(g h) at a metre of water is 3 m/s, 1.5 cm cells, so dt under 5 ms). A
-guess of 0.1 ms simulated and 0.2 ms drawn, against the 0.3 ms reserve in `data/budget.toml`; measured by
-`jp budget` before anything is allocated, and taken from the reserve or a cheaper line in the same commit (ADR 0040).
+**Drawing.** Back to front: band k scaled a little smaller, offset by parallax k * s * camera, darker and bluer with
+depth. The camera sits slightly above; mouse on desktop and tilt on a phone move it a few pixels. Liquid's surface is
+joined across the bands into one lit sheet (a strip through each band's surface per column, normals from its
+slopes); grains stay pixels. The walls between bands are not drawn.
 
-**Hang safety.** Every loop over layers has the ceiling 5; the CFL substeps a fixed ceiling; heights and velocities
-clamped finite before they go to the GPU (`docs/learnings/gpu-hangs.md`).
+**Scales** (the second note) are later and stay open: at each zoom the bands are filled from one world description
+at that scale (the island three bands close up, one band with ocean round it far out). What carries between scales is
+a design question for when it is a game.
+
+**Scenery and puppets** are later stages with their own ADRs: growth as a mechanism with measured rates (grass grows
+millimetres a day, so a theatre runs a time scale, set out in the open), trees as structures (ADR 0036), puppets as
+jointed bodies (ADR 0017, 0029) that live in one band and can step between them.
+
+## Cost
+
+- Dispatches: unchanged with K, plus one exchange pass a tick and one draw pass per band.
+- GPU time: per active tile, so three bands with matter moving in all three is about three times one; scenery
+  asleep is nothing. The budget's worst case becomes a pour into one band while the other two rest, and must still
+  fit 10 ms; a pour into all three at once is allowed to drop the frame rate, said in the hint.
+- Memory: the grid's buffers K times; at 1.5 cm and the viewer's canvas, well within the device.
+- Measured by `jp budget` with a three-band variant of each reference pour before anything is allocated; the
+  exchange and the draw taken from the reserve or a cheaper line in the same commit (ADR 0040).
 
 ## Stages
 
-A. **The look first, no physics.** The hinterland rows mirror the front's column surfaces, low-passed and delayed
-   with depth, drawn with parallax and the joined water sheet. A filmstrip for Robin (dam break, a pour of sand, a
-   wave in the sandbox) decides the look and the layer count before anything is built on it.
-B. **Liquid.** The shallow-water rows and the exchange with the front. The hollow is measured: air cells under the
-   front's surface after a dam break, with the hinterland on and off.
-C. **Grains.** The slope-limited heap and the leak from the front heap.
-D. **The camera:** mouse and gyroscope parallax, the phone's slide-in menu getting a depth toggle.
-E. Later: heat in the hinterland (a column temperature, conducted with the front), bodies sinking into it, gases.
+A. **Three bands, fast.** The stacked grid, the tools choosing a band, parallax drawing, no exchange, no sleep.
+   Measured: ms and dispatches against one band. A filmstrip for Robin of the look (an island in three bands, a pour
+   in front of it) before anything is built on it.
+B. **Sleep on the GPU.** Settled tiles off the list, the wake rules, the parity test; `jp budget` with two bands of
+   rest scenery and a pour in front.
+C. **Crossing in depth.** Grains and liquid between bands; the hollow measured (air cells under the front's surface
+   after a dam break, crossing on and off); conservation over all bands exact.
+D. **The joined water sheet and the moving camera.**
+E. **Theatre**: growth, trees, puppets, scales, each its own ADR.
 
 ## Verification
 
-- K = 1: every case and hash unchanged, native and wasm.
-- Mass: the sum over front and hinterland exact in integer units through a dam break and a pour, per material.
-- Shallow water: a transverse slosh across the layers at the period 2 K dz / sqrt(g h) for the first mode, within
-  the grid's band; a crest at the front decaying at that rate; total energy never rising.
-- Grains: no hinterland slope steeper than the material's repose at rest; the share of a pour that goes back matches
-  the geometry (a heap's shoulders at repose behind a front heap of height H hold sum over k of (H - k dz tan(phi))
-  in each column, where positive), within the heap's band; the front heap rises at the rate left.
-- The look: filmstrips at each stage that changes it; Robin's call.
+- K = 1: every case and hash unchanged, native and wasm. K = 3 with nothing in bands 1 and 2: the front's series
+  unchanged.
+- Sleep: the parity test; a pour landing on sleeping soil wakes it and the heap's repose band holds.
+- Crossing: mass per material exact over all bands; no back slope past repose at rest; the share of a pour that goes
+  back matches dz, phi and the heap's height within its band; a transverse slosh at its shallow-water period.
+- Hang safety: loops over bands have the ceiling 5, the exchange is bounded per column per tick, everything handed
+  to the GPU finite (`docs/learnings/gpu-hangs.md`).
+
+## Alternatives
+
+- **Heightfield layers behind a full front** (this ADR's first draft): shallow water and a slope-limited heap on a
+  coarse (x, z) grid. Cheaper, but a band holds heights, not matter: no island with grass and a tree on it, no
+  puppet standing behind it. Kept as the fallback if three full bands cannot be made fast.
+- **Three solvers**: three times the dispatches; over the 2200.
+- **Coarser pixels in the back bands** (a band further back drawn smaller, so its pixel could stand for more): it
+  needs a grid per pixel size and so a solver per band, the dispatch problem again. Revisit with the scales.
 
 ## CPU backport
 
-The hinterland is arrays of columns, not particles, so it ports as plain loops: the shallow-water step, the avalanche
-flux and the exchange rule live as shared functions in `jp_world` called from both paths, the GPU's WGSL a
-transcription of them. The CPU reference stays deterministic (fixed column order, integer accumulators). A row in
-`docs/backport.md` when stage B lands.
+The CPU world already settles (ADR 0019), which is stage B's reference. Bands port as a world K times as tall with
+walls; the crossing as a shared function in `jp_world` over columns, called from both paths, the WGSL a
+transcription. A row in `docs/backport.md` per stage.
 
 ## Questions for Robin
 
-1. Three layers or five to start (the cost is small either way; the look decides).
-2. A fixed camera slightly above, or one that moves with the mouse and the phone's tilt.
-3. Whether objects should ever go back (a body that falls behind is out of reach of the tools).
+1. Three bands or five to start.
+2. A fixed camera slightly above, or one that moves with the mouse and a phone's tilt.
+3. The tools: a band chosen in the toolbar, or the band under the cursor's depth (a modifier key steps back).

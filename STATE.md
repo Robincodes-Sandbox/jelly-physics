@@ -16,8 +16,10 @@
     9.5, a rate the viscosity does not set: a plunge of 2.4 px in the first second (the law: 0.12 px/s), then a creep
     of 0.18 px/s where the law gives 0.04; the same in the slab's middle columns. Suspect sand overlapping tar in
     shared cells (overfill), not flow. Find that before shipping the multigrid.
-- **Hinterland** (ADR 0050, proposed): Robin's layers of depth behind the front, shallow water and a slope-limited
-  heap on a coarse (x, z) grid, mass exact across; stage A is a look-only filmstrip. Branch `hinterland` when called.
+- **Hinterland** (ADR 0050, proposed): Robin's layers of stage behind the front, toward a theatre (flats of
+  scenery, grass and trees on each, puppets between, three scales of view). Bands of one grid so the dispatches stay
+  fixed, settling brought to the GPU so scenery at rest is free, matter crossing in depth by repose and surface
+  height. Stage A: three bands, fast, look filmstrip. Robin's first priority for it: speed with three layers.
 - **Next:** the 1e5 sinking rate; the weight out on `viscosity-mg`; the symmetric-stress operator; then C oobleck,
   D salt, E fire.
 
