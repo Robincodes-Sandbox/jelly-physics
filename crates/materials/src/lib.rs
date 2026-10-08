@@ -191,6 +191,8 @@ pub struct HeatSettings {
     pub tool_min_c: f32,
     pub tool_max_c: f32,
     pub tool_k_s: f32,
+    /// Vapour held in a liquid rises through it at this speed (ADR 0057), carrying its latent heat up a cell at a time.
+    pub bubble_rise_m_s: f32,
 }
 
 /// The air over the matter (ADR 0052): a coarse grid carrying heat, smoke, steam, fuel vapour and oxygen.

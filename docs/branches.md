@@ -43,6 +43,8 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
 - **Demos** (ADR 0056), at https://pixel-game-4.projects.localhost/cases/ under `demo/`: lava in a pool and ice in
   a warm tub, each with its theory bands. Both are WRONG for now: no skin on the lava, no boiling under water,
   and no thermal buoyancy.
+- **Boiling** (ADR 0057): heat water under the surface with the heat tool, or drop lava in a pool. Liquid water
+  should never pass 100 C; heat held as vapour rises through it to the surface and leaves as steam there.
 - If anything looks wrong, press `rec`, repeat it, then say what's wrong. I pick recordings up from there.
 
 ## master

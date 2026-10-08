@@ -65,6 +65,7 @@ air_w_m2_k = 10.0             # natural convection in still air, 5 to 25 W/m2 K 
 tool_min_c = -50.0            # a freezer's coldest, well below where water freezes
 tool_max_c = 1200.0           # past basalt's melting point (about 1150 C)
 tool_k_s = 150.0              # at the brush's centre: a flame or a cold plate, a few seconds to melt or freeze a pixel
+bubble_rise_m_s = 0.25        # ADR 0057: large bubbles in water, 1.53 (g sigma / rho)^(1/4) (Harmathy 1960); oils within a factor of 1.5
 
 # ADR 0052: the air over the matter, a grid of 2 by 2 matter cells carrying heat, fuel vapour, oxygen, soot and steam.
 [air]

@@ -15,7 +15,9 @@
 - **Demos (ADR 0056, `data/cases/18-demo-lava.toml`):** Robin's 25 kg of lava in 1000 gallons, scaled by ratio into
   the box, every expectation a law with its working. Both cases WRONG: the lava loses 3.4 % of its heat by 60 s
   against 12 to 25 %, never crusts, and liquid water beside it reaches 193 C (cut c). Causes: no sub-cell skin
-  and no submerged boiling; the design is in the ADR. Both fixes go in `heat.wgsl`; the face law and submerged boiling need a word per cell in gather (the share of capacity that is a liquid with a boiling point, and its boiling point).
+  and no submerged boiling; the design is in the ADR. Boiling under water is done as general physics (ADR 0057, Robin: no rules keyed to what is beside a cell): a
+  boiling plateau on each liquid's curve and held vapour rising at bubble speed. The skin is next, from the two
+  materials' effusivities alone.
   `data/cases/18-demo-ice.toml`, 2 kg of ice in 40 L at 30 C: WRONG, the block slumps into a raft (ice is granular)
   and melts none of itself in 67 min-equivalent against 32 to 82 min, since water has no thermal buoyancy.
 - **Next:** ADR 0055 in its order (mixing and mixing-limited burn first), then the new look cases (flash, water, sand,

@@ -52,6 +52,8 @@ fn unit_kg() -> f32 { return mats[0].h_hi; }
 fn air_nx() -> u32 { return u32(bitcast<f32>(mats[0].lo_to)); }
 // Its soot's absorption, 1/m a unit of soot a kelvin (ADR 0054).
 fn soot_kappa() -> f32 { return bitcast<f32>(mats[0].hi_to); }
+// How fast vapour held in a liquid rises through it, m/s (ADR 0057).
+fn bubble_rise() -> f32 { return mats[0].ratio; }
 const AIR_NQ: u32 = 6u;
 // Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
 fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
@@ -62,7 +64,8 @@ fn air_temp(a: u32) -> f32 { return clamp(air_t() + f32(atomicLoad(&airq[a])) * 
 const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
 
-// The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier.
+// The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
+// the heat its liquids hold as vapour (ADR 0057).
 const CS: u32 = 8u;
 
 fn cell_of(x: vec2<f32>) -> u32 {
@@ -74,7 +77,15 @@ fn cell_of(x: vec2<f32>) -> u32 {
 fn material(k: u32) -> u32 { return clamp(parts[k].m & 0xffffu, 1u, arrayLength(&mats) - 1u); }
 
 // Temperature from 20 C at enthalpy h: the plateau holds it at the melting point.
-fn temp(m: Mat, h: f32) -> f32 { return m.tm + (h - clamp(h, m.h_lo, m.h_hi)) / m.c; }
+fn temp(m: Mat, h: f32) -> f32 { return boiled(m, m.tm + (h - clamp(h, m.h_lo, m.h_hi)) / m.c); }
+// Past the boiling point the heat goes into vapour first (ADR 0057): a second plateau, as wide as the latent heat of
+// vaporising, so a liquid holding any of itself as liquid is never hotter than its boiling point, wherever it is.
+fn boiled(m: Mat, t: f32) -> f32 {
+    if (m.lv <= 0.0 || t <= m.boil) { return t; }
+    return m.boil + max(t - m.boil - m.lv / m.c, 0.0);
+}
+// J/kg past the boiling point, on the plateau or beyond: the heat held as vapour.
+fn past_boil(m: Mat, h: f32) -> f32 { return max((m.tm + (h - clamp(h, m.h_lo, m.h_hi)) / m.c - m.boil) * m.c, 0.0); }
 
 // Conductivity at enthalpy h: across the plateau, the share frozen conducts as the solid does, the rest as the liquid
 // (the enthalpy method's mushy zone), so a freezing front is not held back by a cell that is still all liquid.
@@ -120,6 +131,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicAdd(&cells[c + 1u], i32(round(m.cap * t / heat_unit())));
     atomicAdd(&cells[c + 2u], i32(round(w * conductivity(m, state[k].h) / k_max())));
     atomicAdd(&cells[c + 3u], i32(round(w * m.eps)));
+    if (m.lv > 0.0) { atomicAdd(&cells[c + 7u], i32(round(m.cap / m.c * past_boil(m, state[k].h) / heat_unit()))); }
 }
 
 // Capacity J/K, temperature from 20 C, conductivity, emissivity of cell c; capacity zero where it holds nothing.
@@ -194,6 +206,12 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             share += (gc + gr + gg) * dt / a.x;
         }
     }
+    // Vapour held in the liquid rises (ADR 0057): a share u dt / h of each cell's vapour heat a tick goes to the cell
+    // above, where it condenses into cooler matter or joins what is held there; at the surface it leaves as vapour.
+    // Whole heat units, the same count on both sides, so the pair's transfers cancel exactly.
+    let up = min(bubble_rise() * dt / P.h, 1.0);
+    if (j + 1u < P.ny && cell(c + P.nx).x > 0.0) { dq -= round(f32(atomicLoad(&cells[CS * c + 7u])) * up) * heat_unit(); }
+    if (j > 0u) { dq += round(f32(atomicLoad(&cells[CS * (c - P.nx) + 7u])) * up) * heat_unit(); }
     dtemp[c] = dq / a.x;
     dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
     dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open);
@@ -213,15 +231,15 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
     let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
     var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t);
-    // At a surface past the boiling point (ADR 0052), the heat past it goes into vapour, whole mass units of it, into
-    // the air cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
+    // At a surface, the heat held as vapour (ADR 0052, 0057) leaves as vapour, whole mass units of it, into the air
+    // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
     let open = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);
-    let over = temp(m, h) - m.boil;
+    let over = past_boil(m, h);
     if (open != 0u && over > 0.0 && m.lv > 0.0) {
         let mass = m.cap / m.c;
         let whole = round(mass / unit_kg());
         let left = whole - f32(state[k].w);
-        let units = min(floor(over * m.c * mass / (m.lv * unit_kg())), max(left, 0.0));
+        let units = min(floor(over * mass / (m.lv * unit_kg())), max(left, 0.0));
         // The latent heat in whole heat units, into the tally, so the matter's heat plus it is kept; and the units
         // boiled by kind, fuel vapour in out[1], steam in out[2].
         let lat = round(units * unit_kg() * m.lv / heat_unit());

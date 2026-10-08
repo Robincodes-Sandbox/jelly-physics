@@ -165,7 +165,7 @@ impl Heat {
         // Then its soot's absorption, 1/m a unit a kelvin (ADR 0054).
         let side = sc.cell as f32 * 2.0 * settings.pixel_size_m;
         let kappa = settings.air.soot_kappa_m_k * sc.unit_kg / (side * side * settings.pixel_size_m * settings.air.soot_density_kg_m3);
-        header[..10].copy_from_slice(&[settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32, if sc.on { sc.cell as f32 } else { 0.0 }, sc.cap_j_k, sc.unit_kg, sc.nx as f32, kappa]);
+        header[..11].copy_from_slice(&[settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32, if sc.on { sc.cell as f32 } else { 0.0 }, sc.cap_j_k, sc.unit_kg, sc.nx as f32, kappa, settings.heat.bubble_rise_m_s]);
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;

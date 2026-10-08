@@ -33,7 +33,12 @@ impl Material {
     /// Temperature C at enthalpy `h_j_kg` from 20 C.
     pub fn temperature_at(&self, h_j_kg: f32) -> f32 {
         let p = &self.phase;
-        p.melt_c + (h_j_kg - h_j_kg.clamp(p.h_lo, p.h_hi)) / self.specific_heat_j_kg_k
+        let t = p.melt_c + (h_j_kg - h_j_kg.clamp(p.h_lo, p.h_hi)) / self.specific_heat_j_kg_k;
+        // Past the boiling point, a plateau as wide as the latent heat of vaporising (ADR 0057), as heat.wgsl's `temp`.
+        match self.boil_c {
+            Some(b) if self.vapour_latent_j_kg > 0.0 && t > b => b + (t - b - self.vapour_latent_j_kg / self.specific_heat_j_kg_k).max(0.0),
+            _ => t,
+        }
     }
 
     /// Enthalpy J/kg from 20 C at temperature `t_c`; at the melting point, the end of the plateau this form keeps.
