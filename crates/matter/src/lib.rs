@@ -39,6 +39,21 @@ pub struct StepStats {
     pub heat_to_air_j: f64,
     /// The air over the matter (ADR 0052); the GPU path's, read only when the particles are, zero otherwise.
     pub air: AirStats,
+    pub salt: SaltStats,
+}
+
+/// The salt after a tick (ADR 0053): in grains and dissolved, kg, and its exact count of units; the most a liquid
+/// particle holds, kg a kg of water; the densest solution, kg/m3; the dissolved salt's mean height, m; dissolved in the
+/// tick, kg. `units` is zero where nothing dissolves.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SaltStats {
+    pub grains_kg: f64,
+    pub dissolved_kg: f64,
+    pub units: u64,
+    pub max_kg_kg: f64,
+    pub densest_kg_m3: f64,
+    pub salt_y_m: f64,
+    pub tick_kg: f64,
 }
 
 /// The air after a tick, and what crossed in or out of it during the tick (ADR 0052).

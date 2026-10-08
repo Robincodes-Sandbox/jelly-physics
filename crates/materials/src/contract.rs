@@ -24,7 +24,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
             &["viscosity_pa_s", "deep_rgb"],
             &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen", "boil_c", "vapour_latent_j_kg", "vapour"],
         ),
-        Family::Granular => (&["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"], &["melted"]),
+        Family::Granular => (&["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"], &["melted", "soluble_in", "solubility_kg_kg", "diffusivity_m2_s", "grain_m", "crystal_density_kg_m3", "solution_density_kg_m3"]),
         Family::Solid => (&["friction_angle_deg", "restitution"], &["melted"]),
     }
 }
@@ -49,6 +49,18 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         }
         if m.boil_c.is_some() != (m.vapour.is_some() && m.vapour_latent_j_kg > 0.0) {
             return fail("boil_c, vapour and a positive vapour_latent_j_kg come together".into());
+        }
+        // Dissolving (ADR 0053): all its keys or none, positive, into a liquid in the table.
+        let solute = [m.solubility_kg_kg, m.diffusivity_m2_s, m.grain_m, m.crystal_density_kg_m3, m.solution_density_kg_m3];
+        if let Some(into) = &m.soluble_in {
+            if !solute.iter().all(|v| *v > 0.0 && v.is_finite()) {
+                return fail("soluble_in needs a positive solubility_kg_kg, diffusivity_m2_s, grain_m, crystal_density_kg_m3 and solution_density_kg_m3".into());
+            }
+            if !materials.iter().any(|o| &o.name == into && o.family == Family::Liquid) {
+                return fail(format!("soluble_in names {into}, which is not a liquid in the table"));
+            }
+        } else if solute.iter().any(|v| *v != 0.0) {
+            return fail("the dissolving keys need soluble_in".into());
         }
         for key in named.into_iter().flat_map(|r| r.keys()) {
             if !COMMON.contains(&key.as_str()) && !must.contains(&key.as_str()) && !may.contains(&key.as_str()) {

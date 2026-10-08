@@ -17,7 +17,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // the highest index is.
 @group(0) @binding(8) var<storage, read_write> tag: array<atomic<u32>>;
 // The particles' enthalpy and heat.wgsl's materials, 16 words a row (`Mat`): for the temperature view.
-struct State { h: f32, w: u32 }
+struct State { h: f32, w: u32, s: u32, q: i32 }
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> heat: array<f32>;
 
@@ -195,7 +195,7 @@ fn thermal(@builtin(global_invocation_id) id: vec3<u32>) {
     if (c >= npix() || ctl.mode != 1u || terrain(c) != 0u) { return; }
     let k = drawn(c);
     if (k == 0u || k > P.np) { return; }
-    let m = 16u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 16u - 1u);
+    let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
     // heat.wgsl's `temp`: c, then the melting point and the plateau's ends.
     let h = state[k - 1u].h;
     let t = heat[m + 5u] + (h - clamp(h, heat[m + 6u], heat[m + 7u])) / heat[m + 1u];

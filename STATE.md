@@ -1,6 +1,21 @@
 # State
 
-## Latest (2026-10-08, evening): fire, smoke and steam (ADR 0052), on branch `reactions`
+## Latest (2026-10-08, night): salt (ADR 0053), on branch `reactions`
+
+- **Salt** (`data/materials.toml` row 16, `heat.wgsl`'s `dissolve`, `crates/gpu/src/salt.rs`): a granular solute
+  that dissolves into water at the shrinking-grain rate (a pixel lasts 45 s in fresh water) up to 0.36 kg/kg,
+  counted in whole units (pixel / 2^24) on the particle state's new `s` word, so salt is kept to the unit. Water
+  carrying salt is denser (998 + 750 x), so brine pools at the bottom; a carrier boiled dry leaves a salt grain.
+  No diffusion between pixels (40 h a pixel): only flow mixes it.
+- **Cases** (`data/cases/16-salt.toml`, `jp cases salt/ --gpu`): `salt/layer-under-water` (rate 2.653e-3 kg in the
+  first second against 2.656e-3, units exact, brine stays at the floor) and `salt/grain-used-up` (gone at 55.9 s,
+  band 45.1 to 57.3) PASS. heat/, air/, phase/ unchanged.
+- Gaps in ADR 0053: no freezing or boiling shift, the `brine` row is still separate, no brine tint, not in the
+  viewer (the web build waits on ROBIN-TODO 14 like the fire).
+- **Next:** oobleck (stage C: shear thickening, `flow_index`, `consistency_pa_sn`). Then a boil-dry salt case, plume
+  rise, the air's own energy closure, wood burning.
+
+## Earlier (2026-10-08, evening): fire, smoke and steam (ADR 0052)
 
 - **The air grid** (`crates/gpu/src/air.rs`, `shaders/air.wgsl`, `shaders/airview.wgsl`): stable fluids on 4 px cells
   over the matter, run in the heat pass. Integer heat, fuel vapour, O2 deficit, soot and steam carried donor-cell.
@@ -19,7 +34,7 @@
 - **Live 6e1ba99:** the nozzle stops at 64 px, and the GPU eraser carries the brush's rows (up to 1024 a tick), so a
   round erase is round. `gpu_ground` checks it.
 - `heat/lava-crust/gpu` is WRONG (surface 30.2 C at settle, band 4.7 to 7.0) on master too, so not from the air.
-- **Next:** salt (stage D, a carried concentration like heat), then oobleck (stage C). Wood burning
+- **Next** (then): salt, then oobleck (stage C). Wood burning
   after that (ADR 0048's reaction row). Parked: Hinterland (`hinterland`), tar, the scale legend.
 
 ## Latest (2026-10-08, later): stiff liquids measured, pixel density, Hinterland proposed

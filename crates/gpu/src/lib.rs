@@ -16,6 +16,8 @@ mod kernels;
 mod taken;
 mod live;
 mod probe;
+mod salt;
+pub use salt::SaltReading;
 mod profile;
 mod solve;
 
@@ -175,6 +177,7 @@ impl GpuMatter {
         }
         self.gpu.queue.write_buffer(&self.parts, 0, bytemuck::cast_slice(&parts));
         self.heat.upload(&self.gpu.queue, &heat::states_of(world));
+        self.heat.on |= parts.iter().any(|q| self.heat.spawns_hot(q.m));
         self.p.np = parts.len() as u32;
         self.grains = parts.iter().any(|q| self.taken.is_grain(q.m));
         self.freezable = parts.iter().any(|q| self.taken.freezes(q.m));
@@ -340,7 +343,8 @@ impl GpuMatter {
         let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         tick_ops.push(bodies.zero);
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
-        let heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
+        let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
+        heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
 
         Ok(GpuMatter {
             levels: solver.levels(),

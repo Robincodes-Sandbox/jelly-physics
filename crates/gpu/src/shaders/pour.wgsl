@@ -5,10 +5,11 @@
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 // Beside each particle, and the materials' heat as heat.wgsl reads them (ADR 0045): a poured particle takes its
 // material's spawn enthalpy.
-struct State { h: f32, w: u32 }
+struct State { h: f32, w: u32, s: u32, q: i32 }
 struct Mat {
     cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
     lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
+    _d: vec4<f32>, _e: vec4<f32>,
 }
 // np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
 // the holes they leave below the new count and the particles above it that fill them.
@@ -39,7 +40,7 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
         parts[i] = p;
-        state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u);
+        state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u, 0u, 0);
     }
 }
 

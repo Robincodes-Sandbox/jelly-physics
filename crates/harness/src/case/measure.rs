@@ -105,6 +105,9 @@ pub struct Tracker {
     pub boiled_kg: [f64; 2],
     pub clamped_j: f64,
     pub tool_j: f64,
+    /// Salt (ADR 0053): dissolved since the start by the tally, kg; its units at the first tick.
+    pub given_kg: f64,
+    salt_first: Option<u64>,
 }
 
 impl Tracker {
@@ -132,6 +135,11 @@ impl Tracker {
         self.boiled_kg[1] += a.boiled_kg[1];
         self.clamped_j += a.clamped_j;
         self.tool_j += a.tool_j;
+        let salt = &sim.last.matter.salt;
+        self.given_kg += salt.tick_kg;
+        if salt.units > 0 {
+            self.salt_first.get_or_insert(salt.units);
+        }
     }
 
     /// After every sample is taken: positions remembered for `window` samples back, change counts cleared.
@@ -168,7 +176,9 @@ pub fn unit(measure: &str) -> &'static str {
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
         "air_heat_j" => "J",
         "air_speed_max" => "m/s",
-        "air_non_finite" | "o2_per_fuel" | "soot_per_fuel" | "water_per_fuel" => "",
+        "air_non_finite" | "o2_per_fuel" | "soot_per_fuel" | "water_per_fuel" | "salt_max_kg_kg" | "salt_units_change" => "",
+        "brine_densest_kg_m3" => "kg/m3",
+        "salt_height_px" => "px",
         m if m.starts_with("air_") || m.starts_with("boiled_") || m.ends_with("_kg") => "kg",
         _ => "px",
     }
@@ -181,6 +191,7 @@ pub const NAMES: &[&str] = &[
     "heat_j", "heat_out_j", "heat_kept", "heat_balance_j", "temp_max_c", "temp_min_c", "temp_mean_c", "air_heat_j", "air_hottest_c",
     "air_speed_max", "air_non_finite", "air_fuel_kg", "air_o2_used_kg", "air_soot_kg", "air_steam_kg", "boiled_fuel_kg",
     "boiled_steam_kg", "burned_kg", "steam_balance_kg", "fuel_balance_kg", "o2_per_fuel", "soot_per_fuel", "water_per_fuel",
+    "salt_grains_kg", "salt_dissolved_kg", "salt_given_kg", "salt_units_change", "salt_max_kg_kg", "brine_densest_kg_m3", "salt_height_px",
 ];
 
 /// One measure now. `window` is the number of samples in a second, for drift.
@@ -340,6 +351,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             }
         }
         name if name.starts_with("air_") || name.ends_with("_per_fuel") || name.ends_with("_balance_kg") || name.starts_with("boiled_") || name == "burned_kg" => air(name, sim, tr),
+        name if name.starts_with("salt_") || name.starts_with("brine_") => salt(name, sim, tr),
         _ => return Err(format!("no measure {name}; known: {}", NAMES.join(", "))),
     })
 }
@@ -368,6 +380,26 @@ fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
         "o2_per_fuel" => per(has(1)),
         "soot_per_fuel" => per(has(2)),
         "water_per_fuel" => per(has(3) - tr.boiled_kg[1]),
+        _ => f64::NAN,
+    }
+}
+
+/// Dissolving's measures (ADR 0053): the salt in grains and dissolved now, kg; dissolved since the start by the tally;
+/// the change in its exact count of units since the first tick, zero when it is kept; the most a liquid particle holds,
+/// kg a kg of water; the densest solution; the dissolved salt's mean height. NaN before any salt.
+fn salt(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
+    let s = &sim.last.matter.salt;
+    if s.units == 0 {
+        return f64::NAN;
+    }
+    match name {
+        "salt_grains_kg" => s.grains_kg,
+        "salt_dissolved_kg" => s.dissolved_kg,
+        "salt_given_kg" => tr.given_kg,
+        "salt_units_change" => s.units as f64 - tr.salt_first.map_or(s.units as f64, |u| u as f64),
+        "salt_max_kg_kg" => s.max_kg_kg,
+        "brine_densest_kg_m3" => s.densest_kg_m3,
+        "salt_height_px" => s.salt_y_m / f64::from(sim.settings.pixel_size_m) - f64::from(WALL),
         _ => f64::NAN,
     }
 }

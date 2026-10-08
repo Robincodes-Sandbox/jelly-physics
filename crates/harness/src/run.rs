@@ -164,8 +164,13 @@ pub fn gpu_step(
     };
     let st = g.step(dt)?;
     let mut air = jp_matter::AirStats::default();
+    let mut salt = jp_matter::SaltStats::default();
     if read_back {
         g.read_particles(&mut world.particles)?;
+        if let Some(r) = g.salt()? {
+            let jp_gpu::SaltReading { grains_kg, dissolved_kg, units, max_kg_kg, densest_kg_m3, salt_y_m, tick_kg } = r;
+            salt = jp_matter::SaltStats { grains_kg, dissolved_kg, units, max_kg_kg, densest_kg_m3, salt_y_m, tick_kg };
+        }
         g.drop_gone(world)?;
         if g.air_on() {
             let r = g.air()?;
@@ -190,6 +195,7 @@ pub fn gpu_step(
         grid_cells: g.cells.0 * g.cells.1,
         heat_to_air_j: g.heat_to_air_j(),
         air,
+        salt,
         ..Default::default()
     })
 }

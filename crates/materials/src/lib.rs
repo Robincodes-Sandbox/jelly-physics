@@ -92,6 +92,21 @@ pub struct Material {
     pub vapour_latent_j_kg: f32,
     #[serde(default)]
     pub vapour: Option<Vapour>,
+    /// Dissolving (ADR 0053): a grain that goes into the liquid `soluble_in` up to `solubility_kg_kg` a kg of it, at the
+    /// rate diffusion from grains `grain_m` across of `crystal_density_kg_m3` gives (`diffusivity_m2_s`); the
+    /// solution's density rises by `solution_density_kg_m3` times the dissolved mass fraction.
+    #[serde(default)]
+    pub soluble_in: Option<String>,
+    #[serde(default)]
+    pub solubility_kg_kg: f32,
+    #[serde(default)]
+    pub diffusivity_m2_s: f32,
+    #[serde(default)]
+    pub grain_m: f32,
+    #[serde(default)]
+    pub crystal_density_kg_m3: f32,
+    #[serde(default)]
+    pub solution_density_kg_m3: f32,
     pub source: String,
 }
 

@@ -10,19 +10,26 @@ use jp_world::World;
 
 use crate::taken::Taken;
 
-/// A particle's state (ADR 0043): enthalpy J/kg from 20 C, and a word, for now the mass units it has boiled away
-/// (ADR 0052).
+/// A particle's state (ADR 0043): enthalpy J/kg from 20 C; the mass units it has boiled away (ADR 0052) or, for a
+/// grain that dissolves, the salt units it has given up (ADR 0053); the salt units dissolved in it; and heat units
+/// handed to it by a grain used up beside it, taken in at its next hand-back.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
 pub(crate) struct State {
     pub h: f32,
     pub w: u32,
+    pub s: u32,
+    pub q: i32,
 }
 
 pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
 
 /// The words in a row of `mats`, as heat.wgsl's `Mat`.
-pub(crate) const ROW: usize = 16;
+pub(crate) const ROW: usize = 24;
+/// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it.
+const CELL_WORDS: u32 = 8;
+/// The heaviest pixel of a solute or its solvent in salt units (ADR 0053): 2^24, so every count is exact in an f32.
+const SALT_UNITS: f32 = (1u32 << 24) as f32;
 
 /// The most particles a cell's fixed-point sums leave room for; a liquid packs at most about ten.
 const CELL_PARTICLES: f32 = 32.0;
@@ -53,6 +60,12 @@ pub(crate) struct Heat {
     pub to_air_j: f64,
     /// Vapour boiled off the matter in the last tick, kg: fuel, steam.
     pub boiled_kg: [f64; 2],
+    /// Salt dissolved in the last tick, kg (ADR 0053).
+    pub dissolved_kg: f64,
+    /// kg a salt unit; per material id, a pixel's salt units, and whether it dissolves.
+    pub salt_unit_kg: f32,
+    pub units: Vec<u32>,
+    pub solute: Vec<bool>,
     /// The air over the matter, fed by the pass (ADR 0052).
     pub air: Air,
     /// Whether the tool's block last written was in use: it is zeroed once after, for the air.
@@ -61,7 +74,7 @@ pub(crate) struct Heat {
 
 /// The particles' states from the world's enthalpy.
 pub(crate) fn states_of(world: &World) -> Vec<State> {
-    world.particles.enthalpy_j_kg.iter().map(|&h| State { h, w: 0 }).collect()
+    world.particles.enthalpy_j_kg.iter().map(|&h| State { h, ..State::default() }).collect()
 }
 
 /// The state array for `capacity` particles, starting from `states`: built before the passes that read it.
@@ -98,6 +111,14 @@ impl Heat {
         let heat_unit = cap_unit * span;
         let mut mats = vec![[0.0f32; ROW]; table.len() + 1];
         let mut h0 = vec![0.0; table.len() + 1];
+        // Dissolving (ADR 0053): each solute's solvent, and so each solvent's solute; the salt unit from the heaviest pixel.
+        let solvent = |m: &jp_materials::Material| m.soluble_in.as_deref().and_then(|n| table.id(n)).and_then(|t| taken.of(t.0)).map(|(id, _)| id as u16);
+        let solute_of = |id: u16| rows.iter().position(|r| solvent(r) == Some(id)).map(|k| (k as u16 + 1, rows[k]));
+        let pixel_kg = |m: &jp_materials::Material| m.density_kg_m3 * s * s * s;
+        let salt_rows = rows.iter().enumerate().filter(|(k, r)| solvent(r).is_some() || solute_of(*k as u16 + 1).is_some());
+        let salt_unit_kg = salt_rows.map(|(_, r)| pixel_kg(r)).fold(0.0, f32::max) / SALT_UNITS;
+        let mut units = vec![0u32; table.len() + 1];
+        let mut solute = vec![false; table.len() + 1];
         for (k, m) in rows.iter().enumerate() {
             let p = &m.phase;
             // A change of form only into a material the solver takes: the target's id and density excess.
@@ -112,7 +133,27 @@ impl Heat {
                 None => 0.0,
             };
             let boil = m.boil_c.map_or(f32::MAX, |b| b - AMBIENT_C);
-            mats[k + 1] = [cap(m), m.specific_heat_j_kg_k, m.conductivity_w_m_k, m.emissivity, h, p.melt_c - AMBIENT_C, p.h_lo, p.h_hi, ids[0], ids[1], p.ratio, lo_d, hi_d, boil, m.vapour_latent_j_kg, vapour];
+            // Dissolving: the pixel's salt units; a solute's solvent, saturation kg/kg and rate a second a kg/kg short of
+            // it, 12 D rho / (rho_crystal d^2) (shrinking grains, ADR 0053); a solvent's solute, its saturation, the
+            // density excess a unit of dissolved mass fraction adds, and its own excess.
+            let id = k as u16 + 1;
+            let base = taken.of(id).map_or(0.0, |(_, d)| d);
+            let mut salt = [0.0f32; 8];
+            if let Some(into) = solvent(m) {
+                let rho = table.get(MaterialId(into)).map_or(0.0, |w| w.density_kg_m3);
+                let rate = 12.0 * m.diffusivity_m2_s * rho / (m.crystal_density_kg_m3 * m.grain_m * m.grain_m);
+                salt = [0.0, f32::from_bits(u32::from(into)), 0.0, m.solubility_kg_kg, rate, 0.0, base, 0.0];
+                solute[k + 1] = true;
+            } else if let Some((sid, sm)) = solute_of(id) {
+                salt = [0.0, 0.0, f32::from_bits(u32::from(sid)), sm.solubility_kg_kg, 0.0, sm.solution_density_kg_m3 / taken.rho_ref, base, 0.0];
+            }
+            if salt_unit_kg > 0.0 && (salt[1].to_bits() != 0 || salt[2].to_bits() != 0) {
+                units[k + 1] = (pixel_kg(m) / salt_unit_kg).round() as u32;
+                salt[0] = f32::from_bits(units[k + 1]);
+            }
+            let row = [cap(m), m.specific_heat_j_kg_k, m.conductivity_w_m_k, m.emissivity, h, p.melt_c - AMBIENT_C, p.h_lo, p.h_hi, ids[0], ids[1], p.ratio, lo_d, hi_d, boil, m.vapour_latent_j_kg, vapour];
+            mats[k + 1][..16].copy_from_slice(&row);
+            mats[k + 1][16..].copy_from_slice(&salt);
             h0[k + 1] = h;
         }
         let tool = gpu.storage("heat tool", 16);
@@ -125,9 +166,9 @@ impl Heat {
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
-        let cells = gpu.storage("heat cells", 16 * u64::from(nc));
+        let cells = gpu.storage("heat cells", 4 * u64::from(CELL_WORDS * nc));
         let dtemp = gpu.storage("heat change", 12 * u64::from(nc));
-        let out = gpu.storage("heat to air", 16);
+        let out = gpu.storage("heat to air", 32);
         let m = gpu.module("heat", include_str!("shaders/heat.wgsl"), 9);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
         let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q]);
@@ -135,19 +176,20 @@ impl Heat {
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let zero = gpu.pipe(&zero_m, "zero");
         let mut ops = vec![
-            Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: 4 * nc, ..cfg }, params, &[&cells]), groups: groups(4 * nc) },
-            Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: 4, ..cfg }, params, &[&out]), groups: groups(4) },
+            Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: CELL_WORDS * nc, ..cfg }, params, &[&cells]), groups: groups(CELL_WORDS * nc) },
+            Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: 8, ..cfg }, params, &[&out]), groups: groups(8) },
         ];
-        for (name, n) in [("gather", capacity), ("conduct", nc), ("hand_back", capacity)] {
+        for (name, n) in [("gather", capacity), ("conduct", nc), ("hand_back", capacity), ("dissolve", capacity)] {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
-        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0, boiled_kg: [0.0; 2], air: air_grid, tool_live: false }
+        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0, boiled_kg: [0.0; 2], dissolved_kg: 0.0, salt_unit_kg, units, solute, air: air_grid, tool_live: false }
     }
 
-    /// Whether `material` (a particle's word) spawns off the ambient.
+    /// Whether `material` (a particle's word) needs the pass: it spawns off the ambient, or dissolves (ADR 0053).
     pub fn spawns_hot(&self, word: u32) -> bool {
-        self.h0.get((word & 0xffff) as usize).is_some_and(|&h| h != 0.0)
+        let m = (word & 0xffff) as usize;
+        self.h0.get(m).is_some_and(|&h| h != 0.0) || self.solute.get(m).copied().unwrap_or(false)
     }
 
     /// The ambient air, C.
@@ -209,10 +251,11 @@ impl Heat {
         if !self.on {
             return Ok(());
         }
-        let b = gpu.read(&self.out, 16)?;
+        let b = gpu.read(&self.out, 32)?;
         let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
         self.to_air_j = (f64::from(w[0]) - f64::from(w[3])) * f64::from(self.heat_unit);
         self.boiled_kg = [w[1], w[2]].map(|u| f64::from(u) * f64::from(self.air.scale.unit_kg));
+        self.dissolved_kg = f64::from(w[4]) * f64::from(self.salt_unit_kg);
         Ok(())
     }
 }
