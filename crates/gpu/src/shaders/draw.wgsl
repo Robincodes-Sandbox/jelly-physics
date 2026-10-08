@@ -1,4 +1,7 @@
-// The live view's picture: the image `view.wgsl` drew, fitted to the screen, one world pixel a crisp square.
+// The live view's picture: the image `view.wgsl` drew, fitted to the screen, one world pixel a crisp square. With
+// flats (ADR 0050) the frame is one flat tall and the image holds them stacked: each screen pixel looks through the
+// flats front to back, each further one smaller, raised and fogged (`live/flats.rs`), and the first that is not
+// background there is what it shows.
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
@@ -6,6 +9,8 @@ struct Ctl {
     scale: f32, offx: f32, offy: f32, wpx: f32,
     wpy: f32, vref: f32, thr: f32, nramp: u32,
     nmat: u32, gmask: u32, mode: u32, _pad: u32,
+    fh: f32, nflat: u32, fstride: f32, pick: u32,
+    fl: array<vec4<f32>, 5>,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;
@@ -21,11 +26,29 @@ fn rgb(c: u32) -> vec4<f32> {
     return vec4<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32((c >> 16u) & 255u), 255.0) / 255.0;
 }
 
+// Fog for the flats behind: the background a little bluer.
+const FOG = vec3<f32>(0.075, 0.09, 0.125);
+
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let x = (pos.x - ctl.offx) / ctl.scale;
-    let y = f32(ctl.vh) - (pos.y - ctl.offy) / ctl.scale;
-    if (x < 0.0 || y < 0.0 || x >= f32(ctl.vw) || y >= f32(ctl.vh)) { return rgb(look[0]); }
-    let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
-    return rgb(img[py * ctl.vw + px]);
+    let y = ctl.fh - (pos.y - ctl.offy) / ctl.scale;
+    if (x < 0.0 || y < 0.0 || x >= f32(ctl.vw) || y >= ctl.fh) { return rgb(look[0]); }
+    if (ctl.nflat <= 1u) {
+        let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
+        return rgb(img[py * ctl.vw + px]);
+    }
+    let cx = 0.5 * f32(ctl.vw);
+    for (var f = 0u; f < min(ctl.nflat, 5u); f++) {
+        let q = ctl.fl[f];
+        let lx = cx + (x - cx - q.y) / q.x;
+        let ly = (y - q.z) / q.x;
+        if (lx < 0.0 || ly < 0.0 || lx >= f32(ctl.vw) || ly >= ctl.fh) { continue; }
+        let py = u32(ly + f32(f) * ctl.fstride);
+        if (py >= ctl.vh) { continue; }
+        let c = img[py * ctl.vw + min(u32(lx), ctl.vw - 1u)];
+        if ((c & 0xffffffu) == (look[0] & 0xffffffu)) { continue; }
+        return vec4<f32>(mix(rgb(c).rgb, FOG, q.w), 1.0);
+    }
+    return rgb(look[0]);
 }

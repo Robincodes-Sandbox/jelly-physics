@@ -5,6 +5,7 @@
 
 mod bodies;
 mod edit;
+mod flats;
 mod look;
 mod picture;
 mod pour;
@@ -54,6 +55,15 @@ struct Ctl {
     /// What the picture shows: 0 the matter, 1 its temperature (ADR 0048).
     mode: u32,
     _pad: u32,
+    /// The frame's height in world pixels: one flat's (ADR 0050), or the look's when there is one flat.
+    fh: f32,
+    /// Flats in the look, 1 for the plain view; and world pixels from one flat's floor to the next.
+    nflat: u32,
+    fstride: f32,
+    /// The flat the tools act on.
+    pick: u32,
+    /// Per flat: scale, offset x, offset y (frame pixels) and fog (`flats.rs`).
+    fl: [[f32; 4]; flats::MAX_FLATS],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -298,7 +308,7 @@ impl Live {
         }
         let c = &mut self.ctl;
         (c.sw, c.sh) = (w as f32, h as f32);
-        let (vw, vh) = (c.vw as f32, c.vh as f32);
+        let (vw, vh) = (c.vw as f32, c.fh);
         c.scale = (c.sw / vw).min(c.sh / vh);
         c.offx = 0.5 * (c.sw - vw * c.scale);
         c.offy = 0.5 * (c.sh - vh * c.scale);
@@ -317,13 +327,13 @@ impl Live {
         self.matter.vmax = 0.0;
     }
 
-    /// Surface pixel to metres.
+    /// Surface pixel to metres, on the flat the tools act on (`flats.rs`).
     fn to_world(&self, x: f32, y: f32) -> (f32, f32) {
         let c = &self.ctl;
         let s = self.matter.p.s;
-        let px = c.vx0 as f32 + (x - c.offx) / c.scale;
-        let py = c.vy0 as f32 + c.vh as f32 - (y - c.offy) / c.scale;
-        (px * s, py * s)
+        let (fx, fy) = ((x - c.offx) / c.scale, c.fh - (y - c.offy) / c.scale);
+        let (lx, ly) = flats::onto(c, fx, fy);
+        (lx * s, ly * s)
     }
 
     /// One tick of `dt_s` (unless paused) and one picture.

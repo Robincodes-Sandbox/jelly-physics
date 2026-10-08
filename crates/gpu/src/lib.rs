@@ -404,6 +404,11 @@ impl GpuMatter {
         self.capacity
     }
 
+    /// The grid's cells across and up.
+    pub fn grid(&self) -> (u32, u32) {
+        (self.p.nx, self.p.ny)
+    }
+
     pub fn dispatches_per_substep(&self) -> usize {
         self.substep_ops.len() + self.extras().iter().map(|e| e.1.len()).sum::<usize>()
     }

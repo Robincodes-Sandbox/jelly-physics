@@ -26,6 +26,11 @@ pub struct Look {
     pub background: [u8; 3],
     /// Over the view in rows from the bottom: the fixed pixel drawn over everything, where there is one.
     pub terrain: Vec<Option<[u8; 3]>>,
+    /// Flats stacked in the view (ADR 0050), 0 or 1 for none, each `flat_h` rows tall and `flat_stride` rows above
+    /// the one in front: the picture draws them one behind the other.
+    pub flats: u32,
+    pub flat_h: usize,
+    pub flat_stride: i32,
 }
 
 impl Look {
@@ -101,6 +106,7 @@ pub(super) fn build(
     let (nmat, nramp) = slots(look);
     (ctl.vw, ctl.vh, ctl.vx0, ctl.vy0, ctl.nramp, ctl.nmat) = (w, h, look.x0, look.y0, nramp as u32, nmat as u32);
     ctl.thr = look.threshold;
+    super::flats::layout(ctl, look);
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
