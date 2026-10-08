@@ -98,18 +98,28 @@ fn height(t: f32, x: f32) -> f32 {
 // A hash of a cell to [0, 1).
 fn hash(c: vec2<f32>) -> f32 { return fract(sin(dot(c, vec2<f32>(12.9898, 78.233))) * 43758.547); }
 
-// The surface's colour at depth t under frame x: the nearer flat's or the further one's by a dither on the frame
-// pixel `cell`, from a column up to JITTER either side by another, so a shore morphs pixel by pixel and what lies
-// between two flats reads as grains of their surfaces rather than their columns drawn out in depth.
-fn tint(t: f32, x: f32, cell: vec2<f32>) -> u32 {
+// The surface's colour at depth t under frame x, `d` frame rows down a face below its top: the nearer flat's or the
+// further one's by a dither on the frame pixel `cell`, from a column up to JITTER either side by another, so a shore
+// morphs pixel by pixel and what lies between two flats reads as grains of their surfaces rather than their columns
+// drawn out in depth. Down a face, the flat's picture that far under its surface: a steep slope shows its section
+// as the cards do, not its top grain drawn down the face.
+fn tint(t: f32, x: f32, cell: vec2<f32>, d: f32) -> u32 {
     let last = min(ctl.nflat, 5u) - 1u;
     let lo = min(u32(t), last);
     let hi = min(lo + 1u, last);
     var f = select(lo, hi, hash(cell) < t - f32(lo));
     if (rise(f, t, x).x == BARE) { f = select(lo, hi, f == lo); }
-    let j = column(f, t, x + ctl.fl[f].x * JITTER * (2.0 * hash(cell + vec2<f32>(0.5, 7.25)) - 1.0));
-    if (surf[3u * j] != 0u) { return surf[3u * j + 1u]; }
-    return surf[3u * column(f, t, x) + 1u];
+    var j = column(f, t, x + ctl.fl[f].x * JITTER * (2.0 * hash(cell + vec2<f32>(0.5, 7.25)) - 1.0));
+    if (surf[3u * j] == 0u) { j = column(f, t, x); }
+    let h = surf[3u * j];
+    let top = surf[3u * j + 1u];
+    let dy = u32(max(d, 0.0) / ctl.fl[f].x);
+    if (dy == 0u || dy >= h) { return top; }
+    let c = (u32(f32(f) * ctl.fstride) + h - 1u - dy) * ctl.vw + j % ctl.vw;
+    let p = img[c];
+    let t3 = terrain(c);
+    if (!shown(p) || (t3 != 0u && (t3 >> 24u) != 0xfeu)) { return top; }
+    return (p & 0xffffffu) | (top & LIQUID_TOP);
 }
 
 // Whether the surface point at depth t, frame x, row y has the light blocked: a march toward it over the surface,
@@ -153,9 +163,9 @@ fn lighting(t: f32, x: f32, y: f32, wet: bool) -> Lit {
 }
 
 // One frame pixel of a step's surface: colour by `tint`, lit, rippled and glinting where it is a liquid.
-fn paint(t: f32, x: f32, row: u32, s: Lit) -> u32 {
+fn paint(t: f32, x: f32, row: u32, d: f32, s: Lit) -> u32 {
     let cell = vec2<f32>(floor(x), f32(row));
-    let w = tint(t, x, cell);
+    let w = tint(t, x, cell, d);
     var nrm = s.n;
     let wet = (w & LIQUID_TOP) != 0u;
     if (wet) {
@@ -196,6 +206,12 @@ fn field(@builtin(global_invocation_id) id: vec3<u32>) {
     steps[3u * i + 2u] = bitcast<u32>(s.lit);
 }
 
+// The light `field` left at entry e.
+fn lit(e: u32) -> Lit {
+    let nxz = unpack2x16snorm(steps[e + 1u]);
+    return Lit(vec3<f32>(nxz.x, sqrt(max(1.0 - dot(nxz, nxz), 0.0)), nxz.y), bitcast<f32>(steps[e + 2u]));
+}
+
 @compute @workgroup_size(64)
 fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = idx(id);
@@ -230,7 +246,6 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         t0 = t;
-        let px = cx + drift.x * t;
         let e = 3u * (k * w + x);
         let y = bitcast<f32>(steps[e]);
         if (y <= top) { continue; }
@@ -238,11 +253,17 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
         let r1 = u32(clamp(round(y), 0.0, f32(fh)));
         top = y;
         if (r1 <= r0) { continue; }
-        let nxz = unpack2x16snorm(steps[e + 1u]);
-        let s = Lit(vec3<f32>(nxz.x, sqrt(max(1.0 - dot(nxz, nxz), 0.0)), nxz.y), bitcast<f32>(steps[e + 2u]));
+        // A face that rises several rows in one step: its light runs from the last step's to this one's down it.
+        let ep = e - 3u * w;
+        let yp = max(bitcast<f32>(steps[ep]), y - f32(fh));
+        let a = lit(ep);
+        let b = lit(e);
         for (var r = r0; r < MAX_ROWS; r++) {
             if (r >= r1) { break; }
-            if (deep[r * w + x] == 0u) { deep[r * w + x] = paint(t, px, r, s); }
+            if (deep[r * w + x] != 0u) { continue; }
+            let u = clamp((f32(r) + 0.5 - yp) / max(y - yp, 1e-3), 0.0, 1.0);
+            let s = Lit(normalize(mix(a.n, b.n, u)), mix(a.lit, b.lit, u));
+            deep[r * w + x] = paint(t, cx + drift.x * t, r, y - f32(r) - 0.5, s);
         }
     }
     // Above the horizon the sky; a hole under a nearer surface shows the background.
