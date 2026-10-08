@@ -7,14 +7,19 @@
   Water boils to steam, oil, crude and tar to fuel vapour; fuel burns past 260 C. Soot is drawn as flame and smoke,
   cool steam as fog. `air.cell = 0` turns it off.
 - Measured with `cargo run --release -p jp-harness --features gpu --example firestrip <oil|water|lava> [s]`: an oil
-  pool lit by the heat tool burns on its own. Numbers and gaps are in ADR 0052. There are no air bands yet: steam mass,
-  stoichiometry, plume rise, energy with the outflow are the next cases.
+  pool lit by the heat tool burns on its own. Numbers and gaps are in ADR 0052.
+- **Cases** (00603cd, `data/cases/15-air.toml`, `jp cases air/ --gpu`): `air/boil-down` (steam M c dT / L, to the
+  unit) and `air/pool-fire` (O2, soot, water a kg of fuel; fuel and energy balanced through per-tick tallies) PASS.
+  Still to write: plume rise (Morton, Taylor and Turner), the air's own energy closure.
+- Known WRONG under `jp cases --gpu`, all identical on HEAD before the air: the rest/* timing and flicker bands,
+  heat/lava-crust, look/lava-air, thick/tar-*, honey-pour, sand-on-tar. look/lava-water's premise ("without boiling")
+  is out of date now water boils: rewrite it.
 - **Not live.** The viewer is still 6e1ba99, which has no fire. ROBIN-TODO 14: the look at `/fire/` waits on Robin;
   once he says yes, run `tools/build-web.sh` on `reactions`.
 - **Live 6e1ba99:** the nozzle stops at 64 px, and the GPU eraser carries the brush's rows (up to 1024 a tick), so a
   round erase is round. `gpu_ground` checks it.
 - `heat/lava-crust/gpu` is WRONG (surface 30.2 C at settle, band 4.7 to 7.0) on master too, so not from the air.
-- **Next:** air bands; then salt (stage D, a carried concentration like heat), then oobleck (stage C). Wood burning
+- **Next:** salt (stage D, a carried concentration like heat), then oobleck (stage C). Wood burning
   after that (ADR 0048's reaction row). Parked: Hinterland (`hinterland`), tar, the scale legend.
 
 ## Latest (2026-10-08, later): stiff liquids measured, pixel density, Hinterland proposed
