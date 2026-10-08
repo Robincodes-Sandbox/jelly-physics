@@ -80,4 +80,6 @@ combustion_j_kg = 43.0e6      # kerosene and diesel, lower heating value about 4
 oxygen_kg_kg = 3.43           # CnH2n + 1.5n O2: 48/14 kg of O2 per kg of fuel
 soot_kg_kg = 0.042            # kerosene soot yield (Tewarson, SFPE handbook, from memory)
 water_kg_kg = 1.29            # CnH2n: 18/14 kg of water per kg of fuel
+soot_density_kg_m3 = 1800.0   # soot's material density, 1.8 to 2.0 g/cm3 (Dobbins and Megaridis 1987)
+soot_kappa_m_k = 1862.0       # soot's Planck-mean absorption, kappa = 1862 fv T per m (Hubbard and Tien 1978; the TNF radiation model)
 max_c = 2000.0                # a guard: no open flame is hotter

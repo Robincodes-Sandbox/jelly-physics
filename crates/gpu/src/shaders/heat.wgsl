@@ -50,6 +50,8 @@ fn air_cell() -> u32 { return u32(mats[0].tm); }
 fn air_cap() -> f32 { return mats[0].h_lo; }
 fn unit_kg() -> f32 { return mats[0].h_hi; }
 fn air_nx() -> u32 { return u32(bitcast<f32>(mats[0].lo_to)); }
+// Its soot's absorption, 1/m a unit of soot a kelvin (ADR 0054).
+fn soot_kappa() -> f32 { return bitcast<f32>(mats[0].hi_to); }
 const AIR_NQ: u32 = 6u;
 // Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
 fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
@@ -163,29 +165,33 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
         } else if (solid[n] == 0u) {
             // Open to the air (ADR 0052): convection with the air cell beyond, whose heat the exchange moves; and
             // radiation, sigma (T^4 - Te^4) = sigma (T^2 + Te^2)(T + Te)(T - Te), to the surroundings at the ambient,
-            // and from the air beyond where it is hotter (a flame). Each part is rounded to whole heat units first, so
-            // the air and the tally get exactly what the cell gives up.
+            // and from the air beyond where it is hotter, as much as its soot makes it a black body (ADR 0054): over
+            // the cell's side, eps_g = 1 - exp(-kappa L), kappa = 1862 fv T. Clear hot air sends nothing; a sooty
+            // flame a few cells deep, most of a black body. Each part is rounded to whole heat units first, so the air
+            // and the tally get exactly what the cell gives up.
             // With no air (cell 0) the face sees the ambient, and all it gives up is lost.
             let on = air_cell() > 0u;
             let an = select(0u, air_of(u32(ni), u32(nj)), on);
             open = select(0u, an + 1u, on);
             let tair = select(air_t(), air_temp(an), on);
-            let te = max(tair, air_t());
             let tk = a.y + KELVIN;
-            let tek = te + KELVIN;
-            let hr = a.w * SIGMA * (tk * tk + tek * tek) * (tk + tek);
+            let tak = air_t() + KELVIN;
+            let tgk = max(tair, air_t()) + KELVIN;
+            let soot = select(0.0, f32(max(atomicLoad(&airq[3u * air_n() + an]), 0)), on);
+            let eps_g = 1.0 - exp(-soot_kappa() * soot * tgk * f32(air_cell()) * P.h);
             let area = P.h * P.s;
             let gc = min(air_h() * area, 0.25 * min(a.x, air_cap()) / dt);
-            let gr = min(hr * area, 0.25 * a.x / dt);
+            let gr = min(a.w * SIGMA * (tk * tk + tak * tak) * (tk + tak) * area, 0.25 * a.x / dt);
+            let gg = min(eps_g * a.w * SIGMA * (tgk * tgk + tak * tak) * (tgk + tak) * area, 0.25 * min(a.x, air_cap()) / dt);
             let qc = round(gc * (tair - a.y) * dt / heat_unit());
             let qr_far = round(gr * (air_t() - a.y) * dt / heat_unit());
-            let qr_air = round(min(gr, 0.25 * air_cap() / dt) * (te - air_t()) * dt / heat_unit());
+            let qr_air = round(gg * (tgk - tak) * dt / heat_unit());
             dq += (qc + qr_far + qr_air) * heat_unit();
             // The tally is what the matter gave the air and the surroundings, so the matter's heat plus it is kept
             // whatever the air does with its share.
             lost -= qc + qr_far + qr_air;
             if (on) { atomicAdd(&airq[inbox(0u, an)], -i32(qc + qr_air)); }
-            share += (gc + gr) * dt / a.x;
+            share += (gc + gr + gg) * dt / a.x;
         }
     }
     dtemp[c] = dq / a.x;

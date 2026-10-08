@@ -186,6 +186,7 @@ pub fn gpu_step(
                 boiled_kg: g.boiled_kg(),
                 clamped_j: r.clamped_j,
                 tool_j: r.tool_j,
+                radiated_j: r.radiated_j,
             };
         }
     }

@@ -118,6 +118,12 @@ measure = "heat_balance_j"
 [[case.series]]
 name = "heat_j"
 measure = "heat_j"
+[[case.series]]
+name = "radiant"
+measure = "radiant_fraction"
+[[case.series]]
+name = "clamped_j"
+measure = "air_clamped_j"
 [[case.expect]]
 series = "burned"
 reduce = "last"
@@ -160,6 +166,14 @@ reduce = "max"
 range = [0, 2000.5]
 kind = "law"
 basis = "the guard: no open flame is hotter than 2000 C (ADR 0052), heat carried in included"
+[[case.expect]]
+series = "boiled"
+reduce = "span"
+from = 5.0
+to = 12.0
+range = [2.47e-3, 4.59e-3]
+kind = "law"
+basis = "once the tool is gone the flame alone boils the pool, at a pool fire's burning rate: kerosene m''inf 0.039 kg/m2 s, k beta 3.5 /m (Babrauskas, SFPE handbook), for D the pool's 0.9 m, 0.039 (1 - exp(-3.15)) = 0.0373 kg/m2 s over 0.9 x 0.015 m2 for 7 s, 3.53e-3 kg, within the correlation's 30 % (ADR 0054). Before the soot set the flame's emissivity, 1.56e-2"
 [[case.expect]]
 series = "speed"
 reduce = "max"

@@ -98,13 +98,15 @@ pub struct Tracker {
     /// The same at the first sample, zero or not, J.
     heat_first_j: Option<f64>,
     /// The air's tallies summed since the start (ADR 0052): out through its open sides and top, heat J then fuel,
-    /// oxygen used, soot and steam kg; fuel burned; vapour boiled, fuel then steam; heat the guard took; tool heat.
+    /// oxygen used, soot and steam kg; fuel burned; vapour boiled, fuel then steam; heat the guard took; tool heat;
+    /// heat the soot radiated away.
     pub air_out_j: f64,
     pub air_out_kg: [f64; 4],
     pub burned_kg: f64,
     pub boiled_kg: [f64; 2],
     pub clamped_j: f64,
     pub tool_j: f64,
+    pub radiated_j: f64,
     /// Salt (ADR 0053): dissolved since the start by the tally, kg; its units at the first tick.
     pub given_kg: f64,
     salt_first: Option<u64>,
@@ -135,6 +137,7 @@ impl Tracker {
         self.boiled_kg[1] += a.boiled_kg[1];
         self.clamped_j += a.clamped_j;
         self.tool_j += a.tool_j;
+        self.radiated_j += a.radiated_j;
         let salt = &sim.last.matter.salt;
         self.given_kg += salt.tick_kg;
         if salt.units > 0 {
@@ -174,7 +177,7 @@ pub fn unit(measure: &str) -> &'static str {
         "heat_j" | "heat_out_j" | "heat_balance_j" => "J",
         "heat_kept" => "",
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
-        "air_heat_j" => "J",
+        "air_heat_j" | "air_radiated_j" | "air_clamped_j" => "J",
         "air_speed_max" => "m/s",
         "air_non_finite" | "o2_per_fuel" | "soot_per_fuel" | "water_per_fuel" | "salt_max_kg_kg" | "salt_units_change" => "",
         "brine_densest_kg_m3" => "kg/m3",
@@ -191,6 +194,7 @@ pub const NAMES: &[&str] = &[
     "heat_j", "heat_out_j", "heat_kept", "heat_balance_j", "temp_max_c", "temp_min_c", "temp_mean_c", "air_heat_j", "air_hottest_c",
     "air_speed_max", "air_non_finite", "air_fuel_kg", "air_o2_used_kg", "air_soot_kg", "air_steam_kg", "boiled_fuel_kg",
     "boiled_steam_kg", "burned_kg", "steam_balance_kg", "fuel_balance_kg", "o2_per_fuel", "soot_per_fuel", "water_per_fuel",
+    "radiant_fraction", "air_radiated_j", "air_clamped_j",
     "salt_grains_kg", "salt_dissolved_kg", "salt_given_kg", "salt_units_change", "salt_max_kg_kg", "brine_densest_kg_m3", "salt_height_px",
 ];
 
@@ -350,7 +354,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 }
             }
         }
-        name if name.starts_with("air_") || name.ends_with("_per_fuel") || name.ends_with("_balance_kg") || name.starts_with("boiled_") || name == "burned_kg" => air(name, sim, tr),
+        name if name.starts_with("air_") || name.ends_with("_per_fuel") || name == "radiant_fraction" || name.ends_with("_balance_kg") || name.starts_with("boiled_") || name == "burned_kg" => air(name, sim, tr),
         name if name.starts_with("salt_") || name.starts_with("brine_") => salt(name, sim, tr),
         _ => return Err(format!("no measure {name}; known: {}", NAMES.join(", "))),
     })
@@ -380,6 +384,9 @@ fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
         "o2_per_fuel" => per(has(1)),
         "soot_per_fuel" => per(has(2)),
         "water_per_fuel" => per(has(3) - tr.boiled_kg[1]),
+        "air_radiated_j" => tr.radiated_j,
+        "air_clamped_j" => tr.clamped_j,
+        "radiant_fraction" => per(tr.radiated_j) / f64::from(sim.settings.air.combustion_j_kg),
         _ => f64::NAN,
     }
 }

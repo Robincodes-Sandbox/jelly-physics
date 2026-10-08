@@ -67,13 +67,14 @@ pub struct AirStats {
     /// Fuel vapour, oxygen used, soot and steam in it, kg.
     pub kg: [f64; 4],
     /// In the tick: heat J and the four masses kg out through the open sides and top; fuel burned; vapour boiled off
-    /// the matter, fuel then steam; heat the 2000 C guard took; heat the tool put in.
+    /// the matter, fuel then steam; heat the 2000 C guard took; heat the tool put in; heat the soot radiated away.
     pub out_j: f64,
     pub out_kg: [f64; 4],
     pub burned_kg: f64,
     pub boiled_kg: [f64; 2],
     pub clamped_j: f64,
     pub tool_j: f64,
+    pub radiated_j: f64,
 }
 
 /// The matter step's phases, timed when a clock is set (`MatterSolver::clock`).

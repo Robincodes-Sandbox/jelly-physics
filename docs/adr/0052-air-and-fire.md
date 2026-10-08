@@ -1,7 +1,7 @@
 # 0052 The air, and fire, smoke and steam on it
 
 Status: proposed, 2026-10-08, on branch `reactions`. GPU path (ADR 0035). ADR 0048 stage E, and the air grid ADR 0030
-planned.
+planned. Radiation amended by ADR 0054: the gas radiates from its soot, and the fixed radiant fraction is gone.
 
 ## Context
 

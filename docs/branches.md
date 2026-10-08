@@ -15,6 +15,8 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
 - Fire, smoke and steam (ADR 0052) run on a coarse grid of air over the matter. Hot oil gives off vapour that burns;
   water boils to steam at 100 C. Smoke and fog are drawn through the box's real depth, one pixel, so about a
   quarter as heavy as before.
+- The flame now radiates through its soot (ADR 0054), not as a black body: oil burns at a real pool fire's rate,
+  about a quarter of before, the flame tops out near 1300 C instead of 2000, and the plume is much smaller.
 - Salt (ADR 0053) dissolves into water, and salty water sinks under fresh. Salty water is not tinted yet, so you can
   only see the grains shrink.
 - Known wrong: tar stands too stiff (towers rather than slumping), sand doesn't press into tar, and the lava crust case
@@ -22,7 +24,8 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
 
 ### Try
 - **Fire:** start "oil on water", H for heat, warm, and hold it on the oil surface for 3 to 5 s. Expect it to keep
-  burning after you let go, with flame at the bottom and grey smoke above as the soot cools. Does it read as fire?
+  burning after you let go, a lower flame than before, grey smoke above as the soot cools, the oil going down
+  slowly. Does it read as fire, and is the amount of smoke closer?
 - **Steam:** start "pool", warm held on the surface. Expect a clear column while the steam is hot, white fog at its
   cooler edges, and the air back to normal within a few seconds of letting go.
 - **Salt:** start "pool", pour salt on top. Grains sink and shrink; a pixel lasts about 45 s in fresh water, longer

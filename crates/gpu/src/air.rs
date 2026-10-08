@@ -8,13 +8,12 @@ use jp_materials::{Settings, AMBIENT_C};
 pub(crate) const NQ: u32 = 6;
 const COPIES: u32 = 3;
 /// The tick's tallies after the copies (air.wgsl `TAIL`): the outflow of each carried quantity, the heat the guard
-/// took, the fuel burned, the heat the tool put in.
-const TAIL: u32 = 8;
+/// took, the fuel burned, the heat the tool put in, the heat the soot radiated away.
+const TAIL: u32 = 9;
 /// The air's mass in units a cell: what the unit of mass is set by.
 const UNITS_A_CELL: f32 = 1.0e5;
-/// The share of combustion's heat a sooty flame radiates away (Tewarson, SFPE handbook: 0.3 to 0.4 for sooty
-/// hydrocarbon flames, from memory).
-const RADIATED: f32 = 0.35;
+/// Stefan-Boltzmann, W/m2 K4.
+const SIGMA: f32 = 5.670374e-8;
 /// The advection substeps a tick and the share a face passes in one (air.wgsl): the speed cap follows.
 const QSTEPS: f32 = 4.0;
 const COURANT: f32 = 0.25;
@@ -46,7 +45,8 @@ impl Scale {
 
 /// What the air holds, summed: its hottest cell, its heat above the ambient, the fuel vapour, oxygen used, soot and steam,
 /// the fuel burning, its fastest speed and any velocity not finite. Then the last tick's tallies: what left through the
-/// open sides and top (heat, and the four masses), the heat the guard took and the heat the tool put in.
+/// open sides and top (heat, and the four masses), the heat the guard took, the heat the tool put in and the heat
+/// the soot radiated out of the box.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AirReading {
     pub hottest_c: f32,
@@ -59,6 +59,7 @@ pub struct AirReading {
     pub out_kg: [f64; 4],
     pub clamped_j: f64,
     pub tool_j: f64,
+    pub radiated_j: f64,
 }
 
 pub(crate) struct Air {
@@ -95,7 +96,7 @@ impl Air {
             a.confinement,
             a.ignite_c - AMBIENT_C,
             a.burn_s,
-            scale.unit_kg * a.combustion_j_kg * (1.0 - RADIATED) / heat_unit,
+            scale.unit_kg * a.combustion_j_kg / heat_unit,
             a.oxygen_kg_kg,
             a.soot_kg_kg,
             a.water_kg_kg,
@@ -105,8 +106,10 @@ impl Air {
             settings.heat.air_c - AMBIENT_C,
             scale.cell as f32,
             t_lo,
-            0.0,
-            0.0,
+            // The soot's absorption (ADR 0054): 1/m a unit of soot a kelvin, then the heat units a tick a cell's two
+            // faces of the box give off a K4 of a black body.
+            a.soot_kappa_m_k * scale.unit_kg / (side * side * settings.pixel_size_m * a.soot_density_kg_m3),
+            2.0 * side * side * SIGMA * dt / heat_unit,
         ];
         let na = scale.nx * scale.ny;
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));
@@ -173,6 +176,7 @@ impl Air {
             out_kg: [1, 2, 3, 4].map(|s| f64::from(tail[s]) * kg),
             clamped_j: f64::from(tail[5]) * hu,
             tool_j: f64::from(tail[7]) * hu,
+            radiated_j: f64::from(tail[8]) * hu,
         })
     }
 

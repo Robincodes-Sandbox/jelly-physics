@@ -216,6 +216,10 @@ pub struct AirSettings {
     pub oxygen_kg_kg: f32,
     pub soot_kg_kg: f32,
     pub water_kg_kg: f32,
+    /// Soot's density kg/m3, and its Planck-mean absorption coefficient a unit of volume fraction a kelvin, 1/m K:
+    /// the gas radiates from its soot, onto the matter and away (ADR 0054).
+    pub soot_density_kg_m3: f32,
+    pub soot_kappa_m_k: f32,
     /// The hottest the air may be, C: a guard, above any flame's.
     pub max_c: f32,
 }
@@ -235,6 +239,8 @@ impl Default for AirSettings {
             oxygen_kg_kg: 3.43,
             soot_kg_kg: 0.042,
             water_kg_kg: 1.29,
+            soot_density_kg_m3: 1800.0,
+            soot_kappa_m_k: 1862.0,
             max_c: 2000.0,
         }
     }

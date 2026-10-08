@@ -9,7 +9,7 @@
 struct Hdr {
     tool_hi: f32, cap: f32, hu: f32, dt: f32, g: f32, conf: f32, ignite: f32, burn: f32,
     heat_per: f32, o2_per: f32, soot_per: f32, water_per: f32, t_max: f32, vmax: f32, o2_amb: f32, air_t: f32,
-    c: f32, t_lo: f32, _a: f32, _b: f32,
+    c: f32, t_lo: f32, kappa: f32, glow: f32,
 }
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 // Velocity m/s at cell centres: copy 0 then copy 1.
@@ -41,12 +41,15 @@ const COURANT: f32 = 0.25;
 const QSTEPS: u32 = 4u;
 
 // The tick's tallies after the three copies, zeroed by `cover`: what left through the open sides and top of each
-// carried quantity, the heat the guard took, the fuel burned, the heat the tool put in. Fewer words than a copy
-// holds, so heat.wgsl and the view still find the grid's size from the buffer's length.
-const TAIL: u32 = 8u;
+// carried quantity, the heat the guard took, the fuel burned, the heat the tool put in, the heat the soot radiated
+// out of the box. Fewer words than a copy holds, so heat.wgsl and the view still find the grid's size from the
+// buffer's length.
+const TAIL: u32 = 9u;
 const T_CLAMPED: u32 = 5u;
 const T_BURNED: u32 = 6u;
 const T_TOOL: u32 = 7u;
+const T_RADIATED: u32 = 8u;
+const KELVIN: f32 = 293.15;
 
 fn na() -> u32 { return cfg.nx * cfg.ny; }
 fn tl(s: u32) -> u32 { return 3u * NQ * na() + s; }
@@ -332,6 +335,18 @@ fn combust(@builtin(global_invocation_id) id: vec3<u32>) {
         st(0u, STEAM, c, ld(0u, STEAM, c) + i32(round(fb * hdr.water_per)));
         heat += i32(round(fb * hdr.heat_per));
         atomicAdd(&q[tl(T_BURNED)], b);
+    }
+    // The soot glows (ADR 0054): kappa = 1862 fv T per m, and the cell gives off through the box's two faces, a pixel
+    // apart, (1 - exp(-2 kappa s)) sigma (T^4 - Ta^4) each: 4 kappa sigma (T^4 - Ta^4) a unit volume while thin. In
+    // whole heat units, never more than a quarter of what it holds above the ambient in one tick.
+    let soot = ld(0u, SOOT, c);
+    if (soot > 0 && heat > 0) {
+        let tk = clamp(hdr.air_t + f32(heat) * hdr.hu / hdr.cap, hdr.t_lo, hdr.t_max) + KELVIN;
+        let ta = hdr.air_t + KELVIN;
+        let eps = 1.0 - exp(-2.0 * hdr.kappa * f32(soot) * tk * P.s);
+        let r = i32(min(round(hdr.glow * eps * (tk * tk + ta * ta) * (tk + ta) * (tk - ta)), floor(0.25 * f32(heat))));
+        heat -= r;
+        atomicAdd(&q[tl(T_RADIATED)], r);
     }
     let top = i32(floor((hdr.t_max - hdr.air_t) * hdr.cap / hdr.hu));
     if (heat > top) {

@@ -20,16 +20,17 @@
     master or here. Not water boiling: a probe case (oil 6 px on water 10 px, warm 3 s) loses no water and makes no
     steam, while about 6 % of the oil boils off its top over 12 s. Suspects next: the viewer's compaction of boiled
     particles (`pour.wgsl` leave_*), and voids from oil leaving that the projection doesn't close.
-  - **Gas physics more realistic:** the flame sits at the 2000 C guard and the pool burns several times faster than
-    real pools (ADR 0052's gaps). Candidates: radiative loss from the hot gas, entrainment, less vapour than the
-    boil-off gives.
+  - Done, **gas physics more realistic** (ADR 0054): the flame radiates through its soot, kappa = 1862 fv T, onto the
+    matter and out of the box; the fixed 35 % radiant fraction is gone. `air/pool-fire` burns at 0.038 kg/m2 s after
+    the tool (Babrauskas 0.037, now a band; was 0.16), hottest air 1315 C (was 1840 to 2000). Left: radiant fraction
+    0.62 against a real 0.3 to 0.4, and only about 55 % of the vapour burns (`burn_s` is a guessed time constant).
   - **Lava into water does little:** boiling happens only at an open surface, so water heated by submerged lava never
     boils. Wants boiling at a hot contact, the vapour rising to the surface above it.
   - **Ice should be water, frozen, and rigid** (Robin: "different states of different materials", not ice as a
     separate thing acting like particles). Today ice is a separate cohesive grain row. Wants a design (ADR): a state
     per material (solid, liquid, gas) with each state's mechanics from the material's measured properties (frozen
     water as an elastic solid that holds its shape, cracks and floats as one piece), and how the view shows a state.
-- **Next:** the dots, then the ice-as-state design, then lava-water boiling and the gas realism. Oobleck (stage C)
+- **Next:** the dots, then the ice-as-state design, then lava-water boiling. Oobleck (stage C)
   after. Then a boil-dry salt case, plume rise, the air's own energy closure, wood burning.
 
 ## Earlier (2026-10-08, evening): fire, smoke and steam (ADR 0052)
