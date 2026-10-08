@@ -10,8 +10,9 @@ use crate::GpuMatter;
 pub(super) const MAX_FLATS: usize = 5;
 /// Each flat back is drawn this much smaller than the one in front of it, about the frame's middle.
 const DEPTH_SCALE: f32 = 0.8;
-/// Each flat back has its floor this many frame pixels higher on the screen: the stage seen from slightly above.
-const DEPTH_RISE_PX: f32 = 22.0;
+/// Each flat back has its sea this fraction of a flat's height higher on the screen than the one in front: the stage
+/// seen from above, high enough that the back flats show over a tall front (Robin, 2026-10-08 night).
+const DEPTH_RISE: f32 = 0.22;
 /// Each flat back is mixed this much further toward the fog colour.
 const DEPTH_FOG: f32 = 0.3;
 
@@ -27,8 +28,8 @@ pub(super) fn layout(ctl: &mut Ctl, look: &Look) {
     for (f, q) in ctl.fl.iter_mut().enumerate() {
         let k = f as i32;
         let (scale, level) = if f == 0 { (1.0, front) } else { (world * DEPTH_SCALE.powi(k), back) };
-        // The level's row in this flat lands DEPTH_RISE_PX a flat above the front's.
-        let rise = front + DEPTH_RISE_PX * f as f32 - scale * level;
+        // The level's row in this flat lands DEPTH_RISE of a flat's height a flat above the front's.
+        let rise = front + DEPTH_RISE * ctl.fh * f as f32 - scale * level;
         *q = [scale, 0.0, rise, 1.0 - (1.0 - DEPTH_FOG).powi(k)];
     }
 }

@@ -20,6 +20,9 @@ pub const MAX: u32 = 5;
 pub const WORLD: i32 = 2;
 /// The sea's depth, and the island's base width in each flat, front first, and its height, in front play pixels.
 const SEA: i32 = 40;
+/// The back flats' sea depth in their own play pixels: their flats are drawn a fifth of the frame higher each (the
+/// gpu's `DEPTH_RISE`), so the sea runs that deep and more on the screen, and its bed stays behind the water in front.
+const BACK_SEA: i32 = 46;
 const ISLAND_W: [i32; MAX as usize] = [300, 420, 320, 220, 140];
 const ISLAND_H: i32 = 80;
 /// The mound is laid in steps this many of the flat's own play pixels tall; the soil slumps them to its repose.
@@ -38,8 +41,13 @@ pub fn island(k: u32, d: i32, table: &Table, sc: &scenes::Scene) -> (Vec<Command
                 c.push(Command::Fill { material: *material, rect: PixelRect { y0: rect.y0 + up, y1: rect.y1 + up, ..*rect } });
             }
         }
-        let z = if f == 0 { 1 } else { WORLD };
-        let (sea, w, h) = (SEA / z, ISLAND_W[f as usize] / z, ISLAND_H / z);
+        // Behind the front the island stands as far out of a deeper sea, its base widened to keep the slope.
+        let (sea, w, h) = if f == 0 {
+            (SEA, ISLAND_W[0], ISLAND_H)
+        } else {
+            let h = BACK_SEA + (ISLAND_H - SEA) / WORLD;
+            (BACK_SEA, ISLAND_W[f as usize] * h / ISLAND_H, h)
+        };
         let mid = WALL + SANDBOX_W / 2;
         if let Some(soil) = soil {
             for y in (0..h).step_by(STEP as usize) {
@@ -65,7 +73,7 @@ pub fn look(look: &mut jp_gpu::Look, k: u32, d: i32, one: View) {
     look.flat_h = one.h;
     look.flat_stride = STRIDE * d;
     look.flat_scale = WORLD as f32;
-    look.flat_level = [((WALL + SEA) * d) as f32, ((WALL + SEA / WORLD) * d) as f32];
+    look.flat_level = [((WALL + SEA) * d) as f32, ((WALL + BACK_SEA) * d) as f32];
 }
 
 /// Whether `id` can be stacked: only the sandbox, whose scripted matter is all at the start.

@@ -135,7 +135,7 @@ of the particles a full-density copy would.
 - **Gravity.** Matching Froude numbers, gravity is divided by the scale from midway through the air below flat 1
   (`Params.grow`, `gk`). The change reaches the grid's body force, the friction's weight and pore pressure, and the
   slip's terminal speeds.
-- **Levels.** `Look.flat_level` pins each flat's sea row so that every flat back draws it `DEPTH_RISE_PX` higher.
+- **Levels.** `Look.flat_level` pins each flat's sea row so that every flat back draws it `DEPTH_RISE` (0.22) of a flat higher, the back seas 46 of their pixels deep so their bed stays behind the water in front.
 - **Ignored for now.** Viscosity, heat lengths and the bodies' gravity are not yet scaled.
 - **Measured.** `flatsdrop` drops water in each flat's air on the live GPU path. The front falls at g t and the back
   two at g t / 2, to 0.0 % over 0.4 s. The viewer at `?flats=3` has 43k particles against 91k for equal flats, and
