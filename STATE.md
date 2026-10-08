@@ -20,6 +20,10 @@
   materials' effusivities alone.
   `data/cases/18-demo-ice.toml`, 2 kg of ice in 40 L at 30 C: WRONG, the block slumps into a raft (ice is granular)
   and melts none of itself in 67 min-equivalent against 32 to 82 min, since water has no thermal buoyancy.
+- **Next stage of the materials plan: ADR 0058, contacts and skins.** Every interaction is carried state, a flux
+  across a contact from the two sides' properties and the contact's age, or a material's rule on its own state; no
+  pair tables. The skin (penetration theory: heat, dissolving, moisture) closes the lava gap first. Its order of work
+  is in the ADR; step 1 is the contact age and the heat face law.
 - **Next:** ADR 0055 in its order (mixing and mixing-limited burn first), then the new look cases (flash, water, sand,
   starve). Then the earlier list below.
 

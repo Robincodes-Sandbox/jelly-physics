@@ -2,6 +2,7 @@
 
 Status: proposed, 2026-10-07; stage A in progress on branch `reactions`. ADR 0030 stages 3 to 5 in the shape ADR
 0043 and 0045 set. GPU first (ADR 0035).
+Next stage: ADR 0058, contacts and skins.
 
 ## Context
 
