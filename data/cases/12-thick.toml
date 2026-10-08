@@ -197,7 +197,7 @@ basis = "Ohnesorge about 200 at the pixel: no drops form; under 1 % of honey's p
 id = "thick/tar-column"
 category = "thick"
 title = "a slender column of tar shortens under its own weight at the rate its viscosity gives"
-about = "Tar 8 px wide and 80 high standing on the floor, at 1e5 Pa s. A slender column with free sides is in plane extension: the stress at height y is rho g (H - y) and the strain rate that over 4 mu (the planar Trouton viscosity), so the top sinks at rho g H^2 / (8 mu), 1.21 px/s at the start, and H(t) = H0 / (1 + t rho g H0 / (8 mu)). Catches a viscous solve that holds a free surface's normal strain at zero (ADR 0048 stage B: the column stood rigid) and one too runny to resist (the sweeps)."
+about = "Tar 8 px wide and 80 high standing on the floor, at 1e5 Pa s. A slender column with free sides is in plane extension: the stress at height y is rho g (H - y) and the strain rate that over 4 mu (the planar Trouton viscosity), so the top sinks at rho g H^2 / (8 mu), 1.21 px/s at the start, and H(t) = H0 / (1 + t rho g H0 / (8 mu)). Catches a viscous solve that holds a free surface's normal strain at zero and one too runny to resist: the sweeps fall to 14 px; the split multigrid solve (ADR 0048 stage B) to 64, its upper column sliding down unstrained into a foot the floor squeezes out."
 gpu_only = true
 world = [80, 90]
 seconds = 4
