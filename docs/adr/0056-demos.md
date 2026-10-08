@@ -96,6 +96,26 @@ The design both want, for the next step:
 
 These would also fix "lava into water does little" (Robin, 2026-10-08 midday) and `heat/lava-crust`.
 
+## The ice tub (`data/cases/18-demo-ice.toml`)
+
+2 kg of ice at -10 C into 40 L of water at 30 C, 1:20 by mass: 240 ice particles on 4800 of water, closed to the air,
+latent heat and specific heats cut a hundredfold. First run, 2026-10-08, WRONG on four counts of six:
+
+| | theory | measured |
+|---|---|---|
+| heat kept | to 0.1 % | yes |
+| ice's top, 3 to 8 s | 43.0 px, 1.2 px proud of the water (Archimedes) | 42.1 px, level with it |
+| ice's centre, 3 to 8 s | 35.5 px, a 15 px block | 38.3 px: slumped into a raft about 7 px thick |
+| all melted | 19 to 49 s (natural convection, h 300 to 600) | none of 240 in 120 s |
+| water at the end | 24.55 C (the box's balance) | 28.64 C, still falling |
+| coldest water | not below 0 C | 12.8 C |
+
+Two gaps, both known: ice is a granular material (ADR 0048, crushed ice with cohesion for sintering), so a block
+slumps into a raft rather than floating as a block; and water has no thermal buoyancy, so heat reaches the ice by
+conduction alone, about a hundred times slower than the convection that melts a real one. Thermal buoyancy (a
+density falling with temperature, and water's maximum at 4 C, which makes meltwater sink only once it passes 4 C)
+would fix the second and also lift the hot water above the lava in the pool.
+
 ## CPU backport
 
 Cases are path-agnostic; the demo runs on the CPU once it has heat (ADR 0035). Nothing to port.

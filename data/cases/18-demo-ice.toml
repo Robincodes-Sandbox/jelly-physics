@@ -1,0 +1,94 @@
+# Demos (ADR 0056): ice dropped in a warm tub. 2 kg of ice at -10 C into 40 L of water at 30 C is 1:20 by mass; the
+# box keeps the ratio by particle count: ice 16 x 15 px (240) on water 120 x 40 px (4800, 0.6 m deep), at 1.5 cm.
+# The pixel is the unit of matter: an ice particle melts into a water particle of water's mass (phase/ice-melts), so
+# the box's balance takes the latent heat of 240 water particles' mass, 8 % more than the real ice's.
+# Latent heat and every specific heat are cut a hundredfold together: temperatures are unchanged, times are a
+# hundredth, so 40 s here is 67 min.
+
+[[case]]
+id = "demo/ice-tub"
+category = "demo"
+title = "2 kg of ice at -10 C dropped in 40 L of water at 30 C, until it has melted"
+about = "A 16 x 15 px block of ice falls onto a tub of warm water at the ratio of 2 kg to 40 L. It floats with a tenth above the surface, melts from its faces at the rate natural convection in the water sets, and the tub ends where the energy balance with the latent heat says. Air, radiation and the walls are taken out of the balance; latent heat and specific heats cut a hundredfold together."
+gpu_only = true
+world = [120, 64]
+seconds = 120
+sample_hz = 1
+set = { "air.cell" = 0, "heat.air_w_m2_k" = 0.0, "water.emissivity" = 0.0, "ice.emissivity" = 0.0, "rock.emissivity" = 0.0, "water.temperature_c" = 30.0, "ice.temperature_c" = -10.0, "rock.temperature_c" = 30.0, "water.latent_j_kg" = 3340.0, "water.specific_heat_j_kg_k" = 41.86, "ice.specific_heat_j_kg_k" = 21.0, "rock.specific_heat_j_kg_k" = 7.9 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 120, 40]
+[[case.do]]
+fill = "ice"
+rect = [52, 41, 68, 56]
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.series]]
+name = "ice_top"
+measure = "top_px"
+material = "ice"
+[[case.series]]
+name = "ice_y"
+measure = "com_y_px"
+material = "ice"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+[[case.series]]
+name = "water_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "water_min"
+measure = "temp_min_c"
+material = "water"
+[[case.series]]
+name = "t_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "closed to the air: the heat in the matter stays the start to 0.1 %"
+[[case.expect]]
+series = "ice_top"
+reduce = "mean"
+from = 3.0
+to = 8.0
+range = [42.5, 43.5]
+kind = "law"
+basis = "Archimedes: the 40 px of water rise by the 220 px the ice displaces over 120 px, to 41.8 px; ice at 917 kg/m3 in water at 1000 floats with 8.3 % of its 15 px above that, its top at 43.0 px; half a pixel either way"
+[[case.expect]]
+series = "ice_y"
+reduce = "mean"
+from = 3.0
+to = 8.0
+range = [35.0, 36.0]
+kind = "law"
+basis = "the same block, 15 px tall, its centre 7.5 px below its top: 35.5 px. A block that slumps into a raft sits higher"
+[[case.expect]]
+series = "ice"
+reduce = "settle"
+below = 1.0
+range = [19.0, 49.0]
+kind = "law"
+basis = "melting from its sides, half-width 0.1125 m, at hΔT / (rho L): natural convection of water on a vertical ice face h 300 to 600 W/m2 K (Incropera, typical), ΔT 25 to 30 K, gives 1900 to 4600 s real, 19 to 49 s at the cut. Conduction alone (no thermal buoyancy in the water) would take some 100 times longer"
+[[case.expect]]
+series = "water_mean"
+reduce = "last"
+range = [24.05, 25.05]
+kind = "law"
+basis = "the box's balance: 4800 x 1000 x 4.186 (30 - T) = 240 (917 x 2.1 x 10 + 1000 (334 + 4.186 T)) gives T = 24.55 C, within 0.5 K (the real masses give 24.97 C)"
+[[case.expect]]
+series = "water_min"
+reduce = "min"
+range = [0.0, 30.0]
+kind = "law"
+basis = "liquid water stays at or above its freezing point: meltwater at the ice's face sits near 0 C, never below"

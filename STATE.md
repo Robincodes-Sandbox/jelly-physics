@@ -20,6 +20,8 @@
   the box, every expectation a law with its working. Both cases WRONG: the lava loses 3.4 % of its heat by 60 s
   against 12 to 25 %, never crusts, and liquid water beside it reaches 193 C (cut c). Causes: no sub-cell skin
   and no submerged boiling; the design is in the ADR. Both fixes go in `heat.wgsl`, blocked on the revert above.
+  `data/cases/18-demo-ice.toml`, 2 kg of ice in 40 L at 30 C: WRONG, the block slumps into a raft (ice is granular)
+  and melts none of itself in 67 min-equivalent against 32 to 82 min, since water has no thermal buoyancy.
 - **Next:** ADR 0055 in its order (mixing and mixing-limited burn first), then the new look cases (flash, water, sand,
   starve). Then the earlier list below.
 
