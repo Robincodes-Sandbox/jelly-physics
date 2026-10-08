@@ -53,6 +53,7 @@ impl Live {
         (self.substeps, self.vmax) = (n, m.vmax);
         let g = &m.gpu;
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
+        super::flats::camera(&mut self.ctl, dt_s);
         g.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
         g.queue.write_buffer(&self.tally, 4, bytemuck::bytes_of(&offered));
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });

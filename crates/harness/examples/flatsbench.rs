@@ -5,8 +5,8 @@
 //! the picture timed on the GPU by phase, the grid and the dispatches, so k = 1 and k = 3 can be set side by side.
 //! With `load` = island, the viewer's `?flats=k` instead: its islands, drawn as it draws them, the pour on the front.
 //! It is drawn every tick, as the viewer does, and at each second drawn again with the picture's skip of hidden
-//! pixels off: the pixels that differ are counted, and the two frames and the difference written to
-//! `target/flatsbench/` (`hide-<s>.png`, `full-<s>.png`, `diff-<s>.png`, differing pixels red). Non-zero on any.
+//! pixels off, in the 3D look and as cards: the pixels that differ are counted, and the two frames and the difference
+//! written to `target/flatsbench/` (`<look>-hide-<s>.png`, `-full-`, `-diff-`, differing pixels red). Non-zero on any.
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::{SceneId, SANDBOX_H, SANDBOX_W, WALL};
@@ -46,6 +46,9 @@ fn main() -> Result<(), String> {
         jp_harness::flats::look(&mut look, k as u32, d, sc.view);
     }
     live.show(&look);
+    if let Some(e) = live.failed() {
+        return Err(e);
+    }
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     let (nx, ny) = live.matter.grid();
@@ -66,7 +69,19 @@ fn main() -> Result<(), String> {
             }
         }
         if island {
-            differing += compare(&mut live, sec)?;
+            if std::env::var_os("SURF").is_some() {
+                let s = live.surfaces()?;
+                for f in 0..k as usize {
+                    let vw = s.len() / 5;
+                    let row: Vec<u32> = (0..vw).map(|x| s[f * vw + x][0]).collect();
+                    let odd: Vec<(usize, u32, u32)> = (1..vw - 1).filter(|&x| row[x].abs_diff(row[x - 1]).min(row[x].abs_diff(row[x + 1])) > 2).map(|x| (x, row[x - 1], row[x])).collect();
+                    println!("     flat {f} of {vw} columns: {} outliers {:?}", odd.len(), &odd[..odd.len().min(24)]);
+                }
+            }
+            differing += compare(&mut live, sec, "depth")?;
+            live.set_depth_look(false);
+            differing += compare(&mut live, sec, "cards")?;
+            live.set_depth_look(true);
         }
         let np = live.read_particles()?.len();
         let ms = t0.elapsed().as_secs_f64() * 1e3 / f64::from(hz);
@@ -76,6 +91,12 @@ fn main() -> Result<(), String> {
         }
         let step = least(|| live.matter.profile())?;
         let view = least(|| live.profile_view())?;
+        if island {
+            live.set_depth_look(false);
+            let cards = least(|| live.profile_view())?;
+            live.set_depth_look(true);
+            println!("     view {:.3} ms in depth, {:.3} ms as cards", phase(&view, "view"), phase(&cards, "view"));
+        }
         let gpu: f64 = live.matter.phase_names().iter().map(|n| substeps * phase(&step, n)).sum::<f64>() + phase(&view, "view");
         println!("{sec:2} s {} np {np:6} sub {substeps:4.1} vmax {:5.2} wall {ms:6.2} ms gpu {gpu:6.2} ms", if input.pour { "pour" } else { "rest" }, live.vmax);
         if gpu > worst.0 {
@@ -95,7 +116,7 @@ fn main() -> Result<(), String> {
 }
 
 /// The frame with hidden pixels skipped against every pixel drawn, from the same matter: the pixels that differ.
-fn compare(live: &mut Live, sec: u32) -> Result<usize, String> {
+fn compare(live: &mut Live, sec: u32, look: &str) -> Result<usize, String> {
     let (w, h, hide) = live.capture()?;
     live.set_hiding(false);
     let (_, _, full) = live.capture()?;
@@ -114,9 +135,9 @@ fn compare(live: &mut Live, sec: u32) -> Result<usize, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let (w, h) = (w as usize, h as usize);
     for (name, rgba) in [("hide", hide), ("full", full), ("diff", diff)] {
-        jp_harness::media::png(&dir.join(format!("{name}-{sec}.png")), &jp_render::Image { w, h, rgba }, 1)?;
+        jp_harness::media::png(&dir.join(format!("{look}-{name}-{sec}.png")), &jp_render::Image { w, h, rgba }, 1)?;
     }
-    println!("     {n} of {} pixels differ with hidden pixels skipped", w * h);
+    println!("     {look}: {n} of {} pixels differ with hidden pixels skipped", w * h);
     Ok(n)
 }
 

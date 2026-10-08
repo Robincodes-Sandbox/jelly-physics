@@ -46,7 +46,8 @@ fn gap(y: u32) -> bool {
 // With flats (ADR 0050), whether the picture can skip pixel c because the screen never shows it: a row between flats
 // or above one, a back pixel drawn wholly off the frame, or one wholly under the front flat's solid top, with a pixel
 // to spare each way. The top is last frame's, so a back pixel uncovered faster than that shows its last colour for a
-// frame. The front is never hidden, and nothing changes in the matter.
+// frame. The front is never hidden, and nothing changes in the matter. In the 3D look the march reads every back
+// flat's surface, under the front and past the frame's edges as well, so only the rows between flats are skipped.
 fn hidden(c: u32) -> bool {
     let y = c / ctl.vw;
     if (gap(y)) { return true; }
@@ -55,6 +56,7 @@ fn hidden(c: u32) -> bool {
     let ly = f32(y) - f32(f) * ctl.fstride;
     if (f == 0u) { return false; }
     if (f >= min(ctl.nflat, 5u)) { return true; }
+    if (ctl.cam[0].w != 0.0) { return false; }
     let q = ctl.fl[f];
     let cx = 0.5 * f32(ctl.vw);
     let lx = f32(c % ctl.vw);

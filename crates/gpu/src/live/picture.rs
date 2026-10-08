@@ -68,10 +68,10 @@ pub(super) fn draw_to(draw: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, enc: 
     rp.draw(0..3, 0..1);
 }
 
-/// The pipeline that fits the view's image to the target; its bindings are the view's control block, the image and
-/// the colour tables (for the background around it).
+/// The pipeline that fits the view's image to the target; its bindings are the view's control block, the image, the
+/// colour tables (for the background around it) and the flats' surfaces (the 3D look).
 pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    let entries: Vec<wgpu::BindGroupLayoutEntry> = (0..3)
+    let entries: Vec<wgpu::BindGroupLayoutEntry> = (0..4)
         .map(|b| wgpu::BindGroupLayoutEntry {
             binding: b,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -100,7 +100,7 @@ pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) 
     })
 }
 
-pub(super) fn draw_bind(device: &wgpu::Device, pipe: &wgpu::RenderPipeline, bufs: [&wgpu::Buffer; 3]) -> wgpu::BindGroup {
+pub(super) fn draw_bind(device: &wgpu::Device, pipe: &wgpu::RenderPipeline, bufs: [&wgpu::Buffer; 4]) -> wgpu::BindGroup {
     let entries: Vec<wgpu::BindGroupEntry> = bufs.iter().enumerate().map(|(k, b)| wgpu::BindGroupEntry { binding: k as u32, resource: b.as_entire_binding() }).collect();
     device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("draw"), layout: &pipe.get_bind_group_layout(0), entries: &entries })
 }

@@ -12,7 +12,9 @@
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
     what the screen never shows, 0.52 to 0.42 ms, pixel for pixel the same frame (`flatsbench 3 island`). Looser
     solves behind are the next saving if one is needed: the solve is ~11 ms, the picture under 0.5.
-  - The 3D look (ADR 0050 "Looking 3D": a field per flat lerped in depth, raymarched, with camera drift).
+  - Done 2026-10-08 night: the 3D look (ADR 0050 "Looking 3D"), as a heightfield a flat and a column march
+    (`surface.wgsl`, `relief.wgsl`), on by default, V toggles. 82 fps against 86 as cards, view 1.5 ms against 0.5,
+    parity 0 pixels in both looks. Waiting on Robin's eye. Next for it: spray in depth, smoke in depth, AO.
   - Crossing between flats; sleeping.
   - Viscosity and heat lengths scaled in the back flats.
 

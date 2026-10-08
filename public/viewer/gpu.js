@@ -48,7 +48,7 @@ export async function open(canvas, scene, size, density = 1) {
   const m = await glue();
   let view;
   try {
-    // ?flats=3: the sandbox stacked into flats with an island in each (ADR 0050); [ and ] step the tools' flat.
+    // ?flats=3: the sandbox stacked into flats with an island in each (ADR 0050); [ and ] step the tools' flat, V the look.
     const flats = Number(new URLSearchParams(location.search).get('flats')) || 1;
     view = flats > 1
       ? await m.GpuView.create_flats(canvas, flats, size, EXTRA * density * density * flats)
@@ -71,10 +71,14 @@ export async function start(canvas, i) {
   }
 }
 
-// [ steps the tools one flat back, ] one forward; the hint names the flat.
+// [ steps the tools one flat back, ] one forward; the hint names the flat. V turns the 3D look off and on; ?depth=0
+// starts with it off.
 function stepFlats(view) {
   let flat = 0;
+  let depth = new URLSearchParams(location.search).get('depth') !== '0';
+  view.depth_look(depth);
   addEventListener('keydown', (e) => {
+    if (e.key === 'v' && !e.metaKey && !e.ctrlKey) { depth = !depth; view.depth_look(depth); return; }
     if (e.key !== '[' && e.key !== ']') return;
     flat = Math.max(0, Math.min(view.flats() - 1, flat + (e.key === '[' ? 1 : -1)));
     view.set_flat(flat);

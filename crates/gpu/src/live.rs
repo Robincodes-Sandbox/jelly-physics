@@ -65,6 +65,10 @@ struct Ctl {
     pick: u32,
     /// Per flat: scale, offset x, offset y (frame pixels) and fog (`flats.rs`).
     fl: [[f32; 4]; flats::MAX_FLATS],
+    /// The 3D look (`flats.rs`): the camera's drift in frame pixels a flat back (x, y), its clock in seconds, and 1
+    /// when on; then a flat's rise on the screen, the back flats' level row, a flat's depth in frame pixels, and the
+    /// scale from one flat to the next.
+    cam: [[f32; 4]; 2],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -140,6 +144,8 @@ pub struct Live {
     /// The look shown and its packed colours, which ground edits write into.
     look: Look,
     colours: wgpu::Buffer,
+    /// The flats' surfaces for the 3D look, a row and a colour per flat and column (`surface.wgsl`).
+    surf: wgpu::Buffer,
     /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
     erase_buf: wgpu::Buffer,
     erase: Vec<[f32; 4]>,
@@ -247,7 +253,7 @@ impl Live {
         let draw = draw_pipeline(&matter.gpu.device, config.format);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
-        let (view_ops, brush_ops, draw_bind, colours) = look::build(&mut matter, &mut ctl, &ctl_buf, &draw, &blank);
+        let (view_ops, brush_ops, draw_bind, colours, surf) = look::build(&mut matter, &mut ctl, &ctl_buf, &draw, &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
@@ -290,6 +296,7 @@ impl Live {
             rb: readback::Readback::new(n),
             look: blank,
             colours,
+            surf,
             erase_buf,
             erase: Vec::new(),
             placed: Vec::new(),

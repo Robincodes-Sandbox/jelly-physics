@@ -87,12 +87,16 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   rises far enough hides them.
 - The picture skips what the screen never shows (rows between flats, back pixels off the frame or under the front):
   0.52 to 0.42 ms. The same frame pixel for pixel as drawing everything (`flatsbench 3 island`, 0 differing).
-- No crossing between flats, no sleeping, no 3D look yet.
+- The 3D look, on by default: the flats drawn as one landscape, mixed in depth between them, lit from behind with cast
+  shadows, ripples and glints on the sea, fogged by depth, with a slow camera drift. 82 fps in the viewer against 86
+  as cards; the view 1.5 ms against 0.5 (ADR 0050 "Looking 3D"). Pixel parity with the full draw holds in both looks.
+- No crossing between flats, no sleeping. Spray behind the front still shows as a sheet, not a cloud.
 
 ### Try
-- https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, in three slices. Pour
-  with the drop tool; [ steps the tools one flat back, ] one forward (the tab title names the flat). Pour a lot into
-  the front and watch it climb over the back seas.
+- https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
+  depth. Watch the drift for a few seconds; V switches to the old cards and back. Pour with the drop tool; [ steps the
+  tools one flat back, ] one forward (the tab title names the flat). Pour a lot into the front and watch it climb over
+  the back seas. `&depth=0` starts as cards.
 
 ## gpu-solver
 

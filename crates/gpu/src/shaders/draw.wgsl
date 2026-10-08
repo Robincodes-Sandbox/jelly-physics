@@ -1,20 +1,22 @@
 // The live view's picture: the image `view.wgsl` drew, fitted to the screen, one world pixel a crisp square. With
 // flats (ADR 0050) the frame is one flat tall and the image holds them stacked: each screen pixel looks through the
 // flats front to back, each further one smaller, raised and fogged (`live/flats.rs`), and the first that is not
-// background there is what it shows.
+// background there is what it shows. In the 3D look the frame is `relief.wgsl`'s, shown as it is.
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
     bvy: f32, br: f32, sw: f32, sh: f32,
     scale: f32, offx: f32, offy: f32, wpx: f32,
     wpy: f32, vref: f32, thr: f32, nramp: u32,
-    nmat: u32, gmask: u32, mode: u32, _pad: u32,
+    nmat: u32, gmask: u32, mode: u32, full: u32,
     fh: f32, nflat: u32, fstride: f32, pick: u32,
     fl: array<vec4<f32>, 5>,
+    cam: array<vec4<f32>, 2>,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;
 @group(0) @binding(2) var<storage, read> look: array<u32>;
+@group(0) @binding(3) var<storage, read> deep: array<u32>;
 
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -38,6 +40,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
         return rgb(img[py * ctl.vw + px]);
     }
+    if (ctl.cam[0].w != 0.0) { return rgb(deep[u32(y) * ctl.vw + u32(x)]); }
     let cx = 0.5 * f32(ctl.vw);
     for (var f = 0u; f < 5u; f++) {
         if (f >= ctl.nflat) { break; }

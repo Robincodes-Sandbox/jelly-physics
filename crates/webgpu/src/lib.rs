@@ -75,6 +75,11 @@ impl GpuView {
         self.live.set_flat(flat);
     }
 
+    /// The flats as one landscape in depth (ADR 0050, the default), or with `on` false as cards one behind another.
+    pub fn depth_look(&mut self, on: bool) {
+        self.live.set_depth_look(on);
+    }
+
     /// Flats in the view.
     pub fn flats(&self) -> u32 {
         self.live.flats().0

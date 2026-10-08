@@ -12,3 +12,16 @@ So "bit for bit as before" holds per compile, not per formula. To prove an edit 
 reverting one kernel at a time against a recorded series (`jp series 0 0.1 30 2 --gpu`, `diff`), and prove the
 values themselves with a blow-up probe like the one above. The physics is then the same and the bits are the new
 compile's; the dam break bands moved in the third decimal (front 1.605 to 1.592 sqrt(gH)).
+
+## A shader that fails to compile shows only as "view phase went unstamped" (2026-10-08, ADR 0050)
+
+WGSL reserves more words than it uses (`smooth`, `from`, and the rest of its long reserved list), and a module made
+by concatenating files fails on a name defined twice (`NONE` as a `u32` in one, an `f32` in the next). The error is
+held in `live.failed()`; a harness that does not check it after `show` reports only that a phase's timestamps never
+arrived. `flatsbench` now checks it. Check `failed()` in any new example first.
+
+## Few threads with long loops: precompute in parallel, march with loads (2026-10-08, ADR 0050)
+
+The 3D look's column march is a thread a frame column, about 1,200 threads: too few to hide memory latency. With
+each step's height, slope and 24-step shadow inside the march it cost 5 to 11 ms; the same work as a separate pass
+over every (step, column), with the march reading one entry a step, cost 1 ms. The image was the same.

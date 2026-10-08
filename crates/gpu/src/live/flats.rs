@@ -1,6 +1,9 @@
 //! The flats of ADR 0050 in the picture: the stacked world drawn one flat behind another, each further one smaller,
 //! raised and fogged, and the pointer taken onto the flat the tools act on. With one flat the frame is the look and
 //! every transform is the identity.
+//!
+//! The 3D look (ADR 0050, "Looking 3D") reads the same placements as samples of one volume: `draw.wgsl` marches each
+//! screen pixel back through the flats over their surfaces mixed in depth, and the camera drifts so the depth shows.
 
 use super::look::Look;
 use super::{Ctl, Live};
@@ -15,6 +18,12 @@ const DEPTH_SCALE: f32 = 0.8;
 const DEPTH_RISE: f32 = 0.22;
 /// Each flat back is mixed this much further toward the fog colour.
 const DEPTH_FOG: f32 = 0.3;
+/// The camera's drift: frame pixels a flat back at its widest, across and (half as far) up and down, and the seconds
+/// of one sweep across. Slow and small: the depth shows without the stage swinging.
+const DRIFT_PX: f32 = 7.0;
+const DRIFT_PERIOD_S: f32 = 14.0;
+/// A flat's depth in the 3D look, as a multiple of its rise on the screen: how steep a slope between flats reads.
+const DEPTH_PER_RISE: f32 = 1.6;
 
 /// Sets the control block's flats from `look`.
 pub(super) fn layout(ctl: &mut Ctl, look: &Look) {
@@ -32,6 +41,19 @@ pub(super) fn layout(ctl: &mut Ctl, look: &Look) {
         let rise = front + DEPTH_RISE * ctl.fh * f as f32 - scale * level;
         *q = [scale, 0.0, rise, 1.0 - (1.0 - DEPTH_FOG).powi(k)];
     }
+    let r = DEPTH_RISE * ctl.fh;
+    ctl.cam[0][3] = if n > 1 { 1.0 } else { 0.0 };
+    ctl.cam[1] = [r, back, r * DEPTH_PER_RISE, DEPTH_SCALE];
+}
+
+/// The camera's drift `dt_s` on, while the 3D look is on: a slow Lissajous sweep, so no two passes look alike.
+pub(super) fn camera(ctl: &mut Ctl, dt_s: f32) {
+    if ctl.cam[0][3] == 0.0 || !dt_s.is_finite() {
+        return;
+    }
+    let t = (ctl.cam[0][2] + dt_s.clamp(0.0, 0.25)) % (1000.0 * DRIFT_PERIOD_S);
+    let w = std::f32::consts::TAU / DRIFT_PERIOD_S;
+    ctl.cam[0] = [DRIFT_PX * (w * t).sin(), 0.5 * DRIFT_PX * (0.618 * w * t).sin(), t, 1.0];
 }
 
 /// Gravity in the flats behind the front, scaled by one over their world scale (Froude: a world twice the size, drawn
@@ -52,6 +74,8 @@ pub(super) fn gravity(m: &mut GpuMatter, look: &Look) {
 pub(super) fn onto(c: &Ctl, fx: f32, fy: f32) -> (f32, f32) {
     let f = (c.pick as usize).min(MAX_FLATS - 1);
     let [scale, dx, dy, _] = c.fl[f];
+    // The 3D look samples flat f at the screen point moved by the drift f times.
+    let (fx, fy) = if c.cam[0][3] != 0.0 { (fx + c.cam[0][0] * f as f32, fy + c.cam[0][1] * f as f32) } else { (fx, fy) };
     let cx = 0.5 * c.vw as f32;
     let lx = cx + (fx - cx - dx) / scale;
     let ly = (fy - dy) / scale + f as f32 * c.fstride;
@@ -69,11 +93,26 @@ impl Live {
         self.ctl.pick = flat.min(self.ctl.nflat.max(1) - 1);
     }
 
+    /// Whether flats are drawn as one 3D volume (the default) or as flat cards one behind another.
+    pub fn set_depth_look(&mut self, on: bool) {
+        if self.ctl.nflat > 1 {
+            self.ctl.cam[0] = if on { [0.0, 0.0, self.ctl.cam[0][2], 1.0] } else { [0.0; 4] };
+            self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+        }
+    }
+
     /// Whether the picture skips the pixels of the flats that the screen hides (the default), or draws every one: the
     /// two must show the same frame but where something uncovers faster than a frame.
     pub fn set_hiding(&mut self, on: bool) {
         self.ctl.full = u32::from(!on);
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// The 3D look's surfaces as the last picture found them: per flat and column, the row above the flat's floor (0
+    /// for none), the colour, with bit 24 set for a liquid's, and the row smoothed across columns as an f32's bits.
+    pub fn surfaces(&self) -> Result<Vec<[u32; 3]>, String> {
+        let bytes = self.matter.gpu.read(&self.surf, self.surf.size())?;
+        Ok(bytemuck::cast_slice::<u8, u32>(&bytes).as_chunks::<3>().0.to_vec())
     }
 
     /// Flats in the look, and the one the tools act on.

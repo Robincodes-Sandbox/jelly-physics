@@ -167,19 +167,35 @@ skip off (`Live::set_hiding`): 0 of 823k pixels differ in any second, pouring or
 
 ## Looking 3D (Robin, 2026-10-08: a demo video should leave people wondering how it's a 3D simulation)
 
-Not built; the plan for the look once the flats run:
+Built (2026-10-08 night) as a heightfield and a voxel-space column march, not the signed distance fields and
+per-pixel raymarch first planned. On by default with flats; `?depth=0` starts without it, V toggles it.
 
-- **The flats are samples of one volume, not cards.** Per flat and material, a signed distance field from its
-  occupancy (jump flooding, about log2 of the size in passes). Between two flats the field is the linear mix of
-  theirs, which morphs one outline into the next: a continuous 3D surface through the flats.
-- **Raymarched with a perspective camera.** Each screen pixel marches front to back through the volume (a fixed
-  step ceiling), shades from the field's 3D gradient (light, soft shadow, ambient occlusion), and water gets
-  specular and refraction from the same normals.
-- **Motion parallax sells it.** A camera that drifts and orbits a few degrees, never far enough to see a flat edge
-  on. The tank framed as a glass diorama or faded to fog front and back, so the finite depth reads as a box.
-- **Spray and grains in flight** drawn at a z jittered from their seed between their flat and the next, so a splash
-  is a cloud, not a sheet. Crossing between flats (stage C) supplies the real motion in depth that keeps the layers
-  from moving in lockstep.
+- **One surface a flat and column** (`surface.wgsl`): the top of the first run of three drawn pixels that are not
+  terrain, read from the picture each frame, with its colour (a liquid's from the run's third pixel, under the
+  bright surface row). `edges` carries the nearest real surface over a flat's wall columns; `shape` keeps a ±10
+  column average beside the raw row.
+- **Between flats** a surface at depth t is `mix(shapeA, shapeB, u) + detailA (1-u)^3 + detailB u^3`: landforms
+  morph from one flat into the next while a grain or a drift of debris stays local rather than drawn out in depth.
+  Flats mix by world column, narrowing by the flats' ratio a flat back (`pow(0.8, t - f)`), so lines running back in
+  depth meet at the vanishing point. Mixing by screen column drew every back column as a streak.
+- **The march** (`relief.wgsl`): one thread a frame column goes front to back in 512 steps over all the flats. The
+  front is the cut face, drawn as the cards draw it. Each step's surface fills the rows it rises above everything
+  nearer; at each flat it passes, that flat's spray over its surface shows from its picture. Colour comes from a
+  dither between the two flats and a jitter of two columns. Light from behind and above (shadows fall toward the
+  eye), 24-step cast shadows, per-grain brightness, ripples and a specular glint on liquids, fog by depth, haze at
+  the horizon. The last flat's skyline is the horizon.
+- **The camera drifts** 7 px a flat back on a 14 s Lissajous: the nearer flats slide over the further ones.
+- **Cost, split for occupancy.** The march is a thread a column, about 1,200 threads, too few to hide latency. Doing
+  each step's height, normal and shadow in the march cost 5 to 11 ms. A parallel `field` pass (513 steps x columns,
+  three words each) now computes them first, and the march is a load a step: the view went from 0.5 ms as cards to
+  1.5 ms in depth (flatsbench, 1225 x 672, a loaded GPU), and the viewer from 86 to 82 fps. The per-fragment
+  raymarch it replaced ran at 7 fps. None of it is built or dispatched without flats.
+- **Hiding.** The depth look needs every back surface, so `view.wgsl`'s skip only drops the rows between flats
+  there. flatsbench 3 island diffs both looks against a full draw every second: 0 pixels.
+
+Still to come: spray and grains in flight at a z jittered between flats (a splash as a cloud, not a sheet), crossing
+in depth (stage C) for real motion between the layers, smoke and steam drawn in depth, ambient occlusion, and a skip
+under each back flat's surface from the last frame's surfaces.
 
 ## Stages
 
@@ -217,6 +233,10 @@ E. **Theatre**: growth, trees, puppets, scales, each its own ADR.
 The CPU world already settles (ADR 0019), which is stage B's reference. Flats port as a world K times as tall with
 walls; the crossing as a shared function in `jp_world` over columns, called from both paths, the WGSL a
 transcription. A row in `docs/backport.md` per stage.
+
+The 3D look is drawing alone and reads only the picture: `surface`, `shape`, `field` and `relief` port to the CPU
+renderer as functions over its image, column by column, with the same constants. Not ported yet; a row in
+`docs/backport.md`.
 
 ## Questions for Robin
 

@@ -4,7 +4,7 @@
 
 use super::picture::draw_bind;
 use super::{Ctl, Live};
-use crate::kernels::{groups, Cfg, Op};
+use crate::kernels::{groups, Cfg, Dispatch, Op};
 use crate::GpuMatter;
 
 /// What the view draws and in which colours: `w` by `h` world pixels from (x0, y0), y up.
@@ -66,6 +66,12 @@ pub(super) fn terrain_at(look: &Look) -> usize {
 /// The view's control block, before each shader that reads it.
 const CTL: &str = include_str!("../shaders/ctl.wgsl");
 
+/// Columns a workgroup of `relief.wgsl`: few threads in all, so small groups spread over the cores.
+const RELIEF_GROUP: u32 = 64;
+/// Depth steps a column of the 3D look marches across all the flats: enough that a step rises less than a row on the
+/// sea. `relief.wgsl` holds a row, a normal and a shade for each step of each column.
+const RELIEF_STEPS: u32 = 512;
+
 /// Grain colours a material: one per seed.
 const SEEDS: usize = 256;
 
@@ -108,7 +114,7 @@ pub(super) fn build(
     ctl_buf: &wgpu::Buffer,
     draw: &wgpu::RenderPipeline,
     look: &Look,
-) -> (Vec<Op>, Vec<Op>, wgpu::BindGroup, wgpu::Buffer) {
+) -> (Vec<Op>, Vec<Op>, wgpu::BindGroup, wgpu::Buffer, wgpu::Buffer) {
     let (w, h) = (look.w.max(1), look.h.max(1));
     let colours = packed(look, w, h);
     let (w, h) = (w as u32, h as u32);
@@ -141,10 +147,33 @@ pub(super) fn build(
     // The air over it all (ADR 0052): smoke, flame and steam.
     let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
     let ab = g.bind(&am, Cfg { n: np, a: matter.heat.heat_unit.to_bits(), ..Cfg::default() }, &matter.params, &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats]);
+    // The 3D look (ADR 0050), where the look has flats: their surfaces from the matter before the air goes over it,
+    // then relief.wgsl's frame, which the draw shows in place of the cards. Without flats, word-sized stand-ins.
+    let flats = ctl.nflat > 1;
+    let field = (RELIEF_STEPS + 1) * w;
+    let size = |n: u64| if flats { n } else { 4 };
+    let surf = g.storage("flat surfaces", size(12 * u64::from(w) * super::flats::MAX_FLATS as u64));
+    let deep = g.storage("relief", size(4 * u64::from(np)));
+    if flats {
+        let steps = g.storage("relief steps", 12 * u64::from(field));
+        let src = format!(
+            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\n{}{}",
+            include_str!("../shaders/surface.wgsl"),
+            include_str!("../shaders/relief.wgsl")
+        );
+        let sm = g.module("flat surfaces", &src, 7);
+        let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &surf, &deep, &steps]);
+        let per_flat = groups(w * super::flats::MAX_FLATS as u32);
+        view_ops.push(Op { pipe: g.pipe(&sm, "surface"), bind: sb, groups: per_flat });
+        view_ops.push(Op { pipe: g.pipe(&sm, "edges"), bind: sb, groups: groups(super::flats::MAX_FLATS as u32) });
+        view_ops.push(Op { pipe: g.pipe(&sm, "shape"), bind: sb, groups: per_flat });
+        view_ops.push(Op { pipe: g.pipe(&sm, "field"), bind: sb, groups: groups(field) });
+        view_ops.push(Op { pipe: g.pipe(&sm, "relief"), bind: sb, groups: Dispatch::Direct([w.div_ceil(RELIEF_GROUP), 1]) });
+    }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
-    let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look]);
-    (view_ops, brush_ops, bind, look)
+    let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look, &deep]);
+    (view_ops, brush_ops, bind, look, surf)
 }
 
 impl Live {
@@ -156,8 +185,8 @@ impl Live {
 
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
-        let (v, b, d, c) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
-        (self.view_ops, self.brush_ops, self.draw_bind, self.colours) = (v, b, d, c);
+        let (v, b, d, c, s) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
+        (self.view_ops, self.brush_ops, self.draw_bind, self.colours, self.surf) = (v, b, d, c, s);
         self.look = look.clone();
         self.stamps.forget();
         self.resize(self.config.width, self.config.height);
