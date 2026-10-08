@@ -192,3 +192,74 @@ reduce = "max"
 range = [0.0, 0.01]
 kind = "look"
 basis = "Ohnesorge about 200 at the pixel: no drops form; under 1 % of honey's particles alone at any sample"
+
+[[case]]
+id = "thick/tar-column"
+category = "thick"
+title = "a slender column of tar shortens under its own weight at the rate its viscosity gives"
+about = "Tar 8 px wide and 80 high standing on the floor, at 1e5 Pa s. A slender column with free sides is in plane extension: the stress at height y is rho g (H - y) and the strain rate that over 4 mu (the planar Trouton viscosity), so the top sinks at rho g H^2 / (8 mu), 1.21 px/s at the start, and H(t) = H0 / (1 + t rho g H0 / (8 mu)). Catches a viscous solve that holds a free surface's normal strain at zero (ADR 0048 stage B: the column stood rigid) and one too runny to resist (the sweeps)."
+gpu_only = true
+world = [80, 90]
+seconds = 4
+sample_hz = 4
+[[case.do]]
+fill = "tar"
+rect = [36, 0, 44, 80]
+[[case.series]]
+name = "top"
+measure = "top_px"
+material = "tar"
+[[case.series]]
+name = "speed"
+measure = "speed_max"
+[[case.expect]]
+series = "top"
+reduce = "last"
+range = [74.5, 76.4]
+kind = "law"
+basis = "rho 1030, mu 1e5, H0 1.2 m: H(4 s) = 75.4 px, a fall of 4.6 px from 80; the no-slip floor holds the lowest column width back, so up to 20 % less, and 20 % more for the grid"
+
+[[case]]
+id = "thick/tar-u-tube"
+category = "thick"
+title = "tar in two reservoirs joined at the floor finds one level at the rate Poiseuille gives"
+about = "Two reservoirs 30 px wide, tar 50 px deep on the left and 10 on the right, joined by a gap 8 px high under a rock wall 20 px thick. At 1000 Pa s the flow through the gap is Poiseuille's, q = rho g dh G^3 / (12 mu L), so the difference decays as exp(-t / tau) with 1 / tau = rho g G^3 / (12 mu L) (1 / W_l + 1 / W_r), tau 46 s. A pressure difference across metres drives the stiff liquid with its whole-channel mobility, not one cell's (ADR 0047's weight)."
+gpu_only = true
+world = [80, 60]
+seconds = 20
+sample_hz = 2
+set = { "tar.viscosity_pa_s" = 1000.0 }
+[[case.do]]
+fill = "rock"
+rect = [30, 8, 50, 60]
+[[case.do]]
+fill = "tar"
+rect = [0, 0, 30, 50]
+[[case.do]]
+fill = "tar"
+rect = [30, 0, 50, 8]
+[[case.do]]
+fill = "tar"
+rect = [50, 0, 80, 10]
+[[case.series]]
+name = "left"
+measure = "level_px"
+material = "tar"
+region = [0, 0, 30, 60]
+[[case.series]]
+name = "right"
+measure = "level_px"
+material = "tar"
+region = [50, 0, 80, 60]
+[[case.series]]
+name = "difference"
+measure = "level_px"
+material = "tar"
+region = [0, 0, 30, 60]
+minus = "right"
+[[case.expect]]
+series = "difference"
+reduce = "last"
+range = [23.5, 30.0]
+kind = "law"
+basis = "rho 1030, mu 1000, G 0.12 m, L 0.3 m, W 0.45 m each: 1 / tau = 0.0216 /s, 40 px to 26.0 at 20 s; the entries and the reservoirs only add resistance, so up to 15 % slower, and 10 % faster for the grid"
