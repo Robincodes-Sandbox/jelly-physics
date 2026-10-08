@@ -9,8 +9,12 @@ import { along, Stroke, drawOverlay } from './tools.js';
 import { openRadial } from './radial.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
+import * as session from './session.js';
+import { Replay } from './record.js';
 
 const SIZE = 0.015;
+const WHEEL_STEP_PX = 60;
+let wheel = 0;
 const TICK_S = 1 / 60;
 const BUDGET_MS = 12;
 // A held pointer pours one row a tick: at 60 rows/s and 1.5 cm the stream leaves at 0.9 m/s, a tap running.
@@ -157,6 +161,9 @@ async function start(bytes) {
   } else if ($('path').value === 'webgpu') {
     gpuWhy = METRICS ? 'metrics record on the CPU path' : 'a save loads on the CPU path';
   }
+  // A replay feeds the recorded calls to the bare view, its surface size among them; otherwise every call is logged.
+  const replay = view && replaying ? new Replay(replaying, replaying.meta.to) : null;
+  if (!replay) view = session.begin(view, canvas, { scene: Number($('scene').value), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
   // Whole screen pixels per world pixel, the largest that fits the window both ways.
@@ -169,7 +176,7 @@ async function start(bytes) {
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     if (METRICS) metrics.canvas.width = w * scale;
-    if (view) {
+    if (view && !replay) {
       [canvas.width, canvas.height] = surface();
       view.resize(canvas.width, canvas.height);
     }
@@ -185,11 +192,16 @@ async function start(bytes) {
     pointer.cy = (e.clientY - r.top) * canvas.height / r.height;
   };
   canvas.oncontextmenu = (e) => e.preventDefault();
-  // The wheel steps the brush through its sizes: up larger, down smaller.
+  // The wheel steps the brush through its sizes: up larger, down smaller. A trackpad sends many small events a swipe,
+  // so the travel is summed and a size taken each WHEEL_STEP_PX; a mouse's line clicks step one each.
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    wheel = e.deltaMode === 0 ? wheel + e.deltaY : Math.sign(e.deltaY) * WHEEL_STEP_PX;
+    const n = Math.trunc(wheel / WHEEL_STEP_PX);
+    if (!n) return;
+    wheel -= n * WHEEL_STEP_PX;
     const s = $('brush');
-    s.selectedIndex = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex + (e.deltaY < 0 ? 1 : -1)));
+    s.selectedIndex = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex - n));
     dirty = true;
   }, { passive: false });
   // In drop mode on the CPU path, pressed on a body the pointer is a hand, and with a solid it draws a body's
@@ -225,7 +237,7 @@ async function start(bytes) {
     }
     pointer.down = false; pointer.grab = false; pointer.rect = null;
   };
-  pane = { h, w, ht, label, view, adapter, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
+  pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
   if (view && $('temp').checked) view.temperature_view(true);
   metrics.n = 0;
   stroke = new Stroke(jp.jp_view_x0(h), jp.jp_view_y0(h), w, ht);
@@ -233,7 +245,7 @@ async function start(bytes) {
   setMode(mode);
   $('save').disabled = !!view;
   $('start').hidden = $('scene').value !== '3';
-  if ($('scene').value === '3' && !(bytes instanceof ArrayBuffer)) {
+  if ($('scene').value === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh));
@@ -296,7 +308,7 @@ $('brush').onchange = () => { dirty = true; };
 for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 setShape('circle');
 addEventListener('keydown', (e) => {
-  if (e.target.closest?.('select, input') || e.metaKey || e.ctrlKey) return;
+  if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey) return;
   if (e.key === 'q') setMode('drop');
   if (e.key === 'w') setMode('draw');
   if (e.key === 'x') setMode('erase');
@@ -403,6 +415,7 @@ function frame(now) {
     $('status').textContent = `physics v${jp.jp_physics_version()}  cpu wasm${why}  ${THREADS} thread${THREADS > 1 ? 's' : ''}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} = step ${stepMs.toFixed(1)} + draw ${drawMs.toFixed(1)} + other ${Math.max(0, frameMs - stepMs - drawMs).toFixed(1)} ms`;
     const d = performance.now();
     draw();
+    session.after(null, fps);
     if (METRICS) plot();
     drawMs = 0.9 * drawMs + 0.1 * (performance.now() - d);
     if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
@@ -441,9 +454,15 @@ function gpuFrame(real, gap) {
   const r = Number($('brush').value);
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
-    if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw')) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat') p.view.warm(pointer.cx, pointer.cy, r, heatSign);
-    p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material);
+    if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) p.view.warm(pointer.cx, pointer.cy, r, heatSign);
+    if (p.replay) {
+      ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
+      if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
+    } else {
+      p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material);
+    }
+    session.after(p.view, fps);
     why = p.view.failed() ?? null;
   } catch (e) {
     why = e?.message ?? String(e);
@@ -475,7 +494,7 @@ function gpuFrame(real, gap) {
   behindFor = paused || rate >= BEHIND_RATE ? 0 : behindFor + real;
   const behind = behindFor >= BEHIND_S ? '  behind real time, one tick a frame' : '';
   p.t = p.view.seconds();
-  const guard = guarded ? `  ${guarded}` : '';
+  const guard = (guarded ? `  ${guarded}` : '') + (p.replay ? `  replay ${p.replay.i}/${p.replay.until}${p.replay.done ? ' done' : ''}` : '');
   $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}${guard}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${vmax.toFixed(2)} m/s`;
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
   p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
@@ -526,5 +545,21 @@ $('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').valu
 $('restart').onclick = () => start();
 $('path').onchange = () => { gpuWhy = ''; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'resume' : 'pause'; };
+$('rec').onclick = () => session.toggle();
+// ?replay=<id> plays a saved recording (ADR 0049) up to its stop, &speed=n as fast; jpReplay.done holds the
+// comparison with what was recorded when it ends.
+const replayId = new URLSearchParams(location.search).get('replay');
+const replaySpeed = Number(new URLSearchParams(location.search).get('speed') ?? 1);
+let replaying = null;
+globalThis.jpReplay = { done: null };
+if (replayId) {
+  replaying = await session.load(replayId).catch((e) => { $('status').textContent = `replay failed: ${e.message}`; return null; });
+  if (replaying) {
+    $('scene').value = String(replaying.meta.scene);
+    $('start').value = replaying.meta.start;
+    $('path').value = 'webgpu';
+    $('rec').disabled = true;
+  }
+}
 start();
 requestAnimationFrame(frame);
