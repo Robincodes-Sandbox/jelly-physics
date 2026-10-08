@@ -11,7 +11,9 @@ const DEPTH = 82, ITEM = 54;
 const MODE_CENTRES = [210, 330, 90];
 const SVG = 'http://www.w3.org/2000/svg';
 
-let root = null;
+import { target, keyOf, bind } from './prefs.js';
+
+let root = null, onkey = null;
 
 const rad = (d) => (d * Math.PI) / 180;
 const pt = (r, a) => `${(Math.cos(rad(a)) * r).toFixed(2)} ${(Math.sin(rad(a)) * r).toFixed(2)}`;
@@ -75,6 +77,7 @@ export function openRadial(x, y, modes, items, choose, current) {
       const cls = `mode${mode === shown ? ' on' : ''}${hot?.[0] === 'mode' && hot[1] === mode ? ' hot' : ''}`;
       el('path', { d: sector(HOLE, MODES, a0, a1), class: cls }, inner);
       el('text', { transform: `translate(${pt((HOLE + MODES) / 2, (a0 + a1) / 2)})` }, inner).textContent = label;
+      tag(inner, pt(MODES - 8, (a0 + a1) / 2), target(mode));
     });
     ring.replaceChildren();
     const list = lists[shown];
@@ -86,6 +89,7 @@ export function openRadial(x, y, modes, items, choose, current) {
       el('path', { d: sector(MODES, outer, a0, a1c), class: `item${mark ? ' on' : ''}${lit ? ' hot' : ''}` }, ring);
       el('path', { d: sector(outer - 6, outer, a0, a1c), fill: colour, class: 'band' }, ring);
       el('text', { transform: `translate(${pt((MODES + outer - 6) / 2, (a0 + a1) / 2)})` }, ring).textContent = name;
+      tag(ring, pt(outer - 16, a0 + 5), target(shown, name));
     });
   };
 
@@ -93,6 +97,14 @@ export function openRadial(x, y, modes, items, choose, current) {
     if (h[0] === 'item') { choose(h[1], h[2]); closeRadial(); return true; }
     if (h[0] === 'mode' && !lists[h[1]].length) { choose(h[1], 0); closeRadial(); return true; }
     return false;
+  };
+  // A digit over a wedge binds it (prefs.js); backspace unbinds.
+  onkey = (e) => {
+    const t = hot?.[0] === 'mode' ? target(hot[1]) : hot?.[0] === 'item' ? target(hot[1], lists[hot[1]].find((i) => i[0] === hot[2])?.[1]) : null;
+    if (t && /^[0-9]$/.test(e.key)) bind(t, e.key);
+    else if (t && (e.key === 'Backspace' || e.key === 'Delete')) bind(t, null);
+    else return;
+    draw();
   };
   let far = false;
   root.onpointermove = (e) => {
@@ -119,9 +131,16 @@ export function openRadial(x, y, modes, items, choose, current) {
   draw();
 }
 
+// A wedge's hotkey, small at `at` ("x y").
+function tag(parent, at, t) {
+  const d = keyOf(t);
+  if (d) el('text', { transform: `translate(${at})`, class: 'key' }, parent).textContent = d;
+}
+
 export function closeRadial() {
   root?.remove();
   root = null;
+  onkey = null;
   removeEventListener('keydown', escape, true);
 }
 
@@ -129,4 +148,5 @@ export const radialOpen = () => root !== null;
 
 function escape(e) {
   if (e.key === 'Escape') { e.stopPropagation(); closeRadial(); }
+  else if (/^[0-9]$|^(Backspace|Delete)$/.test(e.key)) { e.stopPropagation(); onkey?.(e); }
 }

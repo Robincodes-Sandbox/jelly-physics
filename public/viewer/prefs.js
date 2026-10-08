@@ -1,0 +1,82 @@
+// Settings and hotkeys, kept in localStorage under one versioned key. The viewer hands over a snapshot of what Robin
+// can choose; a changed snapshot is written at most every SAVE_MS. A value that is missing, corrupt or from another
+// version is ignored. Digits 0-9 are hotkeys: over a left-hand item or a radial one a digit binds to it, anywhere
+// else it picks the bound item as a click would. A target is 'mode:<mode>' or 'item:<mode>:<name>'.
+
+const KEY = 'jp.prefs', VERSION = 1, SAVE_MS = 300;
+const MODES = ['drop', 'draw', 'erase', 'heat'];
+
+let keys = {};
+let snapshot = null, last = '';
+
+export const target = (mode, name) => (name === undefined ? `mode:${mode}` : `item:${mode}:${name}`);
+export const keyOf = (t) => Object.keys(keys).find((d) => keys[d] === t) ?? '';
+
+// What is stored, checked field by field; {} when there is nothing usable.
+export function load() {
+  let o;
+  try { o = JSON.parse(localStorage.getItem(KEY)); } catch { return {}; }
+  if (!o || o.v !== VERSION || typeof o !== 'object') return {};
+  const out = {};
+  if (MODES.includes(o.mode)) out.mode = o.mode;
+  if (o.shape === 'circle' || o.shape === 'square') out.shape = o.shape;
+  if (o.heat === 1 || o.heat === -1) out.heat = o.heat;
+  for (const k of ['scene', 'start', 'path', 'brush']) if (typeof o[k] === 'string') out[k] = o[k];
+  for (const k of ['temp', 'inplace']) if (typeof o[k] === 'boolean') out[k] = o[k];
+  out.picked = {};
+  for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];
+  for (const [d, t] of Object.entries(o.keys ?? {})) if (/^[0-9]$/.test(d) && typeof t === 'string') keys[d] = t;
+  return out;
+}
+
+function save() {
+  const s = snapshot?.();
+  if (!s) return;
+  const json = JSON.stringify({ v: VERSION, ...s, keys });
+  if (json === last) return;
+  last = json;
+  try { localStorage.setItem(KEY, json); } catch { /* storage off or full */ }
+}
+
+// Marks each left-hand item with its digit (drawn by the stylesheet from data-key).
+function mark() {
+  for (const b of document.querySelectorAll('#tools button')) {
+    const t = targetOf(b);
+    const d = t ? keyOf(t) : '';
+    if (d) b.dataset.key = d; else delete b.dataset.key;
+  }
+}
+
+let currentMode = () => 'drop';
+function targetOf(b) {
+  if (b.id.startsWith('m-')) return target(b.id.slice(2));
+  if (b.parentElement?.id === 'palette') return target(currentMode(), b.textContent);
+  return null;
+}
+
+// A digit to an item, or off it with `d` null; a digit has one item and an item one digit.
+export function bind(t, d) {
+  for (const k of Object.keys(keys)) if (keys[k] === t || k === d) delete keys[k];
+  if (d !== null) keys[d] = t;
+  mark();
+  save();
+}
+
+// Called once: `snap()` is the settings to store (null while there is nothing to store), `activate(t)` takes a
+// target as a click would, `mode()` is the current mode.
+export function init(snap, activate, mode, watch = true) {
+  snapshot = snap;
+  currentMode = mode;
+  new MutationObserver(mark).observe(document.getElementById('palette'), { childList: true });
+  mark();
+  if (watch) setInterval(save, SAVE_MS);
+  addEventListener('keydown', (e) => {
+    if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const over = document.querySelector('#tools button:hover');
+    const t = over && targetOf(over);
+    if (/^[0-9]$/.test(e.key)) {
+      if (t) bind(t, e.key);
+      else if (keys[e.key]) activate(keys[e.key]);
+    } else if ((e.key === 'Backspace' || e.key === 'Delete') && t) bind(t, null);
+  });
+}

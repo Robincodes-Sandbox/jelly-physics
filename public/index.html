@@ -30,6 +30,9 @@ canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
 #tools button.on{border-color:#c9cbd0;color:#e6e7ea;background:#26292e}
 .pane .view{position:relative}
 .pane canvas.over{position:absolute;left:1px;top:1px;border:0;pointer-events:none}
+#tools button{position:relative}
+#tools button[data-key]::after{content:attr(data-key);position:absolute;top:0;right:3px;font-size:9px;line-height:12px;color:#8b8e96}
+#tools .modes button[data-key]::after{top:-7px;right:2px;background:#121316;padding:0 2px}
 #palette i{display:inline-block;width:8px;height:8px;margin-right:6px}
 .hint{color:#6c6f77}
 #rec.live{color:#e8553a;border-color:#e8553a}
@@ -59,6 +62,7 @@ body.phone .pane canvas.over{left:0;top:0}
 #radial path.on{fill:#26292e}
 #radial path.hot{fill:#33373e}
 #radial path.band{stroke:none;pointer-events:none}
+#radial text.key{font-size:10px;fill:#8b8e96}
 #radial .hole{fill:#121316;stroke:#33363c}
 #radial text{fill:#c9cbd0;font:12px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 </style>

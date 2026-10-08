@@ -11,6 +11,7 @@ import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
+import * as prefs from './prefs.js';
 
 const SIZE = 0.015;
 const WHEEL_STEP_PX = 60;
@@ -46,10 +47,13 @@ let simSpent = 0, realSpent = 0;
 let material = 0;
 // The tool mode (tools.js), the material picked in each, the draw brush's shape, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
-let mode = 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
+const saved = prefs.load();
+let mode = saved.mode ?? 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, erase: 0 };
+// The saved picks are names; they become ids once a scene's materials exist.
+const savedPicks = { ...saved.picked };
 // The heat tool's direction (ADR 0048): 1 warms, -1 cools.
-let heatSign = 1;
+let heatSign = saved.heat ?? 1;
 const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8']];
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
 const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
@@ -242,6 +246,7 @@ async function start(bytes) {
   metrics.n = 0;
   stroke = new Stroke(jp.jp_view_x0(h), jp.jp_view_y0(h), w, ht);
   dirty = true;
+  for (const [m, n] of Object.entries(savedPicks)) { const id = materialId(h, n); if (id) picked[m] = id; delete savedPicks[m]; }
   setMode(mode);
   $('save').disabled = !!view;
   $('start').hidden = $('scene').value !== '3';
@@ -274,7 +279,21 @@ function radial(x, y, h) {
     return list;
   };
   openRadial(x, y, [['drop', 'drop'], ['draw', 'draw'], ['erase', 'erase'], ['heat', 'heat']], items,
-    (m, id) => { if (m === 'heat') heatSign = id; else picked[m] = id; setMode(m); }, [mode, mode === 'heat' ? heatSign : material]);
+    choose, [mode, mode === 'heat' ? heatSign : material]);
+}
+
+function choose(m, id) {
+  if (m === 'heat') heatSign = id; else picked[m] = id;
+  setMode(m);
+}
+
+// A hotkey's target (prefs.js) taken as a click on it would.
+function activate(t) {
+  const [kind, m, name] = t.split(':');
+  if (kind === 'mode') { setMode(m); return; }
+  if (m === 'heat') { const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign) choose(m, sign); return; }
+  const id = pane ? materialId(pane.h, name) : 0;
+  if (id && offered(pane.h, id, !!pane.view, m)) choose(m, id);
 }
 
 // The mode's buttons, palette, shape row and hint.
@@ -304,9 +323,12 @@ $('temp').onchange = () => pane?.view?.temperature_view($('temp').checked);
 $('s-circle').onclick = () => setShape('circle');
 $('s-square').onclick = () => setShape('square');
 for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
+if (saved.brush && [...$('brush').options].some((o) => o.value === saved.brush)) $('brush').value = saved.brush;
+$('temp').checked = !!saved.temp;
+$('inplace').checked = !!saved.inplace;
 $('brush').onchange = () => { dirty = true; };
 for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
-setShape('circle');
+setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey) return;
   if (e.key === 'q') setMode('drop');
@@ -355,7 +377,6 @@ function tool(h) {
   const r = Number($('brush').value);
   jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S);
 }
-
 
 function draw() {
   const p = pane;
@@ -514,12 +535,18 @@ setInterval(async () => {
   }
   build = b;
 }, 1000);
-const kept = sessionStorage.getItem('jp-scene');
-if (kept !== null) $('scene').value = kept;
-$('start').value = sessionStorage.getItem('jp-start') ?? 'empty';
+// Over the stored choices the reload keeps its own, and over both the URL.
+const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
+const kept = sessionStorage.getItem('jp-scene') ?? saved.scene;
+if (kept != null && has('scene', kept)) $('scene').value = kept;
+const keptStart = sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
+$('start').value = has('start', keptStart) ? keptStart : 'empty';
 // ?gpu=0 forces the CPU path; otherwise WebGPU is asked for first.
 const keptPath = sessionStorage.getItem('jp-path');
-$('path').value = new URLSearchParams(location.search).get('gpu') === '0' ? 'cpu' : keptPath ?? 'webgpu';
+// The path stored is the one chosen here, not a fallback or the URL's.
+let chosenPath = keptPath ?? saved.path ?? 'webgpu';
+if (!has('path', chosenPath)) chosenPath = 'webgpu';
+$('path').value = new URLSearchParams(location.search).get('gpu') === '0' ? 'cpu' : chosenPath;
 
 // Save: the whole state as a file to load back here or hand to `jp state`. The file is named for scene and tick.
 function download(blob, name) {
@@ -543,7 +570,7 @@ $('file').onchange = (e) => { e.target.files[0]?.arrayBuffer().then(start); e.ta
 $('scene').onchange = () => start();
 $('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').value); start(); };
 $('restart').onclick = () => start();
-$('path').onchange = () => { gpuWhy = ''; start(); };
+$('path').onchange = () => { gpuWhy = ''; chosenPath = $('path').value; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'resume' : 'pause'; };
 $('rec').onclick = () => session.toggle();
 // ?replay=<id> plays a saved recording (ADR 0049) up to its stop, &speed=n as fast; jpReplay.done holds the
@@ -561,5 +588,10 @@ if (replayId) {
     $('rec').disabled = true;
   }
 }
+// A replay does not touch the stored settings.
+prefs.init(() => pane && !replaying && {
+  mode, shape, heat: heatSign, brush: $('brush').value, temp: $('temp').checked, inplace: $('inplace').checked,
+  scene: $('scene').value, start: $('start').value, path: chosenPath, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
+}, activate, () => mode, !replaying);
 start();
 requestAnimationFrame(frame);
