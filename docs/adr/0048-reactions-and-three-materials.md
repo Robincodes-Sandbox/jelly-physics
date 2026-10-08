@@ -108,6 +108,60 @@ a pool 10 px deep takes minutes to give up its heat. In the viewer, ice
 from the cold tool floats as a crust of grains with dark gaps between them
 (`public/filmstrips/ice-freeze.png`); its look waits on Robin.
 
+**Multigrid viscosity** (stage B). The red-black sweeps are gone; the viscous rows are solved by the pressure
+solve's MGPCG (`solve.rs`: Galerkin aggregation, Jacobi smoothing, fixed-tree dot products, active tiles), a second
+`Solver` on its own lattice. Both velocity components share it: the lattice is nx + 1 wide, the u faces in rows
+0..ny - 1 at their own index, the v faces from row `gap` = ny rounded up to the tile (16), so the two never share a
+tile and the aggregation never couples them. `viscosity_mg.wgsl` `rows` writes each solved face's row in the
+solver's coefficient format: rho + k (sum of the couplings) + the wall's pull on the diagonal, k (mu_f + mu_g) / 2 to
+each neighbour face, the right-hand side rho u_n, and u_n as the warm start; a face not solved is outside the matrix.
+`record_coarse_levels` coarsens from those rows, `record` runs the iterations, `out` writes x back to the faces.
+`viscosity_lattice.wgsl` holds what the faces and the rows share (the face's kind and the lattice's indexing).
+
+| case, `jp cases thick --gpu` | sweeps (ADR 0047) | 2 iterations | 3 | 4 | 8 | 16 |
+|---|---|---|---|---|---|---|
+| tar-on-puddle, water mean height (band 1.5 to 3.0) | 8.0, WRONG | 2.4, PASS | PASS | PASS | PASS | PASS |
+| tar-on-puddle, tar mean height | spread | 16.8 | | 18.25 | 18.11 | 17.47 |
+| honey-slump 7.4 and 740 Pa s, gravel-on-tar, water-under-tar | PASS | PASS | PASS | PASS | PASS | PASS |
+
+Three iterations, warm from the last substep: at two, look/lava-air's heat kept drifts to 1.2 % (band 0.1 %), at
+three it holds. look/lava-air's crust now settles at 100 s (band 47 to 70 s, WRONG). It passed at the parent only
+because the under-converged sweeps let the pool spread thin, so it cooled faster. The case's own note says a cell mean
+takes about 300 s, and ADR 0047 had it at 120 to 140 s, so the band is left alone and the case stays WRONG for its
+own reason (ADR 0045's skin). Every other GPU case reads as at the parent: honey-pour's spray and the existing WRONGs
+are unchanged.
+
+**Cost.** A V-cycle is about 36 dispatches and 0.19 ms; a CG iteration one V-cycle and two reductions. The CG used to
+run a V-cycle, a reduction and a direction after its last step that nothing read. Cut for every solve, which leaves
+the answer bit for bit: pressure 9 V-cycles a substep to 8, overfill 5 to 4, viscosity 4 to 3. `jp budget` on a busy
+machine (Chrome on the GPU, 50 to 90 %): viscosity 1.04 ms honey, 1.08 mix (the sweeps were 0.42 to 0.55); overfill
+1.44 to 1.27. In `data/budget.toml` viscosity goes 0.6 to 1.2: 0.25 from pressure, 0.2 from overfill (both made
+cheaper by the cut), 0.15 from the reserve, now 0.15. Dispatches at worst (mix) 1913 of 2200.
+POTENTIAL: the viscous lattice spans the canvas and its coarse levels are rebuilt each substep; a hierarchy capped at
+the depth the coupling reaches (sqrt(k mu / rho), about 21 faces for tar) would cut the deep levels' dispatches.
+
+**Parked, 2026-10-08: the converged solve shows the split is wrong for tar.** Put live by mistake, it gave tar towers
+on a thin stem and piles undercut at the floor (Robin: "the way it settles is absolutely not realistic").
+`examples/tarpour.rs` pours tar 4 s through 32 px at 1.5 cm and rests it 10 s:
+
+| | width at 4 s | at 14 s | top at 14 s | fastest while pouring |
+|---|---|---|---|---|
+| sweeps (ADR 0047, live) | 203 px | 358 px | 30 px | 5.6 m/s |
+| MGPCG, 3 iterations | 66 | 109 | 90 | 2.5 |
+| MGPCG, 16 iterations | 66 | 108 | 89 | 0.7 after 1 s |
+
+Three and sixteen agree, so the solve converges; the equations are what is wrong. The sweeps left tar as runny as
+honey by not converging. Converged, two splitting errors show. (1) The viscous rows leave out a neighbour outside the
+liquid, which is du/dn = 0 on each component at a free surface: at a column's side du/dx = 0, so by
+incompressibility dv/dy = 0 there, and the skin cannot shorten. The true condition is sigma n = 0 with sigma =
+-p I + tau, where the surface pressure is 2 mu du_n/dn (half the hydrostatic head down a slender column), not zero.
+With k nu about 3600 the wrong condition reaches about 60 cells in: the 30 px stem stands rigid while the bulb above
+it grows. (2) ADR 0047's projection weight 1 / (rho + 4 k mu) is a one-cell mobility; a load spread over L cells
+moves tar about (L / h)^2 more easily. Robin, 09:18: a large sand pile on tar does not press it down. Larionov, Batty
+and Bridson 2017 (Variational Stokes) give both as the cost of splitting and solve pressure and stress together. The
+next step is the cases that catch them: a slender tar column shortening at rho g H^2 / (8 mu), and a load squeezing
+tar out from under it.
+
 ## CPU backport
 
 Each stage gets its row in `docs/backport.md`. The CPU's heat is not built, so the bounded hand-back, the tool and phase change port with it; the temperature view needs the CPU renderer to read enthalpy.

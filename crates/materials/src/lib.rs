@@ -203,7 +203,7 @@ pub struct GpuSettings {
     pub correction_iterations: u32,
     pub coarsest_cells: u32,
     pub coarse_sweep_pairs: u32,
-    pub viscosity_sweeps: u32,
+    pub viscosity_iterations: u32,
 }
 
 #[derive(Deserialize)]

@@ -55,6 +55,8 @@ pub struct Solver {
     rhs: Vec<Rhs>,
     /// The fine level's potential per right-hand side, the solutions. A warm-started one carries over substeps.
     pub x: Vec<wgpu::Buffer>,
+    /// The fine level's coefficients, for a caller that writes its own rows (`record_coarse_levels`).
+    pub coef: wgpu::Buffer,
     /// CG's residual, search direction and the operator applied to it, for the bodies' term (ADR 0042).
     pub r: wgpu::Buffer,
     pub d: wgpu::Buffer,
@@ -167,6 +169,7 @@ impl Solver {
             })
             .collect();
         let p = |gpu: &mut Gpu, m: &Module, e: &str| gpu.pipe(m, e);
+        let coef = bufs[0].coef.clone();
         Solver {
             coarsen: p(gpu, &mg, "coarsen"),
             tiles_reset: p(gpu, &tl, "reset"),
@@ -189,6 +192,7 @@ impl Solver {
             levels,
             rhs,
             x,
+            coef,
             r,
             d,
             q,
@@ -204,6 +208,12 @@ impl Solver {
     pub fn record_levels(&self, ops: &mut Vec<Op>) {
         let f = &self.levels[0];
         ops.push(Op { pipe: self.coefs, bind: f.tile_bind, groups: groups(f.nx * f.ny) });
+        self.record_coarse_levels(ops);
+    }
+
+    /// The same, for a caller that has written the fine level's coefficients (`coef`) and the kinds given as
+    /// `Shared::kind` itself: every coarser level's, then every level's active tiles.
+    pub fn record_coarse_levels(&self, ops: &mut Vec<Op>) {
         for l in 0..self.levels.len().saturating_sub(1) {
             let c = &self.levels[l + 1];
             ops.push(Op { pipe: self.coarsen, bind: self.levels[l].s1, groups: groups(c.nx * c.ny) });
@@ -252,11 +262,15 @@ impl Solver {
         self.vcycle(ops, 0);
         self.dot(ops, rh.dots[0]);
         ops.push(op(self.direction, rh.bind_first));
-        for _ in 0..iterations {
+        for i in 0..iterations {
             ops.push(op(self.apply, rh.bind));
             hooks.apply.push(ops.len());
             self.dot(ops, rh.dots[2]);
             ops.push(op(self.step_x, rh.bind));
+            // The last step's x is the answer: the next direction would go unused.
+            if i + 1 == iterations {
+                break;
+            }
             self.vcycle(ops, 0);
             self.dot(ops, rh.dots[1]);
             ops.push(op(self.direction, rh.bind));

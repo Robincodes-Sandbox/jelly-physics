@@ -87,6 +87,9 @@ hundreds of sweeps over a 20 cm pile. Candidates, in order of preference:
 
 The tar-on-puddle case is the band for it: tar's mean height stays above the puddle, water stays a puddle.
 
+Built as candidate 2 with candidate 1 as its preconditioner: the pressure solve's MGPCG on the viscous rows, ADR 0048
+stage B. tar-on-puddle passes.
+
 ## CPU backport
 
 The CPU already has the Stokes cap (`slip.rs`). The face weighting ports as one pass over the faces before the CPU's
