@@ -98,6 +98,27 @@ jointed bodies (ADR 0017, 0029) that live in one flat and can step between them.
 
 Stage A's plan, file by file, with its bench and identity test: `docs/research/2026-10-08-hinterland-bands.md`.
 
+## Detail by depth (Robin, 2026-10-08 evening)
+
+Robin: the back flats don't need the front's accuracy; run them at a lower resolution. Two rules follow, both fixed
+per flat so the world never depends on where the camera is. Culling what is hidden at the moment was rejected: the
+visible surface of a liquid moves by the pressure through the whole body under it, hidden matter gets revealed in the
+wrong state, and replays and cases would depend on the camera.
+
+- **Back flats at twice the pixel.** Flats 1 and 2 are 3 cm cells, a quarter of the front's cells each, side by
+  side in one band of half a flat's height above the front: about 1.5 times one flat's cells instead of 3, the same
+  dispatches, one solver. The cell's size in metres becomes per flat (gravity in cells, the pressure's scaling, the
+  heat's lengths), read through `flat_of`; the air between flats keeps the systems apart, so different scalings never
+  meet. A back particle is four front masses, which stage C's accumulator turns into four front particles and back.
+  Drawn 2 x 2 and fogged: the look is a filmstrip call.
+- **Looser solves behind.** Where the bench says it is still needed: fewer pressure iterations (per-flat scalars, a
+  flat that has converged leaves the tile list), fewer friction and viscosity sweeps, heat and air every Nth tick at
+  N times the step. Mass stays exact and every safety bound holds; each back flat carries its own written bands
+  (volume to 1 %, a dam-break front to 15 %), so "less accurate" is a number.
+
+The proof of concept, in order: three equal flats as the plan has them, benched one against three; then the coarse
+back band, benched against that; a filmstrip of an island in both for Robin.
+
 ## Stages
 
 A. **Three flats, fast.** The stacked grid, the tools choosing a flat, parallax drawing, no exchange, no sleep.
