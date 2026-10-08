@@ -24,8 +24,12 @@
   across a contact from the two sides' properties and the contact's age, or a material's rule on its own state; no
   pair tables. The skin (penetration theory: heat, dissolving, moisture) closes the lava gap first. Its order of work
   is in the ADR; step 1 is the contact age and the heat face law.
-- **Next:** ADR 0055 in its order (mixing and mixing-limited burn first), then the new look cases (flash, water, sand,
-  starve). Then the earlier list below.
+- **ADR 0058 review:** gaps by material, the failing cases by cause, a scene with every material (`demo/croft`, a
+  winter eruption above a croft, 16 steps each with its law), the properties and rules to add, ten problems with
+  their answers, and the next phase in order. Found: snow spawns at 20 C with no `melted`; lava never sets; brine
+  exists twice; `look/lava-water` reads 1200 C from 1150 C lava (energy created somewhere).
+- **Next:** the next phase list at the end of ADR 0058: the max-principle bug and the data fixes first, then the
+  skin (steps 1 to 3), thermal buoyancy, lava setting; ADR 0055 sits at step 5.
 
 ## Earlier (2026-10-08, night): salt (ADR 0053), on branch `reactions`
 
