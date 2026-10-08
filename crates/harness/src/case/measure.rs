@@ -95,6 +95,16 @@ pub struct Tracker {
     pub heat_out_j: f64,
     /// The heat in the box plus what had left it, at the first sample with any, J.
     heat_start_j: Option<f64>,
+    /// The same at the first sample, zero or not, J.
+    heat_first_j: Option<f64>,
+    /// The air's tallies summed since the start (ADR 0052): out through its open sides and top, heat J then fuel,
+    /// oxygen used, soot and steam kg; fuel burned; vapour boiled, fuel then steam; heat the guard took; tool heat.
+    pub air_out_j: f64,
+    pub air_out_kg: [f64; 4],
+    pub burned_kg: f64,
+    pub boiled_kg: [f64; 2],
+    pub clamped_j: f64,
+    pub tool_j: f64,
 }
 
 impl Tracker {
@@ -112,6 +122,16 @@ impl Tracker {
         }
         self.ticks += 1;
         self.heat_out_j += sim.last.matter.heat_to_air_j;
+        let a = &sim.last.matter.air;
+        self.air_out_j += a.out_j;
+        for s in 0..4 {
+            self.air_out_kg[s] += a.out_kg[s];
+        }
+        self.burned_kg += a.burned_kg;
+        self.boiled_kg[0] += a.boiled_kg[0];
+        self.boiled_kg[1] += a.boiled_kg[1];
+        self.clamped_j += a.clamped_j;
+        self.tool_j += a.tool_j;
     }
 
     /// After every sample is taken: positions remembered for `window` samples back, change counts cleared.
@@ -119,6 +139,7 @@ impl Tracker {
         if self.heat_start_j.is_none() {
             let h = heat(pts, &(0..pts.x.len()).collect::<Vec<_>>());
             self.heat_start_j = (h != 0.0).then_some(h + self.heat_out_j);
+            self.heat_first_j.get_or_insert(h + self.heat_out_j);
         }
         let p = &sim.world.particles;
         let s = sim.settings.pixel_size_m;
@@ -142,9 +163,13 @@ pub fn unit(measure: &str) -> &'static str {
         "moving" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
-        "heat_j" | "heat_out_j" => "J",
+        "heat_j" | "heat_out_j" | "heat_balance_j" => "J",
         "heat_kept" => "",
-        "temp_max_c" | "temp_min_c" | "temp_mean_c" => "C",
+        "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
+        "air_heat_j" => "J",
+        "air_speed_max" => "m/s",
+        "air_non_finite" | "o2_per_fuel" | "soot_per_fuel" | "water_per_fuel" => "",
+        m if m.starts_with("air_") || m.starts_with("boiled_") || m.ends_with("_kg") => "kg",
         _ => "px",
     }
 }
@@ -153,7 +178,9 @@ pub const NAMES: &[&str] = &[
     "count", "particles", "settled", "awake", "mass_kg", "ke_j", "speed_mean", "speed_max", "moving", "flicker", "detached", "drift_px_s", "com_x_px", "com_y_px",
     "top_px", "bottom_px", "front_px", "back_px", "repose_deg", "heap_peak_px", "heap_aspect", "packing", "voids", "level_px",
     "level_spread_px", "body_x_px", "body_y_px", "body_tilt", "body_speed_m_s", "body_count", "bodies_awake", "outflow_kg",
-    "heat_j", "heat_out_j", "heat_kept", "temp_max_c", "temp_min_c", "temp_mean_c",
+    "heat_j", "heat_out_j", "heat_kept", "heat_balance_j", "temp_max_c", "temp_min_c", "temp_mean_c", "air_heat_j", "air_hottest_c",
+    "air_speed_max", "air_non_finite", "air_fuel_kg", "air_o2_used_kg", "air_soot_kg", "air_steam_kg", "boiled_fuel_kg",
+    "boiled_steam_kg", "burned_kg", "steam_balance_kg", "fuel_balance_kg", "o2_per_fuel", "soot_per_fuel", "water_per_fuel",
 ];
 
 /// One measure now. `window` is the number of samples in a second, for drift.
@@ -291,6 +318,9 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         // Heat from 20 C, J; what has left to the air since the start; temperatures, the mean weighted by capacity.
         "heat_j" => heat(p, &keep),
         "heat_out_j" => tr.heat_out_j,
+        // The heat in the box plus what left it less the same at the first sample, J: zero when energy is kept, and
+        // meaningful where the box starts at the ambient, its heat zero.
+        "heat_balance_j" => heat(p, &keep) + tr.heat_out_j - tr.heat_first_j.unwrap_or(0.0),
         // The heat in the box plus what left it, over the start: 1 when energy is kept.
         "heat_kept" => match tr.heat_start_j {
             Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j) / h0,
@@ -309,8 +339,37 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 }
             }
         }
+        name if name.starts_with("air_") || name.ends_with("_per_fuel") || name.ends_with("_balance_kg") || name.starts_with("boiled_") || name == "burned_kg" => air(name, sim, tr),
         _ => return Err(format!("no measure {name}; known: {}", NAMES.join(", "))),
     })
+}
+
+/// The air's measures (ADR 0052): what it holds now, and since the start what boiled into it, burned in it and left it.
+/// A balance is what the air holds and has lost less what it was given, kg: zero when it keeps its matter. Per fuel
+/// burned: the oxygen used, soot and the water made (the steam less what boiled), NaN before any burns.
+fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
+    let a = &sim.last.matter.air;
+    let has = |s: usize| a.kg[s] + tr.air_out_kg[s];
+    let per = |v: f64| if tr.burned_kg > 0.0 { v / tr.burned_kg } else { f64::NAN };
+    match name {
+        "air_heat_j" => a.heat_j,
+        "air_hottest_c" => f64::from(a.hottest_c),
+        "air_speed_max" => f64::from(a.fastest_m_s),
+        "air_non_finite" => f64::from(a.non_finite),
+        "air_fuel_kg" => a.kg[0],
+        "air_o2_used_kg" => a.kg[1],
+        "air_soot_kg" => a.kg[2],
+        "air_steam_kg" => a.kg[3],
+        "boiled_fuel_kg" => tr.boiled_kg[0],
+        "boiled_steam_kg" => tr.boiled_kg[1],
+        "burned_kg" => tr.burned_kg,
+        "fuel_balance_kg" => has(0) + tr.burned_kg - tr.boiled_kg[0],
+        "steam_balance_kg" => has(3) - tr.boiled_kg[1] - f64::from(sim.settings.air.water_kg_kg) * tr.burned_kg,
+        "o2_per_fuel" => per(has(1)),
+        "soot_per_fuel" => per(has(2)),
+        "water_per_fuel" => per(has(3) - tr.boiled_kg[1]),
+        _ => f64::NAN,
+    }
 }
 
 /// The heat of particles `keep`, J from 20 C.

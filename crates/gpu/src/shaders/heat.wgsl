@@ -48,6 +48,7 @@ fn air_cap() -> f32 { return mats[0].h_lo; }
 fn unit_kg() -> f32 { return mats[0].h_hi; }
 fn air_nx() -> u32 { return u32(bitcast<f32>(mats[0].lo_to)); }
 const AIR_NQ: u32 = 6u;
+// Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
 fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
 fn inbox(s: u32, a: u32) -> u32 { return (2u * AIR_NQ + s) * air_n() + a; }
 // The air cell over matter cell (i, j), and its temperature from 20 C.
@@ -189,10 +190,23 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         let whole = round(mass / unit_kg());
         let left = whole - f32(state[k].w);
         let units = min(floor(over * m.c * mass / (m.lv * unit_kg())), max(left, 0.0));
-        h -= units * unit_kg() * m.lv / mass;
+        // The latent heat in whole heat units, into the tally, so the matter's heat plus it is kept; and the units
+        // boiled by kind, fuel vapour in out[1], steam in out[2].
+        let lat = round(units * unit_kg() * m.lv / heat_unit());
+        h -= lat * heat_unit() / mass;
         state[k].w += u32(units);
         atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));
-        if (f32(state[k].w) >= whole) { parts[k].x.y = -1.0; }
+        atomicAdd(&out[0], i32(lat));
+        atomicAdd(&out[select(2u, 1u, u32(m.vapour) == 1u)], i32(units));
+        if (f32(state[k].w) >= whole) {
+            // Gone: the heat it still holds leaves with its last vapour into the air beside, whole units of it, into
+            // the tally. Until then the particle kept its full mass in the matter (ADR 0052).
+            let rest = round(mass * h / heat_unit());
+            atomicAdd(&airq[inbox(0u, open - 1u)], i32(rest));
+            atomicAdd(&out[0], i32(rest));
+            h = 0.0;
+            parts[k].x.y = -1.0;
+        }
     }
     // Past the plateau's far end, the other form: the material bits change, the colour seed stays.
     if (m.lo_to != 0u && h < m.h_lo) {
@@ -208,7 +222,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // The heat tool: each particle within the radius changes temperature by the tool's step times a smooth falloff, held
-// inside the clamp (the tool's range).
+// inside the clamp (the tool's range), in whole heat units tallied in out[3], so the heat kept counts what it gave.
 @compute @workgroup_size(256)
 fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -218,5 +232,8 @@ fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
     let m = mats[material(k)];
     let t = temp(m, state[k].h);
     let w = (1.0 - d * d) * (1.0 - d * d);
-    state[k].h += m.c * (clamp(t + tool[3] * w, t_lo(), t_hi()) - t);
+    let mass = m.cap / m.c;
+    let dq = round(mass * m.c * (clamp(t + tool[3] * w, t_lo(), t_hi()) - t) / heat_unit());
+    state[k].h += dq * heat_unit() / mass;
+    atomicAdd(&out[3], i32(dq));
 }

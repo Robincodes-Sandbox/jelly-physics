@@ -10,7 +10,8 @@ use jp_world::World;
 
 use crate::taken::Taken;
 
-/// A particle's state (ADR 0043): enthalpy J/kg from 20 C, and a packed word for moisture and damage (stages 3, 4).
+/// A particle's state (ADR 0043): enthalpy J/kg from 20 C, and a word, for now the mass units it has boiled away
+/// (ADR 0052).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
 pub(crate) struct State {
@@ -47,8 +48,11 @@ pub(crate) struct Heat {
     /// Slot 0 of `mats` as last written: air W/m2 K, air from 20 C, coldest and hottest from 20 C, tick s.
     header: [f32; ROW],
     pub heat_unit: f32,
-    /// Heat lost to the air in the last tick, J.
+    /// Heat the matter gave up in the last tick, J: to the air, to the surroundings, and as latent heat in vapour, less
+    /// what the heat tool put in.
     pub to_air_j: f64,
+    /// Vapour boiled off the matter in the last tick, kg: fuel, steam.
+    pub boiled_kg: [f64; 2],
     /// The air over the matter, fed by the pass (ADR 0052).
     pub air: Air,
     /// Whether the tool's block last written was in use: it is zeroed once after, for the air.
@@ -138,7 +142,7 @@ impl Heat {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
-        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0, air: air_grid, tool_live: false }
+        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0, boiled_kg: [0.0; 2], air: air_grid, tool_live: false }
     }
 
     /// Whether `material` (a particle's word) spawns off the ambient.
@@ -179,6 +183,9 @@ impl Heat {
             self.header[4] = dt_s;
             gpu.queue.write_buffer(&self.mats, 0, bytemuck::cast_slice(&self.header));
         }
+        // The zeroing first, then the tool, whose heat the tally counts, then the rest.
+        let (zero, rest) = self.ops.split_at(2);
+        gpu.encode(pass, zero);
         if let Some(mut t) = self.pending.take() {
             t[3] *= dt_s;
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&t));
@@ -188,7 +195,7 @@ impl Heat {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
             self.tool_live = false;
         }
-        gpu.encode(pass, &self.ops);
+        gpu.encode(pass, rest);
         self.air.encode(gpu, pass, dt_s);
     }
 
@@ -202,9 +209,10 @@ impl Heat {
         if !self.on {
             return Ok(());
         }
-        let b = gpu.read(&self.out, 4)?;
-        let lost = i32::from_le_bytes([b[0], b[1], b[2], b[3]]);
-        self.to_air_j = f64::from(lost) * f64::from(self.heat_unit);
+        let b = gpu.read(&self.out, 16)?;
+        let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
+        self.to_air_j = (f64::from(w[0]) - f64::from(w[3])) * f64::from(self.heat_unit);
+        self.boiled_kg = [w[1], w[2]].map(|u| f64::from(u) * f64::from(self.air.scale.unit_kg));
         Ok(())
     }
 }

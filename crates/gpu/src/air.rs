@@ -7,6 +7,9 @@ use jp_materials::{Settings, AMBIENT_C};
 /// Quantities a cell of `q` holds per copy (air.wgsl `NQ`), and its copies: two to step between and the inbox.
 pub(crate) const NQ: u32 = 6;
 const COPIES: u32 = 3;
+/// The tick's tallies after the copies (air.wgsl `TAIL`): the outflow of each carried quantity, the heat the guard
+/// took, the fuel burned, the heat the tool put in.
+const TAIL: u32 = 8;
 /// The air's mass in units a cell: what the unit of mass is set by.
 const UNITS_A_CELL: f32 = 1.0e5;
 /// The share of combustion's heat a sooty flame radiates away (Tewarson, SFPE handbook: 0.3 to 0.4 for sooty
@@ -42,7 +45,8 @@ impl Scale {
 }
 
 /// What the air holds, summed: its hottest cell, its heat above the ambient, the fuel vapour, oxygen used, soot and steam,
-/// the fuel burning, its fastest speed and any velocity not finite.
+/// the fuel burning, its fastest speed and any velocity not finite. Then the last tick's tallies: what left through the
+/// open sides and top (heat, and the four masses), the heat the guard took and the heat the tool put in.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AirReading {
     pub hottest_c: f32,
@@ -51,6 +55,10 @@ pub struct AirReading {
     pub burning_kg_s: f64,
     pub fastest_m_s: f32,
     pub non_finite: usize,
+    pub out_j: f64,
+    pub out_kg: [f64; 4],
+    pub clamped_j: f64,
+    pub tool_j: f64,
 }
 
 pub(crate) struct Air {
@@ -104,7 +112,7 @@ impl Air {
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));
         let vel = gpu.storage("air velocity", 8 * 2 * u64::from(na));
         let scal = gpu.storage("air pressure", 4 * 4 * u64::from(na));
-        let init = vec![0i32; (COPIES * NQ * na) as usize];
+        let init = vec![0i32; (COPIES * NQ * na + TAIL) as usize];
         let q = gpu.storage_init("air quantities", bytemuck::cast_slice(&init));
         let blk = gpu.storage("air blocked", 4 * u64::from(na));
         let m = gpu.module("air", include_str!("shaders/air.wgsl"), 7);
@@ -146,19 +154,25 @@ impl Air {
     /// The air's totals once the last tick has run; waits on the device.
     pub fn read(&self, gpu: &Gpu, heat_unit: f32, air_c: f32) -> Result<AirReading, String> {
         let na = (self.scale.nx * self.scale.ny) as usize;
-        let b = gpu.read(&self.q, 4 * (NQ as u64) * na as u64)?;
+        let b = gpu.read(&self.q, 4 * u64::from(COPIES * NQ * na as u32 + TAIL))?;
         let q: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
+        let tail = &q[(COPIES * NQ) as usize * na..];
+        let (hu, kg) = (f64::from(heat_unit), f64::from(self.scale.unit_kg));
         let b = gpu.read(&self.vel, 8 * na as u64)?;
         let v: &[[f32; 2]] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
         let sum = |s: usize| q[s * na..(s + 1) * na].iter().map(|&x| f64::from(x)).sum::<f64>();
         let hottest = q[..na].iter().max().copied().unwrap_or(0);
         Ok(AirReading {
             hottest_c: air_c + hottest as f32 * heat_unit / self.scale.cap_j_k,
-            heat_j: sum(0) * f64::from(heat_unit),
-            kg: [1, 2, 3, 4].map(|s| sum(s) * f64::from(self.scale.unit_kg)),
-            burning_kg_s: sum(5) * f64::from(self.scale.unit_kg) / f64::from(self.words[3]),
+            heat_j: sum(0) * hu,
+            kg: [1, 2, 3, 4].map(|s| sum(s) * kg),
+            burning_kg_s: f64::from(tail[6]) * kg / f64::from(self.words[3]),
             fastest_m_s: v.iter().map(|w| w[0].hypot(w[1])).fold(0.0, f32::max),
             non_finite: v.iter().filter(|w| !(w[0].is_finite() && w[1].is_finite())).count(),
+            out_j: f64::from(tail[0]) * hu,
+            out_kg: [1, 2, 3, 4].map(|s| f64::from(tail[s]) * kg),
+            clamped_j: f64::from(tail[5]) * hu,
+            tool_j: f64::from(tail[7]) * hu,
         })
     }
 

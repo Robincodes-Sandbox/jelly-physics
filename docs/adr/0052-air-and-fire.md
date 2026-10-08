@@ -42,8 +42,10 @@ gave up, through an inbox the air takes in first each tick. The pass's tally (`h
 matter gave the air and the surroundings, so the matter's heat plus the tally is kept whatever the air does.
 
 **Boiling** (`boil_c`, `vapour_latent_j_kg`, `vapour` on a liquid row): a particle at an open surface past its boiling
-point turns the heat past it into vapour, whole mass units of it, h falling by L per kg gone. The state's spare word
-counts the units gone; when the particle's mass is gone it leaves the solver. Water boils to steam at 100 C (2.257
+point turns the heat past it into vapour, whole mass units of it, h falling by the latent heat in whole heat units,
+which go into the tally. The state's spare word counts the units gone; when the particle's mass is gone it leaves the
+solver, and the heat it still holds goes with its last vapour into the air cell beside, again in whole units into the
+tally. Until then it keeps its full mass in the matter. Water boils to steam at 100 C (2.257
 MJ/kg, steam tables). Oil, crude and tar give fuel vapour at 250, 300 and 400 C, with latent heats from memory (the
 rows say so).
 
@@ -53,11 +55,18 @@ rows say so).
   than the oxygen allows (CnH2n + 1.5n O2: 48/14 kg of O2 a kg).
 - The heat is 43 MJ/kg (kerosene's lower heating value) less the 35 % a sooty flame radiates away (Tewarson, 0.3 to
   0.4). Soot 0.042 kg/kg (kerosene's yield) and water 1.29 kg/kg (18/14) go into their fields.
-- The air is clamped at `air.max_c`, 2000 C, a guard: no open flame is hotter.
+- The air is clamped at `air.max_c`, 2000 C, a guard: no open flame is hotter. The guard runs on every cell after
+  combustion, so heat carried in cannot pass it either; what it takes is tallied.
 
 **The heat tool in the air** drives the open air under the brush half way to the tool's hottest (or coldest) at its
 centre each tick. It stands for a flame or a cold plate: a tool that only added its power to the air was blown away
 by the plume it made and never lit anything.
+
+**Tallies.** Each tick the air counts, after its three copies of `q`, what left through its open sides and top of each
+carried quantity, the heat the guard took, the fuel burned and the heat the tool put into the air. The heat pass counts
+the vapour boiled by kind and the heat the tool put into the matter, each step of it whole heat units. All per tick
+(an i32 holds a tick, not a run); the harness reads them every tick into `StepStats::air` and sums them. The case path's
+`GpuMatter` drops particles that boiled away after each readback (`drop_gone`), keeping the others' units boiled.
 
 **Drawn after the matter** (`shaders/airview.wgsl`, the view's last kernel, bilinear between cell centres):
 
@@ -86,18 +95,28 @@ the heat tool held on a 40 px pool for the first third. Frames in `public/fire/`
 - No non-finite velocity in any run. `jp budget lava`: the air 0.10 ms a frame (busy GPU), allocated 0.15 from the
   reserve; the drawing sits inside `view`.
 
+**Cases** (`data/cases/15-air.toml`, `jp cases air/ --gpu`), both PASS:
+
+- `air/boil-down`: water 10 px deep at 140 C, no convection or radiation, boils to 100 C; the steam made is 0.1001 kg
+  against M c dT / L = 0.10015, every unit of it in the air or out through the top, the heat kept to 0.1 %.
+- `air/pool-fire`: an oil pool 6 px deep lit by the heat tool for 3 s (the case action `warm`) burns on: 3.430 kg of
+  oxygen, 0.042 of soot and 1.290 of water a kg of fuel, the fuel balanced to the unit, the energy within 0.07 J of
+  about 50 kJ moved, the air under 2000 C and the speed cap, every velocity finite. After the tool it burns about
+  0.4 g/s over 0.9 m by 1.5 cm, 0.03 kg/m2 s, near the 0.04 to 0.06 of large real pool fires.
+
 ## Known gaps, bands to write
 
-- No air case yet. Next: steam mass against the water lost; the burned fuel against oxygen used (3.43) and soot and
-  water made; a plume's rise against the plume laws (Morton, Taylor and Turner); energy closed with the air's outflow
-  tallied.
+- Still to write: a plume's rise against the plume laws (Morton, Taylor and Turner); the air's own energy closed (its
+  heat plus outflow, guard and radiated share against what it was given and what burned).
 - The oil pool burns several times faster per area than real pool fires (0.04 to 0.06 kg/m2 s for large ones): the
   air at the surface is near the 2000 C guard, so its feedback is too strong. Averaged flame temperatures are nearer
   1000 to 1200 C. Likely causes: no radiative loss from the gas itself, and the 1.5 cm-deep slab holding heat a real
   plume would entrain away.
-- A boiling particle keeps its full mass and capacity in the matter until its last unit goes; the latent heat that
-  leaves with vapour is not tallied.
-- The clamp at 2000 C is in combustion only; heat carried into a cell can pass it a little (2056 C seen).
+- A boiling particle keeps its full mass and capacity in the matter until its last unit goes, and its sensible heat
+  leaves with that last unit rather than with each: the energy closes, the timing is coarse.
+- A boiled particle leaves the solver only through `live/pour.rs` (the viewer) or `drop_gone` (the harness, after a
+  readback); a GPU run that reads nothing back (`jp bench`, `jp series --gpu`) keeps it below the box. None boils at
+  20 C.
 - Fire starts only from the heat tool or something hot; wood does not burn yet (charring is ADR 0048's reaction row).
 
 ## CPU backport

@@ -16,7 +16,7 @@ struct Hdr {
 @group(0) @binding(3) var<storage, read_write> vel: array<vec2<f32>>;
 // Pressure (two copies), divergence, curl.
 @group(0) @binding(4) var<storage, read_write> scal: array<f32>;
-// Per quantity, per cell: copy 0, copy 1, then the inbox heat.wgsl adds to (see `qi`).
+// Per quantity, per cell: copy 0, copy 1, then the inbox heat.wgsl adds to (see `qi`); then the tick's tallies (`tl`).
 @group(0) @binding(5) var<storage, read_write> q: array<atomic<i32>>;
 @group(0) @binding(6) var<storage, read_write> blk: array<u32>;
 @group(0) @binding(7) var<storage, read_write> hdr: Hdr;
@@ -40,7 +40,16 @@ const MAXC: u32 = 4u;
 const COURANT: f32 = 0.25;
 const QSTEPS: u32 = 4u;
 
+// The tick's tallies after the three copies, zeroed by `cover`: what left through the open sides and top of each
+// carried quantity, the heat the guard took, the fuel burned, the heat the tool put in. Fewer words than a copy
+// holds, so heat.wgsl and the view still find the grid's size from the buffer's length.
+const TAIL: u32 = 8u;
+const T_CLAMPED: u32 = 5u;
+const T_BURNED: u32 = 6u;
+const T_TOOL: u32 = 7u;
+
 fn na() -> u32 { return cfg.nx * cfg.ny; }
+fn tl(s: u32) -> u32 { return 3u * NQ * na() + s; }
 fn qi(copy: u32, s: u32, c: u32) -> u32 { return (copy * NQ + s) * na() + c; }
 fn ld(copy: u32, s: u32, c: u32) -> i32 { return atomicLoad(&q[qi(copy, s, c)]); }
 fn st(copy: u32, s: u32, c: u32, v: i32) { atomicStore(&q[qi(copy, s, c)], v); }
@@ -55,6 +64,9 @@ fn temp(c: u32) -> f32 { return clamp(hdr.air_t + f32(ld(0u, HEAT, c)) * hdr.hu 
 fn cover(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= na()) { return; }
+    if (c == 0u) {
+        for (var s = 0u; s < TAIL; s++) { atomicStore(&q[tl(s)], 0); }
+    }
     let k = u32(hdr.c);
     let i = c % cfg.nx;
     let j = c / cfg.nx;
@@ -94,7 +106,9 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
             // In the air the tool is what it stands for, a flame's gas or a cold plate's chill: half way to its
             // hottest or coldest at the centre each tick.
             let t1 = mix(t, select(hdr.t_lo, hdr.tool_hi, tool[3] > 0.0), 0.5 * w);
-            st(0u, HEAT, c, ld(0u, HEAT, c) + i32(round((t1 - t) * hdr.cap / hdr.hu)));
+            let dq = i32(round((t1 - t) * hdr.cap / hdr.hu));
+            st(0u, HEAT, c, ld(0u, HEAT, c) + dq);
+            atomicAdd(&q[tl(T_TOOL)], dq);
         }
     }
 }
@@ -284,7 +298,9 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
         var out = select(0, a, gone);
         for (var f = 0u; f < 4u; f++) {
             let b = select(0, ld(src, s, u32(max(n[f], 0))), n[f] >= 0);
-            out += flux(a, b, k[f]);
+            let fl = flux(a, b, k[f]);
+            out += fl;
+            if (n[f] < 0 && fl > 0) { atomicAdd(&q[tl(s)], fl); }
             if (fed[f]) { out -= b; }
         }
         st(cfg.b, s, c, a - out);
@@ -292,7 +308,8 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // Fuel vapour burns where the air is past the ignition point: mixing-limited at `burn` a second, never more than the
-// oxygen allows; the heat goes into the air (less the share radiated away), soot and water into theirs.
+// oxygen allows; the heat goes into the air (less the share radiated away), soot and water into theirs. Then the
+// guard on every cell, since heat carried in can pass it as well as heat made; what it takes is tallied.
 @compute @workgroup_size(256)
 fn combust(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -306,12 +323,20 @@ fn combust(@builtin(global_invocation_id) id: vec3<u32>) {
         b = min(min(fuel, rate), i32(floor(f32(o2) / hdr.o2_per)));
     }
     st(0u, BURN, c, b);
-    if (b <= 0) { return; }
-    let fb = f32(b);
-    st(0u, FUEL, c, fuel - b);
-    st(0u, O2, c, used + i32(round(fb * hdr.o2_per)));
-    st(0u, SOOT, c, ld(0u, SOOT, c) + i32(round(fb * hdr.soot_per)));
-    st(0u, STEAM, c, ld(0u, STEAM, c) + i32(round(fb * hdr.water_per)));
+    var heat = ld(0u, HEAT, c);
+    if (b > 0) {
+        let fb = f32(b);
+        st(0u, FUEL, c, fuel - b);
+        st(0u, O2, c, used + i32(round(fb * hdr.o2_per)));
+        st(0u, SOOT, c, ld(0u, SOOT, c) + i32(round(fb * hdr.soot_per)));
+        st(0u, STEAM, c, ld(0u, STEAM, c) + i32(round(fb * hdr.water_per)));
+        heat += i32(round(fb * hdr.heat_per));
+        atomicAdd(&q[tl(T_BURNED)], b);
+    }
     let top = i32(floor((hdr.t_max - hdr.air_t) * hdr.cap / hdr.hu));
-    st(0u, HEAT, c, min(ld(0u, HEAT, c) + i32(round(fb * hdr.heat_per)), top));
+    if (heat > top) {
+        atomicAdd(&q[tl(T_CLAMPED)], heat - top);
+        heat = top;
+    }
+    st(0u, HEAT, c, heat);
 }

@@ -17,6 +17,7 @@ const DEPTH_M: f32 = 0.1;
 // Cool smoke's colour: a look choice, grey enough to read on the dark background.
 const SMOKE: vec3<f32> = vec3<f32>(0.3, 0.29, 0.28);
 
+// Three copies, then fewer tally words than a copy (air.wgsl `TAIL`).
 fn na() -> u32 { return arrayLength(&q) / (3u * NQ); }
 
 // Quantity s of copy 0 at air coordinates g, bilinear, clamped to the grid.

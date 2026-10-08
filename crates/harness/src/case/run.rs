@@ -146,12 +146,18 @@ type Solver = Option<jp_gpu::GpuMatter>;
 type Solver = Option<()>;
 
 /// A tick with the matter step on the GPU, read back every tick for the measures.
-fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver) -> Result<jp_sim::TickStats, String> {
+/// `warm`, the heat tool held this tick: its centre x, y and radius, m.
+fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: Option<[f32; 3]>) -> Result<jp_sim::TickStats, String> {
     #[cfg(feature = "gpu")]
-    return sim.advance_with(cmds, |w, tb, st, dt| crate::run::gpu_step(solver, w, tb, st, dt, true));
+    {
+        if let (Some(g), Some([x, y, r])) = (solver.as_mut(), warm) {
+            g.warm(x, y, r, 1.0);
+        }
+        sim.advance_with(cmds, |w, tb, st, dt| crate::run::gpu_step(solver, w, tb, st, dt, true))
+    }
     #[cfg(not(feature = "gpu"))]
     {
-        let _ = (sim, cmds, solver);
+        let _ = (sim, cmds, solver, warm);
         Err("built without the GPU solver".into())
     }
 }
@@ -164,6 +170,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
 pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRun, String> {
     let (table, settings) = case.data()?;
     let commands = case.commands(&table, settings.tick_hz)?;
+    let warms = case.warms(settings.tick_hz);
     let hz = settings.tick_hz;
     let mut sim = Sim::new(table, settings, 0x5eed);
     sim.settings.settle.enabled &= !case.gpu;
@@ -197,7 +204,8 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         if tick > 0 {
             let cmds: Vec<_> = commands.iter().filter(|c| c.tick == tick - 1).map(|c| c.command.clone()).collect();
             let t0 = std::time::Instant::now();
-            let st = if case.gpu { gpu_tick(&mut sim, &cmds, &mut solver)? } else { sim.advance(&cmds) };
+            let warm = warms.iter().find(|w| (w.0..w.1).contains(&(tick - 1))).map(|w| w.2);
+            let st = if case.gpu { gpu_tick(&mut sim, &cmds, &mut solver, warm)? } else { sim.advance(&cmds) };
             let dt = t0.elapsed().as_secs_f64() * 1e3;
             let wk = f64::from(st.particles) * f64::from(st.matter.substeps);
             (ms, work, n) = (ms + dt, work + wk, n + 1);
