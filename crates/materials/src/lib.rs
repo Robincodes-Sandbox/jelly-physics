@@ -84,7 +84,23 @@ pub struct Material {
     /// The row's place on its pair's curve, from the above at load.
     #[serde(skip)]
     pub phase: Phase,
+    /// Vaporising (ADR 0052): at a surface above `boil_c` the heat past it goes into vapour at `vapour_latent_j_kg`,
+    /// the vapour being `vapour`, "steam" or "fuel"; none without a boiling point.
+    #[serde(default)]
+    pub boil_c: Option<f32>,
+    #[serde(default)]
+    pub vapour_latent_j_kg: f32,
+    #[serde(default)]
+    pub vapour: Option<Vapour>,
     pub source: String,
+}
+
+/// What a material gives off when it boils (ADR 0052): the air's species it becomes.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Vapour {
+    Steam,
+    Fuel,
 }
 
 /// The ambient temperature enthalpy is measured from: a zeroed enthalpy is 20 C (ADR 0043).
@@ -146,6 +162,8 @@ pub struct Settings {
     pub settle: SettleSettings,
     pub gpu: GpuSettings,
     pub heat: HeatSettings,
+    #[serde(default)]
+    pub air: AirSettings,
 }
 
 /// Heat to the surroundings (ADR 0045): still air at a fixed temperature takes heat from any matter face open to it.
@@ -158,6 +176,53 @@ pub struct HeatSettings {
     pub tool_min_c: f32,
     pub tool_max_c: f32,
     pub tool_k_s: f32,
+}
+
+/// The air over the matter (ADR 0052): a coarse grid carrying heat, smoke, steam, fuel vapour and oxygen.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct AirSettings {
+    /// Matter cells a side of an air cell; 0 for no air, the open faces seeing the ambient as before ADR 0052.
+    pub cell: u32,
+    pub density_kg_m3: f32,
+    pub specific_heat_j_kg_k: f32,
+    /// Oxygen's share of the air by mass.
+    pub oxygen: f32,
+    /// Vorticity confinement's strength, a share of the cell (Fedkiw, Stam and Jensen 2001): restores the curls the
+    /// coarse grid's advection smears out.
+    pub confinement: f32,
+    /// Jacobi sweeps of the pressure a tick, a fixed count.
+    pub sweeps: u32,
+    /// Fuel vapour burns above this, C, with oxygen: `burn_s` of it a second, mixing-limited.
+    pub ignite_c: f32,
+    pub burn_s: f32,
+    /// Heat of combustion J/kg; per kg of fuel burned, the oxygen used, the soot and the water made, kg.
+    pub combustion_j_kg: f32,
+    pub oxygen_kg_kg: f32,
+    pub soot_kg_kg: f32,
+    pub water_kg_kg: f32,
+    /// The hottest the air may be, C: a guard, above any flame's.
+    pub max_c: f32,
+}
+
+impl Default for AirSettings {
+    fn default() -> AirSettings {
+        AirSettings {
+            cell: 2,
+            density_kg_m3: 1.204,
+            specific_heat_j_kg_k: 1005.0,
+            oxygen: 0.232,
+            confinement: 0.3,
+            sweeps: 24,
+            ignite_c: 260.0,
+            burn_s: 8.0,
+            combustion_j_kg: 43.0e6,
+            oxygen_kg_kg: 3.43,
+            soot_kg_kg: 0.042,
+            water_kg_kg: 1.29,
+            max_c: 2000.0,
+        }
+    }
 }
 
 /// Settle and wake (ADR 0019): still particles become world pixels, and wake when motion comes near.

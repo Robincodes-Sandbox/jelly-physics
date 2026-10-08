@@ -7,6 +7,8 @@
 
 mod bodies;
 mod friction;
+mod air;
+pub use air::AirReading;
 mod heat;
 mod viscosity;
 mod ground;
@@ -337,7 +339,7 @@ impl GpuMatter {
         let mut zero_b = zero_op;
         let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         tick_ops.push(bodies.zero);
-        let hb = heat::Bufs { parts: &parts, solid: &solid };
+        let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
 
         Ok(GpuMatter {
@@ -498,6 +500,11 @@ impl GpuMatter {
     }
 
     /// Heat lost to the air in the last tick, J (ADR 0045).
+    /// The air's totals (ADR 0052); waits on the device.
+    pub fn air(&self) -> Result<air::AirReading, String> {
+        self.heat.air.read(&self.gpu, self.heat.heat_unit, self.heat.air_c())
+    }
+
     pub fn heat_to_air_j(&self) -> f64 {
         self.heat.to_air_j
     }

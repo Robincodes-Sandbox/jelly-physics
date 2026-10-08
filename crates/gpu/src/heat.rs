@@ -2,9 +2,10 @@
 //! beside `parts`, conducted on the matter grid once a tick and lost to the air at open faces. Skipped whole until
 //! something off the ambient is in the box.
 
+use crate::air::{self, Air};
 use crate::kernels::{groups, Cfg, Gpu, Op};
 use bytemuck::{Pod, Zeroable};
-use jp_materials::{MaterialId, Settings, Table, AMBIENT_C};
+use jp_materials::{MaterialId, Settings, Table, Vapour, AMBIENT_C};
 use jp_world::World;
 
 use crate::taken::Taken;
@@ -45,9 +46,13 @@ pub(crate) struct Heat {
     h0: Vec<f32>,
     /// Slot 0 of `mats` as last written: air W/m2 K, air from 20 C, coldest and hottest from 20 C, tick s.
     header: [f32; ROW],
-    heat_unit: f32,
+    pub heat_unit: f32,
     /// Heat lost to the air in the last tick, J.
     pub to_air_j: f64,
+    /// The air over the matter, fed by the pass (ADR 0052).
+    pub air: Air,
+    /// Whether the tool's block last written was in use: it is zeroed once after, for the air.
+    tool_live: bool,
 }
 
 /// The particles' states from the world's enthalpy.
@@ -66,6 +71,7 @@ pub(crate) fn state_buffer(gpu: &mut Gpu, states: &[State], capacity: u32) -> wg
 pub(crate) struct Bufs<'a> {
     pub parts: &'a wgpu::Buffer,
     pub solid: &'a wgpu::Buffer,
+    pub kind: &'a wgpu::Buffer,
 }
 
 impl Heat {
@@ -95,21 +101,32 @@ impl Heat {
             let (lo_to, lo_d) = to(p.lo_to).unwrap_or((0, 0.0));
             let (hi_to, hi_d) = to(p.hi_to).unwrap_or((0, 0.0));
             let (ids, h) = ([lo_to, hi_to].map(f32::from_bits), m.spawn_enthalpy_j_kg());
-            mats[k + 1] = [cap(m), m.specific_heat_j_kg_k, m.conductivity_w_m_k, m.emissivity, h, p.melt_c - AMBIENT_C, p.h_lo, p.h_hi, ids[0], ids[1], p.ratio, lo_d, hi_d, 0.0, 0.0, 0.0];
+            // Vaporising (ADR 0052): the boiling point from 20 C (none: past any clamp), J/kg, the species.
+            let vapour = match m.vapour {
+                Some(Vapour::Fuel) => 1.0,
+                Some(Vapour::Steam) => 4.0,
+                None => 0.0,
+            };
+            let boil = m.boil_c.map_or(f32::MAX, |b| b - AMBIENT_C);
+            mats[k + 1] = [cap(m), m.specific_heat_j_kg_k, m.conductivity_w_m_k, m.emissivity, h, p.melt_c - AMBIENT_C, p.h_lo, p.h_hi, ids[0], ids[1], p.ratio, lo_d, hi_d, boil, m.vapour_latent_j_kg, vapour];
             h0[k + 1] = h;
         }
+        let tool = gpu.storage("heat tool", 16);
+        let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
+        let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
+        let sc = air_grid.scale;
         let mut header = [0.0; ROW];
-        header[..5].copy_from_slice(&[settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32]);
+        // Then the air (ADR 0052): matter cells a side of its cell, its cell's capacity J/K, kg a mass unit, its width.
+        header[..9].copy_from_slice(&[settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32, if sc.on { sc.cell as f32 } else { 0.0 }, sc.cap_j_k, sc.unit_kg, sc.nx as f32]);
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
         let cells = gpu.storage("heat cells", 16 * u64::from(nc));
-        let dtemp = gpu.storage("heat change", 8 * u64::from(nc));
+        let dtemp = gpu.storage("heat change", 12 * u64::from(nc));
         let out = gpu.storage("heat to air", 16);
-        let tool = gpu.storage("heat tool", 16);
-        let m = gpu.module("heat", include_str!("shaders/heat.wgsl"), 8);
+        let m = gpu.module("heat", include_str!("shaders/heat.wgsl"), 9);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
-        let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool]);
+        let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q]);
         let warm = Op { pipe: gpu.pipe(&m, "warm"), bind, groups: groups(capacity) };
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let zero = gpu.pipe(&zero_m, "zero");
@@ -121,12 +138,17 @@ impl Heat {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
-        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0 }
+        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0, air: air_grid, tool_live: false }
     }
 
     /// Whether `material` (a particle's word) spawns off the ambient.
     pub fn spawns_hot(&self, word: u32) -> bool {
         self.h0.get((word & 0xffff) as usize).is_some_and(|&h| h != 0.0)
+    }
+
+    /// The ambient air, C.
+    pub fn air_c(&self) -> f32 {
+        self.header[1] + AMBIENT_C
     }
 
     /// The states in place of the solver's, from slot 0.
@@ -161,13 +183,18 @@ impl Heat {
             t[3] *= dt_s;
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&t));
             gpu.encode(pass, std::slice::from_ref(&self.warm));
+            self.tool_live = true;
+        } else if self.tool_live {
+            gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
+            self.tool_live = false;
         }
         gpu.encode(pass, &self.ops);
+        self.air.encode(gpu, pass, dt_s);
     }
 
     /// The pass's kernels under one phase name, for profiling.
     pub fn plan(&self) -> Vec<(&'static str, &Op)> {
-        self.ops.iter().map(|op| ("heat", op)).collect()
+        self.ops.iter().map(|op| ("heat", op)).chain(self.air.plan().map(|op| ("air", op))).collect()
     }
 
     /// Reads the heat the last tick lost to the air, once it has run; waits on the device.

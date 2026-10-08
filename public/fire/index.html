@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fire, smoke, steam (ADR 0052)</title>
+<style>
+body { background: #141518; color: #c9cbd0; font: 13px/1.5 ui-monospace, Menlo, monospace; margin: 24px; }
+h1 { font-size: 14px; font-weight: normal; margin: 0 0 4px; }
+p { max-width: 70ch; margin: 0 0 16px; color: #8d9097; }
+.row { display: flex; gap: 16px; align-items: flex-start; }
+figure { margin: 0; }
+figcaption { margin-bottom: 6px; }
+img { width: 380px; display: block; border: 1px solid #2a2c31; }
+</style>
+<h1>fire, smoke, steam: air grid on the gpu path (ADR 0052)</h1>
+<p>Sandbox at 1.5 cm, heat tool held on a 40 px pool for the first third of the run, then let go. Four frames each,
+top to bottom at a quarter, half, three quarters and the end. Branch reactions, not live in the viewer yet.</p>
+<div class="row">
+<figure><figcaption>oil, 15 s: lights under a second, burns on after the tool stops at 5 s, 1 to 3 g/s</figcaption><img src="oil.png"></figure>
+<figure><figcaption>water, 15 s: steam clear while hot, fog where it cools below 100 C; 18 particles boiled off</figcaption><img src="water.png"></figure>
+<figure><figcaption>lava, 8 s: air above it to about 150 C, a plume at 2.4 m/s, nothing drawn</figcaption><img src="lava.png"></figure>
+</div>

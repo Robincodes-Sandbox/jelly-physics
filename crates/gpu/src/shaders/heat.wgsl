@@ -14,7 +14,7 @@ struct State { h: f32, w: u32 }
 // Slot 0 holds the tick's settings instead, read through the functions below.
 struct Mat {
     cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
-    lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
+    lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, boil: f32, lv: f32, vapour: f32,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> state: array<State>;
@@ -28,6 +28,8 @@ struct Mat {
 @group(0) @binding(8) var<storage, read_write> out: array<atomic<i32>>;
 // The heat tool (ADR 0048): centre x, y m, radius m, K this tick at the centre.
 @group(0) @binding(9) var<storage, read_write> tool: array<f32>;
+// The air (air.wgsl's `q`): per quantity and cell two copies, then the inbox this pass adds to.
+@group(0) @binding(10) var<storage, read_write> airq: array<atomic<i32>>;
 
 // cfg.a: J/K per capacity unit; cfg.b: J per heat unit; cfg.c: the largest conductivity, W/m K.
 fn cap_unit() -> f32 { return bitcast<f32>(cfg.a); }
@@ -40,6 +42,17 @@ fn air_t() -> f32 { return mats[0].c; }
 fn t_lo() -> f32 { return mats[0].k; }
 fn t_hi() -> f32 { return mats[0].eps; }
 fn tick_s() -> f32 { return mats[0].h0; }
+// The air (ADR 0052): matter cells a side of its cell, a cell's heat capacity J/K, kg a mass unit, its width in cells.
+fn air_cell() -> u32 { return u32(mats[0].tm); }
+fn air_cap() -> f32 { return mats[0].h_lo; }
+fn unit_kg() -> f32 { return mats[0].h_hi; }
+fn air_nx() -> u32 { return u32(bitcast<f32>(mats[0].lo_to)); }
+const AIR_NQ: u32 = 6u;
+fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
+fn inbox(s: u32, a: u32) -> u32 { return (2u * AIR_NQ + s) * air_n() + a; }
+// The air cell over matter cell (i, j), and its temperature from 20 C.
+fn air_of(i: u32, j: u32) -> u32 { return (j / max(air_cell(), 1u)) * air_nx() + i / max(air_cell(), 1u); }
+fn air_temp(a: u32) -> f32 { return clamp(air_t() + f32(atomicLoad(&airq[a])) * heat_unit() / air_cap(), t_lo(), 1e4); }
 const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
 
@@ -97,13 +110,14 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.nx * P.ny) { return; }
     let a = cell(c);
-    if (a.x <= 0.0) { dtemp[c] = 0.0; dtemp[P.nx * P.ny + c] = 0.0; return; }
+    if (a.x <= 0.0) { dtemp[c] = 0.0; dtemp[P.nx * P.ny + c] = 0.0; dtemp[2u * P.nx * P.ny + c] = 0.0; return; }
     let dt = tick_s();
     let i = c % P.nx;
     let j = c / P.nx;
     var dq = 0.0;
     var lost = 0.0;  // heat units
     var share = 0.0;  // the conductances times the tick over the capacity; at most a quarter a face
+    var open = 0u;  // an air cell beside the cell, plus one; 0 where it has none
     for (var f = 0u; f < 4u; f++) {
         let di = select(select(0, 1, f == 1u), -1, f == 0u);
         let dj = select(select(0, 1, f == 3u), -1, f == 2u);
@@ -120,20 +134,36 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             dq += g * (b.y - a.y) * dt;
             share += g * dt / a.x;
         } else if (solid[n] == 0u) {
-            // Open to the air: convection plus radiation, sigma (T^4 - Ta^4) = sigma (T^2 + Ta^2)(T + Ta)(T - Ta).
+            // Open to the air (ADR 0052): convection with the air cell beyond, whose heat the exchange moves; and
+            // radiation, sigma (T^4 - Te^4) = sigma (T^2 + Te^2)(T + Te)(T - Te), to the surroundings at the ambient,
+            // and from the air beyond where it is hotter (a flame). Each part is rounded to whole heat units first, so
+            // the air and the tally get exactly what the cell gives up.
+            // With no air (cell 0) the face sees the ambient, and all it gives up is lost.
+            let on = air_cell() > 0u;
+            let an = select(0u, air_of(u32(ni), u32(nj)), on);
+            open = select(0u, an + 1u, on);
+            let tair = select(air_t(), air_temp(an), on);
+            let te = max(tair, air_t());
             let tk = a.y + KELVIN;
-            let ta = air_t() + KELVIN;
-            let hr = a.w * SIGMA * (tk * tk + ta * ta) * (tk + ta);
-            // Rounded to whole heat units first, so the tally is exactly what the cell gives up.
-            let g = min((air_h() + hr) * P.h * P.s, 0.25 * a.x / dt);
-            let q = round(g * (air_t() - a.y) * dt / heat_unit());
-            dq += q * heat_unit();
-            lost -= q;
-            share += g * dt / a.x;
+            let tek = te + KELVIN;
+            let hr = a.w * SIGMA * (tk * tk + tek * tek) * (tk + tek);
+            let area = P.h * P.s;
+            let gc = min(air_h() * area, 0.25 * min(a.x, air_cap()) / dt);
+            let gr = min(hr * area, 0.25 * a.x / dt);
+            let qc = round(gc * (tair - a.y) * dt / heat_unit());
+            let qr_far = round(gr * (air_t() - a.y) * dt / heat_unit());
+            let qr_air = round(min(gr, 0.25 * air_cap() / dt) * (te - air_t()) * dt / heat_unit());
+            dq += (qc + qr_far + qr_air) * heat_unit();
+            // The tally is what the matter gave the air and the surroundings, so the matter's heat plus it is kept
+            // whatever the air does with its share.
+            lost -= qc + qr_far + qr_air;
+            if (on) { atomicAdd(&airq[inbox(0u, an)], -i32(qc + qr_air)); }
+            share += (gc + gr) * dt / a.x;
         }
     }
     dtemp[c] = dq / a.x;
     dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
+    dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open);
     atomicAdd(&out[0], i32(lost));
 }
 
@@ -150,6 +180,20 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
     let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
     var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t);
+    // At a surface past the boiling point (ADR 0052), the heat past it goes into vapour, whole mass units of it, into
+    // the air cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
+    let open = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);
+    let over = temp(m, h) - m.boil;
+    if (open != 0u && over > 0.0 && m.lv > 0.0) {
+        let mass = m.cap / m.c;
+        let whole = round(mass / unit_kg());
+        let left = whole - f32(state[k].w);
+        let units = min(floor(over * m.c * mass / (m.lv * unit_kg())), max(left, 0.0));
+        h -= units * unit_kg() * m.lv / mass;
+        state[k].w += u32(units);
+        atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));
+        if (f32(state[k].w) >= whole) { parts[k].x.y = -1.0; }
+    }
     // Past the plateau's far end, the other form: the material bits change, the colour seed stays.
     if (m.lo_to != 0u && h < m.h_lo) {
         parts[k].m = (parts[k].m & 0xffff0000u) | m.lo_to;

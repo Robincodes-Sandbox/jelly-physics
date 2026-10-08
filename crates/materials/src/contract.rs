@@ -22,7 +22,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
     match family {
         Family::Liquid => (
             &["viscosity_pa_s", "deep_rgb"],
-            &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen"],
+            &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen", "boil_c", "vapour_latent_j_kg", "vapour"],
         ),
         Family::Granular => (&["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"], &["melted"]),
         Family::Solid => (&["friction_angle_deg", "restitution"], &["melted"]),
@@ -46,6 +46,9 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             if !named.is_some_and(|r| r.contains_key(*key)) {
                 return fail(format!("a {:?} material needs {key}", m.family).to_lowercase());
             }
+        }
+        if m.boil_c.is_some() != (m.vapour.is_some() && m.vapour_latent_j_kg > 0.0) {
+            return fail("boil_c, vapour and a positive vapour_latent_j_kg come together".into());
         }
         for key in named.into_iter().flat_map(|r| r.keys()) {
             if !COMMON.contains(&key.as_str()) && !must.contains(&key.as_str()) && !may.contains(&key.as_str()) {

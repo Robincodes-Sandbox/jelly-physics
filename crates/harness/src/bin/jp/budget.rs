@@ -176,8 +176,11 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
         let mut phases: Vec<(String, f64)> = names.iter().map(|n| (n.to_string(), substeps * phase_ms(&step, n))).collect();
         phases.push(("view".into(), phase_ms(&view, "view")));
         phases.push(("heat".into(), phase_ms(&heat, "heat")));
-        let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(1)).cloned().collect();
-        let dispatches = substeps * live.matter.dispatches_per_substep() as f64 + view[0].2 as f64 + heat.first().map_or(0.0, |h| h.2 as f64);
+        // The air (ADR 0052) runs inside the heat pass, timed as its own phase.
+        phases.push(("air".into(), phase_ms(&heat, "air")));
+        let hp = heat.iter().take_while(|e| e.0 == "heat" || e.0 == "air").count();
+        let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(hp)).cloned().collect();
+        let dispatches = substeps * live.matter.dispatches_per_substep() as f64 + view[0].2 as f64 + heat.iter().take(hp).map(|h| h.2 as f64).sum::<f64>();
         out.push(Second { phases, np: live.particles(), substeps, wall_ms: wall * 1e3 / f64::from(hz), dispatches, kernels });
     }
     Ok((w.name, out))

@@ -52,6 +52,9 @@ pub(super) fn terrain_at(look: &Look) -> usize {
     1 + nmat * (1 + nramp + SEEDS)
 }
 
+/// The view's control block, before each shader that reads it.
+const CTL: &str = include_str!("../shaders/ctl.wgsl");
+
 /// Grain colours a material: one per seed.
 const SEEDS: usize = 256;
 
@@ -109,10 +112,10 @@ pub(super) fn build(
     let img = g.storage("view image", 4 * u64::from(np));
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
-    let m = g.module("view", include_str!("../shaders/view.wgsl"), 9);
+    let m = g.module("view", &format!("{CTL}{}", include_str!("../shaders/view.wgsl")), 9);
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats];
     let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &bufs);
-    let view_ops = vec![
+    let mut view_ops = vec![
         Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "boxsum"), bind: b, groups: groups(np) },
@@ -121,6 +124,10 @@ pub(super) fn build(
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "thermal"), bind: b, groups: groups(np) },
     ];
+    // The air over it all (ADR 0052): smoke, flame and steam.
+    let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
+    let ab = g.bind(&am, Cfg { n: np, a: matter.heat.heat_unit.to_bits(), ..Cfg::default() }, &matter.params, &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats]);
+    view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look]);
     (view_ops, brush_ops, bind, look)
