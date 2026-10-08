@@ -6,6 +6,7 @@ struct Params {
     ox: f32, oy: f32, h: f32, s: f32,
     dt: f32, g: f32, fill: f32, corr: f32,
     omega: f32, mgk: f32, flip: f32, cd: f32,
+    grow: u32, gk: f32, pad0: u32, pad1: u32,
 }
 
 // Per dispatch: the grid level's size and a few kernel-specific words.
@@ -19,6 +20,9 @@ const MATTER: u32 = 1u;
 const SOLID: u32 = 2u;
 // Fixed point for the scatter: integer atomics make the sum independent of the order threads land in.
 const FX: f32 = 1048576.0;
+
+// Gravity in cell row j: scaled by gk from row grow up, the flats behind the front (ADR 0050).
+fn grav(j: u32) -> f32 { return select(P.g, P.g * P.gk, j >= P.grow); }
 
 fn idx(id: vec3<u32>) -> u32 { return id.x + id.y * 65535u * 256u; }
 fn nu() -> u32 { return (P.nx + 1u) * P.ny; }

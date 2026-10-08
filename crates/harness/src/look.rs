@@ -41,6 +41,8 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         flats: 1,
         flat_h: view.h,
         flat_stride: 0,
+        flat_scale: 1.0,
+        flat_level: [0.0; 2],
     }
 }
 

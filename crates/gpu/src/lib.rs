@@ -55,6 +55,10 @@ struct Params {
     flip: f32,
     /// The slip's drag coefficient (jp-matter's slip.rs).
     cd: f32,
+    /// From this cell row up, gravity times `gk`: the flats behind, worlds at a larger scale (ADR 0050). MAX for none.
+    grow: u32,
+    gk: f32,
+    pad: [u32; 2],
 }
 
 #[repr(C)]
@@ -227,6 +231,9 @@ impl GpuMatter {
             mgk: m.multigrid_correction,
             flip: 0.0,
             cd: m.slip_drag_coefficient,
+            grow: u32::MAX,
+            gk: 1.0,
+            pad: [0; 2],
         };
         let params = gpu.storage_uniform(&p);
 

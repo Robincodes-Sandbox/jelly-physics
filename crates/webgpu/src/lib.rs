@@ -65,9 +65,7 @@ impl GpuView {
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
         let mut look = jp_harness::look::gpu_look(&sim, view);
-        look.flats = flats.clamp(1, jp_harness::flats::MAX);
-        look.flat_h = sc.view.h;
-        look.flat_stride = jp_harness::flats::STRIDE * d;
+        jp_harness::flats::look(&mut look, flats, d, sc.view);
         live.show(&look);
         Ok(GpuView::of(live, sim, 0, None))
     }

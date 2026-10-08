@@ -4,6 +4,7 @@
 
 use super::look::Look;
 use super::{Ctl, Live};
+use crate::GpuMatter;
 
 /// The most flats a look holds: the draw shader's loop ceiling.
 pub(super) const MAX_FLATS: usize = 5;
@@ -21,10 +22,28 @@ pub(super) fn layout(ctl: &mut Ctl, look: &Look) {
     ctl.fh = if n > 1 { look.flat_h.clamp(1, look.h.max(1)) as f32 } else { look.h.max(1) as f32 };
     ctl.fstride = if n > 1 { look.flat_stride.max(1) as f32 } else { 0.0 };
     ctl.pick = ctl.pick.min(n as u32 - 1);
+    let world = world_scale(look);
+    let [front, back] = look.flat_level.map(|l| if l.is_finite() { l.clamp(0.0, ctl.fh) } else { 0.0 });
     for (f, q) in ctl.fl.iter_mut().enumerate() {
         let k = f as i32;
-        *q = [DEPTH_SCALE.powi(k), 0.0, DEPTH_RISE_PX * f as f32, 1.0 - (1.0 - DEPTH_FOG).powi(k)];
+        let (scale, level) = if f == 0 { (1.0, front) } else { (world * DEPTH_SCALE.powi(k), back) };
+        // The level's row in this flat lands DEPTH_RISE_PX a flat above the front's.
+        let rise = front + DEPTH_RISE_PX * f as f32 - scale * level;
+        *q = [scale, 0.0, rise, 1.0 - (1.0 - DEPTH_FOG).powi(k)];
     }
+}
+
+/// Gravity in the flats behind the front, scaled by one over their world scale (Froude: a world twice the size, drawn
+/// twice as large, falls as it should at half the gravity), from midway through the air below the first of them.
+pub(super) fn gravity(m: &mut GpuMatter, look: &Look) {
+    let world = world_scale(look);
+    if look.flats <= 1 || world == 1.0 {
+        (m.p.grow, m.p.gk) = (u32::MAX, 1.0);
+        return;
+    }
+    let y_px = look.y0 as f32 + 0.5 * (look.flat_h as f32 + look.flat_stride as f32);
+    let row = ((y_px * m.p.s - m.p.oy) / m.p.h).floor().max(0.0);
+    (m.p.grow, m.p.gk) = (row as u32, 1.0 / world);
 }
 
 /// A point in the frame (world pixels from its bottom left) to world pixels on the picked flat: the inverse of the
@@ -36,6 +55,11 @@ pub(super) fn onto(c: &Ctl, fx: f32, fy: f32) -> (f32, f32) {
     let lx = cx + (fx - cx - dx) / scale;
     let ly = (fy - dy) / scale + f as f32 * c.fstride;
     (c.vx0 as f32 + lx, c.vy0 as f32 + ly)
+}
+
+/// The back flats' world scale, 1 where the look leaves it unset or out of reason.
+fn world_scale(look: &Look) -> f32 {
+    if look.flat_scale.is_finite() && look.flat_scale > 0.0 { look.flat_scale.clamp(0.25, 4.0) } else { 1.0 }
 }
 
 impl Live {

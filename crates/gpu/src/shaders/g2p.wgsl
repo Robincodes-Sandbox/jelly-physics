@@ -54,9 +54,10 @@ fn slip(p: Part, g: vec2<f32>) -> f32 {
     let rf = slipc[c];
     let dr = 1.0 + p.d - rf;
     if (rf <= 0.0 || dr == 0.0) { return 0.0; }
-    var speed = sqrt(4.0 / 3.0 * P.g * P.s * abs(dr) / (P.cd * rf));
+    let gr = grav(u32(g.y));
+    var speed = sqrt(4.0 / 3.0 * gr * P.s * abs(dr) / (P.cd * rf));
     let nu = slipc[P.ncell + c];
-    if (nu > 0.0) { speed = min(speed, P.g * P.s * P.s * abs(dr) / (18.0 * nu)); }
+    if (nu > 0.0) { speed = min(speed, gr * P.s * P.s * abs(dr) / (18.0 * nu)); }
     return select(speed, -speed, dr > 0.0);
 }
 

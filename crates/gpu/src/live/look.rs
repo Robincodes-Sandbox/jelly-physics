@@ -31,6 +31,12 @@ pub struct Look {
     pub flats: u32,
     pub flat_h: usize,
     pub flat_stride: i32,
+    /// The flats behind the front are worlds this many times the front's scale, drawn that much larger before their
+    /// depth shrinks them, so a back flat is wider than the frame at no more cells; 1 for the same scale.
+    pub flat_scale: f32,
+    /// Rows above a flat's floor, front and behind, of the level held in line across them (the sea's surface): each
+    /// flat back draws it `DEPTH_RISE_PX` higher than the one in front.
+    pub flat_level: [f32; 2],
 }
 
 impl Look {
@@ -110,6 +116,7 @@ pub(super) fn build(
     (ctl.vw, ctl.vh, ctl.vx0, ctl.vy0, ctl.nramp, ctl.nmat) = (w, h, look.x0, look.y0, nramp as u32, nmat as u32);
     ctl.thr = look.threshold;
     super::flats::layout(ctl, look);
+    super::flats::gravity(matter, look);
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));

@@ -57,7 +57,7 @@ fn forces(@builtin(global_invocation_id) id: vec3<u32>) {
         let e = f - nu();
         let i = i32(e % P.nx); let j = i32(e / P.nx);
         a = kind_at(i, j - 1); b = kind_at(i, j);
-        g = P.g * P.dt;
+        g = grav(u32(j)) * P.dt;
     }
     var ok = valid[f] != 0u;
     var val = 0.0;

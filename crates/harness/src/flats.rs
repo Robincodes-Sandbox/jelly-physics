@@ -1,6 +1,10 @@
 //! The flats of ADR 0050 as a world: `k` sandboxes stacked one above the other, `STRIDE` play pixels apart, so one
 //! GPU grid holds them all and the air between keeps them apart. The island start lays a mound of soil in a sea in
 //! every flat, widest in the middle one, so the three read as slices through one island.
+//!
+//! The flats behind the front are worlds at `WORLD` times the scale: the same cells hold a box that much wider, drawn
+//! that much larger (and smaller again by depth), so their ends sit off the frame at no more cost. Their gravity is
+//! scaled to match (`jp_gpu`'s live flats). Sizes below are in the front's play pixels and divided down for them.
 
 use crate::scenes::{self, SceneId, SANDBOX_W, WALL};
 use jp_materials::Table;
@@ -12,12 +16,14 @@ use jp_sim::{Command, PixelRect, Stamped};
 pub const STRIDE: i32 = 256;
 /// The most flats: the draw shader's loop ceiling.
 pub const MAX: u32 = 5;
-/// The sea's depth and the island's base width in each flat, front first, and its height, in play pixels.
-const SEA: i32 = 60;
-const ISLAND_W: [i32; MAX as usize] = [170, 250, 190, 130, 90];
-const ISLAND_H: i32 = 100;
-/// The mound is laid in steps this many play pixels tall; the soil slumps them to its repose.
-const STEP: i32 = 10;
+/// The flats behind the front, in front play pixels to one of theirs.
+pub const WORLD: i32 = 2;
+/// The sea's depth, and the island's base width in each flat, front first, and its height, in front play pixels.
+const SEA: i32 = 40;
+const ISLAND_W: [i32; MAX as usize] = [300, 420, 320, 220, 140];
+const ISLAND_H: i32 = 80;
+/// The mound is laid in steps this many of the flat's own play pixels tall; the soil slumps them to its repose.
+const STEP: i32 = 5;
 
 /// The sandbox stacked `k` times at density `d`, with an island in each, and the view over all of them.
 pub fn island(k: u32, d: i32, table: &Table, sc: &scenes::Scene) -> (Vec<Command>, View) {
@@ -32,23 +38,34 @@ pub fn island(k: u32, d: i32, table: &Table, sc: &scenes::Scene) -> (Vec<Command
                 c.push(Command::Fill { material: *material, rect: PixelRect { y0: rect.y0 + up, y1: rect.y1 + up, ..*rect } });
             }
         }
+        let z = if f == 0 { 1 } else { WORLD };
+        let (sea, w, h) = (SEA / z, ISLAND_W[f as usize] / z, ISLAND_H / z);
         let mid = WALL + SANDBOX_W / 2;
         if let Some(soil) = soil {
-            let w = ISLAND_W[f as usize];
-            for y in (0..ISLAND_H).step_by(STEP as usize) {
-                let half = w * (ISLAND_H - y) / ISLAND_H / 2;
-                c.push(Command::Fill { material: soil, rect: at(mid - half, WALL + y, mid + half, WALL + y + STEP) });
+            for y in (0..h).step_by(STEP as usize) {
+                let half = w * (h - y) / h / 2;
+                c.push(Command::Fill { material: soil, rect: at(mid - half, WALL + y, mid + half, WALL + (y + STEP).min(h)) });
             }
         }
         if let Some(water) = water {
-            let half = ISLAND_W[f as usize] * (ISLAND_H - SEA) / ISLAND_H / 2;
-            c.push(Command::Fill { material: water, rect: at(WALL, WALL, mid - half, WALL + SEA) });
-            c.push(Command::Fill { material: water, rect: at(mid + half, WALL, WALL + SANDBOX_W, WALL + SEA) });
+            let half = w * (h - sea) / h / 2;
+            c.push(Command::Fill { material: water, rect: at(WALL, WALL, mid - half, WALL + sea) });
+            c.push(Command::Fill { material: water, rect: at(mid + half, WALL, WALL + SANDBOX_W, WALL + sea) });
         }
     }
     let one = sc.view;
     let view = View { h: one.h + ((k - 1) * STRIDE * d) as usize, ..one };
     (c, view)
+}
+
+/// `look` drawn as `k` flats of the island at density `d`, `one` the view of a single flat.
+#[cfg(feature = "gpu-view")]
+pub fn look(look: &mut jp_gpu::Look, k: u32, d: i32, one: View) {
+    look.flats = k.clamp(1, MAX);
+    look.flat_h = one.h;
+    look.flat_stride = STRIDE * d;
+    look.flat_scale = WORLD as f32;
+    look.flat_level = [((WALL + SEA) * d) as f32, ((WALL + SEA / WORLD) * d) as f32];
 }
 
 /// Whether `id` can be stacked: only the sandbox, whose scripted matter is all at the start.

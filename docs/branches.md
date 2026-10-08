@@ -78,8 +78,12 @@ Parked: a multigrid solver for thick liquids (ADR 0048 stage B). Converges, but 
 Layers of stage behind the main one (ADR 0050): a first proof of concept, merged up to reactions.
 
 ### State
-- Three flats in one GPU grid, drawn one behind another, smaller, raised and fogged. Benched: 8.45 ms a tick with
-  the back two empty, 9.48 loaded, against 7.45 for one flat. No crossing between flats, no sleeping, no 3D look yet.
+- Three flats in one GPU grid, drawn one behind another, raised and fogged. Benched: 8.45 ms a tick with the back
+  two empty, 9.48 loaded, against 7.45 for one flat.
+- The back two are worlds at twice the scale in the same cells, drawn magnified past both edges of the frame. Gravity
+  there is halved, so they fall at the right speed for their size (`flatsdrop`: exact). 43k particles in all, 91 fps
+  headless.
+- No crossing between flats, no sleeping, no 3D look yet.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, in three slices. Pour

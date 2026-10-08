@@ -125,6 +125,22 @@ are, so the coarse back band waits until the theatre's scenery needs the room.
 The proof of concept, in order: three equal flats as the plan has them, benched one against three; then the coarse
 back band, benched against that; a filmstrip of an island in both for Robin.
 
+**Built instead, 2026-10-08 night: back flats as larger worlds.** Robin, on the first stills: the back flats need to
+be wider so their ends never show, at a lower pixel density so the frame draws no more. The coarse pixel came out
+as a scale, with no second cell size. Each back flat keeps the front's cells but is a world `flats::WORLD` (2) times
+the size. Its matter is laid in half the pixels, and it is drawn that much larger before depth shrinks it: 1.6 times
+the frame for flat 1, 1.28 for flat 2. Its ends sit off both sides, its pixels read chunkier, and it holds a quarter
+of the particles a full-density copy would.
+
+- **Gravity.** Matching Froude numbers, gravity is divided by the scale from midway through the air below flat 1
+  (`Params.grow`, `gk`). The change reaches the grid's body force, the friction's weight and pore pressure, and the
+  slip's terminal speeds.
+- **Levels.** `Look.flat_level` pins each flat's sea row so that every flat back draws it `DEPTH_RISE_PX` higher.
+- **Ignored for now.** Viscosity, heat lengths and the bodies' gravity are not yet scaled.
+- **Measured.** `flatsdrop` drops water in each flat's air on the live GPU path. The front falls at g t and the back
+  two at g t / 2, to 0.0 % over 0.4 s. The viewer at `?flats=3` has 43k particles against 91k for equal flats, and
+  runs at 91 fps against 88. One flat is unchanged: `grow` is `u32::MAX` and gravity is the same word.
+
 ## Looking 3D (Robin, 2026-10-08: a demo video should leave people wondering how it's a 3D simulation)
 
 Not built; the plan for the look once the flats run:

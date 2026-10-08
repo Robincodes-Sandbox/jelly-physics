@@ -71,11 +71,11 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
 fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     if (i >= P.nx) { return; }
-    let gh = P.g * P.h;
     let rl = rho_ref();
     var w = 0.0; var u = 0.0; var wet = false;
     for (var j = i32(P.ny) - 1; j >= 0; j--) {
         let c = u32(j) * P.nx + i;
+        let gh = grav(u32(j)) * P.h;
         var bound = 0.0;
         if (kind[c] != MATTER) {
             w = 0.0; u = 0.0; wet = false;

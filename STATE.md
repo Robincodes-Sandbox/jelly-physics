@@ -1,5 +1,18 @@
 # State
 
+## Latest (2026-10-08, night): Hinterland proof of concept (ADR 0050), on branch `hinterland`
+
+- `?flats=3` stacks the sandbox three times in one GPU grid with an island in each. They are drawn front to back,
+  raised and fogged. `[` and `]` pick the flat the tools act on.
+- The back two are worlds at twice the scale in the same cells, drawn 1.6 and 1.28 times the frame, so their ends
+  never show. Gravity is halved from the air below flat 1 (`Params.grow`, `gk`); `flatsdrop` measures it exact.
+- 43k particles, 91 fps headless.
+- **Next:**
+  - Robin's look at it.
+  - The 3D look (ADR 0050 "Looking 3D": a field per flat lerped in depth, raymarched, with camera drift).
+  - Crossing between flats; sleeping.
+  - Viscosity and heat lengths scaled in the back flats.
+
 ## Latest (2026-10-08, afternoon): fire look harness, pointer badge, combustion design (ADR 0055)
 
 - **Look harness** (b5b5cd4): cases see the air as the viewer draws it (`crates/harness/src/case/air_look.rs`);

@@ -39,7 +39,8 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         return rgb(img[py * ctl.vw + px]);
     }
     let cx = 0.5 * f32(ctl.vw);
-    for (var f = 0u; f < min(ctl.nflat, 5u); f++) {
+    for (var f = 0u; f < 5u; f++) {
+        if (f >= ctl.nflat) { break; }
         let q = ctl.fl[f];
         let lx = cx + (x - cx - q.y) / q.x;
         let ly = (y - q.z) / q.x;
