@@ -101,7 +101,10 @@ function palette(h, gpuPath) {
     const c = jp.jp_material_colour(h, id).toString(16).padStart(6, '0');
     b.innerHTML = `<i style="background:#${c}"></i>${materialName(h, id)}`;
     b.title = FAMILY[jp.jp_material_family(h, id)] ?? '';
-    b.onclick = () => { material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b); };
+    b.onclick = () => {
+      if (mode === 'drop') hose.swap(material && materialName(h, material), materialName(h, id));
+      material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
+    };
     box.append(b);
     if (material === id) b.click();
   }
@@ -589,7 +592,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, shape, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
+  mode, shape, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
   scene: $('scene').value, start: $('start').value, path: chosenPath, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 start();

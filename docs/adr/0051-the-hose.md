@@ -58,6 +58,11 @@ guard). A full jet runs 30 to 36 m/s and splashes to 40, so every sustained blas
 hang. Matter's limit is now 30 m/s and `SPLASH` = 1.5 times the hose's top speed added in quadrature: 52.6 m/s at
 1.5 cm, about 8 substeps, far from the 64 at which the instant `BLOWUP_M_S` guard sits. Bodies keep 30 m/s.
 
+**Kept per material** (Robin, 2026-10-08). The nozzle's size and the pressure step are remembered for each material
+the hose last poured, by name, and come back when it is picked again; a material never used takes over what was in
+use. The aim is shared. Sizes chosen in the draw and erase modes do not touch the hose's. Stored with the rest of the
+prefs (`hose.kept`).
+
 ## Measured
 
 `examples/tarpour`, water, 32 px nozzle, 1 s at 57 kPa (10.7 m/s), headless on the live GPU path, 400 px box centred on

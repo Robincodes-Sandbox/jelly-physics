@@ -1,7 +1,7 @@
 // The hose (ADR 0051): the pour on the webgpu path, aimed and pressed. Left and right (A and D while the hose is the
 // tool) turn the nozzle AIM_STEP from straight down either way; up and down (W and S) step the pressure from 1 to
 // STEPS, even in its logarithm, between the slowest jet and the fastest the solver carries through this nozzle
-// (`hose_range`). The gauge beside the size shows the step, the exit speed of the material picked and the aim; the
+// (`hose_range`). The nozzle's size and the pressure step are kept per material (`swap`), the aim is shared. The gauge beside the size shows the step, the exit speed of the material picked and the aim; the
 // overlay draws the aim as an arrow and the step as a small gauge right of the nozzle.
 
 const AIM_STEP = Math.PI / 12;
@@ -11,14 +11,34 @@ const TAP_STEP = 6;
 
 const $ = (id) => document.getElementById(id);
 let aim = 0, step = TAP_STEP, shown = '';
+// Per material name: the pressure step and the nozzle size (the brush select's value) last used with it.
+let kept = {};
 
 export function init(saved) {
   if (Number.isInteger(saved?.step) && saved.step >= 0 && saved.step < STEPS) step = saved.step;
   if (Number.isInteger(saved?.aim)) aim = wrap(saved.aim);
+  if (saved?.kept && typeof saved.kept === 'object') kept = saved.kept;
 }
 
-// What prefs keeps: the aim in steps and the pressure step.
-export const prefs = () => ({ aim, step });
+const ok = (k) => Number.isInteger(k?.step) && k.step >= 0 && k.step < STEPS && typeof k.brush === 'string';
+
+// The hose moving from material `from` to `to` (names; `from` null when nothing was picked, the same as `to` when
+// the buttons are rebuilt): keeps the step and the nozzle size for `from`, then takes `to`'s.
+export function swap(from, to) {
+  const size = $('brush');
+  if (from && from !== to) kept[from] = { step, brush: size.value };
+  const k = kept[to];
+  if (!ok(k)) return;
+  step = k.step;
+  if ([...size.options].some((o) => o.value === k.brush)) size.value = k.brush;
+}
+
+// What prefs keeps: the aim in steps, the pressure step, and per material the step and size, `now` (the material
+// and size in use) among them.
+export function prefs(now, brush) {
+  if (now) kept[now] = { step, brush };
+  return { aim, step, kept };
+}
 
 function wrap(k) {
   const n = Math.round(Math.PI / AIM_STEP);
