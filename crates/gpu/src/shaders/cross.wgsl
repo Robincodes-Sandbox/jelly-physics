@@ -1,0 +1,387 @@
+// Liquid crossing between flats (ADR 0050 stage C), one pair of neighbouring flats a tick, a in front of b. A unit is a
+// column of b and the ka columns of a in front of it (ka 2 from the front to the first flat behind, at twice the
+// scale; 1 between two back flats). Each column's occupancy, ground and matter, gives its surface, and its top liquid
+// particle its head (xsurf); a unit's level is the median head over the wet columns about it, less the flat's sea level
+// and times its pixel in metres its eta. A unit carries a discharge q, m^2/s from a to b, driven across the flats'
+// spacing dz by the shallow-water law dq/dt = -g h (eta_b - eta_a) / dz, h the water over the higher of the two beds,
+// and damped over tau. Owed volume gathers in an accumulator in b particles; at a whole one, ra particles of a's top
+// liquid (ra = ka^2, a b particle standing for that many of a's) are taken out and one b particle added on b's surface, or
+// the reverse. Whole particles of one material each way: mass per material is exact over the flats. Which top
+// particles a donor gives depends on the order threads land in, as the leavers' slots do; the live view is no
+// reference. Taken particles are put below the world and leave with the leavers after this.
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct State { h: f32, w: u32, s: u32, q: i32 }
+struct Count {
+    np: atomic<u32>, n: u32, cap: u32, _w: u32,
+    gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, _p: u32,
+}
+// The pair this tick, written by `live/cross.rs` before each: the look's columns and flats, the pair's sea levels in
+// rows above each flat's floor and their pixels in front pixels, the spacing in metres, the pair's step and damping;
+// then the spawned slots claimed and written.
+struct Xp {
+    w: u32, nflat: u32, fh: u32, fstride: u32,
+    x0: i32, y0: i32, pair: u32, lmask: u32,
+    ka: u32, ra: u32, la: f32, lb: f32,
+    sa: f32, sb: f32, dz: f32, dt: f32,
+    tau: f32, used: atomic<u32>, wrote: atomic<u32>, _p: u32,
+}
+struct Unit { q: f32, acc: f32, want: i32, mat: u32, claim: atomic<u32>, _a: u32, _b: u32, _c: u32 }
+
+@group(0) @binding(2) var<storage, read_write> parts: array<Part>;
+@group(0) @binding(3) var<storage, read_write> state: array<State>;
+@group(0) @binding(4) var<storage, read_write> live: Count;
+@group(0) @binding(5) var<storage, read_write> solid_px: array<u32>;
+@group(0) @binding(6) var<storage, read_write> xp: Xp;
+// Per side (0 a, 1 b) and column, WORDS words: the matter count, the liquid count, the top liquid particle's
+// (row + 1) << 8 | material, the surface's height in rows, then a bit per row under OCC_ROWS for whether anything is
+// there, ground or matter.
+@group(0) @binding(7) var<storage, read_write> col: array<atomic<u32>>;
+// Per pair and b column.
+@group(0) @binding(8) var<storage, read_write> units: array<Unit>;
+// Per b column, the donors claimed this tick.
+@group(0) @binding(9) var<storage, read_write> sel: array<u32>;
+// The particle-wide kernels' workgroups, from the count: the slots past it are never launched.
+@group(0) @binding(10) var<storage, read_write> args: array<u32>;
+
+// Rows under a column's counted height a donor particle may sit: the top band, deeper than a tick's trade.
+const BAND: i32 = 12;
+// b particles a unit trades a tick at most, and the donors it may claim (QMAX quanta of up to 16).
+const QMAX: i32 = 4;
+const SEL: u32 = 64u;
+// Units either side whose wet columns a level is averaged over.
+const SPAN: u32 = 3u;
+// The tallest flat a column's solid pixels are counted through.
+const MAX_ROWS: u32 = 4096u;
+// Words a column keeps, and the rows its occupancy covers (8 words of 32).
+const WORDS: u32 = 13u;
+const OCC_ROWS: u32 = 256u;
+// The fastest a crossing particle arrives, m/s.
+const VMAX: f32 = 4.0;
+// Liquid falling faster than this, m/s, is a jet or a drop in the air: no part of any column's height, and no donor.
+const VFALL: f32 = 0.5;
+// Empty rows between a column's top liquid particle and its surface that make that particle a drop over the column
+// rather than the top of the water in it.
+const GAP: u32 = 4u;
+
+fn liquid(m: u32) -> bool { return m < 32u && ((xp.lmask >> m) & 1u) != 0u; }
+fn cell(side: u32, x: u32, k: u32) -> u32 { return WORDS * (side * xp.w + x) + k; }
+fn flat_of(side: u32) -> u32 { return xp.pair + side; }
+// The first of a unit's a columns; the unit of an a column.
+fn first_a(u: u32) -> i32 { return i32(xp.ka * u) - i32((xp.ka - 1u) * (xp.w / 2u)); }
+fn unit_of(x: u32) -> u32 { return (x + (xp.ka - 1u) * (xp.w / 2u)) / xp.ka; }
+
+// A particle's side of the pair (-1 for neither), look column and row above its flat's floor.
+fn place(p: Part) -> vec3<i32> {
+    let none = vec3<i32>(-1);
+    if (!(abs(p.x.x) < 1e6 && abs(p.x.y) < 1e6)) { return none; }
+    let px = i32(floor(p.x.x / P.s)) - xp.x0;
+    let py = i32(floor(p.x.y / P.s)) - xp.y0;
+    if (px < 0 || px >= i32(xp.w) || py < 0) { return none; }
+    let f = py / i32(xp.fstride);
+    let r = py - f * i32(xp.fstride);
+    let side = f - i32(xp.pair);
+    if (r >= i32(xp.fh) || side < 0 || side > 1) { return none; }
+    return vec3<i32>(side, px, r);
+}
+
+// The ground's pixel at a look pixel of flat f, row r: whether it is solid.
+fn solid(x: i32, f: u32, r: i32) -> bool {
+    let wx = (f32(xp.x0 + x) + 0.5) * P.s;
+    let wy = (f32(xp.y0 + i32(f * xp.fstride) + r) + 0.5) * P.s;
+    let gx = i32(floor((wx - P.ox) / P.s));
+    let gy = i32(floor((wy - P.oy) / P.s));
+    let w = 2 * i32(P.nx);
+    if (gx < 0 || gy < 0 || gx >= w || gy >= 2 * i32(P.ny)) { return true; }
+    return solid_px[u32(gy * w + gx)] == 1u;
+}
+
+// Each column of the pair starts at its solid pixels.
+@compute @workgroup_size(256)
+fn xclear(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    if (i == 0u) {
+        args[0] = min((atomicLoad(&live.np) + 255u) / 256u, 65535u);
+        args[1] = 1u;
+        args[2] = 1u;
+    }
+    if (i >= 2u * xp.w) { return; }
+    let side = i / xp.w;
+    let x = i % xp.w;
+    var n = 0u;
+    var bits = array<u32, 8>();
+    for (var r = 0u; r < MAX_ROWS; r++) {
+        if (r >= xp.fh) { break; }
+        if (solid(i32(x), flat_of(side), i32(r))) {
+            n += 1u;
+            if (r < OCC_ROWS) { bits[r / 32u] |= 1u << (r % 32u); }
+        }
+    }
+    atomicStore(&col[cell(side, x, 0u)], n);
+    atomicStore(&col[cell(side, x, 1u)], 0u);
+    atomicStore(&col[cell(side, x, 2u)], 0u);
+    atomicStore(&col[cell(side, x, 3u)], 0u);
+    for (var k = 0u; k < 8u; k++) { atomicStore(&col[cell(side, x, 4u + k)], bits[k]); }
+}
+
+@compute @workgroup_size(256)
+fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= atomicLoad(&live.np)) { return; }
+    let p = parts[k];
+    let at = place(p);
+    if (at.x < 0) { return; }
+    let side = u32(at.x);
+    let x = u32(at.y);
+    atomicAdd(&col[cell(side, x, 0u)], 1u);
+    let m = p.m & 0xffffu;
+    if (liquid(m)) {
+        atomicAdd(&col[cell(side, x, 1u)], 1u);
+        if (p.v.y < -VFALL) { return; }
+        atomicMax(&col[cell(side, x, 2u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
+    }
+    let r = u32(at.z);
+    if (r < OCC_ROWS) { atomicOr(&col[cell(side, x, 4u + r / 32u)], 1u << (r % 32u)); }
+}
+
+// Each column's surface: the highest filled row, ground or matter, with at least two of the three rows under it filled.
+// Water stands 0.85 to 1.15 particles a pixel from column to column at rest under a flat surface, so its count is no
+// measure of height, and holes in its top rows would put a first run of filled rows a row or two under the top. Spray
+// and droplets above a hole are not counted, nor are the holes in loose soil that a scan up from the floor stops at.
+fn filled(side: u32, x: u32, r: u32) -> u32 {
+    return (atomicLoad(&col[cell(side, x, 4u + r / 32u)]) >> (r % 32u)) & 1u;
+}
+
+@compute @workgroup_size(256)
+fn xsurf(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    if (i >= 2u * xp.w) { return; }
+    let side = i / xp.w;
+    let x = i % xp.w;
+    let top = min(xp.fh, OCC_ROWS);
+    var h = 0u;
+    for (var k = 0u; k < OCC_ROWS; k++) {
+        if (k + 3u >= top) { break; }
+        let r = top - 1u - k;
+        if (filled(side, x, r) == 1u && filled(side, x, r - 1u) + filled(side, x, r - 2u) + filled(side, x, r - 3u) >= 2u) {
+            h = r + 1u;
+            break;
+        }
+    }
+    atomicStore(&col[cell(side, x, 3u)], h);
+    // The head: the top liquid particle where it stands in pores under the surface, or over it with no GAP empty rows
+    // between, as a thin film over soil does whose sparse rows the window misses; else the surface. A droplet the
+    // median in level() drops; a jet's slow head over the air under it fails the gap.
+    let t = min(atomicLoad(&col[cell(side, x, 2u)]) >> 8u, top);
+    var head = h;
+    if (t > 0u && t <= h) { head = t; }
+    if (t > h) {
+        var run = 0u;
+        var most = 0u;
+        for (var k = 0u; k < OCC_ROWS; k++) {
+            let r = t - 1u - k;
+            if (r < h || k >= t) { break; }
+            run = select(0u, run + 1u, filled(side, x, r) == 0u);
+            most = max(most, run);
+        }
+        head = select(h, t, most < GAP);
+    }
+    atomicStore(&col[cell(side, x, 12u)], head);
+}
+
+// The height that drives liquid in column x, as xsurf found it.
+fn head(side: u32, x: u32) -> u32 {
+    return atomicLoad(&col[cell(side, x, 12u)]);
+}
+
+// A side's head and liquid count over columns x0 to x0 + n - 1. Where they hold liquid, over the wet columns within
+// SPAN units either side: the median head, which drops droplets and stray columns, and the mean count. Where they are
+// dry, their own.
+fn level(side: u32, x0: i32, n: u32) -> vec2<f32> {
+    var own = vec2<f32>(0.0);
+    var heads = array<f32, 28>();
+    var m = 0u;
+    var wet = 0.0;
+    for (var k = 0u; k < 4u * (2u * SPAN + 1u); k++) {
+        if (k >= n * (2u * SPAN + 1u)) { break; }
+        let x = x0 + i32(k) - i32(n * SPAN);
+        if (x < 0 || x >= i32(xp.w)) { continue; }
+        let c = vec2<f32>(f32(head(side, u32(x))), f32(atomicLoad(&col[cell(side, u32(x), 1u)])));
+        if (x >= x0 && x < x0 + i32(n)) { own += c / f32(n); }
+        if (c.y > 0.0) {
+            // Insertion into the sorted heads.
+            var j = m;
+            for (var t = 0u; t < 28u; t++) {
+                if (j == 0u || heads[j - 1u] <= c.x) { break; }
+                heads[j] = heads[j - 1u];
+                j -= 1u;
+            }
+            heads[j] = c.x;
+            m += 1u;
+            wet += c.y;
+        }
+    }
+    if (own.y <= 0.0 || m == 0u) { return own; }
+    let mid = 0.5 * (heads[(m - 1u) / 2u] + heads[m / 2u]);
+    return vec2<f32>(mid, wet / f32(m));
+}
+
+// Each unit's discharge and what it trades this tick.
+@compute @workgroup_size(256)
+fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
+    let u = idx(id);
+    if (u >= xp.w) { return; }
+    let un = &units[xp.pair * xp.w + u];
+    atomicStore(&(*un).claim, 0u);
+    let x0 = first_a(u);
+    if (x0 < 0 || x0 + i32(xp.ka) > i32(xp.w)) {
+        (*un).q = 0.0; (*un).acc = 0.0; (*un).want = 0;
+        return;
+    }
+    var ta = 0u;
+    for (var k = 0u; k < 4u; k++) {
+        if (k >= xp.ka) { break; }
+        ta = max(ta, atomicLoad(&col[cell(0u, u32(x0) + k, 2u)]));
+    }
+    let tb = atomicLoad(&col[cell(1u, u, 2u)]);
+    let a = level(0u, x0, xp.ka);
+    let b = level(1u, i32(u), 1u);
+    let na = a.x; let wa = a.y; let nb = b.x; let wb = b.y;
+    let ea = (na - xp.la) * xp.sa * P.s;
+    let eb = (nb - xp.lb) * xp.sb * P.s;
+    let ha = wa * xp.sa * P.s;
+    let hb = wb * xp.sb * P.s;
+    // The depth the flow passes through: the water over the higher of the two beds, the same whichever side stands
+    // higher, so noise in the counts drives no net flow toward the shallower side.
+    let h = max(0.0, max(ea, eb) - max(ea - ha, eb - hb));
+    let dt = xp.dt;
+    // One b particle's volume per metre of x is sb s dz; QMAX of them a step is the fastest discharge.
+    let quantum = xp.sb * P.s * xp.dz;
+    let qmax = f32(QMAX) * quantum / dt;
+    // A difference under one pixel of the coarser flat is below what the counts resolve: no drive.
+    let d = eb - ea;
+    let band = max(xp.sa, xp.sb) * P.s;
+    let drive = sign(d) * max(abs(d) - band, 0.0);
+    var q = ((*un).q - dt * P.g * h * drive / xp.dz) / (1.0 + dt / xp.tau);
+    q = clamp(select(0.0, q, abs(q) < 1e9), -qmax, qmax);
+    if ((q > 0.0 && ta == 0u) || (q < 0.0 && tb == 0u)) { q = 0.0; }
+    let acc = clamp((*un).acc + q * dt / quantum, -f32(QMAX + 1), f32(QMAX + 1));
+    var want = clamp(i32(trunc(acc)), -QMAX, QMAX);
+    let top = select(tb, ta, want > 0);
+    if (top == 0u) { want = 0; }
+    (*un).q = q;
+    (*un).acc = select(0.0, acc, q != 0.0);
+    (*un).want = want;
+    (*un).mat = top & 255u;
+    // Each side's level against its sea, front pixels, for the probes.
+    (*un)._a = bitcast<u32>(ea / P.s);
+    (*un)._b = bitcast<u32>(eb / P.s);
+}
+
+// Liquid particles in a donor's top band claim a place in its unit's trade.
+@compute @workgroup_size(256)
+fn xclaim(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= atomicLoad(&live.np)) { return; }
+    let p = parts[k];
+    let at = place(p);
+    if (at.x < 0) { return; }
+    let side = u32(at.x);
+    let x = u32(at.y);
+    let u = select(x, unit_of(x), side == 0u);
+    if (u >= xp.w) { return; }
+    let un = &units[xp.pair * xp.w + u];
+    let want = (*un).want;
+    let need = select(u32(max(-want, 0)), u32(max(want, 0)) * xp.ra, side == 0u);
+    if (need == 0u || (p.m & 0xffffu) != (*un).mat || p.v.y < -VFALL) { return; }
+    if (at.z < i32(atomicLoad(&col[cell(side, x, 3u)])) - BAND) { return; }
+    let c = atomicAdd(&(*un).claim, 1u);
+    if (c < min(need, SEL)) { sel[u * SEL + c] = k; }
+}
+
+// The row the k-th new particle goes on in column x of `side`: on its surface.
+fn spawn_row(side: u32, x: i32, k: u32) -> i32 {
+    return i32(atomicLoad(&col[cell(side, u32(x), 3u)]) + k);
+}
+
+// A new particle of side `side` in column x, the k-th there this tick, like `like` moving at v.
+fn spawn(slot: u32, side: u32, x: i32, k: u32, like: u32, v: vec2<f32>, salt: u32) {
+    let r = spawn_row(side, x, k);
+    let wx = (f32(xp.x0 + x) + 0.5) * P.s;
+    let wy = (f32(xp.y0 + i32(flat_of(side) * xp.fstride) + r) + 0.5) * P.s;
+    let d = parts[like];
+    let seed = (((d.m >> 16u) + salt * 61u) & 255u) << 16u;
+    parts[slot] = Part(vec2<f32>(wx, wy), clamp(v, vec2<f32>(-VMAX), vec2<f32>(VMAX)), vec2<f32>(0.0), vec2<f32>(0.0), (d.m & 0xffffu) | seed, d.d);
+    let s = state[like];
+    state[slot] = State(s.h, s.w, 0u, 0);
+}
+
+// Whether `n` particles fit in column x of side `side` where `spawn_row` puts them: inside the flat, off the ground.
+fn room(side: u32, x: i32, n: u32) -> bool {
+    for (var k = 0u; k < 16u; k++) {
+        if (k >= n) { break; }
+        let r = spawn_row(side, x, k);
+        if (r < 0 || r + 2 >= i32(xp.fh) || solid(x, flat_of(side), r)) { return false; }
+    }
+    return true;
+}
+
+// Each unit's whole trades: the donors taken out, the new particles written past the count.
+@compute @workgroup_size(256)
+fn xmove(@builtin(global_invocation_id) id: vec3<u32>) {
+    let u = idx(id);
+    if (u >= xp.w) { return; }
+    let un = &units[xp.pair * xp.w + u];
+    let want = (*un).want;
+    if (want == 0) { return; }
+    let got = min(atomicLoad(&(*un).claim), SEL);
+    let back = want > 0;
+    let quanta = select(min(got, u32(-want)), min(got / xp.ra, u32(want)), back);
+    if (quanta == 0u) { return; }
+    let x0 = first_a(u);
+    let per = xp.ra / xp.ka;
+    if (back) {
+        if (!room(1u, i32(u), quanta)) { return; }
+    } else {
+        for (var k = 0u; k < 4u; k++) {
+            if (k >= xp.ka) { break; }
+            if (!room(0u, x0 + i32(k), quanta * per)) { return; }
+        }
+    }
+    let n = select(quanta * xp.ra, quanta, back);
+    let np0 = atomicLoad(&live.np);
+    let o = atomicAdd(&xp.used, n);
+    if (np0 + o + n > live.cap) { return; }
+    atomicAdd(&xp.wrote, n);
+    // Speeds in each flat's own units: a back flat's metre is sb / sa of the front's, so the same motion is that much
+    // slower there.
+    let scale = select(xp.sb / xp.sa, xp.sa / xp.sb, back);
+    for (var j = 0u; j < 4u; j++) {
+        if (j >= quanta) { break; }
+        if (back) {
+            var v = vec2<f32>(0.0);
+            for (var t = 0u; t < 16u; t++) {
+                if (t >= xp.ra) { break; }
+                let d = sel[u * SEL + j * xp.ra + t];
+                v += parts[d].v;
+                parts[d].x = vec2<f32>(parts[d].x.x, -1.0);
+            }
+            spawn(np0 + o + j, 1u, i32(u), j, sel[u * SEL + j * xp.ra], v * scale / f32(xp.ra), j);
+        } else {
+            let d = sel[u * SEL + j];
+            let v = parts[d].v * scale;
+            for (var t = 0u; t < 16u; t++) {
+                if (t >= xp.ra) { break; }
+                spawn(np0 + o + j * xp.ra + t, 0u, x0 + i32(t % xp.ka), j * per + t / xp.ka, d, v, t);
+            }
+            parts[d].x = vec2<f32>(parts[d].x.x, -1.0);
+        }
+    }
+    (*un).acc -= select(-f32(quanta), f32(quanta), back);
+}
+
+@compute @workgroup_size(1)
+fn xcommit() {
+    atomicAdd(&live.np, atomicLoad(&xp.wrote));
+    atomicStore(&xp.used, 0u);
+    atomicStore(&xp.wrote, 0u);
+}

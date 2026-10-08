@@ -4,6 +4,7 @@
 //! device or a validation error is recorded rather than raised, for the caller to fall back on (ADR 0032).
 
 mod bodies;
+mod cross;
 mod edit;
 mod flats;
 mod look;
@@ -126,6 +127,8 @@ pub struct Live {
     cand: wgpu::Buffer,
     pour_ops: Vec<Op>,
     leave_ops: Vec<Op>,
+    /// Liquid crossing between the flats (ADR 0050 stage C), off without flats.
+    cross: cross::Cross,
     /// The particle count from the last readback.
     np: u32,
     staging: wgpu::Buffer,
@@ -282,6 +285,7 @@ impl Live {
             cand,
             pour_ops,
             leave_ops,
+            cross: cross::Cross::off(),
             np: n,
             staging,
             ready: Arc::new(AtomicBool::new(false)),
@@ -333,6 +337,7 @@ impl Live {
         self.np = self.initial_np;
         self.rb.bound = self.initial_np;
         self.matter.vmax = 0.0;
+        self.cross.reset(&self.matter.gpu);
     }
 
     /// Surface pixel to metres, on the flat the tools act on (`flats.rs`).

@@ -12,7 +12,7 @@ use crate::GpuMatter;
 /// The most flats a look holds: the draw shader's loop ceiling.
 pub(super) const MAX_FLATS: usize = 5;
 /// Each flat back is drawn this much smaller than the one in front of it, about the frame's middle.
-const DEPTH_SCALE: f32 = 0.8;
+pub(super) const DEPTH_SCALE: f32 = 0.8;
 /// Each flat back has its sea this fraction of a flat's height higher on the screen than the one in front: the stage
 /// seen from above, high enough that the back flats show over a tall front (Robin, 2026-10-08 night).
 const DEPTH_RISE: f32 = 0.22;
@@ -113,6 +113,32 @@ impl Live {
     pub fn surfaces(&self) -> Result<Vec<[u32; 3]>, String> {
         let bytes = self.matter.gpu.read(&self.surf, self.surf.size())?;
         Ok(bytemuck::cast_slice::<u8, u32>(&bytes).as_chunks::<3>().0.to_vec())
+    }
+
+    /// Whether liquid crosses between the flats (ADR 0050 stage C; the default), or each flat keeps its own.
+    pub fn set_crossing(&mut self, on: bool) {
+        self.cross.on = on;
+    }
+
+    /// The crossing as the last tick left it (`cross.wgsl`): the pair, per side and column the matter count, liquid
+    /// count and top word, and per unit its discharge, accumulator, trade and material as words.
+    pub fn crossing(&self) -> Result<(u32, Vec<u32>, Vec<u32>), String> {
+        self.cross.read(&self.matter.gpu)
+    }
+
+    /// The crossing's kernels timed on the GPU, as `profile_view` times the picture: phase "cross", then each kernel.
+    /// Runs them twice, so particles may cross twice: for timing, not for judged runs. Empty while it is off.
+    pub fn profile_cross(&self) -> Result<Vec<(String, f64, usize)>, String> {
+        let plan: Vec<(&'static str, &crate::kernels::Op)> = self.cross.ops().iter().map(|op| ("cross", op)).collect();
+        if plan.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.matter.time(&plan)
+    }
+
+    /// The flats' spacing in depth, metres: what the 3D look draws between them and what liquid crosses.
+    pub fn flat_spacing_m(&self) -> f32 {
+        self.ctl.cam[1][2] * self.matter.p.s
     }
 
     /// Flats in the look, and the one the tools act on.

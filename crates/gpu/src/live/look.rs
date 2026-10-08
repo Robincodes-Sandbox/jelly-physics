@@ -188,6 +188,7 @@ impl Live {
         let (v, b, d, c, s) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
         (self.view_ops, self.brush_ops, self.draw_bind, self.colours, self.surf) = (v, b, d, c, s);
         self.look = look.clone();
+        self.cross = super::cross::Cross::build(&mut self.matter, &self.ctl, look, &self.tally, self.cross.on);
         self.stamps.forget();
         self.resize(self.config.width, self.config.height);
     }

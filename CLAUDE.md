@@ -57,6 +57,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
 | `node tools/still.mjs <url> <s> <out.png> [pour]` | the viewer's canvas after s seconds in headless Chromium on Metal, with `pour` holding water at its upper middle; for judging the look |
 | `cargo run --release -p jp-harness --features gpu --example flatsdrop` | ADR 0050: water dropped in each of three flats on the live GPU path, fall speed against g t in front and g t / 2 behind; non-zero over 5 % |
+| `cargo run --release -p jp-harness --features gpu --example flatscross [k] [s] [pour_s]` | ADR 0050 stage C: the island in k flats, the front raised by a pour with crossing off, then crossing on: rise per flat, volume over all flats exact, slosh period against two reservoirs, the crossing's GPU ms; non-zero on a volume change or a step that does not level. `OFF=1` keeps it off, `UNITS=1` dumps the units |
 | `node tools/viewer-check.mjs [url]` | the viewer in headless Chromium on Metal: loads, pours water 2 s, prints build, path, status; non-zero on a page error or a stalled clock |
 | `tools/branch-viewers.sh [--build] [branch ...]` | a viewer per branch as committed (`--build`: built from its code in a /tmp worktree), notes from `docs/branches.md` at the bottom, at https://pixel-game-4.projects.localhost/b/ (`/b/<branch>/`); `/` stays the working copy's build |
 

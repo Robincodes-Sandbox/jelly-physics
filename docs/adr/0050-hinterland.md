@@ -197,6 +197,54 @@ Still to come: spray and grains in flight at a z jittered between flats (a splas
 in depth (stage C) for real motion between the layers, smoke and steam drawn in depth, ambient occlusion, and a skip
 under each back flat's surface from the last frame's surfaces.
 
+## Crossing in depth, liquid (stage C, as built 2026-10-08)
+
+`shaders/cross.wgsl` and `live/cross.rs`, after the substeps and heat, before the leavers go. One pair of neighbouring
+flats a tick, in turn, each stepping with `dt (K - 1)`.
+
+- **Units.** A unit is one column of the flat behind (b) and the `ka` columns of the flat in front (a) that stand in
+  front of it: ka = 2 from the front to flat 1 (twice the scale), 1 between back flats. A b particle is `ka^2` a
+  particles.
+- **Surface.** Not counts: water stands 0.85 to 1.15 particles a pixel from column to column at rest, so a count is no
+  height, and the noise drove trades back and forth that stirred the seas at rest (vmax 1.3 to 1.7 m/s). Each column
+  keeps a bit per row for whether anything, ground or matter, is there. Its surface is the highest filled row with two
+  of the three rows under it filled, found scanning down (a scan up stops at the holes in loose soil). Its head, what
+  drives liquid, is its top liquid particle's row where that stands in the pores under the surface, or above it with
+  fewer than 4 empty rows between: a thin film over a shore, whose sparse rows the window misses, read 3 to 5 back
+  pixels low and drained the front into the back at rest. Liquid falling faster than 0.5 m/s is in no column and gives
+  nothing: a pour's jet is not standing water, and counting it pulled the jet across in mid-air (the stills showed the
+  pour spread over the back flats as a film instead of carving its crater). A unit's level is the median head over
+  the wet columns within three units either side, which drops droplets and stray shore columns; less the flat's sea
+  level (the look's `flat_level`), times its pixel in metres, that is eta.
+- **Flow.** A discharge q per unit, m^2/s from a to b, by the transverse shallow-water law with friction:
+  `q <- (q - dt g h (eta_b - eta_a) / dz) / (1 + dt / tau)`, tau 2 s. dz is the flats' spacing as the 3D look draws
+  it (`flat_spacing_m`, 1.18 m at 1.5 cm). h is the depth of the interface between the two water bodies,
+  `max(eta) - max(eta - depth)`, the same from either side: depth taken upwind made noise flow toward the shallow
+  side at rest. A difference under one pixel of the coarser flat (a back pixel, 3 cm at 1.5 cm) is below what the
+  surface resolves and drives nothing.
+- **Whole particles.** The owed volume gathers in a float accumulator in b particles; a tick trades its whole part,
+  at most 4 b particles a unit. A donor's particles are claimed from its top 12 rows, liquid of the same material as
+  its top particle, and moved below the world, where the leavers take them out; the receiver gets them stacked on its
+  surface (inside its top rows they made droplets that fed back), velocity scaled by the ratio of the pixels (a back
+  flat's metre is the front's two, and its gravity half) and clamped to 4 m/s, heat copied. A trade spawns only into slots
+  under the capacity, as a prefix, so a full buffer refuses trades rather than losing matter.
+- **What is exact.** Mass per material over the flats, in front particles: `flatscross` counts it every tenth of a
+  second and it has not moved by one. **What is not:** which particles give is the order threads land in, as with
+  the leavers, so the live view is no bit reference. Grains, bodies, gases and fire stay in their flat.
+- **Measured** (`flatscross`, the viewer's island, 2026-10-08). At rest for 30 s with crossing on, the front's sea
+  stays within 3.5 cm of where it started and the flat behind within 1 cm, inside the one-back-pixel dead band; vmax
+  0.2 to 0.6 m/s, as with crossing off. A 38 cm step poured into the front with crossing off: with two flats it
+  stands at -3 cm after 20 s, period 5.4 s against 2.7 s for two reservoirs joined across dz (damped by tau and the
+  dead band, and the poured water must go round the front's island to reach the units over its far sea). With three
+  flats the step passes through flat 1 into flat 2 and all three stand within 1.6 cm at 20 s. Fastest particles in a
+  slosh are whole groups at up to 1.7 m/s; nothing sprays. The viewer's stills, crossing on and off: alike at rest;
+  a summit pour carves its crater in both, a smaller lake with crossing on and the back slopes below it wet. 0.16 to
+  0.2 ms a tick on the GPU (`profile_cross`, with another GPU load at 90 %), most of it the columns' ground and the
+  surface scan; the particle-wide kernels are dispatched from the count, not the capacity. Crossing runs only with
+  flats, so the single-flat reference pours of `jp budget` do not see it.
+- **Next.** Grains: the BCRE flux over dz tan(phi). The hollow measured (air under the front's surface after a dam
+  break, crossing on and off). In the viewer, `c` toggles crossing and `?cross=0` starts with it off.
+
 ## Stages
 
 A. **Three flats, fast.** The stacked grid, the tools choosing a flat, parallax drawing, no exchange, no sleep.
@@ -237,6 +285,10 @@ transcription. A row in `docs/backport.md` per stage.
 The 3D look is drawing alone and reads only the picture: `surface`, `shape`, `field` and `relief` port to the CPU
 renderer as functions over its image, column by column, with the same constants. Not ported yet; a row in
 `docs/backport.md`.
+
+The liquid crossing ports as a loop over units in a fixed order: count the columns, step q, take the top liquid of
+the donor by row (highest first, which also makes it deterministic where the GPU's claim order is not), spawn on the
+receiver. About 150 lines in `jp_world`; the CPU's settled pixels must wake where a trade lands or leaves.
 
 ## Questions for Robin
 

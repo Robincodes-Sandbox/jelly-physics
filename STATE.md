@@ -16,9 +16,12 @@
     (`surface.wgsl`, `relief.wgsl`), on by default, V toggles. 82 fps against 86 as cards, view 1.5 ms against 0.5,
     parity 0 pixels in both looks. Waiting on Robin's eye. Next for it: spray in depth, smoke in depth, AO.
     Quiet GPU, viewer: 81 fps in depth, 86 to 88 as cards, 120 without flats. Steep faces take the flat's section.
-  - Next: stage C, crossing in depth (ADR 0050 "Decision"): liquid and grains between flats column by column, the
-    back flats' 2x scale meaning a back particle is four front ones, mass exact by integer accumulators.
-  - Crossing between flats; sleeping.
+  - Done 2026-10-08 late: stage C for liquid (ADR 0050 "Crossing in depth, liquid"; `cross.wgsl`, `live/cross.rs`,
+    `flatscross`). Heads from occupancy and the top liquid row, median over the wet columns, a one-back-pixel dead
+    band, falling liquid left out. Mass exact; rest holds within 3.5 cm over 30 s; a 38 cm step levels within 3 cm
+    (two flats) and 1.6 cm (three) by 20 s; 0.16 to 0.2 ms a tick on a busy GPU. `c` toggles it, `?cross=0`.
+  - Next: grains crossing (BCRE flux over dz tan(phi)), then the hollow measure (ADR 0050 stage C), then sleeping.
+    Re-time `profile_cross` and `flatsbench` on a quiet GPU (both runs today had another load at 80 to 90 %).
   - Viscosity and heat lengths scaled in the back flats.
 
 ## Latest (2026-10-08, afternoon): fire look harness, pointer badge, combustion design (ADR 0055)

@@ -55,10 +55,15 @@ pub fn island(k: u32, d: i32, table: &Table, sc: &scenes::Scene) -> (Vec<Command
                 c.push(Command::Fill { material: soil, rect: at(mid - half, WALL + y, mid + half, WALL + (y + STEP).min(h)) });
             }
         }
+        // The sea fills round the mound step by step, never over its soil: a pixel of both would push the water up
+        // past the level the flats are lined up on, and the crossing between flats would drain toward the lower.
         if let Some(water) = water {
-            let half = w * (h - sea) / h / 2;
-            c.push(Command::Fill { material: water, rect: at(WALL, WALL, mid - half, WALL + sea) });
-            c.push(Command::Fill { material: water, rect: at(mid + half, WALL, WALL + SANDBOX_W, WALL + sea) });
+            for y in (0..sea).step_by(STEP as usize) {
+                let half = if soil.is_some() { w * (h - y) / h / 2 } else { 0 };
+                let top = WALL + (y + STEP).min(sea);
+                c.push(Command::Fill { material: water, rect: at(WALL, WALL + y, mid - half, top) });
+                c.push(Command::Fill { material: water, rect: at(mid + half, WALL + y, WALL + SANDBOX_W, top) });
+            }
         }
     }
     let one = sc.view;

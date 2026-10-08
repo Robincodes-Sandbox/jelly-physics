@@ -42,8 +42,10 @@ impl Live {
         };
         let erase = if self.paused { Vec::new() } else { std::mem::take(&mut self.erase) };
         self.matter.gpu.queue.write_buffer(&self.erase_buf, 0, bytemuck::cast_slice(&Self::eraser(&erase)));
-        self.rb.offered += u64::from(offered);
-        self.rb.bound = self.rb.bound.saturating_add(offered);
+        // The crossing can add particles too: the bound on the count allows its most.
+        let most = offered.saturating_add(self.cross.most());
+        self.rb.offered += u64::from(most);
+        self.rb.bound = self.rb.bound.saturating_add(most);
 
         if self.matter.has_bodies {
             self.body_state();
@@ -54,6 +56,9 @@ impl Live {
         let g = &m.gpu;
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
         super::flats::camera(&mut self.ctl, dt_s);
+        if n > 0 {
+            self.cross.prepare(g, dt_s);
+        }
         g.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
         g.queue.write_buffer(&self.tally, 4, bytemuck::bytes_of(&offered));
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
@@ -78,6 +83,7 @@ impl Live {
                     g.encode(&mut pass, &[m.bodies.close]);
                 }
                 m.heat.encode(g, &mut pass, dt_s);
+                self.cross.encode(g, &mut pass);
                 g.encode(&mut pass, &self.leave_ops);
             }
         }

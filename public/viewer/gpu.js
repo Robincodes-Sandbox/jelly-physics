@@ -72,13 +72,18 @@ export async function start(canvas, i) {
 }
 
 // [ steps the tools one flat back, ] one forward; the hint names the flat. V turns the 3D look off and on; ?depth=0
-// starts with it off.
+// starts with it off. C turns liquid crossing between the flats off and on; ?cross=0 starts with it off.
 function stepFlats(view) {
   let flat = 0;
-  let depth = new URLSearchParams(location.search).get('depth') !== '0';
+  const q = new URLSearchParams(location.search);
+  let depth = q.get('depth') !== '0';
+  let cross = q.get('cross') !== '0';
   view.depth_look(depth);
+  view.crossing(cross);
   addEventListener('keydown', (e) => {
-    if (e.key === 'v' && !e.metaKey && !e.ctrlKey) { depth = !depth; view.depth_look(depth); return; }
+    if (e.metaKey || e.ctrlKey) return;
+    if (e.key === 'v') { depth = !depth; view.depth_look(depth); return; }
+    if (e.key === 'c') { cross = !cross; view.crossing(cross); document.title = `crossing ${cross ? 'on' : 'off'}`; return; }
     if (e.key !== '[' && e.key !== ']') return;
     flat = Math.max(0, Math.min(view.flats() - 1, flat + (e.key === '[' ? 1 : -1)));
     view.set_flat(flat);

@@ -80,6 +80,11 @@ impl GpuView {
         self.live.set_depth_look(on);
     }
 
+    /// Liquid crossing between the flats (ADR 0050 stage C, the default), or with `on` false each flat on its own.
+    pub fn crossing(&mut self, on: bool) {
+        self.live.set_crossing(on);
+    }
+
     /// Flats in the view.
     pub fn flats(&self) -> u32 {
         self.live.flats().0

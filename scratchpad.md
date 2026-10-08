@@ -45,3 +45,13 @@ Where it fits what exists:
     "things break down to pixels" (brief) and the rock strength family.
   - Start with A for the wheel; keep B for walls and boxes that crack anywhere.
 - Spinning too fast: the spoke's root carries m w^2 r. Under A that is joint force too, so the same rule breaks it.
+
+## 2026-10-08: dispatching from the count (hinterland)
+
+- `cross.wgsl` launches its particle-wide kernels by indirect dispatch from `live.np` (xclear writes the args; a
+  dispatch cannot read its own bind group's storage buffer as them, so xclear has its own group). POTENTIAL: the
+  substep's per-particle kernels (warm, gather, splat, brush) still dispatch over the capacity; the same trick
+  solver-wide could save real time in sparse scenes. Measure with `jp budget --kernels` first.
+- Crossing heads: counts are no height (0.85 to 1.15 a pixel at rest). What worked: occupancy bits, a window test for
+  the surface, the top liquid row for films and pores unless a gap of 4 rows, median over the wet columns, falling
+  liquid left out. Same toolkit will serve the grains' crossing (their surface is the heap's top, no film case).

@@ -90,13 +90,20 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
 - The 3D look, on by default: the flats drawn as one landscape, mixed in depth between them, lit from behind with cast
   shadows, ripples and glints on the sea, fogged by depth, with a slow camera drift. 82 fps in the viewer against 86
   as cards; the view 1.5 ms against 0.5 (ADR 0050 "Looking 3D"). Pixel parity with the full draw holds in both looks.
-- No crossing between flats, no sleeping. Spray behind the front still shows as a sheet, not a cloud.
+- Liquid crosses between neighbouring flats in depth (stage C): a column of each side pairs up, the higher sea drives
+  a discharge across the flats' spacing by the shallow-water law, and whole particles trade, mass exact over all
+  flats. A 38 cm step in front levels with the flats behind in about 15 s; at rest the seas hold within 3.5 cm and
+  nothing stirs. A summit pour still carves its crater, with a little of its lake seeping into the back slopes.
+- Grains do not cross yet; no sleeping. Spray behind the front still shows as a sheet, not a cloud.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
   depth. Watch the drift for a few seconds; V switches to the old cards and back. Pour with the drop tool; [ steps the
   tools one flat back, ] one forward (the tab title names the flat). Pour a lot into the front and watch it climb over
   the back seas. `&depth=0` starts as cards.
+- Pour into the front's sea for a few seconds and stop: the front stands high, then sloshes into the flats behind and
+  levels with them. C switches crossing off and on (the tab title says which); `&cross=0` starts with it off, to
+  compare.
 
 ## gpu-solver
 
