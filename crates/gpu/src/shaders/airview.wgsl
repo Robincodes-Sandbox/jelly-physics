@@ -12,8 +12,6 @@ const NQ: u32 = 6u;
 const SOOT_EXT: f32 = 8600.0;
 // Fog droplets of 10 um: 3 / (2 rho_w r), m2/kg.
 const FOG_EXT: f32 = 150.0;
-// The depth of air a pixel is seen through, m: a look constant; the box is one pixel deep.
-const DEPTH_M: f32 = 0.1;
 // Cool smoke's colour: a look choice, grey enough to read on the dark background.
 const SMOKE: vec3<f32> = vec3<f32>(0.3, 0.29, 0.28);
 
@@ -53,8 +51,10 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     let soot = max(sample(3u, g, nx, ny), 0.0) * per_m3;
     let steam = max(sample(4u, g, nx, ny), 0.0) * per_m3;
     let t = heat[1] + sample(0u, g, nx, ny) * bitcast<f32>(cfg.a) / heat[6] + 20.0;
-    let a_soot = 1.0 - exp(-SOOT_EXT * soot * DEPTH_M);
-    let a_fog = (1.0 - exp(-FOG_EXT * steam * DEPTH_M)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
+    // Seen through the box's own depth, one pixel, as the air's densities are reckoned (Robin, 2026-10-08: a tenth of a
+    // metre drew the smoke and fog 6.7 times too thick at 1.5 cm).
+    let a_soot = 1.0 - exp(-SOOT_EXT * soot * P.s);
+    let a_fog = (1.0 - exp(-FOG_EXT * steam * P.s)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
     if (a_soot < 0.004 && a_fog < 0.004) { return; }
     let w = img[c];
     var o = vec3<f32>(f32(w & 255u), f32((w >> 8u) & 255u), f32((w >> 16u) & 255u)) / 255.0;

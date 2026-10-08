@@ -13,8 +13,24 @@
 - Gaps in ADR 0053: no freezing or boiling shift, the `brine` row is still separate, no brine tint.
 - **Live: 82a377d**, fire and salt in the viewer (Robin passed the fire look). Each branch's committed viewer is at
   `/b/<branch>/` (`tools/branch-viewers.sh`); every batch now ends with the viewer rebuilt (CLAUDE.md).
-- **Next:** oobleck (stage C: shear thickening, `flow_index`, `consistency_pa_sn`). Then a boil-dry salt case, plume
-  rise, the air's own energy closure, wood burning.
+- **Robin's notes, 2026-10-08 midday** (fire and steam looked good but too heavy):
+  - Done: smoke and fog drawn through the box's real depth (one pixel, not 0.1 m), about a quarter as heavy.
+  - **Dots under the water during a fire:** single empty pixels at the oil-water interface, and the water renderer
+    lights the column under each hole (the streaks). They show only while oil burns; without heat there are none, on
+    master or here. Not water boiling: a probe case (oil 6 px on water 10 px, warm 3 s) loses no water and makes no
+    steam, while about 6 % of the oil boils off its top over 12 s. Suspects next: the viewer's compaction of boiled
+    particles (`pour.wgsl` leave_*), and voids from oil leaving that the projection doesn't close.
+  - **Gas physics more realistic:** the flame sits at the 2000 C guard and the pool burns several times faster than
+    real pools (ADR 0052's gaps). Candidates: radiative loss from the hot gas, entrainment, less vapour than the
+    boil-off gives.
+  - **Lava into water does little:** boiling happens only at an open surface, so water heated by submerged lava never
+    boils. Wants boiling at a hot contact, the vapour rising to the surface above it.
+  - **Ice should be water, frozen, and rigid** (Robin: "different states of different materials", not ice as a
+    separate thing acting like particles). Today ice is a separate cohesive grain row. Wants a design (ADR): a state
+    per material (solid, liquid, gas) with each state's mechanics from the material's measured properties (frozen
+    water as an elastic solid that holds its shape, cracks and floats as one piece), and how the view shows a state.
+- **Next:** the dots, then the ice-as-state design, then lava-water boiling and the gas realism. Oobleck (stage C)
+  after. Then a boil-dry salt case, plume rise, the air's own energy closure, wood burning.
 
 ## Earlier (2026-10-08, evening): fire, smoke and steam (ADR 0052)
 

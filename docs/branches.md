@@ -13,7 +13,8 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
   nozzle size and pressure remembered per material, a 64 px nozzle cap, a round eraser, the 0.75 cm pixel option,
   saved settings and hotkeys, and `rec` for recording a problem.
 - Fire, smoke and steam (ADR 0052) run on a coarse grid of air over the matter. Hot oil gives off vapour that burns;
-  water boils to steam at 100 C.
+  water boils to steam at 100 C. Smoke and fog are drawn through the box's real depth, one pixel, so about a
+  quarter as heavy as before.
 - Salt (ADR 0053) dissolves into water, and salty water sinks under fresh. Salty water is not tinted yet, so you can
   only see the grains shrink.
 - Known wrong: tar stands too stiff (towers rather than slumping), sand doesn't press into tar, and the lava crust case

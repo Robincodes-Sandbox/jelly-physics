@@ -71,7 +71,8 @@ the vapour boiled by kind and the heat the tool put into the matter, each step o
 **Drawn after the matter** (`shaders/airview.wgsl`, the view's last kernel, bilinear between cell centres):
 
 - Soot is absorbing: alpha = 1 - exp(-k rho_soot d), k = 8.6 m2/g for flame soot at 633 nm (Mulholland and Croarkin
-  2000), d = 0.1 m (a look constant: the depth the box is seen through). Its colour runs from cool smoke grey to a
+  2000), d the box's depth, one pixel, as the air's densities are reckoned. (It was 0.1 m, a look constant, until
+  Robin found the smoke and fog too heavy, 2026-10-08: 6.7 times the slab's own depth at 1.5 cm.) Its colour runs from cool smoke grey to a
   glow ramp by temperature, so a hot sooty cell is the flame and a cool one the smoke.
 - Steam shows only as fog once it is below 100 C: 10 um droplets, 150 m2/kg, faded in over the last 20 C. Hot
   steam is clear, as it is.
