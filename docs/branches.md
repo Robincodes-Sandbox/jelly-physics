@@ -40,6 +40,9 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
   what it actually does.
 - **Cursor:** switch between hose, draw, erase and heat. The badge at the pointer should show each, in the picked
   material's colour. Hold heat on one spot: the spin and the effect should both build over about 4 s.
+- **Demos** (ADR 0056), at https://pixel-game-4.projects.localhost/cases/ under `demo/`: lava in a pool and ice in
+  a warm tub, each with its theory bands. Both are WRONG for now: no skin on the lava, no boiling under water,
+  and no thermal buoyancy.
 - If anything looks wrong, press `rec`, repeat it, then say what's wrong. I pick recordings up from there.
 
 ## master
