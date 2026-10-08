@@ -69,6 +69,13 @@ impl Live {
         self.ctl.pick = flat.min(self.ctl.nflat.max(1) - 1);
     }
 
+    /// Whether the picture skips the pixels of the flats that the screen hides (the default), or draws every one: the
+    /// two must show the same frame but where something uncovers faster than a frame.
+    pub fn set_hiding(&mut self, on: bool) {
+        self.ctl.full = u32::from(!on);
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
     /// Flats in the look, and the one the tools act on.
     pub fn flats(&self) -> (u32, u32) {
         (self.ctl.nflat.max(1), self.ctl.pick)

@@ -121,7 +121,8 @@ pub(super) fn build(
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
     let dens = g.storage("view density", 4 * u64::from(np));
-    let flags = g.storage("view flags", 4 * u64::from(np));
+    // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
+    let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));

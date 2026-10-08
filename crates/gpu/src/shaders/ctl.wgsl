@@ -1,12 +1,16 @@
 // The live view's control block (live.rs `Ctl`), shared by view.wgsl and airview.wgsl.
 // The view: vw by vh world pixels from (vx0, vy0); the brush at (bx, by) m moving at (bvx, bvy), radius br m, weight
 // bk per tick; the screen mapping; the box's size in pixels; the speed cap; the surface threshold; the ramps' length;
-// the material slots; the grains, a bit per material id; what the picture shows, 1 for temperature (ADR 0048).
+// the material slots; the grains, a bit per material id; what the picture shows, 1 for temperature (ADR 0048); the
+// flats (ADR 0050, `live/flats.rs`): a flat's height, how many, the rows from one to the next, the tools' flat, and
+// each one's scale, shift, rise and fog on the screen; `full` 1 turns the picture's skip of hidden pixels off.
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
     bvy: f32, br: f32, sw: f32, sh: f32,
     scale: f32, offx: f32, offy: f32, wpx: f32,
     wpy: f32, vref: f32, thr: f32, nramp: u32,
-    nmat: u32, gmask: u32, mode: u32, _pad: u32,
+    nmat: u32, gmask: u32, mode: u32, full: u32,
+    fh: f32, nflat: u32, fstride: f32, pick: u32,
+    fl: array<vec4<f32>, 5>,
 }

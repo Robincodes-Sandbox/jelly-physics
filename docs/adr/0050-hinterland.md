@@ -147,6 +147,24 @@ grows they can be hidden, which helps the cost: a tall front holds more particle
 The safe saving is the picture: no view kernels for back pixels that the front covers. A cheaper solve behind a tall
 front follows the rule above, looser and never stopped, so what is revealed later is in the right state.
 
+**Built, 2026-10-08 night.** Each flat back sits `DEPTH_RISE` (0.22) of a flat higher on the screen; the back seas are
+46 of their pixels deep, islands widened to the same slope, so a back sea's bed stays behind the water in front.
+
+The picture's skip: `boxsum` flags a pixel `HIDDEN` when the screen never shows it, and `column` and `drops` leave it as
+it was. Hidden are the rows between flats, back pixels wholly off the frame (the magnified back flats overhang both
+sides and the top), and back pixels wholly under the front's solid top, with a pixel to spare. The solid top is a word
+a column after the per-pixel flags: the row below which the front drew no background, written by `column` and read by
+the next frame's `boxsum`, so a back pixel uncovered faster than a frame would show its last colour once. Only the
+front occludes; flat 1 does not hide flat 2. Nothing changes in the matter.
+
+Comparing found a fault in the drawing itself: `column` carried the liquid's material down the stacked image from one
+flat into the next, and counts depth only once it has one, so a flat's shading depended on the flat behind. A row
+between flats now starts the column afresh, and a hidden row still passes its material down.
+
+Measured with `flatsbench 3 island`, which draws every tick as the viewer does and at each second draws again with the
+skip off (`Live::set_hiding`): 0 of 823k pixels differ in any second, pouring or at rest. The picture goes from
+0.52 to 0.42 ms against about 11 ms for the solve: a small saving, which is what the picture has to give.
+
 ## Looking 3D (Robin, 2026-10-08: a demo video should leave people wondering how it's a 3D simulation)
 
 Not built; the plan for the look once the flats run:

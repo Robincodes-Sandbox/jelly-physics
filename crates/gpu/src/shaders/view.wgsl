@@ -5,7 +5,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // The control block, `Ctl`, is ctl.wgsl, put before this file.
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> dens: array<atomic<u32>>;
-// Per pixel: LIQUID when the smoothed density passes the threshold.
+// Per pixel: LIQUID when the smoothed density passes the threshold. After them, a word per column: the front flat's
+// solid top as `column` last drew it (`hidden`).
 @group(0) @binding(4) var<storage, read_write> flags: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read_write> img: array<u32>;
 // The background, a drop per material, a ramp by depth per material (nramp each), a grain colour per material and
@@ -22,6 +23,8 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 @group(0) @binding(10) var<storage, read_write> heat: array<f32>;
 
 const LIQUID: u32 = 2u;
+// Set by `boxsum` on a pixel the screen does not show (`hidden`): the kernels after it leave the pixel as it was.
+const HIDDEN: u32 = 4u;
 
 // A particle's material and colour seed (taken.rs `word`).
 fn mat(p: Part) -> u32 { return p.m & 0xffffu; }
@@ -32,6 +35,46 @@ fn grains() -> u32 { return 1u + ctl.nmat * (1u + ctl.nramp); }
 fn terrain(c: u32) -> u32 { return look[grains() + ctl.nmat * 256u + c]; }
 
 fn npix() -> u32 { return ctl.vw * ctl.vh; }
+
+// With flats (ADR 0050), whether row y is in the air between two flats, which the screen never shows.
+fn gap(y: u32) -> bool {
+    if (ctl.nflat <= 1u) { return false; }
+    let f = floor(f32(y) / ctl.fstride);
+    return f32(y) - f * ctl.fstride >= ctl.fh;
+}
+
+// With flats (ADR 0050), whether the picture can skip pixel c because the screen never shows it: a row between flats
+// or above one, a back pixel drawn wholly off the frame, or one wholly under the front flat's solid top, with a pixel
+// to spare each way. The top is last frame's, so a back pixel uncovered faster than that shows its last colour for a
+// frame. The front is never hidden, and nothing changes in the matter.
+fn hidden(c: u32) -> bool {
+    let y = c / ctl.vw;
+    if (gap(y)) { return true; }
+    if (ctl.nflat <= 1u || ctl.full != 0u) { return false; }
+    let f = u32(f32(y) / ctl.fstride);
+    let ly = f32(y) - f32(f) * ctl.fstride;
+    if (f == 0u) { return false; }
+    if (f >= min(ctl.nflat, 5u)) { return true; }
+    let q = ctl.fl[f];
+    let cx = 0.5 * f32(ctl.vw);
+    let lx = f32(c % ctl.vw);
+    let x0 = cx + q.y + (lx - cx) * q.x - 1.0;
+    let x1 = cx + q.y + (lx + 1.0 - cx) * q.x + 1.0;
+    let y0 = q.z + ly * q.x;
+    let y1 = q.z + (ly + 1.0) * q.x + 1.0;
+    if (x1 <= 0.0 || x0 >= f32(ctl.vw) || y1 <= 0.0 || y0 >= ctl.fh) { return true; }
+    // The front draws at scale 1 from its own floor, so its rows are the screen's. A footprint wider than 8 columns is
+    // never hidden.
+    let a = u32(max(x0, 0.0));
+    let b = min(u32(x1), ctl.vw - 1u);
+    if (b >= a + 8u) { return false; }
+    for (var i = 0u; i < 8u; i++) {
+        let x = a + i;
+        if (x > b) { break; }
+        if (f32(atomicLoad(&flags[npix() + x])) < y1) { return false; }
+    }
+    return true;
+}
 
 // A particle in view pixels, as the CPU computes it from its snapshot.
 fn at(p: Part) -> vec2<f32> {
@@ -75,6 +118,7 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
 fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix()) { return; }
+    if (hidden(c)) { atomicOr(&flags[c], HIDDEN); return; }
     let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
     var s = 0u;
     for (var dy = -1; dy <= 1; dy++) {
@@ -90,7 +134,8 @@ fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
 // Each column from the top: depth counts liquid pixels from the surface and restarts at a gap, and the material is
 // the last splat's, carried down to pixels no particle reached; nothing is drawn above the column's first. A body's
 // pixel (alpha 0xfe, look.rs) counts as depth, so water under a floating body shades as deep as it lies; fixed ground
-// restarts it, as the CPU renderer does. The terrain goes over the top.
+// restarts it, as the CPU renderer does. The terrain goes over the top. A hidden pixel keeps its colour; through the
+// front flat the column notes its solid top, the row below which it drew no background, for `hidden` next frame.
 @compute @workgroup_size(256)
 fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = idx(id);
@@ -98,13 +143,23 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let bg = look[0];
     var depth = 0u;
     var mat = 0u;
+    var top = select(0.0, ctl.fh, ctl.nflat > 1u);
     for (var y = i32(ctl.vh) - 1; y >= 0; y--) {
         let c = u32(y) * ctl.vw + x;
+        let fl = atomicLoad(&flags[c]);
+        if ((fl & HIDDEN) != 0u) {
+            // Left as it was, the material still carried down; a row between flats starts the next flat afresh.
+            let k = atomicLoad(&tag[c]);
+            if (k != 0u) { mat = k & 31u; }
+            if (gap(u32(y))) { mat = 0u; }
+            depth = 0u;
+            continue;
+        }
         var col = bg;
         let t = terrain(c);
         if ((t >> 24u) == 0xfeu) {
             depth += 1u;
-        } else if ((atomicLoad(&flags[c]) & LIQUID) == 0u) {
+        } else if ((fl & LIQUID) == 0u) {
             depth = 0u;
         } else {
             let k = atomicLoad(&tag[c]);
@@ -115,7 +170,9 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         img[c] = select(col, t, t != 0u);
+        if ((img[c] & 0xffffffu) == (bg & 0xffffffu) && f32(y) < top) { top = f32(y); }
     }
+    if (ctl.nflat > 1u) { atomicStore(&flags[npix() + x], u32(top)); }
 }
 
 // A liquid particle in a pixel outside the surface is a drop, unless terrain covers it; a grain is a pixel wherever
@@ -140,7 +197,7 @@ fn spray(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(256)
 fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
-    if (c >= npix()) { return; }
+    if (c >= npix() || (atomicLoad(&flags[c]) & HIDDEN) != 0u) { return; }
     let t = atomicLoad(&tag[npix() + c]);
     if (t != 0u) { img[c] = look[1u + slot(t & 31u)]; }
     // Grains after drops, as the CPU draws them.

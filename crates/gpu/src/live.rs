@@ -54,7 +54,8 @@ struct Ctl {
     gmask: u32,
     /// What the picture shows: 0 the matter, 1 its temperature (ADR 0048).
     mode: u32,
-    _pad: u32,
+    /// 1 draws every pixel of the flats, the picture's skip of what the screen hides off (ADR 0050): for comparing.
+    full: u32,
     /// The frame's height in world pixels: one flat's (ADR 0050), or the look's when there is one flat.
     fh: f32,
     /// Flats in the look, 1 for the plain view; and world pixels from one flat's floor to the next.

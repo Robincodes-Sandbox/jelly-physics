@@ -83,11 +83,16 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
 - The back two are worlds at twice the scale in the same cells, drawn magnified past both edges of the frame. Gravity
   there is halved, so they fall at the right speed for their size (`flatsdrop`: exact). 43k particles in all, 91 fps
   headless.
+- Back flats raised a fifth of the frame each, over deeper seas, so they show above a tall front island; a front that
+  rises far enough hides them.
+- The picture skips what the screen never shows (rows between flats, back pixels off the frame or under the front):
+  0.52 to 0.42 ms. The same frame pixel for pixel as drawing everything (`flatsbench 3 island`, 0 differing).
 - No crossing between flats, no sleeping, no 3D look yet.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, in three slices. Pour
-  with the drop tool; [ steps the tools one flat back, ] one forward (the tab title names the flat).
+  with the drop tool; [ steps the tools one flat back, ] one forward (the tab title names the flat). Pour a lot into
+  the front and watch it climb over the back seas.
 
 ## gpu-solver
 
