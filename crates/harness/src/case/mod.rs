@@ -2,6 +2,7 @@
 //! `data/cases/*.toml`. Every case is recorded the same way: the default series, its own, a film in two views and its
 //! verdicts. Parameters are overridden by key, so a case can switch a mechanism off or sweep a value without code.
 
+pub mod air_look;
 pub mod measure;
 pub mod out;
 pub mod run;

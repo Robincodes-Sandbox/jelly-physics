@@ -90,6 +90,9 @@ The binding principles are the brief's part 3.5. In short:
 - **The frame budget** (Robin, 2026-10-07, ADR 0040): 10 ms of GPU a frame on this machine, allocated by phase in
   `data/budget.toml`. A feature takes its time from the reserve or from a line made cheaper first, in the same commit;
   `jp budget` stays green.
+- **Fire, smoke and steam: visual appeal over accuracy** (Robin, 2026-10-08). Physics bands stay where they hold, but
+  the look decides; look targets are cases of kind `look` (`data/cases/17-look-air.toml`, measured as the viewer
+  draws the air).
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
 - **Sleeping is exact,** with a parity test. **Determinism:** the CPU reference has no clock, platform maths or

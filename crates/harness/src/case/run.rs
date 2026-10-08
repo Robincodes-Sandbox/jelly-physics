@@ -1,6 +1,7 @@
 //! Runs one case: every tick stepped and tracked, every sample recorded, a frame kept per sample in two views (the
 //! look, and particles coloured by speed), then the expectations judged.
 
+use super::air_look::Field;
 use super::measure::{self, Filter, Tracker};
 use super::{Case, Expect};
 use crate::scenes::WALL;
@@ -162,6 +163,18 @@ fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: 
     }
 }
 
+/// The air cell by cell where the GPU path has one, for the look measures and the picture.
+fn air_field(solver: &Solver, pixel_m: f32) -> Result<Option<Field>, String> {
+    #[cfg(feature = "gpu")]
+    if let Some(g) = solver.as_ref().filter(|g| g.air_on()) {
+        let f = g.air_field()?;
+        let o = (g.origin_px.0 as f32 * pixel_m, g.origin_px.1 as f32 * pixel_m);
+        return Ok(Some(Field { nx: f.nx, ny: f.ny, side_m: f.side_m, origin_m: o, pixel_m, t_c: f.t_c, soot: f.soot_kg_m3, steam: f.steam_kg_m3 }));
+    }
+    let _ = (solver, pixel_m);
+    Ok(None)
+}
+
 pub fn run(case: &Case) -> Result<CaseRun, String> {
     run_seeing(case, &mut |_, _| {})
 }
@@ -222,6 +235,8 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         out.t.push(sim.seconds());
         let nn = f64::from(n.max(1));
         let pts = measure::Points::of(&sim);
+        let field = air_field(&solver, sim.settings.pixel_size_m)?;
+        tr.air_look = field.as_ref().map(Field::look);
         // Per pixel of loose matter, moving or settled: the cost of the world's matter, which settling is for.
         let count = pts.x.len().max(1) as f64;
         let defaults = [ms / nn, ms / nn * 1e3 / count, work / nn, f64::from(sub), f64::from(pcg), f64::from(cells), f64::from(guard)];
@@ -241,7 +256,10 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         }
         tr.sampled(&sim, &pts, window);
         (ms, work, sub, pcg, cells, guard, n) = (0.0, 0.0, 0, 0, 0, 0, 0);
-        let look = render(&sim.snapshot(), &sim.table, view);
+        let mut look = render(&sim.snapshot(), &sim.table, view);
+        if let Some(f) = &field {
+            f.paint(&mut look, view);
+        }
         out.speed.push(speed_view(&look, &sim, view));
         out.look.push(look);
         out.heat.push(heat_sample(&sim, &pts));

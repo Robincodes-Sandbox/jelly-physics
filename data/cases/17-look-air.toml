@@ -1,0 +1,144 @@
+# The air as the eye gets it (ADR 0054's look harness): flame size and flicker, how far smoke and fog fill the box, how
+# heat and fire spread. Measured from the air as the viewer draws it (`air_look.rs`, mirroring `airview.wgsl`).
+# Robin, 2026-10-08: visual appeal over accuracy for fire, smoke and steam. These bands are look targets with that
+# reason, kind "look"; the physics bands stay in 15-air.toml. GPU only (ADR 0035).
+
+[[case]]
+id = "look/fire-pool"
+category = "look"
+title = "a lit oil pool shows a lively flame of a reasonable size, and smoke that doesn't fill the box"
+about = "Oil 6 px deep, wall to wall, 0.9 m wide, lit by the heat tool at its middle for 3 s, then left to burn."
+gpu_only = true
+world = [60, 60]
+seconds = 12
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 60, 6]
+[[case.do]]
+warm = [30, 6, 16]
+for_s = 3
+[[case.series]]
+name = "flame"
+measure = "flame_m2"
+[[case.series]]
+name = "height"
+measure = "flame_height_m"
+[[case.series]]
+name = "width"
+measure = "flame_width_m"
+[[case.series]]
+name = "smoke"
+measure = "smoke_share"
+[[case.series]]
+name = "warm_top"
+measure = "warm_air_top_m"
+
+[[case.expect]]
+series = "flame"
+reduce = "min"
+from = 4.0
+to = 12.0
+range = [0.0036, 1]
+kind = "look"
+basis = "the pool keeps burning once the tool is gone: always at least a cell of visible flame (0.06 m square)"
+[[case.expect]]
+series = "height"
+reduce = "mean"
+from = 4.0
+to = 12.0
+range = [0.12, 0.45]
+kind = "look"
+basis = "Robin, 2026-10-08: fire that doesn't fill the scene, appeal over accuracy. A real 0.9 m kerosene pool's flame is about 2.8 m (Heskestad, 0.235 Q^0.4 - 1.02 D at 1 MW), which no box here shows, so the target is a look: visible flame at least two cells tall and under half the box"
+[[case.expect]]
+series = "height"
+reduce = "span"
+from = 4.0
+to = 12.0
+range = [0.12, 1]
+kind = "look"
+basis = "a flame that holds still reads dead: pool flames puff at 1.5 / sqrt(D) Hz, 1.6 Hz here (Cetegen and Ahmed 1993), their tips rising and breaking off, so the visible height should move by at least two cells"
+[[case.expect]]
+series = "smoke"
+reduce = "max"
+range = [0, 0.25]
+kind = "look"
+basis = "Robin, 2026-10-08: smoke not filling the scene, a quarter of it at most"
+
+[[case]]
+id = "look/fire-spread"
+category = "look"
+title = "fire lit at one end of an oil pool spreads along it"
+about = "Oil 4 px deep across a 1.8 m box, lit by the heat tool near its left end for 3 s, then left."
+gpu_only = true
+world = [120, 40]
+seconds = 20
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 120, 4]
+[[case.do]]
+warm = [8, 4, 10]
+for_s = 3
+[[case.series]]
+name = "width"
+measure = "flame_width_m"
+[[case.series]]
+name = "flame"
+measure = "flame_m2"
+[[case.series]]
+name = "smoke"
+measure = "smoke_share"
+
+[[case.expect]]
+series = "width"
+reduce = "max"
+from = 5.0
+to = 20.0
+range = [0.5, 1.8]
+kind = "look"
+basis = "fire spreads over a pool below its flash point at 1 to 10 cm/s, the liquid ahead heated by the flame (Glassman and Dryer 1980): at 3 cm/s over the 17 s after lighting, past 0.5 m"
+[[case.expect]]
+series = "flame"
+reduce = "min"
+from = 4.0
+to = 20.0
+range = [0.0036, 1]
+kind = "look"
+basis = "once lit, the pool keeps burning while it has oil: always a cell of visible flame"
+
+[[case]]
+id = "look/steam"
+category = "look"
+title = "water boiled at one spot gives a plume of fog that thins and goes once the heat stops"
+about = "Water 10 px deep, wall to wall, warmed at the middle of its surface for 4 s, then left."
+gpu_only = true
+world = [60, 60]
+seconds = 12
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 10]
+[[case.do]]
+warm = [30, 10, 16]
+for_s = 4
+[[case.series]]
+name = "fog"
+measure = "fog_share"
+[[case.series]]
+name = "warm_top"
+measure = "warm_air_top_m"
+[[case.series]]
+name = "warm"
+measure = "warm_air_m2"
+[[case.expect]]
+series = "fog"
+reduce = "max"
+range = [0.02, 0.2]
+kind = "look"
+basis = "Robin, 2026-10-08: steam a quarter as intense, not filling the scene; but seen: fog over at least 2 % of the box"
+[[case.expect]]
+series = "fog"
+reduce = "settle"
+from = 4.0
+below = 0.005
+range = [0, 5]
+kind = "look"
+basis = "the air back to normal within a few seconds of letting go (the reactions branch's own note): fog under half a percent within 5 s"

@@ -53,6 +53,16 @@ band (within the correlation's 30 %). McCaffrey's continuous flame region is abo
 - The view still draws soot and fog by their own extinction; a flame's glow is drawn from temperature, not from what
   it radiates.
 
+## The look harness
+
+Robin, 2026-10-08: more harnesses for how fire, smoke, steam and heat look and spread, appeal over accuracy. The cases
+now see the air as the viewer draws it: `crates/harness/src/case/air_look.rs` mirrors `airview.wgsl` (a test holds the
+constants together), paints the air over every case picture, and gives measures: `flame_m2`, `flame_height_m`,
+`flame_width_m`, `flame_top_m`, `smoke_share`, `fog_share`, `warm_air_m2`, `warm_air_top_m`. Look targets are in
+`data/cases/17-look-air.toml`, kind `look`. First reading: the steam passes; the fire is a straight column of 1100 C
+sooty air three cells wide from the pool to the top of the box, without flicker, and lit at one end it doesn't spread
+and goes out at 15 s.
+
 ## CPU backport
 
 None: the CPU path has no heat (ADR 0035). Once it does, both parts are local per cell and port as written; totals

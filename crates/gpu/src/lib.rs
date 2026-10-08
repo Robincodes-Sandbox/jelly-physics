@@ -8,7 +8,7 @@
 mod bodies;
 mod friction;
 mod air;
-pub use air::AirReading;
+pub use air::{AirField, AirReading};
 mod heat;
 mod viscosity;
 mod ground;
@@ -506,6 +506,11 @@ impl GpuMatter {
     /// The air's totals (ADR 0052); waits on the device.
     pub fn air(&self) -> Result<air::AirReading, String> {
         self.heat.air.read(&self.gpu, self.heat.heat_unit, self.heat.air_c())
+    }
+
+    /// The air cell by cell (ADR 0052), for measuring and drawing its look; waits on the device.
+    pub fn air_field(&self) -> Result<air::AirField, String> {
+        self.heat.air.field(&self.gpu, self.heat.heat_unit, self.heat.air_c(), self.p.s)
     }
 
     /// The heat tool for the next tick (ADR 0048): centre x, y and radius m, `sign` 1 heating and -1 cooling.

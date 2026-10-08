@@ -30,6 +30,8 @@ pub(crate) struct Scale {
     /// A cell's heat capacity, J/K; kg a mass unit.
     pub cap_j_k: f32,
     pub unit_kg: f32,
+    /// A cell's side, m.
+    pub side_m: f32,
 }
 
 impl Scale {
@@ -39,7 +41,7 @@ impl Scale {
         let side = cell as f32 * 2.0 * settings.pixel_size_m;
         let volume = side * side * settings.pixel_size_m;
         let mass = a.density_kg_m3 * volume;
-        Scale { on: a.cell > 0, cell, nx: nx.div_ceil(cell), ny: ny.div_ceil(cell), cap_j_k: mass * a.specific_heat_j_kg_k, unit_kg: mass / UNITS_A_CELL }
+        Scale { on: a.cell > 0, cell, nx: nx.div_ceil(cell), ny: ny.div_ceil(cell), cap_j_k: mass * a.specific_heat_j_kg_k, unit_kg: mass / UNITS_A_CELL, side_m: side }
     }
 }
 
@@ -60,6 +62,17 @@ pub struct AirReading {
     pub clamped_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,
+}
+
+/// The air cell by cell, row 0 at the bottom, from the box's bottom-left corner: temperature C, soot and steam kg/m3.
+#[derive(Clone, Debug, Default)]
+pub struct AirField {
+    pub nx: usize,
+    pub ny: usize,
+    pub side_m: f32,
+    pub t_c: Vec<f32>,
+    pub soot_kg_m3: Vec<f32>,
+    pub steam_kg_m3: Vec<f32>,
 }
 
 pub(crate) struct Air {
@@ -177,6 +190,24 @@ impl Air {
             clamped_j: f64::from(tail[5]) * hu,
             tool_j: f64::from(tail[7]) * hu,
             radiated_j: f64::from(tail[8]) * hu,
+        })
+    }
+
+    /// The air cell by cell once the last tick has run; waits on the device.
+    pub fn field(&self, gpu: &Gpu, heat_unit: f32, air_c: f32, pixel_m: f32) -> Result<AirField, String> {
+        let s = self.scale;
+        let na = (s.nx * s.ny) as usize;
+        let b = gpu.read(&self.q, 4 * u64::from(NQ * na as u32))?;
+        let q: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
+        let per_m3 = s.unit_kg / (s.side_m * s.side_m * pixel_m);
+        let at = |k: usize| q[k * na..(k + 1) * na].iter().map(|&x| x.max(0) as f32 * per_m3).collect();
+        Ok(AirField {
+            nx: s.nx as usize,
+            ny: s.ny as usize,
+            side_m: s.side_m,
+            t_c: q[..na].iter().map(|&x| air_c + x as f32 * heat_unit / s.cap_j_k).collect(),
+            soot_kg_m3: at(3),
+            steam_kg_m3: at(4),
         })
     }
 

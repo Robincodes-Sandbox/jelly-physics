@@ -107,6 +107,8 @@ pub struct Tracker {
     pub clamped_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,
+    /// The air as drawn at the last sample, on the GPU path with air (`air_look`).
+    pub air_look: Option<super::air_look::Look>,
     /// Salt (ADR 0053): dissolved since the start by the tally, kg; its units at the first tick.
     pub given_kg: f64,
     salt_first: Option<u64>,
@@ -178,6 +180,9 @@ pub fn unit(measure: &str) -> &'static str {
         "heat_kept" => "",
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
         "air_heat_j" | "air_radiated_j" | "air_clamped_j" => "J",
+        "flame_m2" | "warm_air_m2" => "m2",
+        "flame_height_m" | "flame_width_m" | "flame_top_m" | "warm_air_top_m" => "m",
+        "smoke_share" | "fog_share" => "",
         "air_speed_max" => "m/s",
         "air_non_finite" | "o2_per_fuel" | "soot_per_fuel" | "water_per_fuel" | "salt_max_kg_kg" | "salt_units_change" => "",
         "brine_densest_kg_m3" => "kg/m3",
@@ -195,6 +200,7 @@ pub const NAMES: &[&str] = &[
     "air_speed_max", "air_non_finite", "air_fuel_kg", "air_o2_used_kg", "air_soot_kg", "air_steam_kg", "boiled_fuel_kg",
     "boiled_steam_kg", "burned_kg", "steam_balance_kg", "fuel_balance_kg", "o2_per_fuel", "soot_per_fuel", "water_per_fuel",
     "radiant_fraction", "air_radiated_j", "air_clamped_j",
+    "flame_m2", "flame_height_m", "flame_width_m", "flame_top_m", "smoke_share", "fog_share", "warm_air_m2", "warm_air_top_m",
     "salt_grains_kg", "salt_dissolved_kg", "salt_given_kg", "salt_units_change", "salt_max_kg_kg", "brine_densest_kg_m3", "salt_height_px",
 ];
 
@@ -354,10 +360,26 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 }
             }
         }
+        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" => look(name, tr),
         name if name.starts_with("air_") || name.ends_with("_per_fuel") || name == "radiant_fraction" || name.ends_with("_balance_kg") || name.starts_with("boiled_") || name == "burned_kg" => air(name, sim, tr),
         name if name.starts_with("salt_") || name.starts_with("brine_") => salt(name, sim, tr),
         _ => return Err(format!("no measure {name}; known: {}", NAMES.join(", "))),
     })
+}
+
+/// The air as the viewer draws it (`air_look`): NaN where there is none (the CPU path, or no air).
+fn look(name: &str, tr: &Tracker) -> f64 {
+    let Some(l) = tr.air_look else { return f64::NAN };
+    match name {
+        "flame_m2" => l.flame_m2,
+        "flame_height_m" => l.flame_height_m,
+        "flame_width_m" => l.flame_width_m,
+        "flame_top_m" => l.flame_top_m,
+        "smoke_share" => l.smoke_share,
+        "fog_share" => l.fog_share,
+        "warm_air_m2" => l.warm_m2,
+        _ => l.warm_top_m,
+    }
 }
 
 /// The air's measures (ADR 0052): what it holds now, and since the start what boiled into it, burned in it and left it.
