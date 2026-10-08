@@ -1,0 +1,134 @@
+# Dissolving (ADR 0053): salt grains go into water up to saturation at the shrinking-grain rate, the salt carried by
+# the water particles in whole units, the solution denser for it. GPU only (ADR 0035).
+
+[[case]]
+id = "salt/layer-under-water"
+category = "salt"
+title = "a salt bed under still water dissolves at the grains' rate, and the brine stays on the bottom"
+about = "Salt 2 px deep, wall to wall, under water 20 px deep, at 20 C. Each grain of the bed has one face wet (the wet test is at the matter cell, 2 px, so both rows count) and dissolves at a quarter of the shrinking-grain rate, m0 x 12 D rho_w / (rho_c d^2) x (0.36 - c); the water over it fills toward saturation, 0.36 kg a kg, and the brine it makes is denser, so it lies on the bottom: molecular diffusion would take 40 hours to cross a pixel, and nothing stirs it."
+gpu_only = true
+world = [40, 40]
+seconds = 10
+[[case.do]]
+fill = "salt"
+rect = [0, 0, 40, 2]
+[[case.do]]
+fill = "water"
+rect = [0, 2, 40, 22]
+[[case.series]]
+name = "given"
+measure = "salt_given_kg"
+[[case.series]]
+name = "dissolved"
+measure = "salt_dissolved_kg"
+[[case.series]]
+name = "grains"
+measure = "salt_grains_kg"
+[[case.series]]
+name = "units"
+measure = "salt_units_change"
+[[case.series]]
+name = "most"
+measure = "salt_max_kg_kg"
+[[case.series]]
+name = "densest"
+measure = "brine_densest_kg_m3"
+[[case.series]]
+name = "height"
+measure = "salt_height_px"
+[[case.expect]]
+series = "units"
+reduce = "max"
+range = [0, 0]
+kind = "conservation"
+basis = "salt moves from grain to water in whole units, each taken by one particle and given by one: the count in grains plus in the water never changes"
+[[case.expect]]
+series = "units"
+reduce = "min"
+range = [0, 0]
+kind = "conservation"
+basis = "as above, from the other side"
+[[case.expect]]
+series = "given"
+reduce = "last"
+to = 1.0
+range = [2.62e-3, 2.70e-3]
+kind = "law"
+basis = "wetness is judged at the matter cell, 2 px: both rows of the bed share the cell row under the water, so 80 grains of 4.05e-3 kg have a quarter of their faces wet: 80 x 4.05e-3 x 0.0924/s x 0.36 / 4 = 2.694e-3 kg/s into fresh water (D 1.5e-9 m2/s, d 0.3 mm, rho_c 2165). The water in the cell row over them is 2.8 % of the way to saturation at 1 s, so 2.656e-3 kg, within 1.5 %"
+[[case.expect]]
+series = "most"
+reduce = "max"
+range = [0, 0.3601]
+kind = "law"
+basis = "no water takes salt past saturation, 0.36 kg a kg at 20 C"
+[[case.expect]]
+series = "densest"
+reduce = "max"
+range = [1000, 1198.6]
+kind = "law"
+basis = "saturated brine is 0.36 / 1.36 = 26.5 % salt by mass: 1000 + 750 x 0.265 = 1198.5 kg/m3 (CRC: 1197 at 26 %)"
+[[case.expect]]
+series = "height"
+reduce = "max"
+range = [0, 4]
+kind = "law"
+basis = "brine is denser than the water over it and nothing stirs it, so the salt stays in the bottom rows: mixed through the 20 px it would sit at 12 px, the water starts at 2 px"
+
+[[case]]
+id = "salt/grain-used-up"
+category = "salt"
+title = "one grain in a pool dissolves away in the time the shrinking-grain law gives, and leaves"
+about = "A pixel of salt dropped into water 12 px deep lands on the floor with water on every side the floor leaves. Its grains shrink at d(d^2)/dt = -8 D rho_w (0.36 - c) / rho_c, so in fresh water it is gone in T = 1.5 / (0.0924 x 0.36) = 45.1 s; the water beside it takes up to 20 g against its 4.05 g, so it is never more than a fifth of the way to saturation and the grain is gone by 57 s. When it is, it leaves the solver and every unit of it is in the water."
+gpu_only = true
+world = [20, 20]
+seconds = 70
+[[case.do]]
+fill = "water"
+rect = [0, 0, 20, 12]
+[[case.do]]
+fill = "salt"
+rect = [10, 14, 11, 15]
+[[case.series]]
+name = "grains"
+measure = "salt_grains_kg"
+[[case.series]]
+name = "dissolved"
+measure = "salt_dissolved_kg"
+[[case.series]]
+name = "units"
+measure = "salt_units_change"
+[[case.series]]
+name = "salt"
+measure = "count"
+material = "salt"
+[[case.expect]]
+series = "grains"
+reduce = "settle"
+below = 0
+range = [45.1, 57.3]
+kind = "law"
+basis = "no faster than in fresh water, 1.5 / (12 D rho_w 0.36 / (rho_c d^2)) = 45.1 s, with D 1.5e-9 m2/s, d 0.3 mm, rho_c 2165; no slower than with the water beside it four fifths fresh at the end, 45.1 / 0.79 = 57.1 s, plus the 2 px fall to the surface, under 0.2 s"
+[[case.expect]]
+series = "dissolved"
+reduce = "last"
+range = [4.0499e-3, 4.0501e-3]
+kind = "conservation"
+basis = "the grain's 4.05e-3 kg (1200 kg/m3 bulk, a 1.5 cm pixel) all in the water"
+[[case.expect]]
+series = "units"
+reduce = "max"
+range = [0, 0]
+kind = "conservation"
+basis = "whole units from grain to water, and none lost when the grain leaves"
+[[case.expect]]
+series = "units"
+reduce = "min"
+range = [0, 0]
+kind = "conservation"
+basis = "as above, from the other side"
+[[case.expect]]
+series = "salt"
+reduce = "last"
+range = [0, 0]
+kind = "law"
+basis = "a grain used up leaves the solver"

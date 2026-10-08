@@ -75,11 +75,11 @@ basis = "nothing leaves an insulated box: the heat stays to 0.1 %"
 id = "heat/newton"
 category = "heat"
 title = "a warm water layer cools at the rate its surface and capacity give"
-about = "A layer 8 px deep, wall to wall, at 80 C, losing heat only through its top face to 20 C air by convection (10 W/m2 K) and radiation (emissivity 0.96). Conductivity is raised so the Biot number is small and the layer cools as one: dT/dt = -H(T) (T - Ta) / (rho c d), with H = h + eps sigma (T^2 + Ta^2)(T + Ta) in kelvin. Specific heat is cut a thousandfold so it cools in seconds."
+about = "A layer 8 px deep, wall to wall, at 80 C, losing heat only through its top face to 20 C air by convection (10 W/m2 K) and radiation (emissivity 0.96). Conductivity is raised so the Biot number is small and the layer cools as one: dT/dt = -H(T) (T - Ta) / (rho c d), with H = h + eps sigma (T^2 + Ta^2)(T + Ta) in kelvin. Specific heat is cut a thousandfold so it cools in seconds. The law holds the air at Ta, so the air grid is off (ADR 0052)."
 gpu_only = true
 world = [40, 20]
 seconds = 10
-set = { "water.temperature_c" = 80.0, "water.specific_heat_j_kg_k" = 4.186, "water.conductivity_w_m_k" = 40.0 }
+set = { "air.cell" = 0, "water.temperature_c" = 80.0, "water.specific_heat_j_kg_k" = 4.186, "water.conductivity_w_m_k" = 40.0 }
 [[case.do]]
 fill = "water"
 rect = [0, 0, 40, 8]
@@ -121,12 +121,12 @@ basis = "the maximum principle"
 id = "heat/lava-crust"
 category = "heat"
 title = "a lava layer in still air crusts at the surface when the h and capacity say"
-about = "Lava at 1150 C, 10 px deep, wall to wall, cooling through its top by convection and radiation, conducting from below. Its surface reaches 800 C, where it crusts, at the time the cells' own heat balance gives. Specific heat is cut tenfold: every time here is a tenth of the real one."
+about = "Lava at 1150 C, 10 px deep, wall to wall, cooling through its top by convection and radiation, conducting from below. Its surface reaches 800 C, where it crusts, at the time the cells' own heat balance gives. Specific heat is cut tenfold: every time here is a tenth of the real one. The law holds the air at its temperature, so the air grid is off (ADR 0052)."
 gpu_only = true
 world = [40, 16]
 seconds = 40
 sample_hz = 10
-set = { "lava.specific_heat_j_kg_k" = 120.0 }
+set = { "air.cell" = 0, "lava.specific_heat_j_kg_k" = 120.0 }
 [[case.do]]
 fill = "lava"
 rect = [0, 0, 40, 10]

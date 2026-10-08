@@ -40,6 +40,19 @@ Then, same day:
 - `tools/body-probe.mjs` drives the viewer on Metal (`channel: 'chromium'` and `--use-angle=metal`; the old
   headless mode has only SwiftShader, and the viewer then quietly runs the CPU path) and records every frame.
 
+## 2026-10-08: "crashing when blasting" was the guard
+
+Robin: the viewer hung often when blasting with the hose. Nothing hung: the hose's full jet is 28.8 m/s by design
+(ADR 0051), splashes run to 40, and the runaway guard paused anything over 30 m/s for half a second. The picture
+froze with "paused: runaway" in the status line. Headless, the same blast ran a flat 2.6 ms a tick for 12 s.
+
+When a new feature makes speeds on purpose, the guard's limit moves with it, derived from the feature's own ceiling
+(`SPLASH` times the hose's top speed). Probe it in Chromium on Metal before calling it a GPU problem: read the status
+line for "paused".
+
+Also: `dmath::sin` and `dmath::cos` are for material angles, |x| <= 90 degrees; `cos` is never negative. Anything that
+turns all the way round uses `dmath::sin_cos`.
+
 ## Still to do
 
 - Clean handling of device loss.

@@ -1,0 +1,66 @@
+// The air drawn over the picture (ADR 0052), last of the view's kernels: soot as smoke, dark when cool and glowing by
+// its temperature when hot, which is the flame; steam as white fog once it is cool enough to condense. Each pixel
+// samples the air bilinearly between cell centres.
+@group(0) @binding(2) var<storage, read_write> img: array<u32>;
+@group(0) @binding(3) var<storage, read_write> ctl: Ctl;
+// air.wgsl's quantities and heat.wgsl's materials, whose slot 0 holds the air's sizes (heat.rs).
+@group(0) @binding(4) var<storage, read_write> q: array<i32>;
+@group(0) @binding(5) var<storage, read_write> heat: array<f32>;
+
+const NQ: u32 = 6u;
+// Soot's mass extinction coefficient, m2/kg: 8.6 m2/g for flame soot at 633 nm (Mulholland and Croarkin 2000).
+const SOOT_EXT: f32 = 8600.0;
+// Fog droplets of 10 um: 3 / (2 rho_w r), m2/kg.
+const FOG_EXT: f32 = 150.0;
+// Cool smoke's colour: a look choice, grey enough to read on the dark background.
+const SMOKE: vec3<f32> = vec3<f32>(0.3, 0.29, 0.28);
+
+// Three copies, then fewer tally words than a copy (air.wgsl `TAIL`).
+fn na() -> u32 { return arrayLength(&q) / (3u * NQ); }
+
+// Quantity s of copy 0 at air coordinates g, bilinear, clamped to the grid.
+fn sample(s: u32, g: vec2<f32>, nx: u32, ny: u32) -> f32 {
+    let p = clamp(g, vec2<f32>(0.0), vec2<f32>(f32(nx) - 1.001, f32(ny) - 1.001));
+    let b = vec2<u32>(floor(p));
+    let f = p - vec2<f32>(b);
+    let o = s * na();
+    let v0 = mix(f32(q[o + b.y * nx + b.x]), f32(q[o + b.y * nx + b.x + 1u]), f.x);
+    let v1 = mix(f32(q[o + (b.y + 1u) * nx + b.x]), f32(q[o + (b.y + 1u) * nx + b.x + 1u]), f.x);
+    return mix(v0, v1, f.y);
+}
+
+// A hot body's colour by its temperature, C: dull red at 500 through orange to yellow.
+fn glow(t: f32) -> vec3<f32> {
+    let x = clamp((t - 500.0) / 1300.0, 0.0, 1.0);
+    return vec3<f32>(clamp(0.35 + 2.0 * x, 0.0, 1.0), clamp(1.1 * x * x + 0.25 * x, 0.0, 0.82), clamp(0.6 * x * x * x, 0.0, 0.4));
+}
+
+@compute @workgroup_size(256)
+fn air(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= ctl.vw * ctl.vh) { return; }
+    let cell = heat[5];
+    let nx = u32(heat[8]);
+    if (cell < 1.0 || nx == 0u) { return; }
+    let ny = na() / nx;
+    let side = cell * P.h;
+    let px = vec2<f32>(f32(ctl.vx0 + i32(c % ctl.vw)), f32(ctl.vy0 + i32(c / ctl.vw))) + 0.5;
+    let g = (px * P.s - vec2<f32>(P.ox, P.oy)) / side - 0.5;
+    let volume = side * side * P.s;
+    let per_m3 = heat[7] / volume;
+    let soot = max(sample(3u, g, nx, ny), 0.0) * per_m3;
+    let steam = max(sample(4u, g, nx, ny), 0.0) * per_m3;
+    let t = heat[1] + sample(0u, g, nx, ny) * bitcast<f32>(cfg.a) / heat[6] + 20.0;
+    // Seen through the box's own depth, one pixel, as the air's densities are reckoned (Robin, 2026-10-08: a tenth of a
+    // metre drew the smoke and fog 6.7 times too thick at 1.5 cm).
+    let a_soot = 1.0 - exp(-SOOT_EXT * soot * P.s);
+    let a_fog = (1.0 - exp(-FOG_EXT * steam * P.s)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
+    if (a_soot < 0.004 && a_fog < 0.004) { return; }
+    let w = img[c];
+    var o = vec3<f32>(f32(w & 255u), f32((w >> 8u) & 255u), f32((w >> 16u) & 255u)) / 255.0;
+    o = mix(o, vec3<f32>(0.88, 0.9, 0.92), a_fog);
+    let hot = clamp((t - 500.0) / 400.0, 0.0, 1.0);
+    o = mix(o, mix(SMOKE, glow(t), hot), a_soot);
+    let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
+    img[c] = (w & 0xff000000u) | b.x | (b.y << 8u) | (b.z << 16u);
+}

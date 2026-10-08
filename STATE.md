@@ -1,5 +1,91 @@
 # State
 
+## Latest (2026-10-08, afternoon): fire look harness, pointer badge, combustion design (ADR 0055)
+
+- **Look harness** (b5b5cd4): cases see the air as the viewer draws it (`crates/harness/src/case/air_look.rs`);
+  `data/cases/17-look-air.toml` holds Robin's appeal targets, kind `look`. `look/steam` PASS; `look/fire-pool` WRONG
+  (flame 0.96 m tall, no flicker), `look/fire-spread` WRONG (never wider than 0.24 m, out at 15 s).
+- **Pointer badge and heat ramp** (13d0d3b, viewer JS only): a badge at the pointer shows tool and material; the heat
+  tool ramps from 15 % to full over 4 s held, its badge spinning orange clockwise (warm) or blue anticlockwise (cool),
+  faster with the power. Probed headless: power 0.15, 0.20, 0.36, 0.63, 1.0 at 0 to 4 s, one warm call a frame.
+- **Robin, 2026-10-08:** the fire should be low and flickering, flash across oil, answer to water, sand and oxygen,
+  as general principles. Design in **ADR 0055**: evaporation below boiling from vapour pressure (flash point
+  emerges), lean and oxygen limits with steam dilution, premixed spread, turbulent mixing, puffing. Order of work and
+  look targets in the ADR.
+- **Demos (ADR 0056, `data/cases/18-demo-lava.toml`):** Robin's 25 kg of lava in 1000 gallons, scaled by ratio into
+  the box, every expectation a law with its working. Both cases WRONG: the lava loses 3.4 % of its heat by 60 s
+  against 12 to 25 %, never crusts, and liquid water beside it reaches 193 C (cut c). Causes: no sub-cell skin
+  and no submerged boiling; the design is in the ADR. Boiling under water is done as general physics (ADR 0057, Robin: no rules keyed to what is beside a cell): a
+  boiling plateau on each liquid's curve and held vapour rising at bubble speed. The skin is next, from the two
+  materials' effusivities alone.
+  `data/cases/18-demo-ice.toml`, 2 kg of ice in 40 L at 30 C: WRONG, the block slumps into a raft (ice is granular)
+  and melts none of itself in 67 min-equivalent against 32 to 82 min, since water has no thermal buoyancy.
+- **Next stage of the materials plan: ADR 0058, contacts and skins.** Every interaction is carried state, a flux
+  across a contact from the two sides' properties and the contact's age, or a material's rule on its own state; no
+  pair tables. The skin (penetration theory: heat, dissolving, moisture) closes the lava gap first. Its order of work
+  is in the ADR; step 1 is the contact age and the heat face law.
+- **ADR 0058 review:** gaps by material, the failing cases by cause, a scene with every material (`demo/croft`, a
+  winter eruption above a croft, 16 steps each with its law), the properties and rules to add, ten problems with
+  their answers, and the next phase in order. Found: snow spawns at 20 C with no `melted`; lava never sets; brine
+  exists twice; `look/lava-water` reads 1200 C from 1150 C lava (energy created somewhere).
+- **Next:** the next phase list at the end of ADR 0058: the max-principle bug and the data fixes first, then the
+  skin (steps 1 to 3), thermal buoyancy, lava setting; ADR 0055 sits at step 5.
+
+## Earlier (2026-10-08, night): salt (ADR 0053), on branch `reactions`
+
+- **Salt** (`data/materials.toml` row 16, `heat.wgsl`'s `dissolve`, `crates/gpu/src/salt.rs`): a granular solute
+  that dissolves into water at the shrinking-grain rate (a pixel lasts 45 s in fresh water) up to 0.36 kg/kg,
+  counted in whole units (pixel / 2^24) on the particle state's new `s` word, so salt is kept to the unit. Water
+  carrying salt is denser (998 + 750 x), so brine pools at the bottom; a carrier boiled dry leaves a salt grain.
+  No diffusion between pixels (40 h a pixel): only flow mixes it.
+- **Cases** (`data/cases/16-salt.toml`, `jp cases salt/ --gpu`): `salt/layer-under-water` (rate 2.653e-3 kg in the
+  first second against 2.656e-3, units exact, brine stays at the floor) and `salt/grain-used-up` (gone at 55.9 s,
+  band 45.1 to 57.3) PASS. heat/, air/, phase/ unchanged.
+- Gaps in ADR 0053: no freezing or boiling shift, the `brine` row is still separate, no brine tint.
+- **Live: 82a377d**, fire and salt in the viewer (Robin passed the fire look). Each branch's committed viewer is at
+  `/b/<branch>/` (`tools/branch-viewers.sh`); every batch now ends with the viewer rebuilt (CLAUDE.md).
+- **Robin's notes, 2026-10-08 midday** (fire and steam looked good but too heavy):
+  - Done: smoke and fog drawn through the box's real depth (one pixel, not 0.1 m), about a quarter as heavy.
+  - **Dots under the water during a fire:** single empty pixels at the oil-water interface, and the water renderer
+    lights the column under each hole (the streaks). They show only while oil burns; without heat there are none, on
+    master or here. Not water boiling: a probe case (oil 6 px on water 10 px, warm 3 s) loses no water and makes no
+    steam, while about 6 % of the oil boils off its top over 12 s. Suspects next: the viewer's compaction of boiled
+    particles (`pour.wgsl` leave_*), and voids from oil leaving that the projection doesn't close.
+  - Done, **gas physics more realistic** (ADR 0054): the flame radiates through its soot, kappa = 1862 fv T, onto the
+    matter and out of the box; the fixed 35 % radiant fraction is gone. `air/pool-fire` burns at 0.038 kg/m2 s after
+    the tool (Babrauskas 0.037, now a band; was 0.16), hottest air 1315 C (was 1840 to 2000). Left: radiant fraction
+    0.62 against a real 0.3 to 0.4, and only about 55 % of the vapour burns (`burn_s` is a guessed time constant).
+  - **Lava into water does little:** boiling happens only at an open surface, so water heated by submerged lava never
+    boils. Wants boiling at a hot contact, the vapour rising to the surface above it.
+  - **Ice should be water, frozen, and rigid** (Robin: "different states of different materials", not ice as a
+    separate thing acting like particles). Today ice is a separate cohesive grain row. Wants a design (ADR): a state
+    per material (solid, liquid, gas) with each state's mechanics from the material's measured properties (frozen
+    water as an elastic solid that holds its shape, cracks and floats as one piece), and how the view shows a state.
+- **Next:** the dots, then the ice-as-state design, then lava-water boiling. Oobleck (stage C)
+  after. Then a boil-dry salt case, plume rise, the air's own energy closure, wood burning.
+
+## Earlier (2026-10-08, evening): fire, smoke and steam (ADR 0052)
+
+- **The air grid** (`crates/gpu/src/air.rs`, `shaders/air.wgsl`, `shaders/airview.wgsl`): stable fluids on 4 px cells
+  over the matter, run in the heat pass. Integer heat, fuel vapour, O2 deficit, soot and steam carried donor-cell.
+  Water boils to steam, oil, crude and tar to fuel vapour; fuel burns past 260 C. Soot is drawn as flame and smoke,
+  cool steam as fog. `air.cell = 0` turns it off.
+- Measured with `cargo run --release -p jp-harness --features gpu --example firestrip <oil|water|lava> [s]`: an oil
+  pool lit by the heat tool burns on its own. Numbers and gaps are in ADR 0052.
+- **Cases** (00603cd, `data/cases/15-air.toml`, `jp cases air/ --gpu`): `air/boil-down` (steam M c dT / L, to the
+  unit) and `air/pool-fire` (O2, soot, water a kg of fuel; fuel and energy balanced through per-tick tallies) PASS.
+  Still to write: plume rise (Morton, Taylor and Turner), the air's own energy closure.
+- Known WRONG under `jp cases --gpu`, all identical on HEAD before the air: the rest/* timing and flicker bands,
+  heat/lava-crust, look/lava-air, thick/tar-*, honey-pour, sand-on-tar. look/lava-water's premise ("without boiling")
+  is out of date now water boils: rewrite it.
+- **Not live.** The viewer is still 6e1ba99, which has no fire. ROBIN-TODO 14: the look at `/fire/` waits on Robin;
+  once he says yes, run `tools/build-web.sh` on `reactions`.
+- **Live 6e1ba99:** the nozzle stops at 64 px, and the GPU eraser carries the brush's rows (up to 1024 a tick), so a
+  round erase is round. `gpu_ground` checks it.
+- `heat/lava-crust/gpu` is WRONG (surface 30.2 C at settle, band 4.7 to 7.0) on master too, so not from the air.
+- **Next** (then): salt, then oobleck (stage C). Wood burning
+  after that (ADR 0048's reaction row). Parked: Hinterland (`hinterland`), tar, the scale legend.
+
 ## Latest (2026-10-08, later): stiff liquids measured, pixel density, Hinterland proposed
 
 - **Live is the sweeps** plus the pixel density toggle (1.5 or 0.75 cm in the same box). The multigrid viscosity

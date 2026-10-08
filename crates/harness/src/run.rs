@@ -163,14 +163,40 @@ pub fn gpu_step(
         None => gpu.insert(jp_gpu::GpuMatter::with_room(world, table, settings, (2 * n).max(4096))?),
     };
     let st = g.step(dt)?;
+    let mut air = jp_matter::AirStats::default();
+    let mut salt = jp_matter::SaltStats::default();
     if read_back {
         g.read_particles(&mut world.particles)?;
+        if let Some(r) = g.salt()? {
+            let jp_gpu::SaltReading { grains_kg, dissolved_kg, units, max_kg_kg, densest_kg_m3, salt_y_m, tick_kg } = r;
+            salt = jp_matter::SaltStats { grains_kg, dissolved_kg, units, max_kg_kg, densest_kg_m3, salt_y_m, tick_kg };
+        }
+        g.drop_gone(world)?;
+        if g.air_on() {
+            let r = g.air()?;
+            air = jp_matter::AirStats {
+                heat_j: r.heat_j,
+                hottest_c: r.hottest_c,
+                fastest_m_s: r.fastest_m_s,
+                non_finite: r.non_finite as u32,
+                kg: r.kg,
+                out_j: r.out_j,
+                out_kg: r.out_kg,
+                burned_kg: r.burning_kg_s * f64::from(dt),
+                boiled_kg: g.boiled_kg(),
+                clamped_j: r.clamped_j,
+                tool_j: r.tool_j,
+                radiated_j: r.radiated_j,
+            };
+        }
     }
     Ok(jp_matter::StepStats {
         substeps: st.substeps,
         max_speed_m_s: st.max_speed_m_s,
         grid_cells: g.cells.0 * g.cells.1,
         heat_to_air_j: g.heat_to_air_j(),
+        air,
+        salt,
         ..Default::default()
     })
 }

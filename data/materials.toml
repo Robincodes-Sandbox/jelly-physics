@@ -32,6 +32,9 @@ temperature_c = 20.0
 melt_c = 0.0              # ADR 0048: below this, past the latent heat, water is ice
 latent_j_kg = 334000.0
 frozen = "ice"
+boil_c = 100.0
+vapour_latent_j_kg = 2.257e6   # at 100 C (steam tables)
+vapour = "steam"
 source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
@@ -78,6 +81,9 @@ specific_heat_j_kg_k = 2000.0
 conductivity_w_m_k = 0.15
 emissivity = 0.9
 temperature_c = 20.0
+boil_c = 250.0                 # kerosene distils over 150 to 300 C (from memory)
+vapour_latent_j_kg = 2.5e5      # kerosene about 250 kJ/kg (handbook, from memory)
+vapour = "fuel"
 source = "diesel or kerosene type 800 to 850 kg/m3, 0.002 to 0.005 Pa s; brief 5.3, typical; heat: kerosene and diesel, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
@@ -93,6 +99,9 @@ specific_heat_j_kg_k = 1900.0
 conductivity_w_m_k = 0.15
 emissivity = 0.9
 temperature_c = 20.0
+boil_c = 300.0                 # the light ends of a crude come off below 350 C (from memory)
+vapour_latent_j_kg = 3.0e5      # heavier ends, about 300 kJ/kg (from memory, unchecked)
+vapour = "fuel"
 source = "crude or heavy oil 850 to 950 kg/m3, 0.05 to 1 Pa s; brief 5.3, typical; heat: crude oil, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
@@ -203,6 +212,9 @@ specific_heat_j_kg_k = 1800.0
 conductivity_w_m_k = 0.17
 emissivity = 0.95
 temperature_c = 20.0
+boil_c = 400.0                 # bitumen pyrolyses and gives off combustible volatiles from about 400 C (from memory)
+vapour_latent_j_kg = 5.0e5      # pyrolysis and vaporisation together, order of magnitude (unchecked)
+vapour = "fuel"
 source = "paving bitumen 50/70 1010 to 1050 kg/m3, 0.44 Pa s at 135 C (EN 12596), about 200 Pa s at 60 C, about 1e5 Pa s at 20 to 25 C (from memory, unchecked); one log-linear line through 1e5 at 20 C and 1.5 at 120 C, 9.2e5 at 0 C: 6 times stiff at 60 C, where the real curve bends; heat: bitumen, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
@@ -240,3 +252,25 @@ emissivity = 0.97
 temperature_c = -5.0
 melted = "water"
 source = "ice at 0 C: 917 kg/m3, c 2100 J/kg K, k 2.2 W/m K, latent heat of fusion 334 kJ/kg, emissivity 0.97, typical handbook values from memory; crushed ice repose 30 to 35 deg; cohesion stands in for sintering, unmeasured (ADR 0048)"
+
+[[material]]
+name = "salt"
+family = "granular"
+density_kg_m3 = 1200.0          # bulk, table salt
+friction_angle_deg = 32.0
+cohesion_pa = 0.0
+youngs_modulus_pa = 2.0e6       # as sand's, softened alike
+poisson_ratio = 0.3
+colour_rgb = [232, 230, 224]
+colour_spread = 0.08
+specific_heat_j_kg_k = 880.0
+conductivity_w_m_k = 0.5
+emissivity = 0.9
+temperature_c = 20.0
+soluble_in = "water"            # ADR 0053
+solubility_kg_kg = 0.36         # NaCl, kg a kg of water at 20 C
+diffusivity_m2_s = 1.5e-9       # NaCl in water, 20 to 25 C
+grain_m = 3.0e-4                # table salt
+crystal_density_kg_m3 = 2165.0
+solution_density_kg_m3 = 750.0  # 10 % NaCl 1071, 20 % 1148, 26 % 1197 kg/m3 at 20 C: 998 + 750 x within 0.4 %
+source = "table salt (NaCl): bulk 1150 to 1250 kg/m3, repose 30 to 35 deg, crystal 2165 kg/m3, grains 0.2 to 0.6 mm; solubility 35.9 to 36.0 g a 100 g of water at 20 to 25 C; diffusivity 1.5e-9 m2/s; solution densities from the CRC handbook's concentrative properties table; heat: rock salt c 880, bulk k about 0.5; all from memory, unchecked (ADR 0053)"

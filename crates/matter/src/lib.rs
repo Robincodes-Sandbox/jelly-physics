@@ -34,8 +34,47 @@ pub struct StepStats {
     pub pcg_residual_max: f32,
     pub max_speed_m_s: f32,
     pub grid_cells: u32,
-    /// Heat lost to the air this tick, J; the GPU path's (ADR 0045), zero on the CPU's.
+    /// Heat the matter gave up this tick, J, to the air, the surroundings and as latent heat; the GPU path's (ADR 0045),
+    /// zero on the CPU's.
     pub heat_to_air_j: f64,
+    /// The air over the matter (ADR 0052); the GPU path's, read only when the particles are, zero otherwise.
+    pub air: AirStats,
+    pub salt: SaltStats,
+}
+
+/// The salt after a tick (ADR 0053): in grains and dissolved, kg, and its exact count of units; the most a liquid
+/// particle holds, kg a kg of water; the densest solution, kg/m3; the dissolved salt's mean height, m; dissolved in the
+/// tick, kg. `units` is zero where nothing dissolves.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SaltStats {
+    pub grains_kg: f64,
+    pub dissolved_kg: f64,
+    pub units: u64,
+    pub max_kg_kg: f64,
+    pub densest_kg_m3: f64,
+    pub salt_y_m: f64,
+    pub tick_kg: f64,
+}
+
+/// The air after a tick, and what crossed in or out of it during the tick (ADR 0052).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AirStats {
+    /// Its heat above the ambient, J; its hottest cell, C; its fastest speed, m/s; velocities not finite.
+    pub heat_j: f64,
+    pub hottest_c: f32,
+    pub fastest_m_s: f32,
+    pub non_finite: u32,
+    /// Fuel vapour, oxygen used, soot and steam in it, kg.
+    pub kg: [f64; 4],
+    /// In the tick: heat J and the four masses kg out through the open sides and top; fuel burned; vapour boiled off
+    /// the matter, fuel then steam; heat the 2000 C guard took; heat the tool put in; heat the soot radiated away.
+    pub out_j: f64,
+    pub out_kg: [f64; 4],
+    pub burned_kg: f64,
+    pub boiled_kg: [f64; 2],
+    pub clamped_j: f64,
+    pub tool_j: f64,
+    pub radiated_j: f64,
 }
 
 /// The matter step's phases, timed when a clock is set (`MatterSolver::clock`).

@@ -7,11 +7,11 @@
 id = "phase/freeze-top"
 category = "phase"
 title = "a pool at 0 C under -20 C air freezes from the top at the rate Stefan gives"
-about = "Water 10 px deep at 0 C (the top of its plateau), wall to wall, under air at -20 C with a strong surface coefficient (1000 W/m2 K) and no radiation, so conduction through the growing ice sets the rate. Quasi-steady Stefan with the surface resistance: s^2 / (2 k) + s / H = dT t / (rho_i L). Ste = c_i dT / L = 0.126, as for real ice, so the quasi-steady answer is within about 2 % of Neumann's."
+about = "Water 10 px deep at 0 C (the top of its plateau), wall to wall, under air at -20 C with a strong surface coefficient (1000 W/m2 K) and no radiation, so conduction through the growing ice sets the rate. Quasi-steady Stefan with the surface resistance: s^2 / (2 k) + s / H = dT t / (rho_i L). Ste = c_i dT / L = 0.126, as for real ice, so the quasi-steady answer is within about 2 % of Neumann's. The law holds the air at its temperature, so the air grid is off (ADR 0052)."
 gpu_only = true
 world = [40, 20]
 seconds = 20
-set = { "heat.air_c" = -20.0, "heat.air_w_m2_k" = 1000.0, "water.emissivity" = 0.0, "ice.emissivity" = 0.0, "water.temperature_c" = 0.0, "water.latent_j_kg" = 334.0, "water.specific_heat_j_kg_k" = 4.186, "ice.specific_heat_j_kg_k" = 2.1 }
+set = { "air.cell" = 0, "heat.air_c" = -20.0, "heat.air_w_m2_k" = 1000.0, "water.emissivity" = 0.0, "ice.emissivity" = 0.0, "water.temperature_c" = 0.0, "water.latent_j_kg" = 334.0, "water.specific_heat_j_kg_k" = 4.186, "ice.specific_heat_j_kg_k" = 2.1 }
 [[case.do]]
 fill = "water"
 rect = [0, 0, 40, 10]

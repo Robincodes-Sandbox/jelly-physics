@@ -5,10 +5,11 @@
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 // Beside each particle, and the materials' heat as heat.wgsl reads them (ADR 0045): a poured particle takes its
 // material's spawn enthalpy.
-struct State { h: f32, w: u32 }
+struct State { h: f32, w: u32, s: u32, q: i32 }
 struct Mat {
     cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
     lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
+    _d: vec4<f32>, _e: vec4<f32>,
 }
 // np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
 // the holes they leave below the new count and the particles above it that fill them.
@@ -23,8 +24,9 @@ struct Count {
 // Holes at [0, cap), movers at [cap, 2 cap).
 @group(0) @binding(6) var<storage, read_write> moves: array<u32>;
 @group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
-// This tick's eraser in metres, x0 y0 x1 y1; empty when x1 <= x0.
-@group(0) @binding(8) var<storage, read_write> erase: vec4<f32>;
+// This tick's eraser in metres (edit.rs `eraser`): the bounds x0 y0 x1 y1, empty when x1 <= x0; the count; then that
+// many rectangles.
+@group(0) @binding(8) var<storage, read_write> erase: array<vec4<f32>>;
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> mats: array<Mat>;
 
@@ -38,7 +40,7 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
         parts[i] = p;
-        state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u);
+        state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u, 0u, 0);
     }
 }
 
@@ -58,8 +60,18 @@ fn in_ground(p: vec2<f32>) -> bool {
     return solid_px[u32(py * w + px)] == 1u;
 }
 
+const ERASE_RECTS: u32 = 1024u;
+
 fn erased(p: vec2<f32>) -> bool {
-    return erase.z > erase.x && all(p >= erase.xy) && all(p < erase.zw);
+    let b = erase[0];
+    if (!(b.z > b.x && all(p >= b.xy) && all(p < b.zw))) { return false; }
+    let n = u32(erase[1].x);
+    for (var i = 0u; i < ERASE_RECTS; i++) {
+        if (i >= n) { break; }
+        let r = erase[2u + i];
+        if (all(p >= r.xy) && all(p < r.zw)) { return true; }
+    }
+    return false;
 }
 
 // Below y = 0, or where grid_xy would clamp; a position that is not a number is out too. Then the edits.

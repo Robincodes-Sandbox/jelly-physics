@@ -65,3 +65,22 @@ air_w_m2_k = 10.0             # natural convection in still air, 5 to 25 W/m2 K 
 tool_min_c = -50.0            # a freezer's coldest, well below where water freezes
 tool_max_c = 1200.0           # past basalt's melting point (about 1150 C)
 tool_k_s = 150.0              # at the brush's centre: a flame or a cold plate, a few seconds to melt or freeze a pixel
+bubble_rise_m_s = 0.25        # ADR 0057: large bubbles in water, 1.53 (g sigma / rho)^(1/4) (Harmathy 1960); oils within a factor of 1.5
+
+# ADR 0052: the air over the matter, a grid of 2 by 2 matter cells carrying heat, fuel vapour, oxygen, soot and steam.
+[air]
+cell = 2                      # matter cells a side of an air cell (ADR 0052); 0 turns the air off: open faces see the ambient, nothing boils
+density_kg_m3 = 1.204         # dry air at 20 C and 1 atm (ISA, standard tables)
+specific_heat_j_kg_k = 1005.0 # dry air at 20 C, constant pressure (standard tables)
+oxygen = 0.232                # O2 by mass in dry air (standard composition)
+confinement = 0.3             # vorticity confinement, a share of the cell; a numerical constant (Fedkiw et al. 2001)
+sweeps = 24                   # Jacobi sweeps of the air's pressure a tick, fixed
+ignite_c = 260.0              # hydrocarbon vapour autoignites at 210 to 280 C (kerosene, diesel, petrol; from memory)
+burn_s = 8.0                  # mixing-limited burning, a share a second; a time constant, not measured
+combustion_j_kg = 43.0e6      # kerosene and diesel, lower heating value about 43 MJ/kg (handbook, from memory)
+oxygen_kg_kg = 3.43           # CnH2n + 1.5n O2: 48/14 kg of O2 per kg of fuel
+soot_kg_kg = 0.042            # kerosene soot yield (Tewarson, SFPE handbook, from memory)
+water_kg_kg = 1.29            # CnH2n: 18/14 kg of water per kg of fuel
+soot_density_kg_m3 = 1800.0   # soot's material density, 1.8 to 2.0 g/cm3 (Dobbins and Megaridis 1987)
+soot_kappa_m_k = 1862.0       # soot's Planck-mean absorption, kappa = 1862 fv T per m (Hubbard and Tien 1978; the TNF radiation model)
+max_c = 2000.0                # a guard: no open flame is hotter

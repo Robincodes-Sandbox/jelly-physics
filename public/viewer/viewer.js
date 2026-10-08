@@ -13,6 +13,7 @@ import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
 import * as hose from './hose.js';
+import * as cursor from './cursor.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -101,7 +102,10 @@ function palette(h, gpuPath) {
     const c = jp.jp_material_colour(h, id).toString(16).padStart(6, '0');
     b.innerHTML = `<i style="background:#${c}"></i>${materialName(h, id)}`;
     b.title = FAMILY[jp.jp_material_family(h, id)] ?? '';
-    b.onclick = () => { material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b); };
+    b.onclick = () => {
+      if (mode === 'drop') hose.swap(material && materialName(h, material), materialName(h, id));
+      material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
+    };
     box.append(b);
     if (material === id) b.click();
   }
@@ -210,7 +214,7 @@ async function start(bytes) {
     if (!n) return;
     wheel -= n * WHEEL_STEP_PX;
     const s = $('brush');
-    s.selectedIndex = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex - n));
+    s.selectedIndex = Math.max(0, Math.min(hose.top(s), s.selectedIndex - n));
     dirty = true;
   }, { passive: false });
   // In drop mode on the CPU path, pressed on a body the pointer is a hand, and with a solid it draws a body's
@@ -244,7 +248,7 @@ async function start(bytes) {
       stroke.commit((x0, y0, x1, y1) => view ? view.paint(material, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
       dirty = true;
     }
-    pointer.down = false; pointer.grab = false; pointer.rect = null;
+    pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
   pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
   if (view && $('temp').checked) view.temperature_view(true);
@@ -307,7 +311,7 @@ function setMode(m) {
   $('inplace-row').hidden = m !== 'draw' || !pane?.view;
   if (pane) palette(pane.h, !!pane.view);
   $('hint').textContent = HINT[m][pane?.view ? 'gpu' : 'cpu'];
-  dirty = true;
+  hose.sizes(m === 'drop'); dirty = true;
 }
 function setShape(s) {
   shape = s;
@@ -331,7 +335,7 @@ for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey) return;
-  if (hose.key(e)) dirty = true;
+  if (hose.key(e, mode === 'drop' && !!pane?.view)) { dirty = true; return; }
   if (e.key === 'q') setMode('drop');
   if (e.key === 'w') setMode('draw');
   if (e.key === 'x') setMode('erase');
@@ -348,13 +352,13 @@ function overlay() {
   hose.gauge(pane.view, mode === 'drop', r, material);
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : mode === 'heat' ? 'circle' : shape, marks);
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' && !pointer.erase ? 'square' : mode === 'drop' || mode === 'heat' ? 'circle' : shape, marks);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
 function brush(erase) {
   const r = brushPx();
-  const s = mode === 'drop' ? 'square' : shape;
+  const s = mode === 'drop' || mode === 'heat' ? 'circle' : shape;
   if (pointer.erase) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, erase);
   } else {
@@ -446,7 +450,7 @@ function frame(now) {
   }
   // Paused, the stroke and the eraser still follow the pointer.
   if (pane && !pane.view && paused && (mode === 'draw' || pointer.erase)) tool(pane.h);
-  overlay();
+  overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside, pointer.down, pointer.erase, heatSign);
   requestAnimationFrame(frame);
 }
 
@@ -457,10 +461,11 @@ const BEHIND_RATE = 0.8, BEHIND_S = 3;
 let behindFor = 0;
 // The guard (docs/learnings/gpu-hangs.md): a GPU stuck on one frame can freeze the whole machine, so the run pauses
 // and says why, before the next frame asks for more, on two frames in a row over STALL_S apart while the tab is in
-// view; a body past RUNAWAY_M_S (a fall of 45 m, far beyond any box); or matter past it for FAST_S, or at once past
+// view; a body past RUNAWAY_M_S (a fall of 45 m, far beyond any box); or matter past it and SPLASH times the hose's
+// top speed in quadrature (ADR 0051: a full jet splashes at up to 1.4 times its 28.8 m/s), for FAST_S, or at once past
 // BLOWUP_M_S, where the substeps reach their cap (cfl 4 cells x 64 substeps x 60 ticks at 1.5 cm, 230 m/s). Water
 // squeezed out from under a landing plank leaves at several times the plank's speed for a few ticks: a splash.
-const STALL_S = 0.5, RUNAWAY_M_S = 30, FAST_S = 0.5, BLOWUP_M_S = 200;
+const STALL_S = 0.5, RUNAWAY_M_S = 30, SPLASH = 1.5, FAST_S = 0.5, BLOWUP_M_S = 200;
 // Frames since the GPU run started (the first few include the build), slow frames in a row, seconds matter was fast.
 let guarded = '', hidden = false, gpuRun = 0, slow = 0, fastFor = 0;
 document.addEventListener('visibilitychange', () => { hidden = true; });
@@ -479,7 +484,7 @@ function gpuFrame(real, gap) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) p.view.warm(pointer.cx, pointer.cy, r, heatSign);
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power());
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
@@ -502,7 +507,7 @@ function gpuFrame(real, gap) {
   const vmax = Math.max(matter, body);
   gpuRun++;
   slow = gap > STALL_S && !hidden && gpuRun > 3 ? slow + 1 : 0;
-  fastFor = matter > RUNAWAY_M_S ? fastFor + real : 0;
+  fastFor = matter > Math.hypot(RUNAWAY_M_S, SPLASH * p.view.hose_speed(1e30, material, 1)) ? fastFor + real : 0;
   const stalled = slow >= 2;
   const runaway = !(body <= RUNAWAY_M_S) || !(matter <= BLOWUP_M_S) || fastFor > FAST_S;
   if (!paused && (stalled || runaway)) {
@@ -588,7 +593,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, shape, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
+  mode, shape, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
   scene: $('scene').value, start: $('start').value, path: chosenPath, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 start();

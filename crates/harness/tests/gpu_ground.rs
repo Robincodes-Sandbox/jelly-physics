@@ -71,6 +71,26 @@ fn gpu_ground_edits_match_cpu() {
     let p = read(&mut live);
     assert_eq!(inside(&p, s, hole), 0, "matter left in the erased square");
 
+    // A round brush erased as its rows takes out a disc, not the disc's bounding square: the corners keep their water.
+    let (cx, cy, r) = (v.x0 + 65, v.y0 + 35, 15);
+    let p0 = read(&mut live);
+    let corner = |q: &[f32; 4]| {
+        let (dx, dy) = (q[0] / s - cx as f32, q[1] / s - cy as f32);
+        dx.abs() < r as f32 && dy.abs() < r as f32 && dx.hypot(dy) > r as f32 + 1.5
+    };
+    let before = p0.iter().filter(|q| corner(q)).count();
+    for y in cy - r..cy + r {
+        let half = ((r * r - (y - cy) * (y - cy)) as f32).sqrt() as i32;
+        live.erase(cx - half, y, cx + half, y + 1);
+    }
+    tick(&mut live);
+    let p = read(&mut live);
+    let disc = p.iter().filter(|q| (q[0] / s - cx as f32).hypot(q[1] / s - cy as f32) < r as f32 - 1.5).count();
+    let after = p.iter().filter(|q| corner(q)).count();
+    eprintln!("round erase: {disc} left in the disc, corners {before} then {after}");
+    assert_eq!(disc, 0, "matter left in the erased disc");
+    assert!(before > 50 && after * 2 > before, "the corners lost their water: {before} then {after}");
+
     // A few ticks on, the picture is the CPU renderer's of the same ground and particles.
     for _ in 0..20 {
         tick(&mut live);

@@ -2,6 +2,7 @@
 
 Status: proposed, 2026-10-07; stage A in progress on branch `reactions`. ADR 0030 stages 3 to 5 in the shape ADR
 0043 and 0045 set. GPU first (ADR 0035).
+Next stage: ADR 0058, contacts and skins.
 
 ## Context
 
@@ -42,7 +43,7 @@ follows that stage: wood and oil glow and char first, then smoke and flame.
 - **C. Oobleck.** The per-cell viscosity reads the cell's shear rate from the last substep's faces.
 - **D. Salt.** A per-particle concentration beside enthalpy, gathered, diffused and handed back as heat is, and the
   density excess from it. A salt grain loses mass into the liquid cell it touches up to saturation, and the grain
-  goes when it is used up.
+  goes when it is used up. Built in ADR 0053, without the diffusion between pixels (40 hours a pixel at D = 1.5e-9 m2/s).
 - **E. Fire**, on the air grid.
 
 ## Results so far

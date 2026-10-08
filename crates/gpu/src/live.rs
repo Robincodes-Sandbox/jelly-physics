@@ -141,7 +141,7 @@ pub struct Live {
     colours: wgpu::Buffer,
     /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
     erase_buf: wgpu::Buffer,
-    erase: Option<[f32; 4]>,
+    erase: Vec<[f32; 4]>,
     placed: Vec<Part>,
     /// Particles spawned so far, which draws each one's colour seed.
     spawned: u64,
@@ -247,7 +247,7 @@ impl Live {
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
         let (view_ops, brush_ops, draw_bind, colours) = look::build(&mut matter, &mut ctl, &ctl_buf, &draw, &blank);
-        let erase_buf = matter.gpu.storage("eraser", 16);
+        let erase_buf = matter.gpu.storage("eraser", 16 * (2 + edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
         let initial = matter.taken.parts_of(world)?;
@@ -290,7 +290,7 @@ impl Live {
             look: blank,
             colours,
             erase_buf,
-            erase: None,
+            erase: Vec::new(),
             placed: Vec::new(),
             spawned: 0,
             jet_owed: 0.0,

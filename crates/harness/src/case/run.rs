@@ -1,6 +1,7 @@
 //! Runs one case: every tick stepped and tracked, every sample recorded, a frame kept per sample in two views (the
 //! look, and particles coloured by speed), then the expectations judged.
 
+use super::air_look::Field;
 use super::measure::{self, Filter, Tracker};
 use super::{Case, Expect};
 use crate::scenes::WALL;
@@ -146,14 +147,32 @@ type Solver = Option<jp_gpu::GpuMatter>;
 type Solver = Option<()>;
 
 /// A tick with the matter step on the GPU, read back every tick for the measures.
-fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver) -> Result<jp_sim::TickStats, String> {
+/// `warm`, the heat tool held this tick: its centre x, y and radius, m.
+fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: Option<[f32; 3]>) -> Result<jp_sim::TickStats, String> {
     #[cfg(feature = "gpu")]
-    return sim.advance_with(cmds, |w, tb, st, dt| crate::run::gpu_step(solver, w, tb, st, dt, true));
+    {
+        if let (Some(g), Some([x, y, r])) = (solver.as_mut(), warm) {
+            g.warm(x, y, r, 1.0);
+        }
+        sim.advance_with(cmds, |w, tb, st, dt| crate::run::gpu_step(solver, w, tb, st, dt, true))
+    }
     #[cfg(not(feature = "gpu"))]
     {
-        let _ = (sim, cmds, solver);
+        let _ = (sim, cmds, solver, warm);
         Err("built without the GPU solver".into())
     }
+}
+
+/// The air cell by cell where the GPU path has one, for the look measures and the picture.
+fn air_field(solver: &Solver, pixel_m: f32) -> Result<Option<Field>, String> {
+    #[cfg(feature = "gpu")]
+    if let Some(g) = solver.as_ref().filter(|g| g.air_on()) {
+        let f = g.air_field()?;
+        let o = (g.origin_px.0 as f32 * pixel_m, g.origin_px.1 as f32 * pixel_m);
+        return Ok(Some(Field { nx: f.nx, ny: f.ny, side_m: f.side_m, origin_m: o, pixel_m, t_c: f.t_c, soot: f.soot_kg_m3, steam: f.steam_kg_m3 }));
+    }
+    let _ = (solver, pixel_m);
+    Ok(None)
 }
 
 pub fn run(case: &Case) -> Result<CaseRun, String> {
@@ -164,6 +183,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
 pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRun, String> {
     let (table, settings) = case.data()?;
     let commands = case.commands(&table, settings.tick_hz)?;
+    let warms = case.warms(settings.tick_hz);
     let hz = settings.tick_hz;
     let mut sim = Sim::new(table, settings, 0x5eed);
     sim.settings.settle.enabled &= !case.gpu;
@@ -197,7 +217,8 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         if tick > 0 {
             let cmds: Vec<_> = commands.iter().filter(|c| c.tick == tick - 1).map(|c| c.command.clone()).collect();
             let t0 = std::time::Instant::now();
-            let st = if case.gpu { gpu_tick(&mut sim, &cmds, &mut solver)? } else { sim.advance(&cmds) };
+            let warm = warms.iter().find(|w| (w.0..w.1).contains(&(tick - 1))).map(|w| w.2);
+            let st = if case.gpu { gpu_tick(&mut sim, &cmds, &mut solver, warm)? } else { sim.advance(&cmds) };
             let dt = t0.elapsed().as_secs_f64() * 1e3;
             let wk = f64::from(st.particles) * f64::from(st.matter.substeps);
             (ms, work, n) = (ms + dt, work + wk, n + 1);
@@ -214,6 +235,8 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         out.t.push(sim.seconds());
         let nn = f64::from(n.max(1));
         let pts = measure::Points::of(&sim);
+        let field = air_field(&solver, sim.settings.pixel_size_m)?;
+        tr.air_look = field.as_ref().map(Field::look);
         // Per pixel of loose matter, moving or settled: the cost of the world's matter, which settling is for.
         let count = pts.x.len().max(1) as f64;
         let defaults = [ms / nn, ms / nn * 1e3 / count, work / nn, f64::from(sub), f64::from(pcg), f64::from(cells), f64::from(guard)];
@@ -233,7 +256,10 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         }
         tr.sampled(&sim, &pts, window);
         (ms, work, sub, pcg, cells, guard, n) = (0.0, 0.0, 0, 0, 0, 0, 0);
-        let look = render(&sim.snapshot(), &sim.table, view);
+        let mut look = render(&sim.snapshot(), &sim.table, view);
+        if let Some(f) = &field {
+            f.paint(&mut look, view);
+        }
         out.speed.push(speed_view(&look, &sim, view));
         out.look.push(look);
         out.heat.push(heat_sample(&sim, &pts));

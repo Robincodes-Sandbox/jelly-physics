@@ -7,14 +7,17 @@
 // temperature times c to the enthalpy, so on a plateau the heat goes into the latent part; past the plateau's far
 // end a particle takes the other form, its enthalpy scaled so mass times enthalpy is kept.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
-struct State { h: f32, w: u32 }
+struct State { h: f32, w: u32, s: atomic<u32>, q: atomic<i32> }
 // Per material id: a particle's heat capacity J/K, specific heat J/kg K, conductivity W/m K, emissivity, spawn
 // enthalpy J/kg; the phase curve: the melting point from 20 C, the plateau's ends J/kg, the material below it and
 // above it (0 for none), the enthalpy's factor on a change, and the density excess of the form below and above.
 // Slot 0 holds the tick's settings instead, read through the functions below.
 struct Mat {
     cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
-    lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
+    lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, boil: f32, lv: f32, vapour: f32,
+    // Dissolving (ADR 0053): a pixel's salt units; a solute's solvent or a solvent's solute; saturation kg/kg; a
+    // solute's rate a second a kg/kg short of it; a solvent's density excess a unit of mass fraction; its own excess.
+    units: u32, solvent: u32, solute: u32, sat: f32, rate: f32, rise: f32, base: f32, _s: f32,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> state: array<State>;
@@ -28,6 +31,8 @@ struct Mat {
 @group(0) @binding(8) var<storage, read_write> out: array<atomic<i32>>;
 // The heat tool (ADR 0048): centre x, y m, radius m, K this tick at the centre.
 @group(0) @binding(9) var<storage, read_write> tool: array<f32>;
+// The air (air.wgsl's `q`): per quantity and cell two copies, then the inbox this pass adds to.
+@group(0) @binding(10) var<storage, read_write> airq: array<atomic<i32>>;
 
 // cfg.a: J/K per capacity unit; cfg.b: J per heat unit; cfg.c: the largest conductivity, W/m K.
 fn cap_unit() -> f32 { return bitcast<f32>(cfg.a); }
@@ -40,8 +45,28 @@ fn air_t() -> f32 { return mats[0].c; }
 fn t_lo() -> f32 { return mats[0].k; }
 fn t_hi() -> f32 { return mats[0].eps; }
 fn tick_s() -> f32 { return mats[0].h0; }
+// The air (ADR 0052): matter cells a side of its cell, a cell's heat capacity J/K, kg a mass unit, its width in cells.
+fn air_cell() -> u32 { return u32(mats[0].tm); }
+fn air_cap() -> f32 { return mats[0].h_lo; }
+fn unit_kg() -> f32 { return mats[0].h_hi; }
+fn air_nx() -> u32 { return u32(bitcast<f32>(mats[0].lo_to)); }
+// Its soot's absorption, 1/m a unit of soot a kelvin (ADR 0054).
+fn soot_kappa() -> f32 { return bitcast<f32>(mats[0].hi_to); }
+// How fast vapour held in a liquid rises through it, m/s (ADR 0057).
+fn bubble_rise() -> f32 { return mats[0].ratio; }
+const AIR_NQ: u32 = 6u;
+// Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
+fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
+fn inbox(s: u32, a: u32) -> u32 { return (2u * AIR_NQ + s) * air_n() + a; }
+// The air cell over matter cell (i, j), and its temperature from 20 C.
+fn air_of(i: u32, j: u32) -> u32 { return (j / max(air_cell(), 1u)) * air_nx() + i / max(air_cell(), 1u); }
+fn air_temp(a: u32) -> f32 { return clamp(air_t() + f32(atomicLoad(&airq[a])) * heat_unit() / air_cap(), t_lo(), 1e4); }
 const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
+
+// The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
+// the heat its liquids hold as vapour (ADR 0057).
+const CS: u32 = 8u;
 
 fn cell_of(x: vec2<f32>) -> u32 {
     let g = clamp(floor((x - vec2<f32>(P.ox, P.oy)) / P.h), vec2<f32>(0.0), vec2<f32>(f32(P.nx) - 1.0, f32(P.ny) - 1.0));
@@ -52,7 +77,15 @@ fn cell_of(x: vec2<f32>) -> u32 {
 fn material(k: u32) -> u32 { return clamp(parts[k].m & 0xffffu, 1u, arrayLength(&mats) - 1u); }
 
 // Temperature from 20 C at enthalpy h: the plateau holds it at the melting point.
-fn temp(m: Mat, h: f32) -> f32 { return m.tm + (h - clamp(h, m.h_lo, m.h_hi)) / m.c; }
+fn temp(m: Mat, h: f32) -> f32 { return boiled(m, m.tm + (h - clamp(h, m.h_lo, m.h_hi)) / m.c); }
+// Past the boiling point the heat goes into vapour first (ADR 0057): a second plateau, as wide as the latent heat of
+// vaporising, so a liquid holding any of itself as liquid is never hotter than its boiling point, wherever it is.
+fn boiled(m: Mat, t: f32) -> f32 {
+    if (m.lv <= 0.0 || t <= m.boil) { return t; }
+    return m.boil + max(t - m.boil - m.lv / m.c, 0.0);
+}
+// J/kg past the boiling point, on the plateau or beyond: the heat held as vapour.
+fn past_boil(m: Mat, h: f32) -> f32 { return max((m.tm + (h - clamp(h, m.h_lo, m.h_hi)) / m.c - m.boil) * m.c, 0.0); }
 
 // Conductivity at enthalpy h: across the plateau, the share frozen conducts as the solid does, the rest as the liquid
 // (the enthalpy method's mushy zone), so a freezing front is not held back by a cell that is still all liquid.
@@ -66,6 +99,15 @@ fn conductivity(m: Mat, h: f32) -> f32 {
     return m.k;
 }
 
+// A solvent particle's water in salt units: its pixel's, less the share boiled away (ADR 0052 counts that in the air's
+// mass units).
+fn water_left(k: u32, m: Mat) -> f32 {
+    let gone = f32(state[k].w);
+    if (gone <= 0.0) { return f32(m.units); }
+    let whole = max(round(m.cap / m.c / max(unit_kg(), 1e-30)), 1.0);
+    return floor(f32(m.units) * clamp(1.0 - gone / whole, 0.0, 1.0));
+}
+
 @compute @workgroup_size(256)
 fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -73,22 +115,34 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let m = mats[material(k)];
     let t = clamp(temp(m, state[k].h), t_lo(), t_hi());
     let w = round(m.cap / cap_unit());
-    let c = 4u * cell_of(parts[k].x);
+    let c = CS * cell_of(parts[k].x);
+    if (m.solute != 0u) {
+        let water = water_left(k, m);
+        let salt = atomicLoad(&state[k].s);
+        atomicAdd(&cells[c + 4u], i32(water));
+        atomicAdd(&cells[c + 5u], i32(salt));
+        // The carrier that takes dissolved salt here: the freshest, by its concentration in 127 steps to saturation
+        // over its index plus one (2^24 particles at most).
+        let full = clamp(f32(salt) / max(water * m.sat, 1.0), 0.0, 1.0);
+        let key = ((127u - u32(round(full * 127.0))) << 24u) | min(k + 1u, 0xffffffu);
+        atomicMax(&cells[c + 6u], i32(key));
+    }
     atomicAdd(&cells[c], i32(w));
     atomicAdd(&cells[c + 1u], i32(round(m.cap * t / heat_unit())));
     atomicAdd(&cells[c + 2u], i32(round(w * conductivity(m, state[k].h) / k_max())));
     atomicAdd(&cells[c + 3u], i32(round(w * m.eps)));
+    if (m.lv > 0.0) { atomicAdd(&cells[c + 7u], i32(round(m.cap / m.c * past_boil(m, state[k].h) / heat_unit()))); }
 }
 
 // Capacity J/K, temperature from 20 C, conductivity, emissivity of cell c; capacity zero where it holds nothing.
 fn cell(c: u32) -> vec4<f32> {
-    let w = atomicLoad(&cells[4u * c]);
+    let w = atomicLoad(&cells[CS * c]);
     if (w <= 0) { return vec4<f32>(0.0); }
     let fw = f32(w);
     let cap = fw * cap_unit();
-    let t = clamp(f32(atomicLoad(&cells[4u * c + 1u])) * heat_unit() / cap, t_lo(), t_hi());
-    let k = max(f32(atomicLoad(&cells[4u * c + 2u])) / fw * k_max(), 1e-6);
-    let e = clamp(f32(atomicLoad(&cells[4u * c + 3u])) / fw, 0.0, 1.0);
+    let t = clamp(f32(atomicLoad(&cells[CS * c + 1u])) * heat_unit() / cap, t_lo(), t_hi());
+    let k = max(f32(atomicLoad(&cells[CS * c + 2u])) / fw * k_max(), 1e-6);
+    let e = clamp(f32(atomicLoad(&cells[CS * c + 3u])) / fw, 0.0, 1.0);
     return vec4<f32>(cap, t, k, e);
 }
 
@@ -97,13 +151,14 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.nx * P.ny) { return; }
     let a = cell(c);
-    if (a.x <= 0.0) { dtemp[c] = 0.0; dtemp[P.nx * P.ny + c] = 0.0; return; }
+    if (a.x <= 0.0) { dtemp[c] = 0.0; dtemp[P.nx * P.ny + c] = 0.0; dtemp[2u * P.nx * P.ny + c] = 0.0; return; }
     let dt = tick_s();
     let i = c % P.nx;
     let j = c / P.nx;
     var dq = 0.0;
     var lost = 0.0;  // heat units
     var share = 0.0;  // the conductances times the tick over the capacity; at most a quarter a face
+    var open = 0u;  // an air cell beside the cell, plus one; 0 where it has none
     for (var f = 0u; f < 4u; f++) {
         let di = select(select(0, 1, f == 1u), -1, f == 0u);
         let dj = select(select(0, 1, f == 3u), -1, f == 2u);
@@ -120,20 +175,46 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             dq += g * (b.y - a.y) * dt;
             share += g * dt / a.x;
         } else if (solid[n] == 0u) {
-            // Open to the air: convection plus radiation, sigma (T^4 - Ta^4) = sigma (T^2 + Ta^2)(T + Ta)(T - Ta).
+            // Open to the air (ADR 0052): convection with the air cell beyond, whose heat the exchange moves; and
+            // radiation, sigma (T^4 - Te^4) = sigma (T^2 + Te^2)(T + Te)(T - Te), to the surroundings at the ambient,
+            // and from the air beyond where it is hotter, as much as its soot makes it a black body (ADR 0054): over
+            // the cell's side, eps_g = 1 - exp(-kappa L), kappa = 1862 fv T. Clear hot air sends nothing; a sooty
+            // flame a few cells deep, most of a black body. Each part is rounded to whole heat units first, so the air
+            // and the tally get exactly what the cell gives up.
+            // With no air (cell 0) the face sees the ambient, and all it gives up is lost.
+            let on = air_cell() > 0u;
+            let an = select(0u, air_of(u32(ni), u32(nj)), on);
+            open = select(0u, an + 1u, on);
+            let tair = select(air_t(), air_temp(an), on);
             let tk = a.y + KELVIN;
-            let ta = air_t() + KELVIN;
-            let hr = a.w * SIGMA * (tk * tk + ta * ta) * (tk + ta);
-            // Rounded to whole heat units first, so the tally is exactly what the cell gives up.
-            let g = min((air_h() + hr) * P.h * P.s, 0.25 * a.x / dt);
-            let q = round(g * (air_t() - a.y) * dt / heat_unit());
-            dq += q * heat_unit();
-            lost -= q;
-            share += g * dt / a.x;
+            let tak = air_t() + KELVIN;
+            let tgk = max(tair, air_t()) + KELVIN;
+            let soot = select(0.0, f32(max(atomicLoad(&airq[3u * air_n() + an]), 0)), on);
+            let eps_g = 1.0 - exp(-soot_kappa() * soot * tgk * f32(air_cell()) * P.h);
+            let area = P.h * P.s;
+            let gc = min(air_h() * area, 0.25 * min(a.x, air_cap()) / dt);
+            let gr = min(a.w * SIGMA * (tk * tk + tak * tak) * (tk + tak) * area, 0.25 * a.x / dt);
+            let gg = min(eps_g * a.w * SIGMA * (tgk * tgk + tak * tak) * (tgk + tak) * area, 0.25 * min(a.x, air_cap()) / dt);
+            let qc = round(gc * (tair - a.y) * dt / heat_unit());
+            let qr_far = round(gr * (air_t() - a.y) * dt / heat_unit());
+            let qr_air = round(gg * (tgk - tak) * dt / heat_unit());
+            dq += (qc + qr_far + qr_air) * heat_unit();
+            // The tally is what the matter gave the air and the surroundings, so the matter's heat plus it is kept
+            // whatever the air does with its share.
+            lost -= qc + qr_far + qr_air;
+            if (on) { atomicAdd(&airq[inbox(0u, an)], -i32(qc + qr_air)); }
+            share += (gc + gr + gg) * dt / a.x;
         }
     }
+    // Vapour held in the liquid rises (ADR 0057): a share u dt / h of each cell's vapour heat a tick goes to the cell
+    // above, where it condenses into cooler matter or joins what is held there; at the surface it leaves as vapour.
+    // Whole heat units, the same count on both sides, so the pair's transfers cancel exactly.
+    let up = min(bubble_rise() * dt / P.h, 1.0);
+    if (j + 1u < P.ny && cell(c + P.nx).x > 0.0) { dq -= round(f32(atomicLoad(&cells[CS * c + 7u])) * up) * heat_unit(); }
+    if (j > 0u) { dq += round(f32(atomicLoad(&cells[CS * (c - P.nx) + 7u])) * up) * heat_unit(); }
     dtemp[c] = dq / a.x;
     dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
+    dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open);
     atomicAdd(&out[0], i32(lost));
 }
 
@@ -150,6 +231,50 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
     let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
     var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t);
+    // At a surface, the heat held as vapour (ADR 0052, 0057) leaves as vapour, whole mass units of it, into the air
+    // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
+    let open = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);
+    let over = past_boil(m, h);
+    if (open != 0u && over > 0.0 && m.lv > 0.0) {
+        let mass = m.cap / m.c;
+        let whole = round(mass / unit_kg());
+        let left = whole - f32(state[k].w);
+        let units = min(floor(over * mass / (m.lv * unit_kg())), max(left, 0.0));
+        // The latent heat in whole heat units, into the tally, so the matter's heat plus it is kept; and the units
+        // boiled by kind, fuel vapour in out[1], steam in out[2].
+        let lat = round(units * unit_kg() * m.lv / heat_unit());
+        h -= lat * heat_unit() / mass;
+        state[k].w += u32(units);
+        atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));
+        atomicAdd(&out[0], i32(lat));
+        atomicAdd(&out[select(2u, 1u, u32(m.vapour) == 1u)], i32(units));
+        if (f32(state[k].w) >= whole) {
+            // Gone: the heat it still holds leaves with its last vapour into the air beside, whole units of it, into
+            // the tally. Until then the particle kept its full mass in the matter (ADR 0052).
+            let rest = round(mass * h / heat_unit());
+            atomicAdd(&airq[inbox(0u, open - 1u)], i32(rest));
+            atomicAdd(&out[0], i32(rest));
+            h = 0.0;
+            // Its salt stays behind as a grain short of what it holds (ADR 0053), at the ambient: the heat went above.
+            let salt = atomicLoad(&state[k].s);
+            if (m.solute != 0u && salt > 0u) {
+                let g = mats[min(m.solute, arrayLength(&mats) - 1u)];
+                parts[k].m = (parts[k].m & 0xffff0000u) | m.solute;
+                parts[k].d = g.base;
+                state[k].w = g.units - min(salt, g.units);
+                atomicStore(&state[k].s, 0u);
+                state[k].h = 0.0;
+                return;
+            }
+            parts[k].x.y = -1.0;
+        }
+    }
+    // Heat from a grain used up beside it (ADR 0053), in whole units; and a solution's density from its salt.
+    h += f32(atomicExchange(&state[k].q, 0)) * heat_unit() * m.c / m.cap;
+    if (m.solute != 0u) {
+        let salt = f32(atomicLoad(&state[k].s));
+        parts[k].d = m.base + m.rise * salt / max(salt + water_left(k, m), 1.0);
+    }
     // Past the plateau's far end, the other form: the material bits change, the colour seed stays.
     if (m.lo_to != 0u && h < m.h_lo) {
         parts[k].m = (parts[k].m & 0xffff0000u) | m.lo_to;
@@ -164,7 +289,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // The heat tool: each particle within the radius changes temperature by the tool's step times a smooth falloff, held
-// inside the clamp (the tool's range).
+// inside the clamp (the tool's range), in whole heat units tallied in out[3], so the heat kept counts what it gave.
 @compute @workgroup_size(256)
 fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -174,5 +299,75 @@ fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
     let m = mats[material(k)];
     let t = temp(m, state[k].h);
     let w = (1.0 - d * d) * (1.0 - d * d);
-    state[k].h += m.c * (clamp(t + tool[3] * w, t_lo(), t_hi()) - t);
+    let mass = m.cap / m.c;
+    let dq = round(mass * m.c * (clamp(t + tool[3] * w, t_lo(), t_hi()) - t) / heat_unit());
+    state[k].h += dq * heat_unit() / mass;
+    atomicAdd(&out[3], i32(dq));
+}
+
+// Dissolving (ADR 0053), after the hand-back: a solute grain gives up salt to the solvent in its own cell and the four
+// beside, at the shrinking-grain rate, m0 rate f^(1/3) (saturation - concentration) a second over the share of its
+// faces wet, f the share of its salt left. Each cell's carrier takes it up to its own saturation; the counts are whole
+// units, so the salt in grains plus the salt in the liquid is kept exactly. A grain used up leaves the solver, its heat
+// handed to the liquid that took its last salt.
+@compute @workgroup_size(256)
+fn dissolve(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np || parts[k].x.y < 0.0) { return; }
+    let m = mats[material(k)];
+    let given = state[k].w;
+    if (m.solvent == 0u || !(m.rate > 0.0) || given >= m.units) { return; }
+    let c = cell_of(parts[k].x);
+    let i = i32(c % P.nx);
+    let j = i32(c / P.nx);
+    var wet: array<u32, 5>;
+    var n = 0u;
+    var water = 0.0;
+    var salt = 0.0;
+    for (var f = 0u; f < 5u; f++) {
+        let ni = i + select(select(0, 1, f == 2u), -1, f == 1u);
+        let nj = j + select(select(0, 1, f == 4u), -1, f == 3u);
+        if (ni < 0 || nj < 0 || ni >= i32(P.nx) || nj >= i32(P.ny)) { continue; }
+        let b = u32(nj) * P.nx + u32(ni);
+        let wu = atomicLoad(&cells[CS * b + 4u]);
+        if (wu <= 0) { continue; }
+        wet[n] = b;
+        n += 1u;
+        water += f32(wu);
+        salt += f32(max(atomicLoad(&cells[CS * b + 5u]), 0));
+    }
+    if (n == 0u) { return; }
+    let short = m.sat - salt / water;
+    if (!(short > 0.0)) { return; }
+    let left = m.units - given;
+    let f = f32(left) / f32(m.units);
+    let rate = m.rate * f32(m.units) * pow(f, 1.0 / 3.0) * short * tick_s() * min(f32(n), 4.0) / 4.0;
+    let want = min(u32(clamp(floor(rate), 1.0, 16777216.0)), left);
+    var got = 0u;
+    var last = 0u;
+    for (var e = 0u; e < 5u; e++) {
+        if (e >= n || got >= want) { break; }
+        let r = (u32(atomicLoad(&cells[CS * wet[e] + 6u])) & 0xffffffu) - 1u;
+        if (r >= P.np) { continue; }
+        let rm = mats[material(r)];
+        if (rm.solute == 0u || parts[r].x.y < 0.0) { continue; }
+        // Up to its own saturation: what another grain took first this tick is seen, and what is over is given back.
+        let full = u32(floor(water_left(r, rm) * rm.sat));
+        let ask = want - got;
+        let had = atomicAdd(&state[r].s, ask);
+        let g = min(ask, select(0u, full - had, full > had));
+        if (g < ask) { atomicSub(&state[r].s, ask - g); }
+        if (g > 0u) {
+            got += g;
+            last = r + 1u;
+        }
+    }
+    if (got == 0u) { return; }
+    state[k].w = given + got;
+    atomicAdd(&out[4], i32(got));
+    if (given + got >= m.units) {
+        atomicAdd(&state[last - 1u].q, i32(round(m.cap / m.c * state[k].h / heat_unit())));
+        state[k].h = 0.0;
+        parts[k].x.y = -1.0;
+    }
 }

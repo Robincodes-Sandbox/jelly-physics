@@ -11,3 +11,5 @@ node_modules/
 /public/viewer/build.txt
 /public/cases/data/
 /recordings/
+/public/b/
+/public/viewer/notes.html

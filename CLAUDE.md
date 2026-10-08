@@ -55,6 +55,8 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `jp budget [water\|sand\|honey\|mix\|lava\|plank ...] [--kernels]` | the frame budget (ADR 0040): reference pours at the viewer's canvas on the live GPU path, timed by phase, against `data/budget.toml`; non-zero over budget on a quiet machine; appends `tests/history/budget.jsonl`. The answer to "what's the budget" is `docs/BUDGET.md`'s template from a fresh run |
 | `node tools/notes.mjs [list\|show\|transcribe\|replay\|done\|reopen] <id>` | Robin's session recordings (ADR 0049): the viewer's rec saves a replayable log, stills and a typed or spoken note to `recordings/<id>/` (not in git). `list` open first; `transcribe` by local Whisper; `replay` in headless Chromium on Metal, prints recorded against replayed; `done <id> <commit>` marks it fixed. Check `list` at the start of a session |
 | `tools/watch.sh [--report]` | the dev loop: rebuilds the wasm on any change under `crates/` or `data/`; open viewer and report pages reload themselves. `--report` re-runs `jp report` too (~30 s) |
+| `node tools/viewer-check.mjs [url]` | the viewer in headless Chromium on Metal: loads, pours water 2 s, prints build, path, status; non-zero on a page error or a stalled clock |
+| `tools/branch-viewers.sh [--build] [branch ...]` | a viewer per branch as committed (`--build`: built from its code in a /tmp worktree), notes from `docs/branches.md` at the bottom, at https://pixel-game-4.projects.localhost/b/ (`/b/<branch>/`); `/` stays the working copy's build |
 
 ## Docs index
 
@@ -88,6 +90,9 @@ The binding principles are the brief's part 3.5. In short:
 - **The frame budget** (Robin, 2026-10-07, ADR 0040): 10 ms of GPU a frame on this machine, allocated by phase in
   `data/budget.toml`. A feature takes its time from the reserve or from a line made cheaper first, in the same commit;
   `jp budget` stays green.
+- **Fire, smoke and steam: visual appeal over accuracy** (Robin, 2026-10-08). Physics bands stay where they hold, but
+  the look decides; look targets are cases of kind `look` (`data/cases/17-look-air.toml`, measured as the viewer
+  draws the air).
 - **One mechanism, one contract.** A special case for an older behaviour is a design smell: stop and write an ADR.
 - **Conservation.** Mass exact in integer units, energy accounted, a band per mechanism and conversion.
 - **Sleeping is exact,** with a parity test. **Determinism:** the CPU reference has no clock, platform maths or
@@ -101,7 +106,10 @@ The binding principles are the brief's part 3.5. In short:
 - Verify behaviour from recorded series and hashes. Screenshots only judge the look.
 - A choice that affects the look gives Robin a filmstrip before anything is built on it.
 - The verdict shown to Robin is the worst of everything judged; a known failure is shown as WRONG with its numbers.
-- Rebuild `public/` after any simulation change Robin may look at, and say which commit is live.
+- **Every batch of work ends with the viewer updated** (Robin, 2026-10-08): `tools/build-web.sh`,
+  `node tools/viewer-check.mjs` green, the build committed with the work, the branch's section of
+  `docs/branches.md` (state, what to try) brought up to date, `tools/branch-viewers.sh`, and the URL and commit in
+  the report. This includes work whose look waits on Robin: he judges it in the viewer.
 - Done means it builds, verify is green, you have used it, and blockers are listed. Never claim done while anything is
   broken.
 - **Watch for what could take the machine down** (Robin, 2026-10-07: a body launched at 84 m/s froze the Mac and

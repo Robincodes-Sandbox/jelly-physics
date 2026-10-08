@@ -2,6 +2,7 @@
 //! `data/cases/*.toml`. Every case is recorded the same way: the default series, its own, a film in two views and its
 //! verdicts. Parameters are overridden by key, so a case can switch a mechanism off or sweep a value without code.
 
+pub mod air_look;
 pub mod measure;
 pub mod out;
 pub mod run;
@@ -94,6 +95,8 @@ pub struct Action {
     /// A body's launch: [vx, vy] in m/s and spin in rad/s.
     pub v: Option<[f32; 2]>,
     pub spin: Option<f32>,
+    /// The heat tool [x, y, width] in pixels, held for `for_s` (ADR 0048): the GPU's, not a command. GPU cases only.
+    pub warm: Option<[f32; 3]>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -165,6 +168,16 @@ impl Case {
         Ok((Table::parse(&materials).map_err(|e| format!("{}: {e}", self.id))?, s))
     }
 
+    /// The heat tool's holds: the first tick and the tick past the last, its centre x, y and radius, m.
+    pub fn warms(&self, tick_hz: u32) -> Vec<(u64, u64, [f32; 3])> {
+        let (hz, s, w) = (f64::from(tick_hz), self.pixel_m, WALL as f32);
+        let tick = |t: f64| (t * hz).round() as u64;
+        self.actions
+            .iter()
+            .filter_map(|a| a.warm.map(|[x, y, d]| (tick(a.at), tick(a.at + a.for_s.unwrap_or(1.0)), [(x + w) * s, (y + w) * s, 0.5 * d * s])))
+            .collect()
+    }
+
     /// The commands: walls first, then the actions, stamped with their ticks.
     pub fn commands(&self, table: &Table, tick_hz: u32) -> Result<Vec<Stamped>, String> {
         let [w, h] = self.world;
@@ -199,6 +212,8 @@ impl Case {
                 Command::Push { x_m: (x + WALL as f32) * s, y_m: (y + WALL as f32) * s, fx_n, fy_n, duration_ticks }
             } else if a.erase {
                 Command::Erase { rect: rect()? }
+            } else if a.warm.is_some() {
+                continue;
             } else {
                 return Err(format!("{}: an action does nothing", self.id));
             };

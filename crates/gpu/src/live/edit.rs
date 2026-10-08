@@ -5,6 +5,9 @@ use super::look::{terrain_at, terrain_word};
 use super::Live;
 use crate::Part;
 
+/// Eraser rectangles a tick carries (pour.wgsl `ERASE_RECTS`): a 128 px round brush is 128 rows a stamp.
+pub(crate) const ERASE_RECTS: usize = 1024;
+
 impl Live {
     /// The world pixels `w` by `h` from (x0, y0), y up, made fixed ground in the colour given, or cleared where
     /// `None`. The solver's terrain and the picture's both change; matter caught inside leaves with the next tick.
@@ -44,14 +47,33 @@ impl Live {
         self.matter.heat.warm(wx, wy, r, sign);
     }
 
-    /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick.
+    /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick. A tick keeps ERASE_RECTS of them, so a
+    /// round brush stays round; past that each further one widens the last.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         let s = self.matter.p.s;
         let r = [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
-        self.erase = Some(match self.erase {
-            Some(e) => [e[0].min(r[0]), e[1].min(r[1]), e[2].max(r[2]), e[3].max(r[3])],
-            None => r,
-        });
+        if r[2] <= r[0] || r[3] <= r[1] {
+            return;
+        }
+        let full = self.erase.len() >= ERASE_RECTS;
+        match self.erase.last_mut() {
+            Some(e) if full => *e = [e[0].min(r[0]), e[1].min(r[1]), e[2].max(r[2]), e[3].max(r[3])],
+            _ => self.erase.push(r),
+        }
+    }
+
+    /// The eraser's words for pour.wgsl: the rectangles' bounds, their count, then the rectangles.
+    pub(super) fn eraser(rects: &[[f32; 4]]) -> Vec<[f32; 4]> {
+        let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        for r in rects {
+            b = [b[0].min(r[0]), b[1].min(r[1]), b[2].max(r[2]), b[3].max(r[3])];
+        }
+        if rects.is_empty() {
+            b = [0.0; 4];
+        }
+        let mut w = vec![b, [rects.len() as f32, 0.0, 0.0, 0.0]];
+        w.extend_from_slice(rects);
+        w
     }
 
     /// A particle at rest at the centre of each world pixel in x0..x1, y0..y1 that is not ground, as the CPU's

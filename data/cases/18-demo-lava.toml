@@ -1,0 +1,171 @@
+# Demos (ADR 0056): a scene Robin would set up in the viewer, scaled into the box, with every expectation that can be
+# put in numbers. Lava dropped in a pool: Robin, 2026-10-08, "a pool of 1000 gallons of water then drop 25 kg of
+# lava in it".
+#
+# 1000 US gallons is 3785 kg of water; 25 kg of basalt at 1150 C is 1:151 by mass. The box is a pixel (1.5 cm) deep,
+# so the pool here keeps the ratio, not the size: lava 6 x 6 px (0.328 kg) over water 200 x 74 px (49.95 kg).
+# Lava: rho 2700, c 1200, k 1.5 (data/materials.toml), so kappa = 4.63e-7 m2/s and the energy above 20 C is
+# 0.328 x 1200 x 1130 = 4.448e5 J. The materials carry no latent heat of crystallisation (about 400 kJ/kg for basalt):
+# real lava holds about 30 % more heat than this and cools that much longer.
+
+[[case]]
+id = "demo/lava-pool"
+category = "demo"
+title = "25 kg of lava dropped in 1000 gallons of water, the first two minutes"
+about = "A 6 px lava block falls 0.15 m into a pool 74 px (1.1 m) deep, at the ratio of 25 kg to 1000 US gallons. It sinks; its skin quenches; heat leaves it as fast as conduction through the lava allows once film boiling has given way; the water around it never passes its boiling point, and almost no steam reaches the surface from a pool 80 K below boiling."
+gpu_only = true
+world = [200, 100]
+seconds = 120
+sample_hz = 2
+[[case.do]]
+fill = "water"
+rect = [0, 0, 200, 74]
+[[case.do]]
+fill = "lava"
+rect = [97, 84, 103, 90]
+[[case.series]]
+name = "lava_heat"
+measure = "heat_j"
+material = "lava"
+[[case.series]]
+name = "lava_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "lava_min"
+measure = "temp_min_c"
+material = "lava"
+[[case.series]]
+name = "lava_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "lava_y"
+measure = "com_y_px"
+material = "lava"
+[[case.series]]
+name = "lava_n"
+measure = "count"
+material = "lava"
+[[case.series]]
+name = "water_max"
+measure = "temp_max_c"
+material = "water"
+[[case.series]]
+name = "water_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "the heat in the matter plus the tallies to the air stays the start to 0.1 %"
+[[case.expect]]
+series = "lava_y"
+reduce = "last"
+range = [0, 6]
+kind = "law"
+basis = "lava at 2700 kg/m3 sinks through water at 1000 and rests on the floor (its centre 3 px up, plus a slump)"
+[[case.expect]]
+series = "lava_min"
+reduce = "settle"
+below = 800.0
+range = [0.28, 8.9]
+kind = "law"
+basis = "the quenched skin: a semi-infinite body at 1150 C under film boiling, h 300 to 1700 W/m2 K to water at 100 C (the high end measured for lava under moving water), reaches 800 C at its surface in 8.9 s to 0.28 s. Real basalt in water grows a glassy rind at once. The coldest particle is a 1.5 cm cell's mean, not the skin (as heat/lava-crust): WRONG until the cells carry one"
+[[case.expect]]
+series = "lava_heat"
+reduce = "last"
+from = 59.5
+to = 60.0
+range = [3.354e5, 3.896e5]
+kind = "law"
+basis = "heat lost in 60 s, a semi-infinite slab per face (the conduction length, 5 mm, is far inside the 9 cm block), faces 4 x 0.09 x 0.015 m: between film boiling at h 300 (12.4 % of 4.448e5 J) and the surface held at 100 C, conduction-limited (24.6 %)"
+[[case.expect]]
+series = "lava_heat"
+reduce = "last"
+from = 119.5
+to = 120.0
+range = [2.903e5, 3.523e5]
+kind = "law"
+basis = "the same at 120 s: 20.8 % (h 300) to 34.7 % (conduction-limited) of 4.448e5 J lost"
+[[case.expect]]
+series = "water_max"
+reduce = "max"
+range = [0, 103.0]
+kind = "law"
+basis = "liquid water at 1 atm plus 1.1 m of head boils at 102.6 C (steam tables); none of it stays liquid hotter. Water touching the lava boils there in reality (film boiling), and its vapour condenses in the 20 C water around it"
+[[case.expect]]
+series = "steam"
+reduce = "max"
+range = [0, 2.0e-4]
+kind = "law"
+basis = "steam reaching the air: the pool is 80 K subcooled and 1.1 m deep, so vapour from the lava condenses within centimetres. Only the second the lava spends at the surface can send any up: 3e5 W/m2 (film boiling at 1000 K) through its 1.35e-3 m2 bottom face for 1 s is 0.18 g"
+
+[[case]]
+id = "demo/lava-pool-cools"
+category = "demo"
+title = "the same lava, until its mean is below 100 C, with every heat capacity cut tenfold"
+about = "As demo/lava-pool, with the specific heats of lava, water and the rock walls cut tenfold together, so every conduction time is a tenth and the final temperatures are unchanged: 450 s here is 75 min. The lava's mean falls below 100 C when the square's slowest mode says; the water ends 2.1 K warmer (2.8 K with lava's latent heat, which the material lacks)."
+gpu_only = true
+world = [200, 100]
+seconds = 300
+sample_hz = 1
+set = { "lava.specific_heat_j_kg_k" = 120.0, "water.specific_heat_j_kg_k" = 418.6, "rock.specific_heat_j_kg_k" = 79.0 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 200, 74]
+[[case.do]]
+fill = "lava"
+rect = [97, 84, 103, 90]
+[[case.series]]
+name = "lava_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "lava_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "water_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "water_max"
+measure = "temp_max_c"
+material = "water"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "the heat in the matter plus the tallies to the air stays the start to 0.1 %"
+[[case.expect]]
+series = "lava_mean"
+reduce = "settle"
+below = 100.0
+range = [158.0, 237.0]
+kind = "law"
+basis = "a 9 cm square at 1150 C with its faces held at the water's temperature: mean excess 0.657 exp(-t/tau), tau = a^2 / (2 pi^2 kappa) = 886 s at real c; below 100 C (excess 0.071) at 1975 s, 197.5 s here; within 20 %. The real 25 kg sphere (R 0.13 m): 2.2 h, 2.9 h with the latent heat"
+[[case.expect]]
+series = "water_mean"
+reduce = "last"
+range = [21.7, 22.2]
+kind = "law"
+basis = "the lava's 4.448e5 J (4.448e4 J at the cut c) into 49.95 kg of water: 2.13 K; the walls and the air take some, so down to 1.7 K. The same ratio as 25 kg into 1000 gallons"
+[[case.expect]]
+series = "water_max"
+reduce = "max"
+range = [0, 103.0]
+kind = "law"
+basis = "as demo/lava-pool: no liquid water past its boiling point at the pool's depth"

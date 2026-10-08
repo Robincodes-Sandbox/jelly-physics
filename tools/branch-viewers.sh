@@ -1,0 +1,57 @@
+#!/bin/bash
+# A viewer for each branch at public/b/<branch>/ (ignored), listed at public/b/index.html; the working copy's own
+# build stays at public/viewer/. By default a branch's viewer is its committed public/index.html and public/viewer/
+# (the wasm builds are committed). With --build, the branch is checked out detached in /tmp/pg4-view-<branch>, its
+# target/ linked to target/branches/<branch>/ here so rebuilds are incremental, and built there with its own
+# tools/build-web.sh --single (no threaded CPU build): for parked branches that never committed a build. A branch
+# that fails to build gets its committed viewer.
+# Each viewer gets docs/branches.md's notes for its branch, from the working copy, at the bottom of the page.
+# usage: tools/branch-viewers.sh [--build] [branch ...]   (no branch: every local branch)
+cd "$(dirname "$0")/.." || exit 1
+here=$PWD
+set -o pipefail
+build=0
+[ "$1" = "--build" ] && { build=1; shift; }
+branches=("$@")
+if [ ${#branches[@]} -eq 0 ]; then
+  while read -r r; do branches+=("$r"); done < <(git for-each-ref --format='%(refname:short)' refs/heads)
+fi
+mkdir -p public/b
+for b in "${branches[@]}"; do
+  slug=${b//\//-}
+  dir="public/b/$slug"
+  if ! git cat-file -e "$b:public/viewer/viewer.js" 2>/dev/null; then echo "$b: no viewer on the branch, skipped"; continue; fi
+  if [ $build = 1 ]; then
+    wt="/tmp/pg4-view-$slug"
+    if [ -d "$wt" ]; then git -C "$wt" checkout -q --detach "$b" || exit 1
+    else git worktree add -q --detach "$wt" "$b" || exit 1; fi
+    mkdir -p "target/branches/$slug"
+    [ -e "$wt/target" ] || ln -s "$here/target/branches/$slug" "$wt/target"
+  fi
+  if [ $build = 1 ] && (cd "$wt" && tools/build-web.sh --single); then
+    rm -rf "$dir" && mkdir -p "$dir"
+    cp "$wt/public/index.html" "$dir/" && cp -R "$wt/public/viewer" "$dir/"
+    stamp="$(git rev-parse --short "$b") built"
+  else
+    [ $build = 1 ] && echo "$b: build failed, the committed viewer instead"
+    rm -rf "$dir" && mkdir -p "$dir"
+    git archive "$b" public/index.html public/viewer | tar -x -C "$dir" --strip-components 1 || exit 1
+    stamp="$(git rev-parse --short "$b") committed"
+  fi
+  ln -s ../../notes "$dir/notes"
+  echo "$stamp $(date +%s)" > "$dir/viewer/build.txt"
+  python3 tools/branch-notes.py "$b" "$dir" || exit 1
+  echo "$b: $stamp, $(git log -1 --format=%s "$b" | cut -c1-80)"
+done
+{
+  echo '<!doctype html><meta charset="utf-8"><title>jelly physics v4: branches</title>'
+  echo '<style>body{font:12px/1.6 ui-monospace,Menlo,monospace;background:#121316;color:#c9cbd0;margin:20px}a{color:#9fb6c8}td{padding:2px 14px 2px 0;vertical-align:top}.dim{color:#6c6f77}</style>'
+  echo "<p><a href=\"/\">working copy</a> <span class=\"dim\">$(git branch --show-current), the build in public/viewer/</span></p><table>"
+  for d in public/b/*/; do
+    slug=$(basename "$d")
+    ref=$(git for-each-ref --format='%(refname:short)' refs/heads | while read -r r; do [ "${r//\//-}" = "$slug" ] && echo "$r"; done)
+    [ -z "$ref" ] && { rm -rf "$d"; continue; }
+    echo "<tr><td><a href=\"$slug/\">$ref</a></td><td class=\"dim\">$(cut -d' ' -f2 "$d/viewer/build.txt") $(git log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M' "$ref")</td><td>$(python3 tools/branch-notes.py "$ref" --line)</td></tr>"
+  done
+  echo '</table>'
+} > public/b/index.html
