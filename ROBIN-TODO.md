@@ -68,8 +68,3 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
     holes rather than a sheet. Live: https://pixel-game-4.projects.localhost/, pour water, H, pick cool, drag across
     the surface. Options: leave it; fill the gaps between touching ice grains in the view (a look change only); or
     draw ice grains that touch water with the water behind them. Which?
-
-14. **Fire, smoke and steam: does the look work?** https://pixel-game-4.projects.localhost/fire/ (ADR 0052, branch
-    `reactions`, not live yet). An oil pool lit by the heat tool burns on its own: flame is hot soot glowing by its
-    temperature, smoke is the same soot cooled to grey. Steam is clear while hot and shows as white fog below 100 C.
-    Say yes and it goes into the viewer. Or say what to change: flame colour, smoke darkness, fog density.

@@ -10,8 +10,9 @@
 - **Cases** (`data/cases/16-salt.toml`, `jp cases salt/ --gpu`): `salt/layer-under-water` (rate 2.653e-3 kg in the
   first second against 2.656e-3, units exact, brine stays at the floor) and `salt/grain-used-up` (gone at 55.9 s,
   band 45.1 to 57.3) PASS. heat/, air/, phase/ unchanged.
-- Gaps in ADR 0053: no freezing or boiling shift, the `brine` row is still separate, no brine tint, not in the
-  viewer (the web build waits on ROBIN-TODO 14 like the fire).
+- Gaps in ADR 0053: no freezing or boiling shift, the `brine` row is still separate, no brine tint.
+- **Live: 82a377d**, fire and salt in the viewer (Robin passed the fire look). Each branch's committed viewer is at
+  `/b/<branch>/` (`tools/branch-viewers.sh`); every batch now ends with the viewer rebuilt (CLAUDE.md).
 - **Next:** oobleck (stage C: shear thickening, `flow_index`, `consistency_pa_sn`). Then a boil-dry salt case, plume
   rise, the air's own energy closure, wood burning.
 
