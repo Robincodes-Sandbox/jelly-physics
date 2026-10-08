@@ -1,6 +1,25 @@
 # State
 
-## Latest (2026-10-08, night): salt (ADR 0053), on branch `reactions`
+## Latest (2026-10-08, afternoon): fire look harness, pointer badge, combustion design (ADR 0055)
+
+- **Look harness** (b5b5cd4): cases see the air as the viewer draws it (`crates/harness/src/case/air_look.rs`);
+  `data/cases/17-look-air.toml` holds Robin's appeal targets, kind `look`. `look/steam` PASS; `look/fire-pool` WRONG
+  (flame 0.96 m tall, no flicker), `look/fire-spread` WRONG (never wider than 0.24 m, out at 15 s).
+- **Pointer badge and heat ramp** (13d0d3b, viewer JS only): a badge at the pointer shows tool and material; the heat
+  tool ramps from 15 % to full over 4 s held, its badge spinning orange clockwise (warm) or blue anticlockwise (cool),
+  faster with the power. Probed headless: power 0.15, 0.20, 0.36, 0.63, 1.0 at 0 to 4 s, one warm call a frame.
+- **Uncommitted in `crates/gpu/src/shaders/heat.wgsl`:** column radiation (an open face takes radiation from up to 8
+  air cells). Rejected: it doubled the burning rate past the Babrauskas band. The revert was refused by the
+  permission classifier and waits on Robin: `git checkout crates/gpu/src/shaders/heat.wgsl`. Don't build the wasm
+  or commit a viewer until it's gone.
+- **Robin, 2026-10-08:** the fire should be low and flickering, flash across oil, answer to water, sand and oxygen,
+  as general principles. Design in **ADR 0055**: evaporation below boiling from vapour pressure (flash point
+  emerges), lean and oxygen limits with steam dilution, premixed spread, turbulent mixing, puffing. Order of work and
+  look targets in the ADR.
+- **Next:** ADR 0055 in its order (mixing and mixing-limited burn first), then the new look cases (flash, water, sand,
+  starve). Then the earlier list below.
+
+## Earlier (2026-10-08, night): salt (ADR 0053), on branch `reactions`
 
 - **Salt** (`data/materials.toml` row 16, `heat.wgsl`'s `dissolve`, `crates/gpu/src/salt.rs`): a granular solute
   that dissolves into water at the shrinking-grain rate (a pixel lasts 45 s in fresh water) up to 0.36 kg/kg,
