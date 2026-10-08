@@ -15,6 +15,9 @@
   - Done 2026-10-08 night: the 3D look (ADR 0050 "Looking 3D"), as a heightfield a flat and a column march
     (`surface.wgsl`, `relief.wgsl`), on by default, V toggles. 82 fps against 86 as cards, view 1.5 ms against 0.5,
     parity 0 pixels in both looks. Waiting on Robin's eye. Next for it: spray in depth, smoke in depth, AO.
+    Quiet GPU, viewer: 81 fps in depth, 86 to 88 as cards, 120 without flats. Steep faces take the flat's section.
+  - Next: stage C, crossing in depth (ADR 0050 "Decision"): liquid and grains between flats column by column, the
+    back flats' 2x scale meaning a back particle is four front ones, mass exact by integer accumulators.
   - Crossing between flats; sleeping.
   - Viscosity and heat lengths scaled in the back flats.
 
