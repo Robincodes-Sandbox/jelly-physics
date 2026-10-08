@@ -16,6 +16,10 @@
   as general principles. Design in **ADR 0055**: evaporation below boiling from vapour pressure (flash point
   emerges), lean and oxygen limits with steam dilution, premixed spread, turbulent mixing, puffing. Order of work and
   look targets in the ADR.
+- **Demos (ADR 0056, `data/cases/18-demo-lava.toml`):** Robin's 25 kg of lava in 1000 gallons, scaled by ratio into
+  the box, every expectation a law with its working. Both cases WRONG: the lava loses 3.4 % of its heat by 60 s
+  against 12 to 25 %, never crusts, and liquid water beside it reaches 193 C (cut c). Causes: no sub-cell skin
+  and no submerged boiling; the design is in the ADR. Both fixes go in `heat.wgsl`, blocked on the revert above.
 - **Next:** ADR 0055 in its order (mixing and mixing-limited burn first), then the new look cases (flash, water, sand,
   starve). Then the earlier list below.
 
