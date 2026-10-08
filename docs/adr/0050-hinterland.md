@@ -116,6 +116,12 @@ wrong state, and replays and cases would depend on the camera.
   N times the step. Mass stays exact and every safety bound holds; each back flat carries its own written bands
   (volume to 1 %, a dam-break front to 15 %), so "less accurate" is a number.
 
+**Measured, 2026-10-08** (`flatsbench`, the dam break and a sand pour at the viewer's canvas, the machine's GPU 38 %
+busy elsewhere, so read the ratios): one flat 7.45 ms a tick, 876 dispatches a substep; three flats, the back two
+empty, 8.45 ms, 977; three flats, the same load in each, 9.48 ms. Far under the 12.9 ms estimated: the whole-grid
+phases cost little on empty air (friction 2.70 to 3.41 ms, grid 0.14 to 0.24). Three equal flats fit the budget as they
+are, so the coarse back band waits until the theatre's scenery needs the room.
+
 The proof of concept, in order: three equal flats as the plan has them, benched one against three; then the coarse
 back band, benched against that; a filmstrip of an island in both for Robin.
 

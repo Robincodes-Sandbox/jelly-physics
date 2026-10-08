@@ -38,6 +38,9 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         grains,
         background: jp_render::BACKGROUND,
         terrain,
+        flats: 1,
+        flat_h: view.h,
+        flat_stride: 0,
     }
 }
 
