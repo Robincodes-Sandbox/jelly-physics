@@ -1,6 +1,25 @@
 # State
 
-## Latest (2026-10-08): ice and phase change (ADR 0048 stage A), settings and hotkeys, session recordings (ADR 0049)
+## Latest (2026-10-08, later): stiff liquids measured, pixel density, Hinterland proposed
+
+- **Live is the sweeps** plus the pixel density toggle (1.5 or 0.75 cm in the same box). The multigrid viscosity
+  (stage B) is parked on branch `viscosity-mg`; it went live by mistake once and Robin saw tar settle wrongly.
+- **Law cases** in `data/cases/12-thick.toml`, known WRONG with their numbers:
+  - `thick/tar-column` (law 75.4 px at 4 s): sweeps 14, multigrid 64. The split projection-then-viscosity gives no
+    extensional resistance; the fix is a symmetric-stress viscous operator (Batty and Bridson 2008), then perhaps
+    the coupled Stokes solve (Larionov, Batty and Bridson 2017). Unchanged by the weight below.
+  - `thick/tar-u-tube`: sweeps 22.5 WRONG, multigrid 24.4 PASS (law 26.0). Channel flow is right converged.
+  - `thick/sand-on-tar` (Robin's voice note: sand doesn't press tar down): ADR 0047's projection weight holds the
+    load up; live the slab stalls at 9.3 px at 1000 Pa s (law 1.2 to 2.5). Multigrid with the weight removed (a
+    two-line experiment, not committed: `stiff` returns early, `viscosity_mg.wgsl` stops taking 4 k mu off) passes
+    there and every other thick case holds, `tar-on-puddle` included; but at 1e5 it sinks to 1.5 px against 6 to
+    9.5, a rate the viscosity does not set. Find that before shipping the multigrid.
+- **Hinterland** (ADR 0050, proposed): Robin's layers of depth behind the front, shallow water and a slope-limited
+  heap on a coarse (x, z) grid, mass exact across; stage A is a look-only filmstrip. Branch `hinterland` when called.
+- **Next:** the 1e5 sinking rate; the weight out on `viscosity-mg`; the symmetric-stress operator; then C oobleck,
+  D salt, E fire.
+
+## Earlier (2026-10-08): ice and phase change (ADR 0048 stage A), settings and hotkeys, session recordings (ADR 0049)
 
 - **Ice.** Water freezes to ice below 0 C and ice melts back: one enthalpy curve for the pair
   (`crates/materials/src/phase.rs`), energy kept through the change of form, the mushy-zone conductivity on the
