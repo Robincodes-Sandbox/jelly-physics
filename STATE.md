@@ -13,7 +13,9 @@
     load up; live the slab stalls at 9.3 px at 1000 Pa s (law 1.2 to 2.5). Multigrid with the weight removed (a
     two-line experiment, not committed: `stiff` returns early, `viscosity_mg.wgsl` stops taking 4 k mu off) passes
     there and every other thick case holds, `tar-on-puddle` included; but at 1e5 it sinks to 1.5 px against 6 to
-    9.5, a rate the viscosity does not set. Find that before shipping the multigrid.
+    9.5, a rate the viscosity does not set: a plunge of 2.4 px in the first second (the law: 0.12 px/s), then a creep
+    of 0.18 px/s where the law gives 0.04; the same in the slab's middle columns. Suspect sand overlapping tar in
+    shared cells (overfill), not flow. Find that before shipping the multigrid.
 - **Hinterland** (ADR 0050, proposed): Robin's layers of depth behind the front, shallow water and a slope-limited
   heap on a coarse (x, z) grid, mass exact across; stage A is a look-only filmstrip. Branch `hinterland` when called.
 - **Next:** the 1e5 sinking rate; the weight out on `viscosity-mg`; the symmetric-stress operator; then C oobleck,
