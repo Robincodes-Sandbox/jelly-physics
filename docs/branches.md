@@ -75,15 +75,15 @@ Parked: a multigrid solver for thick liquids (ADR 0048 stage B). Converges, but 
 
 ## hinterland
 
-Parked: layers of stage behind the main one (ADR 0050), in their very early stages.
+Layers of stage behind the main one (ADR 0050): a first proof of concept, merged up to reactions.
 
 ### State
-- The last commit (flats WIP) doesn't build: the harness misses the new `Look` fields. So the viewer here is the
-  one committed before it, the same as reactions at the hose. The stacked layers exist only in the `flatsbench`
-  example so far, with no control for them in the page.
+- Three flats in one GPU grid, drawn one behind another, smaller, raised and fogged. Benched: 8.45 ms a tick with
+  the back two empty, 9.48 loaded, against 7.45 for one flat. No crossing between flats, no sleeping, no 3D look yet.
 
 ### Try
-- Nothing to see in the viewer yet. ADR 0050 is the thing to read: the proposal and the questions at its end.
+- https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, in three slices. Pour
+  with the drop tool; [ steps the tools one flat back, ] one forward (the tab title names the flat).
 
 ## gpu-solver
 

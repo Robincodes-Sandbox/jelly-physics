@@ -56,6 +56,32 @@ impl GpuView {
         Ok(GpuView::of(live, sim, 0, None))
     }
 
+    /// The sandbox stacked `flats` times with an island in each (ADR 0050), drawn one flat behind another.
+    pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        let (mut sim, sc) = new_sim(SceneId::Sandbox, pixel_size_m).map_err(|e| JsError::new(&e))?;
+        let d = jp_harness::scenes::sandbox_density(pixel_size_m);
+        let (start, view) = jp_harness::flats::island(flats, d, &sim.table, &sc);
+        sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
+        let (w, h) = (canvas.width(), canvas.height());
+        let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
+        let mut look = jp_harness::look::gpu_look(&sim, view);
+        look.flats = flats.clamp(1, jp_harness::flats::MAX);
+        look.flat_h = sc.view.h;
+        look.flat_stride = jp_harness::flats::STRIDE * d;
+        live.show(&look);
+        Ok(GpuView::of(live, sim, 0, None))
+    }
+
+    /// The flat the pointer's tools act on, 0 the front.
+    pub fn set_flat(&mut self, flat: u32) {
+        self.live.set_flat(flat);
+    }
+
+    /// Flats in the view.
+    pub fn flats(&self) -> u32 {
+        self.live.flats().0
+    }
+
     /// Start `i` of `jp_harness::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
     /// canvas the solver draws by the CPU renderer's rules on the GPU; without one it draws nothing and `picture`
     /// gives the particles drawn by the CPU's renderer itself, a frame or two late, with the tick they show.

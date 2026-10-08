@@ -48,7 +48,12 @@ export async function open(canvas, scene, size, density = 1) {
   const m = await glue();
   let view;
   try {
-    view = await m.GpuView.create(canvas, scene, size, EXTRA * density * density);
+    // ?flats=3: the sandbox stacked into flats with an island in each (ADR 0050); [ and ] step the tools' flat.
+    const flats = Number(new URLSearchParams(location.search).get('flats')) || 1;
+    view = flats > 1
+      ? await m.GpuView.create_flats(canvas, flats, size, EXTRA * density * density * flats)
+      : await m.GpuView.create(canvas, scene, size, EXTRA * density * density);
+    if (flats > 1) stepFlats(view);
   } catch (e) {
     throw new Error(e?.message ?? String(e));
   }
@@ -64,4 +69,15 @@ export async function start(canvas, i) {
   } catch (e) {
     throw new Error(e?.message ?? String(e));
   }
+}
+
+// [ steps the tools one flat back, ] one forward; the hint names the flat.
+function stepFlats(view) {
+  let flat = 0;
+  addEventListener('keydown', (e) => {
+    if (e.key !== '[' && e.key !== ']') return;
+    flat = Math.max(0, Math.min(view.flats() - 1, flat + (e.key === '[' ? 1 : -1)));
+    view.set_flat(flat);
+    document.title = `flat ${flat}`;
+  });
 }

@@ -5,6 +5,7 @@ pub mod bands;
 #[cfg(feature = "gpu-view")]
 pub mod bodies;
 pub mod case;
+pub mod flats;
 #[cfg(feature = "gpu-view")]
 pub mod look;
 pub mod measures;

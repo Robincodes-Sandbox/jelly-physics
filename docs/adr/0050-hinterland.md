@@ -125,6 +125,22 @@ are, so the coarse back band waits until the theatre's scenery needs the room.
 The proof of concept, in order: three equal flats as the plan has them, benched one against three; then the coarse
 back band, benched against that; a filmstrip of an island in both for Robin.
 
+## Looking 3D (Robin, 2026-10-08: a demo video should leave people wondering how it's a 3D simulation)
+
+Not built; the plan for the look once the flats run:
+
+- **The flats are samples of one volume, not cards.** Per flat and material, a signed distance field from its
+  occupancy (jump flooding, about log2 of the size in passes). Between two flats the field is the linear mix of
+  theirs, which morphs one outline into the next: a continuous 3D surface through the flats.
+- **Raymarched with a perspective camera.** Each screen pixel marches front to back through the volume (a fixed
+  step ceiling), shades from the field's 3D gradient (light, soft shadow, ambient occlusion), and water gets
+  specular and refraction from the same normals.
+- **Motion parallax sells it.** A camera that drifts and orbits a few degrees, never far enough to see a flat edge
+  on. The tank framed as a glass diorama or faded to fog front and back, so the finite depth reads as a box.
+- **Spray and grains in flight** drawn at a z jittered from their seed between their flat and the next, so a splash
+  is a cloud, not a sheet. Crossing between flats (stage C) supplies the real motion in depth that keeps the layers
+  from moving in lockstep.
+
 ## Stages
 
 A. **Three flats, fast.** The stacked grid, the tools choosing a flat, parallax drawing, no exchange, no sleep.
