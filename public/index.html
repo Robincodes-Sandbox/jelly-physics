@@ -35,6 +35,13 @@ canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
 #tools .modes button[data-key]::after{top:-7px;right:2px;background:#121316;padding:0 2px}
 #palette i{display:inline-block;width:8px;height:8px;margin-right:6px}
 .hint{color:#6c6f77}
+#tools .nozzle{display:flex;gap:8px;align-items:flex-start}
+#gauge{display:flex;gap:5px;height:72px;font-size:10px;line-height:12px;color:#8b8e96}
+#gauge[hidden]{display:none}
+#gauge .bar{position:relative;width:6px;border:1px solid #33363c;background:#0f1012}
+#gauge .bar i{position:absolute;left:0;right:0;bottom:0;background:#ffd678}
+#gauge .ends{display:flex;flex-direction:column;justify-content:space-between}
+#g-now{color:#c9cbd0;white-space:pre}
 #rec.live{color:#e8553a;border-color:#e8553a}
 #note{position:fixed;right:16px;bottom:16px;width:360px;background:#16181b;border:1px solid #33363c;box-shadow:3px 3px 0 #000;padding:10px;display:flex;flex-direction:column;gap:8px;z-index:20}
 #note[hidden]{display:none}
@@ -85,9 +92,15 @@ body.phone .pane canvas.over{left:0;top:0}
 </header>
 <div id="stage">
 <aside id="tools">
-  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button><button id="m-heat" title="H: warm or cool what the brush covers (webgpu)">heat</button></div>
+  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects; on webgpu a hose, arrows aim and press it">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button><button id="m-heat" title="H: warm or cool what the brush covers (webgpu)">heat</button></div>
   <div id="palette"></div>
-  <label title="or the wheel over the view">size <select id="brush"></select></label>
+  <div class="nozzle">
+    <label title="or the wheel over the view">size<br><select id="brush"></select></label>
+    <div id="gauge" title="the hose's pressure, up and down; the top is the fastest jet the solver carries through this nozzle" hidden>
+      <div class="bar"><i id="g-fill"></i></div>
+      <div class="ends"><span id="g-max"></span><span id="g-now"></span><span id="g-min"></span></div>
+    </div>
+  </div>
   <div class="modes" id="shapes"><button id="s-circle">circle</button><button id="s-square">square</button></div>
   <label id="inplace-row" title="E: a solid drawn stays where it is drawn, as ground, instead of falling as an object"><input type="checkbox" id="inplace"> in place</label>
   <label id="temp-row" title="T: colour matter by its temperature, blue -50 C, grey 20 C, through yellow and red to white at 1200 C (webgpu)"><input type="checkbox" id="temp"> temperature</label>

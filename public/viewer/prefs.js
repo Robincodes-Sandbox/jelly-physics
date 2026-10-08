@@ -23,6 +23,7 @@ export function load() {
   if (o.heat === 1 || o.heat === -1) out.heat = o.heat;
   for (const k of ['scene', 'start', 'path', 'brush', 'density']) if (typeof o[k] === 'string') out[k] = o[k];
   for (const k of ['temp', 'inplace']) if (typeof o[k] === 'boolean') out[k] = o[k];
+  if (o.hose && typeof o.hose === 'object') out.hose = o.hose;
   out.picked = {};
   for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];
   for (const [d, t] of Object.entries(o.keys ?? {})) if (/^[0-9]$/.test(d) && typeof t === 'string') keys[d] = t;

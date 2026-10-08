@@ -23,7 +23,7 @@ fn main() -> Result<(), String> {
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
-    let still = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 64 * d as u32, rows: None, material: 0 };
+    let still = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 64 * d as u32, rows: None, material: 0, ..Input::default() };
     for sec in 0..secs {
         // The first half pours a 64 px nozzle over the middle, as a drag would.
         let input = Input { x: w as f32 * 0.5, y: h as f32 * 0.15, pour: sec < secs / 2, ..still };

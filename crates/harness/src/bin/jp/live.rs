@@ -52,11 +52,11 @@ fn script(t: u32, w: f32, h: f32) -> Input {
     let s = t as f32 / 60.0;
     if (1.0..3.0).contains(&s) {
         let f = (s - 1.0) / 2.0;
-        return Input { x: w * (0.3 + 0.4 * f), y: h * 0.3, pour: true, push: false, width_px: 0, rows: None, material: 0 };
+        return Input { x: w * (0.3 + 0.4 * f), y: h * 0.3, pour: true, push: false, width_px: 0, rows: None, material: 0, ..Input::default() };
     }
     if (3.5..4.5).contains(&s) {
         let f = s - 3.5;
-        return Input { x: w * (0.85 - 0.5 * f), y: h * 0.75, pour: false, push: true, width_px: 0, rows: None, material: 0 };
+        return Input { x: w * (0.85 - 0.5 * f), y: h * 0.75, pour: false, push: true, width_px: 0, rows: None, material: 0, ..Input::default() };
     }
     Input { x: w * 0.5, y: h * 0.5, ..Input::default() }
 }

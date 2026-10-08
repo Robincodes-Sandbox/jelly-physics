@@ -33,7 +33,7 @@ export class Log {
     this.meta = meta;
     this.ticks = [];
     this.events = [];
-    this.args = '0,0,0,0,0,0';
+    this.args = '0,0,0,0,0,0,0,0';
     this.samples = [];
     // [frame, "tick count hash"]: GpuView::take_print of a copy asked for after that frame.
     this.prints = [];
@@ -58,11 +58,11 @@ export class Log {
 // `view` with its inputs logged into `log`; everything else passes through.
 export function wrap(view, log) {
   const ops = {
-    frame(ticks, x, y, pour, push, r, m) {
+    frame(ticks, x, y, pour, push, r, m, aim, pressure) {
       const held = pour || push;
-      const a = held ? [q(x), q(y), pour ? 1 : 0, push ? 1 : 0, r, m] : [0, 0, 0, 0, 0, 0];
+      const a = held ? [q(x), q(y), pour ? 1 : 0, push ? 1 : 0, r, m, aim, pressure] : [0, 0, 0, 0, 0, 0, 0, 0];
       log.step(ticks, a);
-      return view.frame(ticks, a[0], a[1], !!a[2], !!a[3], a[4], a[5]);
+      return view.frame(ticks, a[0], a[1], !!a[2], !!a[3], a[4], a[5], a[6], a[7]);
     },
     paint(m, x0, y0, x1, y1) { log.event('paint', [m, x0, y0, x1, y1]); return view.paint(m, x0, y0, x1, y1); },
     erase(x0, y0, x1, y1) { log.event('erase', [x0, y0, x1, y1]); return view.erase(x0, y0, x1, y1); },
@@ -96,7 +96,7 @@ export class Replay {
     this.until = Math.min(until ?? this.ticks.length, this.ticks.length);
     this.i = 0;
     this.e = 0;
-    this.args = [0, 0, 0, 0, 0, 0];
+    this.args = [0, 0, 0, 0, 0, 0, 0, 0];
     this.want = new Map(rec.prints ?? []);
     this.pending = null;
     this.prints = [];
@@ -112,7 +112,8 @@ export class Replay {
       while (this.e < ev.length && ev[this.e][0] <= this.i) this.apply(view, canvas, ev[this.e++]);
       const t = parseInt(this.ticks[this.i], 36);
       const a = this.args;
-      view.frame(t, a[0], a[1], !!a[2], !!a[3], a[4], a[5]);
+      // Recordings from before the hose (ADR 0051) have no aim or pressure: the tap.
+      view.frame(t, a[0], a[1], !!a[2], !!a[3], a[4], a[5], a[6] ?? 0, a[7] ?? 0);
       ran += t;
       this.i++;
       this.poll(view);

@@ -34,7 +34,7 @@ impl Live {
         let offered = match input.rows {
             _ if self.paused => 0,
             Some(r) => self.pour_rows(r, dt_s, input.material),
-            None if input.pour => self.pour(here, dt_s, input.width_px, input.material),
+            None if input.pour => self.pour(here, dt_s, &input),
             None => {
                 let placed = std::mem::take(&mut self.placed);
                 self.offer(placed)

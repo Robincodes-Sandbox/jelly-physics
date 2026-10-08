@@ -1,7 +1,7 @@
 //! Matter in and out of the live view: the pour's offers, spawned by the CPU's rule and claimed by pour.wgsl, and
 //! the kernels that take out what left the world after each tick.
 
-use super::{Live, Rows};
+use super::{Input, Live, Rows};
 use crate::kernels::{groups, Cfg, Op};
 use crate::{GpuMatter, Part, PART_BYTES};
 
@@ -11,6 +11,11 @@ const NOZZLE_WIDTH: f32 = 0.008;
 /// the rows come faster, so the stream keeps its speed in metres.
 const TAP_ROWS_PER_S: f32 = 60.0;
 const TAP_PIXEL_M: f32 = 0.015;
+/// The hose's slowest jet, m/s: a dribble, a third of the tap's 0.9 m/s.
+const HOSE_MIN_M_S: f32 = 0.3;
+/// The hose's ceiling (ADR 0051): the exit speed whose CFL alone takes this many substeps a tick, twice the two a
+/// tick runs anyway (`max_substep_s`). 28.8 m/s at 1.5 cm, about 4 bar of water: a mains hose.
+const HOSE_SUBSTEPS: f32 = 4.0;
 /// Nozzle particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600.
 pub(super) const POUR_MAX: u32 = 4096;
 
@@ -32,13 +37,75 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgp
 }
 
 impl Live {
-    /// The pointer's pour: the CPU's rule (`pour_rows`) at the viewer's tap rate, `width_px` wide (zero for a fraction
-    /// of the box), centred on `at`, of `material` (`Input::material`). Returns how many.
-    pub(super) fn pour(&mut self, at: (f32, f32), dt_s: f32, width_px: u32, material: u16) -> u32 {
+    /// The pointer's pour, `width_px` wide (zero for a fraction of the box), centred on `at`, of `material`. With no
+    /// pressure and no aim, the CPU's rule (`pour_rows`) at the viewer's tap rate; else the hose (`jet`). Returns how
+    /// many.
+    pub(super) fn pour(&mut self, at: (f32, f32), dt_s: f32, input: &Input) -> u32 {
         let s = self.matter.p.s;
-        let width = if width_px > 0 { width_px as i32 } else { 2 * (0.5 * NOZZLE_WIDTH * self.ctl.wpx).max(3.0) as i32 };
+        let width = if input.width_px > 0 { input.width_px as i32 } else { 2 * (0.5 * NOZZLE_WIDTH * self.ctl.wpx).max(3.0) as i32 };
         let (x, y) = (jp_base::dmath::floor_i32(at.0 / s), jp_base::dmath::floor_i32(at.1 / s));
-        self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s: TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0) }, dt_s, material)
+        if input.pressure_pa <= 0.0 && input.aim_rad == 0.0 {
+            let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0);
+            return self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s }, dt_s, input.material);
+        }
+        let speed = self.hose_speed(input.pressure_pa, input.material, dt_s, width as u32);
+        self.jet(((x as f32 + 0.5) * s, (y as f32 + 0.5) * s), width, speed, input.aim_rad, dt_s, input.material)
+    }
+
+    /// The hose's pressures, Pa, for a nozzle `width_px` wide at ticks of `dt_s`: water's at the slowest jet and at
+    /// the fastest (`hose_vmax`).
+    pub fn hose_range(&self, dt_s: f32, width_px: u32) -> [f32; 2] {
+        let (rho, v) = (self.matter.taken.rho_ref, self.hose_vmax(dt_s, width_px));
+        [0.5 * rho * HOSE_MIN_M_S * HOSE_MIN_M_S, 0.5 * rho * v * v]
+    }
+
+    /// The exit speed of `material` driven by `pressure_pa`, Bernoulli's sqrt(2 p / rho), within the hose's range:
+    /// sand leaves slower than water at the same pressure.
+    pub fn hose_speed(&self, pressure_pa: f32, material: u16, dt_s: f32, width_px: u32) -> f32 {
+        let d = self.matter.taken.of(material).map_or(0.0, |(_, d)| d);
+        let rho = (self.matter.taken.rho_ref * (1.0 + d)).max(1.0);
+        let p = if pressure_pa.is_finite() { pressure_pa.max(0.0) } else { 0.0 };
+        jp_base::dmath::sqrt(2.0 * p / rho).clamp(HOSE_MIN_M_S, self.hose_vmax(dt_s, width_px))
+    }
+
+    /// The fastest jet: `HOSE_SUBSTEPS` by the CFL rule, and no more particles a tick than `POUR_MAX`.
+    fn hose_vmax(&self, dt_s: f32, width_px: u32) -> f32 {
+        let (s, dt) = (self.matter.p.s, dt_s.max(1e-4));
+        let cfl = HOSE_SUBSTEPS * self.matter.cfl * self.matter.p.h / dt;
+        let offers = POUR_MAX as f32 * s / (dt * width_px.max(1) as f32);
+        cfl.min(offers).max(HOSE_MIN_M_S)
+    }
+
+    /// The hose for one tick: the rows owed at `speed`, the part of a row left over carried to the next tick, each
+    /// `width` particles across the aim centred on `c`, the earliest row furthest along it, all moving along the aim.
+    fn jet(&mut self, c: (f32, f32), width: i32, speed: f32, aim: f32, dt_s: f32, material: u16) -> u32 {
+        let s = self.matter.p.s;
+        let mut new = std::mem::take(&mut self.placed);
+        let Some((m, d)) = self.matter.taken.of(material) else {
+            self.jet_owed = 0.0;
+            return self.offer(new);
+        };
+        let aim = if aim.is_finite() { aim } else { 0.0 };
+        let (sin, cos) = (jp_base::dmath::sin(aim), jp_base::dmath::cos(aim));
+        let (along, across) = ((sin, -cos), (cos, sin));
+        let rows_max = (POUR_MAX as i32 / width.max(1)).max(1) as f32;
+        self.jet_owed = (self.jet_owed + speed / s * dt_s).min(rows_max);
+        while self.jet_owed >= 1.0 {
+            self.jet_owed -= 1.0;
+            let ahead = self.jet_owed * s;
+            for i in 0..width {
+                let side = (i - (width >> 1)) as f32 * s;
+                let x = [c.0 + side * across.0 + ahead * along.0, c.1 + side * across.1 + ahead * along.1];
+                let m = crate::taken::word(m, crate::taken::seed(self.spawned));
+                self.spawned += 1;
+                self.matter.grains |= self.matter.taken.is_grain(m);
+                self.matter.freezable |= self.matter.taken.freezes(m);
+                self.matter.viscous |= self.matter.taken.is_viscous(m);
+                self.matter.heat.on |= self.matter.heat.spawns_hot(m);
+                new.push(Part { x, v: [speed * along.0, speed * along.1], m, d, ..Part::default() });
+            }
+        }
+        self.offer(new)
     }
 
     /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick

@@ -151,6 +151,7 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
             width_px: 64,
             rows: None,
             material: material.unwrap_or(0),
+            ..Input::default()
         };
         let (mut sub, mut wall) = (0u32, 0.0f64);
         for _ in 0..hz {

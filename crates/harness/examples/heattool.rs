@@ -24,7 +24,7 @@ fn main() -> Result<(), String> {
     live.set_temperature_view(true);
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
-    let still = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 0, rows: None, material: 0 };
+    let still = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 0, rows: None, material: 0, ..Input::default() };
     // The pool's surface sits at about 0.8 of the canvas down; the tool on it, 48 px across.
     let (yy, xl, xr) = (h as f32 * 0.8, w as f32 * 0.3, w as f32 * 0.7);
     let mut p = sim.world.particles.clone();

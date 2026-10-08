@@ -168,10 +168,11 @@ impl GpuView {
     }
 
     /// `ticks` ticks with the pointer at (x, y) in canvas pixels from the top left, pouring `width_px` world pixels
-    /// wide of `material` or pushing, then one picture.
+    /// wide of `material` or pushing, then one picture. The pour is the hose (ADR 0051) aimed `aim_rad` from straight
+    /// down at `pressure_pa`; zero for both is the tap.
     #[allow(clippy::too_many_arguments)]
-    pub fn frame(&mut self, ticks: u32, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16) -> Result<(), JsError> {
-        let input = Input { x, y, pour, push, width_px, rows: None, material };
+    pub fn frame(&mut self, ticks: u32, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
+        let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
         for _ in 0..ticks {
             self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
             if let Some((x, y, w, sign)) = self.warming {
@@ -182,6 +183,16 @@ impl GpuView {
         }
         self.warming = None;
         self.live.present().map_err(|e| JsError::new(&e))
+    }
+
+    /// The hose's pressures, Pa, for a nozzle `width_px` wide: water's at its slowest and fastest jet (ADR 0051).
+    pub fn hose_range(&self, width_px: u32) -> Vec<f32> {
+        self.live.hose_range(self.tick_s, width_px).to_vec()
+    }
+
+    /// The exit speed, m/s, of `material` from the hose at `pressure_pa` through a nozzle `width_px` wide.
+    pub fn hose_speed(&self, pressure_pa: f32, material: u16, width_px: u32) -> f32 {
+        self.live.hose_speed(pressure_pa, material, self.tick_s, width_px)
     }
 
     fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> GpuView {

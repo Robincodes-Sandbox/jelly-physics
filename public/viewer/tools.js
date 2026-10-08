@@ -75,7 +75,7 @@ export class Stroke {
 }
 
 // The overlay at view resolution: the stroke in its material's colour, and the brush's outline at the pointer.
-export function drawOverlay(ctx, stroke, rgb, at, r, shape) {
+export function drawOverlay(ctx, stroke, rgb, at, r, shape, marks = []) {
   const { w, h } = stroke;
   const img = ctx.createImageData(w, h);
   const d = img.data;
@@ -101,6 +101,13 @@ export function drawOverlay(ctx, stroke, rgb, at, r, shape) {
       d[k] = 230; d[k + 1] = 231; d[k + 2] = 234; d[k + 3] = 160;
     }
   }
+  // The hose's arrow (hose.js), world pixels.
+  for (const [x, y] of marks) {
+    const vx = x - stroke.x0, vy = y - stroke.y0;
+    if (vx < 0 || vy < 0 || vx >= w || vy >= h) continue;
+    const k = 4 * ((h - 1 - vy) * w + vx);
+    d[k] = 255; d[k + 1] = 214; d[k + 2] = 120; d[k + 3] = 230;
+  }
   ctx.putImageData(img, 0, 0);
 }
 
@@ -112,3 +119,11 @@ export function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+// Each mode's hint on each path.
+export const HINT = {
+  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: hose. left, right: aim. up, down: pressure. shift-drag: erase. right-click: mode and material. alt-drag: push' },
+  erase: { cpu: 'drag: erase. right-click: mode and material', gpu: 'drag: erase. right-click: mode and material. alt-drag: push' },
+  heat: { cpu: 'heat runs on the webgpu path only', gpu: 'drag: warm or cool, between -50 C and 1200 C. T: temperature view. right-click: mode. alt-drag: push' },
+  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. shift-drag: erase. right-click: mode and material', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. shift-drag: erase. right-click: mode and material. alt-drag: push' },
+};

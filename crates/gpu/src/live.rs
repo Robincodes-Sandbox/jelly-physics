@@ -69,6 +69,10 @@ pub struct Input {
     pub rows: Option<Rows>,
     /// What is poured: a liquid's material id, zero for the reference liquid (water).
     pub material: u16,
+    /// The hose's aim (ADR 0051): radians from straight down, positive toward +x.
+    pub aim_rad: f32,
+    /// The hose's pressure over the air, Pa; zero for the tap (`pour.rs`).
+    pub pressure_pa: f32,
 }
 
 /// One tick of the CPU's pour (`Command::Pour`): `width` world pixels from `x`, the top row at `y` (y up), at
@@ -131,6 +135,8 @@ pub struct Live {
     placed: Vec<Part>,
     /// Particles spawned so far, which draws each one's colour seed.
     spawned: u64,
+    /// The hose's part of a row owed into the next tick, so a slow jet still runs.
+    jet_owed: f32,
     /// The bodies stamped into the terrain and the picture, and their forces on the way back (ADR 0041).
     stamps: bodies::Stamps,
 }
@@ -277,6 +283,7 @@ impl Live {
             erase: None,
             placed: Vec::new(),
             spawned: 0,
+            jet_owed: 0.0,
             stamps: bodies::Stamps::new(),
         };
         live.resize(width, height);

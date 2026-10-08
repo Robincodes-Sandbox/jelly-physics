@@ -28,6 +28,8 @@ pub(crate) struct Taken {
     freezes: Vec<bool>,
     /// The reference liquid, whose density the potential is scaled to: water, else the first thin liquid taken.
     pub reference: u16,
+    /// The reference liquid's density, kg/m3.
+    pub rho_ref: f32,
     /// Per material id: the viscosity the GPU solves for, Pa s; zero for thin liquids and grains.
     pub viscosity: Vec<f32>,
     /// Liquids from this viscosity up are solved for (`viscosity_min_pa_s`).
@@ -56,7 +58,7 @@ impl Taken {
         let viscosity = all.clone().map(|id| viscous(id).map_or(0.0, |m| m.viscosity_pa_s)).collect();
         let viscosity_curve = all.clone().map(|id| viscous(id).and_then(|m| m.viscosity_curve())).collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, freezes, reference, viscosity, viscosity_min: min, viscosity_curve, viscous_ratio_max }
+        Taken { excess, granular, freezes, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscous_ratio_max }
     }
 
     /// The particle's material and density excess for `material`, zero meaning the reference; None where the GPU

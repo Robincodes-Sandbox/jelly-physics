@@ -5,13 +5,14 @@
 
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
-import { along, Stroke, drawOverlay, download } from './tools.js';
+import { along, Stroke, drawOverlay, download, HINT } from './tools.js';
 import { openRadial } from './radial.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
+import * as hose from './hose.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -50,6 +51,7 @@ let material = 0;
 // The tool mode (tools.js), the material picked in each, the draw brush's shape, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
 const saved = prefs.load();
+hose.init(saved.hose);
 let mode = saved.mode ?? 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
@@ -263,12 +265,6 @@ async function start(bytes) {
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
 globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view };
-const HINT = {
-  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: pour. shift-drag: erase. right-click: mode and material. alt-drag: push' },
-  erase: { cpu: 'drag: erase. right-click: mode and material', gpu: 'drag: erase. right-click: mode and material. alt-drag: push' },
-  heat: { cpu: 'heat runs on the webgpu path only', gpu: 'drag: warm or cool, between -50 C and 1200 C. T: temperature view. right-click: mode. alt-drag: push' },
-  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. shift-drag: erase. right-click: mode and material', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. shift-drag: erase. right-click: mode and material. alt-drag: push' },
-};
 
 // The right button's menu at the pointer: a mode, then one of its materials.
 function radial(x, y, h) {
@@ -281,7 +277,7 @@ function radial(x, y, h) {
     }
     return list;
   };
-  openRadial(x, y, [['drop', 'drop'], ['draw', 'draw'], ['erase', 'erase'], ['heat', 'heat']], items,
+  openRadial(x, y, [['drop', gpuPath ? 'hose' : 'drop'], ['draw', 'draw'], ['erase', 'erase'], ['heat', 'heat']], items,
     choose, [mode, mode === 'heat' ? heatSign : material]);
 }
 
@@ -303,6 +299,7 @@ function activate(t) {
 function setMode(m) {
   mode = m;
   $('m-drop').classList.toggle('on', m === 'drop');
+  $('m-drop').textContent = pane?.view ? 'hose' : 'drop';
   $('m-draw').classList.toggle('on', m === 'draw');
   $('m-erase').classList.toggle('on', m === 'erase');
   $('m-heat').classList.toggle('on', m === 'heat');
@@ -334,6 +331,7 @@ for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey) return;
+  if (hose.key(e)) dirty = true;
   if (e.key === 'q') setMode('drop');
   if (e.key === 'w') setMode('draw');
   if (e.key === 'x') setMode('erase');
@@ -347,8 +345,10 @@ function overlay() {
   if (!dirty || !over || !pane) return;
   dirty = false;
   const r = brushPx();
+  hose.gauge(pane.view, mode === 'drop', r, material);
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : mode === 'heat' ? 'circle' : shape);
+  const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : mode === 'heat' ? 'circle' : shape, marks);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
@@ -484,7 +484,7 @@ function gpuFrame(real, gap) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
     } else {
-      p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material);
+      p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material, hose.aimRad(), hose.pressure(p.view, r));
     }
     session.after(p.view, fps);
     why = p.view.failed() ?? null;
@@ -588,7 +588,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, shape, heat: heatSign, brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
+  mode, shape, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
   scene: $('scene').value, start: $('start').value, path: chosenPath, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 start();
