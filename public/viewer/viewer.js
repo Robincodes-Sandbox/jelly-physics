@@ -13,6 +13,7 @@ import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
 import * as hose from './hose.js';
+import * as cursor from './cursor.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -449,7 +450,7 @@ function frame(now) {
   }
   // Paused, the stroke and the eraser still follow the pointer.
   if (pane && !pane.view && paused && (mode === 'draw' || pointer.erase)) tool(pane.h);
-  overlay();
+  overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside, pointer.down, pointer.erase, heatSign);
   requestAnimationFrame(frame);
 }
 
@@ -483,7 +484,7 @@ function gpuFrame(real, gap) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) p.view.warm(pointer.cx, pointer.cy, r, heatSign);
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power());
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };

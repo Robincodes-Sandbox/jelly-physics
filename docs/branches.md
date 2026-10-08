@@ -11,7 +11,10 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
 ### State
 - Everything on master, plus: the heat tool and temperature view, ice and freezing, the hose (A D aim, W S pressure),
   nozzle size and pressure remembered per material, a 64 px nozzle cap, a round eraser, the 0.75 cm pixel option,
-  saved settings and hotkeys, and `rec` for recording a problem.
+  saved settings and hotkeys, `rec` for recording a problem, and a badge beside the pointer showing the tool and
+  material.
+- The heat tool ramps: 15 % of its rate at the press, all of it after 4 s held. Its badge spins orange clockwise to
+  warm, blue anticlockwise to cool, faster as the power rises.
 - Fire, smoke and steam (ADR 0052) run on a coarse grid of air over the matter. Hot oil gives off vapour that burns;
   water boils to steam at 100 C. Smoke and fog are drawn through the box's real depth, one pixel, so about a
   quarter as heavy as before.
@@ -35,6 +38,8 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
 - **Ice:** start "pool", cool dragged along the surface. A crust forms and floats; warm melts it back.
 - **Lava into water:** pour lava into a pool. It should crust over, and steam where hot meets the surface. Tell me
   what it actually does.
+- **Cursor:** switch between hose, draw, erase and heat. The badge at the pointer should show each, in the picked
+  material's colour. Hold heat on one spot: the spin and the effect should both build over about 4 s.
 - If anything looks wrong, press `rec`, repeat it, then say what's wrong. I pick recordings up from there.
 
 ## master

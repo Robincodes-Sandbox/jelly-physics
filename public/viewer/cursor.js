@@ -1,0 +1,71 @@
+// The badge beside the pointer: what the tool will do, drawn small. The hose a drop in its material's colour, draw a
+// swatch, erase a slashed square, heat a ring that spins while held, orange clockwise to warm, blue anticlockwise to
+// cool, faster the longer it is held. The heat tool's power ramps the same way (`power`).
+
+const SIZE = 22;
+const OFFSET = 14;
+// The heat tool's ramp: a press starts at FLOOR of the tool's rate and reaches all of it after RAMP_S held.
+const FLOOR = 0.15;
+const RAMP_S = 4;
+// Spin, radians a second, at the ramp's start and end.
+const SPIN = [2, 22];
+const WARM = '#e0702a', COOL = '#3a6ee8', EDGE = '#e6e7ea';
+
+const badge = document.createElement('canvas');
+badge.width = badge.height = SIZE * devicePixelRatio;
+badge.style.cssText = `position:fixed;left:0;top:0;width:${SIZE}px;height:${SIZE}px;pointer-events:none;z-index:15;display:none`;
+document.body.append(badge);
+let cx = 0, cy = 0, since = null, angle = 0, last = performance.now();
+document.addEventListener('pointermove', (e) => { cx = e.clientX; cy = e.clientY; }, { passive: true });
+
+// The share of the heat tool's rate to apply now, called while it is held: FLOOR at the press, rising to 1 at RAMP_S.
+export function power() {
+  if (since === null) since = performance.now();
+  const f = Math.min(1, (performance.now() - since) / 1000 / RAMP_S);
+  return FLOOR + (1 - FLOOR) * f * f;
+}
+
+// Each frame: the tool `mode`, the material's colour as 0xRRGGBB, whether the pointer is over the box, pressed,
+// erasing, and the heat tool's direction.
+export function draw(mode, rgb, inside, down, erase, sign) {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const heating = mode === 'heat' && down && !erase;
+  if (heating && since === null) since = now;
+  if (!heating) since = null;
+  if (heating) angle += sign * (SPIN[0] + (SPIN[1] - SPIN[0]) * power()) * dt;
+  badge.style.display = inside ? 'block' : 'none';
+  if (!inside) return;
+  badge.style.transform = `translate(${cx + OFFSET}px, ${cy + OFFSET}px)`;
+  const g = badge.getContext('2d');
+  const k = devicePixelRatio;
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.clearRect(0, 0, SIZE, SIZE);
+  g.lineWidth = 1.5;
+  const fill = `#${rgb.toString(16).padStart(6, '0')}`;
+  const m = SIZE / 2;
+  if (erase || mode === 'erase') {
+    g.strokeStyle = EDGE;
+    g.strokeRect(4.5, 4.5, SIZE - 9, SIZE - 9);
+    g.beginPath(); g.moveTo(5, SIZE - 5); g.lineTo(SIZE - 5, 5); g.stroke();
+  } else if (mode === 'heat') {
+    const c = sign > 0 ? WARM : COOL;
+    g.fillStyle = c;
+    g.beginPath(); g.arc(m, m, 3.5, 0, 2 * Math.PI); g.fill();
+    g.strokeStyle = c;
+    g.lineWidth = 2;
+    // Three arcs, each with a tail in the direction it turns from, so the spin reads at a glance.
+    for (let i = 0; i < 3; i++) {
+      const a = angle + i * 2 * Math.PI / 3;
+      g.beginPath(); g.arc(m, m, 8, a, a + sign * 1.3, sign < 0); g.stroke();
+    }
+  } else if (mode === 'drop') {
+    g.fillStyle = fill; g.strokeStyle = EDGE; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(m, 3); g.lineTo(m + 6, m + 2); g.arc(m, m + 3, 6, -0.17, Math.PI + 0.17); g.closePath();
+    g.fill(); g.stroke();
+  } else {
+    g.fillStyle = fill; g.strokeStyle = EDGE; g.lineWidth = 1;
+    g.fillRect(5, 5, SIZE - 10, SIZE - 10); g.strokeRect(4.5, 4.5, SIZE - 9, SIZE - 9);
+  }
+}
