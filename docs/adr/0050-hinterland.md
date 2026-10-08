@@ -141,6 +141,12 @@ of the particles a full-density copy would.
   two at g t / 2, to 0.0 % over 0.4 s. The viewer at `?flats=3` has 43k particles against 91k for equal flats, and
   runs at 91 fps against 88. One flat is unchanged: `grow` is `u32::MAX` and gravity is the same word.
 
+**Robin, the same night:** shift the back flats up so they show even when the front layer is high. As the front
+grows they can be hidden, which helps the cost: a tall front holds more particles, but hides more of what is behind.
+
+The safe saving is the picture: no view kernels for back pixels that the front covers. A cheaper solve behind a tall
+front follows the rule above, looser and never stopped, so what is revealed later is in the right state.
+
 ## Looking 3D (Robin, 2026-10-08: a demo video should leave people wondering how it's a 3D simulation)
 
 Not built; the plan for the look once the flats run:

@@ -9,6 +9,9 @@
 - 43k particles, 91 fps headless.
 - **Next:**
   - Robin's look at it.
+  - Robin, 2026-10-08 night: raise the back flats on screen so they still show above a tall front layer. As the
+    front grows they may be hidden, and what is hidden behind is where to save work: skip its picture first (safe),
+    and only consider looser solves there, never a stopped one (ADR 0050, detail by depth).
   - The 3D look (ADR 0050 "Looking 3D": a field per flat lerped in depth, raymarched, with camera drift).
   - Crossing between flats; sleeping.
   - Viscosity and heat lengths scaled in the back flats.
