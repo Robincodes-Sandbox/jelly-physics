@@ -8,6 +8,8 @@ const AIM_STEP = Math.PI / 12;
 const STEPS = 24;
 // The step nearest the old tap's 0.9 m/s of water at 1.5 cm.
 const TAP_STEP = 6;
+// The largest nozzle, px; the other tools keep the larger brushes.
+const NOZZLE_MAX = 64;
 
 const $ = (id) => document.getElementById(id);
 let aim = 0, step = TAP_STEP, shown = '';
@@ -30,8 +32,18 @@ export function swap(from, to) {
   const k = kept[to];
   if (!ok(k)) return;
   step = k.step;
-  if ([...size.options].some((o) => o.value === k.brush)) size.value = k.brush;
+  if ([...size.options].some((o) => o.value === k.brush && !o.disabled)) size.value = k.brush;
 }
+
+// The size select for the tool: with `drop`, sizes past NOZZLE_MAX are hidden and the size brought within them.
+export function sizes(drop) {
+  const s = $('brush');
+  for (const o of s.options) o.hidden = o.disabled = drop && Number(o.value) > NOZZLE_MAX;
+  if (s.selectedOptions[0]?.disabled) s.value = String(NOZZLE_MAX);
+}
+
+// The last size the wheel may step to.
+export const top = (s) => [...s.options].findLastIndex((o) => !o.disabled);
 
 // What prefs keeps: the aim in steps, the pressure step, and per material the step and size, `now` (the material
 // and size in use) among them.

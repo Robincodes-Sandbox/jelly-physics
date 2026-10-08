@@ -61,7 +61,12 @@ hang. Matter's limit is now 30 m/s and `SPLASH` = 1.5 times the hose's top speed
 **Kept per material** (Robin, 2026-10-08). The nozzle's size and the pressure step are remembered for each material
 the hose last poured, by name, and come back when it is picked again; a material never used takes over what was in
 use. The aim is shared. Sizes chosen in the draw and erase modes do not touch the hose's. Stored with the rest of the
-prefs (`hose.kept`).
+prefs (`hose.kept`). The nozzle tops out at 64 px (Robin, 2026-10-08); the other tools keep the sizes to 128.
+
+**A round eraser on the GPU** (Robin, 2026-10-08). The eraser used to reach the GPU as the bounding box of the tick's
+brush rows, so a round brush took out a square of matter. A tick now carries up to 1024 rectangles with their bounds
+(`live/edit.rs` `eraser`, `pour.wgsl` `erased`); past that, each further one widens the last. A shift-erase from the
+hose or heat tool is round, and the outline shows it.
 
 ## Measured
 

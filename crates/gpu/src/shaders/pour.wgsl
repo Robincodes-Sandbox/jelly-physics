@@ -23,8 +23,9 @@ struct Count {
 // Holes at [0, cap), movers at [cap, 2 cap).
 @group(0) @binding(6) var<storage, read_write> moves: array<u32>;
 @group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
-// This tick's eraser in metres, x0 y0 x1 y1; empty when x1 <= x0.
-@group(0) @binding(8) var<storage, read_write> erase: vec4<f32>;
+// This tick's eraser in metres (edit.rs `eraser`): the bounds x0 y0 x1 y1, empty when x1 <= x0; the count; then that
+// many rectangles.
+@group(0) @binding(8) var<storage, read_write> erase: array<vec4<f32>>;
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> mats: array<Mat>;
 
@@ -58,8 +59,18 @@ fn in_ground(p: vec2<f32>) -> bool {
     return solid_px[u32(py * w + px)] == 1u;
 }
 
+const ERASE_RECTS: u32 = 1024u;
+
 fn erased(p: vec2<f32>) -> bool {
-    return erase.z > erase.x && all(p >= erase.xy) && all(p < erase.zw);
+    let b = erase[0];
+    if (!(b.z > b.x && all(p >= b.xy) && all(p < b.zw))) { return false; }
+    let n = u32(erase[1].x);
+    for (var i = 0u; i < ERASE_RECTS; i++) {
+        if (i >= n) { break; }
+        let r = erase[2u + i];
+        if (all(p >= r.xy) && all(p < r.zw)) { return true; }
+    }
+    return false;
 }
 
 // Below y = 0, or where grid_xy would clamp; a position that is not a number is out too. Then the edits.

@@ -213,7 +213,7 @@ async function start(bytes) {
     if (!n) return;
     wheel -= n * WHEEL_STEP_PX;
     const s = $('brush');
-    s.selectedIndex = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex - n));
+    s.selectedIndex = Math.max(0, Math.min(hose.top(s), s.selectedIndex - n));
     dirty = true;
   }, { passive: false });
   // In drop mode on the CPU path, pressed on a body the pointer is a hand, and with a solid it draws a body's
@@ -247,7 +247,7 @@ async function start(bytes) {
       stroke.commit((x0, y0, x1, y1) => view ? view.paint(material, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
       dirty = true;
     }
-    pointer.down = false; pointer.grab = false; pointer.rect = null;
+    pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
   pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
   if (view && $('temp').checked) view.temperature_view(true);
@@ -310,7 +310,7 @@ function setMode(m) {
   $('inplace-row').hidden = m !== 'draw' || !pane?.view;
   if (pane) palette(pane.h, !!pane.view);
   $('hint').textContent = HINT[m][pane?.view ? 'gpu' : 'cpu'];
-  dirty = true;
+  hose.sizes(m === 'drop'); dirty = true;
 }
 function setShape(s) {
   shape = s;
@@ -351,13 +351,13 @@ function overlay() {
   hose.gauge(pane.view, mode === 'drop', r, material);
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : mode === 'heat' ? 'circle' : shape, marks);
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' && !pointer.erase ? 'square' : mode === 'drop' || mode === 'heat' ? 'circle' : shape, marks);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
 function brush(erase) {
   const r = brushPx();
-  const s = mode === 'drop' ? 'square' : shape;
+  const s = mode === 'drop' || mode === 'heat' ? 'circle' : shape;
   if (pointer.erase) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, erase);
   } else {
