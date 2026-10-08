@@ -16,12 +16,14 @@ export const STARTS = {
 };
 
 // Applies start `name` to the scene: `id(name)` is a material's id, or 0 if the table has none; `fill` and `body` take
-// world pixels, y up, ends exclusive. Unknown materials are skipped.
-export function apply(name, id, fill, body) {
-  for (const [kind, mat, x, y, a, b] of STARTS[name] ?? []) {
+// world pixels, y up, ends exclusive. At density d the box is d pixels for each of these, walls included (scenes.rs
+// sandbox_density). Unknown materials are skipped.
+export function apply(name, id, fill, body, d = 1) {
+  for (const [kind, mat, ...at] of STARTS[name] ?? []) {
     const m = id(mat);
     if (!m) continue;
-    if (kind === 'fill') fill(m, WALL + x, WALL + y, WALL + a, WALL + b);
-    else body(m, WALL + x, WALL + y, a, b);
+    const [x, y, a, b] = at.map((v) => v * d), w = WALL * d;
+    if (kind === 'fill') fill(m, w + x, w + y, w + a, w + b);
+    else body(m, w + x, w + y, a, b);
   }
 }

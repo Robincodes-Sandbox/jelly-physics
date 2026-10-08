@@ -21,7 +21,7 @@ export function load() {
   if (MODES.includes(o.mode)) out.mode = o.mode;
   if (o.shape === 'circle' || o.shape === 'square') out.shape = o.shape;
   if (o.heat === 1 || o.heat === -1) out.heat = o.heat;
-  for (const k of ['scene', 'start', 'path', 'brush']) if (typeof o[k] === 'string') out[k] = o[k];
+  for (const k of ['scene', 'start', 'path', 'brush', 'density']) if (typeof o[k] === 'string') out[k] = o[k];
   for (const k of ['temp', 'inplace']) if (typeof o[k] === 'boolean') out[k] = o[k];
   out.picked = {};
   for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];

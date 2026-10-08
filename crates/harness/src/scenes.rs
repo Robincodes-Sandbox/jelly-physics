@@ -83,9 +83,20 @@ pub const STRATA: StrataGeometry = StrataGeometry { tank_w: 300, tank_h: 150, co
 pub const STRATA_LIQUIDS: [&str; 5] = ["oil", "lava", "water", "crude", "brine"];
 pub const STRATA_GRAINS: [&str; 4] = ["sand", "gravel", "soil", "snow"];
 
-/// The sandbox tank, in pixels inside the walls.
+/// The sandbox tank, in pixels inside the walls, at the play pixel.
 pub const SANDBOX_W: i32 = 400;
 pub const SANDBOX_H: i32 = 220;
+/// The play pixel (ADR 0015). At a pixel size that divides it a whole number of times, the sandbox keeps its size in
+/// metres: tank and walls take that many pixels for each of the play pixel's (the viewer's density toggle). At any
+/// other size it keeps its size in pixels.
+pub const PLAY_PIXEL_M: f32 = 0.015;
+pub const MAX_DENSITY: i32 = 4;
+
+/// The sandbox's pixels per play pixel at `pixel_size_m`: 1 unless the play pixel is 2 to `MAX_DENSITY` of them.
+pub fn sandbox_density(pixel_size_m: f32) -> i32 {
+    let k = PLAY_PIXEL_M / pixel_size_m;
+    (2..=MAX_DENSITY).find(|&d| (k - d as f32).abs() < 1e-3).unwrap_or(1)
+}
 
 pub struct Scene {
     pub id: SceneId,
@@ -110,13 +121,15 @@ pub fn build(id: SceneId, table: &Table, settings: &Settings) -> Scene {
         SceneId::DamBreak => dam(table, DAM),
         SceneId::Strata => strata(table, STRATA, tick_hz),
         SceneId::Sandbox | SceneId::Topple => {
-            let (w, h) = (SANDBOX_W, SANDBOX_H);
+            // Topple's bodies are placed in play pixels: it keeps the play pixel's box.
+            let d = if id == SceneId::Sandbox { sandbox_density(settings.pixel_size_m) } else { 1 };
+            let (w, h, wall) = (SANDBOX_W * d, SANDBOX_H * d, WALL * d);
             let mut commands = vec![
-                fill(rock, rect(0, 0, w + 2 * WALL, WALL)),
-                fill(rock, rect(0, WALL, WALL, WALL + h)),
-                fill(rock, rect(w + WALL, WALL, w + 2 * WALL, WALL + h)),
+                fill(rock, rect(0, 0, w + 2 * wall, wall)),
+                fill(rock, rect(0, wall, wall, wall + h)),
+                fill(rock, rect(w + wall, wall, w + 2 * wall, wall + h)),
             ];
-            let view = View { x0: 0, y0: 0, w: (w + 2 * WALL) as usize, h: (h + WALL) as usize };
+            let view = View { x0: 0, y0: 0, w: (w + 2 * wall) as usize, h: (h + wall) as usize };
             if id == SceneId::Sandbox {
                 return Scene { id, commands, duration_s: f64::INFINITY, view };
             }
@@ -218,4 +231,21 @@ fn topple(table: &Table, settings: &Settings) -> Vec<Command> {
     c.push(body(rock, 360, WALL + 170, 14, 9, Launch { vx_m_s: -2.0, vy_m_s: 0.5, spin_rad_s: 0.0 }));
     c.push(body(brick, 250, WALL + 120, 16, 8, Launch { vx_m_s: 0.0, vy_m_s: 0.0, spin_rad_s: 1.0 }));
     c
+}
+
+#[cfg(test)]
+mod density {
+    use super::*;
+
+    #[test]
+    fn the_sandbox_keeps_its_metres_at_a_whole_division_of_the_play_pixel() {
+        let t = Table::builtin().unwrap();
+        let mut s = Settings::builtin().unwrap();
+        for (px, d) in [(0.015, 1), (0.0075, 2), (0.005, 3), (0.00375, 4), (0.01, 1), (0.05, 1), (0.1, 1)] {
+            assert_eq!(sandbox_density(px), d, "{px}");
+            s.pixel_size_m = px;
+            let v = build(SceneId::Sandbox, &t, &s).view;
+            assert_eq!((v.w, v.h), (((SANDBOX_W + 2 * WALL) * d) as usize, ((SANDBOX_H + WALL) * d) as usize));
+        }
+    }
 }

@@ -103,3 +103,12 @@ export function drawOverlay(ctx, stroke, rgb, at, r, shape) {
   }
   ctx.putImageData(img, 0, 0);
 }
+
+// A blob to the browser's downloads as `name`.
+export function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

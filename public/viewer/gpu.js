@@ -41,13 +41,14 @@ export async function check() {
 
 // A view of the scene on a canvas that has no context yet, and the adapter's name, which wgpu leaves blank on the
 // web; throws with the reason the GPU path is not taken.
-export async function open(canvas, scene, size) {
+// At `density` pixels per play pixel the box holds density squared as many particles.
+export async function open(canvas, scene, size, density = 1) {
   const { name, why } = await check();
   if (why) throw new Error(why);
   const m = await glue();
   let view;
   try {
-    view = await m.GpuView.create(canvas, scene, size, EXTRA);
+    view = await m.GpuView.create(canvas, scene, size, EXTRA * density * density);
   } catch (e) {
     throw new Error(e?.message ?? String(e));
   }

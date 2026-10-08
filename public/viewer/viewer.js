@@ -5,7 +5,7 @@
 
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
-import { along, Stroke, drawOverlay } from './tools.js';
+import { along, Stroke, drawOverlay, download } from './tools.js';
 import { openRadial } from './radial.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
@@ -13,7 +13,9 @@ import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
 
-const SIZE = 0.015;
+// The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
+let DENSITY = 1, SIZE = 0.015;
+const brushPx = () => Number($('brush').value) * DENSITY;
 const WHEEL_STEP_PX = 60;
 let wheel = 0;
 const TICK_S = 1 / 60;
@@ -107,6 +109,7 @@ function palette(h, gpuPath) {
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
 async function start(bytes) {
   gpuRun = 0; slow = 0; fastFor = 0;
+  DENSITY = $('scene').value === '3' && !(bytes instanceof ArrayBuffer) ? Number($('density').value) : 1; SIZE = 0.015 / DENSITY;
   const run = ++starting;
   pane?.view?.free();
   pane = null;
@@ -151,7 +154,7 @@ async function start(bytes) {
   if ($('path').value === 'webgpu' && !METRICS && !(bytes instanceof ArrayBuffer)) {
     canvas.style.width = `${w}px`; canvas.style.height = `${ht}px`;
     try {
-      ({ view, name: adapter } = await gpu.open(canvas, Number($('scene').value), SIZE));
+      ({ view, name: adapter } = await gpu.open(canvas, Number($('scene').value), SIZE, DENSITY));
       if (run === starting) gpuWhy = '';
     } catch (e) {
       if (run === starting) gpuWhy = e.message.split('\n')[0];
@@ -174,7 +177,7 @@ async function start(bytes) {
   const fit = () => {
     const room = window.innerHeight - canvas.getBoundingClientRect().top + window.scrollY - 24;
     const side = $('tools').getBoundingClientRect().width + 14;
-    scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44 - side) / w, room / ht)));
+    scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44 - side) / w, room / ht) * DENSITY)) / DENSITY;
     // A phone fills the screen at whatever scale fits, whole pixels or not.
     if (phone.on) scale = Math.min(window.innerWidth / w, window.innerHeight / ht);
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
@@ -249,11 +252,11 @@ async function start(bytes) {
   for (const [m, n] of Object.entries(savedPicks)) { const id = materialId(h, n); if (id) picked[m] = id; delete savedPicks[m]; }
   setMode(mode);
   $('save').disabled = !!view;
-  $('start').hidden = $('scene').value !== '3';
+  $('start').hidden = $('density').hidden = $('scene').value !== '3';
   if ($('scene').value === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
-      (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh));
+      (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY);
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   if (!view) draw();
@@ -343,14 +346,14 @@ addEventListener('keydown', (e) => {
 function overlay() {
   if (!dirty || !over || !pane) return;
   dirty = false;
-  const r = Number($('brush').value);
+  const r = brushPx();
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
   drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' ? 'square' : mode === 'heat' ? 'circle' : shape);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
 function brush(erase) {
-  const r = Number($('brush').value);
+  const r = brushPx();
   const s = mode === 'drop' ? 'square' : shape;
   if (pointer.erase) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, erase);
@@ -374,8 +377,8 @@ function tool(h) {
   if (pointer.grab) { jp.jp_hand(h, pointer.x, pointer.y); return; }
   if (mode === 'draw' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
   if (mode === 'heat') return;
-  const r = Number($('brush').value);
-  jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S);
+  const r = brushPx();
+  jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S * DENSITY);
 }
 
 function draw() {
@@ -472,7 +475,7 @@ function gpuFrame(real, gap) {
     ticked += ticks;
   }
   let why = null;
-  const r = Number($('brush').value);
+  const r = brushPx();
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
@@ -547,15 +550,9 @@ const keptPath = sessionStorage.getItem('jp-path');
 let chosenPath = keptPath ?? saved.path ?? 'webgpu';
 if (!has('path', chosenPath)) chosenPath = 'webgpu';
 $('path').value = new URLSearchParams(location.search).get('gpu') === '0' ? 'cpu' : chosenPath;
+if (has('density', saved.density ?? '')) $('density').value = saved.density;
 
 // Save: the whole state as a file to load back here or hand to `jp state`. The file is named for scene and tick.
-function download(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
 function stem() {
   const tick = new Float64Array(jp.memory.buffer, jp.jp_metrics(pane.h), 1)[0];
   return `jp-${$('scene').selectedOptions[0].text.replace(/ /g, '-')}-t${tick}`;
@@ -567,7 +564,7 @@ $('save').onclick = () => {
 $('load').onclick = () => $('file').click();
 $('file').onchange = (e) => { e.target.files[0]?.arrayBuffer().then(start); e.target.value = ''; };
 
-$('scene').onchange = () => start();
+$('scene').onchange = $('density').onchange = () => start();
 $('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').value); start(); };
 $('restart').onclick = () => start();
 $('path').onchange = () => { gpuWhy = ''; chosenPath = $('path').value; start(); };
@@ -585,12 +582,13 @@ if (replayId) {
     $('scene').value = String(replaying.meta.scene);
     $('start').value = replaying.meta.start;
     $('path').value = 'webgpu';
+    $('density').value = String(Math.round(0.015 / (replaying.meta.size_m ?? 0.015)));
     $('rec').disabled = true;
   }
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, shape, heat: heatSign, brush: $('brush').value, temp: $('temp').checked, inplace: $('inplace').checked,
+  mode, shape, heat: heatSign, brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
   scene: $('scene').value, start: $('start').value, path: chosenPath, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 start();

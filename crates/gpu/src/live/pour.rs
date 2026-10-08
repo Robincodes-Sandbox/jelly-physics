@@ -7,8 +7,10 @@ use crate::{GpuMatter, Part, PART_BYTES};
 
 /// The default pour is this fraction of the box wide.
 const NOZZLE_WIDTH: f32 = 0.008;
-/// The viewer's tap (viewer.js ROWS_PER_S): one row a tick at 60 ticks a second, 0.9 m/s at 1.5 cm.
+/// The viewer's tap (viewer.js ROWS_PER_S): one row a tick at 60 ticks a second, 0.9 m/s at 1.5 cm. At a finer pixel
+/// the rows come faster, so the stream keeps its speed in metres.
 const TAP_ROWS_PER_S: f32 = 60.0;
+const TAP_PIXEL_M: f32 = 0.015;
 /// Nozzle particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600.
 pub(super) const POUR_MAX: u32 = 4096;
 
@@ -36,7 +38,7 @@ impl Live {
         let s = self.matter.p.s;
         let width = if width_px > 0 { width_px as i32 } else { 2 * (0.5 * NOZZLE_WIDTH * self.ctl.wpx).max(3.0) as i32 };
         let (x, y) = (jp_base::dmath::floor_i32(at.0 / s), jp_base::dmath::floor_i32(at.1 / s));
-        self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s: TAP_ROWS_PER_S }, dt_s, material)
+        self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s: TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0) }, dt_s, material)
     }
 
     /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick
