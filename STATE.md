@@ -4,7 +4,7 @@
 
 - **Ice.** Water freezes to ice below 0 C and ice melts back: one enthalpy curve for the pair
   (`crates/materials/src/phase.rs`), energy kept through the change of form, the mushy-zone conductivity on the
-  plateau, the change made in the GPU hand-back. Cases `phase/freeze-top` (Stefan rate) and `phase/ice-floats` pass.
+  plateau, the change made in the GPU hand-back. Cases `phase/freeze-top` (Stefan rate), `phase/ice-floats` and `phase/ice-melts` (the latent heat balance) pass.
   The floating crust looks speckled: ROBIN-TODO 13 with a filmstrip.
 - **Settings and hotkeys** (`public/viewer/prefs.js`): the viewer remembers tool, materials, brush, view, scene, path;
   hover a left or radial item and press 0-9 to bind it, Backspace unbinds.
@@ -12,8 +12,7 @@
   `node tools/notes.mjs list` at the start of a session: open recordings are Robin's bug reports. `transcribe`,
   `show`, `replay` (prints must match on the same build), `done <id> <commit>`.
 - Heat tool (H) and temperature view (T) on the GPU path. ADR 0048 has the numbers.
-- **Next:** a case for ice melting in warm water (the water cools by the latent heat), then ADR 0048 stage B
-  multigrid viscosity (`thick/tar-on-puddle`), C oobleck, D salt, E fire.
+- **Next:** ADR 0048 stage B multigrid viscosity (`thick/tar-on-puddle`), C oobleck, D salt, E fire.
 
 ## Latest (2026-10-07): stiff liquids in the projection (ADR 0047), harness cases, optics filmstrip
 

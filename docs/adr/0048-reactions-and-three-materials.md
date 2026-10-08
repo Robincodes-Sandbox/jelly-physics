@@ -95,12 +95,16 @@ material back with its position (`read_particles`), with the other form's pixel 
 |---|---|
 | phase/freeze-top: pool at 0 C under -20 C air, Ste 0.126 | ice 80 at 5 s (band 77 to 115), 160 at 20 s (157 to 236), on top; count and heat kept exactly (1.0000); PASS |
 | phase/ice-floats: a block of ice at the bottom of a pool | rises to 24 to 32 px, none melts at 0 C; PASS |
+| phase/ice-melts: ice at -5 C in a closed box of water at 20 C, 5 mm pixels | all melted by 8 s; the box at 12.44 C, as the balance gives; heat kept exactly; PASS |
 | heat, look/lava, thick on the GPU; all cases on the CPU | as before: the same WRONGs at the parent commit (lava cooling, tar-on-puddle, honey spray, the heaps' flicker, sand repose) |
 | `jp budget` | heat 0.04 ms (allocation 0.10); OK |
 
 The front moves a matter cell (2 px) at a time: the cell's particles share its temperature, so they cross the plateau
-together. A finer front needs per-particle conduction within the cell; the bands hold at this size. Still open from
-the stage's list: ice in warm water melting and the water cooling by the latent heat, as a case. In the viewer, ice
+together. A finer front needs per-particle conduction within the cell; the bands hold at this size. Count is kept, not
+mass: an ice particle melts into a particle of water's pixel mass, 9 % heavier, and takes that water's latent heat, so
+a melt's energy balance counts water's mass for the melted ice (`phase/ice-melts`, 12.44 C; with the ice's own mass
+it would be 13.01). Water has no thermal buoyancy, so heat reaches floating ice by conduction alone; at 1.5 cm pixels
+a pool 10 px deep takes minutes to give up its heat. In the viewer, ice
 from the cold tool floats as a crust of grains with dark gaps between them
 (`public/filmstrips/ice-freeze.png`); its look waits on Robin.
 

@@ -118,3 +118,64 @@ from = 0.1
 range = [0, 0]
 kind = "conservation"
 basis = "at 0 C on both sides nothing melts or freezes"
+
+[[case]]
+id = "phase/ice-melts"
+category = "phase"
+title = "ice in warm water melts and the water cools by the latent heat"
+about = "A block of ice at -5 C in a box of water at 20 C, closed to the air (no surface exchange, no radiation). The ice rises, melts, and the box settles at the temperature the energy balance gives with the latent heat; without it the box would end near 18.4 C. The water is shallow because nothing carries heat to the floating ice but conduction: water has no thermal buoyancy yet. At 5 mm a pixel and the cut capacity, the water's diffusion time (depth squared over diffusivity) is about 17 s. Latent heat and both specific heats are cut a thousandfold together, as in phase/freeze-top."
+gpu_only = true
+world = [40, 16]
+pixel_m = 0.005
+seconds = 50
+set = { "heat.air_w_m2_k" = 0.0, "water.emissivity" = 0.0, "ice.emissivity" = 0.0, "water.latent_j_kg" = 334.0, "water.specific_heat_j_kg_k" = 4.186, "ice.specific_heat_j_kg_k" = 2.1 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 10]
+[[case.do]]
+fill = "ice"
+rect = [16, 0, 24, 4]
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.series]]
+name = "water"
+measure = "count"
+material = "water"
+[[case.series]]
+name = "t_mean"
+measure = "temp_mean_c"
+[[case.series]]
+name = "t_min"
+measure = "temp_min_c"
+[[case.series]]
+name = "t_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "ice"
+reduce = "last"
+range = [0.0, 0.0]
+kind = "law"
+basis = "the water holds far more heat above 0 C than the ice needs to warm and melt: all of it melts"
+[[case.expect]]
+series = "t_mean"
+reduce = "last"
+range = [11.94, 12.94]
+kind = "law"
+basis = "400 water particles at 20 C and 32 of ice at -5 C (the fill adds the ice to the water). The pixel is the unit of matter: an ice particle melts into a water particle of water's mass, so it takes the latent heat of that water: 400 x 1000 x 4.186 (20 - T) = 32 (917 x 2.1 x 5 + 1000 (334 + 4.186 T)) gives T = 12.44 C; within 0.5 K"
+[[case.expect]]
+series = "t_max"
+reduce = "last"
+range = [11.94, 12.94]
+kind = "law"
+basis = "closed and still, the box ends at one temperature"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "a closed box: the heat in it is kept to 0.1 % through melting"
