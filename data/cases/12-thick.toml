@@ -263,3 +263,52 @@ reduce = "last"
 range = [23.5, 30.0]
 kind = "law"
 basis = "rho 1030, mu 1000, G 0.12 m, L 0.3 m, W 0.45 m each: 1 / tau = 0.0216 /s, 40 px to 26.0 at 20 s; the entries and the reservoirs only add resistance, so up to 15 % slower, and 10 % faster for the grid"
+
+[[case]]
+id = "thick/sand-on-tar"
+category = "thick"
+title = "a slab of sand laid on a layer of tar sinks through it and lifts the tar beside it"
+about = "Tar 10 px deep across the floor, sand 20 px wide and 20 high laid on it in the middle. Sand's bulk density, 1600, is over tar's, 1030, so no static support: the slab's weight squeezes the tar out from under it at lubrication's rate, dh/dt = -W h^3 / (mu L^3), W its weight per depth, h the gap, L its width, and the tar beside it rises. At equilibrium the slab is on the floor and the 200 px squared it displaced stands 13.3 px deep on the 60 px beside it. Catches a projection that holds the load up (ADR 0047's weight: the slab stalls at 9 px at 1000 Pa s) and sinking at a rate the viscosity does not set. Robin's voice note, 2026-10-08: a heap of sand on tar did not press it down."
+gpu_only = true
+world = [80, 60]
+seconds = 30
+sample_hz = 1
+sweep = { key = "tar.viscosity_pa_s", values = [1000.0, 100000.0] }
+[[case.do]]
+fill = "tar"
+rect = [0, 0, 80, 10]
+[[case.do]]
+fill = "sand"
+rect = [30, 10, 50, 30]
+[[case.series]]
+name = "sand_bottom"
+measure = "bottom_px"
+material = "sand"
+[[case.series]]
+name = "tar_left"
+measure = "level_px"
+material = "tar"
+region = [0, 0, 20, 60]
+[[case.series]]
+name = "tar_right"
+measure = "level_px"
+material = "tar"
+region = [60, 0, 80, 60]
+[[case.series]]
+name = "tar_top"
+measure = "top_px"
+material = "tar"
+[[case.expect]]
+series = "sand_bottom"
+reduce = "last"
+range = [0.5, 2.5]
+kind = "law"
+when = "tar.viscosity_pa_s=1000.0"
+basis = "lubrication, W 1413 N/m, L 0.3 m, h0 0.15 m: h(30 s) = 1.2 px; buoyancy as it sinks and the heap's spread slow it, so up to 2.5"
+[[case.expect]]
+series = "sand_bottom"
+reduce = "last"
+range = [6.0, 9.5]
+kind = "law"
+when = "tar.viscosity_pa_s=100000.0"
+basis = "lubrication as at 1000 Pa s: h(30 s) = 7.7 px; a gap half the slab's width resists up to twice less than lubrication says, 6.4 px, and buoyancy and spread slow it"
