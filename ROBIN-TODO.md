@@ -1,11 +1,5 @@
 # Waiting on Robin
 
-**Now (2026-10-08): one command.** `crates/gpu/src/shaders/heat.wgsl` holds a rejected experiment (column
-radiation, ADR 0055 "Rejected": it doubled the pool fire's burning rate past its band). The permission classifier
-refused my `git checkout` of it, so it waits on you: `! git checkout crates/gpu/src/shaders/heat.wgsl`. Until then no
-heat change or viewer build can be committed; the lava demo's fixes (ADR 0056) and the fire work (ADR 0055) both
-live in that file.
-
 From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale spike's filmstrips.
 
 1. **Gas and fire as fields.** Smoke, steam, fuel vapour and flame live on a coarse air grid (4 x 4 pixels) and are
