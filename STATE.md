@@ -1,5 +1,17 @@
 # State
 
+## Latest (2026-10-08): session recordings (ADR 0049), heat tool and temperature view (ADR 0048, stage A part 1)
+
+- **Recordings.** The viewer's `rec` button marks a stretch; on stop a panel takes a typed note and a voice clip.
+  `recordings/<id>/` holds a replayable log of every call into the GPU view, stills, the note. `node tools/notes.mjs
+  list` at the start of a session: open recordings are Robin's bug reports. `transcribe` (local Whisper), `show`,
+  `replay` (prints must match on the same build), `done <id> <commit>`.
+- Brush size from the wheel goes by distance (60 px a size), for the trackpad.
+- Heat tool (H) and temperature view (T) on the GPU path; the hand-back keeps every particle inside the maximum
+  principle. ADR 0048 has the numbers.
+- **Next, ADR 0048 stage A part 2:** phase change and ice, cases first (pool freezes from the top, ice floats, ice
+  melts and cools water, energy band). Then B multigrid viscosity (`thick/tar-on-puddle`), C oobleck, D salt, E fire.
+
 ## Latest (2026-10-07): stiff liquids in the projection (ADR 0047), harness cases, optics filmstrip
 
 - Gravel on tar now stays on top (`thick/gravel-on-tar` PASS: mean height 12.9 px, was 8.6) and water under tar

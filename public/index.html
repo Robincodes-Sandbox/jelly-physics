@@ -32,6 +32,11 @@ canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
 .pane canvas.over{position:absolute;left:1px;top:1px;border:0;pointer-events:none}
 #palette i{display:inline-block;width:8px;height:8px;margin-right:6px}
 .hint{color:#6c6f77}
+#rec.live{color:#e8553a;border-color:#e8553a}
+#note{position:fixed;right:16px;bottom:16px;width:360px;background:#16181b;border:1px solid #33363c;box-shadow:3px 3px 0 #000;padding:10px;display:flex;flex-direction:column;gap:8px;z-index:20}
+#note[hidden]{display:none}
+#note textarea{background:#0f1012;color:#e6e7ea;border:1px solid #33363c;border-radius:0;font:inherit;padding:6px;resize:vertical}
+#note-state{color:#6c6f77}
 /* phone.js: the scene fills the screen, the controls slide in from the left, one readout at the top right. */
 body.phone{margin:0;height:100dvh;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.phone #panes{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
@@ -66,6 +71,7 @@ body.phone .pane canvas.over{left:0;top:0}
   <button id="pause">pause</button>
   <button id="save" title="the whole state as a file">save</button>
   <button id="load" title="a saved state; or drop the file on the view">load</button>
+  <button id="rec" title="record what happens from here, then say what is wrong; saved to recordings/ for a fix">rec</button>
   <button id="csv" hidden title="the metrics of every tick recorded">csv</button>
   <input id="file" type="file" accept=".jpstate" hidden>
   <span id="status">loading</span>
@@ -83,6 +89,11 @@ body.phone .pane canvas.over{left:0;top:0}
   <div class="hint" id="hint"></div>
 </aside>
 <div id="panes"></div>
+</div>
+<div id="note" hidden>
+  <div id="note-state"></div>
+  <textarea id="note-text" rows="6" placeholder="what is wrong"></textarea>
+  <div class="modes"><button id="note-voice">voice</button><button id="note-save">save</button><button id="note-cancel">discard</button></div>
 </div>
 <script>
 // A pressed button flashes three times; restarting the animation needs a reflow between removing and adding.

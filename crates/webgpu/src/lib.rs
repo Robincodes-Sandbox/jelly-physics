@@ -123,6 +123,31 @@ impl GpuView {
         true
     }
 
+    /// Asks for the particles as they stand after the ticks run so far, for `take_print` (ADR 0049); false while an
+    /// earlier copy is on its way. Not on the side-by-side page, whose pictures use the same copy.
+    pub fn request_print(&mut self) -> bool {
+        self.mirror.is_none() && self.live.request_particles(self.ticks)
+    }
+
+    /// The copy `request_print` asked for once it has landed, as "tick count hash", empty before. The hash is a
+    /// wrapping sum of FNV-1a over each particle's x, y, vx, vy bits, material and seed, so the slots' order, which
+    /// the GPU's appends do not fix, does not count.
+    pub fn take_print(&mut self) -> String {
+        if self.mirror.is_some() {
+            return String::new();
+        }
+        let Some((tick, parts, materials)) = self.live.take_particles() else { return String::new() };
+        let sum = parts.iter().zip(&materials).fold(0u64, |acc, (p, (m, seed))| {
+            let mut h = 0xcbf2_9ce4_8422_2325u64;
+            let bytes = p.iter().flat_map(|v| v.to_bits().to_le_bytes()).chain(m.to_le_bytes()).chain([*seed]);
+            for b in bytes {
+                h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+            }
+            acc.wrapping_add(h)
+        });
+        format!("{tick} {} {sum:016x}", parts.len())
+    }
+
     /// The last picture, RGBA rows from the top, the view's width by height.
     pub fn picture(&self) -> Vec<u8> {
         self.picture.clone()
