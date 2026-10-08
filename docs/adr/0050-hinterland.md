@@ -1,6 +1,7 @@
 # 0050 Hinterland: layers of stage behind the front
 
-Status: proposed, 2026-10-08; not built. A feature branch `hinterland` when Robin calls it. GPU first (ADR 0035).
+Status: proposed, 2026-10-08; stage A under way on `hinterland`. The layers are called flats, the theatre's word
+for painted scenery at depth: "band" already means a realism band (`bands.rs`). A feature branch `hinterland` when Robin calls it. GPU first (ADR 0035).
 
 ## Context
 
@@ -29,18 +30,24 @@ The last clean `jp budget` (BUDGET.md, 2026-10-07): the worst reference pour tak
 1828 of the 2200 dispatches a frame allows. Three sandboxes run side by side as three solvers would be about 20 ms and
 5500 dispatches: neither fits. Two facts decide the design:
 
-- **Dispatches are fixed per grid, work is per active tile.** `tiles.wgsl` lists the tiles holding matter each
-  substep; every kernel runs over that list. A grid three times the size costs the same dispatches, and GPU time only
-  where there is matter.
+- **Dispatches are fixed per grid.** A grid three times the size costs the same dispatches. GPU time is another
+  matter: `tiles.wgsl` lists the tiles holding matter, but only the pressure and overfill solves run over that list;
+  classify, faces, forces, friction, viscosity, extrapolation, heat and the view run over every cell. So a grid three
+  times the size costs about three times as much in those phases, empty or not, until they also run over the active
+  tiles (stage B's change). Estimated 12.9 ms for three flats at the worst pour before that; measured in stage A.
 - **The GPU path does not settle** (ADR 0019, "What it does not do yet"). A tile of soil at rest is as dear as one of
   soil in flight. A theatre's flats are mostly scenery at rest; without settling they cost as much as a storm.
 
 ## Decision (proposed)
 
-**The layers are bands of one grid.** The GPU world becomes K bands (K from 1 to 5, a compile-time ceiling; 3 to
-start) stacked in one grid with a terrain wall between them, each band the sandbox as it is now: matter, bodies,
-heat, the tools. One solver, one set of dispatches, one active-tile list covering them all. With K = 1 every case and
-hash is as today; that is a test. Band 0 is the front; the tools act on the band the cursor is set to (front by
+**The layers are flats of one grid.** The GPU world becomes K flats (K from 1 to 5, a compile-time ceiling; 3 to
+start) stacked one above the other in one grid, each flat the sandbox as it is now. No wall between them: each
+flat's own floor and the air above the one below (pressure zero) already split the pressure system, and with each
+flat padded to 128 rows, a multiple of 32, no multigrid aggregate straddles two flats at any level. The conjugate
+gradient's scalars are per flat, so a busy flat does not slow a quiet one at fixed iterations. A particle's flat is
+its height, no tag; one thrown off the top of a flat lands under the next one's floor and leaves, as anything below
+a flat's floor does. Each flat has matter, bodies, heat and the tools. One solver, one set of dispatches, one active-tile list covering them all. With K = 1 every case and
+hash is as today; that is a test. Flat 0 is the front; the tools act on the flat the cursor is set to (front by
 default), so placing soil on the back flat is a choice in the toolbar.
 
 **Settled tiles sleep on the GPU** (ADR 0019 brought across). A tile whose matter has stayed under the rest speed
@@ -50,83 +57,86 @@ into it, or a neighbour's pressure on its face changes past a threshold. Exactne
 a scene run with sleeping on and off giving the same settled state within the rest band. This is what makes the
 flats nearly free: an island of soil, grass on it, a tree, cost nothing until something lands on them.
 
-**Matter crosses between bands by the same laws in depth** (the first note). The bands are a distance dz apart, a
-length in metres in the settings and the one knob. Between band k and band k + 1, column by column:
+**Matter crosses between flats by the same laws in depth** (the first note). The flats are a distance dz apart, a
+length in metres in the settings and the one knob. Between flat k and flat k + 1, column by column:
 
 - **Grains** roll back where the front heap stands higher than the one behind by more than dz tan(phi), phi the
   material's repose angle from its Mohr-Coulomb yield: a flux proportional to the excess (the BCRE thin-layer
   avalanche), so a steep heap feeds a mound behind it and stops once the shoulders are at repose. The share that goes
   back is a consequence of dz and phi, not a constant.
-- **Liquid** flows back where its surface stands higher than the band behind, and forward where it is lower, at the
+- **Liquid** flows back where its surface stands higher than the flat behind, and forward where it is lower, at the
   transverse shallow-water rate (a discharge per column driven by g h d(eta)/dz, with its own momentum): a crest
   drains back, a trough fills from behind. That is the hollow under a wave filled.
 - **Whole particles cross.** An integer accumulator per column counts the flux in particle masses; at a whole one the
-  top particle of that column moves to the same column of the next band, its velocity and heat with it. Mass exact,
+  top particle of that column moves to the same column of the next flat, its velocity and heat with it. Mass exact,
   deterministic, no draws, a fixed column order.
-- Bodies, structures, solids placed in place, gases and fire stay in their band for now.
+- Bodies, structures, solids placed in place, gases and fire stay in their flat for now.
 
-**Drawing.** Back to front: band k scaled a little smaller, offset by parallax k * s * camera, darker and bluer with
+**Drawing.** Back to front: flat k scaled a little smaller, offset by parallax k * s * camera, darker and bluer with
 depth. The camera sits slightly above; mouse on desktop and tilt on a phone move it a few pixels. Liquid's surface is
-joined across the bands into one lit sheet (a strip through each band's surface per column, normals from its
-slopes); grains stay pixels. The walls between bands are not drawn.
+joined across the flats into one lit sheet (a strip through each flat's surface per column, normals from its
+slopes); grains stay pixels.
 
-**Scales** (the second note) are later and stay open: at each zoom the bands are filled from one world description
-at that scale (the island three bands close up, one band with ocean round it far out). What carries between scales is
+**Scales** (the second note) are later and stay open: at each zoom the flats are filled from one world description
+at that scale (the island three flats close up, one flat with ocean round it far out). What carries between scales is
 a design question for when it is a game.
 
 **Scenery and puppets** are later stages with their own ADRs: growth as a mechanism with measured rates (grass grows
 millimetres a day, so a theatre runs a time scale, set out in the open), trees as structures (ADR 0036), puppets as
-jointed bodies (ADR 0017, 0029) that live in one band and can step between them.
+jointed bodies (ADR 0017, 0029) that live in one flat and can step between them.
 
 ## Cost
 
-- Dispatches: unchanged with K, plus one exchange pass a tick and one draw pass per band.
-- GPU time: per active tile, so three bands with matter moving in all three is about three times one; scenery
-  asleep is nothing. The budget's worst case becomes a pour into one band while the other two rest, and must still
-  fit 10 ms; a pour into all three at once is allowed to drop the frame rate, said in the hint.
+- Dispatches: unchanged with K, plus one exchange pass a tick. The draw is the same pass with a longer fragment
+  shader: front to back over the flats, the first opaque pixel wins, fogged by depth.
+- GPU time: the solves per active tile, everything else per cell until stage B moves it onto the tile list too;
+  then three flats with matter moving in all three is about three times one, and scenery asleep is nothing. The
+  budget's worst case becomes a pour into one flat while the other two rest, and must still fit 10 ms; a pour into all three at once is allowed to drop the frame rate, said in the hint.
 - Memory: the grid's buffers K times; at 1.5 cm and the viewer's canvas, well within the device.
-- Measured by `jp budget` with a three-band variant of each reference pour before anything is allocated; the
+- Measured by `jp budget` with a three-flat variant of each reference pour before anything is allocated; the
   exchange and the draw taken from the reserve or a cheaper line in the same commit (ADR 0040).
+
+Stage A's plan, file by file, with its bench and identity test: `docs/research/2026-10-08-hinterland-bands.md`.
 
 ## Stages
 
-A. **Three bands, fast.** The stacked grid, the tools choosing a band, parallax drawing, no exchange, no sleep.
-   Measured: ms and dispatches against one band. A filmstrip for Robin of the look (an island in three bands, a pour
+A. **Three flats, fast.** The stacked grid, the tools choosing a flat, parallax drawing, no exchange, no sleep.
+   Measured: ms and dispatches against one flat. A filmstrip for Robin of the look (an island in three flats, a pour
    in front of it) before anything is built on it.
-B. **Sleep on the GPU.** Settled tiles off the list, the wake rules, the parity test; `jp budget` with two bands of
+B. **Sleep on the GPU.** Settled tiles off the list, the wake rules, the parity test; `jp budget` with two flats of
    rest scenery and a pour in front.
-C. **Crossing in depth.** Grains and liquid between bands; the hollow measured (air cells under the front's surface
-   after a dam break, crossing on and off); conservation over all bands exact.
+C. **Crossing in depth.** Grains and liquid between flats; the hollow measured (air cells under the front's surface
+   after a dam break, crossing on and off); conservation over all flats exact.
 D. **The joined water sheet and the moving camera.**
 E. **Theatre**: growth, trees, puppets, scales, each its own ADR.
 
 ## Verification
 
-- K = 1: every case and hash unchanged, native and wasm. K = 3 with nothing in bands 1 and 2: the front's series
+- K = 1: every case and hash unchanged, native and wasm. K = 3 with nothing in flats 1 and 2: the front's series
   unchanged.
 - Sleep: the parity test; a pour landing on sleeping soil wakes it and the heap's repose band holds.
-- Crossing: mass per material exact over all bands; no back slope past repose at rest; the share of a pour that goes
-  back matches dz, phi and the heap's height within its band; a transverse slosh at its shallow-water period.
-- Hang safety: loops over bands have the ceiling 5, the exchange is bounded per column per tick, everything handed
+- Crossing: mass per material exact over all flats; no back slope past repose at rest; the share of a pour that goes
+  back matches dz, phi and the heap's height within its flat; a transverse slosh at its shallow-water period.
+- Hang safety: loops over flats have the ceiling 5, the exchange is bounded per column per tick, everything handed
   to the GPU finite (`docs/learnings/gpu-hangs.md`).
 
 ## Alternatives
 
 - **Heightfield layers behind a full front** (this ADR's first draft): shallow water and a slope-limited heap on a
-  coarse (x, z) grid. Cheaper, but a band holds heights, not matter: no island with grass and a tree on it, no
-  puppet standing behind it. Kept as the fallback if three full bands cannot be made fast.
+  coarse (x, z) grid. Cheaper, but a layer holds heights, not matter: no island with grass and a tree on it, no
+  puppet standing behind it. Kept as the fallback if three full flats cannot be made fast.
 - **Three solvers**: three times the dispatches; over the 2200.
-- **Coarser pixels in the back bands** (a band further back drawn smaller, so its pixel could stand for more): it
-  needs a grid per pixel size and so a solver per band, the dispatch problem again. Revisit with the scales.
+- **Coarser pixels in the back flats** (a flat further back drawn smaller, so its pixel could stand for more): it
+  needs a grid per pixel size and so a solver per flat, the dispatch problem again. Revisit with the scales.
 
 ## CPU backport
 
-The CPU world already settles (ADR 0019), which is stage B's reference. Bands port as a world K times as tall with
+The CPU world already settles (ADR 0019), which is stage B's reference. Flats port as a world K times as tall with
 walls; the crossing as a shared function in `jp_world` over columns, called from both paths, the WGSL a
 transcription. A row in `docs/backport.md` per stage.
 
 ## Questions for Robin
 
-1. Three bands or five to start.
+1. Three flats or five to start.
 2. A fixed camera slightly above, or one that moves with the mouse and a phone's tilt.
-3. The tools: a band chosen in the toolbar, or the band under the cursor's depth (a modifier key steps back).
+3. The tools: a flat chosen in the toolbar, or the flat under the cursor's depth (a modifier key steps back).
