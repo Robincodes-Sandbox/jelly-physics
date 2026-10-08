@@ -29,6 +29,9 @@ specific_heat_j_kg_k = 4186.0
 conductivity_w_m_k = 0.6
 emissivity = 0.96
 temperature_c = 20.0
+melt_c = 0.0              # ADR 0048: below this, past the latent heat, water is ice
+latent_j_kg = 334000.0
+frozen = "ice"
 source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
@@ -218,3 +221,22 @@ conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
 source = "honey at 20 C, 15 to 18 percent water: 1395 to 1455 kg/m3, 2 to 10 Pa s, industrial mean 7.4 (rheology surveys, FAO); Arrhenius with about 90 kJ/mol (from memory, unchecked): 0.24 Pa s at 50 C, as one log-linear line 73 Pa s at 0 C; heat: honey, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+
+[[material]]
+# Ice (ADR 0048): frozen water, a cohesive granular material as ADR 0030 planned for frozen matter. A frozen pool is
+# grains held by cohesion, not a rigid sheet; it melts back to water past its latent heat.
+name = "ice"
+family = "granular"
+density_kg_m3 = 917.0
+friction_angle_deg = 30.0
+cohesion_pa = 10000.0
+youngs_modulus_pa = 2.0e6  # softened as sand's: real ice is 9 GPa
+poisson_ratio = 0.33
+colour_rgb = [206, 230, 242]
+colour_spread = 0.05
+specific_heat_j_kg_k = 2100.0
+conductivity_w_m_k = 2.2
+emissivity = 0.97
+temperature_c = -5.0
+melted = "water"
+source = "ice at 0 C: 917 kg/m3, c 2100 J/kg K, k 2.2 W/m K, latent heat of fusion 334 kJ/kg, emissivity 0.97, typical handbook values from memory; crushed ice repose 30 to 35 deg; cohesion stands in for sintering, unmeasured (ADR 0048)"

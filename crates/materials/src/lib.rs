@@ -3,6 +3,9 @@
 use serde::Deserialize;
 
 mod contract;
+mod phase;
+
+pub use phase::Phase;
 
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
 pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
@@ -68,6 +71,19 @@ pub struct Material {
     pub emissivity: f32,
     #[serde(default = "ambient_c")]
     pub temperature_c: f32,
+    /// Phase change (ADR 0048, `phase.rs`): a liquid's melting point, its latent heat of fusion and the row it
+    /// freezes to; that row names the liquid it melts back to and takes the rest from it.
+    #[serde(default)]
+    pub melt_c: f32,
+    #[serde(default)]
+    pub latent_j_kg: f32,
+    #[serde(default)]
+    pub frozen: Option<String>,
+    #[serde(default)]
+    pub melted: Option<String>,
+    /// The row's place on its pair's curve, from the above at load.
+    #[serde(skip)]
+    pub phase: Phase,
     pub source: String,
 }
 
@@ -217,9 +233,9 @@ impl Material {
         self.density_kg_m3 * pixel_size_m * pixel_size_m * pixel_size_m
     }
 
-    /// The enthalpy a pixel of it spawns with, J/kg from 20 C. No latent plateau until stage 3 (ADR 0045).
+    /// The enthalpy a pixel of it spawns with, J/kg from 20 C, on its phase curve.
     pub fn spawn_enthalpy_j_kg(&self) -> f32 {
-        self.specific_heat_j_kg_k * (self.temperature_c - AMBIENT_C)
+        self.enthalpy_at(self.temperature_c)
     }
 
     /// The viscosity at enthalpy `h_j_kg` from 20 C, Pa s: `viscosity_pa_s` unless the row has a cold point.
@@ -238,7 +254,7 @@ impl Material {
             return None;
         }
         let h_hot = self.spawn_enthalpy_j_kg();
-        let h_cold = self.specific_heat_j_kg_k * (self.temperature_cold_c - AMBIENT_C);
+        let h_cold = self.enthalpy_at(self.temperature_cold_c);
         let slope = (self.viscosity_cold_pa_s / self.viscosity_pa_s).ln() / (h_hot - h_cold);
         Some((self.viscosity_cold_pa_s, h_hot, h_cold, slope))
     }
@@ -249,7 +265,9 @@ impl Table {
         let file: TableFile = toml::from_str(src).map_err(|e| LoadError(format!("materials: {e}")))?;
         let raw: toml::Table = toml::from_str(src).map_err(|e| LoadError(format!("materials: {e}")))?;
         contract::check(&file.material, &raw)?;
-        Ok(Table { materials: file.material })
+        let mut materials = file.material;
+        phase::derive(&mut materials);
+        Ok(Table { materials })
     }
     pub fn builtin() -> Result<Table, LoadError> {
         Table::parse(MATERIALS_TOML)

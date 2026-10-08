@@ -82,8 +82,8 @@ fn heat_sample(sim: &Sim, pts: &measure::Points) -> Option<HeatSample> {
     if pts.enthalpy.iter().all(|&h| h == 0.0) {
         return None;
     }
-    let c = |m: u16| sim.table.get(jp_materials::MaterialId(m)).map_or(1.0, |r| r.specific_heat_j_kg_k.max(1e-6));
-    let t_c = pts.enthalpy.iter().zip(&pts.material).map(|(&h, &m)| jp_materials::AMBIENT_C + h / c(m)).collect();
+    let t = |h: f32, m: u16| sim.table.get(jp_materials::MaterialId(m)).map_or(jp_materials::AMBIENT_C, |r| r.temperature_at(h));
+    let t_c = pts.enthalpy.iter().zip(&pts.material).map(|(&h, &m)| t(h, m)).collect();
     Some(HeatSample { x: pts.x.clone(), y: pts.y.clone(), t_c, material: pts.material.clone() })
 }
 

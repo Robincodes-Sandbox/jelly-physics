@@ -1,16 +1,19 @@
 # State
 
-## Latest (2026-10-08): session recordings (ADR 0049), heat tool and temperature view (ADR 0048, stage A part 1)
+## Latest (2026-10-08): ice and phase change (ADR 0048 stage A), settings and hotkeys, session recordings (ADR 0049)
 
+- **Ice.** Water freezes to ice below 0 C and ice melts back: one enthalpy curve for the pair
+  (`crates/materials/src/phase.rs`), energy kept through the change of form, the mushy-zone conductivity on the
+  plateau, the change made in the GPU hand-back. Cases `phase/freeze-top` (Stefan rate) and `phase/ice-floats` pass.
+  The floating crust looks speckled: ROBIN-TODO 13 with a filmstrip.
+- **Settings and hotkeys** (`public/viewer/prefs.js`): the viewer remembers tool, materials, brush, view, scene, path;
+  hover a left or radial item and press 0-9 to bind it, Backspace unbinds.
 - **Recordings.** The viewer's `rec` button marks a stretch; on stop a panel takes a typed note and a voice clip.
-  `recordings/<id>/` holds a replayable log of every call into the GPU view, stills, the note. `node tools/notes.mjs
-  list` at the start of a session: open recordings are Robin's bug reports. `transcribe` (local Whisper), `show`,
-  `replay` (prints must match on the same build), `done <id> <commit>`.
-- Brush size from the wheel goes by distance (60 px a size), for the trackpad.
-- Heat tool (H) and temperature view (T) on the GPU path; the hand-back keeps every particle inside the maximum
-  principle. ADR 0048 has the numbers.
-- **Next, ADR 0048 stage A part 2:** phase change and ice, cases first (pool freezes from the top, ice floats, ice
-  melts and cools water, energy band). Then B multigrid viscosity (`thick/tar-on-puddle`), C oobleck, D salt, E fire.
+  `node tools/notes.mjs list` at the start of a session: open recordings are Robin's bug reports. `transcribe`,
+  `show`, `replay` (prints must match on the same build), `done <id> <commit>`.
+- Heat tool (H) and temperature view (T) on the GPU path. ADR 0048 has the numbers.
+- **Next:** a case for ice melting in warm water (the water cools by the latent heat), then ADR 0048 stage B
+  multigrid viscosity (`thick/tar-on-puddle`), C oobleck, D salt, E fire.
 
 ## Latest (2026-10-07): stiff liquids in the projection (ADR 0047), harness cases, optics filmstrip
 

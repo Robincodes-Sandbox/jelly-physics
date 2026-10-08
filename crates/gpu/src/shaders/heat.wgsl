@@ -1,14 +1,21 @@
 // Heat (ADR 0045), once a tick after the substeps, on the matter grid. Each particle carries enthalpy in J/kg from
-// 20 C in `state`, beside `parts`; temperature is h / c until phase change (stage 3). Gather sums each cell's heat
+// 20 C in `state`, beside `parts`; temperature follows it on the material's phase curve (ADR 0048). Gather sums each cell's heat
 // capacity and heat in fixed point; conduct moves heat across the cell faces from the old temperatures, capped so no
 // face overshoots; the hand-back takes every particle in a cell to the cell's new temperature plus its own difference
 // from the cell's old one, shrunk by the share of the cell exchanged this tick (ADR 0048): the cell's energy is kept
-// exactly and no particle passes the hottest or coldest it could have reached.
+// exactly and no particle passes the hottest or coldest it could have reached. The hand-back adds the change of
+// temperature times c to the enthalpy, so on a plateau the heat goes into the latent part; past the plateau's far
+// end a particle takes the other form, its enthalpy scaled so mass times enthalpy is kept.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 struct State { h: f32, w: u32 }
 // Per material id: a particle's heat capacity J/K, specific heat J/kg K, conductivity W/m K, emissivity, spawn
-// enthalpy J/kg. Slot 0 holds the tick's settings instead, read through the functions below.
-struct Mat { cap: f32, c: f32, k: f32, eps: f32, h0: f32, _a: f32, _b: f32, _c: f32 }
+// enthalpy J/kg; the phase curve: the melting point from 20 C, the plateau's ends J/kg, the material below it and
+// above it (0 for none), the enthalpy's factor on a change, and the density excess of the form below and above.
+// Slot 0 holds the tick's settings instead, read through the functions below.
+struct Mat {
+    cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
+    lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
+}
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> state: array<State>;
 @group(0) @binding(4) var<storage, read_write> mats: array<Mat>;
@@ -44,17 +51,32 @@ fn cell_of(x: vec2<f32>) -> u32 {
 // Slot 0 is not a material: an id past the table reads the last row, and the table's rows all have c > 0.
 fn material(k: u32) -> u32 { return clamp(parts[k].m & 0xffffu, 1u, arrayLength(&mats) - 1u); }
 
+// Temperature from 20 C at enthalpy h: the plateau holds it at the melting point.
+fn temp(m: Mat, h: f32) -> f32 { return m.tm + (h - clamp(h, m.h_lo, m.h_hi)) / m.c; }
+
+// Conductivity at enthalpy h: across the plateau, the share frozen conducts as the solid does, the rest as the liquid
+// (the enthalpy method's mushy zone), so a freezing front is not held back by a cell that is still all liquid.
+fn conductivity(m: Mat, h: f32) -> f32 {
+    let w = m.h_hi - m.h_lo;
+    if (w <= 0.0) { return m.k; }
+    let frozen = clamp((m.h_hi - h) / w, 0.0, 1.0);
+    let last = arrayLength(&mats) - 1u;
+    if (m.lo_to != 0u) { return mix(m.k, mats[min(m.lo_to, last)].k, frozen); }
+    if (m.hi_to != 0u) { return mix(mats[min(m.hi_to, last)].k, m.k, frozen); }
+    return m.k;
+}
+
 @compute @workgroup_size(256)
 fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let m = mats[material(k)];
-    let t = clamp(state[k].h / m.c, t_lo(), t_hi());
+    let t = clamp(temp(m, state[k].h), t_lo(), t_hi());
     let w = round(m.cap / cap_unit());
     let c = 4u * cell_of(parts[k].x);
     atomicAdd(&cells[c], i32(w));
     atomicAdd(&cells[c + 1u], i32(round(m.cap * t / heat_unit())));
-    atomicAdd(&cells[c + 2u], i32(round(w * m.k / k_max())));
+    atomicAdd(&cells[c + 2u], i32(round(w * conductivity(m, state[k].h) / k_max())));
     atomicAdd(&cells[c + 3u], i32(round(w * m.eps)));
 }
 
@@ -122,12 +144,23 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let m = mats[material(k)];
     let c = cell_of(parts[k].x);
     let a = cell(c);
-    let t = clamp(state[k].h / m.c, t_lo(), t_hi());
+    let t = clamp(temp(m, state[k].h), t_lo(), t_hi());
     // The particle's difference from the cell in the units the gather summed, so the differences of one material's
     // particles in a cell sum to zero exactly and shrinking them moves no energy.
     let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
     let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
-    state[k].h = m.c * clamp(t1, t_lo(), t_hi());
+    var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t);
+    // Past the plateau's far end, the other form: the material bits change, the colour seed stays.
+    if (m.lo_to != 0u && h < m.h_lo) {
+        parts[k].m = (parts[k].m & 0xffff0000u) | m.lo_to;
+        parts[k].d = m.d_lo;
+        h *= m.ratio;
+    } else if (m.hi_to != 0u && h > m.h_hi) {
+        parts[k].m = (parts[k].m & 0xffff0000u) | m.hi_to;
+        parts[k].d = m.d_hi;
+        h *= m.ratio;
+    }
+    state[k].h = h;
 }
 
 // The heat tool: each particle within the radius changes temperature by the tool's step times a smooth falloff, held
@@ -139,7 +172,7 @@ fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
     let d = length(parts[k].x - vec2<f32>(tool[0], tool[1])) / tool[2];
     if (!(d < 1.0)) { return; }
     let m = mats[material(k)];
-    let t = state[k].h / m.c;
+    let t = temp(m, state[k].h);
     let w = (1.0 - d * d) * (1.0 - d * d);
-    state[k].h = m.c * clamp(t + tool[3] * w, t_lo(), t_hi());
+    state[k].h += m.c * (clamp(t + tool[3] * w, t_lo(), t_hi()) - t);
 }

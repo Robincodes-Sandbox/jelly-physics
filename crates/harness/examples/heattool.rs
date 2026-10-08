@@ -14,7 +14,7 @@ fn main() -> Result<(), String> {
     let secs: u32 = a.get(1).and_then(|v| v.parse().ok()).unwrap_or(3);
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     let water = sim.table.id("water").ok_or("no water")?;
-    let c_w = sim.table.get(water).ok_or("no water row")?.specific_heat_j_kg_k;
+    let w_row = sim.table.get(water).ok_or("no water row")?.clone();
     let mut c = commands_at(&sc, 0);
     c.push(Command::Fill { material: water, rect: PixelRect { x0: WALL, y0: WALL, x1: WALL + SANDBOX_W, y1: WALL + 40 } });
     sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
@@ -37,7 +37,7 @@ fn main() -> Result<(), String> {
             live.tick(dt, still)?;
         }
         live.matter.read_particles(&mut p)?;
-        let t: Vec<f32> = p.enthalpy_j_kg.iter().map(|h| 20.0 + h / c_w).collect();
+        let t: Vec<f32> = p.enthalpy_j_kg.iter().map(|&h| w_row.temperature_at(h)).collect();
         let (lo, hi) = t.iter().fold((f32::MAX, f32::MIN), |(a, b), &x| (a.min(x), b.max(x)));
         let mean = t.iter().sum::<f32>() / t.len().max(1) as f32;
         let bad = t.iter().filter(|x| !x.is_finite()).count();

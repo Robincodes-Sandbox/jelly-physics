@@ -61,3 +61,10 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
     Then https://192.168.0.59/ (or https://robins-macbook-pro.local/). WebGPU needs iOS 26; older falls back to the CPU
     wasm. "menu" opens the controls; the top right reads fps and ticks a second, 60 ticks/s being real time. Tell
     me both numbers with water poured to about a third of the screen.
+
+13. **Ice: how should a frozen crust look?** https://pixel-game-4.projects.localhost/filmstrips/ice-freeze.png: water
+    poured, the heat tool on cool dragged along the surface, then warmed back (ADR 0048). Ice is a cohesive grain, so
+    it rises and floats; between the grains the background shows, and the crust reads as white speckle with dark
+    holes rather than a sheet. Live: https://pixel-game-4.projects.localhost/, pour water, H, pick cool, drag across
+    the surface. Options: leave it; fill the gaps between touching ice grains in the view (a look change only); or
+    draw ice grains that touch water with the water behind them. Which?

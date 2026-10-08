@@ -7,6 +7,8 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{MaterialId, Settings, Table, AMBIENT_C};
 use jp_world::World;
 
+use crate::taken::Taken;
+
 /// A particle's state (ADR 0043): enthalpy J/kg from 20 C, and a packed word for moisture and damage (stages 3, 4).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
@@ -16,6 +18,9 @@ pub(crate) struct State {
 }
 
 pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
+
+/// The words in a row of `mats`, as heat.wgsl's `Mat`.
+pub(crate) const ROW: usize = 16;
 
 /// The most particles a cell's fixed-point sums leave room for; a liquid packs at most about ten.
 const CELL_PARTICLES: f32 = 32.0;
@@ -39,7 +44,7 @@ pub(crate) struct Heat {
     /// Per material id: the enthalpy it spawns with, J/kg.
     h0: Vec<f32>,
     /// Slot 0 of `mats` as last written: air W/m2 K, air from 20 C, coldest and hottest from 20 C, tick s.
-    header: [f32; 8],
+    header: [f32; ROW],
     heat_unit: f32,
     /// Heat lost to the air in the last tick, J.
     pub to_air_j: f64,
@@ -66,7 +71,7 @@ pub(crate) struct Bufs<'a> {
 impl Heat {
     /// For a box of `cfg.nx` by `cfg.ny` cells with room for `capacity` particles, its `state` from `state_buffer`
     /// holding `states`.
-    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cfg: Cfg, b: Bufs, (table, settings): (&Table, &Settings), (state, states): (wgpu::Buffer, &[State]), capacity: u32) -> Heat {
+    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cfg: Cfg, b: Bufs, (table, settings, taken): (&Table, &Settings, &Taken), (state, states): (wgpu::Buffer, &[State]), capacity: u32) -> Heat {
         let s = settings.pixel_size_m;
         let air = settings.heat.air_c - AMBIENT_C;
         let rows: Vec<_> = (1..=table.len() as u16).filter_map(|id| table.get(MaterialId(id))).collect();
@@ -81,13 +86,20 @@ impl Heat {
         let span = lo.abs().max(hi.abs()).max(1.0);
         let cap_unit = CELL_PARTICLES * cap_max / FULL_SCALE;
         let heat_unit = cap_unit * span;
-        let mut mats = vec![[0.0f32; 8]; table.len() + 1];
+        let mut mats = vec![[0.0f32; ROW]; table.len() + 1];
         let mut h0 = vec![0.0; table.len() + 1];
         for (k, m) in rows.iter().enumerate() {
-            mats[k + 1] = [cap(m), m.specific_heat_j_kg_k, m.conductivity_w_m_k, m.emissivity, m.spawn_enthalpy_j_kg(), 0.0, 0.0, 0.0];
-            h0[k + 1] = m.spawn_enthalpy_j_kg();
+            let p = &m.phase;
+            // A change of form only into a material the solver takes: the target's id and density excess.
+            let to = |t: Option<MaterialId>| t.and_then(|t| taken.of(t.0)).filter(|&(id, _)| id != 0);
+            let (lo_to, lo_d) = to(p.lo_to).unwrap_or((0, 0.0));
+            let (hi_to, hi_d) = to(p.hi_to).unwrap_or((0, 0.0));
+            let (ids, h) = ([lo_to, hi_to].map(f32::from_bits), m.spawn_enthalpy_j_kg());
+            mats[k + 1] = [cap(m), m.specific_heat_j_kg_k, m.conductivity_w_m_k, m.emissivity, h, p.melt_c - AMBIENT_C, p.h_lo, p.h_hi, ids[0], ids[1], p.ratio, lo_d, hi_d, 0.0, 0.0, 0.0];
+            h0[k + 1] = h;
         }
-        let header = [settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32, 0.0, 0.0, 0.0];
+        let mut header = [0.0; ROW];
+        header[..5].copy_from_slice(&[settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32]);
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;

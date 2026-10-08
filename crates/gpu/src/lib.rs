@@ -89,6 +89,10 @@ pub struct GpuMatter {
     friction_ops: Vec<Op>,
     friction_at: usize,
     pub(crate) grains: bool,
+    /// Whether any particle could freeze into a grain (ADR 0048): the friction is encoded once heat is on too.
+    pub(crate) freezable: bool,
+    /// Per material id: a pixel's mass, kg, for a particle read back in another form than it went in.
+    pixel_mass_kg: Vec<f32>,
     /// The viscosity (viscosity.rs), encoded once `viscous` is set: the gather and stiff faces at `viscous_pre_at`,
     /// before the projection, the sweeps at `viscous_at` after it (ADR 0047).
     viscous_pre: Vec<Op>,
@@ -171,6 +175,7 @@ impl GpuMatter {
         self.heat.upload(&self.gpu.queue, &heat::states_of(world));
         self.p.np = parts.len() as u32;
         self.grains = parts.iter().any(|q| self.taken.is_grain(q.m));
+        self.freezable = parts.iter().any(|q| self.taken.freezes(q.m));
         self.viscous = parts.iter().any(|q| self.taken.is_viscous(q.m));
         Ok(())
     }
@@ -316,6 +321,7 @@ impl GpuMatter {
         let mut zero_f = zero_op;
         let friction_ops = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
+        let freezable = parts_host.iter().any(|q| taken.freezes(q.m));
         if m.granular_model == jp_materials::GranularModel::Frictional {
             ops.push(Op { pipe: gpu.pipe(&upd_m, "free"), bind: on_vel, groups: gp(nf) });
         }
@@ -332,7 +338,7 @@ impl GpuMatter {
         let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         tick_ops.push(bodies.zero);
         let hb = heat::Bufs { parts: &parts, solid: &solid };
-        let heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings), (state, &states), capacity);
+        let heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
 
         Ok(GpuMatter {
             levels: solver.levels(),
@@ -347,6 +353,8 @@ impl GpuMatter {
             friction_ops,
             friction_at,
             grains,
+            freezable,
+            pixel_mass_kg: (0..=table.len() as u16).map(|id| table.get(jp_materials::MaterialId(id)).map_or(0.0, |m| m.pixel_mass_kg(s))).collect(),
             viscous_pre,
             viscous_pre_at,
             viscous_ops,
@@ -442,6 +450,8 @@ impl GpuMatter {
     /// One tick of `dt_s`, in equal substeps sized by the CFL on the previous tick's fastest particle.
     pub fn step(&mut self, dt_s: f32) -> Result<GpuStats, String> {
         let n = self.size_substeps(dt_s);
+        // A change of form is not read back: once it can happen, the friction runs as if it had.
+        self.grains |= self.freezable && self.heat.on;
         self.gpu.queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&self.p));
         let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("tick") });
         {
@@ -460,8 +470,8 @@ impl GpuMatter {
         Ok(GpuStats { substeps: n, max_speed_m_s: self.vmax })
     }
 
-    /// Writes positions, velocities and affine terms back into `p`, which must be the particles the solver was
-    /// built from.
+    /// Writes positions, velocities, affine terms and material back into `p`, which must be the particles the solver
+    /// was built from; a particle that changed form (ADR 0048) takes the other material's pixel mass.
     pub fn read_particles(&self, p: &mut Particles) -> Result<(), String> {
         if self.p.np == 0 {
             return Ok(());
@@ -471,6 +481,11 @@ impl GpuMatter {
         for (k, q) in parts.iter().enumerate().take(p.len()) {
             (p.x_m[k], p.y_m[k], p.vx_m_s[k], p.vy_m_s[k]) = (q.x[0], q.x[1], q.v[0], q.v[1]);
             (p.cux[k], p.cuy[k], p.cvx[k], p.cvy[k]) = (q.cu[0], q.cu[1], q.cv[0], q.cv[1]);
+            let m = (q.m & 0xffff) as u16;
+            if m != p.material[k] && m != 0 {
+                p.material[k] = m;
+                p.mass_kg[k] = self.pixel_mass_kg.get(usize::from(m)).copied().unwrap_or(p.mass_kg[k]);
+            }
         }
         if self.heat.on {
             let bytes = self.gpu.read(&self.heat.state, heat::STATE_BYTES * u64::from(self.p.np))?;

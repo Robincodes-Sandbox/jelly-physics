@@ -20,9 +20,12 @@ const COMMON: &[&str] = &[
 /// Per family: the keys it must have, then the ones it may.
 fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
     match family {
-        Family::Liquid => (&["viscosity_pa_s", "deep_rgb"], &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c"]),
-        Family::Granular => (&["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"], &[]),
-        Family::Solid => (&["friction_angle_deg", "restitution"], &[]),
+        Family::Liquid => (
+            &["viscosity_pa_s", "deep_rgb"],
+            &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen"],
+        ),
+        Family::Granular => (&["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"], &["melted"]),
+        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted"]),
     }
 }
 
@@ -85,5 +88,6 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             return fail("source is empty: every measured constant has one".into());
         }
     }
-    Ok(())
+    let named = |k: usize, key: &str| rows.get(k).and_then(|r| r.as_table()).is_some_and(|r| r.contains_key(key));
+    crate::phase::check(materials, named)
 }

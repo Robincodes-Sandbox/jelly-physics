@@ -26,7 +26,7 @@ struct Ctl {
 // [the last grain in it] as index + 1: the CPU renderer goes through particles in order and the last one wins, which
 // the highest index is.
 @group(0) @binding(8) var<storage, read_write> tag: array<atomic<u32>>;
-// The particles' enthalpy and heat.wgsl's materials, 8 words a row, the specific heat second: for the temperature view.
+// The particles' enthalpy and heat.wgsl's materials, 16 words a row (`Mat`): for the temperature view.
 struct State { h: f32, w: u32 }
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> heat: array<f32>;
@@ -205,8 +205,10 @@ fn thermal(@builtin(global_invocation_id) id: vec3<u32>) {
     if (c >= npix() || ctl.mode != 1u || terrain(c) != 0u) { return; }
     let k = drawn(c);
     if (k == 0u || k > P.np) { return; }
-    let m = clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 8u - 1u);
-    let t = state[k - 1u].h / heat[8u * m + 1u];
+    let m = 16u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 16u - 1u);
+    // heat.wgsl's `temp`: c, then the melting point and the plateau's ends.
+    let h = state[k - 1u].h;
+    let t = heat[m + 5u] + (h - clamp(h, heat[m + 6u], heat[m + 7u])) / heat[m + 1u];
     let own = vec3<f32>(f32(img[c] & 255u), f32((img[c] >> 8u) & 255u), f32((img[c] >> 16u) & 255u)) / 255.0;
     let o = mix(own, thermal_colour(t), 0.8);
     let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));

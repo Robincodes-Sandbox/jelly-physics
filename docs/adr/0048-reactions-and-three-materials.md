@@ -30,8 +30,9 @@ follows that stage: wood and oil glow and char first, then smoke and flame.
   - The tool: a brush that adds or removes heat at a power from data (W), clamped to a range (-50 C to 1200 C).
   - The view: a temperature overlay, a diverging colour scale, cold blue through ambient to hot.
   - Phase change in the heat pass: T(h) gets a plateau at `melt_c` `latent_j_kg` wide. Particles cross the plateau's
-    end and take the other form's id and density, keeping position, velocity and enthalpy per kg. The hand-back
-    already shares heat by capacity, so a cell on the plateau holds its temperature while its enthalpy moves.
+    end and take the other form's id and density, keeping position and velocity, and energy (mass times enthalpy:
+    the enthalpy is scaled by the density ratio). The hand-back adds c dT to the enthalpy, so a cell on the plateau
+    holds its temperature while its enthalpy moves.
     The particle count is the integer mass unit: kg change by the density ratio (917 against 1000), and the 9 %
     expansion is not modelled until volume per particle is.
   - Ice is a cohesive granular material, as ADR 0030 planned for frozen matter. Cases: a pool freezes from the top
@@ -71,6 +72,37 @@ the fixed-point mean instead, it drifted 1 %).
 
 The view's kernel is one dispatch over the picture's pixels, returning at once when the view is off; the tool runs
 only while it is held. Neither touches the substep, so `data/budget.toml` is unchanged.
+
+**Phase change and ice** (stage A, second part). `crates/materials/src/phase.rs`: a liquid row with `melt_c`,
+`latent_j_kg` and `frozen`, and the row it names with `melted` back, share one curve. Each row keeps enthalpy in J/kg
+of itself from 20 C; T = Tm + (h - clamp(h, h_lo, h_hi)) / c, so a row without a pair is still 20 + h / c. The
+liquid's plateau is [h_m - L, h_m] with h_m = c_l (Tm - 20); the solid's is the same in its own units, times
+rho_l / rho_s, so a particle's energy is the same either side of a change and a particle that freezes and melts comes
+back where it was. Hysteresis is the plateau: the liquid freezes only below it, the solid melts only above it.
+`Material::temperature_at` and `enthalpy_at` are the one implementation the spawn, the measures and the viscosity
+curve use; `heat.wgsl` `temp` and `view.wgsl` `thermal` are the same line.
+
+On the GPU, `Mat` grew to 16 words (`heat::ROW`): the melting point, the plateau's ends, the forms below and above,
+the enthalpy factor and the forms' density excess. `hand_back` adds c (T' - T), and past a plateau's far end rewrites
+the particle's material bits (the colour seed stays), its density excess and its enthalpy. `warm` adds the same way.
+The gather's conductivity on the plateau is the enthalpy method's mushy zone, liquid to solid by the share frozen:
+with the liquid's 0.6 W/m K across the cell still freezing, the front's second cell froze at 17.8 s, against 13 to
+15 s from Stefan; with the mix, at 11 s. The change is not read back, so `freezable` turns the friction on once heat
+is on and any particle could become a grain (no cost for water at ambient). The harness reads each particle's
+material back with its position (`read_particles`), with the other form's pixel mass.
+
+| case | result |
+|---|---|
+| phase/freeze-top: pool at 0 C under -20 C air, Ste 0.126 | ice 80 at 5 s (band 77 to 115), 160 at 20 s (157 to 236), on top; count and heat kept exactly (1.0000); PASS |
+| phase/ice-floats: a block of ice at the bottom of a pool | rises to 24 to 32 px, none melts at 0 C; PASS |
+| heat, look/lava, thick on the GPU; all cases on the CPU | as before: the same WRONGs at the parent commit (lava cooling, tar-on-puddle, honey spray, the heaps' flicker, sand repose) |
+| `jp budget` | heat 0.04 ms (allocation 0.10); OK |
+
+The front moves a matter cell (2 px) at a time: the cell's particles share its temperature, so they cross the plateau
+together. A finer front needs per-particle conduction within the cell; the bands hold at this size. Still open from
+the stage's list: ice in warm water melting and the water cooling by the latent heat, as a case. In the viewer, ice
+from the cold tool floats as a crust of grains with dark gaps between them
+(`public/filmstrips/ice-freeze.png`); its look waits on Robin.
 
 ## CPU backport
 

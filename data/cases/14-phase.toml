@@ -1,0 +1,120 @@
+# Phase change (ADR 0048 stage A): water and ice. One enthalpy curve for both forms, a plateau at the melting point
+# `latent_j_kg` wide; a particle takes the other form at the plateau's far end. GPU only (ADR 0035). Latent heat and
+# both specific heats are cut a thousandfold together where a case needs seconds rather than hours: the Stefan number
+# c dT / L, which sets the shape of the solution, is unchanged.
+
+[[case]]
+id = "phase/freeze-top"
+category = "phase"
+title = "a pool at 0 C under -20 C air freezes from the top at the rate Stefan gives"
+about = "Water 10 px deep at 0 C (the top of its plateau), wall to wall, under air at -20 C with a strong surface coefficient (1000 W/m2 K) and no radiation, so conduction through the growing ice sets the rate. Quasi-steady Stefan with the surface resistance: s^2 / (2 k) + s / H = dT t / (rho_i L). Ste = c_i dT / L = 0.126, as for real ice, so the quasi-steady answer is within about 2 % of Neumann's."
+gpu_only = true
+world = [40, 20]
+seconds = 20
+set = { "heat.air_c" = -20.0, "heat.air_w_m2_k" = 1000.0, "water.emissivity" = 0.0, "ice.emissivity" = 0.0, "water.temperature_c" = 0.0, "water.latent_j_kg" = 334.0, "water.specific_heat_j_kg_k" = 4.186, "ice.specific_heat_j_kg_k" = 2.1 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 10]
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.series]]
+name = "ice_y"
+measure = "com_y_px"
+material = "ice"
+[[case.series]]
+name = "water_y"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "all"
+measure = "count"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.series]]
+name = "t_min"
+measure = "temp_min_c"
+[[case.series]]
+name = "t_mean"
+measure = "temp_mean_c"
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+[[case.series]]
+name = "out"
+measure = "heat_out_j"
+[[case.expect]]
+series = "ice"
+reduce = "last"
+to = 5
+range = [77.0, 115.0]
+kind = "law"
+basis = "rho_i 917, L 334 J/kg, k_i 2.2 W/m K, H 1000, dT 20 K: s^2 / 4.4 + s / 1000 = 3.265e-4 m gives s = 2.39 px at 5 s, 96 particles across 40 px; within 20 %"
+[[case.expect]]
+series = "ice"
+reduce = "last"
+range = [157.0, 236.0]
+kind = "law"
+basis = "s = 4.91 px at 20 s (s^2 / 4.4 + s / 1000 = 1.306e-3), 196 particles across 40 px; within 20 %"
+[[case.expect]]
+series = "ice_y"
+reduce = "last"
+range = [5.0, 20.0]
+kind = "law"
+basis = "it freezes from the top: the ice's centre is above the water's (the water's at about 2.5 px when 5 px are frozen), and ice is lighter, so it stays there"
+[[case.expect]]
+series = "all"
+reduce = "span"
+from = 0.1
+range = [0, 0]
+kind = "conservation"
+basis = "a particle changes form, it is not made or lost"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "the heat in the box plus what left through the top: kept to 0.1 % through the change of form"
+
+[[case]]
+id = "phase/ice-floats"
+category = "phase"
+title = "a block of ice at the bottom of a pool rises to the top"
+about = "Ice at 917 kg/m3 under water at 1000, both at 0 C so neither melts nor freezes in the time. Ice is granular: it rises as grains and spreads into a floating layer, 91.7 % under the surface."
+gpu_only = true
+world = [40, 40]
+seconds = 10
+set = { "water.temperature_c" = 0.0, "ice.temperature_c" = 0.0 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 30]
+[[case.do]]
+fill = "ice"
+rect = [12, 0, 28, 8]
+[[case.series]]
+name = "ice_y"
+measure = "com_y_px"
+material = "ice"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.expect]]
+series = "ice_y"
+reduce = "last"
+range = [24.0, 32.0]
+kind = "law"
+basis = "128 ice particles on a surface 40 px wide make a layer about 3.2 px thick, 91.7 % under: its centre about 1.3 px below the water's top at about 30 px"
+[[case.expect]]
+series = "ice"
+reduce = "span"
+from = 0.1
+range = [0, 0]
+kind = "conservation"
+basis = "at 0 C on both sides nothing melts or freezes"

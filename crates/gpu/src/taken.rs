@@ -24,6 +24,8 @@ pub(crate) struct Taken {
     excess: Vec<Option<f32>>,
     /// Per material id: whether it is a grain.
     granular: Vec<bool>,
+    /// Per material id: whether it changes form into a grain (ADR 0048), as a liquid freezes.
+    freezes: Vec<bool>,
     /// The reference liquid, whose density the potential is scaled to: water, else the first thin liquid taken.
     pub reference: u16,
     /// Per material id: the viscosity the GPU solves for, Pa s; zero for thin liquids and grains.
@@ -49,11 +51,12 @@ impl Taken {
         let all = 0..=table.len() as u16;
         let excess = all.clone().map(|id| liquid(id).or_else(|| grain(id)).map(|m| m.density_kg_m3 / rho_ref - 1.0)).collect();
         let granular = all.clone().map(|id| grain(id).is_some()).collect();
+        let freezes = all.clone().map(|id| table.get(MaterialId(id)).and_then(|m| m.phase.lo_to.or(m.phase.hi_to)).is_some_and(|t| grain(t.0).is_some())).collect();
         let viscous = |id: u16| liquid(id).filter(|m| m.viscosity_pa_s >= min);
         let viscosity = all.clone().map(|id| viscous(id).map_or(0.0, |m| m.viscosity_pa_s)).collect();
         let viscosity_curve = all.clone().map(|id| viscous(id).and_then(|m| m.viscosity_curve())).collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, reference, viscosity, viscosity_min: min, viscosity_curve, viscous_ratio_max }
+        Taken { excess, granular, freezes, reference, viscosity, viscosity_min: min, viscosity_curve, viscous_ratio_max }
     }
 
     /// The particle's material and density excess for `material`, zero meaning the reference; None where the GPU
@@ -71,6 +74,11 @@ impl Taken {
     /// Whether a particle's material word is a grain's.
     pub fn is_grain(&self, word: u32) -> bool {
         self.granular.get((word & 0xffff) as usize).copied().unwrap_or(false)
+    }
+
+    /// Whether a particle's material word changes form into a grain's when heat takes it past its plateau.
+    pub fn freezes(&self, word: u32) -> bool {
+        self.freezes.get((word & 0xffff) as usize).copied().unwrap_or(false)
     }
 
     /// The grains as a bitmask of material ids, as the view tells them from liquids; ids over 31 are left out.

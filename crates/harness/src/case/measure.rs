@@ -298,7 +298,8 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         },
         "temp_max_c" | "temp_min_c" | "temp_mean_c" => {
             let c = |k: usize| f64::from(sim.table.get(jp_materials::MaterialId(p.material[k])).map_or(1.0, |m| m.specific_heat_j_kg_k));
-            let t = |k: usize| f64::from(jp_materials::AMBIENT_C) + f64::from(p.enthalpy[k]) / c(k);
+            let row = |k: usize| sim.table.get(jp_materials::MaterialId(p.material[k]));
+            let t = |k: usize| f64::from(row(k).map_or(jp_materials::AMBIENT_C, |m| m.temperature_at(p.enthalpy[k])));
             match name {
                 "temp_max_c" => if keep.is_empty() { f64::NAN } else { fold(&t, true) },
                 "temp_min_c" => if keep.is_empty() { f64::NAN } else { fold(&t, false) },
