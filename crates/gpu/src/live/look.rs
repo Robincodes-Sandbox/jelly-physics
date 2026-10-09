@@ -71,6 +71,8 @@ const RELIEF_GROUP: u32 = 64;
 /// Depth steps a column of the 3D look marches across all the flats: enough that a step rises less than a row on the
 /// sea. `relief.wgsl` holds a row, a normal, a shade and the bed's row for each step of each column.
 const RELIEF_STEPS: u32 = 512;
+/// Words `surface.wgsl` keeps a flat column: its WORDS, nine and two for each of nine heap slices.
+pub const SURF_WORDS: usize = 27;
 
 /// Grain colours a material: one per seed.
 const SEEDS: usize = 256;
@@ -152,13 +154,14 @@ pub(super) fn build(
     let flats = ctl.nflat > 1;
     let field = (RELIEF_STEPS + 1) * w;
     let size = |n: u64| if flats { n } else { 4 };
-    let surf = g.storage("flat surfaces", size(24 * u64::from(w) * super::flats::MAX_FLATS as u64));
+    let surf = g.storage("flat surfaces", size(4 * SURF_WORDS as u64 * u64::from(w) * super::flats::MAX_FLATS as u64));
     let deep = g.storage("relief", size(4 * u64::from(np)));
     if flats {
         let steps = g.storage("relief steps", 16 * u64::from(field));
         let src = format!(
-            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\n{}{}",
+            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\n{}{}{}",
             include_str!("../shaders/surface.wgsl"),
+            include_str!("../shaders/ground.wgsl"),
             include_str!("../shaders/relief.wgsl")
         );
         let sm = g.module("flat surfaces", &src, 7);
@@ -166,7 +169,12 @@ pub(super) fn build(
         let per_flat = groups(w * super::flats::MAX_FLATS as u32);
         view_ops.push(Op { pipe: g.pipe(&sm, "surface"), bind: sb, groups: per_flat });
         view_ops.push(Op { pipe: g.pipe(&sm, "edges"), bind: sb, groups: groups(super::flats::MAX_FLATS as u32) });
+        view_ops.push(Op { pipe: g.pipe(&sm, "median"), bind: sb, groups: per_flat });
+        view_ops.push(Op { pipe: g.pipe(&sm, "low"), bind: sb, groups: per_flat });
         view_ops.push(Op { pipe: g.pipe(&sm, "shape"), bind: sb, groups: per_flat });
+        view_ops.push(Op { pipe: g.pipe(&sm, "soften"), bind: sb, groups: per_flat });
+        view_ops.push(Op { pipe: g.pipe(&sm, "heaps"), bind: sb, groups: groups(w * super::flats::MAX_FLATS as u32 * 9) });
+        view_ops.push(Op { pipe: g.pipe(&sm, "rise"), bind: sb, groups: groups(field) });
         view_ops.push(Op { pipe: g.pipe(&sm, "field"), bind: sb, groups: groups(field) });
         view_ops.push(Op { pipe: g.pipe(&sm, "relief"), bind: sb, groups: Dispatch::Direct([w.div_ceil(RELIEF_GROUP), 1]) });
     }

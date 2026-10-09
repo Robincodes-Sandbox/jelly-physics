@@ -109,6 +109,9 @@ fn main() -> Result<(), String> {
         println!("  {n:12} {:6.3} ms", substeps * phase(&step, n));
     }
     println!("  {:12} {:6.3} ms", "view", phase(&view, "view"));
+    for (k, ms, _) in view.iter().skip(1) {
+        println!("    {k:24} {ms:6.3} ms");
+    }
     if differing > 0 {
         return Err(format!("{differing} pixels differ with the hidden pixels skipped"));
     }

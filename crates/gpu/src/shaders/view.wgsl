@@ -25,6 +25,10 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 const LIQUID: u32 = 2u;
 // Set by `boxsum` on a pixel the screen does not show (`hidden`): the kernels after it leave the pixel as it was.
 const HIDDEN: u32 = 4u;
+// Set by `drops` on a pixel drawn as a drop: liquid to the 3D look's surfaces, not ground.
+const SPRAY: u32 = 8u;
+// Bits 8 to 13: a drawn grain's material plus one, for the 3D look's surfaces (`surface.wgsl`) to texture it in depth.
+const GRAIN_AT: u32 = 8u;
 
 // A particle's material and colour seed (taken.rs `word`).
 fn mat(p: Part) -> u32 { return p.m & 0xffffu; }
@@ -201,12 +205,17 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || (atomicLoad(&flags[c]) & HIDDEN) != 0u) { return; }
     let t = atomicLoad(&tag[npix() + c]);
-    if (t != 0u) { img[c] = look[1u + slot(t & 31u)]; }
+    if (t != 0u) {
+        img[c] = look[1u + slot(t & 31u)];
+        atomicOr(&flags[c], SPRAY);
+    }
     // Grains after drops, as the CPU draws them.
     let g = atomicLoad(&tag[2u * npix() + c]);
     if (g != 0u) {
         let m = parts[g - 1u].m;
         img[c] = look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)];
+        atomicAnd(&flags[c], ~SPRAY);
+        atomicOr(&flags[c], (min(m & 0xffffu, 62u) + 1u) << GRAIN_AT);
     }
 }
 

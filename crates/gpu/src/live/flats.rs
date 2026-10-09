@@ -111,12 +111,11 @@ impl Live {
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
-    /// The 3D look's surfaces as the last picture found them: per flat and column, the row above the flat's floor (0
-    /// for none), the colour, with bit 24 set for a liquid's, and the row smoothed across columns as an f32's bits; then
-    /// the same three for the bed under a liquid (the surface itself where there is none).
-    pub fn surfaces(&self) -> Result<Vec<[u32; 6]>, String> {
+    /// The 3D look's surfaces as the last picture found them: per flat and column, `surface.wgsl`'s words, the first the
+    /// row above the flat's floor (0 for none) and the second its colour, with bit 24 set for a liquid's.
+    pub fn surfaces(&self) -> Result<Vec<[u32; super::look::SURF_WORDS]>, String> {
         let bytes = self.matter.gpu.read(&self.surf, self.surf.size())?;
-        Ok(bytemuck::cast_slice::<u8, u32>(&bytes).as_chunks::<6>().0.to_vec())
+        Ok(bytemuck::cast_slice::<u8, u32>(&bytes).as_chunks::<{ super::look::SURF_WORDS }>().0.to_vec())
     }
 
     /// Whether liquid crosses between the flats (ADR 0050 stage C; the default), or each flat keeps its own.

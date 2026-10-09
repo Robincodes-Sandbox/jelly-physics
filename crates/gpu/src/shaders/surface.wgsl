@@ -1,11 +1,12 @@
-// The 3D look's height field (ADR 0050, `live/flats.rs`): each flat's surface per column, read by `draw.wgsl`. From
+// The 3D look's height field (ADR 0050, `live/flats.rs`): each flat's surface per column, read by `relief.wgsl`. From
 // the flat's top down, the first pixel with RUN drawn pixels from it down is the surface: a lone drop or grain in the
 // air is not, and the box's terrain is not matter. Per flat and column WORDS words: the surface's row above the flat's
-// floor (0 for none); its colour, with LIQUID_TOP set when it is a liquid's: a liquid's from the run's last pixel,
-// below the bright surface row, as water seen from above is its body's colour; and the row smoothed over the columns
-// SMOOTH either side (`shape`, an f32's bits), the shape the look carries between flats while the rest stays near.
-// Then the same three for the bed: under a liquid surface, the first pixel down that is matter but not liquid, or the
-// box's ground, what the fish-tank look shows through the water; elsewhere the surface itself.
+// floor (0 for none); its colour, with LIQUID_TOP set when it is a liquid's: a liquid's from BODY rows down,
+// below the bright surface row, as water seen from above is its body's colour; the water's level (`shape`, an f32).
+// Then the bed: under a liquid surface, the first of two pixels of matter not liquid within PORE rows, or the box's ground, and
+// elsewhere the surface itself; its colour; and the ground's shape, the bed's opening (`shape`, an f32). The water's
+// colour; the ground as the look takes it, the opening softened (`soften`; a working word before it); the bed's median
+// across (`median`); then the heaps in depth (`heaps`).
 @group(0) @binding(2) var<storage, read_write> img: array<u32>;
 @group(0) @binding(3) var<storage, read_write> ctl: Ctl;
 @group(0) @binding(4) var<storage, read_write> look: array<u32>;
@@ -13,10 +14,28 @@
 @group(0) @binding(6) var<storage, read_write> surf: array<u32>;
 
 const RUN: u32 = 3u;
-const WORDS: u32 = 6u;
-const SMOOTH: u32 = 10u;
+// Heap slices in depth, a flat's worth (`heaps`), two words each from word HEAPS.
+const SLICES: u32 = 9u;
+const HEAPS: u32 = 9u;
+const WORDS: u32 = HEAPS + 2u * SLICES;
+const SMOOTH: u32 = 24u;
+const OPEN: u32 = 40u;
+// The ground's shape is averaged over this many columns either side of its opening.
+const SOFT: u32 = 12u;
+// A liquid's colour is taken this many rows under its surface, where its body is, below the bright surface rows.
+const BODY: u32 = 8u;
+const PORE: u32 = 3u;
+// A heap's side: tan 35 degrees, rows a column across or in depth.
+const REPOSE: f32 = 0.7;
+// No water level.
+const DRY: f32 = -1.0;
 const LIQUID: u32 = 2u;
 const LIQUID_TOP: u32 = 0x1000000u;
+// view.wgsl's flag on a drop's pixel: neither a surface nor a bed.
+const SPRAY: u32 = 8u;
+// A surface's colour word keeps its grain's material plus one in bits 25 to 30, from `view.wgsl`'s flags bits 8 to 13.
+const GRAIN_AT: u32 = 8u;
+const GRAIN_TOP: u32 = 25u;
 // The tallest flat a column is searched through, and the widest a flat's row is: the loops' ceiling.
 const MAX_ROWS: u32 = 4096u;
 
@@ -37,6 +56,11 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
     var col = 0u;
     var bed = 0u;
     var bcol = 0u;
+    var solid = 0xffffffffu;
+    var nwet = 0u;
+    var first = 0u;
+    var topwet = false;
+    var body = 0u;
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= fh || bed != 0u || (run >= RUN && (col & LIQUID_TOP) == 0u)) { break; }
         let ly = fh - 1u - r;
@@ -46,27 +70,47 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
         let p = img[c];
         let ground = t != 0u && (t >> 24u) != 0xfeu;
         let wet = (flags[c] & LIQUID) != 0u;
+        let drop = (flags[c] & SPRAY) != 0u;
         if (run >= RUN) {
-            // Under a liquid surface, down to its bed.
-            if (ground || (p != 0u && (p & 0xffffffu) != bg && !wet)) {
-                bed = ly + 1u;
-                bcol = select(col & 0xffffffu, p & 0xffffffu, p != 0u && (p & 0xffffffu) != bg);
+            // Under a liquid surface, down to its bed: the box's ground, or two pixels of matter that is not liquid within
+            // PORE rows, so a heap with water in its pores is the bed and a grain sinking through the water is not.
+            if (ground) {
+                if (solid != 0xffffffffu && solid <= ly + PORE) { bed = solid + 1u; }
+                else { bed = ly + 1u; bcol = t & 0xffffffu; }
+                break;
+            }
+            if (wet && body == 0u && ly + BODY <= h) { body = p & 0xffffffu; }
+            if (p != 0u && (p & 0xffffffu) != bg && !wet && !drop) {
+                if (solid != 0xffffffffu && solid <= ly + PORE) { bed = solid + 1u; continue; }
+                solid = ly;
+                bcol = (p & 0xffffffu) | (((flags[c] >> GRAIN_AT) & 63u) << GRAIN_TOP);
             }
             continue;
         }
-        if (p == 0u || (p & 0xffffffu) == bg || ground) { run = 0u; continue; }
+        if (p == 0u || (p & 0xffffffu) == bg || ground || drop) { run = 0u; continue; }
         if (run == 0u) {
             h = ly + 1u;
-            col = (p & 0xffffffu) | select(0u, LIQUID_TOP, wet);
-        } else if (run == RUN - 1u && wet) {
-            // A liquid under a bright surface row or a floating grain is a liquid's surface all the same.
-            col = (p & 0xffffffu) | LIQUID_TOP;
+            first = (p & 0xffffffu) | (((flags[c] >> GRAIN_AT) & 63u) << GRAIN_TOP);
+            col = first;
+            nwet = 0u;
+            topwet = wet;
+        }
+        if (wet) {
+            // Most of the run liquid is a liquid's surface, under a bright surface row or a floating grain all the same;
+            // a wet pixel here and there in soil is not.
+            nwet += 1u;
+            if (nwet * 2u > RUN || (run == 0u && RUN == 1u)) { col = (p & 0xffffffu) | LIQUID_TOP; }
         }
         run += 1u;
     }
     if (run < RUN) { h = 0u; }
+    // A wet top with its bed close under it is a heap standing in the water, its pores full: ground.
+    if ((col & LIQUID_TOP) != 0u && !topwet && bed != 0u && bed + 2u * RUN > h) {
+        col = first;
+    }
     if ((col & LIQUID_TOP) == 0u || h == 0u) { bed = h; bcol = col; }
     if (bed == 0u && h != 0u) { bed = 1u; bcol = col & 0xffffffu; }
+    if ((col & LIQUID_TOP) != 0u && body != 0u) { col = body | LIQUID_TOP; }
     surf[WORDS * i] = h;
     surf[WORDS * i + 1u] = col;
     surf[WORDS * i + 3u] = bed;
@@ -103,7 +147,53 @@ fn edges(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// Each column's row and bed averaged over the columns SMOOTH either side that have a surface, after `edges`.
+// Each column's bed as the ground takes it, after `edges`: the median of five columns, so a column the scan found low
+// through a gap in the soil's grains, or high on one standing grain, is neither a hollow nor a heap.
+@compute @workgroup_size(256)
+fn median(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    let n = min(ctl.nflat, 5u);
+    if (n <= 1u || ctl.cam[0].w == 0.0 || i >= ctl.vw * n) { return; }
+    let o = (i / ctl.vw) * ctl.vw;
+    let x = i % ctl.vw;
+    var v = array<f32, 5>();
+    for (var d = 0u; d < 5u; d++) {
+        let xd = u32(clamp(i32(x) + i32(d) - 2, 0, i32(ctl.vw) - 1));
+        v[d] = f32(surf[WORDS * (o + xd) + 3u]);
+    }
+    for (var a = 0u; a < 5u; a++) {
+        for (var b = a + 1u; b < 5u; b++) {
+            let lo = min(v[a], v[b]);
+            v[b] = max(v[a], v[b]);
+            v[a] = lo;
+        }
+    }
+    surf[WORDS * i + 8u] = bitcast<u32>(select(v[2], 0.0, surf[WORDS * i] == 0u));
+}
+
+// Each column's lowest bed over the columns OPEN either side that have a surface, after `edges`: the first half of an
+// opening.
+@compute @workgroup_size(256)
+fn low(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    let n = min(ctl.nflat, 5u);
+    if (n <= 1u || ctl.cam[0].w == 0.0 || i >= ctl.vw * n) { return; }
+    let o = (i / ctl.vw) * ctl.vw;
+    let x = i % ctl.vw;
+    var m = 1e9;
+    for (var d = 0u; d <= 2u * OPEN; d++) {
+        let xd = i32(x) + i32(d) - i32(OPEN);
+        if (xd < 0 || xd >= i32(ctl.vw)) { continue; }
+        let j = WORDS * (o + u32(xd));
+        if (surf[j] != 0u) { m = min(m, bitcast<f32>(surf[j + 8u])); }
+    }
+    surf[WORDS * i + 7u] = bitcast<u32>(m);
+}
+
+// Each column's ground and water, after `low`. The ground's shape is the opening of its bed, the highest of the lows
+// OPEN either side: the ground with every heap narrower than the window lifted off it, slopes and hollows kept as they
+// are. The water's level is the average of the liquid surfaces SMOOTH either side, DRY without one, and its colour
+// the nearest one's.
 @compute @workgroup_size(256)
 fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
@@ -111,15 +201,84 @@ fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
     if (n <= 1u || ctl.cam[0].w == 0.0 || i >= ctl.vw * n) { return; }
     let o = (i / ctl.vw) * ctl.vw;
     let x = i % ctl.vw;
-    var sum = vec2<f32>(0.0);
+    var sum = 0.0;
     var k = 0.0;
+    var near = 4u * SMOOTH + 2u;
+    var wcol = 0u;
     for (var d = 0u; d <= 2u * SMOOTH; d++) {
         let xd = i32(x) + i32(d) - i32(SMOOTH);
         if (xd < 0 || xd >= i32(ctl.vw)) { continue; }
         let j = WORDS * (o + u32(xd));
-        if (surf[j] != 0u) { sum += vec2<f32>(f32(surf[j]), f32(surf[j + 3u])); k += 1.0; }
+        if (surf[j] == 0u || (surf[j + 1u] & LIQUID_TOP) == 0u) { continue; }
+        sum += f32(surf[j]);
+        k += 1.0;
+        // Its colour from the nearest column of open water, a shallow edge's only where there is none.
+        let shallow = surf[j] < surf[j + 3u] + 2u * RUN;
+        let a = u32(abs(i32(d) - i32(SMOOTH))) + select(0u, 2u * SMOOTH + 1u, shallow);
+        if (a < near) { near = a; wcol = (surf[j + 1u] & 0xffffffu) | LIQUID_TOP; }
     }
-    let m = select(vec2<f32>(0.0), sum / k, k > 0.0);
-    surf[WORDS * i + 2u] = bitcast<u32>(m.x);
-    surf[WORDS * i + 5u] = bitcast<u32>(m.y);
+    var m = 0.0;
+    for (var d = 0u; d <= 2u * OPEN; d++) {
+        let xd = i32(x) + i32(d) - i32(OPEN);
+        if (xd < 0 || xd >= i32(ctl.vw)) { continue; }
+        let j = WORDS * (o + u32(xd));
+        if (surf[j] != 0u) { m = max(m, bitcast<f32>(surf[j + 7u])); }
+    }
+    surf[WORDS * i + 2u] = bitcast<u32>(select(DRY, sum / k, k > 0.0));
+    surf[WORDS * i + 5u] = bitcast<u32>(min(m, bitcast<f32>(surf[WORDS * i + 8u])));
+    surf[WORDS * i + 6u] = wcol;
+}
+
+// Each column's ground, after `shape`: its opening averaged over SOFT columns either side and kept under its bed, so
+// the opening's plateaus meet in slopes rather than steps. In the low word, which `shape` has done with.
+@compute @workgroup_size(256)
+fn soften(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    let n = min(ctl.nflat, 5u);
+    if (n <= 1u || ctl.cam[0].w == 0.0 || i >= ctl.vw * n) { return; }
+    let o = (i / ctl.vw) * ctl.vw;
+    let x = i % ctl.vw;
+    var sum = 0.0;
+    var k = 0.0;
+    for (var d = 0u; d <= 2u * SOFT; d++) {
+        let xd = i32(x) + i32(d) - i32(SOFT);
+        if (xd < 0 || xd >= i32(ctl.vw)) { continue; }
+        let j = WORDS * (o + u32(xd));
+        if (surf[j] != 0u) { sum += bitcast<f32>(surf[j + 5u]); k += 1.0; }
+    }
+    let own = bitcast<f32>(surf[WORDS * i + 5u]);
+    surf[WORDS * i + 7u] = bitcast<u32>(min(select(own, sum / k, k > 0.0), bitcast<f32>(surf[WORDS * i + 8u])));
+}
+
+// Each column's heaps in depth, after `soften`: what the ground holds over its opening spreads as a cone at REPOSE, both
+// across and in depth, so a pile poured on a flat is a mound that falls away round it rather than its column drawn out
+// through the depth. Slice s is s / (SLICES - 1) of a flat of depth away: the highest any cone within OPEN columns
+// stands there over this column, in the flat's rows, and the column whose cone it is, for its colour.
+@compute @workgroup_size(256)
+fn heaps(@builtin(global_invocation_id) id: vec3<u32>) {
+    let g = idx(id);
+    let n = min(ctl.nflat, 5u);
+    if (n <= 1u || ctl.cam[0].w == 0.0 || g >= ctl.vw * n * SLICES) { return; }
+    let s = g / (ctl.vw * n);
+    let i = g % (ctl.vw * n);
+    let f = i / ctl.vw;
+    let o = f * ctl.vw;
+    let x = i % ctl.vw;
+    // A flat of depth in this flat's pixels.
+    let dz = ctl.cam[1].z * pow(ctl.cam[1].w, f32(f)) / ctl.fl[f].x;
+    let d = dz * f32(s) / f32(SLICES - 1u);
+    var best = 0.0;
+    var src = i;
+    for (var k = 0u; k <= 2u * OPEN; k++) {
+        let xd = i32(x) + i32(k) - i32(OPEN);
+        if (xd < 0 || xd >= i32(ctl.vw)) { continue; }
+        let j = o + u32(xd);
+        if (surf[WORDS * j] == 0u) { continue; }
+        let e = bitcast<f32>(surf[WORDS * j + 8u]) - bitcast<f32>(surf[WORDS * j + 7u]);
+        let dx = f32(xd) - f32(x);
+        let c = e - REPOSE * sqrt(dx * dx + d * d);
+        if (c > best) { best = c; src = j; }
+    }
+    surf[WORDS * i + HEAPS + 2u * s] = bitcast<u32>(best);
+    surf[WORDS * i + HEAPS + 2u * s + 1u] = src;
 }

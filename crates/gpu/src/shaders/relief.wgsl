@@ -5,7 +5,7 @@
 // nearer ones, shaded by its slope across and in depth, a cast shadow, ripples and glints on a liquid, and fog by
 // depth. Spray over a back flat's surface shows from that flat's picture as the march passes it. Columns look along
 // the camera's drift, so the nearer flats slide over the further ones. Each step's surface, its slope and its shadow
-// are found first for every column at once (`field`), so the march itself is a load a step. `STEPS`, the depth steps
+// are found first for every column at once (`rise`, then `field`), so the march itself is a load a step. `STEPS`, the depth steps
 // a column across all the flats, comes before this file from `live/look.rs`, which sizes the field by it.
 //
 // The fish tank (Robin, 2026-10-09): the eye is at half the flat's height, so what lies under the water is seen through
@@ -38,23 +38,25 @@ const RIPPLE: f32 = 0.09;
 const FOG = vec3<f32>(0.075, 0.09, 0.125);
 const HAZE: f32 = 0.8;
 const HAZE_FADE: f32 = 0.12;
-// No surface: far below any row.
-const BARE: f32 = -1e6;
 // Through the water: the share of the light a flat of depth keeps is exp(-ABSORB), and the front's own water counts
 // as GLASS of a flat. A liquid surface in depth shows its bed through CLEAR frame rows of it, at most SHALLOW of it.
 const ABSORB: f32 = 0.7;
 const GLASS: f32 = 0.2;
 const CLEAR: f32 = 7.0;
 const SHALLOW: f32 = 0.7;
-// Light on a bed under water: its share, and how much the caustics move it.
+// Light on a bed under water: its share, how much the caustics move it, and how much its slope to the light shades it.
 const UNDER: f32 = 0.75;
 const CAUSTIC: f32 = 0.35;
+const BED_LIGHT: f32 = 0.7;
 // A front pixel the water lets through: its colour with this in the alpha byte until the bed march fills it.
 const SEE: u32 = 0xfe000000u;
+// A crack in the front's matter: the light the matter under it keeps.
+const CRACK: f32 = 0.6;
 // Liquid rows under the front's surface drawn as they are, the line of its surface.
 const MENISCUS: u32 = 2u;
-// Words a surface keeps a flat column (`surface.wgsl`), and a field step.
-const SW: u32 = 6u;
+// A surface colour's grain material plus one (`surface.wgsl` GRAIN_TOP).
+const GRAINS_AT: u32 = 25u;
+// Words a field step keeps.
 const FW: u32 = 4u;
 
 fn rgbf(c: u32) -> vec3<f32> {
@@ -80,71 +82,52 @@ fn card(f: u32, p: vec2<f32>) -> u32 {
     return img[py * ctl.vw + u32(lx)];
 }
 
-// Flat f's column under frame x at depth t, the edge column past its sides. A world column narrows toward the middle
-// by the flats' ratio a flat back, smoothly in between, so what runs back in depth meets at the vanishing point, and
-// two flats are mixed column by world column.
-fn column(f: u32, t: f32, x: f32) -> u32 {
-    let q = ctl.fl[f];
-    let cx = 0.5 * f32(ctl.vw);
-    let lx = cx + (x - cx - q.y) / (q.x * pow(ctl.cam[1].w, t - f32(f)));
-    return f * ctl.vw + u32(clamp(lx, 0.0, f32(ctl.vw - 1u)));
-}
-
-// Flat f's surface (k 0) or bed (k 3) in frame rows under frame x at depth t, and its smoothed shape; `BARE` over an
-// empty column.
-fn rise(f: u32, t: f32, x: f32, k: u32) -> vec2<f32> {
-    let q = ctl.fl[f];
-    let i = column(f, t, x);
-    let h = surf[SW * i + k];
-    if (surf[SW * i] == 0u || h == 0u) { return vec2<f32>(BARE); }
-    return q.z + q.x * vec2<f32>(f32(h), bitcast<f32>(surf[SW * i + k + 2u]));
-}
-
-// The surface in frame rows at depth t (0 the front, k flat k) under frame x, or the one flat's that has a surface
-// there. Between two flats their smoothed shapes are mixed, and each one's detail over its shape fades within a
-// fraction of a flat of its own, so a landform morphs from one flat into the next while a grain or a drift of debris
-// stays where it is rather than drawn out in depth. The last flat's skyline is the horizon.
-fn height(t: f32, x: f32) -> f32 { return layer(t, x, 0u); }
-
-// The surface (k 0) or the bed (k 3) at depth t under frame x, as `height`.
-fn layer(t: f32, x: f32, k: u32) -> f32 {
-    let last = min(ctl.nflat, 5u) - 1u;
-    if (t >= f32(last)) { return rise(last, f32(last), x, k).x; }
-    let f = u32(t);
-    let a = rise(f, t, x, k);
-    let b = rise(f + 1u, t, x, k);
-    if (a.x == BARE) { return b.x; }
-    if (b.x == BARE) { return a.x; }
-    let u = t - f32(f);
-    let v = 1.0 - u;
-    return mix(a.y, b.y, u) + (a.x - a.y) * v * v * v + (b.x - b.y) * u * u * u;
-}
-
 // A hash of a cell to [0, 1).
 fn hash(c: vec2<f32>) -> f32 { return fract(sin(dot(c, vec2<f32>(12.9898, 78.233))) * 43758.547); }
 
-// The surface's colour at depth t under frame x, `d` frame rows down a face below its top: the nearer flat's or the
-// further one's by a dither on the frame pixel `cell`, from a column up to JITTER either side by another, so a shore
+// The surface's colour at depth t under frame x, `d` frame rows down a face below its top. Water takes the colour of
+// the nearer or further flat's by a dither on the frame pixel `cell`; a heap its own column's grains. Other ground
+// takes the nearer or further flat's by the dither, from a column up to JITTER either side by another, so a shore
 // morphs pixel by pixel and what lies between two flats reads as grains of their surfaces rather than their columns
-// drawn out in depth. Down a face, the flat's picture that far under its surface: a steep slope shows its section
-// as the cards do, not its top grain drawn down the face.
+// drawn out in depth. Down a face, the flat's picture that far under its ground: a steep slope shows its section as
+// the cards do, not its top grain drawn down the face.
 fn tint(t: f32, x: f32, cell: vec2<f32>, d: f32) -> u32 {
+    let gr = ground(t, x);
     let last = min(ctl.nflat, 5u) - 1u;
-    let lo = min(u32(t), last);
+    let lo = min(u32(max(t, 0.0)), last);
     let hi = min(lo + 1u, last);
     var f = select(lo, hi, hash(cell) < t - f32(lo));
-    if (rise(f, t, x, 0u).x == BARE) { f = select(lo, hi, f == lo); }
+    if (surf[WORDS * column(f, t, x)] == 0u) { f = select(lo, hi, f == lo); }
+    if (wet(gr)) {
+        let c = surf[WORDS * column(f, t, x) + 6u];
+        if (c != 0u) { return c; }
+        let o = surf[WORDS * column(select(lo, hi, f == lo), t, x) + 6u];
+        return select(surf[WORDS * column(f, t, x) + 1u] | LIQUID_TOP, o, o != 0u);
+    }
+    if (gr.heaped) { return grained(surf[WORDS * gr.src + 4u], gr.f, gr.src, t); }
     var j = column(f, t, x + ctl.fl[f].x * JITTER * (2.0 * hash(cell + vec2<f32>(0.5, 7.25)) - 1.0));
-    if (surf[SW * j] == 0u) { j = column(f, t, x); }
-    let h = surf[SW * j];
-    let top = surf[SW * j + 1u];
+    if (surf[WORDS * j] == 0u) { j = column(f, t, x); }
+    let h = surf[WORDS * j + 3u];
+    let top = surf[WORDS * j + 4u];
     let dy = u32(max(d, 0.0) / ctl.fl[f].x);
-    if (dy == 0u || dy >= h) { return top; }
+    if (dy == 0u || dy >= h) { return grained(top, f, j, t); }
     let c = (u32(f32(f) * ctl.fstride) + h - 1u - dy) * ctl.vw + j % ctl.vw;
     let p = img[c];
     let t3 = terrain(c);
     if (!shown(p) || (t3 != 0u && (t3 >> 24u) != 0xfeu)) { return top; }
-    return (p & 0xffffffu) | (top & LIQUID_TOP);
+    return p & 0xffffffu;
+}
+
+// A grain's surface colour seen from above: one of its material's grain colours by a hash of the world pixel under it,
+// across and in depth, so a pile's top reads as grains each way rather than its column's colour drawn out in depth.
+fn grained(top: u32, f: u32, j: u32, t: f32) -> u32 {
+    let g = (top >> GRAINS_AT) & 63u;
+    if (g == 0u) { return top; }
+    let world = ctl.fl[f].x / pow(ctl.cam[1].w, f32(f));
+    let wz = floor(t * ctl.cam[1].z / max(world, 0.25));
+    let seed = u32(hash(vec2<f32>(f32(j % ctl.vw) + 0.37, wz + 0.61)) * 256.0) & 255u;
+    let m = min(g - 1u, ctl.nmat - 1u);
+    return (look[1u + ctl.nmat * (1u + ctl.nramp) + m * 256u + seed] & 0xffffffu) | (top & LIQUID_TOP);
 }
 
 // Whether the surface point at depth t, frame x, row y has the light blocked: a march toward it over the surface,
@@ -156,14 +139,14 @@ fn shadowed(t: f32, x: f32, y: f32) -> bool {
     for (var k = 1u; k <= SHADOW_STEPS; k++) {
         let d = f32(k) * SHADOW_STEP;
         let tk = t + l.z * d / c.z;
-        if (tk < 0.0 || tk > last) { return false; }
-        if (y + l.y * d + c.x * l.z * d / c.z < height(tk, x + l.x * d) - SHADOW_BIAS) { return true; }
+        if (tk < -FORE || tk > last) { return false; }
+        if (y + l.y * d + c.x * l.z * d / c.z < sampled(tk, x + l.x * d) - SHADOW_BIAS) { return true; }
     }
     return false;
 }
 
 fn fogged(c: vec3<f32>, t: f32) -> u32 {
-    return pack(mix(c, FOG, 1.0 - pow(1.0 - ctl.fl[1].w, t)));
+    return pack(mix(c, FOG, 1.0 - pow(1.0 - ctl.fl[1].w, max(t, 0.0))));
 }
 
 // Above the horizon: the background, hazed toward the fog just over the last flat's sea.
@@ -180,17 +163,50 @@ fn lighting(t: f32, x: f32, y: f32, wet: bool) -> Lit {
     let c = ctl.cam[1];
     let last = f32(min(ctl.nflat, 5u) - 1u);
     let sx = select(SLOPE, SLOPE_WET, wet);
-    let hx = (height(t, x + sx) - height(t, x - sx)) / (2.0 * sx);
-    let ta = max(t - 0.04, 0.0);
+    let hx = (sampled(t, x + sx) - sampled(t, x - sx)) / (2.0 * sx);
+    let ta = max(t - 0.04, -FORE);
     let tb = min(t + 0.04, last);
-    let ht = (height(tb, x) - height(ta, x)) / (tb - ta);
-    return Lit(normalize(vec3<f32>(-hx, 1.0, -(ht - c.x) / c.z)), select(1.0, SHADE, shadowed(t, x, y)));
+    let ht = (sampled(tb, x) - sampled(ta, x)) / (tb - ta);
+    // A level surface rises in the frame by the flats' rise behind the front, not over the slab before it.
+    let level = select(c.x, 0.0, t < 0.0);
+    return Lit(normalize(vec3<f32>(-hx, 1.0, -(ht - level) / c.z)), select(1.0, SHADE, shadowed(t, x, y)));
 }
 
-// The bed's colour at depth t under frame x, from the nearer flat, lit as under water: dimmed, with moving caustics.
+// Step k's depth: from the glass, FORE before the front flat, to the last flat.
+fn depth_at(k: u32) -> f32 {
+    return -FORE + f32(k) * (f32(min(ctl.nflat, 5u) - 1u) + FORE) / f32(STEPS);
+}
+
+// The surface's row at depth t under frame x as `rise` left it: mixed from the steps and columns either side, so
+// the light and the shadow read the field rather than the landscape again.
+fn sampled(t: f32, x: f32) -> f32 {
+    let w = ctl.vw;
+    let span = f32(min(ctl.nflat, 5u) - 1u) + FORE;
+    let kf = clamp((t + FORE) / span * f32(STEPS), 0.0, f32(STEPS));
+    let k0 = min(u32(kf), STEPS - 1u);
+    let u = kf - f32(k0);
+    let xf = clamp(x - 0.5 - ctl.cam[0].x * t, 0.0, f32(w - 1u));
+    let x0 = min(u32(xf), w - 2u);
+    let v = xf - f32(x0);
+    let e = FW * (k0 * w + x0);
+    let a = mix(bitcast<f32>(steps[e]), bitcast<f32>(steps[e + FW]), v);
+    let b = mix(bitcast<f32>(steps[e + FW * w]), bitcast<f32>(steps[e + FW * (w + 1u)]), v);
+    return mix(a, b, u) + ctl.cam[0].y * t;
+}
+
+// The bed's colour at depth t under frame x, a heap's or the nearer flat's, lit as under water: dimmed, with moving caustics.
 fn bed(t: f32, x: f32, row: u32) -> vec3<f32> {
-    let f = min(u32(t + 0.5), min(ctl.nflat, 5u) - 1u);
-    let c = rgbf(surf[SW * column(f, t, x) + 4u]);
+    return caustics(bed_colour(t, x), t, x, row);
+}
+
+fn bed_colour(t: f32, x: f32) -> vec3<f32> {
+    let gr = ground(t, x);
+    let f = select(min(u32(max(t, 0.0) + 0.5), min(ctl.nflat, 5u) - 1u), gr.f, gr.heaped);
+    let j = select(column(f, t, x), gr.src, gr.heaped);
+    return rgbf(grained(surf[WORDS * j + 4u], f, j, t));
+}
+
+fn caustics(c: vec3<f32>, t: f32, x: f32, row: u32) -> vec3<f32> {
     let wx = (floor(x) - 0.5 * f32(ctl.vw)) / pow(ctl.cam[1].w, t);
     let wz = f32(row) / max(ctl.cam[1].x, 1.0) + 4.0 * t;
     let clock = ctl.cam[0].z;
@@ -225,25 +241,31 @@ fn paint(t: f32, x: f32, row: u32, d: f32, s: Lit, deep: f32) -> u32 {
     return fogged(col, t);
 }
 
-// Where column x's march stands at step k and what light falls there: its row, its normal across and in depth, and
-// whether it is in shade. A surface's wetness, which widens its slope, is taken from the flat nearer at the step.
+// Where column x's march stands at step k: its row and the ground's row under the water.
+@compute @workgroup_size(256)
+fn rise(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    if (min(ctl.nflat, 5u) <= 1u || ctl.cam[0].w == 0.0 || i >= (STEPS + 1u) * ctl.vw) { return; }
+    let t = depth_at(i / ctl.vw);
+    let drift = ctl.cam[0].xy;
+    let gr = ground(t, f32(i % ctl.vw) + 0.5 + drift.x * t);
+    let b = gr.g;
+    steps[FW * i] = bitcast<u32>(max(gr.g, gr.w) - drift.y * t);
+    steps[FW * i + 3u] = bitcast<u32>(select(b - drift.y * t, BARE, b == BARE));
+}
+
+// What light falls where `rise` stands: its normal across and in depth, and whether it is in shade.
 @compute @workgroup_size(256)
 fn field(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
-    let n = min(ctl.nflat, 5u);
-    if (n <= 1u || ctl.cam[0].w == 0.0 || i >= (STEPS + 1u) * ctl.vw) { return; }
-    let k = i / ctl.vw;
-    let t = f32(k) * f32(n - 1u) / f32(STEPS);
+    if (min(ctl.nflat, 5u) <= 1u || ctl.cam[0].w == 0.0 || i >= (STEPS + 1u) * ctl.vw) { return; }
+    let t = depth_at(i / ctl.vw);
     let drift = ctl.cam[0].xy;
-    let px = f32(i % ctl.vw) + 0.5 + drift.x * t;
-    let y = height(t, px);
-    let wet = (surf[SW * column(min(u32(t + 0.5), n - 1u), t, px) + 1u] & LIQUID_TOP) != 0u;
-    let s = lighting(t, px, y, wet);
-    let b = layer(t, px, 3u);
-    steps[FW * i] = bitcast<u32>(y - drift.y * t);
+    let y = bitcast<f32>(steps[FW * i]);
+    let b = bitcast<f32>(steps[FW * i + 3u]);
+    let s = lighting(t, f32(i % ctl.vw) + 0.5 + drift.x * t, y + drift.y * t, y > b + 0.5);
     steps[FW * i + 1u] = pack2x16snorm(s.n.xz);
     steps[FW * i + 2u] = bitcast<u32>(s.lit);
-    steps[FW * i + 3u] = bitcast<u32>(select(b - drift.y * t, BARE, b == BARE));
 }
 
 // The light `field` left at entry e.
@@ -261,29 +283,58 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
     let w = ctl.vw;
     let drift = ctl.cam[0].xy;
     let cx = f32(x) + 0.5;
-    // The front as drawn: its image rows are the frame's. Its liquid under the surface line is seen through.
-    let front = surf[SW * column(0u, 0.0, cx)];
+    // The front as drawn, its image rows the frame's, cut by the glass: what the front's heaps hold over their side at
+    // the glass is left to the march, which draws them in depth. Under the water's level at the glass its liquid is
+    // seen through, and so is any matter over the ground there, for the bed march to draw. A liquid's own surface line
+    // and the spray over it stay as drawn.
+    let q0 = ctl.fl[0];
+    let i0 = WORDS * column(0u, 0.0, cx);
+    let wet0 = (surf[i0 + 1u] & LIQUID_TOP) != 0u;
+    let h0 = select(BARE, q0.z + q0.x * f32(surf[i0]), surf[i0] != 0u);
+    // A grain standing on the ground, over its median, stays as drawn.
+    let hm = select(BARE, q0.z + q0.x * bitcast<f32>(surf[i0 + 8u]), surf[i0] != 0u);
+    let wc = surf[i0 + 6u];
+    let water = (select(surf[i0 + 1u], wc, wc != 0u) & 0xffffffu) | SEE;
+    let g0 = ground(-FORE, cx);
+    var under = g0.g;
+    var top = max(g0.g, g0.w);
+    let hi = select(g0.w, h0, wet0);
+    // A hole in the front's matter below its ground is a crack: the matter under it in shade, where the cards show the
+    // flat behind through it.
+    var below = 0u;
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= fh) { break; }
         let c = img[r * w + x];
-        let see = (flags[r * w + x] & LIQUID) != 0u && r + MENISCUS < front;
-        deep[r * w + x] = select(select(0u, c, shown(c)), (c & 0xffffffu) | SEE, see && shown(c));
+        let y = f32(r) + 0.5;
+        let liquid = (flags[r * w + x] & LIQUID) != 0u;
+        var d = select(0u, c, shown(c));
+        if (!wet0 && y > top && y < hm) {
+            d = 0u;
+        } else if (y > under && y < hi) {
+            // Seen through as the water's one colour, not its pixels': the picture's flow shading would show as streaks.
+            if (!liquid || (shown(c) && y + f32(MENISCUS) < h0)) { d = water; }
+        } else if (d == 0u && y > under && y < top) {
+            // A dip in the front's surface under the sea's level there.
+            d = water;
+        } else if (d == 0u && y < under && below != 0u) {
+            d = pack(rgbf(below) * CRACK);
+        }
+        if (shown(c) && !liquid) { below = c; }
+        deep[r * w + x] = d;
     }
-    var top = height(0.0, cx);
-    var under = layer(0.0, cx, 3u);
-    let dt = f32(n - 1u) / f32(STEPS);
-    var t0 = 0.0;
+    var t0 = -FORE;
     for (var k = 1u; k <= STEPS; k++) {
-        let t = f32(k) * dt;
+        let t = depth_at(k);
         // Passing flat j: what its picture shows over its surface, above everything nearer.
-        let j = u32(t + 1e-4);
+        let j = select(0u, u32(t + 1e-4), t > 0.0);
         if (j >= 1u && j < n && f32(j) > t0) {
             let r0 = u32(clamp(round(top), 0.0, f32(fh)));
+            let hj = height(f32(j), cx + drift.x * f32(j));
             for (var r = r0; r < MAX_ROWS; r++) {
                 if (r >= fh) { break; }
                 let p = vec2<f32>(cx, f32(r) + 0.5) + drift * f32(j);
                 let c = card(j, p);
-                if (deep[r * w + x] == 0u && shown(c) && p.y > height(f32(j), p.x)) {
+                if (deep[r * w + x] == 0u && shown(c) && p.y > hj) {
                     deep[r * w + x] = fogged(rgbf(c), f32(j));
                 }
             }
@@ -296,12 +347,23 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             let b0 = u32(clamp(round(under), 0.0, f32(fh)));
             let b1 = u32(clamp(round(yb), 0.0, f32(fh)));
             under = yb;
+            var bc = vec3<f32>(-1.0);
             for (var r = b0; r < MAX_ROWS; r++) {
                 if (r >= b1) { break; }
                 let c = deep[r * w + x];
                 if ((c & 0xff000000u) != SEE) { continue; }
-                let g = bed(t, cx + drift.x * t, r);
-                deep[r * w + x] = fogged(mix(g, rgbf(c), 1.0 - exp(-ABSORB * (t + GLASS))), t);
+                if (bc.x < 0.0) {
+                    // Its light, once a step: the bed's slope across from the columns either side, and in depth from
+                    // the last step, less the rise a level bed takes in the frame.
+                    let ybp = bitcast<f32>(steps[e - FW * w + 3u]);
+                    let hx = 0.5 * (bitcast<f32>(steps[min(e + FW, e + FW * (w - 1u - x)) + 3u]) - bitcast<f32>(steps[e - FW * min(x, 1u) + 3u]));
+                    let ht = (yb - max(ybp, yb - f32(fh))) * f32(STEPS) / (f32(n - 1u) + FORE) - select(ctl.cam[1].x, 0.0, t < 0.0);
+                    let nb = normalize(vec3<f32>(-clamp(hx, -4.0, 4.0), 1.0, -ht / ctl.cam[1].z));
+                    let shade = mix(1.0, 0.45 + 0.8 * max(dot(nb, normalize(LIGHT)), 0.0), BED_LIGHT);
+                    bc = bed_colour(t, cx + drift.x * t) * shade;
+                }
+                let g = caustics(bc, t, cx + drift.x * t, r);
+                deep[r * w + x] = fogged(mix(g, rgbf(c), 1.0 - exp(-ABSORB * (t + FORE + GLASS))), t);
             }
         }
         let y = bitcast<f32>(steps[e]);
