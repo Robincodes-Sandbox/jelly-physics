@@ -108,6 +108,13 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
 - Spray in depth (2ec42d1, 7e20e8d): drops over a back flat are a cloud spread across 0.4 flats of depth, in
   perspective, fogged, some glinting; the front's own drops stay crisp. A wave taller than 8 px over its sea is a jet
   and stands only a short way into the depth, so a splash behind is peaks, not a fin through the whole depth.
+- Light from the height field (6253de5): heaps lit from the upper left and a little behind, soft cast shadows,
+  occlusion at their feet and in valleys; colour stays the material's.
+- Viscous liquids cross by a front that travels the flats' spacing at the film's speed (2de126f): honey crosses,
+  lava a little while hot, tar never; water as before.
+- Known wrong (2026-10-09 strip): lava poured on the middle flat sinks under its sea and never reads as lava; the
+  water it lifts, and water poured on the back flat, stand as tall sheets with hard sides. The harness of ADR 0059
+  is being built to catch these as small cases before they are fixed.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
