@@ -106,6 +106,9 @@ pub fn write_case(dir: &Path, r: &CaseRun, history: &[String]) -> Result<(), Str
     let (speed, _) = sprite(&r.speed);
     crate::media::png(&dir.join(format!("{sl}-look.png")), &look, 1)?;
     crate::media::png(&dir.join(format!("{sl}-speed.png")), &speed, 1)?;
+    if let Some(raw) = &r.raw {
+        std::fs::write(dir.join(format!("{sl}.raw")), raw).map_err(|e| e.to_string())?;
+    }
     let fw = r.look.first().map_or(1, |i| i.w);
     let fh = r.look.first().map_or(1, |i| i.h);
     let mut j = String::new();
@@ -117,7 +120,9 @@ pub fn write_case(dir: &Path, r: &CaseRun, history: &[String]) -> Result<(), Str
     let _ = write!(j, "\"frames\":{{\"n\":{},\"w\":{},\"h\":{},\"cols\":{}}},", r.look.len(), fw, fh, cols);
     // A flats case films the 3D look and the same moment as flat cards in the two sheets (ADR 0059).
     if let Some(k) = c.flats {
-        let _ = write!(j, "\"films\":{{\"look\":\"3D look\",\"speed\":\"flat cards\"}},\"flats\":{k},\"setup\":{},", s(&c.setup));
+        let image = c.series.iter().any(|sp| sp.measure.starts_with(super::flats_measure::LOOK));
+        let second = if image { "blamed by the image measures" } else { "flat cards" };
+        let _ = write!(j, "\"films\":{{\"look\":\"3D look\",\"speed\":{}}},\"flats\":{k},\"setup\":{},", s(second), s(&c.setup));
     }
     let _ = write!(j, "\"t\":{},\"series\":[", arr(&r.t));
     let ser: Vec<String> = r.series.iter().map(|(name, unit, v)| format!("{{\"name\":{},\"unit\":{},\"v\":{}}}", s(name), s(unit), arr(v))).collect();

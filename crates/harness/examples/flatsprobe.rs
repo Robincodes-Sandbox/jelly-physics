@@ -131,13 +131,13 @@ fn main() -> Result<(), String> {
     if prov {
         let words = provenance(&live, &dir.join("prov.png"))?;
         // The frame and its words as they came, for measuring again without the GPU.
-        std::fs::write(dir.join("frame.raw"), raw_frame(fw, fh, &rgba, &words)).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join("frame.raw"), jp_harness::flatlook::raw_frame(fw, fh, &rgba, &words)).map_err(|e| e.to_string())?;
         if measuring {
             // A tick later, for the flicker at rest.
             live.tick(dt, Input::default())?;
             let (_, _, rgba) = live.capture()?;
             let (_, _, words) = live.provenance()?;
-            std::fs::write(dir.join("frame2.raw"), raw_frame(fw, fh, &rgba, &words)).map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("frame2.raw"), jp_harness::flatlook::raw_frame(fw, fh, &rgba, &words)).map_err(|e| e.to_string())?;
             measure(dir)?;
         }
     }
@@ -227,49 +227,19 @@ fn provenance(live: &Live, out: &std::path::Path) -> Result<Vec<u32>, String> {
         }
     }
     println!("walls: {walls} rows of water against sky in runs over {WALL}, the tallest {tallest}");
-    // PROVAT=y:x0-x1: each pixel of that row, what drew it, and the frame's colour there.
-    if let Some((y, xs)) = std::env::var("PROVAT").ok().as_deref().and_then(|v| v.split_once(':')) {
-        let y: u32 = y.parse().unwrap_or(0);
-        let (a, b) = xs.split_once('-').unwrap_or((xs, xs));
-        for x in a.parse().unwrap_or(0)..=b.parse::<u32>().unwrap_or(0).min(w - 1) {
-            let i = (y.min(h - 1) * w + x) as usize;
-            let p = Prov::decode(words[i]);
-            let c = &frame[i * 4..i * 4 + 3];
-            println!("{x:5} {:10} depth {:5.2} flat {} col {:4}  rgb {:3} {:3} {:3}", p.kind.name(), p.depth.unwrap_or(-9.0), p.flat, p.col, c[0], c[1], c[2]);
-        }
-    }
+    provat(w, h, &frame, &words);
     jp_harness::media::png(out, &jp_render::Image { w: w as usize, h: h as usize, rgba }, 1)?;
     Ok(words)
 }
 
-/// A frame and its provenance as one file: width, height, the colours, the words, little-endian.
-fn raw_frame(w: u32, h: u32, rgba: &[u8], words: &[u32]) -> Vec<u8> {
-    let mut raw = Vec::with_capacity(8 + rgba.len() + 4 * words.len());
-    raw.extend(w.to_le_bytes());
-    raw.extend(h.to_le_bytes());
-    raw.extend(rgba);
-    raw.extend(words.iter().flat_map(|v| v.to_le_bytes()));
-    raw
-}
-
-/// `raw_frame`'s file read back: width, height, colours, words.
-fn read_frame(path: &std::path::Path) -> Result<(usize, usize, Vec<u8>, Vec<u32>), String> {
-    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let word = |i: usize| b.get(4 * i..4 * i + 4).map(|v| u32::from_le_bytes([v[0], v[1], v[2], v[3]]));
-    let (w, h) = (word(0).unwrap_or(0) as usize, word(1).unwrap_or(0) as usize);
-    if b.len() != 8 + 8 * w * h {
-        return Err(format!("{}: {} bytes for {w} x {h}", path.display(), b.len()));
-    }
-    let rgba = b[8..8 + 4 * w * h].to_vec();
-    let words = b[8 + 4 * w * h..].as_chunks::<4>().0.iter().map(|v| u32::from_le_bytes(*v)).collect();
-    Ok((w, h, rgba, words))
-}
-
 /// The image measures on `dir`'s `frame.raw` (and `frame2.raw` a tick later, for flicker), printed, with the frame and
-/// what each blames in its colour to `measures.png`.
+/// what each blames in its colour to `measures.png`. `dir` may be one raw file instead, a look case's last frame
+/// (`public/cases/data/<slug>.raw`); the overlay then goes beside it. PROVAT as for a run.
 fn measure(dir: &std::path::Path) -> Result<(), String> {
-    use jp_harness::flatlook;
-    let (w, h, rgba, words) = read_frame(&dir.join("frame.raw"))?;
+    use jp_harness::flatlook::{self, read_frame};
+    let (file, dir) = if dir.is_file() { (dir.to_path_buf(), dir.parent().unwrap_or(dir)) } else { (dir.join("frame.raw"), dir) };
+    let (w, h, rgba, words) = read_frame(&file)?;
+    provat(w as u32, h as u32, &rgba, &words);
     let f = flatlook::Frame::new(w, h, &rgba, &words)?;
     let mut all = flatlook::all(&f);
     if let Ok((w2, h2, rgba2, words2)) = read_frame(&dir.join("frame2.raw")) {
@@ -283,4 +253,17 @@ fn measure(dir: &std::path::Path) -> Result<(), String> {
     }
     let out = flatlook::overlay(&f, &rgba, &all);
     jp_harness::media::png(&dir.join("measures.png"), &jp_render::Image { w, h, rgba: out }, 1)
+}
+
+/// PROVAT=y:x0-x1: each pixel of that row, what drew it, and the frame's colour there.
+fn provat(w: u32, h: u32, frame: &[u8], words: &[u32]) {
+    let Some((y, xs)) = std::env::var("PROVAT").ok().and_then(|v| v.split_once(':').map(|(a, b)| (a.to_string(), b.to_string()))) else { return };
+    let y: u32 = y.parse().unwrap_or(0);
+    let (a, b) = xs.split_once('-').unwrap_or((&xs, &xs));
+    for x in a.parse().unwrap_or(0)..=b.parse::<u32>().unwrap_or(0).min(w - 1) {
+        let i = (y.min(h - 1) * w + x) as usize;
+        let p = Prov::decode(words[i]);
+        let c = &frame[i * 4..i * 4 + 3];
+        println!("{x:5} {:10} depth {:5.2} flat {} col {:4}  rgb {:3} {:3} {:3}", p.kind.name(), p.depth.unwrap_or(-9.0), p.flat, p.col, c[0], c[1], c[2]);
+    }
 }

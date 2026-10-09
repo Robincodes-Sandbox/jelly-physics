@@ -46,7 +46,8 @@ struct Seg {
 }
 
 /// The positions along one line (`len` pixels, `at` giving each one's index) in a bar: a run of at most BAR_MAX
-/// between two runs of one kind, differing from both in kind, in source flat, or in luma the same way.
+/// between two runs of one kind, differing from both in kind, in source flat where its luma differs too, or in luma the
+/// same way by LUMA_BAR.
 fn line_bars(f: &Frame, len: usize, at: impl Fn(usize) -> usize, skip: &[Kind]) -> Vec<usize> {
     let mut segs: Vec<Seg> = Vec::new();
     for i in 0..len {
@@ -68,7 +69,10 @@ fn line_bars(f: &Frame, len: usize, at: impl Fn(usize) -> usize, skip: &[Kind]) 
         let (dl, dr) = (m.luma - l.luma, m.luma - r.luma);
         let intrusion = m.kind != l.kind;
         let pale = m.kind == l.kind && dl * dr > 0.0 && dl.abs().min(dr.abs()) >= LUMA_BAR;
-        let source = m.kind == l.kind && l.flat == r.flat && m.flat != l.flat && (l.luma - r.luma).abs() <= LUMA_ALIKE;
+        // Another flat's strip counts where it shows: two flats' water at one level dither side by side at rest, by
+        // design, and alike in luma that is invisible.
+        let shows = dl * dr > 0.0 && dl.abs().min(dr.abs()) > LUMA_ALIKE;
+        let source = m.kind == l.kind && l.flat == r.flat && m.flat != l.flat && (l.luma - r.luma).abs() <= LUMA_ALIKE && shows;
         if intrusion || pale || source {
             out.extend(m.a..m.b);
         }
@@ -192,8 +196,10 @@ mod tests {
 
     #[test]
     fn a_column_of_another_flat_and_a_row_of_another_kind_are_streaks() {
-        let flat = synth(60, 60, |x, _| if (30..33).contains(&x) { (Kind::Sea, 67.0, 2, 10, Some(1.0)) } else { (Kind::Sea, 67.0, 1, (x / 3) as u32, Some(1.0)) });
-        assert_eq!(streaks(&flat).0.get("count"), Some(1.0));
+        let column = |luma: f32| synth(60, 60, move |x, _| if (30..33).contains(&x) { (Kind::Sea, luma, 2, 10, Some(1.0)) } else { (Kind::Sea, 67.0, 1, (x / 3) as u32, Some(1.0)) });
+        assert_eq!(streaks(&column(75.0)).0.get("count"), Some(1.0));
+        // Alike in luma it is the flats' dither, unseen.
+        assert_eq!(streaks(&column(69.0)).0.get("count"), Some(0.0));
         let row = synth(60, 60, |_, y| if (30..33).contains(&y) { (Kind::Card, 40.0, 1, 0, Some(1.0)) } else { (Kind::Sea, 67.0, 1, 0, Some(1.0)) });
         let (v, hz) = streaks(&row);
         assert_eq!((v.get("count"), hz.get("count")), (Some(0.0), Some(1.0)));

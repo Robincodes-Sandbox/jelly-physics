@@ -361,18 +361,53 @@ pub struct Frame<'a> {
     pub prov: Option<&'a [u32]>,
 }
 
-/// The image measures, by name and unit. Empty until the look reads its provenance back (`Live::provenance`): each
-/// one lands here with its case.
-pub type ImageMeasure = fn(&Frame) -> Result<f64, String>;
-pub const IMAGE: &[(&str, &str, ImageMeasure)] = &[];
+/// The image measures (`crate::flatlook`, ADR 0059 decision 3) as series: `look:<measure>/<value>`, for instance
+/// `look:edges/wall px` or `look:cracks/share`, over the frame and its provenance. A case with one reads the
+/// provenance back each sample.
+pub const LOOK: &str = "look:";
 
 /// An image measure of `frame`; None when `name` is not one.
 pub fn image(name: &str, frame: &Frame) -> Option<Result<f64, String>> {
-    IMAGE.iter().find(|m| m.0 == name).map(|m| (m.2)(frame))
+    let (measure, value) = name.strip_prefix(LOOK)?.split_once('/')?;
+    Some(look(measure, value, frame))
 }
 
+#[cfg(feature = "gpu-view")]
+fn look(measure: &str, value: &str, frame: &Frame) -> Result<f64, String> {
+    use crate::flatlook;
+    let prov = frame.prov.ok_or("an image measure needs the look's provenance")?;
+    let f = flatlook::Frame::new(frame.w as usize, frame.h as usize, frame.rgba, prov)?;
+    let all = flatlook::all(&f);
+    let m = all.iter().find(|m| m.name == measure).ok_or(format!("no look measure {measure}"))?;
+    m.get(value).ok_or(format!("look measure {measure} has no {value}"))
+}
+
+#[cfg(not(feature = "gpu-view"))]
+fn look(_: &str, _: &str, _: &Frame) -> Result<f64, String> {
+    Err("image measures need the gpu-view feature".into())
+}
+
+/// The frame dimmed with the pixels blamed by the image measures among `names` painted over it, each in its colour
+/// (`flatlook::colour`): what a look case's WRONG points at.
+#[cfg(feature = "gpu-view")]
+pub fn blame(names: &[&str], frame: &Frame) -> Result<Vec<u8>, String> {
+    use crate::flatlook;
+    let prov = frame.prov.ok_or("an image measure needs the look's provenance")?;
+    let f = flatlook::Frame::new(frame.w as usize, frame.h as usize, frame.rgba, prov)?;
+    let wanted: Vec<&str> = names.iter().filter_map(|n| n.strip_prefix(LOOK)?.split_once('/').map(|(m, _)| m)).collect();
+    let all: Vec<_> = flatlook::all(&f).into_iter().filter(|m| wanted.contains(&m.name)).collect();
+    Ok(flatlook::overlay(&f, frame.rgba, &all))
+}
+
+#[cfg(not(feature = "gpu-view"))]
+pub fn blame(_: &[&str], _: &Frame) -> Result<Vec<u8>, String> {
+    Err("image measures need the gpu-view feature".into())
+}
+
+/// An image measure's unit: pixels where the value counts them.
 pub fn image_unit(name: &str) -> Option<&'static str> {
-    IMAGE.iter().find(|m| m.0 == name).map(|m| m.1)
+    let (_, value) = name.strip_prefix(LOOK)?.split_once('/')?;
+    Some(if value.contains("px") || value == "longest" || value == "max" { "px" } else { "" })
 }
 
 #[cfg(test)]

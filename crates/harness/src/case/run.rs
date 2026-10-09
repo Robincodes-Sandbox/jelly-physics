@@ -49,6 +49,8 @@ pub struct CaseRun {
     pub hash: u64,
     pub ms_tick: f64,
     pub work: f64,
+    /// A look case's last frame and its provenance (`flatlook::raw_frame`), for reading back pixel by pixel.
+    pub raw: Option<Vec<u8>>,
 }
 
 impl CaseRun {
@@ -215,7 +217,7 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
     let all = Filter { material: None, region: None, body: None };
     let mut series: Vec<(String, &'static str, Vec<f64>)> = DEFAULT.iter().map(|(n, u)| (n.to_string(), *u, vec![])).collect();
     series.extend(case.series.iter().map(|sp| (sp.name.clone(), measure::unit(&sp.measure), vec![])));
-    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], heat: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0 };
+    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], heat: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0, raw: None };
     let mut tr = Tracker::default();
     // Per interval: wall time, particle-substeps, and the worst of the solver's counts.
     let (mut ms, mut work, mut sub, mut pcg, mut cells, mut guard, mut n) = (0.0f64, 0.0f64, 0u32, 0u32, 0u32, 0u32, 0u32);

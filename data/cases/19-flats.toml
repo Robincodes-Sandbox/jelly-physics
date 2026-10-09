@@ -698,3 +698,101 @@ from = 6.0
 range = [0, 0.02]
 kind = "look"
 basis = "the look draws no sea where there is no water: its sea stands over dry ground by more than 3 px in at most one column in fifty of those it draws a sea in (the scratchpad's raised sea running on over the island)"
+
+[[case]]
+id = "flats/front-gravel-look"
+category = "flats"
+title = "gravel poured on the front draws no bar in the water, no wall of sea and no scratches"
+about = "The island, crossing off; 3 s of gravel on the front at 0.3, which raises the pool behind the island's left shoulder and sends a film down the slope; 2 s at rest. Guards c97641f (the water seen through took the nearest top's colour, foam at the pour's foot drawn as a pale bar to the bed), a0b3d7a (the sea's level carried the pool's height past the film and ended in a wall against the sky) and 661bd1e (gaps a pixel wide drawn as cracks), by the image measures over provenance (ADR 0059)."
+flats = 3
+setup = "island"
+cross = false
+seconds = 5
+sample_hz = 1
+[[case.do]]
+pour = "gravel"
+flat = 0
+x = 0.3
+for_s = 3.0
+[[case.series]]
+name = "v_streaks"
+measure = "look:v streaks/count"
+[[case.series]]
+name = "wall"
+measure = "look:edges/wall px"
+[[case.series]]
+name = "cracks"
+measure = "look:cracks/share"
+[[case.series]]
+name = "holes"
+measure = "look:holes/px"
+[[case.expect]]
+series = "v_streaks"
+reduce = "last"
+range = [0, 0]
+kind = "look"
+basis = "water seen through is one colour at a depth; a pour's foam stays at its surface (117 colour jumps before c97641f, 0 after)"
+[[case.expect]]
+series = "wall"
+reduce = "last"
+range = [0, 30]
+kind = "look"
+basis = "a sea meets its shore at the ground and slopes down a film's edge; only a wave's step stands against the sky (a 36-row wall before a0b3d7a)"
+[[case.expect]]
+series = "cracks"
+reduce = "last"
+range = [0, 0.08]
+kind = "look"
+basis = "a gap a pixel wide is matter, not a crack; what is left is the pour's churned grains (0.207 before 661bd1e, 0.041 after)"
+[[case.expect]]
+series = "holes"
+reduce = "last"
+range = [0, 60]
+kind = "look"
+basis = "no sky through the pile; what is left is beside grains still in flight (360 px before gaps up to two look pixels were drawn as matter, 45 after)"
+
+[[case]]
+id = "flats/rest-look"
+category = "flats"
+title = "the island at rest draws its soil whole and still"
+about = "The island, nothing poured, 3 s. Guards 661bd1e: gaps a pixel wide in the front's picture, where no particle fell that tick, were drawn as dark cracks through the soil and flickered as the grains settled (9 % of the front's matter); and 5c934f7, the same gaps in a back flat's picture left to the sky as pinholes in the heaps' fringe."
+flats = 3
+setup = "island"
+seconds = 3
+sample_hz = 1
+[[case.series]]
+name = "cracks"
+measure = "look:cracks/share"
+[[case.series]]
+name = "holes"
+measure = "look:holes/px"
+[[case.series]]
+name = "streaks"
+measure = "look:v streaks/count"
+[[case.series]]
+name = "wall"
+measure = "look:edges/wall px"
+[[case.expect]]
+series = "cracks"
+reduce = "last"
+range = [0, 0.03]
+kind = "look"
+basis = "soil at rest has no cracks; a hole wider than a pixel is one (0.090 before 661bd1e, 0.010 after)"
+[[case.expect]]
+series = "holes"
+reduce = "last"
+range = [0, 45]
+kind = "look"
+basis = "no sky through ground (72 px in 5 before 5c934f7, 27 in 1 after)"
+[[case.expect]]
+series = "streaks"
+reduce = "last"
+range = [0, 0]
+kind = "look"
+basis = "nothing poured, nothing drawn as a bar"
+[[case.expect]]
+series = "wall"
+reduce = "last"
+range = [0, 0]
+kind = "look"
+basis = "a sea at rest meets its shores at the ground"

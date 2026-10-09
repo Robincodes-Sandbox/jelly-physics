@@ -52,6 +52,29 @@ impl Frame {
     }
 }
 
+/// A frame and its provenance as one file: width, height, the colours, the words, little-endian.
+pub fn raw_frame(w: u32, h: u32, rgba: &[u8], words: &[u32]) -> Vec<u8> {
+    let mut raw = Vec::with_capacity(8 + rgba.len() + 4 * words.len());
+    raw.extend(w.to_le_bytes());
+    raw.extend(h.to_le_bytes());
+    raw.extend(rgba);
+    raw.extend(words.iter().flat_map(|v| v.to_le_bytes()));
+    raw
+}
+
+/// `raw_frame`'s file read back: width, height, colours, words.
+pub fn read_frame(path: &std::path::Path) -> Result<(usize, usize, Vec<u8>, Vec<u32>), String> {
+    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let word = |i: usize| b.get(4 * i..4 * i + 4).map(|v| u32::from_le_bytes([v[0], v[1], v[2], v[3]]));
+    let (w, h) = (word(0).unwrap_or(0) as usize, word(1).unwrap_or(0) as usize);
+    if b.len() != 8 + 8 * w * h {
+        return Err(format!("{}: {} bytes for {w} x {h}", path.display(), b.len()));
+    }
+    let rgba = b[8..8 + 4 * w * h].to_vec();
+    let words = b[8 + 4 * w * h..].as_chunks::<4>().0.iter().map(|v| u32::from_le_bytes(*v)).collect();
+    Ok((w, h, rgba, words))
+}
+
 /// One measure: its name, its numbers, and the pixels it blames (a frame-sized mask) when it blames any.
 #[derive(Clone, Debug)]
 pub struct Measure {
