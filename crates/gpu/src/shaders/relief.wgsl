@@ -11,7 +11,8 @@
 // The fish tank (Robin, 2026-10-09): the eye is at half the flat's height, so what lies under the water is seen through
 // it. Below the front's surface its liquid is glass tinted by its own colour: a second march over each step's bed
 // (the ground under the water) fills those rows, mixed further toward the water the deeper into the tank it lies. Above
-// it, a liquid surface in depth shows its bed through it where it is shallow.
+// it, a liquid surface in depth shows its bed through it where it is shallow. `glass.wgsl` follows and finishes each
+// column: the sky, the water seen through to the back, the meniscus at the glass.
 @group(0) @binding(7) var<storage, read_write> deep: array<u32>;
 @group(0) @binding(8) var<storage, read_write> steps: array<u32>;
 // Flat columns either side a surface's colour is drawn from, and frame pixels either side its slope is taken over;
@@ -302,6 +303,8 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
     // A hole in the front's matter below its ground is a crack: the matter under it in shade, where the cards show the
     // flat behind through it.
     var below = 0u;
+    // One over the top row of the front's surface line as drawn, for the glass's meniscus (`finish`).
+    var line = 0u;
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= fh) { break; }
         let c = img[r * w + x];
@@ -312,7 +315,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             d = 0u;
         } else if (y > under && y < hi) {
             // Seen through as the water's one colour, not its pixels': the picture's flow shading would show as streaks.
-            if (!liquid || (shown(c) && y + f32(MENISCUS) < h0)) { d = water; }
+            if (!liquid || (shown(c) && y + f32(MENISCUS) < h0)) { d = water; } else if (wet0 && shown(c)) { line = r + 1u; }
         } else if (d == 0u && y > under && y < top) {
             // A dip in the front's surface under the sea's level there.
             d = water;
@@ -386,15 +389,5 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             deep[r * w + x] = paint(t, cx + drift.x * t, r, y - f32(r) - 0.5, s, y - yb0);
         }
     }
-    // Above the horizon the sky; a hole under a nearer surface shows the background.
-    let sky_from = u32(clamp(round(top), 0.0, f32(fh)));
-    // Water seen through to the back of the tank: all its colour, darkened by the depth.
-    for (var r = 0u; r < MAX_ROWS; r++) {
-        if (r >= fh) { break; }
-        let c = deep[r * w + x];
-        if (c == 0u) { deep[r * w + x] = select(look[0], sky(f32(r) + 0.5), r >= sky_from); }
-        if ((c & 0xff000000u) == SEE) {
-            deep[r * w + x] = fogged(rgbf(c) * (1.0 - 0.3 * (1.0 - exp(-ABSORB * f32(n - 1u)))), f32(n - 1u));
-        }
-    }
+    finish(x, fh, n, top, line, g0.g);
 }
