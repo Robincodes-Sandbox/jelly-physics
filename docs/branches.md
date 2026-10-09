@@ -102,8 +102,12 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   and a shore is where the ground rises through it. The seabed under the water is lit by its slope; no bright streaks
   under the water, no gaps in the waterline; cracks in the front's soil read as cracks. View 1.8 ms in depth.
 - Each material stands at its own slope (9cbc89d): gravel at 40 degrees, soil 30, lava and tar as undulating mounds,
-  water level. Viscous liquids keep to the flat they were poured on. Grains do not cross; no sleeping. Spray behind the front still shows as
-  a sheet, not a cloud.
+  water level. Viscous liquids keep to the flat they were poured on. Grains do not cross; no sleeping.
+- The front glass (152e66a): the front's waterline drawn as a tank's meniscus, a light top row and a dark band
+  fading under it, following the surface column by column.
+- Spray in depth (2ec42d1, 7e20e8d): drops over a back flat are a cloud spread across 0.4 flats of depth, in
+  perspective, fogged, some glinting; the front's own drops stay crisp. A wave taller than 8 px over its sea is a jet
+  and stands only a short way into the depth, so a splash behind is peaks, not a fin through the whole depth.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
