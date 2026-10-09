@@ -41,8 +41,15 @@
     past dz tan(phi), whole grains traded on ticks the liquid is not. Rest trades nothing; mass exact; cases
     `flats/gravel-on-*` judge `depth_excess_m` (new measure) under 0.1 m at 12 s, all flats/ PASS but lava-mound.
     Open: gravel poured on a summit sinks into the soil within seconds, crossing on or off.
-  - Next: the hollow measure (ADR 0050 stage C), then sleeping.
-    Re-time `profile_cross` and `flatsbench` on a quiet GPU (both runs today had another load at 80 to 90 %).
+  - Done 2026-10-09: the hollow measured (`flats/hollow-off`, `flats/hollow-on`, `hollow_share`; ADR 0050 stage C).
+    During a dam break's surge crossing changes nothing (air 0.10 of what stands under the front's surface against
+    0.11): a head crosses the 1.2 m spacing in ~0.6 s, longer than the hollow lives. After it, half the air with
+    crossing on (0.025 against 0.047). Both PASS.
+  - Found 2026-10-09: gravel on soil sinks through it on the GPU, front or back, wet or dry (`flats/gravel-summit`,
+    `flats/gravel-on-dry-soil`, both WRONG with numbers): two grains of different density interchange like liquids;
+    the friction rows do not hold the inversion. Next steps in `scratchpad.md` (2026-10-09 the hollow).
+  - Next: sleeping on the GPU (ADR 0050 stage B), then the grain inversion. Re-time `profile_cross` and `flatsbench`
+    on a quiet GPU (every run today had another load at 80 to 91 %).
   - Viscosity and heat lengths scaled in the back flats.
 
 ## Latest (2026-10-08, afternoon): fire look harness, pointer badge, combustion design (ADR 0055)

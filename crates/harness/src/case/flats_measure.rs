@@ -71,6 +71,7 @@ pub const NAMES: &[(&str, &str)] = &[
     ("depth_excess_m", "m"),
     ("hollow_px", "front px"),
     ("hollow_share", ""),
+    ("mean_y_px", "px"),
     ("level_px", "px"),
     ("level_spread_px", "px"),
     ("look_level_px", "px"),
@@ -401,6 +402,12 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
     Ok(match name {
         "matter" => matter(s, fl),
         "particles" => chosen(s, fl).count() as f64,
+        // The mean height of the filter's particles over their flat's inner floor, its own pixels: matter sinking into
+        // what it stands on shows here whatever the look draws.
+        "mean_y_px" => {
+            let (n, sum) = chosen(s, fl).fold((0usize, 0.0f64), |(n, sum), c| (n + 1, sum + f64::from(c.2)));
+            if n > 0 { sum / n as f64 } else { f64::NAN }
+        }
         "share" => {
             let all = matter(s, &Filter { flat: None, region: None, ..*fl });
             let here = matter(s, &Filter { flat: Some(fl.flat.unwrap_or(0)), ..*fl });

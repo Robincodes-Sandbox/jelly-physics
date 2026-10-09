@@ -129,8 +129,12 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   flats' spacing times its repose, the excess rolls across as an avalanche and builds a mound there, stopping at
   repose. The island at rest trades nothing. Gravel heaped against the front's left wall drains slowly into the deep
   sea behind it; a summit pour mostly stays, as the island behind stands as high.
-- Known wrong (2026-10-09): gravel poured on a summit sinks into the island's soil within a few seconds, crossing on
-  or off (in-flat, not yet looked into). Lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
+- The hollow measured (2026-10-09): after a dam break in the front, the air left under its surface is the same share
+  with crossing on or off while the surge runs (a head takes about 0.6 s to cross the flats' 1.2 m, longer than a
+  plunge's hollow lives; a real wave that wide traps air too), and half with crossing on once it has passed.
+- Known wrong (2026-10-09): gravel poured on soil sinks through it, on any flat, with or without water
+  (`flats/gravel-summit`, `flats/gravel-on-dry-soil`: 22 to 25 px down in 4 s at rest, the soil rising round it). Two
+  grains of different density swap places like liquids on the GPU. Lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
   viscous solver far too fluid (the look draws it right: lava where it is the bed, soil over it where it soaked); the water it lifts, and water poured on the back flat, stand as tall sheets with hard
   sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
   over the front's surface line. The lava pool in the crater under a stream shows vertical bands in its picture.

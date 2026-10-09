@@ -1037,3 +1037,106 @@ from = 3.5
 range = [0, 0.035]
 kind = "law"
 basis = "once the surge has run its course (3.5 to 6 s) the front's water spreads into the flats behind and comes to rest, and air under a resting surface rises out: on average at most 3.5 % of what stands under the front's surface is air in gaps of 3 rows or more. Measured 0.025; crossing off (flats/hollow-off, a box between two sheets of glass that sloshes for tens of seconds) holds 0.047. During the surge (1.5 to 3.3 s) the two match, 0.10 against 0.11: a head difference crosses the flats' 1.2 m in dz / sqrt(g h), about 0.6 s at the surge's 0.45 m, longer than a plunging wave's hollow lives, and a wave 1.2 m wide traps air in nature too"
+
+[[case]]
+id = "flats/gravel-summit"
+category = "flats"
+title = "gravel poured on the middle flat's summit stays a heap on it"
+about = "The island, crossing off; 3 s of gravel on flat 1 at the middle of the frame, over the island's summit (tools/strip.mjs gravel/1/0.5/3), then 5 s at rest. Open 2026-10-09: the pile is gone from the picture within 6 s, crossing on or off."
+flats = 3
+setup = "island"
+cross = false
+seconds = 8
+sample_hz = 2
+[[case.do]]
+pour = "gravel"
+flat = 1
+x = 0.5
+for_s = 3.0
+[[case.series]]
+name = "gravel1"
+measure = "particles"
+flat = 1
+material = "gravel"
+[[case.series]]
+name = "gravel_y1"
+measure = "mean_y_px"
+flat = 1
+material = "gravel"
+[[case.series]]
+name = "soil_y1"
+measure = "mean_y_px"
+flat = 1
+material = "soil"
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+material = "gravel"
+[[case.series]]
+name = "gravel_all"
+measure = "matter"
+material = "gravel"
+
+[[case.expect]]
+series = "gravel_y1"
+reduce = "span"
+from = 4.0
+range = [0, 2]
+kind = "law"
+basis = "grains at rest on grains are a solid: under Mohr-Coulomb (phi 30 deg, 5 kPa) a soil bed carries a gravel heap a few tens of cm tall many times over, so once the pour has landed the gravel's mean height moves under 2 px. Measured 2026-10-09: 73 px at 4 s to 48 at 8 s, the soil under it rising 26 to 35, crossing off; the same on the front, 71 to 35. WRONG: two grains of different density swap places like liquids on the GPU (flats/gravel-on-dry-soil)."
+[[case.expect]]
+series = "gravel_all"
+reduce = "span"
+from = 3.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+
+[[case]]
+id = "flats/gravel-on-dry-soil"
+category = "flats"
+title = "gravel poured on a dry bed of soil stays a heap on it"
+about = "Control for flats/gravel-summit: the floor setup, no sea, a soil bed 200 px wide and 40 tall on the front, 3 s of gravel on its middle, 5 s at rest. Splits the summit's sinking between pore water in the island and gravel over soil as such."
+flats = 3
+setup = "floor"
+sea_px = 0
+cross = false
+seconds = 8
+sample_hz = 2
+[[case.do]]
+fill = "soil"
+flat = 0
+rect = [100, 0, 300, 40]
+[[case.do]]
+pour = "gravel"
+flat = 0
+x = 0.5
+for_s = 3.0
+[[case.series]]
+name = "gravel_y0"
+measure = "mean_y_px"
+flat = 0
+material = "gravel"
+[[case.series]]
+name = "soil_y0"
+measure = "mean_y_px"
+flat = 0
+material = "soil"
+[[case.series]]
+name = "gravel_all"
+measure = "matter"
+material = "gravel"
+[[case.expect]]
+series = "gravel_y0"
+reduce = "span"
+from = 4.0
+range = [0, 2]
+kind = "law"
+basis = "grains at rest on grains are a solid: under Mohr-Coulomb (phi 30 deg, 5 kPa) a soil bed carries a gravel heap a few tens of cm tall many times over, so once the pour has landed the gravel's mean height moves under 2 px. Measured 2026-10-09: 52 px at 4 s to 29 at 8 s, the soil rising 28 to 40 round it: no water anywhere, so it is gravel over soil as such, not pore pressure in the island. WRONG."
+[[case.expect]]
+series = "gravel_all"
+reduce = "span"
+from = 3.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"

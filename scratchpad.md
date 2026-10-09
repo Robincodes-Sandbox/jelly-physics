@@ -114,3 +114,17 @@ Where it fits what exists:
 - The avalanche's tail is slow (e sqrt(g e)): a pile 0.15 m past repose takes ~10 s to come within 0.07 m. A fixed
   drift speed would be faster but churns a bed sitting a pixel past repose. POTENTIAL: grains crossing during the pour
   (the jet's landing heap) is when it should look busiest.
+
+## 2026-10-09 the hollow, and gravel sinking (hinterland)
+
+- The hollow (`flats/hollow-off`, `-on`, measure `hollow_share`): crossing does not fill the air under a plunging
+  surge at this spacing (0.10 against 0.11 over 1.5 to 3.3 s); dz / sqrt(g h) is about 0.6 s, the hollow lives 0.3
+  to 0.5. A head less the air under it (bed pressure) was tried in `cross.wgsl` `xsurf` and measured no better. After
+  the surge, half the air with crossing on. Gaps under 3 rows are porosity (a released block opens 460 single cells
+  in 0.1 s), not air; a gap of 3 or more is.
+- Gravel on soil sinks on the GPU, flats or not, water or not (`flats/gravel-on-dry-soil`: mean height 52 to 29 px
+  from 4 to 8 s, the soil rising 28 to 40 round it). Two grains of different density (1800 on 1300) interchange like
+  a Rayleigh-Taylor pair; the friction rows (`friction.wgsl`, ADR 0038/0044) do not hold it. Suspects, unread: the
+  PGS sweeps leave a creep each substep that the projection's buoyancy feeds; or the rows' bound takes the weight
+  above per cell and a mixed cell at the interface gets a bound too small. First check: gravel on gravel (no
+  inversion) and sand (1600) on soil, to see whether it scales with the density contrast.
