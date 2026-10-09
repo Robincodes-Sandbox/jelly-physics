@@ -29,7 +29,7 @@ def load(sc, s):
     a = np.fromfile(RAW / sc / f'parts-{s}.bin', dtype=np.float32).reshape(-1, 8)
     px = np.clip(np.floor(a[:, 0] / D).astype(int), 0, W - 1)
     py = np.floor(a[:, 1] / D).astype(int)
-    f = np.clip(py // H, 0, 2)
+    f = np.clip((py - 4) // H, 0, 4)  # the floor's top bounds a band: spray pins under the next one's floor
     fy = a[:, 1] / D - np.floor(a[:, 1] / D)
     return dict(px=px, py=np.clip(py - f * H, 0, H - 1), f=f, fy=fy, m=a[:, 4].astype(int), vx=a[:, 2], vy=a[:, 3], h=a[:, 6])
 

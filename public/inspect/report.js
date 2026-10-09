@@ -313,7 +313,26 @@ async function browse() {
     }
     out.push(await chart({ caption: 'particles in the world (a back flat\'s particle is four front ones)', lines: [{ scenario: n, file: 'run', col: 'particles', label: 'particles' }] }));
     out.push(await chart({ caption: 'fastest particle, m/s', lines: [{ scenario: n, file: 'run', col: 'vmax', label: 'vmax' }] }));
-    ch.replaceChildren(...out.filter(Boolean));
+    ch.replaceChildren(...out.filter(Boolean), ...(fl.length > 1 ? await depth(n, fl) : []));
+  };
+  // Across the flats (tools/inspect-depth.py): its checks, the sea's level against x and time, the crossing's
+  // discharge, and the levels, matter and energy per flat.
+  const depth = async (n, fl) => {
+    let j;
+    try { j = await (await fetch(`${n}/depth.json`, { cache: 'no-store' })).json(); } catch { return []; }
+    const out = [el('h3', {}, 'across the flats')];
+    const t = el('table', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'check'), el('th', {}, 'measured')));
+    for (const c of j.checks) t.append(el('tr', {}, el('td', { class: c.ok ? 'ok' : 'wrong' }, c.ok ? 'ok' : 'WRONG'), el('td', {}, c.what), el('td', {}, c.measured)));
+    out.push(el('figure', {}, el('figcaption', {}, `arrival (5 mm up) ${fl.map((f) => `f${f} ${j.arrival[f] ?? '-'} s`).join(', ')}; long-wave time per flat ${j.wave_s} s`), t));
+    out.push(el('figure', {}, el('figcaption', {}, 'sea level against x (physical) and time, down; a band per flat, the back on top; red up, blue down, 5 cm full'), await frame(`${n}/depth-kymo.png`, null, 1)));
+    out.push(el('figure', {}, el('figcaption', {}, 'the crossing\'s discharge q per unit and tick, a band per pair; red a to b, blue b to a, yellow a grain trade'), await frame(`${n}/depth-q.png`, null, 1)));
+    const by = (col, caption, scale) => chart({ caption, lines: fl.map((f) => ({ scenario: n, file: 'depth', flat: f, col, scale, label: `flat ${f}` })) });
+    out.push(await by('surface_m', 'sea level over its start per flat, cm', 100));
+    out.push(await by('liquid', 'liquid per flat, front particles'));
+    out.push(await by('grain', 'soil and grain per flat, front particles'));
+    out.push(await by('ke', 'kinetic energy per flat: half v squared summed over front particles, m2/s2'));
+    out.push(await by('bed_excess_m', 'steepest bed step to the next flat past dz tan(30), cm', 100));
+    return out;
   };
   sel.onchange = () => { draw(); charts(); };
   sec.oninput = draw;

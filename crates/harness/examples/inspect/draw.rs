@@ -46,7 +46,9 @@ pub struct Stat {
 /// A particle's flat, its pixel within the flat (x, y up from the flat's base), and its speed.
 fn place(g: &Geo, k: u32, p: &[f32; 4]) -> (u32, f32, f32, f32) {
     let (x, y) = (p[0] / g.pixel_m, p[1] / g.pixel_m);
-    let f = ((y / g.h as f32).floor().max(0.0) as u32).min(k - 1);
+    // A band's lowest rows are its floor, which holds none of its own matter; what sits there is the band below's,
+    // pinned at the top of its air (spray from the hose reaches it), so the boundary is the floor's top.
+    let f = (((y - (WALL * g.d) as f32) / g.h as f32).floor().max(0.0) as u32).min(k - 1);
     (f, x, y - (f as usize * g.h) as f32, (p[2] * p[2] + p[3] * p[3]).sqrt())
 }
 

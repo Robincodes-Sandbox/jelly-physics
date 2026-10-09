@@ -7,7 +7,8 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path('public/inspect')
-WEIGHT = [1, 4, 4]
+# A back flat's particle is four of the front's (ADR 0050, the crossing's units).
+WEIGHT = [1, 4, 4, 4, 4]
 
 
 def load(name):
@@ -30,12 +31,13 @@ def main(names):
             by[(int(r['flat']), r['material'])][r['t']] = r
         print(f'== {n}: {scen.get(n, {}).get("title", "")}')
         mats = sorted({m for _, m in by})
+        flats = sorted({f for f, _ in by})
         for m in mats:
             # Mass in front particles: a back flat's particle is WEIGHT of the front's (ADR 0050, the crossing's units).
-            tot = {t: sum(WEIGHT[f] * by[(f, m)].get(t, {}).get('count', 0) for f in range(3)) for t in ts}
+            tot = {t: sum(WEIGHT[f] * by[(f, m)].get(t, {}).get('count', 0) for f in flats) for t in ts}
             line = '  '.join(f'{t:g}:{int(tot[t])}' for t in ts if t == int(t))
             print(f'  {m:7s} mass   {line}')
-            for f in range(3):
+            for f in flats:
                 d = by.get((f, m))
                 if not d:
                     continue

@@ -18,7 +18,7 @@ def load(path):
     a = np.fromfile(path, dtype=np.float32).reshape(-1, 8)
     px = np.clip(np.floor(a[:, 0] / D).astype(int), 0, W - 1)
     py = np.floor(a[:, 1] / D).astype(int)
-    f = np.clip(py // H, 0, 2)
+    f = np.clip((py - 4) // H, 0, 4)  # the floor's top bounds a band: spray pins under the next one's floor
     return px, np.clip(py - f * H, 0, H - 1), f, a[:, 4].astype(int), np.hypot(a[:, 2], a[:, 3])
 
 
@@ -26,7 +26,7 @@ def rows(sc):
     out = []
     for s in sorted(int(p.stem.split('-')[1]) for p in (RAW / sc).glob('parts-*.bin')):
         px, py, f, m, v = load(RAW / sc / f'parts-{s}.bin')
-        for flat in range(3):
+        for flat in range(int(f.max()) + 1):
             on = f == flat
             liq = np.zeros((H, W), int)
             sel = on & np.isin(m, list(LIQUID))
