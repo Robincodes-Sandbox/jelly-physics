@@ -192,7 +192,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     for sp in &case.series {
         series.push((sp.name.clone(), fm::image_unit(&sp.measure).unwrap_or_else(|| fm::unit(&sp.measure)), vec![]));
     }
-    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], heat: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0, raw: None };
+    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], heat: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0, raw: None, columns: None };
 
     let water = sim.table.id("water").map_or(0, |m| m.0);
     let dt = 1.0 / hz as f32;
@@ -287,6 +287,9 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         }
         // A case judging the image films what its measures blame in place of the cards.
         let blamed = if provenance { Some(fm::blame(&names, &frame)?) } else { None };
+        if last {
+            out.columns = Some(fm::columns_csv(&s));
+        }
         if let (true, Some(w)) = (last, &words) {
             out.raw = Some(crate::flatlook::raw_frame(fw, fh, &rgba, w));
         }

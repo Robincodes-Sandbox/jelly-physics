@@ -24,6 +24,8 @@ const REST_M_S: f32 = 0.05;
 const RUN_PX: f32 = 3.0;
 /// The look's sea and the particles' agree within this many rows: a surface row and the rounding of a level.
 const MISS_PX: f32 = 3.0;
+/// Columns either side judged with one for whether its surface is water (`look_sea_phantom`).
+const DRY_RUN: usize = 2;
 /// The particles' sea level in a column is the median over this many columns centred on it: a wave or a tilt counts,
 /// a single column's jitter (a particle shouldered up out of the surface, a gap under spray) does not.
 const LEVEL_WINDOW: usize = 9;
@@ -70,6 +72,8 @@ pub const NAMES: &[(&str, &str)] = &[
     ("look_level_spread_px", "px"),
     ("look_level_miss", ""),
     ("look_sea_phantom", ""),
+    ("look_sea_phantom_x", "px"),
+    ("look_sea_phantom_px", "px"),
     ("columns", ""),
     ("look_columns", ""),
     ("look_columns_share", ""),
@@ -178,27 +182,64 @@ fn tops(s: &Sample, fl: &Filter) -> Vec<Option<(f32, bool)>> {
         .collect()
 }
 
-/// The share of the flat's columns with a look sea (word 2) and matter, where the surface is not the liquid and that
-/// sea stands more than MISS_PX over it: the look's water where no water is. Columns without particles are left out:
+/// The share of the flat's columns with a look sea (word 2) and matter, where the surface is not the liquid (nor in
+/// the columns round it) and that sea stands more than MISS_PX over it: the look's water where no water is. Columns without particles are left out:
 /// static rock and the box's terrain are not particles, their words carry the sea across them, and the look draws
-/// them over it.
-fn look_sea_phantom(s: &Sample, fl: &Filter) -> f64 {
+/// them over it. With it, where: the median phantom column (its own pixels from the left wall) and the most a sea
+/// stands over dry matter, in rows.
+fn look_sea_phantom(s: &Sample, fl: &Filter) -> (f64, f64, f64) {
     if s.surf.is_empty() {
-        return f64::NAN;
+        return (f64::NAN, f64::NAN, f64::NAN);
     }
     let look = words(s, fl).map(|w| word_f(w[2]));
-    let (mut seas, mut phantom) = (0u32, 0u32);
-    for (t, l) in tops(s, fl).into_iter().zip(look) {
-        let Some((ground, liquid)) = t else { continue };
+    let t = tops(s, fl);
+    // Dry where at most one of the five columns round it is water: a film a few rows deep is sparse, and one column's
+    // top run can be the bed's grains under it.
+    let wet = |i: usize| t[i.saturating_sub(DRY_RUN)..(i + DRY_RUN + 1).min(t.len())].iter().filter(|c| c.is_some_and(|c| c.1)).count() > 1;
+    let (mut seas, mut at, mut over) = (0u32, Vec::new(), 0f32);
+    for (i, (l, c)) in look.zip(columns_of(s, fl)).enumerate() {
+        let Some((ground, _)) = t.get(i).copied().flatten() else { continue };
         if l < 0.0 {
             continue;
         }
         seas += 1;
-        if !liquid {
-            phantom += u32::from(l - WALL as f32 > ground + MISS_PX);
+        let up = l - WALL as f32 - ground;
+        if !wet(i) && up > MISS_PX {
+            at.push(c);
+            over = over.max(up);
         }
     }
-    if seas == 0 { f64::NAN } else { f64::from(phantom) / f64::from(seas) }
+    if seas == 0 {
+        return (f64::NAN, f64::NAN, f64::NAN);
+    }
+    let x = at.get(at.len() / 2).map_or(-1.0, |&c| f64::from(c));
+    (at.len() as f64 / f64::from(seas), x, f64::from(over))
+}
+
+/// Every column of every flat at one sample, as CSV: the particles' top (rows above the inner floor) and whether it
+/// is water, beside the look's words for it (height, level, bed, median; rows above the floor, -1 where dry) and
+/// whether the look calls its top liquid. For finding which columns a measure blames and why.
+pub fn columns_csv(s: &Sample) -> String {
+    let mut out = String::from("flat,col,top_px,top_water,look_h,look_level,look_bed,look_median,look_liquid_top\n");
+    let w = WALL as f32;
+    for f in 0..s.flats {
+        let fl = Filter { flat: Some(f), ..Filter::default() };
+        for ((c, t), wd) in columns_of(s, &fl).zip(tops(s, &fl)).zip(words(s, &fl)) {
+            let (top, wet) = t.map_or((f32::NAN, false), |(y, wet)| (y, wet));
+            let level = word_f(wd[2]);
+            let level = if level < 0.0 { -1.0 } else { level - w };
+            let row = format!(
+                "{f},{c},{top},{},{},{level},{},{},{}\n",
+                u8::from(wet),
+                wd[0] as f32 - w,
+                wd[3] as f32 - w,
+                word_f(wd[8]) - w,
+                u8::from(wd[1] & 0x0100_0000 != 0)
+            );
+            out.push_str(&row);
+        }
+    }
+    out
 }
 
 fn levels(s: &Sample, fl: &Filter) -> Vec<f32> {
@@ -327,7 +368,9 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
         "level_spread_px" => median_spread(levels(s, fl)).1,
         "look_level_px" => median_spread(look_levels(s, fl)).0,
         "look_level_miss" => look_level_miss(s, fl),
-        "look_sea_phantom" => look_sea_phantom(s, fl),
+        "look_sea_phantom" => look_sea_phantom(s, fl).0,
+        "look_sea_phantom_x" => look_sea_phantom(s, fl).1,
+        "look_sea_phantom_px" => look_sea_phantom(s, fl).2,
         "look_level_spread_px" => median_spread(look_levels(s, fl)).1,
         "columns" => columns(s, fl),
         "look_columns" => look_columns(s, fl)?,

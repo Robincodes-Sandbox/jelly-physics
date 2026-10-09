@@ -665,6 +665,14 @@ name = "phantom"
 measure = "look_sea_phantom"
 flat = 0
 [[case.series]]
+name = "phantom_x"
+measure = "look_sea_phantom_x"
+flat = 0
+[[case.series]]
+name = "phantom_px"
+measure = "look_sea_phantom_px"
+flat = 0
+[[case.series]]
 name = "left_level"
 measure = "level_px"
 flat = 0

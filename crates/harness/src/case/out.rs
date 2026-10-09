@@ -106,6 +106,9 @@ pub fn write_case(dir: &Path, r: &CaseRun, history: &[String]) -> Result<(), Str
     let (speed, _) = sprite(&r.speed);
     crate::media::png(&dir.join(format!("{sl}-look.png")), &look, 1)?;
     crate::media::png(&dir.join(format!("{sl}-speed.png")), &speed, 1)?;
+    if let Some(csv) = &r.columns {
+        std::fs::write(dir.join(format!("{sl}-columns.csv")), csv).map_err(|e| e.to_string())?;
+    }
     if let Some(raw) = &r.raw {
         std::fs::write(dir.join(format!("{sl}.raw")), raw).map_err(|e| e.to_string())?;
     }

@@ -4,7 +4,8 @@
 //! when timing matters), writes `public/cases/data/`, appends `tests/history/cases.jsonl` and prints each verdict
 //! with its change since the last run. `--set` overrides a parameter in every selected case; `--gpu` steps the matter on the GPU solver. A flats case
 //! (ADR 0059) runs on the live GPU path with or without it, one at a time. `--print` writes the
-//! series as text; `--dump` writes every particle at a time to CSV, for looking at one moment closely.
+//! series as text; `--dump` writes every particle at a time to CSV, for looking at one moment closely; for a flats case, every
+//! column of every flat, the particles' top beside the look's words.
 
 use jp_harness::case::{self, out, run};
 use std::path::{Path, PathBuf};
@@ -213,7 +214,13 @@ fn write_index(dir: &Path, all: &[case::Case], results: &[(usize, Result<run::Ca
 
 fn dump_at(c: &case::Case, t: f64, file: &str) -> Result<(), String> {
     if c.flats.is_some() {
-        return Err(format!("{}: --dump steps the CPU; a flats case runs on the live GPU path", c.id));
+        // A flats case runs on the live GPU path to t and writes its columns there: particles' tops beside the look's.
+        let mut short = c.clone();
+        short.seconds = t;
+        let r = case::flats::run(&short)?;
+        std::fs::write(file, r.columns.unwrap_or_default()).map_err(|e| e.to_string())?;
+        println!("{}: columns at {t} s to {file}", c.id);
+        return Ok(());
     }
     let (table, settings) = c.data()?;
     let commands = c.commands(&table, settings.tick_hz)?;

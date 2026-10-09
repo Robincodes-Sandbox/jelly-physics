@@ -72,10 +72,16 @@ fn look_columns_name_a_material_by_its_slope() {
 fn phantom_sea_is_look_water_over_dry_ground() {
     // Columns 0..10 water 12 deep, 10..20 soil 6 deep; the look puts a sea at 12 over all twenty, and a sea at 2
     // over columns 20..30, which hold no particles (rock, terrain) and are left out.
-    let mut parts = Vec::new();
+    // Column 4 is soil 6 deep under one drop of water, no run of it: in a sea, so not a phantom.
+    let mut parts = vec![part(0, 4.5, 11.5, 1)];
     for x in 0..20 {
-        for y in 0..(if x < 10 { 12 } else { 6 }) {
-            parts.push(part(0, x as f32 + 0.5, y as f32 + 0.5, if x < 10 { 1 } else { 2 }));
+        let (deep, m) = match x {
+            4 => (6, 2),
+            0..10 => (12, 1),
+            _ => (6, 2),
+        };
+        for y in 0..deep {
+            parts.push(part(0, x as f32 + 0.5, y as f32 + 0.5, m));
         }
     }
     let mut surf = vec![[0u32; WORDS]; 5 * 408];
@@ -88,6 +94,7 @@ fn phantom_sea_is_look_water_over_dry_ground() {
     }
     let s = sample(&parts, &surf, &[]);
     let f = Filter { flat: Some(0), ..Filter::default() };
-    assert_eq!(take("look_sea_phantom", &s, &f).unwrap(), 10.0 / 20.0);
+    // The first dry column beside the water is the shore's, judged with its wet neighbours.
+    assert_eq!(take("look_sea_phantom", &s, &f).unwrap(), 9.0 / 20.0);
     assert_eq!(take("look_level_miss", &s, &f).unwrap(), 0.0);
 }
