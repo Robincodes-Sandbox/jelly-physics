@@ -75,6 +75,8 @@ const RELIEF_GROUP: u32 = 64;
 /// Depth steps a column of the 3D look marches across all the flats: enough that a step rises less than a row on the
 /// sea. `relief.wgsl` holds a row, a normal, a shade and the bed's row for each step of each column.
 const RELIEF_STEPS: u32 = 512;
+/// Bands of depth `spray.wgsl` keeps each column's horizon for (its BINS, put before it): RELIEF_STEPS is a multiple.
+const SPRAY_BINS: u32 = 64;
 /// Words `surface.wgsl` keeps a flat column: its WORDS, ten and two for each of nine heap slices.
 pub const SURF_WORDS: usize = 28;
 
@@ -164,14 +166,17 @@ pub(super) fn build(
     if flats {
         let steps = g.storage("relief steps", 16 * u64::from(field));
         let src = format!(
-            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\n{}{}{}{}",
+            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\nconst BINS: u32 = {SPRAY_BINS}u;\n{}{}{}{}{}",
             include_str!("../shaders/surface.wgsl"),
             include_str!("../shaders/ground.wgsl"),
             include_str!("../shaders/relief.wgsl"),
-            include_str!("../shaders/glass.wgsl")
+            include_str!("../shaders/glass.wgsl"),
+            include_str!("../shaders/spray.wgsl")
         );
-        let sm = g.module("flat surfaces", &src, 7);
-        let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &surf, &deep, &steps]);
+        // spray.wgsl's sums: a frame's colours and weights, then its horizon a band of depth.
+        let mist = g.storage("spray mist", 4 * (2 * u64::from(w) * u64::from(ctl.fh as u32) + u64::from(SPRAY_BINS * w)));
+        let sm = g.module("flat surfaces", &src, 9);
+        let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &surf, &deep, &steps, &tag, &mist]);
         let per_flat = groups(w * super::flats::MAX_FLATS as u32);
         view_ops.push(Op { pipe: g.pipe(&sm, "surface"), bind: sb, groups: per_flat });
         view_ops.push(Op { pipe: g.pipe(&sm, "edges"), bind: sb, groups: groups(super::flats::MAX_FLATS as u32) });
@@ -183,6 +188,8 @@ pub(super) fn build(
         view_ops.push(Op { pipe: g.pipe(&sm, "rise"), bind: sb, groups: groups(field) });
         view_ops.push(Op { pipe: g.pipe(&sm, "field"), bind: sb, groups: groups(field) });
         view_ops.push(Op { pipe: g.pipe(&sm, "relief"), bind: sb, groups: Dispatch::Direct([w.div_ceil(RELIEF_GROUP), 1]) });
+        view_ops.push(Op { pipe: g.pipe(&sm, "drops"), bind: sb, groups: groups(np) });
+        view_ops.push(Op { pipe: g.pipe(&sm, "cloud"), bind: sb, groups: groups(w * ctl.fh as u32) });
     }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
