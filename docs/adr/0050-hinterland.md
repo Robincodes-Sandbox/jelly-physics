@@ -265,6 +265,15 @@ columns mixed, so a pile on one flat was drawn out through the whole depth as a 
 - **Light from the field.** `rise` finds each step's surface and bed; `field` takes the slope and the 24-step shadow
   from those heights mixed between steps and columns rather than the landscape again: the model cost 0.5 ms a frame
   when every shadow step re-read it.
+- **The light model** (`light.wgsl`, 2026-10-09): the normal from the field across x and in depth; a key from the
+  upper left and a little behind, wrapped past the terminator, so a heap's left flank is lit, its right in shade and
+  its shadow falls forward and to the right; the shadow a 24-step march toward the key (fixed ceiling) keeping the
+  closest the ray came to the field as a penumbra; ambient from the sky and the ground's bounce over the normal's
+  hemisphere plus a weak cool fill from the front right, times an occlusion from the field's concavity at three radii
+  (a heap's foot, a valley; a plane slope none); a rough surface loses some key where it turns from the eye. Light
+  multiplies the material's colour, never adds white: a level surface about 0.8 of it, a flank to the key 0.95, away
+  0.6, full shadow 0.45. Cost (flatsbench 3 island, GPU 87 % busy elsewhere, alternating runs): field 0.25 ms against
+  0.22, relief 0.93 to 0.96 against 0.85 to 0.91; parity with the full draw 0 pixels.
 - **Under the water** the seabed is lit by its own slope (across from the neighbouring columns, in depth from the last
   step, less a level bed's rise), 70 % of the way from flat to lit. Holes in the front's matter below its ground show the
   matter under them at 0.6 of its light, as a crack, where they had shown the background; a dip in the front's water
