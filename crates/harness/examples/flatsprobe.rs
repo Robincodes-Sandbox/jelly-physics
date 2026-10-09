@@ -3,7 +3,7 @@
 //! islands on the live GPU path at its canvas; `material` poured on `flat` at `x`, a share of the frame's width, for
 //! `pour_s`, then `rest_s` at rest. Then, for that flat, every column whose heap stands over its ground's shape: the
 //! surface's row, whether it is a liquid's, the bed, the ground's shape, the water's level and the heap at three depths,
-//! and the frame to `target/flatsprobe/frame.png`.
+//! and the frame to `target/flatsprobe/frame.png`; `CARDS=1` adds the same moment as flat cards in `cards.png`.
 use jp_gpu::{Input, Live};
 use jp_harness::flats;
 use jp_harness::run::new_sim;
@@ -94,5 +94,12 @@ fn main() -> Result<(), String> {
     let dir = std::path::Path::new("target/flatsprobe");
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     jp_harness::media::png(&dir.join("frame.png"), &jp_render::Image { w: fw as usize, h: fh as usize, rgba }, 1)?;
+    // CARDS=1: the same moment as flat cards, every pixel drawn, to `cards.png`: what each flat's picture holds.
+    if std::env::var_os("CARDS").is_some() {
+        live.set_depth_look(false);
+        live.set_hiding(false);
+        let (fw, fh, rgba) = live.capture()?;
+        jp_harness::media::png(&dir.join("cards.png"), &jp_render::Image { w: fw as usize, h: fh as usize, rgba }, 1)?;
+    }
     Ok(())
 }

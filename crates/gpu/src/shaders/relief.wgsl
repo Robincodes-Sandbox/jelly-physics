@@ -327,6 +327,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     var t0 = -FORE;
     for (var k = 1u; k <= STEPS; k++) {
+        horizon(x, k, top);
         let t = depth_at(k);
         // Passing flat j: what its picture shows over its surface, above everything nearer.
         let j = select(0u, u32(t + 1e-4), t > 0.0);
@@ -337,7 +338,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
                 if (r >= fh) { break; }
                 let p = vec2<f32>(cx, f32(r) + 0.5) + drift * f32(j);
                 let c = card(j, p);
-                if (deep[r * w + x] == 0u && shown(c) && p.y > hj) {
+                if (deep[r * w + x] == 0u && shown(c) && p.y > hj && !drifting(j, p)) {
                     deep[r * w + x] = fogged(rgbf(c), f32(j));
                 }
             }

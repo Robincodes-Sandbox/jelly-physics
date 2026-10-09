@@ -219,9 +219,22 @@ have that mound effect." Built the same day:
 - **Cost:** none measurable. flatsbench 3 island: view 1.51 to 1.56 ms in depth against 1.53 to 1.59 at 9ddc96a, the
   GPU at 80 % from another tab both times. Parity with the full draw 0 pixels in both looks.
 
-Still to come: spray and grains in flight at a z jittered between flats (a splash as a cloud, not a sheet), crossing
-in depth (stage C) for real motion between the layers, smoke and steam drawn in depth, ambient occlusion, and a skip
-under each back flat's surface from the last frame's surfaces.
+Still to come: grains in flight at a z jittered between flats, crossing in depth (stage C) for real motion between the
+layers, smoke and steam drawn in depth, ambient occlusion, and a skip under each back flat's surface from the last
+frame's surfaces.
+
+**Spray in depth (branch `spray-depth`, 2026-10-09, as built).** A back flat's drops, and liquid standing over its
+surface with no surface under it, leave the cards' pass (`drifting`) and go to `spray.wgsl`: each takes a depth up
+to 0.4 flats either side of its own from a hash of the particle tagged on its pixel, so it holds while it flies, is
+placed in perspective about the eye from there, slid by the drift at its depth, a share of them glinting, fogged, and
+splatted as a 3 by 3 gaussian into atomic sums (`drops`, a thread a picture pixel). `relief`'s march stores each
+column's highest surface row at the start of 64 bands of depth (`horizon`), and a drop is hidden below the horizon of
+its band. `cloud` blends the sums over the finished frame where the front's own matter is not, and clears them. The
+front's drops stay crisp. Cost on flatsbench 3 island, the GPU loaded by another tab: drops 0.025 ms, cloud 0.005 ms,
+the horizon stores inside relief within its noise; parity with the full draw 0 pixels. What still reads as a sheet is
+not spray: a tall crest is part of the heightfield, and `ground.wgsl`'s `side` extrudes it through the depth as a
+fin (its fade, WAVE, is per unit of height). Bounding a crest's extent in depth by its width, or handing what stands
+far above the level to the cloud, is the next step.
 
 ## The landscape between the flats (Robin, 2026-10-09, as built)
 
