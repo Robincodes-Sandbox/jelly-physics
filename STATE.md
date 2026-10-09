@@ -31,6 +31,13 @@
   - Robin's six look points (2026-10-09), in this order: done: waterline alignment, streaks under the water, seabed
     slope and light. To do: a depth-drop indicator (front, middle, back), a glass/meniscus band at the front, lighting
     and shadow for the eye-height view, spray in depth; then per-material repose (`friction_angle_deg`).
+  - Done 2026-10-09 (844a6bd to 12f2493): the flats harness (ADR 0059). `jp cases flats/` runs small island worlds on
+    the live GPU path and judges the picture by provenance (`look:<measure>`) and the words against the particles
+    (`look_over_rest`, `look_under_rest`, `bed_columns`, the sea's level); `--dump <s> <file>` writes every column
+    and the frame (`.raw`). Fixed with it: cracks and grain gaps in the front, a pour's stream (grains, then lava)
+    drawn as the heap it falls on, the phantom sea, lava drawn where it is the bed. Open: lava-mound WRONG (physics,
+    ROBIN-TODO 14), the surge sheet (TODO 15), banding in a crater's lava pool, lava scouring the island to the
+    floor in 0.5 s (physics question). `docs/branches.md` and `scratchpad.md` carry the numbers.
   - Next: grains crossing (BCRE flux over dz tan(phi)), then the hollow measure (ADR 0050 stage C), then sleeping.
     Re-time `profile_cross` and `flatsbench` on a quiet GPU (both runs today had another load at 80 to 90 %).
   - Viscosity and heat lengths scaled in the back flats.
