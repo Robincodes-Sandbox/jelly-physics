@@ -405,13 +405,53 @@ The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`)
   +0.38 m to -0.01 m, volume exact).
 - **CPU backport.** As liquid's: column words and units over the CPU's flats when it has them; the law is three lines.
 
+## Sleep on the GPU (stage B, design 2026-10-09, not built)
+
+ADR 0019's law brought across with one change: settled matter stays particles, frozen, and its cells are handed to the
+grid as solid. The look reads particles and is unchanged; nothing converts to world pixels and back. The settings are
+ADR 0019's `[settle]` (still 2 px/s, wake 8 px/s, settle 0.5 s, 8 px regions, margin 2 px); `enabled = false` is the
+parity reference.
+
+- **State.** Per particle a word: still ticks (saturating) and an ASLEEP bit. Per 8 px region (4 by 4 cells) a word:
+  asleep, a wake request, and the scratch minimum of its particles' still ticks. Atomics only (`atomicMin`,
+  `atomicOr`), so the result is independent of order and the path stays deterministic per device (ADR 0011).
+- **Per tick, after the crossing and the leavers, two passes.** (1) Over particles: an awake one slower than still
+  counts a tick, faster resets; it writes its count into its region's minimum. One faster than wake requests a wake of
+  every asleep region within the margin. A particle without ASLEEP inside an asleep region requests that region's
+  wake (an arrival too slow to wake it by speed). In a region found asleep last tick a particle still past settle takes
+  ASLEEP; in a region awake it drops ASLEEP with zero velocity and zero affine terms, starting from rest as ADR 0019's.
+  (2) Over regions: one settles when its minimum is past settle and each of its 8 neighbours is empty, asleep, solid
+  or past settle too, so sleep grows inward from regions wholly at rest and never cuts a moving one; one wakes on a
+  request. A settling region marks its cells that hold particles as sleeping in `solid` (a bit beside the terrain's);
+  a waking one clears them.
+- **The grid.** `classify` already makes a solid cell SOLID; faces on it hold zero velocity, which is rest. A tile
+  of the active list (16 cells) with no MATTER cell drops off it by `mark` as today, so the solves, friction and
+  viscosity over a sleeping island cost nothing. P2G, G2P, the update and friction's particle reads return early on
+  ASLEEP; their dispatches still launch a thread a particle (counted, not compacted: the first cut).
+- **Wake from outside the matter.** The pour's particles are fast and wake by speed. The eraser and the brush write
+  requests over their rect. The crossing requests the region of a column it takes a particle from or lands one in
+  (`cross.wgsl`, one `atomicOr` each). A body requests over its box. A change of form (ADR 0048) requests its region.
+  Heat: a particle whose enthalpy moved more than a threshold in the tick is not still, so a heating region stays
+  awake; asleep particles keep conducting (the heat pass is unchanged).
+- **Known limits, as ADR 0019's.** A sleeping bed is rigid under new load (a heap's late slump cannot reach a
+  sleeping flank: `granular/gravel-repose` WRONG on the CPU for this). A slow trickle into a sleeping sea mounds until
+  its edge moves faster than wake. The fix for both is waking on load, a face's pressure past its rest value: second
+  cut, once the parity cases show where it bites.
+- **Parity and cost.** Every flats case runs with sleep on and off (`--set settle.enabled=false`) and holds the same
+  expectations; a new pair pours gravel and water onto a sleeping island and judges the heap's repose and the sea's
+  level against the run with sleep off. `jp budget` adds the island in three flats at rest with a pour in front:
+  target, the back two flats' share of the solve under a tenth of today's. Its own GPU timestamps for the two passes
+  (expected under 0.05 ms at 60k particles).
+- **CPU backport.** None needed for the law: the CPU settles by ADR 0019 already. The frozen-particle form is a
+  GPU representation; `docs/backport.md` gets a row saying so.
+
 ## Stages
 
 A. **Three flats, fast.** The stacked grid, the tools choosing a flat, parallax drawing, no exchange, no sleep.
    Measured: ms and dispatches against one flat. A filmstrip for Robin of the look (an island in three flats, a pour
    in front of it) before anything is built on it.
 B. **Sleep on the GPU.** Settled tiles off the list, the wake rules, the parity test; `jp budget` with two flats of
-   rest scenery and a pour in front.
+   rest scenery and a pour in front. Designed above (Sleep on the GPU), not built.
 C. **Crossing in depth.** Grains and liquid between flats; the hollow measured (air cells under the front's surface
    after a dam break, crossing on and off); conservation over all flats exact.
 D. **The joined water sheet and the moving camera.**

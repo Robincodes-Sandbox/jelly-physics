@@ -48,7 +48,9 @@
   - Found 2026-10-09: gravel on soil sinks through it on the GPU, front or back, wet or dry (`flats/gravel-summit`,
     `flats/gravel-on-dry-soil`, both WRONG with numbers): two grains of different density interchange like liquids;
     the friction rows do not hold the inversion. Next steps in `scratchpad.md` (2026-10-09 the hollow).
-  - Next: sleeping on the GPU (ADR 0050 stage B), then the grain inversion. Re-time `profile_cross` and `flatsbench`
+  - Designed, not built: sleep on the GPU, ADR 0050 "Sleep on the GPU (stage B)": frozen particles, their cells
+    solid to the grid so `mark` drops the tile; two passes a tick, wake by speed, edits, crossing, bodies.
+  - Next: build that design (parity cases sleep on and off, `jp budget` with the island at rest), then the grain inversion. Re-time `profile_cross` and `flatsbench`
     on a quiet GPU (every run today had another load at 80 to 91 %).
   - Viscosity and heat lengths scaled in the back flats.
 
