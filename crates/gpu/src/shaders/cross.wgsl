@@ -12,6 +12,13 @@
 // the reverse. Whole particles of one material each way: mass per material is exact over the flats. Which top
 // particles a donor gives depends on the order threads land in, as the leavers' slots do; the live view is no
 // reference. Taken particles are put below the world and leave with the leavers after this.
+//
+// Grains cross by the BCRE thin-layer avalanche: where one side's bed, its ground or the top of its grains, stands over
+// the other's by more than dz tan(phi), phi the donor grain's repose, the layer over repose rolls down across dz as a
+// granular avalanche of its own thickness e, at the speed sqrt(g e): q = e sqrt(g e) / 2, the half of the excess that
+// brings the two sides to repose, carried over the time a grain takes to cross. The same whole-particle trades, on a
+// tick the unit trades no liquid; the grains are taken from the donor's top band under its bed and land on the
+// receiver's surface, through any water over it.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 struct State { h: f32, w: u32, s: u32, q: i32 }
 struct Count {
@@ -30,12 +37,15 @@ struct Xp {
     // Per material id: kinematic viscosity at the hot point, m^2/s (0 for thin liquids); enthalpy J/kg at the hot
     // point and the cold; d ln viscosity per J/kg of cooling, 0 for a fixed viscosity (viscosity_mu.wgsl's curve).
     visc: array<vec4<f32>, 32>,
+    // Per material id, four to a vector: tan of a grain's angle of repose, 0 for anything that is no grain.
+    tanphi: array<vec4<f32>, 8>,
 }
 // A unit's front is where its viscous film has crept to across dz, metres, positive toward b; fmat the film's liquid;
-// _a to _d the levels, the film's depth and its viscosity, for the probes.
+// _a to _d the levels, the film's depth and its viscosity, for the probes. grain is 1 where this tick's trade is grains;
+// gacc owes grains as acc owes liquid, gq is their discharge, m^2/s from a to b, and gex the excess over repose, metres.
 struct Unit {
     q: f32, acc: f32, want: i32, mat: u32, claim: atomic<u32>, _a: u32, _b: u32, _c: u32,
-    front: f32, fmat: u32, _d: u32, _e: u32,
+    front: f32, fmat: u32, _d: u32, grain: u32, gacc: f32, gq: f32, gex: f32, _g: u32,
 }
 
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
@@ -45,7 +55,7 @@ struct Unit {
 @group(0) @binding(6) var<storage, read_write> xp: Xp;
 // Per side (0 a, 1 b) and column, WORDS words: the matter count, the liquid count, the top liquid particle's
 // (row + 1) << 8 | material, the surface's height in rows, then a bit per row under OCC_ROWS for whether anything is
-// there, ground or matter.
+// there, ground or matter; past those (see WORDS) the grains' and the ground's.
 @group(0) @binding(7) var<storage, read_write> col: array<atomic<u32>>;
 // Per pair and b column.
 @group(0) @binding(8) var<storage, read_write> units: array<Unit>;
@@ -64,8 +74,9 @@ const SPAN: u32 = 3u;
 // The tallest flat a column's solid pixels are counted through.
 const MAX_ROWS: u32 = 4096u;
 // Words a column keeps, and the rows its occupancy covers (8 words of 32): matter, liquid, top, surface, occupancy,
-// head, viscous liquid, the top thin liquid's row plus one, the viscous liquid's thinness summed in RFX.
-const WORDS: u32 = 16u;
+// head, viscous liquid, the top thin liquid's row plus one, the viscous liquid's thinness summed in RFX; the top
+// standing grain's (row + 1) << 8 | material, the ground's top row plus one, the bed's height in rows.
+const WORDS: u32 = 20u;
 const OCC_ROWS: u32 = 256u;
 // The fastest a crossing particle arrives, m/s.
 const VMAX: f32 = 4.0;
@@ -80,8 +91,11 @@ const RFX: f32 = 65536.0;
 const RMAX: f32 = 16.0;
 // The least mean thinness a column is taken at: a crust at the cold point, lava's 3e-4, still crawls.
 const RMIN: f32 = 1e-5;
+// Units either side whose beds a grain level takes the median of: a stray grain is no heap, a heap is wider.
+const GSPAN: u32 = 1u;
 
 fn liquid(m: u32) -> bool { return m < 32u && ((xp.lmask >> m) & 1u) != 0u; }
+fn tan_phi(m: u32) -> f32 { let k = min(m, 31u); return xp.tanphi[k / 4u][k % 4u]; }
 fn cell(side: u32, x: u32, k: u32) -> u32 { return WORDS * (side * xp.w + x) + k; }
 fn flat_of(side: u32) -> u32 { return xp.pair + side; }
 // The first of a unit's a columns; the unit of an a column.
@@ -126,11 +140,13 @@ fn xclear(@builtin(global_invocation_id) id: vec3<u32>) {
     let side = i / xp.w;
     let x = i % xp.w;
     var n = 0u;
+    var ground = 0u;
     var bits = array<u32, 8>();
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= xp.fh) { break; }
         if (solid(i32(x), flat_of(side), i32(r))) {
             n += 1u;
+            ground = r + 1u;
             if (r < OCC_ROWS) { bits[r / 32u] |= 1u << (r % 32u); }
         }
     }
@@ -141,6 +157,9 @@ fn xclear(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&col[cell(side, x, 13u)], 0u);
     atomicStore(&col[cell(side, x, 14u)], 0u);
     atomicStore(&col[cell(side, x, 15u)], 0u);
+    atomicStore(&col[cell(side, x, 16u)], 0u);
+    atomicStore(&col[cell(side, x, 17u)], ground);
+    atomicStore(&col[cell(side, x, 18u)], 0u);
     for (var k = 0u; k < 8u; k++) { atomicStore(&col[cell(side, x, 4u + k)], bits[k]); }
 }
 
@@ -166,6 +185,8 @@ fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
         } else { atomicMax(&col[cell(side, x, 14u)], u32(at.z) + 1u); }
         if (p.v.y < -VFALL) { return; }
         atomicMax(&col[cell(side, x, 2u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
+    } else if (p.v.y >= -VFALL) {
+        atomicMax(&col[cell(side, x, 16u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
     }
     let r = u32(at.z);
     if (r < OCC_ROWS) { atomicOr(&col[cell(side, x, 4u + r / 32u)], 1u << (r % 32u)); }
@@ -214,6 +235,19 @@ fn xsurf(@builtin(global_invocation_id) id: vec3<u32>) {
         head = select(h, t, most < GAP);
     }
     atomicStore(&col[cell(side, x, 12u)], head);
+    // The bed: the ground, or the grains' top found as the surface is, scanning down from the top standing grain, so
+    // one grain resting over the heap or in the water over it is not its height.
+    let g = min(atomicLoad(&col[cell(side, x, 16u)]) >> 8u, top);
+    var bed = atomicLoad(&col[cell(side, x, 17u)]);
+    for (var k = 0u; k < OCC_ROWS; k++) {
+        if (k >= g || g - k <= bed + 3u) { break; }
+        let r = g - 1u - k;
+        if (filled(side, x, r) == 1u && filled(side, x, r - 1u) + filled(side, x, r - 2u) + filled(side, x, r - 3u) >= 2u) {
+            bed = r + 1u;
+            break;
+        }
+    }
+    atomicStore(&col[cell(side, x, 18u)], bed);
 }
 
 // The height that drives liquid in column x, as xsurf found it.
@@ -251,6 +285,28 @@ fn level(side: u32, x0: i32, n: u32) -> vec2<f32> {
     if (own.y <= 0.0 || m == 0u) { return own; }
     let mid = 0.5 * (heads[(m - 1u) / 2u] + heads[m / 2u]);
     return vec2<f32>(mid, wet / f32(m));
+}
+
+// The median bed over n columns from x0 and GSPAN units of them either side, rows.
+fn bed_level(side: u32, x0: i32, n: u32) -> f32 {
+    var beds = array<f32, 12>();
+    var m = 0u;
+    for (var k = 0u; k < 4u * (2u * GSPAN + 1u); k++) {
+        if (k >= n * (2u * GSPAN + 1u)) { break; }
+        let x = x0 + i32(k) - i32(n * GSPAN);
+        if (x < 0 || x >= i32(xp.w)) { continue; }
+        let b = f32(atomicLoad(&col[cell(side, u32(x), 18u)]));
+        var j = m;
+        for (var t = 0u; t < 12u; t++) {
+            if (j == 0u || beds[j - 1u] <= b) { break; }
+            beds[j] = beds[j - 1u];
+            j -= 1u;
+        }
+        beds[j] = b;
+        m += 1u;
+    }
+    if (m == 0u) { return 0.0; }
+    return 0.5 * (beds[(m - 1u) / 2u] + beds[m / 2u]);
 }
 
 // A column's viscous film, rows: from its top liquid down to the top thin liquid under it, as lava sinking through
@@ -291,7 +347,7 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&(*un).claim, 0u);
     let x0 = first_a(u);
     if (x0 < 0 || x0 + i32(xp.ka) > i32(xp.w)) {
-        (*un).q = 0.0; (*un).acc = 0.0; (*un).want = 0;
+        (*un).q = 0.0; (*un).acc = 0.0; (*un).want = 0; (*un).gacc = 0.0; (*un).gq = 0.0; (*un).grain = 0u;
         return;
     }
     var ta = 0u;
@@ -379,6 +435,37 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
     // The depth the drag acts over, front pixels, and the donor's viscosity, for the probes.
     (*un)._c = bitcast<u32>(select(0.0, hf / P.s, nu > 0.0));
     (*un)._d = bitcast<u32>(nu);
+    grains(xp.pair * xp.w + u, x0, u, want, quantum, qmax);
+}
+
+// A unit's grains: the avalanche across dz where one bed stands over the other past repose, owed in b particles, and
+// traded on a tick the liquid is not.
+fn grains(i: u32, x0: i32, u: u32, want: i32, quantum: f32, qmax: f32) {
+    let un = &units[i];
+    var ga = 0u;
+    for (var k = 0u; k < 4u; k++) {
+        if (k >= xp.ka) { break; }
+        ga = max(ga, atomicLoad(&col[cell(0u, u32(x0) + k, 16u)]));
+    }
+    let gb = atomicLoad(&col[cell(1u, u, 16u)]);
+    // Each bed over its flat's sea, metres: the level the flats are lined up on.
+    let d = (bed_level(0u, x0, xp.ka) - xp.la) * xp.sa * P.s - (bed_level(1u, i32(u), 1u) - xp.lb) * xp.sb * P.s;
+    let top = select(gb, ga, d > 0.0);
+    let m = top & 255u;
+    // A difference under one pixel of the coarser flat is below what the beds resolve.
+    let e = abs(d) - xp.dz * tan_phi(m) - max(xp.sa, xp.sb) * P.s;
+    var gq = 0.0;
+    if (top != 0u && tan_phi(m) > 0.0 && e > 0.0) { gq = clamp(sign(d) * 0.5 * e * sqrt(P.g * e), -qmax, qmax); }
+    let gacc = select(0.0, clamp((*un).gacc + gq * xp.dt / quantum, -f32(QMAX + 1), f32(QMAX + 1)), gq != 0.0);
+    (*un).gacc = gacc;
+    (*un).gq = gq;
+    (*un).gex = max(e, 0.0);
+    (*un).grain = 0u;
+    let gwant = clamp(i32(trunc(gacc)), -QMAX, QMAX);
+    if (want != 0 || gwant == 0) { return; }
+    (*un).want = gwant;
+    (*un).mat = m;
+    (*un).grain = 1u;
 }
 
 // Liquid particles in a donor's top band claim a place in its unit's trade.
@@ -397,7 +484,9 @@ fn xclaim(@builtin(global_invocation_id) id: vec3<u32>) {
     let want = (*un).want;
     let need = select(u32(max(-want, 0)), u32(max(want, 0)) * xp.ra, side == 0u);
     if (need == 0u || (p.m & 0xffffu) != (*un).mat || p.v.y < -VFALL) { return; }
-    if (at.z < i32(atomicLoad(&col[cell(side, x, 3u)])) - BAND) { return; }
+    // A liquid's band is under its surface, a grain's under its bed, which may lie deep under water.
+    let band_top = atomicLoad(&col[cell(side, x, select(3u, 18u, (*un).grain == 1u))]);
+    if (at.z < i32(band_top) - BAND) { return; }
     let c = atomicAdd(&(*un).claim, 1u);
     if (c < min(need, SEL)) { sel[u * SEL + c] = k; }
 }
@@ -480,7 +569,8 @@ fn xmove(@builtin(global_invocation_id) id: vec3<u32>) {
             parts[d].x = vec2<f32>(parts[d].x.x, -1.0);
         }
     }
-    (*un).acc -= select(-f32(quanta), f32(quanta), back);
+    let paid = select(-f32(quanta), f32(quanta), back);
+    if ((*un).grain == 1u) { (*un).gacc -= paid; } else { (*un).acc -= paid; }
 }
 
 @compute @workgroup_size(1)

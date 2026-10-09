@@ -250,6 +250,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             stride: flats::STRIDE * d,
             origin: [view.x0, view.y0],
             pixel_m: sim.settings.pixel_size_m,
+            spacing_m: live.flat_spacing_m(),
             parts: &parts,
             surf: &surf,
             slopes: &look.slopes,

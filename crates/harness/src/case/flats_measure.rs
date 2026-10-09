@@ -40,6 +40,8 @@ pub struct Sample<'a> {
     /// The view's bottom-left world pixel.
     pub origin: [i32; 2],
     pub pixel_m: f32,
+    /// The flats' spacing in depth, metres: the dz grains and liquid cross (`Live::flat_spacing_m`).
+    pub spacing_m: f32,
     /// Per particle: x, y, vx, vy in metres and m/s, and its material.
     pub parts: &'a [([f32; 4], u16)],
     /// Per flat and column, the look's words; empty with the 3D look off.
@@ -66,6 +68,7 @@ pub const NAMES: &[(&str, &str)] = &[
     ("matter", "front px"),
     ("particles", ""),
     ("share", ""),
+    ("depth_excess_m", "m"),
     ("level_px", "px"),
     ("level_spread_px", "px"),
     ("look_level_px", "px"),
@@ -353,6 +356,44 @@ fn repose(s: &Sample, fl: &Filter) -> f64 {
     measures::flank_angles(&profile).map_or(f64::NAN, |(l, r)| f64::from(0.5 * (l + r)))
 }
 
+/// The most a pile of the filter's material stands over the flat beside it in depth past repose, metres: the
+/// difference less the flats' spacing times tan phi (ADR 0050 stage C, grains), at most about a pixel of the coarser
+/// flat once the grains have crossed. Each flat's resting top per column above its inner floor in metres, a column with
+/// none standing at its floor; a column of a flat behind faces the `WORLD` (or one) columns in front of it about the
+/// frame's middle, as the crossing pairs them.
+fn depth_excess(s: &Sample, fl: &Filter) -> Result<f64, String> {
+    let m = fl.material.ok_or("depth_excess_m needs a material")?;
+    let tan = s.slopes.get(usize::from(m)).copied().filter(|t| *t > 0.0).ok_or("depth_excess_m needs a grain")?;
+    let cols = columns_of(s, &Filter::default());
+    let tops: Vec<Vec<f32>> = (0..s.flats)
+        .map(|f| {
+            let (mut px, mut py, mut v) = (vec![], vec![], vec![]);
+            for (_, x, y, sp) in chosen(s, &Filter { material: Some(m), flat: Some(f), region: None }) {
+                px.push(x);
+                py.push(y);
+                v.push(sp);
+            }
+            let scale = if f == 0 { 1.0 } else { WORLD as f32 };
+            measures::surface_profile(&px, &py, &v, cols.start, cols.end, 0.0, REST_M_S).into_iter().map(|h| h * s.pixel_m * scale).collect()
+        })
+        .collect();
+    let at = |x: i32| (x - WALL).clamp(cols.start, cols.end - 1) as usize;
+    let mut worst = f64::NEG_INFINITY;
+    for f in 0..tops.len().saturating_sub(1) {
+        let ka = if f == 0 { WORLD } else { 1 };
+        for u in cols.clone() {
+            let x0 = ka * (u + WALL) - (ka - 1) * (s.cols as i32 / 2);
+            if x0 - WALL < cols.start || x0 + ka - WALL > cols.end {
+                continue;
+            }
+            let ha = (0..ka).map(|k| tops[f][at(x0 + k)]).sum::<f32>() / ka as f32;
+            let hb = tops[f + 1][u as usize];
+            worst = worst.max(f64::from((ha - hb).abs() - s.spacing_m * tan));
+        }
+    }
+    Ok(worst)
+}
+
 /// One measure of one sample.
 pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
     Ok(match name {
@@ -386,6 +427,7 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
         "heap_depth" => heap_peak(s, fl).0,
         "heap_peak_px" => heap_peak(s, fl).1,
         "repose_deg" => repose(s, fl),
+        "depth_excess_m" => depth_excess(s, fl)?,
         "repose_excess_deg" => {
             let m = fl.material.ok_or("repose_excess_deg needs a material")?;
             let slope = s.slopes.get(usize::from(m)).copied().unwrap_or(f32::NAN);

@@ -283,7 +283,8 @@ columns mixed, so a pile on one flat was drawn out through the whole depth as a 
   10 Pa s, at most 0.7 (lava 0.22, tar 0.6). Those two are look constants, not physics: Robin wants lava and tar to
   stay undulating, and a liquid whose relaxation outlasts a session reads as one that stands. Water and anything under
   10 Pa s level. `view.wgsl` flags the liquid's material (bits 14 to 18) so the scan knows a viscous top; the cones
-  take the slope of the column they stand on. Grains do not cross between flats.
+  take the slope of the column they stand on. Grains do not cross between flats (until "Crossing in depth, grains"
+  below).
 - **Viscous liquids keep to their flat** (9cbc89d, a stopgap). The crossing moves volume across the flats' spacing in
   one step: with laminar film drag `3 nu q / h^2` on the discharge and the drive over the film's depth, lava poured on
   flat 1 still stood in flats 0 and 2 within 5 s (`flatsprobe` with `TRADES=1`: films of 14 to 20 px, q 0.2 to
@@ -326,7 +327,8 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   under the capacity, as a prefix, so a full buffer refuses trades rather than losing matter.
 - **What is exact.** Mass per material over the flats, in front particles: `flatscross` counts it every tenth of a
   second and it has not moved by one. **What is not:** which particles give is the order threads land in, as with
-  the leavers, so the live view is no bit reference. Grains, bodies, gases and fire stay in their flat.
+  the leavers, so the live view is no bit reference. Bodies, gases and fire stay in their flat; grains cross by their
+  own law (below).
 - **Measured** (`flatscross`, the viewer's island, 2026-10-08). At rest for 30 s with crossing on, the front's sea
   stays within 3.5 cm of where it started and the flat behind within 1 cm, inside the one-back-pixel dead band; vmax
   0.2 to 0.6 m/s, as with crossing off. A 38 cm step poured into the front with crossing off: with two flats it
@@ -357,8 +359,42 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
     viscous liquids kept out. Flat 1 draws fewer lava columns than the 1 % that leaves explains. Counting thin
     liquid alone for the water flows' depth did not change that (4/61/6), so the cause is open.
   - `flatscross`: volume off by 0.
-- **Next.** Grains: the BCRE flux over dz tan(phi). The hollow measured (air under the front's surface after a dam
-  break, crossing on and off). In the viewer, `c` toggles crossing and `?cross=0` starts with it off.
+- **Next.** The hollow measured (air under the front's surface after a dam break, crossing on and off). In the
+  viewer, `c` toggles crossing and `?cross=0` starts with it off.
+
+## Crossing in depth, grains (stage C, as built 2026-10-09)
+
+The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`), on a tick a unit trades no liquid.
+
+- **The bed.** Each column keeps its ground's top row and its top standing grain (falling faster than 0.5 m/s is in
+  no column, as for liquid). The bed is the ground, or the grains' top found as the surface is, scanning down from the
+  top grain for a filled row with two of the three under it filled, so one grain resting over a heap or sinking in the
+  water over it is not its height. A unit's bed is the median over its columns and one unit either side (`GSPAN`);
+  less the flat's sea level and times its pixel, metres, as eta is for liquid. Grains under water count: a heap on a
+  seabed is a bed.
+- **The law.** Where one side's bed stands over the other's by more than dz tan(phi), phi the donor's top grain's
+  repose (`friction_angle_deg`, the look's slope), the layer over repose, of thickness e, rolls across dz. Moving half
+  of e dz brings the two sides to repose; it goes in the time a grain takes to cross at the speed of a granular
+  avalanche of that thickness, sqrt(g e) (Savage-Hutter scaling), so q = e sqrt(g e) / 2, m^2/s, capped at QMAX
+  quanta a step. A back pixel's difference is a dead band, as for liquid. The ADR's first note said proportional to
+  the excess (BCRE with a fixed drift speed); the speed from the layer's own thickness has no constant to choose and
+  leaves a bed a pixel past repose still, where a fixed speed churns it. The cost: the end is slow, e under 0.1 m
+  runs at 1 m/s or less.
+- **Trades.** An accumulator per unit for grains beside the liquid's; a tick whose liquid trades nothing takes up to
+  QMAX whole b particles of the donor's top grain, from its top band under the bed (not the water's surface), and
+  stacks them on the receiver's surface: on a dry bed that is the bed; under water they land on the sea and sink
+  through it. Mass per material exact, as for liquid.
+- **Measured.** The island at rest, crossing on, 10 s: no soil trades (12680, 12204, 9364 per flat throughout); a few
+  flank units of the back pair stand up to 7 cm past repose and accrue, a particle in tens of seconds. Gravel poured
+  4 s on the front's left sea against its wall (`flatsprobe 0 0.3 gravel 4 30`): front plus four times the back is
+  9600 at every second; it crosses only at the wall's end, where the flat behind is deep sea, 81 back particles by
+  12 s and 298 by 32 s, still 0.1 to 0.4 m past repose, because the back mound spreads over the deep seabed at its
+  own repose and never builds. Elsewhere the island behind stands at the front's height and nothing goes. Cases
+  `flats/gravel-on-0` to `-2` (12 s each, floor setup): the pile on the middle or back flat crosses 7 % and 4 %, its
+  excess over repose (`depth_excess_m`, from the particles) 0.15 m at 4 s and 0.07 m at 14 s. The crossing pass costs
+  0.19 ms against 0.16 to 0.2 before (`flatscross 3 20 3`, GPU 78 % busy elsewhere); liquid unchanged there (step
+  +0.38 m to -0.01 m, volume exact).
+- **CPU backport.** As liquid's: column words and units over the CPU's flats when it has them; the law is three lines.
 
 ## Stages
 

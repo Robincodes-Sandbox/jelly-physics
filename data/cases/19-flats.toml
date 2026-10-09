@@ -116,12 +116,12 @@ basis = "mass exact in integer units once the pours stop"
 [[case]]
 id = "flats/gravel-on-0"
 category = "flats"
-title = "gravel poured on the front stays there as a mound, drawn at the front's depth"
+title = "gravel poured on the front stands as a mound at the front's depth, any excess over repose in depth crossing"
 about = "A dry floor, crossing on; 1.5 s of gravel on the front at the middle."
 flats = 3
 setup = "floor"
 sea_px = 0
-seconds = 4
+seconds = 12
 sample_hz = 2
 [[case.do]]
 pour = "gravel"
@@ -153,6 +153,10 @@ flat = 0
 name = "gravel"
 measure = "matter"
 material = "gravel"
+[[case.series]]
+name = "excess"
+measure = "depth_excess_m"
+material = "gravel"
 [[case.expect]]
 series = "depth"
 reduce = "last"
@@ -160,12 +164,11 @@ range = [-0.25, 0.25]
 kind = "look"
 basis = "a pile poured on flat f stands at flat f's depth: the look's tallest heap slice is the front's"
 [[case.expect]]
-series = "share"
-reduce = "min"
-from = 1.5
-range = [0.999, 1]
+series = "excess"
+reduce = "last"
+range = [-10, 0.1]
 kind = "law"
-basis = "grains do not cross between flats (ADR 0050): all the gravel stays in the flat it was poured on"
+basis = "grains cross between flats by the BCRE avalanche (ADR 0050 stage C) until no pile stands over the flat beside it in depth by more than dz tan(phi), dz the flats' spacing and phi gravel's 40 deg: within three back pixels (0.09 m), the crossing's dead band, the beds' median over a peak and a loose top grain. Slow at the end: the layer over repose runs at sqrt(g e)"
 [[case.expect]]
 series = "columns"
 reduce = "last"
@@ -189,12 +192,12 @@ basis = "mass exact in integer units once the pour stops"
 [[case]]
 id = "flats/gravel-on-1"
 category = "flats"
-title = "gravel poured on the middle flat stays there as a mound, drawn at its depth"
+title = "gravel poured on the middle flat stands as a mound at its depth, any excess over repose in depth crossing"
 about = "As gravel-on-0, poured on flat 1."
 flats = 3
 setup = "floor"
 sea_px = 0
-seconds = 4
+seconds = 12
 sample_hz = 2
 [[case.do]]
 pour = "gravel"
@@ -226,6 +229,10 @@ flat = 1
 name = "gravel"
 measure = "matter"
 material = "gravel"
+[[case.series]]
+name = "excess"
+measure = "depth_excess_m"
+material = "gravel"
 [[case.expect]]
 series = "depth"
 reduce = "last"
@@ -233,12 +240,11 @@ range = [0.75, 1.25]
 kind = "look"
 basis = "a pile poured on flat f stands at flat f's depth"
 [[case.expect]]
-series = "share"
-reduce = "min"
-from = 1.5
-range = [0.999, 1]
+series = "excess"
+reduce = "last"
+range = [-10, 0.1]
 kind = "law"
-basis = "grains do not cross between flats"
+basis = "as gravel-on-0: grains cross until no pile stands over its neighbour in depth past dz tan(phi)"
 [[case.expect]]
 series = "columns"
 reduce = "last"
@@ -262,12 +268,12 @@ basis = "mass exact in integer units once the pour stops"
 [[case]]
 id = "flats/gravel-on-2"
 category = "flats"
-title = "gravel poured on the back flat stays there as a mound, drawn at its depth"
+title = "gravel poured on the back flat stands as a mound at its depth, any excess over repose in depth crossing"
 about = "As gravel-on-0, poured on flat 2."
 flats = 3
 setup = "floor"
 sea_px = 0
-seconds = 4
+seconds = 12
 sample_hz = 2
 [[case.do]]
 pour = "gravel"
@@ -299,6 +305,10 @@ flat = 2
 name = "gravel"
 measure = "matter"
 material = "gravel"
+[[case.series]]
+name = "excess"
+measure = "depth_excess_m"
+material = "gravel"
 [[case.expect]]
 series = "depth"
 reduce = "last"
@@ -306,12 +316,11 @@ range = [1.75, 2.25]
 kind = "look"
 basis = "a pile poured on flat f stands at flat f's depth"
 [[case.expect]]
-series = "share"
-reduce = "min"
-from = 1.5
-range = [0.999, 1]
+series = "excess"
+reduce = "last"
+range = [-10, 0.1]
 kind = "law"
-basis = "grains do not cross between flats"
+basis = "as gravel-on-0: grains cross until no pile stands over its neighbour in depth past dz tan(phi)"
 [[case.expect]]
 series = "columns"
 reduce = "last"

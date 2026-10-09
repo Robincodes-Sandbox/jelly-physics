@@ -13,8 +13,8 @@ use jp_harness::scenes::SceneId;
 
 const TICKS_A_SAMPLE: u32 = 6;
 /// Words `cross.wgsl` keeps a column and a unit.
-const COL_WORDS: usize = 16;
-const UNIT_WORDS: usize = 12;
+const COL_WORDS: usize = 20;
+const UNIT_WORDS: usize = 16;
 /// The smallest step judged, metres: the seas wander a few centimetres at rest with crossing on.
 const STEP_M: f32 = 0.05;
 

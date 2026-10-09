@@ -11,9 +11,9 @@ use bytemuck::{Pod, Zeroable};
 /// How long a unit's discharge takes to die away with no drive, seconds: the friction of the flow between flats.
 const TAU_S: f32 = 2.0;
 /// Words a side's column keeps (`cross.wgsl` WORDS).
-pub(super) const WORDS: u64 = 16;
+pub(super) const WORDS: u64 = 20;
 /// Words a unit keeps (`cross.wgsl` Unit).
-const UNIT_WORDS: u32 = 12;
+const UNIT_WORDS: u32 = 16;
 /// Donors a unit may claim a tick (`cross.wgsl` SEL).
 const SEL: u64 = 64;
 
@@ -44,6 +44,8 @@ struct Xp {
     /// Per material id: kinematic viscosity at the hot point, m^2/s; enthalpy at the hot point and the cold, J/kg; d ln
     /// viscosity per J/kg of cooling, zero where it is fixed.
     visc: [[f32; 4]; 32],
+    /// Per material id, four to an entry: tan of a grain's angle of repose, zero for anything that is no grain.
+    tanphi: [[f32; 4]; 8],
 }
 
 impl Default for Xp {
@@ -82,6 +84,10 @@ impl Cross {
         let nu = matter.taken.kinematic();
         let curve = |m: usize| matter.taken.viscosity_curve.get(m).copied().flatten();
         let visc = std::array::from_fn(|m| curve(m).filter(|_| nu[m] > 0.0).map_or([nu[m], 0.0, 0.0, 0.0], |(_, hot, cold, slope)| [nu[m], hot, cold, slope]));
+        // The look's slope for a grain is its repose, tan phi from the material's friction angle.
+        let grain = matter.taken.grain_mask();
+        let tan = |m: usize| if grain >> m & 1 == 1 { look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)) } else { 0.0 };
+        let tanphi = std::array::from_fn(|k| std::array::from_fn(|j| tan(4 * k + j)));
         c.xp = Xp {
             w,
             nflat: ctl.nflat.min(flats::MAX_FLATS as u32),
@@ -93,6 +99,7 @@ impl Cross {
             dz: ctl.cam[1][2] * matter.p.s,
             tau: TAU_S,
             visc,
+            tanphi,
             ..Xp::default()
         };
         let g = &mut matter.gpu;
@@ -153,8 +160,10 @@ impl Cross {
         }
     }
 
-    /// The last tick's pair, its columns (per side, a then b, and column: matter count, liquid count, top word, surface, occupancy, head) and
-    /// its units (q, accumulator, trade, material, claim, levels, film, front, its material, viscosity as words).
+    /// The last tick's pair, its columns (per side, a then b, and column: matter count, liquid count, top word, surface,
+    /// occupancy, head, viscous words, top grain word, ground, bed) and its units (q, accumulator, trade, material,
+    /// claim, levels, film, front, its material, viscosity, whether grains trade, their accumulator, discharge and
+    /// excess over repose, as words).
     pub(super) fn read(&self, g: &Gpu) -> Result<(u32, Vec<u32>, Vec<u32>), String> {
         let Some((_, units, col)) = &self.buf else { return Ok((0, Vec::new(), Vec::new())) };
         let c = bytemuck::pod_collect_to_vec(&g.read(col, col.size())?);

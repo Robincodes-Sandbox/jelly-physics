@@ -106,3 +106,11 @@ Where it fits what exists:
 - Measures: `look_under_rest_px/cols` judge the ground as drawn (the median, word 8) under the matter at rest;
   gravel's loose top grains stand up to 9 rows over the median, so a column counts from 10. The bed's material and
   `bed_columns` now leave out particles in flight, as the look does.
+
+## 2026-10-09 grains crossing (hinterland)
+
+- Gravel poured on flat 1's summit (strip `gravel/1/0.5/3`) is gone from the picture by 6 s, crossing on or off:
+  sinking into the island's soil (denser grain percolating?) or the look dropping it. In-flat; not looked into.
+- The avalanche's tail is slow (e sqrt(g e)): a pile 0.15 m past repose takes ~10 s to come within 0.07 m. A fixed
+  drift speed would be faster but churns a bed sitting a pixel past repose. POTENTIAL: grains crossing during the pour
+  (the jet's landing heap) is when it should look busiest.

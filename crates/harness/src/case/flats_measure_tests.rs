@@ -10,7 +10,7 @@ fn part(f: i32, x: f32, y: f32, m: u16) -> ([f32; 4], u16) {
 }
 
 fn sample<'a>(parts: &'a [([f32; 4], u16)], surf: &'a [[u32; WORDS]], slopes: &'a [f32]) -> Sample<'a> {
-    Sample { flats: 3, cols: 408, stride: 256, origin: [0, 0], pixel_m: S, parts, surf, slopes, water: 1, vmax: 0.0, substeps: 1, costs: &[] }
+    Sample { flats: 3, cols: 408, stride: 256, origin: [0, 0], pixel_m: S, spacing_m: 1.0, parts, surf, slopes, water: 1, vmax: 0.0, substeps: 1, costs: &[] }
 }
 
 #[test]
@@ -97,4 +97,14 @@ fn phantom_sea_is_look_water_over_dry_ground() {
     // The first dry column beside the water is the shore's, judged with its wet neighbours.
     assert_eq!(take("look_sea_phantom", &s, &f).unwrap(), 9.0 / 20.0);
     assert_eq!(take("look_level_miss", &s, &f).unwrap(), 0.0);
+}
+
+#[test]
+fn depth_excess_is_a_pile_over_its_neighbours_less_spacing_times_repose() {
+    // A column of grains 40 of flat 1's pixels tall, 1.2 m at twice the front's scale, between bare flats a metre away.
+    let parts: Vec<_> = (0..40).map(|y| part(1, 100.5, y as f32 + 0.5, 2)).collect();
+    let slopes = [0.0, 0.0, 0.5];
+    let s = sample(&parts, &[], &slopes);
+    let e = take("depth_excess_m", &s, &Filter { material: Some(2), flat: None, region: None }).unwrap();
+    assert!((e - (40.0 * 2.0 * f64::from(S) - 0.5)).abs() < 1e-5, "{e}");
 }

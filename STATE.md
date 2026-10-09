@@ -28,9 +28,8 @@
     level, lava/tar/gravel undulating). Ground opened, softened and mixed; heaps as cones at repose; the sea a level;
     drops flagged out of the ground; seabed lit; cracks shaded. View 1.81 ms against 1.56. `tools/strip.mjs` films a
     pour plan, `flatsprobe` dumps the surface words (`DUMP=a-b`).
-  - Robin's six look points (2026-10-09), in this order: done: waterline alignment, streaks under the water, seabed
-    slope and light. To do: a depth-drop indicator (front, middle, back), a glass/meniscus band at the front, lighting
-    and shadow for the eye-height view, spray in depth; then per-material repose (`friction_angle_deg`).
+  - Robin's six look points (2026-10-09): all done (waterline, streaks, seabed light, depth under the pointer, the
+    front glass, height-field light and shadow, spray in depth, per-material slope); waiting on his eye.
   - Done 2026-10-09 (844a6bd to 12f2493): the flats harness (ADR 0059). `jp cases flats/` runs small island worlds on
     the live GPU path and judges the picture by provenance (`look:<measure>`) and the words against the particles
     (`look_over_rest`, `look_under_rest`, `bed_columns`, the sea's level); `--dump <s> <file>` writes every column
@@ -38,7 +37,11 @@
     drawn as the heap it falls on, the phantom sea, lava drawn where it is the bed. Open: lava-mound WRONG (physics,
     ROBIN-TODO 14), the surge sheet (TODO 15), banding in a crater's lava pool, lava scouring the island to the
     floor in 0.5 s (physics question). `docs/branches.md` and `scratchpad.md` carry the numbers.
-  - Next: grains crossing (BCRE flux over dz tan(phi)), then the hollow measure (ADR 0050 stage C), then sleeping.
+  - Done 2026-10-09: grains crossing (ADR 0050 "Crossing in depth, grains"): a bed per column, q = e sqrt(g e) / 2
+    past dz tan(phi), whole grains traded on ticks the liquid is not. Rest trades nothing; mass exact; cases
+    `flats/gravel-on-*` judge `depth_excess_m` (new measure) under 0.1 m at 12 s, all flats/ PASS but lava-mound.
+    Open: gravel poured on a summit sinks into the soil within seconds, crossing on or off.
+  - Next: the hollow measure (ADR 0050 stage C), then sleeping.
     Re-time `profile_cross` and `flatsbench` on a quiet GPU (both runs today had another load at 80 to 90 %).
   - Viscosity and heat lengths scaled in the back flats.
 

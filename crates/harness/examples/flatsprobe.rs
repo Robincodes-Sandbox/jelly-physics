@@ -52,9 +52,11 @@ fn main() -> Result<(), String> {
         if std::env::var_os("TRADES").is_some() {
             let (pair, _, u) = live.crossing()?;
             let f = f32::from_bits;
-            for (i, w) in u.chunks(12).enumerate() {
+            for (i, w) in u.chunks(16).enumerate() {
                 let ours = w[3] == u32::from(material.0) || w[9] == u32::from(material.0);
-                if ours && (w[2] as i32 != 0 || f(w[0]) != 0.0 || f(w[8]) != 0.0) {
+                if ours && w[11] == 1 || f(w[13]) != 0.0 {
+                    println!("tick {n} pair {pair} unit {i} grains q {:+.5} acc {:+.2} want {} excess {:.3} m", f(w[13]), f(w[12]), if w[11] == 1 { w[2] as i32 } else { 0 }, f(w[14]));
+                } else if ours && (w[2] as i32 != 0 || f(w[0]) != 0.0 || f(w[8]) != 0.0) {
                     println!(
                         "tick {n} pair {pair} unit {i} q {:+.5} acc {:+.2} want {} ea {:.1} eb {:.1} film {:.1} front {:+.3} nu {:.3e}",
                         f(w[0]), f(w[1]), w[2] as i32, f(w[5]), f(w[6]), f(w[7]), f(w[8]), f(w[10])

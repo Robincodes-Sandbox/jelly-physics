@@ -125,7 +125,12 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   waterline (11 to 26 thousand pixels of false water to none). Lava's jet digs a crater in the island to the floor in
   half a second; that is the matter, drawn as it is. Guarded by `jp cases flats/` (`front-gravel-look`, `rest-look`,
   `pour-stream-look`, `lava-stream-look`).
-- Known wrong (2026-10-09): lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
+- Grains cross between flats (2026-10-09): where a pile stands over the flat beside it in depth by more than the
+  flats' spacing times its repose, the excess rolls across as an avalanche and builds a mound there, stopping at
+  repose. The island at rest trades nothing. Gravel heaped against the front's left wall drains slowly into the deep
+  sea behind it; a summit pour mostly stays, as the island behind stands as high.
+- Known wrong (2026-10-09): gravel poured on a summit sinks into the island's soil within a few seconds, crossing on
+  or off (in-flat, not yet looked into). Lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
   viscous solver far too fluid (the look draws it right: lava where it is the bed, soil over it where it soaked); the water it lifts, and water poured on the back flat, stand as tall sheets with hard
   sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
   over the front's surface line. The lava pool in the crater under a stream shows vertical bands in its picture.
@@ -140,6 +145,8 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
 - Pour gravel on the front, then middle, then back (the buttons under the tools, or [ and ]; the depth shows under the
   pointer). Each pile should stand at its own
   depth, a mound at the front, one out on the sea, one behind the island.
+- Pour gravel into the front's left sea against the wall for a few seconds: the heap there stands over the deep sea
+  behind and feeds a mound into the middle flat (`[` to look at it as the tools' flat, or V for cards).
 - Pour into the front's sea for a few seconds and stop: the front stands high, then sloshes into the flats behind and
   levels with them. C switches crossing off and on (the tab title says which); `&cross=0` starts with it off, to
   compare.
