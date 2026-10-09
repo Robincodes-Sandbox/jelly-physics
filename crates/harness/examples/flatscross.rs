@@ -12,6 +12,9 @@ use jp_harness::run::new_sim;
 use jp_harness::scenes::SceneId;
 
 const TICKS_A_SAMPLE: u32 = 6;
+/// Words `cross.wgsl` keeps a column and a unit.
+const COL_WORDS: usize = 16;
+const UNIT_WORDS: usize = 12;
 /// The smallest step judged, metres: the seas wander a few centimetres at rest with crossing on.
 const STEP_M: f32 = 0.05;
 
@@ -195,26 +198,26 @@ fn units(live: &mut Live, dt: f32) -> Result<(), String> {
     live.tick(dt, Input::default())?;
     live.set_crossing(false);
     let (pair, col, units) = live.crossing()?;
-    let wd = col.len() / 26;
+    let wd = col.len() / (2 * COL_WORDS);
     println!("pair {pair}, {wd} columns; units with flow: per column liquid, surface, top liquid row, head | q acc want | levels over the sea, front px");
     let side = |x: i64, off: usize| -> String {
         if !(0..wd as i64).contains(&x) {
             return "-".into();
         }
-        let c = 15 * (off + x as usize);
+        let c = COL_WORDS * (off + x as usize);
         format!("{}/{}/{}/{}", col[c + 1], col[c + 3], col[c + 2] >> 8, col[c + 12])
     };
     for u in 0..wd {
-        let q = f32::from_bits(units[8 * u]);
+        let q = f32::from_bits(units[UNIT_WORDS * u]);
         if q == 0.0 && (std::env::var_os("ALL").is_none() || u % 8 != 0) {
             continue;
         }
         let x0 = 2 * u as i64 - (wd / 2) as i64;
         let (x0, n) = if pair == 0 { (x0, 2) } else { (u as i64, 1) };
         let a: Vec<String> = (0..n).map(|k| side(x0 + k, 0)).collect();
-        let acc = f32::from_bits(units[8 * u + 1]);
-        let (ea, eb) = (f32::from_bits(units[8 * u + 5]), f32::from_bits(units[8 * u + 6]));
-        println!("{u:4} a {} | b {} | {q:+.4} {acc:+.3} {} | ea {ea:+.1} eb {eb:+.1}", a.join(" "), side(u as i64, wd), units[8 * u + 2] as i32);
+        let acc = f32::from_bits(units[UNIT_WORDS * u + 1]);
+        let (ea, eb) = (f32::from_bits(units[UNIT_WORDS * u + 5]), f32::from_bits(units[UNIT_WORDS * u + 6]));
+        println!("{u:4} a {} | b {} | {q:+.4} {acc:+.3} {} | ea {ea:+.1} eb {eb:+.1}", a.join(" "), side(u as i64, wd), units[UNIT_WORDS * u + 2] as i32);
     }
     Ok(())
 }

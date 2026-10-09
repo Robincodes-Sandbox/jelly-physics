@@ -41,18 +41,39 @@ fn main() -> Result<(), String> {
     for n in 0..ticks(pour_s) + ticks(rest_s) {
         live.tick(dt, if n < ticks(pour_s) { pour } else { Input::default() })?;
         live.capture()?;
-        // TRADES=1: every unit trading the poured material this tick: pair, unit, q, accumulator, trade, sides' levels.
+        // TRADES=1: every unit trading the poured material this tick, or whose film of it has a front: pair, unit, q,
+        // accumulator, trade, sides' levels, the film's depth, its front across dz in metres and its viscosity.
         if std::env::var_os("TRADES").is_some() {
             let (pair, _, u) = live.crossing()?;
-            for (i, w) in u.chunks(8).enumerate() {
-                if w[3] == u32::from(material.0) && (w[2] as i32 != 0 || f32::from_bits(w[0]) != 0.0) {
-                    let f = f32::from_bits;
-                    println!("tick {n} pair {pair} unit {i} q {:+.5} acc {:+.2} want {} ea {:.1} eb {:.1} film {:.1}", f(w[0]), f(w[1]), w[2] as i32, f(w[5]), f(w[6]), f(w[7]));
+            let f = f32::from_bits;
+            for (i, w) in u.chunks(12).enumerate() {
+                let ours = w[3] == u32::from(material.0) || w[9] == u32::from(material.0);
+                if ours && (w[2] as i32 != 0 || f(w[0]) != 0.0 || f(w[8]) != 0.0) {
+                    println!(
+                        "tick {n} pair {pair} unit {i} q {:+.5} acc {:+.2} want {} ea {:.1} eb {:.1} film {:.1} front {:+.3} nu {:.3e}",
+                        f(w[0]), f(w[1]), w[2] as i32, f(w[5]), f(w[6]), f(w[7]), f(w[8]), f(w[10])
+                    );
                 }
             }
         }
         if !live.vmax.is_finite() || live.vmax > 60.0 {
             return Err(format!("vmax {} m/s: stopping", live.vmax));
+        }
+        // COUNT=1: each second, the poured material's particles in each flat, in that flat's particles, and the look
+        // columns it spans there.
+        if std::env::var_os("COUNT").is_some() && (n + 1) % sim.settings.tick_hz == 0 {
+            let s = sim.settings.pixel_size_m;
+            let mut per = [(0u32, i32::MAX, i32::MIN); K as usize];
+            for (p, m) in live.read_particles_of()? {
+                let (px, py) = ((p[0] / s).floor() as i32 - view.x0, (p[1] / s).floor() as i32 - view.y0);
+                let f = py.div_euclid(flats::STRIDE * d);
+                if m == material.0 && (0..K as i32).contains(&f) {
+                    let c = &mut per[f as usize];
+                    *c = (c.0 + 1, c.1.min(px), c.2.max(px));
+                }
+            }
+            let spans: Vec<String> = per.iter().map(|c| if c.0 > 0 { format!("{} in {}..{}", c.0, c.1, c.2) } else { "0".into() }).collect();
+            println!("t {:5.1} s {name} per flat [{}] vmax {:.2}", (n + 1) as f32 * dt, spans.join(", "), live.vmax);
         }
     }
     let s = live.surfaces()?;

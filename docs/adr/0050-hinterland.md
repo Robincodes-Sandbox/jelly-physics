@@ -338,6 +338,25 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   0.2 ms a tick on the GPU (`profile_cross`, with another GPU load at 90 %), most of it the columns' ground and the
   surface scan; the particle-wide kernels are dispatched from the count, not the capacity. Crossing runs only with
   flats, so the single-flat reference pours of `jp budget` do not see it.
+- **Viscous liquids** (2026-10-09, replacing the stopgap that kept every liquid with nu > 0 in its flat). q also
+  carries laminar film drag, `3 nu dt / hf^2` in its denominator, hf the depth capped at the film and at least a
+  pixel. nu follows the heat: each column sums its standing viscous particles' thinness, nu_hot over their own nu from
+  ADR 0045's curve, and a unit takes nu_hot over the mean. A film must also creep across dz before it trades. Each
+  unit keeps a signed front, in metres. It advances at the film's mean speed, `g hf^2 |grad eta| / 3 nu` (capped at
+  VMAX), and with no drive it decays by `1 + dt / tau`. It resets when the donor's material changes. Only a front
+  that has reached dz on q's side lets the unit trade. A viscous top gives only to a unit of its own material, so tar
+  never trades on a water unit's leftover accumulator. With no viscous liquid present, water is unchanged.
+  Measured in `flatsprobe 1 0.5 <material> 3 <rest>` (pour on flat 1, particles per flat in front particles, the GPU
+  busy elsewhere):
+  - Lava: [44, 7178, 11] at 5 s and the same at 33 s. About 1 % crosses during the pour, while the film is hot and
+    running at metres a second, and none after about 6 s, though flat 1's lava creeps on from 254 to 388 columns.
+  - Tar: [0, 7200, 0] at 14 s; at nu about 97 m^2/s it does not cross in a session.
+  - Honey: [4396, 5694, 407] at 5 s and [5532, 5303, 514] at 29 s; most of it crosses in the first 5 to 8 s.
+  - Crude floats and spreads over the seas and crosses with them.
+  - The look's lava columns (`slope 0.22`), per flat: 4/70/16 at 5 s and 3/10/3 at 33 s, against 0/139/0 with
+    viscous liquids kept out. Flat 1 draws fewer lava columns than the 1 % that leaves explains. Counting thin
+    liquid alone for the water flows' depth did not change that (4/61/6), so the cause is open.
+  - `flatscross`: volume off by 0.
 - **Next.** Grains: the BCRE flux over dz tan(phi). The hollow measured (air under the front's surface after a dam
   break, crossing on and off). In the viewer, `c` toggles crossing and `?cross=0` starts with it off.
 

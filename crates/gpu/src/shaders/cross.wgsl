@@ -4,8 +4,10 @@
 // particle its head (xsurf); a unit's level is the median head over the wet columns about it, less the flat's sea level
 // and times its pixel in metres its eta. A unit carries a discharge q, m^2/s from a to b, driven across the flats'
 // spacing dz by the shallow-water law dq/dt = -g h (eta_b - eta_a) / dz, h the water over the higher of the two beds,
-// damped over tau and by a laminar film's drag 3 nu q / h^2, nu the donor's kinematic viscosity: nothing for water, and
-// for lava or tar the slow lubrication flux g h^3 / (3 nu) of the slope, so they cross as they would spread. Owed volume gathers in an accumulator in b particles; at a whole one, ra particles of a's top
+// damped over tau and by a laminar film's drag 3 nu q / h^2, nu the donor's kinematic viscosity as its particles' heat
+// leaves it: nothing for water, and for lava or tar the slow lubrication flux g h^3 / (3 nu) of the slope. A viscous
+// liquid's film must first creep across dz: a front per unit advances at the film's mean speed and lets it trade only
+// once across. Owed volume gathers in an accumulator in b particles; at a whole one, ra particles of a's top
 // liquid (ra = ka^2, a b particle standing for that many of a's) are taken out and one b particle added on b's surface, or
 // the reverse. Whole particles of one material each way: mass per material is exact over the flats. Which top
 // particles a donor gives depends on the order threads land in, as the leavers' slots do; the live view is no
@@ -25,9 +27,16 @@ struct Xp {
     ka: u32, ra: u32, la: f32, lb: f32,
     sa: f32, sb: f32, dz: f32, dt: f32,
     tau: f32, used: atomic<u32>, wrote: atomic<u32>, _p: u32,
-    nu: array<f32, 32>,
+    // Per material id: kinematic viscosity at the hot point, m^2/s (0 for thin liquids); enthalpy J/kg at the hot
+    // point and the cold; d ln viscosity per J/kg of cooling, 0 for a fixed viscosity (viscosity_mu.wgsl's curve).
+    visc: array<vec4<f32>, 32>,
 }
-struct Unit { q: f32, acc: f32, want: i32, mat: u32, claim: atomic<u32>, _a: u32, _b: u32, _c: u32 }
+// A unit's front is where its viscous film has crept to across dz, metres, positive toward b; fmat the film's liquid;
+// _a to _d the levels, the film's depth and its viscosity, for the probes.
+struct Unit {
+    q: f32, acc: f32, want: i32, mat: u32, claim: atomic<u32>, _a: u32, _b: u32, _c: u32,
+    front: f32, fmat: u32, _d: u32, _e: u32,
+}
 
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> state: array<State>;
@@ -55,8 +64,8 @@ const SPAN: u32 = 3u;
 // The tallest flat a column's solid pixels are counted through.
 const MAX_ROWS: u32 = 4096u;
 // Words a column keeps, and the rows its occupancy covers (8 words of 32): matter, liquid, top, surface, occupancy,
-// head, viscous liquid, the top thin liquid's row plus one.
-const WORDS: u32 = 15u;
+// head, viscous liquid, the top thin liquid's row plus one, the viscous liquid's thinness summed in RFX.
+const WORDS: u32 = 16u;
 const OCC_ROWS: u32 = 256u;
 // The fastest a crossing particle arrives, m/s.
 const VMAX: f32 = 4.0;
@@ -65,6 +74,12 @@ const VFALL: f32 = 0.5;
 // Empty rows between a column's top liquid particle and its surface that make that particle a drop over the column
 // rather than the top of the water in it.
 const GAP: u32 = 4u;
+// A viscous particle's thinness, its material's hot viscosity over its own, in fixed point, at most RMAX (past the hot
+// point it thins on): 4095 particles a column before the sum overflows.
+const RFX: f32 = 65536.0;
+const RMAX: f32 = 16.0;
+// The least mean thinness a column is taken at: a crust at the cold point, lava's 3e-4, still crawls.
+const RMIN: f32 = 1e-5;
 
 fn liquid(m: u32) -> bool { return m < 32u && ((xp.lmask >> m) & 1u) != 0u; }
 fn cell(side: u32, x: u32, k: u32) -> u32 { return WORDS * (side * xp.w + x) + k; }
@@ -125,6 +140,7 @@ fn xclear(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&col[cell(side, x, 3u)], 0u);
     atomicStore(&col[cell(side, x, 13u)], 0u);
     atomicStore(&col[cell(side, x, 14u)], 0u);
+    atomicStore(&col[cell(side, x, 15u)], 0u);
     for (var k = 0u; k < 8u; k++) { atomicStore(&col[cell(side, x, 4u + k)], bits[k]); }
 }
 
@@ -141,8 +157,13 @@ fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
     let m = p.m & 0xffffu;
     if (liquid(m)) {
         atomicAdd(&col[cell(side, x, 1u)], 1u);
-        if (xp.nu[min(m, 31u)] > 0.0) { atomicAdd(&col[cell(side, x, 13u)], 1u); }
-        else { atomicMax(&col[cell(side, x, 14u)], u32(at.z) + 1u); }
+        // A viscous film is what stands on the column, not a pour's jet falling through it.
+        if (xp.visc[min(m, 31u)].x > 0.0) {
+            if (p.v.y >= -VFALL) {
+                atomicAdd(&col[cell(side, x, 13u)], 1u);
+                atomicAdd(&col[cell(side, x, 15u)], u32(round(thinness(m, state[k].h) * RFX)));
+            }
+        } else { atomicMax(&col[cell(side, x, 14u)], u32(at.z) + 1u); }
         if (p.v.y < -VFALL) { return; }
         atomicMax(&col[cell(side, x, 2u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
     }
@@ -241,6 +262,26 @@ fn film_of(side: u32, x: u32) -> f32 {
     return f32(top - thin);
 }
 
+// How much thinner a viscous particle of material m at enthalpy h is than at its hot point, as viscosity_mu.wgsl's
+// curve: under 1 as it cools, held at the cold point.
+fn thinness(m: u32, h: f32) -> f32 {
+    let c = xp.visc[min(m, 31u)];
+    let r = exp(-c.w * (c.y - max(h, c.z)));
+    return select(1.0, clamp(r, 0.0, RMAX), r == r && c.w != 0.0);
+}
+
+// The viscosity of the viscous liquid over n columns from x0 of `side`: its hot one over its particles' mean thinness.
+fn viscosity(side: u32, x0: u32, n: u32, hot: f32) -> f32 {
+    var count = 0.0;
+    var sum = 0.0;
+    for (var k = 0u; k < 4u; k++) {
+        if (k >= n) { break; }
+        count += f32(atomicLoad(&col[cell(side, x0 + k, 13u)]));
+        sum += f32(atomicLoad(&col[cell(side, x0 + k, 15u)])) / RFX;
+    }
+    return hot / select(1.0, max(sum / count, RMIN), count > 0.0);
+}
+
 // Each unit's discharge and what it trades this tick.
 @compute @workgroup_size(256)
 fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -287,9 +328,10 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
         free = -dt * P.g * h * drive / xp.dz;
         m = select(tb, ta, free > 0.0) & 255u;
     }
-    let nu = xp.nu[min(m, 31u)];
+    var nu = viscosity(1u, u, 1u, xp.visc[min(m, 31u)].x);
     var film = film_of(1u, u) * xp.sb;
     if (free > 0.0) {
+        nu = viscosity(0u, u32(x0), xp.ka, xp.visc[min(m, 31u)].x);
         var sum = 0.0;
         for (var k = 0u; k < 4u; k++) {
             if (k >= xp.ka) { break; }
@@ -302,19 +344,40 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
     var q = free / (1.0 + dt / xp.tau + dt * 3.0 * nu / (hf * hf));
     q = clamp(select(0.0, q, abs(q) < 1e9), -qmax, qmax);
     if ((q > 0.0 && ta == 0u) || (q < 0.0 && tb == 0u)) { q = 0.0; }
+    // A viscous film creeps across dz at its mean speed, the lubrication flux over its depth, g hf^2 slope / (3 nu),
+    // the way the levels drive it, and back when they drive the other way; undriven, it drains back over tau. It
+    // trades only once its front is across, and only that way; held, it owes nothing, so what a thin liquid left owed
+    // is not paid in lava. Water has no front.
+    var front = 0.0;
+    var held = false;
+    if (nu > 0.0) {
+        front = select(0.0, (*un).front, (*un).fmat == m);
+        let push = -sign(drive);
+        let speed = min(P.g * hf * hf * abs(drive) / (3.0 * nu * xp.dz), VMAX);
+        if (push != 0.0 && speed == speed) { front = clamp(front + push * dt * speed, -xp.dz, xp.dz); }
+        else { front /= 1.0 + dt / xp.tau; }
+        held = abs(front) < xp.dz || front * q <= 0.0;
+        if (held) { q = 0.0; }
+    }
     let acc = clamp((*un).acc + q * dt / quantum, -f32(QMAX + 1), f32(QMAX + 1));
     var want = clamp(i32(trunc(acc)), -QMAX, QMAX);
     let top = select(tb, ta, want > 0);
-    if (top == 0u) { want = 0; }
+    // A viscous liquid gives only through its own open front: never on what a thin liquid's flow left owed.
+    let gives = top & 255u;
+    let stiff = xp.visc[min(gives, 31u)].x > 0.0;
+    if (top == 0u || held || (stiff && (nu == 0.0 || gives != m || f32(want) * front <= 0.0))) { want = 0; }
     (*un).q = q;
     (*un).acc = select(0.0, acc, q != 0.0);
     (*un).want = want;
     (*un).mat = top & 255u;
+    (*un).front = front;
+    (*un).fmat = m;
     // Each side's level against its sea, front pixels, for the probes.
     (*un)._a = bitcast<u32>(ea / P.s);
     (*un)._b = bitcast<u32>(eb / P.s);
     // The depth the drag acts over, front pixels, and the donor's viscosity, for the probes.
     (*un)._c = bitcast<u32>(select(0.0, hf / P.s, nu > 0.0));
+    (*un)._d = bitcast<u32>(nu);
 }
 
 // Liquid particles in a donor's top band claim a place in its unit's trade.
