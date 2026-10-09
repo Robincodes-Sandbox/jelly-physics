@@ -3,6 +3,9 @@
 //! verdicts. Parameters are overridden by key, so a case can switch a mechanism off or sweep a value without code.
 
 pub mod air_look;
+#[cfg(feature = "gpu")]
+pub mod flats;
+pub mod flats_measure;
 pub mod measure;
 pub mod out;
 pub mod run;
@@ -30,7 +33,9 @@ pub struct Case {
     pub about: String,
     #[serde(default = "default_pixel")]
     pub pixel_m: f32,
-    /// Inside the walls, in pixels. Walls are rock, WALL thick, on the floor and both sides.
+    /// Inside the walls, in pixels. Walls are rock, WALL thick, on the floor and both sides. In a flats case with the
+    /// `floor` setup, the basin in the middle of each flat and its rock sides' height (the whole box by default).
+    #[serde(default = "default_world")]
     pub world: [i32; 2],
     #[serde(default)]
     pub lid: bool,
@@ -56,6 +61,21 @@ pub struct Case {
     /// Judges a mechanism only the GPU path has (ADR 0035): run with `--gpu` only.
     #[serde(default)]
     pub gpu_only: bool,
+    /// Flats (ADR 0059): this many sandboxes stacked in depth, run on the live GPU path at the viewer's canvas with
+    /// the 3D look on. Actions take `flat`; measures take `flat` (`flats_measure.rs`).
+    pub flats: Option<u32>,
+    /// The flats' start: "island" (the viewer's `?flats=k`) or "floor" (a bare floor and a sea `sea_px` deep in each).
+    #[serde(default = "default_setup")]
+    pub setup: String,
+    /// The floor's sea, rows of each flat's own pixels.
+    #[serde(default = "default_sea")]
+    pub sea_px: i32,
+    /// Liquid crossing between the flats (ADR 0050 stage C), on as in the viewer.
+    #[serde(default = "yes")]
+    pub cross: bool,
+    /// The 3D look, on as in the viewer; off draws the flats as cards and the look's measures are NaN.
+    #[serde(default = "yes")]
+    pub depth_look: bool,
 }
 
 fn default_pixel() -> f32 {
@@ -63,6 +83,18 @@ fn default_pixel() -> f32 {
 }
 fn default_rate() -> f64 {
     20.0
+}
+fn default_world() -> [i32; 2] {
+    [crate::scenes::SANDBOX_W, crate::scenes::SANDBOX_H]
+}
+fn default_setup() -> String {
+    "island".into()
+}
+fn default_sea() -> i32 {
+    12
+}
+fn yes() -> bool {
+    true
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -97,6 +129,13 @@ pub struct Action {
     pub spin: Option<f32>,
     /// The heat tool [x, y, width] in pixels, held for `for_s` (ADR 0048): the GPU's, not a command. GPU cases only.
     pub warm: Option<[f32; 3]>,
+    /// Flats cases: the flat the action is aimed at, 0 the front. A `pour` there is the viewer's nozzle at `x`, a share
+    /// of the frame's width, and `y`, a share of its height from the bottom, `width` world pixels wide; a `fill` is a
+    /// rect in that flat's own pixels inside its walls.
+    pub flat: Option<u32>,
+    pub x: Option<f32>,
+    pub y: Option<f32>,
+    pub width: Option<u32>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -111,6 +150,8 @@ pub struct SeriesSpec {
     pub body: Option<usize>,
     /// This series minus an earlier one, sample by sample.
     pub minus: Option<String>,
+    /// Flats cases: the flat measured, 0 the front; all of them where omitted.
+    pub flat: Option<u32>,
 }
 
 #[derive(Deserialize, Clone, Debug)]

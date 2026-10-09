@@ -180,7 +180,14 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
 }
 
 /// `run`, handing the sim to `see` at each sample, after the look is drawn: for examples that draw it other ways.
+/// A flats case runs on the live GPU path instead (ADR 0059), unseen.
 pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRun, String> {
+    if case.flats.is_some() {
+        #[cfg(feature = "gpu")]
+        return super::flats::run(case);
+        #[cfg(not(feature = "gpu"))]
+        return Err(format!("{}: flats cases need the GPU", case.id));
+    }
     let (table, settings) = case.data()?;
     let commands = case.commands(&table, settings.tick_hz)?;
     let warms = case.warms(settings.tick_hz);
@@ -268,19 +275,22 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
     out.hash = sim.hash();
     out.ms_tick = ms_all / ticks.max(1) as f64;
     out.work = work_all / ticks.max(1) as f64;
+    judge(&mut out, &[])?;
+    Ok(out)
+}
+
+/// An expectation every case of a kind carries, on a series it records by default.
+pub(super) fn always(series: &str, reduce: &str, range: [f64; 2], kind: &str, basis: &str) -> Expect {
+    Expect { series: series.into(), reduce: reduce.into(), from: None, to: None, below: None, range, kind: kind.into(), basis: basis.into(), when: None }
+}
+
+/// Judges the case's expectations, `extra`, and the substep guard every case carries, on the recorded series.
+pub(super) fn judge(out: &mut CaseRun, extra: &[Expect]) -> Result<(), String> {
+    let case = out.case.clone();
     let mut expects = case.expect.clone();
+    expects.extend_from_slice(extra);
     // Every case: the substep guard is never hit (a blow-up, not a throttle).
-    expects.push(Expect {
-        series: "guard".into(),
-        reduce: "max".into(),
-        from: None,
-        to: None,
-        below: None,
-        range: [0.0, 0.0],
-        kind: "speed".into(),
-        basis: "the substep guard is a blow-up detector; hitting it means the step was cut short".into(),
-        when: None,
-    });
+    expects.push(always("guard", "max", [0.0, 0.0], "speed", "the substep guard is a blow-up detector; hitting it means the step was cut short"));
     let applies = |e: &Expect| match e.when.as_deref().and_then(|w| w.split_once('=')) {
         Some((k, v)) => case.set.get(k).is_some_and(|x| super::toml_text(x) == v),
         None => true,
@@ -291,5 +301,5 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         let pass = value.is_finite() && value >= e.range[0] && value <= e.range[1];
         out.judged.push(Judged { expect: e, value, pass });
     }
-    Ok(out)
+    Ok(())
 }

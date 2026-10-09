@@ -115,6 +115,10 @@ pub fn write_case(dir: &Path, r: &CaseRun, history: &[String]) -> Result<(), Str
     let _ = write!(j, "\"set\":{{{}}},", set.join(","));
     let _ = write!(j, "\"pass\":{},\"ms_tick\":{},\"work\":{},\"hash\":\"{:016x}\",", r.pass(), n(r.ms_tick), n(r.work), r.hash);
     let _ = write!(j, "\"frames\":{{\"n\":{},\"w\":{},\"h\":{},\"cols\":{}}},", r.look.len(), fw, fh, cols);
+    // A flats case films the 3D look and the same moment as flat cards in the two sheets (ADR 0059).
+    if let Some(k) = c.flats {
+        let _ = write!(j, "\"films\":{{\"look\":\"3D look\",\"speed\":\"flat cards\"}},\"flats\":{k},\"setup\":{},", s(&c.setup));
+    }
     let _ = write!(j, "\"t\":{},\"series\":[", arr(&r.t));
     let ser: Vec<String> = r.series.iter().map(|(name, unit, v)| format!("{{\"name\":{},\"unit\":{},\"v\":{}}}", s(name), s(unit), arr(v))).collect();
     j.push_str(&ser.join(","));

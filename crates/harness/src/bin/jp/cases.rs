@@ -2,7 +2,8 @@
 //!
 //! Runs every case whose id or category contains a filter (all when none), on n threads (default: all cores; pass 1
 //! when timing matters), writes `public/cases/data/`, appends `tests/history/cases.jsonl` and prints each verdict
-//! with its change since the last run. `--set` overrides a parameter in every selected case; `--gpu` steps the matter on the GPU solver. `--print` writes the
+//! with its change since the last run. `--set` overrides a parameter in every selected case; `--gpu` steps the matter on the GPU solver. A flats case
+//! (ADR 0059) runs on the live GPU path with or without it, one at a time. `--print` writes the
 //! series as text; `--dump` writes every particle at a time to CSV, for looking at one moment closely.
 
 use jp_harness::case::{self, out, run};
@@ -69,7 +70,8 @@ pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String>
         for (k, v) in &sets {
             c.set.insert(k.clone(), v.clone());
         }
-        if gpu {
+        // A flats case is on the live GPU path either way (ADR 0059): its id stays.
+        if gpu && c.flats.is_none() {
             c.gpu = true;
             c.id.push_str("/gpu");
         }
@@ -210,6 +212,9 @@ fn write_index(dir: &Path, all: &[case::Case], results: &[(usize, Result<run::Ca
 }
 
 fn dump_at(c: &case::Case, t: f64, file: &str) -> Result<(), String> {
+    if c.flats.is_some() {
+        return Err(format!("{}: --dump steps the CPU; a flats case runs on the live GPU path", c.id));
+    }
     let (table, settings) = c.data()?;
     let commands = c.commands(&table, settings.tick_hz)?;
     let ticks = (t * f64::from(settings.tick_hz)).round() as u64;

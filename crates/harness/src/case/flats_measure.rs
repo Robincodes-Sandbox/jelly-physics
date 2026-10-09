@@ -1,0 +1,380 @@
+//! The measures of a flats case (ADR 0059 decision 3), one number each, from one sample of the live GPU path: the
+//! particles read back, the 3D look's surface words (`surface.wgsl`) and the run's costs. Pure functions, so they are
+//! tested without a GPU.
+//!
+//! Places are a flat's own play pixels inside its walls, as a case's regions are: (0, 0) the inner bottom-left pixel
+//! of that flat, whatever its world scale. Amounts of matter are in front particles: a particle of a flat behind the
+//! front stands for `WORLD`^2 of the front's (`flats.rs`), so matter that crosses keeps its count.
+
+use crate::flats::WORLD;
+use crate::measures;
+use crate::scenes::WALL;
+
+/// `surface.wgsl`'s words a flat column: HEAPS, then two words for each of SLICES heap slices (`live/look.rs`'s
+/// SURF_WORDS).
+pub const WORDS: usize = 28;
+const HEAPS: usize = 10;
+const SLICES: usize = 9;
+/// A heap lower than this, front pixels, is no heap: the bed's own roughness.
+const HEAP_MIN_PX: f32 = 2.0;
+/// A particle slower than this is at rest, for a pile's slope.
+const REST_M_S: f32 = 0.05;
+/// A column's surface is the first particle from the top with two more within this many pixels under it, as the look
+/// takes a surface (`surface.wgsl`'s RUN): a drop in the air is not one.
+const RUN_PX: f32 = 3.0;
+/// The look's sea and the particles' agree within this many rows: a surface row and the rounding of a level.
+const MISS_PX: f32 = 3.0;
+/// The particles' sea level in a column is the median over this many columns centred on it: a wave or a tilt counts,
+/// a single column's jitter (a particle shouldered up out of the surface, a gap under spray) does not.
+const LEVEL_WINDOW: usize = 9;
+
+/// One sample of a flats run: what every measure reads.
+pub struct Sample<'a> {
+    pub flats: u32,
+    /// A flat's columns, the view's width.
+    pub cols: usize,
+    /// World pixels from one flat's floor to the next.
+    pub stride: i32,
+    /// The view's bottom-left world pixel.
+    pub origin: [i32; 2],
+    pub pixel_m: f32,
+    /// Per particle: x, y, vx, vy in metres and m/s, and its material.
+    pub parts: &'a [([f32; 4], u16)],
+    /// Per flat and column, the look's words; empty with the 3D look off.
+    pub surf: &'a [[u32; WORDS]],
+    /// The look's slope per material id (`Look::slopes`): how a surface word names what stands there.
+    pub slopes: &'a [f32],
+    pub water: u16,
+    pub vmax: f32,
+    pub substeps: u32,
+    /// Costs measured at this sample, by name: `view_ms`, `view_ms:<kernel>`, `cross_ms`.
+    pub costs: &'a [(String, f64)],
+}
+
+/// What a series measures: a material, a flat (the front where a measure needs one and none is given) and a region in
+/// the flat's own pixels.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Filter {
+    pub material: Option<u16>,
+    pub flat: Option<u32>,
+    pub region: Option<[i32; 4]>,
+}
+
+pub const NAMES: &[(&str, &str)] = &[
+    ("matter", "front px"),
+    ("particles", ""),
+    ("share", ""),
+    ("level_px", "px"),
+    ("level_spread_px", "px"),
+    ("look_level_px", "px"),
+    ("look_level_spread_px", "px"),
+    ("look_level_miss", ""),
+    ("look_sea_phantom", ""),
+    ("columns", ""),
+    ("look_columns", ""),
+    ("look_columns_share", ""),
+    ("heap_depth", "flats"),
+    ("heap_peak_px", "front px"),
+    ("repose_deg", "deg"),
+    ("repose_excess_deg", "deg"),
+    ("vmax", "m/s"),
+    ("substeps", ""),
+    ("non_finite", ""),
+    ("view_ms", "ms"),
+    ("cross_ms", "ms"),
+];
+
+pub fn unit(name: &str) -> &'static str {
+    if name.starts_with("view_ms:") {
+        return "ms";
+    }
+    NAMES.iter().find(|n| n.0 == name).map_or("", |n| n.1)
+}
+
+/// A particle as (flat, x, y) in that flat's own pixels inside its walls; None outside every flat (taken by the
+/// crossing, parked below the world).
+fn local(s: &Sample, p: &[f32; 4]) -> Option<(u32, f32, f32)> {
+    let (px, py) = (p[0] / s.pixel_m - s.origin[0] as f32, p[1] / s.pixel_m - s.origin[1] as f32);
+    if !px.is_finite() || !py.is_finite() || py < 0.0 {
+        return None;
+    }
+    let f = (py / s.stride as f32).floor() as u32;
+    (f < s.flats).then(|| (f, px - WALL as f32, py - (f as i32 * s.stride) as f32 - WALL as f32))
+}
+
+fn inside(region: Option<[i32; 4]>, x: f32, y: f32) -> bool {
+    region.is_none_or(|[x0, y0, x1, y1]| x >= x0 as f32 && x < x1 as f32 && y >= y0 as f32 && y < y1 as f32)
+}
+
+/// Front particles a particle of flat `f` stands for.
+fn weight(f: u32) -> f64 {
+    if f == 0 { 1.0 } else { f64::from(WORLD * WORLD) }
+}
+
+/// The filter's particles: flat, x, y, speed.
+fn chosen<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (u32, f32, f32, f32)> + 'a {
+    s.parts.iter().filter_map(move |(p, m)| {
+        if fl.material.is_some_and(|w| w != *m) {
+            return None;
+        }
+        let (f, x, y) = local(s, p)?;
+        if fl.flat.is_some_and(|w| w != f) || (fl.flat.is_some() && !inside(fl.region, x, y)) {
+            return None;
+        }
+        Some((f, x, y, p[2].hypot(p[3])))
+    })
+}
+
+fn matter(s: &Sample, fl: &Filter) -> f64 {
+    chosen(s, fl).map(|c| weight(c.0)).sum()
+}
+
+/// Median and the 10th to 90th percentile spread: a wave or a tilt shows, a dimple a few columns wide where a drop
+/// lands does not.
+fn median_spread(mut v: Vec<f32>) -> (f64, f64) {
+    if v.is_empty() {
+        return (f64::NAN, f64::NAN);
+    }
+    v.sort_by(f32::total_cmp);
+    let at = |q: f32| f64::from(v[((v.len() - 1) as f32 * q).round() as usize]);
+    (at(0.5), at(0.9) - at(0.1))
+}
+
+/// The flat's columns in the region: from its own pixels to the look's column index.
+fn columns_of(s: &Sample, fl: &Filter) -> std::ops::Range<i32> {
+    let w = s.cols as i32 - 2 * WALL;
+    match fl.region {
+        Some([x0, _, x1, _]) => x0.max(0)..x1.min(w),
+        None => 0..w,
+    }
+}
+
+/// Per column of the flat in the region, the sea's top in rows above its inner floor where the column's surface (its
+/// first run of matter from the top) is the liquid's, None where it is something else or nothing.
+fn sea(s: &Sample, fl: &Filter) -> Vec<Option<f32>> {
+    tops(s, fl).into_iter().map(|t| t.and_then(|(y, wet)| wet.then_some(y))).collect()
+}
+
+/// Per column of the flat in the region, its surface in rows above its inner floor and whether that is the liquid's
+/// (the filter's material, water by default); None for a column with no run of matter.
+fn tops(s: &Sample, fl: &Filter) -> Vec<Option<(f32, bool)>> {
+    let liquid = fl.material.unwrap_or(s.water);
+    let cols = columns_of(s, fl);
+    let mut ys: Vec<Vec<(f32, bool)>> = vec![Vec::new(); cols.len()];
+    let flat = fl.flat.unwrap_or(0);
+    for (p, m) in s.parts {
+        let Some((f, x, y)) = local(s, p) else { continue };
+        let c = x.floor() as i32;
+        if f == flat && cols.contains(&c) && inside(fl.region, x, y) {
+            ys[(c - cols.start) as usize].push((y, *m == liquid));
+        }
+    }
+    ys.into_iter()
+        .map(|mut v| {
+            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let top = v.windows(3).find(|w| w[0].0 - w[2].0 <= RUN_PX)?;
+            Some((top[0].0.floor() + 1.0, top[0].1))
+        })
+        .collect()
+}
+
+/// The share of the flat's columns with a look sea (word 2) and matter, where the surface is not the liquid and that
+/// sea stands more than MISS_PX over it: the look's water where no water is. Columns without particles are left out:
+/// static rock and the box's terrain are not particles, their words carry the sea across them, and the look draws
+/// them over it.
+fn look_sea_phantom(s: &Sample, fl: &Filter) -> f64 {
+    if s.surf.is_empty() {
+        return f64::NAN;
+    }
+    let look = words(s, fl).map(|w| word_f(w[2]));
+    let (mut seas, mut phantom) = (0u32, 0u32);
+    for (t, l) in tops(s, fl).into_iter().zip(look) {
+        let Some((ground, liquid)) = t else { continue };
+        if l < 0.0 {
+            continue;
+        }
+        seas += 1;
+        if !liquid {
+            phantom += u32::from(l - WALL as f32 > ground + MISS_PX);
+        }
+    }
+    if seas == 0 { f64::NAN } else { f64::from(phantom) / f64::from(seas) }
+}
+
+fn levels(s: &Sample, fl: &Filter) -> Vec<f32> {
+    smooth(&sea(s, fl)).into_iter().flatten().collect()
+}
+
+/// Each wet column's level as the median of the wet columns within LEVEL_WINDOW centred on it.
+fn smooth(sea: &[Option<f32>]) -> Vec<Option<f32>> {
+    let h = LEVEL_WINDOW / 2;
+    (0..sea.len())
+        .map(|i| {
+            sea[i]?;
+            let mut w: Vec<f32> = sea[i.saturating_sub(h)..(i + h + 1).min(sea.len())].iter().flatten().copied().collect();
+            w.sort_by(f32::total_cmp);
+            Some(w[w.len() / 2])
+        })
+        .collect()
+}
+
+/// The share of the flat's sea columns where the look puts the sea more than MISS_PX from the particles' or not at all:
+/// the look's water not standing where the water is.
+fn look_level_miss(s: &Sample, fl: &Filter) -> f64 {
+    if s.surf.is_empty() {
+        return f64::NAN;
+    }
+    let look = words(s, fl).map(|w| word_f(w[2]));
+    let (mut wet, mut miss) = (0u32, 0u32);
+    for (p, l) in smooth(&sea(s, fl)).into_iter().zip(look) {
+        if let Some(p) = p {
+            wet += 1;
+            miss += u32::from(l < 0.0 || (l - WALL as f32 - p).abs() > MISS_PX);
+        }
+    }
+    if wet == 0 { f64::NAN } else { f64::from(miss) / f64::from(wet) }
+}
+
+fn word_f(w: u32) -> f32 {
+    f32::from_bits(w)
+}
+
+/// The look's words for the filter's flat, by column in the region.
+fn words<'a>(s: &'a Sample, fl: &Filter) -> impl Iterator<Item = &'a [u32; WORDS]> + 'a {
+    let f = fl.flat.unwrap_or(0) as usize;
+    let base = f * s.cols + WALL as usize;
+    columns_of(s, fl).filter_map(move |c| s.surf.get(base + c as usize))
+}
+
+/// The look's sea level per column of the flat, rows above its inner floor (word 2; dry columns left out).
+fn look_levels(s: &Sample, fl: &Filter) -> Vec<f32> {
+    words(s, fl).map(|w| word_f(w[2])).filter(|l| *l >= 0.0).map(|l| l - WALL as f32).collect()
+}
+
+/// Columns of the flat holding at least two of the material's particles.
+fn columns(s: &Sample, fl: &Filter) -> f64 {
+    let fl = Filter { flat: Some(fl.flat.unwrap_or(0)), ..*fl };
+    let cols = columns_of(s, &fl);
+    let mut n = vec![0u32; cols.len()];
+    for (_, x, _, _) in chosen(s, &fl) {
+        let c = x.floor() as i32;
+        if cols.contains(&c) {
+            n[(c - cols.start) as usize] += 1;
+        }
+    }
+    n.iter().filter(|&&k| k >= 2).count() as f64
+}
+
+/// Columns of the flat whose surface the look takes for the material's: a surface whose bed stands at its slope.
+fn look_columns(s: &Sample, fl: &Filter) -> Result<f64, String> {
+    let m = fl.material.ok_or("look_columns needs a material")?;
+    let slope = *s.slopes.get(usize::from(m)).ok_or("no slope for the material")?;
+    Ok(words(s, fl).filter(|w| w[0] != 0 && (word_f(w[9]) - slope).abs() < 1e-4).count() as f64)
+}
+
+/// The landscape's highest heap across the depth as `ground.wgsl` mixes it, every SLICES - 1 steps of a flat, in
+/// front pixels: (depth in flats, height). Columns over the region in each flat's own.
+fn heap_peak(s: &Sample, fl: &Filter) -> (f64, f64) {
+    if s.surf.is_empty() {
+        return (f64::NAN, f64::NAN);
+    }
+    let k = s.flats as usize;
+    let all = Filter { flat: None, ..*fl };
+    let h: Vec<Vec<f32>> = (0..k)
+        .map(|f| {
+            let scale = if f == 0 { 1.0 } else { WORLD as f32 };
+            let ff = Filter { flat: Some(f as u32), ..all };
+            (0..SLICES).map(|sl| words(s, &ff).map(|w| word_f(w[HEAPS + 2 * sl])).fold(0.0f32, f32::max) * scale).collect()
+        })
+        .collect();
+    let steps = SLICES - 1;
+    let (mut best, mut at) = (0.0f32, f64::NAN);
+    for i in 0..=(k - 1) * steps {
+        let (f, u) = (i / steps, i % steps);
+        let v = if f + 1 >= k { h[k - 1][0] } else { h[f][u].max(h[f + 1][steps - u]) };
+        if v > best {
+            (best, at) = (v, i as f64 / steps as f64);
+        }
+    }
+    if best < HEAP_MIN_PX { (f64::NAN, f64::from(best)) } else { (at, f64::from(best)) }
+}
+
+/// The pile's flanks, degrees, averaged: the material's resting top per column of the flat.
+fn repose(s: &Sample, fl: &Filter) -> f64 {
+    let fl = Filter { flat: Some(fl.flat.unwrap_or(0)), ..*fl };
+    let cols = columns_of(s, &fl);
+    let (mut px, mut py, mut v) = (vec![], vec![], vec![]);
+    for (_, x, y, sp) in chosen(s, &fl) {
+        px.push(x);
+        py.push(y);
+        v.push(sp);
+    }
+    let profile = measures::surface_profile(&px, &py, &v, cols.start, cols.end, 0.0, REST_M_S);
+    measures::flank_angles(&profile).map_or(f64::NAN, |(l, r)| f64::from(0.5 * (l + r)))
+}
+
+/// One measure of one sample.
+pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
+    Ok(match name {
+        "matter" => matter(s, fl),
+        "particles" => chosen(s, fl).count() as f64,
+        "share" => {
+            let all = matter(s, &Filter { flat: None, region: None, ..*fl });
+            let here = matter(s, &Filter { flat: Some(fl.flat.unwrap_or(0)), ..*fl });
+            if all > 0.0 { here / all } else { f64::NAN }
+        }
+        "level_px" => median_spread(levels(s, fl)).0,
+        "level_spread_px" => median_spread(levels(s, fl)).1,
+        "look_level_px" => median_spread(look_levels(s, fl)).0,
+        "look_level_miss" => look_level_miss(s, fl),
+        "look_sea_phantom" => look_sea_phantom(s, fl),
+        "look_level_spread_px" => median_spread(look_levels(s, fl)).1,
+        "columns" => columns(s, fl),
+        "look_columns" => look_columns(s, fl)?,
+        "look_columns_share" => {
+            let n = columns(s, fl);
+            if n > 0.0 { look_columns(s, fl)? / n } else { f64::NAN }
+        }
+        "heap_depth" => heap_peak(s, fl).0,
+        "heap_peak_px" => heap_peak(s, fl).1,
+        "repose_deg" => repose(s, fl),
+        "repose_excess_deg" => {
+            let m = fl.material.ok_or("repose_excess_deg needs a material")?;
+            let slope = s.slopes.get(usize::from(m)).copied().unwrap_or(f32::NAN);
+            repose(s, fl) - f64::from(slope.atan().to_degrees())
+        }
+        "vmax" => f64::from(s.vmax),
+        "substeps" => f64::from(s.substeps),
+        "non_finite" => s.parts.iter().filter(|(p, _)| p.iter().any(|v| !v.is_finite())).count() as f64,
+        n if n == "cross_ms" || n == "view_ms" || n.starts_with("view_ms:") => s.costs.iter().find(|c| c.0 == n).map_or(f64::NAN, |c| c.1),
+        other => return Err(format!("no flats measure {other}")),
+    })
+}
+
+/// A frame of the 3D look as the case captured it, rows from the top, with the look's provenance beside each pixel
+/// where it was read back: what was drawn there, its depth and the flat and column its colour came from (ADR 0059
+/// decision 2). Image measures are defined on the provenance, not guessed from colours.
+pub struct Frame<'a> {
+    pub w: u32,
+    pub h: u32,
+    pub rgba: &'a [u8],
+    pub prov: Option<&'a [u32]>,
+}
+
+/// The image measures, by name and unit. Empty until the look reads its provenance back (`Live::provenance`): each
+/// one lands here with its case.
+pub type ImageMeasure = fn(&Frame) -> Result<f64, String>;
+pub const IMAGE: &[(&str, &str, ImageMeasure)] = &[];
+
+/// An image measure of `frame`; None when `name` is not one.
+pub fn image(name: &str, frame: &Frame) -> Option<Result<f64, String>> {
+    IMAGE.iter().find(|m| m.0 == name).map(|m| (m.2)(frame))
+}
+
+pub fn image_unit(name: &str) -> Option<&'static str> {
+    IMAGE.iter().find(|m| m.0 == name).map(|m| m.1)
+}
+
+#[cfg(test)]
+#[path = "flats_measure_tests.rs"]
+mod tests;

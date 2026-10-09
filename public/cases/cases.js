@@ -85,7 +85,7 @@ function buildFilms(c) {
   const scale = Math.max(1, Math.min(6, room, Math.floor(innerHeight * 0.45 / c.frames.h)));
   for (const v of ['look', 'speed']) {
     const d = document.createElement('div');
-    d.innerHTML = `<div class="cap">${v}</div>`;
+    d.innerHTML = `<div class="cap">${(c.films && c.films[v]) || v}</div>`;
     const cv = document.createElement('canvas');
     cv.width = c.frames.w;
     cv.height = c.frames.h;

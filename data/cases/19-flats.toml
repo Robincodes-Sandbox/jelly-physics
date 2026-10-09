@@ -1,0 +1,700 @@
+# The flats (ADR 0050) as cases (ADR 0059): three sandboxes stacked in depth, run on the live GPU path at the
+# viewer's canvas (1225 x 672) with the 3D look on, filmed as the look draws them and as flat cards. Each case is a
+# small world: "floor" is a bare floor with a sea `sea_px` deep in each flat between rock sides that leave a basin
+# `world[0]` wide and `world[1]` tall; "island" is the viewer's `?flats=3` start. Pours name a flat and an x share of
+# the frame. Matter is in front particles: a particle of a flat behind the front is WORLD^2 = 4 of them.
+# Every case also carries the runner's guards: substeps under the cap, no non-finite value, vmax under 60 m/s.
+
+[[case]]
+id = "flats/water-level"
+category = "flats"
+title = "water poured into the front and a back flat settles level in each, and the look draws it there"
+about = "A basin 120 px wide and 60 tall, a sea 30 px deep, crossing off; a gentle pour (8 px wide, from just over the sea) for 1 s on the front, then 1 s on flat 1. Gentle because a basin 1.8 m wide sloshes for tens of seconds in nature (damping ratio about 0.01 at a 1.5 s period): what is judged is the sea coming level, not how fast a big slosh dies."
+flats = 3
+setup = "floor"
+world = [120, 60]
+sea_px = 30
+cross = false
+seconds = 6
+sample_hz = 2
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.5
+y = 0.2
+width = 8
+for_s = 1.0
+[[case.do]]
+at = 1.0
+pour = "water"
+flat = 1
+x = 0.5
+y = 0.2
+width = 8
+for_s = 1.0
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+region = [140, 0, 260, 400]
+[[case.series]]
+name = "spread0"
+measure = "level_spread_px"
+flat = 0
+region = [140, 0, 260, 400]
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+region = [140, 0, 260, 400]
+[[case.series]]
+name = "spread1"
+measure = "level_spread_px"
+flat = 1
+region = [140, 0, 260, 400]
+[[case.series]]
+name = "look_miss0"
+measure = "look_level_miss"
+flat = 0
+region = [140, 0, 260, 400]
+[[case.series]]
+name = "look_miss1"
+measure = "look_level_miss"
+flat = 1
+region = [140, 0, 260, 400]
+[[case.series]]
+name = "phantom0"
+measure = "look_sea_phantom"
+flat = 0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.expect]]
+series = "spread0"
+reduce = "max"
+from = 5.0
+range = [0, 2]
+kind = "law"
+basis = "a liquid at rest is level: the p10 to p90 spread of the front sea's top (each column the median of 9 around it) within 2 px, a pixel of quantisation and a pixel of slosh"
+[[case.expect]]
+series = "spread1"
+reduce = "max"
+from = 5.0
+range = [0, 2]
+kind = "law"
+basis = "the same in flat 1, in its own pixels"
+[[case.expect]]
+series = "look_miss0"
+reduce = "mean"
+from = 5.0
+range = [0, 0.05]
+kind = "look"
+basis = "the look draws the front sea where its water is: on average over the last second at most one column in twenty dry or more than 3 px off (a drop landing dimples a few columns for a moment)"
+[[case.expect]]
+series = "look_miss1"
+reduce = "mean"
+from = 5.0
+range = [0, 0.05]
+kind = "look"
+basis = "the same for flat 1"
+[[case.expect]]
+series = "phantom0"
+reduce = "mean"
+from = 5.0
+range = [0, 0.02]
+kind = "look"
+basis = "the look draws no front sea over the rock shoulders or anywhere else without water: at most one column in fifty of those it draws a sea in"
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 2.0
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pours stop"
+
+[[case]]
+id = "flats/gravel-on-0"
+category = "flats"
+title = "gravel poured on the front stays there as a mound, drawn at the front's depth"
+about = "A dry floor, crossing on; 1.5 s of gravel on the front at the middle."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 4
+sample_hz = 2
+[[case.do]]
+pour = "gravel"
+flat = 0
+x = 0.5
+for_s = 1.5
+[[case.series]]
+name = "depth"
+measure = "heap_depth"
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+[[case.series]]
+name = "share"
+measure = "share"
+material = "gravel"
+flat = 0
+[[case.series]]
+name = "columns"
+measure = "columns"
+material = "gravel"
+flat = 0
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "gravel"
+flat = 0
+[[case.series]]
+name = "gravel"
+measure = "matter"
+material = "gravel"
+[[case.expect]]
+series = "depth"
+reduce = "last"
+range = [-0.25, 0.25]
+kind = "look"
+basis = "a pile poured on flat f stands at flat f's depth: the look's tallest heap slice is the front's"
+[[case.expect]]
+series = "share"
+reduce = "min"
+from = 1.5
+range = [0.999, 1]
+kind = "law"
+basis = "grains do not cross between flats (ADR 0050): all the gravel stays in the flat it was poured on"
+[[case.expect]]
+series = "columns"
+reduce = "last"
+range = [1, 300]
+kind = "law"
+basis = "a mound, not a layer: gravel at its repose (word 9's 0.84) is a heap about 120 px wide; a layer would reach both walls, 400"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [30, 43]
+kind = "law"
+basis = "the pile stands at gravel's repose, word 9's 0.84 (40 deg): no steeper than that and a measuring pixel, no more than 10 deg shallower"
+[[case.expect]]
+series = "gravel"
+reduce = "span"
+from = 1.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+
+[[case]]
+id = "flats/gravel-on-1"
+category = "flats"
+title = "gravel poured on the middle flat stays there as a mound, drawn at its depth"
+about = "As gravel-on-0, poured on flat 1."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 4
+sample_hz = 2
+[[case.do]]
+pour = "gravel"
+flat = 1
+x = 0.5
+for_s = 1.5
+[[case.series]]
+name = "depth"
+measure = "heap_depth"
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+[[case.series]]
+name = "share"
+measure = "share"
+material = "gravel"
+flat = 1
+[[case.series]]
+name = "columns"
+measure = "columns"
+material = "gravel"
+flat = 1
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "gravel"
+flat = 1
+[[case.series]]
+name = "gravel"
+measure = "matter"
+material = "gravel"
+[[case.expect]]
+series = "depth"
+reduce = "last"
+range = [0.75, 1.25]
+kind = "look"
+basis = "a pile poured on flat f stands at flat f's depth"
+[[case.expect]]
+series = "share"
+reduce = "min"
+from = 1.5
+range = [0.999, 1]
+kind = "law"
+basis = "grains do not cross between flats"
+[[case.expect]]
+series = "columns"
+reduce = "last"
+range = [1, 300]
+kind = "law"
+basis = "a mound, not a layer that reaches both walls"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [30, 43]
+kind = "law"
+basis = "the pile stands at gravel's repose, word 9's 0.84 (40 deg): no steeper than that and a measuring pixel, no more than 10 deg shallower"
+[[case.expect]]
+series = "gravel"
+reduce = "span"
+from = 1.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+
+[[case]]
+id = "flats/gravel-on-2"
+category = "flats"
+title = "gravel poured on the back flat stays there as a mound, drawn at its depth"
+about = "As gravel-on-0, poured on flat 2."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 4
+sample_hz = 2
+[[case.do]]
+pour = "gravel"
+flat = 2
+x = 0.5
+for_s = 1.5
+[[case.series]]
+name = "depth"
+measure = "heap_depth"
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+[[case.series]]
+name = "share"
+measure = "share"
+material = "gravel"
+flat = 2
+[[case.series]]
+name = "columns"
+measure = "columns"
+material = "gravel"
+flat = 2
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "gravel"
+flat = 2
+[[case.series]]
+name = "gravel"
+measure = "matter"
+material = "gravel"
+[[case.expect]]
+series = "depth"
+reduce = "last"
+range = [1.75, 2.25]
+kind = "look"
+basis = "a pile poured on flat f stands at flat f's depth"
+[[case.expect]]
+series = "share"
+reduce = "min"
+from = 1.5
+range = [0.999, 1]
+kind = "law"
+basis = "grains do not cross between flats"
+[[case.expect]]
+series = "columns"
+reduce = "last"
+range = [1, 300]
+kind = "law"
+basis = "a mound, not a layer that reaches both walls"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [30, 43]
+kind = "law"
+basis = "the pile stands at gravel's repose, word 9's 0.84 (40 deg): no steeper than that and a measuring pixel, no more than 10 deg shallower"
+[[case.expect]]
+series = "gravel"
+reduce = "span"
+from = 1.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+
+[[case]]
+id = "flats/tar-mound"
+category = "flats"
+title = "tar poured on the middle flat stays in that flat, a mound spreading as slowly as its viscosity says"
+about = "A dry floor, crossing on; 1.5 s of tar on flat 1."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 5
+sample_hz = 2
+[[case.do]]
+pour = "tar"
+flat = 1
+x = 0.5
+for_s = 1.5
+[[case.series]]
+name = "depth"
+measure = "heap_depth"
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+[[case.series]]
+name = "share"
+measure = "share"
+material = "tar"
+flat = 1
+[[case.series]]
+name = "columns"
+measure = "columns"
+material = "tar"
+flat = 1
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "tar"
+flat = 1
+[[case.series]]
+name = "tar"
+measure = "matter"
+material = "tar"
+[[case.expect]]
+series = "share"
+reduce = "min"
+from = 1.5
+range = [0.999, 1]
+kind = "law"
+basis = "tar does not cross between flats (Robin): all of it stays in flat 1"
+[[case.expect]]
+series = "columns"
+reduce = "last"
+range = [103, 161]
+kind = "law"
+basis = "tar at 1e5 Pa s (nu 97 m^2/s) spreads as a viscous gravity current: 3.24 m^2 of it (14400 front px) is 2 x 1.411 (g A^3 t / 3 nu)^(1/5) = 129 of flat 1's px wide at 5 s, counting t from the middle of the pour (Huppert 1982, 2D); within 0.8 to 1.25 of that"
+[[case.expect]]
+series = "tar"
+reduce = "span"
+from = 1.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+
+[[case]]
+id = "flats/lava-mound"
+category = "flats"
+title = "lava poured on the middle flat stays a mound there, a little of it crossing while hot"
+about = "A dry floor, crossing on; 1.5 s of lava on flat 1."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 5
+sample_hz = 2
+[[case.do]]
+pour = "lava"
+flat = 1
+x = 0.5
+for_s = 1.5
+[[case.series]]
+name = "depth"
+measure = "heap_depth"
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+[[case.series]]
+name = "share"
+measure = "share"
+material = "lava"
+flat = 1
+[[case.series]]
+name = "columns"
+measure = "columns"
+material = "lava"
+flat = 1
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "lava"
+flat = 1
+[[case.series]]
+name = "lava"
+measure = "matter"
+material = "lava"
+[[case.expect]]
+series = "share"
+reduce = "last"
+range = [0.9, 1]
+kind = "law"
+basis = "lava stays in its flat apart from a little while hot (Robin): at most a tenth crosses"
+[[case.expect]]
+series = "columns"
+reduce = "last"
+range = [1, 360]
+kind = "law"
+basis = "a mound at word 9's slope 0.22 holding this much is about 290 px wide; a liquid runs out to both walls (400)"
+[[case.expect]]
+series = "lava"
+reduce = "span"
+from = 1.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+
+[[case]]
+id = "flats/water-crosses"
+category = "flats"
+title = "water poured on a dry front floor spreads into the flats behind"
+about = "A dry floor, crossing on; 1 s of water on the front."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 5
+sample_hz = 2
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.5
+for_s = 1.0
+[[case.series]]
+name = "share"
+measure = "share"
+material = "water"
+flat = 0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.expect]]
+series = "share"
+reduce = "last"
+range = [0, 0.9]
+kind = "law"
+basis = "water crosses between flats (ADR 0050, Robin): some of what was poured on the front has moved behind it"
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 1.0
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units across the crossing"
+
+[[case]]
+id = "flats/honey-crosses"
+category = "flats"
+title = "honey poured on a dry front floor spreads into the flats behind"
+about = "A dry floor, crossing on; 1.5 s of honey on the front."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 6
+sample_hz = 2
+[[case.do]]
+pour = "honey"
+flat = 0
+x = 0.5
+for_s = 1.5
+[[case.series]]
+name = "share"
+measure = "share"
+material = "honey"
+flat = 0
+[[case.series]]
+name = "honey"
+measure = "matter"
+material = "honey"
+[[case.expect]]
+series = "share"
+reduce = "last"
+range = [0, 0.95]
+kind = "law"
+basis = "honey crosses between flats (Robin), slowly: at least a twentieth has moved behind the front"
+[[case.expect]]
+series = "honey"
+reduce = "span"
+from = 1.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units across the crossing"
+
+[[case]]
+id = "flats/mixed-pours"
+category = "flats"
+title = "the island with water, honey and lava poured into three flats: mass exact, speeds physical"
+about = "The viewer's island start, crossing on; water on the front, honey on flat 1, lava on flat 2, 1 s each in turn."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 2
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.2
+for_s = 1.0
+[[case.do]]
+at = 1.0
+pour = "honey"
+flat = 1
+x = 0.8
+for_s = 1.0
+[[case.do]]
+at = 2.0
+pour = "lava"
+flat = 2
+x = 0.5
+for_s = 1.0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "honey"
+measure = "matter"
+material = "honey"
+[[case.series]]
+name = "lava"
+measure = "matter"
+material = "lava"
+[[case.expect]]
+series = "matter"
+reduce = "span"
+from = 3.0
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact over all flats once the pours stop"
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 1.0
+range = [0, 0]
+kind = "conservation"
+basis = "each material's mass exact across the crossing (no conversion at these temperatures but lava's, which is not water's)"
+[[case.expect]]
+series = "honey"
+reduce = "span"
+from = 2.0
+range = [0, 0]
+kind = "conservation"
+basis = "the same for honey"
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+range = [0, 10]
+kind = "law"
+basis = "nothing moves faster than free fall from the nozzle: 0.7 of the frame, 2.4 m, is 6.8 m/s; the guard stops at 60"
+
+[[case]]
+id = "flats/lava-look-columns"
+category = "flats"
+title = "lava poured on the island's middle flat is drawn across as many columns as it covers (known defect)"
+about = "The island, crossing off; 3 s of lava on flat 1 at the island's right shoulder. The look's columns with lava's bed slope (word 9 = 0.22) against the columns with lava. Scratchpad 3aebe20: the look draws ~60 lava columns against ~140 the particles span."
+flats = 3
+setup = "island"
+cross = false
+seconds = 5
+sample_hz = 2
+[[case.do]]
+pour = "lava"
+flat = 1
+x = 0.8
+for_s = 3.0
+[[case.series]]
+name = "columns"
+measure = "columns"
+material = "lava"
+flat = 1
+[[case.series]]
+name = "look_columns"
+measure = "look_columns"
+material = "lava"
+flat = 1
+[[case.series]]
+name = "look_share"
+measure = "look_columns_share"
+material = "lava"
+flat = 1
+[[case.expect]]
+series = "look_share"
+reduce = "min"
+from = 3.0
+range = [0.9, 1.1]
+kind = "look"
+basis = "the look draws lava's surface over the columns its particles cover (two or more lava particles), within a tenth"
+
+[[case]]
+id = "flats/front-sea-after-gravel"
+category = "flats"
+title = "after gravel poured on the island's front, the look draws the front sea at the water's level (scratchpad defect)"
+about = "The island, crossing off; 3 s of gravel on the front at the island's right shoulder, which lifts the right sea's water into the pile. The look's sea level (word 2) against the top of the water in each column whose surface is water (each the median of 9 around it), and the left and right seas apart. Scratchpad 3aebe20: the raised sea ends in a hard vertical edge mid-frame with no change of matter behind it. That edge is in the picture; it is judged by the image measures over provenance (ADR 0059 decision 2), hooked in flats_measure.rs's IMAGE. This case holds the level half: the words."
+flats = 3
+setup = "island"
+cross = false
+seconds = 7
+sample_hz = 2
+[[case.do]]
+pour = "gravel"
+flat = 0
+x = 0.8
+for_s = 3.0
+[[case.series]]
+name = "level"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "look_level"
+measure = "look_level_px"
+flat = 0
+[[case.series]]
+name = "miss"
+measure = "look_level_miss"
+flat = 0
+[[case.series]]
+name = "phantom"
+measure = "look_sea_phantom"
+flat = 0
+[[case.series]]
+name = "left_level"
+measure = "level_px"
+flat = 0
+region = [0, 0, 40, 400]
+[[case.series]]
+name = "left_look"
+measure = "look_level_px"
+flat = 0
+region = [0, 0, 40, 400]
+[[case.series]]
+name = "right_level"
+measure = "level_px"
+flat = 0
+region = [360, 0, 400, 400]
+[[case.series]]
+name = "right_look"
+measure = "look_level_px"
+flat = 0
+region = [360, 0, 400, 400]
+[[case.expect]]
+series = "miss"
+reduce = "mean"
+from = 6.0
+range = [0, 0.05]
+kind = "look"
+basis = "the look draws the front sea where its water is, once the pour has settled: on average over the last second at most one column in twenty dry or more than 3 px off"
+[[case.expect]]
+series = "phantom"
+reduce = "mean"
+from = 6.0
+range = [0, 0.02]
+kind = "look"
+basis = "the look draws no sea where there is no water: its sea stands over dry ground by more than 3 px in at most one column in fifty of those it draws a sea in (the scratchpad's raised sea running on over the island)"
