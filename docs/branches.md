@@ -102,7 +102,7 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   and a shore is where the ground rises through it. The seabed under the water is lit by its slope; no bright streaks
   under the water, no gaps in the waterline; cracks in the front's soil read as cracks. View 1.8 ms in depth.
 - Each material stands at its own slope (9cbc89d): gravel at 40 degrees, soil 30, lava and tar as undulating mounds,
-  water level. Viscous liquids keep to the flat they were poured on. Grains do not cross; no sleeping (designed in ADR 0050 stage B, not built).
+  water level. Viscous liquids keep to the flat they were poured on. Grains do not cross; no sleeping.
 - The front glass (152e66a): the front's waterline drawn as a tank's meniscus, a light top row and a dark band
   fading under it, following the surface column by column.
 - Spray in depth (2ec42d1, 7e20e8d): drops over a back flat are a cloud spread across 0.4 flats of depth, in
@@ -138,6 +138,7 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   viscous solver far too fluid (the look draws it right: lava where it is the bed, soil over it where it soaked); the water it lifts, and water poured on the back flat, stand as tall sheets with hard
   sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
   over the front's surface line. The lava pool in the crater under a stream shows vertical bands in its picture.
+- No sleeping yet: designed in ADR 0050 "Sleep on the GPU (stage B)", not built.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
