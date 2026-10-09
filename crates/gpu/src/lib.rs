@@ -17,7 +17,9 @@ mod taken;
 mod live;
 mod probe;
 mod salt;
+mod sleep;
 pub use salt::SaltReading;
+pub use sleep::SleepReading;
 mod profile;
 mod solve;
 
@@ -142,6 +144,8 @@ pub struct GpuMatter {
     taken: taken::Taken,
     /// Enthalpy beside the particles and its pass once a tick (ADR 0045).
     pub(crate) heat: heat::Heat,
+    /// Sleep (sleep.rs, ADR 0050 stage B): encoded at the end of a live tick when `[settle] enabled`.
+    pub(crate) sleep: sleep::Sleep,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -259,6 +263,7 @@ impl GpuMatter {
         let solid = gpu.storage_init("solid cells", bytemuck::cast_slice(&solid_cell));
         let solid_pxb = gpu.storage_init("solid pixels", bytemuck::cast_slice(&solid_px));
         let kind = gpu.storage("kind", w4(nc));
+        let rest = sleep::Sleep::rest_buffer(&gpu, (nx, ny));
         let (vel, valid, vel2, valid2, dvel) =
             (gpu.storage("vel", w4(nf)), gpu.storage("valid", w4(nf)), gpu.storage("vel2", w4(nf)), gpu.storage("valid2", w4(nf)), gpu.storage("dvel", w4(nf)));
         let (b1, b2) = (gpu.storage("b1", w4(nc)), gpu.storage("b2", w4(nc)));
@@ -271,21 +276,21 @@ impl GpuMatter {
             &[(&b1, true), (&b2, false)],
         );
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
-        let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 4);
-        let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 8);
+        let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 5);
+        let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 9);
         let mix_m = gpu.module("mix", include_str!("shaders/mix.wgsl"), 6);
         let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 7);
-        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 7);
+        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 8);
         let zero = gpu.pipe(&zero_m, "zero");
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
         let mut tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
         let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 2 * nc)];
         let gp = |n: u32| groups(n);
-        let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc]);
+        let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc, &rest]);
         ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
         let mut phases = vec![("scatter", ops.len())];
-        let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2]);
+        let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest]);
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
         let mb = gpu.bind(&mix_m, cfg, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
@@ -341,7 +346,7 @@ impl GpuMatter {
         ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         phases.push(("extrapolate", ops.len()));
-        let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc]);
+        let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest]);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
@@ -352,6 +357,7 @@ impl GpuMatter {
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
+        let sleep = sleep::Sleep::new(&mut gpu, &params, (nx, ny), rest, &parts, &count, capacity, settings);
 
         Ok(GpuMatter {
             levels: solver.levels(),
@@ -396,6 +402,7 @@ impl GpuMatter {
             ground: ground::Ground { body: vec![0; solid_px.len()], px: solid_px, w: pw, solid, solid_pxb },
             taken,
             heat,
+            sleep,
         })
     }
 
@@ -512,54 +519,6 @@ impl GpuMatter {
                 *h = q.h;
             }
         }
-        Ok(())
-    }
-
-    /// The air's totals (ADR 0052); waits on the device.
-    pub fn air(&self) -> Result<air::AirReading, String> {
-        self.heat.air.read(&self.gpu, self.heat.heat_unit, self.heat.air_c())
-    }
-
-    /// The air cell by cell (ADR 0052), for measuring and drawing its look; waits on the device.
-    pub fn air_field(&self) -> Result<air::AirField, String> {
-        self.heat.air.field(&self.gpu, self.heat.heat_unit, self.heat.air_c(), self.p.s)
-    }
-
-    /// The heat tool for the next tick (ADR 0048): centre x, y and radius m, `sign` 1 heating and -1 cooling.
-    pub fn warm(&mut self, x_m: f32, y_m: f32, radius_m: f32, sign: f32) {
-        self.heat.warm(x_m, y_m, radius_m, sign);
-    }
-
-    /// Whether there is air over the matter (ADR 0052).
-    pub fn air_on(&self) -> bool {
-        self.heat.on && self.heat.air.scale.on
-    }
-
-    /// Heat the matter gave up in the last tick, J (ADR 0045): to the air, to the surroundings, and as latent heat, less
-    /// what the heat tool put in.
-    pub fn heat_to_air_j(&self) -> f64 {
-        self.heat.to_air_j
-    }
-
-    /// Vapour boiled off the matter in the last tick, kg: fuel, steam (ADR 0052).
-    pub fn boiled_kg(&self) -> [f64; 2] {
-        self.heat.boiled_kg
-    }
-
-    /// Drops the particles that boiled away (heat.wgsl puts them below the box, ADR 0052) from the solver and from
-    /// `world`, whose particles were just read back; the rest keep the units they have already boiled. The live view
-    /// does this on the GPU (`live/pour.rs`); this is the harness's, a readback a tick.
-    pub fn drop_gone(&mut self, world: &mut World) -> Result<(), String> {
-        let np = (self.p.np as usize).min(world.particles.len());
-        if !world.particles.y_m.iter().take(np).any(|&y| y < 0.0) {
-            return Ok(());
-        }
-        let bytes = self.gpu.read(&self.heat.state, heat::STATE_BYTES * np as u64)?;
-        let states: &[heat::State] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
-        let kept: Vec<heat::State> = states.iter().zip(&world.particles.y_m).filter(|(_, y)| **y >= 0.0).map(|(q, _)| *q).collect();
-        world.particles.retain(|p, k| p.y_m[k] >= 0.0);
-        self.upload(world)?;
-        self.heat.upload(&self.gpu.queue, &kept);
         Ok(())
     }
 }

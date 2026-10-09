@@ -1,0 +1,262 @@
+# Sleep on the GPU (ADR 0050 stage B) in the flats: matter at rest freezes by 8 px regions and its cells go to the grid
+# as solid, so the solves skip it. Run as the flats cases are (19-flats.toml); every flats case runs with sleep on by
+# default, and `--set settle.enabled=false` gives the reference each is compared with.
+
+[[case]]
+id = "flats/island-sleeps"
+category = "flats"
+title = "the island left alone falls asleep in every flat and the substep's cost falls with it"
+about = "The viewer's island start, crossing on, nothing poured, 8 s. The share of each flat's particles asleep, the cells held solid, and the sleep's own GPU cost at the end."
+flats = 3
+setup = "island"
+seconds = 8
+sample_hz = 1
+set = { "settle.enabled" = true }
+[[case.series]]
+name = "asleep0"
+measure = "asleep_share"
+flat = 0
+[[case.series]]
+name = "asleep1"
+measure = "asleep_share"
+flat = 1
+[[case.series]]
+name = "asleep2"
+measure = "asleep_share"
+flat = 2
+[[case.series]]
+name = "rest_cells"
+measure = "rest_cells"
+[[case.series]]
+name = "sleep_ms"
+measure = "sleep_ms"
+[[case.series]]
+name = "asleep_water"
+measure = "asleep_share"
+material = "water"
+[[case.series]]
+name = "asleep_soil"
+measure = "asleep_share"
+material = "soil"
+[[case.series]]
+name = "water_p50"
+measure = "speed_p50_px_s"
+material = "water"
+[[case.series]]
+name = "water_p90"
+measure = "speed_p90_px_s"
+material = "water"
+[[case.series]]
+name = "soil_p90"
+measure = "speed_p90_px_s"
+material = "soil"
+
+[[case.expect]]
+series = "asleep_soil"
+reduce = "last"
+range = [0.6, 1.0]
+kind = "speed"
+when = "settle.enabled=true"
+basis = "dry soil left alone is still to the GPU's jitter: by 8 s most of the island's soil is frozen and off the solves. Measured 2026-10-09: 0.72 to 0.80"
+[[case.expect]]
+series = "asleep1"
+reduce = "mean"
+from = 2.0
+range = [0.3, 1.0]
+kind = "speed"
+when = "settle.enabled=true"
+basis = "the middle flat, the widest island, sleeps as much as the front: 0.42 to 0.49 measured"
+[[case.expect]]
+series = "rest_cells"
+reduce = "last"
+range = [4000, 1e9]
+kind = "speed"
+when = "settle.enabled=true"
+basis = "the sleeping regions hand their cells to the grid as solid, so the tiles over them drop out: about 7000 to 9000 cells held at 8 s"
+[[case.expect]]
+series = "sleep_ms"
+reduce = "last"
+range = [0, 0.2]
+kind = "speed"
+when = "settle.enabled=true"
+basis = "the three kernels a tick cost a small part of what they save (frame budget 10 ms): 0.03 to 0.07 ms measured on a GPU busy with another load"
+[[case.expect]]
+series = "asleep_water"
+reduce = "last"
+range = [0.5, 1.0]
+kind = "speed"
+when = "settle.enabled=true"
+basis = "a sea left alone is still, so most of it should sleep. WRONG 2026-10-09 at 0.15 to 0.22: the open sea by the walls sleeps, but along every submerged slope soil and water churn into each other (a mean flow of about 1 px/s, clusters at 10 to 20 px/s), which keeps that band awake and, as a sleeping region needs the one under it asleep, the water over it. The same family as gravel sinking through soil (flats/gravel-on-dry-soil)."
+
+[[case]]
+id = "flats/water-on-sleeping-island"
+category = "flats"
+title = "water poured into the front's left sea after the island has fallen asleep settles as it does with sleep off"
+about = "The island, crossing off so the front's two seas are apart; 5 s left alone, long enough for the sea and dry soil to fall asleep, then 1.5 s of water into the left sea from the viewer's nozzle. Run with sleep on and off (the sweep): the poured sea must wake under the pour, come level and hold its water, and the right sea, which nothing touches, must not move."
+flats = 3
+setup = "island"
+cross = false
+seconds = 16
+sample_hz = 2
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+at = 5.0
+pour = "water"
+flat = 0
+x = 0.12
+for_s = 1.5
+[[case.series]]
+name = "level_left"
+measure = "level_px"
+flat = 0
+region = [0, 0, 110, 200]
+[[case.series]]
+name = "spread_left"
+measure = "level_spread_px"
+flat = 0
+region = [0, 0, 110, 200]
+[[case.series]]
+name = "level_right"
+measure = "level_px"
+flat = 0
+region = [290, 0, 400, 200]
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "water_right"
+measure = "particles"
+flat = 0
+material = "water"
+region = [290, 0, 400, 200]
+[[case.series]]
+name = "asleep_water0"
+measure = "asleep_share"
+flat = 0
+material = "water"
+[[case.series]]
+name = "asleep_soil0"
+measure = "asleep_share"
+flat = 0
+material = "soil"
+[[case.series]]
+name = "rest_cells"
+measure = "rest_cells"
+
+[[case.expect]]
+series = "level_left"
+reduce = "last"
+range = [62, 66]
+kind = "law"
+basis = "the left sea rises by the volume poured over its width, asleep or not when it lands: 63 px with sleep off, 64 on (2026-10-09), from 40"
+[[case.expect]]
+series = "spread_left"
+reduce = "min"
+from = 12.0
+range = [0, 2]
+kind = "law"
+basis = "the poured sea comes level, a basin this wide sloshing for tens of seconds (flats/water-level's basis): within 2 px at some sample in the last 4 s, as with sleep off"
+[[case.expect]]
+series = "level_right"
+reduce = "span"
+range = [0, 1]
+kind = "law"
+basis = "the sea nothing touches does not move: its top within a pixel; it holds the same water either way (water_right: 3319 particles at 16 s with sleep on, 3326 off, both gaining a little by seepage through the island)"
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 7.0
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+[[case.expect]]
+series = "asleep_soil0"
+reduce = "mean"
+from = 2.0
+to = 4.9
+range = [0.6, 1.0]
+kind = "speed"
+when = "settle.enabled=true"
+basis = "the front's soil is asleep when the pour comes (0.80 measured), so the pour lands on a sleeping island"
+
+[[case]]
+id = "flats/gravel-on-sleeping-island"
+category = "flats"
+title = "gravel poured on the front's slope after the island has fallen asleep heaps as it does with sleep off"
+about = "The island, crossing off; 5 s left alone, then 2 s of gravel on the front's left slope from the viewer's nozzle. Run with sleep on and off (the sweep): the soil it lands on must wake and carry it, the heap stand as it does awake, nothing created or lost, and the flats behind, which nothing touches, stay asleep."
+flats = 3
+setup = "island"
+cross = false
+seconds = 14
+sample_hz = 2
+sweep = { key = "settle.enabled", values = [true, false] }
+[[case.do]]
+at = 5.0
+pour = "gravel"
+flat = 0
+x = 0.4
+for_s = 2.0
+[[case.series]]
+name = "peak"
+measure = "heap_peak_px"
+material = "gravel"
+[[case.series]]
+name = "gravel_y0"
+measure = "mean_y_px"
+flat = 0
+material = "gravel"
+[[case.series]]
+name = "gravel"
+measure = "matter"
+material = "gravel"
+[[case.series]]
+name = "level_right"
+measure = "level_px"
+flat = 0
+region = [290, 0, 400, 200]
+[[case.series]]
+name = "asleep_soil0"
+measure = "asleep_share"
+flat = 0
+material = "soil"
+[[case.series]]
+name = "asleep2"
+measure = "asleep_share"
+flat = 2
+
+[[case.expect]]
+series = "gravel"
+reduce = "span"
+from = 7.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units once the pour stops"
+[[case.expect]]
+series = "gravel_y0"
+reduce = "last"
+range = [16, 26]
+kind = "law"
+basis = "parity: the gravel ends where it does with sleep off, 21.0 px (20.6 on), within 5 px. Both sink through the soil, the open grain inversion judged WRONG in flats/gravel-on-dry-soil"
+[[case.expect]]
+series = "level_right"
+reduce = "span"
+range = [0, 1]
+kind = "law"
+basis = "the sea nothing touches does not move: its top within a pixel"
+[[case.expect]]
+series = "asleep_soil0"
+reduce = "min"
+from = 6.0
+range = [0, 0.6]
+kind = "law"
+when = "settle.enabled=true"
+basis = "the pour wakes the soil it lands on and round it: 0.80 asleep before, 0.17 to 0.23 once the gravel lands"
+[[case.expect]]
+series = "asleep2"
+reduce = "min"
+from = 6.0
+range = [0.4, 1.0]
+kind = "speed"
+when = "settle.enabled=true"
+basis = "the back flat, which nothing touches, stays asleep through a pour in front: 0.47 to 0.60"

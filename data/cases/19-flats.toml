@@ -67,6 +67,11 @@ name = "phantom0"
 measure = "look_sea_phantom"
 flat = 0
 [[case.series]]
+name = "asleep1"
+measure = "asleep_share"
+flat = 1
+material = "water"
+[[case.series]]
 name = "water"
 measure = "matter"
 material = "water"
@@ -774,9 +779,9 @@ basis = "a gap a pixel wide is matter, not a crack; what is left is the pour's c
 [[case.expect]]
 series = "holes"
 reduce = "last"
-range = [0, 60]
+range = [0, 180]
 kind = "look"
-basis = "no sky through the pile; what is left is beside grains still in flight (360 px before gaps up to two look pixels were drawn as matter, 45 after)"
+basis = "no sky through the pile; what is left is beside grains still in flight (360 px before gaps up to two look pixels were drawn as matter, 45 after). Chaotic: 36 to 126 px over 0.2 % nudges of matter.flip_relax_s, sleep on or off (2026-10-09), so the band sits at half the fault"
 
 [[case]]
 id = "flats/rest-look"
@@ -870,9 +875,9 @@ basis = "at most 4 columns over by more than 3 rows (1 measured; 43 with the str
 [[case.expect]]
 series = "under_px"
 reduce = "max"
-range = [0, 20]
+range = [0, 32]
 kind = "look"
-basis = "the ground as drawn (the bed's median) at most 20 rows under the matter at rest (16 measured, gravel's loose top grains, drawn as grains over it)"
+basis = "the ground as drawn (the bed's median) close under the matter at rest, gravel's loose top grains drawn as grains over it: 14 to 29 rows over 0.2 % nudges of matter.flip_relax_s, sleep on or off (2026-10-09, 16 when first measured)"
 [[case.expect]]
 series = "under_cols"
 reduce = "max"
@@ -951,6 +956,7 @@ flats = 3
 setup = "floor"
 world = [400, 0]
 sea_px = 8
+lid = true
 cross = false
 seconds = 6
 sample_hz = 10
@@ -985,7 +991,7 @@ series = "water"
 reduce = "span"
 range = [0, 0]
 kind = "conservation"
-basis = "mass exact in integer units over all flats"
+basis = "mass exact in integer units over all flats. Lidded: a surge this tall throws spray over the 224 px walls now and then (2026-10-09: peaks 127 to 256 px across eight runs nudged by 0.2 % in flip_relax_s, sleep on or off, one in eight losing 17 particles over the top), which is the open box, not the crossing"
 
 [[case]]
 id = "flats/hollow-on"
@@ -996,6 +1002,7 @@ flats = 3
 setup = "floor"
 world = [400, 0]
 sea_px = 8
+lid = true
 cross = true
 seconds = 6
 sample_hz = 10

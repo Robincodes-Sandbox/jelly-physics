@@ -14,6 +14,8 @@ impl Live {
     pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, colours: &[Option<[u8; 3]>]) {
         let solid: Vec<bool> = colours.iter().map(Option::is_some).collect();
         self.matter.set_ground(x0, y0, w, h, &solid);
+        let s = self.matter.p.s;
+        self.matter.sleep.wake([x0 as f32 * s, y0 as f32 * s, (x0 + w as i32) as f32 * s, (y0 + h as i32) as f32 * s]);
         let lk = &mut self.look;
         let base = terrain_at(lk);
         for y in 0..h as i32 {
@@ -45,6 +47,7 @@ impl Live {
         let (wx, wy) = self.to_world(x, y);
         let r = 0.5 * width_px.max(1) as f32 * self.matter.p.s;
         self.matter.heat.warm(wx, wy, r, sign);
+        self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
     /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick. A tick keeps ERASE_RECTS of them, so a
@@ -55,6 +58,8 @@ impl Live {
         if r[2] <= r[0] || r[3] <= r[1] {
             return;
         }
+        // What stood on the matter taken wakes with it, not only the regions whose count falls.
+        self.matter.sleep.wake(r);
         let full = self.erase.len() >= ERASE_RECTS;
         match self.erase.last_mut() {
             Some(e) if full => *e = [e[0].min(r[0]), e[1].min(r[1]), e[2].max(r[2]), e[3].max(r[3])],

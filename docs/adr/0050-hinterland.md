@@ -405,45 +405,60 @@ The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`)
   +0.38 m to -0.01 m, volume exact).
 - **CPU backport.** As liquid's: column words and units over the CPU's flats when it has them; the law is three lines.
 
-## Sleep on the GPU (stage B, design 2026-10-09, not built)
+## Sleep on the GPU (stage B, as built 2026-10-09)
 
 ADR 0019's law brought across with one change: settled matter stays particles, frozen, and its cells are handed to the
 grid as solid. The look reads particles and is unchanged; nothing converts to world pixels and back. The settings are
 ADR 0019's `[settle]` (still 2 px/s, wake 8 px/s, settle 0.5 s, 8 px regions, margin 2 px); `enabled = false` is the
-parity reference.
+parity reference. `crates/gpu/src/sleep.rs`, `shaders/sleep.wgsl`.
 
-- **State.** Per particle a word: still ticks (saturating) and an ASLEEP bit. Per 8 px region (4 by 4 cells) a word:
-  asleep, a wake request, and the scratch minimum of its particles' still ticks. Atomics only (`atomicMin`,
-  `atomicOr`), so the result is independent of order and the path stays deterministic per device (ADR 0011).
-- **Per tick, after the crossing and the leavers, two passes.** (1) Over particles: an awake one slower than still
-  counts a tick, faster resets; it writes its count into its region's minimum. One faster than wake requests a wake of
-  every asleep region within the margin. A particle without ASLEEP inside an asleep region requests that region's
-  wake (an arrival too slow to wake it by speed). In a region found asleep last tick a particle still past settle takes
-  ASLEEP; in a region awake it drops ASLEEP with zero velocity and zero affine terms, starting from rest as ADR 0019's.
-  (2) Over regions: one settles when its minimum is past settle and each of its 8 neighbours is empty, asleep, solid
-  or past settle too, so sleep grows inward from regions wholly at rest and never cuts a moving one; one wakes on a
-  request. A settling region marks its cells that hold particles as sleeping in `solid` (a bit beside the terrain's);
-  a waking one clears them.
-- **The grid.** `classify` already makes a solid cell SOLID; faces on it hold zero velocity, which is rest. A tile
-  of the active list (16 cells) with no MATTER cell drops off it by `mark` as today, so the solves, friction and
-  viscosity over a sleeping island cost nothing. P2G, G2P, the update and friction's particle reads return early on
-  ASLEEP; their dispatches still launch a thread a particle (counted, not compacted: the first cut).
-- **Wake from outside the matter.** The pour's particles are fast and wake by speed. The eraser and the brush write
-  requests over their rect. The crossing requests the region of a column it takes a particle from or lands one in
-  (`cross.wgsl`, one `atomicOr` each). A body requests over its box. A change of form (ADR 0048) requests its region.
-  Heat: a particle whose enthalpy moved more than a threshold in the tick is not still, so a heating region stays
-  awake; asleep particles keep conducting (the heat pass is unchanged).
-- **Known limits, as ADR 0019's.** A sleeping bed is rigid under new load (a heap's late slump cannot reach a
-  sleeping flank: `granular/gravel-repose` WRONG on the CPU for this). A slow trickle into a sleeping sea mounds until
-  its edge moves faster than wake. The fix for both is waking on load, a face's pressure past its rest value: second
-  cut, once the parity cases show where it bites.
-- **Parity and cost.** Every flats case runs with sleep on and off (`--set settle.enabled=false`) and holds the same
-  expectations; a new pair pours gravel and water onto a sleeping island and judges the heap's repose and the sea's
-  level against the run with sleep off. `jp budget` adds the island in three flats at rest with a pour in front:
-  target, the back two flats' share of the solve under a tenth of today's. Its own GPU timestamps for the two passes
-  (expected under 0.05 ms at 60k particles).
-- **CPU backport.** None needed for the law: the CPU settles by ADR 0019 already. The frozen-particle form is a
-  GPU representation; `docs/backport.md` gets a row saying so.
+- **Stillness per region, not per particle** (changed from the design). The GPU's liquid at rest carries a solver
+  residual of a few px/s per particle (p90 1.6 to 2.5 px/s in the island's sea, each moving under a pixel a second),
+  which ADR 0019's per-particle test never passes. A region (8 px, 4 by 4 cells) is still when its awake particles'
+  mean velocity is under the still speed and none is over wake; a coherent slow flow fails the mean, the residual
+  averages out. Settle ticks of that running put it to sleep.
+- **State.** A particle's sleep is bit 31 of its material word (ASLEEP); the leavers, the crossing and the pour carry it,
+  a spawned particle starts awake, a change of form clears the byte (`heat.wgsl`). Per region eight words: flags,
+  ticks still, particles this tick, a wake request, the count when it fell asleep, the verdict, the velocity sums in
+  fixed point. Only atomic sums, mins and ors cross threads: deterministic per device (ADR 0011).
+- **Three kernels a tick**, after the heat and before the crossing and the leavers. `still` over particles sums
+  velocities into the region and raises requests; `decide` over regions; `commit` writes the flags, sets or drops ASLEEP
+  and marks `rest`, a cell per grid cell that `classify` makes SOLID. The substep skips a particle that is ASLEEP in a
+  rest cell (`common.wgsl` `frozen`); P2G still counts it, so fill and kind see the matter. A tile with no MATTER cell
+  drops off the active list as before, so the solves, friction and viscosity over a sleeping island cost nothing.
+- **Falling asleep** needs, beside its own stillness, each of the 8 neighbours asleep, empty or still, and the region
+  below asleep or empty: sleep grows from the bottom up and never cuts a moving neighbour or freezes matter over a void.
+- **Waking.** A region wakes on any of:
+  - a request: a particle over wake asks every region within a reach of margin + 2 |v| / tick rate, at most 16 px, a
+    5 by 5 regions ceiling. A surge has to wake the water ahead of it before it arrives, or it runs into a solid wall of
+    sleeping water (found by `flats/hollow-off` losing mass with the reach a fixed margin);
+  - its count of particles differing from when it fell asleep: an arrival, or one taken by the crossing or the eraser;
+  - a neighbour awake, populated and not still (contagion). Without it a wave reflects off a sleeping sea as off a wall:
+    `flats/water-level`'s back flat came level with a 3 px step until this went in;
+  - its support going: the region below awake and not empty;
+  - a wake rectangle from the CPU side, up to 64 a tick (the last widens): ground edits and the eraser over their rect,
+    the brush over its disc, a body that moved over its frame grown by its travel over two ticks.
+  Heat needs nothing of its own: asleep particles keep conducting, and a change of form wakes as an arrival.
+- **Known limits.** As ADR 0019's: a sleeping bed is rigid under slow new load until something moving reaches it. New:
+  the island's water sleeps poorly (15 to 22 % of it at 8 s, against 72 to 80 % of the soil). Along every submerged
+  slope soil and water churn into each other, a mean of about 1 px/s with clusters at 10 to 20 px/s, which keeps that
+  band awake and, by the support rule, the water over it. The same family as gravel sinking through soil; judged WRONG
+  in `flats/island-sleeps` until the grain inversion is fixed.
+- **Parity, as measured.** Every flats case runs with sleep on and off (`--set settle.enabled=false`); the sleep-only
+  expectations carry `when = "settle.enabled=true"`. `data/cases/20-flats-sleep.toml` holds the pair: water and gravel
+  poured onto an island asleep in three flats, swept over `settle.enabled`. The left sea comes to 64 px on against 63 off;
+  the untouched sea holds its level within a pixel and the same water; the gravel ends at 20.6 px against 21.0 off, both
+  sinking (the inversion); the back flat stays 47 to 60 % asleep through a pour in front. Across `flats/` the verdicts match on and off but for
+  `island-sleeps`. Two look bands (`front-gravel-look` holes, `pour-stream-look` under_px) first read WRONG with sleep
+  on; three nudged runs each way showed them chaotic in both modes (holes 36 to 126 on, 36 to 99 off), so their bands
+  were widened to the spread with that basis, still well short of the faults they guard.
+- **Cost.** 0.03 to 0.07 ms a tick for the three kernels on a GPU busy with another load; `jp budget`'s `island`
+  workload (three flats at rest 6 s, then water poured in front) times it as its own line, allocated 0.10 ms from the
+  reserve (0.05 to 0.14 ms over the reference pours on a machine at load 95, 2026-10-09; a quiet reading is owed).
+  The same workload shows the depth picture of three flats at 4.5 ms on that machine against the view's 0.25 ms line,
+  which was set for one flat: hinterland's picture needs its own allocation before `jp budget` can pass with it.
+- **CPU backport.** None needed for the law: the CPU settles by ADR 0019 already. The frozen-particle form is a GPU
+  representation; `docs/backport.md` has a row saying so.
 
 ## Stages
 
@@ -451,7 +466,7 @@ A. **Three flats, fast.** The stacked grid, the tools choosing a flat, parallax 
    Measured: ms and dispatches against one flat. A filmstrip for Robin of the look (an island in three flats, a pour
    in front of it) before anything is built on it.
 B. **Sleep on the GPU.** Settled tiles off the list, the wake rules, the parity test; `jp budget` with two flats of
-   rest scenery and a pour in front. Designed above (Sleep on the GPU), not built.
+   rest scenery and a pour in front. Built 2026-10-09 (Sleep on the GPU, above).
 C. **Crossing in depth.** Grains and liquid between flats; the hollow measured (air cells under the front's surface
    after a dam break, crossing on and off); conservation over all flats exact.
 D. **The joined water sheet and the moving camera.**

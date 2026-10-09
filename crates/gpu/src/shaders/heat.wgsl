@@ -255,11 +255,12 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
             atomicAdd(&airq[inbox(0u, open - 1u)], i32(rest));
             atomicAdd(&out[0], i32(rest));
             h = 0.0;
-            // Its salt stays behind as a grain short of what it holds (ADR 0053), at the ambient: the heat went above.
+            // Its salt stays behind as a grain short of what it holds (ADR 0053), at the ambient: the heat went above. Awake,
+            // as a change of form.
             let salt = atomicLoad(&state[k].s);
             if (m.solute != 0u && salt > 0u) {
                 let g = mats[min(m.solute, arrayLength(&mats) - 1u)];
-                parts[k].m = (parts[k].m & 0xffff0000u) | m.solute;
+                parts[k].m = (parts[k].m & 0x00ff0000u) | m.solute;
                 parts[k].d = g.base;
                 state[k].w = g.units - min(salt, g.units);
                 atomicStore(&state[k].s, 0u);
@@ -275,13 +276,14 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         let salt = f32(atomicLoad(&state[k].s));
         parts[k].d = m.base + m.rise * salt / max(salt + water_left(k, m), 1.0);
     }
-    // Past the plateau's far end, the other form: the material bits change, the colour seed stays.
+    // Past the plateau's far end, the other form: the material bits change, the colour seed stays, and the still word
+    // clears, so a sleeping region it is in wakes (sleep.wgsl).
     if (m.lo_to != 0u && h < m.h_lo) {
-        parts[k].m = (parts[k].m & 0xffff0000u) | m.lo_to;
+        parts[k].m = (parts[k].m & 0x00ff0000u) | m.lo_to;
         parts[k].d = m.d_lo;
         h *= m.ratio;
     } else if (m.hi_to != 0u && h > m.h_hi) {
-        parts[k].m = (parts[k].m & 0xffff0000u) | m.hi_to;
+        parts[k].m = (parts[k].m & 0x00ff0000u) | m.hi_to;
         parts[k].d = m.d_hi;
         h *= m.ratio;
     }

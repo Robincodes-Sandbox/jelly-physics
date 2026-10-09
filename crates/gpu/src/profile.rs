@@ -24,6 +24,20 @@ impl GpuMatter {
         self.time(&self.heat.plan())
     }
 
+    /// The sleep's three kernels (ADR 0050 stage B, once a tick) timed under "sleep"; empty while it is off. Runs them
+    /// twice, so regions may settle or wake a tick early: for budgets, not for judged runs.
+    pub fn profile_sleep(&self) -> Result<Vec<(String, f64, usize)>, String> {
+        if !self.sleep.on {
+            return Ok(Vec::new());
+        }
+        self.time(&self.sleep.plan())
+    }
+
+    /// Regions asleep and cells held at rest; waits on the device.
+    pub fn sleep_reading(&self) -> Result<crate::SleepReading, String> {
+        self.sleep.read(&self.gpu)
+    }
+
     /// The phases `profile` names first, in order: the substep's own, then the extras now encoded.
     pub fn phase_names(&self) -> Vec<&'static str> {
         let mut out: Vec<&'static str> = Vec::new();

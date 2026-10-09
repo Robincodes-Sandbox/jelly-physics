@@ -7,6 +7,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(4) var<storage, read_write> count: array<atomic<u32>>;
 // Per cell: [density excess, fixed point | the materials in it, a bit each].
 @group(0) @binding(5) var<storage, read_write> cell: array<atomic<i32>>;
+// Cells held at rest by sleep (sleep.wgsl).
+@group(0) @binding(6) var<storage, read_write> rest: array<u32>;
 
 fn scatter(ow: u32, om: u32, od: u32, w: u32, fx: f32, fy: f32, vel: f32, c: vec2<f32>, d: f32) {
     let bx = bspline(fx);
@@ -34,10 +36,12 @@ fn p2g(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= P.np) { return; }
     let p = parts[k];
     let g = grid_xy(p.x);
+    let c = u32(g.y) * P.nx + u32(g.x);
+    // Frozen: counted, for the pour's room and the cell's kind, and nothing scattered (its cell is solid).
+    if (frozen(p.m, rest[c])) { atomicAdd(&count[c], 1u); return; }
     let nf = nu() + nv();
     scatter(0u, nu(), 2u * nf, P.nx + 1u, g.x, g.y - 0.5, p.v.x, p.cu, p.d);
     scatter(2u * nu(), 2u * nu() + nv(), 2u * nf + nu(), P.nx, g.x - 0.5, g.y, p.v.y, p.cv, p.d);
-    let c = u32(g.y) * P.nx + u32(g.x);
     atomicAdd(&count[c], 1u);
     if (p.d != 0.0) { atomicAdd(&cell[c], i32(round(p.d * FX))); }
     atomicOr(&cell[P.ncell + c], i32(1u << min(p.m & 0xffffu, 30u)));

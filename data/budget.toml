@@ -21,4 +21,5 @@ view = 0.25
 bodies = 0.3             # ADR 0041, 0042: faces, the coupling in the solve, force, push-out; 0.21 in the plank pour
 heat = 0.1               # ADR 0045: gather, conduct, hand back once a tick; 0 while nothing is off 20 C
 air = 0.15               # ADR 0052: the air grid in the heat pass, once a tick, a fixed grid at a quarter of the matter's cells; 0.10 in the lava pour (busy GPU)
-reserve = 0.15           # unallocated: reactions draw on this first
+sleep = 0.10             # ADR 0050 stage B: still, decide, commit once a tick, from the reserve; 0.05 to 0.14 on a loaded machine (load 95)
+reserve = 0.05           # unallocated: reactions draw on this first

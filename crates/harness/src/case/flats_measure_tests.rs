@@ -10,7 +10,7 @@ fn part(f: i32, x: f32, y: f32, m: u16) -> ([f32; 4], u16) {
 }
 
 fn sample<'a>(parts: &'a [([f32; 4], u16)], surf: &'a [[u32; WORDS]], slopes: &'a [f32]) -> Sample<'a> {
-    Sample { flats: 3, cols: 408, stride: 256, origin: [0, 0], pixel_m: S, spacing_m: 1.0, parts, surf, slopes, water: 1, vmax: 0.0, substeps: 1, costs: &[] }
+    Sample { flats: 3, cols: 408, stride: 256, origin: [0, 0], pixel_m: S, spacing_m: 1.0, parts, surf, slopes, water: 1, vmax: 0.0, substeps: 1, costs: &[], asleep: &[], rest_cells: 0 }
 }
 
 #[test]

@@ -12,6 +12,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(7) var<storage, read_write> old: array<f32>;
 // The cell's density where it mixes liquids, else 0 (mix.wgsl).
 @group(0) @binding(8) var<storage, read_write> slipc: array<f32>;
+// Cells held at rest by sleep (sleep.wgsl).
+@group(0) @binding(9) var<storage, read_write> rest: array<u32>;
 // Cells a particle may move in one substep before it counts as a blow-up: four times the most the sizing allows
 // (settings `cfl`, 4).
 const WALK: f32 = 16.0;
@@ -75,6 +77,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= P.np) { return; }
     var p = parts[k];
     let g = grid_xy(p.x);
+    if (frozen(p.m, rest[u32(g.y) * P.nx + u32(g.x)])) { return; }
     let k4 = 4.0 / (P.h * P.h);
     var f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 0u);
     let gu = gather(&f, g.x, g.y - 0.5);

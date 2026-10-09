@@ -43,6 +43,9 @@ struct Stamped {
 
 /// Copies of the force sums on their way back, one a tick: the browser's land up to three ticks late.
 const RING: usize = 4;
+/// What a moved body wakes past its frame: pixels, and its travel over this long (two ticks at 60 Hz).
+const BODY_WAKE_PX: f32 = 4.0;
+const BODY_WAKE_S: f32 = 2.0 / 60.0;
 
 /// One copy of a tick's force sums: the buffer, whether it is mapped and has landed, and the ids by slot, the
 /// substeps and the frame of the tick it was made after.
@@ -106,6 +109,15 @@ impl Live {
             })
             .collect();
         if moved.contains(&true) {
+            // Matter asleep against a body that moved wakes: the body's frame grown by its travel over two ticks at
+            // its speed, the faces' cap at most, and a few pixels.
+            let s = self.matter.p.s;
+            for (b, _) in bodies.iter().zip(&moved).filter(|(_, m)| **m) {
+                let [x0, y0, x1, y1] = bounds(b, s).map(|v| v as f32 * s);
+                let speed = b.v_m_s[0].hypot(b.v_m_s[1]);
+                let g = BODY_WAKE_PX * s + if speed.is_finite() { speed.min(MAX_FACE_SPEED_M_S) * BODY_WAKE_S } else { 0.0 };
+                self.matter.sleep.wake([x0 - g, y0 - g, x1 + g, y1 + g]);
+            }
             self.stamp(bodies, &moved);
             self.find_entries(bodies);
         }

@@ -48,10 +48,17 @@
   - Found 2026-10-09: gravel on soil sinks through it on the GPU, front or back, wet or dry (`flats/gravel-summit`,
     `flats/gravel-on-dry-soil`, both WRONG with numbers): two grains of different density interchange like liquids;
     the friction rows do not hold the inversion. Next steps in `scratchpad.md` (2026-10-09 the hollow).
-  - Designed, not built: sleep on the GPU, ADR 0050 "Sleep on the GPU (stage B)": frozen particles, their cells
-    solid to the grid so `mark` drops the tile; two passes a tick, wake by speed, edits, crossing, bodies.
-  - Next: build that design (parity cases sleep on and off, `jp budget` with the island at rest), then the grain inversion. Re-time `profile_cross` and `flatsbench`
-    on a quiet GPU (every run today had another load at 80 to 91 %).
+  - Done 2026-10-09: sleep on the GPU (ADR 0050 "Sleep on the GPU (stage B, as built)"; `sleep.rs`, `sleep.wgsl`).
+    Stillness per 8 px region by its mean velocity; frozen particles, their cells solid to the grid. Wakes by speed
+    (reach grows with it), count, a moving neighbour, support, and rectangles from edits, the brush and bodies. The
+    island: soil 72 to 80 % asleep, water 15 to 22 % (the shore churn, the grain inversion's family; `island-sleeps`
+    WRONG on it). Parity: every `flats/` case on and off gives the same verdicts but that one; the pair in
+    `data/cases/20-flats-sleep.toml` lands water and gravel on a sleeping island as with sleep off. `gpu_sleep.rs`
+    guards edit wakes. `jp budget island` added; `sleep` 0.10 ms from the reserve; no quiet reading yet.
+  - Next: the grain inversion (gravel 1800 through soil 1300 in `friction.wgsl`; first gravel on gravel and sand on
+    soil, suspects in `scratchpad.md` 2026-10-09 the hollow). Then a quiet-GPU pass: `jp budget` (island with sleep
+    on and off), `profile_cross`, `flatsbench`; every run on 2026-10-09 had another load (VM and node, load 95).
+    ROBIN-TODO 16 (the 3D look's budget line) blocks a green `jp budget` with the island.
   - Viscosity and heat lengths scaled in the back flats.
 
 ## Latest (2026-10-08, afternoon): fire look harness, pointer badge, combustion design (ADR 0055)

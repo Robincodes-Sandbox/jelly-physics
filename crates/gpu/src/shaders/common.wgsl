@@ -55,3 +55,7 @@ fn tile_cell(t: u32, li: u32, nx: u32, ny: u32) -> u32 {
     if (i >= nx || j >= ny) { return NONE; }
     return j * nx + i;
 }
+
+// Sleep (sleep.wgsl): a particle is frozen while it is ASLEEP (bit 31 of its material word) and its cell is held at
+// rest; the substep's particle kernels skip it.
+fn frozen(m: u32, rest_cell: u32) -> bool { return (m & 0x80000000u) != 0u && rest_cell != 0u; }

@@ -84,17 +84,6 @@ fn plan(case: &Case, sim: &Sim, k: u32, d: i32) -> Result<Plan, String> {
     Ok((pours, start, later))
 }
 
-/// The nozzle at its shares of the frame, in canvas pixels from the top left as the viewer's pointer gives it: the
-/// frame is fitted to the canvas and centred (`Live::resize`).
-fn input(p: &Pour, look: &jp_gpu::Look) -> Input {
-    let (cw, ch) = (CANVAS.0 as f32, CANVAS.1 as f32);
-    let (vw, fh) = (look.w.max(1) as f32, look.flat_h.max(1) as f32);
-    let scale = (cw / vw).min(ch / fh);
-    let (offx, offy) = (0.5 * (cw - vw * scale), 0.5 * (ch - fh * scale));
-    let (x, y) = (offx + p.x * vw * scale, offy + (1.0 - p.y) * fh * scale);
-    Input { x, y, pour: true, width_px: p.width, material: p.material, ..Input::default() }
-}
-
 /// A frame at 1 / SHRINK of its size, each pixel the mean of the block under it.
 fn shrink(w: u32, h: u32, rgba: &[u8]) -> Image {
     let (w, h) = (w as usize, h as usize);
@@ -136,6 +125,9 @@ fn costs(live: &Live) -> Result<Vec<(String, f64)>, String> {
     if let Some((_, ms, _)) = live.profile_cross()?.into_iter().next() {
         out.push(("cross_ms".into(), ms));
     }
+    if let Some((_, ms, _)) = live.matter.profile_sleep()?.into_iter().next() {
+        out.push(("sleep_ms".into(), ms));
+    }
     Ok(out)
 }
 
@@ -151,6 +143,16 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         "floor" => flats::floor(k, d, case.sea_px, case.world, &table, &sc)?,
         o => return Err(format!("{}: no flats setup {o}", case.id)),
     };
+    // A lid over every flat's box, `lid = true`: a surge's spray stays in the box rather than leaving the world over its
+    // walls, so mass is judged on what the mechanism under test moves.
+    if case.lid {
+        let rock = table.id("rock").ok_or("no rock")?;
+        for f in 0..k as i32 {
+            let up = f * flats::STRIDE * d;
+            let (y0, y1) = ((WALL + scenes::SANDBOX_H) * d + up, (2 * WALL + scenes::SANDBOX_H) * d + up);
+            start.push(Command::Fill { material: rock, rect: PixelRect { x0: 0, y0, x1: (scenes::SANDBOX_W + 2 * WALL) * d, y1 } });
+        }
+    }
     let max_sub = settings.matter.max_substeps;
     let mut sim = Sim::new(table, settings, 0x5eed);
     let (pours, fills, later) = plan(case, &sim, k, d)?;
@@ -172,6 +174,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     let provenance = case.series.iter().any(|sp| sp.measure.starts_with(fm::LOOK));
     live.set_provenance(provenance);
     let names: Vec<&str> = case.series.iter().map(|sp| sp.measure.as_str()).collect();
+    let sleep_read = names.iter().any(|n| fm::SLEEP.contains(n));
 
     let filters: Vec<Filter> = case
         .series
@@ -210,7 +213,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             let inp = match pours.iter().find(|p| (p.from..p.to).contains(&at)) {
                 Some(p) => {
                     live.set_flat(p.flat);
-                    input(p, &look)
+                    flats::nozzle(CANVAS, [p.x, p.y], p.width, p.material, &look)
                 }
                 None => Input::default(),
             };
@@ -241,6 +244,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         let (fw, fh, rgba) = live.capture()?;
         let surf = if case.depth_look { live.surfaces()? } else { Vec::new() };
         let parts = live.read_particles_of()?;
+        let (asleep, rest_cells) = if sleep_read { (live.read_asleep()?, live.matter.sleep_reading()?.cells) } else { (Vec::new(), 0) };
         let last = tick == ticks || stop;
         let cost = if last { costs(&live)? } else { Vec::new() };
         out.t.push(tick as f64 / f64::from(hz));
@@ -258,6 +262,8 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             vmax: live.vmax,
             substeps: sub,
             costs: &cost,
+            asleep: &asleep,
+            rest_cells,
         };
         let words = if provenance { Some(live.provenance()?.2) } else { None };
         let frame = Frame { w: fw, h: fh, rgba: &rgba, prov: words.as_deref() };

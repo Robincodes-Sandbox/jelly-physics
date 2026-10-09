@@ -262,3 +262,54 @@ impl Heat {
         Ok(())
     }
 }
+
+/// The heat and the air read from the solver, and its tools.
+impl crate::GpuMatter {
+    /// The air's totals (ADR 0052); waits on the device.
+    pub fn air(&self) -> Result<air::AirReading, String> {
+        self.heat.air.read(&self.gpu, self.heat.heat_unit, self.heat.air_c())
+    }
+
+    /// The air cell by cell (ADR 0052), for measuring and drawing its look; waits on the device.
+    pub fn air_field(&self) -> Result<air::AirField, String> {
+        self.heat.air.field(&self.gpu, self.heat.heat_unit, self.heat.air_c(), self.p.s)
+    }
+
+    /// The heat tool for the next tick (ADR 0048): centre x, y and radius m, `sign` 1 heating and -1 cooling.
+    pub fn warm(&mut self, x_m: f32, y_m: f32, radius_m: f32, sign: f32) {
+        self.heat.warm(x_m, y_m, radius_m, sign);
+    }
+
+    /// Whether there is air over the matter (ADR 0052).
+    pub fn air_on(&self) -> bool {
+        self.heat.on && self.heat.air.scale.on
+    }
+
+    /// Heat the matter gave up in the last tick, J (ADR 0045): to the air, to the surroundings, and as latent heat, less
+    /// what the heat tool put in.
+    pub fn heat_to_air_j(&self) -> f64 {
+        self.heat.to_air_j
+    }
+
+    /// Vapour boiled off the matter in the last tick, kg: fuel, steam (ADR 0052).
+    pub fn boiled_kg(&self) -> [f64; 2] {
+        self.heat.boiled_kg
+    }
+
+    /// Drops the particles that boiled away (heat.wgsl puts them below the box, ADR 0052) from the solver and from
+    /// `world`, whose particles were just read back; the rest keep the units they have already boiled. The live view
+    /// does this on the GPU (`live/pour.rs`); this is the harness's, a readback a tick.
+    pub fn drop_gone(&mut self, world: &mut World) -> Result<(), String> {
+        let np = (self.p.np as usize).min(world.particles.len());
+        if !world.particles.y_m.iter().take(np).any(|&y| y < 0.0) {
+            return Ok(());
+        }
+        let bytes = self.gpu.read(&self.heat.state, STATE_BYTES * np as u64)?;
+        let states: &[State] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
+        let kept: Vec<State> = states.iter().zip(&world.particles.y_m).filter(|(_, y)| **y >= 0.0).map(|(q, _)| *q).collect();
+        world.particles.retain(|p, k| p.y_m[k] >= 0.0);
+        self.upload(world)?;
+        self.heat.upload(&self.gpu.queue, &kept);
+        Ok(())
+    }
+}

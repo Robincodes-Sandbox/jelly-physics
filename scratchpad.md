@@ -128,3 +128,12 @@ Where it fits what exists:
   PGS sweeps leave a creep each substep that the projection's buoyancy feeds; or the rows' bound takes the weight
   above per cell and a mixed cell at the interface gets a bound too small. First check: gravel on gravel (no
   inversion) and sand (1600) on soil, to see whether it scales with the density contrast.
+
+## 2026-10-09 sleep on the GPU built (hinterland)
+
+- Built per ADR 0050 stage B, changed to judge stillness per region (mean velocity). Wake by speed with a reach that
+  grows with it, by count, by contagion from a moving neighbour, by support, by rectangles (edits, brush, bodies).
+- The island: soil 72 to 80 % asleep, water 15 to 22 %, about 8000 cells solid, the three kernels 0.03 to 0.07 ms.
+  The water's poor sleep is the shore churn, the grain inversion's family: fixing that should raise it for free.
+- POTENTIAL: compact the particle dispatches over sleepers (they still launch a thread each); wake on load (a face's
+  pressure past rest) for the rigid-bed limit.

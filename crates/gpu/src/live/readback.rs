@@ -121,4 +121,16 @@ impl Live {
         let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, PART_BYTES * u64::from(n))?);
         Ok(parts.iter().map(|p| ([p.x[0], p.x[1], p.v[0], p.v[1]], (p.m & 0xffff) as u16)).collect())
     }
+
+    /// Per particle in `read_particles_of`'s order, whether it is asleep (sleep.wgsl's ASLEEP bit, ADR 0050 stage B).
+    pub fn read_asleep(&self) -> Result<Vec<bool>, String> {
+        let g = &self.matter.gpu;
+        let np: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.tally, 16)?);
+        let n = np.first().copied().unwrap_or(0);
+        if n == 0 {
+            return Ok(vec![]);
+        }
+        let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, PART_BYTES * u64::from(n))?);
+        Ok(parts.iter().map(|p| p.m & 0x8000_0000 != 0).collect())
+    }
 }

@@ -349,6 +349,7 @@ impl Live {
         self.rb.bound = self.initial_np;
         self.matter.vmax = 0.0;
         self.cross.reset(&self.matter.gpu);
+        self.matter.sleep.clear(&self.matter.gpu);
     }
 
     /// Surface pixel to metres, on the flat the tools act on (`flats.rs`).

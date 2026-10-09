@@ -111,6 +111,18 @@ pub fn look(look: &mut jp_gpu::Look, k: u32, d: i32, one: View) {
     look.flat_level = [((WALL + SEA) * d) as f32, ((WALL + BACK_SEA) * d) as f32];
 }
 
+/// The nozzle at shares `at` of the frame (x from the left, y from the bottom), in canvas pixels from the top left as
+/// the viewer's pointer gives it: the frame is fitted to the canvas and centred (`Live::resize`).
+#[cfg(feature = "gpu-view")]
+pub fn nozzle(canvas: (u32, u32), at: [f32; 2], width_px: u32, material: u16, look: &jp_gpu::Look) -> jp_gpu::Input {
+    let (cw, ch) = (canvas.0 as f32, canvas.1 as f32);
+    let (vw, fh) = (look.w.max(1) as f32, look.flat_h.max(1) as f32);
+    let scale = (cw / vw).min(ch / fh);
+    let (offx, offy) = (0.5 * (cw - vw * scale), 0.5 * (ch - fh * scale));
+    let (x, y) = (offx + at[0] * vw * scale, offy + (1.0 - at[1]) * fh * scale);
+    jp_gpu::Input { x, y, pour: true, width_px, material, ..jp_gpu::Input::default() }
+}
+
 /// Whether `id` can be stacked: only the sandbox, whose scripted matter is all at the start.
 pub fn stacks(id: SceneId) -> bool {
     id == SceneId::Sandbox

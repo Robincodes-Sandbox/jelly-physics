@@ -102,7 +102,7 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   and a shore is where the ground rises through it. The seabed under the water is lit by its slope; no bright streaks
   under the water, no gaps in the waterline; cracks in the front's soil read as cracks. View 1.8 ms in depth.
 - Each material stands at its own slope (9cbc89d): gravel at 40 degrees, soil 30, lava and tar as undulating mounds,
-  water level. Viscous liquids keep to the flat they were poured on. Grains do not cross; no sleeping.
+  water level. Viscous liquids keep to the flat they were poured on. Grains do not cross.
 - The front glass (152e66a): the front's waterline drawn as a tank's meniscus, a light top row and a dark band
   fading under it, following the surface column by column.
 - Spray in depth (2ec42d1, 7e20e8d): drops over a back flat are a cloud spread across 0.4 flats of depth, in
@@ -138,7 +138,11 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   viscous solver far too fluid (the look draws it right: lava where it is the bed, soil over it where it soaked); the water it lifts, and water poured on the back flat, stand as tall sheets with hard
   sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
   over the front's surface line. The lava pool in the crater under a stream shows vertical bands in its picture.
-- No sleeping yet: designed in ADR 0050 "Sleep on the GPU (stage B)", not built.
+- Matter at rest sleeps (2026-10-09, ADR 0050 stage B): a region of 8 px still for half a second, on still ground,
+  freezes, and its cells drop out of the solver. About three quarters of the island's soil sleeps within a few
+  seconds, its water less (15 to 22 %: soil and water churn along the shores, the gravel-sinking fault). A pour, the
+  eraser, the brush, a body or a change of form wakes what it reaches, and a moving neighbour wakes the next region,
+  so waves still cross a sleeping sea. Pours onto a sleeping island land as they do with sleep off, within a pixel.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
@@ -155,6 +159,9 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
 - Pour into the front's sea for a few seconds and stop: the front stands high, then sloshes into the flats behind and
   levels with them. C switches crossing off and on (the tab title says which); `&cross=0` starts with it off, to
   compare.
+- Leave the island alone for ten seconds, then pour onto it, erase a bite out of a slope, or pour into the front's
+  sea: what is touched should move as before, with no frozen lumps hanging in the air and no wave stopping dead
+  against still water.
 
 ## gpu-solver
 

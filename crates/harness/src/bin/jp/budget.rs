@@ -8,7 +8,8 @@
 use crate::compare::{busy, BUSY_GPU_PCT, BUSY_LOAD};
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, SANDBOX_W, WALL};
+use jp_harness::flats;
+use jp_harness::scenes::{self, SceneId, SANDBOX_W, WALL};
 use jp_sim::{Command, PixelRect};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -30,22 +31,27 @@ struct Budget {
 
 /// A reference pour: water `fill_px` deep, then each (material, seconds, x as a fraction of the canvas) in turn
 /// through the 64 px nozzle, then `rest_s` of nothing. With `body`, a block of (material, width, height) px is dropped
-/// mid-box from 40 px above the water at the start, coupled as the viewer couples it (ADR 0042).
+/// mid-box from 40 px above the water at the start, coupled as the viewer couples it (ADR 0042). With `flats` over 1,
+/// the world is the island in that many flats instead (ADR 0050, `?flats=k`), left `still_s` to fall asleep before
+/// the pours, which aim at the front flat.
 struct Workload {
     name: &'static str,
     fill_px: i32,
     pours: &'static [(&'static str, u32, f32)],
     rest_s: u32,
     body: Option<(&'static str, i32, i32)>,
+    flats: u32,
+    still_s: u32,
 }
 
 const WORKLOADS: &[Workload] = &[
-    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None },
-    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None },
-    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None },
-    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None },
-    Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None },
-    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)) },
+    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
+    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
+    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
+    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None, flats: 1, still_s: 0 },
+    Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
+    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)), flats: 1, still_s: 0 },
+    Workload { name: "island", fill_px: 0, pours: &[("water", 3, 0.3)], rest_s: 2, body: None, flats: 3, still_s: 6 },
 ];
 
 /// One second's reading: the frame by phase in ms, the particles, substeps a tick and the tick's wall time waited.
@@ -118,12 +124,22 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
 fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static str, Vec<Second>), String> {
     let (mut sim, sc) = new_sim(SceneId::Sandbox, b.pixel_m)?;
     let water = sim.table.id("water").ok_or("no water")?;
-    let mut c = commands_at(&sc, 0);
-    c.push(Command::Fill { material: water, rect: PixelRect { x0: WALL, y0: WALL, x1: WALL + SANDBOX_W, y1: WALL + w.fill_px } });
-    sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let [cw, ch] = b.canvas;
+    let mut look = jp_harness::look::gpu_look(&sim, sc.view);
+    let c = if w.flats > 1 {
+        let d = scenes::sandbox_density(b.pixel_m);
+        let (c, view) = flats::island(w.flats, d, &sim.table, &sc);
+        look = jp_harness::look::gpu_look(&sim, view);
+        flats::look(&mut look, w.flats, d, sc.view);
+        c
+    } else {
+        let mut c = commands_at(&sc, 0);
+        c.push(Command::Fill { material: water, rect: PixelRect { x0: WALL, y0: WALL, x1: WALL + SANDBOX_W, y1: WALL + w.fill_px } });
+        c
+    };
+    sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let mut live = Live::headless(cw, ch, &sim.world, &sim.table, &sim.settings, 400_000)?;
-    live.show(&jp_harness::look::gpu_look(&sim, sc.view));
+    live.show(&look);
     adapter.clone_from(&live.matter.adapter);
     if let Some((name, bw, bh)) = w.body {
         let m = sim.table.id(name).ok_or(format!("no {name} in the table"))?;
@@ -132,7 +148,7 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
     let mut coupling = jp_harness::bodies::Coupling::default();
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
-    let mut plan: Vec<(Option<u16>, f32)> = Vec::new();
+    let mut plan: Vec<(Option<u16>, f32)> = (0..w.still_s).map(|_| (None, 0.5)).collect();
     for (name, secs, x) in w.pours {
         let id = sim.table.id(name).ok_or(format!("no {name} in the table"))?;
         plan.extend((0..*secs).map(|_| (Some(id.0), *x)));
@@ -143,15 +159,18 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
     live.profile_view()?;
     let mut out = Vec::new();
     for (material, x) in plan {
-        let input = Input {
-            x: cw as f32 * x,
-            y: ch as f32 * 0.15,
-            pour: material.is_some(),
-            push: false,
-            width_px: 64,
-            rows: None,
-            material: material.unwrap_or(0),
-            ..Input::default()
+        let input = match material {
+            Some(m) if w.flats > 1 => flats::nozzle((cw, ch), [x, 0.7], 64, m, &look),
+            _ => Input {
+                x: cw as f32 * x,
+                y: ch as f32 * 0.15,
+                pour: material.is_some(),
+                push: false,
+                width_px: 64,
+                rows: None,
+                material: material.unwrap_or(0),
+                ..Input::default()
+            },
         };
         let (mut sub, mut wall) = (0u32, 0.0f64);
         for _ in 0..hz {
@@ -178,9 +197,13 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
         phases.push(("heat".into(), phase_ms(&heat, "heat")));
         // The air (ADR 0052) runs inside the heat pass, timed as its own phase.
         phases.push(("air".into(), phase_ms(&heat, "air")));
+        // Sleep runs once a tick too (ADR 0050 stage B), after the substeps.
+        let sleep = least(PROFILES, || live.matter.profile_sleep())?;
+        phases.push(("sleep".into(), phase_ms(&sleep, "sleep")));
         let hp = heat.iter().take_while(|e| e.0 == "heat" || e.0 == "air").count();
-        let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(hp)).cloned().collect();
-        let dispatches = substeps * live.matter.dispatches_per_substep() as f64 + view[0].2 as f64 + heat.iter().take(hp).map(|h| h.2 as f64).sum::<f64>();
+        let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(hp)).chain(sleep.iter().skip(1)).cloned().collect();
+        let dispatches = substeps * live.matter.dispatches_per_substep() as f64 + view[0].2 as f64 + heat.iter().take(hp).map(|h| h.2 as f64).sum::<f64>()
+            + sleep.first().map_or(0.0, |e| e.2 as f64);
         out.push(Second { phases, np: live.particles(), substeps, wall_ms: wall * 1e3 / f64::from(hz), dispatches, kernels });
     }
     Ok((w.name, out))

@@ -58,6 +58,7 @@ impl Live {
         super::flats::camera(&mut self.ctl, dt_s);
         if n > 0 {
             self.cross.prepare(g, dt_s);
+            m.sleep.prepare(g);
         }
         g.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
         g.queue.write_buffer(&self.tally, 4, bytemuck::bytes_of(&offered));
@@ -83,6 +84,9 @@ impl Live {
                     g.encode(&mut pass, &[m.bodies.close]);
                 }
                 m.heat.encode(g, &mut pass, dt_s);
+                // Before the crossing and the leavers, so it sees the particles of P.np only: one taken or erased
+                // is missing from its region's count next tick, which wakes it.
+                m.sleep.encode(g, &mut pass);
                 self.cross.encode(g, &mut pass);
                 g.encode(&mut pass, &self.leave_ops);
             }

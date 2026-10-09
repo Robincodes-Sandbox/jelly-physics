@@ -80,4 +80,6 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
     tall wave's top into the depth as spray (as splashes already are); or leave it as the flats' honest look. Which?
 16. **The 3D look has no line in the frame budget.** `data/budget.toml` allocates `view` 0.25 ms for the plain viewer;
     the flats' picture in depth takes about 1.6 ms of GPU on top (`flatsbench 3 island`). Give it an allocation (from
-    which line?), or treat the flats as their own budget?
+    which line?), or treat the flats as their own budget? `jp budget island` (2026-10-09) now runs three flats at rest,
+    then a pour in front, and reads `view` 4.5 ms there on a machine at load 95: until this is decided it fails a
+    quiet `jp budget`.

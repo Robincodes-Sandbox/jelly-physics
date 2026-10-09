@@ -51,8 +51,12 @@ pub struct Sample<'a> {
     pub water: u16,
     pub vmax: f32,
     pub substeps: u32,
-    /// Costs measured at this sample, by name: `view_ms`, `view_ms:<kernel>`, `cross_ms`.
+    /// Costs measured at this sample, by name: `view_ms`, `view_ms:<kernel>`, `cross_ms`, `sleep_ms`.
     pub costs: &'a [(String, f64)],
+    /// Per particle, whether it is asleep (ADR 0050 stage B); empty unless a series asks.
+    pub asleep: &'a [bool],
+    /// Grid cells held solid by sleeping regions.
+    pub rest_cells: u32,
 }
 
 /// What a series measures: a material, a flat (the front where a measure needs one and none is given) and a region in
@@ -98,7 +102,15 @@ pub const NAMES: &[(&str, &str)] = &[
     ("non_finite", ""),
     ("view_ms", "ms"),
     ("cross_ms", "ms"),
+    ("asleep_share", ""),
+    ("speed_p50_px_s", "px/s"),
+    ("speed_p90_px_s", "px/s"),
+    ("rest_cells", ""),
+    ("sleep_ms", "ms"),
 ];
+
+/// The measures that need the particles' sleep read back.
+pub const SLEEP: &[&str] = &["asleep_share", "rest_cells"];
 
 pub fn unit(name: &str) -> &'static str {
     if name.starts_with("view_ms:") {
@@ -129,7 +141,12 @@ fn weight(f: u32) -> f64 {
 
 /// The filter's particles: flat, x, y, speed.
 fn chosen<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (u32, f32, f32, f32)> + 'a {
-    s.parts.iter().filter_map(move |(p, m)| {
+    chosen_at(s, fl).map(|(_, c)| c)
+}
+
+/// As `chosen`, with each particle's index.
+fn chosen_at<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (usize, (u32, f32, f32, f32))> + 'a {
+    s.parts.iter().enumerate().filter_map(move |(k, (p, m))| {
         if fl.material.is_some_and(|w| w != *m) {
             return None;
         }
@@ -137,7 +154,7 @@ fn chosen<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (u32, f32, 
         if fl.flat.is_some_and(|w| w != f) || (fl.flat.is_some() && !inside(fl.region, x, y)) {
             return None;
         }
-        Some((f, x, y, p[2].hypot(p[3])))
+        Some((k, (f, x, y, p[2].hypot(p[3]))))
     })
 }
 
@@ -447,10 +464,22 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
             let slope = s.slopes.get(usize::from(m)).copied().unwrap_or(f32::NAN);
             repose(s, fl) - f64::from(slope.atan().to_degrees())
         }
+        "asleep_share" => {
+            let (n, asleep) = chosen_at(s, fl).fold((0usize, 0usize), |(n, a), (k, _)| (n + 1, a + usize::from(s.asleep.get(k).copied().unwrap_or(false))));
+            if n > 0 { asleep as f64 / n as f64 } else { f64::NAN }
+        }
+        "rest_cells" => f64::from(s.rest_cells),
+        // The filter's particles' speeds in grid pixels a second, the units the sleep's thresholds are in.
+        n @ ("speed_p50_px_s" | "speed_p90_px_s") => {
+            let mut v: Vec<f64> = chosen(s, fl).map(|c| f64::from(c.3 / s.pixel_m)).filter(|v| v.is_finite()).collect();
+            v.sort_by(f64::total_cmp);
+            let q = if n == "speed_p50_px_s" { 0.5 } else { 0.9 };
+            v.get(((v.len() as f64 - 1.0) * q).round() as usize).copied().unwrap_or(f64::NAN)
+        }
         "vmax" => f64::from(s.vmax),
         "substeps" => f64::from(s.substeps),
         "non_finite" => s.parts.iter().filter(|(p, _)| p.iter().any(|v| !v.is_finite())).count() as f64,
-        n if n == "cross_ms" || n == "view_ms" || n.starts_with("view_ms:") => s.costs.iter().find(|c| c.0 == n).map_or(f64::NAN, |c| c.1),
+        n if n == "cross_ms" || n == "sleep_ms" || n == "view_ms" || n.starts_with("view_ms:") => s.costs.iter().find(|c| c.0 == n).map_or(f64::NAN, |c| c.1),
         other => return Err(format!("no flats measure {other}")),
     })
 }

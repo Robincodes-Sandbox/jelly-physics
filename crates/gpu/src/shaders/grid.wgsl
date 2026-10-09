@@ -7,6 +7,8 @@
 @group(0) @binding(7) var<storage, read_write> valid: array<u32>;
 @group(0) @binding(8) var<storage, read_write> b1: array<f32>;
 @group(0) @binding(9) var<storage, read_write> b2: array<f32>;
+// Cells held at rest by sleep (sleep.wgsl): solid to the grid, as the terrain's.
+@group(0) @binding(10) var<storage, read_write> rest: array<u32>;
 
 fn kind_at(i: i32, j: i32) -> u32 {
     if (i < 0 || j < 0 || i >= i32(P.nx) || j >= i32(P.ny)) { return AIR; }
@@ -19,7 +21,7 @@ fn classify(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.ncell) { return; }
     var k = AIR;
-    if (solid[c] != 0u) { k = SOLID; } else if (f32(count[c]) * 0.25 >= P.fill) { k = MATTER; }
+    if (solid[c] != 0u || rest[c] != 0u) { k = SOLID; } else if (f32(count[c]) * 0.25 >= P.fill) { k = MATTER; }
     kind[c] = k;
 }
 
