@@ -94,4 +94,15 @@ Where it fits what exists:
   through the depth with striped faces. Grains falling faster than 0.5 m/s are flagged FALLING in view.wgsl and
   skipped by surface.wgsl as drops are. `look_over_rest_px` 137 -> 7. The splash "meniscus teeth" are blobs of front
   water over the column's surface, drawn as is: minor beside this.
-
+- FIXED (next commit): a lava pour's stream was the column's top as well (lava stands, so the look takes it as
+  matter): an arch 145 rows over the lava at rest, and relief's provenance called the 2D stream FrontWater, so the
+  waterline measure saw 11-26k px of water. view.wgsl flags a liquid pixel FALLING by its last particle to splat;
+  surface.wgsl drops it only where its matter stands (a dam break's whole column falls and is still the sea);
+  relief.wgsl's `front_kind` calls standing liquid matter. Tried and dropped: a STILL flag so a heap under a stream
+  stays drawn (no change in any series), and a steepness test on falling (worse on both streams).
+- The lava jet digs the island to the floor in 0.5 s (rest tops 3-10 rows where the soil stood at 40). Physics
+  question, not the look: a 2.25 m fall at 2600 kg/m3 scours loose soil, but this deep this fast wants checking.
+- Open: the crater's lava pool shows vertical bands in its picture at 2 s; `v streaks` reads 0 there.
+- Measures: `look_under_rest_px/cols` judge the ground as drawn (the median, word 8) under the matter at rest;
+  gravel's loose top grains stand up to 9 rows over the median, so a column counts from 10. The bed's material and
+  `bed_columns` now leave out particles in flight, as the look does.

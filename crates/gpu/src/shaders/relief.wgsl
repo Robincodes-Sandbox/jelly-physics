@@ -71,6 +71,11 @@ fn shown(c: u32) -> bool { return c != 0u && (c & 0xffffffu) != (look[0] & 0xfff
 
 const NO_GAP: u32 = 0xffffffffu;
 
+// A front pixel's provenance: `prov_front`, but a liquid that stands is matter to the look (`surface.wgsl`), not water.
+fn front_kind(i: u32) -> u32 {
+    return select(prov_front(flags[i], terrain(i)), P_FRONT, (flags[i] & LIQUID) != 0u && stands(i) > 0.0);
+}
+
 // The front's picture holds matter, drawn and not liquid, at row r of column x.
 fn solid(r: u32, x: u32) -> bool {
     let i = r * ctl.vw + x;
@@ -365,7 +370,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
         if (pv) {
             // Left to the march, seen through, as drawn, or a crack.
             let at = select(r * w + x, fill, fill != NO_GAP);
-            let kind = select(select(select(P_CRACK, P_THROUGH, d == water), prov_front(flags[at], terrain(at)), d == c || fill != NO_GAP), P_NONE, d == 0u);
+            let kind = select(select(select(P_CRACK, P_THROUGH, d == water), front_kind(at), d == c || fill != NO_GAP), P_NONE, d == 0u);
             note(r * w + x, kind, -FORE, 0u, select(x, (i0 / WORDS) % w, d == water));
         }
     }

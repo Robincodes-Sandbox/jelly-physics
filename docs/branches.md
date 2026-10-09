@@ -120,12 +120,15 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   (gravel on the front: 360 px of sky in the pile to 45, beside grains still falling); the picture in depth 2.0 ms to
   1.6 by skipping pixels already drawn. A wide pour's stream is drawn as falling grains, not as the heap it falls
   on: before, its top stood as the pile's and was carried through the depth as a striped arch over the whole pour
-  (75 to 137 rows over the pile, now 7 at most). Guarded by `jp cases flats/` (`front-gravel-look`, `rest-look`,
-  `pour-stream-look`).
+  (75 to 137 rows over the pile, now 7 at most). The same for lava and the other liquids that stand: a lava pour's
+  stream no longer stands as a wall 145 rows over the lava at rest, and the picture in depth no longer reads it as a
+  waterline (11 to 26 thousand pixels of false water to none). Lava's jet digs a crater in the island to the floor in
+  half a second; that is the matter, drawn as it is. Guarded by `jp cases flats/` (`front-gravel-look`, `rest-look`,
+  `pour-stream-look`, `lava-stream-look`).
 - Known wrong (2026-10-09): lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
   viscous solver far too fluid (the look draws it right: lava where it is the bed, soil over it where it soaked); the water it lifts, and water poured on the back flat, stand as tall sheets with hard
   sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
-  over the front's surface line.
+  over the front's surface line. The lava pool in the crater under a stream shows vertical bands in its picture.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in

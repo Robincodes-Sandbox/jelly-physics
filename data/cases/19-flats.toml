@@ -599,7 +599,7 @@ basis = "nothing moves faster than free fall from the nozzle: 0.7 of the frame, 
 id = "flats/lava-look-columns"
 category = "flats"
 title = "lava poured on the island's middle flat is drawn as the bed where it is the bed"
-about = "The island, crossing off; 3 s of lava on flat 1 at the island's right shoulder. The look's columns with lava's bed slope (word 9 = 0.22) against the columns whose bed, the first run of particles under the sea, is lava. Scratchpad 3aebe20 counted every column holding lava (columns), which takes in lava that has soaked under the soil, where the soil is the bed and the look rightly draws soil: by 5 s 221 columns hold lava, 110 have it as the bed. The rest of the disagreement is the film's edges, a single sunk lava particle on soil, which the picture draws and the particle run does not count."
+about = "The island, crossing off; 3 s of lava on flat 1 at the island's right shoulder. The look's columns with lava's bed slope (word 9 = 0.22) against the columns whose bed, the first run of particles under the sea not in flight (falling slower than 0.5 m/s, as the look takes them), is lava. Scratchpad 3aebe20 counted every column holding lava (columns), which takes in lava that has soaked under the soil, where the soil is the bed and the look rightly draws soil: by 5 s 221 columns hold lava, 110 have it as the bed. The rest of the disagreement is the film's edges, a single sunk lava particle on soil, which the picture draws and the particle run does not count."
 flats = 3
 setup = "island"
 cross = false
@@ -639,9 +639,9 @@ flat = 1
 series = "look_bed"
 reduce = "min"
 from = 0.5
-range = [0.8, 1.0]
+range = [0.75, 1.0]
 kind = "look"
-basis = "the columns the look takes for lava's bed and the columns whose bed is lava: those in both over those in either, at least 0.8 (0.85 to 0.98 measured; the film's single-particle edges make the rest)"
+basis = "the columns the look takes for lava's bed and the columns whose bed, at rest, is lava: those in both over those in either, at least 0.75 (0.78 at 1 s, while the flow's front still runs down the flank faster than 0.5 m/s, then 0.87 to 0.97; the film's single-particle edges make the rest)"
 
 [[case]]
 id = "flats/front-sea-after-gravel"
@@ -819,7 +819,7 @@ basis = "a sea at rest meets its shores at the ground"
 id = "flats/pour-stream-look"
 category = "flats"
 title = "a pour's stream is drawn as falling grains, not as the heap it falls on"
-about = "The island, crossing off; 3 s of gravel on the front at the island's right shoulder, 1 s at rest. The look's height (word 0) in each column whose top is matter, against the top of the particles not in flight (falling slower than 0.5 m/s). Before the grains in flight were flagged (view.wgsl FALLING) the stream was the column's surface: its top, 75 to 137 rows over the pile, stood as a heap and the cones carried it through the depth as a striped arch over the whole pour."
+about = "The island, crossing off; 3 s of gravel on the front at the island's right shoulder, 1 s at rest. The look's height (word 0) in each column whose top is matter, against the top of the particles not in flight (falling slower than 0.5 m/s); and the ground as drawn (the bed's median, word 8) not under it. Before the grains in flight were flagged (view.wgsl FALLING) the stream was the column's surface: its top, 75 to 137 rows over the pile, stood as a heap and the cones carried it through the depth as a striped arch over the whole pour."
 flats = 3
 setup = "island"
 cross = false
@@ -838,6 +838,14 @@ flat = 0
 name = "over_cols"
 measure = "look_over_rest_cols"
 flat = 0
+[[case.series]]
+name = "under_px"
+measure = "look_under_rest_px"
+flat = 0
+[[case.series]]
+name = "under_cols"
+measure = "look_under_rest_cols"
+flat = 0
 [[case.expect]]
 series = "over_px"
 reduce = "max"
@@ -850,3 +858,77 @@ reduce = "max"
 range = [0, 4]
 kind = "look"
 basis = "at most 4 columns over by more than 3 rows (1 measured; 43 with the stream as the surface)"
+[[case.expect]]
+series = "under_px"
+reduce = "max"
+range = [0, 20]
+kind = "look"
+basis = "the ground as drawn (the bed's median) at most 20 rows under the matter at rest (16 measured, gravel's loose top grains, drawn as grains over it)"
+[[case.expect]]
+series = "under_cols"
+reduce = "max"
+range = [0, 3]
+kind = "look"
+basis = "at most 3 columns under by more than 10 rows (1 measured): the heap under the stream stays drawn"
+
+[[case]]
+id = "flats/lava-stream-look"
+category = "flats"
+title = "a lava pour's stream is drawn as falling lava, not as a wall to the bed"
+about = "The island, crossing off; 3 s of lava on the front at x 0.7, 2 s at rest. Lava stands, so the look takes it as matter (surface.wgsl `stands`); its stream, falling faster than 0.5 m/s (view.wgsl FALLING on the last particle to splat a liquid pixel), is left out of the surface, as a grain stream is. Before, the stream was the column's top: the cones carried it through the depth as an arch 145 rows over the lava at rest, and the relief read the 2D stream as a waterline (11 to 26 thousand pixels of under water). The jet digs a crater in the island to the floor in half a second; its walls are matter and stay as slabs."
+flats = 3
+setup = "island"
+cross = false
+seconds = 5
+sample_hz = 2
+[[case.do]]
+pour = "lava"
+flat = 0
+x = 0.7
+for_s = 3.0
+[[case.series]]
+name = "over_px"
+measure = "look_over_rest_px"
+flat = 0
+[[case.series]]
+name = "over_cols"
+measure = "look_over_rest_cols"
+flat = 0
+[[case.series]]
+name = "under_px"
+measure = "look_under_rest_px"
+flat = 0
+[[case.series]]
+name = "under_cols"
+measure = "look_under_rest_cols"
+flat = 0
+[[case.series]]
+name = "under_water"
+measure = "look:under water/px"
+[[case.series]]
+name = "v_streaks"
+measure = "look:v streaks/px"
+[[case.expect]]
+series = "over_cols"
+reduce = "max"
+range = [0, 4]
+kind = "look"
+basis = "at most 4 columns' tops over the lava at rest by more than 3 rows (3 measured, once: lava sinking through the sea slower than 0.5 m/s stands as matter, 54 rows over; 145 rows over everywhere under the stream as its top)"
+[[case.expect]]
+series = "under_cols"
+reduce = "max"
+range = [0, 3]
+kind = "look"
+basis = "at most 3 columns of ground as drawn under the matter at rest by more than 10 rows (2 measured: the crater's steep wall, smoothed by the median, and splash at its foot drawn as drops)"
+[[case.expect]]
+series = "under_water"
+reduce = "max"
+range = [0, 100]
+kind = "look"
+basis = "no waterline read off the stream (18 measured, at the sea's edge after the pour; 11 to 26 thousand with the stream as a waterline)"
+[[case.expect]]
+series = "v_streaks"
+reduce = "max"
+range = [0, 400]
+kind = "look"
+basis = "no vertical streaks down slab faces (180 measured at the crater's first second; 2 to 3 thousand with the stream as a surface)"

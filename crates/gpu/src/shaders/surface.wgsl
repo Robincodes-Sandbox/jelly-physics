@@ -45,7 +45,8 @@ const GRAIN_AT: u32 = 8u;
 const GRAIN_TOP: u32 = 25u;
 // `view.wgsl`'s flags bits 14 to 18: a liquid pixel's material.
 const LMAT_AT: u32 = 14u;
-// `view.wgsl`'s flag on a grain in flight: the pour's stream is not the heap it falls on.
+// `view.wgsl`'s flag on matter in flight: a pour's stream of matter that stands is not the heap it falls on. A liquid
+// that levels keeps its pixels, falling or not: a dam break's whole column falls and is still the sea.
 const FALLING: u32 = 0x80000u;
 // The tallest flat a column is searched through, and the widest a flat's row is: the loops' ceiling.
 const MAX_ROWS: u32 = 4096u;
@@ -105,7 +106,7 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
         let st = stands(c);
         // A liquid that stands is matter, as a grain is.
         let wet = (flags[c] & LIQUID) != 0u && st == 0.0;
-        let drop = (flags[c] & (SPRAY | FALLING)) != 0u;
+        let drop = (flags[c] & SPRAY) != 0u || ((flags[c] & FALLING) != 0u && st > 0.0);
         if (run >= RUN) {
             // Under a liquid surface, down to its bed: the box's ground, or two pixels of matter that is not liquid within
             // PORE rows, so a heap with water in its pores is the bed and a grain sinking through the water is not.
