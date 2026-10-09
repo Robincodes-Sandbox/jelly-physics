@@ -1,5 +1,5 @@
 {
-  "commit": "33a1724 + the inspect tools",
+  "commit": "33a1724 + the inspect tools; round 2 in progress at 54e5e76",
   "date": "2026-10-09",
   "bugs": [
     {
@@ -171,7 +171,7 @@
       "severity": "medium",
       "area": "liquid on grains",
       "what": "With nothing done, the submerged parts of the slopes thin out and a shelf builds at the waterline. The water circulates steadily: down along the submerged slopes, up near the far walls. After a pour the toe of the slope is scoured and the soil heaps up just under the surface.",
-      "measured": "idle-30: soil under water 20.7 percent of the front flat's soil at 0 s, 15.0 at 30 s; 48 to 33 percent on the back flat. water-sea-nocross: the toe (columns 55 to 85) scoured, soil at columns 145 to 175 up 4 to 6 px, soil centre 27.42 to 29.35 px.",
+      "measured": "idle-30: soil under water 20.7 percent of the front flat's soil at 0 s, 15.0 at 30 s; 48 to 33 percent on the back flat. water-sea-nocross: the toe (columns 55 to 85) scoured, soil at columns 145 to 175 up 4 to 6 px, soil centre 27.42 to 29.35 px. One flat alone (k1-idle-30): front soil under the waterline 73.7 to 72.2 percent in 30 s, against 73.7 to 72.7 on three: the same drift, so not the crossing.",
       "where": "every flat, every shore",
       "suspect": "The sea's residual motion (bug 11) moves soil particles at the surface of the bed one way; the grains are buoyed (bug 1) so they drift up rather than settling back.",
       "test": "The idle island 30 s: no soil column's top moves more than 2 px.",
@@ -269,7 +269,7 @@
       "severity": "medium",
       "area": "liquid, sleep",
       "what": "Left alone for 30 s, the front sea is 6 percent asleep. Particles keep jittering about a pixel a second, a few spike to 0.4 to 1.1 m/s, the surface is rough by 3 px, and a slow circulation runs. Sleep on makes the water faster, not slower.",
-      "measured": "idle-30, front water: 6 percent asleep at 30 s, mean 0.030 m/s, p99 0.069 m/s, fastest 0.55 m/s at 2 s. Tracked motion: 1.5 cm/s. idle at 10 s, mean 0.026 m/s with sleep on, idle-awake 0.014 with sleep off.",
+      "measured": "idle-30, front water: 6 percent asleep at 30 s, mean 0.030 m/s, p99 0.069 m/s, fastest 0.55 m/s at 2 s. Tracked motion: 1.5 cm/s. idle at 10 s, mean 0.026 m/s with sleep on, idle-awake 0.014 with sleep off. One flat alone (k1-idle-30): kinetic energy 0.33 at 2 s, 15 to 22 from 15 s on, the same rise as on three flats.",
       "where": "every sea",
       "suspect": "The GPU liquid's solver residual stays in v; the sleep test reads that, not the motion. Sleeping regions beside awake water make the boundary worse: frozen neighbours give the awake water a hard edge to bounce from.",
       "test": "The idle island 10 s: water p99 under 1 cm/s, 80 percent asleep.",
@@ -395,7 +395,7 @@
       "severity": "low",
       "area": "crossing",
       "what": "With nothing done, the front sea loses water to the back flats until its level is 2 px lower, then holds. Within the ADR's 3.5 cm, but visible as the shoreline creeping in the first seconds.",
-      "measured": "idle-30: front water 6660 to 6424 particles, top 40 to 38 px. Mass over all flats exact.",
+      "measured": "idle-30: front water 6660 to 6424 particles, top 40 to 38 px. Mass over all flats exact. Cause (round 2): the sea packs denser at rest on every flat (bug 24); a back pixel is 3 cm, so the back seas sink twice as far in metres and the crossing drains the front toward them.",
       "where": "front flat",
       "suspect": "The island's seas start level per flat in their own pixels, which is not level once the back flats' scale is counted.",
       "test": "The island built level across flats: front water count within 0.5 percent over 10 s.",
@@ -445,6 +445,134 @@
         { "kind": "frames", "caption": "water-sea, the 3D look", "scenario": "water-sea", "img": "look", "seconds": [5, 8] },
         { "kind": "frames", "caption": "lava-sea, the 3D look", "scenario": "lava-sea", "img": "look", "seconds": [1] },
         { "kind": "frames", "caption": "lava-slope, cards", "scenario": "lava-slope", "img": "cards", "seconds": [5] }
+      ]
+    },
+    {
+      "id": "spray-lost-under-floor",
+      "n": 19,
+      "name": "Lost spray",
+      "layer": "hinterland",
+      "round": 2,
+      "thumb": {"src": "x-hose-side/flat0-1.png", "crop": [0, 0, 408, 256]},
+      "title": "Hose spray flies out of its flat, hangs at half gravity and is deleted against the next flat's floor",
+      "short": "spray deleted under next floor",
+      "severity": "high",
+      "area": "flats, conservation",
+      "what": "The box has no lid. A full-pressure hose throws water up through the air between flats; above row 242 the back flats' half gravity takes over, the spray pins against the underside of the next flat's floor, and any particle that ends a tick inside that floor is removed. In the viewer the air between flats is not drawn, so the water vanishes.",
+      "measured": "x-hose-side: all flats together 210,641 front units at 3 s when the hose stops, 209,982 from 5 s: 659 lost. 180 front particles above the box at 1 s, the highest at row 256, the next flat's floor.",
+      "where": "the front and middle flats, any jet or splash that clears the box top by 28 rows (42 cm)",
+      "suspect": "pour.wgsl out(): in_ground() deletes; flats.rs gravity switches at mid-gap (live/flats.rs gravity()). Each flat needs a lid, or the gap needs to be a wall to its own matter.",
+      "test": "A case: the sideways hose, 3 s, on three flats; mass over all flats exact from the hose's end, and no particle of flat f above its box top + the gap.",
+      "evidence": [
+        {"kind": "frames", "caption": "x-hose-side, front flat: the spray at the band's top", "scenario": "x-hose-side", "img": "flat0", "seconds": [1, 2, 3], "crop": [0, 0, 408, 256], "panels": [0]},
+        {"kind": "chart", "caption": "liquid on each flat, front units (a back particle is four)", "lines": [{"scenario": "x-hose-side", "file": "depth", "flat": 0, "col": "liquid", "label": "flat 0"}, {"scenario": "x-hose-side", "file": "depth", "flat": 1, "col": "liquid", "label": "flat 1"}, {"scenario": "x-hose-side", "file": "depth", "flat": 2, "col": "liquid", "label": "flat 2"}]}
+      ]
+    },
+    {
+      "id": "back-hose-unscaled",
+      "n": 20,
+      "name": "Giant back hose",
+      "layer": "hinterland",
+      "round": 2,
+      "thumb": {"src": "x-hose-side-back/cards-3.png"},
+      "title": "A hose on a back flat pours four times the matter at twice the speed, overfills its box, and the overflow is deleted",
+      "short": "back hose 4x matter, 2x speed",
+      "severity": "high",
+      "area": "flats, input, conservation",
+      "what": "The hose spawns the same particles a second in the back flat's own pixels as in the front's. A back pixel is twice as wide, so the jet carries four times the matter and runs twice as fast in metres. In 3 s the back flat fills to its top and spills over every flat; what pushes past the top of the world is deleted.",
+      "measured": "x-hose-side-back: particles 58,424 to 174,217 in 3 s (front hose: to 71,339); the back box holds 88k pixels. Fastest 34.9 to 38.3 m/s on the back flat against the hose's ceiling of 28.8 m/s (front: 29.98). Then 46k particles removed by 7.5 s. Levels end +128 to +138 cm on every flat.",
+      "where": "any pour, hose or nozzle on a flat behind the front",
+      "suspect": "live/pour.rs jet() and hose_vmax(): speed and width in the grid's pixels with no WORLD factor. The CFL ceiling is right for the grid but the flow is not scaled to the flat.",
+      "test": "A case: the same hose on the front and the back flat for 1 s; matter delivered in front units and exit speed in metres equal within 5 percent.",
+      "evidence": [
+        {"kind": "frames", "caption": "x-hose-side-back, cards", "scenario": "x-hose-side-back", "img": "cards", "seconds": [1, 2, 3, 6]},
+        {"kind": "chart", "caption": "particles in the world: back hose against front hose", "lines": [{"scenario": "x-hose-side-back", "file": "run", "col": "particles", "label": "back hose"}, {"scenario": "x-hose-side", "file": "run", "col": "particles", "label": "front hose"}]},
+        {"kind": "chart", "caption": "fastest particle, m/s (ceiling 28.8)", "lines": [{"scenario": "x-hose-side-back", "file": "run", "col": "vmax", "label": "back hose"}, {"scenario": "x-hose-side", "file": "run", "col": "vmax", "label": "front hose"}]}
+      ]
+    },
+    {
+      "id": "depth-wave-slow",
+      "n": 21,
+      "name": "Slow depth",
+      "layer": "hinterland",
+      "round": 2,
+      "thumb": {"src": "h5-water-sea/depth-kymo.png"},
+      "title": "A rise takes seconds to reach the next flat, where a long wave would take a third of one",
+      "short": "rise crosses flats slowly",
+      "severity": "medium",
+      "area": "crossing",
+      "what": "Water poured into one flat raises the next one only after one to three seconds, and the far flats after four or five. A long wave over a 1.18 m flat spacing in this sea would take 0.32 s a flat. The crossing gives each pair one tick in k - 1, so more flats make every crossing slower.",
+      "measured": "first quarter second a flat stands 5 mm up: h3-water-sea 0.25 / 2.75 / 3.0 s; h4-water-sea 0.25 / 2.5 / 3.25 / 4.0; h5-water-sea 0.25 / 2.0 / 2.5 / 4.0 / 4.75. Poured in the middle (h5-water-middle): 1.25 s to both neighbours.",
+      "where": "every flat count, slower with more",
+      "suspect": "one pair a tick in turn (cross.rs) plus the discharge limit per unit; the pair's turn could carry k - 1 ticks of flow, or all pairs run each tick with a red-black split.",
+      "test": "A case: water into the front sea on three flats; the middle flat 5 mm up within 3 x dz / sqrt(g h) of the front.",
+      "evidence": [
+        {"kind": "img", "caption": "h5-water-sea: sea level along x down time, a band per flat, the back on top", "src": "h5-water-sea/depth-kymo.png"},
+        {"kind": "chart", "caption": "h5-water-sea: sea level over its start per flat, cm", "lines": [{"scenario": "h5-water-sea", "file": "depth", "flat": 0, "col": "surface_m", "scale": 100, "label": "flat 0"}, {"scenario": "h5-water-sea", "file": "depth", "flat": 1, "col": "surface_m", "scale": 100, "label": "flat 1"}, {"scenario": "h5-water-sea", "file": "depth", "flat": 2, "col": "surface_m", "scale": 100, "label": "flat 2"}, {"scenario": "h5-water-sea", "file": "depth", "flat": 3, "col": "surface_m", "scale": 100, "label": "flat 3"}, {"scenario": "h5-water-sea", "file": "depth", "flat": 4, "col": "surface_m", "scale": 100, "label": "flat 4"}]},
+        {"kind": "chart", "caption": "h3-water-sea: sea level over its start per flat, cm", "lines": [{"scenario": "h3-water-sea", "file": "depth", "flat": 0, "col": "surface_m", "scale": 100, "label": "flat 0"}, {"scenario": "h3-water-sea", "file": "depth", "flat": 1, "col": "surface_m", "scale": 100, "label": "flat 1"}, {"scenario": "h3-water-sea", "file": "depth", "flat": 2, "col": "surface_m", "scale": 100, "label": "flat 2"}]}
+      ]
+    },
+    {
+      "id": "levels-stay-uneven",
+      "n": 22,
+      "name": "Uneven levels",
+      "layer": "hinterland",
+      "round": 2,
+      "thumb": {"src": "h3-sink-middle/plan.png", "crop": [1192, 408, 596, 136]},
+      "title": "Flats joined by open sea end at different levels, 5 to 15 cm apart, and stay there",
+      "short": "levels never even out",
+      "severity": "medium",
+      "area": "crossing",
+      "what": "After a pour or a drain the flats should end level with each other, to within a back pixel (3 cm). They settle apart instead, often with the middle flat lowest, and the crossing stops trading.",
+      "measured": "at the end (cm over the start): h3-sink-middle -57 / -69 / -63; h5-sink-middle -27 / -40 / -35 / -32 / -43; x-hose-side +31 / +25 / +30; h3-dam-back +31 / +25 / +30; h3-water-flat1 +23 / +22 / +18. Left alone, the middle flat sinks 9 cm in 30 s against 7 for the others (idle-30).",
+      "where": "any change of level; the middle flat most",
+      "suspect": "the crossing's dead band (3 cm) compared in each flat's own pixels, or the level measured from a surface the compaction (bug 24) has moved differently per flat; see bug 16.",
+      "test": "A case: the middle flat's sea taken out on three flats; all levels within 3 cm at 15 s.",
+      "evidence": [
+        {"kind": "img", "caption": "h3-sink-middle from above, each second: rows are flats, the front at the bottom", "src": "h3-sink-middle/plan.png"},
+        {"kind": "chart", "caption": "h3-sink-middle: sea level over its start per flat, cm", "lines": [{"scenario": "h3-sink-middle", "file": "depth", "flat": 0, "col": "surface_m", "scale": 100, "label": "flat 0"}, {"scenario": "h3-sink-middle", "file": "depth", "flat": 1, "col": "surface_m", "scale": 100, "label": "flat 1"}, {"scenario": "h3-sink-middle", "file": "depth", "flat": 2, "col": "surface_m", "scale": 100, "label": "flat 2"}]},
+        {"kind": "chart", "caption": "h3-dam-back: sea level over its start per flat, cm", "lines": [{"scenario": "h3-dam-back", "file": "depth", "flat": 0, "col": "surface_m", "scale": 100, "label": "flat 0"}, {"scenario": "h3-dam-back", "file": "depth", "flat": 1, "col": "surface_m", "scale": 100, "label": "flat 1"}, {"scenario": "h3-dam-back", "file": "depth", "flat": 2, "col": "surface_m", "scale": 100, "label": "flat 2"}]}
+      ]
+    },
+    {
+      "id": "depth-cliffs",
+      "n": 23,
+      "name": "Depth cliffs",
+      "layer": "hinterland",
+      "round": 2,
+      "thumb": {"src": "h3-opposed/plan.png", "crop": [1192, 408, 596, 136]},
+      "title": "The island's slope across the flats grows steeper than repose and is never traded back",
+      "short": "beds steepen across flats",
+      "severity": "medium",
+      "area": "crossing, granular",
+      "what": "Between neighbouring flats the bed may stand at most dz tan(phi) apart, 0.68 m for soil. Pours erode each flat's slope at its own rate and the steps across the depth double; the crossing trades no grains to undo them.",
+      "measured": "steepest step between neighbouring flats, start to end: h3-opposed 0.45 to 1.20 m; h5-water-middle 0.75 to 1.26 m; h3-water-sea 0.45 to 0.90 m; left alone, h4-idle-30 0.60 to 1.08 m. Grain trades: 0 in every water scenario.",
+      "where": "the island wherever water runs on it; worse with summit erosion (bug 6)",
+      "suspect": "grain trades only start from a bed whose own face passes repose; a step built by erosion in one flat never registers.",
+      "test": "A case: soil 1.2 m high on the front, none behind; the step falls to 0.68 m within 10 s.",
+      "evidence": [
+        {"kind": "img", "caption": "h3-opposed from above: brown is dry bed", "src": "h3-opposed/plan.png"},
+        {"kind": "chart", "caption": "steepest bed step to the next flat past dz tan(30), cm", "lines": [{"scenario": "h3-opposed", "file": "depth", "flat": 0, "col": "bed_excess_m", "scale": 100, "label": "h3-opposed"}, {"scenario": "h3-water-sea", "file": "depth", "flat": 0, "col": "bed_excess_m", "scale": 100, "label": "h3-water-sea"}, {"scenario": "h4-idle-30", "file": "depth", "flat": 0, "col": "bed_excess_m", "scale": 100, "label": "h4-idle-30"}]}
+      ]
+    },
+    {
+      "id": "sea-sinks-at-rest",
+      "n": 24,
+      "name": "Sinking sea",
+      "layer": "front",
+      "round": 2,
+      "title": "The sea's surface sinks with nothing done: 3.6 cm in 30 s on one flat",
+      "short": "sea level sinks at rest",
+      "severity": "high",
+      "area": "liquid, GPU",
+      "what": "Left alone, the sea's level falls steadily while every particle is kept. The water is packing denser: the voids and doubled pixels of bug 10 grow and the column shortens. On the flats behind, a back pixel is 3 cm, so the same packing sinks them twice as far in metres (bug 16).",
+      "measured": "k1-idle-30 (one flat): front sea 39.0 to 36.6 px mean, 3.6 cm, particle count constant. idle-30: 6.4 cm front, 8.9 and 6.3 cm behind.",
+      "where": "every sea, every flat count",
+      "suspect": "the pressure solve allows a density above rest that it never corrects: a drift term on particle density, or a target density per cell, would hold the volume.",
+      "test": "A case: a 40 px pool left 30 s; the surface within 1 px of its start.",
+      "evidence": [
+        {"kind": "chart", "caption": "k1-idle-30: sea level over its start, cm", "lines": [{"scenario": "k1-idle-30", "file": "depth", "flat": 0, "col": "surface_m", "scale": 100, "label": "flat 0"}]},
+        {"kind": "chart", "caption": "idle-30: sea level over its start per flat, cm", "lines": [{"scenario": "idle-30", "file": "depth", "flat": 0, "col": "surface_m", "scale": 100, "label": "flat 0"}, {"scenario": "idle-30", "file": "depth", "flat": 1, "col": "surface_m", "scale": 100, "label": "flat 1"}, {"scenario": "idle-30", "file": "depth", "flat": 2, "col": "surface_m", "scale": 100, "label": "flat 2"}]}
       ]
     }
   ]

@@ -245,7 +245,8 @@ def main(names):
     scen = {s['name']: s for s in json.load(open(ROOT / 'scenarios.json'))}
     names = names or [n for n, s in scen.items() if s.get('flats', 3) > 1 and (ROOT / n / 'tops.csv').exists()]
     for n in names:
-        k = scen.get(n, {}).get('flats', 3)
+        # A scenario still running is not in scenarios.json yet: its flats are those its tops name.
+        k = scen[n]['flats'] if n in scen else 1 + max(int(r['flat']) for r in csv.DictReader(open(ROOT / n / 'tops.csv')))
         try:
             j = run(n, k)
         except Exception as e:  # one broken scenario does not stop the rest

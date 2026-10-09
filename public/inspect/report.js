@@ -176,6 +176,7 @@ const GROUPS = [
   ['severity', (b) => [b.severity]],
   ['area', areas],
   ['status', (b) => [status(b)]],
+  ['round', (b) => [`round ${b.round || 1}`]],
 ];
 const chosen = Object.fromEntries(GROUPS.map(([g]) => [g, new Set(JSON.parse(localStorage.getItem('inspect-f-' + g) || '[]'))]));
 const shown = () => list.bugs.filter((b) => GROUPS.every(([g, f]) => !chosen[g].size || f(b).some((v) => chosen[g].has(v))));
@@ -325,6 +326,7 @@ async function browse() {
     for (const c of j.checks) t.append(el('tr', {}, el('td', { class: c.ok ? 'ok' : 'wrong' }, c.ok ? 'ok' : 'WRONG'), el('td', {}, c.what), el('td', {}, c.measured)));
     out.push(el('figure', {}, el('figcaption', {}, `arrival (5 mm up) ${fl.map((f) => `f${f} ${j.arrival[f] ?? '-'} s`).join(', ')}; long-wave time per flat ${j.wave_s} s`), t));
     out.push(el('figure', {}, el('figcaption', {}, 'sea level against x (physical) and time, down; a band per flat, the back on top; red up, blue down, 5 cm full'), await frame(`${n}/depth-kymo.png`, null, 1)));
+    out.push(el('figure', {}, el('figcaption', {}, 'from above, each second (tools/inspect-plan.py): a row a flat, the front at the bottom, x physical; colour the level, 5 cm full, brown dry bed; white the surface flow along x, 0.5 m/s a half cell; yellow the crossing\'s discharge to the next flat, up toward the back'), await frame(`${n}/plan.png`, null, 1)));
     out.push(el('figure', {}, el('figcaption', {}, 'the crossing\'s discharge q per unit and tick, a band per pair; red a to b, blue b to a, yellow a grain trade'), await frame(`${n}/depth-q.png`, null, 1)));
     const by = (col, caption, scale) => chart({ caption, lines: fl.map((f) => ({ scenario: n, file: 'depth', flat: f, col, scale, label: `flat ${f}` })) });
     out.push(await by('surface_m', 'sea level over its start per flat, cm', 100));
