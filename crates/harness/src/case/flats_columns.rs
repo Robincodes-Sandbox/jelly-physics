@@ -1,7 +1,7 @@
 //! The flats cases' column by column comparisons of the particles with the look's words: the dump (`jp cases --dump`
 //! on a flats case), the bed's material, and the look's height over matter at rest.
 
-use super::{columns_of, local, tops, word_f, words, Filter, Sample, MISS_PX, RUN_PX};
+use super::{columns_of, local, tops, weight, word_f, words, Filter, Sample, MISS_PX, RUN_PX};
 use crate::scenes::WALL;
 
 /// Every column of every flat at one sample, as CSV: the particles' top (rows above the inner floor) and whether it
@@ -110,4 +110,41 @@ fn rest_tops(s: &Sample, fl: &Filter) -> Vec<Option<(f32, u16)>> {
             v.windows(3).find(|r| r[0].0 - r[2].0 <= RUN_PX).map(|r| (r[0].0.floor() + 1.0, r[0].1))
         })
         .collect()
+}
+
+/// The air under the flat's surface in the region (ADR 0050 stage C, "the hollow"): per column, the cells from its
+/// inner floor up to its surface (`tops`) with no particle of the flat in them, in gaps of at least RUN_PX cells, in front
+/// pixels (a cell behind stands for `WORLD`^2 of them). A gap shorter than the surface's run is a moving liquid's
+/// porosity: a block let go opens 460 single cells in 0.1 s with no air under it. A wave as wide as the box leaves a hollow under itself that open water fills from the sides;
+/// crossing in depth is how the flats fill it. With it, the cells from the floors to the surfaces: the air
+/// as a share of what stands under the surface, fair between a front that keeps its water and one that drains.
+pub(super) fn hollow(s: &Sample, fl: &Filter) -> (f64, f64) {
+    let flat = fl.flat.unwrap_or(0);
+    let fl = Filter { flat: Some(flat), ..*fl };
+    let cols = columns_of(s, &fl);
+    let rows = s.stride.max(1) as usize;
+    let mut full = vec![false; cols.len() * rows];
+    for (p, _) in s.parts {
+        let Some((f, x, y)) = local(s, p) else { continue };
+        let (c, r) = (x.floor() as i32, y.floor() as i32);
+        if f == flat && cols.contains(&c) && (0..rows as i32).contains(&r) {
+            full[(c - cols.start) as usize * rows + r as usize] = true;
+        }
+    }
+    let (mut air, mut under) = (0usize, 0usize);
+    for (i, t) in tops(s, &fl).into_iter().enumerate() {
+        let Some((top, _)) = t else { continue };
+        let n = (top.max(0.0) as usize).min(rows);
+        under += n;
+        let mut gap = 0usize;
+        for f in full[i * rows..i * rows + n].iter().chain([&true]) {
+            if *f {
+                air += if gap >= RUN_PX as usize { gap } else { 0 };
+                gap = 0;
+            } else {
+                gap += 1;
+            }
+        }
+    }
+    (air as f64 * weight(flat), under as f64 * weight(flat))
 }

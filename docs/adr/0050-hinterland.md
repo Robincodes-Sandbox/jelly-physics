@@ -359,8 +359,17 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
     viscous liquids kept out. Flat 1 draws fewer lava columns than the 1 % that leaves explains. Counting thin
     liquid alone for the water flows' depth did not change that (4/61/6), so the cause is open.
   - `flatscross`: volume off by 0.
-- **Next.** The hollow measured (air under the front's surface after a dam break, crossing on and off). In the
-  viewer, `c` toggles crossing and `?cross=0` starts with it off.
+- **The hollow measured** (2026-10-09, `flats/hollow-off`, `flats/hollow-on`): a block of water 100 px by 110 at the
+  front's left wall over a sea 8 px deep in every flat, let go. `hollow_share` is the air under the front's surface
+  in gaps of three rows or more (shorter gaps are a moving liquid's porosity: the block opens 460 single cells in
+  0.1 s) over all the cells under it. During the surge (1.5 to 3.3 s) crossing changes nothing, 0.10 on against
+  0.11 off, peaks 0.19 and 0.18: a head difference crosses the 1.2 m spacing in dz / sqrt(g h), about 0.6 s at the
+  surge's 0.45 m, longer than the plunge's hollow lives (0.3 to 0.5 s), and a wave 1.2 m wide traps air in nature
+  too. Taking a column's head less the air under it (the bed pressure, not the top) was tried and measured no
+  better (peak 0.15, the surge's mean the same), so not kept. After the surge (3.5 to 6 s) the air is half with
+  crossing on, 0.025 against 0.047, the front at rest sooner as its water spreads in depth; judged under 0.035.
+  So "the hollow under a wave filled" holds for a wave narrower in depth than its height, not at this spacing.
+  In the viewer, `c` toggles crossing and `?cross=0` starts with it off.
 
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 

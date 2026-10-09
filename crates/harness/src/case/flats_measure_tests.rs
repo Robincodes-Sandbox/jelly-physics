@@ -108,3 +108,23 @@ fn depth_excess_is_a_pile_over_its_neighbours_less_spacing_times_repose() {
     let e = take("depth_excess_m", &s, &Filter { material: Some(2), flat: None, region: None }).unwrap();
     assert!((e - (40.0 * 2.0 * f64::from(S) - 0.5)).abs() < 1e-5, "{e}");
 }
+
+#[test]
+fn hollow_counts_gaps_of_a_run_and_more() {
+    // Column 0: 20 rows of water with a 2-row gap (porosity) and a 5-row gap (a hollow); column 1: full, 20 rows.
+    let mut parts = Vec::new();
+    for y in 0..20 {
+        if !(4..6).contains(&y) && !(10..15).contains(&y) {
+            parts.push(part(0, 0.5, y as f32 + 0.5, 1));
+        }
+        parts.push(part(0, 1.5, y as f32 + 0.5, 1));
+    }
+    let s = sample(&parts, &[], &[]);
+    let f = Filter { flat: Some(0), region: Some([0, 0, 2, 256]), ..Filter::default() };
+    assert_eq!(take("hollow_px", &s, &f).unwrap(), 5.0);
+    assert!((take("hollow_share", &s, &f).unwrap() - 5.0 / 40.0).abs() < 1e-9);
+    // Behind the front a cell stands for WORLD^2 front pixels.
+    let back: Vec<_> = parts.iter().map(|(p, m)| ([p[0], p[1] + 256.0 * S, p[2], p[3]], *m)).collect();
+    let s = sample(&back, &[], &[]);
+    assert_eq!(take("hollow_px", &s, &Filter { flat: Some(1), ..f }).unwrap(), 5.0 * f64::from(WORLD * WORLD));
+}

@@ -941,3 +941,99 @@ reduce = "max"
 range = [0, 400]
 kind = "look"
 basis = "no vertical streaks down slab faces (180 measured at the crater's first second; 2 to 3 thousand with the stream as a surface)"
+
+[[case]]
+id = "flats/hollow-off"
+category = "flats"
+title = "a dam break in the front with crossing off: the hollow a wave as wide as the box leaves under itself"
+about = "ADR 0050 stage C, the hollow measured: a block of water 100 px wide and 110 tall at the front's left wall over a sea 8 px deep in every flat, level across them in metres, let go at 0. Crossing off, the front is a box between two sheets of glass: the surge plunges and leaves air under its surface that nothing fills from the sides. The reference for flats/hollow-on."
+flats = 3
+setup = "floor"
+world = [400, 0]
+sea_px = 8
+cross = false
+seconds = 6
+sample_hz = 10
+[[case.do]]
+fill = "water"
+flat = 0
+rect = [0, 8, 100, 118]
+[[case.series]]
+name = "hollow0"
+measure = "hollow_px"
+flat = 0
+[[case.series]]
+name = "air0"
+measure = "hollow_share"
+flat = 0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "share0"
+measure = "share"
+flat = 0
+material = "water"
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats"
+
+[[case]]
+id = "flats/hollow-on"
+category = "flats"
+title = "the same dam break with crossing on: the flats behind fill the hollow under the wave"
+about = "ADR 0050 stage C, the hollow measured: flats/hollow-off with crossing on. The block stands over the seas behind it, so it drains back as it falls; judged is whether the air the surge leaves under the front's surface goes, as a share of what stands under it, fair between a front that keeps its water and one that drains."
+flats = 3
+setup = "floor"
+world = [400, 0]
+sea_px = 8
+cross = true
+seconds = 6
+sample_hz = 10
+[[case.do]]
+fill = "water"
+flat = 0
+rect = [0, 8, 100, 118]
+[[case.series]]
+name = "hollow0"
+measure = "hollow_px"
+flat = 0
+[[case.series]]
+name = "air0"
+measure = "hollow_share"
+flat = 0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "share0"
+measure = "share"
+flat = 0
+material = "water"
+[[case.expect]]
+series = "water"
+reduce = "span"
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats"
+[[case.expect]]
+series = "air0"
+reduce = "mean"
+from = 3.5
+range = [0, 0.035]
+kind = "law"
+basis = "once the surge has run its course (3.5 to 6 s) the front's water spreads into the flats behind and comes to rest, and air under a resting surface rises out: on average at most 3.5 % of what stands under the front's surface is air in gaps of 3 rows or more. Measured 0.025; crossing off (flats/hollow-off, a box between two sheets of glass that sloshes for tens of seconds) holds 0.047. During the surge (1.5 to 3.3 s) the two match, 0.10 against 0.11: a head difference crosses the flats' 1.2 m in dz / sqrt(g h), about 0.6 s at the surge's 0.45 m, longer than a plunging wave's hollow lives, and a wave 1.2 m wide traps air in nature too"

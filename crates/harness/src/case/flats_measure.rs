@@ -69,6 +69,8 @@ pub const NAMES: &[(&str, &str)] = &[
     ("particles", ""),
     ("share", ""),
     ("depth_excess_m", "m"),
+    ("hollow_px", "front px"),
+    ("hollow_share", ""),
     ("level_px", "px"),
     ("level_spread_px", "px"),
     ("look_level_px", "px"),
@@ -428,6 +430,11 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
         "heap_peak_px" => heap_peak(s, fl).1,
         "repose_deg" => repose(s, fl),
         "depth_excess_m" => depth_excess(s, fl)?,
+        "hollow_px" => columns::hollow(s, fl).0,
+        "hollow_share" => {
+            let (air, under) = columns::hollow(s, fl);
+            if under > 0.0 { air / under } else { f64::NAN }
+        }
         "repose_excess_deg" => {
             let m = fl.material.ok_or("repose_excess_deg needs a material")?;
             let slope = s.slopes.get(usize::from(m)).copied().unwrap_or(f32::NAN);
