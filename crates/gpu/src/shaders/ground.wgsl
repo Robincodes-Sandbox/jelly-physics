@@ -10,6 +10,10 @@
 const FORE: f32 = 0.5;
 // A liquid's waves over its level fall away in depth at this slope: a crest lasts a little way into the depth.
 const WAVE: f32 = 0.25;
+// A wave up to CREST_PX over the level is a ripple that runs through the flat's depth; a taller one is a jet or a
+// breaking crest, narrow in depth as it is in x: it reaches CREST_PX / its height of a flat, at least CREST_MIN.
+const CREST_PX: f32 = 8.0;
+const CREST_MIN: f32 = 0.12;
 // No surface: far below any row.
 const BARE: f32 = -1e6;
 
@@ -44,7 +48,8 @@ fn side(f: u32, t: f32, x: f32, d: f32) -> Side {
         if ((surf[b + 1u] & LIQUID_TOP) != 0u) {
             let a = f32(surf[b]) - level;
             let dz = ctl.cam[1].z * pow(ctl.cam[1].w, f32(f)) / q.x;
-            e = sign(a) * max(abs(a) - WAVE * d * dz, 0.0);
+            let reach = clamp(CREST_PX / max(abs(a), 1.0), CREST_MIN, 1.0);
+            e = sign(a) * max(abs(a) - WAVE * d * dz, 0.0) * max(1.0 - d / reach, 0.0);
         }
         water = q.z + q.x * (level + e);
     }
