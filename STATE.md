@@ -9,7 +9,12 @@
 - 43k particles, 91 fps headless.
 - **Next:**
   - Robin's verdicts on the bug list at https://pixel-game-4.projects.localhost/inspect/ (notes in
-    `docs/inspect/notes.json`), then fix in its order. Bug 1 (soil carries no load) likely underlies 2, 3, 6 and 7.
+    `docs/inspect/notes.json`), then fix in its order, front bugs on this branch. Bug 1 (soil carries no load) likely
+    underlies 2, 3, 6 and 7. Round 2 (2026-10-09, 69 scenarios on 1/4/5 flats, 27 bugs, 9 hinterland): first fixes
+    25 (jet along a wall at 77 m/s; `TRACE=40` on the inspect example shows it) and 26 (hose packs 35 a pixel, spills
+    on stop); 27 (the eraser opens the box floor) waits on Robin's call. Rerun one scenario:
+    `cargo run --release -p jp-harness --features gpu --example inspect x-hose-down`, then
+    `python3 tools/inspect-depth.py x-hose-down`.
   - Robin's look at it.
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
     what the screen never shows, 0.52 to 0.42 ms, pixel for pixel the same frame (`flatsbench 3 island`). Looser

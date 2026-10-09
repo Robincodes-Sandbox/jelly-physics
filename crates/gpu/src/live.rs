@@ -387,6 +387,11 @@ impl Live {
         self.np
     }
 
+    /// Particles made by pours, the hose and placing since the start, some perhaps still waiting their turn.
+    pub fn spawned(&self) -> u64 {
+        self.spawned
+    }
+
     /// The particles as they stand, splatted and drawn to the surface.
     pub fn present(&mut self) -> Result<(), String> {
         if let Some(e) = self.failed() {

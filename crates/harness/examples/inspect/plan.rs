@@ -34,6 +34,19 @@ pub struct Scenario {
 
 pub const MAX_PRESSURE: f32 = 1e30;
 
+impl Scenario {
+    /// When the last act ends, in seconds; 0 with none.
+    pub fn acts_end(&self) -> f32 {
+        self.acts
+            .iter()
+            .map(|a| match a {
+                Act::Pour { to, .. } | Act::Push { to, .. } => *to,
+                Act::Erase { at, .. } | Act::Place { at, .. } | Act::Stroke { at, .. } => *at,
+            })
+            .fold(0.0, f32::max)
+    }
+}
+
 fn pour(from: f32, to: f32, flat: u32, x: f32, material: &str) -> Act {
     sweep(from, to, flat, [x, 0.7], [x, 0.7], 1, 40, material)
 }
@@ -160,6 +173,7 @@ fn extreme() -> Vec<Scenario> {
         sc("x-hose-side-back", "The sideways hose on the back flat, 3 s", vec![hose(0.0, 3.0, 2, [0.2, 0.6], [0.2, 0.6], 1, 24, FRAC_PI_2, "water")]),
         sc("x-hose-up", "A full-pressure hose fired straight up from the sea, 3 s", vec![hose(0.0, 3.0, 0, [0.08, 0.25], [0.08, 0.25], 1, 24, PI, "water")]),
         sc("x-hose-down", "A full-pressure 64 px hose fired straight down into the sea, 3 s", vec![hose(0.0, 3.0, 0, [0.08, 0.6], [0.08, 0.6], 1, 64, 0.0, "water")]),
+        sc("x-hose-down-clear", "The 64 px hose fired straight down into the sea clear of the wall, 3 s", vec![hose(0.0, 3.0, 0, [0.16, 0.6], [0.16, 0.6], 1, 64, 0.0, "water")]),
         sc("x-hose-underwater", "A full-pressure 64 px hose under the sea, aimed at the island, 3 s", vec![hose(0.0, 3.0, 0, [0.04, 0.1], [0.04, 0.1], 1, 64, FRAC_PI_2, "water")]),
         one(sc("x-k1-hose-underwater", "One flat: the 64 px hose under the sea, 3 s", vec![hose(0.0, 3.0, 0, [0.04, 0.1], [0.04, 0.1], 1, 64, FRAC_PI_2, "water")])),
         sc("x-hose-sand-side", "Sand from the full-pressure hose, sideways at the island, 3 s", vec![side(0.0, 3.0, 0, "sand")]),

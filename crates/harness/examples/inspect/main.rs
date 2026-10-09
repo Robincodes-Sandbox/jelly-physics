@@ -18,6 +18,9 @@
 //!   asleep, enthalpy J/kg from 20 C, mass units boiled away, for `tools/inspect-analyse.py` and anything else.
 //!
 //! The index of scenarios goes to `public/inspect/scenarios.json` for the report page.
+//!
+//! For diagnosis: `VMAX_STOP=<m/s>` moves the stop, and `TRACE=<m/s>` writes `trace.csv`, every tick: particles,
+//! made so far, substeps, vmax and, past that speed, the ten fastest particles where they are.
 
 mod acts;
 mod depth;
@@ -54,27 +57,30 @@ fn main() -> Result<(), String> {
             Ok(note) => println!("{:<26} ok  {:6.1} s  {note}", sc.name, t0.elapsed().as_secs_f32()),
             Err(e) => println!("{:<26} ERR {e}", sc.name),
         }
-        index.push((
-            sc.name.to_string(),
-            format!(
-                "{{\"name\":\"{}\",\"title\":\"{}\",\"seconds\":{},\"flats\":{},\"cross\":{},\"settle\":{},\"note\":\"{}\"}}",
+        index.push((sc.name, r.unwrap_or_else(|e| e)));
+    }
+    // The index holds every scenario of the plan in its order, as the plan now has it: the note from this run, or
+    // from the last that ran it.
+    let old = std::fs::read_to_string(root.join("scenarios.json")).unwrap_or_default();
+    let lines: Vec<String> = plan::all()
+        .iter()
+        .filter_map(|sc| {
+            let tag = format!("{{\"name\":\"{}\",", sc.name);
+            let note = index.iter().find(|(n, _)| *n == sc.name).map(|(_, r)| r.replace('"', "'")).or_else(|| {
+                let l = old.lines().find(|l| l.starts_with(&tag))?;
+                let at = l.find("\"note\":\"")? + 8;
+                Some(l[at..].trim_end_matches(',').trim_end_matches("\"}").to_string())
+            })?;
+            Some(format!(
+                "{{\"name\":\"{}\",\"title\":\"{}\",\"seconds\":{},\"flats\":{},\"cross\":{},\"settle\":{},\"acts_end\":{},\"note\":\"{note}\"}}",
                 sc.name,
                 sc.title,
                 sc.seconds,
                 sc.k,
                 sc.cross,
                 sc.settle,
-                r.unwrap_or_else(|e| e).replace('"', "'")
-            ),
-        ));
-    }
-    // The index keeps the scenarios not run this time, in the plan's order.
-    let old = std::fs::read_to_string(root.join("scenarios.json")).unwrap_or_default();
-    let lines: Vec<String> = plan::all()
-        .iter()
-        .filter_map(|sc| {
-            let tag = format!("{{\"name\":\"{}\",", sc.name);
-            index.iter().find(|(n, _)| n == sc.name).map(|(_, l)| l.clone()).or_else(|| old.lines().find(|l| l.starts_with(&tag)).map(|l| l.trim_end_matches(',').to_string()))
+                sc.acts_end()
+            ))
         })
         .collect();
     std::fs::write(root.join("scenarios.json"), format!("[\n{}\n]\n", lines.join(",\n"))).map_err(|e| e.to_string())?;
@@ -116,6 +122,9 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let mut stopped = None;
     let mut runlog = String::from("tick,t,particles,substeps,vmax,asleep_regions,rest_cells\n");
     let ticks = (sc.seconds * hz as f32).round() as u64;
+    let vmax_stop = env_f32("VMAX_STOP").unwrap_or(VMAX_STOP);
+    let trace_from = env_f32("TRACE");
+    let mut trace = String::from("tick,t,particles,spawned,substeps,vmax,rank,x_m,y_m,vx,vy,material\n");
     let mut worst = (0.0f32, 0u32, 0.0f32);
     for tick in 0..=ticks {
         if tick > 0 {
@@ -129,7 +138,10 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
             if crossing {
                 depth.record(&live, tick, tick as f32 / hz as f32)?;
             }
-            if !live.vmax.is_finite() || live.vmax > VMAX_STOP {
+            if let Some(from) = trace_from {
+                trace_tick(&mut trace, &mut live, tick, hz, from)?;
+            }
+            if !live.vmax.is_finite() || live.vmax > vmax_stop {
                 stopped = Some(format!("STOPPED: vmax {} at {:.2} s", live.vmax, tick as f32 / hz as f32));
                 break;
             }
@@ -205,6 +217,9 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
         jp_harness::media::png(&dir.join(format!("look-{s}.png")), &draw::image(lw, lh, rgba), 1)?;
         jp_harness::media::png(&dir.join(format!("cards-{s}.png")), &draw::image(cw, ch, cards), 1)?;
     }
+    if trace_from.is_some() {
+        std::fs::write(dir.join("trace.csv"), &trace).map_err(|e| e.to_string())?;
+    }
     for (name, body) in [("series.csv", &series), ("tops.csv", &tops), ("run.csv", &runlog), ("cross.csv", &depth.cross)] {
         std::fs::write(dir.join(name), body).map_err(|e| e.to_string())?;
     }
@@ -214,4 +229,27 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     std::fs::write(raw.join("units.csv"), &depth.units).map_err(|e| e.to_string())?;
     let note = format!("vmax {:.2} m/s, substeps up to {}, {} particles at the end", worst.0, worst.1, live.particles());
     Ok(stopped.map_or(note.clone(), |s| format!("{s}; {note}")))
+}
+
+fn env_f32(key: &str) -> Option<f32> {
+    std::env::var(key).ok().and_then(|v| v.parse().ok())
+}
+
+/// A tick of `trace.csv`: the run's numbers, and past `from` m/s the ten fastest particles.
+fn trace_tick(out: &mut String, live: &mut Live, tick: u64, hz: u32, from: f32) -> Result<(), String> {
+    let t = tick as f32 / hz as f32;
+    let head = format!("{tick},{t:.4},{},{},{},{:.3}", live.particles(), live.spawned(), live.substeps, live.vmax);
+    if live.vmax < from {
+        let _ = writeln!(out, "{head},,,,,,");
+        return Ok(());
+    }
+    live.wait()?;
+    let parts = live.read_particles_of()?;
+    let mut fast: Vec<(f32, usize)> = parts.iter().enumerate().map(|(i, (p, _))| (p[2].hypot(p[3]), i)).collect();
+    fast.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (rank, (_, i)) in fast.iter().take(10).enumerate() {
+        let (p, m) = &parts[*i];
+        let _ = writeln!(out, "{head},{rank},{:.4},{:.4},{:.3},{:.3},{m}", p[0], p[1], p[2], p[3]);
+    }
+    Ok(())
 }

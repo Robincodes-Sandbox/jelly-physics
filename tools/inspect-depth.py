@@ -126,13 +126,9 @@ def run(name, k):
 
 
 def act_end(name):
-    """When the scenario's last act ends: from its title's figures (pours run from 0) or 3 s."""
-    plan = open('crates/harness/examples/inspect/plan.rs').read()
-    i = plan.find(f'"{name}"')
-    line = plan[i:plan.find('\n', i)]
-    ends = [float(x) for x in __import__('re').findall(r'\((?:[\d.]+), ([\d.]+), \d', line)]
-    ats = [float(x) for x in __import__('re').findall(r'at: ([\d.]+)', line)]
-    return max(ends + ats + [0.0])
+    """When the scenario's last act ends: the harness writes it to scenarios.json; 3 s before it did."""
+    scen = {s['name']: s for s in json.load(open(ROOT / 'scenarios.json'))}
+    return float(scen.get(name, {}).get('acts_end', 3.0))
 
 
 def kymo(path, surf, sea, ts, k):

@@ -50,6 +50,12 @@ When a new feature makes speeds on purpose, the guard's limit moves with it, der
 (`SPLASH` times the hose's top speed). Probe it in Chromium on Metal before calling it a GPU problem: read the status
 line for "paused".
 
+A jet against a wall runs faster than the guard's margin assumed (inspection round 2, bug 25): the 64 px hose fired
+down beside the left wall puts water down the wall face at 40 to 77 m/s for most of a second, 40 ticks past the
+guard's 52.6, substeps up to 11 of 64; sideways into the right wall, 58 m/s. Bounded, finite, no hang, and the guard
+paused nothing because no run of 0.5 s stayed past 52.6. That margin is thin: the fix is the wall jet itself, not a
+higher guard. `TRACE=<m/s>` on the inspect example writes every tick's ten fastest particles, which is how it was found.
+
 Also: `dmath::sin` and `dmath::cos` are for material angles, |x| <= 90 degrees; `cos` is never negative. Anything that
 turns all the way round uses `dmath::sin_cos`.
 

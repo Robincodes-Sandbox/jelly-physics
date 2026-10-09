@@ -148,9 +148,16 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   up with their evidence at https://pixel-game-4.projects.localhost/inspect/. The worst: soil carries no load (any
   denser matter sinks through the island, which rides up over it), heaps never rest, lava runs under the island and
   lifts it, lava in water makes no steam, water carves a canyon in the summit.
+- Inspection round 2 (2026-10-09): 69 more scenarios on 1, 4 and 5 flats with hoses (sideways, up, down,
+  underwater, swept), pushes, big erases and drawn strokes; depth analytics per scenario (levels, beds, energy, speeds,
+  mass across the flats, a plan view of the (x, depth) plane) and a per-tick trace of the fastest particles. 27 bugs,
+  each marked front 2D or hinterland. New: a jet along a wall runs at up to 77 m/s from a 28.8 m/s hose (bounded,
+  substeps 11 of 64, no hang), the hose packs water 35 to a pixel and a fifth spills out when it stops, the eraser
+  opens the box's floor (a question), drawn water clumps worse than poured.
 
 ### Try
-- https://pixel-game-4.projects.localhost/inspect/: the bug list. Each bug has a status and a notes box that save as
+- https://pixel-game-4.projects.localhost/inspect/: the bug list, index first, filter by layer (front 2D or
+  hinterland), round, severity or area. Each bug has a status and a notes box that save as
   you type; the browser at the bottom steps through any scenario second by second.
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
   depth. Watch the drift for a few seconds; V switches to the old cards and back. Pour with the drop tool; [ steps the
