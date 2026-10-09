@@ -101,7 +101,8 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   at the angle of repose across and in depth, not a ridge drawn through the whole depth. The sea is a level of its own
   and a shore is where the ground rises through it. The seabed under the water is lit by its slope; no bright streaks
   under the water, no gaps in the waterline; cracks in the front's soil read as cracks. View 1.8 ms in depth.
-- One angle of repose for every material yet. Grains do not cross; no sleeping. Spray behind the front still shows as
+- Each material stands at its own slope (9cbc89d): gravel at 40 degrees, soil 30, lava and tar as undulating mounds,
+  water level. Viscous liquids keep to the flat they were poured on. Grains do not cross; no sleeping. Spray behind the front still shows as
   a sheet, not a cloud.
 
 ### Try

@@ -256,8 +256,17 @@ columns mixed, so a pile on one flat was drawn out through the whole depth as a 
   step, less a level bed's rise), 70 % of the way from flat to lit. Holes in the front's matter below its ground show the
   matter under them at 0.6 of its light, as a crack, where they had shown the background; a dip in the front's water
   surface under the sea's level is water.
-- **Not yet:** the angle of repose is one for every material; per material from `friction_angle_deg` (gravel steeper,
-  sand shallower, lava and tar undulating) is next. Grains do not cross between flats.
+- **Slope per material** (9cbc89d). Each column carries the steepest its surface stands (word 9): a grain's repose,
+  `tan friction_angle_deg` (gravel 40 degrees, soil 0.58), or a viscous liquid's stand, 0.15 a decade of viscosity over
+  10 Pa s, at most 0.7 (lava 0.22, tar 0.6). Those two are look constants, not physics: Robin wants lava and tar to
+  stay undulating, and a liquid whose relaxation outlasts a session reads as one that stands. Water and anything under
+  10 Pa s level. `view.wgsl` flags the liquid's material (bits 14 to 18) so the scan knows a viscous top; the cones
+  take the slope of the column they stand on. Grains do not cross between flats.
+- **Viscous liquids keep to their flat** (9cbc89d, a stopgap). The crossing moves volume across the flats' spacing in
+  one step: with laminar film drag `3 nu q / h^2` on the discharge and the drive over the film's depth, lava poured on
+  flat 1 still stood in flats 0 and 2 within 5 s (`flatsprobe` with `TRADES=1`: films of 14 to 20 px, q 0.2 to
+  0.9 m^2/s). It needs a front that travels across dz at the film's speed; until then `lmask` leaves out every liquid
+  with a viscosity. Lava columns per flat after a 3 s pour on flat 1: 0, 150, 0, against 47, 52, 54 with the drag.
 - **Cost:** flatsbench 3 island, view 1.81 ms in depth against 1.56 at ad27552 (the GPU 75 to 85 % busy from another
   tab both times): relief 0.90 ms, field 0.22, rise 0.03, the surface kernels 0.13 together. The 3D look is outside
   `data/budget.toml`'s sandbox line; three flats' worst tick stays at 12 ms on the loaded GPU, as before.
