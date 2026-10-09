@@ -1,0 +1,205 @@
+//! `cargo run --release -p jp-harness --features gpu --example inspect [filter ...]`: the viewer's `?flats=3` island on
+//! the live GPU path at half its canvas, through scripted scenarios (pours, erases, rests), stepped in sim time so a busy
+//! machine changes nothing but the wall clock. Into `public/inspect/<scenario>/`:
+//!
+//! - each second: `look-<s>.png` (the 3D look), `cards-<s>.png` (the flats as cards) and `flat<f>-<s>.png` per flat,
+//!   four maps of its grid side by side: material, speed with the mean velocity of each 8 px block as an arrow,
+//!   particles a pixel, and sleep (blue asleep, grey awake and still, orange awake and moving);
+//! - `series.csv`: every quarter second, per flat and material: count, centre of mass, speeds, kinetic energy per
+//!   particle, share asleep, top, and particles outside their flat's box;
+//! - `tops.csv`: each second, per flat and column, the top of the soil, of other grains and of liquids, in rows above
+//!   the flat's floor;
+//! - `run.csv`: every tick: particles, substeps, vmax, asleep regions.
+//!
+//! - `target/inspect/<scenario>/parts-<s>.bin` each second: every particle as eight f32s, x, y, vx, vy (SI), material,
+//!   asleep, enthalpy J/kg from 20 C, mass units boiled away, for `tools/inspect-analyse.py` and anything else.
+//!
+//! The index of scenarios goes to `public/inspect/scenarios.json` for the report page.
+
+mod draw;
+mod plan;
+
+use jp_gpu::{Input, Live};
+use jp_harness::flats;
+use jp_materials::Family;
+use jp_harness::run::new_sim;
+use jp_harness::scenes::{self, SceneId, SANDBOX_H, SANDBOX_W, WALL};
+use plan::{Act, Scenario};
+use std::fmt::Write as _;
+use std::path::Path;
+
+/// Half the viewer's canvas.
+const CANVAS: (u32, u32) = (612, 336);
+const K: u32 = 3;
+const VMAX_STOP: f32 = 60.0;
+/// Series samples a second.
+const SERIES_HZ: u32 = 4;
+
+fn main() -> Result<(), String> {
+    let filters: Vec<String> = std::env::args().skip(1).collect();
+    let root = Path::new("public/inspect");
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let mut index = Vec::new();
+    for sc in plan::all() {
+        if !filters.is_empty() && !filters.iter().any(|f| sc.name.contains(f.as_str())) {
+            continue;
+        }
+        let t0 = std::time::Instant::now();
+        let r = run(&sc, &root.join(sc.name));
+        match &r {
+            Ok(note) => println!("{:<22} ok  {:5.1} s  {note}", sc.name, t0.elapsed().as_secs_f32()),
+            Err(e) => println!("{:<22} ERR {e}", sc.name),
+        }
+        index.push(format!(
+            "{{\"name\":\"{}\",\"title\":\"{}\",\"seconds\":{},\"flats\":{K},\"cross\":{},\"settle\":{},\"note\":\"{}\"}}",
+            sc.name,
+            sc.title,
+            sc.seconds,
+            sc.cross,
+            sc.settle,
+            r.unwrap_or_else(|e| e).replace('"', "'")
+        ));
+    }
+    if filters.is_empty() {
+        std::fs::write(root.join("scenarios.json"), format!("[\n{}\n]\n", index.join(",\n"))).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let (mut sim, scene) = new_sim(SceneId::Sandbox, 0.015)?;
+    sim.settings.settle.enabled = sc.settle;
+    let d = scenes::sandbox_density(0.015);
+    let (start, view) = flats::island(K, d, &sim.table, &scene);
+    sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default()))?;
+    let mut live = Live::headless(CANVAS.0, CANVAS.1, &sim.world, &sim.table, &sim.settings, 400_000)?;
+    let mut look = jp_harness::look::gpu_look(&sim, view);
+    flats::look(&mut look, K, d, scene.view);
+    live.show(&look);
+    if let Some(e) = live.failed() {
+        return Err(e);
+    }
+    live.set_crossing(sc.cross);
+    live.set_depth_look(true);
+    let hz = sim.settings.tick_hz;
+    let dt = 1.0 / hz as f32;
+    let pixel_m = sim.settings.pixel_size_m;
+    let names: Vec<String> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).map_or(String::new(), |x| x.name.clone())).collect();
+    let geo = draw::Geo { k: K, d, w: ((SANDBOX_W + 2 * WALL) * d) as usize, h: (flats::STRIDE * d) as usize, box_h: (SANDBOX_H + 2 * WALL) * d, pixel_m, view_x0: view.x0, view_y0: view.y0 };
+    let colours = draw::colours(&look, &sim.table);
+    let grains: Vec<bool> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).is_some_and(|x| x.family == Family::Granular)).collect();
+    let liquids: Vec<bool> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).is_some_and(|x| x.family == Family::Liquid)).collect();
+    let soil = sim.table.id("soil").map_or(u16::MAX, |m| m.0);
+
+    let mut series = String::from("t,flat,material,count,com_x_px,com_y_px,mean_v,p50_v,p99_v,max_v,ke,asleep,top_px,outside\n");
+    let mut tops = String::from("t,flat,col,soil,grain,liquid\n");
+    let mut runlog = String::from("tick,t,particles,substeps,vmax,asleep_regions,rest_cells\n");
+    let ticks = (sc.seconds * hz as f32).round() as u64;
+    let mut worst = (0.0f32, 0u32, 0.0f32);
+    for tick in 0..=ticks {
+        if tick > 0 {
+            let t = (tick - 1) as f32 / hz as f32;
+            let mut inp = Input::default();
+            for a in &sc.acts {
+                match *a {
+                    Act::Pour { from, to, flat, x, y, width, ref material } if t >= from && t < to => {
+                        let m = sim.table.id(material).ok_or(format!("no material {material}"))?;
+                        live.set_flat(flat);
+                        inp = flats::nozzle(CANVAS, [x, y], width, m.0, &look);
+                    }
+                    Act::Erase { at, flat, rect } if ((at * hz as f32).round() as u64) == tick - 1 => {
+                        let up = flat as i32 * flats::STRIDE * d;
+                        live.erase((rect[0] + WALL) * d, (rect[1] + WALL) * d + up, (rect[2] + WALL) * d, (rect[3] + WALL) * d + up);
+                    }
+                    Act::Place { at, flat, rect, ref material } if ((at * hz as f32).round() as u64) == tick - 1 => {
+                        let m = sim.table.id(material).ok_or(format!("no material {material}"))?;
+                        let up = flat as i32 * flats::STRIDE * d;
+                        live.place((rect[0] + WALL) * d, (rect[1] + WALL) * d + up, (rect[2] + WALL) * d, (rect[3] + WALL) * d + up, m.0);
+                    }
+                    _ => {}
+                }
+            }
+            live.tick(dt, inp)?;
+            if live.vmax > worst.0 {
+                worst.0 = live.vmax;
+            }
+            worst.1 = worst.1.max(live.substeps);
+            if !live.vmax.is_finite() || live.vmax > VMAX_STOP {
+                return Err(format!("vmax {} at tick {tick}: stopped", live.vmax));
+            }
+        }
+        let series_due = tick % u64::from(hz / SERIES_HZ) == 0;
+        let frame_due = tick % u64::from(hz) == 0;
+        let sleep = if series_due || frame_due { Some(live.matter.sleep_reading()?) } else { None };
+        if let Some(s) = &sleep {
+            let _ = writeln!(runlog, "{tick},{:.4},{},{},{:.3},{},{}", tick as f32 / hz as f32, live.particles(), live.substeps, live.vmax, s.regions, s.cells);
+        }
+        if !(series_due || frame_due) {
+            continue;
+        }
+        live.wait()?;
+        let parts = live.read_particles_of()?;
+        let asleep = live.read_asleep()?;
+        let t = tick as f32 / hz as f32;
+        let stats = draw::stats(&geo, K, &parts, &asleep);
+        for ((f, m), s) in &stats {
+            let n = s.count as f64;
+            let name = names.get(usize::from(*m)).map_or("?", String::as_str);
+            let _ = writeln!(
+                series,
+                "{t:.2},{f},{name},{},{:.2},{:.2},{:.4},{:.4},{:.4},{:.4},{:.5},{:.4},{:.1},{}",
+                s.count,
+                s.sx / n,
+                s.sy / n,
+                s.sv / n,
+                s.p50,
+                s.p99,
+                s.vmax,
+                s.ke / n,
+                s.asleep as f64 / n,
+                s.top,
+                s.outside
+            );
+        }
+        if !frame_due {
+            continue;
+        }
+        let s = tick / u64::from(hz);
+        // The particles as they stand, for analysis outside: x, y, vx, vy in SI, material, asleep, enthalpy, boiled; f32 each.
+        let heat = live.read_heat()?;
+        let raw = Path::new("target/inspect").join(sc.name);
+        std::fs::create_dir_all(&raw).map_err(|e| e.to_string())?;
+        let bytes: Vec<u8> = parts
+            .iter()
+            .enumerate()
+            .flat_map(|(i, (p, m))| {
+                let (h, w) = heat.get(i).copied().unwrap_or((0.0, 0));
+                [p[0], p[1], p[2], p[3], f32::from(*m), f32::from(u8::from(asleep.get(i).copied().unwrap_or(false))), h, w as f32]
+            })
+            .flat_map(f32::to_le_bytes)
+            .collect();
+        std::fs::write(raw.join(format!("parts-{s}.bin")), bytes).map_err(|e| e.to_string())?;
+        for f in 0..K {
+            for (c, col) in draw::tops(&geo, f, &parts, &grains, &liquids, soil).iter().enumerate() {
+                if col.iter().any(|v| *v >= 0) {
+                    let _ = writeln!(tops, "{s},{f},{c},{},{},{}", col[0], col[1], col[2]);
+                }
+            }
+            let img = draw::panels(&geo, f, &parts, &asleep, &colours, &look);
+            jp_harness::media::png(&dir.join(format!("flat{f}-{s}.png")), &img, 1)?;
+        }
+        live.set_depth_look(false);
+        live.set_hiding(false);
+        let (cw, ch, cards) = live.capture()?;
+        live.set_depth_look(true);
+        live.set_hiding(true);
+        let (lw, lh, rgba) = live.capture()?;
+        jp_harness::media::png(&dir.join(format!("look-{s}.png")), &draw::image(lw, lh, rgba), 1)?;
+        jp_harness::media::png(&dir.join(format!("cards-{s}.png")), &draw::image(cw, ch, cards), 1)?;
+    }
+    for (name, body) in [("series.csv", &series), ("tops.csv", &tops), ("run.csv", &runlog)] {
+        std::fs::write(dir.join(name), body).map_err(|e| e.to_string())?;
+    }
+    Ok(format!("vmax {:.2} m/s, substeps up to {}, {} particles at the end", worst.0, worst.1, live.particles()))
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>inspection - jelly physics v4</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{background:#121316;color:#c9cbd0;font:12px/1.45 ui-monospace,Menlo,monospace;margin:20px}
+h1{font-size:14px;font-weight:600;color:#e6e7ea;margin:0}
+h2{font-size:13px;font-weight:600;color:#e6e7ea;margin:0}
+h3{font-size:12px;font-weight:600;color:#8b8e96;margin:12px 0 4px}
+a{color:#9fb6c8}
+p{margin:4px 0;max-width:100ch}
+.dim{color:#6c6f77}
+button,select,textarea,input{background:#1b1d21;color:#c9cbd0;border:1px solid #33363c;border-radius:0;font:inherit}
+button,select{padding:3px 10px;cursor:pointer}
+#about{max-width:110ch;margin:6px 0 14px}
+#legend span{display:inline-block;width:10px;height:10px;vertical-align:middle;margin:0 3px 0 10px}
+nav{margin:8px 0 16px;display:flex;flex-wrap:wrap;gap:4px 14px}
+nav a{text-decoration:none}
+nav a.confirmed{color:#7fbf7f}nav a.notabug{color:#6c6f77;text-decoration:line-through}nav a.modify{color:#e0c060}
+.bug{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;border-top:1px solid #2a2c31;padding:14px 0 18px}
+.bug .head{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
+.sev{font-weight:600;padding:0 6px;border:1px solid currentColor}
+.sev.high{color:#e0705a}.sev.medium{color:#e0c060}.sev.low{color:#8b8e96}
+.k{color:#8b8e96}
+.ev{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;align-items:flex-start}
+.ev figure{margin:0}
+.ev figcaption{color:#8b8e96;margin-bottom:3px;max-width:900px}
+.ev canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
+.strip{display:flex;gap:4px;flex-wrap:wrap}
+.strip div{color:#6c6f77}
+.side{position:sticky;top:10px;align-self:start}
+.side textarea{width:100%;height:220px;padding:6px;resize:vertical;box-sizing:border-box}
+.side select{width:100%;margin-bottom:6px}
+.saved{color:#6c6f77;height:16px}
+table{border-collapse:collapse}
+td,th{padding:1px 10px 1px 0;text-align:left;font-weight:normal;font-variant-numeric:tabular-nums}
+th{color:#6c6f77}
+#browse{border-top:1px solid #2a2c31;margin-top:20px;padding-top:12px}
+#browse .ctl{display:flex;gap:10px;align-items:center;margin:6px 0}
+#browse input[type=range]{width:360px}
+</style>
+<h1>inspection: the <code>?flats=3</code> island, scenario by scenario</h1>
+<div id="about">
+<p>Each scenario is the viewer's island (three flats, crossing on, sleep on unless said) on the live GPU path at half the viewer's canvas, stepped in sim time by <code>cargo run --release -p jp-harness --features gpu --example inspect</code>, so a busy machine changes nothing but how long it takes. Every second it keeps the 3D look, the flats as cards, and four maps of each flat's grid (world pixels, the flat's air included):</p>
+<p id="legend">material | speed, 0.01 to 10 m/s on a log scale, and an arrow per 8 px block for its mean velocity (red tip; 100 px/s is 7 px) | particles a pixel<span style="background:#2846a0"></span>1<span style="background:#3ca050"></span>2<span style="background:#dcc83c"></span>3<span style="background:#e63c32"></span>4+ | sleep<span style="background:#3c6ee6"></span>asleep<span style="background:#969696"></span>awake, still<span style="background:#f08c28"></span>awake, moving. The dotted line is the sea's starting level.</p>
+<p>Per bug: status and notes on the right, saved as you type to <code>docs/inspect/notes.json</code>. Series are from <code>series.csv</code> (each quarter second, per flat and material) and <code>tops.csv</code> (each second, per column). <span id="meta" class="dim"></span></p>
+</div>
+<nav id="nav"></nav>
+<div id="bugs"></div>
+<section id="browse">
+<h2>every scenario</h2>
+<div class="ctl"><select id="scen"></select><input id="sec" type="range" min="0" max="10" value="1"><span id="secv"></span><label><input id="zoom" type="checkbox"> crop the flats to the sea and island</label></div>
+<p id="scenNote" class="dim"></p>
+<div class="ev" id="frames"></div>
+<div class="ev" id="charts"></div>
+</section>
+<script type="module" src="report.js"></script>

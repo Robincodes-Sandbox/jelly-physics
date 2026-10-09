@@ -122,6 +122,19 @@ impl Live {
         Ok(parts.iter().map(|p| ([p.x[0], p.x[1], p.v[0], p.v[1]], (p.m & 0xffff) as u16)).collect())
     }
 
+    /// Per particle in `read_particles_of`'s order, its heat state (ADR 0043): enthalpy J/kg from 20 C and the mass
+    /// units it has boiled away (ADR 0052).
+    pub fn read_heat(&self) -> Result<Vec<(f32, u32)>, String> {
+        let g = &self.matter.gpu;
+        let np: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.tally, 16)?);
+        let n = np.first().copied().unwrap_or(0);
+        if n == 0 {
+            return Ok(vec![]);
+        }
+        let st: Vec<crate::heat::State> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.heat.state, crate::heat::STATE_BYTES * u64::from(n))?);
+        Ok(st.iter().map(|s| (s.h, s.w)).collect())
+    }
+
     /// Per particle in `read_particles_of`'s order, whether it is asleep (sleep.wgsl's ASLEEP bit, ADR 0050 stage B).
     pub fn read_asleep(&self) -> Result<Vec<bool>, String> {
         let g = &self.matter.gpu;

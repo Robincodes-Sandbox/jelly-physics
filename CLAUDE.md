@@ -62,6 +62,10 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `node tools/strip.mjs <url> <out.png> "<plan>" [w:h:x:y]` | the viewer in headless Chromium on Metal through a plan (`gravel/<flat>/<x share>/<s>`, `wait/<s>`, `key/<key>`, `shot`), the shots stacked into one PNG; for judging the look |
 | `node tools/viewer-check.mjs [url]` | the viewer in headless Chromium on Metal: loads, pours water 2 s, prints build, path, status; non-zero on a page error or a stalled clock |
 | `tools/branch-viewers.sh [--build] [branch ...]` | a viewer per branch as committed (`--build`: built from its code in a /tmp worktree), notes from `docs/branches.md` at the bottom, at https://pixel-game-4.projects.localhost/b/ (`/b/<branch>/`); `/` stays the working copy's build |
+| `cargo run --release -p jp-harness --features gpu --example inspect [filter ...]` | the `?flats=3` island on the live GPU path at half the canvas through the scenarios in `examples/inspect/plan.rs`: each second the look, cards and four maps a flat; series, tops and run CSVs into `public/inspect/<scenario>/`; every particle (x, y, v, material, asleep, enthalpy, boiled) to `target/inspect/<scenario>/parts-<s>.bin`. About 10 s a scenario |
+| `python3 tools/inspect-analyse.py [scenario ...]` / `tools/inspect-body.py` | per scenario and material: mass in front units, centre of mass, speeds, sleep; `body.csv`: voids, pixels with 2+ particles, share under liquid |
+| `python3 tools/inspect-fields.py vy\|voids\|temp <scenario> <flat> ...` | field pictures from the dumps: vertical motion of tracked particles between two seconds, a material's voids and doubled pixels, temperature |
+| https://pixel-game-4.projects.localhost/inspect/ | the bug list (`public/inspect/bugs.json`) with its evidence, a status and notes per bug saved to `docs/inspect/notes.json`, and a browser over every scenario |
 
 ## Docs index
 

@@ -143,8 +143,15 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   seconds, its water less (15 to 22 %: soil and water churn along the shores, the gravel-sinking fault). A pour, the
   eraser, the brush, a body or a change of form wakes what it reaches, and a moving neighbour wakes the next region,
   so waves still cross a sleeping sea. Pours onto a sleeping island land as they do with sleep off, within a pixel.
+- The inspection (2026-10-09): 23 scripted scenarios on the live GPU path at half the canvas (pours of every family,
+  erases, placed blocks, rests of 10 and 30 s), filmed each second with per-flat maps and series, and 18 bugs written
+  up with their evidence at https://pixel-game-4.projects.localhost/inspect/. The worst: soil carries no load (any
+  denser matter sinks through the island, which rides up over it), heaps never rest, lava runs under the island and
+  lifts it, lava in water makes no steam, water carves a canyon in the summit.
 
 ### Try
+- https://pixel-game-4.projects.localhost/inspect/: the bug list. Each bug has a status and a notes box that save as
+  you type; the browser at the bottom steps through any scenario second by second.
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
   depth. Watch the drift for a few seconds; V switches to the old cards and back. Pour with the drop tool; [ steps the
   tools one flat back, ] one forward (the tab title names the flat). Pour a lot into the front and watch it climb over

@@ -13,3 +13,5 @@ node_modules/
 /recordings/
 /public/b/
 /public/viewer/notes.html
+/public/inspect/*/
+/public/inspect/scenarios.json

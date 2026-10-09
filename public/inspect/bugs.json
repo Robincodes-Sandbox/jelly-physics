@@ -1,0 +1,398 @@
+{
+  "commit": "33a1724 + the inspect tools",
+  "date": "2026-10-09",
+  "bugs": [
+    {
+      "id": "grains-sink-through-soil",
+      "n": 1,
+      "title": "Soil carries no load: denser grains sink through the island and the soil rides up over them",
+      "short": "grains sink through soil",
+      "severity": "high",
+      "area": "granular, GPU",
+      "what": "Anything denser than soil that lands on the island goes down through it, and the soil comes up around and over it, like oil over water. Sand on the summit ends as a sand core on the floor under a soil shell by 20 s. Gravel does the same. A dry granular bed with 30 degrees of friction and 5 kPa of cohesion should carry a heap on top of it, whatever the densities.",
+      "measured": "sand-summit-20: sand centre of mass 139.6 to 16.4 px (top 38 px, under the soil), soil centre 27.4 to 44.0 px. gravel-summit: gravel 26.6 px, soil 27.4 to 48.5 px, soil top 80 to 100. sand-block: the sand ends at 7.8 px, on the floor, under soil. gravel-middle: gravel crossing into the front flat ends at 17.8 px under soil whose centre rose 27.4 to 40.9. In every one the soil's mean speed is still 0.04 to 0.06 m/s at 10 s.",
+      "where": "front flat, every grain poured or placed on the island; honey and lava too (bugs 3, 6)",
+      "suspect": "The grains share the liquid's pressure step, so a density contrast drives a Rayleigh-Taylor overturn the friction step never resists: friction yields against the mean stress, and the overturn shear stays under it everywhere at once while the bed creeps (bug 2). Soil's cohesion may not be applied on the GPU at all.",
+      "test": "A case: a 20 px layer of gravel on a 40 px soil bed, 10 s. The gravel's centre of mass may not fall more than 1 px, and the soil's may not rise.",
+      "evidence": [
+        { "kind": "frames", "caption": "sand-summit-20, front flat, material", "scenario": "sand-summit-20", "img": "flat0", "seconds": [2, 5, 10, 15, 20], "crop": [0, 136, 408, 120], "panels": [0] },
+        { "kind": "chart", "caption": "centre of mass above the floor, front flat, px", "lines": [
+          { "scenario": "sand-summit-20", "flat": 0, "material": "sand", "col": "com_y_px", "label": "sand (sand-summit-20)" },
+          { "scenario": "sand-summit-20", "flat": 0, "material": "soil", "col": "com_y_px", "label": "soil (sand-summit-20)" },
+          { "scenario": "gravel-summit", "flat": 0, "material": "gravel", "col": "com_y_px", "label": "gravel (gravel-summit)" },
+          { "scenario": "gravel-summit", "flat": 0, "material": "soil", "col": "com_y_px", "label": "soil (gravel-summit)" }
+        ] },
+        { "kind": "frames", "caption": "gravel-summit, front flat, material and speed", "scenario": "gravel-summit", "img": "flat0", "seconds": [3, 10], "crop": [0, 136, 408, 120], "panels": [0, 1] },
+        { "kind": "frames", "caption": "sand-block: a block of sand dropped into the left sea ends on the floor with soil over it", "scenario": "sand-block", "img": "flat0", "seconds": [1, 2, 5, 10], "crop": [0, 136, 408, 120], "panels": [0] },
+        { "kind": "frames", "caption": "gravel-middle: gravel on the middle flat, the front flat at 10 s (gravel that crossed lies under the soil)", "scenario": "gravel-middle", "img": "flat0", "seconds": [10], "crop": [0, 136, 408, 120], "panels": [0] },
+        { "kind": "frames", "caption": "gravel-middle, the middle flat", "scenario": "gravel-middle", "img": "flat1", "seconds": [3, 10], "crop": [0, 136, 408, 120], "panels": [0] }
+      ]
+    },
+    {
+      "id": "heaps-never-rest",
+      "n": 2,
+      "title": "Heaps never come to rest: they convect, slump to a dome and stay awake",
+      "short": "heaps never rest",
+      "severity": "high",
+      "area": "granular, sleep",
+      "what": "A sand or gravel heap should stop at its angle of repose within a second of the pour ending and go to sleep. Here it keeps moving: the top subsides at up to 2 cm/s, a core rises in the middle, and over 20 s the cone spreads into a dome over the whole island. The heap and the soil under it loosen to 17 percent voids.",
+      "measured": "At 10 s, 7 s after the pour: sand mean speed 0.044 m/s, 0 percent asleep (sand-summit); gravel 0.052 m/s, 5 percent asleep. sand-summit-20 at 20 s: 0.012 m/s, 28 percent asleep. Sand voids 17.0 percent, 37 percent of its pixels hold 2 or more particles; the soil under it 17.2 and 39.9 percent (0 and 0 at the start).",
+      "where": "front flat, every grain pour",
+      "suspect": "The same as bug 1, which this feeds: the friction step lets a slow creep through, and the sleep test (mean under 2 px/s with nothing over 8 px/s) is never met while the creep and the jitter run.",
+      "test": "A case: sand poured 3 s on a flat floor. By 2 s after the pour every particle under 0.5 cm/s, 90 percent asleep by 4 s, slope within 3 degrees of 33.",
+      "evidence": [
+        { "kind": "img", "caption": "sand-summit-20: vertical motion from 10 s to 20 s, tracked particles, 4 px blocks (red up, blue down, 2 cm/s full)", "src": "sand-summit-20/field-vy-0-10-20.png" },
+        { "kind": "img", "caption": "sand-summit: vertical motion 5 s to 10 s", "src": "sand-summit/field-vy-0-5-10.png" },
+        { "kind": "chart", "caption": "mean speed, front flat, m/s", "lines": [
+          { "scenario": "sand-summit-20", "flat": 0, "material": "sand", "col": "mean_v", "label": "sand" },
+          { "scenario": "sand-summit-20", "flat": 0, "material": "soil", "col": "mean_v", "label": "soil under it" },
+          { "scenario": "gravel-summit", "flat": 0, "material": "gravel", "col": "mean_v", "label": "gravel" }
+        ] },
+        { "kind": "chart", "caption": "share asleep, front flat", "y": [0, 1], "lines": [
+          { "scenario": "sand-summit-20", "flat": 0, "material": "sand", "col": "asleep", "label": "sand" },
+          { "scenario": "sand-summit-20", "flat": 0, "material": "soil", "col": "asleep", "label": "soil" },
+          { "scenario": "idle", "flat": 0, "material": "soil", "col": "asleep", "label": "soil, island left alone" }
+        ] },
+        { "kind": "img", "caption": "sand-summit at 10 s: voids in the sand (red), pixels with 2+ particles (yellow)", "src": "sand-summit/field-voids-0-10-sand.png" },
+        { "kind": "frames", "caption": "sand-summit, front flat: material, speed, packing, sleep", "scenario": "sand-summit", "img": "flat0", "seconds": [10], "crop": [0, 136, 408, 120], "panels": [0, 1, 2, 3] }
+      ]
+    },
+    {
+      "id": "lava-undercuts",
+      "n": 3,
+      "title": "Lava runs under the island and lifts it",
+      "short": "lava lifts the island",
+      "severity": "high",
+      "area": "liquid on grains",
+      "what": "Lava poured on the slope goes into the soil, reaches the floor and spreads out under the whole island, which floats up on it and slides right. By 10 s the island is a flat raft of soil on a layer of lava. Lava (2600 kg/m3) should run down the surface and pool in the sea, maybe eat a channel, not get under a bed of soil.",
+      "measured": "lava-slope: lava centre of mass 12.8 px at 10 s, under everything. Soil centre 27.4 to 34.6 px and x 204 to 224; soil top 80 to 66. The soil is missing from columns 150 to 170 from 2 s. lava-sea: soil centre 27.4 to 37.3 px. The lava stays at 1148 C on average for 10 s.",
+      "where": "front flat",
+      "suspect": "Bug 1 with a liquid: the liquid's pressure pushes into the grains' pore space and nothing resists, the soil being lighter. Liquids should only seep into grains by permeability (slowly, and not at all for lava that freezes).",
+      "test": "A case: lava poured 2 s on a 30-degree soil slope; after 10 s no lava below the soil surface by more than 3 px, soil centre of mass within 1 px.",
+      "evidence": [
+        { "kind": "frames", "caption": "lava-slope, front flat, material", "scenario": "lava-slope", "img": "flat0", "seconds": [1, 2, 3, 5, 10], "crop": [0, 136, 408, 120], "panels": [0] },
+        { "kind": "img", "caption": "lava-slope at 10 s: temperature, hottest particle a pixel", "src": "lava-slope/field-temp-0-10.png" },
+        { "kind": "img", "caption": "lava-slope: vertical motion 5 s to 10 s (red up, blue down)", "src": "lava-slope/field-vy-0-5-10.png" },
+        { "kind": "chart", "caption": "soil centre of mass above the floor, front flat, px", "lines": [
+          { "scenario": "lava-slope", "flat": 0, "material": "soil", "col": "com_y_px", "label": "lava-slope" },
+          { "scenario": "lava-sea", "flat": 0, "material": "soil", "col": "com_y_px", "label": "lava-sea" },
+          { "scenario": "idle", "flat": 0, "material": "soil", "col": "com_y_px", "label": "left alone" }
+        ] },
+        { "kind": "tops", "caption": "lava-slope: the soil's top per column, front flat, a line a second (blue early, red late)", "scenario": "lava-slope", "flat": 0, "cls": "soil", "seconds": [0, 1, 2, 3, 5, 10] },
+        { "kind": "frames", "caption": "lava-slope, the 3D look", "scenario": "lava-slope", "img": "look", "seconds": [2, 5, 10] }
+      ]
+    },
+    {
+      "id": "lava-sea-no-steam",
+      "n": 4,
+      "title": "Lava in the sea makes no steam and no crust; it glows under water for 10 s",
+      "short": "lava in water: no steam",
+      "severity": "high",
+      "area": "heat, look",
+      "what": "Lava poured into the sea should boil water at once: a plume of steam, a hiss of spray, a dark crust on the lava within a second or two. Here the lava sinks to the floor and glows bright under clear water, which barely warms. No water boils. The lava in air on the slope barely cools either.",
+      "measured": "lava-sea: lava mean 1149 C at 1 s, 1146 C at 10 s, coldest particle 1124 C. Water hottest 20.6 C at 1 s, 36.8 C at 10 s. Particles at 99 C or more: 0. Boiled units: 0. lava-slope: lava mean 1148 C at 10 s, coldest 1112 C.",
+      "where": "front flat, any hot material into water",
+      "suspect": "Conduction pixel to pixel is right for 1.5 cm cells and far too slow for this: a water pixel beside 1150 C lava takes over a minute to boil. The real interface is a film a fraction of a millimetre thick. It needs a contact rule below the pixel (boil the water a contact touches, at a flux from the temperature difference) and radiation from lava surfaces, both judged by the look (fire, smoke and steam: the look decides).",
+      "test": "A look case: 1 s of lava into the sea; steam visible above the water within 0.5 s, a dark skin on exposed lava within 3 s.",
+      "evidence": [
+        { "kind": "frames", "caption": "lava-sea, the 3D look", "scenario": "lava-sea", "img": "look", "seconds": [1, 2, 5, 10] },
+        { "kind": "img", "caption": "lava-sea at 2 s: temperature (white is lava, cyan would be water at 99 C)", "src": "lava-sea/field-temp-0-2.png" },
+        { "kind": "img", "caption": "lava-sea at 10 s", "src": "lava-sea/field-temp-0-10.png" },
+        { "kind": "table", "caption": "temperatures from the particle dumps, C", "head": ["s", "lava mean", "lava coldest", "water hottest", "water at 99 C", "boiled"], "rows": [[1, 1149, 1138, 20.6, 0, 0], [2, 1149, 1136, 21.8, 0, 0], [5, 1148, 1130, 27.2, 0, 0], [10, 1146, 1124, 36.8, 0, 0]] }
+      ]
+    },
+    {
+      "id": "lava-splash-speed",
+      "n": 5,
+      "title": "Lava into water throws spray at 11 to 14 m/s",
+      "short": "lava splash too fast",
+      "severity": "medium",
+      "area": "liquid, safety",
+      "what": "The lava hits the sea at about 6 m/s (its own fastest particle: 6.03 m/s). The water it hits is thrown out at up to 13.6 m/s, more than twice the impact speed, with nothing to supply the energy. Water poured the same way peaks at 6.8 m/s. This is the kind of speed the GPU-hang rule asks to treat as a blocker before a browser meets it.",
+      "measured": "lava-sea: fastest particle 13.60 m/s (run.csv), water max 11.01 m/s at 0.75 s, p99 8.97 m/s. water-sea: 6.76 m/s. water-block 8.44 m/s, over free fall from the block's top to the floor (7.5 m/s).",
+      "where": "front flat, a dense liquid into a light one",
+      "suspect": "The pressure step with a 2.6 density ratio between neighbours: the light liquid takes the impulse meant for the heavy one. water-block's 8.4 m/s says it is partly there with one density too.",
+      "test": "A band: in any pour, no particle faster than 1.2 times the fastest free-fall speed from the nozzle or the highest placed matter.",
+      "evidence": [
+        { "kind": "chart", "caption": "fastest particle each tick, m/s", "lines": [
+          { "scenario": "lava-sea", "file": "run", "col": "vmax", "label": "lava-sea" },
+          { "scenario": "water-sea", "file": "run", "col": "vmax", "label": "water-sea" },
+          { "scenario": "water-block", "file": "run", "col": "vmax", "label": "water-block" }
+        ] },
+        { "kind": "frames", "caption": "lava-sea, front flat at 1 s: material and speed", "scenario": "lava-sea", "img": "flat0", "seconds": [1], "crop": [0, 100, 408, 156], "panels": [0, 1] }
+      ]
+    },
+    {
+      "id": "water-carves-canyon",
+      "n": 6,
+      "title": "Water poured on the summit carves a canyon nearly to the floor in 4 s",
+      "short": "water carves canyon",
+      "severity": "high",
+      "area": "liquid on grains",
+      "what": "A 3 s pour of water on the summit cuts a V-shaped slot down through the island, then sits in it as a perched lake. Soil with 5 kPa of cohesion should shed water down its slopes and erode a shallow gully at most. Honey cuts all the way to the floor.",
+      "measured": "water-summit, the lowest soil top near the summit: 45 px at 2 s, 29 at 3 s, 25 at 4 s, 12 at 5 s (from 76): 64 px, about 0.96 m, in 3 s. It refills to 22 px by 10 s. honey-summit: no soil left in columns 197 to 207 from 5 s.",
+      "where": "front flat",
+      "suspect": "Bug 1 again: the liquid displaces soil because the soil cannot hold its shape against the liquid's pressure. The soil flows up around the water (red in the motion field) rather than being eroded.",
+      "test": "A case: 2 s of water onto a soil summit; the soil's top may not fall more than 4 px anywhere.",
+      "evidence": [
+        { "kind": "frames", "caption": "water-summit, front flat, material", "scenario": "water-summit", "img": "flat0", "seconds": [1, 2, 3, 5, 10], "crop": [0, 136, 408, 120], "panels": [0] },
+        { "kind": "tops", "caption": "water-summit: the soil's top per column, front flat", "scenario": "water-summit", "flat": 0, "cls": "soil", "seconds": [0, 2, 3, 4, 5, 10], "x": [130, 280] },
+        { "kind": "img", "caption": "water-summit: vertical motion 5 s to 10 s; the soil rises in a V under the water", "src": "water-summit/field-vy-0-5-10.png" },
+        { "kind": "frames", "caption": "honey-summit, front flat, material", "scenario": "honey-summit", "img": "flat0", "seconds": [2, 3, 5, 10], "crop": [0, 136, 408, 120], "panels": [0] },
+        { "kind": "frames", "caption": "water-summit, the 3D look", "scenario": "water-summit", "img": "look", "seconds": [3, 10] }
+      ]
+    },
+    {
+      "id": "soil-climbs-underwater",
+      "n": 7,
+      "title": "Underwater soil migrates up to the waterline, even with the island left alone",
+      "short": "soil climbs to waterline",
+      "severity": "medium",
+      "area": "liquid on grains",
+      "what": "With nothing done, the submerged parts of the slopes thin out and a shelf builds at the waterline. The water circulates steadily: down along the submerged slopes, up near the far walls. After a pour the toe of the slope is scoured and the soil heaps up just under the surface.",
+      "measured": "idle-30: soil under water 20.7 percent of the front flat's soil at 0 s, 15.0 at 30 s; 48 to 33 percent on the back flat. water-sea-nocross: the toe (columns 55 to 85) scoured, soil at columns 145 to 175 up 4 to 6 px, soil centre 27.42 to 29.35 px.",
+      "where": "every flat, every shore",
+      "suspect": "The sea's residual motion (bug 11) moves soil particles at the surface of the bed one way; the grains are buoyed (bug 1) so they drift up rather than settling back.",
+      "test": "The idle island 30 s: no soil column's top moves more than 2 px.",
+      "evidence": [
+        { "kind": "img", "caption": "idle-30: vertical motion 20 s to 30 s, front flat", "src": "idle-30/field-vy-0-20-30.png" },
+        { "kind": "chart", "caption": "idle-30: share of soil pixels with water above them, percent", "lines": [
+          { "scenario": "idle-30", "flat": 0, "material": "soil", "col": "wet_pct", "file": "body", "label": "front" },
+          { "scenario": "idle-30", "flat": 1, "material": "soil", "col": "wet_pct", "file": "body", "label": "middle" },
+          { "scenario": "idle-30", "flat": 2, "material": "soil", "col": "wet_pct", "file": "body", "label": "back" }
+        ] },
+        { "kind": "tops", "caption": "idle-30: the soil's top, back flat", "scenario": "idle-30", "flat": 2, "cls": "soil", "seconds": [0, 10, 20, 30] },
+        { "kind": "tops", "caption": "water-sea-nocross: the soil's top, front flat", "scenario": "water-sea-nocross", "flat": 0, "cls": "soil", "seconds": [0, 3, 5, 10] },
+        { "kind": "img", "caption": "water-sea-nocross: vertical motion 5 s to 10 s", "src": "water-sea-nocross/field-vy-0-5-10.png" }
+      ]
+    },
+    {
+      "id": "summit-slits",
+      "n": 8,
+      "title": "Vertical slits open in the summit within a second and are frozen in by sleep",
+      "short": "slits in the summit",
+      "severity": "medium",
+      "area": "granular, start",
+      "what": "Two or three one-pixel slits open down from the summit, 15 to 19 rows deep, in the first second, and stay: the island sleeps with them. The summit as built is also a staircase of 4 px steps rather than a slope.",
+      "measured": "idle: slits at columns 195 and 212 of the front flat from 1 s. The same on every run.",
+      "where": "front flat summit; the back flats show the same at half size",
+      "suspect": "The island is built at 4 px steps and the particles relax sideways in the first ticks; cohesion holds the sides of each gap apart. Sleep freezes whatever is there at 0.5 s.",
+      "test": "The idle island 5 s: no empty pixel inside the soil body with soil on both sides and above.",
+      "evidence": [
+        { "kind": "frames", "caption": "idle, the summit, material", "scenario": "idle", "img": "flat0", "seconds": [0, 1, 10], "crop": [170, 160, 70, 50], "scale": 4, "panels": [0] },
+        { "kind": "frames", "caption": "idle, the summit at 10 s: packing and sleep", "scenario": "idle", "img": "flat0", "seconds": [10], "crop": [170, 160, 70, 50], "scale": 4, "panels": [2, 3] }
+      ]
+    },
+    {
+      "id": "soil-loosens",
+      "n": 9,
+      "title": "Soil loosens at rest: voids open and particles pair up",
+      "short": "soil loosens at rest",
+      "severity": "medium",
+      "area": "granular",
+      "what": "The island starts with one particle a pixel. Left alone, voids open inside it and an equal share of pixels gets two particles: particles pair. With sleep off it keeps going.",
+      "measured": "idle, front flat: voids 0 to 3.6 percent at 10 s, pixels with 2+ particles 0 to 6.3 percent. idle-30: 4.3 and 7.9 percent at 30 s. idle-awake (sleep off): 10.7 and 18.2 percent at 10 s.",
+      "where": "every flat's soil",
+      "suspect": "The density correction has no rest-density target for grains, or it lets particles share a pixel when the pressure is low; at rest the jitter shuffles them into pairs.",
+      "test": "The idle island 10 s with sleep off: voids and doubled pixels each under 1 percent.",
+      "evidence": [
+        { "kind": "img", "caption": "idle at 10 s: soil voids (red) and doubled pixels (yellow)", "src": "idle/field-voids-0-10-soil.png" },
+        { "kind": "img", "caption": "idle-awake (sleep off) at 10 s", "src": "idle-awake/field-voids-0-10-soil.png" },
+        { "kind": "img", "caption": "idle-30 at 30 s", "src": "idle-30/field-voids-0-30-soil.png" },
+        { "kind": "chart", "caption": "soil voids and doubled pixels, front flat, percent", "lines": [
+          { "scenario": "idle", "flat": 0, "material": "soil", "col": "voids_pct", "file": "body", "label": "voids, sleep on" },
+          { "scenario": "idle", "flat": 0, "material": "soil", "col": "packed_pct", "file": "body", "label": "2+, sleep on" },
+          { "scenario": "idle-awake", "flat": 0, "material": "soil", "col": "voids_pct", "file": "body", "label": "voids, sleep off" },
+          { "scenario": "idle-awake", "flat": 0, "material": "soil", "col": "packed_pct", "file": "body", "label": "2+, sleep off" }
+        ] }
+      ]
+    },
+    {
+      "id": "water-clumps",
+      "n": 10,
+      "title": "Water at rest clumps: a sixth of its body is voids, a quarter doubled",
+      "short": "water clumps at rest",
+      "severity": "medium",
+      "area": "liquid",
+      "what": "Still water should be one particle a pixel. Within a second it pairs up, leaving holes beside doubled pixels; in the material map this is the speckle in every sea.",
+      "measured": "idle, front water at 10 s: voids 15.6 percent, 2+ particles 28.0 percent. idle-awake: 12.2 and 23.7. idle-30 at 30 s: 17.8 and 40.0.",
+      "where": "every sea",
+      "suspect": "Pairing in the pressure solve: a known failure of particle methods with no repulsion at short range. Bug 9 may share the cause.",
+      "test": "The idle island 10 s: water voids under 3 percent.",
+      "evidence": [
+        { "kind": "img", "caption": "idle at 10 s: water voids (red) and doubled pixels (yellow)", "src": "idle/field-voids-0-10-water.png" },
+        { "kind": "img", "caption": "idle-awake at 10 s", "src": "idle-awake/field-voids-0-10-water.png" },
+        { "kind": "chart", "caption": "water voids and doubled pixels, front flat, percent", "lines": [
+          { "scenario": "idle-30", "flat": 0, "material": "water", "col": "voids_pct", "file": "body", "label": "voids" },
+          { "scenario": "idle-30", "flat": 0, "material": "water", "col": "packed_pct", "file": "body", "label": "2+" }
+        ] }
+      ]
+    },
+    {
+      "id": "sea-never-sleeps",
+      "n": 11,
+      "title": "The sea never settles or sleeps",
+      "short": "sea never sleeps",
+      "severity": "medium",
+      "area": "liquid, sleep",
+      "what": "Left alone for 30 s, the front sea is 6 percent asleep. Particles keep jittering about a pixel a second, a few spike to 0.4 to 1.1 m/s, the surface is rough by 3 px, and a slow circulation runs. Sleep on makes the water faster, not slower.",
+      "measured": "idle-30, front water: 6 percent asleep at 30 s, mean 0.030 m/s, p99 0.069 m/s, fastest 0.55 m/s at 2 s. Tracked motion: 1.5 cm/s. idle at 10 s, mean 0.026 m/s with sleep on, idle-awake 0.014 with sleep off.",
+      "where": "every sea",
+      "suspect": "The GPU liquid's solver residual stays in v; the sleep test reads that, not the motion. Sleeping regions beside awake water make the boundary worse: frozen neighbours give the awake water a hard edge to bounce from.",
+      "test": "The idle island 10 s: water p99 under 1 cm/s, 80 percent asleep.",
+      "evidence": [
+        { "kind": "chart", "caption": "idle-30: water asleep per flat", "y": [0, 1], "lines": [
+          { "scenario": "idle-30", "flat": 0, "material": "water", "col": "asleep", "label": "front" },
+          { "scenario": "idle-30", "flat": 1, "material": "water", "col": "asleep", "label": "middle" },
+          { "scenario": "idle-30", "flat": 2, "material": "water", "col": "asleep", "label": "back" }
+        ] },
+        { "kind": "chart", "caption": "front water mean speed, m/s", "lines": [
+          { "scenario": "idle", "flat": 0, "material": "water", "col": "mean_v", "label": "sleep on" },
+          { "scenario": "idle-awake", "flat": 0, "material": "water", "col": "mean_v", "label": "sleep off" },
+          { "scenario": "idle-30", "flat": 0, "material": "water", "col": "p99_v", "label": "p99, sleep on (30 s)" }
+        ] },
+        { "kind": "img", "caption": "idle-awake: vertical motion 5 s to 10 s", "src": "idle-awake/field-vy-0-5-10.png" },
+        { "kind": "frames", "caption": "idle-30 at 30 s, front flat: speed and sleep", "scenario": "idle-30", "img": "flat0", "seconds": [30], "crop": [0, 136, 408, 120], "panels": [1, 3] }
+      ]
+    },
+    {
+      "id": "liquids-stay-stirred",
+      "n": 12,
+      "title": "Liquids stay stirred long after a pour; vortex cores open holes",
+      "short": "liquids stay stirred",
+      "severity": "medium",
+      "area": "liquid",
+      "what": "Seven seconds after a pour ends the sea is still churning at a third of a metre a second, and the eddies are hollow: rings of water around empty cores.",
+      "measured": "Mean speed of the front flat's poured liquid in the last 2 s: brine 0.23, oil 0.26, water-block water 0.20, water-summit water 0.16 m/s. Hollow rings: water-summit at 2 s, brine-sea at 4 s, oil-sea at 7 s.",
+      "where": "front flat",
+      "suspect": "Too little dissipation: no viscosity on water, and the residual of bug 11 feeding the eddies. Empty cores: the particles centrifuge out and nothing fills the low pressure.",
+      "test": "A case: 3 s of water into the sea; mean speed under 5 cm/s 4 s after the pour, no void over 4 px inside the water.",
+      "evidence": [
+        { "kind": "chart", "caption": "mean speed of the poured liquid, front flat, m/s", "lines": [
+          { "scenario": "brine-sea", "flat": 0, "material": "brine", "col": "mean_v", "label": "brine" },
+          { "scenario": "oil-sea", "flat": 0, "material": "oil", "col": "mean_v", "label": "oil" },
+          { "scenario": "water-block", "flat": 0, "material": "water", "col": "mean_v", "label": "water (block)" },
+          { "scenario": "water-summit", "flat": 0, "material": "water", "col": "mean_v", "label": "water (summit)" }
+        ] },
+        { "kind": "frames", "caption": "water-summit at 2 s and brine-sea at 4 s: material and speed", "scenario": "water-summit", "img": "flat0", "seconds": [2], "crop": [0, 136, 408, 120], "panels": [0, 1] },
+        { "kind": "frames", "caption": "", "scenario": "brine-sea", "img": "flat0", "seconds": [4], "crop": [0, 136, 408, 120], "panels": [0, 1] },
+        { "kind": "frames", "caption": "oil-sea at 7 s", "scenario": "oil-sea", "img": "flat0", "seconds": [7], "crop": [0, 136, 408, 120], "panels": [0, 1] }
+      ]
+    },
+    {
+      "id": "liquids-dont-layer",
+      "n": 13,
+      "title": "Brine does not sink under water; oil stays emulsified for seconds",
+      "short": "liquids don't layer",
+      "severity": "medium",
+      "area": "liquid, densities",
+      "what": "Brine is 1200 kg/m3 against water's 1000; it should run along the floor under the sea within a couple of seconds. It stays mixed through the water, its centre of mass above the water's. Oil does separate to the top, but only by about 10 s, stirred through the water in between.",
+      "measured": "brine-sea at 10 s: brine centre 25.4 px, water 24.8 px, brine still at 0.23 m/s. oil-sea: oil centre 39.5 px over water 20.2 px at 10 s, mixed at 4 to 7 s.",
+      "where": "front flat",
+      "suspect": "The mixing of bug 12 outruns the density separation. Brine in the material map is the water's colour, so check it in the look.",
+      "test": "A case: brine poured 2 s into still water; by 5 s its centre of mass under the water's by at least a quarter of the depth.",
+      "evidence": [
+        { "kind": "chart", "caption": "brine-sea: centre of mass above the floor, front flat, px", "lines": [
+          { "scenario": "brine-sea", "flat": 0, "material": "brine", "col": "com_y_px", "label": "brine" },
+          { "scenario": "brine-sea", "flat": 0, "material": "water", "col": "com_y_px", "label": "water" }
+        ] },
+        { "kind": "chart", "caption": "oil-sea: centre of mass above the floor, front flat, px", "lines": [
+          { "scenario": "oil-sea", "flat": 0, "material": "oil", "col": "com_y_px", "label": "oil" },
+          { "scenario": "oil-sea", "flat": 0, "material": "water", "col": "com_y_px", "label": "water" }
+        ] },
+        { "kind": "frames", "caption": "brine-sea, the 3D look", "scenario": "brine-sea", "img": "look", "seconds": [5, 10] },
+        { "kind": "frames", "caption": "oil-sea, front flat, material", "scenario": "oil-sea", "img": "flat0", "seconds": [4, 7, 10], "crop": [0, 136, 408, 120], "panels": [0] }
+      ]
+    },
+    {
+      "id": "grains-cross-midair",
+      "n": 14,
+      "title": "Grains in mid-air cross to the back flat",
+      "short": "grains cross from mid-air",
+      "severity": "medium",
+      "area": "crossing",
+      "what": "A block of sand placed over the front sea loses 14 percent of itself to the middle flat as it falls, and the crossed sand ends on the middle flat's floor under its soil. Grains should only cross from a bed standing past repose; falling grains are in no column.",
+      "measured": "sand-block: 71 middle-flat particles (284 front units, 14 percent of the block) at 1.25 s, one tick after the block was placed.",
+      "where": "a placed block; pours do not show it (sand-sea: 22 particles over 10 s, from the bed)",
+      "suspect": "A placed block is at rest in its first tick, so the crossing reads it as a standing bed with a 40 px face.",
+      "test": "A case: a sand block placed 60 px above the floor; no particle changes flat before it lands.",
+      "evidence": [
+        { "kind": "chart", "caption": "sand-block: sand particles on the middle flat", "lines": [
+          { "scenario": "sand-block", "flat": 1, "material": "sand", "col": "count", "label": "middle flat" }
+        ] },
+        { "kind": "frames", "caption": "sand-block, middle flat, material", "scenario": "sand-block", "img": "flat1", "seconds": [1, 2, 10], "crop": [0, 136, 408, 120], "panels": [0] }
+      ]
+    },
+    {
+      "id": "soil-towers",
+      "n": 15,
+      "title": "Poured soil stacks into a leaning tower 2 m tall",
+      "short": "poured soil towers",
+      "severity": "low",
+      "area": "granular, constants",
+      "what": "Soil poured on the slope builds a column under the nozzle that leans and overhangs, then settles to a dome far steeper than repose. With 5 kPa of cohesion this is what the constants say: a vertical cut stands to about 2.7 m. But loose poured soil has almost no cohesion; cohesion belongs to a compacted bed.",
+      "measured": "soil-slope: soil top 80 to 134 px (2.0 m) at 3 s, overhanging; a dome at 10 s.",
+      "where": "front flat",
+      "suspect": "Not the solver: the material. A question for Robin: poured soil loose (cohesion near 0 until it has been at rest, or compressed), or keep it as it is?",
+      "test": "If loose: soil poured 3 s stands no steeper than 40 degrees.",
+      "evidence": [
+        { "kind": "frames", "caption": "soil-slope, front flat, material", "scenario": "soil-slope", "img": "flat0", "seconds": [1, 3, 10], "crop": [0, 100, 408, 156], "panels": [0] },
+        { "kind": "frames", "caption": "soil-slope, the 3D look", "scenario": "soil-slope", "img": "look", "seconds": [3, 10] }
+      ]
+    },
+    {
+      "id": "crossing-drain",
+      "n": 16,
+      "title": "The front sea drains 3 cm into the back flats in the first 15 s",
+      "short": "front sea drains at start",
+      "severity": "low",
+      "area": "crossing",
+      "what": "With nothing done, the front sea loses water to the back flats until its level is 2 px lower, then holds. Within the ADR's 3.5 cm, but visible as the shoreline creeping in the first seconds.",
+      "measured": "idle-30: front water 6660 to 6424 particles, top 40 to 38 px. Mass over all flats exact.",
+      "where": "front flat",
+      "suspect": "The island's seas start level per flat in their own pixels, which is not level once the back flats' scale is counted.",
+      "test": "The island built level across flats: front water count within 0.5 percent over 10 s.",
+      "evidence": [
+        { "kind": "chart", "caption": "idle-30: front water particles", "lines": [
+          { "scenario": "idle-30", "flat": 0, "material": "water", "col": "count", "label": "front" }
+        ] }
+      ]
+    },
+    {
+      "id": "jets-as-slabs",
+      "n": 17,
+      "title": "Falling jets draw as solid slabs in the 3D look",
+      "short": "jets draw as slabs",
+      "severity": "low",
+      "area": "look",
+      "what": "A pour's jet, a few pixels wide, is drawn as a wide slab or trumpet with a flat lit top. In cards the narrowing stream is right.",
+      "measured": "water-sea 1 s and 2 s, lava-sea 2 s.",
+      "where": "3D look",
+      "suspect": "The look's depth extent of a column comes from the flat, not from the matter: a thin falling stream gets the full flat's depth.",
+      "test": "A look case on the pour's stream: its drawn width within 2 px of the particles'.",
+      "evidence": [
+        { "kind": "frames", "caption": "water-sea, the 3D look and cards", "scenario": "water-sea", "img": "look", "seconds": [1, 2] },
+        { "kind": "frames", "caption": "", "scenario": "water-sea", "img": "cards", "seconds": [1, 2] },
+        { "kind": "frames", "caption": "lava-sea, the 3D look", "scenario": "lava-sea", "img": "look", "seconds": [2] }
+      ]
+    },
+    {
+      "id": "look-smalls",
+      "n": 18,
+      "title": "Small look faults: streaked liquids, banded back seas, a sliver at the toe, a lens over splashes",
+      "short": "small look faults",
+      "severity": "low",
+      "area": "look",
+      "what": "Liquids shade in vertical streaks (the lava pool, water in cards); the back seas show horizontal bands in cards. A light-blue sliver at the island's left toe at 5 s and 8 s. A transparent dome drawn over a splash (lava-sea 1 s). A ladder pattern in the lava jet's glow.",
+      "measured": "By eye only. One bug or several: say which matter.",
+      "where": "3D look and cards",
+      "suspect": "Per-column shading without smoothing across columns; the sliver and lens are probably the surface words at a steep edge.",
+      "test": "",
+      "evidence": [
+        { "kind": "frames", "caption": "water-sea, the 3D look", "scenario": "water-sea", "img": "look", "seconds": [5, 8] },
+        { "kind": "frames", "caption": "lava-sea, the 3D look", "scenario": "lava-sea", "img": "look", "seconds": [1] },
+        { "kind": "frames", "caption": "lava-slope, cards", "scenario": "lava-slope", "img": "cards", "seconds": [5] }
+      ]
+    }
+  ]
+}
