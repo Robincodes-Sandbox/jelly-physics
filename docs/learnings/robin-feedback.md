@@ -93,3 +93,5 @@ level, lava, tar and gravel stay undulating. The six points (waterline alignment
 a smooth lit seabed with its section, lighting and shadow for the eye height, a glass or meniscus band at the front,
 spray in depth): "all those six points, yes, good ... work on all that in the order that you think is best". ADR 0050
 "The landscape between the flats".
+
+- 2026-10-09, on the hinterland viewer at 414f828 (per-material slopes, viscous liquids kept to their flat): "This is clearly getting somewhere. Still a long way to go, but getting somewhere!"
