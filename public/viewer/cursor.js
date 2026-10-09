@@ -15,7 +15,16 @@ const badge = document.createElement('canvas');
 badge.width = badge.height = SIZE * devicePixelRatio;
 badge.style.cssText = `position:fixed;left:0;top:0;width:${SIZE}px;height:${SIZE}px;pointer-events:none;z-index:15;display:none`;
 document.body.append(badge);
+// Under the badge, with flats (ADR 0050): the depth the tools act on.
+const depth = document.createElement('span');
+depth.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:15;display:none;font-size:10px;line-height:12px;color:#c9cbd0;background:#121316cc;padding:0 3px';
+document.body.append(depth);
 let cx = 0, cy = 0, since = null, angle = 0, last = performance.now();
+
+// The depth's name to show under the badge, empty for none.
+export function setDepth(name) {
+  depth.textContent = name;
+}
 document.addEventListener('pointermove', (e) => { cx = e.clientX; cy = e.clientY; }, { passive: true });
 
 // The share of the heat tool's rate to apply now, called while it is held: FLOOR at the press, rising to 1 at RAMP_S.
@@ -36,8 +45,10 @@ export function draw(mode, rgb, inside, down, erase, sign) {
   if (!heating) since = null;
   if (heating) angle += sign * (SPIN[0] + (SPIN[1] - SPIN[0]) * power()) * dt;
   badge.style.display = inside ? 'block' : 'none';
+  depth.style.display = inside && depth.textContent ? 'block' : 'none';
   if (!inside) return;
   badge.style.transform = `translate(${cx + OFFSET}px, ${cy + OFFSET}px)`;
+  depth.style.transform = `translate(${cx + OFFSET}px, ${cy + OFFSET + SIZE + 1}px)`;
   const g = badge.getContext('2d');
   const k = devicePixelRatio;
   g.setTransform(k, 0, 0, k, 0, 0);

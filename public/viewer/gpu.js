@@ -3,6 +3,7 @@
 // without an adapter, or a device lost mid-run sends the viewer to the CPU wasm, and the status line says why.
 
 import { version } from './cpu.js';
+import { setDepth } from './cursor.js';
 
 // Room for poured particles beyond the scene's own, 32 bytes each on the GPU.
 const EXTRA = 1 << 19;
@@ -71,22 +72,48 @@ export async function start(canvas, i) {
   }
 }
 
-// [ steps the tools one flat back, ] one forward; the hint names the flat. V turns the 3D look off and on; ?depth=0
-// starts with it off. C turns liquid crossing between the flats off and on; ?cross=0 starts with it off.
+// Where the tools act in depth: a button per flat under the tools (front, middle, back for three), the name under the
+// pointer's badge; [ steps one flat back, ] one forward. V turns the 3D look off and on; ?depth=0 starts with it off.
+// C turns liquid crossing between the flats off and on; ?cross=0 starts with it off.
+function depthName(k, n) {
+  if (k === 0) return 'front';
+  if (k === n - 1) return 'back';
+  return n === 3 ? 'middle' : `flat ${k}`;
+}
+
 function stepFlats(view) {
   let flat = 0;
+  const n = view.flats();
   const q = new URLSearchParams(location.search);
   let depth = q.get('depth') !== '0';
   let cross = q.get('cross') !== '0';
   view.depth_look(depth);
   view.crossing(cross);
+  const row = document.createElement('div');
+  row.className = 'modes';
+  row.id = 'depths';
+  row.title = 'where the tools act in depth: [ one back, ] one forward';
+  const buttons = Array.from({ length: n }, (_, k) => {
+    const b = document.createElement('button');
+    b.textContent = depthName(k, n);
+    b.addEventListener('click', () => pick(k));
+    return b;
+  });
+  row.append(...buttons);
+  document.getElementById('shapes')?.before(row);
+  function pick(k) {
+    flat = Math.max(0, Math.min(n - 1, k));
+    view.set_flat(flat);
+    buttons.forEach((b, i) => b.classList.toggle('on', i === flat));
+    setDepth(depthName(flat, n));
+  }
+  pick(0);
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey) return;
     if (e.key === 'v') { depth = !depth; view.depth_look(depth); return; }
     if (e.key === 'c') { cross = !cross; view.crossing(cross); document.title = `crossing ${cross ? 'on' : 'off'}`; return; }
     if (e.key !== '[' && e.key !== ']') return;
-    flat = Math.max(0, Math.min(view.flats() - 1, flat + (e.key === '[' ? 1 : -1)));
-    view.set_flat(flat);
+    pick(flat + (e.key === '[' ? 1 : -1));
     document.title = `flat ${flat}`;
   });
 }

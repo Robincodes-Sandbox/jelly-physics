@@ -111,7 +111,8 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   the back seas. `&depth=0` starts as cards.
 - Look under the front's waterline: the back flats' seabed runs up toward the eye through the water. Pour onto the
   summit: the crater lake shows the island's soil behind it. V to compare with the cards.
-- Pour gravel with [ and ] between pours: on the front, then flat 1, then flat 2. Each pile should stand at its own
+- Pour gravel on the front, then middle, then back (the buttons under the tools, or [ and ]; the depth shows under the
+  pointer). Each pile should stand at its own
   depth, a mound at the front, one out on the sea, one behind the island.
 - Pour into the front's sea for a few seconds and stop: the front stands high, then sloshes into the flats behind and
   levels with them. C switches crossing off and on (the tab title says which); `&cross=0` starts with it off, to
