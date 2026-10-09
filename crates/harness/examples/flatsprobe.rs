@@ -14,6 +14,10 @@ use jp_harness::scenes::SceneId;
 const K: u32 = 3;
 
 fn main() -> Result<(), String> {
+    // FRAME=dir: no run, the measures again on `dir`'s saved frames.
+    if let Some(d) = std::env::var_os("FRAME") {
+        return measure(std::path::Path::new(&d));
+    }
     let a: Vec<String> = std::env::args().collect();
     let flat: u32 = a.get(1).and_then(|v| v.parse().ok()).unwrap_or(1).min(K - 1);
     let at: f32 = a.get(2).and_then(|v| v.parse().ok()).unwrap_or(0.8);
@@ -113,14 +117,29 @@ fn main() -> Result<(), String> {
             );
         }
     }
-    let prov = std::env::var_os("PROV").is_some();
+    // MEASURE=1: the image measures (ADR 0059) on the last frame and the one a tick after it, printed, and the frame
+    // with what each blames over it in `measures.png`. Turns PROV on.
+    let measuring = std::env::var_os("MEASURE").is_some();
+    let prov = measuring || std::env::var_os("PROV").is_some();
     live.set_provenance(prov);
     let (fw, fh, rgba) = live.capture()?;
-    let dir = std::path::Path::new("target/flatsprobe");
+    // OUT=dir: where the pictures go, `target/flatsprobe` otherwise.
+    let out = std::env::var("OUT").unwrap_or_else(|_| "target/flatsprobe".into());
+    let dir = std::path::Path::new(&out);
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    jp_harness::media::png(&dir.join("frame.png"), &jp_render::Image { w: fw as usize, h: fh as usize, rgba }, 1)?;
+    jp_harness::media::png(&dir.join("frame.png"), &jp_render::Image { w: fw as usize, h: fh as usize, rgba: rgba.clone() }, 1)?;
     if prov {
-        provenance(&live, &dir.join("prov.png"))?;
+        let words = provenance(&live, &dir.join("prov.png"))?;
+        // The frame and its words as they came, for measuring again without the GPU.
+        std::fs::write(dir.join("frame.raw"), raw_frame(fw, fh, &rgba, &words)).map_err(|e| e.to_string())?;
+        if measuring {
+            // A tick later, for the flicker at rest.
+            live.tick(dt, Input::default())?;
+            let (_, _, rgba) = live.capture()?;
+            let (_, _, words) = live.provenance()?;
+            std::fs::write(dir.join("frame2.raw"), raw_frame(fw, fh, &rgba, &words)).map_err(|e| e.to_string())?;
+            measure(dir)?;
+        }
     }
     // CARDS=1: the same moment as flat cards, every pixel drawn, to `cards.png`: what each flat's picture holds.
     if std::env::var_os("CARDS").is_some() {
@@ -158,7 +177,7 @@ fn hue(k: Kind) -> [f32; 3] {
 
 /// The provenance as it stands to `out`, a colour by kind, darker with depth (the glass full, the last flat 40 %), and
 /// the pixels of each kind printed.
-fn provenance(live: &Live, out: &std::path::Path) -> Result<(), String> {
+fn provenance(live: &Live, out: &std::path::Path) -> Result<Vec<u32>, String> {
     let (w, h, words) = live.provenance()?;
     let mut count = std::collections::BTreeMap::new();
     let mut rgba = Vec::with_capacity(words.len() * 4);
@@ -219,5 +238,49 @@ fn provenance(live: &Live, out: &std::path::Path) -> Result<(), String> {
             println!("{x:5} {:10} depth {:5.2} flat {} col {:4}  rgb {:3} {:3} {:3}", p.kind.name(), p.depth.unwrap_or(-9.0), p.flat, p.col, c[0], c[1], c[2]);
         }
     }
-    jp_harness::media::png(out, &jp_render::Image { w: w as usize, h: h as usize, rgba }, 1)
+    jp_harness::media::png(out, &jp_render::Image { w: w as usize, h: h as usize, rgba }, 1)?;
+    Ok(words)
+}
+
+/// A frame and its provenance as one file: width, height, the colours, the words, little-endian.
+fn raw_frame(w: u32, h: u32, rgba: &[u8], words: &[u32]) -> Vec<u8> {
+    let mut raw = Vec::with_capacity(8 + rgba.len() + 4 * words.len());
+    raw.extend(w.to_le_bytes());
+    raw.extend(h.to_le_bytes());
+    raw.extend(rgba);
+    raw.extend(words.iter().flat_map(|v| v.to_le_bytes()));
+    raw
+}
+
+/// `raw_frame`'s file read back: width, height, colours, words.
+fn read_frame(path: &std::path::Path) -> Result<(usize, usize, Vec<u8>, Vec<u32>), String> {
+    let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let word = |i: usize| b.get(4 * i..4 * i + 4).map(|v| u32::from_le_bytes([v[0], v[1], v[2], v[3]]));
+    let (w, h) = (word(0).unwrap_or(0) as usize, word(1).unwrap_or(0) as usize);
+    if b.len() != 8 + 8 * w * h {
+        return Err(format!("{}: {} bytes for {w} x {h}", path.display(), b.len()));
+    }
+    let rgba = b[8..8 + 4 * w * h].to_vec();
+    let words = b[8 + 4 * w * h..].as_chunks::<4>().0.iter().map(|v| u32::from_le_bytes(*v)).collect();
+    Ok((w, h, rgba, words))
+}
+
+/// The image measures on `dir`'s `frame.raw` (and `frame2.raw` a tick later, for flicker), printed, with the frame and
+/// what each blames in its colour to `measures.png`.
+fn measure(dir: &std::path::Path) -> Result<(), String> {
+    use jp_harness::flatlook;
+    let (w, h, rgba, words) = read_frame(&dir.join("frame.raw"))?;
+    let f = flatlook::Frame::new(w, h, &rgba, &words)?;
+    let mut all = flatlook::all(&f);
+    if let Ok((w2, h2, rgba2, words2)) = read_frame(&dir.join("frame2.raw")) {
+        // First, so the overlay paints the single-frame measures over it.
+        all.insert(0, flatlook::flicker(&f, &flatlook::Frame::new(w2, h2, &rgba2, &words2)?)?);
+    }
+    println!("measures of {} ({w} x {h}; overlay colour, blamed px, numbers):", dir.display());
+    for m in &all {
+        let c = flatlook::colour(m.name);
+        println!("  #{:02x}{:02x}{:02x} {:7}  {m}", c[0], c[1], c[2], m.blamed());
+    }
+    let out = flatlook::overlay(&f, &rgba, &all);
+    jp_harness::media::png(&dir.join("measures.png"), &jp_render::Image { w, h, rgba: out }, 1)
 }
