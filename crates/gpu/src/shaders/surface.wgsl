@@ -21,6 +21,9 @@ const HEAPS: u32 = 10u;
 const WORDS: u32 = HEAPS + 2u * SLICES;
 const SMOOTH: u32 = 24u;
 const OPEN: u32 = 40u;
+// A liquid top within this of the window's mean colour, summed over the channels in 0..255, counts towards the water's
+// colour; foam at a pour's foot is some 150 off.
+const TOL: f32 = 48.0;
 // The ground's shape is averaged over this many columns either side of its opening.
 const SOFT: u32 = 12u;
 // A liquid's colour is taken this many rows under its surface, where its body is, below the bright surface rows.
@@ -45,6 +48,13 @@ const MAX_ROWS: u32 = 4096u;
 
 fn terrain(c: u32) -> u32 { return look[1u + ctl.nmat * (1u + ctl.nramp) + ctl.nmat * 256u + c]; }
 // Material m's slope in the look's table, after the terrain; 0 for one that levels or has none.
+fn top_rgb(c: u32) -> vec3<f32> { return vec3<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32((c >> 16u) & 255u)); }
+
+fn top_pack(c: vec3<f32>) -> u32 {
+    let v = vec3<u32>(round(clamp(c, vec3<f32>(0.0), vec3<f32>(255.0))));
+    return v.x | (v.y << 8u) | (v.z << 16u);
+}
+
 fn slope(m: u32) -> f32 {
     return bitcast<f32>(look[1u + ctl.nmat * (1u + ctl.nramp) + ctl.nmat * 256u + ctl.vw * ctl.vh + min(m, ctl.nmat - 1u)]);
 }
@@ -217,7 +227,7 @@ fn low(@builtin(global_invocation_id) id: vec3<u32>) {
 // Each column's ground and water, after `low`. The ground's shape is the opening of its bed, the highest of the lows
 // OPEN either side: the ground with every heap narrower than the window lifted off it, slopes and hollows kept as they
 // are. The water's level is the average of the liquid surfaces SMOOTH either side, DRY without one, and its colour
-// the nearest one's.
+// their tops' mean, one colour where the picture shades its top row by the flow.
 @compute @workgroup_size(256)
 fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
@@ -227,8 +237,10 @@ fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = i % ctl.vw;
     var sum = 0.0;
     var k = 0.0;
-    var near = 4u * SMOOTH + 2u;
-    var wcol = 0u;
+    // The water's colour: the mean of the open water's tops over the window, a shallow edge's only where there is
+    // none, then again over the tops within TOL of that, so a few columns of foam at a pour's foot are left out.
+    var mean = vec4<f32>(0.0);
+    var edge = vec4<f32>(0.0);
     for (var d = 0u; d <= 2u * SMOOTH; d++) {
         let xd = i32(x) + i32(d) - i32(SMOOTH);
         if (xd < 0 || xd >= i32(ctl.vw)) { continue; }
@@ -236,11 +248,23 @@ fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
         if (surf[j] == 0u || (surf[j + 1u] & LIQUID_TOP) == 0u) { continue; }
         sum += f32(surf[j]);
         k += 1.0;
-        // Its colour from the nearest column of open water, a shallow edge's only where there is none.
-        let shallow = surf[j] < surf[j + 3u] + 2u * RUN;
-        let a = u32(abs(i32(d) - i32(SMOOTH))) + select(0u, 2u * SMOOTH + 1u, shallow);
-        if (a < near) { near = a; wcol = (surf[j + 1u] & 0xffffffu) | LIQUID_TOP; }
+        let c = vec4<f32>(top_rgb(surf[j + 1u]), 1.0);
+        if (surf[j] < surf[j + 3u] + 2u * RUN) { edge += c; } else { mean += c; }
     }
+    let open = mean.w > 0.0;
+    let m0 = select(edge.xyz / max(edge.w, 1.0), mean.xyz / max(mean.w, 1.0), open);
+    var near = vec4<f32>(0.0);
+    for (var d = 0u; d <= 2u * SMOOTH; d++) {
+        let xd = i32(x) + i32(d) - i32(SMOOTH);
+        if (xd < 0 || xd >= i32(ctl.vw)) { continue; }
+        let j = WORDS * (o + u32(xd));
+        if (surf[j] == 0u || (surf[j + 1u] & LIQUID_TOP) == 0u || (surf[j] < surf[j + 3u] + 2u * RUN) == open) { continue; }
+        let c = top_rgb(surf[j + 1u]);
+        let e = abs(c - m0);
+        if (e.x + e.y + e.z < TOL) { near += vec4<f32>(c, 1.0); }
+    }
+    let rgb = select(m0, near.xyz / max(near.w, 1.0), near.w > 0.0);
+    let wcol = select(0u, top_pack(rgb) | LIQUID_TOP, k > 0.0);
     var m = 0.0;
     for (var d = 0u; d <= 2u * OPEN; d++) {
         let xd = i32(x) + i32(d) - i32(OPEN);

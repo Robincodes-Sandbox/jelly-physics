@@ -68,3 +68,12 @@ Where it fits what exists:
 - cross.wgsl: with want 0 and q > 0 the unit stores the receiver's top as mat, so the m != mat check drops q each
   tick (water into a dry column).
 - The front heap's top over its cut face separates less from the face since the new light (luma 66-74 vs 81).
+- RESOLVED as physics, not look: lava on flat 1 "missing" from the look has soaked into the island's soil and spread
+  under it, cols 9..246 in 5 s (soil on top of each). Darcy through soil pores at mu ~290 Pa s gives ~0.1 mm/s, so
+  this is the in-flat viscous solver far too fluid, the same family as tar spreading 4 -> 345 columns in 14 s. Needs
+  a case on the matter path (porous flow of a viscous liquid through grains, Darcy band), not a look fix.
+- The back-flat "slab" after a 1 s pour on flat 2 is real water: flat 2's left sea stands 20 px over its right
+  (cols 0..48 at 70..74 against 50), a surge front, extruded through the back flat's slab of depth because a 2D
+  flat makes every pour a sheet across its depth. Design question for Robin, not a level bug.
+- FIXED 4e5df83: crossing's momentum check compared the donor with mat (the receiver's top on a tick that traded
+  nothing), dropping q each such tick; now fmat.

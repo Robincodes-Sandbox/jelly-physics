@@ -172,5 +172,32 @@ fn provenance(live: &Live, out: &std::path::Path) -> Result<(), String> {
     let n = words.len() as f32;
     let line: Vec<String> = count.iter().map(|(k, c)| format!("{} {c} ({:.1} %)", k.name(), 100.0 * *c as f32 / n)).collect();
     println!("{}: {}", out.display(), line.join(", "));
+    // The water seen through is one colour at a depth: neighbours in a row, both seen through at the same depth, whose
+    // colours differ by more than 24 summed over the channels are the edges of a bar.
+    let (_, _, frame) = live.capture()?;
+    let (mut pairs, mut jumps) = (0u32, 0u32);
+    for y in 0..h {
+        for x in 1..w {
+            let (i, j) = ((y * w + x) as usize, (y * w + x - 1) as usize);
+            let (p, q) = (Prov::decode(words[i]), Prov::decode(words[j]));
+            if p.kind == Kind::Through && q.kind == Kind::Through && p.depth == q.depth {
+                pairs += 1;
+                let d: i32 = (0..3).map(|c| (i32::from(frame[i * 4 + c]) - i32::from(frame[j * 4 + c])).abs()).sum();
+                jumps += u32::from(d > 24);
+            }
+        }
+    }
+    println!("through: {pairs} neighbour pairs, {jumps} colour jumps over 24");
+    // PROVAT=y:x0-x1: each pixel of that row, what drew it, and the frame's colour there.
+    if let Some((y, xs)) = std::env::var("PROVAT").ok().as_deref().and_then(|v| v.split_once(':')) {
+        let y: u32 = y.parse().unwrap_or(0);
+        let (a, b) = xs.split_once('-').unwrap_or((xs, xs));
+        for x in a.parse().unwrap_or(0)..=b.parse::<u32>().unwrap_or(0).min(w - 1) {
+            let i = (y.min(h - 1) * w + x) as usize;
+            let p = Prov::decode(words[i]);
+            let c = &frame[i * 4..i * 4 + 3];
+            println!("{x:5} {:10} depth {:5.2} flat {} col {:4}  rgb {:3} {:3} {:3}", p.kind.name(), p.depth.unwrap_or(-9.0), p.flat, p.col, c[0], c[1], c[2]);
+        }
+    }
     jp_harness::media::png(out, &jp_render::Image { w: w as usize, h: h as usize, rgba }, 1)
 }
