@@ -5,6 +5,9 @@
     {
       "id": "grains-sink-through-soil",
       "n": 1,
+      "name": "Quicksoil",
+      "layer": "front",
+      "thumb": { "src": "sand-summit-20/flat0-20.png", "crop": [0, 136, 408, 120] },
       "title": "Soil carries no load: denser grains sink through the island and the soil rides up over them",
       "short": "grains sink through soil",
       "severity": "high",
@@ -31,6 +34,9 @@
     {
       "id": "heaps-never-rest",
       "n": 2,
+      "name": "Restless heaps",
+      "layer": "front",
+      "thumb": { "src": "sand-summit-20/field-vy-0-10-20.png" },
       "title": "Heaps never come to rest: they convect, slump to a dome and stay awake",
       "short": "heaps never rest",
       "severity": "high",
@@ -60,6 +66,9 @@
     {
       "id": "lava-undercuts",
       "n": 3,
+      "name": "Lava undercut",
+      "layer": "front",
+      "thumb": { "src": "lava-slope/flat0-10.png", "crop": [0, 136, 408, 120] },
       "title": "Lava runs under the island and lifts it",
       "short": "lava lifts the island",
       "severity": "high",
@@ -85,6 +94,9 @@
     {
       "id": "lava-sea-no-steam",
       "n": 4,
+      "name": "Cold lava",
+      "layer": "front",
+      "thumb": { "src": "lava-sea/look-5.png" },
       "title": "Lava in the sea makes no steam and no crust; it glows under water for 10 s",
       "short": "lava in water: no steam",
       "severity": "high",
@@ -104,6 +116,9 @@
     {
       "id": "lava-splash-speed",
       "n": 5,
+      "name": "Lava spray",
+      "layer": "front",
+      "thumb": { "src": "lava-sea/flat0-1.png", "crop": [410, 100, 408, 156] },
       "title": "Lava into water throws spray at 11 to 14 m/s",
       "short": "lava splash too fast",
       "severity": "medium",
@@ -125,6 +140,9 @@
     {
       "id": "water-carves-canyon",
       "n": 6,
+      "name": "Summit canyon",
+      "layer": "front",
+      "thumb": { "src": "water-summit/flat0-5.png", "crop": [0, 136, 408, 120] },
       "title": "Water poured on the summit carves a canyon nearly to the floor in 4 s",
       "short": "water carves canyon",
       "severity": "high",
@@ -145,6 +163,9 @@
     {
       "id": "soil-climbs-underwater",
       "n": 7,
+      "name": "Climbing soil",
+      "layer": "front",
+      "thumb": { "src": "idle-30/field-vy-0-20-30.png" },
       "title": "Underwater soil migrates up to the waterline, even with the island left alone",
       "short": "soil climbs to waterline",
       "severity": "medium",
@@ -169,6 +190,9 @@
     {
       "id": "summit-slits",
       "n": 8,
+      "name": "Summit slits",
+      "layer": "front",
+      "thumb": { "src": "idle/flat0-10.png", "crop": [170, 160, 70, 50] },
       "title": "Vertical slits open in the summit within a second and are frozen in by sleep",
       "short": "slits in the summit",
       "severity": "medium",
@@ -186,6 +210,9 @@
     {
       "id": "soil-loosens",
       "n": 9,
+      "name": "Loose soil",
+      "layer": "front",
+      "thumb": { "src": "idle/field-voids-0-10-soil.png" },
       "title": "Soil loosens at rest: voids open and particles pair up",
       "short": "soil loosens at rest",
       "severity": "medium",
@@ -210,6 +237,9 @@
     {
       "id": "water-clumps",
       "n": 10,
+      "name": "Clumping water",
+      "layer": "front",
+      "thumb": { "src": "idle/field-voids-0-10-water.png" },
       "title": "Water at rest clumps: a sixth of its body is voids, a quarter doubled",
       "short": "water clumps at rest",
       "severity": "medium",
@@ -231,6 +261,9 @@
     {
       "id": "sea-never-sleeps",
       "n": 11,
+      "name": "Sleepless sea",
+      "layer": "front",
+      "thumb": { "src": "idle-awake/field-vy-0-5-10.png" },
       "title": "The sea never settles or sleeps",
       "short": "sea never sleeps",
       "severity": "medium",
@@ -258,6 +291,9 @@
     {
       "id": "liquids-stay-stirred",
       "n": 12,
+      "name": "Stirred liquids",
+      "layer": "front",
+      "thumb": { "src": "water-summit/flat0-2.png", "crop": [410, 136, 408, 120] },
       "title": "Liquids stay stirred long after a pour; vortex cores open holes",
       "short": "liquids stay stirred",
       "severity": "medium",
@@ -282,6 +318,9 @@
     {
       "id": "liquids-dont-layer",
       "n": 13,
+      "name": "No layering",
+      "layer": "front",
+      "thumb": { "src": "brine-sea/look-10.png" },
       "title": "Brine does not sink under water; oil stays emulsified for seconds",
       "short": "liquids don't layer",
       "severity": "medium",
@@ -307,6 +346,9 @@
     {
       "id": "grains-cross-midair",
       "n": 14,
+      "name": "Airborne crossing",
+      "layer": "hinterland",
+      "thumb": { "src": "sand-block/flat1-2.png", "crop": [0, 136, 408, 120] },
       "title": "Grains in mid-air cross to the back flat",
       "short": "grains cross from mid-air",
       "severity": "medium",
@@ -326,6 +368,9 @@
     {
       "id": "soil-towers",
       "n": 15,
+      "name": "Soil towers",
+      "layer": "front",
+      "thumb": { "src": "soil-slope/flat0-10.png", "crop": [0, 100, 408, 156] },
       "title": "Poured soil stacks into a leaning tower 2 m tall",
       "short": "poured soil towers",
       "severity": "low",
@@ -343,6 +388,8 @@
     {
       "id": "crossing-drain",
       "n": 16,
+      "name": "Sea drain",
+      "layer": "hinterland",
       "title": "The front sea drains 3 cm into the back flats in the first 15 s",
       "short": "front sea drains at start",
       "severity": "low",
@@ -361,6 +408,9 @@
     {
       "id": "jets-as-slabs",
       "n": 17,
+      "name": "Jet slabs",
+      "layer": "hinterland",
+      "thumb": { "src": "water-sea/look-1.png" },
       "title": "Falling jets draw as solid slabs in the 3D look",
       "short": "jets draw as slabs",
       "severity": "low",
@@ -379,6 +429,9 @@
     {
       "id": "look-smalls",
       "n": 18,
+      "name": "Look smalls",
+      "layer": "hinterland",
+      "thumb": { "src": "water-sea/look-8.png" },
       "title": "Small look faults: streaked liquids, banded back seas, a sliver at the toe, a lens over splashes",
       "short": "small look faults",
       "severity": "low",

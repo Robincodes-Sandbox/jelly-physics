@@ -92,7 +92,7 @@ function plot(lines, opts = {}) {
 
 // Series from series.csv, body.csv or run.csv: each line {scenario, flat ('all' sums the flats), material, col, label,
 // file, scale, relative}.
-async function chart(ev) {
+async function chart(ev, size = {}) {
   const lines = [];
   for (const s of ev.lines) {
     const rows = await csv(`${s.scenario}/${s.file || 'series'}.csv`);
@@ -112,7 +112,7 @@ async function chart(ev) {
     if (s.relative) { const b = pts[0]?.[1] || 0; pts = pts.map(([x, y]) => [x, y - b]); }
     lines.push({ label: s.label, pts });
   }
-  return el('figure', {}, el('figcaption', {}, ev.caption || ''), plot(lines, { y: ev.y, xunit: ' s' }));
+  return el('figure', {}, el('figcaption', {}, ev.caption || ''), plot(lines, { y: ev.y, xunit: ' s', ...size }));
 }
 
 // Column tops from tops.csv: one line a second, for one flat and class (soil, grain or liquid).
@@ -161,39 +161,125 @@ function save(id, status, note, saved) {
       const r = await fetch('notes.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status, note }) });
       saved.textContent = r.ok ? `saved ${new Date().toLocaleTimeString()}` : `not saved: ${r.status} (kept in this browser)`;
     } catch (e) { saved.textContent = 'not saved: no server (kept in this browser)'; }
-    navState();
+    cardState();
   }, 600);
 }
 
-function navState() {
-  for (const a of document.querySelectorAll('#nav a')) a.className = (notes[a.dataset.id]?.status || '').replace(/ /g, '');
+const STATUSES = ['unconfirmed', 'confirmed', 'modify', 'not a bug', 'later'];
+const LAYERS = { hinterland: 'hinterland', front: 'front 2D' };
+const status = (b) => notes[b.id]?.status || 'unconfirmed';
+const areas = (b) => (b.area || '').split(',').map((a) => a.trim()).filter(Boolean);
+let list = { bugs: [] };
+// The filters: a set per group, empty meaning all; a bug shows when it matches every group with a choice.
+const GROUPS = [
+  ['layer', (b) => [b.layer]],
+  ['severity', (b) => [b.severity]],
+  ['area', areas],
+  ['status', (b) => [status(b)]],
+];
+const chosen = Object.fromEntries(GROUPS.map(([g]) => [g, new Set(JSON.parse(localStorage.getItem('inspect-f-' + g) || '[]'))]));
+const shown = () => list.bugs.filter((b) => GROUPS.every(([g, f]) => !chosen[g].size || f(b).some((v) => chosen[g].has(v))));
+
+// A bug's thumbnail: its `thumb` image fitted whole into the card, or its first chart drawn small.
+async function thumb(b) {
+  if (!b.thumb) {
+    const ev = (b.evidence || []).find((e) => e.kind === 'chart');
+    if (ev) return (await chart(ev, { w: 288, h: 160 })).querySelector('canvas');
+  }
+  const c = el('canvas', { width: 288, height: 160 });
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  try {
+    const t = b.thumb, i = await img(t.src);
+    const [x, y, w, h] = t.crop || [0, 0, i.width, i.height];
+    const k = Math.min(288 / w, 160 / h);
+    g.drawImage(i, x, y, w, h, (288 - w * k) / 2, (160 - h * k) / 2, w * k, h * k);
+  } catch { g.fillStyle = '#6c6f77'; g.fillText('no picture', 8, 16); }
+  return c;
 }
 
-async function bugs() {
-  const list = await (await fetch('bugs.json', { cache: 'no-store' })).json();
-  document.getElementById('meta').textContent = `${list.bugs.length} bugs, run at ${list.commit} on ${list.date}.`;
-  const nav = document.getElementById('nav');
-  const root = document.getElementById('bugs');
-  for (const b of list.bugs) {
-    nav.append(el('a', { href: `#${b.id}`, 'data-id': b.id }, `${b.n}. ${b.short || b.title}`));
-    const main = el('div', {},
-      el('div', { class: 'head' }, el('span', { class: `sev ${b.severity}` }, b.severity), el('h2', {}, `${b.n}. ${b.title}`), el('span', { class: 'dim' }, b.area || '')),
-      el('p', { html: b.what }));
-    for (const [k, v] of [['measured', b.measured], ['where', b.where], ['suspect', b.suspect], ['test', b.test]]) if (v) main.append(el('p', { html: `<span class="k">${k}:</span> ${v}` }));
-    const ev = el('div', { class: 'ev' });
-    main.append(ev);
-    const st = el('select', {}, ...['unconfirmed', 'confirmed', 'modify', 'not a bug', 'later'].map((s) => el('option', { value: s }, s)));
-    const ta = el('textarea', { placeholder: 'notes: confirm, correct, or say what you see' });
-    const saved = el('div', { class: 'saved' });
-    st.value = notes[b.id]?.status || 'unconfirmed';
-    ta.value = notes[b.id]?.note || '';
-    st.onchange = () => save(b.id, st.value, ta.value, saved);
-    ta.oninput = () => save(b.id, st.value, ta.value, saved);
-    root.append(el('section', { class: 'bug', id: b.id }, main, el('div', { class: 'side' }, st, ta, saved)));
-    for (const e of b.evidence || []) ev.append(await evidence(e));
-  }
-  navState();
+function filters() {
+  const root = document.getElementById('filters');
+  root.replaceChildren(...GROUPS.map(([g, f]) => {
+    const vals = g === 'status' ? STATUSES : [...new Set(list.bugs.flatMap(f))];
+    const row = el('div', {}, el('span', { class: 'k' }, g));
+    for (const v of vals) {
+      const n = list.bugs.filter((b) => f(b).includes(v)).length;
+      if (!n && g !== 'status') continue;
+      const c = el('span', { class: 'chip' + (chosen[g].has(v) ? ' on' : '') }, g === 'layer' ? LAYERS[v] || v : v, el('span', { class: 'dim' }, String(n)));
+      c.onclick = () => {
+        chosen[g].has(v) ? chosen[g].delete(v) : chosen[g].add(v);
+        localStorage.setItem('inspect-f-' + g, JSON.stringify([...chosen[g]]));
+        filters(); grid();
+      };
+      row.append(c);
+    }
+    return row;
+  }));
 }
+
+const cards = new Map();
+async function index() {
+  for (const b of list.bugs) {
+    const a = el('a', { class: 'card', href: `#${b.id}` }, el('canvas', { width: 288, height: 160 }),
+      el('div', {}, el('span', { class: 'nm' }, `${b.n}. ${b.name || b.short}`)),
+      el('div', { class: 'dim' }, b.short || ''),
+      el('div', { class: 'tags' }, el('span', { class: `sev ${b.severity}` }, b.severity), el('span', { class: `layer ${b.layer}` }, LAYERS[b.layer] || b.layer || ''), el('span', { class: 'dim' }, b.area || ''), el('span', { class: 'st' })));
+    cards.set(b.id, a);
+  }
+  filters(); grid(); cardState();
+  for (const b of list.bugs) thumb(b).then((c) => cards.get(b.id).querySelector('canvas').replaceWith(c));
+}
+function grid() { document.getElementById('grid').replaceChildren(...shown().map((b) => cards.get(b.id))); }
+function cardState() {
+  for (const b of list.bugs) {
+    const a = cards.get(b.id), s = status(b);
+    if (!a) continue;
+    a.classList.remove('confirmed', 'notabug', 'modify', 'later');
+    if (s !== 'unconfirmed') a.classList.add(s.replace(/ /g, ''));
+    a.querySelector('.st').textContent = s === 'unconfirmed' ? '' : s;
+  }
+}
+
+// One bug in full: its text, its evidence, and the status and notes; prev and next walk the filtered index.
+async function detail(b) {
+  const main = el('div', {},
+    el('div', { class: 'head' }, el('span', { class: `sev ${b.severity}` }, b.severity), el('span', { class: `layer ${b.layer}` }, LAYERS[b.layer] || ''), el('h2', {}, `${b.n}. ${b.name}: ${b.title}`), el('span', { class: 'dim' }, b.area || '')),
+    el('p', { html: b.what }));
+  for (const [k, v] of [['measured', b.measured], ['where', b.where], ['suspect', b.suspect], ['test', b.test]]) if (v) main.append(el('p', { html: `<span class="k">${k}:</span> ${v}` }));
+  const ev = el('div', { class: 'ev' });
+  main.append(ev);
+  const st = el('select', {}, ...STATUSES.map((s) => el('option', { value: s }, s)));
+  const ta = el('textarea', { placeholder: 'notes: confirm, correct, or say what you see' });
+  const saved = el('div', { class: 'saved' });
+  st.value = status(b);
+  ta.value = notes[b.id]?.note || '';
+  st.onchange = () => save(b.id, st.value, ta.value, saved);
+  ta.oninput = () => save(b.id, st.value, ta.value, saved);
+  document.getElementById('bugs').replaceChildren(el('section', { class: 'bug', id: 'bug-' + b.id }, main, el('div', { class: 'side' }, st, ta, saved)));
+  const seq = shown().includes(b) ? shown() : list.bugs, i = seq.indexOf(b);
+  const link = (o, t) => (o ? el('a', { href: `#${o.id}` }, t) : el('span', { class: 'dim' }, t));
+  document.getElementById('pager').replaceChildren(el('a', { href: '#' }, 'index'), link(seq[i - 1], `prev${seq[i - 1] ? ': ' + seq[i - 1].name : ''}`), link(seq[i + 1], `next${seq[i + 1] ? ': ' + seq[i + 1].name : ''}`), el('span', { class: 'dim' }, `${i + 1} of ${seq.length}, arrow keys walk`));
+  for (const e of b.evidence || []) ev.append(await evidence(e));
+}
+
+let browsed = false;
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  const b = list.bugs.find((x) => x.id === h);
+  const view = b ? 'detail' : h === 'scenarios' ? 'browse' : 'index';
+  for (const v of ['index', 'detail', 'browse']) document.getElementById(v).hidden = v !== view;
+  for (const a of document.querySelectorAll('#views a')) a.classList.toggle('on', a.dataset.v === (view === 'browse' ? 'scenarios' : 'index'));
+  if (b) { detail(b); scrollTo(0, 0); }
+  if (view === 'browse' && !browsed) { browsed = true; browse(); }
+}
+addEventListener('keydown', (e) => {
+  if (document.getElementById('detail').hidden || /TEXTAREA|SELECT|INPUT/.test(document.activeElement?.tagName)) return;
+  const a = [...document.querySelectorAll('#pager a')];
+  if (e.key === 'ArrowLeft' && a[1]?.textContent.startsWith('prev')) location.hash = a[1].getAttribute('href');
+  if (e.key === 'ArrowRight') { const n = a.find((x) => x.textContent.startsWith('next')); if (n) location.hash = n.getAttribute('href'); }
+  if (e.key === 'Escape') location.hash = '';
+});
 
 async function browse() {
   const list = await (await fetch('scenarios.json', { cache: 'no-store' })).json();
@@ -209,21 +295,21 @@ async function browse() {
       el('figure', {}, el('figcaption', {}, 'the flats as cards'), await frame(`${s.name}/cards-${sec.value}.png`, null, 1))];
     for (let f = 0; f < s.flats; f++) {
       const crop = zoom.checked ? [0, 136, 4 * PANEL - 2, 120] : null;
-      kids.push(el('figure', {}, el('figcaption', {}, `flat ${f} (${['front', 'middle', 'back'][f]}): material, speed, packing, sleep`), await frame(`${s.name}/flat${f}-${sec.value}.png`, crop, zoom.checked ? 2 : 1)));
+      kids.push(el('figure', {}, el('figcaption', {}, `flat ${f} (${f === 0 ? 'front' : f === s.flats - 1 ? 'back' : 'middle'}): material, speed, packing, sleep`), await frame(`${s.name}/flat${f}-${sec.value}.png`, crop, zoom.checked ? 2 : 1)));
     }
     fr.replaceChildren(...kids);
   };
   const charts = async () => {
-    const n = sel.value, mats = [...new Set((await csv(`${n}/series.csv`)).map((r) => r.material))];
+    const n = sel.value, fl = [...Array(list.find((x) => x.name === n).flats).keys()], mats = [...new Set((await csv(`${n}/series.csv`)).map((r) => r.material))];
     const ch = document.getElementById('charts');
     const out = [];
     for (const m of mats) {
-      out.push(await chart({ caption: `${m}: particles per flat`, lines: [0, 1, 2].map((f) => ({ scenario: n, flat: f, material: m, col: 'count', label: `flat ${f}` })) }));
-      out.push(await chart({ caption: `${m}: mean speed per flat, m/s`, lines: [0, 1, 2].map((f) => ({ scenario: n, flat: f, material: m, col: 'mean_v', label: `flat ${f}` })) }));
-      out.push(await chart({ caption: `${m}: share asleep per flat`, y: [0, 1], lines: [0, 1, 2].map((f) => ({ scenario: n, flat: f, material: m, col: 'asleep', label: `flat ${f}` })) }));
-      out.push(await chart({ caption: `${m}: centre of mass above the floor per flat, px`, lines: [0, 1, 2].map((f) => ({ scenario: n, flat: f, material: m, col: 'com_y_px', label: `flat ${f}` })) }));
-      out.push(await chart({ caption: `${m}: voids in its body, %`, lines: [0, 1, 2].map((f) => ({ scenario: n, flat: f, material: m, col: 'voids_pct', file: 'body', label: `flat ${f}` })) }).catch(() => null));
-      out.push(await chart({ caption: `${m}: its pixels holding 2+ particles, %`, lines: [0, 1, 2].map((f) => ({ scenario: n, flat: f, material: m, col: 'packed_pct', file: 'body', label: `flat ${f}` })) }).catch(() => null));
+      out.push(await chart({ caption: `${m}: particles per flat`, lines: fl.map((f) => ({ scenario: n, flat: f, material: m, col: 'count', label: `flat ${f}` })) }));
+      out.push(await chart({ caption: `${m}: mean speed per flat, m/s`, lines: fl.map((f) => ({ scenario: n, flat: f, material: m, col: 'mean_v', label: `flat ${f}` })) }));
+      out.push(await chart({ caption: `${m}: share asleep per flat`, y: [0, 1], lines: fl.map((f) => ({ scenario: n, flat: f, material: m, col: 'asleep', label: `flat ${f}` })) }));
+      out.push(await chart({ caption: `${m}: centre of mass above the floor per flat, px`, lines: fl.map((f) => ({ scenario: n, flat: f, material: m, col: 'com_y_px', label: `flat ${f}` })) }));
+      out.push(await chart({ caption: `${m}: voids in its body, %`, lines: fl.map((f) => ({ scenario: n, flat: f, material: m, col: 'voids_pct', file: 'body', label: `flat ${f}` })) }).catch(() => null));
+      out.push(await chart({ caption: `${m}: its pixels holding 2+ particles, %`, lines: fl.map((f) => ({ scenario: n, flat: f, material: m, col: 'packed_pct', file: 'body', label: `flat ${f}` })) }).catch(() => null));
     }
     out.push(await chart({ caption: 'particles in the world (a back flat\'s particle is four front ones)', lines: [{ scenario: n, file: 'run', col: 'particles', label: 'particles' }] }));
     out.push(await chart({ caption: 'fastest particle, m/s', lines: [{ scenario: n, file: 'run', col: 'vmax', label: 'vmax' }] }));
@@ -237,5 +323,11 @@ async function browse() {
 }
 
 await loadNotes();
-await bugs().catch((e) => document.getElementById('bugs').append(el('p', {}, 'no bugs.json yet: ' + e.message)));
-await browse();
+try {
+  list = await (await fetch('bugs.json', { cache: 'no-store' })).json();
+  const by = (l) => list.bugs.filter((b) => b.layer === l).length;
+  document.getElementById('meta').textContent = `${list.bugs.length} bugs (${by('hinterland')} hinterland, ${by('front')} front 2D), run at ${list.commit} on ${list.date}.`;
+  await index();
+} catch (e) { document.getElementById('grid').append(el('p', {}, 'no bugs.json yet: ' + e.message)); }
+addEventListener('hashchange', route);
+route();

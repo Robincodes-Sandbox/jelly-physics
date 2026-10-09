@@ -35,20 +35,39 @@ nav a.confirmed{color:#7fbf7f}nav a.notabug{color:#6c6f77;text-decoration:line-t
 table{border-collapse:collapse}
 td,th{padding:1px 10px 1px 0;text-align:left;font-weight:normal;font-variant-numeric:tabular-nums}
 th{color:#6c6f77}
-#browse{border-top:1px solid #2a2c31;margin-top:20px;padding-top:12px}
+#browse{margin-top:8px}
 #browse .ctl{display:flex;gap:10px;align-items:center;margin:6px 0}
 #browse input[type=range]{width:360px}
+#views{display:flex;gap:14px;margin:10px 0 4px}
+#views a{text-decoration:none;color:#6c6f77}#views a.on{color:#e6e7ea;border-bottom:1px solid #e6e7ea}
+.filters{display:flex;flex-direction:column;gap:4px;margin:8px 0 12px}
+.filters div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.filters .k{width:70px}
+.chip{padding:1px 8px;border:1px solid #33363c;cursor:pointer;user-select:none;color:#8b8e96}
+.chip.on{border-color:#9fb6c8;color:#e6e7ea;background:#1d2329}
+.chip .dim{margin-left:4px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.card{border:1px solid #2a2c31;padding:6px;cursor:pointer;text-decoration:none;color:inherit;display:block}
+.card:hover{border-color:#556}
+.card canvas{display:block;width:100%;image-rendering:pixelated;background:#0d0e10;margin-bottom:6px}
+.card .nm{color:#e6e7ea;font-weight:600}
+.card .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.card.confirmed{border-color:#4f7f4f}.card.notabug{opacity:.45}.card.modify{border-color:#8f7a3a}
+.layer{color:#9fb6c8}.layer.hinterland{color:#b08fd0}
+#pager{display:flex;gap:14px;margin:6px 0}
+#pager a{text-decoration:none}
 </style>
-<h1>inspection: the <code>?flats=3</code> island, scenario by scenario</h1>
-<div id="about">
+<h1>inspection: the <code>?flats</code> island, scenario by scenario</h1>
+<p id="meta" class="dim"></p>
+<details id="about"><summary class="dim">how it was made, and the map legend</summary>
 <p>Each scenario is the viewer's island (three flats, crossing on, sleep on unless said) on the live GPU path at half the viewer's canvas, stepped in sim time by <code>cargo run --release -p jp-harness --features gpu --example inspect</code>, so a busy machine changes nothing but how long it takes. Every second it keeps the 3D look, the flats as cards, and four maps of each flat's grid (world pixels, the flat's air included):</p>
 <p id="legend">material | speed, 0.01 to 10 m/s on a log scale, and an arrow per 8 px block for its mean velocity (red tip; 100 px/s is 7 px) | particles a pixel<span style="background:#2846a0"></span>1<span style="background:#3ca050"></span>2<span style="background:#dcc83c"></span>3<span style="background:#e63c32"></span>4+ | sleep<span style="background:#3c6ee6"></span>asleep<span style="background:#969696"></span>awake, still<span style="background:#f08c28"></span>awake, moving. The dotted line is the sea's starting level.</p>
-<p>Per bug: status and notes on the right, saved as you type to <code>docs/inspect/notes.json</code>. Series are from <code>series.csv</code> (each quarter second, per flat and material) and <code>tops.csv</code> (each second, per column). <span id="meta" class="dim"></span></p>
-</div>
-<nav id="nav"></nav>
-<div id="bugs"></div>
-<section id="browse">
-<h2>every scenario</h2>
+<p>Per bug: status and notes on the right, saved as you type to <code>docs/inspect/notes.json</code>. Series are from <code>series.csv</code> (each quarter second, per flat and material) and <code>tops.csv</code> (each second, per column).</p>
+</details>
+<nav id="views"><a href="#" data-v="index">bugs</a><a href="#scenarios" data-v="scenarios">scenarios</a></nav>
+<section id="index"><div class="filters" id="filters"></div><div id="grid"></div></section>
+<section id="detail" hidden><div id="pager"></div><div id="bugs"></div></section>
+<section id="browse" hidden>
 <div class="ctl"><select id="scen"></select><input id="sec" type="range" min="0" max="10" value="1"><span id="secv"></span><label><input id="zoom" type="checkbox"> crop the flats to the sea and island</label></div>
 <p id="scenNote" class="dim"></p>
 <div class="ev" id="frames"></div>
