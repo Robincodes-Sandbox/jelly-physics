@@ -159,7 +159,7 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
 - https://pixel-game-4.projects.localhost/inspect/: the bug list, index first, filter by layer (front 2D or
   hinterland), round, severity or area. Each bug has a status and a notes box that save as
   you type; the browser at the bottom steps through any scenario second by second.
-- https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
+- https://pixel-game-4.projects.localhost/b/hinterland/ (three flats by default now, `?flats=1` for the plain sandbox, `?flats=5` for five): an island of soil in a sea, now as one landscape in
   depth. Watch the drift for a few seconds; V switches to the old cards and back. Pour with the drop tool; [ steps the
   tools one flat back, ] one forward (the tab title names the flat). Pour a lot into the front and watch it climb over
   the back seas. `&depth=0` starts as cards.

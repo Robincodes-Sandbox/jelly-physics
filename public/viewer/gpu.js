@@ -49,8 +49,10 @@ export async function open(canvas, scene, size, density = 1) {
   const m = await glue();
   let view;
   try {
-    // ?flats=3: the sandbox stacked into flats with an island in each (ADR 0050); [ and ] step the tools' flat, V the look.
-    const flats = Number(new URLSearchParams(location.search).get('flats')) || 1;
+    // The sandbox stacked into flats with an island in each (ADR 0050); [ and ] step the tools' flat, V the look. Three
+    // unless ?flats=n says otherwise (?flats=1 is the plain sandbox); a replay keeps one, as recordings do not store it.
+    const q = new URLSearchParams(location.search);
+    const flats = Number(q.get('flats')) || (q.has('replay') ? 1 : 3);
     view = flats > 1
       ? await m.GpuView.create_flats(canvas, flats, size, EXTRA * density * density * flats)
       : await m.GpuView.create(canvas, scene, size, EXTRA * density * density);
