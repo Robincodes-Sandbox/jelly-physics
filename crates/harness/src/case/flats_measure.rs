@@ -77,6 +77,8 @@ pub const NAMES: &[(&str, &str)] = &[
     ("columns", ""),
     ("look_columns", ""),
     ("look_columns_share", ""),
+    ("bed_columns", ""),
+    ("look_bed_agree", ""),
     ("heap_depth", "flats"),
     ("heap_peak_px", "front px"),
     ("repose_deg", "deg"),
@@ -216,32 +218,6 @@ fn look_sea_phantom(s: &Sample, fl: &Filter) -> (f64, f64, f64) {
     (at.len() as f64 / f64::from(seas), x, f64::from(over))
 }
 
-/// Every column of every flat at one sample, as CSV: the particles' top (rows above the inner floor) and whether it
-/// is water, beside the look's words for it (height, level, bed, median; rows above the floor, -1 where dry) and
-/// whether the look calls its top liquid. For finding which columns a measure blames and why.
-pub fn columns_csv(s: &Sample) -> String {
-    let mut out = String::from("flat,col,top_px,top_water,look_h,look_level,look_bed,look_median,look_liquid_top\n");
-    let w = WALL as f32;
-    for f in 0..s.flats {
-        let fl = Filter { flat: Some(f), ..Filter::default() };
-        for ((c, t), wd) in columns_of(s, &fl).zip(tops(s, &fl)).zip(words(s, &fl)) {
-            let (top, wet) = t.map_or((f32::NAN, false), |(y, wet)| (y, wet));
-            let level = word_f(wd[2]);
-            let level = if level < 0.0 { -1.0 } else { level - w };
-            let row = format!(
-                "{f},{c},{top},{},{},{level},{},{},{}\n",
-                u8::from(wet),
-                wd[0] as f32 - w,
-                wd[3] as f32 - w,
-                word_f(wd[8]) - w,
-                u8::from(wd[1] & 0x0100_0000 != 0)
-            );
-            out.push_str(&row);
-        }
-    }
-    out
-}
-
 fn levels(s: &Sample, fl: &Filter) -> Vec<f32> {
     smooth(&sea(s, fl)).into_iter().flatten().collect()
 }
@@ -304,6 +280,25 @@ fn columns(s: &Sample, fl: &Filter) -> f64 {
         }
     }
     n.iter().filter(|&&k| k >= 2).count() as f64
+}
+
+/// Columns of the flat whose bed, the first run of particles from the top that is not the water, is the material's;
+/// with it the agreement of those with the columns the look takes for the material's (`look_columns`): the columns in
+/// both over the columns in either. Lava that sinks under its sea is the bed there and the look rightly draws it;
+/// lava under soil is not.
+fn bed_columns(s: &Sample, fl: &Filter) -> Result<(f64, f64), String> {
+    let m = fl.material.ok_or("bed_columns needs a material")?;
+    let slope = *s.slopes.get(usize::from(m)).ok_or("no slope for the material")?;
+    let fl = Filter { flat: Some(fl.flat.unwrap_or(0)), ..*fl };
+    let (mut bed, mut both, mut either) = (0usize, 0usize, 0usize);
+    for (b, w) in bed_materials(s, &fl).into_iter().zip(words(s, &fl)) {
+        let in_bed = b == Some(m);
+        let in_look = w[0] != 0 && (word_f(w[9]) - slope).abs() < 1e-4;
+        bed += usize::from(in_bed);
+        both += usize::from(in_bed && in_look);
+        either += usize::from(in_bed || in_look);
+    }
+    Ok((bed as f64, if either > 0 { both as f64 / either as f64 } else { f64::NAN }))
 }
 
 /// Columns of the flat whose surface the look takes for the material's: a surface whose bed stands at its slope.
@@ -374,6 +369,8 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
         "look_level_spread_px" => median_spread(look_levels(s, fl)).1,
         "columns" => columns(s, fl),
         "look_columns" => look_columns(s, fl)?,
+        "bed_columns" => bed_columns(s, fl)?.0,
+        "look_bed_agree" => bed_columns(s, fl)?.1,
         "look_columns_share" => {
             let n = columns(s, fl);
             if n > 0.0 { look_columns(s, fl)? / n } else { f64::NAN }
@@ -456,3 +453,8 @@ pub fn image_unit(name: &str) -> Option<&'static str> {
 #[cfg(test)]
 #[path = "flats_measure_tests.rs"]
 mod tests;
+
+#[path = "flats_columns.rs"]
+mod columns;
+pub use columns::columns_csv;
+use columns::bed_materials;
