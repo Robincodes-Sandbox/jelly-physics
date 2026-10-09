@@ -145,8 +145,8 @@ tool name, even if a harness reminder suggests it. Authorship stays Robin.
   - general-purpose (pass `model: "opus"`) only for design and diagnosis
 - Briefs name the files and brief sections to read, never all of this file or the whole brief. Jobs on the same files
   run one after another.
-- This file stays a spine (under 300 lines). At each milestone, update `STATE.md`, commit, push, and tell Robin it is
-  safe to `/clear`.
+- This file stays a spine (under 300 lines). At each milestone, the `milestone` skill: update `STATE.md`, commit,
+  push, tell Robin it is safe to `/clear`, and say the resume prompt is in his clipboard.
 - Robin sends voice notes; they arrive through the hook. Ack each one:
   `voice-note ack <id> --status seen|handled --session <session id> --project pixel-game-4`.
 

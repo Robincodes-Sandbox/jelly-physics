@@ -96,3 +96,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 
 - 2026-10-09, on the hinterland viewer at 414f828 (per-material slopes, viscous liquids kept to their flat): "This is clearly getting somewhere. Still a long way to go, but getting somewhere!"
 - 2026-10-09: "hold back on agents now please (let them finish) just run everything yourself now" -- after seven agents in a morning; let running ones finish, start none.
+- 2026-10-09: "is the prompt in my clipboard, ensure that you always do that and say so after saying safe to clear" -- then "add that to skill": the user-scope `milestone` skill (`~/.claude/skills/milestone/`) puts a resume prompt on the clipboard at every milestone and says so after the safe-to-clear line.
