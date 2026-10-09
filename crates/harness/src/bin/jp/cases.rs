@@ -214,12 +214,18 @@ fn write_index(dir: &Path, all: &[case::Case], results: &[(usize, Result<run::Ca
 
 fn dump_at(c: &case::Case, t: f64, file: &str) -> Result<(), String> {
     if c.flats.is_some() {
-        // A flats case runs on the live GPU path to t and writes its columns there: particles' tops beside the look's.
+        // A flats case runs on the live GPU path to t and writes its columns there: particles' tops beside the look's;
+        // and the frame with its provenance beside them (`.raw`, for `FRAME=<file> flatsprobe`) where it has one.
         let mut short = c.clone();
         short.seconds = t;
         let r = case::flats::run(&short)?;
         std::fs::write(file, r.columns.unwrap_or_default()).map_err(|e| e.to_string())?;
         println!("{}: columns at {t} s to {file}", c.id);
+        if let Some(raw) = r.raw {
+            let at = Path::new(file).with_extension("raw");
+            std::fs::write(&at, raw).map_err(|e| e.to_string())?;
+            println!("{}: frame at {t} s to {}", c.id, at.display());
+        }
         return Ok(());
     }
     let (table, settings) = c.data()?;

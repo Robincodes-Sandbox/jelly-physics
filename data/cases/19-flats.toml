@@ -814,3 +814,39 @@ reduce = "last"
 range = [0, 0]
 kind = "look"
 basis = "a sea at rest meets its shores at the ground"
+
+[[case]]
+id = "flats/pour-stream-look"
+category = "flats"
+title = "a pour's stream is drawn as falling grains, not as the heap it falls on"
+about = "The island, crossing off; 3 s of gravel on the front at the island's right shoulder, 1 s at rest. The look's height (word 0) in each column whose top is matter, against the top of the particles not in flight (falling slower than 0.5 m/s). Before the grains in flight were flagged (view.wgsl FALLING) the stream was the column's surface: its top, 75 to 137 rows over the pile, stood as a heap and the cones carried it through the depth as a striped arch over the whole pour."
+flats = 3
+setup = "island"
+cross = false
+seconds = 4
+sample_hz = 4
+[[case.do]]
+pour = "gravel"
+flat = 0
+x = 0.8
+for_s = 3.0
+[[case.series]]
+name = "over_px"
+measure = "look_over_rest_px"
+flat = 0
+[[case.series]]
+name = "over_cols"
+measure = "look_over_rest_cols"
+flat = 0
+[[case.expect]]
+series = "over_px"
+reduce = "max"
+range = [0, 12]
+kind = "look"
+basis = "the look's matter tops stand at most 12 rows over the matter at rest (7 measured, a grain slowing as it lands; 137 with the stream as the surface)"
+[[case.expect]]
+series = "over_cols"
+reduce = "max"
+range = [0, 4]
+kind = "look"
+basis = "at most 4 columns over by more than 3 rows (1 measured; 43 with the stream as the surface)"

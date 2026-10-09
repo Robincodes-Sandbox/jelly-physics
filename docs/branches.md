@@ -118,9 +118,12 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   particle fell, are drawn as the soil and no longer flicker (cracks 9 % of the front's matter at rest to 1 %).
   Gaps up to two pixels between the grains of a pile's top no longer show the sky through it, in front or behind
   (gravel on the front: 360 px of sky in the pile to 45, beside grains still falling); the picture in depth 2.0 ms to
-  1.6 by skipping pixels already drawn. Guarded by `jp cases flats/` (`front-gravel-look`, `rest-look`).
+  1.6 by skipping pixels already drawn. A wide pour's stream is drawn as falling grains, not as the heap it falls
+  on: before, its top stood as the pile's and was carried through the depth as a striped arch over the whole pour
+  (75 to 137 rows over the pile, now 7 at most). Guarded by `jp cases flats/` (`front-gravel-look`, `rest-look`,
+  `pour-stream-look`).
 - Known wrong (2026-10-09): lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
-  viscous solver far too fluid; the water it lifts, and water poured on the back flat, stand as tall sheets with hard
+  viscous solver far too fluid (the look draws it right: lava where it is the bed, soil over it where it soaked); the water it lifts, and water poured on the back flat, stand as tall sheets with hard
   sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
   over the front's surface line.
 

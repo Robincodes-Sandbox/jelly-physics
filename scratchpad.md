@@ -88,3 +88,10 @@ Where it fits what exists:
   teeth; Through standing up to 15 rows over the meniscus (gravel x 260-310); Seabed over the meniscus (lava x~850);
   Seabed/Meniscus source column stuck at 5 across x 24-144 (lava); pinholes in the heap's card fringe (~90 px, every
   scene); vertical stripes on slab faces.
+- RESOLVED as measure (bc69f1c): lava-look-columns counted columns holding any lava, buried under soil included; the
+  look draws lava where it is the bed (agreement 0.85-0.98).
+- FIXED (next commit): a wide pour's stream was the column's surface word, so the heap cones drew it as an arch
+  through the depth with striped faces. Grains falling faster than 0.5 m/s are flagged FALLING in view.wgsl and
+  skipped by surface.wgsl as drops are. `look_over_rest_px` 137 -> 7. The splash "meniscus teeth" are blobs of front
+  water over the column's surface, drawn as is: minor beside this.
+

@@ -31,6 +31,11 @@ const SPRAY: u32 = 8u;
 const GRAIN_AT: u32 = 8u;
 // Bits 14 to 18: a liquid pixel's material, for the 3D look to tell a liquid that levels from one that stands.
 const LMAT_AT: u32 = 14u;
+// Set by `drops` on a pixel whose grain falls faster than FALL_M_S: in flight, so not a heap's surface to the 3D look.
+// The pour leaves the nozzle at 0.3 m/s or more and gathers speed; grains sliding down a heap's face move a few tenths
+// of that, mostly across.
+const FALLING: u32 = 0x80000u;
+const FALL_M_S: f32 = 0.5;
 
 // A particle's material and colour seed (taken.rs `word`).
 fn mat(p: Part) -> u32 { return p.m & 0xffffu; }
@@ -215,10 +220,11 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     // Grains after drops, as the CPU draws them.
     let g = atomicLoad(&tag[2u * npix() + c]);
     if (g != 0u) {
-        let m = parts[g - 1u].m;
+        let q = parts[g - 1u];
+        let m = q.m;
         img[c] = look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)];
         atomicAnd(&flags[c], ~SPRAY);
-        atomicOr(&flags[c], (min(m & 0xffffu, 62u) + 1u) << GRAIN_AT);
+        atomicOr(&flags[c], ((min(m & 0xffffu, 62u) + 1u) << GRAIN_AT) | select(0u, FALLING, q.v.y < -FALL_M_S));
     }
 }
 
