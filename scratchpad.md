@@ -55,3 +55,16 @@ Where it fits what exists:
 - Crossing heads: counts are no height (0.85 to 1.15 a pixel at rest). What worked: occupancy bits, a window test for
   the surface, the top liquid row for films and pores unless a gap of 4 rows, median over the wet columns, falling
   liquid left out. Same toolkit will serve the grains' crossing (their surface is the heap's top, no film case).
+
+## 2026-10-09 flats look defects, for ADR 0059 cases (each gets a small case, WRONG until fixed)
+
+- Pale vertical bar in the front's raised water (gravel pour on the front, crossing off; /tmp/merged-g0.png x~340).
+- The front sea raised by a pour ends in a hard vertical edge mid-frame (same frame, x~740), no change of matter behind.
+- Lava on the middle flat sinks under its sea: no lava visible anywhere; the look draws ~60 lava columns against
+  ~140 particles' span (viscous agent's finding 1).
+- Water lifted by that lava, and water poured on the back flat, stand as tall flat-topped sheets with vertical sides
+  (strip /tmp/strip-s10.png shots 3 and 4): heightfield runs of a stream or surge drawn through depth.
+- Tar spreads in its own flat from 4 to 345 columns in 14 s at nu 97 m^2/s: the in-flat solver is not that viscous.
+- cross.wgsl: with want 0 and q > 0 the unit stores the receiver's top as mat, so the m != mat check drops q each
+  tick (water into a dry column).
+- The front heap's top over its cut face separates less from the face since the new light (luma 66-74 vs 81).
