@@ -112,9 +112,14 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   occlusion at their feet and in valleys; colour stays the material's.
 - Viscous liquids cross by a front that travels the flats' spacing at the film's speed (2de126f): honey crosses,
   lava a little while hot, tar never; water as before.
-- Known wrong (2026-10-09 strip): lava poured on the middle flat sinks under its sea and never reads as lava; the
-  water it lifts, and water poured on the back flat, stand as tall sheets with hard sides. The harness of ADR 0059
-  is being built to catch these as small cases before they are fixed.
+- Look fixes measured by the ADR 0059 harness (flatsprobe `MEASURE=1`): the pale bar in the front's water is gone
+  (one colour for the water seen through, foam left out); a sea raised by a pour no longer ends in a wall of water
+  past its shore (the level follows a film down the slope); the dark scratches through the soil, gaps where no
+  particle fell, are drawn as the soil and no longer flicker (cracks 9 % of the front's matter at rest to 1 %).
+- Known wrong (2026-10-09): lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
+  viscous solver far too fluid; the water it lifts, and water poured on the back flat, stand as tall sheets with hard
+  sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
+  over the front's surface line.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
