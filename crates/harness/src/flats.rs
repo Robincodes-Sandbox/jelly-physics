@@ -71,6 +71,36 @@ pub fn island(k: u32, d: i32, table: &Table, sc: &scenes::Scene) -> (Vec<Command
     (c, view)
 }
 
+/// The sandbox stacked `k` times at density `d`, bare: a sea `sea` rows deep in each flat's own play pixels, between
+/// rock shoulders that leave a basin `basin[0]` wide in the middle and stand `basin[1]` tall (none at the full width).
+/// The small world of a flats case (ADR 0059): what is poured is all that is there.
+pub fn floor(k: u32, d: i32, sea: i32, basin: [i32; 2], table: &Table, sc: &scenes::Scene) -> Result<(Vec<Command>, View), String> {
+    let k = k.clamp(1, MAX) as i32;
+    let water = table.id("water").ok_or("no water")?;
+    let rock = table.id("rock").ok_or("no rock")?;
+    let (bw, bh) = (basin[0].clamp(8, SANDBOX_W), basin[1].max(0));
+    let (x0, x1) = (WALL + (SANDBOX_W - bw) / 2, WALL + (SANDBOX_W + bw) / 2);
+    let mut c = Vec::new();
+    for f in 0..k {
+        let up = f * STRIDE * d;
+        let at = |x0: i32, y0: i32, x1: i32, y1: i32| PixelRect { x0: x0 * d, y0: y0 * d + up, x1: x1 * d, y1: y1 * d + up };
+        for s in &sc.commands {
+            if let Stamped { tick: 0, command: Command::Fill { material, rect }, .. } = s {
+                c.push(Command::Fill { material: *material, rect: PixelRect { y0: rect.y0 + up, y1: rect.y1 + up, ..*rect } });
+            }
+        }
+        if bw < SANDBOX_W && bh > 0 {
+            c.push(Command::Fill { material: rock, rect: at(WALL, WALL, x0, WALL + bh) });
+            c.push(Command::Fill { material: rock, rect: at(x1, WALL, WALL + SANDBOX_W, WALL + bh) });
+        }
+        if sea > 0 {
+            c.push(Command::Fill { material: water, rect: at(x0, WALL, x1, WALL + sea) });
+        }
+    }
+    let view = View { h: sc.view.h + ((k - 1) * STRIDE * d) as usize, ..sc.view };
+    Ok((c, view))
+}
+
 /// `look` drawn as `k` flats of the island at density `d`, `one` the view of a single flat.
 #[cfg(feature = "gpu-view")]
 pub fn look(look: &mut jp_gpu::Look, k: u32, d: i32, one: View) {
