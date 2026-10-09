@@ -8,6 +8,8 @@
   never show. Gravity is halved from the air below flat 1 (`Params.grow`, `gk`); `flatsdrop` measures it exact.
 - 43k particles, 91 fps headless.
 - **Next:**
+  - Robin's verdicts on the bug list at https://pixel-game-4.projects.localhost/inspect/ (notes in
+    `docs/inspect/notes.json`), then fix in its order. Bug 1 (soil carries no load) likely underlies 2, 3, 6 and 7.
   - Robin's look at it.
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
     what the screen never shows, 0.52 to 0.42 ms, pixel for pixel the same frame (`flatsbench 3 island`). Looser
