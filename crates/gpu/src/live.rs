@@ -10,11 +10,13 @@ mod flats;
 mod look;
 mod picture;
 mod pour;
+mod provenance;
 mod readback;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
 pub use look::Look;
+pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
 use crate::{device, GpuMatter, Part};
@@ -70,6 +72,9 @@ struct Ctl {
     /// when on; then a flat's rise on the screen, the back flats' level row, a flat's depth in frame pixels, and the
     /// scale from one flat to the next.
     cam: [[f32; 4]; 2],
+    /// 1 while the 3D look writes its provenance beside the frame (ADR 0059, `provenance.rs`); padding after it.
+    prov: u32,
+    pad: [u32; 3],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -118,6 +123,9 @@ pub struct Live {
     brush_ops: Vec<Op>,
     draw: wgpu::RenderPipeline,
     draw_bind: wgpu::BindGroup,
+    /// The provenance fitted to the screen as the draw fits the colours (ADR 0059, `provenance.rs`).
+    prov_draw: wgpu::RenderPipeline,
+    prov_bind: wgpu::BindGroup,
     initial: Vec<Part>,
     initial_state: Vec<crate::heat::State>,
     initial_np: u32,
@@ -254,9 +262,10 @@ impl Live {
         let ctl = Ctl { wpx: wpx as f32, wpy: wpy as f32, vref, gmask: matter.taken.grain_mask(), ..Ctl::default() };
         let ctl_buf = matter.gpu.storage_init("view ctl", bytemuck::bytes_of(&ctl));
         let draw = draw_pipeline(&matter.gpu.device, config.format);
+        let prov_draw = provenance::pipeline(&matter.gpu.device);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
-        let (view_ops, brush_ops, draw_bind, colours, surf) = look::build(&mut matter, &mut ctl, &ctl_buf, &draw, &blank);
+        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf } = look::build(&mut matter, &mut ctl, &ctl_buf, [&draw, &prov_draw], &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
@@ -278,6 +287,8 @@ impl Live {
             brush_ops,
             draw,
             draw_bind,
+            prov_draw,
+            prov_bind,
             initial,
             initial_state,
             initial_np: n,

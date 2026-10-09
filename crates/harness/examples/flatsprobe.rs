@@ -4,7 +4,9 @@
 //! `pour_s`, then `rest_s` at rest. Then, for that flat, every column whose heap stands over its ground's shape: the
 //! surface's row, whether it is a liquid's, the bed, the ground's shape, the water's level and the heap at three depths,
 //! and the frame to `target/flatsprobe/frame.png`; `CARDS=1` adds the same moment as flat cards in `cards.png`.
-use jp_gpu::{Input, Live};
+//! `PROV=1` adds the look's provenance (ADR 0059) for the frame: `prov.png`, a colour by kind, brighter the nearer, and
+//! the pixels of each kind (and as cards in `cards-prov.png` with `CARDS=1`).
+use jp_gpu::{Input, Kind, Live, Prov};
 use jp_harness::flats;
 use jp_harness::run::new_sim;
 use jp_harness::scenes::SceneId;
@@ -111,16 +113,64 @@ fn main() -> Result<(), String> {
             );
         }
     }
+    let prov = std::env::var_os("PROV").is_some();
+    live.set_provenance(prov);
     let (fw, fh, rgba) = live.capture()?;
     let dir = std::path::Path::new("target/flatsprobe");
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     jp_harness::media::png(&dir.join("frame.png"), &jp_render::Image { w: fw as usize, h: fh as usize, rgba }, 1)?;
+    if prov {
+        provenance(&live, &dir.join("prov.png"))?;
+    }
     // CARDS=1: the same moment as flat cards, every pixel drawn, to `cards.png`: what each flat's picture holds.
     if std::env::var_os("CARDS").is_some() {
         live.set_depth_look(false);
         live.set_hiding(false);
         let (fw, fh, rgba) = live.capture()?;
         jp_harness::media::png(&dir.join("cards.png"), &jp_render::Image { w: fw as usize, h: fh as usize, rgba }, 1)?;
+        if prov {
+            provenance(&live, &dir.join("cards-prov.png"))?;
+        }
     }
     Ok(())
+}
+
+/// A kind's false colour.
+fn hue(k: Kind) -> [f32; 3] {
+    match k {
+        Kind::None => [255.0, 0.0, 255.0],
+        Kind::Sky => [90.0, 140.0, 230.0],
+        Kind::Background => [45.0, 45.0, 45.0],
+        Kind::Front => [235.0, 125.0, 40.0],
+        Kind::FrontWater => [40.0, 110.0, 255.0],
+        Kind::Ground => [150.0, 105.0, 60.0],
+        Kind::Heap => [245.0, 225.0, 60.0],
+        Kind::Sea => [40.0, 210.0, 225.0],
+        Kind::Seabed => [60.0, 170.0, 90.0],
+        Kind::Spray => [255.0, 255.0, 255.0],
+        Kind::Meniscus => [255.0, 50.0, 50.0],
+        Kind::Card => [185.0, 90.0, 225.0],
+        Kind::Through => [25.0, 55.0, 150.0],
+        Kind::Crack => [130.0, 0.0, 0.0],
+        Kind::Other => [0.0, 255.0, 0.0],
+    }
+}
+
+/// The provenance as it stands to `out`, a colour by kind, darker with depth (the glass full, the last flat 40 %), and
+/// the pixels of each kind printed.
+fn provenance(live: &Live, out: &std::path::Path) -> Result<(), String> {
+    let (w, h, words) = live.provenance()?;
+    let mut count = std::collections::BTreeMap::new();
+    let mut rgba = Vec::with_capacity(words.len() * 4);
+    for &v in &words {
+        let p = Prov::decode(v);
+        *count.entry(p.kind).or_insert(0u32) += 1;
+        let b = p.depth.map_or(1.0, |d| 1.0 - 0.6 * ((d + 0.5) / (K as f32 - 0.5)).clamp(0.0, 1.0));
+        let c = hue(p.kind);
+        rgba.extend([(c[0] * b) as u8, (c[1] * b) as u8, (c[2] * b) as u8, 255]);
+    }
+    let n = words.len() as f32;
+    let line: Vec<String> = count.iter().map(|(k, c)| format!("{} {c} ({:.1} %)", k.name(), 100.0 * *c as f32 / n)).collect();
+    println!("{}: {}", out.display(), line.join(", "));
+    jp_harness::media::png(out, &jp_render::Image { w: w as usize, h: h as usize, rgba }, 1)
 }

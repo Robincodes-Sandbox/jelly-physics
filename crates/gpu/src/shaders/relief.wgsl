@@ -49,6 +49,14 @@ const MENISCUS: u32 = 2u;
 const GRAINS_AT: u32 = 25u;
 // Words a field step keeps.
 const FW: u32 = 4u;
+// Provenance (ADR 0059, `prov.wgsl`): the kind `tint` decided and the flat and picture word its colour came from, and
+// the flat and column `card` last read; written after the frame's own words in `deep`, only while `ctl.prov` is set.
+var<private> prov_kind: u32;
+var<private> prov_src: vec2<u32>;
+
+fn note(i: u32, kind: u32, t: f32, f: u32, col: u32) {
+    deep[ctl.vw * ctl.vh + i] = prov_word(kind, t, f, col);
+}
 
 fn rgbf(c: u32) -> vec3<f32> {
     return vec3<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32((c >> 16u) & 255u)) / 255.0;
@@ -70,6 +78,7 @@ fn card(f: u32, p: vec2<f32>) -> u32 {
     if (lx < 0.0 || ly < 0.0 || lx >= f32(ctl.vw) || ly >= ctl.fh) { return 0u; }
     let py = u32(ly + f32(f) * ctl.fstride);
     if (py >= ctl.vh) { return 0u; }
+    prov_src = vec2<u32>(f, u32(lx));
     return img[py * ctl.vw + u32(lx)];
 }
 
@@ -90,14 +99,23 @@ fn tint(t: f32, x: f32, cell: vec2<f32>, d: f32) -> u32 {
     var f = select(lo, hi, hash(cell) < t - f32(lo));
     if (surf[WORDS * column(f, t, x)] == 0u) { f = select(lo, hi, f == lo); }
     if (wet(gr)) {
+        prov_kind = P_SEA;
+        prov_src = vec2<u32>(f, column(f, t, x));
         let c = surf[WORDS * column(f, t, x) + 6u];
         if (c != 0u) { return c; }
         let o = surf[WORDS * column(select(lo, hi, f == lo), t, x) + 6u];
+        if (o != 0u) { prov_src = vec2<u32>(select(lo, hi, f == lo), column(select(lo, hi, f == lo), t, x)); }
         return select(surf[WORDS * column(f, t, x) + 1u] | LIQUID_TOP, o, o != 0u);
     }
-    if (gr.heaped) { return grained(surf[WORDS * gr.src + 4u], gr.f, gr.src, t); }
+    if (gr.heaped) {
+        prov_kind = P_HEAP;
+        prov_src = vec2<u32>(gr.f, gr.src);
+        return grained(surf[WORDS * gr.src + 4u], gr.f, gr.src, t);
+    }
     var j = column(f, t, x + ctl.fl[f].x * JITTER * (2.0 * hash(cell + vec2<f32>(0.5, 7.25)) - 1.0));
     if (surf[WORDS * j] == 0u) { j = column(f, t, x); }
+    prov_kind = P_GROUND;
+    prov_src = vec2<u32>(f, j);
     let h = surf[WORDS * j + 3u];
     let top = surf[WORDS * j + 4u];
     let dy = u32(max(d, 0.0) / ctl.fl[f].x);
@@ -160,10 +178,15 @@ fn bed(t: f32, x: f32, row: u32) -> vec3<f32> {
 }
 
 fn bed_colour(t: f32, x: f32) -> vec3<f32> {
+    let s = bed_src(t, x);
+    return rgbf(grained(surf[WORDS * s.y + 4u], s.x, s.y, t));
+}
+
+// The flat and surface word the bed's colour comes from at depth t under frame x.
+fn bed_src(t: f32, x: f32) -> vec2<u32> {
     let gr = ground(t, x);
     let f = select(min(u32(max(t, 0.0) + 0.5), min(ctl.nflat, 5u) - 1u), gr.f, gr.heaped);
-    let j = select(column(f, t, x), gr.src, gr.heaped);
-    return rgbf(grained(surf[WORDS * j + 4u], f, j, t));
+    return vec2<u32>(f, select(column(f, t, x), gr.src, gr.heaped));
 }
 
 fn caustics(c: vec3<f32>, t: f32, x: f32, row: u32) -> vec3<f32> {
@@ -236,6 +259,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
     let w = ctl.vw;
     let drift = ctl.cam[0].xy;
     let cx = f32(x) + 0.5;
+    let pv = ctl.prov != 0u;
     // The front as drawn, its image rows the frame's, cut by the glass: what the front's heaps hold over their side at
     // the glass is left to the march, which draws them in depth. Under the water's level at the glass its liquid is
     // seen through, and so is any matter over the ground there, for the bed march to draw. A liquid's own surface line
@@ -276,6 +300,11 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         if (shown(c) && !liquid) { below = c; }
         deep[r * w + x] = d;
+        if (pv) {
+            // Left to the march, seen through, as drawn, or a crack.
+            let kind = select(select(select(P_CRACK, P_THROUGH, d == water), prov_front(flags[r * w + x], terrain(r * w + x)), d == c), P_NONE, d == 0u);
+            note(r * w + x, kind, -FORE, 0u, select(x, (i0 / WORDS) % w, d == water));
+        }
     }
     var t0 = -FORE;
     for (var k = 1u; k <= STEPS; k++) {
@@ -292,6 +321,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
                 let c = card(j, p);
                 if (deep[r * w + x] == 0u && shown(c) && p.y > hj && !drifting(j, p)) {
                     deep[r * w + x] = fogged(rgbf(c), f32(j));
+                    if (pv) { note(r * w + x, P_CARD, f32(j), j, prov_src.y); }
                 }
             }
         }
@@ -320,6 +350,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
                 }
                 let g = caustics(bc, t, cx + drift.x * t, r);
                 deep[r * w + x] = fogged(mix(g, rgbf(c), 1.0 - exp(-ABSORB * (t + FORE + GLASS))), t);
+                if (pv) { let s = bed_src(t, cx + drift.x * t); note(r * w + x, P_SEABED, t, s.x, s.y % w); }
             }
         }
         let y = bitcast<f32>(steps[e]);
@@ -340,6 +371,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             let s = blend(a, b, u);
             let yb0 = mix(bitcast<f32>(steps[ep + 3u]), yb, u);
             deep[r * w + x] = paint(t, cx + drift.x * t, r, y - f32(r) - 0.5, s, y - yb0);
+            if (pv) { note(r * w + x, prov_kind, t, prov_src.x, prov_src.y % w); }
         }
     }
     finish(x, fh, n, top, line, g0.g);
