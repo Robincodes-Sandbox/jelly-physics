@@ -2,7 +2,7 @@
 //! (ADR 0032): each liquid by depth and its drops (ADR 0037), each grain by its seed (ADR 0038), the background, and
 //! the fixed pixels over the view.
 
-use jp_materials::{Family, MaterialId};
+use jp_materials::{Family, Material, MaterialId};
 use jp_render::View;
 use jp_sim::Sim;
 
@@ -18,6 +18,7 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
     let ramps = ids.clone().map(|id| liquid(id).map_or_else(Vec::new, |m| (0..view.h).map(|d| jp_render::liquid_rgb(m, d, s)).collect())).collect();
     let spray = ids.clone().map(|id| liquid(id).map_or(jp_render::BACKGROUND, jp_render::spray_rgb)).collect();
     let grain = |id: usize| t.get(MaterialId(id as u16)).filter(|m| m.family == Family::Granular);
+    let slopes = ids.clone().map(|id| t.get(MaterialId(id as u16)).map_or(0.0, slope)).collect();
     let grains = ids.map(|id| grain(id).map_or_else(Vec::new, |m| (0..=255).map(|k| jp_render::pixel_rgb(m, k)).collect())).collect();
     let mut terrain = Vec::with_capacity(view.w * view.h);
     for y in 0..view.h as i32 {
@@ -36,6 +37,7 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         ramps,
         spray,
         grains,
+        slopes,
         background: jp_render::BACKGROUND,
         terrain,
         flats: 1,
@@ -43,6 +45,24 @@ pub fn gpu_look(sim: &Sim, view: View) -> jp_gpu::Look {
         flat_stride: 0,
         flat_scale: 1.0,
         flat_level: [0.0; 2],
+    }
+}
+
+/// A liquid this viscous or less settles level in the 3D look between the flats (ADR 0050): water, oil, crude, honey
+/// level within seconds at the box's scale. Above it, lava and tar stand as ground.
+const LEVELS_PA_S: f32 = 10.0;
+/// A viscous liquid's slope in the 3D look, rows a pixel, per decade of viscosity over `LEVELS_PA_S`: a look constant
+/// (Robin, 2026-10-09: "water settles level; lava, tar and gravel stay undulating"), so lava at 300 Pa s stands at
+/// about 0.22 and tar at 1e5 Pa s at 0.6, under any grain's repose.
+const SLOPE_PER_DECADE: f32 = 0.15;
+
+/// How steep `m`'s surface stands in the 3D look between flats: a grain's angle of repose; a liquid's 0, or a gentle
+/// slope when it is too viscous to level; 0 for anything else.
+fn slope(m: &Material) -> f32 {
+    match m.family {
+        Family::Granular => m.friction_angle_deg.to_radians().tan(),
+        Family::Liquid if m.viscosity_pa_s > LEVELS_PA_S => (SLOPE_PER_DECADE * (m.viscosity_pa_s / LEVELS_PA_S).log10()).min(0.7),
+        _ => 0.0,
     }
 }
 

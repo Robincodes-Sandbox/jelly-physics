@@ -32,6 +32,8 @@ fn main() -> Result<(), String> {
         return Err(e);
     }
     live.set_flat(flat);
+    // OFF=1: liquid keeps to its flat.
+    live.set_crossing(std::env::var("OFF").is_err());
     let dt = 1.0 / sim.settings.tick_hz as f32;
     let (vw, fh) = (look.w as f32, look.flat_h as f32);
     let pour = Input { x: vw * at, y: fh * 0.85, pour: true, width_px: 40, material: material.0, ..Input::default() };
@@ -39,11 +41,23 @@ fn main() -> Result<(), String> {
     for n in 0..ticks(pour_s) + ticks(rest_s) {
         live.tick(dt, if n < ticks(pour_s) { pour } else { Input::default() })?;
         live.capture()?;
+        // TRADES=1: every unit trading the poured material this tick: pair, unit, q, accumulator, trade, sides' levels.
+        if std::env::var_os("TRADES").is_some() {
+            let (pair, _, u) = live.crossing()?;
+            for (i, w) in u.chunks(8).enumerate() {
+                if w[3] == u32::from(material.0) && (w[2] as i32 != 0 || f32::from_bits(w[0]) != 0.0) {
+                    let f = f32::from_bits;
+                    println!("tick {n} pair {pair} unit {i} q {:+.5} acc {:+.2} want {} ea {:.1} eb {:.1} film {:.1}", f(w[0]), f(w[1]), w[2] as i32, f(w[5]), f(w[6]), f(w[7]));
+                }
+            }
+        }
         if !live.vmax.is_finite() || live.vmax > 60.0 {
             return Err(format!("vmax {} m/s: stopping", live.vmax));
         }
     }
     let s = live.surfaces()?;
+    // SHOW=f: the words of flat f rather than the one poured on.
+    let flat = std::env::var("SHOW").ok().and_then(|v| v.parse().ok()).map_or(flat, |f: u32| f.min(K - 1));
     let cols = s.len() / 5;
     let f32w = |v: u32| f32::from_bits(v);
     println!("flat {flat} of {cols} columns: x  h  liquid  bed  median  shape  level  heap 0, 1/2, 1 flat  from");
@@ -52,14 +66,14 @@ fn main() -> Result<(), String> {
         for x in a..=b.min(cols - 1) {
             let c = &s[flat as usize * cols + x];
             println!(
-                "{x:4} h {:4} col {:08x} lvl {:6.1} bed {:4} bcol {:08x} open {:6.1} soft {:6.1} wcol {:08x} med {:6.1}",
-                c[0], c[1], f32w(c[2]), c[3], c[4], f32w(c[5]), f32w(c[7]), c[6], f32w(c[8])
+                "{x:4} h {:4} col {:08x} lvl {:6.1} bed {:4} bcol {:08x} open {:6.1} soft {:6.1} wcol {:08x} med {:6.1} slope {:4.2}",
+                c[0], c[1], f32w(c[2]), c[3], c[4], f32w(c[5]), f32w(c[7]), c[6], f32w(c[8]), f32w(c[9])
             );
         }
     }
     for x in 0..cols {
         let c = &s[flat as usize * cols + x];
-        let heap = [f32w(c[9]), f32w(c[17]), f32w(c[25])];
+        let heap = [f32w(c[10]), f32w(c[18]), f32w(c[26])];
         if heap[0] > 4.0 || c[3] as f32 > f32w(c[7]) + 8.0 {
             println!(
                 "{x:4} {:4} {:>5} {:4} {:6.1} {:7.1} {:7.1}  {:6.1} {:6.1} {:6.1}  {}",
@@ -72,7 +86,7 @@ fn main() -> Result<(), String> {
                 heap[0],
                 heap[1],
                 heap[2],
-                c[10] as usize % cols
+                c[11] as usize % cols
             );
         }
     }

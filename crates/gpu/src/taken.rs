@@ -61,6 +61,16 @@ impl Taken {
         Taken { excess, granular, freezes, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscous_ratio_max }
     }
 
+    /// Kinematic viscosity per material id below 32, m^2/s, as solved for: the viscous liquids' at their hot point,
+    /// zero for thin liquids, grains and anything not taken.
+    pub fn kinematic(&self) -> [f32; 32] {
+        std::array::from_fn(|m| {
+            let mu = self.viscosity.get(m).copied().unwrap_or(0.0);
+            let rho = self.excess.get(m).copied().flatten().map_or(0.0, |d| (d + 1.0) * self.rho_ref);
+            if mu > 0.0 && rho > 0.0 { mu / rho } else { 0.0 }
+        })
+    }
+
     /// The particle's material and density excess for `material`, zero meaning the reference; None where the GPU
     /// does not take it.
     pub fn of(&self, material: u16) -> Option<(u32, f32)> {

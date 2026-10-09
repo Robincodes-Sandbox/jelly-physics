@@ -23,6 +23,10 @@ pub struct Look {
     pub spray: Vec<[u8; 3]>,
     /// Per material id: a grain by its colour seed, 256 entries; empty for a material that is not a grain.
     pub grains: Vec<Vec<[u8; 3]>>,
+    /// Per material id: the steepest its surface stands in the 3D look between flats, rows a pixel across or in
+    /// depth. A grain's angle of repose; a liquid's 0 to settle level, or above it where it is too viscous to level as
+    /// the eye watches, so it is drawn as ground. 0 elsewhere.
+    pub slopes: Vec<f32>,
     pub background: [u8; 3],
     /// Over the view in rows from the bottom: the fixed pixel drawn over everything, where there is one.
     pub terrain: Vec<Option<[u8; 3]>>,
@@ -71,8 +75,8 @@ const RELIEF_GROUP: u32 = 64;
 /// Depth steps a column of the 3D look marches across all the flats: enough that a step rises less than a row on the
 /// sea. `relief.wgsl` holds a row, a normal, a shade and the bed's row for each step of each column.
 const RELIEF_STEPS: u32 = 512;
-/// Words `surface.wgsl` keeps a flat column: its WORDS, nine and two for each of nine heap slices.
-pub const SURF_WORDS: usize = 27;
+/// Words `surface.wgsl` keeps a flat column: its WORDS, ten and two for each of nine heap slices.
+pub const SURF_WORDS: usize = 28;
 
 /// Grain colours a material: one per seed.
 const SEEDS: usize = 256;
@@ -90,7 +94,7 @@ pub(super) fn body_word(c: Option<[u8; 3]>) -> u32 {
 
 /// The tables as `view.wgsl` reads them: the background, a drop per material, a ramp per material padded with its
 /// deepest colour (the background where it has none), a grain colour per seed (the background where it is not a
-/// grain), then the terrain, zero where none.
+/// grain), then the terrain, zero where none, then a slope per material as f32 bits.
 fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     let (nmat, nramp) = slots(look);
     let bg = rgba(look.background);
@@ -105,6 +109,7 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
         out.extend((0..SEEDS).map(|k| grain.get(k).map_or(bg, |&c| rgba(c))));
     }
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
+    out.extend((0..nmat).map(|m| look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)).to_bits()));
     out
 }
 

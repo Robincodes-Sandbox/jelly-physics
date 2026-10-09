@@ -11,13 +11,13 @@ use bytemuck::{Pod, Zeroable};
 /// How long a unit's discharge takes to die away with no drive, seconds: the friction of the flow between flats.
 const TAU_S: f32 = 2.0;
 /// Words a side's column keeps (`cross.wgsl` WORDS).
-pub(super) const WORDS: u64 = 13;
+pub(super) const WORDS: u64 = 15;
 /// Donors a unit may claim a tick (`cross.wgsl` SEL).
 const SEL: u64 = 64;
 
 /// `Xp` in cross.wgsl.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
 struct Xp {
     w: u32,
     nflat: u32,
@@ -39,6 +39,14 @@ struct Xp {
     used: u32,
     wrote: u32,
     _p: u32,
+    /// Per material id: kinematic viscosity, m^2/s.
+    nu: [f32; 32],
+}
+
+impl Default for Xp {
+    fn default() -> Xp {
+        Xp::zeroed()
+    }
 }
 
 /// The crossing's state and kernels for one look.
@@ -68,6 +76,7 @@ impl Cross {
         let w = ctl.vw;
         c.scale = ctl.fl[1][0] / flats::DEPTH_SCALE;
         c.level = look.flat_level.map(|l| if l.is_finite() { l.clamp(0.0, ctl.fh) } else { 0.0 });
+        let nu = matter.taken.kinematic();
         c.xp = Xp {
             w,
             nflat: ctl.nflat.min(flats::MAX_FLATS as u32),
@@ -75,9 +84,12 @@ impl Cross {
             fstride: (ctl.fstride as u32).max(1),
             x0: ctl.vx0,
             y0: ctl.vy0,
-            lmask: !matter.taken.grain_mask(),
+            // Viscous liquids keep to their flat for now: the discharge reaches across a flat's spacing in one step,
+            // which a liquid that creeps a centimetre a second never does (ADR 0050).
+            lmask: !matter.taken.grain_mask() & !nu.iter().enumerate().fold(0u32, |m, (i, v)| if *v > 0.0 { m | 1 << i } else { m }),
             dz: ctl.cam[1][2] * matter.p.s,
             tau: TAU_S,
+            nu,
             ..Xp::default()
         };
         let g = &mut matter.gpu;

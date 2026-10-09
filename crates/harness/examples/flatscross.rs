@@ -201,7 +201,7 @@ fn units(live: &mut Live, dt: f32) -> Result<(), String> {
         if !(0..wd as i64).contains(&x) {
             return "-".into();
         }
-        let c = 13 * (off + x as usize);
+        let c = 15 * (off + x as usize);
         format!("{}/{}/{}/{}", col[c + 1], col[c + 3], col[c + 2] >> 8, col[c + 12])
     };
     for u in 0..wd {

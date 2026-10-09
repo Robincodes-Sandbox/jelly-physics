@@ -29,6 +29,8 @@ const HIDDEN: u32 = 4u;
 const SPRAY: u32 = 8u;
 // Bits 8 to 13: a drawn grain's material plus one, for the 3D look's surfaces (`surface.wgsl`) to texture it in depth.
 const GRAIN_AT: u32 = 8u;
+// Bits 14 to 18: a liquid pixel's material, for the 3D look to tell a liquid that levels from one that stands.
+const LMAT_AT: u32 = 14u;
 
 // A particle's material and colour seed (taken.rs `word`).
 fn mat(p: Part) -> u32 { return p.m & 0xffffu; }
@@ -173,6 +175,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             if (mat != 0u) {
                 col = look[1u + ctl.nmat + slot(mat) * ctl.nramp + min(depth, ctl.nramp - 1u)];
                 depth += 1u;
+                atomicOr(&flags[c], mat << LMAT_AT);
             }
         }
         img[c] = select(col, t, t != 0u);

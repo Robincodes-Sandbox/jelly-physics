@@ -6,7 +6,8 @@
 // Then the bed: under a liquid surface, the first of two pixels of matter not liquid within PORE rows, or the box's ground, and
 // elsewhere the surface itself; its colour; and the ground's shape, the bed's opening (`shape`, an f32). The water's
 // colour; the ground as the look takes it, the opening softened (`soften`; a working word before it); the bed's median
-// across (`median`); then the heaps in depth (`heaps`).
+// across (`median`); the bed's slope, how steep its matter stands (an f32); then the heaps in depth (`heaps`). A liquid
+// too viscous to level (a slope in the look's table, `Look::slopes`) is matter that stands, not water.
 @group(0) @binding(2) var<storage, read_write> img: array<u32>;
 @group(0) @binding(3) var<storage, read_write> ctl: Ctl;
 @group(0) @binding(4) var<storage, read_write> look: array<u32>;
@@ -16,7 +17,7 @@
 const RUN: u32 = 3u;
 // Heap slices in depth, a flat's worth (`heaps`), two words each from word HEAPS.
 const SLICES: u32 = 9u;
-const HEAPS: u32 = 9u;
+const HEAPS: u32 = 10u;
 const WORDS: u32 = HEAPS + 2u * SLICES;
 const SMOOTH: u32 = 24u;
 const OPEN: u32 = 40u;
@@ -25,7 +26,8 @@ const SOFT: u32 = 12u;
 // A liquid's colour is taken this many rows under its surface, where its body is, below the bright surface rows.
 const BODY: u32 = 8u;
 const PORE: u32 = 3u;
-// A heap's side: tan 35 degrees, rows a column across or in depth.
+// A heap's side where its matter has no slope of its own (the box's ground, bodies): tan 35 degrees, rows a column
+// across or in depth. Across, a heap is never drawn gentler than this: the front shows its true shape there.
 const REPOSE: f32 = 0.7;
 // No water level.
 const DRY: f32 = -1.0;
@@ -36,10 +38,25 @@ const SPRAY: u32 = 8u;
 // A surface's colour word keeps its grain's material plus one in bits 25 to 30, from `view.wgsl`'s flags bits 8 to 13.
 const GRAIN_AT: u32 = 8u;
 const GRAIN_TOP: u32 = 25u;
+// `view.wgsl`'s flags bits 14 to 18: a liquid pixel's material.
+const LMAT_AT: u32 = 14u;
 // The tallest flat a column is searched through, and the widest a flat's row is: the loops' ceiling.
 const MAX_ROWS: u32 = 4096u;
 
 fn terrain(c: u32) -> u32 { return look[1u + ctl.nmat * (1u + ctl.nramp) + ctl.nmat * 256u + c]; }
+// Material m's slope in the look's table, after the terrain; 0 for one that levels or has none.
+fn slope(m: u32) -> f32 {
+    return bitcast<f32>(look[1u + ctl.nmat * (1u + ctl.nramp) + ctl.nmat * 256u + ctl.vw * ctl.vh + min(m, ctl.nmat - 1u)]);
+}
+// How steep the matter drawn on pixel c stands: its grain's or its viscous liquid's slope, 0 for none.
+fn stands(c: u32) -> f32 {
+    let fl = flags[c];
+    let g = (fl >> GRAIN_AT) & 63u;
+    if (g != 0u) { return slope(g - 1u); }
+    let l = (fl >> LMAT_AT) & 31u;
+    if ((fl & LIQUID) != 0u && l != 0u) { return slope(l); }
+    return 0.0;
+}
 
 @compute @workgroup_size(256)
 fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -61,6 +78,8 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
     var first = 0u;
     var topwet = false;
     var body = 0u;
+    var tops = 0.0;
+    var beds = 0.0;
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= fh || bed != 0u || (run >= RUN && (col & LIQUID_TOP) == 0u)) { break; }
         let ly = fh - 1u - r;
@@ -69,14 +88,16 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
         let t = terrain(c);
         let p = img[c];
         let ground = t != 0u && (t >> 24u) != 0xfeu;
-        let wet = (flags[c] & LIQUID) != 0u;
+        let st = stands(c);
+        // A liquid that stands is matter, as a grain is.
+        let wet = (flags[c] & LIQUID) != 0u && st == 0.0;
         let drop = (flags[c] & SPRAY) != 0u;
         if (run >= RUN) {
             // Under a liquid surface, down to its bed: the box's ground, or two pixels of matter that is not liquid within
             // PORE rows, so a heap with water in its pores is the bed and a grain sinking through the water is not.
             if (ground) {
                 if (solid != 0xffffffffu && solid <= ly + PORE) { bed = solid + 1u; }
-                else { bed = ly + 1u; bcol = t & 0xffffffu; }
+                else { bed = ly + 1u; bcol = t & 0xffffffu; beds = 0.0; }
                 break;
             }
             if (wet && body == 0u && ly + BODY <= h) { body = p & 0xffffffu; }
@@ -84,6 +105,7 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
                 if (solid != 0xffffffffu && solid <= ly + PORE) { bed = solid + 1u; continue; }
                 solid = ly;
                 bcol = (p & 0xffffffu) | (((flags[c] >> GRAIN_AT) & 63u) << GRAIN_TOP);
+                beds = st;
             }
             continue;
         }
@@ -92,6 +114,7 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
             h = ly + 1u;
             first = (p & 0xffffffu) | (((flags[c] >> GRAIN_AT) & 63u) << GRAIN_TOP);
             col = first;
+            tops = st;
             nwet = 0u;
             topwet = wet;
         }
@@ -108,13 +131,14 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
     if ((col & LIQUID_TOP) != 0u && !topwet && bed != 0u && bed + 2u * RUN > h) {
         col = first;
     }
-    if ((col & LIQUID_TOP) == 0u || h == 0u) { bed = h; bcol = col; }
+    if ((col & LIQUID_TOP) == 0u || h == 0u) { bed = h; bcol = col; beds = tops; }
     if (bed == 0u && h != 0u) { bed = 1u; bcol = col & 0xffffffu; }
     if ((col & LIQUID_TOP) != 0u && body != 0u) { col = body | LIQUID_TOP; }
     surf[WORDS * i] = h;
     surf[WORDS * i + 1u] = col;
     surf[WORDS * i + 3u] = bed;
     surf[WORDS * i + 4u] = bcol;
+    surf[WORDS * i + 9u] = bitcast<u32>(select(REPOSE, beds, beds > 0.0 && beds < 8.0));
 }
 
 // The box's walls hold no surface: each flat's columns out to its walls take the nearest one that has one, so the
@@ -250,8 +274,8 @@ fn soften(@builtin(global_invocation_id) id: vec3<u32>) {
     surf[WORDS * i + 7u] = bitcast<u32>(min(select(own, sum / k, k > 0.0), bitcast<f32>(surf[WORDS * i + 8u])));
 }
 
-// Each column's heaps in depth, after `soften`: what the ground holds over its opening spreads as a cone at REPOSE, both
-// across and in depth, so a pile poured on a flat is a mound that falls away round it rather than its column drawn out
+// Each column's heaps in depth, after `soften`: what the ground holds over its opening spreads as a cone at its matter's
+// slope in depth, and across at that or REPOSE, the steeper, so a pile poured on a flat is a mound that falls away round it rather than its column drawn out
 // through the depth. Slice s is s / (SLICES - 1) of a flat of depth away: the highest any cone within OPEN columns
 // stands there over this column, in the flat's rows, and the column whose cone it is, for its colour.
 @compute @workgroup_size(256)
@@ -275,8 +299,9 @@ fn heaps(@builtin(global_invocation_id) id: vec3<u32>) {
         let j = o + u32(xd);
         if (surf[WORDS * j] == 0u) { continue; }
         let e = bitcast<f32>(surf[WORDS * j + 8u]) - bitcast<f32>(surf[WORDS * j + 7u]);
-        let dx = f32(xd) - f32(x);
-        let c = e - REPOSE * sqrt(dx * dx + d * d);
+        let k = bitcast<f32>(surf[WORDS * j + 9u]);
+        let dx = (f32(xd) - f32(x)) * max(k, REPOSE);
+        let c = e - sqrt(dx * dx + k * k * d * d);
         if (c > best) { best = c; src = j; }
     }
     surf[WORDS * i + HEAPS + 2u * s] = bitcast<u32>(best);

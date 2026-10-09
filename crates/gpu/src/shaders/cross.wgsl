@@ -4,7 +4,8 @@
 // particle its head (xsurf); a unit's level is the median head over the wet columns about it, less the flat's sea level
 // and times its pixel in metres its eta. A unit carries a discharge q, m^2/s from a to b, driven across the flats'
 // spacing dz by the shallow-water law dq/dt = -g h (eta_b - eta_a) / dz, h the water over the higher of the two beds,
-// and damped over tau. Owed volume gathers in an accumulator in b particles; at a whole one, ra particles of a's top
+// damped over tau and by a laminar film's drag 3 nu q / h^2, nu the donor's kinematic viscosity: nothing for water, and
+// for lava or tar the slow lubrication flux g h^3 / (3 nu) of the slope, so they cross as they would spread. Owed volume gathers in an accumulator in b particles; at a whole one, ra particles of a's top
 // liquid (ra = ka^2, a b particle standing for that many of a's) are taken out and one b particle added on b's surface, or
 // the reverse. Whole particles of one material each way: mass per material is exact over the flats. Which top
 // particles a donor gives depends on the order threads land in, as the leavers' slots do; the live view is no
@@ -24,6 +25,7 @@ struct Xp {
     ka: u32, ra: u32, la: f32, lb: f32,
     sa: f32, sb: f32, dz: f32, dt: f32,
     tau: f32, used: atomic<u32>, wrote: atomic<u32>, _p: u32,
+    nu: array<f32, 32>,
 }
 struct Unit { q: f32, acc: f32, want: i32, mat: u32, claim: atomic<u32>, _a: u32, _b: u32, _c: u32 }
 
@@ -52,8 +54,9 @@ const SEL: u32 = 64u;
 const SPAN: u32 = 3u;
 // The tallest flat a column's solid pixels are counted through.
 const MAX_ROWS: u32 = 4096u;
-// Words a column keeps, and the rows its occupancy covers (8 words of 32).
-const WORDS: u32 = 13u;
+// Words a column keeps, and the rows its occupancy covers (8 words of 32): matter, liquid, top, surface, occupancy,
+// head, viscous liquid, the top thin liquid's row plus one.
+const WORDS: u32 = 15u;
 const OCC_ROWS: u32 = 256u;
 // The fastest a crossing particle arrives, m/s.
 const VMAX: f32 = 4.0;
@@ -120,6 +123,8 @@ fn xclear(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&col[cell(side, x, 1u)], 0u);
     atomicStore(&col[cell(side, x, 2u)], 0u);
     atomicStore(&col[cell(side, x, 3u)], 0u);
+    atomicStore(&col[cell(side, x, 13u)], 0u);
+    atomicStore(&col[cell(side, x, 14u)], 0u);
     for (var k = 0u; k < 8u; k++) { atomicStore(&col[cell(side, x, 4u + k)], bits[k]); }
 }
 
@@ -136,6 +141,8 @@ fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
     let m = p.m & 0xffffu;
     if (liquid(m)) {
         atomicAdd(&col[cell(side, x, 1u)], 1u);
+        if (xp.nu[min(m, 31u)] > 0.0) { atomicAdd(&col[cell(side, x, 13u)], 1u); }
+        else { atomicMax(&col[cell(side, x, 14u)], u32(at.z) + 1u); }
         if (p.v.y < -VFALL) { return; }
         atomicMax(&col[cell(side, x, 2u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
     }
@@ -225,6 +232,15 @@ fn level(side: u32, x0: i32, n: u32) -> vec2<f32> {
     return vec2<f32>(mid, wet / f32(m));
 }
 
+// A column's viscous film, rows: from its top liquid down to the top thin liquid under it, as lava sinking through
+// the sea or crude floating on it; where it holds none, its viscous liquid, about a particle a pixel.
+fn film_of(side: u32, x: u32) -> f32 {
+    let top = atomicLoad(&col[cell(side, x, 2u)]) >> 8u;
+    let thin = atomicLoad(&col[cell(side, x, 14u)]);
+    if (thin == 0u || thin > top) { return f32(atomicLoad(&col[cell(side, x, 13u)])); }
+    return f32(top - thin);
+}
+
 // Each unit's discharge and what it trades this tick.
 @compute @workgroup_size(256)
 fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -261,7 +277,29 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
     let d = eb - ea;
     let band = max(xp.sa, xp.sb) * P.s;
     let drive = sign(d) * max(abs(d) - band, 0.0);
-    var q = ((*un).q - dt * P.g * h * drive / xp.dz) / (1.0 + dt / xp.tau);
+    // The donor is the side the flow leaves, which its momentum may carry against the levels; a new material at its top
+    // starts from rest, so water's momentum never carries lava. Where the donor's top liquid is viscous, its film is
+    // driven over its own depth (at least a pixel) and drags on the flow, 3 nu q / h^2: at rest that is the film's
+    // lubrication flux, g h^3 / (3 nu) of the slope. The drag only scales q, so the side stays the donor.
+    var free = (*un).q - dt * P.g * h * drive / xp.dz;
+    var m = select(tb, ta, free > 0.0) & 255u;
+    if (m != (*un).mat) {
+        free = -dt * P.g * h * drive / xp.dz;
+        m = select(tb, ta, free > 0.0) & 255u;
+    }
+    let nu = xp.nu[min(m, 31u)];
+    var film = film_of(1u, u) * xp.sb;
+    if (free > 0.0) {
+        var sum = 0.0;
+        for (var k = 0u; k < 4u; k++) {
+            if (k >= xp.ka) { break; }
+            sum += film_of(0u, u32(x0) + k);
+        }
+        film = sum / f32(xp.ka) * xp.sa;
+    }
+    let hf = max(select(h, min(h, film * P.s), nu > 0.0), P.s);
+    if (nu > 0.0) { free = select((*un).q, 0.0, m != (*un).mat) - dt * P.g * hf * drive / xp.dz; }
+    var q = free / (1.0 + dt / xp.tau + dt * 3.0 * nu / (hf * hf));
     q = clamp(select(0.0, q, abs(q) < 1e9), -qmax, qmax);
     if ((q > 0.0 && ta == 0u) || (q < 0.0 && tb == 0u)) { q = 0.0; }
     let acc = clamp((*un).acc + q * dt / quantum, -f32(QMAX + 1), f32(QMAX + 1));
@@ -275,6 +313,8 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
     // Each side's level against its sea, front pixels, for the probes.
     (*un)._a = bitcast<u32>(ea / P.s);
     (*un)._b = bitcast<u32>(eb / P.s);
+    // The depth the drag acts over, front pixels, and the donor's viscosity, for the probes.
+    (*un)._c = bitcast<u32>(select(0.0, hf / P.s, nu > 0.0));
 }
 
 // Liquid particles in a donor's top band claim a place in its unit's trade.
