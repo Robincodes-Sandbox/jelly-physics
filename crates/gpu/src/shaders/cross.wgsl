@@ -324,7 +324,8 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
     // lubrication flux, g h^3 / (3 nu) of the slope. The drag only scales q, so the side stays the donor.
     var free = (*un).q - dt * P.g * h * drive / xp.dz;
     var m = select(tb, ta, free > 0.0) & 255u;
-    if (m != (*un).mat) {
+    // Last tick's donor is fmat; mat is what traded, the receiver's top on a tick that traded nothing.
+    if (m != (*un).fmat) {
         free = -dt * P.g * h * drive / xp.dz;
         m = select(tb, ta, free > 0.0) & 255u;
     }
@@ -340,7 +341,7 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
         film = sum / f32(xp.ka) * xp.sa;
     }
     let hf = max(select(h, min(h, film * P.s), nu > 0.0), P.s);
-    if (nu > 0.0) { free = select((*un).q, 0.0, m != (*un).mat) - dt * P.g * hf * drive / xp.dz; }
+    if (nu > 0.0) { free = select((*un).q, 0.0, m != (*un).fmat) - dt * P.g * hf * drive / xp.dz; }
     var q = free / (1.0 + dt / xp.tau + dt * 3.0 * nu / (hf * hf));
     q = clamp(select(0.0, q, abs(q) < 1e9), -qmax, qmax);
     if ((q > 0.0 && ta == 0u) || (q < 0.0 && tb == 0u)) { q = 0.0; }

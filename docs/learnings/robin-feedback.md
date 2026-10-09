@@ -95,3 +95,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 "The landscape between the flats".
 
 - 2026-10-09, on the hinterland viewer at 414f828 (per-material slopes, viscous liquids kept to their flat): "This is clearly getting somewhere. Still a long way to go, but getting somewhere!"
+- 2026-10-09: "hold back on agents now please (let them finish) just run everything yourself now" -- after seven agents in a morning; let running ones finish, start none.
