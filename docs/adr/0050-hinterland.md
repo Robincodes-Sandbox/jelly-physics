@@ -223,6 +223,45 @@ Still to come: spray and grains in flight at a z jittered between flats (a splas
 in depth (stage C) for real motion between the layers, smoke and steam drawn in depth, ambient occlusion, and a skip
 under each back flat's surface from the last frame's surfaces.
 
+## The landscape between the flats (Robin, 2026-10-09, as built)
+
+Robin, on the fish-tank look: gravel dropped at the front should pile up at the front with its depth travelling
+backwards; he wants to drop at the front, middle or back and see the piles there with the surface interpolated between
+layers; water settles level, lava, tar and gravel stay undulating. Before this the surface between two flats was their
+columns mixed, so a pile on one flat was drawn out through the whole depth as a prism, and anything odd in one column
+(a drop, a gap in the soil) became a streak to the vanishing point.
+
+`ground.wgsl` (new, shared by the module) holds the model; `surface.wgsl` builds its words per flat and column.
+
+- **Ground shape.** The bed (`surface.wgsl`: two non-liquid pixels within 3 rows, or the box's ground), median of five
+  across (`median`), then opened: the least over 40 columns either side (`low`), the most of that over 40 again
+  (`shape`), kept under the median. Every heap narrower than the window is lifted off; slopes and hollows stay. Then
+  softened: averaged over 12 columns either side, kept under the median (`soften`), so the opening's plateaus meet in
+  slopes rather than steps. Between flats the two shapes are mixed linearly.
+- **Heaps.** What the median holds over the shape is a cone at the angle of repose (tan 35 degrees), across and in
+  depth: `max over dx of e - 0.7 sqrt(dx^2 + d^2)`, precomputed for 9 slices over one flat of depth (`heaps`), with the
+  column it stands on kept for its colour. Between flats the higher of the two flats' cones stands. A pile at the front
+  is a mound at the front, one at the back a mound at the back.
+- **Water** is a level of its own: the average of liquid tops over 24 columns either side (`shape`), its colour the
+  nearest open water's from 8 rows down. Between flats the two levels are mixed, or a sea runs down to the other flat's
+  ground where that one has none, so a shore is where the ground rises through it. Wave detail over the level fades at
+  0.25 a flat of depth. The surface is the higher of ground and water.
+- **Drops are not ground.** `view.wgsl` flags a pixel drawn as a drop (`SPRAY`); the scan skips it. A drop sitting on a
+  shore column had made that column's top light blue, drawn as a bright line to the vanishing point under the water and
+  across the sea behind.
+- **Light from the field.** `rise` finds each step's surface and bed; `field` takes the slope and the 24-step shadow
+  from those heights mixed between steps and columns rather than the landscape again: the model cost 0.5 ms a frame
+  when every shadow step re-read it.
+- **Under the water** the seabed is lit by its own slope (across from the neighbouring columns, in depth from the last
+  step, less a level bed's rise), 70 % of the way from flat to lit. Holes in the front's matter below its ground show the
+  matter under them at 0.6 of its light, as a crack, where they had shown the background; a dip in the front's water
+  surface under the sea's level is water.
+- **Not yet:** the angle of repose is one for every material; per material from `friction_angle_deg` (gravel steeper,
+  sand shallower, lava and tar undulating) is next. Grains do not cross between flats.
+- **Cost:** flatsbench 3 island, view 1.81 ms in depth against 1.56 at ad27552 (the GPU 75 to 85 % busy from another
+  tab both times): relief 0.90 ms, field 0.22, rise 0.03, the surface kernels 0.13 together. The 3D look is outside
+  `data/budget.toml`'s sandbox line; three flats' worst tick stays at 12 ms on the loaded GPU, as before.
+
 ## Crossing in depth, liquid (stage C, as built 2026-10-08)
 
 `shaders/cross.wgsl` and `live/cross.rs`, after the substeps and heat, before the leavers go. One pair of neighbouring

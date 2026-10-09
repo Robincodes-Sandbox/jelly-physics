@@ -85,3 +85,11 @@ all that out please, how can our gpu solver help". ADR 0034 reshape, ADR 0036.
 it works visually." The frame for the 3D look is a fish tank seen from halfway up: above the water the tops of the
 waves, below it the other layers as material seen through the water; opaque matter in front (gravel, soil) still hides
 what is behind it, with the mound showing over it. ADR 0050 "Looking 3D", the fish tank.
+
+**2026-10-09, after the fish tank.** "this is a little more along the right lines, still a huge amount of graphical
+issues to fix". Dictated: gravel dropped should pile up at the front with its depth travelling backwards; he wants to
+drop at the front, middle or back and see piles there, the surface interpolated between the layers; water settles
+level, lava, tar and gravel stay undulating. The six points (waterline alignment, no opaque streaks under the water,
+a smooth lit seabed with its section, lighting and shadow for the eye height, a glass or meniscus band at the front,
+spray in depth): "all those six points, yes, good ... work on all that in the order that you think is best". ADR 0050
+"The landscape between the flats".

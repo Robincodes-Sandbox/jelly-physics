@@ -97,7 +97,12 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
 - The fish tank (Robin, 2026-10-09): the eye at half the flat's height. The seas behind rise toward it, seen from
   above as wave tops; under the front's waterline its water is see-through to the seabed of the flats behind,
   tinted deeper the further back. Soil or gravel in front stays opaque and hides what is behind it.
-- Grains do not cross yet; no sleeping. Spray behind the front still shows as a sheet, not a cloud.
+- The landscape between flats (2026-10-09): a pile poured on one flat is a mound on that flat, falling away round it
+  at the angle of repose across and in depth, not a ridge drawn through the whole depth. The sea is a level of its own
+  and a shore is where the ground rises through it. The seabed under the water is lit by its slope; no bright streaks
+  under the water, no gaps in the waterline; cracks in the front's soil read as cracks. View 1.8 ms in depth.
+- One angle of repose for every material yet. Grains do not cross; no sleeping. Spray behind the front still shows as
+  a sheet, not a cloud.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/hinterland/?flats=3: an island of soil in a sea, now as one landscape in
@@ -106,6 +111,8 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   the back seas. `&depth=0` starts as cards.
 - Look under the front's waterline: the back flats' seabed runs up toward the eye through the water. Pour onto the
   summit: the crater lake shows the island's soil behind it. V to compare with the cards.
+- Pour gravel with [ and ] between pours: on the front, then flat 1, then flat 2. Each pile should stand at its own
+  depth, a mound at the front, one out on the sea, one behind the island.
 - Pour into the front's sea for a few seconds and stop: the front stands high, then sloshes into the flats behind and
   levels with them. C switches crossing off and on (the tab title says which); `&cross=0` starts with it off, to
   compare.

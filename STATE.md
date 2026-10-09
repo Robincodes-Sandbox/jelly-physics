@@ -1,6 +1,6 @@
 # State
 
-## Latest (2026-10-08, night): Hinterland proof of concept (ADR 0050), on branch `hinterland`
+## Latest (2026-10-09): Hinterland (ADR 0050), on branch `hinterland`
 
 - `?flats=3` stacks the sandbox three times in one GPU grid with an island in each. They are drawn front to back,
   raised and fogged. `[` and `]` pick the flat the tools act on.
@@ -23,6 +23,14 @@
   - Done 2026-10-09: the fish-tank look (Robin: eye halfway up, see-through below the waterline, wave tops above;
     ADR 0050 "Looking 3D"). Bed a column in `surface.wgsl`, a second bed march in `relief.wgsl`, perspective toward
     the eye in `flats.rs`. No measurable cost, parity 0 px. Waiting on Robin's eye.
+  - Done 2026-10-09 (b49bda9 and after): the landscape between flats (ADR 0050 "The landscape between the flats"),
+    after Robin's dictation (piles stay at the depth they were poured, surface interpolated between layers, water
+    level, lava/tar/gravel undulating). Ground opened, softened and mixed; heaps as cones at repose; the sea a level;
+    drops flagged out of the ground; seabed lit; cracks shaded. View 1.81 ms against 1.56. `tools/strip.mjs` films a
+    pour plan, `flatsprobe` dumps the surface words (`DUMP=a-b`).
+  - Robin's six look points (2026-10-09), in this order: done: waterline alignment, streaks under the water, seabed
+    slope and light. To do: a depth-drop indicator (front, middle, back), a glass/meniscus band at the front, lighting
+    and shadow for the eye-height view, spray in depth; then per-material repose (`friction_angle_deg`).
   - Next: grains crossing (BCRE flux over dz tan(phi)), then the hollow measure (ADR 0050 stage C), then sleeping.
     Re-time `profile_cross` and `flatsbench` on a quiet GPU (both runs today had another load at 80 to 90 %).
   - Viscosity and heat lengths scaled in the back flats.
