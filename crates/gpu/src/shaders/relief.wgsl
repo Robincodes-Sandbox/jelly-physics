@@ -99,6 +99,21 @@ fn card(f: u32, p: vec2<f32>) -> u32 {
     return img[py * ctl.vw + u32(lx)];
 }
 
+// Flat f's picture at p, a gap a pixel wide in it, the picture either side across or down, drawn as the left or upper
+// neighbour: where no particle fell that tick, not an opening to the sky.
+fn card_filled(f: u32, p: vec2<f32>) -> u32 {
+    let c = card(f, p);
+    if (shown(c)) { return c; }
+    let s = ctl.fl[f].x;
+    let src = prov_src;
+    let l = card(f, p - vec2<f32>(s, 0.0));
+    if (shown(l) && shown(card(f, p + vec2<f32>(s, 0.0)))) { return l; }
+    let u = card(f, p - vec2<f32>(0.0, s));
+    if (shown(u) && shown(card(f, p + vec2<f32>(0.0, s)))) { return u; }
+    prov_src = src;
+    return c;
+}
+
 // A hash of a cell to [0, 1).
 fn hash(c: vec2<f32>) -> f32 { return fract(sin(dot(c, vec2<f32>(12.9898, 78.233))) * 43758.547); }
 
@@ -340,7 +355,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             for (var r = r0; r < MAX_ROWS; r++) {
                 if (r >= fh) { break; }
                 let p = vec2<f32>(cx, f32(r) + 0.5) + drift * f32(j);
-                let c = card(j, p);
+                let c = card_filled(j, p);
                 if (deep[r * w + x] == 0u && shown(c) && p.y > hj && !drifting(j, p)) {
                     deep[r * w + x] = fogged(rgbf(c), f32(j));
                     if (pv) { note(r * w + x, P_CARD, f32(j), j, prov_src.y); }
