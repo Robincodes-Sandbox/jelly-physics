@@ -68,3 +68,16 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
     holes rather than a sheet. Live: https://pixel-game-4.projects.localhost/, pour water, H, pick cool, drag across
     the surface. Options: leave it; fill the gaps between touching ice grains in the view (a look change only); or
     draw ice grains that touch water with the water behind them. Which?
+
+14. **Hinterland: how far should hot lava cross?** https://pixel-game-4.projects.localhost/cases/ (filter `flats/lava`):
+    lava poured on the front spreads into the flat behind by the viscous-current law at its measured 300 Pa s, about
+    half the flats' depth in the case's time (`flats/lava-mound` WRONG, share 0.45 against 0.9). Your note was "a
+    little crosses while hot". Options: lava stiffer when hot (physics changes everywhere); the case's limit lowered
+    to what 300 Pa s gives (it is right by the law); or a look-over-physics exception for lava in depth. Which?
+15. **Hinterland: tall sheets of water in the back flats.** https://pixel-game-4.projects.localhost/b/hinterland/?flats=3,
+    `]` twice, pour water: a surge in a back flat stands as a sheet with hard sides, because a flat is 2D and its wave
+    is drawn through its whole depth. Options: damp a back flat's waves toward its level in the picture only; spread a
+    tall wave's top into the depth as spray (as splashes already are); or leave it as the flats' honest look. Which?
+16. **The 3D look has no line in the frame budget.** `data/budget.toml` allocates `view` 0.25 ms for the plain viewer;
+    the flats' picture in depth takes about 1.6 ms of GPU on top (`flatsbench 3 island`). Give it an allocation (from
+    which line?), or treat the flats as their own budget?

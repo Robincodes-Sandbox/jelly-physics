@@ -77,12 +77,27 @@ fn solid(r: u32, x: u32) -> bool {
     return shown(img[i]) && (flags[i] & LIQUID) == 0u;
 }
 
-// A hole at row r of column x with matter either side of it, across or down: the index of the matter beside it, the
-// left or the upper, NO_GAP otherwise.
+// The widest hole in the front's picture drawn as the matter beside it, in look pixels: where no particle fell this
+// tick, between grains of a settled pile. Wider is a hole the picture means (a crack, a cave, the sky between grains in
+// flight).
+const GAP: u32 = 2u;
+
+// A hole at row r of column x with matter either side of it, across or down, at most GAP wide: the index of the
+// nearest matter on the left or above, NO_GAP otherwise.
 fn gap(r: u32, x: u32, fh: u32) -> u32 {
     let w = ctl.vw;
-    if (x > 0u && x + 1u < w && solid(r, x - 1u) && solid(r, x + 1u)) { return r * w + x - 1u; }
-    if (r > 0u && r + 1u < fh && solid(r - 1u, x) && solid(r + 1u, x)) { return (r - 1u) * w + x; }
+    var l = 0u;
+    var rt = 0u;
+    var u = 0u;
+    var dn = 0u;
+    for (var k = GAP; k >= 1u; k--) {
+        if (x >= k && solid(r, x - k)) { l = k; }
+        if (x + k < w && solid(r, x + k)) { rt = k; }
+        if (r >= k && solid(r - k, x)) { u = k; }
+        if (r + k < fh && solid(r + k, x)) { dn = k; }
+    }
+    if (l > 0u && rt > 0u && l + rt <= GAP + 1u) { return r * w + x - l; }
+    if (u > 0u && dn > 0u && u + dn <= GAP + 1u) { return (r - u) * w + x; }
     return NO_GAP;
 }
 
@@ -99,17 +114,23 @@ fn card(f: u32, p: vec2<f32>) -> u32 {
     return img[py * ctl.vw + u32(lx)];
 }
 
-// Flat f's picture at p, a gap a pixel wide in it, the picture either side across or down, drawn as the left or upper
-// neighbour: where no particle fell that tick, not an opening to the sky.
+// Flat f's picture at p, a gap at most GAP (two) of its pixels wide in it, the picture either side across or down,
+// drawn as the nearest on the left or above, as `gap` does for the front. Such a gap has the picture next to it on one
+// side, so the second pixel out is read only then: the sky costs two reads an axis.
 fn card_filled(f: u32, p: vec2<f32>) -> u32 {
     let c = card(f, p);
     if (shown(c)) { return c; }
-    let s = ctl.fl[f].x;
     let src = prov_src;
-    let l = card(f, p - vec2<f32>(s, 0.0));
-    if (shown(l) && shown(card(f, p + vec2<f32>(s, 0.0)))) { return l; }
-    let u = card(f, p - vec2<f32>(0.0, s));
-    if (shown(u) && shown(card(f, p + vec2<f32>(0.0, s)))) { return u; }
+    let s = ctl.fl[f].x;
+    for (var a = 0u; a < 2u; a++) {
+        let e = select(vec2<f32>(s, 0.0), vec2<f32>(0.0, s), a == 1u);
+        if (shown(card(f, p - e))) {
+            if (shown(card(f, p + e)) || shown(card(f, p + 2.0 * e))) { return card(f, p - e); }
+        } else if (shown(card(f, p + e))) {
+            let l = card(f, p - 2.0 * e);
+            if (shown(l)) { return l; }
+        }
+    }
     prov_src = src;
     return c;
 }
@@ -333,6 +354,11 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             // crack: drawn as the matter beside it, or it flickers as the grains settle.
             fill = gap(r, x, fh);
             d = select(pack(rgbf(below) * CRACK), img[fill], fill != NO_GAP);
+        } else if (d == 0u && below != 0u) {
+            // The same between the grains of a heap's fringe, over its median: left to the march, it finds the heap's
+            // smoothed cone lower and draws the sky through the pile.
+            fill = gap(r, x, fh);
+            d = select(0u, img[fill], fill != NO_GAP);
         }
         if (shown(c) && !liquid) { below = c; }
         deep[r * w + x] = d;
@@ -354,9 +380,10 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             let hj = height(f32(j), cx + drift.x * f32(j));
             for (var r = r0; r < MAX_ROWS; r++) {
                 if (r >= fh) { break; }
+                if (deep[r * w + x] != 0u) { continue; }
                 let p = vec2<f32>(cx, f32(r) + 0.5) + drift * f32(j);
                 let c = card_filled(j, p);
-                if (deep[r * w + x] == 0u && shown(c) && p.y > hj && !drifting(j, p)) {
+                if (shown(c) && p.y > hj && !drifting(j, p)) {
                     deep[r * w + x] = fogged(rgbf(c), f32(j));
                     if (pv) { note(r * w + x, P_CARD, f32(j), j, prov_src.y); }
                 }

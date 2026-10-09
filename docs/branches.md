@@ -116,6 +116,9 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   (one colour for the water seen through, foam left out); a sea raised by a pour no longer ends in a wall of water
   past its shore (the level follows a film down the slope); the dark scratches through the soil, gaps where no
   particle fell, are drawn as the soil and no longer flicker (cracks 9 % of the front's matter at rest to 1 %).
+  Gaps up to two pixels between the grains of a pile's top no longer show the sky through it, in front or behind
+  (gravel on the front: 360 px of sky in the pile to 45, beside grains still falling); the picture in depth 2.0 ms to
+  1.6 by skipping pixels already drawn. Guarded by `jp cases flats/` (`front-gravel-look`, `rest-look`).
 - Known wrong (2026-10-09): lava poured on the middle flat sinks under its sea and soaks under the soil, the in-flat
   viscous solver far too fluid; the water it lifts, and water poured on the back flat, stand as tall sheets with hard
   sides (a surge in a 2D flat, extruded through its depth); small meniscus teeth and seen-through water a few rows
