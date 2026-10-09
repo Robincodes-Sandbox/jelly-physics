@@ -80,3 +80,11 @@ Where it fits what exists:
   flat makes every pour a sheet across its depth. Design question for Robin, not a level bug.
 - FIXED 4e5df83: crossing's momentum check compared the donor with mat (the receiver's top on a tick that traded
   nothing), dropping q each such tick; now fmat.
+- FIXED (next commit): cracks were every gap in the front's picture, a pixel wide where no particle fell that tick,
+  drawn dark and flickering as grains settle. A gap with matter either side, across or down, is drawn as that matter
+  (MEASURE=1 cracks share: rest 0.090 -> 0.010, gravel pour 0.207 -> 0.041; crack part of the kind flicker at rest
+  0.72 -> 0.18).
+- From the look-measures agent, open: sky between a doubled meniscus line (gravel, x 595-645 y 415) and meniscus
+  teeth; Through standing up to 15 rows over the meniscus (gravel x 260-310); Seabed over the meniscus (lava x~850);
+  Seabed/Meniscus source column stuck at 5 across x 24-144 (lava); pinholes in the heap's card fringe (~90 px, every
+  scene); vertical stripes on slab faces.

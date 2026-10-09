@@ -69,6 +69,23 @@ fn pack(c: vec3<f32>) -> u32 {
 
 fn shown(c: u32) -> bool { return c != 0u && (c & 0xffffffu) != (look[0] & 0xffffffu); }
 
+const NO_GAP: u32 = 0xffffffffu;
+
+// The front's picture holds matter, drawn and not liquid, at row r of column x.
+fn solid(r: u32, x: u32) -> bool {
+    let i = r * ctl.vw + x;
+    return shown(img[i]) && (flags[i] & LIQUID) == 0u;
+}
+
+// A hole at row r of column x with matter either side of it, across or down: the index of the matter beside it, the
+// left or the upper, NO_GAP otherwise.
+fn gap(r: u32, x: u32, fh: u32) -> u32 {
+    let w = ctl.vw;
+    if (x > 0u && x + 1u < w && solid(r, x - 1u) && solid(r, x + 1u)) { return r * w + x - 1u; }
+    if (r > 0u && r + 1u < fh && solid(r - 1u, x) && solid(r + 1u, x)) { return (r - 1u) * w + x; }
+    return NO_GAP;
+}
+
 // Flat f's picture at frame point p, placed as the cards place it.
 fn card(f: u32, p: vec2<f32>) -> u32 {
     let q = ctl.fl[f];
@@ -287,6 +304,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
         let y = f32(r) + 0.5;
         let liquid = (flags[r * w + x] & LIQUID) != 0u;
         var d = select(0u, c, shown(c));
+        var fill = NO_GAP;
         if (!wet0 && y > top && y < hm) {
             d = 0u;
         } else if (y > under && y < hi) {
@@ -296,13 +314,17 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             // A dip in the front's surface under the sea's level there.
             d = water;
         } else if (d == 0u && y < under && below != 0u) {
-            d = pack(rgbf(below) * CRACK);
+            // A gap a pixel wide, matter either side of it across or down, is where no particle fell this tick, not a
+            // crack: drawn as the matter beside it, or it flickers as the grains settle.
+            fill = gap(r, x, fh);
+            d = select(pack(rgbf(below) * CRACK), img[fill], fill != NO_GAP);
         }
         if (shown(c) && !liquid) { below = c; }
         deep[r * w + x] = d;
         if (pv) {
             // Left to the march, seen through, as drawn, or a crack.
-            let kind = select(select(select(P_CRACK, P_THROUGH, d == water), prov_front(flags[r * w + x], terrain(r * w + x)), d == c), P_NONE, d == 0u);
+            let at = select(r * w + x, fill, fill != NO_GAP);
+            let kind = select(select(select(P_CRACK, P_THROUGH, d == water), prov_front(flags[at], terrain(at)), d == c || fill != NO_GAP), P_NONE, d == 0u);
             note(r * w + x, kind, -FORE, 0u, select(x, (i0 / WORDS) % w, d == water));
         }
     }
