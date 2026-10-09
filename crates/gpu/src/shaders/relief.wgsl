@@ -21,16 +21,6 @@ const SLOPE: f32 = 5.0;
 const SLOPE_WET: f32 = 12.0;
 // How much a grain's light varies pixel to pixel, so a slope reads as grains rather than lines drawn out in depth.
 const GRAIN: f32 = 0.22;
-// The light, low from the upper left and behind, so shadows fall toward the eye and the sea glitters; the eye, in
-// front and a little above. Axes: x across, y up, z into the depth.
-const LIGHT = vec3<f32>(-0.38, 0.55, 0.74);
-const EYE = vec3<f32>(0.0, 0.34, -0.94);
-// Shadow: steps toward the light, frame pixels a step, what light the shade keeps, and how far a surface must stand
-// over the march to shade it, so rough grains do not shade themselves.
-const SHADOW_STEPS: u32 = 24u;
-const SHADOW_STEP: f32 = 5.0;
-const SHADE: f32 = 0.55;
-const SHADOW_BIAS: f32 = 3.0;
 // Ripples on a liquid's surface: their slope.
 const RIPPLE: f32 = 0.09;
 // Fog: the background a little bluer; how much of it the sky holds at the horizon, and how fast that fades upward
@@ -130,21 +120,6 @@ fn grained(top: u32, f: u32, j: u32, t: f32) -> u32 {
     return (look[1u + ctl.nmat * (1u + ctl.nramp) + m * 256u + seed] & 0xffffffu) | (top & LIQUID_TOP);
 }
 
-// Whether the surface point at depth t, frame x, row y has the light blocked: a march toward it over the surface,
-// the ground rising in the frame by the flats' rise as it comes forward.
-fn shadowed(t: f32, x: f32, y: f32) -> bool {
-    let c = ctl.cam[1];
-    let l = normalize(LIGHT);
-    let last = f32(min(ctl.nflat, 5u) - 1u);
-    for (var k = 1u; k <= SHADOW_STEPS; k++) {
-        let d = f32(k) * SHADOW_STEP;
-        let tk = t + l.z * d / c.z;
-        if (tk < -FORE || tk > last) { return false; }
-        if (y + l.y * d + c.x * l.z * d / c.z < sampled(tk, x + l.x * d) - SHADOW_BIAS) { return true; }
-    }
-    return false;
-}
-
 fn fogged(c: vec3<f32>, t: f32) -> u32 {
     return pack(mix(c, FOG, 1.0 - pow(1.0 - ctl.fl[1].w, max(t, 0.0))));
 }
@@ -154,22 +129,6 @@ fn sky(y: f32) -> u32 {
     let q = ctl.fl[min(ctl.nflat, 5u) - 1u];
     let above = max(y - (q.z + q.x * ctl.cam[1].y), 0.0);
     return pack(mix(rgbf(look[0]), FOG * 1.6, HAZE * exp(-above / (HAZE_FADE * ctl.fh))));
-}
-
-// What a step's surface looks like: its normal, whether it is lit, at depth t under frame x, row y.
-struct Lit { n: vec3<f32>, lit: f32 }
-
-fn lighting(t: f32, x: f32, y: f32, wet: bool) -> Lit {
-    let c = ctl.cam[1];
-    let last = f32(min(ctl.nflat, 5u) - 1u);
-    let sx = select(SLOPE, SLOPE_WET, wet);
-    let hx = (sampled(t, x + sx) - sampled(t, x - sx)) / (2.0 * sx);
-    let ta = max(t - 0.04, -FORE);
-    let tb = min(t + 0.04, last);
-    let ht = (sampled(tb, x) - sampled(ta, x)) / (tb - ta);
-    // A level surface rises in the frame by the flats' rise behind the front, not over the slab before it.
-    let level = select(c.x, 0.0, t < 0.0);
-    return Lit(normalize(vec3<f32>(-hx, 1.0, -(ht - level) / c.z)), select(1.0, SHADE, shadowed(t, x, y)));
 }
 
 // Step k's depth: from the glass, FORE before the front flat, to the last flat.
@@ -230,7 +189,7 @@ fn paint(t: f32, x: f32, row: u32, d: f32, s: Lit, deep: f32) -> u32 {
         let b = sin(67.0 * wz - 1.9 * clock + 0.11 * wx) + 0.5 * sin(0.21 * wx - 37.0 * wz + 0.7 * clock);
         nrm = normalize(nrm + RIPPLE * vec3<f32>(a, 0.0, b));
     }
-    var col = rgbf(w) * (0.4 + 0.75 * s.lit * max(dot(nrm, normalize(LIGHT)), 0.0));
+    var col = shine(rgbf(w), nrm, s, !wet);
     if (wet) {
         col = mix(col, bed(t, x, row), SHALLOW * exp(-max(deep, 0.0) / CLEAR));
         let hv = normalize(normalize(LIGHT) + normalize(EYE));
@@ -254,7 +213,7 @@ fn rise(@builtin(global_invocation_id) id: vec3<u32>) {
     steps[FW * i + 3u] = bitcast<u32>(select(b - drift.y * t, BARE, b == BARE));
 }
 
-// What light falls where `rise` stands: its normal across and in depth, and whether it is in shade.
+// What light falls where `rise` stands: its normal across and in depth, its sun and its sky (`light.wgsl`).
 @compute @workgroup_size(256)
 fn field(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
@@ -264,14 +223,7 @@ fn field(@builtin(global_invocation_id) id: vec3<u32>) {
     let y = bitcast<f32>(steps[FW * i]);
     let b = bitcast<f32>(steps[FW * i + 3u]);
     let s = lighting(t, f32(i % ctl.vw) + 0.5 + drift.x * t, y + drift.y * t, y > b + 0.5);
-    steps[FW * i + 1u] = pack2x16snorm(s.n.xz);
-    steps[FW * i + 2u] = bitcast<u32>(s.lit);
-}
-
-// The light `field` left at entry e.
-fn lit(e: u32) -> Lit {
-    let nxz = unpack2x16snorm(steps[e + 1u]);
-    return Lit(vec3<f32>(nxz.x, sqrt(max(1.0 - dot(nxz, nxz), 0.0)), nxz.y), bitcast<f32>(steps[e + 2u]));
+    keep(FW * i, s);
 }
 
 @compute @workgroup_size(64)
@@ -381,7 +333,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             if (r >= r1) { break; }
             if (deep[r * w + x] != 0u) { continue; }
             let u = clamp((f32(r) + 0.5 - yp) / max(y - yp, 1e-3), 0.0, 1.0);
-            let s = Lit(normalize(mix(a.n, b.n, u)), mix(a.lit, b.lit, u));
+            let s = blend(a, b, u);
             let yb0 = mix(bitcast<f32>(steps[ep + 3u]), yb, u);
             deep[r * w + x] = paint(t, cx + drift.x * t, r, y - f32(r) - 0.5, s, y - yb0);
         }

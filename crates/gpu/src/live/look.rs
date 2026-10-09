@@ -164,10 +164,11 @@ pub(super) fn build(
     if flats {
         let steps = g.storage("relief steps", 16 * u64::from(field));
         let src = format!(
-            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\n{}{}{}",
+            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\n{}{}{}{}",
             include_str!("../shaders/surface.wgsl"),
             include_str!("../shaders/ground.wgsl"),
-            include_str!("../shaders/relief.wgsl")
+            include_str!("../shaders/relief.wgsl"),
+            include_str!("../shaders/light.wgsl")
         );
         let sm = g.module("flat surfaces", &src, 7);
         let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &surf, &deep, &steps]);
