@@ -71,7 +71,12 @@ pub(super) fn draw_to(draw: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, enc: 
 /// The pipeline that fits the view's image to the target; its bindings are the view's control block, the image, the
 /// colour tables (for the background around it) and the flats' surfaces (the 3D look).
 pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    let entries: Vec<wgpu::BindGroupLayoutEntry> = (0..4)
+    fitted(device, format, "draw", include_str!("../shaders/draw.wgsl"), 4)
+}
+
+/// A full-screen triangle into `format` by `source`'s `vs` and `fs`, over `n` read-only storage buffers.
+pub(super) fn fitted(device: &wgpu::Device, format: wgpu::TextureFormat, label: &str, source: &str, n: u32) -> wgpu::RenderPipeline {
+    let entries: Vec<wgpu::BindGroupLayoutEntry> = (0..n)
         .map(|b| wgpu::BindGroupLayoutEntry {
             binding: b,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -79,11 +84,11 @@ pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) 
             count: None,
         })
         .collect();
-    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("draw"), entries: &entries });
-    let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("draw"), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("draw"), source: wgpu::ShaderSource::Wgsl(include_str!("../shaders/draw.wgsl").into()) });
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some(label), entries: &entries });
+    let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some(label), bind_group_layouts: &[Some(&layout)], immediate_size: 0 });
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(source.into()) });
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("draw"),
+        label: Some(label),
         layout: Some(&pl),
         vertex: wgpu::VertexState { module: &shader, entry_point: Some("vs"), compilation_options: Default::default(), buffers: &[] },
         fragment: Some(wgpu::FragmentState {
@@ -100,7 +105,7 @@ pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) 
     })
 }
 
-pub(super) fn draw_bind(device: &wgpu::Device, pipe: &wgpu::RenderPipeline, bufs: [&wgpu::Buffer; 4]) -> wgpu::BindGroup {
+pub(super) fn draw_bind(device: &wgpu::Device, pipe: &wgpu::RenderPipeline, bufs: &[&wgpu::Buffer]) -> wgpu::BindGroup {
     let entries: Vec<wgpu::BindGroupEntry> = bufs.iter().enumerate().map(|(k, b)| wgpu::BindGroupEntry { binding: k as u32, resource: b.as_entire_binding() }).collect();
     device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("draw"), layout: &pipe.get_bind_group_layout(0), entries: &entries })
 }

@@ -3,7 +3,8 @@
 // bk per tick; the screen mapping; the box's size in pixels; the speed cap; the surface threshold; the ramps' length;
 // the material slots; the grains, a bit per material id; what the picture shows, 1 for temperature (ADR 0048); the
 // flats (ADR 0050, `live/flats.rs`): a flat's height, how many, the rows from one to the next, the tools' flat, and
-// each one's scale, shift, rise and fog on the screen; `full` 1 turns the picture's skip of hidden pixels off; the 3D look's camera (`flats.rs`).
+// each one's scale, shift, rise and fog on the screen; `full` 1 turns the picture's skip of hidden pixels off; the 3D look's camera (`flats.rs`);
+// `prov` 1 has the 3D look write what it drew where (ADR 0059, prov.wgsl).
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
@@ -14,4 +15,5 @@ struct Ctl {
     fh: f32, nflat: u32, fstride: f32, pick: u32,
     fl: array<vec4<f32>, 5>,
     cam: array<vec4<f32>, 2>,
+    prov: u32,
 }

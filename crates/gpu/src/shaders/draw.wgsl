@@ -12,6 +12,7 @@ struct Ctl {
     fh: f32, nflat: u32, fstride: f32, pick: u32,
     fl: array<vec4<f32>, 5>,
     cam: array<vec4<f32>, 2>,
+    prov: u32,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;

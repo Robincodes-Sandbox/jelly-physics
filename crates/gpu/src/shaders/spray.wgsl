@@ -154,4 +154,9 @@ fn cloud(@builtin(global_invocation_id) id: vec3<u32>) {
     if (shown(img[i])) { return; }
     let alpha = min(OPACITY * f32(a) / UNIT, DENSE);
     deep[i] = pack(mix(rgbf(deep[i]), rgbf(key), alpha));
+    // Provenance where the drops make most of the colour: their depth back from the nearness, the flat nearest it.
+    if (ctl.prov != 0u && alpha >= 0.5) {
+        let t = f32(255u - (key >> 24u)) / NEAR - FORE;
+        note(i, P_SPRAY, t, u32(clamp(round(t), 0.0, f32(min(ctl.nflat, 5u) - 1u))), i % ctl.vw);
+    }
 }

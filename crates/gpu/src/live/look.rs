@@ -115,15 +115,25 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     out
 }
 
-/// The view's buffers and kernels for `view`, with the control block set to it: the picture's kernels, the brush's
-/// (it shares their bindings) and the draw's bindings.
+/// What `build` makes: the picture's kernels, the brush's (it shares their bindings), the draw's bindings and the
+/// provenance draw's, the packed colours and the flats' surfaces.
+pub(super) struct Built {
+    pub view_ops: Vec<Op>,
+    pub brush_ops: Vec<Op>,
+    pub draw_bind: wgpu::BindGroup,
+    pub prov_bind: wgpu::BindGroup,
+    pub colours: wgpu::Buffer,
+    pub surf: wgpu::Buffer,
+}
+
+/// The view's buffers and kernels for `view`, with the control block set to it.
 pub(super) fn build(
     matter: &mut GpuMatter,
     ctl: &mut Ctl,
     ctl_buf: &wgpu::Buffer,
-    draw: &wgpu::RenderPipeline,
+    draws: [&wgpu::RenderPipeline; 2],
     look: &Look,
-) -> (Vec<Op>, Vec<Op>, wgpu::BindGroup, wgpu::Buffer, wgpu::Buffer) {
+) -> Built {
     let (w, h) = (look.w.max(1), look.h.max(1));
     let colours = packed(look, w, h);
     let (w, h) = (w as u32, h as u32);
@@ -162,11 +172,13 @@ pub(super) fn build(
     let field = (RELIEF_STEPS + 1) * w;
     let size = |n: u64| if flats { n } else { 4 };
     let surf = g.storage("flat surfaces", size(4 * SURF_WORDS as u64 * u64::from(w) * super::flats::MAX_FLATS as u64));
-    let deep = g.storage("relief", size(4 * u64::from(np)));
+    // The frame, then its provenance (ADR 0059, prov.wgsl) a word a frame pixel, written only while asked for.
+    let deep = g.storage("relief", size(4 * (u64::from(np) + u64::from(w) * ctl.fh as u64)));
     if flats {
         let steps = g.storage("relief steps", 16 * u64::from(field));
         let src = format!(
-            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\nconst BINS: u32 = {SPRAY_BINS}u;\n{}{}{}{}{}{}",
+            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\nconst BINS: u32 = {SPRAY_BINS}u;\n{}{}{}{}{}{}{}",
+            include_str!("../shaders/prov.wgsl"),
             include_str!("../shaders/surface.wgsl"),
             include_str!("../shaders/ground.wgsl"),
             include_str!("../shaders/relief.wgsl"),
@@ -194,8 +206,9 @@ pub(super) fn build(
     }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
-    let bind = draw_bind(&g.device, draw, [ctl_buf, &img, &look, &deep]);
-    (view_ops, brush_ops, bind, look, surf)
+    let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
+    let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep]);
+    Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf }
 }
 
 impl Live {
@@ -207,8 +220,8 @@ impl Live {
 
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
-        let (v, b, d, c, s) = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.draw, look);
-        (self.view_ops, self.brush_ops, self.draw_bind, self.colours, self.surf) = (v, b, d, c, s);
+        let b = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, [&self.draw, &self.prov_draw], look);
+        (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf) = (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf);
         self.look = look.clone();
         self.cross = super::cross::Cross::build(&mut self.matter, &self.ctl, look, &self.tally, self.cross.on);
         self.stamps.forget();

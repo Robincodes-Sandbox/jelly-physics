@@ -26,7 +26,7 @@ use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{Particles, World, CHUNK_SIZE};
 use kernels::{groups, Cfg, Gpu, Op};
 pub use bodies::MAX_BODIES;
-pub use live::{BodyForces, BodyStamp, Input, Live, Look, Rows};
+pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Prov, Rows};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
 use solve::{Shared, Solver};
