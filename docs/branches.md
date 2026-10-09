@@ -94,6 +94,9 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   a discharge across the flats' spacing by the shallow-water law, and whole particles trade, mass exact over all
   flats. A 38 cm step in front levels with the flats behind in about 15 s; at rest the seas hold within 3.5 cm and
   nothing stirs. A summit pour still carves its crater, with a little of its lake seeping into the back slopes.
+- The fish tank (Robin, 2026-10-09): the eye at half the flat's height. The seas behind rise toward it, seen from
+  above as wave tops; under the front's waterline its water is see-through to the seabed of the flats behind,
+  tinted deeper the further back. Soil or gravel in front stays opaque and hides what is behind it.
 - Grains do not cross yet; no sleeping. Spray behind the front still shows as a sheet, not a cloud.
 
 ### Try
@@ -101,6 +104,8 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   depth. Watch the drift for a few seconds; V switches to the old cards and back. Pour with the drop tool; [ steps the
   tools one flat back, ] one forward (the tab title names the flat). Pour a lot into the front and watch it climb over
   the back seas. `&depth=0` starts as cards.
+- Look under the front's waterline: the back flats' seabed runs up toward the eye through the water. Pour onto the
+  summit: the crater lake shows the island's soil behind it. V to compare with the cards.
 - Pour into the front's sea for a few seconds and stop: the front stands high, then sloshes into the flats behind and
   levels with them. C switches crossing off and on (the tab title says which); `&cross=0` starts with it off, to
   compare.

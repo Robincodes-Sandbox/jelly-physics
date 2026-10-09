@@ -13,17 +13,18 @@ use crate::GpuMatter;
 pub(super) const MAX_FLATS: usize = 5;
 /// Each flat back is drawn this much smaller than the one in front of it, about the frame's middle.
 pub(super) const DEPTH_SCALE: f32 = 0.8;
-/// Each flat back has its sea this fraction of a flat's height higher on the screen than the one in front: the stage
-/// seen from above, high enough that the back flats show over a tall front (Robin, 2026-10-08 night).
-const DEPTH_RISE: f32 = 0.22;
+/// The eye's height in the frame, as a share of a flat's height: a fish tank seen from halfway up its side (Robin,
+/// 2026-10-09), so a flat back draws its rows that much nearer this one, the sea's surface rising toward it.
+const EYE: f32 = 0.5;
 /// Each flat back is mixed this much further toward the fog colour.
 const DEPTH_FOG: f32 = 0.3;
 /// The camera's drift: frame pixels a flat back at its widest, across and (half as far) up and down, and the seconds
 /// of one sweep across. Slow and small: the depth shows without the stage swinging.
 const DRIFT_PX: f32 = 7.0;
 const DRIFT_PERIOD_S: f32 = 14.0;
-/// A flat's depth in the 3D look, as a multiple of its rise on the screen: how steep a slope between flats reads.
-const DEPTH_PER_RISE: f32 = 1.6;
+/// A flat's depth in the 3D look and in the crossing, as a share of a flat's height. Was 0.22 of rise at 1.6 depth per
+/// rise; kept so the crossing's spacing in metres does not move with the eye.
+const SPACING: f32 = 0.352;
 
 /// Sets the control block's flats from `look`.
 pub(super) fn layout(ctl: &mut Ctl, look: &Look) {
@@ -33,17 +34,19 @@ pub(super) fn layout(ctl: &mut Ctl, look: &Look) {
     ctl.fstride = if n > 1 { look.flat_stride.max(1) as f32 } else { 0.0 };
     ctl.pick = ctl.pick.min(n as u32 - 1);
     let world = world_scale(look);
+    let eye = EYE * ctl.fh;
     let [front, back] = look.flat_level.map(|l| if l.is_finite() { l.clamp(0.0, ctl.fh) } else { 0.0 });
     for (f, q) in ctl.fl.iter_mut().enumerate() {
         let k = f as i32;
         let (scale, level) = if f == 0 { (1.0, front) } else { (world * DEPTH_SCALE.powi(k), back) };
-        // The level's row in this flat lands DEPTH_RISE of a flat's height a flat above the front's.
-        let rise = front + DEPTH_RISE * ctl.fh * f as f32 - scale * level;
+        // The level's row in this flat lands in perspective toward the eye: DEPTH_SCALE as far from it as the front's.
+        let rise = eye + (front - eye) * DEPTH_SCALE.powi(k) - scale * level;
         *q = [scale, 0.0, rise, 1.0 - (1.0 - DEPTH_FOG).powi(k)];
     }
-    let r = DEPTH_RISE * ctl.fh;
     ctl.cam[0][3] = if n > 1 { 1.0 } else { 0.0 };
-    ctl.cam[1] = [r, back, r * DEPTH_PER_RISE, DEPTH_SCALE];
+    // The sea's rise a flat back at the front, frame rows; at least one, so a step in depth always reads.
+    let r = ((eye - front) * (1.0 - DEPTH_SCALE)).max(1.0);
+    ctl.cam[1] = [r, back, SPACING * ctl.fh, DEPTH_SCALE];
 }
 
 /// The camera's drift `dt_s` on, while the 3D look is on: a slow Lissajous sweep, so no two passes look alike.
@@ -109,10 +112,11 @@ impl Live {
     }
 
     /// The 3D look's surfaces as the last picture found them: per flat and column, the row above the flat's floor (0
-    /// for none), the colour, with bit 24 set for a liquid's, and the row smoothed across columns as an f32's bits.
-    pub fn surfaces(&self) -> Result<Vec<[u32; 3]>, String> {
+    /// for none), the colour, with bit 24 set for a liquid's, and the row smoothed across columns as an f32's bits; then
+    /// the same three for the bed under a liquid (the surface itself where there is none).
+    pub fn surfaces(&self) -> Result<Vec<[u32; 6]>, String> {
         let bytes = self.matter.gpu.read(&self.surf, self.surf.size())?;
-        Ok(bytemuck::cast_slice::<u8, u32>(&bytes).as_chunks::<3>().0.to_vec())
+        Ok(bytemuck::cast_slice::<u8, u32>(&bytes).as_chunks::<6>().0.to_vec())
     }
 
     /// Whether liquid crosses between the flats (ADR 0050 stage C; the default), or each flat keeps its own.

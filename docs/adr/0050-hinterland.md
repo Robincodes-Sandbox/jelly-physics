@@ -193,6 +193,32 @@ per-pixel raymarch first planned. On by default with flats; `?depth=0` starts wi
 - **Hiding.** The depth look needs every back surface, so `view.wgsl`'s skip only drops the rows between flats
   there. flatsbench 3 island diffs both looks against a full draw every second: 0 pixels.
 
+**The fish tank (Robin, 2026-10-09).** "Consider the scene as if looking at a fish tank with eye height half way up.
+Think in terms of above water and below water: below you'd see the other layers as material under the water, and be
+able to see the tops of waves. Other material would remain hidden if the front layer is say gravel, but you still
+have that mound effect." Built the same day:
+
+- **Eye at half a flat's height** (`flats.rs` `EYE` 0.5). A flat back draws its rows `DEPTH_SCALE` as far from the eye
+  as the one in front (`rise = eye + (front - eye) 0.8^k - scale level`), so the sea's surface, below the eye, rises
+  toward it in depth and is seen from above, while what is above the eye would fall toward it. `DEPTH_RISE` is gone.
+  The depth a flat (`cam[1].z`, the crossing's spacing) is held at 0.352 of a flat's height, the old 0.22 x 1.6, so
+  the crossing's 1.18 m does not move with the eye.
+- **A bed under each liquid surface** (`surface.wgsl`, six words a column): from the surface down, the first pixel
+  that is matter but not liquid, or the box's ground. A column is a liquid's when its third pixel is, whatever the
+  bright row or a floating grain on top: deciding by the top pixel left full-height opaque streaks through the water.
+- **Below water, see-through.** The front's liquid pixels more than two rows under its surface are glass tinted by
+  their own colour. The march carries a second line, each step's bed (`layer(t, x, 3)`, a fourth word in `field`):
+  where it rises in the frame above every nearer bed, it fills those rows with the bed's colour, dimmed and lit by
+  moving caustics, mixed toward the water by `1 - exp(-0.7 (t + 0.2))`. Rows no bed reaches are the water seen to the
+  back of the tank, darkened by depth. The seabed of the flats behind shows as terraces running up toward the eye; a
+  crater lake in front shows the island's soil behind it.
+- **Above water** the surfaces in depth are the tops of the waves as before; a shallow one shows its bed through it
+  by `0.7 exp(-depth / 7 rows)`.
+- **Opaque matter in front hides everything behind it,** as it did: only liquid is seen through. The mound shows
+  over the waterline because the surfaces behind are still drawn above the front's.
+- **Cost:** none measurable. flatsbench 3 island: view 1.51 to 1.56 ms in depth against 1.53 to 1.59 at 9ddc96a, the
+  GPU at 80 % from another tab both times. Parity with the full draw 0 pixels in both looks.
+
 Still to come: spray and grains in flight at a z jittered between flats (a splash as a cloud, not a sheet), crossing
 in depth (stage C) for real motion between the layers, smoke and steam drawn in depth, ambient occlusion, and a skip
 under each back flat's surface from the last frame's surfaces.

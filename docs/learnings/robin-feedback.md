@@ -80,3 +80,8 @@ brush size, shape ... it is a draw pen, but once drawn, that material acts like 
 structures, you have to build an actual structure! e.g. build a rock pillar, put a platform on it". The platform
 dips under a poured stream, and its support tilts unless it is bedded in sand: "COMPLEX I guess but start planning
 all that out please, how can our gpu solver help". ADR 0034 reshape, ADR 0036.
+
+**2026-10-09, the hinterland look.** "Nice. This is something! ... needs a lot more work in terms of alignment and how
+it works visually." The frame for the 3D look is a fish tank seen from halfway up: above the water the tops of the
+waves, below it the other layers as material seen through the water; opaque matter in front (gravel, soil) still hides
+what is behind it, with the mound showing over it. ADR 0050 "Looking 3D", the fish tank.

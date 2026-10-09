@@ -20,6 +20,9 @@
     `flatscross`). Heads from occupancy and the top liquid row, median over the wet columns, a one-back-pixel dead
     band, falling liquid left out. Mass exact; rest holds within 3.5 cm over 30 s; a 38 cm step levels within 3 cm
     (two flats) and 1.6 cm (three) by 20 s; 0.16 to 0.2 ms a tick on a busy GPU. `c` toggles it, `?cross=0`.
+  - Done 2026-10-09: the fish-tank look (Robin: eye halfway up, see-through below the waterline, wave tops above;
+    ADR 0050 "Looking 3D"). Bed a column in `surface.wgsl`, a second bed march in `relief.wgsl`, perspective toward
+    the eye in `flats.rs`. No measurable cost, parity 0 px. Waiting on Robin's eye.
   - Next: grains crossing (BCRE flux over dz tan(phi)), then the hollow measure (ADR 0050 stage C), then sleeping.
     Re-time `profile_cross` and `flatsbench` on a quiet GPU (both runs today had another load at 80 to 90 %).
   - Viscosity and heat lengths scaled in the back flats.

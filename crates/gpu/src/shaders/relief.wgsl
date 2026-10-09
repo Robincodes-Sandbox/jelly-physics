@@ -7,6 +7,11 @@
 // the camera's drift, so the nearer flats slide over the further ones. Each step's surface, its slope and its shadow
 // are found first for every column at once (`field`), so the march itself is a load a step. `STEPS`, the depth steps
 // a column across all the flats, comes before this file from `live/look.rs`, which sizes the field by it.
+//
+// The fish tank (Robin, 2026-10-09): the eye is at half the flat's height, so what lies under the water is seen through
+// it. Below the front's surface its liquid is glass tinted by its own colour: a second march over each step's bed
+// (the ground under the water) fills those rows, mixed further toward the water the deeper into the tank it lies. Above
+// it, a liquid surface in depth shows its bed through it where it is shallow.
 @group(0) @binding(7) var<storage, read_write> deep: array<u32>;
 @group(0) @binding(8) var<storage, read_write> steps: array<u32>;
 // Flat columns either side a surface's colour is drawn from, and frame pixels either side its slope is taken over;
@@ -35,6 +40,22 @@ const HAZE: f32 = 0.8;
 const HAZE_FADE: f32 = 0.12;
 // No surface: far below any row.
 const BARE: f32 = -1e6;
+// Through the water: the share of the light a flat of depth keeps is exp(-ABSORB), and the front's own water counts
+// as GLASS of a flat. A liquid surface in depth shows its bed through CLEAR frame rows of it, at most SHALLOW of it.
+const ABSORB: f32 = 0.7;
+const GLASS: f32 = 0.2;
+const CLEAR: f32 = 7.0;
+const SHALLOW: f32 = 0.7;
+// Light on a bed under water: its share, and how much the caustics move it.
+const UNDER: f32 = 0.75;
+const CAUSTIC: f32 = 0.35;
+// A front pixel the water lets through: its colour with this in the alpha byte until the bed march fills it.
+const SEE: u32 = 0xfe000000u;
+// Liquid rows under the front's surface drawn as they are, the line of its surface.
+const MENISCUS: u32 = 2u;
+// Words a surface keeps a flat column (`surface.wgsl`), and a field step.
+const SW: u32 = 6u;
+const FW: u32 = 4u;
 
 fn rgbf(c: u32) -> vec3<f32> {
     return vec3<f32>(f32(c & 255u), f32((c >> 8u) & 255u), f32((c >> 16u) & 255u)) / 255.0;
@@ -69,25 +90,29 @@ fn column(f: u32, t: f32, x: f32) -> u32 {
     return f * ctl.vw + u32(clamp(lx, 0.0, f32(ctl.vw - 1u)));
 }
 
-// Flat f's surface in frame rows under frame x at depth t, and its smoothed shape; `BARE` over an empty column.
-fn rise(f: u32, t: f32, x: f32) -> vec2<f32> {
+// Flat f's surface (k 0) or bed (k 3) in frame rows under frame x at depth t, and its smoothed shape; `BARE` over an
+// empty column.
+fn rise(f: u32, t: f32, x: f32, k: u32) -> vec2<f32> {
     let q = ctl.fl[f];
     let i = column(f, t, x);
-    let h = surf[3u * i];
-    if (h == 0u) { return vec2<f32>(BARE); }
-    return q.z + q.x * vec2<f32>(f32(h), bitcast<f32>(surf[3u * i + 2u]));
+    let h = surf[SW * i + k];
+    if (surf[SW * i] == 0u || h == 0u) { return vec2<f32>(BARE); }
+    return q.z + q.x * vec2<f32>(f32(h), bitcast<f32>(surf[SW * i + k + 2u]));
 }
 
 // The surface in frame rows at depth t (0 the front, k flat k) under frame x, or the one flat's that has a surface
 // there. Between two flats their smoothed shapes are mixed, and each one's detail over its shape fades within a
 // fraction of a flat of its own, so a landform morphs from one flat into the next while a grain or a drift of debris
 // stays where it is rather than drawn out in depth. The last flat's skyline is the horizon.
-fn height(t: f32, x: f32) -> f32 {
+fn height(t: f32, x: f32) -> f32 { return layer(t, x, 0u); }
+
+// The surface (k 0) or the bed (k 3) at depth t under frame x, as `height`.
+fn layer(t: f32, x: f32, k: u32) -> f32 {
     let last = min(ctl.nflat, 5u) - 1u;
-    if (t >= f32(last)) { return rise(last, f32(last), x).x; }
+    if (t >= f32(last)) { return rise(last, f32(last), x, k).x; }
     let f = u32(t);
-    let a = rise(f, t, x);
-    let b = rise(f + 1u, t, x);
+    let a = rise(f, t, x, k);
+    let b = rise(f + 1u, t, x, k);
     if (a.x == BARE) { return b.x; }
     if (b.x == BARE) { return a.x; }
     let u = t - f32(f);
@@ -108,11 +133,11 @@ fn tint(t: f32, x: f32, cell: vec2<f32>, d: f32) -> u32 {
     let lo = min(u32(t), last);
     let hi = min(lo + 1u, last);
     var f = select(lo, hi, hash(cell) < t - f32(lo));
-    if (rise(f, t, x).x == BARE) { f = select(lo, hi, f == lo); }
+    if (rise(f, t, x, 0u).x == BARE) { f = select(lo, hi, f == lo); }
     var j = column(f, t, x + ctl.fl[f].x * JITTER * (2.0 * hash(cell + vec2<f32>(0.5, 7.25)) - 1.0));
-    if (surf[3u * j] == 0u) { j = column(f, t, x); }
-    let h = surf[3u * j];
-    let top = surf[3u * j + 1u];
+    if (surf[SW * j] == 0u) { j = column(f, t, x); }
+    let h = surf[SW * j];
+    let top = surf[SW * j + 1u];
     let dy = u32(max(d, 0.0) / ctl.fl[f].x);
     if (dy == 0u || dy >= h) { return top; }
     let c = (u32(f32(f) * ctl.fstride) + h - 1u - dy) * ctl.vw + j % ctl.vw;
@@ -162,8 +187,20 @@ fn lighting(t: f32, x: f32, y: f32, wet: bool) -> Lit {
     return Lit(normalize(vec3<f32>(-hx, 1.0, -(ht - c.x) / c.z)), select(1.0, SHADE, shadowed(t, x, y)));
 }
 
-// One frame pixel of a step's surface: colour by `tint`, lit, rippled and glinting where it is a liquid.
-fn paint(t: f32, x: f32, row: u32, d: f32, s: Lit) -> u32 {
+// The bed's colour at depth t under frame x, from the nearer flat, lit as under water: dimmed, with moving caustics.
+fn bed(t: f32, x: f32, row: u32) -> vec3<f32> {
+    let f = min(u32(t + 0.5), min(ctl.nflat, 5u) - 1u);
+    let c = rgbf(surf[SW * column(f, t, x) + 4u]);
+    let wx = (floor(x) - 0.5 * f32(ctl.vw)) / pow(ctl.cam[1].w, t);
+    let wz = f32(row) / max(ctl.cam[1].x, 1.0) + 4.0 * t;
+    let clock = ctl.cam[0].z;
+    let k = sin(0.9 * wx + 1.3 * clock + 7.0 * wz) * sin(0.7 * wx - 1.1 * clock + 11.0 * wz);
+    return c * (UNDER + CAUSTIC * max(k, 0.0)) * (1.0 + GRAIN * (hash(vec2<f32>(floor(x), f32(row)) + 1.7) - 0.5));
+}
+
+// One frame pixel of a step's surface: colour by `tint`, lit, rippled and glinting where it is a liquid, and a liquid
+// `deep` frame rows over its bed showing that through it where it is shallow.
+fn paint(t: f32, x: f32, row: u32, d: f32, s: Lit, deep: f32) -> u32 {
     let cell = vec2<f32>(floor(x), f32(row));
     let w = tint(t, x, cell, d);
     var nrm = s.n;
@@ -179,6 +216,7 @@ fn paint(t: f32, x: f32, row: u32, d: f32, s: Lit) -> u32 {
     }
     var col = rgbf(w) * (0.4 + 0.75 * s.lit * max(dot(nrm, normalize(LIGHT)), 0.0));
     if (wet) {
+        col = mix(col, bed(t, x, row), SHALLOW * exp(-max(deep, 0.0) / CLEAR));
         let hv = normalize(normalize(LIGHT) + normalize(EYE));
         col += vec3<f32>(1.0, 0.95, 0.85) * 0.7 * s.lit * pow(max(dot(nrm, hv), 0.0), 60.0);
     } else {
@@ -199,11 +237,13 @@ fn field(@builtin(global_invocation_id) id: vec3<u32>) {
     let drift = ctl.cam[0].xy;
     let px = f32(i % ctl.vw) + 0.5 + drift.x * t;
     let y = height(t, px);
-    let wet = (surf[3u * column(min(u32(t + 0.5), n - 1u), t, px) + 1u] & LIQUID_TOP) != 0u;
+    let wet = (surf[SW * column(min(u32(t + 0.5), n - 1u), t, px) + 1u] & LIQUID_TOP) != 0u;
     let s = lighting(t, px, y, wet);
-    steps[3u * i] = bitcast<u32>(y - drift.y * t);
-    steps[3u * i + 1u] = pack2x16snorm(s.n.xz);
-    steps[3u * i + 2u] = bitcast<u32>(s.lit);
+    let b = layer(t, px, 3u);
+    steps[FW * i] = bitcast<u32>(y - drift.y * t);
+    steps[FW * i + 1u] = pack2x16snorm(s.n.xz);
+    steps[FW * i + 2u] = bitcast<u32>(s.lit);
+    steps[FW * i + 3u] = bitcast<u32>(select(b - drift.y * t, BARE, b == BARE));
 }
 
 // The light `field` left at entry e.
@@ -221,13 +261,16 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
     let w = ctl.vw;
     let drift = ctl.cam[0].xy;
     let cx = f32(x) + 0.5;
-    // The front as drawn: its image rows are the frame's.
+    // The front as drawn: its image rows are the frame's. Its liquid under the surface line is seen through.
+    let front = surf[SW * column(0u, 0.0, cx)];
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= fh) { break; }
         let c = img[r * w + x];
-        deep[r * w + x] = select(0u, c, shown(c));
+        let see = (flags[r * w + x] & LIQUID) != 0u && r + MENISCUS < front;
+        deep[r * w + x] = select(select(0u, c, shown(c)), (c & 0xffffffu) | SEE, see && shown(c));
     }
     var top = height(0.0, cx);
+    var under = layer(0.0, cx, 3u);
     let dt = f32(n - 1u) / f32(STEPS);
     var t0 = 0.0;
     for (var k = 1u; k <= STEPS; k++) {
@@ -246,7 +289,21 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         t0 = t;
-        let e = 3u * (k * w + x);
+        let e = FW * (k * w + x);
+        // Under the water: the bed rising in the frame fills the rows the front lets through above all nearer bed.
+        let yb = bitcast<f32>(steps[e + 3u]);
+        if (yb > under) {
+            let b0 = u32(clamp(round(under), 0.0, f32(fh)));
+            let b1 = u32(clamp(round(yb), 0.0, f32(fh)));
+            under = yb;
+            for (var r = b0; r < MAX_ROWS; r++) {
+                if (r >= b1) { break; }
+                let c = deep[r * w + x];
+                if ((c & 0xff000000u) != SEE) { continue; }
+                let g = bed(t, cx + drift.x * t, r);
+                deep[r * w + x] = fogged(mix(g, rgbf(c), 1.0 - exp(-ABSORB * (t + GLASS))), t);
+            }
+        }
         let y = bitcast<f32>(steps[e]);
         if (y <= top) { continue; }
         let r0 = u32(clamp(round(top), 0.0, f32(fh)));
@@ -254,7 +311,7 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
         top = y;
         if (r1 <= r0) { continue; }
         // A face that rises several rows in one step: its light runs from the last step's to this one's down it.
-        let ep = e - 3u * w;
+        let ep = e - FW * w;
         let yp = max(bitcast<f32>(steps[ep]), y - f32(fh));
         let a = lit(ep);
         let b = lit(e);
@@ -263,13 +320,19 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             if (deep[r * w + x] != 0u) { continue; }
             let u = clamp((f32(r) + 0.5 - yp) / max(y - yp, 1e-3), 0.0, 1.0);
             let s = Lit(normalize(mix(a.n, b.n, u)), mix(a.lit, b.lit, u));
-            deep[r * w + x] = paint(t, cx + drift.x * t, r, y - f32(r) - 0.5, s);
+            let yb0 = mix(bitcast<f32>(steps[ep + 3u]), yb, u);
+            deep[r * w + x] = paint(t, cx + drift.x * t, r, y - f32(r) - 0.5, s, y - yb0);
         }
     }
     // Above the horizon the sky; a hole under a nearer surface shows the background.
     let sky_from = u32(clamp(round(top), 0.0, f32(fh)));
+    // Water seen through to the back of the tank: all its colour, darkened by the depth.
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= fh) { break; }
-        if (deep[r * w + x] == 0u) { deep[r * w + x] = select(look[0], sky(f32(r) + 0.5), r >= sky_from); }
+        let c = deep[r * w + x];
+        if (c == 0u) { deep[r * w + x] = select(look[0], sky(f32(r) + 0.5), r >= sky_from); }
+        if ((c & 0xff000000u) == SEE) {
+            deep[r * w + x] = fogged(rgbf(c) * (1.0 - 0.3 * (1.0 - exp(-ABSORB * f32(n - 1u)))), f32(n - 1u));
+        }
     }
 }

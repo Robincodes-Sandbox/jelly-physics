@@ -35,7 +35,7 @@ pub struct Look {
     /// depth shrinks them, so a back flat is wider than the frame at no more cells; 1 for the same scale.
     pub flat_scale: f32,
     /// Rows above a flat's floor, front and behind, of the level held in line across them (the sea's surface): each
-    /// flat back draws it `DEPTH_RISE` of a flat higher than the one in front.
+    /// flat back draws it nearer the eye's height than the one in front, as a tank seen from halfway up its side.
     pub flat_level: [f32; 2],
 }
 
@@ -69,7 +69,7 @@ const CTL: &str = include_str!("../shaders/ctl.wgsl");
 /// Columns a workgroup of `relief.wgsl`: few threads in all, so small groups spread over the cores.
 const RELIEF_GROUP: u32 = 64;
 /// Depth steps a column of the 3D look marches across all the flats: enough that a step rises less than a row on the
-/// sea. `relief.wgsl` holds a row, a normal and a shade for each step of each column.
+/// sea. `relief.wgsl` holds a row, a normal, a shade and the bed's row for each step of each column.
 const RELIEF_STEPS: u32 = 512;
 
 /// Grain colours a material: one per seed.
@@ -152,10 +152,10 @@ pub(super) fn build(
     let flats = ctl.nflat > 1;
     let field = (RELIEF_STEPS + 1) * w;
     let size = |n: u64| if flats { n } else { 4 };
-    let surf = g.storage("flat surfaces", size(12 * u64::from(w) * super::flats::MAX_FLATS as u64));
+    let surf = g.storage("flat surfaces", size(24 * u64::from(w) * super::flats::MAX_FLATS as u64));
     let deep = g.storage("relief", size(4 * u64::from(np)));
     if flats {
-        let steps = g.storage("relief steps", 12 * u64::from(field));
+        let steps = g.storage("relief steps", 16 * u64::from(field));
         let src = format!(
             "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\n{}{}",
             include_str!("../shaders/surface.wgsl"),
