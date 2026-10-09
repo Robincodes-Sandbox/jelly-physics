@@ -24,6 +24,8 @@ const OPEN: u32 = 40u;
 // A liquid top within this of the window's mean colour, summed over the channels in 0..255, counts towards the water's
 // colour; foam at a pour's foot is some 150 off.
 const TOL: f32 = 48.0;
+// The widest gap in a sea's liquid tops that is still sea: a grain or a dip under the surface for a column or three.
+const REACH: u32 = 2u * RUN;
 // The ground's shape is averaged over this many columns either side of its opening.
 const SOFT: u32 = 12u;
 // A liquid's colour is taken this many rows under its surface, where its body is, below the bright surface rows.
@@ -226,8 +228,8 @@ fn low(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // Each column's ground and water, after `low`. The ground's shape is the opening of its bed, the highest of the lows
 // OPEN either side: the ground with every heap narrower than the window lifted off it, slopes and hollows kept as they
-// are. The water's level is the average of the liquid surfaces SMOOTH either side, DRY without one, and its colour
-// their tops' mean, one colour where the picture shades its top row by the flow.
+// are. The water's level is the average of the liquid surfaces SMOOTH either side, under what the tops within REACH
+// hold up, DRY without one; its colour their tops' mean, one colour where the picture shades its top row by the flow.
 @compute @workgroup_size(256)
 fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
@@ -239,6 +241,8 @@ fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
     var k = 0.0;
     // The water's colour: the mean of the open water's tops over the window, a shallow edge's only where there is
     // none, then again over the tops within TOL of that, so a few columns of foam at a pour's foot are left out.
+    var cap = 0.0;
+    var held = false;
     var mean = vec4<f32>(0.0);
     var edge = vec4<f32>(0.0);
     for (var d = 0u; d <= 2u * SMOOTH; d++) {
@@ -248,6 +252,8 @@ fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
         if (surf[j] == 0u || (surf[j + 1u] & LIQUID_TOP) == 0u) { continue; }
         sum += f32(surf[j]);
         k += 1.0;
+        let r = u32(abs(i32(d) - i32(SMOOTH)));
+        if (r <= REACH) { cap = max(cap, f32(surf[j]) - f32(r)); held = true; }
         let c = vec4<f32>(top_rgb(surf[j + 1u]), 1.0);
         if (surf[j] < surf[j + 3u] + 2u * RUN) { edge += c; } else { mean += c; }
     }
@@ -272,7 +278,10 @@ fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
         let j = WORDS * (o + u32(xd));
         if (surf[j] != 0u) { m = max(m, bitcast<f32>(surf[j + 7u])); }
     }
-    surf[WORDS * i + 2u] = bitcast<u32>(select(DRY, sum / k, k > 0.0));
+    // Water stands only where it is: no higher than a liquid top within REACH holds it, falling a pixel a column away
+    // from it, and dry further than that, however high the water in the window stands. Without the cap a film running
+    // down from a raised pool takes the pool's level and the sea ends past it in a wall.
+    surf[WORDS * i + 2u] = bitcast<u32>(select(DRY, min(sum / k, cap), held));
     surf[WORDS * i + 5u] = bitcast<u32>(min(m, bitcast<f32>(surf[WORDS * i + 8u])));
     surf[WORDS * i + 6u] = wcol;
 }

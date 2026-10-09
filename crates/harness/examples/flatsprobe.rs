@@ -188,6 +188,26 @@ fn provenance(live: &Live, out: &std::path::Path) -> Result<(), String> {
         }
     }
     println!("through: {pairs} neighbour pairs, {jumps} colour jumps over 24");
+    // Water stands against sky across its top, and down a slope a step a row: a sea or seen-through pixel with sky
+    // left or right of it for more than WALL rows of one column is a wall.
+    const WALL: u32 = 9;
+    let wet = |k: Kind| matches!(k, Kind::Sea | Kind::Through | Kind::FrontWater);
+    let kind = |x: u32, y: u32| Prov::decode(words[(y * w + x) as usize]).kind;
+    let (mut walls, mut tallest) = (0u32, 0u32);
+    for x in 1..w {
+        let mut run = 0u32;
+        for y in 0..=h {
+            let (p, q) = if y < h { (kind(x, y), kind(x - 1, y)) } else { (Kind::None, Kind::None) };
+            if (wet(p) && q == Kind::Sky) || (wet(q) && p == Kind::Sky) {
+                run += 1;
+            } else {
+                walls += if run > WALL { run } else { 0 };
+                tallest = tallest.max(run);
+                run = 0;
+            }
+        }
+    }
+    println!("walls: {walls} rows of water against sky in runs over {WALL}, the tallest {tallest}");
     // PROVAT=y:x0-x1: each pixel of that row, what drew it, and the frame's colour there.
     if let Some((y, xs)) = std::env::var("PROVAT").ok().as_deref().and_then(|v| v.split_once(':')) {
         let y: u32 = y.parse().unwrap_or(0);

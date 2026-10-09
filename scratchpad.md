@@ -58,8 +58,11 @@ Where it fits what exists:
 
 ## 2026-10-09 flats look defects, for ADR 0059 cases (each gets a small case, WRONG until fixed)
 
-- Pale vertical bar in the front's raised water (gravel pour on the front, crossing off; /tmp/merged-g0.png x~340).
-- The front sea raised by a pour ends in a hard vertical edge mid-frame (same frame, x~740), no change of matter behind.
+- FIXED c97641f: pale vertical bar in the front's raised water: the seen-through colour was the nearest top's, foam
+  at the pour's foot included; now a robust mean (flatsprobe PROV=1 through jumps 117 -> 0).
+- FIXED (next commit): the front sea raised by a pour ended in a hard vertical edge (x~740): the window's mean level
+  lifted a film running down from the pool to the pool's height; now capped by the tops within REACH, tapering a
+  pixel a column (flatsprobe PROV=1 walls 36 -> 0 rows; flat 1 and 2 water pours' walls are the surge slabs, open).
 - Lava on the middle flat sinks under its sea: no lava visible anywhere; the look draws ~60 lava columns against
   ~140 particles' span (viscous agent's finding 1).
 - Water lifted by that lava, and water poured on the back flat, stand as tall flat-topped sheets with vertical sides
