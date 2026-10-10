@@ -58,7 +58,14 @@
     falls back into the flat it left (19). He wants frame-by-frame analysis, 5 to 10 frames in a row, because nothing
     looks stable: the viewer's stepper (8e1a60a, space . , F D) shows about 2 % of the picture changing every tick
     with nothing poured, sparkle on the island's slope and dashes on the sea lines. Next: a look-flicker measure at
-    rest by what drew each pixel, and its causes, first. Then 16 (log drive and depth per unit, damp flow inside the dead band), 33's dark cone face, 18's toe
+    rest by what drew each pixel, and its causes, first. Paused by Robin 2026-10-10 evening with two agents mid-run,
+    their work pushed unmerged and unverified (no regression run yet): `paused-crossing-16` (3227eb1 bug 16, the
+    front's sea no longer drains at rest: a unit with dry shoal columns reads the water level about it, perched
+    columns leave the median; then a WIP commit touching live.rs, pour.rs, tick.rs, likely 38 or the tap) and
+    `paused-look-33-18` (3d015bf water casts no shadow, dark faces 540 to 9, 33's case PASS; 535fd4e relief.wgsl split
+    into paint.wgsl; c359bd7 the toe slot, look:slots 171 to 0; then a WIP commit in spray.wgsl and view.wgsl, likely
+    34's spray dots). To resume: run each branch's cases and `jp cases flats/ --gpu`, drop or finish the WIP commit,
+    merge, add bugs.json entries. Then 16 (log drive and depth per unit, damp flow inside the dead band), 33's dark cone face, 18's toe
     slot, 38, then the front physics bugs. `jp budget` waits on a quiet GPU and on ROBIN-TODO 16.
   - Robin's look at it.
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
