@@ -60,7 +60,10 @@ struct Params {
     /// From this cell row up, gravity times `gk`: the flats behind, worlds at a larger scale (ADR 0050). MAX for none.
     grow: u32,
     gk: f32,
-    pad: [u32; 2],
+    /// The pressure solve's diagonal per face to a sleeping cell, as a share of an open face's weight (`tiles.wgsl`).
+    anchor: f32,
+    /// The tick's substeps when the pour placed matter this tick, else 0: `src` is read over that many (ADR 0061).
+    pour_sub: u32,
 }
 
 #[repr(C)]
@@ -92,6 +95,9 @@ pub struct GpuMatter {
     parts: wgpu::Buffer,
     /// Particles per cell, from the last substep's scatter.
     count: wgpu::Buffer,
+    /// The pour's volume source (ADR 0061): per cell, the particles placed this tick, then those placed into a full
+    /// cell.
+    src: wgpu::Buffer,
     stat: wgpu::Buffer,
     tick_ops: Vec<Op>,
     substep_ops: Vec<Op>,
@@ -237,7 +243,8 @@ impl GpuMatter {
             cd: m.slip_drag_coefficient,
             grow: u32::MAX,
             gk: 1.0,
-            pad: [0; 2],
+            anchor: settings.gpu.pressure_anchor,
+            pour_sub: 0,
         };
         let params = gpu.storage_uniform(&p);
 
@@ -260,6 +267,7 @@ impl GpuMatter {
         let cellacc = gpu.storage("cell scatter", w4(2 * nc));
         let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(2 * nc)));
         let count = gpu.storage("count", w4(nc));
+        let src = gpu.storage("pour source", w4(2 * nc));
         let solid = gpu.storage_init("solid cells", bytemuck::cast_slice(&solid_cell));
         let solid_pxb = gpu.storage_init("solid pixels", bytemuck::cast_slice(&solid_px));
         let kind = gpu.storage("kind", w4(nc));
@@ -272,12 +280,12 @@ impl GpuMatter {
 
         let solver = Solver::new(
             &mut gpu,
-            &Shared { params: &params, kind: &kind, wf: &wf, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
+            &Shared { params: &params, kind: &kind, wf: &wf, rest: &rest, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
             &[(&b1, true), (&b2, false)],
         );
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 5);
-        let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 9);
+        let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 10);
         let mix_m = gpu.module("mix", include_str!("shaders/mix.wgsl"), 6);
         let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 7);
         let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 8);
@@ -290,7 +298,7 @@ impl GpuMatter {
         let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc, &rest]);
         ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
         let mut phases = vec![("scatter", ops.len())];
-        let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest]);
+        let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
         let mb = gpu.bind(&mix_m, cfg, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
@@ -366,6 +374,7 @@ impl GpuMatter {
             p,
             parts,
             count,
+            src,
             stat,
             tick_ops,
             substep_ops: ops,

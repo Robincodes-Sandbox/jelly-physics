@@ -31,6 +31,7 @@ impl Live {
         (c.bx, c.by, c.bvx, c.bvy) = (here.0, here.1, self.pointer_v.0 / k, self.pointer_v.1 / k);
         c.br = (0.03 * c.wpx).max(12.0) * s;
         c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
+        self.jet_speed = 0.0;
         let offered = match input.rows {
             _ if self.paused => 0,
             Some(r) => self.pour_rows(r, dt_s, input.material),
@@ -51,7 +52,9 @@ impl Live {
             self.body_state();
         }
         let m = &mut self.matter;
+        m.vmax = m.vmax.max(self.jet_speed);
         let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
+        m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
         let g = &m.gpu;
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
@@ -65,6 +68,7 @@ impl Live {
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
         // The count is the GPU's: the pour claims slots, then it goes into Params.np over the CPU's stale copy.
         if offered > 0 {
+            enc.clear_buffer(&m.src, 0, None);
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("pour"), timestamp_writes: None });
             g.encode(&mut pass, &self.pour_ops);
         }

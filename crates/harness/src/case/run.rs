@@ -131,6 +131,8 @@ fn reduce(e: &Expect, t: &[f64], v: &[f64], seconds: f64) -> f64 {
         "mean" => vals().sum::<f64>() / w.len() as f64,
         "last" => w[w.len() - 1].1,
         "first" => w[0].1,
+        // The share of the first sample's amount gone by the last: matter leaving the world over the window.
+        "loss" => 1.0 - w[w.len() - 1].1 / w[0].1,
         "span" => vals().fold(f64::NEG_INFINITY, f64::max) - vals().fold(f64::INFINITY, f64::min),
         "settle" => {
             let below = e.below.unwrap_or(0.0);

@@ -9,6 +9,8 @@ pub mod flats_measure;
 pub mod measure;
 pub mod out;
 pub mod run;
+#[cfg(feature = "gpu")]
+mod solver_log;
 
 use crate::scenes::WALL;
 use jp_materials::{MATERIALS_TOML, SETTINGS_TOML, Settings, Table};
@@ -76,6 +78,10 @@ pub struct Case {
     /// The 3D look, on as in the viewer; off draws the flats as cards and the look's measures are NaN.
     #[serde(default = "yes")]
     pub depth_look: bool,
+    /// Flats cases: the speed at which the runner stops, m/s (60 unless set). Raised only for a case that sets off an
+    /// impact known to splash past it for a few ticks, as a full-pressure hose does; the viewer's own instant guard
+    /// is 200.
+    pub vmax_stop: Option<f32>,
 }
 
 fn default_pixel() -> f32 {
@@ -136,6 +142,10 @@ pub struct Action {
     pub x: Option<f32>,
     pub y: Option<f32>,
     pub width: Option<u32>,
+    /// Flats cases: a `pour` as the hose (ADR 0051), its pressure over the air in Pa (clamped to the hose's range)
+    /// and its aim in degrees from straight down, positive toward +x.
+    pub pressure_pa: Option<f32>,
+    pub aim_deg: Option<f32>,
 }
 
 #[derive(Deserialize, Clone, Debug)]

@@ -1,5 +1,5 @@
 // Matter into and out of the live view. The pour's candidates come from the CPU, spawned by its rule; each inside
-// the grid takes a slot, as every spawn does on the CPU. Matter leaves as it does on the CPU, below the world's bottom edge, and also past
+// the grid and outside the ground takes a slot, as every spawn does on the CPU. Matter leaves as it does on the CPU, below the world's bottom edge, and also past
 // the grid's, which the solver cannot hold: piled into the clamped edge cells it would be crushed. The particle
 // count lives here and is copied into Params.np.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
@@ -29,6 +29,9 @@ struct Count {
 @group(0) @binding(8) var<storage, read_write> erase: array<vec4<f32>>;
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> mats: array<Mat>;
+// Per cell, the particles placed this tick, then those of them placed into a cell already full (four, as grid.wgsl
+// counts occupancy): the volume the grid's b1 makes room for (ADR 0061). Cleared before the pour.
+@group(0) @binding(11) var<storage, read_write> src: array<atomic<u32>>;
 
 @compute @workgroup_size(256)
 fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -37,10 +40,15 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let p = cand[k];
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { return; }
+    // One placed in the ground would sit there at rest through the tick's substeps until the leavers take it, its
+    // weight on the faces inside the solid pulling the FLIP increment of the matter beside it (bug 25).
+    if (in_ground(p.x)) { return; }
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
         parts[i] = p;
         state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u, 0u, 0);
+        let c = u32(g.y) * P.nx + u32(g.x);
+        if (atomicLoad(&count[c]) + atomicAdd(&src[c], 1u) >= 4u) { atomicAdd(&src[P.ncell + c], 1u); }
     }
 }
 

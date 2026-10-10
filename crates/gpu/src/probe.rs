@@ -7,6 +7,21 @@ const MATTER: u32 = 1;
 const SOLID: u32 = 2;
 
 impl GpuMatter {
+    /// The solver's eight scalars, waiting for the GPU.
+    pub fn solver_scalars(&self) -> Result<Vec<f32>, String> {
+        Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(&self.solver.scal, 32)?))
+    }
+
+    /// The grid's cell kinds (AIR 0, MATTER 1, SOLID 2) as the last substep left them, waiting for the GPU.
+    pub fn kinds(&self) -> Result<Vec<u32>, String> {
+        Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(&self.kind, 4 * u64::from(self.p.nx * self.p.ny))?))
+    }
+
+    /// Zeroes the solver's diagnosis scalars (4 to 7), so the next read covers the ticks since.
+    pub fn reset_solver_scalars(&self) {
+        self.gpu.queue.write_buffer(&self.solver.scal, 16, bytemuck::cast_slice(&[0.0f32; 4]));
+    }
+
     /// For each count in `iterations`, the scatter and grid of a substep from the particles as they stand, then the
     /// pressure solve from its warm start for that many iterations: ‖b − A x‖ / ‖b‖ over MATTER cells, in f64.
     /// The warm start is restored after each.

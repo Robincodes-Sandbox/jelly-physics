@@ -20,7 +20,9 @@
 //! The index of scenarios goes to `public/inspect/scenarios.json` for the report page.
 //!
 //! For diagnosis: `VMAX_STOP=<m/s>` moves the stop, and `TRACE=<m/s>` writes `trace.csv`, every tick: particles,
-//! made so far, substeps, vmax and, past that speed, the ten fastest particles where they are.
+//! made so far, substeps, vmax and, past that speed, the ten fastest particles where they are. `SOLVER=1` prints, at
+//! each series sample, the pressure solve's CG breakdowns so far, b1's and b2's, and its largest alpha and beta
+//! (`cg.wgsl` `roll`, bug 28).
 
 mod acts;
 mod depth;
@@ -124,6 +126,7 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let ticks = (sc.seconds * hz as f32).round() as u64;
     let vmax_stop = env_f32("VMAX_STOP").unwrap_or(VMAX_STOP);
     let trace_from = env_f32("TRACE");
+    let solver = std::env::var("SOLVER").is_ok();
     let mut trace = String::from("tick,t,particles,spawned,substeps,vmax,rank,x_m,y_m,vx,vy,material\n");
     let mut worst = (0.0f32, 0u32, 0.0f32);
     for tick in 0..=ticks {
@@ -156,6 +159,10 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
             continue;
         }
         live.wait()?;
+        if solver {
+            let sc = live.matter.solver_scalars()?;
+            eprintln!("tick {tick} vmax {:.1} breakdowns {} b2 {} max|alpha| {:.3e} max|beta| {:.3e}", live.vmax, sc[4], sc[7], sc[5], sc[6]);
+        }
         let parts = live.read_particles_of()?;
         let asleep = live.read_asleep()?;
         let t = tick as f32 / hz as f32;

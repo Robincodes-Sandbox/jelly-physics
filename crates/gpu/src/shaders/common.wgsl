@@ -6,7 +6,7 @@ struct Params {
     ox: f32, oy: f32, h: f32, s: f32,
     dt: f32, g: f32, fill: f32, corr: f32,
     omega: f32, mgk: f32, flip: f32, cd: f32,
-    grow: u32, gk: f32, pad0: u32, pad1: u32,
+    grow: u32, gk: f32, anchor: f32, pour_sub: u32,
 }
 
 // Per dispatch: the grid level's size and a few kernel-specific words.

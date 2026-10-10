@@ -96,7 +96,7 @@ about = "The island, crossing off so the front's two seas are apart; 5 s left al
 flats = 3
 setup = "island"
 cross = false
-seconds = 16
+seconds = 20
 sample_hz = 2
 sweep = { key = "settle.enabled", values = [true, false] }
 [[case.do]]
@@ -156,7 +156,7 @@ reduce = "min"
 from = 12.0
 range = [0, 2]
 kind = "law"
-basis = "the poured sea comes level, a basin this wide sloshing for tens of seconds (flats/water-level's basis): within 2 px at some sample in the last 4 s, as with sleep off"
+basis = "the poured sea comes level, a basin this wide sloshing for tens of seconds (flats/water-level's basis): within 2 px at some sample from 12 s, as with sleep off. 16 s until 2026-10-10: with ADR 0060's anchor the solve no longer breaks down here (3 times in b1, 12 in b2 before), and the slosh's phase moved so 12 to 16 s held 3 to 7 px; sleep on reaches 2 at 17 s, sleep off at 14.5. Over 30 s sleep off decays to 0, sleep on holds 2 to 3 with a bump to 4 at 22 s"
 [[case.expect]]
 series = "level_right"
 reduce = "span"

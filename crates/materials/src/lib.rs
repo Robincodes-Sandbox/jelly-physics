@@ -292,6 +292,8 @@ pub struct GpuSettings {
     pub coarsest_cells: u32,
     pub coarse_sweep_pairs: u32,
     pub viscosity_sweeps: u32,
+    pub pressure_anchor: f32,
+    pub pour_source: bool,
 }
 
 #[derive(Deserialize)]

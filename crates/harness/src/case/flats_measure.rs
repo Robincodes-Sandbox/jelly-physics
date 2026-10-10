@@ -71,6 +71,8 @@ pub struct Filter {
 pub const NAMES: &[(&str, &str)] = &[
     ("matter", "front px"),
     ("particles", ""),
+    ("pack_p99", ""),
+    ("pack_max", ""),
     ("share", ""),
     ("depth_excess_m", "m"),
     ("hollow_px", "front px"),
@@ -419,6 +421,8 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
     Ok(match name {
         "matter" => matter(s, fl),
         "particles" => chosen(s, fl).count() as f64,
+        "pack_p99" => columns::pack(s, fl, 0.99),
+        "pack_max" => columns::pack(s, fl, 1.0),
         // The mean height of the filter's particles over their flat's inner floor, its own pixels: matter sinking into
         // what it stands on shows here whatever the look draws.
         "mean_y_px" => {

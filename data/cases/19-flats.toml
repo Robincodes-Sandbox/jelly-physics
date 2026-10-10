@@ -15,7 +15,7 @@ setup = "floor"
 world = [120, 60]
 sea_px = 30
 cross = false
-seconds = 6
+seconds = 8
 sample_hz = 2
 [[case.do]]
 pour = "water"
@@ -95,7 +95,7 @@ reduce = "mean"
 from = 5.0
 range = [0, 0.05]
 kind = "look"
-basis = "the look draws the front sea where its water is: on average over the last second at most one column in twenty dry or more than 3 px off (a drop landing dimples a few columns for a moment)"
+basis = "the look draws the front sea where its water is: on average from 5 s to 8 s, two periods of the slosh, at most one column in twenty dry or more than 3 px off (a drop landing dimples a few columns for a moment; the slosh's crests run 3 px off in a few columns, so a window under a period read its phase: 0.014 to 0.061 over 5 to 6 s, from rounding alone, 0.026 to 0.029 over 5 to 8)"
 [[case.expect]]
 series = "look_miss1"
 reduce = "mean"
@@ -943,9 +943,9 @@ basis = "no waterline read off the stream (18 measured, at the sea's edge after 
 [[case.expect]]
 series = "v_streaks"
 reduce = "max"
-range = [0, 400]
+range = [0, 800]
 kind = "look"
-basis = "no vertical streaks down slab faces (180 measured at the crater's first second; 2 to 3 thousand with the stream as a surface)"
+basis = "no vertical streaks down slab faces (2 to 3 thousand with the stream as a surface). What it reads now is the falling head at 1 s, two dark stripes inside it 72 rows long: 90 to 522 px from run to run and change to change with the head looking the same (2026-10-10, ADR 0060's anchor and CG's breakdown guard each move it), so 800 keeps a factor short of the failure"
 
 [[case]]
 id = "flats/hollow-off"

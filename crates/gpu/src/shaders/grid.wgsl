@@ -9,6 +9,8 @@
 @group(0) @binding(9) var<storage, read_write> b2: array<f32>;
 // Cells held at rest by sleep (sleep.wgsl): solid to the grid, as the terrain's.
 @group(0) @binding(10) var<storage, read_write> rest: array<u32>;
+// The pour's volume source (pour.wgsl): placed this tick at [0, ncell), placed into a full cell at [ncell, 2 ncell).
+@group(0) @binding(11) var<storage, read_write> src: array<u32>;
 
 fn kind_at(i: i32, j: i32) -> u32 {
     if (i < 0 || j < 0 || i >= i32(P.nx) || j >= i32(P.ny)) { return AIR; }
@@ -71,7 +73,9 @@ fn forces(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // The pressure solves in potential form: u -= w (phi_r - phi_l), w the face weight (mix.wgsl). b1 removes divergence; b2 corrects `corr` of each
 // cell's overfill this substep, and of its underfill when no neighbour is air (ADR 0012), as a displacement that
-// moves particles and never enters their velocity.
+// moves particles and never enters their velocity. Matter the pour placed into a full cell this tick is a source in b1
+// (ADR 0061): the water there makes room for it at the rate it came, over the tick's substeps, as a real flow, for as
+// long as the cell is still over full: matter that flies on out of it needs no room made.
 @compute @workgroup_size(256)
 fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -80,8 +84,10 @@ fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = c % P.nx; let j = c / P.nx;
     let fu = j * (P.nx + 1u) + i;
     let fv = nu() + j * P.nx + i;
-    b1[c] = -(vel[fu + 1u] - vel[fu] + vel[fv + P.nx] - vel[fv]);
     let occ = f32(count[c]) * 0.25;
+    var b = -(vel[fu + 1u] - vel[fu] + vel[fv + P.nx] - vel[fv]);
+    if (P.pour_sub > 0u) { b += min(f32(src[P.ncell + c]) * 0.25, max(occ - 1.0, 0.0)) * P.h / (f32(P.pour_sub) * P.dt); }
+    b1[c] = b;
     let ii = i32(i); let jj = i32(j);
     let enclosed = kind_at(ii - 1, jj) != AIR && kind_at(ii + 1, jj) != AIR && kind_at(ii, jj - 1) != AIR && kind_at(ii, jj + 1) != AIR;
     b2[c] = select(0.0, P.corr * (occ - 1.0) * P.h / P.dt, occ > 1.0 || enclosed);

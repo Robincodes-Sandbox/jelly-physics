@@ -2334,6 +2334,124 @@
      ]
     }
    ]
+  },
+  {
+   "id": "solver-kick-sealed-pocket",
+   "n": 28,
+   "name": "Sealed-pocket kick",
+   "layer": "hinterland",
+   "round": 2,
+   "title": "Once in about seven runs the whole domain is kicked to 92 m/s and more in one tick, after the pressure solve breaks down",
+   "short": "a sealed pocket breaks the pressure solve and kicks everything",
+   "severity": "high",
+   "area": "GPU, pressure solve, sleep, crossing",
+   "what": "Found while fixing the wall jet (bug 25). With the hose at full pressure on the front, the run would go quiet and then, between 0.5 and 1.2 s, every particle's speed would jump at once: 92, 97, 104 m/s, 258 once, and the case stopped. Not a splash: the jump is everywhere in one tick, and it follows a tick where CG broke down (d.q or r.z at or below zero) or stepped by alpha up to 1e3 and beta up to 2e5.",
+   "measured": "flats/hose-down-wall at 60 Hz with SOLVER=1: breakdowns in 18 of 19 runs, a kick past 80 m/s in 3 (92 to 104 m/s); multigrid_correction 1.0 did not help (8 of 10, one to 258). At every breakdown, MATTER components of 16 to 176 cells with no air beside them, often one 4 by 4 sleep region, in the back flats at depth. With sleep off: no breakdown, no kick, in 6 runs.",
+   "where": "a region woken inside a sleeping sea (an arrival through the crossing, a wave at depth), and water sealed in rock",
+   "suspect": "confirmed: sleeping cells are solid to the grid, so a woken region inside a sleeping sea is a box with walls on all sides. Its pressure system is singular (the constant is a null mode) and neither right-hand side sums to zero over it; the CPU zero-means such pockets (ADR 0023), the GPU did not (ADR 0032 listed it). CG stepped along the null mode, and every cell in the domain took the step.",
+   "test": "flats/hose-down-wall and flats/hose-side-back (data/cases/21-flats-hose.toml): fastest since the last sample at most 48 m/s and substeps at most 7 from 1 s on; with SOLVER=1, no breakdown.",
+   "evidence": [
+    {
+     "kind": "chart",
+     "caption": "fastest particle each tick, m/s: two runs as was, kicked, and one with the anchor (ADR 0060)",
+     "lines": [
+      {
+       "scenario": "bug28-asis",
+       "file": "run",
+       "col": "vmax",
+       "label": "as was (stopped)"
+      },
+      {
+       "scenario": "bug28-asis2",
+       "file": "run",
+       "col": "vmax",
+       "label": "as was"
+      },
+      {
+       "scenario": "bug28-anchor",
+       "file": "run",
+       "col": "vmax",
+       "label": "anchor 1e-5"
+      }
+     ]
+    },
+    {
+     "kind": "chart",
+     "caption": "CG breakdowns since the previous tick, b1 and b2 together",
+     "lines": [
+      {
+       "scenario": "bug28-asis2",
+       "file": "run",
+       "col": "breakdowns",
+       "label": "as was"
+      },
+      {
+       "scenario": "bug28-anchor",
+       "file": "run",
+       "col": "breakdowns",
+       "label": "anchor 1e-5"
+      }
+     ]
+    },
+    {
+     "kind": "table",
+     "caption": "flats/hose-down-wall, 60 Hz, SOLVER=1",
+     "head": [
+      "setting",
+      "runs",
+      "with breakdowns",
+      "kicked past 80 m/s",
+      "peak from 1 s"
+     ],
+     "rows": [
+      [
+       "as was",
+       "19",
+       "18",
+       "3 (92 to 104)",
+       "-"
+      ],
+      [
+       "sleep off",
+       "6",
+       "0",
+       "0",
+       "36 to 46"
+      ],
+      [
+       "multigrid_correction 1.0",
+       "10",
+       "8",
+       "1 (258)",
+       "-"
+      ],
+      [
+       "anchor 1e-3, 1e-4, 1e-5, 1e-6",
+       "6 each",
+       "0",
+       "0",
+       "36 to 48"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "first-impact-spike",
+   "n": 29,
+   "name": "First-impact spike",
+   "layer": "hinterland",
+   "round": 2,
+   "title": "About one run in eight, a full-pressure jet's first impact throws water at 54 to 109 m/s",
+   "short": "the jet's first impact sometimes splashes at two to four times its speed",
+   "severity": "medium",
+   "area": "GPU, hose, splash",
+   "what": "Found while fixing the hose packing (bug 26). The 24 px hose at full pressure (28.8 m/s) fired sideways on the back flat: the first impact usually peaks at 47 m/s, but in about one run in eight a single tick between 0.2 and 0.4 s reaches 54 to 109 m/s. The case's runaway stop is 60 m/s, so those runs stop. No CG breakdown at the spike, and it is gone by 1 s, where the hose cases start judging.",
+   "measured": "flats/hose-side-back cut to 1 s at 60 Hz, 40 runs each. Pour source on (ADR 0061): 74, 90, 54, 64, 55 past 47. Off: 72, 85, 53, 109. The same tail either way, so it predates ADR 0061; ADR 0060's anchor is on in both.",
+   "where": "the first 0.4 s of a full-pressure jet on a back flat, where it meets the island",
+   "suspect": "unknown. Candidates: the jet front reaching the island in the same tick as the substep count was sized for the free jet (the vmax readback is a tick late); the crossing bringing the impact into the front at depth. TRACE=40 on the inspect example and SOLVER=1 on the case are the tools.",
+   "test": "flats/hose-side-back with a vmax band from 0 s: fastest at most 1.5 times the jet (43 m/s) in 40 runs of 1 s.",
+   "evidence": []
   }
  ]
 }

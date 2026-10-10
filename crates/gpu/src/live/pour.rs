@@ -27,9 +27,9 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgp
     let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, 0]));
     let cand = g.storage("pour candidates", PART_BYTES * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
-    let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 9);
+    let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 10);
     let (state, mats) = (&matter.heat.state, &matter.heat.mats);
-    let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase, state, mats]);
+    let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase, state, mats, &matter.src]);
     let op = |g: &mut crate::kernels::Gpu, name: &str, n: u32| Op { pipe: g.pipe(&m, name), bind: b, groups: groups(n) };
     let pour = vec![op(g, "pour", POUR_MAX), op(g, "commit", 1)];
     let leave = vec![op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
@@ -49,6 +49,7 @@ impl Live {
             return self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s }, dt_s, input.material);
         }
         let speed = self.hose_speed(input.pressure_pa, input.material, dt_s, width as u32);
+        self.jet_speed = speed;
         self.jet(((x as f32 + 0.5) * s, (y as f32 + 0.5) * s), width, speed, input.aim_rad, dt_s, input.material)
     }
 

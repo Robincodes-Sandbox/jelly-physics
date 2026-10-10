@@ -225,7 +225,7 @@ async function index() {
     const a = el('a', { class: 'card', href: `#${b.id}` }, el('canvas', { width: 288, height: 160 }),
       el('div', {}, el('span', { class: 'nm' }, `${b.n}. ${b.name || b.short}`)),
       el('div', { class: 'dim' }, b.short || ''),
-      el('div', { class: 'tags' }, el('span', { class: `sev ${b.severity}` }, b.severity), el('span', { class: `layer ${b.layer}` }, LAYERS[b.layer] || b.layer || ''), el('span', { class: 'dim' }, b.area || ''), el('span', { class: 'st' })));
+      el('div', { class: 'tags' }, el('span', { class: `sev ${b.severity}` }, b.severity), el('span', { class: `layer ${b.layer}` }, LAYERS[b.layer] || b.layer || ''), el('span', { class: 'dim' }, b.area || ''), b.fixed ? el('span', { class: 'fix' }, `fixed ${b.fixed.commit}`) : null, el('span', { class: 'st' })));
     cards.set(b.id, a);
   }
   filters(); grid(); cardState();
@@ -248,6 +248,7 @@ async function detail(b) {
     el('div', { class: 'head' }, el('span', { class: `sev ${b.severity}` }, b.severity), el('span', { class: `layer ${b.layer}` }, LAYERS[b.layer] || ''), el('h2', {}, `${b.n}. ${b.name}: ${b.title}`), el('span', { class: 'dim' }, b.area || '')),
     el('p', { html: b.what }));
   for (const [k, v] of [['measured', b.measured], ['where', b.where], ['suspect', b.suspect], ['test', b.test]]) if (v) main.append(el('p', { html: `<span class="k">${k}:</span> ${v}` }));
+  if (b.fixed) main.append(el('p', { class: 'fixed', html: `<span class="k">fixed:</span> ${b.fixed.date}, ${b.fixed.commit}. ${b.fixed.how} <span class="k">check:</span> ${b.fixed.check}` }));
   const ev = el('div', { class: 'ev' });
   main.append(ev);
   const st = el('select', {}, ...STATUSES.map((s) => el('option', { value: s }, s)));

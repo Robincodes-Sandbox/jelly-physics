@@ -1,6 +1,6 @@
 // Conjugate gradients over the fine level's MATTER cells, run over its active tiles. Every kernel writes zero to the
 // non-MATTER cells of the tiles it runs on, so a dot over active tiles sees only MATTER. scal: 0 sigma, 1 d.q,
-// 2 sigma new.
+// 2 sigma new, 4 to 6 diagnosis (`roll`).
 // The fine level's coefficients (tiles.wgsl `coefs`): (diag, minus the weight to the right, minus the weight above,
 // matter).
 @group(0) @binding(2) var<storage, read_write> coef: array<vec4<f32>>;
@@ -64,7 +64,9 @@ fn apply(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) l
 fn step_x(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let c = own(w, li);
     if (c == NONE || !matter(c)) { return; }
-    let alpha = select(0.0, scal[0] / scal[1], scal[1] != 0.0);
+    // A preconditioner that is not quite SPD in f32 can give d.q or r.z at or below zero: CG has broken down, and
+    // stepping on would move x along d by any amount. No step then.
+    let alpha = select(0.0, scal[0] / scal[1], scal[1] > 0.0 && scal[0] > 0.0);
     x[c] += alpha * d[c];
     r[c] -= alpha * q[c];
 }
@@ -74,10 +76,18 @@ fn step_x(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) 
 fn direction(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let c = own(w, li);
     if (c == NONE) { return; }
-    var beta = select(0.0, scal[2] / scal[0], scal[0] != 0.0);
+    // After a breakdown, restart from z alone.
+    var beta = select(0.0, scal[2] / scal[0], scal[0] > 0.0 && scal[2] > 0.0);
     if (cfg.a == 1u) { beta = 0.0; }
     d[c] = select(0.0, z[c] + beta * d[c], matter(c));
 }
 
+// Also counts breakdowns into scal[4] (the warm solve, b1) or 7 (the cold, b2) and keeps the largest |alpha| and |beta| in 5 and 6, for diagnosis
+// (`GpuMatter::solver_scalars`); nothing reads them back in a run.
 @compute @workgroup_size(1)
-fn roll() { scal[0] = scal[2]; }
+fn roll() {
+    if (!(scal[1] > 0.0) || !(scal[2] >= 0.0)) { let s = select(7u, 4u, cfg.b == 1u); scal[s] += 1.0; }
+    scal[5] = max(scal[5], abs(select(0.0, scal[0] / scal[1], scal[1] != 0.0)));
+    scal[6] = max(scal[6], abs(select(0.0, scal[2] / scal[0], scal[0] != 0.0)));
+    scal[0] = scal[2];
+}

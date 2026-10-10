@@ -165,6 +165,11 @@ pub struct Live {
     spawned: u64,
     /// The hose's part of a row owed into the next tick, so a slow jet still runs.
     jet_owed: f32,
+    /// The speed the hose hands its particles this tick, zero without it: the substeps are sized for at least this,
+    /// since the fastest speed read back comes from a tick before the particles were in.
+    jet_speed: f32,
+    /// Matter placed into full cells is a volume source in the pressure solve (ADR 0061, settings `gpu.pour_source`).
+    pour_source: bool,
     /// The bodies stamped into the terrain and the picture, and their forces on the way back (ADR 0041).
     stamps: bodies::Stamps,
 }
@@ -317,6 +322,8 @@ impl Live {
             placed: Vec::new(),
             spawned: 0,
             jet_owed: 0.0,
+            jet_speed: 0.0,
+            pour_source: settings.gpu.pour_source,
             stamps: bodies::Stamps::new(),
         };
         live.resize(width, height);

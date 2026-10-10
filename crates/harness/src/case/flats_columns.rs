@@ -148,3 +148,17 @@ pub(super) fn hollow(s: &Sample, fl: &Filter) -> (f64, f64) {
     }
     (air as f64 * weight(flat), under as f64 * weight(flat))
 }
+
+/// Particles a grid pixel among the filter's: the `q` quantile over pixels holding any. At rest a pixel holds one; a
+/// pour that packs matter faster than the overfill solve spreads it shows here (bug 26).
+pub(super) fn pack(s: &Sample, fl: &Filter, q: f64) -> f64 {
+    let mut n = std::collections::HashMap::<(i32, i32), u32>::new();
+    for (k, _) in super::chosen_at(s, fl) {
+        let p = s.parts[k].0;
+        let key = ((p[0] / s.pixel_m).floor() as i32, (p[1] / s.pixel_m).floor() as i32);
+        *n.entry(key).or_default() += 1;
+    }
+    let mut v: Vec<u32> = n.into_values().collect();
+    v.sort_unstable();
+    v.get(((v.len() as f64 - 1.0) * q).round() as usize).map_or(f64::NAN, |&c| f64::from(c))
+}

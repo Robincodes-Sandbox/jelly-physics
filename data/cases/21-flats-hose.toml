@@ -1,0 +1,177 @@
+# The hose (ADR 0051) on the flats, at full pressure: the jets that ran away along a wall (bug 25). A pressure past the
+# top is clamped to it, 28.8 m/s at 1.5 cm. `vmax` is the fastest speed since the previous sample, so sampling at
+# 10 Hz misses no splash. The first impact of a flat jet splashes past the stream (to 68 m/s at 0.08 s) and its first
+# wave takes until about 1 s to settle; what is judged is the blast after that. Since the fixes (2026-10-10: the pour
+# drops what lands in the ground, the pressure solve anchors pockets, ADR 0060) the peak from 1 s on was 36 to 48 m/s
+# and 6 to 7 substeps in 18 runs at 60 Hz; before them, 50 to 58 m/s held for up to 14 intervals and once reached 351.
+
+[[case]]
+id = "flats/hose-down-wall"
+category = "flats"
+title = "a full-pressure hose fired down beside the left wall into the sea stays near its exit speed"
+about = "The island; the 64 px hose at full pressure aimed straight down at x 0.08, y 0.6, beside the left wall, for 3 s on the front, then 1 s at rest. Before the fix (2026-10-10, bug 25), particles poured inside the wall sat there at rest through the tick's substeps, and their weight on the faces in the rock pulled the FLIP increment of the jet beside them: 80 ticks over 43 m/s and a jet up the wall at 77 to 87 m/s."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+vmax_stop = 100.0
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.08
+y = 0.6
+width = 64
+pressure_pa = 1e30
+for_s = 3.0
+
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+from = 1.0
+range = [0, 50]
+kind = "law"
+basis = "a jet striking a wall or a sea spreads along it at about its own 28.8 m/s; single-tick splashes reach 46 m/s, once in 20 runs 48.2; the runaway held 50 to 58 and its jet up the wall ran 77 to 87"
+[[case.expect]]
+series = "substeps"
+reduce = "max"
+from = 1.0
+range = [0, 7]
+kind = "speed"
+basis = "a full jet takes 4 to 5 substeps (ADR 0051) and its splashes to 46 m/s take 7; the runaway took 8 to 38"
+
+[[case]]
+id = "flats/hose-side-back"
+category = "flats"
+title = "a full-pressure hose fired sideways on the back flat stays near its exit speed"
+about = "The island; the 24 px hose at full pressure aimed at +x from x 0.2, y 0.6 on flat 2, for 3 s, then 1 s at rest. The jet crosses the island and strikes the right wall. A guard on the sideways blast behind the front: it passes with or without the pour fix at this canvas (the inspect example's half canvas reached 52 m/s along the wall before it)."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 2
+x = 0.2
+y = 0.6
+width = 24
+pressure_pa = 1e30
+aim_deg = 90.0
+for_s = 3.0
+
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+from = 1.0
+range = [0, 50]
+kind = "law"
+basis = "as flats/hose-down-wall: a jet spreads at about its own 28.8 m/s, splashes to 48 m/s after the first impact"
+[[case.expect]]
+series = "substeps"
+reduce = "max"
+from = 1.0
+range = [0, 7]
+kind = "speed"
+basis = "a full jet takes 4 to 5 substeps (ADR 0051), its splashes 7"
+
+[[case]]
+id = "flats/hose-underwater"
+category = "flats"
+title = "a full-pressure hose under the sea pushes the water aside instead of packing it"
+about = "One flat: the island; the 64 px hose at full pressure under the left sea at x 0.04, y 0.1, aimed at +x toward the island, for 3 s, then 2 s at rest. The hose places a tick's rows a tick of travel upstream, so under water they land on water already there. Before ADR 0061 the divergence solve held that volume packed and only the capped overfill correction pushed back: pixels held up to 35 particles and a fifth of the water left over the walls in the second after the hose stopped (bug 26)."
+flats = 1
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.04
+y = 0.1
+width = 64
+pressure_pa = 1e30
+aim_deg = 90.0
+for_s = 3.0
+
+[[case.series]]
+name = "pack"
+measure = "pack_p99"
+material = "water"
+[[case.series]]
+name = "pack_max"
+measure = "pack_max"
+material = "water"
+[[case.series]]
+name = "water"
+measure = "particles"
+material = "water"
+[[case.series]]
+name = "level"
+measure = "level_px"
+flat = 0
+
+[[case.expect]]
+series = "pack"
+reduce = "max"
+from = 0.5
+range = [0, 4]
+kind = "law"
+basis = "water at rest holds 3 particles a pixel at the 99th percentile; without the source the jet packed 6 to 8"
+[[case.expect]]
+series = "pack_max"
+reduce = "max"
+from = 0.5
+range = [0, 20]
+kind = "law"
+basis = "the fullest pixel of water at rest holds 6 to 11, under the running jet up to 18; without the source the jet packed 24 to 66"
+
+[[case]]
+id = "flats/hose-underwater-gentle"
+category = "flats"
+title = "a gentle hose under the sea adds water that stays when it stops"
+about = "One flat: the island; the 64 px hose under the left sea at x 0.04, y 0.1 at 1125 Pa (1.5 m/s), aimed at +x, for 3 s, then 2 s at rest. 15k particles in, the sea rises from 40 to about 104 px and stays inside the box: what the hose put in stays when it stops (bug 26's spill, apart from a box filled to the rim)."
+flats = 1
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.04
+y = 0.1
+width = 64
+pressure_pa = 1125.0
+aim_deg = 90.0
+for_s = 3.0
+
+[[case.series]]
+name = "pack"
+measure = "pack_p99"
+material = "water"
+[[case.series]]
+name = "pack_max"
+measure = "pack_max"
+material = "water"
+[[case.series]]
+name = "water"
+measure = "particles"
+material = "water"
+[[case.series]]
+name = "level"
+measure = "level_px"
+flat = 0
+
+[[case.expect]]
+series = "water"
+reduce = "loss"
+from = 3.0
+to = 4.0
+range = [-0.001, 0.02]
+kind = "law"
+basis = "water at rest below the rim has nowhere to go; packed water expanding after the hose spilled over it"
+[[case.expect]]
+series = "pack"
+reduce = "max"
+from = 0.5
+range = [0, 4]
+kind = "law"
+basis = "water at rest holds 3 particles a pixel at the 99th percentile"

@@ -57,6 +57,8 @@ pub struct Solver {
     pub x: Vec<wgpu::Buffer>,
     /// CG's residual, search direction and the operator applied to it, for the bodies' term (ADR 0042).
     pub r: wgpu::Buffer,
+    /// CG's scalars (`cg.wgsl`), with its breakdown counts for diagnosis.
+    pub scal: wgpu::Buffer,
     pub d: wgpu::Buffer,
     pub q: wgpu::Buffer,
 }
@@ -73,6 +75,8 @@ pub struct Shared<'a> {
     pub kind: &'a wgpu::Buffer,
     /// The fine level's face weights, 1 over the relative density (mix.wgsl).
     pub wf: &'a wgpu::Buffer,
+    /// The fine level's sleeping cells (sleep.wgsl): the pressure anchor's faces (ADR 0060).
+    pub rest: &'a wgpu::Buffer,
     pub nx: u32,
     pub ny: u32,
     pub coarsest_cells: u32,
@@ -85,7 +89,7 @@ impl Solver {
         let mg = gpu.module("mg", include_str!("shaders/mg.wgsl"), 10);
         let cgm = gpu.module("cg", include_str!("shaders/cg.wgsl"), 10);
         let red = gpu.module("reduce", include_str!("shaders/reduce.wgsl"), 7);
-        let tl = gpu.module("tiles", include_str!("shaders/tiles.wgsl"), 6);
+        let tl = gpu.module("tiles", include_str!("shaders/tiles.wgsl"), 7);
         let n = sh.nx * sh.ny;
         let f32s = |n: u32| 4 * u64::from(n);
         let (r, z, d, q) = (gpu.storage("r", f32s(n)), gpu.storage("z", f32s(n)), gpu.storage("d", f32s(n)), gpu.storage("q", f32s(n)));
@@ -140,7 +144,7 @@ impl Solver {
             let s1 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl, cc]);
             let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc]);
             let args = gpu.indirect[bl.args].clone();
-            let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args, &bl.coef, sh.wf]);
+            let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args, &bl.coef, sh.wf, sh.rest]);
             levels.push(Level { nx: w, ny: h, s1, s2, tiles: tiles_of(w, h), tile_bind, args: bl.args });
         }
         let cfg = Cfg { nx: sh.nx, ny: sh.ny, n, ..Cfg::default() };
@@ -168,6 +172,7 @@ impl Solver {
             .collect();
         let p = |gpu: &mut Gpu, m: &Module, e: &str| gpu.pipe(m, e);
         Solver {
+            scal,
             coarsen: p(gpu, &mg, "coarsen"),
             tiles_reset: p(gpu, &tl, "reset"),
             tiles_mark: p(gpu, &tl, "mark"),

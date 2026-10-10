@@ -10,6 +10,7 @@
 
 use super::flats_measure::{self as fm, Filter, Frame, Sample};
 use super::run::{always, judge, CaseRun};
+use super::solver_log;
 use super::Case;
 use crate::flats;
 use crate::scenes::{self, SceneId, WALL};
@@ -47,6 +48,8 @@ struct Pour {
     y: f32,
     width: u32,
     material: u16,
+    aim_rad: f32,
+    pressure_pa: f32,
 }
 
 /// A later fill: its tick, world rect and material.
@@ -66,7 +69,8 @@ fn plan(case: &Case, sim: &Sim, k: u32, d: i32) -> Result<Plan, String> {
         if let Some(n) = &a.pour {
             let to = tick + (a.for_s.unwrap_or(1.0) * hz).round() as u64;
             let (x, y) = (a.x.unwrap_or(0.5), a.y.unwrap_or(POUR_Y));
-            pours.push(Pour { from: tick, to, flat: f, x, y, width: a.width.unwrap_or(POUR_W), material: id(n)? });
+            let (aim_rad, pressure_pa) = (a.aim_deg.unwrap_or(0.0).to_radians(), a.pressure_pa.unwrap_or(0.0));
+            pours.push(Pour { from: tick, to, flat: f, x, y, width: a.width.unwrap_or(POUR_W), material: id(n)?, aim_rad, pressure_pa });
         } else if let Some(n) = &a.fill {
             let [x0, y0, x1, y1] = a.rect.ok_or(format!("{}: fill needs rect", case.id))?;
             let up = f as i32 * flats::STRIDE * d;
@@ -201,7 +205,10 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     let dt = 1.0 / hz as f32;
     let ticks = (case.seconds * f64::from(hz)).round() as u64;
     let every = ((f64::from(hz) / case.sample_hz).round() as u64).max(1);
-    let (mut sub, mut guard, mut n, mut work) = (0u32, 0u32, 0u32, 0.0f64);
+    // For diagnosis (bug 28): the pressure solve's events since the last sample, to stderr.
+    let solver = std::env::var("SOLVER").ok();
+    let vmax_stop = case.vmax_stop.unwrap_or(VMAX_STOP);
+    let (mut sub, mut guard, mut n, mut work, mut vpeak) = (0u32, 0u32, 0u32, 0.0f64, 0.0f32);
     let (mut ms_all, mut since) = (0.0f64, Instant::now());
     for tick in 0..=ticks {
         let mut stop = false;
@@ -213,7 +220,8 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             let inp = match pours.iter().find(|p| (p.from..p.to).contains(&at)) {
                 Some(p) => {
                     live.set_flat(p.flat);
-                    flats::nozzle(CANVAS, [p.x, p.y], p.width, p.material, &look)
+                    let inp = flats::nozzle(CANVAS, [p.x, p.y], p.width, p.material, &look);
+                    Input { aim_rad: p.aim_rad, pressure_pa: p.pressure_pa, ..inp }
                 }
                 None => Input::default(),
             };
@@ -222,12 +230,17 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             guard += u32::from(live.substeps >= max_sub);
             work += f64::from(live.particles()) * f64::from(live.substeps);
             n += 1;
-            stop = !live.vmax.is_finite() || live.vmax > VMAX_STOP;
+            // The fastest since the last sample, as substeps are: a splash between samples is still seen.
+            vpeak = if live.vmax.is_finite() { vpeak.max(live.vmax) } else { f32::NAN };
+            stop = !live.vmax.is_finite() || live.vmax > vmax_stop;
         }
         if tick % every != 0 && !stop {
             continue;
         }
         live.wait()?;
+        if let Some(path) = &solver {
+            solver_log::log(&live, path, tick as f64 / f64::from(hz), sub)?;
+        }
         let interval = since.elapsed().as_secs_f64() * 1e3;
         ms_all += interval;
         // The cards first and the 3D look last, so the surface words read are the 3D look's.
@@ -273,7 +286,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             f64::from(sub),
             f64::from(guard),
             parts.len() as f64,
-            f64::from(live.vmax),
+            f64::from(vpeak),
             fm::take("non_finite", &s, &all)?,
             fm::take("matter", &s, &all)?,
         ];
@@ -308,7 +321,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         out.speed.push(shrink(cw, ch, &crgba));
         out.heat.push(None);
         out.hash = hash(&parts);
-        (sub, guard, n) = (0, 0, 0);
+        (sub, guard, n, vpeak) = (0, 0, 0, 0.0);
         since = Instant::now();
         if stop {
             break;
@@ -321,7 +334,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         always(
             "vmax",
             "max",
-            [0.0, f64::from(VMAX_STOP)],
+            [0.0, f64::from(vmax_stop)],
             "speed",
             "speeds far past physical are a blow-up, and a GPU job running away freezes the machine (docs/learnings/gpu-hangs.md); the run stops there",
         ),

@@ -56,6 +56,12 @@ guard's 52.6, substeps up to 11 of 64; sideways into the right wall, 58 m/s. Bou
 paused nothing because no run of 0.5 s stayed past 52.6. That margin is thin: the fix is the wall jet itself, not a
 higher guard. `TRACE=<m/s>` on the inspect example writes every tick's ten fastest particles, which is how it was found.
 
+2026-10-10, both fixed. The jet: particles the pour placed inside the rock sat there through the tick's substeps and
+pulled the FLIP increment beside them; the pour now drops them (`pour.wgsl`). Then a rarer kick of the whole domain to
+90 m/s and more, one run in seven: CG breaking down on a pocket of awake water sealed by sleeping cells, singular
+(ADR 0060, bug 28). A speed that jumps everywhere at once in one tick is the solver, not the matter: run the case with
+`SOLVER=<file>` (`case/solver_log.rs`) for breakdowns per solve and the sealed pockets at each.
+
 Also: `dmath::sin` and `dmath::cos` are for material angles, |x| <= 90 degrees; `cos` is never negative. Anything that
 turns all the way round uses `dmath::sin_cos`.
 
