@@ -416,6 +416,22 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   water falling past vfall: counting fast liquid in a column's height (tried, a second occupancy for it) changed
   nothing, and was taken out.
 
+- **A hose at a wall** (2026-10-10, bug 19, partly). The loss was not the crossing's. The hose places a tick's rows a
+  tick of travel behind the nozzle, 32 px at its ceiling, so the substeps carry them out of it; a nozzle nearer a wall
+  behind it than that put the rows outside the box, where the substeps held them against the wall's outer face and
+  pour.wgsl's `out` took most in the tick: fired sideways from x 0.03 at the left wall, three quarters of the flow never
+  arrived. Now `jet_shift` walks each line of the hose back from the nozzle in half pixels and moves the whole stream
+  out along the aim until the tick of travel behind every line that starts in the open is open; lines whose nozzle is
+  in rock are skipped as before, so a hose into a wall still places nothing. `flats/cross-hose-wall`: 2 s of the hose
+  added 23.5 thousand front units of the 92160 it offers, now 86 thousand. Left, and WRONG in the same case: spray over
+  the box's top goes into the 32 rows of air between flats, drawn in no flat, and is lost there, 1150 front units after
+  the hose stopped before and 1760 to 1930 now that more arrives. A rock lid from each box to the next flat's floor
+  stopped it, but sealed the boxes: a box then fills where it used to overflow, and `flats/hose-down-wall`'s 64 px hose
+  (about 370 thousand front units in 3 s) packed the front full, 52 to 55 m/s and 8 substeps in 3 runs of 4 against
+  36 to 49 and 7 at most without it; `flats/lava-look-columns` read 0.71 at 1 s against 0.85. Not kept. The overflow
+  wants somewhere to go that is not deletion, or a pour that stops offering into a full box. CPU backport: the CPU
+  path's pour has no hose.
+
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 
 The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`), on a tick a unit trades no liquid.

@@ -18,6 +18,8 @@ const HOSE_MIN_M_S: f32 = 0.3;
 const HOSE_SUBSTEPS: f32 = 4.0;
 /// Nozzle particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600.
 pub(super) const POUR_MAX: u32 = 4096;
+/// Half pixels the hose's walk back from the nozzle takes at most: a tick of travel at its ceiling is 64 at 1.5 cm.
+const MAX_BACK_STEPS: f32 = 1024.0;
 
 /// The tally (`Count` in pour.wgsl) holding `np` particles, the candidates' buffer, and the kernels before and after
 /// a tick.
@@ -91,10 +93,11 @@ impl Live {
         let (along, across) = ((sin, -cos), (cos, sin));
         let rows_max = (POUR_MAX as i32 / width.max(1)).max(1) as f32;
         self.jet_owed = (self.jet_owed + speed / s * dt_s).min(rows_max);
+        let shift = self.jet_shift(c, width, along, across, speed * dt_s);
         while self.jet_owed >= 1.0 {
             self.jet_owed -= 1.0;
             // A tick of travel back: the substeps carry the rows that far, so the stream starts at the nozzle.
-            let ahead = self.jet_owed * s - speed * dt_s;
+            let ahead = self.jet_owed * s - speed * dt_s + shift;
             for i in 0..width {
                 let side = (i - (width >> 1)) as f32 * s;
                 let x = [c.0 + side * across.0 + ahead * along.0, c.1 + side * across.1 + ahead * along.1];
@@ -108,6 +111,40 @@ impl Live {
             }
         }
         self.offer(new)
+    }
+
+    /// How far along the aim the hose's rows must start so that the tick of travel back `back` behind the nozzle is
+    /// open for every one of its `width` lines that starts in the open: a nozzle nearer a wall behind it than that
+    /// placed rows behind the wall, outside the box, where the substeps held them against its outer face and most were
+    /// gone in the tick (bug 19: three quarters of a sideways hose at the left wall). The stream then starts up to a
+    /// tick of travel out from the nozzle, its rows spaced as ever.
+    fn jet_shift(&self, c: (f32, f32), width: i32, along: (f32, f32), across: (f32, f32), back: f32) -> f32 {
+        let (s, g) = (self.matter.p.s, &self.matter.ground);
+        let (pw, ph) = (g.w as i32, (g.px.len() / g.w.max(1)) as i32);
+        let edge = 2 * crate::MARGIN;
+        let open = |x: f32, y: f32| {
+            let px = jp_base::dmath::floor_i32((x - self.matter.p.ox) / s);
+            let py = jp_base::dmath::floor_i32((y - self.matter.p.oy) / s);
+            px >= edge && py >= edge && px < pw - edge && py < ph - edge && g.px[(py * pw + px) as usize] == 0
+        };
+        let steps = (2.0 * back.max(0.0) / s).ceil().min(MAX_BACK_STEPS) as i32;
+        let mut shift = 0.0f32;
+        for i in 0..width {
+            let side = (i - (width >> 1)) as f32 * s;
+            let (x, y) = (c.0 + side * across.0, c.1 + side * across.1);
+            // A line whose nozzle end is in the rock places nothing (pour.wgsl's `in_ground`) and moves no other.
+            if !open(x, y) {
+                continue;
+            }
+            for k in 1..=steps {
+                let t = (k as f32 * 0.5 * s).min(back);
+                if !open(x - t * along.0, y - t * along.1) {
+                    shift = shift.max(back - t + 0.5 * s);
+                    break;
+                }
+            }
+        }
+        shift.min(back)
     }
 
     /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick
