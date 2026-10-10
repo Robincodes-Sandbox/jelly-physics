@@ -56,3 +56,71 @@ from = 2.5
 range = [-2.0, -0.30]
 kind = "law"
 basis = "bug 37: the front's left basin over flat 1's left sea, world metres; -0.78 at rest. Fed from that sea, the front can stand over it by at most the sea's own rise, 0.48 to 0.54 m during the pour: under -0.30. Before (liquid falling past 0.5 m/s in its own units left out of every column's head, the front's descending swing with it): -0.255 at 4 s, front up 0.735 m against the sea's 0.54 at most. After (left out only past a free fall through GAP of its own rows, 1.1 m/s in front, 1.5 behind): -0.465, front up 0.525 m"
+
+[[case]]
+id = "flats/cross-sink-mid"
+category = "flats"
+title = "the middle flat's sea taken out: the flats behind it fall with it and end level, each basin with its own"
+about = "Bug 22. Three flats, the island; at 3 s flat 1's sea is erased under its sea line, 46 px across the whole flat. Flat 2's left sea, joined to flat 1's across dz, drains into it until the two stand level in world height; the front's left basin faces flat 1's island shoulder and is left perched over it, which is right. Judged as means over 15 to 20 s: the pair slosh with a period near 2 s, so a single sample reads the swing, not the level."
+flats = 3
+setup = "island"
+seconds = 20
+sample_hz = 4
+[[case.do]]
+at = 3.0
+erase = true
+flat = 1
+rect = [0, 0, 400, 46]
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "mid"
+measure = "level_m"
+flat = 1
+region = [0, 0, 138, 220]
+[[case.series]]
+name = "back"
+measure = "level_m"
+flat = 2
+region = [0, 0, 150, 220]
+[[case.series]]
+name = "back_over_mid"
+measure = "level_m"
+flat = 2
+region = [0, 0, 150, 220]
+minus = "mid"
+[[case.series]]
+name = "mid_right"
+measure = "level_m"
+flat = 1
+region = [262, 0, 400, 220]
+[[case.series]]
+name = "back_right_over_mid_right"
+measure = "level_m"
+flat = 2
+region = [250, 0, 400, 220]
+minus = "mid_right"
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 3.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats once the erase is done"
+[[case.expect]]
+series = "back_over_mid"
+reduce = "mean"
+from = 15.0
+range = [-0.03, 0.03]
+kind = "law"
+basis = "bug 22: flat 2's left sea over flat 1's, world metres, 0 at rest; two seas joined across dz end level to a back pixel, 3 cm. Round 2 read 6 cm apart from inspect-depth's surface mean, which mixes each flat's two basins either side of the island, sampled once in the slosh. At 26fade2 not reproduced per basin: flat 1 -62.2 cm, flat 2 -61.8 cm over 15 to 20 s"
+[[case.expect]]
+series = "back_right_over_mid_right"
+reduce = "mean"
+from = 15.0
+range = [-0.03, 0.03]
+kind = "law"
+basis = "bug 22, the right seas, drained the same way and joined the same way: level to a back pixel"

@@ -395,6 +395,15 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   1/30 s, so the implicit term `dt^2 g h (1/D_a + 1/D_b) / dz` would add about 0.01 to the denominator. What is left:
   at 10 s the front's basin stands about 8 cm over flat 1's sea, before and after (bugs 21, 22).
 
+- **Levels per basin** (2026-10-10, bug 22, not reproduced). The island parts each flat's sea in two, and the crossing
+  joins a basin only to the basins in front of and behind it. Round 2's 5 to 15 cm between flats came from
+  `inspect-depth.py`'s surface mean over all of a flat's sea columns, both basins mixed, read once in a slosh between
+  flats 1 and 2 whose period is about 2.5 s and amplitude 12 cm after 10 s. Judged per basin and as a mean over 5 s,
+  every joined pair ends level to a back pixel: after flat 1's sea is erased, flat 2's left sea over flat 1's
+  -0.003 to -0.009 m, the right seas -0.004 to -0.006 m, over 15 to 20 s (`flats/cross-sink-mid`, which records it).
+  The front's left basin stays 18 cm over flat 1's there, perched: it faces flat 1's island shoulder, eta about
+  -0.55 m at flat 1's column 100. Flats cases take `erase` actions now, as the viewer's eraser.
+
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 
 The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`), on a tick a unit trades no liquid.

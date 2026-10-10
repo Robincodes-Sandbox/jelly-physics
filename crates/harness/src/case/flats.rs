@@ -1,8 +1,8 @@
 //! A flats case (ADR 0059) on the live GPU path: `k` flats as the viewer runs them (`?flats=k`), at its canvas with
 //! the 3D look on, the island or a bare floor in each flat. Pours are the viewer's nozzle aimed at a flat; a fill is a
-//! rect of a flat's own pixels, laid with the start or placed later. Every sample reads the particles and the look's
-//! surface words back for the measures (`flats_measure.rs`) and keeps two frames: the 3D look and the same moment as
-//! flat cards. The last sample also times the picture's passes and the crossing.
+//! rect of a flat's own pixels, laid with the start or placed later, an erase one taken out later. Every sample reads
+//! the particles and the look's surface words back for the measures (`flats_measure.rs`) and keeps two frames: the 3D
+//! look and the same moment as flat cards. The last sample also times the picture's passes and the crossing.
 //!
 //! The live path is deterministic per device only and not run to run (ADR 0011), so the hash is of the last read-back
 //! and identifies nothing. Flats cases take the GPU one at a time. The camera's drift restarts at each sample, where the
@@ -52,10 +52,10 @@ struct Pour {
     pressure_pa: f32,
 }
 
-/// A later fill: its tick, world rect and material.
-struct Place(u64, [i32; 4], u16);
+/// A later fill: its tick, world rect and material; no material takes out what is there.
+struct Place(u64, [i32; 4], Option<u16>);
 
-/// Pours, fills with the start and later fills.
+/// Pours, fills with the start and later fills and erasures.
 type Plan = (Vec<Pour>, Vec<Command>, Vec<Place>);
 
 /// The actions as a plan.
@@ -71,18 +71,20 @@ fn plan(case: &Case, sim: &Sim, k: u32, d: i32) -> Result<Plan, String> {
             let (x, y) = (a.x.unwrap_or(0.5), a.y.unwrap_or(POUR_Y));
             let (aim_rad, pressure_pa) = (a.aim_deg.unwrap_or(0.0).to_radians(), a.pressure_pa.unwrap_or(0.0));
             pours.push(Pour { from: tick, to, flat: f, x, y, width: a.width.unwrap_or(POUR_W), material: id(n)?, aim_rad, pressure_pa });
-        } else if let Some(n) = &a.fill {
-            let [x0, y0, x1, y1] = a.rect.ok_or(format!("{}: fill needs rect", case.id))?;
+        } else if a.fill.is_some() || a.erase {
+            let [x0, y0, x1, y1] = a.rect.ok_or(format!("{}: fill and erase need rect", case.id))?;
             let up = f as i32 * flats::STRIDE * d;
             let r = [(x0 + WALL) * d, (y0 + WALL) * d + up, (x1 + WALL) * d, (y1 + WALL) * d + up];
-            if tick == 0 {
-                let material = sim.table.id(n).ok_or(format!("{}: no material {n}", case.id))?;
-                start.push(Command::Fill { material, rect: PixelRect { x0: r[0], y0: r[1], x1: r[2], y1: r[3] } });
-            } else {
-                later.push(Place(tick, r, id(n)?));
+            match &a.fill {
+                Some(n) if tick == 0 => {
+                    let material = sim.table.id(n).ok_or(format!("{}: no material {n}", case.id))?;
+                    start.push(Command::Fill { material, rect: PixelRect { x0: r[0], y0: r[1], x1: r[2], y1: r[3] } });
+                }
+                Some(n) => later.push(Place(tick, r, Some(id(n)?))),
+                None => later.push(Place(tick.max(1), r, None)),
             }
         } else {
-            return Err(format!("{}: a flats case takes pour and fill actions only", case.id));
+            return Err(format!("{}: a flats case takes pour, fill and erase actions only", case.id));
         }
     }
     Ok((pours, start, later))
@@ -215,7 +217,10 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         if tick > 0 {
             let at = tick - 1;
             for p in later.iter().filter(|p| p.0 == at) {
-                live.place(p.1[0], p.1[1], p.1[2], p.1[3], p.2);
+                match p.2 {
+                    Some(m) => live.place(p.1[0], p.1[1], p.1[2], p.1[3], m),
+                    None => live.erase(p.1[0], p.1[1], p.1[2], p.1[3]),
+                }
             }
             let inp = match pours.iter().find(|p| (p.from..p.to).contains(&at)) {
                 Some(p) => {
