@@ -109,7 +109,8 @@ impl Cross {
         let sel = g.storage("crossing donors", 4 * SEL * u64::from(w));
         let args = g.indirect_args("crossing args");
         let argb = g.indirect[args].clone();
-        let m = g.module("cross", include_str!("../shaders/cross.wgsl"), 9);
+        let src = format!("{}{}{}", include_str!("../shaders/cross.wgsl"), include_str!("../shaders/cross_grains.wgsl"), include_str!("../shaders/cross_film.wgsl"));
+        let m = g.module("cross", &src, 9);
         // Only xclear writes the arguments: a dispatch may not read its own bind group's buffer as them.
         let spare = g.storage("crossing args spare", 16);
         let bufs = |a| [&matter.parts, &matter.heat.state, tally, &matter.ground.solid_pxb, &xb, &col, &units, &sel, a];
