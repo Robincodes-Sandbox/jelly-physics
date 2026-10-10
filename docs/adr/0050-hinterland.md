@@ -413,6 +413,58 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   1/30 s, so the implicit term `dt^2 g h (1/D_a + 1/D_b) / dz` would add about 0.01 to the denominator. What is left:
   at 10 s the front's basin stands about 8 cm over flat 1's sea, before and after (bugs 21, 22).
 
+- **Levels per basin** (2026-10-10, bug 22, not reproduced). The island parts each flat's sea in two, and the crossing
+  joins a basin only to the basins in front of and behind it. Round 2's 5 to 15 cm between flats came from
+  `inspect-depth.py`'s surface mean over all of a flat's sea columns, both basins mixed, read once in a slosh between
+  flats 1 and 2 whose period is about 2.5 s and amplitude 12 cm after 10 s. Judged per basin and as a mean over 5 s,
+  every joined pair ends level to a back pixel: after flat 1's sea is erased, flat 2's left sea over flat 1's
+  -0.003 to -0.009 m, the right seas -0.004 to -0.006 m, over 15 to 20 s (`flats/cross-sink-mid`, which records it).
+  The front's left basin falls 18 cm less than flat 1's sea there, perched: it faces flat 1's island shoulder, eta about
+  -0.55 m at flat 1's column 100. Flats cases take `erase` actions now, as the viewer's eraser.
+
+- **How fast a rise reaches the next flat** (2026-10-10, bug 21, not reproduced). Judged by the water each flat holds,
+  since 5 mm of rise is a sixth of a back pixel and a basin's level is a median of whole pixels: a pour into the front's
+  left sea at x 0.08 raises its level at 0.60 s; flat 1 trades first at 0.85 s and holds 5 mm of its left sea more by
+  1.05 s, flat 2 trades first at 1.25 s and holds 5 mm more by 1.6 s. A long wave over dz in 0.6 m of water takes
+  0.32 s; the crossing takes 1.4 to 1.7 times that a flat, and `flats/cross-rise-front` holds it to two. Round 2's 2.75 s
+  was the level over both of a flat's basins at whole back pixels. What does slow the share: the units over flat 1's
+  shoal, where h is the water over the higher bed (q 0.1 to 0.3 m^2/s against 1 to 1.4 over its deep sea), and the jet,
+  which blasts a cavity in the front's pool 24 columns wide to within 5 rows of the floor (particle dump at 1 s), so the
+  units facing it take water back from flat 1 at 0.3 to 0.5 m^2/s. The cavity is the matter step's, empty rather than
+  water falling past vfall: counting fast liquid in a column's height (tried, a second occupancy for it) changed
+  nothing, and was taken out.
+
+- **A hose at a wall** (2026-10-10, bug 19, partly). The loss was not the crossing's. The hose places a tick's rows a
+  tick of travel behind the nozzle, 32 px at its ceiling, so the substeps carry them out of it; a nozzle nearer a wall
+  behind it than that put the rows outside the box, where the substeps held them against the wall's outer face and
+  pour.wgsl's `out` took most in the tick: fired sideways from x 0.03 at the left wall, three quarters of the flow never
+  arrived. Now `jet_shift` walks each line of the hose back from the nozzle in half pixels and moves the whole stream
+  out along the aim until the tick of travel behind every line that starts in the open is open; lines whose nozzle is
+  in rock are skipped as before, so a hose into a wall still places nothing. `flats/cross-hose-wall`: 2 s of the hose
+  added 23.5 thousand front units of the 92160 it offers, now 86 thousand. Left, and WRONG in the same case: spray over
+  the box's top goes into the 32 rows of air between flats, drawn in no flat, and is lost there, 1150 front units after
+  the hose stopped before and 1760 to 1930 now that more arrives. A rock lid from each box to the next flat's floor
+  stopped it, but sealed the boxes: a box then fills where it used to overflow, and `flats/hose-down-wall`'s 64 px hose
+  (about 370 thousand front units in 3 s) packed the front full, 52 to 55 m/s and 8 substeps in 3 runs of 4 against
+  36 to 49 and 7 at most without it; `flats/lava-look-columns` read 0.71 at 1 s against 0.85. Not kept. The overflow
+  wants somewhere to go that is not deletion, or a pour that stops offering into a full box. CPU backport: the CPU
+  path's pour has no hose.
+
+- **The hose behind the front** (2026-10-10, bug 20). The hose took its speed and width in the grid's pixels, so on a
+  flat behind, where a pixel is the world scale (2) times the metres and gravity is over it, the jet ran twice as fast
+  in metres through a nozzle twice as wide, each particle four front units: four times the matter. Now the pour finds
+  the flat from the row gravity changes at (`world_at`, one over `gk` from `grow`) and divides both by its scale: 12 px
+  at 14.4 m/s in the back flat's pixels is the front's 24 px at 28.8. `flats/cross-hose-back`: 184 thousand front
+  units a second before, 46080 after, exactly the front's; exit speed 28.81 grid m/s before, 14.41 after.
+  `flats/hose-side-back` does half the work. The tap (`pour_rows`) on a back flat still pours its rows a tick at the
+  front's rate in pixels, twice the speed and four times the matter in metres; not changed here, since every grain
+  and lava case behind the front is built on it.
+
+- **The back jet's first impact** (2026-10-10, bug 29, gone with bug 20). The spike was a back-flat jet at 28.8 m/s in
+  the grid's metres, twice its speed in the world, striking the island. With the hose over the world scale the jet is
+  14.4 grid m/s and its first impact peaks at 18.9 to 20.6 in 40 runs of 1 s at 60 Hz, at most 1.43 times the jet,
+  where it was about 47 and 54 to 109 one run in eight. `flats/cross-hose-back` holds it under 1.5 times the jet.
+
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 
 The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`), on a tick a unit trades no liquid.
@@ -445,6 +497,26 @@ The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`)
   excess over repose (`depth_excess_m`, from the particles) 0.15 m at 4 s and 0.07 m at 14 s. The crossing pass costs
   0.19 ms against 0.16 to 0.2 before (`flatscross 3 20 3`, GPU 78 % busy elsewhere); liquid unchanged there (step
   +0.38 m to -0.01 m, volume exact).
+- **The bed in the grains' own occupancy** (2026-10-10, bug 23). The scan down from the top standing grain read
+  everything's occupancy, and under water every row is filled, so the first standing grain was the bed. Soil traded
+  onto a deep sea lands on its surface and sinks through it below 0.5 m/s: for the seconds it took, the receiver's bed
+  read at the grain, a meter and more over the real one (`inspect h3-opposed`, particle dump at 15 s: soil 26 to 31
+  back rows over flat 2's bed of 2 to 7, under 60 rows of water), and the trades behind it stopped. Now a column keeps a
+  second occupancy, ground and standing grains only (8 more words, 28 a column), and the bed is found in that: a
+  sinking grain alone fails two rows in three. `flats/cross-grain-sub`: a 1.2 m soil block under water on flat 1 sheds
+  896 front units onto flat 2 by 12 s before, 3520 by 3 s after, against 3480 for repose across dz. In
+  `inspect h3-opposed` the steepest per-column step at 15 s goes 0.96 to 0.84 m; what is left over dz tan(phi) there
+  is the per-column maximum against a unit's median over three, and the dead band.
+- **A bed stands on the ground** (2026-10-10, bug 14). A placed block is at rest in its first ticks, so its grains are
+  standing, and the scan down from the top grain took the block's top as the bed: a sand block placed 60 rows over the
+  front's bare floor put 200 front units, 5 percent of it, on flat 1 by 1.05 s, before it had landed. The scan now
+  goes on down to the ground in everything's occupancy, and a top with `ALOFT` empty rows under it is dropped and the
+  scan carries on under it: the block is no bed until it lands, and `flats/cross-block-air` holds none behind at any
+  sample. `ALOFT` is three times `GAP`, 12 rows, because a dry heap's columns hold runs of `GAP` empty rows: at `GAP`,
+  gravel-on-1's excess went from 0.08 to 0.10 over four runs at the committed shader to 0.09 to 0.17, and at 12 rows it
+  is 0.08 to 0.09 over three. Scanning up from the ground instead, until `GAP` rows fail, was tried first and starved
+  the trades: loose heaps stop such a scan low, `flats/cross-grain-sub` fell from 3520 to 376 and gravel-on-1's excess
+  rose to 0.34. Why a dry heap holds runs that long is not looked into; a heap with a run past 12 rows would read low.
 - **CPU backport.** As liquid's: column words and units over the CPU's flats when it has them; the law is three lines.
 
 ## Sleep on the GPU (stage B, as built 2026-10-09)

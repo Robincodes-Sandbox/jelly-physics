@@ -56,3 +56,293 @@ from = 2.5
 range = [-2.0, -0.30]
 kind = "law"
 basis = "bug 37: the front's left basin over flat 1's left sea, world metres; -0.78 at rest. Fed from that sea, the front can stand over it by at most the sea's own rise, 0.48 to 0.54 m during the pour: under -0.30. Before (liquid falling past 0.5 m/s in its own units left out of every column's head, the front's descending swing with it): -0.255 at 4 s, front up 0.735 m against the sea's 0.54 at most. After (left out only past a free fall through GAP of its own rows, 1.1 m/s in front, 1.5 behind): -0.465, front up 0.525 m"
+
+[[case]]
+id = "flats/cross-sink-mid"
+category = "flats"
+title = "the middle flat's sea taken out: the flats behind it fall with it and end level, each basin with its own"
+about = "Bug 22. Three flats, the island; at 3 s flat 1's sea is erased under its sea line, 46 px across the whole flat. Flat 2's left sea, joined to flat 1's across dz, drains into it until the two stand level in world height; the front's left basin faces flat 1's island shoulder and is left perched over it, which is right. Judged as means over 15 to 20 s: the pair slosh with a period near 2 s, so a single sample reads the swing, not the level."
+flats = 3
+setup = "island"
+seconds = 20
+sample_hz = 4
+[[case.do]]
+at = 3.0
+erase = true
+flat = 1
+rect = [0, 0, 400, 46]
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "mid"
+measure = "level_m"
+flat = 1
+region = [0, 0, 138, 220]
+[[case.series]]
+name = "back"
+measure = "level_m"
+flat = 2
+region = [0, 0, 150, 220]
+[[case.series]]
+name = "back_over_mid"
+measure = "level_m"
+flat = 2
+region = [0, 0, 150, 220]
+minus = "mid"
+[[case.series]]
+name = "mid_right"
+measure = "level_m"
+flat = 1
+region = [262, 0, 400, 220]
+[[case.series]]
+name = "back_right_over_mid_right"
+measure = "level_m"
+flat = 2
+region = [250, 0, 400, 220]
+minus = "mid_right"
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 3.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats once the erase is done"
+[[case.expect]]
+series = "back_over_mid"
+reduce = "mean"
+from = 15.0
+range = [-0.03, 0.03]
+kind = "law"
+basis = "bug 22: flat 2's left sea over flat 1's, world metres, 0 at rest; two seas joined across dz end level to a back pixel, 3 cm. Round 2 read 6 cm apart from inspect-depth's surface mean, which mixes each flat's two basins either side of the island, sampled once in the slosh. At 26fade2 not reproduced per basin: flat 1 -62.2 cm, flat 2 -61.8 cm over 15 to 20 s"
+[[case.expect]]
+series = "back_right_over_mid_right"
+reduce = "mean"
+from = 15.0
+range = [-0.03, 0.03]
+kind = "law"
+basis = "bug 22, the right seas, drained the same way and joined the same way: level to a back pixel"
+
+[[case]]
+id = "flats/cross-rise-front"
+category = "flats"
+title = "water poured into the front's left sea reaches the flats behind it within two long-wave crossings a flat"
+about = "Bug 21. Three flats, the island; 3 s of water into the front at x 0.08. The rise is judged by the water each flat holds, in front units, not by its level: a back pixel is 3 cm and a basin's level is a median of whole pixels, so 5 mm of rise shows only as mass. 5 mm over flat 1's left sea (148 columns of 3 cm) is 99 front units, over flat 2's (160) 107. The front's level first stands up at 0.60 s. A long wave over dz = 1.18 m in 0.6 m of water takes 0.32 s, so two crossings a flat put flat 1 at 1.24 s and flat 2 at 1.88 s."
+flats = 3
+setup = "island"
+seconds = 2
+sample_hz = 20
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.08
+for_s = 3.0
+[[case.series]]
+name = "front"
+measure = "level_m"
+flat = 0
+region = [0, 0, 110, 220]
+[[case.series]]
+name = "mid_water"
+measure = "matter"
+material = "water"
+flat = 1
+region = [0, 0, 400, 220]
+[[case.series]]
+name = "back_water"
+measure = "matter"
+material = "water"
+flat = 2
+region = [0, 0, 400, 220]
+
+[[case.expect]]
+series = "front"
+reduce = "max"
+to = 0.55
+range = [0.0, 0.6]
+kind = "law"
+basis = "the clock's start: the front's left basin stands at its rest level, 0.60 m, until 0.60 s, when the jet has fallen and landed"
+[[case.expect]]
+series = "mid_water"
+reduce = "first"
+from = 1.25
+range = [30019, 1e9]
+kind = "law"
+basis = "bug 21: flat 1 holds 5 mm of its left sea more, 99 front units over the 29920 it starts with, within two long-wave crossings of the front's rise. Round 2 read 2.75 s from a level over both of a flat's basins at whole back pixels. At 26fade2 not reproduced: first trade 0.85 s, 99 units over by 1.05 s (0.45 s after the front), 30236 at 1.25 s"
+[[case.expect]]
+series = "back_water"
+reduce = "first"
+from = 1.9
+range = [40251, 1e9]
+kind = "law"
+basis = "bug 21: flat 2 holds 5 mm of its left sea more, 107 front units over its 40144, within two long-wave crossings a flat. At 26fade2: first trade 1.25 s, 107 over by 1.6 s, 40400 at 1.9 s"
+
+[[case]]
+id = "flats/cross-grain-sub"
+category = "flats"
+title = "a soil block under water on the middle flat sheds its excess over repose into the flat behind"
+about = "Bug 23. Three flats, a bare floor and a sea 50 rows deep in each; a soil block 100 columns wide and 40 rows (1.2 m) high on flat 1, nothing on flat 2. The step between them may stand at most dz tan(30 deg) = 0.68 m, so each column sheds until flat 2 stands (1.2 - 0.68) / 2 = 0.26 m, 8.7 rows: 870 back particles over the block's 100 columns, 3480 front units. The traded soil lands on flat 2's sea and sinks through 1.5 m of water. Before the fix the bed was scanned for in everything's occupancy, so under water every row passed and a sinking grain read as flat 2's bed for the seconds it took to land, stopping the trades behind it."
+flats = 3
+setup = "floor"
+sea_px = 50
+seconds = 8
+sample_hz = 2
+[[case.do]]
+fill = "soil"
+flat = 1
+rect = [150, 0, 250, 40]
+[[case.series]]
+name = "soil"
+measure = "matter"
+material = "soil"
+[[case.series]]
+name = "back_soil"
+measure = "matter"
+material = "soil"
+flat = 2
+region = [0, 0, 400, 220]
+
+[[case.expect]]
+series = "soil"
+reduce = "span"
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats"
+[[case.expect]]
+series = "back_soil"
+reduce = "last"
+range = [2600, 4000]
+kind = "law"
+basis = "bug 23: the block sheds to repose across dz, 3480 front units onto flat 2 where its columns keep their 1.2 m; the block's own flanks slump in its flat and need less, so at least three quarters of it. Before (the bed found in everything's occupancy, the water's rows included): 568 at 1 s, 896 at 12 s, the step 1.06 m against 0.68. After (in ground and standing grains only): 3480 at 1 s, 3520 from 3 s"
+
+[[case]]
+id = "flats/cross-block-air"
+category = "flats"
+title = "a sand block placed in the air over the front falls and lands without any of it changing flat"
+about = "Bug 14. Three flats, a bare dry floor; at 1 s a sand block 100 columns wide and 40 rows (0.6 m) high is placed 60 rows over the front's floor. Falling grains are in no bed, and once landed the block stands 0.6 m over the bare floor behind it, under dz tan(33 deg) = 0.77 m, so nothing crosses at any time. A placed block is at rest in its first tick, and the bed, found scanning down from the top standing grain, read it as a bed with a 40-row face."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 4
+sample_hz = 20
+[[case.do]]
+at = 1.0
+fill = "sand"
+flat = 0
+rect = [150, 60, 250, 100]
+[[case.series]]
+name = "sand"
+measure = "matter"
+material = "sand"
+[[case.series]]
+name = "behind"
+measure = "matter"
+material = "sand"
+flat = 1
+region = [0, 0, 400, 220]
+
+[[case.expect]]
+series = "sand"
+reduce = "span"
+from = 1.05
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats once the block is placed"
+[[case.expect]]
+series = "behind"
+reduce = "max"
+range = [0, 0]
+kind = "law"
+basis = "bug 14: no grain crosses from the air, and the landed block stands within repose across dz. Before (the bed scanned down from the top standing grain): 200 front units, 5 percent of the block, on flat 1 at 1.05 s, the first sample after it was placed. After (a top with ALOFT = 12 empty rows under it before the ground is in the air, and the scan goes on under it): none at any sample"
+
+[[case]]
+id = "flats/cross-hose-wall"
+category = "flats"
+title = "a full-pressure hose fired sideways from the left wall delivers its flow, and none of it leaves the flats"
+about = "Bug 19. The island; the 24 px hose at full pressure aimed at +x from x 0.03, y 0.5 on the front, its nozzle a few pixels from the left wall, for 3 s, then 3 s at rest. The hose places each tick's rows a tick of travel behind the nozzle so the substeps carry them out of it; at full pressure that is 32 px, behind the wall, outside the box. And the box has no lid: the spray leaves it over the top into the air between flats, which no flat draws, and is lost there; that part is still WRONG."
+flats = 3
+setup = "island"
+seconds = 6
+sample_hz = 10
+vmax_stop = 100.0
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.03
+y = 0.5
+width = 24
+pressure_pa = 1e30
+aim_deg = 90.0
+for_s = 3.0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 0.5
+to = 2.5
+range = [82900, 96800]
+kind = "law"
+basis = "bug 19: the hose delivers what it offers, 28.8 m/s through 24 px of 1.5 cm, 46080 front units a second, 92160 over the 2 s, within 10 percent under and 5 over. Before (rows placed behind the wall): 23602 and 23396 over two runs, a quarter. After (rows moved out along the aim until the tick of travel behind each is open): 86041 and 85858, the rest spray over the box's top"
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 3.2
+range = [0, 0]
+kind = "conservation"
+basis = "bug 19: once the hose stops nothing is created or lost over all flats. WRONG, kept: spray over the box's top into the air between flats is lost there. Before (rows behind the wall): 1141 and 1162 front units lost from 3.2 s to 6 s. With the stream moved off the wall, more arrives and more is lost: 1934 and 1759. A rock lid from each box to the next flat's floor made it 0, but sealed the boxes: flats/hose-down-wall's 64 px hose then packed the front full, 52 to 55 m/s and 8 substeps in 3 runs of 4, and flats/lava-look-columns fell to 0.71; not kept"
+
+[[case]]
+id = "flats/cross-hose-back"
+category = "flats"
+title = "the same hose on the back flat delivers the front's matter at the front's speed in metres"
+about = "Bug 20. The island; the 24 px hose at full pressure aimed at +x from x 0.2, y 0.6 on flat 2, for 1 s, then 1 s at rest. A back pixel is twice the metres of a front one and its particle four front units; the hose spawned the front's particles a second at the front's pixels a second there."
+flats = 3
+setup = "island"
+seconds = 2
+sample_hz = 20
+vmax_stop = 100.0
+[[case.do]]
+pour = "water"
+flat = 2
+x = 0.2
+y = 0.6
+width = 24
+pressure_pa = 1e30
+aim_deg = 90.0
+for_s = 1.0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "vmax"
+measure = "vmax"
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 0.05
+to = 0.4
+range = [15322, 16934]
+kind = "law"
+basis = "bug 20: the front's hose, 28.8 m/s through 24 px of 1.5 cm, delivers 46080 front units a second, 16128 over the 0.35 s before the jet reaches the far wall, within 5 percent. Before (the front's pixels a second and width in the back's pixels): 55360, 3.4 times, 184 thousand a second. After (width and speed over the flat's world scale, 12 px at 14.4 m/s in its pixels): 16128"
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+from = 0.05
+to = 0.2
+range = [13.68, 15.12]
+kind = "law"
+basis = "bug 20: the jet's exit speed in the grid's metres, before it strikes anything; a back pixel is twice the metres, so 14.4 here is the front's 28.8, within 5 percent. Before: 28.81, 57.6 m/s in the back flat's metres. After: 14.41"
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+range = [0, 21.6]
+kind = "law"
+basis = "bug 29: the jet's first impact on the island throws nothing past 1.5 times the jet, 21.6 grid m/s with the jet at 14.4. Before (the jet at 28.8 grid m/s, bug 20): 46.4 at 0.40 s here; round 3 measured 47 most runs and 54 to 109 in about one run in eight of 40. After: 40 runs of 1 s at 60 Hz, 18.9 to 20.6"

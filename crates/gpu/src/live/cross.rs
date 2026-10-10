@@ -11,7 +11,7 @@ use bytemuck::{Pod, Zeroable};
 /// How long a unit's discharge takes to die away with no drive, seconds: the friction of the flow between flats.
 const TAU_S: f32 = 2.0;
 /// Words a side's column keeps (`cross.wgsl` WORDS).
-pub(super) const WORDS: u64 = 20;
+pub(super) const WORDS: u64 = 28;
 /// Words a unit keeps (`cross.wgsl` Unit).
 const UNIT_WORDS: u32 = 16;
 /// Donors a unit may claim a tick (`cross.wgsl` SEL).
@@ -109,7 +109,8 @@ impl Cross {
         let sel = g.storage("crossing donors", 4 * SEL * u64::from(w));
         let args = g.indirect_args("crossing args");
         let argb = g.indirect[args].clone();
-        let m = g.module("cross", include_str!("../shaders/cross.wgsl"), 9);
+        let src = format!("{}{}{}", include_str!("../shaders/cross.wgsl"), include_str!("../shaders/cross_grains.wgsl"), include_str!("../shaders/cross_film.wgsl"));
+        let m = g.module("cross", &src, 9);
         // Only xclear writes the arguments: a dispatch may not read its own bind group's buffer as them.
         let spare = g.storage("crossing args spare", 16);
         let bufs = |a| [&matter.parts, &matter.heat.state, tally, &matter.ground.solid_pxb, &xb, &col, &units, &sel, a];
