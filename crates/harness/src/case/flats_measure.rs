@@ -79,6 +79,7 @@ pub const NAMES: &[(&str, &str)] = &[
     ("hollow_share", ""),
     ("mean_y_px", "px"),
     ("level_px", "px"),
+    ("level_m", "m"),
     ("level_spread_px", "px"),
     ("look_level_px", "px"),
     ("look_level_spread_px", "px"),
@@ -437,6 +438,11 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
             if all > 0.0 { here / all } else { f64::NAN }
         }
         "level_px" => median_spread(levels(s, fl)).0,
+        // In metres of the world, a flat behind's pixel being WORLD of the front's: levels compare across flats.
+        "level_m" => {
+            let scale = if fl.flat.unwrap_or(0) == 0 { 1.0 } else { f64::from(WORLD) };
+            median_spread(levels(s, fl)).0 * f64::from(s.pixel_m) * scale
+        }
         "level_spread_px" => median_spread(levels(s, fl)).1,
         "look_level_px" => median_spread(look_levels(s, fl)).0,
         "look_level_miss" => look_level_miss(s, fl),

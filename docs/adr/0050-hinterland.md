@@ -315,7 +315,7 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   of the three rows under it filled, found scanning down (a scan up stops at the holes in loose soil). Its head, what
   drives liquid, is its top liquid particle's row where that stands in the pores under the surface, or above it with
   fewer than 4 empty rows between: a thin film over a shore, whose sparse rows the window misses, read 3 to 5 back
-  pixels low and drained the front into the back at rest. Liquid falling faster than 0.5 m/s is in no column and gives
+  pixels low and drained the front into the back at rest. Liquid falling past 1 m/s (below) is in no column and gives
   nothing: a pour's jet is not standing water, and counting it pulled the jet across in mid-air (the stills showed the
   pour spread over the back flats as a film instead of carving its crater). A unit's level is the median head over
   the wet columns within three units either side, which drops droplets and stray shore columns; less the flat's sea
@@ -377,6 +377,21 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   crossing on, 0.025 against 0.047, the front at rest sooner as its water spreads in depth; judged under 0.035.
   So "the hollow under a wave filled" holds for a wave narrower in depth than its height, not at this spacing.
   In the viewer, `c` toggles crossing and `?cross=0` starts with it off.
+
+- **The jet threshold, per flat** (2026-10-10, bug 37). Liquid was left out of every column's head, and out of the
+  donors, past 0.5 m/s falling in its own flat's units: 0.5 m/s in front, 1 m/s physical a flat behind. A pour into
+  flat 1's left sea fed the front's narrow left basin, whose water then fell back from its swing at about 1 m/s
+  (`inspect water-sea-mid`, particle dumps at 3 and 4 s: the top 20 to 40 rows of front columns 30 to 70 all past
+  0.5 m/s, q10 to q90 -1.1 to -0.8). Its head read 10 to 30 px under the water, so the crossing went on pumping into
+  it against a real head of 10 to 20 px: the front's left basin rose 0.735 m against its source's 0.54. Now the
+  threshold is the speed of a free fall from rest through GAP of the flat's own rows, `sqrt(2 g GAP s / scale)` in
+  own units, the same rule GAP already makes for a drop: 1.1 m/s in front, 1.5 m/s physical behind. A pour's jet
+  lands at 2.4 to 4 m/s and stays out (the front holds still for the first 0.75 s of the pour, as before); grains
+  keep 0.5 m/s. `flats/cross-pour-mid` (`data/cases/23-flats-crossing.toml`): the front's basin over flat 1's sea
+  peaks at +0.315 m over the rest offset against +0.525 m before. Not the cause: the explicit step. With D = dz on
+  both sides, a unit's two-reservoir frequency is sqrt(2 g h) / dz, 2.9 rad/s at h 0.6 m, and the pair's step is
+  1/30 s, so the implicit term `dt^2 g h (1/D_a + 1/D_b) / dz` would add about 0.01 to the denominator. What is left:
+  at 10 s the front's basin stands about 8 cm over flat 1's sea, before and after (bugs 21, 22).
 
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 

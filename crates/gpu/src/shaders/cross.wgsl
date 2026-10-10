@@ -80,11 +80,14 @@ const WORDS: u32 = 20u;
 const OCC_ROWS: u32 = 256u;
 // The fastest a crossing particle arrives, m/s.
 const VMAX: f32 = 4.0;
-// Liquid falling faster than this, m/s, is a jet or a drop in the air: no part of any column's height, and no donor.
+// A grain falling faster than this, m/s, is in the air: no part of any bed.
 const VFALL: f32 = 0.5;
 // Empty rows between a column's top liquid particle and its surface that make that particle a drop over the column
 // rather than the top of the water in it.
 const GAP: u32 = 4u;
+// Liquid falling faster than from rest through GAP of its flat's rows is a jet or a drop: no part of a column's height,
+// no donor. Own units, sqrt(2 g GAP s / scale): 1.1 m/s in front, 1.5 m/s a flat behind (bug 37: a slosh falls ~1).
+fn vfall(side: u32) -> f32 { return sqrt(2.0 * P.g * f32(GAP) * P.s / select(xp.sa, xp.sb, side == 1u)); }
 // A viscous particle's thinness, its material's hot viscosity over its own, in fixed point, at most RMAX (past the hot
 // point it thins on): 4095 particles a column before the sum overflows.
 const RFX: f32 = 65536.0;
@@ -178,12 +181,12 @@ fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
         atomicAdd(&col[cell(side, x, 1u)], 1u);
         // A viscous film is what stands on the column, not a pour's jet falling through it.
         if (xp.visc[min(m, 31u)].x > 0.0) {
-            if (p.v.y >= -VFALL) {
+            if (p.v.y >= -vfall(side)) {
                 atomicAdd(&col[cell(side, x, 13u)], 1u);
                 atomicAdd(&col[cell(side, x, 15u)], u32(round(thinness(m, state[k].h) * RFX)));
             }
         } else { atomicMax(&col[cell(side, x, 14u)], u32(at.z) + 1u); }
-        if (p.v.y < -VFALL) { return; }
+        if (p.v.y < -vfall(side)) { return; }
         atomicMax(&col[cell(side, x, 2u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
     } else if (p.v.y >= -VFALL) {
         atomicMax(&col[cell(side, x, 16u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
@@ -483,7 +486,7 @@ fn xclaim(@builtin(global_invocation_id) id: vec3<u32>) {
     let un = &units[xp.pair * xp.w + u];
     let want = (*un).want;
     let need = select(u32(max(-want, 0)), u32(max(want, 0)) * xp.ra, side == 0u);
-    if (need == 0u || (p.m & 0xffffu) != (*un).mat || p.v.y < -VFALL) { return; }
+    if (need == 0u || (p.m & 0xffffu) != (*un).mat || p.v.y < -select(vfall(side), VFALL, (*un).grain == 1u)) { return; }
     // A liquid's band is under its surface, a grain's under its bed, which may lie deep under water.
     let band_top = atomicLoad(&col[cell(side, x, select(3u, 18u, (*un).grain == 1u))]);
     if (at.z < i32(band_top) - BAND) { return; }

@@ -1,0 +1,58 @@
+# The crossing between flats (ADR 0050, "Crossing in depth"): bugs found in round 3's inspection, each with a case
+# that failed before its fix. Levels are a basin's own: the island parts each flat's sea in two, and a pour into one
+# basin is shared with the basins in front of and behind it, not with the far side of any island.
+
+[[case]]
+id = "flats/cross-pour-mid"
+category = "flats"
+title = "water poured into the middle flat's left sea: the front's left basin rises with it, not past it"
+about = "Bug 37. Three flats, the island; 2 s of water into flat 1 at a fifth of its width. The front's left basin (front columns 0 to 110) faces flat 1's left sea (its columns 0 to 138), which faces flat 2's. All three are levels of one body of water joined across dz, so they rise together in world height. Before the fix, the front's head read 10 to 30 px under its water while that water fell back from a swing faster than 0.5 m/s, the old jet threshold, and the crossing went on pumping into it."
+flats = 3
+setup = "island"
+seconds = 10
+sample_hz = 4
+[[case.do]]
+pour = "water"
+flat = 1
+x = 0.2
+for_s = 2.0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "front"
+measure = "level_m"
+flat = 0
+region = [0, 0, 110, 220]
+[[case.series]]
+name = "mid"
+measure = "level_m"
+flat = 1
+region = [0, 0, 138, 220]
+[[case.series]]
+name = "back"
+measure = "level_m"
+flat = 2
+region = [0, 0, 138, 220]
+[[case.series]]
+name = "front_over_mid"
+measure = "level_m"
+flat = 0
+region = [0, 0, 110, 220]
+minus = "mid"
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 2.5
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats once the pour is done"
+[[case.expect]]
+series = "front_over_mid"
+reduce = "max"
+from = 2.5
+range = [-2.0, -0.30]
+kind = "law"
+basis = "bug 37: the front's left basin over flat 1's left sea, world metres; -0.78 at rest. Fed from that sea, the front can stand over it by at most the sea's own rise, 0.48 to 0.54 m during the pour: under -0.30. Before (liquid falling past 0.5 m/s in its own units left out of every column's head, the front's descending swing with it): -0.255 at 4 s, front up 0.735 m against the sea's 0.54 at most. After (left out only past a free fall through GAP of its own rows, 1.1 m/s in front, 1.5 behind): -0.465, front up 0.525 m"

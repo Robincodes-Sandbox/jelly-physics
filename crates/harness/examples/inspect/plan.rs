@@ -104,6 +104,7 @@ fn round1() -> Vec<Scenario> {
         sc("oil-sea", "Oil poured into the front sea, 3 s", vec![pour(0.0, 3.0, 0, 0.15, "oil")]),
         sc("brine-sea", "Brine poured into the front sea, 3 s", vec![pour(0.0, 3.0, 0, 0.15, "brine")]),
         sc("water-back", "Water poured on the back flat's summit, 3 s", vec![pour(0.0, 3.0, 2, 0.5, "water")]),
+        sc("water-sea-mid", "Water poured into the middle flat's left sea, 2 s", vec![pour(0.0, 2.0, 1, 0.2, "water")]),
         sc("gravel-middle", "Gravel poured on the middle flat, 3 s", vec![pour(0.0, 3.0, 1, 0.6, "gravel")]),
         sc("erase-summit", "The front summit erased at 4 s, after the island has slept", vec![Act::Erase { at: 4.0, flat: 0, rect: [180, 50, 220, 90] }]),
         sc("erase-shore", "A cut through the front island's shore below the waterline at 4 s", vec![Act::Erase { at: 4.0, flat: 0, rect: [70, 0, 110, 50] }]),
