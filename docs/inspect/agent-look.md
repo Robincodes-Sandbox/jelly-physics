@@ -76,3 +76,161 @@ rejected dry-column cap in `shape`, possibly of use for 32 and 33.
 
 - `surface.wgsl` is 433 lines, over the 400 soft limit (it was 410 before).
 - `data/cases/22-tmp-round3.toml` was a working copy, deleted, never committed.
+
+# Batch 2 (2026-10-10)
+
+Branch `worktree-agent-adb0ed266b9b59bd3` from hinterland 26fade2. Bugs in the order given: 33, 31, 32, 34, 35, 18, 17.
+Strips in `public/inspect/r3/` (gitignored), full paths below. New image measures in `crates/harness/src/flatlook/`
+(`boxes.rs`, `jets.rs`): opaque water, dark faces, meniscus climb, meniscus teeth, jet width. Look rules are in ADR
+0050's Looking 3D section. First, f6403f7 splits `surface.wgsl` into `surface.wgsl` and `landform.wgsl` (the ground's
+shape and heaps kernels), with no behaviour change: it was over the soft limit.
+
+## Bug 33: light-blue boxes as a block lands. Partly fixed, 003e28e
+
+Cause: as the block lands, its stopped columns become a tall heap. The heap's cone at the glass spreads over the
+columns where the block is still falling, so the ground at the glass there stands over the water. The water under the
+cone, under the block and trapped by the block was drawn as the picture's own light blue, a box at the bed. Now
+`relief` walks each column down after the cut face and sees through the front's liquid in three places: straight under
+water already seen through, under the column's level over its own bed, and in a pocket under the level at least
+POCKET (4) flat pixels deep. Pores, and the water among a heap's grains, stay as drawn.
+
+Check: `flats/block-landing-boxes-look`, look:opaque water max. 13440, 13581 and 12996 px before (three runs);
+2367, 2682 and 2901 after. Band [0, 4000].
+
+Left: the black bar beside the block. The cone's face between the glass and the front flat, turned to the eye in the
+hollow, lights at about 0.13 of its colour (ambient times the AO floor of 0.3). look:dark faces max is 513 to 909 px
+over six runs, kept WRONG against [0, 100] in the same case. There is also a grey slab over the block's foot.
+
+Strip: `/Users/robin/Projects/pixel-game-4/.claude/worktrees/agent-adb0ed266b9b59bd3/public/inspect/r3/fix-33.png`
+(before on top, after below; 0.9 s and 1.2 s; frame, then the provenance kinds).
+
+```json
+"fixed": {"commit": "003e28e", "date": "2026-10-10", "how": "relief.wgsl: after the cut face, each column is walked down and the front's liquid seen through straight under water seen through, under the column's level over its own bed, and in a pocket under the level at least POCKET (4) flat pixels deep, so the water under a landing block's cone and under the block is no longer drawn as the picture's light blue.", "check": "flats/block-landing-boxes-look, look:opaque water max: 13440, 13581, 12996 px before, 2367, 2682, 2901 after. Partly: the cone's face beside the block still draws near black (look:dark faces max 513 to 909 px, kept WRONG against 100)."}
+```
+
+## Bug 31: slope water drawn as a sea in depth. Not attempted
+
+It has the same root as 32: water left on the slope is taken for sea and extruded in depth. The crater lake's box also
+needs a design for features that fade in depth (`ground.wgsl` mixes `side` and `ground` flat to flat). A summit pour
+probed at 3.5 s drew the whole front island as seabed under the film's level. Waits on 32's design call.
+
+## Bug 32: the meniscus climbs the slope after a splash. Measured, kept WRONG, 9724369
+
+Cause, from the column dump at 3 s: front columns 18 to 174 have the particles' top water (top_water 1). Each holds 5
+to 16 px of water over a soil bed with almost no grains between. The look takes each one for a sea at the water's top,
+and the meniscus runs up the island to the summit.
+
+Check: `flats/slope-film-look`, look:meniscus climb cols. 0 at rest; 348, 315, 273, 642 and 600 over 2 to 4 s; mean
+431 against [0, 30], WRONG.
+
+Tried and reverted:
+- A soaked-soil rule (a grain every 4 rows): 336 to 288 cols at 3 s.
+- A film tilt in `landform` (FILM 20, TILT 2, SPAN 12, then 24): mean 293 and 314, but it drew patchy opaque boxes on
+  the slope.
+
+Left: how a film of water on a slope should read (wet ground, a thin sheet, or nothing) is Robin's call. No `fixed`
+entry.
+
+## Bug 34: teeth in the meniscus at rest. Partly fixed, 35d2370
+
+Cause: at rest the front sea's top is rough by a flat pixel where its particles jostle, and notched where voids reach
+it. The line at the glass followed each column's own top. The column's level (word 2) is no better on its own, because
+`shape` caps it by the tops within REACH, so a notch pulls its own level down. Now, where a column is wet at the glass
+and its line is within a flat pixel of its level, `relief` takes the highest level LINE_REACH (3) columns either side.
+It sees through the dip under that level, leaves the picture's water over it to the march, and draws the line there.
+Farther than a pixel away (a wave, a shore, a splash), the line stays at the top. A dip at the glass under the ground
+now carries the line too.
+
+Check: `flats/rest-teeth-look`, look:meniscus teeth max over 1 to 3 s. 33 and 31 before (two runs), 8 and 10 after,
+9 in the case run. Band [0, 14].
+
+Left: the spray dots over the back sea and the light streaks fanning across the back seas at rest. Neither is
+measured.
+
+Strip: `/Users/robin/Projects/pixel-game-4/.claude/worktrees/agent-adb0ed266b9b59bd3/public/inspect/r3/fix-34.png`
+(before on top, after below, 2.9 s, 2x).
+
+```json
+"fixed": {"commit": "35d2370", "date": "2026-10-10", "how": "relief.wgsl: where a column is wet at the glass and its line is within a flat pixel of its level, the meniscus is drawn at the highest level three columns either side, the dip under it seen through and the picture's water over it left to the march; a dip at the glass under the ground carries the line too.", "check": "flats/rest-teeth-look, look:meniscus teeth max 1 to 3 s: 33 and 31 before, 8 and 10 after. Partly: the spray dots and the streaks over the back seas at rest are not touched."}
+```
+
+## Bug 35: the island drawn in steps. Reproduced, the cause is in the setup, not fixed
+
+The island is laid in STEP = 5 px terraces (`crates/harness/src/flats.rs:29`). They don't slump under water, because
+a slope of 5/12 is below soil's repose. The front's bed words read 4, 4, 10, 11, 13 and on; flat 1's read 5, 5, 5, 10,
+10, 10, 15, 15, 15, 20. The look draws the terraces faithfully. The fix belongs in the setup (STEP 1, or a sloped
+fill), which changes every island case's start and their bands, so it is outside a look batch. No `fixed` entry.
+
+## Bug 18: small look faults. Triaged, not fixed
+
+Checked on this branch with the inspect pours (water-sea to 5 s, lava-sea at 1 s).
+
+- The light-blue sliver at the island's left toe: still there at 5 s. It is a slot seen through to the floor (kind
+  through) between the front seabed and the island's toe, with a light edge of the front's water picture down its
+  right side. look:opaque water reads 486 px at 5 s, two seconds after the pour stops. A look bug of its own: where
+  the seabed of the flats behind ends against the front's island.
+- The dome over a splash (lava-sea 1 s): the arcs are kind front water, the particles' own 2D picture of the splash
+  crown thrown up by the lava. The look draws the matter as it is. Not a look bug.
+- The ladder in the lava jet: the jet's 2D picture has gaps at regular intervals, and water-sea's cards show the same
+  ladder in its jet. It comes from the pour's emission, not the look.
+- Vertical streaks in liquids: look:v streaks reads 612, 432 and 252 px at 1 to 3 s while water pours, 0 at rest, and
+  117 at 0.75 s for lava. Not studied further.
+- Banded back seas in the cards: the cards view, not the 3D look. Not looked at.
+
+Strip: `/Users/robin/Projects/pixel-game-4/.claude/worktrees/agent-adb0ed266b9b59bd3/public/inspect/r3/fix-18.png`
+(water-sea at 5 s with the toe slot, then lava-sea at 1 s; frame, then kinds). No `fixed` entry. The bug could be
+split: the toe slot stays as a look bug; the dome and the ladder belong to the matter.
+
+## Bug 17: jets drawn as slabs. Already fixed by c02668b, confirmed with a new measure, fbf1e8a
+
+New measure, look:jet width: above the sea, the front's water at the glass is the particles' own picture. Row by row,
+the measure takes the run of drawn pixels round that picture, less the picture's own pixels. It leaves out 24 look
+pixels over the sea's top, where a splash's crest meets the jet's foot.
+
+The before was built from 597c426 (the commit before c02668b) in a detached worktree at `/tmp/lookb2/wt-pre`. There the
+jet's column took the jet's top for its level, and the water under it was seen through as sea: a slab of kind through,
+a jet wide, from the jet's top to the bed, with a lit meniscus for its flat top. c02668b (bug 30, matter in the air is
+not the surface) removed it.
+
+Check: `flats/jet-width-look`, the water-sea pour at 4 Hz to 3 s, look:jet width over max. 63 to 102 px in every
+sample from 0.25 s over two runs at 597c426; 0 and 6 over two runs on this branch. 6 is 2 look px, the bug's
+tolerance. Band [0, 12].
+
+Strip: `/Users/robin/Projects/pixel-game-4/.claude/worktrees/agent-adb0ed266b9b59bd3/public/inspect/r3/fix-17.png`
+(597c426 on top, this branch below, 3 s).
+
+```json
+"fixed": {"commit": "c02668b", "date": "2026-10-10", "how": "surface.wgsl (bug 30): matter in the air is not the surface, so a pour's jet no longer sets its column's level and is drawn as the particles' own picture at the glass instead of a seen-through slab to the bed. Measure and case in fbf1e8a.", "check": "flats/jet-width-look, look:jet width over max: 63 to 102 px in every sample at 597c426, 0 and 6 after (two runs each)."}
+```
+
+## Regressions (batch 2)
+
+The final state, fbf1e8a.
+
+`jp cases flats/ --gpu`: 29 PASS. The WRONGs:
+- lava-mound, gravel-summit, gravel-on-dry-soil and island-sleeps (asleep_water 0.113 against 0.5): on the known
+  list, physics bands.
+- gravel-on-2 (excess 0.130 against 0.1): its known 0.1 edge, a physics band; gravel-on-1 passed this run. This batch
+  touched only `relief.wgsl` and the harness's image measures, so no physics band can move from it.
+- block-landing-boxes-look (dark max 630) and slope-film-look (climb mean 360): this batch's own, kept WRONG as above.
+
+All new cases pass: rest-teeth-look and jet-width-look.
+
+`jp cases look/ --gpu` after 35d2370: only the known four WRONG (lava-air, lava-water, fire-pool, fire-spread), with
+the same numbers. `cargo test --release -p jp-gpu --test bounded_loops` passes. Every new loop in `relief` has a
+constant ceiling: MAX_ROWS, POCKET_ROWS, LEVEL_ROWS and 2 LINE_REACH + 1.
+
+Frame budget: the machine was busy throughout (the other agent's GPU runs, GPU 85 to 95 %), so `jp budget` gives no
+verdict. The island's view, alternating builds under the same load: base relief (26fade2's) 7.38 and 9.55 ms; this
+branch 6.56 and 7.78 ms. No cost I can measure. The island's view is far over its 0.25 ms allocation at base too
+(4.47 ms at 1ceef44): the 3D look has no budget line of its own yet.
+
+## Notes (batch 2)
+
+- `relief.wgsl` is 516 lines: over the 400 soft limit, under 600. Its new passes (the see-through walk, the level
+  line) could move into a kernel file of their own.
+- look:opaque water counts a falling jet's own picture as opaque water (the run starts one row under the jet's top),
+  so it only suits cases without a pour, as block-landing-boxes-look is.
+- The before build for bug 17 is a detached worktree at `/tmp/lookb2/wt-pre` (597c426, with jets.rs copied in). Once
+  read, it can go with `git worktree remove --force /tmp/lookb2/wt-pre`.
+- `data/cases/22-tmp-*.toml` were working copies, deleted, never committed.
