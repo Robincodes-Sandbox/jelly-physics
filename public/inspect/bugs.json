@@ -1,6 +1,6 @@
 {
- "commit": "7797994 + round 2 (69 scenarios, 27 bugs)",
- "date": "2026-10-09",
+ "commit": "7797994 + round 2 (69 scenarios, 29 bugs); 25, 26, 28 fixed at 1313b3f",
+ "date": "2026-10-10",
  "bugs": [
   {
    "id": "grains-sink-through-soil",
@@ -2215,7 +2215,13 @@
       ]
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "1313b3f",
+    "date": "2026-10-10",
+    "how": "The pour placed particles inside the rock beside the nozzle; they sat there through the tick's substeps and pulled the FLIP increment of the water beside them. pour.wgsl now drops any candidate in the ground.",
+    "check": "flats/hose-down-wall and flats/hose-side-back (data/cases/21-flats-hose.toml): fastest particle at most 50 m/s and substeps at most 7; splashes to 46 to 48 measured, the jet up the wall ran 77 to 87."
+   }
   },
   {
    "id": "hose-overpacks",
@@ -2288,7 +2294,13 @@
       }
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "1313b3f",
+    "date": "2026-10-10",
+    "how": "ADR 0061: matter poured into a cell already full is a volume source in the divergence solve, limited to the cell's overfill, so the water round the nozzle flows away at the rate the hose puts it in.",
+    "check": "flats/hose-underwater and flats/hose-underwater-gentle: particles a pixel p99 at most 4 (3 to 4 measured, 6 to 8 before), the fullest at most 20; the gentle hose loses no water after it stops."
+   }
   },
   {
    "id": "erasable-floor",
@@ -2434,7 +2446,13 @@
       ]
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "1313b3f",
+    "date": "2026-10-10",
+    "how": "ADR 0060: each face from water to a sleeping cell adds 1e-6 to the diagonal, so a pocket sealed by sleeping cells is no longer singular; CG takes no step where it breaks down.",
+    "check": "flats/hose-down-wall: no CG breakdown in 10 runs at 1e-6 (3 in 4 without), no kick; SOLVER=<file> logs breakdowns and pockets."
+   }
   },
   {
    "id": "first-impact-spike",
