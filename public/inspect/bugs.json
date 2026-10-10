@@ -2530,13 +2530,18 @@
      "kind": "img",
      "src": "r3/ba-rest.png",
      "caption": "after the fix, the island at rest: unchanged"
+    },
+    {
+     "kind": "img",
+     "src": "r3/fix-30b.png",
+     "caption": "the landing frame, 0.7, 0.8, 0.9 s: before, after (hung_vote), cards"
     }
    ],
    "fixed": {
-    "commit": "c02668b",
+    "commit": "c02668b, 2efbe07, a9ad49a",
     "date": "2026-10-10",
-    "how": "surface.wgsl: a liquid run with 4 rows of air under it before the ground (open in its column and a neighbour's; drops and liquid slivers count) is in the air, and the column's surface is searched for under the gap. Matter that stands in flight was already out of the run.",
-    "check": "flats/block-in-air-look: the look over the falling block's columns 0 rows over the sea (64 to 127 over, 60 of 60 columns, before). Left: the landing frame shows a few dark lines inside the block; flats/lava-stream-look WRONG at its impact frame, 234 px under water against 100."
+    "how": "surface.wgsl: a liquid run with 4 rows of air under it before the ground (open in its column and a neighbour's; drops and liquid slivers count) is in the air, and the column's surface is searched for under the gap. Matter that stands in flight was already out of the run. Then 2efbe07: the under-water measure takes a run of front water with sky, sea, ground, a heap or a card straight under it as matter in the air, as hung does (the look was right; the measure read a splash's lip and a breaking wave's pocket roof as the waterline). a9ad49a: surface.wgsl hung_vote decides whether a column's liquid is in the air by a vote over two columns either side, so a column alone in having touched down no longer draws as a line of glass down a landing block.",
+    "check": "flats/block-in-air-look: the look over the falling block's columns 0 rows over the sea (64 to 127 over, 60 of 60 columns, before). flats/lava-lip-look: under water 243, 1593, 234 px at 0.8, 0.9, 1.0 s before, 0 after; flats/lava-stream-look PASS again (234 to 9). flats/water-block-landing-look, glass lines at the 0.8 s landing frame over four runs: 9, 1485, 2043, 36 px before, 54, 54, 18, 18 after. Left: when many columns land together the block still draws half as glass for that frame, a wide band rather than a line."
    }
   },
   {
@@ -2826,7 +2831,13 @@
       ]
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "6a3c4bf",
+    "date": "2026-10-10",
+    "how": "Partly. cross.wgsl: liquid is left out of a column's head and of the donors only past a free fall from rest through GAP of its own flat's rows, sqrt(2 g GAP s / scale): 1.1 m/s in front, 1.5 m/s behind, was 0.5 m/s in each flat's own units. The front's water falling back from its swing at about 1 m/s was read 10 to 30 px low and the crossing kept pumping into it. A pour's jet (2.4 to 4 m/s) stays out.",
+    "check": "flats/cross-pour-mid: front's left basin over flat 1's left sea, max after 2.5 s: -0.255 m before, -0.465 after, judged under -0.30 (rest -0.78). The front's peak in tmp/r3-mass-pour-mid 81 px to 71. Left: at 10 s the front's basin still stands about 8 cm over flat 1's sea (bugs 21, 22)."
+   }
   },
   {
    "id": "water-inside-lava",

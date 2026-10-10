@@ -34,9 +34,18 @@
     gravel-on-dry-soil, island-sleeps as before, plus `lava-stream-look` WRONG at its impact frame (234 px under water
     against 100, 0 at HEAD where the splash was a slab; 12 columns between the splash and the front sea show flat 0's
     surface over the cut face's line). Also left: a few dark lines inside a block the frame it lands.
-    Next: 37 (a pour into a flat behind floods the front: tmp/r3-mass-pour-mid, front water 6660 to 14832 front px
-    and level 40 to 82 in 4 s, the crossing over-filling it), then 31, 32, 33, 36, 38 by severity. `jp budget` still
-    waits on a quiet GPU (96 % on 2026-10-10); the surface pass now has a per-column search under a gap.
+    Second batch (2026-10-10, two opus agents in worktrees, merged 3e0032c and after; reports in
+    `docs/inspect/agent-crossing.md`, `agent-look.md`): 37 partly (6a3c4bf: liquid leaves a head only past a free
+    fall through GAP of its own flat's rows, 1.1 m/s front, 1.5 behind; `flats/cross-pour-mid` -0.255 to -0.465 m;
+    left, the front ends 8 cm over the sea behind: 21, 22). 30's leftovers: 2efbe07 (the under-water measure read a
+    splash's lip as the waterline; `lava-stream-look` passes) and a9ad49a (`hung_vote` over five columns; lone glass
+    lines on a landing block gone, a wide band remains for that frame; `flats/water-block-landing-look`).
+    `jp cases flats/ --gpu` merged: WRONG only lava-mound, gravel-summit, gravel-on-dry-soil, island-sleeps (flips:
+    asleep_water 0.16), gravel-on-1 and -2 at the 0.1 edge. `look/` lava-air, lava-water, fire-pool, fire-spread
+    WRONG on the GPU since before (the look agent checked at 717befa). `surface.wgsl` 433 lines, over the soft limit.
+    Next, crossing: 22 (heads in own px), 21 (the dead band), 23, 14, 19, 20, 16, 29. Look: 17 (needs a stream-width
+    measure to confirm), 33, 31, 32, 34, 35, 18; 36 is the pour's own picture. Then 38 and the front physics bugs.
+    `jp budget` still waits on a quiet GPU; the surface pass now votes over five columns.
   - Robin's look at it.
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
     what the screen never shows, 0.52 to 0.42 ms, pixel for pixel the same frame (`flatsbench 3 island`). Looser

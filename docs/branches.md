@@ -173,8 +173,16 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   under them stays as it was until they land. Still there: a few dark lines inside a block the frame it lands, and at
   a lava stream's impact in the sea a dozen thin columns show the sea behind over the front's line for a frame
   (`flats/lava-stream-look` WRONG, 234 px against 100). Before and after strips on the inspect page under bug 30.
+- Second batch from round 3 (2026-10-10, two agents, 6a3c4bf, 2efbe07, a9ad49a): a pour into a flat behind floods
+  the front less (37, partly): water falling back in the front's basin at about 1 m/s was left out of its level and
+  the crossing kept pumping into it; the front now peaks about 0.5 m up, was 0.7, and still ends some 8 cm over the
+  sea behind (21, 22). A block of water landing no longer shows lone glass lines down it (a vote over five columns);
+  a wide band can still draw as glass for the landing frame. The lava impact's columns were the measure, not the
+  look; `flats/lava-stream-look` passes.
 
 ### Try
+- Pour into the middle flat's left sea for three seconds (] once, drop tool) and watch the front's left basin:
+  it rises, sloshes and settles near the sea behind, not over its island.
 - Draw a block of water in the air over the front's left sea (fill, upper left) and watch it fall in depth view: a
   block in the air with the sky and the far sea under it, not a column to the seabed; the same with gravel, and a
   pour's first blob.
