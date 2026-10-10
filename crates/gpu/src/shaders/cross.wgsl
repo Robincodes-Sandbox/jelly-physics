@@ -88,6 +88,10 @@ const VFALL: f32 = 0.5;
 // Empty rows between a column's top liquid particle and its surface that make that particle a drop over the column
 // rather than the top of the water in it.
 const GAP: u32 = 4u;
+// Empty rows, in the occupancy of everything, under a grains' top that put it in the air rather than on a heap: a dry
+// heap's columns hold runs of GAP rows and more between their grains (bug 14: GAP raised gravel-on-1's excess from about
+// 0.09 to 0.14 m over four runs), so three times GAP, still well under the drop of a block placed in the air.
+const ALOFT: u32 = 3u * GAP;
 // Liquid falling faster than from rest through GAP of its flat's rows is a jet or a drop: no part of a column's height,
 // no donor. Own units, sqrt(2 g GAP s / scale): 1.1 m/s in front, 1.5 m/s a flat behind (bug 37: a slosh falls ~1).
 fn vfall(side: u32) -> f32 { return sqrt(2.0 * P.g * f32(GAP) * P.s / select(xp.sa, xp.sb, side == 1u)); }
@@ -241,20 +245,33 @@ fn xsurf(@builtin(global_invocation_id) id: vec3<u32>) {
         head = select(h, t, most < GAP);
     }
     atomicStore(&col[cell(side, x, 12u)], head);
-    // The bed: the ground, or the grains' top found as the surface is in the grains' own occupancy, scanning down from
-    // the top standing grain, so one grain resting over the heap or sinking through the water over it is not its height.
-    // In the occupancy of everything, every row under water passes, and a grain traded onto a deep sea read as the
-    // receiver's bed for the seconds it took to sink, stopping the trades behind it (bug 23).
+    // The bed: the ground, or the grains' top found as the surface is but in the grains' own occupancy, scanning down
+    // from the top standing grain, so one grain resting over the heap or sinking through the water over it is not its
+    // height (bug 23: in the occupancy of everything every row under water passes, and a grain traded onto a deep sea
+    // read as the receiver's bed while it sank). A top with ALOFT empty rows under it before the ground stands on nothing:
+    // a block placed in the air read as a bed with a face its own height and crossed before it landed (bug 14).
     let g = min(atomicLoad(&col[cell(side, x, 16u)]) >> 8u, top);
-    var bed = atomicLoad(&col[cell(side, x, 17u)]);
+    let ground = atomicLoad(&col[cell(side, x, 17u)]);
+    var bed = ground;
+    var cand = 0u;
+    var run = 0u;
     for (var k = 0u; k < OCC_ROWS; k++) {
-        if (k >= g || g - k <= bed + 3u) { break; }
+        if (k >= g || g - k <= ground) { break; }
         let r = g - 1u - k;
-        if (grained(side, x, r) == 1u && grained(side, x, r - 1u) + grained(side, x, r - 2u) + grained(side, x, r - 3u) >= 2u) {
-            bed = r + 1u;
-            break;
+        if (cand == 0u) {
+            if (r >= ground + 3u && grained(side, x, r) == 1u
+                && grained(side, x, r - 1u) + grained(side, x, r - 2u) + grained(side, x, r - 3u) >= 2u) {
+                cand = r + 1u;
+                run = 0u;
+            }
+        } else if (filled(side, x, r) == 1u) {
+            run = 0u;
+        } else {
+            run += 1u;
+            if (run >= ALOFT) { cand = 0u; }
         }
     }
+    if (cand != 0u) { bed = cand; }
     atomicStore(&col[cell(side, x, 18u)], bed);
 }
 

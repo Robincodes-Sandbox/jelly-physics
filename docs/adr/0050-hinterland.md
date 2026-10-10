@@ -458,6 +458,16 @@ The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`)
   896 front units onto flat 2 by 12 s before, 3520 by 3 s after, against 3480 for repose across dz. In
   `inspect h3-opposed` the steepest per-column step at 15 s goes 0.96 to 0.84 m; what is left over dz tan(phi) there
   is the per-column maximum against a unit's median over three, and the dead band.
+- **A bed stands on the ground** (2026-10-10, bug 14). A placed block is at rest in its first ticks, so its grains are
+  standing, and the scan down from the top grain took the block's top as the bed: a sand block placed 60 rows over the
+  front's bare floor put 200 front units, 5 percent of it, on flat 1 by 1.05 s, before it had landed. The scan now
+  goes on down to the ground in everything's occupancy, and a top with `ALOFT` empty rows under it is dropped and the
+  scan carries on under it: the block is no bed until it lands, and `flats/cross-block-air` holds none behind at any
+  sample. `ALOFT` is three times `GAP`, 12 rows, because a dry heap's columns hold runs of `GAP` empty rows: at `GAP`,
+  gravel-on-1's excess went from 0.08 to 0.10 over four runs at the committed shader to 0.09 to 0.17, and at 12 rows it
+  is 0.08 to 0.09 over three. Scanning up from the ground instead, until `GAP` rows fail, was tried first and starved
+  the trades: loose heaps stop such a scan low, `flats/cross-grain-sub` fell from 3520 to 376 and gravel-on-1's excess
+  rose to 0.34. Why a dry heap holds runs that long is not looked into; a heap with a run past 12 rows would read low.
 - **CPU backport.** As liquid's: column words and units over the CPU's flats when it has them; the law is three lines.
 
 ## Sleep on the GPU (stage B, as built 2026-10-09)

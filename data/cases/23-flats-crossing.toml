@@ -216,3 +216,43 @@ reduce = "last"
 range = [2600, 4000]
 kind = "law"
 basis = "bug 23: the block sheds to repose across dz, 3480 front units onto flat 2 where its columns keep their 1.2 m; the block's own flanks slump in its flat and need less, so at least three quarters of it. Before (the bed found in everything's occupancy, the water's rows included): 568 at 1 s, 896 at 12 s, the step 1.06 m against 0.68. After (in ground and standing grains only): 3480 at 1 s, 3520 from 3 s"
+
+[[case]]
+id = "flats/cross-block-air"
+category = "flats"
+title = "a sand block placed in the air over the front falls and lands without any of it changing flat"
+about = "Bug 14. Three flats, a bare dry floor; at 1 s a sand block 100 columns wide and 40 rows (0.6 m) high is placed 60 rows over the front's floor. Falling grains are in no bed, and once landed the block stands 0.6 m over the bare floor behind it, under dz tan(33 deg) = 0.77 m, so nothing crosses at any time. A placed block is at rest in its first tick, and the bed, found scanning down from the top standing grain, read it as a bed with a 40-row face."
+flats = 3
+setup = "floor"
+sea_px = 0
+seconds = 4
+sample_hz = 20
+[[case.do]]
+at = 1.0
+fill = "sand"
+flat = 0
+rect = [150, 60, 250, 100]
+[[case.series]]
+name = "sand"
+measure = "matter"
+material = "sand"
+[[case.series]]
+name = "behind"
+measure = "matter"
+material = "sand"
+flat = 1
+region = [0, 0, 400, 220]
+
+[[case.expect]]
+series = "sand"
+reduce = "span"
+from = 1.05
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats once the block is placed"
+[[case.expect]]
+series = "behind"
+reduce = "max"
+range = [0, 0]
+kind = "law"
+basis = "bug 14: no grain crosses from the air, and the landed block stands within repose across dz. Before (the bed scanned down from the top standing grain): 200 front units, 5 percent of the block, on flat 1 at 1.05 s, the first sample after it was placed. After (a top with ALOFT = 12 empty rows under it before the ground is in the air, and the scan goes on under it): none at any sample"
