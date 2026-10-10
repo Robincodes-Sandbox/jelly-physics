@@ -401,8 +401,20 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   flats 1 and 2 whose period is about 2.5 s and amplitude 12 cm after 10 s. Judged per basin and as a mean over 5 s,
   every joined pair ends level to a back pixel: after flat 1's sea is erased, flat 2's left sea over flat 1's
   -0.003 to -0.009 m, the right seas -0.004 to -0.006 m, over 15 to 20 s (`flats/cross-sink-mid`, which records it).
-  The front's left basin stays 18 cm over flat 1's there, perched: it faces flat 1's island shoulder, eta about
+  The front's left basin falls 18 cm less than flat 1's sea there, perched: it faces flat 1's island shoulder, eta about
   -0.55 m at flat 1's column 100. Flats cases take `erase` actions now, as the viewer's eraser.
+
+- **How fast a rise reaches the next flat** (2026-10-10, bug 21, not reproduced). Judged by the water each flat holds,
+  since 5 mm of rise is a sixth of a back pixel and a basin's level is a median of whole pixels: a pour into the front's
+  left sea at x 0.08 raises its level at 0.60 s; flat 1 trades first at 0.85 s and holds 5 mm of its left sea more by
+  1.05 s, flat 2 trades first at 1.25 s and holds 5 mm more by 1.6 s. A long wave over dz in 0.6 m of water takes
+  0.32 s; the crossing takes 1.4 to 1.7 times that a flat, and `flats/cross-rise-front` holds it to two. Round 2's 2.75 s
+  was the level over both of a flat's basins at whole back pixels. What does slow the share: the units over flat 1's
+  shoal, where h is the water over the higher bed (q 0.1 to 0.3 m^2/s against 1 to 1.4 over its deep sea), and the jet,
+  which blasts a cavity in the front's pool 24 columns wide to within 5 rows of the floor (particle dump at 1 s), so the
+  units facing it take water back from flat 1 at 0.3 to 0.5 m^2/s. The cavity is the matter step's, empty rather than
+  water falling past vfall: counting fast liquid in a column's height (tried, a second occupancy for it) changed
+  nothing, and was taken out.
 
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 

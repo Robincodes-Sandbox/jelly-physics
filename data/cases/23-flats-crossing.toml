@@ -124,3 +124,57 @@ from = 15.0
 range = [-0.03, 0.03]
 kind = "law"
 basis = "bug 22, the right seas, drained the same way and joined the same way: level to a back pixel"
+
+[[case]]
+id = "flats/cross-rise-front"
+category = "flats"
+title = "water poured into the front's left sea reaches the flats behind it within two long-wave crossings a flat"
+about = "Bug 21. Three flats, the island; 3 s of water into the front at x 0.08. The rise is judged by the water each flat holds, in front units, not by its level: a back pixel is 3 cm and a basin's level is a median of whole pixels, so 5 mm of rise shows only as mass. 5 mm over flat 1's left sea (148 columns of 3 cm) is 99 front units, over flat 2's (160) 107. The front's level first stands up at 0.60 s. A long wave over dz = 1.18 m in 0.6 m of water takes 0.32 s, so two crossings a flat put flat 1 at 1.24 s and flat 2 at 1.88 s."
+flats = 3
+setup = "island"
+seconds = 2
+sample_hz = 20
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.08
+for_s = 3.0
+[[case.series]]
+name = "front"
+measure = "level_m"
+flat = 0
+region = [0, 0, 110, 220]
+[[case.series]]
+name = "mid_water"
+measure = "matter"
+material = "water"
+flat = 1
+region = [0, 0, 400, 220]
+[[case.series]]
+name = "back_water"
+measure = "matter"
+material = "water"
+flat = 2
+region = [0, 0, 400, 220]
+
+[[case.expect]]
+series = "front"
+reduce = "max"
+to = 0.55
+range = [0.0, 0.6]
+kind = "law"
+basis = "the clock's start: the front's left basin stands at its rest level, 0.60 m, until 0.60 s, when the jet has fallen and landed"
+[[case.expect]]
+series = "mid_water"
+reduce = "first"
+from = 1.25
+range = [30019, 1e9]
+kind = "law"
+basis = "bug 21: flat 1 holds 5 mm of its left sea more, 99 front units over the 29920 it starts with, within two long-wave crossings of the front's rise. Round 2 read 2.75 s from a level over both of a flat's basins at whole back pixels. At 26fade2 not reproduced: first trade 0.85 s, 99 units over by 1.05 s (0.45 s after the front), 30236 at 1.25 s"
+[[case.expect]]
+series = "back_water"
+reduce = "first"
+from = 1.9
+range = [40251, 1e9]
+kind = "law"
+basis = "bug 21: flat 2 holds 5 mm of its left sea more, 107 front units over its 40144, within two long-wave crossings a flat. At 26fade2: first trade 1.25 s, 107 over by 1.6 s, 40400 at 1.9 s"
