@@ -177,9 +177,10 @@ pub(super) fn build(
     if flats {
         let steps = g.storage("relief steps", 16 * u64::from(field));
         let src = format!(
-            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\nconst BINS: u32 = {SPRAY_BINS}u;\n{}{}{}{}{}{}{}",
+            "{CTL}const STEPS: u32 = {RELIEF_STEPS}u;\nconst BINS: u32 = {SPRAY_BINS}u;\n{}{}{}{}{}{}{}{}",
             include_str!("../shaders/prov.wgsl"),
             include_str!("../shaders/surface.wgsl"),
+            include_str!("../shaders/landform.wgsl"),
             include_str!("../shaders/ground.wgsl"),
             include_str!("../shaders/relief.wgsl"),
             include_str!("../shaders/light.wgsl"),
