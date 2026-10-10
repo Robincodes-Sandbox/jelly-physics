@@ -83,3 +83,28 @@ reduce = "max"
 range = [0, 100]
 kind = "look"
 basis = "Not fixed, kept WRONG. The stopped columns' cone between the glass and the front flat faces the eye and is lit at about 0.13 of its colour (ambient times the hollow's occlusion floor, almost no key): a black bar beside the block. Max 585, 693, 738 and 603 px before, 513 to 909 over six runs after the box fix; 0 before the landing and 9 to 54 once it has settled, so 100 is a scene with no black face in it."
+[[case]]
+id = "flats/slope-film-look"
+category = "flats"
+title = "after a splash the waterline at the glass stays level, not up the island's slope"
+about = "Bug 32. The soil block of flats/block-landing-boxes-look, run to 4 s at 2 Hz. Its splash leaves water on the island's front slope up to the summit; the look takes each of those columns for a sea at the water's top and the meniscus at the glass runs up the slope. Open 2026-10-10, kept WRONG: the column dump at 3 s has the particles' top water (top_water 1) on every slope column from 18 to 174, 5 to 16 px of it over a soil bed with almost no grains between (a rule taking a liquid top over a grain every 4 rows for soaked soil changed the climb from 336 to 288 columns at 3 s), so this is water lying on the slope in the matter as much as in the look. Whether a film on a slope reads as wet soil or as water is Robin's call."
+flats = 3
+setup = "island"
+seconds = 4.0
+sample_hz = 2
+[[case.do]]
+fill = "soil"
+flat = 0
+at = 0.3
+rect = [30, 100, 90, 140]
+[[case.series]]
+name = "climb"
+measure = "look:meniscus climb/cols"
+[[case.expect]]
+series = "climb"
+reduce = "mean"
+from = 2.0
+to = 4.0
+range = [0, 30]
+kind = "look"
+basis = "Columns whose meniscus at the glass stands more than 4 look pixels over the line of the rest (look:meniscus climb). 0 at rest (0.5 s, before the block lands). With the splash's water on the slope: 348, 315, 273, 642 and 600 columns at 2 to 4 s of one run, mean 431 in a second, the line up to 102 rows over the sea's. 30 columns is a wave's crest at the glass."

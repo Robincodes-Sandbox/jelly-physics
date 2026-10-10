@@ -13,7 +13,7 @@ mod holes;
 mod water;
 
 pub use bars::{edges, streaks};
-pub use boxes::{dark_faces, opaque_water};
+pub use boxes::{dark_faces, meniscus_climb, opaque_water};
 pub use holes::{cracks, flicker, holes};
 pub use water::{crests, glass_lines, meniscus, slabs, under_water};
 
@@ -113,7 +113,7 @@ impl std::fmt::Display for Measure {
 /// Every one-frame measure.
 pub fn all(f: &Frame) -> Vec<Measure> {
     let (v, h) = streaks(f);
-    vec![v, h, edges(f), holes(f), under_water(f), meniscus(f), crests(f), slabs(f), cracks(f), glass_lines(f), opaque_water(f), dark_faces(f)]
+    vec![v, h, edges(f), holes(f), under_water(f), meniscus(f), crests(f), slabs(f), cracks(f), glass_lines(f), opaque_water(f), dark_faces(f), meniscus_climb(f)]
 }
 
 /// Each measure's overlay colour, by its name.
@@ -132,6 +132,7 @@ pub fn colour(name: &str) -> [u8; 3] {
         "glass lines" => [255, 255, 160],
         "opaque water" => [0, 160, 255],
         "dark faces" => [255, 60, 60],
+        "meniscus climb" => [255, 200, 0],
         _ => [128, 128, 128],
     }
 }

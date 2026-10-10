@@ -49,3 +49,33 @@ pub fn dark_faces(f: &Frame) -> Measure {
     let cols = (0..w).filter(|&x| (0..h).any(|y| mask[y * w + x])).count();
     Measure { name: "dark faces", values: vec![("px", px as f64), ("cols", cols as f64)], mask: Some(mask) }
 }
+
+/// The meniscus at the glass climbing over the sea: per column its top meniscus row against the sea's line, the 90th
+/// percentile row down of all of them (the lowest tenth may be troughs and a shore's foot), and the columns standing
+/// more than CLIMB rows over it. At rest the line is level to a pixel or two; water left on a slope after a splash
+/// took each of its columns for a sea at the water's top, and the line ran up the island to the summit (bug 32).
+/// Columns, the most rows over.
+pub fn meniscus_climb(f: &Frame) -> Measure {
+    const CLIMB: usize = 4 * LOOK_PX;
+    let (w, h) = (f.w, f.h);
+    let tops: Vec<(usize, usize)> = (0..w)
+        .filter(|&x| f.inside[x])
+        .filter_map(|x| (0..h).find(|&y| f.kind(x, y) == Kind::Meniscus).map(|y| (x, y)))
+        .collect();
+    let mut mask = vec![false; w * h];
+    if tops.is_empty() {
+        return Measure { name: "meniscus climb", values: vec![("cols", 0.0), ("max", 0.0)], mask: Some(mask) };
+    }
+    let mut ys: Vec<usize> = tops.iter().map(|t| t.1).collect();
+    ys.sort_unstable();
+    let line = ys[(ys.len() * 9 / 10).min(ys.len() - 1)];
+    let (mut cols, mut max) = (0usize, 0usize);
+    for &(x, y) in &tops {
+        if y + CLIMB < line {
+            cols += 1;
+            max = max.max(line - y);
+            (y..line).for_each(|r| mask[r * w + x] = true);
+        }
+    }
+    Measure { name: "meniscus climb", values: vec![("cols", cols as f64), ("max", max as f64)], mask: Some(mask) }
+}
