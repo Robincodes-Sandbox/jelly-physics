@@ -125,8 +125,37 @@ pub fn meniscus_teeth(f: &Frame) -> Measure {
     Measure { name: "meniscus teeth", values: vec![("steps", n as f64), ("max", max as f64)], mask: Some(mask) }
 }
 
+/// Spray over a sea: drops drawn within SEA_NEAR frame pixels of a sea, across or up and down. A back flat's sea at
+/// rest held its top rows over the level its surface was drawn at, at shores and where voids notch the top, and the
+/// cloud took them for drops in flight: light dots and glints scattered over the back seas with nothing moving (bug
+/// 34). At rest there is none. Pixels.
+pub fn sea_spray(f: &Frame) -> Measure {
+    const SEA_NEAR: usize = 2;
+    let (w, h) = (f.w, f.h);
+    let mut mask = vec![false; w * h];
+    for y in 0..h {
+        for x in (0..w).filter(|&x| f.inside[x] && f.kind(x, y) == Kind::Spray) {
+            let (x0, x1) = (x.saturating_sub(SEA_NEAR), (x + SEA_NEAR).min(w - 1));
+            let (y0, y1) = (y.saturating_sub(SEA_NEAR), (y + SEA_NEAR).min(h - 1));
+            mask[y * w + x] = (x0..=x1).any(|xx| f.kind(xx, y) == Kind::Sea) || (y0..=y1).any(|yy| f.kind(x, yy) == Kind::Sea);
+        }
+    }
+    let px = mask.iter().filter(|b| **b).count();
+    Measure { name: "sea spray", values: vec![("px", px as f64)], mask: Some(mask) }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn drops_by_a_sea_are_sea_spray_and_drops_in_the_sky_are_not() {
+        let f = synth(20, 20, |x, y| match (x, y) {
+            (5, 3) | (15, 15) => (Kind::Spray, 200.0, 1, 0, None),
+            (_, 0..=9) => (Kind::Sky, 50.0, 0, 0, None),
+            _ => (Kind::Sea, 60.0, 1, 0, None),
+        });
+        assert_eq!(sea_spray(&f).get("px"), Some(1.0));
+    }
+
     use super::super::synth;
     use super::*;
 

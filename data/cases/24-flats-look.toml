@@ -130,6 +130,27 @@ kind = "look"
 basis = "Steps of a look pixel or more between neighbouring columns' meniscus rows (look:meniscus teeth). Before the fix the teeth grow as the sea's top roughens: max 33 and 31 over two runs, 15 to 30 a frame after 2.4 s, each a flat pixel (3 rows). After, within a pixel of the flat of the level the line takes the highest level 3 columns either side, the picture's water over it left to the march and a dip under it filled: max 8 and 10, what is left where the sea's mean top itself steps by a pixel. 14 is 1.4 times the worst after; the GPU path differs run to run past 0.5 s."
 
 [[case]]
+id = "flats/rest-spray-look"
+category = "flats"
+title = "at rest no spray hangs over the back seas"
+about = "Bug 34, the spray part. The island at rest, nothing done, filmed at 10 Hz to 3 s. Light dots and glints stood over the back flats' seas with nothing moving: a back sea's top particles, jostling a few pixels over the body its picture draws, at its shores and where voids notch it, are drawn as drops, and the cloud took them for drops in flight and scattered them through the depth. The light streaks over the back seas, the bug's third part, are not measured here."
+flats = 3
+setup = "island"
+seconds = 3.0
+sample_hz = 10
+[[case.series]]
+name = "spray"
+measure = "look:sea spray/px"
+[[case.expect]]
+series = "spray"
+reduce = "max"
+from = 0.5
+to = 3.0
+range = [0, 150]
+kind = "look"
+basis = "Drops drawn within 2 px of a sea (look:sea spray). Before, every frame: 281 to 823 px, rising through the run, max 823 (607 in rest-teeth-look's last frame); a pour on the back flat's summit shows 18054 px of drops on flat 2 at 1.5 s. After, the cloud leaves out a drop or liquid pixel slower than 0.5 m/s within 12 rows over its column's surface row: max 66, 75 and 66 over three runs, most frames under 40, from drops at a shore over 12 rows up; the back pour keeps 18027. The max is one frame of a chaotic run, so the band is twice the worst after, under half the least frame before (309 at 0.5 s)."
+
+[[case]]
 id = "flats/jet-width-look"
 category = "flats"
 title = "a pour's jet is drawn as wide as its particles"

@@ -265,6 +265,13 @@ far above the level to the cloud, is the next step.
   (at the island's toe after a pour, under a landing block's cone), was never reached and drew as a dark slot. It now
   starts from the lowest row the cut face sees through, so those rows take the nearest bed's colour through the water.
   look:slots (`flatlook/boxes.rs`) 171 px to 0 at the toe (`flats/toe-slot-look`), 7515 to 0 under the landing block.
+- **A back sea's jostling top is the sea, not spray** (2026-10-10, bug 34's spray). A sea's top particles at rest stand
+  a few pixels over the body the picture draws, with voids between, and the picture draws them as drops; the cloud
+  scattered them through the depth with glints, light dots over the back seas with nothing moving. `view.wgsl` now
+  flags a drop or liquid pixel whose particle moves faster than 0.5 m/s (`FLYING`), and the cloud leaves out a slow
+  one within 12 rows over its column's surface row (`spray.wgsl` `on_top`); the cards leave it out as before, so the
+  march's sea is what shows. A splash's drops move fast and stay in the cloud (18054 px of drops at a back pour,
+  18027 after). look:sea spray (`flatlook/boxes.rs`) max 823 to 66 to 75 at rest (`flats/rest-spray-look`).
 - **The meniscus at the glass sits at the level, not at each column's top** (2026-10-10, bug 34). At rest the front
   sea's top is rough by a flat pixel where its particles jostle and notched where voids reach it, and the line at the
   glass followed each column's own top: teeth of a pixel that moved every frame. The column's level (word 2) is no

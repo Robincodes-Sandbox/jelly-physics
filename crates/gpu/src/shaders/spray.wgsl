@@ -46,6 +46,25 @@ fn aloft(c: u32) -> bool {
     return (fl & SPRAY) != 0u || ((fl & LIQUID) != 0u && stands(c) == 0.0);
 }
 
+// `view.wgsl`'s flag on a drop or liquid pixel whose particle moves faster than its FLY_M_S.
+const FLYING: u32 = 0x100000u;
+// Picture rows over a surface row that may be its loose top.
+const TOUCH: u32 = 12u;
+
+// Whether picture pixel c of flat j lies on the surface's loose top: within TOUCH rows over its column's surface row,
+// its particle slow. At rest a sea's and a wet shore's top particles jostle up to a few pixels over the body the
+// picture draws, with voids between, and are drawn as drops; scattered through the depth by the cloud they hung as
+// light dots over the back seas with nothing moving (bug 34, look:sea spray). They are the surface, which the march
+// draws: the cloud leaves them out, as the cards, which leave drops to the cloud, do. A splash's drops move fast.
+fn on_top(j: u32, c: u32) -> bool {
+    let base = u32(f32(j) * ctl.fstride);
+    let py = c / ctl.vw;
+    if (py < base || (flags[c] & FLYING) != 0u) { return false; }
+    let ly = py - base;
+    let h = surf[WORDS * (j * ctl.vw + c % ctl.vw)];
+    return h != 0u && ly >= h && ly < h + TOUCH;
+}
+
 // Whether flat f's picture at frame point p, placed as the cards place it, is in flight: `relief` leaves it to this.
 fn drifting(f: u32, p: vec2<f32>) -> bool {
     let q = ctl.fl[f];
@@ -87,7 +106,7 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     let ly = f32(py) - f32(j) * ctl.fstride;
     if (j == 0u || ly >= ctl.fh) { return; }
     let col = img[c];
-    if (!shown(col) || !aloft(c)) { return; }
+    if (!shown(col) || !aloft(c) || on_top(j, c)) { return; }
     // Where the cards draw it, before the drift; only what stands over the flat's surface there is in flight.
     let q = ctl.fl[j];
     let cx = 0.5 * f32(ctl.vw);

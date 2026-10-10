@@ -36,6 +36,11 @@ const LMAT_AT: u32 = 14u;
 // more and gathers speed; grains sliding down a heap's face move a few tenths of that, mostly across.
 const FALLING: u32 = 0x80000u;
 const FALL_M_S: f32 = 0.5;
+// Set on a pixel whose drawn drop (`drops`) or last liquid particle to splat (`column`) moves faster than FLY_M_S, any
+// way: in flight, to the 3D look's spray. A sea's top particles jostle slower at rest (bug 34, look:sea spray).
+const FLYING: u32 = 0x100000u;
+const FLY_M_S: f32 = 0.5;
+fn flying(v: vec2<f32>) -> u32 { return select(0u, FLYING, dot(v, v) > FLY_M_S * FLY_M_S); }
 
 // A particle's material and colour seed (taken.rs `word`).
 fn mat(p: Part) -> u32 { return p.m & 0xffffu; }
@@ -177,7 +182,11 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         } else {
             let k = atomicLoad(&tag[c]);
             if (k != 0u) { mat = k & 31u; }
-            let fall = select(0u, FALLING, k != 0u && parts[min((k >> 5u) - 1u, P.np - 1u)].v.y < -FALL_M_S);
+            var fall = 0u;
+            if (k != 0u) {
+                let v = parts[min((k >> 5u) - 1u, P.np - 1u)].v;
+                fall = select(0u, FALLING, v.y < -FALL_M_S) | flying(v);
+            }
             if (mat != 0u) {
                 col = look[1u + ctl.nmat + slot(mat) * ctl.nramp + min(depth, ctl.nramp - 1u)];
                 depth += 1u;
@@ -216,7 +225,7 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     let t = atomicLoad(&tag[npix() + c]);
     if (t != 0u) {
         img[c] = look[1u + slot(t & 31u)];
-        atomicOr(&flags[c], SPRAY);
+        atomicOr(&flags[c], SPRAY | flying(parts[min((t >> 5u) - 1u, P.np - 1u)].v));
     }
     // Grains after drops, as the CPU draws them.
     let g = atomicLoad(&tag[2u * npix() + c]);
