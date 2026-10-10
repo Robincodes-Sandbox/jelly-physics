@@ -26,6 +26,17 @@
     floor) waits on Robin's call. Rerun one scenario:
     `cargo run --release -p jp-harness --features gpu --example inspect x-hose-down`, then
     `python3 tools/inspect-depth.py x-hose-down`.
+  - Round 3 (2026-10-10, 597c426): the look at 100 ms through pours, dropped blocks, lava and the hose; bugs 30 to 38
+    in `bugs.json`, the tmp cases in `docs/inspect/r3-cases.toml` (copy into `data/cases/`, `jp cases tmp/r3 --gpu`,
+    take out again; `/tmp/r3tools` held the strip scripts and is gone after a restart). Fixed: 30 (c02668b, a58bd0f),
+    matter in the air drawn as a tower: `surface.wgsl` looks under a liquid run with 4 rows of air beneath it (ADR
+    0050), `flats/block-in-air-look` (new measure `look_air_px`). `jp cases flats/` after: lava-mound, gravel-summit,
+    gravel-on-dry-soil, island-sleeps as before, plus `lava-stream-look` WRONG at its impact frame (234 px under water
+    against 100, 0 at HEAD where the splash was a slab; 12 columns between the splash and the front sea show flat 0's
+    surface over the cut face's line). Also left: a few dark lines inside a block the frame it lands.
+    Next: 37 (a pour into a flat behind floods the front: tmp/r3-mass-pour-mid, front water 6660 to 14832 front px
+    and level 40 to 82 in 4 s, the crossing over-filling it), then 31, 32, 33, 36, 38 by severity. `jp budget` still
+    waits on a quiet GPU (96 % on 2026-10-10); the surface pass now has a per-column search under a gap.
   - Robin's look at it.
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
     what the screen never shows, 0.52 to 0.42 ms, pixel for pixel the same frame (`flatsbench 3 island`). Looser
