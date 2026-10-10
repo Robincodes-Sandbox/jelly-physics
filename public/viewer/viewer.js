@@ -14,14 +14,14 @@ import { Replay } from './record.js';
 import * as prefs from './prefs.js';
 import * as hose from './hose.js';
 import * as cursor from './cursor.js';
+import * as film from './frames.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
 const brushPx = () => Number($('brush').value) * DENSITY;
 const WHEEL_STEP_PX = 60;
 let wheel = 0;
-const TICK_S = 1 / 60;
-const BUDGET_MS = 12;
+const TICK_S = 1 / 60, BUDGET_MS = 12;
 // A held pointer pours one row a tick: at 60 rows/s and 1.5 cm the stream leaves at 0.9 m/s, a tap running.
 const ROWS_PER_S = 60;
 const FAMILY = ['solid', 'liquid', 'granular'];
@@ -478,7 +478,7 @@ function gpuFrame(real, gap) {
     owed -= ticks * TICK_S;
     if (owed > TICK_S) owed = 0;
     ticked += ticks;
-  }
+  } else if (film.step()) ticks = 1;
   let why = null;
   const r = brushPx();
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
@@ -491,7 +491,7 @@ function gpuFrame(real, gap) {
     } else {
       p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material, hose.aimRad(), hose.pressure(p.view, r));
     }
-    session.after(p.view, fps);
+    session.after(p.view, fps); film.keep(p.canvas, ticks, p.view.ticks(), p.view.seconds());
     why = p.view.failed() ?? null;
   } catch (e) {
     why = e?.message ?? String(e);

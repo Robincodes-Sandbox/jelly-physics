@@ -122,8 +122,8 @@ export function download(blob, name) {
 
 // Each mode's hint on each path.
 export const HINT = {
-  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: hose. A, D or left, right: aim. W, S or up, down: pressure 1 to max. shift-drag: erase. right-click: mode and material. alt-drag: push' },
-  erase: { cpu: 'drag: erase. right-click: mode and material', gpu: 'drag: erase. right-click: mode and material. alt-drag: push' },
-  heat: { cpu: 'heat runs on the webgpu path only', gpu: 'drag: warm or cool, between -50 C and 1200 C, stronger the longer it is held (full after 4 s). T: temperature view. right-click: mode. alt-drag: push' },
-  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. shift-drag: erase. right-click: mode and material', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. shift-drag: erase. right-click: mode and material. alt-drag: push' },
+  drop: { cpu: 'drag: pour; a solid: draw a body. drag a body: carry or throw it. shift-drag: erase. right-click: mode and material', gpu: 'drag: hose. A, D or left, right: aim. W, S or up, down: pressure 1 to max. shift-drag: erase. right-click: mode and material. alt-drag: push. space: pause. paused, . and , step a tick on and back. F: the last ten frames in a row' },
+  erase: { cpu: 'drag: erase. right-click: mode and material', gpu: 'drag: erase. right-click: mode and material. alt-drag: push. space: pause. paused, . and , step a tick on and back. F: the last ten frames in a row' },
+  heat: { cpu: 'heat runs on the webgpu path only', gpu: 'drag: warm or cool, between -50 C and 1200 C, stronger the longer it is held (full after 4 s). T: temperature view. right-click: mode. alt-drag: push. space: pause. paused, . and , step a tick on and back. F: the last ten frames in a row' },
+  draw: { cpu: 'drag: draw; on release it acts as its material, solids as ground for now. shift-drag: erase. right-click: mode and material', gpu: 'drag: draw; on release it acts as its material, a solid falls as one object, or stays as ground in place. shift-drag: erase. right-click: mode and material. alt-drag: push. space: pause. paused, . and , step a tick on and back. F: the last ten frames in a row' },
 };
