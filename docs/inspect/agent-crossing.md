@@ -1,10 +1,10 @@
 # Crossing agent, round 3 (2026-10-10)
 
-Bugs in order: 37, 22, 21, 23, 14, 19, 20, 16, 29. Stopped at the weekly usage cap after 37.
+Bugs in order: 37, 22, 21, 23, 14, 19, 20, 16, 29. Stopped after 37 at 33 % weekly: one bug cost about 1 %, so a second would have crossed the 35 % cap.
 
 ## 37, depth flood: partly fixed
 
-- Commit: see `git log` on this branch, "Crossing: the jet threshold per flat, a free fall through GAP rows (bug 37)".
+- Commit: 6a3c4bf. Regression: `jp cases flats/ --gpu` WRONG only on the five known (lava-mound, gravel-summit, gravel-on-dry-soil, island-sleeps, lava-stream-look; the last reads under_water 234 against 18 in its previous history row, the GPU shared with the look agent). `bounded_loops` green.
 - Cause, from data (`inspect water-sea-mid`, added to the plan; units.csv and the particle dumps): the front's left
   basin fills from flat 1's left sea, then its water falls back from the swing at about 1 m/s (top 20 to 40 rows of
   front columns 30 to 70 all past 0.5 m/s, q10 to q90 -1.1 to -0.8 m/s). Liquid falling past 0.5 m/s in its own units
@@ -30,7 +30,7 @@ Bugs in order: 37, 22, 21, 23, 14, 19, 20, 16, 29. Stopped at the weekly usage c
 bugs.json entry:
 
 ```json
-"fixed": {"commit": "<this branch's bug 37 commit>", "date": "2026-10-10", "how": "Liquid is left out of a column's head and of the donors only past a free fall from rest through GAP of its own flat's rows, sqrt(2 g GAP s / scale): 1.1 m/s in front, 1.5 m/s behind, was 0.5 m/s in each flat's own units. The front's water falling back from its swing at about 1 m/s was read 10 to 30 px low and the crossing pumped into it. Partly: the front's basin still ends about 8 cm over the sea behind it (bugs 21, 22).", "check": "flats/cross-pour-mid: front's left basin over flat 1's left sea, max after 2.5 s, -0.255 m before, -0.465 after, judged under -0.30 (rest -0.78)"}
+"fixed": {"commit": "6a3c4bf", "date": "2026-10-10", "how": "Liquid is left out of a column's head and of the donors only past a free fall from rest through GAP of its own flat's rows, sqrt(2 g GAP s / scale): 1.1 m/s in front, 1.5 m/s behind, was 0.5 m/s in each flat's own units. The front's water falling back from its swing at about 1 m/s was read 10 to 30 px low and the crossing pumped into it. Partly: the front's basin still ends about 8 cm over the sea behind it (bugs 21, 22).", "check": "flats/cross-pour-mid: front's left basin over flat 1's left sea, max after 2.5 s, -0.255 m before, -0.465 after, judged under -0.30 (rest -0.78)"}
 ```
 
 ## 22, 21, 23, 14, 19, 20, 16, 29: not started
