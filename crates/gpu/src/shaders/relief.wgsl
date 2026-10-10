@@ -45,6 +45,10 @@ const SEE: u32 = 0xfe000000u;
 const CRACK: f32 = 0.6;
 // Liquid rows under the front's surface drawn as they are, the line of its surface.
 const MENISCUS: u32 = 2u;
+// A pocket of the front's liquid under the water's level, at least this many pixels of the flat deep, is water seen
+// through, not a pore; the frame rows it may span at most.
+const POCKET: f32 = 4.0;
+const POCKET_ROWS: u32 = 64u;
 // A surface colour's grain material plus one (`surface.wgsl` GRAIN_TOP).
 const GRAINS_AT: u32 = 25u;
 // Words a field step keeps.
@@ -372,6 +376,37 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             let at = select(r * w + x, fill, fill != NO_GAP);
             let kind = select(select(select(P_CRACK, P_THROUGH, d == water), front_kind(at), d == c || fill != NO_GAP), P_NONE, d == 0u);
             note(r * w + x, kind, -FORE, 0u, select(x, (i0 / WORDS) % w, d == water));
+        }
+    }
+    // The front's liquid straight under its water seen through is seen through too, down to the first matter, and so is
+    // its liquid under its level over its own bed, and a pocket of it under the level at least POCKET deep: under the
+    // ground at the glass it was drawn as it is, and where a heap's cone beside it spread over the water's columns, as
+    // under a block landing, that was a box of the picture's water at the bed, under the block and in the water it
+    // trapped (bug 33). Pores in the bed stay as drawn. Top down.
+    let hb = q0.z + q0.x * f32(surf[i0 + 3u]);
+    let deep_px = u32(min(ceil(POCKET * q0.x), f32(POCKET_ROWS)));
+    var through = false;
+    for (var k = 0u; k < MAX_ROWS; k++) {
+        if (k >= fh) { break; }
+        let r = fh - 1u - k;
+        let i = r * w + x;
+        let c = deep[i];
+        if (c == water) { through = true; continue; }
+        let y = f32(r) + 0.5;
+        let wet = c == img[i] && shown(c) && (flags[i] & LIQUID) != 0u;
+        var sea = wet && y < hi && wet0 && y > hb;
+        if (wet && !sea && y < hi && r >= deep_px) {
+            sea = true;
+            for (var j = 1u; j < POCKET_ROWS; j++) {
+                if (j > deep_px) { break; }
+                let b = (r - j) * w + x;
+                sea = sea && deep[b] == img[b] && shown(img[b]) && (flags[b] & LIQUID) != 0u;
+            }
+        }
+        through = wet && (through || sea);
+        if (through) {
+            deep[i] = water;
+            if (pv) { note(i, P_THROUGH, -FORE, 0u, (i0 / WORDS) % w); }
         }
     }
     var t0 = -FORE;

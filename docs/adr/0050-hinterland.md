@@ -244,6 +244,15 @@ the horizon stores inside relief within its noise; parity with the full draw 0 p
 not spray: a tall crest is part of the heightfield, and `ground.wgsl`'s `side` extrudes it through the depth as a
 fin (its fade, WAVE, is per unit of height). Bounding a crest's extent in depth by its width, or handing what stands
 far above the level to the cloud, is the next step.
+- **The front's water is seen through wherever it is sea** (2026-10-10, bug 33). The cut face sees the front's liquid
+  through between the ground at the glass and the water's level. As a block lands, its stopped columns are a tall heap
+  whose cone at the glass spreads over the columns where it still falls, so the ground at the glass there stands over
+  the water, and the water under it, under the block and trapped by it was drawn as the picture's light blue: a box at
+  the bed. `relief` now walks each column down after the cut face and sees through the front's liquid straight under
+  water seen through, under the column's level over its own bed, and in a pocket under the level at least POCKET (4)
+  flat pixels deep; pores and the water among a heap's grains stay as drawn (`flats/block-landing-boxes-look`). The
+  cone's face between the glass and the front flat, turned to the eye in the hollow, still lights at about 0.13 of its
+  colour: the black bar beside the block, kept WRONG in the same case.
 
 ## The landscape between the flats (Robin, 2026-10-09, as built)
 
