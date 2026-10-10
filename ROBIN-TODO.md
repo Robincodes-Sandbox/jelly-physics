@@ -93,3 +93,9 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
 18. **Hinterland: the island's terraces.** (bug 35) The island is laid in 5 px steps (`crates/harness/src/flats.rs:29`)
     gentler than soil's repose, so they never slump, and the look draws them faithfully as hard terraces through the
     water. Smoothing the generated island is a setup change that moves every island case's bands once. Do it?
+19. **Hinterland: where does spray over a box's top go?** (bug 19) A hose's spray that leaves a flat over the top of
+    its box, into the air between flats, is deleted (`flats/cross-hose-wall` WRONG: 1759 to 2365 units lost after the
+    hose stops). A rock lid between the flats stops the loss but seals the boxes, and the big hose then packs the front
+    full at 52 to 55 m/s with substeps at the cap: a machine-freeze risk, so it was not kept. Options: spray over the
+    top falls back into the flat it left; the hose stops pouring into a box that is full; or the loss stays as spray
+    lost to the air. Which?

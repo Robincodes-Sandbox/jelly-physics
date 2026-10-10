@@ -179,8 +179,18 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   sea behind (21, 22). A block of water landing no longer shows lone glass lines down it (a vote over five columns);
   a wide band can still draw as glass for the landing frame. The lava impact's columns were the measure, not the
   look; `flats/lava-stream-look` passes.
+- Third batch from round 3 (2026-10-10, two agents, merged at 84c2a68 and after). Crossing: soil shed into a flat
+  behind under water now slumps as far as its repose (23); a block of gravel in the air no longer crosses before it
+  lands (14); a hose behind the front pours the same metres of water as in front, half the speed it had (20, and its
+  impact spikes with it, 29); a hose against a wall delivers 86k of 92k units, was 23k (19, partly: spray over a box's
+  top is still lost, your call). Uneven levels (22) and slow depth (21) did not reproduce per basin. Look: jets no
+  longer slab (17, confirmed); the light-blue boxes as a block lands mostly gone, the cone's face beside it still near
+  black (33); the meniscus at rest about a third as toothy (34). The waterline climbing a wet slope (32, 31) and the
+  island's terraces (35) wait on your call (ROBIN-TODO 17, 18, 19).
 
 ### Try
+- `]` once and hose against the middle flat's left wall: the jet should look like the front's, not twice as fast;
+  then drop a gravel block in the air over the sea in front and watch nothing cross until it lands.
 - Pour into the middle flat's left sea for three seconds (] once, drop tool) and watch the front's left basin:
   it rises, sloshes and settles near the sea behind, not over its island.
 - Draw a block of water in the air over the front's left sea (fill, upper left) and watch it fall in depth view: a

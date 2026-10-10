@@ -43,9 +43,17 @@
     `jp cases flats/ --gpu` merged: WRONG only lava-mound, gravel-summit, gravel-on-dry-soil, island-sleeps (flips:
     asleep_water 0.16), gravel-on-1 and -2 at the 0.1 edge. `look/` lava-air, lava-water, fire-pool, fire-spread
     WRONG on the GPU since before (the look agent checked at 717befa). `surface.wgsl` 433 lines, over the soft limit.
-    Next, crossing: 22 (heads in own px), 21 (the dead band), 23, 14, 19, 20, 16, 29. Look: 17 (needs a stream-width
-    measure to confirm), 33, 31, 32, 34, 35, 18; 36 is the pour's own picture. Then 38 and the front physics bugs.
-    `jp budget` still waits on a quiet GPU; the surface pass now votes over five columns.
+    Third batch (2026-10-10, merged after c4b32ae; reports under "Batch 2" in the two agent files): crossing fixed 23
+    (c568fb8), 14 (f2cf9a9), 20 (dcd8170, and 29 with it), 19 partly (5bd08f2; `cross-hose-wall` WRONG on purpose:
+    spray over a box's top is lost, ROBIN-TODO 19); 22 and 21 not reproduced per basin (2c32e15, 725ed80); 16
+    reproduced, not fixed (front water 6660 to 6528 in 10 s with crossing on; momentum inside the dead band). Look
+    fixed 17 (confirmed, fbf1e8a), 33 partly (003e28e), 34 partly (35d2370); 32 measured, WRONG on purpose
+    (`slope-film-look`), with 31 and 35 waiting on Robin (ROBIN-TODO 17, 18); 18 triaged (the toe slot is the look's).
+    Shaders split: `landform.wgsl`, `cross_film.wgsl`, `cross_grains.wgsl`; relief.wgsl 516 lines. `jp cases flats/`
+    merged: the known WRONGs plus the three on purpose (cross-hose-wall, block-landing-boxes-look dark faces,
+    slope-film-look). One flatscross run in ten with the bug 14 shader read 4 particles of volume change, not seen in
+    15 more. Next: 16 (log drive and depth per unit, damp flow inside the dead band), 33's dark cone face, 18's toe
+    slot, 38, then the front physics bugs. `jp budget` waits on a quiet GPU and on ROBIN-TODO 16.
   - Robin's look at it.
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
     what the screen never shows, 0.52 to 0.42 ms, pixel for pixel the same frame (`flatsbench 3 island`). Looser

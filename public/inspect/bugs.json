@@ -1313,7 +1313,13 @@
       0
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "f2cf9a9",
+    "date": "2026-10-10",
+    "how": "A grain bed must stand on the ground: the scan down from the top standing grain passes over a top with ALOFT (3 GAP, 12) empty rows under it. A block placed in the air, at rest in its first ticks, no longer reads its underside as a bed and trades before it lands.",
+    "check": "flats/cross-block-air: sand crossing from a block placed in the air on flat 0, 200 front units on flat 1 at 1.05 s before, 0 at every sample after"
+   }
   },
   {
    "id": "soil-towers",
@@ -1586,7 +1592,13 @@
       }
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "5bd08f2",
+    "date": "2026-10-10",
+    "how": "Partly. The hose placed its rows a tick of travel (32 px at full pressure) behind the nozzle, so at a wall behind it they started outside the box and most were removed in the tick; the stream now starts as far out along the aim as that walk back needs to be open. Spray over the box's top into the air between flats is still lost: a rock lid stopped it but sealed the boxes, and a full box under the 64 px hose then ran at 55 m/s and 8 substeps, so it was not kept.",
+    "check": "flats/cross-hose-wall: a full-pressure hose fired sideways from the left wall, gain over 2 s 23.5k front units of 92160 offered before, 86k after (PASS); after it stops 1150 lost before, 1760 to 1930 after (WRONG, kept)"
+   }
   },
   {
    "id": "back-hose-unscaled",
@@ -1655,7 +1667,13 @@
       }
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "dcd8170",
+    "date": "2026-10-10",
+    "how": "The hose took its width and speed in the grid's pixels, so behind the front, where a pixel is twice the metres and each particle four front units, it ran twice as fast through a nozzle twice as wide. The pour now finds the flat's world scale from the row gravity changes at and divides both by it. The tap behind the front is unchanged.",
+    "check": "flats/cross-hose-back: the front's hose on flat 2, delivery over 0.35 s 55360 front units before, 16128 after (the front's 46080 a second), exit speed 28.81 grid m/s before, 14.41 after (28.8 in metres)"
+   }
   },
   {
    "id": "depth-wave-slow",
@@ -1757,7 +1775,13 @@
       }
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "725ed80",
+    "date": "2026-10-10",
+    "how": "Not reproduced by mass. A pour's rise reaches flat 1 in 0.45 s and flat 2 in 0.55 s more, 1.4 to 1.7 long-wave crossings a flat. Round 2's 2.75 s was a level over both basins at whole back pixels, where 5 mm is a sixth of a pixel. Slower shares stay over flat 1's shoal and facing the jet's cavity in the front pool.",
+    "check": "flats/cross-rise-front: flat 1's water at least 30019 (5 mm over 29920) at 1.25 s, 30236 measured; flat 2's at least 40251 (over 40144) at 1.9 s, 40400 measured"
+   }
   },
   {
    "id": "levels-stay-uneven",
@@ -1849,7 +1873,13 @@
       }
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "2c32e15",
+    "date": "2026-10-10",
+    "how": "Not reproduced. Judged per basin and as a mean over 5 s, every pair of seas joined across dz ends level to a back pixel. Round 2's 5 to 15 cm was a surface mean over both of a flat's basins, read once in a 2.5 s slosh between flats 1 and 2. Flats cases take erase actions now.",
+    "check": "flats/cross-sink-mid: after flat 1's sea is erased, flat 2's left sea over flat 1's -0.003 to -0.009 m, the right seas -0.004 to -0.006 m over 15 to 20 s, judged within 3 cm"
+   }
   },
   {
    "id": "depth-cliffs",
@@ -1911,7 +1941,13 @@
       }
      ]
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "c568fb8",
+    "date": "2026-10-10",
+    "how": "The crossing found a column's grain bed in the occupancy of everything, so under water the first standing grain was the bed. Soil traded onto a deep sea read as the receiver's bed while it sank, a metre over the real one, and trades stopped. Each column now keeps a second occupancy, ground and standing grains only, and the bed is found in it.",
+    "check": "flats/cross-grain-sub: soil shed onto flat 2 from a 1.2 m block under water, 568 front units at 1 s and 896 at 12 s before, 3480 at 1 s and 3520 from 3 s after, judged 2600 to 4000 at the end; mass exact"
+   }
   },
   {
    "id": "sea-sinks-at-rest",
@@ -2485,7 +2521,13 @@
    "where": "the first 0.4 s of a full-pressure jet on a back flat, where it meets the island",
    "suspect": "unknown. Candidates: the jet front reaching the island in the same tick as the substep count was sized for the free jet (the vmax readback is a tick late); the crossing bringing the impact into the front at depth. TRACE=40 on the inspect example and SOLVER=1 on the case are the tools.",
    "test": "flats/hose-side-back with a vmax band from 0 s: fastest at most 1.5 times the jet (43 m/s) in 40 runs of 1 s.",
-   "evidence": []
+   "evidence": [],
+   "fixed": {
+    "commit": "dcd8170",
+    "date": "2026-10-10",
+    "how": "Gone with bug 20: the back jet ran at 28.8 m/s in the grid, twice its speed in the world. At 14.4 its first impact on the island peaks at 18.9 to 20.6 in 40 runs, at most 1.43 times the jet.",
+    "check": "flats/cross-hose-back: vmax over the run under 21.6 grid m/s (1.5 times the jet), 46.4 before; 40 runs of the back hose for 1 s at 60 Hz, 18.9 to 20.6, where round 3 had 54 to 109 one run in eight (35905c6)"
+   }
   },
   {
    "id": "airborne-towers",
