@@ -2505,8 +2505,39 @@
      "kind": "img",
      "src": "r3/splash-tents.png",
      "caption": "dump-gravel-front 0.9 to 1.8 s: splash jets as cones"
+    },
+    {
+     "kind": "img",
+     "src": "r3/ba-water-block.png",
+     "caption": "after the fix, dump-water-front: HEAD's look, the fix's look, the cards"
+    },
+    {
+     "kind": "img",
+     "src": "r3/ba-pour.png",
+     "caption": "after the fix, water-sea-front: HEAD, the fix, the cards"
+    },
+    {
+     "kind": "img",
+     "src": "r3/ba-gravel.png",
+     "caption": "after the fix, dump-gravel-front: splash jets as drops, not tents"
+    },
+    {
+     "kind": "img",
+     "src": "r3/ba-summit.png",
+     "caption": "after the fix, water-summit-front"
+    },
+    {
+     "kind": "img",
+     "src": "r3/ba-rest.png",
+     "caption": "after the fix, the island at rest: unchanged"
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "c02668b",
+    "date": "2026-10-10",
+    "how": "surface.wgsl: a liquid run with 4 rows of air under it before the ground (open in its column and a neighbour's; drops and liquid slivers count) is in the air, and the column's surface is searched for under the gap. Matter that stands in flight was already out of the run.",
+    "check": "flats/block-in-air-look: the look over the falling block's columns 0 rows over the sea (64 to 127 over, 60 of 60 columns, before). Left: the landing frame shows a few dark lines inside the block; flats/lava-stream-look WRONG at its impact frame, 234 px under water against 100."
+   }
   },
   {
    "id": "depth-prisms",

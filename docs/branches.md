@@ -168,8 +168,16 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   flat behind floods the front over its island, 42 px against 16 behind (37). Also: features on one flat extruded
   straight back in depth (31), the waterline climbing wet slopes (32), black and blue boxes in impacts (33), a hollow
   pour stream (36), water trapped inside lava (38).
+- First fix from round 3 (2026-10-10, c02668b): matter in the air is drawn as itself (30). A block let go over the sea,
+  a pour's first blob and a splash's jets no longer stand on the bed as towers and tents through the depth; the sea
+  under them stays as it was until they land. Still there: a few dark lines inside a block the frame it lands, and at
+  a lava stream's impact in the sea a dozen thin columns show the sea behind over the front's line for a frame
+  (`flats/lava-stream-look` WRONG, 234 px against 100). Before and after strips on the inspect page under bug 30.
 
 ### Try
+- Draw a block of water in the air over the front's left sea (fill, upper left) and watch it fall in depth view: a
+  block in the air with the sky and the far sea under it, not a column to the seabed; the same with gravel, and a
+  pour's first blob.
 - Hose (water, full pressure) straight down beside the left wall of the front for a few seconds, then into the sea
   at the back: no jet racing down the wall face, no sudden lurch of the whole sea, no "paused: runaway".
 - Hose aimed sideways under the left sea for a few seconds, then let go: the sea is pushed and rises, no dense block
