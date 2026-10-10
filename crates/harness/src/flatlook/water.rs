@@ -93,6 +93,35 @@ pub fn under_water(f: &Frame) -> Measure {
     Measure { name: "under water", values, mask: Some(mask) }
 }
 
+/// A line of glass down the front's liquid as drawn: in a row, a run of the front's water seen through (through or the
+/// seabed) at most `GLASS_W` wide with the front's water drawn as it is on both sides. A block of water landing
+/// column by column drew one where a column alone had touched down (bug 30). Pixels, columns.
+pub fn glass_lines(f: &Frame) -> Measure {
+    const GLASS_W: usize = 2 * LOOK_PX;
+    let (w, h) = (f.w, f.h);
+    let mut mask = vec![false; w * h];
+    let seen = |k: Kind| matches!(k, Kind::Through | Kind::Seabed);
+    for y in 0..h {
+        let mut x = 1;
+        while x + 1 < w {
+            if !seen(f.prov[y * w + x].kind) || f.prov[y * w + x - 1].kind != Kind::FrontWater {
+                x += 1;
+                continue;
+            }
+            let x0 = x;
+            while x < w && seen(f.prov[y * w + x].kind) {
+                x += 1;
+            }
+            if x < w && x - x0 <= GLASS_W && f.prov[y * w + x].kind == Kind::FrontWater {
+                (x0..x).for_each(|i| mask[y * w + i] = true);
+            }
+        }
+    }
+    let px = mask.iter().filter(|b| **b).count();
+    let cols = (0..w).filter(|&x| (0..h).any(|y| mask[y * w + x])).count();
+    Measure { name: "glass lines", values: vec![("px", px as f64), ("cols", cols as f64)], mask: Some(mask) }
+}
+
 /// The meniscus against the water's top: per column with a meniscus, the top front water row less the top meniscus
 /// row less MENISCUS_AT, and the rows of the front's liquid standing over the meniscus. Columns, the largest and mean
 /// offset in frame rows, columns off, columns with no front water near, the most rows over.
@@ -292,6 +321,16 @@ mod tests {
         // A hole under the water is drawn as background, not sky: still opaque under water.
         let holed = synth(30, 90, |x, y| if x < 5 && (40..50).contains(&y) { (Kind::Background, 20.0, 0, 0, None) } else { col(y) });
         assert_eq!(under_water(&holed).get("px"), Some(50.0));
+    }
+
+    #[test]
+    fn a_column_of_glass_in_the_front_water_is_a_line() {
+        let fw = (Kind::FrontWater, 150.0, 0, 0, None);
+        let f = synth(30, 20, |x, _| if (10..12).contains(&x) { (Kind::Through, 40.0, 0, 0, None) } else { fw });
+        assert_eq!((glass_lines(&f).get("px"), glass_lines(&f).get("cols")), (Some(40.0), Some(2.0)));
+        // Glass wider than two look pixels is the water seen through, not a line.
+        let wide = synth(30, 20, |x, _| if (5..20).contains(&x) { (Kind::Seabed, 40.0, 0, 0, None) } else { fw });
+        assert_eq!(glass_lines(&wide).get("px"), Some(0.0));
     }
 
     #[test]
