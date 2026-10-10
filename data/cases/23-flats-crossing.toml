@@ -346,3 +346,42 @@ reduce = "max"
 range = [0, 21.6]
 kind = "law"
 basis = "bug 29: the jet's first impact on the island throws nothing past 1.5 times the jet, 21.6 grid m/s with the jet at 14.4. Before (the jet at 28.8 grid m/s, bug 20): 46.4 at 0.40 s here; round 3 measured 47 most runs and 54 to 109 in about one run in eight of 40. After: 40 runs of 1 s at 60 Hz, 18.9 to 20.6"
+
+[[case]]
+id = "flats/cross-rest-front"
+category = "flats"
+title = "the island left alone: the front's sea holds its water, none drains into the flats behind"
+about = "Bug 16. Three flats, the island, nothing done for 10 s. With the crossing off every flat holds its water, so any change with it on is the crossing's. The units over flat 1's shoals, where its water stands one to five particles a column over the soil, read their own column's soil when it holds no liquid that tick, under the water about it."
+flats = 3
+setup = "island"
+seconds = 10
+sample_hz = 2
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "front_water"
+measure = "matter"
+material = "water"
+flat = 0
+region = [0, 0, 400, 220]
+[[case.series]]
+name = "mid_water"
+measure = "matter"
+material = "water"
+flat = 1
+region = [0, 0, 400, 220]
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats"
+[[case.expect]]
+series = "front_water"
+reduce = "loss"
+range = [-1.0, 0.005]
+kind = "law"
+basis = "at rest the front gives nothing to the flats behind; at 3fe4928 it lost 0.026 in 10 s (6660 to 6484 particles, 6432 at 9 s) and 0.046 in 30 s, read through dry shoal columns at their soil; with the shoal read at the water about it and perched columns out of the median, 0.0004 in 10 s and 0.013 in 30 s. 0.005 is a fifth of the old loss"

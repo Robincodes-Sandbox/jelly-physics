@@ -76,8 +76,8 @@ const SPAN: u32 = 3u;
 const MAX_ROWS: u32 = 4096u;
 // Words a column keeps, and the rows its occupancy covers (8 words of 32): matter, liquid, top, surface, occupancy,
 // head, viscous liquid, the top thin liquid's row plus one, the viscous liquid's thinness summed in RFX; the top
-// standing grain's (row + 1) << 8 | material, the ground's top row plus one, the bed's height in rows; one unused; then
-// from GRAIN a bit per row for ground or a standing grain, the occupancy a bed is found in (8 words).
+// standing grain's (row + 1) << 8 | material, the ground's top row plus one, the bed's height in rows; 1 where the head
+// is a liquid top; then from GRAIN a bit per row for ground or a standing grain, the occupancy a bed is found in (8 words).
 const WORDS: u32 = 28u;
 const GRAIN: u32 = 20u;
 const OCC_ROWS: u32 = 256u;
@@ -245,6 +245,7 @@ fn xsurf(@builtin(global_invocation_id) id: vec3<u32>) {
         head = select(h, t, most < GAP);
     }
     atomicStore(&col[cell(side, x, 12u)], head);
+    atomicStore(&col[cell(side, x, 19u)], select(0u, 1u, t > 0u && head == t));
     // The bed: the ground, or the grains' top found as the surface is but in the grains' own occupancy, scanning down
     // from the top standing grain, so one grain resting over the heap or sinking through the water over it is not its
     // height (bug 23: in the occupancy of everything every row under water passes, and a grain traded onto a deep sea
@@ -281,8 +282,8 @@ fn head(side: u32, x: u32) -> u32 {
 }
 
 // A side's head and liquid count over columns x0 to x0 + n - 1. Where they hold liquid, over the wet columns within
-// SPAN units either side: the median head, which drops droplets and stray columns, and the mean count. Where they are
-// dry, their own.
+// SPAN units either side: the median head, which drops droplets and stray columns, and the mean count. Where no column
+// near is wet, their own.
 fn level(side: u32, x0: i32, n: u32) -> vec2<f32> {
     var own = vec2<f32>(0.0);
     var heads = array<f32, 28>();
@@ -292,7 +293,7 @@ fn level(side: u32, x0: i32, n: u32) -> vec2<f32> {
         if (k >= n * (2u * SPAN + 1u)) { break; }
         let x = x0 + i32(k) - i32(n * SPAN);
         if (x < 0 || x >= i32(xp.w)) { continue; }
-        let c = vec2<f32>(f32(head(side, u32(x))), f32(atomicLoad(&col[cell(side, u32(x), 1u)])));
+        let c = vec2<f32>(f32(head(side, u32(x))), f32(atomicLoad(&col[cell(side, u32(x), 1u)])) * f32(atomicLoad(&col[cell(side, u32(x), 19u)])));
         if (x >= x0 && x < x0 + i32(n)) { own += c / f32(n); }
         if (c.y > 0.0) {
             // Insertion into the sorted heads.
@@ -307,8 +308,12 @@ fn level(side: u32, x0: i32, n: u32) -> vec2<f32> {
             wet += c.y;
         }
     }
-    if (own.y <= 0.0 || m == 0u) { return own; }
+    if (m == 0u) { return own; }
     let mid = 0.5 * (heads[(m - 1u) / 2u] + heads[m / 2u]);
+    // Dry columns standing at or over the water about them are a bank: their own height, no depth. Under it they lie in
+    // that water and only hold no particle this tick, as a shoal's columns of one to five do in turn: its level, and the
+    // depth from their surface (bug 16: read at their soil, 4 to 8 back pixels low, they drove the front into the back).
+    if (own.y <= 0.0) { return select(vec2<f32>(mid, mid - own.x), own, own.x >= mid); }
     return vec2<f32>(mid, wet / f32(m));
 }
 

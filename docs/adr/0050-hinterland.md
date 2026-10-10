@@ -464,6 +464,16 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   the grid's metres, twice its speed in the world, striking the island. With the hose over the world scale the jet is
   14.4 grid m/s and its first impact peaks at 18.9 to 20.6 in 40 runs of 1 s at 60 Hz, at most 1.43 times the jet,
   where it was about 47 and 54 to 109 one run in eight. `flats/cross-hose-back` holds it under 1.5 times the jet.
+- **A shoal at rest** (2026-10-10, bug 16). Flat 1's shoals stand one to five particles a column over loose soil, so in
+  any tick a column there may hold no liquid, or hold it perched four or more rows over a gap, where its head falls to
+  the soil. A unit whose own columns were dry read its own soil, 4 to 8 back pixels under the water about it, and the
+  perched columns entered the median as levels: one-sided low readings past the dead band, carried on by q's momentum,
+  drained the front's sea into the back at rest (2.6 percent in 10 s, 4.6 in 30). Now a column counts as wet only
+  where its head is a liquid top (column word 19), and a unit with dry columns under the median of the wet ones near
+  it reads that level, at the depth from its surface; at or over it, it is a bank and reads its own height. The loss
+  is 0.04 percent in 10 s and 1.3 in 30 (`flats/cross-rest-front`). What is left is noise: excursions of a front pixel
+  or two past the band at the shoal units, which q carries; damping q inside the band or filtering the level in time
+  would take it, at the cost of a real slosh's speed, and is not done.
 
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 

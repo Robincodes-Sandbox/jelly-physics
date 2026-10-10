@@ -50,7 +50,7 @@ fn main() -> Result<(), String> {
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
     let mut index = Vec::new();
     for sc in plan::all() {
-        if !filters.is_empty() && !filters.iter().any(|f| sc.name.contains(f.as_str())) {
+        if !filters.is_empty() && !filters.iter().any(|f| f.strip_prefix('=').map_or(sc.name.contains(f.as_str()), |e| sc.name == e)) {
             continue;
         }
         let t0 = std::time::Instant::now();
