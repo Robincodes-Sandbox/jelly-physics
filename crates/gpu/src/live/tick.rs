@@ -34,7 +34,7 @@ impl Live {
         self.jet_speed = 0.0;
         let offered = match input.rows {
             _ if self.paused => 0,
-            Some(r) => self.pour_rows(r, dt_s, input.material),
+            Some(r) => self.pour_rows(r, r.rows_per_s * dt_s, input.material),
             None if input.pour => self.pour(here, dt_s, &input),
             None => {
                 let placed = std::mem::take(&mut self.placed);

@@ -47,8 +47,13 @@ impl Live {
         let width = if input.width_px > 0 { input.width_px as i32 } else { 2 * (0.5 * NOZZLE_WIDTH * self.ctl.wpx).max(3.0) as i32 };
         let (x, y) = (jp_base::dmath::floor_i32(at.0 / s), jp_base::dmath::floor_i32(at.1 / s));
         if input.pressure_pa <= 0.0 && input.aim_rad == 0.0 {
-            let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0);
-            return self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s }, dt_s, input.material);
+            let world = self.world_at(at.1);
+            let width = ((width as f32 / world).round() as i32).max(1);
+            let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0) / world;
+            self.tap_owed += rows_per_s * dt_s;
+            let n = self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s }, self.tap_owed, input.material);
+            self.tap_owed = self.tap_owed.fract();
+            return n;
         }
         // On a flat behind the front a pixel is `world` times the metres, so the nozzle is that many times fewer pixels
         // wide and the jet that many times slower in pixels a second: the same hose there delivers the same matter at
@@ -161,13 +166,13 @@ impl Live {
     }
 
     /// The CPU's pour for one tick, as `run_pours` spawns it from a fresh `Command::Pour`: the rows owed this tick
-    /// at the row rate, each `width` particles at pixel centres moving down at the row rate, after anything placed.
+    /// at the row rate (the whole ones of `owed`), each `width` particles at pixel centres moving down at the row rate, after anything placed.
     /// Returns how many; none of a material the GPU does not take.
-    pub(super) fn pour_rows(&mut self, r: Rows, dt_s: f32, material: u16) -> u32 {
+    pub(super) fn pour_rows(&mut self, r: Rows, owed: f32, material: u16) -> u32 {
         let s = self.matter.p.s;
         let mat = self.matter.taken.of(material);
         let speed = r.rows_per_s * s;
-        let mut owed = r.rows_per_s * dt_s;
+        let mut owed = owed;
         let mut new = std::mem::take(&mut self.placed);
         while let Some((m, d)) = mat.filter(|_| owed >= 1.0) {
             owed -= 1.0;

@@ -165,6 +165,8 @@ pub struct Live {
     spawned: u64,
     /// The hose's part of a row owed into the next tick, so a slow jet still runs.
     jet_owed: f32,
+    /// The tap's part of a row owed into the next tick: behind the front it owes half a row a tick or less.
+    tap_owed: f32,
     /// The speed the hose hands its particles this tick, zero without it: the substeps are sized for at least this,
     /// since the fastest speed read back comes from a tick before the particles were in.
     jet_speed: f32,
@@ -323,6 +325,7 @@ impl Live {
             spawned: 0,
             jet_owed: 0.0,
             jet_speed: 0.0,
+            tap_owed: 0.0,
             pour_source: settings.gpu.pour_source,
             stamps: bodies::Stamps::new(),
         };
