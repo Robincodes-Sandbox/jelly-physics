@@ -18,6 +18,8 @@
 const RUN: u32 = 3u;
 // Rows of air under a run that leave it in the air (bug 30): more than a loose heap's pores, fewer than a block's fall.
 const AIRGAP: u32 = 4u;
+// Columns either side that vote on whether a run is in the air (`hung_vote`).
+const VOTE: u32 = 2u;
 // Liquid with air this many pixels either side in its row is a sliver in the air, not a body's top: a splash's jet.
 // Falling liquid, a pour's stream, is taken wider; a dam break's column falls too but is wider than this.
 const NARROW: u32 = 3u;
@@ -130,6 +132,27 @@ fn hung(base: u32, x: u32, ly: u32) -> u32 {
     return 0u;
 }
 
+// Whether liquid at row ly of column x is in the air, voted over VOTE columns either side: a block of water touches
+// down column by column, and a column alone in having touched, or alone in not, drew as a dark line down the block for
+// the frame it landed (bug 30), the one see-through glass to the back of the tank, the rest falling water as drawn.
+// The row the gap ends at, as `hung`: the column's own, or under a vote the highest of its neighbours'.
+fn hung_vote(base: u32, x: u32, ly: u32) -> u32 {
+    var n = 0u;
+    var votes = 0u;
+    var own = 0u;
+    var at = 0u;
+    for (var d = 0u; d <= 2u * VOTE; d++) {
+        let xn = i32(x) + i32(d) - i32(VOTE);
+        if (xn < 0 || xn >= i32(ctl.vw)) { continue; }
+        let g = hung(base, u32(xn), ly);
+        n += 1u;
+        if (d == VOTE) { own = g; }
+        if (g != 0u) { votes += 1u; at = max(at, g); }
+    }
+    if (votes * 2u <= n) { return 0u; }
+    return select(at, own, own != 0u);
+}
+
 @compute @workgroup_size(256)
 fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
@@ -202,7 +225,7 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
         if (run == RUN && (col & LIQUID_TOP) != 0u) {
             // Liquid in the air is not the surface: look on under the air beneath it. Matter that stands is left out of
             // the run in flight, and a heap's pores stacked deep would read as air.
-            let gap = hung(base, x, ly);
+            let gap = hung_vote(base, x, ly);
             if (gap != 0u) { run = 0u; below = gap - 1u; }
         }
     }

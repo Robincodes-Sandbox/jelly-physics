@@ -13,7 +13,7 @@ mod water;
 
 pub use bars::{edges, streaks};
 pub use holes::{cracks, flicker, holes};
-pub use water::{crests, meniscus, slabs, under_water};
+pub use water::{crests, glass_lines, meniscus, slabs, under_water};
 
 use jp_gpu::{Kind, Prov};
 
@@ -111,7 +111,7 @@ impl std::fmt::Display for Measure {
 /// Every one-frame measure.
 pub fn all(f: &Frame) -> Vec<Measure> {
     let (v, h) = streaks(f);
-    vec![v, h, edges(f), holes(f), under_water(f), meniscus(f), crests(f), slabs(f), cracks(f)]
+    vec![v, h, edges(f), holes(f), under_water(f), meniscus(f), crests(f), slabs(f), cracks(f), glass_lines(f)]
 }
 
 /// Each measure's overlay colour, by its name.
@@ -127,6 +127,7 @@ pub fn colour(name: &str) -> [u8; 3] {
         "slabs" => [60, 120, 255],
         "cracks" => [160, 255, 160],
         "flicker" => [255, 80, 160],
+        "glass lines" => [255, 255, 160],
         _ => [128, 128, 128],
     }
 }

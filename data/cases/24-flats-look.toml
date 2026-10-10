@@ -1,0 +1,52 @@
+# The 3D look's fixes from round 3 of the look inspection (2026-10-10, `public/inspect/bugs.json`): one case a fix,
+# each judged by the image measures over pixel provenance (ADR 0059, `crates/harness/src/flatlook/`), its basis the
+# numbers before and after.
+
+[[case]]
+id = "flats/lava-lip-look"
+category = "flats"
+title = "a wave's lip over air at the lava's impact is not a waterline"
+about = "Bug 30's leftover. The island, crossing off, lava poured on the front at x 0.7 from 0, filmed at 10 Hz to 1.2 s through the impact at 0.8 to 1.0 s. The lava's splash throws the sea's edge up as a lip with air under it, and a breaking wave traps a pocket. The cut face is air there, so the march draws what is behind (the sea at depth 0.1 to 0.3, the island's cone), and `look:under water` read the lip as the front's waterline and everything under it as opaque under water. The measure now takes a run with anything drawn at depth straight under it, past the front's drops, as matter in the air, as `surface.wgsl`'s `hung` does."
+flats = 3
+setup = "island"
+cross = false
+seconds = 1.2
+sample_hz = 10
+[[case.do]]
+pour = "lava"
+flat = 0
+x = 0.7
+for_s = 3.0
+[[case.series]]
+name = "under_water"
+measure = "look:under water/px"
+[[case.expect]]
+series = "under_water"
+reduce = "max"
+range = [0, 100]
+kind = "look"
+basis = "nothing opaque under the front's own water through the impact: before, 243, 1593 and 234 px at 0.8, 0.9 and 1.0 s, every one of them under a lip or a pocket's roof 2 to 5 rows thick with air under it on the cut face (PROVAT down frame x 921 and 936); after, 0 at every sample (2026-10-10). Not re-run against the failure the measure was written for (a stream read as a waterline, 11 to 26 thousand): a stream's run reaches the crater with no air under it on the cut face, and a stream standing as a wall is guarded by flats/lava-stream-look's over_cols and flats/block-in-air-look"
+
+[[case]]
+id = "flats/water-block-landing-look"
+category = "flats"
+title = "a block of water landing in the front sea is drawn whole, not in lines"
+about = "Bug 30's leftover. A block of water 80 by 60 px dropped into the front's left sea (round 3's dump-water-front), filmed at 10 Hz to 1.1 s through its landing at 0.8 s. The block touches down column by column: a column that has touched takes the block's top as its surface and is drawn as glass to the back of the tank, one that has not is in the air (`hung`) and its block is drawn as falling water. A column alone in having touched was a dark line down the block. `surface.wgsl`'s `hung_vote` decides with two columns either side."
+flats = 3
+setup = "island"
+seconds = 1.1
+sample_hz = 10
+[[case.do]]
+fill = "water"
+flat = 0
+at = 0.3
+rect = [20, 110, 100, 170]
+[[case.series]]
+name = "glass"
+measure = "look:glass lines/px"
+[[case.expect]]
+series = "glass"
+reduce = "max"
+range = [0, 300]
+kind = "look"
+basis = "no line of glass down the landing block (`look:glass lines`: a run of the front's water seen through, at most two look pixels wide, with the water drawn on both sides). The landing is chaotic run to run on the GPU, so four runs each way (2026-10-10): before, max 9, 1485, 2043 and 36 px, all at the 0.8 s landing frame; after, 54, 54, 18 and 18. The band sits well under the failure and over the spread. `look:v streaks` was not used: the falling block's own picture carries void stripes (bug 18) that read 0 to 8622 either way. What is left is a band of the block, many columns that landed together, drawn as glass while the rest falls: an edge, not a line"

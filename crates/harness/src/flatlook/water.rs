@@ -42,9 +42,16 @@ fn waterline(f: &Frame, x: usize) -> Option<usize> {
             }
             y += 1;
         }
-        // Sky or a sea at depth straight under the run: a drop falling in front of the horizon or a splash in front of
-        // the far sea, not a surface. The front's own sea is cut down to its bed and never has either under it.
-        let in_flight = y < f.h && matches!(f.prov[y * w + x].kind, Kind::Sky | Kind::Sea);
+        // Anything the march drew at depth straight under the run, sky, a sea, ground, a heap or a card: the cut face
+        // is air there, so the run is matter in the air (a drop in front of the horizon, a wave's lip, the roof of a
+        // pocket in a breaking wave), not a surface, as `surface.wgsl`'s `hung` takes it. Under its own water the
+        // front is drawn down to its bed, through or as the seabed, and never has any of these under it. Drops hanging
+        // from the lip are passed over.
+        let mut z = y;
+        while z < f.h && f.prov[z * w + x].kind == Kind::Spray {
+            z += 1;
+        }
+        let in_flight = z < f.h && matches!(f.prov[z * w + x].kind, Kind::Sky | Kind::Sea | Kind::Ground | Kind::Heap | Kind::Card);
         if !in_flight {
             if meniscus.is_some() {
                 return meniscus;
@@ -84,6 +91,35 @@ pub fn under_water(f: &Frame) -> Measure {
     let px = mask.iter().filter(|b| **b).count();
     let values = vec![("px", px as f64), ("cols", cols as f64), ("worst x", worst.1), ("share", px as f64 / under.max(1) as f64)];
     Measure { name: "under water", values, mask: Some(mask) }
+}
+
+/// A line of glass down the front's liquid as drawn: in a row, a run of the front's water seen through (through or the
+/// seabed) at most `GLASS_W` wide with the front's water drawn as it is on both sides. A block of water landing
+/// column by column drew one where a column alone had touched down (bug 30). Pixels, columns.
+pub fn glass_lines(f: &Frame) -> Measure {
+    const GLASS_W: usize = 2 * LOOK_PX;
+    let (w, h) = (f.w, f.h);
+    let mut mask = vec![false; w * h];
+    let seen = |k: Kind| matches!(k, Kind::Through | Kind::Seabed);
+    for y in 0..h {
+        let mut x = 1;
+        while x + 1 < w {
+            if !seen(f.prov[y * w + x].kind) || f.prov[y * w + x - 1].kind != Kind::FrontWater {
+                x += 1;
+                continue;
+            }
+            let x0 = x;
+            while x < w && seen(f.prov[y * w + x].kind) {
+                x += 1;
+            }
+            if x < w && x - x0 <= GLASS_W && f.prov[y * w + x].kind == Kind::FrontWater {
+                (x0..x).for_each(|i| mask[y * w + i] = true);
+            }
+        }
+    }
+    let px = mask.iter().filter(|b| **b).count();
+    let cols = (0..w).filter(|&x| (0..h).any(|y| mask[y * w + x])).count();
+    Measure { name: "glass lines", values: vec![("px", px as f64), ("cols", cols as f64)], mask: Some(mask) }
 }
 
 /// The meniscus against the water's top: per column with a meniscus, the top front water row less the top meniscus
@@ -285,6 +321,31 @@ mod tests {
         // A hole under the water is drawn as background, not sky: still opaque under water.
         let holed = synth(30, 90, |x, y| if x < 5 && (40..50).contains(&y) { (Kind::Background, 20.0, 0, 0, None) } else { col(y) });
         assert_eq!(under_water(&holed).get("px"), Some(50.0));
+    }
+
+    #[test]
+    fn a_column_of_glass_in_the_front_water_is_a_line() {
+        let fw = (Kind::FrontWater, 150.0, 0, 0, None);
+        let f = synth(30, 20, |x, _| if (10..12).contains(&x) { (Kind::Through, 40.0, 0, 0, None) } else { fw });
+        assert_eq!((glass_lines(&f).get("px"), glass_lines(&f).get("cols")), (Some(40.0), Some(2.0)));
+        // Glass wider than two look pixels is the water seen through, not a line.
+        let wide = synth(30, 20, |x, _| if (5..20).contains(&x) { (Kind::Seabed, 40.0, 0, 0, None) } else { fw });
+        assert_eq!(glass_lines(&wide).get("px"), Some(0.0));
+    }
+
+    #[test]
+    fn a_lip_over_air_in_the_cut_face_is_not_a_waterline() {
+        // A wave's lip, front water rows 30 to 39, with a heap at depth under it where the cut face is air (bug 30's
+        // leftover in flats/lava-stream-look), then the front's own water from row 60.
+        let col = |y: usize| match y {
+            30..=37 => (Kind::FrontWater, 150.0, 0, 0, None),
+            38..=39 => (Kind::Spray, 150.0, 0, 0, None),
+            40..=59 => (Kind::Heap, 90.0, 0, 0, Some(0.3)),
+            60..=69 => (Kind::FrontWater, 150.0, 0, 0, None),
+            70.. => (Kind::Seabed, 90.0, 0, 0, Some(1.0)),
+            _ => SKY,
+        };
+        assert_eq!(under_water(&synth(30, 90, |_, y| col(y))).get("px"), Some(0.0));
     }
 
     #[test]

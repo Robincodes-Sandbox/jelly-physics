@@ -177,7 +177,9 @@ per-pixel raymarch first planned. On by default with flats; `?depth=0` starts wi
   air, not the surface, and the search goes on under the gap (2026-10-10, bug 30); otherwise a falling block, a pour's
   first blob or a splash's jet was the column's top, and the march stood it on the bed as a tower. A row of the gap is
   open in its column and in a neighbour's, or a void a pixel wide in moving water reads as one and the sea drops a
-  line; both neighbours missed a curved splash's gap. A drop and a sliver of liquid (air 3 px either side, 16 px for
+  line; both neighbours missed a curved splash's gap. Whether a column's liquid is in the air is voted over two
+  columns either side (`hung_vote`): a block touches down column by column, and a column alone in having touched drew
+  as a line of glass to the back of the tank down the falling block (bug 30, `flats/water-block-landing-look`). A drop and a sliver of liquid (air 3 px either side, 16 px for
   falling liquid, a stream) count as air; matter that stands in flight does not, as in a crater under a lava pour it
   is the heap. `flats/block-in-air-look` guards it: the look over the block's columns 64 to 127 rows over the sea
   before, 0 after.
