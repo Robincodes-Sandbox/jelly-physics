@@ -42,9 +42,16 @@ fn waterline(f: &Frame, x: usize) -> Option<usize> {
             }
             y += 1;
         }
-        // Sky or a sea at depth straight under the run: a drop falling in front of the horizon or a splash in front of
-        // the far sea, not a surface. The front's own sea is cut down to its bed and never has either under it.
-        let in_flight = y < f.h && matches!(f.prov[y * w + x].kind, Kind::Sky | Kind::Sea);
+        // Anything the march drew at depth straight under the run, sky, a sea, ground, a heap or a card: the cut face
+        // is air there, so the run is matter in the air (a drop in front of the horizon, a wave's lip, the roof of a
+        // pocket in a breaking wave), not a surface, as `surface.wgsl`'s `hung` takes it. Under its own water the
+        // front is drawn down to its bed, through or as the seabed, and never has any of these under it. Drops hanging
+        // from the lip are passed over.
+        let mut z = y;
+        while z < f.h && f.prov[z * w + x].kind == Kind::Spray {
+            z += 1;
+        }
+        let in_flight = z < f.h && matches!(f.prov[z * w + x].kind, Kind::Sky | Kind::Sea | Kind::Ground | Kind::Heap | Kind::Card);
         if !in_flight {
             if meniscus.is_some() {
                 return meniscus;
@@ -285,6 +292,21 @@ mod tests {
         // A hole under the water is drawn as background, not sky: still opaque under water.
         let holed = synth(30, 90, |x, y| if x < 5 && (40..50).contains(&y) { (Kind::Background, 20.0, 0, 0, None) } else { col(y) });
         assert_eq!(under_water(&holed).get("px"), Some(50.0));
+    }
+
+    #[test]
+    fn a_lip_over_air_in_the_cut_face_is_not_a_waterline() {
+        // A wave's lip, front water rows 30 to 39, with a heap at depth under it where the cut face is air (bug 30's
+        // leftover in flats/lava-stream-look), then the front's own water from row 60.
+        let col = |y: usize| match y {
+            30..=37 => (Kind::FrontWater, 150.0, 0, 0, None),
+            38..=39 => (Kind::Spray, 150.0, 0, 0, None),
+            40..=59 => (Kind::Heap, 90.0, 0, 0, Some(0.3)),
+            60..=69 => (Kind::FrontWater, 150.0, 0, 0, None),
+            70.. => (Kind::Seabed, 90.0, 0, 0, Some(1.0)),
+            _ => SKY,
+        };
+        assert_eq!(under_water(&synth(30, 90, |_, y| col(y))).get("px"), Some(0.0));
     }
 
     #[test]

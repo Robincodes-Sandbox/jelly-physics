@@ -43,3 +43,11 @@ is guarded now. The live GPU path is not run-to-run deterministic, so frames can
 
 - The 3D look gains one readback buffer, written only when a case asks for it; the viewer pays nothing.
 - Cases on the live path are slower than the matter-only cases and take the GPU; `jp cases flats/` runs them alone.
+
+## The waterline under matter in the air (2026-10-10, bug 30)
+
+`look:under water` takes the front's waterline as its first run of front water with the front's own pixels under it.
+A run with anything the march drew at depth straight under it (sky, a sea, ground, a heap, a card), past the front's
+drops, is matter in the air: the cut face is air there and what shows is behind it, as `surface.wgsl`'s `hung` takes
+it. A wave's lip and the roof of a pocket in a breaking wave at the lava's impact read 243 to 1593 px before;
+`flats/lava-lip-look` guards it.
