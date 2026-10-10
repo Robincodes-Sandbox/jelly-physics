@@ -83,3 +83,13 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
     which line?), or treat the flats as their own budget? `jp budget island` (2026-10-09) now runs three flats at rest,
     then a pour in front, and reads `view` 4.5 ms there on a machine at load 95: until this is decided it fails a
     quiet `jp budget`.
+17. **Hinterland: how should a film of water on a slope look in depth?** (bugs 32, 31) After a splash, the island's
+    slope holds 5 to 16 px of water over soil in each column for seconds, and the look takes each column for a sea at
+    the water's top: the waterline climbs the island diagonally (`flats/slope-film-look` WRONG, 431 columns against
+    30). Two tries were reverted: soaked soil (barely moved it) and tilting the film along the slope (patchy boxes).
+    Live: https://pixel-game-4.projects.localhost/b/hinterland/, pour into the front's left sea by the island's shore.
+    Options: a film thinner than some depth is drawn as wet soil (darker, glossy) and never as sea; a film is water
+    only on the cut face, not into the depth; or it stays drawn as sea while it drains. Which?
+18. **Hinterland: the island's terraces.** (bug 35) The island is laid in 5 px steps (`crates/harness/src/flats.rs:29`)
+    gentler than soil's repose, so they never slump, and the look draws them faithfully as hard terraces through the
+    water. Smoothing the generated island is a setup change that moves every island case's bands once. Do it?

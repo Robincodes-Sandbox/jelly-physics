@@ -1447,8 +1447,19 @@
      "seconds": [
       2
      ]
+    },
+    {
+     "kind": "img",
+     "src": "r3/fix-17.png",
+     "caption": "the water-sea pour at 597c426 against now"
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "c02668b",
+    "date": "2026-10-10",
+    "how": "surface.wgsl (bug 30): matter in the air is not the surface, so a pour's jet no longer sets its column's level and is drawn as the particles' own picture at the glass instead of a seen-through slab to the bed. Measure and case in fbf1e8a.",
+    "check": "flats/jet-width-look, look:jet width over max: 63 to 102 px in every sample at 597c426, 0 and 6 after (two runs each)."
+   }
   },
   {
    "id": "look-smalls",
@@ -1495,6 +1506,11 @@
      "seconds": [
       5
      ]
+    },
+    {
+     "kind": "img",
+     "src": "r3/fix-18.png",
+     "caption": "triage: the toe slot is the look; the splash dome and the lava ladder are the particles and the pour"
     }
    ]
   },
@@ -2622,8 +2638,19 @@
      "kind": "img",
      "src": "r3/impact-holes.png",
      "caption": "dump-soil-front 0.8, 0.9, 1.0, 1.2 s, look over cards"
+    },
+    {
+     "kind": "img",
+     "src": "r3/fix-33.png",
+     "caption": "a block landing: before, after, cards"
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "003e28e",
+    "date": "2026-10-10",
+    "how": "Partly. relief.wgsl: after the cut face, each column is walked down and the front's liquid seen through straight under water seen through, under the column's level over its own bed, and in a pocket under the level at least POCKET (4) flat pixels deep, so the water under a landing block's cone and under the block is no longer drawn as the picture's light blue.",
+    "check": "flats/block-landing-boxes-look, look:opaque water max: 13440, 13581, 12996 px before, 2367, 2682, 2901 after. Left: the cone's face beside the block still draws near black (look:dark faces 513 to 909 px, kept WRONG against 100), and a grey slab over the block's foot."
+   }
   },
   {
    "id": "rest-flicker",
@@ -2649,8 +2676,19 @@
      "kind": "img",
      "src": "r3/rest-teeth.png",
      "caption": "rest 2.0, 2.1, 2.2 s, the left sea and the shore"
+    },
+    {
+     "kind": "img",
+     "src": "r3/fix-34.png",
+     "caption": "the meniscus at rest: before, after, cards"
     }
-   ]
+   ],
+   "fixed": {
+    "commit": "35d2370",
+    "date": "2026-10-10",
+    "how": "Partly. relief.wgsl: where a column is wet at the glass and its line is within a flat pixel of its level, the meniscus is drawn at the highest level three columns either side, the dip under it seen through and the picture's water over it left to the march; a dip at the glass under the ground carries the line too.",
+    "check": "flats/rest-teeth-look, look:meniscus teeth max 1 to 3 s: 33 and 31 before, 8 and 10 after. Left: the spray dots and the streaks over the back seas at rest."
+   }
   },
   {
    "id": "bed-terraces",
