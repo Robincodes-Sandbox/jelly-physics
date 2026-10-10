@@ -1,0 +1,414 @@
+# Round 3 of the look inspection (2026-10-10): unjudged films at 10 Hz, for looking (bugs 30 to 38). Not part of the suite: copy into data/cases/ to run, `jp cases tmp/r3 --gpu`, then take it out again.
+
+[[case]]
+id = "tmp/r3-rest"
+category = "tmp"
+title = "the island at rest, nothing done"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-water-sea-front"
+category = "tmp"
+title = "water poured into the front's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.15
+for_s = 2.0
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+[[case.series]]
+name = "level2"
+measure = "level_px"
+flat = 2
+
+[[case]]
+id = "tmp/r3-water-summit-front"
+category = "tmp"
+title = "water poured on the front's summit"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.5
+for_s = 2.0
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-water-sea-mid"
+category = "tmp"
+title = "water poured into the middle flat's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 1
+x = 0.2
+for_s = 2.0
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+[[case.series]]
+name = "level2"
+measure = "level_px"
+flat = 2
+
+[[case]]
+id = "tmp/r3-water-summit-back"
+category = "tmp"
+title = "water poured on the back flat's summit"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 2
+x = 0.5
+for_s = 2.0
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+[[case.series]]
+name = "level2"
+measure = "level_px"
+flat = 2
+
+[[case]]
+id = "tmp/r3-dump-gravel-front"
+category = "tmp"
+title = "a gravel block dropped into the front's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+[[case.do]]
+fill = "gravel"
+flat = 0
+at = 0.3
+rect = [30, 100, 90, 140]
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-dump-soil-front"
+category = "tmp"
+title = "a soil block dropped into the front's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+[[case.do]]
+fill = "soil"
+flat = 0
+at = 0.3
+rect = [30, 100, 90, 140]
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-dump-sand-front"
+category = "tmp"
+title = "a sand block dropped into the front's right sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+[[case.do]]
+fill = "sand"
+flat = 0
+at = 0.3
+rect = [310, 100, 370, 140]
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-dump-water-front"
+category = "tmp"
+title = "a block of water dropped into the front's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+[[case.do]]
+fill = "water"
+flat = 0
+at = 0.3
+rect = [20, 110, 100, 170]
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-dump-gravel-mid"
+category = "tmp"
+title = "a gravel block dropped into the middle flat's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 4
+sample_hz = 10
+[[case.do]]
+fill = "gravel"
+flat = 1
+at = 0.3
+rect = [30, 90, 90, 130]
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-lava-sea-front"
+category = "tmp"
+title = "lava poured into the front's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "lava"
+flat = 0
+x = 0.15
+for_s = 2.0
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-hose-front"
+category = "tmp"
+title = "the hose sideways along the front's left sea"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.06
+y = 0.3
+for_s = 2.0
+aim_deg = 90.0
+pressure_pa = 2000.0
+[[case.series]]
+name = "pmatter"
+measure = "matter"
+
+[[case]]
+id = "tmp/r3-mass-rest"
+category = "tmp"
+title = "the island at rest, water per flat"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 10
+sample_hz = 4
+[[case.series]]
+name = "w0"
+measure = "matter"
+flat = 0
+material = "water"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "w1"
+measure = "matter"
+flat = 1
+material = "water"
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+[[case.series]]
+name = "w2"
+measure = "matter"
+flat = 2
+material = "water"
+[[case.series]]
+name = "level2"
+measure = "level_px"
+flat = 2
+
+[[case]]
+id = "tmp/r3-mass-pour-mid"
+category = "tmp"
+title = "water poured into the middle flat's left sea, water per flat"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 10
+sample_hz = 4
+[[case.do]]
+pour = "water"
+flat = 1
+x = 0.2
+for_s = 2.0
+[[case.series]]
+name = "w0"
+measure = "matter"
+flat = 0
+material = "water"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "w1"
+measure = "matter"
+flat = 1
+material = "water"
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+[[case.series]]
+name = "w2"
+measure = "matter"
+flat = 2
+material = "water"
+[[case.series]]
+name = "level2"
+measure = "level_px"
+flat = 2
+
+[[case]]
+id = "tmp/r3-mass-pour-front"
+category = "tmp"
+title = "water poured into the front's left sea, water per flat"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 10
+sample_hz = 4
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.15
+for_s = 2.0
+[[case.series]]
+name = "w0"
+measure = "matter"
+flat = 0
+material = "water"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "w1"
+measure = "matter"
+flat = 1
+material = "water"
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+[[case.series]]
+name = "w2"
+measure = "matter"
+flat = 2
+material = "water"
+[[case.series]]
+name = "level2"
+measure = "level_px"
+flat = 2
+
+[[case]]
+id = "tmp/r3-mass-gravel-mid"
+category = "tmp"
+title = "a gravel block dropped into the middle flat's left sea, water per flat"
+about = "Round 3 look inspection, unjudged."
+flats = 3
+setup = "island"
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "gravel"
+flat = 1
+at = 0.3
+rect = [30, 90, 90, 130]
+[[case.series]]
+name = "w0"
+measure = "matter"
+flat = 0
+material = "water"
+[[case.series]]
+name = "level0"
+measure = "level_px"
+flat = 0
+[[case.series]]
+name = "w1"
+measure = "matter"
+flat = 1
+material = "water"
+[[case.series]]
+name = "level1"
+measure = "level_px"
+flat = 1
+[[case.series]]
+name = "w2"
+measure = "matter"
+flat = 2
+material = "water"
+[[case.series]]
+name = "level2"
+measure = "level_px"
+flat = 2

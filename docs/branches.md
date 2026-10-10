@@ -162,6 +162,12 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   and a gentle hose's water stays when it stops. Still there: a full jet's first impact on the back flat sometimes
   splashes past 60 m/s for a tick (29). The look's under-water measure no longer reads a spray drop falling in the
   sky as the front's waterline (664c5e7).
+- Inspection round 3 (2026-10-10): the look frame by frame at 100 ms, cards beside it, for pours, dropped blocks
+  (gravel, soil, sand, water), lava and the hose (`docs/inspect/r3-cases.toml`). 9 bugs, 30 to 38. The worst two: any
+  matter in the air is drawn as a solid tower down to the surface under it (30, the root of 17), and a pour into a
+  flat behind floods the front over its island, 42 px against 16 behind (37). Also: features on one flat extruded
+  straight back in depth (31), the waterline climbing wet slopes (32), black and blue boxes in impacts (33), a hollow
+  pour stream (36), water trapped inside lava (38).
 
 ### Try
 - Hose (water, full pressure) straight down beside the left wall of the front for a few seconds, then into the sea

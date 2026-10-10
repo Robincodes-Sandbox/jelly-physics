@@ -1,5 +1,5 @@
 {
- "commit": "7797994 + round 2 (69 scenarios, 29 bugs); 25, 26, 28 fixed at 1313b3f",
+ "commit": "7797994 + round 2 (69 scenarios, 29 bugs); 25, 26, 28 fixed at 1313b3f; round 3 (tmp/r3 films at 10 Hz, 9 bugs) at d25fb94",
  "date": "2026-10-10",
  "bugs": [
   {
@@ -2470,6 +2470,364 @@
    "suspect": "unknown. Candidates: the jet front reaching the island in the same tick as the substep count was sized for the free jet (the vmax readback is a tick late); the crossing bringing the impact into the front at depth. TRACE=40 on the inspect example and SOLVER=1 on the case are the tools.",
    "test": "flats/hose-side-back with a vmax band from 0 s: fastest at most 1.5 times the jet (43 m/s) in 40 runs of 1 s.",
    "evidence": []
+  },
+  {
+   "id": "airborne-towers",
+   "n": 30,
+   "name": "Air towers",
+   "layer": "hinterland",
+   "round": 3,
+   "thumb": {
+    "src": "r3/tower-water-block.png"
+   },
+   "title": "Anything in the air is drawn as a solid tower down to whatever is under it",
+   "short": "airborne matter drawn as towers",
+   "severity": "high",
+   "area": "look",
+   "what": "The 3D look takes a column's surface as the first run of matter from the top (surface.wgsl), so a falling block, the first blob of a pour or a splash jet becomes the top of a column filled down to the bed. The cut face shows it as an opaque dark wall, and the march mixes it toward the next flat's surface, which gives the lit triangular side faces. A splash a few pixels wide becomes a dark cone 100 px tall; a block still half a metre above the sea stands on it as a pillar. When the pour stops, the tower sinks as a block and leaves a spike. Bug 17 (jets as slabs) is one case of this.",
+   "measured": "dump-water-front: in the cards the block falls clear of the sea from 0.4 to 0.8 s and meets it at 0.9 s; the look draws a column from its top to the seabed from 0.4 s, wider than the block. water-sea-front: the first blob leaves the nozzle at 0.1 s and the look's tower is full height at 0.1 s. dump-gravel-front 1.1 to 1.8 s: jets 2 to 4 px wide in the cards are cones about 100 px tall. The same in lava-sea-front, water-summit-front and dump-soil and dump-sand.",
+   "where": "3D look, every flat; the front shows it most",
+   "expected": "Matter in the air drawn as itself, about as deep as it is wide (a stream is round, a block a block), with the sky or the flats behind visible under it, and the sea under it untouched until it lands.",
+   "suspect": "One surface a column a flat cannot hold an air gap. Take the surface from matter connected down to the bed, and draw what is in the air from the flat's picture with a depth extent of its own width, as spray over a back flat already is.",
+   "test": "A look case: a water block held 30 px over the front sea; the look's sea level under it within 2 px of rest, and sky in the look wherever the cards have sky above the sea.",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/tower-water-block.png",
+     "caption": "dump-water-front 0.3 to 0.9 s, look over cards"
+    },
+    {
+     "kind": "img",
+     "src": "r3/tower-pour.png",
+     "caption": "water-sea-front 0.1 to 0.6 s and 2.4, 2.6 s after the pour stops"
+    },
+    {
+     "kind": "img",
+     "src": "r3/splash-tents.png",
+     "caption": "dump-gravel-front 0.9 to 1.8 s: splash jets as cones"
+    }
+   ]
+  },
+  {
+   "id": "depth-prisms",
+   "n": 31,
+   "name": "Depth prisms",
+   "layer": "hinterland",
+   "round": 3,
+   "thumb": {
+    "src": "r3/extrude-summit.png"
+   },
+   "title": "Features on one flat are drawn as prisms in depth: a crater lake as a box, slope water as standing sheets",
+   "short": "features extruded straight back",
+   "severity": "medium",
+   "area": "look",
+   "what": "Going back in depth, a feature that exists on one flat only keeps its outline until the next flat, then cuts off. The summit crater's lake is a rectangular box with vertical walls and a flat floor; water running down the slopes is a row of translucent sheets standing above the slope with vertical sides and jagged lit tops; a sea raised above the back seas is a dark wall. Seen from the eye at half the flat's height, a crater should read as a bowl whose far rim rises behind the lake, and water on a slope lies on it.",
+   "measured": "water-summit-front 3.0 and 4.0 s (box), 1.0 to 2.0 s (sheets); water-sea-front 0.6 to 2.0 s (wall over the back seas). By eye at 100 ms.",
+   "where": "3D look, between the front and the middle flat",
+   "expected": "Depth between two flats shaped from both: a front-only hollow closes over about its own width going back, not the full spacing.",
+   "suspect": "The march mixes the two flats' heights a step at a time across 1.18 m, and the field's slope in depth is taken across that mix, so a step in one flat is a vertical face. A depth falloff per feature (its width) instead of the flat spacing, or the heaps-in-depth words used for liquids too.",
+   "test": "",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/extrude-summit.png",
+     "caption": "water-summit-front 0.5 to 4.0 s, look over cards"
+    }
+   ]
+  },
+  {
+   "id": "wet-slope-waterline",
+   "n": 32,
+   "name": "Slope waterline",
+   "layer": "hinterland",
+   "round": 3,
+   "thumb": {
+    "src": "r3/slope-film.png"
+   },
+   "title": "A wet slope is drawn as sea: the waterline climbs the island diagonally for seconds after a splash",
+   "short": "waterline climbs wet slopes",
+   "severity": "medium",
+   "area": "look, liquid",
+   "what": "After a block lands in the front sea, the splash leaves water on top of the island's soil up to the summit. The look takes each of those columns as a sea at the water's top, so the meniscus at the glass runs as a tilted line up the slope instead of level at 40 px, from 2 s to the end of the run. Whether the water is a film on the soil or in its pores is not known yet; either way the soil should read as wet soil, not as sea.",
+   "measured": "Last frame, 3.6 s after landing, front flat. dump-soil-front: water on top at columns 120, 140, 160, 45 / 54 / 63 px; look level 47 / 54 / 58. dump-sand-front: water on top at columns 160 to 280 up to 80 px (the summit), look level 61 to 76. dump-gravel-front: look level 42 to 76 over columns 100 to 220. Sea at rest 40.",
+   "where": "front flat after any splash onto the island",
+   "expected": "Look sea level horizontal, within a few px of the particles' sea; a wet slope drawn as darker soil.",
+   "suspect": "surface.wgsl gives LIQUID_TOP to any column whose top run is liquid, and a few px of water over the soil is enough. A water level needs a body of liquid of some depth, or the same level as the sea columns beside it.",
+   "test": "A flats look case: a gravel block into the front sea, then look_level_px over the island's columns at 4 s: no column more than 3 px over the sea's level.",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/slope-film.png",
+     "caption": "dump-soil-front 2.0, 3.0, 3.9 s, look over cards"
+    }
+   ]
+  },
+  {
+   "id": "impact-rectangles",
+   "n": 33,
+   "name": "Impact boxes",
+   "layer": "hinterland",
+   "round": 3,
+   "thumb": {
+    "src": "r3/impact-holes.png"
+   },
+   "title": "During an impact the water shows hard-edged rectangles: black holes, light-blue boxes at the bed, grey slabs",
+   "short": "black and blue boxes in impacts",
+   "severity": "medium",
+   "area": "look",
+   "what": "For one to three frames as a block lands, rectangles with straight edges appear in the front water: black (the background) inside the water beside the block, a light-blue box on the seabed under it, a grey slab standing at the shore. Nothing in the cards matches their edges.",
+   "measured": "dump-soil-front 0.8 to 1.0 s; dump-gravel-front 1.0 to 1.3 s. By eye at 100 ms.",
+   "where": "3D look, front flat, under and beside a landing block",
+   "expected": "Water and the block, nothing rectangular.",
+   "suspect": "Columns where the bed march or glass.wgsl finds no bed or no surface word (the block is the surface, the water under it a hole) and fills the cut face with the background or the water's colour to a fixed row.",
+   "test": "",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/impact-holes.png",
+     "caption": "dump-soil-front 0.8, 0.9, 1.0, 1.2 s, look over cards"
+    }
+   ]
+  },
+  {
+   "id": "rest-flicker",
+   "n": 34,
+   "name": "Rest flicker",
+   "layer": "hinterland",
+   "round": 3,
+   "thumb": {
+    "src": "r3/rest-teeth.png"
+   },
+   "title": "At rest the meniscus steps and flickers frame to frame; spray dots and light streaks over the seas with nothing done",
+   "short": "meniscus flickers at rest",
+   "severity": "low",
+   "area": "look, liquid",
+   "what": "With nothing done the meniscus at the glass has 1 px teeth and steps that move every 100 ms, a few spray dots hang over the back sea by the shore, and diagonal light streaks fan across the back seas from the island. The steps come from the matter: the front sea's top has notches several px deep where bug 10's voids reach the surface.",
+   "measured": "rest, last frame: the particles' top 33 px at column 320, 37 at column 20, 38 at 380, against 40. Teeth and dots by eye at 100 ms, 2.0 to 2.3 s.",
+   "where": "3D look at rest, front glass and back seas",
+   "expected": "A still sea is a still line.",
+   "suspect": "The meniscus follows each column's top particle row with no smoothing in time or across; the notches are bug 10. The streaks are the ripple and glint terms on a sea that is not quite still.",
+   "test": "",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/rest-teeth.png",
+     "caption": "rest 2.0, 2.1, 2.2 s, the left sea and the shore"
+    }
+   ]
+  },
+  {
+   "id": "bed-terraces",
+   "n": 35,
+   "name": "Bed terraces",
+   "layer": "hinterland",
+   "round": 3,
+   "thumb": {
+    "src": "r3/tower-pour.png",
+    "crop": [
+     0,
+     110,
+     200,
+     68
+    ]
+   },
+   "title": "The seabed seen through the front water is drawn as hard-edged terraces",
+   "short": "seabed in steps",
+   "severity": "low",
+   "area": "look",
+   "what": "Through the glass the bed under the front sea is a staircase of flat rectangular terraces with sharp risers, where the island's slope under water is a smooth slope in the cards.",
+   "measured": "Every film at rest; tower-pour strip, 0.1 s, under the sea.",
+   "where": "3D look, the fish tank (under the front surface)",
+   "expected": "The bed as a slope, its grain showing.",
+   "suspect": "The bed march fills rows per depth step from the back flats' bed at their own pixel (twice the front's), so each step is one back pixel tall.",
+   "test": "",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/tower-pour.png",
+     "caption": "water-sea-front 0.1 s, the bed under the left sea",
+     "crop": [
+      0,
+      100,
+      200,
+      78
+     ],
+     "scale": 2
+    }
+   ]
+  },
+  {
+   "id": "stream-hollow",
+   "n": 36,
+   "name": "Hollow stream",
+   "layer": "front",
+   "round": 3,
+   "thumb": {
+    "src": "r3/stream-hollow.png"
+   },
+   "title": "A pour's stream is an hourglass with holes down its middle",
+   "short": "pour stream hollow",
+   "severity": "medium",
+   "area": "liquid, pour, GPU",
+   "what": "The first blob out of the tap is a bar, then a bow-tie, then an X with a hole in it; the stream behind it flares into a funnel wider than the nozzle at the top and carries a row of voids down its centre for the whole pour. Water and lava alike.",
+   "measured": "water-sea-front cards 0.1 to 0.6 s: bar, bow-tie, X with a hole at 0.4 s, at 0.6 s a void a third of the stream's width over a third of its length. lava-sea-front cards 0.6 to 2.0 s: a column of holes down the centre throughout. water-summit-front 1.0 to 2.0 s: a hole under the nozzle. Seen on three flats; not yet checked on one.",
+   "where": "any pour from the tap",
+   "expected": "A solid stream narrowing as it speeds up, its width as the square root of the nozzle speed over its speed; no holes.",
+   "suspect": "Rows placed a tick at a time into air, pushed apart sideways by the overfill correction before they fall, the centre emptying; or the pressure solve taking the stream as a body with air inside. ADR 0061's source does nothing in air, so not that.",
+   "test": "A case: water poured into air on one flat; no void wider than 2 px inside the stream between the nozzle and the sea.",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/stream-hollow.png",
+     "caption": "lava-sea-front 0.4 to 2.0 s, look over cards"
+    }
+   ]
+  },
+  {
+   "id": "depth-slosh-floods",
+   "n": 37,
+   "name": "Depth flood",
+   "layer": "hinterland",
+   "round": 3,
+   "thumb": {
+    "src": "r3/depth-flood.png"
+   },
+   "title": "Water poured into a flat behind floods the front: it rises 2.5 times as far as the flats behind and over its island",
+   "short": "pour behind floods the front",
+   "severity": "high",
+   "area": "crossing",
+   "what": "A pour into the middle flat's sea reaches the front a second later and keeps coming: the front climbs 42 px, over its own summit at 80, while the flats behind have risen 8 of their pixels (16 front px of height). It then swings 20 px either way and is still 23 px up at 10 s against 16 to 18 behind. A gravel block dropped in the middle flat does the same at two thirds the size. The front holds 9 percent of the water and takes 21 percent of what was poured. Relates to bugs 21 and 22, which are about how slowly and how unevenly the flats settle; this is the size of the swing.",
+   "measured": "tmp/r3-mass-pour-mid, water by flat in front px and level in own px: start 6660 / 29920 / 40144, levels 40 / 46 / 46. 4.0 s: 14832 / 35076 / 46016, levels 82 / 51 / 47. 7.0 s: 8584, level 47. 9.5 s: 10804, level 66. 10 s: levels 63 / 55 / 54. tmp/r3-mass-gravel-mid: front 40 to 64 at 4.5 s, 42 at 8 s, 48 at 10 s. Mass over all flats exact throughout.",
+   "where": "any pour or splash on a flat behind the front",
+   "expected": "Each flat's rise in world height near the same, 16 to 18 front px here; a slosh between flats peaking at most twice that and damped within two periods.",
+   "suspect": "The front is the smallest reservoir (its pixels half as wide, its seas narrow), so the same discharge moves it two to four times as far, and tau of 2 s damps too little for that; the head compared in own pixels per flat (bug 22).",
+   "test": "A case: water poured into the middle flat on three flats; the front's peak rise at most 1.5 times the flats behind, all within 3 cm at 10 s.",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/depth-flood.png",
+     "caption": "water-sea-mid 2.0 to 4.8 s, look over cards: the front sea over the island"
+    },
+    {
+     "kind": "table",
+     "caption": "tmp/r3-mass-pour-mid: water per flat (front px) and level (own px)",
+     "head": [
+      "s",
+      "w0",
+      "level0",
+      "w1",
+      "level1",
+      "w2",
+      "level2"
+     ],
+     "rows": [
+      [
+       0,
+       6660,
+       40,
+       29920,
+       46,
+       40144,
+       46
+      ],
+      [
+       2,
+       7044,
+       40,
+       41988,
+       51,
+       46892,
+       47
+      ],
+      [
+       3,
+       8508,
+       47,
+       37700,
+       51,
+       49716,
+       54
+      ],
+      [
+       4,
+       14832,
+       82,
+       35076,
+       51,
+       46016,
+       47
+      ],
+      [
+       5,
+       13448,
+       70,
+       37704,
+       51,
+       44772,
+       49
+      ],
+      [
+       7,
+       8584,
+       47,
+       39552,
+       57,
+       47788,
+       54
+      ],
+      [
+       9.5,
+       10804,
+       66,
+       36968,
+       53,
+       48152,
+       54
+      ],
+      [
+       10,
+       10548,
+       63,
+       37640,
+       55,
+       47736,
+       54
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "water-inside-lava",
+   "n": 38,
+   "name": "Water in lava",
+   "layer": "front",
+   "round": 3,
+   "thumb": {
+    "src": "r3/lava-flat.png"
+   },
+   "title": "Water poured over by lava stays inside it at the seabed for seconds, at 20 C against white-hot lava",
+   "short": "water trapped inside lava",
+   "severity": "medium",
+   "area": "lava, heat, liquid",
+   "what": "Lava poured into the front sea sinks to the bed and spreads as a blob with blue water particles all through it from 2 to 4 s. The water next to it stays at 20 C while the lava is still white-hot at 10 s. Water touching lava would boil, and water inside lava, three times lighter, would be squeezed out and rise. Adds to bug 4 (no steam, no crust) and bug 13 (liquids do not layer).",
+   "measured": "lava-sea-front cards and look 2.0 to 3.9 s. Inspect lava-sea field-temp-0-10: lava at full temperature at 10 s, a dark-red rim a pixel thick on the water beside it.",
+   "where": "lava in water, front flat",
+   "expected": "Water out of the lava within a fraction of a second; steam and a dark crust where they meet (fire, smoke and steam: the look decides).",
+   "suspect": "Bug 13's layering, and the heat exchange between liquids too small to boil anything at this pixel size.",
+   "test": "",
+   "evidence": [
+    {
+     "kind": "img",
+     "src": "r3/lava-flat.png",
+     "caption": "lava-sea-front 2.5, 3.2, 3.9 s, look over cards"
+    },
+    {
+     "kind": "img",
+     "src": "lava-sea/field-temp-0-10.png",
+     "caption": "lava-sea, temperature 10 s, front flat"
+    }
+   ]
   }
  ]
 }
