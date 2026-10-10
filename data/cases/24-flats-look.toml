@@ -128,3 +128,30 @@ to = 3.0
 range = [0, 14]
 kind = "look"
 basis = "Steps of a look pixel or more between neighbouring columns' meniscus rows (look:meniscus teeth). Before the fix the teeth grow as the sea's top roughens: max 33 and 31 over two runs, 15 to 30 a frame after 2.4 s, each a flat pixel (3 rows). After, within a pixel of the flat of the level the line takes the highest level 3 columns either side, the picture's water over it left to the march and a dip under it filled: max 8 and 10, what is left where the sea's mean top itself steps by a pixel. 14 is 1.4 times the worst after; the GPU path differs run to run past 0.5 s."
+
+[[case]]
+id = "flats/jet-width-look"
+category = "flats"
+title = "a pour's jet is drawn as wide as its particles"
+about = "Bug 17. The island, 3 s of water poured into the front sea at x 0.15, as inspect's water-sea does, filmed at 4 Hz. Above the sea the front's water at the glass is the particles' own picture; look:jet width takes, row by row, the run of drawn pixels round it less its own pixels, leaving out 24 look pixels over the sea's top where a splash meets the jet's foot. Before c02668b (matter in the air is not the surface, bug 30) the jet's column took the jet's top for its level and the water under it was seen through as sea: a slab a jet wide from the jet's top to the bed, its lit meniscus the flat top the bug saw."
+flats = 3
+setup = "island"
+seconds = 3.0
+sample_hz = 4
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.15
+for_s = 3.0
+[[case.series]]
+name = "over"
+measure = "look:jet width/over"
+[[case.series]]
+name = "jet"
+measure = "look:jet width/jet px"
+[[case.expect]]
+series = "over"
+reduce = "max"
+range = [0, 12]
+kind = "look"
+basis = "Frame pixels the drawn jet is wider than its particles' picture in its worst row. At 597c426, before c02668b, 63 to 102 in every sample from 0.25 s over two runs, the jet's own picture 24 to 114 wide and mostly hidden behind the slab; at 26fade2 with this batch, 0 and 6 over two runs (6 is 2 look px, the bug's tolerance). 12 is twice the worst after and under a fifth of the least before."
