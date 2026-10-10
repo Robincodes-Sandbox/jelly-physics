@@ -173,7 +173,14 @@ per-pixel raymarch first planned. On by default with flats; `?depth=0` starts wi
 - **One surface a flat and column** (`surface.wgsl`): the top of the first run of three drawn pixels that are not
   terrain, read from the picture each frame, with its colour (a liquid's from the run's third pixel, under the
   bright surface row). `edges` carries the nearest real surface over a flat's wall columns; `shape` keeps a ±10
-  column average beside the raw row.
+  column average beside the raw row. A run with AIRGAP (4) rows of air under it before the ground is matter in the
+  air, not the surface, and the search goes on under the gap (2026-10-10, bug 30); otherwise a falling block, a pour's
+  first blob or a splash's jet was the column's top, and the march stood it on the bed as a tower. A row of the gap is
+  open in its column and in a neighbour's, or a void a pixel wide in moving water reads as one and the sea drops a
+  line; both neighbours missed a curved splash's gap. A drop and a sliver of liquid (air 3 px either side, 16 px for
+  falling liquid, a stream) count as air; matter that stands in flight does not, as in a crater under a lava pour it
+  is the heap. `flats/block-in-air-look` guards it: the look over the block's columns 64 to 127 rows over the sea
+  before, 0 after.
 - **Between flats** a surface at depth t is `mix(shapeA, shapeB, u) + detailA (1-u)^3 + detailB u^3`: landforms
   morph from one flat into the next while a grain or a drift of debris stays local rather than drawn out in depth.
   Flats mix by world column, narrowing by the flats' ratio a flat back (`pow(0.8, t - f)`), so lines running back in

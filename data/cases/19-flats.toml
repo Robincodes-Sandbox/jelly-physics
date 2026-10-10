@@ -1147,3 +1147,44 @@ from = 3.5
 range = [0, 0]
 kind = "conservation"
 basis = "mass exact in integer units once the pour stops"
+
+[[case]]
+id = "flats/block-in-air-look"
+category = "flats"
+title = "a block of water falling over the front's sea is drawn as itself, not as a tower to the bed"
+about = "The island; a 80 by 60 px block of water let go 0.3 s in over the front's left sea, which it meets at about 0.85 s. The look's height (word 0) in the block's columns against the top of the particles not in flight (falling slower than 0.5 m/s): the sea under the block. Before surface.wgsl looked under matter with air beneath it (bug 30), the block's top was the columns' surface from 0.4 s, a tower from the block to the bed, 50 and more rows over the sea."
+flats = 3
+setup = "island"
+seconds = 1.2
+sample_hz = 20
+[[case.do]]
+fill = "water"
+flat = 0
+at = 0.3
+rect = [20, 110, 100, 170]
+[[case.series]]
+name = "air_px"
+measure = "look_air_px"
+flat = 0
+region = [30, 0, 90, 400]
+[[case.series]]
+name = "air_cols"
+measure = "look_air_cols"
+flat = 0
+region = [30, 0, 90, 400]
+[[case.expect]]
+series = "air_px"
+reduce = "max"
+from = 0.4
+to = 0.75
+range = [0, 8]
+kind = "look"
+basis = "the look's height over the block's columns at the sea while the block is in the air (0 measured; 64 to 127 rows over, all 60 columns, with the block as the surface)"
+[[case.expect]]
+series = "air_cols"
+reduce = "max"
+from = 0.4
+to = 0.75
+range = [0, 3]
+kind = "look"
+basis = "no column of the block's stood more than 8 rows over the sea (0 measured; 60 of 60 with the block as the surface)"

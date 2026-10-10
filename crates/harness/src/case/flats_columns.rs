@@ -1,7 +1,7 @@
 //! The flats cases' column by column comparisons of the particles with the look's words: the dump (`jp cases --dump`
 //! on a flats case), the bed's material, and the look's height over matter at rest.
 
-use super::{columns_of, local, tops, weight, word_f, words, Filter, Sample, MISS_PX, RUN_PX};
+use super::{columns_of, levels, local, median_spread, tops, weight, word_f, words, Filter, Sample, MISS_PX, RUN_PX};
 use crate::scenes::WALL;
 
 /// Every column of every flat at one sample, as CSV: the particles' top (rows above the inner floor) and whether it
@@ -161,4 +161,29 @@ pub(super) fn pack(s: &Sample, fl: &Filter, q: f64) -> f64 {
     let mut v: Vec<u32> = n.into_values().collect();
     v.sort_unstable();
     v.get(((v.len() as f64 - 1.0) * q).round() as usize).map_or(f64::NAN, |&c| f64::from(c))
+}
+
+
+/// Rows over the flat's sea a falling block's or a splash's look may stand: a wave's crest, and a liquid's top drawn by
+/// its smoothed density a few rows over its particles.
+const AIR_PX: f32 = 8.0;
+
+/// In the filter's region, the look's height (word 0) against the flat's sea level (`level_px` over the whole flat): the
+/// most rows over and the columns over by more than AIR_PX. Matter in the air (a block let go, a pour's first blob, a
+/// splash's jet) taken for the surface stands the column up to it as a tower over the sea (bug 30). Not the particles'
+/// top: the sea's top moves down faster than a heap's at rest under a block coming in.
+pub(super) fn look_air(s: &Sample, fl: &Filter) -> [f64; 2] {
+    if s.surf.is_empty() {
+        return [f64::NAN; 2];
+    }
+    let flat = Filter { flat: Some(fl.flat.unwrap_or(0)), region: None, ..*fl };
+    let sea = median_spread(levels(s, &flat)).0 as f32;
+    let fl = Filter { region: fl.region, ..flat };
+    let (mut most, mut over) = (0.0f32, 0usize);
+    for w in words(s, &fl).filter(|w| w[0] != 0) {
+        let d = w[0] as f32 - WALL as f32 - sea;
+        most = most.max(d);
+        over += usize::from(d > AIR_PX);
+    }
+    [f64::from(most), over as f64]
 }

@@ -28,23 +28,30 @@ const SLAB_DEPTH: f32 = 0.4;
 /// A face counts as a slab once it is 3 look pixels wide: a single column of steep sea is a crest's edge.
 const SLAB_W: usize = 3 * LOOK_PX;
 
-/// The front's water line in each column: its top meniscus row, or the top of its first run of front water at least
-/// WATER_MIN deep with no sky straight under it.
+/// The front's water line in each column: the first run of front water and meniscus rows with no sky and no sea at
+/// depth straight under it, at its meniscus row if it has one, else at its top if it is at least WATER_MIN deep.
 fn waterline(f: &Frame, x: usize) -> Option<usize> {
     let w = f.w;
-    if let Some(y) = (0..f.h).find(|&y| f.prov[y * w + x].kind == Kind::Meniscus) {
-        return Some(y);
-    }
     let mut y = 0;
     while y < f.h {
         let top = y;
-        while y < f.h && f.prov[y * w + x].kind == Kind::FrontWater {
+        let mut meniscus = None;
+        while y < f.h && matches!(f.prov[y * w + x].kind, Kind::FrontWater | Kind::Meniscus) {
+            if meniscus.is_none() && f.prov[y * w + x].kind == Kind::Meniscus {
+                meniscus = Some(y);
+            }
             y += 1;
         }
-        // Sky straight under the run: a drop falling in front of the horizon, not a surface.
-        let in_flight = y < f.h && f.prov[y * w + x].kind == Kind::Sky;
-        if y - top >= WATER_MIN && !in_flight {
-            return Some(top);
+        // Sky or a sea at depth straight under the run: a drop falling in front of the horizon or a splash in front of
+        // the far sea, not a surface. The front's own sea is cut down to its bed and never has either under it.
+        let in_flight = y < f.h && matches!(f.prov[y * w + x].kind, Kind::Sky | Kind::Sea);
+        if !in_flight {
+            if meniscus.is_some() {
+                return meniscus;
+            }
+            if y - top >= WATER_MIN {
+                return Some(top);
+            }
         }
         y += 1;
     }

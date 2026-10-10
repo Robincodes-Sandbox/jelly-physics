@@ -94,6 +94,8 @@ pub const NAMES: &[(&str, &str)] = &[
     ("look_over_rest_cols", ""),
     ("look_under_rest_px", "px"),
     ("look_under_rest_cols", ""),
+    ("look_air_px", "px"),
+    ("look_air_cols", ""),
     ("look_bed_agree", ""),
     ("heap_depth", "flats"),
     ("heap_peak_px", "front px"),
@@ -449,6 +451,8 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
         "look_over_rest_cols" => look_rest(s, fl)[1],
         "look_under_rest_px" => look_rest(s, fl)[2],
         "look_under_rest_cols" => look_rest(s, fl)[3],
+        "look_air_px" => look_air(s, fl)[0],
+        "look_air_cols" => look_air(s, fl)[1],
         "look_bed_agree" => bed_columns(s, fl)?.1,
         "look_columns_share" => {
             let n = columns(s, fl);
@@ -554,4 +558,4 @@ mod tests;
 #[path = "flats_columns.rs"]
 mod columns;
 pub use columns::columns_csv;
-use columns::{bed_materials, look_rest};
+use columns::{bed_materials, look_air, look_rest};

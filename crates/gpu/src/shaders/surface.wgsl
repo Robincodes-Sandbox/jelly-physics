@@ -1,6 +1,7 @@
 // The 3D look's height field (ADR 0050, `live/flats.rs`): each flat's surface per column, read by `relief.wgsl`. From
-// the flat's top down, the first pixel with RUN drawn pixels from it down is the surface: a lone drop or grain in the
-// air is not, and the box's terrain is not matter. Per flat and column WORDS words: the surface's row above the flat's
+// the flat's top down, the first pixel with RUN drawn pixels from it down that is held up is the surface: a lone drop or
+// grain in the air is not, nor matter with AIRGAP rows of air under it before the ground (a falling block, a splash's
+// blob), nor a sliver of liquid with air either side (a jet, a falling stream), and the box's terrain is not matter. Per flat and column WORDS words: the surface's row above the flat's
 // floor (0 for none); its colour, with LIQUID_TOP set when it is a liquid's: a liquid's from BODY rows down,
 // below the bright surface row, as water seen from above is its body's colour; the water's level (`shape`, an f32).
 // Then the bed: under a liquid surface, the first of two pixels of matter not liquid within PORE rows, or the box's ground, and
@@ -15,6 +16,12 @@
 @group(0) @binding(6) var<storage, read_write> surf: array<u32>;
 
 const RUN: u32 = 3u;
+// Rows of air under a run that leave it in the air (bug 30): more than a loose heap's pores, fewer than a block's fall.
+const AIRGAP: u32 = 4u;
+// Liquid with air this many pixels either side in its row is a sliver in the air, not a body's top: a splash's jet.
+// Falling liquid, a pour's stream, is taken wider; a dam break's column falls too but is wider than this.
+const NARROW: u32 = 3u;
+const NARROW_FALL: u32 = 16u;
 // Heap slices in depth, a flat's worth (`heaps`), two words each from word HEAPS.
 const SLICES: u32 = 9u;
 const HEAPS: u32 = 10u;
@@ -73,6 +80,56 @@ fn stands(c: u32) -> f32 {
     return 0.0;
 }
 
+// Pixel c shows nothing: no matter, the background, or a drop.
+fn open(c: u32) -> bool {
+    let p = img[c];
+    return terrain(c) == 0u && (p == 0u || (p & 0xffffffu) == ctl_bg() || (flags[c] & SPRAY) != 0u);
+}
+fn ctl_bg() -> u32 { return look[0] & 0xffffffu; }
+
+// Liquid on pixel c of row ly, column x, with nothing either side k pixels out: a sliver in the air. The box's edge is a
+// wall, not air.
+fn sliver(c: u32, x: u32, k: u32) -> bool {
+    return x >= k && x + k < ctl.vw && open(c - k) && open(c + k);
+}
+
+// Whether pixel c is no part of a surface: a drop, falling matter that stands, or a sliver of liquid in the air.
+fn loose(c: u32, x: u32, st: f32) -> bool {
+    let fl = flags[c];
+    if ((fl & SPRAY) != 0u || ((fl & FALLING) != 0u && st > 0.0)) { return true; }
+    let wet = (fl & LIQUID) != 0u && st == 0.0;
+    return wet && (sliver(c, x, NARROW) || ((fl & FALLING) != 0u && sliver(c, x, NARROW_FALL)));
+}
+
+// Air on pixel c and a neighbour beside it: under a run, the air of a fall, not a void a pixel wide in a body of liquid
+// that a particle has just left. Both neighbours would miss the air under a curved splash. The box's edge counts.
+fn wide(c: u32, x: u32) -> bool {
+    return open(c) && (x == 0u || open(c - 1u) || x + 1u >= ctl.vw || open(c + 1u));
+}
+
+// From row ly down, the row where AIRGAP rows of air end under matter in the air, or 0 where the matter is held up by
+// matter or ground all the way down (the flat's floor holds it).
+fn hung(base: u32, x: u32, ly: u32) -> u32 {
+    var gap = 0u;
+    for (var k = 0u; k < MAX_ROWS; k++) {
+        if (k > ly) { return 0u; }
+        let y = ly - k;
+        if (base + y >= ctl.vh) { continue; }
+        let c = (base + y) * ctl.vw + x;
+        let t = terrain(c);
+        if (t != 0u && (t >> 24u) != 0xfeu) { return 0u; }
+        // Air, a drop or a sliver of liquid; not matter that stands in flight, which in a crater under a pour is the heap.
+        let st = stands(c);
+        if (wide(c, x) || (st == 0.0 && loose(c, x, st))) {
+            gap += 1u;
+            if (gap >= AIRGAP) { return y + 1u; }
+        } else {
+            gap = 0u;
+        }
+    }
+    return 0u;
+}
+
 @compute @workgroup_size(256)
 fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
@@ -95,18 +152,20 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
     var body = 0u;
     var tops = 0.0;
     var beds = 0.0;
+    // Rows at and above this were matter in the air or the air under it.
+    var below = 0xffffffffu;
     for (var r = 0u; r < MAX_ROWS; r++) {
         if (r >= fh || bed != 0u || (run >= RUN && (col & LIQUID_TOP) == 0u)) { break; }
         let ly = fh - 1u - r;
         let c = (base + ly) * ctl.vw + x;
-        if (base + ly >= ctl.vh) { continue; }
+        if (base + ly >= ctl.vh || ly >= below) { continue; }
         let t = terrain(c);
         let p = img[c];
         let ground = t != 0u && (t >> 24u) != 0xfeu;
         let st = stands(c);
         // A liquid that stands is matter, as a grain is.
         let wet = (flags[c] & LIQUID) != 0u && st == 0.0;
-        let drop = (flags[c] & SPRAY) != 0u || ((flags[c] & FALLING) != 0u && st > 0.0);
+        let drop = loose(c, x, st);
         if (run >= RUN) {
             // Under a liquid surface, down to its bed: the box's ground, or two pixels of matter that is not liquid within
             // PORE rows, so a heap with water in its pores is the bed and a grain sinking through the water is not.
@@ -140,6 +199,12 @@ fn surface(@builtin(global_invocation_id) id: vec3<u32>) {
             if (nwet * 2u > RUN || (run == 0u && RUN == 1u)) { col = (p & 0xffffffu) | LIQUID_TOP; }
         }
         run += 1u;
+        if (run == RUN && (col & LIQUID_TOP) != 0u) {
+            // Liquid in the air is not the surface: look on under the air beneath it. Matter that stands is left out of
+            // the run in flight, and a heap's pores stacked deep would read as air.
+            let gap = hung(base, x, ly);
+            if (gap != 0u) { run = 0u; below = gap - 1u; }
+        }
     }
     if (run < RUN) { h = 0u; }
     // A wet top with its bed close under it is a heap standing in the water, its pores full: ground.
