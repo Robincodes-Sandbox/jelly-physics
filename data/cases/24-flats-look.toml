@@ -55,7 +55,7 @@ basis = "no line of glass down the landing block (`look:glass lines`: a run of t
 id = "flats/block-landing-boxes-look"
 category = "flats"
 title = "a soil block landing in the front sea leaves no boxes in the water"
-about = "Bug 33. A soil block 60 by 40 px dropped into the front's left sea (round 3's dump-soil-front), filmed at 10 Hz to 1.3 s through its landing at 0.8 to 1.2 s. The block lands column by column: a column that has stopped is a tall narrow heap whose cone, at the glass, spreads over the columns beside it where the block still falls and the water under it is the front's surface."
+about = "Bug 33. A soil block 60 by 40 px dropped into the front's left sea (round 3's dump-soil-front), filmed at 10 Hz to 1.3 s through its landing at 0.8 to 1.2 s. The block lands column by column: a column that has stopped is a tall narrow heap whose cone, at the glass, spreads over the columns beside it where the block still falls and the water under it is the front's surface. The splash's crest beside it shadowed the heap's foot black until the light was cast by the ground alone."
 flats = 3
 setup = "island"
 seconds = 1.3
@@ -82,7 +82,7 @@ series = "dark"
 reduce = "max"
 range = [0, 100]
 kind = "look"
-basis = "Not fixed, kept WRONG. The stopped columns' cone between the glass and the front flat faces the eye and is lit at about 0.13 of its colour (ambient times the hollow's occlusion floor, almost no key): a black bar beside the block. Max 585, 693, 738 and 603 px before, 513 to 909 over six runs after the box fix; 0 before the landing and 9 to 54 once it has settled, so 100 is a scene with no black face in it."
+basis = "Ground, a heap or the seabed drawn under luma 20 (look:dark faces). The heap's face beside the block, between the glass and the front flat, was lit at about 0.13 of its colour: in full shadow and at the occlusion's floor, both cast by the landing splash's crest, water standing in the light field as if it were ground. Max 585, 693, 738 and 603 px before the box fix, 513 to 909 over six runs after it, 540 at 0.9 s in two runs at 3fe4928. With the shadow and the occlusion taken over the ground under any liquid (light.wgsl CAST): 9 and 9 in two runs, 0 before the landing and once it has settled. 100 is a scene with no black face in it."
 [[case]]
 id = "flats/slope-film-look"
 category = "flats"

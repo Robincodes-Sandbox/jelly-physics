@@ -54,12 +54,36 @@ fn depth_px(t: f32) -> f32 {
     return ctl.cam[1].z * pow(ctl.cam[1].w, max(t, 0.0));
 }
 
+// Word wd of the field at depth t under frame x as `rise` left it, a row: mixed from the steps and columns either side,
+// so the light and the shadow read the field rather than the landscape again. SURFACE is the surface, CAST the ground
+// under any liquid, which is what casts a shadow and closes in the sky: a splash's crest or a wave standing over the
+// ground is water the light passes through, and over a heap's foot beside a landing block it drew the cone's face at
+// 0.13 of its colour, in full shadow and at the occlusion's floor (bug 33).
+const SURFACE: u32 = 0u;
+const CAST: u32 = 3u;
+
+fn sampled(t: f32, x: f32, wd: u32) -> f32 {
+    let w = ctl.vw;
+    let span = f32(min(ctl.nflat, 5u) - 1u) + FORE;
+    let kf = clamp((t + FORE) / span * f32(STEPS), 0.0, f32(STEPS));
+    let k0 = min(u32(kf), STEPS - 1u);
+    let u = kf - f32(k0);
+    let xf = clamp(x - 0.5 - ctl.cam[0].x * t, 0.0, f32(w - 1u));
+    let x0 = min(u32(xf), w - 2u);
+    let v = xf - f32(x0);
+    let e = FW * (k0 * w + x0) + wd;
+    let a = mix(bitcast<f32>(steps[e]), bitcast<f32>(steps[e + FW]), v);
+    let b = mix(bitcast<f32>(steps[e + FW * w]), bitcast<f32>(steps[e + FW * (w + 1u)]), v);
+    return mix(a, b, u) + ctl.cam[0].y * t;
+}
+
+
 // How far the field stands over row y at depth t + dt under frame x + dx, less the rise in the frame a level surface
 // takes from t to there behind the front (none over the slab before it).
-fn over(t: f32, x: f32, y: f32, dt: f32, dx: f32) -> f32 {
+fn over(t: f32, x: f32, y: f32, dt: f32, dx: f32, wd: u32) -> f32 {
     let last = f32(min(ctl.nflat, 5u) - 1u);
     let tk = clamp(t + dt, -FORE, last);
-    return sampled(tk, x + dx) - y - ctl.cam[1].x * (max(tk, 0.0) - max(t, 0.0));
+    return sampled(tk, x + dx, wd) - y - ctl.cam[1].x * (max(tk, 0.0) - max(t, 0.0));
 }
 
 // How much of the key reaches the surface at depth t, frame x, row y: a march toward it over the field, 1 in the open,
@@ -74,7 +98,7 @@ fn sunlit(t: f32, x: f32, y: f32) -> f32 {
         d += SHADOW_STEP * (1.0 + SHADOW_GROW * f32(k));
         let dt = l.z * d / px;
         if (t + dt > last) { break; }
-        let h = l.y * d - over(t, x, y, dt, l.x * d) + SHADOW_BIAS;
+        let h = l.y * d - over(t, x, y, dt, l.x * d, CAST) + SHADOW_BIAS;
         v = min(v, clamp(h / (PENUMBRA * d), 0.0, 1.0));
         if (v <= 0.0) { break; }
     }
@@ -89,8 +113,8 @@ fn occlusion(t: f32, x: f32, y: f32) -> f32 {
     var r = AO_NEAR;
     for (var i = 0u; i < AO_RADII; i++) {
         let dt = r / px;
-        occ += clamp(0.5 * (over(t, x, y, 0.0, r) + over(t, x, y, 0.0, -r)) / r, 0.0, 1.0);
-        occ += clamp(0.5 * (over(t, x, y, dt, 0.0) + over(t, x, y, -dt, 0.0)) / r, 0.0, 1.0);
+        occ += clamp(0.5 * (over(t, x, y, 0.0, r, CAST) + over(t, x, y, 0.0, -r, CAST)) / r, 0.0, 1.0);
+        occ += clamp(0.5 * (over(t, x, y, dt, 0.0, CAST) + over(t, x, y, -dt, 0.0, CAST)) / r, 0.0, 1.0);
         r *= 2.0;
     }
     return max(1.0 - AO_STRENGTH * occ / f32(2u * AO_RADII), AO_FLOOR);
@@ -101,10 +125,10 @@ fn occlusion(t: f32, x: f32, y: f32) -> f32 {
 fn lighting(t: f32, x: f32, y: f32, wet: bool) -> Lit {
     let last = f32(min(ctl.nflat, 5u) - 1u);
     let sx = select(SLOPE, SLOPE_WET, wet);
-    let hx = (sampled(t, x + sx) - sampled(t, x - sx)) / (2.0 * sx);
+    let hx = (sampled(t, x + sx, SURFACE) - sampled(t, x - sx, SURFACE)) / (2.0 * sx);
     let ta = max(t - 0.04, -FORE);
     let tb = min(t + 0.04, last);
-    let ht = (over(t, x, 0.0, tb - t, 0.0) - over(t, x, 0.0, ta - t, 0.0)) / (tb - ta);
+    let ht = (over(t, x, 0.0, tb - t, 0.0, SURFACE) - over(t, x, 0.0, ta - t, 0.0, SURFACE)) / (tb - ta);
     let n = normalize(vec3<f32>(-clamp(hx, -8.0, 8.0), 1.0, -clamp(ht / depth_px(t), -8.0, 8.0)));
     return Lit(n, sunlit(t, x, y), occlusion(t, x, y));
 }

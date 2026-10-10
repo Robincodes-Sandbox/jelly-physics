@@ -221,23 +221,6 @@ fn depth_at(k: u32) -> f32 {
     return -FORE + f32(k) * (f32(min(ctl.nflat, 5u) - 1u) + FORE) / f32(STEPS);
 }
 
-// The surface's row at depth t under frame x as `rise` left it: mixed from the steps and columns either side, so
-// the light and the shadow read the field rather than the landscape again.
-fn sampled(t: f32, x: f32) -> f32 {
-    let w = ctl.vw;
-    let span = f32(min(ctl.nflat, 5u) - 1u) + FORE;
-    let kf = clamp((t + FORE) / span * f32(STEPS), 0.0, f32(STEPS));
-    let k0 = min(u32(kf), STEPS - 1u);
-    let u = kf - f32(k0);
-    let xf = clamp(x - 0.5 - ctl.cam[0].x * t, 0.0, f32(w - 1u));
-    let x0 = min(u32(xf), w - 2u);
-    let v = xf - f32(x0);
-    let e = FW * (k0 * w + x0);
-    let a = mix(bitcast<f32>(steps[e]), bitcast<f32>(steps[e + FW]), v);
-    let b = mix(bitcast<f32>(steps[e + FW * w]), bitcast<f32>(steps[e + FW * (w + 1u)]), v);
-    return mix(a, b, u) + ctl.cam[0].y * t;
-}
-
 // The bed's colour at depth t under frame x, a heap's or the nearer flat's, lit as under water: dimmed, with moving caustics.
 fn bed(t: f32, x: f32, row: u32) -> vec3<f32> {
     return caustics(bed_colour(t, x), t, x, row);

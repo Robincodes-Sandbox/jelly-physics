@@ -253,6 +253,12 @@ far above the level to the cloud, is the next step.
   flat pixels deep; pores and the water among a heap's grains stay as drawn (`flats/block-landing-boxes-look`). The
   cone's face between the glass and the front flat, turned to the eye in the hollow, still lights at about 0.13 of its
   colour: the black bar beside the block, kept WRONG in the same case.
+- **Water casts no shadow and closes in no sky** (2026-10-10, bug 33's black bar). The shadow march and the occlusion
+  read the field's ground under any liquid (`light.wgsl` `CAST`, `rise`'s fourth word), the normal still the surface
+  (`SURFACE`). A landing splash's crest stood in the field as a wall of ground: the heap's face beside the block, between
+  the glass and the front flat, was in its full shadow and at the occlusion's floor, lit at 0.13 of its colour.
+  look:dark faces max 540 px to 9 (`flats/block-landing-boxes-look`); at rest no visible change, a sea's waves are too
+  low to shade.
 - **The meniscus at the glass sits at the level, not at each column's top** (2026-10-10, bug 34). At rest the front
   sea's top is rough by a flat pixel where its particles jostle and notched where voids reach it, and the line at the
   glass followed each column's own top: teeth of a pixel that moved every frame. The column's level (word 2) is no
