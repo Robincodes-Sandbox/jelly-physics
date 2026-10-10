@@ -253,6 +253,15 @@ far above the level to the cloud, is the next step.
   flat pixels deep; pores and the water among a heap's grains stay as drawn (`flats/block-landing-boxes-look`). The
   cone's face between the glass and the front flat, turned to the eye in the hollow, still lights at about 0.13 of its
   colour: the black bar beside the block, kept WRONG in the same case.
+- **The meniscus at the glass sits at the level, not at each column's top** (2026-10-10, bug 34). At rest the front
+  sea's top is rough by a flat pixel where its particles jostle and notched where voids reach it, and the line at the
+  glass followed each column's own top: teeth of a pixel that moved every frame. The column's level (word 2) is no
+  better alone, since `shape` caps it by the tops within REACH and a notch pulls its own level down. Where a column is
+  wet at the glass and its line is within a flat pixel of its level, `relief` takes the highest level LINE_REACH (3)
+  columns either side, sees through the dip under it and leaves the picture's water over it to the march, and draws
+  the line there; farther than a pixel (a wave, a shore, a splash) the line stays at the top. A dip at the glass under
+  the ground now carries the line too (`flats/rest-teeth-look`). The spray dots over the back sea and the light streaks
+  across the back seas at rest, the bug's other parts, are not touched.
 
 ## The landscape between the flats (Robin, 2026-10-09, as built)
 

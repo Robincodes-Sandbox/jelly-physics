@@ -49,6 +49,10 @@ const MENISCUS: u32 = 2u;
 // through, not a pore; the frame rows it may span at most.
 const POCKET: f32 = 4.0;
 const POCKET_ROWS: u32 = 64u;
+// The frame rows the line at the glass may move to the level's at most, and the columns either side whose level it
+// takes the highest of.
+const LEVEL_ROWS: u32 = 16u;
+const LINE_REACH: u32 = 3u;
 // A surface colour's grain material plus one (`surface.wgsl` GRAIN_TOP).
 const GRAINS_AT: u32 = 25u;
 // Words a field step keeps.
@@ -356,8 +360,10 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             // Seen through as the water's one colour, not its pixels': the picture's flow shading would show as streaks.
             if (!liquid || (shown(c) && y + f32(MENISCUS) < h0)) { d = water; } else if (wet0 && shown(c)) { line = r + 1u; }
         } else if (d == 0u && y > under && y < top) {
-            // A dip in the front's surface under the sea's level there.
+            // A dip in the front's surface under the sea's level there, the line over it: a notch where a void reached
+            // the surface is the sea's, not a tooth in the meniscus (bug 34).
             d = water;
+            if (wet0) { line = r + 1u; }
         } else if (d == 0u && y < under && below != 0u) {
             // A gap a pixel wide, matter either side of it across or down, is where no particle fell this tick, not a
             // crack: drawn as the matter beside it, or it flickers as the grains settle.
@@ -377,6 +383,34 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
             let kind = select(select(select(P_CRACK, P_THROUGH, d == water), front_kind(at), d == c || fill != NO_GAP), P_NONE, d == 0u);
             note(r * w + x, kind, -FORE, 0u, select(x, (i0 / WORDS) % w, d == water));
         }
+    }
+    // At rest the front sea's top is rough by a pixel where its particles jostle, and the line at the glass followed it
+    // in teeth; a tank's is level. Within a pixel of the flat of the column's level, waves left out, the line is the level's row,
+    // the picture's water over it left to the march and a dip under it filled (bug 34). A taller wave keeps its own.
+    // The highest level LINE_REACH columns either side: a notch's own level drops with it (`shape`'s cap).
+    var lv0 = bitcast<f32>(surf[i0 + 2u]);
+    let c0 = i32((i0 / WORDS) % ctl.vw);
+    for (var k = 0u; k <= 2u * LINE_REACH; k++) {
+        let c = c0 + i32(k) - i32(LINE_REACH);
+        if (c < 0 || c >= i32(ctl.vw)) { continue; }
+        lv0 = max(lv0, bitcast<f32>(surf[WORDS * u32(c) + 2u]));
+    }
+    let level0 = q0.z + q0.x * lv0;
+    if (wet0 && line != 0u && bitcast<f32>(surf[i0 + 2u]) >= 0.0 && abs(f32(line) - level0) <= q0.x + 0.5) {
+        let lv = u32(clamp(round(level0), 1.0, f32(fh)));
+        for (var k = 0u; k < LEVEL_ROWS; k++) {
+            let r = min(lv, line) + k;
+            if (r >= max(lv, line) || r >= fh) { break; }
+            let i = r * w + x;
+            if (r >= lv && deep[i] == img[i] && (flags[i] & LIQUID) != 0u) {
+                deep[i] = 0u;
+                if (pv) { note(i, P_NONE, -FORE, 0u, x); }
+            } else if (r < lv && deep[i] == 0u) {
+                deep[i] = water;
+                if (pv) { note(i, P_THROUGH, -FORE, 0u, (i0 / WORDS) % w); }
+            }
+        }
+        line = lv;
     }
     // The front's liquid straight under its water seen through is seen through too, down to the first matter, and so is
     // its liquid under its level over its own bed, and a pocket of it under the level at least POCKET deep: under the

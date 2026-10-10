@@ -108,3 +108,23 @@ to = 4.0
 range = [0, 30]
 kind = "look"
 basis = "Columns whose meniscus at the glass stands more than 4 look pixels over the line of the rest (look:meniscus climb). 0 at rest (0.5 s, before the block lands). With the splash's water on the slope: 348, 315, 273, 642 and 600 columns at 2 to 4 s of one run, mean 431 in a second, the line up to 102 rows over the sea's. 30 columns is a wave's crest at the glass."
+[[case]]
+id = "flats/rest-teeth-look"
+category = "flats"
+title = "at rest the meniscus at the glass is level, no teeth"
+about = "Bug 34, the meniscus part. The island at rest, nothing done, filmed at 10 Hz to 3 s. The front sea's top is rough by a pixel where its particles jostle and notched where voids reach it; the line at the glass followed each column's own top. The spray dots over the back sea and the light streaks fanning across the back seas, the bug's other two parts, are not measured here."
+flats = 3
+setup = "island"
+seconds = 3.0
+sample_hz = 10
+[[case.series]]
+name = "teeth"
+measure = "look:meniscus teeth/steps"
+[[case.expect]]
+series = "teeth"
+reduce = "max"
+from = 1.0
+to = 3.0
+range = [0, 14]
+kind = "look"
+basis = "Steps of a look pixel or more between neighbouring columns' meniscus rows (look:meniscus teeth). Before the fix the teeth grow as the sea's top roughens: max 33 and 31 over two runs, 15 to 30 a frame after 2.4 s, each a flat pixel (3 rows). After, within a pixel of the flat of the level the line takes the highest level 3 columns either side, the picture's water over it left to the march and a dip under it filled: max 8 and 10, what is left where the sea's mean top itself steps by a pixel. 14 is 1.4 times the worst after; the GPU path differs run to run past 0.5 s."

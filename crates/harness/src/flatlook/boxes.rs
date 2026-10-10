@@ -1,5 +1,6 @@
-//! The hard-edged boxes a landing block left in the front's water (bug 33): the front's water drawn as it is under
-//! water seen through, and matter at depth drawn darker than the night behind it.
+//! The hard-edged boxes a landing block left in the front's water (bug 33): the front's water drawn as it is in the
+//! sea, and matter at depth drawn darker than the night behind it. And the meniscus at the glass: climbing a slope
+//! (bug 32), toothed at rest (bug 34).
 
 use super::{Frame, Measure, LOOK_PX};
 use jp_gpu::Kind;
@@ -78,4 +79,27 @@ pub fn meniscus_climb(f: &Frame) -> Measure {
         }
     }
     Measure { name: "meniscus climb", values: vec![("cols", cols as f64), ("max", max as f64)], mask: Some(mask) }
+}
+
+/// Teeth in the meniscus at the glass: neighbouring columns both with a meniscus whose top rows differ by a look pixel
+/// or more but less than a shore's TOOTH_MAX. At rest the front sea's top has notches a few pixels deep where voids
+/// reach it, and the line followed each one, 1 px teeth and steps that moved every 100 ms (bug 34). Steps, the
+/// largest in frame rows.
+pub fn meniscus_teeth(f: &Frame) -> Measure {
+    const TOOTH_MAX: usize = 12 * LOOK_PX;
+    let (w, h) = (f.w, f.h);
+    let top = |x: usize| (0..h).find(|&y| f.kind(x, y) == Kind::Meniscus);
+    let tops: Vec<Option<usize>> = (0..w).map(|x| if f.inside[x] { top(x) } else { None }).collect();
+    let mut mask = vec![false; w * h];
+    let (mut n, mut max) = (0usize, 0usize);
+    for x in 1..w {
+        let (Some(a), Some(b)) = (tops[x - 1], tops[x]) else { continue };
+        let d = a.abs_diff(b);
+        if d >= LOOK_PX && d < TOOTH_MAX {
+            n += 1;
+            max = max.max(d);
+            (a.min(b)..=a.max(b)).for_each(|y| mask[y * w + x] = true);
+        }
+    }
+    Measure { name: "meniscus teeth", values: vec![("steps", n as f64), ("max", max as f64)], mask: Some(mask) }
 }
