@@ -11,7 +11,7 @@ use bytemuck::{Pod, Zeroable};
 /// How long a unit's discharge takes to die away with no drive, seconds: the friction of the flow between flats.
 const TAU_S: f32 = 2.0;
 /// Words a side's column keeps (`cross.wgsl` WORDS).
-pub(super) const WORDS: u64 = 20;
+pub(super) const WORDS: u64 = 28;
 /// Words a unit keeps (`cross.wgsl` Unit).
 const UNIT_WORDS: u32 = 16;
 /// Donors a unit may claim a tick (`cross.wgsl` SEL).

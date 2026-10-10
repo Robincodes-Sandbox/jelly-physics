@@ -448,6 +448,16 @@ The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`)
   excess over repose (`depth_excess_m`, from the particles) 0.15 m at 4 s and 0.07 m at 14 s. The crossing pass costs
   0.19 ms against 0.16 to 0.2 before (`flatscross 3 20 3`, GPU 78 % busy elsewhere); liquid unchanged there (step
   +0.38 m to -0.01 m, volume exact).
+- **The bed in the grains' own occupancy** (2026-10-10, bug 23). The scan down from the top standing grain read
+  everything's occupancy, and under water every row is filled, so the first standing grain was the bed. Soil traded
+  onto a deep sea lands on its surface and sinks through it below 0.5 m/s: for the seconds it took, the receiver's bed
+  read at the grain, a meter and more over the real one (`inspect h3-opposed`, particle dump at 15 s: soil 26 to 31
+  back rows over flat 2's bed of 2 to 7, under 60 rows of water), and the trades behind it stopped. Now a column keeps a
+  second occupancy, ground and standing grains only (8 more words, 28 a column), and the bed is found in that: a
+  sinking grain alone fails two rows in three. `flats/cross-grain-sub`: a 1.2 m soil block under water on flat 1 sheds
+  896 front units onto flat 2 by 12 s before, 3520 by 3 s after, against 3480 for repose across dz. In
+  `inspect h3-opposed` the steepest per-column step at 15 s goes 0.96 to 0.84 m; what is left over dz tan(phi) there
+  is the per-column maximum against a unit's median over three, and the dead band.
 - **CPU backport.** As liquid's: column words and units over the CPU's flats when it has them; the law is three lines.
 
 ## Sleep on the GPU (stage B, as built 2026-10-09)

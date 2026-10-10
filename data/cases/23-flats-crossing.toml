@@ -178,3 +178,41 @@ from = 1.9
 range = [40251, 1e9]
 kind = "law"
 basis = "bug 21: flat 2 holds 5 mm of its left sea more, 107 front units over its 40144, within two long-wave crossings a flat. At 26fade2: first trade 1.25 s, 107 over by 1.6 s, 40400 at 1.9 s"
+
+[[case]]
+id = "flats/cross-grain-sub"
+category = "flats"
+title = "a soil block under water on the middle flat sheds its excess over repose into the flat behind"
+about = "Bug 23. Three flats, a bare floor and a sea 50 rows deep in each; a soil block 100 columns wide and 40 rows (1.2 m) high on flat 1, nothing on flat 2. The step between them may stand at most dz tan(30 deg) = 0.68 m, so each column sheds until flat 2 stands (1.2 - 0.68) / 2 = 0.26 m, 8.7 rows: 870 back particles over the block's 100 columns, 3480 front units. The traded soil lands on flat 2's sea and sinks through 1.5 m of water. Before the fix the bed was scanned for in everything's occupancy, so under water every row passed and a sinking grain read as flat 2's bed for the seconds it took to land, stopping the trades behind it."
+flats = 3
+setup = "floor"
+sea_px = 50
+seconds = 8
+sample_hz = 2
+[[case.do]]
+fill = "soil"
+flat = 1
+rect = [150, 0, 250, 40]
+[[case.series]]
+name = "soil"
+measure = "matter"
+material = "soil"
+[[case.series]]
+name = "back_soil"
+measure = "matter"
+material = "soil"
+flat = 2
+region = [0, 0, 400, 220]
+
+[[case.expect]]
+series = "soil"
+reduce = "span"
+range = [0, 0]
+kind = "conservation"
+basis = "mass exact in integer units over all flats"
+[[case.expect]]
+series = "back_soil"
+reduce = "last"
+range = [2600, 4000]
+kind = "law"
+basis = "bug 23: the block sheds to repose across dz, 3480 front units onto flat 2 where its columns keep their 1.2 m; the block's own flanks slump in its flat and need less, so at least three quarters of it. Before (the bed found in everything's occupancy, the water's rows included): 568 at 1 s, 896 at 12 s, the step 1.06 m against 0.68. After (in ground and standing grains only): 3480 at 1 s, 3520 from 3 s"

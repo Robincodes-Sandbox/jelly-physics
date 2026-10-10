@@ -76,8 +76,10 @@ const SPAN: u32 = 3u;
 const MAX_ROWS: u32 = 4096u;
 // Words a column keeps, and the rows its occupancy covers (8 words of 32): matter, liquid, top, surface, occupancy,
 // head, viscous liquid, the top thin liquid's row plus one, the viscous liquid's thinness summed in RFX; the top
-// standing grain's (row + 1) << 8 | material, the ground's top row plus one, the bed's height in rows.
-const WORDS: u32 = 20u;
+// standing grain's (row + 1) << 8 | material, the ground's top row plus one, the bed's height in rows; one unused; then
+// from GRAIN a bit per row for ground or a standing grain, the occupancy a bed is found in (8 words).
+const WORDS: u32 = 28u;
+const GRAIN: u32 = 20u;
 const OCC_ROWS: u32 = 256u;
 // The fastest a crossing particle arrives, m/s.
 const VMAX: f32 = 4.0;
@@ -155,7 +157,10 @@ fn xclear(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&col[cell(side, x, 16u)], 0u);
     atomicStore(&col[cell(side, x, 17u)], ground);
     atomicStore(&col[cell(side, x, 18u)], 0u);
-    for (var k = 0u; k < 8u; k++) { atomicStore(&col[cell(side, x, 4u + k)], bits[k]); }
+    for (var k = 0u; k < 8u; k++) {
+        atomicStore(&col[cell(side, x, 4u + k)], bits[k]);
+        atomicStore(&col[cell(side, x, GRAIN + k)], bits[k]);
+    }
 }
 
 @compute @workgroup_size(256)
@@ -182,6 +187,7 @@ fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
         atomicMax(&col[cell(side, x, 2u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
     } else if (p.v.y >= -VFALL) {
         atomicMax(&col[cell(side, x, 16u)], ((u32(at.z) + 1u) << 8u) | min(m, 255u));
+        if (at.z < i32(OCC_ROWS)) { atomicOr(&col[cell(side, x, GRAIN + u32(at.z) / 32u)], 1u << (u32(at.z) % 32u)); }
     }
     let r = u32(at.z);
     if (r < OCC_ROWS) { atomicOr(&col[cell(side, x, 4u + r / 32u)], 1u << (r % 32u)); }
@@ -193,6 +199,11 @@ fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
 // and droplets above a hole are not counted, nor are the holes in loose soil that a scan up from the floor stops at.
 fn filled(side: u32, x: u32, r: u32) -> u32 {
     return (atomicLoad(&col[cell(side, x, 4u + r / 32u)]) >> (r % 32u)) & 1u;
+}
+
+// Ground or a standing grain in row r: a bed's occupancy, which the water over it and in its pores is no part of.
+fn grained(side: u32, x: u32, r: u32) -> u32 {
+    return (atomicLoad(&col[cell(side, x, GRAIN + r / 32u)]) >> (r % 32u)) & 1u;
 }
 
 @compute @workgroup_size(256)
@@ -230,14 +241,16 @@ fn xsurf(@builtin(global_invocation_id) id: vec3<u32>) {
         head = select(h, t, most < GAP);
     }
     atomicStore(&col[cell(side, x, 12u)], head);
-    // The bed: the ground, or the grains' top found as the surface is, scanning down from the top standing grain, so
-    // one grain resting over the heap or in the water over it is not its height.
+    // The bed: the ground, or the grains' top found as the surface is in the grains' own occupancy, scanning down from
+    // the top standing grain, so one grain resting over the heap or sinking through the water over it is not its height.
+    // In the occupancy of everything, every row under water passes, and a grain traded onto a deep sea read as the
+    // receiver's bed for the seconds it took to sink, stopping the trades behind it (bug 23).
     let g = min(atomicLoad(&col[cell(side, x, 16u)]) >> 8u, top);
     var bed = atomicLoad(&col[cell(side, x, 17u)]);
     for (var k = 0u; k < OCC_ROWS; k++) {
         if (k >= g || g - k <= bed + 3u) { break; }
         let r = g - 1u - k;
-        if (filled(side, x, r) == 1u && filled(side, x, r - 1u) + filled(side, x, r - 2u) + filled(side, x, r - 3u) >= 2u) {
+        if (grained(side, x, r) == 1u && grained(side, x, r - 1u) + grained(side, x, r - 2u) + grained(side, x, r - 3u) >= 2u) {
             bed = r + 1u;
             break;
         }
