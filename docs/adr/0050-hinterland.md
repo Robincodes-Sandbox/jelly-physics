@@ -442,6 +442,11 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   front's rate in pixels, twice the speed and four times the matter in metres; not changed here, since every grain
   and lava case behind the front is built on it.
 
+- **The back jet's first impact** (2026-10-10, bug 29, gone with bug 20). The spike was a back-flat jet at 28.8 m/s in
+  the grid's metres, twice its speed in the world, striking the island. With the hose over the world scale the jet is
+  14.4 grid m/s and its first impact peaks at 18.9 to 20.6 in 40 runs of 1 s at 60 Hz, at most 1.43 times the jet,
+  where it was about 47 and 54 to 109 one run in eight. `flats/cross-hose-back` holds it under 1.5 times the jet.
+
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 
 The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`), on a tick a unit trades no liquid.

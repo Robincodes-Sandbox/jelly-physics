@@ -340,3 +340,9 @@ to = 0.2
 range = [13.68, 15.12]
 kind = "law"
 basis = "bug 20: the jet's exit speed in the grid's metres, before it strikes anything; a back pixel is twice the metres, so 14.4 here is the front's 28.8, within 5 percent. Before: 28.81, 57.6 m/s in the back flat's metres. After: 14.41"
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+range = [0, 21.6]
+kind = "law"
+basis = "bug 29: the jet's first impact on the island throws nothing past 1.5 times the jet, 21.6 grid m/s with the jet at 14.4. Before (the jet at 28.8 grid m/s, bug 20): 46.4 at 0.40 s here; round 3 measured 47 most runs and 54 to 109 in about one run in eight of 40. After: 40 runs of 1 s at 60 Hz, 18.9 to 20.6"
