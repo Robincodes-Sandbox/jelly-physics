@@ -29,18 +29,24 @@ const SLAB_DEPTH: f32 = 0.4;
 const SLAB_W: usize = 3 * LOOK_PX;
 
 /// The front's water line in each column: its top meniscus row, or the top of its first run of front water at least
-/// WATER_MIN deep.
+/// WATER_MIN deep with no sky straight under it.
 fn waterline(f: &Frame, x: usize) -> Option<usize> {
     let w = f.w;
     if let Some(y) = (0..f.h).find(|&y| f.prov[y * w + x].kind == Kind::Meniscus) {
         return Some(y);
     }
-    let mut run = 0;
-    for y in 0..f.h {
-        run = if f.prov[y * w + x].kind == Kind::FrontWater { run + 1 } else { 0 };
-        if run >= WATER_MIN {
-            return Some(y + 1 - run);
+    let mut y = 0;
+    while y < f.h {
+        let top = y;
+        while y < f.h && f.prov[y * w + x].kind == Kind::FrontWater {
+            y += 1;
         }
+        // Sky straight under the run: a drop falling in front of the horizon, not a surface.
+        let in_flight = y < f.h && f.prov[y * w + x].kind == Kind::Sky;
+        if y - top >= WATER_MIN && !in_flight {
+            return Some(top);
+        }
+        y += 1;
     }
     None
 }
@@ -257,6 +263,21 @@ mod tests {
         let f = synth(30, 90, |x, y| if (10..20).contains(&x) && (60..70).contains(&y) { (Kind::Heap, 90.0, 1, 0, Some(1.0)) } else { front(y, 20) });
         let m = under_water(&f);
         assert_eq!((m.get("px"), m.get("cols")), (Some(100.0), Some(10.0)));
+    }
+
+    #[test]
+    fn a_drop_falling_in_the_sky_is_not_a_waterline() {
+        // Front water rows 30 to 49 over the island's front matter, and a drop 9 rows tall in the sky over it.
+        let col = |y: usize| match y {
+            5..=13 => (Kind::FrontWater, 150.0, 0, 0, None),
+            30..=49 => (Kind::FrontWater, 150.0, 0, 0, None),
+            50.. => (Kind::Front, 90.0, 0, 0, None),
+            _ => SKY,
+        };
+        assert_eq!(under_water(&synth(30, 90, |_, y| col(y))).get("px"), Some(0.0));
+        // A hole under the water is drawn as background, not sky: still opaque under water.
+        let holed = synth(30, 90, |x, y| if x < 5 && (40..50).contains(&y) { (Kind::Background, 20.0, 0, 0, None) } else { col(y) });
+        assert_eq!(under_water(&holed).get("px"), Some(50.0));
     }
 
     #[test]

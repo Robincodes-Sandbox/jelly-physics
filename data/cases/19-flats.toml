@@ -939,7 +939,7 @@ series = "under_water"
 reduce = "max"
 range = [0, 100]
 kind = "look"
-basis = "no waterline read off the stream (18 measured, at the sea's edge after the pour; 11 to 26 thousand with the stream as a waterline)"
+basis = "no waterline read off the stream (63 measured, at the sea's edge after the pour; 11 to 26 thousand with the stream as a waterline). A drop falling in the sky, with sky straight under it, is not a waterline: read as one, a spray drop at 4.5 s counted the 2331 px under it to the island"
 [[case.expect]]
 series = "v_streaks"
 reduce = "max"
