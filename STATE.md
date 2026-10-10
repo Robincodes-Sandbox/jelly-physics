@@ -52,7 +52,13 @@
     Shaders split: `landform.wgsl`, `cross_film.wgsl`, `cross_grains.wgsl`; relief.wgsl 516 lines. `jp cases flats/`
     merged: the known WRONGs plus the three on purpose (cross-hose-wall, block-landing-boxes-look dark faces,
     slope-film-look). One flatscross run in ten with the bug 14 shader read 4 particles of volume change, not seen in
-    15 more. Next: 16 (log drive and depth per unit, damp flow inside the dead band), 33's dark cone face, 18's toe
+    15 more. Robin's calls (2026-10-10): water left on a slope, and any small blob (drops, lava droplets), is drawn as
+    a blob local in depth, not extruded back through the flat; heaps and mounds still extend (bugs 32, 31). Terraces
+    and spray left to me: the island is smoothed (35, one re-baseline of the island cases), spray over a box's top
+    falls back into the flat it left (19). He wants frame-by-frame analysis, 5 to 10 frames in a row, because nothing
+    looks stable: the viewer's stepper (8e1a60a, space . , F D) shows about 2 % of the picture changing every tick
+    with nothing poured, sparkle on the island's slope and dashes on the sea lines. Next: a look-flicker measure at
+    rest by what drew each pixel, and its causes, first. Then 16 (log drive and depth per unit, damp flow inside the dead band), 33's dark cone face, 18's toe
     slot, 38, then the front physics bugs. `jp budget` waits on a quiet GPU and on ROBIN-TODO 16.
   - Robin's look at it.
   - Done 2026-10-08 night: back flats raised (`DEPTH_RISE` 0.22 of a flat, back seas 46 px), and the picture skips
