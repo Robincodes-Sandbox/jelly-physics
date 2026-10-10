@@ -50,9 +50,22 @@ impl Live {
             let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0);
             return self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s }, dt_s, input.material);
         }
-        let speed = self.hose_speed(input.pressure_pa, input.material, dt_s, width as u32);
+        // On a flat behind the front a pixel is `world` times the metres, so the nozzle is that many times fewer pixels
+        // wide and the jet that many times slower in pixels a second: the same hose there delivers the same matter at
+        // the same speed in metres (bug 20: four times the matter at twice the speed).
+        let world = self.world_at(at.1);
+        let width = ((width as f32 / world).round() as i32).max(1);
+        let speed = self.hose_speed(input.pressure_pa, input.material, dt_s, width as u32) / world;
         self.jet_speed = speed;
         self.jet(((x as f32 + 0.5) * s, (y as f32 + 0.5) * s), width, speed, input.aim_rad, dt_s, input.material)
+    }
+
+    /// The world scale of the flat holding height `y`, metres in the grid: 1 in front, one over gravity's factor from
+    /// the row the flats behind start at (`flats::gravity`).
+    fn world_at(&self, y: f32) -> f32 {
+        let p = &self.matter.p;
+        let behind = p.grow != u32::MAX && ((y - p.oy) / p.h).floor() >= p.grow as f32;
+        if behind && p.gk.is_finite() && p.gk > 0.0 { 1.0 / p.gk } else { 1.0 }
     }
 
     /// The hose's pressures, Pa, for a nozzle `width_px` wide at ticks of `dt_s`: water's at the slowest jet and at

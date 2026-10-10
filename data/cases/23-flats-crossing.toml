@@ -296,3 +296,47 @@ from = 3.2
 range = [0, 0]
 kind = "conservation"
 basis = "bug 19: once the hose stops nothing is created or lost over all flats. WRONG, kept: spray over the box's top into the air between flats is lost there. Before (rows behind the wall): 1141 and 1162 front units lost from 3.2 s to 6 s. With the stream moved off the wall, more arrives and more is lost: 1934 and 1759. A rock lid from each box to the next flat's floor made it 0, but sealed the boxes: flats/hose-down-wall's 64 px hose then packed the front full, 52 to 55 m/s and 8 substeps in 3 runs of 4, and flats/lava-look-columns fell to 0.71; not kept"
+
+[[case]]
+id = "flats/cross-hose-back"
+category = "flats"
+title = "the same hose on the back flat delivers the front's matter at the front's speed in metres"
+about = "Bug 20. The island; the 24 px hose at full pressure aimed at +x from x 0.2, y 0.6 on flat 2, for 1 s, then 1 s at rest. A back pixel is twice the metres of a front one and its particle four front units; the hose spawned the front's particles a second at the front's pixels a second there."
+flats = 3
+setup = "island"
+seconds = 2
+sample_hz = 20
+vmax_stop = 100.0
+[[case.do]]
+pour = "water"
+flat = 2
+x = 0.2
+y = 0.6
+width = 24
+pressure_pa = 1e30
+aim_deg = 90.0
+for_s = 1.0
+[[case.series]]
+name = "water"
+measure = "matter"
+material = "water"
+[[case.series]]
+name = "vmax"
+measure = "vmax"
+
+[[case.expect]]
+series = "water"
+reduce = "span"
+from = 0.05
+to = 0.4
+range = [15322, 16934]
+kind = "law"
+basis = "bug 20: the front's hose, 28.8 m/s through 24 px of 1.5 cm, delivers 46080 front units a second, 16128 over the 0.35 s before the jet reaches the far wall, within 5 percent. Before (the front's pixels a second and width in the back's pixels): 55360, 3.4 times, 184 thousand a second. After (width and speed over the flat's world scale, 12 px at 14.4 m/s in its pixels): 16128"
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+from = 0.05
+to = 0.2
+range = [13.68, 15.12]
+kind = "law"
+basis = "bug 20: the jet's exit speed in the grid's metres, before it strikes anything; a back pixel is twice the metres, so 14.4 here is the front's 28.8, within 5 percent. Before: 28.81, 57.6 m/s in the back flat's metres. After: 14.41"

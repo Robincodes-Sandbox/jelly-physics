@@ -432,6 +432,16 @@ flats a tick, in turn, each stepping with `dt (K - 1)`.
   wants somewhere to go that is not deletion, or a pour that stops offering into a full box. CPU backport: the CPU
   path's pour has no hose.
 
+- **The hose behind the front** (2026-10-10, bug 20). The hose took its speed and width in the grid's pixels, so on a
+  flat behind, where a pixel is the world scale (2) times the metres and gravity is over it, the jet ran twice as fast
+  in metres through a nozzle twice as wide, each particle four front units: four times the matter. Now the pour finds
+  the flat from the row gravity changes at (`world_at`, one over `gk` from `grow`) and divides both by its scale: 12 px
+  at 14.4 m/s in the back flat's pixels is the front's 24 px at 28.8. `flats/cross-hose-back`: 184 thousand front
+  units a second before, 46080 after, exactly the front's; exit speed 28.81 grid m/s before, 14.41 after.
+  `flats/hose-side-back` does half the work. The tap (`pour_rows`) on a back flat still pours its rows a tick at the
+  front's rate in pixels, twice the speed and four times the matter in metres; not changed here, since every grain
+  and lava case behind the front is built on it.
+
 ## Crossing in depth, grains (stage C, as built 2026-10-09)
 
 The same pass, units and whole-particle trades as liquid (`cross.wgsl` `grains`), on a tick a unit trades no liquid.
