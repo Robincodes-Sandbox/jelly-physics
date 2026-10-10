@@ -258,12 +258,13 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
     let hb = q0.z + q0.x * f32(surf[i0 + 3u]);
     let deep_px = u32(min(ceil(POCKET * q0.x), f32(POCKET_ROWS)));
     var through = false;
+    var low = fh;
     for (var k = 0u; k < MAX_ROWS; k++) {
         if (k >= fh) { break; }
         let r = fh - 1u - k;
         let i = r * w + x;
         let c = deep[i];
-        if (c == water) { through = true; continue; }
+        if (c == water) { through = true; low = r; continue; }
         let y = f32(r) + 0.5;
         let wet = c == img[i] && shown(c) && (flags[i] & LIQUID) != 0u;
         var sea = wet && y < hi && wet0 && y > hb;
@@ -278,9 +279,14 @@ fn relief(@builtin(global_invocation_id) id: vec3<u32>) {
         through = wet && (through || sea);
         if (through) {
             deep[i] = water;
+            low = r;
             if (pv) { note(i, P_THROUGH, -FORE, 0u, (i0 / WORDS) % w); }
         }
     }
+    // The bed march fills from the lowest row seen through, not from the ground's line at the glass: water the picture
+    // holds under that line, seen through, was left as a slot to the back of the tank under the seabed, at the island's
+    // toe after a pour and under a landing block's cone (bug 18, look:slots).
+    under = min(under, f32(low));
     var t0 = -FORE;
     for (var k = 1u; k <= STEPS; k++) {
         horizon(x, k, top);

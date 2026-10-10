@@ -1,6 +1,6 @@
 //! The hard-edged boxes a landing block left in the front's water (bug 33): the front's water drawn as it is in the
 //! sea, and matter at depth drawn darker than the night behind it. And the meniscus at the glass: climbing a slope
-//! (bug 32), toothed at rest (bug 34).
+//! (bug 32), toothed at rest (bug 34). And slots seen through to the back of the tank under the seabed (bug 18).
 
 use super::{Frame, Measure, LOOK_PX};
 use jp_gpu::Kind;
@@ -49,6 +49,27 @@ pub fn dark_faces(f: &Frame) -> Measure {
     let px = mask.iter().filter(|b| **b).count();
     let cols = (0..w).filter(|&x| (0..h).any(|y| mask[y * w + x])).count();
     Measure { name: "dark faces", values: vec![("px", px as f64), ("cols", cols as f64)], mask: Some(mask) }
+}
+
+/// The front's water seen through to the back of the tank (Through) under the seabed in the same column: the bed march
+/// fills a column bottom up from the ground at the glass, each bed further back higher in the frame, so the water to the
+/// back shows over the beds, never under them. Water the front's picture holds under its ground line, seen through, was
+/// left as a slot to the back, as at the island's toe after a pour (bug 18). Pixels, columns.
+pub fn slots(f: &Frame) -> Measure {
+    let (w, h) = (f.w, f.h);
+    let mut mask = vec![false; w * h];
+    for x in (0..w).filter(|&x| f.inside[x]) {
+        let mut bed = false;
+        for y in 0..h {
+            match f.kind(x, y) {
+                Kind::Through => mask[y * w + x] = bed,
+                k => bed = k == Kind::Seabed,
+            }
+        }
+    }
+    let px = mask.iter().filter(|b| **b).count();
+    let cols = (0..w).filter(|&x| (0..h).any(|y| mask[y * w + x])).count();
+    Measure { name: "slots", values: vec![("px", px as f64), ("cols", cols as f64)], mask: Some(mask) }
 }
 
 /// The meniscus at the glass climbing over the sea: per column its top meniscus row against the sea's line, the 90th
@@ -102,4 +123,22 @@ pub fn meniscus_teeth(f: &Frame) -> Measure {
         }
     }
     Measure { name: "meniscus teeth", values: vec![("steps", n as f64), ("max", max as f64)], mask: Some(mask) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::synth;
+    use super::*;
+
+    #[test]
+    fn water_seen_to_the_back_under_the_seabed_is_a_slot() {
+        let over = synth(10, 40, |_, y| if y < 20 { (Kind::Through, 30.0, 0, 0, None) } else { (Kind::Seabed, 80.0, 0, 0, Some(0.2)) });
+        assert_eq!(slots(&over).get("px"), Some(0.0));
+        let slot = synth(10, 40, |x, y| match (x, y) {
+            (4..=5, 30..=35) => (Kind::Through, 30.0, 0, 0, None),
+            (_, 0..=19) => (Kind::Through, 30.0, 0, 0, None),
+            _ => (Kind::Seabed, 80.0, 0, 0, Some(0.2)),
+        });
+        assert_eq!(slots(&slot).get("px"), Some(12.0));
+    }
 }

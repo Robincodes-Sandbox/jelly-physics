@@ -259,6 +259,12 @@ far above the level to the cloud, is the next step.
   the glass and the front flat, was in its full shadow and at the occlusion's floor, lit at 0.13 of its colour.
   look:dark faces max 540 px to 9 (`flats/block-landing-boxes-look`); at rest no visible change, a sea's waves are too
   low to shade.
+- **No slot to the back of the tank under the seabed** (2026-10-10, bug 18's toe). The bed march fills a column bottom
+  up, each bed further back higher in the frame, so water seen to the back only ever shows over the beds. It started
+  from the ground's line at the glass; water the front's picture holds under that line, seen through by the cut face
+  (at the island's toe after a pour, under a landing block's cone), was never reached and drew as a dark slot. It now
+  starts from the lowest row the cut face sees through, so those rows take the nearest bed's colour through the water.
+  look:slots (`flatlook/boxes.rs`) 171 px to 0 at the toe (`flats/toe-slot-look`), 7515 to 0 under the landing block.
 - **The meniscus at the glass sits at the level, not at each column's top** (2026-10-10, bug 34). At rest the front
   sea's top is rough by a flat pixel where its particles jostle and notched where voids reach it, and the line at the
   glass followed each column's own top: teeth of a pixel that moved every frame. The column's level (word 2) is no

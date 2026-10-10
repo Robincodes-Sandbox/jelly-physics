@@ -155,3 +155,26 @@ reduce = "max"
 range = [0, 12]
 kind = "look"
 basis = "Frame pixels the drawn jet is wider than its particles' picture in its worst row. At 597c426, before c02668b, 63 to 102 in every sample from 0.25 s over two runs, the jet's own picture 24 to 114 wide and mostly hidden behind the slab; at 26fade2 with this batch, 0 and 6 over two runs (6 is 2 look px, the bug's tolerance). 12 is twice the worst after and under a fifth of the least before."
+[[case]]
+id = "flats/toe-slot-look"
+category = "flats"
+title = "no slot seen through to the back of the tank under the seabed"
+about = "Bug 18, the toe slot. Water poured 2 s into the front's left sea (round 3's water-sea-front), filmed at 2 Hz to 5 s. The front's picture holds water under the ground's line at the glass by the island's toe; the cut face sees it through, and the bed march, which fills a column bottom up from that line, never reached it: a slot of the water to the back of the tank, dark, under the seabed and beside the toe."
+flats = 3
+setup = "island"
+seconds = 5
+sample_hz = 2
+[[case.do]]
+pour = "water"
+flat = 0
+x = 0.15
+for_s = 2.0
+[[case.series]]
+name = "slots"
+measure = "look:slots/px"
+[[case.expect]]
+series = "slots"
+reduce = "max"
+range = [0, 30]
+kind = "look"
+basis = "The front's water seen through to the back of the tank under the seabed in the same column (look:slots; beds rise in the frame with depth, so the water to the back shows over them, never under). Before, 171 px in 36 columns at 5 s, the slot at the toe (flatsprobe on the case's last frame at 535fd4e), and 7515 px at 0.9 s under the cone of flats/block-landing-boxes-look's landing block. After, with the bed march starting from the lowest row the cut face sees through: 0 in every sample of two runs, and 0 at the block's 0.9 s. 30 px is a pore's worth, a look pixel by a few rows."
