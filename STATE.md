@@ -13,9 +13,15 @@
     underlies 2, 3, 6 and 7. Round 2 (2026-10-09, 69 scenarios on 1/4/5 flats, 27 bugs, 9 hinterland).
     Fixed 2026-10-10: 25 (the wall jet: the pour no longer places particles inside the ground) and 28, found on the
     way (a rare whole-domain kick: CG breaking down on awake water sealed by sleeping cells; ADR 0060, the pressure
-    anchor). Cases `flats/hose-*` (`data/cases/21-flats-hose.toml`); `SOLVER=<file>` on a flats case logs the solver to that file.
+    anchor, 1e-6 on faces to sleeping cells only; 1e-5 cost sleep in `gravel-on-sleeping-island`). Committed 1313b3f,
+    marked fixed in `bugs.json`. Cases `flats/hose-*` (`data/cases/21-flats-hose.toml`); `SOLVER=<file>` on a flats case logs the solver to that file.
     26 too (the hose packed water 35 to a pixel underwater and it spilled on stop): matter poured into a full cell
-    is a volume source in b1 (ADR 0061), `flats/hose-underwater*`. Found on the way, not fixed: 29, a full jet's
+    is a volume source in b1 (ADR 0061), `flats/hose-underwater*`; added only on a pour tick, so a tick without a
+    pour keeps HEAD's bits (`b1 = q - div` with q zero flipped -0 to +0 and moved `salt/grain-used-up` by 1.2 s,
+    `docs/learnings/bands.md`). The look's `under_water` skips front water with sky under it, a drop in flight
+    (664c5e7). `jp cases flats/` after: the same five WRONG as at HEAD (gravel-on-1 at the 0.1 edge, lava-mound,
+    gravel-summit, gravel-on-dry-soil, island-sleeps). Not run yet: `jp budget` on a quiet GPU (Robin's Chrome held it
+    at 87 to 95 % all session). Found on the way, not fixed: 29, a full jet's
     first impact splashes at 54 to 109 m/s one run in eight (before 1 s, unjudged). 27 (the eraser opens the box
     floor) waits on Robin's call. Rerun one scenario:
     `cargo run --release -p jp-harness --features gpu --example inspect x-hose-down`, then
