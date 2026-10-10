@@ -154,13 +154,14 @@ Layers of stage behind the main one (ADR 0050): a first proof of concept, merged
   each marked front 2D or hinterland. New: a jet along a wall runs at up to 77 m/s from a 28.8 m/s hose (bounded,
   substeps 11 of 64, no hang), the hose packs water 35 to a pixel and a fifth spills out when it stops, the eraser
   opens the box's floor (a question), drawn water clumps worse than poured.
-- First fixes from round 2 (2026-10-10): the wall jet (25) is gone, the pour no longer places particles inside the
+- First fixes from round 2 (2026-10-10, 1313b3f): the wall jet (25) is gone, the pour no longer places particles inside the
   ground; and a rarer kick of the whole sea to 90 m/s and more, one hose run in seven (28, found on the way), is gone:
   the pressure solve broke down on awake water sealed in by sleeping cells (ADR 0060). The hose down the wall now
   peaks at 36 to 46 m/s, 6 or 7 substeps. The hose under water (26) no longer packs it: what it pours into full
   cells is a volume source the pressure solve makes room for (ADR 0061), at most 3 or 4 a pixel at p99 against 6 to 8,
   and a gentle hose's water stays when it stops. Still there: a full jet's first impact on the back flat sometimes
-  splashes past 60 m/s for a tick (29).
+  splashes past 60 m/s for a tick (29). The look's under-water measure no longer reads a spray drop falling in the
+  sky as the front's waterline (664c5e7).
 
 ### Try
 - Hose (water, full pressure) straight down beside the left wall of the front for a few seconds, then into the sea
