@@ -32,11 +32,11 @@ try {
     return { x: +d.fig.x.toFixed(1), y: +d.fig.y.toFixed(1), ground: d.fig.ground, gun: d.gun(), cells: d.occupied(), particles: d.particles(), refused: d.refused(), sub: d.substeps(), vmax: +d.vmax().toFixed(1), ...d.flying(), ...d.stats };
   });
   const t0 = Date.now();
-  const row = (label, s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} ${label.padEnd(8)} fig ${s.x},${s.y}${s.ground ? ' on' : ''}  ${s.gun}  ground ${s.cells}  particles ${s.particles}  refused ${s.refused}  sub ${s.sub} vmax ${s.vmax}  shots ${s.shots}  broken ${s.broken}  chips home ${s.chips}  flying ${s.chips_flying ?? 0}  rounds ${s.rounds}  ricochets ${s.ricochets}  ticks ${s.ticks}`);
+  const row = (label, s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} ${label.padEnd(8)} fig ${s.x},${s.y}${s.ground ? ' on' : ''}  ${s.gun}  ground ${s.cells}  particles ${s.particles}  refused ${s.refused}  sub ${s.sub} vmax ${s.vmax}  shots ${s.shots}  broken ${s.broken}  chips home ${s.chips}  rounds ${s.rounds}  ricochets ${s.ricochets}  ticks ${s.ticks}`);
   const watch = async (label, secs) => {
-    let s;
-    for (let t = 0; t < secs; t += 0.5) { await page.waitForTimeout(500); s = await read(); row(label, s); }
-    return s;
+    let s, peak = 0;
+    for (let t = 0; t < secs; t += 0.5) { await page.waitForTimeout(500); s = await read(); row(label, s); peak = Math.max(peak, s.vmax); }
+    return { ...s, vmax: peak };
   };
   const start = await watch('stand', 1.5);
   if (!start.ground) fail(`figure not standing: y ${start.y}`);
@@ -47,20 +47,23 @@ try {
   if (walked.x <= start.x + 20) fail(`figure did not walk: x ${start.x} to ${walked.x}`);
 
   // Each gun at the ground ahead and at the bunker behind, scored by the ground it breaks.
-  const aims = { rifle: 'ground', shotgun: 'bunker', grenade: 'ground' };
-  for (const [i, name] of ['rifle', 'shotgun', 'grenade'].entries()) {
+  // Then the rifle into the pool: small splashes, no blow-up (vmax stays near the splash speed).
+  const plan = [[0, 'rifle', 'ground'], [1, 'shotgun', 'bunker'], [2, 'grenade', 'ground'], [0, 'rifle', 'pool']];
+  for (const [n, [i, name, target]] of plan.entries()) {
     const before = await read();
     await page.evaluate(([i, target]) => {
       const d = globalThis.demo, [bx, by, bw, bh] = d.level.bunker;
       d.choose(i);
-      const at = target === 'bunker' ? { x: bx + bw, y: by + bh / 2 } : { x: d.fig.x + 40, y: d.level.top(Math.round(d.fig.x + 40)) - 2 };
+      const [p0, p1] = d.level.pool, px = (p0 + p1) / 2;
+      const at = target === 'bunker' ? { x: bx + bw, y: by + bh / 2 } : target === 'pool' ? { x: px, y: d.level.top(Math.round(px)) + 4 } : { x: d.fig.x + 40, y: d.level.top(Math.round(d.fig.x + 40)) - 2 };
       Object.assign(d.mouse, at, { left: true });
-    }, [i, aims[name]]);
-    const after = await watch(name, 2.5);
+    }, [i, target]);
+    const after = await watch(target === 'pool' ? 'pool' : name, 2.5);
     await page.evaluate(() => { globalThis.demo.mouse.left = false; });
-    await page.screenshot({ path: `${out}/${i + 1}-${name}.png` });
+    await page.screenshot({ path: `${out}/${n + 1}-${name}-${target}.png` });
     const broke = after.broken - before.broken;
     if (after.gun !== name) fail(`weapon ${name} not chosen: ${after.gun}`);
+    if (target === 'pool') { if (after.vmax > 12) fail(`rifle into the pool: vmax ${after.vmax} m/s`); continue; }
     if (broke < 5) fail(`${name} broke ${broke} cells in ${after.shots - before.shots} shots`);
   }
   const rest = await watch('rest', 3);

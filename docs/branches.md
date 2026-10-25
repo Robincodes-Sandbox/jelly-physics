@@ -57,12 +57,14 @@ The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default
 - The 3D code is all there and off at one flat; its cases still run.
 
 - The blast demo on the engine (ADR 0064, 20df13e): rounds marched through the matter, packed ground that breaks
-  into grains, plaster over concrete over steel, the kick.
+  into grains, plaster over concrete over steel, the kick. Revised: ground breaks by grid cell and about four times
+  harder, rounds bury themselves, chips fly in the engine, water splashes and wakes at most 2.5 m/s (no blow-up).
 
 ### Try
 - https://pixel-game-4.projects.localhost/demo/ : 1-4 or the wheel picks rifle, shotgun, grenade, plasma. Shoot the
   bunker's plaster off down to the concrete and the steel (which sparks), the sod into soil and sand, and drop a
-  grenade in the pool. Known: a second of fast grains when a burst of chips lands in a crater (#7).
+  grenade in the pool. Hold the rifle on the water: small splashes and a wake, no explosion; on the ground, small
+  holes rather than trenches.
 - The plain sandbox: pours on a resting world should wake only where they land (sleep), and the frame stepper (space,
   `.` `,` F D) on a still scene.
 

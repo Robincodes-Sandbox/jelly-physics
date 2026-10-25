@@ -75,6 +75,13 @@ impl Live {
         true
     }
 
+    /// The world pixel at the lower left of the grid cell holding pixel (x, y): a cell is two pixels square and solid
+    /// while two of its four are ground, so ground broken for matter to move in goes a cell at a time.
+    pub fn cell_px(&self, x: i32, y: i32) -> (i32, i32) {
+        let (ox, oy) = self.matter.origin_px;
+        (ox + (x - ox).div_euclid(2) * 2, oy + (y - oy).div_euclid(2) * 2)
+    }
+
     /// Whether another `erase` or `kick` this tick stays its own rectangle.
     pub fn erase_room(&self) -> bool {
         self.erase.len() < ERASE_RECTS

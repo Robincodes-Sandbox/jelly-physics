@@ -1,7 +1,7 @@
 // The blast demo: a figure with four guns on the WebGPU sandbox. Everything that breaks or flies is the engine's
 // (ADR 0064): the ground is drawn in its materials, `strike` decides what a round breaks, throws and glances off, and
-// the chips it knocks loose are flown here until they settle and are handed back with `spray`. The page owns the
-// figure, its rounds in flight, and the bar.
+// the chips it knocks loose join the engine where they broke and fly there. The page owns the figure, its rounds in
+// flight, the sparks, and the bar.
 // POTENTIAL: a scrolling world many screens wide, drawn by a generator whose caves are proven walkable.
 
 import * as cpu from '../viewer/cpu.js';
@@ -13,13 +13,11 @@ const PX = 1 / SIZE_M, G = 9.81;
 const FIG = { w: 7, h: 22, run: 110, jump: 230 };
 const PLASMA = { width: 2, share: 0.2 };
 const LAVA = 7;
-const NOSPRAY = new URLSearchParams(location.search).has('nospray');
-const SPRAYMAT_NAME = new URLSearchParams(location.search).get('spraymat');
 // Rounds by their real mass and muzzle speed: a 5.56 mm rifle round, 00 buckshot, a 40 mm grenade.
 const GUNS = [
   { key: '1', name: 'rifle', rate: 11, mass: 0.004, speed: 900, spread: 0.012, pellets: 1 },
   { key: '2', name: 'shotgun', rate: 1.6, mass: 0.0035, speed: 400, spread: 0.07, pellets: 9 },
-  { key: '3', name: 'grenade', rate: 1.2, mass: 0.23, speed: 22, spread: 0.01, pellets: 1, fuse: 1.6, frags: 48, frag_mass: 0.004, frag_speed: 700 },
+  { key: '3', name: 'grenade', rate: 1.2, mass: 0.23, speed: 22, spread: 0.01, pellets: 1, fuse: 1.6, frags: 48, frag_mass: 0.0005, frag_speed: 700 },
   { key: '4', name: 'plasma', rate: 0, stream: true },
 ];
 
@@ -45,7 +43,6 @@ view.game_world(W, H);
 const MATS = JSON.parse(view.materials());
 const byName = Object.fromEntries(MATS.map((m) => [m.name, m]));
 const byId = Object.fromEntries(MATS.map((m) => [m.id, m]));
-const SPRAYMAT = SPRAYMAT_NAME ? byName[SPRAYMAT_NAME]?.id : undefined;
 let occ = new Uint8Array(W * H);
 const solid = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || occ[y * W + x] === 1 || occ[y * W + x] === 2; };
 
@@ -58,7 +55,7 @@ const fig = { x: level.spawn[0], y: level.spawn[1], vx: 0, vy: 0, ground: false,
 const keys = new Set();
 const mouse = { x: 0, y: 0, left: false, right: false };
 let gun = 0, lastGun = 0, aim = 0, cool = 0;
-let rounds = [], chips = [], sparks = [], trails = [], nades = [], flashes = [];
+let rounds = [], sparks = [], trails = [], nades = [], flashes = [];
 const stats = { shots: 0, chips: 0, broken: 0, frames: 0, ticks: 0, ricochets: 0 };
 
 function blocked(x, y) {
@@ -124,31 +121,9 @@ function flyRounds(dt) {
 function events(out) {
   for (let i = 4; i + 5 < out.length; i += 6) {
     const [kind, x, y, vx, vy, m] = [out[i], out[i + 1], out[i + 2], out[i + 3], out[i + 4], out[i + 5]];
-    if (kind === 1) { chips.push({ x, y, vx, vy, m, age: 0, rest: 0 }); stats.broken++; }
+    if (kind === 1) { stats.broken++; stats.chips++; }
     else sparks.push({ x, y, vx: vx * PX, vy: vy * PX, t: 0.12 + Math.random() * 0.15 });
   }
-}
-
-// Chips fly ballistically and bounce off the matter by the restitution of what they meet, then go back to the
-// engine as loose grains where they come to rest.
-function flyChips(dt) {
-  for (const c of chips) {
-    c.age += dt;
-    c.vy -= G * dt;
-    const steps = Math.max(1, Math.ceil(Math.hypot(c.vx, c.vy) * dt * PX));
-    for (let s = 0; s < steps; s++) {
-      const nx = c.x + c.vx * dt * PX / steps, ny = c.y + c.vy * dt * PX / steps;
-      if (!solid(nx, ny)) { c.x = nx; c.y = ny; continue; }
-      // Occupancy says ground or grain, not which material: packed ground rings, loose grains take the energy.
-      const e = occ[Math.floor(ny) * W + Math.floor(nx)] === 1 ? 0.35 : 0.1;
-      if (solid(nx, c.y)) c.vx = -c.vx * e; else c.x = nx;
-      if (solid(c.x, ny)) { c.vy = -c.vy * e; c.vx *= 0.7; } else c.y = ny;
-      break;
-    }
-    if (Math.hypot(c.vx, c.vy) < 0.8) c.rest += dt; else c.rest = 0;
-    if (c.rest > 0.1 || c.age > 3) { if (!NOSPRAY) view.spray(SPRAYMAT ?? c.m, c.x, c.y, c.vx, c.vy); c.done = true; stats.chips++; }
-  }
-  chips = chips.filter((c) => !c.done);
 }
 
 function flyNades(dt) {
@@ -183,10 +158,6 @@ function draw() {
     ctx.strokeStyle = `rgba(255,226,150,${Math.min(1, t.t * 20) * (0.35 + 0.65 * t.w)})`; ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
   }
-  for (const c of chips) {
-    const [r, g, b] = byId[c.m]?.rgb ?? [200, 200, 200];
-    ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.fillRect(c.x - 0.5, c.y - 0.5, 1, 1);
-  }
   for (const s of sparks) { ctx.fillStyle = `rgba(255,${180 + Math.random() * 70},90,${Math.min(1, s.t * 8)})`; ctx.fillRect(s.x - 0.4, s.y - 0.4, 0.8, 0.8); }
   for (const n of nades) { ctx.fillStyle = '#1b1b1a'; ctx.fillRect(n.x - 1.5, n.y - 1.5, 3, 3); ctx.fillStyle = n.fuse % 0.3 < 0.15 ? '#c2410c' : '#333'; ctx.fillRect(n.x - 0.5, n.y + 1, 1, 1); }
   const { x, y } = fig;
@@ -202,7 +173,7 @@ function draw() {
 
 function bar() {
   $('bar').innerHTML = GUNS.map((g, i) => `<span class="${i === gun ? 'on' : ''}"><b>${g.key}</b> ${g.name}</span>`).join('');
-  $('hud').textContent = `${stats.broken} broken · ${chips.length} chips flying · ${view.particles()} particles`;
+  $('hud').textContent = `${stats.broken} broken · ${view.particles()} particles`;
 }
 
 function choose(i) { if (i !== gun) { lastGun = gun; gun = i; } }
@@ -231,7 +202,7 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 function reset() {
   view.reset();
   view.game_world(W, H);
-  rounds = []; chips = []; sparks = []; trails = []; nades = []; flashes = [];
+  rounds = []; sparks = []; trails = []; nades = []; flashes = [];
   build();
   Object.assign(fig, { x: level.spawn[0], y: level.spawn[1], vx: 0, vy: 0 });
 }
@@ -255,7 +226,7 @@ function frame(t) {
   const [sx, sy] = shoulder();
   aim = Math.atan2(mouse.y - sy, mouse.x - sx);
   fig.face = Math.cos(aim) >= 0 ? 1 : -1;
-  if (dt > 0) { move(dt); fire(dt); flyRounds(dt); flyNades(dt); flyChips(dt); }
+  if (dt > 0) { move(dt); fire(dt); flyRounds(dt); flyNades(dt); }
   for (const s of sparks) { s.x += s.vx * real; s.y += s.vy * real; s.vy -= G * PX * real; }
   sparks = sparks.filter((s) => (s.t -= real) > 0);
   trails = trails.filter((x) => (x.t -= real) > 0);
@@ -277,7 +248,7 @@ requestAnimationFrame(frame);
 globalThis.demo = {
   stats, fig, mouse, keys, choose, W, H,
   gun: () => GUNS[gun].name,
-  flying: () => ({ rounds: rounds.length, chips: chips.length, nades: nades.length }),
+  flying: () => ({ rounds: rounds.length, nades: nades.length }),
   occupied: () => occ.reduce((n, v) => n + (v === 1 ? 1 : 0), 0),
   particles: () => view.particles(),
   refused: () => view.refused(),

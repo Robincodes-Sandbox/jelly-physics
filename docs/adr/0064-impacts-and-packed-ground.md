@@ -36,6 +36,30 @@ layered structures, and ground of sand, soil and grass.
   energy under large cohesion). Debris is cohesionless for now: turf has no cohesion, packed soil breaks into loose
   soil. Even cohesionless chips spike to about 70 m/s for a second when a burst lands in a crater (ticket pixel-game-4#7).
 
+## Revision, 2026-10-25: per round, by cell, and splashes
+
+Robin: rounds hit "for absolutely insane amounts of force", water explodes when shot, it should make "a tiny, tiny
+little splash" and a trail that slows down, simulated through physics.
+
+- **The crater spike was the grid, not the solver.** A grid cell is two pixels square and solid while two of its four
+  pixels are ground (`crates/gpu/src/ground.rs` `cell`). A pixel broken alone left its cell solid; the chip in it
+  was thrown out at 76 to 425 m/s, with hundreds of particles lost through the top. The track widening had hidden
+  this. Ground now breaks **a cell at a time** (`Live::cell_px`): the cost is the cell's breakable pixels, and the
+  debris goes in only where the cell ends open. Placed at rest the spike was worse (397 m/s), which ruled out the
+  ejecta speeds.
+- **Chips join the engine in the pixel they broke from**, the one place sure to hold no particle, and the engine flies
+  them. The page's flight and `spray` placement met a loose map frames old and put chips into water. `spray` stays
+  as an API; the demo no longer uses it.
+- **Packed ground is about four times stronger** (sand 25, soil 30, turf 30, sod 35, gravel 50 MPa-equivalent) and
+  the track is one round wide: a rifle round buries itself in a cell or a few, about 30 cm into sand, as rounds do in
+  sandbags. Grenade fragments are 0.5 g, not 4 g.
+- **Water takes the round's momentum.** Each liquid pixel on the track is kicked along the path with the momentum the
+  round lost there over the pixel's mass, capped at 2.5 m/s (`SPLASH_MAX_M_S`), at most 48 a round: the cavity and
+  wake, which the solver then carries and closes. At entry the surface pixels beside it are thrown up and out, the
+  splash.
+- `tools/demo-check.mjs` fires the rifle into the pool and fails over 12 m/s. After: peak 2.0 m/s, substeps 2,
+  particles at rest exactly the start plus the pixels broken (1172 + 431 = 1603).
+
 ## CPU backport
 
 None yet: `strike` is in the WebGPU crate and reads the CPU sim's ground and table, so the rule ports as is; the kick

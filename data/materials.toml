@@ -348,7 +348,7 @@ specific_heat_j_kg_k = 1400.0
 conductivity_w_m_k = 0.4
 emissivity = 0.95
 temperature_c = 20.0
-impact_pa = 8.0e6
+impact_pa = 30.0e6
 source = "rooted topsoil: 1000 to 1300 kg/m3 bulk, roots add 5 to 30 kPa of cohesion, from memory, unchecked; lighter than soil so it stays on top. No cohesion: cohesive grains heaped by an impact blow up on the GPU friction step (bug 1, docs/learnings/grains.md) (ADR 0064)"
 
 # ADR 0064: ground that holds still until it is struck, then breaks into the grain it is packed from. The world is
@@ -366,9 +366,9 @@ specific_heat_j_kg_k = 900.0
 conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
-impact_pa = 6.0e6
+impact_pa = 25.0e6
 debris = "sand"
-source = "sand at rest as ground, a little denser than loose; struck, it breaks into sand (ADR 0064); impact_pa tuned for feel"
+source = "sand at rest as ground, a little denser than loose; struck, it breaks into sand (ADR 0064); impact_pa tuned so a rifle round buries itself about 30 cm, as in sandbags"
 
 [[material]]
 name = "packed soil"
@@ -382,7 +382,7 @@ specific_heat_j_kg_k = 900.0
 conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
-impact_pa = 7.0e6
+impact_pa = 30.0e6
 debris = "loose soil"
 source = "soil at rest as ground, a little denser than loose; struck, it breaks into soil (ADR 0064); impact_pa tuned for feel"
 
@@ -398,7 +398,7 @@ specific_heat_j_kg_k = 900.0
 conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
-impact_pa = 9.0e6
+impact_pa = 35.0e6
 debris = "turf"
 source = "turf at rest as ground, a little denser than loose; struck, it breaks into turf (ADR 0064); impact_pa tuned for feel"
 
@@ -414,7 +414,7 @@ specific_heat_j_kg_k = 900.0
 conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
-impact_pa = 12.0e6
+impact_pa = 50.0e6
 debris = "gravel"
 source = "gravel at rest as ground, a little denser than loose; struck, it breaks into gravel (ADR 0064); impact_pa tuned for feel"
 

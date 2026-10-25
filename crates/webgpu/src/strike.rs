@@ -1,6 +1,6 @@
 //! Impacts on the matter (ADR 0064): a projectile marched through the world breaks ground and throws grains by each
 //! material's `impact_pa`, ricochets off what it cannot break, and hands back the chips it knocked loose. What breaks
-//! and what flies is the engine's; the page only flies its projectiles and the chips until they settle.
+//! and what flies is the engine's, the chips too, from the pixel they broke from; the page flies only its projectiles.
 
 use crate::GpuView;
 use jp_base::rng::random_u64;
@@ -20,6 +20,11 @@ const HARD_PA: f32 = 30.0e6;
 const STOP_COS: f32 = 0.8;
 /// Distance a round loses 1/e of its energy in liquid, m: a rifle round stops in about a metre of water.
 const LIQUID_DECAY_M: f32 = 0.3;
+/// Fastest a round sets liquid moving, m/s: the splash at entry and the wake along its track. A 4 g round handing its
+/// momentum to 3.4 g pixels would throw them at tens of m/s; the real cavity spreads that over many more pixels.
+const SPLASH_MAX_M_S: f32 = 2.5;
+/// Most liquid pixels one round sets moving, so a burst stays inside the tick's kick rectangles.
+const WAKE_PX: usize = 48;
 /// Furthest above its landing a sprayed particle looks for a free pixel, px.
 const PLACE_CLIMB_PX: i32 = 24;
 /// Most sprayed particles joining the solver in one tick; the rest wait, so a burst cannot pack a pile faster than
@@ -124,6 +129,7 @@ impl GpuView {
         let (mut dx, mut dy) = (vx / speed, vy / speed);
         let mut energy = 0.5 * mass_kg * speed * speed;
         let steps = ((speed * dt / s) * 2.0).ceil().min(4000.0) as usize;
+        let (mut wet, mut last) = (0usize, (i32::MIN, i32::MIN));
         for _ in 0..steps {
             let (ox, oy) = (px, py);
             px += dx * 0.5;
@@ -138,7 +144,13 @@ impl GpuView {
             }
             if kind == 3 {
                 energy *= (-0.5 * s / LIQUID_DECAY_M).exp();
+                let was = speed;
                 speed = (2.0 * energy / mass_kg).sqrt();
+                if (cx, cy) != last && wet < WAKE_PX {
+                    last = (cx, cy);
+                    let pm = self.sim.table.get(m).map_or(1000.0, |m| m.density_kg_m3) * cell_m3;
+                    wet += self.wake(cx, cy, (dx, dy), mass_kg * 2.0 * (was - speed) / pm.max(1e-6), wet == 0);
+                }
                 continue;
             }
             let pa = self.sim.table.get(m).map_or(0.0, |m| m.impact_pa);
@@ -167,16 +179,8 @@ impl GpuView {
             if pa <= 0.0 {
                 continue;
             }
+            // One pixel wide: a round bores a track its own size and buries itself, it does not dig.
             let spent = self.hit(&mut out, (cx, cy), energy, cell_m3, (nx, ny), (dx, dy));
-            if spent < energy {
-                // The round widens its track: the pixels beside it go too while it carries the energy.
-                for side in [1.0f32, -1.0] {
-                    let (sx, sy) = ((px - dy * side).floor() as i32, (py + dx * side).floor() as i32);
-                    if self.kind(sx, sy).0 != 0 && energy - spent > 0.0 {
-                        energy -= self.hit(&mut out, (sx, sy), energy - spent, cell_m3, (nx, ny), (dx, dy));
-                    }
-                }
-            }
             energy -= spent;
             if energy <= 0.0 {
                 speed = 0.0;
@@ -226,8 +230,10 @@ impl GpuView {
         if n > 0.0 { (nx / n, ny / n) } else { (-dx, -dy) }
     }
 
-    /// Spends up to `energy` on pixel (x, y): breaks ground into a chip or throws a grain once the pixel has taken
-    /// its `impact_pa` worth, carrying damage over otherwise. Returns the energy spent.
+    /// Spends up to `energy` on pixel (x, y): breaks ground or throws a grain once it has taken its `impact_pa` worth,
+    /// carrying damage over otherwise. Ground breaks a grid cell at a time (`Live::cell_px`): a pixel broken alone
+    /// leaves its cell solid to the grid, and the chip put there is thrown out at hundreds of m/s. Returns the energy
+    /// spent.
     fn hit(&mut self, out: &mut Vec<f32>, (x, y): (i32, i32), energy: f32, cell_m3: f32, n: (f32, f32), d: (f32, f32)) -> f32 {
         let (kind, m) = self.kind(x, y);
         let Some(mat) = self.sim.table.get(m) else { return 0.0 };
@@ -235,18 +241,48 @@ impl GpuView {
         if mat.impact_pa <= 0.0 || kind == 0 || kind == 3 || (kind == 2 && !self.live.erase_room()) {
             return 0.0;
         }
-        let cost = mat.impact_pa * cell_m3;
-        let taken = self.game.damage.get(&(x, y)).copied().unwrap_or(0.0);
+        let (qx, qy) = if kind == 1 { self.live.cell_px(x, y) } else { (x, y) };
+        let pixels: Vec<(i32, i32, MaterialId)> = if kind == 1 {
+            [(0, 0), (1, 0), (0, 1), (1, 1)].iter().map(|&(i, j)| (qx + i, qy + j)).filter_map(|(px, py)| match self.kind(px, py) {
+                (1, pm) if self.sim.table.get(pm).is_some_and(|t| t.impact_pa > 0.0) => Some((px, py, pm)),
+                _ => None,
+            }).collect()
+        } else {
+            vec![(x, y, m)]
+        };
+        let cost: f32 = pixels.iter().filter_map(|p| self.sim.table.get(p.2)).map(|t| t.impact_pa * cell_m3).sum();
+        let taken = self.game.damage.get(&(qx, qy)).copied().unwrap_or(0.0);
         if taken + energy < cost {
-            self.game.damage.insert((x, y), taken + energy);
+            self.game.damage.insert((qx, qy), taken + energy);
             return energy;
         }
-        self.game.damage.remove(&(x, y));
-        let spent = cost - taken;
-        let into = if kind == 1 { mat.debris.as_deref().and_then(|d| self.sim.table.id(d)) } else { Some(m) };
+        self.game.damage.remove(&(qx, qy));
+        if kind == 2 {
+            self.throw((x, y), m, cell_m3, n, d);
+            return cost - taken;
+        }
+        // Ground holds no particles, so only the ground goes: an erase of the matter would also take the water
+        // standing over it once the rectangles merge.
+        for &(px, py, _) in &pixels {
+            self.sim.edit(&jp_sim::Command::Erase { rect: jp_sim::PixelRect { x0: px, y0: py, x1: px + 1, y1: py + 1 } });
+        }
+        self.ground(qx, qy, qx + 2, qy + 2);
+        // Where what nothing breaks still makes the cell solid, the debris goes as dust rather than into it.
+        let left = [(0, 0), (1, 0), (0, 1), (1, 1)].iter().filter(|&&(i, j)| self.kind(qx + i, qy + j).0 == 1).count();
+        if left < 2 {
+            for &(px, py, pm) in &pixels {
+                self.chip(out, (px, py), pm, n, d, cell_m3);
+            }
+        }
+        cost - taken
+    }
+
+    /// The direction and speed a broken pixel of `m` leaves at: back out of the surface, between the normal and the
+    /// round's reflection, spread by a draw, from a share of the energy that broke it.
+    fn eject(&mut self, m: MaterialId, cell_m3: f32, n: (f32, f32), d: (f32, f32)) -> (f32, f32) {
+        let Some(mat) = self.sim.table.get(m) else { return (0.0, 0.0) };
         let mass = mat.density_kg_m3 * cell_m3;
-        let v = (2.0 * EJECT_SHARE * cost / mass.max(1e-6)).sqrt().min(EJECT_MAX_M_S);
-        // Thrown back out of the surface, between the normal and the round's reflection, spread by a draw.
+        let v = (2.0 * EJECT_SHARE * mat.impact_pa * cell_m3 / mass.max(1e-6)).sqrt().min(EJECT_MAX_M_S);
         let dot = d.0 * n.0 + d.1 * n.1;
         let (rx, ry) = (d.0 - 2.0 * dot * n.0, d.1 - 2.0 * dot * n.1);
         let a = (self.game.unit() - 0.5) * 1.4;
@@ -254,24 +290,46 @@ impl GpuView {
         let (ex, ey) = (bx * a.cos() - by * a.sin(), bx * a.sin() + by * a.cos());
         let e = (ex * ex + ey * ey).sqrt().max(1e-6);
         let k = v * (0.5 + 0.5 * self.game.unit()) / e;
+        clamp_speed(ex * k, ey * k)
+    }
+
+    /// A grain kicked where it lies rather than taken out and thrown anew: whatever is in the pixel now flies, so no
+    /// mass is lost when the loose map is a frame or two old.
+    fn throw(&mut self, (x, y): (i32, i32), m: MaterialId, cell_m3: f32, n: (f32, f32), d: (f32, f32)) {
+        let (vx, vy) = self.eject(m, cell_m3, n, d);
+        self.live.kick(x, y, x + 1, y + 1, vx, vy);
+        let g = &mut self.game;
+        g.loose[(y * g.w + x) as usize] = 0;
+    }
+
+    /// The debris of broken ground pixel (x, y) joins the engine in that pixel, now empty and its cell open, and the
+    /// engine flies it.
+    fn chip(&mut self, out: &mut Vec<f32>, (x, y): (i32, i32), m: MaterialId, n: (f32, f32), d: (f32, f32), cell_m3: f32) {
+        let Some(into) = self.sim.table.get(m).and_then(|t| t.debris.as_deref()).and_then(|d| self.sim.table.id(d)) else { return };
+        let (vx, vy) = self.eject(m, cell_m3, n, d);
         let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
-        if kind == 1 {
-            // Ground holds no particles, so only the ground goes: an erase of the matter would also take the water
-            // standing over it once the rectangles merge.
-            self.sim.edit(&jp_sim::Command::Erase { rect: jp_sim::PixelRect { x0: x, y0: y, x1: x + 1, y1: y + 1 } });
-            self.ground(x, y, x + 1, y + 1);
-            if let Some(into) = into {
-                out.extend_from_slice(&[CHIP, cx, cy, ex * k, ey * k, f32::from(into.0)]);
-            }
-        } else {
-            // Kicked where they lie rather than taken out and thrown anew: whatever is in the pixel now flies, so no
-            // mass is lost when the loose map is a frame or two old.
-            let (vx, vy) = clamp_speed(ex * k, ey * k);
-            self.live.kick(x, y, x + 1, y + 1, vx, vy);
-            let g = &mut self.game;
-            g.loose[(y * g.w + x) as usize] = 0;
+        if !self.live.place_moving(cx, cy, vx, vy, into.0) {
+            self.game.refused += 1;
         }
-        spent
+        out.extend_from_slice(&[CHIP, cx, cy, vx, vy, f32::from(into.0)]);
+    }
+
+    /// Sets the liquid in pixel (x, y) moving along the round's path (dx, dy) at `v` m/s, bounded: the wake. At entry
+    /// the surface pixels beside it are thrown up and out too, the splash. Returns the pixels kicked.
+    fn wake(&mut self, x: i32, y: i32, (dx, dy): (f32, f32), v: f32, entry: bool) -> usize {
+        let v = v.min(SPLASH_MAX_M_S);
+        let mut n = usize::from(self.live.erase_room() && self.live.kick(x, y, x + 1, y + 1, dx * v, dy * v));
+        if entry {
+            for (i, side) in [(-1, -1.0f32), (1, 1.0), (-2, -1.0), (2, 1.0)] {
+                let (sx, sy) = (x + i, y);
+                if self.kind(sx, sy).0 == 3 && self.live.erase_room() {
+                    let up = SPLASH_MAX_M_S * (0.6 + 0.4 * self.game.unit());
+                    let (vx, vy) = (side * up * (0.3 + 0.4 * self.game.unit()) - dx * 0.3 * up, up);
+                    n += usize::from(self.live.kick(sx, sy, sx + 1, sy + 1, vx, vy));
+                }
+            }
+        }
+        n
     }
 
     fn sparks(&mut self, out: &mut Vec<f32>, x: f32, y: f32, dx: f32, dy: f32, n: usize) {
