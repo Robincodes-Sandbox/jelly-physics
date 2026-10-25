@@ -157,5 +157,15 @@ Where it fits what exists:
 - Character pipeline, open: render the 3D rig to sprites offline (Dead Cells' route: a clip baked to frames, cheap at
   runtime) or live into a texture each frame (any pose, IK on terrain, a ragdoll). Either way, nearest-neighbour at
   the world pixel so it sits in the grid.
+- **Pseudo-3D world, Limbo-style** (Robin, 2026-10-25): all gameplay on the 2D plane; the look gives it volume.
+  Render only, never physics (the camera never changes the outcome):
+  - each matter pixel gets a depth from its distance to air (a jump flood or a few chamfer passes on the GPU,
+    reused while a region sleeps), so a mound extrudes backwards as a rounded bank, deepest at its core; water a
+    flat trough at the pool's width; solids a fixed slab per material;
+  - drawn oblique (each depth row shifted up a pixel or so), back to front, so tops show; normals from the depth
+    gradient for light; fog with depth; still crisp, axis-aligned world pixels;
+  - behind it, Limbo's parallax layers: silhouettes, fog, grain, vignette; the creatures live there;
+  - characters and creatures stay flat renders from 3D rigs, standing at depth 0.
+  Not hinterland: no second flat, no crossing, one pass over the one grid. Estimate 0.2 to 0.5 ms, unmeasured.
 - Gates: bug 1 (soil carries no load) before any platform can hold; breakable solids (strength per material, cells
   to grains past it); a coarser game pixel (3 to 5 cm) for level-sized scenes.
