@@ -68,7 +68,7 @@ let later = [], now = [];
 function remove(x, y, into) {
   const i = y * W + x;
   if (!ground[i] || x < WALL || x >= W - WALL || y < WALL) return false;
-  ground[i] = 0; hp[i] = 0; heat[i] = 0;
+  ground[i] = 0; hp[i] = 0; heat[i] = 0; hot.delete(i);
   view.erase(x, y, x + 1, y + 1);
   if (into) later.push([x, y, into]);
   stats.removed++;
@@ -79,6 +79,8 @@ const fig = { x: 60, y: 64, vx: 0, vy: 0, ground: false, face: 1 };
 const keys = new Set();
 const mouse = { x: 0, y: 0, left: false, right: false };
 let aim = 0, cool = 0, tracers = [], melts = [];
+// Cells the plasma has warmed and not yet melted; their heat bleeds away at COOL_S a second.
+const hot = new Set(), COOL_S = 0.15;
 const stats = { shots: 0, chips: 0, removed: 0, melted: 0, plasma_s: 0, frames: 0, ticks: 0, landing: null };
 
 function blocked(x, y) {
@@ -164,6 +166,7 @@ function plasma(dt, speed_px) {
     const x = hx + i, y = hy + j, k = y * W + x, r = Math.hypot(i, j);
     if (r > 3.2 || x < 0 || y < 0 || x >= W || y >= H || !ground[k]) continue;
     heat[k] += dt * (1 - r / 4);
+    hot.add(k);
     if (heat[k] >= (MELT_S[ground[k]] ?? 0.3) && remove(x, y, LAVA)) { stats.melted++; melts.push({ x, y, t: 0.4 }); }
   }
 }
@@ -172,6 +175,11 @@ function draw() {
   ctx.setTransform(scale, 0, 0, -scale, 0, H * scale);
   ctx.clearRect(0, 0, W, H);
   // Ground heating toward melting glows from the page's own heat map.
+  for (const k of hot) {
+    const f = heat[k] / (MELT_S[ground[k]] ?? 0.3);
+    ctx.fillStyle = `rgba(255,${Math.round(60 + 140 * f)},30,${Math.min(0.9, f)})`;
+    ctx.fillRect(k % W, Math.floor(k / W), 1, 1);
+  }
   for (const m of melts) { ctx.fillStyle = `rgba(255,170,60,${m.t})`; ctx.fillRect(m.x - 0.5, m.y - 0.5, 2, 2); }
   for (const t of tracers) {
     ctx.strokeStyle = `rgba(255,230,160,${Math.min(1, t.t * 18)})`; ctx.lineWidth = 0.6;
@@ -218,7 +226,7 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
 function reset() {
   view.reset();
-  later = []; now = []; tracers = []; melts = [];
+  later = []; now = []; tracers = []; melts = []; hot.clear();
   build();
   Object.assign(fig, { x: 60, y: 64, vx: 0, vy: 0 });
 }
@@ -243,6 +251,7 @@ function frame(t) {
   aim = Math.atan2(mouse.y - (fig.y + FIG.h * 0.62), mouse.x - fig.x);
   fig.face = Math.cos(aim) >= 0 ? 1 : -1;
   if (dt > 0) { move(dt); fire(dt); plasma(dt, speed_ms / SIZE_M); }
+  for (const k of hot) if ((heat[k] -= COOL_S * dt) <= 0) { heat[k] = 0; hot.delete(k); }
   tracers = tracers.filter((x) => (x.t -= real) > 0);
   melts = melts.filter((x) => (x.t -= real) > 0);
   // The hose's aim is from straight down, positive toward +x; the page's is from +x, anticlockwise.
