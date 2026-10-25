@@ -1,6 +1,22 @@
 # State
 
-## Latest (2026-10-25): Rust first (ADR 0063)
+## Latest (2026-10-25, late): impacts on the engine (ADR 0064), 20df13e
+
+- The blast demo's ground is all engine now: packed sand, soil, gravel and sod hold as ground and break into their
+  grains; a bunker of plaster over concrete over a steel core; a pool. `GpuView::strike` marches rounds of real mass
+  and speed (rifle 4 g at 900 m/s, buckshot, grenade fragments), breaks ground by each material's `impact_pa`, kicks
+  grains in place (a kick word in the eraser, pour.wgsl), glances rounds off hard solids and sparks off steel. The
+  page flies chips until they rest and sprays them back. Weapons on 1-4, wheel, Q; a weapon bar.
+- `node tools/demo-check.mjs` scores each gun: about 200 cells for the rifle in 2.5 s, 1000 a grenade, mass held
+  except through the open top. `?nospray` and `?spraymat=<name>` are its bisection switches.
+- Found: cohesive debris heaped in a crater blows up on the GPU friction step (2145 m/s, substeps at the cap): bug
+  1's defect again. Debris is cohesionless for now. A smaller spike (~70 m/s, a second) remains: #7.
+- Next, in order: #7 (and a per-particle speed bound as the safety net); melting as the sim's rule so the plasma's
+  page melt mask goes (#3's second half); then Robin's asks still open: a large scrolling world, caves drawn so they
+  stay walkable (flood fill against the figure's box, jump about 40 px), water poured that settles into them,
+  parallax and CC0 assets (Kenney, Quaternius), each licence checked.
+
+## Before (2026-10-25): Rust first (ADR 0063)
 
 - The game is built here. `~/Projects/kaigen-game-1` mirrors this engine on Kaigen to make showcase demos and never
   leads: the beta licence allows no commercial use, and s.7(i) bars using Kaigen to improve a competing engine. Decide

@@ -56,7 +56,13 @@ The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default
   GPU, the frame stepper.
 - The 3D code is all there and off at one flat; its cases still run.
 
+- The blast demo on the engine (ADR 0064, 20df13e): rounds marched through the matter, packed ground that breaks
+  into grains, plaster over concrete over steel, the kick.
+
 ### Try
+- https://pixel-game-4.projects.localhost/demo/ : 1-4 or the wheel picks rifle, shotgun, grenade, plasma. Shoot the
+  bunker's plaster off down to the concrete and the steel (which sparks), the sod into soil and sand, and drop a
+  grenade in the pool. Known: a second of fast grains when a burst of chips lands in a crater (#7).
 - The plain sandbox: pours on a resting world should wake only where they land (sleep), and the frame stepper (space,
   `.` `,` F D) on a still scene.
 
