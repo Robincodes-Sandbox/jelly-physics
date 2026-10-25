@@ -141,18 +141,21 @@ Where it fits what exists:
 ## 2026-10-25 the game: Noita x Limbo/Inside x Helldivers 2 (Robin)
 
 - Robin: a game on this engine, "Noita crossed with Limbo/Inside crossed with helldivers 2 for insane reasons";
-  platforms of more or less substantial material that can be blasted away; a 3D character in the pixel world with a
+  platforms of more or less substantial material that can be blasted away; a character in the pixel world with a
   gun that blasts a stream of material; "massive creatures in the background that keep trying to fuck you up in the
   foreground with laser cannons".
+- **Flat, not 3D** (Robin, 2026-10-25): no 3D look for the pixel engine or the game. 3D is only how things are
+  built: characters and creatures modelled and animated in 3D (rigs, clips, IK), then rendered flat, side-on, to
+  sprites on the pixel grid. **Hinterland is a different idea entirely; never use it for this.**
 - Decided in chat: keep this engine, the game in its own repo on the `jp-*` crates; not Kaigen (porting 5.2k WGSL and
   rapier to C forks the engine).
 - Maps onto what exists: the gun is the hose (ADR 0051); a blast is a few ticks of volume source (ADR 0061); the
-  character a kinematic body in the pressure solve (0041/0042); the background is the hinterland's flats (ADR 0050),
-  whose back flats are already drawn at twice the scale, so a creature there reads huge for free.
-- The laser: a beam from a back flat to the front that deposits heat along its path through the heat grid
-  (ADR 0045): rock past its melt goes to lava, water boils (0057), wood lights (0055). A telegraph sweep first, so
-  the dodge is the game. Cheap first: the creature is drawn, not simulated; only the beam's heat is physics.
-- POTENTIAL: the beam cuts through a back flat's matter on the way, and what it frees falls through the crossing
-  (ADR 0050) into the front. Debris from the monster's own world landing on you.
+  character a kinematic body in the pressure solve (0041/0042), drawn as its flat render.
+- The creatures: a flat background layer, painted or rendered from 3D, big and slow, not simulated. Their laser is a
+  drawn beam; where it meets the play plane it deposits heat through the heat grid (ADR 0045): rock past its melt goes
+  to lava, water boils (0057), wood lights (0055). A telegraph sweep first, so the dodge is the game.
+- Character pipeline, open: render the 3D rig to sprites offline (Dead Cells' route: a clip baked to frames, cheap at
+  runtime) or live into a texture each frame (any pose, IK on terrain, a ragdoll). Either way, nearest-neighbour at
+  the world pixel so it sits in the grid.
 - Gates: bug 1 (soil carries no load) before any platform can hold; breakable solids (strength per material, cells
   to grains past it); a coarser game pixel (3 to 5 cm) for level-sized scenes.

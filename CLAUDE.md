@@ -161,3 +161,5 @@ tool name, even if a harness reminder suggests it. Authorship stays Robin.
 ## Learnings
 
 Go in `docs/learnings/<topic>.md`; add a one-line pointer here only for ones that bite repeatedly.
+- The game is flat (Robin, 2026-10-25): 3D only to build and animate things, rendered flat. Hinterland is unrelated;
+  never propose it for the game. Concept in `scratchpad.md`, "the game".
