@@ -1,6 +1,23 @@
 # State
 
-## Latest (2026-10-25): 2D for now (ADR 0062), on `master`
+## Latest (2026-10-25): the blast demo, `public/demo/`
+
+- https://pixel-game-4.projects.localhost/demo/ is the first game test. A D move, Space jumps, the mouse aims, the left
+  button fires the rifle and the right button the plasma; R resets. The concept is in `scratchpad.md`, "the game".
+- The page drives `GpuView` and keeps its own mask of the ground it painted; nothing is read back from the GPU.
+  - The rifle walks a ray to the first cell, wears its hit points down (rock 4, brick 2) and spills gravel.
+  - The plasma is the hose firing lava at 7.8 m/s through a 2 px nozzle. A ballistic trace from the muzzle finds where
+    it lands, and the cells it dwells on glow and melt into placed lava, which sags, drips off edges and crusts. The
+    trace and the stream agree in the stills.
+  - The figure is a 7 by 22 px box with axis-separated collision against the mask; it is not matter.
+- `node tools/demo-check.mjs` drives it headless: stands, walks, melts (58 cells in 3 s), chips (21 cells in 31
+  shots); stills go to `target/demo-check/`.
+- Known limits: melting is the page's rule, not the sim's (rock has no melt point), so lava the sim moves never
+  melts anything; the plasma's lava pools on the floor (about 1,000 particles a second); there is no character art yet.
+- **Next for the game:** Robin's feel verdict. Then breakable solids in the sim (strength per material, heat melting
+  ground on the GPU), so the page's mask and trace can go; a coarser game pixel; the baked-sprite figure.
+
+## Before that (2026-10-25): 2D for now (ADR 0062), on `master`
 
 - Robin: purely 2D for now, the hooks kept for 3D later. Master fast-forwarded to hinterland (dbe11e1) and the viewer
   starts with one flat; `?flats=3` opens the hinterland. No 3D code removed; the flats cases keep running.
