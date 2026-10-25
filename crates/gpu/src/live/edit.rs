@@ -53,31 +53,62 @@ impl Live {
     /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick. A tick keeps ERASE_RECTS of them, so a
     /// round brush stays round; past that each further one widens the last.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
-        let s = self.matter.p.s;
-        let r = [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
-        if r[2] <= r[0] || r[3] <= r[1] {
-            return;
-        }
-        // What stood on the matter taken wakes with it, not only the regions whose count falls.
-        self.matter.sleep.wake(r);
+        let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return };
         let full = self.erase.len() >= ERASE_RECTS;
         match self.erase.last_mut() {
-            Some(e) if full => *e = [e[0].min(r[0]), e[1].min(r[1]), e[2].max(r[2]), e[3].max(r[3])],
-            _ => self.erase.push(r),
+            Some((e, k)) if full => {
+                *e = [e[0].min(r[0]), e[1].min(r[1]), e[2].max(r[2]), e[3].max(r[3])];
+                *k = [0.0; 4];
+            }
+            _ => self.erase.push((r, [0.0; 4])),
         }
     }
 
-    /// The eraser's words for pour.wgsl: the rectangles' bounds, their count, then the rectangles.
-    pub(super) fn eraser(rects: &[[f32; 4]]) -> Vec<[f32; 4]> {
+    /// Sets the velocity of the matter in world pixels x0..x1, y0..y1 to (vx, vy) m/s at the end of the next tick: an
+    /// impact throwing what lies loose there (ADR 0064). False, and nothing done, once the tick's rectangles are used.
+    pub fn kick(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, vx: f32, vy: f32) -> bool {
+        if self.erase.len() >= ERASE_RECTS || !(vx.is_finite() && vy.is_finite()) {
+            return false;
+        }
+        let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
+        self.erase.push((r, [vx, vy, 1.0, 0.0]));
+        true
+    }
+
+    /// Whether another `erase` or `kick` this tick stays its own rectangle.
+    pub fn erase_room(&self) -> bool {
+        self.erase.len() < ERASE_RECTS
+    }
+
+    /// A pixel rectangle in metres, waking what stands on it; none when empty.
+    fn edit_rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) -> Option<[f32; 4]> {
+        let s = self.matter.p.s;
+        let r = [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
+        if r[2] <= r[0] || r[3] <= r[1] {
+            return None;
+        }
+        // What stood on the matter taken wakes with it, not only the regions whose count falls.
+        self.matter.sleep.wake(r);
+        Some(r)
+    }
+
+    /// The eraser's words for pour.wgsl: the rectangles' bounds, their count, the rectangles, then from
+    /// 2 + ERASE_RECTS each one's kick word.
+    pub(super) fn eraser(rects: &[([f32; 4], [f32; 4])]) -> Vec<[f32; 4]> {
         let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-        for r in rects {
+        for (r, _) in rects {
             b = [b[0].min(r[0]), b[1].min(r[1]), b[2].max(r[2]), b[3].max(r[3])];
         }
         if rects.is_empty() {
             b = [0.0; 4];
         }
-        let mut w = vec![b, [rects.len() as f32, 0.0, 0.0, 0.0]];
-        w.extend_from_slice(rects);
+        let mut w = vec![[0.0; 4]; 2 + 2 * ERASE_RECTS];
+        w[0] = b;
+        w[1] = [rects.len() as f32, 0.0, 0.0, 0.0];
+        for (i, (r, k)) in rects.iter().take(ERASE_RECTS).enumerate() {
+            w[2 + i] = *r;
+            w[2 + ERASE_RECTS + i] = *k;
+        }
         w
     }
 
@@ -105,5 +136,27 @@ impl Live {
                 self.placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], m, d, ..Part::default() });
             }
         }
+    }
+
+    /// One particle of `material` at world pixel (x, y), y up, moving at (vx, vy) m/s, as `place` spawns them: the
+    /// impact's thrown matter (ADR 0064). False inside ground, outside the grid, or for a material not taken.
+    pub fn place_moving(&mut self, x: f32, y: f32, vx: f32, vy: f32, material: u16) -> bool {
+        let s = self.matter.p.s;
+        let Some((m, d)) = self.matter.taken.of(material) else { return false };
+        let (ox, oy) = self.matter.origin_px;
+        let g = &self.matter.ground;
+        let ph = (g.px.len() / g.w.max(1)) as i32;
+        let (bx, by) = (x.floor() as i32 - ox, y.floor() as i32 - oy);
+        if !(vx.is_finite() && vy.is_finite()) || bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.px[(by * g.w as i32 + bx) as usize] != 0 {
+            return false;
+        }
+        let m = crate::taken::word(m, crate::taken::seed(self.spawned));
+        self.spawned += 1;
+        self.matter.grains |= self.matter.taken.is_grain(m);
+        self.matter.freezable |= self.matter.taken.freezes(m);
+        self.matter.viscous |= self.matter.taken.is_viscous(m);
+        self.matter.heat.on |= self.matter.heat.spawns_hot(m);
+        self.placed.push(Part { x: [x * s, y * s], v: [vx, vy], m, d, ..Part::default() });
+        true
     }
 }

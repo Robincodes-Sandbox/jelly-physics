@@ -14,6 +14,8 @@ use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+mod strike;
+
 #[wasm_bindgen]
 pub struct GpuView {
     live: Live,
@@ -32,6 +34,8 @@ pub struct GpuView {
     bodies: jp_harness::bodies::Coupling,
     /// The heat tool for the next frame's ticks: canvas x, y, width in world pixels, 1 to warm or -1 to cool.
     warming: Option<(f32, f32, u32, f32)>,
+    /// The game's impacts (ADR 0064).
+    game: strike::Game,
 }
 
 #[wasm_bindgen]
@@ -214,6 +218,7 @@ impl GpuView {
             }
             self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
             self.ticks += 1;
+            self.throw_held();
         }
         self.warming = None;
         self.live.present().map_err(|e| JsError::new(&e))
@@ -232,7 +237,7 @@ impl GpuView {
     fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> GpuView {
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0, bodies: Default::default(), warming: None }
+        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0, bodies: Default::default(), warming: None, game: Default::default() }
     }
 
     /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed

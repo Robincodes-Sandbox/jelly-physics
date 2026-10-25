@@ -15,12 +15,16 @@
   #hud { position: absolute; left: 8px; top: 6px; pointer-events: none; color: var(--paper); text-shadow: 0 1px 0 #000; }
   #hud .on { color: var(--hot); }
   #why { color: var(--hot); padding: 0 14px; }
+  #bar { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 2px; pointer-events: none; }
+  #bar span { padding: 2px 8px; background: rgba(13,13,12,.8); border: 1px solid #3a3935; color: var(--dim); }
+  #bar span.on { color: var(--paper); border-color: var(--hot); }
+  #bar b { color: var(--hot); font-weight: normal; }
 </style>
 </head>
 <body>
-<header><b>blast demo</b><span>A D move · Space jump · mouse aims · left button rifle · right button plasma · R reset</span></header>
+<header><b>blast demo</b><span>A D move · Space jump · mouse aims · left button fires · 1-4 or wheel weapon · Q last · Backspace reset</span></header>
 <div id="why"></div>
-<div id="stage"><canvas id="view"></canvas><canvas id="over"></canvas><div id="hud"></div></div>
+<div id="stage"><canvas id="view"></canvas><canvas id="over"></canvas><div id="hud"></div><div id="bar"></div></div>
 <script type="module" src="demo.js"></script>
 </body>
 </html>

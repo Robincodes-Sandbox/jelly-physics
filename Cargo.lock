@@ -844,6 +844,7 @@ dependencies = [
 name = "jp-webgpu"
 version = "0.1.0"
 dependencies = [
+ "jp-base",
  "jp-gpu",
  "jp-harness",
  "jp-materials",

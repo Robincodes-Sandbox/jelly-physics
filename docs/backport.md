@@ -42,3 +42,4 @@ section.
 | sleep on the GPU (ADR 0050 stage B, built 2026-10-09): settled regions' particles frozen, their cells solid to the grid | yes | yes, by ADR 0019 | none for the law: the CPU already settles to world pixels; frozen particles are a GPU form only |
 | the pressure anchor (ADR 0060): a diagonal shift per face to a sleeping cell, so a pocket sealed by sleep leaves CG solvable | yes | yes, exactly: pockets zero-meaned (ADR 0023) | none: the CPU's form is the exact one |
 | the pour as a volume source (ADR 0061): matter placed into a full cell asks b1 for that outflow over the tick | yes | no (no hose; the tap packs little) | small: a per-cell count at spawn, one term in the divergence RHS |
+| impacts (ADR 0064): `strike` marching rounds, breaking ground by `impact_pa`, the kick in the eraser | yes | no | small: the rule already reads the CPU sim; the kick is a velocity on the CPU erase |

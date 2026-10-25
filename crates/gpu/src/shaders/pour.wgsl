@@ -25,7 +25,8 @@ struct Count {
 @group(0) @binding(6) var<storage, read_write> moves: array<u32>;
 @group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
 // This tick's eraser in metres (edit.rs `eraser`): the bounds x0 y0 x1 y1, empty when x1 <= x0; the count; then that
-// many rectangles.
+// many rectangles; then from 2 + ERASE_RECTS a word per rectangle, (vx, vy, 1, 0) for a kick that sets the velocity of
+// the particles in it (ADR 0064), zero for an erase.
 @group(0) @binding(8) var<storage, read_write> erase: array<vec4<f32>>;
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> mats: array<Mat>;
@@ -70,16 +71,26 @@ fn in_ground(p: vec2<f32>) -> bool {
 
 const ERASE_RECTS: u32 = 1024u;
 
-fn erased(p: vec2<f32>) -> bool {
+// The rectangle holding p, or ERASE_RECTS for none.
+fn edit_at(p: vec2<f32>) -> u32 {
     let b = erase[0];
-    if (!(b.z > b.x && all(p >= b.xy) && all(p < b.zw))) { return false; }
+    if (!(b.z > b.x && all(p >= b.xy) && all(p < b.zw))) { return ERASE_RECTS; }
     let n = u32(erase[1].x);
     for (var i = 0u; i < ERASE_RECTS; i++) {
         if (i >= n) { break; }
         let r = erase[2u + i];
-        if (all(p >= r.xy) && all(p < r.zw)) { return true; }
+        if (all(p >= r.xy) && all(p < r.zw)) { return i; }
     }
-    return false;
+    return ERASE_RECTS;
+}
+
+fn kick(i: u32) -> vec4<f32> {
+    return erase[2u + ERASE_RECTS + i];
+}
+
+fn erased(p: vec2<f32>) -> bool {
+    let i = edit_at(p);
+    return i < ERASE_RECTS && kick(i).z == 0.0;
 }
 
 // Below y = 0, or where grid_xy would clamp; a position that is not a number is out too. Then the edits.
@@ -94,6 +105,12 @@ fn out(p: Part) -> bool {
 fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= atomicLoad(&live.np)) { return; }
+    let i = edit_at(parts[k].x);
+    if (i < ERASE_RECTS && kick(i).z != 0.0) {
+        parts[k].v = kick(i).xy;
+        parts[k].cu = vec2<f32>(0.0);
+        parts[k].cv = vec2<f32>(0.0);
+    }
     if (out(parts[k])) { atomicAdd(&live.gone, 1u); }
 }
 

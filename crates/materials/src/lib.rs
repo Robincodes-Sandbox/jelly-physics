@@ -107,6 +107,12 @@ pub struct Material {
     pub crystal_density_kg_m3: f32,
     #[serde(default)]
     pub solution_density_kg_m3: f32,
+    /// Impact (ADR 0064): the energy a cubic metre takes to break (a solid) or throw (a grain), J/m3; zero for one an
+    /// impact passes through or, for a solid, never breaks. A broken solid's pixels fly as `debris`.
+    #[serde(default)]
+    pub impact_pa: f32,
+    #[serde(default)]
+    pub debris: Option<String>,
     pub source: String,
 }
 
