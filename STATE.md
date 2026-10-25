@@ -1,6 +1,20 @@
 # State
 
-## Latest (2026-10-25, late): impacts on the engine (ADR 0064), 20df13e
+## Latest (2026-10-25, night): impacts by grid cell, splashes (ADR 0064 revision), 1b9910c
+
+- Robin: rounds hit far too hard, and water explodes when shot. Both fixed and measured by `tools/demo-check.mjs`, which
+  now also fires the rifle into the pool and fails over 12 m/s.
+- Cause of the explosions (and #7, closed): a lone broken pixel left its 2x2 grid cell solid (`ground.rs` `cell`,
+  two of four), and the chip placed in it was thrown out at 76 to 425 m/s. Ground breaks a cell at a time now
+  (`Live::cell_px`); chips join the engine where they broke and the engine flies them (the page no longer flies or
+  sprays chips; `?nospray`/`?spraymat` are gone).
+- Packed ground about 4x harder, one-round track, grenade fragments 0.5 g: the rifle makes small holes. Water: each
+  liquid pixel on a track gets the round's lost momentum, capped 2.5 m/s, 48 a round, plus an entry splash.
+- Result: peak 2.0 m/s, substeps 2, particles exactly start + broken. Robin judges the look (splash size, hole size).
+- Next: Robin's verdict on the feel; then melting as the sim's rule (#3's second half); then the scrolling world,
+  walkable caves (flood fill vs the 7x22 figure, jump ~40 px), water that settles in them, parallax, CC0 assets.
+
+## Before (2026-10-25, late): impacts on the engine (ADR 0064), 20df13e
 
 - The blast demo's ground is all engine now: packed sand, soil, gravel and sod hold as ground and break into their
   grains; a bunker of plaster over concrete over a steel core; a pool. `GpuView::strike` marches rounds of real mass
