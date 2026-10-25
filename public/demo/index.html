@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pixel-game-4: blast demo</title>
+<style>
+  :root { --paper: #f3f1ea; --ink: #1b1b1a; --dim: #85827a; --rule: #d6d2c6; --hot: #c2410c; }
+  html, body { margin: 0; background: #0d0d0c; color: var(--paper); font: 13px/1.45 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  header { padding: 8px 14px; border-bottom: 2px solid var(--ink); display: flex; gap: 18px; align-items: baseline; }
+  header b { color: var(--hot); }
+  header span { color: var(--dim); }
+  #stage { position: relative; margin: 14px; display: inline-block; }
+  #stage canvas { display: block; image-rendering: pixelated; }
+  #over { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #hud { position: absolute; left: 8px; top: 6px; pointer-events: none; color: var(--paper); text-shadow: 0 1px 0 #000; }
+  #hud .on { color: var(--hot); }
+  #why { color: var(--hot); padding: 0 14px; }
+</style>
+</head>
+<body>
+<header><b>blast demo</b><span>A D move · Space jump · mouse aims · left button rifle · right button plasma · R reset</span></header>
+<div id="why"></div>
+<div id="stage"><canvas id="view"></canvas><canvas id="over"></canvas><div id="hud"></div></div>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
