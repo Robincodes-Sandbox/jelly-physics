@@ -5,9 +5,15 @@
 - The game is built here. `~/Projects/kaigen-game-1` mirrors this engine on Kaigen to make showcase demos and never
   leads: the beta licence allows no commercial use, and s.7(i) bars using Kaigen to improve a competing engine. Decide
   Kaigen or Bevy for the game's renderer before the key expires on 2027-02-04 (kaigen-game-1#4).
-- **The game's order here:**
-  1. bug 1 (soil carries no load);
-  2. breakable and meltable solids on the GPU (#3);
+- **Bug 1 found** (`docs/learnings/grains.md`, cases `granular/gravel-*-on-soil`): it is the frictional grain model on
+  both paths, not the GPU port. The CPU passes only because settling freezes a placed block before it moves; with
+  settling off it turns over just like the GPU. Not the sweep count; the warm start makes it worse; with big cohesion
+  the step adds energy. The elastoplastic model holds. Fix options are ranked in the learnings, starting with "jam":
+  grains under yield held at once, as GPU sleep.
+- **The game's order here** (changed: the game's platforms are solids with a strength, not soil, so #3 is the real
+  gate and bug 1 is rubble resting):
+  1. breakable and meltable solids on the GPU (#3);
+  2. bug 1 by jamming (#6);
   3. the character controller on the solid-pixel grid, then its render's mask as a moving body (#4,
      `kaigen-game-1/docs/CHARACTER.md`);
   4. massive levels by fidelity tier, ADR first (#5).

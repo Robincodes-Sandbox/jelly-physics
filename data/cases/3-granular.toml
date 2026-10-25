@@ -77,3 +77,116 @@ reduce = "last"
 range = [33, 42]
 kind = "law"
 basis = "gravel 35 to 40 deg, two degrees of reading"
+
+[[case]]
+id = "granular/gravel-layer-on-soil"
+category = "granular"
+title = "a gravel layer on a soil bed stays on top"
+about = "Bug 1 (public/inspect/bugs.json, grains-sink-through-soil) in its smallest form: a 20 px layer of gravel on a 40 px dry soil bed wall to wall, 10 s at rest. Under Mohr-Coulomb (phi 30 deg, 5 kPa of cohesion) a bed carries a layer this thin many times over, whatever the densities."
+world = [120, 80]
+seconds = 10
+sample_hz = 2
+[[case.do]]
+fill = "soil"
+rect = [0, 0, 120, 40]
+[[case.do]]
+fill = "gravel"
+rect = [0, 40, 120, 60]
+[[case.series]]
+name = "gravel_y"
+measure = "com_y_px"
+material = "gravel"
+[[case.series]]
+name = "soil_y"
+measure = "com_y_px"
+material = "soil"
+[[case.expect]]
+series = "gravel_y"
+reduce = "span"
+from = 0.5
+range = [0, 1]
+kind = "law"
+basis = "grains at rest on grains are a solid: the gravel's mean height moves under a pixel (bug 1's test)"
+[[case.expect]]
+series = "soil_y"
+reduce = "span"
+from = 0.5
+range = [0, 1]
+kind = "law"
+basis = "the soil under it does not ride up: its mean height moves under a pixel"
+
+[[case]]
+id = "granular/gravel-block-on-soil"
+category = "granular"
+title = "a gravel block on a wide soil bed stays on top"
+about = "Bug 1 (public/inspect/bugs.json, grains-sink-through-soil) in its smallest form: a 40 by 20 px block of gravel on the middle of a 40 px dry soil bed 200 px wide, so the bed can flow aside, 10 s at rest. Under Mohr-Coulomb (phi 30 deg, 5 kPa of cohesion) a bed carries a layer this thin many times over, whatever the densities."
+world = [200, 80]
+seconds = 10
+sample_hz = 2
+[[case.do]]
+fill = "soil"
+rect = [0, 0, 200, 40]
+[[case.do]]
+fill = "gravel"
+rect = [80, 40, 120, 60]
+[[case.series]]
+name = "gravel_y"
+measure = "com_y_px"
+material = "gravel"
+[[case.series]]
+name = "soil_y"
+measure = "com_y_px"
+material = "soil"
+[[case.expect]]
+series = "gravel_y"
+reduce = "min"
+from = 0.5
+range = [38, 80]
+kind = "law"
+basis = "grains at rest on grains are a solid: the gravel may slump into a heap, but it stays on the bed: its centre of mass above the bed's top, 40 px, less 2 px of settling (CPU 40.1 at 10 s with settling on; the GPU 5.7 and the CPU with settling off 3.8, the heap turned over through the bed: WRONG, bug 1, docs/learnings/grains.md)"
+[[case.expect]]
+series = "soil_y"
+reduce = "span"
+from = 0.5
+range = [0, 1]
+kind = "law"
+basis = "the soil under it does not ride up: its mean height moves under a pixel"
+
+[[case]]
+id = "granular/gravel-poured-on-soil"
+category = "granular"
+title = "gravel poured on a wide soil bed stays a heap on it"
+about = "Bug 1 (public/inspect/bugs.json, grains-sink-through-soil) in its smallest form: 3 s of gravel poured on the middle of a 40 px dry soil bed 200 px wide, so the bed can flow aside, 10 s at rest. Under Mohr-Coulomb (phi 30 deg, 5 kPa of cohesion) a bed carries a layer this thin many times over, whatever the densities."
+world = [200, 80]
+seconds = 10
+sample_hz = 2
+[[case.do]]
+fill = "soil"
+rect = [0, 0, 200, 40]
+[[case.do]]
+pour = "gravel"
+spout = [96, 76, 8]
+rows_per_s = 30
+for_s = 3
+[[case.series]]
+name = "gravel_y"
+measure = "com_y_px"
+material = "gravel"
+[[case.series]]
+name = "soil_y"
+measure = "com_y_px"
+material = "soil"
+[[case.expect]]
+series = "gravel_y"
+reduce = "min"
+from = 4.0
+range = [35, 80]
+kind = "law"
+basis = "grains at rest on grains are a solid: the gravel may slump into a heap, but it stays on the bed: its centre of mass above the bed's top, 40 px, less 5 px where the falling stream presses in (CPU 37.3 at 10 s with settling on; the GPU 12.1, the heap turned over through the bed: WRONG, bug 1, docs/learnings/grains.md)"
+[[case.expect]]
+series = "soil_y"
+reduce = "span"
+from = 4.0
+range = [0, 1]
+kind = "law"
+basis = "the soil under it does not ride up: its mean height moves under a pixel"
