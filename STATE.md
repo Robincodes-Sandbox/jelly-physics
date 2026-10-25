@@ -1,6 +1,19 @@
 # State
 
-## Latest (2026-10-25): the blast demo, `public/demo/`
+## Latest (2026-10-25): Rust first (ADR 0063)
+
+- The game is built here. `~/Projects/kaigen-game-1` mirrors this engine on Kaigen to make showcase demos and never
+  leads: the beta licence allows no commercial use, and s.7(i) bars using Kaigen to improve a competing engine. Decide
+  Kaigen or Bevy for the game's renderer before the key expires on 2027-02-04 (kaigen-game-1#4).
+- **The game's order here:**
+  1. bug 1 (soil carries no load);
+  2. breakable and meltable solids on the GPU (#3);
+  3. the character controller on the solid-pixel grid, then its render's mask as a moving body (#4,
+     `kaigen-game-1/docs/CHARACTER.md`);
+  4. massive levels by fidelity tier, ADR first (#5).
+  #2 (the demo's feel) still waits on Robin.
+
+## 2026-10-25: the blast demo, `public/demo/`
 
 - https://pixel-game-4.projects.localhost/demo/ is the first game test. A D move, Space jumps, the mouse aims, the left
   button fires the rifle and the right button the plasma; R resets. The concept is in `scratchpad.md`, "the game".

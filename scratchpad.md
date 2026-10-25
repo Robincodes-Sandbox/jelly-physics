@@ -149,6 +149,8 @@ Where it fits what exists:
   sprites on the pixel grid. **Hinterland is a different idea entirely; never use it for this.**
 - Decided in chat: keep this engine, the game in its own repo on the `jp-*` crates; not Kaigen (porting 5.2k WGSL and
   rapier to C forks the engine).
+  Later that day kaigen-game-1 ported the 2D set anyway (41 minutes, generated kernels, a C mirror); ADR 0063 keeps
+  this repo canonical and Kaigen as a showcase mirror.
 - Maps onto what exists: the gun is the hose (ADR 0051); a blast is a few ticks of volume source (ADR 0061); the
   character a kinematic body in the pressure solve (0041/0042), drawn as its flat render.
 - The creatures: a flat background layer, painted or rendered from 3D, big and slow, not simulated. Their laser is a
