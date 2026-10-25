@@ -49,15 +49,16 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
 
 ## master
 
-The last merged state: stiff liquids (ADR 0047), from 7 October. 30 commits behind reactions.
+The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default. `?flats=3` opens the hinterland.
 
 ### State
-- Water, sand, gravel, soil, oil, crude, honey and tar on the GPU, rigid bodies, lava with heat. No ice, fire, smoke,
-  steam, salt or hose.
+- Everything up to 10 October: the GPU materials, bodies, heat, ice, fire, smoke, steam, salt, the hose, sleep on the
+  GPU, the frame stepper.
+- The 3D code is all there and off at one flat; its cases still run.
 
 ### Try
-- Nothing new here. Use it to check that reactions hasn't made something worse: the same pour on both (a deep water
-  pool, a sand heap, a honey pour) should look and run about the same.
+- The plain sandbox: pours on a resting world should wake only where they land (sleep), and the frame stepper (space,
+  `.` `,` F D) on a still scene.
 
 ## viscosity-mg
 

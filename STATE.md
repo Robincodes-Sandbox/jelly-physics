@@ -1,6 +1,18 @@
 # State
 
-## Latest (2026-10-09): Hinterland (ADR 0050), on branch `hinterland`
+## Latest (2026-10-25): 2D for now (ADR 0062), on `master`
+
+- Robin: purely 2D for now, the hooks kept for 3D later. Master fast-forwarded to hinterland (dbe11e1) and the viewer
+  starts with one flat; `?flats=3` opens the hinterland. No 3D code removed; the flats cases keep running.
+- One flat builds none of the 3D look, no crossing, no back-flat gravity. It keeps sleep on the GPU, the pressure
+  anchor and every 2D fix of 8 to 10 October.
+- **Next:** a quiet-machine `jp budget` and `viewbench` on master against the reactions tip 9191ceb (owed, ADR 0062);
+  then the front-physics bugs from `public/inspect/bugs.json`: 1 (soil carries no load, likely under 2, 3, 6, 7),
+  gravel sinking through soil, the shore churn that keeps water awake (`flats/island-sleeps`), 29, 38.
+  `paused-crossing-16` and `paused-look-33-18` are 3D and wait for the hinterland's return.
+- The hinterland's own resume point is the next section.
+
+## Hinterland, parked (2026-10-09 to 10-10) (ADR 0050), on branch `hinterland`
 
 - `?flats=3` stacks the sandbox three times in one GPU grid with an island in each. They are drawn front to back,
   raised and fogged. `[` and `]` pick the flat the tools act on.

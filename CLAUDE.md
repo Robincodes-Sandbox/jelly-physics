@@ -98,6 +98,8 @@ The binding principles are the brief's part 3.5. In short:
   the fallback and the oracle, its tests kept green. Keep backports easy: shared rules below both paths, tools
   path-agnostic, a "CPU backport" section in each GPU feature's ADR, a row in `docs/backport.md`. Never at the GPU path's
   expense: where the best GPU design is hard to port, the GPU design wins.
+- **2D for now** (Robin, 2026-10-25, ADR 0062): master is the 2D engine, one flat by default; the hinterland (ADR
+  0050) is parked on its branch and behind `?flats=3`. Keep K > 1 building and its cases where they were.
 - **The frame budget** (Robin, 2026-10-07, ADR 0040): 10 ms of GPU a frame on this machine, allocated by phase in
   `data/budget.toml`. A feature takes its time from the reserve or from a line made cheaper first, in the same commit;
   `jp budget` stays green.
