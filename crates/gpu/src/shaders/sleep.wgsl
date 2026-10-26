@@ -4,10 +4,14 @@
 // `still` over the particles, `decide` and `commit` over 8 px regions (4 by 4 cells). Only atomic sums, mins and ors
 // cross threads, and each region's decision reads only what the pass before wrote: deterministic per device.
 //
-// Stillness is judged per region, not per particle (ADR 0050 stage B as built): its particles' mean velocity under the
+// Stillness is judged per region, not per particle (ADR 0050 stage B as built): its particles' mean drift under the
 // still speed and none faster than wake, for settle ticks running. The GPU's liquid at rest carries a solver residual
 // of a few px/s per particle (p90 1.6 to 2.5 px/s in the island's sea, while each moves under a pixel a second), which
 // ADR 0019's per-particle test would never pass; over a region it averages out, and a coherent slow flow does not.
+// The drift is how the particle moves, not its velocity (ADR 0071): its position less that position low-passed over a
+// quarter of the settle window, as a speed. A grain at a cell's edge that takes a substep of gravity and is put back by
+// the overfill correction carries 3 to 5 px/s in `v` while it moves under 0.1 px in half a second; a slide reads its
+// speed in the drift within the window, a jitter only its amplitude over the window.
 //
 // A particle's sleep is bit 31 of its material word (ASLEEP), which the leavers, the crossing and the pour carry with
 // it; bits 24 to 30 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
@@ -17,7 +21,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 // Per region RW words: FLAGS (bit 0 asleep, bit 1 fell asleep last tick), RUN (ticks still running), POP (its particles
 // this tick), REQ (a wake asked for), HELD (POP when it fell asleep), NEXT (decide's verdict for commit: bit 0 asleep,
-// bit 1 still this tick), SVX and SVY (its awake particles' velocities summed, fixed point).
+// bit 1 still this tick), SVX and SVY (its awake particles' drifts summed, fixed point).
 @group(0) @binding(3) var<storage, read_write> reg: array<atomic<u32>>;
 // Per cell: 1 where a sleeping region holds matter.
 @group(0) @binding(4) var<storage, read_write> rest: array<u32>;
@@ -26,6 +30,10 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Rectangles in metres that wake what they touch this tick (ground edits, bodies that moved, the heat tool): [0].x the
 // count, then the rectangles x0, y0, x1, y1.
 @group(0) @binding(6) var<storage, read_write> wake: array<vec4<f32>>;
+// Per particle, metres: where it was when `still` last ran (xy) and its position low-passed (zw). A slot whose particle
+// moved further than JUMP_TICKS ticks at the wake speed since is another particle (a spawn, a leaver's hole filled) or
+// fast, and starts again from where it is.
+@group(0) @binding(7) var<storage, read_write> track: array<vec4<f32>>;
 
 // cfg: nx, ny the grid's cells; n the regions; a the still speed and b the wake speed squared (f32 bits, m/s and
 // m^2/s^2); c the still ticks that settle; d the margin in pixels (bits 0 to 7) and the ticks a second (from bit 8);
@@ -47,11 +55,16 @@ const RP: i32 = 8;
 const WAKE_RECTS: u32 = 64u;
 // The furthest a fast particle wakes, pixels: two regions.
 const REACH: i32 = 16;
-// Velocity sums in px/s times VFX, each particle's held within VCAP px/s (one faster has asked for a wake anyway): a
+// Drift sums in px/s times VFX, each particle's held within VCAP px/s (one faster has asked for a wake anyway): a
 // region of 8 by 8 px holds a few hundred particles at most, far inside an i32.
 const VFX: f32 = 4096.0;
 const VCAP: f32 = 64.0;
 const RUN_MAX: u32 = 1000000u;
+// The drift's time constant is the settle window over WINDOW_SHARE ticks, held at TAU_MIN at least: the filter reaches
+// 98 percent of a steady speed (1 - e^-4) inside the window, so a slow slide fails it before the window ends.
+const WINDOW_SHARE: f32 = 4.0;
+const TAU_MIN: f32 = 2.0;
+const JUMP_TICKS: f32 = 2.0;
 
 fn regions_down() -> u32 { return cfg.n / cfg.e; }
 fn at(rx: i32, ry: i32) -> u32 { return (u32(ry) * cfg.e + u32(rx)) * RW; }
@@ -96,6 +109,15 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     let asleep = (p.m & ASLEEP) != 0u;
+    // The drift: the low-passed position follows by 1/tau of the gap a tick, so a steady speed V leaves a gap of
+    // V dt (tau - 1), and the gap is bounded by JUMP_TICKS tau ticks at the wake speed.
+    let ticks = f32(max(cfg.d >> 8u, 1u));
+    let tau = max(f32(cfg.c) / WINDOW_SHARE, TAU_MIN);
+    let tr = track[k];
+    let fresh = asleep || !(v2 <= bitcast<f32>(cfg.b)) || !(distance(tr.xy, p.x) <= JUMP_TICKS * sqrt(bitcast<f32>(cfg.b)) / ticks);
+    let low = select(tr.zw + (p.x - tr.zw) / tau, p.x, fresh);
+    track[k] = vec4<f32>(p.x, low);
+    let drift = (p.x - low) * ticks / (tau - 1.0);
     if ((flags & 1u) != 0u) {
         if (asleep) { return; }
         if ((flags & JUST) != 0u) {
@@ -112,7 +134,7 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // Awake: its region woke and freed its cells, so it moves from rest, as ADR 0019's woken pixel starts.
     if (asleep) { parts[k].m = p.m & 0x00ffffffu; }
-    let v = clamp(select(vec2<f32>(0.0), p.v / P.s, v2 <= bitcast<f32>(cfg.b)), vec2<f32>(-VCAP), vec2<f32>(VCAP));
+    let v = clamp(select(vec2<f32>(0.0), drift / P.s, v2 <= bitcast<f32>(cfg.b)), vec2<f32>(-VCAP), vec2<f32>(VCAP));
     atomicAdd(&reg[r + SVX], u32(i32(round(v.x * VFX))));
     atomicAdd(&reg[r + SVY], u32(i32(round(v.y * VFX))));
 }
@@ -133,14 +155,14 @@ fn hit(rx: i32, ry: i32) -> bool {
 }
 
 // A region is still this tick when it holds matter, nothing asked it to wake (no particle in or near it faster than
-// wake), and its particles' mean velocity is under the still speed. It settles once still for settle ticks running,
+// wake), and its particles' mean drift is under the still speed. It settles once still for settle ticks running,
 // with each of its 8 neighbours empty, asleep or still as long, so sleep grows inward from matter wholly at rest and
 // never cuts a moving region off; and with the region under it asleep or empty: a sleeping region is solid to the grid
 // and passes no weight down, so matter awake under it would lose its load (water pushed up into it, grains' friction
 // bound gone). Sleep grows up from what carries it. An asleep one wakes on a request, a rectangle, a change in its
 // particles (one taken by the crossing, the eraser or boiling, one arrived), matter awake under it, or a neighbour
 // awake and moving.
-// Whether the region at offset o is still this tick: matter in it, no wake asked, its awake particles' mean velocity
+// Whether the region at offset o is still this tick: matter in it, no wake asked, its awake particles' mean drift
 // under the still speed. Reads only what `still` wrote, so every region's decision sees the same values.
 fn still_at(o: u32) -> bool {
     let pop = atomicLoad(&reg[o + POP]);

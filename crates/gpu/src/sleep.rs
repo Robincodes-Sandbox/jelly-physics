@@ -1,5 +1,5 @@
 //! Sleep on the GPU (ADR 0050 stage B, ADR 0019's `[settle]` settings): an 8 px region still past `settle_s`, judged by
-//! its particles' mean velocity, whose neighbours are at rest too and whose matter is carried, freezes its particles,
+//! its particles' mean drift (ADR 0071: position less its low-passed position, as a speed), whose neighbours are at rest too and whose matter is carried, freezes its particles,
 //! and its cells go to the grid as solid, so the active tiles drop them. `shaders/sleep.wgsl` holds the law; this records its three kernels for the end of a live tick and carries the
 //! rectangles that wake what they touch.
 
@@ -18,6 +18,9 @@ pub(crate) struct Sleep {
     pub rest: wgpu::Buffer,
     reg: wgpu::Buffer,
     wake: wgpu::Buffer,
+    /// Per particle, metres: its position when `still` last ran and its low-passed position (sleep.wgsl `track`).
+    track: wgpu::Buffer,
+    capacity: u32,
     rects: Vec<[f32; 4]>,
     ops: Vec<Op>,
     regions: u32,
@@ -45,6 +48,7 @@ impl Sleep {
         let regions = rx * ry;
         let reg = gpu.storage("sleep regions", 4 * u64::from(RW * regions));
         let wake = gpu.storage("wake rects", 16 * (1 + WAKE_RECTS as u64));
+        let track = gpu.storage("sleep track", 16 * u64::from(capacity.max(1)));
         let s = settings.pixel_size_m;
         let settle_ticks = (st.settle_s * settings.tick_hz as f32).ceil().clamp(1.0, 1e5) as u32;
         let cfg = Cfg {
@@ -57,14 +61,14 @@ impl Sleep {
             d: st.margin_px.clamp(0, 7) as u32 | settings.tick_hz.clamp(1, 1000) << 8,
             e: rx,
         };
-        let m = gpu.module("sleep", include_str!("shaders/sleep.wgsl"), 5);
-        let b = gpu.bind(&m, cfg, params, &[parts, &reg, &rest, count, &wake]);
+        let m = gpu.module("sleep", include_str!("shaders/sleep.wgsl"), 6);
+        let b = gpu.bind(&m, cfg, params, &[parts, &reg, &rest, count, &wake, &track]);
         let ops = vec![
             Op { pipe: gpu.pipe(&m, "still"), bind: b, groups: groups(capacity) },
             Op { pipe: gpu.pipe(&m, "decide"), bind: b, groups: groups(regions) },
             Op { pipe: gpu.pipe(&m, "commit"), bind: b, groups: groups(regions) },
         ];
-        Sleep { on: st.enabled, rest, reg, wake, rects: Vec::new(), ops, regions, cells: nx * ny }
+        Sleep { on: st.enabled, rest, reg, wake, track, capacity: capacity.max(1), rects: Vec::new(), ops, regions, cells: nx * ny }
     }
 
     /// Wakes what touches the rectangle, metres x0, y0, x1, y1, with the next tick. Past `WAKE_RECTS` the last
@@ -106,6 +110,7 @@ impl Sleep {
     pub fn clear(&mut self, gpu: &Gpu) {
         gpu.queue.write_buffer(&self.reg, 0, &vec![0u8; 4 * (RW * self.regions) as usize]);
         gpu.queue.write_buffer(&self.rest, 0, &vec![0u8; 4 * self.cells as usize]);
+        gpu.queue.write_buffer(&self.track, 0, &vec![0u8; 16 * self.capacity as usize]);
         self.rects.clear();
     }
 
