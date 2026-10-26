@@ -47,6 +47,32 @@ Current work: materials that change form and react: heat, ice, fire, smoke, stea
   should never pass 100 C; heat held as vapour rises through it to the surface and leaves as steam there.
 - If anything looks wrong, press `rec`, repeat it, then say what's wrong. I pick recordings up from there.
 
+## foundation
+
+The structure under the game (review of 2026-10-26): the gate, the shells off the harness, the game rules in their
+own crate on a lockstep clock. Off master 596b2e5, not merged. Behaviour is meant not to change.
+
+### State
+- The gate (#27): `tools/gate.sh [--quick]` runs rustfmt on the engine crates, clippy with warnings denied (native
+  and wasm32) and the workspace tests. Green: 112 passed.
+- jp-scene (#15, ADR 0068): scenes, starts, twin, flats, the GPU look and body coupling moved out of jp-harness; the
+  shells no longer depend on the harness, and `layers.rs` says so.
+- jp-play (#14, #19, #20, ADR 0068): rounds, fragments and grenades in one owner behind a `Matter` trait, the shell's
+  `strike.rs` only glue, the guns in `data/guns.toml`, every inline number named with its unit, one seeded stream of
+  draws for everything judged. Seven native law tests, `cargo test -p jp-play`.
+- The lockstep clock (#17): one game step is one engine tick. The page pays real time in whole steps, at most four a
+  frame, carries the rest, drops and counts what is past the cap (`demo.dropped()`), and draws the figure between its
+  last two steps. Measured: 59.6 ticks/s at 120 fps, 59.4 at 24 fps, four a frame at 5 fps with 0.65 s a second
+  dropped.
+- game-check: every verdict as master's (WRONG walk fire-recoil cover blast-ground settle pool). Numbers move a
+  little where the draws differ; guard peak 4.75 m/s at most.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/foundation/demo/ : it should play exactly as master's demo. Hold the
+  rifle (10 a second), the shotgun's spread, a grenade into the ground. Walking at a steady pace while the page is
+  slow (another heavy tab) should no longer slow the game down until under about 15 fps.
+- The sandbox at /b/foundation/ should look exactly as master's.
+
 ## master
 
 The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default. `?flats=3` opens the hinterland.
