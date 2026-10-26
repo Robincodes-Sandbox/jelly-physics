@@ -79,6 +79,29 @@ The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default
 - The plain sandbox: pours on a resting world should wake only where they land (sleep), and the frame stepper (space,
   `.` `,` F D) on a still scene.
 
+## settle-debris
+
+Blast debris that blew up instead of settling (#10), plus #31 and #39. Master plus one change to the pressure solve.
+
+### State
+- A crater in the ground or the bunker's face left one- or two-cell pockets of debris shut in by terrain with no air.
+  The pressure solve has no level to hold there, and it ran away: grains beside a pocket jumped from rest to 36 m/s
+  in one tick, and about two thirds of the particles were lost. Every face against solid ground now pins the
+  pressure slightly (ADR 0060, revised), and the pockets stay put.
+- Game harness, guard per seed: `mass` 0.9 to 4.4 m/s (master 105 m/s and aborted), `blast-wall` 1.6 to 4.7 m/s
+  (master 232 m/s on seed 3).
+- Still wrong: after the grenades a few loose grains slide slowly down the bunker's foot for 2 to 8 s instead of
+  stopping, so `settle` reads WRONG. That happens on master too and is not the pressure solve; it's the grains'
+  friction against terrain (`docs/learnings/grains.md`).
+
+### Try
+- Rifle the bunker's face for a few seconds, then grenade it. Expect chips that fly 1 to 6 m/s and land. No sudden
+  spray of fast pixels, and no pixels vanishing.
+- Shoot into the ground at your feet until there's a deep hole, then keep shooting down it. The loose soil should
+  heap and stop, not burst out.
+- Watch the bunker's foot after the last grenade: a few grains sliding for several seconds is the creep that is still
+  open. Tell me if anything else keeps moving.
+
 ## viscosity-mg
 
 Parked: a multigrid solver for thick liquids (ADR 0048 stage B). Converges, but it shows the approach is wrong for tar.
