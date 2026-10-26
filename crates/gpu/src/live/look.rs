@@ -219,6 +219,24 @@ impl Live {
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
+    /// With `on`, the air is drawn clear (alpha 0) into a premultiplied surface, so a page can put its own backdrop
+    /// behind the canvas; matter stays opaque, and smoke and steam over the air partly see-through. One flat only; off
+    /// by default. False, and nothing changed, when the surface cannot be premultiplied.
+    pub fn set_clear_air(&mut self, on: bool) -> bool {
+        if let Some(s) = &self.surface {
+            let want = if on { wgpu::CompositeAlphaMode::PreMultiplied } else { wgpu::CompositeAlphaMode::Opaque };
+            // A web canvas takes both modes by the WebGPU spec, though wgpu's web backend lists only Opaque.
+            if !self.alpha_modes.contains(&want) && !cfg!(target_arch = "wasm32") {
+                return false;
+            }
+            self.config.alpha_mode = want;
+            s.configure(&self.matter.gpu.device, &self.config);
+        }
+        self.ctl.clear = u32::from(on);
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+        true
+    }
+
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
         let b = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, [&self.draw, &self.prov_draw], look);

@@ -9,6 +9,7 @@ import * as gpu from '../viewer/gpu.js';
 import { buildLevel } from './level.js';
 import { recorder } from './record.js';
 import { driver } from './drive.js';
+import { backdrop } from './backdrop.js';
 
 const SIZE_M = 0.015, SCENE = 3, TICK_S = 1 / 60;
 const PX = 1 / SIZE_M, G = 9.81;
@@ -59,6 +60,9 @@ let occ = new Uint8Array(W * H);
 const solid = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= W || y >= H || occ[y * W + x] === 1 || occ[y * W + x] === 2; };
 
 const level = buildLevel(W, H, byName);
+// The engine draws its air clear over the backdrop (pixel-game-4#13); still under ?fixed, so the harness's screen holds.
+const clear = view.clear_air(true);
+const back = backdrop($('back'), { W, H, scale, level, still: FIXED });
 function build() {
   for (const [m, x0, y0, x1, y1] of level.rects) if (m) view.paint(m, x0, y0, x1, y1); else view.erase(x0, y0, x1, y1);
 }
@@ -265,6 +269,7 @@ function frame(t) {
   const ms = ticks ? (performance.now() - t0) / ticks : 0;
   stats.frames++; stats.ticks += ticks;
   draw(); bar();
+  back.frame(cam, t);
   if (ticks) { rec.frame(ticks, ms); drive.guard(); }
   const why = view.failed?.();
   if (why) { $('why').textContent = `GPU stopped: ${why}`; return; }
@@ -288,10 +293,11 @@ globalThis.demo = {
   gun: () => GUNS[gun].name,
   flying: () => ({ rounds: rounds.length, nades: nades.length }),
   occupied: () => occ.reduce((n, v) => n + (v === 1 ? 1 : 0), 0),
+  occupancy: () => occ,
   particles: () => view.particles(),
   refused: () => view.refused(),
   substeps: () => view.substeps(),
   vmax: () => view.vmax(),
-  level, rec, drive, fixed: FIXED,
+  level, rec, drive, fixed: FIXED, clear,
   play: (plan, opts) => drive.play(plan, opts),
 };

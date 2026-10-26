@@ -9,8 +9,9 @@
   header { padding: 8px 14px; border-bottom: 2px solid var(--ink); display: flex; gap: 18px; align-items: baseline; }
   header b { color: var(--hot); }
   header span { color: var(--dim); }
-  #stage { position: relative; margin: 14px; display: inline-block; }
+  #stage { position: relative; margin: 14px; display: inline-block; isolation: isolate; }
   #stage canvas { display: block; image-rendering: pixelated; }
+  #back { position: absolute; left: 0; top: 0; z-index: -1; }
   #over { position: absolute; left: 0; top: 0; pointer-events: none; }
   #hud { position: absolute; left: 8px; top: 6px; pointer-events: none; color: var(--paper); text-shadow: 0 1px 0 #000; }
   #hud .on { color: var(--hot); }
@@ -24,7 +25,7 @@
 <body>
 <header><b>blast demo</b><span>A D move · Space jump · mouse aims · left button fires · 1-4 or wheel weapon · Q last · Backspace reset</span></header>
 <div id="why"></div>
-<div id="stage"><canvas id="view"></canvas><canvas id="over"></canvas><div id="hud"></div><div id="bar"></div></div>
+<div id="stage"><canvas id="back"></canvas><canvas id="view"></canvas><canvas id="over"></canvas><div id="hud"></div><div id="bar"></div></div>
 <script type="module" src="demo.js"></script>
 </body>
 </html>

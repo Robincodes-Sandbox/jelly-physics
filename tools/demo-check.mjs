@@ -1,7 +1,8 @@
 // The blast demo (public/demo/) in headless Chromium on Metal, driven through `globalThis.demo`: the figure stands and
 // walks, then the rifle, shotgun and grenade are each fired for 2.5 s at the ground and the bunker, scored by
 // the cells the engine breaks; the chips must come back to it as grains. Prints the page's numbers each half second and writes stills to target/demo-check/; non-zero on a
-// page error, a figure that falls through, or a gun that takes nothing.
+// page error, a figure that falls through, a gun that takes nothing, or an engine canvas whose air is not clear or
+// whose matter is not opaque over the backdrop (pixel-game-4#13).
 // node tools/demo-check.mjs [url]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -33,6 +34,37 @@ try {
   });
   const t0 = Date.now();
   const row = (label, s) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(5)} ${label.padEnd(8)} fig ${s.x},${s.y}${s.ground ? ' on' : ''}  ${s.gun}  ground ${s.cells}  particles ${s.particles}  refused ${s.refused}  sub ${s.sub} vmax ${s.vmax}  shots ${s.shots}  broken ${s.broken}  chips home ${s.chips}  rounds ${s.rounds}  ricochets ${s.ricochets}  ticks ${s.ticks}`);
+  // The engine's canvas read back in the frame it was drawn (pixel-game-4#13): at the centre of every world pixel whose
+  // 3 by 3 neighbourhood is all one kind, empty air must be clear (alpha 0, or partly for smoke and steam) and ground and
+  // liquid opaque, so the backdrop shows only through the air.
+  const clearCheck = async (label) => {
+    const a = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
+      const d = globalThis.demo, v = document.getElementById('view'), occ = d.occupancy(), { W, H } = d;
+      const g = new OffscreenCanvas(v.width, v.height).getContext('2d');
+      g.drawImage(v, 0, 0);
+      const px = g.getImageData(0, 0, v.width, v.height).data;
+      const n = { air: [0, 0, 0], ground: [0, 0, 0], liquid: [0, 0, 0] };
+      const name = ['air', 'ground', null, 'liquid'];
+      for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+        const k = occ[y * W + x];
+        if (!name[k]) continue;
+        let one = true;
+        for (let j = -1; j <= 1 && one; j++) for (let i = -1; i <= 1; i++) if (occ[(y + j) * W + x + i] !== k) { one = false; break; }
+        if (!one) continue;
+        const cx = Math.floor(((x + 0.5) / W) * v.width), cy = Math.floor((1 - (y + 0.5) / H) * v.height);
+        const al = px[(cy * v.width + cx) * 4 + 3];
+        n[name[k]][al === 0 ? 0 : al === 255 ? 2 : 1]++;
+      }
+      done({ clear: d.clear, n });
+    })));
+    const pct = (c, i) => `${((100 * c[i]) / Math.max(1, c[0] + c[1] + c[2])).toFixed(2)}%`;
+    const { air, ground, liquid } = a.n;
+    console.log(`alpha  ${label.padEnd(6)} clear_air ${a.clear}  air ${pct(air, 0)} clear ${pct(air, 1)} partial ${pct(air, 2)} opaque (${air[0] + air[1] + air[2]} px)  ground ${pct(ground, 2)} opaque (${ground[0] + ground[1] + ground[2]})  liquid ${pct(liquid, 2)} opaque (${liquid[0] + liquid[1] + liquid[2]})`);
+    if (!a.clear) { fail('the engine canvas did not take clear air'); return; }
+    if (air[2] > 0.01 * (air[0] + air[1] + air[2])) fail(`${label}: ${pct(air, 2)} of the air is opaque`);
+    if (ground[0] + ground[1] > 0.001 * (ground[0] + ground[1] + ground[2])) fail(`${label}: ${pct(ground, 2)} of the ground is opaque`);
+    if (liquid[0] + liquid[1] > 0.01 * (liquid[0] + liquid[1] + liquid[2])) fail(`${label}: ${pct(liquid, 2)} of the liquid is opaque`);
+  };
   const watch = async (label, secs) => {
     let s, peak = 0;
     for (let t = 0; t < secs; t += 0.5) { await page.waitForTimeout(500); s = await read(); row(label, s); peak = Math.max(peak, s.vmax); }
@@ -40,6 +72,7 @@ try {
   };
   const start = await watch('stand', 1.5);
   if (!start.ground) fail(`figure not standing: y ${start.y}`);
+  await clearCheck('stand');
   await page.screenshot({ path: `${out}/0-start.png` });
   await page.evaluate(() => globalThis.demo.keys.add('d'));
   const walked = await watch('walk', 0.5);
@@ -67,6 +100,7 @@ try {
     if (broke < 5) fail(`${name} broke ${broke} cells in ${after.shots - before.shots} shots`);
   }
   const rest = await watch('rest', 3);
+  await clearCheck('rest');
   await page.screenshot({ path: `${out}/4-rest.png` });
   if (rest.chips < 10) fail(`only ${rest.chips} chips came back to the engine`);
   if (rest.y < 4) fail('figure fell out of the world');

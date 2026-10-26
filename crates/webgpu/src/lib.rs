@@ -273,6 +273,12 @@ impl GpuView {
         self.live.set_temperature_view(on);
     }
 
+    /// With `on`, the air is drawn see-through for a backdrop behind the canvas (`Live::set_clear_air`); false when
+    /// the canvas cannot blend with the page.
+    pub fn clear_air(&mut self, on: bool) -> bool {
+        self.live.set_clear_air(on)
+    }
+
     /// Takes out ground and matter over world pixels x0..x1, y0..y1, as the CPU's `Erase`.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });

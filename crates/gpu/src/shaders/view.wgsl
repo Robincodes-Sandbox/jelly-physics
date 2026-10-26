@@ -154,6 +154,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = idx(id);
     if (x >= ctl.vw) { return; }
     let bg = look[0];
+    let clear = ctl.clear != 0u && ctl.nflat <= 1u;
     var depth = 0u;
     var mat = 0u;
     var top = select(0.0, ctl.fh, ctl.nflat > 1u);
@@ -185,6 +186,8 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         img[c] = select(col, t, t != 0u);
+        // A page with its own backdrop (`clear`, the plain view only) gets the air as clear, premultiplied: all zero.
+        if (clear && t == 0u && col == bg) { img[c] = 0u; }
         if ((img[c] & 0xffffffu) == (bg & 0xffffffu) && f32(y) < top) { top = f32(y); }
     }
     if (ctl.nflat > 1u) { atomicStore(&flags[npix() + x], u32(top)); }
