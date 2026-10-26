@@ -1,10 +1,10 @@
 //! The web viewer shell: C-ABI exports over the same scenes, tick and renderer the harness uses (ADR 0001). JS reads
 //! the frame straight out of linear memory. No logic lives here.
 
-use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{Scene, SceneId};
-use jp_render::{render, Image};
 use jp_materials::{Family, MaterialId};
+use jp_render::{Image, render};
+use jp_scene::scenes::{Scene, SceneId};
+use jp_scene::start::{commands_at, new_sim};
 use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::cell::RefCell;
 
@@ -52,11 +52,11 @@ pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
     add(sim, scene, id)
 }
 
-/// A viewer from start `i` of `jp_harness::twin::STARTS`, its first tick already run, settling only when `settle`
+/// A viewer from start `i` of `jp_scene::twin::STARTS`, its first tick already run, settling only when `settle`
 /// is 1; the side-by-side page starts the GPU pane from the same. Returns its handle, or u32::MAX on failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_start(i: u32, settle: u32) -> u32 {
-    let Ok((sim, scene)) = jp_harness::twin::start(i, settle == 1) else { return u32::MAX };
+    let Ok((sim, scene)) = jp_scene::twin::start(i, settle == 1) else { return u32::MAX };
     let id = scene.id;
     add(sim, scene, id)
 }
@@ -70,10 +70,14 @@ pub extern "C" fn jp_tick(h: u32) -> f64 {
 /// Saves the viewer's whole state (ADR 0031); returns its length in bytes, read from `jp_saved`.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_save(h: u32) -> u32 {
-    with(h, |v| {
-        v.saved = v.sim.save(v.scene_id.index(), v.scene_id.name());
-        v.saved.len() as u32
-    }, 0)
+    with(
+        h,
+        |v| {
+            v.saved = v.sim.save(v.scene_id.index(), v.scene_id.name());
+            v.saved.len() as u32
+        },
+        0,
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -95,7 +99,7 @@ pub extern "C" fn jp_inbox(len: u32) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_load() -> u32 {
     let bytes = INBOX.with(|b| std::mem::take(&mut *b.borrow_mut()));
-    match jp_harness::run::load_state(&bytes) {
+    match jp_scene::start::load_state(&bytes) {
         Ok((sim, scene, id)) => add(sim, scene, id),
         Err(e) => {
             ERROR.with(|x| *x.borrow_mut() = e);
@@ -120,18 +124,22 @@ pub extern "C" fn jp_scene(h: u32) -> u32 {
     with(h, |v| v.scene_id.index(), 0)
 }
 
-/// The metrics of the last tick, `jp_harness::metrics::COLUMNS` in order, as f64s; `jp_metric_count` of them.
+/// The metrics of the last tick, `jp_scene::metrics::COLUMNS` in order, as f64s; `jp_metric_count` of them.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_metrics(h: u32) -> *const f64 {
-    with(h, |v| {
-        v.metrics = jp_harness::metrics::row(&v.sim).to_vec();
-        v.metrics.as_ptr()
-    }, std::ptr::null())
+    with(
+        h,
+        |v| {
+            v.metrics = jp_scene::metrics::row(&v.sim).to_vec();
+            v.metrics.as_ptr()
+        },
+        std::ptr::null(),
+    )
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_metric_count() -> u32 {
-    jp_harness::metrics::COLUMNS.len() as u32
+    jp_scene::metrics::COLUMNS.len() as u32
 }
 
 /// Drops every viewer.
@@ -144,12 +152,16 @@ pub extern "C" fn jp_reset() {
 /// Runs past the scene's duration, which only bounds the judged runs.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_step(h: u32) -> f64 {
-    with(h, |v| {
-        let mut cmds = commands_at(&v.scene, v.sim.tick);
-        cmds.append(&mut v.queued);
-        v.sim.advance(&cmds);
-        v.sim.seconds()
-    }, 0.0)
+    with(
+        h,
+        |v| {
+            let mut cmds = commands_at(&v.scene, v.sim.tick);
+            cmds.append(&mut v.queued);
+            v.sim.advance(&cmds);
+            v.sim.seconds()
+        },
+        0.0,
+    )
 }
 
 /// One tick of a pour, `width` pixels wide with its top row at (x, y), y up, at `rows_per_s`. Held down, the
@@ -189,23 +201,31 @@ fn centre(v: &Viewer, x: i32, y: i32) -> (f32, f32) {
 /// Takes hold of the body over pixel (x, y) from the next tick; 1 if there is one, else 0.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_grab(h: u32, x: i32, y: i32) -> u32 {
-    with(h, |v| {
-        let (x_m, y_m) = centre(v, x, y);
-        let found = v.sim.bodies.body_at(x_m, y_m, v.sim.settings.pixel_size_m).is_some();
-        if found {
-            v.queued.push(Command::Grab { x_m, y_m });
-        }
-        u32::from(found)
-    }, 0)
+    with(
+        h,
+        |v| {
+            let (x_m, y_m) = centre(v, x, y);
+            let found = v.sim.bodies.body_at(x_m, y_m, v.sim.settings.pixel_size_m).is_some();
+            if found {
+                v.queued.push(Command::Grab { x_m, y_m });
+            }
+            u32::from(found)
+        },
+        0,
+    )
 }
 
 /// Moves the hand to pixel (x, y).
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_hand(h: u32, x: i32, y: i32) {
-    with(h, |v| {
-        let (x_m, y_m) = centre(v, x, y);
-        v.queued.push(Command::Hand { x_m, y_m });
-    }, ());
+    with(
+        h,
+        |v| {
+            let (x_m, y_m) = centre(v, x, y);
+            v.queued.push(Command::Hand { x_m, y_m });
+        },
+        (),
+    );
 }
 
 #[unsafe(no_mangle)]
@@ -255,10 +275,16 @@ pub extern "C" fn jp_material_family(h: u32, id: u32) -> u32 {
 /// The material's base colour as 0xRRGGBB.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_material_colour(h: u32, id: u32) -> u32 {
-    with(h, |v| v.sim.table.get(MaterialId(id as u16)).map_or(0, |m| {
-        let [r, g, b] = m.colour_rgb;
-        (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
-    }), 0)
+    with(
+        h,
+        |v| {
+            v.sim.table.get(MaterialId(id as u16)).map_or(0, |m| {
+                let [r, g, b] = m.colour_rgb;
+                (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
+            })
+        },
+        0,
+    )
 }
 
 thread_local! {
@@ -279,7 +305,7 @@ pub extern "C" fn jp_material_name(h: u32, id: u32) -> *const u8 {
 /// Metrics column `i`'s name, like `jp_material_name`.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_metric_name(i: u32) -> *const u8 {
-    let name = jp_harness::metrics::COLUMNS.get(i as usize).copied().unwrap_or("");
+    let name = jp_scene::metrics::COLUMNS.get(i as usize).copied().unwrap_or("");
     NAME.with(|n| {
         let mut n = n.borrow_mut();
         *n = name.as_bytes().to_vec();
@@ -295,10 +321,14 @@ pub extern "C" fn jp_name_len() -> u32 {
 /// Renders the latest snapshot; returns a pointer to RGBA rows, top row first.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_render(h: u32) -> *const u8 {
-    with(h, |v| {
-        v.frame = render(&v.sim.snapshot(), &v.sim.table, v.scene.view);
-        v.frame.rgba.as_ptr()
-    }, std::ptr::null())
+    with(
+        h,
+        |v| {
+            v.frame = render(&v.sim.snapshot(), &v.sim.table, v.scene.view);
+            v.frame.rgba.as_ptr()
+        },
+        std::ptr::null(),
+    )
 }
 
 #[unsafe(no_mangle)]

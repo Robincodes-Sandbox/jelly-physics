@@ -160,7 +160,6 @@ pub struct MatterSettings {
     pub multigrid_correction: f32,
 }
 
-
 /// The two candidates of brief 5.4, while the granular spike decides between them (ADR 0009).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -411,8 +410,7 @@ mod tests {
     fn errors_name_the_field() {
         let e = Table::parse("[[material]]\nname = \"x\"\nfamily = \"liquid\"\ndensity_kg_m3 = \"heavy\"\n").unwrap_err();
         assert!(e.0.contains("density_kg_m3"), "{e}");
-        let e = Table::parse("[[material]]\nname='x'\nfamily='liquid'\ndensty_kg_m3=1.0\ncolour_rgb=[0,0,0]\nsource=''\n")
-            .unwrap_err();
+        let e = Table::parse("[[material]]\nname='x'\nfamily='liquid'\ndensty_kg_m3=1.0\ncolour_rgb=[0,0,0]\nsource=''\n").unwrap_err();
         assert!(e.0.contains("densty_kg_m3"), "{e}");
     }
 

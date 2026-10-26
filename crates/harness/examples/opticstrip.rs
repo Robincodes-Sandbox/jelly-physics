@@ -40,7 +40,7 @@ fn row(frames: &[Image], gap: usize) -> Image {
     let h = frames.iter().map(|f| f.h).max().unwrap_or(1);
     let w = frames.iter().map(|f| f.w).sum::<usize>() + gap * frames.len().saturating_sub(1);
     let mut out = Image::new(w, h);
-    for px in out.rgba.chunks_exact_mut(4) {
+    for px in out.rgba.as_chunks_mut::<4>().0 {
         px[..3].copy_from_slice(&[60, 62, 66]);
     }
     let mut x = 0;

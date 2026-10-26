@@ -68,7 +68,7 @@ fn every_shader_loop_has_a_ceiling() {
                 bad.push(format!("{name}:{}: unreadable for", n + 1));
                 continue;
             };
-            let var = init.trim().trim_start_matches("var ").split(|c: char| c == ' ' || c == '=').next().unwrap_or("");
+            let var = init.trim().trim_start_matches("var ").split([' ', '=']).next().unwrap_or("");
             let ok = cond.split("&&").any(|t| bounded(t, var))
                 || REVIEWED.iter().any(|(f, b, _)| *f == name && cond.split("&&").any(|t| t.contains(b) && t.contains(var)));
             if !ok {

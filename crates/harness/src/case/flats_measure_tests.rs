@@ -85,8 +85,8 @@ fn phantom_sea_is_look_water_over_dry_ground() {
         }
     }
     let mut surf = vec![[0u32; WORDS]; 5 * 408];
-    for c in 0..408 {
-        surf[c][2] = (-1.0f32).to_bits();
+    for s in surf.iter_mut().take(408) {
+        s[2] = (-1.0f32).to_bits();
     }
     for c in 0..30 {
         surf[WALL as usize + c][2] = (WALL as f32 + if c < 20 { 12.0 } else { 2.0 }).to_bits();

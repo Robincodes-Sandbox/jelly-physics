@@ -9,7 +9,7 @@
 //! surface; Batty and Bridson 2008 is the full one).
 //! Scaling each row by the face density keeps the matrix symmetric when density varies.
 
-use crate::grid::{Mac, MATTER, SOLID};
+use crate::grid::{MATTER, Mac, SOLID};
 use jp_materials::MatterSettings;
 
 /// One velocity component's faces: `w` by `h`, each with its viscosity (0 where inactive), density and wall flag.
@@ -29,9 +29,7 @@ pub fn diffuse(mac: &mut Mac, dt: f32, s: &MatterSettings) -> u32 {
     }
     let k = dt / (mac.h * mac.h);
     let (nx, ny) = (mac.nx, mac.ny);
-    let cell_mu = |i: isize, j: isize| -> Option<f32> {
-        (mac.kind(i, j) == MATTER).then(|| mac.viscosity_pa_s[j as usize * nx + i as usize])
-    };
+    let cell_mu = |i: isize, j: isize| -> Option<f32> { (mac.kind(i, j) == MATTER).then(|| mac.viscosity_pa_s[j as usize * nx + i as usize]) };
     // A face's viscosity is the mean over the matter cells beside it; its density comes from the transfer weights.
     let face = |a: (isize, isize), b: (isize, isize), m: f32, vol: f32| -> (f32, f32, bool) {
         let wall = mac.kind(a.0, a.1) == SOLID || mac.kind(b.0, b.1) == SOLID;
@@ -87,12 +85,7 @@ fn solve(f: &Faces, vel: &mut [f32], k: f32, s: &MatterSettings) -> u32 {
     let mut x = vec![0.0f32; n];
     for (r, &i) in ids.iter().enumerate() {
         let (fi, fj) = (i % f.w, i / f.w);
-        let neighbours = [
-            (fi > 0).then(|| i - 1),
-            (fi + 1 < f.w).then(|| i + 1),
-            (fj > 0).then(|| i - f.w),
-            (fj + 1 < f.h).then(|| i + f.w),
-        ];
+        let neighbours = [(fi > 0).then(|| i - 1), (fi + 1 < f.w).then(|| i + 1), (fj > 0).then(|| i - f.w), (fj + 1 < f.h).then(|| i + f.w)];
         diag[r] = f.rho[i];
         for (slot, nb) in neighbours.into_iter().enumerate() {
             let Some(g) = nb else { continue };

@@ -9,8 +9,8 @@ mod settle;
 mod snapshot;
 
 pub use command::{Command, PixelRect, Stamped};
-pub use save::{SaveHeader, SAVE_FORMAT};
 pub use jp_bodies::Launch;
+pub use save::{SAVE_FORMAT, SaveHeader};
 pub use snapshot::{SnapBody, SnapChunk, Snapshot};
 
 use jp_base::{hash::StateHasher, time::FixedStep};
@@ -104,11 +104,7 @@ impl Sim {
     pub fn advance(&mut self, commands: &[Command]) -> TickStats {
         let settle = self.settings.settle.enabled;
         let r: Result<TickStats, std::convert::Infallible> = self.tick_with(commands, settle, |world, table, settings, dt, matter| {
-            let params = MatterParams {
-                pixel_size_m: settings.pixel_size_m,
-                gravity_m_s2: settings.gravity_m_s2,
-                settings: settings.matter.clone(),
-            };
+            let params = MatterParams { pixel_size_m: settings.pixel_size_m, gravity_m_s2: settings.gravity_m_s2, settings: settings.matter.clone() };
             Ok(matter.step(world, table, &params, dt))
         });
         match r {

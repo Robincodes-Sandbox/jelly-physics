@@ -1,0 +1,148 @@
+//! The game rules (ADR 0068): rounds, fragments and grenades, one owner for all of them (pixel-game-4#19), and what
+//! they do to the matter they meet (ADR 0064). Engine-free: the world is reached through [`Matter`], which the
+//! WebGPU shell implements over its live solver and the tests over a plain grid. One step is one engine tick at its
+//! `tick_s` (#17), and every draw comes from one seeded stream (`rng`).
+//!
+//! Positions are world pixels, y up; velocities m/s; masses kg.
+
+pub mod flight;
+pub mod guns;
+pub mod impact;
+pub mod place;
+pub mod rng;
+
+pub use flight::{Flight, Flown, Nade, Round};
+pub use guns::Gun;
+pub use impact::{Impacts, Strike};
+pub use rng::Draws;
+
+/// What a pixel holds, as the game sees it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Empty,
+    /// Solid ground: fixed, breakable by its `impact_pa`.
+    Ground,
+    Grains,
+    Liquid,
+}
+
+impl Kind {
+    /// The page's code for it: 0 empty, 1 ground, 2 grains, 3 liquid.
+    pub fn code(self) -> u8 {
+        match self {
+            Kind::Empty => 0,
+            Kind::Ground => 1,
+            Kind::Grains => 2,
+            Kind::Liquid => 3,
+        }
+    }
+
+    /// What a figure or a grenade stands on: ground and grains.
+    pub fn solid(self) -> bool {
+        matches!(self, Kind::Ground | Kind::Grains)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Cell {
+    pub kind: Kind,
+    pub material: u16,
+}
+
+/// The material columns the rules read.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Props {
+    /// Energy a cubic metre takes to break or throw under impact, J/m³ (ADR 0064); zero for what nothing breaks.
+    pub impact_pa: f32,
+    pub density_kg_m3: f32,
+    pub restitution: f32,
+    /// What a broken pixel of this becomes.
+    pub debris: Option<u16>,
+}
+
+impl Props {
+    /// A material's columns from the table, its debris by id.
+    pub fn of(table: &jp_materials::Table, material: u16) -> Option<Props> {
+        let m = table.get(jp_materials::MaterialId(material))?;
+        let debris = m.debris.as_deref().and_then(|d| table.id(d)).map(|d| d.0);
+        Some(Props { impact_pa: m.impact_pa, density_kg_m3: m.density_kg_m3, restitution: m.restitution, debris })
+    }
+}
+
+/// What outside the world reads as: ground of material 1, so a round leaving the frame stops on its edge.
+pub const OUTSIDE: Cell = Cell { kind: Kind::Ground, material: 1 };
+
+/// The world as the game reaches it. Only [`at`](Matter::at) is asked inside the world; [`cell`] answers outside.
+pub trait Matter {
+    /// The world's size in pixels.
+    fn size(&self) -> (i32, i32);
+    /// One pixel's side, m.
+    fn pixel_m(&self) -> f32;
+    /// Gravity's pull, m/s², downward.
+    fn gravity_m_s2(&self) -> f32;
+    /// What pixel (x, y), inside the world, holds.
+    fn at(&self, x: i32, y: i32) -> Cell;
+    fn props(&self, material: u16) -> Option<Props>;
+    /// The lowest, leftmost pixel of the solver cell holding (x, y): ground breaks a cell at a time.
+    fn cell_of(&self, x: i32, y: i32) -> (i32, i32);
+    /// Whether this tick can take another kick.
+    fn room(&self) -> bool;
+    /// Sets whatever loose matter is in pixel (x, y) moving at `v`; false if refused.
+    fn kick(&mut self, x: i32, y: i32, v: [f32; 2]) -> bool;
+    /// The loose matter in pixel (x, y) has been thrown: the game's view forgets it until the matter is seen again.
+    fn vacate(&mut self, x: i32, y: i32);
+    /// Breaks the ground `pixels` of the solver cell at `cell`.
+    fn break_cell(&mut self, cell: (i32, i32), pixels: &[(i32, i32)]);
+    /// A particle of `material` at (x, y) moving at `v` joins the solver; false if refused.
+    fn place(&mut self, x: f32, y: f32, v: [f32; 2], material: u16) -> bool;
+}
+
+/// What pixel (x, y) holds, [`OUTSIDE`] past the world's edge.
+pub fn cell(m: &impl Matter, x: i32, y: i32) -> Cell {
+    let (w, h) = m.size();
+    if x < 0 || y < 0 || x >= w || y >= h { OUTSIDE } else { m.at(x, y) }
+}
+
+/// The game's whole state: the impacts' memory, what is in flight, and the one stream of draws.
+pub struct Play {
+    pub impacts: Impacts,
+    pub flight: Flight,
+    pub draws: Draws,
+    pub guns: Vec<Gun>,
+}
+
+impl Play {
+    pub fn new(seed: u64) -> Result<Play, String> {
+        Ok(Play { impacts: Impacts::default(), flight: Flight::default(), draws: Draws::new(seed), guns: guns::builtin()? })
+    }
+
+    /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.
+    pub fn clear(&mut self) {
+        self.impacts = Impacts::default();
+        self.flight.clear();
+    }
+
+    /// A shot of gun `gun` from (x, y) aimed `aim_rad` from +x: its rounds or grenade, each drawn into the spread.
+    /// Returns the momentum the shot carries, N s, the figure's recoil.
+    pub fn fire(&mut self, gun: usize, x: f32, y: f32, aim_rad: f32) -> f32 {
+        let Some(g) = self.guns.get(gun) else { return 0.0 };
+        self.flight.fire(gun, g, (x, y), aim_rad, &mut self.draws)
+    }
+
+    /// A grenade of the first fused gun set at rest at (x, y) with `fuse_s` to go.
+    pub fn lob(&mut self, x: f32, y: f32, fuse_s: f32) {
+        if let Some(g) = self.guns.iter().position(|g| g.fuse_s.is_some()) {
+            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s);
+        }
+    }
+
+    /// One step of `dt` seconds for everything in flight, through the matter.
+    pub fn fly(&mut self, m: &mut impl Matter, dt: f32) -> Vec<Flown> {
+        self.flight.step(m, &mut self.impacts, &mut self.draws, &self.guns, dt)
+    }
+
+    /// The particles sprayed since the last tick, placed; once a tick, after the engine's.
+    pub fn place(&mut self, m: &mut impl Matter) {
+        self.impacts.place_held(m);
+    }
+}

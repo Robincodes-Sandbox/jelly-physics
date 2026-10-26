@@ -1,7 +1,7 @@
 //! The five setups: the world both paths start from, and the geometry the measures read it by. All water.
 
-use crate::run;
 use crate::scenes::{self, Scene, SceneId, WALL};
+use crate::start;
 use jp_materials::{Settings, Table};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::Spawn;
@@ -77,12 +77,9 @@ pub fn build(kind: Kind, table: Table, mut settings: Settings) -> Result<Built, 
     settings.pixel_size_m = pixel_m;
     settings.settle.enabled = false;
     let sc = scenes::build(id, &table, &settings);
-    let mut commands = run::commands_at(&sc, 0);
-    let (cols, rows) = if kind == Kind::Dam {
-        (scenes::DAM.tank_w as usize, scenes::DAM.tank_h as usize)
-    } else {
-        (scenes::SANDBOX_W as usize, scenes::SANDBOX_H as usize)
-    };
+    let mut commands = start::commands_at(&sc, 0);
+    let (cols, rows) =
+        if kind == Kind::Dam { (scenes::DAM.tank_w as usize, scenes::DAM.tank_h as usize) } else { (scenes::SANDBOX_W as usize, scenes::SANDBOX_H as usize) };
     let (w, x1) = (cols as i32, WALL + cols as i32);
     let mut ref_level = vec![0.0f32; cols];
     match kind {
@@ -164,8 +161,8 @@ pub fn start(i: u32, settle: bool) -> Result<(Sim, Scene), String> {
                 1 => SceneId::DamBreak,
                 _ => return Err(format!("no start {i}")),
             };
-            let (sim, sc) = run::new_sim(id, PLAY_PIXEL_M)?;
-            (sim, run::commands_at(&sc, 0), None, sc)
+            let (sim, sc) = start::new_sim(id, PLAY_PIXEL_M)?;
+            (sim, start::commands_at(&sc, 0), None, sc)
         }
     };
     sim.settings.settle.enabled = settle;

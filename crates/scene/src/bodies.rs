@@ -77,9 +77,11 @@ impl Coupling {
         for (b, _) in sim.bodies.iter() {
             self.shapes.entry(b.id).or_insert_with(|| {
                 let m = &b.mask;
-                let colours = m.material.iter().zip(&m.seed).map(|(&mat, &seed)| {
-                    sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed))
-                });
+                let colours = m
+                    .material
+                    .iter()
+                    .zip(&m.seed)
+                    .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)));
                 let (mass_kg, inertia_kg_m2) = (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32);
                 Shape { colours: colours.collect(), mass_kg, inertia_kg_m2, contact: VecDeque::new() }
             });

@@ -7,9 +7,28 @@ use jp_world::{CHUNK_SIZE, FLAG_ANCHORED, FLAG_SETTLED};
 
 /// The columns `row` fills, in order.
 pub const COLUMNS: [&str; 22] = [
-    "tick", "particles", "added", "woken", "settled", "left", "settled_px", "ground_px", "loose_px", "bodies",
-    "substeps", "guard", "pcg_iter", "pcg_residual", "max_speed_m_s", "grid_cells", "y_min_px", "y_max_px",
-    "particle_kg", "pixel_kg", "outflow_kg", "chunks",
+    "tick",
+    "particles",
+    "added",
+    "woken",
+    "settled",
+    "left",
+    "settled_px",
+    "ground_px",
+    "loose_px",
+    "bodies",
+    "substeps",
+    "guard",
+    "pcg_iter",
+    "pcg_residual",
+    "max_speed_m_s",
+    "grid_cells",
+    "y_min_px",
+    "y_max_px",
+    "particle_kg",
+    "pixel_kg",
+    "outflow_kg",
+    "chunks",
 ];
 
 /// The phase columns, ms each, after `COLUMNS` when the sim has a clock.

@@ -7,7 +7,7 @@ mod chunk;
 mod particles;
 mod save;
 
-pub use chunk::{Chunk, ChunkKey, CHUNK_SIZE, FLAG_ANCHORED, FLAG_SETTLED};
+pub use chunk::{CHUNK_SIZE, Chunk, ChunkKey, FLAG_ANCHORED, FLAG_SETTLED};
 pub use particles::{Particles, Spawn};
 
 use jp_base::hash::StateHasher;
@@ -80,6 +80,7 @@ impl World {
     }
 
     /// Every piece of state, in a fixed order.
+    #[allow(clippy::should_implement_trait, reason = "feeds the project's StateHasher, not std::hash::Hasher; a std Hash impl would not fix the order")]
     pub fn hash(&self, h: &mut StateHasher) {
         for (k, c) in &self.chunks {
             h.u64(((k.x as u32 as u64) << 32) | k.y as u32 as u64);

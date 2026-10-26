@@ -6,7 +6,7 @@
 //! The slip moves positions only. It never enters a particle's velocity, so it carries no momentum to the grid: the
 //! potential energy it releases leaves the system, as drag would take it.
 
-use crate::grid::{Mac, MATTER};
+use crate::grid::{MATTER, Mac};
 use jp_base::dmath::sqrt;
 use jp_world::Particles;
 
@@ -19,9 +19,7 @@ pub fn vertical(mac: &Mac, p: &Particles, g: f32, drag_coefficient: f32, out: &m
     for k in 0..p.len() {
         let c = mac.cell_of(p.x_m[k], p.y_m[k]);
         out.push(match c {
-            Some(c) if mac.cell[c] == MATTER && mac.mixed[c] => {
-                terminal(p.mass_kg[k] / vol, mac.rho[c], mac.viscosity_pa_s[c], d, g, drag_coefficient)
-            }
+            Some(c) if mac.cell[c] == MATTER && mac.mixed[c] => terminal(p.mass_kg[k] / vol, mac.rho[c], mac.viscosity_pa_s[c], d, g, drag_coefficient),
             _ => 0.0,
         });
     }

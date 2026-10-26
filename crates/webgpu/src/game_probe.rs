@@ -8,12 +8,12 @@ use wasm_bindgen::prelude::*;
 impl GpuView {
     /// The last particle copy `sense` took, five numbers a particle: x, y in world pixels, vx, vy in m/s, material.
     pub fn copy(&self) -> Vec<f32> {
-        self.game.copy.clone()
+        self.sensed.copy.clone()
     }
 
     /// The tick the last copy was asked for at, as `ticks` counts; -1 before the first lands.
     pub fn copy_tick(&self) -> f64 {
-        if self.game.copy.is_empty() && self.game.copy_tick == 0.0 { -1.0 } else { self.game.copy_tick }
+        if self.sensed.copy.is_empty() && self.sensed.copy_tick == 0.0 { -1.0 } else { self.sensed.copy_tick }
     }
 
     /// Most substeps the solver takes in a tick; a tick at the cap is a blow-up, reported, not a throttle.

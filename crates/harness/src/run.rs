@@ -3,8 +3,7 @@
 
 use crate::bands::{judge, Band, Kind};
 use crate::measures as m;
-use crate::scenes::{self, SceneId, DAM, POUR, STRATA, STRATA_LIQUIDS, WALL};
-use jp_materials::{Settings, Table};
+use crate::scenes::{SceneId, DAM, POUR, STRATA, STRATA_LIQUIDS, WALL};
 use jp_render::{render, Image};
 use jp_sim::Sim;
 
@@ -58,27 +57,7 @@ pub fn sheet_ticks(duration_s: f64, hz: u32) -> Vec<u64> {
     t.iter().map(|x| (x * f64::from(hz)).round() as u64).collect()
 }
 
-pub fn new_sim(scene: SceneId, pixel_size_m: f32) -> Result<(Sim, scenes::Scene), String> {
-    let table = Table::builtin().map_err(|e| e.0)?;
-    let mut settings = Settings::builtin().map_err(|e| e.0)?;
-    settings.pixel_size_m = pixel_size_m;
-    let sc = scenes::build(scene, &table, &settings);
-    Ok((Sim::new(table, settings, 0x5eed), sc))
-}
-
-/// A sim from a save file (ADR 0031), built from the scene and pixel size its header names.
-pub fn load_state(bytes: &[u8]) -> Result<(Sim, scenes::Scene, SceneId), String> {
-    let head = jp_sim::SaveHeader::read(bytes)?;
-    let id = SceneId::from_index(head.scene).ok_or(format!("no scene {}", head.scene))?;
-    let (mut sim, sc) = new_sim(id, head.pixel_size_m)?;
-    sim.restore(bytes)?;
-    Ok((sim, sc, id))
-}
-
-/// Commands stamped for the tick about to run.
-pub fn commands_at(sc: &scenes::Scene, tick: u64) -> Vec<jp_sim::Command> {
-    sc.commands.iter().filter(|c| c.tick == tick).map(|c| c.command.clone()).collect()
-}
+pub use jp_scene::start::{commands_at, load_state, new_sim};
 
 pub fn run(cfg: &RunConfig) -> Result<RunResult, String> {
     let (mut sim, sc) = new_sim(cfg.scene, cfg.pixel_size_m)?;
@@ -333,7 +312,7 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             let (l, rr) = m::flank_angles(&profile).unwrap_or((f32::NAN, f32::NAN));
             bands.push(judge("repose angle, mean of flanks", Kind::Law, f64::from(0.5 * (l + rr)), phi - 3.0, phi + 3.0, "deg",
                 "angle of repose close to phi = 33 deg (dry sand 30 to 35, from memory); held 60 s in the granular spike", "flank_angle"));
-            let tan_phi = (phi as f64).to_radians().tan();
+            let tan_phi = phi.to_radians().tan();
             bands.push(judge("heap aspect (spire check)", Kind::Realism, f64::from(m::aspect(&profile)), 0.0, 1.2 * tan_phi, "",
                 "brief 9.1.6: height over half-width no more than the friction angle allows, 20 percent margin", "aspect"));
             bands.push(judge("heap packing, particles per pixel under the surface", Kind::Realism, f64::from(m::packing(&counts, &profile)), 0.9, 1.05, "",

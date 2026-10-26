@@ -245,7 +245,7 @@ pub fn analyse(kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, g: f64) -> Ana
             let h0 = f64::from(scenes::DAM.column_h) * s;
             let c_px = 2.0 * (g * h0).sqrt() / s;
             let (fc, fg) = (dam_front(cpu, geo), dam_front(gpu, geo));
-            let reach = geo.cols as f64 - f64::from(scenes::DAM.column_w) as f64 - 15.0;
+            let reach = geo.cols as f64 - f64::from(scenes::DAM.column_w) - 15.0;
             let sp = |f: &[(f64, f64)]| front_speed(f, 0.1, reach) * s;
             rows.push(row("front speed from the gate", "m/s", sp(&fc), sp(&fg), Some(c_px * s), Rule::Rel(0.15)));
             let t_hit = reach / c_px;

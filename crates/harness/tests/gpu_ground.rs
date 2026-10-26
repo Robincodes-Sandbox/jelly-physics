@@ -103,7 +103,7 @@ fn gpu_ground_edits_match_cpu() {
         sim.world.particles.push(Spawn { x_m: q[0], y_m: q[1], vx_m_s: q[2], vy_m_s: q[3], mass_kg: mass, material: water, seed: 0, enthalpy_j_kg: 0.0, moisture: 0.0 });
     }
     let cpu = render(&sim.snapshot(), &sim.table, v).rgba;
-    let bad = cpu.chunks_exact(4).zip(gpu.chunks_exact(4)).filter(|(a, b)| a[..3] != b[..3]).count();
+    let bad = cpu.as_chunks::<4>().0.iter().zip(gpu.as_chunks::<4>().0).filter(|(a, b)| a[..3] != b[..3]).count();
     eprintln!("placed {free}, {} particles at the end, {bad} of {} pixels differ", parts.len(), v.w * v.h);
     assert!(bad * 2000 <= v.w * v.h, "{bad} pixels differ from the CPU renderer");
 }

@@ -17,7 +17,7 @@ pub fn columns_csv(s: &Sample) -> String {
         let beds = bed_materials(s, &fl);
         let rest = rest_tops(s, &fl);
         for ((((c, t), wd), bm), rt) in columns_of(s, &fl).zip(tops(s, &fl)).zip(words(s, &fl)).zip(beds).zip(rest) {
-            let (top, wet) = t.map_or((f32::NAN, false), |(y, wet)| (y, wet));
+            let (top, wet) = t.unwrap_or((f32::NAN, false));
             let level = word_f(wd[2]);
             let level = if level < 0.0 { -1.0 } else { level - w };
             let row = format!(

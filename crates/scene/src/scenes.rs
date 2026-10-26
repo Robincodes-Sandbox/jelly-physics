@@ -21,8 +21,7 @@ impl SceneId {
     /// The judged scenes: the report runs these.
     pub const ALL: [SceneId; 3] = [SceneId::DamBreak, SceneId::SandPour, SceneId::Strata];
     /// Every scene, by the index the command line and the viewer use.
-    pub const INDEXED: [SceneId; 5] =
-        [SceneId::DamBreak, SceneId::SandPour, SceneId::Strata, SceneId::Sandbox, SceneId::Topple];
+    pub const INDEXED: [SceneId; 5] = [SceneId::DamBreak, SceneId::SandPour, SceneId::Strata, SceneId::Sandbox, SceneId::Topple];
     pub fn name(self) -> &'static str {
         match self {
             SceneId::DamBreak => "dam-break",
@@ -65,8 +64,7 @@ pub struct PourGeometry {
     pub pour_s: f32,
 }
 
-pub const POUR: PourGeometry =
-    PourGeometry { floor_w: 400, spout_x: 196, spout_y: 70, spout_w: 8, rows_per_s: 30.0, pour_s: 8.0 };
+pub const POUR: PourGeometry = PourGeometry { floor_w: 400, spout_x: 196, spout_y: 70, spout_w: 8, rows_per_s: 30.0, pour_s: 8.0 };
 
 /// Strata: five liquid columns side by side in no order of density, released together; once they have had time to
 /// sort, four blocks of grains drop in from above.

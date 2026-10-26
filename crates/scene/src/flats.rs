@@ -6,7 +6,7 @@
 //! that much larger (and smaller again by depth), so their ends sit off the frame at no more cost. Their gravity is
 //! scaled to match (`jp_gpu`'s live flats). Sizes below are in the front's play pixels and divided down for them.
 
-use crate::scenes::{self, SceneId, SANDBOX_W, WALL};
+use crate::scenes::{self, SANDBOX_W, SceneId, WALL};
 use jp_materials::Table;
 use jp_render::View;
 use jp_sim::{Command, PixelRect, Stamped};
@@ -102,7 +102,7 @@ pub fn floor(k: u32, d: i32, sea: i32, basin: [i32; 2], table: &Table, sc: &scen
 }
 
 /// `look` drawn as `k` flats of the island at density `d`, `one` the view of a single flat.
-#[cfg(feature = "gpu-view")]
+#[cfg(feature = "gpu")]
 pub fn look(look: &mut jp_gpu::Look, k: u32, d: i32, one: View) {
     look.flats = k.clamp(1, MAX);
     look.flat_h = one.h;
@@ -113,7 +113,7 @@ pub fn look(look: &mut jp_gpu::Look, k: u32, d: i32, one: View) {
 
 /// The nozzle at shares `at` of the frame (x from the left, y from the bottom), in canvas pixels from the top left as
 /// the viewer's pointer gives it: the frame is fitted to the canvas and centred (`Live::resize`).
-#[cfg(feature = "gpu-view")]
+#[cfg(feature = "gpu")]
 pub fn nozzle(canvas: (u32, u32), at: [f32; 2], width_px: u32, material: u16, look: &jp_gpu::Look) -> jp_gpu::Input {
     let (cw, ch) = (canvas.0 as f32, canvas.1 as f32);
     let (vw, fh) = (look.w.max(1) as f32, look.flat_h.max(1) as f32);

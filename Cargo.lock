@@ -784,6 +784,7 @@ dependencies = [
  "jp-materials",
  "jp-matter",
  "jp-render",
+ "jp-scene",
  "jp-sim",
  "jp-world",
  "rayon",
@@ -810,11 +811,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "jp-play"
+version = "0.1.0"
+dependencies = [
+ "jp-base",
+ "jp-materials",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "jp-render"
 version = "0.1.0"
 dependencies = [
  "jp-materials",
  "jp-sim",
+]
+
+[[package]]
+name = "jp-scene"
+version = "0.1.0"
+dependencies = [
+ "jp-gpu",
+ "jp-materials",
+ "jp-matter",
+ "jp-render",
+ "jp-sim",
+ "jp-world",
 ]
 
 [[package]]
@@ -832,9 +855,10 @@ dependencies = [
 name = "jp-web"
 version = "0.1.0"
 dependencies = [
- "jp-harness",
+ "jp-base",
  "jp-materials",
  "jp-render",
+ "jp-scene",
  "jp-sim",
  "wasm-bindgen",
  "wasm-bindgen-rayon",
@@ -846,9 +870,10 @@ version = "0.1.0"
 dependencies = [
  "jp-base",
  "jp-gpu",
- "jp-harness",
  "jp-materials",
+ "jp-play",
  "jp-render",
+ "jp-scene",
  "jp-sim",
  "jp-world",
  "wasm-bindgen",

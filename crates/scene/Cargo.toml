@@ -1,0 +1,20 @@
+[package]
+name = "jp-scene"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+# What a shell starts a world from (pixel-game-4#15): the scenes, the twin setups, the flats, the GPU view's colours
+# and the body coupling, and the per-tick metrics row. Below the harness, so the shells (jp-web, jp-webgpu) take
+# these without taking the harness.
+[dependencies]
+jp-gpu = { workspace = true, optional = true }
+jp-materials.workspace = true
+jp-matter.workspace = true
+jp-render.workspace = true
+jp-sim.workspace = true
+jp-world.workspace = true
+
+[features]
+# The GPU view's colours (`look`), the body coupling (`bodies`) and the flats' look and nozzle, all on jp-gpu.
+gpu = ["dep:jp-gpu"]

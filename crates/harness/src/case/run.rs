@@ -95,7 +95,7 @@ fn heat_sample(sim: &Sim, pts: &measure::Points) -> Option<HeatSample> {
 /// The look dimmed, with each particle's pixel coloured by its speed.
 fn speed_view(look: &Image, sim: &Sim, view: View) -> Image {
     let mut img = Image { w: look.w, h: look.h, rgba: look.rgba.clone() };
-    for px in img.rgba.chunks_exact_mut(4) {
+    for px in img.rgba.as_chunks_mut::<4>().0 {
         let g = ((u16::from(px[0]) + u16::from(px[1]) + u16::from(px[2])) / 3 / 4) as u8;
         px[..3].copy_from_slice(&[g, g, g]);
     }

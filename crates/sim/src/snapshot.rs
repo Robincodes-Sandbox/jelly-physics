@@ -1,7 +1,7 @@
 //! The snapshot: a read-only copy of what the renderer and the harness may see, published once per tick.
 
 use crate::Sim;
-use jp_world::{ChunkKey, CHUNK_SIZE};
+use jp_world::{CHUNK_SIZE, ChunkKey};
 
 #[derive(Clone, Debug, Default)]
 pub struct SnapChunk {
@@ -49,11 +49,7 @@ impl Snapshot {
             seconds: sim.seconds(),
             pixel_size_m: s,
             chunk_size: CHUNK_SIZE,
-            chunks: sim
-                .world
-                .chunks()
-                .map(|(k, c)| SnapChunk { key: *k, material: c.material.clone(), seed: c.seed.clone() })
-                .collect(),
+            chunks: sim.world.chunks().map(|(k, c)| SnapChunk { key: *k, material: c.material.clone(), seed: c.seed.clone() }).collect(),
             px: p.x_m.iter().map(|x| x / s).collect(),
             py: p.y_m.iter().map(|y| y / s).collect(),
             vx_m_s: p.vx_m_s.clone(),

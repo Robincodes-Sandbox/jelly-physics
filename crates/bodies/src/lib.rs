@@ -5,12 +5,12 @@
 mod mask;
 mod seams;
 
-pub use mask::{rects, MassProps, Mask, Rect};
+pub use mask::{Mask, MassProps, Rect, rects};
 
-use jp_base::dmath::{tan, DEG};
+use jp_base::dmath::{DEG, tan};
 use jp_base::hash::StateHasher;
 use jp_materials::{MaterialId, Settings, Table};
-use jp_world::{ChunkKey, World, FLAG_ANCHORED};
+use jp_world::{ChunkKey, FLAG_ANCHORED, World};
 use rapier2d::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 
@@ -63,7 +63,16 @@ pub struct Bodies {
 
 impl Default for Bodies {
     fn default() -> Self {
-        Bodies { world: PhysicsWorld::new(), bodies: Vec::new(), next_id: 0, ground: BTreeMap::new(), ground_revision: None, forced: Vec::new(), index: HashMap::new(), fresh: Vec::new() }
+        Bodies {
+            world: PhysicsWorld::new(),
+            bodies: Vec::new(),
+            next_id: 0,
+            ground: BTreeMap::new(),
+            ground_revision: None,
+            forced: Vec::new(),
+            index: HashMap::new(),
+            fresh: Vec::new(),
+        }
     }
 }
 
@@ -126,11 +135,7 @@ impl Bodies {
         if mass.mass_kg <= 0.0 {
             return None;
         }
-        let props = MassProperties::new(
-            Vector::new(mass.com_m[0] as f32, mass.com_m[1] as f32),
-            mass.mass_kg as f32,
-            mass.inertia_kg_m2 as f32,
-        );
+        let props = MassProperties::new(Vector::new(mass.com_m[0] as f32, mass.com_m[1] as f32), mass.mass_kg as f32, mass.inertia_kg_m2 as f32);
         let rb = RigidBodyBuilder::dynamic()
             .translation(Vector::new(p.x_m, p.y_m))
             .linvel(Vector::new(p.vx_m_s, p.vy_m_s))
@@ -289,8 +294,7 @@ impl Bodies {
             for h in self.ground.remove(k).map(|g| g.1).unwrap_or_default() {
                 self.world.remove_collider(h);
             }
-            let cells: Vec<u16> =
-                c.material.iter().zip(&c.flags).map(|(m, f)| if f & FLAG_ANCHORED != 0 { *m } else { 0 }).collect();
+            let cells: Vec<u16> = c.material.iter().zip(&c.flags).map(|(m, f)| if f & FLAG_ANCHORED != 0 { *m } else { 0 }).collect();
             let origin = Vector::new((k.x * cs) as f32 * s, (k.y * cs) as f32 * s);
             let mut handles = Vec::new();
             for mut collider in colliders(table, s, cs, cs, &cells) {
@@ -397,6 +401,7 @@ impl Bodies {
     }
 
     /// Every body's mask and motion, in a fixed order. The solver's contact caches are not hashed; their effect is.
+    #[allow(clippy::should_implement_trait, reason = "feeds the project's StateHasher, not std::hash::Hasher; a std Hash impl would not fix the order")]
     pub fn hash(&self, h: &mut StateHasher) {
         for (b, p) in self.iter() {
             h.u64(u64::from(b.id));
@@ -420,14 +425,5 @@ fn pose(rb: &RigidBody) -> Pose {
     let t = rb.translation();
     let r = rb.rotation();
     let v = rb.linvel();
-    Pose {
-        x_m: t.x,
-        y_m: t.y,
-        cos: r.cos(),
-        sin: r.sin(),
-        vx_m_s: v.x,
-        vy_m_s: v.y,
-        spin_rad_s: rb.angvel(),
-        sleeping: rb.is_sleeping(),
-    }
+    Pose { x_m: t.x, y_m: t.y, cos: r.cos(), sin: r.sin(), vx_m_s: v.x, vy_m_s: v.y, spin_rad_s: rb.angvel(), sleeping: rb.is_sleeping() }
 }

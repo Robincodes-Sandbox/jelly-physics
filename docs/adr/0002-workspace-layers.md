@@ -15,9 +15,14 @@ reads every `Cargo.toml` and fails if an edge points up.
 | 3 | `jp-matter` | the matter solver: liquid and granular particles on a MAC grid |
 | 4 | `jp-sim` | commands, the tick orchestrator, the snapshot |
 | 5 | `jp-render` | snapshot to RGBA, CPU |
-| 6 | `jp-harness` | scenes, measures, bands, contact sheets, films, report |
-| 7 | `jp-web` | the wasm viewer shell |
-| 7 | `jp-webgpu` | the viewer's WebGPU path: the GPU solver in a canvas (ADR 0032) |
+| 6 | `jp-scene` | scenes and what a shell starts a world from (ADR 0068) |
+| 6 | `jp-play` | the game rules behind a `Matter` trait (ADR 0068) |
+| 7 | `jp-harness` | measures, bands, contact sheets, films, report |
+| 8 | `jp-web` | the wasm viewer shell |
+| 8 | `jp-webgpu` | the viewer's WebGPU path: the GPU solver in a canvas (ADR 0032) |
+
+Amended 2026-10-26 by ADR 0068: jp-scene and jp-play at 6, the harness to 7, the shells to 8, and no shell may
+depend on the harness.
 
 ## One departure from the brief
 

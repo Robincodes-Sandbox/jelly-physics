@@ -43,7 +43,7 @@ impl Live {
         let bgra = matches!(self.config.format, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb);
         let mut out = Vec::with_capacity((4 * w * h) as usize);
         for y in 0..h as usize {
-            for px in raw[y * row as usize..][..4 * w as usize].chunks_exact(4) {
+            for px in raw[y * row as usize..][..4 * w as usize].as_chunks::<4>().0 {
                 out.extend_from_slice(&if bgra { [px[2], px[1], px[0], 255] } else { [px[0], px[1], px[2], 255] });
             }
         }

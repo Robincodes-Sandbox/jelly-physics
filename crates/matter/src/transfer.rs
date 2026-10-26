@@ -1,7 +1,7 @@
 //! The APIC transfers between particles and the faces of the grid (Jiang et al. 2015), quadratic B-spline weights.
 //! Each stencil row is a slice of three faces, so a row costs one bounds check.
 
-use crate::grid::{weights, Mac};
+use crate::grid::{Mac, weights};
 use jp_base::par::{self, Shared};
 use jp_world::Particles;
 

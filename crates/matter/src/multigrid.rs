@@ -227,15 +227,20 @@ impl Multigrid {
         }
         fine.finish();
         let mut levels = vec![fine];
-        loop {
-            let Some(last) = levels.last_mut() else { break };
+        while let Some(last) = levels.last_mut() {
             if last.idx.len() <= s.multigrid_coarse_cells as usize || (last.nx <= 2 && last.ny <= 2) {
                 break;
             }
             let next = last.coarsen();
             levels.push(next);
         }
-        Multigrid { levels, sweeps: s.multigrid_sweeps, weight: s.multigrid_weight, coarse_sweeps: s.multigrid_coarse_sweeps, correction: s.multigrid_correction }
+        Multigrid {
+            levels,
+            sweeps: s.multigrid_sweeps,
+            weight: s.multigrid_weight,
+            coarse_sweeps: s.multigrid_coarse_sweeps,
+            correction: s.multigrid_correction,
+        }
     }
 
     /// The length of a vector on the fine level, padded.

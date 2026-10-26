@@ -13,7 +13,9 @@ fn cell(v: f64, unit: &str) -> String {
 }
 
 /// (cpu verdict, gpu verdict) as (passed, text), None where the row has no theory to judge by.
-fn verdicts(r: &Row) -> (Option<(bool, String)>, Option<(bool, String)>) {
+type Judged = Option<(bool, String)>;
+
+fn verdicts(r: &Row) -> (Judged, Judged) {
     (r.verdict(r.cpu), r.verdict(r.gpu))
 }
 
@@ -32,7 +34,7 @@ fn word(v: &Option<(bool, String)>) -> String {
 
 pub fn print_table(name: &str, rows: &[Row]) {
     println!("\n{name}");
-    println!("  {:44} {:>14} {:>14} {:>14}  {:18} {}", "metric", "cpu", "gpu", "theory", "cpu", "gpu");
+    println!("  {:44} {:>14} {:>14} {:>14}  {:18} gpu", "metric", "cpu", "gpu", "theory", "cpu");
     for r in rows {
         let (c, g) = verdicts(r);
         println!(
@@ -121,6 +123,7 @@ pub fn write(dir: &Path, kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, a: &
     std::fs::write(dir.join("index.html"), h).map_err(|e| format!("index.html: {e}"))
 }
 
+#[allow(clippy::type_complexity, reason = "the rows and series one() returns, passed through unchanged")]
 pub fn write_index(dir: &Path, done: &[(Kind, Vec<Row>, Vec<(f64, f64)>)]) -> Result<(), String> {
     let mut h = format!(r#"<!doctype html><meta charset="utf-8"><title>twin</title><style>{CSS}</style><h1>twin: cpu against gpu</h1><div class="dim">same world on both paths, judged against theory. <a href="../">sandbox</a></div><h2>setups</h2><table><tr><th>setup</th><th>cpu WRONG</th><th>gpu WRONG</th><th>surface rms gpu vs cpu, mean</th></tr>"#);
     for (k, rows, _) in done {

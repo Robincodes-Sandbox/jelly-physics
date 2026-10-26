@@ -23,7 +23,7 @@ pub struct Image {
 impl Image {
     pub fn new(w: usize, h: usize) -> Image {
         let mut rgba = vec![255; w * h * 4];
-        for px in rgba.chunks_exact_mut(4) {
+        for px in rgba.as_chunks_mut::<4>().0 {
             px[..3].copy_from_slice(&BACKGROUND);
         }
         Image { w, h, rgba }
@@ -103,9 +103,11 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
     let cs = snap.chunk_size;
     let is_liquid = |m: u16| table.family(jp_materials::MaterialId(m)) == Some(Family::Liquid);
     let settled_liquid = snap.chunks.iter().flat_map(|c| {
-        c.material.iter().enumerate().filter(|(_, m)| is_liquid(**m)).map(move |(i, &m)| {
-            ((c.key.x * cs + i as i32 % cs) as f32 + 0.5, (c.key.y * cs + i as i32 / cs) as f32 + 0.5, m)
-        })
+        c.material
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| is_liquid(**m))
+            .map(move |(i, &m)| ((c.key.x * cs + i as i32 % cs) as f32 + 0.5, (c.key.y * cs + i as i32 / cs) as f32 + 0.5, m))
     });
     let moving_liquid = (0..snap.px.len()).filter(|&k| is_liquid(snap.material[k])).map(|k| (snap.px[k], snap.py[k], snap.material[k]));
     let mut density = vec![0.0f32; w * h];

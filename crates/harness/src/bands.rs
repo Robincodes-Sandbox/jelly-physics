@@ -43,6 +43,7 @@ pub struct Band {
     pub verdict: Verdict,
 }
 
+#[allow(clippy::too_many_arguments, reason = "one band row's columns, called from tables of literals")]
 pub fn judge(name: &str, kind: Kind, value: f64, lo: f64, hi: f64, unit: &'static str, basis: &'static str, measure: &'static str) -> Band {
     let inside = value.is_finite() && value >= lo && value <= hi;
     let verdict = if !inside {

@@ -71,6 +71,7 @@ impl Live {
 
     /// The copy once it has landed: its label, each particle's (x, y, vx, vy) in SI, and each one's material and
     /// colour seed.
+    #[allow(clippy::type_complexity, reason = "the copy's label, states and tags, unpacked at each caller")]
     pub fn take_particles(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>)> {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
         let rb = &mut self.rb;

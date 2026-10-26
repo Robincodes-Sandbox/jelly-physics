@@ -4,18 +4,8 @@
 use crate::{Family, LoadError, Material};
 
 /// Every row has these.
-const COMMON: &[&str] = &[
-    "name",
-    "family",
-    "density_kg_m3",
-    "colour_rgb",
-    "colour_spread",
-    "specific_heat_j_kg_k",
-    "conductivity_w_m_k",
-    "emissivity",
-    "temperature_c",
-    "source",
-];
+const COMMON: &[&str] =
+    &["name", "family", "density_kg_m3", "colour_rgb", "colour_spread", "specific_heat_j_kg_k", "conductivity_w_m_k", "emissivity", "temperature_c", "source"];
 
 /// Per family: the keys it must have, then the ones it may.
 fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
@@ -24,7 +14,10 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
             &["viscosity_pa_s", "deep_rgb"],
             &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen", "boil_c", "vapour_latent_j_kg", "vapour"],
         ),
-        Family::Granular => (&["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"], &["melted", "impact_pa", "soluble_in", "solubility_kg_kg", "diffusivity_m2_s", "grain_m", "crystal_density_kg_m3", "solution_density_kg_m3"]),
+        Family::Granular => (
+            &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"],
+            &["melted", "impact_pa", "soluble_in", "solubility_kg_kg", "diffusivity_m2_s", "grain_m", "crystal_density_kg_m3", "solution_density_kg_m3"],
+        ),
         Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "debris"]),
     }
 }
@@ -54,7 +47,9 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         let solute = [m.solubility_kg_kg, m.diffusivity_m2_s, m.grain_m, m.crystal_density_kg_m3, m.solution_density_kg_m3];
         if let Some(into) = &m.soluble_in {
             if !solute.iter().all(|v| *v > 0.0 && v.is_finite()) {
-                return fail("soluble_in needs a positive solubility_kg_kg, diffusivity_m2_s, grain_m, crystal_density_kg_m3 and solution_density_kg_m3".into());
+                return fail(
+                    "soluble_in needs a positive solubility_kg_kg, diffusivity_m2_s, grain_m, crystal_density_kg_m3 and solution_density_kg_m3".into(),
+                );
             }
             if !materials.iter().any(|o| &o.name == into && o.family == Family::Liquid) {
                 return fail(format!("soluble_in names {into}, which is not a liquid in the table"));
@@ -89,10 +84,10 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         if !(m.impact_pa >= 0.0 && m.impact_pa.is_finite()) {
             return fail(format!("impact_pa = {} is out of range", m.impact_pa));
         }
-        if let Some(d) = &m.debris {
-            if !materials.iter().any(|o| &o.name == d && o.family == Family::Granular) {
-                return fail(format!("debris names {d}, which is not a grain in the table"));
-            }
+        if let Some(d) = &m.debris
+            && !materials.iter().any(|o| &o.name == d && o.family == Family::Granular)
+        {
+            return fail(format!("debris names {d}, which is not a grain in the table"));
         }
         let curve = ["viscosity_cold_pa_s", "temperature_cold_c"].map(|key| named.is_some_and(|r| r.contains_key(key)));
         if curve[0] != curve[1] {

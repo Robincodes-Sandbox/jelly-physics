@@ -20,7 +20,7 @@
 //! before it. Bands run as a wavefront on those two waits, which is the serial index-order sweep exactly, bit for
 //! bit, on any number of threads.
 
-use crate::grid::{Mac, MATTER, SOLID};
+use crate::grid::{MATTER, Mac, SOLID};
 use jp_base::dmath::sqrt;
 use jp_base::par::{self, Shared};
 
@@ -258,7 +258,14 @@ pub fn friction(mac: &mut Mac, warm: &mut Warm, dt: f32, g: f32, iterations: u32
                     let c = mac.ci(i, j);
                     if mac.cell[c] == MATTER {
                         // s: u right +, u left -, v top -, v bottom +.
-                        add(out, band, mac, [(true, ii + 1, jj, 1.0), (true, ii, jj, -1.0), (false, ii, jj + 1, -1.0), (false, ii, jj, 1.0)], limit(mac, &load, c), (false, ii, jj));
+                        add(
+                            out,
+                            band,
+                            mac,
+                            [(true, ii + 1, jj, 1.0), (true, ii, jj, -1.0), (false, ii, jj + 1, -1.0), (false, ii, jj, 1.0)],
+                            limit(mac, &load, c),
+                            (false, ii, jj),
+                        );
                     }
                 }
                 // tau at the corner (i, j): u above +, u below -, v right +, v left -.
