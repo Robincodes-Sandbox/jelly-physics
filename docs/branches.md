@@ -66,7 +66,11 @@ The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default
   seeds 1-3 where there is spread; the guard (50 m/s, substeps) is apart and takes the worst seed. Ok: jump,
   slope-step, settle. Known WRONG: walk run-up and no stopping slide (#11), no recoil (#12), 7 of 10 rounds through 45 cm
   of sand and no splash (#36), a grenade throws nothing and leaves a notch (#32, #35), the pool's surface dents and
-  crawls (#40). Guard: blast-wall seed 3 at 140-230 m/s from rifle on the bunker (#39), mass at ~100 m/s (#31).
+  crawls (#40). Guard ok on every seed since the settle-debris merge.
+- Merged settle-debris (78cd091): the pressure anchor on every face to a solid cell (ADR 0060 revision), so crater
+  pockets walled in by terrain no longer have a singular solve. Blow-ups gone: mass 105.6 -> 0.87 m/s, blast-wall
+  seed 3 232 -> 1.56 m/s (#31, #39). Left of #10: sparse turf and salt creep down the bunker's foot at 3-6 px/s and
+  never sleep (bug 1's friction slip, `docs/learnings/grains.md`).
 
 ### Try
 - https://pixel-game-4.projects.localhost/harness/ : the verdict, each scenario's measures with their bands, the seed
