@@ -1,5 +1,25 @@
 # State
 
+## Latest (2026-10-26): harness, settle fix, designs for force impacts, the character and the enemy, f6909e2
+
+- Robin's binding asks this day: real physics to scale (engine-design G11: masses, summed forces, impulses, no
+  assigned velocities); projectiles actually simulate their force into matter (ADR 0066, #36); a skeleton enemy with
+  particle skin and damageable legs, arms, brain and core (ADR 0067, #37); gameplay in lockstep with the engine tick
+  (#17); the headless harness is the main testing ground and tests what a player sees (#38), with an occasional
+  `--audit` of real frames.
+- Landed on master: the engine-design skill and architecture review (#8, tickets #14-#30); ADR 0065 and
+  `docs/plans/character-build.md` (#11, #12); the harness `node tools/game-check.mjs [scenario] [--audit]` (#9,
+  reworked in #38; page /harness/, bands `data/game-bands.toml`, review `docs/review/2026-10-26-harness.md`); ADRs 0066
+  and 0067 with `docs/plans/enemy-build.md` (I1-I5 impacts, E1-E10 enemy); the settle-debris merge 78cd091 (anchor on
+  every face to a solid cell: #31 and #39 blow-ups gone, guard ok on every seed).
+- Harness now: ok jump, slope-step, blast-wall, mass; known WRONG walk (#11), fire-recoil (#12), cover (7 of 10 rounds
+  through 45 cm sand, #36), blast-ground (#32, #35), pool (#36, #40), settle (creep, #10).
+- In flight, each in its own worktree branch, overseer merges: `foundation` (#27 gate, #15, #14 jp-play with #17
+  lockstep clock and one RNG, #19, #20); `settle-creep` (#10's creep at the bunker foot, bug 1's friction slip);
+  `backdrop` (#13, air alpha 0 under a flag, a grey monolith parallax canvas behind).
+- Next after those merge: ADR 0066 impacts I1-I5 in jp-play; the character build steps 1-12 and guns G1-G7; enemy
+  E1-E4 (no character needed) then E5-E10. Open numbers to check are listed on #36 and #37.
+
 ## Latest (2026-10-25, night): impacts by grid cell, splashes (ADR 0064 revision), 1b9910c
 
 - Robin: rounds hit far too hard, and water explodes when shot. Both fixed and measured by `tools/demo-check.mjs`, which
