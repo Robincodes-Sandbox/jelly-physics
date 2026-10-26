@@ -1,14 +1,14 @@
 //! `cargo run --release -p jp-harness --features gpu --example debris [seconds] [out_dir]`: pixel-game-4#10, debris
 //! that never settles. The blast demo's level (packed ground, the plaster and concrete bunker) at 1.5 cm on the live
-//! GPU path, and its breaks as `strike` makes them (ADR 0064): ground erased a grid cell at a time, its debris placed
-//! moving with ejecta up to 6 m/s. A rifle burst into the bunker's face at 1 s, another into the ground at 3.2 s, a
-//! grenade by the bunker at 4.5 s. Each quarter second: per material mean and max speed and kinetic energy and the
-//! fastest few, to `<out_dir>` (default `target/debris/`) as `series.csv` and `fastest.csv`; each second a line. `TRACE=<s>-<s>`: every tick in that window, the fastest particle, any whose speed
-//! rose past 5 m/s, the pressure solve's breakdowns, largest steps and potential, and the pockets of matter no air
-//! reaches (ADR 0066). `BX=<px>` moves the bunker; `ANCHOR=<share>` sets `gpu.pressure_anchor` (0 is the solve before
-//! ADR 0060). The check, non-zero when it fails: no particle past twice the ejecta's cap (a blow-up: the crater's
-//! sealed pocket threw grains at 36 m/s and water at 82), none lost, and the debris asleep `SETTLE_BY` s after the last
-//! break (default 3).
+//! GPU path, its breaks as `strike` makes them (ADR 0064): ground erased a grid cell at a time, its debris placed moving
+//! with ejecta up to 6 m/s. A rifle burst into the bunker's face at 1 s, another into the ground at 3.2 s, a grenade by
+//! the bunker at 4.5 s; `PLAN=settle`, the game harness's `settle` instead. Each quarter second per material: mean and
+//! max speed, kinetic energy, the fastest few, to `<out_dir>` (default `target/debris/`) as `series.csv` and
+//! `fastest.csv`; each second a line. `TRACE=<s>-<s>`: every tick in that window, the fastest particle, any that sped up
+//! by 5 m/s, the pressure solve's breakdowns and potential, and the pockets of matter no air reaches (ADR 0060's
+//! revision). `BX=<px>` moves the bunker; `ANCHOR=<share>` sets `gpu.pressure_anchor`. The check, non-zero when it
+//! fails: no particle past twice the ejecta's cap (the crater's sealed pocket threw grains at 36 m/s and water at 82),
+//! none lost, and the debris asleep `SETTLE_BY` s after the last break (default 3).
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::SceneId;
@@ -258,18 +258,23 @@ fn main() -> Result<(), String> {
     let gun = (lv.spawn.0 as f32, lv.spawn.1 as f32 + 14.0);
     let mut shots: Vec<Shot> = Vec::new();
     let rate = hz / 11;
-    for k in 0..22u32 {
-        let aim = ((bx + bw) as f32, (by + 4 + (k as i32 * 7) % (bh - 6)) as f32);
-        shots.push(((1.0 * hz as f32) as u32 + k * rate, gun, aim, 0.004));
-    }
-    for k in 0..11u32 {
-        let aim = (gun.0 - 30.0 - k as f32 * 4.0, (lv.top)(gun.0 as i32 - 30 - k as i32 * 4) as f32 - 2.0);
-        shots.push(((3.2 * hz as f32) as u32 + k * rate, gun, aim, 0.004));
-    }
-    let nade = ((bx + bw + 12) as f32, (lv.top)(bx + bw + 12) as f32 + 2.0);
-    for k in 0..48u32 {
-        let a = k as f32 / 48.0 * std::f32::consts::TAU;
-        shots.push(((4.5 * hz as f32) as u32, nade, (nade.0 + a.cos() * 100.0, nade.1 + a.sin() * 100.0), 0.0005));
+    // A grenade's 48 fragments at tick t from p.
+    let nade = |t: u32, p: (f32, f32)| (0..48).map(|k| k as f32 / 48.0 * std::f32::consts::TAU).map(move |a| (t, p, (p.0 + a.cos() * 100.0, p.1 + a.sin() * 100.0), 0.0005));
+    if std::env::var("PLAN").is_ok_and(|p| p == "settle") {
+        // tools/game/blasts.mjs `settle`: the rifle 2 s into the face's middle, then three grenades 3 px off it.
+        let mid = ((bx + bw) as f32, (by + bh / 2) as f32);
+        shots.extend((0..24u32).map(|k| (10 + k * rate, gun, mid, 0.004)));
+        shots.extend([131, 151, 171].into_iter().flat_map(|t| nade(t, (mid.0 + 3.0, mid.1))));
+    } else {
+        for k in 0..22u32 {
+            let aim = ((bx + bw) as f32, (by + 4 + (k as i32 * 7) % (bh - 6)) as f32);
+            shots.push(((1.0 * hz as f32) as u32 + k * rate, gun, aim, 0.004));
+        }
+        for k in 0..11u32 {
+            let aim = (gun.0 - 30.0 - k as f32 * 4.0, (lv.top)(gun.0 as i32 - 30 - k as i32 * 4) as f32 - 2.0);
+            shots.push(((3.2 * hz as f32) as u32 + k * rate, gun, aim, 0.004));
+        }
+        shots.extend(nade((4.5 * hz as f32) as u32, ((bx + bw + 12) as f32, (lv.top)(bx + bw + 12) as f32 + 2.0)));
     }
     let mut series = String::from("t_s,material,n,awake,mean_m_s,max_m_s,ke_j\n");
     let mut fastest = String::from("t_s,rank,material,x_px,y_px,vx_m_s,vy_m_s,asleep\n");
