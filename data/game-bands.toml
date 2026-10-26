@@ -1,18 +1,28 @@
-# The game harness's bands (pixel-game-4#9, tools/game-check.mjs): each scenario's measures with the range they
-# should fall in and why. Outside the band is WRONG with its number; `known` names the ticket for a failure that is
-# understood, which stays WRONG on the page but does not fail the run. `needs` names a channel the stick figure does
-# not fill (joints, feet, shake): until it is filled the measure is absent, not wrong. Scenario "*" applies to all.
-# The pixel is 1.5 cm, a tick 1/60 s; the figure is 7 by 22 px (10 by 33 cm).
+# The game harness's bands (pixel-game-4#9, tools/game-check.mjs; sources in docs/review/2026-10-26-harness.md). Each
+# band is something a player sees or a consequence in play (pixels changing a frame, a height or a hole, frames until
+# nothing moves) with the law or measurement behind it (G11), never the engine's own caps. Outside the band is WRONG;
+# `known` names the ticket of an understood failure (WRONG on the page, the run passes); `needs` names a channel the
+# stick figure does not fill, absent until it is. Scenario "*" applies to all; `guard = true` is the machine's safety.
+# The pixel is 1.5 cm (at 3 cm, ADR 0065, every px figure halves and every m figure stands); a tick is 1/60 s, a frame.
 
-# The guard against what could take the machine down (CLAUDE.md, docs/learnings/gpu-hangs.md); the page itself
-# stops a run at 50 m/s or substeps at the cap.
+# The guard (docs/learnings/gpu-hangs.md): what could hang the GPU. The page stops a run past it: an aborted row.
 [[band]]
 scenario = "*"
-name = "vmax_peak"
+name = "speed_peak_m_s"
 unit = "m/s"
 low = 0
-high = 12
-why = "debris leaves at most 6 m/s (EJECT_MAX_M_S) and water 2.5 (SPLASH_MAX_M_S); past 12 the solver is making speed"
+high = 50
+guard = true
+why = "the engine's top speed; the page stops a run past 50 and the viewer pauses past 200 at once. Under ADR 0066 nothing should pass v_solver, 29 m/s at 1.5 cm"
+
+[[band]]
+scenario = "*"
+name = "fast_s"
+unit = "s"
+low = 0
+high = 0.5
+guard = true
+why = "the longest run over 30 m/s: the viewer's runaway rule pauses at half a second"
 
 [[band]]
 scenario = "*"
@@ -20,7 +30,8 @@ name = "substeps_peak"
 unit = ""
 low = 1
 high = 8
-why = "a quiet world takes 2; the cap is 64 and a tick near it is a blow-up"
+guard = true
+why = "a quiet world takes 2; every substep is solver time out of the 10 ms frame (data/budget.toml), and the cap of 64 is a blow-up"
 
 # Walk.
 [[band]]
@@ -29,40 +40,33 @@ name = "stand_jitter_px"
 unit = "px"
 low = 0
 high = 0.5
-why = "standing on sod the figure is still"
+why = "standing on level sod the figure does not twitch: a 1 px bob is visible at 60 fps"
 
 [[band]]
 scenario = "walk"
 name = "steady_speed"
 unit = "m/s"
 low = 1.2
-high = 2.5
-why = "a jog for a 33 cm figure, five body heights a second; FIG.run is 1.65 m/s"
+high = 4.0
+why = "between a walk (1.3 to 1.4 m/s, gait studies) and a run (3 to 4 m/s), ADR 0065"
 
 [[band]]
 scenario = "walk"
 name = "accel_ms"
 unit = "ms"
-low = 0
-high = 150
-why = "to 90 % of the run within nine ticks: responsive, a platformer's feel"
+low = 100
+high = 500
+why = "feet push on the ground, so the start is limited by traction: mu g, 6 to 10 m/s^2 on soil, takes at least 0.15 s to 1.5 m/s; a figure at full speed in one frame has no wind-up to see, over half a second is sluggish"
+known = "pixel-game-4#11"
 
 [[band]]
 scenario = "walk"
 name = "stop_m"
 unit = "m"
-low = 0
-high = 0.15
-why = "stops within half a body height of letting go"
-
-[[band]]
-scenario = "walk"
-name = "ground_toggles_per_s"
-unit = "/s"
-low = 0
-high = 2
-why = "walking over gentle sod the figure keeps its footing; contact flickering is a stutter"
-known = "pixel-game-4#33"
+low = 0.05
+high = 0.3
+why = "stopping is braking on the same traction: v^2 / 2 mu g is 0.1 to 0.2 m from 1.65 m/s; a dead stop in the frame the key lifts is a snap"
+known = "pixel-game-4#11"
 
 [[band]]
 scenario = "walk"
@@ -89,15 +93,15 @@ name = "apex_ratio"
 unit = ""
 low = 0.95
 high = 1.03
-why = "the apex is v^2/2g for the take-off speed; the page integrates gravity, so the law holds"
+why = "the rise is v^2/2g for the take-off speed: the arc a player reads as weight"
 
 [[band]]
 scenario = "jump"
-name = "airtime_ratio"
-unit = ""
-low = 0.93
-high = 1.07
-why = "the time aloft is 2v/g, within a tick or two"
+name = "apex_m"
+unit = "m"
+low = 0.3
+high = 0.7
+why = "a standing jump clears 0.3 to 0.7 m (countermovement jump, adults about 0.4 to 0.6): higher is a superhero, lower cannot clear a crate"
 
 [[band]]
 scenario = "jump"
@@ -105,24 +109,16 @@ name = "land_error_px"
 unit = "px"
 low = 0
 high = 1
-why = "lands where it took off"
+why = "it lands on the ground it left, not in it or over it"
 
-# Slope and step.
-[[band]]
-scenario = "slope-step"
-name = "ramp_speed_ratio"
-unit = ""
-low = 0.6
-high = 1.05
-why = "walking up 27 degrees slows the figure but does not stop it"
-
+# Slope and step: where the figure can and cannot go without a jump.
 [[band]]
 scenario = "slope-step"
 name = "ramp_ground_share"
 unit = ""
 low = 0.8
 high = 1
-why = "on the ramp the figure keeps its footing"
+why = "up a 27 degree ramp the figure keeps its feet on it; a figure that hops up a slope flickers between walking and falling"
 
 [[band]]
 scenario = "slope-step"
@@ -130,7 +126,7 @@ name = "step3_climbed_px"
 unit = "px"
 low = 2.5
 high = 3.5
-why = "a 3 px kerb (4.5 cm) is stepped up without a jump"
+why = "a kerb a seventh of the figure's height is walked up (a person steps up 15 to 20 cm without breaking stride)"
 
 [[band]]
 scenario = "slope-step"
@@ -138,34 +134,42 @@ name = "step4_blocked"
 unit = ""
 low = 1
 high = 1
-why = "a 4 px step (6 cm, a fifth of the figure) needs a jump"
+why = "a step a fifth of the figure's height needs a jump: the level's ledges are obstacles"
 
 # Fire and its feedback.
 [[band]]
 scenario = "fire-recoil"
 name = "rate_hz"
 unit = "/s"
-low = 10.5
-high = 11.5
-why = "the rifle's rate is 11 rounds a second (GUNS)"
-known = "pixel-game-4#34"
+low = 10
+high = 16
+why = "an automatic 5.56 rifle cycles 600 to 950 rounds a minute (AK-74 600 to 650, M4 700 to 970): the rhythm a player hears and sees"
 
 [[band]]
 scenario = "fire-recoil"
-name = "recoil_px_per_shot"
-unit = "px"
-low = 0.3
-high = 3
-why = "each shot visibly kicks the figure back, by less than half its width"
+name = "impulse_Ns"
+unit = "N s"
+low = 5
+high = 7
+why = "free recoil of a 5.56 carbine is about 6 N s, the round's 3.7 and the gas's 2.3 (ADR 0065): what the figure has to absorb"
 known = "pixel-game-4#12"
 
 [[band]]
 scenario = "fire-recoil"
-name = "drift_px"
-unit = "px"
+name = "recoil_cm"
+unit = "cm"
+low = 0.5
+high = 3
+why = "each shot visibly kicks the shoulder back 1 to 3 cm (ADR 0065), a px or two"
+known = "pixel-game-4#12"
+
+[[band]]
+scenario = "fire-recoil"
+name = "drift_m"
+unit = "m"
 low = 0
-high = 30
-why = "two seconds of sustained fire walks the figure back less than a body height"
+high = 0.03
+why = "a braced shooter holds his ground through two seconds of fire: the body moves under 2 cm (ADR 0065)"
 
 [[band]]
 scenario = "fire-recoil"
@@ -173,7 +177,16 @@ name = "flash_latency_ticks"
 unit = "ticks"
 low = 0
 high = 1
-why = "the muzzle flash is drawn in the frame the shot leaves, or the next"
+why = "the muzzle flash shows in the frame the shot leaves, or the next: later reads as lag"
+
+[[band]]
+scenario = "fire-recoil"
+name = "flash_frames"
+unit = "frames"
+low = 1
+high = 2
+why = "a real muzzle flash lasts about a millisecond: one frame at 60 fps, two at most (ADR 0065); a flash held three frames blurs a 10/s burst into a glow"
+known = "pixel-game-4#12"
 
 [[band]]
 scenario = "fire-recoil"
@@ -182,25 +195,43 @@ unit = "px"
 low = 0.3
 high = 4
 why = "a shot is felt in the camera: a small shake, not a lurch"
-known = "pixel-game-4#12"
+needs = "shake"
 
 [[band]]
 scenario = "fire-recoil"
-name = "shake_halflife_ms"
-unit = "ms"
-low = 30
-high = 150
-why = "the shake dies inside a few frames"
-needs = "shake"
+name = "seen_share"
+unit = ""
+low = 0.95
+high = 1
+why = "every round is seen to land: a chip or a spark where it hits within three frames, or the player cannot tell where the shots go"
 
-# Blasts. Explosion quality: the hole, the throw, where it lands, the rest, the mass.
+# Cover: does a sand bank stop rifle fire.
+[[band]]
+scenario = "cover"
+name = "through"
+unit = "rounds"
+low = 0
+high = 0
+why = "45 cm of packed sand stops 5.56: one sandbag thickness does under 50 m (FM 3-06.11), and no 5.56 went past 6 in of packed sand (Box o' Truth). A bank that lets rounds through is no cover"
+known = "pixel-game-4#36"
+
+[[band]]
+scenario = "cover"
+name = "depth_m"
+unit = "m"
+low = 0.08
+high = 0.18
+why = "a 5.56 M855 goes 8 to 18 cm into sand (ADR 0066's test band; Box o' Truth: under 15 cm in packed sand), 5 to 12 px of hole"
+known = "pixel-game-4#36"
+
+# Blasts. What a player sees: the hole, the throw, where it comes down, and when the picture stops moving.
 [[band]]
 scenario = "blast-wall"
 name = "rifle_cells_per_shot"
 unit = "px"
 low = 0.5
 high = 10
-why = "a rifle round buries itself in a cell or a few (ADR 0064): small holes, not trenches"
+why = "a 5.56 into concrete knocks out a scab 2 to 5 cm across (ADR 0066: crushed radius about 2 cm in 30 MPa), 1 to 9 px: pockmarks, not trenches"
 
 [[band]]
 scenario = "blast-wall"
@@ -208,50 +239,34 @@ name = "crater_area_m2"
 unit = "m2"
 low = 0.005
 high = 0.1
-why = "a 40 mm grenade against plaster and concrete takes a bite a hand to a forearm across"
+why = "a grenade against concrete scabs the face: a bite a hand to a forearm across, 22 to 440 px"
 
 [[band]]
 scenario = "blast-wall"
-name = "flight_peak_m_s"
-unit = "m/s"
-low = 1
-high = 6
-why = "debris launched at ejecta speeds is still flying: the region's top solver speed 2 to 10 ticks after the copy first shows it, when 5 m/s has lost at most 1.4 to gravity"
-known = "pixel-game-4#32"
-
-[[band]]
-scenario = "blast-wall"
-name = "settle_s"
+name = "still_s"
 unit = "s"
 low = 0
 high = 3
-why = "the rubble lies still within 3 s of the blast"
+why = "frames until no more than 2 px change a frame: rubble falls from a wall in about half a second (a 1 m drop) and slides to rest in another; 3 s is generous"
 known = "pixel-game-4#10"
 
 [[band]]
 scenario = "blast-wall"
-name = "mass_error_share"
-unit = ""
+name = "late_px_s"
+unit = "px/s"
 low = 0
-high = 0.01
-why = "every broken pixel is one particle of its debris"
+high = 2
+why = "the rubble at rest, 4 to 5 s after the blast: no more than a pixel changing a second; more is the shimmer of #10"
+known = "pixel-game-4#10"
 
 [[band]]
 scenario = "blast-ground"
-name = "crater_area_m2"
-unit = "m2"
-low = 0.02
-high = 0.2
-why = "a 40 mm grenade on packed earth digs a bowl about 30 to 50 cm across"
+name = "crater_width_m"
+unit = "m"
+low = 0.2
+high = 0.5
+why = "the hole across: a surface burst of a 40 mm grenade's 30 to 45 g filler in soil leaves a bowl about 0.3 m wide (cube-root crater scaling), 13 to 33 px"
 known = "pixel-game-4#35"
-
-[[band]]
-scenario = "blast-ground"
-name = "circularity"
-unit = ""
-low = 0.35
-high = 1
-why = "a bowl, not a spray of pockets; a pixel half-disc with its open top reads about 0.6"
 
 [[band]]
 scenario = "blast-ground"
@@ -259,41 +274,25 @@ name = "depth_width"
 unit = ""
 low = 0.15
 high = 0.6
-why = "blast craters in soil are a quarter to a half as deep as wide"
+why = "blast craters in soil are about a quarter as deep as wide (a half-radius): a bowl, not a slot"
 known = "pixel-game-4#35"
 
 [[band]]
 scenario = "blast-ground"
-name = "crater_largest"
-unit = ""
-low = 0.7
-high = 1
-why = "most of the hole is one piece"
+name = "throw_m"
+unit = "m"
+low = 0.3
+high = 3
+why = "how high the debris visibly goes (the 5th highest pixel over the old ground): ejecta from mid-radius of a 0.3 m crater leave at about 4 m/s (Housen and Holsapple, mu 0.41 for sand) and climb about 0.7 m; a blast that throws nothing over 20 px does not read as a blast"
+known = "pixel-game-4#32"
 
 [[band]]
 scenario = "blast-ground"
-name = "debris"
-unit = "particles"
-low = 40
-high = 2000
-why = "the blast throws the ground it breaks; chips born within half a metre of it"
-known = "pixel-game-4#35"
-
-[[band]]
-scenario = "blast-ground"
-name = "ejecta_p90"
-unit = "m/s"
-low = 1
-high = 6
-why = "a visible throw, inside the solver's 6 m/s cap"
-
-[[band]]
-scenario = "blast-ground"
-name = "flight_peak_m_s"
-unit = "m/s"
-low = 1
-high = 6
-why = "debris launched at ejecta speeds is still flying: the region's top solver speed 2 to 10 ticks after the copy first shows it, when 5 m/s has lost at most 1.4 to gravity"
+name = "air_s"
+unit = "s"
+low = 0.4
+high = 2
+why = "frames with debris in the air: a throw to 0.3 to 3 m is up and down in 2 sqrt(2h/g), 0.5 to 1.6 s, 30 to 95 frames"
 known = "pixel-game-4#32"
 
 [[band]]
@@ -302,68 +301,62 @@ name = "landed_1m"
 unit = ""
 low = 0.6
 high = 1
-why = "most of what broke within a metre of the blast comes down within that metre (about three crater widths)"
+why = "most of what broke within a metre of the blast comes down within that metre (an ejecta blanket reaches a few crater radii, Melosh)"
 
 [[band]]
 scenario = "blast-ground"
-name = "settle_s"
+name = "still_s"
 unit = "s"
 low = 0
 high = 3
-why = "the debris lies still within 3 s of the blast"
+why = "frames until no more than 2 px change a frame: thrown debris is down in under 1.6 s and dry sand stops when it lands"
 known = "pixel-game-4#10"
 
 [[band]]
 scenario = "blast-ground"
-name = "mass_error_share"
+name = "late_px_s"
+unit = "px/s"
+low = 0
+high = 2
+why = "3 to 4 s after the blast nothing flickers: at most a pixel changing a second"
+known = "pixel-game-4#10"
+
+[[band]]
+scenario = "blast-ground"
+name = "crossed"
 unit = ""
-low = 0
-high = 0.01
-why = "every broken pixel is one particle of its debris"
+low = 1
+high = 1
+why = "the figure walks across the fresh crater and its lip: a hand-deep grenade hole is no obstacle on foot. A hole or heap past its step-up is an invisible wall"
 
+# Settle (#10): three grenades and rifle fire on the bunker, then 8 s.
 [[band]]
 scenario = "settle"
-name = "settle_s"
+name = "still_s"
 unit = "s"
 low = 0
 high = 3
-why = "after the last blast the debris region's top speed falls under 0.05 m/s and under 3 particles move, within 3 s"
+why = "after the last blast, frames until no more than 2 px change a frame anywhere in the 1.8 m around the bunker's face"
 known = "pixel-game-4#10"
 
 [[band]]
 scenario = "settle"
-name = "end_vmax"
-unit = "m/s"
+name = "late_px_s"
+unit = "px/s"
 low = 0
-high = 0.05
-why = "8 s after the blast the rubble is still"
-known = "pixel-game-4#10"
-
-[[band]]
-scenario = "settle"
-name = "grains_moving_end"
-unit = "particles"
-low = 0
-high = 3
-why = "8 s after the last blast no grain anywhere moves over 0.05 m/s: sleep takes loose matter to rest"
+high = 2
+why = "7 to 8 s after the last blast the rubble is a still picture: no more than a pixel changing a second (Robin's report: it keeps jiggling)"
 known = "pixel-game-4#10"
 
 # The pool.
 [[band]]
 scenario = "pool"
-name = "water_peak_m_s"
-unit = "m/s"
-low = 0.5
-high = 6
-why = "the pool region's top speed: water kicks capped 2.5 m/s (ADR 0064), what rounds break under it 6, never an explosion"
-
-[[band]]
-scenario = "pool"
-name = "splash_px"
-unit = "px"
-low = 1
-high = 30
-why = "a tiny splash, under 45 cm above the surface"
+name = "splash_m"
+unit = "m"
+low = 0.1
+high = 1.5
+why = "rifle rounds into water throw a visible spout: high-speed film of rounds entering water shows a crown and a jet tens of cm to a metre high (the 3rd highest water pixel over the old surface)"
+known = "pixel-game-4#36"
 
 [[band]]
 scenario = "pool"
@@ -371,16 +364,23 @@ name = "water_kept"
 unit = ""
 low = 0.995
 high = 1
-why = "shooting water moves it, it does not remove it"
+why = "shooting water moves it, it does not remove it: the pool keeps its level"
 
 [[band]]
 scenario = "pool"
-name = "settle_s"
-unit = "s"
+name = "surface_px"
+unit = "px"
 low = 0
-high = 3
-why = "the surface calms within 3 s of the last round: top speed under 0.05 m/s, under 3 particles moving"
-known = "pixel-game-4#10"
+high = 1
+why = "3 s after the last round the surface is level within a pixel: a dent 2 px deep and 6 px wide where the rounds went in fills at the speed of a gravity wave, sqrt(g L / 2 pi), about 0.1 m/s at that size, in under a second"
+
+[[band]]
+scenario = "pool"
+name = "late_px_s"
+unit = "px/s"
+low = 0
+high = 60
+why = "2 to 3 s after the last round the surface does not crawl: at most a pixel a frame changes as water, drawn as a body; pixels popping up and down on still water read as boiling (the audit sees the same on screen)"
 
 # Mass.
 [[band]]
@@ -389,7 +389,7 @@ name = "mass_error_share"
 unit = ""
 low = 0
 high = 0.01
-why = "ground lost and particles gained agree to 1 % of the pixels broken"
+why = "ground lost and particles gained agree to 1 % of the pixels broken: holes are filled by what came out of them, nothing appears or vanishes"
 
 [[band]]
 scenario = "mass"

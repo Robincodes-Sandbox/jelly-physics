@@ -48,6 +48,7 @@ td, th { padding: 2px 8px 2px 0; vertical-align: top; text-align: left; }
 .scn { max-width: 1200px; }
 .scn > p { margin: 0 0 6px; }
 .top td:nth-child(3) { white-space: nowrap; }
+.t tr.guard td { background: #ebe8df; }
 </style>
 </head>
 <body>
@@ -74,12 +75,6 @@ function plotSvg(p, w = 260, h = 90, xu = ' s') {
     <div class="k"><span>${fmt(x0)}${xu}</span><span>${fmt(x1)}${xu}</span></div></div>`;
 }
 
-// The speeds the engine launched debris with, sorted: a cumulative curve, the 6 m/s cap at the top.
-function speedsSvg(v) {
-  if (!v?.length) return '';
-  return plotSvg({ label: `ejecta of ${v.length}, sorted`, unit: 'm/s', x: v.map((_, i) => i / Math.max(1, v.length - 1)), y: v }, 260, 90, '');
-}
-
 // The crater: the ground pixels gone between the snapshots, rows from the bottom as measure.mjs packs them.
 function maskSvg(c) {
   if (!c?.bits) return '';
@@ -94,18 +89,33 @@ function rowsTable(s) {
   const body = s.rows.map((r) => {
     const band = r.low === null || r.low === undefined ? '' : `${fmt(r.low)} to ${fmt(r.high)}`;
     const note = r.verdict === 'absent' ? `needs ${esc(r.needs)}` : r.name === 'guard' || r.name === 'page error' ? esc(r.why) : '';
-    return `<tr><td class="st">${chip(r.verdict)}</td><td>${esc(r.name)}</td><td class="num ${r.verdict === 'WRONG' ? 'hot' : ''}">${fmt(r.value)}</td>
+    const spread = r.range && r.range[0] !== r.range[1] ? `<br><span class="dim">${fmt(r.range[0])} to ${fmt(r.range[1])}</span>` : '';
+    return `<tr${r.guard ? ' class="guard"' : ''}><td class="st">${chip(r.verdict)}</td><td>${r.guard && r.name !== 'guard' ? '<span class="dim">guard</span> ' : ''}${esc(r.name)}</td><td class="num ${r.verdict === 'WRONG' ? 'hot' : ''}">${fmt(r.value)}${spread}</td>
       <td class="dim">${esc(r.unit)}</td><td class="num dim">${band}</td><td class="ref">${ticket(r.known)}</td><td class="why">${note || esc(r.why)}</td></tr>`;
   }).join('');
   return `<table class="t"><tr><th></th><th>measure</th><th class="num">value</th><th></th><th class="num">band</th><th>known</th><th>why</th></tr>${body}</table>`;
 }
 
+// The audit (--audit): the photographed windows, pixels changed a frame on screen against the film, and how far the two
+// agree: `seen`, the film's changes found on screen; `matter`, the screen's changes that are matter, not the flash,
+// sparks, tracers or the figure.
+function auditTable(s) {
+  if (!s.audit) return '';
+  const pct = (v) => (v === null || v === undefined ? '-' : `${Math.round(v * 100)} %`);
+  const body = Object.entries(s.audit).map(([w, a]) => {
+    const l = a.lag0;
+    return `<tr><td><a href="data/audit/${esc(s.name)}/${esc(w)}-changes.png">${esc(w)}</a></td><td class="num">${a.ticks[0]} to ${a.ticks.at(-1)}</td>
+      <td>${a.pixels_changed.join(' ')}</td><td>${l ? l.film_changed.map((v) => v ?? '-').join(' ') : '-'}</td><td class="num">${pct(l?.seen)}</td><td class="num">${pct(l?.overlap)}</td></tr>`;
+  }).join('');
+  return `<h3>audit, first seed</h3><table class="t"><tr><th>window</th><th class="num">ticks</th><th>screen px a frame</th><th>film px a frame</th><th class="num">seen</th><th class="num">matter</th></tr>${body}</table>`;
+}
+
 function scenario(s) {
   const pics = s.strip?.length ? `<div class="pics">${s.strip.map((f) => `<figure><img src="data/${esc(f.file)}" alt="${esc(s.name)} ${esc(f.label)}" loading="lazy"><figcaption>${esc(f.label)}</figcaption></figure>`).join('')}</div>` : '';
-  const plots = [...(s.plots ?? []).map((p) => plotSvg(p)), speedsSvg(s.speeds), maskSvg(s.crater)].join('');
+  const plots = [...(s.plots ?? []).map((p) => plotSvg(p)), maskSvg(s.crater)].join('');
   return `<section class="scn" id="${esc(s.name)}"><h2>${esc(s.name)} ${chip(s.verdict)}</h2>
-    <p>${esc(s.about)} <span class="dim">${s.ticks} ticks, ${fmt(s.wall_s)} s; <a href="data/${esc(s.name)}.csv">csv</a> <a href="data/${esc(s.name)}.json">json</a></span></p>
-    ${s.aborted ? `<p class="err">aborted: ${esc(s.aborted)}</p>` : ''}${rowsTable(s)}<div class="plots">${plots}</div>${pics}</section>`;
+    <p>${esc(s.about)} <span class="dim">${s.ticks} ticks, ${fmt(s.wall_s)} s${s.seeds?.length > 1 ? `, median of seeds ${s.seeds.join(' ')}, spread under the value` : ''}; <a href="data/${esc(s.name)}.csv">csv</a> <a href="data/${esc(s.name)}.json">json</a></span></p>
+    ${s.aborted ? `<p class="err">aborted: ${esc(s.aborted)}</p>` : ''}${rowsTable(s)}${auditTable(s)}<div class="plots">${plots}</div>${pics}</section>`;
 }
 
 function summary(d) {

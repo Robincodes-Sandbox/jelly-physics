@@ -68,7 +68,7 @@ const keys = new Set();
 const mouse = { x: 0, y: 0, left: false, right: false };
 let gun = 0, lastGun = 0, aim = 0, cool = 0;
 let rounds = [], sparks = [], trails = [], nades = [], flashes = [];
-const stats = { shots: 0, chips: 0, broken: 0, frames: 0, ticks: 0, ricochets: 0 };
+const stats = { shots: 0, chips: 0, broken: 0, frames: 0, ticks: 0, ricochets: 0, blasts: 0 };
 // The camera's offset and shake in world px: the page draws neither yet, the recorder samples them.
 const cam = { x: 0, y: 0, shake: 0 };
 
@@ -113,7 +113,7 @@ function fire(dt) {
     const a = aim + (rand() - 0.5) * 2 * g.spread;
     const v = g.speed * (1 + (rand() - 0.5) * 0.04);
     impulse += g.mass * v;
-    const r = { x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, mass: g.mass, age: 0 };
+    const r = { x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, mass: g.mass, age: 0, id: stats.shots * 16 + p };
     if (g.fuse) nades.push({ ...r, fuse: g.fuse, g }); else rounds.push(r);
   }
   rec.shot(g.name, mx, my, aim, g.pellets, impulse);
@@ -129,9 +129,10 @@ function flyRounds(dt) {
     const v1 = Math.hypot(r.vx, r.vy);
     trails.push({ x0, y0, x1: r.x, y1: r.y, t: 0.05, w: Math.min(1, v0 / 900) });
     events(out);
-    rec.strike(out, r.mass);
+    rec.strike(out, r.mass, r.id);
     if (v1 > 0 && (r.vx * vx0 + r.vy * vy0) < Math.cos(0.35) * v0 * v1) stats.ricochets++;
     r.dead = v1 < 30 || r.x < 0 || r.x >= W || r.y < 0 || r.y >= H || r.age > 2;
+    if (r.dead) rec.end(r.id, r.x, r.y, v1);
   }
   rounds = rounds.filter((r) => !r.dead);
 }
@@ -155,10 +156,10 @@ function flyNades(dt) {
       const g = n.g;
       for (let k = 0; k < g.frags; k++) {
         const a = (k / g.frags) * Math.PI * 2 + rand() * 0.1;
-        rounds.push({ x: n.x, y: n.y, vx: Math.cos(a) * g.frag_speed, vy: Math.sin(a) * g.frag_speed, mass: g.frag_mass, age: 0 });
+        rounds.push({ x: n.x, y: n.y, vx: Math.cos(a) * g.frag_speed, vy: Math.sin(a) * g.frag_speed, mass: g.frag_mass, age: 0, id: -(stats.blasts * 64 + k + 1) });
       }
       flashes.push({ x: n.x, y: n.y, t: 0.18, r: 16, born: view.ticks() });
-      rec.blast(n.x, n.y);
+      rec.blast(n.x, n.y); stats.blasts++;
       n.done = true;
     }
   }
@@ -239,7 +240,9 @@ function frame(t) {
   let ticks = Math.max(0, Math.min(2, Math.floor(owed / TICK_S)));
   owed -= ticks * TICK_S;
   if (owed > TICK_S) owed = 0;
-  view.sense();
+  // Under ?fixed a plan's shot holds the clock; asking for a copy then would let the next tick see a fresher one, or
+  // not, as the GPU's timing falls: the copy the game sees is always the tick before's.
+  if (!FIXED || drive.state !== 'shot') view.sense();
   if (FIXED) { ticks = view.copy_tick() >= view.ticks() - 1 ? 1 : 0; real = ticks * TICK_S; }
   if (drive.state === 'shot') { ticks = 0; real = 0; }
   if (ticks) drive.tick();

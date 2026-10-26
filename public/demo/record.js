@@ -2,6 +2,10 @@
 // discrete events (shots, chips, impacts, blasts, flashes) and snapshots of the world at marked ticks. Off until
 // `start`; every call is a return when off, so the page always loads it. `tools/game-check.mjs` reads `dump()`.
 //
+// A region asked for with `film` also keeps its picture: the occupancy kind of every pixel in it (0 empty, 1 ground,
+// 2 grains, 3 liquid), the first frame whole and then only the pixels that changed each frame, so the harness can
+// count what visibly moves (tools/game/film.mjs).
+//
 // Channels the character fills: `joints()` (angles, rad, in `jointNames` order) and `feet()` ([lx, ly, rx, ry] in
 // world px). The stick figure has neither, so those channels stay empty until the IK character (ADR 0065) provides
 // them; the harness reports their measures as absent rather than wrong.
@@ -31,15 +35,30 @@ export function recorder(api) {
     on = true;
     ch = Object.fromEntries(CHANNELS.map((c) => [c, new Series(1024)]));
     joints = null; feet = null; snaps = {}; rch = {}; regions = {};
-    ev = { shots: [], chips: [], impacts: [], blasts: [], flashes: [], marks: [] };
+    ev = { shots: [], chips: [], impacts: [], ends: [], blasts: [], flashes: [], marks: [] };
     meta = { W: api.W, H: api.H, pixel_m: api.pixel_m, tick_s: api.tick_s, still_m_s: STILL_M_S, materials: api.materials, started: api.tick(), ...opts.meta };
     for (const [name, r] of Object.entries(opts.regions ?? {})) region(name, r);
   }
 
   // A rectangle [x0, y0, x1, y1] in world px whose particles get their own count, top speed and moving count.
-  function region(name, r) {
+  function region(name, r, film = false) {
     regions[name] = r;
     rch[name] = { n: new Series(1024), vmax: new Series(1024), moving: new Series(1024), ymax: new Series(1024), from: ch.tick.n };
+    if (film) {
+      const x0 = Math.max(0, Math.floor(r[0])), y0 = Math.max(0, Math.floor(r[1])), x1 = Math.min(api.W, Math.ceil(r[2])), y1 = Math.min(api.H, Math.ceil(r[3]));
+      rch[name].film = { rect: [x0, y0, x1, y1], prev: null, first: '', count: new Series(1024), idx: new Series(4096), val: new Series(4096) };
+    }
+  }
+
+  // The film's frame: the region's kinds against the frame before, the changed pixels as index (row from the region's
+  // bottom) and new kind.
+  function film(f) {
+    const occ = api.occupancy(), [x0, y0, x1, y1] = f.rect, w = x1 - x0, cur = new Uint8Array(w * (y1 - y0));
+    for (let y = y0; y < y1; y++) cur.set(occ.subarray(y * api.W + x0, y * api.W + x1), (y - y0) * w);
+    if (!f.prev) { f.first = new TextDecoder().decode(cur.map((v) => 48 + v)); f.count.push(0); f.prev = cur; return; }
+    let n = 0;
+    for (let i = 0; i < cur.length; i++) if (cur[i] !== f.prev[i]) { f.idx.push(i); f.val.push(cur[i]); n++; }
+    f.count.push(n); f.prev = cur;
   }
 
   function stop() { on = false; }
@@ -72,7 +91,10 @@ export function recorder(api) {
       shots: api.stats.shots, flashes: flashes.length, ...api.flying(),
     };
     for (const c of CHANNELS) ch[c].push(row[c]);
-    for (const [k, , o] of rs) { rch[k].n.push(o.n); rch[k].vmax.push(o.vmax); rch[k].moving.push(o.moving); rch[k].ymax.push(o.ymax); }
+    for (const [k, , o] of rs) {
+      rch[k].n.push(o.n); rch[k].vmax.push(o.vmax); rch[k].moving.push(o.moving); rch[k].ymax.push(o.ymax);
+      if (rch[k].film) film(rch[k].film);
+    }
     const j = api.joints?.() ?? [];
     if (j.length) { joints ??= j.map(() => new Series(1024)); j.forEach((v, i) => joints[i]?.push(v)); }
     const f = api.feet?.();
@@ -85,7 +107,7 @@ export function recorder(api) {
   }
 
   // One `strike` call's answer: the round's end and its events (chips with their ejection velocity, sparks).
-  function strike(out, mass) {
+  function strike(out, mass, round) {
     if (!on || out.length <= 4) return;
     let chips = 0, sparks = 0;
     const mats = {};
@@ -96,8 +118,11 @@ export function recorder(api) {
       } else sparks++;
     }
     const mat = Object.entries(mats).sort((a, b) => b[1] - a[1])[0]?.[0];
-    ev.impacts.push({ tick: api.tick(), x: out[0], y: out[1], mass, broken: chips, chips, sparks, mat: mat === undefined ? null : +mat });
+    ev.impacts.push({ tick: api.tick(), round, x: out[0], y: out[1], mass, broken: chips, chips, sparks, mat: mat === undefined ? null : +mat });
   }
+
+  // A round's end: where it stopped, left the world or timed out, and its speed then, m/s.
+  function end(round, x, y, v) { if (on) ev.ends.push({ tick: api.tick(), round, x, y, v }); }
 
   function blast(x, y) { if (on) ev.blasts.push({ tick: api.tick(), x, y }); }
   function mark(label) { if (on) ev.marks.push({ tick: api.tick(), label }); }
@@ -113,9 +138,13 @@ export function recorder(api) {
   function dump() {
     const out = { meta, channels: {}, regions: {}, joints: joints?.map((s) => s.out()) ?? [], jointNames: api.jointNames ?? [], feet: feet?.map((s) => s.out()) ?? [], events: ev, snaps };
     for (const c of CHANNELS) out.channels[c] = ch[c].out();
-    for (const [k, r] of Object.entries(rch)) out.regions[k] = { rect: regions[k], from: r.from, n: r.n.out(), vmax: r.vmax.out(), moving: r.moving.out(), ymax: r.ymax.out() };
+    for (const [k, r] of Object.entries(rch)) {
+      out.regions[k] = { rect: regions[k], from: r.from, n: r.n.out(), vmax: r.vmax.out(), moving: r.moving.out(), ymax: r.ymax.out() };
+      const f = r.film;
+      if (f) out.regions[k].film = { rect: f.rect, first: f.first, count: f.count.out(), idx: f.idx.out(), val: f.val.out() };
+    }
     return out;
   }
 
-  return { start, stop, region, frame, shot, strike, blast, mark, snap, dump, get on() { return on; } };
+  return { start, stop, region, frame, shot, strike, end, blast, mark, snap, dump, get on() { return on; } };
 }

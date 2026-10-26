@@ -85,19 +85,23 @@ export function crater(d, before, after, [x0, y0, x1, y1]) {
   // Connected pieces, 8-connected.
   const seen = new Uint8Array(W * H);
   const sizes = [];
+  let big = null;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const s0 = y * W + x;
     if (!gone[s0] || seen[s0]) continue;
     let n = 0; const stack = [s0]; seen[s0] = 1;
+    const bb = [x, y, x, y];
     while (stack.length) {
       const k = stack.pop(); n++;
       const kx = k % W, ky = (k - kx) / W;
+      bb[0] = Math.min(bb[0], kx); bb[1] = Math.min(bb[1], ky); bb[2] = Math.max(bb[2], kx); bb[3] = Math.max(bb[3], ky);
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
         const u = kx + i, v = ky + j, q = v * W + u;
         if (u >= 0 && v >= 0 && u < W && v < H && gone[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
       }
     }
     sizes.push(n);
+    if (!big || n > big.n) big = { n, bb };
   }
   const mid = Math.round((cx0 + cx1) / 2);
   let top = cy1;
@@ -109,8 +113,19 @@ export function crater(d, before, after, [x0, y0, x1, y1]) {
   return {
     area_px: area, area_m2: area * px2, perimeter_px: per, circularity: (4 * Math.PI * area) / (per * per),
     width_px: width, depth_px: depth, depth_width: depth / width, pieces: sizes.length, largest: max(sizes) / area,
+    bowl: bowl(a, W, big),
     mask: { x0: cx0, y0: lo, w: width, h: cy1 - lo + 1, bits: mask },
   };
+}
+
+// The biggest connected piece of a crater, as a player reads the hole: its width, and its depth from the old surface
+// over its middle down to its lowest pixel.
+function bowl(a, W, big) {
+  const [x0, y0, x1, y1] = big.bb, mid = Math.round((x0 + x1) / 2);
+  let top = y1;
+  for (let y = y1 + 64; y >= y0; y--) if (a[y * W + mid] === 1) { top = y; break; }
+  const width = x1 - x0 + 1, depth = Math.max(0, top - y0 + 1);
+  return { width_px: width, depth_px: depth, depth_width: depth / width, area_px: big.n };
 }
 
 // The first tick from which the region stays still to the end: top speed under `vmax` and fewer than `moving`
@@ -128,11 +143,17 @@ export function settle(d, region, from, vmax, moving) {
   return quiet === null ? null : (quiet - from) * d.meta.tick_s;
 }
 
-// The run's guard numbers: peak solver speed and substeps over the samples. The speed judged is the particle copy's
-// (taken every tick under ?fixed, so it repeats run to run); the engine's own vmax comes from an asynchronous
-// reduction that lands a tick early or late, and is shown beside it.
+// The run's guard: what could take the machine down, kept apart from the quality bands (docs/learnings/gpu-hangs.md).
+// The engine's own top speed (an asynchronous reduction, a tick early or late) at its peak, the longest run of ticks
+// over the viewer's 30 m/s pause speed, and substeps. The copy's top speed is beside it for reference.
 export function guard(d) {
-  return { vmax_peak: max(ch(d, 'copy_vmax')), vmax_live_peak: max(ch(d, 'vmax')), substeps_peak: max(ch(d, 'substeps')), ms_tick_p90: quantile(ch(d, 'ms'), 0.9) };
+  const v = ch(d, 'vmax');
+  let run = 0, longest = 0;
+  for (const s of v) { run = s > 30 ? run + 1 : 0; longest = Math.max(longest, run); }
+  return {
+    speed_peak_m_s: max(v), fast_s: longest * d.meta.tick_s, substeps_peak: max(ch(d, 'substeps')),
+    copy_vmax_peak: max(ch(d, 'copy_vmax')), ms_tick_p90: quantile(ch(d, 'ms'), 0.9),
+  };
 }
 
 // Mass accounted between two snapshots: ground pixels lost against particles gained, each broken pixel being one
@@ -163,22 +184,23 @@ export function landedWithin(d, before, after, [x, y], r, fromTick) {
   return born > 0 ? (near(grains(after)) - near(grains(before))) / born : null;
 }
 
-// The region's top solver speed from `after` to `upto` ticks past the first sample from play tick t0 on where it
-// passes `launch` m/s: what the debris really does after the copy first shows it, against what it was launched with.
-export function flight(d, k, t0, { launch = 1, after = 2, upto = 10 } = {}) {
-  const r = d.regions[k];
-  if (!r) return null;
-  const ts = r.vmax.map((_, j) => d.channels.tick[r.from + j] - d.meta.from);
-  const j0 = ts.findIndex((t, j) => t >= t0 && r.vmax[j] > launch);
-  if (j0 < 0) return null;
-  let v = 0;
-  r.vmax.forEach((s, j) => { const dt = ts[j] - ts[j0]; if (dt >= after && dt < upto && s > v) v = s; });
-  return v;
-}
-
 // A series cut to at most n points by taking every k-th, for the page's plots.
 export function thin(a, n = 300) {
   if (!a || a.length <= n) return a;
   const k = Math.ceil(a.length / n);
   return a.filter((_, i) => i % k === 0);
 }
+
+// Plot helpers for the page: seconds of play on x.
+export const sec = (d, ticks) => ticks * d.meta.tick_s;
+export const tplay = (d) => d.channels.tick.map((t) => sec(d, t - d.meta.from));
+export const plot = (d, label, unit, y, x = tplay(d)) => ({ label, unit, x: thin(x), y: thin(y) });
+export const regionPlot = (d, k, f) => {
+  const r = d.regions[k];
+  return r ? plot(d, `${k} ${f}`, f === 'vmax' ? 'm/s' : '', r[f], tplay(d).slice(r.from)) : null;
+};
+// The film's changed pixels a frame: what visibly moves in the region.
+export const filmPlot = (d, k) => {
+  const r = d.regions[k];
+  return r?.film ? plot(d, `${k} pixels changed`, '/frame', r.film.count, tplay(d).slice(r.from)) : null;
+};

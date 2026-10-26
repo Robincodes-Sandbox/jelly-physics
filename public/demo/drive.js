@@ -5,17 +5,17 @@
 //   ['place', target, ...arg]  the figure stood on a target, at rest
 //   ['nade', target, fuse_s]   a grenade set at rest on a target with its fuse
 //   ['block', material, dx0, dx1, h]  a solid from the ground up to h px over the figure's feet, dx0 to dx1 from it
-//   ['region', name, target, r]  a recorder region r px around a target; ['mark', label]; ['snap', label]
+//   ['region', name, target, r, film]  a recorder region r px around a target, its picture kept when `film`; ['mark', label]; ['snap', label]
 //   ['shot', label]            pauses for the harness to take a picture; ['end']
 // Targets: ['xy', x, y]; ['ground', dx] (the surface dx px from the figure, under its head); ['groundAt', x, below]; 'bunker' (its right
-// face); 'pool' (just under the water's surface); 'wall' (the brick wall's left face); 'fig'.
+// face); 'pool' (just under the water's surface); 'wall' (the brick wall's left face); ['fig', dx, dy] (from its feet).
 // The guard: a tick with vmax over `VMAX_STOP` or substeps at the cap ends the play as aborted, with the reason.
 
 const VMAX_STOP = 50;
 const HEAD = 26; // px over the figure's feet a 'ground' target looks down from: the figure is 22 tall
 
 export function driver(api) {
-  let plan = [], at = 0, from = 0, state = 'idle', why = '', done = null, pauseLabel = '';
+  let plan = [], at = 0, from = 0, state = 'idle', why = '', done = null, pauseLabel = '', shotTick = 0;
 
   function target(t, ...arg) {
     const { level, fig } = api;
@@ -24,7 +24,7 @@ export function driver(api) {
     if (Array.isArray(t)) [t, ...arg] = t;
     switch (t) {
       case 'xy': return [arg[0], arg[1]];
-      case 'fig': return [fig.x, fig.y];
+      case 'fig': return [fig.x + (arg[0] ?? 0), fig.y + (arg[1] ?? 0)];
       case 'ground': return [fig.x + arg[0], surface(fig.x + arg[0], fig.y + HEAD)];
       case 'groundAt': return [arg[0], surface(arg[0], arg[1])];
       case 'bunker': { const [bx, by, bw, bh] = level.bunker; return [bx + bw + (arg[0] ?? 0), by + bh / 2]; }
@@ -52,10 +52,10 @@ export function driver(api) {
         api.paint(m, x0, low - 4, x1, feet + h);
         break;
       }
-      case 'region': { const [name, t, r] = a, [x, y] = target(...[t].flat()); rec.region(name, [x - r, y - r, x + r, y + r]); break; }
+      case 'region': { const [name, t, r, film] = a, [x, y] = target(...[t].flat()); rec.region(name, [x - r, y - r, x + r, y + r], film); break; }
       case 'mark': rec.mark(a[0]); break;
       case 'snap': rec.snap(a[0]); break;
-      case 'shot': state = 'shot'; pauseLabel = a[0]; break;
+      case 'shot': state = 'shot'; pauseLabel = a[0]; shotTick = api.tick() - from; break;
       case 'end': finish('done'); break;
       default: throw new Error(`no op ${op}`);
     }
@@ -92,7 +92,7 @@ export function driver(api) {
   return {
     play, tick, guard, target,
     resume() { if (state === 'shot') state = 'run'; },
-    get state() { return state; }, get why() { return why; }, get label() { return pauseLabel; },
+    get state() { return state; }, get shotTick() { return shotTick; }, get why() { return why; }, get label() { return pauseLabel; },
     get paused() { return state !== 'run'; },
   };
 }
