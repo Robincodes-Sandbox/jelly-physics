@@ -15,7 +15,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // pixel; cohesion at CFX.
 @group(0) @binding(8) var<storage, read_write> gsum: array<atomic<i32>>;
 // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
-// per face 1 / density where the stress may move it, else 0].
+// per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
+// projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
@@ -23,8 +24,21 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
 
 const CFX: f32 = 256.0;
+// A corner whose wall share is this has no wall: its bound is the material's yield, not a contact.
+const NO_WALL: f32 = -1.0;
 
 fn nn() -> u32 { return (P.nx + 1u) * (P.ny + 1u); }
+fn law_at() -> u32 { return 3u * P.ncell + nn() + nu() + nv(); }
+fn cell_law(c: u32) -> vec4<f32> { let o = law_at() + 4u * c; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
+fn corner_law(k: u32) -> vec4<f32> { let o = law_at() + 4u * P.ncell + 5u * k; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
+fn corner_wall(k: u32) -> f32 { return fr[law_at() + 4u * P.ncell + 5u * k + 4u]; }
+fn put_law(o: u32, l: vec4<f32>) { fr[o] = l.x; fr[o + 1u] = l.y; fr[o + 2u] = l.z; fr[o + 3u] = l.w; }
+// The mean effective stress the law allows at a point whose normal deviator is s (Pa, + compressing across and
+// stretching along the vertical): the projection's pressure, or what the weight above makes of it, sigma_yy = W so
+// sigma_m = W - s, whichever is larger (ADR 0070).
+fn mean_stress(l: vec4<f32>, s: f32) -> f32 { return max(l.z, l.w - s); }
+// The most the cell row may carry, any s: the passive side, s = -sin(phi) (W + |s|) solved for |s|. Clamps the warm start.
+fn law_cap(l: vec4<f32>) -> f32 { return max(l.x * l.z, l.x * l.w / max(1.0 - l.x, 0.05)) + l.y; }
 fn rho_ref() -> f32 { return mats[0].w; }
 fn in_grid(i: i32, j: i32) -> bool { return i >= 0 && j >= 0 && i < i32(P.nx) && j < i32(P.ny); }
 fn kind_at(i: i32, j: i32) -> u32 {
@@ -90,7 +104,9 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             if (wet) { u += rl * gh; }
             if (g) {
                 let sp = grain_sin(c);
-                bound = sp * max(pressure(c) - uc, wc) + grain_coh(c) * sqrt(max(1.0 - sp * sp, 0.0));
+                let l = vec4<f32>(sp, grain_coh(c) * sqrt(max(1.0 - sp * sp, 0.0)), pressure(c) - uc, wc);
+                put_law(law_at() + 4u * c, l);
+                bound = law_cap(l);
             }
         }
         fr[c] = w;
@@ -109,13 +125,15 @@ fn corners(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= nn()) { return; }
     let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
-    var p = 0.0; var sp = 0.0; var co = 0.0; var nm = 0.0; var ng = 0.0; var wall = false;
+    var p = 0.0; var sp = 0.0; var co = 0.0; var nm = 0.0; var ng = 0.0; var wall = false; var wn = vec2<f32>(0.0);
     let bl = kind_at(i - 1, j - 1) == AIR; let br = kind_at(i, j - 1) == AIR;
     let tl = kind_at(i - 1, j) == AIR; let tr = kind_at(i, j) == AIR;
-    let surface = tl || tr || bl || br;
+    // On the free surface where a face of the corner has air on both sides (ADR 0070): a concave step, one air cell,
+    // reads only faces the projection holds and lies under the surface, not on it.
+    let surface = (tl && tr) || (bl && br) || (tl && bl) || (tr && br);
     for (var n = 0; n < 4; n++) {
         let a = i - 1 + n % 2; let b = j - 1 + n / 2;
-        if (kind_at(a, b) == SOLID) { wall = true; }
+        if (kind_at(a, b) == SOLID) { wall = true; wn += vec2<f32>(f32(2 * (n % 2) - 1), f32(2 * (n / 2) - 1)); }
         if (kind_at(a, b) != MATTER) { continue; }
         let c = u32(b) * P.nx + u32(a);
         p += max(pressure(c), 0.0);
@@ -139,7 +157,13 @@ fn corners(@builtin(global_invocation_id) id: vec3<u32>) {
         w = select(0.0, w / nc, nc > 0.0);
         u = select(0.0, u / nu_, nu_ > 0.0);
         sp /= ng; co /= ng;
-        bound = sp * max(p / nm - u, w) + co * sqrt(max(1.0 - sp * sp, 0.0));
+        let l = vec4<f32>(sp, co * sqrt(max(1.0 - sp * sp, 0.0)), p / nm - u, w);
+        let n2 = wn * wn;
+        var share = NO_WALL;
+        if (wall) { share = select(1.0, n2.y / (n2.x + n2.y), n2.x + n2.y > 0.0); }
+        put_law(law_at() + 4u * P.ncell + 5u * k, l);
+        fr[law_at() + 4u * P.ncell + 5u * k + 4u] = share;
+        bound = law_cap(l);
     }
     fr[3u * P.ncell + k] = bound;
 }
@@ -273,6 +297,29 @@ fn other(r: u32) -> f32 {
     return 0.25 * t;
 }
 
+// Row r's bound now, as impulse, from its law and the normal deviator at its point as the rows hold it (ADR 0070): a
+// cell row's own, a corner's the mean of its cells' (`ot`). Within the grains, the Mohr-Coulomb radius
+// sin(phi) sigma_m + c cos(phi). On a wall, Coulomb on the wall's own plane, tan(phi) sigma_n + c, a clamp on tau
+// alone, with the wall's normal stress: sigma_yy = sigma_m + s on a floor, sigma_xx = sigma_m - s on a side, which is
+// the active earth pressure when the grains are at yield and nothing when they stand free beside it; a corner wall
+// takes the two by its share of each.
+fn law(r: u32, ot: f32) -> f32 {
+    let q = P.dt / P.h;
+    if (r < P.ncell) {
+        let l = cell_law(r);
+        return max(l.x * mean_stress(l, acc[r] / q) + l.y, 0.0) * q;
+    }
+    let k = r - P.ncell;
+    let l = corner_law(k);
+    let s = ot / q;
+    let sm = mean_stress(l, s);
+    let share = corner_wall(k);
+    if (share == NO_WALL) { return max(l.x * sm + l.y, 0.0) * q; }
+    let sn = share * (sm + s) + (1.0 - share) * max(sm - s, 0.0);
+    let cs = sqrt(max(1.0 - l.x * l.x, 0.01));
+    return max((l.x * sn + l.y) / cs, 0.0) * q;
+}
+
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
 // takes the impulse that would stop its shear, returned radially so that with the other component at its point the
 // total stays within the Mohr-Coulomb disc, sqrt(s^2 + tau^2) <= bound (ADR 0044).
@@ -295,8 +342,11 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var n = 0u; n < 4u; n++) { rate += o.c[n] * velf(o.f[n]); }
     let tw = acc[r] + rate / st;
     let ot = other(r);
-    let mag = sqrt(tw * tw + ot * ot);
-    let want = select(tw, tw * o.bound / mag, mag > o.bound);
+    let contact = r >= P.ncell && corner_wall(r - P.ncell) != NO_WALL;
+    let oc = select(ot, 0.0, contact);
+    let mag = sqrt(tw * tw + oc * oc);
+    let bound = law(r, ot);
+    let want = select(tw, tw * bound / mag, mag > bound);
     let dp = want - acc[r];
     acc[r] = want;
     if (dp == 0.0) { return; }

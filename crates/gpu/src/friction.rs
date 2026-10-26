@@ -29,6 +29,16 @@ fn mats(table: &Table, rho_ref: f32) -> Vec<[f32; 4]> {
     out
 }
 
+/// The rows' buffers kept for `probe`: grain sums, bounds and face weights, impulses, the face velocities, and the
+/// position correction's face velocities once the substep sets it.
+pub(crate) struct Kept {
+    pub gsum: wgpu::Buffer,
+    pub fr: wgpu::Buffer,
+    pub acc: wgpu::Buffer,
+    pub vel: wgpu::Buffer,
+    pub corr: Option<wgpu::Buffer>,
+}
+
 /// The friction's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// sweeps of the four colours. `zero` clears a buffer of n words.
 pub(crate) fn ops(
@@ -39,12 +49,12 @@ pub(crate) fn ops(
     (table, rho_ref): (&Table, f32),
     (capacity, sweeps): (u32, u32),
     zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
-) -> Vec<Op> {
+) -> (Vec<Op>, Kept) {
     let (nx, ny) = (cfg.nx, cfg.ny);
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
     let gsum = gpu.storage("grain sums", w4(3 * nc));
-    let fr = gpu.storage("friction rows", w4(3 * nc + nn + nf));
+    let fr = gpu.storage("friction rows", w4(7 * nc + 6 * nn + nf));
     let acc = gpu.storage("friction impulses", w4(nc + nn + 1));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref)));
     let m = gpu.module("friction", include_str!("shaders/friction.wgsl"), 10);
@@ -62,5 +72,5 @@ pub(crate) fn ops(
         ops.extend_from_slice(&colours);
     }
     ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: Dispatch::Direct([1, 1]) });
-    ops
+    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None })
 }

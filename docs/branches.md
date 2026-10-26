@@ -156,6 +156,28 @@ f6909e2, not merged.
   Judge the tone: is it Limbo enough, too dark or too busy, and are the monoliths the right size against the figure?
 - The sandbox at /b/backdrop/ should look exactly as master's.
 
+## settle-creep
+
+Blast debris that kept creeping at the bunker's foot after the last grenade (#10). Master plus a change to the
+grains' friction (ADR 0070).
+
+### State
+- Grains bounded their friction against a wall by the weight above them, as if the wall were a floor, so a thin
+  column beside a terrain face held and slipped by turns. Each friction row now takes its limit from the stress at its
+  own point, and against a wall from the push on the wall itself.
+- Debris sweep (twelve bunker offsets, debris asleep 3 s after the last break): 10 of 12, master 8 of 12. Game
+  harness `settle`: settle_s median 3.70 s (master 6.58), still WRONG on one seed. `blast-wall` and `blast-ground` still
+  in 0.7 s (master 1.4 to 1.6).
+- Still wrong: on a few small heaps a grain at a cell's edge drops a substep and is pushed back, forever. It barely
+  moves but reads as moving, so its region stays awake. That is the sleep's test, not friction; ticketed.
+- `flats/lava-stream-look` (a parked 3-flat case) reads WRONG here: lava digs a deeper crater in the island's grains.
+
+### Try
+- Pour sand and gravel on the floor for a few seconds. Expect a cone at about 32 degrees for sand, 37 for gravel,
+  as before.
+- Grenade the bunker two or three times, then watch its foot. Loose grains should fly, land and stop within about
+  3 s. A grain that keeps jiggling in place is the open sleep case; one that slides is a regression, tell me.
+
 ## settle-debris
 
 Blast debris that blew up instead of settling (#10), plus #31 and #39. Master plus one change to the pressure solve.
