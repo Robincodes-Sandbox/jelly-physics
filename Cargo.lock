@@ -764,6 +764,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jp-character"
+version = "0.1.0"
+dependencies = [
+ "jp-base",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "jp-gpu"
 version = "0.1.0"
 dependencies = [

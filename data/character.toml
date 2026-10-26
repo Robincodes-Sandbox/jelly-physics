@@ -1,0 +1,502 @@
+# The character (ADR 0065, ADR 0069, pixel-game-4#11), read by jp-character. SI throughout; every key carries its unit.
+#
+# Skeleton: a 1.75 m, 75 kg adult. Masses are Winter's fractions of body mass, lengths his fractions of height, COM
+# his fractions along the segment (Winter, Biomechanics and Motor Control of Human Movement, 4th ed. 2009, table 4.1;
+# the Dempster-via-Winter table as transcribed in BMClab, https://github.com/demotu/BMC data/BSP_DempsterWinter.txt).
+# Radii are the side-view half-thickness at the proximal and distal ends, starting values to be refitted from the 3D
+# model (ADR 0065, the silhouette).
+#
+#   parent     the segment this one hangs from; "" for the root (the pelvis, whose proximal end is the hip joint)
+#   attach     where on the parent the proximal end sits: 0 the parent's proximal end, 1 its distal end
+#   rest_deg   the zero pose: the angle from the parent's direction, counter-clockwise, facing +x (standing upright)
+#   com        the centre of mass as a fraction of the length from this segment's proximal end
+#   side       centre, near (towards the camera) or far, at the default facing +x; far limbs draw a step lighter
+#
+# The trunk runs up from the hip, so its COM fractions are Winter's measured from the other end: pelvis 0.105 from
+# L4L5, abdomen 0.44 from T12L1, thorax 0.82 from C7T1 (ADR 0065's table had 0.5; with Winter's the standing COM is
+# 0.998 m, with 0.5 it is 1.006 m, over the 0.97 to 1.00 band). Head and neck: Winter's COM is at the ear canal; 0.6
+# of the C7T1-to-crown length puts it there. 16 segments (ADR 0065 says 15; the table has 16 rows), 75.02 kg.
+height_m = 1.75
+mass_kg = 75.0
+source = "Winter 2009 table 4.1 segment masses, lengths and COM; hip height 0.530 H, shoulder 0.818 H, ankle 0.039 H"
+
+[[segment]]
+name = "pelvis"
+parent = ""
+attach = 0.0
+rest_deg = 90.0
+length_m = 0.12
+mass_kg = 10.65
+com = 0.895
+radius_m = [0.12, 0.12]
+side = "centre"
+
+[[segment]]
+name = "abdomen"
+parent = "pelvis"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.16
+mass_kg = 10.43
+com = 0.56
+radius_m = [0.11, 0.11]
+side = "centre"
+
+[[segment]]
+name = "thorax"
+parent = "abdomen"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.224
+mass_kg = 16.20
+com = 0.18
+radius_m = [0.12, 0.13]
+side = "centre"
+
+[[segment]]
+name = "head"
+parent = "thorax"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.318
+mass_kg = 6.08
+com = 0.6
+radius_m = [0.06, 0.10]
+side = "centre"
+
+[[segment]]
+name = "upper_arm_l"
+parent = "thorax"
+attach = 1.0
+rest_deg = 180.0
+length_m = 0.326
+mass_kg = 2.10
+com = 0.436
+radius_m = [0.05, 0.04]
+side = "near"
+
+[[segment]]
+name = "forearm_l"
+parent = "upper_arm_l"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.256
+mass_kg = 1.20
+com = 0.430
+radius_m = [0.04, 0.03]
+side = "near"
+
+[[segment]]
+name = "hand_l"
+parent = "forearm_l"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.189
+mass_kg = 0.45
+com = 0.506
+radius_m = [0.03, 0.025]
+side = "near"
+
+[[segment]]
+name = "upper_arm_r"
+parent = "thorax"
+attach = 1.0
+rest_deg = 180.0
+length_m = 0.326
+mass_kg = 2.10
+com = 0.436
+radius_m = [0.05, 0.04]
+side = "far"
+
+[[segment]]
+name = "forearm_r"
+parent = "upper_arm_r"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.256
+mass_kg = 1.20
+com = 0.430
+radius_m = [0.04, 0.03]
+side = "far"
+
+[[segment]]
+name = "hand_r"
+parent = "forearm_r"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.189
+mass_kg = 0.45
+com = 0.506
+radius_m = [0.03, 0.025]
+side = "far"
+
+# The thigh hangs from the pelvis's proximal end, the hip joint.
+[[segment]]
+name = "thigh_l"
+parent = "pelvis"
+attach = 0.0
+rest_deg = 180.0
+length_m = 0.429
+mass_kg = 7.50
+com = 0.433
+radius_m = [0.08, 0.055]
+side = "near"
+
+[[segment]]
+name = "shank_l"
+parent = "thigh_l"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.431
+mass_kg = 3.49
+com = 0.433
+radius_m = [0.055, 0.035]
+side = "near"
+
+# Ankle to the head of the second metatarsal. The ankle is 0.068 m (0.039 H) over the sole; rest_deg tips the foot
+# 9.27 degrees below horizontal so its distal circle (radius 0.03, inset 0.03 from the tip) touches the sole:
+# asin((0.068 - 0.03) / (0.266 - 0.03)) = 9.27, and 90 - 9.27 = 80.73 from the shank's direction.
+[[segment]]
+name = "foot_l"
+parent = "shank_l"
+attach = 1.0
+rest_deg = 80.73
+length_m = 0.266
+mass_kg = 1.09
+com = 0.50
+radius_m = [0.04, 0.03]
+side = "near"
+
+[[segment]]
+name = "thigh_r"
+parent = "pelvis"
+attach = 0.0
+rest_deg = 180.0
+length_m = 0.429
+mass_kg = 7.50
+com = 0.433
+radius_m = [0.08, 0.055]
+side = "far"
+
+[[segment]]
+name = "shank_r"
+parent = "thigh_r"
+attach = 1.0
+rest_deg = 0.0
+length_m = 0.431
+mass_kg = 3.49
+com = 0.433
+radius_m = [0.055, 0.035]
+side = "far"
+
+[[segment]]
+name = "foot_r"
+parent = "shank_r"
+attach = 1.0
+rest_deg = 80.73
+length_m = 0.266
+mass_kg = 1.09
+com = 0.50
+radius_m = [0.04, 0.03]
+side = "far"
+
+# Joint limits (ADR 0065), degrees from the zero pose; positive is flexion. `flex` says which way flexion turns the
+# child facing +x: +1 counter-clockwise (hip, shoulder, elbow, wrist forward; ankle dorsiflexion, toes up), -1
+# clockwise (knee back; trunk and neck bending forward). Torques are order-of-magnitude adult peaks, to be checked
+# against a strength source before ADR 0065 is accepted.
+[[joint]]
+child = "abdomen"
+name = "lumbosacral"
+min_deg = -15.0
+max_deg = 40.0
+flex = -1.0
+torque_n_m = 200.0
+
+[[joint]]
+child = "thorax"
+name = "thoracolumbar"
+min_deg = -10.0
+max_deg = 30.0
+flex = -1.0
+torque_n_m = 150.0
+
+[[joint]]
+child = "head"
+name = "neck"
+min_deg = -45.0
+max_deg = 45.0
+flex = -1.0
+torque_n_m = 40.0
+
+[[joint]]
+child = "upper_arm_l"
+name = "shoulder"
+min_deg = -60.0
+max_deg = 180.0
+flex = 1.0
+torque_n_m = 80.0
+
+[[joint]]
+child = "forearm_l"
+name = "elbow"
+min_deg = 0.0
+max_deg = 150.0
+flex = 1.0
+torque_n_m = 70.0
+
+[[joint]]
+child = "hand_l"
+name = "wrist"
+min_deg = -70.0
+max_deg = 80.0
+flex = 1.0
+torque_n_m = 20.0
+
+[[joint]]
+child = "upper_arm_r"
+name = "shoulder"
+min_deg = -60.0
+max_deg = 180.0
+flex = 1.0
+torque_n_m = 80.0
+
+[[joint]]
+child = "forearm_r"
+name = "elbow"
+min_deg = 0.0
+max_deg = 150.0
+flex = 1.0
+torque_n_m = 70.0
+
+[[joint]]
+child = "hand_r"
+name = "wrist"
+min_deg = -70.0
+max_deg = 80.0
+flex = 1.0
+torque_n_m = 20.0
+
+[[joint]]
+child = "thigh_l"
+name = "hip"
+min_deg = -30.0
+max_deg = 120.0
+flex = 1.0
+torque_n_m = 250.0
+
+[[joint]]
+child = "shank_l"
+name = "knee"
+min_deg = 0.0
+max_deg = 135.0
+flex = -1.0
+torque_n_m = 250.0
+
+[[joint]]
+child = "foot_l"
+name = "ankle"
+min_deg = -50.0
+max_deg = 20.0
+flex = 1.0
+torque_n_m = 180.0
+
+[[joint]]
+child = "thigh_r"
+name = "hip"
+min_deg = -30.0
+max_deg = 120.0
+flex = 1.0
+torque_n_m = 250.0
+
+[[joint]]
+child = "shank_r"
+name = "knee"
+min_deg = 0.0
+max_deg = 135.0
+flex = -1.0
+torque_n_m = 250.0
+
+[[joint]]
+child = "foot_r"
+name = "ankle"
+min_deg = -50.0
+max_deg = 20.0
+flex = 1.0
+torque_n_m = 180.0
+
+# The eye: one pixel of the mask, in the head segment's frame: along it from the neck, and forward of it.
+# Eye height 0.936 H = 1.638 m is 0.206 m above the shoulder (Winter 2009, figure 4.1).
+[eye]
+segment = "head"
+along_m = 0.206
+forward_m = 0.07
+
+# The silhouette (ADR 0065): the segments' round cones joined by a smooth minimum over `blend_m`.
+[silhouette]
+blend_m = 0.02 # ADR 0065: k of the polynomial smooth min, a look constant; enough to round the joints, not to web the limbs
+light = [-1, 1] # the pixel step towards the light, facing +x: a body pixel whose neighbour that way is empty is rim
+
+# Muscle tone (ADR 0065), starting values to tune in the harness. w is the joint motors' natural frequency, zeta their
+# damping ratio; root_n the root spring's caps (x, y), [0, 0] when it is off; assist_n_m the upright torque's cap.
+# `w_from_rad_s` and `ramp_s`: the frequency ramps from that value over that time on entering the state.
+[tone.stand]
+w_rad_s = 25.0
+zeta = 1.0
+root_n = [250.0, 220.0]
+assist_n_m = 60.0
+
+[tone.aim]
+w_rad_s = 35.0
+zeta = 1.0
+root_n = [250.0, 220.0]
+assist_n_m = 60.0
+
+[tone.stumble]
+w_rad_s = 15.0
+zeta = 0.8
+root_n = [100.0, 100.0]
+assist_n_m = 20.0
+
+[tone.fall]
+w_rad_s = 6.0
+zeta = 0.6
+root_n = [0.0, 0.0]
+assist_n_m = 0.0
+
+[tone.down]
+w_rad_s = 4.0
+zeta = 0.5
+root_n = [0.0, 0.0]
+assist_n_m = 0.0
+
+[tone.getup]
+w_rad_s = 25.0
+w_from_rad_s = 6.0
+ramp_s = 0.2
+zeta = 1.0
+root_n = [0.0, 0.0] # off until both feet bear 60 % of the weight (ADR 0065)
+assist_n_m = 60.0
+
+[tone.dead]
+w_rad_s = 2.0 # ADR 0065: 0 to 2; the upper end
+zeta = 0.3
+root_n = [0.0, 0.0]
+assist_n_m = 0.0
+
+# The controller (ADR 0065 layer 1, plan step 3): a box on the pixel grid moved by the forces on it.
+[controller]
+width_m = 0.45
+height_m = 1.70
+crouch_height_m = 0.95
+step_m = 0.09        # the highest step walked up without a jump: 3 px at 3 cm (ADR 0065); stairs are 0.15 to 0.20
+walk_m_s = 1.4       # preferred walking speed 1.3 to 1.4 m/s (gait literature, ADR 0065's measures)
+run_m_s = 3.5        # an easy run, 3 to 4 m/s (ADR 0065)
+crouch_m_s = 0.8     # a crouched walk, about 0.6 of the walk (estimate)
+# The legs' horizontal force: a speed servo, F = m (v_target - v) / drive_tau_s, capped at drive_n and at mu N.
+# 900 N is ADR 0065's 12 m/s^2 at 75 kg, the plan's 3.5 m/s in 0.3 s. It is above a sprinter's: Morin and
+# Samozino's sprint profiles put the horizontal force's intercept F0 at 7 to 10 N/kg, 525 to 750 N here, which
+# reaches 3.5 m/s in about 0.4 s. A feel choice made through a physical quantity; Robin to choose (ADR 0069).
+drive_n = 900.0
+drive_tau_s = 0.02   # how fast the legs close a speed error; order of the 10 to 50 ms electromechanical delay (Cavanagh and Komi 1979), tuned for feel
+# The jump: the legs' net push over body weight held for push_s, applied as one impulse J = leg_n push_s = 223.5 N s.
+# A countermovement jump pushes for 0.25 to 0.30 s at a mean net force near body weight (Linthorne 2001, "Analysis
+# of standing vertical jumps using a force platform"); J / m = 2.98 m/s, an apex of v^2 / 2 g = 0.452 m.
+leg_n = 745.0
+push_s = 0.30
+coyote_s = 0.10      # a jump still allowed this long after the feet leave the ground (ADR 0065), rounded to whole ticks
+buffer_s = 0.12      # a jump pressed this long before landing fires on landing (ADR 0065), rounded to whole ticks
+slope_window_m = 0.27  # the ground's slope is fitted over a foot's length of columns either side of the support (Winter: foot 0.152 H)
+
+# Traction: the friction coefficient between a lugged rubber boot sole and each material the figure stands on. Not in
+# materials.toml (its friction_angle_deg is grain on grain); these move there when the contact model does. Loose
+# grains shear under the sole, so their rows are tan(friction_angle_deg), the bed's own Coulomb coefficient.
+# A standing material with no row falls back to tan(friction_angle_deg) and is listed by `Traction::defaulted`.
+[[sole]]
+material = "rock"
+mu = 1.1
+source = "rubber on dry rough granite, 1.0 to 1.2 (friction slabs near 45 degrees are walkable in good shoes); estimate. Puts the 45 degree ramp walkable and 50 not: tan 45 = 1.0 < 1.1 < tan 50 = 1.19"
+
+[[sole]]
+material = "wood"
+mu = 0.6
+source = "rubber on dry wood 0.5 to 0.7; typical, from memory"
+
+[[sole]]
+material = "brick"
+mu = 0.8
+source = "rubber on dry brick 0.7 to 0.9; typical, from memory"
+
+[[sole]]
+material = "plaster"
+mu = 0.7
+source = "rubber on dry plaster; estimate"
+
+[[sole]]
+material = "concrete"
+mu = 0.85
+source = "rubber on dry concrete 0.6 to 0.85 (handbook range); the upper end for a lugged sole"
+
+[[sole]]
+material = "steel"
+mu = 0.5
+source = "rubber on dry steel plate 0.5 to 0.8; the lower end for a hard lugged sole; typical"
+
+[[sole]]
+material = "ice"
+mu = 0.1
+source = "rubber on ice near 0 C, 0.05 to 0.2; typical"
+
+[[sole]]
+material = "snow"
+mu = 0.3
+source = "boot on packed snow 0.2 to 0.4; typical"
+
+[[sole]]
+material = "turf"
+mu = 1.3
+source = "lugged boot on natural grass: studded boots' translational traction on natural turf is 1.2 and over (Loud et al. 2024, PMC11311168); a combat boot near the low end. Lets the 900 N drive reach 3.5 m/s in 0.3 s"
+
+[[sole]]
+material = "sod"
+mu = 1.3
+source = "as turf: sod is turf at rest as ground"
+
+[[sole]]
+material = "sand"
+mu = 0.65
+source = "the bed shears: tan 33 deg (materials.toml friction_angle_deg)"
+
+[[sole]]
+material = "gravel"
+mu = 0.84
+source = "the bed shears: tan 40 deg (materials.toml)"
+
+[[sole]]
+material = "soil"
+mu = 0.58
+source = "the bed shears: tan 30 deg (materials.toml)"
+
+[[sole]]
+material = "salt"
+mu = 0.62
+source = "the bed shears: tan 32 deg (materials.toml)"
+
+[[sole]]
+material = "loose soil"
+mu = 0.62
+source = "the bed shears: tan 32 deg (materials.toml)"
+
+[[sole]]
+material = "packed sand"
+mu = 0.65
+source = "compacted sand shears like the bed: tan 33 deg (materials.toml)"
+
+[[sole]]
+material = "packed soil"
+mu = 0.65
+source = "compacted soil: tan 33 deg (materials.toml)"
+
+[[sole]]
+material = "packed gravel"
+mu = 0.65
+source = "compacted gravel: tan 33 deg (materials.toml)"
