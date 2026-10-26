@@ -81,6 +81,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `docs/backport.md` | the GPU-to-CPU backport ledger: what each path has, what a port would take |
 | `docs/learnings/` | searched by topic when something odd happens |
 | `docs/research/` | literature surveys with links, dated: what the field offers and what it buys here |
+| `.claude/skills/engine-design/SKILL.md` | the numbered design rules (engine, shells, game layer) and the review checklist; before designing or reviewing a pass, an export or game code |
 | `ROBIN-TODO.md` | what waits on Robin |
 | `scratchpad.md` | working notes |
 
