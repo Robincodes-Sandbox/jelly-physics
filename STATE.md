@@ -1,5 +1,26 @@
 # State
 
+## Paused (2026-10-26, evening): three branches parked mid-work, master e9737bf
+
+- Robin paused everything here. Master e9737bf carries: foundation (gate, jp-play, lockstep clock), backdrop,
+  settle-debris and settle-creep (ADR 0070), character steps 1-3 (ADR 0069, crates/character, not in the demo).
+- Harness on master: ok jump, slope-step, blast-wall, mass; WRONG walk (#11), fire-recoil (#12), cover (#36),
+  blast-ground (#32, #35), pool (#36, #40), settle (#43). Guard ok everywhere.
+- Parked, unmerged, each with a resume list in its `docs/branches.md` section:
+  - `impacts-force` 387e2f8 (#36, ADR 0066 I1-I4 built, GPU impulse adds momentum): blast-wall and mass go ok;
+    cover still WRONG because each round leaves a 3 cm tunnel the next one uses (#44); settle regressed to 4.5 s (#45).
+    Then game-bands rewrite, drop `impact_pa` with debris.rs, remove the eprintln, `--audit`, merge.
+  - `sleep-displacement` 4555178 (#43): cause found, `mix.wgsl` `mixed` let grain-only cells slip (also bug 1 in
+    grains.md). Slip fix alone gives 12/12; drift sleep is optional (16 B/particle). Before merge: split the
+    gravel-on-0/-1 repose drop, re-band gravel-on-sleeping-island to about 52 ± 5, REHIT checks, gate, build-web,
+    checks, ADR, CPU backport row (`crates/matter/src/slip.rs`).
+  - `character-rig` a829757 (#11, steps 4-5): rig API in jp-bodies on a rapier multibody, tone, root spring. Spike
+    numbers untrusted: a 17 mm joint gap in a multibody means a placement or measuring bug. Fix that, choose,
+    write the step-4 and step-5 tests, split bodies lib.rs (437 lines), gate.
+- ADR numbers: sleep-displacement and character-rig both planned 0071. Whichever merges first takes it, the
+  other the next free.
+- Next after those: enemy E1-E4, guns G1-G7, character steps 6-12.
+
 ## Latest (2026-10-26): harness, settle fix, designs for force impacts, the character and the enemy, f6909e2
 
 - Robin's binding asks this day: real physics to scale (engine-design G11: masses, summed forces, impulses, no
