@@ -9,6 +9,9 @@ use jp_play::{Cell, Flown, Kind, Matter, Props};
 use jp_sim::{Command, PixelRect, Sim};
 use wasm_bindgen::prelude::*;
 
+/// A matter cell's side in pixels (`Live::cell_px`), for the solver's bound.
+const CELL_PX: f32 = 2.0;
+
 /// What the game knows of the loose matter: the material per pixel from the last particle copy, a few frames old.
 #[derive(Default)]
 pub(crate) struct Sensed {
@@ -64,19 +67,29 @@ impl Matter for World<'_> {
         self.live.cell_px(x, y)
     }
 
+    fn v_solver(&self) -> f32 {
+        let st = &self.sim.settings;
+        jp_play::resist::v_solver(jp_play::substeps_affordable(), st.matter.cfl, CELL_PX * st.pixel_size_m, st.tick_hz as f32)
+    }
+
     fn room(&self) -> bool {
         self.live.erase_room()
     }
 
-    fn kick(&mut self, x: i32, y: i32, v: [f32; 2]) -> bool {
-        self.live.kick(x, y, x + 1, y + 1, v[0], v[1])
+    fn impulse(&mut self, x: i32, y: i32, p: [f32; 2]) -> bool {
+        self.live.impulse(x, y, p[0], p[1])
     }
 
-    fn vacate(&mut self, x: i32, y: i32) {
+    fn lift(&mut self, x: i32, y: i32) -> bool {
+        if !self.live.erase_room() {
+            return false;
+        }
+        self.live.erase(x, y, x + 1, y + 1);
         let s = &mut self.sensed;
         if let Some(m) = s.loose.get_mut((y * s.w + x) as usize) {
             *m = 0;
         }
+        true
     }
 
     fn break_cell(&mut self, (qx, qy): (i32, i32), pixels: &[(i32, i32)]) {
@@ -163,7 +176,7 @@ impl GpuView {
                     Family::Granular => "granular",
                 };
                 let [r, g, b] = m.colour_rgb;
-                format!(r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{}}}"#, m.name, m.restitution, m.impact_pa)
+                format!(r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}]}}"#, m.name, m.restitution)
             })
             .collect();
         format!("[{}]", rows.join(","))
@@ -197,24 +210,26 @@ impl GpuView {
     /// One game step, one engine tick long, of everything in flight. Returns, as numbers: the rounds and grenades in
     /// flight after it; x, y, fuse of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
     /// the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
-    /// an event, as `jp_play::Strike::floats`) and per burst (2, x, y).
+    /// an event, as `jp_play::Strike::floats`), per burst (2, x, y) and per chip of broken ground (3, x, y, vx, vy,
+    /// material). Rounds include the pellets, fragments and lifted pixels in flight.
     pub fn fly(&mut self) -> Vec<f32> {
         let dt = self.tick_s;
         let (mut world, play) = self.world();
         let flown = play.fly(&mut world, dt);
-        let mut out = vec![play.flight.rounds.len() as f32, play.flight.nades.len() as f32];
+        let mut out = vec![play.flight.bodies.len() as f32, play.flight.nades.len() as f32];
         for n in &play.flight.nades {
-            out.extend_from_slice(&[n.x, n.y, n.fuse_s]);
+            out.extend_from_slice(&[n.body.x, n.body.y, n.fuse_s]);
         }
         for f in flown {
             match f {
-                Flown::Round { id, mass_kg, from, v0, strike, ricochet, done } => {
+                Flown::Round { id, mass_kg, from, v0, strike, done } => {
                     let s = strike.floats();
-                    let (r, d) = (f32::from(u8::from(ricochet)), f32::from(u8::from(done)));
+                    let (r, d) = (f32::from(u8::from(strike.ricochet)), f32::from(u8::from(done)));
                     out.extend_from_slice(&[1.0, id as f32, mass_kg, from[0], from[1], v0, r, d, s.len() as f32]);
                     out.extend(s);
                 }
                 Flown::Blast { at } => out.extend_from_slice(&[2.0, at[0], at[1]]),
+                Flown::Chip { at, v, material } => out.extend_from_slice(&[3.0, at[0], at[1], v[0], v[1], f32::from(material)]),
             }
         }
         out

@@ -26,7 +26,9 @@ const MAX_BACK_STEPS: f32 = 1024.0;
 pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, Vec<Op>) {
     let cap = matter.capacity;
     let g = &mut matter.gpu;
-    let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, 0]));
+    let mut words = vec![0u32; 8 + super::edit::ERASE_RECTS];
+    (words[0], words[2]) = (np, cap);
+    let tally = g.storage_init("tally", bytemuck::cast_slice(&words));
     let cand = g.storage("pour candidates", PART_BYTES * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
     let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 10);
@@ -34,7 +36,7 @@ pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgp
     let b = g.bind(&m, Cfg::default(), &matter.params, &[&matter.parts, &matter.count, &cand, &tally, &moves, &matter.ground.solid_pxb, erase, state, mats, &matter.src]);
     let op = |g: &mut crate::kernels::Gpu, name: &str, n: u32| Op { pipe: g.pipe(&m, name), bind: b, groups: groups(n) };
     let pour = vec![op(g, "pour", POUR_MAX), op(g, "commit", 1)];
-    let leave = vec![op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
+    let leave = vec![op(g, "impulse_sum", cap), op(g, "leave_count", cap), op(g, "leave_pair", cap), op(g, "leave_move", cap), op(g, "leave_commit", 1)];
     (tally, cand, pour, leave)
 }
 

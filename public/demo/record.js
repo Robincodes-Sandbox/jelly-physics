@@ -121,6 +121,17 @@ export function recorder(api) {
     ev.impacts.push({ tick: api.tick(), round, x: out[0], y: out[1], mass, broken: chips, chips, sparks, mat: mat === undefined ? null : +mat });
   }
 
+  // A chip of broken ground (ADR 0066), reported after the tick's strikes: it counts to the last impact of its tick,
+  // or stands as one of its own when that strike raised no spark.
+  function chip(x, y, vx, vy, m) {
+    if (!on) return;
+    const tick = api.tick();
+    ev.chips.push({ tick, x, y, vx, vy, mat: m });
+    const last = ev.impacts.at(-1);
+    if (last && last.tick === tick) { last.chips++; last.broken++; last.mat ??= m; }
+    else ev.impacts.push({ tick, round: null, x, y, mass: 0, broken: 1, chips: 1, sparks: 0, mat: m });
+  }
+
   // A round's end: where it stopped, left the world or timed out, and its speed then, m/s.
   function end(round, x, y, v) { if (on) ev.ends.push({ tick: api.tick(), round, x, y, v }); }
 
@@ -146,5 +157,5 @@ export function recorder(api) {
     return out;
   }
 
-  return { start, stop, region, frame, shot, strike, end, blast, mark, snap, dump, get on() { return on; } };
+  return { start, stop, region, frame, shot, strike, chip, end, blast, mark, snap, dump, get on() { return on; } };
 }

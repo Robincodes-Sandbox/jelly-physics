@@ -75,6 +75,21 @@ impl Live {
         true
     }
 
+    /// Adds momentum (px, py), N s, to the matter in world pixel (x, y) at the end of the next tick, shared over the
+    /// mass of the particles there then (ADR 0066). False, and nothing done, once the tick's rectangles are used. With
+    /// no particle in the pixel by then the momentum is lost: the game's map of the loose matter is a few frames old.
+    pub fn impulse(&mut self, x: i32, y: i32, px: f32, py: f32) -> bool {
+        let s = self.matter.p.s;
+        let unit = self.matter.taken.rho_ref * s * s * s;
+        let (qx, qy) = (px / unit, py / unit);
+        if self.erase.len() >= ERASE_RECTS || !(qx.is_finite() && qy.is_finite()) {
+            return false;
+        }
+        let Some(r) = self.edit_rect(x, y, x + 1, y + 1) else { return false };
+        self.erase.push((r, [qx, qy, 2.0, 0.0]));
+        true
+    }
+
     /// The world pixel at the lower left of the grid cell holding pixel (x, y): a cell is two pixels square and solid
     /// while two of its four are ground, so ground broken for matter to move in goes a cell at a time.
     pub fn cell_px(&self, x: i32, y: i32) -> (i32, i32) {

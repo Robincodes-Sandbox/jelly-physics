@@ -12,11 +12,15 @@ struct Mat {
     _d: vec4<f32>, _e: vec4<f32>,
 }
 // np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
-// the holes they leave below the new count and the particles above it that fill them.
+// the holes they leave below the new count and the particles above it that fill them; then per eraser rectangle the
+// mass an impulse is shared over, in MASS_FX of a reference particle (ADR 0066), summed and cleared each tick.
 struct Count {
     np: atomic<u32>, n: u32, cap: u32, _w: u32,
     gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, _p: u32,
+    mass: array<atomic<u32>, ERASE_RECTS>,
 }
+// Fixed point for the mass sums: a particle's (1 + d) to a 1024th, and four million particles before a sum overflows.
+const MASS_FX: f32 = 1024.0;
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> count: array<atomic<u32>>;
 @group(0) @binding(4) var<storage, read_write> cand: array<Part>;
@@ -26,7 +30,8 @@ struct Count {
 @group(0) @binding(7) var<storage, read_write> solid_px: array<u32>;
 // This tick's eraser in metres (edit.rs `eraser`): the bounds x0 y0 x1 y1, empty when x1 <= x0; the count; then that
 // many rectangles; then from 2 + ERASE_RECTS a word per rectangle, (vx, vy, 1, 0) for a kick that sets the velocity of
-// the particles in it (ADR 0064), zero for an erase.
+// the particles in it (ADR 0064), (px, py, 2, 0) for an impulse, momentum over rho_ref s^3, shared over their mass
+// (ADR 0066), zero for an erase.
 @group(0) @binding(8) var<storage, read_write> erase: array<vec4<f32>>;
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> mats: array<Mat>;
@@ -101,15 +106,30 @@ fn out(p: Part) -> bool {
     return !(p.x.y >= 0.0 && all(g >= lo) && all(g <= hi)) || in_ground(p.x) || erased(p.x);
 }
 
+// The mass in each impulse's rectangle, in reference particles, before any of it moves.
+@compute @workgroup_size(256)
+fn impulse_sum(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= atomicLoad(&live.np)) { return; }
+    let i = edit_at(parts[k].x);
+    if (i < ERASE_RECTS && kick(i).z == 2.0) {
+        atomicAdd(&live.mass[i], u32(round(max(1.0 + parts[k].d, 0.0) * MASS_FX)));
+    }
+}
+
 @compute @workgroup_size(256)
 fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= atomicLoad(&live.np)) { return; }
     let i = edit_at(parts[k].x);
-    if (i < ERASE_RECTS && kick(i).z != 0.0) {
+    if (i < ERASE_RECTS && kick(i).z == 1.0) {
         parts[k].v = kick(i).xy;
         parts[k].cu = vec2<f32>(0.0);
         parts[k].cv = vec2<f32>(0.0);
+    }
+    if (i < ERASE_RECTS && kick(i).z == 2.0) {
+        let n = f32(atomicLoad(&live.mass[i])) / MASS_FX;
+        if (n > 0.0) { parts[k].v += kick(i).xy / n; }
     }
     if (out(parts[k])) { atomicAdd(&live.gone, 1u); }
 }
@@ -141,4 +161,7 @@ fn leave_commit() {
     atomicStore(&live.gone, 0u);
     atomicStore(&live.holes, 0u);
     atomicStore(&live.movers, 0u);
+    for (var i = 0u; i < ERASE_RECTS; i++) {
+        atomicStore(&live.mass[i], 0u);
+    }
 }

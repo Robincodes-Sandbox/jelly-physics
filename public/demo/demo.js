@@ -132,6 +132,12 @@ function fly() {
       i += 3;
       continue;
     }
+    if (o[i] === 3) {
+      stats.broken++; stats.chips++;
+      rec.chip(o[i + 1], o[i + 2], o[i + 3], o[i + 4], o[i + 5]);
+      i += 6;
+      continue;
+    }
     const [id, mass, x0, y0, v0, ricochet, done, n] = o.subarray(i + 1, i + 9);
     const out = o.subarray(i + 9, i + 9 + n);
     i += 9 + n;
