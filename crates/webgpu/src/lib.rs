@@ -14,6 +14,7 @@ use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+mod game_probe;
 mod strike;
 
 #[wasm_bindgen]

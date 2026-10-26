@@ -57,5 +57,5 @@ export function buildLevel(W, H, mats) {
   put('sand', sx, top(sx + 8), sx + 16, top(sx + 8) + 10);
 
   const spawn = [Math.round(W * 0.3), top(Math.round(W * 0.3)) + 2];
-  return { rects, spawn, top, pool, bunker: [bx, by, bw, bh] };
+  return { rects, spawn, top, pool, bunker: [bx, by, bw, bh], wall: [wx, top(wx)] };
 }

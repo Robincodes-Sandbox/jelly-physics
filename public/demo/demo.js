@@ -7,6 +7,8 @@
 import * as cpu from '../viewer/cpu.js';
 import * as gpu from '../viewer/gpu.js';
 import { buildLevel } from './level.js';
+import { recorder } from './record.js';
+import { driver } from './drive.js';
 
 const SIZE_M = 0.015, SCENE = 3, TICK_S = 1 / 60;
 const PX = 1 / SIZE_M, G = 9.81;
@@ -20,6 +22,16 @@ const GUNS = [
   { key: '3', name: 'grenade', rate: 1.2, mass: 0.23, speed: 22, spread: 0.01, pellets: 1, fuse: 1.6, frags: 48, frag_mass: 0.0005, frag_speed: 700 },
   { key: '4', name: 'plasma', rate: 0, stream: true },
 ];
+
+// `?fixed` steps one tick a frame, and only once the particle copy of the tick before has landed, so a plan run
+// twice meets the same matter (pixel-game-4#9); `?seed=n` seeds the spread and the fragments, as `?fixed` does.
+const Q = new URLSearchParams(location.search);
+const FIXED = Q.has('fixed');
+const rand = (() => {
+  if (!FIXED && !Q.has('seed')) return Math.random;
+  let a = Number(Q.get('seed') ?? 1) >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+})();
 
 const $ = (id) => document.getElementById(id);
 const [jp] = await cpu.load(1);
@@ -57,6 +69,8 @@ const mouse = { x: 0, y: 0, left: false, right: false };
 let gun = 0, lastGun = 0, aim = 0, cool = 0;
 let rounds = [], sparks = [], trails = [], nades = [], flashes = [];
 const stats = { shots: 0, chips: 0, broken: 0, frames: 0, ticks: 0, ricochets: 0 };
+// The camera's offset and shake in world px: the page draws neither yet, the recorder samples them.
+const cam = { x: 0, y: 0, shake: 0 };
 
 function blocked(x, y) {
   const x0 = Math.floor(x - FIG.w / 2), x1 = Math.floor(x + FIG.w / 2), y0 = Math.floor(y), y1 = Math.floor(y + FIG.h);
@@ -93,13 +107,16 @@ function fire(dt) {
   cool = 1 / g.rate;
   const [mx, my] = muzzle();
   stats.shots++;
-  flashes.push({ x: mx, y: my, t: 0.05, r: g.pellets > 1 ? 5 : 3 });
+  flashes.push({ x: mx, y: my, t: 0.05, r: g.pellets > 1 ? 5 : 3, born: view.ticks() });
+  let impulse = 0;
   for (let p = 0; p < g.pellets; p++) {
-    const a = aim + (Math.random() - 0.5) * 2 * g.spread;
-    const v = g.speed * (1 + (Math.random() - 0.5) * 0.04);
+    const a = aim + (rand() - 0.5) * 2 * g.spread;
+    const v = g.speed * (1 + (rand() - 0.5) * 0.04);
+    impulse += g.mass * v;
     const r = { x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, mass: g.mass, age: 0 };
     if (g.fuse) nades.push({ ...r, fuse: g.fuse, g }); else rounds.push(r);
   }
+  rec.shot(g.name, mx, my, aim, g.pellets, impulse);
 }
 
 // A round's flight for one frame: gravity, then the engine's march through the matter.
@@ -112,6 +129,7 @@ function flyRounds(dt) {
     const v1 = Math.hypot(r.vx, r.vy);
     trails.push({ x0, y0, x1: r.x, y1: r.y, t: 0.05, w: Math.min(1, v0 / 900) });
     events(out);
+    rec.strike(out, r.mass);
     if (v1 > 0 && (r.vx * vx0 + r.vy * vy0) < Math.cos(0.35) * v0 * v1) stats.ricochets++;
     r.dead = v1 < 30 || r.x < 0 || r.x >= W || r.y < 0 || r.y >= H || r.age > 2;
   }
@@ -122,7 +140,7 @@ function events(out) {
   for (let i = 4; i + 5 < out.length; i += 6) {
     const [kind, x, y, vx, vy, m] = [out[i], out[i + 1], out[i + 2], out[i + 3], out[i + 4], out[i + 5]];
     if (kind === 1) { stats.broken++; stats.chips++; }
-    else sparks.push({ x, y, vx: vx * PX, vy: vy * PX, t: 0.12 + Math.random() * 0.15 });
+    else sparks.push({ x, y, vx: vx * PX, vy: vy * PX, t: 0.12 + rand() * 0.15 });
   }
 }
 
@@ -136,10 +154,11 @@ function flyNades(dt) {
     if (n.fuse <= 0) {
       const g = n.g;
       for (let k = 0; k < g.frags; k++) {
-        const a = (k / g.frags) * Math.PI * 2 + Math.random() * 0.1;
+        const a = (k / g.frags) * Math.PI * 2 + rand() * 0.1;
         rounds.push({ x: n.x, y: n.y, vx: Math.cos(a) * g.frag_speed, vy: Math.sin(a) * g.frag_speed, mass: g.frag_mass, age: 0 });
       }
-      flashes.push({ x: n.x, y: n.y, t: 0.18, r: 16 });
+      flashes.push({ x: n.x, y: n.y, t: 0.18, r: 16, born: view.ticks() });
+      rec.blast(n.x, n.y);
       n.done = true;
     }
   }
@@ -214,14 +233,17 @@ build();
 let last = performance.now(), owed = 0;
 function frame(t) {
   // A frame's time can come before the clock read at the start; a negative count would reach wasm as a u32.
-  const real = Math.max(0, Math.min(0.1, (t - last) / 1000));
+  let real = Math.max(0, Math.min(0.1, (t - last) / 1000));
   last = t;
   owed += real;
-  const ticks = Math.max(0, Math.min(2, Math.floor(owed / TICK_S)));
+  let ticks = Math.max(0, Math.min(2, Math.floor(owed / TICK_S)));
   owed -= ticks * TICK_S;
   if (owed > TICK_S) owed = 0;
-  const dt = ticks * TICK_S;
   view.sense();
+  if (FIXED) { ticks = view.copy_tick() >= view.ticks() - 1 ? 1 : 0; real = ticks * TICK_S; }
+  if (drive.state === 'shot') { ticks = 0; real = 0; }
+  if (ticks) drive.tick();
+  const dt = ticks * TICK_S;
   occ = view.occupancy();
   const [sx, sy] = shoulder();
   aim = Math.atan2(mouse.y - sy, mouse.x - sx);
@@ -235,13 +257,26 @@ function frame(t) {
   const [mx, my] = muzzle();
   const cx = (mx / W) * canvas.width, cy = (1 - my / H) * canvas.height;
   const stream = GUNS[gun].stream && mouse.left;
+  const t0 = performance.now();
   view.frame(ticks, cx, cy, stream, false, PLASMA.width, LAVA, aim + Math.PI / 2, pressure);
+  const ms = ticks ? (performance.now() - t0) / ticks : 0;
   stats.frames++; stats.ticks += ticks;
   draw(); bar();
+  if (ticks) { rec.frame(ticks, ms); drive.guard(); }
   const why = view.failed?.();
   if (why) { $('why').textContent = `GPU stopped: ${why}`; return; }
   requestAnimationFrame(frame);
 }
+// The recorder and the plan runner see the page through this, read only but for the inputs a plan sets.
+const api = {
+  fig, keys, mouse, cam, stats, view, level, W, H, choose, guns: GUNS, materials: MATS.map(({ id, name, family }) => ({ id, name, family })), pixel_m: SIZE_M, tick_s: TICK_S, solid,
+  tick: () => view.ticks(), aim: () => aim, gunIndex: () => gun, flashes: () => flashes, flying: () => ({ rounds: rounds.length, nades: nades.length }),
+  occupancy: () => occ, joints: () => [], feet: () => null, jointNames: [],
+  nade: (x, y, fuse) => nades.push({ x, y, vx: 0, vy: 0, mass: GUNS[2].mass, age: 0, fuse, g: GUNS[2] }),
+  paint: (m, x0, y0, x1, y1) => view.paint(byName[m].id, x0, y0, x1, y1),
+};
+const rec = recorder(api);
+const drive = driver({ ...api, rec });
 requestAnimationFrame(frame);
 
 // For the headless checks: the page's state and a way to drive it.
@@ -254,5 +289,6 @@ globalThis.demo = {
   refused: () => view.refused(),
   substeps: () => view.substeps(),
   vmax: () => view.vmax(),
-  level,
+  level, rec, drive, fixed: FIXED,
+  play: (plan, opts) => drive.play(plan, opts),
 };

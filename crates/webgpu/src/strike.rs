@@ -45,6 +45,10 @@ pub(crate) struct Game {
     /// Sprayed particles the solver refused: inside ground, off the grid, or a material it does not take.
     refused: u32,
     draws: u64,
+    /// The last particle copy for probes (`game_probe.rs`): x, y in world pixels, vx, vy in m/s, material; and the
+    /// tick it was asked for at.
+    pub(crate) copy: Vec<f32>,
+    pub(crate) copy_tick: f64,
 }
 
 impl Game {
@@ -63,11 +67,14 @@ impl GpuView {
 
     /// Asks for a particle copy and folds in one that has landed; once a frame keeps the loose map a few frames old.
     pub fn sense(&mut self) {
-        if let Some((_, parts, materials)) = self.live.take_particles() {
+        if let Some((tick, parts, materials)) = self.live.take_particles() {
             let s = self.sim.settings.pixel_size_m;
             let g = &mut self.game;
             g.loose.fill(0);
+            g.copy.clear();
+            g.copy_tick = tick as f64;
             for (p, (m, _)) in parts.iter().zip(materials) {
+                g.copy.extend_from_slice(&[p[0] / s, p[1] / s, p[2], p[3], f32::from(m)]);
                 let (x, y) = ((p[0] / s).floor() as i32, (p[1] / s).floor() as i32);
                 if x >= 0 && y >= 0 && x < g.w && y < g.h {
                     g.loose[(y * g.w + x) as usize] = m;

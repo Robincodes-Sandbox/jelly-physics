@@ -1,0 +1,23 @@
+//! What the game harness (`tools/game-check.mjs`, pixel-game-4#9) reads of the matter: the particle copy the impacts
+//! already take each frame, and the solver's substep cap. Reading only; nothing here changes the world.
+
+use crate::GpuView;
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+impl GpuView {
+    /// The last particle copy `sense` took, five numbers a particle: x, y in world pixels, vx, vy in m/s, material.
+    pub fn copy(&self) -> Vec<f32> {
+        self.game.copy.clone()
+    }
+
+    /// The tick the last copy was asked for at, as `ticks` counts; -1 before the first lands.
+    pub fn copy_tick(&self) -> f64 {
+        if self.game.copy.is_empty() && self.game.copy_tick == 0.0 { -1.0 } else { self.game.copy_tick }
+    }
+
+    /// Most substeps the solver takes in a tick; a tick at the cap is a blow-up, reported, not a throttle.
+    pub fn substep_cap(&self) -> u32 {
+        self.sim.settings.matter.max_substeps
+    }
+}
