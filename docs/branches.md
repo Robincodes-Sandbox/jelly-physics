@@ -59,16 +59,19 @@ The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default
 - The blast demo on the engine (ADR 0064, 20df13e): rounds marched through the matter, packed ground that breaks
   into grains, plaster over concrete over steel, the kick. Revised: ground breaks by grid cell and about four times
   harder, rounds bury themselves, chips fly in the engine, water splashes and wakes at most 2.5 m/s (no blow-up).
-- The game harness (pixel-game-4#9): `node tools/game-check.mjs [scenario ...]` drives the demo under `?fixed&seed=1`
-  through nine scripted scenarios (walk, jump, slope-step, fire-recoil, blast-wall, blast-ground, settle, pool, mass),
-  records every tick and judges against `data/game-bands.toml`. Ok: jump, slope-step. Known WRONG: walk contact
-  flicker (#33), rifle 10/s not 11 (#34), no recoil or shake (#12), blast debris stops in a tick (#32), grenade pocket
-  not a bowl (#35), settle 1.2 to 3.6 s run to run and the pool never calms (#10). Unknown WRONG: mass aborts at
-  ~100 m/s when shotgun chips land in a rifle-dug tunnel (#31, a machine-hang risk).
+- The game harness (pixel-game-4#9, reworked in #38, `docs/review/2026-10-26-harness.md`): `node tools/game-check.mjs
+  [scenario ...] [--seeds n] [--audit]` drives the demo under `?fixed&seed=n` through ten scenarios (walk, jump,
+  slope-step, fire-recoil, cover, blast-wall, blast-ground, settle, pool, mass), records every tick with a film of the
+  pixels that change on screen, and judges in what a player sees against `data/game-bands.toml`, the median over
+  seeds 1-3 where there is spread; the guard (50 m/s, substeps) is apart and takes the worst seed. Ok: jump,
+  slope-step, settle. Known WRONG: walk run-up and no stopping slide (#11), no recoil (#12), 7 of 10 rounds through 45 cm
+  of sand and no splash (#36), a grenade throws nothing and leaves a notch (#32, #35), the pool's surface dents and
+  crawls (#40). Guard: blast-wall seed 3 at 140-230 m/s from rifle on the bunker (#39), mass at ~100 m/s (#31).
 
 ### Try
-- https://pixel-game-4.projects.localhost/harness/ : the verdict, each scenario's measures with their bands, plots,
-  crater mask and a filmstrip. Run `node tools/game-check.mjs` first (about a minute); the page reads its last run.
+- https://pixel-game-4.projects.localhost/harness/ : the verdict, each scenario's measures with their bands, the seed
+  range, plots, crater mask and a filmstrip; after `--audit`, a table per scenario of screen against film with links
+  to the change maps. Run `node tools/game-check.mjs` first (a few minutes); the page reads its last run.
 - https://pixel-game-4.projects.localhost/demo/ : 1-4 or the wheel picks rifle, shotgun, grenade, plasma. Shoot the
   bunker's plaster off down to the concrete and the steel (which sparks), the sod into soil and sand, and drop a
   grenade in the pool. Hold the rifle on the water: small splashes and a wake, no explosion; on the ground, small
