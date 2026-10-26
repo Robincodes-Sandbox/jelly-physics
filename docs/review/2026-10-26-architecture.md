@@ -400,3 +400,21 @@ Leave these alone; copy their pattern.
 ## Tickets
 
 Filed from this review, category `review`:
+
+- Finding 1: pixel-game-4#14
+- Finding 2: pixel-game-4#15
+- Finding 3: pixel-game-4#16
+- Finding 4: pixel-game-4#17
+- Finding 5: pixel-game-4#18
+- Finding 6: pixel-game-4#19
+- Finding 7: pixel-game-4#20
+- Finding 8: pixel-game-4#21
+- Finding 9: pixel-game-4#22
+- Finding 10: pixel-game-4#23
+- Finding 11: pixel-game-4#24
+- Finding 12: pixel-game-4#25
+- Finding 13: pixel-game-4#26
+- Finding 14: pixel-game-4#27
+- Finding 15: pixel-game-4#28
+- Finding 16: pixel-game-4#29
+- Finding 17: pixel-game-4#30
