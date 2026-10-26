@@ -108,7 +108,7 @@ lowers the jump apex by the mass ratio; never inside a solid pixel over 10 000 r
 ## 4. The articulation API in jp-bodies
 
 Files: `crates/bodies/src/rig.rs` (new), a few lines in `lib.rs` to own and step rigs. This is engine code; it gets
-its own short ADR (0066) when it lands, citing 0065.
+its own short ADR (the next free number after 0067) when it lands, citing 0065; it adds `rig_caps` (per-tick torque caps), `rig_link_mass` and an angular-impulse call, which the enemy (ADR 0067) needs.
 
 ```
 pub struct RigSpec { links: Vec<LinkSpec { parent, anchor_parent_m, anchor_child_m, shape: RoundCone, mass_kg,
