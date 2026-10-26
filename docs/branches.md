@@ -174,6 +174,11 @@ ground by work, not by a speed threshold. What it hits is pushed by the momentum
 - Game harness against master: `blast-wall` and `mass` now in band. Still wrong: `cover` (7 of 10 rifle rounds
   through 45 cm of packed sand; each one leaves a 3 cm tunnel the next goes down), `settle` (rubble moves 4.4 to 5.4
   s after the last blast, master 2.2 s). `walk`, `fire-recoil`, `blast-ground` and `pool` as on master.
+- Paused 2026-10-26 with everything committed. Steps I1 to I4 of `docs/plans/enemy-build.md` are done; the ADR's
+  "as built" revision lists what is open. Next, in order: #44 (the cavity closing behind a round), #45 (settle,
+  split the moving count by source after the last blast), the rewrite of `data/game-bands.toml` the revision plans,
+  dropping `impact_pa` with `crates/harness/examples/debris.rs`, the diagnostic `eprintln!` in
+  `crates/play/tests/conservation.rs`, then `game-check --audit` and merge.
 
 ### Try
 - Shoot the sand bank at a low angle, then steeper. Under about 7 degrees rounds should skip off; steeper, they go in
