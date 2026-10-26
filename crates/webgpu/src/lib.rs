@@ -35,8 +35,9 @@ pub struct GpuView {
     bodies: jp_scene::bodies::Coupling,
     /// The heat tool for the next frame's ticks: canvas x, y, width in world pixels, 1 to warm or -1 to cool.
     warming: Option<(f32, f32, u32, f32)>,
-    /// The game's impacts (ADR 0064).
-    game: strike::Game,
+    /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
+    sensed: strike::Sensed,
+    play: jp_play::Play,
 }
 
 #[wasm_bindgen]
@@ -58,7 +59,7 @@ impl GpuView {
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
         live.show(&jp_scene::look::gpu_look(&sim, sc.view));
-        Ok(GpuView::of(live, sim, 0, None))
+        GpuView::of(live, sim, 0, None)
     }
 
     /// The sandbox stacked `flats` times with an island in each (ADR 0050), drawn one flat behind another.
@@ -72,7 +73,7 @@ impl GpuView {
         let mut look = jp_scene::look::gpu_look(&sim, view);
         jp_scene::flats::look(&mut look, flats, d, sc.view);
         live.show(&look);
-        Ok(GpuView::of(live, sim, 0, None))
+        GpuView::of(live, sim, 0, None)
     }
 
     /// The flat the pointer's tools act on, 0 the front.
@@ -113,7 +114,7 @@ impl GpuView {
         live.show(&jp_scene::look::gpu_look(&sim, view));
         let mirror = (!live.has_surface()).then_some(view);
         let tick = sim.tick;
-        Ok(GpuView::of(live, sim, tick, mirror))
+        GpuView::of(live, sim, tick, mirror)
     }
 
     /// As `frame` with the CPU's pour of `material`, `width` world pixels from (x, y), y up, while `pour` is set;
@@ -222,16 +223,21 @@ impl GpuView {
         aim_rad: f32,
         pressure_pa: f32,
     ) -> Result<(), JsError> {
-        let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
         for _ in 0..ticks {
-            self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
-            if let Some((x, y, w, sign)) = self.warming {
-                self.live.warm(x, y, w, sign);
-            }
-            self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
-            self.ticks += 1;
-            self.throw_held();
+            self.tick_once(x, y, pour, push, width_px, material, aim_rad, pressure_pa)?;
         }
+        self.present()
+    }
+
+    /// One tick as `frame` takes them, without the picture: the game's loop steps the engine a tick at a time, as
+    /// many as the time owed, then draws once (pixel-game-4#17).
+    #[allow(clippy::too_many_arguments)]
+    pub fn step(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
+        self.tick_once(x, y, pour, push, width_px, material, aim_rad, pressure_pa)
+    }
+
+    /// The picture of the ticks run so far; the heat tool's hold ends with it.
+    pub fn present(&mut self) -> Result<(), JsError> {
         self.warming = None;
         self.live.present().map_err(|e| JsError::new(&e))
     }
@@ -246,10 +252,11 @@ impl GpuView {
         self.live.hose_speed(pressure_pa, material, self.tick_s, width_px)
     }
 
-    fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> GpuView {
+    fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> Result<GpuView, JsError> {
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        GpuView {
+        let play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
+        Ok(GpuView {
             live,
             adapter,
             tick_s,
@@ -261,8 +268,9 @@ impl GpuView {
             picture_tick: 0,
             bodies: Default::default(),
             warming: None,
-            game: Default::default(),
-        }
+            sensed: Default::default(),
+            play,
+        })
     }
 
     /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed
@@ -311,8 +319,20 @@ impl GpuView {
     }
 
     fn ground(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
-        let c = jp_scene::look::ground_colours(&self.sim, x0, y0, x1, y1);
-        self.live.set_ground(x0, y0, (x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize, &c);
+        strike::ground(&self.sim, &mut self.live, x0, y0, x1, y1);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
+        let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
+        if let Some((x, y, w, sign)) = self.warming {
+            self.live.warm(x, y, w, sign);
+        }
+        self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
+        self.ticks += 1;
+        self.place_held();
+        Ok(())
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

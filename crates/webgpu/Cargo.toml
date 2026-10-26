@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 jp-base.workspace = true
 jp-gpu.workspace = true
 jp-materials.workspace = true
+jp-play.workspace = true
 jp-render.workspace = true
 jp-scene = { workspace = true, features = ["gpu"] }
 jp-sim.workspace = true

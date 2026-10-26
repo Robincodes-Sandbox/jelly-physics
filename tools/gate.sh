@@ -10,7 +10,7 @@
 cd "$(dirname "$0")/.." || exit 1
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 set -o pipefail
-FORMATTED=(jp-base jp-materials jp-world jp-bodies jp-matter jp-sim jp-render jp-scene jp-web jp-webgpu)
+FORMATTED=(jp-base jp-materials jp-world jp-bodies jp-matter jp-sim jp-render jp-scene jp-play jp-web jp-webgpu)
 log=target/gate.log
 step() {
   local name=$1

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-const RANKS: [(&str, u32); 12] = [
+const RANKS: [(&str, u32); 13] = [
     ("jp-base", 0),
     ("jp-materials", 1),
     ("jp-world", 2),
@@ -12,6 +12,7 @@ const RANKS: [(&str, u32); 12] = [
     ("jp-sim", 4),
     ("jp-render", 5),
     ("jp-scene", 6),
+    ("jp-play", 6),
     ("jp-harness", 7),
     ("jp-web", 8),
     ("jp-webgpu", 8),

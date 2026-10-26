@@ -43,4 +43,46 @@ the sim. The shell adapts its world to `Matter`; the tests adapt a plain grid. S
 
 ## jp-play
 
-(Filled in with #14.)
+The rules moved first and changed second: this step is the march of ADR 0064 as it stood, ported, so the harness
+verdicts hold and ADR 0066's force law lands later as a change inside one crate, measured against laws that already
+pass.
+
+| file | holds |
+|---|---|
+| `lib.rs` | `Kind`, `Cell`, `Props` (a material row as the rules need it), `trait Matter`, `Play`: the one owner |
+| `flight.rs` | `Flight`: every round, fragment and grenade in flight (#19), stepped once a tick; `Flown`, what a step reports |
+| `impact.rs` | `strike`: the march through the matter, breaking, glancing, the splash; `Impacts`, the damage and held chips |
+| `place.rs` | the chips and sprays held, handed to the solver a few a tick |
+| `guns.rs` | `data/guns.toml`, the guns by their real masses and speeds (#20) |
+| `rng.rs` | `Draws`: the one stream (#17), jp_base's counter-based numbers under the page's seed |
+
+`Matter` is the world as the rules need it: `size`, `pixel_m`, `gravity_m_s2`, `at(x, y) -> Cell`, `props`,
+`cell_of` (the solver's 2x2 cell), `room`, and the four writes `kick`, `vacate`, `break_cell`, `place`. It is narrower
+than ADR 0066's sketch (no `impulse` word yet): that word arrives with the force law, as a fifth write. The WebGPU
+shell's `World` (strike.rs) is the ground from the sim's record and the loose matter from the particle copy; the
+tests' `Grid` is a plain array. ADR 0066's file names (`projectile`, `resist`, `handoff`) are for the force law;
+`impact.rs` splits along them when it lands.
+
+Every number the march used inline is a named constant with its unit and reason at the top of its file
+(`EJECT_MAX_M_S`, `GLANCE_DEG`, `LIQUID_DECAY_M`, `SPARKS_STOP` and the rest); the guns, the only ones a designer would
+tune, are data.
+
+**The clock (#17).** One game step is one engine tick at the engine's `tick_s` (`GpuView::tick_s`). The page owes
+real time and pays it in whole steps, at most four a frame; under a tick carries to the next frame, and whole ticks
+past the cap are dropped and counted (`demo.dropped()`). Each step runs the figure, the trigger, `fly` and one engine
+tick (`GpuView::step`); the frame then presents once (`GpuView::present`) and draws the figure between its last two
+steps. Under `?fixed` exactly one step a frame, once the particle copy of the tick before has landed, as before.
+`GpuView::frame(ticks, ...)` stays for the viewer.
+
+**One owner (#19).** The page no longer keeps rounds or grenades. `fire` returns the shot's momentum, `lob` sets a
+grenade at rest, and `fly` steps everything and returns the rounds' strikes and the bursts for the page to draw,
+record and play. A grenade's fragments join the flight in the step it bursts and fly from the next.
+
+**One stream (#17).** Spread, muzzle speed, fragment directions, chip throws, splashes and sparks all draw from
+`Play::draws`, seeded by `game_seed`; the page draws nothing judged. A seeded run makes the same draws in the same
+order (`a_seed_fixes_every_event`).
+
+Native tests, `cargo test -p jp-play`, as physical laws on the grid: a round stops on steel; a round buries itself in
+sand and its energy is the sand it throws; a round slows in water by the decay law; packed ground breaks a cell at a
+time and every joule is accounted; a seed fixes every event; a shot carries the momentum of its rounds; a grenade
+falls, rests on the ground and bursts into its fragments.

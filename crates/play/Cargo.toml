@@ -1,0 +1,13 @@
+[package]
+name = "jp-play"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+# The game rules (ADR 0068, pixel-game-4#14): projectiles and what they do to matter, behind the `Matter` trait.
+# Engine-free: the shells adapt their world to `Matter`, the tests a plain grid.
+[dependencies]
+jp-base.workspace = true
+jp-materials.workspace = true
+serde.workspace = true
+toml.workspace = true
