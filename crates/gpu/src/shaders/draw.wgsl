@@ -1,7 +1,8 @@
 // The live view's picture: the image `view.wgsl` drew, fitted to the screen, one world pixel a crisp square. With
 // flats (ADR 0050) the frame is one flat tall and the image holds them stacked: each screen pixel looks through the
 // flats front to back, each further one smaller, raised and fogged (`live/flats.rs`), and the first that is not
-// background there is what it shows. In the 3D look the frame is `relief.wgsl`'s, shown as it is.
+// background there is what it shows. In the 3D look the frame is `relief.wgsl`'s, shown as it is. With `clear` and one
+// flat the air goes out see-through, for a page's backdrop behind the canvas.
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
@@ -13,6 +14,7 @@ struct Ctl {
     fl: array<vec4<f32>, 5>,
     cam: array<vec4<f32>, 2>,
     prov: u32,
+    clear: u32,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;
@@ -36,10 +38,14 @@ const FOG = vec3<f32>(0.075, 0.09, 0.125);
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let x = (pos.x - ctl.offx) / ctl.scale;
     let y = ctl.fh - (pos.y - ctl.offy) / ctl.scale;
-    if (x < 0.0 || y < 0.0 || x >= f32(ctl.vw) || y >= ctl.fh) { return rgb(look[0]); }
+    let clear = ctl.clear != 0u && ctl.nflat <= 1u;
+    if (x < 0.0 || y < 0.0 || x >= f32(ctl.vw) || y >= ctl.fh) { return select(rgb(look[0]), vec4<f32>(0.0), clear); }
     if (ctl.nflat <= 1u) {
         let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
-        return rgb(img[py * ctl.vw + px]);
+        let c = img[py * ctl.vw + px];
+        // With `clear`, alpha under 0xfe is the air's, the colour already premultiplied by it (view.wgsl, airview.wgsl).
+        if (clear && (c >> 24u) < 0xfeu) { return vec4<f32>(rgb(c).rgb, f32(c >> 24u) / 255.0); }
+        return rgb(c);
     }
     if (ctl.cam[0].w != 0.0) { return rgb(deep[u32(y) * ctl.vw + u32(x)]); }
     let cx = 0.5 * f32(ctl.vw);

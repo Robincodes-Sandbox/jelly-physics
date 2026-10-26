@@ -1,7 +1,7 @@
 #!/bin/bash
 # A viewer for each branch at public/b/<branch>/ (ignored), listed at public/b/index.html; the working copy's own
 # build stays at public/viewer/. By default a branch's viewer is its committed public/index.html and public/viewer/
-# (the wasm builds are committed). With --build, the branch is checked out detached in /tmp/pg4-view-<branch>, its
+# (the wasm builds are committed), and public/demo/ where the branch has one, at /b/<branch>/demo/. With --build, the branch is checked out detached in /tmp/pg4-view-<branch>, its
 # target/ linked to target/branches/<branch>/ here so rebuilds are incremental, and built there with its own
 # tools/build-web.sh --single (no threaded CPU build): for parked branches that never committed a build. A branch
 # that fails to build gets its committed viewer.
@@ -31,11 +31,13 @@ for b in "${branches[@]}"; do
   if [ $build = 1 ] && (cd "$wt" && tools/build-web.sh --single); then
     rm -rf "$dir" && mkdir -p "$dir"
     cp "$wt/public/index.html" "$dir/" && cp -R "$wt/public/viewer" "$dir/"
+    [ -d "$wt/public/demo" ] && cp -R "$wt/public/demo" "$dir/"
     stamp="$(git rev-parse --short "$b") built"
   else
     [ $build = 1 ] && echo "$b: build failed, the committed viewer instead"
     rm -rf "$dir" && mkdir -p "$dir"
-    git archive "$b" public/index.html public/viewer | tar -x -C "$dir" --strip-components 1 || exit 1
+    demo=; git cat-file -e "$b:public/demo" 2>/dev/null && demo=public/demo
+    git archive "$b" public/index.html public/viewer $demo | tar -x -C "$dir" --strip-components 1 || exit 1
     stamp="$(git rev-parse --short "$b") committed"
   fi
   ln -s ../../notes "$dir/notes"

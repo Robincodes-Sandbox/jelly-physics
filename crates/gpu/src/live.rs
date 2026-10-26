@@ -72,9 +72,12 @@ struct Ctl {
     /// when on; then a flat's rise on the screen, the back flats' level row, a flat's depth in frame pixels, and the
     /// scale from one flat to the next.
     cam: [[f32; 4]; 2],
-    /// 1 while the 3D look writes its provenance beside the frame (ADR 0059, `provenance.rs`); padding after it.
+    /// 1 while the 3D look writes its provenance beside the frame (ADR 0059, `provenance.rs`).
     prov: u32,
-    pad: [u32; 3],
+    /// 1 draws the air clear, alpha 0, into a premultiplied surface for a page's own backdrop (`look.rs`
+    /// `set_clear_air`); padding after it.
+    clear: u32,
+    pad: [u32; 2],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -117,6 +120,8 @@ pub struct Live {
     /// None headless: the same ticks with nothing drawn, for measuring the live path natively.
     surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
+    /// The surface's blends with the page, for `set_clear_air` (`look.rs`); none headless.
+    alpha_modes: Vec<wgpu::CompositeAlphaMode>,
     ctl: Ctl,
     ctl_buf: wgpu::Buffer,
     view_ops: Vec<Op>,
@@ -258,6 +263,7 @@ impl Live {
         if let Some(s) = &surface {
             s.configure(&gpu.device, &config);
         }
+        let alpha_modes = surface.as_ref().map_or(vec![], |s| s.get_capabilities(&adapter).alpha_modes);
         let n = world.particles.len() as u32;
         let mut matter = GpuMatter::build(gpu, adapter_name, world, table, settings, n.saturating_add(extra))?;
 
@@ -286,6 +292,7 @@ impl Live {
             matter,
             surface,
             config,
+            alpha_modes,
             ctl,
             ctl_buf,
             view_ops,

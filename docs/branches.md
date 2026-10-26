@@ -83,6 +83,32 @@ The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default
 - The plain sandbox: pours on a resting world should wake only where they land (sleep), and the frame stepper (space,
   `.` `,` F D) on a still scene.
 
+## backdrop
+
+The demo's parallax backdrop (pixel-game-4#13): a grey, quiet scene of monoliths in fog behind the world. Off master
+f6909e2, not merged.
+
+### State
+- The engine can draw air as see-through: `clear_air(true)` on the WebGPU view puts the canvas in premultiplied alpha
+  and writes alpha 0 where the frame shows only the background, partial alpha through smoke and steam, opaque
+  wherever there is matter. Off by default: the sandbox viewer never turns it on and draws exactly as before.
+- `public/demo/backdrop.js` paints a 2D canvas under the WebGPU one: a dark overhead fading to a pale horizon band
+  with a glow, three ranks of monoliths (far pale needles, leaning and broken slabs in the middle, hard dark
+  silhouettes near the edges with a rim of light), two fog veils drifting slowly between them, and dark earth below
+  the ground line, so craters and the bunker's inside show earth rather than sky. Parallax from 0.02 (sky) to 0.45
+  (near ranks) of the camera's motion. Dithered with grain, built once, recomposed only when the camera moves or the
+  fog drifts (10 Hz). Still under `?fixed`.
+- Checks: `node tools/demo-check.mjs` reads the canvas back and needs air clear, ground and liquid opaque (100 % each
+  at stand and rest). `node tools/game-check.mjs` verdicts identical to master's. The harness film reads engine data
+  and is unchanged; `--audit`'s screenshots see the backdrop slide while the camera pans (walk: about 100 px a frame
+  against 8), nothing when it is still.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/backdrop/demo/ : walk with A D and watch the ranks slide at their own
+  depths; blow a crater with the grenade (3) and see earth behind it; plasma (4) into the pool for steam over the fog.
+  Judge the tone: is it Limbo enough, too dark or too busy, and are the monoliths the right size against the figure?
+- The sandbox at /b/backdrop/ should look exactly as master's.
+
 ## settle-debris
 
 Blast debris that blew up instead of settling (#10), plus #31 and #39. Master plus one change to the pressure solve.

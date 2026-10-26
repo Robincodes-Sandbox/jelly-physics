@@ -4,7 +4,8 @@
 // the material slots; the grains, a bit per material id; what the picture shows, 1 for temperature (ADR 0048); the
 // flats (ADR 0050, `live/flats.rs`): a flat's height, how many, the rows from one to the next, the tools' flat, and
 // each one's scale, shift, rise and fog on the screen; `full` 1 turns the picture's skip of hidden pixels off; the 3D look's camera (`flats.rs`);
-// `prov` 1 has the 3D look write what it drew where (ADR 0059, prov.wgsl).
+// `prov` 1 has the 3D look write what it drew where (ADR 0059, prov.wgsl); `clear` 1 writes the air with alpha 0 for a
+// page's backdrop behind the canvas, smoke and steam over it premultiplied (`look.rs` `set_clear_air`).
 struct Ctl {
     vw: u32, vh: u32, vx0: i32, vy0: i32,
     bk: f32, bx: f32, by: f32, bvx: f32,
@@ -16,4 +17,5 @@ struct Ctl {
     fl: array<vec4<f32>, 5>,
     cam: array<vec4<f32>, 2>,
     prov: u32,
+    clear: u32,
 }
