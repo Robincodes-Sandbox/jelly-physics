@@ -226,7 +226,8 @@ fn main() -> Result<(), String> {
     let seconds: f32 = a.get(1).and_then(|v| v.parse().ok()).unwrap_or(10.0);
     let out = std::path::PathBuf::from(a.get(2).cloned().unwrap_or("target/debris".into()));
     let trace: (f32, f32) = std::env::var("TRACE").ok().and_then(|v| v.split_once('-').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))).unwrap_or((f32::MAX, 0.0));
-    let settle_by: f32 = std::env::var("SETTLE_BY").ok().and_then(|v| v.parse().ok()).unwrap_or(3.0);
+    let creep: Vec<f32> = std::env::var("CREEP").ok().map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
+    let settle_by: f32 =std::env::var("SETTLE_BY").ok().and_then(|v| v.parse().ok()).unwrap_or(3.0);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
@@ -300,6 +301,9 @@ fn main() -> Result<(), String> {
         }
         if trace.0 <= now && now <= trace.1 {
             prev = trace_tick(&w, t, &prev)?;
+        }
+        if creep.iter().any(|&c| (c * hz as f32).round() as u32 == t) {
+            creep_tick(&w, now)?;
         }
         if t % (hz / 4) != 0 {
             continue;
@@ -394,4 +398,161 @@ fn trace_tick(w: &World, t: u32, prev: &[([f32; 4], u16)]) -> Result<Vec<([f32; 
         println!("tick {t} np {} sub {} fastest {} at {:.1},{:.1} v {:.2},{:.2}", parts.len(), w.live.substeps, name(*m), q[0] / s, q[1] / s, q[2], q[3]);
     }
     Ok(parts)
+}
+
+/// One tick of `CREEP`: every awake grain moving past 0.02 m/s, then for each cell holding one its neighbourhood's
+/// kinds, the pressure, its face velocities after the sweeps, and its cell row and four corner rows: bound, impulse
+/// (both as stress, Pa) and the strain rate the sweeps left.
+fn creep_tick(w: &World, now: f32) -> Result<(), String> {
+    const FX: f32 = 1_048_576.0;
+    let s = w.sim.settings.pixel_size_m;
+    let h = 2.0 * s;
+    let tbl = &w.sim.table;
+    let m = &w.live.matter;
+    let (nx, ny) = m.grid();
+    let (nx, ny) = (nx as usize, ny as usize);
+    let (ox, oy) = m.origin_px;
+    let (nc, nn, nu) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny);
+    let parts = w.live.read_particles_of()?;
+    let asleep = w.live.read_asleep()?;
+    let kind = m.kinds()?;
+    let phi = m.potential()?;
+    let [gsum, fr, acc, vel] = m.friction_rows()?;
+    let corr = m.correction_faces()?;
+    // A staggered field at a point in cells as g2p gathers it, quadratic B-spline: u faces sit at (i, j + 1/2), v faces at (i + 1/2, j).
+    let at = |f: &[f32], gx: f32, gy: f32| -> (f32, f32) {
+        let bs = |f: f32| {
+            let b = (f - 0.5).floor();
+            let d = f - b;
+            (b as i64, [0.5 * (1.5 - d) * (1.5 - d), 0.75 - (d - 1.0) * (d - 1.0), 0.5 * (d - 0.5) * (d - 0.5)])
+        };
+        let (gx, gy) = (gx.clamp(1.5, nx as f32 - 2.5), gy.clamp(1.5, ny as f32 - 2.5));
+        let g = |off: usize, w: usize, x: f32, y: f32| {
+            let ((bx, wx), (by, wy)) = (bs(x), bs(y));
+            let mut o = 0.0;
+            for (b, wyb) in wy.iter().enumerate() {
+                for (a, wxa) in wx.iter().enumerate() {
+                    o += wxa * wyb * f[off + (by as usize + b) * w + bx as usize + a];
+                }
+            }
+            o
+        };
+        (g(0, nx + 1, gx, gy - 0.5), g((nx + 1) * ny, nx, gx - 0.5, gy))
+    };
+    let dt = acc[nc + nn];
+    let pa = |imp: f32| imp * h / dt.max(1e-9);
+    // friction.wgsl `law`, in Pa: the cell's or corner's bound from its law and the normal deviator s there.
+    let lo = 3 * nc + nn + nu + nx * (ny + 1);
+    let cell_bound = |c: usize, s: f32| {
+        let l = &fr[lo + 4 * c..lo + 4 * c + 4];
+        (l[0] * l[2].max(l[3] - s) + l[1]).max(0.0)
+    };
+    let corner_bound = |k: usize, s: f32| {
+        let o = lo + 4 * nc + 5 * k;
+        let (l, share) = (&fr[o..o + 4], fr[o + 4]);
+        let sm = l[2].max(l[3] - s);
+        if share < 0.0 {
+            return (l[0] * sm + l[1]).max(0.0);
+        }
+        let sn = share * (sm + s) + (1.0 - share) * (sm - s).max(0.0);
+        ((l[0] * sn + l[1]) / (1.0 - l[0] * l[0]).max(0.01).sqrt()).max(0.0)
+    };
+    let k_at = |i: i64, j: i64| -> char {
+        if i < 0 || j < 0 || i >= nx as i64 || j >= ny as i64 {
+            return '#';
+        }
+        ['.', 'm', '#'][kind[j as usize * nx + i as usize].min(2) as usize]
+    };
+    let u = |i: usize, j: usize| vel[j * (nx + 1) + i];
+    let v = |i: usize, j: usize| vel[nu + j * nx + i];
+    let mut cells: Vec<(usize, usize)> = Vec::new();
+    println!("CREEP {now:.2} s, substep {dt:.5} s");
+    for ((q, mt), &z) in parts.iter().zip(&asleep) {
+        let sp = q[2].hypot(q[3]);
+        if z || sp < 0.02 || tbl.get(MaterialId(*mt)).is_none_or(|t| t.family != Family::Granular) {
+            continue;
+        }
+        let (ci, cj) = (((q[0] / s - ox as f32) / 2.0).floor() as usize, ((q[1] / s - oy as f32) / 2.0).floor() as usize);
+        let name = tbl.get(MaterialId(*mt)).map_or("?".into(), |t| t.name.clone());
+        let (gx, gy) = ((q[0] / s - ox as f32) / 2.0, (q[1] / s - oy as f32) / 2.0);
+        let (cu, cv) = at(&corr, gx, gy);
+        println!("  grain {name} px {:.2},{:.2} v {:.4},{:.4} corr {cu:.4},{cv:.4} cell {ci},{cj} {}{}{}/{}{}{}/{}{}{}", q[0] / s, q[1] / s, q[2], q[3],
+            k_at(ci as i64 - 1, cj as i64 + 1), k_at(ci as i64, cj as i64 + 1), k_at(ci as i64 + 1, cj as i64 + 1),
+            k_at(ci as i64 - 1, cj as i64), k_at(ci as i64, cj as i64), k_at(ci as i64 + 1, cj as i64),
+            k_at(ci as i64 - 1, cj as i64 - 1), k_at(ci as i64, cj as i64 - 1), k_at(ci as i64 + 1, cj as i64 - 1));
+        if !cells.contains(&(ci, cj)) {
+            cells.push((ci, cj));
+        }
+    }
+    // The neighbourhood of the moving cells, top row first: '#' terrain or sleep, '.' air, then per matter cell its
+    // grains' mean speed in mm/s ('0' under 5, then one digit per 10 mm/s, '+' past 90).
+    if let (Some(i0), Some(i1), Some(j0), Some(j1)) =
+        (cells.iter().map(|c| c.0).min(), cells.iter().map(|c| c.0).max(), cells.iter().map(|c| c.1).min(), cells.iter().map(|c| c.1).max())
+    {
+        let mut sum = vec![(0.0f32, 0u32); nc];
+        for ((q, _), &z) in parts.iter().zip(&asleep) {
+            let (ci, cj) = (((q[0] / s - ox as f32) / 2.0).floor() as usize, ((q[1] / s - oy as f32) / 2.0).floor() as usize);
+            if !z && ci < nx && cj < ny {
+                let e = &mut sum[cj * nx + ci];
+                *e = (e.0 + q[2].hypot(q[3]), e.1 + 1);
+            }
+        }
+        for j in (j0.saturating_sub(4)..=(j1 + 4).min(ny - 1)).rev() {
+            let row: String = (i0.saturating_sub(6)..=(i1 + 6).min(nx - 1))
+                .map(|i| match k_at(i as i64, j as i64) {
+                    'm' => {
+                        let (t, n) = sum[j * nx + i];
+                        let mm = if n > 0 { 1000.0 * t / n as f32 } else { 0.0 };
+                        if mm < 5.0 { '0' } else if mm >= 90.0 { '+' } else { char::from(b'0' + (mm / 10.0) as u8) }
+                    }
+                    k => k,
+                })
+                .collect();
+            println!("  map {j:3} {row}");
+        }
+        println!("  map cols from {}", i0.saturating_sub(6));
+    }
+    for &(i, j) in &cells {
+        if i == 0 || j == 0 || i + 1 >= nx || j + 1 >= ny {
+            continue;
+        }
+        let c = j * nx + i;
+        let (ii, jj) = (i as i64, j as i64);
+        let rows: Vec<String> = (-1..=1).rev().map(|b| (-1..=1).map(|a| k_at(ii + a, jj + b)).collect()).collect();
+        let p = phi[c] * 1000.0 * h / dt.max(1e-9);
+        let srate = u(i + 1, j) - u(i, j) - v(i, j + 1) + v(i, j);
+        println!(
+            "  cell {i},{j} [{}] grains {:.2} sin {:.3} p {p:.1} Pa W {:.1} Pa | u {:.4} {:.4} v {:.4} {:.4} | s bound {:.2} imp {:.2} rate {srate:.5}",
+            rows.join("/"),
+            gsum[c] / FX,
+            if gsum[c] > 0.0 { gsum[nc + c] / gsum[c] } else { 0.0 },
+            fr[c],
+            u(i, j),
+            u(i + 1, j),
+            v(i, j),
+            v(i, j + 1),
+            cell_bound(c, pa(acc[c])),
+            pa(acc[c]),
+        );
+        for (a, b) in [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)] {
+            let k = b * (nx + 1) + a;
+            let tr = u(a, b) - u(a, b - 1) + v(a, b) - v(a - 1, b);
+            let ot: f32 = {
+                let mut t = 0.0;
+                let mut n = 0.0;
+                for (da, db) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let (x, y) = (a + da - 1, b + db - 1);
+                    if kind[y * nx + x] == 1 {
+                        t += acc[y * nx + x];
+                        n += 1.0;
+                    }
+                }
+                t / f32::max(n, 1.0)
+            };
+            let bound = if fr[3 * nc + k] > 0.0 { corner_bound(k, pa(ot)) } else { 0.0 };
+            let disc = pa(acc[nc + k]).hypot(pa(ot));
+            println!("    corner {a},{b} bound {bound:.2} tau {:.2} s~ {:.2} disc/bound {:.3} rate {tr:.5}", pa(acc[nc + k]), pa(ot), if bound > 0.0 { disc / bound } else { 0.0 });
+        }
+    }
+    Ok(())
 }
