@@ -235,6 +235,55 @@ the word count by up to 49 per step, which is why `ERASE_RECTS` is a counted lim
 - Not modelled yet: yaw in gel and water (rounds go sideways after a neck; the area cap stands in), shattering of
   ball rounds on hard targets, heat. Each is a later row or column, not a change of law.
 
+## Revision, 2026-10-26: as built (branch impacts-force)
+
+What the build settled that the proposal left open or got wrong:
+
+- **No rebound once the nose has flowed.** A body whose area has grown past its strength turns off a rigid face only
+  while it has not flowed; after that it stops or goes on in.
+- **Grains have no strength at the surface.** Before the nose is a diameter into loose grains the stress is the
+  inertial term only, `C rho v^2 / 2` (`resist::surface_stress`): grains' strength is friction under overburden and
+  grows from zero with depth (Katsuragi and Durian 2007, Nature Physics 3:420). `R_t` and `B` are fitted to bulk
+  penetration. With them at the surface lead skipped off sand under 2 degrees; without them the critical angle is
+  6.5 (7.62) to 9.8 (00 buck), against Soliman, Reid and Johnson's about 7 for lead.
+- **A rigid turn at the surface leaves the surface.** A body turned outward at zero depth is moved off along its new
+  velocity and its contact reset, and counts as a ricochet; before this it slid along inside the first pixel with the
+  resistance off (`rigid && pn_in > 0`).
+- **The splash budget counts ground.** The forward balance of a splash lands on any pixel the kernel covers, packed
+  ground included, which may unjam and break; the budget now counts every non-empty pixel's share, so the energy
+  handed out as motion never exceeds the energy lost (it did by 4 % at 7.62 into packed sand at 1.5 cm).
+- **Lifted pixels.** A lifted pixel's momentum is the body's while it flies and is counted where it lands (applied)
+  or leaves (the new `departed` row, also for rounds that leave the world or age out); only its energy is counted at
+  the lift. Past the world's edge holds whatever it is handed and never breaks or chips.
+- **A round is handed to the matter under `v_solver`.** `v_solver = substeps_affordable x cfl x cell x tick_hz`
+  (`data/budget.toml` `substeps_affordable = 4`; 28.8 m/s at 1.5 cm): a lifted pixel or chip slower than it rejoins
+  the solver; nothing is handed a faster speed.
+- **The impulse word.** On the GPU an impulse is an eraser rectangle with word `(px, py, 2, 0)`, momentum over
+  `rho_ref s^3`. `impulse_sum` adds `(1 + d)` of each particle inside to a per-rectangle sum (fixed point, a 1024th),
+  kept at the end of the tally because pour.wgsl is at Chrome's ten storage buffers a stage; `leave_count` adds the
+  momentum over that mass to each particle's velocity; `leave_commit` clears the sums. With no particle there by
+  then (the game's loose map is a few frames old) the momentum is lost and not counted: a known gap, to close with a
+  readback of the empty rectangles.
+- **`fly()` record 3** is a chip of broken ground: `3, x, y, vx, vy, material`. The demo counts it and the recorder
+  files it with the tick's impact. Grenades report their body's position.
+- **A grenade bursts on the tick nearest its fuse**, not a tick late to rounding.
+- **Bands corrected from the research note.** A fragment in water: the note's 6 cm does not follow from its own law;
+  `L = 2m / (C rho A)` gives 0.21 m, and the test asks under 1 % of the energy past 0.5 m. Steel: 2.4 to 2.6 cm at
+  both pixels, the band is under 3 cm (the note's 1.5 to 2 cm is the crater, not the dent the march measures).
+  7.62 off water: Johnson and Reid's law for the sphere of the same mass per presented area, 2.9 degrees, within
+  20 %.
+- **`impact_pa`** leaves the page's materials JSON. The column stays in `data/materials.toml` and the materials crate
+  while `crates/harness/examples/debris.rs` (ADR 0064's prototype) reads it; drop both together.
+
+Open after the build (game harness on the branch viewer, 3 seeds):
+
+- `cover`: 7 of 10 rifle rounds through 45 cm of packed sand, median depth 0.28 m, as before the change. One round
+  goes about 11 cm (the law's 103 to 118 mm); each breaks 2 x 2 px cells, 3 cm wide against a 5.7 mm bore, and the
+  chips leave the bore, so the next round finds a tunnel. The cavity should mostly close behind the round.
+- `settle`: still 4.4 to 5.4 s after the last blast against 3 (before: 2.15); the rubble stops moving by the end.
+  Not diagnosed.
+- Unchanged from master: `walk`, `fire-recoil`, `blast-ground`, `pool`. Now in band: `blast-wall`, `mass`.
+
 ## CPU backport
 
 The CPU sim is the oracle and frozen (ADR 0035), but this rule lives above both: jp-play's `Matter` has a CPU

@@ -44,5 +44,5 @@ section.
 | the pour as a volume source (ADR 0061): matter placed into a full cell asks b1 for that outflow over the tick | yes | no (no hose; the tap packs little) | small: a per-cell count at spawn, one term in the divergence RHS |
 | impacts (ADR 0064): `strike` marching rounds, breaking ground by `impact_pa`, the kick in the eraser | yes | no | small: the rule already reads the CPU sim; the kick is a velocity on the CPU erase |
 | the character (ADR 0065, proposed): grid controller, active ragdoll in rapier, silhouette stamped as a body | planned | planned | small: the rig is CPU code on the CPU world; the loose query reads the CPU particles, the mask is a CPU body |
-| impacts by force (ADR 0066, proposed): the march, breaking by stress and work, the impulse hand-off | planned | planned | small: jp-play is engine-free; CPU `Matter` is the test oracle |
+| impacts by force (ADR 0066): the march, breaking by stress and work, the impulse hand-off | yes (branch impacts-force) | test grid only (`crates/play/tests/common`) | small: jp-play is engine-free; a CPU `Matter` over `sim.world` adds `p / m` to the particles in the pixel and breaks by the CPU erase |
 | the enemy (ADR 0067, proposed): skin, components, behaviour | planned | planned | none: rules above the engine |

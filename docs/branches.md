@@ -158,6 +158,30 @@ Blast debris that blew up instead of settling (#10), plus #31 and #39. Master pl
 - Watch the bunker's foot after the last grenade: a few grains sliding for several seconds is the creep that is still
   open. Tell me if anything else keeps moving.
 
+## impacts-force
+
+Impacts by force (#36, ADR 0066): a round marches through what it hits, slowed by each material's stress, and breaks
+ground by work, not by a speed threshold. What it hits is pushed by the momentum it loses. The demo is at
+/b/impacts-force/demo/.
+
+### State
+- A round loses speed by drag and strength pixel by pixel. Ground breaks where the stress beats its strength and the
+  work done pays for the break. Loose grains and water take the lost momentum as a push, shared over the particles
+  there. Chips and lifted pixels fly with the round until they slow under the solver's limit (about 29 m/s at
+  1.5 cm), then rejoin the matter.
+- Shallow shots skip off sand and water at about the measured angles (7 to 10 degrees for sand). Rounds that have
+  flattened stop or go in, they don't bounce. Grenades burst on their fuse tick.
+- Game harness against master: `blast-wall` and `mass` now in band. Still wrong: `cover` (7 of 10 rifle rounds
+  through 45 cm of packed sand; each one leaves a 3 cm tunnel the next goes down), `settle` (rubble moves 4.4 to 5.4
+  s after the last blast, master 2.2 s). `walk`, `fire-recoil`, `blast-ground` and `pool` as on master.
+
+### Try
+- Shoot the sand bank at a low angle, then steeper. Under about 7 degrees rounds should skip off; steeper, they go in
+  and throw sand forward and up.
+- Rifle the same spot in packed sand ten times. Compare the depth of the hole with master. The tunnel shows here.
+- Shoot into a pool: the water should splash and the rounds should stop within a few centimetres.
+- Grenade the bunker and watch the rubble settle: it takes longer here than on master.
+
 ## viscosity-mg
 
 Parked: a multigrid solver for thick liquids (ADR 0048 stage B). Converges, but it shows the approach is wrong for tar.
