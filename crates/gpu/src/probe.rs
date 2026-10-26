@@ -17,6 +17,12 @@ impl GpuMatter {
         Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(&self.kind, 4 * u64::from(self.p.nx * self.p.ny))?))
     }
 
+    /// The pressure potential the first solve left (`phi`, the warm start the next substep takes), per cell, waiting
+    /// for the GPU.
+    pub fn potential(&self) -> Result<Vec<f32>, String> {
+        Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(&self.solver.x[0], 4 * u64::from(self.p.nx * self.p.ny))?))
+    }
+
     /// Zeroes the solver's diagnosis scalars (4 to 7), so the next read covers the ticks since.
     pub fn reset_solver_scalars(&self) {
         self.gpu.queue.write_buffer(&self.solver.scal, 16, bytemuck::cast_slice(&[0.0f32; 4]));
