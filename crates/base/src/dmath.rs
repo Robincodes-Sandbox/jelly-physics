@@ -117,6 +117,61 @@ pub fn exp(x: f32) -> f32 {
     sum * f32::from_bits(((k as i32 + 127) as u32) << 23)
 }
 
+const FRAC_PI_2: f32 = core::f32::consts::FRAC_PI_2;
+const FRAC_PI_6: f32 = core::f32::consts::FRAC_PI_6;
+const SQRT_3: f32 = 1.732_050_8;
+const TAN_PI_12: f32 = 0.267_949_2;
+
+/// arctan, for the character's angles (pixel-game-4#11): |x| > 1 folds to pi/2 - atan(1/x), above tan 15 degrees
+/// atan(x) = pi/6 + atan((sqrt 3 x - 1) / (x + sqrt 3)), then the odd series to t^13 (|t| <= tan 15, truncation
+/// under 1e-9). NaN gives 0; the infinities pi/2 with their sign.
+pub fn atan(x: f32) -> f32 {
+    if x.is_nan() {
+        return 0.0;
+    }
+    let (sign, a) = if x < 0.0 { (-1.0, -x) } else { (1.0, x) };
+    let (fold, a) = if a > 1.0 { (true, 1.0 / a) } else { (false, a) };
+    let (base, t) = if a > TAN_PI_12 { (FRAC_PI_6, (SQRT_3 * a - 1.0) / (a + SQRT_3)) } else { (0.0, a) };
+    let t2 = t * t;
+    let mut term = t;
+    let mut sum = t;
+    let mut k = 1.0f32;
+    for _ in 0..6 {
+        term = -term * t2;
+        k += 2.0;
+        sum += term / k;
+    }
+    let r = base + sum;
+    sign * if fold { FRAC_PI_2 - r } else { r }
+}
+
+/// The angle of (x, y) from +x, in [-pi, pi]; (0, 0) and non-finite input give 0.
+pub fn atan2(y: f32, x: f32) -> f32 {
+    const PI: f32 = core::f32::consts::PI;
+    if !(x.is_finite() && y.is_finite()) || (x == 0.0 && y == 0.0) {
+        return 0.0;
+    }
+    if x.abs() >= y.abs() {
+        let r = atan(y / x);
+        if x > 0.0 {
+            r
+        } else if y >= 0.0 {
+            r + PI
+        } else {
+            r - PI
+        }
+    } else {
+        let r = -atan(x / y);
+        if y > 0.0 { FRAC_PI_2 + r } else { -FRAC_PI_2 + r }
+    }
+}
+
+/// arccos of `x` clamped to [-1, 1], through atan2 so it keeps its digits at both ends. NaN gives 0.
+pub fn acos(x: f32) -> f32 {
+    let x = if x.is_nan() { 1.0 } else { x.clamp(-1.0, 1.0) };
+    atan2(sqrt((1.0 - x) * (1.0 + x)), x)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,5 +206,28 @@ mod tests {
         }
         assert!((ln(1e30) - 1e30f32.ln()).abs() < 1e-4);
         assert!((ln(1e-30) - 1e-30f32.ln()).abs() < 1e-4);
+    }
+
+    #[test]
+    fn atan_atan2_acos_match_platform_closely() {
+        use core::f32::consts::PI;
+        for i in -4000..=4000 {
+            let x = i as f32 * 0.01;
+            assert!((atan(x) - x.atan()).abs() < 1e-6, "atan {x}");
+            let c = i as f32 / 4000.0;
+            assert!((acos(c) - c.acos()).abs() < 2e-6, "acos {c}");
+        }
+        for i in 0..720 {
+            let a = (i as f32 - 359.5) * DEG;
+            for r in [1e-3f32, 0.5, 20.0] {
+                let (y, x) = (r * a.sin(), r * a.cos());
+                assert!((atan2(y, x) - y.atan2(x)).abs() < 2e-6, "atan2 {a}");
+            }
+        }
+        assert_eq!(atan2(0.0, 0.0), 0.0);
+        assert_eq!(atan2(f32::NAN, 1.0), 0.0);
+        assert_eq!(atan(f32::NAN), 0.0);
+        assert!((atan(f32::INFINITY) - FRAC_PI_2).abs() < 1e-7);
+        assert!((atan2(0.0, -1.0) - PI).abs() < 1e-7 && (atan2(-1.0, 0.0) + FRAC_PI_2).abs() < 1e-7);
     }
 }

@@ -73,6 +73,27 @@ own crate on a lockstep clock. Off master 596b2e5, not merged. Behaviour is mean
   slow (another heavy tab) should no longer slow the game down until under about 15 fps.
 - The sandbox at /b/foundation/ should look exactly as master's.
 
+## character
+
+The figure (pixel-game-4#11, ADR 0065, ADR 0069), plan `docs/plans/character-build.md` steps 1 to 3: a new crate,
+`jp-character`, not wired into the demo yet, so this branch's viewer is master's. Not merged.
+
+### State
+- Step 1: `data/character.toml` (16 segments, 75.02 kg, joints, tone, controller, sole traction with sources) and
+  the skeleton: forward kinematics, limits, mirroring. Standing COM 0.998 m, crown 1.750 m.
+- Step 2: two-bone IK (worst miss 4 um over 10 000 targets), DLS spine solve (99 % within 1 cm in 8 steps), quintic
+  inertialization (no jump in value or velocity), the silhouette's raster (58 px tall at 3 cm, rim and one eye pixel).
+- Step 3: the controller on the pixel grid through jp-play's `Matter`: 3 px step walked, 4 refused; rock held and
+  climbed at 45 degrees, slid off at 50; jump apex 0.452 m, 0.314 with a 15 kg pack; coyote 0.1 s and buffer 0.12 s
+  to the tick; 3.48 m/s at 0.3 s on turf; 6.24 m slide on ice from 3.5 m/s; 10 000 random ticks never in a solid
+  pixel. `cargo test -p jp-character`: 24 tests.
+- Next: plan step 4 onward (the ragdoll on rapier2d multibodies, tone, stumble and fall), then the animation layer and
+  wiring into the demo (step 11).
+
+### Try
+- Nothing to see in the viewer yet. `cargo test -p jp-character -- --nocapture` prints every number.
+- Robin's call: drive_n 900 N meets the plan's 0.3 s to 3.5 m/s but is above a sprinter's 525 to 750 N (0.4 s).
+
 ## master
 
 The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default. `?flats=3` opens the hinterland.

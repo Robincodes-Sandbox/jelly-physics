@@ -17,6 +17,7 @@ reads every `Cargo.toml` and fails if an edge points up.
 | 5 | `jp-render` | snapshot to RGBA, CPU |
 | 6 | `jp-scene` | scenes and what a shell starts a world from (ADR 0068) |
 | 6 | `jp-play` | the game rules behind a `Matter` trait (ADR 0068) |
+| 7 | `jp-character` | the figure: skeleton, IK, silhouette raster, the controller on the grid (ADR 0069) |
 | 7 | `jp-harness` | measures, bands, contact sheets, films, report |
 | 8 | `jp-web` | the wasm viewer shell |
 | 8 | `jp-webgpu` | the viewer's WebGPU path: the GPU solver in a canvas (ADR 0032) |

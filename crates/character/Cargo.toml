@@ -1,0 +1,15 @@
+[package]
+name = "jp-character"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+# The character (ADR 0065, ADR 0069, pixel-game-4#11): the skeleton from `data/character.toml`, the planar tools
+# (IK, inertialization, the silhouette's raster) and the controller on the pixel grid, which reads the world through
+# jp-play's `Matter`. Engine-free, like jp-play: the shells adapt their world, the tests a plain grid.
+[dependencies]
+jp-base.workspace = true
+jp-materials.workspace = true
+jp-play.workspace = true
+serde.workspace = true
+toml.workspace = true
