@@ -43,3 +43,4 @@ section.
 | the pressure anchor (ADR 0060): a diagonal shift per face to a sleeping cell, so a pocket sealed by sleep leaves CG solvable | yes | yes, exactly: pockets zero-meaned (ADR 0023) | none: the CPU's form is the exact one |
 | the pour as a volume source (ADR 0061): matter placed into a full cell asks b1 for that outflow over the tick | yes | no (no hose; the tap packs little) | small: a per-cell count at spawn, one term in the divergence RHS |
 | impacts (ADR 0064): `strike` marching rounds, breaking ground by `impact_pa`, the kick in the eraser | yes | no | small: the rule already reads the CPU sim; the kick is a velocity on the CPU erase |
+| the character (ADR 0065, proposed): grid controller, active ragdoll in rapier, silhouette stamped as a body | planned | planned | small: the rig is CPU code on the CPU world; the loose query reads the CPU particles, the mask is a CPU body |
