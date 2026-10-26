@@ -1,0 +1,85 @@
+flowchart BT
+  subgraph L0[rank 0]
+    jp_base["jp-base<br/>592 lines"]
+  end
+  subgraph L1[rank 1]
+    jp_materials["jp-materials<br/>714 lines ! 9"]
+  end
+  subgraph L2[rank 2]
+    jp_world["jp-world<br/>412 lines ! 14"]
+  end
+  subgraph L3[rank 3]
+    jp_bodies["jp-bodies<br/>627 lines"]
+    jp_gpu["jp-gpu<br/>10155 lines ! 5,9,10,12,13"]
+    jp_matter["jp-matter<br/>2594 lines"]
+  end
+  subgraph L4[rank 4]
+    jp_sim["jp-sim<br/>1010 lines ! 14"]
+  end
+  subgraph L5[rank 5]
+    jp_render["jp-render<br/>562 lines"]
+  end
+  subgraph L6[rank 6]
+    jp_harness["jp-harness<br/>12386 lines ! 2,15"]
+  end
+  subgraph L7[rank 7]
+    jp_web["jp-web<br/>338 lines ! 2"]
+    jp_webgpu["jp-webgpu<br/>759 lines ! 1,2,3,6,7,8,10,11,14,15,16"]
+  end
+  subgraph L8[rank 8]
+    page_demo["public/demo (game page)<br/>319 lines ! 1,4,6,7,10"]
+    page_viewer["public/viewer (viewer, tools, hose)<br/>2135 lines ! 17"]
+  end
+  jp_bodies --> jp_base
+  jp_bodies --> jp_materials
+  jp_bodies --> jp_world
+  jp_gpu --> jp_base
+  jp_gpu --> jp_materials
+  jp_gpu --> jp_world
+  jp_harness --> jp_base
+  jp_harness --> jp_gpu
+  jp_harness --> jp_materials
+  jp_harness --> jp_matter
+  jp_harness --> jp_render
+  jp_harness --> jp_sim
+  jp_harness --> jp_world
+  jp_matter --> jp_base
+  jp_matter --> jp_materials
+  jp_matter --> jp_world
+  jp_render --> jp_materials
+  jp_render --> jp_sim
+  jp_sim --> jp_base
+  jp_sim --> jp_bodies
+  jp_sim --> jp_materials
+  jp_sim --> jp_matter
+  jp_sim --> jp_world
+  jp_web --> jp_harness
+  jp_web --> jp_materials
+  jp_web --> jp_render
+  jp_web --> jp_sim
+  jp_webgpu --> jp_base
+  jp_webgpu --> jp_gpu
+  jp_webgpu --> jp_harness
+  jp_webgpu --> jp_materials
+  jp_webgpu --> jp_render
+  jp_webgpu --> jp_sim
+  jp_webgpu --> jp_world
+  jp_world --> jp_base
+  jp_world --> jp_materials
+  page_demo --> jp_webgpu
+  page_viewer --> jp_webgpu
+  page_viewer --> jp_web
+  page_demo -.-|co-change| jp_webgpu
+  jp_gpu -.-|co-change| jp_materials
+  jp_gpu -.-|co-change| jp_harness
+  linkStyle 23 stroke:#c2410c,stroke-width:3px
+  linkStyle 29 stroke:#c2410c,stroke-width:3px
+  style jp_materials stroke:#b7791f,stroke-width:3px
+  style jp_world stroke:#b7791f,stroke-width:3px
+  style jp_gpu stroke:#c2410c,stroke-width:3px
+  style jp_harness stroke:#c2410c,stroke-width:3px
+  style jp_sim stroke:#b7791f,stroke-width:3px
+  style jp_web stroke:#c2410c,stroke-width:3px
+  style jp_webgpu stroke:#c2410c,stroke-width:3px
+  style page_demo stroke:#c2410c,stroke-width:3px
+  style page_viewer stroke:#85827a,stroke-width:3px

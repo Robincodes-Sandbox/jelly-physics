@@ -1,0 +1,34 @@
+{
+  "date": "2026-10-26",
+  "commit": "cf190b1",
+  "pages": {
+    "page:demo": {"label": "public/demo (game page)", "lines": 319, "rank": 8},
+    "page:viewer": {"label": "public/viewer (viewer, tools, hose)", "lines": 2135, "rank": 8}
+  },
+  "page_edges": [["page:demo", "jp-webgpu"], ["page:viewer", "jp-webgpu"], ["page:viewer", "jp-web"]],
+  "bad_edges": [["jp-webgpu", "jp-harness"], ["jp-web", "jp-harness"]],
+  "hidden": [
+    ["page:demo", "jp-webgpu", "positional event floats, stride 6 (demo.js:121, strike.rs:33)"],
+    ["jp-gpu", "jp-materials", "heat.rs/heat.wgsl co-change with materials/lib.rs 0.78-0.80"],
+    ["jp-gpu", "jp-harness", "live.rs with bin/jp/live.rs 1.00 (7)"]
+  ],
+  "findings": [
+    {"n": 1, "sev": "high", "at": ["jp-webgpu", "page:demo"], "title": "Game rules live in the wasm-only shell and the page"},
+    {"n": 2, "sev": "high", "at": ["jp-harness", "jp-webgpu", "jp-web"], "title": "Shells depend on the tools crate; engine coupling lives in it"},
+    {"n": 3, "sev": "high", "at": ["jp-webgpu"], "title": "Two owners of ground, decisions from two sources"},
+    {"n": 4, "sev": "high", "at": ["page:demo"], "title": "The game is not on a fixed step and is not deterministic"},
+    {"n": 5, "sev": "high", "at": ["jp-gpu"], "title": "Passes wired by enumeration in GpuMatter"},
+    {"n": 6, "sev": "mid", "at": ["page:demo", "jp-webgpu"], "title": "Three collision and flight implementations"},
+    {"n": 7, "sev": "mid", "at": ["jp-webgpu", "page:demo"], "title": "Bare constants and material ids in game logic"},
+    {"n": 8, "sev": "mid", "at": ["jp-webgpu"], "title": "GpuView is one object for five clients"},
+    {"n": 9, "sev": "mid", "at": ["jp-materials", "jp-gpu"], "title": "Every mechanic edits materials/lib.rs; per-pass material packing"},
+    {"n": 10, "sev": "mid", "at": ["jp-webgpu", "page:demo", "jp-gpu"], "title": "Per-frame copies, blocking reads and hot-path allocation"},
+    {"n": 11, "sev": "low", "at": ["jp-webgpu"], "title": "Untyped boundary records: event floats, hand-built JSON"},
+    {"n": 12, "sev": "low", "at": ["jp-gpu"], "title": "Anonymous per-dispatch Cfg fields a..e"},
+    {"n": 13, "sev": "low", "at": ["jp-gpu"], "title": "Parked hinterland state in the 2D hot structs"},
+    {"n": 14, "sev": "mid", "at": ["jp-webgpu", "jp-sim", "jp-world"], "title": "No gate: clippy never denied, wasm crate never linted or tested"},
+    {"n": 15, "sev": "low", "at": ["jp-webgpu", "jp-harness"], "title": "Two hand-rolled FNV hashes beside StateHasher"},
+    {"n": 16, "sev": "low", "at": ["jp-webgpu"], "title": "spray has no caller; throw_held runs every tick"},
+    {"n": 17, "sev": "low", "at": ["page:viewer"], "title": "viewer.js at the 600-line limit, coupled to tools.js and hose.js"}
+  ]
+}
