@@ -43,7 +43,7 @@ pub struct Eye {
 pub struct Silhouette {
     /// k of the polynomial smooth minimum, m.
     pub blend_m: f32,
-    /// The pixel step towards the light, facing +x.
+    /// The pixel step towards the light, in the world.
     pub light: [i32; 2],
 }
 

@@ -2,6 +2,9 @@
 //! `data/character.toml`. Metres, kilograms, seconds and radians; positions y up, the figure facing +x unless mirrored.
 
 pub mod data;
+pub mod ik;
+pub mod inertial;
+pub mod raster;
 pub mod skeleton;
 
 pub use data::{ControllerParams, Eye, Silhouette, SoleRow, Tone, Tones};
