@@ -71,6 +71,18 @@ pub struct Tones {
     pub dead: Tone,
 }
 
+/// The active ragdoll's surface and root spring (ADR 0065 layer 4, ADR 0071).
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RigParams {
+    pub friction: f32,
+    pub restitution: f32,
+    pub root_w_rad_s: f32,
+    pub root_zeta: f32,
+    pub assist_kp_n_m_rad: f32,
+    pub assist_kd_n_m_s_rad: f32,
+}
+
 /// The controller's constants (ADR 0065 layer 1), SI.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -111,6 +123,7 @@ pub struct File {
     pub eye: Eye,
     pub silhouette: Silhouette,
     pub tone: Tones,
+    pub rig: RigParams,
     pub controller: ControllerParams,
     pub sole: Vec<SoleRow>,
 }
@@ -159,6 +172,10 @@ pub fn parse(text: &str) -> Result<File, String> {
         tone.check(name)?;
     }
     f.controller.check()?;
+    let r = &f.rig;
+    if ![r.friction, r.restitution, r.root_w_rad_s, r.root_zeta, r.assist_kp_n_m_rad, r.assist_kd_n_m_s_rad].iter().all(|v| v.is_finite() && *v >= 0.0) {
+        return Err("character.toml: rig: a value is negative or not finite".into());
+    }
     if !(f.silhouette.blend_m.is_finite() && f.silhouette.blend_m >= 0.0) {
         return Err("character.toml: silhouette.blend_m must be finite and not negative".into());
     }

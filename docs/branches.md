@@ -94,6 +94,41 @@ The figure (pixel-game-4#11, ADR 0065, ADR 0069), plan `docs/plans/character-bui
 - Nothing to see in the viewer yet. `cargo test -p jp-character -- --nocapture` prints every number.
 - Robin's call: drive_n 900 N meets the plan's 0.3 s to 3.5 m/s but is above a sprinter's 525 to 750 N (0.4 s).
 
+## character-rig
+
+Plan steps 4 and 5 of `docs/plans/character-build.md` (pixel-game-4#11): the articulation API in jp-bodies and
+standing. Cut from master e9737bf. Paused 2026-10-26 by Robin mid step 4; WIP, not merged, nothing in the viewer.
+
+### State
+- Builds and is clippy-clean for jp-bodies and jp-character (gate.sh not run). Written, not yet verified:
+  `crates/bodies/src/rig.rs` (RoundCone, LinkSpec, RigSpec, RigId, LinkPose; `add_rig`, `rig_targets`, `rig_caps`,
+  `rig_root`, `rig_impulse` with an angular part, `rig_link_mass`, `rig_pose`, `remove_rig`; one multibody per rig,
+  self contacts off, limp = motor max force 0, impulses summed and delivered as force J/dt over the next step),
+  wired into `lib.rs` (step runs with rigs and no bodies, `rig_forces` before the step, rigs hashed). `lib.rs` is
+  now ~437 lines, over the 400 soft limit.
+- `crates/character/src/rig.rs` (skeleton to RigSpec, link frames world-aligned at the zero pose so joint angle =
+  flex sign x flexion; `root_wrench` the root spring and assist), `src/tone.rs` (tone with the get-up ramp), `[rig]`
+  table in `data/character.toml` parsed in `data.rs` (friction 0.9, restitution 0 taken as the lesser, root w 6,
+  assist kp 300, kd 60: starting values). jp-character now depends on jp-bodies; dev-deps jp-world, rapier2d.
+- Spike `crates/character/tests/rig_spike.rs` with `tests/rigkit/mod.rs`, first run (numbers NOT yet trusted):
+  multibody free fall 9.769 m/s2, limp-drop energy rise 9.45 J, limit overshoot 2.01 deg, joint gap 16.8 mm,
+  lowest 0.061 m against the 0.12 m floor, stood on motors 2.20 s, 0.14 ms a tick; impulse joints 9.810, 290 J,
+  180 deg, 73 mm, 0.109 m, 1.22 s, 0.02 ms. A multibody joint gap of 17 mm and the 6 cm dip below the floor point to
+  a measurement or placement bug (rig_pose's origin/angle against the spike's own FK, or `add_rig`'s displacement
+  indexing), not physics; the impulse variant's 180 deg is likely a wrap at a limit near pi. Check those first.
+
+### Next
+1. Debug the spike's measures: compare `rig_pose` right after `add_rig` with `rigkit::frames` (gap should be ~0), then
+   the drop. Fix, rerun, choose (multibody unless worse), commit the numbers.
+2. Step-4 verification tests (free fall 9.81 +- 0.05, energy rise under 0.1 J, limits within 2 deg, 100 random-pose
+   drops finite and above the floor, rig_impulse momentum equals sum r x dp within 1e-4), ADR 0071 (check the number),
+   `docs/backport.md` row, split `lib.rs` under 400.
+3. Step 5 standing test (10 s: COM 0.97-1.00 m, pelvis drift under 5 mm, spring vertical force under 30 % of weight;
+   spring-off baseline), then `tools/gate.sh`.
+
+### Try
+- `cargo test --release -p jp-character --test rig_spike -- --nocapture` prints the spike's two rows.
+
 ## master
 
 The 2D engine (ADR 0062, 2026-10-25): hinterland's code with one flat by default. `?flats=3` opens the hinterland.

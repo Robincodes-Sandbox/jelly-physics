@@ -7,9 +7,11 @@ pub mod ground;
 pub mod ik;
 pub mod inertial;
 pub mod raster;
+pub mod rig;
 pub mod skeleton;
+pub mod tone;
 
-pub use data::{ControllerParams, Eye, Silhouette, SoleRow, Tone, Tones};
+pub use data::{ControllerParams, Eye, RigParams, Silhouette, SoleRow, Tone, Tones};
 pub use skeleton::{Joint, Pose2, Segment, Side, Skeleton, mirror};
 
 /// Everything in `data/character.toml`, checked.
@@ -19,6 +21,7 @@ pub struct Character {
     pub eye: Eye,
     pub silhouette: Silhouette,
     pub tone: Tones,
+    pub rig: RigParams,
     pub controller: ControllerParams,
     pub sole: Vec<SoleRow>,
 }
@@ -27,7 +30,7 @@ impl Character {
     pub fn parse(text: &str) -> Result<Character, String> {
         let f = data::parse(text)?;
         let skeleton = Skeleton::new(&f)?;
-        Ok(Character { skeleton, eye: f.eye, silhouette: f.silhouette, tone: f.tone, controller: f.controller, sole: f.sole })
+        Ok(Character { skeleton, eye: f.eye, silhouette: f.silhouette, tone: f.tone, rig: f.rig, controller: f.controller, sole: f.sole })
     }
 
     /// The figure as committed.

@@ -383,6 +383,17 @@ zeta = 0.3
 root_n = [0.0, 0.0]
 assist_n_m = 0.0
 
+# The active ragdoll (ADR 0065 layer 4, ADR 0071): its surface and the root spring that ties the pelvis to the
+# controller's box. The spring is a PD at root_w_rad_s on the body's mass, k = m w^2 = 2700 N/m and c = 2 zeta m w =
+# 900 N s/m at 75 kg, soft enough that it saturates (tone's root_n) about 9 cm out. The assist turns the pelvis upright.
+[rig]
+friction = 0.9                # skin and clothing on rock or wood, 0.5 to 1.0 (estimate); averaged with the ground's own
+restitution = 0.0             # a body does not bounce; taken as the lesser of the two sides
+root_w_rad_s = 6.0            # ADR 0065
+root_zeta = 1.0
+assist_kp_n_m_rad = 300.0     # the 60 N m cap at 0.2 rad (11 degrees) off upright; a starting value
+assist_kd_n_m_s_rad = 60.0
+
 # The controller (ADR 0065 layer 1, plan step 3): a box on the pixel grid moved by the forces on it.
 [controller]
 width_m = 0.45

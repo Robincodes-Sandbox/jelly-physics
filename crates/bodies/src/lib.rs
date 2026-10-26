@@ -3,9 +3,11 @@
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
 mod mask;
+mod rig;
 mod seams;
 
 pub use mask::{Mask, MassProps, Rect, rects};
+pub use rig::{LinkPose, LinkSpec, RigId, RigSpec, RoundCone};
 
 use jp_base::dmath::{DEG, tan};
 use jp_base::hash::StateHasher;
@@ -59,6 +61,8 @@ pub struct Bodies {
     index: HashMap<RigidBodyHandle, usize>,
     /// Bodies added since the last step: the solver's awake set takes them in only during the step.
     fresh: Vec<RigidBodyHandle>,
+    rigs: Vec<rig::Rig>,
+    next_rig: u32,
 }
 
 impl Default for Bodies {
@@ -72,6 +76,8 @@ impl Default for Bodies {
             forced: Vec::new(),
             index: HashMap::new(),
             fresh: Vec::new(),
+            rigs: Vec::new(),
+            next_rig: 0,
         }
     }
 }
@@ -309,7 +315,7 @@ impl Bodies {
     /// One tick of the rigid step. Returns the mass of the bodies that fell out of the bottom of the world (y = 0,
     /// ADR 0016), which are removed.
     pub fn step(&mut self, world: &World, table: &Table, settings: &Settings, dt: f32) -> f64 {
-        if self.bodies.is_empty() {
+        if self.bodies.is_empty() && self.rigs.is_empty() {
             return 0.0;
         }
         let s = settings.pixel_size_m;
@@ -329,6 +335,7 @@ impl Bodies {
         p.static_contact_softness = spring;
         p.max_ccd_substeps = settings.bodies.max_ccd_substeps as usize;
         self.mark_bullets(s, dt);
+        self.rig_forces(dt);
         self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
         let seams = seams::Seams { world, pixel_m: s };
         self.world.step_with_events(&seams, &());
@@ -411,6 +418,7 @@ impl Bodies {
             h.f32s(&[p.x_m, p.y_m, p.cos, p.sin, p.vx_m_s, p.vy_m_s, p.spin_rad_s]);
             h.u64(u64::from(p.sleeping));
         }
+        self.hash_rigs(h);
     }
 }
 
