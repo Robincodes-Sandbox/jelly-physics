@@ -89,16 +89,18 @@ async function once(name, sc, seed, { strip, photo }) {
   return { d, state, why, errors, pics, shots, rect };
 }
 
-// Several seeds' measures as one: the median of each number, its range kept for the page.
-function combine(list) {
+// Several seeds' measures as one: the median of each number over the seeds that measured it (an aborted seed gives
+// only the guard's), its range kept for the page. A seed that measured it as absent makes the median absent. The
+// guard's measures (`worst`) take the worst seed, not the median: one seed at 140 m/s is a machine at risk.
+function combine(list, worst = new Set()) {
   if (list.length === 1) return { values: list[0], range: {} };
-  const values = { ...list[0] }, range = {};
-  for (const k of Object.keys(list[0])) {
+  const values = Object.assign({}, ...[...list].reverse()), range = {};
+  for (const k of Object.keys(values)) {
     if (k.startsWith('_')) continue;
-    const v = list.map((x) => x[k]).filter((x) => typeof x === 'number' && Number.isFinite(x));
+    const has = list.filter((x) => k in x), v = has.map((x) => x[k]).filter((x) => typeof x === 'number' && Number.isFinite(x));
     if (!v.length) continue;
     const s = [...v].sort((a, b) => a - b);
-    values[k] = v.length < list.length ? null : s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+    values[k] = worst.has(k) ? s.at(-1) : v.length < has.length ? null : s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
     range[k] = [s[0], s.at(-1), v.length];
   }
   return { values, range };
@@ -118,9 +120,9 @@ for (const name of run) {
   for (const r of runs) {
     if (r.state !== 'done') aborted ||= `seed ${r.seed}: ${r.why || r.state}`;
     if (!r.d) continue;
-    try { measured.push({ ...sc.measure(r.d), ...m.guard(r.d) }); } catch (e) { aborted ||= `seed ${r.seed}: measure: ${e.message}`; }
+    try { measured.push(r.state === 'done' ? { ...sc.measure(r.d), ...m.guard(r.d) } : m.guard(r.d)); } catch (e) { aborted ||= `seed ${r.seed}: measure: ${e.message}`; }
   }
-  const { values: measures, range } = measured.length ? combine(measured) : { values: {}, range: {} };
+  const { values: measures, range } = measured.length ? combine(measured, new Set(bands.filter((b) => b.guard).map((b) => b.name))) : { values: {}, range: {} };
   const d = runs.find((r) => r.d)?.d;
   const judged = judge(name, d ?? { joints: [], feet: [], channels: {} }, measures, bands, aborted);
   for (const r of judged.rows) if (range[r.name]) r.range = range[r.name];
@@ -133,7 +135,7 @@ for (const name of run) {
   for (const r of judged.rows) {
     const band = r.low === null || r.low === undefined ? '' : `[${fmt(r.low)}, ${fmt(r.high)}]`;
     const spread = r.range && r.range[0] !== r.range[1] ? ` ${fmt(r.range[0])}..${fmt(r.range[1])}` : '';
-    console.log(`  ${r.verdict.padEnd(6)} ${(r.guard ? 'guard ' : '') + r.name.padEnd(r.guard ? 16 : 22)} ${fmt(r.value).padStart(9)} ${(r.unit ?? '').padEnd(6)} ${band.padEnd(16)} ${r.known ? r.known : ''}${r.verdict === 'absent' ? `needs ${r.needs}` : ''}${r.name === 'guard' || r.name === 'page error' ? r.why : ''}${spread}`);
+    console.log(`  ${r.verdict.padEnd(6)} ${(r.guard && r.name !== 'guard' ? 'guard ' : '') + r.name.padEnd(r.guard && r.name !== 'guard' ? 16 : 22)} ${fmt(r.value).padStart(9)} ${(r.unit ?? '').padEnd(6)} ${band.padEnd(16)} ${r.known ? r.known : ''}${r.verdict === 'absent' ? `needs ${r.needs}` : ''}${r.name === 'guard' || r.name === 'page error' ? r.why : ''}${spread}`);
   }
 
   let auditReport = null;
