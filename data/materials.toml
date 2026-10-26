@@ -16,7 +16,11 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 120.0e6     # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 debris = "gravel"
-source = "granite 2600 to 2700 kg/m3, friction 0.6 to 0.7, restitution 0.2 to 0.4; brief 5.5, typical; heat: granite, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 8.115e8
+resist_linear_pa_s_m = 0.0
+resist_drag = 1.0
+compressive_strength_pa = 1.5e8
+source = "granite 2600 to 2700 kg/m3, friction 0.6 to 0.7, restitution 0.2 to 0.4; brief 5.5, typical; heat: granite, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): R_t = S f'c, S = 82.6 f'c^-0.544 (Frew, Hanchak, Green and Forrestal 1998, from memory, unchecked) at granite's 150 MPa, extrapolated past the fit's 100 MPa; C 1 as for solids; sigma_c 150 MPa, typical handbook"
 
 [[material]]
 name = "water"
@@ -37,7 +41,10 @@ frozen = "ice"
 boil_c = 100.0
 vapour_latent_j_kg = 2.257e6   # at 100 C (steam tables)
 vapour = "steam"
-source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 0.0
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.3
+source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): a liquid has no strength, C 0.30 for a stable nose (Moxnes 2016 for gel; water decay length 2m/(C rho A) 1.05 m for a 5.56)"
 
 [[material]]
 name = "sand"
@@ -54,7 +61,10 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 5.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 1.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): sand: R_t a bearing strength 1 MPa, B fitted to the 7.62 M61 AP depth of 198 mm (my fit, estimate), C 0.65 Moxnes et al. 2016 doi 10.1016/j.dt.2015.12.004 (checked, abstract); docs/research/2026-10-26-impacts-and-enemies.md"
 
 [[material]]
 name = "brine"
@@ -69,7 +79,10 @@ specific_heat_j_kg_k = 3990.0
 conductivity_w_m_k = 0.58
 emissivity = 0.96
 temperature_c = 20.0
-source = "brine 1025 (sea water) to 1200 kg/m3, 0.0012 Pa s; brief 5.3, typical; heat: sea water, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 0.0
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.3
+source = "brine 1025 (sea water) to 1200 kg/m3, 0.0012 Pa s; brief 5.3, typical; heat: sea water, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): a liquid has no strength, C 0.30 for a stable nose (Moxnes 2016 for gel; water decay length 2m/(C rho A) 1.05 m for a 5.56)"
 
 [[material]]
 name = "oil"
@@ -87,7 +100,10 @@ temperature_c = 20.0
 boil_c = 250.0                 # kerosene distils over 150 to 300 C (from memory)
 vapour_latent_j_kg = 2.5e5      # kerosene about 250 kJ/kg (handbook, from memory)
 vapour = "fuel"
-source = "diesel or kerosene type 800 to 850 kg/m3, 0.002 to 0.005 Pa s; brief 5.3, typical; heat: kerosene and diesel, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 0.0
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.3
+source = "diesel or kerosene type 800 to 850 kg/m3, 0.002 to 0.005 Pa s; brief 5.3, typical; heat: kerosene and diesel, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): a liquid has no strength, C 0.30 for a stable nose (Moxnes 2016 for gel; water decay length 2m/(C rho A) 1.05 m for a 5.56)"
 
 [[material]]
 name = "crude"
@@ -105,7 +121,10 @@ temperature_c = 20.0
 boil_c = 300.0                 # the light ends of a crude come off below 350 C (from memory)
 vapour_latent_j_kg = 3.0e5      # heavier ends, about 300 kJ/kg (from memory, unchecked)
 vapour = "fuel"
-source = "crude or heavy oil 850 to 950 kg/m3, 0.05 to 1 Pa s; brief 5.3, typical; heat: crude oil, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 0.0
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.3
+source = "crude or heavy oil 850 to 950 kg/m3, 0.05 to 1 Pa s; brief 5.3, typical; heat: crude oil, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): a liquid has no strength, C 0.30 for a stable nose (Moxnes 2016 for gel; water decay length 2m/(C rho A) 1.05 m for a 5.56)"
 
 [[material]]
 name = "lava"
@@ -122,7 +141,10 @@ specific_heat_j_kg_k = 1200.0
 conductivity_w_m_k = 1.5
 emissivity = 0.9
 temperature_c = 1150.0       # spawned at; the rest at the 20 C ambient
-source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C, where it crusts (ADR 0045, from memory, unchecked); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 0.0
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.3
+source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C, where it crusts (ADR 0045, from memory, unchecked); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): a liquid has no strength, C 0.30 for a stable nose (Moxnes 2016 for gel; water decay length 2m/(C rho A) 1.05 m for a 5.56)"
 
 [[material]]
 name = "gravel"
@@ -139,7 +161,10 @@ conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 10.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "loose gravel 1500 to 1800 kg/m3 bulk, phi 38 to 42 deg, typical, from memory; heat: loose gravel, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 3.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+source = "loose gravel 1500 to 1800 kg/m3 bulk, phi 38 to 42 deg, typical, from memory; heat: loose gravel, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): R_t a bearing strength of 3 MPa (estimate), B and C as sand (Moxnes 2016)"
 
 [[material]]
 name = "soil"
@@ -156,7 +181,10 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 6.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 2.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): R_t a bearing strength of 2 MPa (estimate), B and C as sand (Moxnes 2016)"
 
 [[material]]
 name = "snow"
@@ -173,7 +201,10 @@ conductivity_w_m_k = 0.2
 emissivity = 0.98
 temperature_c = 20.0
 impact_pa = 1.5e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 1.0e5
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.65
+source = "settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): R_t 0.1 MPa, settled snow's crushing strength order (estimate, from memory), no linear term, C 0.65 as grains"
 
 [[material]]
 name = "wood"
@@ -189,7 +220,11 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 25.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 debris = "gravel"
-source = "pine 400 to 600 kg/m3, friction 0.3 to 0.5, restitution 0.3; brief 5.5, typical; heat: pine across the grain, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 1.0e7
+resist_linear_pa_s_m = 0.0
+resist_drag = 1.0
+toughness_j_m3 = 5.0e6
+source = "pine 400 to 600 kg/m3, friction 0.3 to 0.5, restitution 0.3; brief 5.5, typical; heat: pine across the grain, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): R_t 10 MPa, pine's crushing strength across the grain order (estimate); toughness 5 MJ/m3 from strength and strain to failure (estimate); C 1 as for solids"
 
 [[material]]
 name = "brick"
@@ -205,7 +240,11 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 40.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 debris = "gravel"
-source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, typical; heat: common brick, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 3.238e8
+resist_linear_pa_s_m = 0.0
+resist_drag = 1.0
+compressive_strength_pa = 2.0e7
+source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, typical; heat: common brick, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): R_t = S f'c at 20 MPa, Frew et al. 1998 (from memory, unchecked); sigma_c 20 MPa, common brick 10 to 30 MPa, typical"
 
 [[material]]
 name = "tar"
@@ -225,7 +264,10 @@ temperature_c = 20.0
 boil_c = 400.0                 # bitumen pyrolyses and gives off combustible volatiles from about 400 C (from memory)
 vapour_latent_j_kg = 5.0e5      # pyrolysis and vaporisation together, order of magnitude (unchecked)
 vapour = "fuel"
-source = "paving bitumen 50/70 1010 to 1050 kg/m3, 0.44 Pa s at 135 C (EN 12596), about 200 Pa s at 60 C, about 1e5 Pa s at 20 to 25 C (from memory, unchecked); one log-linear line through 1e5 at 20 C and 1.5 at 120 C, 9.2e5 at 0 C: 6 times stiff at 60 C, where the real curve bends; heat: bitumen, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 0.0
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.3
+source = "paving bitumen 50/70 1010 to 1050 kg/m3, 0.44 Pa s at 135 C (EN 12596), about 200 Pa s at 60 C, about 1e5 Pa s at 20 to 25 C (from memory, unchecked); one log-linear line through 1e5 at 20 C and 1.5 at 120 C, 9.2e5 at 0 C: 6 times stiff at 60 C, where the real curve bends; heat: bitumen, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): a liquid has no strength, C 0.30 for a stable nose (Moxnes 2016 for gel; water decay length 2m/(C rho A) 1.05 m for a 5.56)"
 
 [[material]]
 name = "honey"
@@ -242,7 +284,10 @@ specific_heat_j_kg_k = 2400.0
 conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
-source = "honey at 20 C, 15 to 18 percent water: 1395 to 1455 kg/m3, 2 to 10 Pa s, industrial mean 7.4 (rheology surveys, FAO); Arrhenius with about 90 kJ/mol (from memory, unchecked): 0.24 Pa s at 50 C, as one log-linear line 73 Pa s at 0 C; heat: honey, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+resist_pa = 0.0
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.3
+source = "honey at 20 C, 15 to 18 percent water: 1395 to 1455 kg/m3, 2 to 10 Pa s, industrial mean 7.4 (rheology surveys, FAO); Arrhenius with about 90 kJ/mol (from memory, unchecked): 0.24 Pa s at 50 C, as one log-linear line 73 Pa s at 0 C; heat: honey, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); impact (ADR 0066): a liquid has no strength, C 0.30 for a stable nose (Moxnes 2016 for gel; water decay length 2m/(C rho A) 1.05 m for a 5.56)"
 
 [[material]]
 # Ice (ADR 0048): frozen water, a cohesive granular material as ADR 0030 planned for frozen matter. A frozen pool is
@@ -262,7 +307,10 @@ emissivity = 0.97
 temperature_c = -5.0
 melted = "water"
 impact_pa = 8.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "ice at 0 C: 917 kg/m3, c 2100 J/kg K, k 2.2 W/m K, latent heat of fusion 334 kJ/kg, emissivity 0.97, typical handbook values from memory; crushed ice repose 30 to 35 deg; cohesion stands in for sintering, unmeasured (ADR 0048)"
+resist_pa = 3.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+source = "ice at 0 C: 917 kg/m3, c 2100 J/kg K, k 2.2 W/m K, latent heat of fusion 334 kJ/kg, emissivity 0.97, typical handbook values from memory; crushed ice repose 30 to 35 deg; cohesion stands in for sintering, unmeasured (ADR 0048); impact (ADR 0066): crushed ice is grains here, gravel's bearing strength 3 MPa (estimate), B and C as sand"
 
 [[material]]
 name = "salt"
@@ -285,7 +333,10 @@ grain_m = 3.0e-4                # table salt
 crystal_density_kg_m3 = 2165.0
 solution_density_kg_m3 = 750.0  # 10 % NaCl 1071, 20 % 1148, 26 % 1197 kg/m3 at 20 C: 998 + 750 x within 0.4 %
 impact_pa = 5.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "table salt (NaCl): bulk 1150 to 1250 kg/m3, repose 30 to 35 deg, crystal 2165 kg/m3, grains 0.2 to 0.6 mm; solubility 35.9 to 36.0 g a 100 g of water at 20 to 25 C; diffusivity 1.5e-9 m2/s; solution densities from the CRC handbook's concentrative properties table; heat: rock salt c 880, bulk k about 0.5; all from memory, unchecked (ADR 0053)"
+resist_pa = 1.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+source = "table salt (NaCl): bulk 1150 to 1250 kg/m3, repose 30 to 35 deg, crystal 2165 kg/m3, grains 0.2 to 0.6 mm; solubility 35.9 to 36.0 g a 100 g of water at 20 to 25 C; diffusivity 1.5e-9 m2/s; solution densities from the CRC handbook's concentrative properties table; heat: rock salt c 880, bulk k about 0.5; all from memory, unchecked (ADR 0053); impact (ADR 0066): sand's values, a dry fine grain of about the same bulk strength (estimate)"
 
 # ADR 0064: the game's structures, a plaster skin over concrete over a steel core, and turf over the soil.
 [[material]]
@@ -302,7 +353,11 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 4.0e6
 debris = "salt"
-source = "gypsum plaster 1000 to 1200 kg/m3, compressive 3 to 10 MPa; heat: c, k typical handbook values from memory, unchecked; impact_pa tuned for feel; its dust is salt's white grains until there is a powder (ADR 0064)"
+resist_pa = 1.721e8
+resist_linear_pa_s_m = 0.0
+resist_drag = 1.0
+compressive_strength_pa = 5.0e6
+source = "gypsum plaster 1000 to 1200 kg/m3, compressive 3 to 10 MPa; heat: c, k typical handbook values from memory, unchecked; impact_pa tuned for feel; its dust is salt's white grains until there is a powder (ADR 0064); impact (ADR 0066): R_t = S f'c at 5 MPa, Frew et al. 1998 extrapolated below its 13 MPa (flagged); sigma_c 5 MPa, gypsum plaster 3 to 10 MPa"
 
 [[material]]
 name = "concrete"
@@ -318,7 +373,11 @@ emissivity = 0.92
 temperature_c = 20.0
 impact_pa = 70.0e6
 debris = "gravel"
-source = "normal concrete 2300 to 2400 kg/m3, compressive 20 to 40 MPa; heat: c, k typical handbook values from memory, unchecked; impact_pa tuned for feel: a rifle round spalls a crater of a few centimetres (ADR 0064)"
+resist_pa = 3.895e8
+resist_linear_pa_s_m = 0.0
+resist_drag = 1.0
+compressive_strength_pa = 3.0e7
+source = "normal concrete 2300 to 2400 kg/m3, compressive 20 to 40 MPa; heat: c, k typical handbook values from memory, unchecked; impact_pa tuned for feel: a rifle round spalls a crater of a few centimetres (ADR 0064); impact (ADR 0066): R_t = S f'c at 30 MPa, Frew et al. 1998 (from memory, unchecked); cavity expansion accurate under 800 m/s (PLOS ONE 2017, PMC5413032, checked, abstract); sigma_c 30 MPa"
 
 [[material]]
 name = "steel"
@@ -332,7 +391,11 @@ specific_heat_j_kg_k = 490.0
 conductivity_w_m_k = 50.0
 emissivity = 0.3
 temperature_c = 20.0
-source = "structural steel 7850 kg/m3, c 490 J/kg K, k 45 to 55 W/m K, typical handbook values from memory; no impact_pa: nothing the guns carry breaks it, rounds ricochet or stop (ADR 0064)"
+resist_pa = 1.1e9
+resist_linear_pa_s_m = 0.0
+resist_drag = 1.0
+toughness_j_m3 = 1.0e8
+source = "structural steel 7850 kg/m3, c 490 J/kg K, k 45 to 55 W/m K, typical handbook values from memory; no impact_pa: nothing the guns carry breaks it, rounds ricochet or stop (ADR 0064); impact (ADR 0066): R_t = (2/3) Y (1 + ln(E/3Y)) with Y 250 MPa and the real E 200 GPa (Hill; Bishop, Hill and Mott 1945; my arithmetic) 1.1 GPa; toughness 100 MJ/m3 from yield, ultimate and elongation (estimate); no debris row, so it dents and never breaks"
 
 [[material]]
 name = "turf"
@@ -349,7 +412,10 @@ conductivity_w_m_k = 0.4
 emissivity = 0.95
 temperature_c = 20.0
 impact_pa = 30.0e6
-source = "rooted topsoil: 1000 to 1300 kg/m3 bulk, roots add 5 to 30 kPa of cohesion, from memory, unchecked; lighter than soil so it stays on top. No cohesion: cohesive grains heaped by an impact blow up on the GPU friction step (bug 1, docs/learnings/grains.md) (ADR 0064)"
+resist_pa = 2.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+source = "rooted topsoil: 1000 to 1300 kg/m3 bulk, roots add 5 to 30 kPa of cohesion, from memory, unchecked; lighter than soil so it stays on top. No cohesion: cohesive grains heaped by an impact blow up on the GPU friction step (bug 1, docs/learnings/grains.md) (ADR 0064); impact (ADR 0066): soil's"
 
 # ADR 0064: ground that holds still until it is struck, then breaks into the grain it is packed from. The world is
 # drawn in these, so a big level costs no particles until something disturbs it.
@@ -368,7 +434,12 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 25.0e6
 debris = "sand"
-source = "sand at rest as ground, a little denser than loose; struck, it breaks into sand (ADR 0064); impact_pa tuned so a rifle round buries itself about 30 cm, as in sandbags"
+resist_pa = 1.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+compressive_strength_pa = 1.0e6
+jam_speed_m_s = 0.5
+source = "sand at rest as ground, a little denser than loose; struck, it breaks into sand (ADR 0064); impact_pa tuned so a rifle round buries itself about 30 cm, as in sandbags; impact (ADR 0066): sand's resistance; sigma_c 1 MPa, the bearing strength it breaks at (estimate); jam speed measured (ADR 0066)"
 
 [[material]]
 name = "packed soil"
@@ -384,7 +455,12 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 30.0e6
 debris = "loose soil"
-source = "soil at rest as ground, a little denser than loose; struck, it breaks into soil (ADR 0064); impact_pa tuned for feel"
+resist_pa = 2.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+compressive_strength_pa = 2.0e6
+jam_speed_m_s = 0.5
+source = "soil at rest as ground, a little denser than loose; struck, it breaks into soil (ADR 0064); impact_pa tuned for feel; impact (ADR 0066): soil's resistance; sigma_c 2 MPa (estimate); jam speed measured (ADR 0066)"
 
 [[material]]
 name = "sod"
@@ -400,7 +476,12 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 35.0e6
 debris = "turf"
-source = "turf at rest as ground, a little denser than loose; struck, it breaks into turf (ADR 0064); impact_pa tuned for feel"
+resist_pa = 2.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+compressive_strength_pa = 2.0e6
+jam_speed_m_s = 0.5
+source = "turf at rest as ground, a little denser than loose; struck, it breaks into turf (ADR 0064); impact_pa tuned for feel; impact (ADR 0066): soil's resistance; sigma_c 2 MPa (estimate); jam speed measured (ADR 0066)"
 
 [[material]]
 name = "packed gravel"
@@ -416,7 +497,12 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 50.0e6
 debris = "gravel"
-source = "gravel at rest as ground, a little denser than loose; struck, it breaks into gravel (ADR 0064); impact_pa tuned for feel"
+resist_pa = 3.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+compressive_strength_pa = 3.0e6
+jam_speed_m_s = 0.5
+source = "gravel at rest as ground, a little denser than loose; struck, it breaks into gravel (ADR 0064); impact_pa tuned for feel; impact (ADR 0066): gravel's resistance; sigma_c 3 MPa (estimate); jam speed measured (ADR 0066)"
 
 [[material]]
 name = "loose soil"
@@ -433,4 +519,43 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 5.0e6
-source = "soil broken by an impact: soil's values without cohesion, bulk a little lower; cohesive grains heaped by an impact blow up on the GPU friction step (bug 1) (ADR 0064)"
+resist_pa = 2.0e6
+resist_linear_pa_s_m = 6.47e5
+resist_drag = 0.65
+source = "soil broken by an impact: soil's values without cohesion, bulk a little lower; cohesive grains heaped by an impact blow up on the GPU friction step (bug 1) (ADR 0064); impact (ADR 0066): soil's"
+
+[[material]]
+name = "gel"
+family = "solid"
+density_kg_m3 = 1040.0
+friction_angle_deg = 20.0
+restitution = 0.3
+colour_rgb = [222, 196, 150]
+colour_spread = 0.03
+specific_heat_j_kg_k = 3800.0
+conductivity_w_m_k = 0.5
+emissivity = 0.95
+temperature_c = 20.0
+resist_pa = 3.0e6
+resist_linear_pa_s_m = 0.0
+resist_drag = 0.30
+compressive_strength_pa = 6.0e6
+source = "10 percent ballistic gelatin, a test material (ADR 0066): about 1040 kg/m3 (estimate, common value); R_t 3 MPa and sigma_c 6 MPa, its compressive strength near a strain rate of 3200/s (Wen et al. 2013, IJIE 62:142-151, checked, paper text); C 0.30 (Moxnes 2016, checked, abstract); friction and restitution guessed; heat: mostly water, from memory, unchecked"
+
+[[material]]
+name = "aluminium plate"
+family = "solid"
+density_kg_m3 = 2700.0
+friction_angle_deg = 25.0
+restitution = 0.5
+colour_rgb = [168, 172, 178]
+colour_spread = 0.03
+specific_heat_j_kg_k = 900.0
+conductivity_w_m_k = 120.0
+emissivity = 0.1
+temperature_c = 20.0
+resist_pa = 1.0e9
+resist_linear_pa_s_m = 0.0
+resist_drag = 1.0
+toughness_j_m3 = 35.0e6
+source = "5083 aluminium plate, a test material (ADR 0066): 2660 to 2700 kg/m3; R_t = (2/3) Y (1 + ln(E/3Y)) with Y 276 MPa and E 69 GPa (my arithmetic, the 6061-T6 values) 1.0 GPa; toughness 35 MJ/m3 from yield, ultimate and elongation (estimate); heat: typical handbook values from memory, unchecked"

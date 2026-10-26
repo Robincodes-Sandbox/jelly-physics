@@ -76,11 +76,11 @@ impl Flight {
         for p in 0..g.pellets {
             let a = aim_rad + (draws.unit() - 0.5) * 2.0 * g.spread_rad;
             let s = g.speed_m_s * (1.0 + (draws.unit() - 0.5) * SPEED_JITTER);
-            impulse += g.mass_kg * s;
+            impulse += g.mass_kg() * s;
             let v = [a.cos() * s, a.sin() * s];
             match g.fuse_s {
                 Some(fuse_s) => self.nades.push(Nade { x, y, v, fuse_s, gun }),
-                None => self.rounds.push(Round { id: self.shots * PER_SHOT + i64::from(p), x, y, v, mass_kg: g.mass_kg, age_s: 0.0 }),
+                None => self.rounds.push(Round { id: self.shots * PER_SHOT + i64::from(p), x, y, v, mass_kg: g.mass_kg(), age_s: 0.0 }),
             }
         }
         impulse
@@ -143,9 +143,10 @@ impl Flight {
             if let Some(gun) = guns.get(n.gun) {
                 for f in 0..gun.frags {
                     let a = (f as f32 / gun.frags as f32) * std::f32::consts::TAU + draws.unit() * FRAG_JITTER_RAD;
-                    let v = [a.cos() * gun.frag_speed_m_s, a.sin() * gun.frag_speed_m_s];
+                    let fs = gun.frag_speed_m_s();
+                    let v = [a.cos() * fs, a.sin() * fs];
                     let id = -(self.bursts * PER_BURST + i64::from(f) + 1);
-                    self.rounds.push(Round { id, x: n.x, y: n.y, v, mass_kg: gun.frag_mass_kg, age_s: 0.0 });
+                    self.rounds.push(Round { id, x: n.x, y: n.y, v, mass_kg: gun.frag_round.as_ref().map_or(0.0, |p| p.mass_kg), age_s: 0.0 });
                 }
             }
             out.push(Flown::Blast { at: [n.x, n.y] });

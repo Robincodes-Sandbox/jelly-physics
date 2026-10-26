@@ -7,6 +7,9 @@ use crate::{Family, LoadError, Material};
 const COMMON: &[&str] =
     &["name", "family", "density_kg_m3", "colour_rgb", "colour_spread", "specific_heat_j_kg_k", "conductivity_w_m_k", "emissivity", "temperature_c", "source"];
 
+/// Every row may have these: the impact columns (ADR 0066).
+const IMPACT: &[&str] = &["resist_pa", "resist_linear_pa_s_m", "resist_drag", "compressive_strength_pa", "toughness_j_m3", "jam_speed_m_s"];
+
 /// Per family: the keys it must have, then the ones it may.
 fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
     match family {
@@ -58,7 +61,7 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             return fail("the dissolving keys need soluble_in".into());
         }
         for key in named.into_iter().flat_map(|r| r.keys()) {
-            if !COMMON.contains(&key.as_str()) && !must.contains(&key.as_str()) && !may.contains(&key.as_str()) {
+            if !COMMON.contains(&key.as_str()) && !IMPACT.contains(&key.as_str()) && !must.contains(&key.as_str()) && !may.contains(&key.as_str()) {
                 return fail(format!("{key} has no reader in the {:?} family", m.family).to_lowercase());
             }
         }
@@ -83,6 +86,18 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         // Impact (ADR 0064): a non-negative strength; debris names a grain in the table.
         if !(m.impact_pa >= 0.0 && m.impact_pa.is_finite()) {
             return fail(format!("impact_pa = {} is out of range", m.impact_pa));
+        }
+        // Impacts by force (ADR 0066): every column finite and non-negative; only what flows resists nothing.
+        let impact = [
+            ("resist_pa", m.resist_pa),
+            ("resist_linear_pa_s_m", m.resist_linear_pa_s_m),
+            ("resist_drag", m.resist_drag),
+            ("compressive_strength_pa", m.compressive_strength_pa),
+            ("toughness_j_m3", m.toughness_j_m3),
+            ("jam_speed_m_s", m.jam_speed_m_s),
+        ];
+        if let Some((key, v)) = impact.iter().find(|(_, v)| !(v.is_finite() && *v >= 0.0)) {
+            return fail(format!("{key} = {v} is out of range"));
         }
         if let Some(d) = &m.debris
             && !materials.iter().any(|o| &o.name == d && o.family == Family::Granular)

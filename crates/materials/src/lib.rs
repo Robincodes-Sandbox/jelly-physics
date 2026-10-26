@@ -113,6 +113,25 @@ pub struct Material {
     pub impact_pa: f32,
     #[serde(default)]
     pub debris: Option<String>,
+    /// Impacts by force (ADR 0066): the stress on a projectile's nose is `resist_pa + resist_linear_pa_s_m v +
+    /// resist_drag rho v^2 / 2`, Pa, the material's resistance at zero speed, its linear term and its drag
+    /// coefficient. Zero `resist_pa` only for what flows (liquids).
+    #[serde(default)]
+    pub resist_pa: f32,
+    #[serde(default)]
+    pub resist_linear_pa_s_m: f32,
+    #[serde(default)]
+    pub resist_drag: f32,
+    /// Brittle breaking (ADR 0066): the stress past which the material around a path is crushed, Pa; zero for none.
+    #[serde(default)]
+    pub compressive_strength_pa: f32,
+    /// Ductile breaking (ADR 0066): the work a cubic metre takes to fracture, J/m3; zero for none.
+    #[serde(default)]
+    pub toughness_j_m3: f32,
+    /// Packed ground (ADR 0066): an impulse that would move a pixel faster than this breaks it into its debris, m/s;
+    /// zero for ground that does not unjam.
+    #[serde(default)]
+    pub jam_speed_m_s: f32,
     pub source: String,
 }
 
@@ -404,6 +423,21 @@ mod tests {
         assert_eq!(t.family(MaterialId(3)), Some(Family::Granular));
         assert!(t.get(MaterialId::EMPTY).is_none());
         Settings::builtin().unwrap();
+    }
+
+    /// ADR 0066: every row resists a projectile, and only what flows does so with no strength.
+    #[test]
+    fn rows_resist_impacts() {
+        let t = Table::builtin().unwrap();
+        for i in 1..=t.len() {
+            let m = t.get(MaterialId(i as u16)).unwrap();
+            assert!(m.resist_drag > 0.0, "{} has no resist_drag", m.name);
+            if m.family != Family::Liquid {
+                assert!(m.resist_pa > 0.0, "{} is not a liquid and resists nothing", m.name);
+            }
+            assert!(m.jam_speed_m_s == 0.0 || m.debris.is_some(), "{} unjams into nothing", m.name);
+        }
+        assert!(t.id("gel").is_some() && t.id("aluminium plate").is_some());
     }
 
     #[test]

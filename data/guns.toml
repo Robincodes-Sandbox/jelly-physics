@@ -1,26 +1,27 @@
-# The guns (ADR 0064, 0068): rounds by their real mass and muzzle speed, read by jp-play. The page adds its keys and
-# the plasma hose, which is a pour (ADR 0051), not a projectile.
+# The guns (ADR 0064, 0066, 0068): what each fires and how fast, read by jp-play. The page adds its keys and the
+# plasma hose, which is a pour (ADR 0051), not a projectile.
 #   rate_hz       shots a second while the trigger is held
-#   mass_kg       one round or pellet
+#   projectile    the [[projectile]] row it fires
 #   speed_m_s     muzzle speed; each pellet varies by `speed_jitter` (jp-play) around it
 #   spread_rad    half the cone a round leaves in, drawn uniform
 #   pellets       rounds a shot
-#   fuse_s        a fused gun throws a grenade that bursts after this long into `frags` fragments of `frag_mass_kg`
-#                 at `frag_speed_m_s`, spread evenly round the circle
+#   fuse_s        a fused gun throws a grenade that bursts after this long into `frags` fragments of the `frag`
+#                 row, at the Gurney speed of `charge_kg` of explosive with Gurney constant `gurney_m_s` in a
+#                 sphere of the grenade's mass (ADR 0066)
 
 [[gun]]
 name = "rifle"
 rate_hz = 11.0
-mass_kg = 0.004
-speed_m_s = 900.0
+projectile = "5.56 M855"
+speed_m_s = 940.0
 spread_rad = 0.012
 pellets = 1
-source = "5.56 mm rifle round: 4 g at about 900 m/s"
+source = "5.56 mm rifle, M855 at its published 940 m/s"
 
 [[gun]]
 name = "shotgun"
 rate_hz = 1.6
-mass_kg = 0.0035
+projectile = "00 buck"
 speed_m_s = 400.0
 spread_rad = 0.07
 pellets = 9
@@ -29,12 +30,84 @@ source = "00 buckshot: nine pellets of about 3.5 g at about 400 m/s"
 [[gun]]
 name = "grenade"
 rate_hz = 1.2
-mass_kg = 0.23
+projectile = "grenade"
 speed_m_s = 22.0
 spread_rad = 0.01
 pellets = 1
 fuse_s = 1.6
 frags = 48
-frag_mass_kg = 0.0005
-frag_speed_m_s = 700.0
-source = "40 mm grenade: 230 g at about 22 m/s off the shoulder; fragments of half a gram at 700 m/s, chosen for the demo"
+frag = "fragment"
+charge_kg = 0.06
+gurney_m_s = 2700.0
+source = "40 mm grenade: 230 g at about 22 m/s off the shoulder; 60 g of Composition B, Gurney constant sqrt(2E) about 2.7 km/s (Cooper, Explosives Engineering, from memory, unchecked); 48 fragments chosen for the demo"
+
+# The projectiles (ADR 0066): a body decelerated by what it is in. The nose presents `diameter_m`'s disc; past a
+# stress of `strength_pa` it flows and the presented area grows towards `area_cap` times that over one `length_m` of
+# travel (mushroom and yaw together). `cd_air` is its drag coefficient in air. `speed_m_s` is the load's published
+# muzzle speed, for the tests; a gun row says how fast it launches it.
+
+[[projectile]]
+name = "5.56 M855"
+mass_kg = 0.0040
+diameter_m = 0.0057
+length_m = 0.023
+speed_m_s = 940.0
+strength_pa = 2.0e8
+area_cap = 1.7
+cd_air = 0.30
+source = "M855 62 gr (4.0 g), 5.7 mm, 23 mm long, 940 m/s published; Y_p 0.2 GPa for lead and gilding metal and the 1.7 cap that puts the 7.62 ball at its measured 126 mm in sand (docs/research/2026-10-26-impacts-and-enemies.md, estimate); cd_air 0.30 transonic spitzer, from memory"
+
+[[projectile]]
+name = "7.62 M80"
+mass_kg = 0.00965
+diameter_m = 0.00782
+length_m = 0.0286
+speed_m_s = 845.0
+strength_pa = 2.0e8
+area_cap = 1.7
+cd_air = 0.30
+source = "M80 ball 9.65 g, 7.82 mm, about 28.6 mm long (from memory), 845 m/s; into dry beach sand 126 mm by X-ray (Materials 2020 13(22):5243, checked); Y_p and cap as the 5.56"
+
+[[projectile]]
+name = "7.62 M61"
+mass_kg = 0.00975
+diameter_m = 0.00782
+length_m = 0.0286
+speed_m_s = 838.0
+strength_pa = 2.0e9
+area_cap = 1.0
+cd_air = 0.30
+source = "M61 AP 9.75 g, 838 m/s, hardened steel core that stays rigid; about 198 mm into the same sand (Materials 2020 13(22):5243, checked); Y_p 2 GPa stands for the hard core (estimate)"
+
+[[projectile]]
+name = "00 buck"
+mass_kg = 0.0035
+diameter_m = 0.0084
+length_m = 0.0084
+speed_m_s = 400.0
+strength_pa = 1.0e8
+area_cap = 2.0
+cd_air = 0.47
+source = "00 buckshot pellet: lead sphere 8.4 mm, about 3.5 g; soft lead flows early, Y_p 0.1 GPa and cap 2 (estimate); cd_air 0.47, a sphere"
+
+[[projectile]]
+name = "fragment"
+mass_kg = 0.0005
+diameter_m = 0.0045
+length_m = 0.0045
+speed_m_s = 1500.0
+strength_pa = 1.0e9
+area_cap = 1.0
+cd_air = 1.0
+source = "a half-gram steel casing fragment, 4.5 mm across, rigid (Y_p 1 GPa), at the 1500 m/s of a cased charge (docs/research/2026-10-26-impacts-and-enemies.md, estimate); cd_air about 1 for a tumbling chunk, from memory"
+
+[[projectile]]
+name = "grenade"
+mass_kg = 0.23
+diameter_m = 0.055
+length_m = 0.055
+speed_m_s = 22.0
+strength_pa = 1.0e9
+area_cap = 1.0
+cd_air = 0.47
+source = "a 230 g grenade 55 mm across, rigid; cd_air 0.47, a sphere"
