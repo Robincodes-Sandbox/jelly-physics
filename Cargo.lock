@@ -768,6 +768,8 @@ name = "jp-character"
 version = "0.1.0"
 dependencies = [
  "jp-base",
+ "jp-materials",
+ "jp-play",
  "serde",
  "toml",
 ]

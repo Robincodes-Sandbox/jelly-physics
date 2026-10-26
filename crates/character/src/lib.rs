@@ -1,7 +1,9 @@
 //! The character (ADR 0065, ADR 0069, pixel-game-4#11): one adult figure, its skeleton and tables from
 //! `data/character.toml`. Metres, kilograms, seconds and radians; positions y up, the figure facing +x unless mirrored.
 
+pub mod controller;
 pub mod data;
+pub mod ground;
 pub mod ik;
 pub mod inertial;
 pub mod raster;
