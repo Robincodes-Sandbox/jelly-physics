@@ -9,8 +9,6 @@
 @group(0) @binding(6) var<storage, read_write> coef: array<vec4<f32>>;
 // The fine level's face weights (mix.wgsl); coarser levels bind it and never read it.
 @group(0) @binding(7) var<storage, read_write> wf: array<f32>;
-// The fine level's sleeping cells (sleep.wgsl), solid to the grid: where the anchor goes.
-@group(0) @binding(8) var<storage, read_write> rest: array<u32>;
 
 var<workgroup> any_matter: atomic<u32>;
 
@@ -35,11 +33,11 @@ fn mark(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li
     }
 }
 
-// The fine level's coefficients from its cell kinds and face weights (multigrid's `coef`): diag = the weights of
-// the faces to non-solid neighbours plus `anchor` per sleeping one, minus the weight to each MATTER neighbour on the
-// right and above. Over every cell. The anchor keeps a pocket of matter closed in by sleeping cells, with no air to
-// fix its level, from making the operator singular: CG then stepped without bound along its constant (ADR 0060). Not
-// at walls and terrain: there its leak drew water up the walls through tar.
+// The fine level's coefficients from its cell kinds and face weights (multigrid's `coef`): diag = the weights of the
+// faces to non-solid neighbours plus `anchor` per solid one, minus the weight to each MATTER neighbour on the right
+// and above. Over every cell. The anchor keeps a pocket of matter with no air to fix its level, closed in by
+// sleeping cells or by terrain (a round's crater; ADR 0060 and its revision), from making the operator singular: CG
+// then stepped without bound along its constant.
 @compute @workgroup_size(256)
 fn coefs(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -54,13 +52,8 @@ fn coefs(@builtin(global_invocation_id) id: vec3<u32>) {
     var k = array<u32, 4>(AIR, AIR, AIR, AIR);
     for (var q = 0u; q < 4u; q++) {
         let p = nb[q];
-        var asleep = false;
-        if (p.x >= 0 && p.y >= 0 && p.x < i32(cfg.nx) && p.y < i32(cfg.ny)) {
-            let n = u32(p.y) * cfg.nx + u32(p.x);
-            k[q] = kind[n];
-            asleep = rest[n] != 0u;
-        }
-        if (k[q] != SOLID) { d += w[q]; } else if (asleep) { d += P.anchor; }
+        if (p.x >= 0 && p.y >= 0 && p.x < i32(cfg.nx) && p.y < i32(cfg.ny)) { k[q] = kind[u32(p.y) * cfg.nx + u32(p.x)]; }
+        d += select(w[q], P.anchor, k[q] == SOLID);
     }
     coef[c] = vec4<f32>(d, select(0.0, -w[0], k[0] == MATTER), select(0.0, -w[2], k[2] == MATTER), 1.0);
 }

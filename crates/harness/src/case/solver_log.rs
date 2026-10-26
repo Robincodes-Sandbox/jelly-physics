@@ -27,7 +27,7 @@ pub(super) fn log(live: &Live, path: &str, t: f64, sub: u32) -> Result<(), Strin
 
 /// For diagnosis: the MATTER components with no AIR neighbour and none at the grid's edge (which the solve takes as
 /// air), each with its size and bounds in cells. The pressure is fixed there only up to a constant.
-fn pockets(kind: &[u32], nx: usize, ny: usize) -> Vec<(usize, [usize; 4])> {
+pub fn pockets(kind: &[u32], nx: usize, ny: usize) -> Vec<(usize, [usize; 4])> {
     let mut seen = vec![false; kind.len()];
     let mut out = Vec::new();
     for c0 in 0..kind.len() {

@@ -56,7 +56,7 @@ correction_iterations = 4     # as the CPU's: at 3, water packed two to a pixel 
 coarsest_cells = 64            # stop coarsening at this many cells; that level is one workgroup
 coarse_sweep_pairs = 32        # Jacobi sweep pairs on the coarsest level
 viscosity_sweeps = 16          # red-black pairs (ADR 0039): honey at 1.5 cm couples dt mu / (rho h^2) about 0.1, converged in 6
-pressure_anchor = 1e-6          # each face to a sleeping cell adds this share of a face to the pressure solve's diagonal: matter closed in by sleep has no air to fix its level, and CG broke down there (ADR 0060)
+pressure_anchor = 5e-7          # each face to a solid cell (sleep, terrain, body) adds this share of a face to the pressure solve's diagonal: matter sealed in by sleep or in a round's crater has no air to fix its level, and CG broke down there (ADR 0060, revised 2026-10-26)
 pour_source = true             # matter poured into a full cell is a volume source in the pressure solve: the water round it makes room at the rate it came; off, a hose underwater packs it (ADR 0061)
 
 # ADR 0045: heat leaves any matter face open to the air by convection, plus radiation linearised exactly per tick.

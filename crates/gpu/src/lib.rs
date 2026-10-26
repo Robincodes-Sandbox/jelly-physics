@@ -60,7 +60,7 @@ struct Params {
     /// From this cell row up, gravity times `gk`: the flats behind, worlds at a larger scale (ADR 0050). MAX for none.
     grow: u32,
     gk: f32,
-    /// The pressure solve's diagonal per face to a sleeping cell, as a share of an open face's weight (`tiles.wgsl`).
+    /// The pressure solve's diagonal per face to a solid cell, as a share of an open face's weight (`tiles.wgsl`).
     anchor: f32,
     /// The tick's substeps when the pour placed matter this tick, else 0: `src` is read over that many (ADR 0061).
     pour_sub: u32,
@@ -280,7 +280,7 @@ impl GpuMatter {
 
         let solver = Solver::new(
             &mut gpu,
-            &Shared { params: &params, kind: &kind, wf: &wf, rest: &rest, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
+            &Shared { params: &params, kind: &kind, wf: &wf, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
             &[(&b1, true), (&b2, false)],
         );
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);

@@ -10,7 +10,7 @@ pub mod measure;
 pub mod out;
 pub mod run;
 #[cfg(feature = "gpu")]
-mod solver_log;
+pub mod solver_log;
 
 use crate::scenes::WALL;
 use jp_materials::{MATERIALS_TOML, SETTINGS_TOML, Settings, Table};
