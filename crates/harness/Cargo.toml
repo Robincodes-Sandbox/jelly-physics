@@ -10,6 +10,7 @@ jp-materials.workspace = true
 jp-world.workspace = true
 jp-sim.workspace = true
 jp-render.workspace = true
+jp-scene.workspace = true
 jp-gpu = { workspace = true, optional = true }
 jp-matter.workspace = true
 serde.workspace = true
@@ -22,8 +23,8 @@ default = ["gpu", "threads"]
 threads = ["jp-base/threads"]
 # The GPU solver (ADR 0011). Off for jp-web, which takes the scenes but runs the CPU reference in wasm.
 gpu = ["gpu-view", "dep:winit"]
-# The GPU view's colours from the CPU renderer (`look`), for the WebGPU build, which has no window of its own.
-gpu-view = ["dep:jp-gpu"]
+# The GPU view's colours from the CPU renderer (jp-scene's `look`) and the flats' look on the GPU.
+gpu-view = ["dep:jp-gpu", "jp-scene/gpu"]
 
 [[bin]]
 name = "jp"

@@ -15,7 +15,7 @@ jp-matter = { path = "crates/matter" }
 jp-bodies = { path = "crates/bodies" }
 jp-sim = { path = "crates/sim" }
 jp-render = { path = "crates/render" }
-jp-harness = { path = "crates/harness", default-features = false }
+jp-scene = { path = "crates/scene" }
 jp-gpu = { path = "crates/gpu" }
 serde = { version = "=1.0.228", features = ["derive"] }
 rapier2d = { version = "=0.35.3", default-features = false, features = ["dim2", "f32", "std", "block-solver", "enhanced-determinism"] }

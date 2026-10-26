@@ -1,10 +1,10 @@
 //! The web viewer shell: C-ABI exports over the same scenes, tick and renderer the harness uses (ADR 0001). JS reads
 //! the frame straight out of linear memory. No logic lives here.
 
-use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{Scene, SceneId};
 use jp_materials::{Family, MaterialId};
 use jp_render::{Image, render};
+use jp_scene::scenes::{Scene, SceneId};
+use jp_scene::start::{commands_at, new_sim};
 use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::cell::RefCell;
 
@@ -52,11 +52,11 @@ pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
     add(sim, scene, id)
 }
 
-/// A viewer from start `i` of `jp_harness::twin::STARTS`, its first tick already run, settling only when `settle`
+/// A viewer from start `i` of `jp_scene::twin::STARTS`, its first tick already run, settling only when `settle`
 /// is 1; the side-by-side page starts the GPU pane from the same. Returns its handle, or u32::MAX on failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_start(i: u32, settle: u32) -> u32 {
-    let Ok((sim, scene)) = jp_harness::twin::start(i, settle == 1) else { return u32::MAX };
+    let Ok((sim, scene)) = jp_scene::twin::start(i, settle == 1) else { return u32::MAX };
     let id = scene.id;
     add(sim, scene, id)
 }
@@ -99,7 +99,7 @@ pub extern "C" fn jp_inbox(len: u32) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_load() -> u32 {
     let bytes = INBOX.with(|b| std::mem::take(&mut *b.borrow_mut()));
-    match jp_harness::run::load_state(&bytes) {
+    match jp_scene::start::load_state(&bytes) {
         Ok((sim, scene, id)) => add(sim, scene, id),
         Err(e) => {
             ERROR.with(|x| *x.borrow_mut() = e);
@@ -124,13 +124,13 @@ pub extern "C" fn jp_scene(h: u32) -> u32 {
     with(h, |v| v.scene_id.index(), 0)
 }
 
-/// The metrics of the last tick, `jp_harness::metrics::COLUMNS` in order, as f64s; `jp_metric_count` of them.
+/// The metrics of the last tick, `jp_scene::metrics::COLUMNS` in order, as f64s; `jp_metric_count` of them.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_metrics(h: u32) -> *const f64 {
     with(
         h,
         |v| {
-            v.metrics = jp_harness::metrics::row(&v.sim).to_vec();
+            v.metrics = jp_scene::metrics::row(&v.sim).to_vec();
             v.metrics.as_ptr()
         },
         std::ptr::null(),
@@ -139,7 +139,7 @@ pub extern "C" fn jp_metrics(h: u32) -> *const f64 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_metric_count() -> u32 {
-    jp_harness::metrics::COLUMNS.len() as u32
+    jp_scene::metrics::COLUMNS.len() as u32
 }
 
 /// Drops every viewer.
@@ -305,7 +305,7 @@ pub extern "C" fn jp_material_name(h: u32, id: u32) -> *const u8 {
 /// Metrics column `i`'s name, like `jp_material_name`.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_metric_name(i: u32) -> *const u8 {
-    let name = jp_harness::metrics::COLUMNS.get(i as usize).copied().unwrap_or("");
+    let name = jp_scene::metrics::COLUMNS.get(i as usize).copied().unwrap_or("");
     NAME.with(|n| {
         let mut n = n.borrow_mut();
         *n = name.as_bytes().to_vec();

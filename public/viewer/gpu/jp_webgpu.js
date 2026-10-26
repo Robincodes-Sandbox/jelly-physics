@@ -373,7 +373,7 @@ export class GpuView {
         wasm.gpuview_spray(this.__wbg_ptr, material, x, y, vx, vy);
     }
     /**
-     * Start `i` of `jp_harness::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
+     * Start `i` of `jp_scene::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
      * canvas the solver draws by the CPU renderer's rules on the GPU; without one it draws nothing and `picture`
      * gives the particles drawn by the CPU's renderer itself, a frame or two late, with the tick they show.
      * @param {HTMLCanvasElement | null | undefined} canvas

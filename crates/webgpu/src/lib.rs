@@ -5,10 +5,10 @@
 #![cfg(target_arch = "wasm32")]
 
 use jp_gpu::{Input, Live, Rows};
-use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::SceneId;
 use jp_materials::{Family, MaterialId};
 use jp_render::{View, render};
+use jp_scene::scenes::SceneId;
+use jp_scene::start::{commands_at, new_sim};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
@@ -32,7 +32,7 @@ pub struct GpuView {
     picture: Vec<u8>,
     picture_tick: u64,
     /// Drawn bodies (ADR 0041): their rigid step on `sim`, stamped into the GPU's terrain each tick.
-    bodies: jp_harness::bodies::Coupling,
+    bodies: jp_scene::bodies::Coupling,
     /// The heat tool for the next frame's ticks: canvas x, y, width in world pixels, 1 to warm or -1 to cool.
     warming: Option<(f32, f32, u32, f32)>,
     /// The game's impacts (ADR 0064).
@@ -57,20 +57,20 @@ impl GpuView {
         }
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
-        live.show(&jp_harness::look::gpu_look(&sim, sc.view));
+        live.show(&jp_scene::look::gpu_look(&sim, sc.view));
         Ok(GpuView::of(live, sim, 0, None))
     }
 
     /// The sandbox stacked `flats` times with an island in each (ADR 0050), drawn one flat behind another.
     pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
         let (mut sim, sc) = new_sim(SceneId::Sandbox, pixel_size_m).map_err(|e| JsError::new(&e))?;
-        let d = jp_harness::scenes::sandbox_density(pixel_size_m);
-        let (start, view) = jp_harness::flats::island(flats, d, &sim.table, &sc);
+        let d = jp_scene::scenes::sandbox_density(pixel_size_m);
+        let (start, view) = jp_scene::flats::island(flats, d, &sim.table, &sc);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
-        let mut look = jp_harness::look::gpu_look(&sim, view);
-        jp_harness::flats::look(&mut look, flats, d, sc.view);
+        let mut look = jp_scene::look::gpu_look(&sim, view);
+        jp_scene::flats::look(&mut look, flats, d, sc.view);
         live.show(&look);
         Ok(GpuView::of(live, sim, 0, None))
     }
@@ -95,11 +95,11 @@ impl GpuView {
         self.live.flats().0
     }
 
-    /// Start `i` of `jp_harness::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
+    /// Start `i` of `jp_scene::twin::STARTS` after its first tick on the CPU, as the CPU pane starts it. On the
     /// canvas the solver draws by the CPU renderer's rules on the GPU; without one it draws nothing and `picture`
     /// gives the particles drawn by the CPU's renderer itself, a frame or two late, with the tick they show.
     pub async fn start(canvas: Option<HtmlCanvasElement>, i: u32, extra: u32) -> Result<GpuView, JsError> {
-        let (sim, scene) = jp_harness::twin::start(i, false).map_err(|e| JsError::new(&e))?;
+        let (sim, scene) = jp_scene::twin::start(i, false).map_err(|e| JsError::new(&e))?;
         let view = scene.view;
         let (w, h) = (view.w as u32, view.h as u32);
         let mut live = match canvas {
@@ -110,7 +110,7 @@ impl GpuView {
             None => Live::offscreen(w, h, &sim.world, &sim.table, &sim.settings, extra).await,
         }
         .map_err(|e| JsError::new(&e))?;
-        live.show(&jp_harness::look::gpu_look(&sim, view));
+        live.show(&jp_scene::look::gpu_look(&sim, view));
         let mirror = (!live.has_surface()).then_some(view);
         let tick = sim.tick;
         Ok(GpuView::of(live, sim, tick, mirror))
@@ -311,7 +311,7 @@ impl GpuView {
     }
 
     fn ground(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
-        let c = jp_harness::look::ground_colours(&self.sim, x0, y0, x1, y1);
+        let c = jp_scene::look::ground_colours(&self.sim, x0, y0, x1, y1);
         self.live.set_ground(x0, y0, (x1 - x0).max(0) as usize, (y1 - y0).max(0) as usize, &c);
     }
 
