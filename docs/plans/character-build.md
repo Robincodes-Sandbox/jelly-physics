@@ -10,6 +10,10 @@ Rules that apply to every step:
 - Commit and push each step when its numbers pass; `git add` your own files only (other agents share the working
   copy). Descriptive messages, no attribution of any kind. `tix note pixel-game-4#11` (or #12) with the numbers.
 - Constants in SI with units and a source in a comment or the TOML. Data in `data/`, not code.
+- Real physics to scale (Robin, 2026-10-26; engine-design G11): the box, the rig, the gun and every round move by
+  summed forces and impulses on real masses, integrated at the engine's `tick_s` in lockstep with the world. No
+  velocity is assigned outside a reset, no unitless kick. Feel is tuned through physical quantities (leg force,
+  friction, torque caps), never by overriding the result.
 - Every loop has a fixed ceiling. Nothing non-finite reaches the GPU: check the mask and every pose before use; a
   non-finite rig resets to the standing pose and logs once.
 - A test is a physical law or a measured target from ADR 0065's table. Fixed seeds. Native tests first
@@ -81,9 +85,16 @@ trait Ground {                     // implemented by the game over sim.world + G
 }
 struct Controller { pos_m, vel_m_s, size: (0.45, 1.70 | 0.95), grounded, coyote_s, buffer_s, crouched }
 fn tick(&mut self, intent: Intent, ground: &impl Ground, terrain_force: [f32;2], extra_force: [f32;2], dt)
+    m = 75 kg + carried                                     // from data/character.toml
+    N = contact normal force (m g on flat ground, m g cos(slope) on a ramp, 0 airborne)
     target_vx = intent.move * (walk 1.4 | run 3.5 | crouch 0.8) m/s
-    ax = clamp((target_vx - vx) / dt, +-12 m/s^2) + (terrain_force.x + extra_force.x) / 75
-    vy -= g dt; jump if (grounded or coyote > 0) and buffer > 0: vy = 2.97 m/s   // sqrt(2 g 0.45 m)
+    F_drive = clamp(m (target_vx - vx) / tau_drive, +-mu_material N)   // traction is friction-limited:
+                                                            // ice slips, mud and sand hold less, air has none
+    F = F_drive + m g + terrain_force + extra_force          // extra: recoil, hits, blasts (N, or N s / dt)
+    v += F / m * dt                                          // semi-implicit Euler at tick_s
+    jump if (grounded or coyote > 0) and buffer > 0:
+        J = F_leg * t_push  (impulse, N s), v.y += J / m     // F_leg, t_push in the TOML; 0.45 m apex
+                                                            // falls out: J = m sqrt(2 g 0.45) = 223 N s at 75 kg
     sweep x then y in pixel steps (ceiling: |v| dt / pixel + 1 steps, at most 64):
         x blocked: try lifting 1..=ceil(0.09 m / pixel) px; take the first free; else stop vx
         y blocked: land, grounded = true
@@ -91,7 +102,8 @@ fn tick(&mut self, intent: Intent, ground: &impl Ground, terrain_force: [f32;2],
 
 Verify on a test grid: steps up 3 px at 3 cm, refuses 4; walks a 45 degree ramp, slides off 50; jump apex 0.45 +- 0.02
 m; coyote jump works 0.09 s after the edge, not 0.11; a buffered jump 0.1 s before landing fires on landing; run
-reaches 3.5 m/s in 0.3 s; never inside a solid pixel over 10 000 random inputs.
+reaches 3.5 m/s in 0.3 s on turf; a run released on a mu 0.1 surface slides v^2 / (2 mu g) +- 5%; a 15 kg pack
+lowers the jump apex by the mass ratio; never inside a solid pixel over 10 000 random inputs.
 
 ## 4. The articulation API in jp-bodies
 

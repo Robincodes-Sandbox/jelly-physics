@@ -27,6 +27,12 @@ The character is defined in SI: 1.75 m, 75 kg. At 1.5 cm a pixel that is 117 px,
 demo moves to **a 3 cm pixel** (`pixel_size_m = 0.03` for the game's settings, the sandbox keeps 1.5 cm), where the
 adult is 58 px and a carbine 28 px. Robin to confirm; nothing below depends on the number except the raster.
 
+Everything is to scale and force-driven (Robin, 2026-10-26: *"do real physics to scale, calculate force, motion
+etc"*): the box and every rig segment carry real masses, and their motion is the integral of the forces on them at
+the engine's tick, in lockstep with the world (the clock decision on #17). Traction is friction-limited by the
+material underfoot, a jump is an impulse from leg force, recoil and hits are impulses in N s. Nothing assigns a
+velocity outside a reset, so the same numbers that move the world move the figure.
+
 ### Layers
 
 One body, seven layers, each with one job, run once a tick except where said.

@@ -191,6 +191,12 @@ The character, the guns, the levels. Today a page (`public/demo/`) over `GpuView
   page check (`tools/demo-check.mjs`) covers only the binding.
 - **G10. One coordinate frame.** World pixels, y up, metres by `pixel_size_m`. Canvas, device pixels and the
   hose's "angle from straight down" are converted once, in one named function.
+- **G11. Real physics, to scale** (Robin, 2026-10-26: *"do real physics to scale, calculate force, motion etc"*).
+  Every moving thing in the game has a mass in kg and moves by the forces on it, summed and integrated at
+  `tick_s`: gravity 9.81 m/s^2, traction limited by friction (mu N from the material underfoot), drag, terrain
+  resistance, recoil and hit impulses (N s over kg). No velocity is set directly except a reset; no tuned "kick"
+  or "knockback" constant without a unit and a source. Tests are physical laws: momentum conserved across a shot
+  (round + gas + gun + body), a jump's apex from its impulse, a slide stopping in the distance mu g gives.
 
 ## Review checklist
 
