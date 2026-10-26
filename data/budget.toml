@@ -7,6 +7,7 @@ gpu_ms = 10.0            # the solver and the picture; the rest of the frame is 
 dispatches = 2200        # a frame; each costs the browser CPU time to record, whatever the GPU does with it
 canvas = [1225, 672]     # the viewer's sandbox canvas, a 1512 px wide window
 pixel_m = 0.015          # the play pixel
+substeps_affordable = 4  # ADR 0066: substeps a tick the phases afford inside gpu_ms; sets v_solver, the fastest matter is handed
 
 [phases]                 # ms a frame, worst second of the worst reference pour: substeps a tick times one substep
 scatter = 0.2

@@ -8,6 +8,15 @@ pub fn stress(p: &Props, v: f32) -> f32 {
     p.resist_pa + p.resist_linear_pa_s_m * v + 0.5 * p.resist_drag * p.density_kg_m3 * v * v
 }
 
+/// The stress on a nose going into loose grains before it is a diameter in: the inertial term only. Grains' strength
+/// is friction under the pressure of what lies over them, nothing at a free surface (Katsuragi and Durian 2007, Nature
+/// Physics 3:420, measure it growing with depth from zero); `R_t` and `B` are fitted to bulk penetration. Ricochet
+/// off sand then follows Soliman, Reid and Johnson's inertial law, as off water it follows Johnson and Reid's.
+/// Liquids have no strength terms; solids keep theirs at the surface.
+pub fn surface_stress(p: &Props, v: f32) -> f32 {
+    0.5 * p.resist_drag * p.density_kg_m3 * v * v
+}
+
 /// The presented area after `ds` of travel at nose stress `sigma`: past the projectile's strength `yp` the nose flows
 /// and its area grows towards `a0 cap` over one `length` (Tate and Alekseevskii's flow criterion; the cap stands for
 /// mushroom and yaw together).

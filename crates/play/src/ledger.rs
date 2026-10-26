@@ -12,6 +12,8 @@ pub struct Ledger {
     pub to_air: [f64; 2],
     /// What could not be placed: past the tick's impulse words, the lift limit, or the solver's bound.
     pub unplaced: [f64; 2],
+    /// Carried out of the world, or by a body retired at the end of its life.
+    pub departed: [f64; 2],
     /// Kinetic energy projectiles lost in matter this tick, and the share handed out as motion; the rest is
     /// dissipation (heat, crushing, compaction), which can feed heat later (ADR 0045).
     pub lost_j: f64,
@@ -36,7 +38,14 @@ impl Ledger {
 
     /// Adds another tick's rows into this one.
     pub fn add(&mut self, o: &Ledger) {
-        for (a, b) in [(&mut self.applied, o.applied), (&mut self.to_ground, o.to_ground), (&mut self.to_air, o.to_air), (&mut self.unplaced, o.unplaced)] {
+        let rows = [
+            (&mut self.applied, o.applied),
+            (&mut self.to_ground, o.to_ground),
+            (&mut self.to_air, o.to_air),
+            (&mut self.unplaced, o.unplaced),
+            (&mut self.departed, o.departed),
+        ];
+        for (a, b) in rows {
             a[0] += b[0];
             a[1] += b[1];
         }
@@ -50,10 +59,10 @@ impl Ledger {
         self.over_solver += o.over_solver;
     }
 
-    /// Everything the matter, the ground, the air and the unplaced row took, N s.
+    /// Everything the matter, the ground, the air, the unplaced and departed rows took, N s.
     pub fn total(&self) -> [f64; 2] {
         let mut t = [0.0; 2];
-        for r in [self.applied, self.to_ground, self.to_air, self.unplaced] {
+        for r in [self.applied, self.to_ground, self.to_air, self.unplaced, self.departed] {
             t[0] += r[0];
             t[1] += r[1];
         }

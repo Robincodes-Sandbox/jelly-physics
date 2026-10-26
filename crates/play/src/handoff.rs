@@ -3,7 +3,7 @@
 //! the matter inside the solver's bound, counting in the ledger whatever it cannot.
 
 use crate::ledger::{Ledger, add};
-use crate::{Kind, Matter, cell};
+use crate::{Kind, Matter, cell, inside};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// The kernel's weights: the nose's pixel, its four edge neighbours and its four corners (sum 1).
@@ -146,7 +146,7 @@ impl Handoff {
     /// Damage `d` to ground pixel (x, y) that can break (has debris): at 1 its solver cell breaks at the resolve.
     pub fn damage(&mut self, m: &impl Matter, (x, y): (i32, i32), d: f32) {
         let c = cell(m, x, y);
-        if c.kind != Kind::Ground || d <= 0.0 || m.props(c.material).and_then(|p| p.debris).is_none() {
+        if c.kind != Kind::Ground || d <= 0.0 || !inside(m, x, y) || m.props(c.material).and_then(|p| p.debris).is_none() {
             return;
         }
         let e = self.damage.entry((x, y)).or_insert(0.0);
@@ -192,7 +192,7 @@ impl Handoff {
                 }
                 Kind::Ground => {
                     let q = m.cell_of(x, y);
-                    let unjams = props.jam_speed_m_s > 0.0 && props.debris.is_some() && p[0].hypot(p[1]) > props.jam_speed_m_s * mass;
+                    let unjams = inside(m, x, y) && props.jam_speed_m_s > 0.0 && props.debris.is_some() && p[0].hypot(p[1]) > props.jam_speed_m_s * mass;
                     if unjams && !self.breaks.contains(&q) {
                         self.breaks.insert(q);
                         self.ledger.unjammed += 1;
@@ -212,7 +212,7 @@ impl Handoff {
             for (i, j) in QUAD {
                 let (x, y) = (q.0 + i, q.1 + j);
                 let c = cell(m, x, y);
-                if let (Kind::Ground, Some(p)) = (c.kind, m.props(c.material))
+                if let (Kind::Ground, true, Some(p)) = (c.kind, inside(m, x, y), m.props(c.material))
                     && let Some(d) = p.debris
                 {
                     chips.insert((x, y), d);
@@ -236,12 +236,13 @@ impl Handoff {
     }
 
     /// The largest share of the splash, 0 to 1, whose kinetic energy with the kernel's stays within the energy lost.
+    /// Ground's share counts as if it all broke into chips, so the budget holds whatever breaks.
     fn splash_scale(&self, m: &impl Matter) -> f32 {
         let s = m.pixel_m();
         let (mut qa, mut qb, mut qc) = (0.0f64, 0.0f64, 0.0f64);
         for (&(x, y), a) in &self.acc {
             let c = cell(m, x, y);
-            if !matches!(c.kind, Kind::Grains | Kind::Liquid) {
+            if c.kind == Kind::Empty {
                 continue;
             }
             let mass = m.props(c.material).map_or(0.0, |p| p.density_kg_m3 * s * s * s);
@@ -355,8 +356,10 @@ impl Handoff {
                     add(&mut self.ledger.unplaced, p);
                     continue;
                 }
+                // In flight its momentum is the body's, and counted where the body hands it on; only its energy is
+                // handed out as motion now.
                 self.ledger.lifted += 1;
-                self.sent(p, mass);
+                self.ledger.moving_j += f64::from(p[0] * p[0] + p[1] * p[1]) / (2.0 * f64::from(mass.max(1e-9)));
                 let v = [p[0] / mass, p[1] / mass];
                 self.lifted.push(Lifted { x: at.0 as f32 + 0.5, y: at.1 as f32 + 0.5, v, mass_kg: mass, material });
                 continue;
