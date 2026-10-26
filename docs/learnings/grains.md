@@ -49,9 +49,23 @@ Ways forward, cheapest first:
   reached 3e7; grains beside a pocket jumped from rest to 36 m/s in a tick and the cascade lost two thirds of the
   particles. ADR 0060's revision anchors every solid face. It also clears #31 (`mass`, 105 m/s) and #39 (`blast-wall`
   seed 3, 232 m/s).
-- **The late jiggle is the creep above.** After the last grenade, sparse turf and salt slide down the bunker's foot at
-  a steady 0.05 to 0.1 m/s (3 to 6 px/s, over `still_px_s` 2) for 2 to 8 s, so their regions never sleep. Steady, not
-  accelerating, about 45 degrees down the staircase of terrain, which a free grain would not do: most likely the rows
-  leave a slip, the creep Bug 1 above describes (not yet traced to the row). The same on master's solver and at any
-  anchor from 2e-7 to 1e-5 (`PLAN=settle BX=<px>` in `crates/harness/examples/debris.rs`, six bunker shifts). "Jam"
-  (way forward 1) is the fit for rubble.
+- **The late jiggle was the rows' bound, then a limit cycle at a cell boundary** (ADR 0070). After the last grenade,
+  sparse turf and salt slid down the bunker's foot at a steady 0.05 to 0.1 m/s (3 to 6 px/s, over `still_px_s` 2)
+  for 2 to 8 s, so their regions never slept. `PLAN=settle BX=<px> CREEP=<s,...>` in
+  `crates/harness/examples/debris.rs` dumps each awake grain with its rows. At BX=4 they were one- and two-cell
+  columns against a vertical terrain face with air on the open side, held and released by turns: every row bounded
+  its shear by `sin(phi) max(p - u, W)`, the weight above as the normal stress. On a floor that is sigma_yy; on a wall
+  the normal stress is sigma_xx = p - s, about nothing for a free column, which with W could stand at any phi over 30
+  degrees. The bound now comes from the stress the rows hold at the point, and on a wall from Coulomb on the wall's
+  own plane. Sweep, six offsets: 3 of 6 pass on master, 5 of 6 after; the game's `settle_s` median 6.58 to 3.70 s.
+- **What is left is not friction.** At BX=-4 and 12 a surface grain over a cell the classifier calls AIR takes a
+  substep of gravity (v_y about -0.07 m/s), crosses into the cell below, and the overfill correction lifts it back
+  (+0.06 to +0.2 m/s). It moves under 0.1 px, but `p.v` reads 3 to 5 px/s and sleep judges `p.v`. Either sleep judges a
+  region's net displacement over its window, or the classifier keeps a cell MATTER while grains rest on its boundary.
+- **So Bug 1 was, at least in part, the bound.** The overturn through a soil bed above and the creep share the row's
+  normal stress: W stood in for it on every plane. The global-convergence point above may still hold for deep beds;
+  measure the soil cases again before building on it.
+- **Jam is not the fit after all.** Built as an inelastic contact in g2p (velocity against the position correction
+  removed, up to the correction's speed): 11 of 12 offsets, but `granular/column-collapse` runout 57.5 to 41 (band
+  56 to 80). It damps every dense flow. Static friction 3 degrees over kinetic: no gain, and `flats/pour-stream-look`
+  WRONG.

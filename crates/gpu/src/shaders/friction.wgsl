@@ -35,7 +35,7 @@ fn corner_wall(k: u32) -> f32 { return fr[law_at() + 4u * P.ncell + 5u * k + 4u]
 fn put_law(o: u32, l: vec4<f32>) { fr[o] = l.x; fr[o + 1u] = l.y; fr[o + 2u] = l.z; fr[o + 3u] = l.w; }
 // The mean effective stress the law allows at a point whose normal deviator is s (Pa, + compressing across and
 // stretching along the vertical): the projection's pressure, or what the weight above makes of it, sigma_yy = W so
-// sigma_m = W - s, whichever is larger (ADR 0069).
+// sigma_m = W - s, whichever is larger (ADR 0070).
 fn mean_stress(l: vec4<f32>, s: f32) -> f32 { return max(l.z, l.w - s); }
 // The most the cell row may carry, any s: the passive side, s = -sin(phi) (W + |s|) solved for |s|. Clamps the warm start.
 fn law_cap(l: vec4<f32>) -> f32 { return max(l.x * l.z, l.x * l.w / max(1.0 - l.x, 0.05)) + l.y; }
@@ -128,7 +128,7 @@ fn corners(@builtin(global_invocation_id) id: vec3<u32>) {
     var p = 0.0; var sp = 0.0; var co = 0.0; var nm = 0.0; var ng = 0.0; var wall = false; var wn = vec2<f32>(0.0);
     let bl = kind_at(i - 1, j - 1) == AIR; let br = kind_at(i, j - 1) == AIR;
     let tl = kind_at(i - 1, j) == AIR; let tr = kind_at(i, j) == AIR;
-    // On the free surface where a face of the corner has air on both sides (ADR 0069): a concave step, one air cell,
+    // On the free surface where a face of the corner has air on both sides (ADR 0070): a concave step, one air cell,
     // reads only faces the projection holds and lies under the surface, not on it.
     let surface = (tl && tr) || (bl && br) || (tl && bl) || (tr && br);
     for (var n = 0; n < 4; n++) {
@@ -297,7 +297,7 @@ fn other(r: u32) -> f32 {
     return 0.25 * t;
 }
 
-// Row r's bound now, as impulse, from its law and the normal deviator at its point as the rows hold it (ADR 0069): a
+// Row r's bound now, as impulse, from its law and the normal deviator at its point as the rows hold it (ADR 0070): a
 // cell row's own, a corner's the mean of its cells' (`ot`). Within the grains, the Mohr-Coulomb radius
 // sin(phi) sigma_m + c cos(phi). On a wall, Coulomb on the wall's own plane, tan(phi) sigma_n + c, a clamp on tau
 // alone, with the wall's normal stress: sigma_yy = sigma_m + s on a floor, sigma_xx = sigma_m - s on a side, which is
