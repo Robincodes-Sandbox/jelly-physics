@@ -83,3 +83,14 @@ From `docs/BRIEF.md` part 12. Answer any time; the pixel size waits on the scale
     which line?), or treat the flats as their own budget? `jp budget island` (2026-10-09) now runs three flats at rest,
     then a pour in front, and reads `view` 4.5 ms there on a machine at load 95: until this is decided it fails a
     quiet `jp budget`.
+
+## Character and guns (ADR 0065, proposed, 2026-10-26)
+
+Read `docs/adr/0065-character.md` ("Open for Robin"). The build goes ahead on the defaults below; say if you want
+otherwise and it is a data change.
+
+7. **The game's pixel: 3 cm** (default). An adult is 58 px; at the sandbox's 1.5 cm he is 117 px, half the demo
+   world's height. The sandbox keeps 1.5 cm. Coarser grains in the game is the cost.
+8. **The grenade: a real 40 mm launcher round at 75 m/s with an impact fuse** (default), rather than the 22 m/s
+   timed lob. A thrown hand grenade can come back as its own weapon.
+9. **Rate of fire: 13/s** (780 rpm, an M4's cyclic rate) (default), rather than 11/s.
