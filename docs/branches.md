@@ -157,6 +157,44 @@ grains' friction (ADR 0070).
 - Grenade the bunker two or three times, then watch its foot. Loose grains should fly, land and stop within about
   3 s. A grain that keeps jiggling in place is the open sleep case; one that slides is a regression, tell me.
 
+## sleep-displacement
+
+Debris at two bunker offsets that never slept (#43). Master plus two changes, paused part-way (WIP, Robin stopped
+work 2026-10-26); ADR 0071 not written yet.
+
+### State
+- The cause is the slip, not sleep or the classifier. `mix.wgsl` let any cell holding two materials slip, grains with
+  only grains included, so salt rose and gravel sank through a resting pile at terminal speed by position alone (6 to
+  10 px/s, `p.v` near zero) and salt held off its bed read `v` at gravity's pull with no motion. Slip now needs a liquid
+  in the cell (`mix.wgsl` `mixed`, the grain mask in cfg.e, `lib.rs` bind). Found with `CREEP=<s,...>`'s new DRIFT dump
+  in `examples/debris.rs` (per region: drift, |v|; per particle where a region fails).
+- Sleep judges drift, not velocity: the trend of each particle's position, Brown's double smoothing, tau 6 ticks
+  (`sleep.wgsl` `track`, 16 B a particle, NaN until first used; `read_sleep_track` for diagnosis).
+- Debris sweep, twelve offsets: master 10/12 (10, 12 fail); slip fix with velocity sleep 12/12, three at 4.0 s; slip
+  fix with drift 12/12, all 3.0 s but -8 (5.0, as master). Drift alone without the slip fix: 10/12 (-4, 12 fail).
+- Engine cases `granular rest settle look --gpu`: `granular/gravel-block-on-soil` and `gravel-poured-on-soil` now
+  PASS (grains.md Bug 1, the overturn through soil, was this slip: gravel_y 4.9 to 45.6). `flats/gravel-on-dry-soil`
+  sink span 22.3 to 4.9 px (band 0..2, still WRONG). `flats/gravel-on-sleeping-island` now WRONG on both sweep values:
+  its band [16, 26] encodes the inversion; parity holds (52.9 on, 52.1 off), so it wants re-banding about 52 +- 5.
+- Open: with drift sleep, `flats/gravel-on-0` and `-1` turn WRONG, repose 31.4 to 26.5 and 33.5 to 23.0 deg (band
+  30..43): velocity sleep froze the heap while it still crept. Not yet run with velocity sleep plus the slip fix, so
+  not yet known which change does it. `flats/lava-stream-look` PASS with drift, WRONG with velocity sleep.
+- GPU tests green with both changes: gpu_sleep, gpu_grains, gpu_level, gpu_liquids (oil still rises, brine sinks).
+
+### Next
+- Run `jp cases gravel-on` with velocity sleep (swap `drift / P.s` for `p.v / P.s` in `still`) to split the repose
+  drop. If drift causes it, the heap's creep is real and sleep was hiding it: ticket it, or keep velocity sleep and
+  ship the slip fix alone.
+- Re-band `gravel-on-sleeping-island`, then the game harness (`settle blast-wall blast-ground pool mass`, seeds 3),
+  the REHIT wake check (`REHIT=6`, `8` at BX=12), gate --quick, build-web, viewer-check, demo-check, ADR 0071 (the
+  slip finding, drift or not, why not the classifier option: it would move every free surface), backport row (CPU
+  `slip.rs` has the same grain-only slip; `mac.mixed` should need a liquid).
+- Pool crawl (#40): unchanged by drift v1 (late_px_s 1522 against master 1523), so not this mechanism.
+
+### Try
+- Grenade the bunker at the foot a few times. Debris should land and stop within about 3 s; salt should no longer
+  float up through gravel in a pile.
+
 ## settle-debris
 
 Blast debris that blew up instead of settling (#10), plus #31 and #39. Master plus one change to the pressure solve.

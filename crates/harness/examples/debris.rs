@@ -6,7 +6,7 @@
 //! max speed, kinetic energy, the fastest few, to `<out_dir>` (default `target/debris/`) as `series.csv` and
 //! `fastest.csv`; each second a line. `TRACE=<s>-<s>`: every tick in that window, the fastest particle, any that sped up
 //! by 5 m/s, the pressure solve's breakdowns and potential, and the pockets of matter no air reaches (ADR 0060's
-//! revision). `BX=<px>` moves the bunker; `ANCHOR=<share>` sets `gpu.pressure_anchor`. The check, non-zero when it
+//! revision). `REHIT=<s>` (with `PLAN=settle`): a rifle burst into the settled rubble then. `BX=<px>` moves the bunker; `ANCHOR=<share>` sets `gpu.pressure_anchor`. The check, non-zero when it
 //! fails: no particle past twice the ejecta's cap (the crater's sealed pocket threw grains at 36 m/s and water at 82),
 //! none lost, and the debris asleep `SETTLE_BY` s after the last break (default 3).
 use jp_gpu::{Input, Live};
@@ -266,6 +266,11 @@ fn main() -> Result<(), String> {
         let mid = ((bx + bw) as f32, (by + bh / 2) as f32);
         shots.extend((0..24u32).map(|k| (10 + k * rate, gun, mid, 0.004)));
         shots.extend([131, 151, 171].into_iter().flat_map(|t| nade(t, (mid.0 + 3.0, mid.1))));
+        // `REHIT=<s>`: a rifle burst into the rubble at the bunker's foot then, once it has slept: it has to wake.
+        if let Some(r) = std::env::var("REHIT").ok().and_then(|v| v.parse::<f32>().ok()) {
+            let foot = ((bx + bw + 6) as f32, (lv.top)(bx + bw + 6) as f32 + 3.0);
+            shots.extend((0..6u32).map(|k| ((r * hz as f32) as u32 + k * rate, gun, foot, 0.004)));
+        }
     } else {
         for k in 0..22u32 {
             let aim = ((bx + bw) as f32, (by + 4 + (k as i32 * 7) % (bh - 6)) as f32);
@@ -304,6 +309,7 @@ fn main() -> Result<(), String> {
         }
         if creep.iter().any(|&c| (c * hz as f32).round() as u32 == t) {
             creep_tick(&w, now)?;
+            drift_tick(&w, now)?;
         }
         if t % (hz / 4) != 0 {
             continue;
@@ -398,6 +404,43 @@ fn trace_tick(w: &World, t: u32, prev: &[([f32; 4], u16)]) -> Result<Vec<([f32; 
         println!("tick {t} np {} sub {} fastest {} at {:.1},{:.1} v {:.2},{:.2}", parts.len(), w.live.substeps, name(*m), q[0] / s, q[1] / s, q[2], q[3]);
     }
     Ok(parts)
+}
+
+/// With `CREEP`, sleep's view (ADR 0071): per 8 px region holding awake matter, its count, its mean drift as
+/// sleep.wgsl sums it (tau 6 ticks at 60 Hz, the defaults), the largest single drift and mean |v|, px/s.
+fn drift_tick(w: &World, now: f32) -> Result<(), String> {
+    let s = w.sim.settings.pixel_size_m;
+    let (ox, oy) = w.live.matter.origin_px;
+    let parts = w.live.read_particles_of()?;
+    let asleep = w.live.read_asleep()?;
+    let track = w.live.read_sleep_track()?;
+    let (tau, hz) = (6.0f32, w.sim.settings.tick_hz as f32);
+    let mut reg: std::collections::BTreeMap<(i32, i32), (u32, f32, f32, f32, f32)> = Default::default();
+    for (((q, _), &z), tr) in parts.iter().zip(&asleep).zip(&track) {
+        if z {
+            continue;
+        }
+        let (dx, dy) = ((tr[0] - tr[2]) * hz / (tau - 1.0) / s, (tr[1] - tr[3]) * hz / (tau - 1.0) / s);
+        let k = (((q[0] / s - ox as f32) / 8.0).floor() as i32, ((q[1] / s - oy as f32) / 8.0).floor() as i32);
+        let e = reg.entry(k).or_default();
+        *e = (e.0 + 1, e.1 + dx, e.2 + dy, e.3.max(dx.hypot(dy)), e.4 + q[2].hypot(q[3]) / s);
+    }
+    println!("DRIFT {now:.2} s, regions with awake matter: {}", reg.len());
+    for ((i, j), (n, sx, sy, mx, sv)) in reg {
+        let n = n as f32;
+        println!("  region {i},{j} n {n} drift {:.2} ({:.2},{:.2}) max {mx:.2} |v| {:.2}", (sx / n).hypot(sy / n), sx / n, sy / n, sv / n);
+        if (sx / n).hypot(sy / n) > w.sim.settings.settle.still_px_s {
+            for (((q, mt), &z), tr) in parts.iter().zip(&asleep).zip(&track) {
+                let k = (((q[0] / s - ox as f32) / 8.0).floor() as i32, ((q[1] / s - oy as f32) / 8.0).floor() as i32);
+                if z || k != (i, j) {
+                    continue;
+                }
+                let d = ((tr[0] - tr[2]) * hz / (tau - 1.0) / s, (tr[1] - tr[3]) * hz / (tau - 1.0) / s);
+                println!("    part m{mt} px {:.3},{:.3} v {:.3},{:.3} s1 {:.3},{:.3} s2 {:.3},{:.3} drift {:.2},{:.2}", q[0] / s, q[1] / s, q[2] / s, q[3] / s, tr[0] / s, tr[1] / s, tr[2] / s, tr[3] / s, d.0, d.1);
+            }
+        }
+    }
+    Ok(())
 }
 
 /// One tick of `CREEP`: every awake grain moving past 0.02 m/s, then for each cell holding one its neighbourhood's

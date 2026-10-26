@@ -147,4 +147,16 @@ impl Live {
         let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, PART_BYTES * u64::from(n))?);
         Ok(parts.iter().map(|p| p.m & 0x8000_0000 != 0).collect())
     }
+
+    /// Per particle in `read_particles_of`'s order, sleep's track (sleep.wgsl `track`, ADR 0071): its position smoothed
+    /// once (0, 1) and twice (2, 3), metres; not finite where the slot is unused.
+    pub fn read_sleep_track(&self) -> Result<Vec<[f32; 4]>, String> {
+        let g = &self.matter.gpu;
+        let np: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.tally, 16)?);
+        let n = np.first().copied().unwrap_or(0);
+        if n == 0 {
+            return Ok(vec![]);
+        }
+        self.matter.sleep.read_track(g, n)
+    }
 }

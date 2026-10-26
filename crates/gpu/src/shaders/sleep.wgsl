@@ -8,10 +8,11 @@
 // still speed and none faster than wake, for settle ticks running. The GPU's liquid at rest carries a solver residual
 // of a few px/s per particle (p90 1.6 to 2.5 px/s in the island's sea, while each moves under a pixel a second), which
 // ADR 0019's per-particle test would never pass; over a region it averages out, and a coherent slow flow does not.
-// The drift is how the particle moves, not its velocity (ADR 0071): its position less that position low-passed over a
-// quarter of the settle window, as a speed. A grain at a cell's edge that takes a substep of gravity and is put back by
-// the overfill correction carries 3 to 5 px/s in `v` while it moves under 0.1 px in half a second; a slide reads its
-// speed in the drift within the window, a jitter only its amplitude over the window.
+// The drift is how the particle moves, not its velocity (ADR 0071): the trend of its position, smoothed twice over a
+// fifth of the settle window (Brown's double exponential smoothing). A grain at a cell's edge that takes a substep of
+// gravity and is put back by the overfill correction carries 3 to 5 px/s in `v` while it moves under 0.1 px in half a
+// second; matter the correction spreads moves with no `v` at all. A steady slide reads its own speed in the drift, 96
+// percent of it by the window's end; a jitter of amplitude A reads about A over the time constant.
 //
 // A particle's sleep is bit 31 of its material word (ASLEEP), which the leavers, the crossing and the pour carry with
 // it; bits 24 to 30 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
@@ -30,9 +31,10 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Rectangles in metres that wake what they touch this tick (ground edits, bodies that moved, the heat tool): [0].x the
 // count, then the rectangles x0, y0, x1, y1.
 @group(0) @binding(6) var<storage, read_write> wake: array<vec4<f32>>;
-// Per particle, metres: where it was when `still` last ran (xy) and its position low-passed (zw). A slot whose particle
-// moved further than JUMP_TICKS ticks at the wake speed since is another particle (a spawn, a leaver's hole filled) or
-// fast, and starts again from where it is.
+// Per particle, metres: its position smoothed once (xy) and twice (zw), as `still` last left them. A particle faster
+// than wake, asleep, or further than REACH pixels from its smoothed position starts again from where it is: that last
+// is a slot another particle has taken (a spawn, a leaver's hole filled) or a teleport. Slots start not finite
+// (sleep.rs), so a first use starts fresh too.
 @group(0) @binding(7) var<storage, read_write> track: array<vec4<f32>>;
 
 // cfg: nx, ny the grid's cells; n the regions; a the still speed and b the wake speed squared (f32 bits, m/s and
@@ -60,11 +62,10 @@ const REACH: i32 = 16;
 const VFX: f32 = 4096.0;
 const VCAP: f32 = 64.0;
 const RUN_MAX: u32 = 1000000u;
-// The drift's time constant is the settle window over WINDOW_SHARE ticks, held at TAU_MIN at least: the filter reaches
-// 98 percent of a steady speed (1 - e^-4) inside the window, so a slow slide fails it before the window ends.
-const WINDOW_SHARE: f32 = 4.0;
+// The drift's time constant is the settle window over WINDOW_SHARE ticks, held at TAU_MIN at least: from rest the
+// trend reaches 1 - 6 e^-5, 96 percent, of a steady speed inside the window, so a slow slide fails before it ends.
+const WINDOW_SHARE: f32 = 5.0;
 const TAU_MIN: f32 = 2.0;
-const JUMP_TICKS: f32 = 2.0;
 
 fn regions_down() -> u32 { return cfg.n / cfg.e; }
 fn at(rx: i32, ry: i32) -> u32 { return (u32(ry) * cfg.e + u32(rx)) * RW; }
@@ -109,15 +110,16 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     let asleep = (p.m & ASLEEP) != 0u;
-    // The drift: the low-passed position follows by 1/tau of the gap a tick, so a steady speed V leaves a gap of
-    // V dt (tau - 1), and the gap is bounded by JUMP_TICKS tau ticks at the wake speed.
+    // The drift: each smoothing follows by 1/tau of its gap a tick, and the trend is (s1 - s2) / (tau - 1) a tick,
+    // exact for a steady speed. Bounded: s1 within REACH pixels of the particle, s2 between them.
     let ticks = f32(max(cfg.d >> 8u, 1u));
     let tau = max(f32(cfg.c) / WINDOW_SHARE, TAU_MIN);
     let tr = track[k];
-    let fresh = asleep || !(v2 <= bitcast<f32>(cfg.b)) || !(distance(tr.xy, p.x) <= JUMP_TICKS * sqrt(bitcast<f32>(cfg.b)) / ticks);
-    let low = select(tr.zw + (p.x - tr.zw) / tau, p.x, fresh);
-    track[k] = vec4<f32>(p.x, low);
-    let drift = (p.x - low) * ticks / (tau - 1.0);
+    let fresh = asleep || !(v2 <= bitcast<f32>(cfg.b)) || !(distance(tr.xy, p.x) <= f32(REACH) * P.s);
+    let s1 = select(tr.xy + (p.x - tr.xy) / tau, p.x, fresh);
+    let s2 = select(tr.zw + (s1 - tr.zw) / tau, p.x, fresh);
+    track[k] = vec4<f32>(s1, s2);
+    let drift = (s1 - s2) * ticks / (tau - 1.0);
     if ((flags & 1u) != 0u) {
         if (asleep) { return; }
         if ((flags & JUST) != 0u) {

@@ -18,7 +18,7 @@ pub(crate) struct Sleep {
     pub rest: wgpu::Buffer,
     reg: wgpu::Buffer,
     wake: wgpu::Buffer,
-    /// Per particle, metres: its position when `still` last ran and its low-passed position (sleep.wgsl `track`).
+    /// Per particle, metres: its position smoothed once and twice (sleep.wgsl `track`), not finite until first used.
     track: wgpu::Buffer,
     capacity: u32,
     rects: Vec<[f32; 4]>,
@@ -49,6 +49,7 @@ impl Sleep {
         let reg = gpu.storage("sleep regions", 4 * u64::from(RW * regions));
         let wake = gpu.storage("wake rects", 16 * (1 + WAKE_RECTS as u64));
         let track = gpu.storage("sleep track", 16 * u64::from(capacity.max(1)));
+        gpu.queue.write_buffer(&track, 0, &unset_track(capacity.max(1)));
         let s = settings.pixel_size_m;
         let settle_ticks = (st.settle_s * settings.tick_hz as f32).ceil().clamp(1.0, 1e5) as u32;
         let cfg = Cfg {
@@ -110,8 +111,13 @@ impl Sleep {
     pub fn clear(&mut self, gpu: &Gpu) {
         gpu.queue.write_buffer(&self.reg, 0, &vec![0u8; 4 * (RW * self.regions) as usize]);
         gpu.queue.write_buffer(&self.rest, 0, &vec![0u8; 4 * self.cells as usize]);
-        gpu.queue.write_buffer(&self.track, 0, &vec![0u8; 16 * self.capacity as usize]);
+        gpu.queue.write_buffer(&self.track, 0, &unset_track(self.capacity));
         self.rects.clear();
+    }
+
+    /// The first `n` particles' track words, (s1, s2) in metres; waits on the device.
+    pub fn read_track(&self, gpu: &Gpu, n: u32) -> Result<Vec<[f32; 4]>, String> {
+        Ok(bytemuck::pod_collect_to_vec(&gpu.read(&self.track, 16 * u64::from(n.min(self.capacity)))?))
     }
 
     /// Regions asleep and cells held; waits on the device.
@@ -123,4 +129,10 @@ impl Sleep {
             cells: rest.iter().filter(|&&c| c != 0).count() as u32,
         })
     }
+}
+
+/// The track's words for `n` particles before any is seen: a quiet NaN, which fails `still`'s distance test, so a slot
+/// starts from its particle.
+fn unset_track(n: u32) -> Vec<u8> {
+    f32::NAN.to_bits().to_le_bytes().repeat(4 * n as usize)
 }
