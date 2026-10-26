@@ -103,6 +103,7 @@ pub struct GpuMatter {
     substep_ops: Vec<Op>,
     /// The grains' friction (friction.rs), encoded into the substep at `friction_at` once `grains` is set.
     friction_ops: Vec<Op>,
+    friction_kept: friction::Kept,
     friction_at: usize,
     pub(crate) grains: bool,
     /// Whether any particle could freeze into a grain (ADR 0048): the friction is encoded once heat is on too.
@@ -344,7 +345,8 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let friction_ops = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);
+        let (friction_ops, mut friction_kept) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);
+        friction_kept.corr = Some(dvel.clone());
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
         let freezable = parts_host.iter().any(|q| taken.freezes(q.m));
         if m.granular_model == jp_materials::GranularModel::Frictional {
@@ -379,6 +381,7 @@ impl GpuMatter {
             tick_ops,
             substep_ops: ops,
             friction_ops,
+            friction_kept,
             friction_at,
             grains,
             freezable,

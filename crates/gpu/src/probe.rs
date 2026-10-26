@@ -23,6 +23,29 @@ impl GpuMatter {
         Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(&self.solver.x[0], 4 * u64::from(self.p.nx * self.p.ny))?))
     }
 
+    /// The friction rows as the last substep left them (friction.wgsl): `gsum` (grain mass, mass sin phi, mass
+    /// cohesion per cell, fixed point), `fr` (weight above, pore pressure, cell bounds, corner bounds, face weights),
+    /// `acc` (cell impulses, corner impulses, the substep), and the face velocities after the sweeps. Waits on the GPU.
+    pub fn friction_rows(&self) -> Result<[Vec<f32>; 4], String> {
+        let (nx, ny) = self.cells;
+        let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
+        let k = &self.friction_kept;
+        let w = |b: &wgpu::Buffer, n: u32| -> Result<Vec<f32>, String> { Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(b, 4 * u64::from(n))?)) };
+        let gsum: Vec<i32> = bytemuck::pod_collect_to_vec(&self.gpu.read(&k.gsum, 4 * u64::from(3 * nc))?);
+        Ok([gsum.iter().map(|&v| v as f32).collect(), w(&k.fr, 7 * nc + 6 * nn + nf)?, w(&k.acc, nc + nn + 1)?, w(&k.vel, nf)?])
+    }
+
+    /// The position correction's face velocities, m/s (update.wgsl `gradient` on the overfill solve, g2p's `cx`, `cy`),
+    /// as the last substep left them. Waits on the GPU.
+    pub fn correction_faces(&self) -> Result<Vec<f32>, String> {
+        let (nx, ny) = self.cells;
+        let nf = (nx + 1) * ny + nx * (ny + 1);
+        match &self.friction_kept.corr {
+            Some(b) => Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(b, 4 * u64::from(nf))?)),
+            None => Err("no correction buffer".into()),
+        }
+    }
+
     /// Zeroes the solver's diagnosis scalars (4 to 7), so the next read covers the ticks since.
     pub fn reset_solver_scalars(&self) {
         self.gpu.queue.write_buffer(&self.solver.scal, 16, bytemuck::cast_slice(&[0.0f32; 4]));
