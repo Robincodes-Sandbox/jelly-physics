@@ -5,19 +5,19 @@
 //! Reads: particles, fixed world pixels (as solid boundaries). Writes: particles only.
 
 mod elastoplastic;
-mod slip;
-mod viscosity;
 mod granular;
 mod grid;
 mod multigrid;
 pub mod probe;
 mod project;
+mod slip;
 mod transfer;
+mod viscosity;
 
 use grid::Mac;
-pub use probe::{Probe, STAGES};
 use jp_materials::{GranularModel, MatterSettings, Table};
 use jp_world::World;
+pub use probe::{Probe, STAGES};
 
 #[derive(Clone, Debug)]
 pub struct MatterParams {

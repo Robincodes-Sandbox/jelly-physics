@@ -3,9 +3,9 @@
 //! Over-full cells are relieved by a second solve on the same matrix whose result moves particles but never
 //! enters their velocity, so the correction cannot add kinetic energy (after Kugelstadt et al. 2019).
 
-use jp_base::par::{self, Shared};
-use crate::grid::{Mac, AIR, MATTER, SOLID};
+use crate::grid::{AIR, MATTER, Mac, SOLID};
 use crate::multigrid::{Multigrid, PARALLEL_CELLS};
+use jp_base::par::{self, Shared};
 use jp_materials::MatterSettings;
 
 /// The connected components of matter cells, and which have no air beside them. Such a pocket (liquid shut in by

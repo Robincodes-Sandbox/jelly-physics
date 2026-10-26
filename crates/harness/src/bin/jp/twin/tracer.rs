@@ -144,6 +144,7 @@ pub fn rows(kind: Kind, t: &Tracer) -> Vec<Row> {
 
 pub fn charts(t: &Tracer) -> Vec<Chart> {
     let s = |f: &dyn Fn(&Point) -> f64| -> Vec<(f64, f64)> { t.points.iter().map(|p| (p.t_s, f(p).max(1e-3))).collect() };
+    #[allow(clippy::type_complexity, reason = "a closure's argument, local to the chart table")]
     let lines = |v: Vec<(&str, &'static str, &'static str, Vec<(f64, f64)>)>| v.into_iter().map(|(n, c, d, p)| Line::new(n, c, d, p)).collect();
     vec![
         Chart {

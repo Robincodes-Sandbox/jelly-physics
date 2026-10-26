@@ -103,6 +103,7 @@ fn csv(dir: &Path, name: &str, s: &Series, pe0: f64) -> Result<(), String> {
     std::fs::write(dir.join(format!("surface_{name}.csv")), b).map_err(|e| e.to_string())
 }
 
+#[allow(clippy::type_complexity, reason = "the rows and the surface series, unpacked at the one caller")]
 fn one(kind: Kind, o: &Options, commit: &str) -> Result<(Vec<analysis::Row>, Vec<(f64, f64)>), String> {
     let hz = data(&o.sets)?.1.tick_hz;
     let every = o.every.unwrap_or_else(|| ((kind.default_every_s() * f64::from(hz)).round() as u32).max(1));

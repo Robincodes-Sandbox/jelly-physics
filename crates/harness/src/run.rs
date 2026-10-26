@@ -333,7 +333,7 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             let (l, rr) = m::flank_angles(&profile).unwrap_or((f32::NAN, f32::NAN));
             bands.push(judge("repose angle, mean of flanks", Kind::Law, f64::from(0.5 * (l + rr)), phi - 3.0, phi + 3.0, "deg",
                 "angle of repose close to phi = 33 deg (dry sand 30 to 35, from memory); held 60 s in the granular spike", "flank_angle"));
-            let tan_phi = (phi as f64).to_radians().tan();
+            let tan_phi = phi.to_radians().tan();
             bands.push(judge("heap aspect (spire check)", Kind::Realism, f64::from(m::aspect(&profile)), 0.0, 1.2 * tan_phi, "",
                 "brief 9.1.6: height over half-width no more than the friction angle allows, 20 percent margin", "aspect"));
             bands.push(judge("heap packing, particles per pixel under the surface", Kind::Realism, f64::from(m::packing(&counts, &profile)), 0.9, 1.05, "",

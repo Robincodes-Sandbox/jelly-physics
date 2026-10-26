@@ -45,10 +45,10 @@ fn mismatch(i: u32, ticks: u32, material: u16) -> Option<(usize, usize, usize, u
         sim.world.particles.push(e);
     }
     let cpu = render(&sim.snapshot(), &sim.table, v).rgba;
-    let bad = cpu.chunks_exact(4).zip(gpu.chunks_exact(4)).filter(|(a, b)| a[..3] != b[..3]).count();
+    let bad = cpu.as_chunks::<4>().0.iter().zip(gpu.as_chunks::<4>().0).filter(|(a, b)| a[..3] != b[..3]).count();
     let liquid = sim.table.get(water).unwrap();
     let ramp: Vec<[u8; 3]> = (0..v.h).map(|d| jp_render::liquid_rgb(liquid, d, sim.settings.pixel_size_m)).collect();
-    let wet = cpu.chunks_exact(4).filter(|a| ramp.iter().any(|c| a[..3] == c[..])).count();
+    let wet = cpu.as_chunks::<4>().0.iter().filter(|a| ramp.iter().any(|c| a[..3] == c[..])).count();
     Some((bad, wet, v.w * v.h, poured))
 }
 

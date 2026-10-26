@@ -3,10 +3,10 @@
 //! Grid cell (i, j) covers pixels (ox + 2i .. ox + 2i + 1, oy + 2j .. oy + 2j + 1). u lives on vertical faces at
 //! (i, j + 1/2), v on horizontal faces at (i + 1/2, j), in grid units.
 
-use jp_base::dmath::{floor, floor_i32, sin, sqrt, DEG};
+use jp_base::dmath::{DEG, floor, floor_i32, sin, sqrt};
 use jp_base::par::{self, Shared};
 use jp_materials::{Family, MaterialId, Table};
-use jp_world::{Particles, World, CHUNK_SIZE};
+use jp_world::{CHUNK_SIZE, Particles, World};
 
 pub const AIR: u8 = 0;
 pub const MATTER: u8 = 1;
@@ -161,8 +161,8 @@ impl Mac {
         self.span.clear();
         for j in 0..ny {
             let (mut a, mut e) = (usize::MAX, 0usize);
-            for r in j.saturating_sub(REACH)..(j + REACH + 1).min(ny) {
-                (a, e) = (a.min(ends[r].0), e.max(ends[r].1));
+            for &(ra, re) in &ends[j.saturating_sub(REACH)..(j + REACH + 1).min(ny)] {
+                (a, e) = (a.min(ra), e.max(re));
             }
             self.span.push(if a < e { (a.saturating_sub(REACH), (e + REACH).min(nx)) } else { (0, 0) });
         }
@@ -246,10 +246,7 @@ impl Mac {
         for j in 0..self.ny {
             for i in self.span[j].0..self.span[j].1 {
                 let c = self.ci(i, j);
-                let solid = [(0, 0), (1, 0), (0, 1), (1, 1)]
-                    .iter()
-                    .filter(|(a, b)| self.solid_px[(2 * j + b) * w + 2 * i + a])
-                    .count();
+                let solid = [(0, 0), (1, 0), (0, 1), (1, 1)].iter().filter(|(a, b)| self.solid_px[(2 * j + b) * w + 2 * i + a]).count();
                 self.occupancy[c] = self.cvol[c] / cell_vol;
                 self.rho[c] = if self.cvol[c] > 0.0 { self.cmass[c] / self.cvol[c] } else { 0.0 };
                 if self.cmass[c] > 0.0 {
@@ -357,8 +354,8 @@ impl Mac {
 fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], was: &mut Vec<bool>, w: usize, h: usize, spans: &[(usize, usize)]) {
     was.clear();
     was.extend_from_slice(valid);
-    for j in 0..h {
-        for i in spans[j].0..spans[j].1 {
+    for (j, &(i0, i1)) in spans.iter().enumerate().take(h) {
+        for i in i0..i1 {
             let f = j * w + i;
             if was[f] {
                 continue;
@@ -417,6 +414,7 @@ impl Mac {
         let (vxs, vys) = (Shared::new(&mut p.vx_m_s), Shared::new(&mut p.vy_m_s));
         let n = material.len();
         par::for_each(par::jobs(n, crate::transfer::PARTICLES), |job| {
+            #[allow(clippy::needless_range_loop, reason = "k indexes the shared position and velocity columns too, through Shared::at")]
             for k in job * crate::transfer::PARTICLES..((job + 1) * crate::transfer::PARTICLES).min(n) {
                 // SAFETY: particle k belongs to this job alone.
                 let (x, y, vx, vy) = unsafe { (xs.at(k), ys.at(k), vxs.at(k), vys.at(k)) };
@@ -434,7 +432,13 @@ impl Mac {
                 let m = mu.get(material[k] as usize).copied().unwrap_or(0.0);
                 let rub = |t: f32, n: f32| {
                     let by = m * n.abs();
-                    if t > by { t - by } else if t < -by { t + by } else { 0.0 }
+                    if t > by {
+                        t - by
+                    } else if t < -by {
+                        t + by
+                    } else {
+                        0.0
+                    }
                 };
                 for _ in 0..steps {
                     let (x0, y0) = (*x, *y);

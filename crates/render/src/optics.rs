@@ -4,8 +4,8 @@
 //! nearest open air (light scattered in from every face). Gloss is a highlight on the faces turned to a light from
 //! the upper left.
 
-use crate::glow::{to_linear, to_srgb};
 use crate::Image;
+use crate::glow::{to_linear, to_srgb};
 
 /// How a liquid takes light.
 #[derive(Clone, Copy, Debug)]
@@ -53,10 +53,13 @@ pub fn shade(img: &mut Image, f: &Field, px_m: f32, o: Optics, base: &dyn Fn(u16
     let (w, h) = (f.w, f.h);
     let wet = |x: usize, y: usize| f.smooth[y * w + x] >= SURFACE;
     let absorb = |i: usize| -> [f32; 3] {
-        if f.smooth[i] < SURFACE { return [0.0; 3] }
+        if f.smooth[i] < SURFACE {
+            return [0.0; 3];
+        }
         liquid(f.mat[i]).map_or([1e9; 3], |l| l.absorb_per_m.map(|a| a * px_m))
     };
     let mut tau = vec![[f32::INFINITY; 3]; w * h];
+    #[allow(clippy::needless_range_loop, reason = "i reads two fields of f beside tau")]
     for i in 0..w * h {
         if f.smooth[i] < SURFACE && !f.opaque[i] {
             tau[i] = [0.0; 3];
@@ -98,22 +101,34 @@ pub fn shade(img: &mut Image, f: &Field, px_m: f32, o: Optics, base: &dyn Fn(u16
                 for y in (0..h).rev() {
                     for x in 0..w {
                         let i = y * w + x;
-                        if x > 0 { relax(&mut tau, i, i - 1, 1.0) }
+                        if x > 0 {
+                            relax(&mut tau, i, i - 1, 1.0)
+                        }
                         if y + 1 < h {
                             relax(&mut tau, i, i + w, 1.0);
-                            if x > 0 { relax(&mut tau, i, i + w - 1, d) }
-                            if x + 1 < w { relax(&mut tau, i, i + w + 1, d) }
+                            if x > 0 {
+                                relax(&mut tau, i, i + w - 1, d)
+                            }
+                            if x + 1 < w {
+                                relax(&mut tau, i, i + w + 1, d)
+                            }
                         }
                     }
                 }
                 for y in 0..h {
                     for x in (0..w).rev() {
                         let i = y * w + x;
-                        if x + 1 < w { relax(&mut tau, i, i + 1, 1.0) }
+                        if x + 1 < w {
+                            relax(&mut tau, i, i + 1, 1.0)
+                        }
                         if y > 0 {
                             relax(&mut tau, i, i - w, 1.0);
-                            if x > 0 { relax(&mut tau, i, i - w - 1, d) }
-                            if x + 1 < w { relax(&mut tau, i, i - w + 1, d) }
+                            if x > 0 {
+                                relax(&mut tau, i, i - w - 1, d)
+                            }
+                            if x + 1 < w {
+                                relax(&mut tau, i, i - w + 1, d)
+                            }
                         }
                     }
                 }
@@ -130,7 +145,9 @@ pub fn shade(img: &mut Image, f: &Field, px_m: f32, o: Optics, base: &dyn Fn(u16
             let mut lin = [0, 1, 2].map(|k| to_linear(c[k]) * (-tau[i][k]).exp());
             if o.gloss {
                 let s = |x: i64, y: i64| -> f32 {
-                    if x < 0 || y < 0 || x >= w as i64 || y >= h as i64 { return 0.0 }
+                    if x < 0 || y < 0 || x >= w as i64 || y >= h as i64 {
+                        return 0.0;
+                    }
                     f.smooth[y as usize * w + x as usize]
                 };
                 let (xi, yi) = (x as i64, y as i64);

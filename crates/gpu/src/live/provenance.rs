@@ -157,7 +157,7 @@ impl Live {
         let raw = g.read(&buf, u64::from(row * h))?;
         let mut out = Vec::with_capacity((w * h) as usize);
         for y in 0..h as usize {
-            out.extend(raw[y * row as usize..][..4 * w as usize].chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])));
+            out.extend(raw[y * row as usize..][..4 * w as usize].as_chunks::<4>().0.iter().map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])));
         }
         Ok((w, h, out))
     }

@@ -23,7 +23,7 @@ fn along(a: [f32; 2], b: [f32; 2], passes: u32, from: f32, to: f32, t: f32) -> [
     let u = ((t - from) / (to - from).max(1e-6)).clamp(0.0, 1.0) * n as f32;
     let leg = (u.floor() as u32).min(n - 1);
     let f = u - leg as f32;
-    let s = if leg % 2 == 0 { f } else { 1.0 - f };
+    let s = if leg.is_multiple_of(2) { f } else { 1.0 - f };
     [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s]
 }
 

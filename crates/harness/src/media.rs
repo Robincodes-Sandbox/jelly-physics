@@ -19,6 +19,7 @@ fn ffmpeg(args: &[&str], frames: &[&Image]) -> Result<(), String> {
     for f in frames {
         stdin.write_all(&f.rgba).map_err(|e| format!("ffmpeg: {e}"))?;
     }
+    #[allow(clippy::drop_non_drop, reason = "closes ffmpeg's stdin natively; on wasm32 the type has no Drop")]
     drop(stdin);
     let status = child.wait().map_err(|e| format!("ffmpeg: {e}"))?;
     if status.success() { Ok(()) } else { Err(format!("ffmpeg exited with {status}")) }
@@ -43,7 +44,7 @@ pub fn stack(images: &[&Image], gap: usize) -> Image {
     let w = images.iter().map(|i| i.w).max().unwrap_or(1);
     let h = images.iter().map(|i| i.h).sum::<usize>() + gap * images.len().saturating_sub(1);
     let mut out = Image::new(w, h);
-    for px in out.rgba.chunks_exact_mut(4) {
+    for px in out.rgba.as_chunks_mut::<4>().0 {
         px[..3].copy_from_slice(&[60, 62, 66]);
     }
     let mut row = 0;

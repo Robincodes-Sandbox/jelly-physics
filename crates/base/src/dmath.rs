@@ -123,7 +123,8 @@ mod tests {
 
     #[test]
     fn sin_matches_platform_closely() {
-        for i in 0..70 {  // material angles; tan loses precision near 90
+        for i in 0..70 {
+            // material angles; tan loses precision near 90
             let x = i as f32 * DEG;
             assert!((sin(x) - x.sin()).abs() < 2e-6, "{i}");
             assert!((tan(x) - x.tan()).abs() / x.tan().max(1.0) < 1e-5, "{i}");

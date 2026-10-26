@@ -124,7 +124,7 @@ impl ApplicationHandler for App {
                 self.tick += 1;
                 self.frames += 1;
                 if let Some(dir) = self.check.clone() {
-                    if self.tick % 60 == 0 {
+                    if self.tick.is_multiple_of(60) {
                         let ms = 1000.0 * self.started.elapsed().as_secs_f64() / 60.0;
                         self.started = Instant::now();
                         println!("t {:.0} s particles {} substeps {} max speed {:.2} m/s frame over the last second {ms:.1} ms", f64::from(self.tick) / 60.0, live.matter.particles(), live.substeps, live.vmax);

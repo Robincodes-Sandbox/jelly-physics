@@ -102,7 +102,11 @@ impl GpuView {
         let rows: Vec<String> = (1..=t.len() as u16)
             .filter_map(|id| t.get(MaterialId(id)).map(|m| (id, m)))
             .map(|(id, m)| {
-                let fam = match m.family { Family::Solid => "solid", Family::Liquid => "liquid", Family::Granular => "granular" };
+                let fam = match m.family {
+                    Family::Solid => "solid",
+                    Family::Liquid => "liquid",
+                    Family::Granular => "granular",
+                };
                 let [r, g, b] = m.colour_rgb;
                 format!(r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{}}}"#, m.name, m.restitution, m.impact_pa)
             })
@@ -250,10 +254,14 @@ impl GpuView {
         }
         let (qx, qy) = if kind == 1 { self.live.cell_px(x, y) } else { (x, y) };
         let pixels: Vec<(i32, i32, MaterialId)> = if kind == 1 {
-            [(0, 0), (1, 0), (0, 1), (1, 1)].iter().map(|&(i, j)| (qx + i, qy + j)).filter_map(|(px, py)| match self.kind(px, py) {
-                (1, pm) if self.sim.table.get(pm).is_some_and(|t| t.impact_pa > 0.0) => Some((px, py, pm)),
-                _ => None,
-            }).collect()
+            [(0, 0), (1, 0), (0, 1), (1, 1)]
+                .iter()
+                .map(|&(i, j)| (qx + i, qy + j))
+                .filter_map(|(px, py)| match self.kind(px, py) {
+                    (1, pm) if self.sim.table.get(pm).is_some_and(|t| t.impact_pa > 0.0) => Some((px, py, pm)),
+                    _ => None,
+                })
+                .collect()
         } else {
             vec![(x, y, m)]
         };
@@ -376,5 +384,3 @@ fn clamp_speed(vx: f32, vy: f32) -> (f32, f32) {
     let k = if v > EJECT_MAX_M_S { EJECT_MAX_M_S / v } else { 1.0 };
     (vx * k, vy * k)
 }
-
-

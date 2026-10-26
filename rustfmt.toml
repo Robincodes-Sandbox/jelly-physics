@@ -1,0 +1,3 @@
+# The house style: long lines, one statement a line where it fits (tools/gate.sh checks the crates it lists).
+max_width = 160
+use_small_heuristics = "Max"

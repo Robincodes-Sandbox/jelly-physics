@@ -5,7 +5,7 @@ use crate::Sim;
 use jp_base::{hash::StateHasher, rng::random_u64};
 use jp_bodies::{Launch, Mask};
 use jp_materials::{Family, MaterialId};
-use jp_world::{Pixel, Spawn, FLAG_ANCHORED};
+use jp_world::{FLAG_ANCHORED, Pixel, Spawn};
 
 const PURPOSE_COLOUR: u32 = 1;
 
@@ -267,7 +267,15 @@ pub(crate) fn write_running(sim: &Sim, w: &mut jp_base::bytes::Writer) {
 pub(crate) fn read_running(sim: &mut Sim, r: &mut jp_base::bytes::Reader) -> Result<(), String> {
     sim.pours.clear();
     for _ in 0..r.u32()? {
-        let p = ActivePour { material: MaterialId(r.u16()?), x: r.i32()?, y: r.i32()?, width: r.i32()?, rows_per_s: r.f32()?, ticks_left: r.u32()?, rows_owed: r.f32()? };
+        let p = ActivePour {
+            material: MaterialId(r.u16()?),
+            x: r.i32()?,
+            y: r.i32()?,
+            width: r.i32()?,
+            rows_per_s: r.f32()?,
+            ticks_left: r.u32()?,
+            rows_owed: r.f32()?,
+        };
         sim.pours.push(p);
     }
     sim.pushes.clear();

@@ -4,7 +4,7 @@
 //! body can rest against it from outside, so a contact pushing out through it is dropped. The pixels decide, which is
 //! a chain shape's ghost vertices without the chain.
 
-use jp_world::{World, FLAG_ANCHORED};
+use jp_world::{FLAG_ANCHORED, World};
 use rapier2d::prelude::*;
 
 pub(crate) struct Seams<'a> {

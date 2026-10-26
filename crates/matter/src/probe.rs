@@ -4,7 +4,7 @@
 //! time-weighted pressure, velocity, fill and divergence, the force the matter puts on fixed terrain, and the
 //! particles' own change of velocity over the tick. The solver never reads it: results are bit-identical on or off.
 
-use crate::grid::{Mac, MATTER, SOLID};
+use crate::grid::{MATTER, Mac, SOLID};
 use jp_world::Particles;
 
 /// The stages a substep's grid velocity passes through, in order. `walls` takes the terrain's normal constraint and,

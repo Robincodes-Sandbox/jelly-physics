@@ -33,7 +33,7 @@ fn main() -> Result<(), String> {
     let steps = ((pour_s + rest_s) * 2.0) as u32;
     for k in 0..steps {
         let t = (k + 1) as f32 * 0.5;
-        let input = Input { x: w as f32 * 0.5, y: h as f32 * 0.3, pour: t <= pour_s, push: false, width_px: 32, rows: None, material: m.0, aim_rad, pressure_pa, ..Input::default() };
+        let input = Input { x: w as f32 * 0.5, y: h as f32 * 0.3, pour: t <= pour_s, push: false, width_px: 32, rows: None, material: m.0, aim_rad, pressure_pa };
         let mut sub = 0;
         let t0 = std::time::Instant::now();
         for _ in 0..half {

@@ -8,13 +8,35 @@
 
 use crate::{PixelRect, Sim};
 use jp_materials::{Family, MaterialId};
-use jp_world::{Pixel, Spawn, CHUNK_SIZE, FLAG_SETTLED};
+use jp_world::{CHUNK_SIZE, FLAG_SETTLED, Pixel, Spawn};
 
 /// Where a loser of its own pixel looks next: the ring at one pixel, then at two, downward first, then sideways,
 /// then up, so settling fills holes before it builds on top. Past the ring, straight up its column within a tile.
 const RING: [(i32, i32); 24] = [
-    (0, -1), (-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1),
-    (0, -2), (-1, -2), (1, -2), (-2, -2), (2, -2), (-2, -1), (2, -1), (-2, 0), (2, 0), (-2, 1), (2, 1), (-1, 2), (1, 2), (-2, 2), (2, 2), (0, 2),
+    (0, -1),
+    (-1, -1),
+    (1, -1),
+    (-1, 0),
+    (1, 0),
+    (-1, 1),
+    (0, 1),
+    (1, 1),
+    (0, -2),
+    (-1, -2),
+    (1, -2),
+    (-2, -2),
+    (2, -2),
+    (-2, -1),
+    (2, -1),
+    (-2, 0),
+    (2, 0),
+    (-2, 1),
+    (2, 1),
+    (-1, 2),
+    (1, 2),
+    (-2, 2),
+    (2, 2),
+    (0, 2),
 ];
 
 /// Settled pixels within `margin_px` of a fast particle or of a pixel a command changed become particles at their
@@ -80,7 +102,17 @@ pub(crate) fn wake(sim: &mut Sim, changed: &[PixelRect]) {
             for x in ax..ex {
                 let i = ((y - cy) * CHUNK_SIZE + (x - cx)) as usize;
                 if c.flags[i] & FLAG_SETTLED != 0 && cover[(y - y0) as usize * (w + 1) + (x - x0) as usize] > 0 {
-                    woken.push((x, y, Pixel { material: MaterialId(c.material[i]), seed: c.seed[i], enthalpy_j_kg: c.enthalpy_j_kg[i], moisture: c.moisture[i], flags: c.flags[i] }));
+                    woken.push((
+                        x,
+                        y,
+                        Pixel {
+                            material: MaterialId(c.material[i]),
+                            seed: c.seed[i],
+                            enthalpy_j_kg: c.enthalpy_j_kg[i],
+                            moisture: c.moisture[i],
+                            flags: c.flags[i],
+                        },
+                    ));
                 }
             }
         }
@@ -116,8 +148,7 @@ fn inverted(sim: &Sim, upper: MaterialId, lower: MaterialId) -> bool {
 /// it. `pts` is every particle's pixel and material.
 fn unstable(sim: &Sim, pts: &[(i32, i32, u16)], cols: &[i32]) -> Vec<(i32, i32, i32)> {
     // Particles in those columns by (x, y, index): a pixel's occupant is its last particle in index order.
-    let mut here: Vec<(i32, i32, usize)> =
-        pts.iter().enumerate().filter(|(_, q)| cols.binary_search(&q.0).is_ok()).map(|(k, q)| (q.0, q.1, k)).collect();
+    let mut here: Vec<(i32, i32, usize)> = pts.iter().enumerate().filter(|(_, q)| cols.binary_search(&q.0).is_ok()).map(|(k, q)| (q.0, q.1, k)).collect();
     here.sort_unstable();
     let mut out = Vec::new();
     let mut a = 0;
@@ -241,13 +272,8 @@ pub(crate) fn settle(sim: &mut Sim) {
     let mut losers = Vec::new();
     let mut place = |world: &mut jp_world::World, k: usize, x: i32, y: i32| {
         let q = &world.particles;
-        let px = Pixel {
-            material: MaterialId(q.material[k]),
-            seed: q.seed[k],
-            enthalpy_j_kg: q.enthalpy_j_kg[k],
-            moisture: q.moisture[k],
-            flags: FLAG_SETTLED,
-        };
+        let px =
+            Pixel { material: MaterialId(q.material[k]), seed: q.seed[k], enthalpy_j_kg: q.enthalpy_j_kg[k], moisture: q.moisture[k], flags: FLAG_SETTLED };
         world.set_pixel(x, y, px);
         gone[k] = true;
     };

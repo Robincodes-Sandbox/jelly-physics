@@ -52,15 +52,15 @@ pub fn write(dir: &Path, geo: &Geo, cpu: &Series, gpu: &Series, paired: bool) ->
         let mut img = Image::new(geo.cols * 3 + 2 * GAP_PX, geo.rows);
         for (p, s) in [(0, a), (1, b)] {
             let x0 = p * (geo.cols + GAP_PX);
-            for k in 0..s.xp.len().min(dye.len()) {
-                put(&mut img, x0, s.xp[k], s.yp[k], dye[k]);
+            for (k, &c) in dye.iter().enumerate().take(s.xp.len()) {
+                put(&mut img, x0, s.xp[k], s.yp[k], c);
             }
         }
         if paired {
             let d = separations(a, b);
             let x0 = 2 * (geo.cols + GAP_PX);
-            for k in 0..d.len() {
-                put(&mut img, x0, a.xp[k], a.yp[k], ramp(d[k]));
+            for (k, &dk) in d.iter().enumerate() {
+                put(&mut img, x0, a.xp[k], a.yp[k], ramp(dk));
             }
         }
         let file = format!("dye_{i}.png");

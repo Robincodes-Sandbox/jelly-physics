@@ -126,7 +126,7 @@ fn compare(live: &mut Live, sec: u32, look: &str) -> Result<usize, String> {
     live.set_hiding(true);
     let mut diff = full.clone();
     let mut n = 0;
-    for (d, (a, b)) in diff.chunks_exact_mut(4).zip(hide.chunks_exact(4).zip(full.chunks_exact(4))) {
+    for (d, (a, b)) in diff.as_chunks_mut::<4>().0.iter_mut().zip(hide.as_chunks::<4>().0.iter().zip(full.as_chunks::<4>().0)) {
         if a == b {
             d[..3].iter_mut().for_each(|c| *c /= 3);
         } else {

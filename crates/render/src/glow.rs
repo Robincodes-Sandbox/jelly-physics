@@ -49,8 +49,7 @@ pub fn rgb(t_c: f32, g: Glow) -> [f32; 3] {
     }
     let [x, y, z] = xyz_of(t_c);
     let full = xyz_of(g.full_c.max(DRAPER_C))[1];
-    let lin = [3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.2040 * y + 1.0570 * z]
-        .map(|c| c.max(0.0));
+    let lin = [3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.2040 * y + 1.0570 * z].map(|c| c.max(0.0));
     let top = lin.iter().copied().fold(1e-30, f64::max);
     let bright = (y / full).powf(f64::from(g.power)).min(1.0);
     lin.map(|c| (c / top * bright) as f32)

@@ -51,11 +51,13 @@ fn pour(from: f32, to: f32, flat: u32, x: f32, material: &str) -> Act {
     sweep(from, to, flat, [x, 0.7], [x, 0.7], 1, 40, material)
 }
 
+#[allow(clippy::too_many_arguments, reason = "a plan row, called from the scenario table")]
 fn sweep(from: f32, to: f32, flat: u32, at: [f32; 2], end: [f32; 2], passes: u32, width: u32, material: &str) -> Act {
     Act::Pour { from, to, flat, at, end, passes, width, material: material.into(), aim: 0.0, pressure: 0.0 }
 }
 
 /// The hose at full pressure, aimed, still or swept.
+#[allow(clippy::too_many_arguments, reason = "a plan row, called from the scenario table")]
 fn hose(from: f32, to: f32, flat: u32, at: [f32; 2], end: [f32; 2], passes: u32, width: u32, aim: f32, material: &str) -> Act {
     Act::Pour { from, to, flat, at, end, passes, width, material: material.into(), aim, pressure: MAX_PRESSURE }
 }

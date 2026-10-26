@@ -13,7 +13,7 @@
 //!
 //! The pressure is the full pressure, liquid included; effective stress (less the pore pressure) is a later item.
 
-use jp_base::dmath::{cos, exp, ln, sin, sqrt, DEG};
+use jp_base::dmath::{DEG, cos, exp, ln, sin, sqrt};
 use jp_materials::{Family, MaterialId, Table};
 use jp_world::Particles;
 
@@ -172,7 +172,15 @@ pub fn boundary_friction(mac: &mut Mac) {
             }
         }
     }
-    let slow = |x: f32, by: f32| if x > by { x - by } else if x < -by { x + by } else { 0.0 };
+    let slow = |x: f32, by: f32| {
+        if x > by {
+            x - by
+        } else if x < -by {
+            x + by
+        } else {
+            0.0
+        }
+    };
     for (x, &b) in mac.u.iter_mut().zip(&ub) {
         if b > 0.0 {
             *x = slow(*x, b);

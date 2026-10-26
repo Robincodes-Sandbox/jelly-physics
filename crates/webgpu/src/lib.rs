@@ -7,8 +7,8 @@
 use jp_gpu::{Input, Live, Rows};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::SceneId;
-use jp_render::{render, View};
 use jp_materials::{Family, MaterialId};
+use jp_render::{View, render};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
@@ -210,7 +210,18 @@ impl GpuView {
     /// wide of `material` or pushing, then one picture. The pour is the hose (ADR 0051) aimed `aim_rad` from straight
     /// down at `pressure_pa`; zero for both is the tap.
     #[allow(clippy::too_many_arguments)]
-    pub fn frame(&mut self, ticks: u32, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
+    pub fn frame(
+        &mut self,
+        ticks: u32,
+        x: f32,
+        y: f32,
+        pour: bool,
+        push: bool,
+        width_px: u32,
+        material: u16,
+        aim_rad: f32,
+        pressure_pa: f32,
+    ) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
         for _ in 0..ticks {
             self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
@@ -238,7 +249,20 @@ impl GpuView {
     fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> GpuView {
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        GpuView { live, adapter, tick_s, ticks, reset_at: 0, sim, mirror, picture: Vec::new(), picture_tick: 0, bodies: Default::default(), warming: None, game: Default::default() }
+        GpuView {
+            live,
+            adapter,
+            tick_s,
+            ticks,
+            reset_at: 0,
+            sim,
+            mirror,
+            picture: Vec::new(),
+            picture_tick: 0,
+            bodies: Default::default(),
+            warming: None,
+            game: Default::default(),
+        }
     }
 
     /// `material` over world pixels x0..x1, y0..y1, y up, ends exclusive, as the CPU's `Fill`: a solid becomes fixed

@@ -7,7 +7,7 @@
 //! what is kept exactly is its energy, mass times enthalpy: the enthalpy is scaled by the ratio of the densities. The
 //! solid's curve is the liquid's in those units, so a particle that freezes and melts again comes back where it was.
 
-use crate::{Family, LoadError, Material, MaterialId, AMBIENT_C};
+use crate::{AMBIENT_C, Family, LoadError, Material, MaterialId};
 
 /// A row's place on its curve. Without a pair: the plateau is a point at 20 C and enthalpy 0, so T = 20 + h / c.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -86,13 +86,16 @@ pub(crate) fn check(rows: &[Material], named: impl Fn(usize, &str) -> bool) -> R
                 return fail(format!("melt_c = {} is out of range", m.melt_c));
             }
             if s.temperature_c > m.melt_c || m.temperature_c < m.melt_c {
-                return fail(format!("spawns as a liquid at {} C and its frozen form at {} C across a melting point of {} C", m.temperature_c, s.temperature_c, m.melt_c));
+                return fail(format!(
+                    "spawns as a liquid at {} C and its frozen form at {} C across a melting point of {} C",
+                    m.temperature_c, s.temperature_c, m.melt_c
+                ));
             }
         }
-        if let Some(n) = &m.melted {
-            if !rows.iter().any(|o| &o.name == n && o.frozen.as_deref() == Some(m.name.as_str())) {
-                return fail(format!("melted = {n} needs a liquid row with frozen = \"{}\"", m.name));
-            }
+        if let Some(n) = &m.melted
+            && !rows.iter().any(|o| &o.name == n && o.frozen.as_deref() == Some(m.name.as_str()))
+        {
+            return fail(format!("melted = {n} needs a liquid row with frozen = \"{}\"", m.name));
         }
     }
     Ok(())

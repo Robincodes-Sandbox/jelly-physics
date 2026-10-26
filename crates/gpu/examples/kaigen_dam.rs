@@ -17,7 +17,7 @@ fn main() -> Result<(), String> {
     let mut world = World::default();
     for y in 0..H {
         for x in 0..W {
-            if y < WALL || y >= H - WALL || x < WALL || x >= W - WALL {
+            if !(WALL..H - WALL).contains(&y) || !(WALL..W - WALL).contains(&x) {
                 world.set_pixel(x, y, Pixel { material: rock, ..Pixel::default() });
             }
         }

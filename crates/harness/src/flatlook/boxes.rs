@@ -95,7 +95,7 @@ pub fn meniscus_teeth(f: &Frame) -> Measure {
     for x in 1..w {
         let (Some(a), Some(b)) = (tops[x - 1], tops[x]) else { continue };
         let d = a.abs_diff(b);
-        if d >= LOOK_PX && d < TOOTH_MAX {
+        if (LOOK_PX..TOOTH_MAX).contains(&d) {
             n += 1;
             max = max.max(d);
             (a.min(b)..=a.max(b)).for_each(|y| mask[y * w + x] = true);
