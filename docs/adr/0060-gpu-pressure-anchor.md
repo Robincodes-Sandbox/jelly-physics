@@ -1,7 +1,8 @@
 # 0060 The GPU pressure solve anchors sealed pockets
 
-Status: accepted, 2026-10-10. The GPU's form of ADR 0023's sealed pockets; closes the gap ADR 0032 listed ("the CPU
-zero-means the pressure in water sealed from air; the GPU does not").
+Status: accepted, 2026-10-10; revised 2026-10-26 (every solid face, below). The GPU's form of ADR 0023's sealed
+pockets; closes the gap ADR 0032 listed ("the CPU zero-means the pressure in water sealed from air; the GPU does
+not").
 
 ## Context
 
@@ -77,6 +78,64 @@ its breakdowns per solve (scal 4 for b1, 7 for b2) for the diagnosis, and the
   only as the pocket's rounding does.
 - A shift is added in every MATTER cell beside a sleeping one: the leak above, where awake water meets a sleeping
   sea.
+
+## Revision, 2026-10-26: every solid face, at half the share
+
+Robin (pixel-game-4#10): "pixels currently do not settle, remain active and jiggling after movement e.g. blasting from
+a wall". The "left open" above came true without anyone sealing water: a round's crater in packed ground or the
+bunker's face (ADR 0064, 0066) leaves pockets of one or two grid cells of debris walled by terrain with no AIR, and
+they are singular. `crates/harness/examples/debris.rs` (the blast demo's level and its breaks on the live GPU path,
+rifle into the bunker at 1 s and the ground at 3.2 s, a grenade at 4.5 s) measured it:
+
+- From about 1.0 s CG broke down every tick; alpha reached 3.2e8 and later 3.8e14, and the warm-started potential
+  grew from 0.4 to 3.1e7 in about 20 ticks. Every breakdown had pockets at the crater, px x 106 to 116, y 62 to 104.
+- Beside one, x 112 to 114, y 82 to 84, four salt grains went from rest to 11 to 36.5 m/s in one tick; the cascade
+  took sand to 46 m/s, water to 82, the substeps to 15, and lost about 800 of 1237 particles.
+- `ANCHOR=0`: 418.7 m/s, 646 lost. Master's anchor (sleeping faces only): 439.8 m/s, 790 lost. Every solid face at
+  5e-7: fastest 1.07 m/s, none lost, all asleep by 7 s.
+
+The CG guard stalls the step where it breaks down, but the null mode still grows through the steps that do not break
+down; the guard was never enough.
+
+**Decision.** Each face from a MATTER cell to any solid cell (sleep, terrain, a body) adds `gpu.pressure_anchor` to its
+diagonal, now 5e-7: `tiles.wgsl` `coefs` no longer reads `rest`, and the binding is gone. A pocket is then
+positive definite whatever closes it. The share is halved because every solid face is many more faces than the
+sleeping ones, and the leak this ADR found on walls scales with both:
+
+| on every solid face | `look/steam` fog settle (band 5 s) | `thick/water-under-tar` | `still` twin, 10 s |
+|---|---|---|---|
+| 1e-6 | 7.45 s, WRONG | PASS | |
+| 2e-6, 4e-6 | 6.45 s, 6.6 s, WRONG | | |
+| 5e-7 | PASS | PASS | level -8.7e-4 px (CPU 0), 99th percentile speed 1.6e-5 m/s (5e-6 before) |
+
+5e-7 is about one ulp of a diagonal near 4 and two of a grain cell's (about 2.4), so it still registers; a cell walled
+in on all four sides holds only anchors and takes it whole. With it, the 33 verdicts of `jp cases granular rest settle
+look/steam --gpu` match master's one for one, and `thick/*` matches. In a full run `flats/water-level` and
+`flats/lava-look-columns` flipped on one sample each without the bands moving: chaotic, as before.
+
+The game harness (`node tools/game-check.mjs`, seeds 1 to 3, guard taken per seed), master then this:
+
+| | master | revised |
+|---|---|---|
+| `mass` (#31), speed peak | 105.6 m/s (aborted), 1.23, 55.3 (aborted) | 0.87, 1.73, 4.41 m/s, all ok |
+| `blast-wall` (#39), speed peak | 4.50, 4.66, 138 to 232 m/s (aborted) | 4.38, 4.68, 2.28 m/s, all ok |
+| `settle`, still_s | 1.62, 2.15, 3.55 s | never, never, 5.23 s |
+| `pool` | unchanged: splash, surface and late change WRONG on both (#36, #40) | |
+
+`settle` reads worse, but its late motion is not the anchor's. The native form of the plan (`PLAN=settle` in the debris
+example, the bunker shifted 1 to 6 px for six trajectories) leaves sparse turf and salt sliding down the bunker's
+foot at 0.05 to 0.1 m/s, three to six times the still speed, for 2 to 8 s after the last grenade, under master's
+solver as much as this one, at any anchor from 2e-7 to 1e-5: the last second with debris awake was 4, 3, 11, 11, 11,
+11 s on master's and 6, 5, 8, 8, 4, 10 s on this. Which seeds land on such a slide is chaos. That creep is the rest
+of #10, in the grains' contact with terrain, not in the pressure solve.
+
+Consequences, revised:
+
+- A pocket closed by terrain or a body carries the large constant too. The friction bound reads it (`friction.wgsl`
+  `pressure`), so grains in a sealed pocket are held hard, which is what a sealed pocket of grains is; a body's
+  pressure force (`bodies.wgsl`) reads it as well, and a pocket between a body and terrain could push the body. No
+  case has one yet.
+- Water the player seals in rock is no longer singular, the case this ADR left open.
 
 ## CPU backport
 

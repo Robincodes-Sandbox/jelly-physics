@@ -33,11 +33,11 @@ fn mark(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li
     }
 }
 
-// The fine level's coefficients from its cell kinds and face weights (multigrid's `coef`): diag = the weights of
-// the faces to non-solid neighbours plus `anchor` per solid one, minus the weight to each MATTER neighbour on the
-// right and above. Over every cell. The anchor keeps a pocket of matter with no air to fix its level, closed in by
-// sleeping cells (ADR 0060) or by terrain (a round's crater, ADR 0066), from making the operator singular: CG then
-// stepped without bound along its constant.
+// The fine level's coefficients from its cell kinds and face weights (multigrid's `coef`): diag = the weights of the
+// faces to non-solid neighbours plus `anchor` per solid one, minus the weight to each MATTER neighbour on the right
+// and above. Over every cell. The anchor keeps a pocket of matter with no air to fix its level, closed in by
+// sleeping cells or by terrain (a round's crater; ADR 0060 and its revision), from making the operator singular: CG
+// then stepped without bound along its constant.
 @compute @workgroup_size(256)
 fn coefs(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
