@@ -16,3 +16,4 @@ node_modules/
 /public/inspect/*/
 /public/inspect/scenarios.json
 /public/harness/data/
+.demo/

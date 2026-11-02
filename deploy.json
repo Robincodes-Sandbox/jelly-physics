@@ -1,0 +1,10 @@
+{
+  "server": "whynot",
+  "name": "jelly",
+  "type": "static",
+  "spa": false,
+  "build": "tools/demo-stage.sh",
+  "include": [".demo/public"],
+  "root": ".demo/public",
+  "caddy": ["header Cross-Origin-Opener-Policy same-origin", "header Cross-Origin-Embedder-Policy require-corp"]
+}
