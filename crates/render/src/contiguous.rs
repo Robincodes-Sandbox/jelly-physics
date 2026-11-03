@@ -55,7 +55,7 @@ fn meets(f: &Field, i: usize, (dx, dy): (i64, i64), wet: &dyn Fn(usize) -> bool,
 
 /// A seam: below and above both meet matter with at most `SEAM` pixels between, so a pixel-high gap along a bed's top
 /// under water, or between two rows of grains, closes however long it runs.
-pub const SEAM: usize = 2;
+pub const SEAM: usize = 3;
 fn seam(d: (Met, usize), u: (Met, usize)) -> bool {
     d.0 != Met::Nothing && u.0 != Met::Nothing && d.1 + u.1 <= SEAM + 1
 }
@@ -82,42 +82,87 @@ pub fn seal(f: &Field, dense: &[bool]) -> Vec<bool> {
     out
 }
 
-/// The grain drawn at pixel i, as its particle index plus one, or 0: its own, or the nearest met when none of the
-/// ways meets the liquid's body and the pixel is enclosed with two ways at least meeting grains, or in a seam with a
-/// grain above or below, and the grains met are all moving or all not (ways looked along below first, then left,
-/// right, up).
-pub fn grain_drawn(f: &Field, i: usize, liquid: &[bool]) -> usize {
+/// What pixel i is drawn as beyond its own particles.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Fill {
+    None,
+    /// A grain, its particle index plus one.
+    Grain(usize),
+    /// The colour of this liquid pixel.
+    Liquid(usize),
+}
+
+/// As `view.wgsl`'s `filled` (ADR 0073, amended for pixel-game-4#49): its own grain, or for an empty pixel that is not
+/// the liquid's body, enclosed (each way meets a grain, the liquid or a wall) or in a seam, the nearest grain or liquid
+/// pixel met, ties to the liquid, then below, left, right, up; in a seam alone only below and above count. Never
+/// between a moving grain and a resting one by a seam alone.
+pub fn filled(f: &Field, i: usize, liquid: &[bool]) -> Fill {
     let grain = f.grain;
-    if grain[i] != 0 || f.wall[i] {
-        return grain[i];
+    if grain[i] != 0 {
+        return Fill::Grain(grain[i]);
+    }
+    if f.wall[i] || liquid[i] {
+        return Fill::None;
     }
     let wet = |d: usize| liquid[d] && grain[d] == 0;
-    let (mut best, mut near, mut grains) = (0, usize::MAX, 0);
-    let (mut falls, mut rests) = (false, false);
     let hits = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|way| meets(f, i, way, &wet, false));
-    for &(m, k) in &hits {
-        match m {
-            Met::Wet => return 0,
+    let (dn, up) = (hits[0], hits[3]);
+    if dn.0 == Met::Nothing || up.0 == Met::Nothing {
+        return Fill::None;
+    }
+    let all = hits.iter().all(|m| m.0 != Met::Nothing);
+    if !all && !seam(dn, up) {
+        return Fill::None;
+    }
+    let (w, (x, y)) = (f.w as i64, ((i % f.w) as i64, (i / f.w) as i64));
+    let (mut best, mut near) = (Fill::None, usize::MAX);
+    let (mut falls, mut rests) = (false, false);
+    for (n, (&(m, k), (dx, dy))) in hits.iter().zip([(0, -1), (-1, 0), (1, 0), (0, 1)]).enumerate() {
+        if !all && n != 0 && n != 3 {
+            continue;
+        }
+        let this = match m {
             Met::Grain(g) => {
-                grains += 1;
                 if f.moving[g - 1] {
                     falls = true;
                 } else {
                     rests = true;
                 }
-                if k < near {
-                    near = k;
-                    best = g;
-                }
+                Fill::Grain(g)
             }
-            Met::Nothing | Met::Wall => {}
+            Met::Wet => Fill::Liquid(((y + dy * k as i64) * w + x + dx * k as i64) as usize),
+            Met::Nothing | Met::Wall => continue,
+        };
+        let wet_tie = k == near && matches!(this, Fill::Liquid(_)) && !matches!(best, Fill::Liquid(_));
+        if k < near || wet_tie {
+            (best, near) = (this, k);
         }
     }
-    // Never between a moving grain and one at rest, where a stream or a splash meets its heap.
-    if falls && rests {
-        return 0;
+    if falls && rests && !all {
+        return Fill::None;
     }
-    let all = hits.iter().all(|m| m.0 != Met::Nothing);
-    let du_grain = matches!(hits[0].0, Met::Grain(_)) || matches!(hits[3].0, Met::Grain(_));
-    if (all && grains >= 2) || (seam(hits[0], hits[3]) && du_grain) { best } else { 0 }
+    best
+}
+
+/// As `view.wgsl`'s `splat_near`: the liquid material splatted within 2 pixels of (x, y), nearest ring first, in the
+/// shader's order, or 0.
+pub fn splat_near(w: usize, h: usize, x: usize, y: usize, mat: &[u16]) -> u16 {
+    for r in 1..=2i64 {
+        for dy in -r..=r {
+            for dx in -r..=r {
+                if dx.abs().max(dy.abs()) != r {
+                    continue;
+                }
+                let (a, b) = (x as i64 + dx, y as i64 + dy);
+                if a < 0 || b < 0 || a >= w as i64 || b >= h as i64 {
+                    continue;
+                }
+                let m = mat[b as usize * w + a as usize];
+                if m != 0 {
+                    return m;
+                }
+            }
+        }
+    }
+    0
 }

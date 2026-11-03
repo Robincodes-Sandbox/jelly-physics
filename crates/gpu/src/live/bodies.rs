@@ -2,12 +2,12 @@
 //! step; they are stamped into the terrain and the picture where they moved, and the matter's push on each comes
 //! back a tick or two later through a mapped buffer, as the fastest speed does.
 
-use super::look::{body_word, terrain_at, terrain_word};
 use super::Live;
-use crate::bodies::{BodyRow, Entry, BODY_ENTRIES, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
+use super::look::{body_word, terrain_at, terrain_word};
+use crate::bodies::{BODY_ENTRIES, BodyRow, Entry, FORCE_UNIT, FORCE_WORDS, MAX_BODIES, MAX_ENTRIES};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One body as the caller's rigid step leaves it: its pixels in its own frame, `w` by `h` rows from the bottom with
 /// a colour where there is matter, and where that frame is.
@@ -215,9 +215,8 @@ impl Live {
                     continue;
                 }
                 let row = ly as usize * lk.w;
-                let words: Vec<u32> = (lx0..lx1)
-                    .map(|x| lk.terrain[row + x].map_or_else(|| body_word(st.colours[row + x]), |c| terrain_word(Some(c))))
-                    .collect();
+                let words: Vec<u32> =
+                    (lx0..lx1).map(|x| lk.terrain[row + x].map_or_else(|| body_word(st.colours[row + x]), |c| terrain_word(Some(c)))).collect();
                 m.gpu.queue.write_buffer(&self.colours, 4 * (base + row + lx0) as u64, bytemuck::cast_slice(&words));
             }
         }

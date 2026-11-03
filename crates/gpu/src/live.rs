@@ -19,11 +19,11 @@ pub use look::Look;
 pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
-use crate::{device, GpuMatter, Part};
-use picture::{draw_pipeline, draw_to};
+use crate::{GpuMatter, Part, device};
 use bytemuck::{Pod, Zeroable};
 use jp_materials::{Settings, Table};
 use jp_world::World;
+use picture::{draw_pipeline, draw_to};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
@@ -276,7 +276,8 @@ impl Live {
         let prov_draw = provenance::pipeline(&matter.gpu.device);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
-        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf } = look::build(&mut matter, &mut ctl, &ctl_buf, [&draw, &prov_draw], &blank);
+        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf } =
+            look::build(&mut matter, &mut ctl, &ctl_buf, [&draw, &prov_draw], &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + 2 * edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
@@ -433,7 +434,6 @@ impl Live {
         }
         Ok(())
     }
-
 }
 
 /// Keeps the first failure: later errors are usually its consequences.

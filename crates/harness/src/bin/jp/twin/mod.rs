@@ -92,7 +92,20 @@ fn csv(dir: &Path, name: &str, s: &Series, pe0: f64) -> Result<(), String> {
     let mut b = String::new();
     for x in &s.samples {
         let pe = x.pe_j - pe0;
-        let _ = writeln!(a, "{:.4},{:.6e},{:.6e},{:.6e},{:.5},{:.5},{:.4},{:.5},{:.3},{}", x.t_s, x.ke_j, pe, x.ke_j + pe, x.vmax_m_s, x.v99_m_s, x.density_px, x.compression, x.level_px, x.n);
+        let _ = writeln!(
+            a,
+            "{:.4},{:.6e},{:.6e},{:.6e},{:.5},{:.5},{:.4},{:.5},{:.3},{}",
+            x.t_s,
+            x.ke_j,
+            pe,
+            x.ke_j + pe,
+            x.vmax_m_s,
+            x.v99_m_s,
+            x.density_px,
+            x.compression,
+            x.level_px,
+            x.n
+        );
         let _ = write!(b, "{:.4}", x.t_s);
         for v in &x.h_top {
             let _ = write!(b, ",{v:.2}");
@@ -134,7 +147,15 @@ fn one(kind: Kind, o: &Options, commit: &str) -> Result<(Vec<analysis::Row>, Vec
     }
     let dyed = dye::write(&dir, &geo, &cpu, &gpu, tr.is_ok())?;
     let sets = if o.sets.is_empty() { "none".to_string() } else { o.sets.iter().map(|(k, v)| format!("{k}={}", toml_text(v))).collect::<Vec<_>>().join(", ") };
-    page::write(&dir, kind, &geo, &cpu, &gpu, &a, &page::Meta { commit, adapter: &gpu.adapter, sets: &sets, seconds: o.seconds, every, note: &note, dye: &dyed })?;
+    page::write(
+        &dir,
+        kind,
+        &geo,
+        &cpu,
+        &gpu,
+        &a,
+        &page::Meta { commit, adapter: &gpu.adapter, sets: &sets, seconds: o.seconds, every, note: &note, dye: &dyed },
+    )?;
     page::print_table(kind.name(), &a.rows);
     Ok((a.rows, med))
 }
@@ -150,7 +171,10 @@ pub fn run(args: &[String]) -> Result<ExitCode, String> {
             "--every" => o.every = Some(next(i)?.parse().map_err(|e| format!("--every: {e}"))?),
             "--set" => {
                 let (k, v) = next(i)?.split_once('=').ok_or("--set key=value")?;
-                let value = toml::from_str::<toml::Table>(&format!("v = {v}")).ok().and_then(|t| t.get("v").cloned()).unwrap_or_else(|| toml::Value::String(v.to_string()));
+                let value = toml::from_str::<toml::Table>(&format!("v = {v}"))
+                    .ok()
+                    .and_then(|t| t.get("v").cloned())
+                    .unwrap_or_else(|| toml::Value::String(v.to_string()));
                 o.sets.push((k.to_string(), value));
             }
             w => which = Some(w.to_string()),

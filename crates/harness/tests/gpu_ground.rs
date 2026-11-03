@@ -100,7 +100,17 @@ fn gpu_ground_edits_match_cpu() {
     let mass = sim.table.get(water).unwrap().pixel_mass_kg(s);
     sim.world.particles = Particles::default();
     for q in &parts {
-        sim.world.particles.push(Spawn { x_m: q[0], y_m: q[1], vx_m_s: q[2], vy_m_s: q[3], mass_kg: mass, material: water, seed: 0, enthalpy_j_kg: 0.0, moisture: 0.0 });
+        sim.world.particles.push(Spawn {
+            x_m: q[0],
+            y_m: q[1],
+            vx_m_s: q[2],
+            vy_m_s: q[3],
+            mass_kg: mass,
+            material: water,
+            seed: 0,
+            enthalpy_j_kg: 0.0,
+            moisture: 0.0,
+        });
     }
     let cpu = render(&sim.snapshot(), &sim.table, v).rgba;
     let bad = cpu.as_chunks::<4>().0.iter().zip(gpu.as_chunks::<4>().0).filter(|(a, b)| a[..3] != b[..3]).count();

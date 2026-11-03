@@ -2,8 +2,8 @@
 //! a dispatch each, with the effective stress in the bound. Recorded apart from the substep and encoded only once a
 //! grain is in the box, so liquids alone pay nothing.
 
-use crate::kernels::{groups, Cfg, Dispatch, Gpu, Op};
-use jp_base::dmath::{sin, DEG};
+use crate::kernels::{Cfg, Dispatch, Gpu, Op, groups};
+use jp_base::dmath::{DEG, sin};
 use jp_materials::{Family, MaterialId, Table};
 
 /// The buffers the rows read and write.
@@ -65,9 +65,8 @@ pub(crate) fn ops(
         ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
     }
     let sweep = gpu.pipe(&m, "sweep");
-    let colours: Vec<Op> = (0..4u32)
-        .map(|a| Op { pipe: sweep, bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs), groups: groups(if a < 2 { nc } else { nn }) })
-        .collect();
+    let colours: Vec<Op> =
+        (0..4u32).map(|a| Op { pipe: sweep, bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs), groups: groups(if a < 2 { nc } else { nn }) }).collect();
     for _ in 0..sweeps {
         ops.extend_from_slice(&colours);
     }

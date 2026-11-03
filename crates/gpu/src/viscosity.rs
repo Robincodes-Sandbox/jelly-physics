@@ -2,7 +2,7 @@
 //! Gauss-Seidel a colour a dispatch. Recorded apart from the substep and encoded only once a viscous liquid is in the
 //! box, so thin liquids pay nothing.
 
-use crate::kernels::{groups, Cfg, Gpu, Op};
+use crate::kernels::{Cfg, Gpu, Op, groups};
 use crate::taken::Taken;
 
 /// The buffers the rows read and write.

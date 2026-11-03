@@ -82,8 +82,11 @@ pub fn svg(c: &Chart) -> String {
     }
     let px = |x: f64| l + (x - x0) / (x1 - x0) * (w - l - r);
     let py = |y: f64| h - b - (tf(y) - y0) / (y1 - y0) * (h - t - b);
-    let mut s = format!(r##"<svg class="chart" viewBox="0 0 {w} {h}" width="{w}" height="{h}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="10">"##);
-    let _ = write!(s, r##"<rect width="{w}" height="{h}" fill="#16171a" stroke="#2a2c31"/><text x="{l}" y="14" fill="#e6e7ea" font-size="11">{}</text>"##, c.title);
+    let mut s = format!(
+        r##"<svg class="chart" viewBox="0 0 {w} {h}" width="{w}" height="{h}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="10">"##
+    );
+    let _ =
+        write!(s, r##"<rect width="{w}" height="{h}" fill="#16171a" stroke="#2a2c31"/><text x="{l}" y="14" fill="#e6e7ea" font-size="11">{}</text>"##, c.title);
     let mut lx = l;
     for line in &c.lines {
         let _ = write!(s, r##"<text x="{lx}" y="27" fill="{}">{}</text>"##, line.colour, line.name);
@@ -93,13 +96,33 @@ pub fn svg(c: &Chart) -> String {
     for v in yt {
         let y = h - b - (v - y0) / (y1 - y0) * (h - t - b);
         let label = if c.logy { format!("1e{v:.0}") } else { num(v) };
-        let _ = write!(s, r##"<line x1="{l}" x2="{}" y1="{y:.1}" y2="{y:.1}" stroke="#2a2c31"/><text x="{}" y="{:.1}" fill="#6c6f77" text-anchor="end">{label}</text>"##, w - r, l - 4.0, y + 3.0);
+        let _ = write!(
+            s,
+            r##"<line x1="{l}" x2="{}" y1="{y:.1}" y2="{y:.1}" stroke="#2a2c31"/><text x="{}" y="{:.1}" fill="#6c6f77" text-anchor="end">{label}</text>"##,
+            w - r,
+            l - 4.0,
+            y + 3.0
+        );
     }
     for v in ticks(x0, x1, 6) {
         let x = px(v);
-        let _ = write!(s, r##"<line x1="{x:.1}" x2="{x:.1}" y1="{t}" y2="{}" stroke="#222428"/><text x="{x:.1}" y="{}" fill="#6c6f77" text-anchor="middle">{}</text>"##, h - b, h - b + 12.0, num(v));
+        let _ = write!(
+            s,
+            r##"<line x1="{x:.1}" x2="{x:.1}" y1="{t}" y2="{}" stroke="#222428"/><text x="{x:.1}" y="{}" fill="#6c6f77" text-anchor="middle">{}</text>"##,
+            h - b,
+            h - b + 12.0,
+            num(v)
+        );
     }
-    let _ = write!(s, r##"<text x="{}" y="{}" fill="#6c6f77" text-anchor="end">{}</text><text x="{}" y="14" fill="#6c6f77" text-anchor="end">{}</text>"##, w - r, h - 4.0, c.xlabel, w - r, c.ylabel);
+    let _ = write!(
+        s,
+        r##"<text x="{}" y="{}" fill="#6c6f77" text-anchor="end">{}</text><text x="{}" y="14" fill="#6c6f77" text-anchor="end">{}</text>"##,
+        w - r,
+        h - 4.0,
+        c.xlabel,
+        w - r,
+        c.ylabel
+    );
     for line in &c.lines {
         let mut d = String::new();
         let mut pen = false;

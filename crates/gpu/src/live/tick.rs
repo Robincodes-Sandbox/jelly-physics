@@ -1,7 +1,7 @@
 //! One tick of the live view: the pointer, the pour, the substeps and the leavers in one submission, and the
 //! fastest speed and particle count picked up from an earlier one.
 
-use super::{Input, Live, BRUSH_WEIGHT, STAT_BYTES, TALLY_BYTES};
+use super::{BRUSH_WEIGHT, Input, Live, STAT_BYTES, TALLY_BYTES};
 use std::sync::atomic::Ordering;
 
 impl Live {

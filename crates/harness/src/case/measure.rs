@@ -193,15 +193,79 @@ pub fn unit(measure: &str) -> &'static str {
 }
 
 pub const NAMES: &[&str] = &[
-    "count", "particles", "settled", "awake", "mass_kg", "ke_j", "speed_mean", "speed_max", "moving", "flicker", "detached", "drift_px_s", "com_x_px", "com_y_px",
-    "top_px", "bottom_px", "front_px", "back_px", "repose_deg", "heap_peak_px", "heap_aspect", "packing", "voids", "level_px",
-    "level_spread_px", "body_x_px", "body_y_px", "body_tilt", "body_speed_m_s", "body_count", "bodies_awake", "outflow_kg",
-    "heat_j", "heat_out_j", "heat_kept", "heat_balance_j", "temp_max_c", "temp_min_c", "temp_mean_c", "air_heat_j", "air_hottest_c",
-    "air_speed_max", "air_non_finite", "air_fuel_kg", "air_o2_used_kg", "air_soot_kg", "air_steam_kg", "boiled_fuel_kg",
-    "boiled_steam_kg", "burned_kg", "steam_balance_kg", "fuel_balance_kg", "o2_per_fuel", "soot_per_fuel", "water_per_fuel",
-    "radiant_fraction", "air_radiated_j", "air_clamped_j",
-    "flame_m2", "flame_height_m", "flame_width_m", "flame_top_m", "smoke_share", "fog_share", "warm_air_m2", "warm_air_top_m",
-    "salt_grains_kg", "salt_dissolved_kg", "salt_given_kg", "salt_units_change", "salt_max_kg_kg", "brine_densest_kg_m3", "salt_height_px",
+    "count",
+    "particles",
+    "settled",
+    "awake",
+    "mass_kg",
+    "ke_j",
+    "speed_mean",
+    "speed_max",
+    "moving",
+    "flicker",
+    "detached",
+    "drift_px_s",
+    "com_x_px",
+    "com_y_px",
+    "top_px",
+    "bottom_px",
+    "front_px",
+    "back_px",
+    "repose_deg",
+    "heap_peak_px",
+    "heap_aspect",
+    "packing",
+    "voids",
+    "level_px",
+    "level_spread_px",
+    "body_x_px",
+    "body_y_px",
+    "body_tilt",
+    "body_speed_m_s",
+    "body_count",
+    "bodies_awake",
+    "outflow_kg",
+    "heat_j",
+    "heat_out_j",
+    "heat_kept",
+    "heat_balance_j",
+    "temp_max_c",
+    "temp_min_c",
+    "temp_mean_c",
+    "air_heat_j",
+    "air_hottest_c",
+    "air_speed_max",
+    "air_non_finite",
+    "air_fuel_kg",
+    "air_o2_used_kg",
+    "air_soot_kg",
+    "air_steam_kg",
+    "boiled_fuel_kg",
+    "boiled_steam_kg",
+    "burned_kg",
+    "steam_balance_kg",
+    "fuel_balance_kg",
+    "o2_per_fuel",
+    "soot_per_fuel",
+    "water_per_fuel",
+    "radiant_fraction",
+    "air_radiated_j",
+    "air_clamped_j",
+    "flame_m2",
+    "flame_height_m",
+    "flame_width_m",
+    "flame_top_m",
+    "smoke_share",
+    "fog_share",
+    "warm_air_m2",
+    "warm_air_top_m",
+    "salt_grains_kg",
+    "salt_dissolved_kg",
+    "salt_given_kg",
+    "salt_units_change",
+    "salt_max_kg_kg",
+    "brine_densest_kg_m3",
+    "salt_height_px",
 ];
 
 /// One measure now. `window` is the number of samples in a second, for drift.
@@ -234,11 +298,23 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "count" => n,
         "particles" => keep.iter().filter(|&&k| k < p.particles).count() as f64,
         "settled" => keep.iter().filter(|&&k| k >= p.particles).count() as f64,
-        "awake" => if keep.is_empty() { 0.0 } else { keep.iter().filter(|&&k| k < p.particles).count() as f64 / n },
+        "awake" => {
+            if keep.is_empty() {
+                0.0
+            } else {
+                keep.iter().filter(|&&k| k < p.particles).count() as f64 / n
+            }
+        }
         "mass_kg" => keep.iter().map(|&k| f64::from(p.mass_kg[k])).sum(),
         "ke_j" => keep.iter().map(|&k| 0.5 * f64::from(p.mass_kg[k]) * speed(k) * speed(k)).sum(),
         "speed_mean" => mean(&speed),
-        "speed_max" => if keep.is_empty() { 0.0 } else { fold(&speed, true) },
+        "speed_max" => {
+            if keep.is_empty() {
+                0.0
+            } else {
+                fold(&speed, true)
+            }
+        }
         "moving" => mean(&|k| f64::from(u8::from(speed(k) > f64::from(s)))),
         // Spray: the share of the kept particles with no other particle, of any material, in the 3 by 3 pixels
         // around their own. A thick liquid stretches into threads and sheets and should keep this near zero.
@@ -352,8 +428,20 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             let row = |k: usize| sim.table.get(jp_materials::MaterialId(p.material[k]));
             let t = |k: usize| f64::from(row(k).map_or(jp_materials::AMBIENT_C, |m| m.temperature_at(p.enthalpy[k])));
             match name {
-                "temp_max_c" => if keep.is_empty() { f64::NAN } else { fold(&t, true) },
-                "temp_min_c" => if keep.is_empty() { f64::NAN } else { fold(&t, false) },
+                "temp_max_c" => {
+                    if keep.is_empty() {
+                        f64::NAN
+                    } else {
+                        fold(&t, true)
+                    }
+                }
+                "temp_min_c" => {
+                    if keep.is_empty() {
+                        f64::NAN
+                    } else {
+                        fold(&t, false)
+                    }
+                }
                 _ => {
                     let w: f64 = keep.iter().map(|&k| f64::from(p.mass_kg[k]) * c(k)).sum();
                     keep.iter().map(|&k| f64::from(p.mass_kg[k]) * c(k) * t(k)).sum::<f64>() / w
@@ -361,7 +449,15 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             }
         }
         "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" => look(name, tr),
-        name if name.starts_with("air_") || name.ends_with("_per_fuel") || name == "radiant_fraction" || name.ends_with("_balance_kg") || name.starts_with("boiled_") || name == "burned_kg" => air(name, sim, tr),
+        name if name.starts_with("air_")
+            || name.ends_with("_per_fuel")
+            || name == "radiant_fraction"
+            || name.ends_with("_balance_kg")
+            || name.starts_with("boiled_")
+            || name == "burned_kg" =>
+        {
+            air(name, sim, tr)
+        }
         name if name.starts_with("salt_") || name.starts_with("brine_") => salt(name, sim, tr),
         _ => return Err(format!("no measure {name}; known: {}", NAMES.join(", "))),
     })

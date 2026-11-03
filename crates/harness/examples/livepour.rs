@@ -25,7 +25,9 @@ fn main() -> Result<(), String> {
         live.tick(dt, input)?;
         if t % hz == 0 {
             let p = live.read_particles()?;
-            if p.is_empty() { continue; }
+            if p.is_empty() {
+                continue;
+            }
             let mut sp: Vec<f32> = p.iter().map(|q| q[2].hypot(q[3])).collect();
             sp.sort_by(f32::total_cmp);
             let mut y: Vec<f32> = p.iter().map(|q| q[1] / s).collect();
@@ -41,8 +43,16 @@ fn main() -> Result<(), String> {
             let tops: Vec<String> = top.iter().map(|v| format!("{v:.0}")).collect();
             println!(
                 "{:3} s {} np {:6} sub {} vmax {:5.2} v99 {:5.2} v50 {:5.2} p95 {:5.1} ppx {:4.2} tops {}",
-                sec, if sec <= pour_s { "pour" } else { "rest" }, p.len(), live.substeps, sp[sp.len() - 1], sp[sp.len() * 99 / 100], sp[sp.len() / 2],
-                y[y.len() * 95 / 100], p.len() as f32 / occ.len() as f32, tops.join(" ")
+                sec,
+                if sec <= pour_s { "pour" } else { "rest" },
+                p.len(),
+                live.substeps,
+                sp[sp.len() - 1],
+                sp[sp.len() * 99 / 100],
+                sp[sp.len() / 2],
+                y[y.len() * 95 / 100],
+                p.len() as f32 / occ.len() as f32,
+                tops.join(" ")
             );
         }
     }

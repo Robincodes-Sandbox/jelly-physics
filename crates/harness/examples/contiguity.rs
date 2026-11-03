@@ -6,7 +6,7 @@
 //! shows through. Stills to `target/contiguity/<scene>-<s>.png`. Deterministic per device: run before and after.
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, PLAY_PIXEL_M, SANDBOX_W, WALL};
+use jp_harness::scenes::{PLAY_PIXEL_M, SANDBOX_W, SceneId, WALL};
 use jp_render::Image;
 use jp_sim::{Command, PixelRect};
 use std::path::Path;
@@ -105,14 +105,7 @@ fn main() -> Result<(), String> {
         let scale = (cw as f32 / vw as f32).min(ch as f32 / vh as f32);
         let (ox, oy) = (0.5 * (cw as f32 - vw as f32 * scale), 0.5 * (ch as f32 - vh as f32 * scale));
         for (t, (mat, x)) in plan.iter().enumerate() {
-            let input = Input {
-                x: cw as f32 * x,
-                y: ch as f32 * 0.15,
-                pour: mat.is_some(),
-                width_px: 64,
-                material: mat.unwrap_or(0),
-                ..Input::default()
-            };
+            let input = Input { x: cw as f32 * x, y: ch as f32 * 0.15, pour: mat.is_some(), width_px: 64, material: mat.unwrap_or(0), ..Input::default() };
             live.tick(dt, input)?;
             let s = (t + 1) as f32 / hz as f32;
             if !sc.reads.iter().any(|r| (r - s).abs() < 0.5 / hz as f32) {

@@ -3,9 +3,9 @@
 //! encodes nothing.
 
 use super::look::Look;
-use super::{flats, Ctl};
-use crate::kernels::{groups, Cfg, Dispatch, Gpu, Op};
+use super::{Ctl, flats};
 use crate::GpuMatter;
+use crate::kernels::{Cfg, Dispatch, Gpu, Op, groups};
 use bytemuck::{Pod, Zeroable};
 
 /// How long a unit's discharge takes to die away with no drive, seconds: the friction of the flow between flats.
@@ -109,7 +109,8 @@ impl Cross {
         let sel = g.storage("crossing donors", 4 * SEL * u64::from(w));
         let args = g.indirect_args("crossing args");
         let argb = g.indirect[args].clone();
-        let src = format!("{}{}{}", include_str!("../shaders/cross.wgsl"), include_str!("../shaders/cross_grains.wgsl"), include_str!("../shaders/cross_film.wgsl"));
+        let src =
+            format!("{}{}{}", include_str!("../shaders/cross.wgsl"), include_str!("../shaders/cross_grains.wgsl"), include_str!("../shaders/cross_film.wgsl"));
         let m = g.module("cross", &src, 9);
         // Only xclear writes the arguments: a dispatch may not read its own bind group's buffer as them.
         let spare = g.storage("crossing args spare", 16);

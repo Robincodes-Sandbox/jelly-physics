@@ -1,6 +1,6 @@
 //! The report page: one section per run, the headline the worst of everything judged (brief 9.4).
 
-use crate::bands::{worst, Kind, Verdict};
+use crate::bands::{Kind, Verdict, worst};
 use crate::run::RunResult;
 use std::fmt::Write;
 
@@ -28,14 +28,24 @@ pub fn media_name(r: &RunResult, t: f64) -> String {
 }
 
 fn fmt(v: f64) -> String {
-    if v == 0.0 { "0".into() } else if v.abs() >= 100.0 { format!("{v:.1}") } else if v.abs() >= 0.01 { format!("{v:.3}") } else { format!("{v:.2e}") }
+    if v == 0.0 {
+        "0".into()
+    } else if v.abs() >= 100.0 {
+        format!("{v:.1}")
+    } else if v.abs() >= 0.01 {
+        format!("{v:.3}")
+    } else {
+        format!("{v:.2e}")
+    }
 }
 
 pub fn html(p: &Page) -> String {
     let all: Vec<_> = p.runs.iter().flat_map(|r| r.bands.iter().cloned()).collect();
     let head = worst(&all);
     let mut h = String::new();
-    let _ = write!(h, r#"<!doctype html><meta charset="utf-8"><title>jp report</title>
+    let _ = write!(
+        h,
+        r#"<!doctype html><meta charset="utf-8"><title>jp report</title>
 <style>
 body{{background:#121316;color:#c9cbd0;font:13px/1.45 ui-monospace,Menlo,monospace;margin:24px;max-width:1500px}}
 h1,h2,h3{{font-weight:600;color:#e6e7ea;margin:28px 0 8px}} h1{{font-size:18px;margin-top:0}} h2{{font-size:15px}} h3{{font-size:13px}}
@@ -49,7 +59,13 @@ figcaption{{color:#8b8e96;font-size:11px}} video{{image-rendering:pixelated;bord
 <h1>Jelly Physics v4: harness report</h1>
 <p class="muted">commit {} &middot; physics version {}</p>
 <p class="headline">verdict <span class="{}">{}</span> <span class="muted">(worst of {} judgements)</span></p>
-"#, esc(&p.commit), p.physics_version, head.label(), head.label(), all.len());
+"#,
+        esc(&p.commit),
+        p.physics_version,
+        head.label(),
+        head.label(),
+        all.len()
+    );
     if !p.known.is_empty() {
         h.push_str("<p>Known failures, shown as WRONG, kept out of the exit code only:</p><ul>");
         for (k, why) in p.known {
@@ -61,22 +77,52 @@ figcaption{{color:#8b8e96;font-size:11px}} video{{image-rendering:pixelated;bord
         let _ = write!(h, "<p>{n}</p>");
     }
     for f in &p.films {
-        let _ = write!(h, r#"<h2>{}</h2><p class="muted">{}</p><video src="media/{}" controls loop muted autoplay playsinline></video>"#, esc(&f.title), f.caption, f.file);
+        let _ = write!(
+            h,
+            r#"<h2>{}</h2><p class="muted">{}</p><video src="media/{}" controls loop muted autoplay playsinline></video>"#,
+            esc(&f.title),
+            f.caption,
+            f.file
+        );
     }
     for r in p.runs {
         let v = worst(&r.bands);
-        let _ = write!(h, r#"<h2>{} at {} m pixels <span class="{}">{}</span></h2>
+        let _ = write!(
+            h,
+            r#"<h2>{} at {} m pixels <span class="{}">{}</span></h2>
 <p class="muted">{} particles at the end &middot; {:.2} ms a tick on one thread (wall clock, not hashed) &middot; up to {} substeps, {} PCG iterations{} &middot; final hash {:016x}</p>
 <table><tr><th>check</th><th>kind</th><th>value</th><th>band</th><th>verdict</th><th>basis</th></tr>"#,
-            r.scene.name(), r.pixel_size_m, v.label(), v.label(), r.particles_end, r.wall_ms_per_tick, r.max_substeps, r.max_pcg_iterations,
+            r.scene.name(),
+            r.pixel_size_m,
+            v.label(),
+            v.label(),
+            r.particles_end,
+            r.wall_ms_per_tick,
+            r.max_substeps,
+            r.max_pcg_iterations,
             if r.substep_guard_hits > 0 { format!(", substep guard hit {} times", r.substep_guard_hits) } else { String::new() },
-            r.hashes.last().copied().unwrap_or(0));
+            r.hashes.last().copied().unwrap_or(0)
+        );
         for b in &r.bands {
-            let kind = match b.kind { Kind::Law => "law", Kind::Conservation => "conservation", Kind::Realism => "realism" };
+            let kind = match b.kind {
+                Kind::Law => "law",
+                Kind::Conservation => "conservation",
+                Kind::Realism => "realism",
+            };
             let band = if b.lo == b.hi { format!("= {}", fmt(b.lo)) } else { format!("{} to {}", fmt(b.lo), fmt(b.hi)) };
-            let _ = write!(h, r#"<tr><td>{}</td><td>{}</td><td>{} {}</td><td>{}</td><td class="{}">{}</td><td class="muted">{}{}</td></tr>"#,
-                esc(&b.name), kind, fmt(b.value), b.unit, band, b.verdict.label(), b.verdict.label(), esc(b.basis),
-                if b.verdict == Verdict::Unprobed { format!(" (measure '{}' has no probe)", b.measure) } else { String::new() });
+            let _ = write!(
+                h,
+                r#"<tr><td>{}</td><td>{}</td><td>{} {}</td><td>{}</td><td class="{}">{}</td><td class="muted">{}{}</td></tr>"#,
+                esc(&b.name),
+                kind,
+                fmt(b.value),
+                b.unit,
+                band,
+                b.verdict.label(),
+                b.verdict.label(),
+                esc(b.basis),
+                if b.verdict == Verdict::Unprobed { format!(" (measure '{}' has no probe)", b.measure) } else { String::new() }
+            );
         }
         h.push_str("</table><div class=\"sheet\">");
         for (t, _) in &r.sheet {

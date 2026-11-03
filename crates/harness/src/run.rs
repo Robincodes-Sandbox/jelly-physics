@@ -1,10 +1,10 @@
 //! Runs a scene headless: commands in, a series and a hash every tick, frames for the contact sheet and the film,
 //! then the bands.
 
-use crate::bands::{judge, Band, Kind};
+use crate::bands::{Band, Kind, judge};
 use crate::measures as m;
-use crate::scenes::{SceneId, DAM, POUR, STRATA, STRATA_LIQUIDS, WALL};
-use jp_render::{render, Image};
+use crate::scenes::{DAM, POUR, STRATA, STRATA_LIQUIDS, SceneId, WALL};
+use jp_render::{Image, render};
 use jp_sim::Sim;
 
 pub struct RunConfig {
@@ -268,33 +268,90 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             let h_m = h_px * s;
             let tstar = (h_m / g).sqrt();
             let m0 = mass[1.min(mass.len() - 1)];
-            bands.push(judge("mass, after the fill to end", Kind::Conservation, mass[mass.len() - 1], m0, m0, "kg", "exact: no particle is created or deleted", "exact"));
+            bands.push(judge(
+                "mass, after the fill to end",
+                Kind::Conservation,
+                mass[mass.len() - 1],
+                m0,
+                m0,
+                "kg",
+                "exact: no particle is created or deleted",
+                "exact",
+            ));
             // Front speed between t* = 1.0 and 1.8, in units of sqrt(gH).
             let front = r.series.col("front_from_gate_px");
             let (a, b) = (at(&t, 1.0 * tstar), at(&t, 1.8 * tstar));
             let speed = (front[b] - front[a]) * s / (t[b] - t[a]) / (g * h_m).sqrt();
-            bands.push(judge("front speed, t* 1.0 to 1.8", Kind::Law, speed, 1.4, 2.05, "sqrt(gH)",
-                "Ritter 1892: 2 sqrt(gH) frictionless; lower bound from memory of Martin and Moyce 1952, unchecked", "front"));
+            bands.push(judge(
+                "front speed, t* 1.0 to 1.8",
+                Kind::Law,
+                speed,
+                1.4,
+                2.05,
+                "sqrt(gH)",
+                "Ritter 1892: 2 sqrt(gH) frictionless; lower bound from memory of Martin and Moyce 1952, unchecked",
+                "front",
+            ));
             let gd = r.series.col("gate_depth_px");
             let (a, b) = (at(&t, 0.6 * tstar), at(&t, 1.6 * tstar));
             let mean = gd[a..=b].iter().sum::<f64>() / (b - a + 1) as f64 / h_px;
-            bands.push(judge("depth at the gate, t* 0.6 to 1.6", Kind::Law, mean, 0.38, 0.50, "H",
-                "Ritter: 4H/9 = 0.444; band width from memory, unchecked", "column_depth"));
+            bands.push(judge(
+                "depth at the gate, t* 0.6 to 1.6",
+                Kind::Law,
+                mean,
+                0.38,
+                0.50,
+                "H",
+                "Ritter: 4H/9 = 0.444; band width from memory, unchecked",
+                "column_depth",
+            ));
             let back = r.series.col("back_depth_px");
             let i = at(&t, 1.566 * tstar);
-            bands.push(judge("height at the back wall, t* 1.57 (1 s for a 4 m column)", Kind::Realism, back[i] / h_px, 0.0, 0.70, "H",
-                "brief 2.2: a released column collapses in about a second; v3 stood at 0.8", "column_depth"));
+            bands.push(judge(
+                "height at the back wall, t* 1.57 (1 s for a 4 m column)",
+                Kind::Realism,
+                back[i] / h_px,
+                0.0,
+                0.70,
+                "H",
+                "brief 2.2: a released column collapses in about a second; v3 stood at 0.8",
+                "column_depth",
+            ));
             let rough = r.series.col("roughness_px");
-            bands.push(judge("surface roughness at the end", Kind::Realism, rough[rough.len() - 1] / h_px, 0.0, 0.05, "H",
-                "brief 9.2: flat by 5 s for a 4 m column (t* 7.8); judged at the run's end", "roughness"));
+            bands.push(judge(
+                "surface roughness at the end",
+                Kind::Realism,
+                rough[rough.len() - 1] / h_px,
+                0.0,
+                0.05,
+                "H",
+                "brief 9.2: flat by 5 s for a 4 m column (t* 7.8); judged at the run's end",
+                "roughness",
+            ));
             // Until the front reaches the far wall: after that, spray between droplets reads as enclosed holes.
             let reach = front.iter().fold(0.0f64, |a, &v| a.max(v));
             let impact = front.iter().position(|&v| v >= reach).unwrap_or(front.len() - 1).max(1);
             let worst = |name: &str| r.series.col(name)[1..=impact].iter().fold(0.0f64, |a, &v| a.max(v));
-            bands.push(judge("body area per particle, worst until the far wall", Kind::Conservation, worst("area_per_particle"), 0.95, 1.05, "px",
-                "incompressible: the body keeps its starting area of one pixel a particle", "holes"));
-            bands.push(judge("empty cells inside the body, worst until the far wall", Kind::Realism, worst("holes"), 0.0, 0.005, "",
-                "a hole inside water is a void the solver opened; the renderer draws each as a streak", "holes"));
+            bands.push(judge(
+                "body area per particle, worst until the far wall",
+                Kind::Conservation,
+                worst("area_per_particle"),
+                0.95,
+                1.05,
+                "px",
+                "incompressible: the body keeps its starting area of one pixel a particle",
+                "holes",
+            ));
+            bands.push(judge(
+                "empty cells inside the body, worst until the far wall",
+                Kind::Realism,
+                worst("holes"),
+                0.0,
+                0.005,
+                "",
+                "a hole inside water is a void the solver opened; the renderer draws each as a streak",
+                "holes",
+            ));
         }
         SceneId::SandPour => {
             let p = POUR;
@@ -310,23 +367,54 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             let profile = m::surface_profile(&snap.px, &snap.py, &sp, WALL, p.floor_w - WALL, WALL as f32, 0.1);
             let phi = 33.0;
             let (l, rr) = m::flank_angles(&profile).unwrap_or((f32::NAN, f32::NAN));
-            bands.push(judge("repose angle, mean of flanks", Kind::Law, f64::from(0.5 * (l + rr)), phi - 3.0, phi + 3.0, "deg",
-                "angle of repose close to phi = 33 deg (dry sand 30 to 35, from memory); held 60 s in the granular spike", "flank_angle"));
+            bands.push(judge(
+                "repose angle, mean of flanks",
+                Kind::Law,
+                f64::from(0.5 * (l + rr)),
+                phi - 3.0,
+                phi + 3.0,
+                "deg",
+                "angle of repose close to phi = 33 deg (dry sand 30 to 35, from memory); held 60 s in the granular spike",
+                "flank_angle",
+            ));
             let tan_phi = phi.to_radians().tan();
-            bands.push(judge("heap aspect (spire check)", Kind::Realism, f64::from(m::aspect(&profile)), 0.0, 1.2 * tan_phi, "",
-                "brief 9.1.6: height over half-width no more than the friction angle allows, 20 percent margin", "aspect"));
-            bands.push(judge("heap packing, particles per pixel under the surface", Kind::Realism, f64::from(m::packing(&counts, &profile)), 0.9, 1.05, "",
-                "a pour starts at one particle per pixel; a heap at rest holds that within 10 percent, not a loose froth", "packing"));
+            bands.push(judge(
+                "heap aspect (spire check)",
+                Kind::Realism,
+                f64::from(m::aspect(&profile)),
+                0.0,
+                1.2 * tan_phi,
+                "",
+                "brief 9.1.6: height over half-width no more than the friction angle allows, 20 percent margin",
+                "aspect",
+            ));
+            bands.push(judge(
+                "heap packing, particles per pixel under the surface",
+                Kind::Realism,
+                f64::from(m::packing(&counts, &profile)),
+                0.9,
+                1.05,
+                "",
+                "a pour starts at one particle per pixel; a heap at rest holds that within 10 percent, not a loose froth",
+                "packing",
+            ));
             let ms = r.series.col("mean_speed_m_s");
             let last_s = at(&t, t[t.len() - 1] - 1.0);
             let creep = ms[last_s..].iter().fold(0.0f64, |a, &b| a.max(b));
-            bands.push(judge("mean grain speed, last second", Kind::Realism, creep, 0.0, 0.02, "m/s",
-                "a heap at rest does not creep", "mean_speed"));
+            bands.push(judge("mean grain speed, last second", Kind::Realism, creep, 0.0, 0.02, "m/s", "a heap at rest does not creep", "mean_speed"));
             let gap = r.series.col("stream_gap_px");
             let (a, b) = (at(&t, 1.0), at(&t, f64::from(p.pour_s) - 0.2));
             let worst_gap = gap[a..=b].iter().fold(0.0f64, |x, &y| x.max(y));
-            bands.push(judge("largest gap in the falling stream", Kind::Realism, worst_gap, 0.0, 2.0, "px",
-                "brief 2.1: a pour is a continuous stream, not a spray of dots", "stream_gap"));
+            bands.push(judge(
+                "largest gap in the falling stream",
+                Kind::Realism,
+                worst_gap,
+                0.0,
+                2.0,
+                "px",
+                "brief 2.1: a pour is a continuous stream, not a spray of dots",
+                "stream_gap",
+            ));
         }
         SceneId::Strata => {
             let drop = at(&t, f64::from(STRATA.drop_s) + 0.1);
@@ -334,16 +422,40 @@ fn judge_run(scene: SceneId, r: &RunResult, sim: &Sim) -> Vec<Band> {
             bands.push(judge("particles, grain drop to run end", Kind::Conservation, n[n.len() - 1], n[drop], n[drop], "", "exact", "exact"));
             let inv = r.series.col("layer_inversions");
             let before = at(&t, f64::from(STRATA.drop_s) - 0.1);
-            bands.push(judge("liquid layers out of density order, before the drop", Kind::Law, inv[before], 0.0, 0.0, "pairs",
-                "hydrostatics: a denser liquid lies under a lighter one (oil 830, crude 900, water 1000, brine 1100, lava 2700)", "layer_order"));
-            bands.push(judge("liquid layers out of density order, at the end", Kind::Law, inv[inv.len() - 1], 0.0, 0.0, "pairs",
-                "grains falling through do not unsort the liquids once they settle", "layer_order"));
+            bands.push(judge(
+                "liquid layers out of density order, before the drop",
+                Kind::Law,
+                inv[before],
+                0.0,
+                0.0,
+                "pairs",
+                "hydrostatics: a denser liquid lies under a lighter one (oil 830, crude 900, water 1000, brine 1100, lava 2700)",
+                "layer_order",
+            ));
+            bands.push(judge(
+                "liquid layers out of density order, at the end",
+                Kind::Law,
+                inv[inv.len() - 1],
+                0.0,
+                0.0,
+                "pairs",
+                "grains falling through do not unsort the liquids once they settle",
+                "layer_order",
+            ));
             let ms = r.series.col("mean_speed_m_s");
             let mean = |a: usize, b: usize| ms[a..b].iter().sum::<f64>() / (b - a).max(1) as f64;
             let after = mean(drop, at(&t, f64::from(STRATA.drop_s) + 1.1));
             let last = mean(at(&t, t[t.len() - 1] - 1.0), ms.len());
-            bands.push(judge("mean speed, last second over the second after the drop", Kind::Realism, last / after, 0.0, 0.5,
-                "ratio", "nothing feeds the motion: the splash decays (a 30 m tank sloshes for longer than the run)", "mean_speed"));
+            bands.push(judge(
+                "mean speed, last second over the second after the drop",
+                Kind::Realism,
+                last / after,
+                0.0,
+                0.5,
+                "ratio",
+                "nothing feeds the motion: the splash decays (a 30 m tank sloshes for longer than the run)",
+                "mean_speed",
+            ));
         }
         SceneId::Sandbox | SceneId::Topple => {}
     }

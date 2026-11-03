@@ -64,10 +64,7 @@ fn script(t: u32, w: f32, h: f32) -> Input {
 impl App {
     fn open(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
         // A scripted check opens behind whatever is in front and never takes focus.
-        let attrs = Window::default_attributes()
-            .with_title("jp live")
-            .with_inner_size(LogicalSize::new(1440.0, 640.0))
-            .with_active(self.check.is_none());
+        let attrs = Window::default_attributes().with_title("jp live").with_inner_size(LogicalSize::new(1440.0, 640.0)).with_active(self.check.is_none());
         let window = Arc::new(el.create_window(attrs).map_err(|e| format!("{e}"))?);
         let (_, _, mut sim, sc) = crate::bench_scene(&[self.scale.clone(), "1".into()], self.px)?;
         sim.advance_with(&run::commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
@@ -127,7 +124,13 @@ impl ApplicationHandler for App {
                     if self.tick.is_multiple_of(60) {
                         let ms = 1000.0 * self.started.elapsed().as_secs_f64() / 60.0;
                         self.started = Instant::now();
-                        println!("t {:.0} s particles {} substeps {} max speed {:.2} m/s frame over the last second {ms:.1} ms", f64::from(self.tick) / 60.0, live.matter.particles(), live.substeps, live.vmax);
+                        println!(
+                            "t {:.0} s particles {} substeps {} max speed {:.2} m/s frame over the last second {ms:.1} ms",
+                            f64::from(self.tick) / 60.0,
+                            live.matter.particles(),
+                            live.substeps,
+                            live.vmax
+                        );
                     }
                     if STILLS.contains(&self.tick) {
                         let r = live.capture().and_then(|(w, h, rgba)| {

@@ -3,7 +3,7 @@
 //! iterations: no tick waits on the GPU to test a residual. Every level works on its active tiles only
 //! (`shaders/tiles.wgsl`), dispatched indirectly from the tile count the substep found.
 
-use crate::kernels::{groups, Cfg, Dispatch, Gpu, Module, Op};
+use crate::kernels::{Cfg, Dispatch, Gpu, Module, Op, groups};
 
 /// Scalars: 0 sigma, 1 d.q, 2 sigma new.
 const SIGMA: u32 = 0;
@@ -136,8 +136,11 @@ impl Solver {
             let last = l + 1 == dims.len();
             let (cw, ch) = dims.get(l + 1).copied().unwrap_or((0, 0));
             let cfg = Cfg { nx: w, ny: h, n: w * h, a: sh.coarse_sweep_pairs, c: cw, d: ch, ..Cfg::default() };
-            let (kc, cb, cy, cl, cc) =
-                if last { (&dummy[0], &dummy[1], &dummy[2], &dummy[3], &dummy[4]) } else { (kind(l + 1), b(l + 1), y(l + 1), &bufs[l + 1].list, &bufs[l + 1].coef) };
+            let (kc, cb, cy, cl, cc) = if last {
+                (&dummy[0], &dummy[1], &dummy[2], &dummy[3], &dummy[4])
+            } else {
+                (kind(l + 1), b(l + 1), y(l + 1), &bufs[l + 1].list, &bufs[l + 1].coef)
+            };
             let bl = &bufs[l];
             let s1 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl, cc]);
             let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc]);

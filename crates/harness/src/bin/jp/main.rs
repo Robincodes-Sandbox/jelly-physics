@@ -5,7 +5,10 @@
 use jp_harness::bands::Verdict;
 use jp_harness::report::{self, Film, Page};
 use jp_harness::run::{self, RunConfig};
-use jp_harness::{media, scenes::{self, SceneId}};
+use jp_harness::{
+    media,
+    scenes::{self, SceneId},
+};
 use std::path::PathBuf;
 
 mod body_bench;
@@ -13,10 +16,10 @@ mod budget;
 mod cases;
 mod compare;
 mod gpu_bench;
+mod live;
 mod sandbox_bench;
 mod state;
 mod twin;
-mod live;
 use std::process::ExitCode;
 
 const SIZES: [f32; 3] = [0.05, 0.1, 0.2];
@@ -45,7 +48,8 @@ fn main() -> ExitCode {
         Some("compare") => compare::run(&args[2..]),
         Some("twin") => twin::run(&args[2..]),
         Some("budget") => budget::run(&args[2..]),
-        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare | twin | budget, --gpu for series, bench and cases".into()),
+        _ => Err("usage: jp report | hash | frame | film | series | cases | bench | live | state | compare | twin | budget, --gpu for series, bench and cases"
+            .into()),
     };
     match result {
         Ok(code) => code,
@@ -220,7 +224,14 @@ fn report_all() -> Result<ExitCode, String> {
                 failing = true;
             }
         }
-        eprintln!("          {} {}: {:.2} ms/tick, max substeps {}, max pcg {}", r.scene.name(), r.pixel_size_m, r.wall_ms_per_tick, r.max_substeps, r.max_pcg_iterations);
+        eprintln!(
+            "          {} {}: {:.2} ms/tick, max substeps {}, max pcg {}",
+            r.scene.name(),
+            r.pixel_size_m,
+            r.wall_ms_per_tick,
+            r.max_substeps,
+            r.max_pcg_iterations
+        );
     }
     Ok(if failing { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }

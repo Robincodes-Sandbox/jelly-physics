@@ -1,9 +1,9 @@
 //! The pictures: space-time diagrams of the surface as PNGs in an SVG frame, and the velocity field as arrows.
 
+use super::Series;
 use super::plot::{CPU, GPU, num, ticks};
 use super::sample::{BIN_PX, Sample};
 use super::setups::Geo;
-use super::Series;
 use jp_harness::media;
 use jp_render::Image;
 use std::fmt::Write as _;
@@ -48,15 +48,31 @@ pub fn spacetime(dir: &Path, file: &str, title: &str, geo: &Geo, a: &Series, oth
     media::png(&dir.join(file), &img, 1)?;
     let (w, h, l, t) = (geo.cols as f64 * 1.05, 360.0, 40.0, 24.0);
     let t_end = a.samples.last().map_or(1.0, |x| x.t_s).max(1e-6);
-    let mut s = format!(r##"<svg viewBox="0 0 {} {}" width="{}" height="{}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="10">"##, w + l + 8.0, h + t + 22.0, w + l + 8.0, h + t + 22.0);
-    let _ = write!(s, r##"<text x="{l}" y="14" fill="#e6e7ea" font-size="11">{title}</text><image href="{file}" x="{l}" y="{t}" width="{w}" height="{h}" preserveAspectRatio="none" style="image-rendering:pixelated"/><rect x="{l}" y="{t}" width="{w}" height="{h}" fill="none" stroke="#2a2c31"/>"##);
+    let mut s = format!(
+        r##"<svg viewBox="0 0 {} {}" width="{}" height="{}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="10">"##,
+        w + l + 8.0,
+        h + t + 22.0,
+        w + l + 8.0,
+        h + t + 22.0
+    );
+    let _ = write!(
+        s,
+        r##"<text x="{l}" y="14" fill="#e6e7ea" font-size="11">{title}</text><image href="{file}" x="{l}" y="{t}" width="{w}" height="{h}" preserveAspectRatio="none" style="image-rendering:pixelated"/><rect x="{l}" y="{t}" width="{w}" height="{h}" fill="none" stroke="#2a2c31"/>"##
+    );
     for v in ticks(0.0, geo.cols as f64, 4) {
         let x = l + v / geo.cols as f64 * w;
         let _ = write!(s, r##"<text x="{x:.1}" y="{}" fill="#6c6f77" text-anchor="middle">{}</text>"##, t + h + 12.0, num(v));
     }
     for v in ticks(0.0, t_end, 6) {
         let y = t + v / t_end * h;
-        let _ = write!(s, r##"<text x="{}" y="{:.1}" fill="#6c6f77" text-anchor="end">{}</text><line x1="{l}" x2="{}" y1="{y:.1}" y2="{y:.1}" stroke="#ffffff" stroke-opacity="0.08"/>"##, l - 4.0, y + 3.0, num(v), l + w);
+        let _ = write!(
+            s,
+            r##"<text x="{}" y="{:.1}" fill="#6c6f77" text-anchor="end">{}</text><line x1="{l}" x2="{}" y1="{y:.1}" y2="{y:.1}" stroke="#ffffff" stroke-opacity="0.08"/>"##,
+            l - 4.0,
+            y + 3.0,
+            num(v),
+            l + w
+        );
     }
     let _ = write!(s, r##"<text x="{}" y="{}" fill="#6c6f77" text-anchor="end">x (px), t down (s)</text></svg>"##, l + w, t + h + 22.0);
     Ok(s)
@@ -98,7 +114,11 @@ pub fn quiver(x: &Sample, geo: &Geo, colour: &str, label: &str, v_ref: f64) -> S
     let z = 1.4;
     let (w, h) = (geo.cols as f64 * z, geo.rows as f64 * z);
     let k = 1.5 * BIN_PX as f64 / v_ref;
-    let mut s = format!(r##"<svg viewBox="0 0 {w} {}" width="{w}" height="{}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="10"><text x="0" y="12" fill="#e6e7ea" font-size="11">{label}</text><g transform="translate(0 18)"><rect width="{w}" height="{h}" fill="#16171a" stroke="#2a2c31"/>"##, h + 20.0, h + 20.0);
+    let mut s = format!(
+        r##"<svg viewBox="0 0 {w} {}" width="{w}" height="{}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="10"><text x="0" y="12" fill="#e6e7ea" font-size="11">{label}</text><g transform="translate(0 18)"><rect width="{w}" height="{h}" fill="#16171a" stroke="#2a2c31"/>"##,
+        h + 20.0,
+        h + 20.0
+    );
     let mut d = String::from("M0 0");
     d.clear();
     for c in 0..geo.cols {
@@ -124,7 +144,14 @@ pub fn quiver(x: &Sample, geo: &Geo, colour: &str, label: &str, v_ref: f64) -> S
             let (tx, ty) = (cx + dx, cy + dy);
             let hl = (len * 0.3).min(4.0);
             let ang = dy.atan2(dx);
-            let _ = write!(a, "M{cx:.1} {cy:.1}L{tx:.1} {ty:.1}M{:.1} {:.1}L{tx:.1} {ty:.1}L{:.1} {:.1}", tx - hl * (ang - 0.5).cos(), ty - hl * (ang - 0.5).sin(), tx - hl * (ang + 0.5).cos(), ty - hl * (ang + 0.5).sin());
+            let _ = write!(
+                a,
+                "M{cx:.1} {cy:.1}L{tx:.1} {ty:.1}M{:.1} {:.1}L{tx:.1} {ty:.1}L{:.1} {:.1}",
+                tx - hl * (ang - 0.5).cos(),
+                ty - hl * (ang - 0.5).sin(),
+                tx - hl * (ang + 0.5).cos(),
+                ty - hl * (ang + 0.5).sin()
+            );
         }
     }
     let _ = write!(s, r##"<path d="{a}" fill="none" stroke="{colour}" stroke-width="1"/></g></svg>"##);

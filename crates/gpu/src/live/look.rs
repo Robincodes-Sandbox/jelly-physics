@@ -4,8 +4,8 @@
 
 use super::picture::draw_bind;
 use super::{Ctl, Live};
-use crate::kernels::{groups, Cfg, Dispatch, Op};
 use crate::GpuMatter;
+use crate::kernels::{Cfg, Dispatch, Op, groups};
 
 /// What the view draws and in which colours: `w` by `h` world pixels from (x0, y0), y up.
 #[derive(Clone, Debug, Default)]
@@ -127,13 +127,7 @@ pub(super) struct Built {
 }
 
 /// The view's buffers and kernels for `view`, with the control block set to it.
-pub(super) fn build(
-    matter: &mut GpuMatter,
-    ctl: &mut Ctl,
-    ctl_buf: &wgpu::Buffer,
-    draws: [&wgpu::RenderPipeline; 2],
-    look: &Look,
-) -> Built {
+pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffer, draws: [&wgpu::RenderPipeline; 2], look: &Look) -> Built {
     let (w, h) = (look.w.max(1), look.h.max(1));
     let colours = packed(look, w, h);
     let (w, h) = (w as u32, h as u32);
@@ -166,7 +160,12 @@ pub(super) fn build(
     ];
     // The air over it all (ADR 0052): smoke, flame and steam.
     let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
-    let ab = g.bind(&am, Cfg { n: np, a: matter.heat.heat_unit.to_bits(), ..Cfg::default() }, &matter.params, &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats]);
+    let ab = g.bind(
+        &am,
+        Cfg { n: np, a: matter.heat.heat_unit.to_bits(), ..Cfg::default() },
+        &matter.params,
+        &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats],
+    );
     // The 3D look (ADR 0050), where the look has flats: their surfaces from the matter before the air goes over it,
     // then relief.wgsl's frame, which the draw shows in place of the cards. Without flats, word-sized stand-ins.
     let flats = ctl.nflat > 1;
@@ -241,7 +240,8 @@ impl Live {
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
         let b = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, [&self.draw, &self.prov_draw], look);
-        (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf) = (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf);
+        (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf) =
+            (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf);
         self.look = look.clone();
         self.cross = super::cross::Cross::build(&mut self.matter, &self.ctl, look, &self.tally, self.cross.on);
         self.stamps.forget();

@@ -47,7 +47,8 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
     let s = sim.settings.pixel_size_m;
     let view = sc.view;
     let (w, h) = (view.w as f32 * s, view.h as f32 * s);
-    let outside = (0..p.len()).filter(|&i| !(p.x_m[i].is_finite() && p.y_m[i].is_finite() && (0.0..w).contains(&p.x_m[i]) && (0.0..h).contains(&p.y_m[i]))).count();
+    let outside =
+        (0..p.len()).filter(|&i| !(p.x_m[i].is_finite() && p.y_m[i].is_finite() && (0.0..w).contains(&p.x_m[i]) && (0.0..h).contains(&p.y_m[i]))).count();
     let n = ticks.saturating_sub(1).max(1) as f64;
     let snap = sim.snapshot();
     let sp = jp_harness::measures::holes(&snap.px, &snap.py, 2.0);

@@ -4,7 +4,7 @@
 //! Substeps, vmax and the count beside each, so the solver's share and the picture's can be told apart.
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, PLAY_PIXEL_M, SANDBOX_W, WALL};
+use jp_harness::scenes::{PLAY_PIXEL_M, SANDBOX_W, SceneId, WALL};
 use jp_sim::{Command, PixelRect};
 use std::time::Instant;
 

@@ -1,6 +1,6 @@
 //! Holes to the background, cracks in the front's matter, and flicker between two frames at rest.
 
-use super::{blobs, label, Frame, Measure, LOOK_PX};
+use super::{Frame, LOOK_PX, Measure, blobs, label};
 use jp_gpu::Kind;
 
 /// A crack is a dark streak once its blob runs 3 look pixels along: one look pixel of shade is a gap between grains,
