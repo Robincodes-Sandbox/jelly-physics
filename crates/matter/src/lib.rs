@@ -75,6 +75,8 @@ pub struct AirStats {
     pub clamped_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,
+    /// Fire and smoke pixels alive (ADR 0074).
+    pub gas_px: [u32; 2],
 }
 
 /// The matter step's phases, timed when a clock is set (`MatterSolver::clock`).

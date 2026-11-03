@@ -20,7 +20,7 @@ impl GpuMatter {
     /// The salt, if any material dissolves; waits on the device.
     pub fn salt(&self) -> Result<Option<SaltReading>, String> {
         let h = &self.heat;
-        if !h.on || !h.solute.iter().any(|&s| s) {
+        if !h.on || self.p.np == 0 || !h.solute.iter().any(|&s| s) {
             return Ok(None);
         }
         let np = u64::from(self.p.np);

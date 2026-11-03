@@ -202,6 +202,15 @@ pub struct HeatSettings {
     pub tool_k_s: f32,
     /// Vapour held in a liquid rises through it at this speed (ADR 0057), carrying its latent heat up a cell at a time.
     pub bubble_rise_m_s: f32,
+    /// Fire and smoke as pixels (ADR 0074): fire pixels a kilogram of fuel burned, 0 leaving fuel vapour to the air's
+    /// combustion (ADR 0052) instead; fuel burned a square metre of surface a flame touches, kg/s; the flame's heat
+    /// flux into the matter beside it, W/m2.
+    #[serde(default)]
+    pub fire_px_kg: f32,
+    #[serde(default)]
+    pub burn_kg_m2_s: f32,
+    #[serde(default)]
+    pub flame_w_m2: f32,
 }
 
 /// The air over the matter (ADR 0052): a coarse grid carrying heat, smoke, steam, fuel vapour and oxygen.

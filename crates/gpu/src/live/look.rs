@@ -189,6 +189,9 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         &matter.params,
         &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats],
     );
+    // Fire and smoke pixels over that (ADR 0074).
+    let gm = g.module("gas view", &format!("{CTL}{}", include_str!("../shaders/gasview.wgsl")), 3);
+    let gb = g.bind(&gm, Cfg::default(), &matter.params, &[&img, ctl_buf, &matter.heat.gas]);
     // The 3D look (ADR 0050), where the look has flats: their surfaces from the matter before the air goes over it,
     // then relief.wgsl's frame, which the draw shows in place of the cards. Without flats, word-sized stand-ins.
     let flats = ctl.nflat > 1;
@@ -229,6 +232,7 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         view_ops.push(Op { pipe: g.pipe(&sm, "cloud"), bind: sb, groups: groups(w * ctl.fh as u32) });
     }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
+    view_ops.push(Op { pipe: g.pipe(&gm, "gas_draw"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
     let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep]);

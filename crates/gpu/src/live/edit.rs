@@ -50,6 +50,14 @@ impl Live {
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
+    /// The fire brush over the next tick at (x, y) in surface pixels, `width_px` world pixels across (heat.rs `light`).
+    pub fn light(&mut self, x: f32, y: f32, width_px: u32) {
+        let (wx, wy) = self.to_world(x, y);
+        let r = 0.5 * width_px.max(1) as f32 * self.matter.p.s;
+        self.matter.heat.light(wx, wy, r);
+        self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
+    }
+
     /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick. A tick keeps ERASE_RECTS of them, so a
     /// round brush stays round; past that each further one widens the last.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {

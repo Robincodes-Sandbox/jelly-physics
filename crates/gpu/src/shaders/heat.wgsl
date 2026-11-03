@@ -34,6 +34,7 @@ struct Mat {
 @group(0) @binding(9) var<storage, read_write> tool: array<f32>;
 // The air (air.wgsl's `q`): per quantity and cell two copies, then the inbox this pass adds to.
 @group(0) @binding(10) var<storage, read_write> airq: array<atomic<i32>>;
+// Binding 11, the fire and smoke pixels: gas.wgsl.
 
 // cfg.a: J/K per capacity unit; cfg.b: J per heat unit; cfg.c: the largest conductivity, W/m K.
 fn cap_unit() -> f32 { return bitcast<f32>(cfg.a); }
@@ -55,6 +56,11 @@ fn air_nx() -> u32 { return u32(bitcast<f32>(mats[0].lo_to)); }
 fn soot_kappa() -> f32 { return bitcast<f32>(mats[0].hi_to); }
 // How fast vapour held in a liquid rises through it, m/s (ADR 0057).
 fn bubble_rise() -> f32 { return mats[0].ratio; }
+// Fire as pixels (ADR 0074): pixels a kg of fuel burned, 0 for the air's combustion instead; fuel burned a square
+// metre a flame touches, kg/s; the flame's flux into what it touches, W/m2.
+fn fire_px_kg() -> f32 { return mats[0].d_lo; }
+fn burn_rate() -> f32 { return mats[0].d_hi; }
+fn flame_flux() -> f32 { return mats[0].boil; }
 const AIR_NQ: u32 = 6u;
 // Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
 fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
@@ -66,8 +72,8 @@ const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
 
 // The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
-// the heat its liquids hold as vapour (ADR 0057).
-const CS: u32 = 8u;
+// the heat its liquids hold as vapour (ADR 0057); the fire pixels in it (ADR 0074, gas.wgsl).
+const CS: u32 = 9u;
 // The density step a particle's expansion is written at (ADR 0074): 0.4 K of water.
 const D_STEP: f32 = 2e-4;
 
@@ -162,6 +168,8 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     var lost = 0.0;  // heat units
     var share = 0.0;  // the conductances times the tick over the capacity; at most a quarter a face
     var open = 0u;  // an air cell beside the cell, plus one; 0 where it has none
+    var touch = 0u;  // fire pixels beside it, at most two a face, a pixel covering half of it (ADR 0074)
+    var above = 0u;  // those over its top face, where the liquid's surface is
     for (var f = 0u; f < 4u; f++) {
         let di = select(select(0, 1, f == 1u), -1, f == 0u);
         let dj = select(select(0, 1, f == 3u), -1, f == 2u);
@@ -171,6 +179,9 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
         if (ni < 0 || nj < 0 || ni >= i32(P.nx) || nj >= i32(P.ny)) { continue; }
         let n = u32(nj) * P.nx + u32(ni);
         let b = cell(n);
+        let fl = u32(clamp(atomicLoad(&cells[CS * n + 8u]), 0, 2));
+        touch += fl;
+        if (f == 3u && b.x <= 0.0) { above = fl; }
         if (b.x > 0.0) {
             // Two half cells of conduction in series across a face h long and a pixel deep; at most a quarter of what
             // would equalise the pair, the same on both sides, so the pair's transfers cancel exactly.
@@ -215,9 +226,16 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     let up = min(bubble_rise() * dt / P.h, 1.0);
     if (j + 1u < P.ny && cell(c + P.nx).x > 0.0) { dq -= round(f32(atomicLoad(&cells[CS * c + 7u])) * up) * heat_unit(); }
     if (j > 0u) { dq += round(f32(atomicLoad(&cells[CS * (c - P.nx) + 7u])) * up) * heat_unit(); }
+    // The flame beside it heats it (ADR 0074): the flux over the share of its faces the fire covers, in whole heat
+    // units into the tally as heat from outside, like the tool's.
+    let qf = round(flame_flux() * P.h * P.s * f32(touch) * 0.5 * dt / heat_unit());
+    if (qf > 0.0) {
+        dq += qf * heat_unit();
+        atomicAdd(&out[5], i32(qf));
+    }
     dtemp[c] = dq / a.x;
     dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
-    dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open);
+    dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open | (above << 24u));
     atomicAdd(&out[0], i32(lost));
 }
 
@@ -236,19 +254,43 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t);
     // At a surface, the heat held as vapour (ADR 0052, 0057) leaves as vapour, whole mass units of it, into the air
     // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
-    let open = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);
+    let word = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);
+    let open = word & 0xffffffu;
     let over = past_boil(m, h);
-    if (open != 0u && over > 0.0 && m.lv > 0.0) {
+    // Fuel a flame touches from above burns at the pool fire's rate over the share of the face it covers (ADR 0074), so
+    // a ragged surface burns no faster than a flat one; the cell's share split
+    // between its particles and dithered to whole mass units: the surface's vapour lit, without heating the pixel
+    // through to its boiling point.
+    let pixels = fire_px_kg() > 0.0 && u32(m.vapour) == 1u;
+    var burn = 0.0;
+    if (pixels && open != 0u && (word >> 24u) > 0u) {
+        let kg = burn_rate() * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
+        burn = floor(kg / unit_kg() + unit(pcg(k * 0x9e3779b9u ^ bitcast<u32>(h))));
+    }
+    if (open != 0u && ((over > 0.0 && m.lv > 0.0) || burn > 0.0)) {
         let mass = m.cap / m.c;
         let whole = round(mass / unit_kg());
-        let left = whole - f32(state[k].w);
-        let units = min(floor(over * mass / (m.lv * unit_kg())), max(left, 0.0));
-        // The latent heat in whole heat units, into the tally, so the matter's heat plus it is kept; and the units
-        // boiled by kind, fuel vapour in out[1], steam in out[2].
-        let lat = round(units * unit_kg() * m.lv / heat_unit());
+        let left = max(whole - f32(state[k].w), 0.0);
+        let boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
+        let units = boiled + min(burn, left - boiled);
+        // The latent heat of what boiled in whole heat units, into the tally, so the matter's heat plus it is kept;
+        // and the units gone by kind, fuel vapour in out[1], steam in out[2].
+        let lat = round(boiled * unit_kg() * m.lv / heat_unit());
         h -= lat * heat_unit() / mass;
         state[k].w += u32(units);
-        atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));
+        if (pixels) {
+            // Fuel vapour as fire pixels (ADR 0074) in place of the air's, dithered, at most 16 a tick.
+            let f = units * unit_kg() * fire_px_kg();
+            let s = pcg(k ^ bitcast<u32>(h) ^ 0x51ed270bu);
+            let nf = min(u32(floor(f + unit(s))), 16u);
+            for (var i = 0u; i < nf; i++) {
+                let r = pcg(s + i * 0x632be5abu);
+                let o = (vec2<f32>(unit(r), unit(pcg(r))) - vec2<f32>(0.5, 0.0)) * P.h;
+                gas_spawn_at(parts[k].x + o, FIRE, r);
+            }
+        } else {
+            atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));
+        }
         atomicAdd(&out[0], i32(lat));
         atomicAdd(&out[select(2u, 1u, u32(m.vapour) == 1u)], i32(units));
         if (f32(state[k].w) >= whole) {

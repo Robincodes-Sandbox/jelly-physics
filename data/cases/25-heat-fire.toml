@@ -67,3 +67,117 @@ reduce = "last"
 range = [0.05, 0.065]
 kind = "law"
 basis = "conduction moves heat sqrt(alpha t) = 1.7 cm in 20 s: the centroid stays at the tool's 0.057 m"
+
+[[case]]
+id = "heat-fire/fire-burns-out"
+category = "heat"
+title = "a puff of fire in empty air flickers up, burns out within a second and leaves smoke that rises and fades"
+about = "The fire brush held 0.5 s, 10 px across, 20 px over the floor of an empty box 60 by 80 px. Fire pixels live 0.25 to 0.6 s, rising about 0.9 m/s with a flicker; three in ten end as smoke, which lives 2.5 to 5 s rising about 0.3 m/s. Nothing burns, so nothing is left once the smoke is gone."
+gpu_only = true
+world = [60, 80]
+seconds = 8
+[[case.do]]
+light = [30, 20, 10]
+for_s = 0.5
+[[case.series]]
+name = "fire"
+measure = "air_fire_px"
+[[case.series]]
+name = "smoke"
+measure = "air_smoke_px"
+[[case.expect]]
+series = "fire"
+reduce = "max"
+range = [300.0, 1000.0]
+kind = "look"
+basis = "27 pixels a tick lit for 0.5 s, each living 0.25 to 0.6 s: about 600 at once at the end of the hold. Measured 572 at 0.4 s (3 Nov 2026)"
+[[case.expect]]
+series = "fire"
+reduce = "last"
+range = [0.0, 0.0]
+kind = "law"
+basis = "nothing burns, so no fire outlives its 0.6 s once the brush lets go at 0.5 s"
+[[case.expect]]
+series = "smoke"
+reduce = "max"
+range = [100.0, 400.0]
+kind = "look"
+basis = "three in ten of about 800 fire pixels end as smoke, living 2.5 to 5 s. Measured 220 at 2 s"
+[[case.expect]]
+series = "smoke"
+reduce = "last"
+range = [0.0, 0.0]
+kind = "law"
+basis = "smoke is gone 5 s after the last fire ends, by 6.1 s"
+
+[[case]]
+id = "heat-fire/oil-burns"
+category = "heat"
+title = "oil touched by a flame keeps burning: the fire feeds on the surface and spreads along it, and the oil goes down at a pool fire's rate"
+about = "Oil 60 px wide and 8 deep (12 cm) at 20 C, lit by the fire brush for 0.3 s at the middle of its surface. Fuel a flame touches burns at 0.039 kg/m2 s (kerosene, Babrauskas) over the faces it covers, each kg making 4e6 fire pixels; the flames move about and touch the surface beside them, so the fire spreads."
+gpu_only = true
+world = [60, 60]
+seconds = 12
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 60, 8]
+[[case.do]]
+light = [30, 11, 8]
+for_s = 0.3
+[[case.series]]
+name = "fire"
+measure = "air_fire_px"
+[[case.series]]
+name = "smoke"
+measure = "air_smoke_px"
+[[case.series]]
+name = "oil"
+measure = "mass_kg"
+material = "oil"
+[[case.series]]
+name = "hottest"
+measure = "temp_max_c"
+[[case.series]]
+name = "burnt"
+measure = "boiled_fuel_kg"
+[[case.expect]]
+series = "fire"
+reduce = "last"
+range = [2500.0, 5000.0]
+kind = "look"
+basis = "lit for 0.3 s at the middle, the fire covers the 0.9 m surface by 1.2 s and holds: about 3700 pixels from 1.2 s to 12 s (3 Nov 2026)"
+[[case.expect]]
+series = "burnt"
+reduce = "last"
+range = [0.0055, 0.0068]
+kind = "law"
+basis = "once the surface is covered it burns at 0.039 kg/m2 s over 0.9 m by 1.5 cm, 5.3e-4 kg/s; measured 5.27e-4 kg/s from 3 to 12 s and 6.14 g in all"
+
+[[case]]
+id = "heat-fire/lava-steams-water"
+category = "heat"
+title = "water over lava: warmed through its film boiling contact, too slowly to steam yet"
+about = "Lava 6 px deep at its spawn temperature under water 4 px (6 cm) deep. The water against the lava is taken to its boiling point; vapour held in it rises (ADR 0057) and leaves where it is open to the air, as steam into the air (ADR 0052), drawn as fog. Measured (3 Nov 2026): the hottest water reaches only 23.8 C in 15 s and nothing boils, because the lava-water contact is a film boiling coefficient of 400 W/m2 K (ADR 0048) over a crust. A record, no verdict: steaming waits on the contact row (look/lava-water)."
+gpu_only = true
+world = [60, 40]
+seconds = 15
+[[case.do]]
+fill = "lava"
+rect = [0, 0, 60, 6]
+[[case.do]]
+fill = "water"
+rect = [0, 6, 60, 10]
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "air_steam"
+measure = "air_steam_kg"
+[[case.series]]
+name = "water"
+measure = "mass_kg"
+material = "water"
+[[case.series]]
+name = "hottest_water"
+measure = "temp_max_c"
+material = "water"
