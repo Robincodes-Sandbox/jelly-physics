@@ -9,6 +9,7 @@ Keep each section short and current; update it in the same commit as the work.
 Tickets pixel-game-4#55 (grains through grains), #58 (GPU heaps not settling), the overturn half of #6, ADR 0075.
 
 ### State
+- Merged to master (c922f98, 3 Nov), web build f94e5c9; viewer-check and backdrop-check pass.
 - Slip needs a liquid in the cell, on the GPU (`mix.wgsl`) and the CPU (`grid.rs`): a packing of grains no longer
   sorts by density, so gravel stays on soil; soil on snow sinks half as far, still WRONG (the creep below). `granular/gravel-*-on-soil` pass on both paths.
 - A turf-over-soil heap from the hose: mean speed under 1 cm/s within 3 s of the pour (1.42 -> 0.23 px/s), its soil
