@@ -1,7 +1,8 @@
 // The sandbox's backdrop (pixel-game-4#50): a deep underground hall behind the engine's canvas, which draws its air
 // clear (`view.clear_air`, as the demo's #13 backdrop). Far off, colossal pillars and a dam wall with one lit door at
 // its foot; nearer, stepped terraces, a viaduct on arches and a stair that stops in the air; nearest, the ceiling's
-// beams and a pillar at the edge. Low and dark throughout, darkest at the floor where matter piles.
+// beams and a pillar at the edge. A pale haze far off with the structures dark against it, darkest at the floor
+// where matter piles (ADR 0083).
 // Every layer is built once from a fixed seed, a pixel a play pixel, value-dithered on a 4x4 Bayer grid, and is its
 // own canvas the compositor moves: the pointer over the page slides each layer a few play pixels by its depth, eased,
 // and the haze drifts. Nothing is drawn per frame; a frame only sets a transform when a layer's offset has moved a
@@ -20,7 +21,9 @@ const SERIES = 1800;
 // The light: a value's colour in shadow and in the light, the haze's peak, the door's glow, and the roof's shaft
 // (its x at the top and its lean, as shares of the width, then its value). Chosen over a teal cistern and a warm
 // dust (#50): cool slate sets off sand and lava and stays under water's blue.
-const LOOK = { cold: [0.84, 0.95, 1.13], warm: [1.45, 1.08, 0.62], haze: 0.078, door: 0.04, shaft: [0.4, 0.12, 0.024] };
+// Robin, 2026-11-03 (#84): "light in the distance, but you can see the darkness of the structures": the void is a pale
+// haze far off (`base`, `haze`), the structures dark against it, nearer ones darker (ADR 0083).
+const LOOK = { cold: [0.84, 0.95, 1.13], warm: [1.45, 1.08, 0.62], base: 0.11, haze: 0.36, door: 0.05, shaft: [0.4, 0.12, 0.06] };
 
 const q = new URLSearchParams(location.search);
 const WANTED = q.get('backdrop') !== '0' && (Number(q.get('flats')) || 1) <= 1;
@@ -55,9 +58,9 @@ function build(W, H) {
     const band = Math.exp(-(((y - HZ) / (0.22 * H)) ** 2));
     const g = Math.exp(-(((x - door[0]) / (0.15 * W)) ** 2) - (((y - door[1]) / (0.1 * H)) ** 2));
     const sx = (LOOK.shaft[0] + LOOK.shaft[1] * yn) * W, shaft = LOOK.shaft[2] * Math.exp(-(((x - sx) / (0.035 * W)) ** 2)) * (1 - smooth(0.15, 0.7, yn));
-    const floor = 1 - 0.7 * smooth(0.56, 0.97, yn), roof = 0.5 + 0.5 * smooth(0.02, 0.32, yn);
+    const floor = 1 - 0.78 * smooth(0.5, 0.97, yn), roof = 0.45 + 0.55 * smooth(0.02, 0.32, yn);
     const edge = 1 - 0.4 * Math.abs(xn - 0.55) ** 2;
-    let v = (0.03 + LOOK.haze * band + LOOK.door * g + shaft) * floor * roof * edge;
+    let v = (LOOK.base + LOOK.haze * band + LOOK.door * g + shaft) * floor * roof * edge;
     if (ghosts.some(([gx, gw]) => Math.abs(x - gx) < gw / 2)) v *= 0.8 + 0.2 * smooth(0.3, 0.75, yn);
     return [v, 0.85 * g];
   };
@@ -100,7 +103,7 @@ function build(W, H) {
     for (const [px, pw] of pillars) {
       const dx = x - px;
       if (Math.abs(dx) > pw / 2) continue;
-      v = hv * 0.52 + 0.004;
+      v = hv * 0.6 + 0.004;
       // Joints every 22 px; the edge toward the door catches it.
       if (y % 22 === 0) v -= 0.004;
       if (Math.sign(door[0] - px) * dx > pw / 2 - 1.5) v += 0.01 * (1 - sink);
@@ -108,7 +111,7 @@ function build(W, H) {
     }
     const batter = (y - dam.top) * 0.12;
     if (v === null && y >= dam.top && x >= dam.x0 - batter && x <= dam.x1 + batter) {
-      v = hv * 0.72 + 0.003;
+      v = hv * 0.7 + 0.003;
       if ((y - Math.round(dam.top)) % 4 === 0) v -= 0.004;
       if (slot(Math.round(x - dam.x0 + 400), Math.round(y - dam.top)) && yn < 0.42) v -= 0.014;
       // The crest: a lighter lip.
@@ -172,7 +175,7 @@ function build(W, H) {
     const a = (0.7 * low + 0.25 * high) * (0.25 + 0.6 * n1(u * 9) + 0.3 * n2(u * 23));
     if (a < 0.03) return null;
     const [hv, hw] = void_(x, y);
-    return [hv + 0.012, Math.min(a, 0.7), hw];
+    return [hv * 1.12 + 0.02, Math.min(a, 0.7), hw];
   }, { wide: true });
 
   // Near: the ceiling's slab with deep beams hanging from it, and a pillar at the left edge, nearly black, its right

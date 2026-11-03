@@ -60,12 +60,17 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     // Seen through the box's own depth, one pixel, as the air's densities are reckoned (Robin, 2026-10-08: a tenth of a
     // metre drew the smoke and fog 6.7 times too thick at 1.5 cm).
     let a_soot = 1.0 - exp(-SOOT_EXT * soot * P.s);
-    let a_fog = (1.0 - exp(-FOG_EXT * max(steam - saturation(t), 0.0) * P.s)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
+    var a_fog = (1.0 - exp(-FOG_EXT * max(steam - saturation(t), 0.0) * P.s)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
     if (a_soot < 0.004 && a_fog < 0.004) { return; }
     let w = img[c];
     // Laid over premultiplied: the same mix over matter, and over clear air (`clear`, alpha under 0xfe) the fog and
     // smoke are what covers the page's backdrop.
     let see = ctl.clear != 0u && (w >> 24u) < 0xfeu;
+    // Where `clear` tells matter from air, no fog over matter (ADR 0083): steam in an air cell a pool has closed over
+    // drew as white squares in the water; the boil shows as bubbles instead (overlay.wgsl). Stills without `clear`
+    // (air_look.rs `paint`) draw it everywhere, as before.
+    if (ctl.clear != 0u && !see) { a_fog = 0.0; }
+    if (a_soot < 0.004 && a_fog < 0.004) { return; }
     var a = select(1.0, f32(w >> 24u) / 255.0, see);
     var o = vec3<f32>(f32(w & 255u), f32((w >> 8u) & 255u), f32((w >> 16u) & 255u)) / 255.0;
     o = mix(o, vec3<f32>(0.88, 0.9, 0.92), a_fog);

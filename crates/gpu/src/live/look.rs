@@ -197,6 +197,9 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_walk"), bind: sb, groups: groups(rays * rsegs) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_bounce"), bind: sb, groups: Dispatch::Direct([(w.div_ceil(8) * h.div_ceil(8)).div_ceil(64), 1]) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_shade"), bind: sb, groups: groups(np) });
+    // The glow's tiles (ADR 0083) into the density buffer, free since `column`, for the overlay pass to light by.
+    view_ops.push(Op { pipe: g.pipe(&m, "glow_sum"), bind: b, groups: groups(64 * w.div_ceil(8) * h.div_ceil(8)) });
+    view_ops.push(Op { pipe: g.pipe(&m, "glow_blur"), bind: b, groups: groups(w.div_ceil(8) * h.div_ceil(8)) });
     view_ops.push(Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) });
     // The air over it all (ADR 0052): smoke, flame and steam.
     let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
