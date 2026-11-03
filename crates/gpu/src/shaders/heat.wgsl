@@ -284,9 +284,6 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
         dq += qf * heat_unit();
         atomicAdd(&out[5], i32(qf));
     }
-    // Particles sharing the cell meet through the same law (ADR 0082), a face's area of contact between them: two
-    // halves of the cell's capacity close their difference at G (2 / C + 2 / C).
-    share += 4.0 * P.h * P.s * ea * 0.5 * fresh(age, dt) * dt / a.x;
     // A contact is new where matter arrived: the cell's effusivity moved since last tick, or it filled after lying
     // empty. Heating what is already there (the tool, a flame) makes no new contact. An empty cell keeps the
     // effusivity it last held, so a boiling surface that empties and refills with the same liquid makes none either
