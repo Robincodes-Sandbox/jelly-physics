@@ -1,5 +1,5 @@
-// The hose (ADR 0051): the pour on the webgpu path, aimed and pressed. Left and right (A and D while the hose is the
-// tool) turn the nozzle AIM_STEP from straight down either way; up and down (W and S) step the pressure from 1 to
+// The hose (ADR 0051): the pour on the webgpu path, aimed and pressed. Left and right turn the nozzle AIM_STEP from
+// straight down either way (A and D too when `key` is asked for them); up and down (W and S) step the pressure from 1 to
 // STEPS, even in its logarithm, between the slowest jet and the fastest the solver carries through this nozzle
 // (`hose_range`). The nozzle's size and the pressure step are kept per material (`swap`), the aim is shared. The gauge beside the size shows the step, the exit speed of the material picked and the aim; the
 // overlay draws the aim as an arrow and the step as a small gauge right of the nozzle.
@@ -81,21 +81,18 @@ export function pressure(view, width) {
 
 const pa = (p) => (p < 1000 ? `${Math.round(p)} Pa` : p < 1e6 ? `${(p / 1000).toPrecision(3)} kPa` : `${(p / 1e6).toPrecision(3)} MPa`);
 
-// The gauge, redrawn when what it shows changed; hidden off the GPU path and outside the hose.
+// The gauge, as a line of the readings (#hose-info), redrawn when what it shows changed; empty off the GPU path and
+// outside the hose.
 export function gauge(view, on, width, material) {
-  const g = $('gauge');
-  g.hidden = !(view && on);
-  if (g.hidden) return;
+  const g = $('hose-info');
+  if (!(view && on)) { if (shown) { shown = ''; g.textContent = ''; } return; }
   const [lo, hi] = view.hose_range(width);
   const p = lo * (hi / lo) ** level();
   const v = view.hose_speed(p, material, width);
-  const text = `${step + 1}\n${v.toFixed(1)} m/s\naim ${Math.round((aimRad() * 180) / Math.PI)}°|${pa(p)} of ${pa(lo)} to ${pa(hi)} (water)`;
+  const text = `hose step ${step + 1} of ${STEPS}  exit ${v.toFixed(1)} m/s  aim ${Math.round((aimRad() * 180) / Math.PI)}°  pressure ${pa(p)}  range ${pa(lo)} to ${pa(hi)}`;
   if (text === shown) return;
   shown = text;
-  const [now, title] = text.split('|');
-  $('g-now').textContent = now;
-  $('g-now').title = title;
-  $('g-fill').style.height = `${(100 * level()).toFixed(1)}%`;
+  g.textContent = text;
 }
 
 // Height of the gauge on the cursor, pixels.

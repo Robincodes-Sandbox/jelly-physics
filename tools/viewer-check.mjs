@@ -1,6 +1,7 @@
 // Loads a viewer page in headless Chromium on Metal (WebGPU on), pours water for two seconds, and prints the build,
 // the path it took, the status line, the label after the pour and any page errors. Non-zero when the page throws, the
-// status never leaves loading or the time stands still.
+// status never leaves loading, the time stands still or the keys do not pick: 2 sand, shift+1 honey, W the pencil, Q the
+// hose back.
 // node tools/viewer-check.mjs [url]
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
@@ -20,7 +21,7 @@ try {
   await page.goto(url);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
-  const label = () => page.evaluate(() => document.querySelector('.pane .label')?.textContent ?? '');
+  const label = () => page.evaluate(() => document.getElementById('label')?.textContent ?? '');
   const t = (s) => Number((s.match(/t ([\d.]+) s/) ?? [])[1]);
   const before = await label();
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
@@ -31,10 +32,21 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(1000);
   const after = await label();
-  const build = await page.evaluate(() => fetch('viewer/build.txt', { cache: 'no-store' }).then((r) => r.text()).catch(() => ''));
+  const build = await page.evaluate(() => fetch('viewer/build.txt', { cache: 'no-store' }).then((r) => r.text()).then((t) => (/<!doctype/i.test(t) ? '(none: the server answered with the page)' : t)).catch(() => ''));
   const status = await page.evaluate(() => document.getElementById('status').textContent);
   console.log(`url     ${url}\nbuild   ${build.trim()}\nstatus  ${status}\nbefore  ${before}\nafter   ${after}`);
   if (!(t(after) > t(before))) { console.log('time stands still'); ok = false; }
+  const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id]);
+  const keys = [];
+  for (const [key, want] of [['Digit2', 'sand,m-drop'], ['Shift+Digit1', 'honey,m-drop'], ['KeyW', ',m-draw'], ['KeyQ', ',m-drop'], ['Digit1', 'water,m-drop']]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    const got = (await picked()).join(',');
+    const pass = want.startsWith(',') ? got.endsWith(want) : got === want;
+    keys.push(`${key} ${got}${pass ? '' : ' (wanted ' + want + ')'}`);
+    if (!pass) ok = false;
+  }
+  console.log(`keys    ${keys.join('  ')}`);
 } catch (e) {
   console.log(`failed  ${e.message.split('\n')[0]}`);
   ok = false;

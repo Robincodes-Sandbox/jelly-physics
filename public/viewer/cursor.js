@@ -2,8 +2,11 @@
 // swatch, erase a slashed square, heat a ring that spins while held, orange clockwise to warm, blue anticlockwise to
 // cool, faster the longer it is held. The heat tool's power ramps the same way (`power`).
 
-const SIZE = 22;
-const OFFSET = 14;
+// Drawn on a 22-unit square, shown SIZE pixels a side on a dark tile edged in the tool's colour.
+const UNIT = 22;
+const SIZE = 32;
+const OFFSET = 16;
+const TOOL = { drop: '#5cc8ff', draw: '#ffd23f', erase: '#ff7fa8', heat: '#ff8a3d' };
 // The heat tool's ramp: a press starts at FLOOR of the tool's rate and reaches all of it after RAMP_S held.
 const FLOOR = 0.15;
 const RAMP_S = 4;
@@ -53,13 +56,19 @@ export function draw(mode, rgb, inside, down, erase, sign) {
   const k = devicePixelRatio;
   g.setTransform(k, 0, 0, k, 0, 0);
   g.clearRect(0, 0, SIZE, SIZE);
+  g.fillStyle = '#0d0f14e0';
+  g.fillRect(0, 0, SIZE, SIZE);
+  g.strokeStyle = TOOL[erase ? 'erase' : mode] ?? EDGE;
+  g.lineWidth = 2;
+  g.strokeRect(1, 1, SIZE - 2, SIZE - 2);
+  g.setTransform(k * SIZE / UNIT, 0, 0, k * SIZE / UNIT, 0, 0);
   g.lineWidth = 1.5;
   const fill = `#${rgb.toString(16).padStart(6, '0')}`;
-  const m = SIZE / 2;
+  const m = UNIT / 2;
   if (erase || mode === 'erase') {
     g.strokeStyle = EDGE;
-    g.strokeRect(4.5, 4.5, SIZE - 9, SIZE - 9);
-    g.beginPath(); g.moveTo(5, SIZE - 5); g.lineTo(SIZE - 5, 5); g.stroke();
+    g.strokeRect(4.5, 4.5, UNIT - 9, UNIT - 9);
+    g.beginPath(); g.moveTo(5, UNIT - 5); g.lineTo(UNIT - 5, 5); g.stroke();
   } else if (mode === 'heat') {
     const c = sign > 0 ? WARM : COOL;
     g.fillStyle = c;
@@ -77,6 +86,6 @@ export function draw(mode, rgb, inside, down, erase, sign) {
     g.fill(); g.stroke();
   } else {
     g.fillStyle = fill; g.strokeStyle = EDGE; g.lineWidth = 1;
-    g.fillRect(5, 5, SIZE - 10, SIZE - 10); g.strokeRect(4.5, 4.5, SIZE - 9, SIZE - 9);
+    g.fillRect(5, 5, UNIT - 10, UNIT - 10); g.strokeRect(4.5, 4.5, UNIT - 9, UNIT - 9);
   }
 }

@@ -31,7 +31,7 @@ const pauseBtn = document.getElementById('pause');
   pauseBtn.addEventListener('click', () => { if (!paused()) show(0); });
 }
 
-const paused = () => pauseBtn.textContent === 'resume';
+const paused = () => pauseBtn.getAttribute('aria-pressed') === 'true';
 function pauseNow() { if (!paused()) pauseBtn.click(); }
 
 // One tick asked for by `.`, taken by the frame loop while paused.

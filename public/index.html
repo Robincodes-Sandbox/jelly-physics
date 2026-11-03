@@ -3,65 +3,123 @@
 <title>Jelly Physics v4</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-body{background:#121316;color:#c9cbd0;font:12px/1.45 ui-monospace,Menlo,monospace;margin:20px}
-header{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-bottom:12px}
-h1{font-size:14px;font-weight:600;color:#e6e7ea;margin:0}
-button,select{background:#1b1d21;color:#c9cbd0;border:1px solid #33363c;border-radius:0;font:inherit;padding:3px 10px;cursor:pointer}
-select:hover{border-color:#5a5e66}
+:root{--bg:#0d0f14;--panel:#151821;--line:#2a2f3b;--ink:#dfe2e8;--dim:#7f8593;--hose:#5cc8ff;--draw:#ffd23f;--erase:#ff7fa8;--temp:#ff8a3d;--pres:#b48cff;--hot:#ffd23f;--tools:150px;--bar:44px;--foot:40px;--pad:12px}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:12px/1.45 ui-monospace,Menlo,monospace;margin:0;overflow:hidden}
+#app{height:100dvh;box-sizing:border-box;padding:0 var(--pad);margin:0 auto;display:flex;flex-direction:column;max-width:var(--col,100vw)}
+button,select,input{font:inherit;color:var(--ink)}
+button,select{background:var(--panel);border:1px solid var(--line);border-radius:0;padding:3px 10px;cursor:pointer}
 button{box-shadow:2px 2px 0 #000;transition:transform 60ms,box-shadow 60ms,color 60ms,border-color 60ms}
-button:disabled{opacity:.4;cursor:default}
-button:not(:disabled):hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 #000;color:#fff;border-color:#c9cbd0}
+button:disabled{opacity:.35;cursor:default}
+button:not(:disabled):hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 #000;border-color:var(--ink)}
 button:active{transform:translate(1px,1px);box-shadow:inset 1px 1px 0 #000}
 button.hit{animation:hit 110ms steps(1) 3}
-@keyframes hit{0%{background:#e6e7ea;color:#121316;border-color:#fff}50%{background:#1b1d21;color:#fff;border-color:#c9cbd0}}
-a{color:#9fb6c8}
-.pane{margin:0 0 10px}
-.pane .label{color:#8b8e96;margin-bottom:3px}
-.pane canvas.metrics{display:block;margin:6px 0 3px}
-canvas{image-rendering:pixelated;display:block;border:1px solid #2a2c31}
-#status{color:#8b8e96}
-#stage{display:flex;gap:14px;align-items:flex-start}
-#tools{width:150px;flex:none;display:flex;flex-direction:column;gap:10px}
-#tools .modes{display:flex;gap:4px}
-#tools .modes button{flex:1;padding:3px 0}
-#tools label{color:#8b8e96}
-#palette{display:flex;flex-direction:column;gap:4px}
-#palette button{text-align:left}
-#tools button.on{border-color:#c9cbd0;color:#e6e7ea;background:#26292e}
+@keyframes hit{0%{background:var(--ink);color:var(--bg)}50%{background:var(--panel)}}
+button svg{display:block}
+a{color:var(--hose)}
+.ico{width:34px;height:34px;padding:0;display:grid;place-items:center}
+/* The top bar: restart, pause, resolution, and the info button at the far end. */
+header{height:var(--bar);flex:none;display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line)}
+header .gap{flex:1}
+#pause[aria-pressed=true]{color:var(--bg);background:var(--hot);border-color:var(--hot)}
+#info-btn[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+.seg{display:flex;margin-left:8px}
+.seg button{box-shadow:none;padding:5px 12px;margin-left:-1px;color:var(--dim)}
+.seg button:not(:disabled):hover{transform:none;box-shadow:none}
+.seg button.on{background:color-mix(in srgb,var(--hose) 22%,var(--panel));border-color:var(--hose);color:#fff;position:relative}
+/* The stage: the tools down the left, the play area beside them. */
+#stage{flex:1;min-height:0;display:flex;gap:var(--pad);padding:var(--pad) 0 0}
+#tools{width:var(--tools);flex:none;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:2px 4px 4px 2px}
+#tools::-webkit-scrollbar{display:none}
+#tools .modes{display:flex;gap:6px}
+#tools .modes button{flex:1;height:40px;padding:0;display:grid;place-items:center;color:var(--ink)}
+#tools .modes button.on{background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:var(--c);box-shadow:2px 2px 0 var(--c)}
+#tools .modes button[hidden]{display:none}
+#m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)}
+/* Every control shows its key in a small cap at its corner. */
+[data-key]{position:relative}
+[data-key]::after{content:attr(data-key);position:absolute;right:-1px;bottom:-1px;min-width:7px;padding:0 2px;font-size:9px;line-height:11px;text-align:center;background:var(--bg);border:1px solid var(--line);color:var(--ink);pointer-events:none;z-index:1}
+button:disabled[data-key]::after{color:var(--dim)}
+/* The materials: two rows of ten in fives, the second on shift. */
+#palette{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:auto auto 2px auto auto;gap:4px}
+#palette button:nth-child(n+11):nth-child(-n+15){grid-row:4}
+#palette button:nth-child(n+16){grid-row:5}
+#palette button.empty{background:transparent;border:1px dashed var(--line);box-shadow:none}
+#palette button{padding:0;aspect-ratio:1;display:block;border:1px solid #000;box-shadow:2px 2px 0 #000}
+#palette button svg{width:100%;height:100%}
+#palette button.on{outline:2px solid #fff;outline-offset:1px;z-index:1}
+#palette .nm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#palette:empty{display:none}
+#picked{min-height:17px;margin-top:-4px}
+#picked:empty{display:none}
+.row{display:flex;align-items:center;gap:8px}
+#size{flex:1;min-width:0;accent-color:var(--erase);margin:0}
+#size-px{width:3.5em;text-align:right;color:var(--dim)}
+#shapes{display:flex;gap:6px}
+#shapes button{width:28px;height:28px;padding:0;display:grid;place-items:center;color:var(--dim)}
+#shapes button.on{color:var(--draw);border-color:var(--draw)}
+#shapes[hidden]{display:none}
+/* The keys: arrow caps lit while held, each pair in the colour of what it sets. */
+#keys{display:grid;grid-template-columns:50px 1fr;gap:8px 8px;align-items:center;margin-top:auto;padding-top:8px;color:var(--dim)}
+#keys .pad{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(2,14px);gap:2px}
+#keys .cap{border:1px solid currentColor;background:var(--panel);position:relative;box-shadow:1px 1px 0 #000}
+#keys .cap::before{content:"";position:absolute;left:50%;top:50%;width:0;height:0;border:3px solid transparent;transform:translate(-50%,-50%)}
+#keys .cap[data-k=ArrowUp]::before{border-bottom:4px solid currentColor;border-top:0;margin-top:-1px}
+#keys .cap[data-k=ArrowDown]::before{border-top:4px solid currentColor;border-bottom:0;margin-top:1px}
+#keys .cap[data-k=ArrowLeft]::before{border-right:4px solid currentColor;border-left:0}
+#keys .cap[data-k=ArrowRight]::before{border-left:4px solid currentColor;border-right:0}
+#keys .v{color:var(--hose)} #keys .d{color:var(--draw)} #keys .w{color:var(--erase)}
+#keys .cap.down{background:currentColor}
+#keys .cap.down::before{filter:brightness(0)}
+#keys .off{opacity:.3}
+/* The play area: the canvas in the middle of what is left. */
+#panes{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:flex-start;justify-content:center}
+.pane{margin:0}
 .pane .view{position:relative}
-.pane canvas.over{position:absolute;left:1px;top:1px;border:0;pointer-events:none}
-#tools button{position:relative}
-#tools button[data-key]::after{content:attr(data-key);position:absolute;top:0;right:3px;font-size:9px;line-height:12px;color:#8b8e96}
-#tools .modes button[data-key]::after{top:-7px;right:2px;background:#121316;padding:0 2px}
-#palette i{display:inline-block;width:8px;height:8px;margin-right:6px}
-.hint{color:#6c6f77}
-#tools .nozzle{display:flex;gap:8px;align-items:flex-start}
-#gauge{display:flex;gap:5px;height:72px;font-size:10px;line-height:12px;color:#8b8e96}
-#gauge[hidden]{display:none}
-#gauge .bar{position:relative;width:6px;border:1px solid #33363c;background:#0f1012}
-#gauge .bar i{position:absolute;left:0;right:0;bottom:0;background:#ffd678}
-#gauge .ends{display:flex;flex-direction:column;justify-content:space-between}
-#g-now{color:#c9cbd0;white-space:pre}
-#rec.live{color:#e8553a;border-color:#e8553a}
-#note{position:fixed;right:16px;bottom:16px;width:360px;background:#16181b;border:1px solid #33363c;box-shadow:3px 3px 0 #000;padding:10px;display:flex;flex-direction:column;gap:8px;z-index:20}
+canvas{image-rendering:pixelated;display:block}
+.pane canvas:not(.over){cursor:crosshair;outline:1px solid var(--line)}
+.pane canvas.over{position:absolute;left:0;top:0;pointer-events:none}
+#notice{position:absolute;left:8px;top:8px;z-index:4;padding:3px 8px;background:#2a1013e6;border:1px solid var(--erase);color:#fff}
+#notice:empty{display:none}
+/* The info inset: the readings, then what used to sit in the top rows. */
+#info{position:absolute;right:8px;top:8px;z-index:5;width:360px;max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;background:#0d0f14f0;border:1px solid var(--line);box-shadow:3px 3px 0 #000;padding:10px;display:flex;flex-direction:column;gap:8px}
+#info[hidden]{display:none}
+#info h2{margin:4px 0 0;font-size:10px;font-weight:400;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+#stats{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0}
+#stats dt{color:var(--dim)} #stats dd{margin:0;font-variant-numeric:tabular-nums}
+#info .src{display:none}
+#info .row{flex-wrap:wrap}
+#rec.live{color:var(--erase);border-color:var(--erase)}
+#branch-notes:empty{display:none}
+#branch-notes{color:var(--dim)}
+/* The heat maps, along the bottom. */
+footer{height:var(--foot);flex:none;display:flex;align-items:center;gap:10px;padding-left:calc(var(--tools) + var(--pad))}
+footer button{display:flex;align-items:center;gap:8px;padding:4px 10px;color:var(--dim)}
+footer .ramp{display:flex;height:10px;opacity:.55}
+footer .ramp i{width:7px;height:10px}
+footer button[aria-pressed=true]{color:#fff;border-color:var(--c);box-shadow:2px 2px 0 var(--c)}
+footer button[aria-pressed=true] .ramp{opacity:1}
+#map-temp{--c:var(--temp)} #map-pressure{--c:var(--pres)}
+footer button[hidden]{display:none}
+#note{position:fixed;right:16px;bottom:16px;width:360px;background:var(--panel);border:1px solid var(--line);box-shadow:3px 3px 0 #000;padding:10px;display:flex;flex-direction:column;gap:8px;z-index:20}
 #note[hidden]{display:none}
-#note textarea{background:#0f1012;color:#e6e7ea;border:1px solid #33363c;border-radius:0;font:inherit;padding:6px;resize:vertical}
-#note-state{color:#6c6f77}
+#note textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:0;font:inherit;padding:6px;resize:vertical}
+#note .modes{display:flex;gap:6px}
+#note-state{color:var(--dim)}
 /* phone.js: the scene fills the screen, the controls slide in from the left, one readout at the top right. */
-body.phone{margin:0;height:100dvh;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.phone{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.phone #app{padding:0}
 body.phone #panes{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
-body.phone .pane{margin:0}
-body.phone .pane .label,body.phone #status,body.phone #save,body.phone #load,body.phone #csv,body.phone header a,body.phone .hint{display:none}
-body.phone canvas{border:0;touch-action:none}
-body.phone .pane canvas.over{left:0;top:0}
-#nav{position:fixed;top:0;bottom:0;left:0;width:180px;box-sizing:border-box;overflow-y:auto;background:#121316;border-right:1px solid #33363c;padding:calc(44px + env(safe-area-inset-top)) 12px 12px calc(12px + env(safe-area-inset-left));transform:translateX(-101%);transition:transform 160ms;z-index:2}
+body.phone canvas{touch-action:none}
+#nav{position:fixed;top:0;bottom:0;left:0;width:180px;box-sizing:border-box;overflow-y:auto;background:var(--bg);border-right:1px solid var(--line);padding:calc(44px + env(safe-area-inset-top)) 12px 12px calc(12px + env(safe-area-inset-left));transform:translateX(-101%);transition:transform 160ms;z-index:6;display:flex;flex-direction:column;gap:12px}
 #nav.open{transform:none}
 #nav{touch-action:pan-y}
-#nav header{flex-direction:column;align-items:stretch;gap:6px}
-#nav #tools{width:auto}
-#nav button,#nav select{padding:7px 10px}
-#menu{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));z-index:3;background:#1b1d21cc}
-#readout{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:1;padding:3px 6px;background:#121316cc;pointer-events:none}
+#nav header{flex-wrap:wrap;height:auto;border:0}
+#nav footer{flex-wrap:wrap;height:auto;padding:0}
+#nav #tools{width:auto;overflow:visible}
+#nav #keys{display:none}
+#menu{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));z-index:7;background:#151821cc}
+#readout{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:1;padding:3px 6px;background:#0d0f14cc;pointer-events:none}
 #radial{position:fixed;inset:0;z-index:20;background:#0b0c0e80;cursor:default}
 #radial svg{display:block}
 #radial path{stroke:#0b0c0e;stroke-width:1}
@@ -73,40 +131,67 @@ body.phone .pane canvas.over{left:0;top:0}
 #radial .hole{fill:#121316;stroke:#33363c}
 #radial text{fill:#c9cbd0;font:12px ui-monospace,Menlo,monospace;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 </style>
+<div id="app">
 <header>
-  <h1>jelly physics v4</h1>
-  <select id="scene"><option value="3">sandbox</option><option value="0">dam break</option><option value="1">sand pour</option><option value="2">strata</option><option value="4">topple</option></select>
-  <select id="start" title="what the sandbox starts with"></select>
-  <select id="density" title="the sandbox's pixel: finer pixels, the same box on screen"><option value="1">1.5 cm</option><option value="2">0.75 cm</option></select>
-  <select id="path" title="which solver runs the scene"><option value="webgpu">webgpu</option><option value="cpu">cpu</option></select>
-  <button id="restart">restart</button>
-  <button id="pause">pause</button>
-  <button id="save" title="the whole state as a file">save</button>
-  <button id="load" title="a saved state; or drop the file on the view">load</button>
-  <button id="rec" title="record what happens from here, then say what is wrong; saved to recordings/ for a fix">rec</button>
-  <button id="csv" hidden title="the metrics of every tick recorded">csv</button>
-  <input id="file" type="file" accept=".jpstate" hidden>
-  <span id="status">loading</span>
-  <a href="report/">report</a>
-  <a href="cases/">cases</a>
+  <button id="restart" class="ico" data-icon="restart" data-key="R" title="restart (R)" aria-label="restart"></button>
+  <button id="pause" class="ico" data-icon="pause" data-key="spc" title="pause (space)" aria-label="pause" aria-pressed="false"></button>
+  <div class="seg" id="res" data-key="G" title="the sandbox's pixel (G)">
+    <button id="res-low" data-density="1" title="1.5 cm pixels">low</button><button id="res-high" data-density="2" title="0.75 cm pixels">high</button>
+  </div>
+  <span class="gap"></span>
+  <button id="info-btn" class="ico" data-icon="info" data-key="I" title="info (I)" aria-label="info" aria-pressed="false"></button>
 </header>
 <div id="stage">
 <aside id="tools">
-  <div class="modes"><button id="m-drop" title="Q: pour liquids and grains, drop objects; on webgpu a hose, A D aim it and W S press it (W is draw again from any other tool)">drop</button><button id="m-draw" title="W: draw a stroke; on release it acts as its material">draw</button><button id="m-erase" title="X: remove what the brush covers">erase</button><button id="m-heat" title="H: warm or cool what the brush covers (webgpu)">heat</button></div>
-  <div id="palette"></div>
-  <div class="nozzle">
-    <label title="or the wheel over the view">size<br><select id="brush"></select></label>
-    <div id="gauge" title="the hose's pressure, W S or up and down, from 1 to max: the fastest jet the solver carries through this nozzle" hidden>
-      <div class="bar"><i id="g-fill"></i></div>
-      <div class="ends"><span id="g-max">max</span><span id="g-now"></span><span id="g-min">1</span></div>
-    </div>
+  <div class="modes">
+    <button id="m-drop" data-icon="hose" data-px="28" title="hose (Q)" aria-label="hose"></button>
+    <button id="m-draw" data-icon="pencil" data-px="28" title="draw (W)" aria-label="draw"></button>
+    <button id="m-erase" data-icon="eraser" data-px="28" title="erase (X)" aria-label="erase"></button>
+    <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
   </div>
-  <div class="modes" id="shapes"><button id="s-circle">circle</button><button id="s-square">square</button></div>
-  <label id="inplace-row" title="E: a solid drawn stays where it is drawn, as ground, instead of falling as an object"><input type="checkbox" id="inplace"> in place</label>
-  <label id="temp-row" title="T: colour matter by its temperature, blue -50 C, grey 20 C, through yellow and red to white at 1200 C (webgpu)"><input type="checkbox" id="temp"> temperature</label>
-  <div class="hint" id="hint"></div>
+  <div id="palette"></div>
+  <div id="picked"></div>
+  <div class="row" title="brush size, or the mouse wheel over the view">
+    <input type="range" id="size" min="0" max="12" step="1" aria-label="size">
+    <span id="size-px"></span>
+  </div>
+  <select id="brush" hidden></select>
+  <div id="shapes"><button id="s-circle" data-icon="circle" data-px="18" data-key="O" title="round brush (O)" aria-label="round brush"></button><button id="s-square" data-icon="square" data-px="18" data-key="S" title="square brush (S)" aria-label="square brush"></button></div>
+  <div id="keys">
+    <div class="pad">
+      <span></span><span class="cap v" data-k="ArrowUp"></span><span></span>
+      <span class="cap d" data-k="ArrowLeft"></span><span class="cap v" data-k="ArrowDown"></span><span class="cap d" data-k="ArrowRight"></span>
+    </div>
+    <div><div class="v hose-only">velocity</div><div class="d hose-only">direction</div></div>
+    <div class="w" data-icon="wheel" data-px="22" style="justify-self:center"></div>
+    <div class="w">size</div>
+  </div>
 </aside>
-<div id="panes"></div>
+<main id="panes">
+  <div id="notice"></div>
+  <div id="info" hidden>
+    <h2>readings</h2>
+    <dl id="stats"></dl>
+    <div class="src"><div id="status">loading</div><div id="label"></div><div id="hose-info"></div></div>
+    <h2>start with</h2>
+    <select id="start" title="what the sandbox starts with"></select>
+    <h2>state</h2>
+    <div class="row">
+      <button id="save" title="the whole state as a file">save</button>
+      <button id="load" title="a saved state; or drop the file on the view">load</button>
+      <button id="rec" title="record what happens from here, then say what is wrong; saved to recordings/ for a fix">rec</button>
+      <button id="csv" hidden title="the metrics of every tick recorded">csv</button>
+    </div>
+    <div class="row"><a href="report/">report</a><a href="cases/">cases</a><a href="compare/">compare</a></div>
+    <section id="branch-notes"></section>
+  </div>
+  <input id="file" type="file" accept=".jpstate" hidden>
+</main>
+</div>
+<footer>
+  <button id="map-temp" aria-pressed="false" data-key="T" title="temperature map (T): blue -50 C, grey 20 C, through yellow and red to white at 1200 C"><span class="ramp"><i style="background:#3a6ee8"></i><i style="background:#8a8f98"></i><i style="background:#ffd23f"></i><i style="background:#e8453a"></i><i style="background:#fff"></i></span>temperature</button>
+  <button id="map-pressure" aria-pressed="false" hidden data-key="P" title="pressure map (P)"><span class="ramp"><i style="background:#1d1a3a"></i><i style="background:#5a3ab0"></i><i style="background:#b48cff"></i><i style="background:#ff9a5c"></i><i style="background:#ffe9a8"></i></span>pressure</button>
+</footer>
 </div>
 <div id="note" hidden>
   <div id="note-state"></div>
@@ -124,6 +209,11 @@ addEventListener('click', (e) => {
 });
 addEventListener('animationend', (e) => e.target.classList.remove('hit'));
 </script>
-<section id="branch-notes"></section>
-<script>fetch('viewer/notes.html',{cache:'no-store'}).then((r)=>r.ok?r.text():'').then((t)=>{document.getElementById('branch-notes').innerHTML=t}).catch(()=>{})</script>
+<script>
+// Branch notes (tools/branch-viewers.sh) go in the info inset; where there are none the server answers with this
+// page, which is not a note.
+fetch('viewer/notes.html', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((t) => {
+  if (t && !/<!doctype/i.test(t)) document.getElementById('branch-notes').innerHTML = t;
+}).catch(() => {});
+</script>
 <script type="module" src="viewer/viewer.js"></script>

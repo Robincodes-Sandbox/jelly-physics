@@ -5,7 +5,7 @@
 
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
-import { along, Stroke, drawOverlay, download, HINT } from './tools.js';
+import { along, Stroke, drawOverlay, download } from './tools.js';
 import { openRadial } from './radial.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
@@ -16,10 +16,19 @@ import * as hose from './hose.js';
 import * as cursor from './cursor.js';
 import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
+import * as icons from './icons.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
+// The scene (the sandbox unless a save or a replay says otherwise), the solver path (WebGPU when the browser has it,
+// ?gpu=0 or a failure the CPU) and the sandbox's pixels per play pixel from the resolution buttons.
+const SCENES = { 0: 'dam break', 1: 'sand pour', 2: 'strata', 3: 'sandbox', 4: 'topple' };
+let scene = '3', path = 'webgpu', density = '1';
 const brushPx = () => Number($('brush').value) * DENSITY;
+// The heat tool waits for pixel-game-4#54; its code stays, off the bar, the radial menu and the keys.
+const HEAT_TOOL = false;
+// The canvas never grows past this, CSS pixels high, so a big screen does not get an excessively large box.
+const MAX_CANVAS_H = 960;
 const WHEEL_STEP_PX = 60;
 let wheel = 0;
 const TICK_S = 1 / 60, BUDGET_MS = 12;
@@ -54,7 +63,7 @@ let material = 0;
 // overlay it shows on; the overlay redraws when `dirty`.
 const saved = prefs.load();
 hose.init(saved.hose);
-let mode = saved.mode ?? 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
+let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
@@ -72,7 +81,24 @@ function materialName(h, id) {
 // The mode's materials. The GPU path takes the thin liquids (ADR 0037) and the grains (ADR 0038), and draws solids
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow'];
+// Fire and smoke (pixel-game-4#54) are offered there as soon as the table has them.
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'fire', 'smoke'];
+// The palette, two rows of ten in fixed places: the everyday materials on 1 to 9 and 0, the stranger ones on shift
+// and the same digits. A place keeps its material in every tool and path; where the tool cannot take it, it is off.
+// Fire and smoke hold the last two places until the engine has them. Left out: plaster, turf, sod and the packed and
+// loose variants of sand, soil and gravel.
+const SLOTS = [
+  'water', 'sand', 'rock', 'oil', 'lava', 'gravel', 'soil', 'snow', 'wood', 'brick',
+  'honey', 'tar', 'brine', 'crude', 'ice', 'salt', 'steel', 'concrete', 'fire', 'smoke',
+];
+const slotKey = (i) => `${i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
+const KEYS = { drop: 'Q', draw: 'W', erase: 'X', heat: 'H' };
+prefs.fix((t) => {
+  const [kind, m, name] = t.split(':');
+  if (kind === 'mode') return KEYS[m];
+  const i = SLOTS.indexOf(name);
+  return i < 0 ? '' : slotKey(i);
+});
 function offered(h, id, gpuPath, m = mode) {
   const liquid = GPU_LIQUIDS.includes(materialName(h, id)), solid = jp.jp_material_family(h, id) === 0;
   if (!gpuPath) return true;
@@ -85,6 +111,7 @@ function materialId(h, name) {
 function palette(h, gpuPath) {
   const box = $('palette');
   box.replaceChildren();
+  $('picked').textContent = '';
   if (mode === 'erase') return;
   if (mode === 'heat') {
     for (const [sign, name, c] of HEAT) {
@@ -97,26 +124,44 @@ function palette(h, gpuPath) {
     return;
   }
   material = picked[mode];
-  for (let id = 1; id <= jp.jp_material_count(h); id++) {
-    if (!offered(h, id, gpuPath)) continue;
+  SLOTS.forEach((name, i) => {
+    // A swatch, its name kept as the button's text (hidden) for the tools that pick by name.
+    const id = materialId(h, name);
     const b = document.createElement('button');
-    const c = jp.jp_material_colour(h, id).toString(16).padStart(6, '0');
-    b.innerHTML = `<i style="background:#${c}"></i>${materialName(h, id)}`;
-    b.title = FAMILY[jp.jp_material_family(h, id)] ?? '';
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = name;
+    if (i === 10) b.classList.add('row2');
+    if (!id) {
+      b.classList.add('empty');
+      b.disabled = true;
+      b.append(nm);
+      b.title = `${name}: not in the engine yet (${slotKey(i)})`;
+      box.append(b);
+      return;
+    }
+    const c = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
+    const family = FAMILY[jp.jp_material_family(h, id)] ?? '';
+    b.append(icons.swatch(c, family), nm);
+    b.title = `${name} (${slotKey(i)})`;
+    b.disabled = !offered(h, id, gpuPath);
     b.onclick = () => {
-      if (mode === 'drop') hose.swap(material && materialName(h, material), materialName(h, id));
+      if (mode === 'drop') hose.swap(material && materialName(h, material), name);
       material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
+      $('picked').textContent = name;
+      $('picked').style.color = c;
+      showSize();
     };
     box.append(b);
-    if (material === id) b.click();
-  }
-  if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water') ?? box.firstChild)?.click();
+    if (material === id && !b.disabled) b.click();
+  });
+  if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && !b.disabled) ?? [...box.children].find((b) => !b.disabled))?.click();
 }
 
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
 async function start(bytes) {
   gpuRun = 0; slow = 0; fastFor = 0;
-  DENSITY = $('scene').value === '3' && !(bytes instanceof ArrayBuffer) ? Number($('density').value) : 1; SIZE = 0.015 / DENSITY;
+  DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1; SIZE = 0.015 / DENSITY;
   const run = ++starting;
   pane?.view?.free();
   pane = null;
@@ -127,21 +172,20 @@ async function start(bytes) {
     h = jp.jp_load();
     if (h === 0xffffffff) {
       const msg = new TextDecoder().decode(new Uint8Array(jp.memory.buffer, jp.jp_error(), jp.jp_error_len()).slice());
-      $('status').textContent = `load failed: ${msg}`;
+      $('status').textContent = $('notice').textContent = `load failed: ${msg}`;
       bytes = null;
     } else {
-      $('scene').value = String(jp.jp_scene(h));
+      scene = String(jp.jp_scene(h));
     }
   }
-  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create(Number($('scene').value), SIZE);
-  $('panes').replaceChildren();
+  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create(Number(scene), SIZE);
+  document.querySelector('#panes > .pane')?.remove();
   jp.jp_render(h);
   const w = jp.jp_width(h), ht = jp.jp_height(h);
   let scale = 1;
   const div = document.createElement('div');
   div.className = 'pane';
-  const label = document.createElement('div');
-  label.className = 'label';
+  const label = $('label');
   let canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = ht;
   // The overlay shows the brush and the stroke being drawn, at view pixels over the scene.
@@ -151,17 +195,17 @@ async function start(bytes) {
   over.className = 'over';
   over.width = w; over.height = ht;
   holder.append(canvas, over);
-  div.append(label, holder);
+  div.append(holder);
   if (METRICS) div.append(metrics.canvas, metrics.line);
-  $('panes').append(div);
+  $('panes').prepend(div);
   // On the GPU path the canvas is the surface, at device pixels: the solver letterboxes the world into it.
   let view = null, adapter = '';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const surface = () => [Math.round(canvas.getBoundingClientRect().width * dpr), Math.round(canvas.getBoundingClientRect().height * dpr)];
-  if ($('path').value === 'webgpu' && !METRICS && !(bytes instanceof ArrayBuffer)) {
+  if (path === 'webgpu' && !METRICS && !(bytes instanceof ArrayBuffer)) {
     canvas.style.width = `${w}px`; canvas.style.height = `${ht}px`;
     try {
-      ({ view, name: adapter } = await gpu.open(canvas, Number($('scene').value), SIZE, DENSITY));
+      ({ view, name: adapter } = await gpu.open(canvas, Number(scene), SIZE, DENSITY));
       if (run === starting) gpuWhy = '';
     } catch (e) {
       if (run === starting) gpuWhy = e.message.split('\n')[0];
@@ -172,23 +216,33 @@ async function start(bytes) {
       canvas = fresh;
     }
     if (run !== starting) { view?.free(); return; }
-  } else if ($('path').value === 'webgpu') {
+  } else if (path === 'webgpu') {
     gpuWhy = METRICS ? 'metrics record on the CPU path' : 'a save loads on the CPU path';
   }
   // A replay feeds the recorded calls to the bare view, its surface size among them; otherwise every call is logged.
   const replay = view && replaying ? new Replay(replaying, replaying.meta.to) : null;
-  if (!replay) view = session.begin(view, canvas, { scene: Number($('scene').value), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
+  // The pressure map shows when the engine has it (pixel-game-4#53); asked of the bare view, since the log wraps it.
+  const pressureMap = typeof view?.pressure_view === 'function';
+  if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
-  // Whole screen pixels per world pixel, the largest that fits the window both ways.
+  // The largest size that fits the room left of the bars and the tools, both ways, no taller than MAX_CANVAS_H: whole
+  // device pixels per world pixel when that keeps 88 % of the room, else the room itself. The column then hugs the
+  // tools and the canvas, centred, so an ultrawide screen gets a column in its middle.
   const fit = () => {
-    const room = window.innerHeight - canvas.getBoundingClientRect().top + window.scrollY - 24;
-    const side = $('tools').getBoundingClientRect().width + 14;
-    scale = Math.max(1, Math.floor(Math.min((window.innerWidth - 44 - side) / w, room / ht) * DENSITY)) / DENSITY;
+    const css = getComputedStyle(document.documentElement);
+    const px = (k) => parseFloat(css.getPropertyValue(k)) || 0;
+    const pad = px('--pad'), toolsW = px('--tools');
+    const roomW = window.innerWidth - 2 * pad - toolsW - pad;
+    const roomH = Math.min(MAX_CANVAS_H, window.innerHeight - px('--bar') - px('--foot') - pad);
+    const most = Math.max(0.25, Math.min(roomW / w, roomH / ht));
+    const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
+    scale = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
     // A phone fills the screen at whatever scale fits, whole pixels or not.
     if (phone.on) scale = Math.min(window.innerWidth / w, window.innerHeight / ht);
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
+    if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * scale + toolsW + 3 * pad)}px`);
     if (METRICS) metrics.canvas.width = w * scale;
     if (view && !replay) {
       [canvas.width, canvas.height] = surface();
@@ -216,7 +270,7 @@ async function start(bytes) {
     wheel -= n * WHEEL_STEP_PX;
     const s = $('brush');
     s.selectedIndex = Math.max(0, Math.min(hose.top(s), s.selectedIndex - n));
-    dirty = true;
+    showSize(); dirty = true;
   }, { passive: false });
   // In drop mode on the CPU path, pressed on a body the pointer is a hand, and with a solid it draws a body's
   // rectangle. In draw mode the stroke grows until the release, and then becomes its material.
@@ -239,28 +293,27 @@ async function start(bytes) {
       const [x0, y0, x1, y1] = box();
       jp.jp_body(h, material, x0, y0, x1, y1);
     }
-    // On the GPU path a solid drawn falls as one object, unless drawn in place as ground.
-    const object = view && !$('inplace').checked && jp.jp_material_family(h, material) === 0;
-    if (stroke.any && object) {
-      const s = stroke.take();
-      if (s) view.body(material, s.x0, s.y0, s.w, s.h, s.mask);
-      dirty = true;
-    } else if (stroke.any) {
+    // A stroke stays where it is drawn and acts as its material from there (pixel-game-4#52: a drawn solid no longer
+    // drops as one object, which threw its energy about).
+    if (stroke.any) {
       stroke.commit((x0, y0, x1, y1) => view ? view.paint(material, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
       dirty = true;
     }
     pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
-  pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
-  if (view && $('temp').checked) view.temperature_view(true);
+  pane = { h, w, ht, label, view, adapter, canvas, replay, pressureMap, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
+  maps.temp.disabled = !view;
+  maps.pressure.hidden = !pressureMap;
+  if (view && maps.temp.on) view.temperature_view(true);
+  if (pressureMap && maps.pressure.on) view.pressure_view(true);
   metrics.n = 0;
   stroke = new Stroke(jp.jp_view_x0(h), jp.jp_view_y0(h), w, ht);
   dirty = true;
   for (const [m, n] of Object.entries(savedPicks)) { const id = materialId(h, n); if (id) picked[m] = id; delete savedPicks[m]; }
   setMode(mode);
   $('save').disabled = !!view;
-  $('start').hidden = $('density').hidden = $('scene').value !== '3';
-  if ($('scene').value === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
+  $('res').hidden = scene !== '3';
+  if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY);
@@ -282,7 +335,9 @@ function radial(x, y, h) {
     }
     return list;
   };
-  openRadial(x, y, [['drop', gpuPath ? 'hose' : 'drop'], ['draw', 'draw'], ['erase', 'erase'], ['heat', 'heat']], items,
+  const modes = [['drop', gpuPath ? 'hose' : 'drop'], ['draw', 'draw'], ['erase', 'erase']];
+  if (HEAT_TOOL) modes.push(['heat', 'heat']);
+  openRadial(x, y, modes, items,
     choose, [mode, mode === 'heat' ? heatSign : material]);
 }
 
@@ -294,25 +349,26 @@ function choose(m, id) {
 // A hotkey's target (prefs.js) taken as a click on it would.
 function activate(t) {
   const [kind, m, name] = t.split(':');
-  if (kind === 'mode') { setMode(m); return; }
-  if (m === 'heat') { const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign) choose(m, sign); return; }
+  if (kind === 'mode') { if (m !== 'heat' || HEAT_TOOL) setMode(m); return; }
+  if (m === 'heat') { if (!HEAT_TOOL) return; const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign) choose(m, sign); return; }
   const id = pane ? materialId(pane.h, name) : 0;
   if (id && offered(pane.h, id, !!pane.view, m)) choose(m, id);
 }
 
-// The mode's buttons, palette, shape row and hint.
+// The mode's buttons, palette and shape row; the keys' hose rows dim away from the hose.
 function setMode(m) {
+  if (m === 'heat' && !HEAT_TOOL) m = 'drop';
   mode = m;
   $('m-drop').classList.toggle('on', m === 'drop');
-  $('m-drop').textContent = pane?.view ? 'hose' : 'drop';
+  $('m-drop').title = pane && !pane.view ? 'pour (Q)' : 'hose (Q)';
   $('m-draw').classList.toggle('on', m === 'draw');
   $('m-erase').classList.toggle('on', m === 'erase');
   $('m-heat').classList.toggle('on', m === 'heat');
+  $('m-heat').hidden = !HEAT_TOOL;
   $('shapes').hidden = m === 'drop' || m === 'heat';
-  $('inplace-row').hidden = m !== 'draw' || !pane?.view;
+  for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
-  $('hint').textContent = HINT[m][pane?.view ? 'gpu' : 'cpu'];
-  hose.sizes(m === 'drop'); dirty = true;
+  hose.sizes(m === 'drop'); showSize(); dirty = true;
 }
 function setShape(s) {
   shape = s;
@@ -324,27 +380,79 @@ $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
-$('temp').onchange = () => pane?.view?.temperature_view($('temp').checked);
+// The heat maps along the bottom: each a button pressed or not, applied to the view as it changes and at each start.
+function toggle(id, apply) {
+  const b = $(id);
+  const t = {
+    get on() { return b.getAttribute('aria-pressed') === 'true'; },
+    set on(v) { b.setAttribute('aria-pressed', String(!!v)); },
+    get disabled() { return b.disabled; },
+    set disabled(v) { b.disabled = v; },
+    get hidden() { return b.hidden; },
+    set hidden(v) { b.hidden = v; },
+    flip() { t.on = !t.on; apply(t.on); },
+  };
+  b.onclick = () => t.flip();
+  return t;
+}
+const maps = {
+  temp: toggle('map-temp', (on) => pane?.view?.temperature_view(on)),
+  pressure: toggle('map-pressure', (on) => pane?.pressureMap && pane.view.pressure_view(on)),
+};
+// The size slider steps through the brush select's sizes (the select stays the record, hose.js keeps a size per
+// material in it); sizes the tool cannot take are off the slider's end.
+function showSize() {
+  const s = $('brush');
+  $('size').max = String(hose.top(s));
+  $('size').value = String(s.selectedIndex);
+  $('size-px').textContent = `${s.value} px`;
+}
+$('size').oninput = () => { $('brush').selectedIndex = Number($('size').value); showSize(); dirty = true; };
 $('s-circle').onclick = () => setShape('circle');
 $('s-square').onclick = () => setShape('square');
 for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
 if (saved.brush && [...$('brush').options].some((o) => o.value === saved.brush)) $('brush').value = saved.brush;
-$('temp').checked = !!saved.temp;
-$('inplace').checked = !!saved.inplace;
-$('brush').onchange = () => { dirty = true; };
-for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
+maps.temp.on = !!saved.temp;
+maps.pressure.on = !!saved.pressure;
+$('brush').onchange = () => { showSize(); dirty = true; };
 setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey) return;
-  if (hose.key(e, mode === 'drop' && !!pane?.view)) { dirty = true; return; }
-  if (e.key === 'q') setMode('drop');
-  if (e.key === 'w') setMode('draw');
-  if (e.key === 'x') setMode('erase');
-  if (e.key === 'h') setMode('heat');
-  if (e.key === 't') { $('temp').checked = !$('temp').checked; pane?.view?.temperature_view($('temp').checked); }
-  if (e.key === 'e') $('inplace').checked = !$('inplace').checked;
+  // The materials by place, on the key's code so that shift and the digit work on any layout.
+  const digit = /^Digit([0-9])$/.exec(e.code);
+  if (digit && !e.altKey) {
+    const b = $('palette').children[((Number(digit[1]) + 9) % 10) + (e.shiftKey ? 10 : 0)];
+    if (b && !b.disabled) b.click();
+    e.preventDefault();
+    return;
+  }
+  if (e.altKey) return;
+  // The arrows only: W is the draw tool.
+  if (hose.key(e, false)) { dirty = true; return; }
+  const k = e.key.toLowerCase();
+  if (e.shiftKey) return;
+  if (k === 'q') setMode('drop');
+  if (k === 'w') setMode('draw');
+  if (k === 'x') setMode('erase');
+  if (k === 'h' && HEAT_TOOL) setMode('heat');
+  if (k === 'r') $('restart').click();
+  if (k === 'g' && !$('res').hidden) document.querySelector(`#res button:not([data-density="${density}"])`)?.click();
+  if (k === 'i') $('info-btn').click();
+  if (k === 't' && !maps.temp.disabled) maps.temp.flip();
+  if (k === 'p' && !maps.pressure.hidden) maps.pressure.flip();
+  if (k === 'o' && !$('shapes').hidden) setShape('circle');
+  if (k === 's' && !$('shapes').hidden) setShape('square');
 });
+// The keys drawn in the tools light while held.
+for (const [type, down] of [['keydown', true], ['keyup', false]]) {
+  addEventListener(type, (e) => {
+    document.querySelector(`#keys .cap[data-k="${e.key}"]`)?.classList.toggle('down', down && !e.target.closest?.('select, input, textarea'));
+  });
+}
+addEventListener('blur', () => { for (const c of document.querySelectorAll('#keys .cap.down')) c.classList.remove('down'); });
 
+// The brush ring in the tool's colour, as in the stylesheet.
+const RING = { drop: [92, 200, 255], draw: [255, 210, 63], erase: [255, 127, 168], heat: [255, 138, 61] };
 // The overlay, when something on it changed.
 function overlay() {
   if (!dirty || !over || !pane) return;
@@ -353,7 +461,8 @@ function overlay() {
   hose.gauge(pane.view, mode === 'drop', r, material);
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' && !pointer.erase ? 'square' : mode === 'drop' || mode === 'heat' ? 'circle' : shape, marks);
+  const ring = RING[pointer.erase ? 'erase' : mode];
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' && !pointer.erase ? 'square' : mode === 'drop' || mode === 'heat' ? 'circle' : shape, marks, ring);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
@@ -500,7 +609,7 @@ function gpuFrame(real, gap) {
   if (why) {
     console.warn('webgpu failed, falling back:', why);
     gpuWhy = why.split('\n')[0];
-    $('path').value = 'cpu';
+    path = 'cpu';
     start();
     return;
   }
@@ -513,10 +622,10 @@ function gpuFrame(real, gap) {
   const runaway = !(body <= RUNAWAY_M_S) || !(matter <= BLOWUP_M_S) || fastFor > FAST_S;
   if (!paused && (stalled || runaway)) {
     guarded = stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`;
-    paused = true;
-    $('pause').textContent = 'resume';
+    setPaused(true);
   }
   if (!paused) guarded = '';
+  if ($('notice').textContent !== guarded) $('notice').textContent = guarded;
   hidden = false;
   simSpent += ticks * TICK_S; realSpent += real;
   const rate = realSpent > 0 ? simSpent / realSpent : 1;
@@ -530,37 +639,37 @@ function gpuFrame(real, gap) {
   p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
 }
 
-// tools/watch.sh rewrites build.txt after each rebuild; reload onto it, keeping the scene.
+// tools/watch.sh rewrites build.txt after each rebuild; reload onto it, keeping the start.
 let build = null;
 setInterval(async () => {
   const r = await fetch('viewer/build.txt', { cache: 'no-store' }).catch(() => null);
   if (!r?.ok || r.headers.get('content-type')?.startsWith('text/html')) return;
   const b = await r.text();
   if (build !== null && b !== build) {
-    sessionStorage.setItem('jp-scene', $('scene').value);
-    sessionStorage.setItem('jp-path', $('path').value);
     sessionStorage.setItem('jp-start', $('start').value);
     location.reload();
   }
   build = b;
 }, 1000);
-// Over the stored choices the reload keeps its own, and over both the URL.
+// Over the stored choices the reload keeps its own. The path is not a choice: WebGPU where the browser has it, the
+// CPU with ?gpu=0, without WebGPU, or after a failure (gpuFrame).
 const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
-const kept = sessionStorage.getItem('jp-scene') ?? saved.scene;
-if (kept != null && has('scene', kept)) $('scene').value = kept;
+for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 const keptStart = sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
-// ?gpu=0 forces the CPU path, else WebGPU first; the path stored is the one chosen here, not a fallback or the URL's.
-const keptPath = sessionStorage.getItem('jp-path');
-let chosenPath = keptPath ?? saved.path ?? 'webgpu';
-if (!has('path', chosenPath)) chosenPath = 'webgpu';
-$('path').value = new URLSearchParams(location.search).get('gpu') === '0' ? 'cpu' : chosenPath;
-if (has('density', saved.density ?? '')) $('density').value = saved.density;
+if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
+if (saved.density === '1' || saved.density === '2') density = saved.density;
+function setDensity(d) {
+  density = d;
+  for (const b of document.querySelectorAll('#res button')) b.classList.toggle('on', b.dataset.density === d);
+}
+setDensity(density);
+for (const b of document.querySelectorAll('#res button')) b.onclick = () => { if (density !== b.dataset.density) { setDensity(b.dataset.density); start(); } };
 
 // Save: the whole state as a file to load back here or hand to `jp state`. The file is named for scene and tick.
 function stem() {
   const tick = new Float64Array(jp.memory.buffer, jp.jp_metrics(pane.h), 1)[0];
-  return `jp-${$('scene').selectedOptions[0].text.replace(/ /g, '-')}-t${tick}`;
+  return `jp-${(SCENES[scene] ?? scene).replace(/ /g, '-')}-t${tick}`;
 }
 $('save').onclick = () => {
   const n = jp.jp_save(pane.h);
@@ -569,12 +678,51 @@ $('save').onclick = () => {
 $('load').onclick = () => $('file').click();
 $('file').onchange = (e) => { e.target.files[0]?.arrayBuffer().then(start); e.target.value = ''; };
 
-$('scene').onchange = $('density').onchange = () => start();
-$('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').value); start(); };
+$('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').value); scene = '3'; start(); };
 $('restart').onclick = () => start();
-$('path').onchange = () => { gpuWhy = ''; chosenPath = $('path').value; start(); };
-$('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'resume' : 'pause'; };
+// The pause button shows play while paused; frames.js reads aria-pressed for the state.
+function setPaused(on) {
+  paused = on;
+  const b = $('pause');
+  b.setAttribute('aria-pressed', String(on));
+  b.dataset.icon = on ? 'play' : 'pause';
+  b.title = on ? 'resume (space)' : 'pause (space)';
+  b.setAttribute('aria-label', on ? 'resume' : 'pause');
+  icons.fill(b.parentElement);
+}
+$('pause').onclick = () => setPaused(!paused);
 $('rec').onclick = () => session.toggle();
+// The info inset: the readings as a list, from the status line, the label and the hose's line, while it is open.
+$('info-btn').onclick = () => {
+  const open = $('info').hidden;
+  $('info').hidden = !open;
+  $('info-btn').setAttribute('aria-pressed', String(open));
+  if (open) readings();
+};
+function readings() {
+  if ($('info').hidden) return;
+  const rows = [];
+  for (const id of ['status', 'label', 'hose-info']) {
+    for (const part of $(id).textContent.split(/ {2,}/)) {
+      const t = part.trim();
+      if (!t) continue;
+      // "physics v8", "sim/real 1.00", "120 fps": the word that names it becomes the key.
+      // The path, the world's size and a bare word take their own keys.
+      if (/^(webgpu|cpu)\b/.test(t)) { rows.push(['path', t]); continue; }
+      if (/^[\d.]+ x [\d.]+ m$/.test(t)) { rows.push(['world', t]); continue; }
+      if (!/\d/.test(t)) { rows.push(['', t]); continue; }
+      const m = t.match(/^([a-z/]+(?: [a-z]+)?) (.+)$/i) ?? t.match(/^(.+?) ([a-z/]+)$/i);
+      rows.push(m && /^[\d.\-+]/.test(m[1]) ? [m[2], m[1]] : m ? [m[1], m[2]] : ['', t]);
+    }
+  }
+  const dl = $('stats');
+  dl.replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = k; dd.textContent = v;
+    return [dt, dd];
+  }));
+}
+setInterval(readings, 250);
 // ?replay=<id> plays a saved recording (ADR 0049) up to its stop, &speed=n as fast; jpReplay.done holds the
 // comparison with what was recorded when it ends.
 const replayId = new URLSearchParams(location.search).get('replay');
@@ -582,19 +730,20 @@ const replaySpeed = Number(new URLSearchParams(location.search).get('speed') ?? 
 let replaying = null;
 globalThis.jpReplay = { done: null };
 if (replayId) {
-  replaying = await session.load(replayId).catch((e) => { $('status').textContent = `replay failed: ${e.message}`; return null; });
+  replaying = await session.load(replayId).catch((e) => { $('status').textContent = $('notice').textContent = `replay failed: ${e.message}`; return null; });
   if (replaying) {
-    $('scene').value = String(replaying.meta.scene);
+    scene = String(replaying.meta.scene);
     $('start').value = replaying.meta.start;
-    $('path').value = 'webgpu';
-    $('density').value = String(Math.round(0.015 / (replaying.meta.size_m ?? 0.015)));
+    path = 'webgpu';
+    setDensity(String(Math.round(0.015 / (replaying.meta.size_m ?? 0.015))));
     $('rec').disabled = true;
   }
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, shape, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density: $('density').value, temp: $('temp').checked, inplace: $('inplace').checked,
-  scene: $('scene').value, start: $('start').value, path: chosenPath, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
+  mode, shape, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density, temp: maps.temp.on, pressure: maps.pressure.on,
+  start: $('start').value, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
+icons.fill();
 start();
 requestAnimationFrame(frame);

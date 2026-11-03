@@ -40,13 +40,14 @@ await page.goto(url);
 await page.waitForSelector('.pane canvas:not(.over)');
 await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'));
 const mode = await page.evaluate(() => ({ isolated: self.crossOriginIsolated, build: document.getElementById('status').textContent }));
-if (BRUSH[plan]) await page.selectOption('#brush', BRUSH[plan]);
+// The brush select is hidden behind the size slider; set it as the slider does.
+if (BRUSH[plan]) await page.evaluate((v) => { const b = document.getElementById('brush'); b.value = v; b.dispatchEvent(new Event('change')); }, BRUSH[plan]);
 const box = await page.locator('.pane canvas:not(.over)').boundingBox();
 const at = (fx, fy) => [box.x + fx * box.width, box.y + fy * box.height];
 const rows = [];
 const t0 = Date.now();
 const sample = async () => {
-  const [label, status] = await page.evaluate(() => [document.querySelector('.pane .label').textContent, document.getElementById('status').textContent]);
+  const [label, status] = await page.evaluate(() => [document.getElementById('label').textContent, document.getElementById('status').textContent]);
   const num = (re, s) => Number((s.match(re) ?? [])[1]);
   rows.push({ wall: (Date.now() - t0) / 1000, sim: num(/t ([\d.]+) s/, label), particles: num(/(\d+) particles/, label), ms: num(/([\d.]+) ms\/tick/, label), rate: num(/sim\/real ([\d.]+)/, status) });
 };

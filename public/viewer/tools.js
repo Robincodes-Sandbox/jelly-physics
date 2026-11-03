@@ -75,7 +75,9 @@ export class Stroke {
 }
 
 // The overlay at view resolution: the stroke in its material's colour, and the brush's outline at the pointer.
-export function drawOverlay(ctx, stroke, rgb, at, r, shape, marks = []) {
+// The brush's edge is a ring two pixels deep, `ring` ([r, g, b], the tool's colour) inside and near black outside, so
+// it reads on water, sand and the backdrop alike.
+export function drawOverlay(ctx, stroke, rgb, at, r, shape, marks = [], ring = [230, 231, 234]) {
   const { w, h } = stroke;
   const img = ctx.createImageData(w, h);
   const d = img.data;
@@ -92,13 +94,18 @@ export function drawOverlay(ctx, stroke, rgb, at, r, shape, marks = []) {
     for (const [x0, y0, x1, y1] of brushRows(at[0], at[1], r, shape)) {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) inside.add(`${x},${y}`);
     }
+    const put = (x, y, c, a) => {
+      const vx = x - stroke.x0, vy = y - stroke.y0;
+      if (vx < 0 || vy < 0 || vx >= w || vy >= h) return;
+      const k = 4 * ((h - 1 - vy) * w + vx);
+      d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = a;
+    };
     for (const key of inside) {
       const [x, y] = key.split(',').map(Number);
-      const edge = !inside.has(`${x - 1},${y}`) || !inside.has(`${x + 1},${y}`) || !inside.has(`${x},${y - 1}`) || !inside.has(`${x},${y + 1}`);
-      const vx = x - stroke.x0, vy = y - stroke.y0;
-      if (!edge || vx < 0 || vy < 0 || vx >= w || vy >= h) continue;
-      const k = 4 * ((h - 1 - vy) * w + vx);
-      d[k] = 230; d[k + 1] = 231; d[k + 2] = 234; d[k + 3] = 160;
+      const out = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].filter(([a, b]) => !inside.has(`${a},${b}`));
+      if (!out.length) continue;
+      put(x, y, ring, 255);
+      for (const [a, b] of out) put(a, b, [8, 9, 12], 210);
     }
   }
   // The hose's arrow and gauge (hose.js), world pixels; a third entry set draws the pixel dim.

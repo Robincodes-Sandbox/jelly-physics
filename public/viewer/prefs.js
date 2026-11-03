@@ -1,16 +1,24 @@
 // Settings and hotkeys, kept in localStorage under one versioned key. The viewer hands over a snapshot of what Robin
 // can choose; a changed snapshot is written at most every SAVE_MS. A value that is missing, corrupt or from another
 // version is ignored. Digits 0-9 are hotkeys: over a left-hand item or a radial one a digit binds to it, anywhere
-// else it picks the bound item as a click would. A target is 'mode:<mode>' or 'item:<mode>:<name>'.
+// else it picks the bound item as a click would. A target is 'mode:<mode>' or 'item:<mode>:<name>'. Once the viewer
+// fixes the keys (`fix`), every item has its own and the digits are the viewer's: binding stops, the stored
+// bindings are kept but unused.
 
 const KEY = 'jp.prefs', VERSION = 1, SAVE_MS = 300;
 const MODES = ['drop', 'draw', 'erase', 'heat'];
 
 let keys = {};
 let snapshot = null, last = '';
+let fixed = null;
 
 export const target = (mode, name) => (name === undefined ? `mode:${mode}` : `item:${mode}:${name}`);
-export const keyOf = (t) => Object.keys(keys).find((d) => keys[d] === t) ?? '';
+export const keyOf = (t) => (fixed ? fixed(t) ?? '' : Object.keys(keys).find((d) => keys[d] === t) ?? '');
+// `keyFor(target)` gives each item its key label from here on.
+export function fix(keyFor) {
+  fixed = keyFor;
+  mark();
+}
 
 // What is stored, checked field by field; {} when there is nothing usable.
 export function load() {
@@ -22,7 +30,7 @@ export function load() {
   if (o.shape === 'circle' || o.shape === 'square') out.shape = o.shape;
   if (o.heat === 1 || o.heat === -1) out.heat = o.heat;
   for (const k of ['scene', 'start', 'path', 'brush', 'density']) if (typeof o[k] === 'string') out[k] = o[k];
-  for (const k of ['temp', 'inplace']) if (typeof o[k] === 'boolean') out[k] = o[k];
+  for (const k of ['temp', 'pressure', 'inplace']) if (typeof o[k] === 'boolean') out[k] = o[k];
   if (o.hose && typeof o.hose === 'object') out.hose = o.hose;
   out.picked = {};
   for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];
@@ -39,11 +47,12 @@ function save() {
   try { localStorage.setItem(KEY, json); } catch { /* storage off or full */ }
 }
 
-// Marks each left-hand item with its digit (drawn by the stylesheet from data-key).
+// Marks each left-hand item with its key (drawn by the stylesheet from data-key); other buttons keep their own.
 function mark() {
   for (const b of document.querySelectorAll('#tools button')) {
     const t = targetOf(b);
-    const d = t ? keyOf(t) : '';
+    if (!t) continue;
+    const d = keyOf(t);
     if (d) b.dataset.key = d; else delete b.dataset.key;
   }
 }
@@ -57,6 +66,7 @@ function targetOf(b) {
 
 // A digit to an item, or off it with `d` null; a digit has one item and an item one digit.
 export function bind(t, d) {
+  if (fixed) return;
   for (const k of Object.keys(keys)) if (keys[k] === t || k === d) delete keys[k];
   if (d !== null) keys[d] = t;
   mark();
@@ -75,6 +85,7 @@ export function init(snap, activate, mode, watch = true) {
     if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
     const over = document.querySelector('#tools button:hover');
     const t = over && targetOf(over);
+    if (fixed) return;
     if (/^[0-9]$/.test(e.key)) {
       if (t) bind(t, e.key);
       else if (keys[e.key]) activate(keys[e.key]);

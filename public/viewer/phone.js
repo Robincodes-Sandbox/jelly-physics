@@ -13,7 +13,7 @@ export function setup() {
   document.body.classList.add('phone');
   const nav = document.createElement('nav');
   nav.id = 'nav';
-  nav.append(document.querySelector('header'), $('tools'));
+  nav.append(document.querySelector('header'), $('tools'), document.querySelector('footer'));
   document.body.append(nav);
   const menu = document.createElement('button');
   menu.id = 'menu';
