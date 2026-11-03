@@ -215,6 +215,8 @@ impl Mac {
         let p = &world.particles;
         let vol = self.s * self.s * self.s;
         let mut last: (u16, f32, f32, bool, f32) = (u16::MAX, 0.0, 0.0, false, 0.0);
+        // A liquid whose viscosity follows the shear rate (ADR 0077), for the run of particles `last` is.
+        let mut rated = None;
         for k in 0..p.len() {
             let (gx, gy) = self.grid_coords(p.x_m[k], p.y_m[k]);
             let c = self.ci(floor_i32(gx) as usize, floor_i32(gy) as usize);
@@ -225,6 +227,7 @@ impl Mac {
                 let coh = mat.map(|m| m.cohesion_pa).unwrap_or(0.0);
                 let visc = mat.filter(|m| m.family == Family::Liquid).map(|m| m.viscosity_pa_s).unwrap_or(0.0);
                 last = (p.material[k], sin(phi * DEG), coh, gran, visc);
+                rated = mat.filter(|m| m.family == Family::Liquid && m.shear_exponent > 0);
             }
             let d = p.mass_kg[k] / vol;
             if self.first_rho[c] == 0.0 {
@@ -234,7 +237,13 @@ impl Mac {
             }
             self.cmass[c] += p.mass_kg[k];
             self.cvol[c] += vol;
-            self.viscosity_pa_s[c] += p.mass_kg[k] * last.4;
+            if let Some(m) = rated {
+                // The strain rate from this substep's scatter, as viscosity_mu.wgsl.
+                let gd = self.scattered_rate(p.x_m[k], p.y_m[k]);
+                self.viscosity_pa_s[c] += p.mass_kg[k] * last.4 * m.rate_factor(gd);
+            } else {
+                self.viscosity_pa_s[c] += p.mass_kg[k] * last.4;
+            }
             if last.3 {
                 self.gmass[c] += p.mass_kg[k];
                 self.sin_phi[c] += p.mass_kg[k] * last.1;

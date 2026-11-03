@@ -23,6 +23,10 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "vapour_latent_j_kg",
                 "vapour",
                 "expansion_per_k",
+                "viscosity_sheared_pa_s",
+                "shear_rate_critical_per_s",
+                "shear_exponent",
+                "film_w_m2_k",
             ],
         ),
         Family::Granular => (
@@ -112,6 +116,28 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         }
         if curve[0] && !(m.temperature_cold_c < m.temperature_c && m.temperature_cold_c > -273.0) {
             return fail(format!("temperature_cold_c = {} is out of range", m.temperature_cold_c));
+        }
+        // Rate-dependent viscosity (ADR 0077): all three keys or none; the sheared viscosity inside the GPU's sums, the
+        // exponent small enough to multiply out.
+        let rate = ["viscosity_sheared_pa_s", "shear_rate_critical_per_s", "shear_exponent"].map(|key| named.is_some_and(|r| r.contains_key(key)));
+        if rate.iter().any(|&h| h) && !rate.iter().all(|&h| h) {
+            return fail("viscosity_sheared_pa_s, shear_rate_critical_per_s and shear_exponent go together".into());
+        }
+        if rate[0] && !(m.viscosity_sheared_pa_s > 0.0 && m.viscosity_sheared_pa_s <= 1e7) {
+            return fail(format!("viscosity_sheared_pa_s = {} is out of range", m.viscosity_sheared_pa_s));
+        }
+        if rate[0] && !(m.shear_rate_critical_per_s > 0.0 && m.shear_rate_critical_per_s.is_finite()) {
+            return fail(format!("shear_rate_critical_per_s = {} is out of range", m.shear_rate_critical_per_s));
+        }
+        if rate[0] && !(1..=8).contains(&m.shear_exponent) {
+            return fail(format!("shear_exponent = {} is out of range", m.shear_exponent));
+        }
+        // Film boiling (ADR 0077): a liquid with a boiling point, a coefficient no faster than nucleate boiling.
+        if !(m.film_w_m2_k >= 0.0 && m.film_w_m2_k <= 1e5) {
+            return fail(format!("film_w_m2_k = {} is out of range", m.film_w_m2_k));
+        }
+        if m.film_w_m2_k > 0.0 && m.boil_c.is_none() {
+            return fail("film_w_m2_k needs a boiling point".into());
         }
         if m.absorption_per_m < 0.0 || !m.absorption_per_m.is_finite() {
             return fail(format!("absorption_per_m = {} is out of range", m.absorption_per_m));

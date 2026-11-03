@@ -1,0 +1,219 @@
+# Three liquids (pixel-game-4#59, ADR 0077): mercury, dense enough to float gravel; oobleck, whose viscosity follows the
+# shear rate; liquid nitrogen, boiling off through a vapour film and freezing the water it lies on.
+
+[[case]]
+id = "liquids-three/mercury-floats-gravel"
+category = "liquid"
+title = "gravel buried in mercury comes up and floats on it"
+about = "Mercury 40 px wide and 12 deep with a block of gravel 10 by 6 px held at the floor in the middle of it. Gravel's bulk 1800 kg/m3 is 0.13 of mercury's 13534, so it floats with 13 percent of its depth under. The mercury is 420 px over 40 columns, a 10.5 px level; the gravel spreads into a raft a few pixels thick whose underside sits about half a pixel under that. Mercury's 1.5 mPa s is too thin to hold it back, so it rises within a second or two."
+world = [40, 30]
+seconds = 4
+[[case.do]]
+fill = "mercury"
+rect = [0, 0, 15, 12]
+[[case.do]]
+fill = "mercury"
+rect = [25, 0, 40, 12]
+[[case.do]]
+fill = "mercury"
+rect = [15, 6, 25, 12]
+[[case.do]]
+fill = "gravel"
+rect = [15, 0, 25, 6]
+[[case.series]]
+name = "gravel_bottom"
+measure = "bottom_px"
+material = "gravel"
+[[case.series]]
+name = "gravel_centre"
+measure = "com_y_px"
+material = "gravel"
+[[case.series]]
+name = "mercury_level"
+measure = "level_px"
+material = "mercury"
+[[case.series]]
+name = "speed"
+measure = "speed_max"
+[[case.expect]]
+series = "gravel_bottom"
+reduce = "mean"
+from = 3.0
+range = [9.0, 13.0]
+kind = "law"
+basis = "Archimedes: gravel at 1800 over mercury at 13534 floats 13 percent under, so a raft 4 px thick on a 10.5 px level has its underside at 10.0 px; 9 to 13 allows the raft thinner or thicker. Started at 0. CPU 10.2, GPU 10.5 (3 Nov 2026)"
+[[case.expect]]
+series = "gravel_centre"
+reduce = "mean"
+from = 3.0
+range = [11.0, 16.0]
+kind = "law"
+basis = "a raft floating 13 percent under has its centre above the 10.5 px surface; started at 3 px, the block's centre on the floor. CPU 12.1, GPU 12.1 (3 Nov 2026)"
+
+[[case]]
+id = "liquids-three/oobleck-crater-slow"
+category = "liquid"
+title = "a water jet at 1 m/s into oobleck, and into a Newtonian liquid as thick as oobleck at rest"
+about = "A pool of oobleck 60 px wide and 15 deep; a 4 px water jet poured from 2 px over its surface for 1 s at 67 rows a second, about 1 m/s. The depth is the oobleck's level far from the jet less its level under it. The jet shears the oobleck at about v / D = 1 / 0.06 = 17 /s, past its critical 5 /s, so it stiffens toward 1e4 Pa s and the jet spreads over a shallow dent. The control, oobleck's sheared viscosity set to its rest 3 Pa s, is a plain viscous liquid the jet digs into."
+world = [60, 40]
+seconds = 3
+sweep = { key = "oobleck.viscosity_sheared_pa_s", values = [10000.0, 3.0] }
+[[case.do]]
+fill = "oobleck"
+rect = [0, 0, 60, 15]
+[[case.do]]
+pour = "water"
+spout = [28, 17, 4]
+rows_per_s = 67.0
+for_s = 1.0
+[[case.series]]
+name = "under"
+measure = "count"
+material = "oobleck"
+region = [26, 0, 34, 15]
+[[case.series]]
+name = "water_under"
+measure = "count"
+material = "water"
+region = [26, 0, 34, 15]
+[[case.series]]
+name = "speed"
+measure = "speed_max"
+[[case.expect]]
+series = "under"
+reduce = "min"
+from = 0.05
+range = [60.0, 120.0]
+kind = "law"
+basis = "the oobleck under the jet, 8 columns by the pool's 15 rows, 120 full: a dent of at most 7.5 px, 0.6 of the control's. The jet shears it past its critical rate, so it meets a liquid hundreds of times stiffer than the control. CPU 68, GPU 87 (3 Nov 2026)"
+when = "oobleck.viscosity_sheared_pa_s=10000.0"
+[[case.expect]]
+series = "under"
+reduce = "last"
+range = [100.0, 125.0]
+kind = "law"
+basis = "at rest again it is 3 Pa s and slumps back into the dent within the 2 s after the pour. CPU 119, GPU 118 (3 Nov 2026)"
+when = "oobleck.viscosity_sheared_pa_s=10000.0"
+[[case.expect]]
+series = "under"
+reduce = "min"
+from = 0.05
+range = [0.0, 50.0]
+kind = "law"
+basis = "the control at 3 Pa s: the jet's 1 m/s at Re = rho v D / mu = 25 pushes through and the dent goes past 9 px. CPU 18, GPU 39 (3 Nov 2026)"
+when = "oobleck.viscosity_sheared_pa_s=3.0"
+
+[[case]]
+id = "liquids-three/oobleck-crater-fast"
+category = "liquid"
+title = "a water jet at 6 m/s into oobleck stiffens it; into the Newtonian control it digs"
+about = "liquids-three/oobleck-crater-slow at 400 rows a second, about 6 m/s: the jet shears the oobleck at about 100 /s, twenty times its critical rate, so it meets a liquid near its 1e4 Pa s cap and the dent stays shallow; the control at 3 Pa s takes the jet's momentum and is dug out. The jet carries rho v^2 = 36 kPa against the oobleck's hydrostatic 1240 g 0.22 m = 2.7 kPa, so the control's crater reaches toward the floor."
+world = [60, 40]
+seconds = 3
+sweep = { key = "oobleck.viscosity_sheared_pa_s", values = [10000.0, 3.0] }
+[[case.do]]
+fill = "oobleck"
+rect = [0, 0, 60, 15]
+[[case.do]]
+pour = "water"
+spout = [28, 17, 4]
+rows_per_s = 400.0
+for_s = 0.3
+[[case.series]]
+name = "under"
+measure = "count"
+material = "oobleck"
+region = [26, 0, 34, 15]
+[[case.series]]
+name = "water_under"
+measure = "count"
+material = "water"
+region = [26, 0, 34, 15]
+[[case.series]]
+name = "speed"
+measure = "speed_max"
+[[case.expect]]
+series = "under"
+reduce = "min"
+from = 0.05
+range = [60.0, 120.0]
+kind = "law"
+basis = "as the slow case: a dent of at most 7.5 px. Sheared at 100 /s the oobleck is at its 1e4 Pa s cap, and its viscous stress mu v / D = 1 MPa is thirty times the jet's 36 kPa, so the jet should spread on it. WRONG at CPU 8, GPU 9 (3 Nov 2026), and not from the rate: the rate now comes from this substep's scatter (it was 6 and 4 from the gradient a substep old), and oobleck made Newtonian at 1e4 Pa s is dug as far, CPU 11, GPU 26. With matter.density_correction = 0 the same Newtonian pool keeps CPU 64, GPU 56: the overfill correction, which moves particles out of a cell the jet has packed whatever their viscosity, digs the crater. The fix is in the correction, not the rheology (ADR 0077)"
+when = "oobleck.viscosity_sheared_pa_s=10000.0"
+[[case.expect]]
+series = "under"
+reduce = "min"
+from = 0.05
+range = [0.0, 50.0]
+kind = "law"
+basis = "the control at 3 Pa s is dug to the floor: 36 kPa of jet against 2.7 kPa of hydrostatic head. CPU 0, GPU 0 (3 Nov 2026)"
+when = "oobleck.viscosity_sheared_pa_s=3.0"
+
+[[case]]
+id = "liquids-three/nitrogen-on-water"
+category = "heat"
+title = "liquid nitrogen on water boils off through its vapour film and freezes some of the water"
+about = "Water 40 px wide and 2 deep at 20 C under 6 px of liquid nitrogen at -195.8 C, at 2.5 mm pixels (5 mm of water, 1.5 cm of nitrogen). Nitrogen floats (807 over 1000 kg/m3) and boils on contact: heat crosses the Leidenfrost film at 150 W/m2 K, which at this pixel size beats the liquid's own 0.14 W/m K (film h / 2 = 0.19), in series with the water's half cell; and from the air over it. The nitrogen holds 240 px x 12.6 mg x 199 kJ/kg = 601 J of boiling, against 105 J to take the 1.25 g of water to 0 C and 5.2 J a pixel to freeze it. The water's linear expansion (ADR 0074) has no maximum at 4 C, so the cooled water sinks and the whole pool reaches 0 C together; it freezes from the cold fog pooled over it, mostly after the nitrogen has gone. (The first version, 4 px of each, took the pool only to 0.14 C by 240 s: 398 J boiled and about half of it came from the air, none left to freeze.) GPU only (ADR 0035): the CPU carries no heat."
+gpu_only = true
+pixel_m = 0.0025
+world = [40, 30]
+seconds = 360
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 2]
+[[case.do]]
+fill = "liquid nitrogen"
+rect = [0, 2, 40, 8]
+[[case.series]]
+name = "nitrogen"
+measure = "count"
+material = "liquid nitrogen"
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.series]]
+name = "water_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "water_coldest"
+measure = "temp_min_c"
+material = "water"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+[[case.series]]
+name = "heat_out"
+measure = "heat_out_j"
+[[case.series]]
+name = "boiled"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "fog"
+measure = "air_steam_kg"
+[[case.series]]
+name = "air_speed"
+measure = "air_speed_max"
+[[case.series]]
+name = "air_bad"
+measure = "air_non_finite"
+[[case.expect]]
+series = "nitrogen"
+reduce = "settle"
+below = 0.5
+range = [60.0, 240.0]
+kind = "law"
+basis = "boil-off time. Through the film and the water, s k = 0.0025 x 0.29 W/K a face over 40 faces, about 6 W at 216 K apart while the water sits at 0 C, and the air over it besides: 601 J goes in 100 to 200 s; the band allows the air's share either way"
+[[case.expect]]
+series = "ice"
+reduce = "max"
+range = [10.0, 80.0]
+kind = "conservation"
+basis = "the energy: 601 J of boiling, 105 J of it to bring the water to 0 C, 5.2 J a pixel frozen, so at most 95 pixels and the pool is 80; what the air gives the nitrogen comes off that, and some ice has to form for the cold to have gone into the water at all"
+[[case.expect]]
+series = "air_bad"
+reduce = "max"
+range = [0.0, 0.0]
+kind = "law"
+basis = "air at -196 C sinks at g (1 - T0 / T) = -2.8 g; nothing non-finite"
