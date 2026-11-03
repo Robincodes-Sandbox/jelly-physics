@@ -72,45 +72,91 @@ fn glow_colour(t: f32) -> vec3<f32> {
     let x = clamp((t - 525.0) / 675.0, 0.0, 1.0);
     return vec3<f32>(0.55 + 0.45 * sqrt(x), 0.06 + 0.72 * x * x, 0.02 + 0.32 * x * x * x);
 }
+// heat.wgsl's `past_boil` over the latent heat: the share of drawn particle k held as vapour, 0 for what doesn't boil.
+fn vapour_share(k: u32) -> f32 {
+    let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
+    let lv = heat[m + 14u];
+    if (lv <= 0.0) { return 0.0; }
+    let h = state[k - 1u].h;
+    return max((heat[m + 5u] + (h - clamp(h, heat[m + 6u], heat[m + 7u])) / heat[m + 1u] - heat[m + 13u]) * heat[m + 1u], 0.0) / lv;
+}
 fn glow_tiles() -> vec2<u32> { return vec2<u32>((ctl.vw + GLOW_TILE - 1u) / GLOW_TILE, (ctl.vh + GLOW_TILE - 1u) / GLOW_TILE); }
 
+var<workgroup> glow_acc: array<atomic<u32>, 4>;
+var<workgroup> glow_busy: array<atomic<u32>, 4>;
+
+// One thread a pixel, a workgroup's 256 being four whole tiles summed in workgroup memory: one thread a tile walking
+// its 64 pixels cost 0.28 ms on an M-series GPU, too few threads to hide the reads. A tile's top bit says something in
+// it glows, was spawned hot or boils, so the overlay can pass over the rest without reading their particles.
 @compute @workgroup_size(256)
-fn glow_sum(@builtin(global_invocation_id) id: vec3<u32>) {
+fn glow_sum(@builtin(global_invocation_id) id: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    if (li < 4u) { atomicStore(&glow_acc[li], 0u); atomicStore(&glow_busy[li], 0u); }
+    workgroupBarrier();
+    let i = idx(id);
+    let n = glow_tiles();
+    let tile = i / (GLOW_TILE * GLOW_TILE);
+    let on = tile < n.x * n.y && ctl.mode == 0u;
+    if (on) {
+        let px = i % (GLOW_TILE * GLOW_TILE);
+        let x = (tile % n.x) * GLOW_TILE + px % GLOW_TILE;
+        let y = (tile / n.x) * GLOW_TILE + px / GLOW_TILE;
+        if (x < ctl.vw && y < ctl.vh) {
+            let c = y * ctl.vw + x;
+            let k = select(0u, drawn(c), terrain(c) == 0u);
+            if (k != 0u && k <= P.np) {
+                let t = temp_c(k);
+                let g = glow_of(t.x);
+                if (g > 0.0) { atomicAdd(&glow_acc[li / (GLOW_TILE * GLOW_TILE)], u32(g * 1024.0)); }
+                if (g > 0.0 || glow_of(t.y) > 0.5 || vapour_share(k) > 0.0) { atomicOr(&glow_busy[li / (GLOW_TILE * GLOW_TILE)], 1u); }
+            }
+        }
+    }
+    workgroupBarrier();
+    if (on && i % (GLOW_TILE * GLOW_TILE) == 0u) { 
+        atomicStore(&dens[tile], atomicLoad(&glow_acc[li / (GLOW_TILE * GLOW_TILE)]) | (atomicLoad(&glow_busy[li / (GLOW_TILE * GLOW_TILE)]) << 31u));
+    }
+}
+
+// Each tile's light, after glow_sum: the tiles' glow around it, each falling off with its distance, stored after the
+// tiles as 1024ths. One thread a tile, so the gather costs tiles x 49 rather than pixels x 49.
+@compute @workgroup_size(256)
+fn glow_blur(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     let n = glow_tiles();
     if (i >= n.x * n.y || ctl.mode != 0u) { return; }
-    let x0 = (i % n.x) * GLOW_TILE;
-    let y0 = (i / n.x) * GLOW_TILE;
-    var e = 0.0;
-    for (var y = y0; y < min(y0 + GLOW_TILE, ctl.vh); y += 1u) {
-        for (var x = x0; x < min(x0 + GLOW_TILE, ctl.vw); x += 1u) {
-            let c = y * ctl.vw + x;
-            if (terrain(c) != 0u) { continue; }
-            let k = drawn(c);
-            if (k == 0u || k > P.np) { continue; }
-            e += glow_of(temp_c(k).x);
-        }
-    }
-    atomicStore(&dens[i], u32(e * 1024.0));
-}
-
-// The glow's light at pixel c, 0 to about 1.5: the tiles' glow, each falling off with its distance.
-fn glow_light(c: u32) -> f32 {
-    let n = glow_tiles();
-    let p = vec2<f32>(f32(c % ctl.vw), f32(c / ctl.vw)) + 0.5;
-    let t = vec2<i32>(p / f32(GLOW_TILE));
+    let t = vec2<i32>(i32(i % n.x), i32(i / n.x));
     var l = 0.0;
     for (var dy = -GLOW_REACH; dy <= GLOW_REACH; dy += 1) {
         for (var dx = -GLOW_REACH; dx <= GLOW_REACH; dx += 1) {
             let q = t + vec2<i32>(dx, dy);
             if (q.x < 0 || q.y < 0 || q.x >= i32(n.x) || q.y >= i32(n.y)) { continue; }
-            let e = f32(atomicLoad(&dens[u32(q.y) * n.x + u32(q.x)])) / (1024.0 * f32(GLOW_TILE * GLOW_TILE));
-            let d = (vec2<f32>(q) + 0.5) * f32(GLOW_TILE) - p;
+            let e = f32(atomicLoad(&dens[u32(q.y) * n.x + u32(q.x)]) & 0x7fffffffu) / (1024.0 * f32(GLOW_TILE * GLOW_TILE));
+            let d = vec2<f32>(f32(dx), f32(dy)) * f32(GLOW_TILE);
             l += e * exp(-dot(d, d) / (2.0 * GLOW_SIGMA * GLOW_SIGMA));
         }
     }
     // A wide field of glow sums to about 2 pi sigma^2 / tile^2 (16.6); a fifth of that is full light.
-    return min(l / 3.3, 1.5);
+    atomicStore(&dens[n.x * n.y + i], u32(min(l / 3.3, 1.5) * 1024.0));
+}
+
+// The glow's light at pixel c, 0 to 1.5: the four nearest tiles' light, bilinear between their centres.
+fn glow_light(c: u32) -> f32 {
+    let n = glow_tiles();
+    let p = vec2<f32>(f32(c % ctl.vw), f32(c / ctl.vw)) + 0.5;
+    let u = p / f32(GLOW_TILE) - 0.5;
+    let f = fract(u);
+    let a = vec2<i32>(floor(u));
+    let hi = vec2<i32>(n) - 1;
+    let x0 = u32(clamp(a.x, 0, hi.x));
+    let x1 = u32(clamp(a.x + 1, 0, hi.x));
+    let y0 = u32(clamp(a.y, 0, hi.y));
+    let y1 = u32(clamp(a.y + 1, 0, hi.y));
+    let o = n.x * n.y;
+    let l00 = f32(atomicLoad(&dens[o + y0 * n.x + x0]));
+    let l10 = f32(atomicLoad(&dens[o + y0 * n.x + x1]));
+    let l01 = f32(atomicLoad(&dens[o + y1 * n.x + x0]));
+    let l11 = f32(atomicLoad(&dens[o + y1 * n.x + x1]));
+    return mix(mix(l00, l10, f.x), mix(l01, l11, f.x), f.y) / 1024.0;
 }
 
 fn put_rgb(c: u32, o: vec3<f32>) {
@@ -119,8 +165,7 @@ fn put_rgb(c: u32, o: vec3<f32>) {
 }
 
 // Glow and its light at pixel c, before the bubbles.
-fn glow(c: u32) {
-    let l = glow_light(c);
+fn glow(c: u32, l: f32) {
     let w = img[c];
     let own = vec3<f32>(f32(w & 255u), f32((w >> 8u) & 255u), f32((w >> 16u) & 255u)) / 255.0;
     let k = select(0u, drawn(c), terrain(c) == 0u);
@@ -158,12 +203,7 @@ fn bhash(a: i32, b: i32, salt: u32) -> f32 {
 fn bubbles(c: u32) {
     let k = drawn(c);
     if (k == 0u || k > P.np) { return; }
-    let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
-    let lv = heat[m + 14u];
-    if (lv <= 0.0) { return; }
-    // heat.wgsl's `past_boil` over the latent heat: the share of the particle held as vapour.
-    let h = state[k - 1u].h;
-    let share = max((heat[m + 5u] + (h - clamp(h, heat[m + 6u], heat[m + 7u])) / heat[m + 1u] - heat[m + 13u]) * heat[m + 1u], 0.0) / lv;
+    let share = vapour_share(k);
     if (share <= 0.0) { return; }
     let wx = f32(ctl.vx0 + i32(c % ctl.vw)) + 0.5;
     let wy = f32(ctl.vy0 + i32(c / ctl.vw)) + 0.5;
@@ -198,7 +238,15 @@ fn bubbles(c: u32) {
 fn overlay(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix() || ctl.mode > 2u) { return; }
-    if (ctl.mode == 0u) { glow(c); if (terrain(c) == 0u) { bubbles(c); } return; }
+    if (ctl.mode == 0u) {
+        // Tiles with nothing hot or boiling in them and no light reaching them are left as they are.
+        let busy = (atomicLoad(&dens[(c / ctl.vw / GLOW_TILE) * glow_tiles().x + (c % ctl.vw) / GLOW_TILE]) >> 31u) != 0u;
+        let l = glow_light(c);
+        if (!busy && l < 0.01) { return; }
+        glow(c, l);
+        if (busy && terrain(c) == 0u) { bubbles(c); }
+        return;
+    }
     if (terrain(c) != 0u) { return; }
     let k = drawn(c);
     if (k == 0u || k > P.np) { return; }
