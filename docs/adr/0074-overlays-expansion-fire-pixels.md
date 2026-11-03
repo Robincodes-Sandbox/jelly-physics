@@ -98,3 +98,6 @@ surface; the air's bytes are unchanged under both overlays.
 - Cases the branch leaves as master has them, WRONG on both: `heat/lava-crust`, `salt/grain-used-up`, `demo/*`,
   `look/lava-air`, `look/fire-pool`, `look/fire-spread`.
 - The heat module is at the ten storage buffer limit; anything more it binds must share a buffer.
+- First merged with `i * K ^ s` in `gas_light` and `hand_back`'s dither: naga takes it, Chrome's Tint does not
+  (WGSL gives bitwise operators no precedence), so the viewer's GPU module failed and it fell back to the CPU. Fixed
+  with parentheses; `crates/gpu/tests/wgsl_precedence.rs` now fails the gate on any such mix.

@@ -102,7 +102,7 @@ fn gas_move(@builtin(global_invocation_id) id: vec3<u32>) {
 fn gas_light(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     if (f32(i) >= tool[7] || tool[6] <= 0.0) { return; }
-    let s = pcg(i * 0x2c1b3c6du ^ bitcast<u32>(atomicLoad(&out[8])));
+    let s = pcg((i * 0x2c1b3c6du) ^ bitcast<u32>(atomicLoad(&out[8])));
     let a = 6.2831853 * unit(s);
     let r = tool[6] * sqrt(unit(pcg(s)));
     let x = vec2<f32>(tool[4], tool[5]) + r * vec2<f32>(cos(a), sin(a));

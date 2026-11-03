@@ -265,7 +265,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     var burn = 0.0;
     if (pixels && open != 0u && (word >> 24u) > 0u) {
         let kg = burn_rate() * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
-        burn = floor(kg / unit_kg() + unit(pcg(k * 0x9e3779b9u ^ bitcast<u32>(h))));
+        burn = floor(kg / unit_kg() + unit(pcg((k * 0x9e3779b9u) ^ bitcast<u32>(h))));
     }
     if (open != 0u && ((over > 0.0 && m.lv > 0.0) || burn > 0.0)) {
         let mass = m.cap / m.c;
