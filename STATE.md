@@ -1,5 +1,24 @@
 # State
 
+## Latest (2026-11-03, later): #74, #72, #61 merged, master 888129f, pushed, not shipped
+
+- #74 (906f90c): the pad wheel is SVG ring arcs over the full circle, tile-filled; the outer ring needs a push past
+  0.93 and lets go below 0.85. Size and pressure are no longer remembered per material (pad or desktop); hose.js
+  `prefs()` is just `{ aim, step }`. pad-check covers the arcs, a 0.85 push staying inner, and kept settings.
+- #72 (3e9e193, ADR 0081): the fast oobleck crater was the case pour, not the overfill correction: `run_pours`
+  started a tick's rows below the spout, inside the pool. Spout moved to 10 px; the CPU projection gained the ADR
+  0047 stiff-face weighting. Fast 1e4 CPU 63, GPU 65 (floor 60). Follow-up #75: walk pour rows upstream like the hose.
+- #61 (888129f, ADR 0080): air-path pool fire keeps burning under thermal expansion; fog draws only steam past
+  saturation, so `look/steam` clears at 5.65 s. Follow-ups: #76 LN2 vapour still fogs (needs its own slot; heat
+  module at ten storage buffers), #77 air-path flame doesn't spread, #78 (Robin) the look/steam and look/fire-pool
+  bands.
+- Gate 146; viewer, pad, layout checks green on GPU and `?gpu=0`; heat-fire, air/pool*, liquids-three all PASS.
+  look/steam, look/fire-pool, look/fire-spread WRONG, as on master before.
+- Remote branches `viscous-overfill` and `pool-fire` are merged but not deleted (remote delete was refused here).
+- Waiting on Robin: #73 look review, #70 band ceiling, #71 LN2 pace, #78 look bands, the OK to `ship jelly`.
+- Next: the demo film (#57: tools/promo, ElevenLabs music, replaces the Jelly film on https://smallmill.app/works/).
+  viewer.js still over 600 lines. Take /diag/ down when PC work ends.
+
 ## Latest (2026-11-03, night): five branches merged, master 7e6f244, pushed, not shipped
 
 - Merged: `pad-menu` (#66 drawing no longer stalls the main thread: the overlay paints only what changed, 12.4 ->
