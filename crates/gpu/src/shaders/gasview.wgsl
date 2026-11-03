@@ -41,6 +41,19 @@ fn gas_draw(@builtin(global_invocation_id) id: vec3<u32>) {
         col = mix(vec3<f32>(0.3, 0.26, 0.22), vec3<f32>(0.2, 0.2, 0.21), f) * (0.9 + 0.1 * flick);
         a = 0.5 * (1.0 - f) * min(g.age * 4.0, 1.0);
     }
+    put(c, col, a);
+    // A flame pixel draws its last place too, a shade darker (ADR 0083): a streak along its path, so the flame reads
+    // as rising strands rather than specks.
+    if (g.kind == 1u || g.kind == 3u) {
+        let back = vec2<i32>(floor((g.x - g.v * 0.02) / P.s)) - vec2<i32>(ctl.vx0, ctl.vy0);
+        if (any(back != p) && back.x >= 0 && back.y >= 0 && back.x < i32(ctl.vw) && back.y < i32(ctl.vh)) {
+            put(u32(back.y) * ctl.vw + u32(back.x), col * 0.8, a * 0.7);
+        }
+    }
+}
+
+// Colour `col` at alpha `a` over pixel c.
+fn put(c: u32, col: vec3<f32>, a: f32) {
     let w = img[c];
     let see = ctl.clear != 0u && (w >> 24u) < 0xfeu;
     let a0 = select(1.0, f32(w >> 24u) / 255.0, see);

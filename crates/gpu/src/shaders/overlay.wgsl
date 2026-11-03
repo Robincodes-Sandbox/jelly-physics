@@ -46,6 +46,101 @@ fn pressure_at(k: u32) -> f32 {
     return phi[u32(g.y) * P.nx + u32(g.x)] * bitcast<f32>(cfg.a) * P.h / P.dt;
 }
 
+// Glow (ADR 0083, pixel-game-4#92): matter past the Draper point shines by its temperature, dull red at 525 C through
+// cherry and orange to yellow at 1200 C, and lights what is near it. Matter that came into the world hot (lava) is a
+// dark crust once it cools below the glow; anything else heated that far keeps its colour under the glow. The light:
+// `glow_sum` totals each GLOW_TILE px tile's glow into the view's density buffer, free once `column` is done with it;
+// `overlay` gathers the tiles within GLOW_REACH of a pixel, falling off over GLOW_SIGMA px, and lights matter by it
+// and the air over a page's backdrop with it, premultiplied, so it adds. Look numbers, on the Draper point.
+const GLOW_TILE: u32 = 8u;
+const GLOW_REACH: i32 = 3;
+const GLOW_SIGMA: f32 = 13.0;
+const GLOW_LIGHT: vec3<f32> = vec3<f32>(1.0, 0.48, 0.16);
+
+// Temperature C of drawn particle k (1-based), and that of its material at spawn.
+fn temp_c(k: u32) -> vec2<f32> {
+    let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
+    let h = state[k - 1u].h;
+    let h0 = heat[m + 4u];
+    let lo = heat[m + 6u];
+    let hi = heat[m + 7u];
+    return vec2<f32>(heat[m + 5u] + (h - clamp(h, lo, hi)) / heat[m + 1u], heat[m + 5u] + (h0 - clamp(h0, lo, hi)) / heat[m + 1u]) + 20.0;
+}
+// How strongly matter at t C glows, 0 to 1.
+fn glow_of(t: f32) -> f32 { return smoothstep(525.0, 1150.0, t); }
+fn glow_colour(t: f32) -> vec3<f32> {
+    let x = clamp((t - 525.0) / 675.0, 0.0, 1.0);
+    return vec3<f32>(0.55 + 0.45 * sqrt(x), 0.06 + 0.72 * x * x, 0.02 + 0.32 * x * x * x);
+}
+fn glow_tiles() -> vec2<u32> { return vec2<u32>((ctl.vw + GLOW_TILE - 1u) / GLOW_TILE, (ctl.vh + GLOW_TILE - 1u) / GLOW_TILE); }
+
+@compute @workgroup_size(256)
+fn glow_sum(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    let n = glow_tiles();
+    if (i >= n.x * n.y || ctl.mode != 0u) { return; }
+    let x0 = (i % n.x) * GLOW_TILE;
+    let y0 = (i / n.x) * GLOW_TILE;
+    var e = 0.0;
+    for (var y = y0; y < min(y0 + GLOW_TILE, ctl.vh); y += 1u) {
+        for (var x = x0; x < min(x0 + GLOW_TILE, ctl.vw); x += 1u) {
+            let c = y * ctl.vw + x;
+            if (terrain(c) != 0u) { continue; }
+            let k = drawn(c);
+            if (k == 0u || k > P.np) { continue; }
+            e += glow_of(temp_c(k).x);
+        }
+    }
+    atomicStore(&dens[i], u32(e * 1024.0));
+}
+
+// The glow's light at pixel c, 0 to about 1.5: the tiles' glow, each falling off with its distance.
+fn glow_light(c: u32) -> f32 {
+    let n = glow_tiles();
+    let p = vec2<f32>(f32(c % ctl.vw), f32(c / ctl.vw)) + 0.5;
+    let t = vec2<i32>(p / f32(GLOW_TILE));
+    var l = 0.0;
+    for (var dy = -GLOW_REACH; dy <= GLOW_REACH; dy += 1) {
+        for (var dx = -GLOW_REACH; dx <= GLOW_REACH; dx += 1) {
+            let q = t + vec2<i32>(dx, dy);
+            if (q.x < 0 || q.y < 0 || q.x >= i32(n.x) || q.y >= i32(n.y)) { continue; }
+            let e = f32(atomicLoad(&dens[u32(q.y) * n.x + u32(q.x)])) / (1024.0 * f32(GLOW_TILE * GLOW_TILE));
+            let d = (vec2<f32>(q) + 0.5) * f32(GLOW_TILE) - p;
+            l += e * exp(-dot(d, d) / (2.0 * GLOW_SIGMA * GLOW_SIGMA));
+        }
+    }
+    // A wide field of glow sums to about 2 pi sigma^2 / tile^2 (16.6); a fifth of that is full light.
+    return min(l / 3.3, 1.5);
+}
+
+fn put_rgb(c: u32, o: vec3<f32>) {
+    let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
+    img[c] = (img[c] & 0xff000000u) | b.x | (b.y << 8u) | (b.z << 16u);
+}
+
+// Glow and its light at pixel c, before the bubbles.
+fn glow(c: u32) {
+    let l = glow_light(c);
+    let w = img[c];
+    let own = vec3<f32>(f32(w & 255u), f32((w >> 8u) & 255u), f32((w >> 16u) & 255u)) / 255.0;
+    let k = select(0u, drawn(c), terrain(c) == 0u);
+    if (k != 0u && k <= P.np) {
+        let t = temp_c(k);
+        let g = glow_of(t.x);
+        let base = select(own, own * mix(0.32, 1.0, g), glow_of(t.y) > 0.5);
+        put_rgb(c, mix(base, glow_colour(t.x) * 1.15, g * 0.9) + base * GLOW_LIGHT * l * 0.9 * (1.0 - g));
+        return;
+    }
+    if (l < 0.01) { return; }
+    let see = ctl.clear != 0u && (w >> 24u) < 0xfeu;
+    if (see) {
+        // Over the backdrop: added light, premultiplied, the alpha left as it is.
+        put_rgb(c, own + GLOW_LIGHT * l * 0.22);
+    } else {
+        put_rgb(c, own + own * GLOW_LIGHT * l * 0.9 + GLOW_LIGHT * l * 0.04);
+    }
+}
+
 // Bubbles (ADR 0083), with no overlay on: a liquid holding vapour (ADR 0057) shows it as bubbles rising through it at
 // heat.wgsl's `bubble_rise`, more of them the more it holds, so a pan heated from below fizzes at the floor first,
 // where the water above is still cool enough to take the vapour back, and rolls to the surface once it is all at the
@@ -100,8 +195,9 @@ fn bubbles(c: u32) {
 @compute @workgroup_size(256)
 fn overlay(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
-    if (c >= npix() || ctl.mode > 2u || terrain(c) != 0u) { return; }
-    if (ctl.mode == 0u) { bubbles(c); return; }
+    if (c >= npix() || ctl.mode > 2u) { return; }
+    if (ctl.mode == 0u) { glow(c); if (terrain(c) == 0u) { bubbles(c); } return; }
+    if (terrain(c) != 0u) { return; }
     let k = drawn(c);
     if (k == 0u || k > P.np) { return; }
     var tint: vec3<f32>;
