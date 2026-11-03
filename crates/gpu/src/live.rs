@@ -419,7 +419,7 @@ impl Live {
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("present") });
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
-            g.encode(&mut pass, &self.view_ops);
+            g.encode(&mut pass, self.view_kernels());
         }
         let frame = match self.surface.as_ref().map(|s| s.get_current_texture()) {
             Some(wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t)) => Some(t),

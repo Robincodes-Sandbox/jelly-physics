@@ -89,4 +89,12 @@ surface; the air's bytes are unchanged under both overlays.
 - Terrain fuel (wood) cannot burn: only particles hand back. The flame reads as bright sparkling dots, not tongues;
   smoke stays a low band. Both are look work on `gasview.wgsl` and the constants in `gas.wgsl`.
 - A particle's mass only drops when a whole unit burns; a pool shrinks in particles, not continuously.
+- Expansion changes two heat cases (pixel-game-4#61). `air/pool-fire`, the air's combustion with fire pixels off:
+  with oil's 7e-4/K the pool stops boiling once the heat tool lets go (boiled 5 to 12 s: 6.4e-5 kg, master 0.0042),
+  most likely the hot surface layer spreading thin over the pool; pinned `oil.expansion_per_k = 0`. `look/steam`
+  turns WRONG: hot water floats and keeps the air above it humid, so the fog peaks at 6 s and lasts to 11.5 s against
+  Robin's band of gone within 5 s. Left WRONG rather than re-banded. Fire pixels, the default, keep a pool burning
+  with expansion on.
+- Cases the branch leaves as master has them, WRONG on both: `heat/lava-crust`, `salt/grain-used-up`, `demo/*`,
+  `look/lava-air`, `look/fire-pool`, `look/fire-spread`.
 - The heat module is at the ten storage buffer limit; anything more it binds must share a buffer.

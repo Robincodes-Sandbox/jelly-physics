@@ -283,7 +283,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
             let f = units * unit_kg() * fire_px_kg();
             let s = pcg(k ^ bitcast<u32>(h) ^ 0x51ed270bu);
             let nf = min(u32(floor(f + unit(s))), 16u);
-            for (var i = 0u; i < nf; i++) {
+            for (var i = 0u; i < 16u && i < nf; i++) {
                 let r = pcg(s + i * 0x632be5abu);
                 let o = (vec2<f32>(unit(r), unit(pcg(r))) - vec2<f32>(0.5, 0.0)) * P.h;
                 gas_spawn_at(parts[k].x + o, FIRE, r);

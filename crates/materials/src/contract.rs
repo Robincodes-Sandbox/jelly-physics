@@ -12,7 +12,18 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
     match family {
         Family::Liquid => (
             &["viscosity_pa_s", "deep_rgb"],
-            &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen", "boil_c", "vapour_latent_j_kg", "vapour", "expansion_per_k"],
+            &[
+                "absorption_per_m",
+                "viscosity_cold_pa_s",
+                "temperature_cold_c",
+                "melt_c",
+                "latent_j_kg",
+                "frozen",
+                "boil_c",
+                "vapour_latent_j_kg",
+                "vapour",
+                "expansion_per_k",
+            ],
         ),
         Family::Granular => (
             &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"],
