@@ -1,6 +1,7 @@
-// The viewer's layout at three screens, from the page's own measurements: no scrollbars, the canvas inside the
-// viewport and no taller than its cap, and on an ultrawide screen the column centred. Writes a screenshot of each to
-// target/layout/ and is non-zero when a check fails.
+// The viewer's layout at three desktop screens and a phone both ways up, from the page's own measurements: no
+// scrollbars, the canvas inside the viewport and no taller than its cap, on an ultrawide screen the column centred,
+// and on the phone (touch, phone.js) the tools beside or under the canvas without covering it. Writes a screenshot of
+// each to target/layout/ and is non-zero when a check fails.
 // node tools/layout-check.mjs [url]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -16,8 +17,8 @@ const browser = await chromium.launch({
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
 });
 let ok = true;
-for (const [w, h] of [[1920, 1080], [2560, 1080], [1366, 768]]) {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, ignoreHTTPSErrors: true });
+for (const [w, h, touch] of [[1920, 1080], [2560, 1080], [1366, 768], [390, 844, true], [844, 390, true]]) {
+  const page = await browser.newPage({ viewport: { width: w, height: h }, ignoreHTTPSErrors: true, ...(touch ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3 } : {}) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
@@ -36,14 +37,22 @@ for (const [w, h] of [[1920, 1080], [2560, 1080], [1366, 768]]) {
       canvas: [c.left, c.top, c.right, c.bottom].map(Math.round), canvasH: Math.round(c.height),
       app: [Math.round(app.left), Math.round(innerWidth - app.right)],
       footer: Math.round(r(document.querySelector('footer')).bottom),
+      phone: document.body.classList.contains('phone'),
+      toolsBox: [r(tools).left, r(tools).top, r(tools).right, r(tools).bottom].map(Math.round),
+      tiles: document.querySelectorAll('#palette button').length,
     };
   });
   const fails = [];
   if (m.scrollW > m.innerW || m.scrollH > m.innerH) fails.push(`page scrolls ${m.scrollW}x${m.scrollH}`);
-  if (m.toolsScroll > 0) fails.push(`tools overflow by ${m.toolsScroll}px`);
+  if (!!touch !== m.phone) fails.push(`phone layout ${m.phone ? 'on' : 'off'}`);
+  if (!touch && m.toolsScroll > 0) fails.push(`tools overflow by ${m.toolsScroll}px`);
+  const [tl, tt, tr, tb] = m.toolsBox, [cl, ct, cr, cb] = m.canvas;
+  if (touch && tl < cr && cl < tr && tt < cb && ct < tb) fails.push('tools cover the canvas');
+  if (touch && Math.min(cr - cl, cb - ct) < 150) fails.push(`canvas only ${cr - cl}x${cb - ct}`);
+  if (m.tiles < 17) fails.push(`${m.tiles} material tiles`);
   if (m.canvas[0] < 0 || m.canvas[1] < 0 || m.canvas[2] > m.innerW || m.canvas[3] > m.innerH) fails.push('canvas outside the viewport');
   if (m.canvasH > MAX_H) fails.push(`canvas ${m.canvasH}px tall`);
-  if (m.footer > m.innerH) fails.push('footer below the fold');
+  if (!touch && m.footer > m.innerH) fails.push('footer below the fold');
   if (Math.abs(m.app[0] - m.app[1]) > 1) fails.push(`column off centre ${m.app[0]} | ${m.app[1]}`);
   fails.push(...errors.map((e) => `pageerror ${e}`));
   const shot = `${out}${w}x${h}.png`;

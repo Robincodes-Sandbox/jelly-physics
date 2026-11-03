@@ -1,7 +1,8 @@
 // Loads a viewer page in headless Chromium on Metal (WebGPU on), pours water for two seconds, and prints the build,
 // the path it took, the status line, the label after the pour and any page errors. Non-zero when the page throws, the
-// status never leaves loading, the time stands still or the keys do not pick: 2 sand, shift+1 honey, W the pencil, Q the
-// hose back.
+// status never leaves loading, the time stands still or the keys do not pick: 2 sand, shift+1 crude, B the pencil,
+// shift+7 concrete, E the eraser, Q the hose back, 1 water. Keys go by event.code, so shift+1 is Digit1 whatever the
+// layout prints.
 // node tools/viewer-check.mjs [url]
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
@@ -38,7 +39,7 @@ try {
   if (!(t(after) > t(before))) { console.log('time stands still'); ok = false; }
   const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id]);
   const keys = [];
-  for (const [key, want] of [['Digit2', 'sand,m-drop'], ['Shift+Digit1', 'honey,m-drop'], ['KeyW', ',m-draw'], ['KeyQ', ',m-drop'], ['Digit1', 'water,m-drop']]) {
+  for (const [key, want] of [['Digit2', 'sand,m-drop'], ['Shift+Digit1', 'crude,m-drop'], ['KeyB', ',m-draw'], ['Shift+Digit7', 'concrete,m-draw'], ['KeyE', ',m-erase'], ['KeyQ', ',m-drop'], ['Digit1', 'water,m-drop']]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(100);
     const got = (await picked()).join(',');

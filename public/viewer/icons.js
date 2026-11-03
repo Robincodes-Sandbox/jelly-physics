@@ -189,36 +189,3 @@ export function fill(root = document) {
     el.prepend(icon(el.dataset.icon, Number(el.dataset.px ?? 24)));
   }
 }
-
-// A material's swatch, 8 x 8 pixels in its colour `hex` by family: a liquid with a lighter surface row, grains
-// speckled light and dark, a solid with a darker rim.
-export function swatch(hex, family, px = 24) {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 8 8');
-  svg.setAttribute('width', px);
-  svg.setAttribute('height', px);
-  svg.setAttribute('shape-rendering', 'crispEdges');
-  svg.setAttribute('aria-hidden', 'true');
-  const n = parseInt(hex.slice(1), 16);
-  const shade = (k) => {
-    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))));
-    return `rgb(${ch.join(',')})`;
-  };
-  const px1 = (x, y, w, h, c) => {
-    const r = document.createElementNS(SVG, 'rect');
-    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', h); r.setAttribute('fill', c);
-    svg.append(r);
-  };
-  px1(0, 0, 8, 8, hex);
-  if (family === 'liquid') {
-    px1(0, 0, 8, 1, shade(0.45));
-    px1(1, 3, 2, 1, shade(0.2)); px1(5, 5, 2, 1, shade(0.2));
-  } else if (family === 'granular') {
-    for (const [x, y] of [[1, 1], [5, 0], [3, 3], [7, 4], [0, 5], [4, 6], [6, 2], [2, 7]]) px1(x, y, 1, 1, shade(0.35));
-    for (const [x, y] of [[3, 1], [0, 3], [6, 6], [2, 5], [7, 1], [5, 4]]) px1(x, y, 1, 1, shade(-0.35));
-  } else {
-    px1(0, 0, 8, 1, shade(0.3)); px1(0, 0, 1, 8, shade(0.3));
-    px1(0, 7, 8, 1, shade(-0.4)); px1(7, 0, 1, 8, shade(-0.4));
-  }
-  return svg;
-}

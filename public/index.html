@@ -3,7 +3,7 @@
 <title>Jelly Physics v4</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{--bg:#0d0f14;--panel:#151821;--line:#2a2f3b;--ink:#dfe2e8;--dim:#7f8593;--hose:#5cc8ff;--draw:#ffd23f;--erase:#ff7fa8;--temp:#ff8a3d;--pres:#b48cff;--hot:#ffd23f;--tools:150px;--bar:44px;--foot:40px;--pad:12px}
+:root{--bg:#0d0f14;--panel:#151821;--line:#2a2f3b;--ink:#dfe2e8;--dim:#7f8593;--hose:#5cc8ff;--draw:#ffd23f;--erase:#ff7fa8;--temp:#ff8a3d;--pres:#b48cff;--hot:#ffd23f;--tools:300px;--bar:44px;--foot:40px;--pad:12px}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font:12px/1.45 ui-monospace,Menlo,monospace;margin:0;overflow:hidden}
 #app{height:100dvh;box-sizing:border-box;padding:0 var(--pad);margin:0 auto;display:flex;flex-direction:column;max-width:var(--col,100vw)}
@@ -40,18 +40,17 @@ header .gap{flex:1}
 [data-key]{position:relative}
 [data-key]::after{content:attr(data-key);position:absolute;right:-1px;bottom:-1px;min-width:7px;padding:0 2px;font-size:9px;line-height:11px;text-align:center;background:var(--bg);border:1px solid var(--line);color:var(--ink);pointer-events:none;z-index:1}
 button:disabled[data-key]::after{color:var(--dim)}
-/* The materials: two rows of ten in fives, the second on shift. */
-#palette{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:auto auto 2px auto auto;gap:4px}
-#palette button:nth-child(n+11):nth-child(-n+15){grid-row:4}
-#palette button:nth-child(n+16){grid-row:5}
-#palette button.empty{background:transparent;border:1px dashed var(--line);box-shadow:none}
-#palette button{padding:0;aspect-ratio:1;display:block;border:1px solid #000;box-shadow:2px 2px 0 #000}
-#palette button svg{width:100%;height:100%}
-#palette button.on{outline:2px solid #fff;outline-offset:1px;z-index:1}
-#palette .nm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* The materials: ten on the digits, then ten on shift and the same digits, one run four to a row. Each tile is the
+   material's own pixels (tiles.js), its key bottom left and its name bottom right on dark backings. */
+#palette{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#palette button{position:relative;aspect-ratio:1;padding:0;min-width:0;border:1px solid #000;background-color:var(--panel);background-size:100% 100%;image-rendering:pixelated}
+#palette .nm{position:absolute;right:0;bottom:0;max-width:calc(100% - 22px);padding:0 3px;font-size:10.5px;line-height:13px;background:#0d0f14d9;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:clip}
+#palette button[data-key]::after{left:0;bottom:0;right:auto;top:auto;border:0;background:#0d0f14d9;line-height:13px;font-size:9.5px;padding:0 3px}
+#palette button.on{outline:2px solid #fff;outline-offset:1px;z-index:2}
+#palette button.on .nm{color:#fff}
+#palette button:disabled{opacity:.3}
 #palette:empty{display:none}
-#picked{min-height:17px;margin-top:-4px}
-#picked:empty{display:none}
+#picked{display:none}
 .row{display:flex;align-items:center;gap:8px}
 #size{flex:1;min-width:0;accent-color:var(--erase);margin:0}
 #size-px{width:3.5em;text-align:right;color:var(--dim)}
@@ -72,6 +71,7 @@ button:disabled[data-key]::after{color:var(--dim)}
 #keys .cap.down{background:currentColor}
 #keys .cap.down::before{filter:brightness(0)}
 #keys .off{opacity:.3}
+#keys .alt{font-size:10px}
 /* The play area: the canvas in the middle of what is left. */
 #panes{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:flex-start;justify-content:center}
 .pane{margin:0}
@@ -95,32 +95,51 @@ canvas{image-rendering:pixelated;display:block}
 /* The heat maps, along the bottom. */
 footer{height:var(--foot);flex:none;display:flex;align-items:center;gap:10px;padding-left:calc(var(--tools) + var(--pad))}
 footer button{display:flex;align-items:center;gap:8px;padding:4px 10px;color:var(--dim)}
-footer .ramp{display:flex;height:10px;opacity:.55}
-footer .ramp i{width:7px;height:10px}
+button.map .ramp{display:flex;height:10px;opacity:.55}
+button.map .ramp i{width:7px;height:10px}
 footer button[aria-pressed=true]{color:#fff;border-color:var(--c);box-shadow:2px 2px 0 var(--c)}
-footer button[aria-pressed=true] .ramp{opacity:1}
+button.map[aria-pressed=true] .ramp{opacity:1}
 #map-temp{--c:var(--temp)} #map-pressure{--c:var(--pres)}
 footer button[hidden]{display:none}
 #note{position:fixed;right:16px;bottom:16px;width:360px;background:var(--panel);border:1px solid var(--line);box-shadow:3px 3px 0 #000;padding:10px;display:flex;flex-direction:column;gap:8px;z-index:20}
 #note[hidden]{display:none}
+#ask{position:fixed;inset:0;z-index:30;background:#05060ab3;display:grid;place-items:center}
+#ask[hidden]{display:none}
+#ask>div{background:var(--panel);border:1px solid var(--ink);box-shadow:4px 4px 0 #000;padding:16px 18px;width:min(380px,calc(100vw - 32px));box-sizing:border-box}
+#ask p{margin:0 0 14px}
+#ask .row{justify-content:flex-end}
+#ask-yes{background:var(--hot);color:var(--bg);border-color:var(--hot)}
 #note textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:0;font:inherit;padding:6px;resize:vertical}
 #note .modes{display:flex;gap:6px}
 #note-state{color:var(--dim)}
-/* phone.js: the scene fills the screen, the controls slide in from the left, one readout at the top right. */
+/* phone.js: a compact top bar with the map toggles in it, the scene on top and the tools in a strip under it
+   (portrait) or a column beside it (landscape). Touch has no keys, so no keycaps. */
 body.phone{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-body.phone #app{padding:0}
-body.phone #panes{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+body.phone #app{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);max-width:none}
 body.phone canvas{touch-action:none}
 body.phone [data-key]::after{display:none}
-#nav{position:fixed;top:0;bottom:0;left:0;width:180px;box-sizing:border-box;overflow-y:auto;background:var(--bg);border-right:1px solid var(--line);padding:calc(44px + env(safe-area-inset-top)) 12px 12px calc(12px + env(safe-area-inset-left));transform:translateX(-101%);transition:transform 160ms;z-index:6;display:flex;flex-direction:column;gap:12px}
-#nav.open{transform:none}
-#nav{touch-action:pan-y}
-#nav header{flex-wrap:wrap;height:auto;border:0}
-#nav footer{flex-wrap:wrap;height:auto;padding:0}
-#nav #tools{width:auto;overflow:visible}
-#nav #keys{display:none}
-#menu{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));z-index:7;background:#151821cc}
-#readout{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));z-index:1;padding:3px 6px;background:#0d0f14cc;pointer-events:none}
+body.phone header{gap:6px;padding:0 8px;height:46px}
+body.phone header .seg{margin-left:0}
+body.phone header .lbl{display:none}
+body.phone header button.map{padding:4px 8px;height:34px}
+body.phone footer{display:none}
+body.phone #stage{flex-direction:column;padding:0;gap:0}
+body.phone #panes{order:-1;flex:none;width:100%;aspect-ratio:408/224;max-height:50dvh;align-items:center;background:#000}
+body.phone #tools{width:auto;flex:1;min-height:0;overflow-y:auto;padding:8px;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;align-content:start;touch-action:pan-y;border-top:2px solid var(--line)}
+body.phone #tools .modes button{width:48px;height:44px;flex:none}
+body.phone #palette .nm{max-width:100%;font-size:10px;padding:0 2px}
+body.phone #palette{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}
+body.phone #shapes{grid-column:1/-1;grid-row:3}
+body.phone #keys{display:none}
+body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px 6px;background:#0d0f14cc;pointer-events:none;color:var(--dim);font-size:11px}
+@media (orientation:landscape){
+  body.phone #stage{flex-direction:row}
+  body.phone #panes{flex:1;width:auto;aspect-ratio:auto;max-height:none}
+  body.phone #tools{order:-1;flex:none;width:252px;align-self:stretch;display:flex;flex-direction:column;align-items:stretch;border-top:0;border-right:2px solid var(--line)}
+  body.phone #tools .modes{justify-content:space-between}
+  body.phone header{height:40px}
+  body.phone header .ico{width:32px;height:32px}
+}
 #radial{position:fixed;inset:0;z-index:20;background:#0b0c0e80;cursor:default}
 #radial svg{display:block}
 #radial path{stroke:#0b0c0e;stroke-width:1}
@@ -146,8 +165,8 @@ body.phone [data-key]::after{display:none}
 <aside id="tools">
   <div class="modes">
     <button id="m-drop" data-icon="hose" data-px="28" title="hose (Q)" aria-label="hose"></button>
-    <button id="m-draw" data-icon="pencil" data-px="28" title="draw (W)" aria-label="draw"></button>
-    <button id="m-erase" data-icon="eraser" data-px="28" title="erase (X)" aria-label="erase"></button>
+    <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"></button>
+    <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
   </div>
   <div id="palette"></div>
@@ -157,13 +176,13 @@ body.phone [data-key]::after{display:none}
     <span id="size-px"></span>
   </div>
   <select id="brush" hidden></select>
-  <div id="shapes"><button id="s-circle" data-icon="circle" data-px="18" data-key="O" title="round brush (O)" aria-label="round brush"></button><button id="s-square" data-icon="square" data-px="18" data-key="S" title="square brush (S)" aria-label="square brush"></button></div>
+  <div id="shapes"><button id="s-circle" data-icon="circle" data-px="18" data-key="O" title="round brush (O flips)" aria-label="round brush"></button><button id="s-square" data-icon="square" data-px="18" data-key="O" title="square brush (O flips)" aria-label="square brush"></button></div>
   <div id="keys">
     <div class="pad">
       <span></span><span class="cap v" data-k="ArrowUp"></span><span></span>
       <span class="cap d" data-k="ArrowLeft"></span><span class="cap v" data-k="ArrowDown"></span><span class="cap d" data-k="ArrowRight"></span>
     </div>
-    <div><div class="v hose-only">velocity</div><div class="d hose-only">direction</div></div>
+    <div><div class="v hose-only">velocity</div><div class="d hose-only">direction</div><div class="hose-only alt">or W A S D</div></div>
     <div class="w" data-icon="wheel" data-px="22" style="justify-self:center"></div>
     <div class="w">size</div>
   </div>
@@ -190,10 +209,11 @@ body.phone [data-key]::after{display:none}
 </main>
 </div>
 <footer>
-  <button id="map-temp" aria-pressed="false" data-key="T" title="temperature map (T): blue -50 C, grey 20 C, through yellow and red to white at 1200 C"><span class="ramp"><i style="background:#3a6ee8"></i><i style="background:#8a8f98"></i><i style="background:#ffd23f"></i><i style="background:#e8453a"></i><i style="background:#fff"></i></span>temperature</button>
-  <button id="map-pressure" aria-pressed="false" hidden data-key="P" title="pressure map (P)"><span class="ramp"><i style="background:#1d1a3a"></i><i style="background:#5a3ab0"></i><i style="background:#b48cff"></i><i style="background:#ff9a5c"></i><i style="background:#ffe9a8"></i></span>pressure</button>
+  <button id="map-temp" class="map" aria-pressed="false" data-key="T" title="temperature map (T): blue -50 C, grey 20 C, through yellow and red to white at 1200 C"><span class="ramp"><i style="background:#3a6ee8"></i><i style="background:#8a8f98"></i><i style="background:#ffd23f"></i><i style="background:#e8453a"></i><i style="background:#fff"></i></span><span class="lbl">temperature</span></button>
+  <button id="map-pressure" class="map" aria-pressed="false" hidden data-key="P" title="pressure map (P)"><span class="ramp"><i style="background:#1d1a3a"></i><i style="background:#5a3ab0"></i><i style="background:#b48cff"></i><i style="background:#ff9a5c"></i><i style="background:#ffe9a8"></i></span><span class="lbl">pressure</span></button>
 </footer>
 </div>
+<div id="ask" hidden><div role="dialog" aria-modal="true" aria-labelledby="ask-text"><p id="ask-text"></p><div class="row"><button id="ask-no">cancel</button><button id="ask-yes">confirm</button></div></div></div>
 <div id="note" hidden>
   <div id="note-state"></div>
   <textarea id="note-text" rows="6" placeholder="what is wrong"></textarea>

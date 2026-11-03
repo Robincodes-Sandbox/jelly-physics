@@ -17,6 +17,7 @@ import * as cursor from './cursor.js';
 import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
 import * as icons from './icons.js';
+import { tiles } from './tiles.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -34,7 +35,6 @@ let wheel = 0;
 const TICK_S = 1 / 60, BUDGET_MS = 12;
 // A held pointer pours one row a tick: at 60 rows/s and 1.5 cm the stream leaves at 0.9 m/s, a tap running.
 const ROWS_PER_S = 60;
-const FAMILY = ['solid', 'liquid', 'granular'];
 
 // ?threads=n sizes the CPU build's pool, default 4; ?threads=1 takes the single-threaded build (cpu.js).
 const want = Number(new URLSearchParams(location.search).get('threads') ?? Math.min(4, navigator.hardwareConcurrency || 1));
@@ -82,27 +82,35 @@ function materialName(h, id) {
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
 // Fire and smoke (pixel-game-4#54) are offered there as soon as the table has them.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'fire', 'smoke'];
-// The palette, two rows of ten in fixed places: the everyday materials on 1 to 9 and 0, the stranger ones on shift
-// and the same digits. A place keeps its material in every tool and path; where the tool cannot take it, it is off.
-// Fire and smoke hold the last two places until the engine has them. Left out: plaster, turf, sod and the packed and
-// loose variants of sand, soil and gravel.
-const SLOTS = [
-  'water', 'sand', 'rock', 'oil', 'lava', 'gravel', 'soil', 'snow', 'wood', 'brick',
-  'honey', 'tar', 'brine', 'crude', 'ice', 'salt', 'steel', 'concrete', 'fire', 'smoke',
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'fire', 'smoke'];
+// The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
+// every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
+// tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
+// sand, soil and gravel.
+// FIRE AND SMOKE (pixel-game-4#54): shift+8 and shift+9 are kept for them, and shift+0 is spare. A place whose
+// material the table lacks is left out, so they appear with no change here once heat-fire is merged.
+const PLACES = [
+  ['water', 'runny; oil floats on it'], ['sand', 'pours into heaps'], ['oil', 'light, floats on water'],
+  ['lava', '1150 C, crusts as it cools'], ['gravel', 'coarse, steep heaps'], ['soil', 'loose earth, low heaps'],
+  ['snow', 'light grains, steep'], ['honey', 'thick, slow to spread'], ['tar', 'barely moves when cold'],
+  ['brine', 'salt water, sinks in water'],
+  ['crude', 'dark, thick, floats'], ['ice', 'cold grains, melts to water'], ['salt', 'dissolves in water'],
+  ['turf', 'green grains, holds together'], ['wood', 'solid, sits where drawn'], ['steel', 'solid, sits where drawn'],
+  ['concrete', 'solid, sits where drawn'], ['fire', 'burns'], ['smoke', 'rises'],
 ];
+const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
 const slotKey = (i) => `${i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
-const KEYS = { drop: 'Q', draw: 'W', erase: 'X', heat: 'H' };
+const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
-  const i = SLOTS.indexOf(name);
+  const i = slotOf(name);
   return i < 0 ? '' : slotKey(i);
 });
-function offered(h, id, gpuPath, m = mode) {
-  const liquid = GPU_LIQUIDS.includes(materialName(h, id)), solid = jp.jp_material_family(h, id) === 0;
+// Every tool takes a solid: the GPU hose cannot pour one, so picking one there takes the pencil (choose).
+function offered(h, id, gpuPath) {
   if (!gpuPath) return true;
-  return m === 'draw' ? liquid || solid : liquid;
+  return GPU_LIQUIDS.includes(materialName(h, id)) || jp.jp_material_family(h, id) === 0;
 }
 function materialId(h, name) {
   for (let id = 1; id <= jp.jp_material_count(h); id++) if (materialName(h, id) === name) return id;
@@ -124,28 +132,25 @@ function palette(h, gpuPath) {
     return;
   }
   material = picked[mode];
-  SLOTS.forEach((name, i) => {
-    // A swatch, its name kept as the button's text (hidden) for the tools that pick by name.
+  const all = tiles(jp, PLACES.map(([n]) => materialId(h, n)).filter(Boolean));
+  PLACES.forEach(([name, desc], i) => {
     const id = materialId(h, name);
+    // A place whose material the engine lacks is left out; the rest keep their keys.
+    if (!id) return;
+    // The tile is the material's own pixels; its name stays the button's text for the tools that pick by name.
     const b = document.createElement('button');
     const nm = document.createElement('span');
     nm.className = 'nm';
     nm.textContent = name;
-    if (i === 10) b.classList.add('row2');
-    if (!id) {
-      b.classList.add('empty');
-      b.disabled = true;
-      b.append(nm);
-      b.title = `${name}: not in the engine yet (${slotKey(i)})`;
-      box.append(b);
-      return;
-    }
+    b.append(nm);
+    b.dataset.slot = i;
+    const tile = all.get(id);
+    if (tile) b.style.backgroundImage = `url(${tile.toDataURL()})`;
     const c = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
-    const family = FAMILY[jp.jp_material_family(h, id)] ?? '';
-    b.append(icons.swatch(c, family), nm);
-    b.title = `${name} (${slotKey(i)})`;
+    b.title = `${name}: ${desc} (${slotKey(i)})`;
     b.disabled = !offered(h, id, gpuPath);
     b.onclick = () => {
+      if (mode === 'drop' && gpuPath && jp.jp_material_family(h, id) === 0) { choose('draw', id); return; }
       if (mode === 'drop') hose.swap(material && materialName(h, material), name);
       material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
       $('picked').textContent = name;
@@ -239,7 +244,7 @@ async function start(bytes) {
     const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
     scale = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
     // A phone fills the screen at whatever scale fits, whole pixels or not.
-    if (phone.on) scale = Math.min(window.innerWidth / w, window.innerHeight / ht);
+    if (phone.on) scale = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * scale + toolsW + 3 * pad)}px`);
@@ -331,7 +336,7 @@ function radial(x, y, h) {
     const list = [];
     if (m === 'heat') return HEAT;
     for (let id = 1; m !== 'erase' && id <= jp.jp_material_count(h); id++) {
-      if (offered(h, id, gpuPath, m)) list.push([id, materialName(h, id), `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`]);
+      if (offered(h, id, gpuPath)) list.push([id, materialName(h, id), `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`]);
     }
     return list;
   };
@@ -342,6 +347,7 @@ function radial(x, y, h) {
 }
 
 function choose(m, id) {
+  if (m === 'drop' && pane?.view && jp.jp_material_family(pane.h, id) === 0) m = 'draw';
   if (m === 'heat') heatSign = id; else picked[m] = id;
   setMode(m);
 }
@@ -352,7 +358,7 @@ function activate(t) {
   if (kind === 'mode') { if (m !== 'heat' || HEAT_TOOL) setMode(m); return; }
   if (m === 'heat') { if (!HEAT_TOOL) return; const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign) choose(m, sign); return; }
   const id = pane ? materialId(pane.h, name) : 0;
-  if (id && offered(pane.h, id, !!pane.view, m)) choose(m, id);
+  if (id && offered(pane.h, id, !!pane.view)) choose(m, id);
 }
 
 // The mode's buttons, palette and shape row; the keys' hose rows dim away from the hose.
@@ -417,36 +423,36 @@ maps.pressure.on = !!saved.pressure;
 $('brush').onchange = () => { showSize(); dirty = true; };
 setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
-  if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey) return;
+  if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden) return;
   // The materials by place, on the key's code so that shift and the digit work on any layout.
   const digit = /^Digit([0-9])$/.exec(e.code);
   if (digit && !e.altKey) {
-    const b = $('palette').children[((Number(digit[1]) + 9) % 10) + (e.shiftKey ? 10 : 0)];
+    const b = $('palette').querySelector(`[data-slot="${((Number(digit[1]) + 9) % 10) + (e.shiftKey ? 10 : 0)}"]`);
     if (b && !b.disabled) b.click();
     e.preventDefault();
     return;
   }
   if (e.altKey) return;
-  // The arrows only: W is the draw tool.
-  if (hose.key(e, false)) { dirty = true; return; }
+  // The arrows or WASD: up and down the pressure, left and right the aim.
+  if (!e.shiftKey && hose.key(e, true)) { dirty = true; return; }
   const k = e.key.toLowerCase();
   if (e.shiftKey) return;
   if (k === 'q') setMode('drop');
-  if (k === 'w') setMode('draw');
-  if (k === 'x') setMode('erase');
+  if (k === 'b') setMode('draw');
+  if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL) setMode('heat');
   if (k === 'r') $('restart').click();
   if (k === 'g' && !$('res').hidden) document.querySelector(`#res button:not([data-density="${density}"])`)?.click();
   if (k === 'i') $('info-btn').click();
   if (k === 't' && !maps.temp.disabled) maps.temp.flip();
   if (k === 'p' && !maps.pressure.hidden) maps.pressure.flip();
-  if (k === 'o' && !$('shapes').hidden) setShape('circle');
-  if (k === 's' && !$('shapes').hidden) setShape('square');
+  if (k === 'o' && !$('shapes').hidden) setShape(shape === 'circle' ? 'square' : 'circle');
 });
 // The keys drawn in the tools light while held.
 for (const [type, down] of [['keydown', true], ['keyup', false]]) {
   addEventListener(type, (e) => {
-    document.querySelector(`#keys .cap[data-k="${e.key}"]`)?.classList.toggle('down', down && !e.target.closest?.('select, input, textarea'));
+    const k = { w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight' }[e.key.toLowerCase()] ?? e.key;
+    document.querySelector(`#keys .cap[data-k="${k}"]`)?.classList.toggle('down', down && !e.target.closest?.('select, input, textarea'));
   });
 }
 addEventListener('blur', () => { for (const c of document.querySelectorAll('#keys .cap.down')) c.classList.remove('down'); });
@@ -664,7 +670,34 @@ function setDensity(d) {
   for (const b of document.querySelectorAll('#res button')) b.classList.toggle('on', b.dataset.density === d);
 }
 setDensity(density);
-for (const b of document.querySelectorAll('#res button')) b.onclick = () => { if (density !== b.dataset.density) { setDensity(b.dataset.density); start(); } };
+// A new resolution is a new world: asked first, in the page's own dialog.
+for (const b of document.querySelectorAll('#res button')) {
+  b.onclick = () => {
+    if (density === b.dataset.density) return;
+    ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(b.dataset.density); start(); });
+  };
+}
+// The dialog: `text`, cancel and `yes`; Escape cancels, Enter confirms.
+function ask(text, yes, then) {
+  const d = $('ask');
+  $('ask-text').textContent = text;
+  $('ask-yes').textContent = yes;
+  d.hidden = false;
+  $('ask-yes').focus();
+  const close = (ok) => {
+    d.hidden = true;
+    removeEventListener('keydown', key, true);
+    if (ok) then();
+  };
+  const key = (e) => {
+    if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(e.key === 'Enter'); }
+    else e.stopPropagation();
+  };
+  addEventListener('keydown', key, true);
+  $('ask-yes').onclick = () => close(true);
+  $('ask-no').onclick = () => close(false);
+  d.onclick = (e) => { if (e.target === d) close(false); };
+}
 
 // Save: the whole state as a file to load back here or hand to `jp state`. The file is named for scene and tick.
 function stem() {
