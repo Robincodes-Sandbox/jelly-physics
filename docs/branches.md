@@ -4,6 +4,29 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## overhead-band
+
+Ticket pixel-game-4#60, ADR 0078. Matter thrown over the top of the world is no longer cut off.
+
+### State
+- Above the top edge (where the grid's stencil clamps) there is no grid: a particle flies with gravity and a little
+  air drag, keeps its heat without exchanging it, and comes back into the grid by falling through the edge with its
+  velocity, material and heat. Past 2 world heights over the edge (`matter.band_screens`) it is removed as outflow.
+- Both paths: GPU (`fly` in `g2p.wgsl`, early returns elsewhere, no new dispatches) and CPU (`jp-matter`'s `band.rs`,
+  the band split out of the substep and merged back in order). Shared edge and ceiling in `jp-world`'s `Band`.
+- `band/throw-up` (water and sand thrown up at 8 m/s, about 2 m over the edge): 100 % of the mass back on both paths.
+- Rough: water landing from that height splashes back up most of the way (a sheet jet); a jet in the band does not
+  hold together, it comes back as a spray. GPU sand rises lower than CPU sand (182 vs 205 px). No marker at the top
+  edge yet (left for later).
+
+### Try
+- Hose straight up (left arrow 12 times), top pressure: the jet leaves the top of the view and rains back down;
+  the particle count stays put after the pour.
+
+### Resume
+- `jp cases band` and `jp cases band --gpu`; `jp budget` (band empty) and `jp budget fountain` (band loaded).
+- Optional: a small marker at the top edge where matter is overhead, as an overlay outside `view.wgsl`'s lighting.
+
 ## viewer-tidy
 
 Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's
