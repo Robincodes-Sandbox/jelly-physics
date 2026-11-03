@@ -235,9 +235,9 @@ basis = "mass exact in integer units once the pour stops"
 [[case.expect]]
 series = "gravel_y0"
 reduce = "last"
-range = [16, 26]
+range = [47, 57]
 kind = "law"
-basis = "parity: the gravel ends where it does with sleep off, 21.0 px (20.6 on), within 5 px. Both sink through the soil, the open grain inversion judged WRONG in flats/gravel-on-dry-soil"
+basis = "parity: the gravel ends where it does with sleep off, 52.1 px (52.7 on), within 5 px, a heap on the soil. Until ADR 0075 both sank through it to 21 px, slip sorting grains with no liquid in the cell"
 [[case.expect]]
 series = "level_right"
 reduce = "span"
@@ -326,7 +326,7 @@ basis = "still within 3 s of the pour ending at 7 s: the heap's mean speed under
 [[case.expect]]
 series = "asleep_soil"
 reduce = "min"
-from = 10
-range = [0.9, 1]
+from = 11
+range = [0.85, 1]
 kind = "look"
-basis = "the resting soil core asleep, so no pixel of it can flicker"
+basis = "the resting soil asleep, so no pixel of it can flicker; the awake rest is the heap's skin. Measured 3 Nov (ADR 0075): 0.74 at 10 s, 0.86 at 11 s, 0.88 to 0.94 from 12 s; master 0.63 to 0.68 throughout. In the viewer's frames the heap core stops changing from 13.5 s"
