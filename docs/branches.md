@@ -11,28 +11,42 @@ voice note of 3 Nov. Worktree `~/Projects/pixel-game-4-tidy`, at https://pixel-g
 Merge after the engine work (#53, #54).
 
 ### State
-- Top bar: restart (R), pause (space), resolution low/high (G), info (I). The info inset holds the readings
-  (`#status`, `#label` and `#hose-info` split into rows), the start, save, load, rec and the report, cases and
-  compare links. The scene and path pickers are gone: WebGPU when the browser has it, the CPU with `?gpu=0`, without
-  WebGPU or after a failure. The draw "drop" checkbox is gone; drawing always commits in place (#52).
-- Left: hose (Q), pencil (W), eraser (X) as pixel icons (`public/viewer/icons.js`); the heat tool is off behind
-  `HEAT_TOOL` until #54. Materials in fixed places, two rows of ten: 1-0 water sand rock oil lava gravel soil snow
-  wood brick, shift+1-0 honey tar brine crude ice salt steel concrete fire smoke (by `event.code`). Fire and smoke
-  are dashed places until the table has materials of those names; they are already in `GPU_LIQUIDS`. Left out:
-  plaster, turf, sod and the packed and loose variants. A place the tool cannot take is off. Every control shows its
-  key. The hose is arrows only now (W is the pencil). Size slider over the hidden `#brush`, round (O) and square (S).
+- Top bar: restart (R), pause (space), resolution low/high (G), info (I). Switching resolution asks first in a
+  house dialog, "This will restart the simulation. Are you sure?" (`#ask`; Escape or the backdrop cancels, Enter
+  confirms), never `confirm()`. The info inset holds the readings (`#status`, `#label` and `#hose-info` split into
+  rows), the start, save, load, rec and the report, cases and compare links. The scene and path pickers are gone:
+  WebGPU when the browser has it, the CPU with `?gpu=0`, without WebGPU or after a failure. The draw "drop" checkbox
+  is gone; drawing always commits in place (#52).
+- Left: hose (Q), pencil (B), eraser (E) as pixel icons (`public/viewer/icons.js`); the heat tool is off behind
+  `HEAT_TOOL` until #54. The hose takes the arrows or WASD (up/down velocity, left/right direction), the wheel or the
+  slider sets the size, O flips round and square.
+- Materials: one run of square tiles, four to a row, each the material's own pixels (`public/viewer/tiles.js`
+  renders a block of each in a throwaway CPU sandbox once a page), key bottom left, name bottom right. Keys by
+  `event.code`: 1-0 water sand oil lava gravel soil snow honey tar brine; shift+1-7 crude ice salt turf wood steel
+  concrete. Shift+8 and shift+9 are kept for fire and smoke (#54), shift+0 is spare: `PLACES` in viewer.js already
+  lists them and a place whose material the table lacks is left out, so they appear once heat-fire is merged (they
+  are in `GPU_LIQUIDS` too). The solids sit where drawn; the GPU hose cannot pour one, so picking one there takes
+  the pencil. Ice, salt and turf now pour on the GPU (checked: each adds particles, no errors). Left out: rock,
+  brick, plaster, sod and the packed and loose variants. Steel (70,76,84) and concrete (128,126,120) keep their
+  table colours; a stronger split would be a materials.toml change, left for the engine branch.
 - Foot: temperature (T) through `temperature_view(on)`; pressure (P) shown when the view has `pressure_view(on)`
   (checked on the raw view before the recording wrap; recorded as `pview`).
+- Phone (`phone.js`: coarse pointer, under 700 px wide or under 500 px high): the map toggles move into the top
+  bar, no keycaps, the keypad hidden. Portrait: canvas on top at full width, the tools and tiles below, reflowed to
+  as many columns as fit. Landscape: tools in a 252 px column on the left, scrolling, canvas on the right. Touch
+  pours or draws on the canvas.
 - The brush ring is two pixels deep, the tool's colour inside and near black outside; the cursor badge is 32 px on a
   dark tile.
-- Checks: `tools/viewer-check.mjs` (now also keys: 2, shift+1, W, Q, 1), `tools/layout-check.mjs` (new: no scroll,
-  canvas in view and at most 960 px tall, column centred, at 1920x1080, 2560x1080, 1366x768; shots in
-  target/layout/), backdrop-check, frames-check, and a recording replayed print for print.
+- Checks: `tools/viewer-check.mjs` (keys: 2 sand, shift+1 crude, B, shift+7 concrete, E, Q, 1), `tools/layout-check.mjs`
+  (no scroll, canvas in view and at most 960 px tall, column centred, 17 tiles, at 1920x1080, 2560x1080, 1366x768,
+  and with touch at 390x844 and 844x390 where the tools must not cover the canvas; shots in target/layout/),
+  backdrop-check, frames-check, and a recording replayed print for print.
 - `tools/body-probe.mjs` drives the removed `#inplace` and drop bodies; it no longer applies to this viewer.
 
 ### Try
-- Press 1-0 and shift+1-0; Q W X; G flips the resolution; I opens the readings.
+- Press 1-0 and shift+1-7; Q B E; WASD under the hose; G asks, then flips the resolution; I opens the readings.
 - Resize the window: no scrollbars, the play area keeps the space left, centred on a wide screen.
+- On a phone, or devtools at 390x844 and 844x390: canvas on top or beside, touch to pour.
 
 ## layered-black
 
