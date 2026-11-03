@@ -135,7 +135,7 @@ fn glow(c: u32) {
     let see = ctl.clear != 0u && (w >> 24u) < 0xfeu;
     if (see) {
         // Over the backdrop: added light, premultiplied, the alpha left as it is.
-        put_rgb(c, own + GLOW_LIGHT * l * 0.22);
+        put_rgb(c, own + GLOW_LIGHT * l * 0.4);
     } else {
         put_rgb(c, own + own * GLOW_LIGHT * l * 0.9 + GLOW_LIGHT * l * 0.04);
     }

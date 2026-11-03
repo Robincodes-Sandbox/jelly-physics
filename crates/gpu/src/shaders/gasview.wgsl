@@ -22,7 +22,7 @@ fn gas_draw(@builtin(global_invocation_id) id: vec3<u32>) {
     var a: f32;
     if (g.kind == 1u) {
         // A flame's colour by its age (ADR 0083): a pale core, yellow, orange, then red tips going thin, so a tongue is
-        // white-yellow at its root and red where it breaks up. A fifth of the pixels start blue for their first
+        // white-yellow at its root and red where it breaks up. A tenth of the pixels start blue for their first
         // twentieth of a second, the blue at a flame's base where the gas meets the air.
         let stops = array<vec3<f32>, 5>(vec3<f32>(1.0, 0.97, 0.78), vec3<f32>(1.0, 0.82, 0.32), vec3<f32>(1.0, 0.52, 0.1),
             vec3<f32>(0.86, 0.24, 0.05), vec3<f32>(0.5, 0.1, 0.04));
@@ -30,7 +30,7 @@ fn gas_draw(@builtin(global_invocation_id) id: vec3<u32>) {
         let i = u32(x);
         col = mix(stops[i], stops[i + 1u], x - f32(i)) * flick;
         a = 1.0 - 0.65 * f * f;
-        if (g.age < 0.05 && (g.seed & 0xf00u) < 0x340u) { col = vec3<f32>(0.42, 0.55, 1.0) * flick; a = 0.7; }
+        if (g.age < 0.05 && (g.seed & 0xf00u) < 0x180u) { col = vec3<f32>(0.42, 0.55, 1.0) * flick; a = 0.6; }
     } else if (g.kind == 3u) {
         // A spark: white-hot to dull red as it flies, solid.
         col = mix(vec3<f32>(1.0, 0.9, 0.55), vec3<f32>(0.85, 0.22, 0.04), f);
