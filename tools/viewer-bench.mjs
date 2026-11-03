@@ -1,5 +1,6 @@
 // The viewer in headless Chromium with scripted drags, read back once a second: ms a tick and sim/real from the
 // page's own labels. node tools/viewer-bench.mjs [drags|gravel|heavy|tiers] [url] [--threads n] [--quality low|high|ultra]
+// [--no-timer]
 // drags: three sand pours, gravel, two water pours, then still. gravel: a pool poured first, then gravel dropped
 // into it from high up (Robin, 2026-10-06). tiers: the quality tiers' scene (2026-11-03), a full-width water layer,
 // two sand pours, gravel into the water, lava, then 10 s still.
@@ -13,6 +14,7 @@ const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const flag = (k) => { const i = args.indexOf(k); return i < 0 ? null : args.splice(i, 2)[1]; };
 const threads = flag('--threads');
+const noTimer = args.includes('--no-timer') && args.splice(args.indexOf('--no-timer'), 1);
 const quality = { low: '1', high: '2', ultra: '3' }[flag('--quality') ?? 'low'];
 const plan = args[0] ?? 'drags';
 const url = (args[1] ?? 'https://pixel-game-4.projects.localhost/') + (threads ? `?threads=${threads}` : '');
@@ -48,23 +50,28 @@ const BRUSH = { heavy: '16', tiers: '16' };
 function timer() {
   const st = (globalThis.gpuTime = { compute: 0, render: 0, passes: 0, skipped: 0, on: false, err: '' });
   const N = 4096;
-  let dev = null;
-  const pool = [];
+  // A quality change restarts the view on a new device, so query sets are pooled per device and an encoder is
+  // tagged with the device that made it.
+  const pools = new WeakMap(), owner = new WeakMap();
   const req = GPUAdapter.prototype.requestDevice;
   GPUAdapter.prototype.requestDevice = function (d = {}) {
     if (this.features.has('timestamp-query')) d = { ...d, requiredFeatures: [...new Set([...(d.requiredFeatures ?? []), 'timestamp-query'])] };
-    return req.call(this, d).then((x) => { if (x.features.has('timestamp-query')) { dev = x; st.on = true; } return x; });
+    return req.call(this, d).then((x) => { if (x.features.has('timestamp-query')) { pools.set(x, []); st.on = true; } return x; });
   };
-  const slot = () => pool.pop() ?? {
+  const mk = GPUDevice.prototype.createCommandEncoder;
+  GPUDevice.prototype.createCommandEncoder = function (d) { const e = mk.call(this, d); owner.set(e, this); return e; };
+  const slot = (dev) => pools.get(dev).pop() ?? {
+    dev,
     qs: dev.createQuerySet({ type: 'timestamp', count: N }),
     res: dev.createBuffer({ size: N * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }),
     read: dev.createBuffer({ size: N * 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
   };
   const encs = new WeakMap(), cbs = new WeakMap();
   const wrap = (kind, orig) => function (desc) {
-    if (!dev || desc?.timestampWrites) return orig.call(this, desc);
+    const dev = owner.get(this);
+    if (!dev || !pools.has(dev) || desc?.timestampWrites) return orig.call(this, desc);
     let e = encs.get(this);
-    if (!e) encs.set(this, (e = { s: slot(), n: 0, kinds: [] }));
+    if (!e) encs.set(this, (e = { s: slot(dev), n: 0, kinds: [] }));
     if (e.n + 2 > N) { st.skipped++; return orig.call(this, desc); }
     const i = e.n; e.n += 2; e.kinds.push(kind);
     return orig.call(this, { ...(desc ?? {}), timestampWrites: { querySet: e.s.qs, beginningOfPassWriteIndex: i, endOfPassWriteIndex: i + 1 } });
@@ -84,13 +91,13 @@ function timer() {
     const r = sub.call(this, list);
     for (const cb of list) {
       const e = cbs.get(cb);
-      if (!e?.n) { if (e) pool.push(e.s); continue; }
+      if (!e?.n) { if (e) pools.get(e.s.dev).push(e.s); continue; }
       e.s.read.mapAsync(GPUMapMode.READ, 0, e.n * 8).then(() => {
         const t = new BigUint64Array(e.s.read.getMappedRange(0, e.n * 8));
         e.kinds.forEach((k, j) => { const ms = Number(t[2 * j + 1] - t[2 * j]) / 1e6; if (ms >= 0 && ms < 1000) st[k] += ms; });
         st.passes += e.kinds.length;
         e.s.read.unmap();
-        pool.push(e.s);
+        pools.get(e.s.dev).push(e.s);
       }).catch((x) => { st.err = String(x); });
     }
     return r;
@@ -102,7 +109,8 @@ const browser = await chromium.launch(onGpu
   ? { channel: 'chromium', args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--enable-webgpu-developer-features'] }
   : { args: ['--ignore-certificate-errors'] });
 const page = await browser.newPage(plan === 'tiers' ? { viewport: { width: 1512, height: 982 }, deviceScaleFactor: 2, ignoreHTTPSErrors: true } : { viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
-if (onGpu) await page.addInitScript(timer);
+// --no-timer leaves the passes alone, to see what the timestamps themselves cost.
+if (onGpu && !noTimer) await page.addInitScript(timer);
 const log = [];
 page.on('console', (m) => log.push(m.text()));
 page.on('pageerror', (e) => log.push(`pageerror ${e.message}`));

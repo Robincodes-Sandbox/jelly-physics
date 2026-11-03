@@ -1,5 +1,57 @@
 # Speed
 
+## Quality tiers, 2026-11-03 (viewer-tidy, pixel-game-4#62)
+
+Low 1.5 cm, high 0.75 cm, ultra 0.5 cm (density 1, 2, 3) on this Mac: Apple M5, 10-core GPU, Metal 4. Chromium
+headless (Playwright's `chromium` channel, WebGPU on), a 1512x982 window at device scale 2. Viewer at 2b0dcc3, bench at
+the commit that adds this section. The scene (`tiers`): a full-width water layer for 8 s, two sand pours, gravel into the
+water, a lava pour (3 s each, 16 px brush), then 10 s still. Two runs of each. Other sessions were running throughout
+(load average 4 to 12), so read the spread as well as the numbers.
+
+```
+cd ~/Projects/pixel-game-4-tidy
+U=https://pixel-game-4-tidy.projects.localhost/
+node tools/viewer-bench.mjs tiers $U --quality low|high|ultra              # GPU ms a tick (timestamp queries)
+node tools/viewer-bench.mjs tiers $U --quality low|high|ultra --no-timer   # fps and sim/real, untimed
+node tools/viewer-bench.mjs tiers "$U?gpu=0" --quality low|high            # the CPU path
+```
+
+Adapter: `apple metal-3 Apple M5`, timestamp-query yes; maxStorageBufferBindingSize and maxBufferSize 4294967292,
+maxStorageBuffersPerShaderStage 10, maxComputeInvocationsPerWorkgroup 1024, maxComputeWorkgroupStorageSize 32768.
+
+GPU ms a tick: the compute passes' summed timestamp time over the ticks the view advanced, median and p95 over the
+run's seconds. Draw: the render passes' time a frame. fps and sim/real: median, then the low tail (the value 95 % of
+seconds beat). Particles: peak / at rest (the last second).
+
+| path | quality | run | GPU ms/tick | draw ms/frame | fps | sim/real | particles |
+|---|---|---|---|---|---|---|---|
+| WebGPU | low | 1 | 8.5 / 9.2 | 0.27 | 120 / 116 | 1.00 / 0.99 | 17,392 / 17,392 |
+| WebGPU | low | 2 | 8.2 / 9.4 | 0.25 | 120 / 120 | 1.00 / 0.99 | 8,704 / 8,704 |
+| WebGPU | high | 1 | 17.1 / 21.7 | 0.62 | 41 / 19 | 0.90 / 0.67 | 29,152 / 29,152 |
+| WebGPU | high | 2 | 15.6 / 23.9 | 0.68 | 38 / 23 | 0.95 / 0.73 | 30,064 / 30,064 |
+| WebGPU | ultra | 1 | 34.1 / 51.4 | 1.41 | 23 / 13 | 0.52 / 0.22 | 43,608 / 43,608 |
+| WebGPU | ultra | 2 | 28.2 / 44.7 | 1.13 | 25 / 19 | 0.53 / 0.31 | 43,464 / 43,464 |
+| CPU | low | 1 | 6.3 / 7.8 (CPU) | | 69 / 62 | 1.00 / 0.99 | 15,925 / 14,259 |
+| CPU | low | 2 | 6.4 / 9.5 (CPU) | | 67 / 44 | 1.00 / 0.94 | 16,212 / 14,947 |
+| CPU | high | 1 | 29.1 / 45.0 (CPU) | | 15 / 13 | 0.26 / 0.21 | 71,053 / 68,425 |
+| CPU | high | 2 | 28.0 / 41.5 (CPU) | | 14 / 12 | 0.24 / 0.20 | 67,533 / 65,797 |
+
+GPU ms comes from the timed runs, the rest of a WebGPU row from the untimed run with the same number. Ultra is GPU only.
+
+- **The timer costs frames, not pass time.** With every pass wrapped in timestamps, low drops from 120 to 46-49 fps and
+  high's sim/real from 0.9 to 0.57; the pass times agree with the untimed runs' wall time a tick where the GPU is the
+  limit (high 16-17 ms timed against 18.5 untimed, ultra 28-34 against 32). So fps and sim/real are read untimed.
+- **The cost follows the grid, not the particles.** Low and high hold similar counts in this scene and high costs
+  twice as much a tick; ultra about four times low. The pressure solve and the grid passes scale with cells (4x and
+  9x low's), so even an empty ultra box is behind real time.
+- **On this Mac:** low runs in real time with room to spare; high is just under real time at peak, 0.67-0.73 at
+  its worst seconds; ultra runs at about half real time, 23-25 fps. "Only runs well on high-end systems" is fair,
+  and an M5 is not quite one for ultra.
+- **The GPU hose pours by frame, not by tick.** The same scripted drag gave 8.7k to 17.4k particles at low between
+  runs and fewer at ultra than the CPU pours at high; counts are a reading of each run, not a fixed load. A
+  tick-locked pour in the bench would make tiers comparable particle for particle.
+- **The CPU path at high** pours 4x the particles of low and runs at a quarter real time (28-29 ms a tick).
+
 ## Robin's floor, 2026-10-06 (voice note 09:02; case `cost/robin-floor`)
 
 The viewer's whole sandbox, sand floor, lava pool, water over both, a tap: 40 to 60 ms a tick in the browser at 11k
