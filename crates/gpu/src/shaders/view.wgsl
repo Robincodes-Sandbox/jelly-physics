@@ -22,6 +22,8 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 @group(0) @binding(9) var<storage, read_write> state: array<State>;
 @group(0) @binding(10) var<storage, read_write> heat: array<f32>;
 
+// Set by `boxsum` where the smoothed density passes the threshold; `seal` makes LIQUID of it.
+const DENSE: u32 = 1u;
 const LIQUID: u32 = 2u;
 // Set by `boxsum` on a pixel the screen does not show (`hidden`): the kernels after it leave the pixel as it was.
 const HIDDEN: u32 = 4u;
@@ -110,7 +112,15 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
-    if (grain(mat(p))) { return; }
+    if (grain(mat(p))) {
+        // A grain is a pixel wherever terrain does not cover it, the last in the pixel drawn; tagged here so `seal`
+        // sees the beds beside the liquid.
+        let f = floor(at(p));
+        if (f.x < 0.0 || f.y < 0.0 || f.x >= f32(ctl.vw) || f.y >= f32(ctl.vh)) { return; }
+        let c = u32(f.y) * ctl.vw + u32(f.x);
+        if (terrain(c) == 0u) { atomicMax(&tag[2u * npix() + c], k + 1u); }
+        return;
+    }
     let g = at(p) - 0.5;
     let b = floor(g);
     let f = g - b;
@@ -126,7 +136,7 @@ fn splat(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// The 3 by 3 box sum over nine, against the threshold.
+// The 3 by 3 box sum over nine, against the threshold: DENSE, which `seal` makes the liquid's body.
 @compute @workgroup_size(256)
 fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -141,7 +151,52 @@ fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
             s += atomicLoad(&dens[u32(b) * ctl.vw + u32(a)]);
         }
     }
-    if (f32(s) >= ctl.thr * 9.0 * FX) { atomicOr(&flags[c], LIQUID); }
+    if (f32(s) >= ctl.thr * 9.0 * FX) { atomicOr(&flags[c], DENSE); }
+}
+
+// Enclosed, as `seal` and `grain_drawn` judge it (pixel-game-4#46): looking left, right, down and up from a pixel, each
+// way meets matter within a few pixels. A pinhole, a crack or a dash between grains is enclosed; a pixel over a heap
+// or beside a lone jet is not, so outlines do not grow. What each way met first, as bits: WALL for terrain, GRAIN for
+// a grain's tag, WET for the liquid (`wet` the bit it reads), 0 for nothing within `r` or the view's edge.
+const WALL: u32 = 1u;
+const GRAIN: u32 = 2u;
+const WET: u32 = 4u;
+// How far each way looks: voids up to 7 pixels across close. Further (10, 16 tried) plugged a torn stream with
+// rectangles of liquid; the big tears in a falling stream are the sim's (the rows separate), not the picture's.
+const REACH_LIQUID: i32 = 4;
+const REACH_GRAIN: i32 = 4;
+fn meets(x: i32, y: i32, dx: i32, dy: i32, r: i32, wet: u32) -> u32 {
+    for (var i = 1; i <= r; i++) {
+        let a = x + dx * i; let b = y + dy * i;
+        if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { return 0u; }
+        let d = u32(b) * ctl.vw + u32(a);
+        if (terrain(d) != 0u) { return WALL; }
+        if ((atomicLoad(&flags[d]) & wet) != 0u) { return WET; }
+        if (atomicLoad(&tag[2u * npix() + d]) != 0u) { return GRAIN; }
+    }
+    return 0u;
+}
+
+// The liquid's body: every DENSE pixel, and one enclosed with the liquid among what it meets, so a pinhole in a sheet,
+// a tear across a falling stream or the pixel between a pool and the sand under it is liquid, not background. It reads
+// only boxsum's bits, the grains' tags and the terrain, so the order the pixels run in does not matter.
+@compute @workgroup_size(256)
+fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= npix()) { return; }
+    let fl = atomicLoad(&flags[c]);
+    if ((fl & HIDDEN) != 0u) { return; }
+    if ((fl & DENSE) != 0u) { atomicOr(&flags[c], LIQUID); return; }
+    if (terrain(c) != 0u || atomicLoad(&tag[2u * npix() + c]) != 0u) { return; }
+    let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
+    var any = 0u;
+    var ways = array<vec2<i32>, 4>(vec2<i32>(-1, 0), vec2<i32>(1, 0), vec2<i32>(0, -1), vec2<i32>(0, 1));
+    for (var i = 0u; i < 4u; i++) {
+        let m = meets(x, y, ways[i].x, ways[i].y, REACH_LIQUID, DENSE);
+        if (m == 0u) { return; }
+        any |= m;
+    }
+    if ((any & WET) != 0u) { atomicOr(&flags[c], LIQUID); }
 }
 
 // Each column from the top: depth counts liquid pixels from the surface and restarts at a gap, and the material is
@@ -193,8 +248,8 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     if (ctl.nflat > 1u) { atomicStore(&flags[npix() + x], u32(top)); }
 }
 
-// A liquid particle in a pixel outside the surface is a drop, unless terrain covers it; a grain is a pixel wherever
-// terrain does not cover it. The last of each in the pixel is drawn.
+// A liquid particle in a pixel outside the surface is a drop, unless terrain covers it; the last in the pixel is drawn.
+// Grains were tagged in `splat`.
 @compute @workgroup_size(256)
 fn spray(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -203,13 +258,39 @@ fn spray(@builtin(global_invocation_id) id: vec3<u32>) {
     let f = floor(at(p));
     if (f.x < 0.0 || f.y < 0.0 || f.x >= f32(ctl.vw) || f.y >= f32(ctl.vh)) { return; }
     let c = u32(f.y) * ctl.vw + u32(f.x);
-    if (terrain(c) != 0u) { return; }
-    if (grain(mat(p))) {
-        atomicMax(&tag[2u * npix() + c], k + 1u);
-        return;
-    }
+    if (terrain(c) != 0u || grain(mat(p))) { return; }
     if ((atomicLoad(&flags[c]) & LIQUID) != 0u) { return; }
     atomicMax(&tag[npix() + c], tagged(k, mat(p)));
+}
+
+// Grains rest about one to a pixel, so a pixel-per-grain bed leaves a quarter to a third of its pixels empty and the
+// background shows through (pixel-game-4#46). An empty pixel enclosed by grains (`meets`: every way meets a grain or
+// terrain, two at least grains, none the liquid's body) is inside the bed and takes the colour of the nearest grain
+// it met, below first, then left, right, up. Not at the bed's edge, where a way meets nothing, nor under a pool,
+// where up meets the liquid (`seal` makes that pixel liquid). Reads only the tags, the terrain and `seal`'s bits.
+// The grain index drawn on c plus one, or 0 for none.
+fn grain_drawn(c: u32) -> u32 {
+    let own = atomicLoad(&tag[2u * npix() + c]);
+    if (own != 0u || terrain(c) != 0u) { return own; }
+    let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
+    var ways = array<vec2<i32>, 4>(vec2<i32>(0, -1), vec2<i32>(-1, 0), vec2<i32>(1, 0), vec2<i32>(0, 1));
+    var best = 0u; var near = 99; var grains = 0u;
+    for (var i = 0u; i < 4u; i++) {
+        let w = ways[i];
+        var hit = 0u;
+        for (var k = 1; k <= REACH_GRAIN; k++) {
+            let a = x + w.x * k; let b = y + w.y * k;
+            if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { break; }
+            let d = u32(b) * ctl.vw + u32(a);
+            if (terrain(d) != 0u) { hit = WALL; break; }
+            if ((atomicLoad(&flags[d]) & LIQUID) != 0u && atomicLoad(&tag[2u * npix() + d]) == 0u) { return 0u; }
+            let g = atomicLoad(&tag[2u * npix() + d]);
+            if (g != 0u) { hit = GRAIN; if (k < near) { near = k; best = g; } break; }
+        }
+        if (hit == 0u) { return 0u; }
+        grains += select(0u, 1u, hit == GRAIN);
+    }
+    return select(0u, best, grains >= 2u);
 }
 
 @compute @workgroup_size(256)
@@ -221,10 +302,10 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
         img[c] = look[1u + slot(t & 31u)];
         atomicOr(&flags[c], SPRAY);
     }
-    // Grains after drops, as the CPU draws them.
-    let g = atomicLoad(&tag[2u * npix() + c]);
+    // Grains after drops, as the CPU draws them; empty pixels inside a bed sealed by a neighbour's grain.
+    let g = grain_drawn(c);
     if (g != 0u) {
-        let q = parts[g - 1u];
+        let q = parts[min(g, P.np) - 1u];
         let m = q.m;
         img[c] = look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)];
         atomicAnd(&flags[c], ~SPRAY);
@@ -261,7 +342,7 @@ fn thermal_colour(t: f32) -> vec3<f32> {
 
 // The particle drawn on pixel c, as the tags hold it: a grain, a drop, or the liquid under the surface; else none.
 fn drawn(c: u32) -> u32 {
-    let g = atomicLoad(&tag[2u * npix() + c]);
+    let g = grain_drawn(c);
     if (g != 0u) { return g; }
     let d = atomicLoad(&tag[npix() + c]);
     if (d != 0u) { return d >> 5u; }
