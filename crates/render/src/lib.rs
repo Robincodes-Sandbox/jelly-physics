@@ -4,6 +4,7 @@
 
 pub mod contiguous;
 pub mod glow;
+pub mod light;
 pub mod optics;
 pub mod overlay;
 

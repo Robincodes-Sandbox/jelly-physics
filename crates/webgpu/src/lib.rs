@@ -254,7 +254,9 @@ impl GpuView {
         self.live.hose_speed(pressure_pa, material, self.tick_s, width_px)
     }
 
-    fn of(live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> Result<GpuView, JsError> {
+    fn of(mut live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> Result<GpuView, JsError> {
+        // The sun on the screen (ADR 0076); the side-by-side page's mirror compares the unlit pictures.
+        live.set_lighting(mirror.is_none());
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
         let play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
@@ -313,6 +315,11 @@ impl GpuView {
     /// as the CPU viewer's `jp_overlay`.
     pub fn set_overlay(&mut self, kind: u32) {
         self.live.set_overlay(jp_gpu::Overlay::from_u32(kind));
+    }
+
+    /// The sun on the picture (ADR 0076, `Live::set_lighting`), on by default; the CPU viewer's `jp_light`.
+    pub fn set_lighting(&mut self, on: bool) {
+        self.live.set_lighting(on);
     }
 
     /// `set_overlay(1)` with `on`, `set_overlay(0)` without.

@@ -75,9 +75,13 @@ struct Ctl {
     /// 1 while the 3D look writes its provenance beside the frame (ADR 0059, `provenance.rs`).
     prov: u32,
     /// 1 draws the air clear, alpha 0, into a premultiplied surface for a page's own backdrop (`look.rs`
-    /// `set_clear_air`); padding after it.
+    /// `set_clear_air`).
     clear: u32,
-    pad: [u32; 2],
+    /// 1 lights the plain view by the sun (ADR 0076, `sun.wgsl`, `look.rs` `set_lighting`); off by default, so the
+    /// picture matches the CPU renderer's.
+    light: u32,
+    /// The water's shimmer clock in seconds, advanced only while the sim runs.
+    clock: f32,
 }
 
 /// The pointer this frame, in surface pixels from the top left.

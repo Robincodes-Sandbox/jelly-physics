@@ -185,8 +185,19 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w * segs) },
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
-        Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) },
     ];
+    // The sun over the drawn matter (ADR 0076), before the overlay tints it; each kernel returns at once while off.
+    let sm = g.module("sun", &format!("{CTL}{}", include_str!("../shaders/sun.wgsl")), 6);
+    let (rays, rsegs) = (w + h - 1, w.min(h).div_ceil(SEG));
+    let segs = g.storage("sun segments", 16 * u64::from(rays * rsegs));
+    let lit = g.storage("sun light", 4 * (2 * u64::from(np) + u64::from(w.div_ceil(8) * h.div_ceil(8))));
+    let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &segs, &lit]);
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_sum"), bind: sb, groups: groups(rays * rsegs) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_join"), bind: sb, groups: Dispatch::Direct([rays.div_ceil(64), 1]) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_walk"), bind: sb, groups: groups(rays * rsegs) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_bounce"), bind: sb, groups: Dispatch::Direct([(w.div_ceil(8) * h.div_ceil(8)).div_ceil(64), 1]) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_shade"), bind: sb, groups: groups(np) });
+    view_ops.push(Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) });
     // The air over it all (ADR 0052): smoke, flame and steam.
     let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
     let ab = g.bind(
@@ -249,6 +260,13 @@ impl Live {
     /// What the picture shows over the matter (ADR 0074): `Overlay::None`, its temperature (ADR 0048) or its pressure.
     pub fn set_overlay(&mut self, overlay: Overlay) {
         self.ctl.mode = overlay as u32;
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// With `on`, the plain view is lit by the sun (ADR 0076, `sun.wgsl`): shadows, bounce, an ambient floor and the
+    /// water's shimmer. Off by default, the picture the CPU renderer draws.
+    pub fn set_lighting(&mut self, on: bool) {
+        self.ctl.light = u32::from(on);
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 

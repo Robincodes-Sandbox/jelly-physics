@@ -47,6 +47,7 @@ const [jp, THREADS] = await cpu.load(want).catch((e) => {
 });
 const $ = (id) => document.getElementById(id);
 phone.setup();
+const LIGHT_OFF = new URLSearchParams(location.search).get('light') === '0';
 const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
 const metrics = METRICS ? await import('./metrics.js').then((m) => m.create(jp)) : { n: 0 };
 const { record, plot } = metrics;
@@ -323,6 +324,8 @@ async function start(bytes) {
     pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
   canvas.onpointerup = release;
+  // The sun (ADR 0076) unless ?light=0.
+  if (LIGHT_OFF) { if (view) view.set_lighting(false); else jp.jp_light(h, 0); }
   pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;

@@ -18,4 +18,6 @@ struct Ctl {
     cam: array<vec4<f32>, 2>,
     prov: u32,
     clear: u32,
+    light: u32,
+    clock: f32,
 }
