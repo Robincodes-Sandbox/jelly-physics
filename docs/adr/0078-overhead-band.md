@@ -49,8 +49,25 @@ of the sim above the top of the screen though but let's try and preserve as much
 | highest water, px (edge at 93) | 234.6 | 232.4 |
 | highest sand, px | 204.8 | 182.5 |
 
-Frame cost: see the branch's section in `docs/branches.md` (the default `jp budget` with the band empty, and
-`jp budget fountain`, a hose at 1.4e5 Pa straight up, with thousands in it).
+Viewer, hose straight up at the pressure step 0.74 (9 to 11 m/s), 3 s: master 1,768 particles, then 0 once the pour
+stops; the branch 11,280, all back down in a pool at 15 s. At 0.87 (16 m/s) the apex clears the ceiling and the jet
+is gone, as the contract says.
+
+Frame cost, on a busy machine (load 6 to 10, other agents on the GPU), so per-phase readings, not a verdict:
+
+| measure | master | branch |
+|---|---|---|
+| `jp budget`, the band empty: dispatches per workload | 1308 / 1764 / 1382 / 1838 / 1426-1472 / 1338 / 1978 | the same |
+| the same, worst frame per workload, ms | 4.47 / 6.58 / 4.63 / 7.37 / 4.61 / 4.14 / 15.66 | 4.09 / 7.04 / 5.71 / 8.07 / 4.41 / 4.40 / 16.82 |
+| 24k particles in the grid, the band empty, ms a frame | | 2.42 (steady to 0.01) |
+| the same 24k and 38,144 in the band (`jp budget fountain`, 2 s) | | 3.78 to 3.86 |
+| the same 62k, all in the grid (5 s) | | 4.13 to 4.43 |
+
+The workload times move by 10 to 20 % between runs under that load, in both directions; no phase moves the same way
+on every workload. A particle in the band costs about 37 ns a frame on the M5 against about 48 in the grid: every
+per-particle kernel still launches its thread and loads its struct before the early return. So a few thousand in the
+band cost about 0.1 ms (4 % of that light 2.4 ms frame, 2 to 3 % of a typical 4 ms one), and a whole second of
+hose, 38k, costs 1.4 ms.
 
 ## Consequences
 
@@ -61,6 +78,14 @@ Frame cost: see the branch's section in `docs/branches.md` (the default `jp budg
 - Drag in the band and none in the grid: a particle crossing the edge sees a step in its deceleration, at most
   `k v^2`, 1.7 m/s2 at 8 m/s at the play pixel. Within the grid the liquid moves the air as before (none, or ADR
   0052's coarse air).
+- A band particle is not free (above). Making it nearly free means keeping band particles out of the per-particle
+  dispatches, a compaction to the tail with a count the CPU knows; not done, since the brief rules out indirect
+  dispatches on the hot path.
+- A fountain's landing throws a second sheet higher than the jet's own apex (6.9 m up, 10.4 m back); the band
+  carries it as it is, and in the sandbox some goes over the walls, which end 3 cells under the edge, and leaves at
+  the sides (1,190 of 38k in `jp budget fountain`). That is the sides' rule, unchanged; the overshoot is the grid's.
+- `flats/hose-underwater` now fails its pack law (p99 5 against 4, at one sample): about 3,700 particles master
+  deleted over the top fall back in while the hose runs. With `band_screens = 0` it passes at master's count.
 - The probe's momentum budget (ADR 0033) counts the band's drag and the ceiling's removals as unaccounted.
 - Flats: the band is over the stack's top, the farthest flat's top. Spray over the front flat's walls still lands on
   the next flat's floor as before.

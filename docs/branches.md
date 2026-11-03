@@ -10,21 +10,26 @@ Ticket pixel-game-4#60, ADR 0078. Matter thrown over the top of the world is no 
 
 ### State
 - Above the top edge (where the grid's stencil clamps) there is no grid: a particle flies with gravity and a little
-  air drag, keeps its heat without exchanging it, and comes back into the grid by falling through the edge with its
-  velocity, material and heat. Past 2 world heights over the edge (`matter.band_screens`) it is removed as outflow.
+  air drag, keeps its heat without exchanging it, and comes back by falling through the edge with its velocity,
+  material and heat. Past 2 world heights over the edge (`matter.band_screens`) it is removed as outflow.
 - Both paths: GPU (`fly` in `g2p.wgsl`, early returns elsewhere, no new dispatches) and CPU (`jp-matter`'s `band.rs`,
   the band split out of the substep and merged back in order). Shared edge and ceiling in `jp-world`'s `Band`.
-- `band/throw-up` (water and sand thrown up at 8 m/s, about 2 m over the edge): 100 % of the mass back on both paths.
-- Rough: water landing from that height splashes back up most of the way (a sheet jet); a jet in the band does not
-  hold together, it comes back as a spray. GPU sand rises lower than CPU sand (182 vs 205 px). No marker at the top
-  edge yet (left for later).
+- `band/throw-up`: 100 % of the water and sand back on both paths. Viewer, hose straight up at step 0.74: master
+  loses all of it, the branch keeps all 11,280 and they land as a pool.
+- Cost: none added with the band empty (same dispatches, phases within the noise of a busy machine); about 37 ns a
+  frame per particle in the band (48 in the grid), so a few thousand about 0.1 ms, a second of hose (38k) 1.4 ms.
+- WRONG: `flats/hose-underwater` fails its pack law (5 vs 4, one sample) because water master deleted now falls back;
+  passes with `band_screens = 0`. Rough: a fountain's landing splashes higher than the jet went, and in the sandbox
+  some of it goes over the walls (2 % of the jet); above step about 0.85 the hose clears the ceiling and the jet is
+  removed. No marker at the top edge yet.
 
 ### Try
-- Hose straight up (left arrow 12 times), top pressure: the jet leaves the top of the view and rains back down;
-  the particle count stays put after the pour.
+- Hose straight up (left arrow 12 times), pressure about three quarters (up arrow to the top, then down 6): the jet
+  leaves the view and rains back down; the particle count stays put after the pour.
 
 ### Resume
 - `jp cases band` and `jp cases band --gpu`; `jp budget` (band empty) and `jp budget fountain` (band loaded).
+- To make the band nearly free: keep band particles out of the per-particle dispatches (a compaction to the tail).
 - Optional: a small marker at the top edge where matter is overhead, as an overlay outside `view.wgsl`'s lighting.
 
 ## viewer-tidy
