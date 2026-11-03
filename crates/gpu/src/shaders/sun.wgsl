@@ -18,20 +18,20 @@ const LIQUID: u32 = 2u;
 const SPRAY: u32 = 8u;
 const LMAT_AT: u32 = 14u;
 // Optical depth a pixel: terrain and bodies, grains, a liquid, spray. Look choices, tuned from stills: light reaches
-// about 4 pixels into a solid and 12 into soil before it is down to a third; 50 pixels of water take it to a third.
-const K_SOLID: f32 = 0.28;
-const K_GRAIN: f32 = 0.09;
-const K_LIQUID: f32 = 0.022;
+// about 8 pixels into a solid and 18 into soil before it is down to a third; 80 pixels of water take it to a third.
+const K_SOLID: f32 = 0.13;
+const K_GRAIN: f32 = 0.06;
+const K_LIQUID: f32 = 0.014;
 const K_SPRAY: f32 = 0.03;
 // The view's own walls: terrain a ray meets on entering, up to this many pixels, does not shadow what is inside.
 const WALL: u32 = 12u;
 const SEG: u32 = 32u;
 const BLOCK: u32 = 8u;
 // The darkest anything gets, and how much of the nearby lit matter fills in the shadow.
-const AMBIENT: f32 = 0.42;
+const AMBIENT: f32 = 0.55;
 const BOUNCE: f32 = 0.55;
 // The lit edge facing the sun, and the shimmer's strength and the liquid depth it fades over.
-const RIM: f32 = 0.14;
+const RIM: f32 = 0.18;
 const SHIMMER: f32 = 0.55;
 const SHIMMER_FADE: f32 = 28.0;
 
@@ -141,17 +141,25 @@ fn sun_bounce(@builtin(global_invocation_id) id: vec3<u32>) {
     lit[2u * npix() + b] = sum / f32(BLOCK * BLOCK);
 }
 
+// Block (a, b), clamped to the grid.
+fn block(a: i32, b: i32) -> f32 {
+    return lit[2u * npix() + u32(clamp(b, 0, i32(bh()) - 1)) * bw() + u32(clamp(a, 0, i32(bw()) - 1))];
+}
+
+// The blocks bilinear between their centres at (x, y) in block units.
+fn blocks_at(p: vec2<f32>) -> f32 {
+    let q = p - 0.5;
+    let i = vec2<i32>(floor(q));
+    let f = q - floor(q);
+    return mix(mix(block(i.x, i.y), block(i.x + 1, i.y), f.x), mix(block(i.x, i.y + 1), block(i.x + 1, i.y + 1), f.x), f.y);
+}
+
+// The bounce at a pixel: the blocks around it, five bilinear taps a block and a half apart, so no block edge shows.
 fn bounce_at(x: u32, y: u32) -> f32 {
-    let bx = i32(x / BLOCK); let by = i32(y / BLOCK);
-    var sum = 0.0; var wt = 0.0;
-    for (var j = 0; j < 9; j++) {
-        let a = bx + j % 3 - 1; let b = by + j / 3 - 1;
-        if (a < 0 || b < 0 || a >= i32(bw()) || b >= i32(bh())) { continue; }
-        let w = select(1.0, 2.0, j % 2 == 1) * select(1.0, 2.0, j == 4);
-        sum += w * lit[2u * npix() + u32(b) * bw() + u32(a)];
-        wt += w;
-    }
-    return sum / max(wt, 1.0);
+    let p = (vec2<f32>(f32(x), f32(y)) + 0.5) / f32(BLOCK);
+    let d = 1.5;
+    return (2.0 * blocks_at(p) + blocks_at(p + vec2<f32>(d, d)) + blocks_at(p + vec2<f32>(-d, d)) + blocks_at(p + vec2<f32>(d, -d))
+        + blocks_at(p + vec2<f32>(-d, -d))) / 6.0;
 }
 
 // The light falling in a liquid, in bands along the rays that drift and bend with the clock.

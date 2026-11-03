@@ -4,6 +4,27 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## lighting
+
+Ticket pixel-game-4#56 (the sun), ADR 0076.
+
+### State
+- The sun from the top right on the plain view: shadows from anything solid, light a few pixels into bodies, bounce
+  from lit matter nearby, an ambient floor of 0.55, a lit rim facing the sun, shimmer bands in liquids. CPU path: a
+  simpler shade (shadow, floor, rim). On by default; `?light=0` turns it off.
+- Paid for by splitting `view.column` into segments: 0.147 -> 0.054 ms. Lit view 0.21 of 0.27 ms.
+- Unlit picture identical to master in `--example layered`; lighting makes no holes (`--example litstrip`).
+- Rough: water still shows the column's vertical depth ramp under the light; flats view unlit; fixed 45 degrees.
+- Filmstrip: public/light/strip.png (unlit left, lit right).
+
+### Try
+- Pour water into a bowl of concrete: shimmer bands drift along the light, the right wall shades the water below it.
+- Draw a concrete block in the air over sand: its shadow falls down and to the left.
+- Compare with `?light=0`.
+
+### Resume
+- Next: liquid colour from the light's path instead of the column depth (removes the vertical bands).
+
 ## viewer-tidy
 
 Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's

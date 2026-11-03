@@ -5,12 +5,12 @@
 use crate::{BACKGROUND, Image};
 
 /// Optical depth a pixel of matter, the same for all of it here.
-const K: f32 = 0.1;
+const K: f32 = 0.08;
 /// Matter a ray meets on entering, up to this many pixels, is the view's own wall and casts no shadow.
 const WALL: usize = 12;
 /// `sun.wgsl`'s AMBIENT and RIM.
-pub const AMBIENT: f32 = 0.42;
-pub const RIM: f32 = 0.14;
+pub const AMBIENT: f32 = 0.55;
+pub const RIM: f32 = 0.18;
 
 fn air(px: &[u8]) -> bool {
     px[3] == 0 || px[..3] == BACKGROUND

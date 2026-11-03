@@ -136,6 +136,8 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
     sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let mut live = Live::headless(cw, ch, &sim.world, &sim.table, &sim.settings, 400_000)?;
     live.show(&look);
+    // The view as the viewer draws it, the sun on (ADR 0076).
+    live.set_lighting(true);
     adapter.clone_from(&live.matter.adapter);
     if let Some((name, bw, bh)) = w.body {
         let m = sim.table.id(name).ok_or(format!("no {name} in the table"))?;
