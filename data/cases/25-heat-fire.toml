@@ -3,6 +3,7 @@
 
 [[case]]
 id = "heat-fire/warm-rises"
+set = { "heat.tool_k_s" = 150.0 }   # the dose these were measured at: the tool ran at 150 until #81 made it 3.3 times faster
 category = "heat"
 title = "water warmed at the floor rises: the heat's centroid climbs by convection, not conduction"
 about = "Water 60 px wide and 60 deep (0.9 m) at 20 C, warmed by the heat tool at the middle of the floor for 0.4 s. Water expands by 4.5e-4 a kelvin, so the warmed patch is lighter and the variable-density projection lifts it. Conduction alone moves heat 0.9 m in about d^2 / alpha = 5.6e6 s; in 20 s it spreads under a centimetre, so a centroid that climbs tens of centimetres is the liquid carrying it."
@@ -45,7 +46,7 @@ about = "heat-fire/warm-rises with water's expansion set to zero: nothing lifts 
 gpu_only = true
 world = [60, 70]
 seconds = 20
-set = { "water.expansion_per_k" = 0.0 }
+set = { "water.expansion_per_k" = 0.0, "heat.tool_k_s" = 150.0 }   # the dose these were measured at: the tool ran at 150 until #81 made it 3.3 times faster
 [[case.do]]
 fill = "water"
 rect = [0, 0, 60, 60]
@@ -221,7 +222,7 @@ basis = "the fire covers the surface throughout, as in heat-fire/oil-burns: abou
 
 [[case]]
 id = "heat-fire/steam-clears"
-set = { "water.expansion_per_k" = 4.5e-4 }   # expansion on, said so: the warm water floats and keeps the air over it warm (#61)
+set = { "water.expansion_per_k" = 4.5e-4, "heat.tool_k_s" = 150.0 }   # expansion on, said so: the warm water floats and keeps the air over it warm (#61); the tool at 150, as measured (#81)
 category = "heat"
 title = "steam from water boiled at one spot stops showing as fog within 6.5 s of the heat stopping, and stays in the air as vapour"
 about = "look/steam's set-up, 16 s. Only steam past the saturation density at the air's temperature is drawn as fog (Magnus, ADR 0080); below it, it is vapour, still in the air, unseen. With expansion the warm water floats and keeps the air over it at 30-60 C, which holds 30 to 130 g/m3. Measured (3 Nov 2026): fog under 0.5 % from 9.65 s, 5.65 s after the tool lets go, with 2.2e-4 kg of steam still in the air at 11 s; before ADR 0080, fog until 11.5 s."

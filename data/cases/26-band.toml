@@ -1,7 +1,7 @@
 # The overhead band (ADR 0078): matter thrown above the top of the world flies on with no grid under gravity and a
 # little air drag, and comes back through the top edge with its velocity, material and heat. Before it the GPU removed
-# anything past the grid's top and the CPU's grid stretched to follow it; now both keep it, and remove it only two
-# world heights over the edge.
+# anything past the grid's top and the CPU's grid stretched to follow it; now both keep it, and remove it only
+# band_screens world heights over the edge (20 since pixel-game-4#90; it was 2).
 
 [[case]]
 id = "band/throw-up"
@@ -62,3 +62,38 @@ reduce = "max"
 range = [150, 260]
 kind = "law"
 basis = "as the water"
+
+[[case]]
+id = "band/throw-past-ceiling"
+category = "band"
+title = "water thrown up at the hose's upper speeds comes back (pixel-game-4#90)"
+about = "The same box. A block of water, 20 x 30 px, thrown up at 20 m/s, the hose's upper range: drag holds it to about 14 m, far past the old ceiling of two world heights (2.6 m here), where 73 to 80% of it was removed. The ceiling is now 20 world heights (band_screens). Nothing stops it on the way, so nothing piles up into pressure, and it falls back within 3.5 s (Robin, 2026-11-03: 'if I blast it off the top of the screen I want it to come back down again ... careful about pressure')."
+world = [200, 80]
+seconds = 6
+sample_hz = 30
+[[case.do]]
+fill = "water"
+rect = [90, 0, 110, 30]
+v = [0.0, 20.0]
+[[case.series]]
+name = "water_kg"
+measure = "mass_kg"
+material = "water"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+
+[[case.expect]]
+series = "water_kg"
+reduce = "loss"
+from = 0.05
+range = [-0.0001, 0.02]
+kind = "law"
+basis = "nothing thrown up is removed; only a splash over the side walls on landing may leave"
+[[case.expect]]
+series = "water_top"
+reduce = "max"
+range = [700, 1100]
+kind = "law"
+basis = "20 m/s against drag on a pixel-sized drop (terminal about 19 m/s) rises ln(1 + k v^2 / g) / 2k, about 14 m, 960 px; well past the old ceiling at about 266 px"

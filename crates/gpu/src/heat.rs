@@ -38,6 +38,8 @@ const CONDUCT: usize = 4;
 pub(crate) const GAS_SLOTS: u32 = 1 << 16;
 /// The fire brush's pixels a tick per square metre of its disc: about one in three pixels a tick.
 const LIGHT_PER_M2: f32 = 1500.0;
+/// The most it lights a tick: 768, so a 64 px brush at 1.5 cm reads as a body of flame, not sparks (ADR 0083).
+const LIGHT_MAX: f32 = 768.0;
 /// The heaviest pixel of a solute or its solvent in salt units (ADR 0053): 2^24, so every count is exact in an f32.
 const SALT_UNITS: f32 = (1u32 << 24) as f32;
 
@@ -256,7 +258,7 @@ impl Heat {
             Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: CELL_WORDS * nc, ..cfg }, params, &[&cells]), groups: groups(CELL_WORDS * nc) },
             Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: 8, ..cfg }, params, &[&out]), groups: groups(8) },
         ];
-        let light = Op { pipe: gpu.pipe(&m, "gas_light"), bind, groups: groups(256) };
+        let light = Op { pipe: gpu.pipe(&m, "gas_light"), bind, groups: groups(LIGHT_MAX as u32) };
         // The fire brush goes after the gather, which it reads, and the fire before conduct, which reads its marks.
         for (name, n) in [("gather", capacity), ("gas_move", GAS_SLOTS), ("conduct", nc), ("hand_back", capacity), ("dissolve", capacity)] {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
@@ -327,7 +329,7 @@ impl Heat {
         if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
             return;
         }
-        let n = (LIGHT_PER_M2 * std::f32::consts::PI * radius_m * radius_m).ceil().min(256.0);
+        let n = (LIGHT_PER_M2 * std::f32::consts::PI * radius_m * radius_m).ceil().min(LIGHT_MAX);
         self.lighting = Some([x, y, radius_m, n]);
         self.on = true;
     }

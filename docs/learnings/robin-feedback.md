@@ -98,3 +98,6 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 2026-10-09: "hold back on agents now please (let them finish) just run everything yourself now" -- after seven agents in a morning; let running ones finish, start none.
 - 2026-10-09: "is the prompt in my clipboard, ensure that you always do that and say so after saying safe to clear" -- then "add that to skill": the user-scope `milestone` skill (`~/.claude/skills/milestone/`) puts a resume prompt on the clipboard at every milestone and says so after the safe-to-clear line.
 - 2026-11-03, on the works film: "lots of e.g. little black specks in say sand etc where I assume it's gaps between things, I want material to look much more contiguous." ADR 0073: enclosed gaps take the grain's colour or the liquid's body; a bed went from about 30 % background to under 2 %.
+- Robin, 2026-11-03 (#90): "careful about pressure, because pressure seems to make things crash". Never stop matter
+  against an invisible boundary (a lid, a clamp row) where it can stack. A band ceiling as a lid lost 13-22% on
+  re-entry; a far ceiling with free flight kept it all. Prefer room over walls.

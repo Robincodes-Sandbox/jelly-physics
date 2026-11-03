@@ -160,16 +160,18 @@ function palette(h, gpuPath) {
     b.title = `${name}: ${desc} (${slotKey(i)})`;
     b.disabled = !offered(h, id, gpuPath);
     b.onclick = () => {
-      if (mode === 'drop' && gpuPath && jp.jp_material_family(h, id) === 0) { choose('draw', id); return; }
+      if (toolFor(mode, id) !== mode) { choose(mode, id); return; }
       material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
       $('picked').textContent = name;
       $('picked').style.color = c;
       showSize();
     };
     box.append(b);
-    if (material === id && !b.disabled) b.click();
+    if (material === id && !b.disabled && toolFor(mode, id) === mode) b.click();
   });
-  if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && !b.disabled) ?? [...box.children].find((b) => !b.disabled))?.click();
+  // Nothing kept for this tool: water for the hose, the first solid for the pen.
+  const fits = (b) => !b.disabled && toolFor(mode, materialId(h, b.textContent)) === mode;
+  if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits))?.click();
 }
 
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
@@ -431,8 +433,15 @@ function radial(x, y, h) {
     choose, [mode, mode === 'heat' ? heatSign : material]);
 }
 
+// The tool follows the material (pixel-game-4#86): a solid takes the pen on the GPU path, where the hose can't pour one,
+// and anything that isn't a solid picked with the pen goes back to the hose.
+function toolFor(m, id) {
+  if (!pane || (m !== 'drop' && m !== 'draw')) return m;
+  const solid = jp.jp_material_family(pane.h, id) === 0;
+  return m === 'drop' && solid && pane.view ? 'draw' : m === 'draw' && !solid ? 'drop' : m;
+}
 function choose(m, id) {
-  if (m === 'drop' && pane?.view && jp.jp_material_family(pane.h, id) === 0) m = 'draw';
+  if (m !== 'heat') m = toolFor(m, id);
   if (m === 'heat') heatSign = id; else picked[m] = id;
   setMode(m);
 }
