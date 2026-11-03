@@ -89,9 +89,28 @@ viewer at https://pixel-game-4.projects.localhost/b/liquids-three/. ADR 0077.
 - shift+0 liquid nitrogen onto water with T on: it boils, the fog lies low, the water goes to 0 C and ices over.
 
 ### Resume
-- The fast oobleck: make the overfill correction respect viscosity (hold a viscous cell's particles, or weight its
-  faces by the viscous row as ADR 0047 does the pressure's), both paths. `matter.density_correction = 0` shows it.
+- The fast oobleck: done on `viscous-overfill` (ADR 0081): the case pour's head start, not the correction.
 - Nothing models mercury freezing, oobleck's water freezing, or nitrogen boiling off bare terrain (adiabatic).
+
+## viscous-overfill
+
+Ticket pixel-game-4#72: `liquids-three/oobleck-crater-fast` WRONG at CPU 8, GPU 9. Worktree
+`~/Projects/pixel-game-4-overfill`, from master 4f05e18, viewer at
+https://pixel-game-4.projects.localhost/b/viscous-overfill/. ADR 0081. Not merged.
+
+### State
+- Cause: the case pour (`run_pours`) starts a tick's 6.7 rows below the spout, so from 2 px the jet was born inside
+  the pool and the overfill correction pushed the oobleck out to make room. The correction was right.
+- Fast case spout 10 px over the pool; CPU projection weights viscous faces 1 / (rho + 4 k mu) as the GPU's
+  `stiff` does (`stiffen`, `crates/matter/src/project.rs`). Fast: CPU 63, GPU 65 PASS. Slow CPU 91, control 38 (GPU
+  87, 39). Every other thick, settle, liquid/ and cost verdict as master's. GPU code unchanged.
+
+### What to try
+- `?gpu=0`: shift+9 oobleck, then water (1) at full pressure (up arrow) onto it, against master's `?gpu=0`.
+
+### Resume
+- Follow-up, not done: `run_pours` could walk rows back upstream as the viewer hose does; it moves every pour case.
+- CPU fast is 63 against a floor of 60: close.
 
 ## overhead-band
 

@@ -86,6 +86,50 @@ fn face_rho(mass: f32, vol: f32, ref_vol: f32, a: f32, b: f32) -> f32 {
     }
 }
 
+/// Viscous faces weigh in the projection (ADR 0047; its CPU backport, ADR 0081): a face the viscosity solves takes
+/// 1 / (rho + 4 k mu), the diagonal of its own viscous row, for 1 / rho, in the matrix and in both gradients. Inside one
+/// liquid the factor is uniform and only scales the pressure; where a stiff liquid meets a thin one, the pressure and
+/// the overfill correction move the thin one. The face's viscosity as viscosity.wgsl's `stiff` takes it.
+fn stiffen(mac: &Mac, dt: f32, min: f32, urho: &mut [f32], vrho: &mut [f32]) {
+    let nx = mac.nx;
+    if !(0..nx * mac.ny).any(|c| mac.cell[c] == MATTER && mac.viscosity_pa_s.get(c).is_some_and(|&mu| mu >= min)) {
+        return;
+    }
+    let k4 = 4.0 * dt / (mac.h * mac.h);
+    let cell_mu = |i: isize, j: isize| (mac.kind(i, j) == MATTER).then(|| mac.viscosity_pa_s[j as usize * nx + i as usize]);
+    let face_mu = |a: (isize, isize), b: (isize, isize)| -> f32 {
+        if mac.kind(a.0, a.1) == SOLID || mac.kind(b.0, b.1) == SOLID {
+            return 0.0;
+        }
+        let mu = match (cell_mu(a.0, a.1), cell_mu(b.0, b.1)) {
+            (Some(x), Some(y)) => 0.5 * (x + y),
+            (Some(x), None) | (None, Some(x)) => x,
+            (None, None) => 0.0,
+        };
+        if mu >= min { mu } else { 0.0 }
+    };
+    for j in 0..mac.ny {
+        for i in mac.uspan[j].0..mac.uspan[j].1 {
+            let f = mac.ui(i, j);
+            let (ii, jj) = (i as isize, j as isize);
+            let mu = if mac.um[f] > 0.0 { face_mu((ii - 1, jj), (ii, jj)) } else { 0.0 };
+            if mu > 0.0 {
+                urho[f] += k4 * mu;
+            }
+        }
+    }
+    for j in 0..=mac.ny {
+        for i in mac.vspan[j].0..mac.vspan[j].1 {
+            let f = mac.vi(i, j);
+            let (ii, jj) = (i as isize, j as isize);
+            let mu = if mac.vm[f] > 0.0 { face_mu((ii, jj - 1), (ii, jj)) } else { 0.0 };
+            if mu > 0.0 {
+                vrho[f] += k4 * mu;
+            }
+        }
+    }
+}
+
 pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
     let (nx, ny, h) = (mac.nx, mac.ny, mac.h);
     let mut solve = (0u32, 0.0f32);
@@ -113,6 +157,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
             vrho[f] = face_rho(mac.vm[f], mac.vvol[f], ref_vol, a, b);
         }
     }
+    stiffen(mac, dt, s.viscosity_min_pa_s, &mut urho, &mut vrho);
     let scale = dt / (h * h);
     for j in 0..ny {
         for i in mac.span[j].0..mac.span[j].1 {

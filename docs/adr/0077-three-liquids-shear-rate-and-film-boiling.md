@@ -89,7 +89,7 @@ and 56. The overfill correction (ADR 0032) moves particles out of a cell the jet
 so a stiff liquid is pushed aside as freely as water. The GPU's stiff faces (ADR 0047) weight the correction solve
 too, which is why it does better than the CPU, but not enough. The fix belongs in the correction: hold a viscous
 cell's particles against it, or weight the correction's faces by the viscous row as ADR 0047 does the pressure's, on
-both paths; that is a solver change past this ADR. Speeds stayed under 7 m/s, 2 substeps; nothing ran away.
+both paths; that is a solver change past this ADR. (ADR 0081 found otherwise: the case pour started its rows inside the pool.) Speeds stayed under 7 m/s, 2 substeps; nothing ran away.
 
 Liquid nitrogen, 6 px on 2 px of water at 2.5 mm pixels: it boils off in 152 s, the water reaches 0 C by 60 s and
 sits there, and ice starts at 240 s, mostly from the cold fog pooled over the water after the nitrogen has gone (19 px
