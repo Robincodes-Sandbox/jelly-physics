@@ -3,7 +3,9 @@
 import { chromium } from '/Users/robin/Projects/node_modules/playwright/index.mjs';
 import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-export const W = 1600, H = 900;
+export const W = Number(process.env.JELLY_W ?? 1600), H = Number(process.env.JELLY_H ?? 900);
+// The window fit() sees (see open): 1700x1000 makes it pick 4 screen pixels a world pixel for the 1600x900 film.
+const [FW, FH] = (process.env.JELLY_WIN ?? '1700x1000').split('x').map(Number);
 export const URL = process.env.JELLY_URL ?? 'https://pixel-game-4.projects.localhost/';
 const CSS = `
 body > canvas,body > span,header,#tools,.pane .label,#branch-notes,#note{display:none!important}
@@ -21,7 +23,7 @@ export async function open({ record } = {}) {
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   await page.addStyleTag({ content: '' }).catch(() => {});
   // fit() picks whole-pixel scales from the window size; claim a larger window so it picks 4 (the canvas is forced to 1600x900, 3.92 per world pixel), keeping draw/erase aim true.
-  await page.addInitScript(() => { Object.defineProperty(window, 'innerWidth', { get: () => 1700 }); Object.defineProperty(window, 'innerHeight', { get: () => 1000 }); });
+  await page.addInitScript(([fw, fh]) => { Object.defineProperty(window, 'innerWidth', { get: () => fw }); Object.defineProperty(window, 'innerHeight', { get: () => fh }); }, [FW, FH]);
   await page.goto(URL);
   await page.addStyleTag({ content: CSS });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading') && document.querySelector('.pane canvas'), null, { timeout: 30000 });
@@ -56,7 +58,7 @@ export async function open({ record } = {}) {
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function finish(api, out, fps = 30) {
   clearInterval(api.guard); clearInterval(api.sampler); await api.cdp.send('Page.stopScreencast');
-  const dir = new URL('./frames', import.meta.url).pathname; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
+  const dir = new globalThis.URL('./frames', import.meta.url).pathname; rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   const f = api.frames, S = api.samples.filter((p, i, a) => i === 0 || p[1] >= a[i - 1][1]);
   const simAt = (w) => { // interpolate sim time at wall time w
     let lo = 0, hi = S.length - 1;
