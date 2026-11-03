@@ -171,7 +171,8 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
         }
     }
     let dense: Vec<bool> = smooth.iter().map(|&s| s >= SURFACE_THRESHOLD).collect();
-    let field = contiguous::Field { w, h, wall: &wall, grain: &grain };
+    let moving: Vec<bool> = snap.vx_m_s.iter().zip(&snap.vy_m_s).map(|(&vx, &vy)| vx.hypot(vy) > contiguous::FALL_M_S).collect();
+    let field = contiguous::Field { w, h, wall: &wall, grain: &grain, moving: &moving };
     let liquid = contiguous::seal(&field, &dense);
     for x in 0..w {
         let mut depth = 0usize;

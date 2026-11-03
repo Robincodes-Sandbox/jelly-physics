@@ -171,11 +171,24 @@ fn meets(x: i32, y: i32, dx: i32, dy: i32, r: i32, wet: u32) -> u32 {
         let a = x + dx * i; let b = y + dy * i;
         if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { return 0u; }
         let d = u32(b) * ctl.vw + u32(a);
-        if (terrain(d) != 0u) { return WALL; }
-        if ((atomicLoad(&flags[d]) & wet) != 0u) { return WET; }
-        if (atomicLoad(&tag[2u * npix() + d]) != 0u) { return GRAIN; }
+        let k = u32(i) << 8u;
+        if (terrain(d) != 0u) { return WALL | k; }
+        if ((atomicLoad(&flags[d]) & wet) != 0u) { return WET | k; }
+        let g = atomicLoad(&tag[2u * npix() + d]);
+        if (g != 0u) {
+            // A grain in flight closes nothing: a stream poured through spray would otherwise fill with liquid.
+            if (length(parts[min(g, P.np) - 1u].v) > FALL_M_S) { return 0u; }
+            return GRAIN | k;
+        }
     }
     return 0u;
+}
+
+// A seam: below and above both meet matter with at most SEAM pixels between, so a pixel-high gap along a sand bed's
+// top under water, or between two rows of grains, closes however long it runs. `d` and `u` as `meets` returns them.
+const SEAM: u32 = 2u;
+fn seam(d: u32, u: u32) -> bool {
+    return (d & 0xffu) != 0u && (u & 0xffu) != 0u && (d >> 8u) + (u >> 8u) <= SEAM + 1u;
 }
 
 // The liquid's body: every DENSE pixel, and one enclosed with the liquid among what it meets, so a pinhole in a sheet,
@@ -190,14 +203,16 @@ fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
     if ((fl & DENSE) != 0u) { atomicOr(&flags[c], LIQUID); return; }
     if (terrain(c) != 0u || atomicLoad(&tag[2u * npix() + c]) != 0u) { return; }
     let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
-    var any = 0u;
-    var ways = array<vec2<i32>, 4>(vec2<i32>(-1, 0), vec2<i32>(1, 0), vec2<i32>(0, -1), vec2<i32>(0, 1));
-    for (var i = 0u; i < 4u; i++) {
-        let m = meets(x, y, ways[i].x, ways[i].y, REACH_LIQUID, DENSE);
-        if (m == 0u) { return; }
-        any |= m;
-    }
-    if ((any & WET) != 0u) { atomicOr(&flags[c], LIQUID); }
+    // Below and above first: with nothing met on either, neither rule fills, and most of the air stops here.
+    let d = meets(x, y, 0, -1, REACH_LIQUID, DENSE);
+    if ((d & 0xffu) == 0u) { return; }
+    let u = meets(x, y, 0, 1, REACH_LIQUID, DENSE);
+    if ((u & 0xffu) == 0u) { return; }
+    if (seam(d, u) && ((d | u) & WET) != 0u) { atomicOr(&flags[c], LIQUID); return; }
+    let l = meets(x, y, -1, 0, REACH_LIQUID, DENSE);
+    let r = meets(x, y, 1, 0, REACH_LIQUID, DENSE);
+    let all = (l & 0xffu) != 0u && (r & 0xffu) != 0u;
+    if (all && ((l | r | d | u) & WET) != 0u) { atomicOr(&flags[c], LIQUID); }
 }
 
 // Each column from the top: depth counts liquid pixels from the surface and restarts at a gap, and the material is
@@ -264,6 +279,22 @@ fn spray(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicMax(&tag[npix() + c], tagged(k, mat(p)));
 }
 
+// One way from (x, y) as `grain_drawn` walks it: (what it met first as `meets` codes it, the grain's tag or 0), or
+// LIQ_MET when it reached the liquid's body first.
+const LIQ_MET: u32 = 0xffffffffu;
+fn grain_way(x: i32, y: i32, dx: i32, dy: i32) -> vec2<u32> {
+    for (var k = 1; k <= REACH_GRAIN; k++) {
+        let a = x + dx * k; let b = y + dy * k;
+        if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { break; }
+        let d = u32(b) * ctl.vw + u32(a);
+        if (terrain(d) != 0u) { return vec2<u32>(WALL | (u32(k) << 8u), 0u); }
+        let g = atomicLoad(&tag[2u * npix() + d]);
+        if (g == 0u && (atomicLoad(&flags[d]) & LIQUID) != 0u) { return vec2<u32>(LIQ_MET, 0u); }
+        if (g != 0u) { return vec2<u32>(GRAIN | (u32(k) << 8u), g); }
+    }
+    return vec2<u32>(0u, 0u);
+}
+
 // Grains rest about one to a pixel, so a pixel-per-grain bed leaves a quarter to a third of its pixels empty and the
 // background shows through (pixel-game-4#46). An empty pixel enclosed by grains (`meets`: every way meets a grain or
 // terrain, two at least grains, none the liquid's body) is inside the bed and takes the colour of the nearest grain
@@ -274,25 +305,34 @@ fn grain_drawn(c: u32) -> u32 {
     let own = atomicLoad(&tag[2u * npix() + c]);
     if (own != 0u || terrain(c) != 0u) { return own; }
     let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
-    var ways = array<vec2<i32>, 4>(vec2<i32>(0, -1), vec2<i32>(-1, 0), vec2<i32>(1, 0), vec2<i32>(0, 1));
-    var best = 0u; var near = 99; var grains = 0u;
+    // Below and above first: with nothing met on either way, neither rule draws, and most of the air stops here.
+    let dn = grain_way(x, y, 0, -1);
+    if (dn.x == 0u || dn.x == LIQ_MET) { return 0u; }
+    let up = grain_way(x, y, 0, 1);
+    if (up.x == 0u || up.x == LIQ_MET) { return 0u; }
+    let lf = grain_way(x, y, -1, 0);
+    let rt = grain_way(x, y, 1, 0);
+    if (lf.x == LIQ_MET || rt.x == LIQ_MET) { return 0u; }
+    // The nearest grain met, below first, then left, right, up.
+    let hits = array<vec2<u32>, 4>(dn, lf, rt, up);
+    var best = 0u; var near = 99u; var grains = 0u; var moving = 0u;
     for (var i = 0u; i < 4u; i++) {
-        let w = ways[i];
-        var hit = 0u;
-        for (var k = 1; k <= REACH_GRAIN; k++) {
-            let a = x + w.x * k; let b = y + w.y * k;
-            if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { break; }
-            let d = u32(b) * ctl.vw + u32(a);
-            if (terrain(d) != 0u) { hit = WALL; break; }
-            if ((atomicLoad(&flags[d]) & LIQUID) != 0u && atomicLoad(&tag[2u * npix() + d]) == 0u) { return 0u; }
-            let g = atomicLoad(&tag[2u * npix() + d]);
-            if (g != 0u) { hit = GRAIN; if (k < near) { near = k; best = g; } break; }
-        }
-        if (hit == 0u) { return 0u; }
-        grains += select(0u, 1u, hit == GRAIN);
+        let h = hits[i];
+        if ((h.x & 0xffu) != GRAIN) { continue; }
+        grains += 1u;
+        if ((h.x >> 8u) < near) { near = h.x >> 8u; best = h.y; }
+        moving |= select(1u, 2u, length(parts[min(h.y, P.np) - 1u].v) > FALL_M_S);
     }
-    return select(0u, best, grains >= 2u);
+    let all = lf.x != 0u && rt.x != 0u;
+    // Four ways with two grains among them, or a seam (below, above) with a grain on one side at least. Never between
+    // a moving grain and one at rest, where a stream or a splash meets its heap, so the heap is not drawn taller; a
+    // pixel between moving grains only is in flight (FLY), so the 3D look does not take a stream for ground.
+    if (moving == 3u) { return 0u; }
+    let du_grain = ((dn.x | up.x) & GRAIN) != 0u;
+    if ((all && grains >= 2u) || (seam(dn.x, up.x) && du_grain)) { return best | select(0u, FLY, moving == 2u); }
+    return 0u;
 }
+const FLY: u32 = 0x80000000u;
 
 @compute @workgroup_size(256)
 fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -304,13 +344,15 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
         atomicOr(&flags[c], SPRAY);
     }
     // Grains after drops, as the CPU draws them; empty pixels inside a bed sealed by a neighbour's grain.
-    let g = grain_drawn(c);
+    let gf = grain_drawn(c);
+    let g = gf & ~FLY;
     if (g != 0u) {
         let q = parts[min(g, P.np) - 1u];
         let m = q.m;
         img[c] = look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)];
         atomicAnd(&flags[c], ~SPRAY);
-        atomicOr(&flags[c], ((min(m & 0xffffu, 62u) + 1u) << GRAIN_AT) | select(0u, FALLING, q.v.y < -FALL_M_S));
+        let fall = (gf & FLY) != 0u || q.v.y < -FALL_M_S;
+        atomicOr(&flags[c], ((min(m & 0xffffu, 62u) + 1u) << GRAIN_AT) | select(0u, FALLING, fall));
     }
 }
 
@@ -343,7 +385,7 @@ fn thermal_colour(t: f32) -> vec3<f32> {
 
 // The particle drawn on pixel c, as the tags hold it: a grain, a drop, or the liquid under the surface; else none.
 fn drawn(c: u32) -> u32 {
-    let g = grain_drawn(c);
+    let g = grain_drawn(c) & ~FLY;
     if (g != 0u) { return g; }
     let d = atomicLoad(&tag[npix() + c]);
     if (d != 0u) { return d >> 5u; }
