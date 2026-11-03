@@ -77,10 +77,6 @@ body.phone #palette button[data-shift]::before{display:none}
 #size i.thumb{height:100%!important;background:#fff;box-shadow:0 0 0 1px #000}
 #size i[hidden]{display:none}
 #size-px{width:3.5em;text-align:right;color:var(--dim)}
-#shapes{display:flex;gap:6px}
-#shapes button{width:28px;height:28px;padding:0;display:grid;place-items:center;color:var(--dim)}
-#shapes button.on{color:var(--draw);border-color:var(--draw)}
-#shapes[hidden]{display:none}
 /* The keys: arrow caps lit while held, each pair in the colour of what it sets. */
 #keys{display:grid;grid-template-columns:50px 1fr;gap:8px 8px;align-items:center;margin-top:auto;padding-top:8px;color:var(--dim)}
 #keys .pad{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(2,14px);gap:2px}
@@ -154,7 +150,6 @@ body.phone #tools{width:auto;flex:1;min-height:0;overflow-y:auto;padding:8px;box
 body.phone #tools .modes button{width:48px;height:44px;flex:none}
 body.phone #palette .nm{max-width:100%;font-size:10px;padding:0 2px}
 body.phone #palette{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:4px}
-body.phone #shapes{grid-column:1/-1;grid-row:3}
 body.phone #keys{display:none}
 body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px 6px;background:#0d0f14cc;pointer-events:none;color:var(--dim);font-size:11px}
 @media (orientation:landscape){
@@ -211,7 +206,6 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <span id="size-px"></span>
   </div>
   <select id="brush" hidden></select>
-  <div id="shapes"><button id="s-circle" data-icon="circle" data-px="18" data-key="O" title="round brush (O flips)" aria-label="round brush"></button><button id="s-square" data-icon="square" data-px="18" data-key="O" title="square brush (O flips)" aria-label="square brush"></button></div>
   <div id="keys">
     <div class="pad">
       <span></span><span class="cap v" data-k="ArrowUp"></span><span></span>

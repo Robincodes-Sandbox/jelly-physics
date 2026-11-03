@@ -40,6 +40,9 @@ for (const [w, h, touch] of [[1920, 1080], [2560, 1080], [1366, 768], [390, 844,
       phone: document.body.classList.contains('phone'),
       toolsBox: [r(tools).left, r(tools).top, r(tools).right, r(tools).bottom].map(Math.round),
       tiles: document.querySelectorAll('#palette button').length,
+      shapes: !!document.getElementById('shapes'),
+      scn: !!document.querySelector('header #scn .drop-btn'),
+      bar: [...document.querySelectorAll('header > *')].every((e) => { const b = r(e), hb = r(e.parentElement); return !b.width || (b.left >= hb.left - 1 && b.right <= hb.right + 1); }),
     };
   });
   const fails = [];
@@ -50,6 +53,9 @@ for (const [w, h, touch] of [[1920, 1080], [2560, 1080], [1366, 768], [390, 844,
   if (touch && tl < cr && cl < tr && tt < cb && ct < tb) fails.push('tools cover the canvas');
   if (touch && Math.min(cr - cl, cb - ct) < 150) fails.push(`canvas only ${cr - cl}x${cb - ct}`);
   if (m.tiles < 17) fails.push(`${m.tiles} material tiles`);
+  if (m.shapes) fails.push('the brush shape buttons are back (#68: every brush is round)');
+  if (!m.scn) fails.push('no scenario picker in the top bar');
+  if (!m.bar) fails.push('the top bar overflows');
   if (m.canvas[0] < 0 || m.canvas[1] < 0 || m.canvas[2] > m.innerW || m.canvas[3] > m.innerH) fails.push('canvas outside the viewport');
   if (m.canvasH > MAX_H) fails.push(`canvas ${m.canvasH}px tall`);
   if (!touch && m.footer > m.innerH) fails.push('footer below the fold');

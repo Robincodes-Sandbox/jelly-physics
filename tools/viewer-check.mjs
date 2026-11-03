@@ -48,6 +48,15 @@ try {
     if (!pass) ok = false;
   }
   console.log(`keys    ${keys.join('  ')}`);
+  // Every brush is round (pixel-game-4#68): no shape buttons, and O does nothing.
+  await page.keyboard.press('KeyB');
+  const before2 = await picked();
+  await page.keyboard.press('KeyO');
+  const round = await page.evaluate(() => !document.getElementById('shapes') && !document.getElementById('s-square'));
+  const same = (await picked()).join(',') === before2.join(',');
+  console.log(`brush   ${round && same ? 'round only, O does nothing' : 'shape buttons or O still there'}`);
+  if (!round || !same) ok = false;
+  await page.keyboard.press('KeyQ');
 } catch (e) {
   console.log(`failed  ${e.message.split('\n')[0]}`);
   ok = false;

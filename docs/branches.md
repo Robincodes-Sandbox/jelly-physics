@@ -4,6 +4,40 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## pad-menu
+
+Tickets pixel-game-4#66 (drawing stalls the main thread), #65 (controller layout v2) and #68 (the hose fires from
+the circle; no square brush). Worktree `~/Projects/pixel-game-4-padmenu`, from master 533aa7c. Not merged.
+
+### State
+- #66: the overlay (`tools.js` `drawOverlay`) repaints only what changed: the stroke's new rectangles, last frame's
+  ring and marks put back, the new ones, sent as one dirty rectangle. Before, every frame rebuilt the whole picture and
+  filtered the ring through a Set. Mac, headless, rAF uncapped, a 128 px stroke at high: GPU 12.4 to 0.33 ms script a
+  frame, 79 to 240 fps; `?gpu=0` 70.6 to 44.4 ms (the rest is the CPU sim itself), long tasks 28 to 1 per 2 s. With
+  the CPU throttled 2x the old build matches Robin's PC (30 long tasks per 2 s), so the PC runs this JS about 2x slower
+  than the Mac. `tools/stroke-perf.mjs` measures it, `tools/overlay-check.mjs` checks the new overlay against the old
+  one pixel for pixel. Raw rows in target/stroke-perf/.
+- #65: left stick the cursor, right stick the hose's direction (the pressure stays), d-pad up/down pressure and
+  left/right size, RT/LT pour/erase, RB held the material wheel (`wheel.js`: the digit places inside, the shifted
+  places outside, a full push reaches the outer ring, the d-pad steps, letting go takes it), A and Back the next tool
+  (hose, draw, erase, heat), B erase on and off, X pause, Start the menu (`menu.js`: continue, pause, restart, start
+  again, scenario, settings with quality, maps and info). LB, Y and the stick clicks are free. Pad input hides the top
+  bar's controls ("start: menu" stands in) until the mouse moves or a key goes down. The top bar has a scenario
+  dropdown (STARTS), asked first.
+- #68: the hose cursor is the circle the nozzle is; each line of the jet starts on the circle's front rim
+  (`pour.rs` `rim`), and `jet_shift` measures the rock from there. `rimtrace` (harness example): all 48 first-tick
+  particles of a 24 px hose within -0.3 to 1.2 px of the rim at every aim (before: 46 of 48 inside the circle), the
+  same count. The tap rule and the CPU pour start at the circle's bottom. The round/square toggle is gone (#shapes, O).
+
+### Try
+- https://pixel-game-4.projects.localhost/b/pad-menu/ with a controller: RB for the wheel, Start for the menu.
+- A long wide stroke at high quality: the cursor should stay smooth while drawing.
+- The hose at a large size: the stream leaves the circle's edge on the aim side.
+
+### Resume
+- Checks: `NODE_EXTRA_CA_CERTS=... node tools/{viewer,pad,layout}-check.mjs <url>` on GPU and `?gpu=0`.
+- Rough: on a flat behind the front the nozzle narrows (`world`) but the drawn circle does not.
+
 ## viewer-tidy
 
 Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's

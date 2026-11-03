@@ -107,7 +107,7 @@ function stepFlats(view) {
     return b;
   });
   row.append(...buttons);
-  document.getElementById('shapes')?.before(row);
+  document.getElementById('keys')?.before(row);
   function pick(k) {
     flat = Math.max(0, Math.min(n - 1, k));
     view.set_flat(flat);

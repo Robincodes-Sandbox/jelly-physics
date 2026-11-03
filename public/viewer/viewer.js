@@ -64,11 +64,11 @@ let owed = 0;
 let last = performance.now();
 let simSpent = 0, realSpent = 0;
 let material = 0;
-// The tool mode (tools.js), the material picked in each, the draw brush's shape, the stroke being drawn and the
+// The tool mode (tools.js), the material picked in each, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
 const saved = prefs.load();
 hose.init(saved.hose);
-let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', shape = 'circle', stroke = null, over = null, dirty = true;
+let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
@@ -441,7 +441,7 @@ function activate(t) {
   if (id && offered(pane.h, id, !!pane.view)) choose(m, id);
 }
 
-// The mode's buttons, palette and shape row; the keys' hose rows dim away from the hose.
+// The mode's buttons and palette; the keys' hose rows dim away from the hose.
 function setMode(m) {
   if (m === 'heat' && !HEAT_TOOL) m = 'drop';
   mode = m;
@@ -451,16 +451,9 @@ function setMode(m) {
   $('m-erase').classList.toggle('on', m === 'erase');
   $('m-heat').classList.toggle('on', m === 'heat');
   $('m-heat').hidden = !HEAT_TOOL;
-  $('shapes').hidden = m === 'drop' || m === 'heat';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
   hose.sizes(m === 'drop'); showSize(); dirty = true;
-}
-function setShape(s) {
-  shape = s;
-  $('s-circle').classList.toggle('on', s === 'circle');
-  $('s-square').classList.toggle('on', s === 'square');
-  dirty = true;
 }
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
@@ -503,14 +496,11 @@ function showSize() {
   $('size-px').textContent = `${s.value} px`;
 }
 $('size').oninput = () => { $('brush').selectedIndex = Number($('size').value); showSize(); dirty = true; };
-$('s-circle').onclick = () => setShape('circle');
-$('s-square').onclick = () => setShape('square');
 for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
 if (saved.brush && [...$('brush').options].some((o) => o.value === saved.brush)) $('brush').value = saved.brush;
 maps.temp.on = !!saved.temp;
 maps.pressure.on = !saved.temp && !!saved.pressure;
 $('brush').onchange = () => { showSize(); dirty = true; };
-setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden) return;
   // The materials by place, on the key's code so that shift and the digit work on any layout.
@@ -535,7 +525,6 @@ addEventListener('keydown', (e) => {
   if (k === 'i') $('info-btn').click();
   if (k === 't' && !maps.temp.disabled) maps.temp.flip();
   if (k === 'p' && !maps.pressure.hidden) maps.pressure.flip();
-  if (k === 'o' && !$('shapes').hidden) setShape(shape === 'circle' ? 'square' : 'circle');
 });
 // The keys drawn in the tools light while held.
 for (const [type, down] of [['keydown', true], ['keyup', false]]) {
@@ -557,17 +546,16 @@ function overlay() {
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
   const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
   const ring = RING[pointer.erase ? 'erase' : mode];
-  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, mode === 'drop' && !pointer.erase ? 'square' : mode === 'drop' || mode === 'heat' ? 'circle' : shape, marks, ring);
+  drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, marks, ring);
 }
 
 // The draw stroke and the eraser along the path since the last tick; true when the pointer was used so.
 function brush(erase) {
   const r = brushPx();
-  const s = mode === 'drop' || mode === 'heat' ? 'circle' : shape;
   if (pointer.erase) {
-    along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, erase);
+    along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, erase);
   } else {
-    along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, s, (x0, y0, x1, y1) => stroke.add(x0, y0, x1, y1));
+    along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, (x0, y0, x1, y1) => stroke.add(x0, y0, x1, y1));
     dirty = true;
   }
   pointer.lx = pointer.x; pointer.ly = pointer.y;
@@ -587,7 +575,8 @@ function tool(h) {
   if (mode === 'draw' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
   if (mode === 'heat') return;
   const r = brushPx();
-  jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y, r, ROWS_PER_S * DENSITY);
+  // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68).
+  jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y - (r >> 1), r, ROWS_PER_S * DENSITY);
 }
 
 function draw() {
@@ -878,7 +867,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, shape, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density, temp: maps.temp.on, pressure: maps.pressure.on,
   start: $('start').value, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

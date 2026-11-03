@@ -79,7 +79,6 @@ await drag(0.1, 0.9, 0.9, 0.9, 1.5);
 await watch('puddle', 2);
 // A plank onto it from high up.
 await page.click('#m-draw');
-await page.click('#s-square');
 await pick('wood');
 await drag(0.35, 0.25, 0.6, 0.25, 0.3);
 await watch('plank-on-puddle', 3);

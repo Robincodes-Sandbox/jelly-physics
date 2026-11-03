@@ -3,11 +3,10 @@
 // and, on release, becomes its material and acts as it: drawn sand slumps, drawn water flows. Both paths take the
 // same rectangles, so the tools carry over to the CPU sandbox as they are.
 
-// The brush's rows as rectangles [x0, y0, x1, y1), ends exclusive, centred on pixel (x, y): a square r wide, or the
-// pixels whose centres lie within r/2 of the brush's centre.
-export function brushRows(x, y, r, shape) {
+// The brush's rows as rectangles [x0, y0, x1, y1), ends exclusive, centred on pixel (x, y): the pixels whose centres
+// lie within r/2 of the brush's centre. Every brush is round (pixel-game-4#68).
+export function brushRows(x, y, r) {
   const x0 = x - (r >> 1), y0 = y - (r >> 1);
-  if (shape === 'square') return [[x0, y0, x0 + r, y0 + r]];
   const c = (r - 1) / 2, rr = (r / 2) * (r / 2);
   const rows = [];
   for (let j = 0; j < r; j++) {
@@ -20,11 +19,11 @@ export function brushRows(x, y, r, shape) {
 }
 
 // Brushes along the segment from (ax, ay) to (bx, by), half a brush apart, so a fast drag leaves no gaps.
-export function along(ax, ay, bx, by, r, shape, f) {
+export function along(ax, ay, bx, by, r, f) {
   const dx = bx - ax, dy = by - ay;
   const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, r / 2)));
   for (let i = 1; i <= n; i++) {
-    for (const q of brushRows(Math.round(ax + dx * i / n), Math.round(ay + dy * i / n), r, shape)) f(...q);
+    for (const q of brushRows(Math.round(ax + dx * i / n), Math.round(ay + dy * i / n), r)) f(...q);
   }
 }
 
@@ -84,15 +83,15 @@ export class Stroke {
 }
 
 // The brush's ring as offsets from its centre pixel, [dx, dy, edge] with edge 1 for the inner (tool's colour) pixel
-// and 0 for the dark pixel outside it; one list per size and shape, made once.
+// and 0 for the dark pixel outside it; one list per size, made once.
 const rings = new Map();
-function ringOf(r, shape) {
-  const key = `${r} ${shape}`;
+function ringOf(r) {
+  const key = r;
   let out = rings.get(key);
   if (out) return out;
   // The brush on a grid with a pixel of margin all round, centred where brushRows puts it.
   const n = r + 2, o = (r >> 1) + 1, grid = new Uint8Array(n * n);
-  for (const [x0, y0, x1, y1] of brushRows(0, 0, r, shape)) {
+  for (const [x0, y0, x1, y1] of brushRows(0, 0, r)) {
     for (let y = y0; y < y1; y++) grid.fill(1, (y + o) * n + x0 + o, (y + o) * n + x1 + o);
   }
   const inner = [], outer = new Set();
@@ -121,7 +120,7 @@ const held = new WeakMap();
 // The brush's edge is a ring two pixels deep, `ring` ([r, g, b], the tool's colour) inside and near black outside, so
 // it reads on water, sand and the backdrop alike. Only what changed is painted and sent (pixel-game-4#66): the
 // stroke's new rectangles, the last ring and marks put back from the stroke, the new ones, within one dirty rectangle.
-export function drawOverlay(ctx, stroke, rgb, at, r, shape, marks = [], ring = [230, 231, 234]) {
+export function drawOverlay(ctx, stroke, rgb, at, r, marks = [], ring = [230, 231, 234]) {
   const { w, h } = stroke;
   const [cr, cg, cb] = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
   let s = held.get(ctx);
@@ -173,7 +172,7 @@ export function drawOverlay(ctx, stroke, rgb, at, r, shape, marks = [], ring = [
     grow(vx, h - 1 - vy, vx + 1, h - vy);
   };
   if (at) {
-    const o = ringOf(r, shape);
+    const o = ringOf(r);
     // The dark outside first, then the tool's colour, so an inner pixel always wins where both fall.
     for (const pass of [0, 1]) {
       for (let i = 0; i < o.length; i += 3) {
