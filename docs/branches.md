@@ -219,6 +219,12 @@ Ticket pixel-game-4#61, ADR 0080. Worktree `~/Projects/pixel-game-4-poolfire`, f
 - Cases: `air/pool-fire-keeps-burning` (air path, expansion on, still lit at 12 s), `heat-fire/deep-pool-holds-its-burn`
   (fire pixels, expansion on, 5.3e-4 kg/s over 25 s), `heat-fire/steam-clears` (fog gone within 6.5 s of letting
   go, steam still in the air). `air/pool-fire` stays pinned at expansion 0.
+- Viewer (3 Nov, /b/pool-fire/, WebGPU): an oil pool 408 px across, lit 0.5 s at its middle, covered by fire in
+  about 3 s and burning steadily to 26 s: bright flame pixels 2000-2950 on the canvas against 590 before lighting.
+- Against master 4f05e18 (GPU): heat, air, heat-fire and nitrogen cases unchanged or better; look/steam never
+  settles on master (fog at 12 s) and settles at 5.65 s here (band 5); look/fire-spread's flame min now passes
+  (0 -> 0.04); look/fire-pool is WRONG on both, flame min 0 still, and its flame height mean 4..12 s rises to 0.51 m
+  against a 0.12-0.45 band now that it keeps burning. flats/lava-look-columns WRONG is the same on master.
 - Rough: the air path's flame does not spread (no flame propagation in the air), so it burns 6-18 cm of the pool;
   look/steam is still WRONG at 5.65 s against Robin's 5 s; LN2 fog is not covered (nitrogen in the steam slot needs
   a temperature rule and its own slot).
