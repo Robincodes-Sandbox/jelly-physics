@@ -4,6 +4,24 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## contiguous-matter
+
+Ticket pixel-game-4#46, ADR 0073: no background between grains in a bed, no pinholes in the liquid's body.
+
+### State
+- Grains tag their own pixel; an empty pixel enclosed by grains (each of left, right, down, up meets a grain or
+  terrain within 4 px, two at least grains) takes the nearest grain's colour. A `seal` kernel after `boxsum` makes an
+  enclosed empty pixel liquid when what it meets includes the liquid. CPU renderer ported the same
+  (`crates/render/src/contiguous.rs`); the GPU-CPU picture tests hold.
+- Background inside a material's region (`--example contiguity`): settled sand bed 27.4 -> 0.7 %, sand under water
+  32.8 -> 1.7 %, falling sand 27.1 -> 9.5 %; water pool 0.9 -> 0.8 %, falling water 6.1 -> 5.9 %. The falling
+  stream's big holes are the sim's: the 64 px stream's rows separate as it narrows.
+- `view` 0.23 ms on the sand pour (master 0.20), 0.24 on water (0.23), inside its 0.25.
+
+### Try
+- Pour sand into the empty sandbox, then into water: the heap reads as one surface of grains, no black specks.
+- Pour water on a sand heap: the pool's edge against the sand has no black seam.
+
 ## reactions
 
 Current work: materials that change form and react: heat, ice, fire, smoke, steam, salt. Not merged to master yet.
