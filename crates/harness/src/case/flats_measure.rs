@@ -110,6 +110,7 @@ pub const NAMES: &[(&str, &str)] = &[
     ("asleep_share", ""),
     ("speed_p50_px_s", "px/s"),
     ("speed_p90_px_s", "px/s"),
+    ("speed_mean_px_s", "px/s"),
     ("rest_cells", ""),
     ("sleep_ms", "ms"),
 ];
@@ -489,6 +490,12 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
             v.sort_by(f64::total_cmp);
             let q = if n == "speed_p50_px_s" { 0.5 } else { 0.9 };
             v.get(((v.len() as f64 - 1.0) * q).round() as usize).copied().unwrap_or(f64::NAN)
+        }
+        // A region's mean velocity, the measure for a heap at rest (docs/learnings/settle.md: per-particle stillness
+        // never passes on the GPU).
+        "speed_mean_px_s" => {
+            let v: Vec<f64> = chosen(s, fl).map(|c| f64::from(c.3 / s.pixel_m)).filter(|v| v.is_finite()).collect();
+            if v.is_empty() { f64::NAN } else { v.iter().sum::<f64>() / v.len() as f64 }
         }
         "vmax" => f64::from(s.vmax),
         "substeps" => f64::from(s.substeps),

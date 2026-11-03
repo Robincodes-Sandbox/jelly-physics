@@ -42,6 +42,18 @@ Ways forward, cheapest first:
    substep until both hold.
 4. Elastoplastic grains on the GPU: explicit stress, more substeps, ADR 0009's numbers.
 
+## Bug 1 solved: slip sorted grains with no liquid (2026-11-03, ADR 0075)
+
+- The overturn was ADR 0037's slip, not friction: a cell of soil and gravel counted as mixed, so the gravel drifted
+  down through the packing by density. Slip now needs a liquid in the cell, on both paths. `granular/gravel-*-on-soil`
+  pass on the GPU and on the CPU with settling off; `flats/gravel-summit` and `gravel-on-sleeping-island` stand on
+  the soil (re-banded to 52 px); a turf-over-soil heap in the viewer sleeps from about 12 s (#58).
+- The creep is still there, a separate cause: `flats/gravel-on-dry-soil`'s heap spreads 0.2 to 0.4 px/s with the soil
+  steady under it (59 px at 4 s, 51.8 at 16 s), and the flats gravel heaps stand at 24 to 27 degrees against phi 30.
+  The options above (warm start, disc coupling, a converged stress solve) are for that now, not for the overturn.
+- Soil on snow (`granular/soil-poured-on-snow`) still sinks, half as far as before: 23 px against 14, 0.7 px/s at
+  10 s. Snow is a grain, so it is the creep letting a five-to-one density pair turn over, not slip.
+
 ## #10, blast debris that never settles: two causes (2026-10-26)
 
 - **The blow-ups were the pressure solve.** A crater in packed ground or the bunker's face leaves one- or two-cell

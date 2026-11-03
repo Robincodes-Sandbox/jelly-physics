@@ -4,6 +4,23 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## grain-slip
+
+Tickets pixel-game-4#55 (grains through grains), #58 (GPU heaps not settling), the overturn half of #6, ADR 0075.
+
+### State
+- Slip needs a liquid in the cell, on the GPU (`mix.wgsl`) and the CPU (`grid.rs`): a packing of grains no longer
+  sorts by density, so gravel stays on soil; soil on snow sinks half as far, still WRONG (the creep below). `granular/gravel-*-on-soil` pass on both paths.
+- A turf-over-soil heap from the hose: mean speed under 1 cm/s within 3 s of the pour (1.42 -> 0.23 px/s), its soil
+  0.88 to 0.94 asleep from 12 s, and in the browser its core stops changing from 13.5 s (master: 6 to 9 % of it every
+  half second to 20 s). It stands steeper, soil under a turf cover.
+- Rough: gravel heaps still creep, 0.2 to 0.4 px/s, and stand at 24 to 27 degrees (#6, master alike); the heap is
+  only fully still about 6 s after the pour.
+
+### Try
+- Pour soil a few seconds, then turf over it: the heap stops and the turf stays on top.
+- Pour gravel on soil: it heaps on top instead of filtering down. Soil on snow still sinks in slowly.
+
 ## heat-fire
 
 Tickets pixel-game-4#53 (overlays) and #54 (heat that matters, fire and smoke), ADR 0074.

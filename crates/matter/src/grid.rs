@@ -48,7 +48,7 @@ pub struct Mac {
     /// Mass-weighted dynamic viscosity of the cell's liquid, Pa s; grains and empty cells read 0.
     pub viscosity_pa_s: Vec<f32>,
     pub p: Vec<f32>,
-    /// The cell holds particles of more than one density; only then does anything slip (slip.rs).
+    /// The cell holds particles of more than one density, a liquid among them; only then does anything slip (slip.rs).
     pub mixed: Vec<bool>,
     pub solid_px: Vec<bool>,
     /// Per cell row, the cells `[a, e)` the passes visit: the rows' particles widened by `REACH` cells each way. Every
@@ -257,6 +257,9 @@ impl Mac {
                     self.cohesion_pa[c] /= self.gmass[c];
                 }
                 self.granular[c] = self.gmass[c] * 2.0 > self.cmass[c];
+                // Grains with only grains have no fluid to settle through: a packing does not sort by density at rest
+                // (ADR 0075), so slip needs a liquid in the cell.
+                self.mixed[c] &= self.gmass[c] < self.cmass[c];
                 self.cell[c] = if solid >= 2 {
                     SOLID
                 } else if self.occupancy[c] >= fill {

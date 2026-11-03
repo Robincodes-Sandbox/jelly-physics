@@ -1139,7 +1139,7 @@ reduce = "span"
 from = 4.0
 range = [0, 2]
 kind = "law"
-basis = "grains at rest on grains are a solid: under Mohr-Coulomb (phi 30 deg, 5 kPa) a soil bed carries a gravel heap a few tens of cm tall many times over, so once the pour has landed the gravel's mean height moves under 2 px. Measured 2026-10-09: 52 px at 4 s to 29 at 8 s, the soil rising 28 to 40 round it: no water anywhere, so it is gravel over soil as such, not pore pressure in the island. WRONG."
+basis = "grains at rest on grains are a solid: under Mohr-Coulomb (phi 30 deg, 5 kPa) a soil bed carries a gravel heap a few tens of cm tall many times over, so once the pour has landed the gravel's mean height moves under 2 px. Measured 2026-10-09: 52 px at 4 s to 29 at 8 s, the soil rising 28 to 40 round it: no water anywhere, so it is gravel over soil as such, not pore pressure in the island. WRONG. 3 Nov, after ADR 0075 (slip needs a liquid): 59 px at 4 s to 54 at 8 s and 51.8 at 16 s, the soil steady at 17.4: no longer sinking, the heap spreading at 0.2 to 0.4 px/s, the frictional creep of pixel-game-4#6. Still WRONG."
 [[case.expect]]
 series = "gravel_all"
 reduce = "span"
