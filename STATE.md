@@ -1,5 +1,13 @@
 # State
 
+## Latest (2026-11-03, evening): layered-black merged (#49), not shipped
+
+- Robin on #46 live: still black pixels in motion, water pixels on sand. `--example layered` (six layers poured,
+  every tick judged; `-- compare` makes the table and contact sheet): background inside matter 404 -> 178 px a frame
+  in motion, 282 -> 150 at rest. Causes: the fill gave up at the sealed liquid (wet beds), seam 2, no fill between
+  moving and resting grains. Lone water on sand while pouring is mostly real drops (the sim); the picture's 3.8 -> 0.7.
+  ADR 0073 amendment; view 0.22-0.25 of 0.25 ms (no headroom). Rough: #47 tears, an oil-on-water gap band, CPU optics.
+
 ## Latest (2026-11-03): contiguous matter merged, master 07fe064, not shipped
 
 - #46 (Robin: little black specks in sand): grains drew one pixel per particle in a 2x2 cell of four, so a bed was
