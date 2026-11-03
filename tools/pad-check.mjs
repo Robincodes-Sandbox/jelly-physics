@@ -106,6 +106,13 @@ try {
   const p1 = await particles();
   check('RT held pours', s.pressing === 'pour' && s.pointer.down && !s.pointer.erase && p1 > p0, { pressing: s.pressing, down: s.pointer.down, particles: `${p0} to ${p1}` });
   check('RT let go stops', !(await st()).pointer.down);
+  // The circle over the floor: the pour starts at its bottom, kept inside the world (pixel-game-4#68).
+  await axes([0, 1, 0, 0]); await wait(2000); await axes([0, 0, 0, 0]); await wait(50);
+  const p2 = await particles();
+  await button(B.RT, 1); await wait(800);
+  const p3 = await particles(); s = await st();
+  await button(B.RT, 0); await wait(100);
+  check('RT pours with the circle on the floor', p3 > p2, { y: s.pointer.y, brush: s.brush, particles: `${p2} to ${p3}` });
   await button(B.LT, 1); await wait(300);
   s = await st();
   check('LT held erases', s.pressing === 'erase' && s.pointer.down && s.pointer.erase);

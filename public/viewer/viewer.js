@@ -583,8 +583,9 @@ function tool(h) {
   if (mode === 'draw' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
   if (mode === 'heat') return;
   const r = brushPx();
-  // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68).
-  jp.jp_pour(h, material, pointer.x - (r >> 1), pointer.y - (r >> 1), r, ROWS_PER_S * DENSITY);
+  // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68); never below the world's floor,
+  // where the sim drops what it spawns.
+  jp.jp_pour(h, material, pointer.x - (r >> 1), Math.max(0, pointer.y - (r >> 1)), r, ROWS_PER_S * DENSITY);
 }
 
 function draw() {
