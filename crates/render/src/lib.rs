@@ -2,6 +2,7 @@
 //! in their own colour, solid terrain and bodies as crisp pixels. Reads the snapshot only. Display maths need not be
 //! deterministic, so this crate may use the platform's `exp`.
 
+pub mod contiguous;
 pub mod glow;
 pub mod optics;
 
@@ -140,12 +141,44 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
             smooth[y * w + x] = s / 9.0;
         }
     }
+    // What `contiguous` reads (ADR 0073): the fixed pixels (world pixels other than liquid, and bodies), each pixel's
+    // grain (the last drawn, index plus one) and the liquid's body, sealed.
+    let bodies = body_pixels(snap, table, &inside);
+    let mut wall = vec![false; w * h];
+    for c in &snap.chunks {
+        for (i, &m) in c.material.iter().enumerate() {
+            if m == 0 || is_liquid(m) {
+                continue;
+            }
+            let (x, y) = ((c.key.x * cs + i as i32 % cs) as f32 + 0.5, (c.key.y * cs + i as i32 / cs) as f32 + 0.5);
+            if let Some((x, y)) = inside(x, y) {
+                wall[y * w + x] = true;
+            }
+        }
+    }
+    for &(x, y, _) in &bodies {
+        wall[y * w + x] = true;
+    }
+    let mut grain = vec![0usize; w * h];
+    for k in 0..snap.px.len() {
+        if table.family(jp_materials::MaterialId(snap.material[k])) != Some(Family::Granular) {
+            continue;
+        }
+        if let Some((x, y)) = inside(snap.px[k], snap.py[k])
+            && !wall[y * w + x]
+        {
+            grain[y * w + x] = k + 1;
+        }
+    }
+    let dense: Vec<bool> = smooth.iter().map(|&s| s >= SURFACE_THRESHOLD).collect();
+    let field = contiguous::Field { w, h, wall: &wall, grain: &grain };
+    let liquid = contiguous::seal(&field, &dense);
     for x in 0..w {
         let mut depth = 0usize;
         let mut mat = 0u16;
         for y in (0..h).rev() {
             let i = y * w + x;
-            if smooth[i] < SURFACE_THRESHOLD {
+            if !liquid[i] {
                 depth = 0;
                 continue;
             }
@@ -198,45 +231,26 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
             continue;
         }
         if let Some((x, y)) = inside(snap.px[k], snap.py[k])
-            && smooth[y * w + x] < SURFACE_THRESHOLD
+            && !liquid[y * w + x]
         {
             img.put(x, y, spray_rgb(m));
         }
     }
 
-    // Grains: one pixel each, in their own colour, so colour travels with the grain.
-    for k in 0..snap.px.len() {
-        let id = jp_materials::MaterialId(snap.material[k]);
-        let Some(m) = table.get(id) else { continue };
-        if m.family != Family::Granular {
+    // Grains: one pixel each, in their own colour, so colour travels with the grain; an empty pixel inside a bed takes
+    // its nearest grain's (`contiguous`).
+    for i in 0..w * h {
+        let g = contiguous::grain_drawn(&field, i, &liquid);
+        if g == 0 {
             continue;
         }
-        if let Some((x, y)) = inside(snap.px[k], snap.py[k]) {
-            img.put(x, y, seeded(m.colour_rgb, m.colour_spread, snap.seed[k]));
-        }
+        let k = g - 1;
+        let Some(m) = table.get(jp_materials::MaterialId(snap.material[k])) else { continue };
+        img.put(i % w, i / w, seeded(m.colour_rgb, m.colour_spread, snap.seed[k]));
     }
 
-    // Bodies: each screen pixel maps back into the body's frame and takes the mask pixel it lands in, so a turned
-    // body stays crisp and has no holes.
-    for b in &snap.bodies {
-        let corners = [(0.0, 0.0), (b.w as f32, 0.0), (0.0, b.h as f32), (b.w as f32, b.h as f32)]
-            .map(|(u, v)| (b.x_px + u * b.cos - v * b.sin, b.y_px + u * b.sin + v * b.cos));
-        let lo = |f: fn(&(f32, f32)) -> f32| corners.iter().map(f).fold(f32::INFINITY, f32::min).floor() as i32;
-        let hi = |f: fn(&(f32, f32)) -> f32| corners.iter().map(f).fold(f32::NEG_INFINITY, f32::max).ceil() as i32;
-        for y in lo(|c| c.1)..hi(|c| c.1) {
-            for x in lo(|c| c.0)..hi(|c| c.0) {
-                let (dx, dy) = (x as f32 + 0.5 - b.x_px, y as f32 + 0.5 - b.y_px);
-                let (u, v) = ((dx * b.cos + dy * b.sin).floor() as i32, (-dx * b.sin + dy * b.cos).floor() as i32);
-                if u < 0 || v < 0 || u >= b.w || v >= b.h {
-                    continue;
-                }
-                let i = (v * b.w + u) as usize;
-                let Some(m) = table.get(jp_materials::MaterialId(b.material[i])) else { continue };
-                if let Some((x, y)) = inside(x as f32 + 0.5, y as f32 + 0.5) {
-                    img.put(x, y, seeded(m.colour_rgb, m.colour_spread, b.seed[i]));
-                }
-            }
-        }
+    for (x, y, c) in bodies {
+        img.put(x, y, c);
     }
 
     // World pixels: terrain, and settled grains, which look as they did moving. Settled liquid is drawn above.
@@ -254,4 +268,31 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
         }
     }
     img
+}
+
+/// Each body's pixels in the view, with their colours. Each screen pixel maps back into the body's frame and takes the
+/// mask pixel it lands in, so a turned body stays crisp and has no holes.
+fn body_pixels(snap: &Snapshot, table: &Table, inside: &dyn Fn(f32, f32) -> Option<(usize, usize)>) -> Vec<(usize, usize, [u8; 3])> {
+    let mut out = Vec::new();
+    for b in &snap.bodies {
+        let corners = [(0.0, 0.0), (b.w as f32, 0.0), (0.0, b.h as f32), (b.w as f32, b.h as f32)]
+            .map(|(u, v)| (b.x_px + u * b.cos - v * b.sin, b.y_px + u * b.sin + v * b.cos));
+        let lo = |f: fn(&(f32, f32)) -> f32| corners.iter().map(f).fold(f32::INFINITY, f32::min).floor() as i32;
+        let hi = |f: fn(&(f32, f32)) -> f32| corners.iter().map(f).fold(f32::NEG_INFINITY, f32::max).ceil() as i32;
+        for y in lo(|c| c.1)..hi(|c| c.1) {
+            for x in lo(|c| c.0)..hi(|c| c.0) {
+                let (dx, dy) = (x as f32 + 0.5 - b.x_px, y as f32 + 0.5 - b.y_px);
+                let (u, v) = ((dx * b.cos + dy * b.sin).floor() as i32, (-dx * b.sin + dy * b.cos).floor() as i32);
+                if u < 0 || v < 0 || u >= b.w || v >= b.h {
+                    continue;
+                }
+                let i = (v * b.w + u) as usize;
+                let Some(m) = table.get(jp_materials::MaterialId(b.material[i])) else { continue };
+                if let Some((x, y)) = inside(x as f32 + 0.5, y as f32 + 0.5) {
+                    out.push((x, y, seeded(m.colour_rgb, m.colour_spread, b.seed[i])));
+                }
+            }
+        }
+    }
+    out
 }
