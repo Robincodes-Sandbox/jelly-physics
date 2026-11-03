@@ -84,8 +84,14 @@ hose, 38k, costs 1.4 ms.
 - A fountain's landing throws a second sheet higher than the jet's own apex (6.9 m up, 10.4 m back); the band
   carries it as it is, and in the sandbox some goes over the walls, which end 3 cells under the edge, and leaves at
   the sides (1,190 of 38k in `jp budget fountain`). That is the sides' rule, unchanged; the overshoot is the grid's.
-- `flats/hose-underwater` now fails its pack law (p99 5 against 4, at one sample): about 3,700 particles master
-  deleted over the top fall back in while the hose runs. With `band_screens = 0` it passes at master's count.
+- `flats/hose-underwater` now fails its pack law (p99 5 against 4, at t 0.6 only; #69). It is not the re-entry. The
+  flat's edge is at pixel row 227 (with `band_screens = 0` no particle stands higher) and the measure counts every
+  particle under the flat's stride, row 256, so rows 227 to 255 are band. At t 0.6, 278 of 26,104 water pixels hold 5
+  or more, over the 1 % that moves p99 to 5; 72 of them are in the band, the rising jet's front at rows 251 to 255
+  (vy +10 to +15 m/s, 5 to 7 a pixel) packing in flight with no grid to push it apart. Under the edge the band run's
+  share of such pixels is 0.30 to 1.00 % against 0.31 to 0.98 % without the band, sample by sample: what comes back
+  lands no denser than what was already there. Changing the re-entry cannot pass the law; scoping `pack()` to matter
+  under the edge, or a band that keeps particles apart, would. Undecided.
 - The probe's momentum budget (ADR 0033) counts the band's drag and the ceiling's removals as unaccounted.
 - Flats: the band is over the stack's top, the farthest flat's top. Spray over the front flat's walls still lands on
   the next flat's floor as before.
