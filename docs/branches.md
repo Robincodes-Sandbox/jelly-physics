@@ -4,6 +4,29 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## liquids-three
+
+Ticket pixel-game-4#59: mercury, oobleck and liquid nitrogen on shift+8, shift+9, shift+0; steel and concrete tiles
+split (steel blue-grey [96,116,142], concrete warm grey [170,160,144]). Worktree `~/Projects/pixel-game-4-liquids`,
+viewer at https://pixel-game-4.projects.localhost/b/liquids-three/. ADR 0077.
+
+### State
+- One viscosity law: the temperature curve times a shear-rate factor (`rate_factor`, `viscosity_mu.wgsl`, `grid.rs`),
+  both paths. Film boiling (`film_w_m2_k`) sets a boiling liquid's half cell; nitrogen boils into the steam slot.
+- Cases `liquids-three/` (data/cases/26-liquids-three.toml): mercury floats gravel PASS both paths; oobleck at 1 m/s
+  PASS both; oobleck at 6 m/s WRONG both (min 6 CPU, 4 GPU against 60..120: the shear rate is a substep old);
+  liquid nitrogen on water PASS GPU (gone in 152 s, 19 px of ice).
+- CPU: mercury and oobleck as on the GPU; liquid nitrogen is a thin cold-coloured liquid that never boils (no heat).
+
+### What to try
+- shift+8 mercury into a pool, then gravel or sand (5) on it: it floats.
+- shift+9 oobleck, then the water hose fast (up arrow) and slow at it: slow jets spread on it, fast ones dig in (the WRONG).
+- shift+0 liquid nitrogen onto water with T on: it boils, the fog lies low, the water goes to 0 C and ices over.
+
+### Resume
+- The fast oobleck: the shear rate from this substep's grid velocities before the viscous solve.
+- Nothing models mercury freezing, oobleck's water freezing, or nitrogen boiling off bare terrain (adiabatic).
+
 ## viewer-tidy
 
 Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's
