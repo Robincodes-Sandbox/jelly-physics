@@ -37,7 +37,9 @@ the circle; no square brush). Worktree `~/Projects/pixel-game-4-padmenu`, from m
 ### Resume
 - Checks: `NODE_EXTRA_CA_CERTS=... node tools/{viewer,pad,layout}-check.mjs <url>` on GPU and `?gpu=0`.
 - Rough: on a flat behind the front the nozzle narrows (`world`) but the drawn circle does not.
-- Green at 7bef662: gate, build-web, viewer/pad (64 ok)/layout checks on GPU and `?gpu=0` at /b/pad-menu/.
+- Green at 8edb747 (on master e6942b9): viewer, pad (67 ok GPU, 66 CPU) and layout checks on GPU and `?gpu=0`.
+  The CPU pour clamps its top row at 0 (a circle over the floor poured nothing); the phone bar hides #smooth and
+  caps the scenario name; Start > settings has smooth edges after quality (GPU only).
 - Never symlink a worktree's public/ into public/b/: branch-viewers.sh's cleanup `rm -rf`s stale entries and follows
   the link (it emptied this worktree's public/ once; restored from git).
 
