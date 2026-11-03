@@ -1,0 +1,82 @@
+# Repeated fast water fired into a settled pool from above (pixel-game-4#88): the level it ends at is the volume it
+# holds, and once the water is still it should not be higher than the mass in it says, nor sink for a minute after.
+
+[[case]]
+id = "blast/level"
+category = "blast"
+title = "fast water fired into a pool five times, then left: the level matches the mass"
+about = "A 200 x 140 px closed box at 1.5 cm, a 40 px pool. Five 40 x 6 px blocks of water fired down at 20 m/s from 100 px, one a second, add 1200 px. Then 25 s at rest."
+world = [200, 140]
+seconds = 30
+sample_hz = 4
+[[case.do]]
+fill = "water"
+rect = [0, 0, 200, 40]
+[[case.do]]
+at = 1.0
+fill = "water"
+rect = [20, 100, 60, 106]
+v = [0.0, -20.0]
+[[case.do]]
+at = 2.0
+fill = "water"
+rect = [140, 100, 180, 106]
+v = [0.0, -20.0]
+[[case.do]]
+at = 3.0
+fill = "water"
+rect = [80, 100, 120, 106]
+v = [0.0, -20.0]
+[[case.do]]
+at = 4.0
+fill = "water"
+rect = [30, 100, 70, 106]
+v = [0.0, -20.0]
+[[case.do]]
+at = 5.0
+fill = "water"
+rect = [120, 100, 160, 106]
+v = [0.0, -20.0]
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
+material = "water"
+[[case.series]]
+name = "count"
+measure = "count"
+material = "water"
+[[case.series]]
+name = "level"
+measure = "level_px"
+material = "water"
+[[case.series]]
+name = "voids"
+measure = "voids"
+material = "water"
+[[case.series]]
+name = "ke"
+measure = "ke_j"
+material = "water"
+
+[[case.expect]]
+series = "level"
+reduce = "mean"
+from = 8.0
+to = 14.0
+range = [44.7, 46.2]
+kind = "conservation"
+basis = "once the last block has landed the level is the volume: 8000 px and what of the 1200 px fired lands (fills skip pixels a splash still holds, so 9050 to 9200 px), over 200 columns stands 45.3 to 46 px; standing higher here and sinking later would be volume gained in the blasts. A mean, over the slosh"
+[[case.expect]]
+series = "level"
+reduce = "mean"
+from = 24.0
+range = [44.7, 46.2]
+kind = "conservation"
+basis = "the same 20 s later: not sunk, so neither aerated before nor over-packed now"
+[[case.expect]]
+series = "mass"
+reduce = "loss"
+from = 6.0
+range = [-0.0001, 0.001]
+kind = "law"
+basis = "a closed box: nothing leaves. The CPU path (frozen) loses 0.17% here, 16 particles between 6 and 7 s, not traced (pixel-game-4#88 notes); the GPU holds it"

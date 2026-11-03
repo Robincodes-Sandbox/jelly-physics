@@ -91,9 +91,11 @@ fn main() -> Result<(), String> {
 
 fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let (mut sim, scene) = new_sim(SceneId::Sandbox, 0.015)?;
+    // PIXEL_M=0.0075 is the viewer's high quality, 0.005 ultra.
+    let px = std::env::var("PIXEL_M").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.015);
+    let (mut sim, scene) = new_sim(SceneId::Sandbox, px)?;
     sim.settings.settle.enabled = sc.settle;
-    let d = scenes::sandbox_density(0.015);
+    let d = scenes::sandbox_density(px);
     let k = sc.k;
     let (start, view) = flats::island(k, d, &sim.table, &scene);
     sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default()))?;

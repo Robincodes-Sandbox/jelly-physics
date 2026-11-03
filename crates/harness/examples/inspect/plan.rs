@@ -273,6 +273,35 @@ fn extreme() -> Vec<Scenario> {
         )),
         sc("x-hose-sand-side", "Sand from the full-pressure hose, sideways at the island, 3 s", vec![side(0.0, 3.0, 0, "sand")]),
         sc("x-hose-island", "The full-pressure hose aimed down at the summit, 3 s", vec![hose(0.0, 3.0, 0, [0.5, 0.7], [0.5, 0.7], 1, 24, 0.0, "water")]),
+        Scenario {
+            seconds: 50.0,
+            ..one(sc(
+                "x-k1-hose-blast",
+                "One flat: the full-pressure hose swept along over the sea aimed down, 4 passes in 5 s, then 45 s at rest (pixel-game-4#88)",
+                vec![hose(0.0, 5.0, 0, [0.05, 0.75], [0.95, 0.75], 4, 24, 0.0, "water")],
+            ))
+        },
+        Scenario {
+            seconds: 50.0,
+            ..one(sc(
+                "x-k1-hose-bursts",
+                "One flat: five half-second full-pressure bursts aimed down from over the sea, one every 2 s, then 40 s at rest (pixel-game-4#88)",
+                (0..5u8)
+                    .map(|i| {
+                        let x = 0.15 + 0.17 * f32::from(i);
+                        hose(2.0 * f32::from(i), 2.0 * f32::from(i) + 0.5, 0, [x, 0.6], [x, 0.6], 1, 24, 0.0, "water")
+                    })
+                    .collect(),
+            ))
+        },
+        Scenario {
+            seconds: 50.0,
+            ..one(sc(
+                "x-k1-pour-gentle",
+                "One flat: water poured with no pressure along the same path, 5 s, then 45 s at rest; the control for x-k1-hose-blast",
+                vec![sweep(0.0, 5.0, 0, [0.05, 0.75], [0.95, 0.75], 4, 24, "water")],
+            ))
+        },
         sc("x-sweep", "Water poured while the pointer sweeps the frame, 6 passes in 4 s", vec![sweep(0.0, 4.0, 0, [0.05, 0.7], [0.95, 0.7], 6, 40, "water")]),
         one(sc("x-k1-sweep", "One flat: the sweeping pour", vec![sweep(0.0, 4.0, 0, [0.05, 0.7], [0.95, 0.7], 6, 40, "water")])),
         sc(
