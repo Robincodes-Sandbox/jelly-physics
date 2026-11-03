@@ -100,3 +100,15 @@ hose, 38k, costs 1.4 ms.
 ## CPU backport
 
 Both paths at once.
+
+## Amendment, 2026-11-03 (pixel-game-4#90)
+
+Robin, after the merge: "if I blast it off the top of the screen I want it to come back down again". A hose near full
+pressure clears two world heights, so the ceiling took the whole jet. `band_screens` is now 20. Drag on a pixel-sized
+particle holds even 50 m/s of water under about 40 m, and the band costs one flight step per particle at any height,
+so the ceiling is now a backstop for blow-ups rather than a limit on play. A lid at the ceiling (stop the upward speed,
+let it fall) was tried and dropped: it stacks everything onto one row, and re-entry crushes it into pressure, losing
+13% on the CPU and 22% on the GPU. Robin: "careful about pressure, because pressure seems to make things crash".
+`band/throw-past-ceiling` throws water up at 20 m/s and keeps it all, on both paths (73-80% lost at 2). In the viewer,
+hose straight up for 3 s: 0.87 pressure keeps 90% and full pressure 93%, where both lost everything; the rest leaves
+the world as it lands, where is not yet traced.
