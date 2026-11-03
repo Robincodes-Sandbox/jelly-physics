@@ -11,9 +11,16 @@ voice note of 3 Nov. Worktree `~/Projects/pixel-game-4-tidy`, at https://pixel-g
 Merge after the engine work (#53, #54).
 
 ### State
-- Top bar: restart (R), pause (space), resolution low/high (G), info (I). Switching resolution asks first in a
-  house dialog, "This will restart the simulation. Are you sure?" (`#ask`; Escape or the backdrop cancels, Enter
-  confirms), never `confirm()`. The info inset holds the readings (`#status`, `#label` and `#hose-info` split into
+- Top bar: restart (R), pause (space), quality (G), info (I). Quality is a dropdown (`public/viewer/dropdown.js`):
+  LOW 1.5 cm, HIGH 0.75 cm, ULTRA 0.5 cm (density 1, 2, 3; saved prefs and replay meta take 3). G steps through
+  them. A change asks first in a house dialog, "This will restart the simulation. Are you sure?" (`#ask`; Escape or
+  the backdrop cancels, Enter confirms), never `confirm()`; ultra asks "Ultra only runs well on high-end systems.
+  This will restart the simulation." with cancel and "restart on ultra". Ultra is GPU only (disabled on the CPU
+  path). Its particle binding is 2^19 x 9 x 40 bytes = 180 MiB, over WebGPU's guaranteed 128 MiB
+  (`maxStorageBufferBindingSize`; high is 80 MiB): `gpu.open` checks the adapter first, and ultra that will not
+  open or fails mid-run goes back to high with the reason in the dialog. Checked by capping the limit to 128 MiB in
+  an init script: "the GPU binds 128 MiB at most, ultra needs 180 MiB. Back on high." Timings in
+  docs/learnings/speed.md, "Quality tiers". The info inset holds the readings (`#status`, `#label` and `#hose-info` split into
   rows), the start, save, load, rec and the report, cases and compare links. The scene and path pickers are gone:
   WebGPU when the browser has it, the CPU with `?gpu=0`, without WebGPU or after a failure. The draw "drop" checkbox
   is gone; drawing always commits in place (#52).
@@ -51,7 +58,7 @@ Merge after the engine work (#53, #54).
 - `tools/body-probe.mjs` drives the removed `#inplace` and drop bodies; it no longer applies to this viewer.
 
 ### Try
-- Press 1-0 and shift+1-7; Q B E; WASD under the hose; G asks, then flips the resolution; I opens the readings.
+- Press 1-0 and shift+1-7; Q B E; WASD under the hose; G asks, then steps the quality (low, high, ultra); I opens the readings.
 - Resize the window: no scrollbars, the play area keeps the space left, centred on a wide screen.
 - On a phone, or devtools at 390x844 and 844x390: canvas on top or beside, touch to pour.
 
