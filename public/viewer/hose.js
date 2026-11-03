@@ -75,6 +75,11 @@ export function set(rad, share) {
   step = Math.min(STEPS - 1, Math.max(0, Math.round(share * (STEPS - 1))));
 }
 
+// A controller's right stick (pixel-game-4#65): the aim alone, from an angle as in `set`; the pressure stays.
+export function point(rad) { aim = wrap(Math.round(rad / AIM_STEP)); }
+// The d-pad's up and down: the pressure a step up (1) or down (-1), as the keys do.
+export function press(d) { step = Math.min(STEPS - 1, Math.max(0, step + d)); }
+
 export const aimRad = () => aim * AIM_STEP;
 // The share of the range the pressure stands at, 0 to 1.
 export const level = () => step / (STEPS - 1);

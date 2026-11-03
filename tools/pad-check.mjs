@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
-const url = process.argv[2] ?? 'https://pixel-game-4-tidy.projects.localhost/';
+const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/pad-menu/';
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
@@ -44,63 +44,60 @@ try {
   const now = await dom(() => document.getElementById('pad-now').textContent);
   check('connect shows in the info panel', now.includes('Xbox'), now);
 
-  // Left stick: right is +90 degrees, full pressure; letting go keeps it.
-  await axes([1, 0, 0, 0]); await wait(120); await axes([0, 0, 0, 0]); await wait(120);
-  let s = await st();
-  check('left stick right: aim +90, full pressure, kept on release', Math.abs(s.aim - Math.PI / 2) < 0.01 && s.level === 1, { aim: +s.aim.toFixed(3), level: s.level });
-  await axes([0, 0.5, 0, 0]); await wait(250); await axes([0, 0, 0, 0]); await wait(250);
-  s = await st();
-  check('left stick half down: aim 0, about 40% pressure', Math.abs(s.aim) < 0.01 && Math.abs(s.level - 0.41) < 0.05, { aim: +s.aim.toFixed(3), level: +s.level.toFixed(3) });
-  await axes([-1, 0, 0, 0]); await wait(100); await axes([-0.3, 0, 0, 0]); await wait(30); await axes([0, 0, 0, 0]); await wait(100);
-  s = await st();
-  check('the spring back does not drop the pressure', Math.abs(s.aim + Math.PI / 2) < 0.01 && s.level === 1, { aim: +s.aim.toFixed(3), level: s.level });
-  await axes([0.1, 0.1, 0, 0]); await wait(100);
-  check('inside the dead zone nothing moves', (await st()).level === 1);
-  await axes([0, 0, 0, 0]);
 
-  // Right stick: half a second right at full tilt crosses about a third of the box.
-  const x0 = (await st()).x;
-  await axes([0, 0, 1, 0]); await wait(500); await axes([0, 0, 0, 0]); await wait(50);
-  s = await st();
+  // Left stick: half a second right at full tilt crosses about a third of the box.
+  const x0 = (await st()).x, aim0 = (await st()).aim;
+  await axes([1, 0, 0, 0]); await wait(500); await axes([0, 0, 0, 0]); await wait(50);
+  check('pad mode on: the top bar steps aside for Start', await dom(() => document.body.classList.contains('pad') && getComputedStyle(document.getElementById('restart')).visibility === 'hidden'));
+  let s = await st();
   const moved = (s.x - Math.max(x0, box.x)) / box.width;
-  check('right stick moves the cursor, cursor shown', s.live && s.pointer.inside && moved > 0.15 && moved < 0.45, { moved: +moved.toFixed(3), live: s.live, inside: s.pointer.inside });
-  await axes([0, 0, 0, -1]); await wait(3000); await axes([0, 0, 0, 0]); await wait(50);
+  check('left stick moves the cursor, cursor shown', s.live && s.pointer.inside && moved > 0.15 && moved < 0.45, { moved: +moved.toFixed(3), live: s.live, inside: s.pointer.inside });
+  await axes([0, -1, 0, 0]); await wait(3000); await axes([0, 0, 0, 0]); await wait(50);
   s = await st();
   check('the cursor stays in the box', s.y >= box.y && s.y < box.y + 2, { y: s.y, top: box.y });
-  await axes([0, 0, 0, 1]); await wait(800); await axes([0, 0, 0, 0]); await wait(50);
+  await axes([0, 1, 0, 0]); await wait(800); await axes([0, 0, 0, 0]); await wait(50);
+  check('the left stick leaves the hose alone', (await st()).aim === aim0, { aim: (await st()).aim, was: aim0 });
 
-  // Bumpers: the brush size, one step a tap, repeating while held.
+  // Right stick: direction only; the pressure stays; letting go keeps the direction through the spring back.
+  const level0 = (await st()).level;
+  await axes([0, 0, 1, 0]); await wait(120); await axes([0, 0, 0, 0]); await wait(120);
+  s = await st();
+  check('right stick right: aim +90, pressure unchanged, kept on release', Math.abs(s.aim - Math.PI / 2) < 0.01 && s.level === level0, { aim: +s.aim.toFixed(3), level: s.level });
+  await axes([0, 0, 0, 0.5]); await wait(250); await axes([0, 0, 0, 0]); await wait(120);
+  s = await st();
+  check('right stick half down: aim 0, pressure still unchanged', Math.abs(s.aim) < 0.01 && s.level === level0, { aim: +s.aim.toFixed(3), level: s.level });
+  await axes([0, 0, -1, 0]); await wait(100); await axes([0, 0, -0.3, 0.2]); await wait(30); await axes([0, 0, 0, 0]); await wait(100);
+  s = await st();
+  check('the spring back keeps the direction', Math.abs(s.aim + Math.PI / 2) < 0.01, { aim: +s.aim.toFixed(3) });
+  await axes([0, 0, 0.1, 0.1]); await wait(100);
+  check('inside the dead zone nothing moves', Math.abs((await st()).aim + Math.PI / 2) < 0.01);
+  await axes([0, 0, 0, 0]);
+  check('the right stick leaves the cursor alone', (await st()).x === s.x);
+
+  // D-pad: up and down the pressure a step, left and right the size, repeating while held.
+  await tap(B.UP);
+  let l1 = (await st()).level;
+  check('d-pad up: pressure a step up', Math.abs(l1 - level0 - 1 / 23) < 1e-6, `${level0.toFixed(3)} to ${l1.toFixed(3)}`);
+  await tap(B.DOWN); await tap(B.DOWN);
+  l1 = (await st()).level;
+  check('d-pad down twice: two steps down', Math.abs(l1 - level0 + 1 / 23) < 1e-6, `${level0.toFixed(3)} to ${l1.toFixed(3)}`);
+  await button(B.UP, 1); await wait(3500); await button(B.UP, 0); await wait(50);
+  check('d-pad up held: full pressure', (await st()).level === 1);
   const sizes = await dom(() => [...document.getElementById('brush').options].map((o) => o.value));
-  let b0 = sizes.indexOf((await st()).brush);
-  await tap(B.RB);
+  const b0 = sizes.indexOf((await st()).brush);
+  await tap(B.LEFT);
   let b1 = sizes.indexOf((await st()).brush);
-  check('RB one size up', b1 === b0 + 1, `${sizes[b0]} to ${sizes[b1]}`);
-  await tap(B.LB); await tap(B.LB);
+  check('d-pad left one size down', b1 === b0 - 1, `${sizes[b0]} to ${sizes[b1]}`);
+  await tap(B.RIGHT); await tap(B.RIGHT);
   b1 = sizes.indexOf((await st()).brush);
-  check('LB two taps two sizes down', b1 === b0 - 1, `${sizes[b0]} to ${sizes[b1]}`);
-  await button(B.RB, 1); await wait(700); await button(B.RB, 0); await wait(50);
+  check('d-pad right two taps two sizes up', b1 === b0 + 1, `${sizes[b0]} to ${sizes[b1]}`);
+  await button(B.RIGHT, 1); await wait(700); await button(B.RIGHT, 0); await wait(50);
   const b2 = sizes.indexOf((await st()).brush);
-  check('RB held repeats', b2 >= b1 + 3, `${sizes[b1]} to ${sizes[b2]}`);
+  check('d-pad right held repeats', b2 >= Math.min(b1 + 3, sizes.length - 1) && b2 > b1, `${sizes[b1]} to ${sizes[b2]}`);
   await dom(() => { const s = document.getElementById('brush'); s.value = '16'; s.onchange(); });
 
-  // D-pad: the materials in order, and a row of four.
-  const names = await dom(() => [...document.querySelectorAll('#palette button')].map((b) => [b.querySelector('.nm')?.textContent, b.disabled]));
-  const usable = names.filter(([, d]) => !d).map(([n]) => n);
-  await dom(() => [...document.querySelectorAll('#palette button')].find((b) => b.textContent === 'water').click());
-  await tap(B.RIGHT);
-  let m = (await st()).material;
-  const iw = names.findIndex(([n]) => n === 'water');
-  const nextAfter = (i, d) => { let j = i + d; while (names[j]?.[1]) j += Math.sign(d); return names[j]?.[0]; };
-  check('d-pad right: the next material', m === nextAfter(iw, 1), `water to ${m}`);
-  await tap(B.LEFT);
-  check('d-pad left: back', (await st()).material === 'water');
-  await tap(B.DOWN);
-  m = (await st()).material;
-  check('d-pad down: a row of four on', m === nextAfter(iw, 4) || (await st()).mode === 'draw', `water to ${m}`);
-  await dom(() => document.getElementById('m-drop').click());
-  await dom(() => [...document.querySelectorAll('#palette button')].find((b) => b.textContent === 'water').click());
-
   // Triggers: pour while RT is held, erase while LT is.
+  await dom(() => [...document.querySelectorAll('#palette button')].find((b) => b.textContent === 'water').click());
   const particles = () => dom(() => Number((document.getElementById('label').textContent.match(/(\d+) particles/) ?? [])[1]));
   const p0 = await particles();
   await button(B.RT, 1); await wait(800);
@@ -118,13 +115,11 @@ try {
   check('a trigger under 0.3 does nothing', !(await st()).pointer.down);
   await button(B.RT, 0);
 
-  // Face buttons.
+  // Back and A: the next tool, through all four.
+  for (const want of ['draw', 'erase', 'heat', 'drop']) { await tap(B.BACK); check(`Back: next tool (${want})`, (await st()).mode === want); }
   await tap(B.A);
-  check('A: next tool (draw)', (await st()).mode === 'draw');
-  await tap(B.A);
-  check('A: next tool (heat)', (await st()).mode === 'heat');
-  await tap(B.A);
-  check('A: next tool (back to the hose)', (await st()).mode === 'drop');
+  check('A: next tool too (draw)', (await st()).mode === 'draw');
+  await dom(() => document.getElementById('m-drop').click());
   await tap(B.B);
   check('B: erase on', (await st()).mode === 'erase');
   await tap(B.B);
@@ -134,53 +129,136 @@ try {
   await tap(B.X);
   check('X resumes', (await st()).paused === false);
 
-  // Y held: the wheel. Right stick picks a material in the hose's ring; letting go takes it.
-  await button(B.Y, 1); await wait(100);
-  check('Y held opens the wheel', await dom(() => !!document.getElementById('radial')));
-  await axes([0, 0, 1, 0]); await wait(100);
-  const hot = await dom(() => document.querySelector('#radial .item.hot + .band')?.nextElementSibling?.textContent ?? '');
-  const was = (await st()).material;
-  await button(B.Y, 0); await wait(100); await axes([0, 0, 0, 0]);
+  // RB held: the wheel, two rings of the palette's tiles. A short push points into the inner ring, a full one the outer.
+  const rings = await dom(() => {
+    const all = [...document.querySelectorAll('#palette button')];
+    const r = [all.filter((b) => b.dataset.slot < 10), all.filter((b) => b.dataset.slot >= 10)];
+    return r.map((ring) => ring.map((b) => [b.textContent, b.disabled]));
+  });
+  const toward = (ring, len) => {
+    const i = rings[ring].findIndex(([, d], j) => !d && j > 0);
+    const a = (i / rings[ring].length) * Math.PI * 2;
+    return { i, name: rings[ring][i][0], axes: [0, 0, Math.sin(a) * len, -Math.cos(a) * len] };
+  };
+  await button(B.RB, 1); await wait(100);
   s = await st();
-  check('right stick then let go of Y picks', !(await dom(() => !!document.getElementById('radial'))) && s.material === hot && s.material !== '', { hot, was, now: s.material });
-  await button(B.Y, 1); await wait(100); await tap(B.A); await axes([0, 0, -1, 0]); await wait(100);
-  const hot2 = await dom(() => document.querySelector('#radial .item.hot + .band')?.nextElementSibling?.textContent ?? '');
-  await button(B.Y, 0); await wait(100); await axes([0, 0, 0, 0]);
+  check('RB held opens the wheel, both rings filled', s.wheel.open && s.wheel.sizes[0] === rings[0].length && s.wheel.sizes[1] === rings[1].length, s.wheel.sizes);
+  check('the wheel shows only tiles', await dom(() => [...document.querySelectorAll('#wheel i')].every((t) => !t.textContent && t.style.background.includes('url('))));
+  const inner = toward(0, 0.6);
+  await axes(inner.axes); await wait(100);
   s = await st();
-  check('in the wheel A shows the next tool (draw)', s.mode === 'draw' && s.material === hot2, { mode: s.mode, material: s.material });
-  await button(B.Y, 1); await wait(100); await button(B.Y, 0); await wait(100);
-  check('Y tapped with the stick still closes, choosing nothing', !(await dom(() => !!document.getElementById('radial'))) && (await st()).mode === 'draw');
+  check('a short push points into the inner ring', s.wheel.ring === 0 && s.wheel.slot === inner.i && s.wheel.name === inner.name, s.wheel);
+  await button(B.RB, 0); await wait(100); await axes([0, 0, 0, 0]);
+  s = await st();
+  check('letting go of RB takes it', !s.wheel.open && s.material === inner.name, { want: inner.name, now: s.material, mode: s.mode });
+  await dom(() => document.getElementById('m-drop').click());
+  if (rings[1].length) {
+    const outer = toward(1, 1);
+    await button(B.RB, 1); await wait(100); await axes(outer.axes); await wait(100);
+    s = await st();
+    check('a full push reaches the outer ring', s.wheel.ring === 1 && s.wheel.slot === outer.i && s.wheel.name === outer.name, s.wheel);
+    await button(B.RB, 0); await wait(100); await axes([0, 0, 0, 0]);
+    s = await st();
+    check('and letting go takes the outer slot', !s.wheel.open && s.material === outer.name, { want: outer.name, now: s.material, mode: s.mode });
+    await dom(() => document.getElementById('m-drop').click());
+  } else check('outer ring (none on this path)', true);
+  await button(B.RB, 1); await wait(100); await tap(B.UP); await tap(B.RIGHT);
+  s = await st();
+  check('in the wheel the d-pad steps between slots', s.wheel.ring === (rings[1].length ? 1 : 0) && s.wheel.slot === 1, s.wheel);
+  await axes([0.9, 0.9, 0, 0]); await wait(100);
+  check('the left stick does not select', (await st()).wheel.slot === 1);
+  await axes([0, 0, 0, 0]);
+  await button(B.RB, 0); await wait(100);
   await dom(() => document.getElementById('m-drop').click());
   await dom(() => [...document.querySelectorAll('#palette button')].find((b) => b.textContent === 'water').click());
+  const m0 = (await st()).material;
+  await button(B.RB, 1); await wait(100); await button(B.RB, 0); await wait(100);
+  check('RB tapped with the stick still closes, choosing nothing', !(await st()).wheel.open && (await st()).material === m0);
 
-  // Start: the quality list, worked from the pad; B closes it, A on another quality asks first, B cancels.
-  const resShown = await dom(() => !document.getElementById('res').hidden);
-  if (resShown) {
-    const listOpen = () => dom(() => !document.querySelector('#res [role=listbox]').hidden);
-    await tap(B.START);
-    check('Start opens the quality list', await listOpen());
-    await tap(B.B);
-    check('B closes it', !(await listOpen()));
-    await tap(B.START); await tap(B.DOWN);
-    const focused = await dom(() => document.activeElement?.dataset.value);
+  // Start: the menu. Pause, settings and back, the scenario, restart asked first.
+  const menu = async () => (await st()).menu;
+  const goTo = async (label) => { const m = await menu(); const i = m.rows.findIndex(([l]) => l === label); for (let k = m.at; k !== i; k += Math.sign(i - k)) await tap(i > k ? B.DOWN : B.UP); };
+  await tap(B.START);
+  let mn = await menu();
+  check('Start opens the menu', mn.open && mn.rows.map(([l]) => l).join(',') === 'continue,pause,restart,start again,scenario,settings', mn.rows.map(([l]) => l));
+  await tap(B.B);
+  check('B closes it', !(await menu()).open);
+  await tap(B.START); await goTo('pause'); await tap(B.A);
+  s = await st();
+  check('pause in the menu pauses and the menu stays', s.paused && s.menu.open && s.menu.rows[1][0] === 'resume');
+  await tap(B.A);
+  check('and resume resumes', !(await st()).paused);
+  await goTo('settings'); await tap(B.A);
+  mn = await menu();
+  check('settings opens a submenu', mn.path.join('>') === 'menu>settings' && mn.rows.some(([l]) => l === 'info'), mn.rows);
+  const quality = mn.rows.find(([l]) => l === 'quality');
+  if (quality) {
+    await tap(B.RIGHT);
+    mn = await menu();
+    check('d-pad right steps the quality', mn.rows[0][1] !== quality[1], `${quality[1]} to ${mn.rows[0][1]}`);
     await tap(B.A);
-    const asked = await dom(() => !document.getElementById('ask').hidden);
-    check('d-pad down then A asks to restart on the next quality', focused === '2' && asked, { focused, asked });
+    check('picking a new quality asks first', await dom(() => !document.getElementById('ask').hidden));
     await tap(B.B);
-    const q = await dom(() => document.querySelector('#res .now').textContent);
-    check('B in the dialog cancels', (await dom(() => document.getElementById('ask').hidden)) && q === 'low', q);
-  } else check('quality list (hidden on this scene)', true);
+    check('B in the dialog cancels', (await dom(() => document.getElementById('ask').hidden)) && (await dom(() => document.querySelector('#res .now').textContent)) === quality[1]);
+  } else check('quality (hidden on this scene)', true);
+  if (!(await menu()).open) await tap(B.START);
+  await goTo('settings'); await tap(B.A); await tap(B.B);
+  check('B goes back a level', (await menu()).path.join('>') === 'menu' && (await menu()).at === 5, await menu());
+  await goTo('settings'); await tap(B.A);
+  if ((await menu()).rows.some(([l]) => l === 'temperature map')) {
+    await goTo('temperature map');
+    const t0 = await dom(() => document.getElementById('map-temp').getAttribute('aria-pressed'));
+    await tap(B.A);
+    const t1 = await dom(() => document.getElementById('map-temp').getAttribute('aria-pressed'));
+    check('the temperature map flips from settings', t0 !== t1, `${t0} to ${t1}`);
+    await tap(B.A);
+  } else check('temperature map (not on this path)', true);
+  await tap(B.B);
 
-  // Back: restart, asked first.
+  // The scenario: d-pad steps it, A asks, A confirms and the run restarts on it.
+  await goTo('scenario');
+  const sc0 = (await menu()).rows[4][1];
+  await tap(B.RIGHT);
+  const sc1 = (await menu()).rows[4][1];
+  check('d-pad right steps the scenario', sc1 !== sc0, `${sc0} to ${sc1}`);
+  await tap(B.A);
+  check('picking it asks first', await dom(() => !document.getElementById('ask').hidden));
   await dom(() => { document.querySelector('.pane canvas:not(.over)').dataset.mark = '1'; });
-  await tap(B.BACK);
-  check('Back asks', await dom(() => !document.getElementById('ask').hidden));
+  await tap(B.A);
+  await page.waitForFunction(() => document.querySelector('.pane canvas:not(.over)')?.dataset.mark !== '1', null, { timeout: 15000 });
+  const now2 = await dom(() => [document.getElementById('start').value, document.querySelector('#scn .now').textContent]);
+  check('A confirms: restarted on it, the top bar agrees', now2[0] === sc1 && now2[1] === sc1, now2);
+  await wait(1500);
+
+  // Restart from the menu, asked first.
+  await dom(() => { document.querySelector('.pane canvas:not(.over)').dataset.mark = '1'; });
+  await tap(B.START); await goTo('restart'); await tap(B.A);
+  check('restart asks', await dom(() => !document.getElementById('ask').hidden && !document.getElementById('menu')));
   await tap(B.B);
   check('B cancels, no restart', await dom(() => document.getElementById('ask').hidden && document.querySelector('.pane canvas:not(.over)')?.dataset.mark === '1'));
-  await tap(B.BACK); await tap(B.A);
+  await tap(B.START); await goTo('restart'); await tap(B.A); await tap(B.A);
   await page.waitForFunction(() => document.querySelector('.pane canvas:not(.over)')?.dataset.mark !== '1', null, { timeout: 15000 });
   check('A confirms, the run restarts', true);
   await wait(1000);
+  await tap(B.START); await goTo('start again'); await tap(B.A);
+  check('start again asks first', await dom(() => !document.getElementById('ask').hidden));
+  await tap(B.B);
+  await tap(B.START); await tap(B.START);
+  check('Start closes the menu', !(await menu()).open);
+
+  // The scenario picker in the top bar, with the mouse.
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);
+  await wait(100);
+  check('the mouse gives the top bar back', await dom(() => !document.body.classList.contains('pad') && getComputedStyle(document.getElementById('restart')).visibility === 'visible'));
+  const opts = await dom(() => [...document.querySelectorAll('#scn [role=option]')].map((o) => o.dataset.value));
+  check('the top bar lists every scenario', opts.length > 3 && opts.includes('empty'), opts);
+  await page.click('#scn .drop-btn');
+  await page.click('#scn [role=option][data-value="empty"]');
+  check('picking one asks first', await dom(() => !document.getElementById('ask').hidden));
+  await page.click('#ask-yes');
+  await page.waitForFunction(() => document.getElementById('start').value === 'empty' && document.querySelector('#scn .now').textContent === 'empty', null, { timeout: 15000 });
+  check('confirmed: the start is empty', true);
+  await wait(1500);
 
   // The mouse still works beside the pad, and takes the cursor back.
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);

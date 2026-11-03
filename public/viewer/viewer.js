@@ -6,8 +6,10 @@
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
 import { along, Stroke, drawOverlay, download } from './tools.js';
-import { openRadial, radialPad } from './radial.js';
+import { openRadial } from './radial.js';
 import * as gamepad from './gamepad.js';
+import * as rings from './wheel.js';
+import * as menu from './menu.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
 import * as session from './session.js';
@@ -345,26 +347,20 @@ async function start(bytes) {
   backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
-const TOOLS = ['drop', 'draw', ...(HEAT_TOOL ? ['heat'] : [])];
+const TOOLS = ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : [])];
 let beforeErase = 'drop';
-const options = () => [...$('res').querySelectorAll('[role=option]:not(:disabled)')];
 const pad = {
   connected(id) {
     $('pad-now').textContent = id ? `connected: ${id}` : 'none connected';
-    if (!id) { pointer.inside = false; dirty = true; }
+    if (!id) { pointer.inside = false; dirty = true; menu.close(); rings.close(); }
   },
-  modal: () => !$('ask').hidden ? 'ask' : !$('res').querySelector('[role=listbox]').hidden ? 'list' : null,
+  modal: () => !$('ask').hidden ? 'ask' : menu.state().open ? 'menu' : null,
   answer: (ok) => $(ok || $('ask-no').hidden ? 'ask-yes' : 'ask-no').click(),
-  list(d) {
-    if (d === null) { $('res').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
-    const all = options(), i = all.indexOf(document.activeElement);
-    if (d === 0) { (all[i] ?? all.find((o) => o.classList.contains('on')))?.click(); return; }
-    all[Math.max(0, Math.min(all.length - 1, (i < 0 ? 0 : i) + d))]?.focus();
-  },
   box: () => pane?.canvas.getBoundingClientRect(),
   point(x, y) { pane.at({ clientX: x, clientY: y }); pad.show(x, y); },
   show(x, y) { if (!pointer.inside) { pointer.inside = true; dirty = true; } cursor.moveTo(x, y); },
-  aim(rad, share) { hose.set(rad, share); dirty = true; },
+  aim(rad) { hose.point(rad); dirty = true; },
+  pressure(d) { hose.press(d); dirty = true; },
   press: (x, y, erase) => pane.press({ clientX: x, clientY: y }, erase || mode === 'erase', false),
   release: () => pane?.release(),
   size(d) {
@@ -372,33 +368,46 @@ const pad = {
     s.selectedIndex = Math.max(0, Math.min(hose.top(s), s.selectedIndex + d));
     showSize(); dirty = true;
   },
-  // Along the materials, skipping those the path does not offer; up and down a row of four.
-  step(d) {
-    const all = [...$('palette').children];
-    let i = all.findIndex((b) => b.classList.contains('on'));
-    if (!all.length) return;
-    i = Math.max(0, Math.min(all.length - 1, i + d));
-    while (all[i]?.disabled) i += Math.sign(d);
-    if (all[i] && !all[i].classList.contains('on')) all[i].click();
-  },
+  // The wheel holds the palette's places, so erase goes back to the tool before it to offer them.
   wheel(open, x, y) {
-    if (!open) { radialPad()?.take(); return false; }
-    if (!pane) return false;
-    radial(x, y, pane.h);
-    return !!radialPad();
+    if (!open) { rings.take(); return false; }
+    if (mode === 'erase') setMode(beforeErase);
+    return rings.open(x, y, [...$('palette').children]);
   },
-  steer: (dx, dy) => radialPad()?.steer(dx, dy),
-  wheelMode: () => radialPad()?.next(),
-  cycle: () => setMode(TOOLS[(TOOLS.indexOf(mode) + 1) % TOOLS.length]),
+  steer: (dx, dy) => rings.steer(dx, dy),
+  nudge: (along, out) => rings.nudge(along, out),
+  cycle() { if (mode !== 'erase') beforeErase = mode; setMode(TOOLS[(TOOLS.indexOf(mode) + 1) % TOOLS.length]); },
   erase() { if (mode === 'erase') setMode(beforeErase); else { beforeErase = mode; setMode('erase'); } },
   pause: () => $('pause').click(),
-  quality() { if (!$('res').hidden) $('res').querySelector('.drop-btn').click(); },
-  restart: () => ask('This will restart the simulation. Are you sure?', 'restart', () => start()),
+  menu(what, d) { if (what === 'open') menu.open('menu', menuRows()); else menu[what](d); },
 };
+// Start's menu: what the top bar does, and the settings behind it.
+function menuRows() {
+  const names = Object.keys(STARTS);
+  let next = $('start').value;
+  const shown = DENSITIES.filter((d) => !$('res').querySelector(`[data-value="${d}"]`).disabled);
+  let q = density;
+  const qName = (d) => $('res').querySelector(`[data-value="${d}"] .nm`).textContent;
+  const on = (t) => (t.on ? 'on' : 'off');
+  const settings = [
+    ...($('res').hidden ? [] : [{ label: 'quality', value: () => qName(q), side: (d) => { q = shown[(shown.indexOf(q) + d + shown.length) % shown.length]; }, pick: () => pickDensity(q) }]),
+    ...(maps.temp.disabled ? [] : [{ label: 'temperature map', value: () => on(maps.temp), pick: () => { maps.temp.flip(); return true; } }]),
+    ...(maps.pressure.hidden ? [] : [{ label: 'pressure map', value: () => on(maps.pressure), pick: () => { maps.pressure.flip(); return true; } }]),
+    { label: 'info', value: () => ($('info').hidden ? 'off' : 'on'), pick: () => { $('info-btn').click(); return true; } },
+  ];
+  return [
+    { label: 'continue' },
+    { label: () => (paused ? 'resume' : 'pause'), pick: () => { $('pause').click(); return true; } },
+    { label: 'restart', pick: () => ask('This will restart the simulation. Are you sure?', 'restart', () => start()) },
+    { label: 'start again', pick: () => ask('This reloads the page and starts again from nothing.', 'reload', () => location.reload()) },
+    { label: 'scenario', value: () => next, side: (d) => { next = names[(names.indexOf(next) + d + names.length) % names.length]; }, pick: () => pickStart(next) },
+    { label: 'settings', rows: settings },
+  ];
+}
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
 globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view,
   // What the controller has done, for the checks (tools/pad-check.mjs).
-  pad: () => ({ ...gamepad.state(), mode, material: pane && material ? materialName(pane.h, material) : '', brush: $('brush').value, aim: hose.aimRad(), level: hose.level(), paused, pointer: { ...pointer } }) };
+  pad: () => ({ ...gamepad.state(), wheel: rings.state(), menu: menu.state(), padMode: document.body.classList.contains('pad'), mode, material: pane && material ? materialName(pane.h, material) : '', brush: $('brush').value, aim: hose.aimRad(), level: hose.level(), paused, pointer: { ...pointer } }) };
 
 // The right button's menu at the pointer: a mode, then one of its materials.
 function radial(x, y, h) {
@@ -745,6 +754,11 @@ const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
 for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 const keptStart = sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
+// The same choice in the top bar, asked first as a new quality is.
+for (const n of Object.keys(STARTS)) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
+const scn = dropdown($('scn'), pickStart);
+scn.show($('start').value);
+function pickStart(n) { ask(`This will restart the simulation with ${n}.`, 'restart', () => { $('start').value = n; $('start').onchange(); }); }
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
@@ -801,7 +815,7 @@ $('save').onclick = () => {
 $('load').onclick = () => $('file').click();
 $('file').onchange = (e) => { e.target.files[0]?.arrayBuffer().then(start); e.target.value = ''; };
 
-$('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').value); scene = '3'; start(); };
+$('start').onchange = () => { sessionStorage.setItem('jp-start', $('start').value); scn.show($('start').value); scene = '3'; start(); };
 $('restart').onclick = () => start();
 // The pause button shows play while paused; frames.js reads aria-pressed for the state.
 function setPaused(on) {

@@ -21,10 +21,14 @@ a{color:var(--hose)}
 /* The top bar: restart, pause, quality, and the info button at the far end. */
 header{height:var(--bar);flex:none;display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line)}
 header .gap{flex:1}
+/* Pad mode (gamepad.js): the controller's Start menu stands in for the bar, so the bar's controls step aside. */
+header .pad-hint{display:none;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+body.pad header>:not(.gap,.pad-hint){visibility:hidden}
+body.pad header .pad-hint{display:block}
 #pause[aria-pressed=true]{color:var(--bg);background:var(--hot);border-color:var(--hot)}
 #info-btn[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
 /* The quality dropdown (dropdown.js): the choice in capitals with a stepped caret, the list a panel under it. */
-.drop{margin-left:8px;z-index:12}
+.drop{margin-left:8px;z-index:12;position:relative}
 .drop-btn{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;text-transform:uppercase;letter-spacing:.04em}
 .drop-btn .caret{width:8px;height:4px;background:currentColor;clip-path:polygon(0 0,8px 0,8px 1px,7px 1px,7px 2px,6px 2px,6px 3px,5px 3px,5px 4px,3px 4px,3px 3px,2px 3px,2px 2px,1px 2px,1px 1px,0 1px)}
 .drop-btn[aria-expanded=true] .caret{transform:scaleY(-1)}
@@ -184,7 +188,12 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="3"><span class="nm">ultra</span><small>0.5 cm</small></button>
     </div>
   </div>
+  <div class="drop" id="scn" title="what the sandbox starts with">
+    <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="scenario"><span class="now">empty</span><i class="caret"></i></button>
+    <div role="listbox" aria-label="scenario" hidden></div>
+  </div>
   <span class="gap"></span>
+  <span class="pad-hint">start: menu</span>
   <button id="info-btn" class="ico" data-icon="info" data-key="I" title="info (I)" aria-label="info" aria-pressed="false"></button>
 </header>
 <div id="stage">
@@ -231,18 +240,16 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <h2>controller</h2>
     <div id="pad-now">none connected</div>
     <dl id="pad">
-      <dt>left stick</dt><dd>hose aim and pressure</dd>
-      <dt>right stick</dt><dd>move the cursor</dd>
+      <dt>left stick</dt><dd>move the cursor</dd>
+      <dt>right stick</dt><dd>hose direction</dd>
+      <dt>d-pad</dt><dd>up and down pressure, left and right size</dd>
       <dt>RT / LT</dt><dd>hold to pour / erase</dd>
-      <dt>RB / LB</dt><dd>brush size up / down</dd>
-      <dt>d-pad</dt><dd>materials; up and down a row</dd>
-      <dt>Y held</dt><dd>wheel: right stick picks, A the next tool, let go to choose</dd>
-      <dt>A</dt><dd>next tool</dd>
+      <dt>RB held</dt><dd>materials: right stick points, further for the outer ring, let go to choose</dd>
+      <dt>A / back</dt><dd>next tool</dd>
       <dt>B</dt><dd>erase on and off</dd>
       <dt>X</dt><dd>pause</dd>
-      <dt>start</dt><dd>quality (d-pad, A picks, B closes)</dd>
-      <dt>back</dt><dd>restart, asked first</dd>
-      <dt>dialogs</dt><dd>A confirms, B cancels</dd>
+      <dt>start</dt><dd>menu: pause, restart, scenario, settings</dd>
+      <dt>menus</dt><dd>d-pad moves, A picks, B back</dd>
     </dl>
     <div class="row"><a href="report/">report</a><a href="cases/">cases</a><a href="compare/">compare</a></div>
     <section id="branch-notes"></section>

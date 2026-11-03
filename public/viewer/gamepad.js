@@ -1,18 +1,19 @@
-// A game controller (pixel-game-4#64), read each frame through the Gamepad API's standard layout (an Xbox pad on
-// Windows reports it). Mouse and keyboard keep working beside it; moving the mouse puts the pad's cursor where it is.
-//   left stick   the hose: where it points is the aim, how far is the pressure; let go and both stay
-//   right stick  moves the cursor over the box, CROSS_S to cross it at full tilt whatever the quality
+// A game controller (pixel-game-4#64, layout v2 #65), read each frame through the Gamepad API's standard layout (an
+// Xbox pad on Windows reports it). Mouse and keyboard keep working beside it; moving the mouse puts the pad's cursor
+// where it is, and gives the top bar back (the pad hides it: Start's menu stands in for it).
+//   left stick   moves the cursor over the box, CROSS_S to cross it at full tilt whatever the quality
+//   right stick  the hose's direction; let go and it stays
+//   d-pad        up and down the hose's pressure, left and right the brush size (in a menu or the wheel: chooses)
 //   RT / LT      held: pour (or draw) / erase, at the cursor
-//   RB / LB      brush size up / down
-//   d-pad        left and right step through the materials, up and down a row of four
-//   Y            held: the material wheel at the cursor; the right stick picks, A shows the next tool's ring,
-//                letting go chooses
-//   A            next tool: hose, draw (and heat when it is on)
+//   RB           held: the material wheel at the cursor; the right stick points (pushed further, the outer ring),
+//                the d-pad steps, letting go chooses
+//   A            next tool, as Back
 //   B            erase on and off
 //   X            pause
-//   Start        the quality menu (d-pad up and down, A picks, B closes)
-//   Back         restart, asked first
-// In the house dialog A confirms and B cancels. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
+//   Back         next tool: hose, draw, erase, heat
+//   Start        the menu: continue, pause, restart, start again, scenario, settings
+// In the house dialog A confirms and B cancels; in the menu the d-pad moves and steps a value, A picks, B goes back.
+// LB, Y and the stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
 
 const DEAD = 0.15;
 const TRIGGER = 0.3;
@@ -20,8 +21,8 @@ const TRIGGER = 0.3;
 const REPEAT_MS = [380, 110];
 // Seconds to cross the box's width at full tilt; the response is squared for fine moves near the centre.
 const CROSS_S = 1.6;
-// Letting go of the left stick springs it back through smaller pushes; the hose keeps the strongest of the last
-// SPRING_MS instead.
+// Letting go of the right stick springs it back through smaller pushes; the hose keeps the direction of the strongest
+// push of the last SPRING_MS instead.
 const SPRING_MS = 150;
 export const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
@@ -41,14 +42,18 @@ function stick(ax, ay) {
 }
 
 // The cursor follows the mouse, so the pad picks up where the mouse left off.
-addEventListener('pointermove', (e) => { if (e.isTrusted) { x = e.clientX; y = e.clientY; live = false; } }, { passive: true });
+addEventListener('pointermove', (e) => { if (e.isTrusted) { x = e.clientX; y = e.clientY; live = false; padMode(false); } }, { passive: true });
+
+// Pad mode: the body's `pad` class from the pad's first input until the mouse moves or a key goes down.
+const padMode = (on) => document.body.classList.toggle('pad', on);
+addEventListener('keydown', (e) => { if (e.isTrusted) padMode(false); }, { passive: true, capture: true });
 
 export function poll(now, api) {
   const dt = Math.min(0.1, last ? (now - last) / 1000 : 0);
   last = now;
   const g = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected);
   if (!g) {
-    if (id) { if (pressing) api.release(); pressing = null; if (wheel) api.wheel(false); wheel = false; id = ''; live = false; was = []; api.connected(''); }
+    if (id) { if (pressing) api.release(); pressing = null; if (wheel) api.wheel(false); wheel = false; id = ''; live = false; was = []; padMode(false); api.connected(''); }
     return;
   }
   if (g.id !== id) { id = g.id; was = g.buttons.map(() => true); api.connected(id); }
@@ -62,37 +67,43 @@ export function poll(now, api) {
     return false;
   };
   const ls = stick(g.axes[0] ?? 0, g.axes[1] ?? 0), rs = stick(g.axes[2] ?? 0, g.axes[3] ?? 0);
+  if (ls.m || rs.m || now_.some((b, i) => b && !was[i])) padMode(true);
   const modal = api.modal();
   if (modal === 'ask') {
     if (edge(BUTTON.A)) api.answer(true);
     else if (edge(BUTTON.B)) api.answer(false);
-  } else if (modal === 'list') {
-    if (repeat(BUTTON.UP)) api.list(-1);
-    if (repeat(BUTTON.DOWN)) api.list(1);
-    if (edge(BUTTON.A)) api.list(0);
-    else if (edge(BUTTON.B) || edge(BUTTON.START)) api.list(null);
+  } else if (modal === 'menu') {
+    if (repeat(BUTTON.UP)) api.menu('move', -1);
+    if (repeat(BUTTON.DOWN)) api.menu('move', 1);
+    if (repeat(BUTTON.LEFT)) api.menu('side', -1);
+    if (repeat(BUTTON.RIGHT)) api.menu('side', 1);
+    if (edge(BUTTON.A)) api.menu('pick');
+    else if (edge(BUTTON.B)) api.menu('back');
+    else if (edge(BUTTON.START)) api.menu('close');
   } else if (wheel) {
-    api.steer(rs.x, rs.y);
-    if (edge(BUTTON.A)) api.wheelMode();
-    if (!now_[BUTTON.Y]) { wheel = false; api.wheel(false); }
+    if (rs.m) api.steer(rs.x, rs.y);
+    if (repeat(BUTTON.LEFT)) api.nudge(-1, 0);
+    if (repeat(BUTTON.RIGHT)) api.nudge(1, 0);
+    if (repeat(BUTTON.UP)) api.nudge(0, 1);
+    if (repeat(BUTTON.DOWN)) api.nudge(0, -1);
+    if (!now_[BUTTON.RB]) { wheel = false; api.wheel(false); }
   } else {
     const box = api.box();
     if (box && !live && (x < box.left || x > box.right || y < box.top || y > box.bottom)) { x = box.left + box.width / 2; y = box.top + box.height / 2; }
-    if (box && rs.m) {
-      const v = (box.width / CROSS_S) * rs.m * dt;
-      x = Math.min(box.right - 1, Math.max(box.left, x + rs.x * v));
-      y = Math.min(box.bottom - 1, Math.max(box.top, y + rs.y * v));
+    if (box && ls.m) {
+      const v = (box.width / CROSS_S) * ls.m * dt;
+      x = Math.min(box.right - 1, Math.max(box.left, x + ls.x * v));
+      y = Math.min(box.bottom - 1, Math.max(box.top, y + ls.y * v));
       live = true;
       api.point(x, y);
     }
-    // The hose: on while pushed, and on letting go the strongest push of the last SPRING_MS stays.
-    if (ls.m) {
-      aimed.push([now, ls.m, Math.atan2(ls.x, ls.y)]);
+    // The hose's direction: followed while pushed; on letting go, that of the strongest push of the last SPRING_MS.
+    if (rs.m) {
+      aimed.push([now, rs.m, Math.atan2(rs.x, rs.y)]);
       aimed = aimed.filter(([t]) => now - t <= SPRING_MS);
-      api.aim(Math.atan2(ls.x, ls.y), ls.m);
+      api.aim(Math.atan2(rs.x, rs.y));
     } else if (aimed.length) {
-      const [, m, a] = aimed.reduce((b, e) => (e[1] > b[1] ? e : b));
-      api.aim(a, m);
+      api.aim(aimed.reduce((b, e) => (e[1] > b[1] ? e : b))[2]);
       aimed = [];
     }
     const want = now_[BUTTON.LT] ? 'erase' : now_[BUTTON.RT] ? 'pour' : null;
@@ -101,21 +112,18 @@ export function poll(now, api) {
       if (want && box) { live = true; api.point(x, y); api.press(x, y, want === 'erase'); }
       pressing = want && box ? want : null;
     }
-    if (repeat(BUTTON.RB)) api.size(1);
-    if (repeat(BUTTON.LB)) api.size(-1);
-    if (repeat(BUTTON.RIGHT)) api.step(1);
-    if (repeat(BUTTON.LEFT)) api.step(-1);
-    if (repeat(BUTTON.DOWN)) api.step(4);
-    if (repeat(BUTTON.UP)) api.step(-4);
-    if (edge(BUTTON.Y)) {
+    if (repeat(BUTTON.UP)) api.pressure(1);
+    if (repeat(BUTTON.DOWN)) api.pressure(-1);
+    if (repeat(BUTTON.RIGHT)) api.size(1);
+    if (repeat(BUTTON.LEFT)) api.size(-1);
+    if (edge(BUTTON.RB)) {
       if (pressing) { api.release(); pressing = null; }
       wheel = api.wheel(true, live || !box ? x : box.left + box.width / 2, live || !box ? y : box.top + box.height / 2);
     }
-    if (edge(BUTTON.A)) api.cycle();
+    if (edge(BUTTON.A) || edge(BUTTON.BACK)) api.cycle();
     if (edge(BUTTON.B)) api.erase();
     if (edge(BUTTON.X)) api.pause();
-    if (edge(BUTTON.START)) api.quality();
-    if (edge(BUTTON.BACK)) api.restart();
+    if (edge(BUTTON.START)) { if (pressing) { api.release(); pressing = null; } api.menu('open'); }
     if (live) api.show(x, y);
   }
   was = now_;
