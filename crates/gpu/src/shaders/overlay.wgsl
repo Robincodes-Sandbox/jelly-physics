@@ -53,7 +53,7 @@ fn pressure_at(k: u32) -> f32 {
 // a bubble by its hash against the liquid's vapour share, one pixel, a little ring or a larger one. Look numbers.
 const BUBBLE: f32 = 6.0;
 fn bhash(a: i32, b: i32, salt: u32) -> f32 {
-    var v = bitcast<u32>(a) * 0x8da6b343u ^ bitcast<u32>(b) * 0xd8163841u ^ salt;
+    var v = (bitcast<u32>(a) * 0x8da6b343u) ^ (bitcast<u32>(b) * 0xd8163841u) ^ salt;
     v = (v ^ (v >> 16u)) * 0x7feb352du;
     v = (v ^ (v >> 15u)) * 0x846ca68bu;
     return f32((v ^ (v >> 16u)) >> 8u) / 16777216.0;

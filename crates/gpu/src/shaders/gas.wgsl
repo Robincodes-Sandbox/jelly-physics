@@ -64,7 +64,7 @@ fn gas_spawn_at(x: vec2<f32>, kind: u32, seed: u32) {
 
 // Value noise in [-1, 1] over lattice point p, smoothly between corners.
 fn hash3(p: vec3<i32>, salt: u32) -> f32 {
-    return unit(pcg(bitcast<u32>(p.x) * 73856093u ^ bitcast<u32>(p.y) * 19349663u ^ bitcast<u32>(p.z) * 83492791u ^ salt)) * 2.0 - 1.0;
+    return unit(pcg((bitcast<u32>(p.x) * 73856093u) ^ (bitcast<u32>(p.y) * 19349663u) ^ (bitcast<u32>(p.z) * 83492791u) ^ salt)) * 2.0 - 1.0;
 }
 fn vnoise(p: vec3<f32>, salt: u32) -> f32 {
     let i = vec3<i32>(floor(p));
