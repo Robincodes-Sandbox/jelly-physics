@@ -1,5 +1,13 @@
 # State
 
+## Latest (2026-11-03): contiguous matter merged, master 07fe064, not shipped
+
+- #46 (Robin: little black specks in sand): grains drew one pixel per particle in a 2x2 cell of four, so a bed was
+  27-33 % background. ADR 0073: enclosed empty pixels take the nearest grain, a `seal` kernel closes the liquid's
+  pinholes; CPU renderer mirrors it. Bed 27.4 -> 0.7 %, falling sand 27.1 -> 5.4 %. view 0.21-0.24 of 0.25 ms.
+- Known: `flats/pour-stream-look` WRONG (one-column crack bridged, in the ADR); stream tears are the sim's (#47);
+  island view 6-7 ms on master already (#48). Overseer ships.
+
 ## Paused (2026-10-26, evening): three branches parked mid-work, master e9737bf
 
 - Robin paused everything here. Master e9737bf carries: foundation (gate, jp-play, lockstep clock), backdrop,
