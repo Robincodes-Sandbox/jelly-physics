@@ -27,6 +27,8 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "shear_rate_critical_per_s",
                 "shear_exponent",
                 "film_w_m2_k",
+                "carries",
+                "carries_share",
             ],
         ),
         Family::Granular => (
@@ -105,6 +107,17 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             && !materials.iter().any(|o| &o.name == d && o.family == Family::Granular)
         {
             return fail(format!("debris names {d}, which is not a grain in the table"));
+        }
+        // Carried pieces (ADR 0086): a grain in the table, a share of the pour under 0.8, or neither.
+        if let Some(c) = &m.carries {
+            if !materials.iter().any(|o| &o.name == c && o.family == Family::Granular) {
+                return fail(format!("carries names {c}, which is not a grain in the table"));
+            }
+            if !(m.carries_share > 0.0 && m.carries_share <= 0.8) {
+                return fail(format!("carries_share = {} is out of range", m.carries_share));
+            }
+        } else if m.carries_share != 0.0 {
+            return fail("carries_share needs carries".into());
         }
         let curve = ["viscosity_cold_pa_s", "temperature_cold_c"].map(|key| named.is_some_and(|r| r.contains_key(key)));
         if curve[0] != curve[1] {

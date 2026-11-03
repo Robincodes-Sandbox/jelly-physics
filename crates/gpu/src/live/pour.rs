@@ -115,6 +115,7 @@ impl Live {
         let shift = self.jet_shift(c, width, along, across, speed * dt_s);
         while self.jet_owed >= 1.0 {
             self.jet_owed -= 1.0;
+            let start = new.len();
             // A tick of travel back: the substeps carry the rows that far, so the stream starts at the nozzle.
             let ahead = self.jet_owed * s - speed * dt_s + shift;
             for i in 0..width {
@@ -128,6 +129,7 @@ impl Live {
                 self.matter.heat.on |= self.matter.heat.spawns_hot(m);
                 new.push(Part { x, v: [speed * along.0, speed * along.1], m, d, ..Part::default() });
             }
+            self.beans_in(&mut new[start..], material);
         }
         self.offer(new)
     }
@@ -178,6 +180,7 @@ impl Live {
         while let Some((m, d)) = mat.filter(|_| owed >= 1.0) {
             owed -= 1.0;
             let y = (r.y as f32 + 0.5) * s - owed * s;
+            let start = new.len();
             for x in r.x..r.x + r.width {
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));
                 self.spawned += 1;
@@ -187,6 +190,7 @@ impl Live {
                 self.matter.heat.on |= self.matter.heat.spawns_hot(m);
                 new.push(Part { x: [(x as f32 + 0.5) * s, y], v: [0.0, -speed], m, d, ..Part::default() });
             }
+            self.beans_in(&mut new[start..], material);
         }
         self.offer(new)
     }

@@ -1,5 +1,5 @@
 // m is the material, d its density relative to the reference liquid's less one (ADR 0037): zero for the reference.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 // [u weight | u momentum | v weight | v momentum | u density excess | v density excess], fixed point. Weight and
 // excess are by volume, momentum by mass, as jp-matter's scatter: velocity is momentum over weight plus excess.

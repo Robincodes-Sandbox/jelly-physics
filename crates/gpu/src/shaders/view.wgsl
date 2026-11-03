@@ -1,7 +1,7 @@
 // The live view's compute side: the picture by the CPU renderer's rules (`jp_render::render`) over a rectangle of
 // world pixels, and the brush that drags particles toward the pointer's velocity. `draw.wgsl` scales the picture to
 // the screen.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 // The control block, `Ctl`, is ctl.wgsl, put before this file.
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> dens: array<atomic<u32>>;

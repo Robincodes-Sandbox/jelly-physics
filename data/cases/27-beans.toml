@@ -1,0 +1,78 @@
+# Baked beans (pixel-game-4#91, ADR 0086): the tomato sauce's flow from its viscosity, and the beans it carries holding
+# together as they pour, tumble and settle. GPU only; the beans exist on the live path (the viewer's), which spawns
+# them; the plain GPU path and the CPU pour the sauce alone.
+
+[[case]]
+id = "beans/sauce-slump"
+category = "beans"
+title = "a block of the beans' sauce slumps as fast as 2 Pa s allows"
+about = "The sauce alone, 10 px wide and 10 high against the left wall, as thick/honey-slump. Huppert's viscous gravity current of fixed area A, x = 1.411 (rho g A^3 t / 3 mu)^(1/5), gives honey's 55 px at 10 s there; for the sauce at 1080 kg/m3 and 2 Pa s it gives 68 px."
+gpu_only = true
+world = [120, 16]
+seconds = 10
+sample_hz = 2
+[[case.do]]
+fill = "baked beans"
+rect = [0, 0, 10, 10]
+[[case.series]]
+name = "front"
+measure = "front_px"
+[[case.expect]]
+series = "front"
+reduce = "last"
+range = [58.0, 78.5]
+kind = "law"
+basis = "Huppert 1982 at 2 Pa s and 1080 kg/m3: 68 px at 10 s from a 10 by 10 block; within 15 %, as honey's band"
+
+[[case]]
+id = "flats/beans-hold"
+category = "beans"
+title = "beans poured with their sauce from the viewer's hose stay whole through the pour, the tumble and the settling"
+about = "The viewer's path (Live, 1.5 cm): 3 s of baked beans from the hose at the middle of a bare floor, 7 s left alone. A bean is two pixels held as one piece; its pixels should stay a pixel apart (rest 1 px) however it tumbles, and none should come apart."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 10
+sample_hz = 4
+[[case.do]]
+pour = "baked beans"
+flat = 0
+x = 0.5
+for_s = 3
+[[case.series]]
+name = "beans"
+measure = "beans"
+flat = 0
+[[case.series]]
+name = "gap"
+measure = "bean_gap_px"
+flat = 0
+[[case.series]]
+name = "torn"
+measure = "bean_torn_share"
+flat = 0
+[[case.series]]
+name = "speed"
+measure = "speed_mean_px_s"
+flat = 0
+[[case.series]]
+name = "vmax"
+measure = "vmax"
+[[case.expect]]
+series = "beans"
+reduce = "last"
+range = [40.0, 100000.0]
+kind = "law"
+basis = "the pour carries beans: a 35 % share of 3 s of hose is hundreds"
+[[case.expect]]
+series = "gap"
+reduce = "max"
+range = [0.8, 1.5]
+kind = "law"
+basis = "a bean is rigid: its two pixels 1 px apart, within half a pixel through the pour and the tumble"
+[[case.expect]]
+series = "torn"
+reduce = "max"
+range = [0.0, 0.01]
+kind = "law"
+basis = "beans do not come apart: at most one in a hundred torn at any sample"

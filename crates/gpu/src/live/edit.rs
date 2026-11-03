@@ -134,10 +134,12 @@ impl Live {
         let s = self.matter.p.s;
         let Some((m, d)) = self.matter.taken.of(material) else { return };
         let (ox, oy) = self.matter.origin_px;
-        let g = &self.matter.ground;
-        let ph = (g.px.len() / g.w.max(1)) as i32;
+        let ph = (self.matter.ground.px.len() / self.matter.ground.w.max(1)) as i32;
+        let mut placed = std::mem::take(&mut self.placed);
         for y in y0..y1 {
+            let start = placed.len();
             for x in x0..x1 {
+                let g = &self.matter.ground;
                 let (bx, by) = (x - ox, y - oy);
                 if bx < 0 || by < 0 || bx >= g.w as i32 || by >= ph || g.px[(by * g.w as i32 + bx) as usize] != 0 {
                     continue;
@@ -148,9 +150,11 @@ impl Live {
                 self.matter.freezable |= self.matter.taken.freezes(m);
                 self.matter.viscous |= self.matter.taken.is_viscous(m);
                 self.matter.heat.on |= self.matter.heat.spawns_hot(m);
-                self.placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], m, d, ..Part::default() });
+                placed.push(Part { x: [(x as f32 + 0.5) * s, (y as f32 + 0.5) * s], m, d, ..Part::default() });
             }
+            self.beans_in(&mut placed[start..], material);
         }
+        self.placed = placed;
     }
 
     /// One particle of `material` at world pixel (x, y), y up, moving at (vx, vy) m/s, as `place` spawns them: the
