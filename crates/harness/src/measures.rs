@@ -1,7 +1,8 @@
 //! Measures read particle positions in pixels and speeds in m/s, as the snapshot carries them. Each has a probe test
 //! below built to make it fail if it lies (brief 9.1.7); `PROBED` lists the measures that have one.
 
-pub const PROBED: &[&str] = &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap", "layer_order", "holes"];
+pub const PROBED: &[&str] =
+    &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap", "layer_order", "holes"];
 
 /// Right edge of the rightmost pixel column holding at least `min_count` particles below `max_y`.
 /// A lone droplet thrown ahead of the front is not the front.
@@ -106,8 +107,7 @@ pub fn flank_angles(profile: &[f32]) -> Option<(f32, f32)> {
     }
     let band = |h: f32| h >= 0.15 * peak && h <= 0.85 * peak;
     let left: Vec<(f32, f32)> = (0..peak_i).filter(|&i| band(profile[i])).map(|i| (i as f32, profile[i])).collect();
-    let right: Vec<(f32, f32)> =
-        (peak_i..profile.len()).filter(|&i| band(profile[i])).map(|i| (i as f32, profile[i])).collect();
+    let right: Vec<(f32, f32)> = (peak_i..profile.len()).filter(|&i| band(profile[i])).map(|i| (i as f32, profile[i])).collect();
     Some((slope(&left)?.abs().atan().to_degrees(), slope(&right)?.abs().atan().to_degrees()))
 }
 

@@ -6,7 +6,7 @@
 use jp_gpu::{Input, Live, Rows};
 use jp_harness::bodies::Coupling;
 use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, SANDBOX_W, WALL};
+use jp_harness::scenes::{SANDBOX_W, SceneId, WALL};
 use jp_materials::MaterialId;
 use jp_sim::{Command, PixelRect, Sim};
 
@@ -103,7 +103,17 @@ fn run_with(set: Setup) -> Option<Run> {
         if std::env::var("BODY_TRACE").is_ok() {
             eprintln!("t {t} y {:.1} vy {:.2} spin {:.2}", p.y_m / PIXEL_M, p.vy_m_s, p.spin_rad_s);
             for a in &coupling.applied {
-                eprintln!("t {t} y {:.1} vy {:.2} | frame {} f {:.1} {:.1} wet {:.0} | back {:.1} {:.1}", p.y_m / PIXEL_M, p.vy_m_s, a.0, a.2[0], a.2[1], a.2[3], a.3[0], a.3[1]);
+                eprintln!(
+                    "t {t} y {:.1} vy {:.2} | frame {} f {:.1} {:.1} wet {:.0} | back {:.1} {:.1}",
+                    p.y_m / PIXEL_M,
+                    p.vy_m_s,
+                    a.0,
+                    a.2[0],
+                    a.2[1],
+                    a.2[3],
+                    a.3[0],
+                    a.3[1]
+                );
             }
         }
         if std::env::var("BODY_TRACE").is_ok() && live.vmax > 10.0 {
@@ -323,7 +333,9 @@ fn energy_never_rises(fill_px: i32, drop_px: i32, block: (i32, i32), seconds: u3
     let peak = e.iter().map(|x| x.matter_v).fold(0.0f32, f32::max);
     let impact = e.iter().map(|x| x.body_k).fold(0.0, f64::max);
     let splash = e.iter().map(|x| x.matter_k).fold(0.0, f64::max);
-    eprintln!("drop {drop_px}: start {start:.2} J, fall {fall:.2} J, body KE at most {impact:.2} J, matter KE at most {splash:.2} J, fastest particle {peak:.1} m/s, rise {worst:.2} J at tick {at}");
+    eprintln!(
+        "drop {drop_px}: start {start:.2} J, fall {fall:.2} J, body KE at most {impact:.2} J, matter KE at most {splash:.2} J, fastest particle {peak:.1} m/s, rise {worst:.2} J at tick {at}"
+    );
     let every = std::env::var("ENERGY_TRACE").is_ok();
     for (t, x) in e.iter().enumerate().filter(|(_, x)| every || x.matter_v > 3.0).take(if every { 400 } else { 12 }) {
         eprintln!("  t {t} body k {:.2} p {:.2} matter k {:.2} p {:.2} fastest {:.1}", x.body_k, x.body_p, x.matter_k, x.matter_p, x.matter_v);

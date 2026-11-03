@@ -1,7 +1,7 @@
 //! The water's measures: what shows under the front's waterline, where the meniscus sits on it, how far a crest
 //! reaches in depth, and seas or ground standing as slabs.
 
-use super::{Frame, Measure, LOOK_PX};
+use super::{Frame, LOOK_PX, Measure};
 use jp_gpu::Kind;
 
 /// The front's water line, where a column has no meniscus, is the top of a run of its liquid at least 2 look pixels

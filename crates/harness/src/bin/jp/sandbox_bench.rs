@@ -35,16 +35,7 @@ pub(crate) fn run(a: &[String]) -> Result<ExitCode, String> {
             guard |= st.matter.hit_substep_guard;
         }
         let last = sim.last.matter;
-        println!(
-            "{:<2} {:>9}  {:>7.2}  {:>13}  {:>8}  {:>10}  {}",
-            s + 1,
-            sim.world.particles.len(),
-            ms / hz as f64,
-            sub,
-            pcg,
-            last.grid_cells,
-            guard
-        );
+        println!("{:<2} {:>9}  {:>7.2}  {:>13}  {:>8}  {:>10}  {}", s + 1, sim.world.particles.len(), ms / hz as f64, sub, pcg, last.grid_cells, guard);
     }
     Ok(ExitCode::SUCCESS)
 }

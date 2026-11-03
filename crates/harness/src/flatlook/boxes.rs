@@ -2,7 +2,7 @@
 //! sea, and matter at depth drawn darker than the night behind it. And the meniscus at the glass: climbing a slope
 //! (bug 32), toothed at rest (bug 34).
 
-use super::{Frame, Measure, LOOK_PX};
+use super::{Frame, LOOK_PX, Measure};
 use jp_gpu::Kind;
 
 /// The front's water drawn as it is, in a run down a column at least `RUN` tall that does not hang in the air (under
@@ -43,9 +43,8 @@ pub fn opaque_water(f: &Frame) -> Measure {
 pub fn dark_faces(f: &Frame) -> Measure {
     const DARK: f32 = 20.0;
     let (w, h) = (f.w, f.h);
-    let mask: Vec<bool> = (0..w * h)
-        .map(|i| f.inside[i % w] && matches!(f.prov[i].kind, Kind::Ground | Kind::Heap | Kind::Seabed) && f.luma[i] < DARK)
-        .collect();
+    let mask: Vec<bool> =
+        (0..w * h).map(|i| f.inside[i % w] && matches!(f.prov[i].kind, Kind::Ground | Kind::Heap | Kind::Seabed) && f.luma[i] < DARK).collect();
     let px = mask.iter().filter(|b| **b).count();
     let cols = (0..w).filter(|&x| (0..h).any(|y| mask[y * w + x])).count();
     Measure { name: "dark faces", values: vec![("px", px as f64), ("cols", cols as f64)], mask: Some(mask) }
@@ -59,10 +58,7 @@ pub fn dark_faces(f: &Frame) -> Measure {
 pub fn meniscus_climb(f: &Frame) -> Measure {
     const CLIMB: usize = 4 * LOOK_PX;
     let (w, h) = (f.w, f.h);
-    let tops: Vec<(usize, usize)> = (0..w)
-        .filter(|&x| f.inside[x])
-        .filter_map(|x| (0..h).find(|&y| f.kind(x, y) == Kind::Meniscus).map(|y| (x, y)))
-        .collect();
+    let tops: Vec<(usize, usize)> = (0..w).filter(|&x| f.inside[x]).filter_map(|x| (0..h).find(|&y| f.kind(x, y) == Kind::Meniscus).map(|y| (x, y))).collect();
     let mut mask = vec![false; w * h];
     if tops.is_empty() {
         return Measure { name: "meniscus climb", values: vec![("cols", 0.0), ("max", 0.0)], mask: Some(mask) };

@@ -1,10 +1,10 @@
 //! Particle k is the same particle on both paths: the separation of each pair, as series, summary rows and charts.
 
+use super::Series;
 use super::analysis::{Row, Rule, linfit};
-use super::plot::{Chart, Line, CPU, GPU, THEORY};
+use super::plot::{CPU, Chart, GPU, Line, THEORY};
 use super::sample::Sample;
 use super::setups::{Geo, Kind};
-use super::Series;
 
 /// Columns this near a side wall count as the wall band.
 const WALL_BAND_PX: f32 = 16.0;
@@ -48,7 +48,13 @@ pub fn compute(cpu: &Series, gpu: &Series, geo: &Geo) -> Result<Tracer, String> 
             let c = (first.xp[k].max(0.0) as usize).min(geo.cols - 1);
             let h = first.h_top[c].max(1.0);
             let f = first.yp[k] / h;
-            if f < 1.0 / 3.0 { 0 } else if f < 2.0 / 3.0 { 1 } else { 2 }
+            if f < 1.0 / 3.0 {
+                0
+            } else if f < 2.0 / 3.0 {
+                1
+            } else {
+                2
+            }
         })
         .collect();
     let wall: Vec<bool> = (0..n).map(|k| first.xp[k] < WALL_BAND_PX || first.xp[k] >= geo.cols as f32 - WALL_BAND_PX).collect();
@@ -95,7 +101,10 @@ pub fn compute(cpu: &Series, gpu: &Series, geo: &Geo) -> Result<Tracer, String> 
 pub fn csv(t: &Tracer) -> String {
     let mut s = String::from("t_s,mean_px,median_px,p90_px,p99_px,max_px,within_1px,within_2px,top_third_px,mid_third_px,bottom_third_px,wall_px\n");
     for p in &t.points {
-        s.push_str(&format!("{:.4},{:.4},{:.4},{:.4},{:.4},{:.3},{:.5},{:.5},{:.4},{:.4},{:.4},{:.4}\n", p.t_s, p.mean, p.median, p.p90, p.p99, p.max, p.within1, p.within2, p.top, p.mid, p.bottom, p.wall));
+        s.push_str(&format!(
+            "{:.4},{:.4},{:.4},{:.4},{:.4},{:.3},{:.5},{:.5},{:.4},{:.4},{:.4},{:.4}\n",
+            p.t_s, p.mean, p.median, p.p90, p.p99, p.max, p.within1, p.within2, p.top, p.mid, p.bottom, p.wall
+        ));
     }
     s
 }

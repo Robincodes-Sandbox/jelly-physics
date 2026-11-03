@@ -29,6 +29,10 @@ impl Image {
         }
         Image { w, h, rgba }
     }
+    pub(crate) fn at(&self, x: usize, y_up: usize) -> [u8; 3] {
+        let i = ((self.h - 1 - y_up) * self.w + x) * 4;
+        [self.rgba[i], self.rgba[i + 1], self.rgba[i + 2]]
+    }
     pub(crate) fn put(&mut self, x: usize, y_up: usize, c: [u8; 3]) {
         let row = self.h - 1 - y_up;
         let i = (row * self.w + x) * 4;
@@ -186,6 +190,9 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
             if liquid_mat[i] != 0 {
                 mat = liquid_mat[i];
             }
+            if mat == 0 {
+                mat = contiguous::splat_near(w, h, x, y, &liquid_mat);
+            }
             let Some(m) = table.get(jp_materials::MaterialId(mat)) else { continue };
             img.put(x, y, liquid_rgb(m, depth, snap.pixel_size_m));
             depth += 1;
@@ -239,13 +246,17 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
     }
 
     // Grains: one pixel each, in their own colour, so colour travels with the grain; an empty pixel inside a bed takes
-    // its nearest grain's (`contiguous`).
+    // its nearest grain's or liquid's (`contiguous`).
     for i in 0..w * h {
-        let g = contiguous::grain_drawn(&field, i, &liquid);
-        if g == 0 {
-            continue;
-        }
-        let k = g - 1;
+        let k = match contiguous::filled(&field, i, &liquid) {
+            contiguous::Fill::None => continue,
+            contiguous::Fill::Liquid(d) => {
+                let c = img.at(d % w, d / w);
+                img.put(i % w, i / w, c);
+                continue;
+            }
+            contiguous::Fill::Grain(g) => g - 1,
+        };
         let Some(m) = table.get(jp_materials::MaterialId(snap.material[k])) else { continue };
         img.put(i % w, i / w, seeded(m.colour_rgb, m.colour_spread, snap.seed[k]));
     }

@@ -106,6 +106,7 @@ pub(super) fn fitted(device: &wgpu::Device, format: wgpu::TextureFormat, label: 
 }
 
 pub(super) fn draw_bind(device: &wgpu::Device, pipe: &wgpu::RenderPipeline, bufs: &[&wgpu::Buffer]) -> wgpu::BindGroup {
-    let entries: Vec<wgpu::BindGroupEntry> = bufs.iter().enumerate().map(|(k, b)| wgpu::BindGroupEntry { binding: k as u32, resource: b.as_entire_binding() }).collect();
+    let entries: Vec<wgpu::BindGroupEntry> =
+        bufs.iter().enumerate().map(|(k, b)| wgpu::BindGroupEntry { binding: k as u32, resource: b.as_entire_binding() }).collect();
     device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("draw"), layout: &pipe.get_bind_group_layout(0), entries: &entries })
 }

@@ -24,7 +24,13 @@ fn bounded(term: &str, var: &str) -> bool {
     for op in ["<=", ">=", "<", ">"] {
         if let Some((l, r)) = term.split_once(op) {
             let (l, r) = (l.trim(), r.trim());
-            let bound = if l == var { r } else if r == var { l } else { return false };
+            let bound = if l == var {
+                r
+            } else if r == var {
+                l
+            } else {
+                return false;
+            };
             return fixed(bound);
         }
     }

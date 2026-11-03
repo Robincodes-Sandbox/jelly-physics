@@ -5,7 +5,7 @@ use super::air_look::Field;
 use super::measure::{self, Filter, Tracker};
 use super::{Case, Expect};
 use crate::scenes::WALL;
-use jp_render::{render, Image, View};
+use jp_render::{Image, View, render};
 use jp_sim::Sim;
 
 /// The series every case records, before its own.
@@ -221,7 +221,20 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
     let all = Filter { material: None, region: None, body: None };
     let mut series: Vec<(String, &'static str, Vec<f64>)> = DEFAULT.iter().map(|(n, u)| (n.to_string(), *u, vec![])).collect();
     series.extend(case.series.iter().map(|sp| (sp.name.clone(), measure::unit(&sp.measure), vec![])));
-    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], heat: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0, raw: None, columns: None };
+    let mut out = CaseRun {
+        case: case.clone(),
+        t: vec![],
+        series,
+        look: vec![],
+        speed: vec![],
+        heat: vec![],
+        judged: vec![],
+        hash: 0,
+        ms_tick: 0.0,
+        work: 0.0,
+        raw: None,
+        columns: None,
+    };
     let mut tr = Tracker::default();
     // Per interval: wall time, particle-substeps, and the worst of the solver's counts.
     let (mut ms, mut work, mut sub, mut pcg, mut cells, mut guard, mut n) = (0.0f64, 0.0f64, 0u32, 0u32, 0u32, 0u32, 0u32);
@@ -256,13 +269,16 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         for (i, v) in defaults.iter().enumerate() {
             out.series[i].2.push(*v);
         }
-        for (j, name) in ["particles", "settled", "awake", "mass_kg", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "bodies_awake"].iter().enumerate() {
+        for (j, name) in
+            ["particles", "settled", "awake", "mass_kg", "speed_mean", "speed_max", "moving", "flicker", "drift_px_s", "bodies_awake"].iter().enumerate()
+        {
             out.series[defaults.len() + j].2.push(measure::take(name, &sim, &pts, &all, &tr, window)?);
         }
         for (i, sp) in case.series.iter().enumerate() {
             let mut v = measure::take(&sp.measure, &sim, &pts, &filters[i], &tr, window).map_err(|e| format!("{}: {e}", case.id))?;
             if let Some(other) = &sp.minus {
-                let o = out.series.iter().find(|x| &x.0 == other).and_then(|x| x.2.last()).ok_or(format!("{}: minus {other}: no such earlier series", case.id))?;
+                let o =
+                    out.series.iter().find(|x| &x.0 == other).and_then(|x| x.2.last()).ok_or(format!("{}: minus {other}: no such earlier series", case.id))?;
                 v -= o;
             }
             out.series[DEFAULT.len() + i].2.push(v);

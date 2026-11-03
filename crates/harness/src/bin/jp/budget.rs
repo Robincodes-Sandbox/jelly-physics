@@ -5,11 +5,11 @@
 //! the whole. Non-zero when anything is over on a quiet machine; on a busy one it is printed as not a verdict.
 //! Every run is appended to `tests/history/budget.jsonl`.
 
-use crate::compare::{busy, BUSY_GPU_PCT, BUSY_LOAD};
+use crate::compare::{BUSY_GPU_PCT, BUSY_LOAD, busy};
 use jp_gpu::{Input, Live};
-use jp_harness::run::{commands_at, new_sim};
 use jp_harness::flats;
-use jp_harness::scenes::{self, SceneId, SANDBOX_W, WALL};
+use jp_harness::run::{commands_at, new_sim};
+use jp_harness::scenes::{self, SANDBOX_W, SceneId, WALL};
 use jp_sim::{Command, PixelRect};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -105,11 +105,7 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
         worst.push((name, top));
     }
     let (report, over) = verdict(&budget, &worst);
-    let machine = format!(
-        "load {} gpu {}%",
-        load1.map_or("?".into(), |l| format!("{l:.1}")),
-        gpu_pct.map_or("?".into(), |g| g.to_string())
-    );
+    let machine = format!("load {} gpu {}%", load1.map_or("?".into(), |l| format!("{l:.1}")), gpu_pct.map_or("?".into(), |g| g.to_string()));
     println!("\n{} | adapter {adapter} | {machine}{}", budget.target, if quiet { "" } else { " | BUSY: not a verdict" });
     print!("{report}");
     let line = history_line(&budget, &worst, &adapter, quiet, &machine);
@@ -202,7 +198,9 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
         phases.push(("sleep".into(), phase_ms(&sleep, "sleep")));
         let hp = heat.iter().take_while(|e| e.0 == "heat" || e.0 == "air").count();
         let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(hp)).chain(sleep.iter().skip(1)).cloned().collect();
-        let dispatches = substeps * live.matter.dispatches_per_substep() as f64 + view[0].2 as f64 + heat.iter().take(hp).map(|h| h.2 as f64).sum::<f64>()
+        let dispatches = substeps * live.matter.dispatches_per_substep() as f64
+            + view[0].2 as f64
+            + heat.iter().take(hp).map(|h| h.2 as f64).sum::<f64>()
             + sleep.first().map_or(0.0, |e| e.2 as f64);
         out.push(Second { phases, np: live.particles(), substeps, wall_ms: wall * 1e3 / f64::from(hz), dispatches, kernels });
     }

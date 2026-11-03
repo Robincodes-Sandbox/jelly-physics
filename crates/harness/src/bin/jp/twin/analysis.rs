@@ -1,9 +1,9 @@
 //! The measures read off the two series: the summary rows with their theory and verdicts, and the charts that go with them.
 
+use super::Series;
 use super::plot::{CPU, Chart, GPU, Line, THEORY};
 use super::sample::Sample;
 use super::setups::{self, Geo, Kind};
-use super::Series;
 use jp_harness::scenes;
 
 pub enum Rule {
@@ -210,7 +210,12 @@ pub fn analyse(kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, g: f64) -> Ana
                     lines: vec![
                         Line::new("cpu", CPU, "", wall(cpu, left)),
                         Line::new("gpu", GPU, "", wall(gpu, left)),
-                        Line::new(&format!("theory T {t_th:.2} s, undamped"), THEORY, "4 3", theory.iter().map(|p| (p.0, if left { p.1 } else { -p.1 })).collect()),
+                        Line::new(
+                            &format!("theory T {t_th:.2} s, undamped"),
+                            THEORY,
+                            "4 3",
+                            theory.iter().map(|p| (p.0, if left { p.1 } else { -p.1 })).collect(),
+                        ),
                     ],
                 });
             }
@@ -236,7 +241,12 @@ pub fn analyse(kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, g: f64) -> Ana
                     lines: vec![
                         Line::new("cpu", CPU, "", fc),
                         Line::new("gpu", GPU, "", fg),
-                        Line::new(&format!("theory sqrt(g h) = {:.2} m/s", c_px * s), THEORY, "4 3", vec![(t_imp, edge), (t_hit.min(t_end), edge + c_px * (t_hit.min(t_end) - t_imp))]),
+                        Line::new(
+                            &format!("theory sqrt(g h) = {:.2} m/s", c_px * s),
+                            THEORY,
+                            "4 3",
+                            vec![(t_imp, edge), (t_hit.min(t_end), edge + c_px * (t_hit.min(t_end) - t_imp))],
+                        ),
                     ],
                 });
             }

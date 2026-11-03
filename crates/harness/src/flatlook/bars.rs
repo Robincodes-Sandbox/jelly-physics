@@ -1,6 +1,6 @@
 //! Streaks and hard edges: lines the look draws that nothing in the world behind it explains.
 
-use super::{blobs, keep_tall, keep_wide, Frame, Measure, LOOK_PX};
+use super::{Frame, LOOK_PX, Measure, blobs, keep_tall, keep_wide};
 use jp_gpu::Kind;
 
 /// Two pixels side by side read as one surface while their luma is this close: a step of 6 in 255 is under what the
@@ -196,7 +196,9 @@ mod tests {
 
     #[test]
     fn a_column_of_another_flat_and_a_row_of_another_kind_are_streaks() {
-        let column = |luma: f32| synth(60, 60, move |x, _| if (30..33).contains(&x) { (Kind::Sea, luma, 2, 10, Some(1.0)) } else { (Kind::Sea, 67.0, 1, (x / 3) as u32, Some(1.0)) });
+        let column = |luma: f32| {
+            synth(60, 60, move |x, _| if (30..33).contains(&x) { (Kind::Sea, luma, 2, 10, Some(1.0)) } else { (Kind::Sea, 67.0, 1, (x / 3) as u32, Some(1.0)) })
+        };
         assert_eq!(streaks(&column(75.0)).0.get("count"), Some(1.0));
         // Alike in luma it is the flats' dither, unseen.
         assert_eq!(streaks(&column(69.0)).0.get("count"), Some(0.0));

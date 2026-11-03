@@ -116,7 +116,15 @@ pub fn write_case(dir: &Path, r: &CaseRun, history: &[String]) -> Result<(), Str
     let fh = r.look.first().map_or(1, |i| i.h);
     let mut j = String::new();
     let _ = write!(j, "{{\"id\":{},\"slug\":{},\"category\":{},\"title\":{},\"about\":{},", s(&c.id), s(&sl), s(&c.category), s(&c.title), s(&c.about));
-    let _ = write!(j, "\"pixel_m\":{},\"world\":[{},{}],\"seconds\":{},\"sample_hz\":{},", n(f64::from(c.pixel_m)), c.world[0], c.world[1], n(c.seconds), n(c.sample_hz));
+    let _ = write!(
+        j,
+        "\"pixel_m\":{},\"world\":[{},{}],\"seconds\":{},\"sample_hz\":{},",
+        n(f64::from(c.pixel_m)),
+        c.world[0],
+        c.world[1],
+        n(c.seconds),
+        n(c.sample_hz)
+    );
     let set: Vec<String> = c.set.iter().map(|(k, v)| format!("{}:{}", s(k), s(&super::toml_text(v)))).collect();
     let _ = write!(j, "\"set\":{{{}}},", set.join(","));
     let _ = write!(j, "\"pass\":{},\"ms_tick\":{},\"work\":{},\"hash\":\"{:016x}\",", r.pass(), n(r.ms_tick), n(r.work), r.hash);
@@ -169,7 +177,17 @@ pub struct IndexEntry {
 pub fn write_index(dir: &Path, entries: &[IndexEntry], commit: &str) -> Result<(), String> {
     let items: Vec<String> = entries
         .iter()
-        .map(|e| format!("{{\"id\":{},\"slug\":{},\"category\":{},\"title\":{},\"pass\":{},\"ms_tick\":{}}}", s(&e.id), s(&slug(&e.id)), s(&e.category), s(&e.title), e.pass, n(e.ms_tick)))
+        .map(|e| {
+            format!(
+                "{{\"id\":{},\"slug\":{},\"category\":{},\"title\":{},\"pass\":{},\"ms_tick\":{}}}",
+                s(&e.id),
+                s(&slug(&e.id)),
+                s(&e.category),
+                s(&e.title),
+                e.pass,
+                n(e.ms_tick)
+            )
+        })
         .collect();
     std::fs::write(dir.join("index.json"), format!("{{\"commit\":{},\"cases\":[{}]}}", s(commit), items.join(","))).map_err(|e| e.to_string())
 }

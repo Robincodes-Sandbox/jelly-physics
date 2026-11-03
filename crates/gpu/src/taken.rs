@@ -53,7 +53,8 @@ impl Taken {
         let all = 0..=table.len() as u16;
         let excess = all.clone().map(|id| liquid(id).or_else(|| grain(id)).map(|m| m.density_kg_m3 / rho_ref - 1.0)).collect();
         let granular = all.clone().map(|id| grain(id).is_some()).collect();
-        let freezes = all.clone().map(|id| table.get(MaterialId(id)).and_then(|m| m.phase.lo_to.or(m.phase.hi_to)).is_some_and(|t| grain(t.0).is_some())).collect();
+        let freezes =
+            all.clone().map(|id| table.get(MaterialId(id)).and_then(|m| m.phase.lo_to.or(m.phase.hi_to)).is_some_and(|t| grain(t.0).is_some())).collect();
         let viscous = |id: u16| liquid(id).filter(|m| m.viscosity_pa_s >= min);
         let viscosity = all.clone().map(|id| viscous(id).map_or(0.0, |m| m.viscosity_pa_s)).collect();
         let viscosity_curve = all.clone().map(|id| viscous(id).and_then(|m| m.viscosity_curve())).collect();

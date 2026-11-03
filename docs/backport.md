@@ -48,3 +48,4 @@ section.
 | impacts by force (ADR 0066, proposed): the march, breaking by stress and work, the impulse hand-off | planned | planned | small: jp-play is engine-free; CPU `Matter` is the test oracle |
 | the enemy (ADR 0067, proposed): skin, components, behaviour | planned | planned | none: rules above the engine |
 | contiguous matter: grain beds and liquid pinholes closed by enclosure (ADR 0073) | yes | yes | done with the GPU: `crates/render/src/contiguous.rs`, held to the view by `tests/gpu_picture.rs` and `gpu_ground.rs` |
+| contiguous matter amended (#49): `filled` counts the liquid, nearest grain or liquid look, seam 3, `splat_near` (ADR 0073 amendment) | yes | yes | done with the GPU in the same branch: `contiguous::filled`, `contiguous::splat_near`, `lib.rs` copies the liquid pixel's colour; same tests |

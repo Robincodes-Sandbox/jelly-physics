@@ -30,10 +30,12 @@ fn hashes(threads: usize, make: fn() -> (Sim, scenes::Scene), ticks: u64) -> Vec
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
     pool.install(|| {
         let (mut sim, sc) = make();
-        (1..=ticks).map(|t| {
-            sim.advance(&commands_at(&sc, t));
-            sim.hash()
-        }).collect()
+        (1..=ticks)
+            .map(|t| {
+                sim.advance(&commands_at(&sc, t));
+                sim.hash()
+            })
+            .collect()
     })
 }
 

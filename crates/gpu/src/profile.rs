@@ -1,8 +1,8 @@
 //! The substep timed on the GPU with timestamp queries, by phase and by kernel: what `jp bench --gpu` and `jp budget`
 //! (ADR 0040) read.
 
-use crate::kernels::Op;
 use crate::GpuMatter;
+use crate::kernels::Op;
 
 /// Kernel passes timed in one submission, and times a phase pass left unstamped is timed again.
 const TIMED_PASSES: usize = 64;
@@ -126,9 +126,7 @@ impl GpuMatter {
         self.gpu.queue.submit([enc.finish()]);
         let ts: Vec<u64> = bytemuck::pod_collect_to_vec(&self.gpu.read(&resolve, 16 * u64::from(n))?);
         let period_ms = f64::from(self.gpu.queue.get_timestamp_period()) * 1e-6;
-        Ok((0..passes.len())
-            .map(|k| (ts[2 * k] != 0 && ts[2 * k + 1] != 0).then(|| ts[2 * k + 1].wrapping_sub(ts[2 * k]) as f64 * period_ms))
-            .collect())
+        Ok((0..passes.len()).map(|k| (ts[2 * k] != 0 && ts[2 * k + 1] != 0).then(|| ts[2 * k + 1].wrapping_sub(ts[2 * k]) as f64 * period_ms)).collect())
     }
 
     /// One substep's ops in the order `encode_substep` records them, each with its phase.

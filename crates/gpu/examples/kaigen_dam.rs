@@ -63,7 +63,10 @@ fn main() -> Result<(), String> {
             let n = (p.len() as u32 - bad).max(1) as f32;
             println!(
                 "frame {frame}: {} substeps, vmax {:.2} m/s, mean px ({:.1}, {:.1}), y {lo:.1} to {hi:.1}, front x {right:.1}, {out} outside, {bad} not finite",
-                st.substeps, st.max_speed_m_s, sx / n, sy / n
+                st.substeps,
+                st.max_speed_m_s,
+                sx / n,
+                sy / n
             );
         }
     }

@@ -1,8 +1,8 @@
 //! Edits from the pointer between ticks: ground drawn or erased in place, liquid placed at rest, and matter erased.
 //! Each goes to the GPU with the next tick, as the CPU's commands do.
 
-use super::look::{terrain_at, terrain_word};
 use super::Live;
+use super::look::{terrain_at, terrain_word};
 use crate::Part;
 
 /// Eraser rectangles a tick carries (pour.wgsl `ERASE_RECTS`): a 128 px round brush is 128 rows a stamp.

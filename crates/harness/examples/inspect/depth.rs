@@ -40,7 +40,11 @@ impl Depth {
             flowing += usize::from(q != 0.0 || gq != 0.0);
             qs += f64::from(q);
             qa += f64::from(q.abs());
-            if want > 0 { ab += i64::from(want) } else { ba -= i64::from(want) }
+            if want > 0 {
+                ab += i64::from(want)
+            } else {
+                ba -= i64::from(want)
+            }
             gt += usize::from(grain == 1 && want != 0);
             fronts += usize::from(front != 0.0);
             let _ = writeln!(

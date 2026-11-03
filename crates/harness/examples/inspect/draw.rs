@@ -121,7 +121,13 @@ pub fn tops(g: &Geo, f: u32, parts: &[([f32; 4], u16)], grains: &[bool], liquids
 pub fn colours(look: &jp_gpu::Look, table: &jp_materials::Table) -> Vec<[u8; 3]> {
     (0..table.len().max(64))
         .map(|m| {
-            look.grains.get(m).and_then(|g| g.get(128)).or_else(|| look.ramps.get(m).and_then(|r| r.first())).or_else(|| look.spray.get(m)).copied().unwrap_or([200, 200, 200])
+            look.grains
+                .get(m)
+                .and_then(|g| g.get(128))
+                .or_else(|| look.ramps.get(m).and_then(|r| r.first()))
+                .or_else(|| look.spray.get(m))
+                .copied()
+                .unwrap_or([200, 200, 200])
         })
         .collect()
 }
@@ -155,7 +161,9 @@ pub fn panels(g: &Geo, f: u32, parts: &[([f32; 4], u16)], asleep: &[bool], colou
     for y in 0..h {
         for x in 0..w {
             let (vx, vy) = (x as i32 - g.view_x0, y as i32 + up - g.view_y0);
-            let t = (vx >= 0 && vy >= 0 && (vx as usize) < look.w && (vy as usize) < look.h).then(|| look.terrain.get(vy as usize * look.w + vx as usize).copied().flatten()).flatten();
+            let t = (vx >= 0 && vy >= 0 && (vx as usize) < look.w && (vy as usize) < look.h)
+                .then(|| look.terrain.get(vy as usize * look.w + vx as usize).copied().flatten())
+                .flatten();
             let level = (LEVEL[usize::from(f > 0)] + WALL) * g.d;
             let c = match t {
                 Some(c) => [c[0] / 2, c[1] / 2, c[2] / 2],

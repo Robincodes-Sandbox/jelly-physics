@@ -1,7 +1,7 @@
 //! The flats cases' column by column comparisons of the particles with the look's words: the dump (`jp cases --dump`
 //! on a flats case), the bed's material, and the look's height over matter at rest.
 
-use super::{columns_of, levels, local, median_spread, tops, weight, word_f, words, Filter, Sample, MISS_PX, RUN_PX};
+use super::{Filter, MISS_PX, RUN_PX, Sample, columns_of, levels, local, median_spread, tops, weight, word_f, words};
 use crate::scenes::WALL;
 
 /// Every column of every flat at one sample, as CSV: the particles' top (rows above the inner floor) and whether it
@@ -162,7 +162,6 @@ pub(super) fn pack(s: &Sample, fl: &Filter, q: f64) -> f64 {
     v.sort_unstable();
     v.get(((v.len() as f64 - 1.0) * q).round() as usize).map_or(f64::NAN, |&c| f64::from(c))
 }
-
 
 /// Rows over the flat's sea a falling block's or a splash's look may stand: a wave's crest, and a liquid's top drawn by
 /// its smoothed density a few rows over its particles.

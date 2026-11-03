@@ -3,9 +3,9 @@
 //! something off the ambient is in the box.
 
 use crate::air::{self, Air};
-use crate::kernels::{groups, Cfg, Gpu, Op};
+use crate::kernels::{Cfg, Gpu, Op, groups};
 use bytemuck::{Pod, Zeroable};
-use jp_materials::{MaterialId, Settings, Table, Vapour, AMBIENT_C};
+use jp_materials::{AMBIENT_C, MaterialId, Settings, Table, Vapour};
 use jp_world::World;
 
 use crate::taken::Taken;
@@ -94,7 +94,15 @@ pub(crate) struct Bufs<'a> {
 impl Heat {
     /// For a box of `cfg.nx` by `cfg.ny` cells with room for `capacity` particles, its `state` from `state_buffer`
     /// holding `states`.
-    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cfg: Cfg, b: Bufs, (table, settings, taken): (&Table, &Settings, &Taken), (state, states): (wgpu::Buffer, &[State]), capacity: u32) -> Heat {
+    pub fn new(
+        gpu: &mut Gpu,
+        params: &wgpu::Buffer,
+        cfg: Cfg,
+        b: Bufs,
+        (table, settings, taken): (&Table, &Settings, &Taken),
+        (state, states): (wgpu::Buffer, &[State]),
+        capacity: u32,
+    ) -> Heat {
         let s = settings.pixel_size_m;
         let air = settings.heat.air_c - AMBIENT_C;
         let rows: Vec<_> = (1..=table.len() as u16).filter_map(|id| table.get(MaterialId(id))).collect();
@@ -151,7 +159,24 @@ impl Heat {
                 units[k + 1] = (pixel_kg(m) / salt_unit_kg).round() as u32;
                 salt[0] = f32::from_bits(units[k + 1]);
             }
-            let row = [cap(m), m.specific_heat_j_kg_k, m.conductivity_w_m_k, m.emissivity, h, p.melt_c - AMBIENT_C, p.h_lo, p.h_hi, ids[0], ids[1], p.ratio, lo_d, hi_d, boil, m.vapour_latent_j_kg, vapour];
+            let row = [
+                cap(m),
+                m.specific_heat_j_kg_k,
+                m.conductivity_w_m_k,
+                m.emissivity,
+                h,
+                p.melt_c - AMBIENT_C,
+                p.h_lo,
+                p.h_hi,
+                ids[0],
+                ids[1],
+                p.ratio,
+                lo_d,
+                hi_d,
+                boil,
+                m.vapour_latent_j_kg,
+                vapour,
+            ];
             mats[k + 1][..16].copy_from_slice(&row);
             mats[k + 1][16..].copy_from_slice(&salt);
             h0[k + 1] = h;
@@ -165,7 +190,19 @@ impl Heat {
         // Then its soot's absorption, 1/m a unit a kelvin (ADR 0054).
         let side = sc.cell as f32 * 2.0 * settings.pixel_size_m;
         let kappa = settings.air.soot_kappa_m_k * sc.unit_kg / (side * side * settings.pixel_size_m * settings.air.soot_density_kg_m3);
-        header[..11].copy_from_slice(&[settings.heat.air_w_m2_k, air, lo, hi, 1.0 / settings.tick_hz as f32, if sc.on { sc.cell as f32 } else { 0.0 }, sc.cap_j_k, sc.unit_kg, sc.nx as f32, kappa, settings.heat.bubble_rise_m_s]);
+        header[..11].copy_from_slice(&[
+            settings.heat.air_w_m2_k,
+            air,
+            lo,
+            hi,
+            1.0 / settings.tick_hz as f32,
+            if sc.on { sc.cell as f32 } else { 0.0 },
+            sc.cap_j_k,
+            sc.unit_kg,
+            sc.nx as f32,
+            kappa,
+            settings.heat.bubble_rise_m_s,
+        ]);
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
@@ -186,7 +223,28 @@ impl Heat {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
-        Heat { state, mats: mats_b, out, ops, warm, tool, pending: None, tool_k_s: settings.heat.tool_k_s, on, h0, header, heat_unit, to_air_j: 0.0, boiled_kg: [0.0; 2], dissolved_kg: 0.0, salt_unit_kg, units, solute, air: air_grid, tool_live: false }
+        Heat {
+            state,
+            mats: mats_b,
+            out,
+            ops,
+            warm,
+            tool,
+            pending: None,
+            tool_k_s: settings.heat.tool_k_s,
+            on,
+            h0,
+            header,
+            heat_unit,
+            to_air_j: 0.0,
+            boiled_kg: [0.0; 2],
+            dissolved_kg: 0.0,
+            salt_unit_kg,
+            units,
+            solute,
+            air: air_grid,
+            tool_live: false,
+        }
     }
 
     /// Whether `material` (a particle's word) needs the pass: it spawns off the ambient, or dissolves (ADR 0053).

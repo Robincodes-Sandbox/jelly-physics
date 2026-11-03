@@ -7,7 +7,7 @@
 use jp_gpu::{Input, Live};
 use jp_harness::flats;
 use jp_harness::run::new_sim;
-use jp_harness::scenes::{self, SceneId, SANDBOX_W, WALL};
+use jp_harness::scenes::{self, SANDBOX_W, SceneId, WALL};
 
 #[test]
 fn an_edit_wakes_what_it_touches_and_no_more() {
