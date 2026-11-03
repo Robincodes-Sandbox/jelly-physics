@@ -33,6 +33,8 @@ export function load() {
   if (o.hose && typeof o.hose === 'object') out.hose = o.hose;
   out.picked = {};
   for (const m of MODES) if (typeof o.picked?.[m] === 'string') out.picked[m] = o.picked[m];
+  out.sizes = {};
+  for (const m of MODES) if (typeof o.sizes?.[m] === 'string') out.sizes[m] = o.sizes[m];
   for (const [d, t] of Object.entries(o.keys ?? {})) if (/^[0-9]$/.test(d) && typeof t === 'string') keys[d] = t;
   return out;
 }

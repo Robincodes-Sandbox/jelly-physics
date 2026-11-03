@@ -447,9 +447,13 @@ function activate(t) {
 }
 
 // The mode's buttons and palette; the keys' hose rows dim away from the hose.
+// Each tool keeps its own size (pixel-game-4#82): the brush select holds the current tool's, swapped on a change.
+const toolSize = { ...saved.sizes };
 function setMode(m) {
   if (m === 'heat' && !HEAT_TOOL) m = 'drop';
+  if (mode) toolSize[mode] = $('brush').value;
   mode = m;
+  if (toolSize[m] && [...$('brush').options].some((o) => o.value === toolSize[m])) $('brush').value = toolSize[m];
   $('m-drop').classList.toggle('on', m === 'drop');
   $('m-drop').title = pane && !pane.view ? 'pour (Q)' : 'hose (Q)';
   $('m-draw').classList.toggle('on', m === 'draw');
@@ -494,8 +498,8 @@ const maps = {
   temp: toggle('map-temp', (on) => { if (on) maps.pressure.on = false; mapOverlay(); }),
   pressure: toggle('map-pressure', (on) => { if (on) maps.temp.on = false; mapOverlay(); }),
 };
-// The size slider steps through the brush select's sizes (the select stays the record, hose.js keeps a size per
-// material in it); sizes the tool cannot take are off the slider's end.
+// The size slider steps through the brush select's sizes (the select stays the record for the current tool); sizes
+// the tool cannot take are off the slider's end.
 slider($('size'));
 function showSize() {
   const s = $('brush');
@@ -876,7 +880,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
   start: $('start').value, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
