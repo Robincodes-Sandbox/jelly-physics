@@ -85,14 +85,14 @@ reduce = "min"
 from = 0.05
 range = [60.0, 120.0]
 kind = "law"
-basis = "the oobleck under the jet, 8 columns by the pool's 15 rows, 120 full: a dent of at most 7.5 px, 0.6 of the control's. The jet shears it past its critical rate, so it meets a liquid hundreds of times stiffer than the control. CPU 62, GPU 83 (3 Nov 2026)"
+basis = "the oobleck under the jet, 8 columns by the pool's 15 rows, 120 full: a dent of at most 7.5 px, 0.6 of the control's. The jet shears it past its critical rate, so it meets a liquid hundreds of times stiffer than the control. CPU 68, GPU 87 (3 Nov 2026)"
 when = "oobleck.viscosity_sheared_pa_s=10000.0"
 [[case.expect]]
 series = "under"
 reduce = "last"
 range = [100.0, 125.0]
 kind = "law"
-basis = "at rest again it is 3 Pa s and slumps back into the dent within the 2 s after the pour. CPU 123, GPU 105 (3 Nov 2026)"
+basis = "at rest again it is 3 Pa s and slumps back into the dent within the 2 s after the pour. CPU 119, GPU 118 (3 Nov 2026)"
 when = "oobleck.viscosity_sheared_pa_s=10000.0"
 [[case.expect]]
 series = "under"
@@ -138,7 +138,7 @@ reduce = "min"
 from = 0.05
 range = [60.0, 120.0]
 kind = "law"
-basis = "as the slow case: a dent of at most 7.5 px. Sheared at 100 /s the oobleck is at its 1e4 Pa s cap, and its viscous stress mu v / D = 1 MPa is thirty times the jet's 36 kPa, so the jet should spread on it. WRONG at CPU 6, GPU 4 (3 Nov 2026): the jet reaches the floor as fast as in the control. The rate is the one g2p left on the particle, a substep old; at 6 m/s the jet moves 3 px a substep, so each layer it meets is still at rest, 3 Pa s, when it is struck. The rate needs to come from this substep's grid velocities (ADR 0077)"
+basis = "as the slow case: a dent of at most 7.5 px. Sheared at 100 /s the oobleck is at its 1e4 Pa s cap, and its viscous stress mu v / D = 1 MPa is thirty times the jet's 36 kPa, so the jet should spread on it. WRONG at CPU 8, GPU 9 (3 Nov 2026), and not from the rate: the rate now comes from this substep's scatter (it was 6 and 4 from the gradient a substep old), and oobleck made Newtonian at 1e4 Pa s is dug as far, CPU 11, GPU 26. With matter.density_correction = 0 the same Newtonian pool keeps CPU 64, GPU 56: the overfill correction, which moves particles out of a cell the jet has packed whatever their viscosity, digs the crater. The fix is in the correction, not the rheology (ADR 0077)"
 when = "oobleck.viscosity_sheared_pa_s=10000.0"
 [[case.expect]]
 series = "under"

@@ -23,18 +23,25 @@ The viscosity a particle gathers into its cell is its temperature curve (ADR 004
 
     mu = mu_T(h) * (1 + (r - 1) * s^m / (1 + s^m)),   s = gd / gd_c,   r = viscosity_sheared / viscosity
 
-`gd` is the second invariant of the strain rate, sqrt(2 ux^2 + 2 vy^2 + (uy + vx)^2), from the APIC gradient each
-particle already carries (`cu`, `cv`). It is a Cross-type step: 1 at rest, half way at the critical rate, r far past
-it. With r above 1 the liquid thickens under shear (oobleck); below 1 it would thin (paint, ketchup) with no new code.
-A row without the three keys (`viscosity_sheared_pa_s`, `shear_rate_critical_per_s`, `shear_exponent`) has a factor
-of exactly 1, so every existing liquid is untouched on both paths and every CPU hash stands.
+`gd` is the second invariant of the strain rate, sqrt(2 ux^2 + 2 vy^2 + (uy + vx)^2), the velocity gradient at the
+particle taken from this substep's scattered faces, before any force: the same quadratic B-spline sums g2p uses for
+APIC, over the faces a particle reached, a face no particle reached standing at the weighted mean of those that did,
+so a free surface adds no shear (`rate_sums` in viscosity_mu.wgsl and transfer.rs). It is a Cross-type step: 1 at
+rest, half way at the critical rate, r far past it. With r above 1 the liquid thickens under shear (oobleck); below 1
+it would thin (paint, ketchup) with no new code. A row without the three keys (`viscosity_sheared_pa_s`,
+`shear_rate_critical_per_s`, `shear_exponent`) has a factor of exactly 1, so every existing liquid is untouched on
+both paths and every CPU hash stands.
 
 - The exponent is an integer from 1 to 8, so the power is repeated multiplication on both paths (no `powf` on the
   CPU, ADR 0003's determinism). `s` is held to 1e3 before the power so s^m stays finite.
 - The factor is bounded: the viscosity lies between mu_T and r mu_T. The contract caps the sheared viscosity at 1e7
   Pa s, where the GPU's coarse sums are sized (`viscosity.rs` includes it in `mu_max`).
-- The rate is lagged one substep: it is the gradient g2p left on the particle. The viscous solve is backward Euler and
-  stable for any viscosity, so a lagged viscosity can make the flow wrong but not unbounded.
+- The rate is this substep's (it was first the gradient g2p left on the particle, a substep old; a jet at 6 m/s
+  moves 3 px a substep, so it struck oobleck still at rest). It adds two 3 by 3 gathers per rated particle to the
+  existing gather dispatch: no new pass, no new dispatch, nothing indirect. The viscosity phase of a 3 s oobleck pour
+  (a temporary `jp budget` workload, the honey pour's shape) measured 0.42 to 0.47 ms a frame with it and 0.49 to
+  0.52 with the lagged rate, on a busy machine: within the noise. The viscous solve is backward Euler and stable for
+  any viscosity.
 
 Oobleck: 1240 kg/m3, 3 Pa s at rest, 1e4 Pa s sheared, critical 5 /s, exponent 4. Real oobleck jams discontinuously
 (Brown and Jaeger 2009) to something closer to a solid; 1e4 Pa s is where the GPU's stiff faces (ADR 0047) already
@@ -65,21 +72,24 @@ cell over it, chilling it, and the air's buoyancy g (1 - T0 / T) sinks cold air,
 |---|---|---|---|---|
 | mercury-floats-gravel | gravel underside, mean from 3 s | 9 .. 13 px | 10.2 | 10.5 |
 | mercury-floats-gravel | gravel centre, mean from 3 s | 11 .. 16 px | 12.1 | 12.1 |
-| oobleck-crater-slow (1 m/s) | oobleck left under the jet, min | 60 .. 120 | 62 | 83 |
-| oobleck-crater-slow | the same at 3 s, recovered | 100 .. 125 | 123 | 105 |
+| oobleck-crater-slow (1 m/s) | oobleck left under the jet, min | 60 .. 120 | 68 | 87 |
+| oobleck-crater-slow | the same at 3 s, recovered | 100 .. 125 | 119 | 118 |
 | oobleck-crater-slow, control 3 Pa s | min | 0 .. 50 | 18 | 39 |
-| oobleck-crater-fast (6 m/s) | min | 60 .. 120 | **6, WRONG** | **4, WRONG** |
+| oobleck-crater-fast (6 m/s) | min | 60 .. 120 | **8, WRONG** | **9, WRONG** |
 | oobleck-crater-fast, control | min | 0 .. 50 | 0 | 0 |
 | nitrogen-on-water | nitrogen gone (settles below 0.5) | 60 .. 240 s | - | 152 s |
 | nitrogen-on-water | ice, max | 10 .. 80 px | - | 19 |
 
 Mercury: the gravel floats with its underside on the 10.2 px level, as Archimedes says; 2 substeps, no instability at
 a density ratio of 13.5. Oobleck at 1 m/s: the dent under the jet is a third to a half of the control's and fills back
-in once the jet stops (3 Pa s at rest). Oobleck at 6 m/s is WRONG on both paths: the jet goes to the floor as fast as
-it does in the control. The rate is lagged a substep and the jet moves 3 px in one, so every layer it strikes is still
-at rest. The fix is the shear rate from this substep's grid velocities, a gather before the viscous solve; not done
-here. Its hole also stays open longer than it should, the churn keeping the rate above critical. Speeds stayed under
-7 m/s, 2 substeps; nothing ran away.
+in once the jet stops (3 Pa s at rest). Oobleck at 6 m/s is WRONG on both paths, and the rheology is not why. Taking
+the rate from this substep moved it from 6 and 4 to 8 and 9. Oobleck made Newtonian at 1e4 Pa s (rest and sheared
+alike) is dug nearly as far, 11 on the CPU and 26 on the GPU; the same with `matter.density_correction = 0` keeps 64
+and 56. The overfill correction (ADR 0032) moves particles out of a cell the jet has packed whatever their viscosity,
+so a stiff liquid is pushed aside as freely as water. The GPU's stiff faces (ADR 0047) weight the correction solve
+too, which is why it does better than the CPU, but not enough. The fix belongs in the correction: hold a viscous
+cell's particles against it, or weight the correction's faces by the viscous row as ADR 0047 does the pressure's, on
+both paths; that is a solver change past this ADR. Speeds stayed under 7 m/s, 2 substeps; nothing ran away.
 
 Liquid nitrogen, 6 px on 2 px of water at 2.5 mm pixels: it boils off in 152 s, the water reaches 0 C by 60 s and
 sits there, and ice starts at 240 s, mostly from the cold fog pooled over the water after the nitrogen has gone (19 px
@@ -93,7 +103,7 @@ humid). Air speeds stay under 0.6 m/s and finite.
 
 - Mercury: both paths, no change.
 - Oobleck: both paths. The CPU gathers its per-cell viscosity as a mass-weighted mean (`grid.rs`); for a row with the
-  rate keys each particle's share is multiplied by `Material::rate_factor` of its own `cux..cvy`. Same law, same
+  rate keys each particle's share is multiplied by `Material::rate_factor` of `Mac::scattered_rate`, the rate from the faces as scattered this substep. Same law, same
   numbers as the shader.
 - Liquid nitrogen: the CPU carries no heat (ADR 0074's backport). There it is a thin liquid at 807 kg/m3 that floats
   on water and never boils or freezes anything. That is the sensible degradation; the row in `docs/backport.md` says

@@ -14,7 +14,7 @@ viewer at https://pixel-game-4.projects.localhost/b/liquids-three/. ADR 0077.
 - One viscosity law: the temperature curve times a shear-rate factor (`rate_factor`, `viscosity_mu.wgsl`, `grid.rs`),
   both paths. Film boiling (`film_w_m2_k`) sets a boiling liquid's half cell; nitrogen boils into the steam slot.
 - Cases `liquids-three/` (data/cases/26-liquids-three.toml): mercury floats gravel PASS both paths; oobleck at 1 m/s
-  PASS both; oobleck at 6 m/s WRONG both (min 6 CPU, 4 GPU against 60..120: the shear rate is a substep old);
+  PASS both; oobleck at 6 m/s WRONG both (min 8 CPU, 9 GPU against 60..120): the rate is now this substep's, and Newtonian 1e4 Pa s oobleck digs as far, so the overfill correction, blind to viscosity, digs the crater;
   liquid nitrogen on water PASS GPU (gone in 152 s, 19 px of ice).
 - CPU: mercury and oobleck as on the GPU; liquid nitrogen is a thin cold-coloured liquid that never boils (no heat).
 
@@ -24,7 +24,8 @@ viewer at https://pixel-game-4.projects.localhost/b/liquids-three/. ADR 0077.
 - shift+0 liquid nitrogen onto water with T on: it boils, the fog lies low, the water goes to 0 C and ices over.
 
 ### Resume
-- The fast oobleck: the shear rate from this substep's grid velocities before the viscous solve.
+- The fast oobleck: make the overfill correction respect viscosity (hold a viscous cell's particles, or weight its
+  faces by the viscous row as ADR 0047 does the pressure's), both paths. `matter.density_correction = 0` shows it.
 - Nothing models mercury freezing, oobleck's water freezing, or nitrogen boiling off bare terrain (adiabatic).
 
 ## viewer-tidy

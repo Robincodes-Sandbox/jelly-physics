@@ -2,6 +2,7 @@
 //! Each stencil row is a slice of three faces, so a row costs one bounds check.
 
 use crate::grid::{Mac, weights};
+use jp_base::dmath::sqrt;
 use jp_base::par::{self, Shared};
 use jp_world::Particles;
 
@@ -53,6 +54,39 @@ fn gather(field: &[f32], old: Option<&[f32]>, w: usize, fx: f32, fy: f32, h: f32
         }
     }
     (vel, cx, cy, was)
+}
+
+/// The scattered field's gradient at (fx, fy), unscaled as `gather`'s affine sums, over the faces a particle reached
+/// (ADR 0077, viscosity_mu.wgsl's `rate_sums`): a face no particle reached stands at the weighted mean of those that
+/// were, so the free surface adds no shear. The weights times their offsets sum to zero, so that is the reached faces'
+/// sums less the mean times their weights' offsets.
+fn rate_sums(field: &[f32], valid: &[bool], w: usize, fx: f32, fy: f32, h: f32) -> (f32, f32) {
+    let ((bx, wx), (by, wy)) = (weights(fx), weights(fy));
+    let (mut sw, mut sv, mut ox, mut oy, mut dx, mut dy) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    for b in 0..3 {
+        let f = (by + b) as usize * w + bx as usize;
+        let ry = ((by + b) as f32 - fy) * h;
+        for a in 0..3 {
+            if !valid[f + a] {
+                continue;
+            }
+            let wt = wx[a] * wy[b as usize];
+            let val = field[f + a];
+            let rx = ((bx + a as i32) as f32 - fx) * h;
+            sw += wt;
+            sv += wt * val;
+            ox += wt * val * rx;
+            oy += wt * val * ry;
+            dx += wt * rx;
+            dy += wt * ry;
+        }
+    }
+    if sw > 0.0 {
+        let mean = sv / sw;
+        (ox - mean * dx, oy - mean * dy)
+    } else {
+        (0.0, 0.0)
+    }
 }
 
 impl Mac {
@@ -127,6 +161,19 @@ impl Mac {
     /// APIC, blended per material with FLIP: `flip[id]` of the particle's own velocity is kept and moved by the
     /// grid's change since `old` (the faces before this substep's forces), the rest taken from the grid. The affine
     /// terms stay APIC's.
+    /// The strain rate's second invariant at (x, y) m, 1/s, sqrt(2 ux^2 + 2 vy^2 + (uy + vx)^2), from the faces as
+    /// scattered this substep (ADR 0077): what a shear-thickening liquid's viscosity follows. Call between the scatter
+    /// and any force.
+    pub fn scattered_rate(&self, x_m: f32, y_m: f32) -> f32 {
+        let (gx, gy) = self.grid_coords(x_m, y_m);
+        let (h, k4) = (self.h, 4.0 / (self.h * self.h));
+        let (ux, uy) = rate_sums(&self.u, &self.uvalid, self.nx + 1, gx, gy - 0.5, h);
+        let (vx, vy) = rate_sums(&self.v, &self.vvalid, self.nx, gx - 0.5, gy, h);
+        let (ux, uy, vx, vy) = (k4 * ux, k4 * uy, k4 * vx, k4 * vy);
+        let sh = uy + vx;
+        sqrt(2.0 * ux * ux + 2.0 * vy * vy + sh * sh)
+    }
+
     pub fn grid_to_particle(&self, p: &mut Particles, old: (&[f32], &[f32]), flip: &[f32]) {
         let h = self.h;
         let k4 = 4.0 / (h * h);

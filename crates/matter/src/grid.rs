@@ -238,9 +238,8 @@ impl Mac {
             self.cmass[c] += p.mass_kg[k];
             self.cvol[c] += vol;
             if let Some(m) = rated {
-                // The strain rate's second invariant from the APIC gradient, as viscosity_mu.wgsl.
-                let sh = p.cuy[k] + p.cvx[k];
-                let gd = sqrt(2.0 * p.cux[k] * p.cux[k] + 2.0 * p.cvy[k] * p.cvy[k] + sh * sh);
+                // The strain rate from this substep's scatter, as viscosity_mu.wgsl.
+                let gd = self.scattered_rate(p.x_m[k], p.y_m[k]);
                 self.viscosity_pa_s[c] += p.mass_kg[k] * last.4 * m.rate_factor(gd);
             } else {
                 self.viscosity_pa_s[c] += p.mass_kg[k] * last.4;

@@ -14,6 +14,8 @@ pub(crate) struct Bufs<'a> {
     pub acc: &'a wgpu::Buffer,
     pub wf: &'a wgpu::Buffer,
     pub vel: &'a wgpu::Buffer,
+    /// Which faces a particle reached in the scatter, for the shear rate (ADR 0077).
+    pub valid: &'a wgpu::Buffer,
     /// The particles' enthalpy (heat.rs), which a cooling liquid's viscosity follows.
     pub state: &'a wgpu::Buffer,
     /// Per cell, [relative density of a mixed cell | its viscosity over the reference density], the second for g2p's
@@ -60,8 +62,8 @@ pub(crate) fn ops(
     let m = gpu.module("viscosity", include_str!("shaders/viscosity.wgsl"), 10);
     let bufs = [b.parts, b.count, b.kind, b.cell, b.acc, b.wf, b.vel, &vsum, &fv, &mats];
     let bind = gpu.bind(&m, cfg, params, &bufs);
-    let mu_m = gpu.module("viscosity_mu", include_str!("shaders/viscosity_mu.wgsl"), 7);
-    let mu_bind = gpu.bind(&mu_m, cfg, params, &[b.parts, b.state, &mats, &vsum, b.count, b.cell, b.slip]);
+    let mu_m = gpu.module("viscosity_mu", include_str!("shaders/viscosity_mu.wgsl"), 9);
+    let mu_bind = gpu.bind(&mu_m, cfg, params, &[b.parts, b.state, &mats, &vsum, b.count, b.cell, b.slip, b.vel, b.valid]);
     let mut pre = vec![zero(gpu, &vsum, 2 * nc)];
     pre.push(Op { pipe: gpu.pipe(&mu_m, "gather"), bind: mu_bind, groups: groups(capacity) });
     pre.push(Op { pipe: gpu.pipe(&mu_m, "slip_mu"), bind: mu_bind, groups: groups(nc) });
