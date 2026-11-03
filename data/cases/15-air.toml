@@ -73,7 +73,7 @@ basis = "the matter's heat plus the latent heat that left with the steam is kept
 
 [[case]]
 id = "air/pool-fire"
-set = { "heat.fire_px_kg" = 0.0, "oil.expansion_per_k" = 0.0 }   # ADR 0074: the air's combustion, not fire pixels; expansion off, #61
+set = { "heat.fire_px_kg" = 0.0, "oil.expansion_per_k" = 0.0 }   # ADR 0074: the air's combustion, not fire pixels; expansion off: the air's flame covers only its own footprint of a convecting pool (ADR 0080, air/pool-fire-keeps-burning)
 category = "air"
 title = "a hot oil pool's vapour burns in the air in the proportions its chemistry gives"
 about = "Oil 6 px deep, wall to wall, lit by the heat tool held on its surface for 3 s: past its boiling point (250 C) the heat goes into fuel vapour, which burns where the air is past ignition (260 C) and heats the pool to boil more. CnH2n + 1.5n O2 -> n CO2 + n H2O: 3.43 kg of oxygen and 1.29 kg of water a kg of fuel, and 0.042 kg of soot (kerosene's yield). Fuel is carried, burned and lost in whole units, so it balances exactly."
@@ -199,3 +199,48 @@ reduce = "min"
 range = [-1, 1]
 kind = "conservation"
 basis = "as above, from the other side"
+
+[[case]]
+id = "air/pool-fire-keeps-burning"
+set = { "heat.fire_px_kg" = 0.0 }   # ADR 0074: the air's combustion, not fire pixels; oil's expansion on
+category = "air"
+title = "a hot oil pool lit through the air keeps burning once the heat tool lets go, with the oil free to convect"
+about = "air/pool-fire with oil's thermal expansion (ADR 0074) on. The warm skin floats and spreads over the pool and cold oil comes up under the flame, so no spot stays past the boiling point and boiling alone stops by 4.5 s (#61). Fuel under the air's flame burns at the pool fire's rate whatever its temperature (ADR 0080), as under fire pixels. The air's flame does not spread over the pool: it covers 6 to 18 cm of the 0.9 m. Measured (3 Nov 2026): 1.1e-3 kg from 5 to 12 s, flame still lit at 12 s; before ADR 0080, 1.6e-4 and out by 7.5 s."
+gpu_only = true
+world = [60, 60]
+seconds = 12
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 60, 6]
+[[case.do]]
+warm = [30, 6, 16]
+for_s = 3
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
+[[case.series]]
+name = "flame"
+measure = "flame_m2"
+[[case.series]]
+name = "fuel_balance"
+measure = "fuel_balance_kg"
+[[case.expect]]
+series = "boiled"
+reduce = "span"
+from = 5.0
+to = 12.0
+range = [2.4e-4, 4.59e-3]
+kind = "law"
+basis = "after the tool the flame burns the fuel under it at 0.039 kg/m2 s (ADR 0080): at least one air cell, 6 cm by 1.5 cm, for 7 s, 2.5e-4 kg; at most the whole pool, air/pool-fire's 3.53e-3 plus 30 %"
+[[case.expect]]
+series = "flame"
+reduce = "last"
+range = [1e-4, 1]
+kind = "look"
+basis = "still burning at 12 s, nine seconds after the tool let go: a flame of at least one air cell"
+[[case.expect]]
+series = "fuel_balance"
+reduce = "max"
+range = [-1e-9, 1e-9]
+kind = "conservation"
+basis = "fuel in the air, plus burned, plus out through the top, is what boiled and burned, to the unit"

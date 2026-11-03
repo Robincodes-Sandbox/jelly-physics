@@ -62,6 +62,7 @@ fn fire_px_kg() -> f32 { return mats[0].d_lo; }
 fn burn_rate() -> f32 { return mats[0].d_hi; }
 fn flame_flux() -> f32 { return mats[0].boil; }
 const AIR_NQ: u32 = 6u;
+const BURN_Q: u32 = 5u;  // the air's fuel burnt last tick, air.wgsl BURN
 // Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
 fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
 fn inbox(s: u32, a: u32) -> u32 { return (2u * AIR_NQ + s) * air_n() + a; }
@@ -219,6 +220,15 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             lost -= qc + qr_far + qr_air;
             if (on) { atomicAdd(&airq[inbox(0u, an)], -i32(qc + qr_air)); }
             share += (gc + gr + gg) * dt / a.x;
+            // Without fire pixels the flame is the air's (ADR 0055): fuel vapour burning last tick in the air over the
+            // top face, its cell or the two above, covers all of it, so the pool burns at the same rate as under fire
+            // pixels whatever its surface's temperature (ADR 0080).
+            if (f == 3u && on && fire_px_kg() <= 0.0) {
+                for (var r = 0u; r < 3u; r++) {
+                    let up = an + r * air_nx();
+                    if (up < air_n() && atomicLoad(&airq[BURN_Q * air_n() + up]) > 0) { above = 2u; }
+                }
+            }
         }
     }
     // Vapour held in the liquid rises (ADR 0057): a share u dt / h of each cell's vapour heat a tick goes to the cell
@@ -264,7 +274,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     // through to its boiling point.
     let pixels = fire_px_kg() > 0.0 && u32(m.vapour) == 1u;
     var burn = 0.0;
-    if (pixels && open != 0u && (word >> 24u) > 0u) {
+    if (u32(m.vapour) == 1u && open != 0u && (word >> 24u) > 0u) {
         let kg = burn_rate() * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
         burn = floor(kg / unit_kg() + unit(pcg((k * 0x9e3779b9u) ^ bitcast<u32>(h))));
     }
@@ -273,7 +283,8 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         let whole = round(mass / unit_kg());
         let left = max(whole - f32(state[k].w), 0.0);
         let boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
-        let units = boiled + min(burn, left - boiled);
+        // What boils counts towards the flame's rate: the pool fire's rate is its vapour, however it comes off (ADR 0080).
+        let units = max(boiled, min(burn, left));
         // The latent heat of what boiled in whole heat units, into the tally, so the matter's heat plus it is kept;
         // and the units gone by kind, fuel vapour in out[1], steam in out[2].
         let lat = round(boiled * unit_kg() * m.lv / heat_unit());

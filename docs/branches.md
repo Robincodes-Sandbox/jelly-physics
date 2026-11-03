@@ -223,6 +223,35 @@ Tickets pixel-game-4#55 (grains through grains), #58 (GPU heaps not settling), t
 - Pour soil a few seconds, then turf over it: the heap stops and the turf stays on top.
 - Pour gravel on soil: it heaps on top instead of filtering down. Soil on snow still sinks in slowly.
 
+## pool-fire
+
+Ticket pixel-game-4#61, ADR 0080. Worktree `~/Projects/pixel-game-4-poolfire`, from master 4f05e18. Not merged.
+
+### State
+- Cause, from per-tick series against `expansion_per_k = 0`: with expansion the flame-heated oil skin floats and
+  spreads over the pool, cold oil comes up under the flame and no spot stays past 250 C, so the air path's boiling
+  (its only fuel supply) stops by 4.5 s and the flame is out by 7.5 s. Steam: the warm water floats, keeps the air
+  over it at 40-60 C and humid, and the view drew all steam below 100 C as fog.
+- Fix (`heat.wgsl`): with no fire pixels, a fuel face under air that burned last tick (its cell or the two above)
+  burns at the pool fire's 0.039 kg/m2 s, as under fire pixels; boiled units count towards it (`max`, not a sum).
+  Fog (`airview.wgsl`, `air_look.rs`): only steam past the Magnus saturation density is drawn.
+- Cases: `air/pool-fire-keeps-burning` (air path, expansion on, still lit at 12 s), `heat-fire/deep-pool-holds-its-burn`
+  (fire pixels, expansion on, 5.3e-4 kg/s over 25 s), `heat-fire/steam-clears` (fog gone within 6.5 s of letting
+  go, steam still in the air). `air/pool-fire` stays pinned at expansion 0.
+- Viewer (3 Nov, /b/pool-fire/, WebGPU): an oil pool 408 px across, lit 0.5 s at its middle, covered by fire in
+  about 3 s and burning steadily to 26 s: bright flame pixels 2000-2950 on the canvas against 590 before lighting.
+- Against master 4f05e18 (GPU): heat, air, heat-fire and nitrogen cases unchanged or better; look/steam never
+  settles on master (fog at 12 s) and settles at 5.65 s here (band 5); look/fire-spread's flame min now passes
+  (0 -> 0.04); look/fire-pool is WRONG on both, flame min 0 still, and its flame height mean 4..12 s rises to 0.51 m
+  against a 0.12-0.45 band now that it keeps burning. flats/lava-look-columns WRONG is the same on master.
+- Rough: the air path's flame does not spread (no flame propagation in the air), so it burns 6-18 cm of the pool;
+  look/steam is still WRONG at 5.65 s against Robin's 5 s; LN2 fog is not covered (nitrogen in the steam slot needs
+  a temperature rule and its own slot).
+
+### Try
+- Pour oil, heat tool, `fire`, drag over the surface: the pool keeps burning (unchanged on the default path).
+- Pour water, heat tool, warm one spot for a few seconds, let go: the fog clears within about 6 s.
+
 ## heat-fire
 
 Tickets pixel-game-4#53 (overlays) and #54 (heat that matters, fire and smoke), ADR 0074.

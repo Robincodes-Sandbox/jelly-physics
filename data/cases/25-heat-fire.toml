@@ -181,3 +181,76 @@ material = "water"
 name = "hottest_water"
 measure = "temp_max_c"
 material = "water"
+
+[[case]]
+id = "heat-fire/deep-pool-holds-its-burn"
+set = { "oil.expansion_per_k" = 7.0e-4 }   # expansion on, said so: the oil convects under the flame (#61)
+category = "heat"
+title = "a deep oil pool lit at its middle burns at the pool fire's rate for 30 s while it convects"
+about = "Oil 20 px (30 cm) deep, wall to wall, lit 0.3 s at its middle, 30 s, with oil's thermal expansion (ADR 0074) on: warm oil rises and spreads, cold oil comes up, and the burn rate must not depend on it (ADR 0080). Measured (3 Nov 2026): 5.26e-4 kg/s with expansion on and off alike."
+gpu_only = true
+world = [60, 60]
+seconds = 30
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 60, 20]
+[[case.do]]
+light = [30, 23, 8]
+for_s = 0.3
+[[case.series]]
+name = "burnt"
+measure = "boiled_fuel_kg"
+[[case.series]]
+name = "fire"
+measure = "air_fire_px"
+[[case.expect]]
+series = "burnt"
+reduce = "span"
+from = 5.0
+to = 30.0
+range = [0.0125, 0.0139]
+kind = "law"
+basis = "the covered surface burns at 0.039 kg/m2 s over 0.9 m by 1.5 cm, 5.3e-4 kg/s, for 25 s: 0.0132 kg, within 5 %"
+[[case.expect]]
+series = "fire"
+reduce = "min"
+from = 5.0
+range = [2500.0, 5000.0]
+kind = "look"
+basis = "the fire covers the surface throughout, as in heat-fire/oil-burns: about 3700 pixels"
+
+[[case]]
+id = "heat-fire/steam-clears"
+set = { "water.expansion_per_k" = 4.5e-4 }   # expansion on, said so: the warm water floats and keeps the air over it warm (#61)
+category = "heat"
+title = "steam from water boiled at one spot stops showing as fog within 6.5 s of the heat stopping, and stays in the air as vapour"
+about = "look/steam's set-up, 16 s. Only steam past the saturation density at the air's temperature is drawn as fog (Magnus, ADR 0080); below it, it is vapour, still in the air, unseen. With expansion the warm water floats and keeps the air over it at 30-60 C, which holds 30 to 130 g/m3. Measured (3 Nov 2026): fog under 0.5 % from 9.65 s, 5.65 s after the tool lets go, with 2.2e-4 kg of steam still in the air at 11 s; before ADR 0080, fog until 11.5 s."
+gpu_only = true
+world = [60, 60]
+seconds = 16
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 10]
+[[case.do]]
+warm = [30, 10, 16]
+for_s = 4
+[[case.series]]
+name = "fog"
+measure = "fog_share"
+[[case.series]]
+name = "air_steam"
+measure = "air_steam_kg"
+[[case.expect]]
+series = "fog"
+reduce = "settle"
+from = 4.0
+below = 0.005
+range = [0, 6.5]
+kind = "look"
+basis = "the 2-3e-4 kg left in the 0.9 x 0.9 x 0.015 m box is 20-25 g/m3 once mixed, under saturation at the air's 30-60 C; what is past it near the plume mixes out in a few seconds; measured 5.65 s, the band 15 % over"
+[[case.expect]]
+series = "air_steam"
+reduce = "last"
+range = [1e-5, 1]
+kind = "law"
+basis = "nothing removes steam from the air but the box's open edges; the fog clears because the vapour is below saturation, not because it went"
