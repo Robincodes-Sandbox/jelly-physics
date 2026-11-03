@@ -21,7 +21,9 @@ Merge after the engine work (#53, #54).
   `HEAT_TOOL` until #54. The hose takes the arrows or WASD (up/down velocity, left/right direction), the wheel or the
   slider sets the size, O flips round and square.
 - Materials: one run of square tiles, four to a row, each the material's own pixels (`public/viewer/tiles.js`
-  renders a block of each in a throwaway CPU sandbox once a page), key bottom left, name bottom right. Keys by
+  renders a block of each in a throwaway CPU sandbox once a page) with a 1 px lighter edge so tar and crude still
+  read, the key bottom left (a shifted key has the shift mark in its own light box, `data-shift`), the name in
+  capitals bottom right. Keys by
   `event.code`: 1-0 water sand oil lava gravel soil snow honey tar brine; shift+1-7 crude ice salt turf wood steel
   concrete. Shift+8 and shift+9 are kept for fire and smoke (#54), shift+0 is spare: `PLACES` in viewer.js already
   lists them and a place whose material the table lacks is left out, so they appear once heat-fire is merged (they
@@ -29,6 +31,9 @@ Merge after the engine work (#53, #54).
   the pencil. Ice, salt and turf now pour on the GPU (checked: each adds particles, no errors). Left out: rock,
   brick, plaster, sod and the packed and loose variants. Steel (70,76,84) and concrete (128,126,120) keep their
   table colours; a stronger split would be a materials.toml change, left for the engine branch.
+- Size: a pixel slider (`public/viewer/slider.js`) in place of the range input: square steps rising left to right,
+  lit to the size, a white square thumb. Arrows, Page Up/Down, Home and End when focused; drag by mouse or touch;
+  kept in step with the mouse wheel through `#brush` and `showSize()`.
 - Foot: temperature (T) through `temperature_view(on)`; pressure (P) shown when the view has `pressure_view(on)`
   (checked on the raw view before the recording wrap; recorded as `pview`).
 - Phone (`phone.js`: coarse pointer, under 700 px wide or under 500 px high): the map toggles move into the top

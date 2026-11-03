@@ -18,6 +18,7 @@ import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
 import * as icons from './icons.js';
 import { tiles } from './tiles.js';
+import { slider } from './slider.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -104,8 +105,9 @@ const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
+  // A palette key shows its digit only; the shift mark is the tile's own (data-shift).
   const i = slotOf(name);
-  return i < 0 ? '' : slotKey(i);
+  return i < 0 ? '' : String((i + 1) % 10);
 });
 // Every tool takes a solid: the GPU hose cannot pour one, so picking one there takes the pencil (choose).
 function offered(h, id, gpuPath) {
@@ -144,6 +146,7 @@ function palette(h, gpuPath) {
     nm.textContent = name;
     b.append(nm);
     b.dataset.slot = i;
+    if (i >= 10) b.dataset.shift = '';
     const tile = all.get(id);
     if (tile) b.style.backgroundImage = `url(${tile.toDataURL()})`;
     const c = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
@@ -407,6 +410,7 @@ const maps = {
 };
 // The size slider steps through the brush select's sizes (the select stays the record, hose.js keeps a size per
 // material in it); sizes the tool cannot take are off the slider's end.
+slider($('size'));
 function showSize() {
   const s = $('brush');
   $('size').max = String(hose.top(s));
