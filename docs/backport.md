@@ -26,7 +26,7 @@ section.
 | heat: enthalpy conducted on the grid, lost to the air (ADR 0045) | yes | no (enthalpy set at spawn, unread) | medium: the three kernels port as loops over particles and cells; settled pixels need the slow clock and a parity test |
 | viscosity from temperature (ADR 0045, `viscosity_cold_pa_s`) | yes | no (fixed per material) | small once heat is ported: `Material::viscosity_at` is shared, the CPU's per-cell viscosity takes the mean of it |
 | thick liquids (ADR 0046): viscosity after the projection, wall pull at the face, film drag | yes | no | small: reorder the CPU step, two terms in its row assembly |
-| stiff liquids in the projection (ADR 0047): viscous faces weighted 1 / (rho + 4 k mu) in the pressure solve; Stokes cap on the slip | yes | cap only | small: one pass over the faces before the CPU projection |
+| stiff liquids in the projection (ADR 0047): viscous faces weighted 1 / (rho + 4 k mu) in the pressure solve; Stokes cap on the slip | yes | yes (ADR 0081) | done: `stiffen` in project.rs |
 | heat tool, temperature view, bounded hand-back (ADR 0048) | yes | no (no CPU heat) | with heat: the tool is one loop over particles, the view a tint in the CPU renderer |
 | phase change, ice (ADR 0048): the shared curve, the change of form in the hand-back, the mushy conductivity | yes | no (no CPU heat) | with heat: `Material::temperature_at` is shared already; the CPU's hand-back changes `material` and `mass_kg` past the plateau and must wake a settled pixel that does |
 | session recordings (ADR 0049): the view's inputs logged and replayed, prints at fixed ticks | yes | stills and note only | small: log jp_fill, jp_body, jp_grab and the pour per tick; exact, bodies included |

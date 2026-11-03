@@ -85,14 +85,14 @@ reduce = "min"
 from = 0.05
 range = [60.0, 120.0]
 kind = "law"
-basis = "the oobleck under the jet, 8 columns by the pool's 15 rows, 120 full: a dent of at most 7.5 px, 0.6 of the control's. The jet shears it past its critical rate, so it meets a liquid hundreds of times stiffer than the control. CPU 68, GPU 87 (3 Nov 2026)"
+basis = "the oobleck under the jet, 8 columns by the pool's 15 rows, 120 full: a dent of at most 7.5 px, 0.6 of the control's. The jet shears it past its critical rate, so it meets a liquid hundreds of times stiffer than the control. CPU 91, GPU 87 (3 Nov 2026; CPU 68 before ADR 0081)"
 when = "oobleck.viscosity_sheared_pa_s=10000.0"
 [[case.expect]]
 series = "under"
 reduce = "last"
 range = [100.0, 125.0]
 kind = "law"
-basis = "at rest again it is 3 Pa s and slumps back into the dent within the 2 s after the pour. CPU 119, GPU 118 (3 Nov 2026)"
+basis = "at rest again it is 3 Pa s and slumps back into the dent within the 2 s after the pour. CPU 109, GPU 118 (3 Nov 2026)"
 when = "oobleck.viscosity_sheared_pa_s=10000.0"
 [[case.expect]]
 series = "under"
@@ -100,14 +100,14 @@ reduce = "min"
 from = 0.05
 range = [0.0, 50.0]
 kind = "law"
-basis = "the control at 3 Pa s: the jet's 1 m/s at Re = rho v D / mu = 25 pushes through and the dent goes past 9 px. CPU 18, GPU 39 (3 Nov 2026)"
+basis = "the control at 3 Pa s: the jet's 1 m/s at Re = rho v D / mu = 25 pushes through and the dent goes past 9 px. CPU 38, GPU 39 (3 Nov 2026; CPU 18 before ADR 0081)"
 when = "oobleck.viscosity_sheared_pa_s=3.0"
 
 [[case]]
 id = "liquids-three/oobleck-crater-fast"
 category = "liquid"
 title = "a water jet at 6 m/s into oobleck stiffens it; into the Newtonian control it digs"
-about = "liquids-three/oobleck-crater-slow at 400 rows a second, about 6 m/s: the jet shears the oobleck at about 100 /s, twenty times its critical rate, so it meets a liquid near its 1e4 Pa s cap and the dent stays shallow; the control at 3 Pa s takes the jet's momentum and is dug out. The jet carries rho v^2 = 36 kPa against the oobleck's hydrostatic 1240 g 0.22 m = 2.7 kPa, so the control's crater reaches toward the floor."
+about = "liquids-three/oobleck-crater-slow at 400 rows a second, about 6 m/s, from 10 px over the surface rather than 2: a pour emits a tick's rows at once, each started as far below the spout as it would have travelled (sim command.rs `run_pours`), and at 400 rows a second that is 6.7 rows a tick, so from 2 px over the surface the jet was born 4 px inside the pool and the overfill correction made room for it by pushing the oobleck out (ADR 0081). From 10 px the jet shears the oobleck at about 100 /s, twenty times its critical rate, so it meets a liquid near its 1e4 Pa s cap and the dent stays shallow; the control at 3 Pa s takes the jet's momentum and is dug out. The jet carries rho v^2 = 36 kPa against the oobleck's hydrostatic 1240 g 0.22 m = 2.7 kPa, so the control's crater reaches toward the floor."
 world = [60, 40]
 seconds = 3
 sweep = { key = "oobleck.viscosity_sheared_pa_s", values = [10000.0, 3.0] }
@@ -116,7 +116,7 @@ fill = "oobleck"
 rect = [0, 0, 60, 15]
 [[case.do]]
 pour = "water"
-spout = [28, 17, 4]
+spout = [28, 25, 4]
 rows_per_s = 400.0
 for_s = 0.3
 [[case.series]]
@@ -138,7 +138,7 @@ reduce = "min"
 from = 0.05
 range = [60.0, 120.0]
 kind = "law"
-basis = "as the slow case: a dent of at most 7.5 px. Sheared at 100 /s the oobleck is at its 1e4 Pa s cap, and its viscous stress mu v / D = 1 MPa is thirty times the jet's 36 kPa, so the jet should spread on it. WRONG at CPU 8, GPU 9 (3 Nov 2026), and not from the rate: the rate now comes from this substep's scatter (it was 6 and 4 from the gradient a substep old), and oobleck made Newtonian at 1e4 Pa s is dug as far, CPU 11, GPU 26. With matter.density_correction = 0 the same Newtonian pool keeps CPU 64, GPU 56: the overfill correction, which moves particles out of a cell the jet has packed whatever their viscosity, digs the crater. The fix is in the correction, not the rheology (ADR 0077)"
+basis = "as the slow case: a dent of at most 7.5 px. Sheared at 100 /s the oobleck is at its 1e4 Pa s cap, and its viscous stress mu v / D = 1 MPa is thirty times the jet's 36 kPa, so the jet should spread on it. CPU 63, GPU 65 (3 Nov 2026). It was WRONG at CPU 8, GPU 9 with the spout 2 px over the pool, and not from the rheology or the overfill correction: the pour started its rows inside the pool (ADR 0081)"
 when = "oobleck.viscosity_sheared_pa_s=10000.0"
 [[case.expect]]
 series = "under"
