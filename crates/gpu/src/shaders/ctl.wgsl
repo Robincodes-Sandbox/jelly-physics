@@ -20,4 +20,5 @@ struct Ctl {
     clear: u32,
     light: u32,
     clock: f32,
+    aa: u32,
 }

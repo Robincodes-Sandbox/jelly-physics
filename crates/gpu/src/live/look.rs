@@ -270,6 +270,13 @@ impl Live {
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
+    /// With `on`, the stepped edges of matter and ground are smoothed as the picture is fitted to the screen (ADR 0079,
+    /// `draw.wgsl` `smoothed`); the pixels themselves stay crisp. Off by default.
+    pub fn set_smoothing(&mut self, on: bool) {
+        self.ctl.aa = u32::from(on);
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
     /// `set_overlay` with the temperature or none.
     pub fn set_temperature_view(&mut self, temperature: bool) {
         self.set_overlay(if temperature { Overlay::Temperature } else { Overlay::None });

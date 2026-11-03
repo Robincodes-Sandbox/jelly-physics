@@ -82,6 +82,9 @@ struct Ctl {
     light: u32,
     /// The water's shimmer clock in seconds, advanced only while the sim runs.
     clock: f32,
+    /// 1 smooths the stepped edges as the picture is fitted to the screen (ADR 0079, `draw.wgsl`, `set_smoothing`).
+    aa: u32,
+    pad: [u32; 3],
 }
 
 /// The pointer this frame, in surface pixels from the top left.

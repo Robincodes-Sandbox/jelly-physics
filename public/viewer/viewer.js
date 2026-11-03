@@ -326,6 +326,8 @@ async function start(bytes) {
   canvas.onpointerup = release;
   // The sun (ADR 0076) unless ?light=0.
   if (LIGHT_OFF) { if (view) view.set_lighting(false); else jp.jp_light(h, 0); }
+  if (view) view.set_smoothing(smooth.on);
+  smooth.disabled = !view;
   pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
@@ -483,6 +485,9 @@ function mapOverlay() {
   else jp.jp_overlay(pane.h, kind);
   dirty = true;
 }
+// Edge smoothing (ADR 0079): its own button beside quality, kept with the prefs; the GPU draw only.
+const smooth = toggle('smooth', (on) => { pane?.view?.set_smoothing(on); dirty = true; });
+smooth.on = saved.smooth ?? true;
 const maps = {
   temp: toggle('map-temp', (on) => { if (on) maps.pressure.on = false; mapOverlay(); }),
   pressure: toggle('map-pressure', (on) => { if (on) maps.temp.on = false; mapOverlay(); }),
@@ -867,7 +872,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, shape, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, shape, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
   start: $('start').value, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

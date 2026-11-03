@@ -257,6 +257,7 @@ impl GpuView {
     fn of(mut live: Live, sim: Sim, ticks: u64, mirror: Option<View>) -> Result<GpuView, JsError> {
         // The sun on the screen (ADR 0076); the side-by-side page's mirror compares the unlit pictures.
         live.set_lighting(mirror.is_none());
+        live.set_smoothing(mirror.is_none());
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
         let play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
@@ -320,6 +321,11 @@ impl GpuView {
     /// The sun on the picture (ADR 0076, `Live::set_lighting`), on by default; the CPU viewer's `jp_light`.
     pub fn set_lighting(&mut self, on: bool) {
         self.live.set_lighting(on);
+    }
+
+    /// Smoothing of the stepped edges on screen (ADR 0079, `Live::set_smoothing`), on by default.
+    pub fn set_smoothing(&mut self, on: bool) {
+        self.live.set_smoothing(on);
     }
 
     /// `set_overlay(1)` with `on`, `set_overlay(0)` without.

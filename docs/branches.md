@@ -21,9 +21,14 @@ Ticket pixel-game-4#56 (the sun), ADR 0076.
 - Pour water into a bowl of concrete: shimmer bands drift along the light, the right wall shades the water below it.
 - Draw a concrete block in the air over sand: its shadow falls down and to the left.
 - Compare with `?light=0`.
+- Draw concrete in a circle and flip `smooth` in the header: the stairs round off, the pixels stay square.
+
+- #67 edge smoothing (ADR 0079): an EPX corner rule in the draw, antialiased; `smooth` button beside quality, on by
+  default, WebGPU only. Edge error to a true circle 22 to 31 % lower; draw +0.08 to +0.22 ms on the M5.
 
 ### Resume
 - Next: liquid colour from the light's path instead of the column depth (removes the vertical bands).
+- #67: a level-2 rule for shallow slopes if Robin wants more; measure on the PC (the M5 numbers are an upper bound).
 
 ## viewer-tidy
 
