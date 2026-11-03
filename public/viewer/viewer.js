@@ -15,6 +15,7 @@ import * as prefs from './prefs.js';
 import * as hose from './hose.js';
 import * as cursor from './cursor.js';
 import * as film from './frames.js';
+import * as backdrop from './backdrop.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -265,7 +266,7 @@ async function start(bytes) {
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY);
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
-  if (!view) draw();
+  backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
 globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view };
@@ -549,9 +550,8 @@ const kept = sessionStorage.getItem('jp-scene') ?? saved.scene;
 if (kept != null && has('scene', kept)) $('scene').value = kept;
 const keptStart = sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
-// ?gpu=0 forces the CPU path; otherwise WebGPU is asked for first.
+// ?gpu=0 forces the CPU path, else WebGPU first; the path stored is the one chosen here, not a fallback or the URL's.
 const keptPath = sessionStorage.getItem('jp-path');
-// The path stored is the one chosen here, not a fallback or the URL's.
 let chosenPath = keptPath ?? saved.path ?? 'webgpu';
 if (!has('path', chosenPath)) chosenPath = 'webgpu';
 $('path').value = new URLSearchParams(location.search).get('gpu') === '0' ? 'cpu' : chosenPath;

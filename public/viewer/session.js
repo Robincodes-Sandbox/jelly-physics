@@ -2,6 +2,7 @@
 // takes small stills through it, and on stop asks what is wrong, typed or spoken. Save posts the lot to
 // notes/save.php, which keeps it outside public/ in recordings/<id>/.
 import { Log, wrap, sample } from './record.js';
+import * as backdrop from './backdrop.js';
 
 const STILL_W = 640, STILL_EVERY_S = 5, MAX_STILLS = 12, SAMPLE_EVERY_S = 2, VOICE_MAX_S = 180;
 const $ = (id) => document.getElementById(id);
@@ -55,7 +56,10 @@ function still(view) {
   const c = document.createElement('canvas');
   c.width = STILL_W;
   c.height = Math.round(STILL_W * canvas.height / canvas.width);
-  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  const g = c.getContext('2d');
+  // The backdrop as it stood under the clear air (backdrop.js), so the still is what was on screen.
+  backdrop.under(g, c.width, c.height);
+  g.drawImage(canvas, 0, 0, c.width, c.height);
   const frame = log?.frame ?? stills.length;
   const tick = view ? view.ticks() : 0;
   const p = new Promise((ok) => c.toBlob(ok, 'image/webp', 0.8)).then((b) => ({ frame, tick, blob: b }));

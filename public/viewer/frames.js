@@ -5,6 +5,7 @@
 // frame's change from the one before it, S saves the row as a PNG, F or Escape closes it. GPU path only.
 
 import { download } from './tools.js';
+import * as backdrop from './backdrop.js';
 
 const ROW = 10;
 // Kept frames are full canvas copies: at most KEEP of them and at most KEEP_BYTES between them.
@@ -51,7 +52,10 @@ export function keep(canvas, ticks, tick, t) {
     c = document.createElement('canvas');
     c.width = canvas.width; c.height = canvas.height;
   }
-  c.getContext('2d').drawImage(canvas, 0, 0);
+  const g = c.getContext('2d');
+  // Over a backdrop the air is clear (backdrop.js); a kept frame gets the old air under it, as it was drawn before.
+  if (backdrop.on()) { g.fillStyle = backdrop.AIR; g.fillRect(0, 0, c.width, c.height); }
+  g.drawImage(canvas, 0, 0);
   kept.push({ c, tick, t });
   if (back > 0) show(0);
 }
