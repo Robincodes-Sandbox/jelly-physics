@@ -145,7 +145,7 @@ impl Live {
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("provenance") });
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
-            g.encode(&mut pass, &self.view_ops);
+            g.encode(&mut pass, self.view_kernels());
         }
         draw_to(&self.prov_draw, &self.prov_bind, &mut enc, &tex);
         enc.copy_texture_to_buffer(

@@ -115,6 +115,27 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     out
 }
 
+/// What the picture shows over the matter (ADR 0074), as `ctl.mode`: nothing, the temperature, or the pressure.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Overlay {
+    #[default]
+    None = 0,
+    Temperature = 1,
+    Pressure = 2,
+}
+
+impl Overlay {
+    /// 0 none, 1 temperature, 2 pressure; anything else is none.
+    pub fn from_u32(kind: u32) -> Overlay {
+        match kind {
+            1 => Overlay::Temperature,
+            2 => Overlay::Pressure,
+            _ => Overlay::None,
+        }
+    }
+}
+
 /// What `build` makes: the picture's kernels, the brush's (it shares their bindings), the draw's bindings and the
 /// provenance draw's, the packed colours and the flats' surfaces.
 pub(super) struct Built {
@@ -145,9 +166,11 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let img = g.storage("view image", 4 * u64::from(np));
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
-    let m = g.module("view", &format!("{CTL}{}", include_str!("../shaders/view.wgsl")), 9);
-    let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats];
-    let b = g.bind(&m, Cfg { n: cap, ..Cfg::default() }, &matter.params, &bufs);
+    let src = format!("{CTL}{}{}", include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"));
+    let m = g.module("view", &src, 10);
+    let phi = &matter.solver.x[0];
+    let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];
+    let b = g.bind(&m, Cfg { n: cap, a: matter.rho_ref.to_bits(), ..Cfg::default() }, &matter.params, &bufs);
     let mut view_ops = vec![
         Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
@@ -156,7 +179,7 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w) },
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
-        Op { pipe: g.pipe(&m, "thermal"), bind: b, groups: groups(np) },
+        Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) },
     ];
     // The air over it all (ADR 0052): smoke, flame and steam.
     let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
@@ -166,6 +189,9 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         &matter.params,
         &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats],
     );
+    // Fire and smoke pixels over that (ADR 0074).
+    let gm = g.module("gas view", &format!("{CTL}{}", include_str!("../shaders/gasview.wgsl")), 3);
+    let gb = g.bind(&gm, Cfg::default(), &matter.params, &[&img, ctl_buf, &matter.heat.gas]);
     // The 3D look (ADR 0050), where the look has flats: their surfaces from the matter before the air goes over it,
     // then relief.wgsl's frame, which the draw shows in place of the cards. Without flats, word-sized stand-ins.
     let flats = ctl.nflat > 1;
@@ -206,6 +232,7 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         view_ops.push(Op { pipe: g.pipe(&sm, "cloud"), bind: sb, groups: groups(w * ctl.fh as u32) });
     }
     view_ops.push(Op { pipe: g.pipe(&am, "air"), bind: ab, groups: groups(np) });
+    view_ops.push(Op { pipe: g.pipe(&gm, "gas_draw"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
     let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep]);
@@ -213,10 +240,15 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
 }
 
 impl Live {
-    /// What the picture shows: the matter, or with `temperature` its temperature over it (ADR 0048).
-    pub fn set_temperature_view(&mut self, temperature: bool) {
-        self.ctl.mode = u32::from(temperature);
+    /// What the picture shows over the matter (ADR 0074): `Overlay::None`, its temperature (ADR 0048) or its pressure.
+    pub fn set_overlay(&mut self, overlay: Overlay) {
+        self.ctl.mode = overlay as u32;
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// `set_overlay` with the temperature or none.
+    pub fn set_temperature_view(&mut self, temperature: bool) {
+        self.set_overlay(if temperature { Overlay::Temperature } else { Overlay::None });
     }
 
     /// With `on`, the air is drawn clear (alpha 0) into a premultiplied surface, so a page can put its own backdrop

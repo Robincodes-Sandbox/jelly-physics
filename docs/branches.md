@@ -4,6 +4,27 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## heat-fire
+
+Tickets pixel-game-4#53 (overlays) and #54 (heat that matters, fire and smoke), ADR 0074.
+
+### State
+- Overlays: `set_overlay(kind)` (0 none, 1 temperature, 2 pressure) on the GPU and CPU viewers; tints drawn matter
+  only, so `clear_air` keeps the backdrop. Pressure is the projection's, navy at the surface to pale yellow at 30 kPa.
+- Thermal expansion: warm liquid's density drops by `expansion_per_k` (water 4.5e-4); water warmed at the floor
+  turns over, its heat centroid 0.057 -> 0.50 m in 20 s (0.057 without).
+- Fire and smoke pixels: `light(x, y, width_px)` lights fire; fire flickers up for under a second, heats what it
+  covers (30 kW/m2) and burns fuel it sits over at a pool fire's 0.039 kg/m2 s, 3 in 10 become smoke that rises,
+  drifts and fades over 2.5 to 5 s. A lit oil pool spreads its flame across in 1.2 s and keeps burning (about 3700
+  fire px, 5.27e-4 kg/s against 5.3e-4 expected). Air-combustion cases pin `heat.fire_px_kg = 0`.
+- Rough: lava under water does not steam (film-boiling contact, 3.8 K in 15 s); wood terrain cannot burn; the flame
+  reads as sparkling dots, not tongues; smoke stays a low band.
+
+### Try
+- Pour oil, then light its surface: the flame spreads across the pool, smoke rises off it.
+- Press `o` to step the overlay: temperature, then pressure (brighter with depth), then off.
+- Warm the floor under water: the warm water rises and spreads under the surface.
+
 ## layered-black
 
 Ticket pixel-game-4#49, ADR 0073 amendment: fewer background pixels inside matter while things move.

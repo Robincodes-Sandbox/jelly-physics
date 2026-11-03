@@ -22,6 +22,7 @@ source = "granite 2600 to 2700 kg/m3, friction 0.6 to 0.7, restitution 0.2 to 0.
 name = "water"
 family = "liquid"
 density_kg_m3 = 1000.0
+expansion_per_k = 4.5e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 0.001
 colour_rgb = [96, 170, 200]
 deep_rgb = [16, 52, 84]
@@ -37,7 +38,7 @@ frozen = "ice"
 boil_c = 100.0
 vapour_latent_j_kg = 2.257e6   # at 100 C (steam tables)
 vapour = "steam"
-source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: 998.2 to 971.8 kg/m3 from 20 to 80 C, the secant (CRC density of water)"
 
 [[material]]
 name = "sand"
@@ -60,6 +61,7 @@ source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memo
 name = "brine"
 family = "liquid"
 density_kg_m3 = 1100.0
+expansion_per_k = 3.5e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 0.0012
 colour_rgb = [110, 182, 176]
 deep_rgb = [18, 66, 70]
@@ -69,12 +71,13 @@ specific_heat_j_kg_k = 3990.0
 conductivity_w_m_k = 0.58
 emissivity = 0.96
 temperature_c = 20.0
-source = "brine 1025 (sea water) to 1200 kg/m3, 0.0012 Pa s; brief 5.3, typical; heat: sea water, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "brine 1025 (sea water) to 1200 kg/m3, 0.0012 Pa s; brief 5.3, typical; heat: sea water, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: between water and seawater (2.6e-4 at 20 C rising with T), approximate"
 
 [[material]]
 name = "oil"
 family = "liquid"
 density_kg_m3 = 830.0
+expansion_per_k = 7.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 0.003
 colour_rgb = [196, 160, 64]
 deep_rgb = [84, 56, 14]
@@ -87,12 +90,13 @@ temperature_c = 20.0
 boil_c = 250.0                 # kerosene distils over 150 to 300 C (from memory)
 vapour_latent_j_kg = 2.5e5      # kerosene about 250 kJ/kg (handbook, from memory)
 vapour = "fuel"
-source = "diesel or kerosene type 800 to 850 kg/m3, 0.002 to 0.005 Pa s; brief 5.3, typical; heat: kerosene and diesel, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "diesel or kerosene type 800 to 850 kg/m3, 0.002 to 0.005 Pa s; brief 5.3, typical; heat: kerosene and diesel, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: light mineral oil and kerosene 7 to 9e-4 /K, approximate"
 
 [[material]]
 name = "crude"
 family = "liquid"
 density_kg_m3 = 900.0
+expansion_per_k = 7.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 0.5
 colour_rgb = [58, 44, 32]
 deep_rgb = [14, 10, 8]
@@ -105,12 +109,13 @@ temperature_c = 20.0
 boil_c = 300.0                 # the light ends of a crude come off below 350 C (from memory)
 vapour_latent_j_kg = 3.0e5      # heavier ends, about 300 kJ/kg (from memory, unchecked)
 vapour = "fuel"
-source = "crude or heavy oil 850 to 950 kg/m3, 0.05 to 1 Pa s; brief 5.3, typical; heat: crude oil, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "crude or heavy oil 850 to 950 kg/m3, 0.05 to 1 Pa s; brief 5.3, typical; heat: crude oil, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: crude oil 6 to 9e-4 /K by API gravity (ASTM D1250 tables), approximate"
 
 [[material]]
 name = "lava"
 family = "liquid"
 density_kg_m3 = 2700.0
+expansion_per_k = 1.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 300.0    # at temperature_c; log-linear to the cold point as it cools (ADR 0045)
 viscosity_cold_pa_s = 1e6 # where crust forms
 temperature_cold_c = 800.0
@@ -122,7 +127,7 @@ specific_heat_j_kg_k = 1200.0
 conductivity_w_m_k = 1.5
 emissivity = 0.9
 temperature_c = 1150.0       # spawned at; the rest at the 20 C ambient
-source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C, where it crusts (ADR 0045, from memory, unchecked); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C, where it crusts (ADR 0045, from memory, unchecked); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: basaltic melt about 1e-4 /K (Lange and Carmichael 1987), approximate"
 
 [[material]]
 name = "gravel"
@@ -211,6 +216,7 @@ source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, ty
 name = "tar"
 family = "liquid"
 density_kg_m3 = 1030.0
+expansion_per_k = 6.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 1e5      # at 20 C: stiff, it folds and traps; through 1.5 Pa s at 120 C when heated
 viscosity_cold_pa_s = 9.2e5
 temperature_cold_c = 0.0
@@ -225,12 +231,13 @@ temperature_c = 20.0
 boil_c = 400.0                 # bitumen pyrolyses and gives off combustible volatiles from about 400 C (from memory)
 vapour_latent_j_kg = 5.0e5      # pyrolysis and vaporisation together, order of magnitude (unchecked)
 vapour = "fuel"
-source = "paving bitumen 50/70 1010 to 1050 kg/m3, 0.44 Pa s at 135 C (EN 12596), about 200 Pa s at 60 C, about 1e5 Pa s at 20 to 25 C (from memory, unchecked); one log-linear line through 1e5 at 20 C and 1.5 at 120 C, 9.2e5 at 0 C: 6 times stiff at 60 C, where the real curve bends; heat: bitumen, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "paving bitumen 50/70 1010 to 1050 kg/m3, 0.44 Pa s at 135 C (EN 12596), about 200 Pa s at 60 C, about 1e5 Pa s at 20 to 25 C (from memory, unchecked); one log-linear line through 1e5 at 20 C and 1.5 at 120 C, 9.2e5 at 0 C: 6 times stiff at 60 C, where the real curve bends; heat: bitumen, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: bitumen 6.0 to 6.3e-4 /K (ASTM D4311), approximate"
 
 [[material]]
 name = "honey"
 family = "liquid"
 density_kg_m3 = 1420.0
+expansion_per_k = 5.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 7.4
 viscosity_cold_pa_s = 73.0
 temperature_cold_c = 0.0
@@ -242,7 +249,7 @@ specific_heat_j_kg_k = 2400.0
 conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
-source = "honey at 20 C, 15 to 18 percent water: 1395 to 1455 kg/m3, 2 to 10 Pa s, industrial mean 7.4 (rheology surveys, FAO); Arrhenius with about 90 kJ/mol (from memory, unchecked): 0.24 Pa s at 50 C, as one log-linear line 73 Pa s at 0 C; heat: honey, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "honey at 20 C, 15 to 18 percent water: 1395 to 1455 kg/m3, 2 to 10 Pa s, industrial mean 7.4 (rheology surveys, FAO); Arrhenius with about 90 kJ/mol (from memory, unchecked): 0.24 Pa s at 50 C, as one log-linear line 73 Pa s at 0 C; heat: honey, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: sugar syrups about 4 to 5e-4 /K, approximate"
 
 [[material]]
 # Ice (ADR 0048): frozen water, a cohesive granular material as ADR 0030 planned for frozen matter. A frozen pool is

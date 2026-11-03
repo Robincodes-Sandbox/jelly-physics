@@ -5,6 +5,7 @@
 pub mod contiguous;
 pub mod glow;
 pub mod optics;
+pub mod overlay;
 
 use jp_materials::{Family, Table};
 use jp_sim::Snapshot;

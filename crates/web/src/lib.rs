@@ -2,7 +2,7 @@
 //! the frame straight out of linear memory. No logic lives here.
 
 use jp_materials::{Family, MaterialId};
-use jp_render::{Image, render};
+use jp_render::{Image, overlay, render};
 use jp_scene::scenes::{Scene, SceneId};
 use jp_scene::start::{commands_at, new_sim};
 use jp_sim::{Command, Launch, PixelRect, Sim};
@@ -22,6 +22,8 @@ struct Viewer {
     frame: Image,
     /// The pointer's commands, applied with the next tick's.
     queued: Vec<Command>,
+    /// What `jp_render` tints over the matter: 0 nothing, 1 temperature, 2 pressure (ADR 0074).
+    overlay: u32,
 }
 
 thread_local! {
@@ -35,7 +37,7 @@ fn add(sim: Sim, scene: Scene, scene_id: SceneId) -> u32 {
     let frame = Image::new(scene.view.w, scene.view.h);
     VIEWERS.with(|v| {
         let mut v = v.borrow_mut();
-        v.push(Viewer { sim, scene, scene_id, saved: Vec::new(), metrics: Vec::new(), frame, queued: Vec::new() });
+        v.push(Viewer { sim, scene, scene_id, saved: Vec::new(), metrics: Vec::new(), frame, queued: Vec::new(), overlay: 0 });
         v.len() as u32 - 1
     })
 }
@@ -325,10 +327,24 @@ pub extern "C" fn jp_render(h: u32) -> *const u8 {
         h,
         |v| {
             v.frame = render(&v.sim.snapshot(), &v.sim.table, v.scene.view);
+            let sim = &v.sim;
+            match v.overlay {
+                // The CPU carries no heat (docs/backport.md): its matter reads ambient.
+                1 => overlay::tint(&mut v.frame, v.scene.view, |x, y| sim.pressure_at_px(x, y).map(|_| overlay::thermal_colour(0.0))),
+                2 => overlay::tint(&mut v.frame, v.scene.view, |x, y| sim.pressure_at_px(x, y).map(overlay::pressure_colour)),
+                _ => {}
+            }
             v.frame.rgba.as_ptr()
         },
         std::ptr::null(),
     )
+}
+
+/// What `jp_render` shows over the matter (ADR 0074): 0 nothing, 1 its temperature, 2 its pressure; the GPU
+/// viewer's `set_overlay`.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_overlay(h: u32, kind: u32) {
+    with(h, |v| v.overlay = if kind <= 2 { kind } else { 0 }, ());
 }
 
 #[unsafe(no_mangle)]

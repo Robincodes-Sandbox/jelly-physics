@@ -1,5 +1,14 @@
 # State
 
+## Latest (2026-11-03, night): heat-fire (#53, #54), ADR 0074
+
+- Overlays: `set_overlay(kind)` 0 none, 1 temperature, 2 pressure, GPU and CPU; matter only, so clear air holds.
+- Thermal expansion: liquids' density follows temperature (`expansion_per_k`); warm water turns a pool over.
+- Fire and smoke pixels: `light(x, y, width_px)`, a 65536-slot ring in the heat module; a lit oil pool burns at the
+  pool-fire rate (5.27e-4 kg/s measured, 5.3e-4 expected) and spreads. Air-combustion cases pin `heat.fire_px_kg = 0`.
+- Rough: lava under water does not steam; wood terrain cannot burn; flames read as dots, not tongues.
+- Next: #55 (grains sinking through grains, the slip fix from `sleep-displacement`), #58 (GPU heaps not settling).
+
 ## Latest (2026-11-03, evening): layered-black merged (#49), not shipped
 
 - Robin on #46 live: still black pixels in motion, water pixels on sand. `--example layered` (six layers poured,

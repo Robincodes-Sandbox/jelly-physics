@@ -166,6 +166,7 @@ pub fn gpu_step(
                 clamped_j: r.clamped_j,
                 tool_j: r.tool_j,
                 radiated_j: r.radiated_j,
+                gas_px: g.gas_px(),
             };
         }
     }

@@ -27,7 +27,11 @@ pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
 /// The words in a row of `mats`, as heat.wgsl's `Mat`.
 pub(crate) const ROW: usize = 24;
 /// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it.
-const CELL_WORDS: u32 = 8;
+const CELL_WORDS: u32 = 9;
+/// Fire and smoke pixels' slots (ADR 0074, gas.wgsl): a ring of 32-byte slots, 2 MB.
+pub(crate) const GAS_SLOTS: u32 = 1 << 16;
+/// The fire brush's pixels a tick per square metre of its disc: about one in three pixels a tick.
+const LIGHT_PER_M2: f32 = 1500.0;
 /// The heaviest pixel of a solute or its solvent in salt units (ADR 0053): 2^24, so every count is exact in an f32.
 const SALT_UNITS: f32 = (1u32 << 24) as f32;
 
@@ -70,6 +74,12 @@ pub(crate) struct Heat {
     pub air: Air,
     /// Whether the tool's block last written was in use: it is zeroed once after, for the air.
     tool_live: bool,
+    /// Fire and smoke as pixels (ADR 0074): their slots, the fire brush's dispatch and its block for the next tick
+    /// (centre x, y m, radius m, pixels), and the pixels of each alive at the last tick, fire then smoke.
+    pub gas: wgpu::Buffer,
+    light: Op,
+    lighting: Option<[f32; 4]>,
+    pub gas_px: [u32; 2],
 }
 
 /// The particles' states from the world's enthalpy.
@@ -155,6 +165,8 @@ impl Heat {
             } else if let Some((sid, sm)) = solute_of(id) {
                 salt = [0.0, 0.0, f32::from_bits(u32::from(sid)), sm.solubility_kg_kg, 0.0, sm.solution_density_kg_m3 / taken.rho_ref, base, 0.0];
             }
+            // Every row's own density excess and its expansion a kelvin (ADR 0074), the last two words.
+            (salt[6], salt[7]) = (base, m.expansion_per_k);
             if salt_unit_kg > 0.0 && (salt[1].to_bits() != 0 || salt[2].to_bits() != 0) {
                 units[k + 1] = (pixel_kg(m) / salt_unit_kg).round() as u32;
                 salt[0] = f32::from_bits(units[k + 1]);
@@ -181,7 +193,7 @@ impl Heat {
             mats[k + 1][16..].copy_from_slice(&salt);
             h0[k + 1] = h;
         }
-        let tool = gpu.storage("heat tool", 16);
+        let tool = gpu.storage("heat tool", 32);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
         let sc = air_grid.scale;
@@ -203,15 +215,18 @@ impl Heat {
             kappa,
             settings.heat.bubble_rise_m_s,
         ]);
+        // Then fire as pixels (ADR 0074), heat.wgsl's `fire_px_kg`, `burn_rate` and `flame_flux`.
+        header[11..14].copy_from_slice(&[settings.heat.fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
         let cells = gpu.storage("heat cells", 4 * u64::from(CELL_WORDS * nc));
         let dtemp = gpu.storage("heat change", 12 * u64::from(nc));
-        let out = gpu.storage("heat to air", 32);
-        let m = gpu.module("heat", include_str!("shaders/heat.wgsl"), 9);
+        let out = gpu.storage("heat to air", 64);
+        let gas = gpu.storage("fire and smoke", 32 * u64::from(GAS_SLOTS));
+        let m = gpu.module("heat", &format!("{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/gas.wgsl")), 10);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
-        let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q]);
+        let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q, &gas]);
         let warm = Op { pipe: gpu.pipe(&m, "warm"), bind, groups: groups(capacity) };
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let zero = gpu.pipe(&zero_m, "zero");
@@ -219,7 +234,9 @@ impl Heat {
             Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: CELL_WORDS * nc, ..cfg }, params, &[&cells]), groups: groups(CELL_WORDS * nc) },
             Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: 8, ..cfg }, params, &[&out]), groups: groups(8) },
         ];
-        for (name, n) in [("gather", capacity), ("conduct", nc), ("hand_back", capacity), ("dissolve", capacity)] {
+        let light = Op { pipe: gpu.pipe(&m, "gas_light"), bind, groups: groups(256) };
+        // The fire brush goes after the gather, which it reads, and the fire before conduct, which reads its marks.
+        for (name, n) in [("gather", capacity), ("gas_move", GAS_SLOTS), ("conduct", nc), ("hand_back", capacity), ("dissolve", capacity)] {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
@@ -244,6 +261,10 @@ impl Heat {
             solute,
             air: air_grid,
             tool_live: false,
+            gas,
+            light,
+            lighting: None,
+            gas_px: [0; 2],
         }
     }
 
@@ -276,6 +297,17 @@ impl Heat {
         self.on = true;
     }
 
+    /// Lights fire pixels over the next tick (ADR 0074) in the air within `radius_m` of (x, y) m, a few hundred a
+    /// square metre: the fire brush. Turns the pass on.
+    pub fn light(&mut self, x: f32, y: f32, radius_m: f32) {
+        if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
+            return;
+        }
+        let n = (LIGHT_PER_M2 * std::f32::consts::PI * radius_m * radius_m).ceil().min(256.0);
+        self.lighting = Some([x, y, radius_m, n]);
+        self.on = true;
+    }
+
     /// The pass for a tick of `dt_s` into `pass`, once heat is on; the tick's length is written first, and the tool's
     /// block if it is in use, the tool's dispatch going first.
     pub fn encode(&mut self, gpu: &Gpu, pass: &mut wgpu::ComputePass<'_>, dt_s: f32) {
@@ -289,6 +321,7 @@ impl Heat {
         // The zeroing first, then the tool, whose heat the tally counts, then the rest.
         let (zero, rest) = self.ops.split_at(2);
         gpu.encode(pass, zero);
+        let lit = self.lighting.take();
         if let Some(mut t) = self.pending.take() {
             t[3] *= dt_s;
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&t));
@@ -298,6 +331,13 @@ impl Heat {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
             self.tool_live = false;
         }
+        let (gather, rest) = rest.split_at(1);
+        gpu.encode(pass, gather);
+        if let Some(l) = lit {
+            gpu.queue.write_buffer(&self.tool, 16, bytemuck::cast_slice(&l));
+            gpu.encode(pass, std::slice::from_ref(&self.light));
+        }
+        // Only the fire brush reads words 4 to 7, and only on the ticks it is dispatched, so they are never cleared.
         gpu.encode(pass, rest);
         self.air.encode(gpu, pass, dt_s);
     }
@@ -314,7 +354,9 @@ impl Heat {
         }
         let b = gpu.read(&self.out, 32)?;
         let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
-        self.to_air_j = (f64::from(w[0]) - f64::from(w[3])) * f64::from(self.heat_unit);
+        // Less what the tool and the flames put in (ADR 0074).
+        self.to_air_j = (f64::from(w[0]) - f64::from(w[3]) - f64::from(w[5])) * f64::from(self.heat_unit);
+        self.gas_px = [w[6].max(0) as u32, w[7].max(0) as u32];
         self.boiled_kg = [w[1], w[2]].map(|u| f64::from(u) * f64::from(self.air.scale.unit_kg));
         self.dissolved_kg = f64::from(w[4]) * f64::from(self.salt_unit_kg);
         Ok(())
@@ -336,6 +378,16 @@ impl crate::GpuMatter {
     /// The heat tool for the next tick (ADR 0048): centre x, y and radius m, `sign` 1 heating and -1 cooling.
     pub fn warm(&mut self, x_m: f32, y_m: f32, radius_m: f32, sign: f32) {
         self.heat.warm(x_m, y_m, radius_m, sign);
+    }
+
+    /// The fire brush for the next tick (ADR 0074): fire pixels lit within `radius_m` of (x, y) m.
+    pub fn light(&mut self, x_m: f32, y_m: f32, radius_m: f32) {
+        self.heat.light(x_m, y_m, radius_m);
+    }
+
+    /// Fire and smoke pixels alive at the last tick (ADR 0074).
+    pub fn gas_px(&self) -> [u32; 2] {
+        self.heat.gas_px
     }
 
     /// Whether there is air over the matter (ADR 0052).
