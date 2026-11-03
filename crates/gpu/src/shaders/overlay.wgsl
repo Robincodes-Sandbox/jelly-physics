@@ -128,7 +128,9 @@ fn glow(c: u32) {
         let t = temp_c(k);
         let g = glow_of(t.x);
         let base = select(own, own * mix(0.32, 1.0, g), glow_of(t.y) > 0.5);
-        put_rgb(c, mix(base, glow_colour(t.x) * 1.15, g * 0.9) + base * GLOW_LIGHT * l * 0.9 * (1.0 - g));
+        // The glow over the material's own colour, its grain kept: the colour's value scales the glow.
+        let grain = 0.6 + 0.8 * dot(own, vec3<f32>(0.3, 0.5, 0.2));
+        put_rgb(c, mix(base, glow_colour(t.x) * grain * 1.1, g * 0.75) + base * GLOW_LIGHT * l * 0.9 * (1.0 - g));
         return;
     }
     if (l < 0.01) { return; }
