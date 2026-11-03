@@ -1,5 +1,17 @@
 # State
 
+## Latest (2026-11-03, late evening): viewer-tidy and win-perf merged, master 8da60e2, not shipped
+
+- Tidy viewer (#51, #52, #62): one top bar, icon tools, material tiles, the quality dropdown (low, high, ultra),
+  Xbox controller (`public/viewer/gamepad.js`, `tools/pad-check.mjs`), heat tool on, T/P one overlay at a time.
+- Windows (#63): Dawn/D3D12 charges ~50 us per indirect dispatch, even empty; the pressure solve now dispatches
+  direct over every tile. Robin's PC (RTX 5060 Ti): empty 14 -> 120 fps, ~40k water 21 -> 120 fps. Bench hash
+  unchanged. `docs/learnings/windows-d3d12.md`. High and ultra not yet measured there.
+- In flight, one agent each: `lighting` (#56, ADR 0076), `liquids-three` (#59, ADR 0077, plus the steel/concrete
+  tile colours), `overhead-band` (#60, ADR 0078). Then #61, then the demo film (#57).
+- Remote diagnostics for the PC: `~/Projects/.jelly-diag` at https://192.168.0.251/diag/ (LAN only); to come down
+  when the PC work ends.
+
 ## Latest (2026-11-03, late): grain-slip (#55, #58, the overturn half of #6), ADR 0075
 
 - Slip needs a liquid in the cell (GPU `mix.wgsl`, CPU `grid.rs`): grains no longer sink through grains. Gravel on

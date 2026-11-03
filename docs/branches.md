@@ -7,8 +7,8 @@ Keep each section short and current; update it in the same commit as the work.
 ## viewer-tidy
 
 Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's
-voice note of 3 Nov. Worktree `~/Projects/pixel-game-4-tidy`, at https://pixel-game-4-tidy.projects.localhost/.
-Merge after the engine work (#53, #54).
+voice note of 3 Nov. Worktree `~/Projects/pixel-game-4-tidy`. **Merged to master 8da60e2** (3 Nov, fast-forward,
+with heat-fire, grain-slip and win-perf merged in first); the look waits on Robin (#51, #52, #62).
 
 ### State
 - Top bar: restart (R), pause (space), quality (G), info (I). Quality is a dropdown (`public/viewer/dropdown.js`):
