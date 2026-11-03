@@ -13,15 +13,16 @@ viewer at https://pixel-game-4.projects.localhost/b/heat-pairs/. ADR 0082.
 - The contact law (ADR 0058's skin, heat half): a face between two bodies (cells whose effusivities differ) passes
   the larger of the grid's half cells and dT e1 e2 / (e1 + e2) / sqrt(pi t). The contact's age t is per cell, kept in
   spare `dtemp` slots, and resets when matter arrives. Inside one body the grid stands, so `air/pool-fire` holds.
-- Vapour rises only into matter no hotter than the cell it leaves, which stops lava clipping at the 1200 C clamp.
+- Rising vapour leaves from the particles holding it, not from the cell's temperature, so lava sharing a cell with
+  boiling water no longer loses the vapour's heat (`look/lava-water` reached -72 C).
 - Master merged in (heat-look and 7f0c6a2). `tools/gate.sh` green. The overlay now takes the heat rows' stride from
-  heat.rs; it was hardcoded at 24 and broke the glow once the rows grew to 28. Cases in heat/, phase/, air/,
-  heat-fire/, look/, liquids-three/, snow/, salt/ and flats/ have no status worse than master.
+  heat.rs; it was hardcoded at 24 and broke the glow once the rows grew to 28. Every check in heat/, phase/,
+  air/, heat-fire/, look/ compared by value against master 7f0c6a2: nothing worse; look/steam WRONG to PASS.
 - Cases `pairs/` (data/cases/27-heat-pairs.toml), records with no expects yet: ADR 0082 has the table, master
-  against the branch. Lava now boils water and sets crude and oil alight; it melts ice; nitrogen boils off water and lava.
+  against the branch. Lava now boils water and sets crude and oil alight; it melts ice; nitrogen boils off lava.
 - Not done: snow never melts (it has no melt pair, and the pair check only allows two-way pairs; a patch is in
-  ADR 0082's Next). Wood and steel are terrain tiles with no heat, so those pairs can't run. Water and crude trapped
-  under lava superheat (424 C, 935 C) because their vapour can't rise through the hotter lava.
+  ADR 0082's Next). Wood and steel are terrain tiles with no heat, so those pairs can't run. Water vapour from under lava
+  rises into the lava and heats it, as on master.
 
 ### What to try
 - 4 lava into a pool of shift+1 crude, T on: the crude heats at the contact and the pool lights within seconds
