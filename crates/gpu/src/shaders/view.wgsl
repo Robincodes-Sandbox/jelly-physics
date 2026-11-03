@@ -166,7 +166,8 @@ const WET: u32 = 4u;
 const REACH_LIQUID: i32 = 4;
 const REACH_GRAIN: i32 = 4;
 fn meets(x: i32, y: i32, dx: i32, dy: i32, r: i32, wet: u32) -> u32 {
-    for (var i = 1; i <= r; i++) {
+    for (var i = 1; i <= 8; i++) {
+        if (i > r) { break; }
         let a = x + dx * i; let b = y + dy * i;
         if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { return 0u; }
         let d = u32(b) * ctl.vw + u32(a);
