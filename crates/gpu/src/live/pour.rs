@@ -53,7 +53,8 @@ impl Live {
         let (x, y) = (jp_base::dmath::floor_i32(at.0 / s), jp_base::dmath::floor_i32(at.1 / s));
         if input.pressure_pa <= 0.0 && input.aim_rad == 0.0 {
             let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0);
-            return self.pour_rows(Rows { x: x - (width >> 1), y, width, rows_per_s }, dt_s, input.material);
+            // From the bottom of the round nozzle, as the hose leaves its rim (pixel-game-4#68).
+            return self.pour_rows(Rows { x: x - (width >> 1), y: y - (width >> 1), width, rows_per_s }, dt_s, input.material);
         }
         // On a flat behind the front a pixel is `world` times the metres, so the nozzle is that many times fewer pixels
         // wide and the jet that many times slower in pixels a second: the same hose there delivers the same matter at
@@ -117,8 +118,8 @@ impl Live {
             // A tick of travel back: the substeps carry the rows that far, so the stream starts at the nozzle.
             let ahead = self.jet_owed * s - speed * dt_s + shift;
             for i in 0..width {
-                let side = (i - (width >> 1)) as f32 * s;
-                let x = [c.0 + side * across.0 + ahead * along.0, c.1 + side * across.1 + ahead * along.1];
+                let (side, front) = rim(width, i, s);
+                let x = [c.0 + side * across.0 + (front + ahead) * along.0, c.1 + side * across.1 + (front + ahead) * along.1];
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));
                 self.spawned += 1;
                 self.matter.grains |= self.matter.taken.is_grain(m);
@@ -148,8 +149,8 @@ impl Live {
         let steps = (2.0 * back.max(0.0) / s).ceil().min(MAX_BACK_STEPS) as i32;
         let mut shift = 0.0f32;
         for i in 0..width {
-            let side = (i - (width >> 1)) as f32 * s;
-            let (x, y) = (c.0 + side * across.0, c.1 + side * across.1);
+            let (side, front) = rim(width, i, s);
+            let (x, y) = (c.0 + side * across.0 + front * along.0, c.1 + side * across.1 + front * along.1);
             // A line whose nozzle end is in the rock places nothing (pour.wgsl's `in_ground`) and moves no other.
             if !open(x, y) {
                 continue;
@@ -200,4 +201,13 @@ impl Live {
         }
         new.len() as u32
     }
+}
+
+/// Line `i` of a `width`-line nozzle at pixel size `s`: its offset across the aim from the centre, and how far ahead of
+/// the centre along the aim the round nozzle's rim is there, half a pixel in so the line starts on the rim's own pixel.
+/// The nozzle is the circle the viewer draws `width` pixels across, and the stream leaves its front (pixel-game-4#68).
+fn rim(width: i32, i: i32, s: f32) -> (f32, f32) {
+    let side = (i - (width >> 1)) as f32 * s;
+    let r = 0.5 * width as f32 * s;
+    (side, ((r * r - side * side).max(0.0).sqrt() - 0.5 * s).max(0.0))
 }
