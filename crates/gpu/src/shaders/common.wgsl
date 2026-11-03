@@ -45,10 +45,11 @@ fn grid_xy(x: vec2<f32>) -> vec2<f32> {
 }
 
 // Active tiles (shaders/tiles.wgsl): 16 x 16 cells, numbered row by row over a grid of nx by ny cells. The cell that
-// invocation `li` of tile `t` owns, or NONE past the grid's edge.
+// invocation `li` of tile `t` owns, or NONE past the grid's edge or for t = NONE (a tile list's unused tail).
 const TILE: u32 = 16u;
 const NONE: u32 = 0xffffffffu;
 fn tile_cell(t: u32, li: u32, nx: u32, ny: u32) -> u32 {
+    if (t == NONE) { return NONE; }
     let tnx = (nx + TILE - 1u) / TILE;
     let i = (t % tnx) * TILE + li % TILE;
     let j = (t / tnx) * TILE + li / TILE;

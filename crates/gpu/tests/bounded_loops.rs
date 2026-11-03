@@ -17,6 +17,7 @@ const REVIEWED: &[(&str, &str, &str)] = &[
     ("g2p.wgsl", "steps", "2 |dx| / s + 1, with |dx| cut to WALK cells just above: at most 4 WALK h / s + 1"),
     ("bodies.wgsl", "r", "-r..=r inside r <= REACH"),
     ("friction.wgsl", "i", "i - 1..=i, two passes"),
+    ("tiles.wgsl", "n", "the level's tile count, from its cell sizes, fixed when the box is made"),
 ];
 
 fn bounded(term: &str, var: &str) -> bool {

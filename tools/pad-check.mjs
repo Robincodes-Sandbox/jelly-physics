@@ -122,6 +122,8 @@ try {
   await tap(B.A);
   check('A: next tool (draw)', (await st()).mode === 'draw');
   await tap(B.A);
+  check('A: next tool (heat)', (await st()).mode === 'heat');
+  await tap(B.A);
   check('A: next tool (back to the hose)', (await st()).mode === 'drop');
   await tap(B.B);
   check('B: erase on', (await st()).mode === 'erase');

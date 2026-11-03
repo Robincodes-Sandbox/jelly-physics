@@ -1,7 +1,8 @@
 //! The pressure solve as recorded dispatches: conjugate gradients on the fine level, a multigrid V-cycle as the
 //! preconditioner (`shaders/mg.wgsl`, Galerkin coarse operators as `jp-matter`'s), dot products by fixed tree (`shaders/reduce.wgsl`). A fixed number of
 //! iterations: no tick waits on the GPU to test a residual. Every level works on its active tiles only
-//! (`shaders/tiles.wgsl`), dispatched indirectly from the tile count the substep found.
+//! (`shaders/tiles.wgsl`): one workgroup per tile of the level, dispatched direct, those past the substep's count of
+//! active tiles idle. Not indirect: Dawn's D3D12 backend costs ~55 us an indirect dispatch (docs/learnings/windows-d3d12.md).
 
 use crate::kernels::{Cfg, Dispatch, Gpu, Module, Op, groups};
 
@@ -17,10 +18,16 @@ struct Level {
     /// (b, src y, dst x, res, coarse b) and (b, src x, dst y, res, coarse y).
     s1: usize,
     s2: usize,
-    /// Tiles across and down; the tiles bind group; the indirect arguments over this level's active tiles.
+    /// Tiles across and down; the tiles bind group.
     tiles: [u32; 2],
     tile_bind: usize,
-    args: usize,
+}
+
+impl Level {
+    /// A workgroup per tile; `list` holds the active ones first and NONE after.
+    fn over(&self) -> Dispatch {
+        Dispatch::Direct([self.tiles[0] * self.tiles[1], 1])
+    }
 }
 
 struct Rhs {
@@ -146,7 +153,7 @@ impl Solver {
             let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc]);
             let args = gpu.indirect[bl.args].clone();
             let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args, &bl.coef, sh.wf]);
-            levels.push(Level { nx: w, ny: h, s1, s2, tiles: tiles_of(w, h), tile_bind, args: bl.args });
+            levels.push(Level { nx: w, ny: h, s1, s2, tiles: tiles_of(w, h), tile_bind });
         }
         let cfg = Cfg { nx: sh.nx, ny: sh.ny, n, ..Cfg::default() };
         let fine = &bufs[0];
@@ -222,7 +229,7 @@ impl Solver {
 
     fn vcycle(&self, ops: &mut Vec<Op>, l: usize) {
         let lv = &self.levels[l];
-        let g = Dispatch::Indirect(lv.args);
+        let g = lv.over();
         let op = |pipe, bind, groups| Op { pipe, bind, groups };
         if l + 1 == self.levels.len() {
             ops.push(op(self.bottom, lv.s2, Dispatch::Direct([1, 1])));
@@ -232,7 +239,7 @@ impl Solver {
         ops.push(op(self.first, lv.s1, g));
         ops.push(op(self.sweep, lv.s2, g));
         ops.push(op(self.residual, lv.s1, g));
-        ops.push(op(self.restrict, lv.s1, Dispatch::Indirect(c.args)));
+        ops.push(op(self.restrict, lv.s1, c.over()));
         self.vcycle(ops, l + 1);
         ops.push(op(self.prolong, lv.s2, g));
         ops.push(op(self.sweep, lv.s1, g));
@@ -240,14 +247,14 @@ impl Solver {
     }
 
     fn dot(&self, ops: &mut Vec<Op>, bind: usize) {
-        ops.push(Op { pipe: self.dot1, bind, groups: Dispatch::Indirect(self.levels[0].args) });
+        ops.push(Op { pipe: self.dot1, bind, groups: self.levels[0].over() });
         ops.push(Op { pipe: self.dot2, bind, groups: Dispatch::Direct([1, 1]) });
     }
 
     /// Solves into `x[rhs]` for right-hand side `rhs` (an index into the list given to `new`).
     pub fn record(&self, ops: &mut Vec<Op>, rhs: usize, iterations: u32) -> Hooks {
         let rh = &self.rhs[rhs];
-        let g = Dispatch::Indirect(self.levels[0].args);
+        let g = self.levels[0].over();
         let op = |pipe, bind| Op { pipe, bind, groups: g };
         ops.push(op(self.start, rh.bind));
         let mut hooks = Hooks { start: None, apply: Vec::new() };
