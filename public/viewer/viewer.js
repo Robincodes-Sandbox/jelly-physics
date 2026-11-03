@@ -396,6 +396,7 @@ function menuRows() {
   const on = (t) => (t.on ? 'on' : 'off');
   const settings = [
     ...($('res').hidden ? [] : [{ label: 'quality', value: () => qName(q), side: (d) => { q = shown[(shown.indexOf(q) + d + shown.length) % shown.length]; }, pick: () => pickDensity(q) }]),
+    ...(smooth.disabled ? [] : [{ label: 'smooth edges', value: () => on(smooth), pick: () => { smooth.flip(); return true; } }]),
     ...(maps.temp.disabled ? [] : [{ label: 'temperature map', value: () => on(maps.temp), pick: () => { maps.temp.flip(); return true; } }]),
     ...(maps.pressure.hidden ? [] : [{ label: 'pressure map', value: () => on(maps.pressure), pick: () => { maps.pressure.flip(); return true; } }]),
     { label: 'info', value: () => ($('info').hidden ? 'off' : 'on'), pick: () => { $('info-btn').click(); return true; } },

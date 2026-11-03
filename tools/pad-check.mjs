@@ -220,6 +220,17 @@ try {
     check('the temperature map flips from settings', t0 !== t1, `${t0} to ${t1}`);
     await tap(B.A);
   } else check('temperature map (not on this path)', true);
+  const rows = (await menu()).rows.map(([l]) => l);
+  check(gpuPath ? 'smooth edges sits next to quality' : 'smooth edges left out on the CPU', gpuPath ? rows.indexOf('smooth edges') === rows.indexOf('quality') + 1 : !rows.includes('smooth edges'), rows);
+  if (gpuPath) {
+    await goTo('smooth edges');
+    const m0 = await dom(() => document.getElementById('smooth').getAttribute('aria-pressed'));
+    await tap(B.A);
+    const m1 = await dom(() => document.getElementById('smooth').getAttribute('aria-pressed'));
+    const v = (await menu()).rows.find(([l]) => l === 'smooth edges')[1];
+    check('smooth edges flips from settings, the button agrees', m0 !== m1 && v === (m1 === 'true' ? 'on' : 'off'), `${m0} to ${m1}, menu ${v}`);
+    await tap(B.A);
+  }
   await tap(B.B);
 
   // The scenario: d-pad steps it, A asks, A confirms and the run restarts on it.
