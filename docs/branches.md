@@ -15,10 +15,15 @@ Tickets pixel-game-4#91 (baked beans in oobleck's place on shift+9) and #93 (tar
   rigid by shape matching after the gather, encoded only once a bean is poured. GPU only; `?gpu=0` pours sauce only.
 - Oobleck is off the palette; its row and `liquids-three/` cases stay as the shear-thickening test material.
 - Cases (data/cases/27-beans.toml): `beans/sauce-slump` front 65.7 px at 10 s against Huppert's 68 (band 58 .. 78.5)
-  PASS; `flats/beans-hold` 1248 beans, widest gap 1.02 px, none torn, 0.08 m/s by 10 s PASS.
+  PASS; `flats/beans-hold` (tap) 1230 beans and `flats/beans-hose` (hose at 2 kPa) 1473, settled gap 1.01 px, torn
+  share at most 0.0025, PASS. Through the tap pour one bean was pulled to 7 px for one sample (3.25 s), back by the
+  next. Before 3ed4a78 the hose stalled at 87 beans (the start draw repeated itself); the viewer showed sauce only.
+- Stills: docs/shots/beans/pour-0.png (pouring), pour-1.png (6 s later): tan bean pairs through the red sauce.
 - #93 tar: 1030 kg/m3 is right for bitumen (SG 1.01 to 1.06). `thick/tar-sinks-in-water` WRONG at both 1030 and 900:
   tar is on the floor by 0.5 s either way, because stiff liquids get no buoyancy (#94, ADR 0047's face weight).
-- Budget: dispatches as master; gpu total within noise of master (3.89 against 3.88 ms on water).
+- Budget: dispatches as master; gpu total within noise of master (3.89 against 3.88 ms on water); both OVER on the
+  heaviest workload's view and friction, under other agents' load.
+- Gate green; viewer, pad (69 GPU, 68 CPU) and layout checks green on GPU and `?gpu=0` at 3ed4a78.
 
 ### What to try
 - https://pixel-game-4.projects.localhost/b/beans/ Q (drop), shift+9, hold it over the floor: the sauce spreads slowly, the paler

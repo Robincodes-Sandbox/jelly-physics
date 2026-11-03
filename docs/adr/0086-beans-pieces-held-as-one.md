@@ -44,9 +44,12 @@ A general mechanism, not a bean special case: a liquid row may name a grain it c
 - `beans/sauce-slump` (GPU): a 10 x 10 px block of sauce on a 120 px floor reaches 65.7 px at 10 s. Huppert's 2D
   viscous gravity current, x = 1.411 (rho g A^3 t / 3 mu)^(1/5), gives 68 px for 1080 kg/m3 and 2 Pa s; the band is
   58 .. 78.5. PASS.
-- `flats/beans-hold` (live path): 3 s of baked beans poured on flat 0, then 7 s settling. 1248 beans; the widest
-  gap between a bean's two particles 1.02 px at most (rest spacing 1 px); torn share 0 at every sample; top speed
-  5.9 m/s during the pour, 0.08 m/s by 10 s. PASS.
+- `flats/beans-hold` (live path, the tap) and `flats/beans-hose` (the hose at 2 kPa): 3 s of baked beans poured on
+  flat 0, then 7 s settling. 1230 and 1473 beans; settled, a bean's two particles 1.01 px apart (rest 1 px); torn
+  share at most 0.0025 at any sample. One bean in the tap pour was pulled 7 px apart for one sample at 3.25 s and
+  was whole again at the next. Mean bean height 8.36 px against the sauce's 9.39 at 10 s: they settle low, slowly.
+  PASS. The start draw was first keyed on the bean count, so a row whose draws all missed repeated them for good:
+  the hose stopped at 87 beans and the viewer poured sauce only. Keyed on the spawn count it does not stall.
 - Budget: the bean ops are absent from every budget workload (no beans poured), so dispatches are unchanged
   (1317 .. 1987, as master). The wider `Part` costs bandwidth in every per-particle kernel; interleaved runs against
   master under other agents' load put it within the run-to-run noise: gpu total by workload, second pair, master 3.88,
