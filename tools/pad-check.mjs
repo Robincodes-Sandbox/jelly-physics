@@ -147,10 +147,14 @@ try {
     const a = (i / rings[ring].length) * Math.PI * 2;
     return { i, name: rings[ring][i][0], axes: [0, 0, Math.sin(a) * len, -Math.cos(a) * len] };
   };
+  // The size and the pressure stay as they are when the material changes (pixel-game-4#74).
+  await dom(() => { const b = document.getElementById('brush'); b.value = '24'; b.onchange(); });
+  await tap(B.UP); await tap(B.UP);
+  const before = await st();
   await button(B.RB, 1); await wait(100);
   s = await st();
   check('RB held opens the wheel, both rings filled', s.wheel.open && s.wheel.sizes[0] === rings[0].length && s.wheel.sizes[1] === rings[1].length, s.wheel.sizes);
-  check('the wheel shows only tiles', await dom(() => [...document.querySelectorAll('#wheel i')].every((t) => !t.textContent && t.style.background.includes('url('))));
+  check('the wheel is ring arcs filled with tiles only', await dom(() => { const a = [...document.querySelectorAll('#wheel path')]; return a.length > 0 && a.every((p) => /^url\(#wheel-/.test(p.getAttribute('fill')) && document.querySelector(`${p.getAttribute('fill').slice(4, -1)} image`)); }));
   const inner = toward(0, 0.6);
   await axes(inner.axes); await wait(100);
   s = await st();
@@ -158,10 +162,14 @@ try {
   await button(B.RB, 0); await wait(100); await axes([0, 0, 0, 0]);
   s = await st();
   check('letting go of RB takes it', !s.wheel.open && s.material === inner.name, { want: inner.name, now: s.material, mode: s.mode });
+  check('the new material keeps the size and pressure', s.brush === before.brush && s.level === before.level, { before: [before.brush, before.level], after: [s.brush, s.level] });
   await dom(() => document.getElementById('m-drop').click());
   if (rings[1].length) {
     const outer = toward(1, 1);
-    await button(B.RB, 1); await wait(100); await axes(outer.axes); await wait(100);
+    await button(B.RB, 1); await wait(100); await axes(toward(1, 0.85).axes); await wait(100);
+    s = await st();
+    check('a push of 0.85 stays on the inner ring', s.wheel.ring === 0, s.wheel);
+    await axes(outer.axes); await wait(100);
     s = await st();
     check('a full push reaches the outer ring', s.wheel.ring === 1 && s.wheel.slot === outer.i && s.wheel.name === outer.name, s.wheel);
     await button(B.RB, 0); await wait(100); await axes([0, 0, 0, 0]);

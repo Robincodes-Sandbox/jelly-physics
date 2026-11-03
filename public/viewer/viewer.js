@@ -161,7 +161,6 @@ function palette(h, gpuPath) {
     b.disabled = !offered(h, id, gpuPath);
     b.onclick = () => {
       if (mode === 'drop' && gpuPath && jp.jp_material_family(h, id) === 0) { choose('draw', id); return; }
-      if (mode === 'drop') hose.swap(material && materialName(h, material), name);
       material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
       $('picked').textContent = name;
       $('picked').style.color = c;
@@ -877,7 +876,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, hose: hose.prefs(mode === 'drop' && material && materialName(pane.h, material), $('brush').value), brush: $('brush').value, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
   start: $('start').value, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
