@@ -13,7 +13,7 @@
 // it; bits 24 to 30 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
 // which wakes its region as an arrival. The substep skips a particle that is ASLEEP in a `rest` cell (common.wgsl
 // `frozen`): a region freed by `commit` moves from the next substep, before `still` has cleared its particles' bits.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 // Per region RW words: FLAGS (bit 0 asleep, bit 1 fell asleep last tick), RUN (ticks still running), POP (its particles
 // this tick), REQ (a wake asked for), HELD (POP when it fell asleep), NEXT (decide's verdict for commit: bit 0 asleep,

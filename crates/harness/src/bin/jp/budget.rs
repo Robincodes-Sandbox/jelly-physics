@@ -45,19 +45,34 @@ struct Workload {
     /// The hose's pressure, Pa, aimed straight up for the pours, 0 for the plain spout; a workload with one runs only
     /// by name (`jp budget fountain`): the overhead band loaded (ADR 0078), not a reference pour.
     up_pa: f32,
+    /// The hose's aim for the pours when `up_pa` is set, radians from straight down (the viewer's `aim`).
+    aim_rad: f32,
 }
 
 const WORKLOADS: &[Workload] = &[
-    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
-    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
-    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
-    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
-    Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
-    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)), flats: 1, still_s: 0, up_pa: 0.0 },
-    Workload { name: "island", fill_px: 0, pours: &[("water", 3, 0.3)], rest_s: 2, body: None, flats: 3, still_s: 6, up_pa: 0.0 },
+    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
+    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
+    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
+    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
+    Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
+    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)), flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
+    Workload { name: "island", fill_px: 0, pours: &[("water", 3, 0.3)], rest_s: 2, body: None, flats: 3, still_s: 6, up_pa: 0.0, aim_rad: 0.0 },
     // 4e4 Pa straight up: at 2 s some 38k particles are over the top (apex 6.9 m, the edge 3.4, the ceiling 10.5), back
     // by 3 s; the landing splashes some over the sandbox's walls, about 1,200 leaving at the sides.
-    Workload { name: "fountain", fill_px: 60, pours: &[("water", 1, 0.5)], rest_s: 5, body: None, flats: 1, still_s: 0, up_pa: 4.0e4 },
+    Workload { name: "fountain", fill_px: 60, pours: &[("water", 1, 0.5)], rest_s: 5, body: None, flats: 1, still_s: 0, up_pa: 4.0e4, aim_rad: std::f32::consts::PI },
+    // pixel-game-4#89: the hose at full pressure fired down into the pool from over it, moved each second, as Robin
+    // blasts on high (`jp budget blasts --pixel 0.0075`).
+    Workload {
+        name: "blasts",
+        fill_px: 110,
+        pours: &[("water", 1, 0.2), ("water", 1, 0.7), ("water", 1, 0.4), ("water", 1, 0.85), ("water", 1, 0.3)],
+        rest_s: 3,
+        body: None,
+        flats: 1,
+        still_s: 0,
+        up_pa: 1.0e30,
+        aim_rad: 0.0,
+    },
 ];
 
 /// One second's reading: the frame by phase in ms, the particles, substeps a tick and the tick's wall time waited.
@@ -85,9 +100,13 @@ fn root() -> PathBuf {
 pub fn run(a: &[String]) -> Result<ExitCode, String> {
     let path = root().join("data/budget.toml");
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let budget: Budget = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut budget: Budget = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    // `--pixel 0.0075` measures at the viewer's high quality (0.005 ultra) against the same allocation.
+    if let Some(px) = a.iter().position(|x| x == "--pixel").and_then(|i| a.get(i + 1)).and_then(|v| v.parse::<f32>().ok()) {
+        budget.pixel_m = px;
+    }
     let kernels = a.iter().any(|x| x == "--kernels");
-    let names: Vec<&String> = a.iter().filter(|x| !x.starts_with("--")).collect();
+    let names: Vec<&String> = a.iter().filter(|x| !x.starts_with("--") && x.parse::<f32>().is_err()).collect();
     let chosen: Vec<&Workload> = WORKLOADS.iter().filter(|w| if names.is_empty() { w.up_pa == 0.0 } else { names.iter().any(|x| *x == w.name) }).collect();
     if chosen.is_empty() {
         return Err(format!("no such workload; the workloads are {}", WORKLOADS.iter().map(|w| w.name).collect::<Vec<_>>().join(", ")));
@@ -173,11 +192,12 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
                 width_px: 64,
                 rows: None,
                 material: material.unwrap_or(0),
-                aim_rad: if w.up_pa > 0.0 { std::f32::consts::PI } else { 0.0 },
+                aim_rad: w.aim_rad,
                 pressure_pa: w.up_pa,
             },
         };
         let (mut sub, mut wall) = (0u32, 0.0f64);
+        let mut vtop = Vec::new();
         for _ in 0..hz {
             let t = Instant::now();
             if w.body.is_some() {
@@ -187,6 +207,11 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
             live.wait()?;
             wall += t.elapsed().as_secs_f64();
             sub += live.substeps;
+            vtop.push(live.vmax);
+        }
+        if std::env::var("VMAX").is_ok() {
+            vtop.sort_by(f32::total_cmp);
+            eprintln!("vmax a tick: min {:.1} median {:.1} max {:.1} jet {:.1}", vtop[0], vtop[vtop.len() / 2], vtop[vtop.len() - 1], live.hose_speed(w.up_pa, 1, dt, 64));
         }
         let substeps = f64::from(sub) / f64::from(hz);
         let names = live.matter.phase_names();

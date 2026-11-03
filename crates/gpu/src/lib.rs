@@ -6,6 +6,7 @@
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
 mod air;
+mod beans;
 mod bodies;
 mod friction;
 pub use air::{AirField, AirReading};
@@ -83,6 +84,10 @@ struct Part {
     /// less one (`taken.rs`).
     m: u32,
     d: f32,
+    /// The bean it belongs to (ADR 0086, `beans.wgsl`): its slot plus one, 0 for none; and its place in the bean at
+    /// rest, in pixels, as two halves (`pack2x16float`).
+    b: u32,
+    r: u32,
 }
 
 /// One particle's bytes on the GPU.
@@ -132,6 +137,8 @@ pub struct GpuMatter {
     body_solved_at: usize,
     pub(crate) has_bodies: bool,
     pub(crate) shared_cells: bool,
+    /// Beans held as one after the gather (ADR 0086), once one is poured.
+    pub(crate) beans: beans::Beans,
     /// The reference density, kg/m^3, the pressure's scale.
     pub(crate) rho_ref: f32,
     /// Named phases of `substep_ops`, by end index.
@@ -384,6 +391,7 @@ impl GpuMatter {
         phases.push(("extrapolate", ops.len()));
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest]);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
+        let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
         let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };
@@ -418,6 +426,7 @@ impl GpuMatter {
             viscous_at,
             viscous,
             bodies,
+            beans,
             body_faces_at,
             body_hooks,
             body_solved_at,
@@ -487,6 +496,9 @@ impl GpuMatter {
             }
             out.extend(self.body_hooks.apply.iter().map(|&at| (at, b.on_d[k].as_slice(), "bodies")));
             out.push((self.body_solved_at, &b.solved, "bodies"));
+        }
+        if self.beans.on {
+            out.push((self.beans.at, &self.beans.ops, "gather"));
         }
         if self.grains {
             out.push((self.friction_at, &self.friction_ops, "friction"));

@@ -20,7 +20,7 @@
 // tick the unit trades no liquid; the grains are taken from the donor's top band under its bed and land on the
 // receiver's surface, through any water over it (cross_grains.wgsl; a viscous film's helpers are cross_film.wgsl, both
 // concatenated after this).
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 struct State { h: f32, w: u32, s: u32, q: i32 }
 struct Count {
     np: atomic<u32>, n: u32, cap: u32, _w: u32,
@@ -447,7 +447,7 @@ fn spawn(slot: u32, side: u32, x: i32, k: u32, like: u32, v: vec2<f32>, salt: u3
     let wy = (f32(xp.y0 + i32(flat_of(side) * xp.fstride) + r) + 0.5) * P.s;
     let d = parts[like];
     let seed = (((d.m >> 16u) + salt * 61u) & 255u) << 16u;
-    parts[slot] = Part(vec2<f32>(wx, wy), clamp(v, vec2<f32>(-VMAX), vec2<f32>(VMAX)), vec2<f32>(0.0), vec2<f32>(0.0), (d.m & 0xffffu) | seed, d.d);
+    parts[slot] = Part(vec2<f32>(wx, wy), clamp(v, vec2<f32>(-VMAX), vec2<f32>(VMAX)), vec2<f32>(0.0), vec2<f32>(0.0), (d.m & 0xffffu) | seed, d.d, 0u, 0u);
     let s = state[like];
     state[slot] = State(s.h, s.w, 0u, 0);
 }

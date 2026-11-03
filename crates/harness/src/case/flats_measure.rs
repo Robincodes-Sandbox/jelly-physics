@@ -57,6 +57,8 @@ pub struct Sample<'a> {
     pub asleep: &'a [bool],
     /// Grid cells held solid by sleeping regions.
     pub rest_cells: u32,
+    /// Per particle, its bean (ADR 0086), 0 for none; empty unless a series asks.
+    pub beans: &'a [u32],
     /// The overhead band's top edge, metres (ADR 0078): matter over it is in flight, out of the grid.
     pub band_top_m: f32,
 }
@@ -110,6 +112,9 @@ pub const NAMES: &[(&str, &str)] = &[
     ("view_ms", "ms"),
     ("cross_ms", "ms"),
     ("asleep_share", ""),
+    ("beans", ""),
+    ("bean_gap_px", "px"),
+    ("bean_torn_share", ""),
     ("speed_p50_px_s", "px/s"),
     ("speed_p90_px_s", "px/s"),
     ("speed_mean_px_s", "px/s"),
@@ -119,6 +124,7 @@ pub const NAMES: &[(&str, &str)] = &[
 
 /// The measures that need the particles' sleep read back.
 pub const SLEEP: &[&str] = &["asleep_share", "rest_cells"];
+pub const BEANS: &[&str] = &["beans", "bean_gap_px", "bean_torn_share"];
 
 pub fn unit(name: &str) -> &'static str {
     if name.starts_with("view_ms:") {
@@ -422,6 +428,24 @@ fn depth_excess(s: &Sample, fl: &Filter) -> Result<f64, String> {
     Ok(worst)
 }
 
+/// The beans (ADR 0086) of the chosen particles: how many, the widest gap between a bean's two pixels, px (1 at
+/// rest), and the share torn: a gap past 1.5 px or a pixel without its partner.
+fn beans(s: &Sample, fl: &Filter) -> (f64, f64, f64) {
+    let mut by: std::collections::BTreeMap<u32, Vec<[f32; 2]>> = std::collections::BTreeMap::new();
+    for (k, (p, m)) in s.parts.iter().enumerate() {
+        let b = s.beans.get(k).copied().unwrap_or(0);
+        if b != 0 && fl.material.is_none_or(|f| f == *m) {
+            by.entry(b).or_default().push([p[0], p[1]]);
+        }
+    }
+    let gaps: Vec<Option<f32>> =
+        by.values().map(|q| (q.len() == 2).then(|| (q[0][0] - q[1][0]).hypot(q[0][1] - q[1][1]) / s.pixel_m)).collect();
+    let n = gaps.len() as f64;
+    let widest = gaps.iter().flatten().fold(0.0f32, |a, &g| a.max(g));
+    let torn = gaps.iter().filter(|g| g.is_none_or(|g| g > 1.5)).count() as f64;
+    (n, f64::from(widest), if n > 0.0 { torn / n } else { 0.0 })
+}
+
 /// One measure of one sample.
 pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
     Ok(match name {
@@ -486,6 +510,9 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
             if n > 0 { asleep as f64 / n as f64 } else { f64::NAN }
         }
         "rest_cells" => f64::from(s.rest_cells),
+        "beans" => beans(s, fl).0,
+        "bean_gap_px" => beans(s, fl).1,
+        "bean_torn_share" => beans(s, fl).2,
         // The filter's particles' speeds in grid pixels a second, the units the sleep's thresholds are in.
         n @ ("speed_p50_px_s" | "speed_p90_px_s") => {
             let mut v: Vec<f64> = chosen(s, fl).map(|c| f64::from(c.3 / s.pixel_m)).filter(|v| v.is_finite()).collect();

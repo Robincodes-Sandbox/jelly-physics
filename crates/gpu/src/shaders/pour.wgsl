@@ -3,7 +3,7 @@
 // below the world's bottom edge and past the overhead band's ceiling (ADR 0078); and past the grid's sides and foot,
 // which the solver cannot hold: piled into the clamped edge cells it would be crushed. Over the top edge it flies on
 // in the band instead (g2p.wgsl's `fly`). The particle count lives here and is copied into Params.np.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 // Beside each particle, and the materials' heat as heat.wgsl reads them (ADR 0045): a poured particle takes its
 // material's spawn enthalpy.
 struct State { h: f32, w: u32, s: u32, q: i32 }

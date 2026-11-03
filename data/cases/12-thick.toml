@@ -312,3 +312,46 @@ range = [6.0, 9.5]
 kind = "law"
 when = "tar.viscosity_pa_s=100000.0"
 basis = "lubrication as at 1000 Pa s: h(30 s) = 7.7 px; a gap half the slab's width resists up to twice less than lubrication says, 6.4 px, and buoyancy and spread slow it"
+
+[[case]]
+id = "thick/tar-sinks-in-water"
+category = "thick"
+title = "a block of tar laid on deep water sinks, slowly"
+about = "pixel-game-4#93: tar 10 px wide and 8 high laid on water 24 px deep. Bitumen is 1030 against water's 1000, so it sinks, but only 3 % of g drives it: at 1e5 Pa s the block holds its shape, and a 15 cm lump with 0.3 m/s2 of buoyant weight falls through water at a few px/s against the water's drag (terminal speed sqrt(4 g' d / 3 Cd), about 0.25 m/s at Cd 1, less near the floor and walls). The sweep at 900 kg/m3 floats. Both WRONG on master: the stiff faces of ADR 0047 weigh 1 / (rho + 4 k mu) in the projection, which also takes buoyancy off a block translating whole, so stiff tar falls through water near free fall whatever its density (pixel-game-4#93)."
+gpu_only = true
+world = [48, 40]
+seconds = 1
+sample_hz = 4
+sweep = { key = "tar.density_kg_m3", values = [1030.0, 900.0] }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 48, 24]
+[[case.do]]
+fill = "tar"
+rect = [19, 24, 29, 32]
+[[case.series]]
+name = "tar_y"
+measure = "com_y_px"
+material = "tar"
+[[case.series]]
+name = "tar_bottom"
+measure = "bottom_px"
+material = "tar"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+[[case.expect]]
+series = "tar_y"
+reduce = "last"
+range = [18.0, 28.5]
+kind = "law"
+when = "tar.density_kg_m3=1030.0"
+basis = "from rest at 28 px, 3 % of g for 1 s with no drag and no added mass falls 14.5 cm, under 10 px; drag and added mass make it less. WRONG at 3.9: the block is at the floor in 0.5 s"
+[[case.expect]]
+series = "tar_y"
+reduce = "last"
+range = [23.0, 30.0]
+kind = "law"
+when = "tar.density_kg_m3=900.0"
+basis = "lighter than water it floats: 90 % of its 8 px under the 24 px surface puts its centre near 24.8 px. WRONG at 3.8: it falls through like the 1030 block"

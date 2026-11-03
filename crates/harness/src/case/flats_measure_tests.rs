@@ -26,6 +26,7 @@ fn sample<'a>(parts: &'a [([f32; 4], u16)], surf: &'a [[u32; WORDS]], slopes: &'
         costs: &[],
         asleep: &[],
         rest_cells: 0,
+        beans: &[],
         band_top_m: f32::INFINITY,
     }
 }

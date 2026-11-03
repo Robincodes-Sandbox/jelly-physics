@@ -3,7 +3,7 @@
 // passes viscosity_min_pa_s. A neighbour face on terrain holds zero (no slip); one outside the viscous liquid is left
 // out (stress free). Red-black Gauss-Seidel in place: faces of a component with (i + j) even, then odd, both
 // components in one dispatch since their rows never meet.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> count: array<u32>;
 @group(0) @binding(4) var<storage, read_write> kind: array<u32>;

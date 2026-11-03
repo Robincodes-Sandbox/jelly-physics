@@ -4,7 +4,7 @@
 // even, odd, then corner rows the same), no two rows of a colour sharing a face. Warm started from the last substep's
 // impulses (ADR 0025). The limit takes the effective stress: the pore water's pressure comes off the projection's,
 // and the grains' weight above counts buoyant where they are under water.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> count: array<u32>;
 @group(0) @binding(4) var<storage, read_write> kind: array<u32>;

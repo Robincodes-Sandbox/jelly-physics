@@ -31,6 +31,38 @@ viewer at https://pixel-game-4.projects.localhost/b/heat-pairs/. ADR 0082.
 - 4 lava onto shift+2 ice: it melts to water under the lava.
 - shift+0 liquid nitrogen onto 1 water or onto 4 lava: it boils off fast, and the lava's skin quenches.
 
+## beans
+
+Tickets pixel-game-4#91 (baked beans in oobleck's place on shift+9) and #93 (tar's density). Worktree
+`~/Projects/pixel-game-4-beans`, from master 7f0c6a2. Not merged. ADR 0086.
+
+### State
+- Baked beans: tomato sauce (1080 kg/m3, 2 Pa s) carrying two-pixel beans (1120 kg/m3) at 35% of the poured
+  pixels. A liquid row may `carries` a grain; `Part` gains a bean id and rest offset; `beans.wgsl` holds each bean
+  rigid by shape matching after the gather, encoded only once a bean is poured. GPU only; `?gpu=0` pours sauce only.
+- Oobleck is off the palette; its row and `liquids-three/` cases stay as the shear-thickening test material.
+- Cases (data/cases/27-beans.toml): `beans/sauce-slump` front 65.7 px at 10 s against Huppert's 68 (band 58 .. 78.5)
+  PASS; `flats/beans-hold` (tap) 1230 beans and `flats/beans-hose` (hose at 2 kPa) 1473, settled gap 1.01 px, torn
+  share at most 0.0025, PASS. Through the tap pour one bean was pulled to 7 px for one sample (3.25 s), back by the
+  next. Before 3ed4a78 the hose stalled at 87 beans (the start draw repeated itself); the viewer showed sauce only.
+- Stills: docs/shots/beans/pour-0.png (pouring), pour-1.png (6 s later): tan bean pairs through the red sauce.
+- #93 tar: 1030 kg/m3 is right for bitumen (SG 1.01 to 1.06). `thick/tar-sinks-in-water` WRONG at both 1030 and 900:
+  tar is on the floor by 0.5 s either way, because stiff liquids get no buoyancy (#94, ADR 0047's face weight).
+- Budget: dispatches as master; gpu total within noise of master (3.89 against 3.88 ms on water); both OVER on the
+  heaviest workload's view and friction, under other agents' load.
+- Gate green; viewer, pad (69 GPU, 68 CPU) and layout checks green on GPU and `?gpu=0` at 3ed4a78.
+
+### What to try
+- https://pixel-game-4.projects.localhost/b/beans/ Q (drop), shift+9, hold it over the floor: the sauce spreads slowly, the paler
+  beans ride in it as pairs that roll and tumble, and stay paired when they land and settle.
+- Pour baked beans onto a heap of sand or down a slope: the beans tumble downhill as pieces, not as a spray.
+- B (draw) with shift+9 places a block of beans in sauce where drawn; it slumps and the beans stay paired.
+- `?gpu=0`: sauce only (the CPU is frozen).
+
+### Resume
+- Beans come apart on save/reload and across the flats crossing (both drop the bean id).
+- Bigger pieces need only the spawn to write more rest offsets (`live/beans.rs`).
+
 ## heat-look
 
 Tickets pixel-game-4#83 (fire and smoke), #84 (lighter background), #85 (boiling look) and #92 (lava glows and
@@ -775,3 +807,34 @@ Old: the first heat on the GPU (ADR 0045), since merged into reactions. Nothing 
 ## matter-states
 
 Old: save files and the profiler (ADR 0031), long since merged. Nothing to try; it can be deleted.
+
+## blasts
+
+Tickets pixel-game-4#88 (blasting raises the water level, which sinks back over a minute) and #89 (slowdown under
+repeated blasts on high). Worktree `~/Projects/pixel-game-4-blasts`, from master 7f0c6a2. Measures only, no
+mechanism change, so no ADR.
+
+### State
+- #88, the level: not reproduced as a volume gain. Case `blast/level` (data/cases/27-blast.toml, a closed box, five
+  water blocks fired down into a pool) keeps the level within about 1% of what the mass says, 3 s after the last
+  blast and 20 s later, on both paths. Inspect `x-k1-hose-bursts` at high (`PIXEL_M=0.0075`): water per column
+  span drops to 0.59 of rest while blasting (spray and an aerated mound), is back to 1.01 at 12 s and rests at
+  1.06 to 1.10 from 14 s to 49 s. So the surface stands high for 3 to 5 s after a burst, then sits about 7% low,
+  not high. What Robin saw is most likely the aerated mound and waves plus the fast spray below.
+- Losses found on the way: at low quality the hose throws spray up into the band and past the grid's sides, where
+  it is removed (count 27183 to 18674 in a second with the hose off): ticketed #95. In `jp budget blasts` at high
+  the count falls from 443.7k to about 425k over the rest seconds, untraced. The CPU path loses 0.17% in
+  `blast/level` (16 particles between 6 and 7 s), untraced; that expectation reads WRONG on CPU only.
+- #89, the slowdown: `jp budget blasts --pixel 0.0075` (the hose at full pressure fired down into the pool at five
+  spots, a second each). Dispatches a substep are fixed, about 750; what grows is the substep count, 3.0 at rest,
+  5.0 to 7.7 while blasting, so up to 5813 dispatches and 24 to 38 ms GPU a frame (machine busy throughout, so
+  not a verdict). The substep rule follows the fastest particle, and `VMAX=1` shows it reaching a median 23.8 and
+  max 50.9 m/s a tick from a 14.4 m/s jet. The impact makes energy: the same with pure APIC, into an empty box,
+  and with cfl=1 (vmax 3 to 8x the jet). Not traced further; that is the fix for both tickets, and probably the
+  "more energy than there should be" Robin felt. No speed cap added: it would hide the fault and let fast
+  particles tunnel.
+
+### Try
+- Nothing new to look at in the viewer; it plays as master. To see the numbers: `jp case blast/level` (both
+  paths), `VMAX=1 jp budget blasts --pixel 0.0075`, and the inspect example with `PIXEL_M=0.0075` on
+  `x-k1-hose-bursts`.

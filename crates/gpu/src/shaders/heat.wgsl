@@ -6,7 +6,7 @@
 // exactly and no particle passes the hottest or coldest it could have reached. The hand-back adds the change of
 // temperature times c to the enthalpy, so on a plateau the heat goes into the latent part; past the plateau's far
 // end a particle takes the other form, its enthalpy scaled so mass times enthalpy is kept.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 struct State { h: f32, w: u32, s: atomic<u32>, q: atomic<i32> }
 // Per material id: a particle's heat capacity J/K, specific heat J/kg K, conductivity W/m K, emissivity, spawn
 // enthalpy J/kg; the phase curve: the melting point from 20 C, the plateau's ends J/kg, the material below it and

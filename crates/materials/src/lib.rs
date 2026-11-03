@@ -132,6 +132,12 @@ pub struct Material {
     pub impact_pa: f32,
     #[serde(default)]
     pub debris: Option<String>,
+    /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid
+    /// piece, taking this share of the pour's pixels. None for a plain liquid.
+    #[serde(default)]
+    pub carries: Option<String>,
+    #[serde(default)]
+    pub carries_share: f32,
     pub source: String,
 }
 
@@ -523,6 +529,9 @@ mod tests {
         refused(&curve("viscosity_sheared_pa_s=1.0\n"), "go together");
         refused(&rated.replace("shear_exponent=2", "shear_exponent=9"), "shear_exponent = 9 is out of range");
         refused(&curve("film_w_m2_k=150.0\n"), "film_w_m2_k needs a boiling point");
+        // ADR 0086: carried pieces name a grain, with a share.
+        refused(&curve("carries='w'\ncarries_share=0.3\n"), "not a grain in the table");
+        refused(&curve("carries_share=0.3\n"), "carries_share needs carries");
         let e = Table::parse(&format!("[[material]]\n{sand}[[material]]\n{sand}")).unwrap_err();
         assert!(e.0.contains("name is taken"), "{e}");
     }

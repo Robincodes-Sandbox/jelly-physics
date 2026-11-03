@@ -215,7 +215,7 @@ source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, ty
 [[material]]
 name = "tar"
 family = "liquid"
-density_kg_m3 = 1030.0
+density_kg_m3 = 1030.0   # #93 checked: paving bitumen specific gravity 1.01 to 1.06 at 25 C (ASTM D70, Raha 60/70 and 85/100 data sheets), 1046 kg/m3 at 15 C (HPCL VG 40 test report); coal tar would be 1150 to 1250, but this is bitumen
 expansion_per_k = 6.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 1e5      # at 20 C: stiff, it folds and traps; through 1.5 Pa s at 120 C when heated
 viscosity_cold_pa_s = 9.2e5
@@ -495,3 +495,39 @@ vapour_latent_j_kg = 1.99e5
 vapour = "nitrogen"
 film_w_m2_k = 150.0
 source = "liquid nitrogen at its boiling point, -195.8 C at 1 atm: 807 kg/m3, 0.16 mPa s, c 2040 J/kg K, k 0.14 W/m K, latent heat of vaporisation 199 kJ/kg; Leidenfrost film boiling on warm surfaces, heat transfer coefficient of order 100 to 250 W/m2 K (cryogenics handbooks, from memory, unchecked); emissivity a guess; expansion left out, it never leaves its boiling point (ADR 0077)"
+
+# pixel-game-4#91, ADR 0086: baked beans on shift+9 in oobleck's place. The liquid is the tomato sauce; it carries
+# beans, clumps of two pixels the GPU holds as one rigid piece.
+[[material]]
+name = "baked beans"
+family = "liquid"
+density_kg_m3 = 1080.0
+viscosity_pa_s = 2.0
+expansion_per_k = 4.0e-4   # ADR 0074: watery, a little above water's 2.1e-4 at 20 C
+carries = "bean"
+carries_share = 0.35
+colour_rgb = [184, 62, 30]
+deep_rgb = [112, 30, 14]
+absorption_per_m = 300.0   # opaque within a few pixels, as the sauce is
+colour_spread = 0.0
+specific_heat_j_kg_k = 3800.0
+conductivity_w_m_k = 0.55
+emissivity = 0.95
+temperature_c = 20.0
+source = "tomato sauce of the tinned kind: about 1050 to 1100 kg/m3 (tomato purees 1040 to 1100 by solids); apparent viscosity of tomato sauces and ketchups at low shear 1 to 10 Pa s (they are shear-thinning; Rao, Rheology of Fluid and Semisolid Foods, from memory, unchecked), 2 Pa s taken for a tin's thinner sauce; a 415 g tin is about half beans by mass, 0.35 of the pour's pixels as beans since each bean pixel here is a 1.5 cm square, larger than the bean; heat as water's, less a little, from memory, unchecked (ADR 0086)"
+
+[[material]]
+name = "bean"
+family = "granular"
+density_kg_m3 = 1120.0
+friction_angle_deg = 24.0  # smooth skins, slippery in sauce
+cohesion_pa = 0.0
+youngs_modulus_pa = 1.0e6  # cooked bean, soft
+poisson_ratio = 0.4
+colour_rgb = [226, 158, 92]
+colour_spread = 0.12
+specific_heat_j_kg_k = 3500.0
+conductivity_w_m_k = 0.5
+emissivity = 0.95
+temperature_c = 20.0
+source = "cooked haricot (navy) bean, as in baked beans: 1100 to 1150 kg/m3, they sink in their sauce slowly; about 1.2 by 0.7 cm, here two 1.5 cm pixels held as one piece (ADR 0086), so twice a bean's length; friction and stiffness of a soft wet skin guessed; heat mostly water's; all from memory, unchecked"
