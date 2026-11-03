@@ -41,10 +41,16 @@ pub struct Look {
     pub warm_top_m: f64,
 }
 
+/// Water vapour's saturation density kg/m3 at `t` C, as `saturation` in the shader (ADR 0080).
+fn saturation(t: f32) -> f32 {
+    let c = t.clamp(-100.0, 200.0);
+    610.94 * (17.625 * c / (c + 243.04)).exp() / (461.5 * (c + 273.15))
+}
+
 /// Soot's and fog's opacity through the box's pixel depth, and how far the soot glows (0 dark smoke, 1 flame).
 fn alphas(t: f32, soot: f32, steam: f32, pixel_m: f32) -> (f32, f32, f32) {
     let a_soot = 1.0 - (-SOOT_EXT * soot * pixel_m).exp();
-    let a_fog = (1.0 - (-FOG_EXT * steam * pixel_m).exp()) * ((100.0 - t) / 20.0).clamp(0.0, 1.0);
+    let a_fog = (1.0 - (-FOG_EXT * (steam - saturation(t)).max(0.0) * pixel_m).exp()) * ((100.0 - t) / 20.0).clamp(0.0, 1.0);
     (a_soot, a_fog, ((t - 500.0) / 400.0).clamp(0.0, 1.0))
 }
 
@@ -141,6 +147,8 @@ mod tests {
             "(t - 500.0) / 1300.0",
             "(t - 500.0) / 400.0",
             "(100.0 - t) / 20.0",
+            "610.94 * exp(17.625 * c / (c + 243.04)) / (461.5 * (c + 273.15))",
+            "max(steam - saturation(t), 0.0)",
         ] {
             assert!(wgsl.contains(line), "airview.wgsl no longer has `{line}`: update air_look.rs to match");
         }
