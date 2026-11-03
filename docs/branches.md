@@ -748,3 +748,34 @@ Old: the first heat on the GPU (ADR 0045), since merged into reactions. Nothing 
 ## matter-states
 
 Old: save files and the profiler (ADR 0031), long since merged. Nothing to try; it can be deleted.
+
+## blasts
+
+Tickets pixel-game-4#88 (blasting raises the water level, which sinks back over a minute) and #89 (slowdown under
+repeated blasts on high). Worktree `~/Projects/pixel-game-4-blasts`, from master 7f0c6a2. Measures only, no
+mechanism change, so no ADR.
+
+### State
+- #88, the level: not reproduced as a volume gain. Case `blast/level` (data/cases/27-blast.toml, a closed box, five
+  water blocks fired down into a pool) keeps the level within about 1% of what the mass says, 3 s after the last
+  blast and 20 s later, on both paths. Inspect `x-k1-hose-bursts` at high (`PIXEL_M=0.0075`): water per column
+  span drops to 0.59 of rest while blasting (spray and an aerated mound), is back to 1.01 at 12 s and rests at
+  1.06 to 1.10 from 14 s to 49 s. So the surface stands high for 3 to 5 s after a burst, then sits about 7% low,
+  not high. What Robin saw is most likely the aerated mound and waves plus the fast spray below.
+- Losses found on the way: at low quality the hose throws spray up into the band and past the grid's sides, where
+  it is removed (count 27183 to 18674 in a second with the hose off): ticketed #95. In `jp budget blasts` at high
+  the count falls from 443.7k to about 425k over the rest seconds, untraced. The CPU path loses 0.17% in
+  `blast/level` (16 particles between 6 and 7 s), untraced; that expectation reads WRONG on CPU only.
+- #89, the slowdown: `jp budget blasts --pixel 0.0075` (the hose at full pressure fired down into the pool at five
+  spots, a second each). Dispatches a substep are fixed, about 750; what grows is the substep count, 3.0 at rest,
+  5.0 to 7.7 while blasting, so up to 5813 dispatches and 24 to 38 ms GPU a frame (machine busy throughout, so
+  not a verdict). The substep rule follows the fastest particle, and `VMAX=1` shows it reaching a median 23.8 and
+  max 50.9 m/s a tick from a 14.4 m/s jet. The impact makes energy: the same with pure APIC, into an empty box,
+  and with cfl=1 (vmax 3 to 8x the jet). Not traced further; that is the fix for both tickets, and probably the
+  "more energy than there should be" Robin felt. No speed cap added: it would hide the fault and let fast
+  particles tunnel.
+
+### Try
+- Nothing new to look at in the viewer; it plays as master. To see the numbers: `jp case blast/level` (both
+  paths), `VMAX=1 jp budget blasts --pixel 0.0075`, and the inspect example with `PIXEL_M=0.0075` on
+  `x-k1-hose-bursts`.
