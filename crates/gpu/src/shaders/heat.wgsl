@@ -29,7 +29,7 @@ struct Mat {
 @group(0) @binding(5) var<storage, read_write> cells: array<atomic<i32>>;
 // Per cell: the change of temperature, then the share of its capacity exchanged, 0 to 1, then the open word; then the
 // contact's age s and its effusivity plus one, in two copies, conduct reading one and writing the
-// other by the tick's parity, cfg.d (ADR 0082).
+// other by the tick's parity, cfg.d (ADR 0082); then the share of its held vapour that rose this tick.
 @group(0) @binding(6) var<storage, read_write> dtemp: array<f32>;
 @group(0) @binding(7) var<storage, read_write> solid: array<u32>;
 // The heat that left to the air this tick, in heat units.
@@ -187,6 +187,7 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     if (a.x <= 0.0) {
         dtemp[c] = 0.0; dtemp[nc + c] = 0.0; dtemp[2u * nc + c] = 0.0;
         dtemp[wr + c] = 0.0; dtemp[wr + nc + c] = max(dtemp[rd + nc + c], 1.0);
+        dtemp[7u * nc + c] = 0.0;
         return;
     }
     let dt = tick_s();
@@ -268,15 +269,14 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // Vapour held in the liquid rises (ADR 0057): a share u dt / h of each cell's vapour heat a tick goes to the cell
     // above, where it condenses into cooler matter or joins what is held there; at the surface it leaves as vapour.
-    // Whole heat units, the same count on both sides, so the pair's transfers cancel exactly.
-    // Only into matter no hotter than the cell it leaves (ADR 0082): vapour does not condense into lava over it, it waits
-    // under it. Both cells read the same two temperatures, so they agree.
+    // Whole heat units, the same count on both sides, so the pair's transfers cancel exactly. What leaves comes out of
+    // the particles holding it, each the same share of its own (ADR 0082, `hand_back`), not out of the cell's
+    // temperature: lava or cold water sharing the cell does not lose the vapour's heat.
     let up = min(bubble_rise() * dt / P.h, 1.0);
-    if (j + 1u < P.ny) {
-        let b = cell(c + P.nx);
-        if (b.x > 0.0 && b.y <= a.y) { dq -= round(f32(atomicLoad(&cells[CS * c + 7u])) * up) * heat_unit(); }
-    }
-    if (j > 0u && cell(c - P.nx).y >= a.y) { dq += round(f32(atomicLoad(&cells[CS * (c - P.nx) + 7u])) * up) * heat_unit(); }
+    var gone = 0.0;
+    let held = f32(atomicLoad(&cells[CS * c + 7u]));
+    if (j + 1u < P.ny && cell(c + P.nx).x > 0.0 && held > 0.0) { gone = round(held * up) / held; }
+    if (j > 0u) { dq += round(f32(atomicLoad(&cells[CS * (c - P.nx) + 7u])) * up) * heat_unit(); }
     // The flame beside it heats it (ADR 0074): the flux over the share of its faces the fire covers, in whole heat
     // units into the tally as heat from outside, like the tool's.
     let qf = round(flame_flux() * P.h * P.s * f32(touch) * 0.5 * dt / heat_unit());
@@ -297,6 +297,7 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     let arrived = was > 0.0 && abs(ea - we) > 0.03 * max(max(ea, we), 1.0);
     dtemp[wr + c] = select(select(age + dt, 1e4, was <= 0.0), 0.0, arrived);
     dtemp[wr + nc + c] = ea + 1.0;
+    dtemp[7u * nc + c] = gone;
     dtemp[c] = dq / a.x;
     dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
     dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open | (above << 24u));
@@ -315,7 +316,9 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     // particles in a cell sum to zero exactly and shrinking them moves no energy.
     let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
     let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
-    var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t);
+    // Its share of the vapour that rose from the cell (`conduct`), in the units the gather summed.
+    let vap = select(0.0, round(m.cap / m.c * past_boil(m, state[k].h) / heat_unit()), m.lv > 0.0);
+    var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t) - dtemp[7u * P.nx * P.ny + c] * vap * heat_unit() / (m.cap / m.c);
     // At a surface, the heat held as vapour (ADR 0052, 0057) leaves as vapour, whole mass units of it, into the air
     // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
     let word = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);

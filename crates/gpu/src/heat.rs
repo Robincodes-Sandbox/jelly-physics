@@ -30,8 +30,8 @@ pub(crate) const ROW: usize = 28;
 /// the vapour heat, the fire pixels, and the effusivity (ADR 0082).
 const CELL_WORDS: u32 = 10;
 /// Per cell, f32: the change of temperature, the share exchanged, the open word; then the contact's age s and the
-/// effusivity plus one, twice, read one tick and written the next (ADR 0082).
-const DTEMP_WORDS: u64 = 7;
+/// effusivity plus one, twice, read one tick and written the next; the share of held vapour that rose (ADR 0082).
+const DTEMP_WORDS: u64 = 8;
 /// Conduct's place in `ops`: two zeroings, gather, gas_move, conduct.
 const CONDUCT: usize = 4;
 /// Fire and smoke pixels' slots (ADR 0074, gas.wgsl): a ring of 32-byte slots, 2 MB.
