@@ -9,6 +9,9 @@ Keep each section short and current; update it in the same commit as the work.
 Tickets pixel-game-4#53 (overlays) and #54 (heat that matters, fire and smoke), ADR 0074.
 
 ### State
+- Merged to master (41ad4fd, 3 Nov), web build be07df9 after a WGSL fix: Chrome rejected `i * K ^ s` that naga
+  took, so the viewer had fallen back to the CPU; `wgsl_precedence.rs` now gates it. In the browser on WebGPU an oil
+  pool lit with the fire tool burns across in seconds and both overlays tint it.
 - Overlays: `set_overlay(kind)` (0 none, 1 temperature, 2 pressure) on the GPU and CPU viewers; tints drawn matter
   only, so `clear_air` keeps the backdrop. Pressure is the projection's, navy at the surface to pale yellow at 30 kPa.
 - Thermal expansion: warm liquid's density drops by `expansion_per_k` (water 4.5e-4); water warmed at the floor
@@ -21,7 +24,7 @@ Tickets pixel-game-4#53 (overlays) and #54 (heat that matters, fire and smoke), 
   reads as sparkling dots, not tongues; smoke stays a low band.
 
 ### Try
-- Pour oil, then light its surface: the flame spreads across the pool, smoke rises off it.
+- Pour oil, then heat tool, `fire`, and drag over its surface: the flame spreads across the pool, smoke rises off it.
 - Press `o` to step the overlay: temperature, then pressure (brighter with depth), then off.
 - Warm the floor under water: the warm water rises and spreads under the surface.
 
