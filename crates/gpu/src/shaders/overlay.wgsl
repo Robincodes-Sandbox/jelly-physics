@@ -75,7 +75,7 @@ fn bubbles(c: u32) {
     let y = wy - ctl.clock * rise - 97.0 * bhash(col, 1, 0x9e3779b9u);
     let row = i32(floor(y / BUBBLE));
     let r = bhash(col, row, 0x27d4eb2fu);
-    if (r >= clamp(0.06 + 3.0 * sqrt(share), 0.0, 0.6)) { return; }
+    if (r >= clamp(0.15 + 5.0 * sqrt(share), 0.0, 0.7)) { return; }
     // The bubble's centre in its cell, wobbling a pixel side to side; its size from the hash, bigger with more vapour.
     let big = bhash(col, row, 0x85ebca6bu) < 0.15 + share * 4.0;
     let wob = select(round(sin(ctl.clock * 9.0 + 40.0 * r)), 0.0, big);
@@ -83,7 +83,7 @@ fn bubbles(c: u32) {
     let cy = f32(row) * BUBBLE + 2.0 + floor(2.0 * bhash(col, row, 0xd3a2646cu));
     let d = vec2<f32>(floor(wx) - cx, floor(y) - cy);
     let d2 = dot(d, d);
-    let size = select(select(0.0, 1.0, r < 0.6 * clamp(0.06 + 3.0 * sqrt(share), 0.0, 0.6)), 2.0, big);
+    let size = select(select(0.0, 1.0, r < 0.6 * clamp(0.15 + 5.0 * sqrt(share), 0.0, 0.7)), 2.0, big);
     var lift = 0.0;
     if (size == 0.0 && d2 < 0.5) { lift = 0.45; }
     if (size == 1.0) { lift = select(select(0.0, 0.12, d2 < 0.5), 0.55, d2 > 0.5 && d2 < 1.5); }
