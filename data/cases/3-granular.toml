@@ -190,3 +190,62 @@ from = 4.0
 range = [0, 1]
 kind = "law"
 basis = "the soil under it does not ride up: its mean height moves under a pixel"
+
+[[case]]
+id = "granular/turf-heap-on-soil"
+category = "granular"
+title = "a turf-over-soil heap comes to rest when the pour stops"
+about = "pixel-game-4#58, Robin's voice note of 3 Nov: soil poured into a heap, turf poured over it, at the viewer's low quality (1.5 cm). On the GPU the turf kept sliding and the heap slumping 8 to 15 s after the pour, and dark specks flickered in the resting soil core. Both are grains at rest on grains: they should stop within seconds, as rest/sand-heap does."
+world = [300, 100]
+seconds = 20
+sample_hz = 4
+[[case.do]]
+pour = "soil"
+spout = [146, 96, 16]
+rows_per_s = 30
+for_s = 4
+[[case.do]]
+at = 4
+pour = "turf"
+spout = [146, 96, 16]
+rows_per_s = 30
+for_s = 3
+[[case.series]]
+name = "speed"
+measure = "speed_mean"
+[[case.series]]
+name = "turf_speed"
+measure = "speed_mean"
+material = "turf"
+[[case.series]]
+name = "soil_flicker"
+measure = "flicker"
+material = "soil"
+[[case.series]]
+name = "soil_voids"
+measure = "voids"
+material = "soil"
+[[case.series]]
+name = "turf_y"
+measure = "com_y_px"
+material = "turf"
+[[case.series]]
+name = "asleep"
+measure = "settled"
+[[case.series]]
+name = "drift"
+measure = "drift_px_s"
+[[case.expect]]
+series = "speed"
+reduce = "max"
+from = 10
+range = [0, 0.01]
+kind = "law"
+basis = "still within 3 s of the pour ending at 7 s: the heap's mean speed under 1 cm/s (2/3 px/s), against rest/sand-heap's 3 s"
+[[case.expect]]
+series = "soil_flicker"
+reduce = "max"
+from = 10
+range = [0, 0.001]
+kind = "look"
+basis = "the resting soil core shows no pixel changing, one grain in a thousand a tick, as rest/sand-heap"

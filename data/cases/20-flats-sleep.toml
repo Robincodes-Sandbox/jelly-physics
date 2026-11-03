@@ -260,3 +260,73 @@ range = [0.4, 1.0]
 kind = "speed"
 when = "settle.enabled=true"
 basis = "the back flat, which nothing touches, stays asleep through a pour in front: 0.47 to 0.60"
+
+[[case]]
+id = "flats/turf-heap-rests"
+category = "flats"
+title = "a turf-over-soil heap poured from the viewer's hose comes to rest and sleeps within 3 s of the pour"
+about = "pixel-game-4#58, Robin's voice note of 3 Nov, on the viewer's path (Live, sleep on, 1.5 cm): 4 s of soil from the hose at the middle of a bare floor, then 3 s of turf over it, 13 s left alone. On master the turf kept sliding and the heap slumping 8 to 15 s after the pour and dark specks flickered in the soil core. A heap of grains at rest should be still, and asleep, within 3 s of the pour ending at 7 s; asleep, nothing in it can flicker."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 20
+sample_hz = 4
+[[case.do]]
+pour = "soil"
+flat = 0
+x = 0.5
+for_s = 4
+[[case.do]]
+at = 4
+pour = "turf"
+flat = 0
+x = 0.5
+for_s = 3
+[[case.series]]
+name = "speed"
+measure = "speed_mean_px_s"
+flat = 0
+[[case.series]]
+name = "turf_speed"
+measure = "speed_mean_px_s"
+material = "turf"
+flat = 0
+[[case.series]]
+name = "soil_p90"
+measure = "speed_p90_px_s"
+material = "soil"
+flat = 0
+[[case.series]]
+name = "asleep_soil"
+measure = "asleep_share"
+material = "soil"
+flat = 0
+[[case.series]]
+name = "asleep_turf"
+measure = "asleep_share"
+material = "turf"
+flat = 0
+[[case.series]]
+name = "turf_y"
+measure = "mean_y_px"
+material = "turf"
+flat = 0
+[[case.series]]
+name = "hollow_soil"
+measure = "hollow_share"
+material = "soil"
+flat = 0
+[[case.expect]]
+series = "speed"
+reduce = "max"
+from = 10
+range = [0, 0.67]
+kind = "law"
+basis = "still within 3 s of the pour ending at 7 s: the heap's mean speed under 2/3 px/s (1 cm/s)"
+[[case.expect]]
+series = "asleep_soil"
+reduce = "min"
+from = 10
+range = [0.9, 1]
+kind = "look"
+basis = "the resting soil core asleep, so no pixel of it can flicker"
