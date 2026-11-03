@@ -198,7 +198,12 @@ impl Live {
     /// Writes `new` as this tick's candidates, at most `POUR_MAX`; anything over waits for the next tick.
     pub(super) fn offer(&mut self, mut new: Vec<Part>) -> u32 {
         if new.len() > POUR_MAX as usize {
-            self.placed = new.split_off(POUR_MAX as usize);
+            // Never between a bean's two particles (ADR 0086): the second a tick behind is torn from the first.
+            let mut at = POUR_MAX as usize;
+            if new[at].b != 0 && new[at].b == new[at - 1].b {
+                at -= 1;
+            }
+            self.placed = new.split_off(at);
         }
         if !new.is_empty() {
             self.matter.gpu.queue.write_buffer(&self.cand, 0, bytemuck::cast_slice(&new));
