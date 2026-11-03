@@ -158,6 +158,7 @@ pub(super) fn build(
         Op { pipe: g.pipe(&m, "clear"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "boxsum"), bind: b, groups: groups(np) },
+        Op { pipe: g.pipe(&m, "seal"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w) },
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },

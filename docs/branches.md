@@ -4,6 +4,27 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## contiguous-matter
+
+Ticket pixel-game-4#46, ADR 0073: no background between grains in a bed, no pinholes in the liquid's body.
+
+### State
+- Grains tag their own pixel; an empty pixel takes the nearest grain's colour when each of left, right, down, up
+  meets a grain or terrain within 4 px (two grains at least), or when it sits in a seam with grain above or below,
+  never between a moving grain (> 0.5 m/s) and a resting one. A `seal` kernel after `boxsum` makes an enclosed empty
+  pixel liquid by the same rule when what it meets includes the liquid. CPU renderer ported the same
+  (`crates/render/src/contiguous.rs`); the GPU-CPU picture tests hold.
+- Background inside a material's region (`--example contiguity`, r = 1): settled sand bed 27.4 -> 0.7 %, sand under
+  water 32.8 -> 0.8 %, two heaps 29.2 -> 1.0 %, falling sand 27.1 -> 5.4 %; falling water 6.1 -> 3.8 %, pool
+  0.9 -> 0.7 %. What is left in a stream is the sim's own tears (#47).
+- `flats/pour-stream-look` reads WRONG (over_px 17, master 5): the 3D look bridges a one-column crack in the gravel
+  heap. Accepted, in ADR 0073.
+- `view` 0.21 to 0.24 ms across the budget's workloads (master 0.19 to 0.22), inside its 0.25.
+
+### Try
+- Pour sand into the empty sandbox, then into water: the heap reads as one surface of grains, no black specks.
+- Pour water on a sand heap: the pool's edge against the sand has no black seam.
+
 ## reactions
 
 Current work: materials that change form and react: heat, ice, fire, smoke, steam, salt. Not merged to master yet.
