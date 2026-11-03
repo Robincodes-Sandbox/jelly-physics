@@ -25,9 +25,15 @@ pub(crate) struct State {
 pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
 
 /// The words in a row of `mats`, as heat.wgsl's `Mat`.
-pub(crate) const ROW: usize = 24;
-/// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it.
-const CELL_WORDS: u32 = 9;
+pub(crate) const ROW: usize = 28;
+/// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it,
+/// the vapour heat, the fire pixels, and the effusivity (ADR 0082).
+const CELL_WORDS: u32 = 10;
+/// Per cell, f32: the change of temperature, the share exchanged, the open word; then the contact's age s and the
+/// effusivity plus one, twice, read one tick and written the next; the share of held vapour that rose (ADR 0082).
+const DTEMP_WORDS: u64 = 8;
+/// Conduct's place in `ops`: two zeroings, gather, gas_move, conduct.
+const CONDUCT: usize = 4;
 /// Fire and smoke pixels' slots (ADR 0074, gas.wgsl): a ring of 32-byte slots, 2 MB.
 pub(crate) const GAS_SLOTS: u32 = 1 << 16;
 /// The fire brush's pixels a tick per square metre of its disc: about one in three pixels a tick.
@@ -82,6 +88,10 @@ pub(crate) struct Heat {
     light: Op,
     lighting: Option<[f32; 4]>,
     pub gas_px: [u32; 2],
+    /// Conduct's two binds, the contacts' ages read from one half and written to the other (ADR 0082), and the ticks
+    /// encoded, whose parity picks.
+    ages: [usize; 2],
+    tick: u32,
 }
 
 /// The particles' states from the world's enthalpy.
@@ -126,6 +136,10 @@ impl Heat {
         let cap = |m: &jp_materials::Material| m.density_kg_m3 * s * s * s * m.specific_heat_j_kg_k;
         let cap_max = rows.iter().map(|m| cap(m)).fold(1e-12f32, f32::max);
         let k_max = rows.iter().map(|m| m.face_conductivity_w_m_k(s)).fold(1e-12f32, f32::max);
+        // The contact law (ADR 0082): each row's effusivity, sqrt(k rho c), none for a film-boiling liquid, whose vapour
+        // film is its side of every face; the largest, for the cell sums' fixed point.
+        let eff = |m: &jp_materials::Material| if m.film_w_m2_k > 0.0 { 0.0 } else { m.effusivity() };
+        let e_max = rows.iter().map(|m| eff(m)).fold(1e-12f32, f32::max);
         let span = lo.abs().max(hi.abs()).max(1.0);
         let cap_unit = CELL_PARTICLES * cap_max / FULL_SCALE;
         let heat_unit = cap_unit * span;
@@ -194,7 +208,8 @@ impl Heat {
                 vapour,
             ];
             mats[k + 1][..16].copy_from_slice(&row);
-            mats[k + 1][16..].copy_from_slice(&salt);
+            mats[k + 1][16..24].copy_from_slice(&salt);
+            mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
         let tool = gpu.storage("heat tool", 32);
@@ -221,16 +236,21 @@ impl Heat {
         ]);
         // Then fire as pixels (ADR 0074), heat.wgsl's `fire_px_kg`, `burn_rate` and `flame_flux`.
         header[11..14].copy_from_slice(&[settings.heat.fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
+        // Then the largest effusivity (ADR 0082), heat.wgsl's `e_max`.
+        header[14] = e_max;
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
         let cells = gpu.storage("heat cells", 4 * u64::from(CELL_WORDS * nc));
-        let dtemp = gpu.storage("heat change", 12 * u64::from(nc));
+        let dtemp = gpu.storage("heat change", 4 * DTEMP_WORDS * u64::from(nc));
         let out = gpu.storage("heat to air", 64);
         let gas = gpu.storage("fire and smoke", 32 * u64::from(GAS_SLOTS));
         let m = gpu.module("heat", &format!("{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/gas.wgsl")), 10);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
-        let bind = gpu.bind(&m, c, params, &[b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q, &gas]);
+        let bufs = [b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q, &gas];
+        let bind = gpu.bind(&m, Cfg { d: 0, ..c }, params, &bufs);
+        // Conduct reads the contacts' ages one half of `dtemp` and writes the other, swapping each tick (ADR 0082).
+        let ages = [bind, gpu.bind(&m, Cfg { d: 1, ..c }, params, &bufs)];
         let warm = Op { pipe: gpu.pipe(&m, "warm"), bind, groups: groups(capacity) };
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let zero = gpu.pipe(&zero_m, "zero");
@@ -269,6 +289,8 @@ impl Heat {
             light,
             lighting: None,
             gas_px: [0; 2],
+            ages,
+            tick: 0,
         }
     }
 
@@ -323,8 +345,7 @@ impl Heat {
             gpu.queue.write_buffer(&self.mats, 0, bytemuck::cast_slice(&self.header));
         }
         // The zeroing first, then the tool, whose heat the tally counts, then the rest.
-        let (zero, rest) = self.ops.split_at(2);
-        gpu.encode(pass, zero);
+        gpu.encode(pass, &self.ops[..2]);
         let lit = self.lighting.take();
         if let Some(mut t) = self.pending.take() {
             t[3] *= dt_s;
@@ -335,6 +356,9 @@ impl Heat {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
             self.tool_live = false;
         }
+        self.tick = self.tick.wrapping_add(1);
+        self.ops[CONDUCT].bind = self.ages[(self.tick & 1) as usize];
+        let (_, rest) = self.ops.split_at(2);
         let (gather, rest) = rest.split_at(1);
         gpu.encode(pass, gather);
         if let Some(l) = lit {

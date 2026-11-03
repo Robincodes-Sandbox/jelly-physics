@@ -170,7 +170,8 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let img = g.storage("view image", 4 * u64::from(np));
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
-    let src = format!("{CTL}{}{}", include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"));
+    // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
+    let src = format!("{CTL}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"));
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];

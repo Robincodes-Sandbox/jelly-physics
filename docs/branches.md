@@ -4,6 +4,34 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## heat-pairs
+
+Tickets pixel-game-4#79, #80, #85: hot and cold between materials. Worktree `~/Projects/pixel-game-4-heatpairs`,
+viewer at https://pixel-game-4.projects.localhost/b/heat-pairs/. ADR 0082.
+
+### State
+- The contact law (ADR 0058's skin, heat half): a face between two bodies (cells whose effusivities differ) passes
+  the larger of the grid's half cells and dT e1 e2 / (e1 + e2) / sqrt(pi t). The contact's age t is per cell, kept in
+  spare `dtemp` slots, and resets when matter arrives. Inside one body the grid stands, so `air/pool-fire` holds.
+- Rising vapour leaves from the particles holding it, not from the cell's temperature, so lava sharing a cell with
+  boiling water no longer loses the vapour's heat (`look/lava-water` reached -72 C).
+- Master merged in (heat-look, then 71e386f: blasts and beans). `tools/gate.sh` green. The overlay now takes the heat rows' stride from
+  heat.rs; it was hardcoded at 24 and broke the glow once the rows grew to 28. Every check in heat/, phase/,
+  air/, heat-fire/, look/ compared by value against master 71e386f: nothing worse; look/steam WRONG to PASS.
+  flats/water-block-landing-look flakes on both (master glass 504, WRONG, in one of three runs).
+- Cases `pairs/` (data/cases/27-heat-pairs.toml), records with no expects yet: ADR 0082 has the table, master
+  against the branch. Lava now boils water and sets crude and oil alight; it melts ice; nitrogen boils off lava.
+- Not done: snow never melts (it has no melt pair, and the pair check only allows two-way pairs; a patch is in
+  ADR 0082's Next). Wood and steel are terrain tiles with no heat, so those pairs can't run. Water vapour from under lava
+  rises into the lava and heats it, as on master.
+
+### What to try
+- 4 lava into a pool of shift+1 crude, T on: the crude heats at the contact and the pool lights within seconds
+  (on master it barely warms).
+- 4 lava into 1 water: the water boils at the contact and steam rises.
+- 4 lava onto shift+2 ice: it melts to water under the lava.
+- shift+0 liquid nitrogen onto 1 water or onto 4 lava: it boils off fast, and the lava's skin quenches.
+
 ## beans
 
 Tickets pixel-game-4#91 (baked beans in oobleck's place on shift+9) and #93 (tar's density). Worktree

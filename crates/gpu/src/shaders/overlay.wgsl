@@ -59,7 +59,7 @@ const GLOW_LIGHT: vec3<f32> = vec3<f32>(1.0, 0.48, 0.16);
 
 // Temperature C of drawn particle k (1-based), and that of its material at spawn.
 fn temp_c(k: u32) -> vec2<f32> {
-    let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
+    let m = MAT_ROW * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / MAT_ROW - 1u);
     let h = state[k - 1u].h;
     let h0 = heat[m + 4u];
     let lo = heat[m + 6u];
@@ -74,7 +74,7 @@ fn glow_colour(t: f32) -> vec3<f32> {
 }
 // heat.wgsl's `past_boil` over the latent heat: the share of drawn particle k held as vapour, 0 for what doesn't boil.
 fn vapour_share(k: u32) -> f32 {
-    let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
+    let m = MAT_ROW * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / MAT_ROW - 1u);
     let lv = heat[m + 14u];
     if (lv <= 0.0) { return 0.0; }
     let h = state[k - 1u].h;
@@ -252,7 +252,7 @@ fn overlay(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k == 0u || k > P.np) { return; }
     var tint: vec3<f32>;
     if (ctl.mode == 1u) {
-        let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
+        let m = MAT_ROW * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / MAT_ROW - 1u);
         // heat.wgsl's `temp`: c, then the melting point and the plateau's ends.
         let h = state[k - 1u].h;
         tint = thermal_colour(heat[m + 5u] + (h - clamp(h, heat[m + 6u], heat[m + 7u])) / heat[m + 1u]);

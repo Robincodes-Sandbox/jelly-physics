@@ -10,7 +10,7 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 struct Mat {
     cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
     lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
-    _d: vec4<f32>, _e: vec4<f32>,
+    _d: vec4<f32>, _e: vec4<f32>, _f: vec4<f32>,
 }
 // np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
 // the holes they leave below the new count and the particles above it that fill them.

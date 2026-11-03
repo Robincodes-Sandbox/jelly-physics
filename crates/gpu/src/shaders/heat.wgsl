@@ -19,13 +19,17 @@ struct Mat {
     // solute's rate a second a kg/kg short of it; a solvent's density excess a unit of mass fraction. Every row's own
     // density excess and its volumetric expansion a kelvin (ADR 0074).
     units: u32, solvent: u32, solute: u32, sat: f32, rate: f32, rise: f32, base: f32, beta: f32,
+    // The effusivity, W s^0.5 / m2 K, zero for a film-boiling liquid (ADR 0082).
+    e: f32, _p0: f32, _p1: f32, _p2: f32,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> state: array<State>;
 @group(0) @binding(4) var<storage, read_write> mats: array<Mat>;
 // Per cell: capacity, heat, capacity times conductivity, capacity times emissivity, in fixed point.
 @group(0) @binding(5) var<storage, read_write> cells: array<atomic<i32>>;
-// Per cell: the change of temperature, then the share of its capacity exchanged, 0 to 1.
+// Per cell: the change of temperature, then the share of its capacity exchanged, 0 to 1, then the open word; then the
+// contact's age s and its effusivity plus one, in two copies, conduct reading one and writing the
+// other by the tick's parity, cfg.d (ADR 0082); then the share of its held vapour that rose this tick.
 @group(0) @binding(6) var<storage, read_write> dtemp: array<f32>;
 @group(0) @binding(7) var<storage, read_write> solid: array<u32>;
 // The heat that left to the air this tick, in heat units.
@@ -61,6 +65,8 @@ fn bubble_rise() -> f32 { return mats[0].ratio; }
 fn fire_px_kg() -> f32 { return mats[0].d_lo; }
 fn burn_rate() -> f32 { return mats[0].d_hi; }
 fn flame_flux() -> f32 { return mats[0].boil; }
+// The largest effusivity, the cell sums' full scale for it (ADR 0082).
+fn e_max() -> f32 { return mats[0].lv; }
 const AIR_NQ: u32 = 6u;
 const BURN_Q: u32 = 5u;  // the air's fuel burnt last tick, air.wgsl BURN
 // Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
@@ -73,8 +79,8 @@ const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
 
 // The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
-// the heat its liquids hold as vapour (ADR 0057); the fire pixels in it (ADR 0074, gas.wgsl).
-const CS: u32 = 9u;
+// the heat its liquids hold as vapour (ADR 0057); the fire pixels in it (ADR 0074, gas.wgsl); its effusivity (ADR 0082).
+const CS: u32 = 10u;
 // The density step a particle's expansion is written at (ADR 0074): 0.4 K of water.
 const D_STEP: f32 = 2e-4;
 
@@ -142,6 +148,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicAdd(&cells[c + 1u], i32(round(m.cap * t / heat_unit())));
     atomicAdd(&cells[c + 2u], i32(round(w * conductivity(m, state[k].h) / k_max())));
     atomicAdd(&cells[c + 3u], i32(round(w * m.eps)));
+    atomicAdd(&cells[c + 9u], i32(round(w * m.e / max(e_max(), 1e-6))));
     if (m.lv > 0.0) { atomicAdd(&cells[c + 7u], i32(round(m.cap / m.c * past_boil(m, state[k].h) / heat_unit()))); }
 }
 
@@ -157,13 +164,36 @@ fn cell(c: u32) -> vec4<f32> {
     return vec4<f32>(cap, t, k, e);
 }
 
+// Cell c's capacity-weighted effusivity (ADR 0082); film-boiling liquid in it counts as none.
+fn effusivity(c: u32) -> f32 {
+    let w = atomicLoad(&cells[CS * c]);
+    if (w <= 0) { return 0.0; }
+    return max(f32(atomicLoad(&cells[CS * c + 9u])), 0.0) / f32(w) * e_max();
+}
+
+// The mean of 1 / sqrt(pi t) over a tick dt from a contact's age a: the contact law's decay (Carslaw and Jaeger),
+// 2 (sqrt(a + dt) - sqrt(a)) / (dt sqrt(pi)). Finite at a = 0, so a fresh contact's first tick is bounded.
+fn fresh(a: f32, dt: f32) -> f32 { return 2.0 * (sqrt(a + dt) - sqrt(a)) / (dt * 1.7724539); }
+
 @compute @workgroup_size(256)
 fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.nx * P.ny) { return; }
     let a = cell(c);
-    if (a.x <= 0.0) { dtemp[c] = 0.0; dtemp[P.nx * P.ny + c] = 0.0; dtemp[2u * P.nx * P.ny + c] = 0.0; return; }
+    // The contacts' ages (ADR 0082): last tick's read from one copy, this tick's written to the other.
+    let nc = P.nx * P.ny;
+    let rd = (3u + 2u * (cfg.d & 1u)) * nc;
+    let wr = (5u - 2u * (cfg.d & 1u)) * nc;
+    if (a.x <= 0.0) {
+        dtemp[c] = 0.0; dtemp[nc + c] = 0.0; dtemp[2u * nc + c] = 0.0;
+        dtemp[wr + c] = 0.0; dtemp[wr + nc + c] = max(dtemp[rd + nc + c], 1.0);
+        dtemp[7u * nc + c] = 0.0;
+        return;
+    }
     let dt = tick_s();
+    let age = dtemp[rd + c];
+    let ea = effusivity(c);
+    var contrast = 0.0;
     let i = c % P.nx;
     let j = c / P.nx;
     var dq = 0.0;
@@ -185,9 +215,15 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
         touch += fl;
         if (f == 3u && b.x <= 0.0) { above = fl; }
         if (b.x > 0.0) {
-            // Two half cells of conduction in series across a face h long and a pixel deep; at most a quarter of what
-            // would equalise the pair, the same on both sides, so the pair's transfers cancel exactly.
-            let g = min(P.s * 2.0 * (a.z * b.z) / (a.z + b.z), 0.25 * min(a.x, b.x) / dt);
+            // Two half cells of conduction in series across a face h long and a pixel deep, or where more, the contact
+            // law (ADR 0082): two bodies meeting exchange q = dT e1 e2 / (e1 + e2) / sqrt(pi t) while the layer each
+            // has changed is thinner than its half cell, t the face's age, the younger of its cells'. At most a quarter
+            // of what would equalise the pair, the same on both sides, so the pair's transfers cancel exactly. Only
+            // between two bodies, cells whose effusivities differ: within one, the grid's conduction stands.
+            let eb = effusivity(n);
+            let skin = select(0.0, P.h * P.s * ea * eb / max(ea + eb, 1e-6) * fresh(min(age, dtemp[rd + n]), dt), ea > 0.0 && eb > 0.0 && abs(ea - eb) > 0.03 * max(ea, eb));
+            let g = min(max(P.s * 2.0 * (a.z * b.z) / (a.z + b.z), skin), 0.25 * min(a.x, b.x) / dt);
+            contrast = max(contrast, abs(b.y - a.y));
             dq += g * (b.y - a.y) * dt;
             share += g * dt / a.x;
         } else if (solid[n] == 0u) {
@@ -233,9 +269,13 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // Vapour held in the liquid rises (ADR 0057): a share u dt / h of each cell's vapour heat a tick goes to the cell
     // above, where it condenses into cooler matter or joins what is held there; at the surface it leaves as vapour.
-    // Whole heat units, the same count on both sides, so the pair's transfers cancel exactly.
+    // Whole heat units, the same count on both sides, so the pair's transfers cancel exactly. What leaves comes out of
+    // the particles holding it, each the same share of its own (ADR 0082, `hand_back`), not out of the cell's
+    // temperature: lava or cold water sharing the cell does not lose the vapour's heat.
     let up = min(bubble_rise() * dt / P.h, 1.0);
-    if (j + 1u < P.ny && cell(c + P.nx).x > 0.0) { dq -= round(f32(atomicLoad(&cells[CS * c + 7u])) * up) * heat_unit(); }
+    var gone = 0.0;
+    let held = f32(atomicLoad(&cells[CS * c + 7u]));
+    if (j + 1u < P.ny && cell(c + P.nx).x > 0.0 && held > 0.0) { gone = round(held * up) / held; }
     if (j > 0u) { dq += round(f32(atomicLoad(&cells[CS * (c - P.nx) + 7u])) * up) * heat_unit(); }
     // The flame beside it heats it (ADR 0074): the flux over the share of its faces the fire covers, in whole heat
     // units into the tally as heat from outside, like the tool's.
@@ -244,6 +284,17 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
         dq += qf * heat_unit();
         atomicAdd(&out[5], i32(qf));
     }
+    // A contact is new where matter arrived: the cell's effusivity moved since last tick, or it filled after lying
+    // empty. Heating what is already there (the tool, a flame) makes no new contact. An empty cell keeps the
+    // effusivity it last held, so a boiling surface that empties and refills with the same liquid makes none either
+    // (air/pool-fire). Matter there from the start has met nothing and starts old. Otherwise a contact ages. The
+    // record is the effusivity plus one, so a zeroed buffer reads as the start.
+    let was = dtemp[rd + nc + c];
+    let we = was - 1.0;
+    let arrived = was > 0.0 && abs(ea - we) > 0.03 * max(max(ea, we), 1.0);
+    dtemp[wr + c] = select(select(age + dt, 1e4, was <= 0.0), 0.0, arrived);
+    dtemp[wr + nc + c] = ea + 1.0;
+    dtemp[7u * nc + c] = gone;
     dtemp[c] = dq / a.x;
     dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
     dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open | (above << 24u));
@@ -262,7 +313,9 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     // particles in a cell sum to zero exactly and shrinking them moves no energy.
     let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
     let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
-    var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t);
+    // Its share of the vapour that rose from the cell (`conduct`), in the units the gather summed.
+    let vap = select(0.0, round(m.cap / m.c * past_boil(m, state[k].h) / heat_unit()), m.lv > 0.0);
+    var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t) - dtemp[7u * P.nx * P.ny + c] * vap * heat_unit() / (m.cap / m.c);
     // At a surface, the heat held as vapour (ADR 0052, 0057) leaves as vapour, whole mass units of it, into the air
     // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
     let word = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);

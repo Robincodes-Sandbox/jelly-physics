@@ -403,6 +403,11 @@ impl Material {
         1.0 + (self.viscosity_sheared_pa_s / self.viscosity_pa_s - 1.0) * sm / (1.0 + sm)
     }
 
+    /// The effusivity, sqrt(k rho c), W s^0.5 / m2 K (ADR 0082): how hard a body pulls heat through a fresh contact.
+    pub fn effusivity(&self) -> f32 {
+        (self.conductivity_w_m_k * self.density_kg_m3 * self.specific_heat_j_kg_k).max(0.0).sqrt()
+    }
+
     /// The conductivity a pixel of it presents across a face at pixel size `s` m: its own, or for a film-boiling liquid
     /// (ADR 0077) the film's over the half cell, `film_w_m2_k s / 2`, where that is more. The film is always there: such
     /// a liquid spawns at its boiling point and nothing in the box is colder.

@@ -1,0 +1,425 @@
+# Heat pairs (ADR 0082): one case a pair of materials that carries a story, hot and cold. Each is first a record:
+# what the pair does now, measured, against what it should do (the ADR's table, with its sources). GPU only.
+
+[[case]]
+id = "pairs/lava-into-water"
+category = "heat"
+title = "lava poured into a water pool"
+about = "A record (ADR 0082): lava against water. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 14]
+[[case.do]]
+pour = "lava"
+spout = [26, 22, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "w_max"
+measure = "temp_max_c"
+material = "water"
+[[case.series]]
+name = "w_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "w_heat"
+measure = "heat_j"
+material = "water"
+[[case.series]]
+name = "l_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "l_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "air_steam"
+measure = "air_steam_kg"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/lava-into-crude"
+category = "heat"
+title = "lava poured into a crude oil pool"
+about = "A record (ADR 0082): lava against crude. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "crude"
+rect = [0, 0, 60, 14]
+[[case.do]]
+pour = "lava"
+spout = [26, 22, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "c_max"
+measure = "temp_max_c"
+material = "crude"
+[[case.series]]
+name = "c_mean"
+measure = "temp_mean_c"
+material = "crude"
+[[case.series]]
+name = "c_heat"
+measure = "heat_j"
+material = "crude"
+[[case.series]]
+name = "l_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "l_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "fuel"
+measure = "boiled_fuel_kg"
+[[case.series]]
+name = "burned"
+measure = "burned_kg"
+[[case.series]]
+name = "fire"
+measure = "air_fire_px"
+[[case.series]]
+name = "crude_kg"
+measure = "mass_kg"
+material = "crude"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/lava-into-oil"
+category = "heat"
+title = "lava poured into an oil pool"
+about = "A record (ADR 0082): lava against oil. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 60, 14]
+[[case.do]]
+pour = "lava"
+spout = [26, 22, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "o_max"
+measure = "temp_max_c"
+material = "oil"
+[[case.series]]
+name = "o_mean"
+measure = "temp_mean_c"
+material = "oil"
+[[case.series]]
+name = "o_heat"
+measure = "heat_j"
+material = "oil"
+[[case.series]]
+name = "l_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "l_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "fuel"
+measure = "boiled_fuel_kg"
+[[case.series]]
+name = "burned"
+measure = "burned_kg"
+[[case.series]]
+name = "fire"
+measure = "air_fire_px"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/lava-on-ice"
+category = "heat"
+title = "lava poured onto a slab of ice"
+about = "A record (ADR 0082): lava against ice. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "ice"
+rect = [0, 0, 60, 8]
+[[case.do]]
+pour = "lava"
+spout = [26, 16, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.series]]
+name = "water"
+measure = "count"
+material = "water"
+[[case.series]]
+name = "i_max"
+measure = "temp_max_c"
+material = "ice"
+[[case.series]]
+name = "l_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "l_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/lava-on-snow"
+category = "heat"
+title = "lava poured onto a bed of snow"
+about = "A record (ADR 0082): lava against snow. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+set = { "snow.temperature_c" = -5.0 }
+[[case.do]]
+fill = "snow"
+rect = [0, 0, 60, 8]
+[[case.do]]
+pour = "lava"
+spout = [26, 16, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "snow"
+measure = "count"
+material = "snow"
+[[case.series]]
+name = "water"
+measure = "count"
+material = "water"
+[[case.series]]
+name = "s_max"
+measure = "temp_max_c"
+material = "snow"
+[[case.series]]
+name = "l_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "l_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/ln2-on-water"
+category = "heat"
+title = "liquid nitrogen poured onto water"
+about = "A record (ADR 0082): liquid nitrogen against water. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 10]
+[[case.do]]
+pour = "liquid nitrogen"
+spout = [26, 18, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "w_min"
+measure = "temp_min_c"
+material = "water"
+[[case.series]]
+name = "w_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.series]]
+name = "n2"
+measure = "count"
+material = "liquid nitrogen"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/ln2-on-lava"
+category = "heat"
+title = "liquid nitrogen poured onto a lava pool"
+about = "A record (ADR 0082): liquid nitrogen against lava. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "lava"
+rect = [0, 0, 60, 8]
+[[case.do]]
+pour = "liquid nitrogen"
+spout = [26, 16, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "l_min"
+measure = "temp_min_c"
+material = "lava"
+[[case.series]]
+name = "l_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "l_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "n2"
+measure = "count"
+material = "liquid nitrogen"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/ice-into-hot-water"
+category = "heat"
+title = "a block of ice dropped into water at 80 C"
+about = "A record (ADR 0082): water against ice. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+set = { "water.temperature_c" = 80.0, "ice.temperature_c" = -5.0 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 14]
+[[case.do]]
+at = 0.5
+fill = "ice"
+rect = [24, 18, 36, 26]
+[[case.series]]
+name = "ice"
+measure = "count"
+material = "ice"
+[[case.series]]
+name = "w_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "w_min"
+measure = "temp_min_c"
+material = "water"
+[[case.series]]
+name = "i_max"
+measure = "temp_max_c"
+material = "ice"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/hot-water-on-snow"
+category = "heat"
+title = "water at 80 C poured onto snow"
+about = "A record (ADR 0082): water against snow. What it should do, at what rate, and its source are in ADR 0082's table."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sample_hz = 4
+set = { "water.temperature_c" = 80.0, "snow.temperature_c" = -5.0 }
+[[case.do]]
+fill = "snow"
+rect = [0, 0, 60, 8]
+[[case.do]]
+pour = "water"
+spout = [26, 16, 8]
+rows_per_s = 30.0
+for_s = 1.0
+[[case.series]]
+name = "snow"
+measure = "count"
+material = "snow"
+[[case.series]]
+name = "s_max"
+measure = "temp_max_c"
+material = "snow"
+[[case.series]]
+name = "w_mean"
+measure = "temp_mean_c"
+material = "water"
+[[case.series]]
+name = "water"
+measure = "count"
+material = "water"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+
+[[case]]
+id = "pairs/tool-boils-water"
+category = "heat"
+title = "water boiled at one spot by the heat tool keeps its heat: what the tool gave is in the water, the air or the tally"
+about = "Conservation through the boiling plateau (ADR 0057) and the contact law (ADR 0082). The tool is tallied as heat from outside."
+gpu_only = true
+world = [60, 40]
+seconds = 6
+sample_hz = 4
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 10]
+[[case.do]]
+warm = [30, 6, 10]
+for_s = 4
+[[case.series]]
+name = "w_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
