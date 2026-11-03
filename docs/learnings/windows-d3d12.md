@@ -64,7 +64,12 @@ cost.
 1. Dispatch the solve direct, one workgroup per tile of the level, rather than indirect over the active count.
    `reset` fills the tile list with NONE, `mark` appends the active tiles as before, and the workgroups past the
    count read NONE and return (`tile_cell` returns NONE for it). The same tiles do the same work in the same order,
-   so the solution is unchanged. Measured on the PC by replaying the frame: 64.6 ms to 6-10 ms. Branch `win-perf`.
+   so the solution is unchanged (the GPU bench hash is the same, 2da1a63bb5941b30). Branch `win-perf`, viewer at
+   https://192.168.0.251/b/win-perf/. Measured:
+   - PC, replaying master's frame with the dispatches made direct: 64.6 ms to 6.1-9.6 ms.
+   - PC, live with the branch build: 120 fps, vsync-bound at 8.3 ms, sim/real 0.99, against 14 fps and 70 ms on
+     master.
+   - Mac, the branch's own frame replayed: 3.85 ms with no indirect dispatches left, against 12.0 ms on master.
 2. Fewer levels. The two coarsest levels are a single tile each (13 x 7 and 7 x 4 cells at 1.5 cm). Stopping at
    the 2-tile level drops 14 dispatches a V-cycle, 392 a frame (~35 %), for a larger bottom solve in one workgroup.
    Needs the residual probes (`probe.rs`) to show convergence holds.
