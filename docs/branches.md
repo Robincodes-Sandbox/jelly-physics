@@ -13,7 +13,7 @@ Before and after stills in docs/shots/heat-look/ (master-*.png, branch-*.png, th
 ### Try
 - #83 fire: pour a strip of lava along the bottom (palette, lava), then H for the heat tools, fire, scroll the brush
   up and hold it mid-air for two seconds. Flames rise in shared tongues that narrow and speed up as they climb, with
-  an occasional spark and a few blue bases; let go and the smoke (darker, about twice the old amount) climbs at about
+  an occasional spark and a few blue bases; let go and the smoke (darker, peak area about 1.2x master) climbs at about
   120 px/s and is gone in 2.5 s (master: 70 px/s, 4 s). Stills: fire-held, fire-after.
 - #84 background: just open the page. The distance is a pale haze band; the arches, stairs and pillars stand dark
   against it. Still: backdrop.
