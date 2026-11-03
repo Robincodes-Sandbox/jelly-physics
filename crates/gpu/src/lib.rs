@@ -175,6 +175,11 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
 }
 
 impl GpuMatter {
+    /// The overhead band's top edge, metres (ADR 0078): over it no grid.
+    pub fn band_top_m(&self) -> f32 {
+        self.p.top
+    }
+
     /// Takes the world's particles and fixed terrain at this moment; the terrain is fixed for the run.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(world: &World, table: &Table, settings: &Settings) -> Result<GpuMatter, String> {

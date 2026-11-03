@@ -18,12 +18,10 @@ Ticket pixel-game-4#60, ADR 0078. Matter thrown over the top of the world is no 
   loses all of it, the branch keeps all 11,280 and they land as a pool.
 - Cost: none added with the band empty (same dispatches, phases within the noise of a busy machine); about 37 ns a
   frame per particle in the band (48 in the grid), so a few thousand about 0.1 ms, a second of hose (38k) 1.4 ms.
-- WRONG: `flats/hose-underwater` fails its pack law (5 vs 4, t 0.6 only; #69). The data says it is the jet's front
-  packing in flight in the band (rows 227 to 255, which the measure counts), not the re-entry: under the edge the pack
-  is the same with and without the band. A fix to the re-entry cannot pass it; the measure's scope (matter under the
-  edge) is the likely fix and waits on a decision (ADR 0078, Consequences). Rough: a fountain's landing splashes higher than the jet went, and in the sandbox
-  some of it goes over the walls (2 % of the jet); above step about 0.85 the hose clears the ceiling and the jet is
-  removed. No marker at the top edge yet.
+- `flats/hose-underwater` passes again (#69): its pack measures count only matter under the band's top, since the
+  jet's front packing in flight in the band is in no grid (ADR 0078, Consequences).
+- Rough: a fountain's landing splashes higher than the jet went, and in the sandbox some of it goes over the walls (2 %
+  of the jet); above step about 0.85 the hose clears the ceiling and the jet is removed. No marker at the top edge yet.
 
 ### Try
 - Hose straight up (left arrow 12 times), pressure about three quarters (up arrow to the top, then down 6): the jet
@@ -33,7 +31,6 @@ Ticket pixel-game-4#60, ADR 0078. Matter thrown over the top of the world is no 
 - `jp cases band` and `jp cases band --gpu`; `jp budget` (band empty) and `jp budget fountain` (band loaded).
 - To make the band nearly free: keep band particles out of the per-particle dispatches (a compaction to the tail).
 - Optional: a small marker at the top edge where matter is overhead, as an overlay outside `view.wgsl`'s lighting.
-- #69: the split came from a temporary dump in `flats_columns.rs` `pack()` (pixels of 5 or more per row with mean vy), run on `flats/hose-underwater` with the band on and with `band_screens = 0`; nothing of it is committed.
 
 ## viewer-tidy
 

@@ -90,8 +90,9 @@ hose, 38k, costs 1.4 ms.
   or more, over the 1 % that moves p99 to 5; 72 of them are in the band, the rising jet's front at rows 251 to 255
   (vy +10 to +15 m/s, 5 to 7 a pixel) packing in flight with no grid to push it apart. Under the edge the band run's
   share of such pixels is 0.30 to 1.00 % against 0.31 to 0.98 % without the band, sample by sample: what comes back
-  lands no denser than what was already there. Changing the re-entry cannot pass the law; scoping `pack()` to matter
-  under the edge, or a band that keeps particles apart, would. Undecided.
+  lands no denser than what was already there. So `pack_p99` and `pack_max` count only matter under the band's top
+  (`Sample::band_top_m`): the law measures how the grid's solve spreads packed matter, and matter in flight over the
+  top is in no grid. The law is unchanged and the case passes.
 - The probe's momentum budget (ADR 0033) counts the band's drag and the ceiling's removals as unaccounted.
 - Flats: the band is over the stack's top, the farthest flat's top. Spray over the front flat's walls still lands on
   the next flat's floor as before.

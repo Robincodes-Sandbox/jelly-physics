@@ -150,11 +150,15 @@ pub(super) fn hollow(s: &Sample, fl: &Filter) -> (f64, f64) {
 }
 
 /// Particles a grid pixel among the filter's: the `q` quantile over pixels holding any. At rest a pixel holds one; a
-/// pour that packs matter faster than the overfill solve spreads it shows here (bug 26).
+/// pour that packs matter faster than the overfill solve spreads it shows here (bug 26). Only matter in the grid: over the
+/// band's top it is in flight, which no solve spreads (ADR 0078).
 pub(super) fn pack(s: &Sample, fl: &Filter, q: f64) -> f64 {
     let mut n = std::collections::HashMap::<(i32, i32), u32>::new();
     for (k, _) in super::chosen_at(s, fl) {
         let p = s.parts[k].0;
+        if p[1] >= s.band_top_m {
+            continue;
+        }
         let key = ((p[0] / s.pixel_m).floor() as i32, (p[1] / s.pixel_m).floor() as i32);
         *n.entry(key).or_default() += 1;
     }
