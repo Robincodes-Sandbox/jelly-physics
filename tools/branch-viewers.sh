@@ -50,6 +50,9 @@ done
   echo '<style>body{font:12px/1.6 ui-monospace,Menlo,monospace;background:#121316;color:#c9cbd0;margin:20px}a{color:#9fb6c8}td{padding:2px 14px 2px 0;vertical-align:top}.dim{color:#6c6f77}</style>'
   echo "<p><a href=\"/\">working copy</a> <span class=\"dim\">$(git branch --show-current), the build in public/viewer/</span></p><table>"
   for d in public/b/*/; do
+    d=${d%/}
+    # A link here is someone's own (a worktree served live): unlink it, never rm -rf through it (it emptied a worktree).
+    [ -L "$d" ] && { rm "$d"; continue; }
     slug=$(basename "$d")
     ref=$(git for-each-ref --format='%(refname:short)' refs/heads | while read -r r; do [ "${r//\//-}" = "$slug" ] && echo "$r"; done)
     [ -z "$ref" ] && { rm -rf "$d"; continue; }
