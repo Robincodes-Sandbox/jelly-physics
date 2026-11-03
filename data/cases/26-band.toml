@@ -1,0 +1,64 @@
+# The overhead band (ADR 0078): matter thrown above the top of the world flies on with no grid under gravity and a
+# little air drag, and comes back through the top edge with its velocity, material and heat. Before it the GPU removed
+# anything past the grid's top and the CPU's grid stretched to follow it; now both keep it, and remove it only two
+# world heights over the edge.
+
+[[case]]
+id = "band/throw-up"
+category = "band"
+title = "water and sand thrown straight up past the top of the world come back"
+about = "A 200 x 80 px open box at 1.5 cm, its top edge about 0.2 m over the walls. A block of water and one of sand, 20 x 30 px each, thrown up at 8 m/s from the floor: they rise about 3.3 m, 2 m over the top edge and under the ceiling 2.6 m over it, and fall back into the box. What leaves is only what splashes over the side walls on landing."
+world = [200, 80]
+seconds = 3
+sample_hz = 30
+[[case.do]]
+fill = "water"
+rect = [60, 0, 80, 30]
+v = [0.0, 8.0]
+[[case.do]]
+fill = "sand"
+rect = [120, 0, 140, 30]
+v = [0.0, 8.0]
+[[case.series]]
+name = "water_kg"
+measure = "mass_kg"
+material = "water"
+[[case.series]]
+name = "sand_kg"
+measure = "mass_kg"
+material = "sand"
+[[case.series]]
+name = "water_top"
+measure = "top_px"
+material = "water"
+[[case.series]]
+name = "sand_top"
+measure = "top_px"
+material = "sand"
+
+[[case.expect]]
+series = "water_kg"
+reduce = "loss"
+from = 0.05
+range = [-0.0001, 0.01]
+kind = "law"
+basis = "mass is conserved for what comes back: everything thrown falls back under the ceiling and inside the walls"
+[[case.expect]]
+series = "sand_kg"
+reduce = "loss"
+from = 0.05
+range = [-0.0001, 0.01]
+kind = "law"
+basis = "as the water: the grains come back whole"
+[[case.expect]]
+series = "water_top"
+reduce = "max"
+range = [150, 260]
+kind = "law"
+basis = "8 m/s rises 3.3 m less the drag, 220 px over the floor at 1.5 cm; the top edge is at 93 px, so the throw is judged above it"
+[[case.expect]]
+series = "sand_top"
+reduce = "max"
+range = [150, 260]
+kind = "law"
+basis = "as the water"

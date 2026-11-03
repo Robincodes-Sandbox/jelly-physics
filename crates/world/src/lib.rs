@@ -3,10 +3,12 @@
 //! Pixel coordinates are `i32`, y up. Particle positions are `f32` metres from the region origin, which for M0 is the
 //! world origin; regions arrive with the large-world spike.
 
+mod band;
 mod chunk;
 mod particles;
 mod save;
 
+pub use band::Band;
 pub use chunk::{CHUNK_SIZE, Chunk, ChunkKey, FLAG_ANCHORED, FLAG_SETTLED};
 pub use particles::{Particles, Spawn};
 

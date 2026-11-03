@@ -53,7 +53,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let n = arrayLength(&mats) / 2u;
     let mid = min(p.m & 0xffffu, n - 1u);
     let c = mats[mid];
-    if ((p.m & 0xffffu) == 0u || c.x == 0.0) { return; }
+    if ((p.m & 0xffffu) == 0u || c.x == 0.0 || in_band(p.x)) { return; }
     // Held at the cold point; past the hot (spawn) point the line runs on, thinner, to water's (THINNEST_PA_S).
     var mu = max(c.x * exp(c.w * (c.y - max(state[k].h, c.z))), 1e-3);
     // The shear rate's factor (ADR 0077), Material::rate_factor: the strain rate's second invariant,

@@ -93,6 +93,34 @@ viewer at https://pixel-game-4.projects.localhost/b/liquids-three/. ADR 0077.
   faces by the viscous row as ADR 0047 does the pressure's), both paths. `matter.density_correction = 0` shows it.
 - Nothing models mercury freezing, oobleck's water freezing, or nitrogen boiling off bare terrain (adiabatic).
 
+## overhead-band
+
+Ticket pixel-game-4#60, ADR 0078. Matter thrown over the top of the world is no longer cut off.
+
+### State
+- Above the top edge (where the grid's stencil clamps) there is no grid: a particle flies with gravity and a little
+  air drag, keeps its heat without exchanging it, and comes back by falling through the edge with its velocity,
+  material and heat. Past 2 world heights over the edge (`matter.band_screens`) it is removed as outflow.
+- Both paths: GPU (`fly` in `g2p.wgsl`, early returns elsewhere, no new dispatches) and CPU (`jp-matter`'s `band.rs`,
+  the band split out of the substep and merged back in order). Shared edge and ceiling in `jp-world`'s `Band`.
+- `band/throw-up`: 100 % of the water and sand back on both paths. Viewer, hose straight up at step 0.74: master
+  loses all of it, the branch keeps all 11,280 and they land as a pool.
+- Cost: none added with the band empty (same dispatches, phases within the noise of a busy machine); about 37 ns a
+  frame per particle in the band (48 in the grid), so a few thousand about 0.1 ms, a second of hose (38k) 1.4 ms.
+- `flats/hose-underwater` passes again (#69): its pack measures count only matter under the band's top, since the
+  jet's front packing in flight in the band is in no grid (ADR 0078, Consequences).
+- Rough: a fountain's landing splashes higher than the jet went, and in the sandbox some of it goes over the walls (2 %
+  of the jet); above step about 0.85 the hose clears the ceiling and the jet is removed. No marker at the top edge yet.
+
+### Try
+- Hose straight up (left arrow 12 times), pressure about three quarters (up arrow to the top, then down 6): the jet
+  leaves the view and rains back down; the particle count stays put after the pour.
+
+### Resume
+- `jp cases band` and `jp cases band --gpu`; `jp budget` (band empty) and `jp budget fountain` (band loaded).
+- To make the band nearly free: keep band particles out of the per-particle dispatches (a compaction to the tail).
+- Optional: a small marker at the top edge where matter is overhead, as an overlay outside `view.wgsl`'s lighting.
+
 ## viewer-tidy
 
 Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's

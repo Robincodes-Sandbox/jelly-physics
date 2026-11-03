@@ -4,6 +4,7 @@
 //!
 //! Reads: particles, fixed world pixels (as solid boundaries). Writes: particles only.
 
+mod band;
 mod elastoplastic;
 mod granular;
 mod grid;
@@ -24,6 +25,11 @@ pub struct MatterParams {
     pub pixel_size_m: f32,
     pub gravity_m_s2: f32,
     pub settings: MatterSettings,
+    /// The overhead band (ADR 0078): matter above its top edge flies apart from the grid. None for a world with no
+    /// terrain, whose grid has no top.
+    pub band: Option<jp_world::Band>,
+    /// The still air's density the band's drag sees, kg/m3.
+    pub air_kg_m3: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -153,7 +159,19 @@ impl MatterSolver {
                 sub = remaining;
             }
             let elastic = if wave.is_some() { Some(lame.as_slice()) } else { None };
-            let r = self.substep(world, table, params, sub, elastic);
+            // The band's particles leave the grid for the substep and fly, then go back where they were in the order.
+            let above = params.band.and_then(|b| band::mask(&world.particles, &b).map(|m| (b, m)));
+            let r = match above {
+                None => self.substep(world, table, params, sub, elastic),
+                Some((b, mask)) => {
+                    let mut up = world.particles.split(&mask);
+                    let r = if world.particles.is_empty() { (0, 0.0) } else { self.substep(world, table, params, sub, elastic) };
+                    let air = (params.air_kg_m3, params.settings.slip_drag_coefficient);
+                    band::fly(&mut up, world, table, &b, (params.pixel_size_m, params.gravity_m_s2, sub), air);
+                    world.particles.merge(up, &mask);
+                    r
+                }
+            };
             stats.pcg_iterations_max = stats.pcg_iterations_max.max(r.0);
             stats.pcg_residual_max = stats.pcg_residual_max.max(r.1);
             elapsed += sub;

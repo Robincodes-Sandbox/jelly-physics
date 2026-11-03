@@ -56,6 +56,9 @@ pub struct Sim {
     clock: Option<fn() -> f64>,
     /// Mass that has fallen out of the bottom of the world, kg. Mass is conserved as particles and bodies plus this.
     pub outflow_kg: f64,
+    /// The overhead band over the terrain (ADR 0078), worked out again when a command changes pixels; None until
+    /// then, Some(None) for a world with no terrain. Derived, so not hashed.
+    band: Option<Option<jp_world::Band>>,
 }
 
 impl Sim {
@@ -74,7 +77,18 @@ impl Sim {
             bodies: Bodies::default(),
             outflow_kg: 0.0,
             clock: None,
+            band: None,
         }
+    }
+
+    /// The overhead band (ADR 0078): over the box the GPU solver lays on this world's terrain, so both solvers share
+    /// the top edge and the ceiling. None for a world with no terrain.
+    pub fn band(&mut self) -> Option<jp_world::Band> {
+        if self.band.is_none() {
+            let (s, screens) = (self.settings.pixel_size_m, self.settings.matter.band_screens);
+            self.band = Some(terrain_rows(&self.world, &self.table).map(|(y0, y1)| jp_world::Band::of_rows(y0, y1, s, screens)));
+        }
+        self.band.flatten()
     }
 
     /// A wall clock in ms for a profiler: phases are timed into `TickStats::phase_ms`. Results never read it.
@@ -103,8 +117,14 @@ impl Sim {
     /// One tick. Commands are applied in the order given, before any solver runs.
     pub fn advance(&mut self, commands: &[Command]) -> TickStats {
         let settle = self.settings.settle.enabled;
-        let r: Result<TickStats, std::convert::Infallible> = self.tick_with(commands, settle, |world, table, settings, dt, matter| {
-            let params = MatterParams { pixel_size_m: settings.pixel_size_m, gravity_m_s2: settings.gravity_m_s2, settings: settings.matter.clone() };
+        let r: Result<TickStats, std::convert::Infallible> = self.tick_with(commands, settle, |world, table, settings, dt, matter, band| {
+            let params = MatterParams {
+                pixel_size_m: settings.pixel_size_m,
+                gravity_m_s2: settings.gravity_m_s2,
+                settings: settings.matter.clone(),
+                band,
+                air_kg_m3: settings.air.density_kg_m3,
+            };
             Ok(matter.step(world, table, &params, dt))
         });
         match r {
@@ -116,7 +136,11 @@ impl Sim {
     /// A command applied between ticks, without stepping: what the GPU view does to the world it keeps as the
     /// record of its ground. Returns the pixels it changed.
     pub fn edit(&mut self, c: &Command) -> Option<PixelRect> {
-        command::apply(self, c)
+        let r = command::apply(self, c);
+        if r.is_some() {
+            self.band = None;
+        }
+        r
     }
 
     /// One tick in the same order, with the matter step done by `matter_step` (the GPU solver, ADR 0011). Nothing
@@ -126,14 +150,14 @@ impl Sim {
         commands: &[Command],
         matter_step: impl FnOnce(&mut World, &Table, &Settings, f32) -> Result<StepStats, E>,
     ) -> Result<TickStats, E> {
-        self.tick_with(commands, false, |world, table, settings, dt, _| matter_step(world, table, settings, dt))
+        self.tick_with(commands, false, |world, table, settings, dt, _, _| matter_step(world, table, settings, dt))
     }
 
     fn tick_with<E>(
         &mut self,
         commands: &[Command],
         settle: bool,
-        matter_step: impl FnOnce(&mut World, &Table, &Settings, f32, &mut MatterSolver) -> Result<StepStats, E>,
+        matter_step: impl FnOnce(&mut World, &Table, &Settings, f32, &mut MatterSolver, Option<jp_world::Band>) -> Result<StepStats, E>,
     ) -> Result<TickStats, E> {
         let dt = self.step().dt_s();
         let mut ms = [0.0f64; TICK_PHASES.len() + jp_matter::PHASES.len()];
@@ -152,6 +176,9 @@ impl Sim {
         for c in commands {
             changed.extend(command::apply(self, c));
         }
+        if !changed.is_empty() {
+            self.band = None;
+        }
         lap(&mut ms, 0);
         let n1 = count(self);
         if settle {
@@ -165,8 +192,9 @@ impl Sim {
         let n3 = count(self);
         self.outflow_kg += self.bodies.step(&self.world, &self.table, &self.settings, dt);
         lap(&mut ms, 3);
-        let matter = matter_step(&mut self.world, &self.table, &self.settings, dt, &mut self.matter)?;
-        self.leave_world();
+        let band = self.band();
+        let matter = matter_step(&mut self.world, &self.table, &self.settings, dt, &mut self.matter, band)?;
+        self.leave_world(band);
         lap(&mut ms, 4);
         let n4 = count(self);
         if settle {
@@ -189,13 +217,16 @@ impl Sim {
         Ok(self.last)
     }
 
-    /// The world's bottom edge is y = 0: matter below it has left and is counted as outflow. Without an edge a hole
-    /// in the floor sends particles falling forever and the matter grid stretches after them.
-    fn leave_world(&mut self) {
+    /// The world's bottom edge is y = 0, and its ceiling the overhead band's (ADR 0078): matter past either has left
+    /// and is counted as outflow. Without an edge a hole in the floor sends particles falling forever and the matter
+    /// grid stretches after them.
+    fn leave_world(&mut self, band: Option<jp_world::Band>) {
+        let ceiling = band.map_or(f32::INFINITY, |b| b.ceiling_m);
         let p = &mut self.world.particles;
-        let gone: f64 = (0..p.len()).filter(|&k| p.y_m[k] < 0.0).map(|k| f64::from(p.mass_kg[k])).sum();
+        let stays = |y: f32| y >= 0.0 && y <= ceiling;
+        let gone: f64 = (0..p.len()).filter(|&k| !stays(p.y_m[k])).map(|k| f64::from(p.mass_kg[k])).sum();
         if gone > 0.0 {
-            p.retain(|p, k| p.y_m[k] >= 0.0);
+            p.retain(|p, k| stays(p.y_m[k]));
             self.outflow_kg += gone;
         }
     }
@@ -227,4 +258,20 @@ impl Sim {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot::of(self)
     }
+}
+
+/// The pixel rows the world's fixed terrain spans, lowest and highest, as jp-gpu's box takes them; None for none.
+fn terrain_rows(world: &World, table: &Table) -> Option<(i32, i32)> {
+    let size = jp_world::CHUNK_SIZE;
+    let mut rows: Option<(i32, i32)> = None;
+    for (k, ch) in world.chunks() {
+        let solid = |i: usize| table.family(jp_materials::MaterialId(ch.material[i])) == Some(jp_materials::Family::Solid);
+        let lo = (0..ch.material.len()).find(|&i| solid(i));
+        let hi = (0..ch.material.len()).rev().find(|&i| solid(i));
+        if let (Some(lo), Some(hi)) = (lo, hi) {
+            let (y0, y1) = (k.y * size + lo as i32 / size, k.y * size + hi as i32 / size);
+            rows = Some(rows.map_or((y0, y1), |(a, b)| (a.min(y0), b.max(y1))));
+        }
+    }
+    rows
 }

@@ -75,13 +75,15 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
+    // In the overhead band (ADR 0078): never counted nor put to sleep, only waking what it is about to fall into.
+    let band = in_band(p.x);
     // Taken by the crossing (y below zero) or out of the box: a leaver, gone this tick.
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
-    if (!(p.x.y >= 0.0 && all(g >= vec2<f32>(0.0)) && all(g < vec2<f32>(f32(P.nx), f32(P.ny))))) { return; }
+    if (!band && !(p.x.y >= 0.0 && all(g >= vec2<f32>(0.0)) && all(g < vec2<f32>(f32(P.nx), f32(P.ny))))) { return; }
     let px = pixel(p.x);
     let r = at(px.x / RP, px.y / RP);
     let flags = atomicLoad(&reg[r + FLAGS]);
-    atomicAdd(&reg[r + POP], 1u);
+    if (!band) { atomicAdd(&reg[r + POP], 1u); }
     let v2 = dot(p.v, p.v);
     // Fast, or not finite: every region it could reach within two ticks, and the margin past that, wakes, its own too,
     // so a surge finds the matter ahead of it awake rather than solid. The reach is held within REACH pixels (five by
@@ -91,10 +93,14 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
         let reach = i32(min(f32(cfg.d & 255u) + 2.0 * sqrt(select(f32(REACH * REACH), v2, v2 == v2)) / P.s / ticks, f32(REACH)));
         let lo = max((px - vec2<i32>(reach)) / RP, vec2<i32>(0));
         let hi = min((px + vec2<i32>(reach)) / RP, vec2<i32>(i32(cfg.e) - 1, i32(regions_down()) - 1));
-        for (var dy = 0; dy <= 4 && lo.y + dy <= hi.y; dy++) {
-            for (var dx = 0; dx <= 4 && lo.x + dx <= hi.x; dx++) { atomicOr(&reg[at(lo.x + dx, lo.y + dy) + REQ], 1u); }
+        // From the band, only once within the reach of the top edge, so matter high overhead keeps nothing awake.
+        if (!band || p.x.y - P.top < f32(reach) * P.s) {
+            for (var dy = 0; dy <= 4 && lo.y + dy <= hi.y; dy++) {
+                for (var dx = 0; dx <= 4 && lo.x + dx <= hi.x; dx++) { atomicOr(&reg[at(lo.x + dx, lo.y + dy) + REQ], 1u); }
+            }
         }
     }
+    if (band) { return; }
     let asleep = (p.m & ASLEEP) != 0u;
     if ((flags & 1u) != 0u) {
         if (asleep) { return; }

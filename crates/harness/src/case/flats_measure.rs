@@ -57,6 +57,8 @@ pub struct Sample<'a> {
     pub asleep: &'a [bool],
     /// Grid cells held solid by sleeping regions.
     pub rest_cells: u32,
+    /// The overhead band's top edge, metres (ADR 0078): matter over it is in flight, out of the grid.
+    pub band_top_m: f32,
 }
 
 /// What a series measures: a material, a flat (the front where a measure needs one and none is given) and a region in

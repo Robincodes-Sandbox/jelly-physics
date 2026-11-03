@@ -1,7 +1,7 @@
 // Grid to particle (APIC blended with FLIP, ADR 0014) and advection: velocity and affine terms from the extrapolated
 // faces, the particle's own velocity kept by P.flip and moved by the grid's change since the scatter, the position
 // correction sampled the same way, the slip added, and capped at a quarter cell per substep, then a sweep in half-pixel steps that
-// stops at solid pixels by cancelling the blocked component.
+// stops at solid pixels by cancelling the blocked component. Above the top edge, the band's flight instead (`fly`).
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> vel: array<f32>;
@@ -71,11 +71,56 @@ fn solid_at(p: vec2<f32>) -> bool {
     return solid_px[u32(py * w + px)] != 0u;
 }
 
+// The move, in half-pixel steps, stopping at solid pixels by cancelling the blocked component. The steps are under
+// 2 WALK h / s + 1: the callers cap the move at WALK cells first.
+fn sweep(q: ptr<function, Part>, dx: vec2<f32>) {
+    var p = *q;
+    let steps = u32(2.0 * max(abs(dx.x), abs(dx.y)) / P.s) + 1u;
+    let st = dx / f32(steps);
+    for (var n = 0u; n < steps; n++) {
+        let x1 = p.x + st;
+        if (!solid_at(x1)) { p.x = x1; }
+        else if (!solid_at(vec2<f32>(p.x.x, x1.y))) { p.x.y = x1.y; p.v.x = 0.0; break; }
+        else if (!solid_at(vec2<f32>(x1.x, p.x.y))) { p.x.x = x1.x; p.v.y = 0.0; break; }
+        else { p.v = vec2<f32>(0.0); break; }
+    }
+    *q = p;
+}
+
+// The overhead band (ADR 0078): no grid, so gravity at the top row's strength, Newton drag through still air taken
+// implicitly (v / (1 + k |v| dt), which never reverses it), and the same sweep. Past the ceiling it stops where it is,
+// at rest, for the leavers to take (pour.wgsl's `out`, the plain step's `drop_gone`).
+fn fly(k: u32, q: Part) {
+    var p = q;
+    // Never asleep here: it may have been launched from rest by a tool, and must not land frozen.
+    p.m = p.m & 0x7fffffffu;
+    if (p.x.y > P.ceil) {
+        p.v = vec2<f32>(0.0);
+        parts[k] = p;
+        return;
+    }
+    p.v.y -= grav(P.ny - 1u) * P.dt;
+    let kd = P.kd / max(1.0 + p.d, 0.01);
+    p.v = p.v / (1.0 + kd * length(p.v) * P.dt);
+    p.cu = vec2<f32>(0.0);
+    p.cv = vec2<f32>(0.0);
+    var dx = P.dt * p.v;
+    let far = max(abs(dx.x), abs(dx.y));
+    if (!(far <= WALK * P.h)) {
+        dx = select(vec2<f32>(0.0), dx * (WALK * P.h / far), far > 0.0);
+        p.v = vec2<f32>(0.0);
+    }
+    sweep(&p, dx);
+    parts[k] = p;
+    atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v)));
+}
+
 @compute @workgroup_size(256)
 fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     var p = parts[k];
+    if (in_band(p.x)) { fly(k, p); return; }
     let g = grid_xy(p.x);
     if (frozen(p.m, rest[u32(g.y) * P.nx + u32(g.x)])) { return; }
     let k4 = 4.0 / (P.h * P.h);
@@ -115,15 +160,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
         dx = select(vec2<f32>(0.0), dx * (WALK * P.h / far), far > 0.0);
         p.v = vec2<f32>(0.0);
     }
-    let steps = u32(2.0 * max(abs(dx.x), abs(dx.y)) / P.s) + 1u;
-    let st = dx / f32(steps);
-    for (var n = 0u; n < steps; n++) {
-        let x1 = p.x + st;
-        if (!solid_at(x1)) { p.x = x1; }
-        else if (!solid_at(vec2<f32>(p.x.x, x1.y))) { p.x.y = x1.y; p.v.x = 0.0; break; }
-        else if (!solid_at(vec2<f32>(x1.x, p.x.y))) { p.x.x = x1.x; p.v.y = 0.0; break; }
-        else { p.v = vec2<f32>(0.0); break; }
-    }
+    sweep(&p, dx);
     parts[k] = p;
     atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v)));
 }

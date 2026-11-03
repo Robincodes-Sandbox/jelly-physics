@@ -1,7 +1,8 @@
 // Matter into and out of the live view. The pour's candidates come from the CPU, spawned by its rule; each inside
-// the grid and outside the ground takes a slot, as every spawn does on the CPU. Matter leaves as it does on the CPU, below the world's bottom edge, and also past
-// the grid's, which the solver cannot hold: piled into the clamped edge cells it would be crushed. The particle
-// count lives here and is copied into Params.np.
+// the grid and outside the ground takes a slot, as every spawn does on the CPU. Matter leaves as it does on the CPU,
+// below the world's bottom edge and past the overhead band's ceiling (ADR 0078); and past the grid's sides and foot,
+// which the solver cannot hold: piled into the clamped edge cells it would be crushed. Over the top edge it flies on
+// in the band instead (g2p.wgsl's `fly`). The particle count lives here and is copied into Params.np.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
 // Beside each particle, and the materials' heat as heat.wgsl reads them (ADR 0045): a poured particle takes its
 // material's spawn enthalpy.
@@ -93,12 +94,12 @@ fn erased(p: vec2<f32>) -> bool {
     return i < ERASE_RECTS && kick(i).z == 0.0;
 }
 
-// Below y = 0, or where grid_xy would clamp; a position that is not a number is out too. Then the edits.
+// Below y = 0, above the band's ceiling, or where grid_xy would clamp at the sides and foot; a position that is not a
+// number is out too. Then the edits.
 fn out(p: Part) -> bool {
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
-    let lo = vec2<f32>(1.5);
-    let hi = vec2<f32>(f32(P.nx) - 2.5, f32(P.ny) - 2.5);
-    return !(p.x.y >= 0.0 && all(g >= lo) && all(g <= hi)) || in_ground(p.x) || erased(p.x);
+    let inside = g.x >= 1.5 && g.x <= f32(P.nx) - 2.5 && g.y >= 1.5;
+    return !(p.x.y >= 0.0 && p.x.y <= P.ceil && inside) || in_ground(p.x) || erased(p.x);
 }
 
 @compute @workgroup_size(256)

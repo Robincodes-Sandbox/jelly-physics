@@ -38,6 +38,8 @@ pub enum Command {
     /// A stream of loose matter leaving a spout downward. The pixel is the unit of matter, so the rate is in rows of
     /// pixels a second; the exit speed follows as rows_per_s times the pixel size.
     Pour { material: MaterialId, x: i32, y: i32, width: i32, rows_per_s: f32, duration_ticks: u32 },
+    /// The loose matter moving in a rectangle takes this velocity: a throw. A tool, not physics; it changes no pixels.
+    Throw { rect: PixelRect, vx_m_s: f32, vy_m_s: f32 },
 }
 
 /// A command and the tick it applies at: a replay is an initial state plus a list of these.
@@ -192,6 +194,17 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
         }
         Command::Pour { material, x, y, width, rows_per_s, duration_ticks } => {
             sim.pours.push(ActivePour { material, x, y, width, rows_per_s, ticks_left: duration_ticks, rows_owed: 0.0 });
+        }
+        Command::Throw { rect, vx_m_s, vy_m_s } => {
+            let (x0, y0, x1, y1) = (rect.x0 as f32 * s, rect.y0 as f32 * s, rect.x1 as f32 * s, rect.y1 as f32 * s);
+            let p = &mut sim.world.particles;
+            for k in 0..p.len() {
+                if p.x_m[k] >= x0 && p.x_m[k] < x1 && p.y_m[k] >= y0 && p.y_m[k] < y1 {
+                    (p.vx_m_s[k], p.vy_m_s[k]) = (vx_m_s, vy_m_s);
+                    (p.cux[k], p.cuy[k], p.cvx[k], p.cvy[k]) = (0.0, 0.0, 0.0, 0.0);
+                    p.still_ticks[k] = 0;
+                }
+            }
         }
     }
     None

@@ -295,6 +295,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             costs: &cost,
             asleep: &asleep,
             rest_cells,
+            band_top_m: live.matter.band_top_m(),
         };
         let words = if provenance { Some(live.provenance()?.2) } else { None };
         let frame = Frame { w: fw, h: fh, rgba: &rgba, prov: words.as_deref() };
