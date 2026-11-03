@@ -4,6 +4,34 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## heat-look
+
+Tickets pixel-game-4#83 (fire and smoke), #84 (lighter background), #85 (boiling look) and #92 (lava glows and
+lights what's around it). Worktree `~/Projects/pixel-game-4-heatlook`, from master d92939d. Not merged. ADR 0083.
+Before and after stills in docs/shots/heat-look/ (master-*.png, branch-*.png, the same steps on each).
+
+### Try
+- #83 fire: pour a strip of lava along the bottom (palette, lava), then H for the heat tools, fire, scroll the brush
+  up and hold it mid-air for two seconds. Flames rise in shared tongues that narrow and speed up as they climb, with
+  an occasional spark and a few blue bases; let go and the smoke (darker, about twice the old amount) climbs at about
+  120 px/s and is gone in 2.5 s (master: 70 px/s, 4 s). Stills: fire-held, fire-after.
+- #84 background: just open the page. The distance is a pale haze band; the arches, stairs and pillars stand dark
+  against it. Still: backdrop.
+- #85 boiling: start "pool", H, warm, a big brush held at the bottom of the water. Bubbles rise from the floor, more
+  as it heats, a pixel, a little ring or a bigger one, and reach the surface; the white squares are gone. Still: boil.
+- #92 glow: pour a pool of lava and wait. The lava glows yellow-orange, the air and backdrop over it are lit warm,
+  and as it cools it darkens to a crust. Drop sand or water beside hot lava to see it lit. Still: lava.
+
+### State
+- All four in; `tools/gate.sh` green; look, heat-fire and air cases match master except
+  `flats/block-in-air-look`, WRONG on master and now PASS. Nothing worse.
+- Cost: view 0.26 to 0.28 ms against master 0.21 (`jp budget --kernels`: glow_sum 0.033, glow_blur 0.012,
+  overlay 0.010); two new direct dispatches, no indirect ones. Viewer 120 fps headless, as master.
+- Touches the heat module in two places: gas.wgsl (fire and smoke motion, its own file) and heat.rs `LIGHT_MAX`
+  256 to 768 (the fire brush fills a larger disc).
+- Rough: a held fire brush still speckles its whole disc; fire lights nothing (only matter does); the bubble count
+  against the vapour share is set by eye.
+
 ## pad-menu
 
 Tickets pixel-game-4#66 (drawing stalls the main thread), #65 (controller layout v2) and #68 (the hose fires from
