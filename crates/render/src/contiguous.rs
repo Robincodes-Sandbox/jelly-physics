@@ -148,8 +148,8 @@ pub fn filled(f: &Field, i: usize, liquid: &[bool]) -> Fill {
 /// shader's order, or 0.
 pub fn splat_near(w: usize, h: usize, x: usize, y: usize, mat: &[u16]) -> u16 {
     for r in 1..=2i64 {
-        for dy in -r..=r {
-            for dx in -r..=r {
+        for dy in -2..=2i64 {
+            for dx in -2..=2i64 {
                 if dx.abs().max(dy.abs()) != r {
                     continue;
                 }

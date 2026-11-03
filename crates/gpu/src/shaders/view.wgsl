@@ -218,8 +218,8 @@ fn seal(@builtin(global_invocation_id) id: vec3<u32>) {
 // The material of a liquid splat within 2 pixels of (x, y), nearest first by rings, or 0.
 fn splat_near(x: i32, y: i32) -> u32 {
     for (var r = 1; r <= 2; r++) {
-        for (var dy = -r; dy <= r; dy++) {
-            for (var dx = -r; dx <= r; dx++) {
+        for (var dy = -2; dy <= 2; dy++) {
+            for (var dx = -2; dx <= 2; dx++) {
                 if (max(abs(dx), abs(dy)) != r) { continue; }
                 let a = x + dx; let b = y + dy;
                 if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { continue; }
