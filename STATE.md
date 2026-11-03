@@ -1,5 +1,24 @@
 # State
 
+## Latest (2026-11-03, night): five branches merged, master 7e6f244, pushed, not shipped
+
+- Merged: `pad-menu` (#66 drawing no longer stalls the main thread: the overlay paints only what changed, 12.4 ->
+  0.33 ms script a frame on a 128 px stroke; #65 controller layout v2 with `menu.js`, `wheel.js`, scenario picker
+  `#scn`; #68 the hose leaves the circle's front rim, `rim()` in pour.rs, one round brush), `lighting` (#56, ADR 0076,
+  `sun.wgsl`, `?light=0`; #67 edge smoothing, ADR 0079, `set_smoothing`, toggle beside quality and in the pad menu),
+  `liquids-three` (#59, ADR 0077: mercury, shear-thickening oobleck, liquid nitrogen with film boiling; steel and
+  concrete tiles split), `overhead-band` (#60, ADR 0078: matter over the top flies ballistically and returns,
+  removed past 2 world heights; #69 the pack measure counts only matter under the band top).
+- Gate 146 passed; viewer-check, pad-check, layout-check green on GPU and `?gpu=0`; band, liquids-three and
+  flats/hose-underwater cases as the branches reported.
+- Known wrong: `liquids-three/oobleck-crater-fast` (#72): the overfill correction (ADR 0032) ignores viscosity.
+- Waiting on Robin: #73 look at the merged lot; #70 band ceiling (2 or 3 screens); #71 LN2 pace (5x?).
+- tools/branch-viewers.sh now unlinks a symlinked entry under public/b instead of rm -rf through it (it emptied
+  a worktree's public/ once).
+- viewer.js is 880-odd lines against the 600 hard limit (already over before these merges).
+- Next: #61 (thermal expansion kills the pool fire, steam fog lingers; LN2 fog lingers too), #72, then the demo
+  film (#57, tools/promo, ElevenLabs music). The diag channel (`~/Projects/.jelly-diag`) comes down when PC work ends.
+
 ## Latest (2026-11-03, late evening): viewer-tidy and win-perf merged, master 8da60e2, not shipped
 
 - Tidy viewer (#51, #52, #62): one top bar, icon tools, material tiles, the quality dropdown (low, high, ultra),
