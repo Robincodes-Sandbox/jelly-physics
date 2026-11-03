@@ -27,7 +27,7 @@ fn dot1(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li
     sh[li] = s;
     workgroupBarrier();
     tree(li);
-    if (li == 0u) { part[t] = sh[0]; }
+    if (li == 0u && t != NONE) { part[t] = sh[0]; }
 }
 
 // cfg.b tiles in the level.
