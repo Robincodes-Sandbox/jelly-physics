@@ -4,6 +4,29 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## heat-pairs
+
+Tickets pixel-game-4#79, #80, #85: hot and cold between materials. Worktree `~/Projects/pixel-game-4-heatpairs`,
+viewer at https://pixel-game-4.projects.localhost/b/heat-pairs/. ADR 0082.
+
+### State
+- The contact law (ADR 0058's skin, heat half): a face between two bodies (cells whose effusivities differ) passes
+  the larger of the grid's half cells and dT e1 e2 / (e1 + e2) / sqrt(pi t). The contact's age t is per cell, kept in
+  spare `dtemp` slots, and resets when matter arrives. Inside one body the grid stands, so `air/pool-fire` holds.
+- Vapour rises only into matter no hotter than the cell it leaves, which stops lava clipping at the 1200 C clamp.
+- Cases `pairs/` (data/cases/27-heat-pairs.toml), records with no expects yet: ADR 0082 has the table, master
+  against the branch. Lava now boils water and sets crude and oil alight; it melts ice; nitrogen boils off water and lava.
+- Not done: snow never melts (it has no melt pair, and the pair check only allows two-way pairs; a patch is in
+  ADR 0082's Next). Wood and steel are terrain tiles with no heat, so those pairs can't run. Water and crude trapped
+  under lava superheat (424 C, 935 C) because their vapour can't rise through the hotter lava.
+
+### What to try
+- 4 lava into a pool of shift+1 crude, T on: the crude heats at the contact and the pool lights within seconds
+  (on master it barely warms).
+- 4 lava into 1 water: the water boils at the contact and steam rises.
+- 4 lava onto shift+2 ice: it melts to water under the lava.
+- shift+0 liquid nitrogen onto 1 water or onto 4 lava: it boils off fast, and the lava's skin quenches.
+
 ## pad-menu
 
 Tickets pixel-game-4#66 (drawing stalls the main thread), #65 (controller layout v2) and #68 (the hose fires from
