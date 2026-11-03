@@ -5,8 +5,11 @@
 import { version } from './cpu.js';
 import { setDepth } from './cursor.js';
 
-// Room for poured particles beyond the scene's own, 32 bytes each on the GPU.
+// Room for poured particles beyond the scene's own, PARTICLE_BYTES each on the GPU, in one storage binding: at density
+// d the binding is EXTRA x d^2 x 40 bytes, 20 MiB low, 80 MiB high, 180 MiB ultra. WebGPU guarantees 128 MiB, so
+// ultra needs an adapter that offers more (an Apple M5 offers 4 GiB); open() says so before anything is built.
 const EXTRA = 1 << 19;
+const PARTICLE_BYTES = 40;
 
 let mod = null;
 async function glue() {
@@ -37,15 +40,17 @@ export async function check() {
     const has = adapter.limits[k] ?? 0;
     if (has < need) return { name, why: `${name} allows ${has} ${k}, the solver needs ${need}` };
   }
-  return { name, why: '' };
+  return { name, why: '', limits: adapter.limits };
 }
 
 // A view of the scene on a canvas that has no context yet, and the adapter's name, which wgpu leaves blank on the
 // web; throws with the reason the GPU path is not taken.
 // At `density` pixels per play pixel the box holds density squared as many particles.
 export async function open(canvas, scene, size, density = 1) {
-  const { name, why } = await check();
+  const { name, why, limits } = await check();
   if (why) throw new Error(why);
+  const need = EXTRA * density * density * PARTICLE_BYTES, most = limits.maxStorageBufferBindingSize;
+  if (need > most) throw new Error(`the GPU binds ${Math.floor(most / 2 ** 20)} MiB at most, ${density === 3 ? 'ultra' : 'this quality'} needs ${Math.ceil(need / 2 ** 20)} MiB`);
   const m = await glue();
   let view;
   try {

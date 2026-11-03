@@ -18,15 +18,24 @@ button.hit{animation:hit 110ms steps(1) 3}
 button svg{display:block}
 a{color:var(--hose)}
 .ico{width:34px;height:34px;padding:0;display:grid;place-items:center}
-/* The top bar: restart, pause, resolution, and the info button at the far end. */
+/* The top bar: restart, pause, quality, and the info button at the far end. */
 header{height:var(--bar);flex:none;display:flex;align-items:center;gap:8px;border-bottom:2px solid var(--line)}
 header .gap{flex:1}
 #pause[aria-pressed=true]{color:var(--bg);background:var(--hot);border-color:var(--hot)}
 #info-btn[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
-.seg{display:flex;margin-left:8px}
-.seg button{box-shadow:none;padding:5px 12px;margin-left:-1px;color:var(--dim)}
-.seg button:not(:disabled):hover{transform:none;box-shadow:none}
-.seg button.on{background:color-mix(in srgb,var(--hose) 22%,var(--panel));border-color:var(--hose);color:#fff;position:relative}
+/* The quality dropdown (dropdown.js): the choice in capitals with a stepped caret, the list a panel under it. */
+.drop{margin-left:8px;z-index:12}
+.drop-btn{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;text-transform:uppercase;letter-spacing:.04em}
+.drop-btn .caret{width:8px;height:4px;background:currentColor;clip-path:polygon(0 0,8px 0,8px 1px,7px 1px,7px 2px,6px 2px,6px 3px,5px 3px,5px 4px,3px 4px,3px 3px,2px 3px,2px 2px,1px 2px,1px 1px,0 1px)}
+.drop-btn[aria-expanded=true] .caret{transform:scaleY(-1)}
+.drop [role=listbox]{position:absolute;left:0;top:calc(100% + 4px);min-width:100%;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--ink);box-shadow:4px 4px 0 #000}
+.drop [role=listbox][hidden]{display:none}
+.drop [role=option]{display:flex;justify-content:space-between;gap:14px;box-shadow:none;border:0;padding:6px 10px;text-align:left;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.drop [role=option] small{color:var(--dim);text-transform:none;letter-spacing:0}
+.drop [role=option]:not(:disabled):hover,.drop [role=option]:focus-visible{transform:none;box-shadow:none;background:#222734;outline:0}
+.drop [role=option].on{background:color-mix(in srgb,var(--hose) 22%,var(--panel));color:#fff}
+.drop [role=option].on::before{content:'';position:absolute;left:0;width:3px;height:1.45em;background:var(--hose)}
+.drop [role=option]{position:relative}
 /* The stage: the tools down the left, the play area beside them. */
 #stage{flex:1;min-height:0;display:flex;gap:var(--pad);padding:var(--pad) 0 0}
 #tools{width:var(--tools);flex:none;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:2px 4px 4px 2px}
@@ -129,7 +138,7 @@ body.phone #app{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(
 body.phone canvas{touch-action:none}
 body.phone [data-key]::after{display:none}
 body.phone header{gap:6px;padding:0 8px;height:46px}
-body.phone header .seg{margin-left:0}
+body.phone header .drop{margin-left:0}
 body.phone header .lbl{display:none}
 body.phone header button.map{padding:4px 8px;height:34px}
 body.phone footer{display:none}
@@ -165,8 +174,13 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
 <header>
   <button id="restart" class="ico" data-icon="restart" data-key="R" title="restart (R)" aria-label="restart"></button>
   <button id="pause" class="ico" data-icon="pause" data-key="spc" title="pause (space)" aria-label="pause" aria-pressed="false"></button>
-  <div class="seg" id="res" data-key="G" title="the sandbox's pixel (G)">
-    <button id="res-low" data-density="1" title="1.5 cm pixels">low</button><button id="res-high" data-density="2" title="0.75 cm pixels">high</button>
+  <div class="drop" id="res" data-key="G" title="quality: the sandbox's pixel (G steps through)">
+    <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="quality"><span class="now">low</span><i class="caret"></i></button>
+    <div role="listbox" aria-label="quality" hidden>
+      <button role="option" data-value="1"><span class="nm">low</span><small>1.5 cm</small></button>
+      <button role="option" data-value="2"><span class="nm">high</span><small>0.75 cm</small></button>
+      <button role="option" data-value="3"><span class="nm">ultra</span><small>0.5 cm</small></button>
+    </div>
   </div>
   <span class="gap"></span>
   <button id="info-btn" class="ico" data-icon="info" data-key="I" title="info (I)" aria-label="info" aria-pressed="false"></button>

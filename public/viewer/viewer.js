@@ -19,6 +19,7 @@ import * as backdrop from './backdrop.js';
 import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
+import { dropdown } from './dropdown.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -171,6 +172,11 @@ function palette(h, gpuPath) {
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
 async function start(bytes) {
   gpuRun = 0; slow = 0; fastFor = 0;
+  // Ultra is nine times the particles of low: the CPU path would crawl, so it is offered on the GPU only.
+  const ultra = $('res').querySelector('[data-value="3"]');
+  ultra.disabled = path === 'cpu';
+  ultra.title = path === 'cpu' ? 'ultra needs the GPU path' : '0.5 cm pixels, for high-end systems';
+  if (path === 'cpu' && density === '3') setDensity('2');
   DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1; SIZE = 0.015 / DENSITY;
   const run = ++starting;
   pane?.view?.free();
@@ -218,6 +224,7 @@ async function start(bytes) {
       ({ view, name: adapter } = await gpu.open(canvas, Number(scene), SIZE, DENSITY));
       if (run === starting) gpuWhy = '';
     } catch (e) {
+      if (run === starting && DENSITY === 3) { ultraFailed(e.message.split('\n')[0]); start(); return; }
       if (run === starting) gpuWhy = e.message.split('\n')[0];
       // A canvas holds one kind of context for good; the CPU path draws on a fresh one.
       const fresh = document.createElement('canvas');
@@ -448,7 +455,7 @@ addEventListener('keydown', (e) => {
   if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL) setMode('heat');
   if (k === 'r') $('restart').click();
-  if (k === 'g' && !$('res').hidden) document.querySelector(`#res button:not([data-density="${density}"])`)?.click();
+  if (k === 'g' && !$('res').hidden) pickDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length]);
   if (k === 'i') $('info-btn').click();
   if (k === 't' && !maps.temp.disabled) maps.temp.flip();
   if (k === 'p' && !maps.pressure.hidden) maps.pressure.flip();
@@ -621,7 +628,8 @@ function gpuFrame(real, gap) {
   if (why) {
     console.warn('webgpu failed, falling back:', why);
     gpuWhy = why.split('\n')[0];
-    path = 'cpu';
+    if (DENSITY === 3) ultraFailed(gpuWhy);
+    else path = 'cpu';
     start();
     return;
   }
@@ -670,24 +678,32 @@ for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
 const keptStart = sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
-if (saved.density === '1' || saved.density === '2') density = saved.density;
+// Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
+const DENSITIES = ['1', '2', '3'];
+if (DENSITIES.includes(saved.density)) density = saved.density;
+const quality = dropdown($('res'), pickDensity);
 function setDensity(d) {
-  density = d;
-  for (const b of document.querySelectorAll('#res button')) b.classList.toggle('on', b.dataset.density === d);
+  density = DENSITIES.includes(d) ? d : '1';
+  quality.show(density);
 }
 setDensity(density);
-// A new resolution is a new world: asked first, in the page's own dialog.
-for (const b of document.querySelectorAll('#res button')) {
-  b.onclick = () => {
-    if (density === b.dataset.density) return;
-    ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(b.dataset.density); start(); });
-  };
+// A new quality is a new world: asked first, in the page's own dialog. Ultra carries a warning.
+function pickDensity(d) {
+  if (density === d) return;
+  if (d === '3') ask('Ultra only runs well on high-end systems. This will restart the simulation.', 'restart on ultra', () => { setDensity(d); start(); });
+  else ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(d); start(); });
 }
-// The dialog: `text`, cancel and `yes`; Escape cancels, Enter confirms.
-function ask(text, yes, then) {
+// Ultra that the GPU will not open, or loses mid-run, goes back to high with the reason rather than crawling on the CPU.
+function ultraFailed(why) {
+  setDensity('2');
+  ask(`Ultra did not run on this GPU: ${why.split('. ')[0]}. Back on high.`, 'ok', () => {}, true);
+}
+// The dialog: `text`, cancel and `yes`; Escape cancels, Enter confirms. `alone` shows the one button.
+function ask(text, yes, then, alone = false) {
   const d = $('ask');
   $('ask-text').textContent = text;
   $('ask-yes').textContent = yes;
+  $('ask-no').hidden = alone;
   d.hidden = false;
   $('ask-yes').focus();
   const close = (ok) => {
