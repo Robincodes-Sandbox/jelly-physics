@@ -23,7 +23,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= P.np) { return; }
     let p = parts[k];
     let c = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
-    if ((p.m & 0xffffu) == 0u || c.x == 0.0) { return; }
+    if ((p.m & 0xffffu) == 0u || c.x == 0.0 || in_band(p.x)) { return; }
     // Held at the cold point; past the hot (spawn) point the line runs on, thinner, to water's (THINNEST_PA_S).
     let mu = max(c.x * exp(c.w * (c.y - max(state[k].h, c.z))), 1e-3);
     let g = grid_xy(p.x);

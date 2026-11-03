@@ -96,6 +96,7 @@ impl Sim {
             return Err(format!("saved materials {names:?} differ from this build's {ours:?}"));
         }
         self.world = World::read(&mut r)?;
+        self.band = None;
         self.matter.read_warm(&mut r)?;
         self.bodies = jp_bodies::Bodies::default();
         let next = r.u32()?;

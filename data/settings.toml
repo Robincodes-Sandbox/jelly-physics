@@ -27,6 +27,7 @@ multigrid_weight = 0.8         # Jacobi weight: 4/5 damps the high frequencies o
 multigrid_coarse_cells = 16   # stop aggregating at this many active cells
 multigrid_coarse_sweeps = 20  # Jacobi sweeps on the coarsest level
 multigrid_correction = 1.6    # coarse correction scale; piecewise-constant aggregation under-corrects
+band_screens = 2.0            # matter thrown above the grid's top flies on and comes back (ADR 0078); removed past this many world heights above the edge
 
 [bodies]
 contact_slop_px = 0.02        # overlap a contact may keep at rest; the speculative margin is 4 and contact reuse 10 times it (ADR 0017)

@@ -42,16 +42,21 @@ struct Workload {
     body: Option<(&'static str, i32, i32)>,
     flats: u32,
     still_s: u32,
+    /// The hose's pressure, Pa, aimed straight up for the pours, 0 for the plain spout; a workload with one runs only
+    /// by name (`jp budget fountain`): the overhead band loaded (ADR 0078), not a reference pour.
+    up_pa: f32,
 }
 
 const WORKLOADS: &[Workload] = &[
-    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
-    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
-    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
-    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None, flats: 1, still_s: 0 },
-    Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0 },
-    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)), flats: 1, still_s: 0 },
-    Workload { name: "island", fill_px: 0, pours: &[("water", 3, 0.3)], rest_s: 2, body: None, flats: 3, still_s: 6 },
+    Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
+    Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
+    Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
+    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
+    Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0 },
+    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)), flats: 1, still_s: 0, up_pa: 0.0 },
+    Workload { name: "island", fill_px: 0, pours: &[("water", 3, 0.3)], rest_s: 2, body: None, flats: 3, still_s: 6, up_pa: 0.0 },
+    // 1.4e5 Pa leaves the hose at about 17 m/s, 15 m up: past the top, under the ceiling, and back in about 3.5 s.
+    Workload { name: "fountain", fill_px: 60, pours: &[("water", 1, 0.5)], rest_s: 5, body: None, flats: 1, still_s: 0, up_pa: 1.4e5 },
 ];
 
 /// One second's reading: the frame by phase in ms, the particles, substeps a tick and the tick's wall time waited.
@@ -82,7 +87,8 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
     let budget: Budget = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     let kernels = a.iter().any(|x| x == "--kernels");
     let names: Vec<&String> = a.iter().filter(|x| !x.starts_with("--")).collect();
-    let chosen: Vec<&Workload> = WORKLOADS.iter().filter(|w| names.is_empty() || names.iter().any(|x| *x == w.name)).collect();
+    let chosen: Vec<&Workload> =
+        WORKLOADS.iter().filter(|w| if names.is_empty() { w.up_pa == 0.0 } else { names.iter().any(|x| *x == w.name) }).collect();
     if chosen.is_empty() {
         return Err(format!("no such workload; the workloads are {}", WORKLOADS.iter().map(|w| w.name).collect::<Vec<_>>().join(", ")));
     }
@@ -165,6 +171,8 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
                 width_px: 64,
                 rows: None,
                 material: material.unwrap_or(0),
+                aim_rad: if w.up_pa > 0.0 { std::f32::consts::PI } else { 0.0 },
+                pressure_pa: w.up_pa,
                 ..Input::default()
             },
         };

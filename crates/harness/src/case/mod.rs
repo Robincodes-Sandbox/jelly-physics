@@ -130,7 +130,7 @@ pub struct Action {
     pub point: Option<[f32; 2]>,
     /// x0, y0, x1, y1, end exclusive.
     pub rect: Option<[i32; 4]>,
-    /// A body's launch: [vx, vy] in m/s and spin in rad/s.
+    /// A body's launch: [vx, vy] in m/s and spin in rad/s. On a `fill` of loose matter, the velocity it is thrown at.
     pub v: Option<[f32; 2]>,
     pub spin: Option<f32>,
     /// The heat tool [x, y, width] in pixels, held for `for_s` (ADR 0048): the GPU's, not a command. GPU cases only.
@@ -259,7 +259,15 @@ impl Case {
             };
             let s = self.pixel_m;
             let command = if let Some(n) = &a.fill {
-                Command::Fill { material: mat(n)?, rect: rect()? }
+                let fill = Command::Fill { material: mat(n)?, rect: rect()? };
+                match a.v {
+                    // Thrown as it is placed: the fill, then the throw of what it made.
+                    Some([vx_m_s, vy_m_s]) => {
+                        out.push(Stamped { tick, command: fill });
+                        Command::Throw { rect: rect()?, vx_m_s, vy_m_s }
+                    }
+                    None => fill,
+                }
             } else if let Some(n) = &a.body {
                 let [vx, vy] = a.v.unwrap_or([0.0, 0.0]);
                 Command::Body { material: mat(n)?, rect: rect()?, launch: Launch { vx_m_s: vx, vy_m_s: vy, spin_rad_s: a.spin.unwrap_or(0.0) } }

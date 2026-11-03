@@ -69,7 +69,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= P.np) { return; }
     let p = parts[k];
     let mt = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
-    if (mt.x == 0.0) { return; }
+    if (mt.x == 0.0 || in_band(p.x)) { return; }
     let g = grid_xy(p.x);
     let c = u32(g.y) * P.nx + u32(g.x);
     let m = 1.0 + p.d;

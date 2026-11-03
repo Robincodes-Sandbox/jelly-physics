@@ -64,6 +64,12 @@ struct Params {
     anchor: f32,
     /// The tick's substeps when the pour placed matter this tick, else 0: `src` is read over that many (ADR 0061).
     pour_sub: u32,
+    /// The overhead band (ADR 0078, jp-world's `Band`): above `top` no grid, matter flying on with drag `kd / (1 + d)`
+    /// times its speed squared; above `ceil` it is removed.
+    top: f32,
+    ceil: f32,
+    kd: f32,
+    pad: u32,
 }
 
 #[repr(C)]
@@ -225,6 +231,8 @@ impl GpuMatter {
 
         let capacity = capacity.max(pa.len() as u32);
         let m = &settings.matter;
+        let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
+        let band = jp_world::Band::of_grid(oy_px, ny, s, m.band_screens);
         let p = Params {
             nx,
             ny,
@@ -246,6 +254,11 @@ impl GpuMatter {
             gk: 1.0,
             anchor: settings.gpu.pressure_anchor,
             pour_sub: 0,
+            top: band.top_m,
+            ceil: band.ceiling_m,
+            // Newton drag on a sphere a pixel across: 3 cd rho_air / (4 rho s) |v| v.
+            kd: 0.75 * m.slip_drag_coefficient * settings.air.density_kg_m3 / (rho_ref * s),
+            pad: 0,
         };
         let params = gpu.storage_uniform(&p);
 

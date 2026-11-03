@@ -7,6 +7,7 @@ struct Params {
     dt: f32, g: f32, fill: f32, corr: f32,
     omega: f32, mgk: f32, flip: f32, cd: f32,
     grow: u32, gk: f32, anchor: f32, pour_sub: u32,
+    top: f32, ceil: f32, kd: f32, pad: u32,
 }
 
 // Per dispatch: the grid level's size and a few kernel-specific words.
@@ -39,6 +40,10 @@ fn bspline(f: f32) -> vec4<f32> {
 }
 
 // Grid coordinates of a particle, kept inside the stencil's reach of the box edge.
+// The overhead band (ADR 0078): above the top edge there is no grid. Matter there scatters nothing, gathers nothing,
+// sleeps not and exchanges no heat; g2p flies it, and it comes back by falling through the edge.
+fn in_band(x: vec2<f32>) -> bool { return x.y > P.top; }
+
 fn grid_xy(x: vec2<f32>) -> vec2<f32> {
     let g = (x - vec2<f32>(P.ox, P.oy)) / P.h;
     return clamp(g, vec2<f32>(1.5), vec2<f32>(f32(P.nx) - 2.5, f32(P.ny) - 2.5));

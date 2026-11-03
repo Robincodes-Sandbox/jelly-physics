@@ -411,13 +411,16 @@ impl crate::GpuMatter {
     /// does this on the GPU (`live/pour.rs`); this is the harness's, a readback a tick.
     pub fn drop_gone(&mut self, world: &mut World) -> Result<(), String> {
         let np = (self.p.np as usize).min(world.particles.len());
-        if !world.particles.y_m.iter().take(np).any(|&y| y < 0.0) {
+        // Below the world, or past the overhead band's ceiling (ADR 0078), where g2p leaves it at rest.
+        let ceil = self.p.ceil;
+        let stays = |y: f32| (0.0..=ceil).contains(&y);
+        if world.particles.y_m.iter().take(np).all(|&y| stays(y)) {
             return Ok(());
         }
         let bytes = self.gpu.read(&self.heat.state, STATE_BYTES * np as u64)?;
         let states: &[State] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
-        let kept: Vec<State> = states.iter().zip(&world.particles.y_m).filter(|(_, y)| **y >= 0.0).map(|(q, _)| *q).collect();
-        world.particles.retain(|p, k| p.y_m[k] >= 0.0);
+        let kept: Vec<State> = states.iter().zip(&world.particles.y_m).filter(|(_, y)| stays(**y)).map(|(q, _)| *q).collect();
+        world.particles.retain(|p, k| stays(p.y_m[k]));
         self.upload(world)?;
         self.heat.upload(&self.gpu.queue, &kept);
         Ok(())

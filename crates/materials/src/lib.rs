@@ -162,6 +162,14 @@ pub struct MatterSettings {
     pub multigrid_coarse_cells: u32,
     pub multigrid_coarse_sweeps: u32,
     pub multigrid_correction: f32,
+    /// The overhead band (ADR 0078): matter thrown above the grid's top flies on, and is removed only past this many
+    /// heights of the world above the top edge.
+    #[serde(default = "band_screens")]
+    pub band_screens: f32,
+}
+
+fn band_screens() -> f32 {
+    2.0
 }
 
 /// The two candidates of brief 5.4, while the granular spike decides between them (ADR 0009).

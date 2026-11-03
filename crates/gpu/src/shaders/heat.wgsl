@@ -120,7 +120,8 @@ fn water_left(k: u32, m: Mat) -> f32 {
 @compute @workgroup_size(256)
 fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    if (k >= P.np) { return; }
+    // In the overhead band (ADR 0078) matter keeps its heat and exchanges none: not gathered, not handed back.
+    if (k >= P.np || in_band(parts[k].x)) { return; }
     let m = mats[material(k)];
     let t = clamp(temp(m, state[k].h), t_lo(), t_hi());
     let w = round(m.cap / cap_unit());
@@ -242,7 +243,7 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(256)
 fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    if (k >= P.np) { return; }
+    if (k >= P.np || in_band(parts[k].x)) { return; }
     let m = mats[material(k)];
     let c = cell_of(parts[k].x);
     let a = cell(c);
@@ -353,7 +354,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(256)
 fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    if (k >= P.np) { return; }
+    if (k >= P.np || in_band(parts[k].x)) { return; }
     let d = length(parts[k].x - vec2<f32>(tool[0], tool[1])) / tool[2];
     if (!(d < 1.0)) { return; }
     let m = mats[material(k)];
@@ -373,7 +374,7 @@ fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(256)
 fn dissolve(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    if (k >= P.np || parts[k].x.y < 0.0) { return; }
+    if (k >= P.np || parts[k].x.y < 0.0 || in_band(parts[k].x)) { return; }
     let m = mats[material(k)];
     let given = state[k].w;
     if (m.solvent == 0u || !(m.rate > 0.0) || given >= m.units) { return; }
@@ -410,7 +411,7 @@ fn dissolve(@builtin(global_invocation_id) id: vec3<u32>) {
         let r = (u32(atomicLoad(&cells[CS * wet[e] + 6u])) & 0xffffffu) - 1u;
         if (r >= P.np) { continue; }
         let rm = mats[material(r)];
-        if (rm.solute == 0u || parts[r].x.y < 0.0) { continue; }
+        if (rm.solute == 0u || parts[r].x.y < 0.0 || in_band(parts[r].x)) { continue; }
         // Up to its own saturation: what another grain took first this tick is seen, and what is over is given back.
         let full = u32(floor(water_left(r, rm) * rm.sat));
         let ask = want - got;
