@@ -179,6 +179,7 @@ pub fn unit(measure: &str) -> &'static str {
         "heat_j" | "heat_out_j" | "heat_balance_j" => "J",
         "heat_kept" => "",
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
+        "warm_centre_m" => "m",
         "air_heat_j" | "air_radiated_j" | "air_clamped_j" => "J",
         "flame_m2" | "warm_air_m2" => "m2",
         "flame_height_m" | "flame_width_m" | "flame_top_m" | "warm_air_top_m" => "m",
@@ -232,6 +233,7 @@ pub const NAMES: &[&str] = &[
     "temp_max_c",
     "temp_min_c",
     "temp_mean_c",
+    "warm_centre_m",
     "air_heat_j",
     "air_hottest_c",
     "air_speed_max",
@@ -423,6 +425,16 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j) / h0,
             _ => 1.0,
         },
+        // The height of the heat above the ambient, m: its centroid, each particle weighted by the heat it holds over
+        // 20 C (ADR 0074). Warm liquid rising lifts it; conduction alone spreads it about where it went in.
+        "warm_centre_m" => {
+            let (mut wy, mut w) = (0.0f64, 0.0f64);
+            for &k in &keep {
+                let q = f64::from(p.enthalpy[k].max(0.0)) * f64::from(p.mass_kg[k]);
+                (wy, w) = (wy + q * y(k) * f64::from(s), w + q);
+            }
+            if w > 0.0 { wy / w } else { f64::NAN }
+        }
         "temp_max_c" | "temp_min_c" | "temp_mean_c" => {
             let c = |k: usize| f64::from(sim.table.get(jp_materials::MaterialId(p.material[k])).map_or(1.0, |m| m.specific_heat_j_kg_k));
             let row = |k: usize| sim.table.get(jp_materials::MaterialId(p.material[k]));

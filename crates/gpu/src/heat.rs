@@ -155,6 +155,8 @@ impl Heat {
             } else if let Some((sid, sm)) = solute_of(id) {
                 salt = [0.0, 0.0, f32::from_bits(u32::from(sid)), sm.solubility_kg_kg, 0.0, sm.solution_density_kg_m3 / taken.rho_ref, base, 0.0];
             }
+            // Every row's own density excess and its expansion a kelvin (ADR 0074), the last two words.
+            (salt[6], salt[7]) = (base, m.expansion_per_k);
             if salt_unit_kg > 0.0 && (salt[1].to_bits() != 0 || salt[2].to_bits() != 0) {
                 units[k + 1] = (pixel_kg(m) / salt_unit_kg).round() as u32;
                 salt[0] = f32::from_bits(units[k + 1]);

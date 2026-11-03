@@ -107,6 +107,10 @@ pub struct Material {
     pub crystal_density_kg_m3: f32,
     #[serde(default)]
     pub solution_density_kg_m3: f32,
+    /// Thermal expansion (ADR 0074): the volumetric coefficient, 1/K, about the spawn temperature, so a liquid's
+    /// density is its own over 1 + this times the warming; warm liquid rises, cool sinks. Zero for none.
+    #[serde(default)]
+    pub expansion_per_k: f32,
     /// Impact (ADR 0064): the energy a cubic metre takes to break (a solid) or throw (a grain), J/m3; zero for one an
     /// impact passes through or, for a solid, never breaks. A broken solid's pixels fly as `debris`.
     #[serde(default)]

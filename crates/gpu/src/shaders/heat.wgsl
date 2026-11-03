@@ -16,8 +16,9 @@ struct Mat {
     cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
     lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, boil: f32, lv: f32, vapour: f32,
     // Dissolving (ADR 0053): a pixel's salt units; a solute's solvent or a solvent's solute; saturation kg/kg; a
-    // solute's rate a second a kg/kg short of it; a solvent's density excess a unit of mass fraction; its own excess.
-    units: u32, solvent: u32, solute: u32, sat: f32, rate: f32, rise: f32, base: f32, _s: f32,
+    // solute's rate a second a kg/kg short of it; a solvent's density excess a unit of mass fraction. Every row's own
+    // density excess and its volumetric expansion a kelvin (ADR 0074).
+    units: u32, solvent: u32, solute: u32, sat: f32, rate: f32, rise: f32, base: f32, beta: f32,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> state: array<State>;
@@ -67,6 +68,8 @@ const KELVIN: f32 = 293.15;
 // The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
 // the heat its liquids hold as vapour (ADR 0057).
 const CS: u32 = 8u;
+// The density step a particle's expansion is written at (ADR 0074): 0.4 K of water.
+const D_STEP: f32 = 2e-4;
 
 fn cell_of(x: vec2<f32>) -> u32 {
     let g = clamp(floor((x - vec2<f32>(P.ox, P.oy)) / P.h), vec2<f32>(0.0), vec2<f32>(f32(P.nx) - 1.0, f32(P.ny) - 1.0));
@@ -272,9 +275,22 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // Heat from a grain used up beside it (ADR 0053), in whole units; and a solution's density from its salt.
     h += f32(atomicExchange(&state[k].q, 0)) * heat_unit() * m.c / m.cap;
+    var d = m.base;
     if (m.solute != 0u) {
         let salt = f32(atomicLoad(&state[k].s));
-        parts[k].d = m.base + m.rise * salt / max(salt + water_left(k, m), 1.0);
+        d = m.base + m.rise * salt / max(salt + water_left(k, m), 1.0);
+    }
+    // Thermal expansion (ADR 0074): the density over 1 + beta times the warming since spawn, so warm liquid rises and
+    // cool sinks through the variable-density projection. Written only past a step a cooling pool would notice, and
+    // then the particle wakes, so a sleeping pool warmed from below turns over.
+    if (m.beta > 0.0) {
+        d = (1.0 + d) * (1.0 - m.beta * (temp(m, h) - temp(m, m.h0))) - 1.0;
+        if (abs(d - parts[k].d) > D_STEP) {
+            parts[k].d = d;
+            parts[k].m = parts[k].m & 0x00ffffffu;
+        }
+    } else if (m.solute != 0u) {
+        parts[k].d = d;
     }
     // Past the plateau's far end, the other form: the material bits change, the colour seed stays, and the still word
     // clears, so a sleeping region it is in wakes (sleep.wgsl).

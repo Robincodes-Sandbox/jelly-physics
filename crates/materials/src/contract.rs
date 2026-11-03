@@ -12,7 +12,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
     match family {
         Family::Liquid => (
             &["viscosity_pa_s", "deep_rgb"],
-            &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen", "boil_c", "vapour_latent_j_kg", "vapour"],
+            &["absorption_per_m", "viscosity_cold_pa_s", "temperature_cold_c", "melt_c", "latent_j_kg", "frozen", "boil_c", "vapour_latent_j_kg", "vapour", "expansion_per_k"],
         ),
         Family::Granular => (
             &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"],
@@ -62,7 +62,7 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
                 return fail(format!("{key} has no reader in the {:?} family", m.family).to_lowercase());
             }
         }
-        let ranges: [(&str, f32, bool); 12] = [
+        let ranges: [(&str, f32, bool); 13] = [
             ("density_kg_m3", m.density_kg_m3, m.density_kg_m3 > 0.0),
             ("colour_spread", m.colour_spread, (0.0..1.0).contains(&m.colour_spread)),
             ("viscosity_pa_s", m.viscosity_pa_s, m.family != Family::Liquid || m.viscosity_pa_s > 0.0),
@@ -74,6 +74,8 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             ("specific_heat_j_kg_k", m.specific_heat_j_kg_k, m.specific_heat_j_kg_k > 0.0),
             ("conductivity_w_m_k", m.conductivity_w_m_k, m.conductivity_w_m_k > 0.0),
             ("emissivity", m.emissivity, (0.0..=1.0).contains(&m.emissivity)),
+            // Liquids expand by 1e-4 (melts) to 1e-3 (light oils) a kelvin; past 2e-3 is a typo.
+            ("expansion_per_k", m.expansion_per_k, (0.0..2e-3).contains(&m.expansion_per_k)),
             // Above absolute zero; below where any of these is not vapour.
             ("temperature_c", m.temperature_c, m.temperature_c > -273.0 && m.temperature_c < 3000.0),
         ];

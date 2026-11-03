@@ -1,0 +1,69 @@
+# Temperature that matters (ADR 0074): liquids expand as they warm, so warm water rises and cool sinks through the
+# variable-density projection; and fire and smoke as pixel materials. GPU only (ADR 0035): the CPU carries no heat.
+
+[[case]]
+id = "heat-fire/warm-rises"
+category = "heat"
+title = "water warmed at the floor rises: the heat's centroid climbs by convection, not conduction"
+about = "Water 60 px wide and 60 deep (0.9 m) at 20 C, warmed by the heat tool at the middle of the floor for 0.4 s. Water expands by 4.5e-4 a kelvin, so the warmed patch is lighter and the variable-density projection lifts it. Conduction alone moves heat 0.9 m in about d^2 / alpha = 5.6e6 s; in 20 s it spreads under a centimetre, so a centroid that climbs tens of centimetres is the liquid carrying it."
+gpu_only = true
+world = [60, 70]
+seconds = 20
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 60]
+[[case.do]]
+warm = [30, 3, 16]
+for_s = 0.4
+[[case.series]]
+name = "centre"
+measure = "warm_centre_m"
+[[case.series]]
+name = "hottest"
+measure = "temp_max_c"
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+[[case.expect]]
+series = "centre"
+reduce = "last"
+range = [0.3, 0.9]
+kind = "law"
+basis = "60 K of warming lightens water by 2.7 %; g beta dT = 0.25 m/s2 over a patch of 0.24 m drives a plume at sqrt(g' L) ~ 0.24 m/s, so it reaches the 0.9 m surface in seconds. Measured 0.057 m at the tool to 0.50 m at 20 s (3 Nov 2026), where warm-stays holds 0.057 m"
+[[case.expect]]
+series = "heat"
+reduce = "last"
+range = [45000.0, 46500.0]
+kind = "conservation"
+basis = "the tool put in 45.78 kJ in 0.4 s and the warm water reaches the open surface at only a few kelvin over the air; under 2 % leaves in 20 s"
+
+[[case]]
+id = "heat-fire/warm-stays"
+category = "heat"
+title = "without expansion the same warmed water keeps its heat at the floor"
+about = "heat-fire/warm-rises with water's expansion set to zero: nothing lifts the warm patch, and conduction moves it under a centimetre in 20 s. The control for warm-rises."
+gpu_only = true
+world = [60, 70]
+seconds = 20
+set = { "water.expansion_per_k" = 0.0 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 60]
+[[case.do]]
+warm = [30, 3, 16]
+for_s = 0.4
+[[case.series]]
+name = "centre"
+measure = "warm_centre_m"
+[[case.series]]
+name = "hottest"
+measure = "temp_max_c"
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+[[case.expect]]
+series = "centre"
+reduce = "last"
+range = [0.05, 0.065]
+kind = "law"
+basis = "conduction moves heat sqrt(alpha t) = 1.7 cm in 20 s: the centroid stays at the tool's 0.057 m"
