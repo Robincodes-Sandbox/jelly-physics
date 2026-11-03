@@ -60,6 +60,9 @@ impl Live {
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
         super::flats::camera(&mut self.ctl, dt_s);
         if n > 0 {
+            self.ctl.clock = (self.ctl.clock + dt_s) % 3600.0;
+        }
+        if n > 0 {
             self.cross.prepare(g, dt_s);
             m.sleep.prepare(g);
         }

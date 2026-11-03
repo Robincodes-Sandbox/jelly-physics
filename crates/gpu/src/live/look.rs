@@ -70,6 +70,8 @@ pub(super) fn terrain_at(look: &Look) -> usize {
 /// The view's control block, before each shader that reads it.
 const CTL: &str = include_str!("../shaders/ctl.wgsl");
 
+/// Rows a segment of a column in `view.wgsl`'s `column` (its SEG).
+const SEG: u32 = 32;
 /// Columns a workgroup of `relief.wgsl`: few threads in all, so small groups spread over the cores.
 const RELIEF_GROUP: u32 = 64;
 /// Depth steps a column of the 3D look marches across all the flats: enough that a step rises less than a row on the
@@ -160,7 +162,9 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
-    let dens = g.storage("view density", 4 * u64::from(np));
+    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with.
+    let segs = h.div_ceil(SEG);
+    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w)));
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
@@ -176,11 +180,24 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "boxsum"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "seal"), bind: b, groups: groups(np) },
-        Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w) },
+        Op { pipe: g.pipe(&m, "column_sum"), bind: b, groups: groups(w * segs) },
+        Op { pipe: g.pipe(&m, "column_join"), bind: b, groups: Dispatch::Direct([w.div_ceil(64), 1]) },
+        Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w * segs) },
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
-        Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) },
     ];
+    // The sun over the drawn matter (ADR 0076), before the overlay tints it; each kernel returns at once while off.
+    let sm = g.module("sun", &format!("{CTL}{}", include_str!("../shaders/sun.wgsl")), 6);
+    let (rays, rsegs) = (w + h - 1, w.min(h).div_ceil(SEG));
+    let segs = g.storage("sun segments", 16 * u64::from(rays * rsegs));
+    let lit = g.storage("sun light", 4 * (2 * u64::from(np) + u64::from(w.div_ceil(8) * h.div_ceil(8))));
+    let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &segs, &lit]);
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_sum"), bind: sb, groups: groups(rays * rsegs) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_join"), bind: sb, groups: Dispatch::Direct([rays.div_ceil(64), 1]) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_walk"), bind: sb, groups: groups(rays * rsegs) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_bounce"), bind: sb, groups: Dispatch::Direct([(w.div_ceil(8) * h.div_ceil(8)).div_ceil(64), 1]) });
+    view_ops.push(Op { pipe: g.pipe(&sm, "sun_shade"), bind: sb, groups: groups(np) });
+    view_ops.push(Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) });
     // The air over it all (ADR 0052): smoke, flame and steam.
     let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
     let ab = g.bind(
@@ -243,6 +260,20 @@ impl Live {
     /// What the picture shows over the matter (ADR 0074): `Overlay::None`, its temperature (ADR 0048) or its pressure.
     pub fn set_overlay(&mut self, overlay: Overlay) {
         self.ctl.mode = overlay as u32;
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// With `on`, the plain view is lit by the sun (ADR 0076, `sun.wgsl`): shadows, bounce, an ambient floor and the
+    /// water's shimmer. Off by default, the picture the CPU renderer draws.
+    pub fn set_lighting(&mut self, on: bool) {
+        self.ctl.light = u32::from(on);
+        self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// With `on`, the stepped edges of matter and ground are smoothed as the picture is fitted to the screen (ADR 0079,
+    /// `draw.wgsl` `smoothed`); the pixels themselves stay crisp. Off by default.
+    pub fn set_smoothing(&mut self, on: bool) {
+        self.ctl.aa = u32::from(on);
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 

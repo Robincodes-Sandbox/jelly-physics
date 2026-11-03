@@ -24,6 +24,8 @@ struct Viewer {
     queued: Vec<Command>,
     /// What `jp_render` tints over the matter: 0 nothing, 1 temperature, 2 pressure (ADR 0074).
     overlay: u32,
+    /// The sun (ADR 0076, `jp_render::light`), on unless `jp_light` turns it off.
+    light: bool,
 }
 
 thread_local! {
@@ -37,7 +39,7 @@ fn add(sim: Sim, scene: Scene, scene_id: SceneId) -> u32 {
     let frame = Image::new(scene.view.w, scene.view.h);
     VIEWERS.with(|v| {
         let mut v = v.borrow_mut();
-        v.push(Viewer { sim, scene, scene_id, saved: Vec::new(), metrics: Vec::new(), frame, queued: Vec::new(), overlay: 0 });
+        v.push(Viewer { sim, scene, scene_id, saved: Vec::new(), metrics: Vec::new(), frame, queued: Vec::new(), overlay: 0, light: true });
         v.len() as u32 - 1
     })
 }
@@ -327,6 +329,9 @@ pub extern "C" fn jp_render(h: u32) -> *const u8 {
         h,
         |v| {
             v.frame = render(&v.sim.snapshot(), &v.sim.table, v.scene.view);
+            if v.light {
+                jp_render::light::shade(&mut v.frame);
+            }
             let sim = &v.sim;
             match v.overlay {
                 // The CPU carries no heat (docs/backport.md): its matter reads ambient.
@@ -345,6 +350,12 @@ pub extern "C" fn jp_render(h: u32) -> *const u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_overlay(h: u32, kind: u32) {
     with(h, |v| v.overlay = if kind <= 2 { kind } else { 0 }, ());
+}
+
+/// With `on` 0, `jp_render` draws without the sun; the GPU viewer's `set_lighting`.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_light(h: u32, on: u32) {
+    with(h, |v| v.light = on != 0, ());
 }
 
 #[unsafe(no_mangle)]

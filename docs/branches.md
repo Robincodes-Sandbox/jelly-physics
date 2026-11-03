@@ -41,6 +41,32 @@ the circle; no square brush). Worktree `~/Projects/pixel-game-4-padmenu`, from m
 - Never symlink a worktree's public/ into public/b/: branch-viewers.sh's cleanup `rm -rf`s stale entries and follows
   the link (it emptied this worktree's public/ once; restored from git).
 
+## lighting
+
+Ticket pixel-game-4#56 (the sun), ADR 0076.
+
+### State
+- The sun from the top right on the plain view: shadows from anything solid, light a few pixels into bodies, bounce
+  from lit matter nearby, an ambient floor of 0.55, a lit rim facing the sun, shimmer bands in liquids. CPU path: a
+  simpler shade (shadow, floor, rim). On by default; `?light=0` turns it off.
+- Paid for by splitting `view.column` into segments: 0.147 -> 0.054 ms. Lit view 0.21 of 0.27 ms.
+- Unlit picture identical to master in `--example layered`; lighting makes no holes (`--example litstrip`).
+- Rough: water still shows the column's vertical depth ramp under the light; flats view unlit; fixed 45 degrees.
+- Filmstrip: public/light/strip.png (unlit left, lit right).
+
+### Try
+- Pour water into a bowl of concrete: shimmer bands drift along the light, the right wall shades the water below it.
+- Draw a concrete block in the air over sand: its shadow falls down and to the left.
+- Compare with `?light=0`.
+- Draw concrete in a circle and flip `smooth` in the header: the stairs round off, the pixels stay square.
+
+- #67 edge smoothing (ADR 0079): an EPX corner rule in the draw, antialiased; `smooth` button beside quality, on by
+  default, WebGPU only. Edge error to a true circle 22 to 31 % lower; draw +0.08 to +0.22 ms on the M5.
+
+### Resume
+- Next: liquid colour from the light's path instead of the column depth (removes the vertical bands).
+- #67: a level-2 rule for shallow slopes if Robin wants more; measure on the PC (the M5 numbers are an upper bound).
+
 ## viewer-tidy
 
 Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's

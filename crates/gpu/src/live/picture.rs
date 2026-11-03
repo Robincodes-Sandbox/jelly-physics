@@ -57,6 +57,37 @@ impl Live {
     }
 }
 
+impl Live {
+    /// Milliseconds a draw of the picture to the screen takes at the surface's size: `n` draws in one submission,
+    /// waited for, the wall time over `n`. For comparing draws (ADR 0079), not an exact GPU time.
+    pub fn time_draw(&self, n: u32) -> Result<f64, String> {
+        let (w, h) = (self.config.width, self.config.height);
+        let g = &self.matter.gpu;
+        let tex = g.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("draw timing"),
+            size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: self.config.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let mut best = f64::MAX;
+        for _ in 0..5 {
+            let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("draw timing") });
+            for _ in 0..n {
+                draw_to(&self.draw, &self.draw_bind, &mut enc, &tex);
+            }
+            let t = std::time::Instant::now();
+            g.queue.submit([enc.finish()]);
+            g.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| format!("{e}"))?;
+            best = best.min(t.elapsed().as_secs_f64() * 1e3 / f64::from(n));
+        }
+        Ok(best)
+    }
+}
+
 pub(super) fn draw_to(draw: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, enc: &mut wgpu::CommandEncoder, target: &wgpu::Texture) {
     let view = target.create_view(&wgpu::TextureViewDescriptor::default());
     let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
