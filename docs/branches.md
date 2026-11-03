@@ -15,9 +15,10 @@ viewer at https://pixel-game-4.projects.localhost/b/heat-pairs/. ADR 0082.
   spare `dtemp` slots, and resets when matter arrives. Inside one body the grid stands, so `air/pool-fire` holds.
 - Rising vapour leaves from the particles holding it, not from the cell's temperature, so lava sharing a cell with
   boiling water no longer loses the vapour's heat (`look/lava-water` reached -72 C).
-- Master merged in (heat-look and 7f0c6a2). `tools/gate.sh` green. The overlay now takes the heat rows' stride from
+- Master merged in (heat-look, then 71e386f: blasts and beans). `tools/gate.sh` green. The overlay now takes the heat rows' stride from
   heat.rs; it was hardcoded at 24 and broke the glow once the rows grew to 28. Every check in heat/, phase/,
-  air/, heat-fire/, look/ compared by value against master 7f0c6a2: nothing worse; look/steam WRONG to PASS.
+  air/, heat-fire/, look/ compared by value against master 71e386f: nothing worse; look/steam WRONG to PASS.
+  flats/water-block-landing-look flakes on both (master glass 504, WRONG, in one of three runs).
 - Cases `pairs/` (data/cases/27-heat-pairs.toml), records with no expects yet: ADR 0082 has the table, master
   against the branch. Lava now boils water and sets crude and oil alight; it melts ice; nitrogen boils off lava.
 - Not done: snow never melts (it has no melt pair, and the pair check only allows two-way pairs; a patch is in
