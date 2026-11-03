@@ -4,6 +4,36 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## viewer-tidy
+
+Tickets pixel-game-4#51 and #52: the sandbox viewer cut to one top bar, icon tools and the play area, from Robin's
+voice note of 3 Nov. Worktree `~/Projects/pixel-game-4-tidy`, at https://pixel-game-4-tidy.projects.localhost/.
+Merge after the engine work (#53, #54).
+
+### State
+- Top bar: restart (R), pause (space), resolution low/high (G), info (I). The info inset holds the readings
+  (`#status`, `#label` and `#hose-info` split into rows), the start, save, load, rec and the report, cases and
+  compare links. The scene and path pickers are gone: WebGPU when the browser has it, the CPU with `?gpu=0`, without
+  WebGPU or after a failure. The draw "drop" checkbox is gone; drawing always commits in place (#52).
+- Left: hose (Q), pencil (W), eraser (X) as pixel icons (`public/viewer/icons.js`); the heat tool is off behind
+  `HEAT_TOOL` until #54. Materials in fixed places, two rows of ten: 1-0 water sand rock oil lava gravel soil snow
+  wood brick, shift+1-0 honey tar brine crude ice salt steel concrete fire smoke (by `event.code`). Fire and smoke
+  are dashed places until the table has materials of those names; they are already in `GPU_LIQUIDS`. Left out:
+  plaster, turf, sod and the packed and loose variants. A place the tool cannot take is off. Every control shows its
+  key. The hose is arrows only now (W is the pencil). Size slider over the hidden `#brush`, round (O) and square (S).
+- Foot: temperature (T) through `temperature_view(on)`; pressure (P) shown when the view has `pressure_view(on)`
+  (checked on the raw view before the recording wrap; recorded as `pview`).
+- The brush ring is two pixels deep, the tool's colour inside and near black outside; the cursor badge is 32 px on a
+  dark tile.
+- Checks: `tools/viewer-check.mjs` (now also keys: 2, shift+1, W, Q, 1), `tools/layout-check.mjs` (new: no scroll,
+  canvas in view and at most 960 px tall, column centred, at 1920x1080, 2560x1080, 1366x768; shots in
+  target/layout/), backdrop-check, frames-check, and a recording replayed print for print.
+- `tools/body-probe.mjs` drives the removed `#inplace` and drop bodies; it no longer applies to this viewer.
+
+### Try
+- Press 1-0 and shift+1-0; Q W X; G flips the resolution; I opens the readings.
+- Resize the window: no scrollbars, the play area keeps the space left, centred on a wide screen.
+
 ## layered-black
 
 Ticket pixel-game-4#49, ADR 0073 amendment: fewer background pixels inside matter while things move.
