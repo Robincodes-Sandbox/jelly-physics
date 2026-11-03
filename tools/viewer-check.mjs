@@ -1,7 +1,7 @@
 // Loads a viewer page in headless Chromium on Metal (WebGPU on), pours water for two seconds, and prints the build,
 // the path it took, the status line, the label after the pour and any page errors. Non-zero when the page throws, the
 // status never leaves loading, the time stands still or the keys do not pick: 2 sand, shift+1 crude, B the pencil,
-// shift+7 concrete, E the eraser, Q the hose back, 1 water. Keys go by event.code, so shift+1 is Digit1 whatever the
+// shift+7 concrete, 1 water (the hose back), shift+7 concrete (the pencil again on the GPU path), E the eraser, Q the hose back, 1 water. Keys go by event.code, so shift+1 is Digit1 whatever the
 // layout prints.
 // node tools/viewer-check.mjs [url]
 import { createRequire } from 'node:module';
@@ -38,8 +38,10 @@ try {
   console.log(`url     ${url}\nbuild   ${build.trim()}\nstatus  ${status}\nbefore  ${before}\nafter   ${after}`);
   if (!(t(after) > t(before))) { console.log('time stands still'); ok = false; }
   const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id]);
+  // On the CPU path a solid picked with the hose stays there and drops as a body (ADR 0036); the GPU path takes the pencil.
+  const cpu = (await page.evaluate(() => document.getElementById('status').textContent)).includes('cpu wasm');
   const keys = [];
-  for (const [key, want] of [['Digit2', 'sand,m-drop'], ['Shift+Digit1', 'crude,m-drop'], ['KeyB', ',m-draw'], ['Shift+Digit7', 'concrete,m-draw'], ['KeyE', ',m-erase'], ['KeyQ', ',m-drop'], ['Digit1', 'water,m-drop']]) {
+  for (const [key, want] of [['Digit2', 'sand,m-drop'], ['Shift+Digit1', 'crude,m-drop'], ['KeyB', ',m-draw'], ['Shift+Digit7', 'concrete,m-draw'], ['Digit1', 'water,m-drop'], ['Shift+Digit7', cpu ? 'concrete,m-drop' : 'concrete,m-draw'], ['KeyE', ',m-erase'], ['KeyQ', ',m-drop'], ['Digit1', 'water,m-drop']]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(100);
     const got = (await picked()).join(',');
@@ -57,6 +59,14 @@ try {
   console.log(`brush   ${round && same ? 'round only, O does nothing' : 'shape buttons or O still there'}`);
   if (!round || !same) ok = false;
   await page.keyboard.press('KeyQ');
+  // Right turns the hose clockwise on screen (pixel-game-4#87): from straight down (0) towards the left, negative aim.
+  const aim = () => page.evaluate(() => jpDebug.pad().aim);
+  const a0 = await aim();
+  await page.keyboard.press('ArrowRight');
+  const a1 = await aim();
+  await page.keyboard.press('ArrowLeft');
+  console.log(`aim     right ${a1 < a0 ? 'turns clockwise' : 'turns anticlockwise'} (${a0.toFixed(3)} -> ${a1.toFixed(3)})`);
+  if (!(a1 < a0)) ok = false;
 } catch (e) {
   console.log(`failed  ${e.message.split('\n')[0]}`);
   ok = false;

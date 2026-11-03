@@ -38,10 +38,11 @@ function wrap(k) {
   return ((((k + n) % (2 * n)) + 2 * n) % (2 * n)) - n;
 }
 
-// An arrow key, or with `wasd` one of W, A, S, D, turns or presses the hose; true when it was one.
+// An arrow key, or with `wasd` one of W, A, S, D, turns or presses the hose; true when it was one. Right turns the
+// nozzle clockwise on screen, so towards negative aim (0 is straight down, positive to the right) (pixel-game-4#87).
 export function key(e, wasd) {
   const k = e.key.length === 1 ? (wasd ? e.key.toLowerCase() : '') : e.key;
-  const turn = { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1 }[k], press = { ArrowDown: -1, ArrowUp: 1, s: -1, w: 1 }[k];
+  const turn = { ArrowLeft: 1, ArrowRight: -1, a: 1, d: -1 }[k], press = { ArrowDown: -1, ArrowUp: 1, s: -1, w: 1 }[k];
   if (turn) aim = wrap(aim + turn);
   else if (press) step = Math.min(STEPS - 1, Math.max(0, step + press));
   else return false;
