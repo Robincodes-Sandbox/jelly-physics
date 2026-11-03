@@ -1,6 +1,6 @@
 // Fire and smoke pixels drawn over the picture (ADR 0074), after the air: each slot of gas.wgsl writes its own pixel.
 // Fire goes from a pale yellow core through orange to a dull red as it ages, each pixel's brightness flickering with
-// its noise; smoke is a grey that fades out over its life. Over a page's backdrop (`clear`) both are premultiplied
+// its noise; smoke is a grey that fades out over its life; sparks glow and cool (ADR 0083). Over a page's backdrop (`clear`) both are premultiplied
 // like airview.wgsl's smoke, so the air stays see-through around them. Look numbers throughout.
 struct Gas { x: vec2<f32>, v: vec2<f32>, age: f32, life: f32, kind: u32, seed: u32 }
 @group(0) @binding(2) var<storage, read_write> img: array<u32>;
@@ -21,14 +21,25 @@ fn gas_draw(@builtin(global_invocation_id) id: vec3<u32>) {
     var col: vec3<f32>;
     var a: f32;
     if (g.kind == 1u) {
-        let core = vec3<f32>(1.0, 0.93, 0.6);
-        let mid = vec3<f32>(1.0, 0.55, 0.12);
-        let end = vec3<f32>(0.75, 0.16, 0.05);
-        col = select(mix(mid, end, (f - 0.4) / 0.6), mix(core, mid, f / 0.4), f < 0.4) * flick;
-        a = 1.0 - 0.4 * f;
+        // A flame's colour by its age (ADR 0083): a pale core, yellow, orange, then red tips going thin, so a tongue is
+        // white-yellow at its root and red where it breaks up. A fifth of the pixels start blue for their first
+        // twentieth of a second, the blue at a flame's base where the gas meets the air.
+        let stops = array<vec3<f32>, 5>(vec3<f32>(1.0, 0.97, 0.78), vec3<f32>(1.0, 0.82, 0.32), vec3<f32>(1.0, 0.52, 0.1),
+            vec3<f32>(0.86, 0.24, 0.05), vec3<f32>(0.5, 0.1, 0.04));
+        let x = min(f * 4.0, 3.999);
+        let i = u32(x);
+        col = mix(stops[i], stops[i + 1u], x - f32(i)) * flick;
+        a = 1.0 - 0.65 * f * f;
+        if (g.age < 0.05 && (g.seed & 0xf00u) < 0x340u) { col = vec3<f32>(0.42, 0.55, 1.0) * flick; a = 0.7; }
+    } else if (g.kind == 3u) {
+        // A spark: white-hot to dull red as it flies, solid.
+        col = mix(vec3<f32>(1.0, 0.9, 0.55), vec3<f32>(0.85, 0.22, 0.04), f);
+        a = 1.0 - 0.5 * f;
     } else {
-        col = vec3<f32>(0.34, 0.33, 0.32) * (0.9 + 0.1 * flick);
-        a = 0.6 * (1.0 - f) * min(g.age * 4.0, 1.0);
+        // Smoke: warm brown-grey, darker than the backdrop's haze and lighter than its shadows, so it reads over both;
+        // thin, fading in over its first quarter second and out with age.
+        col = mix(vec3<f32>(0.3, 0.26, 0.22), vec3<f32>(0.2, 0.2, 0.21), f) * (0.9 + 0.1 * flick);
+        a = 0.5 * (1.0 - f) * min(g.age * 4.0, 1.0);
     }
     let w = img[c];
     let see = ctl.clear != 0u && (w >> 24u) < 0xfeu;
