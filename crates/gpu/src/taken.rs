@@ -26,6 +26,8 @@ pub(crate) struct Taken {
     granular: Vec<bool>,
     /// Per material id: whether it changes form into a grain (ADR 0048), as a liquid freezes.
     freezes: Vec<bool>,
+    /// Per material id: the grain it carries as beans (ADR 0086) and their share of its pixels.
+    carries: Vec<Option<(u16, f32)>>,
     /// The reference liquid, whose density the potential is scaled to: water, else the first thin liquid taken.
     pub reference: u16,
     /// The reference liquid's density, kg/m3.
@@ -69,8 +71,9 @@ impl Taken {
                 })
             })
             .collect();
+        let carries = all.clone().map(|id| liquid(id).and_then(|m| Some((table.id(m.carries.as_deref()?)?.0, m.carries_share)))).collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, freezes, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
+        Taken { excess, granular, freezes, carries, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
     }
 
     /// Kinematic viscosity per material id below 32, m^2/s, as solved for: the viscous liquids' at their hot point,
@@ -88,6 +91,13 @@ impl Taken {
     pub fn of(&self, material: u16) -> Option<(u32, f32)> {
         let m = if material == 0 { self.reference } else { material };
         self.excess.get(m as usize).copied().flatten().map(|d| (u32::from(m), d))
+    }
+
+    /// The beans `material` carries (ADR 0086): their particle's material and density excess, and their share of the
+    /// pour's pixels; None for a plain material.
+    pub fn carried(&self, material: u16) -> Option<(u32, f32, f32)> {
+        let (bean, share) = self.carries.get(self.of(material)?.0 as usize).copied().flatten()?;
+        self.of(bean).map(|(m, d)| (m, d, share))
     }
 
     /// Whether a particle's material word is a viscous liquid's.
@@ -117,7 +127,7 @@ impl Taken {
             .map(|k| {
                 let (m, d) = self.of(pa.material[k]).ok_or("the GPU solver takes liquids and grains")?;
                 let m = word(m, pa.seed[k]);
-                Ok(Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]], m, d })
+                Ok(Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]], m, d, ..Part::default() })
             })
             .collect()
     }

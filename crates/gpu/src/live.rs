@@ -3,6 +3,7 @@
 //! the fastest speed, which sizes the substeps, comes back a frame or two late through a mapped buffer. A lost
 //! device or a validation error is recorded rather than raised, for the caller to fall back on (ADR 0032).
 
+mod beans;
 mod bodies;
 mod cross;
 mod edit;

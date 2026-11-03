@@ -181,6 +181,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     live.set_provenance(provenance);
     let names: Vec<&str> = case.series.iter().map(|sp| sp.measure.as_str()).collect();
     let sleep_read = names.iter().any(|n| fm::SLEEP.contains(n));
+    let bean_read = names.iter().any(|n| fm::BEANS.contains(n));
 
     let filters: Vec<Filter> = case
         .series
@@ -276,6 +277,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         let surf = if case.depth_look { live.surfaces()? } else { Vec::new() };
         let parts = live.read_particles_of()?;
         let (asleep, rest_cells) = if sleep_read { (live.read_asleep()?, live.matter.sleep_reading()?.cells) } else { (Vec::new(), 0) };
+        let beans = if bean_read { live.read_beans()? } else { Vec::new() };
         let last = tick == ticks || stop;
         let cost = if last { costs(&live)? } else { Vec::new() };
         out.t.push(tick as f64 / f64::from(hz));
@@ -295,6 +297,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             costs: &cost,
             asleep: &asleep,
             rest_cells,
+            beans: &beans,
             band_top_m: live.matter.band_top_m(),
         };
         let words = if provenance { Some(live.provenance()?.2) } else { None };

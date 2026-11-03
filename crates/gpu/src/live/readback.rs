@@ -138,6 +138,18 @@ impl Live {
         Ok(st.iter().map(|s| (s.h, s.w)).collect())
     }
 
+    /// Per particle in `read_particles_of`'s order, the bean it belongs to (ADR 0086): its slot plus one, 0 for none.
+    pub fn read_beans(&self) -> Result<Vec<u32>, String> {
+        let g = &self.matter.gpu;
+        let np: Vec<u32> = bytemuck::pod_collect_to_vec(&g.read(&self.tally, 16)?);
+        let n = np.first().copied().unwrap_or(0);
+        if n == 0 {
+            return Ok(vec![]);
+        }
+        let parts: Vec<Part> = bytemuck::pod_collect_to_vec(&g.read(&self.matter.parts, PART_BYTES * u64::from(n))?);
+        Ok(parts.iter().map(|p| p.b).collect())
+    }
+
     /// Per particle in `read_particles_of`'s order, whether it is asleep (sleep.wgsl's ASLEEP bit, ADR 0050 stage B).
     pub fn read_asleep(&self) -> Result<Vec<bool>, String> {
         let g = &self.matter.gpu;

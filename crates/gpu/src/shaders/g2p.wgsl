@@ -2,7 +2,7 @@
 // faces, the particle's own velocity kept by P.flip and moved by the grid's change since the scatter, the position
 // correction sampled the same way, the slip added, and capped at a quarter cell per substep, then a sweep in half-pixel steps that
 // stops at solid pixels by cancelling the blocked component. Above the top edge, the band's flight instead (`fly`).
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> vel: array<f32>;
 @group(0) @binding(4) var<storage, read_write> dvel: array<f32>;

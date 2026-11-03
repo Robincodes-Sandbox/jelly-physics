@@ -2,7 +2,7 @@
 // plus 2 (ground.rs); here the faces on a body's boundary take the body's velocity, so the projection moves the
 // matter out of its way; the pressure on those faces is summed into each body's force and torque, for the rigid
 // step on the CPU; and a particle left inside a body is put back at the nearest open pixel, moving with it.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32 }
+struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 // Mirrors `BodyRow` in bodies.rs: the centre of mass in metres, its velocity, and the spin, rad/s anticlockwise, as
 // the pressure solve leaves them (couple.wgsl, which uses the rest).
 struct Body {
