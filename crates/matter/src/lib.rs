@@ -100,6 +100,11 @@ pub struct MatterSolver {
 }
 
 impl MatterSolver {
+    /// The last step's pressure, Pa, at world pixel (x, y) where moving matter is (`Mac::pressure_at_px`).
+    pub fn pressure_at_px(&self, x: i32, y: i32) -> Option<f32> {
+        self.mac.pressure_at_px(x, y)
+    }
+
     /// The state a save keeps: the friction's warm start. Everything else is rebuilt each substep.
     pub fn write_warm(&self, w: &mut jp_base::bytes::Writer) {
         self.warm.write(w);

@@ -386,6 +386,18 @@ fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], was: &mut Vec<bool>, w
 }
 
 impl Mac {
+    /// The last projection's pressure, Pa, in the cell holding world pixel (x, y), where that cell holds moving matter
+    /// and the pixel is not fixed; None elsewhere. For the pressure overlay (ADR 0074).
+    pub fn pressure_at_px(&self, x: i32, y: i32) -> Option<f32> {
+        let (px, py) = (x - self.ox_px, y - self.oy_px);
+        let w = 2 * self.nx as i32;
+        if px < 0 || py < 0 || px >= w || py >= 2 * self.ny as i32 || self.solid_px.get((py * w + px) as usize) != Some(&false) {
+            return None;
+        }
+        let c = self.ci((px / 2) as usize, (py / 2) as usize);
+        (self.cell.get(c) == Some(&MATTER)).then(|| self.p.get(c).copied().unwrap_or(0.0))
+    }
+
     fn solid_at(&self, x_m: f32, y_m: f32) -> bool {
         let px = floor_i32(x_m / self.s) - self.ox_px;
         let py = floor_i32(y_m / self.s) - self.oy_px;

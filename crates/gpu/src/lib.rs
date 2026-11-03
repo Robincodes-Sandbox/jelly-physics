@@ -28,7 +28,7 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, groups};
-pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Prov, Rows};
+pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Overlay, Prov, Rows};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;

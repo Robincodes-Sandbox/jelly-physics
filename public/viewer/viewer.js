@@ -342,6 +342,8 @@ addEventListener('keydown', (e) => {
   if (e.key === 'x') setMode('erase');
   if (e.key === 'h') setMode('heat');
   if (e.key === 't') { $('temp').checked = !$('temp').checked; pane?.view?.temperature_view($('temp').checked); }
+  // The overlay (ADR 0074): o steps none, temperature, pressure, on either path.
+  if (e.key === 'o' && pane) { pane.overlay = ((pane.overlay ?? 0) + 1) % 3; if (pane.view) pane.view.set_overlay(pane.overlay); else jp.jp_overlay(pane.h, pane.overlay); dirty = true; }
   if (e.key === 'e') $('inplace').checked = !$('inplace').checked;
 });
 

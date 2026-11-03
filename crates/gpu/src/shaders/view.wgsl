@@ -389,22 +389,6 @@ fn brush(@builtin(global_invocation_id) id: vec3<u32>) {
     parts[k].v = mix(parts[k].v, vec2<f32>(ctl.bvx, ctl.bvy), w);
 }
 
-// The temperature view, from 20 C: cold blue, ambient grey, then yellow, orange, red and white hot at 1200 C. Hot
-// steps are on the square root so a warm bath and lava both read.
-fn thermal_colour(t: f32) -> vec3<f32> {
-    if (t < 0.0) {
-        let a = clamp(-t / 70.0, 0.0, 1.0);
-        return mix(vec3<f32>(0.45, 0.47, 0.5), vec3<f32>(0.1, 0.25, 0.95), sqrt(a));
-    }
-    let a = sqrt(clamp(t / 1180.0, 0.0, 1.0));
-    let stops = array<vec3<f32>, 5>(
-        vec3<f32>(0.45, 0.47, 0.5), vec3<f32>(0.9, 0.8, 0.2), vec3<f32>(0.95, 0.45, 0.1), vec3<f32>(0.85, 0.1, 0.05),
-        vec3<f32>(1.0, 0.95, 0.85));
-    let x = a * 4.0;
-    let i = min(u32(x), 3u);
-    return mix(stops[i], stops[i + 1u], x - f32(i));
-}
-
 // The particle drawn on pixel c, as the tags hold it: a grain, a drop, or the liquid under the surface; else none.
 fn drawn(c: u32) -> u32 {
     let fd = filled(c);
@@ -414,21 +398,4 @@ fn drawn(c: u32) -> u32 {
     if (d != 0u) { return d >> 5u; }
     if ((atomicLoad(&flags[c]) & LIQUID) == 0u) { return 0u; }
     return atomicLoad(&tag[c]) >> 5u;
-}
-
-// In the temperature view, matter takes its temperature's colour over a fifth of its own; terrain stays as it is.
-@compute @workgroup_size(256)
-fn thermal(@builtin(global_invocation_id) id: vec3<u32>) {
-    let c = idx(id);
-    if (c >= npix() || ctl.mode != 1u || terrain(c) != 0u) { return; }
-    let k = drawn(c);
-    if (k == 0u || k > P.np) { return; }
-    let m = 24u * clamp(parts[k - 1u].m & 0xffffu, 1u, arrayLength(&heat) / 24u - 1u);
-    // heat.wgsl's `temp`: c, then the melting point and the plateau's ends.
-    let h = state[k - 1u].h;
-    let t = heat[m + 5u] + (h - clamp(h, heat[m + 6u], heat[m + 7u])) / heat[m + 1u];
-    let own = vec3<f32>(f32(img[c] & 255u), f32((img[c] >> 8u) & 255u), f32((img[c] >> 16u) & 255u)) / 255.0;
-    let o = mix(own, thermal_colour(t), 0.8);
-    let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
-    img[c] = (img[c] & 0xff000000u) | b.x | (b.y << 8u) | (b.z << 16u);
 }

@@ -300,7 +300,13 @@ impl GpuView {
         self.warming = Some((x, y, width_px, sign));
     }
 
-    /// The picture as the matter, or with `on` its temperature over it.
+    /// What the picture shows over the matter (ADR 0074): 0 nothing, 1 its temperature, 2 its pressure. The same call
+    /// as the CPU viewer's `jp_overlay`.
+    pub fn set_overlay(&mut self, kind: u32) {
+        self.live.set_overlay(jp_gpu::Overlay::from_u32(kind));
+    }
+
+    /// `set_overlay(1)` with `on`, `set_overlay(0)` without.
     pub fn temperature_view(&mut self, on: bool) {
         self.live.set_temperature_view(on);
     }

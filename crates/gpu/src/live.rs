@@ -15,7 +15,7 @@ mod readback;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
-pub use look::Look;
+pub use look::{Look, Overlay};
 pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
