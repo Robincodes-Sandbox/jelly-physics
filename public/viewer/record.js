@@ -67,6 +67,7 @@ export function wrap(view, log) {
     paint(m, x0, y0, x1, y1) { log.event('paint', [m, x0, y0, x1, y1]); return view.paint(m, x0, y0, x1, y1); },
     erase(x0, y0, x1, y1) { log.event('erase', [x0, y0, x1, y1]); return view.erase(x0, y0, x1, y1); },
     warm(x, y, r, sign) { log.event('warm', [q(x), q(y), r, sign]); return view.warm(q(x), q(y), r, sign); },
+    light(x, y, r) { log.event('light', [q(x), q(y), r]); return view.light(q(x), q(y), r); },
     body(m, x0, y0, w, h, mask) { log.event('body', [m, x0, y0, w, h, runs(mask)]); return view.body(m, x0, y0, w, h, mask); },
     temperature_view(on) { log.event('tview', [on ? 1 : 0]); return view.temperature_view(on); },
     set_overlay(kind) { log.event('overlay', [kind]); return view.set_overlay(kind); },
@@ -135,6 +136,7 @@ export class Replay {
     else if (op === 'paint') view.paint(...a);
     else if (op === 'erase') view.erase(...a);
     else if (op === 'warm') view.warm(...a);
+    else if (op === 'light') view.light(...a);
     else if (op === 'body') view.body(a[0], a[1], a[2], a[3], a[4], unruns(a[5], a[3] * a[4]));
     else if (op === 'tview') view.temperature_view(!!a[0]);
     else if (op === 'overlay') view.set_overlay(a[0]);

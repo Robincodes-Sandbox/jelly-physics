@@ -58,9 +58,9 @@ let mode = saved.mode ?? 'drop', shape = 'circle', stroke = null, over = null, d
 const picked = { drop: 0, draw: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
-// The heat tool's direction (ADR 0048): 1 warms, -1 cools.
+// The heat tool's direction (ADR 0048): 1 warms, -1 cools; 0 lights fire (ADR 0074).
 let heatSign = saved.heat ?? 1;
-const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8']];
+const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8'], [0, 'fire', '#f5b02a']];
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
 const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
 
@@ -295,7 +295,7 @@ function choose(m, id) {
 function activate(t) {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') { setMode(m); return; }
-  if (m === 'heat') { const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign) choose(m, sign); return; }
+  if (m === 'heat') { const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign !== undefined) choose(m, sign); return; }
   const id = pane ? materialId(pane.h, name) : 0;
   if (id && offered(pane.h, id, !!pane.view, m)) choose(m, id);
 }
@@ -487,7 +487,7 @@ function gpuFrame(real, gap) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power());
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power()); }
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
