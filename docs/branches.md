@@ -23,11 +23,13 @@ Merge after the engine work (#53, #54).
 - Materials: one run of square tiles, four to a row, each the material's own pixels (`public/viewer/tiles.js`
   renders a block of each in a throwaway CPU sandbox once a page) with a 1 px lighter edge so tar and crude still
   read, the key bottom left (a shifted key has the shift mark in its own light box, `data-shift`), the name in
-  capitals bottom right. Keys by
+  capitals bottom right, a long name wrapping onto two lines. Keys by
   `event.code`: 1-0 water sand oil lava gravel soil snow honey tar brine; shift+1-7 crude ice salt turf wood steel
-  concrete. Shift+8 and shift+9 are kept for fire and smoke (#54), shift+0 is spare: `PLACES` in viewer.js already
-  lists them and a place whose material the table lacks is left out, so they appear once heat-fire is merged (they
-  are in `GPU_LIQUIDS` too). The solids sit where drawn; the GPU hose cannot pour one, so picking one there takes
+  concrete; shift+8, shift+9 and shift+0 mercury, oobleck and liquid nitrogen (pixel-game-4#59, after heat-fire).
+  `PLACES` and `GPU_LIQUIDS` in viewer.js already list the three, and a place whose material the table lacks is left
+  out, so their tiles appear with no viewer change once #59 is merged. Their colours in materials.toml, for whoever
+  builds them: mercury bright mirror silver with a highlight, oobleck off-white cream, liquid nitrogen pale, nearly
+  clear blue-white. Fire and smoke get no tiles: they come from burning. The solids sit where drawn; the GPU hose cannot pour one, so picking one there takes
   the pencil. Ice, salt and turf now pour on the GPU (checked: each adds particles, no errors). Left out: rock,
   brick, plaster, sod and the packed and loose variants. Steel (70,76,84) and concrete (128,126,120) keep their
   table colours; a stronger split would be a materials.toml change, left for the engine branch.

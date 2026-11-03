@@ -82,14 +82,15 @@ function materialName(h, id) {
 // The mode's materials. The GPU path takes the thin liquids (ADR 0037) and the grains (ADR 0038), and draws solids
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
-// Fire and smoke (pixel-game-4#54) are offered there as soon as the table has them.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'fire', 'smoke'];
+// Mercury, oobleck and liquid nitrogen (pixel-game-4#59) are offered there as soon as the table has them.
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'oobleck', 'liquid nitrogen'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
 // sand, soil and gravel.
-// FIRE AND SMOKE (pixel-game-4#54): shift+8 and shift+9 are kept for them, and shift+0 is spare. A place whose
-// material the table lacks is left out, so they appear with no change here once heat-fire is merged.
+// NEW LIQUIDS (pixel-game-4#59): shift+8, shift+9 and shift+0 are mercury, oobleck and liquid nitrogen. A place
+// whose material the table lacks is left out, so they appear with no change here once #59 is merged. Fire and smoke
+// get no places: they come from burning.
 const PLACES = [
   ['water', 'runny; oil floats on it'], ['sand', 'pours into heaps'], ['oil', 'light, floats on water'],
   ['lava', '1150 C, crusts as it cools'], ['gravel', 'coarse, steep heaps'], ['soil', 'loose earth, low heaps'],
@@ -97,7 +98,8 @@ const PLACES = [
   ['brine', 'salt water, sinks in water'],
   ['crude', 'dark, thick, floats'], ['ice', 'cold grains, melts to water'], ['salt', 'dissolves in water'],
   ['turf', 'green grains, holds together'], ['wood', 'solid, sits where drawn'], ['steel', 'solid, sits where drawn'],
-  ['concrete', 'solid, sits where drawn'], ['fire', 'burns'], ['smoke', 'rises'],
+  ['concrete', 'solid, sits where drawn'], ['mercury', 'liquid metal, the heaviest'],
+  ['oobleck', 'runs slowly, stiffens when struck'], ['liquid nitrogen', '-196 C, boils away'],
 ];
 const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
 const slotKey = (i) => `${i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;

@@ -44,7 +44,7 @@ button:disabled[data-key]::after{color:var(--dim)}
    material's own pixels (tiles.js), its key bottom left and its name bottom right on dark backings. */
 #palette{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 #palette button{position:relative;aspect-ratio:1;padding:0;min-width:0;border:1px solid #4a5263;background-color:var(--panel);background-size:100% 100%;image-rendering:pixelated}
-#palette .nm{position:absolute;right:0;bottom:0;max-width:100%;padding:0 2px;font-size:9.5px;line-height:13px;text-transform:uppercase;background:#0d0f14d9;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:clip}
+#palette .nm{position:absolute;right:0;bottom:0;max-width:100%;padding:0 2px;font-size:9.5px;line-height:13px;text-transform:uppercase;text-align:right;background:#0d0f14d9;color:var(--ink);white-space:normal;overflow:hidden}
 #palette button[data-key]::after{left:0;bottom:0;right:auto;top:auto;border:0;background:#0d0f14d9;line-height:13px;font-size:10px;font-weight:bold;padding:0 3px}
 /* A shifted key: the shift mark in its own light box, the digit beside it. */
 #palette button[data-shift]::before{content:'\21E7';position:absolute;left:0;bottom:0;z-index:2;width:12px;height:13px;line-height:13px;text-align:center;font-size:12px;font-weight:bold;background:var(--ink);color:#0d0f14;pointer-events:none}
