@@ -177,6 +177,38 @@ f6909e2, not merged.
   Judge the tone: is it Limbo enough, too dark or too busy, and are the monoliths the right size against the figure?
 - The sandbox at /b/backdrop/ should look exactly as master's.
 
+## viewer-backdrop
+
+The sandbox viewer's parallax backdrop (pixel-game-4#50): a deep, dark underground hall behind the matter. Off
+master f2dc216, not merged. Only `public/viewer/` and a new check tool; no shader, render, harness or Rust change.
+
+### State
+- `public/viewer/backdrop.js` builds five layers once at load (seed 50, play-px resolution so it matches the 2x2
+  cells, Bayer-dithered values, alpha in eighths): a void with a haze band and a faint warm light from a far door,
+  ghost pillars; far pillars and a battered dam with courses, slots and the lit door; stepped terraces, a viaduct on
+  round arches and a stair that climbs to nothing; drifting haze wisps; a near ceiling slab, beams and an edge pillar.
+  Slate, cold, darker towards the floor so piles read. Chosen over a teal cistern (fought the water) and warm dust
+  (muddied the sand).
+- The layers are divs with a data-URL background in a box behind the canvas (not canvases, so the tools'
+  `.pane canvas:not(.over)` still finds the engine's). The engine draws air see-through with `clear_air(true)`.
+- Parallax: the pointer from the view centre, eased exponentially (0.45 s, no overshoot), 0.5 to 9 play px from far
+  to near, snapped to device pixels; transforms set only when they change, rAF stops at rest. Back to rest when the
+  pointer leaves the window or it blurs. Slow drift on the haze. Still under prefers-reduced-motion and on a coarse
+  pointer.
+- Not on: `?backdrop=0`, the CPU path (`?gpu=0`, `?metrics=1`), `?flats` above 1. Then the old plain air, exactly.
+- Stepper kept frames get the old air under them (the cover would otherwise show live matter through clear air);
+  rec stills draw the backdrop under the canvas. Recording and replay unchanged (`clear_air` is not a logged op).
+- `node tools/backdrop-check.mjs [base]`: canvas read-back on and off (air clear, matter identical and opaque), rec
+  still opaque, CPU path off, reduced motion still, a scripted parallax series to `target/backdrop/parallax.csv`
+  (steps, overshoot, rest), frame intervals at 1920x1080 during pours on and off, stills in `target/backdrop/`.
+  Last run: air clear 100 %, matter 100 % same; near layer max 1 px a frame, 0 overshoots, rest 0.0003; frames mean
+  8.33 ms on and off (p99 9.2 / 9.3).
+
+### Try
+- https://pixel-game-4-backdrop.projects.localhost/ (Caddy's wildcard serves this worktree's public/). Move the mouse
+  slowly across the view and out of the window; pour sand, water and lava and see whether they read better or worse.
+- https://pixel-game-4-backdrop.projects.localhost/?backdrop=0 : the old plain look.
+
 ## settle-creep
 
 Blast debris that kept creeping at the bunker's foot after the last grenade (#10). Master plus a change to the
