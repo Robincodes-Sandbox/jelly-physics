@@ -28,7 +28,7 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, groups};
-pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Prov, Rows};
+pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Overlay, Prov, Rows};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
@@ -310,7 +310,7 @@ impl GpuMatter {
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
-        let mb = gpu.bind(&mix_m, cfg, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
+        let mb = gpu.bind(&mix_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
         ops.push(Op { pipe: gpu.pipe(&mix_m, "weights"), bind: mb, groups: gp(nf) });
         ops.push(Op { pipe: gpu.pipe(&mix_m, "mixed"), bind: mb, groups: gp(nc) });
         let viscous_pre_at = ops.len();

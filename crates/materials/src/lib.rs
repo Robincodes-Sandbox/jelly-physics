@@ -107,6 +107,10 @@ pub struct Material {
     pub crystal_density_kg_m3: f32,
     #[serde(default)]
     pub solution_density_kg_m3: f32,
+    /// Thermal expansion (ADR 0074): the volumetric coefficient, 1/K, about the spawn temperature, so a liquid's
+    /// density is its own over 1 + this times the warming; warm liquid rises, cool sinks. Zero for none.
+    #[serde(default)]
+    pub expansion_per_k: f32,
     /// Impact (ADR 0064): the energy a cubic metre takes to break (a solid) or throw (a grain), J/m3; zero for one an
     /// impact passes through or, for a solid, never breaks. A broken solid's pixels fly as `debris`.
     #[serde(default)]
@@ -198,6 +202,15 @@ pub struct HeatSettings {
     pub tool_k_s: f32,
     /// Vapour held in a liquid rises through it at this speed (ADR 0057), carrying its latent heat up a cell at a time.
     pub bubble_rise_m_s: f32,
+    /// Fire and smoke as pixels (ADR 0074): fire pixels a kilogram of fuel burned, 0 leaving fuel vapour to the air's
+    /// combustion (ADR 0052) instead; fuel burned a square metre of surface a flame touches, kg/s; the flame's heat
+    /// flux into the matter beside it, W/m2.
+    #[serde(default)]
+    pub fire_px_kg: f32,
+    #[serde(default)]
+    pub burn_kg_m2_s: f32,
+    #[serde(default)]
+    pub flame_w_m2: f32,
 }
 
 /// The air over the matter (ADR 0052): a coarse grid carrying heat, smoke, steam, fuel vapour and oxygen.

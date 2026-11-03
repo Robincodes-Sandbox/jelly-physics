@@ -48,7 +48,7 @@ pub struct Mac {
     /// Mass-weighted dynamic viscosity of the cell's liquid, Pa s; grains and empty cells read 0.
     pub viscosity_pa_s: Vec<f32>,
     pub p: Vec<f32>,
-    /// The cell holds particles of more than one density; only then does anything slip (slip.rs).
+    /// The cell holds particles of more than one density, a liquid among them; only then does anything slip (slip.rs).
     pub mixed: Vec<bool>,
     pub solid_px: Vec<bool>,
     /// Per cell row, the cells `[a, e)` the passes visit: the rows' particles widened by `REACH` cells each way. Every
@@ -257,6 +257,9 @@ impl Mac {
                     self.cohesion_pa[c] /= self.gmass[c];
                 }
                 self.granular[c] = self.gmass[c] * 2.0 > self.cmass[c];
+                // Grains with only grains have no fluid to settle through: a packing does not sort by density at rest
+                // (ADR 0075), so slip needs a liquid in the cell.
+                self.mixed[c] &= self.gmass[c] < self.cmass[c];
                 self.cell[c] = if solid >= 2 {
                     SOLID
                 } else if self.occupancy[c] >= fill {
@@ -386,6 +389,18 @@ fn extrapolate_layer(val: &mut [f32], valid: &mut [bool], was: &mut Vec<bool>, w
 }
 
 impl Mac {
+    /// The last projection's pressure, Pa, in the cell holding world pixel (x, y), where that cell holds moving matter
+    /// and the pixel is not fixed; None elsewhere. For the pressure overlay (ADR 0074).
+    pub fn pressure_at_px(&self, x: i32, y: i32) -> Option<f32> {
+        let (px, py) = (x - self.ox_px, y - self.oy_px);
+        let w = 2 * self.nx as i32;
+        if px < 0 || py < 0 || px >= w || py >= 2 * self.ny as i32 || self.solid_px.get((py * w + px) as usize) != Some(&false) {
+            return None;
+        }
+        let c = self.ci((px / 2) as usize, (py / 2) as usize);
+        (self.cell.get(c) == Some(&MATTER)).then(|| self.p.get(c).copied().unwrap_or(0.0))
+    }
+
     fn solid_at(&self, x_m: f32, y_m: f32) -> bool {
         let px = floor_i32(x_m / self.s) - self.ox_px;
         let py = floor_i32(y_m / self.s) - self.oy_px;

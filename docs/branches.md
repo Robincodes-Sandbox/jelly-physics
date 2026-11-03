@@ -24,8 +24,8 @@ Merge after the engine work (#53, #54).
   rows), the start, save, load, rec and the report, cases and compare links. The scene and path pickers are gone:
   WebGPU when the browser has it, the CPU with `?gpu=0`, without WebGPU or after a failure. The draw "drop" checkbox
   is gone; drawing always commits in place (#52).
-- Left: hose (Q), pencil (B), eraser (E) as pixel icons (`public/viewer/icons.js`); the heat tool is off behind
-  `HEAT_TOOL` until #54. The hose takes the arrows or WASD (up/down velocity, left/right direction), the wheel or the
+- Left: hose (Q), pencil (B), eraser (E) as pixel icons (`public/viewer/icons.js`); heat (H: warm, cool, fire) is on since
+  #54 merged. T and P are one overlay at a time (`set_overlay`, ADR 0074); T is off on the CPU path, which has no heat. The hose takes the arrows or WASD (up/down velocity, left/right direction), the wheel or the
   slider sets the size, O flips round and square.
 - Materials: one run of square tiles, four to a row, each the material's own pixels (`public/viewer/tiles.js`
   renders a block of each in a throwaway CPU sandbox once a page) with a 1 px lighter edge so tar and crude still
@@ -68,6 +68,48 @@ Merge after the engine work (#53, #54).
 - Plug in an Xbox controller and press any button: the info panel says it is connected and lists the buttons.
 - Resize the window: no scrollbars, the play area keeps the space left, centred on a wide screen.
 - On a phone, or devtools at 390x844 and 844x390: canvas on top or beside, touch to pour.
+
+## grain-slip
+
+Tickets pixel-game-4#55 (grains through grains), #58 (GPU heaps not settling), the overturn half of #6, ADR 0075.
+
+### State
+- Merged to master (c922f98, 3 Nov), web build f94e5c9; viewer-check and backdrop-check pass.
+- Slip needs a liquid in the cell, on the GPU (`mix.wgsl`) and the CPU (`grid.rs`): a packing of grains no longer
+  sorts by density, so gravel stays on soil; soil on snow sinks half as far, still WRONG (the creep below). `granular/gravel-*-on-soil` pass on both paths.
+- A turf-over-soil heap from the hose: mean speed under 1 cm/s within 3 s of the pour (1.42 -> 0.23 px/s), its soil
+  0.88 to 0.94 asleep from 12 s, and in the browser its core stops changing from 13.5 s (master: 6 to 9 % of it every
+  half second to 20 s). It stands steeper, soil under a turf cover.
+- Rough: gravel heaps still creep, 0.2 to 0.4 px/s, and stand at 24 to 27 degrees (#6, master alike); the heap is
+  only fully still about 6 s after the pour.
+
+### Try
+- Pour soil a few seconds, then turf over it: the heap stops and the turf stays on top.
+- Pour gravel on soil: it heaps on top instead of filtering down. Soil on snow still sinks in slowly.
+
+## heat-fire
+
+Tickets pixel-game-4#53 (overlays) and #54 (heat that matters, fire and smoke), ADR 0074.
+
+### State
+- Merged to master (41ad4fd, 3 Nov), web build be07df9 after a WGSL fix: Chrome rejected `i * K ^ s` that naga
+  took, so the viewer had fallen back to the CPU; `wgsl_precedence.rs` now gates it. In the browser on WebGPU an oil
+  pool lit with the fire tool burns across in seconds and both overlays tint it.
+- Overlays: `set_overlay(kind)` (0 none, 1 temperature, 2 pressure) on the GPU and CPU viewers; tints drawn matter
+  only, so `clear_air` keeps the backdrop. Pressure is the projection's, navy at the surface to pale yellow at 30 kPa.
+- Thermal expansion: warm liquid's density drops by `expansion_per_k` (water 4.5e-4); water warmed at the floor
+  turns over, its heat centroid 0.057 -> 0.50 m in 20 s (0.057 without).
+- Fire and smoke pixels: `light(x, y, width_px)` lights fire; fire flickers up for under a second, heats what it
+  covers (30 kW/m2) and burns fuel it sits over at a pool fire's 0.039 kg/m2 s, 3 in 10 become smoke that rises,
+  drifts and fades over 2.5 to 5 s. A lit oil pool spreads its flame across in 1.2 s and keeps burning (about 3700
+  fire px, 5.27e-4 kg/s against 5.3e-4 expected). Air-combustion cases pin `heat.fire_px_kg = 0`.
+- Rough: lava under water does not steam (film-boiling contact, 3.8 K in 15 s); wood terrain cannot burn; the flame
+  reads as sparkling dots, not tongues; smoke stays a low band.
+
+### Try
+- Pour oil, then heat tool, `fire`, and drag over its surface: the flame spreads across the pool, smoke rises off it.
+- Press `o` to step the overlay: temperature, then pressure (brighter with depth), then off.
+- Warm the floor under water: the warm water rises and spreads under the surface.
 
 ## layered-black
 

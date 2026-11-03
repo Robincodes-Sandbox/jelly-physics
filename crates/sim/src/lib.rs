@@ -219,6 +219,11 @@ impl Sim {
         h.finish()
     }
 
+    /// The last step's pressure, Pa, at world pixel (x, y) where moving matter is; None elsewhere (ADR 0074).
+    pub fn pressure_at_px(&self, x: i32, y: i32) -> Option<f32> {
+        self.matter.pressure_at_px(x, y)
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         Snapshot::of(self)
     }

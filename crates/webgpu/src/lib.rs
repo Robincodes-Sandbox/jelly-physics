@@ -35,6 +35,7 @@ pub struct GpuView {
     bodies: jp_scene::bodies::Coupling,
     /// The heat tool for the next frame's ticks: canvas x, y, width in world pixels, 1 to warm or -1 to cool.
     warming: Option<(f32, f32, u32, f32)>,
+    lighting: Option<(f32, f32, u32)>,
     /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
     sensed: strike::Sensed,
     play: jp_play::Play,
@@ -236,9 +237,10 @@ impl GpuView {
         self.tick_once(x, y, pour, push, width_px, material, aim_rad, pressure_pa)
     }
 
-    /// The picture of the ticks run so far; the heat tool's hold ends with it.
+    /// The picture of the ticks run so far; the heat tool's and the fire brush's holds end with it.
     pub fn present(&mut self) -> Result<(), JsError> {
         self.warming = None;
+        self.lighting = None;
         self.live.present().map_err(|e| JsError::new(&e))
     }
 
@@ -268,6 +270,7 @@ impl GpuView {
             picture_tick: 0,
             bodies: Default::default(),
             warming: None,
+            lighting: None,
             sensed: Default::default(),
             play,
         })
@@ -300,7 +303,19 @@ impl GpuView {
         self.warming = Some((x, y, width_px, sign));
     }
 
-    /// The picture as the matter, or with `on` its temperature over it.
+    /// The fire brush over the next frame's ticks (ADR 0074): fire pixels lit in the air at (x, y) in canvas pixels
+    /// from the top left, `width_px` world pixels across. Fuel they touch burns and spreads them; held like `warm`.
+    pub fn light(&mut self, x: f32, y: f32, width_px: u32) {
+        self.lighting = Some((x, y, width_px));
+    }
+
+    /// What the picture shows over the matter (ADR 0074): 0 nothing, 1 its temperature, 2 its pressure. The same call
+    /// as the CPU viewer's `jp_overlay`.
+    pub fn set_overlay(&mut self, kind: u32) {
+        self.live.set_overlay(jp_gpu::Overlay::from_u32(kind));
+    }
+
+    /// `set_overlay(1)` with `on`, `set_overlay(0)` without.
     pub fn temperature_view(&mut self, on: bool) {
         self.live.set_temperature_view(on);
     }
@@ -328,6 +343,9 @@ impl GpuView {
         self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);
+        }
+        if let Some((x, y, w)) = self.lighting {
+            self.live.light(x, y, w);
         }
         self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
         self.ticks += 1;

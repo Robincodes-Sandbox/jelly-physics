@@ -29,8 +29,8 @@ let DENSITY = 1, SIZE = 0.015;
 const SCENES = { 0: 'dam break', 1: 'sand pour', 2: 'strata', 3: 'sandbox', 4: 'topple' };
 let scene = '3', path = 'webgpu', density = '1';
 const brushPx = () => Number($('brush').value) * DENSITY;
-// The heat tool waits for pixel-game-4#54; its code stays, off the bar, the radial menu and the keys.
-const HEAT_TOOL = false;
+// The heat tool (warm, cool, fire), live since pixel-game-4#54 merged.
+const HEAT_TOOL = true;
 // The canvas never grows past this, CSS pixels high, so a big screen does not get an excessively large box.
 const MAX_CANVAS_H = 960;
 const WHEEL_STEP_PX = 60;
@@ -70,9 +70,9 @@ let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', 
 const picked = { drop: 0, draw: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
-// The heat tool's direction (ADR 0048): 1 warms, -1 cools.
+// The heat tool's direction (ADR 0048): 1 warms, -1 cools; 0 lights fire (ADR 0074).
 let heatSign = saved.heat ?? 1;
-const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8']];
+const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8'], [0, 'fire', '#f5b02a']];
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
 const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
 
@@ -239,8 +239,6 @@ async function start(bytes) {
   }
   // A replay feeds the recorded calls to the bare view, its surface size among them; otherwise every call is logged.
   const replay = view && replaying ? new Replay(replaying, replaying.meta.to) : null;
-  // The pressure map shows when the engine has it (pixel-game-4#53); asked of the bare view, since the log wraps it.
-  const pressureMap = typeof view?.pressure_view === 'function';
   if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
@@ -325,11 +323,12 @@ async function start(bytes) {
     pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
   canvas.onpointerup = release;
-  pane = { h, w, ht, label, view, adapter, canvas, replay, pressureMap, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
+  pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
+  // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
-  maps.pressure.hidden = !pressureMap;
-  if (view && maps.temp.on) view.temperature_view(true);
-  if (pressureMap && maps.pressure.on) view.pressure_view(true);
+  if (!view && maps.temp.on) maps.temp.on = false;
+  if (maps.temp.on && maps.pressure.on) maps.pressure.on = false;
+  mapOverlay();
   metrics.n = 0;
   stroke = new Stroke(jp.jp_view_x0(h), jp.jp_view_y0(h), w, ht);
   dirty = true;
@@ -428,7 +427,7 @@ function choose(m, id) {
 function activate(t) {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') { if (m !== 'heat' || HEAT_TOOL) setMode(m); return; }
-  if (m === 'heat') { if (!HEAT_TOOL) return; const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign) choose(m, sign); return; }
+  if (m === 'heat') { if (!HEAT_TOOL) return; const sign = HEAT.find((x) => x[1] === name)?.[0]; if (sign !== undefined) choose(m, sign); return; }
   const id = pane ? materialId(pane.h, name) : 0;
   if (id && offered(pane.h, id, !!pane.view)) choose(m, id);
 }
@@ -473,9 +472,17 @@ function toggle(id, apply) {
   b.onclick = () => t.flip();
   return t;
 }
+// One overlay at a time (ADR 0074: 0 none, 1 temperature, 2 pressure): pressing one map lets the other go.
+function mapOverlay() {
+  const kind = maps.temp.on ? 1 : maps.pressure.on ? 2 : 0;
+  if (!pane) return;
+  if (pane.view) pane.view.set_overlay(kind);
+  else jp.jp_overlay(pane.h, kind);
+  dirty = true;
+}
 const maps = {
-  temp: toggle('map-temp', (on) => pane?.view?.temperature_view(on)),
-  pressure: toggle('map-pressure', (on) => pane?.pressureMap && pane.view.pressure_view(on)),
+  temp: toggle('map-temp', (on) => { if (on) maps.pressure.on = false; mapOverlay(); }),
+  pressure: toggle('map-pressure', (on) => { if (on) maps.temp.on = false; mapOverlay(); }),
 };
 // The size slider steps through the brush select's sizes (the select stays the record, hose.js keeps a size per
 // material in it); sizes the tool cannot take are off the slider's end.
@@ -492,7 +499,7 @@ $('s-square').onclick = () => setShape('square');
 for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
 if (saved.brush && [...$('brush').options].some((o) => o.value === saved.brush)) $('brush').value = saved.brush;
 maps.temp.on = !!saved.temp;
-maps.pressure.on = !!saved.pressure;
+maps.pressure.on = !saved.temp && !!saved.pressure;
 $('brush').onchange = () => { showSize(); dirty = true; };
 setShape(saved.shape ?? 'circle');
 addEventListener('keydown', (e) => {
@@ -674,7 +681,7 @@ function gpuFrame(real, gap) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power());
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power()); }
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };

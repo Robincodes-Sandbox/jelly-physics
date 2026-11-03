@@ -3,10 +3,16 @@
 use super::Live;
 
 impl Live {
+    /// The picture's kernels: all of them, less the fire and smoke pixels' (the last) while heat is off, when there
+    /// are none (ADR 0074).
+    pub(crate) fn view_kernels(&self) -> &[crate::kernels::Op] {
+        &self.view_ops[..self.view_ops.len() - usize::from(!self.matter.heat.on)]
+    }
+
     /// The picture's kernels timed on the GPU, as `GpuMatter::profile` times a substep: phase "view" first, then each
     /// kernel. The draw to the screen is left out, one quad.
     pub fn profile_view(&self) -> Result<Vec<(String, f64, usize)>, String> {
-        let plan: Vec<(&'static str, &crate::kernels::Op)> = self.view_ops.iter().map(|op| ("view", op)).collect();
+        let plan: Vec<(&'static str, &crate::kernels::Op)> = self.view_kernels().iter().map(|op| ("view", op)).collect();
         self.matter.time(&plan)
     }
 
@@ -30,7 +36,7 @@ impl Live {
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("capture") });
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
-            g.encode(&mut pass, &self.view_ops);
+            g.encode(&mut pass, self.view_kernels());
         }
         draw_to(&self.draw, &self.draw_bind, &mut enc, &tex);
         enc.copy_texture_to_buffer(
