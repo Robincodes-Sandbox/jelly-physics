@@ -317,8 +317,8 @@ family = "solid"
 density_kg_m3 = 2400.0
 friction_angle_deg = 35.0
 restitution = 0.25
-colour_rgb = [128, 126, 120]
-colour_spread = 0.08
+colour_rgb = [170, 160, 144]   # warm and pale beside steel (pixel-game-4#59)
+colour_spread = 0.1
 specific_heat_j_kg_k = 880.0
 conductivity_w_m_k = 1.7
 emissivity = 0.92
@@ -333,8 +333,8 @@ family = "solid"
 density_kg_m3 = 7850.0
 friction_angle_deg = 31.0
 restitution = 0.55
-colour_rgb = [70, 76, 84]
-colour_spread = 0.04
+colour_rgb = [96, 116, 142]    # blue-grey, apart from concrete (pixel-game-4#59)
+colour_spread = 0.03
 specific_heat_j_kg_k = 490.0
 conductivity_w_m_k = 50.0
 emissivity = 0.3
@@ -441,3 +441,57 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 5.0e6
 source = "soil broken by an impact: soil's values without cohesion, bulk a little lower; cohesive grains heaped by an impact blow up on the GPU friction step (bug 1) (ADR 0064)"
+
+# pixel-game-4#59, ADR 0077: three liquids on shift+8, shift+9 and shift+0.
+[[material]]
+name = "mercury"
+family = "liquid"
+density_kg_m3 = 13534.0
+expansion_per_k = 1.81e-4  # ADR 0074: volumetric, 1/K
+viscosity_pa_s = 0.0015
+colour_rgb = [214, 218, 224]
+deep_rgb = [92, 98, 110]
+absorption_per_m = 60.0   # opaque: the look darkens it to the deep colour within a few pixels
+colour_spread = 0.0
+specific_heat_j_kg_k = 140.0
+conductivity_w_m_k = 8.3
+emissivity = 0.1
+temperature_c = 20.0
+source = "mercury at 20 C: 13534 kg/m3, 1.5 mPa s, volumetric expansion 1.81e-4 /K; c 140 J/kg K, k 8.3 W/m K, emissivity of a clean surface about 0.1 (CRC Handbook values from memory, unchecked); no surface tension in the engine, so it does not bead; no freezing point (-38.8 C) or boiling point (357 C) modelled (ADR 0077)"
+
+[[material]]
+name = "oobleck"
+family = "liquid"
+density_kg_m3 = 1240.0
+viscosity_pa_s = 3.0
+viscosity_sheared_pa_s = 10000.0
+shear_rate_critical_per_s = 5.0
+shear_exponent = 4
+colour_rgb = [236, 230, 212]
+deep_rgb = [196, 186, 162]
+absorption_per_m = 40.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 2500.0
+conductivity_w_m_k = 0.4
+emissivity = 0.95
+temperature_c = 20.0
+source = "cornflour and water 55:45 by mass: starch about 1550 kg/m3, so (0.55/1550 + 0.45/1000)^-1 = 1240 kg/m3; at rest a few Pa s, jamming past a critical shear rate of order 1 to 10 /s (Brown and Jaeger 2009; Fall et al. 2008), modelled as a Cross-type step to a cap of 1e4 Pa s, sharp at exponent 4 (ADR 0077); c and k mixed by mass from starch and water; all from memory, unchecked"
+
+[[material]]
+name = "liquid nitrogen"
+family = "liquid"
+density_kg_m3 = 807.0
+viscosity_pa_s = 0.00016
+colour_rgb = [214, 230, 240]
+deep_rgb = [150, 184, 206]
+absorption_per_m = 2.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 2040.0
+conductivity_w_m_k = 0.14
+emissivity = 0.5
+temperature_c = -195.8
+boil_c = -195.8
+vapour_latent_j_kg = 1.99e5
+vapour = "nitrogen"
+film_w_m2_k = 150.0
+source = "liquid nitrogen at its boiling point, -195.8 C at 1 atm: 807 kg/m3, 0.16 mPa s, c 2040 J/kg K, k 0.14 W/m K, latent heat of vaporisation 199 kJ/kg; Leidenfrost film boiling on warm surfaces, heat transfer coefficient of order 100 to 250 W/m2 K (cryogenics handbooks, from memory, unchecked); emissivity a guess; expansion left out, it never leaves its boiling point (ADR 0077)"

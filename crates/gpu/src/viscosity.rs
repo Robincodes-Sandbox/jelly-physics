@@ -47,10 +47,15 @@ pub(crate) fn ops(
         .zip(&taken.viscosity_curve)
         .map(|(&mu, c)| c.map_or([mu, 0.0, 0.0, 0.0], |(_, hot, cold, slope)| [mu, hot, cold, slope]))
         .collect();
-    // The coarse sum's scale: a cell of the densest viscous liquid at the stiffest viscosity fits in 2^30.
-    let mu_max = taken.viscosity.iter().zip(&taken.viscosity_curve).map(|(&mu, c)| c.map_or(mu, |c| c.0)).fold(1.0, f32::max);
+    // The coarse sum's scale: a cell of the densest viscous liquid at the stiffest viscosity fits in 2^30, sheared
+    // included (ADR 0077).
+    let stiffest = |(&mu, c): (&f32, &Option<(f32, f32, f32, f32)>)| c.map_or(mu, |c| c.0);
+    let rates = taken.viscosity.iter().zip(&taken.viscosity_rate).map(|(&mu, r)| mu * (1.0 + r[0].max(0.0)));
+    let mu_max = taken.viscosity.iter().zip(&taken.viscosity_curve).map(stiffest).chain(rates).fold(1.0, f32::max);
     let coarse = (1u32 << 30) as f32 / (CELL_PARTICLES * taken.viscous_ratio_max * mu_max);
     mats[0] = [taken.viscosity_min, rho_ref, coarse, 0.0];
+    // The shear-rate rows after the curves, one per id (viscosity_mu.wgsl reads the second half).
+    mats.extend_from_slice(&taken.viscosity_rate);
     let mats = gpu.storage_init("viscous materials", bytemuck::cast_slice(&mats));
     let m = gpu.module("viscosity", include_str!("shaders/viscosity.wgsl"), 10);
     let bufs = [b.parts, b.count, b.kind, b.cell, b.acc, b.wf, b.vel, &vsum, &fv, &mats];

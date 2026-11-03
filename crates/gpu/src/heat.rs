@@ -123,7 +123,7 @@ impl Heat {
         }
         let cap = |m: &jp_materials::Material| m.density_kg_m3 * s * s * s * m.specific_heat_j_kg_k;
         let cap_max = rows.iter().map(|m| cap(m)).fold(1e-12f32, f32::max);
-        let k_max = rows.iter().map(|m| m.conductivity_w_m_k).fold(1e-12f32, f32::max);
+        let k_max = rows.iter().map(|m| m.face_conductivity_w_m_k(s)).fold(1e-12f32, f32::max);
         let span = lo.abs().max(hi.abs()).max(1.0);
         let cap_unit = CELL_PARTICLES * cap_max / FULL_SCALE;
         let heat_unit = cap_unit * span;
@@ -147,7 +147,8 @@ impl Heat {
             // Vaporising (ADR 0052): the boiling point from 20 C (none: past any clamp), J/kg, the species.
             let vapour = match m.vapour {
                 Some(Vapour::Fuel) => 1.0,
-                Some(Vapour::Steam) => 4.0,
+                // Nitrogen rides in the steam slot (ADR 0077): the fog it shows is the air's moisture it chills.
+                Some(Vapour::Steam | Vapour::Nitrogen) => 4.0,
                 None => 0.0,
             };
             let boil = m.boil_c.map_or(f32::MAX, |b| b - AMBIENT_C);
@@ -174,7 +175,8 @@ impl Heat {
             let row = [
                 cap(m),
                 m.specific_heat_j_kg_k,
-                m.conductivity_w_m_k,
+                // A film-boiling liquid's half cell is its vapour film's (ADR 0077).
+                m.face_conductivity_w_m_k(s),
                 m.emissivity,
                 h,
                 p.melt_c - AMBIENT_C,

@@ -37,6 +37,9 @@ pub(crate) struct Taken {
     /// Per material id: how the viscosity follows enthalpy (ADR 0045), as `Material::viscosity_curve` gives it, for
     /// the viscous liquids that have one.
     pub viscosity_curve: Vec<Option<(f32, f32, f32, f32)>>,
+    /// Per material id: how the viscosity follows the shear rate (ADR 0077), [sheared over rest viscosity less one,
+    /// one over the critical rate 1/s, the exponent, 0]; all zero where it does not.
+    pub viscosity_rate: Vec<[f32; 4]>,
     /// The largest density relative to the reference among the viscous liquids.
     pub viscous_ratio_max: f32,
 }
@@ -58,8 +61,16 @@ impl Taken {
         let viscous = |id: u16| liquid(id).filter(|m| m.viscosity_pa_s >= min);
         let viscosity = all.clone().map(|id| viscous(id).map_or(0.0, |m| m.viscosity_pa_s)).collect();
         let viscosity_curve = all.clone().map(|id| viscous(id).and_then(|m| m.viscosity_curve())).collect();
+        let viscosity_rate = all
+            .clone()
+            .map(|id| {
+                viscous(id).filter(|m| m.shear_exponent > 0).map_or([0.0; 4], |m| {
+                    [m.viscosity_sheared_pa_s / m.viscosity_pa_s - 1.0, 1.0 / m.shear_rate_critical_per_s, m.shear_exponent.min(8) as f32, 0.0]
+                })
+            })
+            .collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, freezes, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscous_ratio_max }
+        Taken { excess, granular, freezes, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
     }
 
     /// Kinematic viscosity per material id below 32, m^2/s, as solved for: the viscous liquids' at their hot point,

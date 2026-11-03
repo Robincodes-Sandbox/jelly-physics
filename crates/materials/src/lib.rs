@@ -41,6 +41,16 @@ pub struct Material {
     pub viscosity_cold_pa_s: f32,
     #[serde(default)]
     pub temperature_cold_c: f32,
+    /// Rate-dependent viscosity (ADR 0077): the viscosity a liquid tends to when sheared far past
+    /// `shear_rate_critical_per_s`, the shear rate where it is halfway there, and how sharp the step is (an integer, so
+    /// the CPU's power is repeated multiplication). Above `viscosity_pa_s` it thickens under shear (oobleck), below it
+    /// it thins. Zero exponent: the viscosity does not follow the rate.
+    #[serde(default)]
+    pub viscosity_sheared_pa_s: f32,
+    #[serde(default)]
+    pub shear_rate_critical_per_s: f32,
+    #[serde(default)]
+    pub shear_exponent: u32,
     #[serde(default)]
     pub friction_angle_deg: f32,
     #[serde(default)]
@@ -92,6 +102,11 @@ pub struct Material {
     pub vapour_latent_j_kg: f32,
     #[serde(default)]
     pub vapour: Option<Vapour>,
+    /// Film boiling (ADR 0077): a liquid that boils on contact (Leidenfrost) meets what it touches through a film of its
+    /// vapour, this heat transfer coefficient, W/m2 K; its half cell of conduction is replaced by the film's where that
+    /// conducts better. Zero for none.
+    #[serde(default)]
+    pub film_w_m2_k: f32,
     /// Dissolving (ADR 0053): a grain that goes into the liquid `soluble_in` up to `solubility_kg_kg` a kg of it, at the
     /// rate diffusion from grains `grain_m` across of `crystal_density_kg_m3` gives (`diffusivity_m2_s`); the
     /// solution's density rises by `solution_density_kg_m3` times the dissolved mass fraction.
@@ -126,6 +141,9 @@ pub struct Material {
 pub enum Vapour {
     Steam,
     Fuel,
+    /// Nitrogen boiled off a cryogenic liquid (ADR 0077). The air carries it in the steam slot: what shows is the fog
+    /// of the air's moisture it chills, and the air's temperature does the rest, so the cold vapour sinks.
+    Nitrogen,
 }
 
 /// The ambient temperature enthalpy is measured from: a zeroed enthalpy is 20 C (ADR 0043).
@@ -355,6 +373,29 @@ impl Material {
         (self.viscosity_pa_s * (slope * (h_hot - h)).exp()).clamp(THINNEST_PA_S, cold)
     }
 
+    /// The factor the shear rate `gd` (1/s, the second invariant of the strain rate) multiplies the viscosity by
+    /// (ADR 0077): a Cross-type step from 1 at rest to `viscosity_sheared_pa_s / viscosity_pa_s` far past the critical
+    /// rate, s^m / (1 + s^m) of the way at s = gd over it. Exactly 1 for a row without the keys. No `powf`: the CPU
+    /// stays bit-identical across targets.
+    pub fn rate_factor(&self, gd: f32) -> f32 {
+        if self.shear_exponent == 0 {
+            return 1.0;
+        }
+        let s = (gd / self.shear_rate_critical_per_s).clamp(0.0, 1e3);
+        let mut sm = 1.0f32;
+        for _ in 0..self.shear_exponent.min(8) {
+            sm *= s;
+        }
+        1.0 + (self.viscosity_sheared_pa_s / self.viscosity_pa_s - 1.0) * sm / (1.0 + sm)
+    }
+
+    /// The conductivity a pixel of it presents across a face at pixel size `s` m: its own, or for a film-boiling liquid
+    /// (ADR 0077) the film's over the half cell, `film_w_m2_k s / 2`, where that is more. The film is always there: such
+    /// a liquid spawns at its boiling point and nothing in the box is colder.
+    pub fn face_conductivity_w_m_k(&self, s: f32) -> f32 {
+        self.conductivity_w_m_k.max(self.film_w_m2_k * s * 0.5)
+    }
+
     /// The cold end of the viscosity curve as the GPU reads it: (viscosity there Pa s, enthalpy at the hot point,
     /// enthalpy at the cold point, d ln viscosity per J/kg of cooling).
     pub fn viscosity_curve(&self) -> Option<(f32, f32, f32, f32)> {
@@ -461,6 +502,14 @@ mod tests {
         refused(&sand.replace("emissivity=0.9", "emissivity=1.2"), "emissivity");
         refused(&sand.replace("temperature_c=20.0\n", ""), "needs temperature_c");
         refused(&sand.replace("specific_heat_j_kg_k=800.0", "specific_heat_j_kg_k=0.0"), "specific_heat_j_kg_k");
+        // ADR 0077: the shear-rate keys together and in range; the factor 1 at rest, halfway at the critical rate.
+        let rated = curve("viscosity_sheared_pa_s=1.0\nshear_rate_critical_per_s=5.0\nshear_exponent=2\n");
+        let t = Table::parse(&format!("[[material]]\n{rated}")).unwrap();
+        let m = t.get(MaterialId(1)).unwrap();
+        assert!(m.rate_factor(0.0) == 1.0 && close(m.rate_factor(5.0), 0.5 * (1.0 + 1000.0)) && close(m.rate_factor(1e9), 1.0 + 999.0 * 1e6 / (1.0 + 1e6)));
+        refused(&curve("viscosity_sheared_pa_s=1.0\n"), "go together");
+        refused(&rated.replace("shear_exponent=2", "shear_exponent=9"), "shear_exponent = 9 is out of range");
+        refused(&curve("film_w_m2_k=150.0\n"), "film_w_m2_k needs a boiling point");
         let e = Table::parse(&format!("[[material]]\n{sand}[[material]]\n{sand}")).unwrap_err();
         assert!(e.0.contains("name is taken"), "{e}");
     }
