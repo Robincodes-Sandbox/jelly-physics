@@ -215,7 +215,7 @@ source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, ty
 [[material]]
 name = "tar"
 family = "liquid"
-density_kg_m3 = 1030.0
+density_kg_m3 = 1030.0   # #93 checked: paving bitumen specific gravity 1.01 to 1.06 at 25 C (ASTM D70, Raha 60/70 and 85/100 data sheets), 1046 kg/m3 at 15 C (HPCL VG 40 test report); coal tar would be 1150 to 1250, but this is bitumen
 expansion_per_k = 6.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 1e5      # at 20 C: stiff, it folds and traps; through 1.5 Pa s at 120 C when heated
 viscosity_cold_pa_s = 9.2e5
