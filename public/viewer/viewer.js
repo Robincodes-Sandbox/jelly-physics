@@ -6,7 +6,8 @@
 import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
 import { along, Stroke, drawOverlay, download } from './tools.js';
-import { openRadial } from './radial.js';
+import { openRadial, radialPad } from './radial.js';
+import * as gamepad from './gamepad.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
 import * as session from './session.js';
@@ -291,20 +292,25 @@ async function start(bytes) {
   }, { passive: false });
   // In drop mode on the CPU path, pressed on a body the pointer is a hand, and with a solid it draws a body's
   // rectangle. In draw mode the stroke grows until the release, and then becomes its material.
-  canvas.onpointerdown = (e) => {
-    if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
-    canvas.setPointerCapture(e.pointerId);
-    pointer.down = true; pointer.erase = mode === 'erase' || e.shiftKey || phone.erasing(); pointer.push = e.altKey; at(e);
+  // A press at client (e.clientX, e.clientY), from the pointer or a controller (gamepad.js).
+  const press = (e, erase, push) => {
+    pointer.down = true; pointer.erase = erase; pointer.push = push; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
     if (view || mode !== 'drop') return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
     const solid = jp.jp_material_family(h, material) === 0;
     pointer.rect = !pointer.erase && !pointer.grab && solid ? [pointer.x, pointer.y] : null;
   };
+  canvas.onpointerdown = (e) => {
+    if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
+    canvas.setPointerCapture(e.pointerId);
+    press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
+  };
   canvas.onpointermove = (e) => { at(e); dirty = true; };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
   canvas.onpointerleave = () => { pointer.inside = false; dirty = true; };
-  canvas.onpointerup = () => {
+  const release = () => {
+    if (!pointer.down) return;
     if (pointer.grab) jp.jp_release(h);
     if (pointer.rect) {
       const [x0, y0, x1, y1] = box();
@@ -318,7 +324,8 @@ async function start(bytes) {
     }
     pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
-  pane = { h, w, ht, label, view, adapter, canvas, replay, pressureMap, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0 };
+  canvas.onpointerup = release;
+  pane = { h, w, ht, label, view, adapter, canvas, replay, pressureMap, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   maps.temp.disabled = !view;
   maps.pressure.hidden = !pressureMap;
   if (view && maps.temp.on) view.temperature_view(true);
@@ -338,8 +345,61 @@ async function start(bytes) {
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
 }
+// The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
+const TOOLS = ['drop', 'draw', ...(HEAT_TOOL ? ['heat'] : [])];
+let beforeErase = 'drop';
+const options = () => [...$('res').querySelectorAll('[role=option]:not(:disabled)')];
+const pad = {
+  connected(id) {
+    $('pad-now').textContent = id ? `connected: ${id}` : 'none connected';
+    if (!id) { pointer.inside = false; dirty = true; }
+  },
+  modal: () => !$('ask').hidden ? 'ask' : !$('res').querySelector('[role=listbox]').hidden ? 'list' : null,
+  answer: (ok) => $(ok || $('ask-no').hidden ? 'ask-yes' : 'ask-no').click(),
+  list(d) {
+    if (d === null) { $('res').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
+    const all = options(), i = all.indexOf(document.activeElement);
+    if (d === 0) { (all[i] ?? all.find((o) => o.classList.contains('on')))?.click(); return; }
+    all[Math.max(0, Math.min(all.length - 1, (i < 0 ? 0 : i) + d))]?.focus();
+  },
+  box: () => pane?.canvas.getBoundingClientRect(),
+  point(x, y) { pane.at({ clientX: x, clientY: y }); pad.show(x, y); },
+  show(x, y) { if (!pointer.inside) { pointer.inside = true; dirty = true; } cursor.moveTo(x, y); },
+  aim(rad, share) { hose.set(rad, share); dirty = true; },
+  press: (x, y, erase) => pane.press({ clientX: x, clientY: y }, erase || mode === 'erase', false),
+  release: () => pane?.release(),
+  size(d) {
+    const s = $('brush');
+    s.selectedIndex = Math.max(0, Math.min(hose.top(s), s.selectedIndex + d));
+    showSize(); dirty = true;
+  },
+  // Along the materials, skipping those the path does not offer; up and down a row of four.
+  step(d) {
+    const all = [...$('palette').children];
+    let i = all.findIndex((b) => b.classList.contains('on'));
+    if (!all.length) return;
+    i = Math.max(0, Math.min(all.length - 1, i + d));
+    while (all[i]?.disabled) i += Math.sign(d);
+    if (all[i] && !all[i].classList.contains('on')) all[i].click();
+  },
+  wheel(open, x, y) {
+    if (!open) { radialPad()?.take(); return false; }
+    if (!pane) return false;
+    radial(x, y, pane.h);
+    return !!radialPad();
+  },
+  steer: (dx, dy) => radialPad()?.steer(dx, dy),
+  wheelMode: () => radialPad()?.next(),
+  cycle: () => setMode(TOOLS[(TOOLS.indexOf(mode) + 1) % TOOLS.length]),
+  erase() { if (mode === 'erase') setMode(beforeErase); else { beforeErase = mode; setMode('erase'); } },
+  pause: () => $('pause').click(),
+  quality() { if (!$('res').hidden) $('res').querySelector('.drop-btn').click(); },
+  restart: () => ask('This will restart the simulation. Are you sure?', 'restart', () => start()),
+};
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
-globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view };
+globalThis.jpDebug = { lose: () => pane?.view?.lose(), view: () => pane?.view,
+  // What the controller has done, for the checks (tools/pad-check.mjs).
+  pad: () => ({ ...gamepad.state(), mode, material: pane && material ? materialName(pane.h, material) : '', brush: $('brush').value, aim: hose.aimRad(), level: hose.level(), paused, pointer: { ...pointer } }) };
 
 // The right button's menu at the pointer: a mode, then one of its materials.
 function radial(x, y, h) {
@@ -535,6 +595,7 @@ let fps = 0, frames = 0, fpsFrom = 0, tps = 0, ticked = 0;
 let stepMs = 0, drawMs = 0, frameMs = 16.7;
 
 function frame(now) {
+  gamepad.poll(now, pad);
   const gap = (now - last) / 1000;
   const real = Math.min(gap, 0.1);
   frameMs = 0.9 * frameMs + 0.1 * (now - last);

@@ -29,6 +29,8 @@ export function setDepth(name) {
   depth.textContent = name;
 }
 document.addEventListener('pointermove', (e) => { cx = e.clientX; cy = e.clientY; }, { passive: true });
+// A controller's cursor, at client (x, y).
+export function moveTo(x, y) { cx = x; cy = y; }
 
 // The share of the heat tool's rate to apply now, called while it is held: FLOOR at the press, rising to 1 at RAMP_S.
 export function power() {

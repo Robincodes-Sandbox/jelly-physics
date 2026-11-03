@@ -68,6 +68,13 @@ export function key(e, wasd) {
   return true;
 }
 
+// A controller's stick: the aim from an angle (radians, 0 straight down, positive to the right) and the pressure from a
+// share of the range, both on the keys' steps so the gauge reads the same.
+export function set(rad, share) {
+  aim = wrap(Math.round(rad / AIM_STEP));
+  step = Math.min(STEPS - 1, Math.max(0, Math.round(share * (STEPS - 1))));
+}
+
 export const aimRad = () => aim * AIM_STEP;
 // The share of the range the pressure stands at, 0 to 1.
 export const level = () => step / (STEPS - 1);

@@ -13,7 +13,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 import { target, keyOf, bind } from './prefs.js';
 
-let root = null, onkey = null;
+let root = null, onkey = null, pad = null;
 
 const rad = (d) => (d * Math.PI) / 180;
 const pt = (r, a) => `${(Math.cos(rad(a)) * r).toFixed(2)} ${(Math.sin(rad(a)) * r).toFixed(2)}`;
@@ -125,6 +125,22 @@ export function openRadial(x, y, modes, items, choose, current) {
     if (h[0] === 'mode') { shown = h[1]; draw(); return; }
     if (h[0] === 'centre' || Math.hypot(e.clientX - cx, e.clientY - cy) > outer + 24) closeRadial();
   };
+  // A controller's stick points into the ring of the mode shown: (dx, dy) a direction, its length 0 to 1; near the
+  // middle it points at nothing. `next` shows the next mode's ring; `take` picks what it points at (a mode without
+  // materials, erase, is taken as shown), or closes.
+  pad = {
+    steer(dx, dy) {
+      const m = Math.hypot(dx, dy);
+      const h = m < 0.5 ? ['centre'] : hit(cx + (dx / m) * (MODES + outer) / 2, cy + (dy / m) * (MODES + outer) / 2);
+      if (JSON.stringify(h) !== JSON.stringify(hot)) { hot = h; draw(); }
+    },
+    next() { shown = modes[(modes.findIndex(([m]) => m === shown) + 1) % modes.length][0]; hot = null; draw(); },
+    take() {
+      const h = hot?.[0] === 'item' ? hot : lists[shown].length ? null : ['mode', shown];
+      if (!(h && take(h))) closeRadial();
+    },
+    hot: () => hot,
+  };
   root.oncontextmenu = (e) => e.preventDefault();
   addEventListener('keydown', escape, true);
   document.body.append(root);
@@ -141,10 +157,13 @@ export function closeRadial() {
   root?.remove();
   root = null;
   onkey = null;
+  pad = null;
   removeEventListener('keydown', escape, true);
 }
 
 export const radialOpen = () => root !== null;
+// The open menu's controller hooks (steer, next, take, hot), or null.
+export const radialPad = () => pad;
 
 function escape(e) {
   if (e.key === 'Escape') { e.stopPropagation(); closeRadial(); }

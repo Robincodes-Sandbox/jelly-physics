@@ -106,6 +106,8 @@ canvas{image-rendering:pixelated;display:block}
 #info h2{margin:4px 0 0;font-size:10px;font-weight:400;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
 #stats{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0}
 #stats dt{color:var(--dim)} #stats dd{margin:0;font-variant-numeric:tabular-nums}
+#pad{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0} #pad dt{color:var(--dim)} #pad dd{margin:0}
+#pad-now{color:var(--dim)}
 #info .src{display:none}
 #info .row{flex-wrap:wrap}
 #rec.live{color:var(--erase);border-color:var(--erase)}
@@ -226,6 +228,22 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button id="rec" title="record what happens from here, then say what is wrong; saved to recordings/ for a fix">rec</button>
       <button id="csv" hidden title="the metrics of every tick recorded">csv</button>
     </div>
+    <h2>controller</h2>
+    <div id="pad-now">none connected</div>
+    <dl id="pad">
+      <dt>left stick</dt><dd>hose aim and pressure</dd>
+      <dt>right stick</dt><dd>move the cursor</dd>
+      <dt>RT / LT</dt><dd>hold to pour / erase</dd>
+      <dt>RB / LB</dt><dd>brush size up / down</dd>
+      <dt>d-pad</dt><dd>materials; up and down a row</dd>
+      <dt>Y held</dt><dd>wheel: right stick picks, A the next tool, let go to choose</dd>
+      <dt>A</dt><dd>next tool</dd>
+      <dt>B</dt><dd>erase on and off</dd>
+      <dt>X</dt><dd>pause</dd>
+      <dt>start</dt><dd>quality (d-pad, A picks, B closes)</dd>
+      <dt>back</dt><dd>restart, asked first</dd>
+      <dt>dialogs</dt><dd>A confirms, B cancels</dd>
+    </dl>
     <div class="row"><a href="report/">report</a><a href="cases/">cases</a><a href="compare/">compare</a></div>
     <section id="branch-notes"></section>
   </div>

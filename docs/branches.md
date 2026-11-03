@@ -56,9 +56,16 @@ Merge after the engine work (#53, #54).
   and with touch at 390x844 and 844x390 where the tools must not cover the canvas; shots in target/layout/),
   backdrop-check, frames-check, and a recording replayed print for print.
 - `tools/body-probe.mjs` drives the removed `#inplace` and drop bodies; it no longer applies to this viewer.
+- A controller (pixel-game-4#64, `public/viewer/gamepad.js`, the standard layout an Xbox pad reports): left stick the
+  hose's aim and pressure (kept on letting go), right stick the cursor, RT/LT hold to pour/erase, RB/LB brush size,
+  d-pad the materials (up and down a row of four), Y held the wheel (right stick picks, A the next tool's ring, let go
+  to choose), A next tool, B erase on and off, X pause, Start the quality list, Back restart after the dialog. Dead
+  zones 0.15, triggers at 0.3. The mapping is in the info panel. `tools/pad-check.mjs [url]` stubs the pad and checks
+  each control from `jpDebug.pad()`, on both paths.
 
 ### Try
 - Press 1-0 and shift+1-7; Q B E; WASD under the hose; G asks, then steps the quality (low, high, ultra); I opens the readings.
+- Plug in an Xbox controller and press any button: the info panel says it is connected and lists the buttons.
 - Resize the window: no scrollbars, the play area keeps the space left, centred on a wide screen.
 - On a phone, or devtools at 390x844 and 844x390: canvas on top or beside, touch to pour.
 
