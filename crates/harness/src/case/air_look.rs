@@ -134,7 +134,14 @@ mod tests {
     #[test]
     fn mirrors_the_shader() {
         let wgsl = include_str!("../../../gpu/src/shaders/airview.wgsl");
-        for line in ["const SOOT_EXT: f32 = 8600.0;", "const FOG_EXT: f32 = 150.0;", "vec3<f32>(0.3, 0.29, 0.28)", "(t - 500.0) / 1300.0", "(t - 500.0) / 400.0", "(100.0 - t) / 20.0"] {
+        for line in [
+            "const SOOT_EXT: f32 = 8600.0;",
+            "const FOG_EXT: f32 = 150.0;",
+            "vec3<f32>(0.3, 0.29, 0.28)",
+            "(t - 500.0) / 1300.0",
+            "(t - 500.0) / 400.0",
+            "(100.0 - t) / 20.0",
+        ] {
             assert!(wgsl.contains(line), "airview.wgsl no longer has `{line}`: update air_look.rs to match");
         }
     }

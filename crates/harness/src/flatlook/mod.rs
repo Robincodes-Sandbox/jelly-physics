@@ -115,7 +115,23 @@ impl std::fmt::Display for Measure {
 /// Every one-frame measure.
 pub fn all(f: &Frame) -> Vec<Measure> {
     let (v, h) = streaks(f);
-    vec![v, h, edges(f), holes(f), under_water(f), meniscus(f), crests(f), slabs(f), cracks(f), glass_lines(f), opaque_water(f), dark_faces(f), meniscus_climb(f), meniscus_teeth(f), jet_width(f)]
+    vec![
+        v,
+        h,
+        edges(f),
+        holes(f),
+        under_water(f),
+        meniscus(f),
+        crests(f),
+        slabs(f),
+        cracks(f),
+        glass_lines(f),
+        opaque_water(f),
+        dark_faces(f),
+        meniscus_climb(f),
+        meniscus_teeth(f),
+        jet_width(f),
+    ]
 }
 
 /// Each measure's overlay colour, by its name.

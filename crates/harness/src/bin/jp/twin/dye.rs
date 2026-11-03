@@ -1,9 +1,9 @@
 //! Dye pictures: every particle as its pixel, coloured by where it started, on both paths, and the separation of each pair.
 
-use super::setups::Geo;
-use super::sample::Sample;
-use super::tracer::separations;
 use super::Series;
+use super::sample::Sample;
+use super::setups::Geo;
+use super::tracer::separations;
 use jp_harness::media;
 use jp_render::Image;
 use std::path::Path;
@@ -71,11 +71,17 @@ pub fn write(dir: &Path, geo: &Geo, cpu: &Series, gpu: &Series, paired: bool) ->
 }
 
 pub fn legend() -> String {
-    let stops: String = (0..=8).map(|i| {
-        let c = ramp(i as f32);
-        format!(r##"<stop offset="{}" stop-color="rgb({},{},{})"/>"##, f64::from(i) / 8.0, c[0], c[1], c[2])
-    }).collect();
-    let keys: String = DYES.iter().enumerate().map(|(i, c)| format!(r##"<rect x="{}" y="4" width="10" height="10" fill="rgb({},{},{})"/>"##, 340 + i * 14, c[0], c[1], c[2])).collect();
+    let stops: String = (0..=8)
+        .map(|i| {
+            let c = ramp(i as f32);
+            format!(r##"<stop offset="{}" stop-color="rgb({},{},{})"/>"##, f64::from(i) / 8.0, c[0], c[1], c[2])
+        })
+        .collect();
+    let keys: String = DYES
+        .iter()
+        .enumerate()
+        .map(|(i, c)| format!(r##"<rect x="{}" y="4" width="10" height="10" fill="rgb({},{},{})"/>"##, 340 + i * 14, c[0], c[1], c[2]))
+        .collect();
     format!(
         r##"<svg viewBox="0 0 410 30" width="410" height="30" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="10"><defs><linearGradient id="s">{stops}</linearGradient></defs><rect x="40" y="4" width="200" height="8" fill="url(#s)"/><text x="38" y="12" fill="#6c6f77" text-anchor="end">0</text><text x="244" y="12" fill="#6c6f77">8 px</text><text x="140" y="24" fill="#6c6f77" text-anchor="middle">separation, panel 3</text>{keys}<text x="370" y="26" fill="#6c6f77" text-anchor="middle">dye: 16 px blocks</text></svg>"##
     )

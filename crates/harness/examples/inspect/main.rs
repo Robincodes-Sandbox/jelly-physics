@@ -31,9 +31,9 @@ mod plan;
 
 use jp_gpu::Live;
 use jp_harness::flats;
-use jp_materials::Family;
 use jp_harness::run::new_sim;
-use jp_harness::scenes::{self, SceneId, SANDBOX_H, SANDBOX_W, WALL};
+use jp_harness::scenes::{self, SANDBOX_H, SANDBOX_W, SceneId, WALL};
+use jp_materials::Family;
 use plan::Scenario;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -111,7 +111,16 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let dt = 1.0 / hz as f32;
     let pixel_m = sim.settings.pixel_size_m;
     let names: Vec<String> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).map_or(String::new(), |x| x.name.clone())).collect();
-    let geo = draw::Geo { k, d, w: ((SANDBOX_W + 2 * WALL) * d) as usize, h: (flats::STRIDE * d) as usize, box_h: (SANDBOX_H + 2 * WALL) * d, pixel_m, view_x0: view.x0, view_y0: view.y0 };
+    let geo = draw::Geo {
+        k,
+        d,
+        w: ((SANDBOX_W + 2 * WALL) * d) as usize,
+        h: (flats::STRIDE * d) as usize,
+        box_h: (SANDBOX_H + 2 * WALL) * d,
+        pixel_m,
+        view_x0: view.x0,
+        view_y0: view.y0,
+    };
     let colours = draw::colours(&look, &sim.table);
     let grains: Vec<bool> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).is_some_and(|x| x.family == Family::Granular)).collect();
     let liquids: Vec<bool> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).is_some_and(|x| x.family == Family::Liquid)).collect();

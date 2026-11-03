@@ -4,7 +4,7 @@
 //! Each body's velocity is an unknown of the pressure solve (ADR 0042, `shaders/couple.wgsl`). Recorded apart from
 //! the substep and encoded only while there are bodies.
 
-use crate::kernels::{groups, Cfg, Dispatch, Gpu, Op};
+use crate::kernels::{Cfg, Dispatch, Gpu, Op, groups};
 use bytemuck::{Pod, Zeroable};
 
 /// Bodies the GPU path holds at once: the stamps' words go up to this plus 2.

@@ -8,10 +8,10 @@
 //! and identifies nothing. Flats cases take the GPU one at a time. The camera's drift restarts at each sample, where the
 //! cards are drawn, so it stays near its rest pose: frames compare across samples, pours land where they are aimed.
 
-use super::flats_measure::{self as fm, Filter, Frame, Sample};
-use super::run::{always, judge, CaseRun};
-use super::solver_log;
 use super::Case;
+use super::flats_measure::{self as fm, Filter, Frame, Sample};
+use super::run::{CaseRun, always, judge};
+use super::solver_log;
 use crate::flats;
 use crate::scenes::{self, SceneId, WALL};
 use jp_gpu::{Input, Live};
@@ -201,7 +201,20 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     for sp in &case.series {
         series.push((sp.name.clone(), fm::image_unit(&sp.measure).unwrap_or_else(|| fm::unit(&sp.measure)), vec![]));
     }
-    let mut out = CaseRun { case: case.clone(), t: vec![], series, look: vec![], speed: vec![], heat: vec![], judged: vec![], hash: 0, ms_tick: 0.0, work: 0.0, raw: None, columns: None };
+    let mut out = CaseRun {
+        case: case.clone(),
+        t: vec![],
+        series,
+        look: vec![],
+        speed: vec![],
+        heat: vec![],
+        judged: vec![],
+        hash: 0,
+        ms_tick: 0.0,
+        work: 0.0,
+        raw: None,
+        columns: None,
+    };
 
     let water = sim.table.id("water").map_or(0, |m| m.0);
     let dt = 1.0 / hz as f32;
@@ -305,7 +318,8 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             }
             .map_err(|e| format!("{}: {}: {e}", case.id, sp.name))?;
             if let Some(other) = &sp.minus {
-                let o = out.series.iter().find(|x| &x.0 == other).and_then(|x| x.2.last()).ok_or(format!("{}: minus {other}: no such earlier series", case.id))?;
+                let o =
+                    out.series.iter().find(|x| &x.0 == other).and_then(|x| x.2.last()).ok_or(format!("{}: minus {other}: no such earlier series", case.id))?;
                 v -= o;
             }
             out.series[DEFAULT.len() + i].2.push(v);
@@ -347,4 +361,3 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     judge(&mut out, &guards)?;
     Ok(out)
 }
-

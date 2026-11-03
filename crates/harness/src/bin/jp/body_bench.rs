@@ -6,7 +6,7 @@
 //! non-zero over budget.
 
 use jp_harness::run::{self, commands_at};
-use jp_harness::scenes::{SceneId, SANDBOX_W, WALL};
+use jp_harness::scenes::{SANDBOX_W, SceneId, WALL};
 use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::process::ExitCode;
 
@@ -82,10 +82,7 @@ pub(crate) fn run(a: &[String]) -> Result<ExitCode, String> {
     );
     let ratio = beside[1] / alone[1];
     let verdict = if ratio <= BUDGET { "PASS" } else { "WRONG" };
-    println!(
-        "active screen (topple and pour): {:.3} ms/tick, beside {n} sleeping ({awake} awake at start) {:.3} ms/tick",
-        alone[1], beside[1]
-    );
+    println!("active screen (topple and pour): {:.3} ms/tick, beside {n} sleeping ({awake} awake at start) {:.3} ms/tick", alone[1], beside[1]);
     println!("ratio {ratio:.3}, budget {BUDGET:.2}: {verdict}");
     Ok(if ratio <= BUDGET { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }

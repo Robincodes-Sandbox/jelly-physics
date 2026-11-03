@@ -85,7 +85,15 @@ pub struct Meta<'a> {
 
 pub fn write(dir: &Path, kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, a: &Analysis, m: &Meta) -> Result<(), String> {
     let lim = figures::eta_limit(geo, cpu, gpu);
-    let mut h = format!(r#"<!doctype html><meta charset="utf-8"><title>twin {0}</title><style>{CSS}</style><h1>twin: {0}</h1><div class="dim">cpu (settle off) against gpu from one world, {1} s, a sample every {2} ticks. commit {3}; gpu {4}; overrides {5}. <a href="../">all setups</a>; <a href="cpu.csv">cpu.csv</a> <a href="gpu.csv">gpu.csv</a> <a href="surface_cpu.csv">surface_cpu.csv</a> <a href="surface_gpu.csv">surface_gpu.csv</a></div>"#, kind.name(), m.seconds, m.every, m.commit, m.adapter, m.sets);
+    let mut h = format!(
+        r#"<!doctype html><meta charset="utf-8"><title>twin {0}</title><style>{CSS}</style><h1>twin: {0}</h1><div class="dim">cpu (settle off) against gpu from one world, {1} s, a sample every {2} ticks. commit {3}; gpu {4}; overrides {5}. <a href="../">all setups</a>; <a href="cpu.csv">cpu.csv</a> <a href="gpu.csv">gpu.csv</a> <a href="surface_cpu.csv">surface_cpu.csv</a> <a href="surface_gpu.csv">surface_gpu.csv</a></div>"#,
+        kind.name(),
+        m.seconds,
+        m.every,
+        m.commit,
+        m.adapter,
+        m.sets
+    );
     h.push_str("<h2>summary</h2>");
     h.push_str(&table(&a.rows));
     h.push_str("<h2>surface, space-time: eta = top of water minus its starting level; time runs down, one scale for all three</h2><div class=\"row\">");
@@ -111,7 +119,10 @@ pub fn write(dir: &Path, kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, a: &
     h.push_str("</div>");
     let picks = figures::quiver_times(cpu.samples.len());
     let v_ref = figures::arrow_ref(&picks, cpu, gpu);
-    h.push_str(&format!("<h2>velocity, mean per 8 px bin of 8 or more particles; an arrow of 12 px is {} m/s in every panel; white line is the surface</h2>", num(v_ref)));
+    h.push_str(&format!(
+        "<h2>velocity, mean per 8 px bin of 8 or more particles; an arrow of 12 px is {} m/s in every panel; white line is the surface</h2>",
+        num(v_ref)
+    ));
     for i in picks {
         h.push_str("<div class=\"row\">");
         for (s, g) in [(cpu, false), (gpu, true)] {
@@ -125,14 +136,23 @@ pub fn write(dir: &Path, kind: Kind, geo: &Geo, cpu: &Series, gpu: &Series, a: &
 
 #[allow(clippy::type_complexity, reason = "the rows and series one() returns, passed through unchanged")]
 pub fn write_index(dir: &Path, done: &[(Kind, Vec<Row>, Vec<(f64, f64)>)]) -> Result<(), String> {
-    let mut h = format!(r#"<!doctype html><meta charset="utf-8"><title>twin</title><style>{CSS}</style><h1>twin: cpu against gpu</h1><div class="dim">same world on both paths, judged against theory. <a href="../">sandbox</a></div><h2>setups</h2><table><tr><th>setup</th><th>cpu WRONG</th><th>gpu WRONG</th><th>surface rms gpu vs cpu, mean</th></tr>"#);
+    let mut h = format!(
+        r#"<!doctype html><meta charset="utf-8"><title>twin</title><style>{CSS}</style><h1>twin: cpu against gpu</h1><div class="dim">same world on both paths, judged against theory. <a href="../">sandbox</a></div><h2>setups</h2><table><tr><th>setup</th><th>cpu WRONG</th><th>gpu WRONG</th><th>surface rms gpu vs cpu, mean</th></tr>"#
+    );
     for (k, rows, _) in done {
         let (c, g) = wrong_count(rows);
         let rms = rows.iter().find(|r| r.name.starts_with("surface rms gpu vs cpu, mean")).map_or(f64::NAN, |r| r.gpu);
-        h.push_str(&format!(r#"<tr><td><a href="{0}/">{0}</a></td><td class="{1}">{c}</td><td class="{2}">{g}</td><td class="n">{3}</td></tr>"#, k.name(), if c == 0 { "ok" } else { "wrong" }, if g == 0 { "ok" } else { "wrong" }, cell(rms, "px")));
+        h.push_str(&format!(
+            r#"<tr><td><a href="{0}/">{0}</a></td><td class="{1}">{c}</td><td class="{2}">{g}</td><td class="n">{3}</td></tr>"#,
+            k.name(),
+            if c == 0 { "ok" } else { "wrong" },
+            if g == 0 { "ok" } else { "wrong" },
+            cell(rms, "px")
+        ));
     }
     const COLOURS: [&str; 5] = [plot::CPU, plot::GPU, "#7fbf7f", "#c58fd6", "#d6d06a"];
-    let lines = done.iter().enumerate().map(|(i, d)| plot::Line::new(d.0.name(), COLOURS[i % 5], "", d.2.iter().map(|p| (p.0, p.1.max(1e-3))).collect())).collect();
+    let lines =
+        done.iter().enumerate().map(|(i, d)| plot::Line::new(d.0.name(), COLOURS[i % 5], "", d.2.iter().map(|p| (p.0, p.1.max(1e-3))).collect())).collect();
     let chart = plot::Chart { title: "tracer: median separation of the same particle, cpu vs gpu".into(), xlabel: "t (s)", ylabel: "px", logy: true, lines };
     h.push_str("</table><h2>divergence</h2>");
     h.push_str(&plot::svg(&chart));

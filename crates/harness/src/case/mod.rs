@@ -207,11 +207,9 @@ impl Case {
             if head == "settings" {
                 settings = set_key(&settings, None, key, &text).ok_or(format!("{}: no setting {key}", self.id))?;
             } else if settings.lines().any(|l| l.trim() == format!("[{head}]")) {
-                settings = set_key(&settings, Some(&format!("[{head}]")), key, &text)
-                    .ok_or(format!("{}: no setting {k}", self.id))?;
+                settings = set_key(&settings, Some(&format!("[{head}]")), key, &text).ok_or(format!("{}: no setting {k}", self.id))?;
             } else {
-                materials = set_key(&materials, Some(&format!("name = \"{head}\"")), key, &text)
-                    .ok_or(format!("{}: no material key {k}", self.id))?;
+                materials = set_key(&materials, Some(&format!("name = \"{head}\"")), key, &text).ok_or(format!("{}: no material key {k}", self.id))?;
             }
         }
         let mut s = Settings::parse(&settings).map_err(|e| format!("{}: {e}", self.id))?;

@@ -23,7 +23,8 @@ fn level(rows: i32, packed: bool, seconds: u32) -> Option<f32> {
         let p = sim.world.particles.clone();
         for k in 0..p.len() {
             let (x_m, y_m) = (p.x_m[k] + 0.25 * s, p.y_m[k] + 0.25 * s);
-            let e = Spawn { x_m, y_m, vx_m_s: 0.0, vy_m_s: 0.0, mass_kg: p.mass_kg[k], material: water, seed: 0, enthalpy_j_kg: p.enthalpy_j_kg[k], moisture: 0.0 };
+            let e =
+                Spawn { x_m, y_m, vx_m_s: 0.0, vy_m_s: 0.0, mass_kg: p.mass_kg[k], material: water, seed: 0, enthalpy_j_kg: p.enthalpy_j_kg[k], moisture: 0.0 };
             sim.world.particles.push(e);
         }
     }

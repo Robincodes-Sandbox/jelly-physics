@@ -3,7 +3,7 @@
 //! and its cells go to the grid as solid, so the active tiles drop them. `shaders/sleep.wgsl` holds the law; this records its three kernels for the end of a live tick and carries the
 //! rectangles that wake what they touch.
 
-use crate::kernels::{groups, Cfg, Gpu, Op};
+use crate::kernels::{Cfg, Gpu, Op, groups};
 use jp_materials::Settings;
 
 /// Words a region keeps (sleep.wgsl `RW`), a region's side in cells, and the wake rectangles a tick carries.
@@ -38,7 +38,16 @@ impl Sleep {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cells: (u32, u32), rest: wgpu::Buffer, parts: &wgpu::Buffer, count: &wgpu::Buffer, capacity: u32, settings: &Settings) -> Sleep {
+    pub fn new(
+        gpu: &mut Gpu,
+        params: &wgpu::Buffer,
+        cells: (u32, u32),
+        rest: wgpu::Buffer,
+        parts: &wgpu::Buffer,
+        count: &wgpu::Buffer,
+        capacity: u32,
+        settings: &Settings,
+    ) -> Sleep {
         let st = &settings.settle;
         let (nx, ny) = cells;
         let (rx, ry) = (nx.div_ceil(REGION_CELLS), ny.div_ceil(REGION_CELLS));
@@ -113,9 +122,6 @@ impl Sleep {
     pub fn read(&self, gpu: &Gpu) -> Result<SleepReading, String> {
         let reg: Vec<u32> = bytemuck::pod_collect_to_vec(&gpu.read(&self.reg, 4 * u64::from(RW * self.regions))?);
         let rest: Vec<u32> = bytemuck::pod_collect_to_vec(&gpu.read(&self.rest, 4 * u64::from(self.cells))?);
-        Ok(SleepReading {
-            regions: reg.chunks(RW as usize).filter(|r| r[0] & 1 != 0).count() as u32,
-            cells: rest.iter().filter(|&&c| c != 0).count() as u32,
-        })
+        Ok(SleepReading { regions: reg.chunks(RW as usize).filter(|r| r[0] & 1 != 0).count() as u32, cells: rest.iter().filter(|&&c| c != 0).count() as u32 })
     }
 }

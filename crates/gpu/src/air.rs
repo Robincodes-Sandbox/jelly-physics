@@ -1,8 +1,8 @@
 //! The air over the matter (ADR 0052, `shaders/air.wgsl`): a coarse grid carrying velocity, heat, fuel vapour,
 //! oxygen, soot and steam. Built and run by the heat pass, which feeds it.
 
-use crate::kernels::{groups, Cfg, Gpu, Op};
-use jp_materials::{Settings, AMBIENT_C};
+use crate::kernels::{Cfg, Gpu, Op, groups};
+use jp_materials::{AMBIENT_C, Settings};
 
 /// Quantities a cell of `q` holds per copy (air.wgsl `NQ`), and its copies: two to step between and the inbox.
 pub(crate) const NQ: u32 = 6;
@@ -41,7 +41,15 @@ impl Scale {
         let side = cell as f32 * 2.0 * settings.pixel_size_m;
         let volume = side * side * settings.pixel_size_m;
         let mass = a.density_kg_m3 * volume;
-        Scale { on: a.cell > 0, cell, nx: nx.div_ceil(cell), ny: ny.div_ceil(cell), cap_j_k: mass * a.specific_heat_j_kg_k, unit_kg: mass / UNITS_A_CELL, side_m: side }
+        Scale {
+            on: a.cell > 0,
+            cell,
+            nx: nx.div_ceil(cell),
+            ny: ny.div_ceil(cell),
+            cap_j_k: mass * a.specific_heat_j_kg_k,
+            unit_kg: mass / UNITS_A_CELL,
+            side_m: side,
+        }
     }
 }
 

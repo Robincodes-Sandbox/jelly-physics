@@ -20,9 +20,24 @@ struct Variant {
 
 const VARIANTS: [Variant; 4] = [
     Variant { name: "none", about: "today: the material colour, no glow", glow: None, crust: false },
-    Variant { name: "crust-physical", about: "basalt in place of lava's orange, glow at its physical luminance relative to 1150 C: 800 C is about 2 % as bright", glow: Some(Glow { full_c: 1150.0, power: 1.0 }), crust: true },
-    Variant { name: "crust-lifted", about: "basalt, glow luminance to the power 0.35: dim reds lifted as an eye adapted to the dark sees them", glow: Some(Glow { full_c: 1150.0, power: 0.35 }), crust: true },
-    Variant { name: "orange-lifted", about: "lava's orange kept, lifted glow added: cold lava stays orange", glow: Some(Glow { full_c: 1150.0, power: 0.35 }), crust: false },
+    Variant {
+        name: "crust-physical",
+        about: "basalt in place of lava's orange, glow at its physical luminance relative to 1150 C: 800 C is about 2 % as bright",
+        glow: Some(Glow { full_c: 1150.0, power: 1.0 }),
+        crust: true,
+    },
+    Variant {
+        name: "crust-lifted",
+        about: "basalt, glow luminance to the power 0.35: dim reds lifted as an eye adapted to the dark sees them",
+        glow: Some(Glow { full_c: 1150.0, power: 0.35 }),
+        crust: true,
+    },
+    Variant {
+        name: "orange-lifted",
+        about: "lava's orange kept, lifted glow added: cold lava stays orange",
+        glow: Some(Glow { full_c: 1150.0, power: 0.35 }),
+        crust: false,
+    },
 ];
 
 /// Frames side by side with a gap.
@@ -56,7 +71,9 @@ fn main() -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| format!("{e}"))?;
     let cases = case::load(Path::new("data/cases"))?;
     let picks: [(&str, &[f64]); 2] = [("look/lava-air", &[20.0, 60.0, 120.0, 240.0, 400.0, 600.0]), ("look/lava-water", &[4.0, 8.0, 20.0, 40.0, 80.0, 120.0])];
-    let mut page = String::from("<!doctype html><meta charset=utf-8><title>glow filmstrip</title><style>body{background:#141518;color:#c8c8c8;font:13px/1.4 ui-monospace,monospace;margin:24px}img{image-rendering:pixelated;display:block;margin:4px 0 14px}td{padding:0 10px 0 0}h2{font-size:14px;margin:28px 0 4px}</style><h1 style=font-size:15px>glow: lava at its real heat capacity (ADR 0045)</h1><p>Drawn from each cell's mean temperature. The surface skin is not modelled yet, so lava stays bright far longer than real lava: in air its surface is below 800 C after about 58 s, under water after about 5 s. Pick a brightness and a base colour; the skin comes next.</p>");
+    let mut page = String::from(
+        "<!doctype html><meta charset=utf-8><title>glow filmstrip</title><style>body{background:#141518;color:#c8c8c8;font:13px/1.4 ui-monospace,monospace;margin:24px}img{image-rendering:pixelated;display:block;margin:4px 0 14px}td{padding:0 10px 0 0}h2{font-size:14px;margin:28px 0 4px}</style><h1 style=font-size:15px>glow: lava at its real heat capacity (ADR 0045)</h1><p>Drawn from each cell's mean temperature. The surface skin is not modelled yet, so lava stays bright far longer than real lava: in air its surface is below 800 C after about 58 s, under water after about 5 s. Pick a brightness and a base colour; the skin comes next.</p>",
+    );
     for (id, times) in picks {
         let mut c = cases.iter().flat_map(|c| c.expand()).find(|c| c.id == id).ok_or(format!("no case {id}"))?;
         c.gpu = true;

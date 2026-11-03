@@ -5,33 +5,33 @@
 //! ground can be edited; no viscosity. Deterministic per device: the
 //! scatter sums fixed-point integers with atomics, every reduction is a fixed tree, iteration counts are fixed.
 
+mod air;
 mod bodies;
 mod friction;
-mod air;
 pub use air::{AirField, AirReading};
-mod heat;
-mod viscosity;
 mod ground;
+mod heat;
 mod kernels;
-mod taken;
 mod live;
 mod probe;
 mod salt;
 mod sleep;
+mod taken;
+mod viscosity;
 pub use salt::SaltReading;
 pub use sleep::SleepReading;
 mod profile;
 mod solve;
 
+pub use bodies::MAX_BODIES;
 use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
-use jp_world::{Particles, World, CHUNK_SIZE};
-use kernels::{groups, Cfg, Gpu, Op};
-pub use bodies::MAX_BODIES;
+use jp_world::{CHUNK_SIZE, Particles, World};
+use kernels::{Cfg, Gpu, Op, groups};
 pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Prov, Rows};
+use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
-use solve::{Shared, Solver};
 
 /// Cells of empty margin around the box (as in `jp-matter`).
 const MARGIN: i32 = 4;
@@ -281,7 +281,15 @@ impl GpuMatter {
 
         let solver = Solver::new(
             &mut gpu,
-            &Shared { params: &params, kind: &kind, wf: &wf, nx, ny, coarsest_cells: settings.gpu.coarsest_cells, coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs },
+            &Shared {
+                params: &params,
+                kind: &kind,
+                wf: &wf,
+                nx,
+                ny,
+                coarsest_cells: settings.gpu.coarsest_cells,
+                coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs,
+            },
             &[(&b1, true), (&b2, false)],
         );
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
@@ -546,9 +554,12 @@ async fn device(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) 
         .map_err(|e| format!("no GPU adapter: {e}"))?;
     let info = adapter.get_info();
     let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor { label: Some("jp"), required_limits: adapter.limits(),
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("jp"),
+            required_limits: adapter.limits(),
             required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
-            ..Default::default() })
+            ..Default::default()
+        })
         .await
         .map_err(|e| format!("{e}"))?;
     Ok((Gpu::new(device, queue), format!("{} ({:?})", info.name, info.backend), adapter))

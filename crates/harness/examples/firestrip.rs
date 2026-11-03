@@ -6,7 +6,7 @@
 use jp_gpu::{Input, Live};
 use jp_harness::media;
 use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, SANDBOX_W, WALL};
+use jp_harness::scenes::{SANDBOX_W, SceneId, WALL};
 use jp_render::Image;
 use jp_sim::{Command, PixelRect};
 use std::path::Path;

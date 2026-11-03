@@ -1,6 +1,6 @@
 //! Dissolving's readings (ADR 0053): where the salt is, read back from the solver's states.
 
-use crate::{heat, GpuMatter, Part, PART_BYTES};
+use crate::{GpuMatter, PART_BYTES, Part, heat};
 
 /// The salt in the box: in grains and dissolved, kg, and the exact count of its units; the most a liquid particle
 /// holds, kg a kg of its water; the densest solution, kg/m3; the mean height of the dissolved salt and of the water

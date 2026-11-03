@@ -22,8 +22,14 @@ use std::time::Instant;
 #[derive(Clone, Copy)]
 enum Kind {
     /// The dam break at 0.1 m with every length times `k`; `still` fills the tank to 0.8 of its height at rest.
-    Dam { k: f32, still: bool },
-    Scene { id: SceneId, pixel_m: f32 },
+    Dam {
+        k: f32,
+        still: bool,
+    },
+    Scene {
+        id: SceneId,
+        pixel_m: f32,
+    },
 }
 
 struct Load {
@@ -130,10 +136,7 @@ fn run_one(load: &Load, path: Route, cpu_name: &str) -> Result<Row, String> {
     let g = f64::from(sim.settings.gravity_m_s2);
     let s = f64::from(sim.settings.pixel_size_m);
     let n = pts.px.len().max(1) as f64;
-    let energy_j_kg = (0..pts.px.len())
-        .map(|k| 0.5 * f64::from(pts.vx_m_s[k].powi(2) + pts.vy_m_s[k].powi(2)) + g * f64::from(pts.py[k]) * s)
-        .sum::<f64>()
-        / n;
+    let energy_j_kg = (0..pts.px.len()).map(|k| 0.5 * f64::from(pts.vx_m_s[k].powi(2) + pts.vy_m_s[k].powi(2)) + g * f64::from(pts.py[k]) * s).sum::<f64>() / n;
     Ok(Row {
         device,
         particles_start,
@@ -211,10 +214,8 @@ pub(crate) fn busy() -> (Option<f64>, Option<u32>) {
 fn cpu_name() -> String {
     let brand = std::process::Command::new("sysctl").args(["-n", "machdep.cpu.brand_string"]).output();
     let brand = brand.ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    let threads = std::env::var("RAYON_NUM_THREADS")
-        .ok()
-        .or_else(|| std::thread::available_parallelism().ok().map(|n| n.to_string()))
-        .unwrap_or_else(|| "?".into());
+    let threads =
+        std::env::var("RAYON_NUM_THREADS").ok().or_else(|| std::thread::available_parallelism().ok().map(|n| n.to_string())).unwrap_or_else(|| "?".into());
     format!("{brand} ({threads} threads)")
 }
 
@@ -236,7 +237,13 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
             let (load1, gpu_pct) = busy();
             let quiet = gpu_pct.is_none_or(|g| g < BUSY_GPU_PCT) && load1.is_none_or(|l| l < BUSY_LOAD);
             if !quiet {
-                println!("{:16} {:9} busy machine before the run: load {:.2}, GPU {}%; not a baseline", load.name, route.name(), load1.unwrap_or(f64::NAN), gpu_pct.map_or("?".into(), |g| g.to_string()));
+                println!(
+                    "{:16} {:9} busy machine before the run: load {:.2}, GPU {}%; not a baseline",
+                    load.name,
+                    route.name(),
+                    load1.unwrap_or(f64::NAN),
+                    gpu_pct.map_or("?".into(), |g| g.to_string())
+                );
             }
             let busy_json = format!(r#""quiet":{quiet},"load1":{:.2},"gpu_busy_pct":{}"#, load1.unwrap_or(-1.0), gpu_pct.map_or(-1, i64::from));
             match run_one(load, route, &cpu) {
@@ -244,18 +251,58 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
                     let s = stats(&r);
                     println!(
                         "{:16} {:9} {:>8} {:>8.0} {:>8} {:>7.2} {:>7.2} {:>7.2} {:>7.2} {:>6.2} {:>7.3} {:>8.1} {:>7.0} {:>6.4} {:>6.3} {:>8.3}  {:016x}",
-                        load.name, route.name(), r.particles_start, r.awake_mean, r.matter_end, s.mean, s.p50, s.p95, s.max, s.sub_tick, s.ms_sub, s.ns_ps, r.first_ms, r.holes, r.spread, r.energy_j_kg, r.hash
+                        load.name,
+                        route.name(),
+                        r.particles_start,
+                        r.awake_mean,
+                        r.matter_end,
+                        s.mean,
+                        s.p50,
+                        s.p95,
+                        s.max,
+                        s.sub_tick,
+                        s.ms_sub,
+                        s.ns_ps,
+                        r.first_ms,
+                        r.holes,
+                        r.spread,
+                        r.energy_j_kg,
+                        r.hash
                     );
                     means.push((route, s.mean));
                     let _ = writeln!(
                         lines,
                         r#"{{"commit":"{commit}",{busy_json},"workload":"{}","path":"{}","device":"{}","ticks":{},"particles_start":{},"awake_mean":{:.0},"matter_end":{},"ms_tick":{:.4},"p50":{:.4},"p95":{:.4},"max":{:.4},"substeps_tick":{:.3},"ms_substep":{:.4},"ns_particle_substep":{:.2},"first_ms":{:.1},"holes":{:.5},"spread":{:.4},"energy_j_kg":{:.4},"hash":"{:016x}"}}"#,
-                        load.name, route.name(), r.device, load.ticks, r.particles_start, r.awake_mean, r.matter_end, s.mean, s.p50, s.p95, s.max, s.sub_tick, s.ms_sub, s.ns_ps, r.first_ms, r.holes, r.spread, r.energy_j_kg, r.hash
+                        load.name,
+                        route.name(),
+                        r.device,
+                        load.ticks,
+                        r.particles_start,
+                        r.awake_mean,
+                        r.matter_end,
+                        s.mean,
+                        s.p50,
+                        s.p95,
+                        s.max,
+                        s.sub_tick,
+                        s.ms_sub,
+                        s.ns_ps,
+                        r.first_ms,
+                        r.holes,
+                        r.spread,
+                        r.energy_j_kg,
+                        r.hash
                     );
                 }
                 Err(e) => {
                     println!("{:16} {:9} unsupported: {e}", load.name, route.name());
-                    let _ = writeln!(lines, r#"{{"commit":"{commit}",{busy_json},"workload":"{}","path":"{}","unsupported":"{}"}}"#, load.name, route.name(), e.replace('"', "'"));
+                    let _ = writeln!(
+                        lines,
+                        r#"{{"commit":"{commit}",{busy_json},"workload":"{}","path":"{}","unsupported":"{}"}}"#,
+                        load.name,
+                        route.name(),
+                        e.replace('"', "'")
+                    );
                 }
             }
         }
@@ -288,6 +335,7 @@ fn compare_bands(commit: &str, lines: &mut String) -> Result<(), String> {
         println!("  {:40} {:9} {:>10.4}   {:9} {:>10.4}  {} [{} .. {}]", b.name, b.verdict.label(), b.value, gl, gv, b.unit, b.lo, b.hi);
     }
     println!("  WRONG: cpu {}, gpu {}", wrong[0], wrong[1]);
-    let _ = writeln!(lines, r#"{{"commit":"{commit}","workload":"dam-bands-0.1","cpu_wrong":{},"gpu_wrong":{},"bands":{}}}"#, wrong[0], wrong[1], cpu.bands.len());
+    let _ =
+        writeln!(lines, r#"{{"commit":"{commit}","workload":"dam-bands-0.1","cpu_wrong":{},"gpu_wrong":{},"bands":{}}}"#, wrong[0], wrong[1], cpu.bands.len());
     Ok(())
 }

@@ -5,7 +5,7 @@
 use jp_gpu::{Input, Live};
 use jp_harness::media;
 use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, SANDBOX_W, WALL};
+use jp_harness::scenes::{SANDBOX_W, SceneId, WALL};
 use jp_sim::{Command, PixelRect};
 use std::path::Path;
 
@@ -41,7 +41,12 @@ fn main() -> Result<(), String> {
         let (lo, hi) = t.iter().fold((f32::MAX, f32::MIN), |(a, b), &x| (a.min(x), b.max(x)));
         let mean = t.iter().sum::<f32>() / t.len().max(1) as f32;
         let bad = t.iter().filter(|x| !x.is_finite()).count();
-        println!("{sec:2} s {} np {:6} coldest {lo:7.2} C hottest {hi:7.2} C mean {mean:6.3} C non-finite {bad} vmax {:.3}", if sec < secs { "tool" } else { "rest" }, t.len(), live.vmax);
+        println!(
+            "{sec:2} s {} np {:6} coldest {lo:7.2} C hottest {hi:7.2} C mean {mean:6.3} C non-finite {bad} vmax {:.3}",
+            if sec < secs { "tool" } else { "rest" },
+            t.len(),
+            live.vmax
+        );
         if sec + 1 == secs {
             let (cw, ch, rgba) = live.capture()?;
             std::fs::create_dir_all("public/heat").map_err(|e| e.to_string())?;

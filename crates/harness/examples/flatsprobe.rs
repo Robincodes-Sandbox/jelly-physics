@@ -55,11 +55,24 @@ fn main() -> Result<(), String> {
             for (i, w) in u.chunks(16).enumerate() {
                 let ours = w[3] == u32::from(material.0) || w[9] == u32::from(material.0);
                 if ours && w[11] == 1 || f(w[13]) != 0.0 {
-                    println!("tick {n} pair {pair} unit {i} grains q {:+.5} acc {:+.2} want {} excess {:.3} m", f(w[13]), f(w[12]), if w[11] == 1 { w[2] as i32 } else { 0 }, f(w[14]));
+                    println!(
+                        "tick {n} pair {pair} unit {i} grains q {:+.5} acc {:+.2} want {} excess {:.3} m",
+                        f(w[13]),
+                        f(w[12]),
+                        if w[11] == 1 { w[2] as i32 } else { 0 },
+                        f(w[14])
+                    );
                 } else if ours && (w[2] as i32 != 0 || f(w[0]) != 0.0 || f(w[8]) != 0.0) {
                     println!(
                         "tick {n} pair {pair} unit {i} q {:+.5} acc {:+.2} want {} ea {:.1} eb {:.1} film {:.1} front {:+.3} nu {:.3e}",
-                        f(w[0]), f(w[1]), w[2] as i32, f(w[5]), f(w[6]), f(w[7]), f(w[8]), f(w[10])
+                        f(w[0]),
+                        f(w[1]),
+                        w[2] as i32,
+                        f(w[5]),
+                        f(w[6]),
+                        f(w[7]),
+                        f(w[8]),
+                        f(w[10])
                     );
                 }
             }
@@ -96,7 +109,16 @@ fn main() -> Result<(), String> {
             let c = &s[flat as usize * cols + x];
             println!(
                 "{x:4} h {:4} col {:08x} lvl {:6.1} bed {:4} bcol {:08x} open {:6.1} soft {:6.1} wcol {:08x} med {:6.1} slope {:4.2}",
-                c[0], c[1], f32w(c[2]), c[3], c[4], f32w(c[5]), f32w(c[7]), c[6], f32w(c[8]), f32w(c[9])
+                c[0],
+                c[1],
+                f32w(c[2]),
+                c[3],
+                c[4],
+                f32w(c[5]),
+                f32w(c[7]),
+                c[6],
+                f32w(c[8]),
+                f32w(c[9])
             );
         }
     }

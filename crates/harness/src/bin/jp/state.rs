@@ -24,7 +24,15 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
     let head = jp_sim::SaveHeader::read(&bytes)?;
     let (mut sim, sc, id) = run::load_state(&bytes)?;
-    println!("{path}: {} at {} m, tick {} ({:.2} s), physics v{} (this build v{})", id.name(), head.pixel_size_m, sim.tick, sim.seconds(), head.physics, jp_sim::PHYSICS_VERSION);
+    println!(
+        "{path}: {} at {} m, tick {} ({:.2} s), physics v{} (this build v{})",
+        id.name(),
+        head.pixel_size_m,
+        sim.tick,
+        sim.seconds(),
+        head.physics,
+        jp_sim::PHYSICS_VERSION
+    );
     println!("hash {:016x}", sim.hash());
     describe(&sim);
     if let Some(out) = opt("--frame") {
@@ -54,7 +62,8 @@ pub fn run(a: &[String]) -> Result<ExitCode, String> {
             *s += m;
         }
         if let Some(f) = &mut csv {
-            let cells: Vec<String> = row.iter().map(|x| format!("{x}")).chain([format!("{ms:.3}")]).chain(sim.last.phase_ms.iter().map(|x| format!("{x:.3}"))).collect();
+            let cells: Vec<String> =
+                row.iter().map(|x| format!("{x}")).chain([format!("{ms:.3}")]).chain(sim.last.phase_ms.iter().map(|x| format!("{x:.3}"))).collect();
             writeln!(f, "{}", cells.join(",")).map_err(|e| format!("{e}"))?;
         }
         if sim.tick.is_multiple_of(every) {

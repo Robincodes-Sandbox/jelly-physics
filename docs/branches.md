@@ -4,6 +4,27 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## layered-black
+
+Ticket pixel-game-4#49, ADR 0073 amendment: fewer background pixels inside matter while things move.
+
+### State
+- `cargo run --release -p jp-harness --features gpu --example layered -- run <label>` pours six layers (sand, water,
+  gravel, sand into water, oil, a stream onto the heap) and judges every tick; `-- compare master <label>` prints the
+  table and writes `target/layered/master-<label>.png` (crops: master, branch, then each with background inside
+  matter in magenta and lone liquid on grains in green).
+- Background inside matter, mean a frame: motion 404 -> 178 px (r1), rest 282 -> 150. Sand in motion 1.70 -> 0.57 %,
+  at rest 0.70 -> 0.29 %. Lone liquid on sand: the real ones are the sim's drops (about 5 a frame while pouring);
+  the picture's are 3.8 -> 0.7 in motion, 5.9 -> 1.2 at rest.
+- The fill counts the sealed liquid as matter and takes the nearest grain or liquid look; seam 3; moving and resting
+  grains fill between when enclosed (FLY); CPU renderer the same, parity tests green. `view` 0.22 to 0.25 ms.
+- Rough: falling streams' tears (#47); a few-pixel band of background between floating oil and the water under it;
+  the CPU optics path still carries by the threshold.
+
+### Try
+- Pour sand, then water on it, then sand into the water: the wet bed has no black dashes.
+- Pour a stream onto a heap: no black seam where it lands.
+
 ## contiguous-matter
 
 Ticket pixel-game-4#46, ADR 0073: no background between grains in a bed, no pinholes in the liquid's body.

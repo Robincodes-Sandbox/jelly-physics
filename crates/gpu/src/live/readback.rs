@@ -2,9 +2,9 @@
 //! draws them with the CPU's renderer beside the CPU path.
 
 use super::Live;
-use crate::{Part, PART_BYTES};
-use std::sync::atomic::{AtomicBool, Ordering};
+use crate::{PART_BYTES, Part};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const TALLY_BYTES: u64 = 16;
 
@@ -51,12 +51,14 @@ impl Live {
         let g = &self.matter.gpu;
         let n = rb.bound.min(self.matter.capacity);
         let size = TALLY_BYTES + PART_BYTES * u64::from(self.matter.capacity);
-        let buf = rb.buf.get_or_insert_with(|| g.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("particles readback"),
-            size,
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        }));
+        let buf = rb.buf.get_or_insert_with(|| {
+            g.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("particles readback"),
+                size,
+                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        });
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("readback") });
         enc.copy_buffer_to_buffer(&self.tally, 0, buf, 0, TALLY_BYTES);
         if n > 0 {

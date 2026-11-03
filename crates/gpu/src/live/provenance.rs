@@ -4,8 +4,8 @@
 //! Read back at the screen's size, in `capture`'s order, by a draw of its own (`provdraw.wgsl`); nothing of it runs
 //! in a frame the viewer shows, and with it off the look only checks the flag.
 
-use super::picture::{draw_to, fitted};
 use super::Live;
+use super::picture::{draw_to, fitted};
 
 /// What drew a pixel. The values are `prov.wgsl`'s.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

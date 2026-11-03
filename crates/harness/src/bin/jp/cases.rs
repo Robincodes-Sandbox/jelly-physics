@@ -89,12 +89,14 @@ pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String>
     let results: Mutex<Vec<(usize, Result<run::CaseRun, String>)>> = Mutex::new(Vec::new());
     std::thread::scope(|sc| {
         for _ in 0..jobs.min(chosen.len()) {
-            sc.spawn(|| loop {
-                let k = next.fetch_add(1, Ordering::Relaxed);
-                let Some(c) = chosen.get(k) else { break };
-                let r = run::run(c);
-                if let Ok(mut v) = results.lock() {
-                    v.push((k, r));
+            sc.spawn(|| {
+                loop {
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(c) = chosen.get(k) else { break };
+                    let r = run::run(c);
+                    if let Ok(mut v) = results.lock() {
+                        v.push((k, r));
+                    }
                 }
             });
         }
@@ -177,8 +179,7 @@ fn fmt(v: f64) -> String {
 }
 
 fn print_series(r: &run::CaseRun, cols: &[String]) {
-    let picked: Vec<&(String, &str, Vec<f64>)> =
-        r.series.iter().filter(|s| if cols.is_empty() { s.0 != "ms_tick" } else { cols.contains(&s.0) }).collect();
+    let picked: Vec<&(String, &str, Vec<f64>)> = r.series.iter().filter(|s| if cols.is_empty() { s.0 != "ms_tick" } else { cols.contains(&s.0) }).collect();
     print!("t_s");
     for s in &picked {
         print!("\t{}", s.0);
@@ -244,8 +245,19 @@ fn dump_at(c: &case::Case, t: f64, file: &str) -> Result<(), String> {
         let name = sim.table.get(jp_materials::MaterialId(p.material[k])).map_or("?", |m| m.name.as_str());
         csv.push_str(&format!(
             "{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
-            p.id[k], name, p.x_m[k] / s - w, p.y_m[k] / s - w, p.vx_m_s[k], p.vy_m_s[k], p.vx_m_s[k].hypot(p.vy_m_s[k]), p.still_ticks[k],
-            p.dilation[k], p.fe_xx[k], p.fe_xy[k], p.fe_yx[k], p.fe_yy[k]
+            p.id[k],
+            name,
+            p.x_m[k] / s - w,
+            p.y_m[k] / s - w,
+            p.vx_m_s[k],
+            p.vy_m_s[k],
+            p.vx_m_s[k].hypot(p.vy_m_s[k]),
+            p.still_ticks[k],
+            p.dilation[k],
+            p.fe_xx[k],
+            p.fe_xy[k],
+            p.fe_yx[k],
+            p.fe_yy[k]
         ));
     }
     std::fs::write(file, csv).map_err(|e| e.to_string())?;

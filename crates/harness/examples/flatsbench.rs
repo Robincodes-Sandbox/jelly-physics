@@ -9,7 +9,7 @@
 //! written to `target/flatsbench/` (`<look>-hide-<s>.png`, `-full-`, `-diff-`, differing pixels red). Non-zero on any.
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, SANDBOX_H, SANDBOX_W, WALL};
+use jp_harness::scenes::{SANDBOX_H, SANDBOX_W, SceneId, WALL};
 use jp_sim::{Command, PixelRect};
 use std::time::Instant;
 
@@ -52,7 +52,16 @@ fn main() -> Result<(), String> {
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     let (nx, ny) = live.matter.grid();
-    println!("flats {k} load {} grid {nx} x {ny} cells", if island { "island" } else if all { "all" } else { "front" });
+    println!(
+        "flats {k} load {} grid {nx} x {ny} cells",
+        if island {
+            "island"
+        } else if all {
+            "all"
+        } else {
+            "front"
+        }
+    );
     live.matter.profile()?;
     live.profile_view()?;
     let mut worst = (0.0f64, Vec::new(), Vec::new(), 0.0f64);
@@ -74,7 +83,8 @@ fn main() -> Result<(), String> {
                 for f in 0..k as usize {
                     let vw = s.len() / 5;
                     let row: Vec<u32> = (0..vw).map(|x| s[f * vw + x][0]).collect();
-                    let odd: Vec<(usize, u32, u32)> = (1..vw - 1).filter(|&x| row[x].abs_diff(row[x - 1]).min(row[x].abs_diff(row[x + 1])) > 2).map(|x| (x, row[x - 1], row[x])).collect();
+                    let odd: Vec<(usize, u32, u32)> =
+                        (1..vw - 1).filter(|&x| row[x].abs_diff(row[x - 1]).min(row[x].abs_diff(row[x + 1])) > 2).map(|x| (x, row[x - 1], row[x])).collect();
                     println!("     flat {f} of {vw} columns: {} outliers {:?}", odd.len(), &odd[..odd.len().min(24)]);
                 }
             }
@@ -98,7 +108,11 @@ fn main() -> Result<(), String> {
             println!("     view {:.3} ms in depth, {:.3} ms as cards", phase(&view, "view"), phase(&cards, "view"));
         }
         let gpu: f64 = live.matter.phase_names().iter().map(|n| substeps * phase(&step, n)).sum::<f64>() + phase(&view, "view");
-        println!("{sec:2} s {} np {np:6} sub {substeps:4.1} vmax {:5.2} wall {ms:6.2} ms gpu {gpu:6.2} ms", if input.pour { "pour" } else { "rest" }, live.vmax);
+        println!(
+            "{sec:2} s {} np {np:6} sub {substeps:4.1} vmax {:5.2} wall {ms:6.2} ms gpu {gpu:6.2} ms",
+            if input.pour { "pour" } else { "rest" },
+            live.vmax
+        );
         if gpu > worst.0 {
             worst = (gpu, step, view, substeps);
         }

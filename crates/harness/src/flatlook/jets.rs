@@ -2,7 +2,7 @@
 //! particles' own picture, so a run of drawn matter round it wider than it is the look giving the stream a width the
 //! particles do not have.
 
-use super::{Frame, Measure, LOOK_PX};
+use super::{Frame, LOOK_PX, Measure};
 use jp_gpu::Kind;
 
 /// The jet's width as drawn against its particles', row by row above the sea's top: in each row, every run of drawn

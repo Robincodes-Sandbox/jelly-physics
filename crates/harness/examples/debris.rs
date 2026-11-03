@@ -225,9 +225,10 @@ fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().collect();
     let seconds: f32 = a.get(1).and_then(|v| v.parse().ok()).unwrap_or(10.0);
     let out = std::path::PathBuf::from(a.get(2).cloned().unwrap_or("target/debris".into()));
-    let trace: (f32, f32) = std::env::var("TRACE").ok().and_then(|v| v.split_once('-').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))).unwrap_or((f32::MAX, 0.0));
+    let trace: (f32, f32) =
+        std::env::var("TRACE").ok().and_then(|v| v.split_once('-').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))).unwrap_or((f32::MAX, 0.0));
     let creep: Vec<f32> = std::env::var("CREEP").ok().map(|v| v.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
-    let settle_by: f32 =std::env::var("SETTLE_BY").ok().and_then(|v| v.parse().ok()).unwrap_or(3.0);
+    let settle_by: f32 = std::env::var("SETTLE_BY").ok().and_then(|v| v.parse().ok()).unwrap_or(3.0);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
@@ -260,7 +261,9 @@ fn main() -> Result<(), String> {
     let mut shots: Vec<Shot> = Vec::new();
     let rate = hz / 11;
     // A grenade's 48 fragments at tick t from p.
-    let nade = |t: u32, p: (f32, f32)| (0..48).map(|k| k as f32 / 48.0 * std::f32::consts::TAU).map(move |a| (t, p, (p.0 + a.cos() * 100.0, p.1 + a.sin() * 100.0), 0.0005));
+    let nade = |t: u32, p: (f32, f32)| {
+        (0..48).map(|k| k as f32 / 48.0 * std::f32::consts::TAU).map(move |a| (t, p, (p.0 + a.cos() * 100.0, p.1 + a.sin() * 100.0), 0.0005))
+    };
     if std::env::var("PLAN").is_ok_and(|p| p == "settle") {
         // tools/game/blasts.mjs `settle`: the rifle 2 s into the face's middle, then three grenades 3 px off it.
         let mid = ((bx + bw) as f32, (by + bh / 2) as f32);
@@ -323,7 +326,8 @@ fn main() -> Result<(), String> {
         let mut keys: Vec<_> = by.keys().copied().collect();
         keys.sort();
         let awake_total: usize = asleep.iter().filter(|z| !**z).count();
-        let debris_awake: usize = parts.iter().zip(&asleep).filter(|((_, m), z)| !**z && *m != 0 && tbl.get(MaterialId(*m)).is_some_and(|t| t.family == Family::Granular)).count();
+        let debris_awake: usize =
+            parts.iter().zip(&asleep).filter(|((_, m), z)| !**z && *m != 0 && tbl.get(MaterialId(*m)).is_some_and(|t| t.family == Family::Granular)).count();
         for k in &keys {
             let (n, aw, sum, mx, ke) = by[k];
             let name = tbl.get(MaterialId(*k)).map_or("?".into(), |t| t.name.clone());
@@ -355,7 +359,12 @@ fn main() -> Result<(), String> {
         std::fs::write(out.join(f), body).map_err(|e| e.to_string())?;
     }
     let lost = most - w.live.read_particles_of()?.len().min(most);
-    println!("placed {placed}; fastest {:.2} m/s at {:.2} s; lost {lost}; debris awake {settle_by} s after the last break {late_awake}; series in {}", peak.0, peak.1, out.display());
+    println!(
+        "placed {placed}; fastest {:.2} m/s at {:.2} s; lost {lost}; debris awake {settle_by} s after the last break {late_awake}; series in {}",
+        peak.0,
+        peak.1,
+        out.display()
+    );
     let mut fail = Vec::new();
     if peak.0 > 2.0 * EJECT_MAX_M_S {
         fail.push(format!("a particle at {:.1} m/s, past twice the ejecta's {EJECT_MAX_M_S}", peak.0));
@@ -378,7 +387,18 @@ fn trace_tick(w: &World, t: u32, prev: &[([f32; 4], u16)]) -> Result<Vec<([f32; 
     if prev.len() == parts.len() {
         for (i, ((q, m), (o, _))) in parts.iter().zip(prev).enumerate() {
             if q[2].hypot(q[3]) > o[2].hypot(o[3]) + 5.0 {
-                println!("  jump #{i} {} {:.1},{:.1} v {:.2},{:.2} -> {:.1},{:.1} v {:.2},{:.2}", name(*m), o[0] / s, o[1] / s, o[2], o[3], q[0] / s, q[1] / s, q[2], q[3]);
+                println!(
+                    "  jump #{i} {} {:.1},{:.1} v {:.2},{:.2} -> {:.1},{:.1} v {:.2},{:.2}",
+                    name(*m),
+                    o[0] / s,
+                    o[1] / s,
+                    o[2],
+                    o[3],
+                    q[0] / s,
+                    q[1] / s,
+                    q[2],
+                    q[3]
+                );
             }
         }
     }
@@ -391,7 +411,13 @@ fn trace_tick(w: &World, t: u32, prev: &[([f32; 4], u16)]) -> Result<Vec<([f32; 
         let (nx, ny) = w.live.matter.grid();
         let (ox, oy) = w.live.matter.origin_px;
         for (n, b) in jp_harness::case::solver_log::pockets(&kind, nx as usize, ny as usize) {
-            println!("  pocket {n} cells, px x {}..{} y {}..{}", ox + 2 * b[0] as i32, ox + 2 * b[1] as i32 + 2, oy + 2 * b[2] as i32, oy + 2 * b[3] as i32 + 2);
+            println!(
+                "  pocket {n} cells, px x {}..{} y {}..{}",
+                ox + 2 * b[0] as i32,
+                ox + 2 * b[1] as i32 + 2,
+                oy + 2 * b[2] as i32,
+                oy + 2 * b[3] as i32 + 2
+            );
         }
     }
     if let Some((q, m)) = parts.iter().max_by(|a, b| a.0[2].hypot(a.0[3]).total_cmp(&b.0[2].hypot(b.0[3]))) {
@@ -476,10 +502,22 @@ fn creep_tick(w: &World, now: f32) -> Result<(), String> {
         let name = tbl.get(MaterialId(*mt)).map_or("?".into(), |t| t.name.clone());
         let (gx, gy) = ((q[0] / s - ox as f32) / 2.0, (q[1] / s - oy as f32) / 2.0);
         let (cu, cv) = at(&corr, gx, gy);
-        println!("  grain {name} px {:.2},{:.2} v {:.4},{:.4} corr {cu:.4},{cv:.4} cell {ci},{cj} {}{}{}/{}{}{}/{}{}{}", q[0] / s, q[1] / s, q[2], q[3],
-            k_at(ci as i64 - 1, cj as i64 + 1), k_at(ci as i64, cj as i64 + 1), k_at(ci as i64 + 1, cj as i64 + 1),
-            k_at(ci as i64 - 1, cj as i64), k_at(ci as i64, cj as i64), k_at(ci as i64 + 1, cj as i64),
-            k_at(ci as i64 - 1, cj as i64 - 1), k_at(ci as i64, cj as i64 - 1), k_at(ci as i64 + 1, cj as i64 - 1));
+        println!(
+            "  grain {name} px {:.2},{:.2} v {:.4},{:.4} corr {cu:.4},{cv:.4} cell {ci},{cj} {}{}{}/{}{}{}/{}{}{}",
+            q[0] / s,
+            q[1] / s,
+            q[2],
+            q[3],
+            k_at(ci as i64 - 1, cj as i64 + 1),
+            k_at(ci as i64, cj as i64 + 1),
+            k_at(ci as i64 + 1, cj as i64 + 1),
+            k_at(ci as i64 - 1, cj as i64),
+            k_at(ci as i64, cj as i64),
+            k_at(ci as i64 + 1, cj as i64),
+            k_at(ci as i64 - 1, cj as i64 - 1),
+            k_at(ci as i64, cj as i64 - 1),
+            k_at(ci as i64 + 1, cj as i64 - 1)
+        );
         if !cells.contains(&(ci, cj)) {
             cells.push((ci, cj));
         }
@@ -503,7 +541,13 @@ fn creep_tick(w: &World, now: f32) -> Result<(), String> {
                     'm' => {
                         let (t, n) = sum[j * nx + i];
                         let mm = if n > 0 { 1000.0 * t / n as f32 } else { 0.0 };
-                        if mm < 5.0 { '0' } else if mm >= 90.0 { '+' } else { char::from(b'0' + (mm / 10.0) as u8) }
+                        if mm < 5.0 {
+                            '0'
+                        } else if mm >= 90.0 {
+                            '+'
+                        } else {
+                            char::from(b'0' + (mm / 10.0) as u8)
+                        }
                     }
                     k => k,
                 })
@@ -551,7 +595,12 @@ fn creep_tick(w: &World, now: f32) -> Result<(), String> {
             };
             let bound = if fr[3 * nc + k] > 0.0 { corner_bound(k, pa(ot)) } else { 0.0 };
             let disc = pa(acc[nc + k]).hypot(pa(ot));
-            println!("    corner {a},{b} bound {bound:.2} tau {:.2} s~ {:.2} disc/bound {:.3} rate {tr:.5}", pa(acc[nc + k]), pa(ot), if bound > 0.0 { disc / bound } else { 0.0 });
+            println!(
+                "    corner {a},{b} bound {bound:.2} tau {:.2} s~ {:.2} disc/bound {:.3} rate {tr:.5}",
+                pa(acc[nc + k]),
+                pa(ot),
+                if bound > 0.0 { disc / bound } else { 0.0 }
+            );
         }
     }
     Ok(())
