@@ -70,6 +70,8 @@ pub(super) fn terrain_at(look: &Look) -> usize {
 /// The view's control block, before each shader that reads it.
 const CTL: &str = include_str!("../shaders/ctl.wgsl");
 
+/// Rows a segment of a column in `view.wgsl`'s `column` (its SEG).
+const SEG: u32 = 32;
 /// Columns a workgroup of `relief.wgsl`: few threads in all, so small groups spread over the cores.
 const RELIEF_GROUP: u32 = 64;
 /// Depth steps a column of the 3D look marches across all the flats: enough that a step rises less than a row on the
@@ -160,7 +162,9 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
-    let dens = g.storage("view density", 4 * u64::from(np));
+    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with.
+    let segs = h.div_ceil(SEG);
+    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w)));
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
@@ -176,7 +180,9 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         Op { pipe: g.pipe(&m, "splat"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "boxsum"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "seal"), bind: b, groups: groups(np) },
-        Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w) },
+        Op { pipe: g.pipe(&m, "column_sum"), bind: b, groups: groups(w * segs) },
+        Op { pipe: g.pipe(&m, "column_join"), bind: b, groups: Dispatch::Direct([w.div_ceil(64), 1]) },
+        Op { pipe: g.pipe(&m, "column"), bind: b, groups: groups(w * segs) },
         Op { pipe: g.pipe(&m, "spray"), bind: b, groups: groups(cap) },
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
         Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) },
