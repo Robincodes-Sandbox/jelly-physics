@@ -555,8 +555,7 @@ fn every_liquid_stops_every_gun() {
 fn a_shotgun_charge_bores_every_pellet_alike() {
     let mut g = Grid::new(400, 80);
     g.fill("sand", (100, 0), (400, 80));
-    let mut im = Impacts::default();
-    im.push_px = 900 / 9;
+    let mut im = Impacts { push_px: 900 / 9, ..Impacts::default() };
     let (mut depths, mut pushes) = (Vec::new(), Vec::new());
     for _ in 0..9 {
         let (s, px) = bore_in(&mut g, &mut im, 0.0035, 8.4, 400.0);
