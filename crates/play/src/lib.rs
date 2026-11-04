@@ -58,6 +58,8 @@ pub struct Props {
     pub restitution: f32,
     /// What a broken pixel of this becomes.
     pub debris: Option<u16>,
+    /// Dynamic viscosity of a liquid, Pa s: what its drag on a round depends on beside its density.
+    pub viscosity_pa_s: f32,
 }
 
 impl Props {
@@ -65,7 +67,7 @@ impl Props {
     pub fn of(table: &jp_materials::Table, material: u16) -> Option<Props> {
         let m = table.get(jp_materials::MaterialId(material))?;
         let debris = m.debris.as_deref().and_then(|d| table.id(d)).map(|d| d.0);
-        Some(Props { impact_pa: m.impact_pa, density_kg_m3: m.density_kg_m3, restitution: m.restitution, debris })
+        Some(Props { impact_pa: m.impact_pa, density_kg_m3: m.density_kg_m3, restitution: m.restitution, debris, viscosity_pa_s: m.viscosity_pa_s })
     }
 }
 
@@ -92,6 +94,13 @@ pub trait Matter {
     /// `kick`, and the matter's scorch level (0 to 15) raised to at least `level`: a dark stain that goes with it.
     fn kick_scorched(&mut self, x: i32, y: i32, v: [f32; 2], _level: u8) -> bool {
         self.kick(x, y, v)
+    }
+    /// Adds `dv` m/s to the velocity of the loose matter in pixel (x, y), and raises its scorch to at least `level`:
+    /// the pixel's share of a round's momentum, an impulse the solver takes with the next tick, never a velocity
+    /// assigned; false if refused.
+    fn push(&mut self, x: i32, y: i32, dv: [f32; 2], _level: u8) -> bool {
+        let _ = (x, y, dv);
+        false
     }
     /// Raises the scorch of the matter in pixel (x, y), loose or ground, to at least `level`, moving nothing; false if
     /// refused or the world does not stain.

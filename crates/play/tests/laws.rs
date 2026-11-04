@@ -19,12 +19,13 @@ struct Grid {
     kicks: usize,
     scorched: Vec<(i32, i32, u8)>,
     placed: Vec<([f32; 2], u16)>,
+    pushed: Vec<(i32, i32, [f32; 2])>,
 }
 
 impl Grid {
     fn new(w: i32, h: i32) -> Grid {
         let empty = Cell { kind: Kind::Empty, material: 0 };
-        Grid { w, h, cells: vec![empty; (w * h) as usize], table: Table::builtin().unwrap(), kicks: 0, scorched: Vec::new(), placed: Vec::new() }
+        Grid { w, h, cells: vec![empty; (w * h) as usize], table: Table::builtin().unwrap(), kicks: 0, scorched: Vec::new(), placed: Vec::new(), pushed: Vec::new() }
     }
 
     fn id(&self, name: &str) -> u16 {
@@ -80,6 +81,13 @@ impl Matter for Grid {
     }
     fn kick(&mut self, _: i32, _: i32, _: [f32; 2]) -> bool {
         self.kicks += 1;
+        true
+    }
+    fn push(&mut self, x: i32, y: i32, dv: [f32; 2], level: u8) -> bool {
+        self.pushed.push((x, y, dv));
+        if level > 0 {
+            self.scorched.push((x, y, level));
+        }
         true
     }
     fn kick_scorched(&mut self, x: i32, y: i32, v: [f32; 2], level: u8) -> bool {
@@ -249,7 +257,7 @@ fn a_round_slows_in_water_by_the_drag_law() {
     let want = (-jp_play::impact::CD_LIQUID * 1000.0 * area * ((x1 - x0) as f32 * PIXEL_M) / RIFLE_KG).exp();
     assert!((e1 / e0 - want).abs() < 0.05 * want, "kept {} of its energy, the law says {want}", e1 / e0);
     assert!((s.wet_j + e1 - e0).abs() < 1e-3 * e0, "lost to the water {} J and kept {e1} of {e0}", s.wet_j);
-    assert!(g.kicks > 0 && g.kicks <= 48, "the wake moves the water, bounded: {}", g.kicks);
+    assert!(!g.pushed.is_empty() && g.pushed.len() <= 800, "the wake moves the water, bounded: {}", g.pushed.len());
     assert_eq!(s.end[3], 0.0, "level through still water");
 }
 
@@ -379,9 +387,9 @@ fn shoot(name: &str, into: &str, x: f32) -> (f32, f32, u32, f32, usize) {
             if let Flown::Round { .. } = f {
                 deep = deep.max(st.end[0] - 100.0);
             }
-            crater = crater.max(st.crater_px);
-            ej += st.ejecta;
-            vmax = vmax.max(st.eject_vmax);
+            crater = crater.max(st.push_vmax);
+            ej += st.pushed;
+            vmax = vmax.max(st.push_vmax);
             dust += st.dust();
         }
     }
@@ -426,4 +434,58 @@ fn a_hit_stains_the_matter_it_strikes_and_a_point_blank_shot_burns_it() {
     assert!(!far.scorched.is_empty(), "the round stains its hit");
     assert!(near.scorched.len() > far.scorched.len(), "the powder burns a point-blank target as well: {} against {}", near.scorched.len(), far.scorched.len());
     assert!(near.scorched.iter().all(|&(x, _, l)| x >= 100 && (1..=15).contains(&l)), "levels are 1 to 15, on matter");
+}
+
+/// A round of `kg` and `mm` calibre fired level at `v` m/s into `name` filling x >= 100 of a 80-row world, flown to a
+/// stop with its liquid memory kept: the strikes' sums and the depth, px.
+fn bore_wet(name: &str, kg: f32, mm: f32, v: f32) -> (Strike, f32) {
+    let mut g = Grid::new(1400, 120);
+    g.fill(name, (100, 0), (1400, 120));
+    let mut im = Impacts::default();
+    let mut draws = Draws::new(1);
+    let mut wet = jp_play::impact::Wet::default();
+    let (mut p, mut vel) = ((10.0, 60.5), [v, 0.0]);
+    let mut sum = Strike::default();
+    for _ in 0..200 {
+        let s = jp_play::impact::strike_wet(&mut g, &mut im, &mut draws, p, vel, kg, mm * 1e-3, TICK_S, &mut wet);
+        p = (s.end[0], s.end[1]);
+        vel = [s.end[2], s.end[3]];
+        sum.p_lost[0] += s.p_lost[0];
+        sum.p_lost[1] += s.p_lost[1];
+        sum.p_given[0] += s.p_given[0];
+        sum.p_given[1] += s.p_given[1];
+        sum.clipped_ns += s.clipped_ns;
+        sum.radial_clipped_j += s.radial_clipped_j;
+        sum.p_net[0] += s.p_net[0];
+        sum.unhanded_ns += s.unhanded_ns;
+        sum.push_j += s.push_j;
+        sum.pushed += s.pushed;
+        sum.spent_j += s.spent_j;
+        sum.wet_j += s.wet_j;
+        sum.raw_vmax = sum.raw_vmax.max(s.raw_vmax);
+        sum.push_vmax = sum.push_vmax.max(s.push_vmax);
+        if vel[0].hypot(vel[1]) < 30.0 {
+            break;
+        }
+    }
+    sum.depth_px = p.0 - 100.0;
+    (sum, p.0 - 100.0)
+}
+
+/// The momentum a round loses to a liquid or a grain bed is what the matter is given, forward, within the share the
+/// speed cap and the tick's rectangles could not hand on, which is counted; and the push's kinetic energy is a part of
+/// what the round lost. Printed: per material, the round's momentum lost, given, clipped, the kinetic energy.
+#[test]
+fn the_matter_is_given_the_momentum_the_round_loses() {
+    println!("{:10} {:>9} {:>10} {:>10} {:>9} {:>8} {:>9} {:>8} {:>9}", "into", "lost N s", "given N s", "clipped", "share", "vmax raw", "KE J", "lost J", "cut KE J");
+    for name in ["sand", "gravel", "water"] {
+        let (s, _) = bore_wet(name, RIFLE_KG, 5.7, RIFLE_M_S);
+        let lost = s.p_lost[0];
+        let given = s.p_given[0];
+        let lost_j = s.spent_j + s.wet_j;
+        println!("{name:10} {lost:9.3} {given:10.3} {:10.3} {:8.0}% {:8.1} {:9.2} {lost_j:8.1} {:9.2}", s.clipped_ns, 100.0 * given / lost, s.raw_vmax, s.push_j, s.radial_clipped_j);
+        assert!(lost > 0.0);
+        assert!(given > 0.9 * lost && given < 1.02 * lost, "{name}: given {given} of {lost} N s forward");
+        assert!(s.push_j < lost_j, "{name}: the push's kinetic energy is part of the energy lost");
+    }
 }

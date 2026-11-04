@@ -66,40 +66,38 @@ const SPARKS_RICOCHET: usize = 3;
 const SPARK_SPREAD_RAD: f32 = 0.8;
 const SPARK_MIN_M_S: f32 = 4.0;
 const SPARK_DRAW_M_S: f32 = 10.0;
-/// Most pixels of liquid one round sets moving, so a burst stays inside the tick's kick rectangles.
-const WAKE_PX: usize = 48;
-/// Fastest a round sets liquid moving, m/s: the splash at entry and the wake along its track. A 4 g round handing its
-/// momentum to 3.4 g pixels would throw them at tens of m/s; the real cavity spreads that over many more pixels.
-const SPLASH_MAX_M_S: f32 = 2.5;
-/// A splashed pixel rises at this share of `SPLASH_MAX_M_S`, the draw adding up to `SPLASH_UP_DRAW` more.
-const SPLASH_UP_MIN: f32 = 0.6;
-const SPLASH_UP_DRAW: f32 = 0.4;
-/// A splashed pixel's sideways speed as a share of its rise, `SPLASH_SIDE_MIN` plus a draw of up to `SPLASH_SIDE_DRAW`.
-const SPLASH_SIDE_MIN: f32 = 0.3;
-const SPLASH_SIDE_DRAW: f32 = 0.4;
-/// Share of the rise a splashed pixel is thrown back against the round's path.
-const SPLASH_BACK: f32 = 0.3;
+/// How far the matter a round passes shares its momentum, px: the stress wave's length scale, a few calibres. The
+/// round's reaction (what Poncelet's drag takes from it) is handed to the loose matter within this of its nose, by
+/// (1 - d/R)^2, and the solver moves it; nothing is carved. Fitted so a rifle round's reaction does not need more than
+/// [`EJECT_MAX_M_S`] of any pixel in sand; where it does, the clip is counted (`Strike::clipped_ns`).
+const SHARE_RADIUS_PX: f32 = 10.0;
+/// The same in liquid: the cavity is a few calibres wide, and a liquid's pressure solve spreads what it is given.
+const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
+/// Share of the energy a round loses that goes into the matter's outward motion (the cavity opening, the grains
+/// shoved aside) as kinetic energy; the rest is plastic work, compaction and heat, which the solver's own friction and
+/// viscosity take. Grains and liquid: a cavity in water carries about half in the outflow (Truscott et al. 2014).
+const RADIAL_SHARE_GRAINS: f32 = 0.05;
+const RADIAL_SHARE_LIQUID: f32 = 0.4;
+/// Fastest the matter of one pixel is left moving by one round's impulse, m/s, grains and liquid. The liquid's is the
+/// splash cap the wake always had.
+const PUSH_MAX_GRAINS_M_S: f32 = EJECT_MAX_M_S;
+const PUSH_MAX_LIQUID_M_S: f32 = 2.5;
+/// Most pixels one round's march pushes, so a burst stays inside the tick's rectangles.
+const PUSH_MAX_PX: usize = 800;
+/// Calibres a round must travel in liquid before it yaws over and tumbles, and the speed it must have entered at for
+/// that: a spitzer rifle round yaws in the first 12 to 30 cm of water or gel (Fackler 1988, "Wound ballistics: a
+/// review of common misconceptions", JAMA 259; Fackler and Malinowski for the 5.56 mm), a pistol round at 360 m/s
+/// does not. Fitted so a 5.56 mm round is spent within about a metre.
+const YAW_CALIBRES: f32 = 60.0;
+const TUMBLE_ENTRY_M_S: f32 = 600.0;
+/// A tumbling round presents more than its nose (a 5.56 round is about four calibres long) and drags as a bluff body.
+const TUMBLE_AREA: f32 = 1.5;
+const CD_TUMBLE: f32 = 1.0;
+/// Viscosity taken for a liquid with no row, Pa s.
+const VISCOSITY_DEFAULT: f32 = 0.001;
 
-/// Half-pixel steps from the entry whose energy digs the crater there: 4 px, 6 cm at the viewer's scale.
-const ZONE_STEPS: usize = 8;
-/// The crater's radius is `(CRATER_COUPLING E / Y)^(1/3)`, E the energy the round gave the zone, Y the material's
-/// `impact_pa`. Above 1 because Y is a strength and not the work to throw a cubic metre out. Fitted at 1.5 cm a pixel:
-/// a 5.56 round into sand digs a 7 px radius, a 9 mm 4.6, a buckshot pellet 3.8.
-const CRATER_COUPLING: f32 = 3.5;
-/// Largest crater, px, and the fewest cells a crater is worth drawing for.
-const CRATER_MAX_PX: f32 = 14.0;
-const CRATER_MIN_PX: f32 = 1.2;
-/// Most cells one crater throws, so a burst stays inside the tick's kick rectangles.
+/// Most cells the muzzle gas moves, so a burst stays inside the tick's rectangles.
 const CRATER_MAX_CELLS: usize = 260;
-/// Share of the zone's energy the ejecta carry off.
-const CRATER_EJECT_SHARE: f32 = 0.05;
-/// The ejecta curtain leaves this far from the surface normal, rad (45 deg), spread by a draw of up to the second.
-const CURTAIN_RAD: f32 = 0.785;
-const CURTAIN_SPREAD_RAD: f32 = 0.35;
-/// Slowest an ejected cell leaves, m/s.
-const CRATER_V_MIN_M_S: f32 = 1.0;
-/// A crater at the stop point only if the round stopped this shallow, px.
-const SHALLOW_PX: f32 = 12.0;
 /// Scorch, 0 to 15: struck pixels and thrown ejecta, and the rim of a crater.
 pub const SCORCH_TRACK: u8 = 12;
 pub const SCORCH_EJECTA: u8 = 9;
@@ -142,11 +140,31 @@ pub struct Strike {
     pub glanced_j: f32,
     /// Track in solid matter, px.
     pub depth_px: f32,
-    /// Largest crater dug, px radius.
-    pub crater_px: f32,
-    /// Cells thrown loose, and the fastest, m/s.
-    pub ejecta: u32,
-    pub eject_vmax: f32,
+    /// Pixels of loose matter pushed, the fastest left, m/s.
+    pub pushed: u32,
+    pub push_vmax: f32,
+    /// The momentum the round lost to the matter it passed, N s as (x, y), and what the matter was given of it: the
+    /// forward part of the pushes, mass x velocity change, after the speed cap. What is missing is what the cap took
+    /// and what no rectangle was left for (`unhanded_ns`).
+    pub p_lost: [f32; 2],
+    pub p_given: [f32; 2],
+    /// The vector sum of every push after the cap, radial parts included, N s; and the forward momentum a push the
+    /// tick had no rectangle for would have carried.
+    pub p_net: [f32; 2],
+    pub unhanded_ns: f32,
+    /// Forward momentum the speed cap took off the pushes, N s, and the pixels it clipped.
+    pub clipped_ns: f32,
+    /// The outward kinetic energy the march was to give the matter (the radial share of what it lost), J, and what
+    /// the cap took off the outward parts.
+    pub radial_budget_j: f32,
+    pub radial_clipped_j: f32,
+    pub clipped_px: u32,
+    /// Fastest push before the cap, m/s.
+    pub raw_vmax: f32,
+    /// Kinetic energy the pushes carry, J, against the energy the round lost to matter (`spent_j` + `wet_j`).
+    pub push_j: f32,
+    /// Liquid pushed back out of the entry, against the round's direction: pixels and mean speed along it, m/s.
+    pub back_px: u32,
 }
 
 impl Strike {
@@ -188,20 +206,155 @@ pub fn poncelet_depth_m(v0: f32, mass: f32, area: f32, rho: f32, r: f32, cd: f32
     mass / (cd * rho * area) * (1.0 + cd * rho * v0 * v0 / (2.0 * r)).ln()
 }
 
-/// The coefficients a round meets in a pixel of `kind`: drag coefficient and the growth of its frontal area.
+/// The coefficients a round meets in a pixel of solid `kind`: drag coefficient and the growth of its frontal area.
 fn coefficients(kind: Kind) -> (f32, f32) {
     match kind {
-        Kind::Liquid => (CD_LIQUID, 1.0),
         Kind::Grains => (CD_SOLID, GRANULAR_AREA),
         _ => (CD_SOLID, GROUND_AREA),
     }
 }
 
-/// Flies a round of `mass_kg` and `diameter_m` from world pixel (x, y) at `v` m/s for `dt` seconds through the matter.
+/// Drag coefficient of a round in a liquid of density `rho` kg/m³ and viscosity `mu` Pa s at `speed` m/s: the
+/// Schiller-Naumann sphere correlation `24/Re (1 + 0.15 Re^0.687)` up to Re 1000 (Schiller and Naumann 1935; Clift,
+/// Grace and Weber 1978), re-evaluated as the round slows, times a nose factor that falls from 1 at Re 10 to
+/// `CD_LIQUID / 0.44` at Re 3000 and above, so that water at rifle speed gives [`CD_LIQUID`]. Re = rho v d / mu.
+pub fn liquid_cd(speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
+    let re = (rho * speed * diameter_m / mu.max(1e-6)).max(1e-3);
+    let sphere = if re < 1000.0 { 24.0 / re * (1.0 + 0.15 * re.powf(0.687)) } else { 0.44 };
+    let t = ((re.log10() - 1.0) / 2.5).clamp(0.0, 1.0);
+    sphere * (1.0 - t * (1.0 - CD_LIQUID / 0.44))
+}
+
+/// A round's memory in liquid between ticks: the path it has gone in it, m, and the speed it entered at.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Wet {
+    pub len_m: f32,
+    pub entry_m_s: f32,
+}
+
+/// What a march accumulates to hand the matter: the change of velocity per pixel, in the order of the pixels.
+/// Each pixel's total change of velocity and, apart, the forward part of it (the round's reaction).
+type Pushes = std::collections::BTreeMap<(i32, i32), [f32; 4]>;
+
+/// Shares the momentum `dp` (N s along `d`) a round lost over a half-pixel step at `at`, and the energy `de` (J) it
+/// lost, among the loose pixels within `radius` px of its nose: the reaction is forward, `dp` shared by 1 - (d/R)^2 / 2, and
+/// `radial_share` of `de` is outward kinetic energy from the nose, by the same weights. Records the sums.
 #[allow(clippy::too_many_arguments)]
-pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): (f32, f32), v: [f32; 2], mass_kg: f32, diameter_m: f32, dt: f32) -> Strike {
+fn share(m: &impl Matter, pushes: &mut Pushes, out: &mut Strike, at: (f32, f32), d: (f32, f32), dp: f32, de: f32, radius: f32, radial_share: f32) {
     let s = m.pixel_m();
-    let cell_m3 = s * s * s;
+    let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
+    let r = radius.ceil() as i32;
+    let mut cells: Vec<((i32, i32), f32, f32, (f32, f32))> = Vec::new();
+    for j in -r..=r {
+        for i in -r..=r {
+            let (x, y) = (cx + i, cy + j);
+            let c = cell(m, x, y);
+            if !matches!(c.kind, Kind::Grains | Kind::Liquid) {
+                continue;
+            }
+            let (rx, ry) = (x as f32 + 0.5 - at.0, y as f32 + 0.5 - at.1);
+            let dist = rx.hypot(ry);
+            if dist > radius {
+                continue;
+            }
+            let Some(p) = m.props(c.material) else { continue };
+            let w = 1.0 - 0.5 * (dist / radius).powi(2);
+            let dir = if dist > 0.3 { (rx / dist, ry / dist) } else { (0.0, 0.0) };
+            cells.push(((x, y), w, (p.density_kg_m3 * s * s * s).max(1e-6), dir));
+        }
+    }
+    let total: f32 = cells.iter().map(|c| c.1).sum();
+    if total <= 0.0 {
+        return;
+    }
+    for &((x, y), w, mass, dir) in &cells {
+        if pushes.len() >= PUSH_MAX_PX && !pushes.contains_key(&(x, y)) {
+            continue;
+        }
+        let f = dp * w / total / mass;
+        let vr = (2.0 * radial_share * de * w / total / mass).sqrt();
+        let e = pushes.entry((x, y)).or_insert([0.0; 4]);
+        e[0] += d.0 * f + dir.0 * vr;
+        e[1] += d.1 * f + dir.1 * vr;
+        e[2] += d.0 * f;
+        e[3] += d.1 * f;
+    }
+    out.radial_budget_j += radial_share * de;
+    out.p_lost[0] += d.0 * dp;
+    out.p_lost[1] += d.1 * dp;
+}
+
+/// Hands the matter what was shared: each pixel's change of velocity, capped, as an impulse the solver adds.
+fn hand_over(m: &mut impl Matter, pushes: &Pushes, out: &mut Strike, entry: Option<((f32, f32), (f32, f32))>) {
+    let s = m.pixel_m();
+    // Velocities added by successive steps add up coherently, and their energy as the square: the outward parts are
+    // scaled so that together they carry no more than the energy the march set aside for them.
+    let mut raw_j = 0.0f32;
+    for (&(x, y), dv) in pushes {
+        if let Some(p) = m.props(cell(m, x, y).material) {
+            let (rx, ry) = (dv[0] - dv[2], dv[1] - dv[3]);
+            raw_j += 0.5 * (p.density_kg_m3 * s * s * s) * (rx * rx + ry * ry);
+        }
+    }
+    let kr = if raw_j > out.radial_budget_j { (out.radial_budget_j / raw_j).sqrt() } else { 1.0 };
+    for (&(x, y), &dv) in pushes {
+        let dv = [dv[2] + (dv[0] - dv[2]) * kr, dv[3] + (dv[1] - dv[3]) * kr, dv[2], dv[3]];
+        let c = cell(m, x, y);
+        let Some(p) = m.props(c.material) else { continue };
+        let mass = (p.density_kg_m3 * s * s * s).max(1e-6);
+        let cap = if c.kind == Kind::Liquid { PUSH_MAX_LIQUID_M_S } else { PUSH_MAX_GRAINS_M_S };
+        let raw = dv[0].hypot(dv[1]);
+        out.raw_vmax = out.raw_vmax.max(raw);
+        // Over the cap, the outward (radial) part gives way first, and the reaction's forward part only when it
+        // alone is over: what is cut is counted, the radial as energy and the forward as momentum.
+        let (f, r) = ([dv[2], dv[3]], [dv[0] - dv[2], dv[1] - dv[3]]);
+        let mut v = [dv[0], dv[1]];
+        let mut kf = 1.0;
+        if raw > cap {
+            out.clipped_px += 1;
+            let (a, b, c) = (r[0] * r[0] + r[1] * r[1], 2.0 * (f[0] * r[0] + f[1] * r[1]), f[0] * f[0] + f[1] * f[1] - cap * cap);
+            let q = if c > 0.0 {
+                kf = cap / (c + cap * cap).sqrt();
+                0.0
+            } else if a > 1e-12 {
+                ((-b + (b * b - 4.0 * a * c).max(0.0).sqrt()) / (2.0 * a)).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            v = [f[0] * kf + r[0] * q, f[1] * kf + r[1] * q];
+            out.radial_clipped_j += 0.5 * mass * a * (1.0 - q * q);
+            out.clipped_ns += mass * (1.0 - kf) * (f[0] * f[0] + f[1] * f[1]).sqrt();
+        }
+        if !m.room() || !m.push(x, y, v, 0) {
+            out.unhanded_ns += mass * dv[2].hypot(dv[3]) * kf;
+            continue;
+        }
+        out.p_given[0] += mass * dv[2] * kf;
+        out.p_given[1] += mass * dv[3] * kf;
+        out.p_net[0] += mass * v[0];
+        out.p_net[1] += mass * v[1];
+        out.pushed += 1;
+        out.push_vmax = out.push_vmax.max(v[0].hypot(v[1]));
+        out.push_j += 0.5 * mass * (v[0] * v[0] + v[1] * v[1]);
+        if let Some((at, d)) = entry {
+            if c.kind == Kind::Liquid && v[0] * d.0 + v[1] * d.1 < 0.0 && (x as f32 + 0.5 - at.0).hypot(y as f32 + 0.5 - at.1) < 2.0 * SHARE_RADIUS_LIQUID_PX {
+                out.back_px += 1;
+            }
+        }
+    }
+}
+
+/// Flies a round of `mass_kg` and `diameter_m` from world pixel (x, y) at `v` m/s for `dt` seconds through the matter,
+/// without memory of the liquid it has been in, so it never tumbles.
+#[allow(clippy::too_many_arguments)]
+pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, at: (f32, f32), v: [f32; 2], mass_kg: f32, diameter_m: f32, dt: f32) -> Strike {
+    strike_wet(m, im, draws, at, v, mass_kg, diameter_m, dt, &mut Wet { len_m: 0.0, entry_m_s: -1.0 })
+}
+
+/// [`strike`], keeping in `wet` how far the round has gone in liquid and how fast it came in, so it can tumble.
+#[allow(clippy::too_many_arguments)]
+pub fn strike_wet(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): (f32, f32), v: [f32; 2], mass_kg: f32, diameter_m: f32, dt: f32, wet: &mut Wet) -> Strike {
+    let s = m.pixel_m();
     let mut speed = (v[0] * v[0] + v[1] * v[1]).sqrt();
     let mut out = Strike { end: [x, y, v[0], v[1]], ..Strike::default() };
     if !(speed.is_finite() && speed > 0.0 && mass_kg > 0.0) {
@@ -214,12 +367,10 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
     let (mut dx, mut dy) = (v[0] / speed, v[1] / speed);
     let mut energy = 0.5 * mass_kg * speed * speed;
     let steps = ((speed * dt / s) * MARCH_PER_PX).ceil().min(MARCH_MAX) as usize;
-    let (mut wet, mut last) = (0usize, (i32::MIN, i32::MIN));
-    // The track: each solid cell the round was in and the energy it gave it, and the entry the crater is dug at.
-    let mut track: Vec<((i32, i32), f32)> = Vec::new();
+    let mut pushes = Pushes::new();
     let mut entry: Option<Entry> = None;
-    let (mut solid_steps, mut zone_e, mut total_e) = (0usize, 0.0f32, 0.0f32);
-    let mut stopped = false;
+    let mut wet_entry: Option<((f32, f32), (f32, f32))> = None;
+    let mut solid_steps = 0usize;
     let mut t = 0.0f32;
     for _ in 0..steps {
         // The tick's time buys only so much path once the round has slowed.
@@ -240,17 +391,24 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
             Kind::Empty => continue,
             Kind::Liquid => {
                 let rho = props.map_or(LIQUID_DENSITY_DEFAULT, |p| p.density_kg_m3);
+                let mu = props.map_or(VISCOSITY_DEFAULT, |p| p.viscosity_pa_s);
+                if wet.entry_m_s == 0.0 {
+                    wet.entry_m_s = speed;
+                }
+                wet.len_m += dl;
+                let tumbling = wet.entry_m_s >= TUMBLE_ENTRY_M_S && wet.len_m >= YAW_CALIBRES * diameter_m;
+                let (cd, area) = if tumbling { (CD_TUMBLE, area0 * TUMBLE_AREA) } else { (liquid_cd(speed, diameter_m, rho, mu), area0) };
                 let was = speed;
-                speed = poncelet_speed(speed, dl, mass_kg, area0, rho, 0.0, CD_LIQUID);
-                out.wet_j += 0.5 * mass_kg * (was * was - speed * speed);
+                speed = poncelet_speed(speed, dl, mass_kg, area, rho, 0.0, cd);
+                let lost = 0.5 * mass_kg * (was * was - speed * speed);
+                out.wet_j += lost;
                 energy = 0.5 * mass_kg * speed * speed;
+                if wet_entry.is_none() {
+                    wet_entry = Some(((ox, oy), (dx, dy)));
+                }
+                share(m, &mut pushes, &mut out, (px, py), (dx, dy), mass_kg * (was - speed), lost, SHARE_RADIUS_LIQUID_PX, RADIAL_SHARE_LIQUID);
                 if speed < SPENT_M_S {
                     break;
-                }
-                if (cx, cy) != last && wet < WAKE_PX {
-                    last = (cx, cy);
-                    let pm = rho * cell_m3;
-                    wet += wake(m, draws, (cx, cy), (dx, dy), mass_kg * 2.0 * (was - speed) / pm.max(1e-6), wet == 0);
                 }
                 continue;
             }
@@ -281,8 +439,8 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
                 if entry.is_none() {
                     entry = Some(((ox, oy), (nx, ny), (dx, dy)));
                 }
-                zone_e += (before - energy) * 0.5;
-                note(&mut track, (cx, cy), (before - energy) * 0.5);
+                let de = (before - energy) * 0.5;
+                hit(m, im, draws, &mut out.events, (cx, cy), de, (nx, ny), (dx, dy));
             }
             (px, py) = (ox, oy);
             continue;
@@ -298,36 +456,26 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
         let lost = 0.5 * mass_kg * (was * was - speed * speed);
         energy = 0.5 * mass_kg * speed * speed;
         out.spent_j += lost;
-        total_e += lost;
         if entry.is_none() {
             entry = Some(((ox, oy), (nx, ny), (dx, dy)));
         }
-        if solid_steps < ZONE_STEPS {
-            zone_e += lost;
-        }
         solid_steps += 1;
-        note(&mut track, (cx, cy), lost);
+        if c.kind == Kind::Grains {
+            // The round's reaction on the grains: no cell is carved, the solver moves what it is given.
+            share(m, &mut pushes, &mut out, (px, py), (dx, dy), mass_kg * (was - speed), lost, SHARE_RADIUS_PX, RADIAL_SHARE_GRAINS);
+        } else {
+            hit(m, im, draws, &mut out.events, (cx, cy), lost, (nx, ny), (dx, dy));
+        }
         if speed <= 0.0 {
-            stopped = true;
             break;
         }
     }
     out.depth_px = solid_steps as f32 / MARCH_PER_PX;
-    for ((cx, cy), de) in track {
-        let (n, d) = entry.map_or(((0.0, -1.0), (dx, dy)), |e| (e.1, e.2));
-        hit(m, im, draws, &mut out.events, (cx, cy), de, n, d);
-    }
-    if let Some((at, n, d)) = entry {
-        excavate(m, draws, &mut out, at, n, d, zone_e);
-        if stopped && out.depth_px <= SHALLOW_PX {
-            let rest = (total_e - zone_e).max(0.0);
-            excavate(m, draws, &mut out, (px, py), n, d, rest);
-        }
-    }
+    hand_over(m, &pushes, &mut out, wet_entry);
     if let Some((at, n, _)) = entry {
         stain(m, at, STAIN_PX, SCORCH_TRACK);
-        // A round into a pit already dug can find nothing loose to throw; it still shows where it landed.
-        if out.events.is_empty() {
+        // A round that found nothing loose to push still shows where it landed.
+        if out.events.is_empty() && pushes.is_empty() {
             sparks(&mut out.events, draws, at, n, SPARKS_RICOCHET);
         }
     }
@@ -354,14 +502,6 @@ fn stain(m: &mut impl Matter, at: (f32, f32), radius: f32, level: u8) {
 
 /// Where a round met the matter: the point, the surface normal there, the round's direction.
 type Entry = ((f32, f32), (f32, f32), (f32, f32));
-
-/// Adds `de` joules to `cell` in the track, merging with the one before it.
-fn note(track: &mut Vec<((i32, i32), f32)>, cell: (i32, i32), de: f32) {
-    match track.last_mut() {
-        Some(t) if t.0 == cell => t.1 += de,
-        _ => track.push((cell, de)),
-    }
-}
 
 /// The surface's outward normal at (x, y) from the empty pixels around it, else back along the path.
 fn normal(m: &impl Matter, x: i32, y: i32, dx: f32, dy: f32) -> (f32, f32) {
@@ -412,14 +552,6 @@ fn hit(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, events: &mut Ve
         return energy;
     }
     im.damage.remove(&(qx, qy));
-    if !ground {
-        // A grain kicked where it lies rather than taken out and thrown anew: whatever is in the pixel now flies, so
-        // no mass is lost when the game's view of the loose matter is a frame or two old.
-        let v = eject(m, draws, c.material, n, d);
-        m.kick_scorched(x, y, v, SCORCH_TRACK);
-        m.vacate(x, y);
-        return cost - taken;
-    }
     // Ground holds no particles, so only the ground goes: an erase of the matter would also take the water standing
     // over it once the rectangles merge.
     let at: Vec<(i32, i32)> = pixels.iter().map(|&(px, py, _)| (px, py)).collect();
@@ -432,90 +564,6 @@ fn hit(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, events: &mut Ve
         }
     }
     cost - taken
-}
-
-/// Digs the crater `energy` joules make at `at`: the loose cells within its radius, thrown as a curtain 45 degrees off
-/// the surface normal `n` toward the side the round came from (`d` its direction), the fastest from the middle.
-fn excavate(m: &mut impl Matter, draws: &mut Draws, out: &mut Strike, at: (f32, f32), n: (f32, f32), d: (f32, f32), energy: f32) {
-    let s = m.pixel_m();
-    let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
-    let Some(pa) = (-1..=1).chain([2, -2]).flat_map(|j| (-1..=1).map(move |i| (i, j))).find_map(|(i, j)| {
-        let c = cell(m, cx + i, cy + j);
-        (c.kind == Kind::Grains).then(|| m.props(c.material).map_or(0.0, |p| p.impact_pa)).filter(|&p| p > 0.0)
-    }) else {
-        return;
-    };
-    let r = ((CRATER_COUPLING * energy / pa).cbrt() / s).min(CRATER_MAX_PX);
-    if r < CRATER_MIN_PX {
-        return;
-    }
-    out.crater_px = out.crater_px.max(r);
-    let ri = r.ceil() as i32;
-    let mut cells: Vec<(i32, i32, f32)> = Vec::new();
-    for j in -ri..=ri {
-        for i in -ri..=ri {
-            let dist = ((i * i + j * j) as f32).sqrt();
-            let c = cell(m, cx + i, cy + j);
-            if dist <= r && c.kind == Kind::Grains && m.props(c.material).is_some_and(|p| p.impact_pa > 0.0) {
-                cells.push((cx + i, cy + j, dist));
-            }
-        }
-    }
-    if cells.is_empty() {
-        return;
-    }
-    cells.sort_by(|a, b| a.2.total_cmp(&b.2));
-    cells.truncate(CRATER_MAX_CELLS);
-    let back = -(d.0 * n.0 + d.1 * n.1);
-    let (tx, ty) = (-d.0 - back * n.0, -d.1 - back * n.1);
-    let tl = (tx * tx + ty * ty).sqrt();
-    let share = CRATER_EJECT_SHARE * energy / cells.len() as f32;
-    let dust_every = (cells.len() / DUST_MAX).max(1);
-    for (k, &(x, y, dist)) in cells.iter().enumerate() {
-        if !m.room() {
-            break;
-        }
-        let c = cell(m, x, y);
-        let Some(p) = m.props(c.material) else { continue };
-        let mass = (p.density_kg_m3 * s * s * s).max(1e-6);
-        let fall = 1.0 - 0.7 * dist / r;
-        let v = (2.0 * share / mass).sqrt().min(EJECT_MAX_M_S) * fall;
-        let v = v.max(CRATER_V_MIN_M_S.min(EJECT_MAX_M_S));
-        let (ux, uy) = if tl > 1e-3 {
-            (tx / tl, ty / tl)
-        } else if draws.unit() < 0.5 {
-            (n.1, -n.0)
-        } else {
-            (-n.1, n.0)
-        };
-        let a = CURTAIN_RAD + (draws.unit() - 0.5) * 2.0 * CURTAIN_SPREAD_RAD;
-        let vel = clamp_speed([(n.0 * a.cos() + ux * a.sin()) * v, (n.1 * a.cos() + uy * a.sin()) * v]);
-        if m.kick_scorched(x, y, vel, SCORCH_EJECTA) {
-            m.vacate(x, y);
-            out.ejecta += 1;
-            out.eject_vmax = out.eject_vmax.max((vel[0] * vel[0] + vel[1] * vel[1]).sqrt());
-            if k % dust_every == 0 && out.dust() < DUST_MAX {
-                out.events.extend_from_slice(&[DUST, x as f32 + 0.5, y as f32 + 0.5, vel[0], vel[1], f32::from(c.material)]);
-            }
-        }
-    }
-    // The rim: what stands just outside the hole is singed.
-    let (mut marked, rr) = (0, ri + 2);
-    for j in -rr..=rr {
-        for i in -rr..=rr {
-            let dist = ((i * i + j * j) as f32).sqrt();
-            if dist > r
-                && dist <= r + 1.6
-                && marked < RIM_MAX
-                && cell(m, cx + i, cy + j).kind != Kind::Empty
-                && cell(m, cx + i, cy + j).kind != Kind::Liquid
-                && m.room()
-                && m.scorch(cx + i, cy + j, SCORCH_RIM)
-            {
-                marked += 1;
-            }
-        }
-    }
 }
 
 /// Gas momentum as a multiple of propellant mass times muzzle speed: the gas leaves faster than the bullet (Hornady and
@@ -614,9 +662,8 @@ pub fn muzzle_blast(m: &mut impl Matter, draws: &mut Draws, (x, y): (f32, f32), 
         let vel = clamp_speed([ux / e * v * jitter, uy / e * v * jitter]);
         if m.kick_scorched(cx, cy, vel, SCORCH_TRACK) {
             m.vacate(cx, cy);
-            out.ejecta += 1;
-            out.eject_vmax = out.eject_vmax.max(vel[0].hypot(vel[1]));
-            out.crater_px = out.crater_px.max(((cx as f32 - x).hypot(cy as f32 - y)).min(reach));
+            out.pushed += 1;
+            out.push_vmax = out.push_vmax.max(vel[0].hypot(vel[1]));
             if k % dust_every == 0 && out.dust() < DUST_MAX {
                 out.events.extend_from_slice(&[DUST, cx as f32 + 0.5, cy as f32 + 0.5, vel[0], vel[1], f32::from(c.material)]);
             }
@@ -676,24 +723,6 @@ fn chip(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, events: &mut V
         im.refused += 1;
     }
     events.extend_from_slice(&[CHIP, cx, cy, v[0], v[1], f32::from(into)]);
-}
-
-/// Sets the liquid in pixel (x, y) moving along the round's path (dx, dy) at `v` m/s, bounded: the wake. At entry the
-/// surface pixels beside it are thrown up and out too, the splash. Returns the pixels kicked.
-fn wake(m: &mut impl Matter, draws: &mut Draws, (x, y): (i32, i32), (dx, dy): (f32, f32), v: f32, entry: bool) -> usize {
-    let v = v.min(SPLASH_MAX_M_S);
-    let mut n = usize::from(m.room() && m.kick(x, y, [dx * v, dy * v]));
-    if entry {
-        for (i, side) in [(-1, -1.0f32), (1, 1.0), (-2, -1.0), (2, 1.0)] {
-            let (sx, sy) = (x + i, y);
-            if cell(m, sx, sy).kind == Kind::Liquid && m.room() {
-                let up = SPLASH_MAX_M_S * (SPLASH_UP_MIN + SPLASH_UP_DRAW * draws.unit());
-                let vx = side * up * (SPLASH_SIDE_MIN + SPLASH_SIDE_DRAW * draws.unit()) - dx * SPLASH_BACK * up;
-                n += usize::from(m.kick(sx, sy, [vx, up]));
-            }
-        }
-    }
-    n
 }
 
 fn sparks(events: &mut Vec<f32>, draws: &mut Draws, (x, y): (f32, f32), (dx, dy): (f32, f32), n: usize) {

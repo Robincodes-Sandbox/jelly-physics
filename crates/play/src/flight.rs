@@ -1,7 +1,7 @@
 //! Everything in flight, in one owner (pixel-game-4#19): rounds, the fragments a grenade bursts into, which fly as
 //! rounds, and the grenades themselves. One step is one engine tick (#17).
 
-use crate::impact::{Impacts, Strike, strike};
+use crate::impact::{Impacts, Strike, Wet, strike_wet};
 use crate::{Draws, Gun, Matter, cell};
 
 /// Each pellet's muzzle speed varies uniformly by this share of the gun's, in all.
@@ -33,6 +33,8 @@ pub struct Round {
     /// Calibre, m.
     pub diameter_m: f32,
     pub age_s: f32,
+    /// How far it has gone in liquid, for tumbling.
+    pub wet: Wet,
 }
 
 #[derive(Clone, Debug)]
@@ -98,6 +100,7 @@ impl Flight {
                     mass_kg: g.mass_kg,
                     diameter_m: g.diameter_mm * 1e-3,
                     age_s: 0.0,
+                    wet: Wet::default(),
                 }),
             }
         }
@@ -120,7 +123,7 @@ impl Flight {
             r.age_s += dt;
             let (from, v0) = ([r.x, r.y], r.v);
             let s0 = v0[0].hypot(v0[1]);
-            let st = strike(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt);
+            let st = strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt, &mut r.wet);
             let [x, y, vx, vy] = st.end;
             (r.x, r.y, r.v) = (x, y, [vx, vy]);
             let s1 = vx.hypot(vy);
@@ -168,7 +171,7 @@ impl Flight {
                     let a = (f as f32 / gun.frags as f32) * std::f32::consts::TAU + draws.unit() * FRAG_JITTER_RAD;
                     let v = [a.cos() * gun.frag_speed_m_s, a.sin() * gun.frag_speed_m_s];
                     let id = -(self.bursts * PER_BURST + i64::from(f) + 1);
-                    self.rounds.push(Round { id, x: n.x, y: n.y, v, mass_kg: gun.frag_mass_kg, diameter_m: gun.frag_diameter_mm * 1e-3, age_s: 0.0 });
+                    self.rounds.push(Round { id, x: n.x, y: n.y, v, mass_kg: gun.frag_mass_kg, diameter_m: gun.frag_diameter_mm * 1e-3, age_s: 0.0, wet: Wet::default() });
                 }
             }
             out.push(Flown::Blast { at: [n.x, n.y] });

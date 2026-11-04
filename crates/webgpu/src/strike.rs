@@ -76,6 +76,10 @@ impl Matter for World<'_> {
         self.live.kick_scorched(x, y, x + 1, y + 1, v[0], v[1], level)
     }
 
+    fn push(&mut self, x: i32, y: i32, dv: [f32; 2], level: u8) -> bool {
+        self.live.impulse(x, y, x + 1, y + 1, dv[0], dv[1], level)
+    }
+
     fn scorch(&mut self, x: i32, y: i32, level: u8) -> bool {
         let ground = self.sim.world.material_at(x, y);
         if self.sim.table.family(ground) == Some(Family::Solid) {
