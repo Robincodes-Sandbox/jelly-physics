@@ -185,7 +185,7 @@ Numbers:
   1.63 MJ spent (1.39 MJ/kg), nothing into loose matter, 1766 pixel-blows; the kerf runs in with lava dripping out.
   Law test `the_beams_own_melt_is_blown_out_and_the_beam_goes_on_to_the_face`. `e_area` is 0 when the beam is still.
 Next:
-- pad-check's gun step: pick the laser and hold RT (stats.ticks grows, `on` false after release). Not done.
+- pad-check's gun step picks the laser on the RB wheel and holds RT: 37 beam ticks in 0.6 s, off on release; 77 of 77 ok.
 - Grenade launcher (#113): body that bounces/rolls, embeds when impact beats strength, three flashes, detonates; then
   rockets (#112); then the TNT-gram charge slider. None started.
 - End checks (gate, branch viewer, viewer/layout/pad-check, frame cost per weapon, stills round5-*.png) not run.
