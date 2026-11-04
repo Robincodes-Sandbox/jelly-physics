@@ -31,6 +31,15 @@ air/pool-fire boiled 0.0022 (band 0.0025-0.0046, just under), pool-fire-keeps-bu
 look/fire-pool smoke 0.3232 (band 0.25, over), look/fire-spread width 0.33 (band 0.5-1.8, pre-existing red), look/steam
 PASS (fog 0.0702), heat-fire/* PASS, fire-width/* PASS (no expectations yet).
 
+## Results with plume entrainment (alpha 0.1, w = sqrt(g d); /tmp/reg4.txt)
+
+air/pool-fire PASS (boiled 0.0035) but hottest_c max is still 1999.98 (the clamp: a defect, not a result);
+pool-fire-keeps-burning PASS (0.0035); look/steam PASS (fog 0.106); heat-fire/* PASS; look/fire-pool WRONG (height mean
+0.785 against 0.12-0.45, smoke 0.4679 against 0.25); look/fire-spread WRONG (width 0.27, pre-existing). Width sweep
+height against Heskestad: oil-16 0.179 m (0.17), oil-64 0.936 m (0.31), tar-16 0.16 m (0.15), tar-64 2.2 m. O2 core
+deficit rose to 0.38-0.58: entrainment replenishes less than the depth scaling did. Next in the plan: use the cell's upward
+air velocity max(vel.y, 0) for w in air.wgsl instead of sqrt(g d), and compare.
+
 ## Done
 
 - Depth model, `max` tool setting (1e7 W/m2, from memory: welding handbooks, Rykalin), viewer button.
