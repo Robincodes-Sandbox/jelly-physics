@@ -90,6 +90,8 @@ pub struct Shot {
     /// The centre ray's stop moved this fast, m/s, and the energy a square metre that gives, J/m².
     pub sweep_m_s: f32,
     pub e_area_j_m2: f32,
+    /// Pixels of the beam's own melt blown out of its path this tick.
+    pub blown: u32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -157,7 +159,7 @@ impl Laser {
             shot.sweep_m_s = ((here[0] - was[0]).hypot(here[1] - was[1])) * s / el;
         }
         self.last_stop = Some((here, now_s));
-        shot.e_area_j_m2 = if shot.sweep_m_s > 0.0 { power_w / (diameter_m * shot.sweep_m_s) } else { f32::INFINITY };
+        shot.e_area_j_m2 = if shot.sweep_m_s > 0.0 { power_w / (diameter_m * shot.sweep_m_s) } else { 0.0 };
         shot.glow = self.glow(m);
         shot
     }
@@ -182,6 +184,14 @@ impl Laser {
             let c = cell(m, px, py);
             match c.kind {
                 Kind::Empty => continue,
+                // The beam's own melt is blown out of the kerf (vapour recoil, the row's eject speed back along the
+                // beam) and the beam goes on: left in place it would soak the beam at the heat pass's ceiling and the
+                // cut would stall.
+                Kind::Liquid if Some(c.material) == melt && m.room() && m.kick(px, py, [-u[0] * self.row.eject_m_s, -u[1] * self.row.eject_m_s]) => {
+                    m.vacate(px, py);
+                    shot.blown += 1;
+                    continue;
+                }
                 Kind::Grains | Kind::Liquid => {
                     shot.spots.push([p[0], p[1], q as f32]);
                     self.ledger.loose_j += q;

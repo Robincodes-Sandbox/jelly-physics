@@ -46,6 +46,7 @@ export class Laser {
     [s.sweep, s.e_area, s.spots] = [o[i], o[i + 1], o[i + 2]];
     i += 3;
     LEDGER.forEach((n, k) => { s.ledger[n] = o[i + k]; });
+    s.blown = (s.blown ?? 0) + o[i + LEDGER.length];
   }
 
   off() {

@@ -45,9 +45,10 @@ impl GpuView {
         out.push(shot.glow.len() as f32);
         out.extend(shot.glow.iter().flatten());
         let g = self.play.laser.ledger;
-        out.extend_from_slice(&[shot.sweep_m_s, shot.e_area_j_m2.min(f32::MAX), shot.spots.len() as f32]);
+        out.extend_from_slice(&[shot.sweep_m_s, shot.e_area_j_m2, shot.spots.len() as f32]);
         let l = [g.emitted_j, g.slab_j, g.reflected_j, g.ground_j, g.spent_j, g.conducted_j, g.loose_j, g.out_j, g.melted_kg, g.charred_kg];
         out.extend(l.iter().map(|&v| v as f32));
+        out.push(shot.blown as f32);
         out
     }
 

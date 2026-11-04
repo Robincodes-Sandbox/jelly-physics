@@ -166,3 +166,24 @@ fn water_takes_the_beam_as_heat_for_the_engine() {
     assert!((f64::from(q) - l.ledger.slab_j).abs() < 1.0);
     assert!((shot.spots[0][1] - 19.5).abs() <= 0.5);
 }
+
+#[test]
+fn the_beams_own_melt_is_blown_out_and_the_beam_goes_on_to_the_face() {
+    let mut g = Grid::new(40, 40);
+    g.fill("rock", 20);
+    let lava = g.id("lava");
+    for x in 18..22 {
+        g.cells[(22 * g.w + x) as usize] = Cell { kind: Kind::Liquid, material: lava };
+    }
+    let mut l = laser();
+    let shot = l.fire(&mut g, (20.0, 38.0), -std::f32::consts::FRAC_PI_2, 1.0e6, 0.03, Some(lava), 0.0, DT);
+    assert!(shot.blown > 0 && shot.spots.is_empty(), "blown {} spots {}", shot.blown, shot.spots.len());
+    assert!(l.ledger.loose_j == 0.0 && l.ledger.ground_j > 0.0);
+    // Other liquids still take the beam as heat.
+    let water = g.id("water");
+    for x in 18..22 {
+        g.cells[(22 * g.w + x) as usize] = Cell { kind: Kind::Liquid, material: water };
+    }
+    let shot = l.fire(&mut g, (20.0, 38.0), -std::f32::consts::FRAC_PI_2, 1.0e6, 0.03, Some(lava), DT as f64, DT);
+    assert!(shot.blown == 0 && !shot.spots.is_empty());
+}
