@@ -19,8 +19,13 @@ const FRAG_GRAINS_M: (f32, f32) = (0.0005, 0.003);
 const FRAG_DROPS_M: (f32, f32) = (0.0005, 0.004);
 /// Most fragments one strike draws; past this the budget's rest is not drawn and is reported (`Carved::undrawn_kg`).
 pub const FRAGS_MAX: usize = 64;
-/// Half angle of the spray about its axis, rad (wider than the solver's chips: the 3D crater's rim faces every way).
+/// Half angle of a droplet spray about its axis, rad.
 const FRAG_SPREAD_RAD: f32 = 1.0;
+/// Broken matter leaves a crater as a hollow cone, the ejecta curtain, at about 45 degrees to the surface (Melosh 1989,
+/// Impact Cratering, ch. 6), not back along the round's path: in the plane, either side of the axis at this angle.
+const CURTAIN_RAD: f32 = std::f32::consts::FRAC_PI_4;
+/// Scatter of a fragment about the curtain, either way, rad. TASTE VALUE: rough rims and irregular fragments.
+const CURTAIN_SCATTER_RAD: f32 = 0.3;
 /// Speed spread: each fragment's speed is the budget's mean times a draw in [1 - S, 1 + S], renormalised so the
 /// fragments carry exactly the kinetic energy given.
 const FRAG_SPEED_SPREAD: f32 = 0.6;
@@ -103,19 +108,27 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
     }
     let range = b.debris.range;
     let dot = b.d.0 * b.n.0 + b.d.1 * b.n.1;
-    let (rx, ry) = (b.d.0 - 2.0 * dot * b.n.0, b.d.1 - 2.0 * dot * b.n.1);
-    // Liquid is thrown about the normal; broken matter between the normal and the round's reflection.
-    let reflect = if b.debris.drops { 0.0 } else { EJECT_REFLECT };
-    let (ax, ay) = (b.n.0 + reflect * rx, b.n.1 + reflect * ry);
-    let al = ax.hypot(ay).max(1e-6);
-    let (ax, ay) = (ax / al, ay / al);
+    // About the surface normal. An oblique round throws more of the curtain downrange, the side its path runs along the
+    // surface: that side is drawn with chance 1/2 + sin(incidence)/2 (Gault and Wedekind 1978, Proc. Lunar Planet. Sci.
+    // 9, the ejecta grow lopsided downrange as the impact gets more oblique; the linear form is a TASTE VALUE).
+    let (tx, ty) = (b.d.0 - dot * b.n.0, b.d.1 - dot * b.n.1);
+    let downrange_chance = 0.5 + 0.5 * tx.hypot(ty).min(1.0);
+    // The rotation that turns the normal towards downrange is positive when n x t is.
+    let downrange_sign = if b.n.0 * ty - b.n.1 * tx >= 0.0 { 1.0 } else { -1.0 };
+    let (ax, ay) = b.n;
     let start = events.len();
     let (mut drawn, mut sum_e) = (0.0f32, 0.0f32);
     let mut frags: Vec<(f32, f32, f32, f32)> = Vec::new();
     while frags.len() < FRAGS_MAX && drawn < b.mass_kg {
         let d = size(draws.unit(), range);
         let m = (b.density * std::f32::consts::PI / 6.0 * d * d * d).min(b.mass_kg - drawn);
-        let a = (draws.unit() - 0.5) * 2.0 * FRAG_SPREAD_RAD;
+        let u = draws.unit() - 0.5;
+        let a = if b.debris.drops {
+            2.0 * u * FRAG_SPREAD_RAD
+        } else {
+            let side = if draws.unit() < downrange_chance { downrange_sign } else { -downrange_sign };
+            side * (CURTAIN_RAD + 2.0 * u * CURTAIN_SCATTER_RAD)
+        };
         let k = 1.0 + FRAG_SPEED_SPREAD * (2.0 * draws.unit() - 1.0);
         let below = b.debris.below_px * draws.unit();
         frags.push((d, m, a, k));

@@ -153,6 +153,30 @@ rise to is a guessed shared `waterTop`.
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
+### Round four: rebound, organic debris, dust (#166) -- hand-over
+
+Robin, 4 Nov, on round three: "Shots off the concrete walls rebound way too much ... The debris looks good but a little
+too calculated ... a mix of e.g. dust, small parts that might drift, larger parts that fall down again". Steps: 1
+concrete rebound, 2 debris seeded from what the strike really throws, with scatter and three size classes, 3 dust and
+muzzle smoke into the air grid, 4 verify. Commit and push after each.
+
+- **Step 1, rebound (done)**. The round itself did not rebound at square incidence; what flew back was the fragment
+  spray, whose axis was the normal plus half the round's reflection: straight back at the shooter for a square hit,
+  at a 100 m/s median. Now fragments leave on the ejecta curtain, 45 degrees either side of the normal (Melosh 1989)
+  with 0.3 rad scatter, the downrange side drawn more as the hit gets oblique (Gault and Wedekind 1978). The glance
+  angle for breakable hard solids went from 22 to 10 degrees off the surface (critical angles of 5 to 9 degrees,
+  AAFS 2018 B99 after Haag). `the_concrete_rebound_table` in `crates/play/tests/laws.rs`, rifle on concrete, share
+  of fragment kinetic energy thrown back within 30 degrees of the round's path / fastest such, m/s:
+
+  | incidence | before | after |
+  |---|---|---|
+  | 0 (square) | 57 % / 147 | 8 % / 112 |
+  | 30 | 34 % / 147 | 16 % / 143 |
+  | 45 | 16 % / 146 | 5 % / 89 |
+  | 60 | 2 % / 123 | 1 % / 75 |
+  | 70, 75 | glanced, kept 0.52, 0.55 of its speed | bores in, crater spray |
+  | 80, 85 | glanced | glanced, kept 0.58, 0.62, left 10 degrees off the face |
+
 ### Round three: impacts in 3D, fragments, dust (#166) -- hand-over
 
 Robin, 4 Nov: rounds went too far through concrete, and one pistol round into snow dented it and wobbled the pile.
