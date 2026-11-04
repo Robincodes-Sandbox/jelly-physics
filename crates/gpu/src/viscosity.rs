@@ -26,8 +26,15 @@ pub(crate) struct Bufs<'a> {
 /// The most particles a cell's sums leave room for, as heat.rs sizes its own.
 const CELL_PARTICLES: f32 = 32.0;
 
+/// The ledger's probe of the sweeps (pixel-game-4#161): `residual` writes each solved face's residual into the third
+/// part of `fv`, [viscosity | velocity before the solve | residual] a face. Never in the substep.
+pub(crate) struct Probe {
+    pub residual: Op,
+    pub fv: wgpu::Buffer,
+}
+
 /// The viscosity's dispatches, in two parts: the gather and the stiff faces' weights, before the projection, and the
-/// sweeps after it (ADR 0047). For a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
+/// sweeps after it (ADR 0047); and the ledger's probe. For a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// red-black sweeps; the reference density `rho_ref`. `zero` clears a buffer of n words.
 pub(crate) fn ops(
     gpu: &mut Gpu,
@@ -37,12 +44,12 @@ pub(crate) fn ops(
     (taken, rho_ref): (&Taken, f32),
     (capacity, sweeps): (u32, u32),
     zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
-) -> (Vec<Op>, Vec<Op>) {
+) -> (Vec<Op>, Vec<Op>, Probe) {
     let (nx, ny) = (cfg.nx, cfg.ny);
     let (nc, nf) = (nx * ny, (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
     let vsum = gpu.storage("viscosity sums", w4(2 * nc));
-    let fv = gpu.storage("viscous faces", w4(2 * nf));
+    let fv = gpu.storage("viscous faces", w4(3 * nf));
     let mut mats: Vec<[f32; 4]> = taken
         .viscosity
         .iter()
@@ -74,5 +81,6 @@ pub(crate) fn ops(
     for _ in 0..sweeps {
         ops.extend_from_slice(&colours);
     }
-    (pre, ops)
+    let residual = Op { pipe: gpu.pipe(&m, "residual"), bind, groups: groups(nf) };
+    (pre, ops, Probe { residual, fv })
 }

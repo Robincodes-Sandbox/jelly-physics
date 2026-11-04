@@ -1,0 +1,206 @@
+# pockets: #161 lava churn and pockets, #160 liquid rising out of sand
+
+Branch `pockets` from master d6fbb07. Worker: pockets-worker. Also #162 stage H0 (docs/plans/instability-hunt.md on
+master).
+
+## Robin, 4 Nov, and progress on it
+
+Order: (1) ledger NaN on viscous liquids, (2) #161 residual readback, (3) if confirmed, lava crust past a set point
+as solid, (4) #160 stage 0 Darcy slip, (5) gate, branch viewer, viewer-check, layout-check. Commit and push after each.
+Mud, soil and sand share one saturation field later (not this branch).
+
+1. Ledger: DONE. `ledger.rs` `segment` skipped every extra named "viscosity", so the viscosity's pre-projection part
+   (gather, slip_mu, `stiff`) never ran in ledger mode; the sweeps then read the plain face weight as 1 / rho and took
+   rho - 4 k mu, negative for lava, as the row's diagonal: NaN and 190 m/s. Now only the sweeps at `friction_at` are
+   held apart. pk-lava-drop (PIXEL_M 0.0075, HEAT=1) with and without `LEDGER=1.4:1.6`: peak 50.627 m/s both,
+   substeps the same every sample, `series.csv` (KE per material) byte-identical; `run.csv` differs only in three
+   vmax samples before 1.4 s, the asynchronous speed readback landing on a different tick. No NaN in `ledger.csv`.
+
+2. Residual readback: DONE, hypothesis CONFIRMED in substance, corrected on where. The ledger's viscosity phase
+   now reads back the rows' residual (`viscosity.wgsl` `residual`, the sweep's own `row`, into a third part of
+   `fv`; never in the substep) before the sweeps, after the first red-black pair and after the 16th, and the stiff
+   weights' contrast between neighbouring faces with mass (`ledger.rs` `residual_note`, line `viscous residual` in
+   `ledger.csv`). `LEDGER` takes several windows now (`1.4:1.5,3:3.05,...`). pk-lava-drop, PIXEL_M 0.0075, HEAT=1,
+   medians per window (tools: `/tmp/pk-res.py`-style parse of `ledger.csv`):
+
+   | t s | run | solved faces | of them >= 1e5 Pa s | rN/r1 | rN/r0 | unbalanced force rms / lava weight | u rms m/s | k mu / rho max | contrast max | pairs > 1e3 |
+   |---|---|---|---|---|---|---|---|---|---|---|
+   | 1-2 | curve | 2400-2500 | 0 | 7e-4 - 4e-3 | 2e-4 - 2e-3 | 0.006-0.015 | 1.6-2.2 | 3-4 | 19 | 0 |
+   | 3-14 | curve | 3260-3420 | all (3160 at 3 s) | 0.086-0.122 | 0.022-0.040 | 142-164 | 0.03-0.06 | 2e4 | 1.1e5 | 680-760 |
+   | 3-14 | held 300 | 2980-3230 | 0 | 0.009-0.018 | 0.003-0.004 | 0.003-0.007 | 0.01-0.025 | 4-6 | 24-34 | 0 |
+
+   "Unbalanced force" is the residual over dt against rho g: what the backward-Euler momentum rows are left owing.
+   With crust, 16 pairs leave forces 150x the lava's weight unbalanced; at 300 Pa s, under 1 %. So the projection's
+   1 / (rho + 4 k mu) assumes a resistance the sweeps do not deliver. Correction: by 3 s every solved lava face is
+   already crust (the block chills in the sea), so the non-convergence is through the whole crust, not at a
+   crust-melt seam; the high-contrast pairs are crust against water and carry ~20 % of the residual. The energy
+   ledger shows no phase injecting energy after 3 s (viscosity -5 to -17 J/m a window, net negative): the churn is
+   gravity's work (+200 J/m a window against +131 held) on a crust the projection leaves to the sweeps, not a source.
+
+3. Crust as solid: DONE, through ADR 0048's pair (the one mechanism ice uses; #119's lava/basalt pair). Set point
+   1070 C, the base of the rigid crust measured in Hawaiian lava lakes (about 1064 C in the Kilauea Iki drill holes,
+   1067 C at Alae, Peck, Moore and Kojima 1965; https://npshistory.com/nature_notes/havo/vol4-2-7j.htm). Lava's cold
+   point moved to it (1.9e3 Pa s, the old 300-to-1e6 line read at 1070 C, so nothing above changes), latent 400 kJ/kg
+   (Turcotte and Schubert's figure for Kilauea Iki, from memory), `frozen = "basalt"`. New `basalt` row, granular
+   (ADR 0082: solid rows are terrain only) at lava's 2700 kg/m3 so a pixel that sets keeps its kilograms and the
+   enthalpy ratio is 1; c 840, k 2 (MATERIALS.md 2.5), phi 40, cohesion 1e4 and E 2e6 stand-ins as ice's. Basalt is
+   not on the viewer's palette; it is only what lava becomes. The plateau holds lava at 1.9e3 Pa s, where the sweeps
+   converge (held-300's k mu / rho of 4-6 becomes ~30, not 2e4).
+   - pk-lava-drop, PIXEL_M 0.0075, HEAT=1: peak 50.63 -> 24.69 m/s (held-300 run 23.99); substeps up to 15 -> 7.
+     Churn over 5 cm/s (pockets-map) at 10 s: lava 0.48 -> lava 0.00 (168 left on the plateau) and basalt 0.02
+     (3672); at 12 s 0.42 -> 0.00 / 0.07; at 15.75 s 0.30 -> 0.00 / 0.02. pockets-map's `lava_T` column reads
+     T = 20 + h / c with no plateau, so it shows 999 C for plateau lava that is at 1070 C.
+   - Why it churned: the baseline dump at 10 s has the lava spread 1.9 m along the sea floor, under the soil (its top
+     0.29 m, the soil's 0.36-0.49 m above it), 48 % moving: 2700 kg/m3 liquid sinking under 1300 kg/m3 soil, which
+     the unconverged solve let it do at cm/s. Basalt is a grain and does not.
+   - Case `phase/lava-sets` (data/cases/28-lava-sets.toml, new measure `churn`: the share over 5 cm/s at any pixel
+     size): a 64 x 60 px block at 7.5 mm into 70 px of water over a 40 px soil bed. Before: WRONG, lava churn 0.93
+     max over 10-12 s, 168 m/s, 64 substeps, 10 % of the heat lost. After: PASS, lava 0.00, basalt mean 0.03, 3709 of
+     3840 set by 12 s, 6.2 m/s, 2 substeps, heat kept to 3e-4. Without the soil bed the old lava stops by 6 s too:
+     the sinking is what kept it going.
+   - Found on the way: `Traction::new` (crates/character/src/ground.rs) looped `0..table.len()` over 1-based ids,
+     so the last row never had a traction (0, as a liquid) and was never reported; bean was last. Fixed to `0..=`,
+     sole rows for bean (tan 24) and basalt (tan 40).
+   - The 2D lava cases, against a run at HEAD's materials (tests/history's last runs are from October, so "change
+     since last run" misleads): the pairs/, heat-fire/ and look/steam cases pass as before. Five whose laws were
+     derived for lava with no latent heat and no set point broke (heat/lava-crust's grid law never reached 800 C;
+     look/lava-water and the demo/lava-pool pair read a `material = "lava"` series that empties as it sets). They
+     now carry `set` keys that give them the old lava (cold point 1e6 Pa s at 800 C, the pair moved out of reach at
+     -200 C), and match HEAD's verdicts: heat/lava-crust 29.2 s (HEAD 29.3; its 1-D skin law WRONG as before),
+     look/lava-water PASS, demo/lava-pool the same three WRONG, demo/lava-pool-cools the same one WRONG.
+     look/lava-air (WRONG look, as before) moved from 100 to 180 s at its 20 s sampling. Rederiving these with the
+     latent heat, and a series that follows lava into basalt, is open.
+   - The flats lava cases and cost/robin-floor, now against HEAD's materials: the same verdicts (lava-mound WRONG,
+     share 0.421 against 0.420; lava-look-columns WRONG; lava-stream-look WRONG, over_cols 78 both; lava-lip-look and
+     mixed-pours PASS; robin-floor's speed WRONG, 2.05 against 1.94 us a pixel). Their lava is poured hot and does not
+     reach 1070 C in their 5 s.
+
+4. #160 stage 0, Darcy slip: DONE. A granular row carries `permeability_m2` (contract: granular rows must have it,
+   0 to 1e-5 m2): sand 8.4e-12 (Carsel and Parrish 1988's sand-class K 8.25e-5 m/s as k = K mu / rho g), soil, turf
+   and loose soil 2.9e-13 (their loam), gravel, ice and basalt 1e-9, snow 2e-9 (Calonne 2012, from memory), salt
+   2.7e-10 and bean 8e-8 (Kozeny-Carman). `friction.wgsl` `gather` keeps the cell's least permeability in a fourth
+   part of `gsum` (atomicMax over the bits of 1 / k), `column` clears it where the cell is not grain-majority or holds
+   under a quarter of a pixel's mass that is not grain (a dry grain cell slips as before), and
+   `g2p.wgsl` `slip` binds it (g2p's storage 8 -> 10, friction's was already at the limit of 10): a liquid particle in
+   a grain-majority cell moves down at min(blob speed, k g rho / mu) and a grain there keeps its place. Water in sand
+   8.2e-5 m/s, oil 2.3e-5 m/s (830 kg/m3, 3 mPa s), where the blob law floated both up at 0.2-0.3 m/s. The fluidity
+   rho / mu is the spawn viscosity, not the temperature's.
+   - Case file data/cases/29-pore-flow.toml, 7.5 mm, a 4 s sand pour on a floor then 3 s of liquid onto it, means
+     over 15-20 s:
+
+     | case | sand churn before -> after | liquid churn before -> after | verdict before -> after |
+     |---|---|---|---|
+     | granular/oil-into-sand | 0.041 -> 0.002 | 0.34 -> 0.07 | WRONG -> PASS |
+     | granular/water-into-sand | 0.021 -> 0.000 | 0.34 -> 0.08 | WRONG -> PASS |
+     | granular/sand-heap-rests (control) | 0.000 -> 0.000 | | PASS -> PASS |
+
+     Bounds: sand churn under 1 % (draining liquid presses grains down; only upward seepage near Terzaghi's critical
+     gradient fluidises), liquid churn under 15 % (it ponds and runs off). Not judged: the heap's centre of mass
+     still drops from 7.3 px (control) to 4.3-4.6 px when the liquid lands, before and after alike: the pour falls
+     0.75 m onto it at 3.8 m/s and spreads it.
+   - Inspect, PIXEL_M 0.0075 HEAT=1, tools/pockets-map.py, churn means (share over 5 cm/s):
+
+     | scene | 12-16 s sand | 16-20 s sand | 16-20 s liquid | heights 16-20 s, mean m |
+     |---|---|---|---|---|
+     | pk-sand-heap before / after | 0.20 / 0.06 | 0.19 / 0.05 | | sand 0.80 / 0.81 |
+     | pk-oil-sand before / after | 0.43 / 0.21 | 0.52 / 0.08 | oil 0.85 / 0.77 | oil 0.99 / 1.00, sand 0.49 / 0.51 |
+     | pk-water-sand before / after | 0.52 / 0.09 | 0.56 / 0.10 | water 0.91 / 0.82 | sand 0.49 / 0.53 |
+
+     The island's sea churns in every run (water 0.33-0.6 in the control), which the poured liquid joins as it runs
+     off the summit, so liquid churn there reads the sea. Sand at 16-20 s is now within 2x of the control (the
+     ADR's stage 0 bar). Oil still lies above the sand: stage 0 makes it drain at 2e-5 m/s instead of floating, so
+     it ponds and runs off as the ADR says; soaking in is stage 1. The before runs here read higher than the
+     findings below (20-42 % sand at 20 s): the summit heap into the sea varies run to run.
+   - CPU path: none (docs/backport.md row).
+   - Grain-and-liquid cases, A/B against HEAD's code, same binary otherwise (deterministic; reruns match): verdicts
+     are identical except flats. Fixed: flats/island-sleeps WRONG -> PASS (asleep1 mean 0.45 -> 1.0),
+     flats/turf-heap-rests WRONG -> PASS. Broken, for Robin: flats/gravel-summit (gravel_y1 span 1.31 -> 3.25 px,
+     bound 2), flats/water-on-sleeping-island settle=true (level_right span 1 -> 3: the right sea drops 40 -> 37 at
+     14-17 s), flats/cross-grain-sub (back_soil 3484 -> 4744, bound 4000). The cause is stage 0's own: grains count
+     full at bulk density, so liquid held in a grain cell is extra volume where the blob law used to push it out, and
+     the islands' levels and back layers shift. Variants tried on the pore criterion:
+
+     | variant | pore cases | gravel-summit | island-sleeps | water-on-island settle | cross-grain-sub |
+     |---|---|---|---|---|---|
+     | any grain-majority cell | PASS | WRONG 3.25 | PASS | WRONG | WRONG 4836 |
+     | liquid capped at Darcy, direction kept, grains untouched | FAIL (liquid 0.28 / 0.20) | WRONG 6.3 | WRONG | | |
+     | over 0.25 px non-grain mass (built) | PASS | WRONG 3.25 | PASS | WRONG | WRONG 4744 |
+     | that, and count > 4 | FAIL (liquid 0.16 / 0.17) | WRONG 2.85 | WRONG | PASS | PASS 3908 |
+     | that, and count >= 4 | oil liquid 0.199 WRONG | WRONG 3.13 | PASS | PASS | WRONG 4308 |
+
+     Built the one where both pore cases pass. Stage 1 (pores take the liquid into the grain cell's volume) is what
+     removes the extra volume; until then the three flats verdicts stand as known regressions.
+   - Grain masks are 32 bits (`taken::grain_mask`, cfg.e in mix and g2p): basalt is id 31, the last that fits. A
+     32nd granular row would be taken for a liquid there.
+
+## Tools built
+
+- `crates/harness/examples/inspect/plan.rs` `pockets()`: `pk-lava-drop`, `pk-lava-pour`, `pk-sand-heap`,
+  `pk-lava-sand`, `pk-oil-sand`, `pk-water-sand` (one flat, the island; sand heap on the summit 0-4 s, the liquid
+  into it 5-8 s, 20 s).
+- `PARTS_HZ=1` on inspect: every particle dumped each quarter second, `target/inspect/<sc>/parts-q<n>.bin`.
+- `tools/pockets-map.py <sc> [--png]`: per sample KE by material, vmax and where, enclosed voids (count, births,
+  deaths, largest), churn share over 0.05 m/s, heights by material, water's held vapour; `--png` per-cell panels
+  (material, speed, voids, lava T / held vapour) to ~/Movies/jelly-hunt/<sc>/.
+- Run: `/tmp`-style script with gpuwait, then
+  `PIXEL_M=0.0075 PARTS_HZ=1 TRACE=20 HEAT=1 ./target/release/examples/inspect pk-` (matches the gpuwait pattern).
+
+## Findings (inspect at PIXEL_M=0.0075, quarter-second dumps, tools/pockets-map.py)
+
+### #160 liquid in sand: cause confirmed in the model
+
+- Sand particles count full at bulk 1600 kg/m3 (p2g weights by count), so a liquid particle among grains is an extra
+  particle in a full cell; and `g2p.wgsl` `slip` moves it at the Newton terminal speed of a pixel blob: oil in a
+  half-sand cell rises at 0.27 m/s, water at 0.22 m/s. Real Darcy: water drains down at ~1e-4 m/s, buoyant oil in
+  saturated sand rises at ~5e-6 m/s.
+- pk-sand-heap (control): sand over 5 cm/s 2-11 % from 8 s. pk-oil-sand: 20-42 % of the sand and 80 % of the oil
+  still moving at 20 s; oil ends on top (mean 0.99 m, p10 0.89) over sand (mean 0.48, p90 0.97). pk-water-sand: sand
+  14-32 % moving at 12-20 s.
+- Design: `docs/adr/draft-pore-water.md` (per-grain pore saturation with #153; stage 0 Darcy slip, stage 1
+  absorption by Green-Ampt, then drainage, release, cohesion, oil trapping, slider, look).
+
+### #161 lava and water: partial
+
+- pk-lava-drop (a 32x30 px lava block dropped into the left sea at 1 s): substep vmax 50.6 m/s, 15 substeps at
+  1.5 s; water at 24 m/s along the floor where the block lands. KNOCK=heat (heat pass off): still 27.8 m/s and 16 m/s
+  water up the wall at impact, so the impact jet is mechanical; heat adds to it.
+- Afterwards, with heat: at 16 s water KE 8 J/m and 86 % of water over 5 cm/s, lava 30 % moving, 1.4e6 J/m still
+  held as vapour in the water. Heat off: water 3.9 J/m, 78 %, lava 1 %. Control (no lava): water 0.4-1.4 J/m.
+  So heat keeps the lava moving (x8 KE) and doubles the water's.
+- Voids (enclosed empty bins, 1.5 cm): peak 97 bins at 3 s, mostly the splash's curled cavities; 5-13 born a
+  quarter second afterwards against 0-10 in the control.
+- `LEDGER=1.4:1.6` on this scene blows the run up (190 m/s, 53 substeps by 1.67 s) and the ledger reads NaN from the
+  first measured substep's viscosity phase: the ledger mode is not safe with a viscous liquid (lava). Needs fixing
+  before H1 can attribute #161 by stage.
+- Not yet reproduced: Robin's 62 m/s with lava under sand (pk-lava-sand peaks 6.6 m/s).
+- Robin's frame (+13 s) is the EMPTY scene, high, a lava bed with water poured on it by the 64 px brush; the voids are
+  at the pour where water meets lava.
+- pk-water-on-lava (lava bed placed at 0.5 s, water poured 2-8 s): vmax 58.9 m/s, 17 substeps with heat; 28.4 m/s, 8
+  substeps with KNOCK=heat. Voids are the same with heat on and off (40-75 born a half second during the pour, 11-26
+  after it, in both), and boiling is over by 3 s (1.03 of 1.06 kg boiled by then) while voids keep being born to 8 s.
+  So the boiling sink (`hand_back`) is NOT the pocket maker: the pour itself is. Lava churn at 16 s: 0.34 heat on,
+  0.05 heat off.
+- Knock-outs on pk-lava-drop, heat on (baseline vmax 50.6 m/s, lava 30 % moving at 16 s; heat off 27.8, 1 %):
+  - no thermal expansion (water and lava `expansion_per_k` 0): vmax 31.9 m/s, lava still 23 % moving at 16 s, its
+    hottest falling 1150 to 846 C. Expansion is a small part.
+  - lava viscosity held at 300 Pa s (`viscosity_cold_pa_s` 300, heat and expansion on): vmax 24.0 m/s, 7 substeps,
+    lava 0-2 % moving from 9 s, as with heat off.
+  So the energy comes from lava cooling into its viscosity curve (300 to 1e6 Pa s by 800 C, ADR 0045), not from
+  vapour or boiling. Where 1e6 Pa s crust sits next to 300 Pa s melt, the projection's face weights
+  1 / (rho + 4 k mu) (viscosity.wgsl `stiff`, ADR 0047) vary by ~3000x between neighbouring faces, and the
+  projection assumes the viscous solve will then hold those faces, but it runs a fixed number of red-black
+  Gauss-Seidel sweeps (`gpu.viscosity_sweeps` = 16 pairs, sized for honey at coupling 0.1), far too few to converge at k mu / rho ~ 7e3. The likely injector is
+  that mismatch: pressure solved for a viscosity the sweeps never deliver. The ledger's NaN in the viscosity phase
+  (above) points at the same place. Not proven: the test is the sweep residual per substep on pk-lava-drop, read back
+  in debug mode (H1), not a raised sweep count (a loop ceiling; not touched).
+- Water KE late is 11-15 J/m in today's three knock runs; it does not separate cleanly from the baseline's 8 J/m, so
+  the water's share of #161 is not attributed.
+
+## Next
+
+1. #161: done by steps 2-3. Open: rederive the five pinned lava cases with latent heat and a series that follows
+   lava into basalt; basalt on the palette or not (Robin).
+2. #160: stage 0 done (step 4 above); stage 1 (absorption, Green-Ampt) is next by the draft ADR.
+3. #162 H0: the case measures already cover KE (`ke_j`), the speed bound (`speed_max`), churn at rest (`moving`),
+   voids (`voids`) and inversion (`layer_order`); void births/deaths and energy-without-input are only in
+   tools/pockets-map.py so far.

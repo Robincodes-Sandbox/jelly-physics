@@ -32,7 +32,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
             ],
         ),
         Family::Granular => (
-            &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio"],
+            &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio", "permeability_m2"],
             &["melted", "impact_pa", "soluble_in", "solubility_kg_kg", "diffusivity_m2_s", "grain_m", "crystal_density_kg_m3", "solution_density_kg_m3"],
         ),
         Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "debris"]),
@@ -79,7 +79,7 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
                 return fail(format!("{key} has no reader in the {:?} family", m.family).to_lowercase());
             }
         }
-        let ranges: [(&str, f32, bool); 13] = [
+        let ranges: [(&str, f32, bool); 14] = [
             ("density_kg_m3", m.density_kg_m3, m.density_kg_m3 > 0.0),
             ("colour_spread", m.colour_spread, (0.0..1.0).contains(&m.colour_spread)),
             ("viscosity_pa_s", m.viscosity_pa_s, m.family != Family::Liquid || m.viscosity_pa_s > 0.0),
@@ -87,6 +87,8 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             ("cohesion_pa", m.cohesion_pa, m.cohesion_pa >= 0.0),
             ("youngs_modulus_pa", m.youngs_modulus_pa, m.family != Family::Granular || m.youngs_modulus_pa > 0.0),
             ("poisson_ratio", m.poisson_ratio, (0.0..0.5).contains(&m.poisson_ratio)),
+            // Clays near 1e-18 to clean gravel near 1e-7 (Freeze and Cherry 1979, Table 2.2, from memory); past 1e-5 is a typo.
+            ("permeability_m2", m.permeability_m2, m.family != Family::Granular || (m.permeability_m2 > 0.0 && m.permeability_m2 < 1e-5)),
             ("restitution", m.restitution, (0.0..=1.0).contains(&m.restitution)),
             ("specific_heat_j_kg_k", m.specific_heat_j_kg_k, m.specific_heat_j_kg_k > 0.0),
             ("conductivity_w_m_k", m.conductivity_w_m_k, m.conductivity_w_m_k > 0.0),

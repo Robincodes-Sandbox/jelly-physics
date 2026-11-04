@@ -48,9 +48,9 @@ impl Traction {
     /// From the file's `[[sole]]` rows. A material that can be stood on with no row takes tan(friction_angle_deg) and
     /// is listed in [`defaulted`](Traction::defaulted); liquids take 0. A row naming no material is an error.
     pub fn new(table: &Table, rows: &[SoleRow]) -> Result<Traction, String> {
-        let mut mu = Vec::with_capacity(table.len());
+        let mut mu = Vec::with_capacity(table.len() + 1);
         let mut defaulted = Vec::new();
-        for id in 0..table.len() {
+        for id in 0..=table.len() {
             let id = MaterialId(id as u16);
             let Some(mat) = table.get(id) else {
                 mu.push(0.0);

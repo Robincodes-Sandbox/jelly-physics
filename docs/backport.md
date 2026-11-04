@@ -28,6 +28,7 @@ section.
 | thick liquids (ADR 0046): viscosity after the projection, wall pull at the face, film drag | yes | no | small: reorder the CPU step, two terms in its row assembly |
 | stiff liquids in the projection (ADR 0047): viscous faces weighted 1 / (rho + 4 k mu) in the pressure solve; Stokes cap on the slip | yes | yes (ADR 0081) | done: `stiffen` in project.rs |
 | heat tool, temperature view, bounded hand-back (ADR 0048) | yes | no (no CPU heat) | with heat: the tool is one loop over particles, the view a tint in the CPU renderer |
+| liquid among grains slips at Darcy's speed, k g rho / mu (pixel-game-4#160 stage 0, docs/adr/draft-pore-water.md) | yes | no (blob drag) | small: the least permeability per grain-majority cell in `slip.rs`, one branch in `terminal`; `permeability_m2` is already in the shared table |
 | phase change, ice (ADR 0048): the shared curve, the change of form in the hand-back, the mushy conductivity | yes | no (no CPU heat) | with heat: `Material::temperature_at` is shared already; the CPU's hand-back changes `material` and `mass_kg` past the plateau and must wake a settled pixel that does |
 | session recordings (ADR 0049): the view's inputs logged and replayed, prints at fixed ticks | yes | stills and note only | small: log jp_fill, jp_body, jp_grab and the pour per tick; exact, bodies included |
 | the hose (ADR 0051): the pour aimed, its speed from a pressure by Bernoulli, capped by the substep rule | yes | no (the tap) | small: a velocity and an aim on `Command::Pour`, `hose_speed` moved below both paths |

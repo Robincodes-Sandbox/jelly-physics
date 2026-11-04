@@ -14,6 +14,8 @@ use std::collections::{HashMap, VecDeque};
 
 /// A particle slower than this counts as resting for a surface: the heap as seen, not its creep.
 const SURFACE_REST_M_S: f32 = 0.05;
+/// Matter faster than this is moving for `churn`, m/s: the same 5 cm/s as a resting surface, at any pixel size.
+const CHURN_M_S: f64 = 0.05;
 
 pub struct Filter {
     pub material: Option<u16>,
@@ -177,7 +179,7 @@ pub fn unit(measure: &str) -> &'static str {
         "mass_kg" | "outflow_kg" => "kg",
         "ke_j" => "J",
         "speed_mean" | "speed_max" | "body_speed_m_s" => "m/s",
-        "moving" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
+        "moving" | "churn" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
         "heat_j" | "heat_out_j" | "heat_balance_j" => "J",
@@ -207,6 +209,7 @@ pub const NAMES: &[&str] = &[
     "speed_mean",
     "speed_max",
     "moving",
+    "churn",
     "flicker",
     "detached",
     "drift_px_s",
@@ -327,6 +330,8 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             }
         }
         "moving" => mean(&|k| f64::from(u8::from(speed(k) > f64::from(s)))),
+        // The share over CHURN_M_S whatever the pixel, tools/pockets-map.py's churn (pixel-game-4#161).
+        "churn" => mean(&|k| f64::from(u8::from(speed(k) > CHURN_M_S))),
         // Spray: the share of the kept particles with no other particle, of any material, in the 3 by 3 pixels
         // around their own. A thick liquid stretches into threads and sheets and should keep this near zero.
         "detached" => {

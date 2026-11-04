@@ -140,7 +140,7 @@ Keys: bulk density kg/m3, friction angle phi, cohesion c, c_p, k.
 
 | material | density | phi, deg | cohesion | c_p | k | E, Pa | phase points | impact_pa | other |
 |---|---|---|---|---|---|---|---|---|---|
-| sand | 1600 / 1400 to 1700 dry bulk (grain 2650) | 33 / 30 to 35 | 0 / 0 dry; 1 to 5 kPa peak damp | 830 / 740 to 830 | 0.3 / 0.15 to 0.25 dry, 2 to 3 saturated [F12] | 2e6 / 1e7 to 1e8 [F7] | none / quartz melts 1713 C, about 140 kJ/kg [F10] | 5e6 | no grain size, porosity or permeability keys |
+| sand | 1600 / 1400 to 1700 dry bulk (grain 2650) | 33 / 30 to 35 | 0 / 0 dry; 1 to 5 kPa peak damp | 830 / 740 to 830 | 0.3 / 0.15 to 0.25 dry, 2 to 3 saturated [F12] | 2e6 / 1e7 to 1e8 [F7] | none / quartz melts 1713 C, about 140 kJ/kg [F10] | 5e6 | permeability 8.4e-12 m2 / K 8.25e-5 m/s (Carsel and Parrish 1988); no grain size or porosity keys |
 | gravel | 1800 / 1500 to 1800 | 40 / 38 to 42 | 0 / 0 | 840 / 840 | 0.5 / 0.4 to 0.6 | 2e6 / 1e7 and up [F7] | none | 10e6 | K 1e-2 to 1 m/s: drains at once |
 | soil (dry loam) | 1300 / 1100 to 1600 | 30 / 28 to 35 | 5000 / 5 to 20 kPa | 800 / 800 | 0.3 / 0.15 to 0.3 dry, 1 to 2 wet [F12] | 2e6 / 5e6 to 5e7 [F7] | none | 6e6 | moisture, mud, cracking absent |
 | loose soil | 1200 / - | 32 / - | 0 / - | 800 | 0.3 | 2e6 | none | 5e6 | broken loam, impact debris |
@@ -150,6 +150,12 @@ Keys: bulk density kg/m3, friction angle phi, cohesion c, c_p, k.
 | salt | 1200 / 1150 to 1300 bulk | 32 / 30 to 35 | 0 / 0 | 880 / 880 | 0.5 / 0.5 | 2e6 | none / melts 801 C, boils 1465 C | 5e6 | soluble 0.36 kg/kg at 20 C / 0.358; D 1.5e-9 / 1.5e-9; grain 0.3 mm; crystal 2165 / 2165; solution density 998 + 750 x (fits CRC within 0.4 %) |
 | bean | 1120 / 1100 to 1150 | 24 / guess | 0 | 3500 | 0.5 | 1e6 | none | - | two pixels held as one piece (ADR 0086) |
 | foam **(branch)** | 100 / 20 to 200 (10:1 expansion) | 45 / - | 300 / yield stress of a stiff foam, from memory | 4186 / solution | 0.06 / estimate | 1.7e5 | none | 0.3e6 | no drainage, collapse or bubbles |
+
+`permeability_m2` (every granular row, pixel-game-4#160 stage 0): a liquid in a grain-majority cell drains down at
+k g rho / mu instead of the blob drag. Sand 8.4e-12; soil, turf, loose soil 2.9e-13 (loam K 2.89e-6 m/s, Carsel and
+Parrish 1988); gravel, ice, basalt 1e-9 (gravel's K 1e-3 to 1 m/s, Freeze and Cherry 1979, from memory); snow 2e-9
+(Calonne et al. 2012, from memory, unchecked); salt 2.7e-10 and bean 8e-8 (Kozeny-Carman from grain size and
+porosity).
 
 Grain density is not carried. A sand pixel is 1600 kg/m3 of bulk (a quartz grain is 2650 and the pore is air). Settling
 through water uses the bulk figure, 1.7x slower than a bed of quartz grains would (a gap under 2x, so not flagged). Once
@@ -210,7 +216,7 @@ Rows the brief or an ADR names that do not exist yet. Each would be a row in `da
 |---|---|---|---|
 | F1 | steam volume | 1 water pixel boils into 3.375 g in an air cell of 54 cm3 (62.5 kg/m3), or 250 kg/m3 at `air.cell` 1; real steam is 0.598 kg/m3, so 100x and 420x too dense | fog far too thick and too slow to clear; an expansion that should push the air out does not; Robin 4 Nov: "way too dense and thick", "expands too much" (#125, #136). Mass is right and volume is wrong; the fix is a divergence source of 1672 pixel volumes a pixel boiled, ADR 0030's compressible-air amendment, or a thin and short-lived visual stand-in |
 | F2 | fuel vapour | none until the boil: oil 250 C, crude 300 C, tar 400 C / flash point 38 to 72 C (kerosene), autoignition 210 C | a poured oil pool is inert until a flame or lava heats it past 250 C; no flash across a warm pool, no lean limit, no oxygen limit (ADR 0055 proposed; I found no evaporation or lean-limit key in `settings.toml`) |
-| F3 | lava never solidifies | no `melt_c` or latent heat on lava; viscosity only / solidus 1000 C, latent 400 kJ/kg | lava stays a (very viscous) liquid forever, no basalt, no crust to build on or break through; branch `basalt #119` and ADR 0082's "Next" |
+| F3 | lava never solidifies (closed on `pockets`: sets to basalt at 1070 C, 400 kJ/kg, #161) | no `melt_c` or latent heat on lava; viscosity only / solidus 1000 C, latent 400 kJ/kg | lava stays a (very viscous) liquid forever, no basalt, no crust to build on or break through; branch `basalt #119` and ADR 0082's "Next" |
 | F4 | lava cooling in air | surface crosses 800 C at 30 s (`heat/lava-crust` WRONG, 4.7 to 7 s band); under water 1104 C at 120 s before ADR 0082 / real crust forms in seconds, lava is dark in about a minute | glow persists for minutes. The contact law (ADR 0082) and vapour fix (ADR 0087) cured water contact (mean 144 C at 60 s in the draw scenario); air is still WRONG, awaiting the skin node (ADR 0045) |
 | F5 | snow | spawns at 20 C, has no melt pair / snow is at or below 0 C and melts at 0 C | a snow pile at 20 C beside water at 20 C; hot things never melt it; ADR 0082 "Next" (snow to water, with 3.3x mass) |
 | F6 | ice strength | cohesion 10 kPa, E 2e6 Pa / tensile 0.7 to 3 MPa (70 to 300x), E 9e9 (4500x) | a frozen pond is a heap of weak grains: it cannot bear loads or bridge a gap, breaks into crumbs instead of plates |
@@ -371,7 +377,9 @@ to steam (Edwards 2015: an insulating steam and water layer slows it). Status ic
 **M13 Lava cools and sets.** Basaltic melt crystallises between liquidus 1200 C and solidus 1000 C, latent about 400
 kJ/kg; a crust forms as the surface radiates (Stefan-Boltzmann, eps 0.9) and under water in seconds; the interior stays
 hot. Becomes basalt (2900 kg/m3, granular with cohesion; pillow lava under water). Mass count: lava 2700 to basalt
-2900 changes pixel mass by 7 %. Status **-** (F3, F4); branch `basalt`, #119 in flight (STATE, 4 Nov).
+2900 changes pixel mass by 7 %. Status **D** on branch `pockets` (#161): lava sets at 1070 C, the crust base
+measured in Hawaiian lava lakes, with 400 kJ/kg, to a granular `basalt` row at lava's 2700 kg/m3 (case
+phase/lava-sets); crystallisation spread over the 1200 to 1000 C range and pillow shapes are not modelled. F4 open.
 
 **M14 Lava and hot things on solid terrain: wood, rock, brick, concrete, steel.** Wood: dries (100 C plateau), pyrolyses
 above 300 C, ignites with a pilot at 350 C, chars; a branch falls when its joint burns. Rock: melts above 1215 C (not

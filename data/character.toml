@@ -500,3 +500,13 @@ source = "compacted soil: tan 33 deg (materials.toml)"
 material = "packed gravel"
 mu = 0.65
 source = "compacted gravel: tan 33 deg (materials.toml)"
+
+[[sole]]
+material = "bean"
+mu = 0.45
+source = "the bed shears: tan 24 deg (materials.toml), smooth wet skins"
+
+[[sole]]
+material = "basalt"
+mu = 0.84
+source = "set lava as rubble, the bed shears: tan 40 deg (materials.toml), as gravel"

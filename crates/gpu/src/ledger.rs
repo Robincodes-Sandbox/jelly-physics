@@ -13,6 +13,10 @@ pub(crate) struct Bufs {
     pub vel2: wgpu::Buffer,
     pub acc: wgpu::Buffer,
     pub dvel: wgpu::Buffer,
+    /// The projection's face weights, stiffened where viscous (viscosity.wgsl `stiff`).
+    pub wf: wgpu::Buffer,
+    /// The viscous sweeps' residual (viscosity.rs `Probe`).
+    pub probe: crate::viscosity::Probe,
 }
 
 /// One entry: the substep (0 for the tick's own, before the substeps), the phase, its energy change and words.
@@ -146,14 +150,18 @@ impl GpuMatter {
         self.gpu.queue.submit([enc.finish()]);
     }
 
-    /// The substep's base ops in [lo, hi) with the extras that fall there, all but the friction's and viscosity's.
+    /// The substep's base ops in [lo, hi) with the extras that fall there, all but the friction's and viscosity's
+    /// sweeps at `friction_at`, which `ledger_substep` runs and measures on their own. The viscosity's gather and
+    /// stiff faces before the projection stay in: without them the sweeps read the plain weights as 1 / rho and
+    /// divide by rho - 4 k mu, which is negative for lava (pixel-game-4#162).
     fn segment(&self, lo: usize, hi: usize) -> Vec<&Op> {
         let mut out = Vec::new();
         let mut from = lo;
         let last = hi == self.substep_ops.len();
         for (at, ops, name) in self.extras() {
             let inside = at >= lo && (at < hi || (last && at == hi));
-            if !inside || name == "friction" || name == "viscosity" {
+            let apart = at == self.friction_at && (name == "friction" || name == "viscosity");
+            if !inside || apart {
                 continue;
             }
             out.extend(&self.substep_ops[from..at]);
@@ -235,10 +243,7 @@ impl GpuMatter {
                 continue;
             }
             if name == "viscosity" {
-                self.run(&ops.iter().collect::<Vec<_>>());
-                let (kv, _) = self.grid_ke(&mass, &self.led.vel)?;
-                l.put(k, "viscosity", kv - kn, String::new());
-                kn = kv;
+                kn = self.ledger_viscosity(l, k, ops, &mass, kn)?;
                 continue;
             }
             kn = self.ledger_friction(l, k, ops, &mass, kn)?;
@@ -286,6 +291,81 @@ impl GpuMatter {
         let note = if l.colours { format!("{up} of {} colours raised it, by {up_j:.4e} in all, {worst:.4e} at most", sweeps.len()) } else { String::new() };
         l.put(k, "friction sweeps", last - kw, note);
         Ok(last)
+    }
+
+    /// The viscous sweeps (pixel-game-4#161), the same dispatches with the rows' residual read between: before the
+    /// first sweep, after the first red-black pair and after the last; then the stiff weights' contrast.
+    fn ledger_viscosity(&self, l: &mut Ledger, k: u32, ops: &[Op], mass: &[f64], k0: f64) -> Result<f64, String> {
+        let nf = mass.len() as u32;
+        let first = 3.min(ops.len());
+        let residual = || -> Result<Vec<f32>, String> {
+            self.run(&[&self.led.probe.residual]);
+            Ok(self.words::<f32>(&self.led.probe.fv, 3 * nf)?.split_off(2 * nf as usize))
+        };
+        self.run(&ops[..1].iter().collect::<Vec<_>>());
+        let r0 = residual()?;
+        self.run(&ops[1..first].iter().collect::<Vec<_>>());
+        let r1 = residual()?;
+        self.run(&ops[first..].iter().collect::<Vec<_>>());
+        let rn = residual()?;
+        let (kv, v) = self.grid_ke(mass, &self.led.vel)?;
+        l.put(k, "viscosity", kv - k0, String::new());
+        let mu = self.words::<f32>(&self.led.probe.fv, nf)?;
+        let wf = self.words::<f32>(&self.led.wf, nf)?;
+        l.put(k, "viscous residual", 0.0, self.residual_note([&r0, &r1, &rn], &mu, &wf, mass, &v));
+        Ok(kv)
+    }
+
+    /// The residual's norms over the solved faces, a bound on the velocity error it leaves (the rows' matrix is
+    /// symmetric with its least eigenvalue at least the least rho, so |e| <= |r| / rho_min), the coupling k mu / rho,
+    /// and the weights' contrast between neighbouring faces with mass, with the residual's share on faces in a pair
+    /// over `EDGE`: where crust meets melt. Words as key=value, no commas.
+    fn residual_note(&self, r: [&[f32]; 3], mu: &[f32], wf: &[f32], mass: &[f64], v: &[f32]) -> String {
+        const EDGE: f32 = 100.0;
+        // Counted as crust, for the words only: a decade under lava's cold point (data/materials.toml).
+        const CRUST_PA_S: f32 = 1e5;
+        let (nx, ny) = (self.p.nx as usize, self.p.ny as usize);
+        let nu = (nx + 1) * ny;
+        let kk = self.p.dt / (self.p.h * self.p.h);
+        let solved: Vec<usize> = (0..mu.len()).filter(|&f| mu[f] > 0.0).collect();
+        let norm = |r: &[f32], fs: &mut dyn Iterator<Item = usize>| fs.map(|f| f64::from(r[f]).powi(2)).sum::<f64>().sqrt();
+        let [n0, n1, nn] = r.map(|r| norm(r, &mut solved.iter().copied()));
+        let rho = |f: usize| self.rho_ref / wf[f] - 4.0 * kk * mu[f];
+        let rho_min = solved.iter().map(|&f| rho(f)).fold(f32::INFINITY, f32::min);
+        let coupling = solved.iter().map(|&f| kk * mu[f] / rho(f)).fold(0.0f32, f32::max);
+        let crust = solved.iter().filter(|&&f| mu[f] >= CRUST_PA_S).count();
+        let n = solved.len().max(1) as f64;
+        let u_rms = (solved.iter().map(|&f| f64::from(v[f]).powi(2)).sum::<f64>() / n).sqrt();
+        let mut edge = vec![false; mu.len()];
+        let (mut most, mut p100, mut p1000) = (1.0f32, 0u32, 0u32);
+        for f in 0..mu.len() {
+            let (w, off) = if f < nu { (nx + 1, 0) } else { (nx, nu) };
+            let e = f - off;
+            let right = (e % w + 1 < w).then_some(f + 1);
+            let up = (f + w < if f < nu { nu } else { mu.len() }).then_some(f + w);
+            for g in [right, up].into_iter().flatten() {
+                if mass[f] <= 0.0 || mass[g] <= 0.0 || wf[f] <= 0.0 || wf[g] <= 0.0 {
+                    continue;
+                }
+                let c = (wf[f] / wf[g]).max(wf[g] / wf[f]);
+                most = most.max(c);
+                p100 += u32::from(c > EDGE);
+                p1000 += u32::from(c > 1000.0);
+                if c > EDGE {
+                    (edge[f], edge[g]) = (true, true);
+                }
+            }
+        }
+        let ne = norm(r[2], &mut solved.iter().copied().filter(|&f| edge[f]));
+        let ratio = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
+        format!(
+            "faces={} crust={crust} r0={n0:.3e} r1={n1:.3e} rN={nn:.3e} rN/r1={:.3e} r1/r0={:.3e} err_rms_bound_m_s={:.3e} u_rms_m_s={u_rms:.3e} kmu_rho_max={coupling:.3e} contrast_max={most:.3e} pairs_over_100={p100} pairs_over_1000={p1000} rN_edge_share={:.3}",
+            solved.len(),
+            ratio(nn, n1),
+            ratio(n1, n0),
+            nn / f64::from(rho_min) / n.sqrt(),
+            ratio(ne, nn)
+        )
     }
 
     /// The fastest particle after the gather: speed, the affine field's speed across half a cell, where, and its cell.
