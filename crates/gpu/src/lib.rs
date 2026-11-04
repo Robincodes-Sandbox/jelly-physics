@@ -13,6 +13,8 @@ pub use air::{AirField, AirReading};
 mod ground;
 mod heat;
 mod kernels;
+mod ledger;
+pub use ledger::{Ledger, Line};
 mod live;
 mod probe;
 mod salt;
@@ -28,7 +30,7 @@ pub use bodies::MAX_BODIES;
 use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
-use kernels::{Cfg, Gpu, Op, groups};
+use kernels::{Cfg, Gpu, Op, device, groups};
 pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Overlay, Prov, Rows};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
@@ -166,6 +168,9 @@ pub struct GpuMatter {
     pub(crate) heat: heat::Heat,
     /// Sleep (sleep.rs, ADR 0050 stage B): encoded at the end of a live tick when `[settle] enabled`.
     pub(crate) sleep: sleep::Sleep,
+    /// The energy ledger (ledger.rs): set, the live tick runs its substeps phase by phase and records each one's energy.
+    pub ledger: Option<Ledger>,
+    led: ledger::Bufs,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -450,6 +455,8 @@ impl GpuMatter {
             taken,
             heat,
             sleep,
+            ledger: None,
+            led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone() },
         })
     }
 
@@ -571,26 +578,4 @@ impl GpuMatter {
         }
         Ok(())
     }
-}
-
-async fn device(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<(Gpu, String, wgpu::Adapter), String> {
-    let adapter = instance
-        .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: surface,
-            ..Default::default()
-        })
-        .await
-        .map_err(|e| format!("no GPU adapter: {e}"))?;
-    let info = adapter.get_info();
-    let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor {
-            label: Some("jp"),
-            required_limits: adapter.limits(),
-            required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
-            ..Default::default()
-        })
-        .await
-        .map_err(|e| format!("{e}"))?;
-    Ok((Gpu::new(device, queue), format!("{} ({:?})", info.name, info.backend), adapter))
 }

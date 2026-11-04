@@ -2,6 +2,8 @@
 //! fastest speed and particle count picked up from an earlier one.
 
 use super::{BRUSH_WEIGHT, Input, Live, STAT_BYTES, TALLY_BYTES};
+use crate::GpuMatter;
+use crate::kernels::Op;
 use std::sync::atomic::Ordering;
 
 impl Live {
@@ -13,6 +15,11 @@ impl Live {
         }
         self.frame += 1;
         self.collect_speed();
+        let mut ledger = self.matter.ledger.take();
+        if let Some(l) = ledger.as_mut() {
+            l.np = self.gpu_np()?;
+            self.matter.ledger_open(l)?;
+        }
         let here = self.to_world(input.x, input.y);
         // A press starts from rest: the pointer's travel before it is not handed to the water.
         let held = input.pour || input.push;
@@ -76,6 +83,7 @@ impl Live {
             g.encode(&mut pass, &self.pour_ops);
         }
         enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
+        let measured = n > 0 && ledger.is_some();
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
             if n > 0 {
@@ -84,20 +92,24 @@ impl Live {
                 if m.has_bodies {
                     g.encode(&mut pass, &[m.bodies.open]);
                 }
-                for _ in 0..n {
-                    m.encode_substep(&mut pass);
+                if !measured {
+                    for _ in 0..n {
+                        m.encode_substep(&mut pass);
+                    }
+                    after_substeps(m, &self.cross, &self.leave_ops, &mut pass, dt_s);
                 }
-                if m.has_bodies {
-                    g.encode(&mut pass, &[m.bodies.close]);
-                }
-                m.heat.encode(g, &mut pass, dt_s);
-                // Before the crossing and the leavers, so it sees the particles of P.np only: one taken or erased
-                // is missing from its region's count next tick, which wakes it.
-                m.sleep.encode(g, &mut pass);
-                self.cross.encode(g, &mut pass);
-                g.encode(&mut pass, &self.leave_ops);
             }
         }
+        // The ledger's tick: the same dispatches, submitted phase by phase with the energy read between.
+        if let (true, Some(l)) = (measured, ledger.as_mut()) {
+            m.gpu.queue.submit([enc.finish()]);
+            l.np = u32::from_le_bytes(m.gpu.read(&self.tally, 4)?[..4].try_into().map_err(|_| "tally")?);
+            m.ledger_substeps(l, n)?;
+            enc = m.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
+            after_substeps(m, &self.cross, &self.leave_ops, &mut pass, dt_s);
+        }
+        let g = &m.gpu;
         // Again, so the picture drawn before the next tick does not show the leavers' old slots.
         enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
         if n > 0 && !self.in_flight {
@@ -111,7 +123,14 @@ impl Live {
             self.staging.slice(..).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
         }
         self.copy_forces(n);
+        self.matter.ledger = ledger;
         Ok(())
+    }
+
+    /// The particle count on the GPU, from the tally.
+    fn gpu_np(&self) -> Result<u32, String> {
+        let b = self.matter.gpu.read(&self.tally, 4)?;
+        Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
     /// Picks up the fastest speed and the particle count from an earlier tick once its readback has landed.
@@ -129,4 +148,17 @@ impl Live {
         self.staging.unmap();
         self.in_flight = false;
     }
+}
+
+/// After the substeps: the bodies' close, the heat, the sleep, the crossing and the leavers.
+fn after_substeps(m: &mut GpuMatter, cross: &super::cross::Cross, leave: &[Op], pass: &mut wgpu::ComputePass<'_>, dt_s: f32) {
+    if m.has_bodies {
+        m.gpu.encode(pass, &[m.bodies.close]);
+    }
+    m.heat.encode(&m.gpu, pass, dt_s);
+    // Before the crossing and the leavers, so it sees the particles of P.np only: one taken or erased is missing from
+    // its region's count next tick, which wakes it.
+    m.sleep.encode(&m.gpu, pass);
+    cross.encode(&m.gpu, pass);
+    m.gpu.encode(pass, leave);
 }

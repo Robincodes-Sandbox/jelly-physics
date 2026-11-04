@@ -22,7 +22,9 @@
 //! For diagnosis: `VMAX_STOP=<m/s>` moves the stop, and `TRACE=<m/s>` writes `trace.csv`, every tick: particles,
 //! made so far, substeps, vmax and, past that speed, the ten fastest particles where they are. `SOLVER=1` prints, at
 //! each series sample, the pressure solve's CG breakdowns so far, b1's and b2's, and its largest alpha and beta
-//! (`cg.wgsl` `roll`, bug 28).
+//! (`cg.wgsl` `roll`, bug 28). `LEDGER=<from s>[:<to s>]` runs the ticks in that window through the energy ledger
+//! (`jp_gpu::Ledger`, review 2026-11-04 S1): each phase of each substep, its energy change, to `ledger.csv`, and a
+//! line a tick of the phases summed over its substeps to stderr; `LEDGER_COLOURS=1` measures every friction colour.
 
 mod acts;
 mod depth;
@@ -140,11 +142,24 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let solver = std::env::var("SOLVER").is_ok();
     let mut trace = String::from("tick,t,particles,spawned,substeps,vmax,rank,x_m,y_m,vx,vy,material\n");
     let mut worst = (0.0f32, 0u32, 0.0f32);
+    let window = std::env::var("LEDGER").ok().map(|w| {
+        let mut it = w.split(':').map(|x| x.parse::<f32>().unwrap_or(0.0));
+        let a = it.next().unwrap_or(0.0);
+        (a, it.next().unwrap_or(a))
+    });
+    let mut ledger = String::from("tick,t,substeps,substep,phase,de_j,note\n");
     for tick in 0..=ticks {
         if tick > 0 {
             let t = (tick - 1) as f32 / hz as f32;
             let inp = acts::apply(&sc.acts, t, tick - 1, &mut sim, &mut live, &ctx)?;
+            let measured = window.is_some_and(|(a, b)| t >= a && t <= b);
+            if measured {
+                live.matter.ledger = Some(jp_gpu::Ledger::new(std::env::var("LEDGER_COLOURS").is_ok()));
+            }
             live.tick(dt, inp)?;
+            if let Some(l) = live.matter.ledger.take() {
+                ledger_tick(&mut ledger, &l, tick, t, live.substeps);
+            }
             if live.vmax > worst.0 {
                 worst.0 = live.vmax;
             }
@@ -238,6 +253,9 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     if trace_from.is_some() {
         std::fs::write(dir.join("trace.csv"), &trace).map_err(|e| e.to_string())?;
     }
+    if window.is_some() {
+        std::fs::write(dir.join("ledger.csv"), &ledger).map_err(|e| e.to_string())?;
+    }
     for (name, body) in [("series.csv", &series), ("tops.csv", &tops), ("run.csv", &runlog), ("cross.csv", &depth.cross)] {
         std::fs::write(dir.join(name), body).map_err(|e| e.to_string())?;
     }
@@ -270,4 +288,19 @@ fn trace_tick(out: &mut String, live: &mut Live, tick: u64, hz: u32, from: f32) 
         let _ = writeln!(out, "{head},{rank},{:.4},{:.4},{:.3},{:.3},{m}", p[0], p[1], p[2], p[3]);
     }
     Ok(())
+}
+
+/// A tick of the ledger: every line to `ledger.csv`, and the phases summed over the substeps to stderr.
+fn ledger_tick(out: &mut String, l: &jp_gpu::Ledger, tick: u64, t: f32, substeps: u32) {
+    let mut sums: Vec<(&str, f64)> = Vec::new();
+    for e in &l.lines {
+        let _ = writeln!(out, "{tick},{t:.4},{substeps},{},{},{:.6e},\"{}\"", e.substep, e.phase, e.de_j, e.note);
+        match sums.iter_mut().find(|s| s.0 == e.phase) {
+            Some(s) => s.1 += e.de_j,
+            None => sums.push((e.phase, e.de_j)),
+        }
+    }
+    let line: Vec<String> = sums.iter().map(|(p, d)| format!("{p} {d:+.3e}")).collect();
+    let fast = l.lines.iter().rev().find(|e| e.phase == "net").map_or("", |e| e.note.as_str());
+    eprintln!("ledger tick {tick} t {t:.3} subs {substeps}: {}; {fast}", line.join(", "));
 }
