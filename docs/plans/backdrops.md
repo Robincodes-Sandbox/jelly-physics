@@ -35,6 +35,68 @@ flurries), second is a beautiful forest, leaves falling from the trees". Ticket 
   (viewer.js `menuRows`), saved as prefs `backdrop`. mountain.js and forest.js are placeholders re-exporting the hall.
   backdrop-check imports the module relative to the page (it imported the root's on a branch viewer).
 
-## Next
+- 5 (written, not yet run): `tools/backdrop-stills.mjs [base] [--out dir] [--only hall,mountain,forest,0]
+  [--no-time]`: per backdrop build ms and layers, rAF intervals idle (pointer wandering) and during the check's
+  pours (mean, p99, worst), the backdrop's own work a frame (`jpBackdrop.series[i][6]`), stills to
+  ~/Movies/jelly-backdrops/<name>.png, strips (8 crops 100 ms apart) and 4x zoom crops for mountain and forest,
+  `frames.json`. Syntax-checked only.
+- The split (step 2) has not been run in a browser yet. First on restart: `tools/branch-viewers.sh backdrops`, then
+  `node tools/backdrop-stills.mjs --only hall --no-time` to see the hall still comes on as before.
 
-- 3. mountain.js for real; then 4, 5, 6.
+Stopped 4 Nov at the weekly usage cap, before writing `backdrops/weather.js`. If the stills tool is uncommitted,
+commit it first (it was written but the cap blocked the commit).
+
+## Next: the mountain (step 3), as designed
+
+`backdrops/weather.js` (mountain only):
+- `churn(W, H, rand, { colour, base, bottom = 0.64, par = 0.4 })`: half-res canvas (s = 2 play px a pixel),
+  ceil((W + 2 MARGIN) / 2) x ceil((0.64 H + MARGIN) / 2). Three 512 x 128 periodic tiles from `kit.tile` (cloud C:
+  10 cells, 5 octaves, gain 0.55; warps A, B: 3 cells, 3 octaves), wrapped integer lookups with `& 511` / `& 127`
+  (fine for negatives). Per pixel: a = A[i + 1.9 t] - 0.5, b = B[i - 1.3 t, j + 0.45 t] - 0.5; u = i + 0.7 t + 90 a,
+  v = j + 40 b; d = 0.62 C[u, v] + 0.38 C[2u - 2.1 t, 2v + 30 a]; cloud k = smoothstep((d - 0.5 + 0.2 cover) / 0.26);
+  value = base(y) (1 - 0.34 k) + 0.07 k (1 - k) + 0.04 (1 - k)(1 - cover), cover = 1 - 0.45 smooth(0.15, 0.62, y/H).
+  Palette as a packed Uint32 LUT (dither level x 4 tints), Bayer added before the level. A quarter of the rows a
+  frame (j & 3 == phase); every row when dt is 0 (attach, reduced motion).
+- `snow(W, H, rand, air, { n, z0, z1, colour, bright = 0.62 })`: a W x H canvas, layer x 0, y 0, par 0 (it
+  parallaxes its own flakes by 1.5 + 9 z). z skewed far ((i + r) / n)^1.6; fall (5 + 30 z^1.5)(0.8..1.2) px/s; wind
+  scale 0.3 + 1.1 z, sampled at (x, y + 700 z) so depths see different eddies; sway 3 s sin(t w + ph). Four depth
+  buckets, one fillStyle each: 1 px far, 2 x 2 nearer, the nearest with a soft 1 px cross halo at alpha 0.22. Two
+  instances: far (about 500, z 0..0.5) after the mid range, near (about 160, z 0.5..1) last.
+
+`backdrops/mountain.js` (seed 177; colour v * mix(cold [0.86, 0.95, 1.1], pale [1, 1.02, 1.06], t)):
+- air(y) = 0.25 + 0.17 smooth(-0.05, 0.55, y/H) - 0.1 smooth(0.6, 1, y/H): the sky's base and the ranges' haze.
+- Ranges from ridged 1D noise (sum of (1 - |2 noise1 - 1|)^1.5 over 4 octaves): top(x) = H (base - amp R(x)), three
+  facet lines below the top each with its own ridged noise; a pixel's facet is the lowest line above it. Rock lit by
+  the facet's slope toward the left (clamp(-slope)); snow where the depth below the facet top is under a cap that
+  grows with altitude and shrinks on steep slopes, plus couloir streaks (high-frequency noise of x + 0.3 d). Far:
+  base 0.56, amp 0.32, rock 0.26, snow 0.42, haze 0.45, par 1.2; mid: 0.72 / 0.28 / 0.14 / 0.36 / 0.2, par 3; near:
+  0.95 / 0.2 / 0.06 / 0.24 / 0, floor darkening 0.7, par 6. Mist sinks each range's foot into air(y).
+- A valley mist between mid and near: a wide drifting layer like the hall's haze (alpha bands at 0.62 H and 0.8 H).
+- Monoliths: small painter canvases (`painter`'s w, h, x0 0, y0 0) placed by layer x, y with `bob` [1.5..3 px,
+  6..11 s, phase]: a slab (slight shear), a pierced slab (a square hole the sky shows through), an inverted shard
+  tapering to a point, one with a faint pale seam down its face. Dark 0.07, hazed toward air(y) by depth, a 1 px snow
+  line on top, lit left edge. Two far (par 1.8), two mid (par 4.5), one near and large (par 8).
+- Order: sky, far range, far monoliths, mid range, far snow, mid monoliths, valley mist, near range, near monolith,
+  near snow.
+
+## Then the forest (step 4), as designed
+
+Palette v * mix(shade [0.78, 1, 0.92], light [1.35, 1.12, 0.7], t). Static: a misty void, pale at mid height and
+toward a light source off the top left, darkest at the floor; far trunks (2..4 px, near the haze value) under canopy
+masses from a `kit.tile` threshold, dense at the top; light shafts (alpha, warm, Bayer-dithered) slanting down right
+from the source, between far and mid; mid trunks (6..12 px, bark streaks from 1D noise, root flare, a lit edge toward
+the shafts, a few limbs) and canopy; near: one or two huge trunks at the edges, hanging foliage across the top,
+undergrowth along the floor, near black. `backdrops/leaves.js`: sprites built once (8 in-plane angles x 3 flip widths
+x 6 muted colours: ochre, rust, umber, faded green, dull gold, deep red; a small and a large size); leaves spawned in
+the canopy band, fading in, falling as a pendulum flutter (x offset A sin phi, slowest at the swing's ends, tilting
+with the swing) or a tumble (continuous rotation and flip), carried on `kit.wind` with a lag, landing at a floor y by
+depth (far ones higher on screen), resting and fading over 2..4 s, then respawning. About 140 far small and 60 near
+large, drawImage from the atlas, two canvases (after the mid trees, and last).
+
+## Then
+
+- `node tools/backdrop-stills.mjs` on /b/backdrops/ (gpuwait first, alarm 600): frame cost per backdrop against the
+  hall and none; mountain.png, forest.png, hall.png and the strips to ~/Movies/jelly-backdrops/.
+- viewer-check, layout-check (watch the extra top-bar dropdown at 390 px; hide `#bkd` under `body.phone` if it
+  overflows), backdrop-check with the branch URL.
+- docs/branches.md section for `backdrops`; `tools/branch-viewers.sh backdrops`.
