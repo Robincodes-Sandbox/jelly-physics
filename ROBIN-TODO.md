@@ -110,11 +110,3 @@ otherwise and it is a data change.
     13/s, a 9 mm pistol (8 g at 360 m/s), muzzle at the cursor. Loose sand barely stops a rifle round yet (it goes
     through a 96 px heap); penetration by force (ADR 0066) is the next step.
 
-## Lava churn (#161) and liquid in sand (#160), 4 Nov
-
-Diagnosis on branch `pockets`, hand-over `docs/plans/pockets.md`, design `docs/adr/draft-pore-water.md`.
-
-- **#161 fix approach.** The churn comes from lava cooling into its viscosity curve (300 Pa s hot, 1e6 by 800 C), not boiling: holding viscosity at 300 drops lava still moving at 16 s from 30% to 0-2%. Likely cause: the viscous solve's 16 sweeps can't hold a face where crust (1e6) meets melt (300), so pressure is solved for a resistance that never arrives. Pick one, after a residual readback confirms it: (a) sweeps run until converged (a loop-ceiling change, so yours to allow), (b) cap the viscosity contrast per face, (c) treat crust past a threshold as solid.
-- **#160 first step.** Stage 0 (liquid slips through sand at Darcy speed, about 1e-4 m/s, instead of floating up at 0.2 m/s; no GPU cost) as a stopgap, or straight to stage 1 (each grain holds water, darker when wet).
-- **#160 mud.** Do soil/mud and sand share the one saturation field? Decide before stage 1.
-- **Ledger mode.** It goes NaN on viscous liquids. Fix it before the instability hunt's next stage (H1)?

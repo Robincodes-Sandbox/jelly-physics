@@ -153,3 +153,10 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - Guns "looking better". Snow should compact: a pixel isn't full, so the bottom of a pile squashes denser, toward ice under enough pressure. One pistol round wobbling a whole metres-wide pile like jelly is wrong; it should shoot straight in, deep, and compress the 20-30 cm around it slightly.
 - Think about the round's force in 3D, not spread over the 2D slice: it makes too big a dent.
 - A puff of snow should fly out. His idea: when a round enters light material, an exaggerated outward blast from just under the surface.
+
+## 2026-11-04: decisions on the pockets diagnosis
+
+- #161: prove the cause with a residual readback, then treat lava crust past a set point as solid (ties to #155). No loop-ceiling change.
+- #160: stage 0 (Darcy-speed slip through grains) now as the stopgap, the full pore-water stages after the merges.
+- Mud, soil and sand share one wetness (saturation) field.
+- Fix ledger mode on viscous liquids before instability hunt H1.
