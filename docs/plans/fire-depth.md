@@ -129,6 +129,17 @@ loose for escaping vapour; about 0.0009 kg in keeps-burning.
   its 250 C boil at 7.6 s; a 3 s pilot never lights it (look/fire-pool and look/fire-spread show nothing at all, /tmp/fw3-p1.txt).
   Once boiling, it burns at the Babrauskas rate (boiled 2.4e-5 kg/s = 0.0134 kg/m2 s x 0.12 m x the 1.5 cm slice) and
   keeps burning after the pilot, but the flame is not seen (flame_m2 0 in all but one sample).
+- Why that flame is not seen (/tmp/fw3-d2.txt, 7.8-11 s): it burns 1.0 kW (the Babrauskas boil x 43 MJ/kg), the air
+  over it is 1250-1400 C, but the box holds only 8e-7 kg of soot (0.042 kg/kg of 2.4e-5 kg/s, about 0.8 s' residence).
+  The air's gas is per column of the box's 0.9 m depth, so that soot is about 8e-6 kg/m3 there, 7e-6 kg/m2 through the
+  depth: an opacity of 1 - exp(-8600 x 7e-6) = 0.06 against the 0.36 the drawing needs at that heat. The slice's pool
+  is one pixel (1.5 cm) deep, so its column holds one pixel's worth of fuel and soot; a round 0.12 m pool's column holds
+  8x that (D / pixel), which would be opacity 0.38, seen. The cause is the one in the findings above: in the slice heat
+  release and soot scale with D, in 3D with D^2. Fix to build: a pool's sources into the air (vapour, and the heat that
+  goes with it) scaled by min(D, depth) / pixel, D from heat.wgsl `pool_width`, with the scaled-in fuel tallied as the
+  column's so the balances hold (a round plume is as deep as it is wide; Left 1's stateless version). Not built.
+- Igniter hold lengthened to the boil: oil 10 s (250 C at 7.6 s), tar 16 s (400 C, about 14 s scaled); seconds and
+  windows moved with it (fire-pool 12-20 s, fire-spread 12-28 s, oil sweep 12-22 s, tar 18-28 s). No band moved.
 - fire-width/*: height bands from Heskestad (0.8-1.2 L for a round pool of the same width, Babrauskas Q; capped at the
   2.9 m of box over the pool); 1 px pools have none (L 0.03 m, one air cell).
 
