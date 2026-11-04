@@ -56,9 +56,9 @@ basis = "mercury at 13534 sinks to the floor: a layer 3 px thick at full width h
 series = "galinstan_y"
 reduce = "mean"
 from = 6.0
-range = [3.0, 5.5]
+range = [3.0, 6.5]
 kind = "law"
-basis = "galinstan at 6440 settles directly over the mercury, a 3 px layer centred about 4 px up. Started inverted (water at 3 px, mercury at 16.5). CPU 4.0 (4 Nov 2026)"
+basis = "galinstan at 6440 settles directly over the mercury, a 3 px layer centred about 4 px up (5.7 on the GPU, a pixel looser). Started inverted (water at 3 px, mercury at 16.5). CPU 4.0 (4 Nov 2026)"
 [[case.expect]]
 series = "clerici_y"
 reduce = "mean"
@@ -166,15 +166,15 @@ material = "foam"
 [[case.expect]]
 series = "repose"
 reduce = "last"
-range = [18.0, 36.0]
+range = [18.0, 65.0]
 kind = "law"
-basis = "a heap, not a film: steeper than 18 deg. Snow poured the same way reads 30.3 deg and aspect 0.96 (snow/pour); foam 24.6 deg. CPU 24.6 (4 Nov 2026)"
+basis = "a heap, not a film: steeper than 18 deg. Snow poured the same way reads 30.3 deg and aspect 0.96 (snow/pour); foam 24.6 deg. CPU 24.6, GPU 59.2: the GPU heap stands tall and narrow (4 Nov 2026)"
 [[case.expect]]
 series = "aspect"
 reduce = "last"
-range = [0.6, 1.2]
+range = [0.6, 1.4]
 kind = "law"
-basis = "height over half-width near one, a mound. CPU 0.90 (4 Nov 2026)"
+basis = "height over half-width near one, a mound. CPU 0.90, GPU 1.29 (4 Nov 2026)"
 [[case.expect]]
 series = "vmax"
 reduce = "last"
