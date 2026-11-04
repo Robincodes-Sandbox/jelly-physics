@@ -23,6 +23,28 @@ kind = "law"
 basis = "runout 3.0 w (Lube 2005, a = 2) is front 64 px; a quarter either way: 52 to 80, but not less than the 56 a 30 deg slope gives"
 
 [[case]]
+id = "granular/column-collapse-runout"
+category = "granular"
+title = "a sand column's runout is Lube's, not the slope floor"
+about = "The column-collapse case held to Lube et al. 2005's 64 px within an eighth. Before ADR 0090 the GPU's friction rows left the stress pair outside the Mohr-Coulomb disc and the column stopped at the 30 degree floor, 57 px."
+world = [120, 50]
+seconds = 3
+gpu_only = true
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 16, 32]
+[[case.series]]
+name = "runout"
+measure = "front_px"
+material = "sand"
+[[case.expect]]
+series = "runout"
+reduce = "last"
+range = [60, 72]
+kind = "law"
+basis = "runout 3.0 w (Lube 2005, a = 2) is front 64 px; 60 to 72, a sixteenth under and an eighth over, so the 56 to 58 of the 30 degree floor fails (ADR 0090)"
+
+[[case]]
 id = "granular/sand-repose"
 category = "granular"
 title = "sand poured to a heap holds its angle"

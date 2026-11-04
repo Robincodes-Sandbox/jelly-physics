@@ -199,3 +199,26 @@ impl Gpu {
         Ok(out)
     }
 }
+
+/// The high-performance adapter, its device with every limit it has and timestamps where it has them, and its name.
+pub(crate) async fn device(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<(Gpu, String, wgpu::Adapter), String> {
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: surface,
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| format!("no GPU adapter: {e}"))?;
+    let info = adapter.get_info();
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("jp"),
+            required_limits: adapter.limits(),
+            required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| format!("{e}"))?;
+    Ok((Gpu::new(device, queue), format!("{} ({:?})", info.name, info.backend), adapter))
+}
