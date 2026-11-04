@@ -129,7 +129,7 @@ function fly() {
       const x = o[i + 1], y = o[i + 2];
       flashes.push({ x, y, t: 0.18, r: 16, born: view.ticks() });
       rec.blast(x, y); stats.blasts++;
-      i += 3;
+      i += 4 + o[i + 3];
       continue;
     }
     const [id, mass, x0, y0, v0, ricochet, done, n] = o.subarray(i + 1, i + 9);

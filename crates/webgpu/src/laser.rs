@@ -57,3 +57,18 @@ impl GpuView {
         self.play.laser.release();
     }
 }
+
+#[wasm_bindgen]
+impl GpuView {
+    /// The charge slider's ends and the launcher's own, g TNT equivalent, as JSON.
+    pub fn charge_row(&self) -> String {
+        let r = &self.play.charge;
+        let own = self.play.guns.iter().find(|g| g.charge_g > 0.0).map_or(0.0, |g| g.charge_g);
+        format!(r#"{{"min":{},"max":{},"own":{own}}}"#, r.charge_min_g, r.charge_max_g)
+    }
+
+    /// The charge every fused gun that carries one goes off with, g TNT equivalent; zero or less, each gun's own.
+    pub fn set_charge(&mut self, g: f32) {
+        self.play.charge_g = (g > 0.0).then(|| g.clamp(self.play.charge.charge_min_g, self.play.charge.charge_max_g));
+    }
+}

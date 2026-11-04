@@ -27,6 +27,15 @@ pub struct Gun {
     pub frag_speed_m_s: f32,
     #[serde(default = "frag_mm")]
     pub frag_diameter_mm: f32,
+    /// The fuse starts on the first thing the grenade touches, not when it is fired.
+    #[serde(default)]
+    pub fuse_on_contact: bool,
+    /// It embeds where its Poncelet depth passes this share of its diameter; zero, it never does.
+    #[serde(default)]
+    pub embed_share: f32,
+    /// Explosive it carries, g TNT equivalent; zero, it only bursts into its fragments.
+    #[serde(default)]
+    pub charge_g: f32,
     pub source: String,
 }
 
@@ -39,6 +48,7 @@ fn frag_mm() -> f32 {
 struct File {
     gun: Vec<Gun>,
     laser: Option<crate::laser::Row>,
+    charge: Option<crate::blast::Row>,
 }
 
 pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
@@ -69,12 +79,22 @@ pub fn laser(text: &str) -> Result<crate::laser::Row, String> {
     Ok(r)
 }
 
+pub fn charge(text: &str) -> Result<crate::blast::Row, String> {
+    let f: File = toml::from_str(text).map_err(|e| format!("guns.toml: {e}"))?;
+    let r = f.charge.ok_or("guns.toml: no [charge]")?;
+    let v = [r.tnt_j_kg, r.crater_share, r.throw_share, r.heat_share, r.soot_kg_kg, r.fireball_m_kg3, r.charge_min_g, r.charge_max_g];
+    if !v.iter().all(|v| v.is_finite() && *v >= 0.0) || r.crater_share + r.throw_share + r.heat_share > 1.0 || r.charge_min_g > r.charge_max_g {
+        return Err("guns.toml: [charge] has a value out of range".into());
+    }
+    Ok(r)
+}
+
 /// The rows the page draws its bar and figure from, as JSON: name, rate, pellets and the fuse where there is one.
 pub fn json(guns: &[Gun]) -> String {
     let rows: Vec<String> = guns
         .iter()
         .map(|g| {
-            let fuse = g.fuse_s.map_or(String::new(), |f| format!(r#","fuse":{f}"#));
+            let fuse = g.fuse_s.map_or(String::new(), |f| format!(r#","fuse":{f},"charge":{}"#, g.charge_g));
             format!(r#"{{"name":"{}","rate":{},"pellets":{}{fuse}}}"#, g.name, g.rate_hz, g.pellets)
         })
         .collect();
@@ -88,7 +108,7 @@ mod tests {
     #[test]
     fn the_builtin_guns_load() {
         let g = builtin().unwrap();
-        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol"]);
+        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher"]);
         assert!(g[2].fuse_s.is_some() && g[2].frags > 0);
         assert!(json(&g).starts_with(r#"[{"name":"rifle","rate":13,"pellets":1}"#));
     }

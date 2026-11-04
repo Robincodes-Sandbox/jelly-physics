@@ -8,6 +8,7 @@
 pub mod flight;
 pub mod guns;
 pub mod impact;
+pub mod blast;
 pub mod laser;
 pub mod place;
 pub mod rng;
@@ -139,6 +140,13 @@ pub fn cell(m: &impl Matter, x: i32, y: i32) -> Cell {
     if x < 0 || y < 0 || x >= w || y >= h { OUTSIDE } else { m.at(x, y) }
 }
 
+/// What the fused guns' charges go off with: the row, and the slider's grams if it is set.
+#[derive(Clone, Copy)]
+pub struct Charge<'a> {
+    pub row: &'a blast::Row,
+    pub g: Option<f32>,
+}
+
 /// The game's whole state: the impacts' memory, what is in flight, and the one stream of draws.
 pub struct Play {
     pub impacts: Impacts,
@@ -146,11 +154,15 @@ pub struct Play {
     pub draws: Draws,
     pub guns: Vec<Gun>,
     pub laser: Laser,
+    /// What a charge does, and the charge the page's slider sets for every fused gun that carries one, g TNT
+    /// equivalent; `None`, each gun's own.
+    pub charge: blast::Row,
+    pub charge_g: Option<f32>,
 }
 
 impl Play {
     pub fn new(seed: u64) -> Result<Play, String> {
-        Ok(Play { impacts: Impacts::default(), flight: Flight::default(), draws: Draws::new(seed), guns: guns::builtin()?, laser: Laser::new(guns::laser(guns::GUNS_TOML)?) })
+        Ok(Play { impacts: Impacts::default(), flight: Flight::default(), draws: Draws::new(seed), guns: guns::builtin()?, laser: Laser::new(guns::laser(guns::GUNS_TOML)?), charge: guns::charge(guns::GUNS_TOML)?, charge_g: None })
     }
 
     /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.
@@ -176,7 +188,8 @@ impl Play {
 
     /// One step of `dt` seconds for everything in flight, through the matter.
     pub fn fly(&mut self, m: &mut impl Matter, dt: f32) -> Vec<Flown> {
-        self.flight.step(m, &mut self.impacts, &mut self.draws, &self.guns, dt)
+        let charge = Charge { row: &self.charge, g: self.charge_g };
+        self.flight.step(m, &mut self.impacts, &mut self.draws, &self.guns, charge, dt)
     }
 
     /// The particles sprayed since the last tick, placed; once a tick, after the engine's.

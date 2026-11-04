@@ -314,7 +314,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
                     seen.push(id as f32);
                     seen.extend(strike.floats());
                 }
-                Flown::Blast { at } => {
+                Flown::Blast { at, .. } => {
                     blasts += 1;
                     seen.extend(at);
                 }
@@ -362,7 +362,7 @@ fn a_grenade_falls_rests_on_the_ground_and_bursts_into_its_fragments() {
     let mut burst = None;
     for t in 0..120 {
         for f in p.fly(&mut g, TICK_S) {
-            if let Flown::Blast { at } = f {
+            if let Flown::Blast { at, .. } = f {
                 burst = Some((t, at));
             }
         }

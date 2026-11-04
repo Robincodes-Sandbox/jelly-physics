@@ -59,6 +59,39 @@ diameter_mm = 9.0
 propellant_g = 0.4
 source = "9 mm Parabellum, 124 grain: 8 g at about 360 m/s; semi-automatic, so a shot a press, 5 a second only as fast as a finger pulls"
 
+# The grenade launcher (pixel-game-4#113): fired, its fuse starts on the first thing it touches; it flashes three
+# times over the fuse and goes off. It embeds where its Poncelet depth in what it strikes passes `embed_share` of its
+# diameter (the nose seated), else it bounces by the struck material's restitution and rolls.
+[[gun]]
+name = "launcher"
+rate_hz = 1.0
+mass_kg = 0.23
+speed_m_s = 76.0
+spread_rad = 0.005
+pellets = 1
+diameter_mm = 40.0
+fuse_s = 1.5
+fuse_on_contact = true
+embed_share = 0.25
+charge_g = 32.0
+frags = 48
+frag_mass_kg = 0.0005
+frag_speed_m_s = 700.0
+frag_diameter_mm = 5.0
+source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked"
+
+# What a charge does (pixel-game-4#113, #114; jp-play's blast.rs): its energy shared out in three dimensions.
+[charge]
+tnt_j_kg = 4.184e6
+crater_share = 0.3
+throw_share = 0.05
+heat_share = 0.3
+soot_kg_kg = 0.2
+fireball_m_kg3 = 1.0
+charge_min_g = 5.0
+charge_max_g = 2000.0
+source = "TNT 4.184 MJ/kg (the definition of the ton of TNT). Shares of a buried-to-surface burst's energy, from memory and unchecked: a few tens of percent to the ground, a few percent to the ejecta's motion, the rest to the air as shock and heat. TNT is oxygen-deficient and leaves free carbon, about a fifth of its mass taken as soot. Fireball radius about 1 m per kg^(1/3), order of magnitude"
+
 # The laser cannon (pixel-game-4#111): a beam, not a gun row; jp-play's laser.rs. Power and diameter are the page's
 # sliders, these their defaults and ends.
 [laser]
