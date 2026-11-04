@@ -21,6 +21,16 @@ is also diluted into the column (off: oxygen only).
   (lib.rs:260 `h = 2s`), so a surface cell holds 4 pixels (about 18 J/K) behind a face of h*s: 450 W / 18 J/K = 25 K/s.
   The flux is applied exactly; the heated surface layer is 3 cm.
 
+## Results with the cap (depth on, oxygen only, kbeta 3.5; /tmp/reg3.txt)
+
+Width sweep, mean flame height against Heskestad for a round pool: oil-16 0.40 m (ratio 0.37), oil-64 0.38 m (0.12),
+tar-16 0.12 m (0.11), tar-64 0.40 m (0.13); 1 and 4 px do not sustain a flame. O2 deficit at the core 0.04-0.06 (starvation
+gone). Height does not rise with width: the slice's heat release (117-266 kW at 16-64 px) is far under the round pool's
+1214 kW at 64 px, so heat release has to scale with width in 3D (D^2) while the slice gives D.
+air/pool-fire boiled 0.0022 (band 0.0025-0.0046, just under), pool-fire-keeps-burning 0.0071 (band up to 0.0046, over),
+look/fire-pool smoke 0.3232 (band 0.25, over), look/fire-spread width 0.33 (band 0.5-1.8, pre-existing red), look/steam
+PASS (fog 0.0702), heat-fire/* PASS, fire-width/* PASS (no expectations yet).
+
 ## Done
 
 - Depth model, `max` tool setting (1e7 W/m2, from memory: welding handbooks, Rykalin), viewer button.
