@@ -58,6 +58,14 @@ impl Live {
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
+    /// A laser ray's stop on loose matter for the next tick at (x, y) m in the world, along `u` (heat.rs `beam`,
+    /// pixel-game-4#111): `heat_j` into the first cell holding matter, by its absorptance.
+    pub fn beam(&mut self, x_m: f32, y_m: f32, u: [f32; 2], heat_j: f32) {
+        self.matter.beam(x_m, y_m, u, heat_j);
+        let r = 4.0 * self.matter.p.s;
+        self.matter.sleep.wake([x_m - r, y_m - r, x_m + r, y_m + r]);
+    }
+
     /// A puff into the air over the next tick at (x, y) m in the world (heat.rs `puff`, #166): `soot_kg` and `heat_j`
     /// spread over the open air within `radius_m`.
     pub fn puff(&mut self, x_m: f32, y_m: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
