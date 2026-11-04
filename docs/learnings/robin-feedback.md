@@ -164,3 +164,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 ## 2026-11-04: impacts in 3D, and a realistic puff
 
 - Firing, tracer and the outline look right. Rounds blast a bit too far through concrete; applying the force in 3D should mitigate it. Each impact should puff out smoke, dust and debris, done realistically.
+- Then: "I wanted this to look pretty cool": lots of fragments, shrapnel and bits of dust flying out whenever you shoot walls and objects; into lava, little blasts of lava thrown out randomly. This replaces the earlier "a few" debris target (4-12) on #144.
