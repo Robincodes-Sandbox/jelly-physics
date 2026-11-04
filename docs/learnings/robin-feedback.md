@@ -128,4 +128,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   bounded. Only in cases where e.g. a fire is happening in an enclosed space or underground"*. The slice is a cut
   through a 3D world: open air feeds through its faces, enclosed spaces don't (#154). A wide tar fire burned low.
   Then: *"this might make sense for steam or smoke to behave as if it's in a 3D space, otherwise e.g. steam collecting
-  in a 2D plane as before becomes too dense too quickly"*. Heat, smoke and steam use the same openness (F1).
+  in a 2D plane as before becomes too dense too quickly"*. Heat, smoke and steam use the same openness (F1); "so any gas basically": one rule for every gas.
