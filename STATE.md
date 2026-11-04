@@ -12,8 +12,10 @@
   layout checks green on GPU (webgpu apple metal-3) and `?gpu=0` at f57928c.
 - Robin on the lava quench: "looks great ... crunchy". Voice note: water under and among cooled lava reads as holes
   (#121: draw priority so rock wins a shared pixel; basalt #119).
-- In flight: `steam-detail` (air cell 1, advection substeps 8 / cell so the speed cap stays 3.6 m/s), Robin's "2x
-  resolution of steam". Gate, cases and budget running.
+- Waiting on Robin: `steam-detail` 1159a8d (air cell 1, substeps 8 / cell, eddy mixing 0.003 m2/s for the hollow,
+  dense look, #125). Gate 147, no GPU PASS->WRONG, browser checks clean; air 0.48 ms. #126 (runaway pause with lava)
+  not reproduced by pairs/water-onto-lava-bed; needs deep water and the full-pressure hose, or a recording.
+- In flight: new-materials worker (foam #127, three dense liquids #128) in ~/Projects/pixel-game-4-mats.
 - Designed, not started: machines (BRIEF 8.2, docs/plans/machines.md, #123), M0 a driven axle as a kinematic body
   first; load against strength (#122, a jet snapping a thin slab). Weapons plan (#109-#115) still next after that.
 - `gpuwait`'s pgrep matches any command line containing "gate.sh" or "viewer-check", including the waiting shell of a
