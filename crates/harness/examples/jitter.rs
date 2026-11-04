@@ -1,4 +1,4 @@
-//! `cargo run --release -p jp-harness --features gpu --example jitter [out_dir] [settle_s] [after_s] [material]`: pixel-game-4#140.
+//! `cargo run --release -p jp-harness --features gpu --example jitter [out_dir] [settle_s] [after_s] [material] [block|pour] [pour_s]`: pixel-game-4#140.
 //! A 150 px wide, 60 px tall block of sand (or the material named in the fourth argument) on the sandbox floor at 1.5 cm, on the live GPU path headless, stepped one
 //! tick per capture. After `settle_s` (20) an 8 px tap drops sand for half a second on the middle of the pile (the
 //! disturbance test), then it runs `after_s` (20) more. Each tick it writes:
@@ -12,7 +12,7 @@ use jp_harness::scenes::{SceneId, WALL};
 use jp_sim::{Command, PixelRect};
 use std::io::Write;
 
-const CROP: (usize, usize, usize, usize) = (96, 110, 216, 110); // x0, y0 (from the top), w, h
+const CROP: (usize, usize, usize, usize) = (54, 100, 300, 120); // x0, y0 (from the top), w, h
 
 fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().collect();
@@ -25,26 +25,33 @@ fn main() -> Result<(), String> {
     let sand = sim.table.id(mname).ok_or(format!("no material {mname}"))?;
     let mut c = commands_at(&sc, 0);
     let (px0, px1, ph) = (125, 275, 60);
+    let poured = a.get(5).map(String::as_str) == Some("pour");
+    let pour_s: f32 = if poured { a.get(6).and_then(|v| v.parse().ok()).unwrap_or(3.0) } else { 0.0 };
+    if !poured {
     c.push(Command::Fill { material: sand, rect: PixelRect { x0: WALL + px0, y0: WALL, x1: WALL + px1, y1: WALL + ph } });
+    }
     sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let (w, h) = (sc.view.w as u32, sc.view.h as u32);
     let mut live = Live::headless(w, h, &sim.world, &sim.table, &sim.settings, 400_000)?;
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
-    live.set_lighting(true);
-    live.set_smoothing(false);
+    live.set_lighting(std::env::var("JIT_LIGHT").map_or(true, |v| v != "0"));
+    live.set_smoothing(std::env::var("JIT_SMOOTH").is_ok_and(|v| v == "1"));
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     let mut fr = std::io::BufWriter::new(std::fs::File::create(out.join("frames.bin")).map_err(|e| e.to_string())?);
     let mut pa = std::io::BufWriter::new(std::fs::File::create(out.join("parts.bin")).map_err(|e| e.to_string())?);
     let mut sl = std::io::BufWriter::new(std::fs::File::create(out.join("sleep.bin")).map_err(|e| e.to_string())?);
     let s = sim.settings.pixel_size_m;
-    let (t_drop, t_stop) = ((settle_s * hz as f32) as u32, ((settle_s + 0.5) * hz as f32) as u32);
-    let total = ((settle_s + 0.5 + after_s) * hz as f32) as u32;
+    let t_start = (pour_s * hz as f32) as u32;
+    let (t_drop, t_stop) = (((pour_s + settle_s) * hz as f32) as u32, ((pour_s + settle_s + 0.5) * hz as f32) as u32);
+    let total = ((pour_s + settle_s + 0.5 + after_s) * hz as f32) as u32;
     // The tap: above the pile's middle, in surface pixels from the top.
     let (tx, ty) = ((WALL + (px0 + px1) / 2) as f32, (h as i32 - WALL - ph - 12) as f32);
+    let (nx, ny) = (tx, h as f32 * 0.2);
     for t in 0..total {
         let pour = t >= t_drop && t < t_stop;
-        live.tick(dt, Input { x: tx, y: ty, pour, width_px: 8, material: sand.0, ..Input::default() })?;
+        let input = if t < t_start { Input { x: nx, y: ny, pour: true, width_px: 32, material: sand.0, ..Input::default() } } else { Input { x: tx, y: ty, pour, width_px: 8, material: sand.0, ..Input::default() } };
+        live.tick(dt, input)?;
         let (cw, _, rgba) = live.capture()?;
         for y in CROP.1..CROP.1 + CROP.3 {
             for x in CROP.0..CROP.0 + CROP.2 {
@@ -66,7 +73,7 @@ fn main() -> Result<(), String> {
         }
     }
     let meta = format!(
-        "{{\"hz\":{hz},\"pixel_m\":{s},\"w\":{w},\"h\":{h},\"crop\":[{},{},{},{}],\"ticks\":{total},\"drop\":[{t_drop},{t_stop}],\"tap\":[{tx},{ty}],\"pile\":[{},{},{}],\"wall\":{WALL},\"material\":\"{mname}\"}}",
+        "{{\"hz\":{hz},\"pixel_m\":{s},\"w\":{w},\"h\":{h},\"crop\":[{},{},{},{}],\"ticks\":{total},\"drop\":[{t_drop},{t_stop}],\"tap\":[{tx},{ty}],\"pile\":[{},{},{}],\"wall\":{WALL},\"material\":\"{mname}\",\"start\":{t_start},\"poured\":{poured}}}",
         CROP.0, CROP.1, CROP.2, CROP.3, px0, px1, ph
     );
     std::fs::write(out.join("meta.json"), meta).map_err(|e| e.to_string())
