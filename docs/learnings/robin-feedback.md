@@ -167,3 +167,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - Then: "I wanted this to look pretty cool": lots of fragments, shrapnel and bits of dust flying out whenever you shoot walls and objects; into lava, little blasts of lava thrown out randomly. This replaces the earlier "a few" debris target (4-12) on #144.
 - Snow from the hose should already be compacting as it leaves the nozzle under pressure. A wetness slider for snow too, not up to waterlogged, but fine powder snow should act very differently from slush.
 - And wetness changes how snow compacts, and the debris it kicks out when shot or blasted.
+- Snow fired out shouldn't make an even mound: with its water content it layers, falls and folds. Consider the material's structure: bands of snow, how it slides off a car windscreen in chunks, how shovelled snow piles differently.
