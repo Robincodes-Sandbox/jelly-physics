@@ -315,7 +315,12 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
     // Its share of the vapour that rose from the cell (`conduct`), in the units the gather summed.
     let vap = select(0.0, round(m.cap / m.c * past_boil(m, state[k].h) / heat_unit()), m.lv > 0.0);
-    var h = state[k].h + m.c * (clamp(t1, t_lo(), t_hi()) - t) - dtemp[7u * P.nx * P.ny + c] * vap * heat_unit() / (m.cap / m.c);
+    let tc = clamp(t1, t_lo(), t_hi());
+    // What the guard took or gave, signed, the hot side in out[9] and the cold in out[10].
+    let clipped = round(m.cap * (t1 - tc) / heat_unit());
+    if (clipped > 0.0) { atomicAdd(&out[9], i32(clipped)); }
+    if (clipped < 0.0) { atomicAdd(&out[10], i32(clipped)); }
+    var h = state[k].h + m.c * (tc - t) - dtemp[7u * P.nx * P.ny + c] * vap * heat_unit() / (m.cap / m.c);
     // At a surface, the heat held as vapour (ADR 0052, 0057) leaves as vapour, whole mass units of it, into the air
     // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
     let word = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);

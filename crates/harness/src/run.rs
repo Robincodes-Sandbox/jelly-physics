@@ -175,6 +175,7 @@ pub fn gpu_step(
         max_speed_m_s: st.max_speed_m_s,
         grid_cells: g.cells.0 * g.cells.1,
         heat_to_air_j: g.heat_to_air_j(),
+        heat_clamp_j: g.heat_clamp_j(),
         air,
         salt,
         ..Default::default()

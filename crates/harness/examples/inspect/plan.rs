@@ -333,6 +333,19 @@ fn extreme() -> Vec<Scenario> {
         sc("x-draw-soil-sea", "A 64 px stroke of soil drawn in the left sea at 1 s", vec![stroke(1.0, 0, &[[0, 30], [60, 60]], 64, "soil")]),
         sc("x-draw-rock-sea", "A 24 px stroke of rock drawn through the front sea and island at 1 s", vec![stroke(1.0, 0, &[[0, 20], [400, 20]], 24, "rock")]),
         sc("x-draw-lava-sea", "A 64 px stroke of lava drawn into the left sea at 1 s", vec![stroke(1.0, 0, &[[0, 30], [50, 30]], 64, "lava")]),
+        // pixel-game-4#106: lava with water over and under it, watched long enough for the heat to escalate; `HEAT=1`.
+        one(Scenario {
+            seconds: 60.0,
+            ..sc("x-k1-lava-sea-60", "One flat: lava poured into the sea for 8 s, watched 60 s", vec![pour(0.0, 8.0, 0, 0.15, "lava")])
+        }),
+        one(Scenario {
+            seconds: 60.0,
+            ..sc(
+                "x-k1-draw-lava-sea-60",
+                "One flat: a 64 px stroke of lava in the left sea at 1 s, then water poured over it for 6 s, watched 60 s",
+                vec![stroke(1.0, 0, &[[0, 30], [50, 30]], 64, "lava"), pour(2.0, 8.0, 0, 0.08, "water")],
+            )
+        }),
         sc("x-erase-big", "A 128 px eraser stroke through the island and sea at 2 s", vec![stroke(2.0, 0, &[[120, 20], [280, 60]], 128, "erase")]),
         sc(
             "x-draw-water-back",
