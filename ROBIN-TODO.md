@@ -101,3 +101,7 @@ otherwise and it is a data change.
     0.199, gone 5.55 s after the boil (6.2 before, master 4.4). Air costs 0.48 ms a frame against 0.10 on master.
     More mixing (0.006 and up) slows the plume so much it hangs in the box. Smoke at cell 1 is denser than master's.
     Merge, tune, or keep 2?
+11. **Foam and three dense liquids** (#127, #128): https://pixel-game-4.projects.localhost/b/new-materials/ — a new
+    palette row on alt+1 to alt+4: foam, bromine (3103 kg/m3), Clerici solution (4250), galinstan (6440). Foam is
+    light (100 kg/m3) and cohesive, so a pour stands as a steep heap (59 deg) rather than spraying; say if it should
+    be looser. Bromine doesn't fume (no vapour for it). Merge?
