@@ -153,6 +153,35 @@ rise to is a guessed shared `waterTop`.
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
+### Round three: impacts in 3D, fragments, dust (#166) -- hand-over
+
+Robin, 4 Nov: rounds went too far through concrete, and one pistol round into snow dented it and wobbled the pile.
+The world is one pixel slab of an extruded 3D world, and the impacts now treat it so.
+
+- **Grains** (`impact/push.rs`): the round's lost momentum is shared over the sphere of pixels about its nose;
+  the slab keeps its column's share, 0.079 at the 10 px reach (3s/4R), and the rest belongs to the slices either
+  side. `Strike::p_slice` is that share; the momentum law test compares the pushes against it. Liquid keeps the 2D
+  share (its crown and splash are as Robin approved them).
+- **Ground** (`impact/crater.rs`): no breaking along the march. A run of ground gets a cone crater about the normal,
+  volume = energy spent / `impact_pa` (ADR 0064), base radius 2.5 times its depth (taste value, checked against
+  Forrestal et al. 1994's crater depth of about 2 calibres), plus a calibre tunnel; sampled 64 points a pixel into
+  the slab; a cell breaks once the cavities in it fill half of it, else the damage carries. `Strike::carved` holds
+  the 3D cavity, the slice broken out, and the cavity's matter outside the slab (`spray_kg`, the fragment budget).
+- Measured (`cargo test -p jp-play -- --nocapture the_crater_table`; `node tools/guns-pile.mjs <url> snow pistol`):
+
+| | before | after |
+|---|---|---|
+| rifle into concrete, cells broken by rounds 1, 2, 3 | 1, 2, 3 (one per round) | 0, 1, 2 |
+| rifle into concrete, 3D crater | -- | 56 g, 1.5 cm deep, 7.5 cm across, 33 g outside the slab |
+| pistol into concrete | 0, 1, 1 | 0, 1, 1 (crater 18 g, 1.0 cm deep, 4.9 cm across) |
+| push speed in snow from 1 m, rifle / pistol | 6.0 (cap) / 6.0 (cap) m/s | 2.5 / 1.9 m/s |
+| big snow pile, pistol: share moving > 0.05 m/s at 0.25 s / 1 s | 3.8% / 1.8% (1.7% creep before) | 0.4% / 0.2% (0 before) |
+| sand pile, pistol, same | 2.2% / 0% | 0.1% / 0% |
+
+- **Next**: step 2, the fragment spray drawn from `spray_kg` (sizes from a power law, speeds from the ejecta
+  share, cone about the normal and the ricochet, steel sparks, lava droplets); step 3, dust and muzzle smoke into the
+  air grid; step 4, gate, viewer, stills at `~/Movies/jelly-guns/round3-*.png`, frame cost with the trigger held.
+
 ### Tracer and muzzle flash (#143)
 
 Checked 4 Nov with tools/flash-still.mjs, which reads the gun overlay every animation frame after one shot (a screenshot
