@@ -239,15 +239,24 @@ pub struct Wet {
 /// Each pixel's total change of velocity and, apart, the forward part of it (the round's reaction).
 type Pushes = std::collections::BTreeMap<(i32, i32), [f32; 4]>;
 
-/// Shares the momentum `dp` (N s along `d`) a round lost over a half-pixel step at `at`, and the energy `de` (J) it
-/// lost, among the loose pixels within `radius` px of its nose: the reaction is forward, `dp` shared by 1 - (d/R)^2 / 2, and
-/// `radial_share` of `de` is outward kinetic energy from the nose, by the same weights. Records the sums.
-#[allow(clippy::too_many_arguments)]
 /// A loose pixel near the nose: its cell, weight, distance and direction from the nose.
 type Candidate = ((i32, i32), f32, f32, (f32, f32));
 
-#[allow(clippy::too_many_arguments)]
-fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, at: (f32, f32), d: (f32, f32), dp: f32, de: f32, radius: f32, radial_share: f32) {
+/// What one `share` call gives away: where, along what, how much momentum and energy, over what reach.
+struct Loss {
+    at: (f32, f32),
+    d: (f32, f32),
+    dp: f32,
+    de: f32,
+    radius: f32,
+    radial_share: f32,
+}
+
+/// Shares the momentum `dp` (N s along `d`) a round lost over a half-pixel step at `at`, and the energy `de` (J) it
+/// lost, among the loose pixels within `radius` px of its nose: the reaction is forward, `dp` shared by 1 - (d/R)^2 / 2, and
+/// `radial_share` of `de` is outward kinetic energy from the nose, by the same weights. Records the sums.
+fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, loss: Loss) {
+    let Loss { at, d, dp, de, radius, radial_share } = loss;
     let s = m.pixel_m();
     let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
     let r = radius.ceil() as i32;
@@ -426,7 +435,20 @@ pub fn strike_wet(
                 if wet_entry.is_none() {
                     wet_entry = Some(((ox, oy), (dx, dy)));
                 }
-                share(m, cap, &mut pushes, &mut out, (px, py), (dx, dy), mass_kg * (was - speed), lost, SHARE_RADIUS_LIQUID_PX, RADIAL_SHARE_LIQUID);
+                share(
+                    m,
+                    cap,
+                    &mut pushes,
+                    &mut out,
+                    Loss {
+                        at: (px, py),
+                        d: (dx, dy),
+                        dp: mass_kg * (was - speed),
+                        de: lost,
+                        radius: SHARE_RADIUS_LIQUID_PX,
+                        radial_share: RADIAL_SHARE_LIQUID,
+                    },
+                );
                 if speed < SPENT_M_S {
                     break;
                 }
@@ -482,7 +504,13 @@ pub fn strike_wet(
         solid_steps += 1;
         if c.kind == Kind::Grains {
             // The round's reaction on the grains: no cell is carved, the solver moves what it is given.
-            share(m, cap, &mut pushes, &mut out, (px, py), (dx, dy), mass_kg * (was - speed), lost, SHARE_RADIUS_PX, RADIAL_SHARE_GRAINS);
+            share(
+                m,
+                cap,
+                &mut pushes,
+                &mut out,
+                Loss { at: (px, py), d: (dx, dy), dp: mass_kg * (was - speed), de: lost, radius: SHARE_RADIUS_PX, radial_share: RADIAL_SHARE_GRAINS },
+            );
         } else {
             hit(m, im, draws, &mut out.events, (cx, cy), lost, (nx, ny), (dx, dy));
         }
