@@ -26,6 +26,10 @@ failing case's numbers here. Bands are never widened.
   flour/heap PASS; flour/water WRONG height 48.74 px [20.5 .. 22.1] (known on the branch, 48.09 there: needs #160's
   pore water, docs/plans/flour.md); granular/soil-poured-on-snow WRONG 18.14 [35 .. 80] (known WRONG on master,
   23.42 last run; snow now drains by pockets' permeability). Tickets #127, #128 (new-materials), #163 (flour).
+- melting (070bf4d) at 0b15fa4: build ok; jp-play, jp-materials, jp-character, jp-gpu, jp-harness, jp-webgpu tests ok
+  after a glass sole row (below). GPU cases phase/* 7 PASS (sand-melts-to-glass, snow-melts-under-tool,
+  snow-in-warm-water, lava-sets among them), flour/heap and pore flow PASS, flour/water the known WRONG. Tickets #135,
+  #149, #150.
 
 ## Conflicts and resolutions
 
@@ -40,9 +44,14 @@ failing case's numbers here. Bands are never widened.
   flour 1.8e-12 by Kozeny-Carman (13 um, porosity 0.63). character.toml: one bean sole (both sides added it), basalt
   and flour soles. jitter.rs: stability's (the same two commits plus JIT_DIG). branches.md: both sections.
   Wasm: the branch's.
+- melting: materials.toml keeps flour then molten glass and glass (ids 37, 38); glass needed permeability_m2 (1.0e-9,
+  pieces as gravel, as ice's). viewer.js: GPU_LIQUIDS and PLACES carry flour and both glasses, so flour stays alt+5
+  and the glasses move to alt+6 and alt+7 (melting's section in branches.md says so). index.html: one comment.
+  character.toml: a glass sole (tan 35 deg, 0.70); the traction test wants a row for every standing material.
+  branches.md: both sections. Wasm: integrate's.
 
 ## Gate and checks
 
 ## Next
 
-1. merge melting (watch: flour is alt+5 and melting takes alt+5, alt+6)
+1. merge steam-detail (heat.rs, measure.rs, settings.toml conflict with melting)
