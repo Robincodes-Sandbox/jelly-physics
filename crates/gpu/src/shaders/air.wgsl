@@ -95,7 +95,7 @@ fn cover(@builtin(global_invocation_id) id: vec3<u32>) {
     blk[c] = select(0u, 1u, full >= max(seen, 1u));
 }
 
-// Then the inbox taken in, and the heat tool warming the open air as it warms matter.
+// Then the inbox taken in.
 @compute @workgroup_size(256)
 fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -106,21 +106,9 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
         let got = atomicExchange(&q[qi(2u, s, c)], 0);
         st(0u, s, c, ld(0u, s, c) + got);
     }
-    if (tool[3] != 0.0 && blk[c] == 0u) {
-        let hc = hdr.c * P.h;
-        let x = vec2<f32>(P.ox, P.oy) + (vec2<f32>(f32(i), f32(j)) + 0.5) * hc;
-        let d = length(x - vec2<f32>(tool[0], tool[1])) / tool[2];
-        if (d < 1.0) {
-            let w = (1.0 - d * d) * (1.0 - d * d);
-            let t = temp(c);
-            // In the air the tool is what it stands for, a flame's gas or a cold plate's chill: half way to its
-            // hottest or coldest at the centre each tick.
-            let t1 = mix(t, select(hdr.t_lo, hdr.tool_hi, tool[3] > 0.0), 0.5 * w);
-            let dq = i32(round((t1 - t) * hdr.cap / hdr.hu));
-            st(0u, HEAT, c, ld(0u, HEAT, c) + dq);
-            atomicAdd(&q[tl(T_TOOL)], dq);
-        }
-    }
+    // The heat tool no longer warms the open air: it is a flux into the matter surface (heat.wgsl `tool_flux`, #136),
+    // and the air takes what the surface gives it by convection. Half way to the tool's hottest in every air cell in the
+    // brush had held the air over a pool at 1000 C and kept its steam from ever cooling to fog.
 }
 
 // Velocity of copy `copy` at (i, j): blocked cells are still; past the box's sides and top the air flows on as it

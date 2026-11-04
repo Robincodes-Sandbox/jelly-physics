@@ -30,6 +30,9 @@ measure = "fog_share"
 name = "hottest"
 measure = "temp_max_c"
 [[case.series]]
+name = "air_hot"
+measure = "air_hottest_c"
+[[case.series]]
 name = "heat"
 measure = "heat_j"
 
@@ -60,6 +63,9 @@ measure = "fog_share"
 [[case.series]]
 name = "hottest"
 measure = "temp_max_c"
+[[case.series]]
+name = "air_hot"
+measure = "air_hottest_c"
 [[case.series]]
 name = "heat"
 measure = "heat_j"

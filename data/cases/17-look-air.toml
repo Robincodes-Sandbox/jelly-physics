@@ -5,7 +5,7 @@
 
 [[case]]
 id = "look/fire-pool"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 5.0e6 }   # ADR 0074: the air's combustion, not fire pixels; the tool is an igniter here, 5e6 W/m2 standing in for a pilot flame (#136)
+set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }   # ADR 0074: the air's combustion, not fire pixels; the tool is an igniter here, 1e7 W/m2 standing in for a pilot flame (#136)
 category = "look"
 title = "a lit oil pool shows a lively flame of a reasonable size, and smoke that doesn't fill the box"
 about = "Oil 6 px deep, wall to wall, 0.9 m wide, lit by the heat tool at its middle for 3 s, then left to burn."
@@ -67,7 +67,7 @@ basis = "Robin, 2026-10-08: smoke not filling the scene, a quarter of it at most
 
 [[case]]
 id = "look/fire-spread"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 5.0e6 }   # ADR 0074: the air's combustion, not fire pixels; the tool is an igniter here, 5e6 W/m2 standing in for a pilot flame (#136)
+set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }   # ADR 0074: the air's combustion, not fire pixels; the tool is an igniter here, 1e7 W/m2 standing in for a pilot flame (#136)
 category = "look"
 title = "fire lit at one end of an oil pool spreads along it"
 about = "Oil 4 px deep across a 1.8 m box, lit by the heat tool near its left end for 3 s, then left."
