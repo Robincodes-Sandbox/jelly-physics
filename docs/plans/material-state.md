@@ -15,6 +15,12 @@ Three numbers beyond temperature do most of the work:
 | wetness | pore saturation and which fluid (one field for all granular rows, Robin 4 Nov) | soaking, melting, the slider | drainage, evaporation, freezing |
 | bond | grain-to-grain strength | time in contact, wetness, heat, pressure, curing | strain past a limit (damage), drying, melting |
 
+A fourth, set at the pour rather than by history: **grain size**, each particle's size drawn from the pour's
+distribution (median and spread, two hose sliders; Robin 4 Nov on gravel: all small, all large, a mix, in between). It
+replaces discrete fine/coarse variant rows (#152) and drives friction, packing, permeability (Hazen, d10), capillary
+cohesion (1/d), settling and texture. Mixed pours segregate on a heap (Makse et al. 1997). Stones over a pixel are bodies
+or bonded clumps.
+
 A row then gives curves, not code: a compaction curve, how fast bonds grow and from what, what breaks them, and what
 pore liquid does to friction and cohesion. History does the rest: layers are pours with different ages, chunks are
 where damage localises, debris size follows bond strength.
@@ -31,7 +37,7 @@ pair bonds: a pair graph costs memory and passes the GPU path can't afford. Chun
 | soil | large (footprints, ruts) | crumbly to mud (#139) | clods; drying crust cracks | desiccation cracks, clods when dug or shot |
 | flour, cornflour | sifted 450 to tapped 700 kg/m3 | paste, oobleck (#163) | packs into a brick, holds a print | puffs when sifted, cracks when packed |
 | ice | none | melt film | strong (drawn ice V0, #151) | blocks that crack under a shot |
-| gravel | little | wash-through | with cement, curing over time | concrete poured wet, setting |
+| gravel | little; well-graded mixes pack denser | darker and glistening, drains fast, barely sticks | with cement, curing over time | concrete poured wet, setting |
 | lava | none | none | forms on cooling: the crust-as-solid fix for #161 is this | crust that cracks and plates |
 | salt | little | caking with damp | from moisture | clumps |
 

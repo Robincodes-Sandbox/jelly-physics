@@ -169,3 +169,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - And wetness changes how snow compacts, and the debris it kicks out when shot or blasted.
 - Snow fired out shouldn't make an even mound: with its water content it layers, falls and folds. Consider the material's structure: bands of snow, how it slides off a car windscreen in chunks, how shovelled snow piles differently.
 - "At the moment essentially snow looks like foam."
+- Gravel could have wetness too, and a chip size and chip variance: a mix of very small and large pebbles, just large, just small, or in between.
