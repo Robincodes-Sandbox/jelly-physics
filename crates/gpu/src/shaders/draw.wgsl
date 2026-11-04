@@ -106,9 +106,10 @@ fn tread(p: vec2<i32>, n: vec2<i32>, a: vec2<i32>, c: vec4<f32>, o: vec4<f32>, b
     let w = select(-a, a, side == 1);
     let m = select(-n, n, e > 0.0);
     let k0 = len + 1;
-    var k = k0;
-    for (; k < k0 + RUN; k++) {
-        if (!kin(pix(p, k * w + m, clear), c, bg) || !kin(pix(p, k * w + m + n, clear), o, bg)) { break; }
+    var k = k0 + RUN;
+    for (var i = 0; i < RUN; i++) {
+        let j = k0 + i;
+        if (!kin(pix(p, j * w + m, clear), c, bg) || !kin(pix(p, j * w + m + n, clear), o, bg)) { k = j; break; }
     }
     if (k >= k0 + RUN) { return -1; }
     let pe = pix(p, k * w + m, clear);
@@ -126,9 +127,9 @@ fn stair(p: vec2<i32>, n: vec2<i32>, a: vec2<i32>, u: f32, c: vec4<f32>, o: vec4
     var len = vec2<i32>(0);
     for (var side = 0; side < 2; side++) {
         let w = select(-a, a, side == 1);
-        var k = 1;
-        for (; k <= RUN; k++) {
-            if (!kin(pix(p, k * w, clear), c, bg) || !kin(pix(p, k * w + n, clear), o, bg)) { break; }
+        var k = RUN + 1;
+        for (var i = 1; i <= RUN; i++) {
+            if (!kin(pix(p, i * w, clear), c, bg) || !kin(pix(p, i * w + n, clear), o, bg)) { k = i; break; }
         }
         len[side] = k - 1;
         if (k > RUN) { continue; }
