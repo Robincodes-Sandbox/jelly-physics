@@ -62,3 +62,10 @@ section.
 
 - Fire columns (#154, ADR0092): optional AirStats source tallies are shared, default zero. GPU pool vapour and
   associated heat scale by min(D, depth)/pixel with explicit off-slice ledgers. CPU has no air grid; oracle unchanged.
+
+- Air cp(T) and pool feedback (#154, ADR0093): shared caloric helper/settings, beta0 default. GPU gas/heat/view
+  and native readback share the integrated law; symmetric column exchange. CPU matter oracle unchanged.
+
+- Air face transport (#154,ADR0094): same Poisson/face gradient and wall divergence on GPU; CPU has no air step.
+
+- Cached plume geometry (#154,ADR0095): GPU-only scratch-buffer reuse at the tick boundary; CPU has no air step.

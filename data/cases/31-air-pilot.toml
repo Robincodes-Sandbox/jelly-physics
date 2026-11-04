@@ -1,0 +1,42 @@
+# #154: an inert pilot distinguishes transport compression from combustion overheating.
+[[case]]
+id = "air/pilot-inert"
+category = "air"
+title = "an inert 900 C pilot cannot heat the air past its source temperature"
+about = "A pilot900 C in air16 px over a cold water pool, for10 s. Its surface torch is out of reach of water. No fuel or combustion; then10 s to carry the heat away."
+gpu_only = true
+world = [60,80]
+seconds = 20
+[[case.do]]
+fill = "water"
+rect = [0,0,60,6]
+[[case.do]]
+pilot = [30,22,16]
+for_s = 10
+[[case.series]]
+name = "hottest"
+measure = "air_hottest_c"
+[[case.series]]
+name = "clamped"
+measure = "air_clamped_j"
+[[case.series]]
+name = "burned"
+measure = "burned_kg"
+[[case.expect]]
+series = "clamped"
+reduce = "last"
+range = [0,0]
+kind = "law"
+basis = "with no burning fuel and a900 C thermostat, the2000 C guard has no physical job"
+[[case.expect]]
+series = "hottest"
+reduce = "max"
+range = [20,901]
+kind = "law"
+basis = "maximum principle: incompressible advection and mixing cannot exceed the900 C source;1 C allows fixed-point/temperature conversion roundoff, not compression heating"
+[[case.expect]]
+series = "burned"
+reduce = "last"
+range = [0,0]
+kind = "law"
+basis = "no fuel was supplied"

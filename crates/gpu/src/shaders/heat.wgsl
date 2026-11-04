@@ -77,14 +77,14 @@ fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
 fn inbox(s: u32, a: u32) -> u32 { return (2u * AIR_NQ + s) * air_n() + a; }
 // The air cell over matter cell (i, j), and its temperature from 20 C.
 fn air_of(i: u32, j: u32) -> u32 { return (j / max(air_cell(), 1u)) * air_nx() + i / max(air_cell(), 1u); }
-fn air_temp(a: u32) -> f32 { return clamp(air_t() + f32(atomicLoad(&airq[a])) * heat_unit() / air_cap(), t_lo(), 1e4); }
+fn air_temp(a: u32) -> f32 { return clamp(air_t() + air_temperature_rise(f32(atomicLoad(&airq[a])) * heat_unit() / air_cap(), mats[0]._p2), t_lo(), 1e4); }
 const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
 
 // The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
 // the heat its liquids hold as vapour (ADR 0057); the fire pixels in it (ADR 0074, gas.wgsl); its effusivity (ADR 0082);
 // the vapour heat that condensed in it this tick and the share of it that exchanged (ADR 0087).
-const CS: u32 = 12u;
+const CS: u32 = 13u;
 // The density step a particle's expansion is written at (ADR 0074): 0.4 K of water.
 const D_STEP: f32 = 2e-4;
 // Rising vapour (ADR 0087): the most cells it passes through hotter matter, and the margin a cell may be hotter than
@@ -143,6 +143,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let t = clamp(temp(m, state[k].h), t_lo(), t_hi());
     let w = round(m.cap / cap_unit());
     let c = CS * cell_of(parts[k].x);
+    if (u32(m.vapour) == 1u) { atomicMax(&cells[c + 12u], 1); }
     if (m.solute != 0u) {
         let water = water_left(k, m);
         let salt = atomicLoad(&state[k].s);
@@ -187,10 +188,10 @@ fn fresh(a: f32, dt: f32) -> f32 { return 2.0 * (sqrt(a + dt) - sqrt(a)) / (dt *
 
 // The heat tool's flux W/m2 into an open face of cell (i, j) at temperature t from 20 C: the tool's flux at its centre
 // times a smooth falloff to the edge of the brush, none once the cell is at the end of the tool's range.
-fn tool_flux(i: u32, j: u32, t: f32) -> f32 {
+fn tool_flux(i: u32, j: u32, di: i32, dj: i32, t: f32) -> f32 {
     let q = tool[3];
     if (q == 0.0) { return 0.0; }
-    let c = vec2<f32>(P.ox + (f32(i) + 0.5) * P.h, P.oy + (f32(j) + 0.5) * P.h);
+    let c = vec2<f32>(P.ox + (f32(i) + 0.5 + 0.5 * f32(di)) * P.h, P.oy + (f32(j) + 0.5 + 0.5 * f32(dj)) * P.h);
     let d = length(c - vec2<f32>(tool[0], tool[1])) / tool[2];
     if (!(d < 1.0)) { return 0.0; }
     if ((q > 0.0 && t >= t_hi()) || (q < 0.0 && t <= t_lo())) { return 0.0; }
@@ -266,10 +267,12 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             let tgk = max(tair, air_t()) + KELVIN;
             let soot = select(0.0, f32(max(atomicLoad(&airq[3u * air_n() + an]), 0)), on);
             let eps_g = 1.0 - exp(-soot_kappa() * soot * tgk * f32(air_cell()) * P.h);
+            let scale = pool_exchange_scale(c, ea);
+            let gas_cap = air_cap() / scale;
             let area = P.h * P.s;
-            let gc = min(air_h() * area, 0.25 * min(a.x, air_cap()) / dt);
+            let gc = min(air_h() * area, 0.25 * min(a.x, gas_cap) / dt);
             let gr = min(a.w * SIGMA * (tk * tk + tak * tak) * (tk + tak) * area, 0.25 * a.x / dt);
-            let gg = min(eps_g * a.w * SIGMA * (tgk * tgk + tak * tak) * (tgk + tak) * area, 0.25 * min(a.x, air_cap()) / dt);
+            let gg = min(eps_g * a.w * SIGMA * (tgk * tgk + tak * tak) * (tgk + tak) * area, 0.25 * min(a.x, gas_cap) / dt);
             let qc = round(gc * (tair - a.y) * dt / heat_unit());
             let qr_far = round(gr * (air_t() - a.y) * dt / heat_unit());
             let qr_air = round(gg * (tgk - tak) * dt / heat_unit());
@@ -277,12 +280,12 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             // The tally is what the matter gave the air and the surroundings, so the matter's heat plus it is kept
             // whatever the air does with its share.
             lost -= qc + qr_far + qr_air;
-            if (on) { air_heat(an, -i32(qc + qr_air), 1.0); }
+            if (on) { air_heat(an, -i32(qc + qr_air), scale); }
             share += (gc + gr + gg) * dt / a.x;
             // The heat tool (ADR 0048, #136): a flux into the surface the air touches, as a hob plate, a hot-air gun or a
             // torch gives it, not a rate in every particle in the brush. Whole heat units, tallied as heat from outside
             // like a flame's; a step never more than 50 K, as a guard for a cell that holds almost nothing.
-            let ft = tool_flux(i, j, a.y);
+            let ft = tool_flux(i, j, di, dj, a.y);
             if (ft != 0.0) {
                 let qt = round(clamp(ft * P.h * P.s * dt, -50.0 * a.x, 50.0 * a.x) / heat_unit());
                 dq += qt * heat_unit();

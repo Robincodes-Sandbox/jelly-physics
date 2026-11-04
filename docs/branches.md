@@ -891,8 +891,10 @@ mechanism change, so no ADR.
   paths), `VMAX=1 jp budget blasts --pixel 0.0075`, and the inspect example with `PIXEL_M=0.0075` on
   `x-k1-hose-bursts`.
 
-### steam-detail: fire-depth work, 4 Nov
+## steam-detail
 
-Pool sources now represent the off-slice column (ADR0092), with explicit fuel/thermal source ledgers. The small
-pool is visible but the flame is too tall; width sweep and the max igniter expose thermodynamic defects still under
-work. See docs/plans/fire-depth.md and docs/measurements/fire-depth.json. No appearance band widened.
+Pool sources scale by depth with explicit off-slice fuel/heat ledgers (76fa3e9). cp(T), symmetric feedback and
+consistent face pressure transport follow. Small-pool height0.561m, spread/width/guard failures remain
+visible (#167,#168,#156). [Recorded air-fire gallery](viewer/fire-depth/) has the pool and spread strips; these
+cases use air combustion, while the sandbox's default still uses pixel flames. Try the four heat-tool intensities
+(including max) on the viewer; see docs/plans/fire-depth.md before claiming the depth work finished.

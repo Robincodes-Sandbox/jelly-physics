@@ -1,12 +1,16 @@
-# Fire depth: 2026-11-04, steam-detail
+# Fire-depth checkpoint: 2026-11-04, steam-detail
 
-Step1 source scaling and exact off-slice fuel/heat ledgers implemented (ADR0092). Both pool chemistry cases and
-all5 heat-fire cases pass; steam passes. Small pool now visible0.798m (too tall), spread0.42m (too narrow), width64
-flames at box top; width4/16 never ignite. Max igniter/scaled feedback clamps1.57MJ: next is Left4, cp(T) and
-bidirectional heat accounting, before buried source / containment work. Gate147 passed,0 failed,2 ignored; full
-web build complete. Handover: docs/plans/fire-depth.md, Sol section; measurements: docs/measurements/fire-depth.json.
+#154 remains incomplete. Source step76fa3e9 pushed; cp(T), symmetric feedback and face-transport step verified.
+Pool look0.561m WRONG; steam PASS; spread0.21m WRONG. All5 heat-fire stay PASS. Width4 never ignites,
+width16 too tall, width64 meets box top. Exact fuel/heat ledgers close, but new no-guard check exposes1.365MJ clipped.
+Blockers:#167 column sources still use slice caloric mass/O2; #168 inert900C pilot reaches912.12C. No band widened.
+Left4 incomplete; Left5-7 not started. Gate148 passed,0 failed,2 ignored; full web build done. Budget/publication
+checks in progress. Final lava budget BUSY(load11.4,GPU83%), total4.54ms; air0.47/.15, heat0.18/.12,
+view0.31/.27 OVER (#124), not a quiet verdict. Resume from docs/plans/fire-depth.md (Sol section); all before/after values in
+ docs/measurements/fire-depth.json. Recorded stills:~/Movies/jelly-steam/fire-depth-2026-11-04/.
 
 ---
+
 
 # State
 

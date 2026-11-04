@@ -25,8 +25,14 @@ rect = [52, 3, 54, 8]
 fill = "oil"
 rect = [51, 3, 52, 6]
 [[case.do]]
-pilot = [51, 6, 3]
+pilot = [51, 6, 8] # resolved torch beam; no power override
 for_s = 10   # the igniter is held 10 s: the sim's oil gives vapour only at its 250 C boiling point, which 1e6 W/m2 brings its surface to in 7.6 s (diag run, #154); real kerosene lights at its flash point, 38 to 72 C (from memory), within a few seconds
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"
@@ -65,8 +71,14 @@ rect = [54, 3, 56, 8]
 fill = "oil"
 rect = [50, 3, 54, 6]
 [[case.do]]
-pilot = [52, 6, 3]
+pilot = [52, 6, 8] # resolved torch beam; no power override
 for_s = 10   # the igniter is held 10 s: the sim's oil gives vapour only at its 250 C boiling point, which 1e6 W/m2 brings its surface to in 7.6 s (diag run, #154); real kerosene lights at its flash point, 38 to 72 C (from memory), within a few seconds
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"
@@ -114,8 +126,14 @@ rect = [60, 3, 62, 8]
 fill = "oil"
 rect = [44, 3, 60, 6]
 [[case.do]]
-pilot = [52, 6, 8]
+pilot = [52, 6, 16] # resolved torch beam; no power override
 for_s = 10   # the igniter is held 10 s: the sim's oil gives vapour only at its 250 C boiling point, which 1e6 W/m2 brings its surface to in 7.6 s (diag run, #154); real kerosene lights at its flash point, 38 to 72 C (from memory), within a few seconds
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"
@@ -163,8 +181,14 @@ rect = [84, 3, 86, 8]
 fill = "oil"
 rect = [20, 3, 84, 6]
 [[case.do]]
-pilot = [52, 6, 24]
+pilot = [52, 6, 24] # resolved torch beam; no power override
 for_s = 10   # the igniter is held 10 s: the sim's oil gives vapour only at its 250 C boiling point, which 1e6 W/m2 brings its surface to in 7.6 s (diag run, #154); real kerosene lights at its flash point, 38 to 72 C (from memory), within a few seconds
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"
@@ -212,8 +236,14 @@ rect = [52, 3, 54, 8]
 fill = "tar"
 rect = [51, 3, 52, 6]
 [[case.do]]
-pilot = [51, 6, 3]
+pilot = [51, 6, 8] # resolved torch beam; no power override
 for_s = 16   # the igniter is held 16 s: tar gives volatiles from 400 C, about 14 s under 1e6 W/m2 (oil's measured 7.6 s to 250 C scaled by the rise and rho c)
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"
@@ -252,8 +282,14 @@ rect = [54, 3, 56, 8]
 fill = "tar"
 rect = [50, 3, 54, 6]
 [[case.do]]
-pilot = [52, 6, 3]
+pilot = [52, 6, 8] # resolved torch beam; no power override
 for_s = 16   # the igniter is held 16 s: tar gives volatiles from 400 C, about 14 s under 1e6 W/m2 (oil's measured 7.6 s to 250 C scaled by the rise and rho c)
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"
@@ -301,8 +337,14 @@ rect = [60, 3, 62, 8]
 fill = "tar"
 rect = [44, 3, 60, 6]
 [[case.do]]
-pilot = [52, 6, 8]
+pilot = [52, 6, 16] # resolved torch beam; no power override
 for_s = 16   # the igniter is held 16 s: tar gives volatiles from 400 C, about 14 s under 1e6 W/m2 (oil's measured 7.6 s to 250 C scaled by the rise and rho c)
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"
@@ -350,8 +392,14 @@ rect = [84, 3, 86, 8]
 fill = "tar"
 rect = [20, 3, 84, 6]
 [[case.do]]
-pilot = [52, 6, 24]
+pilot = [52, 6, 24] # resolved torch beam; no power override
 for_s = 16   # the igniter is held 16 s: tar gives volatiles from 400 C, about 14 s under 1e6 W/m2 (oil's measured 7.6 s to 250 C scaled by the rise and rho c)
+[[case.series]]
+name = "temp_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "boiled"
+measure = "boiled_fuel_kg"
 [[case.series]]
 name = "height"
 measure = "flame_height_m"

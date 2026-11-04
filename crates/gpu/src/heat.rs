@@ -28,8 +28,8 @@ pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
 pub(crate) const ROW: usize = 28;
 /// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it,
 /// the vapour heat, the fire pixels, the effusivity (ADR 0082), the vapour heat condensed in it and the share it
-/// exchanged (ADR 0087).
-const CELL_WORDS: u32 = 12;
+/// exchanged (ADR 0087); then a fuel-pool flag for column heat exchange (#154).
+const CELL_WORDS: u32 = 13;
 /// Per cell, f32: the change of temperature, the share exchanged, the open word; then the contact's age s and the
 /// effusivity plus one, twice, read one tick and written the next; the share of held vapour that rose (ADR 0082).
 const DTEMP_WORDS: u64 = 8;
@@ -254,6 +254,7 @@ impl Heat {
         // And Babrauskas's k beta, 1/m, for the burning pool's rate against its width (heat.wgsl `burn_kbeta`).
         header[25] = settings.heat.burn_kbeta_per_m;
         header[26] = sc.depth * s;
+        header[27] = settings.air.heat_capacity_slope_per_k;
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;

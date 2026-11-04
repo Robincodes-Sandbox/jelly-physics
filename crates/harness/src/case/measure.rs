@@ -183,7 +183,7 @@ pub fn unit(measure: &str) -> &'static str {
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
         "heat_j" | "heat_out_j" | "heat_balance_j" => "J",
-        "heat_kept" => "",
+        "heat_kept" | "air_energy_error" => "",
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
         "warm_centre_m" => "m",
         "air_heat_j" | "air_radiated_j" | "air_clamped_j" | "air_energy_balance_j" | "air_column_heat_j" => "J",
@@ -264,6 +264,7 @@ pub const NAMES: &[&str] = &[
     "air_column_fuel_kg",
     "air_column_heat_j",
     "air_energy_balance_j",
+    "air_energy_error",
     "o2_per_fuel",
     "soot_per_fuel",
     "water_per_fuel",
@@ -537,12 +538,15 @@ fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
     let a = &sim.last.matter.air;
     let has = |s: usize| a.kg[s] + tr.air_out_kg[s];
     let per = |v: f64| if tr.burned_kg > 0.0 { v / tr.burned_kg } else { f64::NAN };
+    let balance = a.heat_j + tr.air_out_j + tr.radiated_j + tr.clamped_j
+        - tr.tool_j - tr.column_sources[2] - tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg);
     match name {
         "air_heat_j" => a.heat_j,
         "air_column_fuel_kg" => tr.column_sources[0],
         "air_column_heat_j" => tr.column_sources[1],
-        "air_energy_balance_j" => a.heat_j + tr.air_out_j + tr.radiated_j + tr.clamped_j
-            - tr.tool_j - tr.column_sources[2] - tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg),
+        "air_energy_balance_j" => balance,
+        "air_energy_error" => balance / (tr.tool_j.abs() + tr.column_sources[2].abs()
+            + tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg)).max(1.0),
         "air_hottest_c" => f64::from(a.hottest_c),
         "air_speed_max" => f64::from(a.fastest_m_s),
         "air_non_finite" => f64::from(a.non_finite),

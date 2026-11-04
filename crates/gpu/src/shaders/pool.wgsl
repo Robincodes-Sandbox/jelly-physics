@@ -29,3 +29,10 @@ fn air_heat(ac: u32, slice_units: i32, scale: f32) {
     atomicAdd(&out[12], column_units - slice_units);
     atomicAdd(&out[13], column_units);
 }
+
+// A pool's gas/matter exchange is scaled in BOTH directions. Returning scaled blocked feedback after removing only
+// one slice's heat from gas created a positive feedback loop. The gas capacity bound in conduct uses the same scale.
+fn pool_exchange_scale(c: u32, e: f32) -> f32 {
+    if (fire_px_kg() > 0.0 || atomicLoad(&cells[CS * c + 12u]) == 0) { return 1.0; }
+    return pool_scale(c, e);
+}

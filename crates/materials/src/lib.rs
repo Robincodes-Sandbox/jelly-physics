@@ -2,6 +2,7 @@
 
 use serde::Deserialize;
 
+pub mod air_thermo;
 mod contract;
 mod phase;
 
@@ -266,6 +267,8 @@ pub struct AirSettings {
     pub cell: u32,
     pub density_kg_m3: f32,
     pub specific_heat_j_kg_k: f32,
+    /// cp(T)=cp0(1+beta dT), 1/K relative to ambient; zero keeps constant heat capacity.
+    pub heat_capacity_slope_per_k: f32,
     /// Oxygen's share of the air by mass.
     pub oxygen: f32,
     /// Vorticity confinement's strength, a share of the cell (Fedkiw, Stam and Jensen 2001): restores the curls the
@@ -317,6 +320,7 @@ impl Default for AirSettings {
             cell: 2,
             density_kg_m3: 1.204,
             specific_heat_j_kg_k: 1005.0,
+            heat_capacity_slope_per_k: 0.0,
             oxygen: 0.232,
             confinement: 0.3,
             mixing_m2_s: 0.0,
@@ -499,7 +503,9 @@ impl Table {
 
 impl Settings {
     pub fn parse(src: &str) -> Result<Settings, LoadError> {
-        toml::from_str(src).map_err(|e| LoadError(format!("settings: {e}")))
+        let s: Settings = toml::from_str(src).map_err(|e| LoadError(format!("settings: {e}")))?;
+        air_thermo::validate(s.air.heat_capacity_slope_per_k)?;
+        Ok(s)
     }
     pub fn builtin() -> Result<Settings, LoadError> {
         Settings::parse(SETTINGS_TOML)

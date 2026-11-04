@@ -137,6 +137,27 @@ measure = "air_column_heat_j"
 [[case.series]]
 name = "air_balance_j"
 measure = "air_energy_balance_j"
+[[case.series]]
+name = "air_energy_error"
+measure = "air_energy_error"
+[[case.expect]]
+series = "clamped_j"
+reduce = "last"
+range = [0, 0]
+kind = "law"
+basis = "#154 Left4: the 2000 C safety guard must never be a physical heat sink; column sources require a matching caloric gas mass. The current slice-capacity model must expose this defect rather than silently clamp it"
+[[case.expect]]
+series = "air_energy_error"
+reduce = "max"
+range = [-0.0001, 0.0001]
+kind = "conservation"
+basis = "thermal air energy plus outflow, radiation and guard loss equals pilot + column thermal input + heat of combustion within 0.01 percent; integer sources exact, combustion heat rounded once per burning cell per tick"
+[[case.expect]]
+series = "air_energy_error"
+reduce = "min"
+range = [-0.0001, 0.0001]
+kind = "conservation"
+basis = "same energy ledger, negative side; guard loss counted explicitly, never hidden"
 [[case.expect]]
 series = "burned"
 reduce = "last"

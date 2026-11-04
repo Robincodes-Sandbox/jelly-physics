@@ -12,12 +12,12 @@ struct Hdr {
     tool_hi: f32, cap: f32, hu: f32, dt: f32, g: f32, conf: f32, ignite: f32, burn: f32,
     heat_per: f32, o2_per: f32, soot_per: f32, water_per: f32, t_max: f32, vmax: f32, o2_amb: f32, air_t: f32,
     c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32, mix: f32, entrain: f32,
-    alpha: f32, side: f32, depth: f32,
+    alpha: f32, side: f32, depth: f32, cp_beta: f32,
 }
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 // Velocity m/s at cell centres: copy 0 then copy 1.
 @group(0) @binding(3) var<storage, read_write> vel: array<vec2<f32>>;
-// Pressure (two copies), divergence, curl.
+// Pressure (two copies), divergence, curl; the curl row becomes cached plume depth after force.
 @group(0) @binding(4) var<storage, read_write> scal: array<f32>;
 // Per quantity, per cell: copy 0, copy 1, then the inbox heat.wgsl adds to (see `qi`); then the tick's tallies (`tl`).
 @group(0) @binding(5) var<storage, read_write> q: array<atomic<i32>>;
@@ -67,7 +67,7 @@ fn st(copy: u32, s: u32, c: u32, v: i32) { atomicStore(&q[qi(copy, s, c)], v); }
 fn inside(i: i32, j: i32) -> bool { return i >= 0 && j >= 0 && i < i32(cfg.nx) && j < i32(cfg.ny); }
 fn at(i: i32, j: i32) -> u32 { return u32(j) * cfg.nx + u32(i); }
 // The air's temperature from 20 C by its heat.
-fn temp(c: u32) -> f32 { return clamp(hdr.air_t + f32(ld(0u, HEAT, c)) * hdr.hu / hdr.cap, hdr.t_lo, hdr.t_max); }
+fn temp(c: u32) -> f32 { return clamp(hdr.air_t + air_temperature_rise(f32(ld(0u, HEAT, c)) * hdr.hu / hdr.cap, hdr.cp_beta), hdr.t_lo, hdr.t_max); }
 
 // Each tick first: which cells matter blocks, all of their matter cells, so that any air beside matter (where
 // heat.wgsl puts vapour) is in an open cell.
@@ -116,7 +116,7 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
     if (pk > 0.0 && blk[c] == 0u) {
         let p = vec2<f32>(P.ox + (f32(i) + 0.5) * hdr.side, P.oy + (f32(j) + 0.5) * hdr.side);
         if (length(p - vec2<f32>(tool[8], tool[9])) < tool[10]) {
-            let want = i32(floor(min(pk, hdr.t_max - hdr.air_t) * hdr.cap / hdr.hu));
+            let want = i32(floor(air_heat_ratio(min(pk, hdr.t_max - hdr.air_t), hdr.cp_beta) * hdr.cap / hdr.hu));
             let have = ld(0u, HEAT, c);
             if (want > have) {
                 st(0u, HEAT, c, want);
@@ -212,9 +212,9 @@ fn divergence(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = i32(c % cfg.nx);
     let j = i32(c / cfg.nx);
     let hc = hdr.c * P.h;
-    let du = vat(1u, i + 1, j, i, j).x - vat(1u, i - 1, j, i, j).x;
-    let dv = vat(1u, i, j + 1, i, j).y - vat(1u, i, j - 1, i, j).y;
-    scal[2u * na() + c] = select((du + dv) / (2.0 * hc), 0.0, blk[c] != 0u);
+    if (blk[c] != 0u) { scal[2u * na() + c] = 0.0; return; }
+    scal[2u * na() + c] = (source_face(i,j,1,0) + source_face(i,j,-1,0)
+        + source_face(i,j,0,1) + source_face(i,j,0,-1)) / hc;
 }
 
 // Pressure of copy cfg.b at (i, j) seen from (ci, cj): zero past the open sides and top, the cell's own below the
@@ -244,28 +244,38 @@ fn jacobi(@builtin(global_invocation_id) id: vec3<u32>) {
 fn project(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= na()) { return; }
-    if (blk[c] != 0u) { vel[c] = vec2<f32>(0.0); return; }
+    if (blk[c] != 0u) { vel[c] = vec2<f32>(0.0); scal[3u * na() + c] = hdr.side; return; }
     let i = i32(c % cfg.nx);
     let j = i32(c / cfg.nx);
     let hc = hdr.c * P.h;
     let g = vec2<f32>(pat(0u, i + 1, j, i, j) - pat(0u, i - 1, j, i, j), pat(0u, i, j + 1, i, j) - pat(0u, i, j - 1, i, j));
     vel[c] = clamp_speed(vel[na() + c] - g / (2.0 * hc));
+    // q is immutable in this pass. Curl has already been consumed, so its row holds depth for this tick's transport
+    // only; plume refreshes it after combustion for radiation. Re-scanning each scalar substep was expensive.
+    scal[3u * na() + c] = hdr.side;
+    if (hdr.alpha > 0.0) { scal[3u * na() + c] = column_m(hot_width(i, j, 0u)); }
 }
 
-// The face between (i, j) and its neighbour by (di, dj): the Courant number out of (i, j), signed, the same seen from
-// either side; zero where either side is blocked or below the floor.
-fn face(i: i32, j: i32, di: i32, dj: i32) -> f32 {
-    let ni = i + di;
-    let nj = j + dj;
-    let c = at(i, j);
-    if (blk[c] != 0u || nj < 0) { return 0.0; }
-    var u = vel[c];
-    if (inside(ni, nj)) {
-        let n = at(ni, nj);
+// The tentative outward face velocity, before the pressure correction; shared by divergence and transport.
+fn source_face(i: i32, j: i32, di: i32, dj: i32) -> f32 {
+    let ni = i + di; let nj = j + dj;
+    if (nj < 0) { return 0.0; }
+    var u = vel[na() + at(i,j)];
+    if (inside(ni,nj)) {
+        let n = at(ni,nj);
         if (blk[n] != 0u) { return 0.0; }
-        u = 0.5 * (u + vel[n]);
+        u = 0.5 * (u + vel[na() + n]);
     }
-    let along = u.x * f32(di) + u.y * f32(dj);
+    return u.x * f32(di) + u.y * f32(dj);
+}
+
+// Face transport uses the same nearest-neighbour pressure gradient as the Poisson matrix. Averaging projected
+// cell velocities instead applied a two-cell gradient, compressing pilot heat and oxygen deficits (#154).
+fn face(i: i32, j: i32, di: i32, dj: i32) -> f32 {
+    let c = at(i,j);
+    if (blk[c] != 0u) { return 0.0; }
+    let dp = pat(0u, i + di, j + dj, i, j) - scal[c];
+    let along = source_face(i,j,di,dj) - dp / (hdr.c * P.h);
     return clamp(along * hdr.dt / (hdr.steps * hdr.c * P.h), -COURANT, COURANT);
 }
 
@@ -293,23 +303,20 @@ fn drain(i: i32, j: i32) -> u32 {
     return NONE;
 }
 
-// The run of hot or laden cells across row j through (i, j) in copy `src`, the cell itself counted: how many, and the sum
-// of their upward speeds (copy 0's; sinking counts as none). The plume's column is as deep as this run is wide.
-fn hot_run(i: i32, j: i32, src: u32) -> vec2<f32> {
+// The run of hot or laden cells across row j in copy src, including this cell. Its width sets the plume depth.
+fn hot_width(i: i32, j: i32, src: u32) -> f32 {
     var n = 1.0;
-    var wsum = max(vel[at(i, j)].y, 0.0);
     for (var dir = 0; dir < 2; dir++) {
         let sg = select(1, -1, dir == 1);
         for (var r = 1; r <= 64; r++) {
             let ii = i + sg * r;
             if (!inside(ii, j)) { break; }
             let cc = at(ii, j);
-            if (!(temp(cc) > hdr.air_t + 10.0 || ld(src, SOOT, cc) > 3 || ld(src, STEAM, cc) > 3 || ld(src, FUEL, cc) > 3)) { break; }
+            if (!(f32(ld(0u, HEAT, cc)) * hdr.hu > air_heat_ratio(10.0, hdr.cp_beta) * hdr.cap || ld(src, SOOT, cc) > 3 || ld(src, STEAM, cc) > 3 || ld(src, FUEL, cc) > 3)) { break; }
             n += 1.0;
-            wsum += max(vel[cc].y, 0.0);
         }
     }
-    return vec2<f32>(n, wsum);
+    return n;
 }
 
 // The column's depth m for a run of n cells: at least a cell, at most the world's depth.
@@ -343,8 +350,8 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var f = 0u; f < 4u; f++) {
         fed[f] = n[f] >= 0 && blk[u32(max(n[f], 0))] != 0u && drain(i32(u32(n[f]) % cfg.nx), i32(u32(n[f]) / cfg.nx)) == c;
     }
-    // Entrainment through the box's faces (#125): the slice's plume loses heat, smoke and steam to the air in front
-    // and behind, tallied as leaving the box. Fuel and oxygen stay, so a fire is fed as before.
+    // Entrainment through the box's faces: all carried gas species and heat leave by the same plume rate;
+    // ambient oxygen enters by relaxing its deficit. Every outgoing integer unit is tallied.
     var ke = clamp(hdr.entrain * hdr.dt / hdr.steps, 0.0, 1.0);
     var ko = 0.0;
     if (hdr.alpha > 0.0) {
@@ -352,8 +359,7 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
         // at most the world's depth; it takes in ambient air through its two faces at alpha w, w = sqrt(g d). The cell's
         // own upward speed, or the run's mean of it, in place of sqrt(g d) leaves still or slow fog undiluted
         // (look/steam fog 0.45, steam-clears never clears; docs/plans/fire-depth.md).
-        let hr = hot_run(i, j, src);
-        let dd = column_m(hr.x);
+        let dd = scal[3u * na() + c];
         let rate = 2.0 * hdr.alpha * sqrt(9.81 * dd) / dd;
         ke = clamp(rate * hdr.dt / hdr.steps, 0.0, 1.0);
         ko = ke;
@@ -361,7 +367,7 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var s = 0u; s < CARRIED; s++) {
         let a = ld(src, s, c);
         var out = select(0, a, gone);
-        if (!gone && a != 0 && (s == HEAT || s == SOOT || s == STEAM || (s == O2 && ko > 0.0))) {
+        if (!gone && a != 0 && (s == HEAT || s == SOOT || s == STEAM || ((s == O2 || s == FUEL) && ko > 0.0))) {
             let e = i32(f32(a) * ke);
             out += e;
             if (e != 0) { atomicAdd(&q[tl(s)], e); }
@@ -405,23 +411,42 @@ fn combust(@builtin(global_invocation_id) id: vec3<u32>) {
         heat += i32(round(fb * hdr.heat_per));
         atomicAdd(&q[tl(T_BURNED)], b);
     }
-    // The soot glows (ADR 0054): kappa = 1862 fv T per m. The flame is a column L deep (the plume's depth, `hot_run`,
+    st(0u, HEAT, c, heat);
+}
+
+// Immutable post-burn gas geometry for radiation; the transport snapshot is made in project.
+@compute @workgroup_size(256)
+fn plume(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= na()) { return; }
+    scal[3u * na() + c] = hdr.side;
+    if (hdr.alpha > 0.0 && blk[c] == 0u) {
+        scal[3u * na() + c] = column_m(hot_width(i32(c % cfg.nx), i32(c / cfg.nx), 0u));
+    }
+}
+
+@compute @workgroup_size(256)
+fn radiate(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= na()) { return; }
+    var heat = ld(0u, HEAT, c);
+    // The soot glows (ADR 0054): kappa = 1862 fv T per m. The flame is a column L deep (the plume's depth, `hot_width`,
     // with plume entrainment on; a pixel without), giving off through its two faces (1 - exp(-2 kappa L)) sigma
     // (T^4 - Ta^4) each, 2L the slab's mean beam length while thin (Hottel); the slice holds s / L of it. Thin, that is
     // 4 kappa sigma (T^4 - Ta^4) a unit volume; thick, the column's faces glow as a black body and no more. In whole
     // heat units, never more than a quarter of what it holds above the ambient in one tick.
     let soot = ld(0u, SOOT, c);
     if (soot > 0 && heat > 0) {
-        let tk = clamp(hdr.air_t + f32(heat) * hdr.hu / hdr.cap, hdr.t_lo, hdr.t_max) + KELVIN;
+        let tk = clamp(hdr.air_t + air_temperature_rise(f32(heat) * hdr.hu / hdr.cap, hdr.cp_beta), hdr.t_lo, hdr.t_max) + KELVIN;
         let ta = hdr.air_t + KELVIN;
         var lm = P.s;
-        if (hdr.alpha > 0.0) { lm = column_m(hot_run(i32(c % cfg.nx), i32(c / cfg.nx), 0u).x); }
+        if (hdr.alpha > 0.0) { lm = scal[3u * na() + c]; }
         let eps = (1.0 - exp(-2.0 * hdr.kappa * f32(soot) * tk * lm)) * P.s / lm;
         let r = i32(min(round(hdr.glow * eps * (tk * tk + ta * ta) * (tk + ta) * (tk - ta)), floor(0.25 * f32(heat))));
         heat -= r;
         atomicAdd(&q[tl(T_RADIATED)], r);
     }
-    let top = i32(floor((hdr.t_max - hdr.air_t) * hdr.cap / hdr.hu));
+    let top = i32(floor(air_heat_ratio(hdr.t_max - hdr.air_t, hdr.cp_beta) * hdr.cap / hdr.hu));
     if (heat > top) {
         atomicAdd(&q[tl(T_CLAMPED)], heat - top);
         heat = top;

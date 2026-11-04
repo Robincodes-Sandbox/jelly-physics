@@ -104,7 +104,7 @@ pub(crate) struct Air {
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,
-    words: [f32; 26],
+    words: [f32; 27],
 }
 
 /// The buffers the air reads besides its own.
@@ -156,6 +156,7 @@ impl Air {
             a.entrain_alpha,
             side,
             scale.depth * settings.pixel_size_m,
+            a.heat_capacity_slope_per_k,
         ];
         let na = scale.nx * scale.ny;
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));
@@ -183,6 +184,8 @@ impl Air {
             ops.push(op("carry", b_carry[k % 2]));
         }
         ops.push(op("combust", b0));
+        ops.push(op("plume", b0));
+        ops.push(op("radiate", b0));
         if !scale.on {
             ops.clear();
         }
@@ -213,7 +216,7 @@ impl Air {
         let sum = |s: usize| q[s * na..(s + 1) * na].iter().map(|&x| f64::from(x)).sum::<f64>();
         let hottest = q[..na].iter().max().copied().unwrap_or(0);
         Ok(AirReading {
-            hottest_c: air_c + hottest as f32 * heat_unit / self.scale.cap_j_k,
+            hottest_c: air_c + jp_materials::air_thermo::temperature_rise(hottest as f32 * heat_unit / self.scale.cap_j_k, self.words[26]),
             heat_j: sum(0) * hu,
             kg: [1, 2, 3, 4].map(|s| sum(s) * kg),
             burning_kg_s: f64::from(tail[6]) * kg / f64::from(self.words[3]),
@@ -239,7 +242,7 @@ impl Air {
             nx: s.nx as usize,
             ny: s.ny as usize,
             side_m: s.side_m,
-            t_c: q[..na].iter().map(|&x| air_c + x as f32 * heat_unit / s.cap_j_k).collect(),
+            t_c: q[..na].iter().map(|&x| air_c + jp_materials::air_thermo::temperature_rise(x as f32 * heat_unit / s.cap_j_k, self.words[26])).collect(),
             soot_kg_m3: at(3),
             steam_kg_m3: at(4),
             depth: s.dilution,

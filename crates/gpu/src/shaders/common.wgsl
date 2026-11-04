@@ -65,3 +65,9 @@ fn tile_cell(t: u32, li: u32, nx: u32, ny: u32) -> u32 {
 // Sleep (sleep.wgsl): a particle is frozen while it is ASLEEP (bit 31 of its material word) and its cell is held at
 // rest; the substep's particle kernels skip it.
 fn frozen(m: u32, rest_cell: u32) -> bool { return (m & 0x80000000u) != 0u && rest_cell != 0u; }
+
+// Air's integrated cp(T), #154. beta is in settings, shared by air, heat, view and native readback.
+fn air_heat_ratio(dt: f32, beta: f32) -> f32 { return dt * (1.0 + 0.5 * beta * dt); }
+fn air_temperature_rise(h: f32, beta: f32) -> f32 {
+    return 2.0 * h / (1.0 + sqrt(max(1.0 + 2.0 * beta * h, 0.0)));
+}

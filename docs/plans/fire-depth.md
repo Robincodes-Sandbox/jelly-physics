@@ -179,29 +179,84 @@ the cell's heat capacity, not by the flame's size, the fuel's flash point or the
 count `touch` (heat.wgsl:255) is the only thing that varies it. Realistic spread needs flux that depends on flame
 height and distance, and a flash point.
 
-## Sol: 2026-11-04
+## Sol: checkpoint, 2026-11-04
 
-Base ce3d81c. Recorded fresh baselines before editing; look/fire-pool flame min/mean height/span all0,
-look/fire-spread width0.12 m, look/steam PASS (fog0.106). air/pool-fire and keeps-burning PASS, all five heat-fire
-cases PASS. Width sweep pending. Raw case JSONs preserved in target/fire-before/.
+Source step76fa3e9 is pushed. Thermodynamics/face-transport and geometry-cache changes follow in the next checkpoint.
+Overall physics verdict remains WRONG. Left4 is incomplete; #167 and #168 must be resolved before Left5-7.
 
-Step1 in progress: pool sources scale by max(1,min(pool_width,scene depth)/pixel) on the air-combustion path only.
-Slice depletion and its boil-rate measures stay in slice mass; exact integer extra fuel is tallied as an external
-column source. Extra sensible/blocked heat is tallied separately, and all thermal input into air gets a ledger,
-so the new air-energy measure can expose defects rather than hide them in the temperature guard. No bands widened.
-Helpers move to pool.wgsl to keep heat.wgsl under600 lines; no new dispatch, loop or raised ceiling.
-ADR0092 records model, ledger and CPU backport. Next: compile, scale-only runs, then Left4(cp(T)/guard),5,6,7 in order.
+### Implemented
 
-Scale-only results (no appearance/physics band changed): both air/pool-fire cases PASS; physical slice boil
-5-12 s is0.0035/0.0034 kg, fuel_balance exactly0. Extra off-slice fuel2.068 kg; extra thermal input1.581 MJ,
-clamped1.575 MJ, air-energy rounding residual -0.028 to3.402 J. This exposes the max-igniter/returned-feedback
-heat amplification; it is not a satisfactory temperature result. look/fire-pool now visible but too tall:
-mean0.7975 m [0.12,0.45], span0.1200 m at the lower boundary (floating-point comparison flags it); spread0.42 m
-[0.5,1.8], steam still PASSfog0.106. All5 heat-fire cases PASS. Width4/16 oil/tar still never ignite (burn power0);
-width64 oil/tar rises to3.0548/3.0443 m [2.39,2.90], past the nominal box band because the measure includes
-its wall band. Width1 cases have no Heskestad height expectation. Detailed before/scaled values and unchanged
-expectations: docs/measurements/fire-depth.json. Next: Left4, consistent cp(T), then diagnose ignition and guard.
+- Pool fuel/associated heat scales by max(1,min(pool_width,scene depth)/pixel). Slice depletion stays unchanged;
+  exact integer off-slice source is tallied separately. Fuel balance closes exactly. ADR0092.
+- Symmetric column gas/pool heat exchange stops rejected feedback returning multiplied after only one slice was
+  removed. Gas-side stability bound uses the same factor. No raised ceiling. ADR0093.
+- Air cp(T)=cp0(1+beta dT), beta1.6e-4 /K. Integrated NIST/JANAF dry-air enthalpy fit within1%; one inverse in
+  solver, heat, view, pilot and native readback. Native reference-energy/inversion test passes. Guard stays2000 C.
+- Fuel entrains with all other gases; surface flux samples the exposed face. Pressure transport uses the same
+  nearest-neighbour face gradient and boundary divergence as the Poisson matrix. ADR0094.
+- Width pilots are resolved on the heat grid: 1/4-px pools get8-px beams,16-px pools get16,64 keep24. Original
+  chemistry fixtures and5..12 s windows retained. No existing source/appearance band widened.
+- Plume width is cached at immutable pre-transport and post-burn phase boundaries, replacing repeated scans and
+  removing the old combustion/radiation neighbour-read race. Two dispatches added; same buffers/loop bounds. ADR0095.
 
-Step1 verification: full gate green147 passed,0 failed,2 existing ignored; fmt/native+wasm clippy green. Full
-single/GPU/threaded web build complete. Source-scale and exact fuel ledger verified natively; final branch-viewer
-and layout/stills follow after the thermodynamics step. Air-energy residual is recorded, not hidden by a band.
+### Recorded before / after
+
+Fresh baselinece3d81c and final series/expectations: docs/measurements/fire-depth.json. Heights m unless noted.
+
+| case | before | after |
+|---|---:|---:|
+| air/pool-fire, slice boil5..12s, g |3.528|3.479; old chemistry/mass/energy laws PASS; new zero-guard law WRONG1.365MJ|
+| air/pool-fire-keeps-burning, slice boil5..12s, g |3.227 PASS|3.191 PASS|
+| heat-fire/fire-burns-out |PASS|PASS|
+| heat-fire/oil-burns |PASS|PASS|
+| heat-fire/lava-steams-water |PASS|PASS|
+| heat-fire/deep-pool-holds-its-burn |PASS|PASS|
+| heat-fire/steam-clears |PASS|PASS|
+| fire-width/oil-1 |PASS (no height law)|PASS (no height law)|
+| fire-width/oil-4 |0 WRONG|0 WRONG|
+| fire-width/oil-16 |0 WRONG|1.792 WRONG [0.651,0.977]|
+| fire-width/oil-64 |0.834 WRONG|3.052 WRONG [2.39,2.90]|
+| fire-width/tar-1 |PASS (no height law)|PASS (no height law)|
+| fire-width/tar-4 |0 WRONG|0 WRONG|
+| fire-width/tar-16 |0 WRONG|2.025 WRONG [0.651,0.977]|
+| fire-width/tar-64 |2.059 WRONG|3.036 WRONG [2.39,2.90]|
+| look/fire-pool, mean height |0 WRONG|0.561 WRONG [0.12,0.45]; min flame0.0216m2, height span0.36m, smoke0.0345|
+| look/fire-spread, max width |0.12 WRONG|0.21 WRONG [0.5,1.8]|
+| look/steam, fog / clears |0.10595 /2.45s PASS|0.10536 /2.45s PASS|
+| air/pilot-inert (new) |not present|912.1167 C WRONG [20,901]; fuel0, guard0|
+
+Six heat-tool probes also ran (low/medium/high water, medium/high40s water, sand torch); recorded safety checks
+pass. Native case frames exported by tools/fire-stills.py to public/viewer/fire-depth/ and copied to
+~/Movies/jelly-steam/fire-depth-2026-11-04/. Pool/spread strips attached to #154. Gallery is part of the viewer build.
+
+### Why the remaining bands stay WRONG
+
+- #167: air::Scale still gives one slice of caloric mass and, with entrainment on, one slice of oxygen, while
+  sources represent a deep column. Source ledger closes but the guard clips1.365MJ. cp(T) and symmetric feedback
+  fix local errors, not that missing gas state. Need effective depth with consistent capacity, concentrations,
+  oxygen and depth-growth dilution; full instant dilution previously erased steam. Move the model, not the guard.
+- #168: an inert900 C pilot peaks at912.12 C with zero fuel and zero clamp. The face-operator mismatch is corrected,
+  but the fixed pressure solve retains compressive error. Keep the901 C maximum-principle band; fix convergence.
+- Four-pixel pools reach only197.45 C (oil) /273.96 C (tar), below their250/400 C boiling points. Extend the finite
+  igniter until actual ignition is recorded before interpreting the height law; do not fit a height band to zero.
+  Babrauskas is a large-pool correlation (D>=0.2m); these0.06m bands are explicitly extrapolated. Tar also borrows
+  kerosene constants. Re-source the small-pool/fuel law after depth is correct, rather than widen these bands.
+- Sixteen-pixel heights exceed Heskestad's0.814m prediction; fix #167 before changing the source-based height band.
+- Sixty-four-pixel results3.052/3.036m nearly equal Heskestad's2.99m (NIST TN1926), but exceed the scene's2.9m
+  ceiling band. Move the scene height/measurement datum to test a full flame above the pool; keep Heskestad's law.
+- Small-pool mean height0.561m exceeds Robin's0.45m maximum. Keep that appearance target; correct column
+  capacity/oxygen before considering a different scene. The pre-cache0.405m result was not retained: final immutable
+  geometry snapshots remove an order-dependent neighbour read and measure0.561m.
+- Spread needs #156's flux/flash-point model. Keep the0.5..1.8m target; a column-source change does not supply it.
+
+### Verification and next
+
+Full gate:148 passed,0 failed,2 existing ignored; fmt/native+wasm clippy green. Full single/GPU/threaded web build
+complete. Every GPU run used gpuwait and a600s alarm. Histories restored after case runs. No loop, substep or
+runaway ceiling loosened. Final lava budget: BUSY(load11.4,GPU83%), total4.54/10ms, air0.47/0.15ms,
+heat0.18/0.12, view0.31/0.27 OVER. Pre-cache busy air0.74 ->0.47ms; timings are not a quiet verdict.
+Inherited cell1 air-cost debt is #124; allocations unchanged. Central viewer/layout publication checks pending.
+
+Next: #167, #168, then Left5 buried-source action/warm-rises/stays, Left6 containment cases, Left7 enclosed pixel
+smoke/fire lifetimes, in that order. The default viewer still uses the separate fire-pixel path; the gallery shows
+the air-combustion cases. No claim that default pixel flames acquired this depth model.
