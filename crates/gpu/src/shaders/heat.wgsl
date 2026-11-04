@@ -66,6 +66,8 @@ fn bubble_rise() -> f32 { return mats[0].ratio; }
 fn fire_px_kg() -> f32 { return mats[0].d_lo; }
 fn burn_rate() -> f32 { return mats[0].d_hi; }
 fn flame_flux() -> f32 { return mats[0].boil; }
+// Babrauskas's k beta, 1/m: a pool's burning rate is burn_rate (1 - exp(-k beta D)), D its width in the plane. 0: no cap.
+fn burn_kbeta() -> f32 { return mats[0]._p0; }
 // The largest effusivity, the cell sums' full scale for it (ADR 0082).
 fn e_max() -> f32 { return mats[0].lv; }
 const AIR_NQ: u32 = 6u;
@@ -170,6 +172,23 @@ fn cell(c: u32) -> vec4<f32> {
     let k = max(f32(atomicLoad(&cells[CS * c + 2u])) / fw * k_max(), 1e-6);
     let e = clamp(f32(atomicLoad(&cells[CS * c + 3u])) / fw, 0.0, 1.0);
     return vec4<f32>(cap, t, k, e);
+}
+
+// The width m of the run of cells in c's row with the effusivity e of c's matter (a pool of one liquid), at most 64 a
+// side: the D of Babrauskas's burning rate.
+fn pool_width(c: u32, e: f32) -> f32 {
+    if (e <= 0.0) { return P.h; }
+    let i = c % P.nx;
+    var n = 1.0;
+    for (var r = 1u; r <= 64u && i + r < P.nx; r++) {
+        if (abs(effusivity(c + r) - e) > 0.03 * max(e, 1.0)) { break; }
+        n += 1.0;
+    }
+    for (var r = 1u; r <= 64u && r <= i; r++) {
+        if (abs(effusivity(c - r) - e) > 0.03 * max(e, 1.0)) { break; }
+        n += 1.0;
+    }
+    return n * P.h;
 }
 
 // Cell c's capacity-weighted effusivity (ADR 0082); film-boiling liquid in it counts as none.
@@ -399,14 +418,22 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let pixels = fire_px_kg() > 0.0 && u32(m.vapour) == 1u;
     var burn = 0.0;
     if (u32(m.vapour) == 1u && open != 0u && !esc && (word >> 24u) > 0u) {
-        let kg = burn_rate() * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
+        let cap = select(1.0, 1.0 - exp(-burn_kbeta() * pool_width(c, m.e)), burn_kbeta() > 0.0);
+        let kg = burn_rate() * cap * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
         burn = floor(kg / unit_kg() + unit(pcg((k * 0x9e3779b9u) ^ bitcast<u32>(h))));
     }
     if (open != 0u && ((over > 0.0 && m.lv > 0.0) || burn > 0.0)) {
         let mass = m.cap / m.c;
         let whole = round(mass / unit_kg());
         let left = max(whole - f32(state[k].w), 0.0);
-        let boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
+        var boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
+        // A fuel pool under flame burns no faster than Babrauskas's m'' for its width (#154): with air to spare the flame
+        // would otherwise heat the surface to the clamp and boil it several times over. A ragged surface counts once.
+        if (u32(m.vapour) == 1u && burn_kbeta() > 0.0 && (word >> 24u) > 0u && boiled > 0.0) {
+            let w_m = pool_width(c, m.e);
+            let cap_kg = burn_rate() * (1.0 - exp(-burn_kbeta() * w_m)) * P.h * P.s * 0.5 * f32(word >> 24u) * tick_s() / max(a.x / m.cap, 1.0);
+            boiled = min(boiled, floor(cap_kg / unit_kg() + unit(pcg((k * 0x2545f491u) ^ bitcast<u32>(h)))));
+        }
         // What boils counts towards the flame's rate: the pool fire's rate is its vapour, however it comes off (ADR 0080).
         let units = max(boiled, min(burn, left));
         // The latent heat of what boiled in whole heat units, into the tally, so the matter's heat plus it is kept;

@@ -249,6 +249,10 @@ pub struct HeatSettings {
     pub burn_kg_m2_s: f32,
     #[serde(default)]
     pub flame_w_m2: f32,
+    /// Babrauskas: a burning pool's rate is `burn_kg_m2_s` (1 - exp(-k beta D)), D its width in the plane, k beta in 1/m
+    /// (0 = no cap). The rate a flame can boil off a small pool is lower than at large diameter (#154).
+    #[serde(default)]
+    pub burn_kbeta_per_m: f32,
 }
 
 /// The air over the matter (ADR 0052): a coarse grid carrying heat, smoke, steam, fuel vapour and oxygen.

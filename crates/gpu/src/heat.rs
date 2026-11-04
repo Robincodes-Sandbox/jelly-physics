@@ -244,6 +244,8 @@ impl Heat {
         header[14] = e_max;
         // And how many times deeper the air's column is than the slice (`air.depth_m`), airview.wgsl's dilution.
         header[15] = sc.dilution;
+        // And Babrauskas's k beta, 1/m, for the burning pool's rate against its width (heat.wgsl `burn_kbeta`).
+        header[25] = settings.heat.burn_kbeta_per_m;
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
