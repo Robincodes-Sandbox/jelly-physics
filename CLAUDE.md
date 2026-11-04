@@ -80,6 +80,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `docs/BRIEF.md` | the whole brief: vision, scope, why three attempts stalled, structure, physics by family with algorithms and pseudocode, couplings, rendering, interaction, verification, budgets, plan, questions |
 | `docs/reference/jelly-toy.png` | the creature look |
 | `docs/adr/` | decisions with reasons, one per file, as they are made |
+| `docs/MATERIALS.md` | the materials bible: units and scale, every material engine vs real, the interaction matrix and rules, mixtures and the mud build order; before adding a material, an interaction or a moisture/mixture feature |
 | `docs/backport.md` | the GPU-to-CPU backport ledger: what each path has, what a port would take |
 | `docs/learnings/` | searched by topic when something odd happens |
 | `docs/research/` | literature surveys with links, dated: what the field offers and what it buys here |
