@@ -38,6 +38,7 @@ fn frag_mm() -> f32 {
 #[serde(deny_unknown_fields)]
 struct File {
     gun: Vec<Gun>,
+    laser: Option<crate::laser::Row>,
 }
 
 pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
@@ -55,6 +56,17 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
 
 pub fn builtin() -> Result<Vec<Gun>, String> {
     parse(GUNS_TOML)
+}
+
+/// The laser cannon's row (pixel-game-4#111), `[laser]` in `data/guns.toml`.
+pub fn laser(text: &str) -> Result<crate::laser::Row, String> {
+    let f: File = toml::from_str(text).map_err(|e| format!("guns.toml: {e}"))?;
+    let r = f.laser.ok_or("guns.toml: no [laser]")?;
+    let v = [r.power_w, r.power_min_w, r.power_max_w, r.diameter_mm, r.diameter_min_mm, r.diameter_max_mm, r.fusion_j_kg, r.eject_m_s, r.char_below_kg_m3, r.gasify_j_kg, r.soot_share];
+    if !v.iter().all(|v| v.is_finite() && *v >= 0.0) || r.power_min_w <= 0.0 || r.diameter_min_mm <= 0.0 || r.soot_share > 1.0 {
+        return Err("guns.toml: [laser] has a value out of range".into());
+    }
+    Ok(r)
 }
 
 /// The rows the page draws its bar and figure from, as JSON: name, rate, pellets and the fuse where there is one.

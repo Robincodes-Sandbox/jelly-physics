@@ -58,3 +58,20 @@ pellets = 1
 diameter_mm = 9.0
 propellant_g = 0.4
 source = "9 mm Parabellum, 124 grain: 8 g at about 360 m/s; semi-automatic, so a shot a press, 5 a second only as fast as a finger pulls"
+
+# The laser cannon (pixel-game-4#111): a beam, not a gun row; jp-play's laser.rs. Power and diameter are the page's
+# sliders, these their defaults and ends.
+[laser]
+power_w = 1.0e6
+power_min_w = 1.0e4
+power_max_w = 1.0e7
+diameter_mm = 25.0
+diameter_min_mm = 5.0
+diameter_max_mm = 150.0
+melt = "lava"
+fusion_j_kg = 4.0e5
+eject_m_s = 3.0
+char_below_kg_m3 = 1000.0
+gasify_j_kg = 2.0e6
+soot_share = 0.05
+source = "megawatt class is the stated aim of directed-energy weapon programmes (100 kW fielded, 300 kW to 1 MW in development), from memory; silicate heat of fusion about 4e5 J/kg (basalt 4.0 to 4.2e5), from memory, unchecked; melt pushed out of the pool by vapour recoil at a few m/s, a taste value; wood's effective heat of gasification 1.5 to 3 MJ/kg, from memory, unchecked; soot about 5 percent of wood burnt under a beam, a taste value; organics below 1000 kg/m3 char instead of melting, a property, not a name"

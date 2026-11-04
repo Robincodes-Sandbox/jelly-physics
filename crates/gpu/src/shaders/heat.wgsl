@@ -483,6 +483,37 @@ fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicAdd(&out[3], i32(dq));
 }
 
+// The laser (pixel-game-4#111): each spot is a ray's stop on loose matter as the game last sensed it, a few frames old,
+// so the walk starts two cells short and goes along the ray to the first cell holding matter. The heat goes in by that
+// cell's absorptance (its emissivity, Kirchhoff) as heat the hand-back shares over the cell's particles by capacity,
+// tallied in out[11]; ground or the box's edge first, none. BEAM_REACH bounds the walk.
+const BEAM_AT: u32 = 76u;
+const BEAM_MAX: u32 = 16u;
+const BEAM_WORDS: u32 = 8u;
+const BEAM_REACH: u32 = 12u;
+@compute @workgroup_size(256)
+fn beam(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= min(u32(tool[BEAM_AT]), BEAM_MAX)) { return; }
+    let o = BEAM_AT + 4u + k * BEAM_WORDS;
+    let u = vec2<f32>(tool[o + 2u], tool[o + 3u]);
+    var x = vec2<f32>(tool[o], tool[o + 1u]) - 2.0 * P.h * u;
+    for (var n = 0u; n < BEAM_REACH; n++) {
+        let g = floor((x - vec2<f32>(P.ox, P.oy)) / P.h);
+        if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { return; }
+        let c = u32(g.y) * P.nx + u32(g.x);
+        if (solid[c] != 0u) { return; }
+        let a = cell(c);
+        if (a.x > 0.0) {
+            let q = i32(round(tool[o + 4u] * a.w));
+            atomicAdd(&cells[CS * c + 10u], q);
+            atomicAdd(&out[11], q);
+            return;
+        }
+        x += 0.5 * P.h * u;
+    }
+}
+
 // Dissolving (ADR 0053), after the hand-back: a solute grain gives up salt to the solvent in its own cell and the four
 // beside, at the shrinking-grain rate, m0 rate f^(1/3) (saturation - concentration) a second over the share of its
 // faces wet, f the share of its salt left. Each cell's carrier takes it up to its own saturation; the counts are whole

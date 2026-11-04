@@ -8,12 +8,14 @@
 pub mod flight;
 pub mod guns;
 pub mod impact;
+pub mod laser;
 pub mod place;
 pub mod rng;
 
 pub use flight::{Flight, Flown, Nade, Round};
 pub use guns::Gun;
 pub use impact::{Impacts, Strike};
+pub use laser::Laser;
 pub use rng::Draws;
 
 /// What a pixel holds, as the game sees it.
@@ -60,6 +62,12 @@ pub struct Props {
     pub debris: Option<u16>,
     /// Dynamic viscosity of a liquid, Pa s: what its drag on a round depends on beside its density.
     pub viscosity_pa_s: f32,
+    /// The heat columns the laser reads (pixel-game-4#111): J/kg K, W/m K, the emissivity (its absorptance, by
+    /// Kirchhoff), and the temperature it spawns at, C.
+    pub specific_heat_j_kg_k: f32,
+    pub conductivity_w_m_k: f32,
+    pub emissivity: f32,
+    pub temperature_c: f32,
 }
 
 impl Props {
@@ -67,7 +75,17 @@ impl Props {
     pub fn of(table: &jp_materials::Table, material: u16) -> Option<Props> {
         let m = table.get(jp_materials::MaterialId(material))?;
         let debris = m.debris.as_deref().and_then(|d| table.id(d)).map(|d| d.0);
-        Some(Props { impact_pa: m.impact_pa, density_kg_m3: m.density_kg_m3, restitution: m.restitution, debris, viscosity_pa_s: m.viscosity_pa_s })
+        Some(Props {
+            impact_pa: m.impact_pa,
+            density_kg_m3: m.density_kg_m3,
+            restitution: m.restitution,
+            debris,
+            viscosity_pa_s: m.viscosity_pa_s,
+            specific_heat_j_kg_k: m.specific_heat_j_kg_k,
+            conductivity_w_m_k: m.conductivity_w_m_k,
+            emissivity: m.emissivity,
+            temperature_c: m.temperature_c,
+        })
     }
 }
 
@@ -127,17 +145,19 @@ pub struct Play {
     pub flight: Flight,
     pub draws: Draws,
     pub guns: Vec<Gun>,
+    pub laser: Laser,
 }
 
 impl Play {
     pub fn new(seed: u64) -> Result<Play, String> {
-        Ok(Play { impacts: Impacts::default(), flight: Flight::default(), draws: Draws::new(seed), guns: guns::builtin()? })
+        Ok(Play { impacts: Impacts::default(), flight: Flight::default(), draws: Draws::new(seed), guns: guns::builtin()?, laser: Laser::new(guns::laser(guns::GUNS_TOML)?) })
     }
 
     /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.
     pub fn clear(&mut self) {
         self.impacts = Impacts::default();
         self.flight.clear();
+        self.laser.clear();
     }
 
     /// A shot of gun `gun` from (x, y) aimed `aim_rad` from +x: its rounds or grenade, each drawn into the spread.
