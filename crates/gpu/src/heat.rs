@@ -54,13 +54,13 @@ pub(crate) struct Heat {
     pub mats: wgpu::Buffer,
     out: wgpu::Buffer,
     ops: Vec<Op>,
-    /// The heat tool's dispatch and its block: centre x, y m, radius m, K this tick at the centre (ADR 0048).
-    warm: Op,
+    /// The heat tool's block: centre x, y m, radius m, flux W/m2 at the centre (ADR 0048); `conduct` applies it.
     tool: wgpu::Buffer,
     /// The tool's block for the next tick, if it is in use.
     pending: Option<[f32; 4]>,
-    /// The tool's rate, K/s, and the clamp's ends from 20 C.
-    tool_k_s: f32,
+    /// The tool's three fluxes, W/m2 (low, medium, high), and which is the default.
+    tool_w_m2: [f32; 3],
+    tool_default: usize,
     /// Whether anything in the box is off the ambient, or ever was: the pass runs only then.
     pub on: bool,
     /// Per material id: the enthalpy it spawns with, J/kg.
@@ -255,7 +255,6 @@ impl Heat {
         let bind = gpu.bind(&m, Cfg { d: 0, ..c }, params, &bufs);
         // Conduct reads the contacts' ages one half of `dtemp` and writes the other, swapping each tick (ADR 0082).
         let ages = [bind, gpu.bind(&m, Cfg { d: 1, ..c }, params, &bufs)];
-        let warm = Op { pipe: gpu.pipe(&m, "warm"), bind, groups: groups(capacity) };
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let zero = gpu.pipe(&zero_m, "zero");
         let mut ops = vec![
@@ -273,10 +272,14 @@ impl Heat {
             mats: mats_b,
             out,
             ops,
-            warm,
             tool,
             pending: None,
-            tool_k_s: settings.heat.tool_k_s,
+            tool_w_m2: [settings.heat.tool_low_w_m2, settings.heat.tool_medium_w_m2, settings.heat.tool_high_w_m2],
+            tool_default: match settings.heat.tool_default.as_str() {
+                "low" => 0,
+                "high" => 2,
+                _ => 1,
+            },
             on,
             h0,
             header,
@@ -318,14 +321,22 @@ impl Heat {
         self.on |= states.iter().any(|q| q.h != 0.0);
     }
 
-    /// The heat tool over the next tick: within `radius_m` of (x, y) m, matter warms (`sign` 1) or cools (-1) at the
-    /// tool's rate, falling off smoothly to the edge and held inside its range. Turns the pass on.
+    /// The heat tool over the next tick: within `radius_m` of (x, y) m, the matter surface open to the air takes a heat
+    /// flux (#136), `sign` times the high flux, warming for a positive one and cooling for a negative, falling off
+    /// smoothly to the edge and held inside the tool's range. Turns the pass on.
     pub fn warm(&mut self, x: f32, y: f32, radius_m: f32, sign: f32) {
         if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
             return;
         }
-        self.pending = Some([x, y, radius_m, sign.clamp(-1.0, 1.0) * self.tool_k_s]);
+        self.pending = Some([x, y, radius_m, sign.clamp(-1.0, 1.0) * self.tool_w_m2[2]]);
         self.on = true;
+    }
+
+    /// The tool's three fluxes as shares of the high one (low, medium, high), for `warm`'s `sign`, then the default's
+    /// index, 0 to 2.
+    pub fn tool_levels(&self) -> [f32; 4] {
+        let hi = self.tool_w_m2[2].max(1e-9);
+        [self.tool_w_m2[0] / hi, self.tool_w_m2[1] / hi, 1.0, self.tool_default as f32]
     }
 
     /// Lights fire pixels over the next tick (ADR 0074) in the air within `radius_m` of (x, y) m, a few hundred a
@@ -349,13 +360,11 @@ impl Heat {
             self.header[4] = dt_s;
             gpu.queue.write_buffer(&self.mats, 0, bytemuck::cast_slice(&self.header));
         }
-        // The zeroing first, then the tool, whose heat the tally counts, then the rest.
+        // The zeroing first, then the tool's block, which `conduct` applies and tallies, then the rest.
         gpu.encode(pass, &self.ops[..2]);
         let lit = self.lighting.take();
-        if let Some(mut t) = self.pending.take() {
-            t[3] *= dt_s;
+        if let Some(t) = self.pending.take() {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&t));
-            gpu.encode(pass, std::slice::from_ref(&self.warm));
             self.tool_live = true;
         } else if self.tool_live {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
@@ -414,6 +423,11 @@ impl crate::GpuMatter {
     /// The heat tool for the next tick (ADR 0048): centre x, y and radius m, `sign` 1 heating and -1 cooling.
     pub fn warm(&mut self, x_m: f32, y_m: f32, radius_m: f32, sign: f32) {
         self.heat.warm(x_m, y_m, radius_m, sign);
+    }
+
+    /// The tool's fluxes as shares of the high one, then the default's index (heat.rs `tool_levels`).
+    pub fn tool_levels(&self) -> [f32; 4] {
+        self.heat.tool_levels()
     }
 
     /// The fire brush for the next tick (ADR 0074): fire pixels lit within `radius_m` of (x, y) m.

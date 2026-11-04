@@ -50,6 +50,12 @@ impl Live {
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
+    /// The heat tool's three fluxes as shares of the high one (low, medium, high), for `warm`'s `sign`, then the
+    /// default's index, 0 to 2 (heat.rs `tool_levels`).
+    pub fn tool_levels(&self) -> [f32; 4] {
+        self.matter.heat.tool_levels()
+    }
+
     /// The fire brush over the next tick at (x, y) in surface pixels, `width_px` world pixels across (heat.rs `light`).
     pub fn light(&mut self, x: f32, y: f32, width_px: u32) {
         let (wx, wy) = self.to_world(x, y);

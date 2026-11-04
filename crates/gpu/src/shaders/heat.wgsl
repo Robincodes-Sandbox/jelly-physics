@@ -34,7 +34,8 @@ struct Mat {
 @group(0) @binding(7) var<storage, read_write> solid: array<u32>;
 // The heat that left to the air this tick, in heat units.
 @group(0) @binding(8) var<storage, read_write> out: array<atomic<i32>>;
-// The heat tool (ADR 0048): centre x, y m, radius m, K this tick at the centre.
+// The heat tool (ADR 0048): centre x, y m, radius m, heat flux W/m2 at the centre into matter faces open to the air
+// (positive warms, negative cools); conduct applies it, zero where the tool is not held.
 @group(0) @binding(9) var<storage, read_write> tool: array<f32>;
 // The air (air.wgsl's `q`): per quantity and cell two copies, then the inbox this pass adds to.
 @group(0) @binding(10) var<storage, read_write> airq: array<atomic<i32>>;
@@ -182,6 +183,19 @@ fn effusivity(c: u32) -> f32 {
 // 2 (sqrt(a + dt) - sqrt(a)) / (dt sqrt(pi)). Finite at a = 0, so a fresh contact's first tick is bounded.
 fn fresh(a: f32, dt: f32) -> f32 { return 2.0 * (sqrt(a + dt) - sqrt(a)) / (dt * 1.7724539); }
 
+// The heat tool's flux W/m2 into an open face of cell (i, j) at temperature t from 20 C: the tool's flux at its centre
+// times a smooth falloff to the edge of the brush, none once the cell is at the end of the tool's range.
+fn tool_flux(i: u32, j: u32, t: f32) -> f32 {
+    let q = tool[3];
+    if (q == 0.0) { return 0.0; }
+    let c = vec2<f32>(P.ox + (f32(i) + 0.5) * P.h, P.oy + (f32(j) + 0.5) * P.h);
+    let d = length(c - vec2<f32>(tool[0], tool[1])) / tool[2];
+    if (!(d < 1.0)) { return 0.0; }
+    if ((q > 0.0 && t >= t_hi()) || (q < 0.0 && t <= t_lo())) { return 0.0; }
+    let w = (1.0 - d * d) * (1.0 - d * d);
+    return q * w;
+}
+
 @compute @workgroup_size(256)
 fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -263,6 +277,15 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             lost -= qc + qr_far + qr_air;
             if (on) { atomicAdd(&airq[inbox(0u, an)], -i32(qc + qr_air)); }
             share += (gc + gr + gg) * dt / a.x;
+            // The heat tool (ADR 0048, #136): a flux into the surface the air touches, as a hob plate, a hot-air gun or a
+            // torch gives it, not a rate in every particle in the brush. Whole heat units, tallied as heat from outside
+            // like a flame's; a step never more than 50 K, as a guard for a cell that holds almost nothing.
+            let ft = tool_flux(i, j, a.y);
+            if (ft != 0.0) {
+                let qt = round(clamp(ft * P.h * P.s * dt, -50.0 * a.x, 50.0 * a.x) / heat_unit());
+                dq += qt * heat_unit();
+                atomicAdd(&out[3], i32(qt));
+            }
             // Without fire pixels the flame is the air's (ADR 0055): fuel vapour burning last tick in the air over the
             // top face, its cell or the two above, covers all of it, so the pool burns at the same rate as under fire
             // pixels whatever its surface's temperature (ADR 0080).
@@ -464,23 +487,6 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         h *= m.ratio;
     }
     state[k].h = h;
-}
-
-// The heat tool: each particle within the radius changes temperature by the tool's step times a smooth falloff, held
-// inside the clamp (the tool's range), in whole heat units tallied in out[3], so the heat kept counts what it gave.
-@compute @workgroup_size(256)
-fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
-    let k = idx(id);
-    if (k >= P.np || in_band(parts[k].x)) { return; }
-    let d = length(parts[k].x - vec2<f32>(tool[0], tool[1])) / tool[2];
-    if (!(d < 1.0)) { return; }
-    let m = mats[material(k)];
-    let t = temp(m, state[k].h);
-    let w = (1.0 - d * d) * (1.0 - d * d);
-    let mass = m.cap / m.c;
-    let dq = round(mass * m.c * (clamp(t + tool[3] * w, t_lo(), t_hi()) - t) / heat_unit());
-    state[k].h += dq * heat_unit() / mass;
-    atomicAdd(&out[3], i32(dq));
 }
 
 // Dissolving (ADR 0053), after the hand-back: a solute grain gives up salt to the solvent in its own cell and the four

@@ -165,7 +165,8 @@ fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: 
     #[cfg(feature = "gpu")]
     {
         if let (Some(g), Some([x, y, r])) = (solver.as_mut(), warm) {
-            g.warm(x, y, r, 1.0);
+            let level = g.tool_levels();
+            g.warm(x, y, r, level[level[3] as usize]);
         }
         if let (Some(g), Some([x, y, r])) = (solver.as_mut(), light) {
             g.light(x, y, r);

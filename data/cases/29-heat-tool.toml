@@ -1,0 +1,65 @@
+# The heat tool as a flux into the surface (pixel-game-4#136, Robin 4 Nov: "way way way too much steam ... are you using
+# the correct units"). The tool gives matter open to the air a heat flux in W/m2 (settings.toml heat.tool_*_w_m2), so the
+# steam is the surface's, at q A / L once it is at 100 C, not every particle in the brush boiling at once.
+
+[[case]]
+id = "heat-tool/water-surface"
+category = "heat"
+title = "the warm tool on a water surface boils it at the flux's rate, q A / L, and the steam is a kettle's"
+about = "Water 6 px (9 cm) deep, 0.9 m wide, warmed at the middle of its surface for 10 s at each of the tool's settings. The tool's flux falls off as (1 - d^2)^2 across its 16 px (24 cm) brush, so it covers 8/15 of the brush's width: 8.5 px of surface, 1.9e-3 m2 of a 1.5 cm slice. Once the surface is at 100 C it boils at q A / L, L 2.257e6 J/kg: a kettle's 2 kW gives 0.9 g/s. Recorded for the table in the ticket: water boiled a second, steam in the air, the fog's share of the box, the hottest water."
+gpu_only = true
+world = [60, 40]
+seconds = 10
+sweep = { key = "heat.tool_default", values = ["low", "medium", "high"] }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 6]
+[[case.do]]
+warm = [30, 6, 16]
+for_s = 10
+[[case.series]]
+name = "boiled"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "steam"
+measure = "air_steam_kg"
+[[case.series]]
+name = "fog"
+measure = "fog_share"
+[[case.series]]
+name = "hottest"
+measure = "temp_max_c"
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+
+[[case]]
+id = "heat-tool/water-surface-40s"
+category = "heat"
+title = "the same, held for 40 s: the boil rate settles at q A / L less what the pool and the air take"
+about = "heat-tool/water-surface for 40 s, past the first heating of the surface to 100 C."
+gpu_only = true
+world = [60, 40]
+seconds = 40
+sweep = { key = "heat.tool_default", values = ["medium", "high"] }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 6]
+[[case.do]]
+warm = [30, 6, 16]
+for_s = 40
+[[case.series]]
+name = "boiled"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "steam"
+measure = "air_steam_kg"
+[[case.series]]
+name = "fog"
+measure = "fog_share"
+[[case.series]]
+name = "hottest"
+measure = "temp_max_c"
+[[case.series]]
+name = "heat"
+measure = "heat_j"

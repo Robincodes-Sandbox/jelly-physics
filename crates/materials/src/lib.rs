@@ -228,10 +228,15 @@ pub struct Settings {
 pub struct HeatSettings {
     pub air_c: f32,
     pub air_w_m2_k: f32,
-    /// The heat tool (ADR 0048): the coldest and hottest it takes matter to, and its rate at the centre, K/s.
+    /// The heat tool (ADR 0048): the coldest and hottest it takes matter to, and its heat flux into the matter surface
+    /// open to the air at the brush centre, W/m2, at each of its three settings (#136); `tool_default` names the one
+    /// cases and a fresh viewer use.
     pub tool_min_c: f32,
     pub tool_max_c: f32,
-    pub tool_k_s: f32,
+    pub tool_low_w_m2: f32,
+    pub tool_medium_w_m2: f32,
+    pub tool_high_w_m2: f32,
+    pub tool_default: String,
     /// Vapour held in a liquid rises through it at this speed (ADR 0057), carrying its latent heat up a cell at a time.
     pub bubble_rise_m_s: f32,
     /// Fire and smoke as pixels (ADR 0074): fire pixels a kilogram of fuel burned, 0 leaving fuel vapour to the air's

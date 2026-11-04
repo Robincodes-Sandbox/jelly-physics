@@ -5,7 +5,7 @@
 
 [[case]]
 id = "look/fire-pool"
-set = { "heat.fire_px_kg" = 0.0 }   # ADR 0074: the air's combustion, not fire pixels
+set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 5.0e6 }   # ADR 0074: the air's combustion, not fire pixels; the tool is an igniter here, 5e6 W/m2 standing in for a pilot flame (#136)
 category = "look"
 title = "a lit oil pool shows a lively flame of a reasonable size, and smoke that doesn't fill the box"
 about = "Oil 6 px deep, wall to wall, 0.9 m wide, lit by the heat tool at its middle for 3 s, then left to burn."
@@ -67,7 +67,7 @@ basis = "Robin, 2026-10-08: smoke not filling the scene, a quarter of it at most
 
 [[case]]
 id = "look/fire-spread"
-set = { "heat.fire_px_kg" = 0.0 }   # ADR 0074: the air's combustion, not fire pixels
+set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 5.0e6 }   # ADR 0074: the air's combustion, not fire pixels; the tool is an igniter here, 5e6 W/m2 standing in for a pilot flame (#136)
 category = "look"
 title = "fire lit at one end of an oil pool spreads along it"
 about = "Oil 4 px deep across a 1.8 m box, lit by the heat tool near its left end for 3 s, then left."
@@ -109,19 +109,19 @@ basis = "once lit, the pool keeps burning while it has oil: always a cell of vis
 
 [[case]]
 id = "look/steam"
-set = { "heat.tool_k_s" = 150.0 }   # the dose these were measured at: the tool ran at 150 until #81 made it 3.3 times faster
+set = { "heat.tool_default" = "high" }   # a torch on the surface (#136): a hob would take minutes to boil a pool
 category = "look"
 title = "water boiled at one spot gives a plume of fog that thins and goes once the heat stops"
-about = "Water 10 px deep, wall to wall, warmed at the middle of its surface for 4 s, then left."
+about = "Water 4 px (6 cm) deep, wall to wall, warmed at the middle of its surface for 20 s by the tool at its high setting (1e6 W/m2, a torch), then left. The surface boils from about 8 s, at q A / L, about 0.8 g/s; the heat tool is a flux, not a rate in every particle (#136)."
 gpu_only = true
 world = [60, 60]
-seconds = 12
+seconds = 32
 [[case.do]]
 fill = "water"
-rect = [0, 0, 60, 10]
+rect = [0, 0, 60, 4]
 [[case.do]]
-warm = [30, 10, 16]
-for_s = 4
+warm = [30, 4, 16]
+for_s = 20
 [[case.series]]
 name = "fog"
 measure = "fog_share"
@@ -140,8 +140,8 @@ basis = "Robin, 2026-10-08: steam a quarter as intense, not filling the scene; b
 [[case.expect]]
 series = "fog"
 reduce = "settle"
-from = 4.0
+from = 20.0
 below = 0.005
-range = [0, 5]
+range = [0, 9]
 kind = "look"
 basis = "the air back to normal within a few seconds of letting go (the reactions branch's own note): fog under half a percent within 5 s"
