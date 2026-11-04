@@ -247,8 +247,11 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
         n.v = [n.v[0] * k, n.v[1] * k];
     }
     let mass_kg = gun.mass_kg - gun.motor.as_ref().map_or(0.0, |mo| mo.burnt_kg(n.age_s + dt));
+    // A motor that holds the rocket's weight (a game choice, the row's `holds_weight`) keeps it on its line while it burns.
+    if !gun.motor.as_ref().is_some_and(|mo| mo.holds_weight && mo.burning(n.age_s)) {
+        n.v[1] -= g * dt;
+    }
     n.age_s += dt;
-    n.v[1] -= g * dt;
     let (nx, ny) = (n.x + n.v[0] * dt / px_m, n.y + n.v[1] * dt / px_m);
     let hit = |x: f32, y: f32| {
         let c = cell(m, x.floor() as i32, y.floor() as i32);

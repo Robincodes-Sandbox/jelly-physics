@@ -188,8 +188,16 @@ labelled in the row); seated, it goes on by its Poncelet depth at its whole spee
 40x46 mm (M203/M320/M433); the high-velocity 40x53 mm (Mk 19) is about 241 m/s, noted in the row if "quite fast" means
 that. Still `~/Movies/jelly-guns/round6-launcher-sand.png` (the trail reads as a pale streak).
 
-Next: 3, the slow rocket (#112, #174): about 1 s across the default scene, motor visible from launch, rising smoke
-trail in the air grid, stated as a game choice in the row.
+Done (3, #112 #174, code and law tests only): the rocket slowed as a stated game choice in its row (5 m/s out of the
+tube, 8 m/s at burn-out by Tsiolkovsky on 4 g of propellant, so about 1 s across the 6.1 m sandbox); motor alight from
+launch (delay 0, burn 1.2 s, 74 exhaust puffs into the air grid); the motor holds its weight while it burns
+(`holds_weight`, a new Motor field; level within 0.5 px over the burn in rocket.rs's test); smoke `soot_kg_kg` 0.5
+(about 0.3 g and 3 kJ a metre, so it rises). jp-play tests all green. Stopped here at the 92 % hard cap. Not yet done
+for 3: the web build (`tools/build-web.sh`), a browser still, the #112/#174 ticket notes, and a look at
+tools/pad-check.mjs, which mentions the rocket and may assume the old speed.
+
+Next: finish 3's checks, then 4, impact smoke and debris (#176), 5, bubble trails (#175), and the end checks (gate,
+branch-viewers --build guns, viewer-check, layout-check, pad-check).
 
 ### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
 

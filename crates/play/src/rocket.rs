@@ -38,6 +38,10 @@ pub struct Motor {
     /// The tube's length, m: the backblast leaves its rear end.
     #[serde(default)]
     pub tube_m: f32,
+    /// While it burns the motor carries the rocket's weight, so it flies its line however slow (a game choice: the
+    /// propellant that would take is not in the account).
+    #[serde(default)]
+    pub holds_weight: bool,
     pub source: String,
 }
 

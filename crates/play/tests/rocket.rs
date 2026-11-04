@@ -85,14 +85,16 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
     let gun = p.guns[k].clone();
     let mo = gun.motor.clone().unwrap();
     let dv = mo.delta_v(gun.mass_kg);
-    // 115 m/s to about 300.
-    assert!((gun.speed_m_s + dv - 300.0).abs() < 5.0, "burn-out {}", gun.speed_m_s + dv);
+    // The game's slow rocket (data/guns.toml): 5 m/s to about 8.
+    let burnout = gun.speed_m_s + dv;
+    assert!((burnout - 8.0).abs() < 0.5, "burn-out {burnout}");
     // Fired level along a long open strip; the speed when the motor lights, and at burn-out.
     let mut g = Grid::new(8000, 400);
+    p.guns[k].spread_rad = 0.0;
     p.fire(k, 10.0, 300.0, 0.0);
     let speed = |p: &Play| p.flight.nades[0].v[0].hypot(p.flight.nades[0].v[1]);
     let (mut lit, mut out, mut puffs) = (None, None, 0usize);
-    for _ in 0..40 {
+    for _ in 0..120 {
         let age = p.flight.nades[0].age_s;
         if age + 1e-4 >= mo.delay_s && lit.is_none() {
             lit = Some(speed(&p));
@@ -112,7 +114,9 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
     let gained = out - lit;
     eprintln!("rocket: lit at {lit:.1} m/s, burn-out {out:.1} m/s, gained {gained:.1} against Tsiolkovsky's {dv:.1}, {puffs} exhaust puffs");
     assert!((gained / dv - 1.0).abs() < 0.015, "gained {gained} m/s against {dv}");
-    assert!((out - 300.0).abs() < 15.0, "burn-out {out} m/s");
+    assert!((out - burnout).abs() < 0.05 * burnout, "burn-out {out} m/s");
+    // The motor holds its weight: level all through the burn.
+    assert!((p.flight.nades[0].y - 300.0).abs() < 0.5, "fell to {}", p.flight.nades[0].y);
     // The motor burns for 24 ticks; each lays its exhaust along the path.
     assert!(puffs >= 24, "{puffs} exhaust puffs");
 }
@@ -123,7 +127,7 @@ fn the_motors_energy_is_the_rockets_kinetic_energy_gained_and_the_exhausts_heat(
     let gun = p.guns[rocket(&p)].clone();
     let mo = gun.motor.clone().unwrap();
     let (mut v, mut age, mut heat, mut soot) = (gun.speed_m_s, 0.0f32, 0.0f64, 0.0f64);
-    for _ in 0..40 {
+    for _ in 0..120 {
         let b = burn(&mo, gun.mass_kg, age, v, DT);
         v += b.dv;
         age += DT;
@@ -152,7 +156,7 @@ fn the_impact_fuze_stops_the_rocket_at_the_face_of_rock_or_steel_and_it_goes_off
         let k = rocket(&p);
         p.fire(k, 20.0, 100.0, 0.0);
         let (mut stuck_x, mut ticks_stuck, mut blast) = (None, 0, None);
-        for _ in 0..30 {
+        for _ in 0..120 {
             for f in p.fly(&mut g, DT) {
                 if let Flown::Blast { at, .. } = f {
                     blast.get_or_insert(at);
