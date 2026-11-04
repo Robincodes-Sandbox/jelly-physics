@@ -168,3 +168,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - Snow from the hose should already be compacting as it leaves the nozzle under pressure. A wetness slider for snow too, not up to waterlogged, but fine powder snow should act very differently from slush.
 - And wetness changes how snow compacts, and the debris it kicks out when shot or blasted.
 - Snow fired out shouldn't make an even mound: with its water content it layers, falls and folds. Consider the material's structure: bands of snow, how it slides off a car windscreen in chunks, how shovelled snow piles differently.
+- "At the moment essentially snow looks like foam."
