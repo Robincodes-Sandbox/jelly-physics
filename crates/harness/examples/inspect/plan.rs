@@ -131,6 +131,11 @@ fn pockets() -> Vec<Scenario> {
         one(sc("pk-lava-drop", "Pockets: a block of lava dropped into the sea at 1 s", vec![Act::Place { at: 1.0, flat: 0, rect: [8, 70, 40, 100], material: "lava".into() }])),
         one(sc("pk-lava-pour", "Pockets: lava poured into the sea, 3 s", vec![pour(0.0, 3.0, 0, 0.06, "lava")])),
         Scenario { seconds: 20.0, ..one(sc("pk-sand-heap", "Pockets: a sand heap on the summit, 4 s, left", vec![pour(0.0, 4.0, 0, 0.5, "sand")])) },
+        one(sc(
+            "pk-water-on-lava",
+            "Pockets: a lava bed in the sea, water poured onto it 2-8 s",
+            vec![Act::Place { at: 0.5, flat: 0, rect: [0, 2, 46, 22], material: "lava".into() }, pour(2.0, 8.0, 0, 0.06, "water")],
+        )),
         heap_then("pk-lava-sand", "Pockets: a sand heap, then lava poured into it", "lava"),
         heap_then("pk-oil-sand", "Pockets: a sand heap, then oil poured into it", "oil"),
         heap_then("pk-water-sand", "Pockets: a sand heap, then water poured into it", "water"),
