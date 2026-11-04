@@ -28,7 +28,7 @@ ask a narrow question such as "does the heap still creep with the density correc
    machine-independent cost), substeps, PCG iterations, grid cells, substep guard hits, particle count, mass, speeds,
    flicker, drift, awake bodies. And a film in two views: the look, and every particle coloured by speed on a log
    ramp, 0.1 mm/s to 1 m/s, over the dimmed look.
-5. **Expectations** reduce one series over a time window (max, min, mean, first, last, span, settle) to one number
+5. **Expectations** reduce one series over a time window (max, min, mean, median, first, last, span, settle) to one number
    and give a range, a kind and a basis. Kinds follow Robin's order: `speed`, `look`, `law`, `conservation`. Every
    case also expects the substep guard never to be hit. The verdict is the worst of them.
 6. **Output.** `public/cases/data/` (ignored, regenerated): one JSON per case, two sprite sheets, an index.
