@@ -81,6 +81,7 @@ There is no `timeout` command on macOS. Record the project's commands here as th
 | `docs/reference/jelly-toy.png` | the creature look |
 | `docs/adr/` | decisions with reasons, one per file, as they are made |
 | `docs/MATERIALS.md` | the materials bible: units and scale, every material engine vs real, the interaction matrix and rules, mixtures and the mud build order; before adding a material, an interaction or a moisture/mixture feature |
+| `docs/plans/variants.md` | drawn ice as a block, material grades (fine/coarse sand, slush, cubes), water content, and how snow, ice and water connect; before touching the pen rule, a variant or moisture |
 | `docs/backport.md` | the GPU-to-CPU backport ledger: what each path has, what a port would take |
 | `docs/learnings/` | searched by topic when something odd happens |
 | `docs/research/` | literature surveys with links, dated: what the field offers and what it buys here |
