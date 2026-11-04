@@ -166,3 +166,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - Firing, tracer and the outline look right. Rounds blast a bit too far through concrete; applying the force in 3D should mitigate it. Each impact should puff out smoke, dust and debris, done realistically.
 - Then: "I wanted this to look pretty cool": lots of fragments, shrapnel and bits of dust flying out whenever you shoot walls and objects; into lava, little blasts of lava thrown out randomly. This replaces the earlier "a few" debris target (4-12) on #144.
 - Snow from the hose should already be compacting as it leaves the nozzle under pressure. A wetness slider for snow too, not up to waterlogged, but fine powder snow should act very differently from slush.
+- And wetness changes how snow compacts, and the debris it kicks out when shot or blasted.
