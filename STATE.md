@@ -1,3 +1,18 @@
+# State
+
+## Latest (2026-11-04): integrate merged to master at 026a4b7
+
+- Merged (docs/plans/integrate.md): stability 6a480b9, smoothing d4e8507, pockets 0d77827 (its three flats
+  regressions accepted by Robin), flour with new-materials 91d1dda (6-bit material ids), melting 0b15fa4, steam-detail
+  d1d272f. Web build rebuilt; gate green at 4cb56eb (151 passed, 0 failed, 2 ignored); viewer-check, layout-check
+  (five sizes) and pad-check ok on https://pixel-game-4.projects.localhost/b/integrate/ .
+- Out: guns, merged at fcf101a and reverted at 6b773ab. gpu_beam's sand case fails against melting: guard clips
+  70109 J of 900000 J (asserts < 1 %), 7.5 cm deep (asserts > 10 cm); sand melts at 1700 C under a 3000 C ceiling.
+  The resolved merge re-applies with `git revert 6b773ab` once the laser and the phase change agree. backdrops
+  (unfinished) and the older branches were left out.
+- Known WRONG carried in: flour/water (48.74 against 20.5-22.1, needs #160 pore water), granular/soil-poured-on-snow
+  (18.14 against 35-80, already WRONG on master), steam-detail's look/fire-pool and fire-spread (#167, #168).
+
 # Flour branch: 2026-11-04
 
 Dry corn starch #163 implemented at measured 689 Pa cohesion; jitter settles by +6 s, live heap case passes
