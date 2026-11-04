@@ -78,7 +78,12 @@ frags = 48
 frag_mass_kg = 0.0005
 frag_speed_m_s = 700.0
 frag_diameter_mm = 5.0
-source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked"
+# A GAME CHOICE: a 40 mm grenade leaves no smoke. A thin marker trail (20 mg of soot and 2 kJ a metre, laid as 3 cm
+# puffs into the air, so it rises and drifts) is there so the round can be followed in flight.
+trail_soot_kg_m = 2.0e-5
+trail_heat_j_m = 2000.0
+trail_radius_m = 0.03
+source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked. 76 m/s is the 40x46 mm's muzzle speed; the high-velocity 40x53 mm (Mk 19, belt-fed) leaves at about 241 m/s, 3.2 times faster and 10 times the energy, and would seat about 2.5 times deeper in sand"
 
 # The rocket (pixel-game-4#112): out of the tube at the booster's speed, its motor lights a moment later and pushes it
 # to about 300 m/s (jp-play's rocket.rs), the exhaust into the air as hot gas and soot. Its fuze is on impact: it

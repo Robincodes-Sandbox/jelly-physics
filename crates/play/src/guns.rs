@@ -42,11 +42,23 @@ pub struct Gun {
     /// A rocket's motor (pixel-game-4#112), if it has one.
     #[serde(default)]
     pub motor: Option<crate::rocket::Motor>,
+    /// Marker smoke laid along a grenade's path in flight, soot kg and heat J a metre, as puffs this wide, m (a game
+    /// choice, so the round can be followed; flight.rs `trail`).
+    #[serde(default)]
+    pub trail_soot_kg_m: f32,
+    #[serde(default)]
+    pub trail_heat_j_m: f32,
+    #[serde(default = "trail_m")]
+    pub trail_radius_m: f32,
     pub source: String,
 }
 
 fn frag_mm() -> f32 {
     5.0
+}
+
+fn trail_m() -> f32 {
+    0.03
 }
 
 #[derive(Deserialize)]

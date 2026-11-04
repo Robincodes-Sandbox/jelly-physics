@@ -120,6 +120,39 @@ fn the_launchers_grenade_seats_in_sand_and_soil_and_bounces_off_rock_and_concret
     assert!(!n.armed && n.fuse_s == p.guns[k].fuse_s.unwrap());
 }
 
+/// The launcher at `speed` m/s straight down into 40 rows of `ground`: how far it went in once seated, m, and the soot it
+/// laid over the 20 px it flew, kg.
+fn embed_at(ground: &str, speed: f32) -> (f32, f32) {
+    let mut g = Grid::new(60, 80);
+    g.fill(ground, 40);
+    let mut p = Play::new(1).unwrap();
+    let k = launcher(&p);
+    p.guns[k].speed_m_s = speed;
+    p.fire(k, 30.0, 60.0, -std::f32::consts::FRAC_PI_2);
+    let mut soot = 0.0;
+    for _ in 0..20 {
+        for f in p.fly(&mut g, DT) {
+            if let jp_play::Flown::Exhaust { puffs } = f {
+                soot += puffs.iter().map(|q| q[3]).sum::<f32>();
+            }
+        }
+    }
+    let n = p.flight.nades.first().cloned().unwrap();
+    assert!(n.stuck, "{ground} at {speed}: not seated");
+    (n.embed_m, soot)
+}
+
+#[test]
+fn the_grenade_sits_deeper_the_harder_it_hits_and_lays_its_marker_trail_by_the_metre() {
+    let (slow, soot) = embed_at("packed sand", 76.0);
+    let (fast, _) = embed_at("packed sand", 241.0);
+    assert!(slow > 0.0 && fast > 1.5 * slow, "76 m/s {slow} m, 241 m/s {fast} m");
+    // Twenty pixels of flight at 20 mg a metre, give or take the pixel it seated in.
+    let want = 2.0e-5 * 20.0 * 0.015;
+    assert!((soot - want).abs() < 0.1 * want, "soot {soot} kg, want {want}");
+    println!("embed 76 m/s {:.1} cm, 241 m/s {:.1} cm; trail soot {soot:.2e} kg", slow * 100.0, fast * 100.0);
+}
+
 #[test]
 fn a_charges_energy_is_accounted_and_its_crater_goes_as_the_cube_root_and_the_ground() {
     let row = guns::charge(guns::GUNS_TOML).unwrap();

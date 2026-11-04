@@ -15,7 +15,9 @@ export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher', 'rocket
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
 const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; seats in soft ground, bounces off hard, flashes three times and goes off', rocket: 'RPG-7 class, 2.6 kg at 115 m/s, its motor to 300 m/s; goes off where it strikes' };
 // A grenade: its body, px across (40 mm), and how long each of its three flashes lasts, s.
-const NADE_PX = 2.7, BLINK_S = 0.09;
+// The 40 mm grenade drawn to size, 103 mm long and 40 mm across at 1.5 cm a pixel, pale-rimmed so it reads on the dark
+// backdrop; once seated only its flashes show, the body being inside what it struck.
+const NADE_PX = 2.7, NADE_LEN_PX = 6.9, BLINK_S = 0.09;
 // A press fires at once; held this many seconds it goes on firing at the gun's rate.
 const HOLD_S = 0.25;
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
@@ -150,7 +152,7 @@ export class Guns {
     const o = this.view.fly();
     this.inFlight = o[0] + o[1];
     this.nades = [];
-    for (let k = 0; k < o[1]; k++) { const j = 2 + 5 * k; this.nades.push({ x: o[j], y: o[j + 1], fuse: o[j + 2], aim: o[j + 3], rocket: o[j + 4] >= 1, burning: o[j + 4] >= 2 }); }
+    for (let k = 0; k < o[1]; k++) { const j = 2 + 5 * k; this.nades.push({ x: o[j], y: o[j + 1], fuse: o[j + 2], aim: o[j + 3], rocket: o[j + 4] === 1 || o[j + 4] === 2, burning: o[j + 4] === 2, seated: o[j + 4] === 3 }); }
     let i = 2 + 5 * o[1];
     while (i < o.length) {
       if (o[i] === 2) {
@@ -334,8 +336,14 @@ export class Guns {
     for (const n of this.nades ?? []) {
       if (n.rocket) { drawRocket(g, n); continue; }
       g.globalCompositeOperation = 'source-over';
-      g.fillStyle = '#2f3524';
-      g.fillRect(n.x - NADE_PX / 2, n.y - NADE_PX / 2, NADE_PX, NADE_PX);
+      if (!n.seated) {
+        const L = NADE_LEN_PX, r = NADE_PX / 2;
+        g.save(); g.translate(n.x, n.y); g.rotate(n.aim);
+        g.beginPath(); g.moveTo(-L / 2, -r); g.lineTo(L / 2 - r, -r); g.arc(L / 2 - r, 0, r, -1.5708, 1.5708); g.lineTo(-L / 2, r); g.closePath();
+        g.fillStyle = '#56603d'; g.fill(); g.strokeStyle = '#d8d2b0'; g.lineWidth = 0.6; g.stroke();
+        g.fillStyle = '#c9a227'; g.fillRect(L / 2 - r - 1.2, -r, 0.6, NADE_PX);
+        g.restore();
+      }
       g.globalCompositeOperation = 'lighter';
       const run = full - n.fuse;
       if (full > 0 && run > 0.005 && run % (full / 3) < BLINK_S) {

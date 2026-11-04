@@ -233,8 +233,8 @@ export class GpuView {
     }
     /**
      * One game step, one engine tick long, of everything in flight. Returns, as numbers: the rounds and grenades in
-     * flight after it; x, y, fuse, heading rad and what it is (0 a grenade, 1 a rocket coasting, 2 a rocket
-     * burning) of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
+     * flight after it; x, y, fuse, heading rad and what it is (0 a grenade in flight, 1 a rocket coasting, 2 a rocket
+     * burning, 3 a grenade seated in what it struck) of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
      * the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
      * an event, as `jp_play::Strike::floats`) per burst (2, x, y, 10, then its charge's energy, bonds, throw, heat and air
      * J, cells broken, kg moved, the throw m/s, the crater's reach m and loose pixels thrown) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).

@@ -18,6 +18,11 @@ const ROUND_LIFE_S: f32 = 2.0;
 const NADE_ROLL: f32 = 0.8;
 /// Most steps a grenade's tick is marched in: half a pixel each, enough for 300 m/s at 60 Hz and 1.5 cm a pixel.
 const NADE_STEPS_MAX: usize = 1024;
+/// Most half-pixel steps a seated grenade is pushed on into what it struck: 1.9 m at 1.5 cm a pixel.
+const EMBED_STEPS_MAX: usize = 256;
+/// A grenade's marker smoke is laid as puffs at most this far apart along its path, px, and at most this many a step.
+const TRAIL_PUFF_PX: f32 = 8.0;
+const TRAIL_PUFFS_MAX: usize = 16;
 /// Fragments leave evenly round the circle, each turned by a draw of up to this, rad.
 const FRAG_JITTER_RAD: f32 = 0.1;
 /// Round ids: a shot's pellets are `shot * PER_SHOT + pellet`; a burst's fragments `-(burst * PER_BURST + k + 1)`.
@@ -54,6 +59,8 @@ pub struct Nade {
     pub stuck: bool,
     /// Since it was fired, s: a rocket's motor runs on it.
     pub age_s: f32,
+    /// How far it went on into what it struck once seated, m.
+    pub embed_m: f32,
 }
 
 /// What one step did, for the page to draw and record.
@@ -108,7 +115,7 @@ impl Flight {
             impulse += g.mass_kg * s;
             let v = [a.cos() * s, a.sin() * s];
             match g.fuse_s {
-                Some(fuse_s) => self.nades.push(Nade { x, y, v, fuse_s, gun, armed: !g.fuse_on_contact, stuck: false, age_s: 0.0 }),
+                Some(fuse_s) => self.nades.push(Nade { x, y, v, fuse_s, gun, armed: !g.fuse_on_contact, stuck: false, age_s: 0.0, embed_m: 0.0 }),
                 None => self.rounds.push(Round {
                     id: self.shots * PER_SHOT + i64::from(p),
                     x,
@@ -126,7 +133,7 @@ impl Flight {
 
     /// A grenade of gun `gun` at (x, y) moving at `v` with `fuse_s` to go.
     pub fn lob(&mut self, gun: usize, (x, y): (f32, f32), v: [f32; 2], fuse_s: f32) {
-        self.nades.push(Nade { x, y, v, fuse_s, gun, armed: true, stuck: false, age_s: 0.0 });
+        self.nades.push(Nade { x, y, v, fuse_s, gun, armed: true, stuck: false, age_s: 0.0, embed_m: 0.0 });
     }
 
     /// One step of `dt` seconds: every round under gravity then marched through the matter, then every grenade, whose
@@ -259,6 +266,24 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
             Some(if c.kind == Kind::Grains { 0.0 } else { p.restitution.clamp(0.0, 1.0) })
         }
     };
+    // Seated, it goes on into what it struck by its Poncelet depth at its whole speed along its path, so it sits
+    // deeper the harder it hit, and stops short of coming out of the far side.
+    let seat_in = |n: &mut Nade, c: crate::Cell, x: f32, y: f32| {
+        let sp = n.v[0].hypot(n.v[1]);
+        let depth = if gun.impact_fuze { 0.0 } else { m.props(c.material).map_or(0.0, |p| poncelet_depth_m(sp, mass_kg, area, p.density_kg_m3, p.impact_pa, CD_SOLID)) };
+        let u = if sp > 0.0 { [n.v[0] / sp, n.v[1] / sp] } else { [0.0, 0.0] };
+        let (mut ex, mut ey) = (x, y);
+        let steps = ((depth / px_m * 2.0).floor().max(0.0) as usize).min(EMBED_STEPS_MAX);
+        for _ in 0..steps {
+            let (qx, qy) = (ex + 0.5 * u[0], ey + 0.5 * u[1]);
+            if hit(qx, qy).is_none() {
+                break;
+            }
+            (ex, ey) = (qx, qy);
+        }
+        n.embed_m = ((ex - x).hypot(ey - y)) * px_m;
+        seat(n, ex, ey);
+    };
     // Marched in steps of at most half a pixel, so a fast grenade cannot step over a pixel of ground.
     let (dx, dy) = (nx - n.x, ny - n.y);
     let steps = ((dx.abs().max(dy.abs()) * 2.0).ceil() as usize).clamp(1, NADE_STEPS_MAX);
@@ -268,7 +293,7 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
         if let Some(c) = hit(n.x + sx, n.y) {
             touched = true;
             match meet(c, n.v[0]) {
-                None => seat(n, n.x + sx, n.y),
+                None => seat_in(n, c, n.x + sx, n.y),
                 Some(e) => n.v[0] *= -e,
             }
         } else {
@@ -280,7 +305,7 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
         if let Some(c) = hit(n.x, n.y + sy) {
             touched = true;
             match meet(c, n.v[1]) {
-                None => seat(n, n.x, n.y + sy),
+                None => seat_in(n, c, n.x, n.y + sy),
                 Some(e) => {
                     n.v[1] *= -e;
                     n.v[0] *= NADE_ROLL;
@@ -296,7 +321,27 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
     if touched && !n.armed {
         n.armed = true;
     }
-    fired.map_or(Vec::new(), |(mo, b)| exhaust(mo, b, from, [n.x, n.y], px_m))
+    let mut puffs = fired.map_or(Vec::new(), |(mo, b)| exhaust(mo, b, from, [n.x, n.y], px_m));
+    puffs.extend(trail(gun, from, [n.x, n.y], px_m));
+    puffs
+}
+
+/// The gun's marker smoke along a grenade's path this step, `from` to `to` world pixels, as puffs for the air: x, y,
+/// radius m, soot kg, heat J, the row's per metre shared between them. A GAME CHOICE (`trail_soot_kg_m`): a 40 mm
+/// grenade leaves no smoke; the trail is there so the round can be followed in flight.
+fn trail(gun: &Gun, from: [f32; 2], to: [f32; 2], px_m: f32) -> Vec<[f32; 5]> {
+    let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+    if gun.trail_soot_kg_m <= 0.0 || !(len > 0.0) || !len.is_finite() {
+        return Vec::new();
+    }
+    let n = ((len / TRAIL_PUFF_PX).ceil() as usize).clamp(1, TRAIL_PUFFS_MAX);
+    let (soot, heat) = (gun.trail_soot_kg_m * len * px_m / n as f32, gun.trail_heat_j_m * len * px_m / n as f32);
+    (0..n)
+        .map(|k| {
+            let f = (k as f32 + 0.5) / n as f32;
+            [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f, gun.trail_radius_m, soot, heat]
+        })
+        .collect()
 }
 
 fn seat(n: &mut Nade, x: f32, y: f32) {
