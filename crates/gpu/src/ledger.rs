@@ -124,6 +124,17 @@ impl GpuMatter {
         Ok((mass.iter().zip(&v).map(|(m, v)| 0.5 * m * f64::from(*v).powi(2)).sum(), v))
     }
 
+    /// The fastest face carrying mass after a phase, and where it is.
+    fn top(&self, mass: &[f64], v: &[f32]) -> String {
+        let nu = ((self.p.nx + 1) * self.p.ny) as usize;
+        let Some((f, s)) = v.iter().zip(mass).enumerate().filter(|(_, (_, m))| **m > 0.0).map(|(f, (v, _))| (f, v.abs())).max_by(|a, b| a.1.total_cmp(&b.1)) else {
+            return String::new();
+        };
+        let (h, w) = (self.p.h, self.p.nx as usize);
+        let (x, y) = if f < nu { ((f % (w + 1)) as f32 * h, ((f / (w + 1)) as f32 + 0.5) * h) } else { (((f - nu) % w) as f32 * h + 0.5 * h, ((f - nu) / w) as f32 * h) };
+        format!("; fastest face {s:.2} m/s at ({:.3}, {:.3})", x + self.p.ox, y + self.p.oy)
+    }
+
     fn run(&self, ops: &[&Op]) {
         let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ledger") });
         {
@@ -195,7 +206,7 @@ impl GpuMatter {
         let (kg, v_sc) = self.grid_ke(&mass, &self.led.vel)?;
         let kind = self.words::<u32>(&self.kind, self.p.ncell)?;
         let in_solid = before.iter().zip(&on).filter(|(q, o)| **o && kind[self.cell_of(q)] == SOLID).count();
-        l.put(k, "scatter", kg - s0.ke - s0.aff, format!("particles ke {:.4e} affine {:.4e}; {in_solid} awake in SOLID cells", s0.ke, s0.aff));
+        l.put(k, "scatter", kg - s0.ke - s0.aff, format!("particles ke {:.4e} affine {:.4e}; {in_solid} awake in SOLID cells{}; before it {}", s0.ke, s0.aff, self.top(&mass, &v_sc), self.fastest(&before, &kind)));
         self.run(&self.segment(faces, self.body_faces_at));
         let (kf, v_f) = self.grid_ke(&mass, &self.led.vel)?;
         let gdt = f64::from(self.p.g * self.p.dt);
@@ -208,11 +219,12 @@ impl GpuMatter {
             }
         }
         l.put(k, "gravity", grav, String::new());
-        l.put(k, "walls", kf - kg - grav, "faces on terrain zeroed".into());
+        l.put(k, "walls", kf - kg - grav, format!("faces on terrain zeroed{}", self.top(&mass, &v_f)));
         let pressure_at = self.body_solved_at + 1;
         self.run(&self.segment(self.body_faces_at, pressure_at));
-        let (kp, _) = self.grid_ke(&mass, &self.led.vel)?;
-        l.put(k, "pressure", kp - kf, if self.p.pour_sub > 0 { "with the pour's volume source".into() } else { String::new() });
+        let (kp, v_p) = self.grid_ke(&mass, &self.led.vel)?;
+        let src = if self.p.pour_sub > 0 { "with the pour's volume source" } else { "" };
+        l.put(k, "pressure", kp - kf, format!("{src}{}", self.top(&mass, &v_p)));
         self.run(&self.segment(pressure_at, self.friction_at));
         let dv = self.words::<f32>(&self.led.dvel, mass.len() as u32)?;
         let most = dv.iter().zip(&mass).filter(|(_, m)| **m > 0.0).fold(0.0f32, |a, (d, _)| a.max(d.abs()));
@@ -232,8 +244,8 @@ impl GpuMatter {
             kn = self.ledger_friction(l, k, ops, &mass, kn)?;
         }
         self.run(&self.segment(self.friction_at, self.phase_end("extrapolate")));
-        let (ke2, _) = self.grid_ke(&mass, &self.led.vel2)?;
-        l.put(k, "extrapolate", ke2 - kn, "on faces with mass".into());
+        let (ke2, v_e) = self.grid_ke(&mass, &self.led.vel2)?;
+        l.put(k, "extrapolate", ke2 - kn, format!("on faces with mass{}", self.top(&mass, &v_e)));
         self.run(&self.segment(self.phase_end("extrapolate"), self.substep_ops.len()));
         let after = self.parts_now(l.np)?;
         let (s1, b1) = (pick(&after, true), pick(&after, false));
