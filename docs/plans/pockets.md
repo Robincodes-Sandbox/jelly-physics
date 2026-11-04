@@ -44,13 +44,35 @@ master).
   before H1 can attribute #161 by stage.
 - Not yet reproduced: Robin's 62 m/s with lava under sand (pk-lava-sand peaks 6.6 m/s).
 - Robin's frame (+13 s) is the EMPTY scene, high, a lava bed with water poured on it by the 64 px brush; the voids are
-  at the pour where water meets lava. Water at an open hot surface boils off (heat.wgsl `hand_back`: particles
-  retired), a volume sink at the interface; the likely pocket maker. Next experiment: count retired water particles
-  per bin against void births.
+  at the pour where water meets lava.
+- pk-water-on-lava (lava bed placed at 0.5 s, water poured 2-8 s): vmax 58.9 m/s, 17 substeps with heat; 28.4 m/s, 8
+  substeps with KNOCK=heat. Voids are the same with heat on and off (40-75 born a half second during the pour, 11-26
+  after it, in both), and boiling is over by 3 s (1.03 of 1.06 kg boiled by then) while voids keep being born to 8 s.
+  So the boiling sink (`hand_back`) is NOT the pocket maker: the pour itself is. Lava churn at 16 s: 0.34 heat on,
+  0.05 heat off.
+- Knock-outs on pk-lava-drop, heat on (baseline vmax 50.6 m/s, lava 30 % moving at 16 s; heat off 27.8, 1 %):
+  - no thermal expansion (water and lava `expansion_per_k` 0): vmax 31.9 m/s, lava still 23 % moving at 16 s, its
+    hottest falling 1150 to 846 C. Expansion is a small part.
+  - lava viscosity held at 300 Pa s (`viscosity_cold_pa_s` 300, heat and expansion on): vmax 24.0 m/s, 7 substeps,
+    lava 0-2 % moving from 9 s, as with heat off.
+  So the energy comes from lava cooling into its viscosity curve (300 to 1e6 Pa s by 800 C, ADR 0045), not from
+  vapour or boiling. Where 1e6 Pa s crust sits next to 300 Pa s melt, the projection's face weights
+  1 / (rho + 4 k mu) (viscosity.wgsl `stiff`, ADR 0047) vary by ~3000x between neighbouring faces, and the
+  projection assumes the viscous solve will then hold those faces, but it runs a fixed number of red-black
+  Gauss-Seidel sweeps (`gpu.viscosity_sweeps` = 16 pairs, sized for honey at coupling 0.1), far too few to converge at k mu / rho ~ 7e3. The likely injector is
+  that mismatch: pressure solved for a viscosity the sweeps never deliver. The ledger's NaN in the viscosity phase
+  (above) points at the same place. Not proven: the test is the sweep residual per substep on pk-lava-drop, read back
+  in debug mode (H1), not a raised sweep count (a loop ceiling; not touched).
+- Water KE late is 11-15 J/m in today's three knock runs; it does not separate cleanly from the baseline's 8 J/m, so
+  the water's share of #161 is not attributed.
 
 ## Next
 
-1. Run pk- at high detail, analyse, name the cause of #161.
-2. #160: confirm the buoyancy cause with numbers; design the pore-water model (Robin's direction in #160's last
-   note, with #153) as an ADR draft.
-3. #162 H0 detectors in crates/harness/src/measures.rs.
+1. #161: read back the viscosity sweep residual per substep (debug only) on pk-lava-drop to confirm the stiff/sweep
+   mismatch, then a case: lava dropped into water, lava under 5 % moving by 10 s (passes with viscosity held at 300,
+   fails now). The fix is a design call (convergence-based sweeps, a capped viscosity contrast per face, or crust as
+   a solid), so Robin's.
+2. #160: Robin picks stage 0 or stage 1 of docs/adr/draft-pore-water.md.
+3. #162 H0: the case measures already cover KE (`ke_j`), the speed bound (`speed_max`), churn at rest (`moving`),
+   voids (`voids`) and inversion (`layer_order`); void births/deaths and energy-without-input are only in
+   tools/pockets-map.py so far.
