@@ -120,3 +120,6 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   thrown off the surface, not a spray. *"craters need to be formed from actual, you know, the forces, don't do fake
   craters"*: the round's momentum and energy go into the matter as forces and the solve makes the crater; a scaling law
   is a check, never the carve.
+  The same in every liquid, lava included: *"it should slow the bullet down a suitable amount based on the actual
+  properties of the material and also see a suitable splash at the surface ... pushing some material backwards along
+  the path"*. Drag from the liquid's density and viscosity, and a splash made by the solve.
