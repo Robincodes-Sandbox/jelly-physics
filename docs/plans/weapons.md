@@ -177,6 +177,25 @@ muzzle smoke into the air grid, 4 verify. Commit and push after each.
   | 70, 75 | glanced, kept 0.52, 0.55 of its speed | bores in, crater spray |
   | 80, 85 | glanced | glanced, kept 0.58, 0.62, left 10 degrees off the face |
 
+- **Step 2, organic debris (done)**. Fragments are seeded at what the strike really throws: the pixel centres the 3D
+  cavity cut (ground) or the grains the round pushed, each placed between two random seeds with 0.7 px jitter. Speeds
+  are lognormal about the budget's mean (sigma 0.7, clipped at 2.5 times, renormalised to the kinetic energy budget;
+  stands in for Housen and Holsapple 2011's speed spread); 15 % go wild, 0.35 to 1.3 rad off the curtain. The overlay
+  (`public/viewer/debris.js`) flies three classes by drag only: dust (20 to 80 microns, Stokes, settles at g tau and
+  sways, 1.5 to 3.5 s, three motes a fragment as the stand-in for the undrawn fines), chips (quadratic drag, fall,
+  stop where they land) and chunks from 4 mm (ballistic, spinning, bounce 0.3 off the matter, lie once slower than
+  40 px/s). Landing reads `GpuView::occupancy()` at most every 0.15 s. Rebound table after step 2, KE share within 30
+  degrees back / fastest / share within 15 degrees: 0: 21 % / 213 / 0 %; 30: 18 % / 123 / 7 %; 45: 18 % / 123 /
+  11 %; 60: 12 % / 123 / 11 %; 70, 75: 11 % / 123 / 2 %; 80, 85 unchanged. The 30-degree share rose because the
+  scatter now reaches past the curtain; within 15 degrees (straight back at the shooter) it stays at 0 to 11 %, from
+  30 % in round three. Median fragment speed, rifle: concrete 66 m/s (was 103), sand 20, snow 40; pistol 61, 17, 32.
+- **Step 2 frame cost**, `node tools/guns-stills.mjs <url> <material> <png> rifle <below> 2` (rifle held 2 s, mean /
+  max ms per frame): concrete draw 0.82 / 2.08 (round three 0.30 to 0.42), debris step 0.10 / 1.19, debris draw
+  0.68 / 1.31, occupancy 0.75 / 1.02 over 14 reads, 120 fps held, 870 fragments and 1383 motes alive (caps 900 and
+  1400). Snow and lava within 0.1 ms of that. Stills: `~/Movies/jelly-guns/round4-{concrete,snow,lava}.png`.
+- **Next**: step 3, the fines and the muzzle smoke into the air grid's SOOT (a reuse, labelled), so the dust motes
+  can go; then step 4's verify.
+
 ### Round three: impacts in 3D, fragments, dust (#166) -- hand-over
 
 Robin, 4 Nov: rounds went too far through concrete, and one pistol round into snow dented it and wobbled the pile.
