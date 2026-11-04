@@ -890,3 +890,23 @@ mechanism change, so no ADR.
 - Nothing new to look at in the viewer; it plays as master. To see the numbers: `jp case blast/level` (both
   paths), `VMAX=1 jp budget blasts --pixel 0.0075`, and the inspect example with `PIXEL_M=0.0075` on
   `x-k1-hose-bursts`.
+
+## smoothing
+
+Ticket pixel-game-4#157 (everything looks a little jaggy; smoother without losing the pixels), ADR 0091 after ADR
+0079. Worktree `~/Projects/pixel-game-4-smooth`, viewer at https://pixel-game-4.projects.localhost/b/smoothing/.
+Hand-over: docs/plans/smoothing.md.
+
+### State
+- `slopes`: stairs of matter against air followed along their runs (12 px each way) and cut along the line they
+  approximate; grain speckle, boundaries between matters, single-pixel lines and straight edges stay crisp.
+- `contours` (the default when smooth is on): slopes, and liquid edges against air at the particles' density
+  crossing, so a resting pool's top sits where its particles say, not on the pixel row.
+- Edge error (`--example aabench`) at low, 5 to 30 degree stairs: EPX 0.13 to 0.20, slopes 0.03 to 0.08; the pool's
+  top 0.042 to 0.007; a disc of water 0.244 to 0.127. 45 degrees stays about EPX's. Cost 0.15 to 0.17 ms over EPX on
+  the M5 at 1920, 0.24 to 0.28 at 2560.
+- Stills (`--example aabench_stills`): ~/Movies/jelly-smooth/, each tier under off, epx, slopes and contours.
+
+### Try
+- `?aa=off`, `?aa=epx`, `?aa=slopes`, `?aa=contours` with smooth on: pour sand into a heap and look at its flank,
+  then a pool of water with a splash. The flats view is not smoothed.
