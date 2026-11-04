@@ -1,0 +1,1 @@
+x-k1-hose-bursts           ok    34.2 s  vmax 37.36 m/s, substeps up to 6, 48829 particles at the end
