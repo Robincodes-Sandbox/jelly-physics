@@ -180,11 +180,11 @@ Numbers:
   concrete melts 0.097 kg (135 kJ) and then stalls: 1.67 MJ goes into the lava at the face, which sits at the heat
   pass's 1200 C ceiling, so the clamp eats it. Frame 8.3 ms mean (vsync 120 Hz), the overlay's tick 0.03 ms mean.
   Stills `~/Movies/jelly-guns/round5-laser-{wood,concrete}.png`.
+- Fixed (5cf3690): the beam's own melt (the row's `melt`, lava) in its path is kicked back along the beam at the
+  row's eject speed (vapour recoil) and the ray goes on. Concrete, same run: 1.17 kg melted in 3 s (was 0.097),
+  1.63 MJ spent (1.39 MJ/kg), nothing into loose matter, 1766 pixel-blows; the kerf runs in with lava dripping out.
+  Law test `the_beams_own_melt_is_blown_out_and_the_beam_goes_on_to_the_face`. `e_area` is 0 when the beam is still.
 Next:
-- The stall on stone: molten matter in the beam must leave (boil off as vapour, or be blown out) rather than soak
-  the beam into the clamp. Candidate: in laser.rs, a loose hit on matter of the melt material counts as a ground
-  cell with gasify cost and removes the particle; or the beam kernel stops at cells already at t_hi.
-- `e_area` reports f32::MAX when the beam is not moving; report 0 or skip.
 - pad-check's gun step: pick the laser and hold RT (stats.ticks grows, `on` false after release). Not done.
 - Grenade launcher (#113): body that bounces/rolls, embeds when impact beats strength, three flashes, detonates; then
   rockets (#112); then the TNT-gram charge slider. None started.
