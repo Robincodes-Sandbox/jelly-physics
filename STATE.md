@@ -1,5 +1,25 @@
 # State
 
+## Latest (2026-11-04): Astra merged, master 6cf1e15, pushed, not shipped
+
+- perf-stability merged (f57928c): the fused solve, contact, pressure and vapour quench. Against `pre-astra` with the
+  same demos (docs/perf/pre-astra, post-astra): dispatches -13 to -16% on all seven budget workloads, GPU ms/frame
+  about 8-14% down (pre-astra was taken on a busy machine; re-take A B A B pending), no PASS->WRONG in 162 GPU cases,
+  4 improved (look/lava-water, salt/grain-used-up, pairs/lava-over-water, column-collapse-runout). Still OVER:
+  friction 4.31/3.00, view 6.68/0.27. #98, #106 done.
+- #118: the fusion had put mg and cg at 11 storage buffers; the browser fell back to the CPU. Partials now live in the
+  scalars buffer; `Gpu::module` asserts ten; viewer-check fails a GPU URL that fell back. Gate 147; viewer, pad,
+  layout checks green on GPU (webgpu apple metal-3) and `?gpu=0` at f57928c.
+- Robin on the lava quench: "looks great ... crunchy". Voice note: water under and among cooled lava reads as holes
+  (#121: draw priority so rock wins a shared pixel; basalt #119).
+- In flight: `steam-detail` (air cell 1, advection substeps 8 / cell so the speed cap stays 3.6 m/s), Robin's "2x
+  resolution of steam". Gate, cases and budget running.
+- Designed, not started: machines (BRIEF 8.2, docs/plans/machines.md, #123), M0 a driven axle as a kinematic body
+  first; load against strength (#122, a jet snapping a thin slab). Weapons plan (#109-#115) still next after that.
+- `gpuwait`'s pgrep matches any command line containing "gate.sh" or "viewer-check", including the waiting shell of a
+  heredoc-launched script and another agent's wait: two waits deadlocked on 4 Nov. Launch scripts from a file, never
+  inline in the same command.
+
 ## Latest (2026-11-03, later): #74, #72, #61 merged, master 888129f, pushed, not shipped
 
 - #74 (906f90c): the pad wheel is SVG ring arcs over the full circle, tile-filled; the outer ring needs a push past
