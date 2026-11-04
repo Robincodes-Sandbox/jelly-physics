@@ -246,6 +246,7 @@ type Pushes = std::collections::BTreeMap<(i32, i32), [f32; 4]>;
 /// A loose pixel near the nose: its cell, weight, distance and direction from the nose.
 type Candidate = ((i32, i32), f32, f32, (f32, f32));
 
+#[allow(clippy::too_many_arguments)]
 fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, at: (f32, f32), d: (f32, f32), dp: f32, de: f32, radius: f32, radial_share: f32) {
     let s = m.pixel_m();
     let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
