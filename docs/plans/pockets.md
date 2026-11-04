@@ -3,6 +3,19 @@
 Branch `pockets` from master d6fbb07. Worker: pockets-worker. Also #162 stage H0 (docs/plans/instability-hunt.md on
 master).
 
+## Robin, 4 Nov, and progress on it
+
+Order: (1) ledger NaN on viscous liquids, (2) #161 residual readback, (3) if confirmed, lava crust past a set point
+as solid, (4) #160 stage 0 Darcy slip, (5) gate, branch viewer, viewer-check, layout-check. Commit and push after each.
+Mud, soil and sand share one saturation field later (not this branch).
+
+1. Ledger: DONE. `ledger.rs` `segment` skipped every extra named "viscosity", so the viscosity's pre-projection part
+   (gather, slip_mu, `stiff`) never ran in ledger mode; the sweeps then read the plain face weight as 1 / rho and took
+   rho - 4 k mu, negative for lava, as the row's diagonal: NaN and 190 m/s. Now only the sweeps at `friction_at` are
+   held apart. pk-lava-drop (PIXEL_M 0.0075, HEAT=1) with and without `LEDGER=1.4:1.6`: peak 50.627 m/s both,
+   substeps the same every sample, `series.csv` (KE per material) byte-identical; `run.csv` differs only in three
+   vmax samples before 1.4 s, the asynchronous speed readback landing on a different tick. No NaN in `ledger.csv`.
+
 ## Tools built
 
 - `crates/harness/examples/inspect/plan.rs` `pockets()`: `pk-lava-drop`, `pk-lava-pour`, `pk-sand-heap`,

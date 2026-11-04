@@ -146,14 +146,18 @@ impl GpuMatter {
         self.gpu.queue.submit([enc.finish()]);
     }
 
-    /// The substep's base ops in [lo, hi) with the extras that fall there, all but the friction's and viscosity's.
+    /// The substep's base ops in [lo, hi) with the extras that fall there, all but the friction's and viscosity's
+    /// sweeps at `friction_at`, which `ledger_substep` runs and measures on their own. The viscosity's gather and
+    /// stiff faces before the projection stay in: without them the sweeps read the plain weights as 1 / rho and
+    /// divide by rho - 4 k mu, which is negative for lava (pixel-game-4#162).
     fn segment(&self, lo: usize, hi: usize) -> Vec<&Op> {
         let mut out = Vec::new();
         let mut from = lo;
         let last = hi == self.substep_ops.len();
         for (at, ops, name) in self.extras() {
             let inside = at >= lo && (at < hi || (last && at == hi));
-            if !inside || name == "friction" || name == "viscosity" {
+            let apart = at == self.friction_at && (name == "friction" || name == "viscosity");
+            if !inside || apart {
                 continue;
             }
             out.extend(&self.substep_ops[from..at]);
