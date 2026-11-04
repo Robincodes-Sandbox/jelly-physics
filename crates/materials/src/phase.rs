@@ -62,6 +62,16 @@ pub(crate) fn derive(rows: &mut [Material]) {
         let melt = l.melt_c;
         rows[k].phase = Phase { melt_c: melt, h_lo: lo, h_hi: hi, lo_to: Some(MaterialId(s as u16 + 1)), hi_to: None, ratio: r };
         rows[s].phase = Phase { melt_c: melt, h_lo: r * lo, h_hi: r * hi, lo_to: None, hi_to: Some(MaterialId(k as u16 + 1)), ratio: 1.0 / r };
+        // Other solids that melt into this liquid (sand into molten glass, which freezes to glass): the same plateau in
+        // their own units, but no way back to them, since the liquid freezes into `frozen` only.
+        let name = rows[k].name.clone();
+        for x in 0..rows.len() {
+            if x == s || rows[x].melted.as_deref() != Some(name.as_str()) {
+                continue;
+            }
+            let rx = rows[k].density_kg_m3 / rows[x].density_kg_m3;
+            rows[x].phase = Phase { melt_c: melt, h_lo: rx * lo, h_hi: rx * hi, lo_to: None, hi_to: Some(MaterialId(k as u16 + 1)), ratio: 1.0 / rx };
+        }
     }
 }
 
@@ -93,9 +103,9 @@ pub(crate) fn check(rows: &[Material], named: impl Fn(usize, &str) -> bool) -> R
             }
         }
         if let Some(n) = &m.melted
-            && !rows.iter().any(|o| &o.name == n && o.frozen.as_deref() == Some(m.name.as_str()))
+            && !rows.iter().any(|o| &o.name == n && o.frozen.is_some() && (o.frozen.as_deref() == Some(m.name.as_str()) || m.frozen.is_none()))
         {
-            return fail(format!("melted = {n} needs a liquid row with frozen = \"{}\"", m.name));
+            return fail(format!("melted = {n} needs a liquid row with frozen, naming this row unless this row only melts"));
         }
     }
     Ok(())
@@ -130,9 +140,40 @@ mod tests {
         assert!((i.temperature_at(i.phase.h_lo - 2100.0) + 1.0).abs() < 1e-4);
         assert!((i.temperature_at(i.spawn_enthalpy_j_kg()) - i.temperature_c).abs() < 1e-3);
         // A row without a pair: T = 20 + h / c.
-        let sand = t.get(t.id("sand").unwrap()).unwrap();
+        let sand = t.get(t.id("gravel").unwrap()).unwrap();
         assert_eq!(sand.temperature_at(sand.specific_heat_j_kg_k * 5.0), 25.0);
         assert_eq!(sand.enthalpy_at(25.0), sand.specific_heat_j_kg_k * 5.0);
+    }
+
+    /// Sand melts into molten glass, which freezes to glass, not back to sand (pixel-game-4#135).
+    #[test]
+    fn sand_melts_to_glass() {
+        let t = Table::builtin().unwrap();
+        let get = |n: &str| t.get(t.id(n).unwrap()).unwrap();
+        let (sand, melt, glass) = (get("sand"), get("molten glass"), get("glass"));
+        assert_eq!(sand.phase.hi_to, t.id("molten glass"));
+        assert_eq!(sand.phase.lo_to, None);
+        assert_eq!(melt.phase.lo_to, t.id("glass"));
+        assert_eq!(glass.phase.hi_to, t.id("molten glass"));
+        assert_eq!(melt.phase.melt_c, 1700.0);
+        assert_eq!(sand.phase.melt_c, 1700.0);
+        // Sand stays solid up to the melting point, then holds there for the latent heat (energy per m3 of the liquid).
+        assert!((sand.temperature_at(sand.phase.h_lo - 830.0) - 1699.0).abs() < 1e-2);
+        assert_eq!(sand.temperature_at(sand.phase.h_lo + 0.4 * (sand.phase.h_hi - sand.phase.h_lo)), 1700.0);
+        let l_m3 = sand.density_kg_m3 * (sand.phase.h_hi - sand.phase.h_lo);
+        assert!((l_m3 - melt.density_kg_m3 * melt.latent_j_kg).abs() < 1e-4 * l_m3, "{l_m3}");
+        // Energy per particle is the same either side of the change, both ways in.
+        let e = |m: &crate::Material, h: f32| m.density_kg_m3 * h;
+        assert!((e(sand, sand.phase.h_hi) - e(melt, melt.phase.h_hi)).abs() < 1e-5 * e(melt, melt.phase.h_hi).abs());
+        assert!((e(melt, melt.phase.h_lo) - e(glass, glass.phase.h_lo)).abs() < 1e-5 * e(melt, melt.phase.h_lo).abs());
+        // Spawn: sand at 20 C below the plateau, molten glass above it, glass at 20 C.
+        assert!((sand.temperature_at(sand.spawn_enthalpy_j_kg()) - 20.0).abs() < 1e-2);
+        assert!((melt.temperature_at(melt.spawn_enthalpy_j_kg()) - 1800.0).abs() < 1e-2);
+        assert!((glass.temperature_at(glass.spawn_enthalpy_j_kg()) - 20.0).abs() < 1e-2);
+        // Density: glass 2500, the liquid between the sand's bulk and glass.
+        assert_eq!(glass.density_kg_m3, 2500.0);
+        // The heat tool reaches the melting point with room above.
+        assert!(crate::Settings::builtin().unwrap().heat.tool_max_c >= 2000.0);
     }
 
     #[test]

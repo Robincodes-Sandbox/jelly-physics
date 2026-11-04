@@ -179,3 +179,79 @@ reduce = "span"
 range = [0, 0.001]
 kind = "conservation"
 basis = "a closed box: the heat in it is kept to 0.1 % through melting"
+
+[[case]]
+id = "phase/sand-melts-to-glass"
+category = "phase"
+title = "sand held under the heat tool reaches 1700 C, absorbs the latent heat, becomes molten glass, and cools to glass"
+about = "pixel-game-4#135. A heap of sand at 20 C with the heat tool held on it for 10 s, then let go in open air. Each material's count, mass and the hottest and coldest temperatures are recorded. The tool's rate may change (steam-detail is changing it); the case needs only a tool that can reach 1700 C and holds there: the sand's temperature stops at 1700 C while the latent heat (148 kJ/kg) goes in, then the molten glass climbs; on cooling it holds at 1700 C again while it freezes to glass. Pixel mass changes with the form (sand 1600, molten glass 2350, glass 2500 kg/m3), the energy kept (mass times enthalpy)."
+gpu_only = true
+world = [30, 20]
+seconds = 80
+sample_hz = 1
+[[case.do]]
+fill = "sand"
+rect = [10, 0, 20, 5]
+[[case.do]]
+warm = [15, 3, 40]
+for_s = 10
+[[case.series]]
+name = "sand"
+measure = "count"
+material = "sand"
+[[case.series]]
+name = "molten"
+measure = "count"
+material = "molten glass"
+[[case.series]]
+name = "glass"
+measure = "count"
+material = "glass"
+[[case.series]]
+name = "sand_kg"
+measure = "mass_kg"
+material = "sand"
+[[case.series]]
+name = "molten_kg"
+measure = "mass_kg"
+material = "molten glass"
+[[case.series]]
+name = "glass_kg"
+measure = "mass_kg"
+material = "glass"
+[[case.series]]
+name = "t_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "t_min"
+measure = "temp_min_c"
+[[case.series]]
+name = "t_mean"
+measure = "temp_mean_c"
+[[case.series]]
+name = "kept"
+measure = "heat_balance_j"
+[[case.expect]]
+series = "t_max"
+reduce = "max"
+range = [1700.0, 3000.5]
+kind = "law"
+basis = "the tool reaches the melting point of quartz, 1700 C, and its ceiling is 3000 C"
+[[case.expect]]
+series = "molten"
+reduce = "max"
+range = [10.0, 50.0]
+kind = "law"
+basis = "sand held past 1700 C absorbs the latent heat and becomes molten glass"
+[[case.expect]]
+series = "sand"
+reduce = "last"
+range = [0.0, 2.0]
+kind = "law"
+basis = "the heap melts under a tool wider than it; a grain or two at the edge can lag (1 of 50 recorded)"
+[[case.expect]]
+series = "glass"
+reduce = "last"
+range = [40.0, 50.0]
+kind = "law"
+basis = "after the tool is let go the molten glass cools through 1700 C and freezes to glass"
