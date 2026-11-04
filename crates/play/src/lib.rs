@@ -5,14 +5,14 @@
 //!
 //! Positions are world pixels, y up; velocities m/s; masses kg.
 
+pub mod blast;
 pub mod flight;
 pub mod guns;
 pub mod impact;
-pub mod blast;
-pub mod rocket;
 pub mod laser;
 pub mod place;
 pub mod rng;
+pub mod rocket;
 
 pub use flight::{Flight, Flown, Nade, Round};
 pub use guns::Gun;
@@ -163,7 +163,15 @@ pub struct Play {
 
 impl Play {
     pub fn new(seed: u64) -> Result<Play, String> {
-        Ok(Play { impacts: Impacts::default(), flight: Flight::default(), draws: Draws::new(seed), guns: guns::builtin()?, laser: Laser::new(guns::laser(guns::GUNS_TOML)?), charge: guns::charge(guns::GUNS_TOML)?, charge_g: None })
+        Ok(Play {
+            impacts: Impacts::default(),
+            flight: Flight::default(),
+            draws: Draws::new(seed),
+            guns: guns::builtin()?,
+            laser: Laser::new(guns::laser(guns::GUNS_TOML)?),
+            charge: guns::charge(guns::GUNS_TOML)?,
+            charge_g: None,
+        })
     }
 
     /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.

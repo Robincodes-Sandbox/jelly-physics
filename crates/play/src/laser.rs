@@ -129,7 +129,17 @@ impl Laser {
     /// One tick `dt` s long at time `now_s` of the beam from (x, y) world pixels aimed `aim_rad` from +x, `power_w`
     /// over `diameter_m`; `melt` the melt material's id.
     #[allow(clippy::too_many_arguments)]
-    pub fn fire(&mut self, m: &mut impl Matter, (x, y): (f32, f32), aim_rad: f32, power_w: f32, diameter_m: f32, melt: Option<u16>, now_s: f64, dt: f32) -> Shot {
+    pub fn fire(
+        &mut self,
+        m: &mut impl Matter,
+        (x, y): (f32, f32),
+        aim_rad: f32,
+        power_w: f32,
+        diameter_m: f32,
+        melt: Option<u16>,
+        now_s: f64,
+        dt: f32,
+    ) -> Shot {
         let s = m.pixel_m();
         let u = [aim_rad.cos(), aim_rad.sin()];
         let mut shot = Shot { u, ..Shot::default() };
@@ -213,18 +223,21 @@ impl Laser {
         self.ledger.ground_j += eps * q;
         let key = m.cell_of(px.0, px.1);
         let s = f64::from(m.pixel_m());
-        let tau_s = if pr.conductivity_w_m_k > 0.0 { s * s * f64::from(pr.density_kg_m3 * pr.specific_heat_j_kg_k / pr.conductivity_w_m_k) } else { f64::INFINITY };
+        let tau_s =
+            if pr.conductivity_w_m_k > 0.0 { s * s * f64::from(pr.density_kg_m3 * pr.specific_heat_j_kg_k / pr.conductivity_w_m_k) } else { f64::INFINITY };
         let e = self.hot.entry(key).or_insert(Hot { j: 0.0, tau_s, at_s: now_s });
         let keep = (-(now_s - e.at_s).max(0.0) / e.tau_s).exp();
         self.ledger.conducted_j += e.j * (1.0 - keep);
         e.j = e.j * keep + eps * q;
         e.at_s = now_s;
         let held = e.j;
-        let pixels: Vec<(i32, i32)> = (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(x, y)| cell(m, x, y).kind == Kind::Ground && in_world(m, x, y)).collect();
+        let pixels: Vec<(i32, i32)> =
+            (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(x, y)| cell(m, x, y).kind == Kind::Ground && in_world(m, x, y)).collect();
         let kg = pixels.len() as f64 * f64::from(pr.density_kg_m3) * s * s * s;
         let chars = pr.density_kg_m3 < self.row.char_below_kg_m3;
         let melt_c = melt.and_then(|id| m.props(id)).map_or(1100.0, |p| p.temperature_c);
-        let cost = if chars { kg * f64::from(self.row.gasify_j_kg) } else { kg * f64::from(pr.specific_heat_j_kg_k * (melt_c - AMBIENT_C) + self.row.fusion_j_kg) };
+        let cost =
+            if chars { kg * f64::from(self.row.gasify_j_kg) } else { kg * f64::from(pr.specific_heat_j_kg_k * (melt_c - AMBIENT_C) + self.row.fusion_j_kg) };
         if pixels.is_empty() || held < cost || (!chars && melt.is_none()) {
             return;
         }

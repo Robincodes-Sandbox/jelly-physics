@@ -118,7 +118,8 @@ pub fn detonate(m: &mut impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32) -
         if shadowed(m, (x, y), key, &gone) {
             continue;
         }
-        let pixels: Vec<(i32, i32)> = (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(px, py)| inside(m, px, py) && cell(m, px, py).kind == Kind::Ground).collect();
+        let pixels: Vec<(i32, i32)> =
+            (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(px, py)| inside(m, px, py) && cell(m, px, py).kind == Kind::Ground).collect();
         let Some(&(p0x, p0y)) = pixels.first() else { continue };
         let Some(p) = m.props(cell(m, p0x, p0y).material) else { continue };
         reach_m.get_or_insert(crater_radius_m(e, row.crater_share, p.impact_pa));

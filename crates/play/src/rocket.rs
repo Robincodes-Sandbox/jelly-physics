@@ -44,7 +44,8 @@ pub struct Motor {
 impl Motor {
     /// Whether the values are usable: finite, the propellant less than the rocket's `mass_kg`, a burn that lasts.
     pub fn valid(&self, mass_kg: f32) -> bool {
-        let v = [self.propellant_kg, self.exhaust_m_s, self.burn_s, self.delay_s, self.energy_j_kg, self.soot_kg_kg, self.plume_m, self.booster_kg, self.tube_m];
+        let v =
+            [self.propellant_kg, self.exhaust_m_s, self.burn_s, self.delay_s, self.energy_j_kg, self.soot_kg_kg, self.plume_m, self.booster_kg, self.tube_m];
         v.iter().all(|x| x.is_finite() && *x >= 0.0) && self.propellant_kg < mass_kg && self.burn_s > 0.0
     }
 

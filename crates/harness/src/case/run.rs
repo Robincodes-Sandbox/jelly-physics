@@ -161,7 +161,13 @@ type Solver = Option<()>;
 
 /// A tick with the matter step on the GPU, read back every tick for the measures.
 /// `warm`, the heat tool held this tick: its centre x, y and radius, m.
-fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: Option<[f32; 3]>, light: Option<[f32; 3]>) -> Result<jp_sim::TickStats, String> {
+fn gpu_tick(
+    sim: &mut Sim,
+    cmds: &[jp_sim::Command],
+    solver: &mut Solver,
+    warm: Option<[f32; 3]>,
+    light: Option<[f32; 3]>,
+) -> Result<jp_sim::TickStats, String> {
     #[cfg(feature = "gpu")]
     {
         if let (Some(g), Some([x, y, r])) = (solver.as_mut(), warm) {

@@ -252,7 +252,21 @@ impl GpuView {
                 }
                 Flown::Blast { at, blast: b } => {
                     out.extend_from_slice(&[2.0, at[0], at[1], 10.0]);
-                    out.extend([b.energy_j, b.bond_j, b.throw_j, b.heat_j, b.air_j, f64::from(b.cells), b.broken_kg, f64::from(b.throw_m_s), f64::from(b.reach_m), f64::from(b.loose)].map(|v| v as f32));
+                    out.extend(
+                        [
+                            b.energy_j,
+                            b.bond_j,
+                            b.throw_j,
+                            b.heat_j,
+                            b.air_j,
+                            f64::from(b.cells),
+                            b.broken_kg,
+                            f64::from(b.throw_m_s),
+                            f64::from(b.reach_m),
+                            f64::from(b.loose),
+                        ]
+                        .map(|v| v as f32),
+                    );
                     if b.puff[2] > 0.0 {
                         let p = b.puff;
                         puffs.push([0.0, p[0], p[1], p[2] / self.sim.settings.pixel_size_m, p[3], p[4]]);

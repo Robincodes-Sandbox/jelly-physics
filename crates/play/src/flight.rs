@@ -1,8 +1,8 @@
 //! Everything in flight, in one owner (pixel-game-4#19): rounds, the fragments a grenade bursts into, which fly as
 //! rounds, and the grenades themselves. One step is one engine tick (#17).
 
-use crate::impact::{CD_SOLID, Impacts, Strike, Wet, poncelet_depth_m, strike_wet};
 use crate::blast::{Blast, detonate};
+use crate::impact::{CD_SOLID, Impacts, Strike, Wet, poncelet_depth_m, strike_wet};
 use crate::rocket::{boost, burn, exhaust};
 use crate::{Charge, Draws, Gun, Kind, Matter, cell};
 

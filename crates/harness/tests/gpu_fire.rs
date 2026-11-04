@@ -17,7 +17,11 @@ fn shot(live: &mut Live) -> (usize, usize, Vec<u8>) {
 
 /// Pixels that read as flame where `base` had something else: bright, red well over blue, and changed.
 fn flames(img: &(usize, usize, Vec<u8>), base: &(usize, usize, Vec<u8>)) -> usize {
-    img.2.chunks(4).zip(base.2.chunks(4)).filter(|(p, b)| p[0] > 180 && p[0] as i32 - p[2] as i32 > 90 && (p[0] as i32 - b[0] as i32).abs() + (p[1] as i32 - b[1] as i32).abs() > 40).count()
+    img.2
+        .chunks(4)
+        .zip(base.2.chunks(4))
+        .filter(|(p, b)| p[0] > 180 && p[0] as i32 - p[2] as i32 > 90 && (p[0] as i32 - b[0] as i32).abs() + (p[1] as i32 - b[1] as i32).abs() > 40)
+        .count()
 }
 
 #[test]
