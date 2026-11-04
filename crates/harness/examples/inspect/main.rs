@@ -22,7 +22,7 @@
 //! For diagnosis: `VMAX_STOP=<m/s>` moves the stop, and `TRACE=<m/s>` writes `trace.csv`, every tick: particles,
 //! made so far, substeps, vmax and, past that speed, the ten fastest particles where they are. `SOLVER=1` prints, at
 //! each series sample, the pressure solve's CG breakdowns so far, b1's and b2's, and its largest alpha and beta
-//! (`cg.wgsl` `roll`, bug 28). `LEDGER=<from s>[:<to s>]` runs the ticks in that window through the energy ledger
+//! (`cg.wgsl` `roll`, bug 28). `LEDGER=<from s>[:<to s>][,...]` runs the ticks in those windows through the energy ledger
 //! (`jp_gpu::Ledger`, review 2026-11-04 S1): each phase of each substep, its energy change, to `ledger.csv`, and a
 //! line a tick of the phases summed over its substeps to stderr; `LEDGER_COLOURS=1` measures every friction colour.
 
@@ -142,11 +142,17 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let solver = std::env::var("SOLVER").is_ok();
     let mut trace = String::from("tick,t,particles,spawned,substeps,vmax,rank,x_m,y_m,vx,vy,material\n");
     let mut worst = (0.0f32, 0u32, 0.0f32);
-    let window = std::env::var("LEDGER").ok().map(|w| {
-        let mut it = w.split(':').map(|x| x.parse::<f32>().unwrap_or(0.0));
-        let a = it.next().unwrap_or(0.0);
-        (a, it.next().unwrap_or(a))
-    });
+    let windows: Vec<(f32, f32)> = std::env::var("LEDGER")
+        .map(|w| {
+            w.split(',')
+                .map(|w| {
+                    let mut it = w.split(':').map(|x| x.parse::<f32>().unwrap_or(0.0));
+                    let a = it.next().unwrap_or(0.0);
+                    (a, it.next().unwrap_or(a))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut ledger = String::from("tick,t,substeps,substep,phase,de_j,note\n");
     // `HEAT=1` (pixel-game-4#106): the heat pass's tallies read every tick, and `heat.csv` a quarter second.
     let heat_log = std::env::var("HEAT").is_ok();
@@ -162,7 +168,7 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
         if tick > 0 {
             let t = (tick - 1) as f32 / hz as f32;
             let inp = acts::apply(&sc.acts, t, tick - 1, &mut sim, &mut live, &ctx)?;
-            let measured = window.is_some_and(|(a, b)| t >= a && t <= b);
+            let measured = windows.iter().any(|&(a, b)| t >= a && t <= b);
             if measured {
                 live.matter.ledger = Some(jp_gpu::Ledger::new(std::env::var("LEDGER_COLOURS").is_ok()));
             }
@@ -327,7 +333,7 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     if trace_from.is_some() {
         std::fs::write(dir.join("trace.csv"), &trace).map_err(|e| e.to_string())?;
     }
-    if window.is_some() {
+    if !windows.is_empty() {
         std::fs::write(dir.join("ledger.csv"), &ledger).map_err(|e| e.to_string())?;
     }
     for (name, body) in [("series.csv", &series), ("tops.csv", &tops), ("run.csv", &runlog), ("cross.csv", &depth.cross)] {

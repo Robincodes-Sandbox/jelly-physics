@@ -16,6 +16,27 @@ Mud, soil and sand share one saturation field later (not this branch).
    substeps the same every sample, `series.csv` (KE per material) byte-identical; `run.csv` differs only in three
    vmax samples before 1.4 s, the asynchronous speed readback landing on a different tick. No NaN in `ledger.csv`.
 
+2. Residual readback: DONE, hypothesis CONFIRMED in substance, corrected on where. The ledger's viscosity phase
+   now reads back the rows' residual (`viscosity.wgsl` `residual`, the sweep's own `row`, into a third part of
+   `fv`; never in the substep) before the sweeps, after the first red-black pair and after the 16th, and the stiff
+   weights' contrast between neighbouring faces with mass (`ledger.rs` `residual_note`, line `viscous residual` in
+   `ledger.csv`). `LEDGER` takes several windows now (`1.4:1.5,3:3.05,...`). pk-lava-drop, PIXEL_M 0.0075, HEAT=1,
+   medians per window (tools: `/tmp/pk-res.py`-style parse of `ledger.csv`):
+
+   | t s | run | solved faces | of them >= 1e5 Pa s | rN/r1 | rN/r0 | unbalanced force rms / lava weight | u rms m/s | k mu / rho max | contrast max | pairs > 1e3 |
+   |---|---|---|---|---|---|---|---|---|---|---|
+   | 1-2 | curve | 2400-2500 | 0 | 7e-4 - 4e-3 | 2e-4 - 2e-3 | 0.006-0.015 | 1.6-2.2 | 3-4 | 19 | 0 |
+   | 3-14 | curve | 3260-3420 | all (3160 at 3 s) | 0.086-0.122 | 0.022-0.040 | 142-164 | 0.03-0.06 | 2e4 | 1.1e5 | 680-760 |
+   | 3-14 | held 300 | 2980-3230 | 0 | 0.009-0.018 | 0.003-0.004 | 0.003-0.007 | 0.01-0.025 | 4-6 | 24-34 | 0 |
+
+   "Unbalanced force" is the residual over dt against rho g: what the backward-Euler momentum rows are left owing.
+   With crust, 16 pairs leave forces 150x the lava's weight unbalanced; at 300 Pa s, under 1 %. So the projection's
+   1 / (rho + 4 k mu) assumes a resistance the sweeps do not deliver. Correction: by 3 s every solved lava face is
+   already crust (the block chills in the sea), so the non-convergence is through the whole crust, not at a
+   crust-melt seam; the high-contrast pairs are crust against water and carry ~20 % of the residual. The energy
+   ledger shows no phase injecting energy after 3 s (viscosity -5 to -17 J/m a window, net negative): the churn is
+   gravity's work (+200 J/m a window against +131 held) on a crust the projection leaves to the sweeps, not a source.
+
 ## Tools built
 
 - `crates/harness/examples/inspect/plan.rs` `pockets()`: `pk-lava-drop`, `pk-lava-pour`, `pk-sand-heap`,

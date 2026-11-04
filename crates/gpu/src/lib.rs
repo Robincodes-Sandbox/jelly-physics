@@ -363,7 +363,7 @@ impl GpuMatter {
         let state = heat::state_buffer(&mut gpu, &states, capacity);
         let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel, valid: &valid, state: &state, slip: &slipc };
         let mut zero_v = zero_op;
-        let (viscous_pre, viscous_ops) = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
+        let (viscous_pre, viscous_ops, probe) = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
         let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));
         ops.push(Op { pipe: gpu.pipe(&grid_m, "forces"), bind: gb, groups: gp(nf) });
         let body_faces_at = ops.len();
@@ -463,7 +463,7 @@ impl GpuMatter {
             heat,
             sleep,
             ledger: None,
-            led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone() },
+            led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
         })
     }
 
