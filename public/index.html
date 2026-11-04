@@ -48,7 +48,7 @@ body.pad header .pad-hint{display:block}
 #tools .modes button{flex:1;height:40px;padding:0;display:grid;place-items:center;color:var(--ink)}
 #tools .modes button.on{background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:var(--c);box-shadow:2px 2px 0 var(--c)}
 #tools .modes button[hidden]{display:none}
-#m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)}
+#m-drop{--c:var(--hose)} #m-draw{--c:var(--draw)} #m-erase{--c:var(--erase)} #m-heat{--c:var(--temp)} #m-gun{--c:#ff5c5c}
 /* Every control shows its key in a small cap at its corner. */
 [data-key]{position:relative}
 [data-key]::after{content:attr(data-key);position:absolute;right:-1px;bottom:-1px;min-width:7px;padding:0 2px;font-size:9px;line-height:11px;text-align:center;background:var(--bg);border:1px solid var(--line);color:var(--ink);pointer-events:none;z-index:1}
@@ -74,14 +74,16 @@ body.phone #palette button[data-shift]::before,body.phone #palette button[data-a
 #picked{display:none}
 .row{display:flex;align-items:center;gap:8px}
 /* The size slider (slider.js): square steps rising left to right, lit up to the size, the size a white square. */
-#size{flex:1;min-width:0;height:24px;box-sizing:border-box;display:flex;align-items:flex-end;gap:2px;padding:3px;border:1px solid var(--line);background:var(--bg);cursor:pointer;touch-action:none;outline:none}
-#size:focus-visible{border-color:var(--erase)}
-#size i{flex:1;min-width:0;background:var(--line)}
-#size i.lit{background:var(--erase)}
-#size i.thumb{height:100%!important;background:#fff;box-shadow:0 0 0 1px #000}
+:is(#laser-set,#charge-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set) .row{margin-top:4px}
+#size,.steps{flex:1;min-width:0;height:24px;box-sizing:border-box;display:flex;align-items:flex-end;gap:2px;padding:3px;border:1px solid var(--line);background:var(--bg);cursor:pointer;touch-action:none;outline:none}
+#size:focus-visible,.steps:focus-visible{border-color:var(--erase)}
+#size i,.steps i{flex:1;min-width:0;background:var(--line)}
+#size i.lit,.steps i.lit{background:var(--erase)}
+#size i.thumb,.steps i.thumb{height:100%!important;background:#fff;box-shadow:0 0 0 1px #000}
 #size i[hidden]{display:none}
 #size-px{width:3.5em;text-align:right;color:var(--dim)}
 /* The keys: arrow caps lit while held, each pair in the colour of what it sets. */
+#gun-keys{margin-top:auto;padding-top:8px;color:var(--dim);line-height:1.6} #gun-keys b{color:#ff5c5c;font-weight:normal;margin-right:4px}
 #keys{display:grid;grid-template-columns:50px 1fr;gap:8px 8px;align-items:center;margin-top:auto;padding-top:8px;color:var(--dim)}
 #keys .pad{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(2,14px);gap:2px}
 #keys .cap{border:1px solid currentColor;background:var(--panel);position:relative;box-shadow:1px 1px 0 #000}
@@ -205,6 +207,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
+    <button id="m-gun" hidden title="weapons (X)" aria-label="weapons">guns</button>
   </div>
   <div id="palette"></div>
   <div id="picked"></div>
@@ -213,6 +216,17 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <span id="size-px"></span>
   </div>
   <select id="brush" hidden></select>
+  <div id="laser-set" hidden>
+    <div class="row" title="the beam's power"><span class="lbl">power</span><div id="laser-power" class="steps" aria-label="laser power"></div><span id="laser-power-v"></span></div>
+    <div class="row" title="the beam's diameter"><span class="lbl">width</span><div id="laser-width" class="steps" aria-label="laser width"></div><span id="laser-width-v"></span></div>
+  </div>
+  <div id="charge-set" hidden>
+    <div class="row" title="the charge a grenade carries, grams of TNT equivalent"><span class="lbl">charge</span><div id="charge-g" class="steps" aria-label="charge"></div><span id="charge-g-v"></span></div>
+  </div>
+  <div id="gun-keys" hidden>
+    <div><b>cursor</b> muzzle</div><div><b>arrows, W A S D</b> aim, as the hose</div><div><b>click</b> one shot</div><div><b>hold</b> fire at the gun's rate, the laser's beam on</div>
+    <div><b>1 to 6</b> rifle, pistol, shotgun, laser, launcher, rocket</div><div><b>X</b> weapons, <b>Q</b> hose back</div>
+  </div>
   <div id="keys">
     <div class="pad">
       <span></span><span class="cap v" data-k="ArrowUp"></span><span></span>

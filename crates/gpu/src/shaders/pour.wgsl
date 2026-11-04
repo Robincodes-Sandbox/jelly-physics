@@ -71,6 +71,8 @@ fn in_ground(p: vec2<f32>) -> bool {
 }
 
 const ERASE_RECTS: u32 = 1024u;
+// Fastest an impulse leaves a particle, m/s: the game's own cap (jp_play EJECT_MAX_M_S) with a little over.
+const IMPULSE_VMAX: f32 = 8.0;
 
 // The rectangle holding p, or ERASE_RECTS for none.
 fn edit_at(p: vec2<f32>) -> u32 {
@@ -108,9 +110,25 @@ fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= atomicLoad(&live.np)) { return; }
     let i = edit_at(parts[k].x);
     if (i < ERASE_RECTS && kick(i).z != 0.0) {
-        parts[k].v = kick(i).xy;
-        parts[k].cu = vec2<f32>(0.0);
-        parts[k].cv = vec2<f32>(0.0);
+        // z is 1 for a kick, 2 for a mark alone, 3 for an impulse; w is the scorch level (bits 24-27 of the material
+        // word) any of them sets.
+        if (kick(i).z == 1.0) {
+            parts[k].v = kick(i).xy;
+            parts[k].cu = vec2<f32>(0.0);
+            parts[k].cv = vec2<f32>(0.0);
+        }
+        if (kick(i).z == 3.0) {
+            // A change of velocity (the matter's share of a round's momentum), added to what the particle has and
+            // bounded so no blow can leave it past IMPULSE_VMAX.
+            let v = parts[k].v + kick(i).xy;
+            let s = length(v);
+            parts[k].v = select(v, v * (IMPULSE_VMAX / s), s > IMPULSE_VMAX);
+        }
+        let lv = u32(kick(i).w);
+        if (lv != 0u) {
+            let cur = (parts[k].m >> 24u) & 15u;
+            parts[k].m = (parts[k].m & ~0x0f000000u) | (max(cur, min(lv, 15u)) << 24u);
+        }
     }
     if (out(parts[k])) { atomicAdd(&live.gone, 1u); }
 }

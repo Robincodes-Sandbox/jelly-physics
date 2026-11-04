@@ -5,17 +5,21 @@
 #   speed_m_s     muzzle speed; each pellet varies by `speed_jitter` (jp-play) around it
 #   spread_rad    half the cone a round leaves in, drawn uniform
 #   pellets       rounds a shot
+#   diameter_mm   the round's calibre, which sets its frontal area for Poncelet drag (jp-play impact.rs)
+#   propellant_g  powder burnt per shot; its gas blasts loose matter near the muzzle
 #   fuse_s        a fused gun throws a grenade that bursts after this long into `frags` fragments of `frag_mass_kg`
 #                 at `frag_speed_m_s`, spread evenly round the circle
 
 [[gun]]
 name = "rifle"
-rate_hz = 11.0
+rate_hz = 13.0
 mass_kg = 0.004
 speed_m_s = 900.0
 spread_rad = 0.012
 pellets = 1
-source = "5.56 mm rifle round: 4 g at about 900 m/s"
+diameter_mm = 5.7
+propellant_g = 3.0
+source = "5.56 mm rifle round: 4 g at about 900 m/s, at an M4's cyclic rate of 780 rpm (13 a second)"
 
 [[gun]]
 name = "shotgun"
@@ -24,6 +28,8 @@ mass_kg = 0.0035
 speed_m_s = 400.0
 spread_rad = 0.07
 pellets = 9
+diameter_mm = 8.4
+propellant_g = 2.0
 source = "00 buckshot: nine pellets of about 3.5 g at about 400 m/s"
 
 [[gun]]
@@ -37,4 +43,111 @@ fuse_s = 1.6
 frags = 48
 frag_mass_kg = 0.0005
 frag_speed_m_s = 700.0
+diameter_mm = 40.0
+frag_diameter_mm = 5.0
 source = "40 mm grenade: 230 g at about 22 m/s off the shoulder; fragments of half a gram at 700 m/s, chosen for the demo"
+
+# Last, so the indices the demo and the cases use stay put.
+[[gun]]
+name = "pistol"
+rate_hz = 5.0
+mass_kg = 0.008
+speed_m_s = 360.0
+spread_rad = 0.015
+pellets = 1
+diameter_mm = 9.0
+propellant_g = 0.4
+source = "9 mm Parabellum, 124 grain: 8 g at about 360 m/s; semi-automatic, so a shot a press, 5 a second only as fast as a finger pulls"
+
+# The grenade launcher (pixel-game-4#113): fired, its fuse starts on the first thing it touches; it flashes three
+# times over the fuse and goes off. It embeds where its Poncelet depth in what it strikes passes `embed_share` of its
+# diameter (the nose seated), else it bounces by the struck material's restitution and rolls.
+[[gun]]
+name = "launcher"
+rate_hz = 1.0
+mass_kg = 0.23
+speed_m_s = 76.0
+spread_rad = 0.005
+pellets = 1
+diameter_mm = 40.0
+fuse_s = 1.5
+fuse_on_contact = true
+embed_share = 0.25
+charge_g = 32.0
+frags = 48
+frag_mass_kg = 0.0005
+frag_speed_m_s = 700.0
+frag_diameter_mm = 5.0
+# A GAME CHOICE: a 40 mm grenade leaves no smoke. A thin marker trail (20 mg of soot and 2 kJ a metre, laid as 3 cm
+# puffs into the air, so it rises and drifts) is there so the round can be followed in flight.
+trail_soot_kg_m = 2.0e-5
+trail_heat_j_m = 2000.0
+trail_radius_m = 0.03
+source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked. 76 m/s is the 40x46 mm's muzzle speed; the high-velocity 40x53 mm (Mk 19, belt-fed) leaves at about 241 m/s, 3.2 times faster and 10 times the energy, and would seat about 2.5 times deeper in sand"
+
+# The rocket (pixel-game-4#112, #174): out of the tube at the booster's speed, its motor alight from the launch pushing
+# it along (jp-play's rocket.rs), the exhaust into the air as hot gas and soot. Its fuze is on impact: it stops where it
+# strikes, the nose seated for `fuse_s` (two ticks at 60 Hz), and goes off.
+# A GAME CHOICE, not the RPG-7's flight (Robin, 4 Nov): it is slow so it can be watched, 5 m/s out of the tube and 8
+# m/s at burn-out, about a second across the 6 m sandbox; the motor carries its weight while it burns (`holds_weight`;
+# a real rocket this slow would fall 5 m in that second) and lays a thick smoke (`soot_kg_kg` 0.5, real double-base
+# leaves about 1 percent). The real round: 115 m/s from the tube, about 300 m/s at burn-out, lit 11 m out.
+[[gun]]
+name = "rocket"
+rate_hz = 0.5
+mass_kg = 2.6
+speed_m_s = 5.0
+spread_rad = 0.004
+pellets = 1
+diameter_mm = 85.0
+fuse_s = 0.033
+fuse_on_contact = true
+impact_fuze = true
+charge_g = 360.0
+frags = 32
+frag_mass_kg = 0.003
+frag_speed_m_s = 800.0
+frag_diameter_mm = 6.0
+source = "RPG-7 class (PG-7V): about 2.6 kg leaving the tube at about 115 m/s, the sustainer motor taking it to about 300 m/s; 85 mm warhead with about 330 g of A-IX-1, taken at about 1.1 TNT equivalent; a shot every two seconds or so. Figures from memory, unchecked"
+
+[gun.motor]
+propellant_kg = 0.004
+exhaust_m_s = 1960.0
+burn_s = 1.2
+delay_s = 0.0
+energy_j_kg = 5.0e6
+soot_kg_kg = 0.5
+plume_m = 0.06
+booster_kg = 0.005
+tube_m = 0.95
+holds_weight = true
+source = "Game values (see the row's comment): 4 g of propellant is what Tsiolkovsky asks to go from 5 to 8 m/s on 2.6 kg; a 5 g booster. The real PG-7V: Booster: about 100 g of nitrocellulose powder burnt in the tube, its gas out of both ends, the tube 0.95 m. Double-base propellant: specific impulse about 200 s, so about 1960 m/s of effective exhaust speed, and 4.5 to 5 MJ/kg; 234 g is what Tsiolkovsky asks to go from 115 to 300 m/s on 2.6 kg. Lights about 11 m out (0.1 s) and burns about 0.4 s. Double-base burns clean, so 1 percent soot. Figures from memory, unchecked"
+
+# What a charge does (pixel-game-4#113, #114; jp-play's blast.rs): its energy shared out in three dimensions.
+[charge]
+tnt_j_kg = 4.184e6
+crater_share = 0.3
+throw_share = 0.05
+heat_share = 0.3
+soot_kg_kg = 0.2
+fireball_m_kg3 = 1.0
+charge_min_g = 5.0
+charge_max_g = 2000.0
+source = "TNT 4.184 MJ/kg (the definition of the ton of TNT). Shares of a buried-to-surface burst's energy, from memory and unchecked: a few tens of percent to the ground, a few percent to the ejecta's motion, the rest to the air as shock and heat. TNT is oxygen-deficient and leaves free carbon, about a fifth of its mass taken as soot. Fireball radius about 1 m per kg^(1/3), order of magnitude"
+
+# The laser cannon (pixel-game-4#111): a beam, not a gun row; jp-play's laser.rs. Power and diameter are the page's
+# sliders, these their defaults and ends.
+[laser]
+power_w = 1.0e6
+power_min_w = 1.0e4
+power_max_w = 1.0e7
+diameter_mm = 25.0
+diameter_min_mm = 5.0
+diameter_max_mm = 150.0
+melt = "lava"
+fusion_j_kg = 4.0e5
+eject_m_s = 3.0
+char_below_kg_m3 = 1000.0
+gasify_j_kg = 2.0e6
+soot_share = 0.05
+source = "megawatt class is the stated aim of directed-energy weapon programmes (100 kW fielded, 300 kW to 1 MW in development), from memory; silicate heat of fusion about 4e5 J/kg (basalt 4.0 to 4.2e5), from memory, unchecked; melt pushed out of the pool by vapour recoil at a few m/s, a taste value; wood's effective heat of gasification 1.5 to 3 MJ/kg, from memory, unchecked; soot about 5 percent of wood burnt under a beam, a taste value; organics below 1000 kg/m3 char instead of melting, a property, not a name"

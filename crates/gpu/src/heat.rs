@@ -39,6 +39,19 @@ const CONDUCT: usize = 4;
 pub(crate) const GAS_SLOTS: u32 = 1 << 16;
 /// The fire brush's pixels a tick per square metre of its disc: about one in three pixels a tick.
 const LIGHT_PER_M2: f32 = 1500.0;
+/// Puffs into the air a tick at most (#166: a crater's fines, a muzzle's smoke); more in one tick join the last. Each is
+/// PUFF_WORDS in the tool block from word PUFF_AT, word 8 their count (air.wgsl `absorb`).
+pub(crate) const PUFF_MAX: usize = 8;
+const PUFF_WORDS: usize = 8;
+const PUFF_AT: usize = 12;
+/// The laser's spots a tick at most (pixel-game-4#111), one a ray; more join the last. Each is BEAM_WORDS from word
+/// BEAM_AT + 4, word BEAM_AT their count (heat.wgsl `beam`).
+const BEAM_MAX: usize = 16;
+const BEAM_WORDS: usize = 8;
+const BEAM_AT: usize = PUFF_AT + PUFF_MAX * PUFF_WORDS;
+/// The igniter's pilot flame (#154), four words after the beams: centre x, y m, radius m, its gas K over the ambient
+/// (air.wgsl `absorb`).
+const PILOT_AT: usize = BEAM_AT + 4 + BEAM_MAX * BEAM_WORDS;
 /// The most it lights a tick: 768, so a 64 px brush at 1.5 cm reads as a body of flame, not sparks (ADR 0083).
 const LIGHT_MAX: f32 = 768.0;
 /// The heaviest pixel of a solute or its solvent in salt units (ADR 0053): 2^24, so every count is exact in an f32.
@@ -100,6 +113,15 @@ pub(crate) struct Heat {
     piloting: Option<[f32; 4]>,
     pilot_live: bool,
     pilot_k: f32,
+    /// Puffs for the next tick: centre x, y m, radius m, soot and heat in the air's units; and whether the last tick's
+    /// count was nonzero, so it is zeroed once after.
+    puffs: Vec<[f32; 5]>,
+    puffs_live: bool,
+    /// The laser's dispatch and its spots for the next tick: stop x, y m, the ray's direction, heat J; and the heat it
+    /// put in since the last read, J.
+    beam: Op,
+    beams: Vec<[f32; 5]>,
+    pub beam_j: f64,
     pub gas_px: [u32; 2],
     /// Conduct's two binds, the contacts' ages read from one half and written to the other (ADR 0082), and the ticks
     /// encoded, whose parity picks.
@@ -225,7 +247,7 @@ impl Heat {
             mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
-        let tool = gpu.storage("heat tool", 48);
+        let tool = gpu.storage("heat tool", (4 * (PILOT_AT + 4)) as u64);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
         let sc = air_grid.scale;
@@ -280,6 +302,7 @@ impl Heat {
             Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n: 8, ..cfg }, params, &[&out]), groups: groups(8) },
         ];
         let light = Op { pipe: gpu.pipe(&m, "gas_light"), bind, groups: groups(LIGHT_MAX as u32) };
+        let beam = Op { pipe: gpu.pipe(&m, "beam"), bind, groups: groups(BEAM_MAX as u32) };
         // The fire brush goes after the gather, which it reads, and the fire before conduct, which reads its marks.
         for (name, n) in [("gather", capacity), ("gas_move", GAS_SLOTS), ("conduct", nc), ("hand_back", capacity), ("dissolve", capacity)] {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
@@ -320,6 +343,11 @@ impl Heat {
             piloting: None,
             pilot_live: false,
             pilot_k: (settings.heat.pilot_c - settings.heat.air_c).max(0.0),
+            puffs: Vec::new(),
+            puffs_live: false,
+            beam,
+            beams: Vec::new(),
+            beam_j: 0.0,
             gas_px: [0; 2],
             ages,
             tick: 0,
@@ -384,6 +412,39 @@ impl Heat {
         self.on = true;
     }
 
+    /// A puff into the air over the next tick (#166): `soot_kg` and `heat_j` spread over the open air within `radius_m`
+    /// of (x, y) m, densest at the centre. A crater's fines and a muzzle's smoke go in as soot (a reuse, labelled in
+    /// jp-play's `impact/puff.rs`). Nothing without air. Turns the pass on.
+    pub fn puff(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
+        let ok = [x, y, radius_m, soot_kg, heat_j].iter().all(|v| v.is_finite());
+        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && heat_j >= 0.0) {
+            return;
+        }
+        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit];
+        if self.puffs.len() < PUFF_MAX {
+            self.puffs.push(p);
+        } else if let Some(last) = self.puffs.last_mut() {
+            last[3] += p[3];
+            last[4] += p[4];
+        }
+        self.on = true;
+    }
+
+    /// A laser ray's stop for the next tick (pixel-game-4#111): `heat_j` into the first cell holding matter along
+    /// (ux, uy) from about (x, y) m, by its absorptance. Turns the pass on.
+    pub fn beam(&mut self, x: f32, y: f32, u: [f32; 2], heat_j: f32) {
+        if !([x, y, u[0], u[1], heat_j].iter().all(|v| v.is_finite()) && heat_j > 0.0) {
+            return;
+        }
+        let q = heat_j / self.heat_unit;
+        if self.beams.len() < BEAM_MAX {
+            self.beams.push([x, y, u[0], u[1], q]);
+        } else if let Some(last) = self.beams.last_mut() {
+            last[4] += q;
+        }
+        self.on = true;
+    }
+
     /// The pass for a tick of `dt_s` into `pass`, once heat is on; the tick's length is written first, and the tool's
     /// block if it is in use, the tool's dispatch going first.
     pub fn encode(&mut self, gpu: &Gpu, pass: &mut wgpu::ComputePass<'_>, dt_s: f32) {
@@ -405,11 +466,21 @@ impl Heat {
             self.tool_live = false;
         }
         if let Some(p) = self.piloting.take() {
-            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&p));
+            gpu.queue.write_buffer(&self.tool, (4 * PILOT_AT) as u64, bytemuck::cast_slice(&p));
             self.pilot_live = true;
         } else if self.pilot_live {
-            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&[0.0f32; 4]));
+            gpu.queue.write_buffer(&self.tool, (4 * PILOT_AT) as u64, bytemuck::cast_slice(&[0.0f32; 4]));
             self.pilot_live = false;
+        }
+        if !self.puffs.is_empty() || self.puffs_live {
+            let mut w = vec![0.0f32; 4 + self.puffs.len() * PUFF_WORDS];
+            w[0] = self.puffs.len() as f32;
+            for (k, p) in self.puffs.iter().enumerate() {
+                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 5].copy_from_slice(p);
+            }
+            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&w));
+            self.puffs_live = !self.puffs.is_empty();
+            self.puffs.clear();
         }
         self.tick = self.tick.wrapping_add(1);
         self.ops[CONDUCT].bind = self.ages[(self.tick & 1) as usize];
@@ -419,6 +490,17 @@ impl Heat {
         if let Some(l) = lit {
             gpu.queue.write_buffer(&self.tool, 16, bytemuck::cast_slice(&l));
             gpu.encode(pass, std::slice::from_ref(&self.light));
+        }
+        // The laser's spots after the gather, whose capacities it reads, and before the hand-back, which shares them.
+        if !self.beams.is_empty() {
+            let mut w = vec![0.0f32; 4 + self.beams.len() * BEAM_WORDS];
+            w[0] = self.beams.len() as f32;
+            for (k, b) in self.beams.iter().enumerate() {
+                w[4 + k * BEAM_WORDS..4 + k * BEAM_WORDS + 5].copy_from_slice(b);
+            }
+            gpu.queue.write_buffer(&self.tool, (4 * BEAM_AT) as u64, bytemuck::cast_slice(&w));
+            gpu.encode(pass, std::slice::from_ref(&self.beam));
+            self.beams.clear();
         }
         // Only the fire brush reads words 4 to 7, and only on the ticks it is dispatched, so they are never cleared.
         gpu.encode(pass, rest);
@@ -435,7 +517,7 @@ impl Heat {
         if !self.on {
             return Ok(());
         }
-        let b = gpu.read(&self.out, 60)?;
+        let b = gpu.read(&self.out, 64)?;
         let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
         // Less what the tool and the flames put in (ADR 0074).
         self.to_air_j = (f64::from(w[0]) - f64::from(w[3]) - f64::from(w[5])) * f64::from(self.heat_unit);
@@ -448,8 +530,10 @@ impl Heat {
         self.clamp_j = [w[9], w[10]].map(|q| f64::from(q) * f64::from(self.heat_unit));
         // Word 14 is the phase change's bookkeeping (heat.wgsl); 11 to 13 are the column's, zeroed each tick by gas.wgsl.
         self.mass_j = f64::from(w[14]) * f64::from(self.heat_unit);
+        // And the laser's, word 15, the same way.
+        self.beam_j += f64::from(w[15]) * f64::from(self.heat_unit);
         gpu.queue.write_buffer(&self.out, 36, &[0u8; 8]);
-        gpu.queue.write_buffer(&self.out, 56, &[0u8; 4]);
+        gpu.queue.write_buffer(&self.out, 56, &[0u8; 8]);
         Ok(())
     }
 }
@@ -484,6 +568,16 @@ impl crate::GpuMatter {
     /// The fire brush for the next tick (ADR 0074): fire pixels lit within `radius_m` of (x, y) m.
     pub fn light(&mut self, x_m: f32, y_m: f32, radius_m: f32) {
         self.heat.light(x_m, y_m, radius_m);
+    }
+
+    /// A laser ray's stop on loose matter for the next tick (heat.rs `Heat::beam`).
+    pub fn beam(&mut self, x_m: f32, y_m: f32, u: [f32; 2], heat_j: f32) {
+        self.heat.beam(x_m, y_m, u, heat_j);
+    }
+
+    /// The laser's heat the matter took since the last call, J; the tally restarts.
+    pub fn take_beam_j(&mut self) -> f64 {
+        std::mem::take(&mut self.heat.beam_j)
     }
 
     /// Fire and smoke pixels alive at the last tick (ADR 0074).

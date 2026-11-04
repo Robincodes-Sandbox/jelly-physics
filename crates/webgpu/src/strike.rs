@@ -72,6 +72,29 @@ impl Matter for World<'_> {
         self.live.kick(x, y, x + 1, y + 1, v[0], v[1])
     }
 
+    fn kick_scorched(&mut self, x: i32, y: i32, v: [f32; 2], level: u8) -> bool {
+        self.live.kick_scorched(x, y, x + 1, y + 1, v[0], v[1], level)
+    }
+
+    fn push(&mut self, x: i32, y: i32, dv: [f32; 2], level: u8) -> bool {
+        self.live.impulse(x, y, x + 1, y + 1, dv[0], dv[1], level)
+    }
+
+    fn scorch(&mut self, x: i32, y: i32, level: u8) -> bool {
+        let ground = self.sim.world.material_at(x, y);
+        if self.sim.table.family(ground) == Some(Family::Solid) {
+            // The ground holds no particles: its stain is its colour, darkened to the same curve as a grain's.
+            let k = 1.0 - 0.062 * f32::from(level.min(15));
+            let c: Vec<Option<[u8; 3]>> = jp_scene::look::ground_colours(self.sim, x, y, x + 1, y + 1)
+                .into_iter()
+                .map(|c| c.map(|[r, g, b]| [r, g, b].map(|v| (f32::from(v) * k) as u8)))
+                .collect();
+            self.live.set_ground(x, y, 1, 1, &c);
+            return true;
+        }
+        self.live.scorch(x, y, x + 1, y + 1, level)
+    }
+
     fn vacate(&mut self, x: i32, y: i32) {
         let s = &mut self.sensed;
         if let Some(m) = s.loose.get_mut((y * s.w + x) as usize) {
@@ -163,7 +186,10 @@ impl GpuView {
                     Family::Granular => "granular",
                 };
                 let [r, g, b] = m.colour_rgb;
-                format!(r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{}}}"#, m.name, m.restitution, m.impact_pa)
+                format!(
+                    r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{},"density":{}}}"#,
+                    m.name, m.restitution, m.impact_pa, m.density_kg_m3
+                )
             })
             .collect();
         format!("[{}]", rows.join(","))
@@ -195,18 +221,32 @@ impl GpuView {
     }
 
     /// One game step, one engine tick long, of everything in flight. Returns, as numbers: the rounds and grenades in
-    /// flight after it; x, y, fuse of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
+    /// flight after it; x, y, fuse, heading rad and what it is (0 a grenade in flight, 1 a rocket coasting, 2 a rocket
+    /// burning, 3 a grenade seated in what it struck) of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
     /// the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
-    /// an event, as `jp_play::Strike::floats`) and per burst (2, x, y).
+    /// an event, as `jp_play::Strike::floats`) per burst (2, x, y, 10, then its charge's energy, bonds, throw, heat and air
+    /// J, cells broken, kg moved, the throw m/s, the crater's reach m and loose pixels thrown) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
+    /// The strikes' puffs (a crater's fines, a muzzle's smoke) go into the engine's air for the next tick too.
     pub fn fly(&mut self) -> Vec<f32> {
         let dt = self.tick_s;
         let (mut world, play) = self.world();
         let flown = play.fly(&mut world, dt);
         let mut out = vec![play.flight.rounds.len() as f32, play.flight.nades.len() as f32];
         for n in &play.flight.nades {
-            out.extend_from_slice(&[n.x, n.y, n.fuse_s]);
+            let gun = play.guns.get(n.gun);
+            let burning = gun.and_then(|g| g.motor.as_ref()).is_some_and(|mo| mo.burning(n.age_s) && !n.stuck);
+            let kind = match gun.map(|g| g.motor.is_some()) {
+                Some(true) => 1.0 + f32::from(u8::from(burning)),
+                _ if n.stuck => 3.0,
+                _ => 0.0,
+            };
+            out.extend_from_slice(&[n.x, n.y, n.fuse_s, n.v[1].atan2(n.v[0]), kind]);
         }
+        let mut puffs: Vec<[f32; 6]> = Vec::new();
         for f in flown {
+            if let Flown::Round { strike, .. } | Flown::Muzzle { strike, .. } = &f {
+                puffs.extend(strike.events.as_chunks::<6>().0.iter().filter(|e| e[0] == jp_play::impact::PUFF));
+            }
             match f {
                 Flown::Round { id, mass_kg, from, v0, strike, ricochet, done } => {
                     let s = strike.floats();
@@ -214,8 +254,41 @@ impl GpuView {
                     out.extend_from_slice(&[1.0, id as f32, mass_kg, from[0], from[1], v0, r, d, s.len() as f32]);
                     out.extend(s);
                 }
-                Flown::Blast { at } => out.extend_from_slice(&[2.0, at[0], at[1]]),
+                Flown::Blast { at, blast: b } => {
+                    out.extend_from_slice(&[2.0, at[0], at[1], 10.0]);
+                    out.extend(
+                        [
+                            b.energy_j,
+                            b.bond_j,
+                            b.throw_j,
+                            b.heat_j,
+                            b.air_j,
+                            f64::from(b.cells),
+                            b.broken_kg,
+                            f64::from(b.throw_m_s),
+                            f64::from(b.reach_m),
+                            f64::from(b.loose),
+                        ]
+                        .map(|v| v as f32),
+                    );
+                    if b.puff[2] > 0.0 {
+                        let p = b.puff;
+                        puffs.push([0.0, p[0], p[1], p[2] / self.sim.settings.pixel_size_m, p[3], p[4]]);
+                    }
+                }
+                Flown::Exhaust { puffs: p } => {
+                    let px = self.sim.settings.pixel_size_m;
+                    puffs.extend(p.iter().map(|p| [0.0, p[0], p[1], p[2] / px, p[3], p[4]]));
+                }
+                Flown::Muzzle { at, aim, strike } => {
+                    out.extend_from_slice(&[3.0, at[0], at[1], aim, strike.events.len() as f32]);
+                    out.extend_from_slice(&strike.events);
+                }
             }
+        }
+        let s = self.sim.settings.pixel_size_m;
+        for e in puffs {
+            self.live.puff(e[1] * s, e[2] * s, e[3] * s, e[4], e[5]);
         }
         out
     }

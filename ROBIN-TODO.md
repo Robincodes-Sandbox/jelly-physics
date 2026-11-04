@@ -109,3 +109,8 @@ otherwise and it is a data change.
     pistol, shotgun; press sets the muzzle, drag aims, release fires, hold for automatic. Defaults assumed: rifle
     13/s, a 9 mm pistol (8 g at 360 m/s), muzzle at the cursor. Loose sand barely stops a rifle round yet (it goes
     through a 96 px heap); penetration by force (ADR 0066) is the next step.
+
+13. **Muzzle at the cursor** (default, #110): where you press, not fixed at an edge. Try https://pixel-game-4.projects.localhost/b/guns/ , press X.
+14. **Pistol: 9 mm, 8 g at 360 m/s, semi-automatic** (default, #110): a click is one shot; held it fires at 5/s after a quarter second.
+15. **Weapon keys: X for the tool, 1, 2, 3 for rifle, pistol, shotgun** (default, #110); alt+1..4 left free for the materials layer.
+16. **Grenade, rocket, laser and explosions are not in this step** (#110); the grenade is in guns.toml but not offered in the palette.

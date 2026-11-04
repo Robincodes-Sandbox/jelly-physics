@@ -5,15 +5,19 @@
 //!
 //! Positions are world pixels, y up; velocities m/s; masses kg.
 
+pub mod blast;
 pub mod flight;
 pub mod guns;
 pub mod impact;
+pub mod laser;
 pub mod place;
 pub mod rng;
+pub mod rocket;
 
 pub use flight::{Flight, Flown, Nade, Round};
 pub use guns::Gun;
 pub use impact::{Impacts, Strike};
+pub use laser::Laser;
 pub use rng::Draws;
 
 /// What a pixel holds, as the game sees it.
@@ -58,6 +62,14 @@ pub struct Props {
     pub restitution: f32,
     /// What a broken pixel of this becomes.
     pub debris: Option<u16>,
+    /// Dynamic viscosity of a liquid, Pa s: what its drag on a round depends on beside its density.
+    pub viscosity_pa_s: f32,
+    /// The heat columns the laser reads (pixel-game-4#111): J/kg K, W/m K, the emissivity (its absorptance, by
+    /// Kirchhoff), and the temperature it spawns at, C.
+    pub specific_heat_j_kg_k: f32,
+    pub conductivity_w_m_k: f32,
+    pub emissivity: f32,
+    pub temperature_c: f32,
 }
 
 impl Props {
@@ -65,7 +77,17 @@ impl Props {
     pub fn of(table: &jp_materials::Table, material: u16) -> Option<Props> {
         let m = table.get(jp_materials::MaterialId(material))?;
         let debris = m.debris.as_deref().and_then(|d| table.id(d)).map(|d| d.0);
-        Some(Props { impact_pa: m.impact_pa, density_kg_m3: m.density_kg_m3, restitution: m.restitution, debris })
+        Some(Props {
+            impact_pa: m.impact_pa,
+            density_kg_m3: m.density_kg_m3,
+            restitution: m.restitution,
+            debris,
+            viscosity_pa_s: m.viscosity_pa_s,
+            specific_heat_j_kg_k: m.specific_heat_j_kg_k,
+            conductivity_w_m_k: m.conductivity_w_m_k,
+            emissivity: m.emissivity,
+            temperature_c: m.temperature_c,
+        })
     }
 }
 
@@ -89,6 +111,22 @@ pub trait Matter {
     fn room(&self) -> bool;
     /// Sets whatever loose matter is in pixel (x, y) moving at `v`; false if refused.
     fn kick(&mut self, x: i32, y: i32, v: [f32; 2]) -> bool;
+    /// `kick`, and the matter's scorch level (0 to 15) raised to at least `level`: a dark stain that goes with it.
+    fn kick_scorched(&mut self, x: i32, y: i32, v: [f32; 2], _level: u8) -> bool {
+        self.kick(x, y, v)
+    }
+    /// Adds `dv` m/s to the velocity of the loose matter in pixel (x, y), and raises its scorch to at least `level`:
+    /// the pixel's share of a round's momentum, an impulse the solver takes with the next tick, never a velocity
+    /// assigned; false if refused.
+    fn push(&mut self, x: i32, y: i32, dv: [f32; 2], _level: u8) -> bool {
+        let _ = (x, y, dv);
+        false
+    }
+    /// Raises the scorch of the matter in pixel (x, y), loose or ground, to at least `level`, moving nothing; false if
+    /// refused or the world does not stain.
+    fn scorch(&mut self, _x: i32, _y: i32, _level: u8) -> bool {
+        false
+    }
     /// The loose matter in pixel (x, y) has been thrown: the game's view forgets it until the matter is seen again.
     fn vacate(&mut self, x: i32, y: i32);
     /// Breaks the ground `pixels` of the solver cell at `cell`.
@@ -103,23 +141,44 @@ pub fn cell(m: &impl Matter, x: i32, y: i32) -> Cell {
     if x < 0 || y < 0 || x >= w || y >= h { OUTSIDE } else { m.at(x, y) }
 }
 
+/// What the fused guns' charges go off with: the row, and the slider's grams if it is set.
+#[derive(Clone, Copy)]
+pub struct Charge<'a> {
+    pub row: &'a blast::Row,
+    pub g: Option<f32>,
+}
+
 /// The game's whole state: the impacts' memory, what is in flight, and the one stream of draws.
 pub struct Play {
     pub impacts: Impacts,
     pub flight: Flight,
     pub draws: Draws,
     pub guns: Vec<Gun>,
+    pub laser: Laser,
+    /// What a charge does, and the charge the page's slider sets for every fused gun that carries one, g TNT
+    /// equivalent; `None`, each gun's own.
+    pub charge: blast::Row,
+    pub charge_g: Option<f32>,
 }
 
 impl Play {
     pub fn new(seed: u64) -> Result<Play, String> {
-        Ok(Play { impacts: Impacts::default(), flight: Flight::default(), draws: Draws::new(seed), guns: guns::builtin()? })
+        Ok(Play {
+            impacts: Impacts::default(),
+            flight: Flight::default(),
+            draws: Draws::new(seed),
+            guns: guns::builtin()?,
+            laser: Laser::new(guns::laser(guns::GUNS_TOML)?),
+            charge: guns::charge(guns::GUNS_TOML)?,
+            charge_g: None,
+        })
     }
 
     /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.
     pub fn clear(&mut self) {
         self.impacts = Impacts::default();
         self.flight.clear();
+        self.laser.clear();
     }
 
     /// A shot of gun `gun` from (x, y) aimed `aim_rad` from +x: its rounds or grenade, each drawn into the spread.
@@ -138,7 +197,8 @@ impl Play {
 
     /// One step of `dt` seconds for everything in flight, through the matter.
     pub fn fly(&mut self, m: &mut impl Matter, dt: f32) -> Vec<Flown> {
-        self.flight.step(m, &mut self.impacts, &mut self.draws, &self.guns, dt)
+        let charge = Charge { row: &self.charge, g: self.charge_g };
+        self.flight.step(m, &mut self.impacts, &mut self.draws, &self.guns, charge, dt)
     }
 
     /// The particles sprayed since the last tick, placed; once a tick, after the engine's.

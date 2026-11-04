@@ -2,15 +2,15 @@
 // Xbox pad on Windows reports it). Mouse and keyboard keep working beside it; moving the mouse puts the pad's cursor
 // where it is, and gives the top bar back (the pad hides it: Start's menu stands in for it).
 //   left stick   moves the cursor over the box, CROSS_S to cross it at full tilt whatever the quality
-//   right stick  the hose's direction; let go and it stays
+//   right stick  the hose's direction (and the gun's); let go and it stays
 //   d-pad        up and down the hose's pressure, left and right the brush size (in a menu or the wheel: chooses)
-//   RT / LT      held: pour (or draw) / erase, at the cursor
+//   RT / LT      held: pour (or draw, or fire the gun) / erase, at the cursor
 //   RB           held: the material wheel at the cursor; the right stick points (pushed further, the outer ring),
 //                the d-pad steps, letting go chooses
 //   A            next tool, as Back
 //   B            erase on and off
 //   X            pause
-//   Back         next tool: hose, draw, erase, heat
+//   Back         next tool: hose, draw, erase, heat, gun
 //   Start        the menu: continue, pause, restart, start again, scenario, settings
 // In the house dialog A confirms and B cancels; in the menu the d-pad moves and steps a value, A picks, B goes back.
 // LB, Y and the stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
