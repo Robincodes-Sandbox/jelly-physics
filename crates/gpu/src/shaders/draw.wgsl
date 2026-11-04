@@ -23,6 +23,8 @@ struct Ctl {
 @group(0) @binding(1) var<storage, read> img: array<u32>;
 @group(0) @binding(2) var<storage, read> look: array<u32>;
 @group(0) @binding(3) var<storage, read> deep: array<u32>;
+// The view's density buffer, for the edge field `view.wgsl` leaves past what `column` reuses (`edge_at`).
+@group(0) @binding(4) var<storage, read> field: array<u32>;
 
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -72,18 +74,41 @@ fn smoothed(x: f32, y: f32, clear: bool) -> vec4<f32> {
 
 // Slopes (pixel-game-4#157), an MLAA-style stair rule from the xBR / ScaleFX family. Across the edge on the fragment's
 // side of its pixel p, the other pixel q = p + n: when they disagree, the edge is followed along the row (or column)
-// while p's line and q's line both continue, up to RUN pixels each way. At each end the stair steps a pixel into p's
-// side, into q's, or stops (a corner of a block, another material, or the search's reach). The line the stair
-// approximates runs through the midpoints of its end steps: a step at each end in opposite ways is one tread of a
-// slope, cut from one end to the other; the same way at both is a bump or a dent, cut to the middle; a step at one
-// end only runs to the far end. An edge with no step at either end is straight and left crisp, and so is any edge of
-// a pixel one thick across it (a line, a lone grain, a one-pixel gap). Of the row's and the column's edges the one
-// with the longer run decides, so a shallow stair is cut along its treads and a steep one along its risers. The
-// fragment takes q's colour by how far it lies past the line, antialiased over one screen pixel.
+// while p's line and q's line both continue, up to RUN pixels each way. At each end the stair steps into p's side, into
+// q's, or stops (a block's corner, another material, the search's reach); a step is the next tread over, one pixel
+// across, or up to DEEP across where the far end steps the other way (a steep stair seen along its risers). The line
+// the stair approximates runs through the middle of its edge: a step at each end in opposite ways is a tread of a
+// slope, its slope from the end steps, or where both are one pixel and the next treads end in steps the same way,
+// from theirs, so treads of uneven length (30 degrees' 2, 2, 1) give the slope they average. The same way at both ends
+// is a bump or a dent, cut along a parabola through the end steps' middles, as curved as the next treads say (the top
+// of a disc), else rising to the edge at the middle. A step at one end only runs to the far end. An edge with no step
+// at either end is straight and left crisp, and so is any edge of a pixel one thick across it (a line, a lone grain, a
+// one-pixel gap). Of the row's and the column's edges the one with the longer run decides, so a shallow stair is cut
+// along its treads and a steep one along its risers. The fragment takes q's colour by how far it lies past the line,
+// antialiased over one screen pixel.
 const RUN: i32 = 12;
+const DEEP: i32 = 3;
 
 // Pixel p + d, as `at` reads it.
 fn pix(p: vec2<i32>, d: vec2<i32>, clear: bool) -> vec4<f32> { return at(p.x + d.x, p.y + d.y, clear); }
+
+// Past the end step e (-0.5 into p's side, 0.5 into q's) of a run `len` long on `side` (0 back along a, 1 on), the
+// next tread's length where it ends in a one-pixel step the same way, else -1.
+fn tread(p: vec2<i32>, n: vec2<i32>, a: vec2<i32>, c: vec4<f32>, o: vec4<f32>, bg: vec4<f32>, clear: bool, side: i32, len: i32, e: f32) -> i32 {
+    let w = select(-a, a, side == 1);
+    let m = select(-n, n, e > 0.0);
+    let k0 = len + 1;
+    var k = k0;
+    for (; k < k0 + RUN; k++) {
+        if (!same(pix(p, k * w + m, clear), c, bg) || !same(pix(p, k * w + m + n, clear), o, bg)) { break; }
+    }
+    if (k >= k0 + RUN) { return -1; }
+    let pe = pix(p, k * w + m, clear);
+    let qe = pix(p, k * w + m + n, clear);
+    let down = e < 0.0 && same(pe, o, bg) && same(qe, o, bg) && same(pix(p, k * w + m - n, clear), c, bg);
+    let up = e > 0.0 && same(pe, c, bg) && same(qe, c, bg) && same(pix(p, k * w + m + 2 * n, clear), o, bg);
+    return select(-1, k - k0, down || up);
+}
 
 // The line of the stair whose edge lies between p (colour c) and p + n (colour o), followed along a, at u pixels along
 // p: (offset from the edge at u, positive into o's side; its slope; the run's length), the length 0 for no cut.
@@ -101,22 +126,51 @@ fn stair(p: vec2<i32>, n: vec2<i32>, a: vec2<i32>, u: f32, c: vec4<f32>, o: vec4
         if (k > RUN) { continue; }
         let pe = pix(p, k * w, clear);
         let qe = pix(p, k * w + n, clear);
-        if (same(pe, o, bg) && same(qe, o, bg) && same(pix(p, k * w - n, clear), c, bg)) {
-            e[side] = -0.5;
-        } else if (same(pe, c, bg) && same(qe, c, bg) && same(pix(p, k * w + 2 * n, clear), o, bg)) {
-            e[side] = 0.5;
+        if (same(pe, o, bg) && same(qe, o, bg)) {
+            for (var d = 1; d <= DEEP; d++) {
+                if (same(pix(p, k * w - d * n, clear), c, bg)) { e[side] = -0.5 * f32(d); break; }
+                if (!same(pix(p, k * w - d * n - w, clear), c, bg)) { break; }
+            }
+        } else if (same(pe, c, bg) && same(qe, c, bg)) {
+            for (var d = 1; d <= DEEP; d++) {
+                if (same(pix(p, k * w + (d + 1) * n, clear), o, bg)) { e[side] = 0.5 * f32(d); break; }
+                if (!same(pix(p, k * w + (d + 1) * n - w, clear), o, bg)) { break; }
+            }
         }
     }
+    // Only a slope's steps may be more than a pixel across: a box two high on a floor keeps its corners.
+    if (e.x * e.y >= 0.0) { e = select(vec2<f32>(0.0), e, abs(e) == vec2<f32>(0.5)); }
     if (e.x == 0.0 && e.y == 0.0) { return vec3<f32>(0.0); }
     let l0 = -f32(len.x);
     let r0 = f32(len.y) + 1.0;
-    var a0 = l0; var a1 = r0; var h0 = e.x; var h1 = e.y;
-    if (e.x * e.y > 0.0) {
-        let mid = 0.5 * (l0 + r0);
-        if (u < mid) { a1 = mid; h1 = 0.0; } else { a0 = mid; h0 = 0.0; }
+    let n_run = f32(len.x + len.y + 1);
+    let mid = 0.5 * (l0 + r0);
+    if (e.x * e.y < 0.0) {
+        var a0 = l0; var a1 = r0; var h0 = e.x; var h1 = e.y;
+        if (abs(e.x) == 0.5 && abs(e.y) == 0.5) {
+            let tl = tread(p, n, a, c, o, bg, clear, 0, len.x, e.x);
+            let tr = tread(p, n, a, c, o, bg, clear, 1, len.y, e.y);
+            if (tl >= 0) { a0 = l0 - f32(tl); h0 = 3.0 * e.x; }
+            if (tr >= 0) { a1 = r0 + f32(tr); h1 = 3.0 * e.y; }
+            let slope = (h1 - h0) / (a1 - a0);
+            return vec3<f32>(slope * (u - mid), slope, n_run);
+        }
+        let slope = (h1 - h0) / (a1 - a0);
+        return vec3<f32>(h0 + slope * (u - a0), slope, n_run);
     }
-    let slope = (h1 - h0) / (a1 - a0);
-    return vec3<f32>(h0 + slope * (u - a0), slope, f32(len.x + len.y + 1));
+    if (e.x * e.y > 0.0) {
+        let side = select(1, 0, u < mid);
+        let t = tread(p, n, a, c, o, bg, clear, side, len[side], e[side]);
+        let half = 0.5 * n_run;
+        var kap = 2.0 / (n_run * n_run);
+        if (t >= 0) { kap = 1.0 / ((half + f32(t)) * (half + f32(t)) - half * half); }
+        kap = min(kap, 4.0 / (n_run * n_run));
+        let sg = sign(e.x);
+        let x = u - mid;
+        return vec3<f32>(sg * (0.5 - kap * (half * half - x * x)), -sg * 2.0 * kap * x, n_run);
+    }
+    let slope = (e.y - e.x) / (r0 - l0);
+    return vec3<f32>(e.x + slope * (u - l0), slope, n_run);
 }
 
 fn slopes(x: f32, y: f32, clear: bool) -> vec4<f32> {
@@ -145,6 +199,68 @@ fn slopes(x: f32, y: f32, clear: bool) -> vec4<f32> {
     return mix(c, oh, kc);
 }
 
+// Contours (pixel-game-4#157): where a liquid's body meets the air, the edge drawn where the particles put it. The
+// view's box-summed density (`boxsum`, the field that makes the body) is read bilinearly between the four pixel
+// centres about the fragment, and the edge is its LEVEL crossing, half the bulk's particles a pixel, where a resting
+// pool's flat top lies; antialiased over one screen pixel by the field's gradient. Each corner's density is held on its
+// side of the level (a liquid pixel at least LEVEL + HOLD, the air at most LEVEL - HOLD), so every pixel centre keeps
+// the side the picture gave it: a thin stream or a drop is not lost, and the contour only moves the edge between
+// them. Anywhere else (a cell with matter that is not the body, or no edge in it) the slopes rule.
+const SEG: u32 = 32u;
+const EDGE_ONE: f32 = 4096.0;
+const EDGE_LIQUID: u32 = 0x10000u;
+const LEVEL: f32 = 0.5;
+const HOLD: f32 = 0.05;
+
+fn edge_at() -> u32 { return max(ctl.vw * ctl.vh, 6u * ((ctl.vh + SEG - 1u) / SEG) * ctl.vw); }
+
+fn contours(x: f32, y: f32, clear: bool) -> vec4<f32> {
+    let g = vec2<f32>(x - 0.5, y - 0.5);
+    let b = vec2<i32>(floor(g));
+    let f = g - floor(g);
+    let i0 = clamp(b.x, 0, i32(ctl.vw) - 1); let i1 = clamp(b.x + 1, 0, i32(ctl.vw) - 1);
+    let r0 = edge_at() + u32(clamp(b.y, 0, i32(ctl.vh) - 1)) * ctl.vw;
+    let r1 = edge_at() + u32(clamp(b.y + 1, 0, i32(ctl.vh) - 1)) * ctl.vw;
+    let ws = vec4<u32>(field[r0 + u32(i0)], field[r0 + u32(i1)], field[r1 + u32(i0)], field[r1 + u32(i1)]);
+    let wet_k = (ws & vec4<u32>(EDGE_LIQUID)) != vec4<u32>(0u);
+    // Most cells are all air or all body: the slopes rule, before anything else is read.
+    if (!any(wet_k) || all(wet_k)) { return slopes(x, y, clear); }
+    let liquid = select(0u, 1u, wet_k.x) | select(0u, 2u, wet_k.y) | select(0u, 4u, wet_k.z) | select(0u, 8u, wet_k.w);
+    let bg = rgb(look[0]);
+    var d = array<f32, 4>(f32(ws.x & 0xffffu), f32(ws.y & 0xffffu), f32(ws.z & 0xffffu), f32(ws.w & 0xffffu));
+    var at_k = array<vec2<i32>, 4>(vec2<i32>(i0, b.y), vec2<i32>(i1, b.y), vec2<i32>(i0, b.y + 1), vec2<i32>(i1, b.y + 1));
+    for (var k = 0u; k < 4u; k++) { d[k] = d[k] / EDGE_ONE; }
+    var cols = array<vec4<f32>, 4>(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
+    var air = 0u;
+    var best = 0u;
+    for (var k = 0u; k < 4u; k++) {
+        cols[k] = at(at_k[k].x, at_k[k].y, clear);
+        if ((liquid & (1u << k)) != 0u) {
+            d[k] = max(d[k], LEVEL + HOLD);
+            if ((liquid & (1u << best)) == 0u || d[k] > d[best]) { best = k; }
+        } else if (same(cols[k], bg, bg)) {
+            air |= 1u << k;
+            d[k] = min(d[k], LEVEL - HOLD);
+        }
+    }
+    if (air == 0u || (liquid | air) != 15u) { return slopes(x, y, clear); }
+    let lo = mix(d[0], d[1], f.x);
+    let hi = mix(d[2], d[3], f.x);
+    let v = mix(lo, hi, f.y);
+    let grad = vec2<f32>(mix(d[1] - d[0], d[3] - d[2], f.y), hi - lo);
+    let w = 0.5 / ctl.scale;
+    let cover = smoothstep(-w, w, (v - LEVEL) / max(length(grad), 1e-3));
+    // The liquid's colour its own where the fragment's pixel is the body, else the densest corner's; the air's likewise.
+    let own = u32(select(0, 1, f.x >= 0.5)) | u32(select(0, 2, f.y >= 0.5));
+    var wet = cols[best];
+    var dry = bg;
+    if ((liquid & (1u << own)) != 0u) { wet = cols[own]; }
+    if ((air & (1u << own)) != 0u) { dry = cols[own]; } else {
+        for (var k = 0u; k < 4u; k++) { if ((air & (1u << k)) != 0u) { dry = cols[k]; break; } }
+    }
+    return mix(dry, wet, cover);
+}
+
 // Fog for the flats behind: the background a little bluer.
 const FOG = vec3<f32>(0.075, 0.09, 0.125);
 
@@ -157,6 +273,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     if (ctl.nflat <= 1u) {
         if (ctl.aa == 1u) { return smoothed(x, y, clear); }
         if (ctl.aa == 2u) { return slopes(x, y, clear); }
+        if (ctl.aa == 3u) { return contours(x, y, clear); }
         let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
         let c = img[py * ctl.vw + px];
         // With `clear`, alpha under 0xfe is the air's, the colour already premultiplied by it (view.wgsl, airview.wgsl).

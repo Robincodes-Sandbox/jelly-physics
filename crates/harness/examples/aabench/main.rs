@@ -4,8 +4,8 @@
 //! 1440) and, per shape, how far the drawn edge is from the true one: over screen pixels within 3 px of the true edge,
 //! the mean |drawn coverage - true coverage|, the coverage read from the pixel's luminance between the background and
 //! the shape's colour just inside, the truth from 4 x 4 samples. Shapes (`shapes.rs`): a drawn concrete disc,
-//! concrete slopes at 5 to 45 degrees, the flat top of a settled pool of water and a disc of water particles. Rules
-//! are `off`, `epx`, `slopes`; none named runs all. The table to `target/aabench/errors.csv`, crops of each shape per rule to
+//! concrete slopes at 5 to 45 degrees (45 at four sub-pixel offsets), the flat top of a settled pool of water and a disc of water particles. Rules
+//! are `off`, `epx`, `slopes`, `contours`; none named runs all. The table to `target/aabench/errors.csv`, crops of each shape per rule to
 //! `target/aabench/crops-<tier>.png`.
 mod shapes;
 
@@ -19,7 +19,8 @@ use shapes::Shape;
 use std::fmt::Write as _;
 use std::path::Path;
 
-const RULES: [(Smoothing, &str); 3] = [(Smoothing::Off, "off"), (Smoothing::Corners, "epx"), (Smoothing::Slopes, "slopes")];
+const RULES: [(Smoothing, &str); 4] =
+    [(Smoothing::Off, "off"), (Smoothing::Corners, "epx"), (Smoothing::Slopes, "slopes"), (Smoothing::Contours, "contours")];
 const SCREEN: (u32, u32) = (1920, 1080);
 const BIG: (u32, u32) = (2560, 1440);
 /// Seconds the pool settles before it is measured.
@@ -160,6 +161,12 @@ fn main() -> Result<(), String> {
                 Shape::Slope { x0, x1: x0 + (56.0 * k).round(), yb: wall + 50.0 * k, y0: wall + 56.3 * k, deg }
             })
             .collect();
+        // At 45 degrees the edge sits at one sub-pixel offset all along, so three more at other offsets, one row up.
+        for j in 0..3 {
+            let x0 = (wall + (160.0 + 64.0 * j as f32) * k).round();
+            let y0 = wall + 136.3 * k + 0.25 * (j + 1) as f32;
+            shapes.push(Shape::Slope { x0, x1: x0 + (56.0 * k).round(), yb: wall + 130.0 * k, y0, deg: 45.0 });
+        }
         shapes.push(Shape::Disc { cx: (wall + 100.0 * k).round(), cy: wall + 165.0 * k, r: 40.0 * k });
         let mut c = commands_at(&sc, 0);
         for s in &shapes {
@@ -228,9 +235,18 @@ fn main() -> Result<(), String> {
             for s in shapes.iter().chain([&blob]) {
                 let f = if matches!(s, Shape::Blob { .. }) { &fb } else { &fa };
                 let (e, n) = f.error(s);
-                err.push((s.name(), e, n));
-                let (cx, cy) = focus(s);
-                col.push(f.crop(cx, cy));
+                // Shapes of one name are one measurement, weighted by their pixels; the first one's crop shown.
+                match err.iter_mut().find(|r: &&mut (String, f64, usize)| r.0 == s.name()) {
+                    Some(r) => {
+                        r.1 = (r.1 * r.2 as f64 + e * n as f64) / (r.2 + n).max(1) as f64;
+                        r.2 += n;
+                    }
+                    None => {
+                        err.push((s.name(), e, n));
+                        let (cx, cy) = focus(s);
+                        col.push(f.crop(cx, cy));
+                    }
+                }
             }
             crops.push(col);
             rows.push(Row { tier, rule: name, ms, ms_big, err });

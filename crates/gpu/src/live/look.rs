@@ -128,6 +128,9 @@ pub enum Smoothing {
     Corners = 1,
     /// Stairs followed along their runs and cut along the line they approximate (pixel-game-4#157, `slopes`).
     Slopes = 2,
+    /// Slopes, and the liquids' edges where their particles' density crosses half the bulk's (pixel-game-4#157,
+    /// `contours`).
+    Contours = 3,
 }
 
 /// What the picture shows over the matter (ADR 0074), as `ctl.mode`: nothing, the temperature, or the pressure.
@@ -175,9 +178,10 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
-    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with.
+    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with; past
+    // them a word a pixel, the draw's edge field (view.wgsl `edge_at`).
     let segs = h.div_ceil(SEG);
-    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w)));
+    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w) + np));
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
@@ -269,7 +273,7 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     view_ops.push(Op { pipe: g.pipe(&gm, "gas_draw"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
-    let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep]);
+    let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep, &dens]);
     Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf }
 }
 
