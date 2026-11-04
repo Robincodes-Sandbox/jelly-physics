@@ -1,5 +1,15 @@
 # State
 
+## Latest (2026-11-04): steam-detail (#136), branch not merged
+
+- The heat tool is a flux in W/m2 into matter faces open to the air (heat.wgsl `tool_flux`), three settings in
+  settings.toml (low 7e4 hob, medium 3e5 hot-air gun, high 1e6 torch), buttons in the heat panel, default medium.
+  `air.wgsl absorb` no longer warms the air in the brush: it held the air over a pool at ~1000 C, which is why steam
+  never made fog. Cases: heat-tool/water-surface (+ -40s) record boil rate vs q A / L, heat-tool/sand-torch.
+- Open: look/fire-pool (flame height 0.80 against 0.12-0.45, smoke 0.40 against 0.25) and look/fire-spread (width 0.24
+  against 0.5) are out of band with the 1e7 W/m2 igniter override; ignition needs 3+ s at 5e6-1e7. Sand at high reaches
+  710 C in 30 s (23 K/s at the centre), not 1700; 2.5e6 would.
+
 ## Latest (2026-11-04): Astra merged, master 6cf1e15, pushed, not shipped
 
 - perf-stability merged (f57928c): the fused solve, contact, pressure and vapour quench. Against `pre-astra` with the

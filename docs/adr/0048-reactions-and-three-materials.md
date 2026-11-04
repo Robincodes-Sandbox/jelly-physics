@@ -48,9 +48,10 @@ follows that stage: wood and oil glow and char first, then smoke and flame.
 
 ## Results so far
 
-**The heat tool and the temperature view** (stage A, first part). `heat.wgsl` `warm` changes the temperature of each
-particle within the brush by `tool_k_s` a second times a smooth falloff, held to `tool_min_c`..`tool_max_c`
-(`data/settings.toml`); one tool a tick. `view.wgsl` `thermal` colours each drawn particle by its temperature, 80 %
+**The heat tool and the temperature view** (stage A, first part). `heat.wgsl` `conduct` gives each matter face open to the air within the brush a
+heat flux, `tool_low/medium/high_w_m2` W/m2 times a smooth falloff, held to `tool_min_c`..`tool_max_c`
+(`data/settings.toml`); one tool a tick. (Changed 2026-11-04, #136: it was `tool_k_s` K a second on every particle, which
+boiled a whole pool at once; the air in the brush is no longer warmed directly either.) `view.wgsl` `thermal` colours each drawn particle by its temperature, 80 %
 over its own colour, when the view's `mode` is 1. In the viewer: mode `heat` (H), warm or cool, and the `temperature`
 box (T). `cargo run --release -p jp-harness --example heattool` checks it headless and writes `public/heat/tool.png`.
 
