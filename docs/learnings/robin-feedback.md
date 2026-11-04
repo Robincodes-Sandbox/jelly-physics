@@ -123,3 +123,7 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   The same in every liquid, lava included: *"it should slow the bullet down a suitable amount based on the actual
   properties of the material and also see a suitable splash at the surface ... pushing some material backwards along
   the path"*. Drag from the liquid's density and viscosity, and a splash made by the solve.
+- 2026-11-04, fire: *"we should assume oxygen is available in a 3D space ... even tho we simulate in a 2D plane we sort
+  of assume this is happening in a sort of 3D world ... the amount of oxygen available for flames should be much less
+  bounded. Only in cases where e.g. a fire is happening in an enclosed space or underground"*. The slice is a cut
+  through a 3D world: open air feeds through its faces, enclosed spaces don't (#154). A wide tar fire burned low.
