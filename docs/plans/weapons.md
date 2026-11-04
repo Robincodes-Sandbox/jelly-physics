@@ -180,7 +180,16 @@ Done (1, laser heat, #111):
 - Not changed: ground (packed sand, concrete, wood) holds no particles, so the laser's heat in it lives in jp-play's
   per-cell map and the temperature view cannot show it; only the melt it makes (lava particles) shows hot.
 
-Next: 2, grenades visible (#113).
+Done (2, #113, 69cef13): the grenade drawn to size in flight (103 x 40 mm capsule, olive with a pale rim, was a 2.7 px
+dark square on a dark backdrop) and hidden once seated (fly header kind 3), only its flashes showing; a marker smoke
+trail laid into the air grid along its path (`trail_soot_kg_m` 20 mg/m, 2 kJ/m so it rises, 3 cm puffs; a game choice,
+labelled in the row); seated, it goes on by its Poncelet depth at its whole speed, stopping short of the far side:
+1.5 cm in packed sand at 76 m/s, 11.3 cm at 241 m/s (launcher.rs law test). Speed kept at 76 m/s, right for the
+40x46 mm (M203/M320/M433); the high-velocity 40x53 mm (Mk 19) is about 241 m/s, noted in the row if "quite fast" means
+that. Still `~/Movies/jelly-guns/round6-launcher-sand.png` (the trail reads as a pale streak).
+
+Next: 3, the slow rocket (#112, #174): about 1 s across the default scene, motor visible from launch, rising smoke
+trail in the air grid, stated as a game choice in the row.
 
 ### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
 
