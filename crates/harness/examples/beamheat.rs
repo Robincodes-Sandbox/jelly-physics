@@ -60,15 +60,16 @@ fn main() -> Result<(), String> {
         took += live.matter.take_beam_j();
         if t % (hz / 2) == 0 || t == ticks {
             live.matter.read_particles(&mut p)?;
-            let temps: Vec<(f32, f32, f32)> = (0..p.x_m.len())
-                .filter(|&i| p.material[i] == sand.0)
-                .map(|i| (p.x_m[i], p.y_m[i], row.temperature_at(p.enthalpy_j_kg[i])))
-                .collect();
+            let temps: Vec<(f32, f32, f32)> =
+                (0..p.x_m.len()).filter(|&i| p.material[i] == sand.0).map(|i| (p.x_m[i], p.y_m[i], row.temperature_at(p.enthalpy_j_kg[i]))).collect();
             let hot: Vec<_> = temps.iter().filter(|t| t.2 > 100.0).collect();
             let hottest = temps.iter().map(|t| t.2).fold(f32::MIN, f32::max);
             if t == ticks {
                 // The lit volume is the warmed particles' (past 100 C); P t eps / (rho c V) against their mean rise.
-                let kg: f64 = (0..p.x_m.len()).filter(|&i| p.material[i] == sand.0 && row.temperature_at(p.enthalpy_j_kg[i]) > 100.0).map(|i| f64::from(p.mass_kg[i])).sum();
+                let kg: f64 = (0..p.x_m.len())
+                    .filter(|&i| p.material[i] == sand.0 && row.temperature_at(p.enthalpy_j_kg[i]) > 100.0)
+                    .map(|i| f64::from(p.mass_kg[i]))
+                    .sum();
                 let v = kg / f64::from(row.density_kg_m3);
                 let want = asked * f64::from(row.emissivity) / (f64::from(row.density_kg_m3 * row.specific_heat_j_kg_k) * v);
                 let rise = hot.iter().map(|t| f64::from(t.2) - 20.0).sum::<f64>() / hot.len().max(1) as f64;

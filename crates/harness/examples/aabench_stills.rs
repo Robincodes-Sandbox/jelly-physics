@@ -12,8 +12,7 @@ use jp_render::Image;
 use jp_sim::{Command, PixelRect};
 use std::path::PathBuf;
 
-const RULES: [(Smoothing, &str); 4] =
-    [(Smoothing::Off, "off"), (Smoothing::Corners, "epx"), (Smoothing::Slopes, "slopes"), (Smoothing::Contours, "contours")];
+const RULES: [(Smoothing, &str); 4] = [(Smoothing::Off, "off"), (Smoothing::Corners, "epx"), (Smoothing::Slopes, "slopes"), (Smoothing::Contours, "contours")];
 const SCREEN: (u32, u32) = (1920, 1080);
 const CROP: usize = 160;
 const SETTLE_S: f32 = 3.0;
@@ -100,22 +99,12 @@ fn main() -> Result<(), String> {
         let parts = live.read_particles()?;
         let (vw, vh) = (look.w as f32, look.h as f32);
         let scale = (SCREEN.0 as f32 / vw).min(SCREEN.1 as f32 / vh);
-        let map = Map {
-            scale,
-            ox: 0.5 * (SCREEN.0 as f32 - vw * scale),
-            oy: 0.5 * (SCREEN.1 as f32 - vh * scale),
-            vx0: look.x0 as f32,
-            vy0: look.y0 as f32,
-            vh,
-        };
+        let map =
+            Map { scale, ox: 0.5 * (SCREEN.0 as f32 - vw * scale), oy: 0.5 * (SCREEN.1 as f32 - vh * scale), vx0: look.x0 as f32, vy0: look.y0 as f32, vh };
         // The sand heap's right flank, where it stands at half its peak short of the gravel; the gravel's top middle;
         // the water's surface left of the splash; the disc's upper left.
         let peak = top(&parts, pm, w0, w0 + 110.0 * k);
-        let flank = (0..110)
-            .rev()
-            .map(|i| w0 + i as f32 * k)
-            .find(|&x| top(&parts, pm, x, x + k) > w0 + 0.5 * (peak - w0))
-            .unwrap_or(w0 + 60.0 * k);
+        let flank = (0..110).rev().map(|i| w0 + i as f32 * k).find(|&x| top(&parts, pm, x, x + k) > w0 + 0.5 * (peak - w0)).unwrap_or(w0 + 60.0 * k);
         let places = [
             (flank, w0 + 0.5 * (peak - w0)),
             (w0 + 180.0 * k, top(&parts, pm, w0 + 175.0 * k, w0 + 185.0 * k)),

@@ -19,8 +19,7 @@ use shapes::Shape;
 use std::fmt::Write as _;
 use std::path::Path;
 
-const RULES: [(Smoothing, &str); 4] =
-    [(Smoothing::Off, "off"), (Smoothing::Corners, "epx"), (Smoothing::Slopes, "slopes"), (Smoothing::Contours, "contours")];
+const RULES: [(Smoothing, &str); 4] = [(Smoothing::Off, "off"), (Smoothing::Corners, "epx"), (Smoothing::Slopes, "slopes"), (Smoothing::Contours, "contours")];
 const SCREEN: (u32, u32) = (1920, 1080);
 const BIG: (u32, u32) = (2560, 1440);
 /// Seconds the pool settles before it is measured.

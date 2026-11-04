@@ -273,7 +273,11 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
     // deeper the harder it hit, and stops short of coming out of the far side.
     let seat_in = |n: &mut Nade, c: crate::Cell, x: f32, y: f32| {
         let sp = n.v[0].hypot(n.v[1]);
-        let depth = if gun.impact_fuze { 0.0 } else { m.props(c.material).map_or(0.0, |p| poncelet_depth_m(sp, mass_kg, area, p.density_kg_m3, p.impact_pa, CD_SOLID)) };
+        let depth = if gun.impact_fuze {
+            0.0
+        } else {
+            m.props(c.material).map_or(0.0, |p| poncelet_depth_m(sp, mass_kg, area, p.density_kg_m3, p.impact_pa, CD_SOLID))
+        };
         let u = if sp > 0.0 { [n.v[0] / sp, n.v[1] / sp] } else { [0.0, 0.0] };
         let (mut ex, mut ey) = (x, y);
         let steps = ((depth / px_m * 2.0).floor().max(0.0) as usize).min(EMBED_STEPS_MAX);

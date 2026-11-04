@@ -289,7 +289,8 @@ impl Heat {
         out_init[16..].fill(0x8000);
         let out = gpu.storage_init("heat to air", bytemuck::cast_slice(&out_init));
         let gas = gpu.storage("fire and smoke", 32 * u64::from(GAS_SLOTS));
-        let m = gpu.module("heat", &format!("{}{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/pool.wgsl"), include_str!("shaders/gas.wgsl")), 10);
+        let m =
+            gpu.module("heat", &format!("{}{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/pool.wgsl"), include_str!("shaders/gas.wgsl")), 10);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
         let bufs = [b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q, &gas];
         let bind = gpu.bind(&m, Cfg { d: 0, ..c }, params, &bufs);
@@ -523,8 +524,8 @@ impl Heat {
         self.to_air_j = (f64::from(w[0]) - f64::from(w[3]) - f64::from(w[5])) * f64::from(self.heat_unit);
         self.gas_px = [w[6].max(0) as u32, w[7].max(0) as u32];
         self.boiled_kg = [w[1], w[2]].map(|u| f64::from(u) * f64::from(self.air.scale.unit_kg));
-        self.column_sources = [f64::from(w[11]) * f64::from(self.air.scale.unit_kg),
-            f64::from(w[12]) * f64::from(self.heat_unit), f64::from(w[13]) * f64::from(self.heat_unit)];
+        self.column_sources =
+            [f64::from(w[11]) * f64::from(self.air.scale.unit_kg), f64::from(w[12]) * f64::from(self.heat_unit), f64::from(w[13]) * f64::from(self.heat_unit)];
         self.dissolved_kg = f64::from(w[4]) * f64::from(self.salt_unit_kg);
         // The guard's words are not zeroed with the tick's (word 8 is the gas clock): read, then cleared.
         self.clamp_j = [w[9], w[10]].map(|q| f64::from(q) * f64::from(self.heat_unit));

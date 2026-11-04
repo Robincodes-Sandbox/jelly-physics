@@ -28,7 +28,7 @@ fn main() -> Result<(), String> {
     let poured = a.get(5).map(String::as_str) == Some("pour");
     let pour_s: f32 = if poured { a.get(6).and_then(|v| v.parse().ok()).unwrap_or(3.0) } else { 0.0 };
     if !poured {
-    c.push(Command::Fill { material: sand, rect: PixelRect { x0: WALL + px0, y0: WALL, x1: WALL + px1, y1: WALL + ph } });
+        c.push(Command::Fill { material: sand, rect: PixelRect { x0: WALL + px0, y0: WALL, x1: WALL + px1, y1: WALL + ph } });
     }
     sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let (w, h) = (sc.view.w as u32, sc.view.h as u32);
@@ -55,7 +55,11 @@ fn main() -> Result<(), String> {
             live.erase(cx - 15, fy + 12, cx + 15, fy + 28);
         }
         let pour = t >= t_drop && t < t_stop && !dig;
-        let input = if t < t_start { Input { x: nx, y: ny, pour: true, width_px: 32, material: sand.0, ..Input::default() } } else { Input { x: tx, y: ty, pour, width_px: 8, material: sand.0, ..Input::default() } };
+        let input = if t < t_start {
+            Input { x: nx, y: ny, pour: true, width_px: 32, material: sand.0, ..Input::default() }
+        } else {
+            Input { x: tx, y: ty, pour, width_px: 8, material: sand.0, ..Input::default() }
+        };
         live.tick(dt, input)?;
         let (cw, _, rgba) = live.capture()?;
         for y in CROP.1..CROP.1 + CROP.3 {

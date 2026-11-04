@@ -171,7 +171,11 @@ mod tests {
         let taken = Taken::new(&table, &settings);
         let top = (1..=table.len() as u16).filter(|&id| taken.of(id).is_some()).max().unwrap();
         // The view's grain flags hold id plus one in the same bits, so the top id is one short of the width.
-        assert!((top as usize) < MATERIALS - 1, "material id {top} is taken by the GPU but ids stop at {}: widen MATERIAL_BITS and every shader path it names", MATERIALS - 2);
+        assert!(
+            (top as usize) < MATERIALS - 1,
+            "material id {top} is taken by the GPU but ids stop at {}: widen MATERIAL_BITS and every shader path it names",
+            MATERIALS - 2
+        );
         assert!(taken.kinematic().len() == MATERIALS);
     }
 }

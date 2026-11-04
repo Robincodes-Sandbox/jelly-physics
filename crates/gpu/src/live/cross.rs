@@ -87,7 +87,9 @@ impl Cross {
         let visc = std::array::from_fn(|m| curve(m).filter(|_| nu[m] > 0.0).map_or([nu[m], 0.0, 0.0, 0.0], |(_, hot, cold, slope)| [nu[m], hot, cold, slope]));
         // The look's slope for a grain is its repose, tan phi from the material's friction angle.
         let grain = matter.taken.grain_mask();
-        let tan = |m: usize| if grain[m / 32] >> (m % 32) & 1 == 1 { look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)) } else { 0.0 };
+        let tan = |m: usize| {
+            if grain[m / 32] >> (m % 32) & 1 == 1 { look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)) } else { 0.0 }
+        };
         let tanphi = std::array::from_fn(|k| std::array::from_fn(|j| tan(4 * k + j)));
         c.xp = Xp {
             w,

@@ -146,7 +146,9 @@ impl Tracker {
         self.burned_kg += a.burned_kg;
         self.boiled_kg[0] += a.boiled_kg[0];
         self.boiled_kg[1] += a.boiled_kg[1];
-        for (sum, got) in self.column_sources.iter_mut().zip(a.column_sources) { *sum += got; }
+        for (sum, got) in self.column_sources.iter_mut().zip(a.column_sources) {
+            *sum += got;
+        }
         self.clamped_j += a.clamped_j;
         self.heat_clamp_j[0] += sim.last.matter.heat_clamp_j[0];
         self.heat_clamp_j[1] += sim.last.matter.heat_clamp_j[1];
@@ -519,7 +521,8 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 }
             }
         }
-        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" | "o2_core" | "o2_edge" | "flame_core_c" => look(name, tr),
+        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" | "o2_core"
+        | "o2_edge" | "flame_core_c" => look(name, tr),
         name if name.starts_with("air_")
             || name.ends_with("_per_fuel")
             || name == "radiant_fraction"
@@ -559,15 +562,14 @@ fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
     let a = &sim.last.matter.air;
     let has = |s: usize| a.kg[s] + tr.air_out_kg[s];
     let per = |v: f64| if tr.burned_kg > 0.0 { v / tr.burned_kg } else { f64::NAN };
-    let balance = a.heat_j + tr.air_out_j + tr.radiated_j + tr.clamped_j
-        - tr.tool_j - tr.column_sources[2] - tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg);
+    let balance =
+        a.heat_j + tr.air_out_j + tr.radiated_j + tr.clamped_j - tr.tool_j - tr.column_sources[2] - tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg);
     match name {
         "air_heat_j" => a.heat_j,
         "air_column_fuel_kg" => tr.column_sources[0],
         "air_column_heat_j" => tr.column_sources[1],
         "air_energy_balance_j" => balance,
-        "air_energy_error" => balance / (tr.tool_j.abs() + tr.column_sources[2].abs()
-            + tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg)).max(1.0),
+        "air_energy_error" => balance / (tr.tool_j.abs() + tr.column_sources[2].abs() + tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg)).max(1.0),
         "air_hottest_c" => f64::from(a.hottest_c),
         "air_speed_max" => f64::from(a.fastest_m_s),
         "air_non_finite" => f64::from(a.non_finite),

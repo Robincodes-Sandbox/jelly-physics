@@ -377,7 +377,8 @@ impl GpuMatter {
             slip: &slipc,
         };
         let mut zero_v = zero_op;
-        let (viscous_pre, viscous_ops, probe) = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
+        let (viscous_pre, viscous_ops, probe) =
+            viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
         let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));
         ops.push(Op { pipe: gpu.pipe(&grid_m, "forces"), bind: gb, groups: gp(nf) });
         let body_faces_at = ops.len();
@@ -420,8 +421,9 @@ impl GpuMatter {
         let settling: Vec<[f32; 4]> = (0..taken::MATERIALS)
             .map(|id| {
                 let fl = fluidity.get(id).copied().unwrap_or(0.0);
-                table.get(jp_materials::MaterialId(id as u16)).map_or([0.0, 0.0, 0.0, fl], |m|
-                    [m.grain_diameter_m, m.particle_density_kg_m3 / rho_ref, reference_nu, fl])
+                table
+                    .get(jp_materials::MaterialId(id as u16))
+                    .map_or([0.0, 0.0, 0.0, fl], |m| [m.grain_diameter_m, m.particle_density_kg_m3 / rho_ref, reference_nu, fl])
             })
             .collect();
         let settling = gpu.storage_init("grain settling materials", bytemuck::cast_slice(&settling));
