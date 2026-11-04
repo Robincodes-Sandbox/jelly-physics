@@ -5,7 +5,7 @@
 
 use jp_materials::{Family, MaterialId, Table};
 use jp_play::flight::Flown;
-use jp_play::rocket::burn;
+use jp_play::rocket::{boost, burn};
 use jp_play::{Cell, Kind, Matter, Play, Props};
 
 const PIXEL_M: f32 = 0.015;
@@ -135,6 +135,12 @@ fn the_motors_energy_is_the_rockets_kinetic_energy_gained_and_the_exhausts_heat(
     let chem = f64::from(mo.propellant_kg) * f64::from(mo.energy_j_kg);
     assert!(((ke + heat) / chem - 1.0).abs() < 1e-3, "ke {ke} + heat {heat} against {chem}");
     assert!((soot / (f64::from(mo.propellant_kg * mo.soot_kg_kg)) - 1.0).abs() < 1e-3);
+    // The booster: its charge less the rocket's kinetic energy at the muzzle, the slab's slice, half out of each end.
+    let b = boost(&mo, &gun, (100.0, 50.0), 0.0, PIXEL_M);
+    let slice = 3.0 * PIXEL_M / (4.0 * mo.plume_m);
+    let want = (mo.booster_kg * mo.energy_j_kg - 0.5 * gun.mass_kg * gun.speed_m_s.powi(2)) * slice;
+    assert_eq!(b.len(), 2);
+    assert!(((b[0][4] + b[1][4]) / want - 1.0).abs() < 1e-5 && (100.0 - b[1][0] - mo.tube_m / PIXEL_M).abs() < 1e-3, "{b:?}");
 }
 
 #[test]

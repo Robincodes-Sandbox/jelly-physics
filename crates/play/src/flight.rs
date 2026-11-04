@@ -3,7 +3,7 @@
 
 use crate::impact::{CD_SOLID, Impacts, Strike, Wet, poncelet_depth_m, strike_wet};
 use crate::blast::{Blast, detonate};
-use crate::rocket::{burn, exhaust};
+use crate::rocket::{boost, burn, exhaust};
 use crate::{Charge, Draws, Gun, Kind, Matter, cell};
 
 /// Each pellet's muzzle speed varies uniformly by this share of the gun's, in all.
@@ -76,6 +76,8 @@ pub struct Flight {
     pub nades: Vec<Nade>,
     /// Muzzle blasts of shots fired since the last step: x, y, aim, propellant kg, muzzle speed.
     muzzles: Vec<([f32; 2], f32, f32, f32)>,
+    /// Rockets fired since the last step, for their boosters' gas: gun, x, y, aim.
+    boosts: Vec<(usize, [f32; 2], f32)>,
     shots: i64,
     bursts: i64,
 }
@@ -86,6 +88,7 @@ impl Flight {
         self.rounds.clear();
         self.nades.clear();
         self.muzzles.clear();
+        self.boosts.clear();
     }
 
     /// A shot of `g` (index `gun`) from (x, y) aimed `aim_rad` from +x, each round drawn into the spread and its speed
@@ -94,6 +97,9 @@ impl Flight {
         self.shots += 1;
         if g.propellant_g > 0.0 && g.fuse_s.is_none() {
             self.muzzles.push(([x, y], aim_rad, g.propellant_g * 1e-3, g.speed_m_s));
+        }
+        if g.motor.is_some() {
+            self.boosts.push((gun, [x, y], aim_rad));
         }
         let mut impulse = 0.0;
         for p in 0..g.pellets {
@@ -145,6 +151,15 @@ impl Flight {
             out.push(Flown::Round { id: r.id, mass_kg: r.mass_kg, from, v0: s0, strike: st, ricochet, done });
         }
         // The gas after the rounds have bored their lines, so it cannot open the way ahead of them.
+        let mut boosts = Vec::new();
+        for (k, at, aim) in std::mem::take(&mut self.boosts) {
+            if let Some((gun, mo)) = guns.get(k).and_then(|gun| gun.motor.as_ref().map(|mo| (gun, mo))) {
+                boosts.extend(boost(mo, gun, (at[0], at[1]), aim, m.pixel_m()));
+            }
+        }
+        if !boosts.is_empty() {
+            out.push(Flown::Exhaust { puffs: boosts });
+        }
         for (at, aim, kg, speed) in std::mem::take(&mut self.muzzles) {
             let mut st = crate::impact::muzzle_blast(m, draws, (at[0], at[1]), aim, kg, speed);
             st.events.extend_from_slice(&crate::impact::smoke(at, aim, kg, m.pixel_m()));

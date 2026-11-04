@@ -32,13 +32,19 @@ pub struct Motor {
     pub soot_kg_kg: f32,
     /// The plume's radius, m.
     pub plume_m: f32,
+    /// The booster's charge, kg: burnt in the tube at the shot, its gas out of both ends (the launcher is recoilless).
+    #[serde(default)]
+    pub booster_kg: f32,
+    /// The tube's length, m: the backblast leaves its rear end.
+    #[serde(default)]
+    pub tube_m: f32,
     pub source: String,
 }
 
 impl Motor {
     /// Whether the values are usable: finite, the propellant less than the rocket's `mass_kg`, a burn that lasts.
     pub fn valid(&self, mass_kg: f32) -> bool {
-        let v = [self.propellant_kg, self.exhaust_m_s, self.burn_s, self.delay_s, self.energy_j_kg, self.soot_kg_kg, self.plume_m];
+        let v = [self.propellant_kg, self.exhaust_m_s, self.burn_s, self.delay_s, self.energy_j_kg, self.soot_kg_kg, self.plume_m, self.booster_kg, self.tube_m];
         v.iter().all(|x| x.is_finite() && *x >= 0.0) && self.propellant_kg < mass_kg && self.burn_s > 0.0
     }
 
@@ -97,4 +103,19 @@ pub fn exhaust(motor: &Motor, b: Burn, from: [f32; 2], to: [f32; 2], pixel_m: f3
             [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f, motor.plume_m, b.soot_kg * share, b.heat_j * share]
         })
         .collect()
+}
+
+/// The booster's gas at a shot of `gun` from (x, y) world pixels aimed `aim_rad`: its charge's energy less the rocket's
+/// kinetic energy at the muzzle is heat, with its soot, half at the muzzle and half out of the tube's rear; the slab's
+/// slice of each, as [`exhaust`]'s puffs.
+pub fn boost(motor: &Motor, gun: &crate::Gun, (x, y): (f32, f32), aim_rad: f32, pixel_m: f32) -> Vec<[f32; 5]> {
+    if motor.booster_kg <= 0.0 || motor.plume_m <= 0.0 || pixel_m <= 0.0 {
+        return Vec::new();
+    }
+    let heat = (motor.booster_kg * motor.energy_j_kg - 0.5 * gun.mass_kg * gun.speed_m_s * gun.speed_m_s).max(0.0);
+    let half = 0.5 * (3.0 * pixel_m / (4.0 * motor.plume_m)).min(1.0);
+    let (soot, heat) = (motor.booster_kg * motor.soot_kg_kg * half, heat * half);
+    let back = motor.tube_m / pixel_m;
+    let (bx, by) = (x - aim_rad.cos() * back, y - aim_rad.sin() * back);
+    vec![[x, y, motor.plume_m, soot, heat], [bx, by, motor.plume_m, soot, heat]]
 }

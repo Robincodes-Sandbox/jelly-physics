@@ -109,7 +109,9 @@ delay_s = 0.1
 energy_j_kg = 5.0e6
 soot_kg_kg = 0.01
 plume_m = 0.1
-source = "Double-base propellant: specific impulse about 200 s, so about 1960 m/s of effective exhaust speed, and 4.5 to 5 MJ/kg; 234 g is what Tsiolkovsky asks to go from 115 to 300 m/s on 2.6 kg. Lights about 11 m out (0.1 s) and burns about 0.4 s. Double-base burns clean, so 1 percent soot. Figures from memory, unchecked"
+booster_kg = 0.1
+tube_m = 0.95
+source = "Booster: about 100 g of nitrocellulose powder burnt in the tube, its gas out of both ends, the tube 0.95 m. Double-base propellant: specific impulse about 200 s, so about 1960 m/s of effective exhaust speed, and 4.5 to 5 MJ/kg; 234 g is what Tsiolkovsky asks to go from 115 to 300 m/s on 2.6 kg. Lights about 11 m out (0.1 s) and burns about 0.4 s. Double-base burns clean, so 1 percent soot. Figures from memory, unchecked"
 
 # What a charge does (pixel-game-4#113, #114; jp-play's blast.rs): its energy shared out in three dimensions.
 [charge]
