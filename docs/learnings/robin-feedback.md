@@ -114,3 +114,9 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   behaviour". A cohesive granular reads as snow; foam wants its own behaviour (spray, drainage, collapse), not
   snow's parameters. Also: three new liquids didn't draw at all, because GPU material ids were 5 bits and the cases
   only read positions. A material isn't verified until a recorded check sees it drawn.
+
+- 4 Nov 2026, guns: aim like the hose (arrow direction, not velocity); check units on everything, shots included; the
+  tracer should be a subtle fading zip with sparks, the muzzle flash stronger; impact debris is a few real particles
+  thrown off the surface, not a spray. *"craters need to be formed from actual, you know, the forces, don't do fake
+  craters"*: the round's momentum and energy go into the matter as forces and the solve makes the crater; a scaling law
+  is a check, never the carve.
