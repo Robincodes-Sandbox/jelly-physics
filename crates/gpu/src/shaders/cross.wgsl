@@ -450,7 +450,7 @@ fn spawn(slot: u32, side: u32, x: i32, k: u32, like: u32, v: vec2<f32>, salt: u3
     let wy = (f32(xp.y0 + i32(flat_of(side) * xp.fstride) + r) + 0.5) * P.s;
     let d = parts[like];
     let seed = (((d.m >> 16u) + salt * 61u) & 255u) << 16u;
-    parts[slot] = Part(vec2<f32>(wx, wy), clamp(v, vec2<f32>(-VMAX), vec2<f32>(VMAX)), vec2<f32>(0.0), vec2<f32>(0.0), (d.m & 0xffffu) | seed, d.d, 0u, 0u);
+    parts[slot] = Part(vec2<f32>(wx, wy), clamp(v, vec2<f32>(-VMAX), vec2<f32>(VMAX)), vec2<f32>(0.0), vec2<f32>(0.0), (d.m & 0xffffu) | seed | (d.m & 0x0f000000u), d.d, 0u, 0u);
     let s = state[like];
     state[slot] = State(s.h, s.w, 0u, 0);
 }

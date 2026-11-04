@@ -131,11 +131,16 @@ impl GpuMatter {
     /// The fastest face carrying mass after a phase, and where it is.
     fn top(&self, mass: &[f64], v: &[f32]) -> String {
         let nu = ((self.p.nx + 1) * self.p.ny) as usize;
-        let Some((f, s)) = v.iter().zip(mass).enumerate().filter(|(_, (_, m))| **m > 0.0).map(|(f, (v, _))| (f, v.abs())).max_by(|a, b| a.1.total_cmp(&b.1)) else {
+        let Some((f, s)) = v.iter().zip(mass).enumerate().filter(|(_, (_, m))| **m > 0.0).map(|(f, (v, _))| (f, v.abs())).max_by(|a, b| a.1.total_cmp(&b.1))
+        else {
             return String::new();
         };
         let (h, w) = (self.p.h, self.p.nx as usize);
-        let (x, y) = if f < nu { ((f % (w + 1)) as f32 * h, ((f / (w + 1)) as f32 + 0.5) * h) } else { (((f - nu) % w) as f32 * h + 0.5 * h, ((f - nu) / w) as f32 * h) };
+        let (x, y) = if f < nu {
+            ((f % (w + 1)) as f32 * h, ((f / (w + 1)) as f32 + 0.5) * h)
+        } else {
+            (((f - nu) % w) as f32 * h + 0.5 * h, ((f - nu) / w) as f32 * h)
+        };
         format!("; fastest face {s:.2} m/s at ({:.3}, {:.3})", x + self.p.ox, y + self.p.oy)
     }
 
@@ -188,7 +193,8 @@ impl GpuMatter {
         let parts = self.parts_now(l.np)?;
         if let Some((s0, n0)) = l.start.take() {
             let s1 = self.sums(parts.iter());
-            let note = format!("{} particles in; jet {}", parts.len() as i64 - i64::from(n0), if self.p.pour_sub > 0 { "a volume source" } else { "no source" });
+            let note =
+                format!("{} particles in; jet {}", parts.len() as i64 - i64::from(n0), if self.p.pour_sub > 0 { "a volume source" } else { "no source" });
             l.put(0, "pour", s1.total() - s0.total(), note);
         }
         for k in 1..=n {
@@ -214,7 +220,18 @@ impl GpuMatter {
         let (kg, v_sc) = self.grid_ke(&mass, &self.led.vel)?;
         let kind = self.words::<u32>(&self.kind, self.p.ncell)?;
         let in_solid = before.iter().zip(&on).filter(|(q, o)| **o && kind[self.cell_of(q)] == SOLID).count();
-        l.put(k, "scatter", kg - s0.ke - s0.aff, format!("particles ke {:.4e} affine {:.4e}; {in_solid} awake in SOLID cells{}; before it {}", s0.ke, s0.aff, self.top(&mass, &v_sc), self.fastest(&before, &kind)));
+        l.put(
+            k,
+            "scatter",
+            kg - s0.ke - s0.aff,
+            format!(
+                "particles ke {:.4e} affine {:.4e}; {in_solid} awake in SOLID cells{}; before it {}",
+                s0.ke,
+                s0.aff,
+                self.top(&mass, &v_sc),
+                self.fastest(&before, &kind)
+            ),
+        );
         self.run(&self.segment(faces, self.body_faces_at));
         let (kf, v_f) = self.grid_ke(&mass, &self.led.vel)?;
         let gdt = f64::from(self.p.g * self.p.dt);

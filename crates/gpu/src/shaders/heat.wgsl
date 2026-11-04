@@ -500,7 +500,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         d = (1.0 + d) * (1.0 - m.beta * (temp(m, h) - temp(m, m.h0))) - 1.0;
         if (abs(d - parts[k].d) > D_STEP) {
             parts[k].d = d;
-            parts[k].m = parts[k].m & 0x00ffffffu;
+            parts[k].m = parts[k].m & 0x0fffffffu;
         }
     } else if (m.solute != 0u) {
         parts[k].d = d;
@@ -540,6 +540,56 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         parts[k].d = d_to;
     }
     state[k].h = h;
+}
+
+// The laser (pixel-game-4#111): each spot is a ray's stop on loose matter as the game last sensed it, a few frames old,
+// so the walk starts two cells short and goes along the ray to the first cell holding matter. The heat goes in by that
+// cell's absorptance (its emissivity, Kirchhoff) as heat the hand-back shares over the cell's particles by capacity,
+// tallied in out[15]; ground or the box's edge first, none. A cell takes only what brings it to the ceiling, t_hi; the
+// rest is carried on along the ray into the matter beyond, as the ground's melt front carries it (jp-play laser.rs),
+// so the heated column deepens with the energy a square metre and the guard clips only what is left at the walk's end
+// (ground, the box's edge, BEAM_CARRY), put into the last cell given to, where its tally counts it. BEAM_REACH bounds
+// the walk to the first cell and BEAM_CARRY the walk beyond it, both in half-cell steps.
+const BEAM_AT: u32 = 76u;
+const BEAM_MAX: u32 = 16u;
+const BEAM_WORDS: u32 = 8u;
+const BEAM_REACH: u32 = 12u;
+const BEAM_CARRY: u32 = 192u;
+@compute @workgroup_size(256)
+fn beam(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= min(u32(tool[BEAM_AT]), BEAM_MAX)) { return; }
+    let o = BEAM_AT + 4u + k * BEAM_WORDS;
+    let u = vec2<f32>(tool[o + 2u], tool[o + 3u]);
+    var x = vec2<f32>(tool[o], tool[o + 1u]) - 2.0 * P.h * u;
+    var left = -1.0;  // heat units still to place; below zero until the first cell holding matter
+    var last = 0xffffffffu;  // the last cell given to
+    var seen = 0xffffffffu;
+    for (var n = 0u; n < BEAM_REACH + BEAM_CARRY; n++) {
+        if ((left < 0.0 && n >= BEAM_REACH) || left == 0.0) { return; }
+        let g = floor((x - vec2<f32>(P.ox, P.oy)) / P.h);
+        x += 0.5 * P.h * u;
+        if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { break; }
+        let c = u32(g.y) * P.nx + u32(g.x);
+        if (solid[c] != 0u) { break; }
+        if (c == seen) { continue; }
+        seen = c;
+        let a = cell(c);
+        if (a.x <= 0.0) { continue; }
+        if (left < 0.0) {
+            left = round(tool[o + 4u] * a.w);
+            atomicAdd(&out[15], i32(left));
+        }
+        // Its room to the ceiling less what other rays gave it first this tick: given whole, what is over taken back,
+        // so two rays on one cell never overfill it.
+        let room = max(floor((t_hi() - a.y) * a.x / heat_unit()), 0.0);
+        let had = f32(atomicAdd(&cells[CS * c + 10u], i32(left)));
+        let fit = clamp(room - had, 0.0, left);
+        if (fit < left) { atomicSub(&cells[CS * c + 10u], i32(left - fit)); }
+        left -= fit;
+        last = c;
+    }
+    if (left > 0.0 && last != 0xffffffffu) { atomicAdd(&cells[CS * last + 10u], i32(left)); }
 }
 
 // Dissolving (ADR 0053), after the hand-back: a solute grain gives up salt to the solvent in its own cell and the four
