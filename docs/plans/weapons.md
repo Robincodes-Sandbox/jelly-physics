@@ -184,9 +184,13 @@ Done (code, data, law tests):
   (seat depth and bounce, 76 and 241 m/s); rocket.rs's burn and fuze tests on the slowed clock. pad-check waits up
   to 6 s / 8 s for the launcher's and rocket's blasts.
 
-Next: web build, guns-speed on the new build (expect rifle ~246 px a tick, pistol ~98, shotgun ~109, launcher ~21,
-rocket ~1.4), stills `~/Movies/jelly-guns/178-*.png` (`--still ~/Movies/jelly-guns`), gate, branch-viewers guns,
-viewer-check, pad-check, ff master, tix note.
+Measured on the built viewer (`node tools/guns-speed.mjs https://pixel-game-4.projects.localhost/b/guns/`), world px a
+tick against the expected speed over slow: rifle 252 (226.8 m/s seen, 908 real reported), pistol 100.5 (90.5, real
+363), shotgun 112 (100.8, real 404), launcher 21.3 (19.2 m/s), rocket 1.41 out of the tube (1.27 m/s), 1.67 by tick
+90. The rifle still crosses the sandbox in two ticks. Stills `~/Movies/jelly-guns/178-{rifle,pistol,shotgun,launcher,rocket}.png`.
+Checks at df8edb2: `cargo test --release -p jp-play`, `tools/gate.sh` green (178 passed), web build committed,
+branch viewer updated, viewer-check and pad-check exit 0 (launcher and rocket both go off). Not run: game-check,
+whose pistol `seen_share` band ("lands within 3 ticks") may move with the slower rounds; left unwidened.
 
 ### Round six: laser heat, visible grenades, slow rocket, impact smoke and debris, trails (#111, #113, #112, #176, #175) -- hand-over
 
