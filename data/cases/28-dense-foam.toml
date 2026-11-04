@@ -1,0 +1,183 @@
+# Four materials (pixel-game-4#127, #128): foam, and bromine, Clerici solution and galinstan between brine and mercury.
+
+[[case]]
+id = "dense-foam/liquids-stratify"
+category = "liquid"
+title = "five liquids stacked the wrong way up sort themselves by density"
+about = "A column 20 px wide: water 6 px deep at the floor, then bromine (3103 kg/m3), Clerici solution (4250), galinstan (6440) and mercury (13534) each 3 px, so the heaviest starts on top. Each centre of mass should end in the order of density, mercury lowest."
+world = [20, 40]
+seconds = 8
+[[case.do]]
+fill = "water"
+rect = [0, 0, 20, 6]
+[[case.do]]
+fill = "bromine"
+rect = [0, 6, 20, 9]
+[[case.do]]
+fill = "clerici solution"
+rect = [0, 9, 20, 12]
+[[case.do]]
+fill = "galinstan"
+rect = [0, 12, 20, 15]
+[[case.do]]
+fill = "mercury"
+rect = [0, 15, 20, 18]
+[[case.series]]
+name = "water_y"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "bromine_y"
+measure = "com_y_px"
+material = "bromine"
+[[case.series]]
+name = "clerici_y"
+measure = "com_y_px"
+material = "clerici solution"
+[[case.series]]
+name = "galinstan_y"
+measure = "com_y_px"
+material = "galinstan"
+[[case.series]]
+name = "mercury_y"
+measure = "com_y_px"
+material = "mercury"
+[[case.series]]
+name = "speed"
+measure = "speed_max"
+[[case.expect]]
+series = "mercury_y"
+reduce = "mean"
+from = 6.0
+range = [1.0, 3.0]
+kind = "law"
+basis = "mercury at 13534 sinks to the floor: a layer 3 px thick at full width has its centre at 1.5 px (2.0 once the others settle on it). Started inverted (water at 3 px, mercury at 16.5). CPU 2.0 (4 Nov 2026)"
+[[case.expect]]
+series = "galinstan_y"
+reduce = "mean"
+from = 6.0
+range = [3.0, 6.5]
+kind = "law"
+basis = "galinstan at 6440 settles directly over the mercury, a 3 px layer centred about 4 px up (5.7 on the GPU, a pixel looser). Started inverted (water at 3 px, mercury at 16.5). CPU 4.0 (4 Nov 2026)"
+[[case.expect]]
+series = "clerici_y"
+reduce = "mean"
+from = 6.0
+range = [6.0, 9.0]
+kind = "law"
+basis = "Clerici solution at 4250 over galinstan, centre about 7.5 px. Started inverted (water at 3 px, mercury at 16.5). CPU 7.6 (4 Nov 2026)"
+[[case.expect]]
+series = "bromine_y"
+reduce = "mean"
+from = 6.0
+range = [8.5, 11.5]
+kind = "law"
+basis = "bromine at 3103 over Clerici solution, centre about 10 px. Started inverted (water at 3 px, mercury at 16.5). CPU 10.0 (4 Nov 2026)"
+[[case.expect]]
+series = "water_y"
+reduce = "mean"
+from = 6.0
+range = [12.5, 16.5]
+kind = "law"
+basis = "water at 998 on top, about 14.5 px; the five bands do not overlap, so the order is density order. Started inverted (water at 3 px, mercury at 16.5). CPU 14.5 (4 Nov 2026)"
+
+[[case]]
+id = "dense-foam/foam-floats-water"
+category = "snow"
+title = "foam poured onto a pool of water floats on it and stays piled"
+about = "Water 60 px wide and 8 deep; foam at 100 kg/m3 poured from 6 px over it for 2 s. Foam is a tenth of water's density, so its underside stays within a pixel or two of the surface (0.1 of its depth below) and its cohesion of 300 Pa holds it in a heap, not a film: the top should stand clearly above the water."
+world = [60, 40]
+seconds = 6
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 8]
+[[case.do]]
+pour = "foam"
+spout = [28, 22, 6]
+rows_per_s = 30
+for_s = 2
+[[case.series]]
+name = "foam_bottom"
+measure = "bottom_px"
+material = "foam"
+[[case.series]]
+name = "foam_top"
+measure = "top_px"
+material = "foam"
+[[case.series]]
+name = "water_level"
+measure = "level_px"
+material = "water"
+[[case.series]]
+name = "speed"
+measure = "speed_max"
+[[case.expect]]
+series = "foam_bottom"
+reduce = "mean"
+from = 4.0
+range = [6.0, 9.5]
+kind = "law"
+basis = "foam at a tenth of water's density floats with its underside at the surface, which is 7.4 px after the foam has taken the pool's corners; below 6 would be sunk a pixel and a half. CPU 7.9 (4 Nov 2026)"
+[[case.expect]]
+series = "foam_top"
+reduce = "last"
+range = [14.0, 24.0]
+kind = "law"
+basis = "the heap stands above the water: at least 6 px over the 7.4 px surface, not spread into a film. CPU 20.2 (4 Nov 2026)"
+[[case.expect]]
+series = "water_level"
+reduce = "last"
+range = [6.5, 8.5]
+kind = "law"
+basis = "the pool stays a pool, 8 px less what the foam displaced at the edges. CPU 7.4 (4 Nov 2026)"
+
+[[case]]
+id = "dense-foam/foam-heap"
+category = "snow"
+title = "foam poured onto a floor piles into a heap"
+about = "Foam at 100 kg/m3, phi 45 deg, cohesion 300 Pa poured for 3 s from 6 px over a bare floor, as snow/pour."
+world = [140, 60]
+seconds = 7
+[[case.do]]
+pour = "foam"
+spout = [66, 40, 8]
+rows_per_s = 30
+for_s = 3
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "foam"
+[[case.series]]
+name = "aspect"
+measure = "heap_aspect"
+material = "foam"
+[[case.series]]
+name = "top"
+measure = "top_px"
+material = "foam"
+[[case.series]]
+name = "front"
+measure = "front_px"
+material = "foam"
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+material = "foam"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [18.0, 65.0]
+kind = "law"
+basis = "a heap, not a film: steeper than 18 deg. Snow poured the same way reads 30.3 deg and aspect 0.96 (snow/pour); foam 24.6 deg. CPU 24.6, GPU 59.2: the GPU heap stands tall and narrow (4 Nov 2026)"
+[[case.expect]]
+series = "aspect"
+reduce = "last"
+range = [0.6, 1.4]
+kind = "law"
+basis = "height over half-width near one, a mound. CPU 0.90, GPU 1.29 (4 Nov 2026)"
+[[case.expect]]
+series = "vmax"
+reduce = "last"
+range = [0.0, 0.5]
+kind = "law"
+basis = "at rest after the pour. CPU 0.10 (4 Nov 2026)"

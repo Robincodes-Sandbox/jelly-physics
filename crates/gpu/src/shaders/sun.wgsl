@@ -60,7 +60,7 @@ fn depth(c: u32, i: u32, lead: ptr<function, bool>) -> vec2<f32> {
     if (air(px)) { return vec2<f32>(0.0); }
     if (t != 0u) { return vec2<f32>(K_SOLID, 0.0); }
     let fl = atomicLoad(&flags[c]);
-    if ((fl & LIQUID) != 0u && ((fl >> LMAT_AT) & 31u) != 0u) { return vec2<f32>(K_LIQUID, 1.0); }
+    if ((fl & LIQUID) != 0u && ((fl >> LMAT_AT) & 63u) != 0u) { return vec2<f32>(K_LIQUID, 1.0); }
     if ((fl & SPRAY) != 0u) { return vec2<f32>(K_SPRAY, 0.0); }
     return vec2<f32>(K_GRAIN, 0.0);
 }
@@ -192,7 +192,7 @@ fn sun_shade(@builtin(global_invocation_id) id: vec3<u32>) {
     // The edge the sun meets: its neighbour towards the sun is air.
     if (x + 1u < ctl.vw && y + 1u < ctl.vh && air(img[c + ctl.vw + 1u])) { f += RIM * sun; }
     let fl = atomicLoad(&flags[c]);
-    if ((fl & LIQUID) != 0u && ((fl >> LMAT_AT) & 31u) != 0u) {
+    if ((fl & LIQUID) != 0u && ((fl >> LMAT_AT) & 63u) != 0u) {
         f += SHIMMER * sun * exp(-lit[2u * c + 1u] / SHIMMER_FADE) * shimmer(x, y);
     }
     let rgb = min(vec3<f32>(f32(px & 255u), f32((px >> 8u) & 255u), f32((px >> 16u) & 255u)) * f + 0.5, vec3<f32>(255.0));

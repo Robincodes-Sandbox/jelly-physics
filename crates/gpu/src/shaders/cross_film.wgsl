@@ -20,7 +20,7 @@ fn film_of(side: u32, x: u32) -> f32 {
 // How much thinner a viscous particle of material m at enthalpy h is than at its hot point, as viscosity_mu.wgsl's
 // curve: under 1 as it cools, held at the cold point.
 fn thinness(m: u32, h: f32) -> f32 {
-    let c = xp.visc[min(m, 31u)];
+    let c = xp.visc[min(m, 63u)];
     let r = exp(-c.w * (c.y - max(h, c.z)));
     return select(1.0, clamp(r, 0.0, RMAX), r == r && c.w != 0.0);
 }

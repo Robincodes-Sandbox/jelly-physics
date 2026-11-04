@@ -1,0 +1,78 @@
+# Dry corn starch, pixel-game-4#163. Repose is not the internal friction angle.
+[[case]]
+id = "flour/heap"
+category = "granular"
+title = "dry cornflour piles steeply and stops creeping"
+about = "A three-second pour of cohesive corn starch. Observe for 15 seconds after pouring; no sleep thresholds changed."
+world = [400, 224]
+flats = 1
+setup = "floor"
+sea_px = 0
+cross = false
+depth_look = false
+gpu_only = true
+sample_hz = 2
+seconds = 18
+[[case.do]]
+pour = "flour"
+x = 0.5
+y = 0.8
+width = 32
+for_s = 3
+[[case.series]]
+name = "repose"
+measure = "repose_deg"
+material = "flour"
+[[case.series]]
+name = "asleep"
+measure = "asleep_share"
+material = "flour"
+[[case.series]]
+name = "speed"
+measure = "speed_mean_px_s"
+material = "flour"
+[[case.expect]]
+series = "repose"
+reduce = "last"
+range = [45, 60]
+kind = "law"
+basis = "Stasiak et al 2013 table2 maize starch repose 52.2 deg (6 percent moisture), 56 deg (12 percent), https://cjfs.agriculturejournals.cz/pdfs/cjf/2013/04/07.pdf; a small pixel heap allows about 7 deg for the fit"
+[[case.expect]]
+series = "speed"
+reduce = "max"
+from = 15
+range = [0, 0.05]
+kind = "look"
+basis = "rest/sand-heap's no-creep contract: under one pixel in 20 s after settling; #140's measured cohesion/friction trap must not be hidden by sleep tolerances"
+[[case.expect]]
+series = "asleep"
+reduce = "min"
+from = 15
+range = [1, 1]
+kind = "look"
+basis = "live sleeping contract: every parcel sleeps, so none creeps; unchanged sleep thresholds, with zero pre-tap displacement separately verified by tools/jitter.mjs"
+
+[[case]]
+id = "flour/water"
+category = "granular"
+title = "micron corn starch sinks slowly through still water"
+about = "A narrow immersed flour cloud. Bulk dry density is 550, true starch density 1500 kg/m3. Pore water is not carried yet (#160)."
+world = [60, 60]
+gpu_only = true
+seconds = 8
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 48]
+[[case.do]]
+fill = "flour"
+rect = [28, 20, 32, 24]
+[[case.series]]
+name = "height"
+measure = "com_y_px"
+material = "flour"
+[[case.expect]]
+series = "height"
+reduce = "last"
+range = [20.5, 22.1]
+kind = "law"
+basis = "ADR0038 Ferguson/Church 2004 C1=18 C2=1, D=13 um rho_s=1500 rho_w=1000 mu=0.001: 0.046 mm/s, 0.024 px in 8 s; cloud starts centred at 22 px. One pixel fitting/packing allowance; buoyant dry bulk parcels would rise and fail this band. Grain size/density: Rowe 2009 Starch monograph."

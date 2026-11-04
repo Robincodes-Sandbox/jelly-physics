@@ -1,7 +1,7 @@
 // Grains across the flats (cross.wgsl): the beds a unit compares and the avalanche it owes. Concatenated after
 // cross.wgsl, whose bindings and words it uses.
 
-fn tan_phi(m: u32) -> f32 { let k = min(m, 31u); return xp.tanphi[k / 4u][k % 4u]; }
+fn tan_phi(m: u32) -> f32 { let k = min(m, 63u); return xp.tanphi[k / 4u][k % 4u]; }
 // Units either side whose beds a grain level takes the median of: a stray grain is no heap, a heap is wider.
 const GSPAN: u32 = 1u;
 

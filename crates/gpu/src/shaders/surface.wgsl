@@ -47,7 +47,7 @@ const GRAIN_TOP: u32 = 25u;
 const LMAT_AT: u32 = 14u;
 // `view.wgsl`'s flag on matter in flight: a pour's stream of matter that stands is not the heap it falls on. A liquid
 // that levels keeps its pixels, falling or not: a dam break's whole column falls and is still the sea.
-const FALLING: u32 = 0x80000u;
+const FALLING: u32 = 0x100000u;
 // The tallest flat a column is searched through, and the widest a flat's row is: the loops' ceiling.
 const MAX_ROWS: u32 = 4096u;
 
@@ -61,7 +61,7 @@ fn stands(c: u32) -> f32 {
     let fl = flags[c];
     let g = (fl >> GRAIN_AT) & 63u;
     if (g != 0u) { return slope(g - 1u); }
-    let l = (fl >> LMAT_AT) & 31u;
+    let l = (fl >> LMAT_AT) & 63u;
     if ((fl & LIQUID) != 0u && l != 0u) { return slope(l); }
     return 0.0;
 }

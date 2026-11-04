@@ -33,7 +33,18 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
         ),
         Family::Granular => (
             &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio", "permeability_m2"],
-            &["melted", "impact_pa", "soluble_in", "solubility_kg_kg", "diffusivity_m2_s", "grain_m", "crystal_density_kg_m3", "solution_density_kg_m3"],
+            &[
+                "grain_diameter_m",
+                "particle_density_kg_m3",
+                "melted",
+                "impact_pa",
+                "soluble_in",
+                "solubility_kg_kg",
+                "diffusivity_m2_s",
+                "grain_m",
+                "crystal_density_kg_m3",
+                "solution_density_kg_m3",
+            ],
         ),
         Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "debris"]),
     }
@@ -59,6 +70,13 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         }
         if m.boil_c.is_some() != (m.vapour.is_some() && m.vapour_latent_j_kg > 0.0) {
             return fail("boil_c, vapour and a positive vapour_latent_j_kg come together".into());
+        }
+        if !((m.grain_diameter_m == 0.0 && m.particle_density_kg_m3 == 0.0)
+            || (m.grain_diameter_m > 0.0 && m.grain_diameter_m <= 0.1 && m.particle_density_kg_m3 > 0.0 && m.particle_density_kg_m3 <= 1e5))
+            || !m.grain_diameter_m.is_finite()
+            || !m.particle_density_kg_m3.is_finite()
+        {
+            return fail("grain_diameter_m (0..0.1 m) and particle_density_kg_m3 (0..1e5) must be positive together".into());
         }
         // Dissolving (ADR 0053): all its keys or none, positive, into a liquid in the table.
         let solute = [m.solubility_kg_kg, m.diffusivity_m2_s, m.grain_m, m.crystal_density_kg_m3, m.solution_density_kg_m3];

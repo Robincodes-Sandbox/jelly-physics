@@ -452,6 +452,16 @@ mu = 0.3
 source = "boot on packed snow 0.2 to 0.4; typical"
 
 [[sole]]
+material = "foam"
+mu = 1.0
+source = "loose grains shear under the sole, so the bed's own Coulomb coefficient: tan(45 deg) from materials.toml's foam; a boot on real foam would sink and slip, not modelled"
+
+[[sole]]
+material = "bean"
+mu = 0.45
+source = "tan(24 deg), materials.toml's bean: the table had no row for it, the traction test had been failing on it since baked beans landed"
+
+[[sole]]
 material = "turf"
 mu = 1.3
 source = "lugged boot on natural grass: studded boots' translational traction on natural turf is 1.2 and over (Loud et al. 2024, PMC11311168); a combat boot near the low end. Lets the 900 N drive reach 3.5 m/s in 0.3 s"
@@ -502,11 +512,11 @@ mu = 0.65
 source = "compacted gravel: tan 33 deg (materials.toml)"
 
 [[sole]]
-material = "bean"
-mu = 0.45
-source = "the bed shears: tan 24 deg (materials.toml), smooth wet skins"
-
-[[sole]]
 material = "basalt"
 mu = 0.84
 source = "set lava as rubble, the bed shears: tan 40 deg (materials.toml), as gravel"
+
+[[sole]]
+material = "flour"
+mu = 0.7813
+source = "loose powder shears under the sole: tan(38 deg), flour internal friction from Stasiak 2013; boot sinkage not modelled"

@@ -76,3 +76,7 @@ the test holds the two together.
 - Crude and lava: implicit viscosity on the GPU (a weighted CG per velocity component, as `viscosity.rs`), and the
   Stokes cap on slip. After warm start.
 - The `cell` mask has room for 31 materials. The tag keeps 5 bits of material, so ids over 31 share a slot.
+  Amended 4 Nov 2026 (pixel-game-4#129): ids are 1-based, so bromine (32) was the first to share foam's slot (31) and vanish.
+  The GPU now holds 6 bits of id (`taken.rs` `MATERIAL_BITS`): the tag is `(index + 1) << 6 | m`, the liquid flag bits 14 to 19
+  (`FALLING` moved to bit 20), the cell mask two planes, the grain and liquid masks two words, the crossing's tables 64
+  entries. 62 materials fit; a test fails when the table outgrows them.

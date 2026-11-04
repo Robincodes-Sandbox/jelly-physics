@@ -309,7 +309,7 @@ columns mixed, so a pile on one flat was drawn out through the whole depth as a 
   `tan friction_angle_deg` (gravel 40 degrees, soil 0.58), or a viscous liquid's stand, 0.15 a decade of viscosity over
   10 Pa s, at most 0.7 (lava 0.22, tar 0.6). Those two are look constants, not physics: Robin wants lava and tar to
   stay undulating, and a liquid whose relaxation outlasts a session reads as one that stands. Water and anything under
-  10 Pa s level. `view.wgsl` flags the liquid's material (bits 14 to 18) so the scan knows a viscous top; the cones
+  10 Pa s level. `view.wgsl` flags the liquid's material (bits 14 to 18, 14 to 19 since #129) so the scan knows a viscous top; the cones
   take the slope of the column they stand on. Grains do not cross between flats (until "Crossing in depth, grains"
   below).
 - **Viscous liquids keep to their flat** (9cbc89d, a stopgap). The crossing moves volume across the flats' spacing in

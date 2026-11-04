@@ -55,6 +55,12 @@ pub struct Material {
     pub friction_angle_deg: f32,
     #[serde(default)]
     pub cohesion_pa: f32,
+    /// ADR 0038: physical grain size and solid density, independent of a parcel's dry bulk density.
+    /// Optional together; zero retains the existing pixel-blob slip for rows not yet measured.
+    #[serde(default)]
+    pub grain_diameter_m: f32,
+    #[serde(default)]
+    pub particle_density_kg_m3: f32,
     /// Elastoplastic grains (ADR 0009): the elastic response under the yield surface.
     #[serde(default)]
     pub youngs_modulus_pa: f32,
@@ -520,6 +526,10 @@ mod tests {
         let sand = "name='s'\nfamily='granular'\ndensity_kg_m3=1600.0\nfriction_angle_deg=33.0\ncohesion_pa=0.0\nyoungs_modulus_pa=2e6\npoisson_ratio=0.3\npermeability_m2=8.4e-12\ncolour_rgb=[0,0,0]\ncolour_spread=0.1\n{HEAT}source='s'\n";
         let sand = sand.replace("{HEAT}", HEAT);
         Table::parse(&format!("[[material]]\n{sand}")).unwrap();
+        refused(&format!("{sand}grain_diameter_m=13e-6\n"), "must be positive together");
+        refused(&format!("{sand}grain_diameter_m=-1.0\nparticle_density_kg_m3=1500.0\n"), "must be positive together");
+        refused(&format!("{sand}grain_diameter_m=nan\nparticle_density_kg_m3=1500.0\n"), "must be positive together");
+        Table::parse(&format!("[[material]]\n{sand}grain_diameter_m=13e-6\nparticle_density_kg_m3=1500.0\n")).unwrap();
         refused(&sand.replace("poisson_ratio=0.3", "poisson_ratio=0.5"), "poisson_ratio");
         refused(&sand.replace("permeability_m2=8.4e-12\n", ""), "needs permeability_m2");
         refused(&sand.replace("8.4e-12", "0.0"), "permeability_m2 = 0 is out of range");
