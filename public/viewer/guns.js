@@ -14,7 +14,7 @@ const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s,
 const HOLD_S = 0.25;
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
 // of real time.
-const TRACER_PX = 60, TRACER_S = 0.06, FLASH_S = 0.035, SPARK_S = 0.15;
+const TRACER_PX = 60, TRACER_S = 0.06, FLASH_S = 0.05, SPARK_S = 0.15;
 // Tracer: a 1 px core with a bright 3 px head, a faint 3 px air-disturbance line along the whole path, and a few 1 px sparks
 // left along it. Muzzle flash: two frames, a white core, 3 to 5 petals biased along the aim, a wide faint light pulse.
 // Practice taken from docs/plans/weapons.md "Tracer and muzzle flash" (sources there).
@@ -85,8 +85,8 @@ export class Guns {
     this.fired++;
     const size = row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1;
     const np = FLASH_PETALS[0] + Math.floor(Math.random() * (FLASH_PETALS[1] - FLASH_PETALS[0] + 1));
-    const petals = Array.from({ length: np }, (_, i) => ({ a: (i - (np - 1) / 2) * 0.32 + (Math.random() - 0.5) * 0.16, len: (7 + Math.random() * 6) * size }));
-    this.flashes.push({ x: h.x, y: h.y, t: FLASH_S, muz: true, aim: this.aim, r: 3 * size, petals, size });
+    const petals = Array.from({ length: np }, (_, i) => ({ a: (i - (np - 1) / 2) * 0.32 + (Math.random() - 0.5) * 0.16, len: (13 + Math.random() * 9) * size }));
+    this.flashes.push({ x: h.x, y: h.y, t: FLASH_S, muz: true, aim: this.aim, r: 4.5 * size, petals, size });
     this.muzzle(h.x, h.y, row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1);
   }
 
@@ -215,10 +215,10 @@ export class Guns {
       if (f.muz) {
         const k = Math.min(1, f.t / FLASH_S);
         const pulse = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, PULSE_PX * f.size);
-        pulse.addColorStop(0, `rgba(255,190,100,${0.22 * k})`); pulse.addColorStop(1, 'rgba(255,140,40,0)');
+        pulse.addColorStop(0, `rgba(255,190,100,${0.5 * k})`); pulse.addColorStop(1, 'rgba(255,140,40,0)');
         g.fillStyle = pulse; g.fillRect(f.x - PULSE_PX * f.size, f.y - PULSE_PX * f.size, PULSE_PX * f.size * 2, PULSE_PX * f.size * 2);
         for (const pt of f.petals) {
-          const a = f.aim + pt.a, nx = -Math.sin(a), ny = Math.cos(a), w = 1.6 * f.size;
+          const a = f.aim + pt.a, nx = -Math.sin(a), ny = Math.cos(a), w = 2.4 * f.size;
           g.fillStyle = `rgba(255,${Math.round(170 + 60 * k)},90,${0.9 * k})`;
           g.beginPath();
           g.moveTo(f.x + nx * w, f.y + ny * w); g.lineTo(f.x + Math.cos(a) * pt.len, f.y + Math.sin(a) * pt.len); g.lineTo(f.x - nx * w, f.y - ny * w);
