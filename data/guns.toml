@@ -10,12 +10,12 @@
 
 [[gun]]
 name = "rifle"
-rate_hz = 11.0
+rate_hz = 13.0
 mass_kg = 0.004
 speed_m_s = 900.0
 spread_rad = 0.012
 pellets = 1
-source = "5.56 mm rifle round: 4 g at about 900 m/s"
+source = "5.56 mm rifle round: 4 g at about 900 m/s, at an M4's cyclic rate of 780 rpm (13 a second)"
 
 [[gun]]
 name = "shotgun"
@@ -38,3 +38,13 @@ frags = 48
 frag_mass_kg = 0.0005
 frag_speed_m_s = 700.0
 source = "40 mm grenade: 230 g at about 22 m/s off the shoulder; fragments of half a gram at 700 m/s, chosen for the demo"
+
+# Last, so the indices the demo and the cases use stay put.
+[[gun]]
+name = "pistol"
+rate_hz = 5.0
+mass_kg = 0.008
+speed_m_s = 360.0
+spread_rad = 0.015
+pellets = 1
+source = "9 mm Parabellum, 124 grain: 8 g at about 360 m/s; semi-automatic, so a shot a press, 5 a second only as fast as a finger pulls"

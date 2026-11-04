@@ -50,7 +50,7 @@ view.game_world(W, H);
 view.game_seed(SEED);
 const TICK_S = view.tick_s();
 // The guns from `data/guns.toml` by way of the engine, a key each, and the plasma hose, a pour (ADR 0051).
-const GUNS = [...JSON.parse(view.guns()).map((g, i) => ({ ...g, key: String(i + 1) })), { key: '4', name: 'plasma', rate: 0, stream: true }];
+const GUNS = [...JSON.parse(view.guns()).map((g, i) => ({ ...g, key: String(i + 1) })), { key: String(JSON.parse(view.guns()).length + 1), name: 'plasma', rate: 0, stream: true }];
 const MATS = JSON.parse(view.materials());
 const byName = Object.fromEntries(MATS.map((m) => [m.name, m]));
 const byId = Object.fromEntries(MATS.map((m) => [m.id, m]));

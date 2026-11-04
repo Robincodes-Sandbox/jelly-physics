@@ -23,6 +23,7 @@ import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
 import { dropdown } from './dropdown.js';
+import { Guns, ORDER as GUN_ORDER } from './guns.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -73,6 +74,8 @@ let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', 
 const picked = { drop: 0, draw: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
+// The weapons tool's gun, kept across restarts.
+let gunName = GUN_ORDER[0];
 // The heat tool's direction (ADR 0048): 1 warms, -1 cools; 0 lights fire (ADR 0074).
 let heatSign = saved.heat ?? 1;
 const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8'], [0, 'fire', '#f5b02a']];
@@ -109,10 +112,11 @@ const PLACES = [
 ];
 const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
 const slotKey = (i) => `${i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
-const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H' };
+const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
+  if (m === 'gun') return String(GUN_ORDER.indexOf(name) + 1 || '');
   // A palette key shows its digit only; the shift mark is the tile's own (data-shift).
   const i = slotOf(name);
   return i < 0 ? '' : String((i + 1) % 10);
@@ -141,6 +145,7 @@ function palette(h, gpuPath) {
     }
     return;
   }
+  if (mode === 'gun') { gunPalette(box); return; }
   material = picked[mode];
   const all = tiles(jp, PLACES.map(([n]) => materialId(h, n)).filter(Boolean));
   PLACES.forEach(([name, desc], i) => {
@@ -173,6 +178,30 @@ function palette(h, gpuPath) {
   // Nothing kept for this tool: water for the hose, the first solid for the pen.
   const fits = (b) => !b.disabled && toolFor(mode, materialId(h, b.textContent)) === mode;
   if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits))?.click();
+}
+
+// The weapons tool's palette: a tile for each gun, on the digits like the materials are.
+function gunPalette(box) {
+  const g = pane?.guns;
+  if (!g) return;
+  g.tiles().forEach(({ name, title, glyph }, i) => {
+    const b = document.createElement('button');
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = name;
+    b.append(nm);
+    b.dataset.slot = i;
+    b.style.backgroundImage = `url(${glyph.toDataURL()})`;
+    b.title = title;
+    b.onclick = () => {
+      g.pick(name); gunName = name;
+      for (const x of box.children) x.classList.toggle('on', x === b);
+      $('picked').textContent = `${name}, ${g.row(name).rate} a second held`;
+      $('picked').style.color = '#ff5c5c';
+    };
+    box.append(b);
+    if (g.name === name) b.click();
+  });
 }
 
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
@@ -263,6 +292,7 @@ async function start(bytes) {
     if (phone.on) scale = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
+    for (const l of holder.querySelectorAll('.gunlay')) { l.style.width = canvas.style.width; l.style.height = canvas.style.height; }
     if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * scale + toolsW + 3 * pad)}px`);
     if (METRICS) metrics.canvas.width = w * scale;
     if (view && !replay) {
@@ -308,13 +338,15 @@ async function start(bytes) {
     if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
     canvas.setPointerCapture(e.pointerId);
     press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
+    if (mode === 'gun' && pane?.guns && !pointer.erase && !pointer.push) pane.guns.press(pointer.x, pointer.y);
   };
-  canvas.onpointermove = (e) => { at(e); dirty = true; };
+  canvas.onpointermove = (e) => { at(e); dirty = true; if (mode === 'gun') pane?.guns?.point(pointer.x, pointer.y); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
   canvas.onpointerleave = () => { pointer.inside = false; dirty = true; };
   const release = () => {
     if (!pointer.down) return;
     if (pointer.grab) jp.jp_release(h);
+    pane?.guns?.release(paused);
     if (pointer.rect) {
       const [x0, y0, x1, y1] = box();
       jp.jp_body(h, material, x0, y0, x1, y1);
@@ -332,7 +364,10 @@ async function start(bytes) {
   if (LIGHT_OFF) { if (view) view.set_lighting(false); else jp.jp_light(h, 0); }
   if (view) view.set_smoothing(smooth.on);
   smooth.disabled = !view;
-  pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
+  // The weapons ride the live view; a replay and the CPU path have none.
+  const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h)) : null;
+  if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); }
+  pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
   if (!view && maps.temp.on) maps.temp.on = false;
@@ -461,6 +496,7 @@ function activate(t) {
 const toolSize = { ...saved.sizes };
 function setMode(m) {
   if (m === 'heat' && !HEAT_TOOL) m = 'drop';
+  if (m === 'gun' && !pane?.guns) m = 'drop';
   if (mode) toolSize[mode] = $('brush').value;
   mode = m;
   if (toolSize[m] && [...$('brush').options].some((o) => o.value === toolSize[m])) $('brush').value = toolSize[m];
@@ -470,6 +506,11 @@ function setMode(m) {
   $('m-erase').classList.toggle('on', m === 'erase');
   $('m-heat').classList.toggle('on', m === 'heat');
   $('m-heat').hidden = !HEAT_TOOL;
+  $('m-gun').hidden = !pane?.guns;
+  $('m-gun').classList.toggle('on', m === 'gun');
+  $('gun-keys').hidden = m !== 'gun';
+  $('keys').style.display = m === 'gun' ? 'none' : '';
+  $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
   hose.sizes(m === 'drop'); showSize(); dirty = true;
@@ -478,6 +519,7 @@ $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
+$('m-gun').onclick = () => setMode('gun');
 // The heat maps along the bottom: each a button pressed or not, applied to the view as it changes and at each start.
 function toggle(id, apply) {
   const b = $(id);
@@ -542,6 +584,7 @@ addEventListener('keydown', (e) => {
   if (k === 'b') setMode('draw');
   if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL) setMode('heat');
+  if (k === 'x') setMode('gun');
   if (k === 'r') $('restart').click();
   if (k === 'g' && !$('res').hidden) pickDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length]);
   if (k === 'i') $('info-btn').click();
@@ -668,6 +711,7 @@ function frame(now) {
   }
   // Paused, the stroke and the eraser still follow the pointer.
   if (pane && !pane.view && paused && (mode === 'draw' || pointer.erase)) tool(pane.h);
+  if (pane?.guns) pane.guns.draw(true);
   overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside, pointer.down, pointer.erase, heatSign);
   requestAnimationFrame(frame);
 }
@@ -703,6 +747,12 @@ function gpuFrame(real, gap) {
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
     if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power()); }
+    // The weapons: each tick's trigger and rounds in flight, before the engine's tick runs. The loose matter is sensed
+    // (a copy of the particles, a few frames old) only while a gun is out or something is still flying.
+    if (p.guns && !p.replay && (mode === 'gun' || p.guns.busy())) {
+      p.view.sense();
+      for (let i = 0; i < ticks; i++) p.guns.tick(TICK_S);
+    }
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
