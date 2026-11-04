@@ -366,6 +366,7 @@ async function start(bytes) {
   smooth.disabled = !view;
   // The weapons ride the live view; a replay and the CPU path have none.
   const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h)) : null;
+  if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.

@@ -2,7 +2,10 @@
 // plan, and writes each shot, then the shots stacked into one PNG (needs ffmpeg).
 // node tools/strip.mjs <url> <out.png> <plan> [crop w:h:x:y]
 // The plan is steps split by spaces: `gravel/1/0.3/3` pours gravel on flat 1 (0 the front) at 0.3 of the canvas's
-// width for 3 s; `wait/2` waits 2 s; `shot` takes a still; `key/v` presses a key.
+// width for 3 s; `wait/2` waits 2 s; `shot` takes a still; `key/v` presses a key. The weapons tool (pixel-game-4#110):
+// `gun/rifle` picks the Weapons tool and a gun (rifle, pistol, shotgun); `fire/0.1/0.4/0.25/0.4/1` presses at (0.1, 0.4)
+// of the canvas (from the left, from the top), drags to (0.25, 0.4), holds 1 s and releases; a hold under a quarter second
+// is the one shot. Each shot line also prints the page's notice, which says if the runaway guard paused the run.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 const require = createRequire('/Users/robin/Projects/node_modules/');
@@ -28,11 +31,21 @@ try {
     const [op, ...a] = step.split('/');
     if (op === 'wait') await page.waitForTimeout(Number(a[0]) * 1000);
     else if (op === 'key') await page.keyboard.press(a[0]);
-    else if (op === 'shot') {
+    else if (op === 'gun') {
+      await page.keyboard.press('KeyX');
+      await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3' }[a[0]]);
+    } else if (op === 'fire') {
+      const [x0, y0, x1, y1, secs] = a.map(Number);
+      await page.mouse.move(box.x + box.width * x0, box.y + box.height * y0);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1, { steps: 4 });
+      await page.waitForTimeout(secs * 1000);
+      await page.mouse.up();
+    } else if (op === 'shot') {
       const f = out.replace(/\.png$/, `-${shots.length}.png`);
       await canvas.screenshot({ path: f });
       shots.push(f);
-      console.log(`${f}  ${await page.evaluate(() => document.getElementById('status').textContent)}`);
+      console.log(`${f}  ${await page.evaluate(() => document.getElementById('status').textContent)}  notice: ${await page.evaluate(() => document.getElementById('notice').textContent) || '(none)'}  guns ${await page.evaluate(() => JSON.stringify(globalThis.jpGuns ? { fired: globalThis.jpGuns.fired, ...globalThis.jpGuns.stats } : null))}`);
     } else {
       // A pour: material, flat, x as a share of the width, seconds.
       const [to, x, secs] = a.map(Number);
