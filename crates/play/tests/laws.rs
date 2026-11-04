@@ -738,3 +738,84 @@ fn the_concrete_rebound_table() {
         );
     }
 }
+
+/// One shot of gun `name` slowed by `slow` (the row's game choice set aside or kept), fired level at a sand bank
+/// whose face is 20 px off, its flights run to rest: the energy the rounds lost into the sand, J; the momentum the sand
+/// was given along the shot, N s; the deepest a round went, px; and the real speed at the first tick's start, m/s.
+fn hit(name: &str, slow: f32) -> (f32, f32, f32, f32) {
+    let mut g = Grid::new(600, 120);
+    g.fill("sand", (100, 0), (600, 120));
+    let mut p = Play::new(9).unwrap();
+    let k = p.guns.iter().position(|g| g.name == name).unwrap();
+    p.guns[k].slow = slow;
+    p.fire(k, 80.0, 60.5, 0.0);
+    let (mut lost, mut given, mut deep, mut v0) = (0.0f32, 0.0f32, 0.0f32, None);
+    for _ in 0..40 {
+        for f in p.fly(&mut g, TICK_S) {
+            if let Flown::Round { strike, v0: s, .. } = f {
+                v0.get_or_insert(s);
+                lost += strike.spent_j + strike.wet_j;
+                given += strike.p_given[0];
+                deep = deep.max(strike.end[0] - 100.0);
+            }
+        }
+    }
+    (lost, given, deep, v0.unwrap())
+}
+
+/// pixel-game-4#178: the guns fly four times slower than the real rounds (a game choice), and what a hit delivers is
+/// unchanged by it: the energy lost into the sand, the momentum the sand is given and the depth the rounds reach are
+/// the real rounds' within 2 %, not a sixteenth of them. The rounds carry the real speed into what they strike.
+#[test]
+fn slowing_a_gun_leaves_its_hit_as_the_real_rounds() {
+    for name in ["rifle", "pistol", "shotgun"] {
+        let p = Play::new(1).unwrap();
+        let slow = p.guns.iter().find(|g| g.name == name).unwrap().slow;
+        assert!(slow >= 4.0, "{name} is slowed: {slow}");
+        let (a, b) = (hit(name, 1.0), hit(name, slow));
+        println!(
+            "{name:8} real: {:7.1} J {:6.3} N s {:5.1} px at {:5.0} m/s   slowed {slow}: {:7.1} J {:6.3} N s {:5.1} px at {:5.0} m/s",
+            a.0, a.1, a.2, a.3, b.0, b.1, b.2, b.3
+        );
+        let near = |x: f32, y: f32| (x / y - 1.0).abs() < 0.02;
+        assert!(a.0 > 100.0 && near(b.0, a.0), "{name}: energy into the sand {} J slowed against {} J", b.0, a.0);
+        assert!(a.1 > 0.1 && near(b.1, a.1), "{name}: momentum given {} N s slowed against {} N s", b.1, a.1);
+        assert!(a.2 >= 1.0 && near(b.2, a.2), "{name}: depth {} px slowed against {} px", b.2, a.2);
+        assert!(near(b.3, a.3), "{name}: the round carries the real speed, {} against {}", b.3, a.3);
+    }
+}
+
+/// The slowed rounds fly at the real speed over the row's `slow`: a tick's path in open air, in pixels, is
+/// speed / slow x tick / pixel (the scale check of #178), and the shot's momentum is still the real round's.
+#[test]
+fn a_slowed_round_flies_its_speed_over_slow_a_tick() {
+    for name in ["rifle", "pistol", "shotgun"] {
+        let mut g = Grid::new(4000, 400);
+        let mut p = Play::new(3).unwrap();
+        let k = p.guns.iter().position(|g| g.name == name).unwrap();
+        p.guns[k].spread_rad = 0.0;
+        let gun = p.guns[k].clone();
+        let impulse = p.fire(k, 10.0, 200.0, 0.0);
+        let speeds: Vec<f32> = p.flight.rounds.iter().map(|r| r.v[0]).collect();
+        let fl = p.fly(&mut g, TICK_S);
+        let mut n = 0;
+        for (f, s) in fl.iter().zip(&speeds) {
+            if let Flown::Round { from, strike, .. } = f {
+                let px = strike.end[0] - from[0];
+                let want = s / gun.slow * TICK_S / PIXEL_M;
+                assert!((px / want - 1.0).abs() < 0.01, "{name}: {px} px a tick against {want}");
+                n += 1;
+            }
+        }
+        assert_eq!(n, gun.pellets as usize);
+        let want = gun.mass_kg * gun.speed_m_s * gun.pellets as f32;
+        assert!((impulse / want - 1.0).abs() < 0.03, "{name}: {impulse} N s against the real {want}");
+        println!(
+            "{name:8} {:6.1} px a tick at {:5.1} m/s flight ({} real over {})",
+            speeds[0] / gun.slow * TICK_S / PIXEL_M,
+            speeds[0] / gun.slow,
+            gun.speed_m_s,
+            gun.slow
+        );
+    }
+}

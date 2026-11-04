@@ -205,3 +205,40 @@ fn a_charge_in_loose_sand_throws_it_rather_than_breaking_it() {
     assert!(b.cells == 0 && b.loose > 0 && b.throw_m_s > 0.0, "{b:?}");
     assert!(((b.bond_j + b.throw_j + b.heat_j + b.air_j) / b.energy_j - 1.0).abs() < 1e-12);
 }
+
+/// The launcher straight down from 20 px over 40 rows of `ground`, slowed by `slow`: how far it went in once seated,
+/// m, or, if it bounced, the speed it came back up at, m/s (the real grenade's, which it carries).
+fn strike_slowed(ground: &str, speed: f32, slow: f32) -> (f32, f32) {
+    let mut g = Grid::new(60, 80);
+    g.fill(ground, 40);
+    let mut p = Play::new(1).unwrap();
+    let k = launcher(&p);
+    p.guns[k].slow = slow;
+    p.guns[k].speed_m_s = speed;
+    p.guns[k].spread_rad = 0.0;
+    p.fire(k, 30.0, 60.0, -std::f32::consts::FRAC_PI_2);
+    for _ in 0..40 {
+        p.fly(&mut g, DT);
+        let n = &p.flight.nades[0];
+        if n.stuck || n.v[1] > 0.0 {
+            return (n.embed_m, n.v[1].max(0.0));
+        }
+    }
+    panic!("{ground}: never struck");
+}
+
+/// pixel-game-4#178: slowed four times in flight (a game choice), the grenade strikes with the real speed: it seats as
+/// deep in packed sand and soil, and comes back off rock and concrete as fast, as the real one, within 3 %; at its 76
+/// m/s and at the 40x53 mm's 241 m/s, where it goes in 7 px.
+#[test]
+fn slowing_the_launcher_leaves_its_strike_as_the_real_grenades() {
+    let slow = Play::new(1).unwrap().guns.iter().find(|g| g.name == "launcher").unwrap().slow;
+    assert!(slow >= 4.0, "slowed: {slow}");
+    for (ground, speed) in [("packed sand", 76.0), ("packed soil", 76.0), ("rock", 76.0), ("concrete", 76.0), ("packed sand", 241.0)] {
+        let (a, b) = (strike_slowed(ground, speed, 1.0), strike_slowed(ground, speed, slow));
+        eprintln!("{ground:12} {speed} m/s real: seated {:.4} m, back up at {:.2} m/s; slowed {slow}: {:.4} m, {:.2} m/s", a.0, a.1, b.0, b.1);
+        let near = |x: f32, y: f32| (x - y).abs() <= 0.03 * y.abs().max(1e-6);
+        assert!(a.0 + a.1 > 0.0, "{ground}: neither seated nor bounced");
+        assert!(near(b.0, a.0) && near(b.1, a.1), "{ground}: slowed {b:?} against real {a:?}");
+    }
+}

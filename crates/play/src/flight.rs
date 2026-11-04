@@ -35,8 +35,10 @@ pub struct Round {
     /// World pixels, y up.
     pub x: f32,
     pub y: f32,
-    /// m/s.
+    /// The real round's velocity, m/s; it flies at this over `slow`.
     pub v: [f32; 2],
+    /// Its gun's slowdown (a game choice, the row's `slow`): 1 for a fragment.
+    pub slow: f32,
     pub mass_kg: f32,
     /// Calibre, m.
     pub diameter_m: f32,
@@ -49,6 +51,7 @@ pub struct Round {
 pub struct Nade {
     pub x: f32,
     pub y: f32,
+    /// The real grenade's velocity, m/s; it flies at this over its gun's `slow`.
     pub v: [f32; 2],
     pub fuse_s: f32,
     /// The gun it came from, for its fragments.
@@ -57,7 +60,7 @@ pub struct Nade {
     pub armed: bool,
     /// Seated in what it struck: it moves no more.
     pub stuck: bool,
-    /// Since it was fired, s: a rocket's motor runs on it.
+    /// Since it was fired, s, on its own clock (the game's over the gun's `slow`): a rocket's motor runs on it.
     pub age_s: f32,
     /// How far it went on into what it struck once seated, m.
     pub embed_m: f32,
@@ -121,6 +124,7 @@ impl Flight {
                     x,
                     y,
                     v,
+                    slow: g.slow,
                     mass_kg: g.mass_kg,
                     diameter_m: g.diameter_mm * 1e-3,
                     age_s: 0.0,
@@ -145,11 +149,13 @@ impl Flight {
         // One tick has 1024 rectangles to push with (ERASE_RECTS): shared out, so the first pellet of a charge cannot take them all.
         im.push_px = (900 / self.rounds.len().max(1)).max(40);
         for r in &mut self.rounds {
-            r.v[1] -= g * dt;
+            // Slowed by `slow` (a game choice), it flies at v / slow and that falls at g; it carries the real speed v
+            // through the march, over the tick's path, so what it does to the matter is the real round's.
+            r.v[1] -= r.slow * g * dt;
             r.age_s += dt;
             let (from, v0) = ([r.x, r.y], r.v);
             let s0 = v0[0].hypot(v0[1]);
-            let st = strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt, &mut r.wet);
+            let st = strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt / r.slow, &mut r.wet);
             let [x, y, vx, vy] = st.end;
             (r.x, r.y, r.v) = (x, y, [vx, vy]);
             let s1 = vx.hypot(vy);
@@ -202,6 +208,7 @@ impl Flight {
                         x: n.x,
                         y: n.y,
                         v,
+                        slow: 1.0,
                         mass_kg: gun.frag_mass_kg,
                         diameter_m: gun.frag_diameter_mm * 1e-3,
                         age_s: 0.0,
@@ -228,13 +235,17 @@ impl Flight {
 /// `embed_share` of its diameter, else bounces by the struck material's restitution and rolls; the fuse runs once
 /// armed, which a gun whose fuse starts on contact is by its first touch. A gun with an impact fuze seats on whatever it
 /// strikes. A rocket's motor pushes it along its path first; what its exhaust put into the air comes back as puffs.
-fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<[f32; 5]> {
+/// Slowed by the gun's `slow` (a game choice), `n.v` is the real grenade's velocity and it flies at `n.v / slow`, which
+/// falls at g: its motor burns and its path is marched on its own clock, `dt / slow`, so the motor's push, the smoke a
+/// metre and the strike (seat depth, bounce) are the real grenade's; the fuse runs on the game's.
+fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt_game: f32) -> Vec<[f32; 5]> {
     if n.armed {
-        n.fuse_s -= dt;
+        n.fuse_s -= dt_game;
     }
     if n.stuck {
         return Vec::new();
     }
+    let dt = dt_game / gun.slow;
     let px_m = m.pixel_m();
     let from = [n.x, n.y];
     let speed = n.v[0].hypot(n.v[1]);
@@ -249,7 +260,7 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
     let mass_kg = gun.mass_kg - gun.motor.as_ref().map_or(0.0, |mo| mo.burnt_kg(n.age_s + dt));
     // A motor that holds the rocket's weight (a game choice, the row's `holds_weight`) keeps it on its line while it burns.
     if !gun.motor.as_ref().is_some_and(|mo| mo.holds_weight && mo.burning(n.age_s)) {
-        n.v[1] -= g * dt;
+        n.v[1] -= gun.slow * g * dt_game;
     }
     n.age_s += dt;
     let (nx, ny) = (n.x + n.v[0] * dt / px_m, n.y + n.v[1] * dt / px_m);

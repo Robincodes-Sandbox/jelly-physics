@@ -93,8 +93,10 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
     p.guns[k].spread_rad = 0.0;
     p.fire(k, 10.0, 300.0, 0.0);
     let speed = |p: &Play| p.flight.nades[0].v[0].hypot(p.flight.nades[0].v[1]);
-    let (mut lit, mut out, mut puffs) = (None, None, 0usize);
-    for _ in 0..120 {
+    // Slowed (#178), its clock runs `slow` times slower than the game's: the burn lasts `slow` times as many ticks.
+    let burn_ticks = ((mo.delay_s + mo.burn_s) * gun.slow / DT).ceil() as usize;
+    let (mut lit, mut out, mut puffs, mut x_first) = (None, None, 0usize, None);
+    for _ in 0..burn_ticks + 2 {
         let age = p.flight.nades[0].age_s;
         if age + 1e-4 >= mo.delay_s && lit.is_none() {
             lit = Some(speed(&p));
@@ -103,13 +105,19 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
             out = Some(speed(&p));
             break;
         }
+        let x0 = p.flight.nades[0].x;
         for f in p.fly(&mut g, DT) {
             if let Flown::Exhaust { puffs: e } = f {
                 puffs += e.len();
             }
         }
+        x_first.get_or_insert(p.flight.nades[0].x - x0);
         assert!(!p.flight.nades[0].stuck, "struck something at {}", p.flight.nades[0].x);
     }
+    // It flies at the real speed over `slow`: the first tick's step in pixels.
+    let step = x_first.unwrap();
+    let want = gun.speed_m_s / gun.slow * DT / PIXEL_M;
+    assert!((step / want - 1.0).abs() < 0.05, "first tick {step} px against {want}");
     let (lit, out) = (lit.unwrap(), out.unwrap());
     let gained = out - lit;
     eprintln!("rocket: lit at {lit:.1} m/s, burn-out {out:.1} m/s, gained {gained:.1} against Tsiolkovsky's {dv:.1}, {puffs} exhaust puffs");
@@ -117,8 +125,8 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
     assert!((out - burnout).abs() < 0.05 * burnout, "burn-out {out} m/s");
     // The motor holds its weight: level all through the burn.
     assert!((p.flight.nades[0].y - 300.0).abs() < 0.5, "fell to {}", p.flight.nades[0].y);
-    // The motor burns for 24 ticks; each lays its exhaust along the path.
-    assert!(puffs >= 24, "{puffs} exhaust puffs");
+    // Each tick of the burn lays its exhaust along the path.
+    assert!(puffs * 10 >= (mo.burn_s * gun.slow / DT) as usize * 9, "{puffs} exhaust puffs over {burn_ticks} ticks");
 }
 
 #[test]
@@ -156,7 +164,8 @@ fn the_impact_fuze_stops_the_rocket_at_the_face_of_rock_or_steel_and_it_goes_off
         let k = rocket(&p);
         p.fire(k, 20.0, 100.0, 0.0);
         let (mut stuck_x, mut ticks_stuck, mut blast) = (None, 0, None);
-        for _ in 0..120 {
+        // 280 px at a quarter of 5 to 8 m/s (#178) is about 2.5 s.
+        for _ in 0..600 {
             for f in p.fly(&mut g, DT) {
                 if let Flown::Blast { at, .. } = f {
                     blast.get_or_insert(at);

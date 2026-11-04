@@ -13,7 +13,8 @@ import { Laser, watts } from './laser.js';
 // The palette order; the hand grenade is the blast demo's, not offered here. The laser is a beam, not a guns.toml row.
 export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher', 'rocket'];
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
-const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; seats in soft ground, bounces off hard, flashes three times and goes off', rocket: 'RPG-7 class warhead, slowed so it can be watched: 2.6 kg at 5 m/s, its smoky motor to 8 m/s; goes off where it strikes' };
+// The projectiles fly a quarter of their speed so they can be seen (#178) and strike at the full one.
+const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s, flown at a quarter of it', pistol: '9 mm, 8 g at 360 m/s, flown at a quarter of it, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s, flown at a quarter of it', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s, flown at a quarter of it; seats in soft ground, bounces off hard, flashes three times and goes off', rocket: 'a third-size RPG-7 with the full warhead, slowed so it can be watched: 1.25 m/s, its smoky motor to 2 m/s; goes off where it strikes' };
 // A grenade: its body, px across (40 mm), and how long each of its three flashes lasts, s.
 // The 40 mm grenade drawn to size, 103 mm long and 40 mm across at 1.5 cm a pixel, pale-rimmed so it reads on the dark
 // backdrop; once seated only its flashes show, the body being inside what it struck.

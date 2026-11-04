@@ -165,7 +165,8 @@ try {
       const flying = await dom(() => jpGuns.nades?.length ?? 0);
       await button(B.RT, 0);
       check('launcher: RT fires a grenade', (await dom(() => jpGuns.fired)) > f0 && flying > 0, { flying });
-      await wait(2500);
+      // Slowed to a quarter in flight (#178): waits for the blast, 6 s at most.
+      for (let k = 0; k < 60 && (await dom(() => jpGuns.stats.blasts ?? 0)) <= b0; k++) await wait(100);
       check('launcher: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
       await onWheel('rifle');
     }
@@ -187,7 +188,8 @@ try {
       check('rocket: RT fires a rocket', (await dom(() => jpGuns.fired)) > f0 && rocket, { rocket });
       // The motor lights 11 m out; most scenes are smaller, so whether it did is reported, not checked.
       console.log(`note  rocket: motor lit ${lit}, highest ${Math.round(far)} px`);
-      await wait(2500);
+      // At a quarter of 5 to 8 m/s (#178) it can take a few seconds to strike: waits for the blast, 8 s at most.
+      for (let k = 0; k < 80 && (await dom(() => jpGuns.stats.blasts ?? 0)) <= b0; k++) await wait(100);
       check('rocket: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
       await onWheel('rifle');
     }

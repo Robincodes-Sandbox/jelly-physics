@@ -153,6 +153,41 @@ rise to is a guessed shared `waterTop`.
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
+### #178: projectiles slowed 4x, rocket a third the size -- hand-over
+
+Robin, 4 Nov (#178): "guns look great! projectiles - moving too fast, remember to check scale? maybe slow down 4x make
+rocket 3x smaller (explosion size the same)". Commit and push each step; this section is the restart point.
+
+Scale check (`node tools/guns-speed.mjs <url>`: one level shot each into open air from the left, every `GpuView::fly`
+step recorded with its tick and wall time; 408 x 224 world px, 1.5 cm each, 2.57 screen px a world px, 60.1 ticks a
+real second), master 6b7fd5c before any change:
+- launcher: 85.2 px a tick, 76.7 m/s seen against 76 stated (the 4 % jitter). rocket: 5.74 px a tick, 5.2 m/s seen
+  against 5 stated, 54 ticks (0.9 s) to cross the sandbox.
+- rifle, pistol, shotgun: out of the world in the first tick (387 px of it, the edge), so the browser bounds them only;
+  the engine's tick path is speed x tick / pixel, 1009 px for the rifle, held by `a_slowed_round_flies_its_speed_over_slow_a_tick`.
+- No unit slip: the sim runs at real time and every projectile moves at its row's speed. They are too fast because
+  the speeds are real: a 900 m/s round crosses 6.1 m in 6.8 ms, under a frame.
+
+Done (code, data, law tests):
+- `slow` on a gun row (a game choice, default 1), 4 on rifle, pistol, shotgun, launcher and rocket. The round or
+  grenade keeps its real velocity; it flies at that over `slow` (the path marched over `dt / slow`, the motor on that
+  clock too) and the flight speed falls at full g. So the hit is carried by the REAL SPEED: penetration, momentum,
+  embed depth, bounce and debris are the real round's; the drop is the slow round's (the grenade arcs ~30 px over the
+  sandbox); the trail and exhaust are laid by the metre, unchanged. The fuse runs on game time. Fragments and the
+  blast demo's hand grenade are not slowed. Recoil (the shot's momentum) stays the real one.
+- Rocket: drawn a third (public/viewer/rocket.js, 21 px long, warhead 1.9 px), its diameter 28.3 mm (its only
+  collision size: it strikes at its nose point and the impact fuze takes no depth); charge 360 g and the blast
+  unchanged. Slowed 4x on top of the earlier game speed: 1.25 m/s out of the tube, 2 at burn-out, burn 4.8 s of play.
+- Tests: laws.rs `slowing_a_gun_leaves_its_hit_as_the_real_rounds` (energy into sand, momentum given, depth equal
+  within 2 % at slow 1 and 4: rifle 1577 J, 7 px; pistol 505 J, 3.5 px; shotgun 2474 J) and
+  `a_slowed_round_flies_its_speed_over_slow_a_tick`; launcher.rs `slowing_the_launcher_leaves_its_strike_as_the_real_grenades`
+  (seat depth and bounce, 76 and 241 m/s); rocket.rs's burn and fuze tests on the slowed clock. pad-check waits up
+  to 6 s / 8 s for the launcher's and rocket's blasts.
+
+Next: web build, guns-speed on the new build (expect rifle ~246 px a tick, pistol ~98, shotgun ~109, launcher ~21,
+rocket ~1.4), stills `~/Movies/jelly-guns/178-*.png` (`--still ~/Movies/jelly-guns`), gate, branch-viewers guns,
+viewer-check, pad-check, ff master, tix note.
+
 ### Round six: laser heat, visible grenades, slow rocket, impact smoke and debris, trails (#111, #113, #112, #176, #175) -- hand-over
 
 Robin's voice note, 4 Nov 21:42, after round five, in his order: 1 the laser barely heats (#111); 2 grenades invisible
