@@ -427,12 +427,15 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         let whole = round(mass / unit_kg());
         let left = max(whole - f32(state[k].w), 0.0);
         var boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
+        var blocked = false;
         // A fuel pool under flame burns no faster than Babrauskas's m'' for its width (#154): with air to spare the flame
         // would otherwise heat the surface to the clamp and boil it several times over. A ragged surface counts once.
         if (u32(m.vapour) == 1u && burn_kbeta() > 0.0 && (word >> 24u) > 0u && boiled > 0.0) {
             let w_m = pool_width(c, m.e);
             let cap_kg = burn_rate() * (1.0 - exp(-burn_kbeta() * w_m)) * P.h * P.s * 0.5 * f32(word >> 24u) * tick_s() / max(a.x / m.cap, 1.0);
+            let held = boiled;
             boiled = min(boiled, floor(cap_kg / unit_kg() + unit(pcg((k * 0x2545f491u) ^ bitcast<u32>(h)))));
+            blocked = boiled < held;
         }
         // What boils counts towards the flame's rate: the pool fire's rate is its vapour, however it comes off (ADR 0080).
         let units = max(boiled, min(burn, left));
@@ -440,6 +443,16 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         // and the units gone by kind, fuel vapour in out[1], steam in out[2].
         let lat = round(boiled * unit_kg() * m.lv / heat_unit());
         h -= lat * heat_unit() / mass;
+        // The heat a burning pool takes past what its rate boils is the heat its vapour blocks (#154): Babrauskas's m''
+        // already holds the flame's feedback net of the fuel-rich core's absorption, so the rest stays in the gas, into
+        // the air cell over the face with the vapour. Kept in the liquid, it was carried out from under the flame by the
+        // convecting pool and boiled there uncapped, 0.020 of air/pool-fire-keeps-burning's 0.024 kg (band 0.0046).
+        if (blocked) {
+            let q = round(past_boil(m, h) * mass / heat_unit());
+            h -= q * heat_unit() / mass;
+            atomicAdd(&airq[inbox(0u, open - 1u)], i32(q));
+            atomicAdd(&out[0], i32(q));
+        }
         state[k].w += u32(units);
         if (pixels) {
             // Fuel vapour as fire pixels (ADR 0074) in place of the air's, dithered, at most 16 a tick.

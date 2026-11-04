@@ -94,6 +94,30 @@ covers more of the convecting pool (flame 0.256 m2) and heats it. Next: why the 
 boil (heat.wgsl `pool_width`, burn and boil scaled by 1 - exp(-k beta D)); then cp(T); core still 130-230 K over McCaffrey.
 If judged worse, revert the two lines in `combust`.
 
+## Why the Babrauskas cap did not hold the boil (fire-worker-3, 4 Nov 2026)
+
+Diagnosis by tallying where air/pool-fire-keeps-burning's boil happened (a temporary category split in heat.wgsl,
+/tmp/fw3-diag-b.log and the task outputs): of the 0.0241 kg boiled 5-12 s, about 0.020 was boiled by cells the cap had
+already held that tick or that were outside the flame's footprint, boiled later from heat the cap left in the liquid.
+The cap limited the boil to m'' but kept the heat it refused in the pool; the pool convects, carries that heat out from
+under the flame and boils it there, uncapped. Babrauskas's m'' is already net of the fuel-rich core's absorption of the
+flame's feedback (vapour blockage), so the heat past what the rate boils belongs in the gas.
+
+Fix (heat.wgsl `hand_back`): when the cap binds, the heat past the boil goes to the air cell over the face, with the
+vapour, and counts as heat to air (out[0]), so the balance holds. Eddy dissipation kept: the comparison showed the boil
+was the cap's leak, not combustion.
+
+| | before (reg8) | after (reg9) | band |
+|---|---|---|---|
+| keeps-burning boiled 5-12 s, kg | 0.0241 WRONG | 0.0032 PASS | 2.4e-4 to 4.6e-3 (Babrauskas) |
+| keeps-burning flame at 12 s, m2 | 0.256 | 0.231 | |
+| air/pool-fire boiled, kg | 0.0035 PASS | 0.0035 PASS | 0.0025 to 0.0046 |
+| air/pool-fire balance_j | | -0.074 to 0 | |
+| heat-fire/* | PASS | PASS | |
+
+Known, not fixed: the cap test `(word >> 24u) > 0u` is also true for an escape word (ESCAPE = 0x80000000), so the cap is
+loose for escaping vapour; about 0.0009 kg in keeps-burning.
+
 ## Done
 
 - Depth model, `max` tool setting (1e7 W/m2, from memory: welding handbooks, Rykalin), viewer button.
