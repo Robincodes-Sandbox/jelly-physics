@@ -25,3 +25,6 @@ arrived. `flatsbench` now checks it. Check `failed()` in any new example first.
 The 3D look's column march is a thread a frame column, about 1,200 threads: too few to hide memory latency. With
 each step's height, slope and 24-step shadow inside the march it cost 5 to 11 ms; the same work as a separate pass
 over every (step, column), with the march reading one entry a step, cost 1 ms. The image was the same.
+- Browser WebGPU allows ten storage buffers a shader stage on this Mac; native wgpu allows more, so an eleventh passes
+  every native test and kills the solve only in the browser, where Chrome reports it as a warning and falls back to the
+  CPU (#118, 2026-11-04). `Gpu::module` asserts ten; viewer-check fails a GPU URL whose status says "not webgpu".

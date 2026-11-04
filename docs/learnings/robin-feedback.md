@@ -101,3 +101,7 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - Robin, 2026-11-03 (#90): "careful about pressure, because pressure seems to make things crash". Never stop matter
   against an invisible boundary (a lid, a clamp row) where it can stack. A band ceiling as a lid lost 13-22% on
   re-entry; a far ceiling with free flight kept it all. Prefer room over walls.
+- Lava quench (Robin, 2026-11-04): lava "looks great, it starts looking crunchy as it's cooling down" (the vapour quench
+  plus ADR 0045's viscosity ramp, perf-stability). Keep that look when lava sets to basalt (#119).
+- Water and lava mixed (Robin, 2026-11-04, voice note 115350): water caught in or under cooled lava "should still look
+  solid"; boiling water drawn with bubbles between lava grains reads as holes in the rock (#121).
