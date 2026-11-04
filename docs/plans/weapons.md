@@ -171,16 +171,24 @@ The world is one pixel slab of an extruded 3D world, and the impacts now treat i
 
 | | before | after |
 |---|---|---|
-| rifle into concrete, cells broken by rounds 1, 2, 3 | 1, 2, 3 (one per round) | 0, 1, 2 |
+| rifle into concrete, cells broken by rounds 1, 2, 3 | 1 a round (round 1 measured) | 0, 1, 2 |
 | rifle into concrete, 3D crater | -- | 56 g, 1.5 cm deep, 7.5 cm across, 33 g outside the slab |
 | pistol into concrete | 0, 1, 1 | 0, 1, 1 (crater 18 g, 1.0 cm deep, 4.9 cm across) |
 | push speed in snow from 1 m, rifle / pistol | 6.0 (cap) / 6.0 (cap) m/s | 2.5 / 1.9 m/s |
 | big snow pile, pistol: share moving > 0.05 m/s at 0.25 s / 1 s | 3.8% / 1.8% (1.7% creep before) | 0.4% / 0.2% (0 before) |
 | sand pile, pistol, same | 2.2% / 0% | 0.1% / 0% |
 
-- **Next**: step 2, the fragment spray drawn from `spray_kg` (sizes from a power law, speeds from the ejecta
-  share, cone about the normal and the ricochet, steel sparks, lava droplets); step 3, dust and muzzle smoke into the
-  air grid; step 4, gate, viewer, stills at `~/Movies/jelly-guns/round3-*.png`, frame cost with the trigger held.
+- **Fragments** (`impact/spray.rs`, event kind 5, drawn by `guns.js`, never simulated): up to 64 a strike, sizes by
+  number from Turcotte 1986's power law (D 2.5), speeds at the budget's mean sqrt(2 ke / M), ke the ADR 0064 ejecta
+  share (0.15) of the break energy outside the slab; snow and powders (granular, under 800 kg/m3) get 0.4 from just
+  under the surface (taste band); liquids throw droplets with 0.02 of the entry zone's energy, at most 5 m/s (taste,
+  visual only), molten ones glowing and cooling. Steel: 18 sparks a stop, 8 a ricochet, falling. The overlay flies
+  them under gravity and quadratic drag (Cd 1). The drawn fragments are a sample by number, so most of the budget's
+  mass is undrawn (rifle into concrete: 64 drawn, 3.4 g of 33 g, median 102 m/s; sand 0.1 g of 481 g, 33 m/s; snow
+  67 m/s); the undrawn rest is meant to be the fines, step 3's dust. Fragments do not collide with the matter; their
+  short life hides it.
+- **Next**: step 3, dust and muzzle smoke into the air grid (no spare tracer: reuse soot, say so); step 4, gate,
+  viewer, stills at `~/Movies/jelly-guns/round3-*.png`, frame cost with the trigger held.
 
 ### Tracer and muzzle flash (#143)
 
