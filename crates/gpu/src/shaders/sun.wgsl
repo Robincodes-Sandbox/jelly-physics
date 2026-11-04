@@ -23,6 +23,8 @@ const K_SOLID: f32 = 0.13;
 const K_GRAIN: f32 = 0.06;
 const K_LIQUID: f32 = 0.014;
 const K_SPRAY: f32 = 0.03;
+// How far a pixel's sunlight (0 to 1) must move before it is redrawn.
+const HOLD: f32 = 0.05;
 // The view's own walls: terrain a ray meets on entering, up to this many pixels, does not shadow what is inside.
 const WALL: u32 = 12u;
 const SEG: u32 = 32u;
@@ -75,7 +77,12 @@ fn walk(r: u32, s: u32, start: vec2<f32>, draw: bool) -> vec2<f32> {
         let d = depth(c, i, &lead);
         if (draw) {
             let at = start + sum;
-            lit[2u * c] = exp(-(at.x + 0.5 * d.x));
+            // Hysteresis (pixel-game-4#140): a pixel's sunlight is held until the ray's value is more than HOLD away, so
+            // a grain flipping in or out of a pixel far up the ray does not recolour settled matter. A dug hole moves
+            // it by far more than HOLD and shows at once.
+            let n = exp(-(at.x + 0.5 * d.x));
+            let o = lit[2u * c];
+            lit[2u * c] = select(o, n, abs(n - o) > HOLD);
             lit[2u * c + 1u] = at.y;
         }
         sum += d;

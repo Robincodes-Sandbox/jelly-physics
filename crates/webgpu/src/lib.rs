@@ -189,6 +189,24 @@ impl GpuView {
         format!("{tick} {} {sum:016x}", parts.len())
     }
 
+    /// For probes (pixel-game-4#140): the copy `request_print` asked for, once it has landed, as a line of numbers,
+    /// "tick count asleep moving fast mean p50 p99 max" -- the particles, how many are asleep, how many move faster
+    /// than 0.05 m/s and than 0.5 m/s, and the speeds' mean, median, 99th percentile and maximum in m/s. Empty before.
+    pub fn take_motion(&mut self) -> String {
+        if self.mirror.is_some() {
+            return String::new();
+        }
+        let Some((tick, parts, _, asleep)) = self.live.take_particles_asleep() else { return String::new() };
+        let mut v: Vec<f32> = parts.iter().map(|p| p[2].hypot(p[3])).collect();
+        let n = v.len();
+        let slept = asleep.iter().filter(|a| **a).count();
+        let (slow, fast) = (v.iter().filter(|s| **s > 0.05).count(), v.iter().filter(|s| **s > 0.5).count());
+        let mean = if n == 0 { 0.0 } else { v.iter().sum::<f32>() / n as f32 };
+        v.sort_by(|a, b| a.total_cmp(b));
+        let at = |q: f32| if n == 0 { 0.0 } else { v[((n - 1) as f32 * q) as usize] };
+        format!("{tick} {n} {slept} {slow} {fast} {mean:.4} {:.4} {:.4} {:.3}", at(0.5), at(0.99), at(1.0))
+    }
+
     /// The last picture, RGBA rows from the top, the view's width by height.
     pub fn picture(&self) -> Vec<u8> {
         self.picture.clone()

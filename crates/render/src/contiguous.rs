@@ -4,6 +4,8 @@
 //! within `REACH` pixels. Rows count up from the bottom, as the renderer's.
 
 pub const REACH: usize = 4;
+/// How far a grain bed's empty pixel looks (`REACH_GRAIN`): a vertical void of six leaves two black at its ends at 4.
+pub const REACH_GRAIN: usize = 7;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Met {
@@ -28,10 +30,10 @@ pub const FALL_M_S: f32 = 0.5;
 
 /// What the way (dx, dy) from pixel i meets first, and how far. `wet` is the liquid as this pass reads it; with
 /// `still_only` a grain in flight closes nothing (`seal`: a stream poured through spray would fill with liquid).
-fn meets(f: &Field, i: usize, (dx, dy): (i64, i64), wet: &dyn Fn(usize) -> bool, still_only: bool) -> (Met, usize) {
+fn meets(f: &Field, i: usize, (dx, dy): (i64, i64), wet: &dyn Fn(usize) -> bool, still_only: bool, reach: usize) -> (Met, usize) {
     let (w, h, wall, grain) = (f.w, f.h, f.wall, f.grain);
     let (x, y) = (i % w, i / w);
-    for k in 1..=REACH as i64 {
+    for k in 1..=reach as i64 {
         let (a, b) = (x as i64 + dx * k, y as i64 + dy * k);
         if a < 0 || b < 0 || a >= w as i64 || b >= h as i64 {
             return (Met::Nothing, 0);
@@ -72,7 +74,7 @@ pub fn seal(f: &Field, dense: &[bool]) -> Vec<bool> {
             if dense[i] || wall[i] || grain[i] != 0 {
                 continue;
             }
-            let [l, r, d, u] = [(-1, 0), (1, 0), (0, -1), (0, 1)].map(|way| meets(f, i, way, &wet, true));
+            let [l, r, d, u] = [(-1, 0), (1, 0), (0, -1), (0, 1)].map(|way| meets(f, i, way, &wet, true, REACH));
             let all = [l, r, d, u].iter().all(|m| m.0 != Met::Nothing);
             let wet_all = [l, r, d, u].iter().any(|m| m.0 == Met::Wet);
             let wet_du = d.0 == Met::Wet || u.0 == Met::Wet;
@@ -105,7 +107,7 @@ pub fn filled(f: &Field, i: usize, liquid: &[bool]) -> Fill {
         return Fill::None;
     }
     let wet = |d: usize| liquid[d] && grain[d] == 0;
-    let hits = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|way| meets(f, i, way, &wet, false));
+    let hits = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|way| meets(f, i, way, &wet, false, REACH_GRAIN));
     let (dn, up) = (hits[0], hits[3]);
     if dn.0 == Met::Nothing || up.0 == Met::Nothing {
         return Fill::None;
