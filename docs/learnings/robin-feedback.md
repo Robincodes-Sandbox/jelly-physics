@@ -134,3 +134,6 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   geometry leaves unconfined exchanges through the faces. A box or bucket is walled in depth too.
   *"a fire burns it like it's a 3D e.g. sphere but for sim purposes it's a 2D circle"*: the slice is the middle cut
   through a 3D shape; a fire of width D is checked against a round pool of diameter D (Heskestad), not a line fire.
+  Then the model: *"for oxygen maybe assume it's in a 3D space that's e.g. bounded front and back the same height as
+  the area roughly"*. The world is a 3D box as deep as it is tall; a 2D air cell is a column of that depth, so oxygen
+  and released gas are per column, and containment stays 2D.
