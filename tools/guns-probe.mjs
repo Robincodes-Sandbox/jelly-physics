@@ -154,6 +154,16 @@ try {
   }
   const idName = Object.fromEntries(geo.mats.map((m) => [m.id, m.name]));
   const pixM = 0.015;
+  const aloft = (c) => {
+    let h = 0, kg = 0, n = 0;
+    for (let i = 0; i < c.length; i += 5) {
+      const x = c[i], y = c[i + 1];
+      if (Math.abs(x - ex) > 40 || y < surf + 3) continue;
+      n++; h = Math.max(h, y - surf); kg += (dens[idName[c[i + 4]]] ?? 0) * pixM ** 3;
+    }
+    return { h, kg, n };
+  };
+  const base = aloft(before.c);
   frames.forEach((f) => {
     let n = 0, back = 0, kg = 0;
     for (let i = 0; i < f.c.length; i += 5) {
@@ -164,11 +174,12 @@ try {
     }
     maxN = Math.max(maxN, n); maxBack = Math.max(maxBack, back); maxKg = Math.max(maxKg, kg);
   });
-  console.log('splash: highest particle above the old surface', maxH.toFixed(1), 'px =', (maxH * 0.015).toFixed(2), 'm; most particles aloft at once', maxN, ' of them moving back up the path at most', maxBack, ' mass aloft at most', (maxKg * 1000).toFixed(1), 'g');
+  console.log('splash: highest particle above the old surface', maxH.toFixed(1), 'px =', (maxH * 0.015).toFixed(2), 'm; most particles aloft at once', maxN, ' of them moving back up the path at most', maxBack, ' mass aloft at most', (maxKg * 1000).toFixed(1), 'g;  before the shot: height', (base.h * 0.015).toFixed(2), 'm, mass', (base.kg * 1000).toFixed(1), 'g, so the shot added', ((maxH - base.h) * 0.015).toFixed(2), 'm and', ((maxKg - base.kg) * 1000).toFixed(1), 'g');
   // The mark: darkest pixel of the canvas within 3 px of the entry against the pile's median brightness there, from a
   // screenshot of the rested pile (the scorch level lives in the material word, which the particle copy does not carry).
   {
-    const sc = box.width / geo.w, cx = box.x + ex * sc, cy = box.y + (geo.ht - ey) * sc, rr = Math.max(8, 8 * sc);
+    const sc = box.width / geo.w, scy = box.height / geo.ht, cx = box.x + (ex - geo.x0) * sc, cy = box.y + (geo.ht + geo.y0 - ey) * scy, rr = Math.max(8, 8 * sc);
+    console.log('canvas', JSON.stringify(box), 'scale x', sc.toFixed(2), 'y', scy.toFixed(2));
     const png = await page.screenshot({ clip: { x: cx - rr, y: cy - rr, width: 2 * rr, height: 2 * rr } });
     globalThis.__png = png;
     const { writeFileSync } = await import('node:fs');
