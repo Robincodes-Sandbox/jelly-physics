@@ -32,3 +32,7 @@ Harness (tools/jitter.mjs, 5760 particles, light on), interior colour change sha
 - soil: 0-1 s 56.5 -> 33.9 %, 1-2 s 16.5 -> 9.6, 2-4 s 4.1 -> 2.1; after the tap 12.5/7.0/3.2 -> 5.0/2.7/1.1.
 - Draw-side share of the changed interior pixels (same particle shown, colour changed) in 0-2 s: sand 51 -> 42 %, soil 43 -> 24 %.
 Dig test (JIT_DIG=1 erases a 30 x 16 px hole inside a settled sand heap; surviving matter within 45 px of it): mean luminance rise +2.5 at the dig tick, +5.3 at +8 ticks, +10.4 at +20; without the hold (HOLD -1) +2.2, +4.9, +9.5. The light responds as fast with the hold as without.
+
+## Done (all steps)
+
+Browser, soil POUR=40 (jitter-viewer.mjs SHOTS=1, branch viewer 680f603), interior change share, soil fix only -> plus sun hold: settle 0-1 s 32.2 -> 14.2 %, 2-5 s 13.0 -> 5.2, 5-10 s 5.9 -> 1.7, 0.00 from 10 s; after the tap 0-0.5 s 4.8 -> 2.4, 0.5-1 s 13.2 -> 5.6, 4-8 s 0.33 -> 0.01; last above 0.2 % at 3.7 s (was 5.1). viewer-check and layout-check pass on the branch viewer with and without ?gpu=0. Strip: ~/Movies/jelly-jitter/viewer-soil-sun/strip.png (changed-pixel masks, soil-fixed 60 Hz run vs sun-held run; different runs, so timing is not identical). Raw /tmp data deleted. ?gpu=0 drop numbers not measured (tap missed the pile on the CPU canvas).
