@@ -69,3 +69,28 @@ measure = "air_hottest_c"
 [[case.series]]
 name = "heat"
 measure = "heat_j"
+
+[[case]]
+id = "heat-tool/sand-torch"
+category = "heat"
+title = "the torch setting takes a sand surface past 1700 C within a few tens of seconds"
+about = "Sand 6 px deep, the torch setting held at its middle for 30 s with the tool's range lifted to 3000 C (the melting branch's tool_max_c; here it is 1200). The surface loses heat to conduction below and to radiation, sigma T^4 = 8.5e5 W/m2 at 1700 C against the torch's 1e6 at the centre, so it only just gets there."
+gpu_only = true
+world = [60, 40]
+seconds = 30
+set = { "heat.tool_default" = "high", "heat.tool_max_c" = 3000.0 }
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 60, 6]
+[[case.do]]
+warm = [30, 6, 16]
+for_s = 30
+[[case.series]]
+name = "hottest"
+measure = "temp_max_c"
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+[[case.series]]
+name = "air_hot"
+measure = "air_hottest_c"
