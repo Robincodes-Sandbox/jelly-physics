@@ -21,13 +21,28 @@ failing case's numbers here. Bands are never widened.
   ok. Tickets #160, #161. Robin accepted its three flats regressions (gravel-summit, water-on-sleeping-island,
   cross-grain-sub: grains at full bulk density, so liquid inside them is extra volume until pore water stage 1;
   flats are parked, ADR 0062); ROBIN-TODO item 13 taken out. Basalt has no palette tile yet (#173).
+- flour (b8d7147, carrying new-materials 5ea1404) at 91d1dda: build ok; jp-play, jp-materials, jp-character, jp-gpu,
+  jp-harness tests ok. GPU cases: dense-foam/* 3 PASS, phase/lava-sets PASS, granular/oil- and water-into-sand PASS,
+  flour/heap PASS; flour/water WRONG height 48.74 px [20.5 .. 22.1] (known on the branch, 48.09 there: needs #160's
+  pore water, docs/plans/flour.md); granular/soil-poured-on-snow WRONG 18.14 [35 .. 80] (known WRONG on master,
+  23.42 last run; snow now drains by pockets' permeability). Tickets #127, #128 (new-materials), #163 (flour).
 
 ## Conflicts and resolutions
 
 - smoothing: public/viewer/gpu/jp_webgpu.js and jp_webgpu_bg.wasm, took the branch's (rebuilt at the end).
+- flour: crates/gpu g2p binding clash. pockets added two storage buffers to g2p (pore sums at 10, pore fluidity at
+  11), flour one (grain settling rows at 10): eleven, past WebGPU's ten. Fluidity is per material id like the
+  settling rows, so it rides in the settling row's spare fourth word: bindings pore 10, settling 11, `fluid[m]` is
+  `settling[m].w`; lib.rs builds the rows with both. contract.rs: pockets' required permeability_m2 plus flour's
+  optional grain_diameter_m and particle_density_kg_m3. materials.toml: basalt (pockets) first, then foam, bromine,
+  Clerici, galinstan, flour; ids are by order and every lookup is by name, all under the 6-bit scheme (basalt 31, the
+  rest 32 to 36). Foam and flour needed permeability_m2 (pockets made it required): foam 2.0e-9 as settled snow,
+  flour 1.8e-12 by Kozeny-Carman (13 um, porosity 0.63). character.toml: one bean sole (both sides added it), basalt
+  and flour soles. jitter.rs: stability's (the same two commits plus JIT_DIG). branches.md: both sections.
+  Wasm: the branch's.
 
 ## Gate and checks
 
 ## Next
 
-1. merge flour
+1. merge melting (watch: flour is alt+5 and melting takes alt+5, alt+6)
