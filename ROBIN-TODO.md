@@ -94,3 +94,18 @@ otherwise and it is a data change.
 8. **The grenade: a real 40 mm launcher round at 75 m/s with an impact fuse** (default), rather than the 22 m/s
    timed lob. A thrown hand grenade can come back as its own weapon.
 9. **Rate of fire: 13/s** (780 rpm, an M4's cyclic rate) (default), rather than 11/s.
+10. **Steam at twice the resolution, now with eddy mixing** (#124, #125): compare
+    https://pixel-game-4.projects.localhost/b/steam-detail/ with https://pixel-game-4.projects.localhost/ (boil water
+    with the heat tool, or lava on water). After your "hollow, too dense, too fast" note the air mixes heat and steam
+    across eddies a few cm wide (air.mixing_m2_s 0.003), which fills the hollow outline and thins it: fog max 0.243 ->
+    0.199, gone 5.55 s after the boil (6.2 before, master 4.4). Air costs 0.48 ms a frame against 0.10 on master.
+    More mixing (0.006 and up) slows the plume so much it hangs in the box. Smoke at cell 1 is denser than master's.
+    Merge, tune, or keep 2?
+11. **Foam and three dense liquids** (#127, #128): https://pixel-game-4.projects.localhost/b/new-materials/ — a new
+    palette row on alt+1 to alt+4: foam, bromine (3103 kg/m3), Clerici solution (4250), galinstan (6440). Foam is
+    light (100 kg/m3) and cohesive, so a pour stands as a steep heap (59 deg) rather than spraying; say if it should
+    be looser. Bromine doesn't fume (no vapour for it). Merge?
+12. **Guns, step 1** (#110): https://pixel-game-4.projects.localhost/b/guns/ — X opens Weapons, 1/2/3 picks rifle,
+    pistol, shotgun; press sets the muzzle, drag aims, release fires, hold for automatic. Defaults assumed: rifle
+    13/s, a 9 mm pistol (8 g at 360 m/s), muzzle at the cursor. Loose sand barely stops a rifle round yet (it goes
+    through a 96 px heap); penetration by force (ADR 0066) is the next step.
