@@ -10,7 +10,7 @@
 // ADR 0019's per-particle test would never pass; over a region it averages out, and a coherent slow flow does not.
 //
 // A particle's sleep is bit 31 of its material word (ASLEEP), which the leavers, the crossing and the pour carry with
-// it; bits 24 to 27 are the scorch level (pour.wgsl), kept through sleep and wake; 28 to 30 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
+// it; bits 24 to 30 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
 // which wakes its region as an arrival. The substep skips a particle that is ASLEEP in a `rest` cell (common.wgsl
 // `frozen`): a region freed by `commit` moves from the next substep, before `still` has cleared its particles' bits.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
@@ -109,7 +109,7 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
             parts[k].v = vec2<f32>(0.0);
             parts[k].cu = vec2<f32>(0.0);
             parts[k].cv = vec2<f32>(0.0);
-            parts[k].m = (p.m & 0x0fffffffu) | ASLEEP;
+            parts[k].m = (p.m & 0x00ffffffu) | ASLEEP;
         } else {
             // An arrival: one moved in, spawned, or changed form.
             atomicOr(&reg[r + REQ], 1u);
@@ -117,7 +117,7 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
         return;
     }
     // Awake: its region woke and freed its cells, so it moves from rest, as ADR 0019's woken pixel starts.
-    if (asleep) { parts[k].m = p.m & 0x0fffffffu; }
+    if (asleep) { parts[k].m = p.m & 0x00ffffffu; }
     let v = clamp(select(vec2<f32>(0.0), p.v / P.s, v2 <= bitcast<f32>(cfg.b)), vec2<f32>(-VCAP), vec2<f32>(VCAP));
     atomicAdd(&reg[r + SVX], u32(i32(round(v.x * VFX))));
     atomicAdd(&reg[r + SVY], u32(i32(round(v.y * VFX))));

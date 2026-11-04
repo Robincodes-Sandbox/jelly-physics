@@ -8,9 +8,8 @@ use jp_materials::{AMBIENT_C, Settings};
 pub(crate) const NQ: u32 = 6;
 const COPIES: u32 = 3;
 /// The tick's tallies after the copies (air.wgsl `TAIL`): the outflow of each carried quantity, the heat the guard
-/// took, the fuel burned, the heat the tool (and the puffs) put in, the heat the soot radiated away, the soot the
-/// puffs put in (#166).
-const TAIL: u32 = 10;
+/// took, the fuel burned, the heat the tool put in, the heat the soot radiated away.
+const TAIL: u32 = 9;
 /// The air's mass in units a cell: what the unit of mass is set by.
 const UNITS_A_CELL: f32 = 1.0e5;
 /// Stefan-Boltzmann, W/m2 K4.
@@ -82,8 +81,6 @@ pub struct AirReading {
     pub clamped_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,
-    /// Soot the puffs put in over the tick, kg (#166: a crater's fines and a muzzle's smoke, as soot).
-    pub puffed_kg: f64,
 }
 
 /// The air cell by cell, row 0 at the bottom, from the box's bottom-left corner: temperature C, soot and steam kg/m3.
@@ -230,7 +227,6 @@ impl Air {
             clamped_j: f64::from(tail[5]) * hu,
             tool_j: f64::from(tail[7]) * hu,
             radiated_j: f64::from(tail[8]) * hu,
-            puffed_kg: f64::from(tail[9]) * kg,
         })
     }
 

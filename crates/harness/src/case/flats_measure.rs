@@ -438,7 +438,8 @@ fn beans(s: &Sample, fl: &Filter) -> (f64, f64, f64) {
             by.entry(b).or_default().push([p[0], p[1]]);
         }
     }
-    let gaps: Vec<Option<f32>> = by.values().map(|q| (q.len() == 2).then(|| (q[0][0] - q[1][0]).hypot(q[0][1] - q[1][1]) / s.pixel_m)).collect();
+    let gaps: Vec<Option<f32>> =
+        by.values().map(|q| (q.len() == 2).then(|| (q[0][0] - q[1][0]).hypot(q[0][1] - q[1][1]) / s.pixel_m)).collect();
     let n = gaps.len() as f64;
     let widest = gaps.iter().flatten().fold(0.0f32, |a, &g| a.max(g));
     let torn = gaps.iter().filter(|g| g.is_none_or(|g| g > 1.5)).count() as f64;

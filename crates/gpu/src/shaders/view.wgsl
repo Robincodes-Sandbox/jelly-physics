@@ -50,16 +50,6 @@ fn grain(m: u32) -> bool {
 fn tagged(k: u32, m: u32) -> u32 { return ((k + 1u) << 6u) | min(m, 63u); }
 fn slot(m: u32) -> u32 { return min(m, ctl.nmat - 1u); }
 fn grains() -> u32 { return 1u + ctl.nmat * (1u + ctl.nramp); }
-// A grain colour darkened by its scorch level (0 to 15, the material word's bits 24-27): soot, not paint, so the hue
-// stays and 15 is near black.
-fn scorched(c: u32, level: u32) -> u32 {
-    if (level == 0u) { return c; }
-    let k = 1.0 - 0.062 * f32(level);
-    let r = u32(f32(c & 255u) * k);
-    let g = u32(f32((c >> 8u) & 255u) * k);
-    let b = u32(f32((c >> 16u) & 255u) * k);
-    return (c & 0xff000000u) | r | (g << 8u) | (b << 16u);
-}
 fn terrain(c: u32) -> u32 { return look[grains() + ctl.nmat * 256u + c]; }
 
 fn npix() -> u32 { return ctl.vw * ctl.vh; }
@@ -466,7 +456,7 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     if (g != 0u) {
         let q = parts[min(g, P.np) - 1u];
         let m = q.m;
-        img[c] = scorched(look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)], (m >> 24u) & 15u);
+        img[c] = look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)];
         atomicAnd(&flags[c], ~SPRAY);
         let fall = (gf & FLY) != 0u || q.v.y < -FALL_M_S;
         atomicOr(&flags[c], ((min(m & 0xffffu, 62u) + 1u) << GRAIN_AT) | select(0u, FALLING, fall));

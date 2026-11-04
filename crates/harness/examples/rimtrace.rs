@@ -48,10 +48,7 @@ fn main() -> Result<(), String> {
             behind += (u - rim < -1.0) as u32;
             wide += (v.abs() > r + 0.5) as u32;
         }
-        println!(
-            "aim {aim_deg:5.1}  n {:4}  ahead of the rim {ahead_min:6.2} to {ahead_max:6.2} px  across up to {side_max:5.2} px (r {r})  behind the rim {behind}  outside the width {wide}",
-            q.len()
-        );
+        println!("aim {aim_deg:5.1}  n {:4}  ahead of the rim {ahead_min:6.2} to {ahead_max:6.2} px  across up to {side_max:5.2} px (r {r})  behind the rim {behind}  outside the width {wide}", q.len());
     }
     Ok(())
 }

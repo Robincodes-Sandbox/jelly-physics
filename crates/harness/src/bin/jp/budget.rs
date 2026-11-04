@@ -53,43 +53,13 @@ const WORKLOADS: &[Workload] = &[
     Workload { name: "water", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
     Workload { name: "sand", fill_px: 60, pours: &[("sand", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
     Workload { name: "honey", fill_px: 60, pours: &[("honey", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
-    Workload {
-        name: "mix",
-        fill_px: 60,
-        pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)],
-        rest_s: 2,
-        body: None,
-        flats: 1,
-        still_s: 0,
-        up_pa: 0.0,
-        aim_rad: 0.0,
-    },
+    Workload { name: "mix", fill_px: 60, pours: &[("sand", 2, 0.35), ("honey", 2, 0.65)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
     Workload { name: "lava", fill_px: 60, pours: &[("lava", 3, 0.5)], rest_s: 2, body: None, flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
-    Workload {
-        name: "plank",
-        fill_px: 110,
-        pours: &[("water", 3, 0.5)],
-        rest_s: 2,
-        body: Some(("wood", 160, 16)),
-        flats: 1,
-        still_s: 0,
-        up_pa: 0.0,
-        aim_rad: 0.0,
-    },
+    Workload { name: "plank", fill_px: 110, pours: &[("water", 3, 0.5)], rest_s: 2, body: Some(("wood", 160, 16)), flats: 1, still_s: 0, up_pa: 0.0, aim_rad: 0.0 },
     Workload { name: "island", fill_px: 0, pours: &[("water", 3, 0.3)], rest_s: 2, body: None, flats: 3, still_s: 6, up_pa: 0.0, aim_rad: 0.0 },
     // 4e4 Pa straight up: at 2 s some 38k particles are over the top (apex 6.9 m, the edge 3.4, the ceiling 10.5), back
     // by 3 s; the landing splashes some over the sandbox's walls, about 1,200 leaving at the sides.
-    Workload {
-        name: "fountain",
-        fill_px: 60,
-        pours: &[("water", 1, 0.5)],
-        rest_s: 5,
-        body: None,
-        flats: 1,
-        still_s: 0,
-        up_pa: 4.0e4,
-        aim_rad: std::f32::consts::PI,
-    },
+    Workload { name: "fountain", fill_px: 60, pours: &[("water", 1, 0.5)], rest_s: 5, body: None, flats: 1, still_s: 0, up_pa: 4.0e4, aim_rad: std::f32::consts::PI },
     // pixel-game-4#89: the hose at full pressure fired down into the pool from over it, moved each second, as Robin
     // blasts on high (`jp budget blasts --pixel 0.0075`).
     Workload {
@@ -241,13 +211,7 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
         }
         if std::env::var("VMAX").is_ok() {
             vtop.sort_by(f32::total_cmp);
-            eprintln!(
-                "vmax a tick: min {:.1} median {:.1} max {:.1} jet {:.1}",
-                vtop[0],
-                vtop[vtop.len() / 2],
-                vtop[vtop.len() - 1],
-                live.hose_speed(w.up_pa, 1, dt, 64)
-            );
+            eprintln!("vmax a tick: min {:.1} median {:.1} max {:.1} jet {:.1}", vtop[0], vtop[vtop.len() / 2], vtop[vtop.len() - 1], live.hose_speed(w.up_pa, 1, dt, 64));
         }
         let substeps = f64::from(sub) / f64::from(hz);
         let names = live.matter.phase_names();

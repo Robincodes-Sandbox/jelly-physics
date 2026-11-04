@@ -398,27 +398,3 @@ unit = "particles"
 low = 0
 high = 0
 why = "every chip the engine reports joins the solver (refused ones are lost mass)"
-
-# The pistol (pixel-game-4#110): 9 mm Parabellum, 8 g at 360 m/s held 2 s at the ground ahead; recorded 10 shots, 4.62 /s, 2.88 N s, seen 0.6 to 0.7 on seeds 1 to 3.
-[[band]]
-scenario = "fire-pistol"
-name = "rate_hz"
-unit = "/s"
-low = 3.5
-high = 6
-why = "a semi-automatic pistol held at its trigger: 5 a second a hand can keep to, the engine steps whole ticks (60/13 = 4.62)"
-
-[[band]]
-scenario = "fire-pistol"
-name = "impulse_Ns"
-unit = "N s"
-low = 2.5
-high = 3.3
-why = "momentum of 8 g at 360 m/s is 2.88 N s (9 mm Parabellum, 124 grain, from the muzzle velocity)"
-
-[[band]]
-scenario = "fire-pistol"
-name = "seen_share"
-low = 0.5
-high = 1
-why = "a round is seen to land when it breaks or sparks within 3 ticks; the pistol is slower than the rifle, so less of its shots arrive that soon: recorded 0.6 to 0.7"

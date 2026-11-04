@@ -23,9 +23,7 @@ struct Hdr {
 @group(0) @binding(5) var<storage, read_write> q: array<atomic<i32>>;
 @group(0) @binding(6) var<storage, read_write> blk: array<u32>;
 @group(0) @binding(7) var<storage, read_write> hdr: Hdr;
-// The heat tool's block (heat.wgsl): centre x, y m, radius m, K this tick at the centre; zero when not in use. Then
-// the fire brush's four words, the puffs' count at word 8 and the puffs from PUFF_AT (heat.rs `puff`), the laser's
-// spots from 76 (heat.wgsl `beam`), the igniter's pilot at PILOT_AT.
+// The heat tool's block (heat.wgsl): centre x, y m, radius m, K this tick at the centre; zero when not in use.
 @group(0) @binding(8) var<storage, read_write> tool: array<f32>;
 
 // The quantities, each zero in the ambient air so that air flowing in brings none and a velocity not quite free of
@@ -50,25 +48,15 @@ const COURANT: f32 = 0.25;
 const MIX_V: f32 = 0.2;
 const MIX_Q: f32 = 0.1;
 
-// The puffs (#166): at most PUFF_MAX a tick, PUFF_WORDS each: centre x, y m, radius m, soot units, heat units.
-const PUFF_MAX: u32 = 8u;
-const PUFF_AT: u32 = 12u;
-const PUFF_WORDS: u32 = 8u;
-// The igniter's pilot flame (#154): four words after the laser's spots (heat.rs `PILOT_AT`, 76 + 4 + 16 x 8).
-const PILOT_AT: u32 = 208u;
-// A puff's cloud is at least this many cells in radius, so its share sums near the disc's integral.
-const PUFF_MIN_CELLS: f32 = 1.5;
-
 // The tick's tallies after the three copies, zeroed by `cover`: what left through the open sides and top of each
 // carried quantity, the heat the guard took, the fuel burned, the heat the tool put in, the heat the soot radiated
-// out of the box, the soot the puffs put in. Fewer words than a copy holds, so heat.wgsl and the view still find the grid's size from the
+// out of the box. Fewer words than a copy holds, so heat.wgsl and the view still find the grid's size from the
 // buffer's length.
-const TAIL: u32 = 10u;
+const TAIL: u32 = 9u;
 const T_CLAMPED: u32 = 5u;
 const T_BURNED: u32 = 6u;
 const T_TOOL: u32 = 7u;
 const T_RADIATED: u32 = 8u;
-const T_PUFF: u32 = 9u;
 const KELVIN: f32 = 293.15;
 
 fn na() -> u32 { return cfg.nx * cfg.ny; }
@@ -122,38 +110,17 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
     // The heat tool no longer warms the open air: it is a flux into the matter surface (heat.wgsl `tool_flux`, #136),
     // and the air takes what the surface gives it by convection. Half way to the tool's hottest in every air cell in the
     // brush had held the air over a pool at 1000 C and kept its steam from ever cooling to fog.
-    // An igniter's pilot flame (#154, words PILOT_AT to PILOT_AT + 3): the air in its brush held at least at its gas's
-    // temperature, the heat it adds in whole units tallied as the tool's.
-    let pk = tool[PILOT_AT + 3u];
+    // An igniter's pilot flame (#154, words 8 to 11): the air in its brush held at least at its gas's temperature, the
+    // heat it adds in whole units tallied as the tool's.
+    let pk = tool[11];
     if (pk > 0.0 && blk[c] == 0u) {
         let p = vec2<f32>(P.ox + (f32(i) + 0.5) * hdr.side, P.oy + (f32(j) + 0.5) * hdr.side);
-        if (length(p - vec2<f32>(tool[PILOT_AT], tool[PILOT_AT + 1u])) < tool[PILOT_AT + 2u]) {
+        if (length(p - vec2<f32>(tool[8], tool[9])) < tool[10]) {
             let want = i32(floor(air_heat_ratio(min(pk, hdr.t_max - hdr.air_t), hdr.cp_beta) * hdr.cap / hdr.hu));
             let have = ld(0u, HEAT, c);
             if (want > have) {
                 st(0u, HEAT, c, want);
                 atomicAdd(&q[tl(T_TOOL)], want - have);
-            }
-        }
-    }
-    // Puffs: soot and heat shared by (1 - d²)², whose sum over a disc of R cells is pi R² / 3; a blocked cell takes
-    // none, and what went in is tallied (the heat with the tool's).
-    let np = min(u32(tool[8]), PUFF_MAX);
-    if (np > 0u && blk[c] == 0u) {
-        let hc = hdr.c * P.h;
-        let x = vec2<f32>(P.ox, P.oy) + (vec2<f32>(f32(i), f32(j)) + 0.5) * hc;
-        for (var k = 0u; k < PUFF_MAX && k < np; k++) {
-            let o = PUFF_AT + k * PUFF_WORDS;
-            let rc = max(tool[o + 2u] / hc, PUFF_MIN_CELLS);
-            let d = length(x - vec2<f32>(tool[o], tool[o + 1u])) / (rc * hc);
-            if (d < 1.0) {
-                let w = (1.0 - d * d) * (1.0 - d * d) * 3.0 / (3.14159265 * rc * rc);
-                let ds = i32(round(tool[o + 3u] * w));
-                let dh = i32(round(tool[o + 4u] * w));
-                st(0u, SOOT, c, ld(0u, SOOT, c) + ds);
-                st(0u, HEAT, c, ld(0u, HEAT, c) + dh);
-                atomicAdd(&q[tl(T_PUFF)], ds);
-                atomicAdd(&q[tl(T_TOOL)], dh);
             }
         }
     }

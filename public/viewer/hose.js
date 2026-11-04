@@ -94,7 +94,7 @@ const CURSOR_GAUGE_PX = 15;
 
 // The arrow on the cursor, as world pixels (y up) from the centre of a nozzle `r` wide, longer with the pressure; and
 // right of the nozzle the step as a small gauge, its frame marked dim.
-export function arrow(at, r, gauge = true) {
+export function arrow(at, r) {
   const a = aimRad(), dx = Math.sin(a), dy = -Math.cos(a);
   const len = r / 2 + 5 + 14 * level();
   const out = new Set();
@@ -109,7 +109,6 @@ export function arrow(at, r, gauge = true) {
     line(tx, ty, tx + Math.sin(b) * 4, ty - Math.cos(b) * 4);
   }
   const marks = [...out].map((k) => k.split(',').map(Number));
-  if (!gauge) return marks;
   const gx = Math.floor(x + r / 2) + 3, gy = Math.round(y - CURSOR_GAUGE_PX / 2);
   const lit = 1 + Math.round(level() * (CURSOR_GAUGE_PX - 1));
   for (let j = -1; j <= CURSOR_GAUGE_PX; j++) {

@@ -364,18 +364,7 @@ impl GpuMatter {
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
         let states = heat::states_of(world);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
-        let vb = viscosity::Bufs {
-            parts: &parts,
-            count: &count,
-            kind: &kind,
-            cell: &cellacc,
-            acc: &acc,
-            wf: &wf,
-            vel: &vel,
-            valid: &valid,
-            state: &state,
-            slip: &slipc,
-        };
+        let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel, valid: &valid, state: &state, slip: &slipc };
         let mut zero_v = zero_op;
         let (viscous_pre, viscous_ops, probe) = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
         let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));

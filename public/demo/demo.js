@@ -50,7 +50,7 @@ view.game_world(W, H);
 view.game_seed(SEED);
 const TICK_S = view.tick_s();
 // The guns from `data/guns.toml` by way of the engine, a key each, and the plasma hose, a pour (ADR 0051).
-const GUNS = [...JSON.parse(view.guns()).map((g, i) => ({ ...g, key: String(i + 1) })), { key: String(JSON.parse(view.guns()).length + 1), name: 'plasma', rate: 0, stream: true }];
+const GUNS = [...JSON.parse(view.guns()).map((g, i) => ({ ...g, key: String(i + 1) })), { key: '4', name: 'plasma', rate: 0, stream: true }];
 const MATS = JSON.parse(view.materials());
 const byName = Object.fromEntries(MATS.map((m) => [m.name, m]));
 const byId = Object.fromEntries(MATS.map((m) => [m.id, m]));
@@ -123,13 +123,13 @@ function fly() {
   flying = { rounds: o[0], nades: o[1] };
   nades = [];
   let i = 2;
-  for (let k = 0; k < flying.nades; k++, i += 5) nades.push({ x: o[i], y: o[i + 1], fuse: o[i + 2] });
+  for (let k = 0; k < flying.nades; k++, i += 3) nades.push({ x: o[i], y: o[i + 1], fuse: o[i + 2] });
   while (i < o.length) {
     if (o[i] === 2) {
       const x = o[i + 1], y = o[i + 2];
       flashes.push({ x, y, t: 0.18, r: 16, born: view.ticks() });
       rec.blast(x, y); stats.blasts++;
-      i += 4 + o[i + 3];
+      i += 3;
       continue;
     }
     const [id, mass, x0, y0, v0, ricochet, done, n] = o.subarray(i + 1, i + 9);

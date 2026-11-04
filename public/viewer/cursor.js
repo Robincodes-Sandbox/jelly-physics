@@ -6,7 +6,7 @@
 const UNIT = 22;
 const SIZE = 32;
 const OFFSET = 16;
-const TOOL = { drop: '#5cc8ff', draw: '#ffd23f', erase: '#ff7fa8', heat: '#ff8a3d', gun: '#ff5c5c' };
+const TOOL = { drop: '#5cc8ff', draw: '#ffd23f', erase: '#ff7fa8', heat: '#ff8a3d' };
 // The heat tool's ramp: a press starts at FLOOR of the tool's rate and reaches all of it after RAMP_S held.
 const FLOOR = 0.15;
 const RAMP_S = 4;
@@ -82,12 +82,6 @@ export function draw(mode, rgb, inside, down, erase, sign) {
       const a = angle + i * 2 * Math.PI / 3;
       g.beginPath(); g.arc(m, m, 8, a, a + sign * 1.3, sign < 0); g.stroke();
     }
-  } else if (mode === 'gun') {
-    // A crosshair: a ring with four ticks and a dot, the muzzle's place.
-    g.strokeStyle = TOOL.gun; g.lineWidth = 1.5;
-    g.beginPath(); g.arc(m, m, 5, 0, 2 * Math.PI); g.stroke();
-    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { g.beginPath(); g.moveTo(m + dx * 3, m + dy * 3); g.lineTo(m + dx * 9, m + dy * 9); g.stroke(); }
-    g.fillStyle = EDGE; g.fillRect(m - 0.75, m - 0.75, 1.5, 1.5);
   } else if (mode === 'drop') {
     g.fillStyle = fill; g.strokeStyle = EDGE; g.lineWidth = 1;
     g.beginPath(); g.moveTo(m, 3); g.lineTo(m + 6, m + 2); g.arc(m, m + 3, 6, -0.17, Math.PI + 0.17); g.closePath();

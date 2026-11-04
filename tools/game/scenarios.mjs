@@ -152,12 +152,4 @@ const cover = {
   plots: (d) => [m.filmPlot(d, 'bank')].filter(Boolean),
 };
 
-// The pistol (pixel-game-4#110) held 2 s at the ground ahead, the same plan as the rifle's: its rate, its kick, every round seen to land.
-const firePistol = {
-  ...fireRecoil,
-  about: 'the pistol held 2 s at the ground ahead: rate, the kick, standing ground, every round seen to land',
-  plan: [[0, 'gun', 'pistol'], [0, 'aim', 'ground', 40], [30, 'fire', true], [42, 'shot', 'firing'], [150, 'fire', false], [210, 'end']],
-  audit: [[30, 12, 'burst']],
-};
-
-export const SCENARIOS = { walk, jump, 'slope-step': slopeStep, 'fire-recoil': fireRecoil, 'fire-pistol': firePistol, cover, ...BLASTS };
+export const SCENARIOS = { walk, jump, 'slope-step': slopeStep, 'fire-recoil': fireRecoil, cover, ...BLASTS };
