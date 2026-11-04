@@ -87,6 +87,24 @@ fn sweep(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) l
     if (c != NONE) { sweep_cell(c); }
 }
 
+// `sweep` as the fine level's last, with the tile's z.r (dst.b, b being CG's r) into the solver's scal[PART + tile]
+// as `dot1` would sum it, so CG's r.z takes `dot2` alone. Bound with the scalars in `res`'s slot (solve.rs `s_dot`):
+// a sweep never reads res, and a buffer of its own would be an eleventh binding.
+@compute @workgroup_size(256)
+fn sweep_dot(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let t = list[w.x];
+    let c = tile_cell(t, li, cfg.nx, cfg.ny);
+    var s = 0.0;
+    if (c != NONE) {
+        sweep_cell(c);
+        if (matter(c)) { s = dst[c] * b[c]; }
+    }
+    sh[li] = s;
+    workgroupBarrier();
+    tree(li);
+    if (li == 0u && t != NONE) { res[PART + t] = sh[0]; }
+}
+
 // res = b - A src
 @compute @workgroup_size(256)
 fn residual(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {

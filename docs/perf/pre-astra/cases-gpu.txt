@@ -1,0 +1,252 @@
+case                                                  ms/tick   work/tick  change since last run
+rest/sand-bed/gpu                             WRONG     14.60        1920  
+    WRONG speed  us_pixel mean 3.. = 14.1909 [0.0000 .. 0.0500]
+rest/sand-heap/gpu                            WRONG     15.34        1131  us_pixel mean 6.. 47.7098 -> 21.3353; 
+    WRONG look   flicker max 6.. = 0.0657 [0.0000 .. 0.0010]
+    WRONG look   drift_px_s max 6.. = 0.1921 [0.0000 .. 0.0500]
+    WRONG speed  us_pixel mean 6.. = 21.3353 [0.0000 .. 0.0500]
+rest/gravel-heap/gpu                          WRONG     14.74        1131  us_pixel mean 6.. 51.9477 -> 22.8689; 
+    WRONG look   flicker max 6.. = 0.0833 [0.0000 .. 0.0010]
+    WRONG speed  us_pixel mean 6.. = 22.8689 [0.0000 .. 0.0500]
+rest/soil-heap/gpu                            WRONG     14.64        1131  us_pixel mean 6.. 51.6606 -> 21.7275; 
+    WRONG look   flicker max 6.. = 0.0787 [0.0000 .. 0.0010]
+    WRONG speed  us_pixel mean 6.. = 21.7275 [0.0000 .. 0.0500]
+rest/water-pool/gpu                           WRONG     12.10        1920  us_pixel mean 3.. 13.9992 -> 11.6686; 
+    WRONG speed  us_pixel mean 3.. = 11.6686 [0.0000 .. 0.0500]
+rest/box-sleeps/gpu                            PASS      8.81           0  
+heat/slabs/gpu                                 PASS     22.76        3200  
+heat/newton/gpu                                PASS     19.57         640  
+heat/lava-crust/gpu                           WRONG     17.63         800  
+    WRONG law    surface_c settle = 29.3000 [4.6600 .. 7.0000]
+look/lava-air/gpu                             WRONG     12.54         512  
+    WRONG look   surface_c settle = 100.0000 [46.6000 .. 70.0000]
+look/lava-water/gpu                           WRONG     21.59        2121  work -11%; lava_coldest_c min 1057.0288 -> 111.2803; 
+    WRONG law    hottest_c max = 1200.0000 [0.0000 .. 1150.0100]
+thick/honey-slump/honey.viscosity_pa_s=7.4/gpu   PASS     10.64         200  first run
+thick/honey-slump/honey.viscosity_pa_s=740.0/gpu   PASS     10.78         200  first run
+thick/gravel-on-tar/gpu                        PASS     12.88        1239  first run
+thick/water-under-tar/gpu                      PASS      9.81        1120  first run
+thick/tar-on-puddle/gpu                       WRONG     11.40        1319  first run
+    WRONG law    water_y last = 8.1546 [1.5000 .. 3.0000]
+thick/honey-pour/gpu                          WRONG     10.56        3078  first run
+    WRONG look   honey_spray max = 0.0250 [0.0000 .. 0.0100]
+thick/tar-column/gpu                          WRONG     10.67        1280  first run
+    WRONG law    top last = 13.9604 [74.5000 .. 76.4000]
+thick/tar-u-tube/gpu                          WRONG     11.08        3920  first run
+    WRONG law    difference last = 22.0879 [23.5000 .. 30.0000]
+thick/sand-on-tar/tar.viscosity_pa_s=1000.0/gpu  WRONG     12.98        2400  first run
+    WRONG law    sand_bottom last = 9.3327 [0.5000 .. 2.5000]
+thick/sand-on-tar/tar.viscosity_pa_s=100000.0/gpu   PASS     12.84        2400  first run
+thick/tar-sinks-in-water/tar.density_kg_m3=1030.0/gpu  WRONG     11.41        2464  first run
+    WRONG law    tar_y last = 3.8757 [18.0000 .. 28.5000]
+thick/tar-sinks-in-water/tar.density_kg_m3=900.0/gpu  WRONG     11.31        2464  first run
+    WRONG law    tar_y last = 3.7900 [23.0000 .. 30.0000]
+look/honey/gpu                                 PASS     13.36        1845  
+look/tar-crude/gpu                             PASS     10.33        4820  
+look/oil-water/gpu                             PASS     10.91        9671  
+phase/freeze-top/gpu                           PASS     17.22         800  
+phase/ice-floats/gpu                           PASS     20.06        2656  
+phase/ice-melts/gpu                            PASS     20.23         864  
+air/boil-down/gpu                              PASS     18.86         800  
+air/pool-fire/gpu                              PASS     18.51         572  work -18%; burned last 0.0035 -> 0.0043; soot last 0.0419 -> 0.0419; boiled span 5..12 0.0042 -> 0.0034; balance_j max 0.0018 -> 0.0066; balance_j min -0.1737 -> -0.0373; 
+air/pool-fire-keeps-burning/gpu                PASS     17.84         542  first run
+salt/layer-under-water/gpu                     PASS     19.40        1760  
+salt/grain-used-up/gpu                        WRONG     19.85         482  grains settle 58.3000 -> 57.7000; 
+    WRONG law    grains settle = 57.7000 [45.1000 .. 57.3000]
+look/fire-pool/gpu                            WRONG     18.39         542  work -23%; flame min 4..12 0.0000 -> 0.0936; height mean 4..12 0.1442 -> 0.9600; height span 4..12 0.9000 -> 0.0000; smoke max 0.0714 -> 0.0762; 
+    WRONG look   height mean 4..12 = 0.9600 [0.1200 .. 0.4500]
+    WRONG look   height span 4..12 = 0.0000 [0.1200 .. 1.0000]
+look/fire-spread/gpu                          WRONG     20.48         889  work -6%; width max 5..20 0.1200 -> 0.2400; flame min 4..20 0.0000 -> 0.0396; 
+    WRONG look   width max 5..20 = 0.2400 [0.5000 .. 1.8000]
+look/steam/gpu                                 PASS     21.40        1197  work +2%; fog max 0.1024 -> 0.1000; fog settle 4.. 4.5500 -> 4.5000; 
+demo/ice-tub/gpu                              WRONG     19.31       10080  kept span 5.000e-6 -> 2.638e-6; ice_top mean 3..8 42.1762 -> 42.0419; ice_y mean 3..8 38.8445 -> 38.5458; water_mean last 28.4087 -> 24.6611; water_min min 11.0466 -> 0.0700; 
+    WRONG law    ice_top mean 3..8 = 42.0419 [42.5000 .. 43.5000]
+    WRONG law    ice_y mean 3..8 = 38.5458 [35.0000 .. 36.0000]
+    WRONG law    ice settle = inf [19.0000 .. 49.0000]
+demo/lava-pool/gpu                            WRONG     21.19       29672  kept span 2.400e-5 -> 4.166e-6; lava_y last 0.1667 -> 1.9138; lava_heat last 59.5..60 4.302e5 -> 45575.5617; lava_heat last 119.5..120 4.165e5 -> 15708.9180; water_max max 31.7632 -> 100.0000; steam max 0.0000 -> 9.287e-4; 
+    WRONG law    lava_heat last 59.5..60 = 45575.5617 [3.354e5 .. 3.896e5]
+    WRONG law    lava_heat last 119.5..120 = 15708.9180 [2.903e5 .. 3.523e5]
+    WRONG law    steam max = 9.287e-4 [0.0000 .. 2.000e-4]
+demo/lava-pool-cools/gpu                      WRONG     19.37       29672  kept span 2.000e-6 -> 6.350e-7; water_mean last 21.7255 -> 22.0442; 
+    WRONG law    lava_mean settle = 42.0000 [158.0000 .. 237.0000]
+flats/water-level                             WRONG      7.32       23220  spread0 max 5.. 2.0000 -> 3.0000; look_miss0 mean 5.. 0.0214 -> 0.1369; look_miss1 mean 5.. 0.0000 -> 0.0167; vmax max 2.4586 -> 1.8057; 
+    WRONG law    spread0 max 5.. = 3.0000 [0.0000 .. 2.0000]
+    WRONG law    spread1 max 5.. = 3.0000 [0.0000 .. 2.0000]
+    WRONG look   look_miss0 mean 5.. = 0.1369 [0.0000 .. 0.0500]
+flats/gravel-on-0                             WRONG     11.02        6600  excess last -0.4319 -> -0.4172; columns last 150.0000 -> 149.0000; repose last 26.6778 -> 26.8625; vmax max 5.8094 -> 5.4733; 
+    WRONG law    repose last = 26.8625 [30.0000 .. 43.0000]
+flats/gravel-on-1                             WRONG     10.98        6882  work +3%; excess last 0.0668 -> 0.0889; columns last 156.0000 -> 151.0000; repose last 24.0195 -> 27.0150; vmax max 2.4248 -> 2.3827; 
+    WRONG law    repose last = 27.0150 [30.0000 .. 43.0000]
+flats/gravel-on-2                             WRONG     12.42        6569  excess last 0.0509 -> 0.0857; columns last 155.0000 -> 150.0000; repose last 24.1251 -> 26.7919; vmax max 2.6174 -> 2.4726; 
+    WRONG law    repose last = 26.7919 [30.0000 .. 43.0000]
+flats/tar-mound                                PASS      7.38        5742  columns last 152.0000 -> 150.0000; vmax max 2.0656 -> 2.0652; 
+flats/lava-mound                              WRONG      9.19        9274  work +4%; share last 0.4372 -> 0.4194; columns last 210.0000 -> 202.0000; vmax max 2.7601 -> 2.4263; 
+    WRONG law    share last = 0.4194 [0.9000 .. 1.0000]
+flats/water-crosses                            PASS      7.42        2661  work -3%; share last 0.3167 -> 0.2717; vmax max 7.8091 -> 8.4872; 
+flats/honey-crosses                            PASS      8.64        5038  work -3%; share last 0.6311 -> 0.6156; vmax max 6.4612 -> 6.1468; 
+flats/mixed-pours                              PASS     15.95      124424  vmax max 5.9973 -> 5.7465; vmax max 5.9973 -> 5.7465; 
+flats/lava-look-columns                       WRONG     12.54      126020  now WRONG; look_bed min 0.5.. 0.8571 -> 0.0000; vmax max 5.4406 -> 5.1642; 
+    WRONG look   look_bed min 0.5.. = 0.0000 [0.7500 .. 1.0000]
+flats/front-sea-after-gravel                   PASS     13.11      127507  miss mean 6.. 0.0058 -> 0.0094; phantom mean 6.. 9.080e-4 -> 0.0020; vmax max 5.6957 -> 5.1133; 
+flats/front-gravel-look                        PASS     14.52      125243  vmax max 5.0553 -> 4.8116; 
+flats/rest-look                                PASS     13.52      116848  
+flats/pour-stream-look                        WRONG     14.23      125296  over_px max 8.0000 -> 32.0000; over_cols max 7.0000 -> 9.0000; under_px max 8.0000 -> 21.0000; under_cols max 0.0000 -> 1.0000; vmax max 5.5055 -> 4.9128; 
+    WRONG look   over_px max = 32.0000 [0.0000 .. 12.0000]
+    WRONG look   over_cols max = 9.0000 [0.0000 .. 4.0000]
+flats/lava-stream-look                        WRONG     15.37      126138  over_cols max 13.0000 -> 79.0000; under_cols max 2.0000 -> 0.0000; v_streaks max 0.0000 -> 1080.0000; vmax max 5.6581 -> 5.2876; 
+    WRONG look   over_cols max = 79.0000 [0.0000 .. 4.0000]
+    WRONG look   v_streaks max = 1080.0000 [0.0000 .. 800.0000]
+flats/hollow-off                               PASS      7.60       41200  vmax max 11.1179 -> 10.2993; 
+flats/hollow-on                                PASS      8.07       27926  air0 mean 3.5.. 0.0240 -> 0.0236; vmax max 10.1059 -> 12.5687; 
+flats/gravel-summit                            PASS     12.79      128124  gravel_y1 span 4.. 1.3148 -> 0.9670; vmax max 1.7625 -> 1.4570; 
+flats/gravel-on-dry-soil                      WRONG     10.70       27278  work -5%; gravel_y0 span 4.. 7.3850 -> 5.5348; vmax max 4.7623 -> 4.8702; 
+    WRONG law    gravel_y0 span 4.. = 5.5348 [0.0000 .. 2.0000]
+flats/block-in-air-look                       WRONG     13.98      121249  now WRONG; air_px max 0.4..0.75 0.0000 -> 123.0000; air_cols max 0.4..0.75 0.0000 -> 4.0000; vmax max 11.0610 -> 10.9170; 
+    WRONG look   air_px max 0.4..0.75 = 123.0000 [0.0000 .. 8.0000]
+    WRONG look   air_cols max 0.4..0.75 = 4.0000 [0.0000 .. 3.0000]
+cost/water-pour/gpu                           WRONG     10.71        4621  first run
+    WRONG speed  us_pixel mean 2.. = 3.6035 [0.0000 .. 0.5000]
+cost/sand-pour/gpu                            WRONG     15.73        4621  first run
+    WRONG speed  us_pixel mean 2.. = 5.4637 [0.0000 .. 0.5000]
+cost/mixed-pour/gpu                           WRONG     19.76       11544  first run
+    WRONG speed  us_pixel mean 2.. = 2.6763 [0.0000 .. 0.5000]
+    WRONG speed  us_pixel mean 5.5.. = 2.2873 [0.0000 .. 0.1000]
+cost/water-pour-one-grain/gpu                 WRONG     18.24        4629  first run
+    WRONG speed  us_pixel mean 2.. = 6.4499 [0.0000 .. 0.5000]
+cost/robin-floor/gpu                          WRONG     30.79       19504  first run
+    WRONG speed  us_pixel mean 6.. = 2.8042 [0.0000 .. 0.5000]
+cost/gravel-into-water/gpu                    WRONG     18.34       19731  first run
+    WRONG speed  us_pixel mean 1.. = 1.8462 [0.0000 .. 0.5000]
+    WRONG speed  us_pixel mean 5.5.. = 1.7794 [0.0000 .. 0.1000]
+flats/island-sleeps                           WRONG     12.59      116753  asleep_soil last 0.7463 -> 0.7599; asleep1 mean 2.. 0.4547 -> 0.4502; rest_cells last 7179.0000 -> 7207.0000; sleep_ms last 0.0384 -> 0.0407; asleep_water last 0.1176 -> 0.1025; vmax max 0.4421 -> 0.5975; 
+    WRONG speed  asleep_water last = 0.1025 [0.5000 .. 1.0000]
+flats/water-on-sleeping-island/settle.enabled=true   PASS     12.44      121851  vmax max 6.5529 -> 5.9508; 
+flats/water-on-sleeping-island/settle.enabled=false   PASS     13.49      121864  spread_left min 12.. 1.0000 -> 0.0000; vmax max 6.7690 -> 5.9662; 
+flats/gravel-on-sleeping-island/settle.enabled=true   PASS     11.30      122180  gravel_y0 last 52.7294 -> 54.0177; level_right span 0.0000 -> 1.0000; asleep_soil0 min 6.. 0.4827 -> 0.5428; asleep2 min 6.. 0.4229 -> 0.4379; vmax max 4.8420 -> 4.0877; 
+flats/gravel-on-sleeping-island/settle.enabled=false   PASS     13.55      122180  gravel_y0 last 52.1451 -> 53.3079; vmax max 4.8275 -> 4.1743; 
+flats/turf-heap-rests                         WRONG      7.81       27429  now WRONG; speed max 10.. 0.2331 -> 0.4023; asleep_soil min 11.. 0.8597 -> 0.8428; vmax max 6.2524 -> 5.2685; 
+    WRONG look   asleep_soil min 11.. = 0.8428 [0.8500 .. 1.0000]
+flats/hose-down-wall                           PASS     33.47      563462  vmax max 1.. 38.1475 -> 40.0284; vmax max 56.3378 -> 62.9915; 
+flats/hose-side-back                           PASS     18.02      256223  vmax max 1.. 16.1713 -> 15.8531; vmax max 16.1713 -> 18.9557; 
+flats/hose-underwater                          PASS     18.53      331969  work +90%; pack_max max 0.5.. 15.0000 -> 20.0000; vmax max 42.8550 -> 38.7234; 
+flats/hose-underwater-gentle                   PASS      7.72       59068  vmax max 5.4398 -> 5.4467; 
+flats/cross-pour-mid                           PASS     11.24      129723  front_over_mid max 2.5.. -0.5250 -> -0.6300; vmax max 4.4885 -> 4.0782; 
+flats/cross-sink-mid                           PASS     11.92       69800  back_over_mid mean 15.. -0.0129 -> -0.0071; back_right_over_mid_right mean 15.. 0.0029 -> 0.0100; vmax max 2.1699 -> 1.9493; 
+flats/cross-rise-front                        WRONG     11.23      120914  now WRONG; front max ..0.55 0.6000 -> 0.6300; mid_water first 1.25.. 30260.0000 -> 30300.0000; back_water first 1.9.. 40400.0000 -> 40384.0000; vmax max 6.8467 -> 6.4781; 
+    WRONG law    front max ..0.55 = 0.6300 [0.0000 .. 0.6000]
+flats/cross-grain-sub                          PASS      9.68      132523  back_soil last 3484.0000 -> 3604.0000; vmax max 1.5835 -> 1.7393; 
+flats/cross-block-air                          PASS      7.63        5900  
+flats/cross-hose-wall                         WRONG     23.94      348562  work +5%; water span 0.5..2.5 84646.0000 -> 86129.0000; water span 3.2.. 1291.0000 -> 1433.0000; vmax max 40.7048 -> 50.8383; 
+    WRONG conservation water span 3.2.. = 1433.0000 [0.0000 .. 0.0000]
+flats/cross-hose-back                          PASS     16.31      189691  vmax max 0.05..0.2 14.4112 -> 14.4642; vmax max 16.8655 -> 19.9489; vmax max 16.8655 -> 19.9489; 
+flats/lava-lip-look                            PASS     11.98      119121  vmax max 5.4889 -> 4.9008; 
+flats/water-block-landing-look                 PASS     10.98      120996  glass max 81.0000 -> 18.0000; vmax max 11.8173 -> 13.0636; 
+flats/block-landing-boxes-look                WRONG     10.71      120124  opaque max 4119.0000 -> 3867.0000; dark max 801.0000 -> 747.0000; 
+    WRONG look   dark max = 747.0000 [0.0000 .. 100.0000]
+flats/slope-film-look                         WRONG     10.87      119407  climb mean 2..4 357.0000 -> 342.6000; vmax max 4.6098 -> 4.2932; 
+    WRONG look   climb mean 2..4 = 342.6000 [0.0000 .. 30.0000]
+flats/rest-teeth-look                          PASS     10.87      116847  teeth max 1..3 12.0000 -> 11.0000; vmax max 0.4233 -> 0.5136; 
+flats/jet-width-look                           PASS     11.04      121840  over max 12.0000 -> 6.0000; vmax max 7.1024 -> 5.9905; 
+heat-fire/warm-rises/gpu                       PASS     16.65        7200  
+heat-fire/warm-stays/gpu                       PASS     17.23        7200  
+heat-fire/fire-burns-out/gpu                   PASS     11.63           0  fire max 653.0000 -> 648.0000; smoke max 220.0000 -> 398.0000; 
+heat-fire/oil-burns/gpu                        PASS     14.44         960  fire last 3728.0000 -> 3675.0000; burnt last 0.0061 -> 0.0061; 
+heat-fire/lava-steams-water/gpu                PASS     15.57        1200  
+heat-fire/deep-pool-holds-its-burn/gpu         PASS     19.54        2400  first run
+heat-fire/steam-clears/gpu                     PASS     21.33        1197  first run
+band/throw-up/gpu                              PASS     15.26        2400  first run
+band/throw-past-ceiling/gpu                    PASS     11.32        1227  first run
+liquids-three/mercury-floats-gravel/gpu        PASS     14.48         960  
+liquids-three/oobleck-crater-slow/oobleck.viscosity_sheared_pa_s=10000.0/gpu   PASS     15.73        2247  
+liquids-three/oobleck-crater-slow/oobleck.viscosity_sheared_pa_s=3.0/gpu   PASS     17.69        2247  
+liquids-three/oobleck-crater-fast/oobleck.viscosity_sheared_pa_s=10000.0/gpu   PASS     14.14        2710  now PASS; under min 0.05.. 9.0000 -> 65.0000; 
+liquids-three/oobleck-crater-fast/oobleck.viscosity_sheared_pa_s=3.0/gpu   PASS     14.11        2714  
+liquids-three/nitrogen-on-water/gpu            PASS     11.38         301  nitrogen settle 151.7000 -> 142.6500; ice max 19.0000 -> 80.0000; 
+beans/sauce-slump/gpu                          PASS     13.94         200  first run
+flats/beans-hold                               PASS     10.81       11885  first run
+flats/beans-hose                               PASS     10.73       25233  first run
+blast/level/gpu                                PASS     10.48       18052  first run
+pairs/lava-into-water/gpu                      PASS     18.17        2136  first run
+pairs/lava-into-crude/gpu                      PASS     18.68        2136  first run
+pairs/lava-into-oil/gpu                        PASS     17.93        2136  first run
+pairs/lava-on-ice/gpu                          PASS     18.56        1416  first run
+pairs/lava-on-snow/gpu                         PASS     17.88        1416  first run
+pairs/ln2-on-water/gpu                         PASS     19.92        1656  first run
+pairs/ln2-on-lava/gpu                          PASS     19.92        1131  first run
+pairs/ice-into-hot-water/gpu                   PASS     21.72        1862  first run
+pairs/hot-water-on-snow/gpu                    PASS     24.24        1416  first run
+pairs/tool-boils-water/gpu                     PASS     26.29        1156  first run
+granular/column-collapse/gpu                   PASS     10.89        1024  
+granular/sand-repose/gpu                       PASS     12.27        1543  
+granular/gravel-repose/gpu                     PASS     14.88        1543  
+granular/gravel-layer-on-soil/gpu              PASS     15.33       14400  
+granular/gravel-block-on-soil/gpu              PASS     16.83       17600  
+granular/gravel-poured-on-soil/gpu             PASS     16.66       17224  
+granular/soil-poured-on-snow/gpu              WRONG     16.87       17224  
+    WRONG law    soil_y min 4.. = 23.4181 [35.0000 .. 80.0000]
+granular/turf-heap-on-soil/gpu                 PASS     18.06        5544  
+liquid/dam-front/gpu                           PASS     14.06        1800  first run
+liquid/u-tube/gpu                              PASS     13.03        2280  first run
+liquid/oil-rises/gpu                           PASS     13.35        1920  first run
+bodies/slide/gpu                              WRONG      8.99           0  first run
+    WRONG law    x last = 139.1457 [141.0000 .. 149.0000]
+bodies/stack/gpu                               PASS      8.94           0  first run
+settle/heap/settle.enabled=true/gpu           WRONG     16.29        1080  us_pixel mean 5.. 28.5048 -> 25.4441; 
+    WRONG speed  awake max 5.. = 1.0000 [0.0000 .. 0.0500]
+    WRONG speed  us_pixel mean 5.. = 25.4441 [0.0000 .. 0.0500]
+    WRONG law    peak last = 16.5446 [19.4000 .. 23.4000]
+    WRONG look   voids max 5.. = 0.3239 [0.0000 .. 0.0300]
+settle/heap/settle.enabled=false/gpu          WRONG     16.51        1080  
+    WRONG law    peak last = 16.5446 [19.4000 .. 23.4000]
+    WRONG look   voids max 5.. = 0.3239 [0.0000 .. 0.0300]
+settle/gate/settle.enabled=true/gpu           WRONG     15.30         960  
+    WRONG speed  awake max 1.5..2 = 1.0000 [0.0000 .. 0.0500]
+    WRONG law    front last = 39.5000 [50.0000 .. 70.0000]
+settle/gate/settle.enabled=false/gpu          WRONG     15.81         960  
+    WRONG law    front last = 39.5000 [50.0000 .. 70.0000]
+settle/pour-on-sleeping/settle.enabled=true/gpu  WRONG     15.52        1050  
+    WRONG law    peak last = 16.4858 [19.4000 .. 23.4000]
+    WRONG speed  awake max 7.5.. = 1.0000 [0.0000 .. 0.0500]
+settle/pour-on-sleeping/settle.enabled=false/gpu  WRONG     17.53        1050  
+    WRONG law    peak last = 16.4858 [19.4000 .. 23.4000]
+settle/pool/settle.enabled=true/gpu           WRONG     12.09        1920  
+    WRONG speed  awake max 2.. = 1.0000 [0.0000 .. 0.0500]
+settle/pool/settle.enabled=false/gpu           PASS     12.26        1920  
+settle/drain/settle.enabled=true/gpu          WRONG     13.29        1280  
+    WRONG speed  awake max 1.5..2 = 1.0000 [0.0000 .. 0.0500]
+    WRONG law    front max = 39.5000 [99.0000 .. 100.0000]
+    WRONG law    level mean 5.. = 15.9999 [5.6000 .. 6.8000]
+settle/drain/settle.enabled=false/gpu         WRONG     14.25        1280  
+    WRONG law    front max = 39.5000 [99.0000 .. 100.0000]
+    WRONG law    level mean 5.. = 15.9999 [5.6000 .. 6.8000]
+settle/inversion/settle.enabled=true/gpu       PASS     13.97        1920  
+settle/inversion/settle.enabled=false/gpu      PASS     14.78        1920  
+settle/sand-on-water/settle.enabled=true/gpu  WRONG     17.76        1600  
+    WRONG law    sand above water last = 9.9986 [-12.0000 .. -4.0000]
+settle/sand-on-water/settle.enabled=false/gpu  WRONG     19.83        1600  
+    WRONG law    sand above water last = 9.9986 [-12.0000 .. -4.0000]
+snow/pour/gpu                                  PASS     21.43        1543  first run
+snow/column/gpu                               WRONG     22.11        1024  first run
+    WRONG law    top last = 21.2335 [29.0000 .. 32.0000]
+snow/on-water/gpu                              PASS     20.29        3360  first run
+impact/gravel-into-pool/gpu                    PASS     21.97       13600  first run
+diag/heap-elastic-cfl/matter.elastic_cfl=0.25/gpu  WRONG     18.41        1131  first run
+    WRONG look   flicker max 6.. = 0.0722 [0.0000 .. 0.0010]
+diag/heap-elastic-cfl/matter.elastic_cfl=0.5/gpu  WRONG     19.03        1131  first run
+    WRONG look   flicker max 6.. = 0.0722 [0.0000 .. 0.0010]
+diag/heap-elastic-cfl/matter.elastic_cfl=1.0/gpu  WRONG     18.49        1131  first run
+    WRONG look   flicker max 6.. = 0.0722 [0.0000 .. 0.0010]
+diag/heap-stiffness/sand.youngs_modulus_pa=500000.0/gpu  WRONG     19.64        1131  first run
+    WRONG look   flicker max 6.. = 0.0722 [0.0000 .. 0.0010]
+diag/heap-stiffness/sand.youngs_modulus_pa=2000000.0/gpu  WRONG     20.83        1131  first run
+    WRONG look   flicker max 6.. = 0.0722 [0.0000 .. 0.0010]
+diag/heap-stiffness/sand.youngs_modulus_pa=10000000.0/gpu  WRONG     20.63        1131  first run
+    WRONG look   flicker max 6.. = 0.0722 [0.0000 .. 0.0010]
+diag/heap-density-correction/matter.density_correction=0.0/gpu  WRONG     19.06        1131  first run
+    WRONG look   flicker max 6.. = 0.0051 [0.0000 .. 0.0010]
+diag/heap-density-correction/matter.density_correction=0.1/gpu  WRONG     19.02        1131  first run
+    WRONG look   flicker max 6.. = 0.0412 [0.0000 .. 0.0010]
+diag/heap-density-correction/matter.density_correction=0.3/gpu  WRONG     18.35        1131  first run
+    WRONG look   flicker max 6.. = 0.0657 [0.0000 .. 0.0010]
+diag/bed-density-correction/matter.density_correction=0.0/gpu   PASS     18.16        1920  first run
+diag/bed-density-correction/matter.density_correction=0.3/gpu   PASS     16.31        1920  first run

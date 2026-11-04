@@ -1,6 +1,6 @@
 // Conjugate gradients over the fine level's MATTER cells, run over its active tiles. Every kernel writes zero to the
 // non-MATTER cells of the tiles it runs on, so a dot over active tiles sees only MATTER. scal: 0 sigma, 1 d.q,
-// 2 sigma new, 4 to 6 diagnosis (`roll`).
+// 2 sigma new, 4 to 7 diagnosis (`roll`), the dots' per-tile partials from PART (tree.wgsl).
 // The fine level's coefficients (tiles.wgsl `coefs`): (diag, minus the weight to the right, minus the weight above,
 // matter).
 @group(0) @binding(2) var<storage, read_write> coef: array<vec4<f32>>;
@@ -52,16 +52,33 @@ fn start_r(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index)
     r[c] = b[c] - lap(c, 0u);
 }
 
-// q = A d
+// q = A d, and the tile's d.q into scal[PART + tile] as `dot1` would sum it, so d.q takes `dot2` alone. A body's term goes
+// into q after this; with bodies, `dot1` sums the tile again after it (`Hooks::redot`).
 @compute @workgroup_size(256)
 fn apply(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
-    let c = own(w, li);
-    if (c == NONE) { return; }
-    q[c] = select(0.0, lap(c, 1u), matter(c));
+    let t = list[w.x];
+    let c = tile_cell(t, li, cfg.nx, cfg.ny);
+    var s = 0.0;
+    if (c != NONE) {
+        let m = matter(c);
+        let v = select(0.0, lap(c, 1u), m);
+        q[c] = v;
+        if (m) { s = d[c] * v; }
+    }
+    sh[li] = s;
+    workgroupBarrier();
+    tree(li);
+    if (li == 0u && t != NONE) { scal[PART + t] = sh[0]; }
 }
 
+// x += alpha d, r -= alpha q. cfg.a = 2 is the solve's last step, which no `roll` follows: one thread takes its
+// part of the diagnosis, d.q's breakdown and |alpha|, as no other thread here writes scal.
 @compute @workgroup_size(256)
 fn step_x(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    if (cfg.a == 2u && w.x == 0u && li == 0u) {
+        if (!(scal[1] > 0.0)) { let s = select(7u, 4u, cfg.b == 1u); scal[s] += 1.0; }
+        scal[5] = max(scal[5], abs(select(0.0, scal[0] / scal[1], scal[1] != 0.0)));
+    }
     let c = own(w, li);
     if (c == NONE || !matter(c)) { return; }
     // A preconditioner that is not quite SPD in f32 can give d.q or r.z at or below zero: CG has broken down, and
@@ -83,7 +100,8 @@ fn direction(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_inde
 }
 
 // Also counts breakdowns into scal[4] (the warm solve, b1) or 7 (the cold, b2) and keeps the largest |alpha| and |beta| in 5 and 6, for diagnosis
-// (`GpuMatter::solver_scalars`); nothing reads them back in a run.
+// (`GpuMatter::solver_scalars`); nothing reads them back in a run. The last iteration has no roll and no new r.z:
+// its `step_x` counts d.q's breakdown and its alpha.
 @compute @workgroup_size(1)
 fn roll() {
     if (!(scal[1] > 0.0) || !(scal[2] >= 0.0)) { let s = select(7u, 4u, cfg.b == 1u); scal[s] += 1.0; }

@@ -321,8 +321,9 @@ fn law(r: u32, ot: f32) -> f32 {
 }
 
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
-// takes the impulse that would stop its shear, returned radially so that with the other component at its point the
-// total stays within the Mohr-Coulomb disc, sqrt(s^2 + tau^2) <= bound (ADR 0044).
+// takes the impulse that would stop its shear, clamped to the interval the Mohr-Coulomb disc leaves it with the other
+// component at its point held, |own| <= sqrt(bound^2 - other^2) (ADR 0044, ADR 0090): the row's own minimum of the
+// kinetic energy within the disc, so the new pair is inside it. None where the other component alone is past it.
 @compute @workgroup_size(256)
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -344,9 +345,9 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let ot = other(r);
     let contact = r >= P.ncell && corner_wall(r - P.ncell) != NO_WALL;
     let oc = select(ot, 0.0, contact);
-    let mag = sqrt(tw * tw + oc * oc);
     let bound = law(r, ot);
-    let want = select(tw, tw * bound / mag, mag > bound);
+    let room = sqrt(max(bound * bound - oc * oc, 0.0));
+    let want = clamp(tw, -room, room);
     let dp = want - acc[r];
     acc[r] = want;
     if (dp == 0.0) { return; }

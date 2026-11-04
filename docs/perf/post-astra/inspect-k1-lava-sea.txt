@@ -1,0 +1,2 @@
+k1-lava-sea                ok     4.5 s  vmax 9.77 m/s, substeps up to 2, 22652 particles at the end
+x-k1-lava-sea-60           ok    29.7 s  vmax 9.77 m/s, substeps up to 2, 33827 particles at the end

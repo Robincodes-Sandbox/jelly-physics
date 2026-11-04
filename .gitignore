@@ -17,3 +17,4 @@ node_modules/
 /public/inspect/scenarios.json
 /public/harness/data/
 .demo/
+docs/perf/**/*.png

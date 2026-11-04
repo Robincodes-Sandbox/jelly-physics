@@ -27,8 +27,9 @@ pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
 /// The words in a row of `mats`, as heat.wgsl's `Mat`.
 pub(crate) const ROW: usize = 28;
 /// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it,
-/// the vapour heat, the fire pixels, and the effusivity (ADR 0082).
-const CELL_WORDS: u32 = 10;
+/// the vapour heat, the fire pixels, the effusivity (ADR 0082), the vapour heat condensed in it and the share it
+/// exchanged (ADR 0087).
+const CELL_WORDS: u32 = 12;
 /// Per cell, f32: the change of temperature, the share exchanged, the open word; then the contact's age s and the
 /// effusivity plus one, twice, read one tick and written the next; the share of held vapour that rose (ADR 0082).
 const DTEMP_WORDS: u64 = 8;
@@ -72,6 +73,9 @@ pub(crate) struct Heat {
     pub to_air_j: f64,
     /// Vapour boiled off the matter in the last tick, kg: fuel, steam.
     pub boiled_kg: [f64; 2],
+    /// Heat the temperature guard took from the matter since the last read, J: at the hot end (positive, removed) and
+    /// the cold end (negative, added) (ADR 0087).
+    pub clamp_j: [f64; 2],
     /// Salt dissolved in the last tick, kg (ADR 0053).
     pub dissolved_kg: f64,
     /// kg a salt unit; per material id, a pixel's salt units, and whether it dissolves.
@@ -279,6 +283,7 @@ impl Heat {
             heat_unit,
             to_air_j: 0.0,
             boiled_kg: [0.0; 2],
+            clamp_j: [0.0; 2],
             dissolved_kg: 0.0,
             salt_unit_kg,
             units,
@@ -380,13 +385,16 @@ impl Heat {
         if !self.on {
             return Ok(());
         }
-        let b = gpu.read(&self.out, 32)?;
+        let b = gpu.read(&self.out, 44)?;
         let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
         // Less what the tool and the flames put in (ADR 0074).
         self.to_air_j = (f64::from(w[0]) - f64::from(w[3]) - f64::from(w[5])) * f64::from(self.heat_unit);
         self.gas_px = [w[6].max(0) as u32, w[7].max(0) as u32];
         self.boiled_kg = [w[1], w[2]].map(|u| f64::from(u) * f64::from(self.air.scale.unit_kg));
         self.dissolved_kg = f64::from(w[4]) * f64::from(self.salt_unit_kg);
+        // The guard's words are not zeroed with the tick's (word 8 is the gas clock): read, then cleared.
+        self.clamp_j = [w[9], w[10]].map(|q| f64::from(q) * f64::from(self.heat_unit));
+        gpu.queue.write_buffer(&self.out, 36, &[0u8; 8]);
         Ok(())
     }
 }
@@ -432,6 +440,18 @@ impl crate::GpuMatter {
     /// Vapour boiled off the matter in the last tick, kg: fuel, steam (ADR 0052).
     pub fn boiled_kg(&self) -> [f64; 2] {
         self.heat.boiled_kg
+    }
+
+    /// Heat the temperature guard took since the last read, J: hot end removed (positive), cold end added (negative)
+    /// (ADR 0087).
+    pub fn heat_clamp_j(&self) -> [f64; 2] {
+        self.heat.clamp_j
+    }
+
+    /// Reads the heat pass's tallies of the last tick (`heat_to_air_j`, `boiled_kg`, `heat_clamp_j`); waits on the
+    /// device. The stepping path does this each tick; the live path only when asked.
+    pub fn collect_heat(&mut self) -> Result<(), String> {
+        self.heat.collect(&self.gpu)
     }
 
     /// Drops the particles that boiled away (heat.wgsl puts them below the box, ADR 0052) from the solver and from

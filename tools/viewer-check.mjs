@@ -1,5 +1,5 @@
 // Loads a viewer page in headless Chromium on Metal (WebGPU on), pours water for two seconds, and prints the build,
-// the path it took, the status line, the label after the pour and any page errors. Non-zero when the page throws, the
+// the path it took, the status line, the label after the pour and any page errors, WebGPU validation errors included. Non-zero when the page throws, the
 // status never leaves loading, the time stands still or the keys do not pick: 2 sand, shift+1 crude, B the pencil,
 // shift+7 concrete, 1 water (the hose back), shift+7 concrete (the pencil again on the GPU path), E the eraser, Q the hose back, 1 water. Keys go by event.code, so shift+1 is Digit1 whatever the
 // layout prints.
@@ -15,7 +15,10 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
 const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+// Chrome reports a WebGPU validation error as a warning, and the page carries on without the pipeline: an eleventh
+// storage buffer in mg and cg passed this check on 4 Nov 2026 with the solve dead in the browser (ADR 0035).
+const webgpuInvalid = /While (validating|calling) \[|\[Invalid |exceeds the maximum per-stage limit/;
+page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && webgpuInvalid.test(m.text()))) errors.push(m.text().split('\n')[0]); });
 page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
 let ok = true;
 try {
@@ -36,6 +39,8 @@ try {
   const build = await page.evaluate(() => fetch('viewer/build.txt', { cache: 'no-store' }).then((r) => r.text()).then((t) => (/<!doctype/i.test(t) ? '(none: the server answered with the page)' : t)).catch(() => ''));
   const status = await page.evaluate(() => document.getElementById('status').textContent);
   console.log(`url     ${url}\nbuild   ${build.trim()}\nstatus  ${status}\nbefore  ${before}\nafter   ${after}`);
+  // Without ?gpu=0 the page should be on WebGPU; a fall back to the CPU names why in the status line.
+  if (!/[?&]gpu=0/.test(url) && /not webgpu/.test(status)) { console.log('gpu     fell back to the CPU'); ok = false; }
   if (!(t(after) > t(before))) { console.log('time stands still'); ok = false; }
   const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id]);
   // On the CPU path a solid picked with the hose stays there and drops as a body (ADR 0036); the GPU path takes the pencil.

@@ -4,6 +4,57 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## astra-contact
+
+Tickets pixel-game-4#102 and #6 (review 2026-11-04 S1, S4): energy at contacts. Worktree
+`~/Projects/pixel-game-4-astra-contact`, viewer at https://pixel-game-4.projects.localhost/b/astra-contact/. ADR 0090.
+
+### State
+- Energy ledger (`crates/gpu/src/ledger.rs`): `LEDGER=<from s>[:<to s>]` on `inspect` runs those ticks phase by
+  phase (scatter, gravity, walls, pressure, overfill, viscosity, friction warm and sweeps, extrapolate, gather, move,
+  band) with kinetic, affine and potential energy, the fastest face after each grid phase and the fastest particle,
+  to `ledger.csv`. `LEDGER_COLOURS=1` measures every friction colour.
+- Friction sweep clamps each row to the disc's interval (ADR 0090): runout 56.6 to 67.7 px (Lube 64), gravel repose
+  36.8 to 34.0 deg, sand 30.8 to 30.9; no case changes PASS/WRONG. New `granular/column-collapse-runout` (GPU only).
+- #102 measured, not fixed: zeroing the blocked rows of C in the g2p sweep made `x-k1-hose-blast` slightly faster
+  (median vmax over the hose 34.58 to 35.41 m/s, p95 41.47 to 44.27, max 54.26 to 56.93), so it is not committed.
+  With the affine field off entirely: 34.78, 41.07, 47.51; FLIP off: 34.14, 41.62, 46.74. The jet leaves at
+  28.8 m/s. The ledger puts the speed-up in the pressure solve at the impact beside the left wall (fastest face
+  29.5 to 36.5 m/s at the impact, then 30.1 to 45.0 one cell off the wall), with the solve dissipating energy
+  overall; the scatter of high-C particles there then puts 54 to 58 m/s on faces in the wall, which the walls zero.
+
+### What to try
+- 3 sand or 5 gravel poured into a heap: the slopes a few degrees lower on gravel, sand unchanged.
+
+### Resume
+- Next for the hose: the pressure solve at a jet impact next to a wall (cell classes, the pour's volume source near
+  the impact), not the affine field. The g2p change tried: in `g2p.wgsl` `sweep`, `p.cu = 0` with `p.v.x = 0`,
+  `p.cv = 0` with `p.v.y = 0`, both when fully blocked and at the WALK cut.
+- GPU gaps: while editing ADRs and notes after each measured step there were gaps of a few minutes with no GPU job
+  from this branch.
+## astra-vapour
+
+Ticket pixel-game-4#106 (lava heating itself to the 1200 C guard since heat-pairs). Worktree
+`~/Projects/pixel-game-4-astra-vapour`, from perf-stability d559c7a; viewer at
+https://pixel-game-4.projects.localhost/b/astra-vapour/. ADR 0087. Not merged.
+
+### State
+- Cause: water's vapour under lava rose into the lava and heated it; the hand-back's clamp then threw the excess
+  away unseen. No energy was created (the box holds to ppm), but 7 MJ in 60 s vanished at the guard in
+  `x-k1-lava-sea-60`, as much as left the box. Speeds and substeps stayed flat; thermal expansion is not involved.
+- Fix: vapour walks up its column to the first cell no hotter than its source (64 cells at most) and condenses there
+  as an exchange at the source's temperature; past hotter matter to an open cell it boils off at that surface;
+  otherwise it stays held. The clamp is tallied, signed, in out[9] and out[10] (`heat_clamp_hot_j`,
+  `heat_clamp_cold_j`); `inspect` with `HEAT=1` writes `heat.csv`.
+- Lava now stays at or under the 1150 C it was poured at, and quenches in water much faster (drawn stroke under
+  poured water: mean 144 C at 60 s, was 690 C). ADR 0087 has the numbers; 35 cases compared value by value against
+  the mechanism without it, nothing outside its band, `look/lava-water` and `pairs/lava-over-water` WRONG to PASS.
+
+### What to try
+- 4 lava into 1 water, T on: the lava reads 1150 C at most (on perf-stability it sits at 1200), and the pool boils
+  hard.
+- 1 water poured over a 4 lava stroke: steam leaves at the water's surface and the lava cools under it.
+
 ## heat-pairs
 
 Tickets pixel-game-4#79, #80, #85: hot and cold between materials. Worktree `~/Projects/pixel-game-4-heatpairs`,

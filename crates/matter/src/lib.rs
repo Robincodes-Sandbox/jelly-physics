@@ -43,6 +43,8 @@ pub struct StepStats {
     /// Heat the matter gave up this tick, J, to the air, the surroundings and as latent heat; the GPU path's (ADR 0045),
     /// zero on the CPU's.
     pub heat_to_air_j: f64,
+    /// Heat the GPU path's temperature guard took this tick, J: the hot end (positive) and the cold (negative).
+    pub heat_clamp_j: [f64; 2],
     /// The air over the matter (ADR 0052); the GPU path's, read only when the particles are, zero otherwise.
     pub air: AirStats,
     pub salt: SaltStats,

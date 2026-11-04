@@ -66,6 +66,9 @@ impl Gpu {
     }
 
     pub fn module(&self, label: &str, source: &str, storage: u32) -> Module {
+        // Natively the adapter allows more, so only a browser would catch an eleventh, and there by falling back to
+        // the CPU (ADR 0035).
+        assert!(storage <= 10, "{label}: {storage} storage buffers, WebGPU allows ten in a stage (ADR 0035)");
         let uniform = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::COMPUTE,
@@ -198,4 +201,27 @@ impl Gpu {
         staging.unmap();
         Ok(out)
     }
+}
+
+/// The high-performance adapter, its device with every limit it has and timestamps where it has them, and its name.
+pub(crate) async fn device(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<(Gpu, String, wgpu::Adapter), String> {
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: surface,
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| format!("no GPU adapter: {e}"))?;
+    let info = adapter.get_info();
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("jp"),
+            required_limits: adapter.limits(),
+            required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
+            ..Default::default()
+        })
+        .await
+        .map_err(|e| format!("{e}"))?;
+    Ok((Gpu::new(device, queue), format!("{} ({:?})", info.name, info.backend), adapter))
 }

@@ -1,0 +1,30 @@
+workload  s  particles  sub/tick  dispatches  tick waited ms  gpu ms/frame
+blasts    1     162274       7.7        5813           28.68         24.38
+blasts    2     267796       6.4        4840           28.07         27.29
+blasts    3     365412       6.4        4802           38.64         31.79
+blasts    4     443668       5.7        4315           34.39         32.32
+blasts    5     443724       4.8        3654           31.30         28.50
+blasts    6     430913       3.2        2405           21.41         20.38
+blasts    7     428077       3.2        2405           21.34         19.69
+blasts    8     425230       3.0        2280           20.13         19.04
+
+Apple M5, 10-core GPU (this machine), the mid-range device | adapter Apple M5 (Metal) | load 10.7 gpu 80% | BUSY: not a verdict
+ms a frame        alloc  blasts   worst    left
+air                0.15    0.00    0.00    0.15
+bodies             0.30    0.00    0.00    0.30
+extrapolate        0.10    0.25    0.25   -0.15  OVER
+friction           3.00    0.00    0.00    3.00
+gather             0.35    6.76    6.76   -6.41  OVER
+grid               0.20    0.86    0.86   -0.66  OVER
+heat               0.12    0.00    0.00    0.12
+overfill solve     1.70    6.90    6.90   -5.20  OVER
+pressure solve     2.90   12.27   12.27   -9.37  OVER
+scatter            0.20    3.56    3.56   -3.36  OVER
+sleep              0.10    0.39    0.39   -0.29  OVER
+view               0.27    1.33    1.33   -1.06  OVER
+viscosity          0.60    0.00    0.00    0.60
+reserve            0.01
+gpu total         10.00   32.32   32.32  -22.32
+frame             16.70  194 % of the frame used at worst
+dispatches         2200    4315    4315   -2115  OVER
+verdict OVER: extrapolate 0.25 of 0.10 ms; gather 6.76 of 0.35 ms; grid 0.86 of 0.20 ms; overfill solve 6.90 of 1.70 ms; pressure solve 12.27 of 2.90 ms; scatter 3.56 of 0.20 ms; sleep 0.39 of 0.10 ms; view 1.33 of 0.27 ms; gpu total 32.32 of 10.00 ms; 4315 dispatches a frame of 2200

@@ -22,7 +22,9 @@
 //! For diagnosis: `VMAX_STOP=<m/s>` moves the stop, and `TRACE=<m/s>` writes `trace.csv`, every tick: particles,
 //! made so far, substeps, vmax and, past that speed, the ten fastest particles where they are. `SOLVER=1` prints, at
 //! each series sample, the pressure solve's CG breakdowns so far, b1's and b2's, and its largest alpha and beta
-//! (`cg.wgsl` `roll`, bug 28).
+//! (`cg.wgsl` `roll`, bug 28). `LEDGER=<from s>[:<to s>]` runs the ticks in that window through the energy ledger
+//! (`jp_gpu::Ledger`, review 2026-11-04 S1): each phase of each substep, its energy change, to `ledger.csv`, and a
+//! line a tick of the phases summed over its substeps to stderr; `LEDGER_COLOURS=1` measures every friction colour.
 
 mod acts;
 mod depth;
@@ -140,15 +142,45 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let solver = std::env::var("SOLVER").is_ok();
     let mut trace = String::from("tick,t,particles,spawned,substeps,vmax,rank,x_m,y_m,vx,vy,material\n");
     let mut worst = (0.0f32, 0u32, 0.0f32);
+    let window = std::env::var("LEDGER").ok().map(|w| {
+        let mut it = w.split(':').map(|x| x.parse::<f32>().unwrap_or(0.0));
+        let a = it.next().unwrap_or(0.0);
+        (a, it.next().unwrap_or(a))
+    });
+    let mut ledger = String::from("tick,t,substeps,substep,phase,de_j,note\n");
+    // `HEAT=1` (pixel-game-4#106): the heat pass's tallies read every tick, and `heat.csv` a quarter second.
+    let heat_log = std::env::var("HEAT").is_ok();
+    let mut hl = String::from(
+        "t,particles,substeps,vmax,matter_j,vapour_held_j,air_j,out_j,boiled_steam_kg,clamp_hot_j,clamp_cold_j,box_j,t_max,lava_max,lava_mean,water_max\n",
+    );
+    let mut acc = [0.0f64; 4];
+    let mass: Vec<f32> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).map_or(0.0, |x| x.pixel_mass_kg(pixel_m))).collect();
+    let lava_id = sim.table.id("lava").map_or(u16::MAX, |m| m.0);
+    let water_id = sim.table.id("water").map_or(u16::MAX, |m| m.0);
     for tick in 0..=ticks {
         if tick > 0 {
             let t = (tick - 1) as f32 / hz as f32;
             let inp = acts::apply(&sc.acts, t, tick - 1, &mut sim, &mut live, &ctx)?;
+            let measured = window.is_some_and(|(a, b)| t >= a && t <= b);
+            if measured {
+                live.matter.ledger = Some(jp_gpu::Ledger::new(std::env::var("LEDGER_COLOURS").is_ok()));
+            }
             live.tick(dt, inp)?;
+            if let Some(l) = live.matter.ledger.take() {
+                ledger_tick(&mut ledger, &l, tick, t, live.substeps);
+            }
             if live.vmax > worst.0 {
                 worst.0 = live.vmax;
             }
             worst.1 = worst.1.max(live.substeps);
+            if heat_log {
+                live.matter.collect_heat()?;
+                let c = live.matter.heat_clamp_j();
+                acc[0] += live.matter.heat_to_air_j();
+                acc[1] += live.matter.boiled_kg()[1];
+                acc[2] += c[0];
+                acc[3] += c[1];
+            }
             if crossing {
                 depth.record(&live, tick, tick as f32 / hz as f32)?;
             }
@@ -170,6 +202,48 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
             continue;
         }
         live.wait()?;
+        if heat_log && series_due {
+            let parts = live.read_particles_of()?;
+            let heat = live.read_heat()?;
+            let air = live.matter.air()?;
+            let (mut hj, mut vj, mut tmax, mut lmax, mut lsum, mut ln, mut wmax) = (0.0f64, 0.0f64, f32::MIN, f32::MIN, 0.0f64, 0u32, f32::MIN);
+            for (i, (_, m)) in parts.iter().enumerate() {
+                let Some(&(h, _)) = heat.get(i) else { continue };
+                let Some(row) = sim.table.get(jp_materials::MaterialId(*m)) else { continue };
+                let kg = f64::from(mass.get(usize::from(*m)).copied().unwrap_or(0.0));
+                hj += kg * f64::from(h);
+                let t = row.temperature_at(h);
+                if let Some(b) = row.boil_c.filter(|_| row.vapour_latent_j_kg > 0.0) {
+                    let ph = &row.phase;
+                    let raw = ph.melt_c + (h - h.clamp(ph.h_lo, ph.h_hi)) / row.specific_heat_j_kg_k;
+                    vj += kg * f64::from(((raw - b) * row.specific_heat_j_kg_k).max(0.0));
+                }
+                tmax = tmax.max(t);
+                if *m == lava_id {
+                    lmax = lmax.max(t);
+                    lsum += f64::from(t);
+                    ln += 1;
+                }
+                if *m == water_id {
+                    wmax = wmax.max(t);
+                }
+            }
+            let t = tick as f32 / hz as f32;
+            let _ = writeln!(
+                hl,
+                "{t:.2},{},{},{:.3},{hj:.1},{vj:.1},{:.1},{:.1},{:.6},{:.1},{:.1},{:.1},{tmax:.1},{lmax:.1},{:.1},{wmax:.1}",
+                live.particles(),
+                live.substeps,
+                live.vmax,
+                air.heat_j,
+                acc[0],
+                acc[1],
+                acc[2],
+                acc[3],
+                hj + acc[0] + acc[2] + acc[3],
+                lsum / f64::from(ln.max(1))
+            );
+        }
         if solver {
             let sc = live.matter.solver_scalars()?;
             eprintln!("tick {tick} vmax {:.1} breakdowns {} b2 {} max|alpha| {:.3e} max|beta| {:.3e}", live.vmax, sc[4], sc[7], sc[5], sc[6]);
@@ -235,8 +309,14 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
         jp_harness::media::png(&dir.join(format!("look-{s}.png")), &draw::image(lw, lh, rgba), 1)?;
         jp_harness::media::png(&dir.join(format!("cards-{s}.png")), &draw::image(cw, ch, cards), 1)?;
     }
+    if heat_log {
+        std::fs::write(dir.join("heat.csv"), &hl).map_err(|e| e.to_string())?;
+    }
     if trace_from.is_some() {
         std::fs::write(dir.join("trace.csv"), &trace).map_err(|e| e.to_string())?;
+    }
+    if window.is_some() {
+        std::fs::write(dir.join("ledger.csv"), &ledger).map_err(|e| e.to_string())?;
     }
     for (name, body) in [("series.csv", &series), ("tops.csv", &tops), ("run.csv", &runlog), ("cross.csv", &depth.cross)] {
         std::fs::write(dir.join(name), body).map_err(|e| e.to_string())?;
@@ -270,4 +350,19 @@ fn trace_tick(out: &mut String, live: &mut Live, tick: u64, hz: u32, from: f32) 
         let _ = writeln!(out, "{head},{rank},{:.4},{:.4},{:.3},{:.3},{m}", p[0], p[1], p[2], p[3]);
     }
     Ok(())
+}
+
+/// A tick of the ledger: every line to `ledger.csv`, and the phases summed over the substeps to stderr.
+fn ledger_tick(out: &mut String, l: &jp_gpu::Ledger, tick: u64, t: f32, substeps: u32) {
+    let mut sums: Vec<(&str, f64)> = Vec::new();
+    for e in &l.lines {
+        let _ = writeln!(out, "{tick},{t:.4},{substeps},{},{},{:.6e},\"{}\"", e.substep, e.phase, e.de_j, e.note);
+        match sums.iter_mut().find(|s| s.0 == e.phase) {
+            Some(s) => s.1 += e.de_j,
+            None => sums.push((e.phase, e.de_j)),
+        }
+    }
+    let line: Vec<String> = sums.iter().map(|(p, d)| format!("{p} {d:+.3e}")).collect();
+    let fast = l.lines.iter().rev().find(|e| e.phase == "net").map_or("", |e| e.note.as_str());
+    eprintln!("ledger tick {tick} t {t:.3} subs {substeps}: {}; {fast}", line.join(", "));
 }

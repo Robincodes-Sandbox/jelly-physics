@@ -129,6 +129,13 @@ fn reduce(e: &Expect, t: &[f64], v: &[f64], seconds: f64) -> f64 {
         "max" => vals().fold(f64::NEG_INFINITY, f64::max),
         "min" => vals().fold(f64::INFINITY, f64::min),
         "mean" => vals().sum::<f64>() / w.len() as f64,
+        // The middle sample: a level read through splashes, where a few tall spikes are spray, not volume.
+        "median" => {
+            let mut s: Vec<f64> = vals().collect();
+            s.sort_by(f64::total_cmp);
+            let n = s.len();
+            if n % 2 == 1 { s[n / 2] } else { 0.5 * (s[n / 2 - 1] + s[n / 2]) }
+        }
         "last" => w[w.len() - 1].1,
         "first" => w[0].1,
         // The share of the first sample's amount gone by the last: matter leaving the world over the window.

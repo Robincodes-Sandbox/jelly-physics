@@ -1,0 +1,1 @@
+x-k1-hose-blast            ok    31.7 s  vmax 56.39 m/s, substeps up to 8, 88002 particles at the end

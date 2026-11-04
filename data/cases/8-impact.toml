@@ -51,11 +51,11 @@ kind = "law"
 basis = "Archimedes: gravel at 1800 kg/m3 sinks through water to the floor, 400 px spread over it"
 [[case.expect]]
 series = "water_level"
-reduce = "mean"
+reduce = "median"
 from = 4
 range = [41.3, 42.8]
 kind = "conservation"
-basis = "volume: the pool's 40 px plus the gravel's grains over 160 px of floor, 41.5 px with water in the bed's pores (solid fraction 0.6) to 42.5 px without; the mean over the last two seconds, as the pool still sloshes"
+basis = "volume: the pool's 40 px plus the gravel's grains over 160 px of floor, 41.5 px with water in the bed's pores (solid fraction 0.6) to 42.5 px without; the median over the last two seconds, as the pool still sloshes and splashes spike the level by 2 to 3 px for a sample or two"
 [[case.expect]]
 series = "water_top"
 reduce = "max"

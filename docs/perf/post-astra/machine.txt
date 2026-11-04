@@ -1,0 +1,5 @@
+11:44  up 6 days, 22:41, 14 users, load averages: 7.64 4.54 4.63
+"Device Utilization %"=69
+f0fd942 Solve back to ten storage buffers a stage: partials in the scalars buffer (#118)
+11:54  up 6 days, 22:51, 14 users, load averages: 4.24 4.28 4.35
+"Device Utilization %"=91

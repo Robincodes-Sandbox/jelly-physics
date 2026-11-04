@@ -1,0 +1,5 @@
+ 8:54  up 6 days, 19:51, 14 users, load averages: 14.15 17.69 21.19
+"Device Utilization %"=60
+f0bf926 Merge remote-tracking branch 'origin/heat-pairs'
+ 9:06  up 6 days, 20:03, 14 users, load averages: 61.90 61.88 43.12
+"Device Utilization %"=79
