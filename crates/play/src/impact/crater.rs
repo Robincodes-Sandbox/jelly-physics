@@ -113,6 +113,8 @@ pub(super) fn carve(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, ev
             }
         }
     }
+    // The pixels the cavity cuts, the fragments' seeds, taken before any cell breaks.
+    let seeds: Vec<(f32, f32)> = fill.keys().map(|&(x, y)| (x as f32 + 0.5, y as f32 + 0.5)).collect();
     // By solver cell: this crater's energy in it against the cell's cost.
     let mut cells: Vec<((i32, i32), f32, f32)> = Vec::new();
     let mut in_slab_kg = 0.0f32;
@@ -150,6 +152,7 @@ pub(super) fn carve(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, ev
         density: bore.density,
         material: bore.material,
         debris,
+        seeds,
     };
     out.drawn_kg = spray::spray(events, draws, &budget);
     out.undrawn_kg = out.spray_kg - out.drawn_kg;

@@ -6,6 +6,8 @@
 // impact dust, on a canvas of their own over the view, so the brush overlay's held picture is left alone. The
 // direction arrow at the cursor is the hose's, drawn by the page's overlay.
 
+import { Debris } from './debris.js';
+
 // The palette order; a fused gun (the grenade) is not offered here yet.
 export const ORDER = ['rifle', 'pistol', 'shotgun'];
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
@@ -33,15 +35,9 @@ const SPARK_MAX = 400;
 // BUBBLE_EVERY_PX along it, 0.5 to 1.4 px across, rising 20 to 40 px/s (0.3 to 0.6 m/s) with a little sway, gone in
 // 0.6 to 1.1 s with a two-frame ring where it pops.
 const BUBBLE_EVERY_PX = 2.5, BUBBLE_MAX = 220, BUBBLE_LIFE = [0.6, 1.1], BUBBLE_RISE = [20, 40], BUBBLE_R = [0.5, 1.4], POP_S = 0.04;
-// Fragments (event kind 5, #166): VISUAL ONLY. The engine draws them from the 3D crater's matter outside the plane's
-// slab (crates/play/src/impact/spray.rs: sizes by Turcotte's power law, speeds from the ejecta share) and they never
-// enter the simulation. Here they fly under gravity and quadratic air drag, a = 3 rho_air Cd v² / (4 rho d), so a
-// millimetre grain slows within a metre and a centimetre chip carries; Cd 1 for a tumbling irregular piece (Hoerner,
-// Fluid-Dynamic Drag, 1965, ch. 3). They live FRAG_LIFE s, scaled by a hash of the event, and fade out; a molten
-// material's glow white-yellow to its own colour as it cools. Steel's sparks (kind 2) fly and fall the same way.
-const FRAG_MAX = 900, FRAG_LIFE = [0.35, 0.9], AIR_RHO = 1.2, FRAG_CD = 1.0, GRAV_PX = 9.81 / 0.015;
-// Materials drawn as molten: their droplets glow and cool in flight.
-const MOLTEN = /lava|magma|molten/;
+// Fragments (event kind 5, #166) and their dust: VISUAL ONLY, flown and drawn by debris.js. Steel's sparks (kind 2)
+// fly and fall under gravity and a light drag here.
+const GRAV_PX = 9.81 / 0.015;
 // A number in [0, 1) from an event's numbers: the overlay's jitter, so that drawing draws no randomness of its own.
 const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
 // Fire-aim line and muzzle in the tool's colour (cursor.js TOOL.gun).
@@ -50,10 +46,12 @@ const INK = '255, 92, 92';
 export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0) {
-    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], smoke: [], dust: [], frags: [], bubbles: [], names: [], rho: [], waterTop: { y: -1, t: 0 }, rgb: [], inFlight: 0, last: performance.now(), drawn: false });
+    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], smoke: [], dust: [], bubbles: [], waterTop: { y: -1, t: 0 }, rgb: [], inFlight: 0, last: performance.now(), drawn: false });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
-    for (const m of JSON.parse(view.materials())) { this.rgb[m.id] = m.rgb; this.names[m.id] = m.name; this.rho[m.id] = m.density ?? 2000; }
+    const mats = JSON.parse(view.materials());
+    for (const m of mats) this.rgb[m.id] = m.rgb;
+    this.debris = new Debris(view, w, ht, mats);
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'over gunlay';
     this.canvas.width = w; this.canvas.height = ht;
@@ -71,7 +69,7 @@ export class Guns {
   has(name) { return this.index(name) >= 0; }
   pick(name) { if (this.has(name)) this.name = name; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
-  busy() { return !!this.held || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.smoke.length > 0 || this.dust.length > 0 || this.frags.length > 0 || this.bubbles.length > 0; }
+  busy() { return !!this.held || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.smoke.length > 0 || this.dust.length > 0 || this.debris.busy() || this.bubbles.length > 0; }
 
   // The press: the cursor is the muzzle and the shot goes now; held, the gun goes on firing at its rate.
   press(x, y, paused) {
@@ -171,7 +169,7 @@ export class Guns {
         continue;
       }
       if (kind === 4) { this.wake(out[k + 1], out[k + 2], out[k + 3], out[k + 4], out[k + 5]); continue; }
-      if (kind === 5) { this.frag(out.subarray(k + 1, k + 6)); continue; }
+      if (kind === 5) { this.debris.add(out.subarray(k + 1, k + 6)); continue; }
       if (kind === 2 && this.sparks.length < SPARK_MAX) {
         const life = SPARK_S * (1.5 + 2 * hash(out[k + 1], out[k + 3], out[k + 4]));
         this.sparks.push({ x: out[k + 1], y: out[k + 2], vx: out[k + 3] / PX_M, vy: out[k + 4] / PX_M, t: life, life, hot: true, fall: true });
@@ -181,17 +179,6 @@ export class Guns {
       if (this.sparks.length < SPARK_MAX) this.sparks.push({ x: out[k + 1], y: out[k + 2], t: SPARK_S, hit: kind === 1 });
       this.stats[kind === 1 ? 'broke' : 'struck']++;
     }
-  }
-
-  // A drawn fragment: x, y, vx, vy (m/s), then material * 32 + its diameter in mm.
-  frag([x, y, vx, vy, packed]) {
-    this.stats.frags = (this.stats.frags ?? 0) + 1;
-    if (this.frags.length >= FRAG_MAX) return;
-    const mat = Math.floor(packed / 32), d = (packed - mat * 32) / 1000;
-    const life = FRAG_LIFE[0] + (FRAG_LIFE[1] - FRAG_LIFE[0]) * hash(x, vx, vy);
-    // Drag per metre of path, 1/m: a = k v².
-    const k = (3 * AIR_RHO * FRAG_CD) / (4 * (this.rho[mat] ?? 2000) * d);
-    this.frags.push({ x, y, vx: vx / PX_M, vy: vy / PX_M, k, d, t: life, life, rgb: this.rgb[mat] ?? [180, 170, 160], hot: MOLTEN.test(this.names[mat] ?? '') });
   }
 
   // A trail of bubbles from (x0, y0) to (x1, y1), the stretch of a round's path through the liquid of material `mat`.
@@ -224,7 +211,8 @@ export class Guns {
       else if (e.r) { e.r += 5 * real; e.vx *= 0.97; }
       else { e.vx *= 0.96; e.vy *= 0.96; }
     }
-    for (const e of [...this.frags, ...this.sparks.filter((q) => q.fall)]) {
+    this.debris.step(real);
+    for (const e of this.sparks.filter((q) => q.fall)) {
       // Quadratic drag in m: dv/dt = -k |v| v, with v in px/s, so k |v| PX_M per second; exact per step for the speed.
       const sp = Math.hypot(e.vx, e.vy), f = 1 / (1 + (e.k ?? 0.4) * sp * PX_M * real);
       e.vx *= f; e.vy = e.vy * f - GRAV_PX * real;
@@ -235,8 +223,8 @@ export class Guns {
       if (b.y >= b.top) { b.y = b.top; b.t = Math.min(b.t, POP_S); }
     }
     this.bubbles = live(this.bubbles);
-    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.smoke = live(this.smoke); this.dust = live(this.dust); this.frags = live(this.frags);
-    const any = this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length || this.frags.length || this.bubbles.length;
+    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.smoke = live(this.smoke); this.dust = live(this.dust);
+    const any = this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length || this.debris.busy() || this.bubbles.length;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -300,16 +288,7 @@ export class Guns {
       g.fillStyle = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${Math.min(1, d.t * 4)})`;
       g.fillRect(d.x - 0.5, d.y - 0.5, 1, 1);
     }
-    for (const f of this.frags) {
-      const k = f.t / f.life, a = Math.min(1, f.t * 6) * (0.55 + 0.45 * Math.min(1, f.d / 0.004));
-      let [r, gg, b] = f.rgb;
-      if (f.hot) { const h = Math.max(0, k * 1.4 - 0.2); r = Math.min(255, r + (255 - r) * h); gg = Math.min(255, gg + (225 - gg) * h); b = b + (150 - b) * h * 0.6; }
-      g.globalCompositeOperation = f.hot ? 'lighter' : 'source-over';
-      const sp = Math.hypot(f.vx, f.vy), w = Math.max(0.7, Math.min(1.6, f.d / PX_M));
-      g.strokeStyle = g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},${a})`;
-      if (sp > 300) { g.lineWidth = w; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(f.x - f.vx * 0.012, f.y - f.vy * 0.012); g.stroke(); }
-      else g.fillRect(f.x - w / 2, f.y - w / 2, w, w);
-    }
+    this.debris.draw(g);
     g.globalCompositeOperation = 'source-over';
     for (const s of this.sparks) {
       if (s.hot) {

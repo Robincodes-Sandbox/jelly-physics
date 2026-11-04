@@ -459,7 +459,7 @@ pub fn strike_wet(
     if let Some(b) = bore.take() {
         flush(m, im, draws, &mut out, &b);
     }
-    sprays(m, draws, &mut out, loose, splash);
+    sprays(m, draws, &mut out, loose, splash, &pushes);
     out.depth_px = solid_steps as f32 / MARCH_PER_PX;
     hand_over(m, &pushes, &mut out, wet_entry);
     if let Some((at, n, _)) = entry {
@@ -478,14 +478,16 @@ pub fn strike_wet(
 
 /// The drawn sprays of a march's grains and liquid (#166): the grains' matter outside the slab, blown out from just
 /// under the surface, and the droplets thrown from a liquid's entry zone.
-fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(Entry, u16)>, splash: Option<(Entry, u16)>) {
+fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(Entry, u16)>, splash: Option<(Entry, u16)>, pushes: &Pushes) {
     if let Some(((at, n, d), material)) = loose
         && let Some(p) = m.props(material)
         && p.impact_pa > 0.0
     {
         let mass_kg = out.unslab_j / p.impact_pa * p.density_kg_m3;
         let debris = spray::debris(Kind::Grains, p.density_kg_m3, 0.0);
-        let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris };
+        // Seeded from the grains the round pushed, the matter really thrown.
+        let seeds = pushes.keys().map(|&(x, y)| (x as f32 + 0.5, y as f32 + 0.5)).collect();
+        let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris, seeds };
         let drawn = spray::spray(&mut out.events, draws, &b);
         out.carved.drawn_kg += drawn;
         out.carved.undrawn_kg += mass_kg - drawn;
@@ -498,7 +500,7 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
         // Mass enough for the energy at half the fastest droplet's speed; the fragment cap bounds it.
         let half = 0.5 * debris.cap_m_s;
         let mass_kg = 2.0 * ke_j / (half * half);
-        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, debris };
+        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, debris, seeds: Vec::new() };
         spray::spray(&mut out.events, draws, &b);
     }
 }

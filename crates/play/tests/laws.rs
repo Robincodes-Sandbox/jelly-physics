@@ -672,10 +672,10 @@ fn the_crater_table() {
 
 /// What comes back off concrete (#166 round four): a rifle round at incidences from square to grazing on a wall. For each,
 /// whether the round glanced and the share of its speed it kept, and of the drawn fragments the share of their kinetic energy
-/// thrown back within 30 degrees of the round's own path and the fastest such.
+/// thrown back within 30 degrees of the round's own path, the fastest such, and the share within 15 degrees.
 #[test]
 fn the_concrete_rebound_table() {
-    println!("{:>5} {:>8} {:>8} {:>6} {:>7} {:>9} {:>9}", "inc", "ricochet", "kept", "frags", "median", "back KE %", "back vmax");
+    println!("{:>5} {:>8} {:>8} {:>6} {:>7} {:>9} {:>9} {:>9}", "inc", "ricochet", "kept", "frags", "median", "back KE %", "back vmax", "15deg KE%");
     for inc in [0.0f32, 30.0, 45.0, 60.0, 70.0, 75.0, 80.0, 85.0] {
         let mut g = Grid::new(900, 160);
         g.fill("concrete", (100, 0), (900, 160));
@@ -686,7 +686,7 @@ fn the_concrete_rebound_table() {
         p.fire(gun, x0, 20.5, a);
         let (d0, d1) = (a.cos(), a.sin());
         let (mut ric, mut kept, mut v0) = (false, 0.0f32, 0.0f32);
-        let (mut fv, mut back_e, mut all_e, mut back_v) = (Vec::new(), 0.0f32, 0.0f32, 0.0f32);
+        let (mut fv, mut back_e, mut all_e, mut back_v, mut straight_e) = (Vec::new(), 0.0f32, 0.0f32, 0.0f32, 0.0f32);
         for _ in 0..40 {
             for f in p.fly(&mut g, TICK_S) {
                 if let Flown::Round { strike, v0: v, .. } = f {
@@ -706,12 +706,20 @@ fn the_concrete_rebound_table() {
                             back_e += ke;
                             back_v = back_v.max(s);
                         }
+                        if -(e[3] * d0 + e[4] * d1) > s * 15.0f32.to_radians().cos() {
+                            straight_e += ke;
+                        }
                     }
                 }
             }
         }
         fv.sort_by(f32::total_cmp);
         let med = fv.get(fv.len() / 2).copied().unwrap_or(0.0);
-        println!("{inc:5.0} {ric:>8} {kept:8.2} {:6} {med:7.0} {:9.0} {back_v:9.0}", fv.len(), 100.0 * back_e / all_e.max(1e-9));
+        println!(
+            "{inc:5.0} {ric:>8} {kept:8.2} {:6} {med:7.0} {:9.0} {back_v:9.0} {:9.0}",
+            fv.len(),
+            100.0 * back_e / all_e.max(1e-9),
+            100.0 * straight_e / all_e.max(1e-9)
+        );
     }
 }

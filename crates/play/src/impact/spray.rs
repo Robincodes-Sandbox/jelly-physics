@@ -24,11 +24,30 @@ const FRAG_SPREAD_RAD: f32 = 1.0;
 /// Broken matter leaves a crater as a hollow cone, the ejecta curtain, at about 45 degrees to the surface (Melosh 1989,
 /// Impact Cratering, ch. 6), not back along the round's path: in the plane, either side of the axis at this angle.
 const CURTAIN_RAD: f32 = std::f32::consts::FRAC_PI_4;
-/// Scatter of a fragment about the curtain, either way, rad. TASTE VALUE: rough rims and irregular fragments.
-const CURTAIN_SCATTER_RAD: f32 = 0.3;
-/// Speed spread: each fragment's speed is the budget's mean times a draw in [1 - S, 1 + S], renormalised so the
-/// fragments carry exactly the kinetic energy given.
-const FRAG_SPEED_SPREAD: f32 = 0.6;
+/// Speed scatter: each fragment's speed is the budget's mean times a lognormal draw of this sigma, renormalised so the
+/// fragments carry exactly the kinetic energy given: most go slower than the mean and a few much faster. TASTE VALUE
+/// standing in for Housen and Holsapple 2011 (Icarus 211, ejecta speed falls as a power of launch radius), which
+/// spreads speeds over more than a decade.
+const FRAG_SPEED_SIGMA: f32 = 0.7;
+/// Standard deviation of a fragment's angle about the curtain, rad, and the share thrown anywhere within
+/// [`WILD_RAD`] of the normal instead (rough rims, fragments striking each other). TASTE VALUES: Robin, 4 Nov, "a lot
+/// more organic, messy".
+const CURTAIN_SIGMA_RAD: f32 = 0.2;
+const WILD_SHARE: f32 = 0.15;
+const WILD_RAD: f32 = 1.3;
+/// Wild throws keep at least this far off the normal, rad: none straight back up the round's path.
+const WILD_MIN_RAD: f32 = 0.35;
+/// Fastest a fragment goes against the budget's mean speed, times: the lognormal's tail clipped. TASTE VALUE.
+const FRAG_SPEED_MAX_K: f32 = 2.5;
+/// Of a square hit's fragment seeded off to one side of the crater's centre (more than [`SIDE_PX`] along the surface), the chance it
+/// flies to that side of the curtain: a crater's rim throws outward from where it is.
+const SIDE_PX: f32 = 0.75;
+const SIDE_CHANCE: f32 = 0.75;
+/// Below this sine of the incidence a hit counts as square for that, about 17 degrees.
+const SQUARE_SIN: f32 = 0.3;
+/// How far a fragment starts from the point between two seeds it is placed at, px either way.
+const SEED_JITTER_PX: f32 = 0.7;
+
 /// Snow and powders (granular, density under [`LIGHT_KG_M3`]) are blown out from just under the surface with this
 /// share of the energy they took, against [`EJECT_SHARE`] for the rest. TASTE BAND, deliberately exaggerated (Robin,
 /// 4 Nov: "an outward blast from just under the surface"); 0.3 to 0.5 reads as a puff, not a fountain.
@@ -92,6 +111,15 @@ pub(super) struct Budget {
     pub(super) density: f32,
     pub(super) material: u16,
     pub(super) debris: Debris,
+    /// Where the matter really came from, world px: the crater's cut pixels or the grains the round pushed. Each
+    /// fragment starts between two of them, jittered; with none, at `at`.
+    pub(super) seeds: Vec<(f32, f32)>,
+}
+
+/// A standard normal draw (Box and Muller).
+fn normal(draws: &mut Draws) -> f32 {
+    let (u, v) = (draws.unit().max(1e-7), draws.unit());
+    (-2.0 * u.ln()).sqrt() * (std::f32::consts::TAU * v).cos()
 }
 
 /// A diameter from the truncated power law N(>r) ∝ r^-D on (lo, hi), by inverting its distribution at `u`.
@@ -113,6 +141,8 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
     // 9, the ejecta grow lopsided downrange as the impact gets more oblique; the linear form is a TASTE VALUE).
     let (tx, ty) = (b.d.0 - dot * b.n.0, b.d.1 - dot * b.n.1);
     let downrange_chance = 0.5 + 0.5 * tx.hypot(ty).min(1.0);
+    // Near square, where neither side is downrange, a fragment flies to the side of the crater it came from.
+    let square = tx.hypot(ty) < SQUARE_SIN;
     // The rotation that turns the normal towards downrange is positive when n x t is.
     let downrange_sign = if b.n.0 * ty - b.n.1 * tx >= 0.0 { 1.0 } else { -1.0 };
     let (ax, ay) = b.n;
@@ -122,23 +152,43 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
     while frags.len() < FRAGS_MAX && drawn < b.mass_kg {
         let d = size(draws.unit(), range);
         let m = (b.density * std::f32::consts::PI / 6.0 * d * d * d).min(b.mass_kg - drawn);
-        let u = draws.unit() - 0.5;
-        let a = if b.debris.drops {
-            2.0 * u * FRAG_SPREAD_RAD
-        } else {
-            let side = if draws.unit() < downrange_chance { downrange_sign } else { -downrange_sign };
-            side * (CURTAIN_RAD + 2.0 * u * CURTAIN_SCATTER_RAD)
-        };
-        let k = 1.0 + FRAG_SPEED_SPREAD * (2.0 * draws.unit() - 1.0);
         let below = b.debris.below_px * draws.unit();
+        let (x, y) = if b.seeds.is_empty() {
+            (b.at.0 - b.n.0 * below, b.at.1 - b.n.1 * below)
+        } else {
+            let n = b.seeds.len();
+            let mut pick = || b.seeds[((draws.unit() * n as f32) as usize).min(n - 1)];
+            let (p, q) = (pick(), pick());
+            let t = draws.unit();
+            let (jx, jy) = (SEED_JITTER_PX * (2.0 * draws.unit() - 1.0), SEED_JITTER_PX * (2.0 * draws.unit() - 1.0));
+            (p.0 + (q.0 - p.0) * t + jx, p.1 + (q.1 - p.1) * t + jy)
+        };
+        let a = if b.debris.drops {
+            (2.0 * draws.unit() - 1.0) * FRAG_SPREAD_RAD
+        } else if draws.unit() < WILD_SHARE {
+            let side = if draws.unit() < 0.5 { -1.0 } else { 1.0 };
+            side * (WILD_MIN_RAD + (WILD_RAD - WILD_MIN_RAD) * draws.unit())
+        } else {
+            // Along the surface from the strike: positive is the side a positive turn of the normal faces.
+            let o = (x - b.at.0) * -b.n.1 + (y - b.at.1) * b.n.0;
+            let side = if square && o.abs() > SIDE_PX && draws.unit() < SIDE_CHANCE {
+                o.signum()
+            } else if draws.unit() < downrange_chance {
+                downrange_sign
+            } else {
+                -downrange_sign
+            };
+            side * (CURTAIN_RAD + CURTAIN_SIGMA_RAD * normal(draws))
+        };
+        let z = normal(draws);
+        let k = (FRAG_SPEED_SIGMA * z - 0.5 * FRAG_SPEED_SIGMA * FRAG_SPEED_SIGMA).exp().min(FRAG_SPEED_MAX_K);
         frags.push((d, m, a, k));
         sum_e += 0.5 * m * k * k;
         drawn += m;
-        let (x, y) = (b.at.0 - b.n.0 * below, b.at.1 - b.n.1 * below);
         events.extend_from_slice(&[FRAG, x, y, ax * a.cos() - ay * a.sin(), ax * a.sin() + ay * a.cos(), 0.0]);
     }
     // Speeds: the drawn fragments are a sample of the budget, so each moves as its share of the whole would: the mean
-    // speed is the budget's, sqrt(2 ke / M), and the draws' spread keeps the mass-weighted mean of k² at one. What the
+    // speed is the budget's, sqrt(2 ke / M), and the draws are renormalised so the mass-weighted mean of k² is one. What the
     // cap leaves undrawn is the fines (step 3: the dust).
     let k2 = sum_e * 2.0 / drawn.max(1e-12);
     let v = (2.0 * b.ke_j / (b.mass_kg * k2.max(1e-6))).sqrt();

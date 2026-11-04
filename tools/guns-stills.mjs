@@ -1,7 +1,7 @@
 // Stills of a gun held on a material, and what the guns overlay costs a frame while it fires (pixel-game-4#166).
 // Puts the material right of centre (drawn for a solid, poured for the rest), takes the gun, aims `below` degrees under
 // level, holds the trigger from left of it for `hold_s`, and saves a still of the impact mid-burst. Times the overlay's
-// tick, events and draw each frame with performance.now and prints their mean and worst, and the frame interval.
+// tick, events and draw each frame (and of the draw, the debris' step and drawing and the occupancy reads) with performance.now and prints their mean and worst, and the frame interval.
 // node tools/guns-stills.mjs <url> <material> <out.png> [gun=rifle] [below=0] [hold_s=2]
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
@@ -54,10 +54,13 @@ try {
   await page.evaluate(() => {
     const g = globalThis.jpGuns;
     const t = (globalThis.__cost = { tick: [], events: [], draw: [], frame: [] });
-    for (const k of ['tick', 'events', 'draw']) {
-      const f = g[k].bind(g);
-      g[k] = (...a) => { const s = performance.now(); const r = f(...a); t[k].push(performance.now() - s); return r; };
-    }
+    const wrap = (o, k, as) => {
+      const f = o[k].bind(o);
+      t[as] = [];
+      o[k] = (...a) => { const s = performance.now(); const r = f(...a); t[as].push(performance.now() - s); return r; };
+    };
+    wrap(g, 'tick', 'tick'); wrap(g, 'events', 'events'); wrap(g, 'draw', 'draw');
+    wrap(g.debris, 'step', 'debrisStep'); wrap(g.debris, 'draw', 'debrisDraw'); wrap(g.view, 'occupancy', 'occupancy');
     let p = performance.now();
     const raf = () => { const q = performance.now(); t.frame.push(q - p); p = q; if (!globalThis.__costStop) requestAnimationFrame(raf); };
     requestAnimationFrame(raf);
@@ -77,7 +80,7 @@ try {
     globalThis.__costStop = true;
     const c = globalThis.__cost, g = globalThis.jpGuns;
     const s = (a) => ({ n: a.length, mean: +(a.reduce((x, y) => x + y, 0) / (a.length || 1)).toFixed(3), max: +Math.max(0, ...a).toFixed(3) });
-    return { shots: g.shots, frags: g.frags.length, tick: s(c.tick), events: s(c.events), draw: s(c.draw), frame: s(c.frame.slice(1)), status: document.getElementById('status').textContent };
+    return { shots: g.shots, frags: g.debris.frags.length, dust: g.debris.dust.length, debris: g.debris.count, tick: s(c.tick), events: s(c.events), draw: s(c.draw), debrisStep: s(c.debrisStep), debrisDraw: s(c.debrisDraw), occupancy: s(c.occupancy), frame: s(c.frame.slice(1)), status: document.getElementById('status').textContent };
   });
   console.log(material, gun, 'below', below, 'saved', out);
   console.log(JSON.stringify(r));
