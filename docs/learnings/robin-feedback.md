@@ -171,3 +171,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - "At the moment essentially snow looks like foam."
 - Gravel could have wetness too, and a chip size and chip variance: a mix of very small and large pebbles, just large, just small, or in between.
 - Round three: guns looking better. Shots off concrete walls rebound way too much. Debris looks good but too calculated: sample the pixels thrown out by the blast and interpolate from them for more debris, of various sizes, speeds and directions; organic and messy; dust that hangs, small parts that drift, larger parts that fall back.
+- Honey doesn't seem sticky enough, "honey is waaaay sticky"; looks a bit too liquidy. Asked whether it behaves sticky like real sticky things and what its real properties are. Add treacle too.
