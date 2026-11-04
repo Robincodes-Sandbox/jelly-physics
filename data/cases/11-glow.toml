@@ -11,6 +11,7 @@ gpu_only = true
 world = [40, 16]
 seconds = 600
 sample_hz = 0.05
+set = { "lava.viscosity_cold_pa_s" = 1e6, "lava.temperature_cold_c" = 800.0, "lava.melt_c" = -200.0, "basalt.temperature_c" = -200.0 }   # pixel-game-4#161: lava as it was before it set to basalt, the pair out of reach; the law has no latent heat
 [[case.do]]
 fill = "lava"
 rect = [4, 0, 36, 8]
@@ -52,6 +53,7 @@ gpu_only = true
 world = [60, 30]
 seconds = 120
 sample_hz = 0.25
+set = { "lava.viscosity_cold_pa_s" = 1e6, "lava.temperature_cold_c" = 800.0, "lava.melt_c" = -200.0, "basalt.temperature_c" = -200.0 }   # pixel-game-4#161: lava as it was before it set to basalt, the pair out of reach; the law has no latent heat
 [[case.do]]
 fill = "water"
 rect = [0, 0, 60, 12]

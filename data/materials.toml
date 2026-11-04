@@ -117,8 +117,11 @@ family = "liquid"
 density_kg_m3 = 2700.0
 expansion_per_k = 1.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 300.0    # at temperature_c; log-linear to the cold point as it cools (ADR 0045)
-viscosity_cold_pa_s = 1e6 # where crust forms
-temperature_cold_c = 800.0
+viscosity_cold_pa_s = 1.9e3 # at the set point: the old line, 300 at 1150 C to 1e6 at 800 C, read at 1070 C
+temperature_cold_c = 1070.0 # held here on the plateau, then it is basalt
+melt_c = 1070.0          # the set point, base of the rigid crust (pixel-game-4#161): sets to basalt below it
+latent_j_kg = 4.0e5      # basalt's latent heat of crystallisation
+frozen = "basalt"
 colour_rgb = [255, 120, 36]
 deep_rgb = [150, 28, 8]
 absorption_per_m = 6.0
@@ -127,7 +130,7 @@ specific_heat_j_kg_k = 1200.0
 conductivity_w_m_k = 1.5
 emissivity = 0.9
 temperature_c = 1150.0       # spawned at; the rest at the 20 C ambient
-source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C, where it crusts (ADR 0045, from memory, unchecked); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: basaltic melt about 1e-4 /K (Lange and Carmichael 1987), approximate"
+source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C (ADR 0045, from memory, unchecked); sets to basalt at 1070 C, the base of the rigid crust measured in Hawaiian lava lakes: about 1064 C in the Kilauea Iki drill holes, 1067 C at Alae (Peck, Moore and Kojima 1965), via https://npshistory.com/nature_notes/havo/vol4-2-7j.htm; latent heat 400 kJ/kg as Turcotte and Schubert, Geodynamics, take it for the Kilauea Iki lake, from memory, unchecked (pixel-game-4#161); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: basaltic melt about 1e-4 /K (Lange and Carmichael 1987), approximate"
 
 [[material]]
 name = "gravel"
@@ -531,3 +534,21 @@ conductivity_w_m_k = 0.5
 emissivity = 0.95
 temperature_c = 20.0
 source = "cooked haricot (navy) bean, as in baked beans: 1100 to 1150 kg/m3, they sink in their sauce slowly; about 1.2 by 0.7 cm, here two 1.5 cm pixels held as one piece (ADR 0086), so twice a bean's length; friction and stiffness of a soft wet skin guessed; heat mostly water's; all from memory, unchecked"
+
+[[material]]
+name = "basalt"
+family = "granular"
+density_kg_m3 = 2700.0    # lava's, so a pixel that sets keeps its kilograms; solid basalt 2900, crust vesicular
+friction_angle_deg = 40.0
+cohesion_pa = 10000.0     # stands in for a crust that holds together, as ice's sintering, unmeasured
+youngs_modulus_pa = 2.0e6  # softened as sand's: real basalt is tens of GPa
+poisson_ratio = 0.25
+colour_rgb = [58, 54, 54]
+colour_spread = 0.10
+specific_heat_j_kg_k = 840.0
+conductivity_w_m_k = 2.0
+emissivity = 0.9
+temperature_c = 20.0
+melted = "lava"
+impact_pa = 10.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, as gravel's
+source = "basalt set from lava (pixel-game-4#119, #161; ADR 0048, ADR 0082 Next): solid basalt 2900 kg/m3, c 840 J/kg K, k 2 W/m K (docs/MATERIALS.md 2.5, from memory, unchecked), here at lava's density; crushed basalt rock phi 38 to 45 deg, from memory; cohesion and stiffness stand-ins as ice's; granular because solid rows are terrain only (ADR 0082)"

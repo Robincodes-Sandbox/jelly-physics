@@ -37,6 +37,46 @@ Mud, soil and sand share one saturation field later (not this branch).
    ledger shows no phase injecting energy after 3 s (viscosity -5 to -17 J/m a window, net negative): the churn is
    gravity's work (+200 J/m a window against +131 held) on a crust the projection leaves to the sweeps, not a source.
 
+3. Crust as solid: DONE, through ADR 0048's pair (the one mechanism ice uses; #119's lava/basalt pair). Set point
+   1070 C, the base of the rigid crust measured in Hawaiian lava lakes (about 1064 C in the Kilauea Iki drill holes,
+   1067 C at Alae, Peck, Moore and Kojima 1965; https://npshistory.com/nature_notes/havo/vol4-2-7j.htm). Lava's cold
+   point moved to it (1.9e3 Pa s, the old 300-to-1e6 line read at 1070 C, so nothing above changes), latent 400 kJ/kg
+   (Turcotte and Schubert's figure for Kilauea Iki, from memory), `frozen = "basalt"`. New `basalt` row, granular
+   (ADR 0082: solid rows are terrain only) at lava's 2700 kg/m3 so a pixel that sets keeps its kilograms and the
+   enthalpy ratio is 1; c 840, k 2 (MATERIALS.md 2.5), phi 40, cohesion 1e4 and E 2e6 stand-ins as ice's. Basalt is
+   not on the viewer's palette; it is only what lava becomes. The plateau holds lava at 1.9e3 Pa s, where the sweeps
+   converge (held-300's k mu / rho of 4-6 becomes ~30, not 2e4).
+   - pk-lava-drop, PIXEL_M 0.0075, HEAT=1: peak 50.63 -> 24.69 m/s (held-300 run 23.99); substeps up to 15 -> 7.
+     Churn over 5 cm/s (pockets-map) at 10 s: lava 0.48 -> lava 0.00 (168 left on the plateau) and basalt 0.02
+     (3672); at 12 s 0.42 -> 0.00 / 0.07; at 15.75 s 0.30 -> 0.00 / 0.02. pockets-map's `lava_T` column reads
+     T = 20 + h / c with no plateau, so it shows 999 C for plateau lava that is at 1070 C.
+   - Why it churned: the baseline dump at 10 s has the lava spread 1.9 m along the sea floor, under the soil (its top
+     0.29 m, the soil's 0.36-0.49 m above it), 48 % moving: 2700 kg/m3 liquid sinking under 1300 kg/m3 soil, which
+     the unconverged solve let it do at cm/s. Basalt is a grain and does not.
+   - Case `phase/lava-sets` (data/cases/28-lava-sets.toml, new measure `churn`: the share over 5 cm/s at any pixel
+     size): a 64 x 60 px block at 7.5 mm into 70 px of water over a 40 px soil bed. Before: WRONG, lava churn 0.93
+     max over 10-12 s, 168 m/s, 64 substeps, 10 % of the heat lost. After: PASS, lava 0.00, basalt mean 0.03, 3709 of
+     3840 set by 12 s, 6.2 m/s, 2 substeps, heat kept to 3e-4. Without the soil bed the old lava stops by 6 s too:
+     the sinking is what kept it going.
+   - Found on the way: `Traction::new` (crates/character/src/ground.rs) looped `0..table.len()` over 1-based ids,
+     so the last row never had a traction (0, as a liquid) and was never reported; bean was last. Fixed to `0..=`,
+     sole rows for bean (tan 24) and basalt (tan 40).
+   - The 2D lava cases, against a run at HEAD's materials (tests/history's last runs are from October, so "change
+     since last run" misleads): the pairs/, heat-fire/ and look/steam cases pass as before. Five whose laws were
+     derived for lava with no latent heat and no set point broke (heat/lava-crust's grid law never reached 800 C;
+     look/lava-water and the demo/lava-pool pair read a `material = "lava"` series that empties as it sets). They
+     now carry `set` keys that give them the old lava (cold point 1e6 Pa s at 800 C, the pair moved out of reach at
+     -200 C), and match HEAD's verdicts: heat/lava-crust 29.2 s (HEAD 29.3; its 1-D skin law WRONG as before),
+     look/lava-water PASS, demo/lava-pool the same three WRONG, demo/lava-pool-cools the same one WRONG.
+     look/lava-air (WRONG look, as before) moved from 100 to 180 s at its 20 s sampling. Rederiving these with the
+     latent heat, and a series that follows lava into basalt, is open.
+   - The flats lava cases and cost/robin-floor, now against HEAD's materials: the same verdicts (lava-mound WRONG,
+     share 0.421 against 0.420; lava-look-columns WRONG; lava-stream-look WRONG, over_cols 78 both; lava-lip-look and
+     mixed-pours PASS; robin-floor's speed WRONG, 2.05 against 1.94 us a pixel). Their lava is poured hot and does not
+     reach 1070 C in their 5 s.
+   - Grain masks are 32 bits (`taken::grain_mask`, cfg.e in mix and g2p): basalt is id 31, the last that fits. A
+     32nd granular row would be taken for a liquid there.
+
 ## Tools built
 
 - `crates/harness/examples/inspect/plan.rs` `pockets()`: `pk-lava-drop`, `pk-lava-pour`, `pk-sand-heap`,

@@ -210,7 +210,7 @@ Rows the brief or an ADR names that do not exist yet. Each would be a row in `da
 |---|---|---|---|
 | F1 | steam volume | 1 water pixel boils into 3.375 g in an air cell of 54 cm3 (62.5 kg/m3), or 250 kg/m3 at `air.cell` 1; real steam is 0.598 kg/m3, so 100x and 420x too dense | fog far too thick and too slow to clear; an expansion that should push the air out does not; Robin 4 Nov: "way too dense and thick", "expands too much" (#125, #136). Mass is right and volume is wrong; the fix is a divergence source of 1672 pixel volumes a pixel boiled, ADR 0030's compressible-air amendment, or a thin and short-lived visual stand-in |
 | F2 | fuel vapour | none until the boil: oil 250 C, crude 300 C, tar 400 C / flash point 38 to 72 C (kerosene), autoignition 210 C | a poured oil pool is inert until a flame or lava heats it past 250 C; no flash across a warm pool, no lean limit, no oxygen limit (ADR 0055 proposed; I found no evaporation or lean-limit key in `settings.toml`) |
-| F3 | lava never solidifies | no `melt_c` or latent heat on lava; viscosity only / solidus 1000 C, latent 400 kJ/kg | lava stays a (very viscous) liquid forever, no basalt, no crust to build on or break through; branch `basalt #119` and ADR 0082's "Next" |
+| F3 | lava never solidifies (closed on `pockets`: sets to basalt at 1070 C, 400 kJ/kg, #161) | no `melt_c` or latent heat on lava; viscosity only / solidus 1000 C, latent 400 kJ/kg | lava stays a (very viscous) liquid forever, no basalt, no crust to build on or break through; branch `basalt #119` and ADR 0082's "Next" |
 | F4 | lava cooling in air | surface crosses 800 C at 30 s (`heat/lava-crust` WRONG, 4.7 to 7 s band); under water 1104 C at 120 s before ADR 0082 / real crust forms in seconds, lava is dark in about a minute | glow persists for minutes. The contact law (ADR 0082) and vapour fix (ADR 0087) cured water contact (mean 144 C at 60 s in the draw scenario); air is still WRONG, awaiting the skin node (ADR 0045) |
 | F5 | snow | spawns at 20 C, has no melt pair / snow is at or below 0 C and melts at 0 C | a snow pile at 20 C beside water at 20 C; hot things never melt it; ADR 0082 "Next" (snow to water, with 3.3x mass) |
 | F6 | ice strength | cohesion 10 kPa, E 2e6 Pa / tensile 0.7 to 3 MPa (70 to 300x), E 9e9 (4500x) | a frozen pond is a heap of weak grains: it cannot bear loads or bridge a gap, breaks into crumbs instead of plates |
@@ -371,7 +371,9 @@ to steam (Edwards 2015: an insulating steam and water layer slows it). Status ic
 **M13 Lava cools and sets.** Basaltic melt crystallises between liquidus 1200 C and solidus 1000 C, latent about 400
 kJ/kg; a crust forms as the surface radiates (Stefan-Boltzmann, eps 0.9) and under water in seconds; the interior stays
 hot. Becomes basalt (2900 kg/m3, granular with cohesion; pillow lava under water). Mass count: lava 2700 to basalt
-2900 changes pixel mass by 7 %. Status **-** (F3, F4); branch `basalt`, #119 in flight (STATE, 4 Nov).
+2900 changes pixel mass by 7 %. Status **D** on branch `pockets` (#161): lava sets at 1070 C, the crust base
+measured in Hawaiian lava lakes, with 400 kJ/kg, to a granular `basalt` row at lava's 2700 kg/m3 (case
+phase/lava-sets); crystallisation spread over the 1200 to 1000 C range and pillow shapes are not modelled. F4 open.
 
 **M14 Lava and hot things on solid terrain: wood, rock, brick, concrete, steel.** Wood: dries (100 C plateau), pyrolyses
 above 300 C, ignites with a pilot at 350 C, chars; a branch falls when its joint burns. Rock: melts above 1215 C (not
