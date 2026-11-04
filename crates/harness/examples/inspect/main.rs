@@ -148,6 +148,15 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
         (a, it.next().unwrap_or(a))
     });
     let mut ledger = String::from("tick,t,substeps,substep,phase,de_j,note\n");
+    // `HEAT=1` (pixel-game-4#106): the heat pass's tallies read every tick, and `heat.csv` a quarter second.
+    let heat_log = std::env::var("HEAT").is_ok();
+    let mut hl = String::from(
+        "t,particles,substeps,vmax,matter_j,vapour_held_j,air_j,out_j,boiled_steam_kg,clamp_hot_j,clamp_cold_j,box_j,t_max,lava_max,lava_mean,water_max\n",
+    );
+    let mut acc = [0.0f64; 4];
+    let mass: Vec<f32> = (0..64u16).map(|m| sim.table.get(jp_materials::MaterialId(m)).map_or(0.0, |x| x.pixel_mass_kg(pixel_m))).collect();
+    let lava_id = sim.table.id("lava").map_or(u16::MAX, |m| m.0);
+    let water_id = sim.table.id("water").map_or(u16::MAX, |m| m.0);
     for tick in 0..=ticks {
         if tick > 0 {
             let t = (tick - 1) as f32 / hz as f32;
@@ -164,6 +173,14 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
                 worst.0 = live.vmax;
             }
             worst.1 = worst.1.max(live.substeps);
+            if heat_log {
+                live.matter.collect_heat()?;
+                let c = live.matter.heat_clamp_j();
+                acc[0] += live.matter.heat_to_air_j();
+                acc[1] += live.matter.boiled_kg()[1];
+                acc[2] += c[0];
+                acc[3] += c[1];
+            }
             if crossing {
                 depth.record(&live, tick, tick as f32 / hz as f32)?;
             }
@@ -185,6 +202,48 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
             continue;
         }
         live.wait()?;
+        if heat_log && series_due {
+            let parts = live.read_particles_of()?;
+            let heat = live.read_heat()?;
+            let air = live.matter.air()?;
+            let (mut hj, mut vj, mut tmax, mut lmax, mut lsum, mut ln, mut wmax) = (0.0f64, 0.0f64, f32::MIN, f32::MIN, 0.0f64, 0u32, f32::MIN);
+            for (i, (_, m)) in parts.iter().enumerate() {
+                let Some(&(h, _)) = heat.get(i) else { continue };
+                let Some(row) = sim.table.get(jp_materials::MaterialId(*m)) else { continue };
+                let kg = f64::from(mass.get(usize::from(*m)).copied().unwrap_or(0.0));
+                hj += kg * f64::from(h);
+                let t = row.temperature_at(h);
+                if let Some(b) = row.boil_c.filter(|_| row.vapour_latent_j_kg > 0.0) {
+                    let ph = &row.phase;
+                    let raw = ph.melt_c + (h - h.clamp(ph.h_lo, ph.h_hi)) / row.specific_heat_j_kg_k;
+                    vj += kg * f64::from(((raw - b) * row.specific_heat_j_kg_k).max(0.0));
+                }
+                tmax = tmax.max(t);
+                if *m == lava_id {
+                    lmax = lmax.max(t);
+                    lsum += f64::from(t);
+                    ln += 1;
+                }
+                if *m == water_id {
+                    wmax = wmax.max(t);
+                }
+            }
+            let t = tick as f32 / hz as f32;
+            let _ = writeln!(
+                hl,
+                "{t:.2},{},{},{:.3},{hj:.1},{vj:.1},{:.1},{:.1},{:.6},{:.1},{:.1},{:.1},{tmax:.1},{lmax:.1},{:.1},{wmax:.1}",
+                live.particles(),
+                live.substeps,
+                live.vmax,
+                air.heat_j,
+                acc[0],
+                acc[1],
+                acc[2],
+                acc[3],
+                hj + acc[0] + acc[2] + acc[3],
+                lsum / f64::from(ln.max(1))
+            );
+        }
         if solver {
             let sc = live.matter.solver_scalars()?;
             eprintln!("tick {tick} vmax {:.1} breakdowns {} b2 {} max|alpha| {:.3e} max|beta| {:.3e}", live.vmax, sc[4], sc[7], sc[5], sc[6]);
@@ -249,6 +308,9 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
         let (lw, lh, rgba) = live.capture()?;
         jp_harness::media::png(&dir.join(format!("look-{s}.png")), &draw::image(lw, lh, rgba), 1)?;
         jp_harness::media::png(&dir.join(format!("cards-{s}.png")), &draw::image(cw, ch, cards), 1)?;
+    }
+    if heat_log {
+        std::fs::write(dir.join("heat.csv"), &hl).map_err(|e| e.to_string())?;
     }
     if trace_from.is_some() {
         std::fs::write(dir.join("trace.csv"), &trace).map_err(|e| e.to_string())?;

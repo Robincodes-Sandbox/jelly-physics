@@ -105,6 +105,8 @@ pub struct Tracker {
     pub burned_kg: f64,
     pub boiled_kg: [f64; 2],
     pub clamped_j: f64,
+    /// The matter's temperature guard since the start, J: hot end removed (positive), cold end added (negative).
+    pub heat_clamp_j: [f64; 2],
     pub tool_j: f64,
     pub radiated_j: f64,
     /// The air as drawn at the last sample, on the GPU path with air (`air_look`).
@@ -138,6 +140,8 @@ impl Tracker {
         self.boiled_kg[0] += a.boiled_kg[0];
         self.boiled_kg[1] += a.boiled_kg[1];
         self.clamped_j += a.clamped_j;
+        self.heat_clamp_j[0] += sim.last.matter.heat_clamp_j[0];
+        self.heat_clamp_j[1] += sim.last.matter.heat_clamp_j[1];
         self.tool_j += a.tool_j;
         self.radiated_j += a.radiated_j;
         let salt = &sim.last.matter.salt;
@@ -230,6 +234,9 @@ pub const NAMES: &[&str] = &[
     "heat_out_j",
     "heat_kept",
     "heat_balance_j",
+    "heat_clamp_hot_j",
+    "heat_clamp_cold_j",
+    "vapour_held_j",
     "temp_max_c",
     "temp_min_c",
     "temp_mean_c",
@@ -422,6 +429,22 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         // The heat in the box plus what left it less the same at the first sample, J: zero when energy is kept, and
         // meaningful where the box starts at the ambient, its heat zero.
         "heat_balance_j" => heat(p, &keep) + tr.heat_out_j - tr.heat_first_j.unwrap_or(0.0),
+        // What the matter's temperature guard took at the hot end and gave at the cold since the start, J (ADR 0087):
+        // the balance above plus both is zero when the rest is kept.
+        "heat_clamp_hot_j" => tr.heat_clamp_j[0],
+        "heat_clamp_cold_j" => tr.heat_clamp_j[1],
+        // The heat the liquids hold as vapour, J (ADR 0057): mass times the enthalpy past the boiling point.
+        "vapour_held_j" => keep
+            .iter()
+            .map(|&k| {
+                let Some(m) = sim.table.get(jp_materials::MaterialId(p.material[k])) else { return 0.0 };
+                let Some(b) = m.boil_c.filter(|_| m.vapour_latent_j_kg > 0.0) else { return 0.0 };
+                let ph = &m.phase;
+                let h = p.enthalpy[k];
+                let t = ph.melt_c + (h - h.clamp(ph.h_lo, ph.h_hi)) / m.specific_heat_j_kg_k;
+                f64::from(p.mass_kg[k]) * f64::from(((t - b) * m.specific_heat_j_kg_k).max(0.0))
+            })
+            .sum(),
         // The heat in the box plus what left it, over the start: 1 when energy is kept.
         "heat_kept" => match tr.heat_start_j {
             Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j) / h0,
