@@ -16,6 +16,22 @@ branches=("$@")
 if [ ${#branches[@]} -eq 0 ]; then
   while read -r r; do branches+=("$r"); done < <(git for-each-ref --format='%(refname:short)' refs/heads)
 fi
+# Served without its closing slash (/b/x), a page's relative paths would resolve one level up, where Caddy's
+# fallback answers every miss with the working copy's page. Each page here sends itself to the slashed address first.
+SLASH='<script>if(!location.pathname.endsWith("/"))location.replace(location.pathname+"/"+location.search+location.hash)</script>'
+slash() { [ -f "$1" ] && python3 - "$1" "$SLASH" <<'PY'
+import sys
+p, tag = sys.argv[1], sys.argv[2]
+s = open(p).read()
+if tag not in s:
+    i = s.find('\n') + 1 if s.lower().startswith('<!doctype') else 0
+    s = s[:i] + tag + '\n' + s[i:]
+# The info panel's report, cases and compare are the working copy's harness pages; a branch has none of its own.
+for d in ('report', 'cases', 'compare'):
+    s = s.replace(f'href="{d}/"', f'href="/{d}/"')
+open(p, 'w').write(s)
+PY
+}
 mkdir -p public/b
 for b in "${branches[@]}"; do
   slug=${b//\//-}
@@ -44,11 +60,13 @@ for b in "${branches[@]}"; do
   ln -s ../../notes "$dir/notes"
   echo "$stamp $(date +%s)" > "$dir/viewer/build.txt"
   python3 tools/branch-notes.py "$b" "$dir" || exit 1
+  slash "$dir/index.html"; slash "$dir/demo/index.html"
   echo "$b: $stamp, $(git log -1 --format=%s "$b" | cut -c1-80)"
 done
 {
   echo '<!doctype html><meta charset="utf-8"><title>jelly physics v4: branches</title>'
-  echo '<style>body{font:12px/1.6 ui-monospace,Menlo,monospace;background:#121316;color:#c9cbd0;margin:20px}a{color:#9fb6c8}td{padding:2px 14px 2px 0;vertical-align:top}.dim{color:#6c6f77}</style>'
+  echo "$SLASH"
+  echo '<style>body{font:12px/1.6 ui-monospace,Menlo,monospace;background:#121316;color:#c9cbd0;margin:20px}a{color:#9fb6c8}td{padding:2px 14px 2px 0;vertical-align:top}.dim{color:#6c6f77}.hot{color:#e8894a}</style>'
   echo "<p><a href=\"/\">working copy</a> <span class=\"dim\">$(git branch --show-current), the build in public/viewer/</span></p><table>"
   for d in public/b/*/; do
     d=${d%/}
@@ -57,7 +75,11 @@ done
     slug=$(basename "$d")
     ref=$(git for-each-ref --format='%(refname:short)' refs/heads | while read -r r; do [ "${r//\//-}" = "$slug" ] && echo "$r"; done)
     [ -z "$ref" ] && { rm -rf "$d"; continue; }
-    echo "<tr><td><a href=\"$slug/\">$ref</a></td><td class=\"dim\">$(cut -d' ' -f2 "$d/viewer/build.txt") $(git log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M' "$ref")</td><td>$(python3 tools/branch-notes.py "$ref" --line)</td></tr>"
+    # The commit the viewer was made from, and a warning when the branch has since changed what it would show.
+    built=$(cut -d' ' -f1 "$d/viewer/build.txt")
+    stale=$(git diff --name-only "$built" "$ref" -- public/index.html public/viewer public/demo crates 2>/dev/null | wc -l | tr -d ' ')
+    [ "$stale" -gt 0 ] && stale=" <span class=\"hot\">$(git rev-list --count "$built..$ref") commits behind, rebuild</span>" || stale=
+    echo "<tr><td><a href=\"$slug/\">$ref</a></td><td class=\"dim\">$(cut -d' ' -f2 "$d/viewer/build.txt") $built $(git log -1 --format='%cd' --date=format:'%Y-%m-%d %H:%M' "$built")$stale</td><td>$(python3 tools/branch-notes.py "$ref" --line)</td></tr>"
   done
   echo '</table>'
 } > public/b/index.html
