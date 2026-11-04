@@ -33,6 +33,12 @@ failing case's numbers here. Bands are never widened.
 - steam-detail (9b7bce7) at d1d272f: build ok; jp-play, jp-materials, jp-character, jp-gpu, jp-harness, jp-webgpu tests
   ok. GPU cases: phase/* 7 PASS after re-basing melting's two tool cases (below), heat-tool/* 6 PASS. Tickets #125,
   #126, #136, #154 (its fire-depth WRONGs stay as recorded on the branch: look/fire-pool, spread; #167, #168).
+- guns (6ee2031): merged at fcf101a, then reverted at 6b773ab. Build ok; jp-play, jp-gpu, jp-webgpu tests ok; jp-harness
+  `gpu_beam` a_beam_on_sand_heats_a_column_that_deepens_with_the_energy_and_clips_none fails: guard clips 70109 J of
+  900000 J taken (asserts < 1 %), 24 sand pixels lit, 7.5 cm deep (asserts > 10 cm), rise 1017 K against 8367 K.
+  Sand now melts to molten glass at 1700 C and the ceiling is 3000 C (melting; guns had 1200), so the lit column is
+  shallower and partly other materials; counted as sand + molten glass + glass it still clips 56756 J, 7.4 cm deep.
+  The laser's room-to-ceiling walk and the phase change need to agree first; not a merge fix. Out of master.
 
 ## Conflicts and resolutions
 
@@ -61,9 +67,16 @@ failing case's numbers here. Bands are never widened.
   tool and went WRONG under the flux tool (sand t_max 389 C, no melt; snow no melt). Their setups now name the max
   setting (1e7 W/m2, which steam-detail's settings say the melting branch needs) and hold 15 s (was 10) and 3 s (was
   0.6); bands unchanged; both PASS. STATE.md, backport.md, branches.md: both sides. Wasm: integrate's.
+- guns (kept in fcf101a for re-applying with `git revert 6b773ab`): heat tool buffer keeps puffs at word 8 and the
+  laser's spots at 76; steam-detail's igniter pilot moved to word 208 (PILOT_AT, heat.rs and air.wgsl). The laser's
+  tally moved from out[11] (the column's) to out[15]; the read is 64 bytes, 14 and 15 cleared. guns' copy of the old
+  warm kernel dropped. run.rs gpu_tick: guns' layout plus the pilot argument. viewer.js: alt slots plus gun 'X';
+  tools.js: gun hint plus the 3000 C heat hint. ROBIN-TODO: both lists, guns' defaults renumbered 13 to 16.
 
 ## Gate and checks
 
 ## Next
 
-1. merge guns (ROBIN-TODO.md conflicts)
+1. web build (tools/build-web.sh), commit
+2. tools/gate.sh; then branch-viewers integrate, viewer-check, layout-check, pad-check
+3. ff master, STATE.md on master, tix notes
