@@ -153,6 +153,35 @@ rise to is a guessed shared `waterTop`.
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
+### Round six: laser heat, visible grenades, slow rocket, impact smoke and debris, trails (#111, #113, #112, #176, #175) -- hand-over
+
+Robin's voice note, 4 Nov 21:42, after round five, in his order: 1 the laser barely heats (#111); 2 grenades invisible
+(#113); 3 the rocket slow, about a second across the screen, motor visible from launch, a rising smoke trail (#112,
+#174); 4 impact smoke from the point of impact through the air grid, debris too fast and too far (#176); 5 one bubble
+trail for anything through a liquid (#175). Commit and push after each step; this section is the restart point.
+
+Done (1, laser heat, #111):
+- Cause, measured (`cargo run --release -p jp-harness --features gpu --example beamheat 1e7 150 3`, a 60 cm sand bed,
+  the game's ten rays): the heat pass's `beam` kernel put each ray's heat into the first cell holding matter only.
+  That cell reached the pass's ceiling (t_hi, 1200 C, the tool's range) in under 0.5 s, and the hand-back's guard
+  clipped the rest. Before: at 3 s, 2.70 MJ taken, the sand held 127 kJ, the guard clipped 2.57 MJ (95 %); 24
+  particles past 100 C, one layer 1.5 cm deep, under the beam's own glow on screen.
+- Fix (heat.wgsl `beam`): a cell takes what brings it to the ceiling, less what other rays gave it first this tick
+  (atomic give and take back), and the rest carries on along the ray through the matter beyond, as the ground's melt
+  front carries it in jp-play `laser.rs`. Bounded: BEAM_REACH 12 half-cells to the first cell, BEAM_CARRY 192 beyond;
+  what is left at ground, the box's edge or the end goes into the last cell and the guard's tally counts it.
+- After, 1 s held (sand holds / guard / column depth / mean rise of the lit sand against P t eps / (rho c V)):
+  10 MW 150 mm: 899 of 900 kJ, 0 J, 25.5 cm, 1091 K against 1091 K; 1 MW 25 mm: 540 of 540 kJ, 0, 37.5 cm, 1158
+  against 1158; 1 MW 150 mm: 90 kJ, 0, 1.5 cm (one layer at 1023 C), 836 against 837; 100 kW 25 mm: 54 kJ, 0, 4.5 cm,
+  752 against 753. Depth follows the energy a square metre. At 3 s the 10 MW column reaches the bed's floor (60 cm)
+  and the guard takes what is left there (466 kJ).
+- GPU test `crates/harness/tests/gpu_beam.rs` `a_beam_on_sand_heats_a_column_that_deepens_with_the_energy_and_clips_none`;
+  the water test unchanged (960 kJ of 1 MJ, 279 g steam).
+- Not changed: ground (packed sand, concrete, wood) holds no particles, so the laser's heat in it lives in jp-play's
+  per-cell map and the temperature view cannot show it; only the melt it makes (lava particles) shows hot.
+
+Next: 2, grenades visible (#113).
+
 ### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
 
 Robin, 4 Nov: "do other projectiles and laser cannon too". Order: laser, grenade launcher, rockets, the charge slider.
