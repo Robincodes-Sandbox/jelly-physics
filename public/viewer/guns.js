@@ -150,7 +150,7 @@ export class Guns {
     this.inFlight = o[0] + o[1];
     this.nades = [];
     for (let k = 0; k < o[1]; k++) { const j = 2 + 5 * k; this.nades.push({ x: o[j], y: o[j + 1], fuse: o[j + 2], aim: o[j + 3], rocket: o[j + 4] >= 1, burning: o[j + 4] >= 2 }); }
-    let i = 2 + 3 * o[1];
+    let i = 2 + 5 * o[1];
     while (i < o.length) {
       if (o[i] === 2) {
         const n = o[i + 3], b = o.subarray(i + 4, i + 4 + n);
