@@ -243,11 +243,14 @@ type Pushes = std::collections::BTreeMap<(i32, i32), [f32; 4]>;
 /// lost, among the loose pixels within `radius` px of its nose: the reaction is forward, `dp` shared by 1 - (d/R)^2 / 2, and
 /// `radial_share` of `de` is outward kinetic energy from the nose, by the same weights. Records the sums.
 #[allow(clippy::too_many_arguments)]
+/// A loose pixel near the nose: its cell, weight, distance and direction from the nose.
+type Candidate = ((i32, i32), f32, f32, (f32, f32));
+
 fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, at: (f32, f32), d: (f32, f32), dp: f32, de: f32, radius: f32, radial_share: f32) {
     let s = m.pixel_m();
     let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
     let r = radius.ceil() as i32;
-    let mut cells: Vec<((i32, i32), f32, f32, (f32, f32))> = Vec::new();
+    let mut cells: Vec<Candidate> = Vec::new();
     for j in -r..=r {
         for i in -r..=r {
             let (x, y) = (cx + i, cy + j);
@@ -339,10 +342,12 @@ fn hand_over(m: &mut impl Matter, pushes: &Pushes, out: &mut Strike, entry: Opti
         out.pushed += 1;
         out.push_vmax = out.push_vmax.max(v[0].hypot(v[1]));
         out.push_j += 0.5 * mass * (v[0] * v[0] + v[1] * v[1]);
-        if let Some((at, d)) = entry {
-            if c.kind == Kind::Liquid && v[0] * d.0 + v[1] * d.1 < 0.0 && (x as f32 + 0.5 - at.0).hypot(y as f32 + 0.5 - at.1) < 2.0 * SHARE_RADIUS_LIQUID_PX {
-                out.back_px += 1;
-            }
+        if let Some((at, d)) = entry
+            && c.kind == Kind::Liquid
+            && v[0] * d.0 + v[1] * d.1 < 0.0
+            && (x as f32 + 0.5 - at.0).hypot(y as f32 + 0.5 - at.1) < 2.0 * SHARE_RADIUS_LIQUID_PX
+        {
+            out.back_px += 1;
         }
     }
 }
@@ -356,7 +361,17 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, at: (f32
 
 /// [`strike`], keeping in `wet` how far the round has gone in liquid and how fast it came in, so it can tumble.
 #[allow(clippy::too_many_arguments)]
-pub fn strike_wet(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): (f32, f32), v: [f32; 2], mass_kg: f32, diameter_m: f32, dt: f32, wet: &mut Wet) -> Strike {
+pub fn strike_wet(
+    m: &mut impl Matter,
+    im: &mut Impacts,
+    draws: &mut Draws,
+    (x, y): (f32, f32),
+    v: [f32; 2],
+    mass_kg: f32,
+    diameter_m: f32,
+    dt: f32,
+    wet: &mut Wet,
+) -> Strike {
     let s = m.pixel_m();
     let mut speed = (v[0] * v[0] + v[1] * v[1]).sqrt();
     let mut out = Strike { end: [x, y, v[0], v[1]], ..Strike::default() };

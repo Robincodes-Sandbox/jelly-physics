@@ -25,7 +25,16 @@ struct Grid {
 impl Grid {
     fn new(w: i32, h: i32) -> Grid {
         let empty = Cell { kind: Kind::Empty, material: 0 };
-        Grid { w, h, cells: vec![empty; (w * h) as usize], table: Table::builtin().unwrap(), kicks: 0, scorched: Vec::new(), placed: Vec::new(), pushed: Vec::new() }
+        Grid {
+            w,
+            h,
+            cells: vec![empty; (w * h) as usize],
+            table: Table::builtin().unwrap(),
+            kicks: 0,
+            scorched: Vec::new(),
+            placed: Vec::new(),
+            pushed: Vec::new(),
+        }
     }
 
     fn id(&self, name: &str) -> u16 {
@@ -477,13 +486,23 @@ fn bore_wet(name: &str, kg: f32, mm: f32, v: f32) -> (Strike, f32) {
 /// what the round lost. Printed: per material, the round's momentum lost, given, clipped, the kinetic energy.
 #[test]
 fn the_matter_is_given_the_momentum_the_round_loses() {
-    println!("{:10} {:>9} {:>10} {:>10} {:>9} {:>8} {:>9} {:>8} {:>9}", "into", "lost N s", "given N s", "clipped", "share", "vmax raw", "KE J", "lost J", "cut KE J");
+    println!(
+        "{:10} {:>9} {:>10} {:>10} {:>9} {:>8} {:>9} {:>8} {:>9}",
+        "into", "lost N s", "given N s", "clipped", "share", "vmax raw", "KE J", "lost J", "cut KE J"
+    );
     for name in ["sand", "gravel", "water"] {
         let (s, _) = bore_wet(name, RIFLE_KG, 5.7, RIFLE_M_S);
         let lost = s.p_lost[0];
         let given = s.p_given[0];
         let lost_j = s.spent_j + s.wet_j;
-        println!("{name:10} {lost:9.3} {given:10.3} {:10.3} {:8.0}% {:8.1} {:9.2} {lost_j:8.1} {:9.2}", s.clipped_ns, 100.0 * given / lost, s.raw_vmax, s.push_j, s.radial_clipped_j);
+        println!(
+            "{name:10} {lost:9.3} {given:10.3} {:10.3} {:8.0}% {:8.1} {:9.2} {lost_j:8.1} {:9.2}",
+            s.clipped_ns,
+            100.0 * given / lost,
+            s.raw_vmax,
+            s.push_j,
+            s.radial_clipped_j
+        );
         assert!(lost > 0.0);
         assert!(given > 0.9 * lost && given < 1.02 * lost, "{name}: given {given} of {lost} N s forward");
         assert!(s.push_j < lost_j, "{name}: the push's kinetic energy is part of the energy lost");
@@ -510,7 +529,13 @@ fn every_liquid_stops_every_gun() {
             let cd = jp_play::impact::liquid_cd(v, mm * 1e-3, p.density_kg_m3, p.viscosity_pa_s);
             let (s, px) = bore_wet(l, kg, mm, v);
             let m = px * PIXEL_M;
-            println!("{l:16} {gun:12} {:8.0} {:9.4} {re:8.0} {cd:9.2} {m:10.2}   given {:.0}% of {:.3} N s", p.density_kg_m3, p.viscosity_pa_s, 100.0 * s.p_given[0] / s.p_lost[0].max(1e-9), s.p_lost[0]);
+            println!(
+                "{l:16} {gun:12} {:8.0} {:9.4} {re:8.0} {cd:9.2} {m:10.2}   given {:.0}% of {:.3} N s",
+                p.density_kg_m3,
+                p.viscosity_pa_s,
+                100.0 * s.p_given[0] / s.p_lost[0].max(1e-9),
+                s.p_lost[0]
+            );
             stops.insert((l, gun), m);
         }
     }

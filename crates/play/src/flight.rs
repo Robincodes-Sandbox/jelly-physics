@@ -173,7 +173,16 @@ impl Flight {
                     let a = (f as f32 / gun.frags as f32) * std::f32::consts::TAU + draws.unit() * FRAG_JITTER_RAD;
                     let v = [a.cos() * gun.frag_speed_m_s, a.sin() * gun.frag_speed_m_s];
                     let id = -(self.bursts * PER_BURST + i64::from(f) + 1);
-                    self.rounds.push(Round { id, x: n.x, y: n.y, v, mass_kg: gun.frag_mass_kg, diameter_m: gun.frag_diameter_mm * 1e-3, age_s: 0.0, wet: Wet::default() });
+                    self.rounds.push(Round {
+                        id,
+                        x: n.x,
+                        y: n.y,
+                        v,
+                        mass_kg: gun.frag_mass_kg,
+                        diameter_m: gun.frag_diameter_mm * 1e-3,
+                        age_s: 0.0,
+                        wet: Wet::default(),
+                    });
                 }
             }
             out.push(Flown::Blast { at: [n.x, n.y] });
