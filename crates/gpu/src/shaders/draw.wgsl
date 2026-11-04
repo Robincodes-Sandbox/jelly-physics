@@ -70,6 +70,81 @@ fn smoothed(x: f32, y: f32, clear: bool) -> vec4<f32> {
     return mix(c, 0.5 * (h + v), smoothstep(0.5 - w, 0.5 + w, d));
 }
 
+// Slopes (pixel-game-4#157), an MLAA-style stair rule from the xBR / ScaleFX family. Across the edge on the fragment's
+// side of its pixel p, the other pixel q = p + n: when they disagree, the edge is followed along the row (or column)
+// while p's line and q's line both continue, up to RUN pixels each way. At each end the stair steps a pixel into p's
+// side, into q's, or stops (a corner of a block, another material, or the search's reach). The line the stair
+// approximates runs through the midpoints of its end steps: a step at each end in opposite ways is one tread of a
+// slope, cut from one end to the other; the same way at both is a bump or a dent, cut to the middle; a step at one
+// end only runs to the far end. An edge with no step at either end is straight and left crisp, and so is any edge of
+// a pixel one thick across it (a line, a lone grain, a one-pixel gap). Of the row's and the column's edges the one
+// with the longer run decides, so a shallow stair is cut along its treads and a steep one along its risers. The
+// fragment takes q's colour by how far it lies past the line, antialiased over one screen pixel.
+const RUN: i32 = 12;
+
+// Pixel p + d, as `at` reads it.
+fn pix(p: vec2<i32>, d: vec2<i32>, clear: bool) -> vec4<f32> { return at(p.x + d.x, p.y + d.y, clear); }
+
+// The line of the stair whose edge lies between p (colour c) and p + n (colour o), followed along a, at u pixels along
+// p: (offset from the edge at u, positive into o's side; its slope; the run's length), the length 0 for no cut.
+fn stair(p: vec2<i32>, n: vec2<i32>, a: vec2<i32>, u: f32, c: vec4<f32>, o: vec4<f32>, bg: vec4<f32>, clear: bool) -> vec3<f32> {
+    if (same(pix(p, -n, clear), o, bg) || same(pix(p, 2 * n, clear), c, bg)) { return vec3<f32>(0.0); }
+    var e = vec2<f32>(0.0);
+    var len = vec2<i32>(0);
+    for (var side = 0; side < 2; side++) {
+        let w = select(-a, a, side == 1);
+        var k = 1;
+        for (; k <= RUN; k++) {
+            if (!same(pix(p, k * w, clear), c, bg) || !same(pix(p, k * w + n, clear), o, bg)) { break; }
+        }
+        len[side] = k - 1;
+        if (k > RUN) { continue; }
+        let pe = pix(p, k * w, clear);
+        let qe = pix(p, k * w + n, clear);
+        if (same(pe, o, bg) && same(qe, o, bg) && same(pix(p, k * w - n, clear), c, bg)) {
+            e[side] = -0.5;
+        } else if (same(pe, c, bg) && same(qe, c, bg) && same(pix(p, k * w + 2 * n, clear), o, bg)) {
+            e[side] = 0.5;
+        }
+    }
+    if (e.x == 0.0 && e.y == 0.0) { return vec3<f32>(0.0); }
+    let l0 = -f32(len.x);
+    let r0 = f32(len.y) + 1.0;
+    var a0 = l0; var a1 = r0; var h0 = e.x; var h1 = e.y;
+    if (e.x * e.y > 0.0) {
+        let mid = 0.5 * (l0 + r0);
+        if (u < mid) { a1 = mid; h1 = 0.0; } else { a0 = mid; h0 = 0.0; }
+    }
+    let slope = (h1 - h0) / (a1 - a0);
+    return vec3<f32>(h0 + slope * (u - a0), slope, f32(len.x + len.y + 1));
+}
+
+fn slopes(x: f32, y: f32, clear: bool) -> vec4<f32> {
+    let i = i32(floor(x)); let j = i32(floor(y));
+    let p = vec2<i32>(i, j);
+    let f = vec2<f32>(x - floor(x), y - floor(y));
+    let s = vec2<i32>(select(-1, 1, f.x >= 0.5), select(-1, 1, f.y >= 0.5));
+    let bg = rgb(look[0]);
+    let c = at(i, j, clear);
+    let oh = at(i + s.x, j, clear);
+    let ov = at(i, j + s.y, clear);
+    let eh = !same(c, oh, bg);
+    let ev = !same(c, ov, bg);
+    if (!eh && !ev) { return c; }
+    // How far the fragment lies from each edge, inward (at most 0): t.x from the column's, t.y from the row's.
+    let t = vec2<f32>(select(-f.x, f.x - 1.0, s.x > 0), select(-f.y, f.y - 1.0, s.y > 0));
+    var row = vec3<f32>(0.0);
+    var col = vec3<f32>(0.0);
+    if (ev) { row = stair(p, vec2<i32>(0, s.y), vec2<i32>(1, 0), f.x, c, ov, bg, clear); }
+    if (eh) { col = stair(p, vec2<i32>(s.x, 0), vec2<i32>(0, 1), f.y, c, oh, bg, clear); }
+    if (row.z == 0.0 && col.z == 0.0) { return c; }
+    let w = 0.5 / ctl.scale;
+    let kr = smoothstep(-w, w, (t.y - row.x) / sqrt(1.0 + row.y * row.y));
+    let kc = smoothstep(-w, w, (t.x - col.x) / sqrt(1.0 + col.y * col.y));
+    if (col.z == 0.0 || (row.z != 0.0 && (row.z > col.z || (row.z == col.z && kr >= kc)))) { return mix(c, ov, kr); }
+    return mix(c, oh, kc);
+}
+
 // Fog for the flats behind: the background a little bluer.
 const FOG = vec3<f32>(0.075, 0.09, 0.125);
 
@@ -80,7 +155,8 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let clear = ctl.clear != 0u && ctl.nflat <= 1u;
     if (x < 0.0 || y < 0.0 || x >= f32(ctl.vw) || y >= ctl.fh) { return select(rgb(look[0]), vec4<f32>(0.0), clear); }
     if (ctl.nflat <= 1u) {
-        if (ctl.aa != 0u) { return smoothed(x, y, clear); }
+        if (ctl.aa == 1u) { return smoothed(x, y, clear); }
+        if (ctl.aa == 2u) { return slopes(x, y, clear); }
         let px = min(u32(x), ctl.vw - 1u); let py = min(u32(y), ctl.vh - 1u);
         let c = img[py * ctl.vw + px];
         // With `clear`, alpha under 0xfe is the air's, the colour already premultiplied by it (view.wgsl, airview.wgsl).

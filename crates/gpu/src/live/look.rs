@@ -117,6 +117,19 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     out
 }
 
+/// How the draw smooths stepped edges as it fits the picture to the screen, as `ctl.aa` (`draw.wgsl`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Smoothing {
+    /// Each world pixel a crisp square: the picture the tests compare.
+    #[default]
+    Off = 0,
+    /// ADR 0079's EPX corner rule: single-step corners cut along their diagonal.
+    Corners = 1,
+    /// Stairs followed along their runs and cut along the line they approximate (pixel-game-4#157, `slopes`).
+    Slopes = 2,
+}
+
 /// What the picture shows over the matter (ADR 0074), as `ctl.mode`: nothing, the temperature, or the pressure.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u32)]
@@ -277,7 +290,12 @@ impl Live {
     /// With `on`, the stepped edges of matter and ground are smoothed as the picture is fitted to the screen (ADR 0079,
     /// `draw.wgsl` `smoothed`); the pixels themselves stay crisp. Off by default.
     pub fn set_smoothing(&mut self, on: bool) {
-        self.ctl.aa = u32::from(on);
+        self.set_smoothing_rule(if on { Smoothing::Corners } else { Smoothing::Off });
+    }
+
+    /// Which smoothing rule the draw uses (`Smoothing`); `set_smoothing` picks the default one or none.
+    pub fn set_smoothing_rule(&mut self, rule: Smoothing) {
+        self.ctl.aa = rule as u32;
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
