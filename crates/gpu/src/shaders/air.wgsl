@@ -11,7 +11,7 @@
 struct Hdr {
     tool_hi: f32, cap: f32, hu: f32, dt: f32, g: f32, conf: f32, ignite: f32, burn: f32,
     heat_per: f32, o2_per: f32, soot_per: f32, water_per: f32, t_max: f32, vmax: f32, o2_amb: f32, air_t: f32,
-    c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32, mix: f32,
+    c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32, mix: f32, entrain: f32,
 }
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 // Velocity m/s at cell centres: copy 0 then copy 1.
@@ -318,9 +318,17 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var f = 0u; f < 4u; f++) {
         fed[f] = n[f] >= 0 && blk[u32(max(n[f], 0))] != 0u && drain(i32(u32(n[f]) % cfg.nx), i32(u32(n[f]) / cfg.nx)) == c;
     }
+    // Entrainment through the box's faces (#125): the slice's plume loses heat, smoke and steam to the air in front
+    // and behind, tallied as leaving the box. Fuel and oxygen stay, so a fire is fed as before.
+    let ke = clamp(hdr.entrain * hdr.dt / hdr.steps, 0.0, 1.0);
     for (var s = 0u; s < CARRIED; s++) {
         let a = ld(src, s, c);
         var out = select(0, a, gone);
+        if (!gone && a != 0 && (s == HEAT || s == SOOT || s == STEAM)) {
+            let e = i32(f32(a) * ke);
+            out += e;
+            if (e != 0) { atomicAdd(&q[tl(s)], e); }
+        }
         for (var f = 0u; f < 4u; f++) {
             let b = select(0, ld(src, s, u32(max(n[f], 0))), n[f] >= 0);
             let fl = flux(a, b, k[f]) + mixflux(a, b, d[f]);

@@ -90,7 +90,7 @@ pub(crate) struct Air {
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,
-    words: [f32; 22],
+    words: [f32; 23],
 }
 
 /// The buffers the air reads besides its own.
@@ -136,6 +136,8 @@ impl Air {
             qsteps as f32,
             // The eddy mixing (ADR 0052), D / side2 a second: air.wgsl takes D dt / side2 of it across a face.
             a.mixing_m2_s / (side * side),
+            // Entrainment through the box's faces, a share a second (#125).
+            a.entrain_per_s,
         ];
         let na = scale.nx * scale.ny;
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));

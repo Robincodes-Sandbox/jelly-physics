@@ -82,6 +82,7 @@ specific_heat_j_kg_k = 1005.0 # dry air at 20 C, constant pressure (standard tab
 oxygen = 0.232                # O2 by mass in dry air (standard composition)
 confinement = 0.3             # vorticity confinement, a share of the cell; a numerical constant (Fedkiw et al. 2001)
 mixing_m2_s = 0.003           # eddy diffusivity of the air's heat, steam, smoke and momentum: eddies of a few cm turning over at about 0.1 m/s (mixing length, u l ~ 0.1 x 0.03). Set by the look (#125): 0.006 and up slows the plume and the fog hangs in the box
+entrain_per_s = 1.0           # out of the slice: a plume takes in air at alpha w / b (Morton, Taylor and Turner 1956), about 0.1 x 1 m/s over 0.1 m. Heat, smoke and steam above the ambient decay at this rate (#125)
 sweeps = 24                   # Jacobi sweeps of the air's pressure a tick, fixed
 ignite_c = 260.0              # hydrocarbon vapour autoignites at 210 to 280 C (kerosene, diesel, petrol; from memory)
 burn_s = 8.0                  # mixing-limited burning, a share a second; a time constant, not measured

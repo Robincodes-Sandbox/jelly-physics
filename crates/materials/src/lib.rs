@@ -262,6 +262,10 @@ pub struct AirSettings {
     /// Schmidt numbers of one): the mixing a 3D plume gets from eddies smaller than a cell, which a 2D grid neither
     /// resolves nor makes. 0 leaves only the advection's own smearing.
     pub mixing_m2_s: f32,
+    /// Entrainment through the box's faces, a share a second: the world is a slice one pixel deep, so a plume in it
+    /// cannot take in air from in front and behind, as a real one does. Heat, smoke and steam above the ambient decay
+    /// at this rate, as if mixed into the air outside the slice. 0 keeps them all in the slice.
+    pub entrain_per_s: f32,
     /// Jacobi sweeps of the pressure a tick, a fixed count.
     pub sweeps: u32,
     /// Fuel vapour burns above this, C, with oxygen: `burn_s` of it a second, mixing-limited.
@@ -289,6 +293,7 @@ impl Default for AirSettings {
             oxygen: 0.232,
             confinement: 0.3,
             mixing_m2_s: 0.0,
+            entrain_per_s: 0.0,
             sweeps: 24,
             ignite_c: 260.0,
             burn_s: 8.0,
