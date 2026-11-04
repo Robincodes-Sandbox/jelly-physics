@@ -1,11 +1,12 @@
 # Fire-depth checkpoint: 2026-11-04, steam-detail
 
-#154 remains incomplete. Source step76fa3e9 pushed; cp(T), symmetric feedback and face-transport step verified.
+#154 remains incomplete. Source step76fa3e9 and cp(T)/feedback/face-transport/cache checkpointaee6cfd pushed. Closing at Robin's request.
 Pool look0.561m WRONG; steam PASS; spread0.21m WRONG. All5 heat-fire stay PASS. Width4 never ignites,
 width16 too tall, width64 meets box top. Exact fuel/heat ledgers close, but new no-guard check exposes1.365MJ clipped.
 Blockers:#167 column sources still use slice caloric mass/O2; #168 inert900C pilot reaches912.12C. No band widened.
 Left4 incomplete; Left5-7 not started. Gate148 passed,0 failed,2 ignored; full web build done. Budget/publication
-checks in progress. Final lava budget BUSY(load11.4,GPU83%), total4.54ms; air0.47/.15, heat0.18/.12,
+checks PENDING: other worker's inline waiting shell matches gpuwait itself. Own queued wrapper stopped; no
+background GPU job left. Central viewer built at aee6cfd; recorded gallery HTTP verified. Final lava budget BUSY(load11.4,GPU83%), total4.54ms; air0.47/.15, heat0.18/.12,
 view0.31/.27 OVER (#124), not a quiet verdict. Resume from docs/plans/fire-depth.md (Sol section); all before/after values in
  docs/measurements/fire-depth.json. Recorded stills:~/Movies/jelly-steam/fire-depth-2026-11-04/.
 

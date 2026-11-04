@@ -181,7 +181,8 @@ height and distance, and a flash point.
 
 ## Sol: checkpoint, 2026-11-04
 
-Source step76fa3e9 is pushed. Thermodynamics/face-transport and geometry-cache changes follow in the next checkpoint.
+Source step76fa3e9 and thermodynamics/face-transport/cache checkpointaee6cfd are pushed.
+Closing at Robin's request, 2026-11-04.
 Overall physics verdict remains WRONG. Left4 is incomplete; #167 and #168 must be resolved before Left5-7.
 
 ### Implemented
@@ -255,7 +256,16 @@ Full gate:148 passed,0 failed,2 existing ignored; fmt/native+wasm clippy green. 
 complete. Every GPU run used gpuwait and a600s alarm. Histories restored after case runs. No loop, substep or
 runaway ceiling loosened. Final lava budget: BUSY(load11.4,GPU83%), total4.54/10ms, air0.47/0.15ms,
 heat0.18/0.12, view0.31/0.27 OVER. Pre-cache busy air0.74 ->0.47ms; timings are not a quiet verdict.
-Inherited cell1 air-cost debt is #124; allocations unchanged. Central viewer/layout publication checks pending.
+Inherited cell1 air-cost debt is #124; allocations unchanged.
+
+Central viewer rebuilt fromaee6cfd with the mandated branch-viewers --build step. Generated branch notes refreshed
+from this worktree. Gallery HTTP fetch verified:
+https://pixel-game-4.projects.localhost/b/steam-detail/viewer/fire-depth/index.html
+Final viewer-check was queued behind another worker: its waiting shell PID21739 contains the literal viewer-check
+command and matches gpuwait itself (the known STATE.md trap); a separate worker gate also ran. My queued wrapper
+was stopped without launching Chromium. Final viewer/layout checks remain PENDING, not PASS. Re-run each with
+gpuwait +600s bound once the shared queue clears. Earlier pre-final checks do not verify this commit.
+Stills refreshed in ~/Movies/jelly-steam/fire-depth-2026-11-04/ and attached to#154.
 
 Next: #167, #168, then Left5 buried-source action/warm-rises/stays, Left6 containment cases, Left7 enclosed pixel
 smoke/fire lifetimes, in that order. The default viewer still uses the separate fire-pixel path; the gallery shows
