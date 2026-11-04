@@ -1,5 +1,15 @@
 # State
 
+## Branch `guns` rounds three and four (2026-11-04): 3D impacts, organic debris, air puffs, 6f8ab36, not merged
+
+- Round three: 3D crater (cavity = E / impact_pa, cone, 64 samples a pixel), grains pushed by their slab share, drawn
+  fragments (event 5) from the matter outside the slab. Round four: no rebound at the shooter (ejecta curtain about the
+  normal; glance only within 10 degrees), fragments seeded at the cut pixels with lognormal speeds and scatter, an
+  overlay of dust, chips and bouncing chunks (`public/viewer/debris.js`), and a crater's fines and the muzzle's smoke
+  into the air grid as SOOT (event 6, a labelled reuse; `crates/play/src/impact/puff.rs`, `tests/gpu_puff.rs`).
+- Open: the air draws the fines in smoke grey, faint on the dark backdrop; a dust quantity of the air's own (coloured,
+  settling) is the follow-up. Fracture #148 not started. Details: docs/plans/weapons.md round four hand-over.
+
 ## Branch `guns` round two (2026-11-04): forces, debris, splash, not merged
 
 - Crater and debris from forces only (`impact.rs`). Grain radial share 0.004: rifle in sand 16 unique particles

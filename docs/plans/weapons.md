@@ -193,8 +193,27 @@ muzzle smoke into the air grid, 4 verify. Commit and push after each.
   max ms per frame): concrete draw 0.82 / 2.08 (round three 0.30 to 0.42), debris step 0.10 / 1.19, debris draw
   0.68 / 1.31, occupancy 0.75 / 1.02 over 14 reads, 120 fps held, 870 fragments and 1383 motes alive (caps 900 and
   1400). Snow and lava within 0.1 ms of that. Stills: `~/Movies/jelly-guns/round4-{concrete,snow,lava}.png`.
-- **Next**: step 3, the fines and the muzzle smoke into the air grid's SOOT (a reuse, labelled), so the dust motes
-  can go; then step 4's verify.
+- **Step 3, fines and smoke into the air (done, a labelled reuse)**. `crates/play/src/impact/puff.rs`: event kind 6,
+  PUFF (x, y, cloud radius px, soot kg, heat J), which `strike.rs` `fly` hands to the engine's air through
+  `Live::puff` -> heat.rs `puff` (up to 8 a tick in the heat tool's block from word 12) -> air.wgsl `absorb`, spread
+  by (1 - d²)² over the cloud, tallied in a tenth tally word (`AirReading::puffed_kg`), the heat with the tool's.
+  A crater's fines: `debris().fines` of the 3D cavity (0.01 for broken ground, falling with wetness, none from loose
+  matter; TASTE VALUE), the slab's share of a 15 cm cloud (3 s / 4 r = 0.075), entered as the soot mass that hides as
+  much light (fines of 2.5 micron radius, 3 Q / 4 rho r with Q 2, against soot's 8600 m²/kg). Muzzle smoke: 0.2 % of
+  the propellant as soot and 10 % of its 4 MJ/kg as heat, slab share likewise (TASTE VALUES). Rifle: fines 1.22 mg
+  soot-equivalent a hit on concrete (none in sand or snow), smoke 0.45 mg and 90 J a shot; pistol 0.39 mg, 0.06 mg,
+  12 J. GPU test `crates/harness/tests/gpu_puff.rs` (`--features gpu`): asked 1.220 mg, put and held 1.222 mg after
+  2 s; the warm smoke's centroid rose 0.17 m in 2 s, the cold fines stayed. The REUSE: drawn in the smoke's grey, so
+  the fines read faintly on the dark backdrop (`round4-concrete-after.png`); nothing settles (right for fines under
+  10 microns over seconds, wrong over minutes). The overlay's dust motes stay as the coarse, settling fraction.
+- **Step 4, verify**: gate green at 978c5aa plus the loop-ceiling fix (159 passed, 0 failed, 2 ignored); branch viewer
+  rebuilt at 6f8ab36; viewer-check clean, layout-check ok at five sizes. Rifle held 2 s then 4 s after (mean / max ms
+  a frame over the whole run): concrete overlay draw 0.41 / 1.74, frame 8.33 / 10.9, 120 fps, 50 puffs; snow 0.46 /
+  2.13, 8.33 / 13.1; lava 0.45 / 2.22, 8.33 / 10.2. Mid-burst on concrete draw 0.75 / 2.05, 863 fragments and 1374
+  motes alive. The air pass running after the first shot did not move the frame time. Stills
+  `~/Movies/jelly-guns/round4-{concrete,snow,lava}{,-after}.png`.
+- **Next**: an air dust quantity of its own (NQ 6 -> 7: air.wgsl, airview.wgsl, heat.wgsl `AIR_NQ`, air.rs), coloured
+  by the material and settling at its Stokes speed, to replace the SOOT reuse; then the overlay motes could thin.
 
 ### Round three: impacts in 3D, fragments, dust (#166) -- hand-over
 
