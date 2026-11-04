@@ -76,7 +76,7 @@ const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
 /// Share of the energy a round loses that goes into the matter's outward motion (the cavity opening, the grains
 /// shoved aside) as kinetic energy; the rest is plastic work, compaction and heat, which the solver's own friction and
 /// viscosity take. Grains and liquid: a cavity in water carries about half in the outflow (Truscott et al. 2014).
-const RADIAL_SHARE_GRAINS: f32 = 0.05;
+const RADIAL_SHARE_GRAINS: f32 = 0.004;
 const RADIAL_SHARE_LIQUID: f32 = 0.4;
 /// Fastest the matter of one pixel is left moving by one round's impulse, m/s, grains and liquid. The liquid's is the
 /// splash cap the wake always had.
