@@ -531,3 +531,70 @@ conductivity_w_m_k = 0.5
 emissivity = 0.95
 temperature_c = 20.0
 source = "cooked haricot (navy) bean, as in baked beans: 1100 to 1150 kg/m3, they sink in their sauce slowly; about 1.2 by 0.7 cm, here two 1.5 cm pixels held as one piece (ADR 0086), so twice a bean's length; friction and stiffness of a soft wet skin guessed; heat mostly water's; all from memory, unchecked"
+
+# pixel-game-4#127, #128: a row of four on alt+1 to alt+4. Foam, then three dense liquids that fill the gap between
+# brine and mercury: bromine 3100, Clerici solution 4250, galinstan 6440 kg/m3.
+[[material]]
+# Foam: aerated detergent solution, a granular material as snow is, a third of snow's density. The hose throws it as
+# clumps of bubbles that stack and hold a slope because the film between bubbles gives it a yield stress.
+name = "foam"
+family = "granular"
+density_kg_m3 = 100.0     # 10:1 expansion of a water-like solution
+friction_angle_deg = 45.0
+cohesion_pa = 300.0
+youngs_modulus_pa = 1.7e5  # softened as snow's, to hold the wave speed near sand's at a third of snow's density
+poisson_ratio = 0.1
+colour_rgb = [246, 247, 250]
+colour_spread = 0.03
+specific_heat_j_kg_k = 4186.0
+conductivity_w_m_k = 0.06
+emissivity = 0.96
+temperature_c = 20.0
+impact_pa = 0.3e6
+source = "firefighting foam: low expansion is 2:1 to 20:1, medium 20:1 to 200:1, finished volume over solution volume (Fire Service Manual excerpt, Firewize, HSE Watch); at about 1000 kg/m3 solution, 10:1 is 100 kg/m3 (my arithmetic, not a measured density); cohesion 300 Pa and friction angle 45 deg are the yield stress and steep heap of a stiff shaving-type foam, from memory, unchecked; conductivity 0.06 W/m K is air's 0.026 with the water film, an estimate, unchecked; c is the solution's by mass; no drainage, collapse or bubble-by-bubble flow modelled; impact_pa tuned for feel"
+
+[[material]]
+name = "bromine"
+family = "liquid"
+density_kg_m3 = 3102.8
+expansion_per_k = 1.1e-3   # from memory, unchecked
+viscosity_pa_s = 0.00097
+colour_rgb = [176, 54, 24]
+deep_rgb = [72, 14, 6]
+absorption_per_m = 250.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 473.6
+conductivity_w_m_k = 0.122
+emissivity = 0.9
+temperature_c = 20.0
+source = "liquid bromine near room temperature: 3.1028 g/cm3, reddish-brown liquid, thermal conductivity 0.122 W/m K, molar heat capacity 75.69 J/mol K over 159.8 g/mol Br2 is 473.6 J/kg K (Wikipedia, Bromine); viscosity 0.975 mPa s at 25 C (chem-casts property calculator, CAS 7726-95-6; 0.94 elsewhere, unchecked); boils at 58.8 C and freezes at -7.2 C, neither modelled: the engine has vapours only for steam, fuel and nitrogen, so bromine at 20 C stays liquid where the real one fumes; expansion 1.1e-3 /K and emissivity 0.9 from memory, unchecked"
+
+[[material]]
+name = "clerici solution"
+family = "liquid"
+density_kg_m3 = 4250.0
+viscosity_pa_s = 0.003
+colour_rgb = [226, 206, 112]
+deep_rgb = [150, 118, 30]
+absorption_per_m = 20.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 1200.0
+conductivity_w_m_k = 0.5
+emissivity = 0.96
+temperature_c = 20.0
+source = "Clerici solution, equal parts thallium formate and thallium malonate in water, saturated: 4.25 g/cm3 at 20 C, amber-yellow, free-flowing, density rising to 5.0 at 90 C and diluting down to 1.0 (Wikipedia, Clerici solution; AmericanElements lists 4.25 at 20 C, 4.36 at 25 C); viscosity 3 mPa s, specific heat 1200 J/kg K and conductivity 0.5 W/m K are estimates for a concentrated salt solution, unchecked, no source gave them; no expansion set, density rising with temperature (the opposite of a normal liquid) is not modelled; very toxic in life"
+
+[[material]]
+name = "galinstan"
+family = "liquid"
+density_kg_m3 = 6440.0
+viscosity_pa_s = 0.0024
+colour_rgb = [158, 170, 184]
+deep_rgb = [62, 70, 84]
+absorption_per_m = 60.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 296.0
+conductivity_w_m_k = 16.5
+emissivity = 0.1
+temperature_c = 20.0
+source = "galinstan, near-eutectic gallium 68.5, indium 21.5, tin 10 percent by mass, liquid at 20 C: 6.44 g/cm3 (a measurement gave 6.488 +/- 0.265), 2.4 mPa s, c 296 J/kg K, k 16.5 W/m K (Wikipedia, Galinstan; Int. J. Thermophys. 2023 measured the alloy's conductivity to 103 C, not read); melts near -19 C, not modelled; emissivity of a bright metal 0.1 as mercury's, a guess, unchecked; colour a duller, bluer grey than mercury, my choice; expansion left unset, unchecked"

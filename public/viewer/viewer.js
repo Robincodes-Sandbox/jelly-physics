@@ -88,7 +88,7 @@ function materialName(h, id) {
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
 // Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen'];
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
@@ -106,9 +106,12 @@ const PLACES = [
   ['turf', 'green grains, holds together'], ['wood', 'solid, sits where drawn'], ['steel', 'solid, sits where drawn'],
   ['concrete', 'solid, sits where drawn'], ['mercury', 'liquid metal, the heaviest'],
   ['baked beans', 'tomato sauce, beans hold together'], ['liquid nitrogen', '-196 C, boils away'],
+  ['foam', 'very light, sprays out and piles up'], ['bromine', 'red-brown, 3100 kg/m3'],
+  ['clerici solution', 'amber, 4250 kg/m3, densest solution'], ['galinstan', 'liquid metal, 6440 kg/m3'],
 ];
 const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
-const slotKey = (i) => `${i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
+// Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.
+const slotKey = (i) => `${i >= 20 ? '⌥' : i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
 const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
@@ -154,7 +157,8 @@ function palette(h, gpuPath) {
     nm.textContent = name;
     b.append(nm);
     b.dataset.slot = i;
-    if (i >= 10) b.dataset.shift = '';
+    if (i >= 20) b.dataset.alt = '';
+    else if (i >= 10) b.dataset.shift = '';
     const tile = all.get(id);
     if (tile) b.style.backgroundImage = `url(${tile.toDataURL()})`;
     const c = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
@@ -527,8 +531,8 @@ addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden) return;
   // The materials by place, on the key's code so that shift and the digit work on any layout.
   const digit = /^Digit([0-9])$/.exec(e.code);
-  if (digit && !e.altKey) {
-    const b = $('palette').querySelector(`[data-slot="${((Number(digit[1]) + 9) % 10) + (e.shiftKey ? 10 : 0)}"]`);
+  if (digit) {
+    const b = $('palette').querySelector(`[data-slot="${((Number(digit[1]) + 9) % 10) + (e.altKey ? 20 : e.shiftKey ? 10 : 0)}"]`);
     if (b && !b.disabled) b.click();
     e.preventDefault();
     return;
