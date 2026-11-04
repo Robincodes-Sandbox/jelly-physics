@@ -129,3 +129,6 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   through a 3D world: open air feeds through its faces, enclosed spaces don't (#154). A wide tar fire burned low.
   Then: *"this might make sense for steam or smoke to behave as if it's in a 3D space, otherwise e.g. steam collecting
   in a 2D plane as before becomes too dense too quickly"*. Heat, smoke and steam use the same openness (F1); "so any gas basically": one rule for every gas.
+  And the limit: *"for sim purposes it's 2D ... ability to pipe hydrogen into a space but it's sort of in a 3D space for
+  some purposes but for e.g. pressure, container, it's 2D"*. 2D decides flow, pressure and containment; only air the 2D
+  geometry leaves unconfined exchanges through the faces. A box or bucket is walled in depth too.
