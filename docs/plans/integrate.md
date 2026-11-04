@@ -14,7 +14,8 @@ failing case's numbers here. Bands are never widened.
 
 ## Merged
 
-(none yet)
+- stability (a57e865) at 6a480b9: clean merge; build ok, jp-play, jp-render, jp-gpu tests ok. Tickets #140, #141 (no
+  branches.md section on the branch; from its commits).
 
 ## Conflicts and resolutions
 
@@ -22,4 +23,4 @@ failing case's numbers here. Bands are never widened.
 
 ## Next
 
-1. merge stability
+1. merge smoothing
