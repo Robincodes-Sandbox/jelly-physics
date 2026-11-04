@@ -278,7 +278,9 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
                 }
             }
         }
-        if !frame_due {
+        // `PARTS_HZ=4` (pixel-game-4#161): the particle dumps at every series sample, `parts-q<quarter>.bin`.
+        let quarter = std::env::var("PARTS_HZ").is_ok();
+        if !frame_due && !quarter {
             continue;
         }
         let s = tick / u64::from(hz);
@@ -295,7 +297,11 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
             })
             .flat_map(f32::to_le_bytes)
             .collect();
-        std::fs::write(raw.join(format!("parts-{s}.bin")), bytes).map_err(|e| e.to_string())?;
+        let file = if quarter { format!("parts-q{}.bin", tick / u64::from(hz / SERIES_HZ)) } else { format!("parts-{s}.bin") };
+        std::fs::write(raw.join(file), bytes).map_err(|e| e.to_string())?;
+        if !frame_due {
+            continue;
+        }
         for f in 0..k {
             let img = draw::panels(&geo, f, &parts, &asleep, &colours, &look);
             jp_harness::media::png(&dir.join(format!("flat{f}-{s}.png")), &img, 1)?;
