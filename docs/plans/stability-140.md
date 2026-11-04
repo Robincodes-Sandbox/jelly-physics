@@ -14,3 +14,10 @@ Branch `stability` (worktree ~/Projects/pixel-game-4-stab). Read the #140 tix no
 2. Step 2: sun flicker (crates/gpu/src/shaders/sun.wgsl). Before/after change share, harness and browser; dig a hole and check light responds in a few frames.
 3. One viewer run with rAF throttled to 60 Hz (addInitScript).
 4. gate.sh, viewer-check + layout-check with and without ?gpu=0, strip/video in ~/Movies/jelly-jitter/viewer-*, delete /tmp raw data.
+
+## Step 3: soil creep (done in data)
+
+- Cause: soil cohesion (5000 Pa) on the GPU friction step. E is unused on this path (soil E 1e7 gives bit-identical harness output).
+- Harness, 57.6k-particle soil pile, 30 s pour, particles asleep after settle: cohesion 5000: 23.7k of 57.6k at +14 s (3.5k still moving); friction_iterations 110: 56.6k at +14 s (slower, costs 2x friction rows); cohesion 2500: 46k at +14 s, wandering; cohesion 1000: 47k at +14 s; cohesion 0: all asleep by +7 s, nothing above 0.05 m/s after +3 s, same as sand.
+- Fix: soil cohesion_pa 0, as turf already is (grains.md bug 1). Cost: soil no longer holds a steeper-than-repose slope. Intermediate values did not settle cleanly (single runs, noisy).
+- Gate green. Still to do: rebuild branch viewer and re-run tools/jitter-viewer.mjs soil; 60 Hz rAF run; step 2 (sun flicker); viewer-check/layout-check; before/after strip in ~/Movies/jelly-jitter/viewer-*; delete /tmp/jitter /tmp/jitterv /tmp/parts-*.
