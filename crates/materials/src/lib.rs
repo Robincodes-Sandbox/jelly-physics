@@ -130,6 +130,10 @@ pub struct Material {
     /// impact passes through or, for a solid, never breaks. A broken solid's pixels fly as `debris`.
     #[serde(default)]
     pub impact_pa: f32,
+    /// Pore flow (pixel-game-4#160 stage 0): a grain's intrinsic permeability, m2. A liquid in a cell mostly of grains
+    /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
+    #[serde(default)]
+    pub permeability_m2: f32,
     #[serde(default)]
     pub debris: Option<String>,
     /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid
@@ -513,10 +517,12 @@ mod tests {
         refused(&curve("viscosity_cold_pa_s=1.0\ntemperature_cold_c=30.0\n"), "temperature_cold_c = 30 is out of range");
         refused(&water.replace("source='s'", "source=' '"), "source is empty");
         refused(&water.replace("colour_spread=0.0", "colour_spread=1.5"), "colour_spread");
-        let sand = "name='s'\nfamily='granular'\ndensity_kg_m3=1600.0\nfriction_angle_deg=33.0\ncohesion_pa=0.0\nyoungs_modulus_pa=2e6\npoisson_ratio=0.3\ncolour_rgb=[0,0,0]\ncolour_spread=0.1\n{HEAT}source='s'\n";
+        let sand = "name='s'\nfamily='granular'\ndensity_kg_m3=1600.0\nfriction_angle_deg=33.0\ncohesion_pa=0.0\nyoungs_modulus_pa=2e6\npoisson_ratio=0.3\npermeability_m2=8.4e-12\ncolour_rgb=[0,0,0]\ncolour_spread=0.1\n{HEAT}source='s'\n";
         let sand = sand.replace("{HEAT}", HEAT);
         Table::parse(&format!("[[material]]\n{sand}")).unwrap();
         refused(&sand.replace("poisson_ratio=0.3", "poisson_ratio=0.5"), "poisson_ratio");
+        refused(&sand.replace("permeability_m2=8.4e-12\n", ""), "needs permeability_m2");
+        refused(&sand.replace("8.4e-12", "0.0"), "permeability_m2 = 0 is out of range");
         refused(&sand.replace("friction_angle_deg=33.0", "friction_angle_deg=90.0"), "friction_angle_deg");
         refused(&sand.replace("emissivity=0.9", "emissivity=1.2"), "emissivity");
         refused(&sand.replace("temperature_c=20.0\n", ""), "needs temperature_c");

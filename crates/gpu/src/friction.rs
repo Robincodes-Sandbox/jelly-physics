@@ -16,12 +16,12 @@ pub(crate) struct Bufs<'a> {
     pub phi: &'a wgpu::Buffer,
 }
 
-/// Per material id as `friction.wgsl` reads it: (granular, sin(phi), cohesion Pa, 0), slot 0's last word the
-/// reference density.
+/// Per material id as `friction.wgsl` reads it: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's last
+/// word the reference density.
 fn mats(table: &Table, rho_ref: f32) -> Vec<[f32; 4]> {
     let mut out: Vec<[f32; 4]> = (0..=table.len() as u16)
         .map(|id| match table.get(MaterialId(id)) {
-            Some(m) if m.family == Family::Granular => [1.0, sin(m.friction_angle_deg * DEG), m.cohesion_pa, 0.0],
+            Some(m) if m.family == Family::Granular => [1.0, sin(m.friction_angle_deg * DEG), m.cohesion_pa, m.permeability_m2],
             _ => [0.0; 4],
         })
         .collect();
@@ -29,7 +29,18 @@ fn mats(table: &Table, rho_ref: f32) -> Vec<[f32; 4]> {
     out
 }
 
-/// The rows' buffers kept for `probe`: grain sums, bounds and face weights, impulses, the face velocities, and the
+/// Per material id as `g2p.wgsl` reads it for pore flow (pixel-game-4#160): a liquid's density over its viscosity,
+/// s/m2, so that k g times it is Darcy's speed; 0 for the rest. At the spawn viscosity: a cooled lava's is not followed.
+pub(crate) fn fluidity(table: &Table) -> Vec<f32> {
+    (0..=table.len() as u16)
+        .map(|id| match table.get(MaterialId(id)) {
+            Some(m) if m.family == Family::Liquid => m.density_kg_m3 / m.viscosity_pa_s,
+            _ => 0.0,
+        })
+        .collect()
+}
+
+/// The rows' buffers kept for `probe` and the slip: grain sums (and the pore cells, `g2p.wgsl` `slip`), bounds and face weights, impulses, the face velocities, and the
 /// position correction's face velocities once the substep sets it.
 pub(crate) struct Kept {
     pub gsum: wgpu::Buffer,
@@ -53,14 +64,14 @@ pub(crate) fn ops(
     let (nx, ny) = (cfg.nx, cfg.ny);
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
-    let gsum = gpu.storage("grain sums", w4(3 * nc));
+    let gsum = gpu.storage("grain sums", w4(4 * nc));
     let fr = gpu.storage("friction rows", w4(7 * nc + 6 * nn + nf));
     let acc = gpu.storage("friction impulses", w4(nc + nn + 1));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref)));
     let m = gpu.module("friction", include_str!("shaders/friction.wgsl"), 10);
     let bufs = [b.parts, b.count, b.kind, b.cell, b.vel, b.phi, &gsum, &fr, &acc, &mats];
     let bind = gpu.bind(&m, cfg, params, &bufs);
-    let mut ops = vec![zero(gpu, &gsum, 3 * nc)];
+    let mut ops = vec![zero(gpu, &gsum, 4 * nc)];
     for (name, n) in [("gather", capacity), ("column", nx), ("corners", nn), ("faces", nf), ("begin", nc + nn), ("apply", nf)] {
         ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
     }

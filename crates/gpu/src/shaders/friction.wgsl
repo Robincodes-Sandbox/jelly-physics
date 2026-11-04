@@ -12,7 +12,9 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(6) var<storage, read_write> vel: array<f32>;
 @group(0) @binding(7) var<storage, read_write> phi: array<f32>;
 // Per cell, fixed point: [grain mass | grain mass sin(phi) | grain mass cohesion], masses relative to the reference's
-// pixel; cohesion at CFX.
+// pixel; cohesion at CFX. Then the pore cells (pixel-game-4#160, g2p.wgsl `slip`): one over the least permeability of
+// the cell's grains, 1/m2, as f32 bits, where grains are over half its mass and liquid is in it, else 0. The finest
+// grains set the flow. A dry grain cell keeps 0, so grains among grains slip as before.
 @group(0) @binding(8) var<storage, read_write> gsum: array<atomic<i32>>;
 // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
@@ -20,7 +22,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
-// Per material id: (granular, sin(phi), cohesion Pa, _); slot 0's w is the reference density, kg/m3.
+// Per material id: (granular, sin(phi), cohesion Pa, permeability m2); slot 0's w is the reference density, kg/m3.
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
 
 const CFX: f32 = 256.0;
@@ -59,6 +61,11 @@ fn granular(c: u32) -> bool {
     let all = f32(count[c]) + f32(cell[c]) / FX;
     return gm > 0.0 && 2.0 * gm > all;
 }
+// A grain cell with liquid in its pores: over a quarter of a pixel's mass in it is not grain (oil's pixel is 0.83).
+fn pore_liquid(c: u32) -> bool {
+    let gm = f32(atomicLoad(&gsum[c])) / FX;
+    return f32(count[c]) + f32(cell[c]) / FX - gm > 0.25;
+}
 fn grain_sin(c: u32) -> f32 { return f32(atomicLoad(&gsum[P.ncell + c])) / f32(atomicLoad(&gsum[c])); }
 fn grain_coh(c: u32) -> f32 { return f32(atomicLoad(&gsum[2u * P.ncell + c])) / CFX * FX / f32(atomicLoad(&gsum[c])); }
 
@@ -76,6 +83,8 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicAdd(&gsum[c], i32(round(m * FX)));
     atomicAdd(&gsum[P.ncell + c], i32(round(m * mt.y * FX)));
     atomicAdd(&gsum[2u * P.ncell + c], i32(round(m * mt.z * CFX)));
+    // Positive floats order as their bits, so the largest 1/k is the least k.
+    if (mt.w > 0.0) { atomicMax(&gsum[3u * P.ncell + c], bitcast<i32>(1.0 / mt.w)); }
 }
 
 // Down each column from the top, through runs of matter: the grains' weight above (a dry grain cell its weight, a
@@ -93,8 +102,10 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         var bound = 0.0;
         if (kind[c] != MATTER) {
             w = 0.0; u = 0.0; wet = false;
+            atomicStore(&gsum[3u * P.ncell + c], 0);
         } else {
             let g = granular(c);
+            if (!g || !pore_liquid(c)) { atomicStore(&gsum[3u * P.ncell + c], 0); }
             if (!g) { wet = true; }
             let r = rho(c);
             let rb = select(0.0, select(r, max(r - rl, 0.0), wet), g);

@@ -1,0 +1,148 @@
+# Liquids poured into a sand heap (pixel-game-4#160 stage 0, docs/adr/draft-pore-water.md). A liquid particle among
+# grains used to slip at the Newton terminal speed of a blob a pixel across: oil and water both floated up through the
+# heap at 0.2 to 0.3 m/s, and the heap churned for as long as the run went on. Grains over half a cell's mass are now
+# the matrix, and a liquid among them drains down at Darcy's speed, k rho g / mu: water through sand at 8e-5 m/s, a
+# pixel in a minute and a half at 7.5 mm.
+
+[[case]]
+id = "granular/oil-into-sand"
+category = "granular"
+title = "oil poured onto a sand heap does not churn it or float out of it"
+about = "A heap of sand poured for 4 s at 7.5 mm pixels, then oil poured onto its top 5 to 8 s. Oil cannot enter the pores yet (stage 1), so it drains into the top of the heap at 2.3e-5 m/s and runs off its slopes; the heap stays as it is."
+gpu_only = true
+pixel_m = 0.0075
+world = [200, 120]
+seconds = 20
+sample_hz = 4
+[[case.do]]
+pour = "sand"
+spout = [96, 110, 8]
+rows_per_s = 30
+for_s = 4
+[[case.do]]
+at = 5.0
+pour = "oil"
+spout = [96, 110, 8]
+rows_per_s = 20
+for_s = 3
+[[case.series]]
+name = "sand_churn"
+measure = "churn"
+material = "sand"
+[[case.series]]
+name = "liquid_churn"
+measure = "churn"
+material = "oil"
+[[case.series]]
+name = "sand_y"
+measure = "com_y_px"
+material = "sand"
+[[case.series]]
+name = "liquid_y"
+measure = "com_y_px"
+material = "oil"
+[[case.series]]
+name = "fastest"
+measure = "speed_max"
+material = "sand"
+[[case.expect]]
+series = "sand_churn"
+reduce = "mean"
+from = 15.0
+range = [0, 0.01]
+kind = "law"
+basis = "liquid draining through the heap at Darcy's speed (2.3e-5 m/s for oil, 8.4e-12 m2 at 830 kg/m3 and 3 mPa s) pushes the grains down onto those below, adding to the effective stress that holds them; only seepage upward at a gradient near 1 fluidises sand (Terzaghi's critical gradient), so it cannot lift them: the heap as still as the dry control's 0, within 1 % for the pond's run-off at its skin. Before stage 0 the liquid floated up through the heap at 0.2-0.3 m/s and 4.1 % of the sand moved over 15-20 s"
+[[case.expect]]
+series = "liquid_churn"
+reduce = "mean"
+from = 15.0
+range = [0, 0.15]
+kind = "law"
+basis = "the pour ends at 8 s; liquid that can only drain into the heap at 2.3e-5 m/s for oil, 8.4e-12 m2 at 830 kg/m3 and 3 mPa s ponds on it and runs off its slopes, a few cm at a few cm/s, so seven seconds on what moves faster than 5 cm/s is the last film at the heap's foot: under 15 %. Before stage 0, 34 % kept moving, floating up through the heap and falling back down its sides"
+
+[[case]]
+id = "granular/water-into-sand"
+category = "granular"
+title = "water poured onto a sand heap does not churn it"
+about = "As granular/oil-into-sand with water: it drains into the heap at 8e-5 m/s and runs off its slopes; the heap stays as it is."
+gpu_only = true
+pixel_m = 0.0075
+world = [200, 120]
+seconds = 20
+sample_hz = 4
+[[case.do]]
+pour = "sand"
+spout = [96, 110, 8]
+rows_per_s = 30
+for_s = 4
+[[case.do]]
+at = 5.0
+pour = "water"
+spout = [96, 110, 8]
+rows_per_s = 20
+for_s = 3
+[[case.series]]
+name = "sand_churn"
+measure = "churn"
+material = "sand"
+[[case.series]]
+name = "liquid_churn"
+measure = "churn"
+material = "water"
+[[case.series]]
+name = "sand_y"
+measure = "com_y_px"
+material = "sand"
+[[case.series]]
+name = "liquid_y"
+measure = "com_y_px"
+material = "water"
+[[case.series]]
+name = "fastest"
+measure = "speed_max"
+material = "sand"
+[[case.expect]]
+series = "sand_churn"
+reduce = "mean"
+from = 15.0
+range = [0, 0.01]
+kind = "law"
+basis = "liquid draining through the heap at Darcy's speed (8.2e-5 m/s for water) pushes the grains down onto those below, adding to the effective stress that holds them; only seepage upward at a gradient near 1 fluidises sand (Terzaghi's critical gradient), so it cannot lift them: the heap as still as the dry control's 0, within 1 % for the pond's run-off at its skin. Before stage 0 the liquid floated up through the heap at 0.2-0.3 m/s and 2.1 % of the sand moved over 15-20 s"
+[[case.expect]]
+series = "liquid_churn"
+reduce = "mean"
+from = 15.0
+range = [0, 0.15]
+kind = "law"
+basis = "the pour ends at 8 s; liquid that can only drain into the heap at 8.2e-5 m/s for water ponds on it and runs off its slopes, a few cm at a few cm/s, so seven seconds on what moves faster than 5 cm/s is the last film at the heap's foot: under 15 %. Before stage 0, 34 % kept moving, floating up through the heap and falling back down its sides"
+
+[[case]]
+id = "granular/sand-heap-rests"
+category = "granular"
+title = "the same sand heap with nothing poured on it comes to rest"
+about = "The control for granular/oil-into-sand and granular/water-into-sand: the same 4 s pour of sand at 7.5 mm pixels and nothing after it."
+gpu_only = true
+pixel_m = 0.0075
+world = [200, 120]
+seconds = 20
+sample_hz = 4
+[[case.do]]
+pour = "sand"
+spout = [96, 110, 8]
+rows_per_s = 30
+for_s = 4
+[[case.series]]
+name = "sand_churn"
+measure = "churn"
+material = "sand"
+[[case.series]]
+name = "sand_y"
+measure = "com_y_px"
+material = "sand"
+[[case.expect]]
+series = "sand_churn"
+reduce = "mean"
+from = 8.0
+range = [0, 0.01]
+kind = "law"
+basis = "the control: a dry heap at rest on a floor, nothing on it, under 1 % of its sand over 5 cm/s from 4 s after the pour ends"

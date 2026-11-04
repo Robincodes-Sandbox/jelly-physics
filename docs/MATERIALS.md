@@ -140,7 +140,7 @@ Keys: bulk density kg/m3, friction angle phi, cohesion c, c_p, k.
 
 | material | density | phi, deg | cohesion | c_p | k | E, Pa | phase points | impact_pa | other |
 |---|---|---|---|---|---|---|---|---|---|
-| sand | 1600 / 1400 to 1700 dry bulk (grain 2650) | 33 / 30 to 35 | 0 / 0 dry; 1 to 5 kPa peak damp | 830 / 740 to 830 | 0.3 / 0.15 to 0.25 dry, 2 to 3 saturated [F12] | 2e6 / 1e7 to 1e8 [F7] | none / quartz melts 1713 C, about 140 kJ/kg [F10] | 5e6 | no grain size, porosity or permeability keys |
+| sand | 1600 / 1400 to 1700 dry bulk (grain 2650) | 33 / 30 to 35 | 0 / 0 dry; 1 to 5 kPa peak damp | 830 / 740 to 830 | 0.3 / 0.15 to 0.25 dry, 2 to 3 saturated [F12] | 2e6 / 1e7 to 1e8 [F7] | none / quartz melts 1713 C, about 140 kJ/kg [F10] | 5e6 | permeability 8.4e-12 m2 / K 8.25e-5 m/s (Carsel and Parrish 1988); no grain size or porosity keys |
 | gravel | 1800 / 1500 to 1800 | 40 / 38 to 42 | 0 / 0 | 840 / 840 | 0.5 / 0.4 to 0.6 | 2e6 / 1e7 and up [F7] | none | 10e6 | K 1e-2 to 1 m/s: drains at once |
 | soil (dry loam) | 1300 / 1100 to 1600 | 30 / 28 to 35 | 5000 / 5 to 20 kPa | 800 / 800 | 0.3 / 0.15 to 0.3 dry, 1 to 2 wet [F12] | 2e6 / 5e6 to 5e7 [F7] | none | 6e6 | moisture, mud, cracking absent |
 | loose soil | 1200 / - | 32 / - | 0 / - | 800 | 0.3 | 2e6 | none | 5e6 | broken loam, impact debris |
@@ -150,6 +150,12 @@ Keys: bulk density kg/m3, friction angle phi, cohesion c, c_p, k.
 | salt | 1200 / 1150 to 1300 bulk | 32 / 30 to 35 | 0 / 0 | 880 / 880 | 0.5 / 0.5 | 2e6 | none / melts 801 C, boils 1465 C | 5e6 | soluble 0.36 kg/kg at 20 C / 0.358; D 1.5e-9 / 1.5e-9; grain 0.3 mm; crystal 2165 / 2165; solution density 998 + 750 x (fits CRC within 0.4 %) |
 | bean | 1120 / 1100 to 1150 | 24 / guess | 0 | 3500 | 0.5 | 1e6 | none | - | two pixels held as one piece (ADR 0086) |
 | foam **(branch)** | 100 / 20 to 200 (10:1 expansion) | 45 / - | 300 / yield stress of a stiff foam, from memory | 4186 / solution | 0.06 / estimate | 1.7e5 | none | 0.3e6 | no drainage, collapse or bubbles |
+
+`permeability_m2` (every granular row, pixel-game-4#160 stage 0): a liquid in a grain-majority cell drains down at
+k g rho / mu instead of the blob drag. Sand 8.4e-12; soil, turf, loose soil 2.9e-13 (loam K 2.89e-6 m/s, Carsel and
+Parrish 1988); gravel, ice, basalt 1e-9 (gravel's K 1e-3 to 1 m/s, Freeze and Cherry 1979, from memory); snow 2e-9
+(Calonne et al. 2012, from memory, unchecked); salt 2.7e-10 and bean 8e-8 (Kozeny-Carman from grain size and
+porosity).
 
 Grain density is not carried. A sand pixel is 1600 kg/m3 of bulk (a quartz grain is 2650 and the pore is air). Settling
 through water uses the bulk figure, 1.7x slower than a bed of quartz grains would (a gap under 2x, so not flagged). Once

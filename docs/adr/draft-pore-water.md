@@ -94,7 +94,15 @@ gates on the material being a liquid or solvent.
 | 7 | specular film | view pass, small | look case |
 
 Stage 0 alone removes the measured churn and the oil floating out, but liquid then ponds on top and runs off, since
-it still cannot enter the pores. Stage 1 is the one Robin will see as "water soaks in".
+it still cannot enter the pores.
+
+Stage 0 built (branch `pockets`, 4 Nov): `permeability_m2` on granular rows, the cell's least k from `friction.wgsl`
+`gather`, the Darcy branch in `g2p.wgsl` `slip`. data/cases/29-pore-flow.toml: sand churn over 15-20 s 0.041 -> 0.002
+(oil) and 0.021 -> 0 (water), liquid churn 0.34 -> 0.07; pk-oil-sand sand at 16-20 s 0.52 -> 0.08 against the dry
+heap's 0.05, within the 2x bar. Oil still ponds above the sand, as expected before stage 1. A pore cell is a
+grain-majority cell with over a quarter of a pixel's mass that is not grain. Cost: liquid kept in a grain cell is
+extra volume until stage 1, and flats/gravel-summit, water-on-sleeping-island (settle) and cross-grain-sub turn WRONG
+while island-sleeps and turf-heap-rests turn PASS (docs/plans/pockets.md step 4). Stage 1 is the one Robin will see as "water soaks in".
 
 ## Open for Robin
 

@@ -74,6 +74,62 @@ Mud, soil and sand share one saturation field later (not this branch).
      share 0.421 against 0.420; lava-look-columns WRONG; lava-stream-look WRONG, over_cols 78 both; lava-lip-look and
      mixed-pours PASS; robin-floor's speed WRONG, 2.05 against 1.94 us a pixel). Their lava is poured hot and does not
      reach 1070 C in their 5 s.
+
+4. #160 stage 0, Darcy slip: DONE. A granular row carries `permeability_m2` (contract: granular rows must have it,
+   0 to 1e-5 m2): sand 8.4e-12 (Carsel and Parrish 1988's sand-class K 8.25e-5 m/s as k = K mu / rho g), soil, turf
+   and loose soil 2.9e-13 (their loam), gravel, ice and basalt 1e-9, snow 2e-9 (Calonne 2012, from memory), salt
+   2.7e-10 and bean 8e-8 (Kozeny-Carman). `friction.wgsl` `gather` keeps the cell's least permeability in a fourth
+   part of `gsum` (atomicMax over the bits of 1 / k), `column` clears it where the cell is not grain-majority or holds
+   under a quarter of a pixel's mass that is not grain (a dry grain cell slips as before), and
+   `g2p.wgsl` `slip` binds it (g2p's storage 8 -> 10, friction's was already at the limit of 10): a liquid particle in
+   a grain-majority cell moves down at min(blob speed, k g rho / mu) and a grain there keeps its place. Water in sand
+   8.2e-5 m/s, oil 2.3e-5 m/s (830 kg/m3, 3 mPa s), where the blob law floated both up at 0.2-0.3 m/s. The fluidity
+   rho / mu is the spawn viscosity, not the temperature's.
+   - Case file data/cases/29-pore-flow.toml, 7.5 mm, a 4 s sand pour on a floor then 3 s of liquid onto it, means
+     over 15-20 s:
+
+     | case | sand churn before -> after | liquid churn before -> after | verdict before -> after |
+     |---|---|---|---|
+     | granular/oil-into-sand | 0.041 -> 0.002 | 0.34 -> 0.07 | WRONG -> PASS |
+     | granular/water-into-sand | 0.021 -> 0.000 | 0.34 -> 0.08 | WRONG -> PASS |
+     | granular/sand-heap-rests (control) | 0.000 -> 0.000 | | PASS -> PASS |
+
+     Bounds: sand churn under 1 % (draining liquid presses grains down; only upward seepage near Terzaghi's critical
+     gradient fluidises), liquid churn under 15 % (it ponds and runs off). Not judged: the heap's centre of mass
+     still drops from 7.3 px (control) to 4.3-4.6 px when the liquid lands, before and after alike: the pour falls
+     0.75 m onto it at 3.8 m/s and spreads it.
+   - Inspect, PIXEL_M 0.0075 HEAT=1, tools/pockets-map.py, churn means (share over 5 cm/s):
+
+     | scene | 12-16 s sand | 16-20 s sand | 16-20 s liquid | heights 16-20 s, mean m |
+     |---|---|---|---|---|
+     | pk-sand-heap before / after | 0.20 / 0.06 | 0.19 / 0.05 | | sand 0.80 / 0.81 |
+     | pk-oil-sand before / after | 0.43 / 0.21 | 0.52 / 0.08 | oil 0.85 / 0.77 | oil 0.99 / 1.00, sand 0.49 / 0.51 |
+     | pk-water-sand before / after | 0.52 / 0.09 | 0.56 / 0.10 | water 0.91 / 0.82 | sand 0.49 / 0.53 |
+
+     The island's sea churns in every run (water 0.33-0.6 in the control), which the poured liquid joins as it runs
+     off the summit, so liquid churn there reads the sea. Sand at 16-20 s is now within 2x of the control (the
+     ADR's stage 0 bar). Oil still lies above the sand: stage 0 makes it drain at 2e-5 m/s instead of floating, so
+     it ponds and runs off as the ADR says; soaking in is stage 1. The before runs here read higher than the
+     findings below (20-42 % sand at 20 s): the summit heap into the sea varies run to run.
+   - CPU path: none (docs/backport.md row).
+   - Grain-and-liquid cases, A/B against HEAD's code, same binary otherwise (deterministic; reruns match): verdicts
+     are identical except flats. Fixed: flats/island-sleeps WRONG -> PASS (asleep1 mean 0.45 -> 1.0),
+     flats/turf-heap-rests WRONG -> PASS. Broken, for Robin: flats/gravel-summit (gravel_y1 span 1.31 -> 3.25 px,
+     bound 2), flats/water-on-sleeping-island settle=true (level_right span 1 -> 3: the right sea drops 40 -> 37 at
+     14-17 s), flats/cross-grain-sub (back_soil 3484 -> 4744, bound 4000). The cause is stage 0's own: grains count
+     full at bulk density, so liquid held in a grain cell is extra volume where the blob law used to push it out, and
+     the islands' levels and back layers shift. Variants tried on the pore criterion:
+
+     | variant | pore cases | gravel-summit | island-sleeps | water-on-island settle | cross-grain-sub |
+     |---|---|---|---|---|---|
+     | any grain-majority cell | PASS | WRONG 3.25 | PASS | WRONG | WRONG 4836 |
+     | liquid capped at Darcy, direction kept, grains untouched | FAIL (liquid 0.28 / 0.20) | WRONG 6.3 | WRONG | | |
+     | over 0.25 px non-grain mass (built) | PASS | WRONG 3.25 | PASS | WRONG | WRONG 4744 |
+     | that, and count > 4 | FAIL (liquid 0.16 / 0.17) | WRONG 2.85 | WRONG | PASS | PASS 3908 |
+     | that, and count >= 4 | oil liquid 0.199 WRONG | WRONG 3.13 | PASS | PASS | WRONG 4308 |
+
+     Built the one where both pore cases pass. Stage 1 (pores take the liquid into the grain cell's volume) is what
+     removes the extra volume; until then the three flats verdicts stand as known regressions.
    - Grain masks are 32 bits (`taken::grain_mask`, cfg.e in mix and g2p): basalt is id 31, the last that fits. A
      32nd granular row would be taken for a liquid there.
 
@@ -142,11 +198,9 @@ Mud, soil and sand share one saturation field later (not this branch).
 
 ## Next
 
-1. #161: read back the viscosity sweep residual per substep (debug only) on pk-lava-drop to confirm the stiff/sweep
-   mismatch, then a case: lava dropped into water, lava under 5 % moving by 10 s (passes with viscosity held at 300,
-   fails now). The fix is a design call (convergence-based sweeps, a capped viscosity contrast per face, or crust as
-   a solid), so Robin's.
-2. #160: Robin picks stage 0 or stage 1 of docs/adr/draft-pore-water.md.
+1. #161: done by steps 2-3. Open: rederive the five pinned lava cases with latent heat and a series that follows
+   lava into basalt; basalt on the palette or not (Robin).
+2. #160: stage 0 done (step 4 above); stage 1 (absorption, Green-Ampt) is next by the draft ADR.
 3. #162 H0: the case measures already cover KE (`ke_j`), the speed bound (`speed_max`), churn at rest (`moving`),
    voids (`voids`) and inversion (`layer_order`); void births/deaths and energy-without-input are only in
    tools/pockets-map.py so far.
