@@ -89,6 +89,15 @@ pub trait Matter {
     fn room(&self) -> bool;
     /// Sets whatever loose matter is in pixel (x, y) moving at `v`; false if refused.
     fn kick(&mut self, x: i32, y: i32, v: [f32; 2]) -> bool;
+    /// `kick`, and the matter's scorch level (0 to 15) raised to at least `level`: a dark stain that goes with it.
+    fn kick_scorched(&mut self, x: i32, y: i32, v: [f32; 2], _level: u8) -> bool {
+        self.kick(x, y, v)
+    }
+    /// Raises the scorch of the matter in pixel (x, y), loose or ground, to at least `level`, moving nothing; false if
+    /// refused or the world does not stain.
+    fn scorch(&mut self, _x: i32, _y: i32, _level: u8) -> bool {
+        false
+    }
     /// The loose matter in pixel (x, y) has been thrown: the game's view forgets it until the matter is seen again.
     fn vacate(&mut self, x: i32, y: i32);
     /// Breaks the ground `pixels` of the solver cell at `cell`.

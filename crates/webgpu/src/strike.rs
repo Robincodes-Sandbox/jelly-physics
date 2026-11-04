@@ -72,6 +72,25 @@ impl Matter for World<'_> {
         self.live.kick(x, y, x + 1, y + 1, v[0], v[1])
     }
 
+    fn kick_scorched(&mut self, x: i32, y: i32, v: [f32; 2], level: u8) -> bool {
+        self.live.kick_scorched(x, y, x + 1, y + 1, v[0], v[1], level)
+    }
+
+    fn scorch(&mut self, x: i32, y: i32, level: u8) -> bool {
+        let ground = self.sim.world.material_at(x, y);
+        if self.sim.table.family(ground) == Some(Family::Solid) {
+            // The ground holds no particles: its stain is its colour, darkened to the same curve as a grain's.
+            let k = 1.0 - 0.062 * f32::from(level.min(15));
+            let c: Vec<Option<[u8; 3]>> = jp_scene::look::ground_colours(self.sim, x, y, x + 1, y + 1)
+                .into_iter()
+                .map(|c| c.map(|[r, g, b]| [r, g, b].map(|v| (f32::from(v) * k) as u8)))
+                .collect();
+            self.live.set_ground(x, y, 1, 1, &c);
+            return true;
+        }
+        self.live.scorch(x, y, x + 1, y + 1, level)
+    }
+
     fn vacate(&mut self, x: i32, y: i32) {
         let s = &mut self.sensed;
         if let Some(m) = s.loose.get_mut((y * s.w + x) as usize) {

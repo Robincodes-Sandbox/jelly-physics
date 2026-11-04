@@ -101,9 +101,13 @@ const CRATER_V_MIN_M_S: f32 = 1.0;
 /// A crater at the stop point only if the round stopped this shallow, px.
 const SHALLOW_PX: f32 = 12.0;
 /// Scorch, 0 to 15: struck pixels and thrown ejecta, and the rim of a crater.
-pub const SCORCH_TRACK: u8 = 9;
-pub const SCORCH_EJECTA: u8 = 7;
-pub const SCORCH_RIM: u8 = 6;
+pub const SCORCH_TRACK: u8 = 12;
+pub const SCORCH_EJECTA: u8 = 9;
+pub const SCORCH_RIM: u8 = 7;
+/// Radius of the stain a round leaves where it meets the matter, px.
+const STAIN_PX: f32 = 1.6;
+/// Pixels of a crater's rim, or a blast's burn, stained at most.
+const RIM_MAX: usize = 90;
 /// Dust events a crater reports to the page, at most.
 const DUST_MAX: usize = 28;
 /// The kinds of event a strike reports, the first of its six numbers.
@@ -320,8 +324,28 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
             excavate(m, draws, &mut out, (px, py), n, d, rest);
         }
     }
+    if let Some((at, ..)) = entry {
+        stain(m, at, STAIN_PX, SCORCH_TRACK);
+    }
     out.end = [px, py, dx * speed, dy * speed];
     out
+}
+
+/// Scorch `level` on the matter, loose or ground, within `radius` px of `at`.
+fn stain(m: &mut impl Matter, at: (f32, f32), radius: f32, level: u8) {
+    let r = radius.ceil() as i32;
+    let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
+    for j in -r..=r {
+        for i in -r..=r {
+            if ((i * i + j * j) as f32).sqrt() <= radius
+                && cell(m, cx + i, cy + j).kind != Kind::Empty
+                && cell(m, cx + i, cy + j).kind != Kind::Liquid
+                && m.room()
+            {
+                m.scorch(cx + i, cy + j, level);
+            }
+        }
+    }
 }
 
 /// Where a round met the matter: the point, the surface normal there, the round's direction.
@@ -388,7 +412,7 @@ fn hit(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, events: &mut Ve
         // A grain kicked where it lies rather than taken out and thrown anew: whatever is in the pixel now flies, so
         // no mass is lost when the game's view of the loose matter is a frame or two old.
         let v = eject(m, draws, c.material, n, d);
-        m.kick(x, y, v);
+        m.kick_scorched(x, y, v, SCORCH_TRACK);
         m.vacate(x, y);
         return cost - taken;
     }
@@ -462,12 +486,29 @@ fn excavate(m: &mut impl Matter, draws: &mut Draws, out: &mut Strike, at: (f32, 
         };
         let a = CURTAIN_RAD + (draws.unit() - 0.5) * 2.0 * CURTAIN_SPREAD_RAD;
         let vel = clamp_speed([(n.0 * a.cos() + ux * a.sin()) * v, (n.1 * a.cos() + uy * a.sin()) * v]);
-        if m.kick(x, y, vel) {
+        if m.kick_scorched(x, y, vel, SCORCH_EJECTA) {
             m.vacate(x, y);
             out.ejecta += 1;
             out.eject_vmax = out.eject_vmax.max((vel[0] * vel[0] + vel[1] * vel[1]).sqrt());
             if k % dust_every == 0 && out.dust() < DUST_MAX {
                 out.events.extend_from_slice(&[DUST, x as f32 + 0.5, y as f32 + 0.5, vel[0], vel[1], f32::from(c.material)]);
+            }
+        }
+    }
+    // The rim: what stands just outside the hole is singed.
+    let (mut marked, rr) = (0, ri + 2);
+    for j in -rr..=rr {
+        for i in -rr..=rr {
+            let dist = ((i * i + j * j) as f32).sqrt();
+            if dist > r
+                && dist <= r + 1.6
+                && marked < RIM_MAX
+                && cell(m, cx + i, cy + j).kind != Kind::Empty
+                && cell(m, cx + i, cy + j).kind != Kind::Liquid
+                && m.room()
+                && m.scorch(cx + i, cy + j, SCORCH_RIM)
+            {
+                marked += 1;
             }
         }
     }
@@ -485,6 +526,9 @@ const BLAST_DEPTH_PX: f32 = 6.0;
 /// Weight of the back-along-the-barrel throw against the sideways one: the gas finds its way out of the hole.
 const BLAST_BACK: f32 = 0.6;
 const BLAST_SIDE: f32 = 0.8;
+/// Scorch of a powder burn: from `BURN_MIN` at the cone's end up by `BURN_SPAN` at the muzzle.
+const BURN_MIN: f32 = 4.0;
+const BURN_SPAN: f32 = 10.0;
 /// Slowest throw worth making, m/s.
 const BLAST_V_MIN_M_S: f32 = 0.5;
 
@@ -564,13 +608,32 @@ pub fn muzzle_blast(m: &mut impl Matter, draws: &mut Draws, (x, y): (f32, f32), 
         let e = ux.hypot(uy).max(1e-6);
         let jitter = 0.7 + 0.6 * draws.unit();
         let vel = clamp_speed([ux / e * v * jitter, uy / e * v * jitter]);
-        if m.kick(cx, cy, vel) {
+        if m.kick_scorched(cx, cy, vel, SCORCH_TRACK) {
             m.vacate(cx, cy);
             out.ejecta += 1;
             out.eject_vmax = out.eject_vmax.max(vel[0].hypot(vel[1]));
             out.crater_px = out.crater_px.max(((cx as f32 - x).hypot(cy as f32 - y)).min(reach));
             if k % dust_every == 0 && out.dust() < DUST_MAX {
                 out.events.extend_from_slice(&[DUST, cx as f32 + 0.5, cy as f32 + 0.5, vel[0], vel[1], f32::from(c.material)]);
+            }
+        }
+    }
+    // Powder burns on what the gas touched and left standing, darker nearer the muzzle.
+    let mut burnt = 0;
+    for j in -ri..=ri {
+        for i in -ri..=ri {
+            let (cx, cy) = (x.floor() as i32 + i, y.floor() as i32 + j);
+            let (rx, ry) = (cx as f32 + 0.5 - x, cy as f32 + 0.5 - y);
+            let (along, perp, dist) = (rx * ax + ry * ay, rx * -ay + ry * ax, rx.hypot(ry));
+            if along < 0.0 || dist > reach || along > d0 + 2.0 || perp.abs() > BLAST_BASE_PX + BLAST_CONE_RAD.tan() * along || burnt >= RIM_MAX {
+                continue;
+            }
+            if !matches!(cell(m, cx, cy).kind, Kind::Grains | Kind::Ground) || !m.room() {
+                continue;
+            }
+            let level = (BURN_MIN + BURN_SPAN * (1.0 - dist / reach)) as u8;
+            if m.scorch(cx, cy, level) {
+                burnt += 1;
             }
         }
     }

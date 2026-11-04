@@ -127,7 +127,15 @@ impl Taken {
             .map(|k| {
                 let (m, d) = self.of(pa.material[k]).ok_or("the GPU solver takes liquids and grains")?;
                 let m = word(m, pa.seed[k]);
-                Ok(Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]], m, d, ..Part::default() })
+                Ok(Part {
+                    x: [pa.x_m[k], pa.y_m[k]],
+                    v: [pa.vx_m_s[k], pa.vy_m_s[k]],
+                    cu: [pa.cux[k], pa.cuy[k]],
+                    cv: [pa.cvx[k], pa.cvy[k]],
+                    m,
+                    d,
+                    ..Part::default()
+                })
             })
             .collect()
     }

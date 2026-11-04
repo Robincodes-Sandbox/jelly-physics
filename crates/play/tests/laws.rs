@@ -17,13 +17,14 @@ struct Grid {
     cells: Vec<Cell>,
     table: Table,
     kicks: usize,
+    scorched: Vec<(i32, i32, u8)>,
     placed: Vec<([f32; 2], u16)>,
 }
 
 impl Grid {
     fn new(w: i32, h: i32) -> Grid {
         let empty = Cell { kind: Kind::Empty, material: 0 };
-        Grid { w, h, cells: vec![empty; (w * h) as usize], table: Table::builtin().unwrap(), kicks: 0, placed: Vec::new() }
+        Grid { w, h, cells: vec![empty; (w * h) as usize], table: Table::builtin().unwrap(), kicks: 0, scorched: Vec::new(), placed: Vec::new() }
     }
 
     fn id(&self, name: &str) -> u16 {
@@ -79,6 +80,14 @@ impl Matter for Grid {
     }
     fn kick(&mut self, _: i32, _: i32, _: [f32; 2]) -> bool {
         self.kicks += 1;
+        true
+    }
+    fn kick_scorched(&mut self, x: i32, y: i32, v: [f32; 2], level: u8) -> bool {
+        self.scorched.push((x, y, level));
+        self.kick(x, y, v)
+    }
+    fn scorch(&mut self, x: i32, y: i32, level: u8) -> bool {
+        self.scorched.push((x, y, level));
         true
     }
     fn vacate(&mut self, x: i32, y: i32) {
@@ -398,4 +407,23 @@ fn the_shot_table() {
         assert!(sand[0].2 > sand[1].2, "{name}: the muzzle blast throws more at point blank ({} against {})", sand[0].2, sand[1].2);
         assert!(sand[0].3 <= jp_play::impact::EJECT_MAX_M_S + 1e-3, "{name}: ceilings hold");
     }
+}
+
+#[test]
+fn a_hit_stains_the_matter_it_strikes_and_a_point_blank_shot_burns_it() {
+    let level = |x: f32| {
+        let mut g = Grid::new(900, 120);
+        g.fill("sand", (100, 0), (900, 120));
+        let mut p = Play::new(5).unwrap();
+        p.fire(0, x, 60.5, 0.0);
+        for _ in 0..4 {
+            p.fly(&mut g, TICK_S);
+        }
+        g
+    };
+    let near = level(98.0);
+    let far = level(33.0);
+    assert!(!far.scorched.is_empty(), "the round stains its hit");
+    assert!(near.scorched.len() > far.scorched.len(), "the powder burns a point-blank target as well: {} against {}", near.scorched.len(), far.scorched.len());
+    assert!(near.scorched.iter().all(|&(x, _, l)| x >= 100 && (1..=15).contains(&l)), "levels are 1 to 15, on matter");
 }

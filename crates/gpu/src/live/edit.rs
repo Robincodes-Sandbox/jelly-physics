@@ -75,11 +75,28 @@ impl Live {
     /// Sets the velocity of the matter in world pixels x0..x1, y0..y1 to (vx, vy) m/s at the end of the next tick: an
     /// impact throwing what lies loose there (ADR 0064). False, and nothing done, once the tick's rectangles are used.
     pub fn kick(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, vx: f32, vy: f32) -> bool {
+        self.kick_scorched(x0, y0, x1, y1, vx, vy, 0)
+    }
+
+    /// `kick`, and the matter's scorch level raised to at least `level` (0 to 15): a stain drawn dark that moves with
+    /// the matter, being a field of its particle (bits 24-27 of the material word).
+    #[allow(clippy::too_many_arguments)]
+    pub fn kick_scorched(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, vx: f32, vy: f32, level: u8) -> bool {
         if self.erase.len() >= ERASE_RECTS || !(vx.is_finite() && vy.is_finite()) {
             return false;
         }
         let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
-        self.erase.push((r, [vx, vy, 1.0, 0.0]));
+        self.erase.push((r, [vx, vy, 1.0, f32::from(level)]));
+        true
+    }
+
+    /// Raises the scorch level of the loose matter in the pixels x0..x1, y0..y1 to at least `level`, moving nothing.
+    pub fn scorch(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, level: u8) -> bool {
+        if self.erase.len() >= ERASE_RECTS {
+            return false;
+        }
+        let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
+        self.erase.push((r, [0.0, 0.0, 2.0, f32::from(level)]));
         true
     }
 

@@ -108,9 +108,17 @@ fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= atomicLoad(&live.np)) { return; }
     let i = edit_at(parts[k].x);
     if (i < ERASE_RECTS && kick(i).z != 0.0) {
-        parts[k].v = kick(i).xy;
-        parts[k].cu = vec2<f32>(0.0);
-        parts[k].cv = vec2<f32>(0.0);
+        // z is 1 for a kick, 2 for a mark alone; w is the scorch level (bits 24-27 of the material word) either sets.
+        if (kick(i).z == 1.0) {
+            parts[k].v = kick(i).xy;
+            parts[k].cu = vec2<f32>(0.0);
+            parts[k].cv = vec2<f32>(0.0);
+        }
+        let lv = u32(kick(i).w);
+        if (lv != 0u) {
+            let cur = (parts[k].m >> 24u) & 15u;
+            parts[k].m = (parts[k].m & ~0x0f000000u) | (max(cur, min(lv, 15u)) << 24u);
+        }
     }
     if (out(parts[k])) { atomicAdd(&live.gone, 1u); }
 }
