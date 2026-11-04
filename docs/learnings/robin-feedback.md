@@ -173,3 +173,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - Round three: guns looking better. Shots off concrete walls rebound way too much. Debris looks good but too calculated: sample the pixels thrown out by the blast and interpolate from them for more debris, of various sizes, speeds and directions; organic and messy; dust that hangs, small parts that drift, larger parts that fall back.
 - Honey doesn't seem sticky enough, "honey is waaaay sticky"; looks a bit too liquidy. Asked whether it behaves sticky like real sticky things and what its real properties are. Add treacle too.
 - Packed snow on water should break up with the water's motion; the same for water frozen into ice.
+- 4 Nov, guns merged: guns look great. Projectiles move too fast; check the scale; slow them about 4x; the rocket 3x smaller with the explosion the same size (#178).
