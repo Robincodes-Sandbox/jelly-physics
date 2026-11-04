@@ -85,6 +85,15 @@ hot and the guard binds again, so (a) and (b) are next. reg7's other reds: pool-
 the Babrauskas band's 0.0046 (the hotter flame feeds the pool more), look/fire-pool height 0.90 and smoke 0.303 (band 0.25),
 look/fire-spread width 0.30.
 
+Eddy dissipation built (combust: b = burn dt x min(fuel, o2 / s), Magnussen and Hjertager 1977; /tmp/rad-edm.txt, reg8):
+air/pool-fire radiant 0.309, core 1028 K over ambient, hottest after the tool 1908 C, guard only while the tool is on
+(1.95-2.1 s, 4 samples, 10140 J clamped, from 31794). Sweep ratio oil-16 1.53 (46.6 kW), oil-64 0.79, tar-16 0.32,
+tar-64 0.80; O2 core 0.37-0.58. look/fire-pool smoke back in band; height 0.92 WRONG; look/fire-spread width 0.21 WRONG.
+New red: pool-fire-keeps-burning boiled 0.0241 against Babrauskas's 0.0046 (reg7 0.0056): fuel lingers unburned, the flame
+covers more of the convecting pool (flame 0.256 m2) and heats it. Next: why the Babrauskas cap does not hold that pool's
+boil (heat.wgsl `pool_width`, burn and boil scaled by 1 - exp(-k beta D)); then cp(T); core still 130-230 K over McCaffrey.
+If judged worse, revert the two lines in `combust`.
+
 ## Done
 
 - Depth model, `max` tool setting (1e7 W/m2, from memory: welding handbooks, Rykalin), viewer button.

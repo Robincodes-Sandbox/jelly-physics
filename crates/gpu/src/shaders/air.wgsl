@@ -375,8 +375,10 @@ fn combust(@builtin(global_invocation_id) id: vec3<u32>) {
     let o2 = i32(hdr.o2_amb) - used;
     var b = 0;
     if (fuel > 0 && o2 > 0 && temp(c) > hdr.ignite) {
-        let rate = max(i32(floor(f32(fuel) * clamp(hdr.burn * hdr.dt, 0.0, 1.0))), 1);
-        b = min(min(fuel, rate), i32(floor(f32(o2) / hdr.o2_per)));
+        // Eddy dissipation (Magnussen and Hjertager 1977): the rate is the mixing's share of the scarcer reactant,
+        // min(fuel, o2 / s), so a fuel-rich cell takes its oxygen in over the mixing time, not in one tick.
+        let lim = i32(floor(min(f32(fuel), f32(o2) / hdr.o2_per)));
+        b = min(max(i32(floor(f32(lim) * clamp(hdr.burn * hdr.dt, 0.0, 1.0))), 1), lim);
     }
     st(0u, BURN, c, b);
     var heat = ld(0u, HEAT, c);
