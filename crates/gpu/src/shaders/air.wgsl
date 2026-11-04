@@ -129,7 +129,7 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
     if (np > 0u && blk[c] == 0u) {
         let hc = hdr.c * P.h;
         let x = vec2<f32>(P.ox, P.oy) + (vec2<f32>(f32(i), f32(j)) + 0.5) * hc;
-        for (var k = 0u; k < np; k++) {
+        for (var k = 0u; k < PUFF_MAX && k < np; k++) {
             let o = PUFF_AT + k * PUFF_WORDS;
             let rc = max(tool[o + 2u] / hc, PUFF_MIN_CELLS);
             let d = length(x - vec2<f32>(tool[o], tool[o + 1u])) / (rc * hc);

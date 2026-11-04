@@ -1,6 +1,7 @@
 // Stills of a gun held on a material, and what the guns overlay costs a frame while it fires (pixel-game-4#166).
 // Puts the material right of centre (drawn for a solid, poured for the rest), takes the gun, aims `below` degrees under
-// level, holds the trigger from left of it for `hold_s`, and saves a still of the impact mid-burst. Times the overlay's
+// level, holds the trigger from left of it for `hold_s`, and saves a still of the impact mid-burst, and another
+// (`-after`) 4 s after letting go, when only the air's fines and smoke are left. Times the overlay's
 // tick, events and draw each frame (and of the draw, the debris' step and drawing and the occupancy reads) with performance.now and prints their mean and worst, and the frame interval.
 // node tools/guns-stills.mjs <url> <material> <out.png> [gun=rifle] [below=0] [hold_s=2]
 import { createRequire } from 'node:module';
@@ -76,11 +77,14 @@ try {
   await page.screenshot({ path: out, clip });
   await page.waitForTimeout(hold * 400);
   await page.mouse.up();
+  // And once the overlay's dust has faded, what the air still holds: the fines and smoke (round four, step 3).
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: out.replace(/\.png$/, '-after.png'), clip });
   const r = await page.evaluate(() => {
     globalThis.__costStop = true;
     const c = globalThis.__cost, g = globalThis.jpGuns;
     const s = (a) => ({ n: a.length, mean: +(a.reduce((x, y) => x + y, 0) / (a.length || 1)).toFixed(3), max: +Math.max(0, ...a).toFixed(3) });
-    return { shots: g.shots, frags: g.debris.frags.length, dust: g.debris.dust.length, debris: g.debris.count, tick: s(c.tick), events: s(c.events), draw: s(c.draw), debrisStep: s(c.debrisStep), debrisDraw: s(c.debrisDraw), occupancy: s(c.occupancy), frame: s(c.frame.slice(1)), status: document.getElementById('status').textContent };
+    return { puffs: g.stats.puffs ?? 0, frags: g.debris.frags.length, dust: g.debris.dust.length, debris: g.debris.count, tick: s(c.tick), events: s(c.events), draw: s(c.draw), debrisStep: s(c.debrisStep), debrisDraw: s(c.debrisDraw), occupancy: s(c.occupancy), frame: s(c.frame.slice(1)), status: document.getElementById('status').textContent };
   });
   console.log(material, gun, 'below', below, 'saved', out);
   console.log(JSON.stringify(r));
