@@ -72,6 +72,6 @@ the colour agree rule cut gravel speckle into blobs in the stills and shortened 
 - [x] Step 2 30 degree weakness (30: 0.126 -> 0.092 at low); 45 is ambiguous, about EPX
 - [x] Step 3 contours, measured; 0.30 ms at 1920 after unrolling the field reads
 - [x] Step 4 stills: ~/Movies/jelly-smooth/ (`--example aabench_stills`); viewer `?aa=` picks the rule
-- [ ] Step 4 branch viewer, viewer-check, layout check, gate
+- [x] Step 4 branch viewer, viewer-check (120 fps, 8.3 ms), layout check (5 ok), gate green at b53bb40 (147 passed)
 - [x] Step 5 ADR 0091, backport row, branches.md
-- [ ] tix note
+- [x] tix note
