@@ -1,5 +1,6 @@
 //! The pressure solve as recorded dispatches: conjugate gradients on the fine level, a multigrid V-cycle as the
-//! preconditioner (`shaders/mg.wgsl`, Galerkin coarse operators as `jp-matter`'s), dot products by fixed tree (`shaders/reduce.wgsl`). A fixed number of
+//! preconditioner (`shaders/mg.wgsl`, Galerkin coarse operators as `jp-matter`'s), dot products by fixed tree (`shaders/reduce.wgsl`,
+//! `tree.wgsl`; `apply` and the V-cycle's last sweep sum their tile's part as they go, #98). A fixed number of
 //! iterations: no tick waits on the GPU to test a residual. Every level works on its active tiles only
 //! (`shaders/tiles.wgsl`): one workgroup per tile of the level, dispatched direct, those past the substep's count of
 //! active tiles idle. Not indirect: Dawn's D3D12 backend costs ~55 us an indirect dispatch (docs/learnings/windows-d3d12.md).
@@ -31,9 +32,10 @@ impl Level {
 }
 
 struct Rhs {
-    /// The cg bind group, and the same with cfg.a = 1 (first direction).
+    /// The cg bind group, the same with cfg.a = 1 (first direction) and with cfg.a = 2 (the last `step_x`).
     bind: usize,
     bind_first: usize,
+    bind_last: usize,
     warm: bool,
     /// dot(z, r) into sigma, into sigma new, dot(d, q).
     dots: [usize; 3],
@@ -47,6 +49,7 @@ pub struct Solver {
     coefs: usize,
     first: usize,
     sweep: usize,
+    sweep_dot: usize,
     residual: usize,
     restrict: usize,
     prolong: usize,
@@ -71,10 +74,12 @@ pub struct Solver {
 }
 
 /// Where a recorded solve takes more terms in its operator: after `start_r` forms the warm start's residual, and
-/// after each `apply`; positions in the ops, a term goes before the op there.
+/// after each `apply`; positions in the ops, a term goes before the op there. `apply` sums d.q's tile parts before
+/// the term is in q, so a term at `apply` is followed by `redot`, which sums them again.
 pub struct Hooks {
     pub start: Option<usize>,
     pub apply: Vec<usize>,
+    pub redot: Op,
 }
 
 pub struct Shared<'a> {
@@ -91,9 +96,10 @@ pub struct Shared<'a> {
 impl Solver {
     /// `rhs` are the right-hand sides this solver will be asked for, by index, each with whether it warm-starts.
     pub fn new(gpu: &mut Gpu, sh: &Shared, rhs: &[(&wgpu::Buffer, bool)]) -> Solver {
-        let mg = gpu.module("mg", include_str!("shaders/mg.wgsl"), 10);
-        let cgm = gpu.module("cg", include_str!("shaders/cg.wgsl"), 10);
-        let red = gpu.module("reduce", include_str!("shaders/reduce.wgsl"), 7);
+        let tree = include_str!("shaders/tree.wgsl");
+        let mg = gpu.module("mg", &format!("{tree}\n{}", include_str!("shaders/mg.wgsl")), 11);
+        let cgm = gpu.module("cg", &format!("{tree}\n{}", include_str!("shaders/cg.wgsl")), 11);
+        let red = gpu.module("reduce", &format!("{tree}\n{}", include_str!("shaders/reduce.wgsl")), 7);
         let tl = gpu.module("tiles", include_str!("shaders/tiles.wgsl"), 6);
         let n = sh.nx * sh.ny;
         let f32s = |n: u32| 4 * u64::from(n);
@@ -101,7 +107,10 @@ impl Solver {
         let scal = gpu.storage("scalars", 32);
         // The coarsest level's missing coarser level: four buffers, not one, as WebGPU refuses a buffer bound twice
         // in one group where either binding is writable.
-        let dummy: Vec<wgpu::Buffer> = (0..5).map(|_| gpu.storage("dummy", 16)).collect();
+        // A sixth stands for the dot partials, which only the fine level's sweep writes.
+        let dummy: Vec<wgpu::Buffer> = (0..6).map(|_| gpu.storage("dummy", 16)).collect();
+        let [tx, ty] = [sh.nx.div_ceil(TILE), sh.ny.div_ceil(TILE)];
+        let part = gpu.storage("partials", f32s(tx * ty));
 
         // Level buffers: kind, coefficients, b, x, y, r, tile flags and list. The fine level's b is CG's r and its y is CG's z.
         let mut dims = vec![(sh.nx, sh.ny)];
@@ -149,16 +158,15 @@ impl Solver {
                 (kind(l + 1), b(l + 1), y(l + 1), &bufs[l + 1].list, &bufs[l + 1].coef)
             };
             let bl = &bufs[l];
-            let s1 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl, cc]);
-            let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc]);
+            let pt = if l == 0 { &part } else { &dummy[5] };
+            let s1 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl, cc, pt]);
+            let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc, pt]);
             let args = gpu.indirect[bl.args].clone();
             let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args, &bl.coef, sh.wf]);
             levels.push(Level { nx: w, ny: h, s1, s2, tiles: tiles_of(w, h), tile_bind });
         }
         let cfg = Cfg { nx: sh.nx, ny: sh.ny, n, ..Cfg::default() };
         let fine = &bufs[0];
-        let [tx, ty] = tiles_of(sh.nx, sh.ny);
-        let part = gpu.storage("partials", f32s(tx * ty));
         let dot = |gpu: &mut Gpu, a: &wgpu::Buffer, bb: &wgpu::Buffer, slot: u32| {
             let c = Cfg { a: slot, b: tx * ty, ..cfg };
             gpu.bind(&red, c, sh.params, &[a, bb, &part, &scal, sh.kind, &fine.list, &fine.flags])
@@ -168,11 +176,12 @@ impl Solver {
             .iter()
             .zip(&x)
             .map(|(&(bb, warm), x)| {
-                let s = [&fine.coef, &scal, x, &r, &z, &d, &q, bb, &fine.list, &fine.flags];
+                let s = [&fine.coef, &scal, x, &r, &z, &d, &q, bb, &fine.list, &fine.flags, &part];
                 let c = Cfg { b: u32::from(warm), ..cfg };
                 Rhs {
                     bind: gpu.bind(&cgm, c, sh.params, &s),
                     bind_first: gpu.bind(&cgm, Cfg { a: 1, ..c }, sh.params, &s),
+                    bind_last: gpu.bind(&cgm, Cfg { a: 2, ..c }, sh.params, &s),
                     warm,
                     dots: [dot(gpu, &z, &r, SIGMA), dot(gpu, &z, &r, SIGMA_NEW), dot(gpu, &d, &q, DQ)],
                 }
@@ -187,6 +196,7 @@ impl Solver {
             coefs: p(gpu, &tl, "coefs"),
             first: p(gpu, &mg, "first"),
             sweep: p(gpu, &mg, "sweep"),
+            sweep_dot: p(gpu, &mg, "sweep_dot"),
             residual: p(gpu, &mg, "residual"),
             restrict: p(gpu, &mg, "restrict_residual"),
             prolong: p(gpu, &mg, "prolong"),
@@ -243,35 +253,55 @@ impl Solver {
         self.vcycle(ops, l + 1);
         ops.push(op(self.prolong, lv.s2, g));
         ops.push(op(self.sweep, lv.s1, g));
-        ops.push(op(self.sweep, lv.s2, g));
+        ops.push(op(if l == 0 { self.sweep_dot } else { self.sweep }, lv.s2, g));
     }
 
-    fn dot(&self, ops: &mut Vec<Op>, bind: usize) {
-        ops.push(Op { pipe: self.dot1, bind, groups: self.levels[0].over() });
+    fn dot1(&self, bind: usize) -> Op {
+        Op { pipe: self.dot1, bind, groups: self.levels[0].over() }
+    }
+
+    /// The sum of the tile parts the op before left.
+    fn dot2(&self, ops: &mut Vec<Op>, bind: usize) {
         ops.push(Op { pipe: self.dot2, bind, groups: Dispatch::Direct([1, 1]) });
     }
 
-    /// Solves into `x[rhs]` for right-hand side `rhs` (an index into the list given to `new`).
+    /// z = M r, then r.z; on the fine level alone the V-cycle is `bottom`, which leaves no parts.
+    fn precondition(&self, ops: &mut Vec<Op>, bind: usize) {
+        self.vcycle(ops, 0);
+        if self.levels.len() == 1 {
+            ops.push(self.dot1(bind));
+        }
+        self.dot2(ops, bind);
+    }
+
+    /// Solves into `x[rhs]` for right-hand side `rhs` (an index into the list given to `new`). The last iteration
+    /// stops at its `step_x`: nothing reads r, z, d or q after a solve, and the next one starts them again, so a
+    /// further V-cycle, dot and direction would be work for nobody (#98). That `step_x` keeps `roll`'s diagnosis.
     pub fn record(&self, ops: &mut Vec<Op>, rhs: usize, iterations: u32) -> Hooks {
         let rh = &self.rhs[rhs];
         let g = self.levels[0].over();
         let op = |pipe, bind| Op { pipe, bind, groups: g };
         ops.push(op(self.start, rh.bind));
-        let mut hooks = Hooks { start: None, apply: Vec::new() };
+        let mut hooks = Hooks { start: None, apply: Vec::new(), redot: self.dot1(rh.dots[2]) };
         if rh.warm {
             ops.push(op(self.start_r, rh.bind));
             hooks.start = Some(ops.len());
         }
-        self.vcycle(ops, 0);
-        self.dot(ops, rh.dots[0]);
+        if iterations == 0 {
+            return hooks;
+        }
+        self.precondition(ops, rh.dots[0]);
         ops.push(op(self.direction, rh.bind_first));
-        for _ in 0..iterations {
+        for k in 0..iterations {
             ops.push(op(self.apply, rh.bind));
             hooks.apply.push(ops.len());
-            self.dot(ops, rh.dots[2]);
+            self.dot2(ops, rh.dots[2]);
+            if k + 1 == iterations {
+                ops.push(op(self.step_x, rh.bind_last));
+                break;
+            }
             ops.push(op(self.step_x, rh.bind));
-            self.vcycle(ops, 0);
-            self.dot(ops, rh.dots[1]);
+            self.precondition(ops, rh.dots[1]);
             ops.push(op(self.direction, rh.bind));
             ops.push(Op { pipe: self.roll, bind: rh.bind, groups: Dispatch::Direct([1, 1]) });
         }

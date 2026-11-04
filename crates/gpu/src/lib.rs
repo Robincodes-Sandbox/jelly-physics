@@ -396,7 +396,9 @@ impl GpuMatter {
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
         let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };
         let mut zero_b = zero_op;
-        let bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
+        let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
+        // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
+        bodies.on_d.iter_mut().for_each(|v| v.push(body_hooks.redot));
         tick_ops.push(bodies.zero);
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
