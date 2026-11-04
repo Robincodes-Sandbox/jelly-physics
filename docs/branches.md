@@ -890,3 +890,20 @@ mechanism change, so no ADR.
 - Nothing new to look at in the viewer; it plays as master. To see the numbers: `jp case blast/level` (both
   paths), `VMAX=1 jp budget blasts --pixel 0.0075`, and the inspect example with `PIXEL_M=0.0075` on
   `x-k1-hose-bursts`.
+
+## new-materials
+
+Tickets pixel-game-4#127 (foam) and #128 (dense liquids). Worktree `~/Projects/pixel-game-4-mats`, viewer at
+https://pixel-game-4.projects.localhost/b/new-materials/.
+
+### State
+
+Four materials in `data/materials.toml`, config only, no solver code: foam (granular, 100 kg/m3, phi 45, cohesion
+300 Pa), bromine (3103 kg/m3), Clerici solution (4250) and galinstan (6440). A fifth palette row on alt+1 to alt+4
+(the digits and shift+digits are used up). Cases `data/cases/28-dense-foam.toml`. Bromine's boiling and fuming are not
+modelled (no vapour for it); Clerici's viscosity, specific heat and conductivity are estimates, marked unchecked.
+
+### What to try
+
+Alt+1 foam: hose it onto a pool of water and onto the floor. Alt+2, 3, 4: pour each into water and into mercury and
+watch them sort by density.
