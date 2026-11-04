@@ -35,8 +35,9 @@ Until then, every blast case runs with a speed guard.
 ## The tool
 
 There is a new palette group, **Weapons**. Choosing one turns the cursor into the weapon:
-- Press to set the muzzle, drag to aim, and the direction is drawn as a line.
-- Release fires a single shot. Hold fires at the gun's rate.
+- The cursor is the muzzle. The aim is the hose's direction (arrow keys or WASD, 0 straight down, positive to the
+  right), drawn as the hose's arrow at the cursor; the gun's `aim_rad` is the hose's less a quarter turn.
+- A click fires a single shot. Hold fires at the gun's rate. The hose's velocity setting is ignored.
 - A slider sets the explosive charge in grams of TNT equivalent, for rockets and grenades.
 - A second slider sets the laser's diameter and power.
 
@@ -54,6 +55,64 @@ This is a default; Robin redirects if he wants the muzzle fixed at an edge or on
   - Momentum lost by the round goes to the matter as force, never as an assigned velocity.
   - Ricochet comes from angle and strength.
 - Water gets a cavity and splash from that momentum.
+
+### Units of a shot (#137)
+
+One engine pixel is **s = 0.015 m**: `public/viewer/viewer.js:28` `SIZE = 0.015`, passed in at
+`crates/scene/src/start.rs:10`. `data/settings.toml` `pixel_size_m = 0.1` is a stale default the viewer does not use,
+and the cases and tests run at 0.015 too. The world is one pixel thick, so a "cell" is a cube of side s.
+
+| Quantity | Value | Unit |
+|---|---|---|
+| pixel side s | 0.015 | m |
+| pixel face s² | 2.25e-4 | m² |
+| cell volume s³ | 3.375e-6 | m³ |
+| sand cell mass (1600 kg/m³) | 5.4 | g |
+| 5.56 round: mass, calibre, speed | 4 g, 5.7 mm, 900 m/s | kg, m, m/s |
+| 5.56 momentum, energy | 3.6 N s, 1620 J | N s, J |
+| 9 mm round: mass, calibre, speed | 8 g, 9.0 mm, 360 m/s | |
+| 9 mm momentum, energy | 2.9 N s, 518 J | |
+| 00 buckshot pellet: 3.5 g, 8.4 mm, 400 m/s | 1.4 N s, 280 J each | |
+| frontal area A = pi (d/2)² (5.56) | 2.55e-5 | m² |
+| one pixel face against that area | 8.8x larger | |
+| `impact_pa` (sand 5 MPa, packed sand 10, concrete 70) | Pa, used as J/m³ | Pa |
+| propellant gas momentum (rifle 3 g, pistol 0.4 g, shotgun 2 g) | 1.5 x mass x muzzle speed: 4.1, 0.22, 1.2 | N s |
+
+Mix-ups found in the old rule, all removed:
+- The old cost per pixel was `impact_pa x s³`, the energy to break a whole cell. A 5.56 round's own cross-section is
+  8.8 times smaller than the pixel face it was charged as crossing, so charging a cell per pixel crossed over-bills
+  the round by that factor on one count and under-bills it on another (the round was never slowed by the speed of
+  its own passage). It cut a line through a sand heap to the floor.
+- `impact_pa` is an energy per volume (J/m³, dimensionally the same as pressure). It was treated as the energy a cell
+  takes to break, which is right for a crater's excavation and wrong for a bore: a bore's resistance is R in
+  `A (R + 0.5 Cd rho v²)`, a force per area.
+- A round's momentum is conserved as force on matter, never assigned as a velocity: a 3.6 N s round handed to a 5.4 g
+  cell would be 670 m/s. Ejecta speeds come from a share of the deposited energy, capped (`EJECT_MAX_M_S` 6 m/s).
+
+Penetration, the Poncelet form (`crates/play/src/impact.rs`): `dE = A_eff (R + 0.5 Cd rho v²) dl` with A from the
+calibre, rho the material's `density_kg_m3`, R its `impact_pa` as Pa, and the exact step
+`v² -> (v² + b/a) exp(-a dl) - b/a`, `a = Cd rho A_eff / m`, `b = 2 A_eff R / m`. The stopping depth is
+`D = m / (Cd rho A_eff) ln(1 + Cd rho v0² / (2 R))`, checked against the march in `crates/play/tests/laws.rs`.
+Constants: Cd 1.0 in solids and grains, 0.3 in water; `A_eff` = A x `GRANULAR_AREA` 4.5 in loose grains, x
+`GROUND_AREA` 3.0 in ground, x 1 in liquids.
+
+Calibration, and what it stands on:
+- **7.62x51 M80 ball (9.65 g, 7.82 mm, 845 m/s) in dry sand: 126 mm** by X-ray, Materials 2020, 13(22):5243,
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC7699796/. The model gives 12.6 cm; `GRANULAR_AREA` was fitted to this (the
+  brief's guess was about 2.5; 4.5 is what the measurement wants at R = 5 MPa). The test holds it within 30 %.
+- 5.56 in sand: ADR 0066's 10.8 cm; the model gives 10.6 cm.
+- **9 mm in sand: no measured figure found.** The model's own 5.4 cm is held to +-30 % as a regression band, not as
+  evidence.
+- Rifle rounds in water: the DTIC report AD0713445 gives effective travel of about 11 ft (5.56) and 15 ft (7.62);
+  the model gives 3.5 m and 4.5 m with Cd 0.3. Only a secondary citation was reachable, and no controlled
+  stopping-depth test was found.
+- DA Pam 385-63's 17 in for .223 in dry sand is a conservative range-backstop design depth and disagrees with the
+  measurement; it is not used.
+
+The crater is `r = (eta E / Y)^(1/3)`, E the energy lost in the first 4 px (6 cm), Y = `impact_pa`, eta 3.5 (fudged to
+7 px for a rifle in sand, 5 px for a pistol, 4 px for a pellet). Ejecta leave 45 degrees off the surface normal toward
+the shooter at 5 % of E shared among the cells, capped at 6 m/s and then by the existing speed guard. Hard solids
+(`impact_pa` above 30 MPa) are not dug; they chip and glance.
 
 ## 2. Laser (#111)
 
