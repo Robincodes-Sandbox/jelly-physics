@@ -9,14 +9,7 @@
 @group(0) @binding(7) var<storage, read_write> list: array<u32>;
 @group(0) @binding(8) var<storage, read_write> flags: array<u32>;
 
-var<workgroup> sh: array<f32, 256>;
-
-fn tree(l: u32) {
-    for (var st = 128u; st > 0u; st = st >> 1u) {
-        if (l < st) { sh[l] += sh[l + st]; }
-        workgroupBarrier();
-    }
-}
+// `sh` and `tree` are tree.wgsl's, shared with the partials fused into cg.wgsl `apply` and mg.wgsl `sweep_dot`.
 
 @compute @workgroup_size(256)
 fn dot1(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
