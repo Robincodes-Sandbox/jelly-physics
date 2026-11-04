@@ -41,6 +41,13 @@ pair bonds: a pair graph costs memory and passes the GPU path can't afford. Chun
 | lava | none | none | forms on cooling: the crust-as-solid fix for #161 is this | crust that cracks and plates |
 | salt | little | caking with damp | from moisture | clumps |
 
+## On water
+
+Bonded layers float and feel the water's motion (Robin 4 Nov). A sheet bends with the waves and cracks where the
+flexural stress passes its strength, so floe size follows wavelength and thickness; floes jostle, raft and grind into
+brash. Snow soaks from below into slush, weakening as it floats. Freezing in moving water gives frazil and pancake ice,
+in still water a sheet. Nothing new beyond bonds, damage and wetness: the water's motion supplies the strain. #172.
+
 ## Order and the blocker
 
 Cohesion on the GPU friction step keeps a heap creeping (#140: soil cohesion went to 0). Every row above leans on
