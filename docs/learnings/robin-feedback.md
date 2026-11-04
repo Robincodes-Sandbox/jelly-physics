@@ -147,3 +147,9 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 2026-11-04 (voice 182907, branch viewer stability): stability "looking better", sand slipping on a slope is "probably fine". Liquid in sand should soak into the pores and get trapped, oil as pockets, not rise through the heap and churn it (#160). Lava dropped into water or under sand makes the mass slump, then churn with pockets opening and sinking back, ending in a 62 m/s runaway pause (#161, #126).
 - 2026-11-04 (typed): liquid and sand should share a pixel, like sand in a jar of marbles: pore water, "waterlogged" sand or mud as a state, tied to water content (#153). Not total disappearance: on a beach some water stays on top, some sinks in. Wet sand darker and slightly glistening. Today "water is like a lubricant and nothing can take up its space". The next big step (#160).
 - 2026-11-04 (typed): wetness as choices when adding sand (dry, slightly wet, wet, waterlogged), and "if at all possible" a water content slider for the material you're adding (#160). Add flour, the dry half of a cornflour-and-water mix (#163).
+
+## 2026-11-04, voice note 191115: guns into snow
+
+- Guns "looking better". Snow should compact: a pixel isn't full, so the bottom of a pile squashes denser, toward ice under enough pressure. One pistol round wobbling a whole metres-wide pile like jelly is wrong; it should shoot straight in, deep, and compress the 20-30 cm around it slightly.
+- Think about the round's force in 3D, not spread over the 2D slice: it makes too big a dent.
+- A puff of snow should fly out. His idea: when a round enters light material, an exaggerated outward blast from just under the surface.
