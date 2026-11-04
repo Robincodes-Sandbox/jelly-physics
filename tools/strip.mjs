@@ -45,7 +45,7 @@ try {
       const f = out.replace(/\.png$/, `-${shots.length}.png`);
       await canvas.screenshot({ path: f });
       shots.push(f);
-      console.log(`${f}  ${await page.evaluate(() => document.getElementById('status').textContent)}  notice: ${await page.evaluate(() => document.getElementById('notice').textContent) || '(none)'}  guns ${await page.evaluate(() => JSON.stringify(globalThis.jpGuns ? { fired: globalThis.jpGuns.fired, ...globalThis.jpGuns.stats, w: globalThis.jpGuns.w, ht: globalThis.jpGuns.ht, x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 } : null))}`);
+      console.log(`${f}  ${await page.evaluate(() => document.getElementById('status').textContent)}  notice: ${await page.evaluate(() => document.getElementById('notice').textContent) || '(none)'}  guns ${await page.evaluate(() => JSON.stringify(globalThis.jpGuns ? { fired: globalThis.jpGuns.fired, ...globalThis.jpGuns.stats, w: globalThis.jpGuns.w, ht: globalThis.jpGuns.ht, x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0, occ: (() => { const c = [0, 0, 0, 0]; for (const v of globalThis.jpGuns.view.occupancy()) c[v]++; return c; })() } : null))}`);
     } else {
       // A pour: material, flat, x as a share of the width, seconds.
       const [to, x, secs] = a.map(Number);
