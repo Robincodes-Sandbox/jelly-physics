@@ -101,3 +101,7 @@ otherwise and it is a data change.
     0.199, gone 5.55 s after the boil (6.2 before, master 4.4). Air costs 0.48 ms a frame against 0.10 on master.
     More mixing (0.006 and up) slows the plume so much it hangs in the box. Smoke at cell 1 is denser than master's.
     Merge, tune, or keep 2?
+11. **Muzzle at the cursor** (default, #110): where you press, not fixed at an edge. Try https://pixel-game-4.projects.localhost/b/guns/ , press X.
+12. **Pistol: 9 mm, 8 g at 360 m/s, semi-automatic** (default, #110): a click is one shot; held it fires at 5/s after a quarter second.
+13. **Weapon keys: X for the tool, 1, 2, 3 for rifle, pistol, shotgun** (default, #110); alt+1..4 left free for the materials layer.
+14. **Grenade, rocket, laser and explosions are not in this step** (#110); the grenade is in guns.toml but not offered in the palette.
