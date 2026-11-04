@@ -91,6 +91,11 @@ pub(crate) struct Heat {
     pub gas: wgpu::Buffer,
     light: Op,
     lighting: Option<[f32; 4]>,
+    /// The igniter's pilot flame for the next tick (#154): centre x, y m, radius m, its gas K over the ambient, words 8 to
+    /// 11 of the tool's block, which the air's `absorb` holds its brush at; zeroed once after.
+    piloting: Option<[f32; 4]>,
+    pilot_live: bool,
+    pilot_k: f32,
     pub gas_px: [u32; 2],
     /// Conduct's two binds, the contacts' ages read from one half and written to the other (ADR 0082), and the ticks
     /// encoded, whose parity picks.
@@ -216,7 +221,7 @@ impl Heat {
             mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
-        let tool = gpu.storage("heat tool", 32);
+        let tool = gpu.storage("heat tool", 48);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
         let sc = air_grid.scale;
@@ -301,6 +306,9 @@ impl Heat {
             gas,
             light,
             lighting: None,
+            piloting: None,
+            pilot_live: false,
+            pilot_k: (settings.heat.pilot_c - settings.heat.air_c).max(0.0),
             gas_px: [0; 2],
             ages,
             tick: 0,
@@ -344,6 +352,16 @@ impl Heat {
         [self.tool_w_m2[0] / hi, self.tool_w_m2[1] / hi, self.tool_w_m2[2] / hi, 1.0, self.tool_default as f32]
     }
 
+    /// An igniter's pilot flame over the next tick (#154): the air within `radius_m` of (x, y) m held at least at the
+    /// pilot's temperature, `heat.pilot_c`. Turns the pass on.
+    pub fn pilot(&mut self, x: f32, y: f32, radius_m: f32) {
+        if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
+            return;
+        }
+        self.piloting = Some([x, y, radius_m, self.pilot_k]);
+        self.on = true;
+    }
+
     /// Lights fire pixels over the next tick (ADR 0074) in the air within `radius_m` of (x, y) m, a few hundred a
     /// square metre: the fire brush. Turns the pass on.
     pub fn light(&mut self, x: f32, y: f32, radius_m: f32) {
@@ -374,6 +392,13 @@ impl Heat {
         } else if self.tool_live {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
             self.tool_live = false;
+        }
+        if let Some(p) = self.piloting.take() {
+            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&p));
+            self.pilot_live = true;
+        } else if self.pilot_live {
+            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&[0.0f32; 4]));
+            self.pilot_live = false;
         }
         self.tick = self.tick.wrapping_add(1);
         self.ops[CONDUCT].bind = self.ages[(self.tick & 1) as usize];
@@ -433,6 +458,11 @@ impl crate::GpuMatter {
     /// The tool's fluxes as shares of the high one, then the default's index (heat.rs `tool_levels`).
     pub fn tool_levels(&self) -> [f32; 5] {
         self.heat.tool_levels()
+    }
+
+    /// An igniter's pilot flame for the next tick (#154): the air within `radius_m` of (x, y) m held at its temperature.
+    pub fn pilot(&mut self, x_m: f32, y_m: f32, radius_m: f32) {
+        self.heat.pilot(x_m, y_m, radius_m);
     }
 
     /// The fire brush for the next tick (ADR 0074): fire pixels lit within `radius_m` of (x, y) m.

@@ -110,6 +110,20 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
     // The heat tool no longer warms the open air: it is a flux into the matter surface (heat.wgsl `tool_flux`, #136),
     // and the air takes what the surface gives it by convection. Half way to the tool's hottest in every air cell in the
     // brush had held the air over a pool at 1000 C and kept its steam from ever cooling to fog.
+    // An igniter's pilot flame (#154, words 8 to 11): the air in its brush held at least at its gas's temperature, the
+    // heat it adds in whole units tallied as the tool's.
+    let pk = tool[11];
+    if (pk > 0.0 && blk[c] == 0u) {
+        let p = vec2<f32>(P.ox + (f32(i) + 0.5) * hdr.side, P.oy + (f32(j) + 0.5) * hdr.side);
+        if (length(p - vec2<f32>(tool[8], tool[9])) < tool[10]) {
+            let want = i32(floor(min(pk, hdr.t_max - hdr.air_t) * hdr.cap / hdr.hu));
+            let have = ld(0u, HEAT, c);
+            if (want > have) {
+                st(0u, HEAT, c, want);
+                atomicAdd(&q[tl(T_TOOL)], want - have);
+            }
+        }
+    }
 }
 
 // Velocity of copy `copy` at (i, j): blocked cells are still; past the box's sides and top the air flows on as it

@@ -1,13 +1,14 @@
 # Flame height against fire size (#154, Robin 4 Nov 2026: "when there's a lot of stuff on fire all the flames seem really low,
 # proportionally flames get smaller the more there are", then "had a whole ton of tar on fire and low flames"). Burning pools 1,
-# 4, 16 and 64 px wide in a box 3 m tall, so no flame reaches the top. GPU only (ADR 0035).
+# 4, 16 and 64 px wide in a box 3 m tall, so no flame reaches the top. GPU only (ADR 0035). Height is held to Heskestad for a round pool of the
+# same width; the 1 px pools have none, their L (0.03 m) is about one air cell, under what the measure resolves.
 
 [[case]]
 id = "fire-width/oil-1"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a oil pool 1 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "oil 3 px deep and 1 px wide (2 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 3 s and left."
+about = "oil 3 px deep and 1 px wide (2 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 3 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 14
@@ -24,7 +25,7 @@ rect = [52, 3, 54, 8]
 fill = "oil"
 rect = [51, 3, 52, 6]
 [[case.do]]
-warm = [51, 6, 3]
+pilot = [51, 6, 3]
 for_s = 3
 [[case.series]]
 name = "height"
@@ -44,10 +45,10 @@ measure = "air_burn_kw"
 
 [[case]]
 id = "fire-width/oil-4"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a oil pool 4 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "oil 3 px deep and 4 px wide (6 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 3 s and left."
+about = "oil 3 px deep and 4 px wide (6 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 3 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 14
@@ -64,7 +65,7 @@ rect = [54, 3, 56, 8]
 fill = "oil"
 rect = [50, 3, 54, 6]
 [[case.do]]
-warm = [52, 6, 3]
+pilot = [52, 6, 3]
 for_s = 3
 [[case.series]]
 name = "height"
@@ -82,12 +83,21 @@ measure = "o2_edge"
 name = "kw"
 measure = "air_burn_kw"
 
+[[case.expect]]
+series = "height"
+reduce = "mean"
+from = 6.0
+to = 14.0
+range = [0.131, 0.197]
+kind = "law"
+basis = "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.06 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.00739 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 0.898 kW, L = 0.164 m; the band 0.8 to 1.2 L. Babrauskas fitted D over 0.2 m; under it pools burn laminar and faster (Blinov and Khudiakov, from memory), so this is if anything low."
+
 [[case]]
 id = "fire-width/oil-16"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a oil pool 16 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "oil 3 px deep and 16 px wide (24 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 3 s and left."
+about = "oil 3 px deep and 16 px wide (24 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 3 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 14
@@ -104,7 +114,7 @@ rect = [60, 3, 62, 8]
 fill = "oil"
 rect = [44, 3, 60, 6]
 [[case.do]]
-warm = [52, 6, 8]
+pilot = [52, 6, 8]
 for_s = 3
 [[case.series]]
 name = "height"
@@ -122,12 +132,21 @@ measure = "o2_edge"
 name = "kw"
 measure = "air_burn_kw"
 
+[[case.expect]]
+series = "height"
+reduce = "mean"
+from = 6.0
+to = 14.0
+range = [0.651, 0.977]
+kind = "law"
+basis = "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.24 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0222 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 43.1 kW, L = 0.814 m; the band 0.8 to 1.2 L."
+
 [[case]]
 id = "fire-width/oil-64"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a oil pool 64 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "oil 3 px deep and 64 px wide (96 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 3 s and left."
+about = "oil 3 px deep and 64 px wide (96 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 3 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 14
@@ -144,7 +163,7 @@ rect = [84, 3, 86, 8]
 fill = "oil"
 rect = [20, 3, 84, 6]
 [[case.do]]
-warm = [52, 6, 24]
+pilot = [52, 6, 24]
 for_s = 3
 [[case.series]]
 name = "height"
@@ -162,12 +181,21 @@ measure = "o2_edge"
 name = "kw"
 measure = "air_burn_kw"
 
+[[case.expect]]
+series = "height"
+reduce = "mean"
+from = 6.0
+to = 14.0
+range = [2.39, 2.9]
+kind = "law"
+basis = "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.96 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0376 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 1.17e+03 kW, L = 2.99 m; the band 0.8 to 1.2 L, capped at the 2.9 m of box over the pool."
+
 [[case]]
 id = "fire-width/tar-1"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a tar pool 1 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "tar 3 px deep and 1 px wide (2 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 6 s and left."
+about = "tar 3 px deep and 1 px wide (2 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 6 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 16
@@ -184,7 +212,7 @@ rect = [52, 3, 54, 8]
 fill = "tar"
 rect = [51, 3, 52, 6]
 [[case.do]]
-warm = [51, 6, 3]
+pilot = [51, 6, 3]
 for_s = 6
 [[case.series]]
 name = "height"
@@ -204,10 +232,10 @@ measure = "air_burn_kw"
 
 [[case]]
 id = "fire-width/tar-4"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a tar pool 4 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "tar 3 px deep and 4 px wide (6 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 6 s and left."
+about = "tar 3 px deep and 4 px wide (6 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 6 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 16
@@ -224,7 +252,7 @@ rect = [54, 3, 56, 8]
 fill = "tar"
 rect = [50, 3, 54, 6]
 [[case.do]]
-warm = [52, 6, 3]
+pilot = [52, 6, 3]
 for_s = 6
 [[case.series]]
 name = "height"
@@ -242,12 +270,21 @@ measure = "o2_edge"
 name = "kw"
 measure = "air_burn_kw"
 
+[[case.expect]]
+series = "height"
+reduce = "mean"
+from = 8.0
+to = 16.0
+range = [0.131, 0.197]
+kind = "law"
+basis = "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.06 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.00739 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 0.898 kW, L = 0.164 m; the band 0.8 to 1.2 L. Babrauskas fitted D over 0.2 m; under it pools burn laminar and faster (Blinov and Khudiakov, from memory), so this is if anything low. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less."
+
 [[case]]
 id = "fire-width/tar-16"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a tar pool 16 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "tar 3 px deep and 16 px wide (24 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 6 s and left."
+about = "tar 3 px deep and 16 px wide (24 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 6 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 16
@@ -264,7 +301,7 @@ rect = [60, 3, 62, 8]
 fill = "tar"
 rect = [44, 3, 60, 6]
 [[case.do]]
-warm = [52, 6, 8]
+pilot = [52, 6, 8]
 for_s = 6
 [[case.series]]
 name = "height"
@@ -282,12 +319,21 @@ measure = "o2_edge"
 name = "kw"
 measure = "air_burn_kw"
 
+[[case.expect]]
+series = "height"
+reduce = "mean"
+from = 8.0
+to = 16.0
+range = [0.651, 0.977]
+kind = "law"
+basis = "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.24 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0222 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 43.1 kW, L = 0.814 m; the band 0.8 to 1.2 L. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less."
+
 [[case]]
 id = "fire-width/tar-64"
-set = { "heat.fire_px_kg" = 0.0, "heat.tool_default" = "high", "heat.tool_high_w_m2" = 1.0e7 }
+set = { "heat.fire_px_kg" = 0.0 }
 category = "look"
 title = "a tar pool 64 px wide burns: flame height, the oxygen where it burns, the heat released"
-about = "tar 3 px deep and 64 px wide (96 cm) between brick walls in a box 104 px by 200 (3 m), lit by the heat tool at its middle for 6 s and left."
+about = "tar 3 px deep and 64 px wide (96 cm) between brick walls in a box 104 px by 200 (3 m), lit at its middle for 6 s by an igniter (a pilot flame, its gas at 900 C, over a propane torch's 1e6 W/m2 on the fuel) and left."
 gpu_only = true
 world = [104, 200]
 seconds = 16
@@ -304,7 +350,7 @@ rect = [84, 3, 86, 8]
 fill = "tar"
 rect = [20, 3, 84, 6]
 [[case.do]]
-warm = [52, 6, 24]
+pilot = [52, 6, 24]
 for_s = 6
 [[case.series]]
 name = "height"
@@ -321,3 +367,12 @@ measure = "o2_edge"
 [[case.series]]
 name = "kw"
 measure = "air_burn_kw"
+
+[[case.expect]]
+series = "height"
+reduce = "mean"
+from = 8.0
+to = 16.0
+range = [2.39, 2.9]
+kind = "law"
+basis = "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.96 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0376 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 1.17e+03 kW, L = 2.99 m; the band 0.8 to 1.2 L, capped at the 2.9 m of box over the pool. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less."

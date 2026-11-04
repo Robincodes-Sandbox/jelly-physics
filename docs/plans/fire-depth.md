@@ -118,6 +118,20 @@ was the cap's leak, not combustion.
 Known, not fixed: the cap test `(word >> 24u) > 0u` is also true for an escape word (ESCAPE = 0x80000000), so the cap is
 loose for escaping vapour; about 0.0009 kg in keeps-burning.
 
+## Igniter, look/fire-pool, width-sweep bands (fire-worker-3, in progress)
+
+- Igniter built: case action `pilot = [x, y, width]` (px). Holds the air in its brush at `heat.pilot_c` = 900 C
+  (McCaffrey 1979: continuous flame zone 800-900 K over ambient) through air.wgsl `absorb` (tool words 8-11, heat added
+  tallied as the tool's), and puts the heat tool's high setting (1e6 W/m2, a propane torch) on the surface under it.
+  look/fire-pool, look/fire-spread and fire-width/* use it; the 1e7 W/m2 `set` override is gone from all of them.
+- look/fire-pool is now a centred 8 px (0.12 m) pool in a brick tray (Heskestad L 0.38 m, in the look band).
+- Pilot run (/tmp/fw3-d1.txt, temporary case diag/pilot): the oil surface heats about 35 K/s under 1e6 W/m2 and reaches
+  its 250 C boil at 7.6 s; a 3 s pilot never lights it (look/fire-pool and look/fire-spread show nothing at all, /tmp/fw3-p1.txt).
+  Once boiling, it burns at the Babrauskas rate (boiled 2.4e-5 kg/s = 0.0134 kg/m2 s x 0.12 m x the 1.5 cm slice) and
+  keeps burning after the pilot, but the flame is not seen (flame_m2 0 in all but one sample).
+- fire-width/*: height bands from Heskestad (0.8-1.2 L for a round pool of the same width, Babrauskas Q; capped at the
+  2.9 m of box over the pool); 1 px pools have none (L 0.03 m, one air cell).
+
 ## Done
 
 - Depth model, `max` tool setting (1e7 W/m2, from memory: welding handbooks, Rykalin), viewer button.

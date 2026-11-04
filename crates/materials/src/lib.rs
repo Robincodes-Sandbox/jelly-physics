@@ -253,6 +253,9 @@ pub struct HeatSettings {
     /// (0 = no cap). The rate a flame can boil off a small pool is lower than at large diameter (#154).
     #[serde(default)]
     pub burn_kbeta_per_m: f32,
+    /// A pilot flame's gas, C (#154): a case's igniter holds the air in its brush at least this hot while it is on.
+    #[serde(default)]
+    pub pilot_c: f32,
 }
 
 /// The air over the matter (ADR 0052): a coarse grid carrying heat, smoke, steam, fuel vapour and oxygen.
