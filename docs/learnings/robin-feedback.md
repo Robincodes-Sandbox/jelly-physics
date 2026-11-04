@@ -132,3 +132,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   And the limit: *"for sim purposes it's 2D ... ability to pipe hydrogen into a space but it's sort of in a 3D space for
   some purposes but for e.g. pressure, container, it's 2D"*. 2D decides flow, pressure and containment; only air the 2D
   geometry leaves unconfined exchanges through the faces. A box or bucket is walled in depth too.
+  *"a fire burns it like it's a 3D e.g. sphere but for sim purposes it's a 2D circle"*: the slice is the middle cut
+  through a 3D shape; a fire of width D is checked against a round pool of diameter D (Heskestad), not a line fire.
