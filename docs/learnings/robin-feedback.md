@@ -137,3 +137,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   Then the model: *"for oxygen maybe assume it's in a 3D space that's e.g. bounded front and back the same height as
   the area roughly"*. The world is a 3D box as deep as it is tall; a 2D air cell is a column of that depth, so oxygen
   and released gas are per column, and containment stays 2D.
+
+- 2026-11-04: *"this might also make sense for some other reactions that otherwise happen too fast if it's a pure 2D sim. like e.g. are we fudging say lava numbers in a way that might work if we allow it to spread heat in 3D but with realistic numbers?"* then *"only if that makes sense"*. Answer: lava's row is handbook values, nothing fudged. Its crust is too slow, not too fast, and the cause is the 1.5 cm cell, not 2D (#155, skin node). The depth model does make sense wherever a compact source feeds a wide air column: gas amounts, air heating, soot radiation's optical thickness, and the dependence of pool burning rate on diameter (Babrauskas). Briefed to the fire worker. The softened Young's moduli are a timestep limit, and depth doesn't change them.
