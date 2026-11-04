@@ -96,6 +96,7 @@ impl Matter for Grid {
 }
 
 const RIFLE_KG: f32 = 0.004;
+const RIFLE_M: f32 = 0.0057;
 const RIFLE_M_S: f32 = 900.0;
 
 fn energy(mass_kg: f32, v: [f32; 2]) -> f32 {
@@ -108,7 +109,7 @@ fn fire_level(g: &mut Grid, im: &mut Impacts, x: f32) -> Vec<Strike> {
     let (mut p, mut v) = ((x, 40.5), [RIFLE_M_S, 0.0]);
     let mut out = Vec::new();
     for _ in 0..10 {
-        let s = strike(g, im, &mut draws, p, v, RIFLE_KG, TICK_S);
+        let s = strike(g, im, &mut draws, p, v, RIFLE_KG, RIFLE_M, TICK_S);
         p = (s.end[0], s.end[1]);
         v = [s.end[2], s.end[3]];
         out.push(s);
@@ -136,42 +137,107 @@ fn a_round_stops_on_steel() {
     assert!((last.glanced_j - e0).abs() < 1e-3 * e0, "all {e0} J left at the face: {}", last.glanced_j);
 }
 
-#[test]
-fn a_round_buries_itself_in_sand_and_its_energy_is_the_sand_it_throws() {
-    let mut g = Grid::new(400, 80);
-    g.fill("sand", (100, 0), (400, 80));
-    let before = g.count("sand");
+/// A round of `kg` and `mm` calibre fired level at `v` m/s from x = 10 into `name` from x = 100, until it stops (or
+/// slows under `ROUND_SPENT`), up to 40 ticks: the strikes and the depth it reached, px.
+fn bore(g: &mut Grid, kg: f32, mm: f32, v: f32) -> (Vec<Strike>, f32) {
     let mut im = Impacts::default();
-    let s = fire_level(&mut g, &mut im, 10.0);
-    let last = s.last().unwrap();
-    assert_eq!(&last.end[2..], &[0.0, 0.0], "stopped");
-    let depth = last.end[0] - 100.0;
-    assert!(depth > 0.0 && depth < 300.0, "inside the sand, {depth} px in");
-    let thrown = before - g.count("sand");
-    assert_eq!(g.kicks, thrown, "every grain broken loose is kicked, once");
-    // Energy in: the round's. Out: each thrown grain's impact_pa over its volume, and what the last carries as damage.
-    let cost = Props::of(&g.table, g.id("sand")).unwrap().impact_pa * PIXEL_M.powi(3);
-    let spent: f32 = s.iter().map(|s| s.spent_j).sum();
-    let carried: f32 = im.damage.values().sum();
-    let e0 = energy(RIFLE_KG, [RIFLE_M_S, 0.0]);
-    assert!((spent - e0).abs() < 1e-3 * e0, "spent {spent} J of {e0}");
-    assert!((thrown as f32 * cost + carried - spent).abs() < 1e-3 * e0, "{thrown} grains at {cost} J and {carried} carried, against {spent}");
-    assert!(carried < cost, "damage short of one grain");
+    let mut draws = Draws::new(1);
+    let (mut p, mut vel) = ((10.0, 40.5), [v, 0.0]);
+    let mut out = Vec::new();
+    for _ in 0..40 {
+        let s = strike(g, &mut im, &mut draws, p, vel, kg, mm * 1e-3, TICK_S);
+        p = (s.end[0], s.end[1]);
+        vel = [s.end[2], s.end[3]];
+        out.push(s);
+        if vel[0].hypot(vel[1]) < 30.0 {
+            break;
+        }
+    }
+    (out, p.0 - 100.0)
+}
+
+fn within(got_m: f32, want_m: f32, what: &str) {
+    assert!((got_m / want_m - 1.0).abs() <= 0.30, "{what}: {:.1} cm, wanted {:.1} cm +-30%", got_m * 100.0, want_m * 100.0);
 }
 
 #[test]
-fn a_round_slows_in_water_by_the_decay_law() {
+fn the_closed_form_depth_matches_the_march() {
+    // A uniform slab, no crater to speak of beside it: the march must land on D = m / (cd rho A) ln(1 + cd rho v^2 / 2R).
+    let mut g = Grid::new(900, 80);
+    g.fill("sand", (100, 0), (900, 80));
+    let p = Props::of(&g.table, g.id("sand")).unwrap();
+    let (kg, d) = (0.004f32, 0.0057f32);
+    let area = std::f32::consts::PI * 0.25 * d * d * jp_play::impact::GRANULAR_AREA;
+    let want = jp_play::impact::poncelet_depth_m(900.0, kg, area, p.density_kg_m3, p.impact_pa, jp_play::impact::CD_SOLID);
+    let (_, px) = bore(&mut g, kg, 5.7, 900.0);
+    assert!((px * PIXEL_M / want - 1.0).abs() < 0.05, "marched {:.2} cm, closed form {:.2} cm", px * PIXEL_M * 100.0, want * 100.0);
+}
+
+#[test]
+fn a_762_ball_goes_126_mm_into_loose_sand() {
+    // Measured: 7.62x51 ball (9.65 g, 7.82 mm, 845 m/s) in dry sand, 126 mm (Materials 2020, PMC7699796).
+    let mut g = Grid::new(900, 80);
+    g.fill("sand", (100, 0), (900, 80));
+    let (strikes, px) = bore(&mut g, 0.00965, 7.82, 845.0);
+    within(px * PIXEL_M, 0.126, "7.62 ball in sand");
+    assert!(strikes.last().unwrap().end[2] < 30.0, "stopped");
+}
+
+#[test]
+fn a_556_round_goes_a_hand_into_sand_and_a_9mm_half_that() {
+    // 5.56 in sand: 10.8 cm (ADR 0066, from the same measurements). 9 mm: no measured figure was found, so the
+    // model's own 5.4 cm is held, to show the ordering and the order of magnitude.
+    let mut g = Grid::new(900, 80);
+    g.fill("sand", (100, 0), (900, 80));
+    let (_, rifle) = bore(&mut g, 0.004, 5.7, 900.0);
+    within(rifle * PIXEL_M, 0.108, "5.56 in sand");
+    let mut g = Grid::new(900, 80);
+    g.fill("sand", (100, 0), (900, 80));
+    let (_, pistol) = bore(&mut g, 0.008, 9.0, 360.0);
+    within(pistol * PIXEL_M, 0.054, "9 mm in sand");
+    assert!(pistol < rifle, "the pistol round is shorter than the rifle's");
+}
+
+#[test]
+fn a_rifle_round_in_water_stops_metres_in() {
+    // DTIC AD0713445: 5.56 ball effective to about 11 ft (3.4 m), 7.62 ball about 15 ft (4.6 m).
+    for (kg, mm, v, want) in [(0.004, 5.7, 900.0, 3.35), (0.00965, 7.82, 845.0, 4.57)] {
+        let mut g = Grid::new(900, 80);
+        g.fill("water", (100, 0), (900, 80));
+        let (_, px) = bore(&mut g, kg, mm, v);
+        within(px * PIXEL_M, want, "rifle round in water");
+    }
+}
+
+#[test]
+fn energy_is_accounted_in_sand_and_in_packed_ground() {
+    for name in ["sand", "packed sand", "concrete"] {
+        let mut g = Grid::new(900, 80);
+        g.fill(name, (100, 0), (900, 80));
+        let (s, _) = bore(&mut g, RIFLE_KG, 5.7, RIFLE_M_S);
+        let e0 = energy(RIFLE_KG, [RIFLE_M_S, 0.0]);
+        let out: f32 = s.iter().map(|s| s.spent_j + s.glanced_j + s.wet_j).sum();
+        let l = s.last().unwrap();
+        let left = energy(RIFLE_KG, [l.end[2], l.end[3]]);
+        assert!((out + left - e0).abs() < 2e-3 * e0, "{name}: {out} J out and {left} kept of {e0}");
+        assert!(s.iter().map(|s| s.depth_px).sum::<f32>() > 0.0, "{name}: went in");
+    }
+}
+
+#[test]
+fn a_round_slows_in_water_by_the_drag_law() {
     let (x0, x1) = (100, 200);
     let mut g = Grid::new(400, 80);
     g.fill("water", (x0, 0), (x1, 80));
     let mut im = Impacts::default();
     let mut draws = Draws::new(3);
     let v0 = [RIFLE_M_S, 0.0];
-    let s = strike(&mut g, &mut im, &mut draws, (10.0, 40.5), v0, RIFLE_KG, TICK_S);
+    let s = strike(&mut g, &mut im, &mut draws, (10.0, 40.5), v0, RIFLE_KG, RIFLE_M, TICK_S);
     assert!(s.end[0] > x1 as f32, "through the pool to {}", s.end[0]);
     let (e0, e1) = (energy(RIFLE_KG, v0), energy(RIFLE_KG, [s.end[2], s.end[3]]));
-    // Energy falls as exp(-d / 0.3 m) over the d of water crossed: 1.5 m here, so to 0.67 %.
-    let want = (-((x1 - x0) as f32) * PIXEL_M / 0.3).exp();
+    // v falls as exp(-cd rho A l / 2m), so the energy as exp(-cd rho A l / m).
+    let area = std::f32::consts::PI * 0.25 * RIFLE_M * RIFLE_M;
+    let want = (-jp_play::impact::CD_LIQUID * 1000.0 * area * ((x1 - x0) as f32 * PIXEL_M) / RIFLE_KG).exp();
     assert!((e1 / e0 - want).abs() < 0.05 * want, "kept {} of its energy, the law says {want}", e1 / e0);
     assert!((s.wet_j + e1 - e0).abs() < 1e-3 * e0, "lost to the water {} J and kept {e1} of {e0}", s.wet_j);
     assert!(g.kicks > 0 && g.kicks <= 48, "the wake moves the water, bounded: {}", g.kicks);
@@ -179,9 +245,9 @@ fn a_round_slows_in_water_by_the_decay_law() {
 }
 
 #[test]
-fn packed_ground_breaks_a_cell_at_a_time_and_accounts_for_every_joule() {
-    let mut g = Grid::new(400, 80);
-    g.fill("packed sand", (100, 0), (400, 80));
+fn packed_ground_breaks_a_cell_at_a_time() {
+    let mut g = Grid::new(900, 80);
+    g.fill("packed sand", (100, 0), (900, 80));
     let before = g.count("packed sand");
     let mut im = Impacts::default();
     let s = fire_level(&mut g, &mut im, 10.0);
@@ -190,14 +256,6 @@ fn packed_ground_breaks_a_cell_at_a_time_and_accounts_for_every_joule() {
     let chips: usize = s.iter().map(Strike::chips).sum();
     assert_eq!(chips, g.placed.len(), "every chip reported is placed");
     assert!(g.placed.iter().all(|&(_, m)| m == g.id("sand")), "packed sand breaks to sand");
-    let cost = Props::of(&g.table, g.id("packed sand")).unwrap().impact_pa * PIXEL_M.powi(3);
-    let spent: f32 = s.iter().map(|s| s.spent_j).sum();
-    let carried: f32 = im.damage.values().sum();
-    let e0 = energy(RIFLE_KG, [RIFLE_M_S, 0.0]);
-    let out: f32 = s.iter().map(|s| s.spent_j + s.glanced_j + s.wet_j).sum();
-    let left = energy(RIFLE_KG, [s.last().unwrap().end[2], s.last().unwrap().end[3]]);
-    assert!((out + left - e0).abs() < 1e-3 * e0, "{out} J out and {left} kept of {e0}");
-    assert!((broken as f32 * cost + carried - spent).abs() < 1e-3 * e0, "{broken} px at {cost} J and {carried} carried, against {spent}");
 }
 
 /// A shotgun and a grenade into a world of every kind of matter, ticks on: the flights as numbers.

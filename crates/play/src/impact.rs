@@ -18,7 +18,7 @@ const EJECT_REFLECT: f32 = 0.5;
 const EJECT_SPEED_MIN: f32 = 0.5;
 /// A round meeting a hard solid at less than this angle to its surface glances off it, degrees.
 const GLANCE_DEG: f32 = 22.0;
-/// Solids from this `impact_pa` up are hard enough to glance a round, J/m³.
+/// Solids from this `impact_pa` up are hard enough to glance a round, Pa.
 const HARD_PA: f32 = 30.0e6;
 /// A round meeting an unbreakable solid more squarely than this (cosine to the normal) stops on it.
 const STOP_COS: f32 = 0.8;
@@ -30,23 +30,29 @@ const RICOCHET_GLANCE_KEEP: f32 = 0.4;
 const RICOCHET_KEEP_MAX: f32 = 0.95;
 /// Restitution taken for a material with no row.
 const RESTITUTION_DEFAULT: f32 = 0.3;
-/// Distance a round loses 1/e of its energy in liquid, m: a rifle round stops in about a metre of water.
-const LIQUID_DECAY_M: f32 = 0.3;
 /// Density taken for a liquid with no row, kg/m³.
 const LIQUID_DENSITY_DEFAULT: f32 = 1000.0;
-/// Fastest a round sets liquid moving, m/s: the splash at entry and the wake along its track. A 4 g round handing its
-/// momentum to 3.4 g pixels would throw them at tens of m/s; the real cavity spreads that over many more pixels.
-const SPLASH_MAX_M_S: f32 = 2.5;
-/// A splashed pixel rises at this share of `SPLASH_MAX_M_S`, the draw adding up to `SPLASH_UP_DRAW` more.
-const SPLASH_UP_MIN: f32 = 0.6;
-const SPLASH_UP_DRAW: f32 = 0.4;
-/// A splashed pixel's sideways speed as a share of its rise, `SPLASH_SIDE_MIN` plus a draw of up to `SPLASH_SIDE_DRAW`.
-const SPLASH_SIDE_MIN: f32 = 0.3;
-const SPLASH_SIDE_DRAW: f32 = 0.4;
-/// Share of the rise a splashed pixel is thrown back against the round's path.
-const SPLASH_BACK: f32 = 0.3;
-/// Most liquid pixels one round sets moving, so a burst stays inside the tick's kick rectangles.
-const WAKE_PX: usize = 48;
+
+/// Poncelet's drag coefficient in solids and grains: the nose is blunt once it has deformed, 1 to the order the
+/// literature fits (Moxnes 2016 take 0.65 for sand, Forrestal 1.0 for rock and concrete; docs/plans/weapons.md section 1).
+pub const CD_SOLID: f32 = 1.0;
+/// The same in liquids: a stable nose in water, 0.3 (ADR 0066, Moxnes). A rifle round then loses 1/e of its speed
+/// in 1.05 m (5.56 mm) to 1.34 m (7.62), and the round stops 3 to 5 m in, the 11 ft and 15 ft the DTIC report AD0713445
+/// gives as the effective travel of 5.56 and 7.62 ball (secondary source, via search).
+pub const CD_LIQUID: f32 = 0.3;
+/// How far the frontal area grows in loose grains (mushrooming, yaw, the plug of compacted sand it pushes): the
+/// fudge on the calibre's area, fitted with `impact_pa` = 5 MPa for sand so a 7.62x51 M80 ball (9.65 g, 7.82 mm, 845
+/// m/s) goes 12.6 cm into dry beach sand (126 mm by X-ray, Materials 2020 13(22):5243,
+/// https://pmc.ncbi.nlm.nih.gov/articles/PMC7699796/). The same factor then gives 5.56 (4 g, 5.7 mm, 900 m/s) 10.6 cm,
+/// where ADR 0066 has 10.8 cm for M855, and a 9 mm (8 g, 360 m/s) 5.4 cm: no measured 9 mm figure in sand was found,
+/// so that one is the model's own, held to a band in the tests.
+pub const GRANULAR_AREA: f32 = 4.5;
+/// The same in solid ground (packed ground, wood, brick, concrete, rock): less growth than loose grains, more than a
+/// stable nose. Fitted so a 5.56 round goes about 6 cm into concrete (impact_pa 70 MPa) and 13 cm into packed sand.
+pub const GROUND_AREA: f32 = 3.0;
+
+/// A round slower than this in liquid is spent: the march ends and the flight retires it, m/s.
+pub const SPENT_M_S: f32 = 30.0;
 /// Steps of the march per pixel of path: half a pixel each.
 const MARCH_PER_PX: f32 = 2.0;
 /// Most steps of one march, so no speed makes the loop long.
@@ -60,9 +66,51 @@ const SPARKS_RICOCHET: usize = 3;
 const SPARK_SPREAD_RAD: f32 = 0.8;
 const SPARK_MIN_M_S: f32 = 4.0;
 const SPARK_DRAW_M_S: f32 = 10.0;
+/// Most pixels of liquid one round sets moving, so a burst stays inside the tick's kick rectangles.
+const WAKE_PX: usize = 48;
+/// Fastest a round sets liquid moving, m/s: the splash at entry and the wake along its track. A 4 g round handing its
+/// momentum to 3.4 g pixels would throw them at tens of m/s; the real cavity spreads that over many more pixels.
+const SPLASH_MAX_M_S: f32 = 2.5;
+/// A splashed pixel rises at this share of `SPLASH_MAX_M_S`, the draw adding up to `SPLASH_UP_DRAW` more.
+const SPLASH_UP_MIN: f32 = 0.6;
+const SPLASH_UP_DRAW: f32 = 0.4;
+/// A splashed pixel's sideways speed as a share of its rise, `SPLASH_SIDE_MIN` plus a draw of up to `SPLASH_SIDE_DRAW`.
+const SPLASH_SIDE_MIN: f32 = 0.3;
+const SPLASH_SIDE_DRAW: f32 = 0.4;
+/// Share of the rise a splashed pixel is thrown back against the round's path.
+const SPLASH_BACK: f32 = 0.3;
+
+/// Half-pixel steps from the entry whose energy digs the crater there: 4 px, 6 cm at the viewer's scale.
+const ZONE_STEPS: usize = 8;
+/// The crater's radius is `(CRATER_COUPLING E / Y)^(1/3)`, E the energy the round gave the zone, Y the material's
+/// `impact_pa`. Above 1 because Y is a strength and not the work to throw a cubic metre out. Fitted at 1.5 cm a pixel:
+/// a 5.56 round into sand digs a 7 px radius, a 9 mm 4.6, a buckshot pellet 3.8.
+const CRATER_COUPLING: f32 = 3.5;
+/// Largest crater, px, and the fewest cells a crater is worth drawing for.
+const CRATER_MAX_PX: f32 = 14.0;
+const CRATER_MIN_PX: f32 = 1.2;
+/// Most cells one crater throws, so a burst stays inside the tick's kick rectangles.
+const CRATER_MAX_CELLS: usize = 260;
+/// Share of the zone's energy the ejecta carry off.
+const CRATER_EJECT_SHARE: f32 = 0.05;
+/// The ejecta curtain leaves this far from the surface normal, rad (45 deg), spread by a draw of up to the second.
+const CURTAIN_RAD: f32 = 0.785;
+const CURTAIN_SPREAD_RAD: f32 = 0.35;
+/// Slowest an ejected cell leaves, m/s.
+const CRATER_V_MIN_M_S: f32 = 1.0;
+/// A crater at the stop point only if the round stopped this shallow, px.
+const SHALLOW_PX: f32 = 12.0;
+/// Scorch, 0 to 15: struck pixels and thrown ejecta, and the rim of a crater.
+pub const SCORCH_TRACK: u8 = 9;
+pub const SCORCH_EJECTA: u8 = 7;
+pub const SCORCH_RIM: u8 = 6;
+/// Dust events a crater reports to the page, at most.
+const DUST_MAX: usize = 28;
 /// The kinds of event a strike reports, the first of its six numbers.
 pub const CHIP: f32 = 1.0;
 pub const SPARK: f32 = 2.0;
+/// A grain of `material` thrown by a crater or a blast: x, y, vx, vy, material.
+pub const DUST: f32 = 3.0;
 
 /// The impacts' memory between strikes: ground damage carried over, the particles the page sprays and the count of
 /// those the solver refused.
@@ -80,14 +128,21 @@ pub struct Impacts {
 #[derive(Clone, Debug, Default)]
 pub struct Strike {
     pub end: [f32; 4],
-    /// Six numbers an event: kind ([`CHIP`] or [`SPARK`]), x, y in world pixels, vx, vy in m/s, material.
+    /// Six numbers an event: kind ([`CHIP`], [`SPARK`] or [`DUST`]), x, y in world pixels, vx, vy in m/s, material.
     pub events: Vec<f32>,
-    /// Energy spent on breaking and throwing, broken or carried as damage, J.
+    /// Energy spent on the matter a round bored through (breaking, throwing, heat), J.
     pub spent_j: f32,
     /// Energy lost to liquid, J.
     pub wet_j: f32,
     /// Energy lost at ricochets and on stopping against what nothing breaks, J.
     pub glanced_j: f32,
+    /// Track in solid matter, px.
+    pub depth_px: f32,
+    /// Largest crater dug, px radius.
+    pub crater_px: f32,
+    /// Cells thrown loose, and the fastest, m/s.
+    pub ejecta: u32,
+    pub eject_vmax: f32,
 }
 
 impl Strike {
@@ -101,10 +156,46 @@ impl Strike {
     pub fn chips(&self) -> usize {
         self.events.as_chunks::<6>().0.iter().filter(|e| e[0] == CHIP).count()
     }
+
+    pub fn dust(&self) -> usize {
+        self.events.as_chunks::<6>().0.iter().filter(|e| e[0] == DUST).count()
+    }
 }
 
-/// Flies a round of `mass_kg` from world pixel (x, y) at `v` m/s for `dt` seconds through the matter.
-pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): (f32, f32), v: [f32; 2], mass_kg: f32, dt: f32) -> Strike {
+/// Speed after `dl` metres of Poncelet resistance (the round's frontal area `area` m², mass `mass` kg) through
+/// matter of density `rho` kg/m³ and strength `r` Pa: `m v dv/dl = -A (r + cd rho v² / 2)`, exact for constant
+/// coefficients. With `a = cd rho A / m` and `b = 2 A r / m`, `v² -> (v² + b/a) e^(-a dl) - b/a`, floored at zero.
+pub fn poncelet_speed(v: f32, dl: f32, mass: f32, area: f32, rho: f32, r: f32, cd: f32) -> f32 {
+    let a = cd * rho * area / mass;
+    let b = 2.0 * area * r / mass;
+    if a <= 0.0 {
+        return (v * v - b * dl).max(0.0).sqrt();
+    }
+    let k = b / a;
+    ((v * v + k) * (-a * dl).exp() - k).max(0.0).sqrt()
+}
+
+/// Depth a round of `mass` kg and frontal area `area` m² goes at `v0` m/s before it stops, m, in closed form:
+/// `D = m / (cd rho A) ln(1 + cd rho v0² / (2 r))`. Infinite with no strength (`r` = 0): the speed then only decays.
+pub fn poncelet_depth_m(v0: f32, mass: f32, area: f32, rho: f32, r: f32, cd: f32) -> f32 {
+    if r <= 0.0 {
+        return f32::INFINITY;
+    }
+    mass / (cd * rho * area) * (1.0 + cd * rho * v0 * v0 / (2.0 * r)).ln()
+}
+
+/// The coefficients a round meets in a pixel of `kind`: drag coefficient and the growth of its frontal area.
+fn coefficients(kind: Kind) -> (f32, f32) {
+    match kind {
+        Kind::Liquid => (CD_LIQUID, 1.0),
+        Kind::Grains => (CD_SOLID, GRANULAR_AREA),
+        _ => (CD_SOLID, GROUND_AREA),
+    }
+}
+
+/// Flies a round of `mass_kg` and `diameter_m` from world pixel (x, y) at `v` m/s for `dt` seconds through the matter.
+#[allow(clippy::too_many_arguments)]
+pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): (f32, f32), v: [f32; 2], mass_kg: f32, diameter_m: f32, dt: f32) -> Strike {
     let s = m.pixel_m();
     let cell_m3 = s * s * s;
     let mut speed = (v[0] * v[0] + v[1] * v[1]).sqrt();
@@ -112,13 +203,26 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
     if !(speed.is_finite() && speed > 0.0 && mass_kg > 0.0) {
         return out;
     }
+    let area0 = std::f32::consts::PI * 0.25 * diameter_m * diameter_m;
+    let dl = s / MARCH_PER_PX;
     let (w, h) = m.size();
     let (mut px, mut py) = (x, y);
     let (mut dx, mut dy) = (v[0] / speed, v[1] / speed);
     let mut energy = 0.5 * mass_kg * speed * speed;
     let steps = ((speed * dt / s) * MARCH_PER_PX).ceil().min(MARCH_MAX) as usize;
     let (mut wet, mut last) = (0usize, (i32::MIN, i32::MIN));
+    // The track: each solid cell the round was in and the energy it gave it, and the entry the crater is dug at.
+    let mut track: Vec<((i32, i32), f32)> = Vec::new();
+    let mut entry: Option<Entry> = None;
+    let (mut solid_steps, mut zone_e, mut total_e) = (0usize, 0.0f32, 0.0f32);
+    let mut stopped = false;
+    let mut t = 0.0f32;
     for _ in 0..steps {
+        // The tick's time buys only so much path once the round has slowed.
+        t += dl / speed;
+        if t > dt {
+            break;
+        }
         let (ox, oy) = (px, py);
         px += dx / MARCH_PER_PX;
         py += dy / MARCH_PER_PX;
@@ -131,14 +235,17 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
         match c.kind {
             Kind::Empty => continue,
             Kind::Liquid => {
-                let before = energy;
-                energy *= (-0.5 * s / LIQUID_DECAY_M).exp();
-                out.wet_j += before - energy;
+                let rho = props.map_or(LIQUID_DENSITY_DEFAULT, |p| p.density_kg_m3);
                 let was = speed;
-                speed = (2.0 * energy / mass_kg).sqrt();
+                speed = poncelet_speed(speed, dl, mass_kg, area0, rho, 0.0, CD_LIQUID);
+                out.wet_j += 0.5 * mass_kg * (was * was - speed * speed);
+                energy = 0.5 * mass_kg * speed * speed;
+                if speed < SPENT_M_S {
+                    break;
+                }
                 if (cx, cy) != last && wet < WAKE_PX {
                     last = (cx, cy);
-                    let pm = props.map_or(LIQUID_DENSITY_DEFAULT, |p| p.density_kg_m3) * cell_m3;
+                    let pm = rho * cell_m3;
                     wet += wake(m, draws, (cx, cy), (dx, dy), mass_kg * 2.0 * (was - speed) / pm.max(1e-6), wet == 0);
                 }
                 continue;
@@ -166,9 +273,12 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
             out.glanced_j += before - energy;
             sparks(&mut out.events, draws, (ox, oy), (dx, dy), SPARKS_RICOCHET);
             if pa > 0.0 {
-                let spent = hit(m, im, draws, &mut out.events, (cx, cy), energy, (nx, ny), (dx, dy));
-                out.spent_j += spent;
-                energy -= spent;
+                // The glance chips the surface under it: what it lost is the dent's energy.
+                if entry.is_none() {
+                    entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+                }
+                zone_e += (before - energy) * 0.5;
+                note(&mut track, (cx, cy), (before - energy) * 0.5);
             }
             (px, py) = (ox, oy);
             continue;
@@ -176,18 +286,53 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
         if pa <= 0.0 {
             continue;
         }
-        // One pixel wide: a round bores a track its own size and buries itself, it does not dig.
-        let spent = hit(m, im, draws, &mut out.events, (cx, cy), energy, (nx, ny), (dx, dy));
-        out.spent_j += spent;
-        energy -= spent;
-        if energy <= 0.0 {
-            speed = 0.0;
+        // Poncelet resistance on the round's frontal area, grown by what the matter does to it.
+        let (cd, grow) = coefficients(c.kind);
+        let rho = props.map_or(LIQUID_DENSITY_DEFAULT, |p| p.density_kg_m3);
+        let was = speed;
+        speed = poncelet_speed(speed, dl, mass_kg, area0 * grow, rho, pa, cd);
+        let lost = 0.5 * mass_kg * (was * was - speed * speed);
+        energy = 0.5 * mass_kg * speed * speed;
+        out.spent_j += lost;
+        total_e += lost;
+        if entry.is_none() {
+            entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+        }
+        if solid_steps < ZONE_STEPS {
+            zone_e += lost;
+        }
+        solid_steps += 1;
+        note(&mut track, (cx, cy), lost);
+        if speed <= 0.0 {
+            stopped = true;
             break;
         }
-        speed = (2.0 * energy / mass_kg).sqrt();
+    }
+    out.depth_px = solid_steps as f32 / MARCH_PER_PX;
+    for ((cx, cy), de) in track {
+        let (n, d) = entry.map_or(((0.0, -1.0), (dx, dy)), |e| (e.1, e.2));
+        hit(m, im, draws, &mut out.events, (cx, cy), de, n, d);
+    }
+    if let Some((at, n, d)) = entry {
+        excavate(m, draws, &mut out, at, n, d, zone_e);
+        if stopped && out.depth_px <= SHALLOW_PX {
+            let rest = (total_e - zone_e).max(0.0);
+            excavate(m, draws, &mut out, (px, py), n, d, rest);
+        }
     }
     out.end = [px, py, dx * speed, dy * speed];
     out
+}
+
+/// Where a round met the matter: the point, the surface normal there, the round's direction.
+type Entry = ((f32, f32), (f32, f32), (f32, f32));
+
+/// Adds `de` joules to `cell` in the track, merging with the one before it.
+fn note(track: &mut Vec<((i32, i32), f32)>, cell: (i32, i32), de: f32) {
+    match track.last_mut() {
+        Some(t) if t.0 == cell => t.1 += de,
+        _ => track.push((cell, de)),
+    }
 }
 
 /// The surface's outward normal at (x, y) from the empty pixels around it, else back along the path.
@@ -259,6 +404,73 @@ fn hit(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, events: &mut Ve
         }
     }
     cost - taken
+}
+
+/// Digs the crater `energy` joules make at `at`: the loose cells within its radius, thrown as a curtain 45 degrees off
+/// the surface normal `n` toward the side the round came from (`d` its direction), the fastest from the middle.
+fn excavate(m: &mut impl Matter, draws: &mut Draws, out: &mut Strike, at: (f32, f32), n: (f32, f32), d: (f32, f32), energy: f32) {
+    let s = m.pixel_m();
+    let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
+    let Some(pa) = (-1..=1).chain([2, -2]).flat_map(|j| (-1..=1).map(move |i| (i, j))).find_map(|(i, j)| {
+        let c = cell(m, cx + i, cy + j);
+        (c.kind == Kind::Grains).then(|| m.props(c.material).map_or(0.0, |p| p.impact_pa)).filter(|&p| p > 0.0)
+    }) else {
+        return;
+    };
+    let r = ((CRATER_COUPLING * energy / pa).cbrt() / s).min(CRATER_MAX_PX);
+    if r < CRATER_MIN_PX {
+        return;
+    }
+    out.crater_px = out.crater_px.max(r);
+    let ri = r.ceil() as i32;
+    let mut cells: Vec<(i32, i32, f32)> = Vec::new();
+    for j in -ri..=ri {
+        for i in -ri..=ri {
+            let dist = ((i * i + j * j) as f32).sqrt();
+            let c = cell(m, cx + i, cy + j);
+            if dist <= r && c.kind == Kind::Grains && m.props(c.material).is_some_and(|p| p.impact_pa > 0.0) {
+                cells.push((cx + i, cy + j, dist));
+            }
+        }
+    }
+    if cells.is_empty() {
+        return;
+    }
+    cells.sort_by(|a, b| a.2.total_cmp(&b.2));
+    cells.truncate(CRATER_MAX_CELLS);
+    let back = -(d.0 * n.0 + d.1 * n.1);
+    let (tx, ty) = (-d.0 - back * n.0, -d.1 - back * n.1);
+    let tl = (tx * tx + ty * ty).sqrt();
+    let share = CRATER_EJECT_SHARE * energy / cells.len() as f32;
+    let dust_every = (cells.len() / DUST_MAX).max(1);
+    for (k, &(x, y, dist)) in cells.iter().enumerate() {
+        if !m.room() {
+            break;
+        }
+        let c = cell(m, x, y);
+        let Some(p) = m.props(c.material) else { continue };
+        let mass = (p.density_kg_m3 * s * s * s).max(1e-6);
+        let fall = 1.0 - 0.7 * dist / r;
+        let v = (2.0 * share / mass).sqrt().min(EJECT_MAX_M_S) * fall;
+        let v = v.max(CRATER_V_MIN_M_S.min(EJECT_MAX_M_S));
+        let (ux, uy) = if tl > 1e-3 {
+            (tx / tl, ty / tl)
+        } else if draws.unit() < 0.5 {
+            (n.1, -n.0)
+        } else {
+            (-n.1, n.0)
+        };
+        let a = CURTAIN_RAD + (draws.unit() - 0.5) * 2.0 * CURTAIN_SPREAD_RAD;
+        let vel = clamp_speed([(n.0 * a.cos() + ux * a.sin()) * v, (n.1 * a.cos() + uy * a.sin()) * v]);
+        if m.kick(x, y, vel) {
+            m.vacate(x, y);
+            out.ejecta += 1;
+            out.eject_vmax = out.eject_vmax.max((vel[0] * vel[0] + vel[1] * vel[1]).sqrt());
+            if k % dust_every == 0 && out.dust() < DUST_MAX {
+                out.events.extend_from_slice(&[DUST, x as f32 + 0.5, y as f32 + 0.5, vel[0], vel[1], f32::from(c.material)]);
+            }
+        }
+    }
 }
 
 /// A solver cell's pixels from its lowest, leftmost.

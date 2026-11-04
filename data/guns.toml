@@ -5,6 +5,8 @@
 #   speed_m_s     muzzle speed; each pellet varies by `speed_jitter` (jp-play) around it
 #   spread_rad    half the cone a round leaves in, drawn uniform
 #   pellets       rounds a shot
+#   diameter_mm   the round's calibre, which sets its frontal area for Poncelet drag (jp-play impact.rs)
+#   propellant_g  powder burnt per shot; its gas blasts loose matter near the muzzle
 #   fuse_s        a fused gun throws a grenade that bursts after this long into `frags` fragments of `frag_mass_kg`
 #                 at `frag_speed_m_s`, spread evenly round the circle
 
@@ -15,6 +17,8 @@ mass_kg = 0.004
 speed_m_s = 900.0
 spread_rad = 0.012
 pellets = 1
+diameter_mm = 5.7
+propellant_g = 3.0
 source = "5.56 mm rifle round: 4 g at about 900 m/s, at an M4's cyclic rate of 780 rpm (13 a second)"
 
 [[gun]]
@@ -24,6 +28,8 @@ mass_kg = 0.0035
 speed_m_s = 400.0
 spread_rad = 0.07
 pellets = 9
+diameter_mm = 8.4
+propellant_g = 2.0
 source = "00 buckshot: nine pellets of about 3.5 g at about 400 m/s"
 
 [[gun]]
@@ -37,6 +43,8 @@ fuse_s = 1.6
 frags = 48
 frag_mass_kg = 0.0005
 frag_speed_m_s = 700.0
+diameter_mm = 40.0
+frag_diameter_mm = 5.0
 source = "40 mm grenade: 230 g at about 22 m/s off the shoulder; fragments of half a gram at 700 m/s, chosen for the demo"
 
 # Last, so the indices the demo and the cases use stay put.
@@ -47,4 +55,6 @@ mass_kg = 0.008
 speed_m_s = 360.0
 spread_rad = 0.015
 pellets = 1
+diameter_mm = 9.0
+propellant_g = 0.4
 source = "9 mm Parabellum, 124 grain: 8 g at about 360 m/s; semi-automatic, so a shot a press, 5 a second only as fast as a finger pulls"

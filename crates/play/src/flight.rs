@@ -9,7 +9,7 @@ const SPEED_JITTER: f32 = 0.04;
 /// A round whose path turns by more than this in one step has ricocheted, rad.
 const RICOCHET_TURN_RAD: f32 = 0.35;
 /// A round slower than this is spent, m/s: it no longer breaks anything the game shows.
-const ROUND_SPENT_M_S: f32 = 30.0;
+const ROUND_SPENT_M_S: f32 = crate::impact::SPENT_M_S;
 /// Longest a round flies, s.
 const ROUND_LIFE_S: f32 = 2.0;
 /// Share of its speed a grenade keeps off a surface, reversed, and of its speed along the ground on landing.
@@ -30,6 +30,8 @@ pub struct Round {
     /// m/s.
     pub v: [f32; 2],
     pub mass_kg: f32,
+    /// Calibre, m.
+    pub diameter_m: f32,
     pub age_s: f32,
 }
 
@@ -80,7 +82,15 @@ impl Flight {
             let v = [a.cos() * s, a.sin() * s];
             match g.fuse_s {
                 Some(fuse_s) => self.nades.push(Nade { x, y, v, fuse_s, gun }),
-                None => self.rounds.push(Round { id: self.shots * PER_SHOT + i64::from(p), x, y, v, mass_kg: g.mass_kg, age_s: 0.0 }),
+                None => self.rounds.push(Round {
+                    id: self.shots * PER_SHOT + i64::from(p),
+                    x,
+                    y,
+                    v,
+                    mass_kg: g.mass_kg,
+                    diameter_m: g.diameter_mm * 1e-3,
+                    age_s: 0.0,
+                }),
             }
         }
         impulse
@@ -102,7 +112,7 @@ impl Flight {
             r.age_s += dt;
             let (from, v0) = ([r.x, r.y], r.v);
             let s0 = v0[0].hypot(v0[1]);
-            let st = strike(m, im, draws, (r.x, r.y), r.v, r.mass_kg, dt);
+            let st = strike(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt);
             let [x, y, vx, vy] = st.end;
             (r.x, r.y, r.v) = (x, y, [vx, vy]);
             let s1 = vx.hypot(vy);
@@ -145,7 +155,7 @@ impl Flight {
                     let a = (f as f32 / gun.frags as f32) * std::f32::consts::TAU + draws.unit() * FRAG_JITTER_RAD;
                     let v = [a.cos() * gun.frag_speed_m_s, a.sin() * gun.frag_speed_m_s];
                     let id = -(self.bursts * PER_BURST + i64::from(f) + 1);
-                    self.rounds.push(Round { id, x: n.x, y: n.y, v, mass_kg: gun.frag_mass_kg, age_s: 0.0 });
+                    self.rounds.push(Round { id, x: n.x, y: n.y, v, mass_kg: gun.frag_mass_kg, diameter_m: gun.frag_diameter_mm * 1e-3, age_s: 0.0 });
                 }
             }
             out.push(Flown::Blast { at: [n.x, n.y] });
