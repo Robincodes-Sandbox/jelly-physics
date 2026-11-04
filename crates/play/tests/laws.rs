@@ -287,6 +287,10 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
                     blasts += 1;
                     seen.extend(at);
                 }
+                Flown::Muzzle { at, strike, .. } => {
+                    seen.extend(at);
+                    seen.extend(strike.events);
+                }
             }
         }
         p.place(&mut g);
@@ -345,4 +349,53 @@ fn a_grenade_falls_rests_on_the_ground_and_bursts_into_its_fragments() {
     assert!(speeds.iter().all(|s| (s - p.guns[2].frag_speed_m_s).abs() < 1e-2));
     let net = p.flight.rounds.iter().fold([0.0f32; 2], |a, r| [a[0] + r.v[0], a[1] + r.v[1]]);
     assert!(net[0].hypot(net[1]) < 0.02 * p.guns[2].frag_speed_m_s * frags as f32, "fragments spread evenly: net {net:?}");
+}
+
+/// One shot of gun `name` fired level along +x at `into` (its face at x = 100) from `x`, the flights run to rest:
+/// penetration px, crater radius px (the largest of the rounds', the muzzle's), cells thrown, fastest throw m/s and
+/// dust events.
+fn shoot(name: &str, into: &str, x: f32) -> (f32, f32, u32, f32, usize) {
+    let mut g = Grid::new(900, 120);
+    g.fill(into, (100, 0), (900, 120));
+    let mut p = Play::new(5).unwrap();
+    let gun = p.guns.iter().position(|g| g.name == name).unwrap();
+    p.fire(gun, x, 60.5, 0.0);
+    let (mut deep, mut crater, mut ej, mut vmax, mut dust) = (0.0f32, 0.0f32, 0u32, 0.0f32, 0usize);
+    for _ in 0..40 {
+        for f in p.fly(&mut g, TICK_S) {
+            let st = match &f {
+                Flown::Round { strike, .. } | Flown::Muzzle { strike, .. } => strike,
+                Flown::Blast { .. } => continue,
+            };
+            if let Flown::Round { .. } = f {
+                deep = deep.max(st.end[0] - 100.0);
+            }
+            crater = crater.max(st.crater_px);
+            ej += st.ejecta;
+            vmax = vmax.max(st.eject_vmax);
+            dust += st.dust();
+        }
+    }
+    (deep, crater, ej, vmax, dust)
+}
+
+/// Each gun into sand and water at point blank (muzzle 2 px off the face, 3 cm) and about a metre off: the numbers a
+/// player sees, printed with `--nocapture`, and the orderings they must keep.
+#[test]
+fn the_shot_table() {
+    println!("{:8} {:6} {:>6} {:>10} {:>9} {:>7} {:>7} {:>5}", "gun", "into", "range", "depth px", "crater px", "ejecta", "vmax", "dust");
+    for name in ["rifle", "pistol", "shotgun"] {
+        let mut sand = Vec::new();
+        for into in ["sand", "water"] {
+            for (label, x) in [("blank", 98.0), ("1 m", 33.0)] {
+                let r = shoot(name, into, x);
+                println!("{name:8} {into:6} {label:>6} {:10.1} {:9.1} {:7} {:7.2} {:5}", r.0, r.1, r.2, r.3, r.4);
+                if into == "sand" {
+                    sand.push(r);
+                }
+            }
+        }
+        assert!(sand[0].2 > sand[1].2, "{name}: the muzzle blast throws more at point blank ({} against {})", sand[0].2, sand[1].2);
+        assert!(sand[0].3 <= jp_play::impact::EJECT_MAX_M_S + 1e-3, "{name}: ceilings hold");
+    }
 }

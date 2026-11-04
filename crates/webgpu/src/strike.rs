@@ -197,7 +197,7 @@ impl GpuView {
     /// One game step, one engine tick long, of everything in flight. Returns, as numbers: the rounds and grenades in
     /// flight after it; x, y, fuse of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
     /// the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
-    /// an event, as `jp_play::Strike::floats`) and per burst (2, x, y).
+    /// an event, as `jp_play::Strike::floats`) per burst (2, x, y) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
     pub fn fly(&mut self) -> Vec<f32> {
         let dt = self.tick_s;
         let (mut world, play) = self.world();
@@ -215,6 +215,10 @@ impl GpuView {
                     out.extend(s);
                 }
                 Flown::Blast { at } => out.extend_from_slice(&[2.0, at[0], at[1]]),
+                Flown::Muzzle { at, aim, strike } => {
+                    out.extend_from_slice(&[3.0, at[0], at[1], aim, strike.events.len() as f32]);
+                    out.extend_from_slice(&strike.events);
+                }
             }
         }
         out

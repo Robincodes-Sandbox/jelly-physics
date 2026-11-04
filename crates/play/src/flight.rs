@@ -53,12 +53,16 @@ pub enum Flown {
     Round { id: i64, mass_kg: f32, from: [f32; 2], v0: f32, strike: Strike, ricochet: bool, done: bool },
     /// A grenade burst at (x, y).
     Blast { at: [f32; 2] },
+    /// A shot's muzzle gas at (x, y), aimed `aim` rad from +x: what it blew loose, in the strike's events.
+    Muzzle { at: [f32; 2], aim: f32, strike: Strike },
 }
 
 #[derive(Default)]
 pub struct Flight {
     pub rounds: Vec<Round>,
     pub nades: Vec<Nade>,
+    /// Muzzle blasts of shots fired since the last step: x, y, aim, propellant kg, muzzle speed.
+    muzzles: Vec<([f32; 2], f32, f32, f32)>,
     shots: i64,
     bursts: i64,
 }
@@ -68,12 +72,16 @@ impl Flight {
     pub fn clear(&mut self) {
         self.rounds.clear();
         self.nades.clear();
+        self.muzzles.clear();
     }
 
     /// A shot of `g` (index `gun`) from (x, y) aimed `aim_rad` from +x, each round drawn into the spread and its speed
     /// into the jitter. Returns the momentum it carries, N s.
     pub fn fire(&mut self, gun: usize, g: &Gun, (x, y): (f32, f32), aim_rad: f32, draws: &mut Draws) -> f32 {
         self.shots += 1;
+        if g.propellant_g > 0.0 && g.fuse_s.is_none() {
+            self.muzzles.push(([x, y], aim_rad, g.propellant_g * 1e-3, g.speed_m_s));
+        }
         let mut impulse = 0.0;
         for p in 0..g.pellets {
             let a = aim_rad + (draws.unit() - 0.5) * 2.0 * g.spread_rad;
@@ -119,6 +127,11 @@ impl Flight {
             let ricochet = s1 > 0.0 && vx * v0[0] + vy * v0[1] < RICOCHET_TURN_RAD.cos() * s0 * s1;
             let done = s1 < ROUND_SPENT_M_S || x < 0.0 || x >= w as f32 || y < 0.0 || y >= h as f32 || r.age_s > ROUND_LIFE_S;
             out.push(Flown::Round { id: r.id, mass_kg: r.mass_kg, from, v0: s0, strike: st, ricochet, done });
+        }
+        // The gas after the rounds have bored their lines, so it cannot open the way ahead of them.
+        for (at, aim, kg, speed) in std::mem::take(&mut self.muzzles) {
+            let st = crate::impact::muzzle_blast(m, draws, (at[0], at[1]), aim, kg, speed);
+            out.push(Flown::Muzzle { at, aim, strike: st });
         }
         let mut i = 0;
         self.rounds.retain(|_| {
