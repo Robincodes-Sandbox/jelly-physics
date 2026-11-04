@@ -30,6 +30,9 @@ failing case's numbers here. Bands are never widened.
   after a glass sole row (below). GPU cases phase/* 7 PASS (sand-melts-to-glass, snow-melts-under-tool,
   snow-in-warm-water, lava-sets among them), flour/heap and pore flow PASS, flour/water the known WRONG. Tickets #135,
   #149, #150.
+- steam-detail (9b7bce7) at d1d272f: build ok; jp-play, jp-materials, jp-character, jp-gpu, jp-harness, jp-webgpu tests
+  ok. GPU cases: phase/* 7 PASS after re-basing melting's two tool cases (below), heat-tool/* 6 PASS. Tickets #125,
+  #126, #136, #154 (its fire-depth WRONGs stay as recorded on the branch: look/fire-pool, spread; #167, #168).
 
 ## Conflicts and resolutions
 
@@ -49,9 +52,18 @@ failing case's numbers here. Bands are never widened.
   and the glasses move to alt+6 and alt+7 (melting's section in branches.md says so). index.html: one comment.
   character.toml: a glass sole (tan 35 deg, 0.70); the traction test wants a row for every standing material.
   branches.md: both sections. Wasm: integrate's.
+- steam-detail: heat.rs and heat.wgsl, a clash in the heat pass's out words. Melting tallied its phase-change
+  bookkeeping (mass_j) in out[11] and cleared 9 to 11 after each read; steam-detail uses out[11] to 13 for the pool
+  column's sources, zeroed every tick in gas.wgsl. Melting's tally moved to the free word 14 (words 16 on are its
+  per-row balances); the read is 60 bytes, then 9, 10 and 14 are cleared. settings.toml: steam-detail's flux tool
+  (low, medium, high, max W/m2) with melting's tool_max_c 3000; tool_k_s dropped (nothing reads it). measure.rs: both
+  sets of units. Melting's phase/sand-melts-to-glass and phase/snow-melts-under-tool were written for the old 500 K/s
+  tool and went WRONG under the flux tool (sand t_max 389 C, no melt; snow no melt). Their setups now name the max
+  setting (1e7 W/m2, which steam-detail's settings say the melting branch needs) and hold 15 s (was 10) and 3 s (was
+  0.6); bands unchanged; both PASS. STATE.md, backport.md, branches.md: both sides. Wasm: integrate's.
 
 ## Gate and checks
 
 ## Next
 
-1. merge steam-detail (heat.rs, measure.rs, settings.toml conflict with melting)
+1. merge guns (ROBIN-TODO.md conflicts)
