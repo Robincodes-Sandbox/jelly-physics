@@ -5,7 +5,7 @@
 // settle, eroded by ERODE px), the share of pixels that changed, the same by distance ring from the drop, and the
 // engine's own numbers (GpuView.take_motion: particles, asleep, moving shares, speed percentiles).
 // node tools/jitter-viewer.mjs [url] [material ...]   env: POUR (5) SETTLE (20) DROP (0.5) AFTER (20) ERODE (6)
-//   OUT (/tmp/jitterv) SAVE (a still of the settled pile and the frame list for the strip, 0/1)
+//   HZ (cap requestAnimationFrame at this rate, e.g. 60; headless runs about 240)  OUT (/tmp/jitterv) SAVE (a still of the settled pile and the frame list for the strip, 0/1)
 // Wait for the GPU first (the gpuwait function of the working notes); this process's name is in its pattern.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const url = args[0]?.startsWith('http') ? args.shift() : 'https://pixel-game-4.projects.localhost/b/stability/';
 const mats = args.length ? args : ['sand'];
-const { POUR = '5', SETTLE = '20', DROP = '0.5', AFTER = '20', ERODE = '6', OUT = '/tmp/jitterv', SAVE = '0', TAP = '', SHOTS = '0' } = process.env;
+const { POUR = '5', SETTLE = '20', DROP = '0.5', AFTER = '20', ERODE = '6', OUT = '/tmp/jitterv', SAVE = '0', TAP = '', SHOTS = '0', HZ = '' } = process.env;
 const key = { sand: 'Digit2' };
 
 // In the page: wraps requestAnimationFrame so `sample` runs after each viewer callback.
@@ -113,6 +113,11 @@ for (const mat of mats) {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log(`pageerror ${e.message}`));
+  if (HZ) await page.addInitScript((hz) => {
+    const raf = window.requestAnimationFrame.bind(window); let last = -1e9;
+    const step = 1000 / hz - 1;
+    window.requestAnimationFrame = (cb) => raf(function tick(t) { if (t - last < step) return raf(tick); last = t; cb(t); });
+  }, Number(HZ));
   await page.addInitScript(install);
   await page.goto(url);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
