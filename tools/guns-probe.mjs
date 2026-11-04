@@ -98,21 +98,38 @@ try {
   console.log('entry', ex.toFixed(1), ey.toFixed(1), 'normal', nx.toFixed(2), ny.toFixed(2), 'incidence deg', (Math.acos(-dot) * 180 / Math.PI).toFixed(0));
   // Debris: in each frame after the first, particles within 40 px of the entry moving at 1.5 m/s or more whose position
   // is outside the pre-shot matter (in the air), counted once by their index at the frame they first appear fast.
+  // The copy carries no ids, so identity is by continuity: a qualifying particle within TRACK_PX of one that qualified
+  // in the previous frame is the same particle; otherwise it is new. `peak` is the most qualifying at once in a frame,
+  // a floor on the unique count; `tracked` is the unique count by that continuity; `slots` is the old per-frame
+  // dedup, which counts a moving particle again as it crosses a 3 px bin and is kept only to show the overcount.
+  const TRACK_PX = 6;
   const seen = new Set();
   const deb = [];
+  let prev = [], peak = 0, slots = 0;
   frames.forEach((f, fi) => {
+    const now = [];
     for (let i = 0; i < f.c.length; i += 5) {
       const [x, y, vx, vy] = [f.c[i], f.c[i + 1], f.c[i + 2], f.c[i + 3]];
       const sp = Math.hypot(vx, vy);
       if (sp < 1.5 || Math.hypot(x - ex, y - ey) > 45) continue;
       if (has(b, Math.floor(x), Math.floor(y))) continue;
+      if (vx * nx + vy * ny <= 0) continue;
       const key2 = `${Math.round(x / 3)},${Math.round(y / 3)},${Math.round(vx)},${Math.round(vy)}`;
-      if (seen.has(key2)) continue;
-      seen.add(key2);
-      // Away from the surface: against the incoming direction or along the normal.
-      if (vx * nx + vy * ny > 0) deb.push({ sp, a_n: ang([vx, vy], [nx, ny]), a_r: ang([vx, vy], refl), x, y, f: fi });
+      if (!seen.has(key2)) { seen.add(key2); slots++; }
+      now.push([x, y]);
+      if (!prev.some((q) => Math.hypot(q[0] - x, q[1] - y) < TRACK_PX)) deb.push({ sp, a_d: ang([vx, vy], [dx, dy]), a_n: ang([vx, vy], [nx, ny]), a_r: ang([vx, vy], refl), x, y, f: fi });
     }
+    peak = Math.max(peak, now.length);
+    prev = now;
   });
+  console.log('of those moving within 45 deg of the round (shoved along its path, not thrown off the surface):', deb.filter((d) => d.a_d < 45).length, ' faster than 3 m/s:', deb.filter((d) => d.sp > 3).length);
+  console.log('debris counts: tracked unique', deb.length, ' peak in one frame', peak, ' old 3 px-bin count', slots);
+  {
+    const dist = deb.map((d) => Math.hypot(d.x - ex, d.y - ey)).sort((p, q) => p - q);
+    const q = (f) => (dist[Math.floor(f * (dist.length - 1))] ?? 0).toFixed(1);
+    const sp = deb.map((d) => d.sp).sort((p, q2) => p - q2);
+    console.log('debris first seen at px from entry: min', q(0), 'median', q(0.5), 'max', q(1), ' speed median', (sp[Math.floor(sp.length / 2)] ?? 0).toFixed(2));
+  }
   const mean = (a) => (a.reduce((s, v) => s + v, 0) / (a.length || 1));
   console.log('debris (leaving the old surface at >= 1.5 m/s, in a 45 px disc):', deb.length, 'mean speed', mean(deb.map((d) => d.sp)).toFixed(2), 'max', Math.max(0, ...deb.map((d) => d.sp)).toFixed(2));
   console.log('angle to the normal, mean deg', mean(deb.map((d) => d.a_n)).toFixed(0), ' to the reflected direction, mean deg', mean(deb.map((d) => d.a_r)).toFixed(0));
@@ -126,19 +143,28 @@ try {
   }
   console.log('rest: pixels emptied', gone, 'filled', came, 'net', gone - came, 'equivalent radius px', Math.sqrt(Math.max(0, gone - came) / Math.PI).toFixed(1), 'farthest emptied px', deepest.toFixed(1));
   // Splash: per frame, particles more than 3 px above the pre-shot surface at the entry, within 40 px across.
-  let maxH = 0, maxN = 0, maxBack = 0;
+  let maxH = 0, maxN = 0, maxBack = 0, maxKg = 0;
   const surf = ty;
+  // Mass aloft: each particle is one pixel of its material (jp-materials pixel_mass_kg), density from data/materials.toml.
+  const { readFileSync } = await import('node:fs');
+  const dens = {};
+  for (const blk of readFileSync(new URL('../data/materials.toml', import.meta.url), 'utf8').split('[[material]]').slice(1)) {
+    const nm = /name = "([^"]+)"/.exec(blk)?.[1], rho = /density_kg_m3 = ([0-9.]+)/.exec(blk)?.[1];
+    if (nm && rho) dens[nm] = Number(rho);
+  }
+  const idName = Object.fromEntries(geo.mats.map((m) => [m.id, m.name]));
+  const pixM = 0.015;
   frames.forEach((f) => {
-    let n = 0, back = 0;
+    let n = 0, back = 0, kg = 0;
     for (let i = 0; i < f.c.length; i += 5) {
       const x = f.c[i], y = f.c[i + 1];
       if (Math.abs(x - ex) > 40 || y < surf + 3) continue;
-      n++; maxH = Math.max(maxH, y - surf);
-      if (f.c[i + 2] * dx + f.c[i + 3] * dy < -1) back++;
+      n++; kg += (dens[idName[f.c[i + 4]]] ?? 0) * pixM ** 3; maxH = Math.max(maxH, y - surf);
+      if (f.c[i + 2] * dx + f.c[i + 3] * dy < -0.5) back++;
     }
-    maxN = Math.max(maxN, n); maxBack = Math.max(maxBack, back);
+    maxN = Math.max(maxN, n); maxBack = Math.max(maxBack, back); maxKg = Math.max(maxKg, kg);
   });
-  console.log('splash: highest particle above the old surface', maxH.toFixed(1), 'px =', (maxH * 0.015).toFixed(2), 'm; most particles aloft at once', maxN, ' of them moving back up the path at most', maxBack);
+  console.log('splash: highest particle above the old surface', maxH.toFixed(1), 'px =', (maxH * 0.015).toFixed(2), 'm; most particles aloft at once', maxN, ' of them moving back up the path at most', maxBack, ' mass aloft at most', (maxKg * 1000).toFixed(1), 'g');
   // The mark: darkest pixel of the canvas within 3 px of the entry against the pile's median brightness there, from a
   // screenshot of the rested pile (the scorch level lives in the material word, which the particle copy does not carry).
   {
@@ -147,6 +173,26 @@ try {
     globalThis.__png = png;
     const { writeFileSync } = await import('node:fs');
     writeFileSync('/tmp/gw/mark.png', png);
+    writeFileSync('/tmp/gw/mark.png', png);
+    // A pixel read: luma of every screen pixel in the crop, the darkest 2 to 4 sim-pixel blob against the crop's median.
+    const r = await page.evaluate(async ({ b64, sc }) => {
+      const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+      const bm = await createImageBitmap(new Blob([bin], { type: 'image/png' }));
+      const cv = new OffscreenCanvas(bm.width, bm.height), cx = cv.getContext('2d');
+      cx.drawImage(bm, 0, 0);
+      const d = cx.getImageData(0, 0, bm.width, bm.height).data, L = [];
+      for (let i = 0; i < d.length; i += 4) L.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
+      const med = [...L].sort((p, q) => p - q)[L.length >> 1];
+      // Mean over a sim-pixel-sized box (sc screen px a side), darkest box.
+      const k = Math.max(1, Math.round(sc)); let best = 1e9, bx = 0, by2 = 0;
+      for (let y = 0; y + k <= bm.height; y++) for (let x = 0; x + k <= bm.width; x++) {
+        let t = 0; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) t += L[(y + j) * bm.width + x + i];
+        t /= k * k; if (t < best) { best = t; bx = x; by2 = y; }
+      }
+      let dark = 0; for (const v of L) if (v < med * 0.6) dark++;
+      return { med, best, bx, by: by2, w: bm.width, h: bm.height, darkSimPx: dark / (k * k) };
+    }, { b64: png.toString('base64'), sc });
+    console.log('mark: crop median luma', r.med.toFixed(0), 'darkest sim-pixel box', r.best.toFixed(0), `(${(100 * r.best / r.med).toFixed(0)}% of median) at`, r.bx, r.by, 'of', r.w, r.h, ' sim pixels under 60% of median:', r.darkSimPx.toFixed(1));
   }
   const by = (c) => { const o = {}; for (let i = 4; i < c.length; i += 5) o[c[i]] = (o[c[i]] ?? 0) + 1; return o; };
   const names = Object.fromEntries(geo.mats.map((m) => [m.id, m.name]));

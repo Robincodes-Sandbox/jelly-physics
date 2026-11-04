@@ -113,6 +113,9 @@ pub const CHIP: f32 = 1.0;
 pub const SPARK: f32 = 2.0;
 /// A grain of `material` thrown by a crater or a blast: x, y, vx, vy, material.
 pub const DUST: f32 = 3.0;
+/// The stretch of a round's path that ran through liquid, for the page's bubble trail (visual only): x, y where it went
+/// in, x, y where it left or stopped, in world pixels, and the liquid's material.
+pub const WAKE: f32 = 4.0;
 
 /// The impacts' memory between strikes: ground damage carried over, the particles the page sprays and the count of
 /// those the solver refused.
@@ -228,6 +231,18 @@ pub fn liquid_cd(speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
     sphere * (1.0 - t * (1.0 - CD_LIQUID / 0.44))
 }
 
+/// Most of its momentum loss a round sends back up its path as a crown while it is in the liquid's first
+/// [`SHARE_RADIUS_LIQUID_PX`] pixels: the displaced liquid has nowhere to go but up the hole it came down.
+const CROWN_MAX: f32 = 0.5;
+/// Reynolds number at which the crown is half what it could be: inertia makes a crown and viscosity (lava, oil) smothers it.
+const CROWN_RE: f32 = 1.0e4;
+
+/// The crown's share for a round at `speed`, `near` the surface it entered by, in a liquid of density `rho` and viscosity `mu`.
+fn crown_share(near: bool, speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
+    let re = rho * speed * diameter_m / mu.max(1e-6);
+    if near { CROWN_MAX * re / (re + CROWN_RE) } else { 0.0 }
+}
+
 /// A round's memory in liquid between ticks: the path it has gone in it, m, and the speed it entered at.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wet {
@@ -250,13 +265,16 @@ struct Loss {
     de: f32,
     radius: f32,
     radial_share: f32,
+    /// Share of `dp` sent back up the path by the liquid behind the nose, with the same again added to the push forward so
+    /// the net is still `dp`; zero past the entry zone and in the grains.
+    crown: f32,
 }
 
 /// Shares the momentum `dp` (N s along `d`) a round lost over a half-pixel step at `at`, and the energy `de` (J) it
 /// lost, among the loose pixels within `radius` px of its nose: the reaction is forward, `dp` shared by 1 - (d/R)^2 / 2, and
 /// `radial_share` of `de` is outward kinetic energy from the nose, by the same weights. Records the sums.
 fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, loss: Loss) {
-    let Loss { at, d, dp, de, radius, radial_share } = loss;
+    let Loss { at, d, dp, de, radius, radial_share, crown } = loss;
     let s = m.pixel_m();
     let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
     let r = radius.ceil() as i32;
@@ -283,17 +301,22 @@ fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, los
     if total <= 0.0 {
         return;
     }
+    // The liquid behind the nose, between it and the free surface, is where displaced liquid can go back up the path.
+    let behind = |dir: (f32, f32)| crown > 0.0 && dir.0 * d.0 + dir.1 * d.1 < -0.2;
+    let total_back: f32 = cells.iter().filter(|c| behind(c.3)).map(|c| c.1).sum();
+    let crown = if total_back > 0.0 { crown } else { 0.0 };
     for &((x, y), w, mass, dir) in &cells {
         if pushes.len() >= cap && !pushes.contains_key(&(x, y)) {
             continue;
         }
-        let f = dp * w / total / mass;
+        let f = dp * (1.0 + crown) * w / total / mass;
+        let back = if behind(dir) { crown * dp * w / total_back / mass } else { 0.0 };
         let vr = (2.0 * radial_share * de * w / total / mass).sqrt();
         let e = pushes.entry((x, y)).or_insert([0.0; 4]);
-        e[0] += d.0 * f + dir.0 * vr;
-        e[1] += d.1 * f + dir.1 * vr;
-        e[2] += d.0 * f;
-        e[3] += d.1 * f;
+        e[0] += d.0 * (f - back) + dir.0 * vr;
+        e[1] += d.1 * (f - back) + dir.1 * vr;
+        e[2] += d.0 * (f - back);
+        e[3] += d.1 * (f - back);
     }
     out.radial_budget_j += radial_share * de;
     out.p_lost[0] += d.0 * dp;
@@ -399,6 +422,7 @@ pub fn strike_wet(
     let cap = if im.push_px == 0 { PUSH_MAX_PX } else { im.push_px.min(PUSH_MAX_PX) };
     let mut entry: Option<Entry> = None;
     let mut wet_entry: Option<((f32, f32), (f32, f32))> = None;
+    let mut wet_last: Option<((f32, f32), u16)> = None;
     let mut solid_steps = 0usize;
     let mut t = 0.0f32;
     for _ in 0..steps {
@@ -435,6 +459,7 @@ pub fn strike_wet(
                 if wet_entry.is_none() {
                     wet_entry = Some(((ox, oy), (dx, dy)));
                 }
+                wet_last = Some(((px, py), c.material));
                 share(
                     m,
                     cap,
@@ -447,6 +472,7 @@ pub fn strike_wet(
                         de: lost,
                         radius: SHARE_RADIUS_LIQUID_PX,
                         radial_share: RADIAL_SHARE_LIQUID,
+                        crown: crown_share(wet.len_m < SHARE_RADIUS_LIQUID_PX * s, was, diameter_m, rho, mu),
                     },
                 );
                 if speed < SPENT_M_S {
@@ -509,7 +535,15 @@ pub fn strike_wet(
                 cap,
                 &mut pushes,
                 &mut out,
-                Loss { at: (px, py), d: (dx, dy), dp: mass_kg * (was - speed), de: lost, radius: SHARE_RADIUS_PX, radial_share: RADIAL_SHARE_GRAINS },
+                Loss {
+                    at: (px, py),
+                    d: (dx, dy),
+                    dp: mass_kg * (was - speed),
+                    de: lost,
+                    radius: SHARE_RADIUS_PX,
+                    radial_share: RADIAL_SHARE_GRAINS,
+                    crown: 0.0,
+                },
             );
         } else {
             hit(m, im, draws, &mut out.events, (cx, cy), lost, (nx, ny), (dx, dy));
@@ -526,6 +560,9 @@ pub fn strike_wet(
         if out.events.is_empty() && pushes.is_empty() {
             sparks(&mut out.events, draws, at, n, SPARKS_RICOCHET);
         }
+    }
+    if let Some(((from, _), (to, liquid))) = wet_entry.zip(wet_last) {
+        out.events.extend_from_slice(&[WAKE, from.0, from.1, to.0, to.1, f32::from(liquid)]);
     }
     out.end = [px, py, dx * speed, dy * speed];
     out
