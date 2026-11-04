@@ -324,8 +324,12 @@ pub fn strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, (x, y): 
             excavate(m, draws, &mut out, (px, py), n, d, rest);
         }
     }
-    if let Some((at, ..)) = entry {
+    if let Some((at, n, _)) = entry {
         stain(m, at, STAIN_PX, SCORCH_TRACK);
+        // A round into a pit already dug can find nothing loose to throw; it still shows where it landed.
+        if out.events.is_empty() {
+            sparks(&mut out.events, draws, at, n, SPARKS_RICOCHET);
+        }
     }
     out.end = [px, py, dx * speed, dy * speed];
     out
