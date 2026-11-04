@@ -52,10 +52,10 @@ represented by the liquid fuel-vapour burner. No invented boil point: these rema
   individual stills and jitter-689.mp4), attached to #163.
 - `jp budget water sand`: all allocations within limits, worst totals 3.39/5.90 ms, gather 0.30/0.19 ms versus
   0.35 ms. Load10.2/GPU81%, explicitly BUSY, not a quiet-machine verdict. No budget allocation changed.
-- Source/web build commit a7baf9a pushed to origin/flour. All generated viewer output stays in this worktree:
-  https://pixel-game-4-flour.projects.localhost/b/flour/ . `tools/build-web.sh` (all paths), then
-  `tools/branch-viewers.sh flour` archive the freshly built committed viewer. The brief's central --build command
-  writes outside the two allowed worktrees; clarification requested, not run. Central /b/flour is not published here.
+- Source/web build commit a7baf9a; handover16f5fa3 pushed to origin/flour. After Robin authorised generated
+  output outside the worktrees, the exact central `tools/branch-viewers.sh --build flour` succeeded at16f5fa3.
+  Viewer-check and layout-check on https://pixel-game-4.projects.localhost/b/flour/ pass (all five sizes).
+  Worktree-local archive also remains at https://pixel-game-4-flour.projects.localhost/b/flour/ .
 
 ## Remaining
 
