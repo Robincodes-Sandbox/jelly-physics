@@ -101,6 +101,7 @@ pub(super) fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut 
         e[3] += d.1 * (f - back);
     }
     out.radial_budget_j += radial_share * de * slice;
+    out.unslab_j += de * (1.0 - slice);
     out.p_lost[0] += d.0 * dp;
     out.p_lost[1] += d.1 * dp;
     out.p_slice[0] += d.0 * dp * slice;

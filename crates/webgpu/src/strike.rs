@@ -186,7 +186,7 @@ impl GpuView {
                     Family::Granular => "granular",
                 };
                 let [r, g, b] = m.colour_rgb;
-                format!(r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{}}}"#, m.name, m.restitution, m.impact_pa)
+                format!(r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{},"density":{}}}"#, m.name, m.restitution, m.impact_pa, m.density_kg_m3)
             })
             .collect();
         format!("[{}]", rows.join(","))

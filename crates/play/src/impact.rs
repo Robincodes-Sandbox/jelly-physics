@@ -8,6 +8,8 @@ use std::collections::HashMap;
 mod crater;
 mod muzzle;
 mod push;
+mod spray;
+pub use spray::{FRAG, FRAGS_MAX};
 pub use crater::Carved;
 pub use muzzle::muzzle_blast;
 use push::{Loss, Pushes, crown_share, hand_over, share};
@@ -67,8 +69,8 @@ const MARCH_MAX: f32 = 4000.0;
 /// Pixels either side the surface normal is taken over.
 const NORMAL_RADIUS_PX: i32 = 2;
 /// Sparks a round stopping on what nothing breaks throws, and a ricochet.
-const SPARKS_STOP: usize = 6;
-const SPARKS_RICOCHET: usize = 3;
+const SPARKS_STOP: usize = 18;
+const SPARKS_RICOCHET: usize = 8;
 /// Half the cone sparks leave in, rad, and their speeds, m/s: `SPARK_MIN_M_S` plus a draw of up to `SPARK_DRAW_M_S`.
 const SPARK_SPREAD_RAD: f32 = 0.8;
 const SPARK_MIN_M_S: f32 = 4.0;
@@ -182,6 +184,10 @@ pub struct Strike {
     pub back_px: u32,
     /// The craters cut into ground, summed (#166): the 3D cavity, the slice broken out, the matter outside the slab.
     pub carved: Carved,
+    /// Energy the round lost to grains that belongs to the slices either side of the plane, J (#166): the budget of a
+    /// grain strike's drawn spray. And the energy it lost in a liquid's entry zone, the droplets' budget.
+    pub unslab_j: f32,
+    pub entry_wet_j: f32,
 }
 
 impl Strike {
@@ -291,6 +297,8 @@ pub fn strike_wet(
     let mut wet_last: Option<((f32, f32), u16)> = None;
     let mut solid_steps = 0usize;
     let mut bore: Option<crater::Bore> = None;
+    let mut loose: Option<(Entry, u16)> = None;
+    let mut splash: Option<(Entry, u16)> = None;
     let mut t = 0.0f32;
     for _ in 0..steps {
         // The tick's time buys only so much path once the round has slowed.
@@ -330,6 +338,12 @@ pub fn strike_wet(
                 energy = 0.5 * mass_kg * speed * speed;
                 if wet_entry.is_none() {
                     wet_entry = Some(((ox, oy), (dx, dy)));
+                }
+                if wet.len_m < SHARE_RADIUS_LIQUID_PX * s {
+                    out.entry_wet_j += lost;
+                    if splash.is_none() {
+                        splash = Some((((ox, oy), normal(m, cx, cy, dx, dy), (dx, dy)), c.material));
+                    }
                 }
                 wet_last = Some(((px, py), c.material));
                 share(
@@ -402,6 +416,9 @@ pub fn strike_wet(
         }
         solid_steps += 1;
         if c.kind == Kind::Grains {
+            if loose.is_none() {
+                loose = Some((((ox, oy), (nx, ny), (dx, dy)), c.material));
+            }
             // The round's reaction on the grains: no cell is carved, the solver moves what it is given.
             share(
                 m,
@@ -420,7 +437,16 @@ pub fn strike_wet(
                 },
             );
         } else {
-            let b = bore.get_or_insert_with(|| crater::Bore { entry: (ox, oy), n: (nx, ny), d: (dx, dy), energy_j: 0.0, pa, density: rho, tunnel: Vec::new() });
+            let b = bore.get_or_insert_with(|| crater::Bore {
+                entry: (ox, oy),
+                n: (nx, ny),
+                d: (dx, dy),
+                energy_j: 0.0,
+                pa,
+                density: rho,
+                material: c.material,
+                tunnel: Vec::new(),
+            });
             b.step((cx, cy), lost, dl, diameter_m);
         }
         if speed <= 0.0 {
@@ -430,6 +456,7 @@ pub fn strike_wet(
     if let Some(b) = bore.take() {
         flush(m, im, draws, &mut out, &b);
     }
+    sprays(m, draws, &mut out, loose, splash);
     out.depth_px = solid_steps as f32 / MARCH_PER_PX;
     hand_over(m, &pushes, &mut out, wet_entry);
     if let Some((at, n, _)) = entry {
@@ -446,6 +473,32 @@ pub fn strike_wet(
     out
 }
 
+/// The drawn sprays of a march's grains and liquid (#166): the grains' matter outside the slab, blown out from just
+/// under the surface, and the droplets thrown from a liquid's entry zone.
+fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(Entry, u16)>, splash: Option<(Entry, u16)>) {
+    if let Some(((at, n, d), material)) = loose
+        && let Some(p) = m.props(material)
+        && p.impact_pa > 0.0
+    {
+        let mass_kg = out.unslab_j / p.impact_pa * p.density_kg_m3;
+        let share = if p.density_kg_m3 < spray::LIGHT_KG_M3 { spray::LIGHT_BLAST_SHARE } else { EJECT_SHARE };
+        let b = spray::Budget { at, n, d, mass_kg, ke_j: share * out.unslab_j, density: p.density_kg_m3, material, kind: Kind::Grains };
+        let drawn = spray::spray(&mut out.events, draws, &b);
+        out.carved.drawn_kg += drawn;
+        out.carved.undrawn_kg += mass_kg - drawn;
+    }
+    if let Some(((at, n, d), material)) = splash
+        && let Some(p) = m.props(material)
+    {
+        let ke_j = spray::DROP_SHARE * out.entry_wet_j;
+        // Mass enough for the energy at half the fastest droplet's speed; the fragment cap bounds it.
+        let half = 0.5 * spray::DROP_MAX_M_S;
+        let mass_kg = 2.0 * ke_j / (half * half);
+        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, kind: Kind::Liquid };
+        spray::spray(&mut out.events, draws, &b);
+    }
+}
+
 /// Cuts a run of ground's crater and adds its sums to the strike's.
 fn flush(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, out: &mut Strike, b: &crater::Bore) {
     let c = crater::carve(m, im, draws, &mut out.events, b);
@@ -455,6 +508,8 @@ fn flush(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, out: &mut Str
     t.spray_kg += c.spray_kg;
     t.depth_px = t.depth_px.max(c.depth_px);
     t.radius_px = t.radius_px.max(c.radius_px);
+    t.drawn_kg += c.drawn_kg;
+    t.undrawn_kg += c.undrawn_kg;
 }
 
 /// Scorch `level` on the matter, loose or ground, within `radius` px of `at`.

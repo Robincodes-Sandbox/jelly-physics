@@ -158,7 +158,7 @@ fn a_round_stops_on_steel() {
     assert_eq!(last.chips(), 0, "nothing breaks steel");
     assert_eq!(g.count("steel"), 20 * 80);
     let sparks = last.events.as_chunks::<6>().0.iter().filter(|e| e[0] == SPARK).count();
-    assert_eq!(sparks, 6);
+    assert_eq!(sparks, 18, "a stop on steel throws a shower of sparks");
     let e0 = energy(RIFLE_KG, [RIFLE_M_S, 0.0]);
     assert!((last.glanced_j - e0).abs() < 1e-3 * e0, "all {e0} J left at the face: {}", last.glanced_j);
 }
@@ -609,9 +609,16 @@ fn the_crater_table() {
             let gun = p.guns.iter().position(|g| g.name == name).unwrap();
             p.fire(gun, 33.0, 60.5, 0.0);
             let mut carved = jp_play::impact::Carved::default();
+            let (mut frags, mut fv) = (0usize, Vec::new());
             for _ in 0..40 {
                 for f in p.fly(&mut g, TICK_S) {
                     if let Flown::Round { strike, .. } = f {
+                        for e in strike.events.as_chunks::<6>().0.iter().filter(|e| e[0] == jp_play::impact::FRAG) {
+                            frags += 1;
+                            fv.push(e[3].hypot(e[4]));
+                        }
+                        carved.drawn_kg += strike.carved.drawn_kg;
+                        carved.undrawn_kg += strike.carved.undrawn_kg;
                         carved.cavity_kg += strike.carved.cavity_kg;
                         carved.spray_kg += strike.carved.spray_kg;
                         carved.depth_px = carved.depth_px.max(strike.carved.depth_px);
@@ -619,6 +626,16 @@ fn the_crater_table() {
                     }
                 }
             }
+            println!(
+                "{name:8} {into:9} fragments drawn {frags}, median {:.0} m/s, {:.1} g of a {:.1} g budget",
+                {
+                    fv.sort_by(f32::total_cmp);
+                    fv.get(fv.len() / 2).copied().unwrap_or(0.0)
+                },
+                carved.drawn_kg * 1e3,
+                (carved.drawn_kg + carved.undrawn_kg) * 1e3
+            );
+            assert!(frags <= jp_play::impact::FRAGS_MAX * 2, "bounded");
             if carved.cavity_kg > 0.0 {
                 println!(
                     "{name:8} {into:9} 3D crater {:.1} g, {:.1} cm deep, {:.1} cm across; outside the slab {:.1} g",

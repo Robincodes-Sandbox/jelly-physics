@@ -28,6 +28,7 @@ pub(super) struct Bore {
     pub(super) energy_j: f32,
     pub(super) pa: f32,
     pub(super) density: f32,
+    pub(super) material: u16,
     pub(super) tunnel: Vec<((i32, i32), f32)>,
 }
 
@@ -51,6 +52,10 @@ pub struct Carved {
     pub spray_kg: f32,
     pub depth_px: f32,
     pub radius_px: f32,
+    /// Of the budgets for drawn fragments (this crater's `spray_kg`, a grain strike's matter outside the slab): what was
+    /// drawn and what [`super::spray::FRAGS_MAX`] left undrawn, kg.
+    pub drawn_kg: f32,
+    pub undrawn_kg: f32,
 }
 
 /// Cuts `bore`'s crater into the plane: breaks the cells its slice fills half of, carries the rest as damage, and
@@ -69,7 +74,8 @@ pub(super) fn carve(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, ev
     let a = (CRATER_ASPECT * h).min(CRATER_MAX_PX);
     let h = a / CRATER_ASPECT;
     // Each pixel's share of the cavity inside the slab, m³: the cone sampled, the tunnel's own volume where it passed.
-    let mut fill: HashMap<(i32, i32), f32> = HashMap::new();
+    // Ordered, so that sums and the cells' order are the same every run (a seed fixes every event).
+    let mut fill: std::collections::BTreeMap<(i32, i32), f32> = std::collections::BTreeMap::new();
     for &(at, v) in &bore.tunnel {
         *fill.entry(at).or_insert(0.0) += v;
     }
@@ -134,5 +140,17 @@ pub(super) fn carve(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, ev
         }
     }
     out.spray_kg = (out.cavity_kg - in_slab_kg).max(0.0);
+    let budget = spray::Budget {
+        at: bore.entry,
+        n: bore.n,
+        d: bore.d,
+        mass_kg: out.spray_kg,
+        ke_j: EJECT_SHARE * out.spray_kg / bore.density.max(1e-6) * bore.pa,
+        density: bore.density,
+        material: bore.material,
+        kind: Kind::Ground,
+    };
+    out.drawn_kg = spray::spray(events, draws, &budget);
+    out.undrawn_kg = out.spray_kg - out.drawn_kg;
     out
 }
