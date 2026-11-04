@@ -7,11 +7,12 @@
 // direction arrow at the cursor is the hose's, drawn by the page's overlay.
 
 import { Debris } from './debris.js';
+import { Laser, watts } from './laser.js';
 
-// The palette order; a fused gun (the grenade) is not offered here yet.
-export const ORDER = ['rifle', 'pistol', 'shotgun'];
+// The palette order; a fused gun (the grenade) is not offered here yet. The laser is a beam, not a guns.toml row.
+export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser'];
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
-const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s' };
+const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders' };
 // A press fires at once; held this many seconds it goes on firing at the gun's rate.
 const HOLD_S = 0.25;
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
@@ -52,6 +53,7 @@ export class Guns {
     const mats = JSON.parse(view.materials());
     for (const m of mats) this.rgb[m.id] = m.rgb;
     this.debris = new Debris(view, w, ht, mats);
+    this.laser = view.laser_row ? new Laser(view) : null;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'over gunlay';
     this.canvas.width = w; this.canvas.height = ht;
@@ -65,17 +67,19 @@ export class Guns {
   }
 
   index(name = this.name) { return this.rows.findIndex((g) => g.name === name); }
-  row(name = this.name) { return this.rows[this.index(name)]; }
-  has(name) { return this.index(name) >= 0; }
-  pick(name) { if (this.has(name)) this.name = name; }
+  row(name = this.name) { return name === 'laser' ? { name, rate: 0 } : this.rows[this.index(name)]; }
+  has(name) { return name === 'laser' ? !!this.laser : this.index(name) >= 0; }
+  pick(name) { if (this.has(name)) { this.laser?.off(); this.name = name; } }
+  // What the panel says of the gun picked.
+  label(name = this.name) { return name === 'laser' ? `laser, ${watts(this.laser.power)} over ${this.laser.diameter} mm, held` : `${name}, ${this.row(name).rate} a second held`; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
-  busy() { return !!this.held || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.smoke.length > 0 || this.dust.length > 0 || this.debris.busy() || this.bubbles.length > 0; }
+  busy() { return !!this.held || !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.smoke.length > 0 || this.dust.length > 0 || this.debris.busy() || this.bubbles.length > 0; }
 
   // The press: the cursor is the muzzle and the shot goes now; held, the gun goes on firing at its rate.
   press(x, y, paused) {
     this.held = { x, y, t: 0, shots: 0 };
     this.cool = 0;
-    if (!paused) this.shoot(this.held);
+    if (!paused && this.name !== 'laser') this.shoot(this.held);
   }
 
   // The cursor moved: the muzzle with it.
@@ -84,7 +88,7 @@ export class Guns {
     if (h) { h.x = x; h.y = y; }
   }
 
-  release() { this.held = null; }
+  release() { this.held = null; this.laser?.off(); }
 
   shoot(h) {
     const row = this.row();
@@ -116,7 +120,10 @@ export class Guns {
   // One engine tick of the trigger and of everything in flight; call before the tick runs. `dt` is the tick, s.
   tick(dt) {
     const h = this.held;
-    if (h) {
+    if (h && this.name === 'laser') {
+      this.laser.tick(h.x, h.y, this.aim);
+      this.fired++;
+    } else if (h) {
       h.t += dt;
       if (h.t < HOLD_S) this.cool = 0;
       else {
@@ -226,7 +233,7 @@ export class Guns {
     }
     this.bubbles = live(this.bubbles);
     this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.smoke = live(this.smoke); this.dust = live(this.dust);
-    const any = this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length || this.debris.busy() || this.bubbles.length;
+    const any = this.laser?.busy() || this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length || this.debris.busy() || this.bubbles.length;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -274,6 +281,7 @@ export class Guns {
       g.strokeStyle = `rgba(255,255,235,${a})`; g.lineWidth = 1.4;
       g.beginPath(); g.moveTo(t.x1 - ux * TRACER_HEAD_PX, t.y1 - uy * TRACER_HEAD_PX); g.lineTo(t.x1, t.y1); g.stroke();
     }
+    this.laser?.draw(g);
     g.globalCompositeOperation = 'source-over';
     for (const sm of this.smoke) {
       const a = Math.max(0, sm.t / SMOKE_LIFE) * 0.22;
@@ -309,7 +317,8 @@ export class Guns {
   tiles() {
     return ORDER.filter((n) => this.has(n)).map((name, i) => {
       const r = this.row(name);
-      return { name, title: `${name}: ${BLURB[name]}, ${r.rate} a second held (${i + 1})`, glyph: glyph(name) };
+      const how = name === 'laser' ? 'continuous while held' : `${r.rate} a second held`;
+      return { name, title: `${name}: ${BLURB[name]}, ${how} (${i + 1})`, glyph: glyph(name) };
     });
   }
 
@@ -328,6 +337,7 @@ function glyph(name) {
     rifle: [[1, 6, 13, 2], [11, 5, 4, 1], [3, 8, 4, 2], [6, 8, 2, 3], [0, 6, 2, 3], [4, 4, 4, 1]],
     pistol: [[3, 6, 9, 3], [3, 9, 3, 4], [11, 5, 2, 1], [6, 9, 2, 1]],
     shotgun: [[0, 7, 16, 1], [0, 9, 16, 1], [0, 8, 5, 3], [5, 8, 3, 2]],
+    laser: [[1, 6, 10, 4], [11, 7, 3, 2], [3, 10, 3, 3], [2, 5, 6, 1]],
   }[name] ?? [];
   for (const [x, y, w, h] of R) g.fillRect(x, y, w, h);
   g.fillStyle = `rgb(${INK})`;

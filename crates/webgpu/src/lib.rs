@@ -15,6 +15,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 mod game_probe;
+mod laser;
 mod strike;
 
 #[wasm_bindgen]

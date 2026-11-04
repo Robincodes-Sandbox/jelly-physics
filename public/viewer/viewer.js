@@ -24,6 +24,7 @@ import { tiles } from './tiles.js';
 import { slider } from './slider.js';
 import { dropdown } from './dropdown.js';
 import { Guns, ORDER as GUN_ORDER } from './guns.js';
+import { watts } from './laser.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 let DENSITY = 1, SIZE = 0.015;
@@ -180,6 +181,29 @@ function palette(h, gpuPath) {
   if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits))?.click();
 }
 
+// The laser's two sliders, power and diameter, in its steps; kept across starts.
+let laserKept = null;
+function laserSliders(g) {
+  const L = g.laser;
+  $('laser-set').hidden = !L || mode !== 'gun' || g.name !== 'laser';
+  if (!L) return;
+  if (laserKept) Object.assign(L, laserKept);
+  const rows = [['laser-power', L.powers, 'power', watts], ['laser-width', L.diameters, 'diameter', (d) => `${d} mm`]];
+  for (const [id, list, key, say] of rows) {
+    const el = $(id);
+    if (!el.dataset.made) { slider(el); el.dataset.made = '1'; }
+    el.max = list.length - 1;
+    el.value = list.indexOf(L[key]);
+    $(`${id}-v`).textContent = say(L[key]);
+    el.oninput = () => {
+      L[key] = list[Number(el.value)];
+      laserKept = { power: L.power, diameter: L.diameter };
+      $(`${id}-v`).textContent = say(L[key]);
+      if (g.name === 'laser') $('picked').textContent = g.label();
+    };
+  }
+}
+
 // The weapons tool's palette: a tile for each gun, on the digits like the materials are.
 function gunPalette(box) {
   const g = pane?.guns;
@@ -196,7 +220,8 @@ function gunPalette(box) {
     b.onclick = () => {
       g.pick(name); gunName = name;
       for (const x of box.children) x.classList.toggle('on', x === b);
-      $('picked').textContent = `${name}, ${g.row(name).rate} a second held`;
+      $('picked').textContent = g.label(name);
+      $('laser-set').hidden = name !== 'laser';
       $('picked').style.color = '#ff5c5c';
     };
     box.append(b);
@@ -367,7 +392,7 @@ async function start(bytes) {
   // The weapons ride the live view; a replay and the CPU path have none.
   const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h)) : null;
   if (guns) globalThis.jpGuns = guns;
-  if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); }
+  if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); laserSliders(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
@@ -513,6 +538,7 @@ function setMode(m) {
   $('m-gun').hidden = !pane?.guns;
   $('m-gun').classList.toggle('on', m === 'gun');
   $('gun-keys').hidden = m !== 'gun';
+  $('laser-set').hidden = m !== 'gun' || gunName !== 'laser' || !pane?.guns?.laser;
   $('keys').style.display = m === 'gun' ? 'none' : '';
   $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
