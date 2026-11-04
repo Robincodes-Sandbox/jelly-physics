@@ -160,3 +160,7 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - #160: stage 0 (Darcy-speed slip through grains) now as the stopgap, the full pore-water stages after the merges.
 - Mud, soil and sand share one wetness (saturation) field.
 - Fix ledger mode on viscous liquids before instability hunt H1.
+
+## 2026-11-04: impacts in 3D, and a realistic puff
+
+- Firing, tracer and the outline look right. Rounds blast a bit too far through concrete; applying the force in 3D should mitigate it. Each impact should puff out smoke, dust and debris, done realistically.
