@@ -1,5 +1,18 @@
 # State
 
+## Branch `guns` (2026-11-04): weapons rework, 60095bc, not merged
+
+- #130 aim like the hose (arrows/WASD set `guns.aim`; the cursor is the muzzle, press fires at once; hose arrow overlay).
+- #132 penetration by Poncelet drag in SI units (`impact.rs`): 7.62 ball 12.6 cm in sand within 30%, rifle 3.35 m in
+  water. `GRANULAR_AREA` 4.5 is fitted, not measured. Units table: docs/plans/weapons.md "Units of a shot (#137)".
+- #133 scorch: a 4-bit level in `Part.m` bits 24-27, ground stained through `set_ground`; darkens in `view.wgsl`.
+- #134 crater with ejecta (cap 14 px, 260 cells, 6 m/s) and a muzzle blast that digs a pit behind the first loose cell.
+- #131 visuals: muzzle flash sparks, smoke (JS only, the engine's air takes no soot), 120 px tracers, dust in the
+  material colour. #137 scale: the viewer pixel is 1.5 cm; `data/settings.toml pixel_size_m = 0.1` is stale.
+- Verified at 60095bc: gate 153 passed; viewer-check, layout-check on GPU and `?gpu=0`; game-check fire-pistol ok,
+  fire-recoil unchanged WRONG (listed #12), seen_share 1 after the pit-spark fix. Stills in ~/Movies/jelly-guns/.
+- Known: shotgun pellets 2-9 bore deeper than pellet 1 (earlier craters are vacated); no measured 9 mm-in-sand figure.
+
 ## Latest (2026-11-04): Astra merged, master 6cf1e15, pushed, not shipped
 
 - perf-stability merged (f57928c): the fused solve, contact, pressure and vapour quench. Against `pre-astra` with the
