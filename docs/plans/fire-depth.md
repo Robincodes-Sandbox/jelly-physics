@@ -108,7 +108,12 @@ If judged worse, revert the two lines in `combust`.
    2 alpha w / d. Replaces the "fuel and O2 stay" exception at air.wgsl ~309. A stateless version: d = the width of the
    run of hot cells in the row (a round plume is as deep as it is wide), capped at depth_m. Not built.
 2. Igniter: replace the 1e7 W/m2 override in look/fire-pool, look/fire-spread, fire-width/* with a case action.
-3. Width-sweep expectations; Heskestad ratio per D including tar.
+3. Width-sweep expectations: height in a Heskestad ratio band per D (Babrauskas Q), capped by the box's 3 m. reg8's
+   exponent of height against width, 16 to 64 px: oil 0.27 (box-capped), tar 1.41; Heskestad's own over that range 0.75.
+3a. look/fire-pool: keep the band (Robin 2026-10-08), change the scene to a centred pool 0.1-0.15 m wide (Heskestad about
+   0.3-0.45 m); same for smoke and look/fire-spread (find what real physics gives, then fix scene or code).
+3b. Then tools/gate.sh, viewer-check and layout-check on the branch viewer, fire stills to ~/Movies/jelly-steam/, the
+   heat tool's max button.
 4. Combustion's oxygen limit as eddy dissipation, then cp(T) of the air (above); the guard must not bind in air/pool-fire.
 5. Buried hot source case action; restore warm-rises / warm-stays.
 6. New cases (next worker): sealed cavity fire dies, cavity with a small opening burns slowly, sealed box mass
