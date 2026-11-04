@@ -17,11 +17,31 @@ particles on play pixels (1.5 cm, `--bin` to change). Per sample it prints:
 - per bin, with `--png`: four panels per sample (material, speed, voids, held vapour / temperature) into
   ~/Movies/jelly-hunt/<scenario>/ by default.
 """
-import argparse, sys, tomllib
+import argparse, re, sys
 from pathlib import Path
 import numpy as np
 
-ROWS = tomllib.load(open('data/materials.toml', 'rb'))['material']
+def rows():
+    # The few fields used here, from each [[material]] block (python3 here has no tomllib).
+    out = []
+    for block in open('data/materials.toml').read().split('[[material]]')[1:]:
+        r = {}
+        for k, v in re.findall(r'^(\w+)\s*=\s*([^#\n]+)', block, re.M):
+            v = v.strip()
+            if k == 'name':
+                r[k] = v.strip('"')
+            elif k == 'colour_rgb':
+                r[k] = [int(x) for x in re.findall(r'\d+', v)][:3]
+            else:
+                try:
+                    r[k] = float(v)
+                except ValueError:
+                    pass
+        out.append(r)
+    return out
+
+
+ROWS = rows()
 NAMES = {i + 1: r['name'] for i, r in enumerate(ROWS)}
 ROW = {r['name']: r for r in ROWS}
 DENS = {i + 1: r.get('density_kg_m3', 1000.0) for i, r in enumerate(ROWS)}
@@ -93,9 +113,11 @@ def main():
         ix = np.clip((p[:, 0] / a.bin).astype(int), 0, W - 1)
         iy = np.clip((p[:, 1] / a.bin).astype(int), 0, H - 1)
         grids.append((ix, iy))
-    ground = np.ones((H, W), dtype=bool)
-    for ix, iy in grids:
-        ground[iy, ix] = False
+    # Ground: what is empty and enclosed in the first sample (terrain under and inside the start's matter); later
+    # samples' voids are the empty bins enclosed beyond it.
+    occ0 = np.zeros((H, W), dtype=bool)
+    occ0[grids[0][1], grids[0][0]] = True
+    ground = voids(occ0, np.zeros((H, W), dtype=bool))
     # A particle's mass per metre of depth: four particles to a world pixel (ADR 0015), density from the table.
     vol = (a.px / 2) ** 2
     out = Path(a.png) if a.png else Path.home() / 'Movies/jelly-hunt' / a.scenario

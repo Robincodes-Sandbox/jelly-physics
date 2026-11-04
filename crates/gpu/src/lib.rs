@@ -187,6 +187,11 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
 }
 
 impl GpuMatter {
+    /// Diagnosis only (pixel-game-4#162 knock-outs): the heat pass off until hot matter spawns again.
+    pub fn knock_heat(&mut self) {
+        self.heat.on = false;
+    }
+
     /// The overhead band's top edge, metres (ADR 0078): over it no grid.
     pub fn band_top_m(&self) -> f32 {
         self.p.top

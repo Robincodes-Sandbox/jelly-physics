@@ -150,6 +150,7 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let mut ledger = String::from("tick,t,substeps,substep,phase,de_j,note\n");
     // `HEAT=1` (pixel-game-4#106): the heat pass's tallies read every tick, and `heat.csv` a quarter second.
     let heat_log = std::env::var("HEAT").is_ok();
+    let knock_heat = std::env::var("KNOCK").is_ok_and(|k| k.split(',').any(|x| x == "heat"));
     let mut hl = String::from(
         "t,particles,substeps,vmax,matter_j,vapour_held_j,air_j,out_j,boiled_steam_kg,clamp_hot_j,clamp_cold_j,box_j,t_max,lava_max,lava_mean,water_max\n",
     );
@@ -164,6 +165,11 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
             let measured = window.is_some_and(|(a, b)| t >= a && t <= b);
             if measured {
                 live.matter.ledger = Some(jp_gpu::Ledger::new(std::env::var("LEDGER_COLOURS").is_ok()));
+            }
+            // `KNOCK=heat` (pixel-game-4#161, #162 H3): the heat pass off, so no conduction, boiling, vapour or
+            // thermal expansion; what is left of a symptom is mechanical.
+            if knock_heat {
+                live.matter.knock_heat();
             }
             live.tick(dt, inp)?;
             if let Some(l) = live.matter.ledger.take() {
