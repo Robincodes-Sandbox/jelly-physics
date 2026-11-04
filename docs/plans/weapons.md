@@ -153,6 +153,35 @@ rise to is a guessed shared `waterTop`.
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
+### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
+
+Robin, 4 Nov: "do other projectiles and laser cannon too". Order: laser, grenade launcher, rockets, the charge slider.
+
+Done (laser, #111):
+- Rules in jp-play `crates/play/src/laser.rs` (engine-free, through `Matter`), the row in `data/guns.toml [laser]`
+  (1 MW, 25 mm, 10 kW to 10 MW, 5 to 150 mm). The slab takes P min(1, s/d); n = round(d/s) rays (at most 16) across the
+  width march in half pixels. Ground: absorbs eps of each ray (the rest is booked reflected), each cell keeps its heat
+  with tau = s^2 rho c / k (the decay booked conducted), and breaks when it holds kg (c (T_melt - 20) + L): rock to lava
+  particles ejected back along the beam at 3 m/s, anything under 1000 kg/m^3 chars (kg x 2 MJ/kg) to soot and flame.
+  Leftover heat carries into the next cell along the ray. Loose matter: a spot into the heat pass's new `beam` kernel
+  (heat.wgsl, BEAM_REACH 12 steps, BEAM_MAX 16 spots), which adds eps q to the first occupied cell's word 10, so the
+  existing hand-back spreads it exactly. Ledger: emitted = slab + out; slab = reflected + ground + loose.
+- Viewer: tile 4 on the gun palette (digit 4, the RB wheel picks it), `public/viewer/laser.js`; power and width
+  sliders (`#laser-set`, three steps a decade); held, it fires every tick; core, three-layer glow, blooms, struck
+  cells glowing. Stats for checks at `jpGuns.laser.stats` (ticks, sweep, e_area, ledger).
+Numbers:
+- Law test `crates/play/tests/laser.rs`: rock melted plus heat under way within 5% of eps P min(1, s/d) / (v per_kg)
+  for (1 MW, 30 mm, 0.05/0.2/0.8 m/s) and (300 kW, 60 mm, 0.05 m/s); slow/fast melt ratio 4 +- 0.2 for 4x the speed;
+  every joule balanced to 1e-9 on rock, wood, steel, packed sand.
+- GPU `crates/harness/tests/gpu_beam.rs`: 1 MW for 1 s on a water pool, 960 kJ of 1 MJ taken (eps 0.96), 279 g steam,
+  no clamp.
+Next:
+- Browser check from data not yet run: add `laser: 'Digit4'` to guns-probe/guns-stills digit maps, hold and sweep,
+  record `jpGuns.laser.stats`; pad-check's gun step to pick the laser and hold RT (stats.ticks grows, on false after).
+- Grenade launcher (#113): body that bounces/rolls, embeds when impact beats strength, three flashes, detonates; then
+  rockets (#112); then the TNT-gram charge slider. None started.
+- End checks (gate, branch viewer, viewer/layout/pad-check, frame cost per weapon, stills round5-*.png) not run.
+
 ### Round four: rebound, organic debris, dust (#166) -- hand-over
 
 Robin, 4 Nov, on round three: "Shots off the concrete walls rebound way too much ... The debris looks good but a little
