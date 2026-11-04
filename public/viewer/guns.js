@@ -29,7 +29,7 @@ export class Guns {
     this.name = ORDER[0];
     this.fired = 0;
     // What the engine has reported, for the checks: rounds flown, pixels broken, other strikes, and the farthest a round went, px.
-    this.stats = { rounds: 0, broke: 0, struck: 0, reach: 0 };
+    this.stats = { rounds: 0, broke: 0, struck: 0, reach: 0, log: [] };
     // The engine sizes its map of what is loose to the world; without this a round has nothing to fly through.
     view.game_world(w, ht);
   }
@@ -99,6 +99,7 @@ export class Guns {
       const out = o.subarray(i + 9, i + 9 + n);
       i += 9 + n;
       this.stats.rounds++;
+      if (this.stats.log.length < 6) this.stats.log.push({ x0, y0, v0, n, out: Array.from(out).map((v) => Math.round(v * 10) / 10) });
       this.stats.reach = Math.max(this.stats.reach, Math.hypot(out[0] - x0, out[1] - y0));
       this.tracers.push({ x0, y0, x1: out[0], y1: out[1], t: TRACER_S, w: Math.min(1, v0 / 900) });
       // Events from the fourth number on, six each: kind, x, y, vx, vy, mass. Kind 1 broke a pixel; the rest sparked.
