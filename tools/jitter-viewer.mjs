@@ -114,9 +114,12 @@ for (const mat of mats) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log(`pageerror ${e.message}`));
   if (HZ) await page.addInitScript((hz) => {
-    const raf = window.requestAnimationFrame.bind(window); let last = -1e9;
-    const step = 1000 / hz - 1;
-    window.requestAnimationFrame = (cb) => raf(function tick(t) { if (t - last < step) return raf(tick); last = t; cb(t); });
+    const raf = window.requestAnimationFrame.bind(window); const period = 1000 / hz; let next = 0;
+    window.requestAnimationFrame = (cb) => raf((t) => {
+      next = Math.max(next + period, t - period / 2);
+      const wait = Math.max(0, next - performance.now());
+      return setTimeout(() => cb(performance.now()), wait);
+    });
   }, Number(HZ));
   await page.addInitScript(install);
   await page.goto(url);
