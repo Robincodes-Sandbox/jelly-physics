@@ -16,11 +16,14 @@ failing case's numbers here. Bands are never widened.
 
 - stability (a57e865) at 6a480b9: clean merge; build ok, jp-play, jp-render, jp-gpu tests ok. Tickets #140, #141 (no
   branches.md section on the branch; from its commits).
+- smoothing (9600c45) at d4e8507: build ok, jp-play, jp-render, jp-gpu, jp-webgpu tests ok. Ticket #157.
 
 ## Conflicts and resolutions
+
+- smoothing: public/viewer/gpu/jp_webgpu.js and jp_webgpu_bg.wasm, took the branch's (rebuilt at the end).
 
 ## Gate and checks
 
 ## Next
 
-1. merge smoothing
+1. merge pockets
