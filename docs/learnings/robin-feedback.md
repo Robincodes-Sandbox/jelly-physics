@@ -109,3 +109,8 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
   be a bit more graceful", "way too dense and thick", "expands too much", and hollow: "you see the outline of the steam,
   but what's like these hollow bits?". Finer air meant less numerical mixing, so hot plume cores stayed too hot to fog.
 - Lava with water trapped inside going unstable (same note): "That looks good." Keep it while fixing the runaway (#126).
+
+- 2026-11-04, foam on new-materials: "foam just looks a bit like snow, need to work on that will be interesting new
+  behaviour". A cohesive granular reads as snow; foam wants its own behaviour (spray, drainage, collapse), not
+  snow's parameters. Also: three new liquids didn't draw at all, because GPU material ids were 5 bits and the cases
+  only read positions. A material isn't verified until a recorded check sees it drawn.
