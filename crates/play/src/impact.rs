@@ -5,6 +5,13 @@
 use crate::{Draws, Kind, Matter, cell};
 use std::collections::HashMap;
 
+mod crater;
+mod muzzle;
+mod push;
+pub use crater::Carved;
+pub use muzzle::muzzle_blast;
+use push::{Loss, Pushes, crown_share, hand_over, share};
+
 /// Fastest a thrown particle leaves an impact, m/s: it rises 1.8 m, inside the demo world, and the solver takes it in
 /// few substeps.
 pub const EJECT_MAX_M_S: f32 = 6.0;
@@ -154,6 +161,8 @@ pub struct Strike {
     /// and what no rectangle was left for (`unhanded_ns`).
     pub p_lost: [f32; 2],
     pub p_given: [f32; 2],
+    /// The slice's part of `p_lost`: all of it in liquid, its column's share of the 3D sphere in grains (#166).
+    pub p_slice: [f32; 2],
     /// The vector sum of every push after the cap, radial parts included, N s; and the forward momentum a push the
     /// tick had no rectangle for would have carried.
     pub p_net: [f32; 2],
@@ -171,6 +180,8 @@ pub struct Strike {
     pub push_j: f32,
     /// Liquid pushed back out of the entry, against the round's direction: pixels and mean speed along it, m/s.
     pub back_px: u32,
+    /// The craters cut into ground, summed (#166): the 3D cavity, the slice broken out, the matter outside the slab.
+    pub carved: Carved,
 }
 
 impl Strike {
@@ -231,17 +242,6 @@ pub fn liquid_cd(speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
     sphere * (1.0 - t * (1.0 - CD_LIQUID / 0.44))
 }
 
-/// Most of its momentum loss a round sends back up its path as a crown while it is in the liquid's first
-/// [`SHARE_RADIUS_LIQUID_PX`] pixels: the displaced liquid has nowhere to go but up the hole it came down.
-const CROWN_MAX: f32 = 0.5;
-/// Reynolds number at which the crown is half what it could be: inertia makes a crown and viscosity (lava, oil) smothers it.
-const CROWN_RE: f32 = 1.0e4;
-
-/// The crown's share for a round at `speed`, `near` the surface it entered by, in a liquid of density `rho` and viscosity `mu`.
-fn crown_share(near: bool, speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
-    let re = rho * speed * diameter_m / mu.max(1e-6);
-    if near { CROWN_MAX * re / (re + CROWN_RE) } else { 0.0 }
-}
 
 /// A round's memory in liquid between ticks: the path it has gone in it, m, and the speed it entered at.
 #[derive(Clone, Copy, Debug, Default)]
@@ -250,140 +250,6 @@ pub struct Wet {
     pub entry_m_s: f32,
 }
 
-/// What a march accumulates to hand the matter: the change of velocity per pixel, in the order of the pixels.
-/// Each pixel's total change of velocity and, apart, the forward part of it (the round's reaction).
-type Pushes = std::collections::BTreeMap<(i32, i32), [f32; 4]>;
-
-/// A loose pixel near the nose: its cell, weight, distance and direction from the nose.
-type Candidate = ((i32, i32), f32, f32, (f32, f32));
-
-/// What one `share` call gives away: where, along what, how much momentum and energy, over what reach.
-struct Loss {
-    at: (f32, f32),
-    d: (f32, f32),
-    dp: f32,
-    de: f32,
-    radius: f32,
-    radial_share: f32,
-    /// Share of `dp` sent back up the path by the liquid behind the nose, with the same again added to the push forward so
-    /// the net is still `dp`; zero past the entry zone and in the grains.
-    crown: f32,
-}
-
-/// Shares the momentum `dp` (N s along `d`) a round lost over a half-pixel step at `at`, and the energy `de` (J) it
-/// lost, among the loose pixels within `radius` px of its nose: the reaction is forward, `dp` shared by 1 - (d/R)^2 / 2, and
-/// `radial_share` of `de` is outward kinetic energy from the nose, by the same weights. Records the sums.
-fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, loss: Loss) {
-    let Loss { at, d, dp, de, radius, radial_share, crown } = loss;
-    let s = m.pixel_m();
-    let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
-    let r = radius.ceil() as i32;
-    let mut cells: Vec<Candidate> = Vec::new();
-    for j in -r..=r {
-        for i in -r..=r {
-            let (x, y) = (cx + i, cy + j);
-            let c = cell(m, x, y);
-            if !matches!(c.kind, Kind::Grains | Kind::Liquid) {
-                continue;
-            }
-            let (rx, ry) = (x as f32 + 0.5 - at.0, y as f32 + 0.5 - at.1);
-            let dist = rx.hypot(ry);
-            if dist > radius {
-                continue;
-            }
-            let Some(p) = m.props(c.material) else { continue };
-            let w = 1.0 - 0.5 * (dist / radius).powi(2);
-            let dir = if dist > 0.3 { (rx / dist, ry / dist) } else { (0.0, 0.0) };
-            cells.push(((x, y), w, (p.density_kg_m3 * s * s * s).max(1e-6), dir));
-        }
-    }
-    let total: f32 = cells.iter().map(|c| c.1).sum();
-    if total <= 0.0 {
-        return;
-    }
-    // The liquid behind the nose, between it and the free surface, is where displaced liquid can go back up the path.
-    let behind = |dir: (f32, f32)| crown > 0.0 && dir.0 * d.0 + dir.1 * d.1 < -0.2;
-    let total_back: f32 = cells.iter().filter(|c| behind(c.3)).map(|c| c.1).sum();
-    let crown = if total_back > 0.0 { crown } else { 0.0 };
-    for &((x, y), w, mass, dir) in &cells {
-        if pushes.len() >= cap && !pushes.contains_key(&(x, y)) {
-            continue;
-        }
-        let f = dp * (1.0 + crown) * w / total / mass;
-        let back = if behind(dir) { crown * dp * w / total_back / mass } else { 0.0 };
-        let vr = (2.0 * radial_share * de * w / total / mass).sqrt();
-        let e = pushes.entry((x, y)).or_insert([0.0; 4]);
-        e[0] += d.0 * (f - back) + dir.0 * vr;
-        e[1] += d.1 * (f - back) + dir.1 * vr;
-        e[2] += d.0 * (f - back);
-        e[3] += d.1 * (f - back);
-    }
-    out.radial_budget_j += radial_share * de;
-    out.p_lost[0] += d.0 * dp;
-    out.p_lost[1] += d.1 * dp;
-}
-
-/// Hands the matter what was shared: each pixel's change of velocity, capped, as an impulse the solver adds.
-fn hand_over(m: &mut impl Matter, pushes: &Pushes, out: &mut Strike, entry: Option<((f32, f32), (f32, f32))>) {
-    let s = m.pixel_m();
-    // Velocities added by successive steps add up coherently, and their energy as the square: the outward parts are
-    // scaled so that together they carry no more than the energy the march set aside for them.
-    let mut raw_j = 0.0f32;
-    for (&(x, y), dv) in pushes {
-        if let Some(p) = m.props(cell(m, x, y).material) {
-            let (rx, ry) = (dv[0] - dv[2], dv[1] - dv[3]);
-            raw_j += 0.5 * (p.density_kg_m3 * s * s * s) * (rx * rx + ry * ry);
-        }
-    }
-    let kr = if raw_j > out.radial_budget_j { (out.radial_budget_j / raw_j).sqrt() } else { 1.0 };
-    for (&(x, y), &dv) in pushes {
-        let dv = [dv[2] + (dv[0] - dv[2]) * kr, dv[3] + (dv[1] - dv[3]) * kr, dv[2], dv[3]];
-        let c = cell(m, x, y);
-        let Some(p) = m.props(c.material) else { continue };
-        let mass = (p.density_kg_m3 * s * s * s).max(1e-6);
-        let cap = if c.kind == Kind::Liquid { PUSH_MAX_LIQUID_M_S } else { PUSH_MAX_GRAINS_M_S };
-        let raw = dv[0].hypot(dv[1]);
-        out.raw_vmax = out.raw_vmax.max(raw);
-        // Over the cap, the outward (radial) part gives way first, and the reaction's forward part only when it
-        // alone is over: what is cut is counted, the radial as energy and the forward as momentum.
-        let (f, r) = ([dv[2], dv[3]], [dv[0] - dv[2], dv[1] - dv[3]]);
-        let mut v = [dv[0], dv[1]];
-        let mut kf = 1.0;
-        if raw > cap {
-            out.clipped_px += 1;
-            let (a, b, c) = (r[0] * r[0] + r[1] * r[1], 2.0 * (f[0] * r[0] + f[1] * r[1]), f[0] * f[0] + f[1] * f[1] - cap * cap);
-            let q = if c > 0.0 {
-                kf = cap / (c + cap * cap).sqrt();
-                0.0
-            } else if a > 1e-12 {
-                ((-b + (b * b - 4.0 * a * c).max(0.0).sqrt()) / (2.0 * a)).clamp(0.0, 1.0)
-            } else {
-                1.0
-            };
-            v = [f[0] * kf + r[0] * q, f[1] * kf + r[1] * q];
-            out.radial_clipped_j += 0.5 * mass * a * (1.0 - q * q);
-            out.clipped_ns += mass * (1.0 - kf) * (f[0] * f[0] + f[1] * f[1]).sqrt();
-        }
-        if !m.room() || !m.push(x, y, v, 0) {
-            out.unhanded_ns += mass * dv[2].hypot(dv[3]) * kf;
-            continue;
-        }
-        out.p_given[0] += mass * dv[2] * kf;
-        out.p_given[1] += mass * dv[3] * kf;
-        out.p_net[0] += mass * v[0];
-        out.p_net[1] += mass * v[1];
-        out.pushed += 1;
-        out.push_vmax = out.push_vmax.max(v[0].hypot(v[1]));
-        out.push_j += 0.5 * mass * (v[0] * v[0] + v[1] * v[1]);
-        if let Some((at, d)) = entry
-            && c.kind == Kind::Liquid
-            && v[0] * d.0 + v[1] * d.1 < 0.0
-            && (x as f32 + 0.5 - at.0).hypot(y as f32 + 0.5 - at.1) < 2.0 * SHARE_RADIUS_LIQUID_PX
-        {
-            out.back_px += 1;
-        }
-    }
-}
 
 /// Flies a round of `mass_kg` and `diameter_m` from world pixel (x, y) at `v` m/s for `dt` seconds through the matter,
 /// without memory of the liquid it has been in, so it never tumbles.
@@ -424,6 +290,7 @@ pub fn strike_wet(
     let mut wet_entry: Option<((f32, f32), (f32, f32))> = None;
     let mut wet_last: Option<((f32, f32), u16)> = None;
     let mut solid_steps = 0usize;
+    let mut bore: Option<crater::Bore> = None;
     let mut t = 0.0f32;
     for _ in 0..steps {
         // The tick's time buys only so much path once the round has slowed.
@@ -440,6 +307,11 @@ pub fn strike_wet(
         }
         let c = m.at(cx, cy);
         let props = m.props(c.material);
+        if c.kind != Kind::Ground
+            && let Some(b) = bore.take()
+        {
+            flush(m, im, draws, &mut out, &b);
+        }
         match c.kind {
             Kind::Empty => continue,
             Kind::Liquid => {
@@ -473,6 +345,7 @@ pub fn strike_wet(
                         radius: SHARE_RADIUS_LIQUID_PX,
                         radial_share: RADIAL_SHARE_LIQUID,
                         crown: crown_share(wet.len_m < SHARE_RADIUS_LIQUID_PX * s, was, diameter_m, rho, mu),
+                        extrude: false,
                     },
                 );
                 if speed < SPENT_M_S {
@@ -543,14 +416,19 @@ pub fn strike_wet(
                     radius: SHARE_RADIUS_PX,
                     radial_share: RADIAL_SHARE_GRAINS,
                     crown: 0.0,
+                    extrude: true,
                 },
             );
         } else {
-            hit(m, im, draws, &mut out.events, (cx, cy), lost, (nx, ny), (dx, dy));
+            let b = bore.get_or_insert_with(|| crater::Bore { entry: (ox, oy), n: (nx, ny), d: (dx, dy), energy_j: 0.0, pa, density: rho, tunnel: Vec::new() });
+            b.step((cx, cy), lost, dl, diameter_m);
         }
         if speed <= 0.0 {
             break;
         }
+    }
+    if let Some(b) = bore.take() {
+        flush(m, im, draws, &mut out, &b);
     }
     out.depth_px = solid_steps as f32 / MARCH_PER_PX;
     hand_over(m, &pushes, &mut out, wet_entry);
@@ -566,6 +444,17 @@ pub fn strike_wet(
     }
     out.end = [px, py, dx * speed, dy * speed];
     out
+}
+
+/// Cuts a run of ground's crater and adds its sums to the strike's.
+fn flush(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, out: &mut Strike, b: &crater::Bore) {
+    let c = crater::carve(m, im, draws, &mut out.events, b);
+    let t = &mut out.carved;
+    t.cavity_kg += c.cavity_kg;
+    t.slice_kg += c.slice_kg;
+    t.spray_kg += c.spray_kg;
+    t.depth_px = t.depth_px.max(c.depth_px);
+    t.radius_px = t.radius_px.max(c.radius_px);
 }
 
 /// Scorch `level` on the matter, loose or ground, within `radius` px of `at`.
@@ -617,24 +506,52 @@ fn hit(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, events: &mut Ve
     if p.impact_pa <= 0.0 || matches!(c.kind, Kind::Empty | Kind::Liquid) || (c.kind == Kind::Grains && !m.room()) {
         return 0.0;
     }
-    let ground = c.kind == Kind::Ground;
-    let (qx, qy) = if ground { m.cell_of(x, y) } else { (x, y) };
-    let pixels: Vec<(i32, i32, u16)> = if ground {
-        QUAD.iter()
-            .map(|&(i, j)| (qx + i, qy + j))
-            .filter_map(|(px, py)| {
-                let q = cell(m, px, py);
-                (q.kind == Kind::Ground && m.props(q.material).is_some_and(|t| t.impact_pa > 0.0)).then_some((px, py, q.material))
-            })
-            .collect()
+    let (q, pixels, cost) = if c.kind == Kind::Ground {
+        let q = m.cell_of(x, y);
+        let (pixels, cost) = quad(m, q);
+        (q, pixels, cost)
     } else {
-        vec![(x, y, c.material)]
+        ((x, y), vec![(x, y, c.material)], p.impact_pa * cell_m3)
     };
-    let cost: f32 = pixels.iter().filter_map(|p| m.props(p.2)).map(|t| t.impact_pa * cell_m3).sum();
+    let taken = im.damage.get(&q).copied().unwrap_or(0.0);
+    if take(m, im, draws, events, q, &pixels, cost, energy, false, n, d) { cost - taken } else { energy }
+}
+
+/// The breakable ground pixels of the solver cell whose lowest, leftmost pixel is `q`, and their cost to break, J.
+fn quad(m: &impl Matter, (qx, qy): (i32, i32)) -> (Vec<(i32, i32, u16)>, f32) {
+    let s = m.pixel_m();
+    let pixels: Vec<(i32, i32, u16)> = QUAD
+        .iter()
+        .map(|&(i, j)| (qx + i, qy + j))
+        .filter_map(|(px, py)| {
+            let q = cell(m, px, py);
+            (q.kind == Kind::Ground && m.props(q.material).is_some_and(|t| t.impact_pa > 0.0)).then_some((px, py, q.material))
+        })
+        .collect();
+    let cost = pixels.iter().filter_map(|p| m.props(p.2)).map(|t| t.impact_pa * s * s * s).sum();
+    (pixels, cost)
+}
+
+/// Gives the cell at `q` `energy` J against its `cost`: breaks it once its damage reaches the cost, or at once when
+/// `now`, and throws its pixels as chips; else carries the damage. True when it broke.
+#[allow(clippy::too_many_arguments)]
+fn take(
+    m: &mut impl Matter,
+    im: &mut Impacts,
+    draws: &mut Draws,
+    events: &mut Vec<f32>,
+    (qx, qy): (i32, i32),
+    pixels: &[(i32, i32, u16)],
+    cost: f32,
+    energy: f32,
+    now: bool,
+    n: (f32, f32),
+    d: (f32, f32),
+) -> bool {
     let taken = im.damage.get(&(qx, qy)).copied().unwrap_or(0.0);
-    if taken + energy < cost {
+    if taken + energy < cost && !now {
         im.damage.insert((qx, qy), taken + energy);
-        return energy;
+        return false;
     }
     im.damage.remove(&(qx, qy));
     // Ground holds no particles, so only the ground goes: an erase of the matter would also take the water standing
@@ -644,137 +561,13 @@ fn hit(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, events: &mut Ve
     // Where what nothing breaks still makes the cell solid, the debris goes as dust rather than into it.
     let left = QUAD.iter().filter(|&&(i, j)| cell(m, qx + i, qy + j).kind == Kind::Ground).count();
     if left < 2 {
-        for &(px, py, pm) in &pixels {
+        for &(px, py, pm) in pixels {
             chip(m, im, draws, events, (px, py), pm, n, d);
         }
     }
-    cost - taken
+    true
 }
 
-/// Gas momentum as a multiple of propellant mass times muzzle speed: the gas leaves faster than the bullet (Hornady and
-/// the ballistics texts put the gas at about 1.5 times the muzzle speed; docs/plans/weapons.md section 1).
-const GAS_FACTOR: f32 = 1.5;
-/// How far the muzzle gas blasts loose matter, m, and the half angle of its cone, rad, from a base this many pixels wide.
-const BLAST_REACH_M: f32 = 0.3;
-const BLAST_CONE_RAD: f32 = 0.45;
-const BLAST_BASE_PX: f32 = 2.0;
-/// Pixels of loose matter behind the first the gas blows out, so a deep pile is not hollowed.
-const BLAST_DEPTH_PX: f32 = 6.0;
-/// Weight of the back-along-the-barrel throw against the sideways one: the gas finds its way out of the hole.
-const BLAST_BACK: f32 = 0.6;
-const BLAST_SIDE: f32 = 0.8;
-/// Scorch of a powder burn: from `BURN_MIN` at the cone's end up by `BURN_SPAN` at the muzzle.
-const BURN_MIN: f32 = 4.0;
-const BURN_SPAN: f32 = 10.0;
-/// Slowest throw worth making, m/s.
-const BLAST_V_MIN_M_S: f32 = 0.5;
-
-/// The propellant gas of one shot from the muzzle (x, y) along `aim` (rad from +x, y up): loose matter in a cone
-/// within [`BLAST_REACH_M`] ahead, deeper than the first surface by at most [`BLAST_DEPTH_PX`], is thrown back and
-/// out. The gas momentum `GAS_FACTOR propellant speed` is shared among the cells by (1 - d/reach)^2, so a muzzle
-/// pressed into the pile digs the biggest hole and one a metre off touches nothing.
-pub fn muzzle_blast(m: &mut impl Matter, draws: &mut Draws, (x, y): (f32, f32), aim: f32, propellant_kg: f32, speed: f32) -> Strike {
-    let mut out = Strike::default();
-    let s = m.pixel_m();
-    let reach = BLAST_REACH_M / s;
-    let (ax, ay) = (aim.cos(), aim.sin());
-    let momentum = GAS_FACTOR * propellant_kg * speed;
-    if !(momentum.is_finite() && momentum > 0.0) {
-        return out;
-    }
-    // The first loose cell along the barrel's line, within reach, and the cone's base is there.
-    let mut first = None;
-    let mut d = 0.0f32;
-    while d <= reach {
-        let c = cell(m, (x + ax * d).floor() as i32, (y + ay * d).floor() as i32);
-        if c.kind == Kind::Ground {
-            break;
-        }
-        if c.kind == Kind::Grains {
-            first = Some(d);
-            break;
-        }
-        d += 0.5;
-    }
-    let Some(d0) = first else { return out };
-    let ri = reach.ceil() as i32;
-    let mut cells: Vec<(i32, i32, f32, f32, f32)> = Vec::new();
-    for j in -ri..=ri {
-        for i in -ri..=ri {
-            let (cx, cy) = (x.floor() as i32 + i, y.floor() as i32 + j);
-            let (rx, ry) = (cx as f32 + 0.5 - x, cy as f32 + 0.5 - y);
-            let along = rx * ax + ry * ay;
-            let perp = rx * -ay + ry * ax;
-            let dist = rx.hypot(ry);
-            if along < 0.0 || dist > reach || along > d0 + BLAST_DEPTH_PX || perp.abs() > BLAST_BASE_PX + BLAST_CONE_RAD.tan() * along {
-                continue;
-            }
-            let c = cell(m, cx, cy);
-            if c.kind == Kind::Grains && m.props(c.material).is_some_and(|p| p.impact_pa > 0.0) {
-                cells.push((cx, cy, dist, perp, along));
-            }
-        }
-    }
-    cells.sort_by(|a, b| a.2.total_cmp(&b.2));
-    cells.truncate(CRATER_MAX_CELLS);
-    let weights: Vec<f32> = cells.iter().map(|c| (1.0 - c.2 / reach).max(0.0).powi(2)).collect();
-    let total: f32 = weights.iter().sum();
-    if total <= 0.0 {
-        return out;
-    }
-    let dust_every = (cells.len() / DUST_MAX).max(1);
-    for (k, (&(cx, cy, _, perp, _), w)) in cells.iter().zip(&weights).enumerate() {
-        if !m.room() {
-            break;
-        }
-        let c = cell(m, cx, cy);
-        let Some(p) = m.props(c.material) else { continue };
-        let mass = (p.density_kg_m3 * s * s * s).max(1e-6);
-        let v = (momentum * w / total / mass).min(EJECT_MAX_M_S);
-        if v < BLAST_V_MIN_M_S {
-            continue;
-        }
-        let side = if perp.abs() > 1e-3 {
-            perp.signum()
-        } else if draws.unit() < 0.5 {
-            -1.0
-        } else {
-            1.0
-        };
-        let (ux, uy) = (-ay * side * BLAST_SIDE - ax * BLAST_BACK, ax * side * BLAST_SIDE - ay * BLAST_BACK);
-        let e = ux.hypot(uy).max(1e-6);
-        let jitter = 0.7 + 0.6 * draws.unit();
-        let vel = clamp_speed([ux / e * v * jitter, uy / e * v * jitter]);
-        if m.kick_scorched(cx, cy, vel, SCORCH_TRACK) {
-            m.vacate(cx, cy);
-            out.pushed += 1;
-            out.push_vmax = out.push_vmax.max(vel[0].hypot(vel[1]));
-            if k % dust_every == 0 && out.dust() < DUST_MAX {
-                out.events.extend_from_slice(&[DUST, cx as f32 + 0.5, cy as f32 + 0.5, vel[0], vel[1], f32::from(c.material)]);
-            }
-        }
-    }
-    // Powder burns on what the gas touched and left standing, darker nearer the muzzle.
-    let mut burnt = 0;
-    for j in -ri..=ri {
-        for i in -ri..=ri {
-            let (cx, cy) = (x.floor() as i32 + i, y.floor() as i32 + j);
-            let (rx, ry) = (cx as f32 + 0.5 - x, cy as f32 + 0.5 - y);
-            let (along, perp, dist) = (rx * ax + ry * ay, rx * -ay + ry * ax, rx.hypot(ry));
-            if along < 0.0 || dist > reach || along > d0 + 2.0 || perp.abs() > BLAST_BASE_PX + BLAST_CONE_RAD.tan() * along || burnt >= RIM_MAX {
-                continue;
-            }
-            if !matches!(cell(m, cx, cy).kind, Kind::Grains | Kind::Ground) || !m.room() {
-                continue;
-            }
-            let level = (BURN_MIN + BURN_SPAN * (1.0 - dist / reach)) as u8;
-            if m.scorch(cx, cy, level) {
-                burnt += 1;
-            }
-        }
-    }
-    out
-}
 
 /// A solver cell's pixels from its lowest, leftmost.
 const QUAD: [(i32, i32); 4] = [(0, 0), (1, 0), (0, 1), (1, 1)];

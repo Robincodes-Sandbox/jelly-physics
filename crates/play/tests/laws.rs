@@ -276,8 +276,13 @@ fn packed_ground_breaks_a_cell_at_a_time() {
     g.fill("packed sand", (100, 0), (900, 80));
     let before = g.count("packed sand");
     let mut im = Impacts::default();
-    let s = fire_level(&mut g, &mut im, 10.0);
+    // One round's crater fills less than half a cell of the slice (#166); its damage carries, and the next on the same
+    // line breaks what the two together fill half of.
+    let mut s = fire_level(&mut g, &mut im, 10.0);
+    let one = before - g.count("packed sand");
+    s.extend(fire_level(&mut g, &mut im, 10.0));
     let broken = before - g.count("packed sand");
+    assert!(!im.damage.is_empty() || one > 0, "the first round leaves damage");
     assert!(broken > 0 && broken.is_multiple_of(2), "whole cells: {broken} pixels");
     let chips: usize = s.iter().map(Strike::chips).sum();
     assert_eq!(chips, g.placed.len(), "every chip reported is placed");
@@ -463,6 +468,8 @@ fn bore_wet(name: &str, kg: f32, mm: f32, v: f32) -> (Strike, f32) {
         sum.p_lost[1] += s.p_lost[1];
         sum.p_given[0] += s.p_given[0];
         sum.p_given[1] += s.p_given[1];
+        sum.p_slice[0] += s.p_slice[0];
+        sum.p_slice[1] += s.p_slice[1];
         sum.clipped_ns += s.clipped_ns;
         sum.radial_clipped_j += s.radial_clipped_j;
         sum.p_net[0] += s.p_net[0];
@@ -492,7 +499,8 @@ fn the_matter_is_given_the_momentum_the_round_loses() {
     );
     for name in ["sand", "gravel", "water"] {
         let (s, _) = bore_wet(name, RIFLE_KG, 5.7, RIFLE_M_S);
-        let lost = s.p_lost[0];
+        // The slice's part: all of the loss in liquid, the column's share of the 3D sphere in grains (#166).
+        let lost = s.p_slice[0];
         let given = s.p_given[0];
         let lost_j = s.spent_j + s.wet_j;
         println!(
@@ -503,7 +511,8 @@ fn the_matter_is_given_the_momentum_the_round_loses() {
             s.push_j,
             s.radial_clipped_j
         );
-        assert!(lost > 0.0);
+        assert!(lost > 0.0 && lost <= s.p_lost[0] * 1.0001);
+        println!("{name:10} slice share {:.3} of the {:.3} N s lost", lost / s.p_lost[0], s.p_lost[0]);
         assert!(given > 0.9 * lost && given < 1.02 * lost, "{name}: given {given} of {lost} N s forward");
         assert!(s.push_j < lost_j, "{name}: the push's kinetic energy is part of the energy lost");
     }
@@ -583,4 +592,63 @@ fn bore_in(g: &mut Grid, im: &mut Impacts, kg: f32, mm: f32, v: f32) -> (Strike,
         }
     }
     (sum, p.0 - 100.0)
+}
+
+/// One round of each gun from a metre off into a face of concrete, sand and snow (#166): the crater in the slice. For
+/// ground, the pixels broken, how deep the deepest is and how wide across the path the broken ones spread; for grains,
+/// the pixels pushed, the farthest off the path pushed over 0.05 m/s and the fastest. Printed with `--nocapture`.
+#[test]
+fn the_crater_table() {
+    println!("{:8} {:9} {:>7} {:>8} {:>8} {:>7} {:>8} {:>7}", "gun", "into", "broken", "depth px", "width px", "pushed", "reach px", "vmax");
+    for name in ["rifle", "pistol"] {
+        for into in ["concrete", "sand", "snow"] {
+            let mut g = Grid::new(900, 120);
+            g.fill(into, (100, 0), (900, 120));
+            let before = g.count(into);
+            let mut p = Play::new(5).unwrap();
+            let gun = p.guns.iter().position(|g| g.name == name).unwrap();
+            p.fire(gun, 33.0, 60.5, 0.0);
+            let mut carved = jp_play::impact::Carved::default();
+            for _ in 0..40 {
+                for f in p.fly(&mut g, TICK_S) {
+                    if let Flown::Round { strike, .. } = f {
+                        carved.cavity_kg += strike.carved.cavity_kg;
+                        carved.spray_kg += strike.carved.spray_kg;
+                        carved.depth_px = carved.depth_px.max(strike.carved.depth_px);
+                        carved.radius_px = carved.radius_px.max(strike.carved.radius_px);
+                    }
+                }
+            }
+            if carved.cavity_kg > 0.0 {
+                println!(
+                    "{name:8} {into:9} 3D crater {:.1} g, {:.1} cm deep, {:.1} cm across; outside the slab {:.1} g",
+                    carved.cavity_kg * 1e3,
+                    carved.depth_px * 1.5,
+                    carved.radius_px * 3.0,
+                    carved.spray_kg * 1e3
+                );
+            }
+            let id = g.id(into);
+            let gone: Vec<(i32, i32)> =
+                (0..120).flat_map(|y| (100..900).map(move |x| (x, y))).filter(|&(x, y)| g.at(x, y).material != id || g.at(x, y).kind == Kind::Empty).collect();
+            let depth = gone.iter().map(|p| p.0 - 99).max().unwrap_or(0);
+            let width = if gone.is_empty() { 0 } else { gone.iter().map(|p| p.1).max().unwrap() - gone.iter().map(|p| p.1).min().unwrap() + 1 };
+            let moving: Vec<&(i32, i32, [f32; 2])> = g.pushed.iter().filter(|p| p.2[0].hypot(p.2[1]) > 0.05).collect();
+            let reach = moving.iter().map(|p| ((p.1 as f32 + 0.5 - 60.5).abs()).max(0.0)).fold(0.0f32, f32::max);
+            let vmax = g.pushed.iter().map(|p| p.2[0].hypot(p.2[1])).fold(0.0f32, f32::max);
+            println!("{name:8} {into:9} {:7} {depth:8} {width:8} {:7} {reach:8.1} {vmax:7.2}", before - g.count(into), g.pushed.len());
+            if into == "concrete" {
+                // The same face, two more rounds on the same line: the crater the slice shows as the damage adds up.
+                for k in 2..=3 {
+                    p.fire(gun, 33.0, 60.5, 0.0);
+                    for _ in 0..40 {
+                        p.fly(&mut g, TICK_S);
+                    }
+                    let gone = (0..120).flat_map(|y| (100..900).map(move |x| (x, y))).filter(|&(x, y)| g.at(x, y).kind == Kind::Empty);
+                    let (n, deep) = gone.fold((0, 0), |(n, d), (x, _)| (n + 1, d.max(x - 99)));
+                    println!("{name:8} {:9} {n:7} {deep:8}", format!("x{k}"));
+                }
+            }
+        }
+    }
 }
