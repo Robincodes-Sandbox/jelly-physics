@@ -1,6 +1,6 @@
 // Conjugate gradients over the fine level's MATTER cells, run over its active tiles. Every kernel writes zero to the
 // non-MATTER cells of the tiles it runs on, so a dot over active tiles sees only MATTER. scal: 0 sigma, 1 d.q,
-// 2 sigma new, 4 to 6 diagnosis (`roll`).
+// 2 sigma new, 4 to 7 diagnosis (`roll`), the dots' per-tile partials from PART (tree.wgsl).
 // The fine level's coefficients (tiles.wgsl `coefs`): (diag, minus the weight to the right, minus the weight above,
 // matter).
 @group(0) @binding(2) var<storage, read_write> coef: array<vec4<f32>>;
@@ -13,8 +13,6 @@
 @group(0) @binding(9) var<storage, read_write> b: array<f32>;
 @group(0) @binding(10) var<storage, read_write> list: array<u32>;
 @group(0) @binding(11) var<storage, read_write> flags: array<u32>;
-// The dots' per-tile partials (reduce.wgsl).
-@group(0) @binding(12) var<storage, read_write> part: array<f32>;
 
 fn matter(c: u32) -> bool { return coef[c].w > 0.5; }
 
@@ -54,7 +52,7 @@ fn start_r(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index)
     r[c] = b[c] - lap(c, 0u);
 }
 
-// q = A d, and the tile's d.q into part[tile] as `dot1` would sum it, so d.q takes `dot2` alone. A body's term goes
+// q = A d, and the tile's d.q into scal[PART + tile] as `dot1` would sum it, so d.q takes `dot2` alone. A body's term goes
 // into q after this; with bodies, `dot1` sums the tile again after it (`Hooks::redot`).
 @compute @workgroup_size(256)
 fn apply(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li: u32) {
@@ -70,7 +68,7 @@ fn apply(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) l
     sh[li] = s;
     workgroupBarrier();
     tree(li);
-    if (li == 0u && t != NONE) { part[t] = sh[0]; }
+    if (li == 0u && t != NONE) { scal[PART + t] = sh[0]; }
 }
 
 // x += alpha d, r -= alpha q. cfg.a = 2 is the solve's last step, which no `roll` follows: one thread takes its

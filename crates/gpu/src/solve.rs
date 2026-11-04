@@ -19,6 +19,8 @@ struct Level {
     /// (b, src y, dst x, res, coarse b) and (b, src x, dst y, res, coarse y).
     s1: usize,
     s2: usize,
+    /// s2 with the solver's scalars in res's slot, for the fine level's `sweep_dot`; s2 on the others.
+    s_dot: usize,
     /// Tiles across and down; the tiles bind group.
     tiles: [u32; 2],
     tile_bind: usize,
@@ -97,20 +99,20 @@ impl Solver {
     /// `rhs` are the right-hand sides this solver will be asked for, by index, each with whether it warm-starts.
     pub fn new(gpu: &mut Gpu, sh: &Shared, rhs: &[(&wgpu::Buffer, bool)]) -> Solver {
         let tree = include_str!("shaders/tree.wgsl");
-        let mg = gpu.module("mg", &format!("{tree}\n{}", include_str!("shaders/mg.wgsl")), 11);
-        let cgm = gpu.module("cg", &format!("{tree}\n{}", include_str!("shaders/cg.wgsl")), 11);
-        let red = gpu.module("reduce", &format!("{tree}\n{}", include_str!("shaders/reduce.wgsl")), 7);
+        let mg = gpu.module("mg", &format!("{tree}\n{}", include_str!("shaders/mg.wgsl")), 10);
+        let cgm = gpu.module("cg", &format!("{tree}\n{}", include_str!("shaders/cg.wgsl")), 10);
+        let red = gpu.module("reduce", &format!("{tree}\n{}", include_str!("shaders/reduce.wgsl")), 6);
         let tl = gpu.module("tiles", include_str!("shaders/tiles.wgsl"), 6);
         let n = sh.nx * sh.ny;
         let f32s = |n: u32| 4 * u64::from(n);
         let (r, z, d, q) = (gpu.storage("r", f32s(n)), gpu.storage("z", f32s(n)), gpu.storage("d", f32s(n)), gpu.storage("q", f32s(n)));
-        let scal = gpu.storage("scalars", 32);
+        // Eight scalars, then the dots' per-tile partials (tree.wgsl PART): in one buffer, as `cg` and `mg` are at
+        // WebGPU's ten storage buffers a stage (ADR 0035).
+        let [tx, ty] = [sh.nx.div_ceil(TILE), sh.ny.div_ceil(TILE)];
+        let scal = gpu.storage("scalars", f32s(8 + tx * ty));
         // The coarsest level's missing coarser level: four buffers, not one, as WebGPU refuses a buffer bound twice
         // in one group where either binding is writable.
-        // A sixth stands for the dot partials, which only the fine level's sweep writes.
-        let dummy: Vec<wgpu::Buffer> = (0..6).map(|_| gpu.storage("dummy", 16)).collect();
-        let [tx, ty] = [sh.nx.div_ceil(TILE), sh.ny.div_ceil(TILE)];
-        let part = gpu.storage("partials", f32s(tx * ty));
+        let dummy: Vec<wgpu::Buffer> = (0..5).map(|_| gpu.storage("dummy", 16)).collect();
 
         // Level buffers: kind, coefficients, b, x, y, r, tile flags and list. The fine level's b is CG's r and its y is CG's z.
         let mut dims = vec![(sh.nx, sh.ny)];
@@ -158,25 +160,25 @@ impl Solver {
                 (kind(l + 1), b(l + 1), y(l + 1), &bufs[l + 1].list, &bufs[l + 1].coef)
             };
             let bl = &bufs[l];
-            let pt = if l == 0 { &part } else { &dummy[5] };
-            let s1 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl, cc, pt]);
-            let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc, pt]);
+            let s1 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), y(l), &bl.x, &bl.r, cb, &bl.list, cl, cc]);
+            let s2 = gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &bl.r, cy, &bl.list, cl, cc]);
+            let s_dot = if l == 0 { gpu.bind(&mg, cfg, sh.params, &[&bl.coef, kc, b(l), &bl.x, y(l), &scal, cy, &bl.list, cl, cc]) } else { s2 };
             let args = gpu.indirect[bl.args].clone();
             let tile_bind = gpu.bind(&tl, cfg, sh.params, &[kind(l), &bl.flags, &bl.list, &args, &bl.coef, sh.wf]);
-            levels.push(Level { nx: w, ny: h, s1, s2, tiles: tiles_of(w, h), tile_bind });
+            levels.push(Level { nx: w, ny: h, s1, s2, s_dot, tiles: tiles_of(w, h), tile_bind });
         }
         let cfg = Cfg { nx: sh.nx, ny: sh.ny, n, ..Cfg::default() };
         let fine = &bufs[0];
         let dot = |gpu: &mut Gpu, a: &wgpu::Buffer, bb: &wgpu::Buffer, slot: u32| {
             let c = Cfg { a: slot, b: tx * ty, ..cfg };
-            gpu.bind(&red, c, sh.params, &[a, bb, &part, &scal, sh.kind, &fine.list, &fine.flags])
+            gpu.bind(&red, c, sh.params, &[a, bb, &scal, sh.kind, &fine.list, &fine.flags])
         };
         let x: Vec<wgpu::Buffer> = rhs.iter().map(|_| gpu.storage("x", f32s(n))).collect();
         let rhs = rhs
             .iter()
             .zip(&x)
             .map(|(&(bb, warm), x)| {
-                let s = [&fine.coef, &scal, x, &r, &z, &d, &q, bb, &fine.list, &fine.flags, &part];
+                let s = [&fine.coef, &scal, x, &r, &z, &d, &q, bb, &fine.list, &fine.flags];
                 let c = Cfg { b: u32::from(warm), ..cfg };
                 Rhs {
                     bind: gpu.bind(&cgm, c, sh.params, &s),
@@ -253,7 +255,7 @@ impl Solver {
         self.vcycle(ops, l + 1);
         ops.push(op(self.prolong, lv.s2, g));
         ops.push(op(self.sweep, lv.s1, g));
-        ops.push(op(if l == 0 { self.sweep_dot } else { self.sweep }, lv.s2, g));
+        ops.push(if l == 0 { op(self.sweep_dot, lv.s_dot, g) } else { op(self.sweep, lv.s2, g) });
     }
 
     fn dot1(&self, bind: usize) -> Op {

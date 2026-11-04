@@ -66,6 +66,9 @@ impl Gpu {
     }
 
     pub fn module(&self, label: &str, source: &str, storage: u32) -> Module {
+        // Natively the adapter allows more, so only a browser would catch an eleventh, and there by falling back to
+        // the CPU (ADR 0035).
+        assert!(storage <= 10, "{label}: {storage} storage buffers, WebGPU allows ten in a stage (ADR 0035)");
         let uniform = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::COMPUTE,
