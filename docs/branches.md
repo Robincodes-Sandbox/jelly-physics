@@ -907,3 +907,22 @@ modelled (no vapour for it); Clerici's viscosity, specific heat and conductivity
 
 Alt+1 foam: hose it onto a pool of water and onto the floor. Alt+2, 3, 4: pour each into water and into mercury and
 watch them sort by density.
+
+## melting
+
+Ticket pixel-game-4#135. Worktree `~/Projects/pixel-game-4-melt`, viewer at
+https://pixel-game-4.projects.localhost/b/melting/.
+
+### State
+
+The warm tool and temperature view reach 3000 C (`tool_max_c` was 1200). Sand melts at 1700 C into molten glass
+(latent 148 kJ/kg, a very viscous glowing liquid), which freezes to glass (pale green-grey cohesive grains, 2500
+kg/m3). `phase.rs` lets several solids melt into one liquid. Palette alt+5 molten glass, alt+6 glass. Case
+`phase/sand-melts-to-glass` logs counts, mass and temperature per phase. Fudges: viscosity far below real fused silica,
+one 1700 C point both ways, glass drawn opaque, pixel count kept so mass rises on melting. Sources in
+`data/materials.toml` are from memory, unchecked. Salt, steel and concrete left alone (see the ticket).
+
+### What to try
+
+Alt+5 is molten glass; pour sand (heap), pick warm, hold it on the heap and watch it glow, melt and spread; release and
+it cools to glass.
