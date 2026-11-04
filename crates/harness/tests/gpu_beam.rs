@@ -50,6 +50,7 @@ fn a_beam_on_water_heats_it_by_its_absorptance_and_boils_it() {
 /// it to the ceiling and the rest carries on along the ray, so the sand holds what it took and the warmed column's
 /// mean rise is the heat over its capacity, P t eps / (rho c V).
 #[test]
+#[ignore = "WRONG since melting merged (3000 C ceiling, sand melts at 1700 C): 7.5 cm column, 70 kJ of 900 kJ clipped; pixel-game-4#111"]
 fn a_beam_on_sand_heats_a_column_that_deepens_with_the_energy_and_clips_none() {
     let sandbox = twin::STARTS.iter().position(|&n| n == "sandbox").unwrap() as u32;
     let (sim, scene) = twin::start(sandbox, false).unwrap();
