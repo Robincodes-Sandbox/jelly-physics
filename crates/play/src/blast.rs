@@ -8,6 +8,7 @@
 //!   scaling in the charge, as Hopkinson-Cranz has it, and smaller in stronger ground. Each cell is reckoned on its own
 //!   material, so a crater is smaller in rock than in soil; a ray from the charge to the cell crossing ground that
 //!   holds (unbreakable, or out of its own reach) shadows it.
+//!   Loose ground (grains) inside its own reach is thrown with the rest rather than broken.
 //! - Throw: `throw_share` goes to the broken ground as speed outward, the same for every piece: v = (2 eta E / M)^(1/2)
 //!   with M the three-dimensional crater's mass.
 //! - Heat: `heat_share` goes into the air as the fireball, a puff of hot gas with the detonation's soot.
@@ -50,8 +51,9 @@ pub struct Blast {
     pub throw_j: f64,
     pub heat_j: f64,
     pub air_j: f64,
-    /// Ground cells broken in the slab, and their mass, kg.
+    /// Ground cells broken in the slab, loose pixels thrown, and the mass of both, kg.
     pub cells: u32,
+    pub loose: u32,
     pub broken_kg: f64,
     /// The broken ground's speed outward, m/s.
     pub throw_m_s: f32,
@@ -80,11 +82,22 @@ pub fn detonate(m: &mut impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32) -
     // lies behind it.
     let (cx, cy) = (x.floor() as i32, y.floor() as i32);
     let mut cand: Vec<((i32, i32), f64)> = Vec::new();
+    let mut loose: Vec<(i32, i32, f64, f32)> = Vec::new();
     let mut seen = HashSet::new();
     for dy in -CRATER_MAX_PX..=CRATER_MAX_PX {
         for dx in -CRATER_MAX_PX..=CRATER_MAX_PX {
             let (px, py) = (cx + dx, cy + dy);
             let c = cell(m, px, py);
+            if c.kind == Kind::Grains && inside(m, px, py) {
+                // Loose ground is thrown, not broken: the same reach, by its own strength.
+                let r = f64::from((px as f32 + 0.5 - x).hypot(py as f32 + 0.5 - y)) * s;
+                if let Some(p) = m.props(c.material)
+                    && r <= crater_radius_m(e, row.crater_share, p.impact_pa)
+                {
+                    loose.push((px, py, r, p.density_kg_m3));
+                }
+                continue;
+            }
             if c.kind != Kind::Ground || !inside(m, px, py) {
                 continue;
             }
@@ -118,11 +131,23 @@ pub fn detonate(m: &mut impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32) -
         m.break_cell(key, &pixels);
         gone.insert(key);
     }
+    loose.sort_by(|a, b| a.2.total_cmp(&b.2));
+    loose.retain(|&(px, py, _, _)| !shadowed(m, (x, y), m.cell_of(px, py), &gone));
+    if let Some(&(px, py, _, _)) = loose.first()
+        && reach_m.is_none()
+    {
+        reach_m = m.props(cell(m, px, py).material).map(|p| crater_radius_m(e, row.crater_share, p.impact_pa));
+    }
+    for &(_, _, _, rho) in &loose {
+        b.broken_kg += f64::from(rho) * s * s * s;
+    }
+    b.loose = loose.len() as u32;
+    pixels_n += loose.len();
     let rc = reach_m.unwrap_or(0.0);
     b.reach_m = rc as f32;
     // The three-dimensional shares; bonds and throw only where there was a crater. The crater's mass in three
     // dimensions is its hemisphere at the mean density of what broke.
-    if b.cells > 0 && rc > 0.0 {
+    if pixels_n > 0 && rc > 0.0 {
         let rho = b.broken_kg / (pixels_n.max(1) as f64 * s * s * s);
         b.bond_j = f64::from(row.crater_share) * e;
         b.throw_j = f64::from(row.throw_share) * e;
@@ -135,6 +160,16 @@ pub fn detonate(m: &mut impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32) -
         let (dx, dy) = (px as f32 + 0.5 - x, py as f32 + 0.5 - y);
         let d = dx.hypot(dy).max(0.5);
         m.place(px as f32 + 0.5, py as f32 + 0.5, [dx / d * b.throw_m_s, dy / d * b.throw_m_s], mat);
+    }
+    for &(px, py, _, _) in &loose {
+        let (dx, dy) = (px as f32 + 0.5 - x, py as f32 + 0.5 - y);
+        let d = dx.hypot(dy).max(0.5);
+        if !m.room() {
+            break;
+        }
+        if m.kick(px, py, [dx / d * b.throw_m_s, dy / d * b.throw_m_s]) {
+            m.vacate(px, py);
+        }
     }
     // The fireball's slice of the heat, and of the soot.
     let rf = f64::from(row.fireball_m_kg3) * f64::from(w_kg).cbrt();

@@ -162,3 +162,13 @@ fn a_charges_energy_is_accounted_and_its_crater_goes_as_the_cube_root_and_the_gr
     assert!(b.cells > 0 && left > right, "left {left} right {right}");
     let _ = Flown::Blast { at: [0.0, 0.0], blast: b };
 }
+
+#[test]
+fn a_charge_in_loose_sand_throws_it_rather_than_breaking_it() {
+    let row = guns::charge(guns::GUNS_TOML).unwrap();
+    let mut g = Grid::new(120, 80);
+    g.fill("sand", 40);
+    let b = detonate(&mut g, &row, (60.0, 40.5), 0.032);
+    assert!(b.cells == 0 && b.loose > 0 && b.throw_m_s > 0.0, "{b:?}");
+    assert!(((b.bond_j + b.throw_j + b.heat_j + b.air_j) / b.energy_j - 1.0).abs() < 1e-12);
+}

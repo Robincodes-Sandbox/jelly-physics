@@ -155,7 +155,7 @@ export class Guns {
         const n = o[i + 3], b = o.subarray(i + 4, i + 4 + n);
         this.flashes.push({ x: o[i + 1], y: o[i + 2], t: 0.18, r: 14 + 0.6 * b[8] / 0.015 });
         this.stats.blasts = (this.stats.blasts ?? 0) + 1;
-        this.stats.blast = { energy: b[0], bond: b[1], thrown: b[2], heat: b[3], air: b[4], cells: b[5], kg: b[6], throw: b[7], reach: b[8] };
+        this.stats.blast = { energy: b[0], bond: b[1], thrown: b[2], heat: b[3], air: b[4], cells: b[5], kg: b[6], throw: b[7], reach: b[8], loose: b[9] };
         i += 4 + n; continue;
       }
       // The muzzle gas (3, x, y, aim, n, then n numbers of events): what it blew loose, as dust.
