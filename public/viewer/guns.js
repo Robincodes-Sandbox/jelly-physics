@@ -14,6 +14,8 @@ const HOLD_S = 0.25;
 const AIM_MIN_PX = 3;
 // A tracer is the last TRACER_PX of a round's tick, and lives TRACER_S of real time.
 const TRACER_PX = 36, TRACER_S = 0.09, FLASH_S = 0.06, SPARK_S = 0.15;
+// A round through water reports a thousand wake events; only this many are drawn at once.
+const SPARK_MAX = 400;
 // Fire-aim line and muzzle in the tool's colour (cursor.js TOOL.gun).
 const INK = '255, 92, 92';
 
@@ -103,7 +105,7 @@ export class Guns {
       this.stats.reach = Math.max(this.stats.reach, Math.hypot(out[0] - x0, out[1] - y0));
       this.tracers.push({ x0, y0, x1: out[0], y1: out[1], t: TRACER_S, w: Math.min(1, v0 / 900) });
       // Events from the fourth number on, six each: kind, x, y, vx, vy, mass. Kind 1 broke a pixel; the rest sparked.
-      for (let k = 4; k + 5 < out.length; k += 6) { this.sparks.push({ x: out[k + 1], y: out[k + 2], t: SPARK_S, hit: out[k] === 1 }); this.stats[out[k] === 1 ? 'broke' : 'struck']++; }
+      for (let k = 4; k + 5 < out.length; k += 6) { if (this.sparks.length < SPARK_MAX) this.sparks.push({ x: out[k + 1], y: out[k + 2], t: SPARK_S, hit: out[k] === 1 }); this.stats[out[k] === 1 ? 'broke' : 'struck']++; }
     }
   }
 
