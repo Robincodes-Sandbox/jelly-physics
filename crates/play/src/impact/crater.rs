@@ -140,15 +140,16 @@ pub(super) fn carve(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, ev
         }
     }
     out.spray_kg = (out.cavity_kg - in_slab_kg).max(0.0);
+    let debris = spray::debris(Kind::Ground, bore.density, 0.0);
     let budget = spray::Budget {
         at: bore.entry,
         n: bore.n,
         d: bore.d,
         mass_kg: out.spray_kg,
-        ke_j: EJECT_SHARE * out.spray_kg / bore.density.max(1e-6) * bore.pa,
+        ke_j: debris.share * out.spray_kg / bore.density.max(1e-6) * bore.pa,
         density: bore.density,
         material: bore.material,
-        kind: Kind::Ground,
+        debris,
     };
     out.drawn_kg = spray::spray(events, draws, &budget);
     out.undrawn_kg = out.spray_kg - out.drawn_kg;

@@ -481,8 +481,8 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
         && p.impact_pa > 0.0
     {
         let mass_kg = out.unslab_j / p.impact_pa * p.density_kg_m3;
-        let share = if p.density_kg_m3 < spray::LIGHT_KG_M3 { spray::LIGHT_BLAST_SHARE } else { EJECT_SHARE };
-        let b = spray::Budget { at, n, d, mass_kg, ke_j: share * out.unslab_j, density: p.density_kg_m3, material, kind: Kind::Grains };
+        let debris = spray::debris(Kind::Grains, p.density_kg_m3, 0.0);
+        let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris };
         let drawn = spray::spray(&mut out.events, draws, &b);
         out.carved.drawn_kg += drawn;
         out.carved.undrawn_kg += mass_kg - drawn;
@@ -490,11 +490,12 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
     if let Some(((at, n, d), material)) = splash
         && let Some(p) = m.props(material)
     {
-        let ke_j = spray::DROP_SHARE * out.entry_wet_j;
+        let debris = spray::debris(Kind::Liquid, p.density_kg_m3, 0.0);
+        let ke_j = debris.share * out.entry_wet_j;
         // Mass enough for the energy at half the fastest droplet's speed; the fragment cap bounds it.
-        let half = 0.5 * spray::DROP_MAX_M_S;
+        let half = 0.5 * debris.cap_m_s;
         let mass_kg = 2.0 * ke_j / (half * half);
-        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, kind: Kind::Liquid };
+        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, debris };
         spray::spray(&mut out.events, draws, &b);
     }
 }

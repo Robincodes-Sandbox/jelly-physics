@@ -187,8 +187,25 @@ The world is one pixel slab of an extruded 3D world, and the impacts now treat i
   mass is undrawn (rifle into concrete: 64 drawn, 3.4 g of 33 g, median 102 m/s; sand 0.1 g of 481 g, 33 m/s; snow
   67 m/s); the undrawn rest is meant to be the fines, step 3's dust. Fragments do not collide with the matter; their
   short life hides it.
-- **Next**: step 3, dust and muzzle smoke into the air grid (no spare tracer: reuse soot, say so); step 4, gate,
-  viewer, stills at `~/Movies/jelly-guns/round3-*.png`, frame cost with the trigger held.
+- **Debris from properties, wetness seam** (Robin, 4 Nov): how broken matter flies is `spray::debris(kind, density,
+  wetness)` in `crates/play/src/impact/spray.rs`, from the family and bulk density, never a material name. Every caller
+  passes wetness 0.0 today (identical to before). When a particle carries a wetness (#165, #153), pass the struck
+  particle's at the three calls: `sprays` in `impact.rs` (grains, liquid) and `crater::carve` (ground). Dry snow puffs
+  from under the surface; wet snow's clods grow (CLUMP_GROWTH 4, taste) and its blast falls to the eject share; past
+  SLUSH_WETNESS 0.7 (taste) it splashes as droplets. Still keyed by name: the overlay's molten glow (`MOLTEN` regex in
+  `public/viewer/guns.js`); it should come from the matter's temperature.
+- **Step 4 so far**: gate green at 8930556 (157 tests), viewer-check and layout-check pass on `/b/guns/`. Stills
+  (rifle, 2 s held): `~/Movies/jelly-guns/round3-{concrete,snow,lava}.png`, from `tools/guns-stills.mjs`, which also
+  times the overlay. Overlay per frame with the trigger held, mean/worst ms: concrete tick 0.05/1.2, events 0.01/0.18,
+  draw 0.30/0.94; snow 0.22/2.1, 0.02/0.24, 0.37/0.71; lava 0.07/1.1, 0.02/0.24, 0.42/1.2. Frame 8.3 ms mean at
+  120 fps throughout, 700 to 900 fragments alive.
+- **Next**: step 3 is not started: dust and muzzle smoke into the air grid. No spare tracer in air.wgsl, so reuse
+  SOOT and say so. Design: a `Heat::soot(x, y, r, kg)` pending injection in `crates/gpu/src/heat.rs` on the pattern
+  of `warm()`/`light()` (sets `pending`, turns the pass on, consumed in `encode()` through the `tool` buffer), a
+  `Live` wrapper beside `Live::warm` (`crates/webgpu/src/lib.rs`), called after a strike with `Carved::undrawn_kg`
+  times a fines share from `debris()` (a field to add there, falling with wetness), and at the muzzle for the
+  propellant. Stokes settling is not in the air grid; note it or add a fall term for SOOT. Then rebuild the viewer
+  (`tools/build-web.sh`, `branch-viewers.sh --build guns`) and time the injection with the trigger held.
 
 ### Tracer and muzzle flash (#143)
 

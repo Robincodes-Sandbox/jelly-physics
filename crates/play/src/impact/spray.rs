@@ -27,18 +27,57 @@ const FRAG_SPEED_SPREAD: f32 = 0.6;
 /// Snow and powders (granular, density under [`LIGHT_KG_M3`]) are blown out from just under the surface with this
 /// share of the energy they took, against [`EJECT_SHARE`] for the rest. TASTE BAND, deliberately exaggerated (Robin,
 /// 4 Nov: "an outward blast from just under the surface"); 0.3 to 0.5 reads as a puff, not a fountain.
-pub(super) const LIGHT_BLAST_SHARE: f32 = 0.4;
-pub(super) const LIGHT_KG_M3: f32 = 800.0;
+const LIGHT_BLAST_SHARE: f32 = 0.4;
+const LIGHT_KG_M3: f32 = 800.0;
 /// How far under the surface the light-matter blast starts, px.
 const LIGHT_DEPTH_PX: f32 = 1.5;
 /// Liquid droplets: this share of the energy a round loses in the liquid's first [`SHARE_RADIUS_LIQUID_PX`] goes into
 /// drawn droplets thrown out at random about the normal. TASTE VALUE, visual only: the liquid's mass stays the pushes'.
-pub(super) const DROP_SHARE: f32 = 0.02;
+const DROP_SHARE: f32 = 0.02;
 /// Fastest a drawn droplet leaves, m/s (a lava fleck rises about 1.3 m).
 pub(super) const DROP_MAX_M_S: f32 = 5.0;
 
+/// Wetness from which loose matter flies as droplets rather than clods (slush), 0 dry to 1 saturated. TASTE VALUE,
+/// unused until a wetness is passed to [`debris`].
+const SLUSH_WETNESS: f32 = 0.7;
+/// How much a fully wet clod's largest size grows over a dry grain's, times: wet snow throws clumps. TASTE VALUE.
+const CLUMP_GROWTH: f32 = 4.0;
+
+/// How a material's broken matter flies, from its properties alone and never from its name (Robin, 4 Nov): the size
+/// range drawn, the share of the energy it is thrown with, how far under the surface it starts, whether it is thrown
+/// about the normal as droplets, and the fastest it leaves.
+#[derive(Clone, Copy)]
+pub(super) struct Debris {
+    pub(super) range: (f32, f32),
+    pub(super) share: f32,
+    pub(super) below_px: f32,
+    pub(super) drops: bool,
+    pub(super) cap_m_s: f32,
+}
+
+/// The debris of matter of family `kind` and bulk `density`, kg/m³, at `wetness`, 0 dry to 1 saturated.
+///
+/// SEAM for per-particle wetness (#165, #153): every caller passes 0.0 today, which gives exactly the round-three
+/// behaviour. Once a particle carries a wetness, pass the struck particle's here (the two calls in `impact.rs`'s
+/// `sprays`, and `crater::carve` for ground): dry snow, light, puffs out from under the surface; wet snow's clods grow
+/// and its blast falls to the ordinary eject share; past [`SLUSH_WETNESS`] it splashes as droplets like a liquid. The
+/// dust share of step 3 belongs here too, falling with wetness.
+pub(super) fn debris(kind: Kind, density: f32, wetness: f32) -> Debris {
+    let w = wetness.clamp(0.0, 1.0);
+    if kind == Kind::Liquid || (kind == Kind::Grains && w >= SLUSH_WETNESS) {
+        return Debris { range: FRAG_DROPS_M, share: DROP_SHARE, below_px: 0.0, drops: true, cap_m_s: DROP_MAX_M_S };
+    }
+    if kind == Kind::Grains {
+        let dry = if density < LIGHT_KG_M3 { LIGHT_BLAST_SHARE } else { EJECT_SHARE };
+        let (lo, hi) = FRAG_GRAINS_M;
+        let hi = (hi * (1.0 + (CLUMP_GROWTH - 1.0) * w)).min(FRAG_GROUND_M.1);
+        return Debris { range: (lo, hi), share: dry + (EJECT_SHARE - dry) * w, below_px: LIGHT_DEPTH_PX, drops: false, cap_m_s: f32::INFINITY };
+    }
+    Debris { range: FRAG_GROUND_M, share: EJECT_SHARE, below_px: 0.0, drops: false, cap_m_s: f32::INFINITY }
+}
+
 /// What a spray is drawn from: where, the surface normal and the round's direction there, the mass budget and the
-/// kinetic energy it carries, the material's density and id, and its size range.
+/// kinetic energy it carries, the material's density and id, and how its debris flies.
 pub(super) struct Budget {
     pub(super) at: (f32, f32),
     pub(super) n: (f32, f32),
@@ -47,7 +86,7 @@ pub(super) struct Budget {
     pub(super) ke_j: f32,
     pub(super) density: f32,
     pub(super) material: u16,
-    pub(super) kind: Kind,
+    pub(super) debris: Debris,
 }
 
 /// A diameter from the truncated power law N(>r) ∝ r^-D on (lo, hi), by inverting its distribution at `u`.
@@ -62,15 +101,11 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
     if b.mass_kg <= 0.0 || b.ke_j <= 0.0 || b.density <= 0.0 {
         return 0.0;
     }
-    let range = match b.kind {
-        Kind::Grains => FRAG_GRAINS_M,
-        Kind::Liquid => FRAG_DROPS_M,
-        _ => FRAG_GROUND_M,
-    };
+    let range = b.debris.range;
     let dot = b.d.0 * b.n.0 + b.d.1 * b.n.1;
     let (rx, ry) = (b.d.0 - 2.0 * dot * b.n.0, b.d.1 - 2.0 * dot * b.n.1);
     // Liquid is thrown about the normal; broken matter between the normal and the round's reflection.
-    let reflect = if b.kind == Kind::Liquid { 0.0 } else { EJECT_REFLECT };
+    let reflect = if b.debris.drops { 0.0 } else { EJECT_REFLECT };
     let (ax, ay) = (b.n.0 + reflect * rx, b.n.1 + reflect * ry);
     let al = ax.hypot(ay).max(1e-6);
     let (ax, ay) = (ax / al, ay / al);
@@ -82,7 +117,7 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
         let m = (b.density * std::f32::consts::PI / 6.0 * d * d * d).min(b.mass_kg - drawn);
         let a = (draws.unit() - 0.5) * 2.0 * FRAG_SPREAD_RAD;
         let k = 1.0 + FRAG_SPEED_SPREAD * (2.0 * draws.unit() - 1.0);
-        let below = if b.kind == Kind::Grains { LIGHT_DEPTH_PX * draws.unit() } else { 0.0 };
+        let below = b.debris.below_px * draws.unit();
         frags.push((d, m, a, k));
         sum_e += 0.5 * m * k * k;
         drawn += m;
@@ -94,7 +129,7 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
     // cap leaves undrawn is the fines (step 3: the dust).
     let k2 = sum_e * 2.0 / drawn.max(1e-12);
     let v = (2.0 * b.ke_j / (b.mass_kg * k2.max(1e-6))).sqrt();
-    let cap = if b.kind == Kind::Liquid { DROP_MAX_M_S } else { f32::INFINITY };
+    let cap = b.debris.cap_m_s;
     for (i, &(d, _, _, k)) in frags.iter().enumerate() {
         let e = &mut events[start + 6 * i..start + 6 * i + 6];
         let sp = (v * k).min(cap);
