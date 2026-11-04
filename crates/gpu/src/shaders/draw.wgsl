@@ -18,6 +18,7 @@ struct Ctl {
     light: u32,
     clock: f32,
     aa: u32,
+    gmask_hi: u32,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;

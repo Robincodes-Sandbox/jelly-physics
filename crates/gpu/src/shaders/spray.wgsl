@@ -12,7 +12,7 @@
 // drop's weight and colour to `mist`; `cloud`, blending the sums over the finished frame and clearing them.
 //
 // The particles' tags as `view.wgsl` left them: per pixel the last liquid particle splatted on it, then the last drop
-// in it, each (index + 1) << 5 | material, then the last grain.
+// in it, each (index + 1) << 6 | material, then the last grain.
 @group(0) @binding(9) var<storage, read_write> tag: array<u32>;
 // Per frame pixel the nearest drop's colour under its nearness in the top byte (atomicMax); then per frame pixel the
 // drops' summed weight in 1 / UNIT; then BINS rows a column, the horizon.
@@ -95,7 +95,7 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     if (p.y <= height(f32(j), p.x)) { return; }
     // Its depth and its scatter from the particle drawn there, so they hold while it flies.
     let spray = (flags[c] & SPRAY) != 0u;
-    var who = select(tag[c], tag[np + c], spray) >> 5u;
+    var who = select(tag[c], tag[np + c], spray) >> 6u;
     // A liquid pixel no particle landed on exactly takes its own place.
     if (who == 0u) { who = c | 0x80000000u; }
     let h = scramble(who ^ (j * 0x9e3779b9u));

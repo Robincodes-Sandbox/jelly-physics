@@ -45,5 +45,7 @@ fn p2g(@builtin(global_invocation_id) id: vec3<u32>) {
     scatter(2u * nu(), 2u * nu() + nv(), 2u * nf + nu(), P.nx, g.x - 0.5, g.y, p.v.y, p.cv, p.d);
     atomicAdd(&count[c], 1u);
     if (p.d != 0.0) { atomicAdd(&cell[c], i32(round(p.d * FX))); }
-    atomicOr(&cell[P.ncell + c], i32(1u << min(p.m & 0xffffu, 30u)));
+    // The cell's materials, a bit per id: ids 0 to 31 in the plane after the densities, 32 to 63 in the one after.
+    let mid = min(p.m & 0xffffu, 63u);
+    atomicOr(&cell[(1u + mid / 32u) * P.ncell + c], i32(1u << (mid % 32u)));
 }

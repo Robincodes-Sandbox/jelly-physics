@@ -13,7 +13,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // seed (256 each), then the terrain over the view, zero where there is none.
 @group(0) @binding(6) var<storage, read_write> look: array<u32>;
 @group(0) @binding(7) var<storage, read_write> ctl: Ctl;
-// Per pixel, [the last liquid particle to splat on it | the last drop in it], as (index + 1) << 5 | material, then
+// Per pixel, [the last liquid particle to splat on it | the last drop in it], as (index + 1) << 6 | material, then
 // [the last grain in it] as index + 1: the CPU renderer goes through particles in order and the last one wins, which
 // the highest index is.
 @group(0) @binding(8) var<storage, read_write> tag: array<atomic<u32>>;
@@ -31,18 +31,23 @@ const HIDDEN: u32 = 4u;
 const SPRAY: u32 = 8u;
 // Bits 8 to 13: a drawn grain's material plus one, for the 3D look's surfaces (`surface.wgsl`) to texture it in depth.
 const GRAIN_AT: u32 = 8u;
-// Bits 14 to 18: a liquid pixel's material, for the 3D look to tell a liquid that levels from one that stands.
+// Bits 14 to 19: a liquid pixel's material (6 bits, 64 ids; taken.rs `MATERIAL_BITS`), for the 3D look to tell a liquid that levels from one that stands.
 const LMAT_AT: u32 = 14u;
 // Set on a pixel whose drawn grain (`drops`) or last liquid particle to splat (`column`) falls faster than FALL_M_S:
 // in flight, so not a heap's surface to the 3D look where its matter stands. The pour leaves the nozzle at 0.3 m/s or
 // more and gathers speed; grains sliding down a heap's face move a few tenths of that, mostly across.
-const FALLING: u32 = 0x80000u;
+const FALLING: u32 = 0x100000u;
 const FALL_M_S: f32 = 0.5;
 
 // A particle's material and colour seed (taken.rs `word`).
 fn mat(p: Part) -> u32 { return p.m & 0xffffu; }
-fn grain(m: u32) -> bool { return m < 32u && ((ctl.gmask >> m) & 1u) != 0u; }
-fn tagged(k: u32, m: u32) -> u32 { return ((k + 1u) << 5u) | min(m, 31u); }
+fn grain(m: u32) -> bool {
+    if (m < 32u) { return ((ctl.gmask >> m) & 1u) != 0u; }
+    return m < 64u && ((ctl.gmask_hi >> (m - 32u)) & 1u) != 0u;
+}
+// The tag a particle leaves on a pixel: its index plus one over the material's 6 bits. The index is under 2^26 (67 million
+// particles; the largest world, ultra at density 3, holds a few million), so the word never reaches bit 32.
+fn tagged(k: u32, m: u32) -> u32 { return ((k + 1u) << 6u) | min(m, 63u); }
 fn slot(m: u32) -> u32 { return min(m, ctl.nmat - 1u); }
 fn grains() -> u32 { return 1u + ctl.nmat * (1u + ctl.nramp); }
 fn terrain(c: u32) -> u32 { return look[grains() + ctl.nmat * 256u + c]; }
@@ -224,7 +229,7 @@ fn splat_near(x: i32, y: i32) -> u32 {
                 let a = x + dx; let b = y + dy;
                 if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { continue; }
                 let k = atomicLoad(&tag[u32(b) * ctl.vw + u32(a)]);
-                if (k != 0u) { return k & 31u; }
+                if (k != 0u) { return k & 63u; }
             }
         }
     }
@@ -272,7 +277,7 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
         let k = atomicLoad(&tag[c]);
         if ((fl & HIDDEN) != 0u) {
             // Left as it was, the material still carried down; a row between flats starts the next flat afresh.
-            if (k != 0u) { mat = k & 31u; }
+            if (k != 0u) { mat = k & 63u; }
             if (gap(u32(y))) { mat = 0u; }
             depth = 0u;
             restart = RESTART;
@@ -286,13 +291,13 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
             depth = 0u;
             restart = RESTART;
         } else {
-            if (k != 0u) { mat = k & 31u; }
+            if (k != 0u) { mat = k & 63u; }
             // The top of a body no particle splatted on (a pixel `seal` closed, or the box sum's rim): the material of
             // the nearest splat, rather than the background (pixel-game-4#49).
             if (mat == 0u) { mat = splat_near(i32(x), y); }
             if (mat != 0u) {
                 if (draw) {
-                    let fall = select(0u, FALLING, k != 0u && parts[min((k >> 5u) - 1u, P.np - 1u)].v.y < -FALL_M_S);
+                    let fall = select(0u, FALLING, k != 0u && parts[min((k >> 6u) - 1u, P.np - 1u)].v.y < -FALL_M_S);
                     col = look[1u + ctl.nmat + slot(mat) * ctl.nramp + min(depth, ctl.nramp - 1u)];
                     atomicOr(&flags[c], (mat << LMAT_AT) | fall);
                 }
@@ -429,7 +434,7 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     if (c >= npix() || (atomicLoad(&flags[c]) & HIDDEN) != 0u) { return; }
     let t = atomicLoad(&tag[npix() + c]);
     if (t != 0u) {
-        img[c] = look[1u + slot(t & 31u)];
+        img[c] = look[1u + slot(t & 63u)];
         atomicOr(&flags[c], SPRAY);
     }
     // Grains after drops, as the CPU draws them; an empty pixel inside matter takes its nearest grain's or liquid's
@@ -463,9 +468,9 @@ fn brush(@builtin(global_invocation_id) id: vec3<u32>) {
 fn drawn(c: u32) -> u32 {
     let fd = filled(c);
     if (fd.x == GRAIN) { return fd.y & ~FLY; }
-    if (fd.x == WET) { return atomicLoad(&tag[fd.y]) >> 5u; }
+    if (fd.x == WET) { return atomicLoad(&tag[fd.y]) >> 6u; }
     let d = atomicLoad(&tag[npix() + c]);
-    if (d != 0u) { return d >> 5u; }
+    if (d != 0u) { return d >> 6u; }
     if ((atomicLoad(&flags[c]) & LIQUID) == 0u) { return 0u; }
-    return atomicLoad(&tag[c]) >> 5u;
+    return atomicLoad(&tag[c]) >> 6u;
 }
