@@ -94,3 +94,7 @@ otherwise and it is a data change.
 8. **The grenade: a real 40 mm launcher round at 75 m/s with an impact fuse** (default), rather than the 22 m/s
    timed lob. A thrown hand grenade can come back as its own weapon.
 9. **Rate of fire: 13/s** (780 rpm, an M4's cyclic rate) (default), rather than 11/s.
+10. **Steam at twice the resolution** (#124): compare https://pixel-game-4.projects.localhost/b/steam-detail/ with
+    https://pixel-game-4.projects.localhost/ (boil water with the heat tool, or lava on water). Sharper plumes, and the
+    fog lasts longer (6.2 s against 4.4 s after a 4 s boil) because finer cells dilute it less. Air costs 0.35 ms a
+    frame against 0.10 in the lava workload. Merge, or keep 2?
