@@ -77,11 +77,8 @@ pub(super) fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut 
     if plane <= 0.0 {
         return;
     }
-    let total = if extrude {
-        cells.iter().map(|c| column((c.0.0 as f32 + 0.5 - at.0).powi(2) + (c.0.1 as f32 + 0.5 - at.1).powi(2), radius)).sum()
-    } else {
-        plane
-    };
+    let total =
+        if extrude { cells.iter().map(|c| column((c.0.0 as f32 + 0.5 - at.0).powi(2) + (c.0.1 as f32 + 0.5 - at.1).powi(2), radius)).sum() } else { plane };
     let slice = plane / total;
     // The liquid behind the nose, between it and the free surface, is where displaced liquid can go back up the path.
     let behind = |dir: (f32, f32)| crown > 0.0 && dir.0 * d.0 + dir.1 * d.1 < -0.2;

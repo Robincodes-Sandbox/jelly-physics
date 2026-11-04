@@ -9,10 +9,10 @@ mod crater;
 mod muzzle;
 mod push;
 mod spray;
-pub use spray::{FRAG, FRAGS_MAX};
 pub use crater::Carved;
 pub use muzzle::muzzle_blast;
 use push::{Loss, Pushes, crown_share, hand_over, share};
+pub use spray::{FRAG, FRAGS_MAX};
 
 /// Fastest a thrown particle leaves an impact, m/s: it rises 1.8 m, inside the demo world, and the solver takes it in
 /// few substeps.
@@ -248,14 +248,12 @@ pub fn liquid_cd(speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
     sphere * (1.0 - t * (1.0 - CD_LIQUID / 0.44))
 }
 
-
 /// A round's memory in liquid between ticks: the path it has gone in it, m, and the speed it entered at.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Wet {
     pub len_m: f32,
     pub entry_m_s: f32,
 }
-
 
 /// Flies a round of `mass_kg` and `diameter_m` from world pixel (x, y) at `v` m/s for `dt` seconds through the matter,
 /// without memory of the liquid it has been in, so it never tumbles.
@@ -622,7 +620,6 @@ fn take(
     }
     true
 }
-
 
 /// A solver cell's pixels from its lowest, leftmost.
 const QUAD: [(i32, i32); 4] = [(0, 0), (1, 0), (0, 1), (1, 1)];
