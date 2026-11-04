@@ -13,6 +13,8 @@ const FLAME_SEEN: f32 = 0.25;
 const HAZE_SEEN: f32 = 0.1;
 /// Air this warm, C, counts as heated: 40 K over the ambient, a plume a hand would feel.
 const WARM_C: f32 = 60.0;
+/// Air this hot burns its fuel (`air.ignite_c`).
+const IGNITE_C: f32 = 260.0;
 
 /// The air cell by cell, row 0 at the bottom: temperature C, soot and steam kg/m3; the grid's corner in world m.
 #[derive(Clone, Debug, Default)]
@@ -25,6 +27,8 @@ pub struct Field {
     pub t_c: Vec<f32>,
     pub soot: Vec<f32>,
     pub steam: Vec<f32>,
+    /// The oxygen used as a share of the ambient's, per cell.
+    pub o2_deficit: Vec<f32>,
 }
 
 /// What the eye gets from the air: flame area m2, its height, width and top m from the box's floor; the share of the
@@ -39,6 +43,10 @@ pub struct Look {
     pub fog_share: f64,
     pub warm_m2: f64,
     pub warm_top_m: f64,
+    /// The oxygen used in the burning air (above the ignition point), as a share of the ambient's: the middle third of
+    /// the flame's width, and the outermost cells each side. NaN with no flame.
+    pub o2_core: f64,
+    pub o2_edge: f64,
 }
 
 /// Water vapour's saturation density kg/m3 at `t` C, as `saturation` in the shader (ADR 0080).
@@ -80,6 +88,30 @@ impl Field {
                 }
             }
         }
+        // The oxygen where it burns (#154): air past the ignition point, the middle third of the flame's width against
+        // its outer two columns each side.
+        let (mut core, mut nc, mut edge, mut ne) = (0.0f64, 0usize, 0.0f64, 0usize);
+        if flame > 0 {
+            let w = i1 - i0 + 1;
+            let (c0, c1) = (i0 + w / 3, i1 + 1 - w / 3);
+            for j in 0..self.ny {
+                for i in i0..=i1 {
+                    let c = j * self.nx + i;
+                    if self.t_c[c] < IGNITE_C {
+                        continue;
+                    }
+                    let d = f64::from(self.o2_deficit[c]);
+                    if i >= c0 && i < c1 {
+                        core += d;
+                        nc += 1;
+                    } else if i < i0 + 2 || i + 2 > i1 {
+                        edge += d;
+                        ne += 1;
+                    }
+                }
+            }
+        }
+        let mean = |s: f64, n: usize| if n > 0 { s / n as f64 } else { f64::NAN };
         let s = f64::from(self.side_m);
         let n = (self.nx * self.ny).max(1) as f64;
         let span = |a: usize, b: usize| if flame > 0 { (b - a + 1) as f64 * s } else { 0.0 };
@@ -92,6 +124,8 @@ impl Field {
             fog_share: fog as f64 / n,
             warm_m2: warm as f64 * s * s,
             warm_top_m: wj as f64 * s,
+            o2_core: mean(core, nc),
+            o2_edge: mean(edge, ne),
         }
     }
 

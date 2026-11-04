@@ -82,6 +82,8 @@ pub struct AirField {
     pub t_c: Vec<f32>,
     pub soot_kg_m3: Vec<f32>,
     pub steam_kg_m3: Vec<f32>,
+    /// The oxygen used, as a share of the ambient's (0 fresh air, 1 none left).
+    pub o2_deficit: Vec<f32>,
 }
 
 pub(crate) struct Air {
@@ -224,6 +226,7 @@ impl Air {
             t_c: q[..na].iter().map(|&x| air_c + x as f32 * heat_unit / s.cap_j_k).collect(),
             soot_kg_m3: at(3),
             steam_kg_m3: at(4),
+            o2_deficit: q[2 * na..3 * na].iter().map(|&x| x as f32 / (self.words[14])).collect(),
         })
     }
 

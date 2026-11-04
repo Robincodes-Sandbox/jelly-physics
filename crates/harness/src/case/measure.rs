@@ -187,6 +187,8 @@ pub fn unit(measure: &str) -> &'static str {
         "air_heat_j" | "air_radiated_j" | "air_clamped_j" => "J",
         "flame_m2" | "warm_air_m2" => "m2",
         "flame_height_m" | "flame_width_m" | "flame_top_m" | "warm_air_top_m" => "m",
+        "o2_core" | "o2_edge" => "",
+        "air_burn_kw" => "kW",
         "smoke_share" | "fog_share" => "",
         "air_speed_max" => "m/s",
         "air_non_finite" | "air_fire_px" | "air_smoke_px" | "o2_per_fuel" | "soot_per_fuel" | "water_per_fuel" | "salt_max_kg_kg" | "salt_units_change" => "",
@@ -270,6 +272,9 @@ pub const NAMES: &[&str] = &[
     "fog_share",
     "warm_air_m2",
     "warm_air_top_m",
+    "o2_core",
+    "o2_edge",
+    "air_burn_kw",
     "salt_grains_kg",
     "salt_dissolved_kg",
     "salt_given_kg",
@@ -485,7 +490,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 }
             }
         }
-        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" => look(name, tr),
+        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" | "o2_core" | "o2_edge" => look(name, tr),
         name if name.starts_with("air_")
             || name.ends_with("_per_fuel")
             || name == "radiant_fraction"
@@ -511,6 +516,8 @@ fn look(name: &str, tr: &Tracker) -> f64 {
         "smoke_share" => l.smoke_share,
         "fog_share" => l.fog_share,
         "warm_air_m2" => l.warm_m2,
+        "o2_core" => l.o2_core,
+        "o2_edge" => l.o2_edge,
         _ => l.warm_top_m,
     }
 }
@@ -531,6 +538,7 @@ fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
         "air_o2_used_kg" => a.kg[1],
         "air_soot_kg" => a.kg[2],
         "air_steam_kg" => a.kg[3],
+        "air_burn_kw" => a.burned_kg * f64::from(sim.settings.tick_hz) * f64::from(sim.settings.air.combustion_j_kg) / 1e3,
         "air_fire_px" => f64::from(a.gas_px[0]),
         "air_smoke_px" => f64::from(a.gas_px[1]),
         "boiled_fuel_kg" => tr.boiled_kg[0],
