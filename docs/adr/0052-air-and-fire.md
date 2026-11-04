@@ -31,6 +31,15 @@ box lost 6 % of its oxygen in a few seconds before the change.
 - Transport is donor-cell, 8 / `air.cell` substeps a tick (8 at cell 1, 4 at 2: the cap is the same in metres) at Courant 0.25 or less. Each face moves floor(q k) from the donor,
   read identically from both sides, so conservation is exact in the integers. Past the open sides and top the air
   holds none.
+- Eddy mixing (#125, 2026-11-04): a 2D grid makes none of the small eddies that mix a real plume, and at one matter
+  cell the advection's own smearing halved, so hot plume cores stayed too hot to fog and drew hollow. `air.mixing_m2_s`
+  (0.003 m2/s, eddies of a few cm at about 0.1 m/s) diffuses heat and species across each open face in each substep,
+  floor(k |a - b|) from the side holding more so both sides agree, and the velocity by the same D once a tick in
+  `advect` (still walls and the floor drag, open sides do not). Each is held under its explicit stable bound (0.1 a face
+  a substep for the quantities, 0.2 for the velocity); at 3 cm cells neither binds, at finer quality they do. Swept on
+  look/steam: 0 fog max 0.243, settle 6.2 s; 0.003 0.199, 5.55 s; 0.006 and up the plume slows and the fog never
+  clears. Drawing the fog net of its latent heat (condensing warms the air, which then holds more) was tried and
+  dropped: correct, but through the box's one-pixel depth it left fog max 0.001.
 - A cell is blocked only when all its matter cells hold matter, so the air beside a surface, where the matter puts its
   vapour and heat, is always open. A blocked cell hands what it holds to its first open neighbour (above, left, right,
   below) in the next carry, so matter flowing over air cannot freeze a pocket of hot gas in place.

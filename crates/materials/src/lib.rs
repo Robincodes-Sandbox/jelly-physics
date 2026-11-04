@@ -258,6 +258,10 @@ pub struct AirSettings {
     /// Vorticity confinement's strength, a share of the cell (Fedkiw, Stam and Jensen 2001): restores the curls the
     /// coarse grid's advection smears out.
     pub confinement: f32,
+    /// Turbulent (eddy) diffusivity, m2/s, for the air's heat, species and momentum alike (turbulent Prandtl and
+    /// Schmidt numbers of one): the mixing a 3D plume gets from eddies smaller than a cell, which a 2D grid neither
+    /// resolves nor makes. 0 leaves only the advection's own smearing.
+    pub mixing_m2_s: f32,
     /// Jacobi sweeps of the pressure a tick, a fixed count.
     pub sweeps: u32,
     /// Fuel vapour burns above this, C, with oxygen: `burn_s` of it a second, mixing-limited.
@@ -284,6 +288,7 @@ impl Default for AirSettings {
             specific_heat_j_kg_k: 1005.0,
             oxygen: 0.232,
             confinement: 0.3,
+            mixing_m2_s: 0.0,
             sweeps: 24,
             ignite_c: 260.0,
             burn_s: 8.0,

@@ -6,11 +6,12 @@
 // confinement, the ignition point from 20 C, the burning share a second; per fuel unit burned the heat units and the
 // oxygen, soot and water units; the hottest the air may be and the tool's hottest, from 20 C; the speed cap; the
 // ambient oxygen units; the ambient air from 20 C; matter cells a side; the coldest from 20 C; the soot's absorption
-// and glow; the advection substeps a tick (8 / cells a side, so the speed cap is the same in metres).
+// and glow; the advection substeps a tick (8 / cells a side, so the speed cap is the same in metres); the eddy mixing,
+// D / side2 a second.
 struct Hdr {
     tool_hi: f32, cap: f32, hu: f32, dt: f32, g: f32, conf: f32, ignite: f32, burn: f32,
     heat_per: f32, o2_per: f32, soot_per: f32, water_per: f32, t_max: f32, vmax: f32, o2_amb: f32, air_t: f32,
-    c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32,
+    c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32, mix: f32,
 }
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 // Velocity m/s at cell centres: copy 0 then copy 1.
@@ -39,6 +40,12 @@ const BURN: u32 = 5u;
 const MAXC: u32 = 4u;
 // The share of a cell's content one face may pass in one advection substep.
 const COURANT: f32 = 0.25;
+// The most the eddy mixing may pass across one face in one step, D dt / side2, under the explicit scheme's stable
+// bound of a quarter: 0.2 for the velocity, 0.1 for the carried quantities so the advection keeps its share. Numerical
+// limits, not properties of the air: at the low quality's 3 cm cells neither binds; at finer cells they do, and the
+// mixing there is the most these allow.
+const MIX_V: f32 = 0.2;
+const MIX_Q: f32 = 0.1;
 
 // The tick's tallies after the three copies, zeroed by `cover`: what left through the open sides and top of each
 // carried quantity, the heat the guard took, the fuel burned, the heat the tool put in, the heat the soot radiated
@@ -189,7 +196,10 @@ fn advect(@builtin(global_invocation_id) id: vec3<u32>) {
     let f = p - vec2<f32>(b);
     let v0 = mix(vat(0u, b.x, b.y, i, j), vat(0u, b.x + 1, b.y, i, j), f.x);
     let v1 = mix(vat(0u, b.x, b.y + 1, i, j), vat(0u, b.x + 1, b.y + 1, i, j), f.x);
-    vel[na() + c] = clamp_speed(mix(v0, v1, f.y));
+    // The eddy viscosity, D times the Laplacian of copy 0: still walls and the floor drag, the open sides do not.
+    let kv = min(hdr.mix * hdr.dt, MIX_V);
+    let lap = vat(0u, i + 1, j, i, j) + vat(0u, i - 1, j, i, j) + vat(0u, i, j + 1, i, j) + vat(0u, i, j - 1, i, j) - 4.0 * vel[c];
+    vel[na() + c] = clamp_speed(mix(v0, v1, f.y) + kv * lap);
 }
 
 @compute @workgroup_size(256)
@@ -263,6 +273,13 @@ fn flux(a: i32, b: i32, k: f32) -> i32 {
     return -i32(floor(f32(b) * -k));
 }
 
+// The eddy mixing across a face, `k` of the difference, taken from the side holding more and rounded down, so both
+// sides agree to the unit.
+fn mixflux(a: i32, b: i32, k: f32) -> i32 {
+    if (a >= b) { return i32(floor(f32(a - b) * k)); }
+    return -i32(floor(f32(b - a) * k));
+}
+
 // Where a blocked cell's content goes: its first open neighbour of above, left, right, below; NONE without one.
 fn drain(i: i32, j: i32) -> u32 {
     for (var f = 0u; f < 4u; f++) {
@@ -284,11 +301,16 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     let src = cfg.a;
     var k: array<f32, 4>;
     var n: array<i32, 4>;
+    var d: array<f32, 4>;
+    let km = min(hdr.mix * hdr.dt / hdr.steps, MIX_Q);
     for (var f = 0u; f < 4u; f++) {
         let di = select(select(0, 1, f == 1u), -1, f == 0u);
         let dj = select(select(0, 1, f == 3u), -1, f == 2u);
         k[f] = face(i, j, di, dj);
         n[f] = select(-1, i32(at(i + di, j + dj)), inside(i + di, j + dj));
+        // Mixing crosses the faces the flow may: none into blocked cells or the floor, the ambient past the sides.
+        let open = blk[c] == 0u && j + dj >= 0 && (n[f] < 0 || blk[u32(max(n[f], 0))] == 0u);
+        d[f] = select(0.0, km, open);
     }
     // A blocked cell empties into its drain; an open one takes in what drains to it.
     let gone = blk[c] != 0u && drain(i, j) != NONE;
@@ -301,9 +323,9 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
         var out = select(0, a, gone);
         for (var f = 0u; f < 4u; f++) {
             let b = select(0, ld(src, s, u32(max(n[f], 0))), n[f] >= 0);
-            let fl = flux(a, b, k[f]);
+            let fl = flux(a, b, k[f]) + mixflux(a, b, d[f]);
             out += fl;
-            if (n[f] < 0 && fl > 0) { atomicAdd(&q[tl(s)], fl); }
+            if (n[f] < 0 && fl != 0) { atomicAdd(&q[tl(s)], fl); }
             if (fed[f]) { out -= b; }
         }
         st(cfg.b, s, c, a - out);
