@@ -106,7 +106,7 @@ if (!lookOnly) {
   // A rec still (session.js) draws the backdrop under the clear air: opaque, and not the old air where it is air.
   const sp = await open('', { w: 1400, h: 900 });
   const still0 = await sp.evaluate(async () => {
-    const b = await import('/viewer/backdrop.js'), v = document.querySelector('.pane canvas:not(.over)');
+    const b = await import(new URL('viewer/backdrop.js', location.href).href), v = document.querySelector('.pane canvas:not(.over)');
     const c = new OffscreenCanvas(640, Math.round((640 * v.height) / v.width)), g = c.getContext('2d');
     b.under(g, c.width, c.height); g.drawImage(v, 0, 0, c.width, c.height);
     const d = g.getImageData(0, 0, c.width, c.height).data;

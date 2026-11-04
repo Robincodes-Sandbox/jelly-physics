@@ -29,8 +29,12 @@ flurries), second is a beautiful forest, leaves falling from the trees". Ticket 
 
 ## Done
 
-- 1.
+- 1. Plan.
+- 2. Split: `backdrop.js` (machinery, `use`, `choose`, `NAMES`), `backdrops/kit.js`, `backdrops/hall.js` (the hall's
+  build moved unchanged). Picker `#bkd` in the top bar (index.html), a `backdrop` row in Start's settings
+  (viewer.js `menuRows`), saved as prefs `backdrop`. mountain.js and forest.js are placeholders re-exporting the hall.
+  backdrop-check imports the module relative to the page (it imported the root's on a branch viewer).
 
 ## Next
 
-- 2.
+- 3. mountain.js for real; then 4, 5, 6.

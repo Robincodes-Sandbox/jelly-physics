@@ -351,7 +351,7 @@ async function start(bytes) {
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY);
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
-  backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
+  $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
 const TOOLS = ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : [])];
@@ -401,6 +401,7 @@ function menuRows() {
     ...(smooth.disabled ? [] : [{ label: 'smooth edges', value: () => on(smooth), pick: () => { smooth.flip(); return true; } }]),
     ...(maps.temp.disabled ? [] : [{ label: 'temperature map', value: () => on(maps.temp), pick: () => { maps.temp.flip(); return true; } }]),
     ...(maps.pressure.hidden ? [] : [{ label: 'pressure map', value: () => on(maps.pressure), pick: () => { maps.pressure.flip(); return true; } }]),
+    ...($('bkd').hidden ? [] : [{ label: 'backdrop', value: () => backdrop.current(), side: (d) => pickBackdrop(BACKDROPS[(BACKDROPS.indexOf(backdrop.current()) + d + BACKDROPS.length) % BACKDROPS.length]), pick: () => true }]),
     { label: 'info', value: () => ($('info').hidden ? 'off' : 'on'), pick: () => { $('info-btn').click(); return true; } },
   ];
   return [
@@ -772,6 +773,12 @@ const scn = dropdown($('scn'), pickStart);
 scn.show($('start').value);
 function pickStart(n) { ask(`This will restart the simulation with ${n}.`, 'restart', () => { $('start').value = n; $('start').onchange(); }); }
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
+// The backdrop (backdrop.js): swapped in place, the sim untouched, and kept.
+const BACKDROPS = backdrop.NAMES;
+backdrop.choose(saved.backdrop);
+const bkd = dropdown($('bkd'), pickBackdrop);
+bkd.show(backdrop.current());
+function pickBackdrop(n) { backdrop.use(n); bkd.show(backdrop.current()); }
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
 if (DENSITIES.includes(saved.density)) density = saved.density;
@@ -891,7 +898,7 @@ if (replayId) {
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
   mode, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
-  start: $('start').value, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
+  start: $('start').value, backdrop: backdrop.current(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
 start();
