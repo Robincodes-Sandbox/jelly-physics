@@ -46,12 +46,19 @@ fn at(i: i32, j: i32, clear: bool) -> vec4<f32> {
 // Whether two pixels are the same thing for smoothing: both air, or both matter of near enough a colour that grain
 // speckle and the light's gradients count as one.
 fn same(a: vec4<f32>, b: vec4<f32>, bg: vec4<f32>) -> bool {
-    let air_a = a.a < 0.99 || all(abs(a.rgb - bg.rgb) < vec3<f32>(0.002));
-    let air_b = b.a < 0.99 || all(abs(b.rgb - bg.rgb) < vec3<f32>(0.002));
+    let air_a = air(a, bg);
+    let air_b = air(b, bg);
     if (air_a != air_b) { return false; }
     return air_a || dot(abs(a.rgb - b.rgb), vec3<f32>(1.0)) < SAME;
 }
 const SAME: f32 = 0.3;
+
+// Air (see-through, or the background's colour), as `same` tells it.
+fn air(a: vec4<f32>, bg: vec4<f32>) -> bool { return a.a < 0.99 || all(abs(a.rgb - bg.rgb) < vec3<f32>(0.002)); }
+
+// The silhouette's agree rule for `slopes`: both air or both matter, whatever their colours, so the rule follows the
+// outline of matter against air and leaves grain speckle and boundaries between matters as the picture has them.
+fn kin(a: vec4<f32>, b: vec4<f32>, bg: vec4<f32>) -> bool { return air(a, bg) == air(b, bg); }
 
 // Smoothing (ADR 0079), an EPX corner rule made continuous: in the quarter of a world pixel nearest a corner whose two
 // neighbours across it agree with each other and not with it, nor with the pixels beyond it, the corner is cut along
@@ -73,19 +80,20 @@ fn smoothed(x: f32, y: f32, clear: bool) -> vec4<f32> {
 }
 
 // Slopes (pixel-game-4#157), an MLAA-style stair rule from the xBR / ScaleFX family. Across the edge on the fragment's
-// side of its pixel p, the other pixel q = p + n: when they disagree, the edge is followed along the row (or column)
+// side of its pixel p, the other pixel q = p + n: when one is air and the other matter (`kin`: all matter counts as
+// one, so grain speckle and boundaries between matters stay as drawn), the edge is followed along the row (or column)
 // while p's line and q's line both continue, up to RUN pixels each way. At each end the stair steps into p's side, into
-// q's, or stops (a block's corner, another material, the search's reach); a step is the next tread over, one pixel
-// across, or up to DEEP across where the far end steps the other way (a steep stair seen along its risers). The line
-// the stair approximates runs through the middle of its edge: a step at each end in opposite ways is a tread of a
-// slope, its slope from the end steps, or where both are one pixel and the next treads end in steps the same way,
-// from theirs, so treads of uneven length (30 degrees' 2, 2, 1) give the slope they average. The same way at both ends
-// is a bump or a dent, cut along a parabola through the end steps' middles, as curved as the next treads say (the top
-// of a disc), else rising to the edge at the middle. A step at one end only runs to the far end. An edge with no step
-// at either end is straight and left crisp, and so is any edge of a pixel one thick across it (a line, a lone grain, a
-// one-pixel gap). Of the row's and the column's edges the one with the longer run decides, so a shallow stair is cut
-// along its treads and a steep one along its risers. The fragment takes q's colour by how far it lies past the line,
-// antialiased over one screen pixel.
+// q's, or stops (a block's corner, the search's reach); a step is the next tread over, one pixel across, or up to DEEP
+// across where the far end steps the other way (a steep stair seen along its risers). The line the stair approximates
+// runs through the middle of its edge: a step at each end in opposite ways is a tread of a slope, its slope from the
+// end steps, or where both are one pixel and the next treads end in steps the same way, from theirs, so treads of
+// uneven length (30 degrees' 2, 2, 1) give the slope they average. The same way at both ends is a bump or a dent, cut
+// along a parabola through the end steps' middles, as curved as the next treads say (the top of a disc), else rising to
+// the edge at the middle. A step at one end only runs to the far end. An edge with no step at either end is straight
+// and left crisp, and so is any edge of a pixel one thick across it (a line, a lone grain, a one-pixel gap). Of the
+// row's and the column's edges the one with the longer run decides, so a shallow stair is cut along its treads and a
+// steep one along its risers. The fragment takes q's colour by how far it lies past the line, antialiased over one
+// screen pixel.
 const RUN: i32 = 12;
 const DEEP: i32 = 3;
 
@@ -100,41 +108,41 @@ fn tread(p: vec2<i32>, n: vec2<i32>, a: vec2<i32>, c: vec4<f32>, o: vec4<f32>, b
     let k0 = len + 1;
     var k = k0;
     for (; k < k0 + RUN; k++) {
-        if (!same(pix(p, k * w + m, clear), c, bg) || !same(pix(p, k * w + m + n, clear), o, bg)) { break; }
+        if (!kin(pix(p, k * w + m, clear), c, bg) || !kin(pix(p, k * w + m + n, clear), o, bg)) { break; }
     }
     if (k >= k0 + RUN) { return -1; }
     let pe = pix(p, k * w + m, clear);
     let qe = pix(p, k * w + m + n, clear);
-    let down = e < 0.0 && same(pe, o, bg) && same(qe, o, bg) && same(pix(p, k * w + m - n, clear), c, bg);
-    let up = e > 0.0 && same(pe, c, bg) && same(qe, c, bg) && same(pix(p, k * w + m + 2 * n, clear), o, bg);
+    let down = e < 0.0 && kin(pe, o, bg) && kin(qe, o, bg) && kin(pix(p, k * w + m - n, clear), c, bg);
+    let up = e > 0.0 && kin(pe, c, bg) && kin(qe, c, bg) && kin(pix(p, k * w + m + 2 * n, clear), o, bg);
     return select(-1, k - k0, down || up);
 }
 
 // The line of the stair whose edge lies between p (colour c) and p + n (colour o), followed along a, at u pixels along
 // p: (offset from the edge at u, positive into o's side; its slope; the run's length), the length 0 for no cut.
 fn stair(p: vec2<i32>, n: vec2<i32>, a: vec2<i32>, u: f32, c: vec4<f32>, o: vec4<f32>, bg: vec4<f32>, clear: bool) -> vec3<f32> {
-    if (same(pix(p, -n, clear), o, bg) || same(pix(p, 2 * n, clear), c, bg)) { return vec3<f32>(0.0); }
+    if (kin(pix(p, -n, clear), o, bg) || kin(pix(p, 2 * n, clear), c, bg)) { return vec3<f32>(0.0); }
     var e = vec2<f32>(0.0);
     var len = vec2<i32>(0);
     for (var side = 0; side < 2; side++) {
         let w = select(-a, a, side == 1);
         var k = 1;
         for (; k <= RUN; k++) {
-            if (!same(pix(p, k * w, clear), c, bg) || !same(pix(p, k * w + n, clear), o, bg)) { break; }
+            if (!kin(pix(p, k * w, clear), c, bg) || !kin(pix(p, k * w + n, clear), o, bg)) { break; }
         }
         len[side] = k - 1;
         if (k > RUN) { continue; }
         let pe = pix(p, k * w, clear);
         let qe = pix(p, k * w + n, clear);
-        if (same(pe, o, bg) && same(qe, o, bg)) {
+        if (kin(pe, o, bg) && kin(qe, o, bg)) {
             for (var d = 1; d <= DEEP; d++) {
-                if (same(pix(p, k * w - d * n, clear), c, bg)) { e[side] = -0.5 * f32(d); break; }
-                if (!same(pix(p, k * w - d * n - w, clear), c, bg)) { break; }
+                if (kin(pix(p, k * w - d * n, clear), c, bg)) { e[side] = -0.5 * f32(d); break; }
+                if (!kin(pix(p, k * w - d * n - w, clear), c, bg)) { break; }
             }
-        } else if (same(pe, c, bg) && same(qe, c, bg)) {
+        } else if (kin(pe, c, bg) && kin(qe, c, bg)) {
             for (var d = 1; d <= DEEP; d++) {
-                if (same(pix(p, k * w + (d + 1) * n, clear), o, bg)) { e[side] = 0.5 * f32(d); break; }
-                if (!same(pix(p, k * w + (d + 1) * n - w, clear), o, bg)) { break; }
+                if (kin(pix(p, k * w + (d + 1) * n, clear), o, bg)) { e[side] = 0.5 * f32(d); break; }
+                if (!kin(pix(p, k * w + (d + 1) * n - w, clear), o, bg)) { break; }
             }
         }
     }
@@ -182,8 +190,8 @@ fn slopes(x: f32, y: f32, clear: bool) -> vec4<f32> {
     let c = at(i, j, clear);
     let oh = at(i + s.x, j, clear);
     let ov = at(i, j + s.y, clear);
-    let eh = !same(c, oh, bg);
-    let ev = !same(c, ov, bg);
+    let eh = !kin(c, oh, bg);
+    let ev = !kin(c, ov, bg);
     if (!eh && !ev) { return c; }
     // How far the fragment lies from each edge, inward (at most 0): t.x from the column's, t.y from the row's.
     let t = vec2<f32>(select(-f.x, f.x - 1.0, s.x > 0), select(-f.y, f.y - 1.0, s.y > 0));
@@ -231,7 +239,7 @@ fn contours(x: f32, y: f32, clear: bool) -> vec4<f32> {
     var at_k = array<vec2<i32>, 4>(vec2<i32>(i0, b.y), vec2<i32>(i1, b.y), vec2<i32>(i0, b.y + 1), vec2<i32>(i1, b.y + 1));
     for (var k = 0u; k < 4u; k++) { d[k] = d[k] / EDGE_ONE; }
     var cols = array<vec4<f32>, 4>(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
-    var air = 0u;
+    var dry_k = 0u;
     var best = 0u;
     for (var k = 0u; k < 4u; k++) {
         cols[k] = at(at_k[k].x, at_k[k].y, clear);
@@ -239,11 +247,11 @@ fn contours(x: f32, y: f32, clear: bool) -> vec4<f32> {
             d[k] = max(d[k], LEVEL + HOLD);
             if ((liquid & (1u << best)) == 0u || d[k] > d[best]) { best = k; }
         } else if (same(cols[k], bg, bg)) {
-            air |= 1u << k;
+            dry_k |= 1u << k;
             d[k] = min(d[k], LEVEL - HOLD);
         }
     }
-    if (air == 0u || (liquid | air) != 15u) { return slopes(x, y, clear); }
+    if (dry_k == 0u || (liquid | dry_k) != 15u) { return slopes(x, y, clear); }
     let lo = mix(d[0], d[1], f.x);
     let hi = mix(d[2], d[3], f.x);
     let v = mix(lo, hi, f.y);
@@ -255,8 +263,8 @@ fn contours(x: f32, y: f32, clear: bool) -> vec4<f32> {
     var wet = cols[best];
     var dry = bg;
     if ((liquid & (1u << own)) != 0u) { wet = cols[own]; }
-    if ((air & (1u << own)) != 0u) { dry = cols[own]; } else {
-        for (var k = 0u; k < 4u; k++) { if ((air & (1u << k)) != 0u) { dry = cols[k]; break; } }
+    if ((dry_k & (1u << own)) != 0u) { dry = cols[own]; } else {
+        for (var k = 0u; k < 4u; k++) { if ((dry_k & (1u << k)) != 0u) { dry = cols[k]; break; } }
     }
     return mix(dry, wet, cover);
 }

@@ -108,10 +108,10 @@ fn main() -> Result<(), String> {
             vy0: look.y0 as f32,
             vh,
         };
-        // The heap's right flank where it stands at half its peak; the gravel's top middle; the water's surface
-        // left of the splash; the disc's upper left.
-        let peak = top(&parts, pm, w0, w0 + 130.0 * k);
-        let flank = (0..130)
+        // The sand heap's right flank, where it stands at half its peak short of the gravel; the gravel's top middle;
+        // the water's surface left of the splash; the disc's upper left.
+        let peak = top(&parts, pm, w0, w0 + 110.0 * k);
+        let flank = (0..110)
             .rev()
             .map(|i| w0 + i as f32 * k)
             .find(|&x| top(&parts, pm, x, x + k) > w0 + 0.5 * (peak - w0))

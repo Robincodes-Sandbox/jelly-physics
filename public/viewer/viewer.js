@@ -51,6 +51,8 @@ const $ = (id) => document.getElementById(id);
 phone.setup();
 const LIGHT_OFF = new URLSearchParams(location.search).get('light') === '0';
 const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
+// ?aa=off|epx|slopes|contours: the smoothing rule while smoothing is on (pixel-game-4#157), to compare them.
+const AA = ['off', 'epx', 'slopes', 'contours'].indexOf(new URLSearchParams(location.search).get('aa') ?? '');
 const metrics = METRICS ? await import('./metrics.js').then((m) => m.create(jp)) : { n: 0 };
 const { record, plot } = metrics;
 if (METRICS) $('csv').hidden = false;
@@ -331,6 +333,7 @@ async function start(bytes) {
   // The sun (ADR 0076) unless ?light=0.
   if (LIGHT_OFF) { if (view) view.set_lighting(false); else jp.jp_light(h, 0); }
   if (view) view.set_smoothing(smooth.on);
+  if (view && smooth.on && AA >= 0) view.set_smoothing_rule(AA);
   smooth.disabled = !view;
   pane = { h, w, ht, label, view, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
@@ -502,7 +505,11 @@ function mapOverlay() {
   dirty = true;
 }
 // Edge smoothing (ADR 0079): its own button beside quality, kept with the prefs; the GPU draw only.
-const smooth = toggle('smooth', (on) => { pane?.view?.set_smoothing(on); dirty = true; });
+const smooth = toggle('smooth', (on) => {
+  pane?.view?.set_smoothing(on);
+  if (on && AA >= 0) pane?.view?.set_smoothing_rule(AA);
+  dirty = true;
+});
 smooth.on = saved.smooth ?? true;
 const maps = {
   temp: toggle('map-temp', (on) => { if (on) maps.pressure.on = false; mapOverlay(); }),

@@ -292,9 +292,10 @@ impl Live {
     }
 
     /// With `on`, the stepped edges of matter and ground are smoothed as the picture is fitted to the screen (ADR 0079,
-    /// `draw.wgsl` `smoothed`); the pixels themselves stay crisp. Off by default.
+    /// ADR 0091: `draw.wgsl` `contours`, the stairs followed and the liquids' edges from their density); the pixels
+    /// themselves stay crisp. Off by default.
     pub fn set_smoothing(&mut self, on: bool) {
-        self.set_smoothing_rule(if on { Smoothing::Corners } else { Smoothing::Off });
+        self.set_smoothing_rule(if on { Smoothing::Contours } else { Smoothing::Off });
     }
 
     /// Which smoothing rule the draw uses (`Smoothing`); `set_smoothing` picks the default one or none.
