@@ -76,6 +76,8 @@ pub(crate) struct Heat {
     /// Heat the temperature guard took from the matter since the last read, J: at the hot end (positive, removed) and
     /// the cold end (negative, added) (ADR 0087).
     pub clamp_j: [f64; 2],
+    /// Energy the mass bookkeeping of a change of form moved since the last read, J: before less after (pixel-game-4#149).
+    pub mass_j: f64,
     /// Salt dissolved in the last tick, kg (ADR 0053).
     pub dissolved_kg: f64,
     /// kg a salt unit; per material id, a pixel's salt units, and whether it dissolves.
@@ -247,7 +249,10 @@ impl Heat {
         let nc = cfg.nx * cfg.ny;
         let cells = gpu.storage("heat cells", 4 * u64::from(CELL_WORDS * nc));
         let dtemp = gpu.storage("heat change", 4 * DTEMP_WORDS * u64::from(nc));
-        let out = gpu.storage("heat to air", 64);
+        // Words 16 on are each row's running balance of retired particles (heat.wgsl), starting at a half so it rounds.
+        let mut out_init = vec![0u32; 16 + table.len() + 1];
+        out_init[16..].fill(0x8000);
+        let out = gpu.storage_init("heat to air", bytemuck::cast_slice(&out_init));
         let gas = gpu.storage("fire and smoke", 32 * u64::from(GAS_SLOTS));
         let m = gpu.module("heat", &format!("{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/gas.wgsl")), 10);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
@@ -284,6 +289,7 @@ impl Heat {
             to_air_j: 0.0,
             boiled_kg: [0.0; 2],
             clamp_j: [0.0; 2],
+            mass_j: 0.0,
             dissolved_kg: 0.0,
             salt_unit_kg,
             units,
@@ -385,7 +391,7 @@ impl Heat {
         if !self.on {
             return Ok(());
         }
-        let b = gpu.read(&self.out, 44)?;
+        let b = gpu.read(&self.out, 48)?;
         let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
         // Less what the tool and the flames put in (ADR 0074).
         self.to_air_j = (f64::from(w[0]) - f64::from(w[3]) - f64::from(w[5])) * f64::from(self.heat_unit);
@@ -394,7 +400,8 @@ impl Heat {
         self.dissolved_kg = f64::from(w[4]) * f64::from(self.salt_unit_kg);
         // The guard's words are not zeroed with the tick's (word 8 is the gas clock): read, then cleared.
         self.clamp_j = [w[9], w[10]].map(|q| f64::from(q) * f64::from(self.heat_unit));
-        gpu.queue.write_buffer(&self.out, 36, &[0u8; 8]);
+        self.mass_j = f64::from(w[11]) * f64::from(self.heat_unit);
+        gpu.queue.write_buffer(&self.out, 36, &[0u8; 12]);
         Ok(())
     }
 }
@@ -446,6 +453,11 @@ impl crate::GpuMatter {
     /// (ADR 0087).
     pub fn heat_clamp_j(&self) -> [f64; 2] {
         self.heat.clamp_j
+    }
+
+    /// Energy the change of form's mass bookkeeping moved since the last read, J (pixel-game-4#149).
+    pub fn heat_mass_j(&self) -> f64 {
+        self.heat.mass_j
     }
 
     /// Reads the heat pass's tallies of the last tick (`heat_to_air_j`, `boiled_kg`, `heat_clamp_j`); waits on the

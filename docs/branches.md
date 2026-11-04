@@ -919,7 +919,7 @@ The warm tool and temperature view reach 3000 C (`tool_max_c` was 1200). Sand me
 (latent 148 kJ/kg, a very viscous glowing liquid), which freezes to glass (pale green-grey cohesive grains, 2500
 kg/m3). `phase.rs` lets several solids melt into one liquid. Palette alt+5 molten glass, alt+6 glass. Case
 `phase/sand-melts-to-glass` logs counts, mass and temperature per phase. Fudges: viscosity far below real fused silica,
-one 1700 C point both ways, glass drawn opaque, pixel count kept so mass rises on melting. Sources in
+one 1700 C point both ways, glass drawn opaque. Mass is kept (#149): melting retires particles by a running balance, so a melted heap shrinks; freezing into a less dense form (water to ice) still keeps the count and loses the ratio. Snow now melts to water at 0 C (#150), 1 kg of snow a kg of water at 30 % of the volume; a partly melted snow does not refreeze as ice (not built: needs a was-on-the-plateau test and a second target and ratio on the pair). Sources in
 `data/materials.toml` are from memory, unchecked. Salt, steel and concrete left alone (see the ticket).
 
 ### What to try

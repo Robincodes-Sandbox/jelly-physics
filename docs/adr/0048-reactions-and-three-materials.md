@@ -31,11 +31,16 @@ follows that stage: wood and oil glow and char first, then smoke and flame.
   - The tool: a brush that adds or removes heat at a power from data (W), clamped to a range (-50 C to 1200 C).
   - The view: a temperature overlay, a diverging colour scale, cold blue through ambient to hot.
   - Phase change in the heat pass: T(h) gets a plateau at `melt_c` `latent_j_kg` wide. Particles cross the plateau's
-    end and take the other form's id and density, keeping position and velocity, and energy (mass times enthalpy:
-    the enthalpy is scaled by the density ratio). The hand-back adds c dT to the enthalpy, so a cell on the plateau
-    holds its temperature while its enthalpy moves.
-    The particle count is the integer mass unit: kg change by the density ratio (917 against 1000), and the 9 %
-    expansion is not modelled until volume per particle is.
+    end and take the other form's id and density, keeping position and velocity. The enthalpy is one J/kg curve across
+    the change, the same for both rows, so a kg carries its heat with it. The hand-back adds c dT to the enthalpy, so a
+    cell on the plateau holds its temperature while its enthalpy moves.
+    Mass is kept (pixel-game-4#149). A particle's mass is its material's density times the pixel volume, so changing
+    row to a denser form (sand to glass, snow to water) retires particles: each changing particle owes (1 - ratio) of a
+    particle, a running balance per row in the heat pass's `out` buffer collects it in 16.16 fixed point and the particle
+    that carries it over a whole unit is retired, its heat going to the `heat_mass_j` ledger. The count is exact to a
+    particle; which one goes follows atomic order, as the dissolve pass's does. Into a less dense form (water to ice)
+    nothing can be added on the GPU, so the count is kept and mass falls by the ratio (8 %); a melt-freeze round trip
+    of water loses that. The CPU solver and `?gpu=0` have no phase change at all.
   - Ice is a cohesive granular material, as ADR 0030 planned for frozen matter. Cases: a pool freezes from the top
     at the rate its heat loss gives (Stefan); ice floats; ice in warm water melts and the water cools by the latent
     heat; energy accounted.

@@ -5,7 +5,8 @@
 // from the cell's old one, shrunk by the share of the cell exchanged this tick (ADR 0048): the cell's energy is kept
 // exactly and no particle passes the hottest or coldest it could have reached. The hand-back adds the change of
 // temperature times c to the enthalpy, so on a plateau the heat goes into the latent part; past the plateau's far
-// end a particle takes the other form, its enthalpy scaled so mass times enthalpy is kept.
+// end a particle takes the other form with the same enthalpy per kg, and mass is kept by retiring the share of the
+// particles the denser form does not need (pixel-game-4#149).
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 struct State { h: f32, w: u32, s: atomic<u32>, q: atomic<i32> }
 // Per material id: a particle's heat capacity J/K, specific heat J/kg K, conductivity W/m K, emissivity, spawn
@@ -454,14 +455,37 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // Past the plateau's far end, the other form: the material bits change, the colour seed stays, and the still word
     // clears, so a sleeping region it is in wakes (sleep.wgsl).
+    var to = 0u;
+    var d_to = 0.0;
     if (m.lo_to != 0u && h < m.h_lo) {
-        parts[k].m = (parts[k].m & 0x00ff0000u) | m.lo_to;
-        parts[k].d = m.d_lo;
-        h *= m.ratio;
+        to = m.lo_to;
+        d_to = m.d_lo;
     } else if (m.hi_to != 0u && h > m.h_hi) {
-        parts[k].m = (parts[k].m & 0x00ff0000u) | m.hi_to;
-        parts[k].d = m.d_hi;
-        h *= m.ratio;
+        to = m.hi_to;
+        d_to = m.d_hi;
+    }
+    if (to != 0u) {
+        // Mass is kept (pixel-game-4#149): a pixel of the other form weighs `ratio` its old mass over, so into a denser
+        // form only that share of the particles stay. Each row keeps a running balance of the share owed (out[16 + id],
+        // in 1/65536ths of a particle), and the particle that carries it over a whole one is retired, so the mass is
+        // kept to a particle however few change; which particle of one tick's is the order of the atomics. The
+        // enthalpy is the same J/kg either side. The bookkeeping moves energy m h only by the unevenness of the picks;
+        // that is tallied, in heat units, in out[11] (energy before less after), so the matter's heat plus the
+        // tallies is exact.
+        let mass = m.cap / m.c;
+        if (m.ratio < 1.0) {
+            let owed = u32(round((1.0 - m.ratio) * 65536.0));
+            let was = bitcast<u32>(atomicAdd(&out[16u + material(k)], bitcast<i32>(owed)));
+            if (((was + owed) >> 16u) != (was >> 16u)) {
+                atomicAdd(&out[11], i32(round(mass * h / heat_unit())));
+                state[k].h = 0.0;
+                parts[k].x.y = -1.0;
+                return;
+            }
+        }
+        atomicAdd(&out[11], i32(round(mass * (1.0 - 1.0 / m.ratio) * h / heat_unit())));
+        parts[k].m = (parts[k].m & 0x00ff0000u) | to;
+        parts[k].d = d_to;
     }
     state[k].h = h;
 }

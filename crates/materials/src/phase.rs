@@ -3,9 +3,11 @@
 //! point `latent_j_kg` wide, where it holds. A particle changes row at the plateau's far end only: the liquid freezes
 //! below the plateau, the solid melts above it, so a particle on the plateau keeps the form it came in.
 //!
-//! The pixel is the unit of matter, so a particle that changes form keeps its count and takes the other row's mass;
-//! what is kept exactly is its energy, mass times enthalpy: the enthalpy is scaled by the ratio of the densities. The
-//! solid's curve is the liquid's in those units, so a particle that freezes and melts again comes back where it was.
+//! Mass is kept through a change (pixel-game-4#149), so the curves of a pair are one curve in J/kg: both rows' plateaus
+//! have the same ends and a kg of solid takes the liquid's latent heat per kg. A pixel's mass is its row's density times
+//! the pixel's volume, so a particle that changes form takes the other row's mass and the GPU retires the share of the
+//! particles a denser form does not need (heat.wgsl `hand_back`, `ratio` below). Into a less dense form (water to ice)
+//! nothing can be added, so the mass falls by the ratio.
 
 use crate::{AMBIENT_C, Family, LoadError, Material, MaterialId};
 
@@ -19,7 +21,7 @@ pub struct Phase {
     /// The row a particle becomes below `h_lo` (a liquid's frozen form), and above `h_hi` (a solid's melted form).
     pub lo_to: Option<MaterialId>,
     pub hi_to: Option<MaterialId>,
-    /// This row's density over the other's: the enthalpy's factor when a particle changes form.
+    /// This row's density over the other's: the share of the particles that stay when it changes form, if under 1.
     pub ratio: f32,
 }
 
@@ -61,7 +63,7 @@ pub(crate) fn derive(rows: &mut [Material]) {
         let (lo, hi) = (h_m - l.latent_j_kg, h_m);
         let melt = l.melt_c;
         rows[k].phase = Phase { melt_c: melt, h_lo: lo, h_hi: hi, lo_to: Some(MaterialId(s as u16 + 1)), hi_to: None, ratio: r };
-        rows[s].phase = Phase { melt_c: melt, h_lo: r * lo, h_hi: r * hi, lo_to: None, hi_to: Some(MaterialId(k as u16 + 1)), ratio: 1.0 / r };
+        rows[s].phase = Phase { melt_c: melt, h_lo: lo, h_hi: hi, lo_to: None, hi_to: Some(MaterialId(k as u16 + 1)), ratio: 1.0 / r };
         // Other solids that melt into this liquid (sand into molten glass, which freezes to glass): the same plateau in
         // their own units, but no way back to them, since the liquid freezes into `frozen` only.
         let name = rows[k].name.clone();
@@ -70,7 +72,7 @@ pub(crate) fn derive(rows: &mut [Material]) {
                 continue;
             }
             let rx = rows[k].density_kg_m3 / rows[x].density_kg_m3;
-            rows[x].phase = Phase { melt_c: melt, h_lo: rx * lo, h_hi: rx * hi, lo_to: None, hi_to: Some(MaterialId(k as u16 + 1)), ratio: 1.0 / rx };
+            rows[x].phase = Phase { melt_c: melt, h_lo: lo, h_hi: hi, lo_to: None, hi_to: Some(MaterialId(k as u16 + 1)), ratio: 1.0 / rx };
         }
     }
 }
@@ -131,11 +133,11 @@ mod tests {
         for f in [0.0, 0.3, 1.0] {
             assert_eq!(w.temperature_at(w.phase.h_lo + f * (w.phase.h_hi - w.phase.h_lo)), 0.0);
         }
-        // Energy through the change: mass times enthalpy, the same on both sides of either end.
-        let (mw, mi) = (w.density_kg_m3, i.density_kg_m3);
-        assert!((mw * w.phase.h_lo - mi * i.phase.h_lo).abs() < 1e-6 * (mw * w.phase.h_lo).abs());
-        assert!((mw * w.phase.h_hi - mi * i.phase.h_hi).abs() < 1e-6 * (mw * w.phase.h_hi).abs());
-        assert!((w.phase.h_lo * w.phase.ratio - i.phase.h_lo).abs() < 1e-6 * i.phase.h_lo.abs());
+        // Mass is kept through the change, so the same J/kg on both sides of either end, and a share of the particles stays.
+        assert_eq!(w.phase.h_lo, i.phase.h_lo);
+        assert_eq!(w.phase.h_hi, i.phase.h_hi);
+        assert!((i.phase.ratio - 917.0 / 1000.0).abs() < 1e-6);
+        assert!((w.phase.ratio - 1000.0 / 917.0).abs() < 1e-6);
         // Ice below the plateau warms at its own specific heat.
         assert!((i.temperature_at(i.phase.h_lo - 2100.0) + 1.0).abs() < 1e-4);
         assert!((i.temperature_at(i.spawn_enthalpy_j_kg()) - i.temperature_c).abs() < 1e-3);
@@ -157,15 +159,16 @@ mod tests {
         assert_eq!(glass.phase.hi_to, t.id("molten glass"));
         assert_eq!(melt.phase.melt_c, 1700.0);
         assert_eq!(sand.phase.melt_c, 1700.0);
-        // Sand stays solid up to the melting point, then holds there for the latent heat (energy per m3 of the liquid).
+        // Sand stays solid up to the melting point, then holds there for the latent heat, per kg of itself.
         assert!((sand.temperature_at(sand.phase.h_lo - 830.0) - 1699.0).abs() < 1e-2);
         assert_eq!(sand.temperature_at(sand.phase.h_lo + 0.4 * (sand.phase.h_hi - sand.phase.h_lo)), 1700.0);
-        let l_m3 = sand.density_kg_m3 * (sand.phase.h_hi - sand.phase.h_lo);
-        assert!((l_m3 - melt.density_kg_m3 * melt.latent_j_kg).abs() < 1e-4 * l_m3, "{l_m3}");
-        // Energy per particle is the same either side of the change, both ways in.
-        let e = |m: &crate::Material, h: f32| m.density_kg_m3 * h;
-        assert!((e(sand, sand.phase.h_hi) - e(melt, melt.phase.h_hi)).abs() < 1e-5 * e(melt, melt.phase.h_hi).abs());
-        assert!((e(melt, melt.phase.h_lo) - e(glass, glass.phase.h_lo)).abs() < 1e-5 * e(melt, melt.phase.h_lo).abs());
+        let l = sand.phase.h_hi - sand.phase.h_lo;
+        assert!((l - melt.latent_j_kg).abs() < 1e-4 * l, "{l}");
+        // The same J/kg either side of the change, both ways in, and the share of the particles that stay is the mass kept.
+        assert_eq!(sand.phase.h_hi, melt.phase.h_hi);
+        assert_eq!(melt.phase.h_lo, glass.phase.h_lo);
+        assert!((sand.phase.ratio - 1600.0 / 2350.0).abs() < 1e-6);
+        assert!((melt.phase.ratio - 2350.0 / 2500.0).abs() < 1e-6);
         // Spawn: sand at 20 C below the plateau, molten glass above it, glass at 20 C.
         assert!((sand.temperature_at(sand.spawn_enthalpy_j_kg()) - 20.0).abs() < 1e-2);
         assert!((melt.temperature_at(melt.spawn_enthalpy_j_kg()) - 1800.0).abs() < 1e-2);
@@ -174,6 +177,23 @@ mod tests {
         assert_eq!(glass.density_kg_m3, 2500.0);
         // The heat tool reaches the melting point with room above.
         assert!(crate::Settings::builtin().unwrap().heat.tool_max_c >= 2000.0);
+    }
+
+    /// Snow melts to water at the same point and latent heat as ice, mass kept (pixel-game-4#150).
+    #[test]
+    fn snow_melts_to_water() {
+        let t = Table::builtin().unwrap();
+        let get = |n: &str| t.get(t.id(n).unwrap()).unwrap();
+        let (snow, water, ice) = (get("snow"), get("water"), get("ice"));
+        assert_eq!(snow.phase.hi_to, t.id("water"));
+        assert_eq!(snow.phase.lo_to, None);
+        assert_eq!(water.phase.lo_to, t.id("ice"));
+        assert_eq!(snow.phase.melt_c, 0.0);
+        assert!((snow.temperature_at(snow.spawn_enthalpy_j_kg()) + 5.0).abs() < 1e-2);
+        let l = snow.phase.h_hi - snow.phase.h_lo;
+        assert!((l - 334_000.0).abs() < 1e-3 * l, "{l}");
+        assert!((snow.phase.ratio - snow.density_kg_m3 / water.density_kg_m3).abs() < 1e-6);
+        assert!(snow.phase.ratio < 0.5 && ice.phase.ratio > 0.9);
     }
 
     #[test]

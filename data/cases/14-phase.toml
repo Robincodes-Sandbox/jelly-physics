@@ -144,6 +144,20 @@ name = "water"
 measure = "count"
 material = "water"
 [[case.series]]
+name = "ice_kg"
+measure = "mass_kg"
+material = "ice"
+[[case.series]]
+name = "water_kg"
+measure = "mass_kg"
+material = "water"
+[[case.series]]
+name = "mass_kept"
+measure = "mass_kept"
+[[case.series]]
+name = "mass_j"
+measure = "heat_mass_j"
+[[case.series]]
 name = "t_mean"
 measure = "temp_mean_c"
 [[case.series]]
@@ -164,13 +178,13 @@ basis = "the water holds far more heat above 0 C than the ice needs to warm and 
 [[case.expect]]
 series = "t_mean"
 reduce = "last"
-range = [11.94, 12.94]
+range = [12.51, 13.51]
 kind = "law"
-basis = "400 water particles at 20 C and 32 of ice at -5 C (the fill adds the ice to the water). The pixel is the unit of matter: an ice particle melts into a water particle of water's mass, so it takes the latent heat of that water: 400 x 1000 x 4.186 (20 - T) = 32 (917 x 2.1 x 5 + 1000 (334 + 4.186 T)) gives T = 12.44 C; within 0.5 K"
+basis = "400 water particles at 20 C and 32 of ice at -5 C (the fill adds the ice to the water). Mass is kept (#149): 32 x 917 kg/m3 of ice become that mass of water, 29.3 pixels' worth, and take the latent heat of that mass: 400 x 1000 x 4.186 (20 - T) = 32 x 917 (2.1 x 5 + 334 + 4.186 T) gives T = 13.01 C; within 0.5 K"
 [[case.expect]]
 series = "t_max"
 reduce = "last"
-range = [11.94, 12.94]
+range = [12.51, 13.51]
 kind = "law"
 basis = "closed and still, the box ends at one temperature"
 [[case.expect]]
@@ -178,16 +192,22 @@ series = "kept"
 reduce = "span"
 range = [0, 0.001]
 kind = "conservation"
-basis = "a closed box: the heat in it is kept to 0.1 % through melting"
+basis = "a closed box: the heat in it, plus the energy the mass bookkeeping moved (`mass_j`), is kept to 0.1 % through melting"
+[[case.expect]]
+series = "mass_kept"
+reduce = "span"
+range = [0, 0.004]
+kind = "conservation"
+basis = "mass is kept through melting (#149): 8.3 % of the 32 ice particles are retired as ice becomes denser water, which is 2 or 3 of them (0.0003 kg), so the total over its start stays within 0.4 %. Before: it rose 0.6 % (0.0537 to 0.0540 kg)"
 
 [[case]]
 id = "phase/sand-melts-to-glass"
 category = "phase"
 title = "sand held under the heat tool reaches 1700 C, absorbs the latent heat, becomes molten glass, and cools to glass"
-about = "pixel-game-4#135. A heap of sand at 20 C with the heat tool held on it for 10 s, then let go in open air. Each material's count, mass and the hottest and coldest temperatures are recorded. The tool's rate may change (steam-detail is changing it); the case needs only a tool that can reach 1700 C and holds there: the sand's temperature stops at 1700 C while the latent heat (148 kJ/kg) goes in, then the molten glass climbs; on cooling it holds at 1700 C again while it freezes to glass. Pixel mass changes with the form (sand 1600, molten glass 2350, glass 2500 kg/m3), the energy kept (mass times enthalpy)."
+about = "pixel-game-4#135. A heap of sand at 20 C with the heat tool held on it for 10 s, then let go in open air. Each material's count, mass and the hottest and coldest temperatures are recorded. The tool's rate may change (steam-detail is changing it); the case needs only a tool that can reach 1700 C and holds there: the sand's temperature stops at 1700 C while the latent heat (148 kJ/kg) goes in, then the molten glass climbs; on cooling it holds at 1700 C again while it freezes to glass. Mass is kept through each change (#149): a pixel weighs its row's density (sand 1600, molten glass 2350, glass 2500 kg/m3) so the particles a denser form does not need are retired, 50 sand pixels becoming about 34 molten glass and 32 glass, and the heap loses the gaps between its grains. Before #149 the particle count was kept and 0.27 kg of sand became 0.41 kg of glass."
 gpu_only = true
 world = [30, 20]
-seconds = 80
+seconds = 120
 sample_hz = 1
 [[case.do]]
 fill = "sand"
@@ -231,6 +251,15 @@ measure = "temp_mean_c"
 [[case.series]]
 name = "kept"
 measure = "heat_balance_j"
+[[case.series]]
+name = "total_kg"
+measure = "mass_kg"
+[[case.series]]
+name = "mass_kept"
+measure = "mass_kept"
+[[case.series]]
+name = "mass_j"
+measure = "heat_mass_j"
 [[case.expect]]
 series = "t_max"
 reduce = "max"
@@ -240,9 +269,9 @@ basis = "the tool reaches the melting point of quartz, 1700 C, and its ceiling i
 [[case.expect]]
 series = "molten"
 reduce = "max"
-range = [10.0, 50.0]
+range = [30.0, 38.0]
 kind = "law"
-basis = "sand held past 1700 C absorbs the latent heat and becomes molten glass"
+basis = "sand held past 1700 C absorbs the latent heat and becomes molten glass; mass kept, so 50 sand pixels (1600 kg/m3) become 50 x 1600 / 2350 = 34 of molten glass, within the stride's pick of a particle or two"
 [[case.expect]]
 series = "sand"
 reduce = "last"
@@ -252,6 +281,180 @@ basis = "the heap melts under a tool wider than it; a grain or two at the edge c
 [[case.expect]]
 series = "glass"
 reduce = "last"
-range = [40.0, 50.0]
+range = [30.0, 34.0]
 kind = "law"
-basis = "after the tool is let go the molten glass cools through 1700 C and freezes to glass"
+basis = "after the tool is let go the molten glass cools through 1700 C and freezes to glass; mass kept, 50 x 1600 / 2500 = 32 pixels of glass (2500 kg/m3), a heap a third smaller than the sand"
+[[case.expect]]
+series = "glass_kg"
+reduce = "last"
+range = [0.26, 0.29]
+kind = "conservation"
+basis = "50 sand pixels of 1600 kg/m3 at 1.5 cm weigh 0.27 kg, and that mass is glass at the end, within 5 %"
+[[case.expect]]
+series = "mass_kept"
+reduce = "span"
+range = [0, 0.04]
+kind = "conservation"
+basis = "mass is kept through both changes (#149), the running balance leaving the count within a particle of the mass at each of the two changes (2 % of 50 each, twice); before it rose to 1.53 (0.27 to 0.41 kg)"
+[[case.expect]]
+series = "mass_kept"
+reduce = "last"
+range = [0.96, 1.04]
+kind = "conservation"
+basis = "the total at the end over the start, 0.27 kg of sand; before #149 it was 1.53"
+
+[[case]]
+id = "phase/snow-melts-under-tool"
+category = "phase"
+title = "a snow heap under the heat tool melts to a thin film of water of the same mass"
+about = "pixel-game-4#150, #149. A heap of snow (300 kg/m3) at -5 C with the heat tool held on it for 0.6 s, then let go in open air. Snow has its own melting pair: at 0 C it holds for 334 kJ/kg of snow, then becomes water. Mass is kept, so 50 snow pixels become 50 x 300 / 1000 = 15 water pixels: the heap loses the air between its flakes and spreads as a film."
+gpu_only = true
+world = [30, 20]
+seconds = 30
+sample_hz = 1
+[[case.do]]
+fill = "snow"
+rect = [10, 0, 20, 5]
+[[case.do]]
+warm = [15, 3, 12]
+for_s = 0.6
+[[case.series]]
+name = "snow"
+measure = "count"
+material = "snow"
+[[case.series]]
+name = "water"
+measure = "count"
+material = "water"
+[[case.series]]
+name = "snow_kg"
+measure = "mass_kg"
+material = "snow"
+[[case.series]]
+name = "water_kg"
+measure = "mass_kg"
+material = "water"
+[[case.series]]
+name = "total_kg"
+measure = "mass_kg"
+[[case.series]]
+name = "mass_kept"
+measure = "mass_kept"
+[[case.series]]
+name = "water_h"
+measure = "top_px"
+material = "water"
+[[case.series]]
+name = "t_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "t_min"
+measure = "temp_min_c"
+[[case.series]]
+name = "kept"
+measure = "heat_balance_j"
+[[case.series]]
+name = "mass_j"
+measure = "heat_mass_j"
+[[case.expect]]
+series = "snow"
+reduce = "last"
+range = [0.0, 14.0]
+kind = "law"
+basis = "the tool takes the middle of the heap through its latent heat in under a second and the warm film and the water carry on melting the rest; at least 70 % of the 50 snow pixels are water by 30 s"
+[[case.expect]]
+series = "water"
+reduce = "max"
+range = [10.0, 17.0]
+kind = "law"
+basis = "mass kept: 50 snow pixels of 300 kg/m3 are 15 pixels of water at 1000 kg/m3, within a pixel or two of the running balance"
+[[case.expect]]
+series = "mass_kept"
+reduce = "span"
+range = [0, 0.08]
+kind = "conservation"
+basis = "mass is kept through melting (#149): the total over its start stays within a few particles of the 50 (2 % each; 3 seen, 6.2 %) while snow and water coexist, as the running balance retires its particle a step after its owed share is whole; 8 % allowed. Without it 50 snow pixels would become 50 of water, 3.3 times the mass"
+[[case.expect]]
+series = "t_max"
+reduce = "max"
+range = [0.5, 110.0]
+kind = "law"
+basis = "the tool takes the snow through 0 C and the latent heat, and warms the water it becomes (the hot spot reaches 100 C briefly)"
+
+[[case]]
+id = "phase/snow-in-warm-water"
+category = "phase"
+title = "snow in warm water melts and the water cools by the latent heat of the snow's mass"
+about = "pixel-game-4#150. As phase/ice-melts with snow in place of ice: a block of snow at -5 C in a box of water at 20 C, closed to the air. Snow floats, melts, and the box settles where the energy balance with 334 kJ/kg of snow gives, mass kept: 400 x 1000 x 4.186 (20 - T) = 32 x 300 (2.1 x 5 + 334 + 4.186 T) gives T = 17.60 C. Latent heat and the specific heats are cut a thousandfold together, as in phase/ice-melts."
+gpu_only = true
+world = [40, 16]
+pixel_m = 0.005
+seconds = 50
+set = { "heat.air_w_m2_k" = 0.0, "water.emissivity" = 0.0, "snow.emissivity" = 0.0, "water.latent_j_kg" = 334.0, "water.specific_heat_j_kg_k" = 4.186, "snow.specific_heat_j_kg_k" = 2.1 }
+[[case.do]]
+fill = "water"
+rect = [0, 0, 40, 10]
+[[case.do]]
+fill = "snow"
+rect = [16, 0, 24, 4]
+[[case.series]]
+name = "snow"
+measure = "count"
+material = "snow"
+[[case.series]]
+name = "water"
+measure = "count"
+material = "water"
+[[case.series]]
+name = "snow_kg"
+measure = "mass_kg"
+material = "snow"
+[[case.series]]
+name = "water_kg"
+measure = "mass_kg"
+material = "water"
+[[case.series]]
+name = "mass_kept"
+measure = "mass_kept"
+[[case.series]]
+name = "mass_j"
+measure = "heat_mass_j"
+[[case.series]]
+name = "t_mean"
+measure = "temp_mean_c"
+[[case.series]]
+name = "t_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "snow"
+reduce = "last"
+range = [0.0, 0.0]
+kind = "law"
+basis = "the water holds far more heat above 0 C than the snow needs to warm and melt: all of it melts"
+[[case.expect]]
+series = "mass_kept"
+reduce = "span"
+range = [0, 0.003]
+kind = "conservation"
+basis = "mass is kept through melting (#149): 32 snow pixels become 9.6 of water, 9 or 10 pixels, 0.1 % of the 432 particles' mass either way; without it they would have become 32 and the total risen 3 %"
+[[case.expect]]
+series = "t_mean"
+reduce = "last"
+range = [17.1, 18.1]
+kind = "law"
+basis = "400 water particles at 20 C and 32 of snow at -5 C (300 kg/m3): 400 x 1000 x 4.186 (20 - T) = 32 x 300 (2.1 x 5 + 334 + 4.186 T) gives T = 17.60 C; within 0.5 K"
+[[case.expect]]
+series = "t_max"
+reduce = "last"
+range = [17.1, 18.1]
+kind = "law"
+basis = "closed and still, the box ends at one temperature"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "a closed box: the heat in it, plus the energy the mass bookkeeping moved (`mass_j`), is kept to 0.1 % through melting"
