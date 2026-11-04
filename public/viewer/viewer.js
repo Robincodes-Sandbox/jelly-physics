@@ -390,7 +390,7 @@ async function start(bytes) {
   backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
-const TOOLS = ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : [])];
+const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])];
 let beforeErase = 'drop';
 const pad = {
   connected(id) {
@@ -400,11 +400,14 @@ const pad = {
   modal: () => !$('ask').hidden ? 'ask' : menu.state().open ? 'menu' : null,
   answer: (ok) => $(ok || $('ask-no').hidden ? 'ask-yes' : 'ask-no').click(),
   box: () => pane?.canvas.getBoundingClientRect(),
-  point(x, y) { pane.at({ clientX: x, clientY: y }); pad.show(x, y); },
+  point(x, y) { pane.at({ clientX: x, clientY: y }); pad.show(x, y); if (mode === 'gun') pane.guns?.point(pointer.x, pointer.y); },
   show(x, y) { if (!pointer.inside) { pointer.inside = true; dirty = true; } cursor.moveTo(x, y); },
   aim(rad) { hose.point(rad); dirty = true; },
   pressure(d) { hose.press(d); dirty = true; },
-  press: (x, y, erase) => pane.press({ clientX: x, clientY: y }, erase || mode === 'erase', false),
+  press(x, y, erase) {
+    pane.press({ clientX: x, clientY: y }, erase || mode === 'erase', false);
+    if (mode === 'gun' && pane.guns && !pointer.erase) pane.guns.press(pointer.x, pointer.y, paused);
+  },
   release: () => pane?.release(),
   size(d) {
     const s = $('brush');
@@ -419,7 +422,7 @@ const pad = {
   },
   steer: (dx, dy) => rings.steer(dx, dy),
   nudge: (along, out) => rings.nudge(along, out),
-  cycle() { if (mode !== 'erase') beforeErase = mode; setMode(TOOLS[(TOOLS.indexOf(mode) + 1) % TOOLS.length]); },
+  cycle() { if (mode !== 'erase') beforeErase = mode; const t = TOOLS(); setMode(t[(t.indexOf(mode) + 1) % t.length]); },
   erase() { if (mode === 'erase') setMode(beforeErase); else { beforeErase = mode; setMode('erase'); } },
   pause: () => $('pause').click(),
   menu(what, d) { if (what === 'open') menu.open('menu', menuRows()); else menu[what](d); },

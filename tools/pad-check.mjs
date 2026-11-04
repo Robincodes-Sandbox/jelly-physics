@@ -122,8 +122,27 @@ try {
   check('a trigger under 0.3 does nothing', !(await st()).pointer.down);
   await button(B.RT, 0);
 
-  // Back and A: the next tool, through all four.
-  for (const want of ['draw', 'erase', 'heat', 'drop']) { await tap(B.BACK); check(`Back: next tool (${want})`, (await st()).mode === want); }
+  // Back and A: the next tool, through all of them (the gun where the GPU path has one).
+  const guns = gpuPath && (await dom(() => !!globalThis.jpGuns));
+  for (const want of ['draw', 'erase', 'heat', ...(guns ? ['gun'] : []), 'drop']) { await tap(B.BACK); check(`Back: next tool (${want})`, (await st()).mode === want); }
+  if (guns) {
+    // The gun: Back to it, RT held fires at its rate from the cursor, the right stick aims, let go stops.
+    for (let i = 0; i < 4; i++) await tap(B.BACK);
+    const r0 = await dom(() => jpGuns.fired);
+    await axes([0, 0, 1, 0]); await wait(150); await axes([0, 0, 0, 0]);
+    await button(B.RT, 1); await wait(900);
+    const r1 = await dom(() => jpGuns.fired);
+    const held = await dom(() => !!jpGuns.held);
+    await button(B.RT, 0); await wait(300);
+    const r2 = await dom(() => jpGuns.fired);
+    await wait(300);
+    const r3 = await dom(() => jpGuns.fired);
+    check('gun: RT held fires more than once', (await st()).mode === 'gun' && held && r1 - r0 >= 2, { mode: (await st()).mode, fired: `${r0} to ${r1}` });
+    check('gun: RT let go stops firing', r3 === r2 && !(await dom(() => !!jpGuns.held)), { after: `${r2} to ${r3}` });
+    check('gun: the right stick aims it', Math.abs((await dom(() => jpGuns.aim)) - 0) < 0.01, { aim: await dom(() => jpGuns.aim) });
+    await tap(B.BACK);
+    check('Back from the gun: hose again', (await st()).mode === 'drop');
+  }
   await tap(B.A);
   check('A: next tool too (draw)', (await st()).mode === 'draw');
   await dom(() => document.getElementById('m-drop').click());
