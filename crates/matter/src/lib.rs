@@ -80,6 +80,8 @@ pub struct AirStats {
     pub out_kg: [f64; 4],
     pub burned_kg: f64,
     pub boiled_kg: [f64; 2],
+    /// Off-slice pool fuel kg, extra thermal J, and total thermal input J to air (#154).
+    pub column_sources: [f64; 3],
     pub clamped_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,

@@ -163,6 +163,7 @@ pub fn gpu_step(
                 out_kg: r.out_kg,
                 burned_kg: r.burning_kg_s * f64::from(dt),
                 boiled_kg: g.boiled_kg(),
+                column_sources: g.column_sources(),
                 clamped_j: r.clamped_j,
                 tool_j: r.tool_j,
                 radiated_j: r.radiated_j,

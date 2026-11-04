@@ -128,6 +128,15 @@ measure = "air_clamped_j"
 [[case.series]]
 name = "core_c"
 measure = "flame_core_c"
+[[case.series]]
+name = "column_fuel"
+measure = "air_column_fuel_kg"
+[[case.series]]
+name = "column_heat"
+measure = "air_column_heat_j"
+[[case.series]]
+name = "air_balance_j"
+measure = "air_energy_balance_j"
 [[case.expect]]
 series = "burned"
 reduce = "last"

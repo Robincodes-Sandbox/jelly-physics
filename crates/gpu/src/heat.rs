@@ -73,6 +73,8 @@ pub(crate) struct Heat {
     pub to_air_j: f64,
     /// Vapour boiled off the matter in the last tick, kg: fuel, steam.
     pub boiled_kg: [f64; 2],
+    /// Extra off-slice fuel kg, extra thermal J, and total thermal input J to the air this tick (#154).
+    column_sources: [f64; 3],
     /// Heat the temperature guard took from the matter since the last read, J: at the hot end (positive, removed) and
     /// the cold end (negative, added) (ADR 0087).
     pub clamp_j: [f64; 2],
@@ -251,6 +253,7 @@ impl Heat {
         header[15] = sc.dilution;
         // And Babrauskas's k beta, 1/m, for the burning pool's rate against its width (heat.wgsl `burn_kbeta`).
         header[25] = settings.heat.burn_kbeta_per_m;
+        header[26] = sc.depth * s;
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
@@ -258,7 +261,7 @@ impl Heat {
         let dtemp = gpu.storage("heat change", 4 * DTEMP_WORDS * u64::from(nc));
         let out = gpu.storage("heat to air", 64);
         let gas = gpu.storage("fire and smoke", 32 * u64::from(GAS_SLOTS));
-        let m = gpu.module("heat", &format!("{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/gas.wgsl")), 10);
+        let m = gpu.module("heat", &format!("{}{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/pool.wgsl"), include_str!("shaders/gas.wgsl")), 10);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
         let bufs = [b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q, &gas];
         let bind = gpu.bind(&m, Cfg { d: 0, ..c }, params, &bufs);
@@ -296,6 +299,7 @@ impl Heat {
             heat_unit,
             to_air_j: 0.0,
             boiled_kg: [0.0; 2],
+            column_sources: [0.0; 3],
             clamp_j: [0.0; 2],
             dissolved_kg: 0.0,
             salt_unit_kg,
@@ -424,12 +428,14 @@ impl Heat {
         if !self.on {
             return Ok(());
         }
-        let b = gpu.read(&self.out, 44)?;
+        let b = gpu.read(&self.out, 56)?;
         let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
         // Less what the tool and the flames put in (ADR 0074).
         self.to_air_j = (f64::from(w[0]) - f64::from(w[3]) - f64::from(w[5])) * f64::from(self.heat_unit);
         self.gas_px = [w[6].max(0) as u32, w[7].max(0) as u32];
         self.boiled_kg = [w[1], w[2]].map(|u| f64::from(u) * f64::from(self.air.scale.unit_kg));
+        self.column_sources = [f64::from(w[11]) * f64::from(self.air.scale.unit_kg),
+            f64::from(w[12]) * f64::from(self.heat_unit), f64::from(w[13]) * f64::from(self.heat_unit)];
         self.dissolved_kg = f64::from(w[4]) * f64::from(self.salt_unit_kg);
         // The guard's words are not zeroed with the tick's (word 8 is the gas clock): read, then cleared.
         self.clamp_j = [w[9], w[10]].map(|q| f64::from(q) * f64::from(self.heat_unit));
@@ -484,6 +490,11 @@ impl crate::GpuMatter {
     /// what the heat tool put in.
     pub fn heat_to_air_j(&self) -> f64 {
         self.heat.to_air_j
+    }
+
+    /// Off-slice pool fuel kg, extra thermal J, and total thermal input J to air this tick (#154).
+    pub fn column_sources(&self) -> [f64; 3] {
+        self.heat.column_sources
     }
 
     /// Vapour boiled off the matter in the last tick, kg: fuel, steam (ADR 0052).

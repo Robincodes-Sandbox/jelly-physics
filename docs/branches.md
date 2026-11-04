@@ -890,3 +890,9 @@ mechanism change, so no ADR.
 - Nothing new to look at in the viewer; it plays as master. To see the numbers: `jp case blast/level` (both
   paths), `VMAX=1 jp budget blasts --pixel 0.0075`, and the inspect example with `PIXEL_M=0.0075` on
   `x-k1-hose-bursts`.
+
+### steam-detail: fire-depth work, 4 Nov
+
+Pool sources now represent the off-slice column (ADR0092), with explicit fuel/thermal source ledgers. The small
+pool is visible but the flame is too tall; width sweep and the max igniter expose thermodynamic defects still under
+work. See docs/plans/fire-depth.md and docs/measurements/fire-depth.json. No appearance band widened.

@@ -178,3 +178,30 @@ each time a neighbour has absorbed enough to reach its boiling point, so its spe
 the cell's heat capacity, not by the flame's size, the fuel's flash point or the flame's tilt. The flame's contact
 count `touch` (heat.wgsl:255) is the only thing that varies it. Realistic spread needs flux that depends on flame
 height and distance, and a flash point.
+
+## Sol: 2026-11-04
+
+Base ce3d81c. Recorded fresh baselines before editing; look/fire-pool flame min/mean height/span all0,
+look/fire-spread width0.12 m, look/steam PASS (fog0.106). air/pool-fire and keeps-burning PASS, all five heat-fire
+cases PASS. Width sweep pending. Raw case JSONs preserved in target/fire-before/.
+
+Step1 in progress: pool sources scale by max(1,min(pool_width,scene depth)/pixel) on the air-combustion path only.
+Slice depletion and its boil-rate measures stay in slice mass; exact integer extra fuel is tallied as an external
+column source. Extra sensible/blocked heat is tallied separately, and all thermal input into air gets a ledger,
+so the new air-energy measure can expose defects rather than hide them in the temperature guard. No bands widened.
+Helpers move to pool.wgsl to keep heat.wgsl under600 lines; no new dispatch, loop or raised ceiling.
+ADR0092 records model, ledger and CPU backport. Next: compile, scale-only runs, then Left4(cp(T)/guard),5,6,7 in order.
+
+Scale-only results (no appearance/physics band changed): both air/pool-fire cases PASS; physical slice boil
+5-12 s is0.0035/0.0034 kg, fuel_balance exactly0. Extra off-slice fuel2.068 kg; extra thermal input1.581 MJ,
+clamped1.575 MJ, air-energy rounding residual -0.028 to3.402 J. This exposes the max-igniter/returned-feedback
+heat amplification; it is not a satisfactory temperature result. look/fire-pool now visible but too tall:
+mean0.7975 m [0.12,0.45], span0.1200 m at the lower boundary (floating-point comparison flags it); spread0.42 m
+[0.5,1.8], steam still PASSfog0.106. All5 heat-fire cases PASS. Width4/16 oil/tar still never ignite (burn power0);
+width64 oil/tar rises to3.0548/3.0443 m [2.39,2.90], past the nominal box band because the measure includes
+its wall band. Width1 cases have no Heskestad height expectation. Detailed before/scaled values and unchanged
+expectations: docs/measurements/fire-depth.json. Next: Left4, consistent cp(T), then diagnose ignition and guard.
+
+Step1 verification: full gate green147 passed,0 failed,2 existing ignored; fmt/native+wasm clippy green. Full
+single/GPU/threaded web build complete. Source-scale and exact fuel ledger verified natively; final branch-viewer
+and layout/stills follow after the thermodynamics step. Air-energy residual is recorded, not hidden by a band.

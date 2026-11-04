@@ -1,3 +1,13 @@
+# Fire depth: 2026-11-04, steam-detail
+
+Step1 source scaling and exact off-slice fuel/heat ledgers implemented (ADR0092). Both pool chemistry cases and
+all5 heat-fire cases pass; steam passes. Small pool now visible0.798m (too tall), spread0.42m (too narrow), width64
+flames at box top; width4/16 never ignite. Max igniter/scaled feedback clamps1.57MJ: next is Left4, cp(T) and
+bidirectional heat accounting, before buried source / containment work. Gate147 passed,0 failed,2 ignored; full
+web build complete. Handover: docs/plans/fire-depth.md, Sol section; measurements: docs/measurements/fire-depth.json.
+
+---
+
 # State
 
 ## Latest (2026-11-04): steam-detail (#136), branch not merged

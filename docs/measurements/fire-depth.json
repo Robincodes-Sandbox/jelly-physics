@@ -1,0 +1,2387 @@
+{
+  "air/pool-fire-keeps-burning/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "boiled span 5..12",
+          "series": "boiled",
+          "reduce": "span",
+          "from": 5,
+          "to": 12,
+          "below": null,
+          "lo": 0.00024,
+          "hi": 0.00459,
+          "kind": "law",
+          "basis": "after the tool the flame burns the fuel under it at 0.039 kg/m2 s (ADR 0080): at least one air cell, 6 cm by 1.5 cm, for 7 s, 2.5e-4 kg; at most the whole pool, air/pool-fire's 3.53e-3 plus 30 %",
+          "value": 0.003227,
+          "pass": true
+        },
+        {
+          "label": "flame last",
+          "series": "flame",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0.0001,
+          "hi": 1,
+          "kind": "look",
+          "basis": "still burning at 12 s, nine seconds after the tool let go: a flame of at least one air cell",
+          "value": 0.2313,
+          "pass": true
+        },
+        {
+          "label": "fuel_balance max",
+          "series": "fuel_balance",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "conservation",
+          "basis": "fuel in the air, plus burned, plus out through the top, is what boiled and burned, to the unit",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "boiled": {
+          "min": 0,
+          "max": 0.015631,
+          "last": 0.015631
+        },
+        "flame": {
+          "min": 0,
+          "max": 0.45,
+          "last": 0.2313
+        },
+        "fuel_balance": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "boiled span 5..12",
+          "series": "boiled",
+          "reduce": "span",
+          "from": 5,
+          "to": 12,
+          "below": null,
+          "lo": 0.00024,
+          "hi": 0.00459,
+          "kind": "law",
+          "basis": "after the tool the flame burns the fuel under it at 0.039 kg/m2 s (ADR 0080): at least one air cell, 6 cm by 1.5 cm, for 7 s, 2.5e-4 kg; at most the whole pool, air/pool-fire's 3.53e-3 plus 30 %",
+          "value": 0.003427,
+          "pass": true
+        },
+        {
+          "label": "flame last",
+          "series": "flame",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0.0001,
+          "hi": 1,
+          "kind": "look",
+          "basis": "still burning at 12 s, nine seconds after the tool let go: a flame of at least one air cell",
+          "value": 0.4158,
+          "pass": true
+        },
+        {
+          "label": "fuel_balance max",
+          "series": "fuel_balance",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "conservation",
+          "basis": "fuel in the air, plus burned, plus out through the top, is what boiled and burned, to the unit",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "boiled": {
+          "min": 0,
+          "max": 0.018141,
+          "last": 0.018141
+        },
+        "flame": {
+          "min": 0,
+          "max": 0.8154,
+          "last": 0.4158
+        },
+        "fuel_balance": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    }
+  },
+  "air/pool-fire/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "burned last",
+          "series": "burned",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 1e-06,
+          "hi": 1,
+          "kind": "law",
+          "basis": "fuel vapour in air past its ignition point with oxygen to spare burns",
+          "value": 0.00569,
+          "pass": true
+        },
+        {
+          "label": "fuel_balance max",
+          "series": "fuel_balance",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "conservation",
+          "basis": "fuel in the air, plus burned, plus out through the top, is what boiled, to the unit",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "fuel_balance min",
+          "series": "fuel_balance",
+          "reduce": "min",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "conservation",
+          "basis": "as above, from the other side",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "o2 last",
+          "series": "o2",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 3.4,
+          "hi": 3.46,
+          "kind": "law",
+          "basis": "48/14 = 3.43 kg of O2 a kg of CnH2n; each burn rounds its oxygen to the unit, within 1 %",
+          "value": 3.429746,
+          "pass": true
+        },
+        {
+          "label": "soot last",
+          "series": "soot",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0.0399,
+          "hi": 0.0441,
+          "kind": "law",
+          "basis": "0.042 kg/kg, kerosene's soot yield (Tewarson); each burn rounds its soot to the unit, within 5 %",
+          "value": 0.041852,
+          "pass": true
+        },
+        {
+          "label": "water last",
+          "series": "water",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 1.277,
+          "hi": 1.303,
+          "kind": "law",
+          "basis": "18/14 = 1.29 kg of water a kg of CnH2n; each burn rounds its water to the unit, within 1 %",
+          "value": 1.289889,
+          "pass": true
+        },
+        {
+          "label": "hottest_c max",
+          "series": "hottest_c",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 2000.5,
+          "kind": "law",
+          "basis": "the guard: no open flame is hotter than 2000 C (ADR 0052), heat carried in included",
+          "value": 1999.975708,
+          "pass": true
+        },
+        {
+          "label": "boiled span 5..12",
+          "series": "boiled",
+          "reduce": "span",
+          "from": 5,
+          "to": 12,
+          "below": null,
+          "lo": 0.00247,
+          "hi": 0.00459,
+          "kind": "law",
+          "basis": "once the tool is gone the flame alone boils the pool, at a pool fire's burning rate: kerosene m''inf 0.039 kg/m2 s, k beta 3.5 /m (Babrauskas, SFPE handbook), for D the pool's 0.9 m, 0.039 (1 - exp(-3.15)) = 0.0373 kg/m2 s over 0.9 x 0.015 m2 for 7 s, 3.53e-3 kg, within the correlation's 30 % (ADR 0054). Before the soot set the flame's emissivity, 1.56e-2",
+          "value": 0.003528,
+          "pass": true
+        },
+        {
+          "label": "speed max",
+          "series": "speed",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 3.61,
+          "kind": "law",
+          "basis": "the air's speed cap at 1.5 cm and 60 Hz, the advection's Courant limit: 0.25 x 8 x 0.03 m x 60 = 3.6 m/s",
+          "value": 3.6,
+          "pass": true
+        },
+        {
+          "label": "non_finite max",
+          "series": "non_finite",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "law",
+          "basis": "nothing handed to the GPU is unbounded: every velocity finite",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "balance_j max",
+          "series": "balance_j",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": -1,
+          "hi": 1,
+          "kind": "conservation",
+          "basis": "the matter starts at the ambient, so the balance is in joules: its heat plus what it gave the air, the surroundings, the vapour (latent heat, and a departing particle's sensible heat) less what the tool gave it is kept within 1 J of about 50 kJ moved; every exchange is in whole heat units",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "balance_j min",
+          "series": "balance_j",
+          "reduce": "min",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": -1,
+          "hi": 1,
+          "kind": "conservation",
+          "basis": "as above, from the other side",
+          "value": -0.073971,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "burned": {
+          "min": 0,
+          "max": 0.00569,
+          "last": 0.00569
+        },
+        "boiled": {
+          "min": 0,
+          "max": 0.034482,
+          "last": 0.034482
+        },
+        "fuel_balance": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "hottest_c": {
+          "min": 0,
+          "max": 1999.975708,
+          "last": 1779.84375
+        },
+        "radiant": {
+          "min": 0.10608,
+          "max": 0.326347,
+          "last": 0.310599
+        },
+        "clamped_j": {
+          "min": 0,
+          "max": 21455.732309,
+          "last": 21455.732309
+        },
+        "core_c": {
+          "min": 380.51239,
+          "max": 1999.975708,
+          "last": 503.154526
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "burned last",
+          "series": "burned",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 1e-06,
+          "hi": 1,
+          "kind": "law",
+          "basis": "fuel vapour in air past its ignition point with oxygen to spare burns",
+          "value": 0.009957,
+          "pass": true
+        },
+        {
+          "label": "fuel_balance max",
+          "series": "fuel_balance",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "conservation",
+          "basis": "fuel in the air, plus burned, plus out through the top, is what boiled, to the unit",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "fuel_balance min",
+          "series": "fuel_balance",
+          "reduce": "min",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "conservation",
+          "basis": "as above, from the other side",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "o2 last",
+          "series": "o2",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 3.4,
+          "hi": 3.46,
+          "kind": "law",
+          "basis": "48/14 = 3.43 kg of O2 a kg of CnH2n; each burn rounds its oxygen to the unit, within 1 %",
+          "value": 3.430142,
+          "pass": true
+        },
+        {
+          "label": "soot last",
+          "series": "soot",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0.0399,
+          "hi": 0.0441,
+          "kind": "law",
+          "basis": "0.042 kg/kg, kerosene's soot yield (Tewarson); each burn rounds its soot to the unit, within 5 %",
+          "value": 0.041903,
+          "pass": true
+        },
+        {
+          "label": "water last",
+          "series": "water",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 1.277,
+          "hi": 1.303,
+          "kind": "law",
+          "basis": "18/14 = 1.29 kg of water a kg of CnH2n; each burn rounds its water to the unit, within 1 %",
+          "value": 1.289947,
+          "pass": true
+        },
+        {
+          "label": "hottest_c max",
+          "series": "hottest_c",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 2000.5,
+          "kind": "law",
+          "basis": "the guard: no open flame is hotter than 2000 C (ADR 0052), heat carried in included",
+          "value": 1999.975708,
+          "pass": true
+        },
+        {
+          "label": "boiled span 5..12",
+          "series": "boiled",
+          "reduce": "span",
+          "from": 5,
+          "to": 12,
+          "below": null,
+          "lo": 0.00247,
+          "hi": 0.00459,
+          "kind": "law",
+          "basis": "once the tool is gone the flame alone boils the pool, at a pool fire's burning rate: kerosene m''inf 0.039 kg/m2 s, k beta 3.5 /m (Babrauskas, SFPE handbook), for D the pool's 0.9 m, 0.039 (1 - exp(-3.15)) = 0.0373 kg/m2 s over 0.9 x 0.015 m2 for 7 s, 3.53e-3 kg, within the correlation's 30 % (ADR 0054). Before the soot set the flame's emissivity, 1.56e-2",
+          "value": 0.003528,
+          "pass": true
+        },
+        {
+          "label": "speed max",
+          "series": "speed",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 3.61,
+          "kind": "law",
+          "basis": "the air's speed cap at 1.5 cm and 60 Hz, the advection's Courant limit: 0.25 x 8 x 0.03 m x 60 = 3.6 m/s",
+          "value": 2.897769,
+          "pass": true
+        },
+        {
+          "label": "non_finite max",
+          "series": "non_finite",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "law",
+          "basis": "nothing handed to the GPU is unbounded: every velocity finite",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "balance_j max",
+          "series": "balance_j",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": -1,
+          "hi": 1,
+          "kind": "conservation",
+          "basis": "the matter starts at the ambient, so the balance is in joules: its heat plus what it gave the air, the surroundings, the vapour (latent heat, and a departing particle's sensible heat) less what the tool gave it is kept within 1 J of about 50 kJ moved; every exchange is in whole heat units",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "balance_j min",
+          "series": "balance_j",
+          "reduce": "min",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": -1,
+          "hi": 1,
+          "kind": "conservation",
+          "basis": "as above, from the other side",
+          "value": -0.085577,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "burned": {
+          "min": 0,
+          "max": 0.009957,
+          "last": 0.009957
+        },
+        "boiled": {
+          "min": 0,
+          "max": 0.035061,
+          "last": 0.035061
+        },
+        "fuel_balance": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "hottest_c": {
+          "min": 0,
+          "max": 1999.975708,
+          "last": 1999.975708
+        },
+        "radiant": {
+          "min": 0.099198,
+          "max": 0.378508,
+          "last": 0.378508
+        },
+        "clamped_j": {
+          "min": 0,
+          "max": 1574828.201286,
+          "last": 1574828.201286
+        },
+        "core_c": {
+          "min": 1548.789233,
+          "max": 1999.975708,
+          "last": 1586.89549
+        },
+        "column_fuel": {
+          "min": 0,
+          "max": 2.068425,
+          "last": 2.068425
+        },
+        "column_heat": {
+          "min": 0,
+          "max": 1581492.014238,
+          "last": 1581492.014238
+        },
+        "air_balance_j": {
+          "min": -0.028144,
+          "max": 3.40172,
+          "last": 3.371959
+        }
+      }
+    }
+  },
+  "fire-width/oil-16/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 12..22",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 22,
+          "below": null,
+          "lo": 0.651,
+          "hi": 0.977,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.24 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0222 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 43.1 kW, L = 0.814 m; the band 0.8 to 1.2 L.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 12..22",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 22,
+          "below": null,
+          "lo": 0.651,
+          "hi": 0.977,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.24 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0222 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 43.1 kW, L = 0.814 m; the band 0.8 to 1.2 L.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    }
+  },
+  "fire-width/oil-1/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    }
+  },
+  "fire-width/oil-4/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 12..22",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 22,
+          "below": null,
+          "lo": 0.131,
+          "hi": 0.197,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.06 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.00739 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 0.898 kW, L = 0.164 m; the band 0.8 to 1.2 L. Babrauskas fitted D over 0.2 m; under it pools burn laminar and faster (Blinov and Khudiakov, from memory), so this is if anything low.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 12..22",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 22,
+          "below": null,
+          "lo": 0.131,
+          "hi": 0.197,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.06 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.00739 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 0.898 kW, L = 0.164 m; the band 0.8 to 1.2 L. Babrauskas fitted D over 0.2 m; under it pools burn laminar and faster (Blinov and Khudiakov, from memory), so this is if anything low.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    }
+  },
+  "fire-width/oil-64/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 12..22",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 22,
+          "below": null,
+          "lo": 2.39,
+          "hi": 2.9,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.96 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0376 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 1.17e+03 kW, L = 2.99 m; the band 0.8 to 1.2 L, capped at the 2.9 m of box over the pool.",
+          "value": 0.83403,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 3.03,
+          "last": 3.03
+        },
+        "flame": {
+          "min": 0,
+          "max": 0.5319,
+          "last": 0.4698
+        },
+        "o2_core": {
+          "min": 0.050716,
+          "max": 0.725809,
+          "last": 0.5946
+        },
+        "o2_edge": {
+          "min": 0.057193,
+          "max": 0.790898,
+          "last": 0.433683
+        },
+        "kw": {
+          "min": 0,
+          "max": 35.331342,
+          "last": 22.84636
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 12..22",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 22,
+          "below": null,
+          "lo": 2.39,
+          "hi": 2.9,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.96 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0376 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 1.17e+03 kW, L = 2.99 m; the band 0.8 to 1.2 L, capped at the 2.9 m of box over the pool.",
+          "value": 3.054776,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 22,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 3.06,
+          "last": 3.03
+        },
+        "flame": {
+          "min": 0,
+          "max": 4.4793,
+          "last": 4.1139
+        },
+        "o2_core": {
+          "min": 0.110843,
+          "max": 2.034673,
+          "last": 0.870626
+        },
+        "o2_edge": {
+          "min": 0.106149,
+          "max": 0.987512,
+          "last": 0.851341
+        },
+        "kw": {
+          "min": 0,
+          "max": 295.52907,
+          "last": 120.324161
+        }
+      }
+    }
+  },
+  "fire-width/tar-16/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 18..28",
+          "series": "height",
+          "reduce": "mean",
+          "from": 18,
+          "to": 28,
+          "below": null,
+          "lo": 0.651,
+          "hi": 0.977,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.24 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0222 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 43.1 kW, L = 0.814 m; the band 0.8 to 1.2 L. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 18..28",
+          "series": "height",
+          "reduce": "mean",
+          "from": 18,
+          "to": 28,
+          "below": null,
+          "lo": 0.651,
+          "hi": 0.977,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.24 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0222 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 43.1 kW, L = 0.814 m; the band 0.8 to 1.2 L. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    }
+  },
+  "fire-width/tar-1/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    }
+  },
+  "fire-width/tar-4/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 18..28",
+          "series": "height",
+          "reduce": "mean",
+          "from": 18,
+          "to": 28,
+          "below": null,
+          "lo": 0.131,
+          "hi": 0.197,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.06 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.00739 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 0.898 kW, L = 0.164 m; the band 0.8 to 1.2 L. Babrauskas fitted D over 0.2 m; under it pools burn laminar and faster (Blinov and Khudiakov, from memory), so this is if anything low. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 18..28",
+          "series": "height",
+          "reduce": "mean",
+          "from": 18,
+          "to": 28,
+          "below": null,
+          "lo": 0.131,
+          "hi": 0.197,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.06 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.00739 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 0.898 kW, L = 0.164 m; the band 0.8 to 1.2 L. Babrauskas fitted D over 0.2 m; under it pools burn laminar and faster (Blinov and Khudiakov, from memory), so this is if anything low. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less.",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "flame": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        },
+        "kw": {
+          "min": 0,
+          "max": 0,
+          "last": 0
+        }
+      }
+    }
+  },
+  "fire-width/tar-64/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 18..28",
+          "series": "height",
+          "reduce": "mean",
+          "from": 18,
+          "to": 28,
+          "below": null,
+          "lo": 2.39,
+          "hi": 2.9,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.96 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0376 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 1.17e+03 kW, L = 2.99 m; the band 0.8 to 1.2 L, capped at the 2.9 m of box over the pool. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less.",
+          "value": 2.058806,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 3.03,
+          "last": 2.43
+        },
+        "flame": {
+          "min": 0,
+          "max": 0.531,
+          "last": 0.3258
+        },
+        "o2_core": {
+          "min": 0.108331,
+          "max": 0.71204,
+          "last": 0.522828
+        },
+        "o2_edge": {
+          "min": 0.101872,
+          "max": 0.667996,
+          "last": 0.338348
+        },
+        "kw": {
+          "min": 0,
+          "max": 30.668135,
+          "last": 18.440636
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "height mean 18..28",
+          "series": "height",
+          "reduce": "mean",
+          "from": 18,
+          "to": 28,
+          "below": null,
+          "lo": 2.39,
+          "hi": 2.9,
+          "kind": "law",
+          "basis": "Heskestad's mean flame height L = 0.235 Q^0.4 - 1.02 D (SFPE handbook; the correlation fits pool-fire data to about 20 %, from memory) for a round pool D = 0.96 m: Babrauskas's m'' = 0.039 (1 - exp(-3.5 D)) = 0.0376 kg/m2 s, Q = m'' pi D^2 / 4 x 43 MJ/kg = 1.17e+03 kW, L = 2.99 m; the band 0.8 to 1.2 L, capped at the 2.9 m of box over the pool. Tar (bitumen) has no Babrauskas entry and burns here by the same law as kerosene; heavy fuel oil, the nearest, has 0.035 and k beta 1.7 (from memory), which would give a little less.",
+          "value": 3.044328,
+          "pass": false
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "height": {
+          "min": 0,
+          "max": 3.06,
+          "last": 3.06
+        },
+        "flame": {
+          "min": 0,
+          "max": 4.4658,
+          "last": 3.2823
+        },
+        "o2_core": {
+          "min": 0.177128,
+          "max": 1.25946,
+          "last": 0.861876
+        },
+        "o2_edge": {
+          "min": 0.356728,
+          "max": 1.570074,
+          "last": 0.959301
+        },
+        "kw": {
+          "min": 0,
+          "max": 331.669763,
+          "last": 54.014783
+        }
+      }
+    }
+  },
+  "heat-fire/deep-pool-holds-its-burn/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "burnt span 5..30",
+          "series": "burnt",
+          "reduce": "span",
+          "from": 5,
+          "to": 30,
+          "below": null,
+          "lo": 0.0125,
+          "hi": 0.0139,
+          "kind": "law",
+          "basis": "the covered surface burns at 0.039 kg/m2 s over 0.9 m by 1.5 cm, 5.3e-4 kg/s, for 25 s: 0.0132 kg, within 5 %",
+          "value": 0.012541,
+          "pass": true
+        },
+        {
+          "label": "fire min 5..",
+          "series": "fire",
+          "reduce": "min",
+          "from": 5,
+          "to": 30,
+          "below": null,
+          "lo": 2500,
+          "hi": 5000,
+          "kind": "look",
+          "basis": "the fire covers the surface throughout, as in heat-fire/oil-burns: about 3700 pixels",
+          "value": 3174,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 30,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {}
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "burnt span 5..30",
+          "series": "burnt",
+          "reduce": "span",
+          "from": 5,
+          "to": 30,
+          "below": null,
+          "lo": 0.0125,
+          "hi": 0.0139,
+          "kind": "law",
+          "basis": "the covered surface burns at 0.039 kg/m2 s over 0.9 m by 1.5 cm, 5.3e-4 kg/s, for 25 s: 0.0132 kg, within 5 %",
+          "value": 0.012594,
+          "pass": true
+        },
+        {
+          "label": "fire min 5..",
+          "series": "fire",
+          "reduce": "min",
+          "from": 5,
+          "to": 30,
+          "below": null,
+          "lo": 2500,
+          "hi": 5000,
+          "kind": "look",
+          "basis": "the fire covers the surface throughout, as in heat-fire/oil-burns: about 3700 pixels",
+          "value": 3443,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 30,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {}
+    }
+  },
+  "heat-fire/fire-burns-out/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fire max",
+          "series": "fire",
+          "reduce": "max",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 300,
+          "hi": 1000,
+          "kind": "look",
+          "basis": "27 pixels a tick lit for 0.5 s, each living 0.25 to 0.6 s: about 600 at once at the end of the hold. Measured 572 at 0.4 s (3 Nov 2026)",
+          "value": 648,
+          "pass": true
+        },
+        {
+          "label": "fire last",
+          "series": "fire",
+          "reduce": "last",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "law",
+          "basis": "nothing burns, so no fire outlives its 0.6 s once the brush lets go at 0.5 s",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "smoke max",
+          "series": "smoke",
+          "reduce": "max",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 100,
+          "hi": 400,
+          "kind": "look",
+          "basis": "three in ten of about 800 fire pixels end as smoke, living 2.5 to 5 s. Measured 220 at 2 s",
+          "value": 398,
+          "pass": true
+        },
+        {
+          "label": "smoke last",
+          "series": "smoke",
+          "reduce": "last",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "law",
+          "basis": "smoke is gone 5 s after the last fire ends, by 6.1 s",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "smoke": {
+          "min": 0,
+          "max": 398,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fire max",
+          "series": "fire",
+          "reduce": "max",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 300,
+          "hi": 1000,
+          "kind": "look",
+          "basis": "27 pixels a tick lit for 0.5 s, each living 0.25 to 0.6 s: about 600 at once at the end of the hold. Measured 572 at 0.4 s (3 Nov 2026)",
+          "value": 648,
+          "pass": true
+        },
+        {
+          "label": "fire last",
+          "series": "fire",
+          "reduce": "last",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "law",
+          "basis": "nothing burns, so no fire outlives its 0.6 s once the brush lets go at 0.5 s",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "smoke max",
+          "series": "smoke",
+          "reduce": "max",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 100,
+          "hi": 400,
+          "kind": "look",
+          "basis": "three in ten of about 800 fire pixels end as smoke, living 2.5 to 5 s. Measured 220 at 2 s",
+          "value": 398,
+          "pass": true
+        },
+        {
+          "label": "smoke last",
+          "series": "smoke",
+          "reduce": "last",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "law",
+          "basis": "smoke is gone 5 s after the last fire ends, by 6.1 s",
+          "value": 0,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 8,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "smoke": {
+          "min": 0,
+          "max": 398,
+          "last": 0
+        }
+      }
+    }
+  },
+  "heat-fire/lava-steams-water/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 15,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {}
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 15,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {}
+    }
+  },
+  "heat-fire/oil-burns/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fire last",
+          "series": "fire",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 2500,
+          "hi": 5000,
+          "kind": "look",
+          "basis": "lit for 0.3 s at the middle, the fire covers the 0.9 m surface by 1.2 s and holds: about 3700 pixels from 1.2 s to 12 s (3 Nov 2026)",
+          "value": 3525,
+          "pass": true
+        },
+        {
+          "label": "burnt last",
+          "series": "burnt",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0.0055,
+          "hi": 0.0068,
+          "kind": "law",
+          "basis": "once the surface is covered it burns at 0.039 kg/m2 s over 0.9 m by 1.5 cm, 5.3e-4 kg/s; measured 5.27e-4 kg/s from 3 to 12 s and 6.14 g in all",
+          "value": 0.005917,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "smoke": {
+          "min": 0,
+          "max": 16016,
+          "last": 15911
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fire last",
+          "series": "fire",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 2500,
+          "hi": 5000,
+          "kind": "look",
+          "basis": "lit for 0.3 s at the middle, the fire covers the 0.9 m surface by 1.2 s and holds: about 3700 pixels from 1.2 s to 12 s (3 Nov 2026)",
+          "value": 3521,
+          "pass": true
+        },
+        {
+          "label": "burnt last",
+          "series": "burnt",
+          "reduce": "last",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0.0055,
+          "hi": 0.0068,
+          "kind": "law",
+          "basis": "once the surface is covered it burns at 0.039 kg/m2 s over 0.9 m by 1.5 cm, 5.3e-4 kg/s; measured 5.27e-4 kg/s from 3 to 12 s and 6.14 g in all",
+          "value": 0.005917,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 12,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "smoke": {
+          "min": 0,
+          "max": 16016,
+          "last": 15852
+        }
+      }
+    }
+  },
+  "heat-fire/steam-clears/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fog settle 20..",
+          "series": "fog",
+          "reduce": "settle",
+          "from": 20,
+          "to": 36,
+          "below": 0.005,
+          "lo": 0,
+          "hi": 9,
+          "kind": "look",
+          "basis": "the 2-3e-4 kg left in the 0.9 x 0.9 x 0.015 m box is 20-25 g/m3 once mixed, under saturation at the air's 30-60 C; what is past it near the plume mixes out in a few seconds; measured 5.65 s, the band 15 % over",
+          "value": 2.45,
+          "pass": true
+        },
+        {
+          "label": "air_steam last",
+          "series": "air_steam",
+          "reduce": "last",
+          "from": 0,
+          "to": 36,
+          "below": null,
+          "lo": 1e-05,
+          "hi": 1,
+          "kind": "law",
+          "basis": "nothing removes steam from the air but the box's open edges; the fog clears because the vapour is below saturation, not because it went",
+          "value": 2.9e-05,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 36,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "fog": {
+          "min": 0,
+          "max": 0.105952,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fog settle 20..",
+          "series": "fog",
+          "reduce": "settle",
+          "from": 20,
+          "to": 36,
+          "below": 0.005,
+          "lo": 0,
+          "hi": 9,
+          "kind": "look",
+          "basis": "the 2-3e-4 kg left in the 0.9 x 0.9 x 0.015 m box is 20-25 g/m3 once mixed, under saturation at the air's 30-60 C; what is past it near the plume mixes out in a few seconds; measured 5.65 s, the band 15 % over",
+          "value": 2.45,
+          "pass": true
+        },
+        {
+          "label": "air_steam last",
+          "series": "air_steam",
+          "reduce": "last",
+          "from": 0,
+          "to": 36,
+          "below": null,
+          "lo": 1e-05,
+          "hi": 1,
+          "kind": "law",
+          "basis": "nothing removes steam from the air but the box's open edges; the fog clears because the vapour is below saturation, not because it went",
+          "value": 2.9e-05,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 36,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "fog": {
+          "min": 0,
+          "max": 0.105952,
+          "last": 0
+        }
+      }
+    }
+  },
+  "look/fire-pool/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "flame min 12..20",
+          "series": "flame",
+          "reduce": "min",
+          "from": 12,
+          "to": 20,
+          "below": null,
+          "lo": 0.0036,
+          "hi": 1,
+          "kind": "look",
+          "basis": "the pool keeps burning once the tool is gone: always at least a cell of visible flame (0.06 m square)",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "height mean 12..20",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 20,
+          "below": null,
+          "lo": 0.12,
+          "hi": 0.45,
+          "kind": "look",
+          "basis": "Robin, 2026-10-08: fire that doesn't fill the scene, appeal over accuracy: visible flame at least two cells tall and under half the box. The scene is sized so real physics lands in it: a 0.12 m kerosene pool burns at 0.039 (1 - exp(-3.5 x 0.12)) = 0.0134 kg/m2 s (Babrauskas, SFPE handbook; the correlation is for D over 0.2 m, so a little high here), 6.5 kW at 43 MJ/kg, a mean flame height of 0.235 Q^0.4 - 1.02 D = 0.38 m (Heskestad). The 0.9 m wall-to-wall pool this scene had would have 2.8 m",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "height span 12..20",
+          "series": "height",
+          "reduce": "span",
+          "from": 12,
+          "to": 20,
+          "below": null,
+          "lo": 0.12,
+          "hi": 1,
+          "kind": "look",
+          "basis": "a flame that holds still reads dead: pool flames puff at 1.5 / sqrt(D) Hz, 4.3 Hz for the 0.12 m pool (Cetegen and Ahmed 1993), their tips rising and breaking off, so the visible height should move by at least two cells",
+          "value": 0,
+          "pass": false
+        },
+        {
+          "label": "smoke max",
+          "series": "smoke",
+          "reduce": "max",
+          "from": 0,
+          "to": 20,
+          "below": null,
+          "lo": 0,
+          "hi": 0.25,
+          "kind": "look",
+          "basis": "Robin, 2026-10-08: smoke not filling the scene, a quarter of it at most",
+          "value": 0.021429,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 20,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "flame": {
+          "min": 0,
+          "max": 0.0144,
+          "last": 0
+        },
+        "height": {
+          "min": 0,
+          "max": 0.24,
+          "last": 0
+        },
+        "width": {
+          "min": 0,
+          "max": 0.06,
+          "last": 0
+        },
+        "smoke": {
+          "min": 0,
+          "max": 0.021429,
+          "last": 0.005952
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "flame min 12..20",
+          "series": "flame",
+          "reduce": "min",
+          "from": 12,
+          "to": 20,
+          "below": null,
+          "lo": 0.0036,
+          "hi": 1,
+          "kind": "look",
+          "basis": "the pool keeps burning once the tool is gone: always at least a cell of visible flame (0.06 m square)",
+          "value": 0.0432,
+          "pass": true
+        },
+        {
+          "label": "height mean 12..20",
+          "series": "height",
+          "reduce": "mean",
+          "from": 12,
+          "to": 20,
+          "below": null,
+          "lo": 0.12,
+          "hi": 0.45,
+          "kind": "look",
+          "basis": "Robin, 2026-10-08: fire that doesn't fill the scene, appeal over accuracy: visible flame at least two cells tall and under half the box. The scene is sized so real physics lands in it: a 0.12 m kerosene pool burns at 0.039 (1 - exp(-3.5 x 0.12)) = 0.0134 kg/m2 s (Babrauskas, SFPE handbook; the correlation is for D over 0.2 m, so a little high here), 6.5 kW at 43 MJ/kg, a mean flame height of 0.235 Q^0.4 - 1.02 D = 0.38 m (Heskestad). The 0.9 m wall-to-wall pool this scene had would have 2.8 m",
+          "value": 0.797516,
+          "pass": false
+        },
+        {
+          "label": "height span 12..20",
+          "series": "height",
+          "reduce": "span",
+          "from": 12,
+          "to": 20,
+          "below": null,
+          "lo": 0.12,
+          "hi": 1,
+          "kind": "look",
+          "basis": "a flame that holds still reads dead: pool flames puff at 1.5 / sqrt(D) Hz, 4.3 Hz for the 0.12 m pool (Cetegen and Ahmed 1993), their tips rising and breaking off, so the visible height should move by at least two cells",
+          "value": 0.12,
+          "pass": false
+        },
+        {
+          "label": "smoke max",
+          "series": "smoke",
+          "reduce": "max",
+          "from": 0,
+          "to": 20,
+          "below": null,
+          "lo": 0,
+          "hi": 0.25,
+          "kind": "look",
+          "basis": "Robin, 2026-10-08: smoke not filling the scene, a quarter of it at most",
+          "value": 0.019048,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 20,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "flame": {
+          "min": 0,
+          "max": 0.0936,
+          "last": 0.045
+        },
+        "height": {
+          "min": 0,
+          "max": 0.87,
+          "last": 0.78
+        },
+        "width": {
+          "min": 0,
+          "max": 0.12,
+          "last": 0.06
+        },
+        "smoke": {
+          "min": 0,
+          "max": 0.019048,
+          "last": 0.013095
+        }
+      }
+    }
+  },
+  "look/fire-spread/gpu": {
+    "before": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "width max 12..28",
+          "series": "width",
+          "reduce": "max",
+          "from": 12,
+          "to": 28,
+          "below": null,
+          "lo": 0.5,
+          "hi": 1.8,
+          "kind": "look",
+          "basis": "fire spreads over a pool below its flash point at 1 to 10 cm/s, the liquid ahead heated by the flame (Glassman and Dryer 1980): at 3 cm/s over the 20 s after it lights (about 8 s), past 0.5 m",
+          "value": 0.12,
+          "pass": false
+        },
+        {
+          "label": "flame min 12..28",
+          "series": "flame",
+          "reduce": "min",
+          "from": 12,
+          "to": 28,
+          "below": null,
+          "lo": 0.0036,
+          "hi": 1,
+          "kind": "look",
+          "basis": "once lit, the pool keeps burning while it has oil: always a cell of visible flame",
+          "value": 0.0171,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "width": {
+          "min": 0,
+          "max": 0.18,
+          "last": 0.09
+        },
+        "flame": {
+          "min": 0,
+          "max": 0.0459,
+          "last": 0.0225
+        },
+        "smoke": {
+          "min": 0,
+          "max": 0.010648,
+          "last": 0.008796
+        }
+      }
+    },
+    "scaled": {
+      "pass": false,
+      "expect": [
+        {
+          "label": "width max 12..28",
+          "series": "width",
+          "reduce": "max",
+          "from": 12,
+          "to": 28,
+          "below": null,
+          "lo": 0.5,
+          "hi": 1.8,
+          "kind": "look",
+          "basis": "fire spreads over a pool below its flash point at 1 to 10 cm/s, the liquid ahead heated by the flame (Glassman and Dryer 1980): at 3 cm/s over the 20 s after it lights (about 8 s), past 0.5 m",
+          "value": 0.42,
+          "pass": false
+        },
+        {
+          "label": "flame min 12..28",
+          "series": "flame",
+          "reduce": "min",
+          "from": 12,
+          "to": 28,
+          "below": null,
+          "lo": 0.0036,
+          "hi": 1,
+          "kind": "look",
+          "basis": "once lit, the pool keeps burning while it has oil: always a cell of visible flame",
+          "value": 0.0846,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 28,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "width": {
+          "min": 0,
+          "max": 0.42,
+          "last": 0.39
+        },
+        "flame": {
+          "min": 0,
+          "max": 0.1368,
+          "last": 0.126
+        },
+        "smoke": {
+          "min": 0,
+          "max": 0.001389,
+          "last": 0
+        }
+      }
+    }
+  },
+  "look/steam/gpu": {
+    "before": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fog max",
+          "series": "fog",
+          "reduce": "max",
+          "from": 0,
+          "to": 32,
+          "below": null,
+          "lo": 0.02,
+          "hi": 0.2,
+          "kind": "look",
+          "basis": "Robin, 2026-10-08: steam a quarter as intense, not filling the scene; but seen: fog over at least 2 % of the box",
+          "value": 0.105952,
+          "pass": true
+        },
+        {
+          "label": "fog settle 20..",
+          "series": "fog",
+          "reduce": "settle",
+          "from": 20,
+          "to": 32,
+          "below": 0.005,
+          "lo": 0,
+          "hi": 9,
+          "kind": "look",
+          "basis": "the air back to normal within a few seconds of letting go (the reactions branch's own note): fog under half a percent within 5 s",
+          "value": 2.45,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 32,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "fog": {
+          "min": 0,
+          "max": 0.105952,
+          "last": 0
+        }
+      }
+    },
+    "scaled": {
+      "pass": true,
+      "expect": [
+        {
+          "label": "fog max",
+          "series": "fog",
+          "reduce": "max",
+          "from": 0,
+          "to": 32,
+          "below": null,
+          "lo": 0.02,
+          "hi": 0.2,
+          "kind": "look",
+          "basis": "Robin, 2026-10-08: steam a quarter as intense, not filling the scene; but seen: fog over at least 2 % of the box",
+          "value": 0.105952,
+          "pass": true
+        },
+        {
+          "label": "fog settle 20..",
+          "series": "fog",
+          "reduce": "settle",
+          "from": 20,
+          "to": 32,
+          "below": 0.005,
+          "lo": 0,
+          "hi": 9,
+          "kind": "look",
+          "basis": "the air back to normal within a few seconds of letting go (the reactions branch's own note): fog under half a percent within 5 s",
+          "value": 2.45,
+          "pass": true
+        },
+        {
+          "label": "guard max",
+          "series": "guard",
+          "reduce": "max",
+          "from": 0,
+          "to": 32,
+          "below": null,
+          "lo": 0,
+          "hi": 0,
+          "kind": "speed",
+          "basis": "the substep guard is a blow-up detector; hitting it means the step was cut short",
+          "value": 0,
+          "pass": true
+        }
+      ],
+      "metrics": {
+        "fog": {
+          "min": 0,
+          "max": 0.105952,
+          "last": 0
+        }
+      }
+    }
+  }
+}

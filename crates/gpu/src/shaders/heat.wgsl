@@ -174,23 +174,6 @@ fn cell(c: u32) -> vec4<f32> {
     return vec4<f32>(cap, t, k, e);
 }
 
-// The width m of the run of cells in c's row with the effusivity e of c's matter (a pool of one liquid), at most 64 a
-// side: the D of Babrauskas's burning rate.
-fn pool_width(c: u32, e: f32) -> f32 {
-    if (e <= 0.0) { return P.h; }
-    let i = c % P.nx;
-    var n = 1.0;
-    for (var r = 1u; r <= 64u && i + r < P.nx; r++) {
-        if (abs(effusivity(c + r) - e) > 0.03 * max(e, 1.0)) { break; }
-        n += 1.0;
-    }
-    for (var r = 1u; r <= 64u && r <= i; r++) {
-        if (abs(effusivity(c - r) - e) > 0.03 * max(e, 1.0)) { break; }
-        n += 1.0;
-    }
-    return n * P.h;
-}
-
 // Cell c's capacity-weighted effusivity (ADR 0082); film-boiling liquid in it counts as none.
 fn effusivity(c: u32) -> f32 {
     let w = atomicLoad(&cells[CS * c]);
@@ -294,7 +277,7 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             // The tally is what the matter gave the air and the surroundings, so the matter's heat plus it is kept
             // whatever the air does with its share.
             lost -= qc + qr_far + qr_air;
-            if (on) { atomicAdd(&airq[inbox(0u, an)], -i32(qc + qr_air)); }
+            if (on) { air_heat(an, -i32(qc + qr_air), 1.0); }
             share += (gc + gr + gg) * dt / a.x;
             // The heat tool (ADR 0048, #136): a flux into the surface the air touches, as a hob plate, a hot-air gun or a
             // torch gives it, not a rate in every particle in the brush. Whole heat units, tallied as heat from outside
@@ -450,9 +433,10 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         if (blocked) {
             let q = round(past_boil(m, h) * mass / heat_unit());
             h -= q * heat_unit() / mass;
-            atomicAdd(&airq[inbox(0u, open - 1u)], i32(q));
+            air_heat(open - 1u, i32(q), select(1.0, pool_scale(c, m.e), !pixels && u32(m.vapour) == 1u));
             atomicAdd(&out[0], i32(q));
         }
+        let scale = select(1.0, pool_scale(c, m.e), !pixels && u32(m.vapour) == 1u);
         state[k].w += u32(units);
         if (pixels) {
             // Fuel vapour as fire pixels (ADR 0074) in place of the air's, dithered, at most 16 a tick.
@@ -470,7 +454,9 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
                 gas_spawn_at(at + o, FIRE, r);
             }
         } else {
-            atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));
+            let column_units = i32(round(units * scale));
+            atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], column_units);
+            if (u32(m.vapour) == 1u) { atomicAdd(&out[11], column_units - i32(units)); }
         }
         atomicAdd(&out[0], i32(lat));
         atomicAdd(&out[select(2u, 1u, u32(m.vapour) == 1u)], i32(units));
@@ -478,7 +464,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
             // Gone: the heat it still holds leaves with its last vapour into the air beside, whole units of it, into
             // the tally. Until then the particle kept its full mass in the matter (ADR 0052).
             let rest = round(mass * h / heat_unit());
-            atomicAdd(&airq[inbox(0u, open - 1u)], i32(rest));
+            air_heat(open - 1u, i32(rest), scale);
             atomicAdd(&out[0], i32(rest));
             h = 0.0;
             // Its salt stays behind as a grain short of what it holds (ADR 0053), at the ambient: the heat went above. Awake,
