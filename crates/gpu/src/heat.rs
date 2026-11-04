@@ -59,7 +59,7 @@ pub(crate) struct Heat {
     /// The tool's block for the next tick, if it is in use.
     pending: Option<[f32; 4]>,
     /// The tool's three fluxes, W/m2 (low, medium, high), and which is the default.
-    tool_w_m2: [f32; 3],
+    tool_w_m2: [f32; 4],
     tool_default: usize,
     /// Whether anything in the box is off the ambient, or ever was: the pass runs only then.
     pub on: bool,
@@ -242,6 +242,8 @@ impl Heat {
         header[11..14].copy_from_slice(&[settings.heat.fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
         // Then the largest effusivity (ADR 0082), heat.wgsl's `e_max`.
         header[14] = e_max;
+        // And how many times deeper the air's column is than the slice (`air.depth_m`), airview.wgsl's dilution.
+        header[15] = sc.dilution;
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
@@ -274,10 +276,11 @@ impl Heat {
             ops,
             tool,
             pending: None,
-            tool_w_m2: [settings.heat.tool_low_w_m2, settings.heat.tool_medium_w_m2, settings.heat.tool_high_w_m2],
+            tool_w_m2: [settings.heat.tool_low_w_m2, settings.heat.tool_medium_w_m2, settings.heat.tool_high_w_m2, settings.heat.tool_max_w_m2],
             tool_default: match settings.heat.tool_default.as_str() {
                 "low" => 0,
                 "high" => 2,
+                "max" => 3,
                 _ => 1,
             },
             on,
@@ -328,15 +331,15 @@ impl Heat {
         if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
             return;
         }
-        self.pending = Some([x, y, radius_m, sign.clamp(-1.0, 1.0) * self.tool_w_m2[2]]);
+        self.pending = Some([x, y, radius_m, sign.clamp(-1.0, 1.0) * self.tool_w_m2[3]]);
         self.on = true;
     }
 
-    /// The tool's three fluxes as shares of the high one (low, medium, high), for `warm`'s `sign`, then the default's
-    /// index, 0 to 2.
-    pub fn tool_levels(&self) -> [f32; 4] {
-        let hi = self.tool_w_m2[2].max(1e-9);
-        [self.tool_w_m2[0] / hi, self.tool_w_m2[1] / hi, 1.0, self.tool_default as f32]
+    /// The tool's four fluxes as shares of the top one (low, medium, high, max), for `warm`'s `sign`, then the default's
+    /// index, 0 to 3.
+    pub fn tool_levels(&self) -> [f32; 5] {
+        let hi = self.tool_w_m2[3].max(1e-9);
+        [self.tool_w_m2[0] / hi, self.tool_w_m2[1] / hi, self.tool_w_m2[2] / hi, 1.0, self.tool_default as f32]
     }
 
     /// Lights fire pixels over the next tick (ADR 0074) in the air within `radius_m` of (x, y) m, a few hundred a
@@ -426,7 +429,7 @@ impl crate::GpuMatter {
     }
 
     /// The tool's fluxes as shares of the high one, then the default's index (heat.rs `tool_levels`).
-    pub fn tool_levels(&self) -> [f32; 4] {
+    pub fn tool_levels(&self) -> [f32; 5] {
         self.heat.tool_levels()
     }
 

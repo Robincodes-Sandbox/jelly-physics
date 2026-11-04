@@ -31,6 +31,11 @@ pub(crate) struct Scale {
     /// A cell's heat capacity, J/K; kg a mass unit.
     pub cap_j_k: f32,
     pub unit_kg: f32,
+    /// How many times deeper the air's column is than the slice (`air.depth_m` over a pixel), and so how many
+    /// slice-masses a gas unit is: matter's gases arrive diluted by it, the oxygen is that many times larger.
+    pub depth: f32,
+    /// The share of it the gas units carry (`air.dilute_gas`): 1 when off.
+    pub dilution: f32,
     /// A cell's side, m.
     pub side_m: f32,
 }
@@ -42,13 +47,18 @@ impl Scale {
         let side = cell as f32 * 2.0 * settings.pixel_size_m;
         let volume = side * side * settings.pixel_size_m;
         let mass = a.density_kg_m3 * volume;
+        let height_m = ny as f32 * 2.0 * settings.pixel_size_m;
+        let depth = (if a.depth_m > 0.0 { a.depth_m } else { height_m } / settings.pixel_size_m).max(1.0);
+        let dilution = if a.dilute_gas { depth } else { 1.0 };
         Scale {
             on: a.cell > 0,
             cell,
             nx: nx.div_ceil(cell),
             ny: ny.div_ceil(cell),
             cap_j_k: mass * a.specific_heat_j_kg_k,
-            unit_kg: mass / UNITS_A_CELL,
+            unit_kg: mass / UNITS_A_CELL * dilution,
+            depth,
+            dilution,
             side_m: side,
         }
     }
@@ -84,6 +94,8 @@ pub struct AirField {
     pub steam_kg_m3: Vec<f32>,
     /// The oxygen used, as a share of the ambient's (0 fresh air, 1 none left).
     pub o2_deficit: Vec<f32>,
+    /// The air's column depth in slices (`Scale::depth`).
+    pub depth: f32,
 }
 
 pub(crate) struct Air {
@@ -110,7 +122,7 @@ impl Air {
         let a = &settings.air;
         let dt = 1.0 / settings.tick_hz as f32;
         let side = scale.cell as f32 * 2.0 * settings.pixel_size_m;
-        let o2 = a.oxygen * UNITS_A_CELL;
+        let o2 = a.oxygen * UNITS_A_CELL * (scale.depth / scale.dilution);
         let qsteps = (2 * QSTEPS_AT_2).div_ceil(scale.cell).next_multiple_of(2);
         let words = [
             tool_hi,
@@ -217,7 +229,7 @@ impl Air {
         let na = (s.nx * s.ny) as usize;
         let b = gpu.read(&self.q, 4 * u64::from(NQ * na as u32))?;
         let q: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
-        let per_m3 = s.unit_kg / (s.side_m * s.side_m * pixel_m);
+        let per_m3 = s.unit_kg / (s.side_m * s.side_m * pixel_m * s.dilution);
         let at = |k: usize| q[k * na..(k + 1) * na].iter().map(|&x| x.max(0) as f32 * per_m3).collect();
         Ok(AirField {
             nx: s.nx as usize,
@@ -226,6 +238,7 @@ impl Air {
             t_c: q[..na].iter().map(|&x| air_c + x as f32 * heat_unit / s.cap_j_k).collect(),
             soot_kg_m3: at(3),
             steam_kg_m3: at(4),
+            depth: s.dilution,
             o2_deficit: q[2 * na..3 * na].iter().map(|&x| x as f32 / (self.words[14])).collect(),
         })
     }

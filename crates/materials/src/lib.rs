@@ -229,13 +229,14 @@ pub struct HeatSettings {
     pub air_c: f32,
     pub air_w_m2_k: f32,
     /// The heat tool (ADR 0048): the coldest and hottest it takes matter to, and its heat flux into the matter surface
-    /// open to the air at the brush centre, W/m2, at each of its three settings (#136); `tool_default` names the one
+    /// open to the air at the brush centre, W/m2, at each of its four settings (#136); `tool_default` names the one
     /// cases and a fresh viewer use.
     pub tool_min_c: f32,
     pub tool_max_c: f32,
     pub tool_low_w_m2: f32,
     pub tool_medium_w_m2: f32,
     pub tool_high_w_m2: f32,
+    pub tool_max_w_m2: f32,
     pub tool_default: String,
     /// Vapour held in a liquid rises through it at this speed (ADR 0057), carrying its latent heat up a cell at a time.
     pub bubble_rise_m_s: f32,
@@ -271,6 +272,14 @@ pub struct AirSettings {
     /// cannot take in air from in front and behind, as a real one does. Heat, smoke and steam above the ambient decay
     /// at this rate, as if mixed into the air outside the slice. 0 keeps them all in the slice.
     pub entrain_per_s: f32,
+    /// How deep the world is, front to back, m (#154, Robin 4 Nov 2026: the world is a 3D box as deep as it is tall, the
+    /// 2D sim decides flow, pressure and containment, and gas amounts are per column of that depth). Each air cell
+    /// stands for a column that deep: the oxygen it holds is that many times a slice's, and gas let into it from the
+    /// slice's matter is diluted into it. 0 is the world's height.
+    pub depth_m: f32,
+    /// Whether gas let into the air from the slice's matter (steam, fuel vapour, and what burning makes) is diluted into
+    /// the column too. The oxygen is always the column's.
+    pub dilute_gas: bool,
     /// Jacobi sweeps of the pressure a tick, a fixed count.
     pub sweeps: u32,
     /// Fuel vapour burns above this, C, with oxygen: `burn_s` of it a second, mixing-limited.
@@ -299,6 +308,8 @@ impl Default for AirSettings {
             confinement: 0.3,
             mixing_m2_s: 0.0,
             entrain_per_s: 0.0,
+            depth_m: 0.0,
+            dilute_gas: false,
             sweeps: 24,
             ignite_c: 260.0,
             burn_s: 8.0,

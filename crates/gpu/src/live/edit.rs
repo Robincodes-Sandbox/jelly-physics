@@ -50,9 +50,9 @@ impl Live {
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
-    /// The heat tool's three fluxes as shares of the high one (low, medium, high), for `warm`'s `sign`, then the
-    /// default's index, 0 to 2 (heat.rs `tool_levels`).
-    pub fn tool_levels(&self) -> [f32; 4] {
+    /// The heat tool's four fluxes as shares of the top one (low, medium, high, max), for `warm`'s `sign`, then the
+    /// default's index, 0 to 3 (heat.rs `tool_levels`).
+    pub fn tool_levels(&self) -> [f32; 5] {
         self.matter.heat.tool_levels()
     }
 

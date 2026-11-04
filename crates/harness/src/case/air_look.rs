@@ -29,6 +29,8 @@ pub struct Field {
     pub steam: Vec<f32>,
     /// The oxygen used as a share of the ambient's, per cell.
     pub o2_deficit: Vec<f32>,
+    /// The air's column depth in slices: the light goes through that much more of the (thinner) gas.
+    pub depth: f32,
 }
 
 /// What the eye gets from the air: flame area m2, its height, width and top m from the box's floor; the share of the
@@ -75,7 +77,7 @@ impl Field {
         for j in 0..self.ny {
             for i in 0..self.nx {
                 let c = j * self.nx + i;
-                let (a, f, hot) = alphas(self.t_c[c], self.soot[c], self.steam[c], self.pixel_m);
+                let (a, f, hot) = alphas(self.t_c[c], self.soot[c], self.steam[c], self.pixel_m * self.depth);
                 if a * hot >= FLAME_SEEN {
                     flame += 1;
                     (i0, i1, j0, j1) = (i0.min(i), i1.max(i), j0.min(j), j1.max(j));
@@ -152,7 +154,7 @@ impl Field {
                 let gx = (wx * self.pixel_m - self.origin_m.0) / self.side_m - 0.5;
                 let gy = (wy * self.pixel_m - self.origin_m.1) / self.side_m - 0.5;
                 let t = self.sample(&self.t_c, gx, gy);
-                let (a, f, hot) = alphas(t, self.sample(&self.soot, gx, gy).max(0.0), self.sample(&self.steam, gx, gy).max(0.0), self.pixel_m);
+                let (a, f, hot) = alphas(t, self.sample(&self.soot, gx, gy).max(0.0), self.sample(&self.steam, gx, gy).max(0.0), self.pixel_m * self.depth);
                 if a < 0.004 && f < 0.004 {
                     continue;
                 }

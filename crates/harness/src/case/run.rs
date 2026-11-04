@@ -166,7 +166,7 @@ fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: 
     {
         if let (Some(g), Some([x, y, r])) = (solver.as_mut(), warm) {
             let level = g.tool_levels();
-            g.warm(x, y, r, level[level[3] as usize]);
+            g.warm(x, y, r, level[level[4] as usize]);
         }
         if let (Some(g), Some([x, y, r])) = (solver.as_mut(), light) {
             g.light(x, y, r);
@@ -186,7 +186,7 @@ fn air_field(solver: &Solver, pixel_m: f32) -> Result<Option<Field>, String> {
     if let Some(g) = solver.as_ref().filter(|g| g.air_on()) {
         let f = g.air_field()?;
         let o = (g.origin_px.0 as f32 * pixel_m, g.origin_px.1 as f32 * pixel_m);
-        return Ok(Some(Field { nx: f.nx, ny: f.ny, side_m: f.side_m, origin_m: o, pixel_m, t_c: f.t_c, soot: f.soot_kg_m3, steam: f.steam_kg_m3, o2_deficit: f.o2_deficit }));
+        return Ok(Some(Field { nx: f.nx, ny: f.ny, side_m: f.side_m, origin_m: o, pixel_m, t_c: f.t_c, soot: f.soot_kg_m3, steam: f.steam_kg_m3, o2_deficit: f.o2_deficit, depth: f.depth }));
     }
     let _ = (solver, pixel_m);
     Ok(None)

@@ -73,7 +73,8 @@ tool_max_c = 1200.0           # past basalt's melting point (about 1150 C)
 tool_low_w_m2 = 7.0e4         # a hob plate: a 2 kW ring over a 20 cm plate, 6e4 W/m2 (typical, from memory)
 tool_medium_w_m2 = 3.0e5      # a hot-air gun: 2 kW through a 10 cm nozzle, about 2.5e5 W/m2 (typical, from memory)
 tool_high_w_m2 = 1.0e6        # a propane torch flame: peak flux of an impinging premixed flame, 1e6 W/m2 (Baukal, Industrial Combustion Testing; from memory)
-tool_default = "medium"       # low, medium or high: what a case's warm, and a fresh viewer, use
+tool_max_w_m2 = 1.0e7         # an oxy-acetylene or oxy-fuel torch: peak flux of the order 1e7 W/m2 on the work (welding and flame-heating handbooks, e.g. Rykalin; from memory, unchecked). It melts quartz sand (1700 C), which a propane torch does not; the melting branch needs it
+tool_default = "medium"       # low, medium, high or max: what a case's warm, and a fresh viewer, use
 bubble_rise_m_s = 0.25        # ADR 0057: large bubbles in water, 1.53 (g sigma / rho)^(1/4) (Harmathy 1960); oils within a factor of 1.5
 # ADR 0074: fire and smoke as pixels. Fuel a flame touches burns at a pool fire's rate; its flame is so many pixels.
 fire_px_kg = 1.7e7            # 1 kg of kerosene with its air is about 60 m3 of flame gas at 1000 C: 1.7e7 pixel volumes at 1.5 cm (stoichiometric 15 kg of air a kg, from memory)
@@ -89,6 +90,8 @@ oxygen = 0.232                # O2 by mass in dry air (standard composition)
 confinement = 0.3             # vorticity confinement, a share of the cell; a numerical constant (Fedkiw et al. 2001)
 mixing_m2_s = 0.003           # eddy diffusivity of the air's heat, steam, smoke and momentum: eddies of a few cm turning over at about 0.1 m/s (mixing length, u l ~ 0.1 x 0.03). Set by the look (#125): 0.006 and up slows the plume and the fog hangs in the box
 entrain_per_s = 1.0           # out of the slice: a plume takes in air at alpha w / b (Morton, Taylor and Turner 1956), about 0.1 x 1 m/s over 0.1 m. Heat, smoke and steam above the ambient decay at this rate (#125)
+depth_m = 0.0                 # the world is a 3D box as deep as it is tall (0 = the world's height): the 2D sim decides flow, pressure and containment; gas amounts are per column of this depth, so the slice's oxygen is depth / pixel times larger and gas boiled or burned into it is that much thinner (#154, Robin 4 Nov 2026)
+dilute_gas = false           # gas the slice's matter lets into the air is diluted into that column too (steam, vapour, soot); the oxygen is the column's either way
 sweeps = 24                   # Jacobi sweeps of the air's pressure a tick, fixed
 ignite_c = 260.0              # hydrocarbon vapour autoignites at 210 to 280 C (kerosene, diesel, petrol; from memory)
 burn_s = 8.0                  # mixing-limited burning, a share a second; a time constant, not measured

@@ -77,10 +77,10 @@ const savedPicks = { ...saved.picked };
 let heatSign = saved.heat ?? 1;
 const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8'], [0, 'fire', '#f5b02a']];
 // How hard warm and cool push (pixel-game-4#136): a heat flux into the surface, a hob (low), a hot-air gun (medium) or
-// a torch (high). The fluxes are settings.toml's; the engine gives their shares of the high one and the default's index.
-const LEVELS = ['low', 'medium', 'high'];
+// a torch (high), or an oxy-fuel torch (max). The fluxes are settings.toml's; the engine gives their shares of the high one and the default's index.
+const LEVELS = ['low', 'medium', 'high', 'max'];
 let heatLevel = LEVELS.includes(saved.heatLevel) ? LEVELS.indexOf(saved.heatLevel) : null;
-const levelShare = (view) => { const l = view.tool_levels(); return l[heatLevel ?? l[3]]; };
+const levelShare = (view) => { const l = view.tool_levels(); return l[heatLevel ?? l[4]]; };
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
 const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
 
@@ -149,11 +149,11 @@ function palette(h, gpuPath) {
       const l = pane.view.tool_levels();
       LEVELS.forEach((name, i) => {
         const b = document.createElement('button');
-        b.innerHTML = `<i style="background:${['#7a5a3a', '#c8742a', '#ffb347'][i]}"></i>${name}`;
-        b.title = `${name} heat: ${Math.round(l[i] * 100)} % of the torch's flux`;
+        b.innerHTML = `<i style="background:${['#7a5a3a', '#c8742a', '#ffb347', '#fff2c4'][i]}"></i>${name}`;
+        b.title = `${name} heat: ${Math.round(l[i] * 100)} % of the oxy-fuel torch's flux`;
         b.dataset.level = i;
         b.onclick = () => { heatLevel = i; for (const x of group) x.classList.toggle('on', x === b); };
-        b.classList.toggle('on', i === (heatLevel ?? l[3]));
+        b.classList.toggle('on', i === (heatLevel ?? l[4]));
         group.push(b);
         box.append(b);
       });
