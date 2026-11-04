@@ -522,3 +522,41 @@ fn every_liquid_stops_every_gun() {
         assert!(w("tar", g) < w("lava", g) * 1.01 || w("tar", g) < w("water", g), "{g}: tar stops it in less than water");
     }
 }
+
+/// A charge's pellets, fired from one point one after another into sand with the tick's rectangles shared out, bore the
+/// same depth and are given the same number of pixels to push whatever their order: nothing vacates cells ahead of the
+/// next pellet, and no pellet takes the rectangles the next one needs.
+#[test]
+fn a_shotgun_charge_bores_every_pellet_alike() {
+    let mut g = Grid::new(400, 80);
+    g.fill("sand", (100, 0), (400, 80));
+    let mut im = Impacts::default();
+    im.push_px = 900 / 9;
+    let (mut depths, mut pushes) = (Vec::new(), Vec::new());
+    for _ in 0..9 {
+        let (s, px) = bore_in(&mut g, &mut im, 0.0035, 8.4, 400.0);
+        pushes.push(s.pushed);
+        depths.push(px);
+    }
+    println!("pellet depths px {depths:?}, pushes {pushes:?}");
+    assert!(depths.windows(2).all(|w| (w[0] - w[1]).abs() < 1e-3), "{depths:?}");
+    assert!(pushes.windows(2).all(|w| w[0] == w[1]) && pushes[0] > 0, "{pushes:?}");
+    assert!(pushes.iter().sum::<u32>() <= 1024, "within one tick's rectangles");
+}
+
+fn bore_in(g: &mut Grid, im: &mut Impacts, kg: f32, mm: f32, v: f32) -> (Strike, f32) {
+    let mut draws = Draws::new(1);
+    let mut wet = jp_play::impact::Wet::default();
+    let (mut p, mut vel) = ((10.0, 40.5), [v, 0.0]);
+    let mut sum = Strike::default();
+    for _ in 0..200 {
+        let s = jp_play::impact::strike_wet(g, im, &mut draws, p, vel, kg, mm * 1e-3, TICK_S, &mut wet);
+        p = (s.end[0], s.end[1]);
+        vel = [s.end[2], s.end[3]];
+        sum.pushed += s.pushed;
+        if vel[0].hypot(vel[1]) < 30.0 {
+            break;
+        }
+    }
+    (sum, p.0 - 100.0)
+}

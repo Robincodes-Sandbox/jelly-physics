@@ -118,6 +118,8 @@ impl Flight {
         let mut out = Vec::new();
         let g = m.gravity_m_s2();
         let (w, h) = m.size();
+        // One tick has 1024 rectangles to push with (ERASE_RECTS): shared out, so the first pellet of a charge cannot take them all.
+        im.push_px = (900 / self.rounds.len().max(1)).max(40);
         for r in &mut self.rounds {
             r.v[1] -= g * dt;
             r.age_s += dt;
