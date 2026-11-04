@@ -84,7 +84,8 @@ export class Guns {
   press(x, y, paused) {
     this.held = { x, y, t: 0, shots: 0 };
     this.cool = 0;
-    if (!paused && this.name !== 'laser') this.shoot(this.held);
+    // The press's shot counts against the rate: a slow gun held does not fire again at HOLD_S.
+    if (!paused && this.name !== 'laser') { this.shoot(this.held); this.cool = 1 / (this.row()?.rate || 1); }
   }
 
   // The cursor moved: the muzzle with it.
@@ -130,7 +131,7 @@ export class Guns {
       this.fired++;
     } else if (h) {
       h.t += dt;
-      if (h.t < HOLD_S) this.cool = 0;
+      if (h.t < HOLD_S) this.cool = Math.max(0, this.cool - dt);
       else {
         // The carry keeps the mean rate exact between ticks; a slow frame never banks a burst.
         this.cool -= dt;
