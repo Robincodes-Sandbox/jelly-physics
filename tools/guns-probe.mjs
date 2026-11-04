@@ -125,6 +125,20 @@ try {
     if (!has(b, x, y) && has(r, x, y)) came++;
   }
   console.log('rest: pixels emptied', gone, 'filled', came, 'net', gone - came, 'equivalent radius px', Math.sqrt(Math.max(0, gone - came) / Math.PI).toFixed(1), 'farthest emptied px', deepest.toFixed(1));
+  // Splash: per frame, particles more than 3 px above the pre-shot surface at the entry, within 40 px across.
+  let maxH = 0, maxN = 0, maxBack = 0;
+  const surf = ty;
+  frames.forEach((f) => {
+    let n = 0, back = 0;
+    for (let i = 0; i < f.c.length; i += 5) {
+      const x = f.c[i], y = f.c[i + 1];
+      if (Math.abs(x - ex) > 40 || y < surf + 3) continue;
+      n++; maxH = Math.max(maxH, y - surf);
+      if (f.c[i + 2] * dx + f.c[i + 3] * dy < -1) back++;
+    }
+    maxN = Math.max(maxN, n); maxBack = Math.max(maxBack, back);
+  });
+  console.log('splash: highest particle above the old surface', maxH.toFixed(1), 'px =', (maxH * 0.015).toFixed(2), 'm; most particles aloft at once', maxN, ' of them moving back up the path at most', maxBack);
   const by = (c) => { const o = {}; for (let i = 4; i < c.length; i += 5) o[c[i]] = (o[c[i]] ?? 0) + 1; return o; };
   const names = Object.fromEntries(geo.mats.map((m) => [m.id, m.name]));
   const bb = by(before.c), rr = by(rest.c);

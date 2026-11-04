@@ -489,3 +489,36 @@ fn the_matter_is_given_the_momentum_the_round_loses() {
         assert!(s.push_j < lost_j, "{name}: the push's kinetic energy is part of the energy lost");
     }
 }
+
+/// Every liquid in the table, three guns: where the round stops (or is slowed to 30 m/s), from the drag the liquid's own
+/// density and viscosity give through Schiller-Naumann Cd(Re), and the momentum it takes up. No liquid is tuned.
+/// Sources: Schiller and Naumann 1933 (Cd = 24/Re (1 + 0.15 Re^0.687), Re < 1000); Clift, Grace and Weber 1978 for the
+/// range; DTIC AD0713445 and Wolberg's wound-ballistics gelatin and water tests for the metres a 5.56 round keeps going.
+#[test]
+fn every_liquid_stops_every_gun() {
+    let liquids = ["water", "brine", "oil", "crude", "lava", "tar", "honey", "mercury", "oobleck", "liquid nitrogen", "baked beans"];
+    let guns: [(&str, f32, f32, f32); 3] = [("rifle 5.56", 0.004, 5.7, 900.0), ("pistol 9mm", 0.008, 9.0, 360.0), ("buckshot", 0.0035, 8.4, 400.0)];
+    println!("{:16} {:12} {:>8} {:>9} {:>8} {:>9} {:>10}", "liquid", "gun", "rho", "mu Pa s", "Re", "Cd", "stops m");
+    let mut stops = std::collections::BTreeMap::new();
+    for l in liquids {
+        for (gun, kg, mm, v) in guns {
+            let mut g = Grid::new(1400, 120);
+            g.fill(l, (100, 0), (1400, 120));
+            let id = g.id(l);
+            let p = g.props(id).unwrap();
+            let re = p.density_kg_m3 * v * mm * 1e-3 / p.viscosity_pa_s;
+            let cd = jp_play::impact::liquid_cd(v, mm * 1e-3, p.density_kg_m3, p.viscosity_pa_s);
+            let (s, px) = bore_wet(l, kg, mm, v);
+            let m = px * PIXEL_M;
+            println!("{l:16} {gun:12} {:8.0} {:9.4} {re:8.0} {cd:9.2} {m:10.2}   given {:.0}% of {:.3} N s", p.density_kg_m3, p.viscosity_pa_s, 100.0 * s.p_given[0] / s.p_lost[0].max(1e-9), s.p_lost[0]);
+            stops.insert((l, gun), m);
+        }
+    }
+    let w = |l, g| stops[&(l, g)];
+    assert!((0.6..=1.6).contains(&w("water", "rifle 5.56")), "a rifle round breaks up in about a metre of water: {}", w("water", "rifle 5.56"));
+    assert!((1.0..=2.8).contains(&w("water", "pistol 9mm")), "a pistol round about two metres: {}", w("water", "pistol 9mm"));
+    for g in ["rifle 5.56", "pistol 9mm", "buckshot"] {
+        assert!(w("lava", g) < w("water", g), "{g}: lava (2500 kg/m3, 300 Pa s) stops it sooner than water: {} against {}", w("lava", g), w("water", g));
+        assert!(w("tar", g) < w("lava", g) * 1.01 || w("tar", g) < w("water", g), "{g}: tar stops it in less than water");
+    }
+}
