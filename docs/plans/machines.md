@@ -1,76 +1,63 @@
-# Machines: motors, axles, welds, limbs
+# Machines: motors, axles, attachments, limbs
 
 Robin, 2026-11-04: "introduce the idea of machines and e.g. basic robots, things with limbs or propellors etc. Initially
 the idea of a motor/axel that spins, you can attach e.g. solid objects to it, the motor, arms etc act exactly like they
-would in real life, shear forces, torque etc, motor burning out and so on". Ticket pixel-game-4#123.
+would in real life, shear forces, torque etc, motor burning out and so on". Then: "whatever can be done easily and
+cheaply without breaking internal physics, start with very basic machines". Ticket pixel-game-4#123. The design is
+BRIEF 8.2; this file is the order of work.
 
-## What is already there
+## The constraint
 
-- Rigid bodies are rapier2d 0.35 on the CPU (ADR 0017), drawn into the matter as moving terrain (ADR 0041) and in the
-  pressure solve as unknowns (ADR 0042), so a body pushes water and water pushes back, energy-safe.
-- rapier has revolute and fixed joints with motors (velocity or position target, max force), and multibody joints
-  (reduced coordinates) for chains. None are used yet.
-- Bodies break by rounds only (ADR 0064). Breaking under load is #122, and its strength properties are shared with
-  machines.
-- The character crate has a skeleton and IK (ADR 0065, 0069), for later use with limbs.
-
-## The catch
-
-ADR 0042 moves each body on the GPU through the tick as a free body: `kick` adds the pressure push as F/M and tau/I,
-and the CPU gets the push a tick late. A body pinned to an axle is not free. Inside a tick the water would push the
-paddle off its axle, and rapier would pull it back at the next tick. That is the kind of fight that adds energy.
-
-The fix for one rotor on a world pin is clean. Its mobility is rotation about the pivot only: in K = sum j W j^T use r
-from the pivot and W = rho h^2 s (0, 0, 1/I_pivot), with I_pivot = I_cm + M d^2. `kick` turns the body about the pivot
-and adds the motor torque each substep, computed on the GPU from that substep's angular velocity. Chains (an arm on an
-arm) need articulated mobility. At first they take the late push only, the same as contacts, and the GPU treats the
-links as pinned to where the CPU left them.
-
-## The physics
-
-Every number comes from a table with a source, in `data/machines.toml`, the same as the materials.
-
-- **DC motor** (permanent magnet): I = (V - k omega) / R and torque = k I. That gives the straight line from stall
-  torque at standstill to zero torque at no-load speed. One k serves as both torque and back-EMF constant in SI.
-- **Heat:** the winding takes I^2 R into its own heat capacity and passes it to the case through a thermal
-  resistance. The case is a body in the heat system, so a motor under water runs cooler (check that bodies carry a
-  temperature; if not, that is part of M1). Copper's resistance rises 0.39 % per kelvin, so a hot motor is weaker.
-- **Burnout:** past the insulation class (B 130, F 155, H 180 C), the winding opens and the motor stops for good. A
-  stalled motor puts all of V^2/R into heat, so stalling it in sand burns it out in seconds. That falls out of the
-  model and is not scripted.
-- **Shaft:** torsional shear 16 T / (pi d^3) against the shaft's shear strength; past it the shaft snaps.
-- **Arm:** bending at the root, 6 M / (w t^2) for a rectangular section (w is the depth into the screen), against
-  tensile strength. This is the same beam rule as #122.
-- **Weld:** the joint's reaction force over its area against the weaker side's strength. Read it from the rapier
-  joint's impulse each step (check the 0.35 API). The weld breaks into two bodies.
+ADR 0042 moves each body on the GPU through the tick as a free body. `kick` adds the pressure push as F/M and tau/I,
+and the CPU's rapier step gets the push a tick late. A rapier joint alone would let the water push a paddle off its axle
+inside the tick, with rapier pulling it back at the next one. That is a fight that can add energy. So the first
+machines use only what a body record already carries (`com`, `im`, `ii`, `wm`, `wi` in bodies.wgsl and couple.wgsl),
+and joints between two moving bodies wait.
 
 ## Stages
 
-- **M1: a motor on a world pin.** One body, a revolute joint to the world, the DC curve, winding heat and burnout,
-  and the pinned mobility in the GPU coupling. Cases, from recorded values:
-  - A free motor reaches its no-load speed.
-  - A paddle in water settles where torque meets drag, and the water stirs.
-  - A motor stalled in sand burns out within the datasheet's stall time.
-  - A hot motor runs slower.
-  - Energy: a coasting rotor in water never speeds up.
-- **M2: welds and snapping.** Fixed joints between bodies; shaft, weld and arm loads against strength; a break leaves
-  two bodies or debris. Shares the strength data with #122.
-- **M3: a motor between two bodies.** The reaction torque turns the frame. Wheels on ground make a vehicle; a paddle
-  wheel on a hull makes a boat.
-- **M4: limbs.** Multibody chains with servos (position target, max torque, the same heat model), and a simple crawler.
-  IK from the character crate sets the targets.
-- **M5: propellers in air.** The air grid (ADR 0052) is not coupled to bodies, so a fan or rotor in air gives no thrust
-  yet. That needs momentum from a body into the air and back. Water propellers work from M1/M3.
+**M0: a driven axle.** The cheapest machine and nothing new for the solve.
 
-## Tools
+- A pin tool: click a body to put an axle at that point, fixed to the world. The body becomes kinematic
+  (`im = ii = wm = wi = 0`). The CPU sets its spin each tick and rapier moves it as a kinematic body.
+- Its spin comes from the motor curve against the load: the pressure torque about the axle, from the per-body sums
+  bodies.wgsl already makes (moved from the centre of mass to the pivot: tau_p = tau_c + d x F). Quasi-static, so
+  omega = (V - R tau_load / k) / k, eased towards that a share per tick so a load that rises with speed cannot make it
+  ring (the easing is a numerical constant, said so in the code).
+- The winding heat and burnout as in BRIEF 8.2. A burnt-out M0 motor seizes (omega 0); free-wheeling waits for M1.
+- Attachments: drawing a solid onto the rotor merges it into the mask.
+- Panel: on/off/reverse, voltage, size class, with live speed, current, torque and winding temperature.
+- Cases (recorded values, not stills):
+  - unloaded, it turns at no-load speed;
+  - a paddle in water turns slower than in air, and the water gets kinetic energy;
+  - a paddle buried in sand stalls, heats at stall current and burns out within the datasheet's stall time;
+  - a hot motor's no-load speed drops by the copper coefficient.
 
-- A pin tool: click a body to put a motor axle there. The motor goes to the body behind it, or to the world.
-- A weld tool: drag from one body to another.
-- A motor's panel: size class from the table, voltage, on/off/reverse. Its speed, current and winding temperature are
-  shown live, so burnout is something you watch coming.
+**M1: a free axle.** A pinned dynamic body, with its reference point moved to the pivot: `com` = pivot, `im = 0`,
+`ii = 1 / I_pivot`, the coupling entries' r from the pivot, and `fall` replaced by gravity's torque about the pivot. The
+CPU side is a rapier revolute joint to the world, with the late push applied as torque only.
+
+- This gives water wheels in a current, pendulums, seesaws and doors, all solved implicitly with the water.
+- The M0 motor drives an M1 axle as a torque per substep with inertia, the motor curve taken on the GPU from that
+  substep's spin. A burnt-out motor runs free.
+- Cases: a pendulum's period in air against 2 pi sqrt(I_pivot / (M g d)); a coasting rotor in water never speeds up
+  (energy); an undershot wheel in a current turns.
+
+**M2: stress and breaking.** For the one rotor body: shaft shear, root bending from the face pressures outboard of a
+section, and spin stress. Each is set against the strength table, and a break goes through the fracture path. Shares
+`tensile_strength_pa` with #122. A paddle spun up past its spin stress flies apart.
+
+**M3: joints between moving bodies.** A motor on a cart, hinges, pistons, springs and pulleys. Coupling takes the late
+push, measured before it is trusted. Wheels make a vehicle; a paddle wheel on a hull makes a boat.
+
+**M4: limbs.** Multibody chains of servos (a position target, max torque, and the same heat model), and a simple
+crawler. IK from the character crate sets the targets.
+
+**M5: propellers in air.** Needs bodies coupled to the air grid (BRIEF 6.3). In water, propellers work from M0.
 
 ## Open (defaults in brackets)
 
-- Power: an ideal supply or a battery that runs down [ideal supply in M1, battery later].
+- Power: an ideal supply or a battery that runs down [ideal supply first].
 - Control: keys, a switch in the world, or a program [panel and keys first].
-- Gears and belts: ratios trade speed for torque and are cheap in rapier, but no stage is set for them yet.
+- The anchor: an axle fixed to the world regardless of the ground under it, or needing ground pixels [world first].
+- Gears and belts: cheap in rapier as ratios, after M3.

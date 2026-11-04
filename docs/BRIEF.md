@@ -1130,17 +1130,35 @@ Input becomes commands, on the event, never by polling button state per frame. T
 
 ### 8.2 Machines
 
-Machine parts are bodies with masks like any other thing, so they burn and break. The joints come from the rigid
-solver:
+Machine parts are bodies with masks like any other thing, so they burn and break. Plan and stages:
+`docs/plans/machines.md` (pixel-game-4#123). The rule that orders the work: **a machine adds nothing to the matter
+physics that a body does not already have.** Every part goes into the pressure solve (ADR 0042) through the numbers it
+already reads per body, centre `com`, inverse mass `im`, inverse inertia `ii` and the weights `wm`, `wi`. A machine
+changes those numbers and what the motor adds to the spin; it never adds a pass.
 
-- revolute (hinges, axles, seesaws, doors with limits);
-- prismatic (pistons);
-- motors with torque or force limits;
-- springs (distance with stiffness and damping);
-- pulleys.
-
-Conveyors are a tangential surface velocity in their contacts. Platforms are kinematic bodies on paths. All are placed
-and connected in the editor.
+- **An attachment is one body.** Drawing a solid onto a rotor merges it into the rotor's mask, so mass, centre and
+  inertia stay exact from the mask (5.5) and no joint is needed. Separate parts with joints come later.
+- **A driven axle is a kinematic body** (`im = ii = 0`, weights 0). It is an infinitely heavy moving boundary, which the
+  solve already handles as it handles the floor. It turns at the speed the motor sets, and the water and sand get out of
+  its way. The pressure torque the bodies pass already sums is the load on the motor.
+- **A free axle is a pinned body.** Its reference point is the pivot instead of the centre of mass: `im = 0`,
+  `ii = 1 / I_pivot` (I_cm + M d^2), r measured from the pivot in the coupling entries, and gravity as a torque about the
+  pivot. That gives water wheels driven by a current, pendulums and seesaws, and a motor with real inertia, all solved
+  implicitly with the water, with no in-tick drift off the axle.
+- **The motor** is a permanent-magnet DC motor from a datasheet table (`data/machines.toml`, sourced):
+  I = (V - k omega) / R and torque k I, a straight line from stall torque to no-load speed. The winding heats by
+  I^2 R into its own heat capacity and cools to its case. Copper's resistance rises 0.39 % per kelvin, so a hot motor
+  is weaker. Past the insulation class (B 130, F 155, H 180 C) it fails open and the axle runs free. A stall turns all
+  of V^2 / R into heat, so a motor jammed in sand burns out without a rule for it.
+- **Stress in a part** comes from the one rotor body: shaft shear 16 T / (pi d^3); bending at an arm's root from the
+  face pressures outboard of it; and spin stress rho omega^2 (L^2 - r^2) / 2 in an arm of length L, so a rotor spun
+  too fast flies apart. Each is set against the material's strength (the table in 5.5), and the break goes through
+  the fracture path. The strength data is shared with load against strength (pixel-game-4#122).
+- **Later, with care:** joints between two moving bodies (a motor on a cart, hinges, pistons, springs, pulleys) and
+  limbs (chains of servos, IK from the character). Their coupling to matter takes the late push the way contacts do,
+  which is the coupling's weakest path (ADR 0042 Open), so they come after single rotors are measured. Propellers in
+  air need bodies coupled to the air grid (6.3), which is not built yet. Conveyors are a tangential surface velocity in
+  their contacts, and platforms are kinematic bodies on paths, both by the same kinematic rule as a driven axle.
 
 ### 8.3 Weapons
 
