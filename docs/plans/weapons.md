@@ -186,8 +186,29 @@ Numbers:
   Law test `the_beams_own_melt_is_blown_out_and_the_beam_goes_on_to_the_face`. `e_area` is 0 when the beam is still.
 Next:
 - pad-check's gun step picks the laser on the RB wheel and holds RT: 37 beam ticks in 0.6 s, off on release; 77 of 77 ok.
-- Grenade launcher (#113): body that bounces/rolls, embeds when impact beats strength, three flashes, detonates; then
-  rockets (#112); then the TNT-gram charge slider. None started.
+Done (launcher, #113, and the first of the charge, #114):
+- `[[gun]] launcher` (last row, so the demo's indices hold): 230 g, 40 mm, 76 m/s, 32 g charge, fuse 1.5 s from the
+  first touch (`fuse_on_contact`). jp-play `flight.rs` `nade_step`: marched in half pixels (at most 1024 steps a tick);
+  on what it strikes it seats if its Poncelet depth (ADR 0066's, grenade area, no mushrooming) passes `embed_share`
+  0.25 of its diameter, else the normal speed reverses by the struck material's restitution and it rolls (0.8).
+  Depths at 76 m/s: packed sand ~19 mm, packed soil ~16 mm (seat), concrete ~7 mm, rock ~4 mm (bounce).
+- `crates/play/src/blast.rs`, `[charge]` row: W x 4.184 MJ, shared in three dimensions: crater 0.3 (hemisphere of
+  radius (3 eta E / (2 pi sigma))^(1/3) in each cell's own ground, nearest first, shadowed by ground that holds),
+  throw 0.05 (speed (2 eta E / M_3d)^(1/2) for broken debris and loose grains in reach), fireball 0.3 (a puff of
+  heat and soot, the slab's slice 3s/(4 r_f)), the rest booked to the air. Search bounded by CRATER_MAX_PX 64.
+- Page: tile 5, grenade bodies drawn, three red flashes over the fuse, blast flash sized by the crater; charge slider
+  (5 g to 2 kg, `GpuView::set_charge`, kept across starts) shows for a gun with a charge.
+- Law tests `crates/play/tests/launcher.rs`: seats in packed sand and soil, bounces off rock and concrete, fuse waits
+  in the air; energy closes to 1e-12; crater radius x2 for 8x the charge; smaller in rock; none in steel; a steel
+  plate shadows; loose sand thrown, not broken.
+- Browser, 32 g, launcher 10 deg down, held 2 s (`guns-stills.mjs ... launcher 10 2`): soil (grains) 61 pixels
+  thrown at 39 m/s, reach 14.7 cm; concrete 4 cells broken + 9 loose, reach 5.4 cm, debris at 131 m/s (the 3D
+  crater is small, so its mass is). Stills `~/Movies/jelly-guns/round5-launcher-{soil,concrete}*.png`.
+Next:
+- Rockets (#112): RPG-7 class body with thrust, exhaust as hot gas and soot into the air, impact fuze, the nose
+  seated for the frames before it fires; the charge slider applies to it.
+- The air shock (#114): `air_j` is booked but pushes nothing yet; scaled-distance impulse on loose matter and water.
+- pad-check: the launcher from the wheel and RT.
 - End checks (gate, branch viewer, viewer/layout/pad-check, frame cost per weapon, stills round5-*.png) not run.
 
 ### Round four: rebound, organic debris, dust (#166) -- hand-over
