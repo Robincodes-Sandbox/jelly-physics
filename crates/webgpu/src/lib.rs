@@ -346,6 +346,17 @@ impl GpuView {
         self.live.set_smoothing(on);
     }
 
+    /// One smoothing rule by number (`Smoothing`: 0 off, 1 corners, 2 slopes, 3 contours), the viewer's `?aa=`.
+    pub fn set_smoothing_rule(&mut self, rule: u32) {
+        let r = match rule {
+            1 => jp_gpu::Smoothing::Corners,
+            2 => jp_gpu::Smoothing::Slopes,
+            3 => jp_gpu::Smoothing::Contours,
+            _ => jp_gpu::Smoothing::Off,
+        };
+        self.live.set_smoothing_rule(r);
+    }
+
     /// `set_overlay(1)` with `on`, `set_overlay(0)` without.
     pub fn temperature_view(&mut self, on: bool) {
         self.live.set_temperature_view(on);

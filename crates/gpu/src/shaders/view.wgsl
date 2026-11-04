@@ -101,6 +101,7 @@ fn clear(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= npix()) { return; }
     atomicStore(&dens[c], 0u);
+    atomicStore(&dens[edge_at() + c], 0u);
     atomicStore(&flags[c], 0u);
     atomicStore(&tag[c], 0u);
     atomicStore(&tag[npix() + c], 0u);
@@ -152,7 +153,16 @@ fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     if (f32(s) >= ctl.thr * 9.0 * FX) { atomicOr(&flags[c], DENSE); }
+    atomicStore(&dens[edge_at() + c], u32(min(f32(s) / (9.0 * FX), EDGE_MAX) * EDGE_ONE));
 }
+
+// The draw's edge field (pixel-game-4#157, draw.wgsl `contours`), a word a pixel past what `column` and the glow
+// reuse the density buffer for: the box sum's density in particles a pixel, EDGE_ONE to one, in bits 0 to 15, and
+// EDGE_LIQUID where `drops` left the pixel drawn as the liquid's body.
+fn edge_at() -> u32 { return max(npix(), 6u * nseg() * ctl.vw); }
+const EDGE_ONE: f32 = 4096.0;
+const EDGE_MAX: f32 = 15.99;
+const EDGE_LIQUID: u32 = 0x10000u;
 
 // Enclosed, as `seal` and `filled` judge it (pixel-game-4#46): looking left, right, down and up from a pixel, each
 // way meets matter within a few pixels. A pinhole, a crack or a dash between grains is enclosed; a pixel over a heap
@@ -445,6 +455,10 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
         atomicAnd(&flags[c], ~SPRAY);
         let fall = (gf & FLY) != 0u || q.v.y < -FALL_M_S;
         atomicOr(&flags[c], ((min(m & 0xffffu, 62u) + 1u) << GRAIN_AT) | select(0u, FALLING, fall));
+    }
+    let bg = look[0] & 0xffffffu;
+    if (t == 0u && g == 0u && fd.x == 0u && (atomicLoad(&flags[c]) & LIQUID) != 0u && terrain(c) == 0u && img[c] != 0u && (img[c] & 0xffffffu) != bg) {
+        atomicOr(&dens[edge_at() + c], EDGE_LIQUID);
     }
 }
 

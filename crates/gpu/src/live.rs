@@ -16,7 +16,7 @@ mod readback;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
-pub use look::{Look, Overlay};
+pub use look::{Look, Overlay, Smoothing};
 pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
@@ -83,7 +83,7 @@ struct Ctl {
     light: u32,
     /// The water's shimmer clock in seconds, advanced only while the sim runs.
     clock: f32,
-    /// 1 smooths the stepped edges as the picture is fitted to the screen (ADR 0079, `draw.wgsl`, `set_smoothing`).
+    /// The smoothing rule as the picture is fitted to the screen (`Smoothing`, ADR 0079 and 0091, `draw.wgsl`).
     aa: u32,
     pad: [u32; 3],
 }

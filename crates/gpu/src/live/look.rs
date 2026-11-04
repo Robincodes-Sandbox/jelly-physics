@@ -117,6 +117,22 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     out
 }
 
+/// How the draw smooths stepped edges as it fits the picture to the screen, as `ctl.aa` (`draw.wgsl`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Smoothing {
+    /// Each world pixel a crisp square: the picture the tests compare.
+    #[default]
+    Off = 0,
+    /// ADR 0079's EPX corner rule: single-step corners cut along their diagonal.
+    Corners = 1,
+    /// Stairs followed along their runs and cut along the line they approximate (pixel-game-4#157, `slopes`).
+    Slopes = 2,
+    /// Slopes, and the liquids' edges where their particles' density crosses half the bulk's (pixel-game-4#157,
+    /// `contours`).
+    Contours = 3,
+}
+
 /// What the picture shows over the matter (ADR 0074), as `ctl.mode`: nothing, the temperature, or the pressure.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u32)]
@@ -162,9 +178,10 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
-    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with.
+    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with; past
+    // them a word a pixel, the draw's edge field (view.wgsl `edge_at`).
     let segs = h.div_ceil(SEG);
-    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w)));
+    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w) + np));
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
@@ -256,7 +273,7 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     view_ops.push(Op { pipe: g.pipe(&gm, "gas_draw"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
-    let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep]);
+    let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep, &dens]);
     Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf }
 }
 
@@ -275,9 +292,15 @@ impl Live {
     }
 
     /// With `on`, the stepped edges of matter and ground are smoothed as the picture is fitted to the screen (ADR 0079,
-    /// `draw.wgsl` `smoothed`); the pixels themselves stay crisp. Off by default.
+    /// ADR 0091: `draw.wgsl` `contours`, the stairs followed and the liquids' edges from their density); the pixels
+    /// themselves stay crisp. Off by default.
     pub fn set_smoothing(&mut self, on: bool) {
-        self.ctl.aa = u32::from(on);
+        self.set_smoothing_rule(if on { Smoothing::Contours } else { Smoothing::Off });
+    }
+
+    /// Which smoothing rule the draw uses (`Smoothing`); `set_smoothing` picks the default one or none.
+    pub fn set_smoothing_rule(&mut self, rule: Smoothing) {
+        self.ctl.aa = rule as u32;
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
