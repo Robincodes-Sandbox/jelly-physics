@@ -79,10 +79,9 @@ and the cases and tests run at 0.015 too. The world is one pixel thick, so a "ce
 | propellant gas momentum (rifle 3 g, pistol 0.4 g, shotgun 2 g) | 1.5 x mass x muzzle speed: 4.1, 0.22, 1.2 | N s |
 
 Mix-ups found in the old rule, all removed:
-- The old cost per pixel was `impact_pa x s³`, the energy to break a whole cell. A 5.56 round's own cross-section is
-  8.8 times smaller than the pixel face it was charged as crossing, so charging a cell per pixel crossed over-bills
-  the round by that factor on one count and under-bills it on another (the round was never slowed by the speed of
-  its own passage). It cut a line through a sand heap to the floor.
+- The old cost charged `impact_pa x s³` (the energy of a whole cell, s³ = 3.375e-6 m³) for each cell crossed, as if
+  the round's cross-section were a whole pixel face (2.25e-4 m²). A 5.56 round's own area is 2.55e-5 m², 8.8 times
+  smaller, and the old cost had no speed term at all. It cut a line through a sand heap to the floor.
 - `impact_pa` is an energy per volume (J/m³, dimensionally the same as pressure). It was treated as the energy a cell
   takes to break, which is right for a crater's excavation and wrong for a bore: a bore's resistance is R in
   `A (R + 0.5 Cd rho v²)`, a force per area.
