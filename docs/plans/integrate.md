@@ -75,8 +75,12 @@ failing case's numbers here. Bands are never widened.
 
 ## Gate and checks
 
+- Web build rebuilt at 4cb56eb. tools/gate.sh green at 4cb56eb: fmt, clippy, clippy-wasm ok; 151 tests passed, 0
+  failed, 2 ignored.
+- tools/branch-viewers.sh integrate; viewer-check on /b/integrate/ ok (webgpu, 120 fps, 1056 particles after 3 s);
+  layout-check ok at all five sizes; pad-check all ok.
+
 ## Next
 
-1. web build (tools/build-web.sh), commit
-2. tools/gate.sh; then branch-viewers integrate, viewer-check, layout-check, pad-check
-3. ff master, STATE.md on master, tix notes
+1. ff master to integrate, STATE.md on master, tix notes (done if master's STATE says so)
+2. guns: re-apply with `git revert 6b773ab` once gpu_beam's sand case agrees with melting
