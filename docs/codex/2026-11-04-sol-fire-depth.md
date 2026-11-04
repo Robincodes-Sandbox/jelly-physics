@@ -1,5 +1,7 @@
 # Fire depth, steps left (#154), 4 Nov 2026
 
+Status (4 Nov, overseer): Sol ran out of usage after this; see the hand-over and the ticket for where it stopped.
+
 For Codex (gpt-6.1-sol). You are in the worktree `~/Projects/pixel-game-4-steam`, on branch `steam-detail`. Work only
 here. Three Claude workers have taken this branch so far; you pick up from their hand-over. Push after every step.
 

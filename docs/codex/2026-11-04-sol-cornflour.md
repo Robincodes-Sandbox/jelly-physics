@@ -1,5 +1,7 @@
 # Cornflour (#163), 4 Nov 2026
 
+Status (4 Nov, overseer): Sol ran out of usage after this; see the hand-over and the ticket for where it stopped.
+
 For Codex (gpt-6.1-sol). You are in the worktree `~/Projects/pixel-game-4-flour`, on branch `flour`, cut from
 `new-materials` (5ea1404: GPU material ids widened to 6 bits, palette tiles resized). It carries two commits of the
 jitter tools from branch `stability` (199c12b, a387cb6) for measuring whether a heap settles. Work only here. Push after
