@@ -204,17 +204,18 @@ basis = "mass is kept through melting (#149): 8.3 % of the 32 ice particles are 
 id = "phase/sand-melts-to-glass"
 category = "phase"
 title = "sand held under the heat tool reaches 1700 C, absorbs the latent heat, becomes molten glass, and cools to glass"
-about = "pixel-game-4#135. A heap of sand at 20 C with the heat tool held on it for 10 s, then let go in open air. Each material's count, mass and the hottest and coldest temperatures are recorded. The tool's rate may change (steam-detail is changing it); the case needs only a tool that can reach 1700 C and holds there: the sand's temperature stops at 1700 C while the latent heat (148 kJ/kg) goes in, then the molten glass climbs; on cooling it holds at 1700 C again while it freezes to glass. Mass is kept through each change (#149): a pixel weighs its row's density (sand 1600, molten glass 2350, glass 2500 kg/m3) so the particles a denser form does not need are retired, 50 sand pixels becoming about 34 molten glass and 32 glass, and the heap loses the gaps between its grains. Before #149 the particle count was kept and 0.27 kg of sand became 0.41 kg of glass."
+about = "pixel-game-4#135. A heap of sand at 20 C with the heat tool at its max setting (1e7 W/m2, an oxy-fuel torch; steam-detail made the tool a surface flux) held on it for 15 s, then let go in open air. Each material's count, mass and the hottest and coldest temperatures are recorded. The case needs only a tool that can reach 1700 C and holds there: the sand's temperature stops at 1700 C while the latent heat (148 kJ/kg) goes in, then the molten glass climbs; on cooling it holds at 1700 C again while it freezes to glass. Mass is kept through each change (#149): a pixel weighs its row's density (sand 1600, molten glass 2350, glass 2500 kg/m3) so the particles a denser form does not need are retired, 50 sand pixels becoming about 34 molten glass and 32 glass, and the heap loses the gaps between its grains. Before #149 the particle count was kept and 0.27 kg of sand became 0.41 kg of glass."
 gpu_only = true
 world = [30, 20]
 seconds = 120
 sample_hz = 1
+set = { "heat.tool_default" = "max" }
 [[case.do]]
 fill = "sand"
 rect = [10, 0, 20, 5]
 [[case.do]]
 warm = [15, 3, 40]
-for_s = 10
+for_s = 15
 [[case.series]]
 name = "sand"
 measure = "count"
@@ -307,17 +308,18 @@ basis = "the total at the end over the start, 0.27 kg of sand; before #149 it wa
 id = "phase/snow-melts-under-tool"
 category = "phase"
 title = "a snow heap under the heat tool melts to a thin film of water of the same mass"
-about = "pixel-game-4#150, #149. A heap of snow (300 kg/m3) at -5 C with the heat tool held on it for 0.6 s, then let go in open air. Snow has its own melting pair: at 0 C it holds for 334 kJ/kg of snow, then becomes water. Mass is kept, so 50 snow pixels become 50 x 300 / 1000 = 15 water pixels: the heap loses the air between its flakes and spreads as a film."
+about = "pixel-game-4#150, #149. A heap of snow (300 kg/m3) at -5 C with the heat tool at its max setting (1e7 W/m2 into the surface open to the air) held on it for 3 s, then let go in open air. Snow has its own melting pair: at 0 C it holds for 334 kJ/kg of snow, then becomes water. Mass is kept, so 50 snow pixels become 50 x 300 / 1000 = 15 water pixels: the heap loses the air between its flakes and spreads as a film."
 gpu_only = true
 world = [30, 20]
 seconds = 30
+set = { "heat.tool_default" = "max" }
 sample_hz = 1
 [[case.do]]
 fill = "snow"
 rect = [10, 0, 20, 5]
 [[case.do]]
 warm = [15, 3, 12]
-for_s = 0.6
+for_s = 3
 [[case.series]]
 name = "snow"
 measure = "count"
@@ -361,7 +363,7 @@ series = "snow"
 reduce = "last"
 range = [0.0, 14.0]
 kind = "law"
-basis = "the tool takes the middle of the heap through its latent heat in under a second and the warm film and the water carry on melting the rest; at least 70 % of the 50 snow pixels are water by 30 s"
+basis = "the tool takes the middle of the heap through its latent heat in a few seconds and the warm film and the water carry on melting the rest; at least 70 % of the 50 snow pixels are water by 30 s"
 [[case.expect]]
 series = "water"
 reduce = "max"

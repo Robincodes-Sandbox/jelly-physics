@@ -575,6 +575,17 @@ export class GpuView {
         return ret;
     }
     /**
+     * The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
+     * default's index, 0 to 2 (settings.toml `heat.tool_*_w_m2`).
+     * @returns {Float32Array}
+     */
+    tool_levels() {
+        const ret = wasm.gpuview_tool_levels(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
      * @returns {number}
      */
     vmax() {
@@ -583,7 +594,7 @@ export class GpuView {
     }
     /**
      * The heat tool over the next frame's ticks (ADR 0048): at (x, y) in canvas pixels from the top left,
-     * `width_px` world pixels across, warming with `sign` 1 or cooling with -1.
+     * `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
      * @param {number} x
      * @param {number} y
      * @param {number} width_px

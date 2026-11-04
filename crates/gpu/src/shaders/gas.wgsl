@@ -100,6 +100,9 @@ fn passes(here: u32, to: u32) -> bool {
 fn gas_move(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= arrayLength(&gas)) { return; }
+    if (k == 0u) {
+        atomicStore(&out[11], 0); atomicStore(&out[12], 0); atomicStore(&out[13], 0);
+    }
     let dt = tick_s();
     if (k == clock_slot()) {
         // The clock, wrapped well inside f32's precision; the noise's jump at the wrap is once in 17 minutes.

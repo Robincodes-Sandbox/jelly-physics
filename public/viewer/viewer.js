@@ -78,6 +78,11 @@ const savedPicks = { ...saved.picked };
 // The heat tool's direction (ADR 0048): 1 warms, -1 cools; 0 lights fire (ADR 0074).
 let heatSign = saved.heat ?? 1;
 const HEAT = [[1, 'warm', '#e0702a'], [-1, 'cool', '#3a6ee8'], [0, 'fire', '#f5b02a']];
+// How hard warm and cool push (pixel-game-4#136): a heat flux into the surface, a hob (low), a hot-air gun (medium) or
+// a torch (high), or an oxy-fuel torch (max). The fluxes are settings.toml's; the engine gives their shares of the high one and the default's index.
+const LEVELS = ['low', 'medium', 'high', 'max'];
+let heatLevel = LEVELS.includes(saved.heatLevel) ? LEVELS.indexOf(saved.heatLevel) : null;
+const levelShare = (view) => { const l = view.tool_levels(); return l[heatLevel ?? l[4]]; };
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
 const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
 
@@ -141,9 +146,23 @@ function palette(h, gpuPath) {
     for (const [sign, name, c] of HEAT) {
       const b = document.createElement('button');
       b.innerHTML = `<i style="background:${c}"></i>${name}`;
-      b.onclick = () => { heatSign = sign; for (const x of box.children) x.classList.toggle('on', x === b); };
+      b.onclick = () => { heatSign = sign; for (const x of box.children) if (!x.dataset.level) x.classList.toggle('on', x === b); };
       b.classList.toggle('on', sign === heatSign);
       box.append(b);
+    }
+    if (pane?.view) {
+      const group = [];
+      const l = pane.view.tool_levels();
+      LEVELS.forEach((name, i) => {
+        const b = document.createElement('button');
+        b.innerHTML = `<i style="background:${['#7a5a3a', '#c8742a', '#ffb347', '#fff2c4'][i]}"></i>${name}`;
+        b.title = `${name} heat: ${Math.round(l[i] * 100)} % of the oxy-fuel torch's flux`;
+        b.dataset.level = i;
+        b.onclick = () => { heatLevel = i; for (const x of group) x.classList.toggle('on', x === b); };
+        b.classList.toggle('on', i === (heatLevel ?? l[4]));
+        group.push(b);
+        box.append(b);
+      });
     }
     return;
   }
@@ -714,7 +733,7 @@ function gpuFrame(real, gap) {
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
     if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
-    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * cursor.power()); }
+    if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * levelShare(p.view) * cursor.power()); }
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
@@ -902,7 +921,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
   start: $('start').value, picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

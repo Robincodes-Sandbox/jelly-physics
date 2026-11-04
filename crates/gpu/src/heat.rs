@@ -28,8 +28,8 @@ pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
 pub(crate) const ROW: usize = 28;
 /// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it,
 /// the vapour heat, the fire pixels, the effusivity (ADR 0082), the vapour heat condensed in it and the share it
-/// exchanged (ADR 0087).
-const CELL_WORDS: u32 = 12;
+/// exchanged (ADR 0087); then a fuel-pool flag for column heat exchange (#154).
+const CELL_WORDS: u32 = 13;
 /// Per cell, f32: the change of temperature, the share exchanged, the open word; then the contact's age s and the
 /// effusivity plus one, twice, read one tick and written the next; the share of held vapour that rose (ADR 0082).
 const DTEMP_WORDS: u64 = 8;
@@ -54,13 +54,13 @@ pub(crate) struct Heat {
     pub mats: wgpu::Buffer,
     out: wgpu::Buffer,
     ops: Vec<Op>,
-    /// The heat tool's dispatch and its block: centre x, y m, radius m, K this tick at the centre (ADR 0048).
-    warm: Op,
+    /// The heat tool's block: centre x, y m, radius m, flux W/m2 at the centre (ADR 0048); `conduct` applies it.
     tool: wgpu::Buffer,
     /// The tool's block for the next tick, if it is in use.
     pending: Option<[f32; 4]>,
-    /// The tool's rate, K/s, and the clamp's ends from 20 C.
-    tool_k_s: f32,
+    /// The tool's three fluxes, W/m2 (low, medium, high), and which is the default.
+    tool_w_m2: [f32; 4],
+    tool_default: usize,
     /// Whether anything in the box is off the ambient, or ever was: the pass runs only then.
     pub on: bool,
     /// Per material id: the enthalpy it spawns with, J/kg.
@@ -73,6 +73,8 @@ pub(crate) struct Heat {
     pub to_air_j: f64,
     /// Vapour boiled off the matter in the last tick, kg: fuel, steam.
     pub boiled_kg: [f64; 2],
+    /// Extra off-slice fuel kg, extra thermal J, and total thermal input J to the air this tick (#154).
+    column_sources: [f64; 3],
     /// Heat the temperature guard took from the matter since the last read, J: at the hot end (positive, removed) and
     /// the cold end (negative, added) (ADR 0087).
     pub clamp_j: [f64; 2],
@@ -93,6 +95,11 @@ pub(crate) struct Heat {
     pub gas: wgpu::Buffer,
     light: Op,
     lighting: Option<[f32; 4]>,
+    /// The igniter's pilot flame for the next tick (#154): centre x, y m, radius m, its gas K over the ambient, words 8 to
+    /// 11 of the tool's block, which the air's `absorb` holds its brush at; zeroed once after.
+    piloting: Option<[f32; 4]>,
+    pilot_live: bool,
+    pilot_k: f32,
     pub gas_px: [u32; 2],
     /// Conduct's two binds, the contacts' ages read from one half and written to the other (ADR 0082), and the ticks
     /// encoded, whose parity picks.
@@ -218,7 +225,7 @@ impl Heat {
             mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
-        let tool = gpu.storage("heat tool", 32);
+        let tool = gpu.storage("heat tool", 48);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
         let sc = air_grid.scale;
@@ -244,6 +251,12 @@ impl Heat {
         header[11..14].copy_from_slice(&[settings.heat.fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
         // Then the largest effusivity (ADR 0082), heat.wgsl's `e_max`.
         header[14] = e_max;
+        // And how many times deeper the air's column is than the slice (`air.depth_m`), airview.wgsl's dilution.
+        header[15] = sc.dilution;
+        // And Babrauskas's k beta, 1/m, for the burning pool's rate against its width (heat.wgsl `burn_kbeta`).
+        header[25] = settings.heat.burn_kbeta_per_m;
+        header[26] = sc.depth * s;
+        header[27] = settings.air.heat_capacity_slope_per_k;
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;
@@ -254,13 +267,12 @@ impl Heat {
         out_init[16..].fill(0x8000);
         let out = gpu.storage_init("heat to air", bytemuck::cast_slice(&out_init));
         let gas = gpu.storage("fire and smoke", 32 * u64::from(GAS_SLOTS));
-        let m = gpu.module("heat", &format!("{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/gas.wgsl")), 10);
+        let m = gpu.module("heat", &format!("{}{}{}", include_str!("shaders/heat.wgsl"), include_str!("shaders/pool.wgsl"), include_str!("shaders/gas.wgsl")), 10);
         let c = Cfg { a: cap_unit.to_bits(), b: heat_unit.to_bits(), c: k_max.to_bits(), ..cfg };
         let bufs = [b.parts, &state, &mats_b, &cells, &dtemp, b.solid, &out, &tool, &air_grid.q, &gas];
         let bind = gpu.bind(&m, Cfg { d: 0, ..c }, params, &bufs);
         // Conduct reads the contacts' ages one half of `dtemp` and writes the other, swapping each tick (ADR 0082).
         let ages = [bind, gpu.bind(&m, Cfg { d: 1, ..c }, params, &bufs)];
-        let warm = Op { pipe: gpu.pipe(&m, "warm"), bind, groups: groups(capacity) };
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let zero = gpu.pipe(&zero_m, "zero");
         let mut ops = vec![
@@ -278,16 +290,22 @@ impl Heat {
             mats: mats_b,
             out,
             ops,
-            warm,
             tool,
             pending: None,
-            tool_k_s: settings.heat.tool_k_s,
+            tool_w_m2: [settings.heat.tool_low_w_m2, settings.heat.tool_medium_w_m2, settings.heat.tool_high_w_m2, settings.heat.tool_max_w_m2],
+            tool_default: match settings.heat.tool_default.as_str() {
+                "low" => 0,
+                "high" => 2,
+                "max" => 3,
+                _ => 1,
+            },
             on,
             h0,
             header,
             heat_unit,
             to_air_j: 0.0,
             boiled_kg: [0.0; 2],
+            column_sources: [0.0; 3],
             clamp_j: [0.0; 2],
             mass_j: 0.0,
             dissolved_kg: 0.0,
@@ -299,6 +317,9 @@ impl Heat {
             gas,
             light,
             lighting: None,
+            piloting: None,
+            pilot_live: false,
+            pilot_k: (settings.heat.pilot_c - settings.heat.air_c).max(0.0),
             gas_px: [0; 2],
             ages,
             tick: 0,
@@ -324,13 +345,31 @@ impl Heat {
         self.on |= states.iter().any(|q| q.h != 0.0);
     }
 
-    /// The heat tool over the next tick: within `radius_m` of (x, y) m, matter warms (`sign` 1) or cools (-1) at the
-    /// tool's rate, falling off smoothly to the edge and held inside its range. Turns the pass on.
+    /// The heat tool over the next tick: within `radius_m` of (x, y) m, the matter surface open to the air takes a heat
+    /// flux (#136), `sign` times the high flux, warming for a positive one and cooling for a negative, falling off
+    /// smoothly to the edge and held inside the tool's range. Turns the pass on.
     pub fn warm(&mut self, x: f32, y: f32, radius_m: f32, sign: f32) {
         if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
             return;
         }
-        self.pending = Some([x, y, radius_m, sign.clamp(-1.0, 1.0) * self.tool_k_s]);
+        self.pending = Some([x, y, radius_m, sign.clamp(-1.0, 1.0) * self.tool_w_m2[3]]);
+        self.on = true;
+    }
+
+    /// The tool's four fluxes as shares of the top one (low, medium, high, max), for `warm`'s `sign`, then the default's
+    /// index, 0 to 3.
+    pub fn tool_levels(&self) -> [f32; 5] {
+        let hi = self.tool_w_m2[3].max(1e-9);
+        [self.tool_w_m2[0] / hi, self.tool_w_m2[1] / hi, self.tool_w_m2[2] / hi, 1.0, self.tool_default as f32]
+    }
+
+    /// An igniter's pilot flame over the next tick (#154): the air within `radius_m` of (x, y) m held at least at the
+    /// pilot's temperature, `heat.pilot_c`. Turns the pass on.
+    pub fn pilot(&mut self, x: f32, y: f32, radius_m: f32) {
+        if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
+            return;
+        }
+        self.piloting = Some([x, y, radius_m, self.pilot_k]);
         self.on = true;
     }
 
@@ -355,17 +394,22 @@ impl Heat {
             self.header[4] = dt_s;
             gpu.queue.write_buffer(&self.mats, 0, bytemuck::cast_slice(&self.header));
         }
-        // The zeroing first, then the tool, whose heat the tally counts, then the rest.
+        // The zeroing first, then the tool's block, which `conduct` applies and tallies, then the rest.
         gpu.encode(pass, &self.ops[..2]);
         let lit = self.lighting.take();
-        if let Some(mut t) = self.pending.take() {
-            t[3] *= dt_s;
+        if let Some(t) = self.pending.take() {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&t));
-            gpu.encode(pass, std::slice::from_ref(&self.warm));
             self.tool_live = true;
         } else if self.tool_live {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
             self.tool_live = false;
+        }
+        if let Some(p) = self.piloting.take() {
+            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&p));
+            self.pilot_live = true;
+        } else if self.pilot_live {
+            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&[0.0f32; 4]));
+            self.pilot_live = false;
         }
         self.tick = self.tick.wrapping_add(1);
         self.ops[CONDUCT].bind = self.ages[(self.tick & 1) as usize];
@@ -391,17 +435,21 @@ impl Heat {
         if !self.on {
             return Ok(());
         }
-        let b = gpu.read(&self.out, 48)?;
+        let b = gpu.read(&self.out, 60)?;
         let w: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
         // Less what the tool and the flames put in (ADR 0074).
         self.to_air_j = (f64::from(w[0]) - f64::from(w[3]) - f64::from(w[5])) * f64::from(self.heat_unit);
         self.gas_px = [w[6].max(0) as u32, w[7].max(0) as u32];
         self.boiled_kg = [w[1], w[2]].map(|u| f64::from(u) * f64::from(self.air.scale.unit_kg));
+        self.column_sources = [f64::from(w[11]) * f64::from(self.air.scale.unit_kg),
+            f64::from(w[12]) * f64::from(self.heat_unit), f64::from(w[13]) * f64::from(self.heat_unit)];
         self.dissolved_kg = f64::from(w[4]) * f64::from(self.salt_unit_kg);
         // The guard's words are not zeroed with the tick's (word 8 is the gas clock): read, then cleared.
         self.clamp_j = [w[9], w[10]].map(|q| f64::from(q) * f64::from(self.heat_unit));
-        self.mass_j = f64::from(w[11]) * f64::from(self.heat_unit);
-        gpu.queue.write_buffer(&self.out, 36, &[0u8; 12]);
+        // Word 14 is the phase change's bookkeeping (heat.wgsl); 11 to 13 are the column's, zeroed each tick by gas.wgsl.
+        self.mass_j = f64::from(w[14]) * f64::from(self.heat_unit);
+        gpu.queue.write_buffer(&self.out, 36, &[0u8; 8]);
+        gpu.queue.write_buffer(&self.out, 56, &[0u8; 4]);
         Ok(())
     }
 }
@@ -423,6 +471,16 @@ impl crate::GpuMatter {
         self.heat.warm(x_m, y_m, radius_m, sign);
     }
 
+    /// The tool's fluxes as shares of the high one, then the default's index (heat.rs `tool_levels`).
+    pub fn tool_levels(&self) -> [f32; 5] {
+        self.heat.tool_levels()
+    }
+
+    /// An igniter's pilot flame for the next tick (#154): the air within `radius_m` of (x, y) m held at its temperature.
+    pub fn pilot(&mut self, x_m: f32, y_m: f32, radius_m: f32) {
+        self.heat.pilot(x_m, y_m, radius_m);
+    }
+
     /// The fire brush for the next tick (ADR 0074): fire pixels lit within `radius_m` of (x, y) m.
     pub fn light(&mut self, x_m: f32, y_m: f32, radius_m: f32) {
         self.heat.light(x_m, y_m, radius_m);
@@ -442,6 +500,11 @@ impl crate::GpuMatter {
     /// what the heat tool put in.
     pub fn heat_to_air_j(&self) -> f64 {
         self.heat.to_air_j
+    }
+
+    /// Off-slice pool fuel kg, extra thermal J, and total thermal input J to air this tick (#154).
+    pub fn column_sources(&self) -> [f64; 3] {
+        self.heat.column_sources
     }
 
     /// Vapour boiled off the matter in the last tick, kg: fuel, steam (ADR 0052).

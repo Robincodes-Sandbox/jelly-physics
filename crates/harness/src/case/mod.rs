@@ -137,6 +137,9 @@ pub struct Action {
     pub warm: Option<[f32; 3]>,
     /// The fire brush [x, y, width] in pixels, held for `for_s` (ADR 0074). GPU cases only.
     pub light: Option<[f32; 3]>,
+    /// An igniter [x, y, width] in pixels, held for `for_s` (#154): a pilot flame, the air in the brush held at
+    /// `heat.pilot_c`, and the heat tool at its high setting (a propane torch) on the surface under it. GPU cases only.
+    pub pilot: Option<[f32; 3]>,
     /// Flats cases: the flat the action is aimed at, 0 the front. A `pour` there is the viewer's nozzle at `x`, a share
     /// of the frame's width, and `y`, a share of its height from the bottom, `width` world pixels wide; a `fill` is a
     /// rect in that flat's own pixels inside its walls.
@@ -229,6 +232,16 @@ impl Case {
             .collect()
     }
 
+    /// The igniter's holds, as `warms`.
+    pub fn pilots(&self, tick_hz: u32) -> Vec<(u64, u64, [f32; 3])> {
+        let (hz, s, w) = (f64::from(tick_hz), self.pixel_m, WALL as f32);
+        let tick = |t: f64| (t * hz).round() as u64;
+        self.actions
+            .iter()
+            .filter_map(|a| a.pilot.map(|[x, y, d]| (tick(a.at), tick(a.at + a.for_s.unwrap_or(1.0)), [(x + w) * s, (y + w) * s, 0.5 * d * s])))
+            .collect()
+    }
+
     /// The fire brush's holds, as `warms`.
     pub fn lights(&self, tick_hz: u32) -> Vec<(u64, u64, [f32; 3])> {
         let (hz, s, w) = (f64::from(tick_hz), self.pixel_m, WALL as f32);
@@ -281,7 +294,7 @@ impl Case {
                 Command::Push { x_m: (x + WALL as f32) * s, y_m: (y + WALL as f32) * s, fx_n, fy_n, duration_ticks }
             } else if a.erase {
                 Command::Erase { rect: rect()? }
-            } else if a.warm.is_some() || a.light.is_some() {
+            } else if a.warm.is_some() || a.light.is_some() || a.pilot.is_some() {
                 continue;
             } else {
                 return Err(format!("{}: an action does nothing", self.id));

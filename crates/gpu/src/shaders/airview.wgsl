@@ -53,14 +53,19 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     let px = vec2<f32>(f32(ctl.vx0 + i32(c % ctl.vw)), f32(ctl.vy0 + i32(c / ctl.vw))) + 0.5;
     let g = (px * P.s - vec2<f32>(P.ox, P.oy)) / side - 0.5;
     let volume = side * side * P.s;
-    let per_m3 = heat[7] / volume;
+    // The gas units are a column's, `depth` slices deep (air.depth_m): the density is that much thinner, the light
+    // goes through that much more of it.
+    let depth = max(heat[15], 1.0);
+    let per_m3 = heat[7] / volume / depth;
     let soot = max(sample(3u, g, nx, ny), 0.0) * per_m3;
     let steam = max(sample(4u, g, nx, ny), 0.0) * per_m3;
-    let t = heat[1] + sample(0u, g, nx, ny) * bitcast<f32>(cfg.a) / heat[6] + 20.0;
     // Seen through the box's own depth, one pixel, as the air's densities are reckoned (Robin, 2026-10-08: a tenth of a
     // metre drew the smoke and fog 6.7 times too thick at 1.5 cm).
-    let a_soot = 1.0 - exp(-SOOT_EXT * soot * P.s);
-    var a_fog = (1.0 - exp(-FOG_EXT * max(steam - saturation(t), 0.0) * P.s)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
+    let a_soot = 1.0 - exp(-SOOT_EXT * soot * P.s * depth);
+    // No visible soot and no steam cannot change this pixel: skip the caloric inverse in clear air.
+    if (a_soot < 0.004 && steam <= 0.0) { return; }
+    let t = heat[1] + air_temperature_rise(sample(0u, g, nx, ny) * bitcast<f32>(cfg.a) / heat[6], heat[27]) + 20.0;
+    var a_fog = (1.0 - exp(-FOG_EXT * max(steam - saturation(t), 0.0) * P.s * depth)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
     if (a_soot < 0.004 && a_fog < 0.004) { return; }
     let w = img[c];
     // Laid over premultiplied: the same mix over matter, and over clear air (`clear`, alpha under 0xfe) the fog and

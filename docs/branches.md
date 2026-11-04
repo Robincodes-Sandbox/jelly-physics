@@ -952,3 +952,11 @@ one 1700 C point both ways, glass drawn opaque. Mass is kept (#149): melting ret
 
 Alt+6 is molten glass; pour sand (heap), pick warm, hold it on the heap and watch it glow, melt and spread; release and
 it cools to glass.
+
+## steam-detail
+
+Pool sources scale by depth with explicit off-slice fuel/heat ledgers (76fa3e9). cp(T), symmetric feedback and
+consistent face pressure transport follow. Small-pool height0.561m, spread/width/guard failures remain
+visible (#167,#168,#156). [Recorded air-fire gallery](viewer/fire-depth/) has the pool and spread strips; these
+cases use air combustion, while the sandbox's default still uses pixel flames. Try the four heat-tool intensities
+(including max) on the viewer; see docs/plans/fire-depth.md before claiming the depth work finished.

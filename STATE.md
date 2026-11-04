@@ -10,7 +10,32 @@ Handover: docs/plans/flour.md; source row: data/materials.toml; cases: data/case
 
 ---
 
+# Fire-depth checkpoint: 2026-11-04, steam-detail
+
+#154 remains incomplete. Source step76fa3e9 and cp(T)/feedback/face-transport/cache checkpointaee6cfd pushed. Closing at Robin's request.
+Pool look0.561m WRONG; steam PASS; spread0.21m WRONG. All5 heat-fire stay PASS. Width4 never ignites,
+width16 too tall, width64 meets box top. Exact fuel/heat ledgers close, but new no-guard check exposes1.365MJ clipped.
+Blockers:#167 column sources still use slice caloric mass/O2; #168 inert900C pilot reaches912.12C. No band widened.
+Left4 incomplete; Left5-7 not started. Gate148 passed,0 failed,2 ignored; full web build done. Budget/publication
+checks PENDING: other worker's inline waiting shell matches gpuwait itself. Own queued wrapper stopped; no
+background GPU job left. Central viewer built at aee6cfd; recorded gallery HTTP verified. Final lava budget BUSY(load11.4,GPU83%), total4.54ms; air0.47/.15, heat0.18/.12,
+view0.31/.27 OVER (#124), not a quiet verdict. Resume from docs/plans/fire-depth.md (Sol section); all before/after values in
+ docs/measurements/fire-depth.json. Recorded stills:~/Movies/jelly-steam/fire-depth-2026-11-04/.
+
+---
+
+
 # State
+
+## Latest (2026-11-04): steam-detail (#136), branch not merged
+
+- The heat tool is a flux in W/m2 into matter faces open to the air (heat.wgsl `tool_flux`), three settings in
+  settings.toml (low 7e4 hob, medium 3e5 hot-air gun, high 1e6 torch), buttons in the heat panel, default medium.
+  `air.wgsl absorb` no longer warms the air in the brush: it held the air over a pool at ~1000 C, which is why steam
+  never made fog. Cases: heat-tool/water-surface (+ -40s) record boil rate vs q A / L, heat-tool/sand-torch.
+- Open: look/fire-pool (flame height 0.80 against 0.12-0.45, smoke 0.40 against 0.25) and look/fire-spread (width 0.24
+  against 0.5) are out of band with the 1e7 W/m2 igniter override; ignition needs 3+ s at 5e6-1e7. Sand at high reaches
+  710 C in 30 s (23 K/s at the centre), not 1700; 2.5e6 would.
 
 ## Latest (2026-11-04): Astra merged, master 6cf1e15, pushed, not shipped
 

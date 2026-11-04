@@ -319,9 +319,15 @@ impl GpuView {
     }
 
     /// The heat tool over the next frame's ticks (ADR 0048): at (x, y) in canvas pixels from the top left,
-    /// `width_px` world pixels across, warming with `sign` 1 or cooling with -1.
+    /// `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
     pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {
         self.warming = Some((x, y, width_px, sign));
+    }
+
+    /// The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
+    /// default's index, 0 to 2 (settings.toml `heat.tool_*_w_m2`).
+    pub fn tool_levels(&self) -> Vec<f32> {
+        self.live.tool_levels().to_vec()
     }
 
     /// The fire brush over the next frame's ticks (ADR 0074): fire pixels lit in the air at (x, y) in canvas pixels

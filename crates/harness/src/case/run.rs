@@ -161,11 +161,17 @@ type Solver = Option<()>;
 
 /// A tick with the matter step on the GPU, read back every tick for the measures.
 /// `warm`, the heat tool held this tick: its centre x, y and radius, m.
-fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: Option<[f32; 3]>, light: Option<[f32; 3]>) -> Result<jp_sim::TickStats, String> {
+fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: Option<[f32; 3]>, light: Option<[f32; 3]>, pilot: Option<[f32; 3]>) -> Result<jp_sim::TickStats, String> {
     #[cfg(feature = "gpu")]
     {
+        // The igniter (#154): its flame's gas in the air, and the tool at its high setting on the surface under it.
+        if let (Some(g), Some([x, y, r])) = (solver.as_mut(), pilot) {
+            g.pilot(x, y, r);
+            g.warm(x, y, r, g.tool_levels()[2]);
+        }
         if let (Some(g), Some([x, y, r])) = (solver.as_mut(), warm) {
-            g.warm(x, y, r, 1.0);
+            let level = g.tool_levels();
+            g.warm(x, y, r, level[level[4] as usize]);
         }
         if let (Some(g), Some([x, y, r])) = (solver.as_mut(), light) {
             g.light(x, y, r);
@@ -174,7 +180,7 @@ fn gpu_tick(sim: &mut Sim, cmds: &[jp_sim::Command], solver: &mut Solver, warm: 
     }
     #[cfg(not(feature = "gpu"))]
     {
-        let _ = (sim, cmds, solver, warm, light);
+        let _ = (sim, cmds, solver, warm, light, pilot);
         Err("built without the GPU solver".into())
     }
 }
@@ -185,7 +191,7 @@ fn air_field(solver: &Solver, pixel_m: f32) -> Result<Option<Field>, String> {
     if let Some(g) = solver.as_ref().filter(|g| g.air_on()) {
         let f = g.air_field()?;
         let o = (g.origin_px.0 as f32 * pixel_m, g.origin_px.1 as f32 * pixel_m);
-        return Ok(Some(Field { nx: f.nx, ny: f.ny, side_m: f.side_m, origin_m: o, pixel_m, t_c: f.t_c, soot: f.soot_kg_m3, steam: f.steam_kg_m3 }));
+        return Ok(Some(Field { nx: f.nx, ny: f.ny, side_m: f.side_m, origin_m: o, pixel_m, t_c: f.t_c, soot: f.soot_kg_m3, steam: f.steam_kg_m3, o2_deficit: f.o2_deficit, depth: f.depth }));
     }
     let _ = (solver, pixel_m);
     Ok(None)
@@ -208,6 +214,7 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
     let commands = case.commands(&table, settings.tick_hz)?;
     let warms = case.warms(settings.tick_hz);
     let lights = case.lights(settings.tick_hz);
+    let pilots = case.pilots(settings.tick_hz);
     let hz = settings.tick_hz;
     let mut sim = Sim::new(table, settings, 0x5eed);
     sim.settings.settle.enabled &= !case.gpu;
@@ -256,7 +263,8 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
             let t0 = std::time::Instant::now();
             let warm = warms.iter().find(|w| (w.0..w.1).contains(&(tick - 1))).map(|w| w.2);
             let light = lights.iter().find(|w| (w.0..w.1).contains(&(tick - 1))).map(|w| w.2);
-            let st = if case.gpu { gpu_tick(&mut sim, &cmds, &mut solver, warm, light)? } else { sim.advance(&cmds) };
+            let pilot = pilots.iter().find(|w| (w.0..w.1).contains(&(tick - 1))).map(|w| w.2);
+            let st = if case.gpu { gpu_tick(&mut sim, &cmds, &mut solver, warm, light, pilot)? } else { sim.advance(&cmds) };
             let dt = t0.elapsed().as_secs_f64() * 1e3;
             let wk = f64::from(st.particles) * f64::from(st.matter.substeps);
             (ms, work, n) = (ms + dt, work + wk, n + 1);

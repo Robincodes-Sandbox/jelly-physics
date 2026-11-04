@@ -14,8 +14,9 @@ const TAIL: u32 = 9;
 const UNITS_A_CELL: f32 = 1.0e5;
 /// Stefan-Boltzmann, W/m2 K4.
 const SIGMA: f32 = 5.670374e-8;
-/// The advection substeps a tick and the share a face passes in one (air.wgsl): the speed cap follows.
-const QSTEPS: f32 = 4.0;
+/// The advection substeps a tick at an air cell of two matter cells, and the share a face passes in one (air.wgsl):
+/// the substeps scale with 1 / cell so the speed cap stays the same in metres (ADR 0052); the cap follows.
+const QSTEPS_AT_2: u32 = 4;
 const COURANT: f32 = 0.25;
 
 /// The air's sizes and constants, as heat.wgsl and the view read them from the heat header.
@@ -30,6 +31,11 @@ pub(crate) struct Scale {
     /// A cell's heat capacity, J/K; kg a mass unit.
     pub cap_j_k: f32,
     pub unit_kg: f32,
+    /// How many times deeper the air's column is than the slice (`air.depth_m` over a pixel), and so how many
+    /// slice-masses a gas unit is: matter's gases arrive diluted by it, the oxygen is that many times larger.
+    pub depth: f32,
+    /// The share of it the gas units carry (`air.dilute_gas`): 1 when off.
+    pub dilution: f32,
     /// A cell's side, m.
     pub side_m: f32,
 }
@@ -41,13 +47,18 @@ impl Scale {
         let side = cell as f32 * 2.0 * settings.pixel_size_m;
         let volume = side * side * settings.pixel_size_m;
         let mass = a.density_kg_m3 * volume;
+        let height_m = ny as f32 * 2.0 * settings.pixel_size_m;
+        let depth = (if a.depth_m > 0.0 { a.depth_m } else { height_m } / settings.pixel_size_m).max(1.0);
+        let dilution = if a.dilute_gas { depth } else { 1.0 };
         Scale {
             on: a.cell > 0,
             cell,
             nx: nx.div_ceil(cell),
             ny: ny.div_ceil(cell),
             cap_j_k: mass * a.specific_heat_j_kg_k,
-            unit_kg: mass / UNITS_A_CELL,
+            unit_kg: mass / UNITS_A_CELL * dilution,
+            depth,
+            dilution,
             side_m: side,
         }
     }
@@ -81,6 +92,10 @@ pub struct AirField {
     pub t_c: Vec<f32>,
     pub soot_kg_m3: Vec<f32>,
     pub steam_kg_m3: Vec<f32>,
+    /// The oxygen used, as a share of the ambient's (0 fresh air, 1 none left).
+    pub o2_deficit: Vec<f32>,
+    /// The air's column depth in slices (`Scale::depth`).
+    pub depth: f32,
 }
 
 pub(crate) struct Air {
@@ -89,7 +104,7 @@ pub(crate) struct Air {
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,
-    words: [f32; 20],
+    words: [f32; 27],
 }
 
 /// The buffers the air reads besides its own.
@@ -107,7 +122,8 @@ impl Air {
         let a = &settings.air;
         let dt = 1.0 / settings.tick_hz as f32;
         let side = scale.cell as f32 * 2.0 * settings.pixel_size_m;
-        let o2 = a.oxygen * UNITS_A_CELL;
+        let o2 = a.oxygen * UNITS_A_CELL * if a.entrain_alpha > 0.0 { 1.0 } else { scale.depth / scale.dilution };
+        let qsteps = (2 * QSTEPS_AT_2).div_ceil(scale.cell).next_multiple_of(2);
         let words = [
             tool_hi,
             scale.cap_j_k,
@@ -122,7 +138,7 @@ impl Air {
             a.soot_kg_kg,
             a.water_kg_kg,
             a.max_c - AMBIENT_C,
-            COURANT * QSTEPS * side / dt,
+            COURANT * qsteps as f32 * side / dt,
             o2,
             settings.heat.air_c - AMBIENT_C,
             scale.cell as f32,
@@ -131,6 +147,16 @@ impl Air {
             // faces of the box give off a K4 of a black body.
             a.soot_kappa_m_k * scale.unit_kg / (side * side * settings.pixel_size_m * a.soot_density_kg_m3),
             2.0 * side * side * SIGMA * dt / heat_unit,
+            qsteps as f32,
+            // The eddy mixing (ADR 0052), D / side2 a second: air.wgsl takes D dt / side2 of it across a face.
+            a.mixing_m2_s / (side * side),
+            // Entrainment through the box's faces, a share a second (#125).
+            a.entrain_per_s,
+            // Plume entrainment: alpha, the cell's side m, the deepest column m.
+            a.entrain_alpha,
+            side,
+            scale.depth * settings.pixel_size_m,
+            a.heat_capacity_slope_per_k,
         ];
         let na = scale.nx * scale.ny;
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));
@@ -153,10 +179,13 @@ impl Air {
             ops.push(op("jacobi", b_jac[(k % 2) as usize]));
         }
         ops.push(op("project", b0));
-        for k in 0..QSTEPS as usize {
+        // An even count, so the carried quantities end in copy 0.
+        for k in 0..qsteps as usize {
             ops.push(op("carry", b_carry[k % 2]));
         }
         ops.push(op("combust", b0));
+        ops.push(op("plume", b0));
+        ops.push(op("radiate", b0));
         if !scale.on {
             ops.clear();
         }
@@ -187,7 +216,7 @@ impl Air {
         let sum = |s: usize| q[s * na..(s + 1) * na].iter().map(|&x| f64::from(x)).sum::<f64>();
         let hottest = q[..na].iter().max().copied().unwrap_or(0);
         Ok(AirReading {
-            hottest_c: air_c + hottest as f32 * heat_unit / self.scale.cap_j_k,
+            hottest_c: air_c + jp_materials::air_thermo::temperature_rise(hottest as f32 * heat_unit / self.scale.cap_j_k, self.words[26]),
             heat_j: sum(0) * hu,
             kg: [1, 2, 3, 4].map(|s| sum(s) * kg),
             burning_kg_s: f64::from(tail[6]) * kg / f64::from(self.words[3]),
@@ -207,15 +236,17 @@ impl Air {
         let na = (s.nx * s.ny) as usize;
         let b = gpu.read(&self.q, 4 * u64::from(NQ * na as u32))?;
         let q: &[i32] = bytemuck::try_cast_slice(&b).map_err(|e| format!("{e}"))?;
-        let per_m3 = s.unit_kg / (s.side_m * s.side_m * pixel_m);
+        let per_m3 = s.unit_kg / (s.side_m * s.side_m * pixel_m * s.dilution);
         let at = |k: usize| q[k * na..(k + 1) * na].iter().map(|&x| x.max(0) as f32 * per_m3).collect();
         Ok(AirField {
             nx: s.nx as usize,
             ny: s.ny as usize,
             side_m: s.side_m,
-            t_c: q[..na].iter().map(|&x| air_c + x as f32 * heat_unit / s.cap_j_k).collect(),
+            t_c: q[..na].iter().map(|&x| air_c + jp_materials::air_thermo::temperature_rise(x as f32 * heat_unit / s.cap_j_k, self.words[26])).collect(),
             soot_kg_m3: at(3),
             steam_kg_m3: at(4),
+            depth: s.dilution,
+            o2_deficit: q[2 * na..3 * na].iter().map(|&x| x as f32 / (self.words[14])).collect(),
         })
     }
 

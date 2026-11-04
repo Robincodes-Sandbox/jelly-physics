@@ -1,0 +1,24 @@
+{
+  "commit": "pre-astra-58-g76fa3e9-dirty",
+  "adapter": "Apple M5 (Metal)",
+  "quiet": false,
+  "machine": "load 11.4 gpu 83%",
+  "gpu_ms": 10,
+  "lava": {
+    "np": 35097,
+    "substeps": 2.0,
+    "dispatches": 1233,
+    "wall_ms": 13.841,
+    "scatter": 0.122,
+    "grid": 0.132,
+    "viscosity": 0.446,
+    "pressure solve": 1.722,
+    "overfill solve": 0.883,
+    "extrapolate": 0.039,
+    "gather": 0.211,
+    "view": 0.31,
+    "heat": 0.183,
+    "air": 0.47,
+    "sleep": 0.026
+  }
+}
