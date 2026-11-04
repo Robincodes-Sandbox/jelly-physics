@@ -164,7 +164,7 @@ const WET: u32 = 4u;
 // How far each way looks: voids up to 7 pixels across close. Further (10, 16 tried) plugged a torn stream with
 // rectangles of liquid; the big tears in a falling stream are the sim's (the rows separate), not the picture's.
 const REACH_LIQUID: i32 = 4;
-const REACH_GRAIN: i32 = 4;
+const REACH_GRAIN: i32 = 7;
 fn meets(x: i32, y: i32, dx: i32, dy: i32, r: i32, wet: u32) -> u32 {
     for (var i = 1; i <= 8; i++) {
         if (i > r) { break; }
