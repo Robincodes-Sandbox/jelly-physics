@@ -39,6 +39,11 @@ const CONDUCT: usize = 4;
 pub(crate) const GAS_SLOTS: u32 = 1 << 16;
 /// The fire brush's pixels a tick per square metre of its disc: about one in three pixels a tick.
 const LIGHT_PER_M2: f32 = 1500.0;
+/// Puffs into the air a tick at most (#166: a crater's fines, a muzzle's smoke); more in one tick join the last. Each is
+/// PUFF_WORDS in the tool block from word PUFF_AT, word 8 their count (air.wgsl `absorb`).
+pub(crate) const PUFF_MAX: usize = 8;
+const PUFF_WORDS: usize = 8;
+const PUFF_AT: usize = 12;
 /// The most it lights a tick: 768, so a 64 px brush at 1.5 cm reads as a body of flame, not sparks (ADR 0083).
 const LIGHT_MAX: f32 = 768.0;
 /// The heaviest pixel of a solute or its solvent in salt units (ADR 0053): 2^24, so every count is exact in an f32.
@@ -91,6 +96,10 @@ pub(crate) struct Heat {
     pub gas: wgpu::Buffer,
     light: Op,
     lighting: Option<[f32; 4]>,
+    /// Puffs for the next tick: centre x, y m, radius m, soot and heat in the air's units; and whether the last tick's
+    /// count was nonzero, so it is zeroed once after.
+    puffs: Vec<[f32; 5]>,
+    puffs_live: bool,
     pub gas_px: [u32; 2],
     /// Conduct's two binds, the contacts' ages read from one half and written to the other (ADR 0082), and the ticks
     /// encoded, whose parity picks.
@@ -216,7 +225,7 @@ impl Heat {
             mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
-        let tool = gpu.storage("heat tool", 32);
+        let tool = gpu.storage("heat tool", (4 * (PUFF_AT + PUFF_MAX * PUFF_WORDS)) as u64);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
         let sc = air_grid.scale;
@@ -293,6 +302,8 @@ impl Heat {
             gas,
             light,
             lighting: None,
+            puffs: Vec::new(),
+            puffs_live: false,
             gas_px: [0; 2],
             ages,
             tick: 0,
@@ -339,6 +350,24 @@ impl Heat {
         self.on = true;
     }
 
+    /// A puff into the air over the next tick (#166): `soot_kg` and `heat_j` spread over the open air within `radius_m`
+    /// of (x, y) m, densest at the centre. A crater's fines and a muzzle's smoke go in as soot (a reuse, labelled in
+    /// jp-play's `impact/puff.rs`). Nothing without air. Turns the pass on.
+    pub fn puff(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
+        let ok = [x, y, radius_m, soot_kg, heat_j].iter().all(|v| v.is_finite());
+        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && heat_j >= 0.0) {
+            return;
+        }
+        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit];
+        if self.puffs.len() < PUFF_MAX {
+            self.puffs.push(p);
+        } else if let Some(last) = self.puffs.last_mut() {
+            last[3] += p[3];
+            last[4] += p[4];
+        }
+        self.on = true;
+    }
+
     /// The pass for a tick of `dt_s` into `pass`, once heat is on; the tick's length is written first, and the tool's
     /// block if it is in use, the tool's dispatch going first.
     pub fn encode(&mut self, gpu: &Gpu, pass: &mut wgpu::ComputePass<'_>, dt_s: f32) {
@@ -360,6 +389,16 @@ impl Heat {
         } else if self.tool_live {
             gpu.queue.write_buffer(&self.tool, 0, bytemuck::cast_slice(&[0.0f32; 4]));
             self.tool_live = false;
+        }
+        if !self.puffs.is_empty() || self.puffs_live {
+            let mut w = vec![0.0f32; 4 + self.puffs.len() * PUFF_WORDS];
+            w[0] = self.puffs.len() as f32;
+            for (k, p) in self.puffs.iter().enumerate() {
+                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 5].copy_from_slice(p);
+            }
+            gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&w));
+            self.puffs_live = !self.puffs.is_empty();
+            self.puffs.clear();
         }
         self.tick = self.tick.wrapping_add(1);
         self.ops[CONDUCT].bind = self.ages[(self.tick & 1) as usize];

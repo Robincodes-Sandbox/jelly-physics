@@ -610,9 +610,19 @@ fn the_crater_table() {
             p.fire(gun, 33.0, 60.5, 0.0);
             let mut carved = jp_play::impact::Carved::default();
             let (mut frags, mut fv) = (0usize, Vec::new());
+            // Puffs into the air (round four step 3): the crater's fines and the muzzle's smoke, soot kg and heat J.
+            let (mut fines, mut smoke) = ([0.0f32; 2], [0.0f32; 2]);
             for _ in 0..40 {
                 for f in p.fly(&mut g, TICK_S) {
+                    if let Flown::Muzzle { strike, .. } = &f {
+                        for e in strike.events.as_chunks::<6>().0.iter().filter(|e| e[0] == jp_play::impact::PUFF) {
+                            smoke = [smoke[0] + e[4], smoke[1] + e[5]];
+                        }
+                    }
                     if let Flown::Round { strike, .. } = f {
+                        for e in strike.events.as_chunks::<6>().0.iter().filter(|e| e[0] == jp_play::impact::PUFF) {
+                            fines = [fines[0] + e[4], fines[1] + e[5]];
+                        }
                         for e in strike.events.as_chunks::<6>().0.iter().filter(|e| e[0] == jp_play::impact::FRAG) {
                             frags += 1;
                             fv.push(e[3].hypot(e[4]));
@@ -635,6 +645,10 @@ fn the_crater_table() {
                 carved.drawn_kg * 1e3,
                 (carved.drawn_kg + carved.undrawn_kg) * 1e3
             );
+            println!("{name:8} {into:9} puffs: fines as soot {:.3} mg; muzzle smoke {:.3} mg soot, {:.0} J", fines[0] * 1e6, smoke[0] * 1e6, smoke[1]);
+            assert!(fines.iter().chain(&smoke).all(|v| v.is_finite() && *v >= 0.0), "{name} {into}: puffs finite");
+            assert!(smoke[0] > 0.0, "{name}: a shot smokes");
+            assert_eq!(fines[0] > 0.0, into == "concrete", "{name} {into}: only broken ground makes fines");
             assert!(frags <= jp_play::impact::FRAGS_MAX * 2, "bounded");
             if carved.cavity_kg > 0.0 {
                 println!(

@@ -159,7 +159,7 @@ export class Guns {
   }
 
   // Events from `from` on, six each: kind, x, y, vx, vy, material. Kind 1 broke a pixel, 2 sparked, 3 is a grain thrown
-  // by a crater or the muzzle gas.
+  // by a crater or the muzzle gas, 4 a wake, 5 a fragment, 6 a puff.
   events(out, from) {
     for (let k = from; k + 5 < out.length; k += 6) {
       const kind = out[k];
@@ -170,6 +170,8 @@ export class Guns {
       }
       if (kind === 4) { this.wake(out[k + 1], out[k + 2], out[k + 3], out[k + 4], out[k + 5]); continue; }
       if (kind === 5) { this.debris.add(out.subarray(k + 1, k + 6)); continue; }
+      // A puff (a crater's fines, a muzzle's smoke): the engine's air has it already (strike.rs `fly`).
+      if (kind === 6) { this.stats.puffs = (this.stats.puffs ?? 0) + 1; continue; }
       if (kind === 2 && this.sparks.length < SPARK_MAX) {
         const life = SPARK_S * (1.5 + 2 * hash(out[k + 1], out[k + 3], out[k + 4]));
         this.sparks.push({ x: out[k + 1], y: out[k + 2], vx: out[k + 3] / PX_M, vy: out[k + 4] / PX_M, t: life, life, hot: true, fall: true });

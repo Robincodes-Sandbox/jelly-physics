@@ -194,6 +194,7 @@ export class GpuView {
      * flight after it; x, y, fuse of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
      * the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
      * an event, as `jp_play::Strike::floats`) per burst (2, x, y) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
+     * The strikes' puffs (a crater's fines, a muzzle's smoke) go into the engine's air for the next tick too.
      * @returns {Float32Array}
      */
     fly() {

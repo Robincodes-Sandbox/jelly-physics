@@ -135,7 +135,8 @@ impl Flight {
         }
         // The gas after the rounds have bored their lines, so it cannot open the way ahead of them.
         for (at, aim, kg, speed) in std::mem::take(&mut self.muzzles) {
-            let st = crate::impact::muzzle_blast(m, draws, (at[0], at[1]), aim, kg, speed);
+            let mut st = crate::impact::muzzle_blast(m, draws, (at[0], at[1]), aim, kg, speed);
+            st.events.extend_from_slice(&crate::impact::smoke(at, aim, kg, m.pixel_m()));
             out.push(Flown::Muzzle { at, aim, strike: st });
         }
         let mut i = 0;

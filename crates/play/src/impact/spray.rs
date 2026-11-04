@@ -77,6 +77,9 @@ pub(super) struct Debris {
     pub(super) below_px: f32,
     pub(super) drops: bool,
     pub(super) cap_m_s: f32,
+    /// Of broken ground, the share ground to fines that hang in the air ([`super::puff`]); none from loose matter,
+    /// whose grains the round moves rather than grinds.
+    pub(super) fines: f32,
 }
 
 /// The debris of matter of family `kind` and bulk `density`, kg/m³, at `wetness`, 0 dry to 1 saturated.
@@ -85,19 +88,19 @@ pub(super) struct Debris {
 /// behaviour. Once a particle carries a wetness, pass the struck particle's here (the two calls in `impact.rs`'s
 /// `sprays`, and `crater::carve` for ground): dry snow, light, puffs out from under the surface; wet snow's clods grow
 /// and its blast falls to the ordinary eject share; past [`SLUSH_WETNESS`] it splashes as droplets like a liquid. The
-/// dust share of step 3 belongs here too, falling with wetness.
+/// fines share (step 3) falls with wetness: wet ground does not make dust.
 pub(super) fn debris(kind: Kind, density: f32, wetness: f32) -> Debris {
     let w = wetness.clamp(0.0, 1.0);
     if kind == Kind::Liquid || (kind == Kind::Grains && w >= SLUSH_WETNESS) {
-        return Debris { range: FRAG_DROPS_M, share: DROP_SHARE, below_px: 0.0, drops: true, cap_m_s: DROP_MAX_M_S };
+        return Debris { range: FRAG_DROPS_M, share: DROP_SHARE, below_px: 0.0, drops: true, cap_m_s: DROP_MAX_M_S, fines: 0.0 };
     }
     if kind == Kind::Grains {
         let dry = if density < LIGHT_KG_M3 { LIGHT_BLAST_SHARE } else { EJECT_SHARE };
         let (lo, hi) = FRAG_GRAINS_M;
         let hi = (hi * (1.0 + (CLUMP_GROWTH - 1.0) * w)).min(FRAG_GROUND_M.1);
-        return Debris { range: (lo, hi), share: dry + (EJECT_SHARE - dry) * w, below_px: LIGHT_DEPTH_PX, drops: false, cap_m_s: f32::INFINITY };
+        return Debris { range: (lo, hi), share: dry + (EJECT_SHARE - dry) * w, below_px: LIGHT_DEPTH_PX, drops: false, cap_m_s: f32::INFINITY, fines: 0.0 };
     }
-    Debris { range: FRAG_GROUND_M, share: EJECT_SHARE, below_px: 0.0, drops: false, cap_m_s: f32::INFINITY }
+    Debris { range: FRAG_GROUND_M, share: EJECT_SHARE, below_px: 0.0, drops: false, cap_m_s: f32::INFINITY, fines: super::puff::FINES_SHARE * (1.0 - w) }
 }
 
 /// What a spray is drawn from: where, the surface normal and the round's direction there, the mass budget and the

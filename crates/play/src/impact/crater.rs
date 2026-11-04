@@ -154,6 +154,7 @@ pub(super) fn carve(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, ev
         debris,
         seeds,
     };
+    super::puff::fines(events, bore.entry, bore.n, out.cavity_kg, bore.density, debris.fines, s);
     out.drawn_kg = spray::spray(events, draws, &budget);
     out.undrawn_kg = out.spray_kg - out.drawn_kg;
     out

@@ -58,6 +58,12 @@ impl Live {
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
+    /// A puff into the air over the next tick at (x, y) m in the world (heat.rs `puff`, #166): `soot_kg` and `heat_j`
+    /// spread over the open air within `radius_m`.
+    pub fn puff(&mut self, x_m: f32, y_m: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
+        self.matter.heat.puff(x_m, y_m, radius_m, soot_kg, heat_j);
+    }
+
     /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick. A tick keeps ERASE_RECTS of them, so a
     /// round brush stays round; past that each further one widens the last.
     pub fn erase(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {

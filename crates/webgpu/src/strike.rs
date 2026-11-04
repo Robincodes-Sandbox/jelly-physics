@@ -224,6 +224,7 @@ impl GpuView {
     /// flight after it; x, y, fuse of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
     /// the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
     /// an event, as `jp_play::Strike::floats`) per burst (2, x, y) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
+    /// The strikes' puffs (a crater's fines, a muzzle's smoke) go into the engine's air for the next tick too.
     pub fn fly(&mut self) -> Vec<f32> {
         let dt = self.tick_s;
         let (mut world, play) = self.world();
@@ -232,7 +233,11 @@ impl GpuView {
         for n in &play.flight.nades {
             out.extend_from_slice(&[n.x, n.y, n.fuse_s]);
         }
+        let mut puffs: Vec<[f32; 6]> = Vec::new();
         for f in flown {
+            if let Flown::Round { strike, .. } | Flown::Muzzle { strike, .. } = &f {
+                puffs.extend(strike.events.as_chunks::<6>().0.iter().filter(|e| e[0] == jp_play::impact::PUFF));
+            }
             match f {
                 Flown::Round { id, mass_kg, from, v0, strike, ricochet, done } => {
                     let s = strike.floats();
@@ -246,6 +251,10 @@ impl GpuView {
                     out.extend_from_slice(&strike.events);
                 }
             }
+        }
+        let s = self.sim.settings.pixel_size_m;
+        for e in puffs {
+            self.live.puff(e[1] * s, e[2] * s, e[3] * s, e[4], e[5]);
         }
         out
     }

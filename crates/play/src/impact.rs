@@ -8,11 +8,13 @@ use std::collections::HashMap;
 mod cells;
 mod crater;
 mod muzzle;
+mod puff;
 mod push;
 mod spray;
 use cells::{hit, quad, sparks, take};
 pub use crater::Carved;
 pub use muzzle::muzzle_blast;
+pub use puff::{PUFF, smoke};
 use push::{Loss, Pushes, crown_share, hand_over, share};
 pub use spray::{FRAG, FRAGS_MAX};
 
@@ -150,7 +152,7 @@ pub struct Impacts {
 #[derive(Clone, Debug, Default)]
 pub struct Strike {
     pub end: [f32; 4],
-    /// Six numbers an event: kind ([`CHIP`], [`SPARK`] or [`DUST`]), x, y in world pixels, vx, vy in m/s, material.
+    /// Six numbers an event: kind ([`CHIP`], [`SPARK`], [`DUST`], [`WAKE`], [`FRAG`] or [`PUFF`]), then its five.
     pub events: Vec<f32>,
     /// Energy spent on the matter a round bored through (breaking, throwing, heat), J.
     pub spent_j: f32,
