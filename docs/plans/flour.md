@@ -46,7 +46,19 @@ represented by the liquid fuel-vapour burner. No invented boil point: these rema
   `jp cases --gpu` disables sleep; the shipped case deliberately uses Live, as the viewer and jitter do.
   This residual friction motion remains #140; never conflate the two paths or claim the awake friction is fixed.
 - Existing #164 voids remain: jitter 24 enclosed air pixels/frame, 93 percent vertical pairs. Noted on #164.
-- Full gate passed: 148 tests, 0 failures, 2 existing ignored; native and wasm clippy and fmt green. Viewer/layout checks pending.
+- Full gate passed: 148 tests, 0 failures, 2 existing ignored; native and wasm clippy and fmt green. Viewer controls green on WebGPU; layout green at all five sizes including 1366x768.
   Full single/GPU/threaded web build completed (nightly manifest warning
-  about pre-existing unused jp-character workspace dependency). Heap and water stills pending.
+  about pre-existing unused jp-character workspace dependency). Heap and water stills viewed and saved to ~/Movies/jelly-flour/ (heap-strip.png, water-strip.png,
+  individual stills and jitter-689.mp4), attached to #163.
+- `jp budget water sand`: all allocations within limits, worst totals 3.39/5.90 ms, gather 0.30/0.19 ms versus
+  0.35 ms. Load10.2/GPU81%, explicitly BUSY, not a quiet-machine verdict. No budget allocation changed.
+- Source/web build commit a7baf9a pushed to origin/flour. All generated viewer output stays in this worktree:
+  https://pixel-game-4-flour.projects.localhost/b/flour/ . `tools/build-web.sh` (all paths), then
+  `tools/branch-viewers.sh flour` archive the freshly built committed viewer. The brief's central --build command
+  writes outside the two allowed worktrees; clarification requested, not run. Central /b/flour is not published here.
 
+## Remaining
+
+#160 must supply conserved pore water and saturated density before the slow-sink case can pass. Existing #140
+awake-friction creep and #164 interior voids remain. No oobleck, dust, aeration or solid charring is claimed.
+The overall physical verdict remains WRONG because the water case fails; dry row is ready for review, not merged.
