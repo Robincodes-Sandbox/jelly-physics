@@ -23,7 +23,8 @@ for b in "${branches[@]}"; do
   if ! git cat-file -e "$b:public/viewer/viewer.js" 2>/dev/null; then echo "$b: no viewer on the branch, skipped"; continue; fi
   if [ $build = 1 ]; then
     wt="/tmp/pg4-view-$slug"
-    if [ -d "$wt" ]; then git -C "$wt" checkout -q --detach "$b" || exit 1
+    # The scratch checkout's own build rewrites the tracked wasm; a plain checkout would refuse the next build.
+    if [ -d "$wt" ]; then git -C "$wt" checkout -q -f --detach "$b" || exit 1
     else git worktree add -q --detach "$wt" "$b" || exit 1; fi
     mkdir -p "target/branches/$slug"
     [ -e "$wt/target" ] || ln -s "$here/target/branches/$slug" "$wt/target"
