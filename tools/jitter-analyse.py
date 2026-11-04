@@ -39,6 +39,9 @@ sleep, o = [], 0
 for t in range(T):
     n = int(sbuf[o:o + 4].view(np.uint32)[0]); o += 4
     sleep.append(sbuf[o:o + n]); o += n
+S0 = M.get('start', 0)
+frames, parts, sleep = frames[S0:], parts[S0:], sleep[S0:]
+T -= S0; D0 -= S0; D1 -= S0
 n0 = len(parts[0])
 assert all(len(p) == n0 for p in parts[:D0]), 'particle count changed before the drop'
 # the background: the colour of the crop's top-left pixel (sky), lit or not it is the same pixel value there
@@ -65,7 +68,22 @@ def depth(mask, cap=8):
     d[mask & (d == 0)] = 0
     return d  # 0 on air and matter touching air (k=0 means in mask but touching air); caller combines with mask
 
-masks = np.stack([matter(f) for f in frames])
+def enclosed(m, reach=6):
+    """Air pixels with matter within `reach` pixels in all four directions: holes in the picture of the matter."""
+    def look(dy, dx):
+        acc = np.zeros_like(m)
+        for k in range(1, reach + 1):
+            sh = np.zeros_like(m)
+            ys, xs = slice(max(0, -dy * k), H - max(0, dy * k)), slice(max(0, -dx * k), W - max(0, dx * k))
+            yd, xd = slice(max(0, dy * k), H - max(0, -dy * k)), slice(max(0, dx * k), W - max(0, -dx * k))
+            sh[ys, xs] = m[yd, xd]
+            acc |= sh
+        return acc
+    return ~m & look(0, 1) & look(0, -1) & look(1, 0) & look(-1, 0)
+
+raw_masks = np.stack([matter(f) for f in frames])
+holes = np.stack([enclosed(m) for m in raw_masks])
+masks = raw_masks | holes
 dep = np.stack([depth(m) for m in masks])  # 0 surface-touching, k deeper
 dep = np.where(masks, dep + 1, 0).astype(np.int8)  # 1 = touches air, 0 = air
 
@@ -260,23 +278,21 @@ R['heat'] = {'max_share_of_ticks': float(hm.max()), 'interior_px': int(inter_now
              'interior_mean_share_of_ticks': float(hm[inter_now].mean()), 'surface_mean_share_of_ticks': float(hm[(dep[D0 - 1] >= 1) & (dep[D0 - 1] <= 3)].mean())}
 print('heat (last 10 s before drop):', R['heat'])
 
-# ------- black dots (#141): dark pixels inside the pile
-lum = frames.astype(float).mean(-1)
-dark = np.zeros((T,), int); dark_hole = np.zeros((T,), int)
-for t in range(0, T):
-    m = masks[t] & (dep[t] >= 3)
-    loc = lum[t].copy()
-    # local median of the 5x5 neighbourhood of matter
-    pad = np.pad(lum[t], 2, mode='edge')
-    stack = np.stack([pad[dy:dy + H, dx:dx + W] for dy in range(5) for dx in range(5)])
-    med = np.median(stack, 0)
-    dk = m & (loc < 0.6 * med)
-    dark[t] = dk.sum()
-    if t < D0:
-        dark_hole[t] = (dk & (tags[t] < 0)).sum()
-R['dark'] = {'per_frame_mean': float(dark[:D0].mean()), 'per_frame_mean_after': float(dark[D0:].mean()), 'no_particle_share_before_drop': float(dark_hole[:D0].sum() / max(dark[:D0].sum(), 1))}
-print(f'dark pixels (<60% of local median luminance, 3+ px deep): {dark[:D0].mean():.1f} a frame before the drop, {dark[D0:].mean():.1f} after; share of them with no particle in the pixel {100 * R["dark"]["no_particle_share_before_drop"]:.0f}%')
-np.save(out / 'dark.npy', dark)
+# ------- black dots (#141): holes in the picture of the matter (air-coloured pixels with matter on all four sides)
+hc = holes.reshape(T, -1).sum(1)
+vert = (holes & np.roll(holes, 1, 0)).reshape(T, -1).sum(1)  # a hole with a hole above it: the 1 x 2 marks
+single = hc - 2 * vert  # rough: components of one pixel or longer runs
+keep = np.zeros(T)
+keep[:-1] = [(holes[t] & holes[t + 1]).sum() / max(holes[t].sum(), 1) for t in range(T - 1)]
+nop = np.array([(holes[t] & (tags[t] < 0)).sum() for t in range(D0)])
+hp = np.array([(holes[t] & (tags[t] >= 0)).sum() for t in range(D0)])
+cols = frames[:D0][holes[:D0]]
+R['holes'] = {'per_frame_by_window': {f'{a}-{b}s': float(hc[a * HZ:b * HZ].mean()) for a, b in wins}, 'after_drop_mean': float(hc[D0:].mean()),
+              'vertical_pairs_share': float(vert[:D0].sum() / max(hc[:D0].sum(), 1)), 'no_particle_share': float(nop.sum() / max(hc[:D0].sum(), 1)),
+              'with_particle_share': float(hp.sum() / max(hc[:D0].sum(), 1)), 'persist_next_tick_share_last10s': float(keep[D0 - 10 * HZ:D0 - 1].mean()),
+              'mean_colour': cols.mean(0).tolist() if len(cols) else None, 'background': bg.tolist()}
+print('holes (air-coloured pixels enclosed by matter within 6 px, the black dots): ' + json.dumps(R['holes']))
+np.save(out / 'holes.npy', hc)
 
 # ------- disturbance
 tx, ty = M['tap']
