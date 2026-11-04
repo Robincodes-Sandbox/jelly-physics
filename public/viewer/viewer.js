@@ -338,7 +338,7 @@ async function start(bytes) {
     if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
     canvas.setPointerCapture(e.pointerId);
     press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
-    if (mode === 'gun' && pane?.guns && !pointer.erase && !pointer.push) pane.guns.press(pointer.x, pointer.y);
+    if (mode === 'gun' && pane?.guns && !pointer.erase && !pointer.push) pane.guns.press(pointer.x, pointer.y, paused);
   };
   canvas.onpointermove = (e) => { at(e); dirty = true; if (mode === 'gun') pane?.guns?.point(pointer.x, pointer.y); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
@@ -346,7 +346,7 @@ async function start(bytes) {
   const release = () => {
     if (!pointer.down) return;
     if (pointer.grab) jp.jp_release(h);
-    pane?.guns?.release(paused);
+    pane?.guns?.release();
     if (pointer.rect) {
       const [x0, y0, x1, y1] = box();
       jp.jp_body(h, material, x0, y0, x1, y1);
@@ -601,6 +601,8 @@ for (const [type, down] of [['keydown', true], ['keyup', false]]) {
 }
 addEventListener('blur', () => { for (const c of document.querySelectorAll('#keys .cap.down')) c.classList.remove('down'); });
 
+// The gun's direction arrow is the hose's, drawn from a muzzle this wide (px).
+const GUN_ARROW_PX = 2;
 // The brush ring in the tool's colour, as in the stylesheet.
 const RING = { drop: [92, 200, 255], draw: [255, 210, 63], erase: [255, 127, 168], heat: [255, 138, 61] };
 // The overlay, when something on it changed.
@@ -610,7 +612,7 @@ function overlay() {
   const r = brushPx();
   hose.gauge(pane.view, mode === 'drop', r, material);
   const at = pointer.inside && !pointer.rect ? [pointer.x, pointer.y] : null;
-  const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : [];
+  const marks = at && pane.view && mode === 'drop' ? hose.arrow(at, r) : at && pane.guns && mode === 'gun' ? hose.arrow(at, GUN_ARROW_PX, false) : [];
   const ring = RING[pointer.erase ? 'erase' : mode];
   drawOverlay(over.getContext('2d'), stroke, jp.jp_material_colour(pane.h, material), at, r, marks, ring);
 }
@@ -752,6 +754,7 @@ function gpuFrame(real, gap) {
     // (a copy of the particles, a few frames old) only while a gun is out or something is still flying.
     if (p.guns && !p.replay && (mode === 'gun' || p.guns.busy())) {
       p.view.sense();
+      p.guns.aim = hose.aimRad() - Math.PI / 2;
       for (let i = 0; i < ticks; i++) p.guns.tick(TICK_S);
     }
     if (p.replay) {

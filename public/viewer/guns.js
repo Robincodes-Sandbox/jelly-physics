@@ -1,19 +1,27 @@
-// The weapons tool (pixel-game-4#110, docs/plans/weapons.md "The tool"): press sets the muzzle, drag aims, release fires
-// one shot, held fires at the gun's rate. The rounds are the engine's (`GpuView::fire` and `fly`, crates/webgpu/src/
+// The weapons tool (pixel-game-4#110, #130, docs/plans/weapons.md "The tool"): the cursor is the muzzle, the aim is the
+// hose's (arrows or WASD, set from outside as `aim`, rad from +x anticlockwise), a click fires one shot and a hold
+// fires at the gun's rate. The rounds are the engine's (`GpuView::fire` and `fly`, crates/webgpu/src/
 // strike.rs, as the blast demo calls them): flown by jp-play through the live matter, one engine tick a step, never
-// as particles. This file only asks for shots and draws what the engine reports: the aim line and the tracers, on a
-// canvas of their own over the view, so the brush overlay's held picture is left alone.
+// as particles. This file only asks for shots and draws what the engine reports: the tracers, muzzle flash and smoke,
+// impact dust, on a canvas of their own over the view, so the brush overlay's held picture is left alone. The
+// direction arrow at the cursor is the hose's, drawn by the page's overlay.
 
 // The palette order; a fused gun (the grenade) is not offered here yet.
 export const ORDER = ['rifle', 'pistol', 'shotgun'];
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
 const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s' };
-// A press held this many seconds starts firing at the gun's rate; released sooner it fires the one shot.
+// A press fires at once; held this many seconds it goes on firing at the gun's rate.
 const HOLD_S = 0.25;
-// Closer to the muzzle than this the pointer is a click, not an aim, and the last aim stands.
-const AIM_MIN_PX = 3;
-// A tracer is the last TRACER_PX of a round's tick, and lives TRACER_S of real time.
-const TRACER_PX = 36, TRACER_S = 0.09, FLASH_S = 0.06, SPARK_S = 0.15;
+// A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
+// of real time.
+const TRACER_PX = 120, TRACER_S = 0.25, FLASH_S = 0.06, SPARK_S = 0.15;
+// The muzzle flash: sparks in a cone along the aim, px/s and s, and the smoke puff after it.
+const FLASH_SPARKS = [8, 12], FLASH_CONE = 0.35, FLASH_SPEED = [160, 380], FLASH_LIFE = [0.1, 0.25];
+// World pixel size, m: dust speeds come from the engine in m/s.
+const PX_M = 0.015;
+const SMOKE_LIFE = 0.9, SMOKE_PX = 5;
+// Dust where a crater is dug: a grain of the hit material's colour, flying with the velocity the engine gave it.
+const DUST_LIFE = 0.6, DUST_MAX = 160, DUST_GRAV = 650;
 // A round through water reports a thousand wake events; only this many are drawn at once.
 const SPARK_MAX = 400;
 // Fire-aim line and muzzle in the tool's colour (cursor.js TOOL.gun).
@@ -22,8 +30,10 @@ const INK = '255, 92, 92';
 export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0) {
-    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], inFlight: 0, last: performance.now(), drawn: false });
+    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], smoke: [], dust: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false });
     this.rows = JSON.parse(view.guns());
+    // Material colours for the dust, by id.
+    for (const m of JSON.parse(view.materials())) this.rgb[m.id] = m.rgb;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'over gunlay';
     this.canvas.width = w; this.canvas.height = ht;
@@ -41,26 +51,22 @@ export class Guns {
   has(name) { return this.index(name) >= 0; }
   pick(name) { if (this.has(name)) this.name = name; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
-  busy() { return !!this.held || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0; }
+  busy() { return !!this.held || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.smoke.length > 0 || this.dust.length > 0; }
 
-  press(x, y) {
-    this.held = { x, y, px: x, py: y, t: 0, shots: 0 };
+  // The press: the cursor is the muzzle and the shot goes now; held, the gun goes on firing at its rate.
+  press(x, y, paused) {
+    this.held = { x, y, t: 0, shots: 0 };
     this.cool = 0;
+    if (!paused) this.shoot(this.held);
   }
 
+  // The cursor moved: the muzzle with it.
   point(x, y) {
     const h = this.held;
-    if (!h) return;
-    h.px = x; h.py = y;
-    if (Math.hypot(x - h.x, y - h.y) >= AIM_MIN_PX) this.aim = Math.atan2(y - h.y, x - h.x);
+    if (h) { h.x = x; h.y = y; }
   }
 
-  // The release: the one shot, if the hold had not already started firing.
-  release(paused) {
-    const h = this.held;
-    this.held = null;
-    if (h && h.shots === 0 && !paused) this.shoot(h);
-  }
+  release() { this.held = null; }
 
   shoot(h) {
     const row = this.row();
@@ -69,6 +75,21 @@ export class Guns {
     h.shots++;
     this.fired++;
     this.flashes.push({ x: h.x, y: h.y, t: FLASH_S, r: row.pellets > 1 ? 6 : 4 });
+    this.muzzle(h.x, h.y, row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1);
+  }
+
+  // Sparks in a cone along the aim and a puff of smoke drifting up: JS only, there is no way to put soot into the
+  // engine's air.
+  muzzle(x, y, size) {
+    const [lo, hi] = FLASH_SPARKS;
+    const n = Math.round((lo + Math.random() * (hi - lo)) * Math.min(1.3, size));
+    for (let i = 0; i < n; i++) {
+      const a = this.aim + (Math.random() - 0.5) * 2 * FLASH_CONE;
+      const v = (FLASH_SPEED[0] + Math.random() * (FLASH_SPEED[1] - FLASH_SPEED[0])) * size;
+      const life = FLASH_LIFE[0] + Math.random() * (FLASH_LIFE[1] - FLASH_LIFE[0]);
+      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: life, life, hot: true });
+    }
+    this.smoke.push({ x: x + Math.cos(this.aim) * 2, y: y + Math.sin(this.aim) * 2, vx: Math.cos(this.aim) * 14, vy: 22, r: SMOKE_PX * size, t: SMOKE_LIFE });
   }
 
   // One engine tick of the trigger and of everything in flight; call before the tick runs. `dt` is the tick, s.
@@ -97,6 +118,8 @@ export class Guns {
     let i = 2 + 3 * o[1];
     while (i < o.length) {
       if (o[i] === 2) { this.flashes.push({ x: o[i + 1], y: o[i + 2], t: 0.18, r: 14 }); i += 3; continue; }
+      // The muzzle gas (3, x, y, aim, n, then n numbers of events): what it blew loose, as dust.
+      if (o[i] === 3) { const n = o[i + 4]; this.events(o.subarray(i + 5, i + 5 + n), 0); i += 5 + n; continue; }
       const [, , x0, y0, v0, , , n] = o.subarray(i + 1, i + 9);
       const out = o.subarray(i + 9, i + 9 + n);
       i += 9 + n;
@@ -104,8 +127,22 @@ export class Guns {
       if (this.stats.log.length < 6) this.stats.log.push({ x0, y0, v0, n, out: Array.from(out).map((v) => Math.round(v * 10) / 10) });
       this.stats.reach = Math.max(this.stats.reach, Math.hypot(out[0] - x0, out[1] - y0));
       this.tracers.push({ x0, y0, x1: out[0], y1: out[1], t: TRACER_S, w: Math.min(1, v0 / 900) });
-      // Events from the fourth number on, six each: kind, x, y, vx, vy, mass. Kind 1 broke a pixel; the rest sparked.
-      for (let k = 4; k + 5 < out.length; k += 6) { if (this.sparks.length < SPARK_MAX) this.sparks.push({ x: out[k + 1], y: out[k + 2], t: SPARK_S, hit: out[k] === 1 }); this.stats[out[k] === 1 ? 'broke' : 'struck']++; }
+      this.events(out, 4);
+    }
+  }
+
+  // Events from `from` on, six each: kind, x, y, vx, vy, material. Kind 1 broke a pixel, 2 sparked, 3 is a grain thrown
+  // by a crater or the muzzle gas.
+  events(out, from) {
+    for (let k = from; k + 5 < out.length; k += 6) {
+      const kind = out[k];
+      if (kind === 3) {
+        if (this.dust.length < DUST_MAX) this.dust.push({ x: out[k + 1], y: out[k + 2], vx: out[k + 3] / PX_M, vy: out[k + 4] / PX_M, rgb: this.rgb[out[k + 5]] ?? [200, 180, 140], t: DUST_LIFE * (0.6 + 0.4 * Math.random()) });
+        this.stats.dust = (this.stats.dust ?? 0) + 1;
+        continue;
+      }
+      if (this.sparks.length < SPARK_MAX) this.sparks.push({ x: out[k + 1], y: out[k + 2], t: SPARK_S, hit: kind === 1 });
+      this.stats[kind === 1 ? 'broke' : 'struck']++;
     }
   }
 
@@ -115,8 +152,14 @@ export class Guns {
     const real = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const live = (a) => a.filter((e) => (e.t -= real) > 0);
-    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks);
-    const any = this.held || this.tracers.length || this.flashes.length || this.sparks.length;
+    for (const e of [...this.sparks, ...this.smoke, ...this.dust]) if (e.vx !== undefined) {
+      e.x += e.vx * real; e.y += e.vy * real;
+      if (e.rgb) e.vy -= DUST_GRAV * real;
+      else if (e.r) { e.r += 5 * real; e.vx *= 0.97; }
+      else { e.vx *= 0.96; e.vy *= 0.96; }
+    }
+    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.smoke = live(this.smoke); this.dust = live(this.dust);
+    const any = this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -137,23 +180,29 @@ export class Guns {
       const sx = t.x1 - (dx / len) * tail, sy = t.y1 - (dy / len) * tail;
       const a = Math.min(1, t.t / TRACER_S);
       const grad = g.createLinearGradient(sx, sy, t.x1, t.y1);
-      grad.addColorStop(0, 'rgba(255,226,150,0)'); grad.addColorStop(1, `rgba(255,236,170,${a * (0.5 + 0.5 * t.w)})`);
-      g.strokeStyle = grad; g.lineWidth = 0.8; g.lineCap = 'round';
+      grad.addColorStop(0, 'rgba(255,200,110,0)'); grad.addColorStop(1, `rgba(255,244,205,${a * (0.75 + 0.25 * t.w)})`);
+      g.strokeStyle = grad; g.lineWidth = 1.3; g.lineCap = 'round';
       g.beginPath(); g.moveTo(sx, sy); g.lineTo(t.x1, t.y1); g.stroke();
     }
+    for (const sm of this.smoke) {
+      const a = Math.max(0, sm.t / SMOKE_LIFE) * 0.35;
+      const r = g.createRadialGradient(sm.x, sm.y, 0, sm.x, sm.y, sm.r);
+      r.addColorStop(0, `rgba(70,70,72,${a})`); r.addColorStop(1, 'rgba(70,70,72,0)');
+      g.fillStyle = r; g.fillRect(sm.x - sm.r, sm.y - sm.r, sm.r * 2, sm.r * 2);
+    }
+    for (const d of this.dust) {
+      g.fillStyle = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${Math.min(1, d.t * 4)})`;
+      g.fillRect(d.x - 0.5, d.y - 0.5, 1, 1);
+    }
     for (const s of this.sparks) {
+      if (s.hot) {
+        const k = Math.min(1, s.t / s.life);
+        g.strokeStyle = `rgba(255,${Math.round(150 + 90 * k)},${Math.round(60 + 90 * k)},${Math.min(1, s.t * 10)})`; g.lineWidth = 0.7;
+        g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * 0.02, s.y - s.vy * 0.02); g.stroke();
+        continue;
+      }
       g.fillStyle = s.hit ? `rgba(255,255,255,${Math.min(1, s.t * 10)})` : `rgba(255,190,90,${Math.min(1, s.t * 10)})`;
       g.fillRect(s.x - 0.5, s.y - 0.5, 1, 1);
-    }
-    const h = this.held;
-    if (h) {
-      const len = Math.max(AIM_MIN_PX, Math.hypot(h.px - h.x, h.py - h.y));
-      const ex = h.x + Math.cos(this.aim) * len, ey = h.y + Math.sin(this.aim) * len;
-      g.lineWidth = 1; g.strokeStyle = `rgba(8, 9, 12, 0.85)`;
-      g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(ex, ey); g.stroke();
-      g.lineWidth = 0.5; g.strokeStyle = `rgba(${INK}, 1)`;
-      g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(ex, ey); g.stroke();
-      g.fillStyle = `rgb(${INK})`; g.fillRect(h.x - 1, h.y - 1, 2, 2);
     }
   }
 
