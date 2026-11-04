@@ -31,9 +31,10 @@ impl Level {
 }
 
 struct Rhs {
-    /// The cg bind group, and the same with cfg.a = 1 (first direction).
+    /// The cg bind group, the same with cfg.a = 1 (first direction) and with cfg.a = 2 (the last `step_x`).
     bind: usize,
     bind_first: usize,
+    bind_last: usize,
     warm: bool,
     /// dot(z, r) into sigma, into sigma new, dot(d, q).
     dots: [usize; 3],
@@ -173,6 +174,7 @@ impl Solver {
                 Rhs {
                     bind: gpu.bind(&cgm, c, sh.params, &s),
                     bind_first: gpu.bind(&cgm, Cfg { a: 1, ..c }, sh.params, &s),
+                    bind_last: gpu.bind(&cgm, Cfg { a: 2, ..c }, sh.params, &s),
                     warm,
                     dots: [dot(gpu, &z, &r, SIGMA), dot(gpu, &z, &r, SIGMA_NEW), dot(gpu, &d, &q, DQ)],
                 }
@@ -251,7 +253,9 @@ impl Solver {
         ops.push(Op { pipe: self.dot2, bind, groups: Dispatch::Direct([1, 1]) });
     }
 
-    /// Solves into `x[rhs]` for right-hand side `rhs` (an index into the list given to `new`).
+    /// Solves into `x[rhs]` for right-hand side `rhs` (an index into the list given to `new`). The last iteration
+    /// stops at its `step_x`: nothing reads r, z, d or q after a solve, and the next one starts them again, so a
+    /// further V-cycle, dot and direction would be work for nobody (#98). That `step_x` keeps `roll`'s diagnosis.
     pub fn record(&self, ops: &mut Vec<Op>, rhs: usize, iterations: u32) -> Hooks {
         let rh = &self.rhs[rhs];
         let g = self.levels[0].over();
@@ -262,13 +266,20 @@ impl Solver {
             ops.push(op(self.start_r, rh.bind));
             hooks.start = Some(ops.len());
         }
+        if iterations == 0 {
+            return hooks;
+        }
         self.vcycle(ops, 0);
         self.dot(ops, rh.dots[0]);
         ops.push(op(self.direction, rh.bind_first));
-        for _ in 0..iterations {
+        for k in 0..iterations {
             ops.push(op(self.apply, rh.bind));
             hooks.apply.push(ops.len());
             self.dot(ops, rh.dots[2]);
+            if k + 1 == iterations {
+                ops.push(op(self.step_x, rh.bind_last));
+                break;
+            }
             ops.push(op(self.step_x, rh.bind));
             self.vcycle(ops, 0);
             self.dot(ops, rh.dots[1]);
