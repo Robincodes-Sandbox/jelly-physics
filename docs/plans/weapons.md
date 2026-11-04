@@ -175,9 +175,17 @@ Numbers:
   every joule balanced to 1e-9 on rock, wood, steel, packed sand.
 - GPU `crates/harness/tests/gpu_beam.rs`: 1 MW for 1 s on a water pool, 960 kJ of 1 MJ taken (eps 0.96), 279 g steam,
   no clamp.
+- Browser, `tools/guns-stills.mjs <url> <material> <png> laser 0 3` (1 MW, 25 mm, held 3 s, level), /b/guns/ ddf0e8c:
+  wood chars 0.58 kg (1.25 MJ spent, 2.2 MJ/kg against the row's 2), 144 kJ reflected, 380 kJ into loose matter;
+  concrete melts 0.097 kg (135 kJ) and then stalls: 1.67 MJ goes into the lava at the face, which sits at the heat
+  pass's 1200 C ceiling, so the clamp eats it. Frame 8.3 ms mean (vsync 120 Hz), the overlay's tick 0.03 ms mean.
+  Stills `~/Movies/jelly-guns/round5-laser-{wood,concrete}.png`.
 Next:
-- Browser check from data not yet run: add `laser: 'Digit4'` to guns-probe/guns-stills digit maps, hold and sweep,
-  record `jpGuns.laser.stats`; pad-check's gun step to pick the laser and hold RT (stats.ticks grows, on false after).
+- The stall on stone: molten matter in the beam must leave (boil off as vapour, or be blown out) rather than soak
+  the beam into the clamp. Candidate: in laser.rs, a loose hit on matter of the melt material counts as a ground
+  cell with gasify cost and removes the particle; or the beam kernel stops at cells already at t_hi.
+- `e_area` reports f32::MAX when the beam is not moving; report 0 or skip.
+- pad-check's gun step: pick the laser and hold RT (stats.ticks grows, `on` false after release). Not done.
 - Grenade launcher (#113): body that bounces/rolls, embeds when impact beats strength, three flashes, detonates; then
   rockets (#112); then the TNT-gram charge slider. None started.
 - End checks (gate, branch viewer, viewer/layout/pad-check, frame cost per weapon, stills round5-*.png) not run.
