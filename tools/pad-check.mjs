@@ -169,6 +169,24 @@ try {
       check('launcher: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
       await onWheel('rifle');
     }
+    // The rocket: RT fires one, its motor lights and it goes off where it strikes.
+    if (tiles.includes('rocket')) {
+      await onWheel('rocket');
+      const f0 = await dom(() => jpGuns.fired), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
+      await button(B.RT, 1);
+      let lit = false, rocket = false;
+      for (let k = 0; k < 30 && !lit; k++) {
+        await wait(20);
+        const n = await dom(() => (jpGuns.nades ?? []).filter((n) => n.rocket).map((n) => n.burning));
+        rocket ||= n.length > 0; lit ||= n.some(Boolean);
+      }
+      await button(B.RT, 0);
+      check('rocket: RT fires a rocket', (await dom(() => jpGuns.fired)) > f0 && rocket, { rocket });
+      check('rocket: its motor lights', lit);
+      await wait(2500);
+      check('rocket: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
+      await onWheel('rifle');
+    }
     await tap(B.BACK);
     check('Back from the gun: hose again', (await st()).mode === 'drop');
   }

@@ -6,13 +6,14 @@
 // impact dust, on a canvas of their own over the view, so the brush overlay's held picture is left alone. The
 // direction arrow at the cursor is the hose's, drawn by the page's overlay.
 
+import { drawRocket } from './rocket.js';
 import { Debris } from './debris.js';
 import { Laser, watts } from './laser.js';
 
 // The palette order; the hand grenade is the blast demo's, not offered here. The laser is a beam, not a guns.toml row.
-export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher'];
+export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher', 'rocket'];
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
-const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; seats in soft ground, bounces off hard, flashes three times and goes off' };
+const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; seats in soft ground, bounces off hard, flashes three times and goes off', rocket: 'RPG-7 class, 2.6 kg at 115 m/s, its motor to 300 m/s; goes off where it strikes' };
 // A grenade: its body, px across (40 mm), and how long each of its three flashes lasts, s.
 const NADE_PX = 2.7, BLINK_S = 0.09;
 // A press fires at once; held this many seconds it goes on firing at the gun's rate.
@@ -148,7 +149,7 @@ export class Guns {
     const o = this.view.fly();
     this.inFlight = o[0] + o[1];
     this.nades = [];
-    for (let k = 0; k < o[1]; k++) this.nades.push({ x: o[2 + 3 * k], y: o[3 + 3 * k], fuse: o[4 + 3 * k] });
+    for (let k = 0; k < o[1]; k++) { const j = 2 + 5 * k; this.nades.push({ x: o[j], y: o[j + 1], fuse: o[j + 2], aim: o[j + 3], rocket: o[j + 4] >= 1, burning: o[j + 4] >= 2 }); }
     let i = 2 + 3 * o[1];
     while (i < o.length) {
       if (o[i] === 2) {
@@ -330,6 +331,7 @@ export class Guns {
   drawNades(g) {
     const full = Math.max(0, ...this.rows.map((r) => r.fuse ?? 0));
     for (const n of this.nades ?? []) {
+      if (n.rocket) { drawRocket(g, n); continue; }
       g.globalCompositeOperation = 'source-over';
       g.fillStyle = '#2f3524';
       g.fillRect(n.x - NADE_PX / 2, n.y - NADE_PX / 2, NADE_PX, NADE_PX);
@@ -369,6 +371,7 @@ function glyph(name) {
     shotgun: [[0, 7, 16, 1], [0, 9, 16, 1], [0, 8, 5, 3], [5, 8, 3, 2]],
     laser: [[1, 6, 10, 4], [11, 7, 3, 2], [3, 10, 3, 3], [2, 5, 6, 1]],
     launcher: [[2, 5, 11, 5], [13, 6, 2, 3], [4, 10, 3, 3], [8, 10, 2, 2], [0, 6, 2, 3]],
+    rocket: [[0, 7, 16, 2], [10, 5, 4, 6], [14, 6, 2, 4], [4, 9, 2, 3], [8, 9, 2, 3]],
   }[name] ?? [];
   for (const [x, y, w, h] of R) g.fillRect(x, y, w, h);
   g.fillStyle = `rgb(${INK})`;

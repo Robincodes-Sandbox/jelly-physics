@@ -123,7 +123,7 @@ function fly() {
   flying = { rounds: o[0], nades: o[1] };
   nades = [];
   let i = 2;
-  for (let k = 0; k < flying.nades; k++, i += 3) nades.push({ x: o[i], y: o[i + 1], fuse: o[i + 2] });
+  for (let k = 0; k < flying.nades; k++, i += 5) nades.push({ x: o[i], y: o[i + 1], fuse: o[i + 2] });
   while (i < o.length) {
     if (o[i] === 2) {
       const x = o[i + 1], y = o[i + 2];
