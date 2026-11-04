@@ -9,6 +9,12 @@ Keep each section short and current; update it in the same commit as the work.
 Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
 
 ### State
+- Round five (#111, #113, #112, 4 Nov): laser cannon (tile 4: power and width sliders, heat by absorptance, melts
+  and chars, its own melt blown out of the kerf), grenade launcher (tile 5: 40 mm, seats in sand and soil, bounces
+  off rock and concrete, three flashes then a 32 g charge), rocket (tile 6: RPG-7 class, 115 to 300 m/s by
+  Tsiolkovsky, booster and motor exhaust as hot gas and soot, impact fuze) and the charge slider (5 g to 2 kg TNT).
+  Every weapon from mouse, digits and the pad (RB wheel, RT); pad-check 85 of 85. Each held: 8.3 ms frames (vsync).
+  Hand-over: docs/plans/weapons.md, round five.
 - Rounds three and four (#166, 6f8ab36): 3D craters and slab-share pushes; drawn fragments from the matter outside the
   slab, seeded at the cut pixels, lognormal speeds, thrown on the ejecta curtain (no rebound at the shooter: KE within
   15 degrees back along the path 0 % square-on, was 30 %); an overlay of dust, chips and bouncing chunks
@@ -21,10 +27,12 @@ Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
 - Fracture of drawn solids (#148) is not done. Scorch mark is 1 to 2 px after 10 s, below the 2 to 4 px asked.
 
 ### Try
-- https://pixel-game-4.projects.localhost/b/guns/ : Weapons tool (X), 1 rifle, 2 pistol, 3 shotgun, into a gravel pile, a
-  water pool and lava.
+- https://pixel-game-4.projects.localhost/b/guns/ : Weapons tool (X), 1 rifle, 2 pistol, 3 shotgun, 4 laser (hold),
+  5 launcher, 6 rocket; the charge slider shows for 5 and 6. Into a gravel pile, a water pool, lava, concrete, wood.
 
 ### Resume
+- The air shock (#114): `air_j` is booked but pushes nothing. The rocket's motor lights 11 m out, past most scenes, so
+  its exhaust is seldom seen; the booster's gas is. Self-destruct for rockets leaving the top is not modelled.
 - An air dust quantity (coloured by material, Stokes settling) to replace the SOOT reuse; fracture #148. Debris above
   12 in sand; the 90 percent momentum law fixes about 100 pixels at the 6 m/s cap.
 

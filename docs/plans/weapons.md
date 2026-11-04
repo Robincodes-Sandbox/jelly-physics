@@ -204,12 +204,31 @@ Done (launcher, #113, and the first of the charge, #114):
 - Browser, 32 g, launcher 10 deg down, held 2 s (`guns-stills.mjs ... launcher 10 2`): soil (grains) 61 pixels
   thrown at 39 m/s, reach 14.7 cm; concrete 4 cells broken + 9 loose, reach 5.4 cm, debris at 131 m/s (the 3D
   crater is small, so its mass is). Stills `~/Movies/jelly-guns/round5-launcher-{soil,concrete}*.png`.
+- pad-check picks the launcher on the RB wheel, RT fires, it goes off.
+Done (rockets, #112):
+- `[[gun]] rocket` + `[gun.motor]`: 2.6 kg, 85 mm, 115 m/s from the tube, 360 g charge; motor 234 g of double-base
+  (c = 1960 m/s, 5 MJ/kg, 1 % soot), lights 0.1 s (11 m) out, burns 0.4 s; booster 100 g, gas out of both ends of the
+  0.95 m tube. jp-play `crates/play/src/rocket.rs`: each tick's push is c ln(m_before/m_after) along the path; heat
+  into the air = propellant energy less the rocket's kinetic energy gained, laid along the tick's path in puffs (at most
+  16 a tick, 12 px apart), the slab's slice 3s/(4 r) of a 0.1 m plume. `impact_fuze`: it seats on whatever it strikes
+  and goes off `fuse_s` (0.033 s, two ticks) later. The fly header per grenade is now x, y, fuse, heading, kind
+  (0 grenade, 1 rocket, 2 rocket burning).
+- Law tests `crates/play/tests/rocket.rs`: lit at 114.8 m/s, burn-out 299.8, gained 184.9 against Tsiolkovsky's
+  184.8; motor energy (kinetic gained + heat) closes to 1e-3, soot too; booster heat and placement; seats at the
+  face of rock, steel and packed sand and goes off two ticks later.
+- Page: tile 6, digit 6, the body drawn along its heading with the motor's flame (`public/viewer/rocket.js`).
+- Browser, held 0.5 s level into concrete: 1.51 MJ, 9 cells broken + 103 loose, reach 14.6 cm, debris 109 m/s;
+  wood: 15 cells + 201 loose, reach 20.5 cm. Stills `~/Movies/jelly-guns/round5-rocket-{concrete,wood}*.png`.
+- The motor lights 11 m out; the default scene is about 7 m tall, so fired from inside it the rocket strikes before
+  it lights (pad-check reports it, highest 224 px, rather than checking it).
+End checks (247c146): gate green (170 passed); viewer-check, layout-check (5 sizes) clean; pad-check 85 of 85.
+Frame with each held (guns-stills, concrete): rifle 8.33 ms mean (max 11.5), pistol 8.34 (13.7), shotgun 8.33
+(14.6), laser 8.3, launcher 8.3, rocket 8.36 (14.7); 120 Hz vsync throughout, overlay tick under 0.05 ms.
+Stills `~/Movies/jelly-guns/round5-{rifle,pistol,shotgun,laser,launcher,rocket}-*.png`.
 Next:
-- Rockets (#112): RPG-7 class body with thrust, exhaust as hot gas and soot into the air, impact fuze, the nose
-  seated for the frames before it fires; the charge slider applies to it.
 - The air shock (#114): `air_j` is booked but pushes nothing yet; scaled-distance impulse on loose matter and water.
-- pad-check picks the launcher on the RB wheel, RT fires, it goes off: 81 of 81 ok.
-- End checks (gate, branch viewer, viewer/layout/pad-check, frame cost per weapon, stills round5-*.png) not run.
+- Rockets: whether to keep the 11 m light-up (real) given the scene size; self-destruct off the top; the stills
+  fire two shots in 0.5 s at a 0.5 Hz rate (a click and the hold), worth a look.
 
 ### Round four: rebound, organic debris, dust (#166) -- hand-over
 
