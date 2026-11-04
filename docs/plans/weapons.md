@@ -227,8 +227,9 @@ Frame with each held (guns-stills, concrete): rifle 8.33 ms mean (max 11.5), pis
 Stills `~/Movies/jelly-guns/round5-{rifle,pistol,shotgun,laser,launcher,rocket}-*.png`.
 Next:
 - The air shock (#114): `air_j` is booked but pushes nothing yet; scaled-distance impulse on loose matter and water.
-- Rockets: whether to keep the 11 m light-up (real) given the scene size; self-destruct off the top; the stills
-  fire two shots in 0.5 s at a 0.5 Hz rate (a click and the hold), worth a look.
+- Rockets: whether to keep the 11 m light-up (real) given the scene size; self-destruct off the top.
+- Fixed (d87ba3b): a press's shot now counts against the rate; a 0.5 Hz rocket held 0.3 s fired twice (at the press and
+  at HOLD_S 0.25 s). One blast now; pad-check 85 of 85.
 
 ### Round four: rebound, organic debris, dust (#166) -- hand-over
 
