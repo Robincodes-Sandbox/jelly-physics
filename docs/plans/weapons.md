@@ -208,7 +208,7 @@ Next:
 - Rockets (#112): RPG-7 class body with thrust, exhaust as hot gas and soot into the air, impact fuze, the nose
   seated for the frames before it fires; the charge slider applies to it.
 - The air shock (#114): `air_j` is booked but pushes nothing yet; scaled-distance impulse on loose matter and water.
-- pad-check: the launcher from the wheel and RT.
+- pad-check picks the launcher on the RB wheel, RT fires, it goes off: 81 of 81 ok.
 - End checks (gate, branch viewer, viewer/layout/pad-check, frame cost per weapon, stills round5-*.png) not run.
 
 ### Round four: rebound, organic debris, dust (#166) -- hand-over

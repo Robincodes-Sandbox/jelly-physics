@@ -142,18 +142,32 @@ try {
     check('gun: the right stick aims it', Math.abs((await dom(() => jpGuns.aim)) - 0) < 0.01, { aim: await dom(() => jpGuns.aim) });
     // The laser, from the RB wheel over the gun palette: RT held keeps the beam on every tick, let go turns it off.
     const tiles = await dom(() => [...document.querySelectorAll('#palette button')].map((b) => b.textContent));
-    const li = tiles.indexOf('laser');
-    if (li >= 0) {
-      const a = (li / tiles.length) * Math.PI * 2;
+    const onWheel = async (name) => {
+      const a = (tiles.indexOf(name) / tiles.length) * Math.PI * 2;
       await button(B.RB, 1); await wait(100); await axes([0, 0, Math.sin(a) * 0.6, -Math.cos(a) * 0.6]); await wait(100);
       await button(B.RB, 0); await wait(100); await axes([0, 0, 0, 0]);
-      check('gun: the RB wheel picks the laser', (await dom(() => jpGuns.name)) === 'laser', { name: await dom(() => jpGuns.name) });
+      check(`gun: the RB wheel picks the ${name}`, (await dom(() => jpGuns.name)) === name, { name: await dom(() => jpGuns.name) });
+    };
+    if (tiles.includes('laser')) {
+      await onWheel('laser');
       const t0 = await dom(() => jpGuns.laser.stats.ticks);
       await button(B.RT, 1); await wait(600);
       const t1 = await dom(() => jpGuns.laser.stats.ticks), on = await dom(() => jpGuns.laser.on);
       await button(B.RT, 0); await wait(200);
       check('laser: RT held keeps the beam on', on && t1 - t0 >= 10, { ticks: `${t0} to ${t1}` });
       check('laser: RT let go turns it off', !(await dom(() => jpGuns.laser.on)));
+    }
+    // The launcher: RT fires a grenade, which flies and then goes off.
+    if (tiles.includes('launcher')) {
+      await onWheel('launcher');
+      const f0 = await dom(() => jpGuns.fired), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
+      await button(B.RT, 1); await wait(200);
+      const flying = await dom(() => jpGuns.nades?.length ?? 0);
+      await button(B.RT, 0);
+      check('launcher: RT fires a grenade', (await dom(() => jpGuns.fired)) > f0 && flying > 0, { flying });
+      await wait(2500);
+      check('launcher: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
+      await onWheel('rifle');
     }
     await tap(B.BACK);
     check('Back from the gun: hose again', (await st()).mode === 'drop');
