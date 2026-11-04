@@ -25,6 +25,8 @@
 //! (`cg.wgsl` `roll`, bug 28). `LEDGER=<from s>[:<to s>]` runs the ticks in that window through the energy ledger
 //! (`jp_gpu::Ledger`, review 2026-11-04 S1): each phase of each substep, its energy change, to `ledger.csv`, and a
 //! line a tick of the phases summed over its substeps to stderr; `LEDGER_COLOURS=1` measures every friction colour.
+//! `LEDGER_PROBE=1` sets each substep's projection beside an exact CPU solve (`ledger/probe.rs`), `=window` adds the
+//! cells around the fastest face. `INSPECT_S=<s>` cuts the scenario short.
 
 mod acts;
 mod depth;
@@ -136,7 +138,7 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
     let ctx = acts::Ctx { canvas: CANVAS, d, hz, look: &look };
     let mut stopped = None;
     let mut runlog = String::from("tick,t,particles,substeps,vmax,asleep_regions,rest_cells\n");
-    let ticks = (sc.seconds * hz as f32).round() as u64;
+    let ticks = (env_f32("INSPECT_S").unwrap_or(sc.seconds) * hz as f32).round() as u64;
     let vmax_stop = env_f32("VMAX_STOP").unwrap_or(VMAX_STOP);
     let trace_from = env_f32("TRACE");
     let solver = std::env::var("SOLVER").is_ok();
@@ -154,7 +156,9 @@ fn run(sc: &Scenario, dir: &Path) -> Result<String, String> {
             let inp = acts::apply(&sc.acts, t, tick - 1, &mut sim, &mut live, &ctx)?;
             let measured = window.is_some_and(|(a, b)| t >= a && t <= b);
             if measured {
-                live.matter.ledger = Some(jp_gpu::Ledger::new(std::env::var("LEDGER_COLOURS").is_ok()));
+                let mut l = jp_gpu::Ledger::new(std::env::var("LEDGER_COLOURS").is_ok());
+                l.probe = std::env::var("LEDGER_PROBE").is_ok();
+                live.matter.ledger = Some(l);
             }
             live.tick(dt, inp)?;
             if let Some(l) = live.matter.ledger.take() {

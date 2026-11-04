@@ -4,6 +4,33 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## astra-pressure
+
+Ticket pixel-game-4#102 (review 2026-11-04 S2): why the pressure phase raises the fastest face at the hose's impact.
+Worktree `~/Projects/pixel-game-4-astra-pressure`, cut from perf-stability 37538cc. No sim change.
+
+### State
+- Pressure probe (`crates/gpu/src/ledger/probe.rs`): `LEDGER=<s>[:<s>] LEDGER_PROBE=1` on `inspect` sets each
+  substep's projection beside an exact CPU solve of the same kinds and b1 (and of b1 without the pour's source);
+  `LEDGER_PROBE=window` adds the cells round the fastest face. `INSPECT_S=<s>` cuts a scenario short.
+- `x-k1-hose-blast`, ticks 1 to 18, 97 substeps: the 8-iteration warm solve lands within 1e-5 to 5e-3 of the exact
+  solve in the operator's energy norm, and every peak face matches the exact one to 0.05 m/s (tick 4: 29.5 in, 35.71
+  GPU, 35.70 exact; 30.2 in, 48.99 GPU, 48.96 exact). The warm start is 0.05 to 7 times the exact's norm off and CG
+  removes it. The exact solve without the pour's source gives the same peaks. Every substep the projection removes
+  kinetic energy. So: not the truncated solve, not the warm start (S2), not the source.
+- The spike face is the tip of water running up the left wall: a MATTER cell beside the wall at potential 36.9 m/s
+  with an AIR cell above, its face 12.1 to 49.0 m/s. The water under the impact holds 50 to 70 m/s of potential,
+  an impulse of about 2 m^2/s, the size of stopping a substep's slab of jet (2.8).
+- The hose's speed is 4 cfl h / dt (`live/pour.rs:96`): at cfl 1, 2, 4 the jet is 7.2, 14.4, 28.8 m/s and the fastest
+  particle's p95 over 5 s is 14.9, 21.4, 44.1, 1.4 to 1.7 times the impact speed whatever the cfl. Not a time-step
+  overshoot: the discrete incompressible answer to an impulsive impact beside a wall, whose largest velocities are
+  where the impact meets the free surface (pressure-impulse theory, Cooker and Peregrine 1995).
+
+### Resume
+- Needs Robin's call: accept the run-up as the projection's physics (energy falls, the speed is local), or soften the
+  impact (compliance or weak compressibility where the jet meets the pool, S2's "physical compressibility"), or a
+  cut-cell free surface. The scatter of high-C particles onto faces in the wall (S1, astra-contact) is separate.
+
 ## astra-contact
 
 Tickets pixel-game-4#102 and #6 (review 2026-11-04 S1, S4): energy at contacts. Worktree

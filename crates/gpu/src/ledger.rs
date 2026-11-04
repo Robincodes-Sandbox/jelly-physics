@@ -7,6 +7,8 @@
 use super::{GpuMatter, PART_BYTES, Part};
 use crate::kernels::Op;
 
+mod probe;
+
 /// The buffers the ledger reads besides the particles and kinds, kept from the build.
 pub(crate) struct Bufs {
     pub vel: wgpu::Buffer,
@@ -28,6 +30,8 @@ pub struct Line {
 #[derive(Default)]
 pub struct Ledger {
     pub colours: bool,
+    /// Each substep's projection beside an exact CPU solve of the same system (`probe.rs`).
+    pub probe: bool,
     pub lines: Vec<Line>,
     start: Option<(Sums, u32)>,
     /// The particle count on the GPU for the next reading, set by the live tick from its tally.
@@ -221,10 +225,15 @@ impl GpuMatter {
         l.put(k, "gravity", grav, String::new());
         l.put(k, "walls", kf - kg - grav, format!("faces on terrain zeroed{}", self.top(&mass, &v_f)));
         let pressure_at = self.body_solved_at + 1;
+        let probed = if l.probe { Some(self.probe_before()?) } else { None };
         self.run(&self.segment(self.body_faces_at, pressure_at));
         let (kp, v_p) = self.grid_ke(&mass, &self.led.vel)?;
         let src = if self.p.pour_sub > 0 { "with the pour's volume source" } else { "" };
         l.put(k, "pressure", kp - kf, format!("{src}{}", self.top(&mass, &v_p)));
+        if let Some(b) = probed {
+            let note = self.probe_after(&b, &mass, &v_f, &v_p)?;
+            l.put(k, "pressure probe", 0.0, note);
+        }
         self.run(&self.segment(pressure_at, self.friction_at));
         let dv = self.words::<f32>(&self.led.dvel, mass.len() as u32)?;
         let most = dv.iter().zip(&mass).filter(|(_, m)| **m > 0.0).fold(0.0f32, |a, (d, _)| a.max(d.abs()));
