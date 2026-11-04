@@ -1,4 +1,4 @@
-// Pours each of foam, bromine, clerici solution and galinstan (and mercury as the control that always drew) into a fresh
+// Pours each of foam, bromine, clerici solution, galinstan, molten glass and glass (and mercury as the control that always drew) into a fresh
 // viewer and reads the canvas back. The pour falls to the floor and spreads; in the floor's rows (the bottom of the
 // canvas, below the stream, the cursor and the tools' marks) the pixels that changed since before the pour (by more than
 // MOVED) are counted, and of them those whose colour lies on the material's own ramp (colour_rgb to deep_rgb in
@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 
 const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/';
 const outDir = process.argv[3] ?? '';
-const WHO = ['foam', 'bromine', 'clerici solution', 'galinstan', 'mercury'];
+const WHO = ['foam', 'bromine', 'clerici solution', 'galinstan', 'mercury', 'molten glass', 'glass'];
 const CHROMA = 0.05;
 const MOVED = 24;
 const MIN = 500;
@@ -26,6 +26,8 @@ const colours = Object.fromEntries(toml.split('[[material]]').slice(1).map((b) =
   const colour = rgb('colour_rgb');
   return [name, [colour, rgb('deep_rgb') ?? colour]];
 }));
+// Molten glass is drawn glowing (1800 C): the glow ramp from its colour toward yellow-white, not the table's colour to deep.
+colours['molten glass'] = [colours['molten glass'][0], [255, 236, 200]];
 const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] + 1;
 const chroma = (c) => { const t = c[0] + c[1] + c[2] + 3; return [(c[0] + 1) / t, (c[1] + 1) / t, (c[2] + 1) / t]; };
 // Whether colour c is one of the ramp's colours, lit or shaded.

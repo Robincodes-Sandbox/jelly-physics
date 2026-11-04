@@ -933,3 +933,22 @@ watch them sort by density.
 Dry corn starch (#163), based on new-materials. Fine warm ivory powder, Alt+5. Measured subpixel grain size and
 solid density feed GPU settling; cohesive heap and flour-in-water checks in 29-flour.toml. Current measurement and
 limitations: docs/plans/flour.md. Review the pile at rest, its warm matte colour beside snow/salt, and water behaviour.
+
+## melting
+
+Ticket pixel-game-4#135. Worktree `~/Projects/pixel-game-4-melt`, viewer at
+https://pixel-game-4.projects.localhost/b/melting/.
+
+### State
+
+The warm tool and temperature view reach 3000 C (`tool_max_c` was 1200). Sand melts at 1700 C into molten glass
+(latent 148 kJ/kg, a very viscous glowing liquid), which freezes to glass (pale green-grey cohesive grains, 2500
+kg/m3). `phase.rs` lets several solids melt into one liquid. Palette alt+6 molten glass, alt+7 glass (alt+5 is flour since the integrate merge). Case
+`phase/sand-melts-to-glass` logs counts, mass and temperature per phase. Fudges: viscosity far below real fused silica,
+one 1700 C point both ways, glass drawn opaque. Mass is kept (#149): melting retires particles by a running balance, so a melted heap shrinks; freezing into a less dense form (water to ice) still keeps the count and loses the ratio. Snow now melts to water at 0 C (#150), 1 kg of snow a kg of water at 30 % of the volume; a partly melted snow does not refreeze as ice (not built: needs a was-on-the-plateau test and a second target and ratio on the pair). Sources in
+`data/materials.toml` are from memory, unchecked. Salt, steel and concrete left alone (see the ticket).
+
+### What to try
+
+Alt+6 is molten glass; pour sand (heap), pick warm, hold it on the heap and watch it glow, melt and spread; release and
+it cools to glass.

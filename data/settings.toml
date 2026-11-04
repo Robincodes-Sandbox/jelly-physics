@@ -66,7 +66,7 @@ air_c = 20.0                  # the ambient that enthalpy is measured from (ADR 
 air_w_m2_k = 10.0             # natural convection in still air, 5 to 25 W/m2 K (Incropera, typical, from memory)
 # ADR 0048: the viewer's heat tool. Its range is also the heat pass's clamp, so the fixed-point sums are sized to it.
 tool_min_c = -50.0            # a freezer's coldest, well below where water freezes
-tool_max_c = 1200.0           # past basalt's melting point (about 1150 C)
+tool_max_c = 3000.0           # pixel-game-4#135: past quartz's melting point (1713 C) with room to spare. Was 1200, just past basalt's 1150 C
 tool_k_s = 500.0              # at the brush centre: about a second to melt or freeze a pixel; 150 felt sluggish (Robin, 2026-11-03, #81)
 bubble_rise_m_s = 0.25        # ADR 0057: large bubbles in water, 1.53 (g sigma / rho)^(1/4) (Harmathy 1960); oils within a factor of 1.5
 # ADR 0074: fire and smoke as pixels. Fuel a flame touches burns at a pool fire's rate; its flame is so many pixels.

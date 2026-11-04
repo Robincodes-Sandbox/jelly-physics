@@ -55,6 +55,7 @@ specific_heat_j_kg_k = 830.0
 conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
+melted = "molten glass"    # pixel-game-4#135: melts at molten glass's melting point; molten glass freezes to glass, not back to sand
 impact_pa = 5.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
@@ -183,9 +184,10 @@ colour_spread = 0.04
 specific_heat_j_kg_k = 2100.0
 conductivity_w_m_k = 0.2
 emissivity = 0.98
-temperature_c = 20.0
+temperature_c = -5.0
+melted = "water"    # pixel-game-4#150: melts at water's melting point and latent heat, a kg of snow a kg of water; water freezes to ice, not back to snow
 impact_pa = 1.5e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "snow spawns at -5 C as ice does, below the melting point; latent heat of fusion 334 kJ/kg as ice (water's row); settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "wood"
@@ -657,3 +659,45 @@ temperature_c = 20.0
 # Heat currently heats/cools this parcel. Starch scorches/pyrolyses/chars in reality; the existing fuel-vapour
 # burner cannot express solid pyrolysis or a char residue honestly. No fake boiling point or oil burn constants.
 source = "Stasiak et al 2013 doi:10.17221/390/2012-CJFS tables 1-2 and direct shear: https://cjfs.agriculturejournals.cz/pdfs/cjf/2013/04/07.pdf; Rowe 2009 Handbook Pharmaceutical Excipients Starch monograph (13 um, 1478 kg/m3); cohesion https://www.mdpi.com/2227-9717/11/7/1966 table6; heat Choi/Okos 1986 carbohydrate at 20 C https://handbook.ashrae.org/handbooks/R18/SI/R18_Ch19/r18_ch19_si.aspx; conductivity estimate within Carson 2015 https://hdl.handle.net/10289/9411; modulus, Poisson and emissivity approximations as commented; colours are look choices"
+
+# pixel-game-4#135: sand melts. Sand -> molten glass at its melting point (ADR 0048 plateau with the latent heat), molten
+# glass -> glass on cooling. Glass is a cohesive grain, as ice is (a solid row has no heat state on the GPU), so it also
+# melts back to molten glass at the same point.
+[[material]]
+name = "molten glass"
+family = "liquid"
+density_kg_m3 = 2350.0
+viscosity_pa_s = 2000.0      # at temperature_c; FUDGE: real fused silica is 1e5 to 1e7 Pa s here, far too stiff to see move
+viscosity_cold_pa_s = 1e5    # at the melting point; lava is 300 at 1150 C rising to 1e6 by 800 C
+temperature_cold_c = 1700.0
+colour_rgb = [255, 168, 64]
+deep_rgb = [190, 70, 14]
+absorption_per_m = 4.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 1355.0
+conductivity_w_m_k = 1.5
+emissivity = 0.9
+temperature_c = 1800.0
+melt_c = 1700.0
+latent_j_kg = 1.48e5
+frozen = "glass"
+source = "molten silica-rich glass: melting point 1700 C (quartz 1713 C, Wikipedia Silicon dioxide; sand with a little soda and lime would melt lower, one figure taken); latent heat of fusion 8.9 kJ/mol over 60.08 g/mol is 148 kJ/kg (Richet et al. 1982, from memory, unchecked); liquid silica c 81.4 J/mol K is 1355 J/kg K (NIST-JANAF, from memory, unchecked); density of soda-lime melt about 2.35 g/cm3 (from memory); conductivity a guess; viscosity FUDGED: fused silica is about 1e6 Pa s at 1800 C and rises steeply, here 2000 Pa s at 1800 C falling to 1e5 at the melting point so that it visibly flows slowly, a little slower than lava; expansion left out"
+
+[[material]]
+name = "glass"
+family = "granular"
+density_kg_m3 = 2500.0
+friction_angle_deg = 35.0
+cohesion_pa = 5.0e4
+youngs_modulus_pa = 2.0e6  # softened as sand's and ice's: real glass is 70 GPa
+poisson_ratio = 0.22
+permeability_m2 = 1.0e-9   # pixel-game-4#160: pieces as gravel, as ice's
+colour_rgb = [170, 198, 186]
+colour_spread = 0.05
+specific_heat_j_kg_k = 840.0
+conductivity_w_m_k = 1.0
+emissivity = 0.92
+temperature_c = 20.0
+melted = "molten glass"
+impact_pa = 15.0e6
+source = "soda-lime glass: 2.5 g/cm3, c 840 J/kg K, k 1.0 W/m K, emissivity 0.92 (handbook values, from memory, unchecked); a pale green-grey as window glass seen edge-on; drawn opaque, the renderer has no translucent grains; a cohesive grain as ice is, cohesion standing in for a solid piece, unmeasured; impact_pa tuned for feel"

@@ -9,14 +9,14 @@ const P_FULL: f32 = 3.0e4;
 // Suction reads magenta from this much below zero, Pa.
 const P_SUCK: f32 = 2.0e3;
 
-// The temperature view, from 20 C: cold blue, ambient grey, then yellow, orange, red and white hot at 1200 C. Hot
+// The temperature view, from 20 C: cold blue, ambient grey, then yellow, orange, red and white hot at 3000 C. Hot
 // steps are on the square root so a warm bath and lava both read.
 fn thermal_colour(t: f32) -> vec3<f32> {
     if (t < 0.0) {
         let a = clamp(-t / 70.0, 0.0, 1.0);
         return mix(vec3<f32>(0.45, 0.47, 0.5), vec3<f32>(0.1, 0.25, 0.95), sqrt(a));
     }
-    let a = sqrt(clamp(t / 1180.0, 0.0, 1.0));
+    let a = sqrt(clamp(t / 2980.0, 0.0, 1.0));
     let stops = array<vec3<f32>, 5>(
         vec3<f32>(0.45, 0.47, 0.5), vec3<f32>(0.9, 0.8, 0.2), vec3<f32>(0.95, 0.45, 0.1), vec3<f32>(0.85, 0.1, 0.05),
         vec3<f32>(1.0, 0.95, 0.85));
@@ -70,7 +70,9 @@ fn temp_c(k: u32) -> vec2<f32> {
 fn glow_of(t: f32) -> f32 { return smoothstep(525.0, 1150.0, t); }
 fn glow_colour(t: f32) -> vec3<f32> {
     let x = clamp((t - 525.0) / 675.0, 0.0, 1.0);
-    return vec3<f32>(0.55 + 0.45 * sqrt(x), 0.06 + 0.72 * x * x, 0.02 + 0.32 * x * x * x);
+    let c = vec3<f32>(0.55 + 0.45 * sqrt(x), 0.06 + 0.72 * x * x, 0.02 + 0.32 * x * x * x);
+    // Past 1200 C (pixel-game-4#135) the ramp goes on from yellow-orange to white-yellow at 2500 C.
+    return mix(c, vec3<f32>(1.0, 0.93, 0.78), clamp((t - 1200.0) / 1300.0, 0.0, 1.0));
 }
 // heat.wgsl's `past_boil` over the latent heat: the share of drawn particle k held as vapour, 0 for what doesn't boil.
 fn vapour_share(k: u32) -> f32 {

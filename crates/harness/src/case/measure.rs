@@ -99,6 +99,8 @@ pub struct Tracker {
     heat_start_j: Option<f64>,
     /// The same at the first sample, zero or not, J.
     heat_first_j: Option<f64>,
+    /// All the loose matter's mass at the first sample, kg (`mass_kept`).
+    mass_first_kg: Option<f64>,
     /// The air's tallies summed since the start (ADR 0052): out through its open sides and top, heat J then fuel,
     /// oxygen used, soot and steam kg; fuel burned; vapour boiled, fuel then steam; heat the guard took; tool heat;
     /// heat the soot radiated away.
@@ -109,6 +111,8 @@ pub struct Tracker {
     pub clamped_j: f64,
     /// The matter's temperature guard since the start, J: hot end removed (positive), cold end added (negative).
     pub heat_clamp_j: [f64; 2],
+    /// Energy the change of form's mass bookkeeping moved since the start, J (pixel-game-4#149): before less after.
+    pub heat_mass_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,
     /// The air as drawn at the last sample, on the GPU path with air (`air_look`).
@@ -144,6 +148,7 @@ impl Tracker {
         self.clamped_j += a.clamped_j;
         self.heat_clamp_j[0] += sim.last.matter.heat_clamp_j[0];
         self.heat_clamp_j[1] += sim.last.matter.heat_clamp_j[1];
+        self.heat_mass_j += sim.last.matter.heat_mass_j;
         self.tool_j += a.tool_j;
         self.radiated_j += a.radiated_j;
         let salt = &sim.last.matter.salt;
@@ -157,8 +162,11 @@ impl Tracker {
     pub fn sampled(&mut self, sim: &Sim, pts: &Points, window: usize) {
         if self.heat_start_j.is_none() {
             let h = heat(pts, &(0..pts.x.len()).collect::<Vec<_>>());
-            self.heat_start_j = (h != 0.0).then_some(h + self.heat_out_j);
+            self.heat_start_j = (h != 0.0).then_some(h + self.heat_out_j + self.heat_mass_j);
             self.heat_first_j.get_or_insert(h + self.heat_out_j);
+        }
+        if self.mass_first_kg.is_none_or(|m| m <= 0.0) {
+            self.mass_first_kg = Some(pts.mass_kg.iter().map(|&m| f64::from(m)).sum());
         }
         let p = &sim.world.particles;
         let s = sim.settings.pixel_size_m;
@@ -182,8 +190,8 @@ pub fn unit(measure: &str) -> &'static str {
         "moving" | "churn" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
-        "heat_j" | "heat_out_j" | "heat_balance_j" => "J",
-        "heat_kept" => "",
+        "heat_j" | "heat_out_j" | "heat_balance_j" | "heat_mass_j" => "J",
+        "heat_kept" | "mass_kept" => "",
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
         "warm_centre_m" => "m",
         "air_heat_j" | "air_radiated_j" | "air_clamped_j" => "J",
@@ -236,8 +244,10 @@ pub const NAMES: &[&str] = &[
     "heat_j",
     "heat_out_j",
     "heat_kept",
+    "mass_kept",
     "heat_balance_j",
     "heat_clamp_hot_j",
+    "heat_mass_j",
     "heat_clamp_cold_j",
     "vapour_held_j",
     "temp_max_c",
@@ -433,7 +443,13 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "heat_out_j" => tr.heat_out_j,
         // The heat in the box plus what left it less the same at the first sample, J: zero when energy is kept, and
         // meaningful where the box starts at the ambient, its heat zero.
-        "heat_balance_j" => heat(p, &keep) + tr.heat_out_j - tr.heat_first_j.unwrap_or(0.0),
+        "heat_balance_j" => heat(p, &keep) + tr.heat_out_j + tr.heat_mass_j - tr.heat_first_j.unwrap_or(0.0),
+        "heat_mass_j" => tr.heat_mass_j,
+        // All the matter's mass over its mass at the first sample (pixel-game-4#149): 1 when mass is kept through a change of form.
+        "mass_kept" => match tr.mass_first_kg {
+            Some(m0) if m0 > 0.0 => p.mass_kg.iter().map(|&m| f64::from(m)).sum::<f64>() / m0,
+            _ => 1.0,
+        },
         // What the matter's temperature guard took at the hot end and gave at the cold since the start, J (ADR 0087):
         // the balance above plus both is zero when the rest is kept.
         "heat_clamp_hot_j" => tr.heat_clamp_j[0],
@@ -452,7 +468,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             .sum(),
         // The heat in the box plus what left it, over the start: 1 when energy is kept.
         "heat_kept" => match tr.heat_start_j {
-            Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j) / h0,
+            Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j + tr.heat_mass_j) / h0,
             _ => 1.0,
         },
         // The height of the heat above the ambient, m: its centroid, each particle weighted by the heat it holds over

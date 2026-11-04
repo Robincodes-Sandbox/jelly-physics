@@ -65,7 +65,7 @@ button:disabled[data-key]::after{color:var(--dim)}
 #palette button[data-shift]::after,#palette button[data-alt]::after{left:12px}
 body.phone #palette button[data-shift]::before,body.phone #palette button[data-alt]::before{display:none}
 /* Six rows of tiles at 768 px high overflow the column by a few pixels: a little shorter then. */
-/* Seven material rows fit the 1366 x 768 tools column, including cornflour. */
+/* Seven material rows fit the 1366 x 768 tools column, including cornflour and the glasses. */
 @media (max-height:800px){#palette button{aspect-ratio:1.3}}
 #palette button.on{outline:2px solid #fff;outline-offset:1px;z-index:2}
 #palette button.on .nm{color:#fff}
@@ -259,7 +259,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
 </main>
 </div>
 <footer>
-  <button id="map-temp" class="map" aria-pressed="false" data-key="T" title="temperature map (T): blue -50 C, grey 20 C, through yellow and red to white at 1200 C"><span class="ramp"><i style="background:#3a6ee8"></i><i style="background:#8a8f98"></i><i style="background:#ffd23f"></i><i style="background:#e8453a"></i><i style="background:#fff"></i></span><span class="lbl">temperature</span></button>
+  <button id="map-temp" class="map" aria-pressed="false" data-key="T" title="temperature map (T): blue -50 C, grey 20 C, through yellow and red to white at 3000 C"><span class="ramp"><i style="background:#3a6ee8"></i><i style="background:#8a8f98"></i><i style="background:#ffd23f"></i><i style="background:#e8453a"></i><i style="background:#fff"></i></span><span class="lbl">temperature</span></button>
   <button id="map-pressure" class="map" aria-pressed="false" data-key="P" title="pressure map (P)"><span class="ramp"><i style="background:#1d1a3a"></i><i style="background:#5a3ab0"></i><i style="background:#b48cff"></i><i style="background:#ff9a5c"></i><i style="background:#ffe9a8"></i></span><span class="lbl">pressure</span></button>
 </footer>
 </div>
