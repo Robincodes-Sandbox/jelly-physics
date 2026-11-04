@@ -338,7 +338,7 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<
 /// grenade leaves no smoke; the trail is there so the round can be followed in flight.
 fn trail(gun: &Gun, from: [f32; 2], to: [f32; 2], px_m: f32) -> Vec<[f32; 5]> {
     let len = (to[0] - from[0]).hypot(to[1] - from[1]);
-    if gun.trail_soot_kg_m <= 0.0 || !(len > 0.0) || !len.is_finite() {
+    if gun.trail_soot_kg_m <= 0.0 || len <= 0.0 || !len.is_finite() {
         return Vec::new();
     }
     let n = ((len / TRAIL_PUFF_PX).ceil() as usize).clamp(1, TRAIL_PUFFS_MAX);
