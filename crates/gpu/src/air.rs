@@ -104,7 +104,7 @@ pub(crate) struct Air {
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,
-    words: [f32; 23],
+    words: [f32; 26],
 }
 
 /// The buffers the air reads besides its own.
@@ -122,7 +122,7 @@ impl Air {
         let a = &settings.air;
         let dt = 1.0 / settings.tick_hz as f32;
         let side = scale.cell as f32 * 2.0 * settings.pixel_size_m;
-        let o2 = a.oxygen * UNITS_A_CELL * (scale.depth / scale.dilution);
+        let o2 = a.oxygen * UNITS_A_CELL * if a.entrain_alpha > 0.0 { 1.0 } else { scale.depth / scale.dilution };
         let qsteps = (2 * QSTEPS_AT_2).div_ceil(scale.cell).next_multiple_of(2);
         let words = [
             tool_hi,
@@ -152,6 +152,10 @@ impl Air {
             a.mixing_m2_s / (side * side),
             // Entrainment through the box's faces, a share a second (#125).
             a.entrain_per_s,
+            // Plume entrainment: alpha, the cell's side m, the deepest column m.
+            a.entrain_alpha,
+            side,
+            scale.depth * settings.pixel_size_m,
         ];
         let na = scale.nx * scale.ny;
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));

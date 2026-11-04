@@ -12,6 +12,7 @@ struct Hdr {
     tool_hi: f32, cap: f32, hu: f32, dt: f32, g: f32, conf: f32, ignite: f32, burn: f32,
     heat_per: f32, o2_per: f32, soot_per: f32, water_per: f32, t_max: f32, vmax: f32, o2_amb: f32, air_t: f32,
     c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32, mix: f32, entrain: f32,
+    alpha: f32, side: f32, depth: f32,
 }
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 // Velocity m/s at cell centres: copy 0 then copy 1.
@@ -308,11 +309,30 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // Entrainment through the box's faces (#125): the slice's plume loses heat, smoke and steam to the air in front
     // and behind, tallied as leaving the box. Fuel and oxygen stay, so a fire is fed as before.
-    let ke = clamp(hdr.entrain * hdr.dt / hdr.steps, 0.0, 1.0);
+    var ke = clamp(hdr.entrain * hdr.dt / hdr.steps, 0.0, 1.0);
+    var ko = 0.0;
+    if (hdr.alpha > 0.0) {
+        // Plume entrainment (Morton, Taylor and Turner): the column is as deep as the hot run across this row is wide,
+        // at most the world's depth; it takes in ambient air through its two faces at alpha w, w = sqrt(g d).
+        var n = 1.0;
+        for (var dir = 0; dir < 2; dir++) {
+            let sg = select(1, -1, dir == 1);
+            for (var r = 1; r <= 64; r++) {
+                let ii = i + sg * r;
+                if (!inside(ii, j)) { break; }
+                let cc = at(ii, j);
+                if (!(temp(cc) > hdr.air_t + 10.0 || ld(src, SOOT, cc) > 3 || ld(src, STEAM, cc) > 3 || ld(src, FUEL, cc) > 3)) { break; }
+                n += 1.0;
+            }
+        }
+        let dd = clamp(n * hdr.side, hdr.side, max(hdr.depth, hdr.side));
+        ke = clamp(2.0 * hdr.alpha * sqrt(9.81 * dd) / dd * hdr.dt / hdr.steps, 0.0, 1.0);
+        ko = ke;
+    }
     for (var s = 0u; s < CARRIED; s++) {
         let a = ld(src, s, c);
         var out = select(0, a, gone);
-        if (!gone && a != 0 && (s == HEAT || s == SOOT || s == STEAM)) {
+        if (!gone && a != 0 && (s == HEAT || s == SOOT || s == STEAM || (s == O2 && ko > 0.0))) {
             let e = i32(f32(a) * ke);
             out += e;
             if (e != 0) { atomicAdd(&q[tl(s)], e); }

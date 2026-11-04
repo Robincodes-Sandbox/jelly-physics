@@ -276,6 +276,12 @@ pub struct AirSettings {
     /// cannot take in air from in front and behind, as a real one does. Heat, smoke and steam above the ambient decay
     /// at this rate, as if mixed into the air outside the slice. 0 keeps them all in the slice.
     pub entrain_per_s: f32,
+    /// Plume entrainment through the front and back faces (Morton, Taylor and Turner 1956): a column as deep as the run
+    /// of hot cells across its row (a round plume is as deep as it is wide), at most `depth_m`, takes in ambient air at
+    /// alpha w through each of two faces, w = sqrt(g d). Heat, smoke, steam and the oxygen used all decay at 2 alpha w / d
+    /// a second, so ambient oxygen comes in and the rest goes out. alpha is about 0.1. When set it replaces
+    /// `entrain_per_s` and the oxygen's depth scaling (#154). 0 = off.
+    pub entrain_alpha: f32,
     /// How deep the world is, front to back, m (#154, Robin 4 Nov 2026: the world is a 3D box as deep as it is tall, the
     /// 2D sim decides flow, pressure and containment, and gas amounts are per column of that depth). Each air cell
     /// stands for a column that deep: the oxygen it holds is that many times a slice's, and gas let into it from the
@@ -312,6 +318,7 @@ impl Default for AirSettings {
             confinement: 0.3,
             mixing_m2_s: 0.0,
             entrain_per_s: 0.0,
+            entrain_alpha: 0.0,
             depth_m: 0.0,
             dilute_gas: false,
             sweeps: 24,
