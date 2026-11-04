@@ -14,9 +14,13 @@ const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s,
 const HOLD_S = 0.25;
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
 // of real time.
-const TRACER_PX = 120, TRACER_S = 0.25, FLASH_S = 0.06, SPARK_S = 0.15;
+const TRACER_PX = 60, TRACER_S = 0.06, FLASH_S = 0.035, SPARK_S = 0.15;
+// Tracer: a 1 px core with a bright 3 px head, a faint 3 px air-disturbance line along the whole path, and a few 1 px sparks
+// left along it. Muzzle flash: two frames, a white core, 3 to 5 petals biased along the aim, a wide faint light pulse.
+// Practice taken from docs/plans/weapons.md "Tracer and muzzle flash" (sources there).
+const TRACER_HEAD_PX = 3, TRACER_SPARKS = [3, 5], FLASH_PETALS = [3, 5], PULSE_PX = 34;
 // The muzzle flash: sparks in a cone along the aim, px/s and s, and the smoke puff after it.
-const FLASH_SPARKS = [8, 12], FLASH_CONE = 0.35, FLASH_SPEED = [160, 380], FLASH_LIFE = [0.1, 0.25];
+const FLASH_SPARKS = [4, 6], FLASH_CONE = 0.35, FLASH_SPEED = [160, 380], FLASH_LIFE = [0.1, 0.25];
 // World pixel size, m: dust speeds come from the engine in m/s.
 const PX_M = 0.015;
 const SMOKE_LIFE = 0.9, SMOKE_PX = 5;
@@ -74,7 +78,10 @@ export class Guns {
     this.view.fire(this.index(), h.x, h.y, this.aim);
     h.shots++;
     this.fired++;
-    this.flashes.push({ x: h.x, y: h.y, t: FLASH_S, r: row.pellets > 1 ? 6 : 4 });
+    const size = row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1;
+    const np = FLASH_PETALS[0] + Math.floor(Math.random() * (FLASH_PETALS[1] - FLASH_PETALS[0] + 1));
+    const petals = Array.from({ length: np }, (_, i) => ({ a: (i - (np - 1) / 2) * 0.32 + (Math.random() - 0.5) * 0.16, len: (7 + Math.random() * 6) * size }));
+    this.flashes.push({ x: h.x, y: h.y, t: FLASH_S, muz: true, aim: this.aim, r: 3 * size, petals, size });
     this.muzzle(h.x, h.y, row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1);
   }
 
@@ -126,7 +133,13 @@ export class Guns {
       this.stats.rounds++;
       if (this.stats.log.length < 6) this.stats.log.push({ x0, y0, v0, n, out: Array.from(out).map((v) => Math.round(v * 10) / 10) });
       this.stats.reach = Math.max(this.stats.reach, Math.hypot(out[0] - x0, out[1] - y0));
-      this.tracers.push({ x0, y0, x1: out[0], y1: out[1], t: TRACER_S, w: Math.min(1, v0 / 900) });
+      const trc = { x0, y0, x1: out[0], y1: out[1], t: TRACER_S, w: Math.min(1, v0 / 900) };
+      this.tracers.push(trc);
+      const ns = TRACER_SPARKS[0] + Math.floor(Math.random() * (TRACER_SPARKS[1] - TRACER_SPARKS[0] + 1));
+      for (let q = 0; q < ns && this.sparks.length < SPARK_MAX; q++) {
+        const u = Math.random();
+        this.sparks.push({ x: x0 + (out[0] - x0) * u + (Math.random() - 0.5) * 2, y: y0 + (out[1] - y0) * u + (Math.random() - 0.5) * 2, t: 0.05 + Math.random() * 0.08, tiny: true });
+      }
       this.events(out, 4);
     }
   }
@@ -168,7 +181,24 @@ export class Guns {
     if (!any || !show) return;
     // World pixels, y up.
     g.setTransform(1, 0, 0, -1, -this.x0, this.ht + this.y0);
+    g.globalCompositeOperation = 'lighter';
     for (const f of this.flashes) {
+      if (f.muz) {
+        const k = Math.min(1, f.t / FLASH_S);
+        const pulse = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, PULSE_PX * f.size);
+        pulse.addColorStop(0, `rgba(255,190,100,${0.22 * k})`); pulse.addColorStop(1, 'rgba(255,140,40,0)');
+        g.fillStyle = pulse; g.fillRect(f.x - PULSE_PX * f.size, f.y - PULSE_PX * f.size, PULSE_PX * f.size * 2, PULSE_PX * f.size * 2);
+        for (const pt of f.petals) {
+          const a = f.aim + pt.a, nx = -Math.sin(a), ny = Math.cos(a), w = 1.6 * f.size;
+          g.fillStyle = `rgba(255,${Math.round(170 + 60 * k)},90,${0.9 * k})`;
+          g.beginPath();
+          g.moveTo(f.x + nx * w, f.y + ny * w); g.lineTo(f.x + Math.cos(a) * pt.len, f.y + Math.sin(a) * pt.len); g.lineTo(f.x - nx * w, f.y - ny * w);
+          g.closePath(); g.fill();
+        }
+        g.fillStyle = `rgba(255,252,235,${k})`;
+        g.beginPath(); g.arc(f.x, f.y, f.r, 0, 6.2832); g.fill();
+        continue;
+      }
       const a = Math.min(1, f.t * 14);
       const r = g.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
       r.addColorStop(0, `rgba(255,240,200,${a})`); r.addColorStop(1, 'rgba(255,140,40,0)');
@@ -176,16 +206,23 @@ export class Guns {
     }
     for (const t of this.tracers) {
       const dx = t.x1 - t.x0, dy = t.y1 - t.y0, len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
       const tail = Math.min(len, TRACER_PX);
-      const sx = t.x1 - (dx / len) * tail, sy = t.y1 - (dy / len) * tail;
+      const sx = t.x1 - ux * tail, sy = t.y1 - uy * tail;
       const a = Math.min(1, t.t / TRACER_S);
+      g.lineCap = 'butt';
+      g.strokeStyle = `rgba(255,225,170,${0.09 * a})`; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(t.x0, t.y0); g.lineTo(t.x1, t.y1); g.stroke();
       const grad = g.createLinearGradient(sx, sy, t.x1, t.y1);
-      grad.addColorStop(0, 'rgba(255,200,110,0)'); grad.addColorStop(1, `rgba(255,244,205,${a * (0.75 + 0.25 * t.w)})`);
-      g.strokeStyle = grad; g.lineWidth = 1.3; g.lineCap = 'round';
+      grad.addColorStop(0, 'rgba(255,200,110,0)'); grad.addColorStop(1, `rgba(255,240,200,${a * 0.8})`);
+      g.strokeStyle = grad; g.lineWidth = 1;
       g.beginPath(); g.moveTo(sx, sy); g.lineTo(t.x1, t.y1); g.stroke();
+      g.strokeStyle = `rgba(255,255,235,${a})`; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(t.x1 - ux * TRACER_HEAD_PX, t.y1 - uy * TRACER_HEAD_PX); g.lineTo(t.x1, t.y1); g.stroke();
     }
+    g.globalCompositeOperation = 'source-over';
     for (const sm of this.smoke) {
-      const a = Math.max(0, sm.t / SMOKE_LIFE) * 0.35;
+      const a = Math.max(0, sm.t / SMOKE_LIFE) * 0.22;
       const r = g.createRadialGradient(sm.x, sm.y, 0, sm.x, sm.y, sm.r);
       r.addColorStop(0, `rgba(70,70,72,${a})`); r.addColorStop(1, 'rgba(70,70,72,0)');
       g.fillStyle = r; g.fillRect(sm.x - sm.r, sm.y - sm.r, sm.r * 2, sm.r * 2);
@@ -201,6 +238,7 @@ export class Guns {
         g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * 0.02, s.y - s.vy * 0.02); g.stroke();
         continue;
       }
+      if (s.tiny) { g.fillStyle = `rgba(255,235,170,${Math.min(1, s.t * 12)})`; g.fillRect(s.x - 0.5, s.y - 0.5, 1, 1); continue; }
       g.fillStyle = s.hit ? `rgba(255,255,255,${Math.min(1, s.t * 10)})` : `rgba(255,190,90,${Math.min(1, s.t * 10)})`;
       g.fillRect(s.x - 0.5, s.y - 0.5, 1, 1);
     }

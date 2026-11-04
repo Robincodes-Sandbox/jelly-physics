@@ -447,7 +447,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         d = (1.0 + d) * (1.0 - m.beta * (temp(m, h) - temp(m, m.h0))) - 1.0;
         if (abs(d - parts[k].d) > D_STEP) {
             parts[k].d = d;
-            parts[k].m = parts[k].m & 0x00ffffffu;
+            parts[k].m = parts[k].m & 0x0fffffffu;
         }
     } else if (m.solute != 0u) {
         parts[k].d = d;

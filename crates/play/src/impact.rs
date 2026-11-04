@@ -99,7 +99,7 @@ const VISCOSITY_DEFAULT: f32 = 0.001;
 /// Most cells the muzzle gas moves, so a burst stays inside the tick's rectangles.
 const CRATER_MAX_CELLS: usize = 260;
 /// Scorch, 0 to 15: struck pixels and thrown ejecta, and the rim of a crater.
-pub const SCORCH_TRACK: u8 = 12;
+pub const SCORCH_TRACK: u8 = 14;
 pub const SCORCH_EJECTA: u8 = 9;
 pub const SCORCH_RIM: u8 = 7;
 /// Radius of the stain a round leaves where it meets the matter, px.

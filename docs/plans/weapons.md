@@ -113,6 +113,41 @@ The crater is `r = (eta E / Y)^(1/3)`, E the energy lost in the first 4 px (6 cm
 the shooter at 5 % of E shared among the cells, capped at 6 m/s and then by the existing speed guard. Hard solids
 (`impact_pa` above 30 MPa) are not dug; they chip and glance.
 
+### Craters, liquids and the force model (#144, #145, #147)
+
+The round no longer carves. Per half-pixel step it loses momentum m(v_before - v_after) to the Poncelet drag; that
+momentum goes, as per-pixel velocity changes, to the loose pixels around its nose (weights 1 - 0.5 (d/R)^2, R 10 px in
+grains, 6 in liquid) plus a radial part holding at most a set share of the energy lost (0.05 grains, 0.4 liquid). The
+solve moves the matter, so crater, compaction and debris are what it does with those velocities. Caps: 6 m/s per pixel
+in grains, 2.5 m/s in liquid, 8 m/s in the shader, 800 pixels a march; the radial part gives way first. The tests print
+momentum taken against given (grains 100%, water 81 to 96% by gun, the rest clipped at the cap and counted) and the
+kinetic energy of the push against the energy lost. The impulse lands once at the end of the tick, not over solver
+substeps: the round is in the matter for microseconds, less than a substep, so this is the physical case, but it is a
+deviation from spreading it, and the velocity caps are where speed clips.
+
+Liquid drag takes the liquid's density and viscosity from data/materials.toml and the sphere correlation of Schiller and
+Naumann (1933), Cd = 24/Re (1 + 0.15 Re^0.687) for Re < 1000, 0.44 above (Clift, Grace and Weber, Bubbles, Drops and
+Particles, 1978), re-evaluated every step as the round slows; a pointed bullet's lower Cd comes in as a nose factor
+from 1 at Re 10 to CD_LIQUID/0.44 at Re 3000. A round that entered at 600 m/s or more tumbles after 60 calibres of
+liquid (area x1.5, Cd 1.0): fitted, to put a 5.56 round at about a metre in water, short of the 3.4 m the DTIC
+AD0713445 figure gives for effective range. Nothing is tuned per liquid. Test `every_liquid_stops_every_gun` prints
+the stopping distance of every liquid against three guns. A round melting in lava (milliseconds) is ignored.
+
+Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
+liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
+
+### Tracer and muzzle flash (#143)
+
+Tracer: a 1 px core with a 3 px bright head, additive, gone in 0.06 s (about 3 frames); a faint 3 px line along the
+whole path for the air the round displaced; 3 to 5 one-pixel sparks left along it. Flash: two frames (0.035 s), a white
+core, 3 to 5 petals fanned along the aim, a wide faint additive light pulse, 4 to 6 sparks, then a smaller smoke puff.
+There is no engine glow hook for these, so the pulse is drawn on the overlay and lights nothing. Sources, none of them
+authoritative (searched 4 Nov 2026): a one-frame or two-frame flash with a random rotation, in a 2D sprite tutorial
+https://irc.pcper.com/pixel-muzzle-flashes-sprite-effects.html; Linear Dodge (additive) for the flash and only on the
+frames it shows, https://www.premiumbeat.com/blog/ace-the-art-of-muzzle-flashes-in-final-cut-pro-x ; a tracer as a
+short collapsing streak lasting about 100 ms, hot white-yellow fading to smoke, https://forum.babylonjs.com/t/ideas-for-a-bullet-trail-tracer-and-impact-effects/292 ;
+tracers as glowing soft additive trails, https://realtimevfx.com/t/help-how-to-make-semi-realistic-bullet-trails/21954 .
+
 ## 2. Laser (#111)
 
 - It is a beam of power P (W) and diameter d.

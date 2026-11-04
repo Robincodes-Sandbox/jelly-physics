@@ -139,6 +139,15 @@ try {
     maxN = Math.max(maxN, n); maxBack = Math.max(maxBack, back);
   });
   console.log('splash: highest particle above the old surface', maxH.toFixed(1), 'px =', (maxH * 0.015).toFixed(2), 'm; most particles aloft at once', maxN, ' of them moving back up the path at most', maxBack);
+  // The mark: darkest pixel of the canvas within 3 px of the entry against the pile's median brightness there, from a
+  // screenshot of the rested pile (the scorch level lives in the material word, which the particle copy does not carry).
+  {
+    const sc = box.width / geo.w, cx = box.x + ex * sc, cy = box.y + (geo.ht - ey) * sc, rr = Math.max(8, 8 * sc);
+    const png = await page.screenshot({ clip: { x: cx - rr, y: cy - rr, width: 2 * rr, height: 2 * rr } });
+    globalThis.__png = png;
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync('/tmp/gw/mark.png', png);
+  }
   const by = (c) => { const o = {}; for (let i = 4; i < c.length; i += 5) o[c[i]] = (o[c[i]] ?? 0) + 1; return o; };
   const names = Object.fromEntries(geo.mats.map((m) => [m.id, m.name]));
   const bb = by(before.c), rr = by(rest.c);
