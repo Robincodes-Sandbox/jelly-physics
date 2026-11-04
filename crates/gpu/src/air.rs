@@ -14,8 +14,9 @@ const TAIL: u32 = 9;
 const UNITS_A_CELL: f32 = 1.0e5;
 /// Stefan-Boltzmann, W/m2 K4.
 const SIGMA: f32 = 5.670374e-8;
-/// The advection substeps a tick and the share a face passes in one (air.wgsl): the speed cap follows.
-const QSTEPS: f32 = 4.0;
+/// The advection substeps a tick at an air cell of two matter cells, and the share a face passes in one (air.wgsl):
+/// the substeps scale with 1 / cell so the speed cap stays the same in metres (ADR 0052); the cap follows.
+const QSTEPS_AT_2: u32 = 4;
 const COURANT: f32 = 0.25;
 
 /// The air's sizes and constants, as heat.wgsl and the view read them from the heat header.
@@ -108,6 +109,7 @@ impl Air {
         let dt = 1.0 / settings.tick_hz as f32;
         let side = scale.cell as f32 * 2.0 * settings.pixel_size_m;
         let o2 = a.oxygen * UNITS_A_CELL;
+        let qsteps = (2 * QSTEPS_AT_2).div_ceil(scale.cell).next_multiple_of(2);
         let words = [
             tool_hi,
             scale.cap_j_k,
@@ -122,7 +124,7 @@ impl Air {
             a.soot_kg_kg,
             a.water_kg_kg,
             a.max_c - AMBIENT_C,
-            COURANT * QSTEPS * side / dt,
+            COURANT * qsteps as f32 * side / dt,
             o2,
             settings.heat.air_c - AMBIENT_C,
             scale.cell as f32,
@@ -131,6 +133,7 @@ impl Air {
             // faces of the box give off a K4 of a black body.
             a.soot_kappa_m_k * scale.unit_kg / (side * side * settings.pixel_size_m * a.soot_density_kg_m3),
             2.0 * side * side * SIGMA * dt / heat_unit,
+            qsteps as f32,
         ];
         let na = scale.nx * scale.ny;
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));
@@ -153,7 +156,8 @@ impl Air {
             ops.push(op("jacobi", b_jac[(k % 2) as usize]));
         }
         ops.push(op("project", b0));
-        for k in 0..QSTEPS as usize {
+        // An even count, so the carried quantities end in copy 0.
+        for k in 0..qsteps as usize {
             ops.push(op("carry", b_carry[k % 2]));
         }
         ops.push(op("combust", b0));

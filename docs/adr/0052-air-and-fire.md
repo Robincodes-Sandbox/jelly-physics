@@ -12,7 +12,7 @@ to rise and draw air in, and for soot and steam to be carried and seen.
 
 ## Decision
 
-**A coarse air grid over the matter**, C x C matter cells an air cell (`air.cell`, 2: 4 px at 1.5 cm), run once a
+**A coarse air grid over the matter**, C x C matter cells an air cell (`air.cell`, 1: 2 px at 1.5 cm; it was 2 until 4 Nov 2026, when steam looked blurry), run once a
 tick at the end of the heat pass (`air.rs`, `shaders/air.wgsl`). Stable fluids (Stam 1999) on a collocated grid:
 
 - Velocity in two copies. Buoyancy g (1 - T0 / T) from the cell's temperature; vorticity confinement (Fedkiw, Stam
@@ -20,7 +20,7 @@ tick at the end of the heat pass (`air.rs`, `shaders/air.wgsl`). Stable fluids (
   divergence.
 - Pressure by Jacobi, a fixed even count (`air.sweeps` 24), warm-started from the last tick. The sides and top are
   open, p = 0; the floor and blocked cells are walls. Then the projection.
-- The speed is capped at the advection's Courant limit, 0.25 x 4 substeps x the cell side a tick (3.6 m/s at 1.5 cm,
+- The speed is capped at the advection's Courant limit, 0.25 x 8 substeps x the cell side a tick (3.6 m/s at 1.5 cm,
   60 Hz); the cap follows the tick.
 
 **Quantities in integers, each zero at the ambient**: heat above the ambient (heat.wgsl's heat units), fuel vapour,
@@ -28,7 +28,7 @@ the oxygen deficit, soot and steam, in mass units of an air cell's mass / 1e5. T
 donor-cell transport of a field that is not zero outside leaks it at an imperfectly divergence-free velocity: a still
 box lost 6 % of its oxygen in a few seconds before the change.
 
-- Transport is donor-cell, four substeps a tick at Courant 0.25 or less. Each face moves floor(q k) from the donor,
+- Transport is donor-cell, 8 / `air.cell` substeps a tick (8 at cell 1, 4 at 2: the cap is the same in metres) at Courant 0.25 or less. Each face moves floor(q k) from the donor,
   read identically from both sides, so conservation is exact in the integers. Past the open sides and top the air
   holds none.
 - A cell is blocked only when all its matter cells hold matter, so the air beside a surface, where the matter puts its

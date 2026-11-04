@@ -5,11 +5,12 @@
 // The air's constants (air.rs `hdr`): its cell's heat capacity J/K, J per heat unit, the tick s, gravity, the
 // confinement, the ignition point from 20 C, the burning share a second; per fuel unit burned the heat units and the
 // oxygen, soot and water units; the hottest the air may be and the tool's hottest, from 20 C; the speed cap; the
-// ambient oxygen units; the ambient air from 20 C; matter cells a side; the coldest from 20 C.
+// ambient oxygen units; the ambient air from 20 C; matter cells a side; the coldest from 20 C; the soot's absorption
+// and glow; the advection substeps a tick (8 / cells a side, so the speed cap is the same in metres).
 struct Hdr {
     tool_hi: f32, cap: f32, hu: f32, dt: f32, g: f32, conf: f32, ignite: f32, burn: f32,
     heat_per: f32, o2_per: f32, soot_per: f32, water_per: f32, t_max: f32, vmax: f32, o2_amb: f32, air_t: f32,
-    c: f32, t_lo: f32, kappa: f32, glow: f32,
+    c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32,
 }
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 // Velocity m/s at cell centres: copy 0 then copy 1.
@@ -36,9 +37,8 @@ const STEAM: u32 = 4u;
 const BURN: u32 = 5u;
 // Matter cells a side of an air cell, at most.
 const MAXC: u32 = 4u;
-// The share of a cell's content one face may pass in one advection substep, and those substeps a tick.
+// The share of a cell's content one face may pass in one advection substep.
 const COURANT: f32 = 0.25;
-const QSTEPS: u32 = 4u;
 
 // The tick's tallies after the three copies, zeroed by `cover`: what left through the open sides and top of each
 // carried quantity, the heat the guard took, the fuel burned, the heat the tool put in, the heat the soot radiated
@@ -253,7 +253,7 @@ fn face(i: i32, j: i32, di: i32, dj: i32) -> f32 {
         u = 0.5 * (u + vel[n]);
     }
     let along = u.x * f32(di) + u.y * f32(dj);
-    return clamp(along * hdr.dt / (f32(QSTEPS) * hdr.c * P.h), -COURANT, COURANT);
+    return clamp(along * hdr.dt / (hdr.steps * hdr.c * P.h), -COURANT, COURANT);
 }
 
 // The amount that crosses a face out of a cell holding `a` into one holding `b` at Courant number `k` (negative

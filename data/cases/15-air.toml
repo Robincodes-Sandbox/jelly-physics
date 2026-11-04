@@ -180,7 +180,7 @@ series = "speed"
 reduce = "max"
 range = [0, 3.61]
 kind = "law"
-basis = "the air's speed cap at 1.5 cm and 60 Hz, the advection's Courant limit: 0.25 x 4 x 0.06 m x 60 = 3.6 m/s"
+basis = "the air's speed cap at 1.5 cm and 60 Hz, the advection's Courant limit: 0.25 x 8 x 0.03 m x 60 = 3.6 m/s"
 [[case.expect]]
 series = "non_finite"
 reduce = "max"

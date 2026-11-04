@@ -74,9 +74,9 @@ fire_px_kg = 1.7e7            # 1 kg of kerosene with its air is about 60 m3 of 
 burn_kg_m2_s = 0.039          # kerosene pool fire, mass burning rate at large diameter (Babrauskas, SFPE handbook)
 flame_w_m2 = 3.0e4            # flame to a surface it touches, 20 to 40 kW/m2 for small hydrocarbon flames (SFPE handbook, from memory)
 
-# ADR 0052: the air over the matter, a grid of 2 by 2 matter cells carrying heat, fuel vapour, oxygen, soot and steam.
+# ADR 0052: the air over the matter, a grid of single matter cells carrying heat, fuel vapour, oxygen, soot and steam.
 [air]
-cell = 2                      # matter cells a side of an air cell (ADR 0052); 0 turns the air off: open faces see the ambient, nothing boils
+cell = 1                      # matter cells a side of an air cell (ADR 0052); 0 turns the air off: open faces see the ambient, nothing boils
 density_kg_m3 = 1.204         # dry air at 20 C and 1 atm (ISA, standard tables)
 specific_heat_j_kg_k = 1005.0 # dry air at 20 C, constant pressure (standard tables)
 oxygen = 0.232                # O2 by mass in dry air (standard composition)
