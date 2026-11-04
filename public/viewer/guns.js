@@ -9,10 +9,12 @@
 import { Debris } from './debris.js';
 import { Laser, watts } from './laser.js';
 
-// The palette order; a fused gun (the grenade) is not offered here yet. The laser is a beam, not a guns.toml row.
-export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser'];
+// The palette order; the hand grenade is the blast demo's, not offered here. The laser is a beam, not a guns.toml row.
+export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher'];
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
-const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders' };
+const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; seats in soft ground, bounces off hard, flashes three times and goes off' };
+// A grenade: its body, px across (40 mm), and how long each of its three flashes lasts, s.
+const NADE_PX = 2.7, BLINK_S = 0.09;
 // A press fires at once; held this many seconds it goes on firing at the gun's rate.
 const HOLD_S = 0.25;
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
@@ -68,6 +70,8 @@ export class Guns {
 
   index(name = this.name) { return this.rows.findIndex((g) => g.name === name); }
   row(name = this.name) { return name === 'laser' ? { name, rate: 0 } : this.rows[this.index(name)]; }
+  // A gun whose grenades carry a charge: the charge slider shows for it.
+  charged(name) { return !!this.row(name)?.charge; }
   has(name) { return name === 'laser' ? !!this.laser : this.index(name) >= 0; }
   pick(name) { if (this.has(name)) { this.laser?.off(); this.name = name; } }
   // What the panel says of the gun picked.
@@ -143,9 +147,17 @@ export class Guns {
   fly() {
     const o = this.view.fly();
     this.inFlight = o[0] + o[1];
+    this.nades = [];
+    for (let k = 0; k < o[1]; k++) this.nades.push({ x: o[2 + 3 * k], y: o[3 + 3 * k], fuse: o[4 + 3 * k] });
     let i = 2 + 3 * o[1];
     while (i < o.length) {
-      if (o[i] === 2) { this.flashes.push({ x: o[i + 1], y: o[i + 2], t: 0.18, r: 14 }); i += 3; continue; }
+      if (o[i] === 2) {
+        const n = o[i + 3], b = o.subarray(i + 4, i + 4 + n);
+        this.flashes.push({ x: o[i + 1], y: o[i + 2], t: 0.18, r: 14 + 0.6 * b[8] / 0.015 });
+        this.stats.blasts = (this.stats.blasts ?? 0) + 1;
+        this.stats.blast = { energy: b[0], bond: b[1], thrown: b[2], heat: b[3], air: b[4], cells: b[5], kg: b[6], throw: b[7], reach: b[8] };
+        i += 4 + n; continue;
+      }
       // The muzzle gas (3, x, y, aim, n, then n numbers of events): what it blew loose, as dust.
       if (o[i] === 3) { const n = o[i + 4]; this.events(o.subarray(i + 5, i + 5 + n), 0); i += 5 + n; continue; }
       const [, , x0, y0, v0, , , n] = o.subarray(i + 1, i + 9);
@@ -233,7 +245,7 @@ export class Guns {
     }
     this.bubbles = live(this.bubbles);
     this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.smoke = live(this.smoke); this.dust = live(this.dust);
-    const any = this.laser?.busy() || this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length || this.debris.busy() || this.bubbles.length;
+    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length || this.debris.busy() || this.bubbles.length;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -282,6 +294,7 @@ export class Guns {
       g.beginPath(); g.moveTo(t.x1 - ux * TRACER_HEAD_PX, t.y1 - uy * TRACER_HEAD_PX); g.lineTo(t.x1, t.y1); g.stroke();
     }
     this.laser?.draw(g);
+    this.drawNades(g);
     g.globalCompositeOperation = 'source-over';
     for (const sm of this.smoke) {
       const a = Math.max(0, sm.t / SMOKE_LIFE) * 0.22;
@@ -313,6 +326,23 @@ export class Guns {
     }
   }
 
+  // Grenades on their way or lying where they stopped: a dark body, and once the fuse runs, three red flashes over it.
+  drawNades(g) {
+    const full = Math.max(0, ...this.rows.map((r) => r.fuse ?? 0));
+    for (const n of this.nades ?? []) {
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#2f3524';
+      g.fillRect(n.x - NADE_PX / 2, n.y - NADE_PX / 2, NADE_PX, NADE_PX);
+      g.globalCompositeOperation = 'lighter';
+      const run = full - n.fuse;
+      if (full > 0 && run > 0.005 && run % (full / 3) < BLINK_S) {
+        const b = g.createRadialGradient(n.x, n.y, 0, n.x, n.y, 7);
+        b.addColorStop(0, 'rgba(255,240,230,0.95)'); b.addColorStop(0.3, 'rgba(255,40,30,0.7)'); b.addColorStop(1, 'rgba(255,0,0,0)');
+        g.fillStyle = b; g.fillRect(n.x - 7, n.y - 7, 14, 14);
+      }
+    }
+  }
+
   // The palette's tiles: [name, title, glyph canvas] for each gun the engine has.
   tiles() {
     return ORDER.filter((n) => this.has(n)).map((name, i) => {
@@ -338,6 +368,7 @@ function glyph(name) {
     pistol: [[3, 6, 9, 3], [3, 9, 3, 4], [11, 5, 2, 1], [6, 9, 2, 1]],
     shotgun: [[0, 7, 16, 1], [0, 9, 16, 1], [0, 8, 5, 3], [5, 8, 3, 2]],
     laser: [[1, 6, 10, 4], [11, 7, 3, 2], [3, 10, 3, 3], [2, 5, 6, 1]],
+    launcher: [[2, 5, 11, 5], [13, 6, 2, 3], [4, 10, 3, 3], [8, 10, 2, 2], [0, 6, 2, 3]],
   }[name] ?? [];
   for (const [x, y, w, h] of R) g.fillRect(x, y, w, h);
   g.fillStyle = `rgb(${INK})`;

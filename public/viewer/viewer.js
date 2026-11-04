@@ -181,11 +181,42 @@ function palette(h, gpuPath) {
   if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits))?.click();
 }
 
+// The charge slider: grams of TNT equivalent for every grenade that carries one, from the engine's ends; kept
+// across starts. Zero (its first step) is each gun's own.
+const CHARGES_G = [5, 10, 20, 32, 50, 100, 200, 500, 1000, 2000];
+let chargeKept = 0;
+function chargeSlider(g) {
+  const row = g.view.charge_row ? JSON.parse(g.view.charge_row()) : null;
+  showSets(g);
+  if (!row) return;
+  const list = CHARGES_G.filter((c) => c >= row.min && c <= row.max);
+  const el = $('charge-g');
+  if (!el.dataset.made) { slider(el); el.dataset.made = '1'; }
+  const say = (c) => (c >= 1000 ? `${c / 1000} kg` : `${c} g`);
+  const now = chargeKept || row.own;
+  el.max = list.length - 1;
+  el.value = Math.max(0, list.indexOf(now));
+  $('charge-g-v').textContent = say(now);
+  g.view.set_charge(chargeKept);
+  el.oninput = () => {
+    chargeKept = list[Number(el.value)];
+    g.view.set_charge(chargeKept);
+    $('charge-g-v').textContent = say(chargeKept);
+  };
+}
+
+// Which of the gun's own settings show: the laser's two sliders, the charge for a gun that carries one.
+function showSets(g) {
+  const on = mode === 'gun' && !!g;
+  $('laser-set').hidden = !on || !g.laser || g.name !== 'laser';
+  $('charge-set').hidden = !on || !g.charged(g.name);
+}
+
 // The laser's two sliders, power and diameter, in its steps; kept across starts.
 let laserKept = null;
 function laserSliders(g) {
   const L = g.laser;
-  $('laser-set').hidden = !L || mode !== 'gun' || g.name !== 'laser';
+  showSets(g);
   if (!L) return;
   if (laserKept) Object.assign(L, laserKept);
   const rows = [['laser-power', L.powers, 'power', watts], ['laser-width', L.diameters, 'diameter', (d) => `${d} mm`]];
@@ -221,7 +252,7 @@ function gunPalette(box) {
       g.pick(name); gunName = name;
       for (const x of box.children) x.classList.toggle('on', x === b);
       $('picked').textContent = g.label(name);
-      $('laser-set').hidden = name !== 'laser';
+      showSets(g);
       $('picked').style.color = '#ff5c5c';
     };
     box.append(b);
@@ -392,7 +423,7 @@ async function start(bytes) {
   // The weapons ride the live view; a replay and the CPU path have none.
   const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h)) : null;
   if (guns) globalThis.jpGuns = guns;
-  if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); laserSliders(guns); }
+  if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
@@ -538,7 +569,7 @@ function setMode(m) {
   $('m-gun').hidden = !pane?.guns;
   $('m-gun').classList.toggle('on', m === 'gun');
   $('gun-keys').hidden = m !== 'gun';
-  $('laser-set').hidden = m !== 'gun' || gunName !== 'laser' || !pane?.guns?.laser;
+  if (pane?.guns) showSets(pane.guns); else { $('laser-set').hidden = true; $('charge-set').hidden = true; }
   $('keys').style.display = m === 'gun' ? 'none' : '';
   $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));

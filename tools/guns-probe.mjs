@@ -30,7 +30,7 @@ try {
   await page.waitForTimeout(mode === 'water' ? 6000 : 4000);
   await page.mouse.up();
   await page.keyboard.press('KeyX');
-  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4' }[gun]);
+  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5' }[gun]);
   // The hose's angle: 90 is level to the right, so below the horizontal is 90 - below.
   const want = 90 - below;
   const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
