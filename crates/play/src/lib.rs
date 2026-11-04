@@ -9,6 +9,7 @@ pub mod flight;
 pub mod guns;
 pub mod impact;
 pub mod blast;
+pub mod rocket;
 pub mod laser;
 pub mod place;
 pub mod rng;

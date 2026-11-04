@@ -3,6 +3,7 @@
 
 use crate::impact::{CD_SOLID, Impacts, Strike, Wet, poncelet_depth_m, strike_wet};
 use crate::blast::{Blast, detonate};
+use crate::rocket::{burn, exhaust};
 use crate::{Charge, Draws, Gun, Kind, Matter, cell};
 
 /// Each pellet's muzzle speed varies uniformly by this share of the gun's, in all.
@@ -51,6 +52,8 @@ pub struct Nade {
     pub armed: bool,
     /// Seated in what it struck: it moves no more.
     pub stuck: bool,
+    /// Since it was fired, s: a rocket's motor runs on it.
+    pub age_s: f32,
 }
 
 /// What one step did, for the page to draw and record.
@@ -63,6 +66,8 @@ pub enum Flown {
     Blast { at: [f32; 2], blast: Blast },
     /// A shot's muzzle gas at (x, y), aimed `aim` rad from +x: what it blew loose, in the strike's events.
     Muzzle { at: [f32; 2], aim: f32, strike: Strike },
+    /// A rocket motor's exhaust this step, as puffs for the air: x, y world pixels, radius m, soot kg, heat J.
+    Exhaust { puffs: Vec<[f32; 5]> },
 }
 
 #[derive(Default)]
@@ -97,7 +102,7 @@ impl Flight {
             impulse += g.mass_kg * s;
             let v = [a.cos() * s, a.sin() * s];
             match g.fuse_s {
-                Some(fuse_s) => self.nades.push(Nade { x, y, v, fuse_s, gun, armed: !g.fuse_on_contact, stuck: false }),
+                Some(fuse_s) => self.nades.push(Nade { x, y, v, fuse_s, gun, armed: !g.fuse_on_contact, stuck: false, age_s: 0.0 }),
                 None => self.rounds.push(Round {
                     id: self.shots * PER_SHOT + i64::from(p),
                     x,
@@ -115,7 +120,7 @@ impl Flight {
 
     /// A grenade of gun `gun` at (x, y) moving at `v` with `fuse_s` to go.
     pub fn lob(&mut self, gun: usize, (x, y): (f32, f32), v: [f32; 2], fuse_s: f32) {
-        self.nades.push(Nade { x, y, v, fuse_s, gun, armed: true, stuck: false });
+        self.nades.push(Nade { x, y, v, fuse_s, gun, armed: true, stuck: false, age_s: 0.0 });
     }
 
     /// One step of `dt` seconds: every round under gravity then marched through the matter, then every grenade, whose
@@ -154,7 +159,10 @@ impl Flight {
         let mut burst = Vec::new();
         for (k, n) in self.nades.iter_mut().enumerate() {
             if let Some(gun) = guns.get(n.gun) {
-                nade_step(m, n, gun, g, dt);
+                let puffs = nade_step(m, n, gun, g, dt);
+                if !puffs.is_empty() {
+                    out.push(Flown::Exhaust { puffs });
+                }
             }
             if n.fuse_s <= 0.0 {
                 burst.push(k);
@@ -196,15 +204,28 @@ impl Flight {
 
 /// One step of a grenade: under gravity; on what it strikes, it seats there if its Poncelet depth passes the gun's
 /// `embed_share` of its diameter, else bounces by the struck material's restitution and rolls; the fuse runs once
-/// armed, which a gun whose fuse starts on contact is by its first touch.
-fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) {
+/// armed, which a gun whose fuse starts on contact is by its first touch. A gun with an impact fuze seats on whatever it
+/// strikes. A rocket's motor pushes it along its path first; what its exhaust put into the air comes back as puffs.
+fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) -> Vec<[f32; 5]> {
     if n.armed {
         n.fuse_s -= dt;
     }
     if n.stuck {
-        return;
+        return Vec::new();
     }
     let px_m = m.pixel_m();
+    let from = [n.x, n.y];
+    let speed = n.v[0].hypot(n.v[1]);
+    let fired = gun.motor.as_ref().map(|mo| (mo, burn(mo, gun.mass_kg, n.age_s, speed, dt)));
+    if let Some((_, b)) = fired
+        && b.dv > 0.0
+        && speed > 0.0
+    {
+        let k = (speed + b.dv) / speed;
+        n.v = [n.v[0] * k, n.v[1] * k];
+    }
+    let mass_kg = gun.mass_kg - gun.motor.as_ref().map_or(0.0, |mo| mo.burnt_kg(n.age_s + dt));
+    n.age_s += dt;
     n.v[1] -= g * dt;
     let (nx, ny) = (n.x + n.v[0] * dt / px_m, n.y + n.v[1] * dt / px_m);
     let hit = |x: f32, y: f32| {
@@ -216,8 +237,8 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) {
     // How it meets a pixel at normal speed `vn`: seated, or the share of `vn` it keeps reversed.
     let meet = |c: crate::Cell, vn: f32| -> Option<f32> {
         let p = m.props(c.material)?;
-        let depth = poncelet_depth_m(vn.abs(), gun.mass_kg, area, p.density_kg_m3, p.impact_pa, CD_SOLID);
-        if gun.embed_share > 0.0 && p.impact_pa > 0.0 && depth >= gun.embed_share * d {
+        let depth = poncelet_depth_m(vn.abs(), mass_kg, area, p.density_kg_m3, p.impact_pa, CD_SOLID);
+        if gun.impact_fuze || gun.embed_share > 0.0 && p.impact_pa > 0.0 && depth >= gun.embed_share * d {
             None
         } else {
             Some(if c.kind == Kind::Grains { 0.0 } else { p.restitution.clamp(0.0, 1.0) })
@@ -260,6 +281,7 @@ fn nade_step<M: Matter>(m: &M, n: &mut Nade, gun: &Gun, g: f32, dt: f32) {
     if touched && !n.armed {
         n.armed = true;
     }
+    fired.map_or(Vec::new(), |(mo, b)| exhaust(mo, b, from, [n.x, n.y], px_m))
 }
 
 fn seat(n: &mut Nade, x: f32, y: f32) {

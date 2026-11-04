@@ -221,7 +221,8 @@ impl GpuView {
     }
 
     /// One game step, one engine tick long, of everything in flight. Returns, as numbers: the rounds and grenades in
-    /// flight after it; x, y, fuse of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
+    /// flight after it; x, y, fuse, heading rad and what it is (0 a grenade, 1 a rocket coasting, 2 a rocket
+    /// burning) of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
     /// the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
     /// an event, as `jp_play::Strike::floats`) per burst (2, x, y, 10, then its charge's energy, bonds, throw, heat and air
     /// J, cells broken, kg moved, the throw m/s, the crater's reach m and loose pixels thrown) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
@@ -232,7 +233,10 @@ impl GpuView {
         let flown = play.fly(&mut world, dt);
         let mut out = vec![play.flight.rounds.len() as f32, play.flight.nades.len() as f32];
         for n in &play.flight.nades {
-            out.extend_from_slice(&[n.x, n.y, n.fuse_s]);
+            let gun = play.guns.get(n.gun);
+            let burning = gun.and_then(|g| g.motor.as_ref()).is_some_and(|mo| mo.burning(n.age_s) && !n.stuck);
+            let kind = gun.map_or(0.0, |g| if g.motor.is_some() { 1.0 } else { 0.0 });
+            out.extend_from_slice(&[n.x, n.y, n.fuse_s, n.v[1].atan2(n.v[0]), kind + f32::from(u8::from(burning))]);
         }
         let mut puffs: Vec<[f32; 6]> = Vec::new();
         for f in flown {
@@ -253,6 +257,10 @@ impl GpuView {
                         let p = b.puff;
                         puffs.push([0.0, p[0], p[1], p[2] / self.sim.settings.pixel_size_m, p[3], p[4]]);
                     }
+                }
+                Flown::Exhaust { puffs: p } => {
+                    let px = self.sim.settings.pixel_size_m;
+                    puffs.extend(p.iter().map(|p| [0.0, p[0], p[1], p[2] / px, p[3], p[4]]));
                 }
                 Flown::Muzzle { at, aim, strike } => {
                     out.extend_from_slice(&[3.0, at[0], at[1], aim, strike.events.len() as f32]);

@@ -322,6 +322,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
                     seen.extend(at);
                     seen.extend(strike.events);
                 }
+                Flown::Exhaust { puffs } => seen.extend(puffs.into_iter().flatten()),
             }
         }
         p.place(&mut g);
@@ -396,7 +397,7 @@ fn shoot(name: &str, into: &str, x: f32) -> (f32, f32, u32, f32, usize) {
         for f in p.fly(&mut g, TICK_S) {
             let st = match &f {
                 Flown::Round { strike, .. } | Flown::Muzzle { strike, .. } => strike,
-                Flown::Blast { .. } => continue,
+                Flown::Blast { .. } | Flown::Exhaust { .. } => continue,
             };
             if let Flown::Round { .. } = f {
                 deep = deep.max(st.end[0] - 100.0);

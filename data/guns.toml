@@ -80,6 +80,37 @@ frag_speed_m_s = 700.0
 frag_diameter_mm = 5.0
 source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked"
 
+# The rocket (pixel-game-4#112): out of the tube at the booster's speed, its motor lights a moment later and pushes it
+# to about 300 m/s (jp-play's rocket.rs), the exhaust into the air as hot gas and soot. Its fuze is on impact: it
+# stops where it strikes, the nose seated for `fuse_s` (two ticks at 60 Hz), and goes off.
+[[gun]]
+name = "rocket"
+rate_hz = 0.5
+mass_kg = 2.6
+speed_m_s = 115.0
+spread_rad = 0.004
+pellets = 1
+diameter_mm = 85.0
+fuse_s = 0.033
+fuse_on_contact = true
+impact_fuze = true
+charge_g = 360.0
+frags = 32
+frag_mass_kg = 0.003
+frag_speed_m_s = 800.0
+frag_diameter_mm = 6.0
+source = "RPG-7 class (PG-7V): about 2.6 kg leaving the tube at about 115 m/s, the sustainer motor taking it to about 300 m/s; 85 mm warhead with about 330 g of A-IX-1, taken at about 1.1 TNT equivalent; a shot every two seconds or so. Figures from memory, unchecked"
+
+[gun.motor]
+propellant_kg = 0.234
+exhaust_m_s = 1960.0
+burn_s = 0.4
+delay_s = 0.1
+energy_j_kg = 5.0e6
+soot_kg_kg = 0.01
+plume_m = 0.1
+source = "Double-base propellant: specific impulse about 200 s, so about 1960 m/s of effective exhaust speed, and 4.5 to 5 MJ/kg; 234 g is what Tsiolkovsky asks to go from 115 to 300 m/s on 2.6 kg. Lights about 11 m out (0.1 s) and burns about 0.4 s. Double-base burns clean, so 1 percent soot. Figures from memory, unchecked"
+
 # What a charge does (pixel-game-4#113, #114; jp-play's blast.rs): its energy shared out in three dimensions.
 [charge]
 tnt_j_kg = 4.184e6

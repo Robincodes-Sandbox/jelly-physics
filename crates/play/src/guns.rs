@@ -36,6 +36,12 @@ pub struct Gun {
     /// Explosive it carries, g TNT equivalent; zero, it only bursts into its fragments.
     #[serde(default)]
     pub charge_g: f32,
+    /// It stops where it first strikes, whatever it strikes, its nose seated there for the fuse: an impact fuze.
+    #[serde(default)]
+    pub impact_fuze: bool,
+    /// A rocket's motor (pixel-game-4#112), if it has one.
+    #[serde(default)]
+    pub motor: Option<crate::rocket::Motor>,
     pub source: String,
 }
 
@@ -57,6 +63,9 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
         let finite = [g.rate_hz, g.mass_kg, g.speed_m_s, g.spread_rad, g.frag_mass_kg, g.frag_speed_m_s, g.propellant_g, g.frag_diameter_mm]
             .iter()
             .all(|v| v.is_finite() && *v >= 0.0);
+        if g.motor.as_ref().is_some_and(|m| !m.valid(g.mass_kg)) {
+            return Err(format!("guns.toml: {}'s motor has a value out of range", g.name));
+        }
         if !finite || g.mass_kg <= 0.0 || g.diameter_mm <= 0.0 || g.pellets == 0 || g.fuse_s.is_some_and(|f| !(f.is_finite() && f >= 0.0)) {
             return Err(format!("guns.toml: {} has a value out of range", g.name));
         }
@@ -108,7 +117,7 @@ mod tests {
     #[test]
     fn the_builtin_guns_load() {
         let g = builtin().unwrap();
-        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher"]);
+        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rocket"]);
         assert!(g[2].fuse_s.is_some() && g[2].frags > 0);
         assert!(json(&g).starts_with(r#"[{"name":"rifle","rate":13,"pellets":1}"#));
     }
