@@ -49,7 +49,12 @@ fn main() -> Result<(), String> {
     let (tx, ty) = ((WALL + (px0 + px1) / 2) as f32, (h as i32 - WALL - ph - 12) as f32);
     let (nx, ny) = (tx, h as f32 * 0.2);
     for t in 0..total {
-        let pour = t >= t_drop && t < t_stop;
+        let dig = std::env::var("JIT_DIG").is_ok_and(|v| v == "1");
+        if dig && t == t_drop {
+            let (cx, fy) = (WALL + (px0 + px1) / 2, WALL);
+            live.erase(cx - 15, fy + 12, cx + 15, fy + 28);
+        }
+        let pour = t >= t_drop && t < t_stop && !dig;
         let input = if t < t_start { Input { x: nx, y: ny, pour: true, width_px: 32, material: sand.0, ..Input::default() } } else { Input { x: tx, y: ty, pour, width_px: 8, material: sand.0, ..Input::default() } };
         live.tick(dt, input)?;
         let (cw, _, rgba) = live.capture()?;
