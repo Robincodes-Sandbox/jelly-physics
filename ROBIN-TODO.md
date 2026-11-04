@@ -105,3 +105,7 @@ otherwise and it is a data change.
     palette row on alt+1 to alt+4: foam, bromine (3103 kg/m3), Clerici solution (4250), galinstan (6440). Foam is
     light (100 kg/m3) and cohesive, so a pour stands as a steep heap (59 deg) rather than spraying; say if it should
     be looser. Bromine doesn't fume (no vapour for it). Merge?
+12. **Guns, step 1** (#110): https://pixel-game-4.projects.localhost/b/guns/ — X opens Weapons, 1/2/3 picks rifle,
+    pistol, shotgun; press sets the muzzle, drag aims, release fires, hold for automatic. Defaults assumed: rifle
+    13/s, a 9 mm pistol (8 g at 360 m/s), muzzle at the cursor. Loose sand barely stops a rifle round yet (it goes
+    through a 96 px heap); penetration by force (ADR 0066) is the next step.
