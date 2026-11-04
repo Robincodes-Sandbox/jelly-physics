@@ -117,7 +117,9 @@ the shooter at 5 % of E shared among the cells, capped at 6 m/s and then by the 
 
 The round no longer carves. Per half-pixel step it loses momentum m(v_before - v_after) to the Poncelet drag; that
 momentum goes, as per-pixel velocity changes, to the loose pixels around its nose (weights 1 - 0.5 (d/R)^2, R 10 px in
-grains, 6 in liquid) plus a radial part holding at most a set share of the energy lost (0.05 grains, 0.4 liquid). The
+grains, 6 in liquid) plus a radial part holding at most a set share of the energy lost (0.004 grains, 0.4 liquid). The grain share was 0.05 and
+threw 46 unique particles off a rifle shot in sand; at 0.004 it throws 16 (gravel 3), at 0.002 13 (gravel 0), at 0 none.
+The momentum law is carried by the weighted forward part, not the radial part, and still passes. The
 solve moves the matter, so crater, compaction and debris are what it does with those velocities. Caps: 6 m/s per pixel
 in grains, 2.5 m/s in liquid, 8 m/s in the shader, 800 pixels a march; the radial part gives way first. The tests print
 momentum taken against given (grains 100%, water 81 to 96% by gun, the rest clipped at the cap and counted) and the
@@ -133,14 +135,33 @@ liquid (area x1.5, Cd 1.0): fitted, to put a 5.56 round at about a metre in wate
 AD0713445 figure gives for effective range. Nothing is tuned per liquid. Test `every_liquid_stops_every_gun` prints
 the stopping distance of every liquid against three guns. A round melting in lava (milliseconds) is ignored.
 
+Crown (#147): in a liquid, within 6 px of the nose, part of the momentum goes back up the path instead of forward: a
+momentum-conserving dipole, an extra push forward equal to what the pixels behind the nose are thrown back with. Its share is
+0.5 Re / (Re + 1e4) of the loss, Re from the liquid's density and viscosity, so water (Re about 1e5 to 1e6) has nearly all
+of it, oil less and lava (viscous) next to none. It is a push through `Matter::push`; the solve makes the jet. A WAKE
+event (kind 4: entry, last wet point, liquid) tells the viewer where the round went through.
+Measured (tools/guns-probe.mjs, GPU, rifle, rise over the pre-shot surface, mass from particle count times density):
+water at 45 degrees 0.12 m and 81 g aloft with the crown, 0.06 m and 13.5 g without; at 60 degrees the runs scatter
+(0.05 m 3 g, 0.00 m, against 0.07 m 71 g without): the crown is a small effect at grazing angles, inside the pour's noise.
+Oil 0.06 m, 25 g. Lava 0.00 m, 0 g. The brief's 0.1 to 0.3 m for water is met at 45 degrees only. The 2.5 m/s liquid cap
+limits it.
+
+Bubble trail: VISUAL ONLY. guns.js draws bubbles along the WAKE path (one per 2.5 px, up to 220, rising 20 to 40 px/s for
+0.6 to 1.1 s, then a 0.04 s pop). They are not particles, move nothing and know nothing about the water; the surface they
+rise to is a guessed shared `waterTop`.
+
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
 ### Tracer and muzzle flash (#143)
 
+Checked 4 Nov with tools/flash-still.mjs, which reads the gun overlay every animation frame after one shot (a screenshot
+misses a 50 ms flash): the tracer reads as a thin faint streak that fades over about 60 ms with a few sparks; the first
+flash version (core 3 px, petals 7 to 13, pulse 0.22) read as modest, so it was made bigger and brighter.
+
 Tracer: a 1 px core with a 3 px bright head, additive, gone in 0.06 s (about 3 frames); a faint 3 px line along the
-whole path for the air the round displaced; 3 to 5 one-pixel sparks left along it. Flash: two frames (0.035 s), a white
-core, 3 to 5 petals fanned along the aim, a wide faint additive light pulse, 4 to 6 sparks, then a smaller smoke puff.
+whole path for the air the round displaced; 3 to 5 one-pixel sparks left along it. Flash: two frames (0.05 s), a white
+core (radius 4.5 px), 3 to 5 petals of 13 to 22 px fanned along the aim, a wide faint additive light pulse, 4 to 6 sparks, then a smaller smoke puff.
 There is no engine glow hook for these, so the pulse is drawn on the overlay and lights nothing. Sources, none of them
 authoritative (searched 4 Nov 2026): a one-frame or two-frame flash with a random rotation, in a 2D sprite tutorial
 https://irc.pcper.com/pixel-muzzle-flashes-sprite-effects.html; Linear Dodge (additive) for the flash and only on the

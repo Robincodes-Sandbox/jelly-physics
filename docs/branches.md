@@ -4,6 +4,24 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## guns
+
+Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
+
+### State
+- Craters, debris and liquid splash come from forces: the round's lost momentum is pushed into the matter and the solve
+  does the rest. Rifle in sand throws 16 particles (46 before the radial share was cut), gravel 3; the angle to the
+  reflected direction is 26 to 38 degrees. Splash is small: 0.12 m at 45 degrees in water, none in lava.
+- Bubble trail is a JS overlay, visual only. Muzzle flash strengthened.
+- Fracture of drawn solids (#148) is not done. Scorch mark is 1 to 2 px after 10 s, below the 2 to 4 px asked.
+
+### Try
+- https://pixel-game-4-guns.projects.localhost/ : Weapons tool (X), 1 rifle, 2 pistol, 3 shotgun, into a gravel pile, a
+  water pool and lava.
+
+### Resume
+- Debris above 12 in sand; the 90 percent momentum law fixes about 100 pixels at the 6 m/s cap. Fracture #148.
+
 ## astra-contact
 
 Tickets pixel-game-4#102 and #6 (review 2026-11-04 S1, S4): energy at contacts. Worktree

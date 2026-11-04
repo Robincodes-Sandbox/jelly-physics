@@ -1,5 +1,14 @@
 # State
 
+## Branch `guns` round two (2026-11-04): forces, debris, splash, not merged
+
+- Crater and debris from forces only (`impact.rs`). Grain radial share 0.004: rifle in sand 16 unique particles
+  (target 4 to 12, over), gravel 3. Law test `the_matter_is_given_the_momentum_the_round_loses` passes.
+- Crown: back jet in liquid, scaled by Re (water yes, lava none). 0.12 m / 81 g at 45 degrees in water, noisy at 60.
+  Bubble trail visual only (guns.js). Muzzle flash stronger; tools/flash-still.mjs. Stills ~/Movies/jelly-guns/round2-*.
+- Open: debris still above 12 in sand, scorch 1 to 2 px, #148 fracture not started. Details docs/plans/weapons.md,
+  docs/branches.md `guns`.
+
 ## Branch `guns` (2026-11-04): weapons rework, 60095bc, not merged
 
 - #130 aim like the hose (arrows/WASD set `guns.aim`; the cursor is the muzzle, press fires at once; hose arrow overlay).
