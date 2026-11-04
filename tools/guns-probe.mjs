@@ -178,7 +178,7 @@ try {
   // The mark: darkest pixel of the canvas within 3 px of the entry against the pile's median brightness there, from a
   // screenshot of the rested pile (the scorch level lives in the material word, which the particle copy does not carry).
   {
-    const sc = box.width / geo.w, scy = box.height / geo.ht, cx = box.x + (ex - geo.x0) * sc, cy = box.y + (geo.ht + geo.y0 - ey) * scy, rr = Math.max(8, 8 * sc);
+    const sc = box.width / geo.w, scy = box.height / geo.ht, cx = box.x + (ex - geo.x0) * sc, cy = box.y + (geo.ht + geo.y0 - ty) * scy + 6 * scy, rr = 18 * sc;
     console.log('canvas', JSON.stringify(box), 'scale x', sc.toFixed(2), 'y', scy.toFixed(2));
     const png = await page.screenshot({ clip: { x: cx - rr, y: cy - rr, width: 2 * rr, height: 2 * rr } });
     globalThis.__png = png;
