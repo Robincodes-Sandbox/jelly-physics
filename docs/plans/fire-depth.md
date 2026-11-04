@@ -40,9 +40,55 @@ height against Heskestad: oil-16 0.179 m (0.17), oil-64 0.936 m (0.31), tar-16 0
 deficit rose to 0.38-0.58: entrainment replenishes less than the depth scaling did. Next in the plan: use the cell's upward
 air velocity max(vel.y, 0) for w in air.wgsl instead of sqrt(g d), and compare.
 
+## Plume speed, the 2000 C, soot radiation (fire-worker-2, 4 Nov 2026)
+
+Runs: /tmp/reg5.txt, reg6, reg7, /tmp/rad-before.txt, rad-after.txt; `python3 /tmp/sumfw.py <file> 6` for the sweep,
+`/tmp/radsum.py` for air/pool-fire. Heskestad ratio below is mean height 6-14 s over 0.235 Q^0.4 - 1.02 D, Q = 0.039 kg/m2 s
+x pi D^2 / 4 x 43 MJ/kg (no Babrauskas factor, as in reg4).
+
+Step 1, w for the entrainment (air.wgsl `carry`; copy 0 of `vel` is current there, `carry` runs after `project`):
+
+| run | w | oil-16 | oil-64 | tar-16 | tar-64 | O2 core | look/steam fog | steam-clears |
+|---|---|---|---|---|---|---|---|---|
+| reg4 | sqrt(g d) | 0.17 | 0.31 | 0.15 | 0.73 | 0.38-0.75 | 0.106 PASS | PASS |
+| reg5 | max(v.y, 0), the cell's | 0.21 | 0.46 | 0.33 | 0.78 | 0.49-0.80 | 0.459 WRONG | never clears, WRONG |
+| reg6 | run's mean of max(v.y, 0) + depth diffusion pi^2 D / d^2 | 0.22 | 0.46 | 0.20 | 0.94 | 0.40-0.90 | 0.451 WRONG | WRONG |
+| reg7 | sqrt(g d), thick-flame soot (below) | 0.31 | 0.69 | 0.22 | 1.00 (box top) | 0.42-0.95 | 0.106 PASS | PASS |
+
+The real plume speed leaves slow or still fog undiluted: as fog spreads across the box its hot run, so its column depth,
+grows with it, and nothing thins it. In 3D a cloud spreading in x spreads in depth too; the slice keeps its concentration.
+Kept sqrt(g d) (a flame's Froude velocity scale, which overstates a warm steam plume's by about sqrt(T / dT), 3x) until
+the depth growth itself dilutes: rate (1/d) dd/dt along the flow, d from the run. Not built. The scan is now `hot_run`.
+
+Step 2, what reaches 2000 C (a temporary print of the hottest air cell each 0.05 s, reg6): the air in the first row over
+the pool, 1.95 to 2.85 s, while the 1e7 W/m2 tool is on. Its oxygen is all used (deficit 1.00, soot 3.5e-3 kg/m3): a
+stoichiometric burn of the vapour the tool boils, adiabatic in one tick. With the tool gone the hottest cell is 1300-1640 C.
+Two model defects behind it: (a) `combust` takes all of a cell's oxygen in a tick when fuel is plentiful, b = min(fuel x
+burn dt, o2 / s); the eddy-dissipation form is burn dt x min(fuel, o2 / s) (Magnussen and Hjertager 1977). (b) Air's cp is
+constant (1005), so a stoichiometric cell rises about 2900 K; with cp(T) (air 1.007 kJ/kg K at 300 K, 1.141 at 1000 K,
+1.338 at 2000 K, Incropera table A.4, from memory; about linear, beta 1.9e-4 /K) it is about 2350 K; kerosene's adiabatic
+flame is about 2000 K over ambient (from memory). (b) touches temp() in air.wgsl, air_temp in heat.wgsl, airview.wgsl and
+air.rs's read-back. Neither built. Also seen: the oxygen deficit reaches 1.8-2.0 in the surface row: the used oxygen piles
+up where the not-quite-divergence-free flow converges at the plume's base (more used than there was).
+
+Soot radiation, air/pool-fire, new measure `flame_core_c` (mean air C in the middle third of the flame's width, its lowest
+40 %, McCaffrey's continuous zone):
+
+| | radiant fraction | core, K over ambient, 4-12 s | hottest 4-12 s | at the guard | clamped J |
+|---|---|---|---|---|---|
+| thin slab, a pixel (before) | 0.636 | 653 | 1330 | 1.95-2.85 s (7 samples) | 22843 |
+| thick, (1 - exp(-2 kappa L)) s / L, L the column (after) | 0.285 | 999 | 2000 | 1.95-11.1 s (58 samples) | 31794 |
+
+Kerosene pool fires radiate 0.3-0.4 of their heat (Koseki 1989, from memory); McCaffrey 1979 has 800-900 K on the
+continuous flame's centreline. Thick is the physics and now nearly matches the radiant fraction; it puts the core 100-200 K
+hot and the guard binds again, so (a) and (b) are next. reg7's other reds: pool-fire-keeps-burning boiled 0.0056 against
+the Babrauskas band's 0.0046 (the hotter flame feeds the pool more), look/fire-pool height 0.90 and smoke 0.303 (band 0.25),
+look/fire-spread width 0.30.
+
 ## Done
 
 - Depth model, `max` tool setting (1e7 W/m2, from memory: welding handbooks, Rykalin), viewer button.
+- Thick-flame soot emissivity over the plume's depth; `flame_core_c` measure.
 - Babrauskas cap: `heat.burn_kbeta_per_m` (3.5 kerosene); pool burn and boil scaled by 1 - exp(-k beta D), D the run of
   same-effusivity cells in the surface row (heat.wgsl `pool_width`).
 
@@ -54,7 +100,7 @@ air velocity max(vel.y, 0) for w in air.wgsl instead of sqrt(g d), and compare.
    run of hot cells in the row (a round plume is as deep as it is wide), capped at depth_m. Not built.
 2. Igniter: replace the 1e7 W/m2 override in look/fire-pool, look/fire-spread, fire-width/* with a case action.
 3. Width-sweep expectations; Heskestad ratio per D including tar.
-4. Soot radiation (air.wgsl ~357) thin slab vs thick flame emissivity, measured on look/fire-pool.
+4. Combustion's oxygen limit as eddy dissipation, then cp(T) of the air (above); the guard must not bind in air/pool-fire.
 5. Buried hot source case action; restore warm-rises / warm-stays.
 6. New cases (next worker): sealed cavity fire dies, cavity with a small opening burns slowly, sealed box mass
    conserved +-0.1% over 30 s, open-topped bucket, enclosed boil (fog share open against enclosed).

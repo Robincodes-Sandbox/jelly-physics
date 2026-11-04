@@ -279,6 +279,28 @@ fn drain(i: i32, j: i32) -> u32 {
     return NONE;
 }
 
+// The run of hot or laden cells across row j through (i, j) in copy `src`, the cell itself counted: how many, and the sum
+// of their upward speeds (copy 0's; sinking counts as none). The plume's column is as deep as this run is wide.
+fn hot_run(i: i32, j: i32, src: u32) -> vec2<f32> {
+    var n = 1.0;
+    var wsum = max(vel[at(i, j)].y, 0.0);
+    for (var dir = 0; dir < 2; dir++) {
+        let sg = select(1, -1, dir == 1);
+        for (var r = 1; r <= 64; r++) {
+            let ii = i + sg * r;
+            if (!inside(ii, j)) { break; }
+            let cc = at(ii, j);
+            if (!(temp(cc) > hdr.air_t + 10.0 || ld(src, SOOT, cc) > 3 || ld(src, STEAM, cc) > 3 || ld(src, FUEL, cc) > 3)) { break; }
+            n += 1.0;
+            wsum += max(vel[cc].y, 0.0);
+        }
+    }
+    return vec2<f32>(n, wsum);
+}
+
+// The column's depth m for a run of n cells: at least a cell, at most the world's depth.
+fn column_m(n: f32) -> f32 { return clamp(n * hdr.side, hdr.side, max(hdr.depth, hdr.side)); }
+
 // One substep of the carried quantities from copy cfg.a into copy cfg.b. Past the sides and top the air outside is
 // the ambient, holding none; what blocked cells held moves to their drains.
 @compute @workgroup_size(256)
@@ -313,20 +335,13 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     var ko = 0.0;
     if (hdr.alpha > 0.0) {
         // Plume entrainment (Morton, Taylor and Turner): the column is as deep as the hot run across this row is wide,
-        // at most the world's depth; it takes in ambient air through its two faces at alpha w, w = sqrt(g d).
-        var n = 1.0;
-        for (var dir = 0; dir < 2; dir++) {
-            let sg = select(1, -1, dir == 1);
-            for (var r = 1; r <= 64; r++) {
-                let ii = i + sg * r;
-                if (!inside(ii, j)) { break; }
-                let cc = at(ii, j);
-                if (!(temp(cc) > hdr.air_t + 10.0 || ld(src, SOOT, cc) > 3 || ld(src, STEAM, cc) > 3 || ld(src, FUEL, cc) > 3)) { break; }
-                n += 1.0;
-            }
-        }
-        let dd = clamp(n * hdr.side, hdr.side, max(hdr.depth, hdr.side));
-        ke = clamp(2.0 * hdr.alpha * sqrt(9.81 * dd) / dd * hdr.dt / hdr.steps, 0.0, 1.0);
+        // at most the world's depth; it takes in ambient air through its two faces at alpha w, w = sqrt(g d). The cell's
+        // own upward speed, or the run's mean of it, in place of sqrt(g d) leaves still or slow fog undiluted
+        // (look/steam fog 0.45, steam-clears never clears; docs/plans/fire-depth.md).
+        let hr = hot_run(i, j, src);
+        let dd = column_m(hr.x);
+        let rate = 2.0 * hdr.alpha * sqrt(9.81 * dd) / dd;
+        ke = clamp(rate * hdr.dt / hdr.steps, 0.0, 1.0);
         ko = ke;
     }
     for (var s = 0u; s < CARRIED; s++) {
@@ -374,14 +389,18 @@ fn combust(@builtin(global_invocation_id) id: vec3<u32>) {
         heat += i32(round(fb * hdr.heat_per));
         atomicAdd(&q[tl(T_BURNED)], b);
     }
-    // The soot glows (ADR 0054): kappa = 1862 fv T per m, and the cell gives off through the box's two faces, a pixel
-    // apart, (1 - exp(-2 kappa s)) sigma (T^4 - Ta^4) each: 4 kappa sigma (T^4 - Ta^4) a unit volume while thin. In
-    // whole heat units, never more than a quarter of what it holds above the ambient in one tick.
+    // The soot glows (ADR 0054): kappa = 1862 fv T per m. The flame is a column L deep (the plume's depth, `hot_run`,
+    // with plume entrainment on; a pixel without), giving off through its two faces (1 - exp(-2 kappa L)) sigma
+    // (T^4 - Ta^4) each, 2L the slab's mean beam length while thin (Hottel); the slice holds s / L of it. Thin, that is
+    // 4 kappa sigma (T^4 - Ta^4) a unit volume; thick, the column's faces glow as a black body and no more. In whole
+    // heat units, never more than a quarter of what it holds above the ambient in one tick.
     let soot = ld(0u, SOOT, c);
     if (soot > 0 && heat > 0) {
         let tk = clamp(hdr.air_t + f32(heat) * hdr.hu / hdr.cap, hdr.t_lo, hdr.t_max) + KELVIN;
         let ta = hdr.air_t + KELVIN;
-        let eps = 1.0 - exp(-2.0 * hdr.kappa * f32(soot) * tk * P.s);
+        var lm = P.s;
+        if (hdr.alpha > 0.0) { lm = column_m(hot_run(i32(c % cfg.nx), i32(c / cfg.nx), 0u).x); }
+        let eps = (1.0 - exp(-2.0 * hdr.kappa * f32(soot) * tk * lm)) * P.s / lm;
         let r = i32(min(round(hdr.glow * eps * (tk * tk + ta * ta) * (tk + ta) * (tk - ta)), floor(0.25 * f32(heat))));
         heat -= r;
         atomicAdd(&q[tl(T_RADIATED)], r);

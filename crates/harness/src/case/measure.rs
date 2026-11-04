@@ -188,6 +188,7 @@ pub fn unit(measure: &str) -> &'static str {
         "flame_m2" | "warm_air_m2" => "m2",
         "flame_height_m" | "flame_width_m" | "flame_top_m" | "warm_air_top_m" => "m",
         "o2_core" | "o2_edge" => "",
+        "flame_core_c" => "C",
         "air_burn_kw" => "kW",
         "smoke_share" | "fog_share" => "",
         "air_speed_max" => "m/s",
@@ -273,6 +274,7 @@ pub const NAMES: &[&str] = &[
     "warm_air_m2",
     "warm_air_top_m",
     "o2_core",
+    "flame_core_c",
     "o2_edge",
     "air_burn_kw",
     "salt_grains_kg",
@@ -490,7 +492,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 }
             }
         }
-        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" | "o2_core" | "o2_edge" => look(name, tr),
+        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" | "o2_core" | "o2_edge" | "flame_core_c" => look(name, tr),
         name if name.starts_with("air_")
             || name.ends_with("_per_fuel")
             || name == "radiant_fraction"
@@ -518,6 +520,7 @@ fn look(name: &str, tr: &Tracker) -> f64 {
         "warm_air_m2" => l.warm_m2,
         "o2_core" => l.o2_core,
         "o2_edge" => l.o2_edge,
+        "flame_core_c" => l.core_c,
         _ => l.warm_top_m,
     }
 }

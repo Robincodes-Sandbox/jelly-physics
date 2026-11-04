@@ -49,6 +49,9 @@ pub struct Look {
     /// the flame's width, and the outermost cells each side. NaN with no flame.
     pub o2_core: f64,
     pub o2_edge: f64,
+    /// The air's mean temperature C in the continuous flame: the middle third of the flame's width, its lowest 40 % (the
+    /// continuous zone ends at z / Q^0.4 = 0.08 m/kW^0.4, the mean tip at about 0.2; McCaffrey 1979). NaN with no flame.
+    pub core_c: f64,
 }
 
 /// Water vapour's saturation density kg/m3 at `t` C, as `saturation` in the shader (ADR 0080).
@@ -93,9 +96,17 @@ impl Field {
         // The oxygen where it burns (#154): air past the ignition point, the middle third of the flame's width against
         // its outer two columns each side.
         let (mut core, mut nc, mut edge, mut ne) = (0.0f64, 0usize, 0.0f64, 0usize);
+        let (mut tc, mut ntc) = (0.0f64, 0usize);
         if flame > 0 {
             let w = i1 - i0 + 1;
             let (c0, c1) = (i0 + w / 3, i1 + 1 - w / 3);
+            let jc = j0 + ((j1 - j0 + 1) * 2).div_ceil(5);
+            for j in j0..jc {
+                for i in c0..c1.max(c0 + 1) {
+                    tc += f64::from(self.t_c[j * self.nx + i]);
+                    ntc += 1;
+                }
+            }
             for j in 0..self.ny {
                 for i in i0..=i1 {
                     let c = j * self.nx + i;
@@ -128,6 +139,7 @@ impl Field {
             warm_top_m: wj as f64 * s,
             o2_core: mean(core, nc),
             o2_edge: mean(edge, ne),
+            core_c: mean(tc, ntc),
         }
     }
 

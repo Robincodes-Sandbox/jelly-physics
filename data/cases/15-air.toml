@@ -125,6 +125,9 @@ measure = "radiant_fraction"
 [[case.series]]
 name = "clamped_j"
 measure = "air_clamped_j"
+[[case.series]]
+name = "core_c"
+measure = "flame_core_c"
 [[case.expect]]
 series = "burned"
 reduce = "last"
