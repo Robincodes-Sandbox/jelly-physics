@@ -88,7 +88,7 @@ function materialName(h, id) {
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
 // Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan'];
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
@@ -107,7 +107,7 @@ const PLACES = [
   ['concrete', 'solid, sits where drawn'], ['mercury', 'liquid metal, the heaviest'],
   ['baked beans', 'tomato sauce, beans hold together'], ['liquid nitrogen', '-196 C, boils away'],
   ['foam', 'very light, sprays out and piles up'], ['bromine', 'red-brown, 3100 kg/m3'],
-  ['clerici solution', 'amber, 4250 kg/m3, densest solution'], ['galinstan', 'liquid metal, 6440 kg/m3'],
+  ['clerici solution', 'amber, 4250 kg/m3, densest solution'], ['galinstan', 'liquid metal, 6440 kg/m3'], ['flour', 'fine cohesive corn starch, dry powder'],
 ];
 const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
 // Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.

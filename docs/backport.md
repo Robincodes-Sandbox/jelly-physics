@@ -59,3 +59,7 @@ section.
 | film boiling and nitrogen (ADR 0077): a film-boiling liquid's face conductivity max(k, film h / 2); nitrogen vapour in the steam slot | yes: heat rows (`heat.rs`) | no (no CPU heat): liquid nitrogen is a thin liquid at 807 kg/m3 that floats and never boils | with CPU heat: none beyond it, the film is a row value |
 | the overhead band (ADR 0078): over the grid's top no grid, ballistic flight with drag, back through the edge, removed past 2 world heights | yes: `g2p.wgsl` `fly`, early returns in the per-particle kernels, `pour.wgsl` `out` | yes: `jp-matter` `band.rs`, split and merged around the substep | done on both paths in the same branch |
 | carried pieces (ADR 0086): a liquid row `carries` a grain at `carries_share`; two-pixel pieces held as one by shape matching; baked beans | yes: `beans.wgsl`, `Part.b`/`Part.r`, spawned on the live pour, hose and pen | sauce only: `carries` ignored, the row is a viscous liquid | small (a piece id on the CPU particle, the spawn, four loops after the gather); not while the CPU is frozen |
+
+- Flour (#163): optional grain_diameter_m and particle_density_kg_m3 are shared table data. GPU g2p uses
+  Ferguson/Church (ADR0038) for measured rows; CPU still uses pixel-blob slip. Backport is the same optional law
+  in matter/slip.rs; pore-water density/mass remains #160 on both paths.

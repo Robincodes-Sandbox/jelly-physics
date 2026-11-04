@@ -1,3 +1,13 @@
+# Flour branch: 2026-11-04
+
+Dry corn starch #163 implemented at measured 689 Pa cohesion; jitter settles by +6 s, live heap case passes
+(55.48 deg, zero late speed, 100% asleep). Water case remains WRONG: dry-bulk projection buoyancy raises the cloud,
+COM 22 -> 48.09 px in 8 s; conserved pore water belongs to #160. Never change dry mass to pretend this is solved.
+Gate: 148 passed, 0 failed, 2 existing ignored; full web build complete. Viewer/layout and publishing underway.
+Handover: docs/plans/flour.md; source row: data/materials.toml; cases: data/cases/29-flour.toml.
+
+---
+
 # State
 
 ## Latest (2026-11-04): Astra merged, master 6cf1e15, pushed, not shipped

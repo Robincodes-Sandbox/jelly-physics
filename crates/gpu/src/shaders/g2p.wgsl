@@ -14,6 +14,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(8) var<storage, read_write> slipc: array<f32>;
 // Cells held at rest by sleep (sleep.wgsl).
 @group(0) @binding(9) var<storage, read_write> rest: array<u32>;
+@group(0) @binding(10) var<storage, read_write> settling: array<vec4<f32>>;
 // Cells a particle may move in one substep before it counts as a blow-up: four times the most the sizing allows
 // (settings `cfl`, 4).
 const WALK: f32 = 16.0;
@@ -54,6 +55,16 @@ fn load(off: u32, w: u32, fx: f32, fy: f32, src: u32) -> array<f32, 9> {
 fn slip(p: Part, g: vec2<f32>) -> f32 {
     let c = u32(g.y) * P.nx + u32(g.x);
     let rf = slipc[c];
+    let row = settling[p.m & 0xffffu];
+    if (row.x > 0.0 && rf > 0.0) {
+        // Ferguson & Church 2004, ADR 0038: C1=18, C2=1 for natural grains.
+        let d = min(row.x, P.s);
+        let r = row.y / rf - 1.0;
+        let g0 = grav(u32(g.y));
+        let nu = max(row.z / rf, slipc[P.ncell + c] / rf);
+        let speed = abs(r) * g0 * d * d / (18.0 * nu + sqrt(0.75 * abs(r) * g0 * d * d * d));
+        return select(speed, -speed, r > 0.0);
+    }
     let dr = 1.0 + p.d - rf;
     if (rf <= 0.0 || dr == 0.0) { return 0.0; }
     let gr = grav(u32(g.y));

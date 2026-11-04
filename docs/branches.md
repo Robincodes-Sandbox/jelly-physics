@@ -907,3 +907,9 @@ modelled (no vapour for it); Clerici's viscosity, specific heat and conductivity
 
 Alt+1 foam: hose it onto a pool of water and onto the floor. Alt+2, 3, 4: pour each into water and into mercury and
 watch them sort by density.
+
+## flour
+
+Dry corn starch (#163), based on new-materials. Fine warm ivory powder, Alt+5. Measured subpixel grain size and
+solid density feed GPU settling; cohesive heap and flour-in-water checks in 29-flour.toml. Current measurement and
+limitations: docs/plans/flour.md. Review the pile at rest, its warm matte colour beside snow/salt, and water behaviour.

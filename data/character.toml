@@ -510,3 +510,8 @@ source = "compacted soil: tan 33 deg (materials.toml)"
 material = "packed gravel"
 mu = 0.65
 source = "compacted gravel: tan 33 deg (materials.toml)"
+
+[[sole]]
+material = "flour"
+mu = 0.7813
+source = "loose powder shears under the sole: tan(38 deg), flour internal friction from Stasiak 2013; boot sinkage not modelled"

@@ -598,3 +598,29 @@ conductivity_w_m_k = 16.5
 emissivity = 0.1
 temperature_c = 20.0
 source = "galinstan, near-eutectic gallium 68.5, indium 21.5, tin 10 percent by mass, liquid at 20 C: 6.44 g/cm3 (a measurement gave 6.488 +/- 0.265), 2.4 mPa s, c 296 J/kg K, k 16.5 W/m K (Wikipedia, Galinstan; Int. J. Thermophys. 2023 measured the alloy's conductivity to 103 C, not read); melts near -19 C, not modelled; emissivity of a bright metal 0.1 as mercury's, a guess, unchecked; colour a duller, bluer grey than mercury, my choice; expansion left unset, unchecked"
+
+# Cornflour is native corn starch, not wheat flour; a pixel is a parcel of subpixel grains.
+# Bond number FvdW/(mg) = A/(4 pi rho g D^2 h^2) ~8300 at D=13 um, rho=1500,
+# A=6.5e-20 J, h=0.5 nm: illustrative smooth-contact estimate, not a measured starch Hamaker constant.
+# Force law and roughness caveat: https://doi.org/10.1039/D4SM01324G. Bo >> 1 explains clumps/cut faces.
+[[material]]
+name = "flour"
+family = "granular"
+density_kg_m3 = 550.0 # representative loose bulk; Stasiak 2013 table 2: aerated maize 444-510, packed 725-847
+# Rowe 2009 Handbook of Pharmaceutical Excipients, Starch: mean corn grain 13 um, true density 1478 kg/m3.
+grain_diameter_m = 13.0e-6
+particle_density_kg_m3 = 1500.0
+friction_angle_deg = 38.0 # Stasiak 2013: dry maize internal friction 35-42 deg; repose is separately 52.2 deg
+cohesion_pa = 689.0 # Processes 2023 11(7)1966 table 6 untreated corn starch maximum cohesion 0.689 kPa
+# Softened parcel modulus, same numerical compromise as sand (ADR 0009), not starch granule's 12 GPa bulk modulus.
+youngs_modulus_pa = 2.0e6
+poisson_ratio = 0.3 # parcel approximation as sand, unmeasured
+colour_rgb = [233, 224, 201] # look: warm off-white distinguishes cold snow and white salt
+colour_spread = 0.015 # look: fine powder averages subpixel grain colour; no sand-like speckle
+specific_heat_j_kg_k = 1586.0 # Choi/Okos carbohydrate at 20 C, ASHRAE Refrigeration ch19 table1, rounded
+conductivity_w_m_k = 0.10 # porous-powder estimate within Carson 2015 measured food bounds 0.03-0.30, not solid starch
+emissivity = 0.9 # matte organic surface estimate, unmeasured
+temperature_c = 20.0
+# Heat currently heats/cools this parcel. Starch scorches/pyrolyses/chars in reality; the existing fuel-vapour
+# burner cannot express solid pyrolysis or a char residue honestly. No fake boiling point or oil burn constants.
+source = "Stasiak et al 2013 doi:10.17221/390/2012-CJFS tables 1-2 and direct shear: https://cjfs.agriculturejournals.cz/pdfs/cjf/2013/04/07.pdf; Rowe 2009 Handbook Pharmaceutical Excipients Starch monograph (13 um, 1478 kg/m3); cohesion https://www.mdpi.com/2227-9717/11/7/1966 table6; heat Choi/Okos 1986 carbohydrate at 20 C https://handbook.ashrae.org/handbooks/R18/SI/R18_Ch19/r18_ch19_si.aspx; conductivity estimate within Carson 2015 https://hdl.handle.net/10289/9411; modulus, Poisson and emissivity approximations as commented; colours are look choices"
