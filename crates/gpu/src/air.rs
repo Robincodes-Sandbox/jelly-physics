@@ -90,7 +90,7 @@ pub(crate) struct Air {
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,
-    words: [f32; 20],
+    words: [f32; 21],
 }
 
 /// The buffers the air reads besides its own.
