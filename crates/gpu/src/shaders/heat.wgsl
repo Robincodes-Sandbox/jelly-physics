@@ -79,10 +79,17 @@ const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
 
 // The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
-// the heat its liquids hold as vapour (ADR 0057); the fire pixels in it (ADR 0074, gas.wgsl); its effusivity (ADR 0082).
-const CS: u32 = 10u;
+// the heat its liquids hold as vapour (ADR 0057); the fire pixels in it (ADR 0074, gas.wgsl); its effusivity (ADR 0082);
+// the vapour heat that condensed in it this tick and the share of it that exchanged (ADR 0087).
+const CS: u32 = 12u;
 // The density step a particle's expansion is written at (ADR 0074): 0.4 K of water.
 const D_STEP: f32 = 2e-4;
+// Rising vapour (ADR 0087): the most cells it passes through hotter matter, and the margin a cell may be hotter than
+// the one it left and still take it, K; the open word's flag for vapour leaving over the column.
+const RISE_MAX: u32 = 64u;
+const RISE_TOL: f32 = 0.5;
+const ESCAPE: u32 = 0x80000000u;
+const SHARE_ONE: f32 = 1048576.0;
 
 fn cell_of(x: vec2<f32>) -> u32 {
     let g = clamp(floor((x - vec2<f32>(P.ox, P.oy)) / P.h), vec2<f32>(0.0), vec2<f32>(f32(P.nx) - 1.0, f32(P.ny) - 1.0));
@@ -272,11 +279,40 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     // Whole heat units, the same count on both sides, so the pair's transfers cancel exactly. What leaves comes out of
     // the particles holding it, each the same share of its own (ADR 0082, `hand_back`), not out of the cell's
     // temperature: lava or cold water sharing the cell does not lose the vapour's heat.
+    // It condenses only where the matter can take it (ADR 0087): the first cell up the column no hotter than the one
+    // it left, into whose words 10 and 11 it is added for the hand-back. Hotter matter it passes through, as bubbles rise
+    // through lava; at a surface past such matter it leaves as vapour into the air over the column (`hand_back`); under
+    // the box's top, a solid, or past RISE_MAX cells it stays held. A cell open to the air boils its own off.
     let up = min(bubble_rise() * dt / P.h, 1.0);
     var gone = 0.0;
+    var esc = 0u;  // the air cell over the column, plus one, where the vapour leaves past hotter matter
     let held = f32(atomicLoad(&cells[CS * c + 7u]));
-    if (j + 1u < P.ny && cell(c + P.nx).x > 0.0 && held > 0.0) { gone = round(held * up) / held; }
-    if (j > 0u) { dq += round(f32(atomicLoad(&cells[CS * (c - P.nx) + 7u])) * up) * heat_unit(); }
+    if (held > 0.0) {
+        let q = round(held * up);
+        for (var r = 1u; r <= RISE_MAX && q > 0.0; r++) {
+            if (j + r >= P.ny) { break; }
+            let n = c + r * P.nx;
+            let b = cell(n);
+            if (b.x <= 0.0) {
+                // Straight above, it is this cell's own surface, which boils it off in `hand_back` (ADR 0057).
+                if (r > 1u && open == 0u && solid[n] == 0u && air_cell() > 0u) {
+                    gone = q / held;
+                    esc = air_of(i, j + r) + 1u;
+                }
+                break;
+            }
+            if (b.y <= a.y + RISE_TOL) {
+                gone = q / held;
+                atomicAdd(&cells[CS * n + 10u], i32(q));
+                // It condenses at the temperature it left, so it is an exchange with matter that hot: the share of
+                // the receiver it exchanges, q / (C (Ts - T)), shrinks its particles' differences as conduction's does
+                // and none is heated past the vapour (ADR 0087). In 2^-20ths, at most one a giver.
+                let ex = min(q * heat_unit() / (b.x * max(a.y - b.y, RISE_TOL)), 1.0);
+                atomicAdd(&cells[CS * n + 11u], i32(round(ex * SHARE_ONE)));
+                break;
+            }
+        }
+    }
     // The flame beside it heats it (ADR 0074): the flux over the share of its faces the fire covers, in whole heat
     // units into the tally as heat from outside, like the tool's.
     let qf = round(flame_flux() * P.h * P.s * f32(touch) * 0.5 * dt / heat_unit());
@@ -297,7 +333,9 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
     dtemp[7u * nc + c] = gone;
     dtemp[c] = dq / a.x;
     dtemp[P.nx * P.ny + c] = clamp(share, 0.0, 1.0);
-    dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(open | (above << 24u));
+    // A covered cell's vapour that leaves over the column says where in the open word.
+    let word = select(open | (above << 24u), esc | ESCAPE, esc != 0u);
+    dtemp[2u * P.nx * P.ny + c] = bitcast<f32>(word);
     atomicAdd(&out[0], i32(lost));
 }
 
@@ -312,27 +350,32 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     // The particle's difference from the cell in the units the gather summed, so the differences of one material's
     // particles in a cell sum to zero exactly and shrinking them moves no energy.
     let x = round(m.cap * t / heat_unit()) * heat_unit() / (round(m.cap / cap_unit()) * cap_unit());
-    let t1 = t + dtemp[c] - dtemp[P.nx * P.ny + c] * (x - a.y);
+    // With the vapour that condensed here from below (`conduct`, ADR 0087), the cell's change of temperature.
+    let ex = clamp(dtemp[P.nx * P.ny + c] + f32(atomicLoad(&cells[CS * c + 11u])) / SHARE_ONE, 0.0, 1.0);
+    let t1 = t + dtemp[c] + f32(atomicLoad(&cells[CS * c + 10u])) * heat_unit() / max(a.x, 1e-30) - ex * (x - a.y);
     // Its share of the vapour that rose from the cell (`conduct`), in the units the gather summed.
     let vap = select(0.0, round(m.cap / m.c * past_boil(m, state[k].h) / heat_unit()), m.lv > 0.0);
+    let word = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);
+    let esc = (word & ESCAPE) != 0u;
+    let rose = dtemp[7u * P.nx * P.ny + c];
     let tc = clamp(t1, t_lo(), t_hi());
-    // What the guard took or gave, signed, the hot side in out[9] and the cold in out[10].
+    // What the guard took or gave (ADR 0087), signed, the hot side in out[9] and the cold in out[10].
     let clipped = round(m.cap * (t1 - tc) / heat_unit());
     if (clipped > 0.0) { atomicAdd(&out[9], i32(clipped)); }
     if (clipped < 0.0) { atomicAdd(&out[10], i32(clipped)); }
-    var h = state[k].h + m.c * (tc - t) - dtemp[7u * P.nx * P.ny + c] * vap * heat_unit() / (m.cap / m.c);
+    var h = state[k].h + m.c * (tc - t) - select(rose, 0.0, esc) * vap * heat_unit() / (m.cap / m.c);
     // At a surface, the heat held as vapour (ADR 0052, 0057) leaves as vapour, whole mass units of it, into the air
-    // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves.
-    let word = bitcast<u32>(dtemp[2u * P.nx * P.ny + c]);
+    // cell beside; `w` counts the units gone, and once the particle's mass is gone it leaves. Under hotter matter the
+    // share that rose leaves the same way, into the air over the column (ADR 0087).
     let open = word & 0xffffffu;
-    let over = past_boil(m, h);
+    let over = select(past_boil(m, h), rose * past_boil(m, h), esc);
     // Fuel a flame touches from above burns at the pool fire's rate over the share of the face it covers (ADR 0074), so
     // a ragged surface burns no faster than a flat one; the cell's share split
     // between its particles and dithered to whole mass units: the surface's vapour lit, without heating the pixel
     // through to its boiling point.
     let pixels = fire_px_kg() > 0.0 && u32(m.vapour) == 1u;
     var burn = 0.0;
-    if (u32(m.vapour) == 1u && open != 0u && (word >> 24u) > 0u) {
+    if (u32(m.vapour) == 1u && open != 0u && !esc && (word >> 24u) > 0u) {
         let kg = burn_rate() * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
         burn = floor(kg / unit_kg() + unit(pcg((k * 0x9e3779b9u) ^ bitcast<u32>(h))));
     }
@@ -353,10 +396,15 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
             let f = units * unit_kg() * fire_px_kg();
             let s = pcg(k ^ bitcast<u32>(h) ^ 0x51ed270bu);
             let nf = min(u32(floor(f + unit(s))), 16u);
+            // Out of the column's top when it rose through hotter matter: the air cell's lower middle.
+            let ac = open - 1u;
+            let side = f32(air_cell()) * P.h;
+            let top = vec2<f32>(P.ox + (f32(ac % max(air_nx(), 1u)) + 0.5) * side, P.oy + f32(ac / max(air_nx(), 1u)) * side);
+            let at = select(parts[k].x, top, esc);
             for (var i = 0u; i < 16u && i < nf; i++) {
                 let r = pcg(s + i * 0x632be5abu);
                 let o = (vec2<f32>(unit(r), unit(pcg(r))) - vec2<f32>(0.5, 0.0)) * P.h;
-                gas_spawn_at(parts[k].x + o, FIRE, r);
+                gas_spawn_at(at + o, FIRE, r);
             }
         } else {
             atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));

@@ -4,6 +4,29 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## astra-vapour
+
+Ticket pixel-game-4#106 (lava heating itself to the 1200 C guard since heat-pairs). Worktree
+`~/Projects/pixel-game-4-astra-vapour`, from perf-stability d559c7a; viewer at
+https://pixel-game-4.projects.localhost/b/astra-vapour/. ADR 0087. Not merged.
+
+### State
+- Cause: water's vapour under lava rose into the lava and heated it; the hand-back's clamp then threw the excess
+  away unseen. No energy was created (the box holds to ppm), but 7 MJ in 60 s vanished at the guard in
+  `x-k1-lava-sea-60`, as much as left the box. Speeds and substeps stayed flat; thermal expansion is not involved.
+- Fix: vapour walks up its column to the first cell no hotter than its source (64 cells at most) and condenses there
+  as an exchange at the source's temperature; past hotter matter to an open cell it boils off at that surface;
+  otherwise it stays held. The clamp is tallied, signed, in out[9] and out[10] (`heat_clamp_hot_j`,
+  `heat_clamp_cold_j`); `inspect` with `HEAT=1` writes `heat.csv`.
+- Lava now stays at or under the 1150 C it was poured at, and quenches in water much faster (drawn stroke under
+  poured water: mean 144 C at 60 s, was 690 C). ADR 0087 has the numbers; 35 cases compared value by value against
+  the mechanism without it, nothing outside its band, `look/lava-water` and `pairs/lava-over-water` WRONG to PASS.
+
+### What to try
+- 4 lava into 1 water, T on: the lava reads 1150 C at most (on perf-stability it sits at 1200), and the pool boils
+  hard.
+- 1 water poured over a 4 lava stroke: steam leaves at the water's surface and the lava cools under it.
+
 ## heat-pairs
 
 Tickets pixel-game-4#79, #80, #85: hot and cold between materials. Worktree `~/Projects/pixel-game-4-heatpairs`,

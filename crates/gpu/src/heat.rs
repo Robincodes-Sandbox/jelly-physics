@@ -27,8 +27,9 @@ pub(crate) const STATE_BYTES: u64 = std::mem::size_of::<State>() as u64;
 /// The words in a row of `mats`, as heat.wgsl's `Mat`.
 pub(crate) const ROW: usize = 28;
 /// The words of a cell's sums: capacity, heat, conductivity, emissivity; then water and salt units, a carrier in it,
-/// the vapour heat, the fire pixels, and the effusivity (ADR 0082).
-const CELL_WORDS: u32 = 10;
+/// the vapour heat, the fire pixels, the effusivity (ADR 0082), the vapour heat condensed in it and the share it
+/// exchanged (ADR 0087).
+const CELL_WORDS: u32 = 12;
 /// Per cell, f32: the change of temperature, the share exchanged, the open word; then the contact's age s and the
 /// effusivity plus one, twice, read one tick and written the next; the share of held vapour that rose (ADR 0082).
 const DTEMP_WORDS: u64 = 8;

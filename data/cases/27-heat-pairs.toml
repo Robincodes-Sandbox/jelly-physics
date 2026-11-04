@@ -423,3 +423,43 @@ measure = "heat_j"
 [[case.series]]
 name = "steam"
 measure = "boiled_steam_kg"
+
+[[case]]
+id = "pairs/lava-over-water"
+category = "heat"
+title = "a slab of lava laid on a water pool: the lava never gets hotter than it was"
+about = "pixel-game-4#106, ADR 0087. Water boiling under lava sends its vapour up through it; steam at 100 C cannot heat lava at 1150 C, so the lava's hottest stays at 1150 C while the vapour leaves over the slab or condenses in cooler water. The clamps' tallies and the balance show where the heat went."
+gpu_only = true
+world = [60, 30]
+seconds = 30
+sample_hz = 1
+[[case.do]]
+fill = "water"
+rect = [0, 0, 60, 8]
+[[case.do]]
+fill = "lava"
+rect = [10, 8, 50, 16]
+[[case.series]]
+name = "l_max"
+measure = "temp_max_c"
+material = "lava"
+[[case.series]]
+name = "l_mean"
+measure = "temp_mean_c"
+material = "lava"
+[[case.series]]
+name = "w_max"
+measure = "temp_max_c"
+material = "water"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.series]]
+name = "balance"
+measure = "heat_balance_j"
+[[case.expect]]
+series = "l_max"
+reduce = "max"
+range = [0, 1150.01]
+kind = "law"
+basis = "the maximum principle: nothing in the box starts hotter than the lava, and nothing heats it"
