@@ -97,3 +97,15 @@ fn swept_trails_skip_wall_cells_and_capacity_refusals_are_counted() {
     assert_eq!(b.rows.len(), MAX_BUBBLES);
     assert!(b.refused > 0);
 }
+
+#[test]
+fn splitting_a_path_into_ticks_does_not_multiply_bubble_emission() {
+    let pool = Pool { roof: false };
+    let (mut whole, mut split) = (Bubbles::default(), Bubbles::default());
+    whole.trail(&pool, [10.0, 20.0], [30.0, 20.0], 0.04);
+    for i in 0..200 {
+        split.trail(&pool, [10.0 + i as f32 * 0.1, 20.0], [10.0 + (i + 1) as f32 * 0.1, 20.0], 0.04);
+    }
+    assert_eq!(whole.emitted, split.emitted);
+    assert_eq!(whole.emitted, 8);
+}

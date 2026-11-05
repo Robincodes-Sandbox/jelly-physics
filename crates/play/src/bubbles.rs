@@ -71,19 +71,24 @@ impl Bubbles {
             self.refused += 1;
         }
         let spacing_px = SPACING_M / m.pixel_m();
-        let mut next_px = 0.0;
+        // World-anchored spacing survives splitting a path across ticks. Tiny
+        // fragment steps must not restart the spacing and emit 60 bubbles/s.
+        let axis = usize::from((to[1] - from[1]).abs() > (to[0] - from[0]).abs());
+        let mut previous_bin = (from[axis] / spacing_px).floor() as i32;
         for k in 0..n {
-            let along = (k as f32 + 0.5) * 0.5;
-            if along < next_px {
-                continue;
-            }
+            let along = ((k as f32 + 1.0) * 0.5).min(len);
             let u = (along / len).min(1.0);
             let (x, y) = (from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u);
+            let coordinate = if axis == 0 { x } else { y };
+            let bin = (coordinate / spacing_px).floor() as i32;
+            if bin == previous_bin {
+                continue;
+            }
+            previous_bin = bin;
             let c = cell(m, x.floor() as i32, y.floor() as i32);
             if c.kind != Kind::Liquid {
                 continue;
             }
-            next_px = along + spacing_px;
             if self.rows.len() == MAX_BUBBLES {
                 self.refused += 1;
                 continue;

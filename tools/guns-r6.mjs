@@ -17,6 +17,7 @@ try {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url);
     await page.waitForFunction(() => globalThis.jpGuns?.view.bubbles, null, { timeout: 30000 });
+    await page.keyboard.press('KeyX');
     await page.evaluate((kind) => {
       const g = jpGuns, v = g.view, mats = JSON.parse(v.materials());
       const id = (name) => mats.find((m) => m.name === name).id;
@@ -24,14 +25,18 @@ try {
       if (kind === 'sand-wall') {
         v.paint(id('concrete'), x - 12, 0, x - 4, 45);
         v.paint(id('sand'), x, 0, x + 58, 44);
-      } else v.paint(id('water'), x, 0, x + 80, 30);
-      globalThis.__shot = { x: kind === 'sand-wall' ? x - 26 : x - 15, y: kind === 'sand-wall' ? 62 : y, shots: 0 };
+      } else {
+        v.paint(id('concrete'), x - 8, 0, x, 80);
+        v.paint(id('concrete'), x + 80, 0, x + 88, 80);
+        v.paint(id('water'), x, 0, x + 80, 60);
+      }
+      globalThis.__shot = { x: kind === 'sand-wall' ? x - 26 : x + 40, y: kind === 'sand-wall' ? 62 : 75, shots: 0 };
     }, kind);
     await page.waitForTimeout(2500);
     await page.evaluate((kind) => {
       const g = jpGuns;
       g.pick(kind === 'sand-wall' ? 'rifle' : kind);
-      g.aim = kind === 'sand-wall' ? -Math.PI / 6 : 0;
+      g.aim = kind === 'sand-wall' ? -Math.PI / 6 : -Math.PI / 2;
       g.shoot(globalThis.__shot);
       globalThis.__records = [];
       globalThis.__timer = setInterval(() => {

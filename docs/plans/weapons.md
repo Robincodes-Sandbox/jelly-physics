@@ -270,11 +270,12 @@ liquid mass stays unchanged. A version-1 named snapshot is read by drawing. Mark
 (0.2–1 mm, a tenth of mover diameter) are explicit game choices; physical rise is independent of the gun's `slow`.
 The subpixel bubble uses a 1 px display marker, not a claim to a 15 mm physical bubble.
 Sources: Schiller–Naumann via https://link.springer.com/article/10.1007/s00348-021-03274-9 (Schiller–Naumann correction), Stokes limit; contaminated/spherical
-bubble assumption (clean bubbles may rise faster). Queue refusals are visible in `stats.bubblesRefused`.
+bubble assumption (clean bubbles may rise faster). Queue refusals are visible in `stats.bubblesRefused`. World-anchored spacing prevents a tiny fragment step from
+restarting the wake each tick; a law test compares one path with 200 subpaths.
 
 Laws: buoyancy/drag balance, Stokes microbubble limit, viscosity dependence, actual free surface burst, solid roof
 blocking, bounded queue/refusal accounting; same sampler exercised at bullet, pellet, grenade, rocket and fragment
-sizes. No new GPU dispatch in steps 4–5. Next: gate, web build, branch viewer, pad/game checks and stills, then master.
+sizes. Measured water rise at 0.2/0.5/1 mm: 0.016279/0.055197/0.112359 m/s. No new GPU dispatch in steps 4–5. Next: gate, web build, branch viewer, pad/game checks and stills, then master.
 
 ### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
 
