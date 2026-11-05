@@ -993,3 +993,9 @@ consistent face pressure transport follow. Small-pool height0.561m, spread/width
 visible (#167,#168,#156). [Recorded air-fire gallery](viewer/fire-depth/) has the pool and spread strips; these
 cases use air combustion, while the sandbox's default still uses pixel flames. Try the four heat-tool intensities
 (including max) on the viewer; see docs/plans/fire-depth.md before claiming the depth work finished.
+
+## backdrops
+
+#177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
+snowy ridges, five floating monoliths and noise-driven flurries. Forest next. URL choice is temporary; reduced motion
+stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.

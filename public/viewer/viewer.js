@@ -1043,7 +1043,7 @@ if (replayId) {
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
   mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
-  start: $('start').value, backdrop: backdrop.current(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
+  start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
 start();

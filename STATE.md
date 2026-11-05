@@ -1,5 +1,11 @@
 # State
 
+## Backdrops, 5 Nov (#177)
+
+Master 514a907 merged at 1d7774f. Existing hall browser check passes (5 layers, 74 ms build); baseline in
+~/Movies/jelly-backdrops/hall.png. Mountain and weather modules written; native code unchanged. Next: mountain
+still/motion strip, then forest and final timing/checks. Resume: docs/plans/backdrops.md.
+
 ## Guns round six verified, 5 Nov (#176, #175)
 
 Impact smoke/debris 7fbb3a4; shared native bubbles abc4890, spacing 635e578, droplet re-entry 5c79bcf.

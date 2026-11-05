@@ -100,3 +100,13 @@ large, drawImage from the atlas, two canvases (after the mid trees, and last).
 - viewer-check, layout-check (watch the extra top-bar dropdown at 390 px; hide `#bkd` under `body.phone` if it
   overflows), backdrop-check with the branch URL.
 - docs/branches.md section for `backdrops`; `tools/branch-viewers.sh backdrops`.
+
+## 5 Nov: mountain implementation
+
+Merged current master at 1d7774f; the only conflict combined the heat-level and backdrop prefs. Hall baseline
+opened on Metal: five layers, 74 ms build, still `~/Movies/jelly-backdrops/hall.png`; its paint code is unchanged.
+Mountain now has three ridged/faceted ranges with altitude/slope snow caps and couloirs, five floating monoliths
+(including a pierced slab and a seam), valley mist, two noise-driven snow depths (500/160 flakes) and a quarter-row
+half-resolution churning sky. Static layers paint once. Explicit URL choices now beat saved prefs without saving the
+one-load choice; runtime reduced-motion/coarse-pointer changes rebuild once and stop the animation loop.
+Next: open the mountain and motion strip, then forest, full frame timings/checks and merge.

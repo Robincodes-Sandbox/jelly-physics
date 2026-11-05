@@ -23,9 +23,11 @@ const SERIES = 1800;
 
 const q = new URLSearchParams(location.search);
 const WANTED = q.get('backdrop') !== '0' && (Number(q.get('flats')) || 1) <= 1;
-const motion = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(pointer: coarse)').matches;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)');
+const motion = () => !reduced.matches && !coarse.matches;
 let chosen = NAMES.includes(q.get('backdrop')) ? q.get('backdrop') : 'hall';
-const forced = chosen !== 'hall';
+const forced = NAMES.includes(q.get('backdrop'));
+let remembered = 'hall';
 
 // The state of the one backdrop on the page, and what it was attached with, for `use`.
 let st = null, args = null;
@@ -51,7 +53,7 @@ function wake() {
   requestAnimationFrame(tick);
 }
 function tick(now) {
-  if (!st || !st.box.isConnected) { running = false; return; }
+  if (!st || !st.motion || !st.box.isConnected) { running = false; return; }
   const c0 = performance.now();
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
@@ -149,10 +151,13 @@ export function attach(canvas, view, W, H) {
 export const on = () => !!st;
 export const current = () => chosen;
 // The stored choice, taken at load unless the address picked one.
-export function choose(name) { if (!forced && NAMES.includes(name)) chosen = name; }
+export function choose(name) { if (NAMES.includes(name)) { remembered = name; if (!forced) chosen = name; } }
+export const stored = () => remembered;
 // Another backdrop in place of this one, the sim untouched.
 export function use(name) {
-  if (!NAMES.includes(name) || name === chosen) return;
+  if (!NAMES.includes(name)) return;
+  remembered = name;
+  if (name === chosen) return;
   chosen = name;
   if (args) attach(...args);
 }
@@ -170,3 +175,6 @@ export function under(g, w, h) {
   });
   g.restore();
 }
+
+// Preference changes apply immediately, including stopping an already running weather loop.
+for (const media of [reduced, coarse]) media.addEventListener('change', () => { if (args) attach(...args); });
