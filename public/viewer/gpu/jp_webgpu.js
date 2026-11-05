@@ -671,8 +671,9 @@ export class GpuView {
         return ret !== 0;
     }
     /**
-     * The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S],...]}`, every
-     * grain of a row that holds pore water, y up; empty before.
+     * The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S],...],
+     * "water":[[x_px,y_px],...]}`, every grain of a row that holds pore water and every particle of the pore fluid, y
+     * up; empty before.
      * @returns {string}
      */
     take_pore() {

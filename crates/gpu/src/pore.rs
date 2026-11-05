@@ -24,6 +24,8 @@ pub(crate) struct Pore {
     ops: Vec<Op>,
     /// Per material id its porosity, dry density excess and water's rho_w / rho_ref, for reading S back from d.
     sat: Vec<[f32; 3]>,
+    /// The pore fluid's material id, 0 for none.
+    pub fluid: u16,
 }
 
 /// The rows pore.wgsl reads, row 0 the header: per material id its kind (1 a pore grain, 2 the pore fluid, 3 what a
@@ -83,7 +85,8 @@ impl Pore {
             Op { pipe: gpu.pipe(&m, "apply"), bind: b, groups: groups(capacity) },
         ];
         let sat = rows.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect();
-        Pore { on, tab, header, ops, sat }
+        let fluid = rows.iter().position(|r| r[0] == 2.0).unwrap_or(0) as u16;
+        Pore { on, tab, header, ops, sat, fluid }
     }
 
     /// A grain's saturation S from its density excess `d` (`apply` writes dry base + theta rho_w / rho_ref), None for a

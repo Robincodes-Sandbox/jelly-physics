@@ -88,12 +88,15 @@ impl Live {
     }
 
     /// As `take_particles`, for the page's wetness read-out (pixel-game-4#153): each pore grain's position in pixels
-    /// and its saturation S, read from its density excess.
-    pub fn take_saturations(&mut self) -> Option<(u64, Vec<[f32; 3]>)> {
+    /// and its saturation S, read from its density excess; and each particle of the pore fluid's position in pixels.
+    #[allow(clippy::type_complexity, reason = "the copy's label, grains and fluid, unpacked at the one caller")]
+    pub fn take_saturations(&mut self) -> Option<(u64, Vec<[f32; 3]>, Vec<[f32; 2]>)> {
         let (label, parts) = self.take_parts()?;
         let s = self.matter.p.s;
         let pore = &self.matter.pore;
-        Some((label, parts.iter().filter_map(|p| pore.saturation(p.m as u16, p.d).map(|v| [p.x[0] / s, p.x[1] / s, v])).collect()))
+        let grains = parts.iter().filter_map(|p| pore.saturation(p.m as u16, p.d).map(|v| [p.x[0] / s, p.x[1] / s, v])).collect();
+        let fluid = parts.iter().filter(|p| pore.fluid != 0 && p.m as u16 == pore.fluid).map(|p| [p.x[0] / s, p.x[1] / s]).collect();
+        Some((label, grains, fluid))
     }
 
     fn take_parts(&mut self) -> Option<(u64, Vec<Part>)> {
