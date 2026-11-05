@@ -65,34 +65,70 @@ Step 3 (cheaper substep) lowers both quiet and blast frames but cannot reach 1.5
 tick is 3 substeps, so the blast must hand the GPU nothing over about 10.8 m/s at high (14 m/s for 3 at the floor
 speed's 1.5x).
 
-## Step 0 design (not built yet)
+## Step 0 as built (a16d330, 00bde2a)
 
-In jp-play, so the viewer and the bench share it:
+In jp-play, so the viewer and the bench share it (`crates/play/src/blast.rs`, `heave.rs`):
 
 1. `Matter::calm_m_s()` (default infinite): the fastest a particle may move without raising the substeps over the
-   floor, `floor x cfl x h / dt`, from a new `jp_gpu::Matter::calm_m_s(dt)` beside `size_substeps`.
-2. Rays: 64 from the charge, each with crater_share x E / 64. A ray spends, per step, resistance x the 3D cone volume
-   it sweeps, (4 pi / 64) (r2^3 - r1^3) / 3, so in uniform ground with the upper half vented the crater is the
-   existing hemisphere formula exactly. A ray out into the open (a few pixels of empty) is vented and hands its energy
-   on; a ray meeting ground with zero resistance, or at least `HARD_RATIO` times the charge's seat (the softest
-   breakable within a cell of it), cracks only `CRACK` (one solver cell) into it if it can pay, then stops and hands
-   the rest to the rays still going (impedance mismatch: a stiff layer reflects the wave). Leftover nobody can take is
-   the air shock's.
-3. Resistance: a cratering column (J/m3), defaulting to `impact_pa`, set on the soils and sands from scaled crater
-   sizes for surface bursts (apparent diameter about 0.8 to 1 m per kg^(1/3) in dry soil, so 32 g gives about 0.3 m:
-   inside game-check's band). Never by name.
-4. Growth: the crater grows over `max(3, ceil(Rmax / (calm x dt)))` ticks (#52: never one); each tick the band it
-   grows into is broken (ground) or kicked (loose), outward from the charge at the growth speed, at most `calm`. A
-   `Heave` held in `Flight` and stepped in `Flight::step`.
-5. Throw: a few of the broken pixels on vented rays (a share, deterministic) leave as ballistic ejecta at the
-   energy-accounted throw speed: a CPU set in jp-play (`Ejecta`, gravity and the overhead band's Newton drag), placed
-   back into the solver where they meet matter, mass exact, momentum booked (what lands on ground goes to the earth).
-   The viewer draws them from `fly()`'s output; the bench paints them onto its stills.
+   floor, from `jp_gpu::Matter::calm_m_s(dt)` = floor x cfl x h / dt beside `size_substeps` (7.2 m/s at high).
+2. `rays()`: 64 rays from the charge, each with crater_share x E / 64, spending per half-pixel step resistance x its
+   3D cone, (4 pi / 64) (r2^3 - r1^3) / 3, so a surface charge digs the hemisphere of `crater_radius_m` exactly. A ray
+   is turned back at unbreakable ground, the world's edge, 0.1 m of open (`VENT_M`), or 2 cm (`CRACK_M`) into ground
+   at least 2x (`HARD_RATIO`) the seat's resistance (the softest breakable within 2 px of the charge). What a
+   turned-back ray carries goes, in up to 8 rounds, to the rays that ran out of energy, which march on with it. What
+   nobody can spend (about 3 to 5 percent, the last step's grain) is the air's.
+3. Resistance: a new optional material column `crater_pa` (J/m3), else `impact_pa`. Set on packed sand 5e6, packed
+   soil 6e6, sod 7e6, packed gravel 9e6 from cube-root crater scaling (about 0.9 m/kg^(1/3) across for surface
+   charges in dry soil): 32 g digs a bowl 0.29 m across in packed soil (was 0.17 on impact_pa, 0.105 in game-check).
+   A liquid costs max(impact_pa, 1/2 rho 15^2): 32 g on sand under water heaves the water to 0.46 m, near the Willis
+   bubble radius for that charge (3.3 (W / (Z + 10))^(1/3) m, about 0.48 m), from memory.
+4. `Heave`: the crater grows band by band over max(3, ceil(R / (v dt))) ticks, at most 12 (#52); each tick the band
+   is broken (whole cells, debris placed) or kicked (loose ground and liquid), outward from the charge at
+   v = min(throw speed, calm, 15 m/s). Held in `Flight::heaves`, stepped at the start of `Flight::step`. The throw's
+   energy is booked as 1/2 M v^2 at that speed; the rest of the throw share goes to the air.
+5. Not built yet: the few fast ballistic ejecta (step 2). Real ejecta from a 0.3 m crater leave at about 4 m/s
+   (game-check's throw band cites Housen and Holsapple), so a heave at calm (7.2 m/s) already throws what a player
+   expects; the old 84 m/s in packed soil was the energy share on a too-small crater.
 
-Then re-measure; keep it only if it reads right and holds 1.5x.
+Tests (`crates/play/tests/blast.rs`): soil over rock (the rock cracked at most 2 cm plus a cell, more of the soil
+layer gone than without the rock), a charge at a concrete wall (a bite out of the face, the far side and the floor
+whole), sand under water (both kicked, nothing broken), a ray's hand-over (steel on the left, the right reaches
+further), and in every case: deterministic, never one tick, nothing faster than calm, every broken pixel placed once,
+the account closed.
+
+## After step 0 (00bde2a, 5 Nov 11:00, load 2.5 to 2.9)
+
+Same bench, same scenarios, `target/aabench_blast/after/*.csv`.
+
+| run | ticks | substeps mean / max | dispatches mean / max | wall ms mean / max | p99 m/s max | max m/s | over floor max | regions asleep mean |
+|---|---|---|---|---|---|---|---|---|
+| barrage at rest | 30 | 2.00 / 2 | 1789 / 1789 | 10.31 / 11.98 | 0.0 | 0.0 | 0 | - |
+| barrage during blasts | 228 | 2.01 / 3 | 1797 / 2648 | 11.23 / 22.04 | 7.2 | 7.2 | 196 | 365 |
+| layers during blast | 60 | 2.00 / 2 | 1283 / 1283 | 9.51 / 10.32 | 7.2 | 7.2 | 2 | 5 |
+| wall during blast | 60 | 2.00 / 2 | 1283 / 1283 | 9.41 / 9.87 | 7.2 | 7.2 | 0 | 0 |
+| sandwater during blast | 60 | 2.00 / 2 | 1789 / 1789 | 11.13 / 11.79 | 2.0 | 7.2 | 191 | 1595 |
+
+- Barrage: 1.09x the quiet frame on the mean (was 3.96x), 3 substeps once in 228 ticks (was 24). The 22 ms ticks
+  are single ticks at 2 substeps and no extra dispatches: 320, 326 and 440 follow the bench's own `STILLS` captures
+  (b+120, b+6, b+120 of the blasts at 199, 319 and 319; tick 61 spikes the same in the baseline, after the "before"
+  capture), 380 has no capture and sits in a 3-tick bump (15, 21.5, 14 ms): machine noise or the wake below.
+- Layers and wall: 2 substeps throughout. Their 9.4 ms against the 5.6 ms quiet frame is not the blast: the quiet
+  scene has no particles, and any particle at all costs the full particle pipeline, 8.7 ms at 2 substeps, the
+  same as the baseline's tail once its debris settled. Against the settled scene it is 1.07x. Only step 3 (a cheaper
+  fixed cost a substep) moves that.
+- Sandwater: nothing over 7.2 m/s; the 191 over the floor are water at the calm speed for a tick or two.
+- Regions asleep in the barrage fell from 528 to 365: the 0.29 m crater wakes more than the 0.17 m one did, and the
+  debris keeps them awake. Step 4 (wake only what the blast reaches) is the lever if that ever costs; at 2 substeps
+  it does not show in the frame time.
+
+So the 1.5x gate holds on the mean in every scenario; steps 1 and 2 have nothing left to buy here (no particle is
+placed over calm, so there are no spurious fast particles to chase and no fast throw to take off the GPU).
 
 ## Status
 
-- Done: the bench, the baseline above, stills in `~/Movies/jelly-blastperf/before/`.
-- Next: step 0 as designed, then the after table, tests (ray hand-off, soil over rock, concrete wall, sand under
-  water; ballistic arc against the continuum; mass and momentum across leave and rejoin), the gate and the checks.
+- Done: the bench, the baseline, step 0 (rays, crater_pa, the heave over 3 to 12 ticks, capped at calm), its tests,
+  the after table, stills in `~/Movies/jelly-blastperf/before/` and `after/`.
+- Next: the gate, web build, `docs/branches.md`, branch viewer, viewer-check, pad-check, game-check, browser frame
+  times under a barrage on high (`HIGH=1 node tools/guns-stills.mjs <url> sand <out> launcher 90 <hold_s>`, master
+  against `/b/blastperf/`).
+- Left for later, not needed for 1.5x: step 2's ballistic ejecta (job 5 may still want them for guns), step 3, step 4.
