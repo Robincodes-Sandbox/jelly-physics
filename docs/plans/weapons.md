@@ -178,7 +178,7 @@ alone does not shorten that distance. The current row's 5 m/s, 4 g fuel and `hol
 | normal-force slope | 2 / rad | MODEL CHOICE, tune only against recorded decay/weathercocking, not a fake path wave |
 | tip-off / thrust error | at most 2 deg/s / 0.15 deg | GAME CHOICES, deterministic seed stream; pitch only, no 3D roll |
 | guidance | at most 3 deg/s and 10% fin authority | GAME CHOICE: the real round is unguided; torque, not a position correction |
-| self-destruct | 4.5 s physical | GAME CHOICE within reported fuze variation; also retire top/side exits with mass counted |
+| self-destruct | 4.5 s physical | GAME CHOICE within [VMZ VP-7M](https://vmz.bg/en/production/fuzes-igniters-and-pyro-delay-mechanisms/vzrivatel-vp-7m)'s 3.5–8 s range; retire world exits with mass counted |
 | impact fuze default | delay, 0.010 s physical | GAME CHOICE for a buried burst; real piezo nose/base initiates at impact |
 | soot / chemical energy | 0.01 kg/kg / 5 MJ/kg | MODEL CHOICES pending primary propellant data; account all burnt mass, heat and jet energy |
 
@@ -196,8 +196,9 @@ adds a small capped torque toward the captured aim point. Fuel removal changes m
 the removed mass and opposite momentum. Booster/backblast balances the shot, giving zero net mount recoil.
 
 The real [piezo nose/base fuze](https://www.gichd.org/fileadmin/user_upload/Explosive_Ordnance_Guide_for_Ukraine__GICHD_-_Third_edition__v06_WEB.pdf)
-is for surface initiation/HEAT stand-off; no checked microsecond latency or exact arming range is claimed here.
-Sandbox arming at launch is a game choice. `superquick` remains selectable data. The delayed default penetrates
+is for surface initiation/HEAT stand-off; no checked microsecond latency is claimed here. VMZ's VP-7M specifies
+instantaneous impact action and 2.5–15 m arming. Sandbox arming at launch is a game choice. `superquick` remains
+selectable data. The delayed default penetrates
 through the shared impact law for its actual delay; no fixed seat depth or fixed two-tick stop. See objects.md
 and ADR 0096 for the ownership transition, thermal model and mass ledger.
 

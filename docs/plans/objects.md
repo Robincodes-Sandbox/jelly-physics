@@ -95,7 +95,8 @@ Keep the launcher's 1.5 s first-contact countdown and three flashes as `timed_co
 Offer `superquick` for realistic surface initiation. RPG default is `delay`, 0.010 s of **physical impact time**,
 a **game choice**: continue penetration/deceleration until that time elapses, then burst at the actual nose/warhead
 position. Its real piezoelectric nose/base fuze initiates on impact [S1, S4], rather than burying the whole HEAT
-round; no shaped-charge jet is claimed. Do not multiply the fuze's delay by a game tick or turn it into a fixed
+round; no shaped-charge jet is claimed. Real artillery fuzes such as the M739 offer a 0.05 s delay [S7]; this
+justifies the delay mechanism, not calling it real PG-7V behaviour. Do not multiply the fuze's delay by a game tick or turn it into a fixed
 depth. Split a segment at fuze expiry. A stopped round waits the remainder. Self-destruct uses the declared clock.
 
 Blastperf's resistance rays already distinguish surface, buried and confined charges. Keep that contract; measure
@@ -104,7 +105,8 @@ buried depth, cavity width and venting rather than imposing a second crater shap
 Body cells exchange heat with sampled neighbouring material through conductance, with casing/filler heat capacity
 and interface area explicit. The filler, not the lava temperature or surface sample, triggers cook-off. Initial
 `cookoff_k = 473.15 K` is a **game threshold**, approximately 200 C, not a universal Comp B ignition temperature:
-thermal explosion depends on heating rate, geometry and confinement [S5]. A lumped casing/filler network is a
+thermal explosion depends on heating rate, geometry and confinement [S5], whose table 2 reports 159–169 C onset
+in its confined slow-heating experiments. A lumped casing/filler network is a
 labelled approximation; the heat lost by the environment equals heat gained by the body. Cook-off bypasses fuze
 arming; a reduced burn/deflagration yield must be a named game choice with the rest in the heat account.
 
@@ -214,8 +216,11 @@ boundary events counted. Until those runs exist, these are acceptance criteria, 
 - S3: [US Army FM 3-22.31, chapter 3](https://wiki.w9cr.net/images/8/8f/FM_3-22.31_40mm_Grenade_Launcher_M203_February_2003.pdf):
   M406/M433 construction and arming range. Complete-cartridge dimensions are not projectile dimensions.
 - S4: [GICHD ordnance guide, VP-7M entry](https://www.gichd.org/fileadmin/user_upload/Explosive_Ordnance_Guide_for_Ukraine__GICHD_-_Third_edition__v06_WEB.pdf):
-  piezo nose and base element, impact initiation, self-destruct. Do not claim a verified microsecond latency here.
+  piezo nose and base element, impact initiation, self-destruct. [Manufacturer VMZ's VP-7M row](https://vmz.bg/en/production/fuzes-igniters-and-pyro-delay-mechanisms/vzrivatel-vp-7m)
+  specifies instantaneous impact action, 2.5–15 m arming and 3.5–8 s self-destruct. Do not claim a verified microsecond latency here.
 - S5: [LLNL scaled thermal explosion experiments](https://www.osti.gov/servlets/purl/15006365):
   Comp B confinement/heating-rate dependence; the initial 200 C threshold remains a game simplification.
 - S6: [Honda GX25 owner's specifications](https://www.honda-engines-eu.com/files/files/owners-manual-gx25-35-50-en-fr-es-37z3v6010.pdf):
   0.72 kW at 7000 rpm, peak 1 N m at 5000 rpm. Gearing and toy performance are our choices.
+- S7: [US Army TM 43-0001-28, M739/M739A1 entry](https://wiki.w9cr.net/images/6/68/TM_43-0001-28_Army_Ammunition_Data_Sheets.pdf):
+  the M739 selects superquick or 0.05 s delay. This is an example of a real delay fuze, not the RPG's fuze.
