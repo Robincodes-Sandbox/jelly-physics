@@ -122,7 +122,12 @@ fn run(c: &Case) -> Result<bool, String> {
         wall(&mut live, 60, by0 - 4, 206, by0);
         wall(&mut live, 210, by0 - 4, 356, by0);
         heap(&mut live, 208, by0, 80, 50, sand.0);
-        tap = Some(jp_gpu::Rows { x: 204, y: by1 + 40, width: 8, rows_per_s: 1.5 * hz as f32 });
+        tap = Some(jp_gpu::Rows {
+            x: 204,
+            y: by1 + std::env::var("DARCY_DROP").ok().and_then(|v| v.parse().ok()).unwrap_or(40),
+            width: 8,
+            rows_per_s: 1.5 * hz as f32,
+        });
         face_m = 0.0;
         liquid_rect = (0, 0, 0, 0);
     } else if c.mode == Mode::Under {
@@ -181,7 +186,9 @@ fn run(c: &Case) -> Result<bool, String> {
             if m == sand.0 {
                 ns += 1;
                 e.0 += 1.6;
-                if px < bx0 || px >= bx1 || py >= by1 + 2 || py < by0 {
+                // Over a shelf, the sand through its hole; else the sand out of the bed's box.
+                let gone = if shelf > 0 { py < by0 - 4 } else { px < bx0 || px >= bx1 || py >= by1 + 2 || py < by0 };
+                if gone {
                     out_n += 1;
                 }
             } else if m == liq.0 {

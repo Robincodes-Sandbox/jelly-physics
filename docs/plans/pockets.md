@@ -215,9 +215,38 @@ Brief: `docs/plans/round-two-claude.md` section 5. Rules: `docs/codex/2026-11-05
   Every tick to `target/darcy/<case>.csv`; at the end F (liquid depth through the face) against Green-Ampt with no
   suction (porosity 0.4) and K = k rho g / mu; stills to `~/Movies/jelly-darcy/`. Run it through gpuwait as
   `target/release/examples/inspect-darcy` (a copy) so other agents' gpuwait sees it: `/tmp/darcy-run.sh`-style.
-- Measured: (pending, first run)
-- Done: harness.
-- Next: measure before; find what carries the liquid sideways; limit relative flow by k and mu, mass exact.
+- Cases now also `water-pile-<s>` (Robin's heap over a hole, tapped; `DARCY_DROP` sets the tap's height, default
+  40 px) and `lava-under-<px>` (a lava pool with a heap placed on it). Over a shelf `sand_out_n` is sand through the
+  hole. Pours spawn one whole row every third tick (`pour_rows` drops fractions: 20 rows/s poured nothing).
+- Measured, 30 s (target/darcy/*.before.csv, *.after1.csv; F is liquid in sand-majority bins as a depth):
+
+  | case | K m/s | Green-Ampt F | F before | front before | F after PIC | front after | notes |
+  |---|---|---|---|---|---|---|---|
+  | water-pour-4 | 8.24e-5 | 30 mm | 1.1 mm | 8 px in 1 s | 0.5 mm | 5 px peak, 1 at end | the impact shot (0.12 m/s) cut; then pushed back out |
+  | water-pour-8 | | 41 mm | 1.1 mm | 8 | 0.4 mm | 2 | |
+  | water-side-20 / 80 | | 34 / 55 mm | 1.0 / 3.0 mm | 1 / 3 | 0.5 / 2.0 mm | 1 / 2 | |
+  | water-down-20 | | 26 mm | 0 | 0 | | | placed at rest: asleep, no pore cell forms |
+  | water-pile-4 | | | | 50 px in 2 s | | 49 | 1714 / 1706 of 1920 out of the hole, before / after |
+  | lava-pour-4 | 7.4e-10 | 0.08 mm | 4.6 mm | 40 (whole bed) | 4.4 mm | 40 | lava and sand swap places during the pour |
+  | lava-hole-4 | | 0.08 mm | 3.8 mm | 40 | 3.3 mm | 40 | 1271 / 1157 lava out of the hole |
+  | lava-side-20 | | 0.10 mm | 2.0 mm | 2 | 1.5 mm | 7 | |
+  | lava-under-12 | | | 0 | 0 | | | placed under a heap it stays put |
+
+- Done: harness; `g2p.wgsl` liquid in a pore cell takes the grid velocity (PIC, no FLIP), so it carries no momentum
+  of its own through the grains; its only motion relative to them is the Darcy slip. This removes the impact shot
+  (water front 8 px in the first second to 5, ending at 1) and changes nothing else measured. Gate not yet run on it.
+- Found, not yet fixed:
+  1. Water's bulk infiltration is about zero, not Darcy's: a liquid particle among grains adds a pixel of volume
+     (stage 0), so the volume correction pushes it back out. Only the wetting step (absorption) can fix that.
+  2. Robin's pile over a hole is not pore flow: the tap 40 px up arrives at 3.4 m/s and digs a crater (the front
+     moves 25 px/s with the sand), and the heap drains through the 6 cm hole as an hourglass. Next: `water-pile-0`
+     (dry: does the heap drain alone?) and `DARCY_DROP=4 water-pile-4` (a gentle tap).
+  3. Lava swaps with the bed during a pour (sand parcels at 1600 kg/m3 float on 2700), not through FLIP. Suspect:
+     friction.wgsl `column` sets `wet` for every cell below the first liquid in a column, at once, with u at the
+     reference (water) density: pore pressure as if the bed were already saturated, at any permeability. Next: gate
+     `wet` on the cell being a pore cell (that is friction.wgsl, the cohesion agent's ground: agree it first), measure.
+- Next: the three above, then tests (water flux at two heads under Green-Ampt, lava F under 5x its Green-Ampt,
+  mass exact), after stills, gate, web build, viewers.
 
 ### The wetting step (#160 stage 1), written up, not built (it needs job 4, #183's settled cohesion)
 
