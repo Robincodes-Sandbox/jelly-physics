@@ -9,7 +9,7 @@ use jp_world::World;
 
 const MAGIC: &[u8; 8] = b"JPSTATE\0";
 /// The layout of the file; bumped when it changes. Distinct from the physics version, which the header carries.
-pub const SAVE_FORMAT: u32 = 1;
+pub const SAVE_FORMAT: u32 = 2;
 
 /// What a reader needs to build the sim a save goes into.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,7 +36,7 @@ impl SaveHeader {
             return Err("not a jp state file".into());
         }
         let format = r.u32()?;
-        if format != SAVE_FORMAT {
+        if !(1..=SAVE_FORMAT).contains(&format) {
             return Err(format!("save format {format}, this build reads {SAVE_FORMAT}"));
         }
         Ok(SaveHeader { format, physics: r.u32()?, scene: r.u32()?, scene_name: r.str()?, pixel_size_m: r.f32()?, tick: r.u64()? })
@@ -69,6 +69,13 @@ impl Sim {
             w.i32(b.mask.h);
             w.u16s(&b.mask.material);
             w.u8s(&b.mask.seed);
+            w.u8(u8::from(b.mask.units.is_some()));
+            if let Some(units) = &b.mask.units {
+                w.u32(units.len() as u32);
+                for &unit in units {
+                    w.u64(unit);
+                }
+            }
             for x in [p.x_m, p.y_m, p.cos, p.sin, p.vx_m_s, p.vy_m_s, p.spin_rad_s] {
                 w.f32(x);
             }
@@ -102,7 +109,14 @@ impl Sim {
         let next = r.u32()?;
         for _ in 0..r.u32()? {
             let id = r.u32()?;
-            let mask = Mask { w: r.i32()?, h: r.i32()?, material: r.u16s()?, seed: r.u8s()? };
+            let mut mask = Mask { w: r.i32()?, h: r.i32()?, material: r.u16s()?, seed: r.u8s()?, units: None };
+            if head.format >= 2 && r.u8()? != 0 {
+                let n = r.u32()? as usize;
+                if n != mask.material.len() {
+                    return Err(format!("body {id}'s represented mass is not its size"));
+                }
+                mask.units = Some((0..n).map(|_| r.u64()).collect::<Result<_, _>>()?);
+            }
             if mask.material.len() != (mask.w.max(0) * mask.h.max(0)) as usize || mask.seed.len() != mask.material.len() {
                 return Err(format!("body {id}'s mask is not its size"));
             }

@@ -1,0 +1,214 @@
+//! Deterministic mask edits, represented mass and connected pieces (ADR 0096).
+use crate::{Bodies, Mask, Pose};
+use jp_materials::{Settings, Table};
+
+/// Microgram quantum: 2.2 kg is 2.2 billion units, exactly transferable through fuel, edits and debris.
+pub const KG_PER_UNIT: f64 = 1.0e-9;
+/// New edit API bounds, not a change to the rigid or matter solver's guards.
+pub const EDIT_CELLS_MAX: usize = 65_536;
+pub const SPLIT_PIECES_MAX: usize = 128;
+
+#[derive(Clone, Debug)]
+pub struct Piece {
+    pub mask: Mask,
+    /// Cropped frame's origin in the old mask, pixels.
+    pub offset_px: [i32; 2],
+    /// New occupied cell index -> original cell index, for component/mount membership.
+    pub cells: Vec<(u32, u32)>,
+}
+
+pub struct Edit {
+    /// Removed matter still has an owner. The caller must transfer it or keep this record pending.
+    pub removed: Mask,
+    /// Largest component first; ties use its lowest original cell index.
+    pub pieces: Vec<Piece>,
+}
+
+pub struct BodyEdit {
+    pub removed: Mask,
+    pub old_pose: Pose,
+    /// Stable original id for the first piece; new monotonically allocated ids for the rest.
+    pub pieces: Vec<(u32, Piece)>,
+}
+
+impl Mask {
+    pub fn total_units(&self) -> Option<u64> {
+        self.units.as_ref().map(|u| u.iter().sum())
+    }
+
+    /// Allocate a fixed integer total by positive cell weights, with largest remainders and cell-order ties.
+    pub fn represent(&mut self, total: u64, weights: &[f64]) -> Result<(), String> {
+        if weights.len() != self.material.len() || weights.len() > EDIT_CELLS_MAX {
+            return Err("represented mask size outside edit contract".into());
+        }
+        let sum: f64 = weights.iter().zip(&self.material).filter(|(_, m)| **m != 0).map(|(w, _)| *w).sum();
+        if !sum.is_finite() || sum <= 0.0 || weights.iter().any(|w| !w.is_finite() || *w < 0.0) {
+            return Err("represented cell weights must be finite and nonnegative".into());
+        }
+        let mut units = vec![0; weights.len()];
+        let mut remainders = Vec::new();
+        for (i, (&w, &m)) in weights.iter().zip(&self.material).enumerate() {
+            if m == 0 || w == 0.0 {
+                continue;
+            }
+            let exact = total as f64 * w / sum;
+            units[i] = exact.floor() as u64;
+            remainders.push((i, exact.fract()));
+        }
+        remainders.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let left = total.checked_sub(units.iter().sum()).ok_or("represented mass overflow")?;
+        if left > remainders.len() as u64 {
+            return Err("represented mass precision exhausted".into());
+        }
+        for &(i, _) in remainders.iter().take(left as usize) {
+            units[i] += 1;
+        }
+        self.units = Some(units);
+        Ok(())
+    }
+
+    /// Batch removal followed by bounded four-neighbour connected components. Input order is irrelevant.
+    pub fn edited(&self, remove: &[u32]) -> Result<Edit, String> {
+        let n = self.material.len();
+        if n > EDIT_CELLS_MAX
+            || remove.len() > n
+            || self.w <= 0
+            || self.h <= 0
+            || n as i64 != i64::from(self.w) * i64::from(self.h)
+            || self.units.as_ref().is_some_and(|u| u.len() != n)
+        {
+            return Err("mask exceeds edit contract".into());
+        }
+        let mut kept = self.clone();
+        let mut removed = self.clone();
+        removed.material.fill(0);
+        if let Some(u) = &mut removed.units {
+            u.fill(0);
+        }
+        for &i in remove {
+            let i = i as usize;
+            if i >= n {
+                return Err("mask edit cell outside frame".into());
+            }
+            removed.material[i] = self.material[i];
+            kept.material[i] = 0;
+            if let (Some(a), Some(b)) = (&mut kept.units, &mut removed.units) {
+                b[i] = self.units.as_ref().expect("matching unit layout")[i];
+                a[i] = 0;
+            }
+        }
+        let mut seen = vec![false; n];
+        let mut components = Vec::new();
+        for first in 0..n {
+            if seen[first] || kept.material[first] == 0 {
+                continue;
+            }
+            if components.len() == SPLIT_PIECES_MAX {
+                return Err("mask split piece capacity reached".into());
+            }
+            let mut queue = vec![first];
+            seen[first] = true;
+            let mut head = 0;
+            while head < queue.len() {
+                let i = queue[head];
+                head += 1;
+                let (x, y) = (i as i32 % self.w, i as i32 / self.w);
+                for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                    let (x, y) = (x + dx, y + dy);
+                    if x < 0 || y < 0 || x >= self.w || y >= self.h {
+                        continue;
+                    }
+                    let j = (y * self.w + x) as usize;
+                    if !seen[j] && kept.material[j] != 0 {
+                        seen[j] = true;
+                        queue.push(j);
+                    }
+                }
+            }
+            queue.sort_unstable();
+            components.push(queue);
+        }
+        components.sort_by(|a, b| b.len().cmp(&a.len()).then(a[0].cmp(&b[0])));
+        let pieces = components
+            .into_iter()
+            .map(|cells| {
+                let x0 = cells.iter().map(|i| *i as i32 % self.w).min().expect("nonempty component");
+                let x1 = cells.iter().map(|i| *i as i32 % self.w).max().expect("nonempty component") + 1;
+                let y0 = cells[0] as i32 / self.w;
+                let y1 = cells[cells.len() - 1] as i32 / self.w + 1;
+                let (w, h) = (x1 - x0, y1 - y0);
+                let mut mask = Mask {
+                    w,
+                    h,
+                    material: vec![0; (w * h) as usize],
+                    seed: vec![0; (w * h) as usize],
+                    units: self.units.as_ref().map(|_| vec![0; (w * h) as usize]),
+                };
+                let mut mapping = Vec::new();
+                for i in cells {
+                    let j = ((i as i32 / self.w - y0) * w + i as i32 % self.w - x0) as usize;
+                    mask.material[j] = kept.material[i];
+                    mask.seed[j] = kept.seed[i];
+                    if let (Some(a), Some(b)) = (&mut mask.units, &kept.units) {
+                        a[j] = b[i];
+                    }
+                    mapping.push((j as u32, i as u32));
+                }
+                Piece { mask, offset_px: [x0, y0], cells: mapping }
+            })
+            .collect();
+        Ok(Edit { removed, pieces })
+    }
+}
+
+impl Bodies {
+    /// Remove a particular handle; the returned mask/pose still own all of its matter.
+    pub fn take(&mut self, id: u32) -> Option<(Mask, Pose)> {
+        let i = self.bodies.iter().position(|b| b.id == id)?;
+        let p = self.get(id)?.1;
+        let body = self.bodies.remove(i);
+        self.world.remove_body(body.handle);
+        self.reindex();
+        Some((body.mask, p))
+    }
+
+    /// Replace one mask atomically, with every piece inheriting its rigid point velocity and angular velocity.
+    pub fn edit(&mut self, table: &Table, settings: &Settings, id: u32, remove: &[u32]) -> Result<BodyEdit, String> {
+        let (b, p) = self.get(id).ok_or("body edit handle missing")?;
+        let edit = b.mask.edited(remove)?;
+        let old = b.mass;
+        let s = settings.pixel_size_m;
+        let mut poses = Vec::new();
+        for piece in &edit.pieces {
+            let mass = piece.mask.mass(table, f64::from(s));
+            if mass.mass_kg <= 0.0 {
+                return Err("edited piece has zero mass".into());
+            }
+            let offset = piece.offset_px.map(|v| v as f32 * s);
+            let d = [offset[0] + mass.com_m[0] as f32 - old.com_m[0] as f32, offset[1] + mass.com_m[1] as f32 - old.com_m[1] as f32];
+            let r = [p.cos * d[0] - p.sin * d[1], p.sin * d[0] + p.cos * d[1]];
+            poses.push(Pose {
+                x_m: p.x_m + p.cos * offset[0] - p.sin * offset[1],
+                y_m: p.y_m + p.sin * offset[0] + p.cos * offset[1],
+                vx_m_s: p.vx_m_s - p.spin_rad_s * r[1],
+                vy_m_s: p.vy_m_s + p.spin_rad_s * r[0],
+                sleeping: false,
+                ..p
+            });
+        }
+        self.take(id).expect("validated edit handle");
+        let mut pieces = Vec::new();
+        for (i, (piece, pose)) in edit.pieces.into_iter().zip(poses).enumerate() {
+            let next = if i == 0 {
+                id
+            } else {
+                let next = self.next_id;
+                self.next_id += 1;
+                next
+            };
+            self.insert(table, settings, piece.mask.clone(), pose, next).ok_or("edited piece has zero mass")?;
+            pieces.push((next, piece));
+        }
+        Ok(BodyEdit { removed: edit.removed, old_pose: p, pieces })
+    }
+}
