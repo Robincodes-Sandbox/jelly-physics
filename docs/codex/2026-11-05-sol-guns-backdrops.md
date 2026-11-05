@@ -5,7 +5,7 @@ world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. Five jobs left f
 (2026-11-04-214233), his backdrop request, blast performance and his note on granular streams, in this order. Push after every step.
 
 **Status, 5 Nov 10:00:** jobs 1 to 3 are done and on master (921836c); the guns and backdrops worktrees are
-removed. Start at job 4.
+removed. Job 4 was taken by a Claude agent on branch `blastperf` (5 Nov 10:10): check that branch and docs/plans/blast-perf.md before starting it.
 
 ## Read first, and only this
 
