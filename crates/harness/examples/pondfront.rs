@@ -46,7 +46,10 @@ fn median(mut v: Vec<i32>) -> i32 {
     v[v.len() / 2]
 }
 
-fn run(name: &str, head_m: f32) -> Result<(f64, f64, f64, f64, f64, f64, bool), String> {
+/// Measured front at 5 and 10 s, Green-Ampt at 5 and 10 s, the same capped at the stop, and whether mass held.
+type Front = (f64, f64, f64, f64, f64, f64, bool);
+
+fn run(name: &str, head_m: f32) -> Result<Front, String> {
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     let mat = sim.table.id(name).ok_or("no such material")?;
     let water = sim.table.id("water").ok_or("no water")?;
