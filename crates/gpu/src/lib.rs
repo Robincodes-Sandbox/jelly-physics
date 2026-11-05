@@ -506,6 +506,13 @@ impl GpuMatter {
         n
     }
 
+    /// The fastest a particle may move, m/s, without raising a tick of `dt_s` over its floor of substeps: what a tool
+    /// may hand the solver for free (pixel-game-4#89).
+    pub fn calm_m_s(&self, dt_s: f32) -> f32 {
+        let lo = ((dt_s / self.max_substep_s).ceil() as u32).max(1);
+        lo as f32 * self.cfl * self.p.h / dt_s
+    }
+
     pub fn particles(&self) -> u32 {
         self.p.np
     }

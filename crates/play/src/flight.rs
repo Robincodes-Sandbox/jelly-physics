@@ -2,6 +2,7 @@
 //! rounds, and the grenades themselves. One step is one engine tick (#17).
 
 use crate::blast::{Blast, detonate};
+use crate::heave::Heave;
 use crate::impact::{CD_SOLID, Impacts, Strike, Wet, poncelet_depth_m, strike_wet};
 use crate::rocket::{boost, burn, exhaust};
 use crate::{Charge, Draws, Gun, Kind, Matter, cell};
@@ -89,6 +90,8 @@ pub struct Flight {
     muzzles: Vec<([f32; 2], f32, f32, f32)>,
     /// Rockets fired since the last step, for their boosters' gas: gun, x, y, aim.
     boosts: Vec<(usize, [f32; 2], f32)>,
+    /// Craters still growing (pixel-game-4#89).
+    pub heaves: Vec<Heave>,
     shots: i64,
     bursts: i64,
 }
@@ -101,6 +104,7 @@ impl Flight {
         self.nades.clear();
         self.muzzles.clear();
         self.boosts.clear();
+        self.heaves.clear();
     }
 
     /// A shot of `g` (index `gun`) from (x, y) aimed `aim_rad` from +x, each round drawn into the spread and its speed
@@ -147,6 +151,7 @@ impl Flight {
     pub fn step<M: Matter>(&mut self, m: &mut M, im: &mut Impacts, draws: &mut Draws, guns: &[Gun], charge: Charge<'_>, dt: f32) -> Vec<Flown> {
         let mut out = Vec::new();
         self.bubbles.step(m, dt);
+        self.heaves.retain_mut(|h| !h.step(m));
         let g = m.gravity_m_s2();
         let (w, h) = m.size();
         // One tick has 1024 rectangles to push with (ERASE_RECTS): shared out, so the first pellet of a charge cannot take them all.
@@ -225,7 +230,15 @@ impl Flight {
                 }
             }
             let w_kg = guns.get(n.gun).map_or(0.0, |gun| if gun.charge_g > 0.0 { charge.g.unwrap_or(gun.charge_g) } else { 0.0 }) * 1e-3;
-            let blast = if w_kg > 0.0 { detonate(m, charge.row, (n.x, n.y), w_kg) } else { Blast::default() };
+            let blast = if w_kg > 0.0 {
+                let (blast, mut heave) = detonate(m, charge.row, (n.x, n.y), w_kg, dt);
+                if !heave.step(m) {
+                    self.heaves.push(heave);
+                }
+                blast
+            } else {
+                Blast::default()
+            };
             out.push(Flown::Blast { at: [n.x, n.y], blast });
             self.bursts += 1;
         }

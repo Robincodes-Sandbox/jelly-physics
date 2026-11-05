@@ -3,26 +3,44 @@
 //! reckoned in three dimensions and the slab takes its slice of it: for a hemisphere or sphere of radius r cut through
 //! its centre, the slice s thick holds 3 s / (4 r) of the volume.
 //!
-//! - Bonds: `crater_share` of the energy breaks a hemisphere of ground whose volume times the ground's impact energy
-//!   a cubic metre (ADR 0064) is that share, so the crater's radius is (3 eta E / (2 pi sigma))^(1/3): cube-root
-//!   scaling in the charge, as Hopkinson-Cranz has it, and smaller in stronger ground. Each cell is reckoned on its own
-//!   material, so a crater is smaller in rock than in soil; a ray from the charge to the cell crossing ground that
-//!   holds (unbreakable, or out of its own reach) shadows it.
-//!   Loose ground (grains) inside its own reach is thrown with the rest rather than broken.
+//! - Bonds: `crater_share` of the energy breaks a hemisphere of ground whose volume times the ground's cratering
+//!   energy a cubic metre (`crater_pa`, else `impact_pa`, ADR 0064) is that share, so the crater's radius is (3 eta E / (2 pi sigma))^(1/3): cube-root
+//!   scaling in the charge, as Hopkinson-Cranz has it, and smaller in stronger ground. The crater is grown per
+//!   direction (pixel-game-4#89, [`rays`]): each ray spends its share on what it passes through, so in layers it runs
+//!   on through soil, stops at much stiffer ground, and hands what it did not spend to the rays still going.
+//!   Loose ground and liquid inside it are thrown with the rest rather than broken.
 //! - Throw: `throw_share` goes to the broken ground as speed outward, the same for every piece: v = (2 eta E / M)^(1/2)
-//!   with M the three-dimensional crater's mass.
+//!   with M the three-dimensional crater's mass. The crater grows as a [`Heave`] over several ticks, moving what it
+//!   takes no faster than the solver's calm speed; the throw it does not carry goes to the air.
 //! - Heat: `heat_share` goes into the air as the fireball, a puff of hot gas with the detonation's soot.
 //! - Air: the rest is the air shock, which this round does not yet put into the matter (the scaled-distance impulse is
 //!   #114's next step); it is booked so the account closes.
 
 use serde::Deserialize;
 
-use std::collections::HashSet;
+use crate::heave::{HEAVE_MAX_M_S, HEAVE_TICKS_MAX, HEAVE_TICKS_MIN, Heave};
+use crate::{Cell, Kind, Matter, cell};
 
-use crate::{Kind, Matter, cell};
-
-/// Pixels from the charge a crater is looked for in, at most: a fixed ceiling on the search, whatever the charge.
-const CRATER_MAX_PX: i32 = 64;
+/// Pixels from the charge a crater reaches, at most: a fixed ceiling on the march, whatever the charge.
+pub const CRATER_MAX_PX: i32 = 64;
+/// Rays the crater is grown along (a game choice): at the ceiling's reach neighbours are six pixels apart, about the
+/// grain of a crater's rim.
+pub const RAYS: usize = 64;
+/// A ray's step, px: half a pixel, so no pixel on its line is skipped.
+const RAY_STEP_PX: f32 = 0.5;
+/// Open air a ray crosses before it is out of the ground, m (a game choice: about a small charge's crater, so a
+/// charge's own hole or a crack is not the open, and the rays skimming the surface from a charge seated on it reach
+/// the ground and open the crater's rim). Its share goes to the rays still in the ground, so a charge at the surface
+/// breaks the hemisphere of [`crater_radius_m`] and one buried breaks the sphere.
+const VENT_M: f64 = 0.1;
+/// Ground at least this many times as resistant as the charge's seat turns a ray back (a game choice: at a layer of
+/// much stiffer ground most of the wave reflects, as at any impedance mismatch; rock under packed soil is fourfold,
+/// concrete twice and a third, packed sand over packed soil not quite once)...
+const HARD_RATIO: f64 = 2.0;
+/// ...once it has cracked this far into it, m: a little more than a solver cell at the coarsest pixel.
+const CRACK_M: f64 = 0.02;
+/// The seat is looked for this many pixels round the charge.
+const SEAT_PX: i32 = 2;
 
 /// The charge's row in `data/guns.toml`.
 #[derive(Clone, Debug, Deserialize)]
@@ -59,7 +77,7 @@ pub struct Blast {
     pub throw_m_s: f32,
     /// The fireball: x, y world pixels, radius m, soot kg and heat J for the slab's air.
     pub puff: [f32; 5],
-    /// The crater's radius in the first cell's material's terms, m (for the checks).
+    /// The crater's furthest reach, m (for the checks).
     pub reach_m: f32,
 }
 
@@ -72,132 +90,158 @@ pub fn crater_radius_m(energy_j: f64, share: f32, sigma: f32) -> f64 {
     (3.0 * f64::from(share) * energy_j / (2.0 * std::f64::consts::PI * f64::from(sigma))).cbrt()
 }
 
-/// `w_kg` of TNT equivalent going off at (x, y) world pixels.
-pub fn detonate(m: &mut impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32) -> Blast {
+/// `w_kg` of TNT equivalent going off at (x, y) world pixels in a world stepped `dt` s a tick: the account, and the
+/// crater as a heave that grows over the coming ticks (pixel-game-4#89). Nothing in the world has moved yet; step the
+/// heave from this tick on.
+pub fn detonate(m: &impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32, dt: f32) -> (Blast, Heave) {
     let w_kg = w_kg.max(0.0);
     let e = f64::from(w_kg) * f64::from(row.tnt_j_kg);
     let s = f64::from(m.pixel_m());
     let mut b = Blast { energy_j: e, ..Blast::default() };
-    // The ground cells within their own material's reach, nearest first, so a cell's shadow is settled before what
-    // lies behind it.
-    let (cx, cy) = (x.floor() as i32, y.floor() as i32);
-    let mut cand: Vec<((i32, i32), f64)> = Vec::new();
-    let mut loose: Vec<(i32, i32, f64, f32)> = Vec::new();
-    let mut seen = HashSet::new();
-    for dy in -CRATER_MAX_PX..=CRATER_MAX_PX {
-        for dx in -CRATER_MAX_PX..=CRATER_MAX_PX {
-            let (px, py) = (cx + dx, cy + dy);
-            let c = cell(m, px, py);
-            if c.kind == Kind::Grains && inside(m, px, py) {
-                // Loose ground is thrown, not broken: the same reach, by its own strength.
-                let r = f64::from((px as f32 + 0.5 - x).hypot(py as f32 + 0.5 - y)) * s;
-                if let Some(p) = m.props(c.material)
-                    && r <= crater_radius_m(e, row.crater_share, p.impact_pa)
-                {
-                    loose.push((px, py, r, p.density_kg_m3));
-                }
-                continue;
-            }
-            if c.kind != Kind::Ground || !inside(m, px, py) {
-                continue;
-            }
-            let key = m.cell_of(px, py);
-            let r = f64::from((key.0 as f32 + 1.0 - x).hypot(key.1 as f32 + 1.0 - y)) * s;
-            let reach = m.props(c.material).map_or(0.0, |p| crater_radius_m(e, row.crater_share, p.impact_pa));
-            if r <= reach && seen.insert(key) {
-                cand.push((key, r));
-            }
-        }
-    }
-    cand.sort_by(|a, b| a.1.total_cmp(&b.1));
-    let mut gone: HashSet<(i32, i32)> = HashSet::new();
-    let mut thrown: Vec<(i32, i32, u16)> = Vec::new();
-    let mut reach_m = None;
-    let mut pixels_n = 0usize;
-    for &(key, _) in &cand {
-        if shadowed(m, (x, y), key, &gone) {
-            continue;
-        }
-        let pixels: Vec<(i32, i32)> =
-            (0..4).map(|k| (key.0 + k % 2, key.1 + k / 2)).filter(|&(px, py)| inside(m, px, py) && cell(m, px, py).kind == Kind::Ground).collect();
-        let Some(&(p0x, p0y)) = pixels.first() else { continue };
-        let Some(p) = m.props(cell(m, p0x, p0y).material) else { continue };
-        reach_m.get_or_insert(crater_radius_m(e, row.crater_share, p.impact_pa));
-        b.broken_kg += pixels.len() as f64 * f64::from(p.density_kg_m3) * s * s * s;
-        b.cells += 1;
-        pixels_n += pixels.len();
-        if let Some(d) = p.debris {
-            thrown.extend(pixels.iter().map(|&(px, py)| (px, py, d)));
-        }
-        m.break_cell(key, &pixels);
-        gone.insert(key);
-    }
-    loose.sort_by(|a, b| a.2.total_cmp(&b.2));
-    loose.retain(|&(px, py, _, _)| !shadowed(m, (x, y), m.cell_of(px, py), &gone));
-    if let Some(&(px, py, _, _)) = loose.first()
-        && reach_m.is_none()
-    {
-        reach_m = m.props(cell(m, px, py).material).map(|p| crater_radius_m(e, row.crater_share, p.impact_pa));
-    }
-    for &(_, _, _, rho) in &loose {
-        b.broken_kg += f64::from(rho) * s * s * s;
-    }
+    let (reach, unspent) = rays(m, (x, y), f64::from(row.crater_share) * e);
+    let mut heave = Heave::new((x, y), reach, 0.0, 1);
+    let (cells, loose) = heave.crater(m);
+    let density = |&(px, py): &(i32, i32)| m.props(cell(m, px, py).material).map_or(0.0, |p| f64::from(p.density_kg_m3));
+    let n = cells.iter().map(|c| c.1.len()).sum::<usize>() + loose.len();
+    b.broken_kg = (cells.iter().flat_map(|c| c.1.iter()).map(density).sum::<f64>() + loose.iter().map(density).sum::<f64>()) * s * s * s;
+    b.cells = cells.len() as u32;
     b.loose = loose.len() as u32;
-    pixels_n += loose.len();
-    let rc = reach_m.unwrap_or(0.0);
+    let rc = f64::from(heave.reach_px()) * s;
     b.reach_m = rc as f32;
-    // The three-dimensional shares; bonds and throw only where there was a crater. The crater's mass in three
-    // dimensions is its hemisphere at the mean density of what broke.
-    if pixels_n > 0 && rc > 0.0 {
-        let rho = b.broken_kg / (pixels_n.max(1) as f64 * s * s * s);
-        b.bond_j = f64::from(row.crater_share) * e;
-        b.throw_j = f64::from(row.throw_share) * e;
+    // The three-dimensional shares; bonds and throw only where there was a crater, the bonds less what no ray could
+    // spend. The crater's mass in three dimensions is its hemisphere at the mean density of what broke. The heave
+    // moves it at the throw's speed or the solver's calm, whichever is less (a game choice: past calm every particle
+    // costs the whole world another substep, #89).
+    if n > 0 && rc > 0.0 {
+        let rho = b.broken_kg / (n as f64 * s * s * s);
+        b.bond_j = f64::from(row.crater_share) * e - unspent;
         let mass_3d = rho * 2.0 / 3.0 * std::f64::consts::PI * rc.powi(3);
-        b.throw_m_s = (2.0 * b.throw_j / mass_3d).sqrt() as f32;
+        let full = (2.0 * f64::from(row.throw_share) * e / mass_3d).sqrt() as f32;
+        let v = full.min(m.calm_m_s()).min(HEAVE_MAX_M_S);
+        b.throw_m_s = v;
+        b.throw_j = 0.5 * mass_3d * f64::from(v) * f64::from(v);
+        let ticks = ((rc / (f64::from(v) * f64::from(dt.max(1e-6)))).ceil() as u32).clamp(HEAVE_TICKS_MIN, HEAVE_TICKS_MAX);
+        heave = Heave::new((x, y), heave.reach, v, ticks);
     }
     b.heat_j = f64::from(row.heat_share) * e;
     b.air_j = e - b.bond_j - b.throw_j - b.heat_j;
-    for (px, py, mat) in thrown {
-        let (dx, dy) = (px as f32 + 0.5 - x, py as f32 + 0.5 - y);
-        let d = dx.hypot(dy).max(0.5);
-        m.place(px as f32 + 0.5, py as f32 + 0.5, [dx / d * b.throw_m_s, dy / d * b.throw_m_s], mat);
-    }
-    for &(px, py, _, _) in &loose {
-        let (dx, dy) = (px as f32 + 0.5 - x, py as f32 + 0.5 - y);
-        let d = dx.hypot(dy).max(0.5);
-        if !m.room() {
-            break;
-        }
-        if m.kick(px, py, [dx / d * b.throw_m_s, dy / d * b.throw_m_s]) {
-            m.vacate(px, py);
-        }
-    }
     // The fireball's slice of the heat, and of the soot.
     let rf = f64::from(row.fireball_m_kg3) * f64::from(w_kg).cbrt();
     let slice = if rf > 0.0 { (3.0 * s / (4.0 * rf)).min(1.0) } else { 0.0 };
     b.puff = [x, y, rf as f32, (f64::from(w_kg * row.soot_kg_kg) * slice) as f32, (b.heat_j * slice) as f32];
-    b
+    (b, heave)
 }
 
-/// Whether the line from the charge to cell `key` crosses ground of another cell still standing.
-fn shadowed(m: &impl Matter, (x, y): (f32, f32), key: (i32, i32), gone: &HashSet<(i32, i32)>) -> bool {
-    let (tx, ty) = (key.0 as f32 + 1.0, key.1 as f32 + 1.0);
-    let n = ((tx - x).hypot(ty - y) * 2.0).ceil().min(4.0 * CRATER_MAX_PX as f32) as i32;
-    for i in 0..n {
-        let f = i as f32 / n.max(1) as f32;
-        let (px, py) = ((x + (tx - x) * f).floor() as i32, (y + (ty - y) * f).floor() as i32);
-        if cell(m, px, py).kind != Kind::Ground {
-            continue;
+/// What a pixel costs a ray, J/m³: nothing for the open, its cratering energy for ground and loose ground, and for a
+/// liquid at least the kinetic energy a cubic metre of it takes at the heave's top speed. `None` for what nothing
+/// breaks.
+pub(crate) fn resistance(m: &impl Matter, c: Cell) -> Option<f64> {
+    let p = m.props(c.material);
+    match c.kind {
+        Kind::Empty => Some(0.0),
+        Kind::Ground | Kind::Grains => p.filter(|p| p.impact_pa > 0.0).map(|p| f64::from(if p.crater_pa > 0.0 { p.crater_pa } else { p.impact_pa })),
+        Kind::Liquid => p.map(|p| f64::from(p.impact_pa).max(0.5 * f64::from(p.density_kg_m3) * f64::from(HEAVE_MAX_M_S).powi(2))),
+    }
+}
+
+/// Rounds of hand-over at most: what the rays turned back still carry is shared among those that ran out of energy,
+/// which march on with it; a few rounds leave less than a step's cost.
+const HANDOVER_ROUNDS: usize = 8;
+
+/// One ray's march so far.
+#[derive(Clone, Copy, Default)]
+struct Ray {
+    /// Steps taken, energy left (J), open air crossed since the ground (m), where it met hard ground (m), reach (px).
+    k: usize,
+    energy: f64,
+    open_m: f64,
+    hard_from: Option<f64>,
+    reach: f32,
+    /// Turned back for good (vented, hard or unbreakable ground, the world's edge), not merely out of energy.
+    blocked: bool,
+}
+
+/// The crater's reach along each of the [`RAYS`], px, and the energy no ray could spend, J. Each ray starts with its
+/// share of `energy_j` and spends, a step at a time, the resistance of what it passes through times the cone it sweeps
+/// in three dimensions, (4 pi / RAYS) (r2³ - r1³) / 3. A ray is turned back at what nothing breaks, past the world's
+/// edge, [`VENT_M`] out into the open, or [`CRACK_M`] into ground [`HARD_RATIO`] times as resistant as the charge's
+/// seat; what it still carries goes, in rounds, to the rays that ran out of energy, which march on with it (a stiff
+/// layer reflects the blast back into the soft one). Every ray is marched in index order, so it is deterministic.
+pub fn rays(m: &impl Matter, (x, y): (f32, f32), energy_j: f64) -> (Vec<f32>, f64) {
+    let (cx, cy) = (x.floor() as i32, y.floor() as i32);
+    // The seat: the softest breakable ground or loose ground the charge touches.
+    let seat = (-SEAT_PX..=SEAT_PX)
+        .flat_map(|dy| (-SEAT_PX..=SEAT_PX).map(move |dx| (cx + dx, cy + dy)))
+        .filter(|&(px, py)| inside(m, px, py))
+        .map(|(px, py)| cell(m, px, py))
+        .filter(|c| matches!(c.kind, Kind::Ground | Kind::Grains))
+        .filter_map(|c| resistance(m, c))
+        .reduce(f64::min);
+    let mut rays = vec![Ray { energy: energy_j / RAYS as f64, ..Ray::default() }; RAYS];
+    let mut pool = 0.0;
+    for _ in 0..HANDOVER_ROUNDS {
+        let out: Vec<usize> = (0..RAYS).filter(|&i| !rays[i].blocked).collect();
+        if !out.is_empty() {
+            for &i in &out {
+                rays[i].energy += pool / out.len() as f64;
+            }
+            pool = 0.0;
         }
-        let k = m.cell_of(px, py);
-        if k != key && !gone.contains(&k) {
-            return true;
+        for (i, ray) in rays.iter_mut().enumerate().filter(|(_, r)| !r.blocked) {
+            march(m, (x, y), i, ray, seat);
+            pool += ray.energy;
+            ray.energy = 0.0;
+        }
+        if out.is_empty() || rays.iter().all(|r| r.blocked) {
+            break;
         }
     }
-    false
+    (rays.iter().map(|r| r.reach).collect(), pool)
 }
 
-fn inside(m: &impl Matter, x: i32, y: i32) -> bool {
+/// Ray `i` marched on until it is turned back or cannot pay its next step.
+fn march(m: &impl Matter, (x, y): (f32, f32), i: usize, ray: &mut Ray, seat: Option<f64>) {
+    let s = f64::from(m.pixel_m());
+    let cone = 4.0 * std::f64::consts::PI / RAYS as f64 / 3.0;
+    let step_m = f64::from(RAY_STEP_PX) * s;
+    let a = i as f32 / RAYS as f32 * std::f32::consts::TAU;
+    let steps = (CRATER_MAX_PX as f32 / RAY_STEP_PX) as usize;
+    while ray.k < steps {
+        let (r1, r2) = (ray.k as f64 * step_m, (ray.k + 1) as f64 * step_m);
+        let r_px = (ray.k + 1) as f32 * RAY_STEP_PX;
+        let (px, py) = ((x + a.cos() * r_px).floor() as i32, (y + a.sin() * r_px).floor() as i32);
+        let c = cell(m, px, py);
+        match resistance(m, c) {
+            _ if !inside(m, px, py) => ray.blocked = true,
+            None => ray.blocked = true,
+            Some(_) if c.kind == Kind::Empty => {
+                ray.open_m += step_m;
+                ray.blocked = ray.open_m > VENT_M;
+            }
+            Some(sigma) => {
+                ray.open_m = 0.0;
+                let hard = c.kind == Kind::Ground && seat.is_some_and(|seat| sigma >= HARD_RATIO * seat);
+                if hard && r2 - *ray.hard_from.get_or_insert(r1) > CRACK_M {
+                    ray.blocked = true;
+                } else {
+                    let cost = sigma * cone * (r2.powi(3) - r1.powi(3));
+                    if cost > ray.energy {
+                        return;
+                    }
+                    ray.energy -= cost;
+                    ray.reach = r_px;
+                }
+            }
+        }
+        if ray.blocked {
+            return;
+        }
+        ray.k += 1;
+    }
+    ray.blocked = true;
+}
+
+pub(crate) fn inside(m: &impl Matter, x: i32, y: i32) -> bool {
     let (w, h) = m.size();
     x >= 0 && y >= 0 && x < w && y < h
 }

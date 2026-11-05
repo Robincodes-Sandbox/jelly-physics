@@ -4,6 +4,7 @@
 // (`-after`) 4 s after letting go, when only the air's fines and smoke are left. Times the overlay's
 // tick, events and draw each frame (and of the draw, the debris' step and drawing and the occupancy reads) with performance.now and prints their mean and worst, and the frame interval.
 // node tools/guns-stills.mjs <url> <material> <out.png> [gun=rifle] [below=0] [hold_s=2]
+// HIGH=1 runs it on high (0.75 cm a pixel).
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
@@ -21,6 +22,14 @@ try {
   const canvas = page.locator('.pane canvas:not(.over)');
   await canvas.waitFor({ timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
+  // HIGH=1: G steps the fresh page's low to high, the dialog confirmed, and the restarted world awaited (#89).
+  if (process.env.HIGH === '1') {
+    await page.keyboard.press('KeyG');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+  }
   const box = await canvas.boundingBox();
   const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
   await page.locator('#palette button', { hasText: new RegExp(`^${material}$`) }).first().click();

@@ -794,6 +794,7 @@ dependencies = [
  "jp-gpu",
  "jp-materials",
  "jp-matter",
+ "jp-play",
  "jp-render",
  "jp-scene",
  "jp-sim",
