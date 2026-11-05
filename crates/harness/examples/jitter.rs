@@ -9,6 +9,7 @@
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::{SceneId, WALL};
+use jp_materials::{MATERIALS_TOML, SETTINGS_TOML, Settings, Table};
 use jp_sim::{Command, PixelRect};
 use std::io::Write;
 
@@ -22,6 +23,31 @@ fn main() -> Result<(), String> {
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     let mname = a.get(4).map(String::as_str).unwrap_or("sand");
+    // JIT_COH=<Pa>: the material's cohesion for this run; JIT_SET=<section.key=value,...>: settings sections
+    // ([matter] etc.) or a material's keys by its name, the rest as data/ has them (#183).
+    let coh = std::env::var("JIT_COH").ok().and_then(|v| v.parse::<f32>().ok());
+    let mut sets: Vec<(String, String)> = coh.map(|c| (format!("{mname}.cohesion_pa"), format!("{c:?}"))).into_iter().collect();
+    if let Ok(v) = std::env::var("JIT_SET") {
+        for kv in v.split(',').filter(|kv| !kv.is_empty()) {
+            let (k, x) = kv.split_once('=').ok_or(format!("JIT_SET {kv}: key=value"))?;
+            sets.push((k.to_string(), x.to_string()));
+        }
+    }
+    if !sets.is_empty() {
+        let (mut st, mut mt) = (SETTINGS_TOML.to_string(), MATERIALS_TOML.to_string());
+        for (k, x) in &sets {
+            let (head, key) = k.split_once('.').ok_or(format!("JIT_SET {k}: section.key"))?;
+            let sec = format!("[{head}]");
+            if st.lines().any(|l| l.trim() == sec) {
+                st = set_key(&st, "\n[", &sec, key, x).ok_or(format!("no setting {k}"))?;
+            } else {
+                mt = set_key(&mt, "[[material]]", &format!("name = \"{head}\""), key, x).ok_or(format!("no material key {k}"))?;
+            }
+        }
+        sim.table = Table::parse(&mt).map_err(|e| e.to_string())?;
+        sim.settings = Settings::parse(&st).map_err(|e| e.to_string())?;
+        println!("sets {sets:?}");
+    }
     let sand = sim.table.id(mname).ok_or(format!("no material {mname}"))?;
     let mut c = commands_at(&sc, 0);
     let (px0, px1, ph) = (125, 275, 60);
@@ -82,10 +108,45 @@ fn main() -> Result<(), String> {
         }
     }
     let meta = format!(
-        "{{\"hz\":{hz},\"pixel_m\":{s},\"w\":{w},\"h\":{h},\"crop\":[{},{},{},{}],\"ticks\":{total},\"drop\":[{t_drop},{t_stop}],\"tap\":[{tx},{ty}],\"pile\":[{},{},{}],\"wall\":{WALL},\"material\":\"{mname}\",\"start\":{t_start},\"poured\":{poured}}}",
-        CROP.0, CROP.1, CROP.2, CROP.3, px0, px1, ph
+        "{{\"hz\":{hz},\"pixel_m\":{s},\"w\":{w},\"h\":{h},\"crop\":[{},{},{},{}],\"ticks\":{total},\"drop\":[{t_drop},{t_stop}],\"tap\":[{tx},{ty}],\"pile\":[{},{},{}],\"wall\":{WALL},\"material\":\"{mname}\",\"start\":{t_start},\"poured\":{poured},\"cohesion_pa\":{}}}",
+        CROP.0,
+        CROP.1,
+        CROP.2,
+        CROP.3,
+        px0,
+        px1,
+        ph,
+        coh.map_or("null".to_string(), |c| c.to_string())
     );
     std::fs::write(out.join("meta.json"), meta).map_err(|e| e.to_string())
+}
+
+/// `src` with `key = value` in the block (split on `sep`) holding the line `head`; None without such a key.
+fn set_key(src: &str, sep: &str, head: &str, key: &str, value: &str) -> Option<String> {
+    let mut found = false;
+    let out = src
+        .split(sep)
+        .map(|b| {
+            if found || !b.lines().any(|l| l.trim() == head || format!("{sep}{l}").trim() == head) {
+                return b.to_string();
+            }
+            b.lines()
+                .map(|l| {
+                    let k = l.split('=').next().unwrap_or("").trim();
+                    if !found && k == key {
+                        found = true;
+                        format!("{key} = {value}")
+                    } else {
+                        l.to_string()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+                + if b.ends_with('\n') { "\n" } else { "" }
+        })
+        .collect::<Vec<_>>()
+        .join(sep);
+    found.then_some(out)
 }
 
 fn bytemuck_f32(v: &[f32; 4]) -> &[u8] {

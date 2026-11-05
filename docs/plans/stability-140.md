@@ -36,3 +36,22 @@ Dig test (JIT_DIG=1 erases a 30 x 16 px hole inside a settled sand heap; survivi
 ## Done (all steps)
 
 Browser, soil POUR=40 (jitter-viewer.mjs SHOTS=1, branch viewer 680f603), interior change share, soil fix only -> plus sun hold: settle 0-1 s 32.2 -> 14.2 %, 2-5 s 13.0 -> 5.2, 5-10 s 5.9 -> 1.7, 0.00 from 10 s; after the tap 0-0.5 s 4.8 -> 2.4, 0.5-1 s 13.2 -> 5.6, 4-8 s 0.33 -> 0.01; last above 0.2 % at 3.7 s (was 5.1). viewer-check and layout-check pass on the branch viewer with and without ?gpu=0. Strip: ~/Movies/jelly-jitter/viewer-soil-sun/strip.png (changed-pixel masks, soil-fixed 60 Hz run vs sun-held run; different runs, so timing is not identical). Raw /tmp data deleted. ?gpu=0 drop numbers not measured (tap missed the pile on the CPU canvas).
+
+## #183 stage 1, cohesion that settles: hand-over (branch `cohesion`, worktree ~/Projects/pixel-game-4-cohesion)
+
+Brief: docs/plans/round-two-claude.md section 4. Soil's cohesion went to 0 here (#140) because 5 kPa crept.
+
+Tools: `JIT_COH=<Pa>` and `JIT_SET=section.key=v,...` (a `[matter]`-style settings key or `<material>.<key>`) on
+`crates/harness/examples/jitter.rs`; `python3 tools/jitter-motion.py <raw dir> [out.json]` reads its particles: share
+moved over 0.5 px in the last second, share over 0.05 m/s, asleep, interior and slope mean speed, repose, each second
+after the pour. Runs: soil, 10 s pour, 31 s settle (`jitter <dir> 31 0.5 soil pour 10`). Wrap GPU runs in a script
+file so gpuwait's pgrep does not match its own shell (an inline call deadlocked on itself).
+
+### Measured
+
+(pending)
+
+### Next
+
+1. Heap at 0, 689, 2000, 5000 Pa. 2. Cause in friction.wgsl. 3. Fix, sourced damp-soil cohesion, cases (cut, hole,
+wall), stills to ~/Movies/jelly-cohesion/. 4. Merge checks (gate, web build, branch viewer, viewer/pad/game-check).
