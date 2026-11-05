@@ -276,7 +276,14 @@ they do not repeatedly create air cavities while already submerged.
 
 Laws: buoyancy/drag balance, Stokes microbubble limit, viscosity dependence, actual free surface burst, solid roof
 blocking, bounded queue/refusal accounting; same sampler exercised at bullet, pellet, grenade, rocket and fragment
-sizes. Measured water rise at 0.2/0.5/1 mm: 0.016279/0.055197/0.112359 m/s. No new GPU dispatch in steps 4–5. Next: gate, web build, branch viewer, pad/game checks and stills, then master.
+sizes. Measured water rise at 0.2/0.5/1 mm: 0.016279/0.055197/0.112359 m/s. No new GPU dispatch in steps 4–5. Full gate: 186 passed, zero failed, three existing ignores; full web build committed.
+`tools/guns-r6.mjs` records every class at the row's slow=4, into a contained water pool. Final peak live bubbles /
+refusals: rifle 23/0, pistol 170/0, shotgun 205/0, launcher 367/0, rocket 592/0. Frames about 8.3 ms / 120 fps.
+Stills: `~/Movies/jelly-guns/r6-sand-wall.png`, `r6-water.png`; per-sample native snapshots in `r6-bubbles.json`.
+The controller check has 85 passes. Gameplay carries only the existing WRONG walk, fire-recoil, blast-ground and pool;
+all other scenarios pass, speed/substep guards green. Final repeat at 5c79bcf: viewer-check and pad-check (85/85) pass; game-check exits 0 with exactly those four
+known WRONG. Source steps: 7fbb3a4 (impact smoke/debris), abc4890 (shared bubbles), 635e578 (spacing law),
+5c79bcf (droplet re-entry). Ready for the authorised master fast-forward; next job is backdrops #177.
 
 ### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
 

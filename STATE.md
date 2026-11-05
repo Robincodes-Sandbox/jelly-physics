@@ -1,11 +1,12 @@
 # State
 
-## Guns, 5 Nov: impact smoke and debris (#176)
+## Guns round six verified, 5 Nov (#176, #175)
 
-Air-grid impact dust/heat, wall-aware puff injection, impulse/mass fragments with explicit energy partition.
-Shared native bubbles #175 implemented for all projectile classes and overlay fragments, with drag-law rise and
-actual surface bursts. Guns laws and native/wasm clippy green; wall smoke law exercised on Metal. Next: full
-gate/build/viewer checks and merge. Measures and resume: docs/plans/weapons.md, Round six.
+Impact smoke/debris 7fbb3a4; shared native bubbles abc4890, spacing 635e578, droplet re-entry 5c79bcf.
+Gate 186 passed/0 failed/3 known ignores; full web build, viewer-check, pad-check 85/85; game-check has only
+known WRONG walk, fire-recoil, blast-ground, pool. Stills and recorded bubble snapshots in ~/Movies/jelly-guns/r6-*.
+Measures and handover: docs/plans/weapons.md, Round six. Next: master fast-forward, then backdrops #177 and spray #179
+in docs/codex/2026-11-05-sol-guns-backdrops.md. No GPU job running.
 
 ## Latest (2026-11-04): integrate merged to master at 026a4b7
 
