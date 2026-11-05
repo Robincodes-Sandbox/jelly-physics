@@ -33,8 +33,13 @@ enum Mode {
     Side,
     /// Poured onto the bed from 60 px above it for `head` seconds, the bed on the tank's floor.
     Pour,
-    /// The same, the bed on a shelf with a 4 px hole in its middle (Robin's pile over a hole, 5 Nov).
+    /// The same, the bed on a shelf with a 4 px hole in its middle.
     Hole,
+    /// Robin's 5 Nov pile: a free heap 50 px high on a shelf with a 4 px hole under its summit, the tap (8 px wide, a
+    /// row a tick) held 40 px over the summit for `head` seconds.
+    Pile,
+    /// Robin's 5 Nov lava: a pool `head` px deep with a heap 60 px high placed over it.
+    Under,
 }
 
 struct Case {
@@ -67,6 +72,14 @@ fn wall(live: &mut Live, x0: i32, y0: i32, x1: i32, y1: i32) {
     live.set_ground(x0, y0, w, h, &vec![ROCK; w * h]);
 }
 
+/// A heap of `mat`, `half` px either side of `cx` at its base on row `y0`, `height` rows high.
+fn heap(live: &mut Live, cx: i32, y0: i32, half: i32, height: i32, mat: u16) {
+    for r in 0..height {
+        let hw = (half - r * half / height).max(1);
+        live.place(cx - hw, y0 + r, cx + hw, y0 + r + 1, mat);
+    }
+}
+
 fn run(c: &Case) -> Result<bool, String> {
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     let sand = sim.table.id("sand").ok_or("no sand")?;
@@ -87,8 +100,9 @@ fn run(c: &Case) -> Result<bool, String> {
     // The bed's box in pixels, the face the liquid comes through, and where the liquid goes.
     let (bx0, by0, bx1, by1, face_m, liquid_rect);
     let side = c.mode == Mode::Side;
-    let shelf = if c.mode == Mode::Hole { 24 } else { 0 };
-    let pour_s = if matches!(c.mode, Mode::Pour | Mode::Hole) { c.head as f32 } else { 0.0 };
+    let shelf = if matches!(c.mode, Mode::Hole | Mode::Pile) { 24 } else { 0 };
+    let pour_s = if matches!(c.mode, Mode::Pour | Mode::Hole | Mode::Pile) { c.head as f32 } else { 0.0 };
+    let mut tap = None;
     let wall_top = floor + shelf + BED_DOWN_PX + 100;
     if side {
         (bx0, by0, bx1, by1) = (104, floor, 304, floor + BED_SIDE_PX);
@@ -103,6 +117,19 @@ fn run(c: &Case) -> Result<bool, String> {
         }
         face_m = f64::from(BED_SIDE_PX) * f64::from(s);
         liquid_rect = (44, floor, 100, floor + BED_SIDE_PX + c.head);
+    } else if c.mode == Mode::Pile {
+        (bx0, by0, bx1, by1) = (128, floor + shelf, 288, floor + shelf + 50);
+        wall(&mut live, 60, by0 - 4, 206, by0);
+        wall(&mut live, 210, by0 - 4, 356, by0);
+        heap(&mut live, 208, by0, 80, 50, sand.0);
+        tap = Some(jp_gpu::Rows { x: 204, y: by1 + 40, width: 8, rows_per_s: 1.5 * hz as f32 });
+        face_m = 0.0;
+        liquid_rect = (0, 0, 0, 0);
+    } else if c.mode == Mode::Under {
+        (bx0, by0, bx1, by1) = (108, floor + c.head, 308, floor + c.head + 60);
+        heap(&mut live, 208, by0, 100, 60, sand.0);
+        face_m = f64::from(bx1 - bx0) * f64::from(s);
+        liquid_rect = (148, floor, 268, floor + c.head);
     } else {
         (bx0, by0, bx1, by1) = (104, floor + shelf, 224, floor + shelf + BED_DOWN_PX);
         wall(&mut live, 100, floor, 104, wall_top);
@@ -114,15 +141,21 @@ fn run(c: &Case) -> Result<bool, String> {
         face_m = f64::from(bx1 - bx0) * f64::from(s);
         liquid_rect = if c.mode == Mode::Down { (bx0, by1, bx1, by1 + c.head) } else { (0, 0, 0, 0) };
     }
-    live.place(bx0, by0, bx1, by1, sand.0);
+    if !matches!(c.mode, Mode::Pile | Mode::Under) {
+        live.place(bx0, by0, bx1, by1, sand.0);
+    }
+    let face_m = if c.mode == Mode::Pile { f64::from(bx1 - bx0) * f64::from(s) } else { face_m };
+    if c.mode == Mode::Under {
+        live.place(liquid_rect.0, liquid_rect.1, liquid_rect.2, liquid_rect.3, liq.0);
+    }
     let idle = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 0, rows: None, material: 0, aim_rad: 0.0, pressure_pa: 0.0 };
     for _ in 0..(SETTLE_S * hz as f32) as u32 {
         live.tick(dt, idle)?;
     }
-    if liquid_rect.2 > liquid_rect.0 {
+    if liquid_rect.2 > liquid_rect.0 && c.mode != Mode::Under {
         live.place(liquid_rect.0, liquid_rect.1, liquid_rect.2, liquid_rect.3, liq.0);
     }
-    let rows = jp_gpu::Rows { x: (bx0 + bx1 - POUR_W) / 2, y: by1 + 60, width: POUR_W, rows_per_s: 1.5 * hz as f32 };
+    let rows = tap.unwrap_or(jp_gpu::Rows { x: (bx0 + bx1 - POUR_W) / 2, y: by1 + 60, width: POUR_W, rows_per_s: 1.5 * hz as f32 });
     let pouring = Input { pour: true, rows: Some(rows), material: liq.0, ..idle };
     let out = Path::new("target/darcy");
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
@@ -135,7 +168,8 @@ fn run(c: &Case) -> Result<bool, String> {
     let judged = ((pour_s + 2.0) * hz as f32) as u32;
     for k in 1..=ticks {
         let t = k as f32 * dt;
-        let pour_now = t <= pour_s && k % (hz / POUR_ROWS_PER_S).max(1) == 0;
+        let every = if tap.is_some() { 1 } else { (hz / POUR_ROWS_PER_S).max(1) };
+        let pour_now = t <= pour_s && k % every == 0;
         live.tick(dt, if pour_now { pouring } else { idle })?;
         let q = live.read_particles_of()?;
         // 2 px bins: sand and liquid mass, the reference's pixel as 1.
@@ -170,7 +204,11 @@ fn run(c: &Case) -> Result<bool, String> {
             let (sm, lm) = bins[&(px.div_euclid(2), py.div_euclid(2))];
             if px >= bx0 && px < bx1 && py >= by0 && py < by1 && sm > lm {
                 pore += 1;
-                front = front.max(if side { px - bx0 + 1 } else { by1 - py });
+                front = front.max(match c.mode {
+                    Mode::Side => px - bx0 + 1,
+                    Mode::Under => py - by0 + 1,
+                    _ => by1 - py,
+                });
             }
         }
         let f = f64::from(pore) * f64::from(s * s) / face_m;
@@ -197,7 +235,8 @@ fn run(c: &Case) -> Result<bool, String> {
         * match c.mode {
             Mode::Side => f64::from(c.head) + 0.5 * f64::from(BED_SIDE_PX),
             Mode::Down => f64::from(c.head),
-            Mode::Pour | Mode::Hole => f64::from(n0.map_or(0, |n: (u32, u32)| n.0)) / f64::from(bx1 - bx0),
+            Mode::Under => f64::from(c.head),
+            Mode::Pour | Mode::Hole | Mode::Pile => f64::from(n0.map_or(0, |n: (u32, u32)| n.0)) / f64::from(bx1 - bx0),
         };
     let ga = green_ampt(kd, head_m, f64::from(RUN_S));
     let ratio = f_end / ga.max(1e-30);
@@ -216,22 +255,35 @@ fn run(c: &Case) -> Result<bool, String> {
 fn main() -> Result<(), String> {
     let mut names: Vec<String> = std::env::args().skip(1).collect();
     if names.is_empty() {
-        names =
-            ["water-pour-4", "water-pour-8", "water-hole-4", "water-side-20", "water-side-80", "water-down-20", "lava-pour-4", "lava-hole-4", "lava-side-20"]
-                .map(String::from)
-                .to_vec();
+        names = [
+            "water-pour-4",
+            "water-pour-8",
+            "water-hole-4",
+            "water-side-20",
+            "water-side-80",
+            "water-down-20",
+            "lava-pour-4",
+            "lava-hole-4",
+            "lava-side-20",
+            "water-pile-4",
+            "lava-under-12",
+        ]
+        .map(String::from)
+        .to_vec();
     }
     let mut ok = true;
     for n in names {
         let p: Vec<&str> = n.split('-').collect();
-        let [liquid, dir, head] = p[..] else { return Err(format!("case {n}: <liquid>-<down|side|pour|hole>-<head px or pour s>")) };
+        let [liquid, dir, head] = p[..] else { return Err(format!("case {n}: <liquid>-<down|side|pour|hole|pile|under>-<head px or pour s>")) };
         let head = head.parse().map_err(|_| format!("case {n}: head"))?;
         let mode = match dir {
             "down" => Mode::Down,
             "side" => Mode::Side,
             "pour" => Mode::Pour,
             "hole" => Mode::Hole,
-            _ => return Err(format!("case {n}: down, side, pour or hole")),
+            "pile" => Mode::Pile,
+            "under" => Mode::Under,
+            _ => return Err(format!("case {n}: down, side, pour, hole, pile or under")),
         };
         ok &= run(&Case { name: n.clone(), liquid: liquid.into(), mode, head })?;
     }
