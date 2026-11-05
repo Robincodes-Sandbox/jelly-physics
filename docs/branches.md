@@ -39,7 +39,7 @@ Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
 
 ## blastperf
 
-Ticket pixel-game-4#89, branch `blastperf`. Plan and hand-over: docs/plans/blast-perf.md.
+Ticket pixel-game-4#89, branch `blastperf`, merged to master 5 Nov (browser, high, sand barrage: 20.2 to 8.3 ms a frame mean, 98 to 15 ms worst). Plan and hand-over: docs/plans/blast-perf.md.
 
 ### State
 - A blast is a growing invisible solid: 64 rays share the charge's energy and spend it by a material's resistance
@@ -52,7 +52,7 @@ Ticket pixel-game-4#89, branch `blastperf`. Plan and hand-over: docs/plans/blast
   24 substeps at worst). Single blasts in soil, against concrete and under water stay at the 2-substep floor.
 
 ### Try
-- https://pixel-game-4.projects.localhost/b/blastperf/ : G for high, Weapons (X), 5 launcher, hold it into a sand
+- https://pixel-game-4.projects.localhost/ : G for high, Weapons (X), 5 launcher, hold it into a sand
   or soil pile; draw a thin soil layer over rock and fire into it.
 
 ### Resume
