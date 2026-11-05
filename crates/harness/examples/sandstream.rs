@@ -4,7 +4,7 @@
 //! 2.5 m/s across, and falls into the pool; 3 s more. Every tick, each grain's saturation S (held over porosity x U) against
 //! its height over the pool's free surface (the median top of the water in the tank's columns before the pour). A grain
 //! 3 px or more over the surface, still moving across at 1 m/s or more and with no water over it in its 2 px column
-//! or in the cell under it (before the tick or after) is in flight in the air: the sand is poured dry, so its S must stay 0. When one is wetted, the
+//! or in the cell under it (before the tick or after, and where it was before the tick) is in flight in the air: the sand is poured dry, so its S must stay 0. When one is wetted, the
 //! cell it is in and its column are printed as pore.wgsl's `column` sees them (grains and liquid per 2 px cell, from the
 //! readback after the tick, and before it, since the water it took is gone). Per tick to `target/sandstream/air.csv`:
 //! grains in the air, how many hold water, their highest S, and liquid x U plus the units held, which must not change.
@@ -144,7 +144,7 @@ fn main() -> Result<(), String> {
         };
         let (top0, top1) = (top(&prev), top(&now));
         let (mut nw, mut ns, mut units, mut air, mut air_wet, mut air_max) = (0u64, 0u32, 0u64, 0u32, 0u32, 0f64);
-        for (&([x, y, vx, _], m), &(_, w)) in q.iter().zip(&st) {
+        for (&([x, y, vx, vy], m), &(_, w)) in q.iter().zip(&st) {
             units += u64::from(w & 0x00ff_ffff) * u64::from(w >> 24 == 1);
             if m == water.0 {
                 nw += 1;
@@ -171,9 +171,11 @@ fn main() -> Result<(), String> {
                 continue;
             }
             // Under water all the same where the pool has risen round the stream: water over it in its column, or in
-            // the cell under its own (the splash at the stream's edge, where a grain dipped in comes back out).
+            // the cell under its own (the splash at the stream's edge, where a grain dipped in comes back out), now or
+            // where it was before the tick (it crosses a column in a tick or so, and the pool is higher by the wall).
             let (ci, cj) = (px.div_euclid(2), py.div_euclid(2));
-            if [&top0, &top1].iter().any(|t| t.get(&ci).is_some_and(|&j| j + 1 >= cj)) {
+            let (pi, pj) = ((((x - vx * dt) / s).floor() as i32).div_euclid(2), (((y - vy * dt) / s).floor() as i32).div_euclid(2));
+            if [&top0, &top1].iter().any(|t| t.get(&ci).is_some_and(|&j| j + 1 >= cj)) || top0.get(&pi).is_some_and(|&j| j + 1 >= pj) {
                 under_n += 1;
                 under_wet += u32::from(sv > 0.0);
                 continue;
@@ -186,6 +188,7 @@ fn main() -> Result<(), String> {
                     shown += 1;
                     let lo = surf.div_euclid(2) - 4;
                     println!("  t {t:.3} s: grain at ({px}, {py}) px, {h} px over the surface, S {sv:.3}; cell ({ci}, {cj})");
+                    println!("    before, the column it came from ({pi}, {pj}):{}", column(&prev, pi, cj + 3, lo));
                     println!("    before:{}", column(&prev, ci, cj + 3, lo));
                     println!("    after: {}", column(&now, ci, cj + 3, lo));
                 }

@@ -49,6 +49,8 @@ const LEVEL: i32 = 2;
 // A pond at least this many liquid particles deep in its column (two cells, 3 cm at 1.5 cm a pixel) has grains under
 // it, not a splash (pixel-game-4#199).
 const SUNK: i32 = 8;
+// The thickest pocket of dry sand inside wet sand under a pond that fills at once, in cells (pixel-game-4#199).
+const POCKET: u32 = 3u;
 
 fn row(id: u32, w: u32) -> f32 { return tab[min(id, arrayLength(&tab) / ROWW - 1u) * ROWW + w]; }
 fn kind(id: u32) -> u32 { return u32(row(id, 0u)); }
@@ -135,6 +137,8 @@ fn conductivity(id: u32, theta: f32) -> f32 {
 fn net(j: u32, i: u32) -> i32 { return w(j, i, ROOM); }
 // A cell at least half liquid: half its four pixels, and no fewer liquid particles than grains (pixel-game-4#199).
 fn half(j: u32, i: u32) -> bool { let l = w(j, i, LIQ); return l >= 2 && l >= w(j, i, G); }
+// A cell with water beside it: a neighbouring column's cell at the same height at least half liquid.
+fn beside(j: u32, i: u32) -> bool { return (i > 0u && half(j, i - 1u)) || (i + 1u < cfg.nx && half(j, i + 1u)); }
 // Whole liquid particles that fit in `units` of room, rounded down: no grain is given more than it holds.
 fn whole(units: i32) -> i32 { return units / i32(U); }
 // A sum of rooms that stops short of overflowing: a deep dry bed's would pass i32's top.
@@ -189,7 +193,15 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
             if (t > s || w(s - t, i, G) < BED) { break; }
             let r = net(s - t, i);
-            wet = wet && (t == 0u || w(s - t, i, HELD) >= r);
+            // A cell with a half-full one under it, within POCKET cells, is a pocket in wet sand, not the front: water is
+            // all round it (sand that sank through water and was buried with dry grains among it).
+            var under = false;
+            for (var k = 1u; k <= POCKET && t + k <= s; k++) {
+                let jk = s - t - k;
+                if (w(jk, i, G) < BED) { break; }
+                if (w(jk, i, HELD) >= net(jk, i)) { under = true; break; }
+            }
+            wet = wet && (t == 0u || w(s - t, i, HELD) >= r || under);
             if (wet) { wroom = sat(wroom, r); }
             room = sat(room, r);
             if (t > 0u) { held = sat(held, w(s - t, i, HELD)); }
@@ -250,6 +262,9 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     var ga = tickets * i32(U) + fill;
     var carry = 0;
     var lvl = -1;
+    var res = 0;
+    var resj = -1;
+    var resb = i32(ny);
     var inflow = 0;
     var subl = sub - fill;
     var segl = 0;
@@ -259,13 +274,15 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         let g = w(j, i, G);
         let l = w(j, i, LIQ);
         let in_pond = js >= 0 && i32(j) > js && i32(j) <= ptop;
-        if (!in_pond && g < BED && l > 0 && seg_end < 0) {
+        if (!in_pond && g < BED && l > 0 && seg_end < 0 && i32(j) < resb) {
             // A segment's top: its loose grains' room and its liquid, the tickets from its top down.
             var sroom = 0;
             var sliq = 0;
             var e = -1;
+            var sb = i32(j);
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (t2 > j || w(j - t2, i, G) >= BED || w(j - t2, i, LIQ) == 0) { break; }
+                sb = i32(j - t2);
                 sroom = sat(sroom, net(j - t2, i));
                 sliq += w(j - t2, i, LIQ);
                 if (w(j - t2, i, G) > 0) { e = i32(j - t2); }
@@ -273,8 +290,10 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             var rest = select(0, min(sliq, whole(sroom)), e >= 0);
             segl = rest * i32(U);
             seg_end = select(-1, e, rest > 0);
+            // Once the run over it has its tickets here, the segment is done: a second top inside it would write them over.
+            if (i32(j) == resj) { rest += res; res = 0; resj = -1; resb = sb; }
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
-                if (rest == 0 || i32(j - t2) < e) { break; }
+                if (rest == 0 || t2 > j || w(j - t2, i, G) >= BED || w(j - t2, i, LIQ) == 0) { break; }
                 let take = min(rest, w(j - t2, i, LIQ));
                 put(j - t2, i, TICK, take);
                 rest -= take;
@@ -287,24 +306,48 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             // level down are in the water and take the liquid in them, and nothing above takes any (a stream that runs
             // from the air into a pool is one run, and its dry top is not in the water). The room they can take: theirs,
             // less what the Green-Ampt water spills past the cells above, less the most the cell over the level can
-            // drain into it.
+            // drain into it. A run whose bottom is in the pool, water beside it and under it, is plunging into the water
+            // (a stream poured in): the water under it is the water it is in, so what its own grains' room leaves of it
+            // comes into the run's cells in the water too, by the tickets of the segment under it.
             var above = 0;
             var below = 0;
             var liq = 0;
+            var bot = j;
+            for (var t2 = 1u; t2 < MAX_ROWS && t2 <= j; t2++) {
+                if (w(j - t2, i, G) < BED) { break; }
+                bot = j - t2;
+            }
+            let plunge = bot > 0u && beside(bot, i) && w(bot - 1u, i, LIQ) > 0;
             lvl = select(-1, i32(j), j + 1u < ny && half(j + 1u, i));
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (t2 > j || w(j - t2, i, G) < BED) { break; }
                 let jj = j - t2;
-                if (lvl < 0 && i32(jj) != js && w(jj, i, LIQ) >= LEVEL) {
+                if (lvl < 0 && i32(jj) != js && (w(jj, i, LIQ) >= LEVEL || (jj == bot && plunge))) {
                     lvl = i32(jj);
                     if (jj < j) { below = -min(w(jj + 1u, i, SUR), w(jj, i, ROOM)); }
                 }
                 if (lvl < 0) { above = sat(above, net(jj, i)); } else { below = sat(below, net(jj, i)); }
                 if (lvl >= 0 && i32(jj) != js) { liq += w(jj, i, LIQ); }
             }
-            let n = min(liq, whole(max(below - max(ga - above, 0), 0)));
+            var avail = 0;
+            if (plunge) {
+                var sroom = 0;
+                var sliq = 0;
+                var e = -1;
+                for (var t2 = 1u; t2 < MAX_ROWS && t2 <= bot; t2++) {
+                    let jj = bot - t2;
+                    if (w(jj, i, G) >= BED || w(jj, i, LIQ) == 0) { break; }
+                    sroom = sat(sroom, net(jj, i));
+                    sliq += w(jj, i, LIQ);
+                    if (w(jj, i, G) > 0) { e = i32(jj); }
+                }
+                avail = sliq - select(0, min(sliq, whole(sroom)), e >= 0);
+            }
+            let n = min(liq + avail, whole(max(below - max(ga - above, 0), 0)));
             carry = n * i32(U);
-            var rest = n;
+            res = n - min(liq, n);
+            resj = select(-1, i32(bot) - 1, res > 0);
+            var rest = n - res;
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (rest == 0 || t2 > j || w(j - t2, i, G) < BED) { break; }
                 let jj = j - t2;

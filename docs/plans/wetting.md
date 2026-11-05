@@ -155,3 +155,12 @@ Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, wat
   the surface cell (it is in the pond). Expected: deep water about one more cell (1.8 px) under the filled one, shallow
   about none. The front-depth example (2 cm and 1 m ponds, against analytic Kt = F - A ln(1 + F/A) at 5 and 10 s) is
   still to write.
+- Probe (sand under water during the pour, sinking at 0.3 m/s or more, by depth): sinking grains were drier with the
+  fix than on 2a20b50 (mean S 0.61 vs 0.78 in the top 10 px, 0.80 vs 0.93 at 20 px): the bug had been wetting them.
+  Two additions, both water the grains are in: (1) a plunging run, its bottom cell over water and with water beside
+  it, takes the water under it (what the segment's own loose grains leave) into its cells from the level down, by
+  the segment's tickets; (2) under a pond, a cell with a half-full cell under it within POCKET = 3 cells is a pocket
+  in wet sand, not the front, and fills at once with the rest. sandsink: 0.95 at 2.05, 1.22, 1.48 s after the pour,
+  end mean 0.980/0.983/0.980 (2a20b50: 1.48 s, 0.983). sandstream: 27 to 58 grain-ticks left, all at the impact zone:
+  their column before the tick was the plunging run's bottom, on the water and beside it, with the pool risen by the
+  wall to 3 to 6 px over the median surface. The metric now also counts water where the grain was before the tick.
