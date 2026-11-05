@@ -8,8 +8,8 @@
 @group(0) @binding(6) var<storage, read_write> wf: array<f32>;
 // The cell's density relative to the reference where it is MATTER and holds more than one material, a liquid among
 // them, else 0. Grains with only grains have no fluid to settle through: a packing does not sort by density at rest
-// (ADR 0075; without this gravel sank through soil and snow by position alone). cfg.e holds the grains, a bit per
-// material id.
+// (ADR 0075; without this gravel sank through soil and snow by position alone). cfg.e and cfg.d hold the grains, a bit per
+// material id, 0 to 31 and 32 to 63.
 @group(0) @binding(7) var<storage, read_write> slipc: array<f32>;
 
 // Relative density of cell (i, j) from its particles, 0 with none.
@@ -48,9 +48,10 @@ fn weights(@builtin(global_invocation_id) id: vec3<u32>) {
 fn mixed(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.ncell) { return; }
-    let mats = bitcast<u32>(cell[P.ncell + c]);
-    let many = countOneBits(mats) > 1u;
-    let fluid = (mats & ~cfg.e) != 0u;
+    let lo = bitcast<u32>(cell[P.ncell + c]);
+    let hi = bitcast<u32>(cell[2u * P.ncell + c]);
+    let many = countOneBits(lo) + countOneBits(hi) > 1u;
+    let fluid = ((lo & ~cfg.e) | (hi & ~cfg.d)) != 0u;
     slipc[c] = select(0.0, rel_at(i32(c % P.nx), i32(c / P.nx)), many && fluid && kind[c] == MATTER);
     // No viscosity until the viscous module, if it runs, writes the cell's (viscosity_mu.wgsl).
     slipc[P.ncell + c] = 0.0;

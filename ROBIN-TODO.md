@@ -110,8 +110,7 @@ otherwise and it is a data change.
     13/s, a 9 mm pistol (8 g at 360 m/s), muzzle at the cursor. Loose sand barely stops a rifle round yet (it goes
     through a 96 px heap); penetration by force (ADR 0066) is the next step.
 
-13. **Pockets: liquid in sand, lava setting** (#160, #161): https://pixel-game-4.projects.localhost/b/pockets/ — pour
-    water or oil onto sand: it now seeps down instead of bubbling up through the pile. Lava past 1070 C sets to basalt
-    and stops churning. One call: three flats cases regress (gravel-summit, water-on-sleeping-island, cross-grain-sub)
-    because grains count at full bulk density, so liquid inside them is extra volume until pore water stage 1. I'd
-    accept that until stage 1, since flats are parked (ADR 0062). Basalt has no palette tile yet (#173).
+13. **Muzzle at the cursor** (default, #110): where you press, not fixed at an edge. Try https://pixel-game-4.projects.localhost/b/guns/ , press X.
+14. **Pistol: 9 mm, 8 g at 360 m/s, semi-automatic** (default, #110): a click is one shot; held it fires at 5/s after a quarter second.
+15. **Weapon keys: X for the tool, 1, 2, 3 for rifle, pistol, shotgun** (default, #110); alt+1..4 left free for the materials layer.
+16. **Grenade, rocket, laser and explosions are not in this step** (#110); the grenade is in guns.toml but not offered in the palette.

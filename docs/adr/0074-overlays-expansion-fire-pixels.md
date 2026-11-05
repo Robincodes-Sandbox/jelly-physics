@@ -70,8 +70,8 @@ The heat brush already existed: `warm(x, y, width_px, sign)` (ADR 0045), sign 1 
 
 | case | what | measured |
 |---|---|---|
-| warm-rises | 0.9 m of water warmed at the floor for 0.4 s, 20 s | heat centroid 0.057 to 0.50 m; 45.78 kJ kept to the joule |
-| warm-stays | the same, expansion off | centroid holds 0.057 m |
+| warm-rises (retired 2026-11-04, #136: needs a buried heat source, the tool now heats surfaces) | 0.9 m of water warmed at the floor for 0.4 s, 20 s | heat centroid 0.057 to 0.50 m; 45.78 kJ kept to the joule |
+| warm-stays (retired, as above) | the same, expansion off | centroid holds 0.057 m |
 | fire-burns-out | the brush lit 0.5 s in empty air, 8 s | fire peaks 572 px at 0.4 s, none by 2 s; smoke peaks 220 px at 2 s, none by 6 s |
 | oil-burns | a 60 px pool of oil lit 0.3 s at its middle, 12 s | flame spreads across by 1.2 s, holds about 3700 px; fuel burns at 5.27e-4 kg/s against 0.039 x 0.9 m x 0.015 m = 5.3e-4; oil warms to 39 C |
 | lava-steams-water | 6 px of lava under 10 px of water, 15 s | a record: the water reaches 23.8 C; nothing boils |

@@ -31,7 +31,7 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
-pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Overlay, Prov, Rows};
+pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Overlay, Prov, Rows, Smoothing};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
@@ -187,6 +187,11 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
 }
 
 impl GpuMatter {
+    /// Diagnosis only (pixel-game-4#162 knock-outs): the heat pass off until hot matter spawns again.
+    pub fn knock_heat(&mut self) {
+        self.heat.on = false;
+    }
+
     /// The overhead band's top edge, metres (ADR 0078): over it no grid.
     pub fn band_top_m(&self) -> f32 {
         self.p.top
@@ -229,6 +234,9 @@ impl GpuMatter {
         let pa = &world.particles;
         if capacity == 0 {
             return Err("no particles".into());
+        }
+        if capacity > taken::MAX_PARTICLES {
+            return Err(format!("{capacity} particles of room, the view's tags index at most {}", taken::MAX_PARTICLES));
         }
         let taken = taken::Taken::new(table, settings);
         let mut parts_host = taken.parts_of(world)?;
@@ -295,7 +303,7 @@ impl GpuMatter {
         let w4 = |n: u32| 4 * u64::from(n);
         let parts = gpu.storage_init("particles", bytemuck::cast_slice(&parts_host));
         let acc = gpu.storage("scatter", w4(3 * nf));
-        let cellacc = gpu.storage("cell scatter", w4(2 * nc));
+        let cellacc = gpu.storage("cell scatter", w4(3 * nc));
         let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(2 * nc)));
         let count = gpu.storage("count", w4(nc));
         let src = gpu.storage("pour source", w4(2 * nc));
@@ -327,12 +335,12 @@ impl GpuMatter {
         let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 10);
         let mix_m = gpu.module("mix", include_str!("shaders/mix.wgsl"), 6);
         let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 7);
-        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 8);
+        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 10);
         let zero = gpu.pipe(&zero_m, "zero");
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
         let mut tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
-        let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 2 * nc)];
+        let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 3 * nc)];
         let gp = |n: u32| groups(n);
         let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc, &rest]);
         ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
@@ -340,7 +348,7 @@ impl GpuMatter {
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
         ops.push(Op { pipe: gpu.pipe(&grid_m, "classify"), bind: gb, groups: gp(nc) });
         ops.push(Op { pipe: gpu.pipe(&grid_m, "faces"), bind: gb, groups: gp(nf) });
-        let mb = gpu.bind(&mix_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
+        let mb = gpu.bind(&mix_m, Cfg { e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &[&count, &kind, &acc, &cellacc, &wf, &slipc]);
         ops.push(Op { pipe: gpu.pipe(&mix_m, "weights"), bind: mb, groups: gp(nf) });
         ops.push(Op { pipe: gpu.pipe(&mix_m, "mixed"), bind: mb, groups: gp(nc) });
         let viscous_pre_at = ops.len();
@@ -356,9 +364,21 @@ impl GpuMatter {
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
         let states = heat::states_of(world);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
-        let vb = viscosity::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, acc: &acc, wf: &wf, vel: &vel, valid: &valid, state: &state, slip: &slipc };
+        let vb = viscosity::Bufs {
+            parts: &parts,
+            count: &count,
+            kind: &kind,
+            cell: &cellacc,
+            acc: &acc,
+            wf: &wf,
+            vel: &vel,
+            valid: &valid,
+            state: &state,
+            slip: &slipc,
+        };
         let mut zero_v = zero_op;
-        let (viscous_pre, viscous_ops) = viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
+        let (viscous_pre, viscous_ops, probe) =
+            viscosity::ops(&mut gpu, &params, cfg, vb, (&taken, rho_ref), (capacity, settings.gpu.viscosity_sweeps), &mut zero_v);
         let viscous = parts_host.iter().any(|q| taken.is_viscous(q.m));
         ops.push(Op { pipe: gpu.pipe(&grid_m, "forces"), bind: gb, groups: gp(nf) });
         let body_faces_at = ops.len();
@@ -394,7 +414,21 @@ impl GpuMatter {
         ops.push(Op { pipe: ext, bind: back, groups: gp(nf) });
         ops.push(Op { pipe: ext, bind: on_vel, groups: gp(nf) });
         phases.push(("extrapolate", ops.len()));
-        let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask(), ..cfg }, &params, &[&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest]);
+        // ADR 0038: optional measured grains; existing rows retain their pixel-blob law. The fourth word is a
+        // liquid's pore fluidity (friction.rs `fluidity`, pixel-game-4#160), packed here to keep g2p at ten buffers.
+        let reference_nu = table.get(jp_materials::MaterialId(taken.reference)).map_or(0.0, |m| m.viscosity_pa_s / rho_ref);
+        let fluidity = friction::fluidity(table);
+        let settling: Vec<[f32; 4]> = (0..taken::MATERIALS)
+            .map(|id| {
+                let fl = fluidity.get(id).copied().unwrap_or(0.0);
+                table
+                    .get(jp_materials::MaterialId(id as u16))
+                    .map_or([0.0, 0.0, 0.0, fl], |m| [m.grain_diameter_m, m.particle_density_kg_m3 / rho_ref, reference_nu, fl])
+            })
+            .collect();
+        let settling = gpu.storage_init("grain settling materials", bytemuck::cast_slice(&settling));
+        let gs = [&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest, &friction_kept.gsum, &settling];
+        let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
@@ -458,7 +492,7 @@ impl GpuMatter {
             heat,
             sleep,
             ledger: None,
-            led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone() },
+            led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
         })
     }
 

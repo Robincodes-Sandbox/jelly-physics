@@ -116,7 +116,35 @@ pub fn all() -> Vec<Scenario> {
     v.extend(front());
     v.extend(depth());
     v.extend(extreme());
+    v.extend(pockets());
     v
+}
+
+/// pixel-game-4#160 and #161 (branch `pockets`): lava into water and under sand, liquids poured into a sand heap, at
+/// one flat as the 2D viewer. Run at the viewer's high detail with `PIXEL_M=0.0075`.
+fn pockets() -> Vec<Scenario> {
+    let one = |s: Scenario| Scenario { cross: false, seconds: 16.0, ..k(1, s) };
+    let heap_then = |name: &'static str, title: &'static str, m: &str| Scenario {
+        seconds: 20.0,
+        ..one(sc(name, title, vec![pour(0.0, 4.0, 0, 0.5, "sand"), pour(5.0, 8.0, 0, 0.5, m)]))
+    };
+    vec![
+        one(sc(
+            "pk-lava-drop",
+            "Pockets: a block of lava dropped into the sea at 1 s",
+            vec![Act::Place { at: 1.0, flat: 0, rect: [8, 70, 40, 100], material: "lava".into() }],
+        )),
+        one(sc("pk-lava-pour", "Pockets: lava poured into the sea, 3 s", vec![pour(0.0, 3.0, 0, 0.06, "lava")])),
+        Scenario { seconds: 20.0, ..one(sc("pk-sand-heap", "Pockets: a sand heap on the summit, 4 s, left", vec![pour(0.0, 4.0, 0, 0.5, "sand")])) },
+        one(sc(
+            "pk-water-on-lava",
+            "Pockets: a lava bed in the sea, water poured onto it 2-8 s",
+            vec![Act::Place { at: 0.5, flat: 0, rect: [0, 2, 46, 22], material: "lava".into() }, pour(2.0, 8.0, 0, 0.06, "water")],
+        )),
+        heap_then("pk-lava-sand", "Pockets: a sand heap, then lava poured into it", "lava"),
+        heap_then("pk-oil-sand", "Pockets: a sand heap, then oil poured into it", "oil"),
+        heap_then("pk-water-sand", "Pockets: a sand heap, then water poured into it", "water"),
+    ]
 }
 
 fn round1() -> Vec<Scenario> {

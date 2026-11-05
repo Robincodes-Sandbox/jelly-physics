@@ -40,12 +40,13 @@ struct Xp {
     tau: f32,
     used: u32,
     wrote: u32,
-    _p: u32,
+    /// `lmask` for ids 32 to 63.
+    lmask_hi: u32,
     /// Per material id: kinematic viscosity at the hot point, m^2/s; enthalpy at the hot point and the cold, J/kg; d ln
     /// viscosity per J/kg of cooling, zero where it is fixed.
-    visc: [[f32; 4]; 32],
+    visc: [[f32; 4]; crate::taken::MATERIALS],
     /// Per material id, four to an entry: tan of a grain's angle of repose, zero for anything that is no grain.
-    tanphi: [[f32; 4]; 8],
+    tanphi: [[f32; 4]; crate::taken::MATERIALS / 4],
 }
 
 impl Default for Xp {
@@ -86,7 +87,9 @@ impl Cross {
         let visc = std::array::from_fn(|m| curve(m).filter(|_| nu[m] > 0.0).map_or([nu[m], 0.0, 0.0, 0.0], |(_, hot, cold, slope)| [nu[m], hot, cold, slope]));
         // The look's slope for a grain is its repose, tan phi from the material's friction angle.
         let grain = matter.taken.grain_mask();
-        let tan = |m: usize| if grain >> m & 1 == 1 { look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)) } else { 0.0 };
+        let tan = |m: usize| {
+            if grain[m / 32] >> (m % 32) & 1 == 1 { look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)) } else { 0.0 }
+        };
         let tanphi = std::array::from_fn(|k| std::array::from_fn(|j| tan(4 * k + j)));
         c.xp = Xp {
             w,
@@ -95,7 +98,8 @@ impl Cross {
             fstride: (ctl.fstride as u32).max(1),
             x0: ctl.vx0,
             y0: ctl.vy0,
-            lmask: !matter.taken.grain_mask(),
+            lmask: !grain[0],
+            lmask_hi: !grain[1],
             dz: ctl.cam[1][2] * matter.p.s,
             tau: TAU_S,
             visc,

@@ -31,6 +31,32 @@ export class GpuView {
         }
     }
     /**
+     * One tick of the beam from world pixel (x, y) aimed `aim_rad` from +x, `power_w` over `diameter_mm`. Returns,
+     * as numbers: the rays' count and each ray's x0, y0, x1, y1; the hot cells' count and each one's x, y and share
+     * of its melting heat; then the sweep m/s, the energy a square metre J/m², the loose stops this tick, and the
+     * ledger since the start: emitted, slab's share, reflected, absorbed by ground, spent melting, conducted away,
+     * handed to the engine, left the world, J; melted, charred, kg. What the engine took of its share it tallies on
+     * the GPU (`take_beam_j`), read where the heat pass is read.
+     * @param {number} x
+     * @param {number} y
+     * @param {number} aim_rad
+     * @param {number} power_w
+     * @param {number} diameter_mm
+     * @returns {Float32Array}
+     */
+    beam(x, y, aim_rad, power_w, diameter_mm) {
+        const ret = wasm.gpuview_beam(this.__wbg_ptr, x, y, aim_rad, power_w, diameter_mm);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * The trigger let go: the next press's sweep starts afresh.
+     */
+    beam_off() {
+        wasm.gpuview_beam_off(this.__wbg_ptr);
+    }
+    /**
      * Frames the last particle copy has been waited on: the GPU is that far behind the ticks asked of it.
      * @returns {number}
      */
@@ -73,6 +99,38 @@ export class GpuView {
         let deferred1_1;
         try {
             const ret = wasm.gpuview_body_trace(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Versioned, named bubble snapshot. Drawing reads it and never advances it.
+     * @returns {string}
+     */
+    bubbles() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.gpuview_bubbles(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The charge slider's ends and the launcher's own, g TNT equivalent, as JSON.
+     * @returns {string}
+     */
+    charge_row() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.gpuview_charge_row(this.__wbg_ptr);
             deferred1_0 = ret[0];
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
@@ -191,9 +249,12 @@ export class GpuView {
     }
     /**
      * One game step, one engine tick long, of everything in flight. Returns, as numbers: the rounds and grenades in
-     * flight after it; x, y, fuse of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
+     * flight after it; x, y, fuse, heading rad and what it is (0 a grenade in flight, 1 a rocket coasting, 2 a rocket
+     * burning, 3 a grenade seated in what it struck) of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
      * the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
-     * an event, as `jp_play::Strike::floats`) and per burst (2, x, y).
+     * an event, as `jp_play::Strike::floats`) per burst (2, x, y, 10, then its charge's energy, bonds, throw, heat and air
+     * J, cells broken, kg moved, the throw m/s, the crater's reach m and loose pixels thrown) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
+     * The strikes' puffs (a crater's fines, a muzzle's smoke) go into the engine's air for the next tick too.
      * @returns {Float32Array}
      */
     fly() {
@@ -295,6 +356,22 @@ export class GpuView {
         return ret;
     }
     /**
+     * The laser's row as JSON: power W and diameter mm, the defaults and the sliders' ends.
+     * @returns {string}
+     */
+    laser_row() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.gpuview_laser_row(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * The fire brush over the next frame's ticks (ADR 0074): fire pixels lit in the air at (x, y) in canvas pixels
      * from the top left, `width_px` world pixels across. Fuel they touch burns and spreads them; held like `warm`.
      * @param {number} x
@@ -303,6 +380,17 @@ export class GpuView {
      */
     light(x, y, width_px) {
         wasm.gpuview_light(this.__wbg_ptr, x, y, width_px);
+    }
+    /**
+     * Shared liquid trail for an overlay fragment, sampled on the game's fixed tick.
+     * @param {number} x0
+     * @param {number} y0
+     * @param {number} x1
+     * @param {number} y1
+     * @param {number} diameter_m
+     */
+    liquid_trail(x0, y0, x1, y1, diameter_m) {
+        wasm.gpuview_liquid_trail(this.__wbg_ptr, x0, y0, x1, y1, diameter_m);
     }
     /**
      * A grenade set at rest at world pixel (x, y) with `fuse_s` to go.
@@ -432,6 +520,13 @@ export class GpuView {
         wasm.gpuview_sense(this.__wbg_ptr);
     }
     /**
+     * The charge every fused gun that carries one goes off with, g TNT equivalent; zero or less, each gun's own.
+     * @param {number} g
+     */
+    set_charge(g) {
+        wasm.gpuview_set_charge(this.__wbg_ptr, g);
+    }
+    /**
      * The flat the pointer's tools act on, 0 the front.
      * @param {number} flat
      */
@@ -459,6 +554,13 @@ export class GpuView {
      */
     set_smoothing(on) {
         wasm.gpuview_set_smoothing(this.__wbg_ptr, on);
+    }
+    /**
+     * One smoothing rule by number (`Smoothing`: 0 off, 1 corners, 2 slopes, 3 contours), the viewer's `?aa=`.
+     * @param {number} rule
+     */
+    set_smoothing_rule(rule) {
+        wasm.gpuview_set_smoothing_rule(this.__wbg_ptr, rule);
     }
     /**
      * A particle of `material` thrown from world pixel (x, y) at (vx, vy) m/s, joining with the tick after next.
@@ -518,6 +620,24 @@ export class GpuView {
         return ret >>> 0;
     }
     /**
+     * For probes (pixel-game-4#140): the copy `request_print` asked for, once it has landed, as a line of numbers,
+     * "tick count asleep moving fast mean p50 p99 max" -- the particles, how many are asleep, how many move faster
+     * than 0.05 m/s and than 0.5 m/s, and the speeds' mean, median, 99th percentile and maximum in m/s. Empty before.
+     * @returns {string}
+     */
+    take_motion() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.gpuview_take_motion(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * Whether a new picture has landed since the last call; `picture` and `picture_tick` then give it.
      * @returns {boolean}
      */
@@ -568,6 +688,17 @@ export class GpuView {
         return ret;
     }
     /**
+     * The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
+     * default's index, 0 to 2 (settings.toml `heat.tool_*_w_m2`).
+     * @returns {Float32Array}
+     */
+    tool_levels() {
+        const ret = wasm.gpuview_tool_levels(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
      * @returns {number}
      */
     vmax() {
@@ -576,7 +707,7 @@ export class GpuView {
     }
     /**
      * The heat tool over the next frame's ticks (ADR 0048): at (x, y) in canvas pixels from the top left,
-     * `width_px` world pixels across, warming with `sign` 1 or cooling with -1.
+     * `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
      * @param {number} x
      * @param {number} y
      * @param {number} width_px
@@ -1602,33 +1733,33 @@ function __wbg_get_imports() {
             arg0.writeBuffer(arg1, arg2, getArrayU8FromWasm0(arg3, arg4), arg5, arg6);
         }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 951, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 955, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___JsValue__core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true_);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDevice")], shim_idx: 905, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDevice")], shim_idx: 909, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true_);
             return ret;
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDeviceLostInfo")], shim_idx: 910, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDeviceLostInfo")], shim_idx: 914, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 910, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true__60);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 914, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true__70);
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 905, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__61);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 909, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__71);
             return ret;
         },
         __wbindgen_generic_0000000000000006: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 905, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__62);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 909, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__72);
             return ret;
         },
         __wbindgen_generic_0000000000000007: function(arg0) {
@@ -1666,8 +1797,8 @@ function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38c
     wasm.wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_(arg0, arg1, arg2);
 }
 
-function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true__60(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true__60(arg0, arg1, arg2);
+function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true__70(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true__70(arg0, arg1, arg2);
 }
 
 function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___JsValue__core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true_(arg0, arg1, arg2) {
@@ -1684,15 +1815,15 @@ function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bin
     }
 }
 
-function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__61(arg0, arg1, arg2) {
-    const ret = wasm.wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__61(arg0, arg1, arg2);
+function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__71(arg0, arg1, arg2) {
+    const ret = wasm.wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__71(arg0, arg1, arg2);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }
 }
 
-function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__62(arg0, arg1, arg2) {
-    const ret = wasm.wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__62(arg0, arg1, arg2);
+function wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__72(arg0, arg1, arg2) {
+    const ret = wasm.wasm_bindgen_3995b9356a83f3d6___convert__closures_____invoke___wasm_bindgen_3995b9356a83f3d6___sys__JsNullable_wgpu_38ce056371cc0aa4___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_608f92abc48d28da___result__Result_____wasm_bindgen_3995b9356a83f3d6___JsError___true__72(arg0, arg1, arg2);
     if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
     }

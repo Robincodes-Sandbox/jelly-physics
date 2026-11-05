@@ -16,7 +16,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Per cell, two sums of mass times viscosity, masses relative to the reference's pixel (viscosity_mu.wgsl): the
 // particles up to SPLIT Pa s at VFX, those above at mats[0].z.
 @group(0) @binding(9) var<storage, read_write> vsum: array<atomic<i32>>;
-// Per face: [viscosity, 0 where the face is not solved | velocity before the solve].
+// Per face: [viscosity, 0 where the face is not solved | velocity before the solve | the residual, debug only].
 @group(0) @binding(10) var<storage, read_write> fv: array<f32>;
 // Per material id, as viscosity_mu.wgsl reads them; slot 0 holds (the minimum, the reference density, the scale of
 // the second sum, _).
@@ -106,15 +106,8 @@ fn wall_pull(f: u32, l: vec4<i32>, base: i32, n: i32) -> f32 {
     return max(2.0, 3.0 / (phi * phi));
 }
 
-// One colour of a sweep: the faces with (i + j) % 2 == cfg.a take the value their row asks of their neighbours'.
-@compute @workgroup_size(256)
-fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
-    let f = idx(id);
-    if (f >= nf()) { return; }
-    let mu = fv[f];
-    if (mu == 0.0) { return; }
-    let l = lattice(f);
-    if (u32(l.x + l.y) % 2u != cfg.a) { return; }
+// A solved face's row as (sum, diagonal): its value is sum / diagonal once its neighbours hold still.
+fn row(f: u32, mu: f32, l: vec4<i32>) -> vec2<f32> {
     let k = P.dt / (P.h * P.h);
     let rho = mats[0].y / wf[f] - 4.0 * k * mu;
     var diag = rho;
@@ -140,5 +133,33 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
             diag += k * mu * select(1.0, wall_pull(f, l, base, n), along);
         }
     }
-    vel[f] = sum / diag;
+    return vec2<f32>(sum, diag);
+}
+
+// One colour of a sweep: the faces with (i + j) % 2 == cfg.a take the value their row asks of their neighbours'.
+@compute @workgroup_size(256)
+fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nf()) { return; }
+    let mu = fv[f];
+    if (mu == 0.0) { return; }
+    let l = lattice(f);
+    if (u32(l.x + l.y) % 2u != cfg.a) { return; }
+    let r = row(f, mu, l);
+    vel[f] = r.x / r.y;
+}
+
+// Debug only (the energy ledger, pixel-game-4#161): each solved face's residual, sum - diagonal u, in kg/m^3 m/s,
+// into fv's third part, 0 on faces not solved. Writes nothing the substep reads.
+@compute @workgroup_size(256)
+fn residual(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nf()) { return; }
+    let mu = fv[f];
+    var r = 0.0;
+    if (mu != 0.0) {
+        let w = row(f, mu, lattice(f));
+        r = w.x - w.y * vel[f];
+    }
+    fv[2u * nf() + f] = r;
 }

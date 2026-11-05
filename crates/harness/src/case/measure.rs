@@ -14,6 +14,8 @@ use std::collections::{HashMap, VecDeque};
 
 /// A particle slower than this counts as resting for a surface: the heap as seen, not its creep.
 const SURFACE_REST_M_S: f32 = 0.05;
+/// Matter faster than this is moving for `churn`, m/s: the same 5 cm/s as a resting surface, at any pixel size.
+const CHURN_M_S: f64 = 0.05;
 
 pub struct Filter {
     pub material: Option<u16>,
@@ -97,6 +99,8 @@ pub struct Tracker {
     heat_start_j: Option<f64>,
     /// The same at the first sample, zero or not, J.
     heat_first_j: Option<f64>,
+    /// All the loose matter's mass at the first sample, kg (`mass_kept`).
+    mass_first_kg: Option<f64>,
     /// The air's tallies summed since the start (ADR 0052): out through its open sides and top, heat J then fuel,
     /// oxygen used, soot and steam kg; fuel burned; vapour boiled, fuel then steam; heat the guard took; tool heat;
     /// heat the soot radiated away.
@@ -104,9 +108,12 @@ pub struct Tracker {
     pub air_out_kg: [f64; 4],
     pub burned_kg: f64,
     pub boiled_kg: [f64; 2],
+    pub column_sources: [f64; 3],
     pub clamped_j: f64,
     /// The matter's temperature guard since the start, J: hot end removed (positive), cold end added (negative).
     pub heat_clamp_j: [f64; 2],
+    /// Energy the change of form's mass bookkeeping moved since the start, J (pixel-game-4#149): before less after.
+    pub heat_mass_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,
     /// The air as drawn at the last sample, on the GPU path with air (`air_look`).
@@ -139,9 +146,13 @@ impl Tracker {
         self.burned_kg += a.burned_kg;
         self.boiled_kg[0] += a.boiled_kg[0];
         self.boiled_kg[1] += a.boiled_kg[1];
+        for (sum, got) in self.column_sources.iter_mut().zip(a.column_sources) {
+            *sum += got;
+        }
         self.clamped_j += a.clamped_j;
         self.heat_clamp_j[0] += sim.last.matter.heat_clamp_j[0];
         self.heat_clamp_j[1] += sim.last.matter.heat_clamp_j[1];
+        self.heat_mass_j += sim.last.matter.heat_mass_j;
         self.tool_j += a.tool_j;
         self.radiated_j += a.radiated_j;
         let salt = &sim.last.matter.salt;
@@ -155,8 +166,11 @@ impl Tracker {
     pub fn sampled(&mut self, sim: &Sim, pts: &Points, window: usize) {
         if self.heat_start_j.is_none() {
             let h = heat(pts, &(0..pts.x.len()).collect::<Vec<_>>());
-            self.heat_start_j = (h != 0.0).then_some(h + self.heat_out_j);
+            self.heat_start_j = (h != 0.0).then_some(h + self.heat_out_j + self.heat_mass_j);
             self.heat_first_j.get_or_insert(h + self.heat_out_j);
+        }
+        if self.mass_first_kg.is_none_or(|m| m <= 0.0) {
+            self.mass_first_kg = Some(pts.mass_kg.iter().map(|&m| f64::from(m)).sum());
         }
         let p = &sim.world.particles;
         let s = sim.settings.pixel_size_m;
@@ -177,16 +191,19 @@ pub fn unit(measure: &str) -> &'static str {
         "mass_kg" | "outflow_kg" => "kg",
         "ke_j" => "J",
         "speed_mean" | "speed_max" | "body_speed_m_s" => "m/s",
-        "moving" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
+        "moving" | "churn" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
-        "heat_j" | "heat_out_j" | "heat_balance_j" => "J",
-        "heat_kept" => "",
+        "heat_j" | "heat_out_j" | "heat_balance_j" | "heat_mass_j" => "J",
+        "heat_kept" | "mass_kept" | "air_energy_error" => "",
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
         "warm_centre_m" => "m",
-        "air_heat_j" | "air_radiated_j" | "air_clamped_j" => "J",
+        "air_heat_j" | "air_radiated_j" | "air_clamped_j" | "air_energy_balance_j" | "air_column_heat_j" => "J",
         "flame_m2" | "warm_air_m2" => "m2",
         "flame_height_m" | "flame_width_m" | "flame_top_m" | "warm_air_top_m" => "m",
+        "o2_core" | "o2_edge" => "",
+        "flame_core_c" => "C",
+        "air_burn_kw" => "kW",
         "smoke_share" | "fog_share" => "",
         "air_speed_max" => "m/s",
         "air_non_finite" | "air_fire_px" | "air_smoke_px" | "o2_per_fuel" | "soot_per_fuel" | "water_per_fuel" | "salt_max_kg_kg" | "salt_units_change" => "",
@@ -207,6 +224,7 @@ pub const NAMES: &[&str] = &[
     "speed_mean",
     "speed_max",
     "moving",
+    "churn",
     "flicker",
     "detached",
     "drift_px_s",
@@ -233,8 +251,10 @@ pub const NAMES: &[&str] = &[
     "heat_j",
     "heat_out_j",
     "heat_kept",
+    "mass_kept",
     "heat_balance_j",
     "heat_clamp_hot_j",
+    "heat_mass_j",
     "heat_clamp_cold_j",
     "vapour_held_j",
     "temp_max_c",
@@ -256,6 +276,10 @@ pub const NAMES: &[&str] = &[
     "burned_kg",
     "steam_balance_kg",
     "fuel_balance_kg",
+    "air_column_fuel_kg",
+    "air_column_heat_j",
+    "air_energy_balance_j",
+    "air_energy_error",
     "o2_per_fuel",
     "soot_per_fuel",
     "water_per_fuel",
@@ -270,6 +294,10 @@ pub const NAMES: &[&str] = &[
     "fog_share",
     "warm_air_m2",
     "warm_air_top_m",
+    "o2_core",
+    "flame_core_c",
+    "o2_edge",
+    "air_burn_kw",
     "salt_grains_kg",
     "salt_dissolved_kg",
     "salt_given_kg",
@@ -327,6 +355,8 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             }
         }
         "moving" => mean(&|k| f64::from(u8::from(speed(k) > f64::from(s)))),
+        // The share over CHURN_M_S whatever the pixel, tools/pockets-map.py's churn (pixel-game-4#161).
+        "churn" => mean(&|k| f64::from(u8::from(speed(k) > CHURN_M_S))),
         // Spray: the share of the kept particles with no other particle, of any material, in the 3 by 3 pixels
         // around their own. A thick liquid stretches into threads and sheets and should keep this near zero.
         "detached" => {
@@ -428,7 +458,13 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "heat_out_j" => tr.heat_out_j,
         // The heat in the box plus what left it less the same at the first sample, J: zero when energy is kept, and
         // meaningful where the box starts at the ambient, its heat zero.
-        "heat_balance_j" => heat(p, &keep) + tr.heat_out_j - tr.heat_first_j.unwrap_or(0.0),
+        "heat_balance_j" => heat(p, &keep) + tr.heat_out_j + tr.heat_mass_j - tr.heat_first_j.unwrap_or(0.0),
+        "heat_mass_j" => tr.heat_mass_j,
+        // All the matter's mass over its mass at the first sample (pixel-game-4#149): 1 when mass is kept through a change of form.
+        "mass_kept" => match tr.mass_first_kg {
+            Some(m0) if m0 > 0.0 => p.mass_kg.iter().map(|&m| f64::from(m)).sum::<f64>() / m0,
+            _ => 1.0,
+        },
         // What the matter's temperature guard took at the hot end and gave at the cold since the start, J (ADR 0087):
         // the balance above plus both is zero when the rest is kept.
         "heat_clamp_hot_j" => tr.heat_clamp_j[0],
@@ -447,7 +483,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
             .sum(),
         // The heat in the box plus what left it, over the start: 1 when energy is kept.
         "heat_kept" => match tr.heat_start_j {
-            Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j) / h0,
+            Some(h0) if h0 != 0.0 => (heat(p, &keep) + tr.heat_out_j + tr.heat_mass_j) / h0,
             _ => 1.0,
         },
         // The height of the heat above the ambient, m: its centroid, each particle weighted by the heat it holds over
@@ -485,7 +521,8 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 }
             }
         }
-        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" => look(name, tr),
+        "flame_m2" | "flame_height_m" | "flame_width_m" | "flame_top_m" | "smoke_share" | "fog_share" | "warm_air_m2" | "warm_air_top_m" | "o2_core"
+        | "o2_edge" | "flame_core_c" => look(name, tr),
         name if name.starts_with("air_")
             || name.ends_with("_per_fuel")
             || name == "radiant_fraction"
@@ -511,6 +548,9 @@ fn look(name: &str, tr: &Tracker) -> f64 {
         "smoke_share" => l.smoke_share,
         "fog_share" => l.fog_share,
         "warm_air_m2" => l.warm_m2,
+        "o2_core" => l.o2_core,
+        "o2_edge" => l.o2_edge,
+        "flame_core_c" => l.core_c,
         _ => l.warm_top_m,
     }
 }
@@ -522,8 +562,14 @@ fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
     let a = &sim.last.matter.air;
     let has = |s: usize| a.kg[s] + tr.air_out_kg[s];
     let per = |v: f64| if tr.burned_kg > 0.0 { v / tr.burned_kg } else { f64::NAN };
+    let balance =
+        a.heat_j + tr.air_out_j + tr.radiated_j + tr.clamped_j - tr.tool_j - tr.column_sources[2] - tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg);
     match name {
         "air_heat_j" => a.heat_j,
+        "air_column_fuel_kg" => tr.column_sources[0],
+        "air_column_heat_j" => tr.column_sources[1],
+        "air_energy_balance_j" => balance,
+        "air_energy_error" => balance / (tr.tool_j.abs() + tr.column_sources[2].abs() + tr.burned_kg * f64::from(sim.settings.air.combustion_j_kg)).max(1.0),
         "air_hottest_c" => f64::from(a.hottest_c),
         "air_speed_max" => f64::from(a.fastest_m_s),
         "air_non_finite" => f64::from(a.non_finite),
@@ -531,12 +577,13 @@ fn air(name: &str, sim: &Sim, tr: &Tracker) -> f64 {
         "air_o2_used_kg" => a.kg[1],
         "air_soot_kg" => a.kg[2],
         "air_steam_kg" => a.kg[3],
+        "air_burn_kw" => a.burned_kg * f64::from(sim.settings.tick_hz) * f64::from(sim.settings.air.combustion_j_kg) / 1e3,
         "air_fire_px" => f64::from(a.gas_px[0]),
         "air_smoke_px" => f64::from(a.gas_px[1]),
         "boiled_fuel_kg" => tr.boiled_kg[0],
         "boiled_steam_kg" => tr.boiled_kg[1],
         "burned_kg" => tr.burned_kg,
-        "fuel_balance_kg" => has(0) + tr.burned_kg - tr.boiled_kg[0],
+        "fuel_balance_kg" => has(0) + tr.burned_kg - tr.boiled_kg[0] - tr.column_sources[0],
         "steam_balance_kg" => has(3) - tr.boiled_kg[1] - f64::from(sim.settings.air.water_kg_kg) * tr.burned_kg,
         "o2_per_fuel" => per(has(1)),
         "soot_per_fuel" => per(has(2)),

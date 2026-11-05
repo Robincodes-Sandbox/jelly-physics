@@ -15,6 +15,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 mod game_probe;
+mod laser;
 mod strike;
 
 #[wasm_bindgen]
@@ -189,6 +190,24 @@ impl GpuView {
         format!("{tick} {} {sum:016x}", parts.len())
     }
 
+    /// For probes (pixel-game-4#140): the copy `request_print` asked for, once it has landed, as a line of numbers,
+    /// "tick count asleep moving fast mean p50 p99 max" -- the particles, how many are asleep, how many move faster
+    /// than 0.05 m/s and than 0.5 m/s, and the speeds' mean, median, 99th percentile and maximum in m/s. Empty before.
+    pub fn take_motion(&mut self) -> String {
+        if self.mirror.is_some() {
+            return String::new();
+        }
+        let Some((tick, parts, _, asleep)) = self.live.take_particles_asleep() else { return String::new() };
+        let mut v: Vec<f32> = parts.iter().map(|p| p[2].hypot(p[3])).collect();
+        let n = v.len();
+        let slept = asleep.iter().filter(|a| **a).count();
+        let (slow, fast) = (v.iter().filter(|s| **s > 0.05).count(), v.iter().filter(|s| **s > 0.5).count());
+        let mean = if n == 0 { 0.0 } else { v.iter().sum::<f32>() / n as f32 };
+        v.sort_by(|a, b| a.total_cmp(b));
+        let at = |q: f32| if n == 0 { 0.0 } else { v[((n - 1) as f32 * q) as usize] };
+        format!("{tick} {n} {slept} {slow} {fast} {mean:.4} {:.4} {:.4} {:.3}", at(0.5), at(0.99), at(1.0))
+    }
+
     /// The last picture, RGBA rows from the top, the view's width by height.
     pub fn picture(&self) -> Vec<u8> {
         self.picture.clone()
@@ -301,9 +320,15 @@ impl GpuView {
     }
 
     /// The heat tool over the next frame's ticks (ADR 0048): at (x, y) in canvas pixels from the top left,
-    /// `width_px` world pixels across, warming with `sign` 1 or cooling with -1.
+    /// `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
     pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {
         self.warming = Some((x, y, width_px, sign));
+    }
+
+    /// The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
+    /// default's index, 0 to 2 (settings.toml `heat.tool_*_w_m2`).
+    pub fn tool_levels(&self) -> Vec<f32> {
+        self.live.tool_levels().to_vec()
     }
 
     /// The fire brush over the next frame's ticks (ADR 0074): fire pixels lit in the air at (x, y) in canvas pixels
@@ -326,6 +351,17 @@ impl GpuView {
     /// Smoothing of the stepped edges on screen (ADR 0079, `Live::set_smoothing`), on by default.
     pub fn set_smoothing(&mut self, on: bool) {
         self.live.set_smoothing(on);
+    }
+
+    /// One smoothing rule by number (`Smoothing`: 0 off, 1 corners, 2 slopes, 3 contours), the viewer's `?aa=`.
+    pub fn set_smoothing_rule(&mut self, rule: u32) {
+        let r = match rule {
+            1 => jp_gpu::Smoothing::Corners,
+            2 => jp_gpu::Smoothing::Slopes,
+            3 => jp_gpu::Smoothing::Contours,
+            _ => jp_gpu::Smoothing::Off,
+        };
+        self.live.set_smoothing_rule(r);
     }
 
     /// `set_overlay(1)` with `on`, `set_overlay(0)` without.

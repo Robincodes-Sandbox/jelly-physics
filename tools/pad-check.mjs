@@ -122,8 +122,80 @@ try {
   check('a trigger under 0.3 does nothing', !(await st()).pointer.down);
   await button(B.RT, 0);
 
-  // Back and A: the next tool, through all four.
-  for (const want of ['draw', 'erase', 'heat', 'drop']) { await tap(B.BACK); check(`Back: next tool (${want})`, (await st()).mode === want); }
+  // Back and A: the next tool, through all of them (the gun where the GPU path has one).
+  const guns = gpuPath && (await dom(() => !!globalThis.jpGuns));
+  for (const want of ['draw', 'erase', 'heat', ...(guns ? ['gun'] : []), 'drop']) { await tap(B.BACK); check(`Back: next tool (${want})`, (await st()).mode === want); }
+  if (guns) {
+    // The gun: Back to it, RT held fires at its rate from the cursor, the right stick aims, let go stops.
+    for (let i = 0; i < 4; i++) await tap(B.BACK);
+    const r0 = await dom(() => jpGuns.fired);
+    await axes([0, 0, 1, 0]); await wait(150); await axes([0, 0, 0, 0]);
+    await button(B.RT, 1); await wait(900);
+    const r1 = await dom(() => jpGuns.fired);
+    const held = await dom(() => !!jpGuns.held);
+    await button(B.RT, 0); await wait(300);
+    const r2 = await dom(() => jpGuns.fired);
+    await wait(300);
+    const r3 = await dom(() => jpGuns.fired);
+    check('gun: RT held fires more than once', (await st()).mode === 'gun' && held && r1 - r0 >= 2, { mode: (await st()).mode, fired: `${r0} to ${r1}` });
+    check('gun: RT let go stops firing', r3 === r2 && !(await dom(() => !!jpGuns.held)), { after: `${r2} to ${r3}` });
+    check('gun: the right stick aims it', Math.abs((await dom(() => jpGuns.aim)) - 0) < 0.01, { aim: await dom(() => jpGuns.aim) });
+    // The laser, from the RB wheel over the gun palette: RT held keeps the beam on every tick, let go turns it off.
+    const tiles = await dom(() => [...document.querySelectorAll('#palette button')].map((b) => b.textContent));
+    const onWheel = async (name) => {
+      const a = (tiles.indexOf(name) / tiles.length) * Math.PI * 2;
+      await button(B.RB, 1); await wait(100); await axes([0, 0, Math.sin(a) * 0.6, -Math.cos(a) * 0.6]); await wait(100);
+      await button(B.RB, 0); await wait(100); await axes([0, 0, 0, 0]);
+      check(`gun: the RB wheel picks the ${name}`, (await dom(() => jpGuns.name)) === name, { name: await dom(() => jpGuns.name) });
+    };
+    if (tiles.includes('laser')) {
+      await onWheel('laser');
+      const t0 = await dom(() => jpGuns.laser.stats.ticks);
+      await button(B.RT, 1); await wait(600);
+      const t1 = await dom(() => jpGuns.laser.stats.ticks), on = await dom(() => jpGuns.laser.on);
+      await button(B.RT, 0); await wait(200);
+      check('laser: RT held keeps the beam on', on && t1 - t0 >= 10, { ticks: `${t0} to ${t1}` });
+      check('laser: RT let go turns it off', !(await dom(() => jpGuns.laser.on)));
+    }
+    // The launcher: RT fires a grenade, which flies and then goes off.
+    if (tiles.includes('launcher')) {
+      await onWheel('launcher');
+      const f0 = await dom(() => jpGuns.fired), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
+      await button(B.RT, 1); await wait(200);
+      const flying = await dom(() => jpGuns.nades?.length ?? 0);
+      await button(B.RT, 0);
+      check('launcher: RT fires a grenade', (await dom(() => jpGuns.fired)) > f0 && flying > 0, { flying });
+      // Slowed to a quarter in flight (#178): waits for the blast, 6 s at most.
+      for (let k = 0; k < 60 && (await dom(() => jpGuns.stats.blasts ?? 0)) <= b0; k++) await wait(100);
+      check('launcher: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
+      await onWheel('rifle');
+    }
+    // The rocket: RT fires one, its motor lights and it goes off where it strikes.
+    if (tiles.includes('rocket')) {
+      await onWheel('rocket');
+      // Straight up, the longest open path in most scenes: the motor lights 0.1 s (11 m) out.
+      await axes([0, 0, 0, -1]); await wait(150); await axes([0, 0, 0, 0]);
+      const f0 = await dom(() => jpGuns.fired), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
+      await button(B.RT, 1);
+      let lit = false, rocket = false, far = 0;
+      for (let k = 0; k < 30 && !lit; k++) {
+        await wait(20);
+        const n = await dom(() => (jpGuns.nades ?? []).filter((n) => n.rocket).map((n) => n.burning));
+        rocket ||= n.length > 0; lit ||= n.some(Boolean);
+        far = Math.max(far, await dom(() => Math.max(0, ...(jpGuns.nades ?? []).filter((n) => n.rocket).map((n) => n.y))));
+      }
+      await button(B.RT, 0);
+      check('rocket: RT fires a rocket', (await dom(() => jpGuns.fired)) > f0 && rocket, { rocket });
+      // The motor lights 11 m out; most scenes are smaller, so whether it did is reported, not checked.
+      console.log(`note  rocket: motor lit ${lit}, highest ${Math.round(far)} px`);
+      // At a quarter of 5 to 8 m/s (#178) it can take a few seconds to strike: waits for the blast, 8 s at most.
+      for (let k = 0; k < 80 && (await dom(() => jpGuns.stats.blasts ?? 0)) <= b0; k++) await wait(100);
+      check('rocket: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
+      await onWheel('rifle');
+    }
+    await tap(B.BACK);
+    check('Back from the gun: hose again', (await st()).mode === 'drop');
+  }
   await tap(B.A);
   check('A: next tool too (draw)', (await st()).mode === 'draw');
   await dom(() => document.getElementById('m-drop').click());

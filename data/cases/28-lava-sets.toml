@@ -1,0 +1,80 @@
+# Lava sets to basalt (pixel-game-4#161, #119; ADR 0048's pair). Lava past its cold point used to stay a liquid at
+# 1e6 Pa s, which the viscous solve's 16 red-black pairs do not converge on: the ledger's residual readback found
+# the rows left 140 to 160 times the lava's own weight unbalanced from 3 s, and the crust churned at tens of cm/s for
+# as long as the run went on. Lava now sets at 1070 C, the base of the rigid crust measured in Hawaiian lava lakes,
+# and is granular basalt below it, so the projection and the friction carry it rather than the viscous sweeps.
+
+[[case]]
+id = "phase/lava-sets"
+category = "phase"
+title = "a block of lava dropped into water crusts to basalt and stops moving"
+about = "A 32 by 30 px block of lava at 1150 C (24 by 22.5 cm at 7.5 mm pixels, the 2D viewer's high detail) falls into a pool 55 px deep. Its skin quenches, sets to basalt at 1070 C once its 400 kJ/kg of latent heat is gone, and the heap lies still on the floor: by 10 s under 5 % of the lava and of the basalt moves faster than 5 cm/s, and no particle is flung faster than the water's own splash and boiling throw it."
+gpu_only = true
+pixel_m = 0.0075
+world = [320, 220]
+seconds = 12
+sample_hz = 4
+[[case.do]]
+fill = "soil"
+rect = [0, 0, 320, 40]
+[[case.do]]
+fill = "water"
+rect = [0, 40, 320, 110]
+[[case.do]]
+at = 1.0
+fill = "lava"
+rect = [128, 140, 192, 200]
+[[case.series]]
+name = "lava_churn"
+measure = "churn"
+material = "lava"
+[[case.series]]
+name = "basalt_churn"
+measure = "churn"
+material = "basalt"
+[[case.series]]
+name = "lava_n"
+measure = "count"
+material = "lava"
+[[case.series]]
+name = "basalt_n"
+measure = "count"
+material = "basalt"
+[[case.series]]
+name = "fastest"
+measure = "speed_max"
+[[case.series]]
+name = "kept"
+measure = "heat_kept"
+[[case.expect]]
+series = "lava_churn"
+reduce = "max"
+from = 10.0
+range = [0, 0.05]
+kind = "law"
+basis = "lava past 1070 C is basalt, so what is left liquid at 10 s is the plateau's, still at 1.9e3 Pa s, and lies still in a pool's hollow; before the pair, 1e6 Pa s lava the sweeps left 140 to 160 times its weight unbalanced churned 70 to 93 % of its particles past 5 cm/s from 10 to 12 s (pixel-game-4#161)"
+[[case.expect]]
+series = "basalt_churn"
+reduce = "mean"
+from = 10.0
+range = [0, 0.05]
+kind = "law"
+basis = "a cooled rubble heap on a soil bed under water does not flow: under 5 % of it faster than 5 cm/s, the jostle of the water still boiling on its hot core allowed for (a mean over 10 to 12 s, single samples reach 4 %)"
+[[case.expect]]
+series = "basalt_n"
+reduce = "last"
+range = [3456, 3840]
+kind = "law"
+basis = "the block's 3840 particles shed 8e4 J/kg to reach 1070 C and 4e5 J/kg on the plateau; 90 % have set by 12 s against water at a quench, the rest the core still on its plateau"
+[[case.expect]]
+series = "fastest"
+reduce = "max"
+range = [0, 12]
+kind = "law"
+basis = "the block falls 0.225 m onto the water, 2.1 m/s at impact; a splash jet or a boil's throw a few times that is real, 12 m/s is 5.7 times it. Before the pair the run reached 168 m/s with 64 substeps"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0, 0.001]
+kind = "conservation"
+basis = "freezing hands latent heat to the heat pass as ADR 0048 does for ice, it is not made or lost: the box's heat is kept to 0.1 %; before the pair 10 % went in 12 s"

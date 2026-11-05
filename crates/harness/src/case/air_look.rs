@@ -13,6 +13,8 @@ const FLAME_SEEN: f32 = 0.25;
 const HAZE_SEEN: f32 = 0.1;
 /// Air this warm, C, counts as heated: 40 K over the ambient, a plume a hand would feel.
 const WARM_C: f32 = 60.0;
+/// Air this hot burns its fuel (`air.ignite_c`).
+const IGNITE_C: f32 = 260.0;
 
 /// The air cell by cell, row 0 at the bottom: temperature C, soot and steam kg/m3; the grid's corner in world m.
 #[derive(Clone, Debug, Default)]
@@ -25,6 +27,10 @@ pub struct Field {
     pub t_c: Vec<f32>,
     pub soot: Vec<f32>,
     pub steam: Vec<f32>,
+    /// The oxygen used as a share of the ambient's, per cell.
+    pub o2_deficit: Vec<f32>,
+    /// The air's column depth in slices: the light goes through that much more of the (thinner) gas.
+    pub depth: f32,
 }
 
 /// What the eye gets from the air: flame area m2, its height, width and top m from the box's floor; the share of the
@@ -39,6 +45,13 @@ pub struct Look {
     pub fog_share: f64,
     pub warm_m2: f64,
     pub warm_top_m: f64,
+    /// The oxygen used in the burning air (above the ignition point), as a share of the ambient's: the middle third of
+    /// the flame's width, and the outermost cells each side. NaN with no flame.
+    pub o2_core: f64,
+    pub o2_edge: f64,
+    /// The air's mean temperature C in the continuous flame: the middle third of the flame's width, its lowest 40 % (the
+    /// continuous zone ends at z / Q^0.4 = 0.08 m/kW^0.4, the mean tip at about 0.2; McCaffrey 1979). NaN with no flame.
+    pub core_c: f64,
 }
 
 /// Water vapour's saturation density kg/m3 at `t` C, as `saturation` in the shader (ADR 0080).
@@ -67,7 +80,7 @@ impl Field {
         for j in 0..self.ny {
             for i in 0..self.nx {
                 let c = j * self.nx + i;
-                let (a, f, hot) = alphas(self.t_c[c], self.soot[c], self.steam[c], self.pixel_m);
+                let (a, f, hot) = alphas(self.t_c[c], self.soot[c], self.steam[c], self.pixel_m * self.depth);
                 if a * hot >= FLAME_SEEN {
                     flame += 1;
                     (i0, i1, j0, j1) = (i0.min(i), i1.max(i), j0.min(j), j1.max(j));
@@ -80,6 +93,38 @@ impl Field {
                 }
             }
         }
+        // The oxygen where it burns (#154): air past the ignition point, the middle third of the flame's width against
+        // its outer two columns each side.
+        let (mut core, mut nc, mut edge, mut ne) = (0.0f64, 0usize, 0.0f64, 0usize);
+        let (mut tc, mut ntc) = (0.0f64, 0usize);
+        if flame > 0 {
+            let w = i1 - i0 + 1;
+            let (c0, c1) = (i0 + w / 3, i1 + 1 - w / 3);
+            let jc = j0 + ((j1 - j0 + 1) * 2).div_ceil(5);
+            for j in j0..jc {
+                for i in c0..c1.max(c0 + 1) {
+                    tc += f64::from(self.t_c[j * self.nx + i]);
+                    ntc += 1;
+                }
+            }
+            for j in 0..self.ny {
+                for i in i0..=i1 {
+                    let c = j * self.nx + i;
+                    if self.t_c[c] < IGNITE_C {
+                        continue;
+                    }
+                    let d = f64::from(self.o2_deficit[c]);
+                    if i >= c0 && i < c1 {
+                        core += d;
+                        nc += 1;
+                    } else if i < i0 + 2 || i + 2 > i1 {
+                        edge += d;
+                        ne += 1;
+                    }
+                }
+            }
+        }
+        let mean = |s: f64, n: usize| if n > 0 { s / n as f64 } else { f64::NAN };
         let s = f64::from(self.side_m);
         let n = (self.nx * self.ny).max(1) as f64;
         let span = |a: usize, b: usize| if flame > 0 { (b - a + 1) as f64 * s } else { 0.0 };
@@ -92,6 +137,9 @@ impl Field {
             fog_share: fog as f64 / n,
             warm_m2: warm as f64 * s * s,
             warm_top_m: wj as f64 * s,
+            o2_core: mean(core, nc),
+            o2_edge: mean(edge, ne),
+            core_c: mean(tc, ntc),
         }
     }
 
@@ -118,7 +166,7 @@ impl Field {
                 let gx = (wx * self.pixel_m - self.origin_m.0) / self.side_m - 0.5;
                 let gy = (wy * self.pixel_m - self.origin_m.1) / self.side_m - 0.5;
                 let t = self.sample(&self.t_c, gx, gy);
-                let (a, f, hot) = alphas(t, self.sample(&self.soot, gx, gy).max(0.0), self.sample(&self.steam, gx, gy).max(0.0), self.pixel_m);
+                let (a, f, hot) = alphas(t, self.sample(&self.soot, gx, gy).max(0.0), self.sample(&self.steam, gx, gy).max(0.0), self.pixel_m * self.depth);
                 if a < 0.004 && f < 0.004 {
                     continue;
                 }

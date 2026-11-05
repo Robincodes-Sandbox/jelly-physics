@@ -108,7 +108,7 @@ pub(super) fn draw_to(draw: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, enc: 
 /// The pipeline that fits the view's image to the target; its bindings are the view's control block, the image, the
 /// colour tables (for the background around it) and the flats' surfaces (the 3D look).
 pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    fitted(device, format, "draw", include_str!("../shaders/draw.wgsl"), 4)
+    fitted(device, format, "draw", include_str!("../shaders/draw.wgsl"), 5)
 }
 
 /// A full-screen triangle into `format` by `source`'s `vs` and `fs`, over `n` read-only storage buffers.

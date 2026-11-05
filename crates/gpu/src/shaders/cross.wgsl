@@ -34,12 +34,12 @@ struct Xp {
     x0: i32, y0: i32, pair: u32, lmask: u32,
     ka: u32, ra: u32, la: f32, lb: f32,
     sa: f32, sb: f32, dz: f32, dt: f32,
-    tau: f32, used: atomic<u32>, wrote: atomic<u32>, _p: u32,
+    tau: f32, used: atomic<u32>, wrote: atomic<u32>, lmask_hi: u32,
     // Per material id: kinematic viscosity at the hot point, m^2/s (0 for thin liquids); enthalpy J/kg at the hot
     // point and the cold; d ln viscosity per J/kg of cooling, 0 for a fixed viscosity (viscosity_mu.wgsl's curve).
-    visc: array<vec4<f32>, 32>,
+    visc: array<vec4<f32>, 64>,
     // Per material id, four to a vector: tan of a grain's angle of repose, 0 for anything that is no grain.
-    tanphi: array<vec4<f32>, 8>,
+    tanphi: array<vec4<f32>, 16>,
 }
 // A unit's front is where its viscous film has crept to across dz, metres, positive toward b; fmat the film's liquid;
 // _a to _d the levels, the film's depth and its viscosity, for the probes. grain is 1 where this tick's trade is grains;
@@ -96,7 +96,10 @@ const ALOFT: u32 = 3u * GAP;
 // no donor. Own units, sqrt(2 g GAP s / scale): 1.1 m/s in front, 1.5 m/s a flat behind (bug 37: a slosh falls ~1).
 fn vfall(side: u32) -> f32 { return sqrt(2.0 * P.g * f32(GAP) * P.s / select(xp.sa, xp.sb, side == 1u)); }
 
-fn liquid(m: u32) -> bool { return m < 32u && ((xp.lmask >> m) & 1u) != 0u; }
+fn liquid(m: u32) -> bool {
+    if (m < 32u) { return ((xp.lmask >> m) & 1u) != 0u; }
+    return m < 64u && ((xp.lmask_hi >> (m - 32u)) & 1u) != 0u;
+}
 fn cell(side: u32, x: u32, k: u32) -> u32 { return WORDS * (side * xp.w + x) + k; }
 fn flat_of(side: u32) -> u32 { return xp.pair + side; }
 // The first of a unit's a columns; the unit of an a column.
@@ -181,7 +184,7 @@ fn xcount(@builtin(global_invocation_id) id: vec3<u32>) {
     if (liquid(m)) {
         atomicAdd(&col[cell(side, x, 1u)], 1u);
         // A viscous film is what stands on the column, not a pour's jet falling through it.
-        if (xp.visc[min(m, 31u)].x > 0.0) {
+        if (xp.visc[min(m, 63u)].x > 0.0) {
             if (p.v.y >= -vfall(side)) {
                 atomicAdd(&col[cell(side, x, 13u)], 1u);
                 atomicAdd(&col[cell(side, x, 15u)], u32(round(thinness(m, state[k].h) * RFX)));
@@ -359,10 +362,10 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
         free = -dt * P.g * h * drive / xp.dz;
         m = select(tb, ta, free > 0.0) & 255u;
     }
-    var nu = viscosity(1u, u, 1u, xp.visc[min(m, 31u)].x);
+    var nu = viscosity(1u, u, 1u, xp.visc[min(m, 63u)].x);
     var film = film_of(1u, u) * xp.sb;
     if (free > 0.0) {
-        nu = viscosity(0u, u32(x0), xp.ka, xp.visc[min(m, 31u)].x);
+        nu = viscosity(0u, u32(x0), xp.ka, xp.visc[min(m, 63u)].x);
         var sum = 0.0;
         for (var k = 0u; k < 4u; k++) {
             if (k >= xp.ka) { break; }
@@ -395,7 +398,7 @@ fn xflow(@builtin(global_invocation_id) id: vec3<u32>) {
     let top = select(tb, ta, want > 0);
     // A viscous liquid gives only through its own open front: never on what a thin liquid's flow left owed.
     let gives = top & 255u;
-    let stiff = xp.visc[min(gives, 31u)].x > 0.0;
+    let stiff = xp.visc[min(gives, 63u)].x > 0.0;
     if (top == 0u || held || (stiff && (nu == 0.0 || gives != m || f32(want) * front <= 0.0))) { want = 0; }
     (*un).q = q;
     (*un).acc = select(0.0, acc, q != 0.0);
@@ -447,7 +450,7 @@ fn spawn(slot: u32, side: u32, x: i32, k: u32, like: u32, v: vec2<f32>, salt: u3
     let wy = (f32(xp.y0 + i32(flat_of(side) * xp.fstride) + r) + 0.5) * P.s;
     let d = parts[like];
     let seed = (((d.m >> 16u) + salt * 61u) & 255u) << 16u;
-    parts[slot] = Part(vec2<f32>(wx, wy), clamp(v, vec2<f32>(-VMAX), vec2<f32>(VMAX)), vec2<f32>(0.0), vec2<f32>(0.0), (d.m & 0xffffu) | seed, d.d, 0u, 0u);
+    parts[slot] = Part(vec2<f32>(wx, wy), clamp(v, vec2<f32>(-VMAX), vec2<f32>(VMAX)), vec2<f32>(0.0), vec2<f32>(0.0), (d.m & 0xffffu) | seed | (d.m & 0x0f000000u), d.d, 0u, 0u);
     let s = state[like];
     state[slot] = State(s.h, s.w, 0u, 0);
 }

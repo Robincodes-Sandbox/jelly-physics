@@ -1,5 +1,99 @@
 # State
 
+## Guns round six verified, 5 Nov (#176, #175)
+
+Impact smoke/debris 7fbb3a4; shared native bubbles abc4890, spacing 635e578, droplet re-entry 5c79bcf.
+Gate 186 passed/0 failed/3 known ignores; full web build, viewer-check, pad-check 85/85; game-check has only
+known WRONG walk, fire-recoil, blast-ground, pool. Stills and recorded bubble snapshots in ~/Movies/jelly-guns/r6-*.
+Measures and handover: docs/plans/weapons.md, Round six. Next: master fast-forward, then backdrops #177 and spray #179
+in docs/codex/2026-11-05-sol-guns-backdrops.md. No GPU job running.
+
+## Latest (2026-11-04): integrate merged to master at 026a4b7
+
+- Merged (docs/plans/integrate.md): stability 6a480b9, smoothing d4e8507, pockets 0d77827 (its three flats
+  regressions accepted by Robin), flour with new-materials 91d1dda (6-bit material ids), melting 0b15fa4, steam-detail
+  d1d272f. Web build rebuilt; gate green at 4cb56eb (151 passed, 0 failed, 2 ignored); viewer-check, layout-check
+  (five sizes) and pad-check ok on https://pixel-game-4.projects.localhost/b/integrate/ .
+- guns merged too (Robin: "just merge guns its fine", the laser gets reworked anyway): revert undone at e222d0d,
+  gpu_beam's sand case held `#[ignore]` as WRONG (guard clips 70109 J of 900000 J, 7.5 cm deep; the beam's carry
+  stops at the old 1200 C ceiling, sand melts at 1700 C under 3000 C; #111). Round six part-done: impact smoke,
+  debris speed (#176) and bubble trails (#175) left, docs/plans/weapons.md. Web build f4150fa; gate green at 468b5e5
+  (175 passed, 0 failed, 3 ignored); viewer-check and pad-check ok on master. backdrops (unfinished, #177,
+  docs/plans/backdrops.md) and the older branches left out.
+- Known WRONG carried in: flour/water (48.74 against 20.5-22.1, needs #160 pore water), granular/soil-poured-on-snow
+  (18.14 against 35-80, already WRONG on master), steam-detail's look/fire-pool and fire-spread (#167, #168).
+
+# Flour branch: 2026-11-04
+
+Dry corn starch #163 implemented at measured 689 Pa cohesion; jitter settles by +6 s, live heap case passes
+(55.48 deg, zero late speed, 100% asleep). Water case remains WRONG: dry-bulk projection buoyancy raises the cloud,
+COM 22 -> 48.09 px in 8 s; conserved pore water belongs to #160. Never change dry mass to pretend this is solved.
+Gate: 148 passed, 0 failed, 2 existing ignored; full web build complete. Viewer/layout pass; stills in ~/Movies/jelly-flour/. Committed branch viewer is served from this worktree at
+https://pixel-game-4-flour.projects.localhost/b/flour/ . Robin authorised central publishing; --build flour, viewer-check and all five layout checks pass at
+https://pixel-game-4.projects.localhost/b/flour/ (16f5fa3 source-identical handover).
+Handover: docs/plans/flour.md; source row: data/materials.toml; cases: data/cases/29-flour.toml.
+
+---
+
+# Fire-depth checkpoint: 2026-11-04, steam-detail
+
+#154 remains incomplete. Source step76fa3e9 and cp(T)/feedback/face-transport/cache checkpointaee6cfd pushed. Closing at Robin's request.
+Pool look0.561m WRONG; steam PASS; spread0.21m WRONG. All5 heat-fire stay PASS. Width4 never ignites,
+width16 too tall, width64 meets box top. Exact fuel/heat ledgers close, but new no-guard check exposes1.365MJ clipped.
+Blockers:#167 column sources still use slice caloric mass/O2; #168 inert900C pilot reaches912.12C. No band widened.
+Left4 incomplete; Left5-7 not started. Gate148 passed,0 failed,2 ignored; full web build done. Budget/publication
+checks PENDING: other worker's inline waiting shell matches gpuwait itself. Own queued wrapper stopped; no
+background GPU job left. Central viewer built at aee6cfd; recorded gallery HTTP verified. Final lava budget BUSY(load11.4,GPU83%), total4.54ms; air0.47/.15, heat0.18/.12,
+view0.31/.27 OVER (#124), not a quiet verdict. Resume from docs/plans/fire-depth.md (Sol section); all before/after values in
+ docs/measurements/fire-depth.json. Recorded stills:~/Movies/jelly-steam/fire-depth-2026-11-04/.
+
+---
+
+
+# State
+
+## Latest (2026-11-04): steam-detail (#136), branch not merged
+
+- The heat tool is a flux in W/m2 into matter faces open to the air (heat.wgsl `tool_flux`), three settings in
+  settings.toml (low 7e4 hob, medium 3e5 hot-air gun, high 1e6 torch), buttons in the heat panel, default medium.
+  `air.wgsl absorb` no longer warms the air in the brush: it held the air over a pool at ~1000 C, which is why steam
+  never made fog. Cases: heat-tool/water-surface (+ -40s) record boil rate vs q A / L, heat-tool/sand-torch.
+- Open: look/fire-pool (flame height 0.80 against 0.12-0.45, smoke 0.40 against 0.25) and look/fire-spread (width 0.24
+  against 0.5) are out of band with the 1e7 W/m2 igniter override; ignition needs 3+ s at 5e6-1e7. Sand at high reaches
+  710 C in 30 s (23 K/s at the centre), not 1700; 2.5e6 would.
+
+## Branch `guns` rounds three and four (2026-11-04): 3D impacts, organic debris, air puffs, 6f8ab36, not merged
+
+- Round three: 3D crater (cavity = E / impact_pa, cone, 64 samples a pixel), grains pushed by their slab share, drawn
+  fragments (event 5) from the matter outside the slab. Round four: no rebound at the shooter (ejecta curtain about the
+  normal; glance only within 10 degrees), fragments seeded at the cut pixels with lognormal speeds and scatter, an
+  overlay of dust, chips and bouncing chunks (`public/viewer/debris.js`), and a crater's fines and the muzzle's smoke
+  into the air grid as SOOT (event 6, a labelled reuse; `crates/play/src/impact/puff.rs`, `tests/gpu_puff.rs`).
+- Open: the air draws the fines in smoke grey, faint on the dark backdrop; a dust quantity of the air's own (coloured,
+  settling) is the follow-up. Fracture #148 not started. Details: docs/plans/weapons.md round four hand-over.
+
+## Branch `guns` round two (2026-11-04): forces, debris, splash, not merged
+
+- Crater and debris from forces only (`impact.rs`). Grain radial share 0.004: rifle in sand 16 unique particles
+  (target 4 to 12, over), gravel 3. Law test `the_matter_is_given_the_momentum_the_round_loses` passes.
+- Crown: back jet in liquid, scaled by Re (water yes, lava none). 0.12 m / 81 g at 45 degrees in water, noisy at 60.
+  Bubble trail visual only (guns.js). Muzzle flash stronger; tools/flash-still.mjs. Stills ~/Movies/jelly-guns/round2-*.
+- Open: debris still above 12 in sand, scorch 1 to 2 px, #148 fracture not started. Details docs/plans/weapons.md,
+  docs/branches.md `guns`.
+
+## Branch `guns` (2026-11-04): weapons rework, 60095bc, not merged
+
+- #130 aim like the hose (arrows/WASD set `guns.aim`; the cursor is the muzzle, press fires at once; hose arrow overlay).
+- #132 penetration by Poncelet drag in SI units (`impact.rs`): 7.62 ball 12.6 cm in sand within 30%, rifle 3.35 m in
+  water. `GRANULAR_AREA` 4.5 is fitted, not measured. Units table: docs/plans/weapons.md "Units of a shot (#137)".
+- #133 scorch: a 4-bit level in `Part.m` bits 24-27, ground stained through `set_ground`; darkens in `view.wgsl`.
+- #134 crater with ejecta (cap 14 px, 260 cells, 6 m/s) and a muzzle blast that digs a pit behind the first loose cell.
+- #131 visuals: muzzle flash sparks, smoke (JS only, the engine's air takes no soot), 120 px tracers, dust in the
+  material colour. #137 scale: the viewer pixel is 1.5 cm; `data/settings.toml pixel_size_m = 0.1` is stale.
+- Verified at 60095bc: gate 153 passed; viewer-check, layout-check on GPU and `?gpu=0`; game-check fire-pistol ok,
+  fire-recoil unchanged WRONG (listed #12), seen_share 1 after the pit-spark fix. Stills in ~/Movies/jelly-guns/.
+- Known: shotgun pellets 2-9 bore deeper than pellet 1 (earlier craters are vacated); no measured 9 mm-in-sand figure.
+
 ## Latest (2026-11-04): Astra merged, master 6cf1e15, pushed, not shipped
 
 - perf-stability merged (f57928c): the fused solve, contact, pressure and vapour quench. Against `pre-astra` with the

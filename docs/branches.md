@@ -4,6 +4,39 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## guns
+
+Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
+
+### State
+- Round six #176: wall-aware air-grid impact dust and heat, no fake cloud overlay; impulse/mass fragments, rifle/concrete median 2 m/s (was 66). Shared native bubble trails #175 rise by diameter/viscosity and burst at the actual surface.
+- Round five (#111, #113, #112, 4 Nov): laser cannon (tile 4: power and width sliders, heat by absorptance, melts
+  and chars, its own melt blown out of the kerf), grenade launcher (tile 5: 40 mm, seats in sand and soil, bounces
+  off rock and concrete, three flashes then a 32 g charge), rocket (tile 6: RPG-7 class, 115 to 300 m/s by
+  Tsiolkovsky, booster and motor exhaust as hot gas and soot, impact fuze) and the charge slider (5 g to 2 kg TNT).
+  Every weapon from mouse, digits and the pad (RB wheel, RT); pad-check 85 of 85. Each held: 8.3 ms frames (vsync).
+  Hand-over: docs/plans/weapons.md, round five.
+- Rounds three and four (#166, 6f8ab36): 3D craters and slab-share pushes; drawn fragments from the matter outside the
+  slab, seeded at the cut pixels, lognormal speeds, thrown on the ejecta curtain (no rebound at the shooter: KE within
+  15 degrees back along the path 0 % square-on, was 30 %); an overlay of dust, chips and bouncing chunks
+  (`public/viewer/debris.js`); a crater's fines and the muzzle smoke into the air grid as SOOT, a labelled reuse.
+  Rifle held 2 s: 120 fps, overlay draw 0.75 ms mean. Hand-over: docs/plans/weapons.md, round four.
+- Craters, debris and liquid splash come from forces: the round's lost momentum is pushed into the matter and the solve
+  does the rest. Rifle in sand throws 16 particles (46 before the radial share was cut), gravel 3; the angle to the
+  reflected direction is 26 to 38 degrees. Splash is small: 0.12 m at 45 degrees in water, none in lava.
+- Bubble trails are native fixed-tick state shared by every mover; JS draws their versioned snapshot. Muzzle flash strengthened.
+- Fracture of drawn solids (#148) is not done. Scorch mark is 1 to 2 px after 10 s, below the 2 to 4 px asked.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/guns/ : Weapons tool (X), 1 rifle, 2 pistol, 3 shotgun, 4 laser (hold),
+  5 launcher, 6 rocket; the charge slider shows for 5 and 6. Into a gravel pile, a water pool, lava, concrete, wood.
+
+### Resume
+- The air shock (#114): `air_j` is booked but pushes nothing. The rocket's motor lights 11 m out, past most scenes, so
+  its exhaust is seldom seen; the booster's gas is. Self-destruct for rockets leaving the top is not modelled.
+- An air dust quantity (coloured by material, Stokes settling) to replace the SOOT reuse; fracture #148. Debris above
+  12 in sand; the 90 percent momentum law fixes about 100 pixels at the 6 m/s cap.
+
 ## astra-contact
 
 Tickets pixel-game-4#102 and #6 (review 2026-11-04 S1, S4): energy at contacts. Worktree
@@ -890,3 +923,73 @@ mechanism change, so no ADR.
 - Nothing new to look at in the viewer; it plays as master. To see the numbers: `jp case blast/level` (both
   paths), `VMAX=1 jp budget blasts --pixel 0.0075`, and the inspect example with `PIXEL_M=0.0075` on
   `x-k1-hose-bursts`.
+
+## smoothing
+
+Ticket pixel-game-4#157 (everything looks a little jaggy; smoother without losing the pixels), ADR 0091 after ADR
+0079. Worktree `~/Projects/pixel-game-4-smooth`, viewer at https://pixel-game-4.projects.localhost/b/smoothing/.
+Hand-over: docs/plans/smoothing.md.
+
+### State
+- `slopes`: stairs of matter against air followed along their runs (12 px each way) and cut along the line they
+  approximate; grain speckle, boundaries between matters, single-pixel lines and straight edges stay crisp.
+- `contours` (the default when smooth is on): slopes, and liquid edges against air at the particles' density
+  crossing, so a resting pool's top sits where its particles say, not on the pixel row.
+- Edge error (`--example aabench`) at low, 5 to 30 degree stairs: EPX 0.13 to 0.20, slopes 0.03 to 0.08; the pool's
+  top 0.042 to 0.007; a disc of water 0.244 to 0.127. 45 degrees stays about EPX's. Cost 0.15 to 0.17 ms over EPX on
+  the M5 at 1920, 0.24 to 0.28 at 2560.
+- Stills (`--example aabench_stills`): ~/Movies/jelly-smooth/, each tier under off, epx, slopes and contours.
+
+### Try
+- `?aa=off`, `?aa=epx`, `?aa=slopes`, `?aa=contours` with smooth on: pour sand into a heap and look at its flank,
+  then a pool of water with a splash. The flats view is not smoothed.
+
+## new-materials
+
+Tickets pixel-game-4#127 (foam) and #128 (dense liquids). Worktree `~/Projects/pixel-game-4-mats`, viewer at
+https://pixel-game-4.projects.localhost/b/new-materials/.
+
+### State
+
+Four materials in `data/materials.toml`, config only, no solver code: foam (granular, 100 kg/m3, phi 45, cohesion
+300 Pa), bromine (3103 kg/m3), Clerici solution (4250) and galinstan (6440). A fifth palette row on alt+1 to alt+4
+(the digits and shift+digits are used up). Cases `data/cases/28-dense-foam.toml`. Bromine's boiling and fuming are not
+modelled (no vapour for it); Clerici's viscosity, specific heat and conductivity are estimates, marked unchecked.
+
+### What to try
+
+Alt+1 foam: hose it onto a pool of water and onto the floor. Alt+2, 3, 4: pour each into water and into mercury and
+watch them sort by density.
+
+## flour
+
+Dry corn starch (#163), based on new-materials. Fine warm ivory powder, Alt+5. Measured subpixel grain size and
+solid density feed GPU settling; cohesive heap and flour-in-water checks in 29-flour.toml. Current measurement and
+limitations: docs/plans/flour.md. Review the pile at rest, its warm matte colour beside snow/salt, and water behaviour.
+
+## melting
+
+Ticket pixel-game-4#135. Worktree `~/Projects/pixel-game-4-melt`, viewer at
+https://pixel-game-4.projects.localhost/b/melting/.
+
+### State
+
+The warm tool and temperature view reach 3000 C (`tool_max_c` was 1200). Sand melts at 1700 C into molten glass
+(latent 148 kJ/kg, a very viscous glowing liquid), which freezes to glass (pale green-grey cohesive grains, 2500
+kg/m3). `phase.rs` lets several solids melt into one liquid. Palette alt+6 molten glass, alt+7 glass (alt+5 is flour since the integrate merge). Case
+`phase/sand-melts-to-glass` logs counts, mass and temperature per phase. Fudges: viscosity far below real fused silica,
+one 1700 C point both ways, glass drawn opaque. Mass is kept (#149): melting retires particles by a running balance, so a melted heap shrinks; freezing into a less dense form (water to ice) still keeps the count and loses the ratio. Snow now melts to water at 0 C (#150), 1 kg of snow a kg of water at 30 % of the volume; a partly melted snow does not refreeze as ice (not built: needs a was-on-the-plateau test and a second target and ratio on the pair). Sources in
+`data/materials.toml` are from memory, unchecked. Salt, steel and concrete left alone (see the ticket).
+
+### What to try
+
+Alt+6 is molten glass; pour sand (heap), pick warm, hold it on the heap and watch it glow, melt and spread; release and
+it cools to glass.
+
+## steam-detail
+
+Pool sources scale by depth with explicit off-slice fuel/heat ledgers (76fa3e9). cp(T), symmetric feedback and
+consistent face pressure transport follow. Small-pool height0.561m, spread/width/guard failures remain
+visible (#167,#168,#156). [Recorded air-fire gallery](viewer/fire-depth/) has the pool and spread strips; these
+cases use air combustion, while the sandbox's default still uses pixel flames. Try the four heat-tool intensities
+(including max) on the viewer; see docs/plans/fire-depth.md before claiming the depth work finished.

@@ -66,21 +66,39 @@ air_c = 20.0                  # the ambient that enthalpy is measured from (ADR 
 air_w_m2_k = 10.0             # natural convection in still air, 5 to 25 W/m2 K (Incropera, typical, from memory)
 # ADR 0048: the viewer's heat tool. Its range is also the heat pass's clamp, so the fixed-point sums are sized to it.
 tool_min_c = -50.0            # a freezer's coldest, well below where water freezes
-tool_max_c = 1200.0           # past basalt's melting point (about 1150 C)
-tool_k_s = 500.0              # at the brush centre: about a second to melt or freeze a pixel; 150 felt sluggish (Robin, 2026-11-03, #81)
+tool_max_c = 3000.0           # pixel-game-4#135: past quartz's melting point (1713 C) with room to spare. Was 1200, just past basalt's 1150 C
+# The tool is a heat flux into the matter surface open to the air inside the brush, not a rate in every particle (pixel-game-4#136,
+# Robin 4 Nov: "way way way too much steam"). The old 500 K/s was 2e9 W/m3 in water, about 1000 times a kitchen hob. Heat reaches the
+# interior by conduction, steam comes off the surface. Three settings, W/m2 at the brush centre:
+tool_low_w_m2 = 7.0e4         # a hob plate: a 2 kW ring over a 20 cm plate, 6e4 W/m2 (typical, from memory)
+tool_medium_w_m2 = 3.0e5      # a hot-air gun: 2 kW through a 10 cm nozzle, about 2.5e5 W/m2 (typical, from memory)
+tool_high_w_m2 = 1.0e6        # a propane torch flame: peak flux of an impinging premixed flame, 1e6 W/m2 (Baukal, Industrial Combustion Testing; from memory)
+tool_max_w_m2 = 1.0e7         # an oxy-acetylene or oxy-fuel torch: peak flux of the order 1e7 W/m2 on the work (welding and flame-heating handbooks, e.g. Rykalin; from memory, unchecked). It melts quartz sand (1700 C), which a propane torch does not; the melting branch needs it
+tool_default = "medium"       # low, medium, high or max: what a case's warm, and a fresh viewer, use
 bubble_rise_m_s = 0.25        # ADR 0057: large bubbles in water, 1.53 (g sigma / rho)^(1/4) (Harmathy 1960); oils within a factor of 1.5
 # ADR 0074: fire and smoke as pixels. Fuel a flame touches burns at a pool fire's rate; its flame is so many pixels.
 fire_px_kg = 1.7e7            # 1 kg of kerosene with its air is about 60 m3 of flame gas at 1000 C: 1.7e7 pixel volumes at 1.5 cm (stoichiometric 15 kg of air a kg, from memory)
 burn_kg_m2_s = 0.039          # kerosene pool fire, mass burning rate at large diameter (Babrauskas, SFPE handbook)
+burn_kbeta_per_m = 3.5       # Babrauskas, kerosene: m'' = 0.039 (1 - exp(-3.5 D)) kg/m2 s, D the pool's diameter m (SFPE handbook table of liquid pool fires; gasoline 2.1, diesel 2.1, heavy fuel oil 1.7; from memory, tar has no entry)
+pilot_c = 900.0               # an igniter's pilot flame: a small diffusion flame's continuous zone is 800 to 900 K over the ambient (McCaffrey 1979, NBSIR 79-1910), so its gas is about 900 C; the cases' `pilot` holds the air in its brush at this, with the heat tool's high setting (a propane torch, 1e6 W/m2) on the surface under it (#154)
 flame_w_m2 = 3.0e4            # flame to a surface it touches, 20 to 40 kW/m2 for small hydrocarbon flames (SFPE handbook, from memory)
 
-# ADR 0052: the air over the matter, a grid of 2 by 2 matter cells carrying heat, fuel vapour, oxygen, soot and steam.
+# ADR 0052: the air over the matter, a grid of single matter cells carrying heat, fuel vapour, oxygen, soot and steam.
 [air]
-cell = 2                      # matter cells a side of an air cell (ADR 0052); 0 turns the air off: open faces see the ambient, nothing boils
+cell = 1                      # matter cells a side of an air cell (ADR 0052); 0 turns the air off: open faces see the ambient, nothing boils
 density_kg_m3 = 1.204         # dry air at 20 C and 1 atm (ISA, standard tables)
-specific_heat_j_kg_k = 1005.0 # dry air at 20 C, constant pressure (standard tables)
+specific_heat_j_kg_k = 1005.0 # dry air at20 C, ambient cp
+# NIST/JANAF (Chase1998) Shomate N2/O2 + monatomic Ar: sensible enthalpy fit, 300..2273K within1 percent.
+# https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379&Mask=37&Units=SI and oxygen C7782447, Mask=7.
+# cp(T)=cp0(1+beta dT); temperature is the inverse of the integrated enthalpy, not H/cp(T).
+heat_capacity_slope_per_k = 1.6e-4
 oxygen = 0.232                # O2 by mass in dry air (standard composition)
 confinement = 0.3             # vorticity confinement, a share of the cell; a numerical constant (Fedkiw et al. 2001)
+mixing_m2_s = 0.003           # eddy diffusivity of the air's heat, steam, smoke and momentum: eddies of a few cm turning over at about 0.1 m/s (mixing length, u l ~ 0.1 x 0.03). Set by the look (#125): 0.006 and up slows the plume and the fog hangs in the box
+entrain_alpha = 0.1           # plume entrainment, Morton, Taylor and Turner 1956: alpha 0.1, column as deep as the hot run is wide, w = sqrt(g d); replaces entrain_per_s and the oxygen's depth scaling (#154)
+entrain_per_s = 1.0           # out of the slice: a plume takes in air at alpha w / b (Morton, Taylor and Turner 1956), about 0.1 x 1 m/s over 0.1 m. Heat, smoke and steam above the ambient decay at this rate (#125)
+depth_m = 0.0                 # the world is a 3D box as deep as it is tall (0 = the world's height): the 2D sim decides flow, pressure and containment; gas amounts are per column of this depth, so the slice's oxygen is depth / pixel times larger and gas boiled or burned into it is that much thinner (#154, Robin 4 Nov 2026)
+dilute_gas = false           # gas the slice's matter lets into the air is diluted into that column too (steam, vapour, soot); the oxygen is the column's either way
 sweeps = 24                   # Jacobi sweeps of the air's pressure a tick, fixed
 ignite_c = 260.0              # hydrocarbon vapour autoignites at 210 to 280 C (kerosene, diesel, petrol; from memory)
 burn_s = 8.0                  # mixing-limited burning, a share a second; a time constant, not measured

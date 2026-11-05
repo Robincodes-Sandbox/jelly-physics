@@ -16,7 +16,7 @@ mod readback;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
-pub use look::{Look, Overlay};
+pub use look::{Look, Overlay, Smoothing};
 pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
@@ -83,9 +83,11 @@ struct Ctl {
     light: u32,
     /// The water's shimmer clock in seconds, advanced only while the sim runs.
     clock: f32,
-    /// 1 smooths the stepped edges as the picture is fitted to the screen (ADR 0079, `draw.wgsl`, `set_smoothing`).
+    /// The smoothing rule as the picture is fitted to the screen (`Smoothing`, ADR 0079 and 0091, `draw.wgsl`).
     aa: u32,
-    pad: [u32; 3],
+    /// The grains among material ids 32 to 63, a bit each (`taken::Taken::grain_mask`).
+    gmask_hi: u32,
+    pad: [u32; 2],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -278,7 +280,7 @@ impl Live {
         let (wpx, wpy) = (2 * matter.cells.0, 2 * matter.cells.1);
         // The speed of a fall through the box's height: the cap on what the pointer hands over.
         let vref = (2.0 * settings.gravity_m_s2 * wpy as f32 * settings.pixel_size_m).sqrt();
-        let ctl = Ctl { wpx: wpx as f32, wpy: wpy as f32, vref, gmask: matter.taken.grain_mask(), ..Ctl::default() };
+        let ctl = Ctl { wpx: wpx as f32, wpy: wpy as f32, vref, gmask: matter.taken.grain_mask()[0], gmask_hi: matter.taken.grain_mask()[1], ..Ctl::default() };
         let ctl_buf = matter.gpu.storage_init("view ctl", bytemuck::bytes_of(&ctl));
         let draw = draw_pipeline(&matter.gpu.device, config.format);
         let prov_draw = provenance::pipeline(&matter.gpu.device);

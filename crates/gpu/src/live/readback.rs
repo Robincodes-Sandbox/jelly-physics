@@ -75,6 +75,12 @@ impl Live {
     /// colour seed.
     #[allow(clippy::type_complexity, reason = "the copy's label, states and tags, unpacked at each caller")]
     pub fn take_particles(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>)> {
+        self.take_particles_asleep().map(|(l, p, m, _)| (l, p, m))
+    }
+
+    /// As `take_particles`, with each particle's sleep bit (sleep.wgsl's ASLEEP), for the page's motion read-out.
+    #[allow(clippy::type_complexity, reason = "the copy's label, states, tags and sleep bits, unpacked at each caller")]
+    pub fn take_particles_asleep(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>, Vec<bool>)> {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
         let rb = &mut self.rb;
         let buf = rb.buf.as_ref().filter(|_| rb.in_flight)?;
@@ -87,13 +93,13 @@ impl Live {
             let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(rb.copied) as usize;
             let parts: &[Part] = bytemuck::cast_slice(&range[TALLY_BYTES as usize..TALLY_BYTES as usize + np * PART_BYTES as usize]);
             let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
-            (at, parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>())
+            (at, parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>(), parts.iter().map(|p| p.m & 0x8000_0000 != 0).collect::<Vec<_>>())
         });
         buf.unmap();
         rb.in_flight = false;
-        let (parts, materials) = out?;
+        let (parts, materials, asleep) = out?;
         rb.bound = (parts.len() as u64 + rb.offered - rb.offered_at_copy).min(u64::from(u32::MAX)) as u32;
-        Some((rb.label, parts, materials))
+        Some((rb.label, parts, materials, asleep))
     }
 
     /// Frames a copy has been waited on, for a caller that holds back its ticks when the GPU falls behind.

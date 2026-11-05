@@ -5,7 +5,8 @@
 // from the cell's old one, shrunk by the share of the cell exchanged this tick (ADR 0048): the cell's energy is kept
 // exactly and no particle passes the hottest or coldest it could have reached. The hand-back adds the change of
 // temperature times c to the enthalpy, so on a plateau the heat goes into the latent part; past the plateau's far
-// end a particle takes the other form, its enthalpy scaled so mass times enthalpy is kept.
+// end a particle takes the other form with the same enthalpy per kg, and mass is kept by retiring the share of the
+// particles the denser form does not need (pixel-game-4#149).
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 struct State { h: f32, w: u32, s: atomic<u32>, q: atomic<i32> }
 // Per material id: a particle's heat capacity J/K, specific heat J/kg K, conductivity W/m K, emissivity, spawn
@@ -34,7 +35,8 @@ struct Mat {
 @group(0) @binding(7) var<storage, read_write> solid: array<u32>;
 // The heat that left to the air this tick, in heat units.
 @group(0) @binding(8) var<storage, read_write> out: array<atomic<i32>>;
-// The heat tool (ADR 0048): centre x, y m, radius m, K this tick at the centre.
+// The heat tool (ADR 0048): centre x, y m, radius m, heat flux W/m2 at the centre into matter faces open to the air
+// (positive warms, negative cools); conduct applies it, zero where the tool is not held.
 @group(0) @binding(9) var<storage, read_write> tool: array<f32>;
 // The air (air.wgsl's `q`): per quantity and cell two copies, then the inbox this pass adds to.
 @group(0) @binding(10) var<storage, read_write> airq: array<atomic<i32>>;
@@ -65,6 +67,8 @@ fn bubble_rise() -> f32 { return mats[0].ratio; }
 fn fire_px_kg() -> f32 { return mats[0].d_lo; }
 fn burn_rate() -> f32 { return mats[0].d_hi; }
 fn flame_flux() -> f32 { return mats[0].boil; }
+// Babrauskas's k beta, 1/m: a pool's burning rate is burn_rate (1 - exp(-k beta D)), D its width in the plane. 0: no cap.
+fn burn_kbeta() -> f32 { return mats[0]._p0; }
 // The largest effusivity, the cell sums' full scale for it (ADR 0082).
 fn e_max() -> f32 { return mats[0].lv; }
 const AIR_NQ: u32 = 6u;
@@ -74,14 +78,14 @@ fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
 fn inbox(s: u32, a: u32) -> u32 { return (2u * AIR_NQ + s) * air_n() + a; }
 // The air cell over matter cell (i, j), and its temperature from 20 C.
 fn air_of(i: u32, j: u32) -> u32 { return (j / max(air_cell(), 1u)) * air_nx() + i / max(air_cell(), 1u); }
-fn air_temp(a: u32) -> f32 { return clamp(air_t() + f32(atomicLoad(&airq[a])) * heat_unit() / air_cap(), t_lo(), 1e4); }
+fn air_temp(a: u32) -> f32 { return clamp(air_t() + air_temperature_rise(f32(atomicLoad(&airq[a])) * heat_unit() / air_cap(), mats[0]._p2), t_lo(), 1e4); }
 const SIGMA: f32 = 5.670374e-8;
 const KELVIN: f32 = 293.15;
 
 // The words of a cell's sums: capacity, heat, conductivity, emissivity; water and salt units, its freshest carrier;
 // the heat its liquids hold as vapour (ADR 0057); the fire pixels in it (ADR 0074, gas.wgsl); its effusivity (ADR 0082);
 // the vapour heat that condensed in it this tick and the share of it that exchanged (ADR 0087).
-const CS: u32 = 12u;
+const CS: u32 = 13u;
 // The density step a particle's expansion is written at (ADR 0074): 0.4 K of water.
 const D_STEP: f32 = 2e-4;
 // Rising vapour (ADR 0087): the most cells it passes through hotter matter, and the margin a cell may be hotter than
@@ -140,6 +144,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let t = clamp(temp(m, state[k].h), t_lo(), t_hi());
     let w = round(m.cap / cap_unit());
     let c = CS * cell_of(parts[k].x);
+    if (u32(m.vapour) == 1u) { atomicMax(&cells[c + 12u], 1); }
     if (m.solute != 0u) {
         let water = water_left(k, m);
         let salt = atomicLoad(&state[k].s);
@@ -181,6 +186,19 @@ fn effusivity(c: u32) -> f32 {
 // The mean of 1 / sqrt(pi t) over a tick dt from a contact's age a: the contact law's decay (Carslaw and Jaeger),
 // 2 (sqrt(a + dt) - sqrt(a)) / (dt sqrt(pi)). Finite at a = 0, so a fresh contact's first tick is bounded.
 fn fresh(a: f32, dt: f32) -> f32 { return 2.0 * (sqrt(a + dt) - sqrt(a)) / (dt * 1.7724539); }
+
+// The heat tool's flux W/m2 into an open face of cell (i, j) at temperature t from 20 C: the tool's flux at its centre
+// times a smooth falloff to the edge of the brush, none once the cell is at the end of the tool's range.
+fn tool_flux(i: u32, j: u32, di: i32, dj: i32, t: f32) -> f32 {
+    let q = tool[3];
+    if (q == 0.0) { return 0.0; }
+    let c = vec2<f32>(P.ox + (f32(i) + 0.5 + 0.5 * f32(di)) * P.h, P.oy + (f32(j) + 0.5 + 0.5 * f32(dj)) * P.h);
+    let d = length(c - vec2<f32>(tool[0], tool[1])) / tool[2];
+    if (!(d < 1.0)) { return 0.0; }
+    if ((q > 0.0 && t >= t_hi()) || (q < 0.0 && t <= t_lo())) { return 0.0; }
+    let w = (1.0 - d * d) * (1.0 - d * d);
+    return q * w;
+}
 
 @compute @workgroup_size(256)
 fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -250,10 +268,12 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             let tgk = max(tair, air_t()) + KELVIN;
             let soot = select(0.0, f32(max(atomicLoad(&airq[3u * air_n() + an]), 0)), on);
             let eps_g = 1.0 - exp(-soot_kappa() * soot * tgk * f32(air_cell()) * P.h);
+            let scale = pool_exchange_scale(c, ea);
+            let gas_cap = air_cap() / scale;
             let area = P.h * P.s;
-            let gc = min(air_h() * area, 0.25 * min(a.x, air_cap()) / dt);
+            let gc = min(air_h() * area, 0.25 * min(a.x, gas_cap) / dt);
             let gr = min(a.w * SIGMA * (tk * tk + tak * tak) * (tk + tak) * area, 0.25 * a.x / dt);
-            let gg = min(eps_g * a.w * SIGMA * (tgk * tgk + tak * tak) * (tgk + tak) * area, 0.25 * min(a.x, air_cap()) / dt);
+            let gg = min(eps_g * a.w * SIGMA * (tgk * tgk + tak * tak) * (tgk + tak) * area, 0.25 * min(a.x, gas_cap) / dt);
             let qc = round(gc * (tair - a.y) * dt / heat_unit());
             let qr_far = round(gr * (air_t() - a.y) * dt / heat_unit());
             let qr_air = round(gg * (tgk - tak) * dt / heat_unit());
@@ -261,8 +281,17 @@ fn conduct(@builtin(global_invocation_id) id: vec3<u32>) {
             // The tally is what the matter gave the air and the surroundings, so the matter's heat plus it is kept
             // whatever the air does with its share.
             lost -= qc + qr_far + qr_air;
-            if (on) { atomicAdd(&airq[inbox(0u, an)], -i32(qc + qr_air)); }
+            if (on) { air_heat(an, -i32(qc + qr_air), scale); }
             share += (gc + gr + gg) * dt / a.x;
+            // The heat tool (ADR 0048, #136): a flux into the surface the air touches, as a hob plate, a hot-air gun or a
+            // torch gives it, not a rate in every particle in the brush. Whole heat units, tallied as heat from outside
+            // like a flame's; a step never more than 50 K, as a guard for a cell that holds almost nothing.
+            let ft = tool_flux(i, j, di, dj, a.y);
+            if (ft != 0.0) {
+                let qt = round(clamp(ft * P.h * P.s * dt, -50.0 * a.x, 50.0 * a.x) / heat_unit());
+                dq += qt * heat_unit();
+                atomicAdd(&out[3], i32(qt));
+            }
             // Without fire pixels the flame is the air's (ADR 0055): fuel vapour burning last tick in the air over the
             // top face, its cell or the two above, covers all of it, so the pool burns at the same rate as under fire
             // pixels whatever its surface's temperature (ADR 0080).
@@ -376,20 +405,42 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
     let pixels = fire_px_kg() > 0.0 && u32(m.vapour) == 1u;
     var burn = 0.0;
     if (u32(m.vapour) == 1u && open != 0u && !esc && (word >> 24u) > 0u) {
-        let kg = burn_rate() * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
+        let cap = select(1.0, 1.0 - exp(-burn_kbeta() * pool_width(c, m.e)), burn_kbeta() > 0.0);
+        let kg = burn_rate() * cap * P.h * P.s * f32(word >> 24u) * 0.5 * tick_s() / max(a.x / m.cap, 1.0);
         burn = floor(kg / unit_kg() + unit(pcg((k * 0x9e3779b9u) ^ bitcast<u32>(h))));
     }
     if (open != 0u && ((over > 0.0 && m.lv > 0.0) || burn > 0.0)) {
         let mass = m.cap / m.c;
         let whole = round(mass / unit_kg());
         let left = max(whole - f32(state[k].w), 0.0);
-        let boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
+        var boiled = select(0.0, min(floor(over * mass / (m.lv * unit_kg())), left), m.lv > 0.0);
+        var blocked = false;
+        // A fuel pool under flame burns no faster than Babrauskas's m'' for its width (#154): with air to spare the flame
+        // would otherwise heat the surface to the clamp and boil it several times over. A ragged surface counts once.
+        if (u32(m.vapour) == 1u && burn_kbeta() > 0.0 && (word >> 24u) > 0u && boiled > 0.0) {
+            let w_m = pool_width(c, m.e);
+            let cap_kg = burn_rate() * (1.0 - exp(-burn_kbeta() * w_m)) * P.h * P.s * 0.5 * f32(word >> 24u) * tick_s() / max(a.x / m.cap, 1.0);
+            let held = boiled;
+            boiled = min(boiled, floor(cap_kg / unit_kg() + unit(pcg((k * 0x2545f491u) ^ bitcast<u32>(h)))));
+            blocked = boiled < held;
+        }
         // What boils counts towards the flame's rate: the pool fire's rate is its vapour, however it comes off (ADR 0080).
         let units = max(boiled, min(burn, left));
         // The latent heat of what boiled in whole heat units, into the tally, so the matter's heat plus it is kept;
         // and the units gone by kind, fuel vapour in out[1], steam in out[2].
         let lat = round(boiled * unit_kg() * m.lv / heat_unit());
         h -= lat * heat_unit() / mass;
+        // The heat a burning pool takes past what its rate boils is the heat its vapour blocks (#154): Babrauskas's m''
+        // already holds the flame's feedback net of the fuel-rich core's absorption, so the rest stays in the gas, into
+        // the air cell over the face with the vapour. Kept in the liquid, it was carried out from under the flame by the
+        // convecting pool and boiled there uncapped, 0.020 of air/pool-fire-keeps-burning's 0.024 kg (band 0.0046).
+        if (blocked) {
+            let q = round(past_boil(m, h) * mass / heat_unit());
+            h -= q * heat_unit() / mass;
+            air_heat(open - 1u, i32(q), select(1.0, pool_scale(c, m.e), !pixels && u32(m.vapour) == 1u));
+            atomicAdd(&out[0], i32(q));
+        }
+        let scale = select(1.0, pool_scale(c, m.e), !pixels && u32(m.vapour) == 1u);
         state[k].w += u32(units);
         if (pixels) {
             // Fuel vapour as fire pixels (ADR 0074) in place of the air's, dithered, at most 16 a tick.
@@ -407,7 +458,9 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
                 gas_spawn_at(at + o, FIRE, r);
             }
         } else {
-            atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], i32(units));
+            let column_units = i32(round(units * scale));
+            atomicAdd(&airq[inbox(u32(m.vapour), open - 1u)], column_units);
+            if (u32(m.vapour) == 1u) { atomicAdd(&out[11], column_units - i32(units)); }
         }
         atomicAdd(&out[0], i32(lat));
         atomicAdd(&out[select(2u, 1u, u32(m.vapour) == 1u)], i32(units));
@@ -415,7 +468,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
             // Gone: the heat it still holds leaves with its last vapour into the air beside, whole units of it, into
             // the tally. Until then the particle kept its full mass in the matter (ADR 0052).
             let rest = round(mass * h / heat_unit());
-            atomicAdd(&airq[inbox(0u, open - 1u)], i32(rest));
+            air_heat(open - 1u, i32(rest), scale);
             atomicAdd(&out[0], i32(rest));
             h = 0.0;
             // Its salt stays behind as a grain short of what it holds (ADR 0053), at the ambient: the heat went above. Awake,
@@ -447,40 +500,96 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         d = (1.0 + d) * (1.0 - m.beta * (temp(m, h) - temp(m, m.h0))) - 1.0;
         if (abs(d - parts[k].d) > D_STEP) {
             parts[k].d = d;
-            parts[k].m = parts[k].m & 0x00ffffffu;
+            parts[k].m = parts[k].m & 0x0fffffffu;
         }
     } else if (m.solute != 0u) {
         parts[k].d = d;
     }
     // Past the plateau's far end, the other form: the material bits change, the colour seed stays, and the still word
     // clears, so a sleeping region it is in wakes (sleep.wgsl).
+    var to = 0u;
+    var d_to = 0.0;
     if (m.lo_to != 0u && h < m.h_lo) {
-        parts[k].m = (parts[k].m & 0x00ff0000u) | m.lo_to;
-        parts[k].d = m.d_lo;
-        h *= m.ratio;
+        to = m.lo_to;
+        d_to = m.d_lo;
     } else if (m.hi_to != 0u && h > m.h_hi) {
-        parts[k].m = (parts[k].m & 0x00ff0000u) | m.hi_to;
-        parts[k].d = m.d_hi;
-        h *= m.ratio;
+        to = m.hi_to;
+        d_to = m.d_hi;
+    }
+    if (to != 0u) {
+        // Mass is kept (pixel-game-4#149): a pixel of the other form weighs `ratio` its old mass over, so into a denser
+        // form only that share of the particles stay. Each row keeps a running balance of the share owed (out[16 + id],
+        // in 1/65536ths of a particle), and the particle that carries it over a whole one is retired, so the mass is
+        // kept to a particle however few change; which particle of one tick's is the order of the atomics. The
+        // enthalpy is the same J/kg either side. The bookkeeping moves energy m h only by the unevenness of the picks;
+        // that is tallied, in heat units, in out[14] (energy before less after), so the matter's heat plus the
+        // tallies is exact.
+        let mass = m.cap / m.c;
+        if (m.ratio < 1.0) {
+            let owed = u32(round((1.0 - m.ratio) * 65536.0));
+            let was = bitcast<u32>(atomicAdd(&out[16u + material(k)], bitcast<i32>(owed)));
+            if (((was + owed) >> 16u) != (was >> 16u)) {
+                atomicAdd(&out[14], i32(round(mass * h / heat_unit())));
+                state[k].h = 0.0;
+                parts[k].x.y = -1.0;
+                return;
+            }
+        }
+        atomicAdd(&out[14], i32(round(mass * (1.0 - 1.0 / m.ratio) * h / heat_unit())));
+        parts[k].m = (parts[k].m & 0x00ff0000u) | to;
+        parts[k].d = d_to;
     }
     state[k].h = h;
 }
 
-// The heat tool: each particle within the radius changes temperature by the tool's step times a smooth falloff, held
-// inside the clamp (the tool's range), in whole heat units tallied in out[3], so the heat kept counts what it gave.
+// The laser (pixel-game-4#111): each spot is a ray's stop on loose matter as the game last sensed it, a few frames old,
+// so the walk starts two cells short and goes along the ray to the first cell holding matter. The heat goes in by that
+// cell's absorptance (its emissivity, Kirchhoff) as heat the hand-back shares over the cell's particles by capacity,
+// tallied in out[15]; ground or the box's edge first, none. A cell takes only what brings it to the ceiling, t_hi; the
+// rest is carried on along the ray into the matter beyond, as the ground's melt front carries it (jp-play laser.rs),
+// so the heated column deepens with the energy a square metre and the guard clips only what is left at the walk's end
+// (ground, the box's edge, BEAM_CARRY), put into the last cell given to, where its tally counts it. BEAM_REACH bounds
+// the walk to the first cell and BEAM_CARRY the walk beyond it, both in half-cell steps.
+const BEAM_AT: u32 = 76u;
+const BEAM_MAX: u32 = 16u;
+const BEAM_WORDS: u32 = 8u;
+const BEAM_REACH: u32 = 12u;
+const BEAM_CARRY: u32 = 192u;
 @compute @workgroup_size(256)
-fn warm(@builtin(global_invocation_id) id: vec3<u32>) {
+fn beam(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    if (k >= P.np || in_band(parts[k].x)) { return; }
-    let d = length(parts[k].x - vec2<f32>(tool[0], tool[1])) / tool[2];
-    if (!(d < 1.0)) { return; }
-    let m = mats[material(k)];
-    let t = temp(m, state[k].h);
-    let w = (1.0 - d * d) * (1.0 - d * d);
-    let mass = m.cap / m.c;
-    let dq = round(mass * m.c * (clamp(t + tool[3] * w, t_lo(), t_hi()) - t) / heat_unit());
-    state[k].h += dq * heat_unit() / mass;
-    atomicAdd(&out[3], i32(dq));
+    if (k >= min(u32(tool[BEAM_AT]), BEAM_MAX)) { return; }
+    let o = BEAM_AT + 4u + k * BEAM_WORDS;
+    let u = vec2<f32>(tool[o + 2u], tool[o + 3u]);
+    var x = vec2<f32>(tool[o], tool[o + 1u]) - 2.0 * P.h * u;
+    var left = -1.0;  // heat units still to place; below zero until the first cell holding matter
+    var last = 0xffffffffu;  // the last cell given to
+    var seen = 0xffffffffu;
+    for (var n = 0u; n < BEAM_REACH + BEAM_CARRY; n++) {
+        if ((left < 0.0 && n >= BEAM_REACH) || left == 0.0) { return; }
+        let g = floor((x - vec2<f32>(P.ox, P.oy)) / P.h);
+        x += 0.5 * P.h * u;
+        if (g.x < 0.0 || g.y < 0.0 || g.x >= f32(P.nx) || g.y >= f32(P.ny)) { break; }
+        let c = u32(g.y) * P.nx + u32(g.x);
+        if (solid[c] != 0u) { break; }
+        if (c == seen) { continue; }
+        seen = c;
+        let a = cell(c);
+        if (a.x <= 0.0) { continue; }
+        if (left < 0.0) {
+            left = round(tool[o + 4u] * a.w);
+            atomicAdd(&out[15], i32(left));
+        }
+        // Its room to the ceiling less what other rays gave it first this tick: given whole, what is over taken back,
+        // so two rays on one cell never overfill it.
+        let room = max(floor((t_hi() - a.y) * a.x / heat_unit()), 0.0);
+        let had = f32(atomicAdd(&cells[CS * c + 10u], i32(left)));
+        let fit = clamp(room - had, 0.0, left);
+        if (fit < left) { atomicSub(&cells[CS * c + 10u], i32(left - fit)); }
+        left -= fit;
+        last = c;
+    }
+    if (left > 0.0 && last != 0xffffffffu) { atomicAdd(&cells[CS * last + 10u], i32(left)); }
 }
 
 // Dissolving (ADR 0053), after the hand-back: a solute grain gives up salt to the solvent in its own cell and the four

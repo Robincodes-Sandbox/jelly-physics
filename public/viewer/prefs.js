@@ -6,7 +6,7 @@
 // bindings are kept but unused.
 
 const KEY = 'jp.prefs', VERSION = 1, SAVE_MS = 300;
-const MODES = ['drop', 'draw', 'erase', 'heat'];
+const MODES = ['drop', 'draw', 'erase', 'heat', 'gun'];
 
 let keys = {};
 let snapshot = null, last = '';

@@ -6,6 +6,8 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| impact dust and wall-aware puff seeding (#176) | yes | no air field | carry the same soot/heat source and cell visibility test when the CPU gets air; fragment impulse law is shared jp-play |
+| shared bubble trails (#175) | jp-play state, WebGPU shell draws | game core shared; CPU viewer has no guns | bind the same native bubble snapshot; no GPU physics kernel needed |
 | water, one density | yes (ADR 0032) | yes | (origin CPU) |
 | ground drawn and erased, water placed | yes (ADR 0034 step 1) | yes | (origin CPU): the edits are `Command::Fill`/`Erase`, which the GPU takes the result of |
 | brine, oil | yes (ADR 0037) | yes | (origin CPU): the GPU follows `project.rs` and `slip.rs`, held to the CPU by `tests/gpu_liquids.rs` |
@@ -28,6 +30,7 @@ section.
 | thick liquids (ADR 0046): viscosity after the projection, wall pull at the face, film drag | yes | no | small: reorder the CPU step, two terms in its row assembly |
 | stiff liquids in the projection (ADR 0047): viscous faces weighted 1 / (rho + 4 k mu) in the pressure solve; Stokes cap on the slip | yes | yes (ADR 0081) | done: `stiffen` in project.rs |
 | heat tool, temperature view, bounded hand-back (ADR 0048) | yes | no (no CPU heat) | with heat: the tool is one loop over particles, the view a tint in the CPU renderer |
+| liquid among grains slips at Darcy's speed, k g rho / mu (pixel-game-4#160 stage 0, docs/adr/draft-pore-water.md) | yes | no (blob drag) | small: the least permeability per grain-majority cell in `slip.rs`, one branch in `terminal`; `permeability_m2` is already in the shared table |
 | phase change, ice (ADR 0048): the shared curve, the change of form in the hand-back, the mushy conductivity | yes | no (no CPU heat) | with heat: `Material::temperature_at` is shared already; the CPU's hand-back changes `material` and `mass_kg` past the plateau and must wake a settled pixel that does |
 | session recordings (ADR 0049): the view's inputs logged and replayed, prints at fixed ticks | yes | stills and note only | small: log jp_fill, jp_body, jp_grab and the pour per tick; exact, bodies included |
 | the hose (ADR 0051): the pour aimed, its speed from a pressure by Bernoulli, capped by the substep rule | yes | no (the tap) | small: a velocity and an aim on `Command::Pour`, `hose_speed` moved below both paths |
@@ -55,7 +58,22 @@ section.
 | slip needs a liquid (ADR 0075): grain-only cells do not sort by density | yes: `mix.wgsl` `mixed`, grain mask in `cfg.e` | yes: `grid.rs` `mixed &= gmass < cmass` | done on both paths in the same branch; held by `granular/gravel-*-on-soil` (CPU with settling off, and `--gpu`) |
 | sun lighting (ADR 0076): shadows along 45-degree rays, bounce from 8 px blocks, ambient floor 0.55, rim, shimmer in liquids | yes: `sun.wgsl`, `Live::set_lighting` | partly: `light::shade`, one optical depth for all matter, floor and rim, no bounce or shimmer | small: per-pixel kinds into the CPU picture would give it the GPU's depths; bounce is one more pass over 8 px blocks |
 | edge smoothing (ADR 0079): EPX corner rule in the draw, antialiased, toggle `set_smoothing` | yes: `draw.wgsl` `smoothed` | no: the 2D canvas is scaled by the browser; toggle disabled | large for what it buys: a CPU pass over the scaled frame |
+| edges along stairs and liquid contours (ADR 0091): `slopes` follows matter/air stairs and cuts along their line; `contours` draws liquid edges at the density's half-bulk crossing; `set_smoothing(true)` is `contours`, `?aa=` picks the rule | yes: `draw.wgsl` `slopes`, `contours`; `view.wgsl` edge field past `edge_at` in `dens` | no: as ADR 0079, the 2D canvas is scaled by the browser; toggle disabled | large: a CPU pass over the scaled frame, and the CPU picture keeps no density field |
 | shear-rate viscosity (ADR 0077): mu_T times 1 + (r - 1) s^m / (1 + s^m) of the strain rate from this substep's scattered faces; oobleck | yes: `viscosity_mu.wgsl` (`rate_sums`), the rate rows in the second half of the viscous buffer | yes: `grid.rs`, `Material::rate_factor` of `Mac::scattered_rate` per particle for rows with the keys | done on both paths in the same branch; held by `liquids-three/oobleck-crater-*` |
 | film boiling and nitrogen (ADR 0077): a film-boiling liquid's face conductivity max(k, film h / 2); nitrogen vapour in the steam slot | yes: heat rows (`heat.rs`) | no (no CPU heat): liquid nitrogen is a thin liquid at 807 kg/m3 that floats and never boils | with CPU heat: none beyond it, the film is a row value |
 | the overhead band (ADR 0078): over the grid's top no grid, ballistic flight with drag, back through the edge, removed past 2 world heights | yes: `g2p.wgsl` `fly`, early returns in the per-particle kernels, `pour.wgsl` `out` | yes: `jp-matter` `band.rs`, split and merged around the substep | done on both paths in the same branch |
 | carried pieces (ADR 0086): a liquid row `carries` a grain at `carries_share`; two-pixel pieces held as one by shape matching; baked beans | yes: `beans.wgsl`, `Part.b`/`Part.r`, spawned on the live pour, hose and pen | sauce only: `carries` ignored, the row is a viscous liquid | small (a piece id on the CPU particle, the spawn, four loops after the gather); not while the CPU is frozen |
+
+- Flour (#163): optional grain_diameter_m and particle_density_kg_m3 are shared table data. GPU g2p uses
+  Ferguson/Church (ADR0038) for measured rows; CPU still uses pixel-blob slip. Backport is the same optional law
+  in matter/slip.rs; pore-water density/mass remains #160 on both paths.
+
+- Fire columns (#154, ADR0092): optional AirStats source tallies are shared, default zero. GPU pool vapour and
+  associated heat scale by min(D, depth)/pixel with explicit off-slice ledgers. CPU has no air grid; oracle unchanged.
+
+- Air cp(T) and pool feedback (#154, ADR0093): shared caloric helper/settings, beta0 default. GPU gas/heat/view
+  and native readback share the integrated law; symmetric column exchange. CPU matter oracle unchanged.
+
+- Air face transport (#154,ADR0094): same Poisson/face gradient and wall divergence on GPU; CPU has no air step.
+
+- Cached plume geometry (#154,ADR0095): GPU-only scratch-buffer reuse at the tick boundary; CPU has no air step.

@@ -50,12 +50,32 @@ impl Live {
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
     }
 
+    /// The heat tool's four fluxes as shares of the top one (low, medium, high, max), for `warm`'s `sign`, then the
+    /// default's index, 0 to 3 (heat.rs `tool_levels`).
+    pub fn tool_levels(&self) -> [f32; 5] {
+        self.matter.heat.tool_levels()
+    }
+
     /// The fire brush over the next tick at (x, y) in surface pixels, `width_px` world pixels across (heat.rs `light`).
     pub fn light(&mut self, x: f32, y: f32, width_px: u32) {
         let (wx, wy) = self.to_world(x, y);
         let r = 0.5 * width_px.max(1) as f32 * self.matter.p.s;
         self.matter.heat.light(wx, wy, r);
         self.matter.sleep.wake([wx - r, wy - r, wx + r, wy + r]);
+    }
+
+    /// A laser ray's stop on loose matter for the next tick at (x, y) m in the world, along `u` (heat.rs `beam`,
+    /// pixel-game-4#111): `heat_j` into the first cell holding matter, by its absorptance.
+    pub fn beam(&mut self, x_m: f32, y_m: f32, u: [f32; 2], heat_j: f32) {
+        self.matter.beam(x_m, y_m, u, heat_j);
+        let r = 4.0 * self.matter.p.s;
+        self.matter.sleep.wake([x_m - r, y_m - r, x_m + r, y_m + r]);
+    }
+
+    /// A puff into the air over the next tick at (x, y) m in the world (heat.rs `puff`, #166): `soot_kg` and `heat_j`
+    /// spread over the open air within `radius_m`.
+    pub fn puff(&mut self, x_m: f32, y_m: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
+        self.matter.heat.puff(x_m, y_m, radius_m, soot_kg, heat_j);
     }
 
     /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick. A tick keeps ERASE_RECTS of them, so a
@@ -75,11 +95,41 @@ impl Live {
     /// Sets the velocity of the matter in world pixels x0..x1, y0..y1 to (vx, vy) m/s at the end of the next tick: an
     /// impact throwing what lies loose there (ADR 0064). False, and nothing done, once the tick's rectangles are used.
     pub fn kick(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, vx: f32, vy: f32) -> bool {
+        self.kick_scorched(x0, y0, x1, y1, vx, vy, 0)
+    }
+
+    /// `kick`, and the matter's scorch level raised to at least `level` (0 to 15): a stain drawn dark that moves with
+    /// the matter, being a field of its particle (bits 24-27 of the material word).
+    #[allow(clippy::too_many_arguments)]
+    pub fn kick_scorched(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, vx: f32, vy: f32, level: u8) -> bool {
         if self.erase.len() >= ERASE_RECTS || !(vx.is_finite() && vy.is_finite()) {
             return false;
         }
         let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
-        self.erase.push((r, [vx, vy, 1.0, 0.0]));
+        self.erase.push((r, [vx, vy, 1.0, f32::from(level)]));
+        true
+    }
+
+    /// Adds (dvx, dvy) m/s to the velocity of the matter in world pixels x0..x1, y0..y1 at the end of the next tick: the
+    /// share of a round's momentum that pixel takes, an impulse, not a velocity assigned (the shader bounds the result
+    /// at 8 m/s). The scorch level is raised to at least `level`. False, and nothing done, once the rectangles are used.
+    #[allow(clippy::too_many_arguments)]
+    pub fn impulse(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, dvx: f32, dvy: f32, level: u8) -> bool {
+        if self.erase.len() >= ERASE_RECTS || !(dvx.is_finite() && dvy.is_finite()) {
+            return false;
+        }
+        let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
+        self.erase.push((r, [dvx, dvy, 3.0, f32::from(level)]));
+        true
+    }
+
+    /// Raises the scorch level of the loose matter in the pixels x0..x1, y0..y1 to at least `level`, moving nothing.
+    pub fn scorch(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, level: u8) -> bool {
+        if self.erase.len() >= ERASE_RECTS {
+            return false;
+        }
+        let Some(r) = self.edit_rect(x0, y0, x1, y1) else { return false };
+        self.erase.push((r, [0.0, 0.0, 2.0, f32::from(level)]));
         true
     }
 

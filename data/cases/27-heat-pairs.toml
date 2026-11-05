@@ -463,3 +463,33 @@ reduce = "max"
 range = [0, 1150.01]
 kind = "law"
 basis = "the maximum principle: nothing in the box starts hotter than the lava, and nothing heats it"
+
+[[case]]
+id = "pairs/water-onto-lava-bed"
+category = "heat"
+title = "water poured onto a bed of lava stays under the viewer's runaway guard"
+about = "pixel-game-4#126 (voice note 2026-11-04-122834: 'paused: runaway, 89 m/s' pouring water onto a lava bed). A bed of lava 8 px deep wall to wall, water poured onto its middle for 6 s, then 2 s left. The viewer pauses matter past hypot(30, 1.5 x 28.8) = 52 m/s held for half a second (viewer.js)."
+gpu_only = true
+world = [80, 50]
+seconds = 8
+sample_hz = 20
+[[case.do]]
+fill = "lava"
+rect = [0, 0, 80, 8]
+[[case.do]]
+pour = "water"
+spout = [36, 44, 8]
+rows_per_s = 30.0
+for_s = 6.0
+[[case.series]]
+name = "speed"
+measure = "speed_max"
+[[case.series]]
+name = "steam"
+measure = "boiled_steam_kg"
+[[case.expect]]
+series = "speed"
+reduce = "max"
+range = [0, 52]
+kind = "law"
+basis = "steam from water on lava lifts and throws water, but no faster than a splash of the hose's own jet; the viewer's guard pauses past 52 m/s held for half a second"

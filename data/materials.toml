@@ -48,12 +48,14 @@ friction_angle_deg = 33.0
 cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6  # softened from 1e7 to 1e8 for real sand: wave speed 42 m/s; a 4 m heap compresses 3 %
 poisson_ratio = 0.3
+permeability_m2 = 8.4e-12   # pixel-game-4#160: saturated K 8.25e-5 m/s for the sand class (Carsel and Parrish 1988) as k = K mu / rho g
 colour_rgb = [214, 184, 120]
 colour_spread = 0.16
 specific_heat_j_kg_k = 830.0
 conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
+melted = "molten glass"    # pixel-game-4#135: melts at molten glass's melting point; molten glass freezes to glass, not back to sand
 impact_pa = 5.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
@@ -117,8 +119,11 @@ family = "liquid"
 density_kg_m3 = 2700.0
 expansion_per_k = 1.0e-4   # ADR 0074: volumetric, 1/K; warm liquid rises
 viscosity_pa_s = 300.0    # at temperature_c; log-linear to the cold point as it cools (ADR 0045)
-viscosity_cold_pa_s = 1e6 # where crust forms
-temperature_cold_c = 800.0
+viscosity_cold_pa_s = 1.9e3 # at the set point: the old line, 300 at 1150 C to 1e6 at 800 C, read at 1070 C
+temperature_cold_c = 1070.0 # held here on the plateau, then it is basalt
+melt_c = 1070.0          # the set point, base of the rigid crust (pixel-game-4#161): sets to basalt below it
+latent_j_kg = 4.0e5      # basalt's latent heat of crystallisation
+frozen = "basalt"
 colour_rgb = [255, 120, 36]
 deep_rgb = [150, 28, 8]
 absorption_per_m = 6.0
@@ -127,7 +132,7 @@ specific_heat_j_kg_k = 1200.0
 conductivity_w_m_k = 1.5
 emissivity = 0.9
 temperature_c = 1150.0       # spawned at; the rest at the 20 C ambient
-source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C, where it crusts (ADR 0045, from memory, unchecked); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: basaltic melt about 1e-4 /K (Lange and Carmichael 1987), approximate"
+source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.3, typical; heat: basalt melt; basaltic eruptions run 1100 to 1200 C; about 1e6 Pa s by 800 C (ADR 0045, from memory, unchecked); sets to basalt at 1070 C, the base of the rigid crust measured in Hawaiian lava lakes: about 1064 C in the Kilauea Iki drill holes, 1067 C at Alae (Peck, Moore and Kojima 1965), via https://npshistory.com/nature_notes/havo/vol4-2-7j.htm; latent heat 400 kJ/kg as Turcotte and Schubert, Geodynamics, take it for the Kilauea Iki lake, from memory, unchecked (pixel-game-4#161); c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); expansion: ADR 0074: basaltic melt about 1e-4 /K (Lange and Carmichael 1987), approximate"
 
 [[material]]
 name = "gravel"
@@ -137,6 +142,7 @@ friction_angle_deg = 40.0
 cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6  # softened as sand's (ADR 0009)
 poisson_ratio = 0.3
+permeability_m2 = 1.0e-9   # pixel-game-4#160: K about 1e-2 m/s, mid of gravel 1e-3 to 1 m/s (Freeze and Cherry 1979, Table 2.2, from memory)
 colour_rgb = [134, 128, 120]
 colour_spread = 0.30
 specific_heat_j_kg_k = 840.0
@@ -151,9 +157,10 @@ name = "soil"
 family = "granular"
 density_kg_m3 = 1300.0    # bulk, dry loam
 friction_angle_deg = 30.0
-cohesion_pa = 5000.0
+cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a poured heap creeping for 15 s+ (pixel-game-4#140); 0 sleeps in 7 s like sand, as turf does
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
+permeability_m2 = 2.9e-13   # pixel-game-4#160: saturated K 2.89e-6 m/s for loam (Carsel and Parrish 1988)
 colour_rgb = [112, 80, 52]
 colour_spread = 0.18
 specific_heat_j_kg_k = 800.0
@@ -171,14 +178,16 @@ friction_angle_deg = 38.0
 cohesion_pa = 1000.0
 youngs_modulus_pa = 5.0e5  # softened; keeps the wave near sand's at a fifth of the density
 poisson_ratio = 0.2
+permeability_m2 = 2.0e-9   # pixel-game-4#160: settled snow 1e-10 to 5e-9 m2 (Calonne et al. 2012, from memory, unchecked)
 colour_rgb = [236, 240, 246]
 colour_spread = 0.04
 specific_heat_j_kg_k = 2100.0
 conductivity_w_m_k = 0.2
 emissivity = 0.98
-temperature_c = 20.0
+temperature_c = -5.0
+melted = "water"    # pixel-game-4#150: melts at water's melting point and latent heat, a kg of snow a kg of water; water freezes to ice, not back to snow
 impact_pa = 1.5e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "snow spawns at -5 C as ice does, below the melting point; latent heat of fusion 334 kJ/kg as ice (water's row); settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "wood"
@@ -261,6 +270,7 @@ friction_angle_deg = 30.0
 cohesion_pa = 10000.0
 youngs_modulus_pa = 2.0e6  # softened as sand's: real ice is 9 GPa
 poisson_ratio = 0.33
+permeability_m2 = 1.0e-9   # pixel-game-4#160: crushed ice, pieces as gravel: as gravel
 colour_rgb = [206, 230, 242]
 colour_spread = 0.05
 specific_heat_j_kg_k = 2100.0
@@ -279,6 +289,7 @@ friction_angle_deg = 32.0
 cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6       # as sand's, softened alike
 poisson_ratio = 0.3
+permeability_m2 = 2.7e-10   # pixel-game-4#160: Kozeny-Carman d^2 n^3 / 180 (1 - n)^2, grains 0.4 mm, porosity 0.45 from 1200 bulk over 2165 crystal
 colour_rgb = [232, 230, 224]
 colour_spread = 0.08
 specific_heat_j_kg_k = 880.0
@@ -349,6 +360,7 @@ friction_angle_deg = 36.0
 cohesion_pa = 0.0               # broken clods; the rooted strength is sod's, as ground
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
+permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; root channels let more through, unmeasured
 colour_rgb = [74, 112, 46]
 colour_spread = 0.18
 specific_heat_j_kg_k = 1400.0
@@ -433,6 +445,7 @@ friction_angle_deg = 32.0
 cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
+permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; broken soil drains faster, unmeasured
 colour_rgb = [112, 80, 52]
 colour_spread = 0.18
 specific_heat_j_kg_k = 800.0
@@ -524,6 +537,7 @@ friction_angle_deg = 24.0  # smooth skins, slippery in sauce
 cohesion_pa = 0.0
 youngs_modulus_pa = 1.0e6  # cooked bean, soft
 poisson_ratio = 0.4
+permeability_m2 = 8.0e-8   # pixel-game-4#160: Kozeny-Carman, beans as 9 mm spheres at porosity 0.4
 colour_rgb = [226, 158, 92]
 colour_spread = 0.12
 specific_heat_j_kg_k = 3500.0
@@ -531,3 +545,159 @@ conductivity_w_m_k = 0.5
 emissivity = 0.95
 temperature_c = 20.0
 source = "cooked haricot (navy) bean, as in baked beans: 1100 to 1150 kg/m3, they sink in their sauce slowly; about 1.2 by 0.7 cm, here two 1.5 cm pixels held as one piece (ADR 0086), so twice a bean's length; friction and stiffness of a soft wet skin guessed; heat mostly water's; all from memory, unchecked"
+
+[[material]]
+name = "basalt"
+family = "granular"
+density_kg_m3 = 2700.0    # lava's, so a pixel that sets keeps its kilograms; solid basalt 2900, crust vesicular
+friction_angle_deg = 40.0
+cohesion_pa = 10000.0     # stands in for a crust that holds together, as ice's sintering, unmeasured
+youngs_modulus_pa = 2.0e6  # softened as sand's: real basalt is tens of GPa
+poisson_ratio = 0.25
+permeability_m2 = 1.0e-9   # pixel-game-4#160: rubble as gravel
+colour_rgb = [58, 54, 54]
+colour_spread = 0.10
+specific_heat_j_kg_k = 840.0
+conductivity_w_m_k = 2.0
+emissivity = 0.9
+temperature_c = 20.0
+melted = "lava"
+impact_pa = 10.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, as gravel's
+source = "basalt set from lava (pixel-game-4#119, #161; ADR 0048, ADR 0082 Next): solid basalt 2900 kg/m3, c 840 J/kg K, k 2 W/m K (docs/MATERIALS.md 2.5, from memory, unchecked), here at lava's density; crushed basalt rock phi 38 to 45 deg, from memory; cohesion and stiffness stand-ins as ice's; granular because solid rows are terrain only (ADR 0082)"
+
+# pixel-game-4#127, #128: a row of four on alt+1 to alt+4. Foam, then three dense liquids that fill the gap between
+# brine and mercury: bromine 3100, Clerici solution 4250, galinstan 6440 kg/m3.
+[[material]]
+# Foam: aerated detergent solution, a granular material as snow is, a third of snow's density. The hose throws it as
+# clumps of bubbles that stack and hold a slope because the film between bubbles gives it a yield stress.
+name = "foam"
+family = "granular"
+density_kg_m3 = 100.0     # 10:1 expansion of a water-like solution
+friction_angle_deg = 45.0
+cohesion_pa = 300.0
+youngs_modulus_pa = 1.7e5  # softened as snow's, to hold the wave speed near sand's at a third of snow's density
+poisson_ratio = 0.1
+permeability_m2 = 2.0e-9   # pixel-game-4#160: an open matrix of bubbles, as settled snow, unmeasured
+colour_rgb = [246, 247, 250]
+colour_spread = 0.03
+specific_heat_j_kg_k = 4186.0
+conductivity_w_m_k = 0.06
+emissivity = 0.96
+temperature_c = 20.0
+impact_pa = 0.3e6
+source = "firefighting foam: low expansion is 2:1 to 20:1, medium 20:1 to 200:1, finished volume over solution volume (Fire Service Manual excerpt, Firewize, HSE Watch); at about 1000 kg/m3 solution, 10:1 is 100 kg/m3 (my arithmetic, not a measured density); cohesion 300 Pa and friction angle 45 deg are the yield stress and steep heap of a stiff shaving-type foam, from memory, unchecked; conductivity 0.06 W/m K is air's 0.026 with the water film, an estimate, unchecked; c is the solution's by mass; no drainage, collapse or bubble-by-bubble flow modelled; impact_pa tuned for feel"
+
+[[material]]
+name = "bromine"
+family = "liquid"
+density_kg_m3 = 3102.8
+expansion_per_k = 1.1e-3   # from memory, unchecked
+viscosity_pa_s = 0.00097
+colour_rgb = [176, 54, 24]
+deep_rgb = [72, 14, 6]
+absorption_per_m = 250.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 473.6
+conductivity_w_m_k = 0.122
+emissivity = 0.9
+temperature_c = 20.0
+source = "liquid bromine near room temperature: 3.1028 g/cm3, reddish-brown liquid, thermal conductivity 0.122 W/m K, molar heat capacity 75.69 J/mol K over 159.8 g/mol Br2 is 473.6 J/kg K (Wikipedia, Bromine); viscosity 0.975 mPa s at 25 C (chem-casts property calculator, CAS 7726-95-6; 0.94 elsewhere, unchecked); boils at 58.8 C and freezes at -7.2 C, neither modelled: the engine has vapours only for steam, fuel and nitrogen, so bromine at 20 C stays liquid where the real one fumes; expansion 1.1e-3 /K and emissivity 0.9 from memory, unchecked"
+
+[[material]]
+name = "clerici solution"
+family = "liquid"
+density_kg_m3 = 4250.0
+viscosity_pa_s = 0.003
+colour_rgb = [226, 206, 112]
+deep_rgb = [150, 118, 30]
+absorption_per_m = 20.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 1200.0
+conductivity_w_m_k = 0.5
+emissivity = 0.96
+temperature_c = 20.0
+source = "Clerici solution, equal parts thallium formate and thallium malonate in water, saturated: 4.25 g/cm3 at 20 C, amber-yellow, free-flowing, density rising to 5.0 at 90 C and diluting down to 1.0 (Wikipedia, Clerici solution; AmericanElements lists 4.25 at 20 C, 4.36 at 25 C); viscosity 3 mPa s, specific heat 1200 J/kg K and conductivity 0.5 W/m K are estimates for a concentrated salt solution, unchecked, no source gave them; no expansion set, density rising with temperature (the opposite of a normal liquid) is not modelled; very toxic in life"
+
+[[material]]
+name = "galinstan"
+family = "liquid"
+density_kg_m3 = 6440.0
+viscosity_pa_s = 0.0024
+colour_rgb = [158, 170, 184]
+deep_rgb = [62, 70, 84]
+absorption_per_m = 60.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 296.0
+conductivity_w_m_k = 16.5
+emissivity = 0.1
+temperature_c = 20.0
+source = "galinstan, near-eutectic gallium 68.5, indium 21.5, tin 10 percent by mass, liquid at 20 C: 6.44 g/cm3 (a measurement gave 6.488 +/- 0.265), 2.4 mPa s, c 296 J/kg K, k 16.5 W/m K (Wikipedia, Galinstan; Int. J. Thermophys. 2023 measured the alloy's conductivity to 103 C, not read); melts near -19 C, not modelled; emissivity of a bright metal 0.1 as mercury's, a guess, unchecked; colour a duller, bluer grey than mercury, my choice; expansion left unset, unchecked"
+
+# Cornflour is native corn starch, not wheat flour; a pixel is a parcel of subpixel grains.
+# Bond number FvdW/(mg) = A/(4 pi rho g D^2 h^2) ~8300 at D=13 um, rho=1500,
+# A=6.5e-20 J, h=0.5 nm: illustrative smooth-contact estimate, not a measured starch Hamaker constant.
+# Force law and roughness caveat: https://doi.org/10.1039/D4SM01324G. Bo >> 1 explains clumps/cut faces.
+[[material]]
+name = "flour"
+family = "granular"
+density_kg_m3 = 550.0 # representative loose bulk; Stasiak 2013 table 2: aerated maize 444-510, packed 725-847
+# Rowe 2009 Handbook of Pharmaceutical Excipients, Starch: mean corn grain 13 um, true density 1478 kg/m3.
+grain_diameter_m = 13.0e-6
+particle_density_kg_m3 = 1500.0
+friction_angle_deg = 38.0 # Stasiak 2013: dry maize internal friction 35-42 deg; repose is separately 52.2 deg
+cohesion_pa = 689.0 # Processes 2023 11(7)1966 table 6 untreated corn starch maximum cohesion 0.689 kPa
+# Softened parcel modulus, same numerical compromise as sand (ADR 0009), not starch granule's 12 GPa bulk modulus.
+youngs_modulus_pa = 2.0e6
+poisson_ratio = 0.3 # parcel approximation as sand, unmeasured
+permeability_m2 = 1.8e-12 # pixel-game-4#160: Kozeny-Carman d^2 n^3 / 180 (1 - n)^2, grains 13 um, porosity 0.63 from 550 bulk over 1500
+colour_rgb = [233, 224, 201] # look: warm off-white distinguishes cold snow and white salt
+colour_spread = 0.015 # look: fine powder averages subpixel grain colour; no sand-like speckle
+specific_heat_j_kg_k = 1586.0 # Choi/Okos carbohydrate at 20 C, ASHRAE Refrigeration ch19 table1, rounded
+conductivity_w_m_k = 0.10 # porous-powder estimate within Carson 2015 measured food bounds 0.03-0.30, not solid starch
+emissivity = 0.9 # matte organic surface estimate, unmeasured
+temperature_c = 20.0
+# Heat currently heats/cools this parcel. Starch scorches/pyrolyses/chars in reality; the existing fuel-vapour
+# burner cannot express solid pyrolysis or a char residue honestly. No fake boiling point or oil burn constants.
+source = "Stasiak et al 2013 doi:10.17221/390/2012-CJFS tables 1-2 and direct shear: https://cjfs.agriculturejournals.cz/pdfs/cjf/2013/04/07.pdf; Rowe 2009 Handbook Pharmaceutical Excipients Starch monograph (13 um, 1478 kg/m3); cohesion https://www.mdpi.com/2227-9717/11/7/1966 table6; heat Choi/Okos 1986 carbohydrate at 20 C https://handbook.ashrae.org/handbooks/R18/SI/R18_Ch19/r18_ch19_si.aspx; conductivity estimate within Carson 2015 https://hdl.handle.net/10289/9411; modulus, Poisson and emissivity approximations as commented; colours are look choices"
+
+# pixel-game-4#135: sand melts. Sand -> molten glass at its melting point (ADR 0048 plateau with the latent heat), molten
+# glass -> glass on cooling. Glass is a cohesive grain, as ice is (a solid row has no heat state on the GPU), so it also
+# melts back to molten glass at the same point.
+[[material]]
+name = "molten glass"
+family = "liquid"
+density_kg_m3 = 2350.0
+viscosity_pa_s = 2000.0      # at temperature_c; FUDGE: real fused silica is 1e5 to 1e7 Pa s here, far too stiff to see move
+viscosity_cold_pa_s = 1e5    # at the melting point; lava is 300 at 1150 C rising to 1e6 by 800 C
+temperature_cold_c = 1700.0
+colour_rgb = [255, 168, 64]
+deep_rgb = [190, 70, 14]
+absorption_per_m = 4.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 1355.0
+conductivity_w_m_k = 1.5
+emissivity = 0.9
+temperature_c = 1800.0
+melt_c = 1700.0
+latent_j_kg = 1.48e5
+frozen = "glass"
+source = "molten silica-rich glass: melting point 1700 C (quartz 1713 C, Wikipedia Silicon dioxide; sand with a little soda and lime would melt lower, one figure taken); latent heat of fusion 8.9 kJ/mol over 60.08 g/mol is 148 kJ/kg (Richet et al. 1982, from memory, unchecked); liquid silica c 81.4 J/mol K is 1355 J/kg K (NIST-JANAF, from memory, unchecked); density of soda-lime melt about 2.35 g/cm3 (from memory); conductivity a guess; viscosity FUDGED: fused silica is about 1e6 Pa s at 1800 C and rises steeply, here 2000 Pa s at 1800 C falling to 1e5 at the melting point so that it visibly flows slowly, a little slower than lava; expansion left out"
+
+[[material]]
+name = "glass"
+family = "granular"
+density_kg_m3 = 2500.0
+friction_angle_deg = 35.0
+cohesion_pa = 5.0e4
+youngs_modulus_pa = 2.0e6  # softened as sand's and ice's: real glass is 70 GPa
+poisson_ratio = 0.22
+permeability_m2 = 1.0e-9   # pixel-game-4#160: pieces as gravel, as ice's
+colour_rgb = [170, 198, 186]
+colour_spread = 0.05
+specific_heat_j_kg_k = 840.0
+conductivity_w_m_k = 1.0
+emissivity = 0.92
+temperature_c = 20.0
+melted = "molten glass"
+impact_pa = 15.0e6
+source = "soda-lime glass: 2.5 g/cm3, c 840 J/kg K, k 1.0 W/m K, emissivity 0.92 (handbook values, from memory, unchecked); a pale green-grey as window glass seen edge-on; drawn opaque, the renderer has no translucent grains; a cohesive grain as ice is, cohesion standing in for a solid piece, unmeasured; impact_pa tuned for feel"

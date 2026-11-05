@@ -14,6 +14,11 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(8) var<storage, read_write> slipc: array<f32>;
 // Cells held at rest by sleep (sleep.wgsl).
 @group(0) @binding(9) var<storage, read_write> rest: array<u32>;
+// The friction's grain sums (friction.wgsl): past three cells' worth, the pore cells, 1 / permeability as f32 bits.
+@group(0) @binding(10) var<storage, read_write> pore: array<i32>;
+// Per material id (ADR 0038): grain diameter, particle density over the reference, the reference's kinematic
+// viscosity, and a liquid's density over its viscosity, s/m2 (friction.rs `fluidity`, pixel-game-4#160); 0 for the rest.
+@group(0) @binding(11) var<storage, read_write> settling: array<vec4<f32>>;
 // Cells a particle may move in one substep before it counts as a blow-up: four times the most the sizing allows
 // (settings `cfl`, 4).
 const WALK: f32 = 16.0;
@@ -51,15 +56,34 @@ fn load(off: u32, w: u32, fx: f32, fy: f32, src: u32) -> array<f32, 9> {
 // Slip (jp-matter's slip.rs): a particle in a cell of mixed liquids sinks or rises through it at the terminal speed of
 // a blob one pixel across, by Newton drag, up positive. It moves the position only, never the velocity. Capped at
 // Stokes' speed g d^2 drho / 18 mu where the cell is viscous (slip.rs's `terminal`): gravel on tar stays on top.
-fn slip(p: Part, g: vec2<f32>) -> f32 {
+// Where grains are over half the cell's mass and liquid is among them (pixel-game-4#160 stage 0) they are the matrix
+// and keep their place; the liquid drains down through them at Darcy's speed under its own weight, k g rho / mu,
+// never faster than the blob's. Sand passes water at about 8e-5 m/s, a pixel in a minute and a half, where the blob's
+// law floated it up at 0.2 m/s.
+fn slip(p: Part, g: vec2<f32>, grain: bool) -> f32 {
     let c = u32(g.y) * P.nx + u32(g.x);
     let rf = slipc[c];
+    let row = settling[p.m & 0xffffu];
+    if (row.x > 0.0 && rf > 0.0) {
+        // Ferguson & Church 2004, ADR 0038: C1=18, C2=1 for natural grains.
+        let d = min(row.x, P.s);
+        let r = row.y / rf - 1.0;
+        let g0 = grav(u32(g.y));
+        let nu = max(row.z / rf, slipc[P.ncell + c] / rf);
+        let speed = abs(r) * g0 * d * d / (18.0 * nu + sqrt(0.75 * abs(r) * g0 * d * d * d));
+        return select(speed, -speed, r > 0.0);
+    }
     let dr = 1.0 + p.d - rf;
     if (rf <= 0.0 || dr == 0.0) { return 0.0; }
     let gr = grav(u32(g.y));
     var speed = sqrt(4.0 / 3.0 * gr * P.s * abs(dr) / (P.cd * rf));
     let nu = slipc[P.ncell + c];
     if (nu > 0.0) { speed = min(speed, gr * P.s * P.s * abs(dr) / (18.0 * nu)); }
+    let ik = bitcast<f32>(pore[3u * P.ncell + c]);
+    if (ik > 0.0) {
+        let darcy = gr * settling[min(p.m & 0xffffu, arrayLength(&settling) - 1u)].w / ik;
+        return select(-min(speed, darcy), 0.0, grain);
+    }
     return select(speed, -speed, dr > 0.0);
 }
 
@@ -132,7 +156,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     // FLIP for liquids only: grains take the grid's velocity, so the friction the grid applied stays applied. cfg.e
     // holds the grains, a bit per material id.
     let mat = p.m & 0xffffu;
-    let grain = mat < 32u && ((cfg.e >> mat) & 1u) != 0u;
+    let grain = select(mat < 64u && ((cfg.d >> (mat - 32u)) & 1u) != 0u, ((cfg.e >> mat) & 1u) != 0u, mat < 32u);
     if (P.flip > 0.0 && !grain) {
         // The old field is the scatter before gravity and the walls, so the increment carries both.
         f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 2u);
@@ -148,7 +172,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 1u);
     let cx = gather(&f, g.x, g.y - 0.5).x;
     f = load(nu(), P.nx, g.x - 0.5, g.y, 1u);
-    let cy = gather(&f, g.x - 0.5, g.y).x + slip(p, g);
+    let cy = gather(&f, g.x - 0.5, g.y).x + slip(p, g, grain);
     let cap = 0.25 * P.h / P.dt;
     let c2 = cx * cx + cy * cy;
     let kc = select(1.0, cap / sqrt(c2), c2 > cap * cap);

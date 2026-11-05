@@ -6,6 +6,18 @@ use crate::Part;
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::World;
 
+/// Bits of a material id on the GPU: the view's tags (`view.wgsl` `tagged`), the liquid bits of its flags (`LMAT_AT`),
+/// the solvers' bitmasks and the crossing's tables (`cross.wgsl` `visc`, `tanphi`) all hold ids in this many bits.
+/// Widening it means changing every one of those; the test at the foot of this file lists what a new id needs.
+pub const MATERIAL_BITS: u32 = 6;
+/// Material ids the GPU can tell apart.
+pub const MATERIALS: usize = 1 << MATERIAL_BITS;
+
+/// The most particles the view can tell apart: its tags (`view.wgsl` `tagged`) hold a particle's index plus one over the
+/// material's `MATERIAL_BITS` bits in 32, so 26 bits of index. The largest world, ultra (density 3) at the biggest
+/// scene, holds a few million particles, so this is a wide margin; `GpuMatter::build` refuses more.
+pub const MAX_PARTICLES: u32 = (1 << (32 - MATERIAL_BITS)) - 2;
+
 /// The draw of a spawned particle's colour seed, as the CPU's commands draw it.
 const PURPOSE_COLOUR: u32 = 1;
 
@@ -76,9 +88,9 @@ impl Taken {
         Taken { excess, granular, freezes, carries, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
     }
 
-    /// Kinematic viscosity per material id below 32, m^2/s, as solved for: the viscous liquids' at their hot point,
+    /// Kinematic viscosity per material id below `MATERIALS`, m^2/s, as solved for: the viscous liquids' at their hot point,
     /// zero for thin liquids, grains and anything not taken.
-    pub fn kinematic(&self) -> [f32; 32] {
+    pub fn kinematic(&self) -> [f32; MATERIALS] {
         std::array::from_fn(|m| {
             let mu = self.viscosity.get(m).copied().unwrap_or(0.0);
             let rho = self.excess.get(m).copied().flatten().map_or(0.0, |d| (d + 1.0) * self.rho_ref);
@@ -115,9 +127,14 @@ impl Taken {
         self.freezes.get((word & 0xffff) as usize).copied().unwrap_or(false)
     }
 
-    /// The grains as a bitmask of material ids, as the view tells them from liquids; ids over 31 are left out.
-    pub fn grain_mask(&self) -> u32 {
-        self.granular.iter().enumerate().filter(|&(id, &g)| g && id < 32).fold(0, |a, (id, _)| a | 1 << id)
+    /// The grains as a bitmask of material ids, as the view tells them from liquids: ids 0 to 31 in the first word,
+    /// 32 to 63 in the second. Ids from `MATERIALS` up are left out (the test below fails first).
+    pub fn grain_mask(&self) -> [u32; 2] {
+        let mut mask = [0u32; 2];
+        for (id, _) in self.granular.iter().enumerate().filter(|&(id, &g)| g && id < MATERIALS) {
+            mask[id / 32] |= 1 << (id % 32);
+        }
+        mask
     }
 
     /// The world's particles as the solver holds them; any the GPU does not take is refused.
@@ -127,8 +144,38 @@ impl Taken {
             .map(|k| {
                 let (m, d) = self.of(pa.material[k]).ok_or("the GPU solver takes liquids and grains")?;
                 let m = word(m, pa.seed[k]);
-                Ok(Part { x: [pa.x_m[k], pa.y_m[k]], v: [pa.vx_m_s[k], pa.vy_m_s[k]], cu: [pa.cux[k], pa.cuy[k]], cv: [pa.cvx[k], pa.cvy[k]], m, d, ..Part::default() })
+                Ok(Part {
+                    x: [pa.x_m[k], pa.y_m[k]],
+                    v: [pa.vx_m_s[k], pa.vy_m_s[k]],
+                    cu: [pa.cux[k], pa.cuy[k]],
+                    cv: [pa.cvx[k], pa.cvy[k]],
+                    m,
+                    d,
+                    ..Part::default()
+                })
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every material the GPU takes has an id its 6-bit paths (`MATERIAL_BITS`) can hold: view tags, liquid flag bits,
+    /// the grain and liquid masks, `cross.wgsl`'s tables and the cell mask in `p2g.wgsl`. Past 5 bits, ids 31 and up
+    /// silently drew as the wrong material or not at all.
+    #[test]
+    fn every_taken_material_fits_the_gpu_id_width() {
+        let (table, settings) = (Table::builtin().unwrap(), Settings::builtin().unwrap());
+        let taken = Taken::new(&table, &settings);
+        let top = (1..=table.len() as u16).filter(|&id| taken.of(id).is_some()).max().unwrap();
+        // The view's grain flags hold id plus one in the same bits, so the top id is one short of the width.
+        assert!(
+            (top as usize) < MATERIALS - 1,
+            "material id {top} is taken by the GPU but ids stop at {}: widen MATERIAL_BITS and every shader path it names",
+            MATERIALS - 2
+        );
+        assert!(taken.kinematic().len() == MATERIALS);
     }
 }

@@ -45,6 +45,8 @@ pub struct StepStats {
     pub heat_to_air_j: f64,
     /// Heat the GPU path's temperature guard took this tick, J: the hot end (positive) and the cold (negative).
     pub heat_clamp_j: [f64; 2],
+    /// Energy the GPU path's change-of-form mass bookkeeping moved this tick, J: before less after (pixel-game-4#149).
+    pub heat_mass_j: f64,
     /// The air over the matter (ADR 0052); the GPU path's, read only when the particles are, zero otherwise.
     pub air: AirStats,
     pub salt: SaltStats,
@@ -80,6 +82,8 @@ pub struct AirStats {
     pub out_kg: [f64; 4],
     pub burned_kg: f64,
     pub boiled_kg: [f64; 2],
+    /// Off-slice pool fuel kg, extra thermal J, and total thermal input J to air (#154).
+    pub column_sources: [f64; 3],
     pub clamped_j: f64,
     pub tool_j: f64,
     pub radiated_j: f64,
