@@ -246,8 +246,25 @@ Brief: `docs/plans/round-two-claude.md` section 5. Rules: `docs/codex/2026-11-05
      friction.wgsl `column` sets `wet` for every cell below the first liquid in a column, at once, with u at the
      reference (water) density: pore pressure as if the bed were already saturated, at any permeability. Next: gate
      `wet` on the cell being a pore cell (that is friction.wgsl, the cohesion agent's ground: agree it first), measure.
-- Next: 3's `wet` gate first (it should fix 2 and 3 together), then 1 is the wetting step; then tests (water flux at two heads under Green-Ampt, lava F under 5x its Green-Ampt,
-  mass exact), after stills, gate, web build, viewers.
+- Tried and reverted: the `wet` gate in friction.wgsl `column` (coordinator-approved, minimal):
+  `if (!g) { wet = true; } else if (!pore_liquid(c)) { wet = false; u = 0.0; }`, so a dry grain cell under liquid
+  bears its full weight with no pore pressure. It changed nothing measured: water-pile-4 out 1687 (was 1706), front
+  49; lava-pour-4 F 5.5 mm (was 4.4), front 40; lava-hole-4 out 1249 (was 1157). So the dry bed below is not what
+  fails. What the 1 s still shows: the tap fills a crater and the crater's floor goes down about 22 px/s. Only the
+  one cell at the floor has liquid in it, and there `wet` is right: under the water column p - u is about 0, so that
+  layer has no strength and the flow over it carries it away, one layer after another. Even the "gentle" tap leaves
+  the nozzle at 0.9 m/s (`pour_rows` gives rows_per_s * s), well over sand's critical scour speed (0.2-0.3 m/s), so
+  scour is real; the rate is not.
+- Next, in order:
+  1. Look at the crater floor cell: is it granular, pore, or liquid-majority with suspended grains? Is the floor
+     carried by the liquid's grid velocity (a liquid-majority cell gives its grains no friction at all)?
+  2. Where the floor is a pore cell under a liquid column, the effective stress should come from the surface load
+     until the liquid has infiltrated: u at Darcy's rate, not at once. That needs a per-cell infiltration state, which
+     is the wetting step (stage 1). Likely the real fix for both the pile and the lava.
+  3. Then the tests (water flux at two heads under Green-Ampt, lava F under 5x its Green-Ampt, mass exact), the after
+     stills, the gate, the web build and the viewers.
+- Stopped at the weekly hard cap (95 %), 5 Nov. Run artefacts: target/darcy/*.after1.csv (PIC); the after2 (wet gate)
+  run was cut at lava-hole-4.
 
 ### The wetting step (#160 stage 1), written up, not built (it needs job 4, #183's settled cohesion)
 
