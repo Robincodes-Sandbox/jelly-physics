@@ -96,3 +96,27 @@ angle is not a universal measured property of granular streams. The pressure hos
 be labelled a game model, scaled by d/D; natural contraction stays visible in the baseline. Collision sources:
 Beladjine et al.2007 doi10.1103/PhysRevE.75.061305; Ammi et al.2009 doi10.1103/PhysRevE.79.021305 (near60deg mean
 ejection from horizontal). No assertion that a generic loam has measured bead restitution.
+
+## Nozzle implementation
+
+`median_grain_m` is an optional granular-only pressure-hose profile, distinct from `grain_diameter_m` (the settling
+law opt-in). Sand0.4mm, gravel8mm and soil1mm are MODEL profiles; soil's value represents an aggregate, not loam's
+mineral median. USDA medium sand0.25–0.5mm: https://www.nrcs.usda.gov/sites/default/files/2022-09/The-Soil-Survey-Manual.pdf .
+FHWA gravel/coarse and clean-fines classes: https://www.fhwa.dot.gov/engineering/geotech/pubs/05037/04c.cfm .
+The pressure-hose RMS angle is0.8sqrt(d/D), capped at0.35rad RMS for a one-pixel nozzle (MODEL constants, no measured
+hose curve). Uniform angle draws are paired with opposite signs from a separate counter stream. Each parcel's
+speed/KE is unchanged; complete pairs have exactly cancelling lateral momentum. No particle count or mass changes.
+Pure-law checks cover d/D scaling, measured angular RMS over5000pairs, pair momentum and KE, and zero opt-in.
+MPM damps unresolved fluctuations after the nozzle: this step alone is not the deferred dense/dilute model.
+
+Spread-only repeat (same fixture; std/extent at1.05m, outgoing and timings):
+
+```
+gravel-23: 1.05 1233 3.618 16.424; ejecta mean27.04/sample, speed median0.565 p900.707 max0.979m/s; waited tick15.048ms
+gravel-6: 1.05 239 1.812 9.738; ejecta mean0.20/sample, speed median0.589 p900.622 max0.684m/s; waited tick6.275ms
+sand-23: 1.05 1349 3.477 11.928; ejecta mean221.00/sample, speed median0.690 p901.643 max3.723m/s; waited tick17.432ms
+sand-6: 1.05 226 1.782 9.264; ejecta mean0.16/sample, speed median0.544 p900.641 max0.796m/s; waited tick6.490ms
+soil-23: 1.05 1365 3.520 12.384; ejecta mean428.76/sample, speed median0.842 p901.772 max6.062m/s; waited tick16.253ms
+soil-6: 1.05 236 2.027 11.567; ejecta mean3.40/sample, speed median0.562 p900.622 max0.676m/s; waited tick5.935ms
+```
+Native/wasm clippy and the nozzle law test pass. These are waited timings, not quiet GPU-budget verdicts.

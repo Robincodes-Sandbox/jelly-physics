@@ -121,13 +121,15 @@ impl Live {
             for i in 0..width {
                 let (side, front) = rim(width, i, s);
                 let x = [c.0 + side * across.0 + (front + ahead) * along.0, c.1 + side * across.1 + (front + ahead) * along.1];
+                let diameter = self.matter.taken.median_grain_m.get(material as usize).copied().unwrap_or(0.0);
+                let v = crate::granular::jet_velocity(diameter, width as f32 * s, speed, aim, self.spawned);
                 let m = crate::taken::word(m, crate::taken::seed(self.spawned));
                 self.spawned += 1;
                 self.matter.grains |= self.matter.taken.is_grain(m);
                 self.matter.freezable |= self.matter.taken.freezes(m);
                 self.matter.viscous |= self.matter.taken.is_viscous(m);
                 self.matter.heat.on |= self.matter.heat.spawns_hot(m);
-                new.push(Part { x, v: [speed * along.0, speed * along.1], m, d, ..Part::default() });
+                new.push(Part { x, v, m, d, ..Part::default() });
             }
             self.beans_in(&mut new[start..], material);
         }

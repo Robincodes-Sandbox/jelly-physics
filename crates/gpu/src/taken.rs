@@ -36,6 +36,7 @@ pub(crate) struct Taken {
     excess: Vec<Option<f32>>,
     /// Per material id: whether it is a grain.
     granular: Vec<bool>,
+    pub median_grain_m: Vec<f32>,
     /// Per material id: whether it changes form into a grain (ADR 0048), as a liquid freezes.
     freezes: Vec<bool>,
     /// Per material id: the grain it carries as beans (ADR 0086) and their share of its pixels.
@@ -70,6 +71,7 @@ impl Taken {
         let all = 0..=table.len() as u16;
         let excess = all.clone().map(|id| liquid(id).or_else(|| grain(id)).map(|m| m.density_kg_m3 / rho_ref - 1.0)).collect();
         let granular = all.clone().map(|id| grain(id).is_some()).collect();
+        let median_grain_m = all.clone().map(|id| grain(id).map_or(0.0, |m| m.median_grain_m)).collect();
         let freezes =
             all.clone().map(|id| table.get(MaterialId(id)).and_then(|m| m.phase.lo_to.or(m.phase.hi_to)).is_some_and(|t| grain(t.0).is_some())).collect();
         let viscous = |id: u16| liquid(id).filter(|m| m.viscosity_pa_s >= min);
@@ -85,7 +87,20 @@ impl Taken {
             .collect();
         let carries = all.clone().map(|id| liquid(id).and_then(|m| Some((table.id(m.carries.as_deref()?)?.0, m.carries_share)))).collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, freezes, carries, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
+        Taken {
+            excess,
+            granular,
+            median_grain_m,
+            freezes,
+            carries,
+            reference,
+            rho_ref,
+            viscosity,
+            viscosity_min: min,
+            viscosity_curve,
+            viscosity_rate,
+            viscous_ratio_max,
+        }
     }
 
     /// Kinematic viscosity per material id below `MATERIALS`, m^2/s, as solved for: the viscous liquids' at their hot point,

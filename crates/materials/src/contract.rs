@@ -35,6 +35,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
             &["friction_angle_deg", "cohesion_pa", "youngs_modulus_pa", "poisson_ratio", "permeability_m2"],
             &[
                 "grain_diameter_m",
+                "median_grain_m",
                 "particle_density_kg_m3",
                 "melted",
                 "impact_pa",
@@ -78,6 +79,9 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             || !m.particle_density_kg_m3.is_finite()
         {
             return fail("grain_diameter_m (0..0.1 m) and particle_density_kg_m3 (0..1e5) must be positive together".into());
+        }
+        if !m.median_grain_m.is_finite() || !(0.0..=0.1).contains(&m.median_grain_m) {
+            return fail("median_grain_m must be finite in0..0.1m".into());
         }
         // Dissolving (ADR 0053): all its keys or none, positive, into a liquid in the table.
         let solute = [m.solubility_kg_kg, m.diffusivity_m2_s, m.grain_m, m.crystal_density_kg_m3, m.solution_density_kg_m3];

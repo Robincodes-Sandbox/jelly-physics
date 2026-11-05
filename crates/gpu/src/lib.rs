@@ -10,6 +10,7 @@ mod beans;
 mod bodies;
 mod friction;
 pub use air::{AirField, AirReading};
+pub mod granular;
 mod ground;
 mod heat;
 mod kernels;

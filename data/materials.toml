@@ -43,6 +43,7 @@ source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c,
 [[material]]
 name = "sand"
 family = "granular"
+median_grain_m = 0.0004 # #179 MODEL profile; USDA medium sand0.25-0.5mm, FHWA gravel>4.75mm; soil1mm is an aggregate proxy
 density_kg_m3 = 1600.0    # bulk, dry
 friction_angle_deg = 33.0
 cohesion_pa = 0.0
@@ -57,7 +58,7 @@ emissivity = 0.9
 temperature_c = 20.0
 melted = "molten glass"    # pixel-game-4#135: melts at molten glass's melting point; molten glass freezes to glass, not back to sand
 impact_pa = 5.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "#179 grain-size profile is a model choice inside USDA/FHWA classes (docs/plans/spray.md); dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "brine"
@@ -137,6 +138,7 @@ source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.
 [[material]]
 name = "gravel"
 family = "granular"
+median_grain_m = 0.008 # #179 MODEL profile; USDA medium sand0.25-0.5mm, FHWA gravel>4.75mm; soil1mm is an aggregate proxy
 density_kg_m3 = 1800.0    # bulk, loose
 friction_angle_deg = 40.0
 cohesion_pa = 0.0
@@ -150,11 +152,12 @@ conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 10.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "loose gravel 1500 to 1800 kg/m3 bulk, phi 38 to 42 deg, typical, from memory; heat: loose gravel, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "#179 grain-size profile is a model choice inside USDA/FHWA classes (docs/plans/spray.md); loose gravel 1500 to 1800 kg/m3 bulk, phi 38 to 42 deg, typical, from memory; heat: loose gravel, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "soil"
 family = "granular"
+median_grain_m = 0.001 # #179 MODEL profile; USDA medium sand0.25-0.5mm, FHWA gravel>4.75mm; soil1mm is an aggregate proxy
 density_kg_m3 = 1300.0    # bulk, dry loam
 friction_angle_deg = 30.0
 cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a poured heap creeping for 15 s+ (pixel-game-4#140); 0 sleeps in 7 s like sand, as turf does
@@ -168,7 +171,7 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 6.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "#179 grain-size profile is a model choice inside USDA/FHWA classes (docs/plans/spray.md); dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "snow"

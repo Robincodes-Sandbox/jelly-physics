@@ -60,6 +60,9 @@ pub struct Material {
     /// Optional together; zero retains the existing pixel-blob slip for rows not yet measured.
     #[serde(default)]
     pub grain_diameter_m: f32,
+    /// Pressure-hose agitation grain size (#179); independent of the liquid settling-law opt-in.
+    #[serde(default)]
+    pub median_grain_m: f32,
     #[serde(default)]
     pub particle_density_kg_m3: f32,
     /// Elastoplastic grains (ADR 0009): the elastic response under the yield surface.
