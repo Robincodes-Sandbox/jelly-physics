@@ -38,6 +38,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "particle_density_kg_m3",
                 "melted",
                 "impact_pa",
+                "crater_pa",
                 "soluble_in",
                 "solubility_kg_kg",
                 "diffusivity_m2_s",
@@ -46,7 +47,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "solution_density_kg_m3",
             ],
         ),
-        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "debris"]),
+        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "debris"]),
     }
 }
 
@@ -122,6 +123,9 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         // Impact (ADR 0064): a non-negative strength; debris names a grain in the table.
         if !(m.impact_pa >= 0.0 && m.impact_pa.is_finite()) {
             return fail(format!("impact_pa = {} is out of range", m.impact_pa));
+        }
+        if !(m.crater_pa >= 0.0 && m.crater_pa.is_finite()) {
+            return fail(format!("crater_pa = {} is out of range", m.crater_pa));
         }
         if let Some(d) = &m.debris
             && !materials.iter().any(|o| &o.name == d && o.family == Family::Granular)

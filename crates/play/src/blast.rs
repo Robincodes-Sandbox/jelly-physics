@@ -3,8 +3,8 @@
 //! reckoned in three dimensions and the slab takes its slice of it: for a hemisphere or sphere of radius r cut through
 //! its centre, the slice s thick holds 3 s / (4 r) of the volume.
 //!
-//! - Bonds: `crater_share` of the energy breaks a hemisphere of ground whose volume times the ground's impact energy
-//!   a cubic metre (ADR 0064) is that share, so the crater's radius is (3 eta E / (2 pi sigma))^(1/3): cube-root
+//! - Bonds: `crater_share` of the energy breaks a hemisphere of ground whose volume times the ground's cratering
+//!   energy a cubic metre (`crater_pa`, else `impact_pa`, ADR 0064) is that share, so the crater's radius is (3 eta E / (2 pi sigma))^(1/3): cube-root
 //!   scaling in the charge, as Hopkinson-Cranz has it, and smaller in stronger ground. The crater is grown per
 //!   direction (pixel-game-4#89, [`rays`]): each ray spends its share on what it passes through, so in layers it runs
 //!   on through soil, stops at much stiffer ground, and hands what it did not spend to the rays still going.
@@ -132,14 +132,14 @@ pub fn detonate(m: &impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32, dt: f
     (b, heave)
 }
 
-/// What a pixel costs a ray, J/m³: nothing for the open, its impact energy for ground and loose ground, and for a
+/// What a pixel costs a ray, J/m³: nothing for the open, its cratering energy for ground and loose ground, and for a
 /// liquid at least the kinetic energy a cubic metre of it takes at the heave's top speed. `None` for what nothing
 /// breaks.
 pub(crate) fn resistance(m: &impl Matter, c: Cell) -> Option<f64> {
     let p = m.props(c.material);
     match c.kind {
         Kind::Empty => Some(0.0),
-        Kind::Ground | Kind::Grains => p.map(|p| f64::from(p.impact_pa)).filter(|&r| r > 0.0),
+        Kind::Ground | Kind::Grains => p.filter(|p| p.impact_pa > 0.0).map(|p| f64::from(if p.crater_pa > 0.0 { p.crater_pa } else { p.impact_pa })),
         Kind::Liquid => p.map(|p| f64::from(p.impact_pa).max(0.5 * f64::from(p.density_kg_m3) * f64::from(HEAVE_MAX_M_S).powi(2))),
     }
 }

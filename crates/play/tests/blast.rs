@@ -140,6 +140,9 @@ fn soil_over_rock_blasts_the_soil_away_and_only_cracks_the_rock() {
     // soil with soil under it.
     let alone_gone = 240 * 4 - soil.count("packed soil", 0..240, 56..60);
     assert!(soil_gone > alone_gone, "over rock {soil_gone} px of the layer gone, alone {alone_gone}");
+    // A bowl that reads: game-check's blast-ground wants 0.2 to 0.5 m across.
+    let across_m = (0..240).filter(|&x| soil.get(x, 59).kind == Kind::Empty).count() as f32 * PIXEL_M;
+    assert!((0.2..=0.5).contains(&across_m), "soil alone {across_m} m across");
 }
 
 #[test]

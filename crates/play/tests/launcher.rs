@@ -157,7 +157,8 @@ fn the_grenade_sits_deeper_the_harder_it_hits_and_lays_its_marker_trail_by_the_m
 fn a_charges_energy_is_accounted_and_its_crater_goes_as_the_cube_root_and_the_ground() {
     let row = guns::charge(guns::GUNS_TOML).unwrap();
     let t = Table::builtin().unwrap();
-    let sigma = |n: &str| t.get(t.id(n).unwrap()).unwrap().impact_pa;
+    // What the blast digs against: the cratering column where there is one, else the impact one.
+    let sigma = |n: &str| t.get(t.id(n).unwrap()).map(|m| if m.crater_pa > 0.0 { m.crater_pa } else { m.impact_pa }).unwrap();
     let e = |w: f64| w * f64::from(row.tnt_j_kg);
     // Cube root: eight times the charge, twice the radius.
     let (r1, r8) = (crater_radius_m(e(0.032), row.crater_share, sigma("packed soil")), crater_radius_m(e(0.256), row.crater_share, sigma("packed soil")));
