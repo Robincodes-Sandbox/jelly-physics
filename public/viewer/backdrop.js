@@ -92,13 +92,13 @@ function place(t) {
 
 // The element for a layer: a div with a still canvas as its background image, or for an animated one a div holding
 // the canvas in a shadow root, so the pane's only canvases stay the engine's and its overlay (the tools find the view
-// as the pane's canvas).
+// as the pane's canvas). Closed roots also keep Playwright's piercing CSS selectors on that contract.
 function element(l) {
   const e = document.createElement('div');
   e.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated;will-change:transform';
   if (!l.anim) { e.style.background = `url(${l.c.toDataURL()}) 0 0 / 100% 100%`; return e; }
   l.c.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated';
-  e.attachShadow({ mode: 'open' }).append(l.c);
+  e.attachShadow({ mode: 'closed' }).append(l.c);
   return e;
 }
 

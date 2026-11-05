@@ -110,3 +110,8 @@ Mountain now has three ridged/faceted ranges with altitude/slope snow caps and c
 half-resolution churning sky. Static layers paint once. Explicit URL choices now beat saved prefs without saving the
 one-load choice; runtime reduced-motion/coarse-pointer changes rebuild once and stop the animation loop.
 Next: open the mountain and motion strip, then forest, full frame timings/checks and merge.
+
+Mountain first browser pass: 13 layers, 109 ms build. It exposed Playwright piercing the animated layers' open shadow
+roots and finding four engine canvases. Roots are now closed: regular page selectors and Playwright both find only the
+engine canvas; the owned layer canvases still compose through `under()`. Choice/reload and live reduced-motion checks
+added to backdrop-check. Next: re-run the mountain still/strip, then forest.

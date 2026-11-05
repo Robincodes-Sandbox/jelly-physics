@@ -26,8 +26,9 @@ const browser = await chromium.launch({
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
 });
 
-async function open(query, { w = 1920, h = 1080, reduced = false } = {}) {
+async function open(query, { w = 1920, h = 1080, reduced = false, prefsBackdrop = null } = {}) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, ignoreHTTPSErrors: true });
+  if (prefsBackdrop) await page.addInitScript((name) => { if (!sessionStorage.getItem('backdrop-seeded')) { localStorage.setItem('jp.prefs', JSON.stringify({ v: 1, backdrop: name })); sessionStorage.setItem('backdrop-seeded', '1'); } }, prefsBackdrop);
   if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
   page.on('pageerror', (e) => fail(`page error ${e.message}`));
   await page.goto(`${base}${query}`);
@@ -37,6 +38,44 @@ async function open(query, { w = 1920, h = 1080, reduced = false } = {}) {
   return page;
 }
 const engine = (page) => page.locator('.pane canvas:not(.over)');
+
+// Choices are exercised through the actual dropdown. URL overrides are temporary;
+// weather must stop when reduced motion is enabled on a page already running.
+async function choices() {
+  const page = await open('?backdrop=hall', { w: 1400, h: 900, prefsBackdrop: 'forest' });
+  const initial = await page.evaluate(() => ({ name: jpBackdrop.name, saved: JSON.parse(localStorage.getItem('jp.prefs')).backdrop }));
+  console.log(`choice   explicit hall over saved forest: ${initial.name}, stored ${initial.saved}`);
+  if (initial.name !== 'hall' || initial.saved !== 'forest') fail('URL choice did not override temporarily');
+  const picture = () => page.evaluate(async () => {
+    const b = await import(new URL('viewer/backdrop.js', location.href).href);
+    const c = document.createElement('canvas'); c.width = 204; c.height = 112;
+    b.under(c.getContext('2d'), c.width, c.height);
+    return c.toDataURL();
+  });
+  for (const name of ['mountain', 'forest', 'hall']) {
+    await page.click('#bkd .drop-btn');
+    await page.click(`#bkd [data-value="${name}"]`);
+    await page.waitForTimeout(400);
+    const state = await page.evaluate(() => ({ name: jpBackdrop.name, saved: JSON.parse(localStorage.getItem('jp.prefs')).backdrop, n: document.querySelectorAll('.pane canvas:not(.over)').length }));
+    if (state.name !== name || state.saved !== name || state.n !== 1) fail(`picker ${name}: ${JSON.stringify(state)}`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { jpBackdrop.series.length = 0; });
+    const a = await picture();
+    await page.mouse.move(900, 400);
+    await page.waitForTimeout(650);
+    const b = await picture(), frames = await page.evaluate(() => jpBackdrop.series.length);
+    console.log(`choice   ${name}: stored ${state.saved}, one engine canvas ${state.n}, reduced-motion frames ${frames}, still ${a === b}`);
+    if (a !== b || frames) fail(`${name}: weather/parallax moved after reduced-motion change`);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForTimeout(400);
+    if (!(await page.evaluate(() => jpBackdrop.series.length))) fail(`${name}: motion did not resume`);
+  }
+  await page.reload();
+  await page.waitForFunction(() => globalThis.jpBackdrop?.on);
+  if ((await page.evaluate(() => jpBackdrop.name)) !== 'hall') fail('chosen backdrop did not survive reload');
+  await page.close();
+}
 
 // The engine's canvas read back in the frame it was drawn.
 const readback = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => {
@@ -63,6 +102,8 @@ async function scene(page) {
   await pour(page, 'sand', 0.12, 0.3, 1.2);
   await page.waitForTimeout(1500);
 }
+
+await choices();
 
 if (!lookOnly) {
   // 1. The picture, paused and painted the same on both.
