@@ -115,3 +115,16 @@ Mountain first browser pass: 13 layers, 109 ms build. It exposed Playwright pier
 roots and finding four engine canvases. Roots are now closed: regular page selectors and Playwright both find only the
 engine canvas; the owned layer canvases still compose through `under()`. Choice/reload and live reduced-motion checks
 added to backdrop-check. Next: re-run the mountain still/strip, then forest.
+
+## Forest, 5 Nov
+
+Forest implemented as twelve depth layers: hazed far trunks, canopy masses, warm Bayer-dithered shafts, mid trunks
+with bark/limbs/root flare, near edge trees, hanging foliage and floor undergrowth. Two animated canvases carry 140
+far and 60 near leaves from a cached pixel atlas (8 turns, 3 flip widths, 6 inks, 2 sizes). Curl wind with lag,
+pendulum flutter/tumble, depth floors, rest/fade/respawn; dt=0 does not advance state.
+
+Mountain still/strip reviewed at 57bdb60: 13 layers, 111 ms build; files in ~/Movies/jelly-backdrops/.
+Choice checks pass for explicit hall over stored forest, persistence, one engine canvas, runtime reduced motion
+(no frames and identical still) and resumed motion for all three choices. The 390 px layout exposed 63 px overflow
+from the new picker; it is hidden in phone mode as planned (choice remains in Start settings). Other four sizes pass.
+Next: forest still/strip, all-backdrop frame measures, gate/build and final browser checks.

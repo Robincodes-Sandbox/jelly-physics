@@ -3,8 +3,8 @@
 ## Backdrops, 5 Nov (#177)
 
 Master 514a907 merged at 1d7774f. Existing hall browser check passes (5 layers, 74 ms build); baseline in
-~/Movies/jelly-backdrops/hall.png. Mountain and weather modules written; native code unchanged. Next: mountain
-still/motion strip, then forest and final timing/checks. Resume: docs/plans/backdrops.md.
+~/Movies/jelly-backdrops/hall.png. Mountain still and strip reviewed (13 layers, 111 ms build); forest and leaf atlas implemented. Native code unchanged.
+Choice/live reduced-motion checks pass. Fixed the 390 px picker overflow; next forest still/strip and final timings/checks. Resume: docs/plans/backdrops.md.
 
 ## Guns round six verified, 5 Nov (#176, #175)
 

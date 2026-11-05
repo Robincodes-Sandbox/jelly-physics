@@ -997,5 +997,5 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 ## backdrops
 
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
-snowy ridges, five floating monoliths and noise-driven flurries. Forest next. URL choice is temporary; reduced motion
+snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
