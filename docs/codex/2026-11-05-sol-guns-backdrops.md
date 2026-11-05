@@ -94,6 +94,15 @@ no more than 1.5x a quiet frame:
    named constants with reasons, mass exact, deterministic. Grow it over several ticks, not one (an overlap removed in
    one tick is how the old drop tool exploded, #52). Measure it against the real-blast route; if it reads right and
    holds the 1.5x target, it wins.
+   **It must respect layers** (Robin, 5 Nov: on soil over solid rock the blast takes the soil away but not the rock).
+   So not a rigid disc that shoves everything equally: grow it per direction. Cast rays from the charge (say 64); each
+   ray carries a share of the energy budget and spends it per metre on what it passes through by that material's
+   resistance (a property column, e.g. a cratering resistance in J/m3 from strength or cohesion, never by name, rule
+   7.5), so the shape grows far into sand and soil and stops at rock, concrete or a drawn solid, which only crack
+   within a small radius if the energy beats their strength (#3, #122). A ray stopped early hands its leftover to the
+   rays that are still going, the way rock under soil reflects the blast up: more soil thrown upward, not less. Test
+   cases: soil over rock (crater stops at the rock face, soil thrown higher), a charge against a concrete wall (wall
+   pitted, the open side takes the blast), sand over water.
 1. **Where the fast particles come from.** Separate real ejecta (a blast genuinely throws grains at tens of m/s) from
    spurious speed (impact and wall handling, the unconverged pressure solve). Fix the spurious source; never cap speeds
    to hide it.
