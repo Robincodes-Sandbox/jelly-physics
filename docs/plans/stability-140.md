@@ -153,3 +153,24 @@ quiet budget verdict. Existing air0.39/.15, heat0.14/.12 and view0.30/.27 overru
 The full gate passes: 193 passed, 0 failed, 3 existing ignored. Native/wasm clippy and all three web builds pass.
 Logs: target/cohesion/{budget-checkpoint,budget-packed,gate-packed,build-web-packed}.txt. Soil/regression and
 central viewer checks follow; no guard, sleep setting, material mass or case band was changed.
+
+### Review hand-over: cohesion complete, not merged
+
+Source and rebuilt web: 1c41e93, pushed after checkpoint34bea82. Central viewer published with
+`cd ../pixel-game-4 && tools/branch-viewers.sh cohesion`; branch notes generated from this branch's docs.
+https://pixel-game-4.projects.localhost/b/cohesion/
+
+27 matched granular/rest/snow/flour/soil regressions: no verdict changes from the retained candidate, no new
+PASS->WRONG from master.26 hashes match; live wall's hash differs with identical619stuck and exact mass span0
+(recorded against existing insertion-order ticket#108, not diagnosed as its cause). Soil heap58.53deg, late speed0,
+all asleep; cut front29.511px/top13.502px; arch fallen0; wall619; turf-on-soil0.002934m/s. All mass spans0 and guards0.
+Existing rest flicker/timing and flour/water WRONG remain visible. Logs: regression-packed.txt and packed-comparison.json.
+
+viewer-check PASS (WebGPU Metal,120fps, no errors); pad-check PASS; game-check exits0 with exactly the four known
+WRONG: walk, fire-recoil, blast-ground, pool. No new WRONG. Logs under target/cohesion/*-check.txt.
+Final before/after cut, arch, wall and heap stills are in ~/Movies/jelly-cohesion/{before,after}/; large heap stills
+and lossless motion films in large-{before,after}/. Cut comparison attached to#183. Raw completed captures remain
+gzipped; aborted capture trashed.20GiB free at completion. No large recording repeated.
+
+Scope: cohesion stage1 only; moisture#160/#139 and bonded clods#169 stay separate. Darcy#182 is untouched and waits
+on#160. Next authorized job is spray#179 from docs/plans/spray.md, then objects slice1b/1c; never merge master.
