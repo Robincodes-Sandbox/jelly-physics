@@ -373,3 +373,25 @@ fn trail(gun: &Gun, from: [f32; 2], to: [f32; 2], px_m: f32) -> Vec<[f32; 5]> {
 fn seat(n: &mut Nade, x: f32, y: f32) {
     (n.x, n.y, n.v, n.stuck) = (x, y, [0.0, 0.0], true);
 }
+
+#[cfg(test)]
+mod trail_tests {
+    use super::*;
+
+    /// The grenade row's marker trail lays its soot and heat a metre at a time, whatever the step: the mass over a
+    /// path is the row's per metre times the path (pixel-game-4#185).
+    #[test]
+    fn launcher_trail_lays_the_rows_soot_per_metre() {
+        let gun = crate::guns::builtin().unwrap().into_iter().find(|g| g.name == "launcher").unwrap();
+        let px_m = 0.015;
+        for (from, to) in [([10.0, 10.0], [10.5, 10.2]), ([10.0, 10.0], [30.0, 40.0]), ([0.0, 0.0], [200.0, 0.0])] {
+            let puffs = trail(&gun, from, to, px_m);
+            let len_m = (to[0] - from[0]).hypot(to[1] - from[1]) * px_m;
+            let soot: f32 = puffs.iter().map(|p| p[3]).sum();
+            let heat: f32 = puffs.iter().map(|p| p[4]).sum();
+            assert!((soot / len_m - gun.trail_soot_kg_m).abs() < 1e-3 * gun.trail_soot_kg_m, "soot {soot} over {len_m} m");
+            assert!((heat / len_m - gun.trail_heat_j_m).abs() < 1e-3 * gun.trail_heat_j_m);
+            assert!(puffs.iter().all(|p| p[2] == gun.trail_radius_m));
+        }
+    }
+}
