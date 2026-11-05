@@ -161,8 +161,8 @@ friction_angle_deg = 30.0
 cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a poured heap creeping for 15 s+ (pixel-game-4#140); 0 sleeps in 7 s like sand, as turf does
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
-permeability_m2 = 2.9e-13   # pixel-game-4#160: saturated K 2.89e-6 m/s for loam (Carsel and Parrish 1988)
-pore = { porosity = 0.43, residual = 0.078, vg_alpha_per_m = 3.6, vg_n = 1.56, suction_m = 0.0889 }  # pixel-game-4#160: loam, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 8.89 cm, Rawls, Brakensiek and Miller 1983 Table 1
+permeability_m2 = 1.25e-12   # pixel-game-4#196: sandy loam, saturated K 1.228e-5 m/s (Carsel and Parrish 1988), k = K mu / (rho g)
+pore = { porosity = 0.41, residual = 0.065, vg_alpha_per_m = 7.5, vg_n = 1.89, suction_m = 0.1101 }  # pixel-game-4#196: sandy loam, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 11.01 cm, Rawls, Brakensiek and Miller 1983 Table 1 (was loam, now the loam row)
 colour_rgb = [112, 80, 52]
 colour_spread = 0.18
 specific_heat_j_kg_k = 800.0
@@ -171,6 +171,25 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 6.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+
+[[material]]
+name = "loam"
+family = "granular"
+density_kg_m3 = 1250.0    # game choice: soil's 1300 less a little for organic matter, which is light
+friction_angle_deg = 30.0
+cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a poured heap creeping for 15 s+ (pixel-game-4#140); 0 sleeps in 7 s like sand, as turf does
+youngs_modulus_pa = 2.0e6
+poisson_ratio = 0.3
+permeability_m2 = 2.9e-13   # pixel-game-4#160, #196: saturated K 2.89e-6 m/s for loam (Carsel and Parrish 1988), k = K mu / (rho g)
+pore = { porosity = 0.43, residual = 0.078, vg_alpha_per_m = 3.6, vg_n = 1.56, suction_m = 0.0889 }  # pixel-game-4#160, #196: loam, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 8.89 cm, Rawls, Brakensiek and Miller 1983 Table 1
+colour_rgb = [84, 58, 38]    # game choice: darker and richer than soil, for the organic matter
+colour_spread = 0.22         # game choice: a little more mottled than soil
+specific_heat_j_kg_k = 800.0
+conductivity_w_m_k = 0.3
+emissivity = 0.9
+temperature_c = 20.0
+impact_pa = 6.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
+source = "loam: soil's mechanical values, a little lighter and darker (game choice); dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "snow"
@@ -362,7 +381,7 @@ friction_angle_deg = 36.0
 cohesion_pa = 0.0               # broken clods; the rooted strength is sod's, as ground
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
-permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; root channels let more through, unmeasured
+permeability_m2 = 2.9e-13   # pixel-game-4#160: as the loam row; root channels let more through, unmeasured
 colour_rgb = [74, 112, 46]
 colour_spread = 0.18
 specific_heat_j_kg_k = 1400.0
@@ -451,7 +470,7 @@ friction_angle_deg = 32.0
 cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
-permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; broken soil drains faster, unmeasured
+permeability_m2 = 2.9e-13   # pixel-game-4#160: as the loam row; broken soil drains faster, unmeasured
 colour_rgb = [112, 80, 52]
 colour_spread = 0.18
 specific_heat_j_kg_k = 800.0
