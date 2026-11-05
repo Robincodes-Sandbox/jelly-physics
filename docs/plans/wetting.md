@@ -140,3 +140,18 @@ Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, wat
   part got the run's water and landed wet; now it lands dry on the bed and the front stop leaves it dry. The fix needs
   a submerged dense run (water over it, or liquid under it: sinking through the pool) to fill from the water round it,
   as the pond's loose grains do, or #200's ponding depth to carry the front through it. Next step here.
+- Variants tried (sandstream in-air wet grain-ticks; sandsink end mean S, its band is reaching 0.95 within 2 s):
+  level at LIQ >= G: 0, 0.926 fail. LEVEL 1 plus water-on-top: 4, 0.917 fail. Plus a sinking-run fill (a run with a
+  half-liquid cell under it fills at once, as the pond's loose grains do) and F excluding the surface cell: 135, 0.961
+  but 4.9 s. Plus SUNK = 8 (only under a pond of 3 cm or more): 63, 0.965 pass. LEVEL = 2: 0 and 0.971 pass on the
+  first run, then 36/28/32 and 0.904/0.967/0.906/0.926 on reruns. GPU atomics make both runs vary a lot. Baseline
+  shader: sandsink 0.983, 0.95 at 1.48 s. This is the uncommitted-then-committed shader state at the time of writing.
+- sandsink depth probe on the LEVEL = 2 shader: the dry grains (S < 0.5) are spread 0 to 18 px under the sand top, 7 to
+  20 per 2 px band, so they are dry pockets inside the heap, not a dry top layer; a deeper Green-Ampt front (about one
+  more cell) would not reach them.
+- #200 finding: h0 was already in the Green-Ampt term, A = (pond x px x 0.5 + psi_f) x n. Deep water did not push
+  faster because the #194 instant fill of the surface cell was counted in F: 1.29 cm of it is already past the stop
+  under 1 m (F_stop = A / 38.1 = 1.18 cm), so Green-Ampt never ran and deep and shallow looked the same. F now excludes
+  the surface cell (it is in the pond). Expected: deep water about one more cell (1.8 px) under the filled one, shallow
+  about none. The front-depth example (2 cm and 1 m ponds, against analytic Kt = F - A ln(1 + F/A) at 5 and 10 s) is
+  still to write.

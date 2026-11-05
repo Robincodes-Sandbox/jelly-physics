@@ -44,6 +44,11 @@ const WATER: u32 = 0x01000000u;
 const MAX_ROWS: u32 = 4096u;
 // A surface is a cell of at least this many pore grains (half a cell of pixels).
 const BED: i32 = 2;
+// A run's level is its highest cell with at least this many liquid particles in it, half its pixels (pixel-game-4#199).
+const LEVEL: i32 = 2;
+// A pond at least this many liquid particles deep in its column (two cells, 3 cm at 1.5 cm a pixel) has grains under
+// it, not a splash (pixel-game-4#199).
+const SUNK: i32 = 8;
 
 fn row(id: u32, w: u32) -> f32 { return tab[min(id, arrayLength(&tab) / ROWW - 1u) * ROWW + w]; }
 fn kind(id: u32) -> u32 { return u32(row(id, 0u)); }
@@ -128,6 +133,8 @@ fn conductivity(id: u32, theta: f32) -> f32 {
 }
 
 fn net(j: u32, i: u32) -> i32 { return w(j, i, ROOM); }
+// A cell at least half liquid: half its four pixels, and no fewer liquid particles than grains (pixel-game-4#199).
+fn half(j: u32, i: u32) -> bool { let l = w(j, i, LIQ); return l >= 2 && l >= w(j, i, G); }
 // Whole liquid particles that fit in `units` of room, rounded down: no grain is given more than it holds.
 fn whole(units: i32) -> i32 { return units / i32(U); }
 // A sum of rooms that stops short of overflowing: a deep dry bed's would pass i32's top.
@@ -171,19 +178,27 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         let s = u32(js);
         pond += w(s, i, LIQ);
         if (ptop < 0) { ptop = js; }
-        // The bed's run of BED cells below the surface: its room, and its water as the depth infiltrated, F.
+        // The bed's run of BED cells below the surface: its room, and the water under its surface cell as the depth
+        // infiltrated, F. The surface cell is in the pond and fills at once, so it is not water through the face: counted
+        // in F it would put the front past the stop before Green-Ampt began, under any depth of water (#200).
         var room = 0;
         var held = 0;
         var wroom = 0;
         var wet = true;
+        var bot = s;
         for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
             if (t > s || w(s - t, i, G) < BED) { break; }
             let r = net(s - t, i);
             wet = wet && (t == 0u || w(s - t, i, HELD) >= r);
             if (wet) { wroom = sat(wroom, r); }
             room = sat(room, r);
-            held = sat(held, w(s - t, i, HELD));
+            if (t > 0u) { held = sat(held, w(s - t, i, HELD)); }
+            bot = s - t;
         }
+        // A run with water under it and a pond of SUNK over it is not a bed but grains sinking through the pool (a dense
+        // stream gone under, #199): all of it is in the water and fills at once. A splash on a stream still in the air is
+        // not a pond.
+        if (bot > 0u && half(bot - 1u, i) && pond >= SUNK) { wroom = room; }
         if (pond > 0) {
             subn = min(pond, whole(sat(proom, wroom)));
             sub = subn * i32(U);
@@ -228,11 +243,13 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     // gradient), takes the Green-Ampt water in from the top of its run, then the liquid inside the run. A run is the
     // cells of BED grains one under another; its grains give their drain before they take, so what a cell can take is
     // its room, plus its drain, less what drains into it, and over a run that sums to the run's room. The Green-Ampt
-    // tickets and a run's own liquid are kept within it, handed out greedily from the top: exact.
+    // tickets and a run's own liquid are kept within it, handed out greedily from the top (the liquid from its level
+    // down): exact.
     // Liquid cells short of a bed away from the surface's pond are segments
     // whose loose grains take their own segment's liquid at once, as the pond's do.
     var ga = tickets * i32(U) + fill;
     var carry = 0;
+    var lvl = -1;
     var inflow = 0;
     var subl = sub - fill;
     var segl = 0;
@@ -264,21 +281,34 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         if (g >= BED && (j + 1u >= ny || w(j + 1u, i, G) < BED)) {
-            // The run's top: its room and the liquid in it below the surface, as whole liquid particles.
-            var room = 0;
+            // The run's top: the liquid in it below the surface, as whole liquid particles, goes only to grains in it
+            // (pixel-game-4#199). A run with water on it (the cell over its top at least half liquid) is under water to
+            // its top; any other run's level is its highest cell with LEVEL liquid particles in it. The cells from the
+            // level down are in the water and take the liquid in them, and nothing above takes any (a stream that runs
+            // from the air into a pool is one run, and its dry top is not in the water). The room they can take: theirs,
+            // less what the Green-Ampt water spills past the cells above, less the most the cell over the level can
+            // drain into it.
+            var above = 0;
+            var below = 0;
             var liq = 0;
+            lvl = select(-1, i32(j), j + 1u < ny && half(j + 1u, i));
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (t2 > j || w(j - t2, i, G) < BED) { break; }
-                room = sat(room, net(j - t2, i));
-                if (i32(j - t2) != js) { liq += w(j - t2, i, LIQ); }
+                let jj = j - t2;
+                if (lvl < 0 && i32(jj) != js && w(jj, i, LIQ) >= LEVEL) {
+                    lvl = i32(jj);
+                    if (jj < j) { below = -min(w(jj + 1u, i, SUR), w(jj, i, ROOM)); }
+                }
+                if (lvl < 0) { above = sat(above, net(jj, i)); } else { below = sat(below, net(jj, i)); }
+                if (lvl >= 0 && i32(jj) != js) { liq += w(jj, i, LIQ); }
             }
-            let n = min(liq, whole(max(room - ga, 0)));
+            let n = min(liq, whole(max(below - max(ga - above, 0), 0)));
             carry = n * i32(U);
             var rest = n;
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (rest == 0 || t2 > j || w(j - t2, i, G) < BED) { break; }
                 let jj = j - t2;
-                if (i32(jj) == js) { continue; }
+                if (i32(jj) == js || i32(jj) > lvl) { continue; }
                 let take = min(rest, w(jj, i, LIQ));
                 put(jj, i, TICK, take);
                 rest -= take;
@@ -309,7 +339,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         if (g >= BED) {
             let a = min(ga, free);
-            let b = min(carry, free - a);
+            let b = select(0, min(carry, free - a), i32(j) <= lvl);
             ga -= a;
             carry -= b;
             gain += a + b;
