@@ -16,7 +16,7 @@ that. That's basically what I'm trying to replicate here, but with a lot more dy
 the genre: our own design and look, in real time, on ground that is real matter. Build the framework so several tanks,
 each driven or later AI-driven, with weapons on mounts, is the natural next step.
 
-## Read first, and only this
+## Read first (then read any code in this repo the work needs: bindings, viewer JS, UI, shaders)
 
 - `CLAUDE.md`: the Commands table and the Rules section.
 - `.claude/skills/engine-design/SKILL.md`: physical constants in SI with sources, mass exact, energy accounted; a
