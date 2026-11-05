@@ -87,7 +87,7 @@ export function build(W, H) {
     stone({ x: W * 0.36, y: H * 0.34, w: 10, h: 32, shape: 'pierced', par: 4.5, haze: 0.22, phase: 1 }),
     stone({ x: W * 0.82, y: H * 0.4, w: 7, h: 30, shape: 'shard', par: 4.5, haze: 0.17, phase: 3 }),
     { c: mist, par: 4, drift: 0.45 },
-    range({ base: 0.95, amp: 0.2, rock: 0.06, cap: 0.4, haze: 0, par: 6, floor: 0.7, snowy: 3, rim: 0.016 }),
+    range({ base: 0.95, amp: 0.2, rock: 0.06, cap: 0.58, haze: 0, par: 6, floor: 0.7, snowy: 3, rim: 0.03 }),
     stone({ x: W * 0.57, y: H * 0.15, w: 17, h: 54, shape: 'seam', par: 8, haze: 0.02, phase: 4 }),
     snow(W, H, rand, flow, { n: 160, z0: 0.5, z1: 1, colour }),
   ];
