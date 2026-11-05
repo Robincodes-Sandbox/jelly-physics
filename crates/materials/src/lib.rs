@@ -137,6 +137,11 @@ pub struct Material {
     /// impact passes through or, for a solid, never breaks. A broken solid's pixels fly as `debris`.
     #[serde(default)]
     pub impact_pa: f32,
+    /// Cratering (pixel-game-4#89): the energy a cubic metre takes to dig out under a blast, J/m3, where it is not
+    /// `impact_pa`: a blast's gas heaves ground out along its weakest paths rather than crushing it as a round does.
+    /// Zero for `impact_pa`; nothing `impact_pa` never breaks is dug.
+    #[serde(default)]
+    pub crater_pa: f32,
     /// Pore flow (pixel-game-4#160 stage 0): a grain's intrinsic permeability, m2. A liquid in a cell mostly of grains
     /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
     #[serde(default)]

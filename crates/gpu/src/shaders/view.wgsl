@@ -256,7 +256,7 @@ fn splat_near(x: i32, y: i32) -> u32 {
     return 0u;
 }
 
-// Each column from the top: depth counts liquid pixels from the surface and restarts at a gap, and the material is
+// Each column from the top: depth counts liquid pixels from the surface and carries across a gap, and the material is
 // the last splat's, carried down to pixels no particle reached; nothing is drawn above the column's first. A body's
 // pixel (alpha 0xfe, look.rs) counts as depth, so water under a floating body shades as deep as it lies; fixed ground
 // restarts it, as the CPU renderer does. The terrain goes over the top. A hidden pixel keeps its colour; through the
@@ -308,8 +308,13 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
         if ((t >> 24u) == 0xfeu) {
             depth += 1u;
         } else if ((fl & LIQUID) == 0u) {
-            depth = 0u;
-            restart = RESTART;
+            // Air, gas or a grain in the liquid is a gap that depth carries across: the column under an underwater
+            // bubble is deep water, not a fresh surface (pixel-game-4#188). Only fixed ground restarts it. A column
+            // with no liquid above holds depth 0, so open air to the sky needs no rule of its own.
+            if (t != 0u) {
+                depth = 0u;
+                restart = RESTART;
+            }
         } else {
             if (k != 0u) { mat = k & 63u; }
             // The top of a body no particle splatted on (a pixel `seal` closed, or the box sum's rim): the material of

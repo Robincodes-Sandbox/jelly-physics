@@ -186,7 +186,10 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
         for y in (0..h).rev() {
             let i = y * w + x;
             if !liquid[i] {
-                depth = 0;
+                // A gap (gas, air, a grain) carries the depth across; only fixed ground restarts it (view.wgsl, #188).
+                if wall[i] {
+                    depth = 0;
+                }
                 continue;
             }
             if liquid_mat[i] != 0 {

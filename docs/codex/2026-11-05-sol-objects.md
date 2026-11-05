@@ -5,10 +5,9 @@ world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. One job, in slic
 Push after every step. Claude agents are working on other things in parallel (bubble shading, granular spray, soil
 cohesion, sand drainage, on their own branches); expect master to move under you, and merge it in before each slice.
 
-**Status, 5 Nov 14:30:** the previous brief (`2026-11-05-sol-guns-backdrops.md`) is closed: its jobs 1 to 3 are on
-master, its job 4 (blast performance, #89) was done by a Claude agent on `blastperf` and is being merged now. This job
-touches the guns, so **start it once master has blastperf in it** (`git log origin/master --oneline | grep -i
-blast`). Until then, do the design step (1a), which needs no code.
+**Status, 5 Nov:** the previous brief (`2026-11-05-sol-guns-backdrops.md`) is closed: its jobs 1 to 3 are on
+master, and its job 4 (blast performance, #89) is on master too, merged from `blastperf`. Merge master into
+`objects` and carry on with 1b and 1c.
 
 **Where this is going** (Robin, 5 Nov): "There was a game, like 40 years ago, called Tanks on MS-DOS, something like
 that. That's basically what I'm trying to replicate here, but with a lot more dynamic ground." The DOS artillery games
@@ -16,7 +15,7 @@ that. That's basically what I'm trying to replicate here, but with a lot more dy
 the genre: our own design and look, in real time, on ground that is real matter. Build the framework so several tanks,
 each driven or later AI-driven, with weapons on mounts, is the natural next step.
 
-## Read first, and only this
+## Read first (then read any code in this repo the work needs: bindings, viewer JS, UI, shaders)
 
 - `CLAUDE.md`: the Commands table and the Rules section.
 - `.claude/skills/engine-design/SKILL.md`: physical constants in SI with sources, mass exact, energy accounted; a
@@ -184,10 +183,16 @@ at the speed you choose and say it.
 ### 1g. Damage (#192)
 
 Under 1a: rounds, fragments and blasts break pixels out of a body's mask through the impact code, by the material's
-strength; the body's mass and inertia update; components fail past their threshold (a track gone: that side drives
-nothing, and the tank pivots or crawls; the engine gone: no drive; the barrel gone: no fire), and broken pixels leave as
-debris. Heat melts and burns body pixels the way it does the ground's (lava on the tank). Keep it simple: no armour
-penetration model beyond the impact code's, no crew.
+strength; the body's mass and inertia update, and broken pixels leave as debris. Heat melts and burns body pixels the
+way it does the ground's (lava on the tank). Keep it simple: no armour penetration model beyond the impact code's, no
+crew.
+
+Component effects are approximate, in steps (Robin, 5 Nov: *"damage can be approximated, like based on the amount of
+damage, say, it slows a tank to 0 25 50 75%... so don't need to e.g. measure every little pixel and figure out broken
+axles"*). Each component (track per side, engine, barrel) counts the share of its pixels lost, and that share picks a
+level: drive at 100, 75, 50 or 25% and then 0 (the barrel: reload slower, then no fire). No axles, no load paths, no
+working out which pixel held what. The mask damage stays exact, since it is what you see and what the ground gets; only
+what it does to the tank is coarse.
 
 ### Tests and checks for job 1
 
@@ -196,8 +201,8 @@ restitution and friction), its rest point varying with angle and speed; penetrat
 for two materials and two speeds; a superquick fuze going off at the surface and a delay fuze at its depth; the RPG's
 thrust x burn time against the cited total impulse, its burn-out speed against the rocket equation with drag off, a
 crosswind turning the nose into it, self-destruct at 4.5 s; the tank's top speed on packed soil from its power and
-its track force capped by friction on ice; recoil momentum conserved between round and mount; a track losing enough
-pixels stopping that side; mass exact through damage and debris.
+its track force capped by friction on ice; recoil momentum conserved between round and mount; a track's lost share stepping its side
+down 75, 50, 25, 0%; mass exact through damage and debris.
 
 Recorded flight and drive data (pose, speed, spin, thrust, track force per tick) for three seeds to
 `~/Movies/jelly-objects/`, with strips of: a grenade fired at a slope (it bounces, rolls, rests, goes off), the RPG's

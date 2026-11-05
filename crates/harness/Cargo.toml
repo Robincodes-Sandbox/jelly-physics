@@ -41,3 +41,4 @@ required-features = ["gpu"]
 
 [dev-dependencies]
 rayon.workspace = true
+jp-play.workspace = true
