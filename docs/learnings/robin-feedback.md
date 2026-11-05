@@ -183,3 +183,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 5 Nov: explosions (grenades) drop performance a lot; optimise heavily (#89, Sol job 4).
 - 5 Nov: cheats welcome where they get away with it; e.g. a blast as a growing invisible solid that shoves matter out like a dropped blob, then vanishes (engine-design 9.4, Sol job 4 step 0).
 - 5 Nov: the cheat blast must respect layers: soil over rock loses the soil, keeps the rock; grow it per direction by each material's resistance.
+
+- 5 Nov, objects and the direction: Codex takes objects in the world (grenade and RPG as real bodies with shape and rolling, an RPG on real forces with fins and light guidance, fuze types, mounts, a drive mode, a tank with tracks, a lava sprayer, pixel damage to parts); Claude agents take shading, spray, cohesion and Darcy. The direction: "Tanks" on MS-DOS, the artillery-game genre, with much more dynamic ground. Our own design, not a recreation. On the fuze: the real PG-7V goes off at the surface (shaped charge); a delay fuze is the labelled choice for "goes slightly under before it explodes".
