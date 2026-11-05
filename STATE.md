@@ -1,21 +1,22 @@
 # State
 
-## Backdrops verified, 5 Nov (#177)
+## Now (5 Nov, 10:00): master 921836c, round six and backdrops merged, Sol stopped at its usage limit
 
-Mountain a59808e, forest e2a8350, canvas/prefs 57bdb60, measurement fix 27f806e. Hall unchanged. Full web build;
-gate 186/0/3 known ignores; viewer/layout (5 sizes)/backdrop/pad (85/85) pass. Stills/strips/frames.json in
-~/Movies/jelly-backdrops, numeric record docs/measurements/backdrops-2026-11-05.json. Handover docs/plans/backdrops.md.
-Latest master handoff merged at cd63265; repeated gate 186/0/3 green. Next: master fast-forward. Live brief now
-inserts blast performance #89 before spray #179 (five jobs); user scope clarification pending. Prepared read-only
-research/probes in /tmp/jelly-spray-* and /tmp/jelly-blast-*; neither remaining feature branch created yet.
-
-## Guns round six verified, 5 Nov (#176, #175)
-
-Impact smoke/debris 7fbb3a4; shared native bubbles abc4890, spacing 635e578, droplet re-entry 5c79bcf.
-Gate 186 passed/0 failed/3 known ignores; full web build, viewer-check, pad-check 85/85; game-check has only
-known WRONG walk, fire-recoil, blast-ground, pool. Stills and recorded bubble snapshots in ~/Movies/jelly-guns/r6-*.
-Measures and handover: docs/plans/weapons.md, Round six. Next: master fast-forward, then backdrops #177 and spray #179
-in docs/codex/2026-11-05-sol-guns-backdrops.md. No GPU job running.
+- On master: guns round six (impact smoke into the air grid, debris by impulse over mass at a 0.1% ejecta share,
+  shared bubble trails; #176, #175 done; docs/plans/weapons.md "Round six") and backdrops (hall, mountain, forest, the
+  picker; #177 done; docs/plans/backdrops.md). Gate green at 921836c: 186 passed, 0 failed, 3 ignored. Stills in
+  ~/Movies/jelly-guns/r6-* and ~/Movies/jelly-backdrops/. Robin on round six: "looking improved".
+- Not started, both in docs/codex/2026-11-05-sol-guns-backdrops.md (jobs 1 to 3 done): job 4 blast performance (#89),
+  step 0 first: a blast as a growing invisible solid, per direction by each material's resistance so soil over rock
+  loses the soil and keeps the rock; then job 5 granular spray (#179). Restart Sol with "Read
+  ~/Projects/pixel-game-4/docs/codex/2026-11-05-sol-guns-backdrops.md; jobs 1 to 3 are done and merged; do jobs 4 and
+  5 in order, following its rules."
+- New rule, engine-design 9.4: cheats that get away with it are welcome, labelled, mass exact, deterministic.
+- New tickets today: #183 soil clumping, #184 munitions as bodies, #185 grenade trail too thick, #186 the RPG as a
+  real force-propelled round (rename rocket to rpg), #187 mountain needs snow. Candidates for Sol after job 5: #186
+  with #185, then #140 (cohesion creep, which blocks #181, #183, snow) and #182.
+- Statuses tidied: no ticket left "doing"; merged work (#110, #125, #135, #136, #160) in review for Robin's look.
+- Worktrees guns and backdrops removed (merged). The usage cap is 93%, week at 92% until Fri 09:00.
 
 ## Latest (2026-11-04): integrate merged to master at 026a4b7
 

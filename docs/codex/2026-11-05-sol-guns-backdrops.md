@@ -4,6 +4,9 @@ For Codex (gpt-6.1-sol). Jelly is a 2D MLS-MPM pixel sandbox in Rust with WebGPU
 world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. Five jobs left from Robin's voice note of 4 Nov
 (2026-11-04-214233), his backdrop request, blast performance and his note on granular streams, in this order. Push after every step.
 
+**Status, 5 Nov 10:00:** jobs 1 to 3 are done and on master (921836c); the guns and backdrops worktrees are
+removed. Start at job 4.
+
 ## Read first, and only this
 
 - `CLAUDE.md`: the Commands table and the Rules section.
