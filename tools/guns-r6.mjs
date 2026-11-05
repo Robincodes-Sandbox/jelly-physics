@@ -54,7 +54,7 @@ try {
     const peak = Math.max(...r.samples.map((r) => r.count));
     const rises = r.samples.flatMap((r) => r.rows.map((b) => b.rise_m_s));
     console.log(JSON.stringify({ kind, peak, emitted: r.stats.bubbles, refused: r.stats.bubblesRefused, riseMin: Math.min(...rises), riseMax: Math.max(...rises), errors, status: r.status }));
-    if (errors.length || (kind !== 'sand-wall' && peak === 0) || r.status.includes('runaway')) throw new Error(`${kind}: failed bubble/guard check`);
+    if (errors.length || (kind !== 'sand-wall' && peak === 0) || r.stats.bubblesRefused > 0 || r.status.includes('runaway')) throw new Error(`${kind}: failed bubble/guard check`);
     recorded.push({ kind, ...r });
     await page.close();
   }

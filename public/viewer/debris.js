@@ -29,8 +29,8 @@ const lerp = (r, u) => r[0] + (r[1] - r[0]) * u;
 
 export class Debris {
   constructor(view, w, ht, mats) {
-    Object.assign(this, { view, w, ht, frags: [], occ: null, occAge: 1e9, rgb: [], rho: [], hot: [] });
-    for (const m of mats) { this.rgb[m.id] = m.rgb; this.rho[m.id] = m.density ?? 2000; this.hot[m.id] = MOLTEN.test(m.name); }
+    Object.assign(this, { view, w, ht, frags: [], occ: null, occAge: 1e9, rgb: [], rho: [], hot: [], drops: [] });
+    for (const m of mats) { this.rgb[m.id] = m.rgb; this.rho[m.id] = m.density ?? 2000; this.hot[m.id] = MOLTEN.test(m.name); this.drops[m.id] = m.family === 'liquid'; }
     this.count = 0;
   }
 
@@ -49,7 +49,7 @@ export class Debris {
       const chunk = d >= CHUNK_M;
       const life = lerp(chunk ? CHUNK_LIFE : CHIP_LIFE, h[0]);
       this.frags.push({
-        x, y, vx: vx / PX_M, vy: vy / PX_M, k: (3 * AIR_RHO * FRAG_CD) / (4 * rho * d), d, t: life, life, rgb, hot, chunk,
+        x, y, vx: vx / PX_M, vy: vy / PX_M, k: (3 * AIR_RHO * FRAG_CD) / (4 * rho * d), d, t: life, life, rgb, hot, chunk, drop: !!this.drops[mat], hidden: false,
         a: 6.283 * h[2], w: chunk ? (h[3] < 0.5 ? -1 : 1) * lerp(SPIN, h[2]) : 0, out: false, down: false,
       });
     }
@@ -78,9 +78,14 @@ export class Debris {
       const nx = f.x + f.vx * real, ny = f.y + f.vy * real;
       // Same native liquid-trail sampler as rounds, pellets, grenades and rockets.
       // This update runs on the fixed game tick, before fly(), never during drawing.
-      if (this.occ && (this.liquid(f.x, f.y) || this.liquid(nx, ny))) this.view.liquid_trail(f.x, f.y, nx, ny, f.d);
+      const wet = this.occ && this.liquid(nx, ny);
+      // A liquid droplet rejoins the receiving liquid; it cannot make a new air
+      // cavity on every submerged step. Solid fragments use the shared wake.
+      f.hidden = f.drop && wet;
+      if (f.drop && f.out && wet) { this.view.liquid_trail(f.x, f.y, nx, ny, f.d); f.t = 0; continue; }
+      if (!f.drop && this.occ && (this.liquid(f.x, f.y) || wet)) this.view.liquid_trail(f.x, f.y, nx, ny, f.d);
       f.a += f.w * real;
-      if (!f.out) { f.out = !this.solid(nx, ny); f.x = nx; f.y = ny; continue; }
+      if (!f.out) { f.out = !this.solid(nx, ny) && (!f.drop || !wet); f.x = nx; f.y = ny; continue; }
       if (this.solid(nx, ny)) {
         // Landed: into the matter below, else against a wall.
         if (this.solid(f.x, ny)) { f.vy = -f.vy * BOUNCE; f.vx *= SLIDE; } else { f.vx = -f.vx * BOUNCE; f.vy *= SLIDE; }
@@ -97,6 +102,7 @@ export class Debris {
   draw(g) {
     g.globalCompositeOperation = 'source-over';
     for (const f of this.frags) {
+      if (f.hidden) continue;
       const k = f.t / f.life, a = Math.min(1, f.t * 3);
       let [r, gg, b] = f.rgb;
       if (f.hot) { const h = Math.max(0, k * 1.4 - 0.2); r = Math.min(255, r + (255 - r) * h); gg = Math.min(255, gg + (225 - gg) * h); b = b + (150 - b) * h * 0.6; }
