@@ -274,7 +274,8 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
             contiguous::Fill::Grain(g) => g - 1,
         };
         let Some(m) = table.get(jp_materials::MaterialId(snap.material[k])) else { continue };
-        img.put(i % w, i / w, seeded(m.colour_rgb, m.colour_spread, snap.seed[k]));
+        let theta = snap.moisture.get(k).copied().unwrap_or(0.0);
+        img.put(i % w, i / w, wet(seeded(m.colour_rgb, m.colour_spread, snap.seed[k]), theta));
     }
 
     for (x, y, c) in bodies {

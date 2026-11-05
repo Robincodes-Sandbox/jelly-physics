@@ -136,7 +136,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     // the first cell of BED grains is the surface.
     var pond = 0;
     var js = -1;
-    for (var t = 0u; t < ny; t++) {
+    for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
         let j = ny - 1u - t;
         if (w(j, i, G) >= BED) { js = i32(j); break; }
         let l = w(j, i, LIQ);
@@ -150,7 +150,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         // The bed's run of BED cells below the surface: its room, and its water as the depth infiltrated, F.
         var room = 0;
         var held = 0;
-        for (var t = 0u; t < ny; t++) {
+        for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
             if (t > s || w(s - t, i, G) < BED) { break; }
             room += w(s - t, i, ROOM);
             held += w(s - t, i, HELD);
@@ -171,7 +171,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             if (tickets < i32(floor(credit / U))) { credit = min(credit, U); }
             // The tickets go to the pond's lowest liquid first: the surface cell, then up through the pond.
             var rest = tickets;
-            for (var t = 0u; t < ny; t++) {
+            for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
                 let j = s + t;
                 if (rest == 0 || j >= ny) { break; }
                 let l = w(j, i, LIQ);
@@ -195,14 +195,14 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     var ga = tickets * i32(U);
     var carry = 0;
     var inflow = 0;
-    for (var t = 0u; t < ny; t++) {
+    for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
         let j = ny - 1u - t;
         let g = w(j, i, G);
         if (g >= BED && (j + 1u >= ny || w(j + 1u, i, G) < BED)) {
             // The run's top: its room and the liquid in it below the surface, as whole liquid particles.
             var room = 0;
             var liq = 0;
-            for (var t2 = 0u; t2 < ny; t2++) {
+            for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (t2 > j || w(j - t2, i, G) < BED) { break; }
                 room += w(j - t2, i, ROOM);
                 if (i32(j - t2) != js) { liq += w(j - t2, i, LIQ); }
@@ -210,7 +210,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             let n = min(liq, max(room - ga, 0) / i32(U));
             carry = n * i32(U);
             var rest = n;
-            for (var t2 = 0u; t2 < ny; t2++) {
+            for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (rest == 0 || t2 > j || w(j - t2, i, G) < BED) { break; }
                 let jj = j - t2;
                 if (i32(jj) == js) { continue; }

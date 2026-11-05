@@ -37,6 +37,8 @@ pub struct Snapshot {
     pub vy_m_s: Vec<f32>,
     pub material: Vec<u16>,
     pub seed: Vec<u8>,
+    /// Water content theta held in each grain's pores (pixel-game-4#160), 0 for dry or not a pore grain.
+    pub moisture: Vec<f32>,
     pub bodies: Vec<SnapBody>,
 }
 
@@ -56,6 +58,7 @@ impl Snapshot {
             vy_m_s: p.vy_m_s.clone(),
             material: p.material.clone(),
             seed: p.seed.clone(),
+            moisture: p.moisture.clone(),
             bodies: sim
                 .bodies
                 .iter()
