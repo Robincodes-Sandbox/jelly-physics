@@ -90,6 +90,17 @@ pub fn pixel_rgb(m: &jp_materials::Material, seed: u8) -> [u8; 3] {
     seeded(m.colour_rgb, m.colour_spread, seed)
 }
 
+/// Wet darkening (pixel-game-4#160): about half the reflectance when the pores fill (Lekner and Dorf 1988), mostly
+/// within the first few percent of water, exponential in the water content theta (the form of Lobell and Asner 2002,
+/// check); `WET_THETA` is a game choice. view.wgsl `wetted` is the GPU's twin; the CPU sim holds no pore water yet.
+pub const WET_DARK: f32 = 0.5;
+pub const WET_THETA: f32 = 0.05;
+
+pub fn wet(c: [u8; 3], theta: f32) -> [u8; 3] {
+    let k = 1.0 - WET_DARK * (1.0 - (-theta.max(0.0) / WET_THETA).exp());
+    c.map(|v| (f32::from(v) * k) as u8)
+}
+
 pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
     render_with(snap, table, view, None)
 }

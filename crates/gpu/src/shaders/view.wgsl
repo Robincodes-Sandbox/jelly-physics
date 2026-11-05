@@ -60,6 +60,20 @@ fn scorched(c: u32, level: u32) -> u32 {
     let b = u32(f32((c >> 16u) & 255u) * k);
     return (c & 0xff000000u) | r | (g << 8u) | (b << 16u);
 }
+// A grain colour darkened by the water in its pores (pixel-game-4#160, pore.wgsl): theta its units over a pixel's
+// (the low 24 bits of `State.w` under the water byte). Reflectance falls by about half when the pores fill (Lekner
+// and Dorf 1988); most of it within the first few percent of water, exponential in theta (the form of Lobell and
+// Asner 2002, check), WET_THETA a game choice. jp_render `wet` is the CPU's twin; its test reads these constants.
+const WET_DARK: f32 = 0.5;
+const WET_THETA: f32 = 0.05;
+fn wetted(c: u32, w: u32) -> u32 {
+    if ((w & 0xff000000u) != 0x01000000u) { return c; }
+    let k = 1.0 - WET_DARK * (1.0 - exp(-f32(w & 0x00ffffffu) / 8388608.0 / WET_THETA));
+    let r = u32(f32(c & 255u) * k);
+    let g = u32(f32((c >> 8u) & 255u) * k);
+    let b = u32(f32((c >> 16u) & 255u) * k);
+    return (c & 0xff000000u) | r | (g << 8u) | (b << 16u);
+}
 fn terrain(c: u32) -> u32 { return look[grains() + ctl.nmat * 256u + c]; }
 
 fn npix() -> u32 { return ctl.vw * ctl.vh; }
@@ -471,7 +485,8 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     if (g != 0u) {
         let q = parts[min(g, P.np) - 1u];
         let m = q.m;
-        img[c] = scorched(look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)], (m >> 24u) & 15u);
+        let lit = scorched(look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)], (m >> 24u) & 15u);
+        img[c] = wetted(lit, state[min(g, P.np) - 1u].w);
         atomicAnd(&flags[c], ~SPRAY);
         let fall = (gf & FLY) != 0u || q.v.y < -FALL_M_S;
         atomicOr(&flags[c], ((min(m & 0xffffu, 62u) + 1u) << GRAIN_AT) | select(0u, FALLING, fall));

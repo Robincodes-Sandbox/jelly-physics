@@ -91,6 +91,11 @@ fn run(c: &Case) -> Result<bool, String> {
             .replace("name = \"sand\"\n", &format!("name = \"sand\"\ngrain_diameter_m = {diameter:?}\nparticle_density_kg_m3 = {QUARTZ_DENSITY_KG_M3:?}\n"));
         sim.table = jp_materials::Table::parse(&data).map_err(|e| e.to_string())?;
     }
+    // DARCY_DRY: no row holds pore water, stage 0 as it was, for before-and-after.
+    if std::env::var_os("DARCY_DRY").is_some() {
+        let data: String = jp_materials::MATERIALS_TOML.lines().filter(|l| !l.starts_with("pore = ")).map(|l| format!("{l}\n")).collect();
+        sim.table = jp_materials::Table::parse(&data).map_err(|e| e.to_string())?;
+    }
     let sand = sim.table.id("sand").ok_or("no sand")?;
     let liq = sim.table.id(&c.liquid).ok_or("no such liquid")?;
     let basalt = sim.table.id("basalt").map(|m| m.0);
