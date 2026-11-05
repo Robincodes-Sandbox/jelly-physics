@@ -5,13 +5,13 @@ Design step 1a, 5 November 2026. Decision: ADR 0096. Branch `objects`, worktree
 
 ## Now and order
 
-Design only. Formatting, native workspace clippy and wasm clippy pass. No mechanics or performance
-claims yet. Master does not yet contain blastperf; its
-`docs/plans/blast-perf.md`, “Step 0 as built”, was read from branch `blastperf`. Merge master before each slice.
+Implementation of1b/1c is now authorized. Merged origin/master24bcf8c on5Nov; blastperf is present.
+No new object mechanics yet. Verify the merge, push, then build the mask edit/split foundation.
+Keep STATE.md unchanged; handovers live here. Stop after1b/1c and report; do not merge master.
 
 1. 1a: this plan, ADR, and the RPG trade-off in weapons.md; format, clippy, commit, push.
 2. 1b + 1c: mask editing/splitting foundation, object records, grenade contact and fuzes, RPG forces and bindings.
-   Gate, build, recordings, branch viewer and browser checks; merge and push master only when playable.
+   Gate, build, recordings, branch viewer and browser checks; push the branch for review when playable; no master merge in this brief.
 3. 1d–1f: mounts, cursor/drive controls, one-hull tank, lava sprayer; same checks and merge.
 4. 1g: route all hits, blast and heat through mask damage; component failure and debris; same checks and merge.
 
@@ -184,9 +184,9 @@ setting through a material property, not a material-name exception. No new armou
 
 Each cell has accumulated fracture work and thermal state. Lost cells transfer their exact matter units to debris
 or the appropriate melt/burn product; pending transfers remain owned and counted if the destination is full.
-Initial component integrity threshold 50% of initial units is a **game choice**, registered per component. Engine
-failure removes drive, a run failure removes that run's traction, barrel failure disables its mount. No random
-failure chances. A fractured fuze/warhead has explicit failure/cook-off behaviour, not an immortal marker.
+Component function uses stepped remaining integrity100/75/50/25/0% (Robin,5Nov), registered per component.
+Drive and reload authority follow that level;0 disables the component. This belongs to1g, not this slice.
+No random failure chances or axle/path simulation. A fractured fuze/warhead has explicit failure/cook-off behaviour, not an immortal marker.
 
 ## Verification and evidence to fill in at each slice
 

@@ -35,7 +35,7 @@ cannot yet use joints between two moving bodies without fighting the GPU's withi
    with no body. The first tank is a single hull with track traction regions; turret aim is a mount angle.
    Track reactions act on contacted ground, limited by friction, torque and power. No airborne traction.
 7. Damage is a target adapter around the shared impact/heat mechanisms, not a steel/wood special-case weapon
-   system. Material resistance decides fracture; intact component units/path decide function. Heat transfers
+   system. Material resistance decides fracture; remaining component units select100/75/50/25/0% functional steps in1g. Heat transfers
    energy and matter through the material phase rules. Tanks, munitions and future machines use the same path.
 8. Device events become native intent once per tick. Renderers read object snapshots; they do not drive or break
    objects. New bindings use typed versioned records. All sweeps, edits, fragments and queues have counted limits.

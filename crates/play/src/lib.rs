@@ -9,6 +9,7 @@ pub mod blast;
 pub mod bubbles;
 pub mod flight;
 pub mod guns;
+pub mod heave;
 pub mod impact;
 pub mod laser;
 pub mod place;
@@ -59,6 +60,8 @@ pub struct Cell {
 pub struct Props {
     /// Energy a cubic metre takes to break or throw under impact, J/m³ (ADR 0064); zero for what nothing breaks.
     pub impact_pa: f32,
+    /// Energy a cubic metre takes to dig out under a blast, J/m³; zero for `impact_pa` (pixel-game-4#89).
+    pub crater_pa: f32,
     pub density_kg_m3: f32,
     pub restitution: f32,
     /// What a broken pixel of this becomes.
@@ -80,6 +83,7 @@ impl Props {
         let debris = m.debris.as_deref().and_then(|d| table.id(d)).map(|d| d.0);
         Some(Props {
             impact_pa: m.impact_pa,
+            crater_pa: m.crater_pa,
             density_kg_m3: m.density_kg_m3,
             restitution: m.restitution,
             debris,
@@ -134,6 +138,10 @@ pub trait Matter {
     fn break_cell(&mut self, cell: (i32, i32), pixels: &[(i32, i32)]);
     /// A particle of `material` at (x, y) moving at `v` joins the solver; false if refused.
     fn place(&mut self, x: f32, y: f32, v: [f32; 2], material: u16) -> bool;
+    /// The fastest the solver takes matter moving without more work a tick, m/s: a blast's heave goes no faster.
+    fn calm_m_s(&self) -> f32 {
+        f32::INFINITY
+    }
 }
 
 /// What pixel (x, y) holds, [`OUTSIDE`] past the world's edge.

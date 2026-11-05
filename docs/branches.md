@@ -37,6 +37,28 @@ Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
 - An air dust quantity (coloured by material, Stokes settling) to replace the SOOT reuse; fracture #148. Debris above
   12 in sand; the 90 percent momentum law fixes about 100 pixels at the 6 m/s cap.
 
+## blastperf
+
+Ticket pixel-game-4#89, branch `blastperf`, merged to master 5 Nov (browser, high, sand barrage: 20.2 to 8.3 ms a frame mean, 98 to 15 ms worst). Plan and hand-over: docs/plans/blast-perf.md.
+
+### State
+- A blast is a growing invisible solid: 64 rays share the charge's energy and spend it by a material's resistance
+  per cubic metre (`crater_pa` for packed soils, else `impact_pa`), stop at rock, concrete or a drawn solid after
+  cracking 2 cm of it, and hand what is left to the rays still going. The crater it gives is taken over 3 to 12 ticks
+  (`crates/play/src/heave.rs`), its debris and the loose matter pushed out at no more than the calm speed.
+- 32 g in packed soil digs about 0.29 m across (was 0.17); soil over rock stops at the rock; under water the sand and
+  water are pushed, nothing broken.
+- Grenade barrage (bench): 2.01 substeps and 11.2 ms a tick during blasts against 10.3 at rest (was 8.48 and 39.5,
+  24 substeps at worst). Single blasts in soil, against concrete and under water stay at the 2-substep floor.
+
+### Try
+- https://pixel-game-4.projects.localhost/ : G for high, Weapons (X), 5 launcher, hold it into a sand
+  or soil pile; draw a thin soil layer over rock and fire into it.
+
+### Resume
+- Not needed for 1.5x, left: ballistic ejecta off the GPU (step 2, which job 5 may want), a cheaper fixed cost a
+  substep (step 3: friction #99, pressure warm start, #100), waking only the regions a blast reaches (step 4).
+
 ## astra-contact
 
 Tickets pixel-game-4#102 and #6 (review 2026-11-04 S1, S4): energy at contacts. Worktree
