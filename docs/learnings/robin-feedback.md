@@ -181,3 +181,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 5 Nov: rockets and grenades are mechanical objects, the same framework as machines: embed, displace, heat; where a charge sits sets the blast; a grenade's trail should be light (#184, #185, #114).
 - 5 Nov: the RPG (call it that) is a real force-propelled round: booster ejects it, sustainer thrust, fins, drag, 2D instabilities, light guidance; real forces, fitted to the sandbox with time not fake forces (pixel-game-4#186).
 - 5 Nov: explosions (grenades) drop performance a lot; optimise heavily (#89, Sol job 4).
+- 5 Nov: cheats welcome where they get away with it; e.g. a blast as a growing invisible solid that shoves matter out like a dropped blob, then vanishes (engine-design 9.4, Sol job 4 step 0).

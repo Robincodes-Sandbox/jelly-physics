@@ -126,6 +126,11 @@ this project's, in section 11.
     nothing on the 2D path.
 9.3 **The look may cheat; the matter may not.** Fire, smoke and steam put look over accuracy (CLAUDE.md); a look
     constant still has a name and a reason.
+9.4 **Cheats that get away with it are welcome** (Robin, 5 Nov 2026: "Not everything has to be totally accurately
+    physically modelled. If you can do stuff like that and get away with it, then go for it"). The matter may cheat
+    on mechanism when the outcome reads right and it costs less: a blast as a growing invisible solid instead of
+    resolving the shock. It is still a game choice in a table with a name and a reason (7.1), keeps mass exact and
+    stays deterministic; what it may not do is break those, or hide a bug (7.3).
 
 ## 10. Measurement and verification
 

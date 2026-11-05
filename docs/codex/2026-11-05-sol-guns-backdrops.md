@@ -84,6 +84,16 @@ distribution (p50, p99, max) and how many particles are above the speed that set
 blasts wake. Write the table in `docs/plans/blast-perf.md`. Then, in the order the numbers say, aiming for blasts costing
 no more than 1.5x a quiet frame:
 
+0. **Try the cheap route first: a blast as a growing invisible solid.** Robin, 5 Nov: dropping a big circle of sand
+   into a pile shoves the rest outwards fast and costs nothing extra, so fake the blast the same way. For a few ticks
+   the charge is an invisible solid disc (a kinematic body, or solid cells the grid already handles) that grows to the
+   crater's radius (scaled distance, crater radius by the cube root of the charge; source it) and is then removed. It
+   pushes matter at its growth speed, which bounds the speeds the blast gives and so the substeps, and it gives the
+   crater width game-check's blast-ground wants (0.2 to 0.5 m, now 0.105). Keep the air grid's shock and heat as they
+   are; add a few fast ejecta on top as ballistic particles (step 2) for the throw. A game choice (engine-design 9.4):
+   named constants with reasons, mass exact, deterministic. Grow it over several ticks, not one (an overlap removed in
+   one tick is how the old drop tool exploded, #52). Measure it against the real-blast route; if it reads right and
+   holds the 1.5x target, it wins.
 1. **Where the fast particles come from.** Separate real ejecta (a blast genuinely throws grains at tens of m/s) from
    spurious speed (impact and wall handling, the unconverged pressure solve). Fix the spurious source; never cap speeds
    to hide it.
