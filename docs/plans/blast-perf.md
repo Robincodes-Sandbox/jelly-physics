@@ -124,6 +124,14 @@ Same bench, same scenarios, `target/aabench_blast/after/*.csv`.
 So the 1.5x gate holds on the mean in every scenario; steps 1 and 2 have nothing left to buy here (no particle is
 placed over calm, so there are no spurious fast particles to chase and no fast throw to take off the GPU).
 
+## In the browser (5 Nov 14:40, merged with master 57fcad6)
+
+`HIGH=1 node tools/guns-stills.mjs <url> sand <out> launcher 60 6`: the launcher held on sand 60 degrees down for 6 s
+on high, frame interval from requestAnimationFrame. Master: 20.2 ms mean, 97.9 worst (514 frames, 6 blasts). Blastperf:
+8.3 ms mean, 15.3 worst (1212 frames, 7 blasts), under a load of 16.6 from other agents' runs, so if anything
+pessimistic. The tick itself is the same (0.36 against 0.33 ms mean); the difference is the GPU's substeps. Stills in
+`~/Movies/jelly-blastperf/browser/`. (The packed-soil runs failed: the palette has no "packed soil" button.)
+
 ## Status
 
 - Done: the bench, the baseline, step 0 (rays, crater_pa, the heave over 3 to 12 ticks, capped at calm), its tests,
