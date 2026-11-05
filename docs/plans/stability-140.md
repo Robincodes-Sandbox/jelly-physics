@@ -141,3 +141,15 @@ The last busy budget measured friction 3.27/3.00 ms; next step is dry-row cost r
 Completed before/after stills are in ~/Movies/jelly-cohesion/large-{before,after}/last-settled.png. The failed
 aborted-disk-large-after capture has been moved to Trash. New recordings must be <=10 Hz with compression during
 capture and a 5 GiB free-space floor. Leave STATE.md as inherited; this plan is the branch resume point.
+
+### Friction budget and verification, 5 Nov evening
+
+34bea82 is the pushed candidate checkpoint (including the inherited master merge). The earlier 3.27 ms friction
+reading was busy. A fresh checkpoint run measures 2.89 ms; packing each checkerboard colour into consecutive lanes
+and avoiding the dry cell's zero pressure-correction read measures 1.98 ms against the unchanged 3.00 ms budget.
+Sand/mix GPU totals peak at 6.15/10.00 ms; 55 sweeps and 1615/1689 total dispatches are unchanged. GPU coverage tests
+exercise odd/even rectangular grids, including one-cell widths. These are busy readings (load4.4/GPU60%), not a
+quiet budget verdict. Existing air0.39/.15, heat0.14/.12 and view0.30/.27 overruns stay recorded on #124 and #1.
+The full gate passes: 193 passed, 0 failed, 3 existing ignored. Native/wasm clippy and all three web builds pass.
+Logs: target/cohesion/{budget-checkpoint,budget-packed,gate-packed,build-web-packed}.txt. Soil/regression and
+central viewer checks follow; no guard, sleep setting, material mass or case band was changed.

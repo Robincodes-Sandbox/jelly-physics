@@ -1021,3 +1021,15 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
+
+## cohesion
+
+Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesive creep (#183 stage 1).
+
+- Soil, loose soil and turf debris carry 3 kPa sourced apparent cohesion; moisture and bonded clods remain future work.
+- The coupled pressure/friction solve retains the complete stress tensor. The 57.6k heap's moved share at +5/+15 s
+  falls from 46.65/27.99% to 0.26/0%, with exact particle counts.
+- Try a soil heap, a short sideways hose against a wall, or soil above a narrow gap. Stills and strips:
+  ~/Movies/jelly-cohesion/. Hand-over: docs/plans/stability-140.md.
+- Packed checkerboard lanes retain 55 sweeps and measure friction 1.98/3.00 ms on a busy machine. Existing air,
+  heat and view budget overruns remain; no budget, guard or band has been widened.

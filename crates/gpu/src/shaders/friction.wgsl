@@ -363,6 +363,15 @@ fn pressure_trial(base_pa: f32, previous: f32, rate: f32, stiffness: f32) -> f32
     return max(previous + rate / stiffness, -max(base_pa, 0.0) * P.dt / P.h);
 }
 
+// A packed checkerboard lane's grid row, or NONE for padding on odd widths or the final workgroup.
+fn colour_row(k: u32, width: u32, height: u32, colour: u32) -> u32 {
+    let half_width = (width + 1u) / 2u;
+    let j = k / half_width;
+    let i = 2u * (k % half_width) + ((colour + j) & 1u);
+    if (j >= height || i >= width) { return NONE; }
+    return j * width + i;
+}
+
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
 // takes the impulse that would stop its shear, clamped to the interval the Mohr-Coulomb disc leaves it with the other
 // component at its point held, |own| <= sqrt(bound^2 - other^2) (ADR 0044, ADR 0090): the row's own minimum of the
@@ -370,14 +379,13 @@ fn pressure_trial(base_pa: f32, previous: f32, rate: f32, stiffness: f32) -> f32
 @compute @workgroup_size(256)
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    var r: u32;
-    if (cfg.a < 2u) {
-        if (k >= P.ncell || ((k % P.nx + k / P.nx) & 1u) != cfg.a) { return; }
-        r = k;
-    } else {
-        if (k >= nn() || ((k % (P.nx + 1u) + k / (P.nx + 1u)) & 1u) != cfg.a - 2u) { return; }
-        r = P.ncell + k;
-    }
+    // Pack each checkerboard colour into consecutive lanes, including odd-width grids. Rows of one colour
+    // share no writable face, so this changes only lane assignment, not coordinate order or arithmetic.
+    let width = select(P.nx + 1u, P.nx, cfg.a < 2u);
+    let height = select(P.ny + 1u, P.ny, cfg.a < 2u);
+    let local = colour_row(k, width, height, cfg.a & 1u);
+    if (local == NONE) { return; }
+    let r = select(P.ncell, 0u, cfg.a < 2u) + local;
     let o = row(r);
     // Every cohesive row has a positive cohesion bound, including at zero pressure. The assembly already tests
     // its material and occupancy; repeating those atomic mass reads in all55 sweeps costs the dry path needlessly.
@@ -407,8 +415,8 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     var want: f32;
     if (r < P.ncell) {
         var l = cell_law(r);
-        l.z += acc[pressure_slot(r)] * P.h / P.dt;
         if (l.y > 0.0) {
+            l.z += acc[pressure_slot(r)] * P.h / P.dt;
             want = project_normal(l, tw, ot);
         } else {
             // Preserve the established cohesionless split solve (ADR0090). Coupling its pressure changes dry

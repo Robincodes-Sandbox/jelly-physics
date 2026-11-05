@@ -666,5 +666,23 @@
         }
       }
     }
+  },
+  "budget_evening": {
+    "checkpoint": "34bea82",
+    "workloads": [
+      "sand",
+      "mix"
+    ],
+    "checkpoint_friction_ms": 2.89,
+    "packed_friction_ms": 1.98,
+    "friction_allocation_ms": 3.0,
+    "packed_total_ms": 6.15,
+    "load": 4.4,
+    "gpu_percent": 60,
+    "quiet": false,
+    "logs": [
+      "target/cohesion/budget-checkpoint.txt",
+      "target/cohesion/budget-packed.txt"
+    ]
   }
 }
