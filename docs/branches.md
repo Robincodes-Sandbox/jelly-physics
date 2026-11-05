@@ -1021,3 +1021,13 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
+
+## darcy
+
+#182 remains WRONG; measurement branch, not a drainage fix. Retains pore-liquid PIC from 906e054 and adds a native
+crater-floor phase/stress probe. Vector slip and physical-grain experiments were measured and reverted: neither
+stops the pile draining or lava exchanging places with sand. Water-pile-4 still loses 1706/1920 water particles;
+lava-pour-4 crosses all 40 bed pixels. Mass exact. Pore storage and separate pore pressure need #160; wetting is
+written up only. Details and reproduction: docs/plans/pockets.md, final continuation.
+
+Try https://pixel-game-4.projects.localhost/b/darcy/ : water onto a sand pile over a small hole, lava under a heap.

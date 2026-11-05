@@ -296,3 +296,53 @@ design is `docs/adr/draft-pore-water.md` (stages 1, 2 and 4); this is the order 
 Case to judge it: water ponded on a dry sand bed (`darcy` example, `water-down-20`): infiltrated depth within 30 % of
 Green-Ampt with suction (2.6 cm at 30 s with psi 0; more with psi_f), mass exact; a wetted column drains to theta
 0.05-0.15 and a damp heap stands steeper than dry (repose up 10 to 30 degrees) and rests.
+
+### 5 Nov continuation: crater-floor measurements; #182 still WRONG
+
+Master cd050b6 merged into `darcy`; master itself is untouched. Rebuild the example before each comparison: the
+inherited executable still contained the reverted wet-column gate and gave 1687 water out, not the source's 1706.
+
+`DARCY_PROBE=1` now writes `<case>-cells-<second>s.csv` alongside the tick series. `GpuMatter::pore_cells()` reads
+the actual last friction assembly (no extra simulation pass): total and grain mass in reference pixels, the pore
+mask, effective projected pressure and grain weight. Grain laws are meaningful only in grain-majority cells;
+non-granular cells retain unused law words from an earlier assembly. In the central crater strip x=202..212, at
+1 s one of two mixed grain-bearing cells is liquid-majority, at 2 s four of ten are. Those cells have no cell
+friction law; their grains move with the liquid field. Their neighbours include true pore cells carrying positive
+grain-weight stress (44 Pa at 1 s; 247-439 Pa at 2 s). The floor is not simply an entire bed with zero strength.
+
+Measured at 30 s, unchanged dry mass and exact particle counts over each judged window:
+
+| candidate | water-pile-4 water out /1920 | water front px | lava-pour-4 F mm | lava F / Green-Ampt | lava front px |
+|---|---:|---:|---:|---:|---:|
+| rebuilt retained PIC baseline | 1706 | 49 | 4.375 | 52.70 | 40 |
+| measured-grain return after matrix check | 1706 | 49 | 4.375 | 52.70 | 40 |
+| vector Darcy driven by mixture-pressure gradient | 1772 | 47 | 5.125 | 61.64 | 40 |
+| vector plus physical 0.4 mm quartz grains | 1711 | 50 | 4.750 | 57.18 | 40 |
+
+All three solver/material experiments are reverted. The measured-grain return cannot explain sand: sand has no
+`grain_diameter_m`, so it never takes that branch. The optional `DARCY_GRAIN_M` diagnostic can reproduce the final
+row without changing data/materials.toml or dry particle mass. Its quartz density is 2650 kg/m3, diameter 0.4 mm
+within medium sand's 0.25-0.5 mm class (USACE sediment properties:
+https://www.hec.usace.army.mil/confluence/rasdocs/d2sd/ras2dsedtr/6.6/model-description/water-and-sediment-properties/sediment-properties).
+
+The vector candidate used q=k/mu(rho*g-grad(p)), with two extra scratch words per cell and no extra dispatch or
+binding. A test executing production WGSL passed two horizontal heads (1 and 2), hydrostatic rest, lava viscosity,
+and a grain matrix. It was still wrong in the complete worlds: the projection's mixture pressure includes grain
+load; it is not an independently solved pore-fluid pressure. Passing the isolated operator did not validate that
+coupling, so neither the candidate nor its isolated test is retained. Darcy's pressure-head law reference:
+https://pubs.usgs.gov/twri/twri3-b2/pdf/twri_3-B2_b.pdf .
+
+Two-head bulk checks also remain WRONG: vector sideways water F 1.0/0.5 mm against 33.9/54.7 mm; placed downward
+water F 0 at both 20 and 80 px heads against 26.0/50.4 mm. A whole free-liquid pixel still adds volume in a pore;
+relative-slip changes do not create pore storage. Lava placed under the heap remains front 0 in every run.
+
+Retained changes in this continuation are diagnostic only: the native pore probe, separate still directories with
+`DARCY_STILLS`, optional physical-grain experiment, and an explicit 50 m/s/nonfinite/substep-cap stop before another
+tick. Existing PIC change 906e054 is retained. No guards, bands, mass or material rows changed. Wetting is still only
+the design above, as requested. The next implementation needs pore volume and a separate fluid-pressure/drag
+coupling; #160 is the dependency. Do not mark #182 fixed or merge it as a drainage fix.
+
+Raw comparisons: `target/darcy/before/`, `target/darcy/vector/`; stills:
+`~/Movies/jelly-darcy/before/`, `after-grain-order/`, `after-vector/`, `measured-grain/`, and final `after/`.
+
+Continuation gate: 191 passed, 0 failed, 3 existing ignored; native and wasm clippy and formatting green.

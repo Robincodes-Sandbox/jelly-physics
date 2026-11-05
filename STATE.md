@@ -1,3 +1,10 @@
+# Darcy continuation, 5 Nov: diagnostic branch; drainage still WRONG
+
+Master cd050b6 merged into darcy. Native pore-cell probe and bounded harness retained; vector-pressure and
+physical-grain experiments measured and reverted. Water pile still drains 1706/1920 particles; poured lava crosses
+40px bed. Mass exact. Wetting not built; #160 pore storage/phase pressure is required. See the last continuation
+in docs/plans/pockets.md. Gate green: 191 passed, 0 failed, 3 existing ignored. Branch viewer being completed; do not merge as a drainage fix.
+
 # State
 
 ## Now (5 Nov, evening): master c797a15, stopped at the 95% weekly cap (resets Fri 09:00)

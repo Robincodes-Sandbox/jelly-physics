@@ -17,6 +17,7 @@ mod ledger;
 pub use ledger::{Ledger, Line};
 mod live;
 mod probe;
+pub use probe::PoreCell;
 mod salt;
 mod sleep;
 mod taken;

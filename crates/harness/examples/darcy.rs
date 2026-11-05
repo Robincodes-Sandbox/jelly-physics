@@ -24,6 +24,8 @@ const BED_SIDE_PX: i32 = 30;
 const SETTLE_S: f32 = 1.0;
 const RUN_S: f32 = 30.0;
 const ROCK: Option<[u8; 3]> = Some([96, 92, 86]);
+/// The game harness's runaway stop, m/s; diagnostics must stop before submitting another unsafe tick.
+const VMAX_STOP_M_S: f32 = 50.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -82,6 +84,12 @@ fn heap(live: &mut Live, cx: i32, y0: i32, half: i32, height: i32, mat: u16) {
 
 fn run(c: &Case) -> Result<bool, String> {
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
+    if let Ok(diameter) = std::env::var("DARCY_GRAIN_M") {
+        let diameter: f32 = diameter.parse().map_err(|_| "DARCY_GRAIN_M must be metres")?;
+        let data = jp_materials::MATERIALS_TOML
+            .replace("name = \"sand\"\n", &format!("name = \"sand\"\ngrain_diameter_m = {diameter:?}\nparticle_density_kg_m3 = 2650.0\n"));
+        sim.table = jp_materials::Table::parse(&data).map_err(|e| e.to_string())?;
+    }
     let sand = sim.table.id("sand").ok_or("no sand")?;
     let liq = sim.table.id(&c.liquid).ok_or("no such liquid")?;
     let basalt = sim.table.id("basalt").map(|m| m.0);
@@ -164,7 +172,9 @@ fn run(c: &Case) -> Result<bool, String> {
     let pouring = Input { pour: true, rows: Some(rows), material: liq.0, ..idle };
     let out = Path::new("target/darcy");
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
-    let movies = Path::new(&std::env::var("HOME").map_err(|e| e.to_string())?).join("Movies/jelly-darcy");
+    let movies = std::env::var_os("DARCY_STILLS")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| Path::new(&std::env::var("HOME").expect("HOME for stills")).join("Movies/jelly-darcy"));
     std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
     let mut csv = String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,f_m,front_px,sand_out_n,liquid_out_n,liquid_vmax_m_s,substeps\n");
     let ticks = (RUN_S * hz as f32) as u32;
@@ -177,6 +187,9 @@ fn run(c: &Case) -> Result<bool, String> {
         let pour_now = t <= pour_s && k % every == 0;
         live.tick(dt, if pour_now { pouring } else { idle })?;
         let q = live.read_particles_of()?;
+        if live.substeps >= sim.settings.matter.max_substeps || q.iter().any(|(p, _)| p.iter().any(|v| !v.is_finite()) || p[2].hypot(p[3]) > VMAX_STOP_M_S) {
+            return Err(format!("{}: runaway or substep guard at {t}s", c.name));
+        }
         // 2 px bins: sand and liquid mass, the reference's pixel as 1.
         let mut bins: BTreeMap<(i32, i32), (f64, f64)> = BTreeMap::new();
         let (mut nl, mut ns, mut nb, mut out_n, mut lout, mut vmax) = (0u32, 0u32, 0u32, 0u32, 0u32, 0f32);
@@ -232,6 +245,28 @@ fn run(c: &Case) -> Result<bool, String> {
             let (cw, ch, rgba) = live.capture()?;
             let still = movies.join(format!("{}-{}s.png", c.name, k / hz));
             media::png(&still, &jp_render::Image { w: cw as usize, h: ch as usize, rgba }, 1)?;
+        }
+        if k % hz == 0 && std::env::var_os("DARCY_PROBE").is_some() {
+            let cells = live.matter.pore_cells()?;
+            let (nx, _) = live.matter.cells;
+            let (ox, oy) = live.matter.origin_px;
+            let mut rows = String::from("x_px,y_px,mass_ref,grain_mass_ref,pore,pressure_eff_pa,weight_pa\n");
+            for (c, p) in cells.iter().enumerate() {
+                let (x, y) = (ox + 2 * (c as i32 % nx as i32), oy + 2 * (c as i32 / nx as i32));
+                if x < bx0 || x >= bx1 || y < by0 || y >= by1 || p.grain_mass_ref == 0.0 {
+                    continue;
+                }
+                let _ = writeln!(
+                    rows,
+                    "{x},{y},{},{},{},{},{}",
+                    p.mass_ref,
+                    p.grain_mass_ref,
+                    u8::from(p.inverse_permeability_m2 > 0.0),
+                    p.effective_pressure_pa,
+                    p.grain_weight_pa
+                );
+            }
+            std::fs::write(out.join(format!("{}-cells-{}s.csv", c.name, k / hz)), rows).map_err(|e| e.to_string())?;
         }
     }
     std::fs::write(out.join(format!("{}.csv", c.name)), csv).map_err(|e| e.to_string())?;
