@@ -3,6 +3,8 @@
 Hand-over. Stopped at the weekly usage cap (95%) before any behaviour change; nothing here is merged and no
 measurement has completed yet. Brief: `docs/plans/round-two-claude.md` section 3.
 
+Current handover: “Final handover, 5 Nov22:11” at the end. The earlier checkpoints below are historical.
+
 ## Done
 
 - Worktree and branch `spray` from master c797a15, pushed. Ticket pixel-game-4#179 started (no notes yet).
@@ -230,3 +232,46 @@ small CSV/PNG evidence. Dry friction now uses the same verified packed-lane layo
 law and0Pa soil; production odd/even coverage passes. Final matched six-run capture, regressions and budget are
 running in /tmp/spray-final-validation.sh; logs target/spray/{gate,cases,budget}.txt and final/. Browser checks and
 final handover remain pending. No case band, allocation, substep cap, loop ceiling or runaway guard changed.
+
+### Matched five-second result, 7f16869
+
+Same nozzle, drop, six seeded300-tick runs as baselinec9d9f50. Rows are normal/high pressure; outgoing means
+parcels per10Hz sample outside the stream, maxima m/s. Baseline -> final:
+
+| material | outgoing count normal/high | outgoing maximum normal/high | waited tick ms normal/high |
+|---|---|---|---|
+| gravel | 0.32/194.08 -> 6.48/515.00 | 0.576/1.562 -> 2.688/11.615 | 6.449/16.203 -> 11.210/22.930 |
+| sand | 0.04/207.88 -> 27.48/1816.40 | 0.555/5.072 -> 2.105/11.631 | 6.248/16.814 -> 10.884/24.217 |
+| soil | 2.72/440.00 -> 22.08/1291.48 | 1.994/5.341 -> 1.688/12.174 | 5.887/16.679 -> 11.105/25.940 |
+
+Dust ledger closes exactly every tick, with total injected normal/high units gravel7,549,748/88,709,539,
+sand20,132,664/382,520,616 and soil89,967,834/941,935,959; no outflow. Those units are the existing particle fixed
+mass quantum, not a gas concentration. Stream spread is intentionally modest: gravel's high-pressure extent at
+1.05m is12.758 ->13.336cm. Normal low-speed gravity contraction remains; a universal widening fan is not claimed.
+These waited ticks include the feature's real overhead and are not a quiet-device baseline. No acceptance band
+was changed. Final fixed budget and browser verification are recorded below when complete.
+
+Fixed budget at7f16869: sand/mix worst total7.03/6.21ms of10, friction2.73/1.69ms of3. Existing air0.47/0.15,
+heat0.16/0.12 and view0.31/0.27 remain OVER; load7/GPU70% marks the run BUSY, not a quiet verdict. Neither the
+allocations nor limits changed.28 targeted cases ran; among the23 shared with the retained pre-cohesion master
+baseline, no PASS becomes WRONG. Existing rest look/speed, flour/water, soil-on-snow and snow/column WRONGs remain.
+The last two are solved on cohesion and deliberately not copied as material constants into this independent branch.
+Baseline evidence: cohesion/target/cohesion/before-regression.log; current target/spray/cases.txt. Generated history
+is restored after runs. Viewer, pad and all five layout sizes pass at the committed central viewer.
+
+### Final handover, 5 Nov 22:11
+
+Source7f16869 is pushed, rebuilt and served at https://pixel-game-4.projects.localhost/b/spray/. Gate196/0/3;
+viewer/pad/layout pass; game-check exits0 with exactly known WRONG walk, fire-recoil, blast-ground and pool.
+High wall-hose before/after uses the same fixture,8compressed frames at2Hz with10Hz stats: mean frame interval
+20.47 ->50.49ms, max108.4 ->249.56ms, p95 histogram bucket<51 -><167ms. Screenshot disturbance is included in both.
+The final sample remains at2substeps and6.98m/s vmax, with no guard or page errors. This is visibly slower under
+heavy sustained spray; the cost is not hidden by wider bands or a larger frame allocation. Native fixed-budget
+results and matched hose cost are above. Performance remains an optimization seam in this feature.
+
+Evidence is in ~/Movies/jelly-spray/{before,after,web-before,web-after}/ (native PNGs/CSV and browser strips/stats).
+The temporary baseline public viewer was trashed. No big raw capture was created; disk stayed16GiB free. STATE.md
+was left alone. This slice includes nozzle spread, conservative rebound/splash, explicit ejecta flight and fines
+in air. It does not implement automatic density-triggered DEM, clod fracture or wetness suppression; the contracts
+and deferred dependencies are described above. No merge to master. Next job is objects1b/1c, after merging master
+into objects. Darcy#182 remains unchanged waiting on#160.
