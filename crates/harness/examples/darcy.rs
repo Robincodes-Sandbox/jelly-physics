@@ -16,8 +16,6 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-/// Real sand's porosity, for the reference only: the model's grains count full and liquid among them is extra.
-const POROSITY: f64 = 0.4;
 /// The bed: 40 px deep going down, 30 px tall going sideways, and the run after the liquid lands.
 const BED_DOWN_PX: i32 = 40;
 const BED_SIDE_PX: i32 = 30;
@@ -58,10 +56,11 @@ struct Case {
 const POUR_ROWS_PER_S: u32 = 20;
 const POUR_W: i32 = 40;
 
-/// Green-Ampt with no suction: the depth F infiltrated by t under a ponded head H into a dry bed of porosity n,
-/// K t = F - H n ln(1 + F / (H n)), solved for F by bisection (60 halvings of a bracket that holds it).
-fn green_ampt(k_m_s: f64, head_m: f64, t_s: f64) -> f64 {
-    let hn = head_m * POROSITY;
+/// Green-Ampt: the depth F infiltrated by t under a ponded head H plus the wetting-front suction (H + psi_f) into a
+/// dry bed of porosity n, K t = F - H n ln(1 + F / (H n)), solved for F by bisection (60 halvings of a bracket that
+/// holds it). The pond's fall as it soaks in is left out: the head is the one placed.
+fn green_ampt(k_m_s: f64, head_m: f64, porosity: f64, t_s: f64) -> f64 {
+    let hn = head_m * porosity;
     let f = |x: f64| x - hn * (x / hn).ln_1p() - k_m_s * t_s;
     let (mut lo, mut hi) = (0.0, k_m_s * t_s + (2.0 * k_m_s * hn * t_s).sqrt() + 1e-12);
     for _ in 0..60 {
@@ -99,6 +98,9 @@ fn run(c: &Case) -> Result<bool, String> {
     let k_m2 = f64::from(sm.permeability_m2);
     let rho = f64::from(lm.density_kg_m3);
     let mu = f64::from(lm.viscosity_pa_s);
+    // The pores (pixel-game-4#160 stage 1): water held in the grains' state words, in pixels of liquid.
+    let pores = sm.pore.filter(|_| c.liquid == "water");
+    let (porosity, suction_m) = pores.map_or((0.4, 0.0), |p| (f64::from(p.porosity), f64::from(p.suction_m)));
     sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let (w, h) = (1225u32, 672u32);
     let mut live = Live::headless(w, h, &sim.world, &sim.table, &sim.settings, 400_000)?;
@@ -178,9 +180,10 @@ fn run(c: &Case) -> Result<bool, String> {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| Path::new(&std::env::var("HOME").expect("HOME for stills")).join("Movies/jelly-darcy"));
     std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
-    let mut csv = String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,f_m,front_px,sand_out_n,liquid_out_n,liquid_vmax_m_s,substeps\n");
+    let mut csv = String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,held_px,bed_held_px,wet_theta,f_m,front_px,sand_out_n,liquid_out_n,liquid_vmax_m_s,substeps\n");
     let ticks = (RUN_S * hz as f32) as u32;
     let (mut n0, mut f_end, mut mass_ok, mut front_end, mut out_end) = (None, 0.0, true, 0, 0);
+    let mut units0: Option<u64> = None;
     // The particle counts are judged from 2 s after the last liquid joins: placing and pouring take ticks.
     let judged = ((pour_s + 2.0) * hz as f32) as u32;
     for k in 1..=ticks {
@@ -189,6 +192,7 @@ fn run(c: &Case) -> Result<bool, String> {
         let pour_now = t <= pour_s && k % every == 0;
         live.tick(dt, if pour_now { pouring } else { idle })?;
         let q = live.read_particles_of()?;
+        let st = live.read_heat()?;
         if live.substeps >= sim.settings.matter.max_substeps || q.iter().any(|(p, _)| p.iter().any(|v| !v.is_finite()) || p[2].hypot(p[3]) > VMAX_STOP_M_S) {
             return Err(format!("{}: runaway or substep guard at {t}s", c.name));
         }
@@ -217,7 +221,31 @@ fn run(c: &Case) -> Result<bool, String> {
                 nb += 1;
             }
         }
+        // Held water: all of it, the bed's, its units for the balance, and the mean theta of the wetted grains with
+        // the deepest wetted pixel as the front.
+        let (mut held, mut bed_held, mut units, mut wet, mut wet_n) = (0f64, 0f64, 0u64, 0f64, 0u32);
         let (mut pore, mut front) = (0u32, 0i32);
+        for (&([x, y, _, _], m), &(_, w)) in q.iter().zip(&st) {
+            let th = f64::from(jp_gpu::pore::theta(w));
+            if m != sand.0 || th == 0.0 {
+                continue;
+            }
+            let (px, py) = ((x / s).floor() as i32, (y / s).floor() as i32);
+            units += u64::from(w & 0x00ff_ffff);
+            held += th;
+            if px >= bx0 && px < bx1 && py >= by0 && py < by1 + 2 {
+                bed_held += th;
+                if th > 0.02 {
+                    (wet, wet_n) = (wet + th, wet_n + 1);
+                    front = front.max(match c.mode {
+                        Mode::Side => px - bx0 + 1,
+                        Mode::Under => py - by0 + 1,
+                        _ => by1 - py,
+                    });
+                }
+            }
+        }
+        let wet_theta = wet / f64::from(wet_n.max(1));
         for &([x, y, _, _], m) in &q {
             if m != liq.0 {
                 continue;
@@ -233,17 +261,23 @@ fn run(c: &Case) -> Result<bool, String> {
                 });
             }
         }
-        let f = f64::from(pore) * f64::from(s * s) / face_m;
+        let f = (f64::from(pore) + bed_held) * f64::from(s * s) / face_m;
         let counts = (nl, ns + nb);
+        let all = u64::from(nl) * (1 << 23) + units;
+        match units0 {
+            None if k >= judged => units0 = Some(all),
+            Some(u0) if pores.is_some() && u0 != all && shelf == 0 => mass_ok = false,
+            _ => {}
+        }
         match n0 {
             None if k >= judged => n0 = Some(counts),
             None => {}
-            Some(c0) if c0 != counts && (c.liquid != "lava" || c0.0 + c0.1 != nl + ns + nb) => mass_ok = false,
+            Some(c0) if (pores.is_some() && c0.1 != counts.1) || (pores.is_none() && c0 != counts && (c.liquid != "lava" || c0.0 + c0.1 != nl + ns + nb)) => mass_ok = false,
             _ => {}
         }
-        let _ = writeln!(csv, "{t:.4},{nl},{ns},{nb},{pore},{f:.6e},{front},{out_n},{lout},{vmax:.4},{}", live.substeps);
+        let _ = writeln!(csv, "{t:.4},{nl},{ns},{nb},{pore},{held:.4},{bed_held:.4},{wet_theta:.4},{f:.6e},{front},{out_n},{lout},{vmax:.4},{}", live.substeps);
         (f_end, front_end, out_end) = (f, front, lout);
-        if k == hz || k == ticks {
+        if k == hz || k == 10 * hz || k == ticks {
             let (cw, ch, rgba) = live.capture()?;
             let still = movies.join(format!("{}-{}s.png", c.name, k / hz));
             media::png(&still, &jp_render::Image { w: cw as usize, h: ch as usize, rgba }, 1)?;
@@ -282,7 +316,7 @@ fn run(c: &Case) -> Result<bool, String> {
             Mode::Under => f64::from(c.head),
             Mode::Pour | Mode::Hole | Mode::Pile => f64::from(n0.map_or(0, |n: (u32, u32)| n.0)) / f64::from(bx1 - bx0),
         };
-    let ga = green_ampt(kd, head_m, f64::from(RUN_S));
+    let ga = green_ampt(kd, head_m + suction_m, porosity, f64::from(RUN_S));
     let ratio = f_end / ga.max(1e-30);
     println!(
         "{:16} K {kd:9.3e} m/s  F {f_end:9.3e} m  Green-Ampt F {ga:9.3e} m  ratio {ratio:9.3e}  mean flux {:9.3e} m/s  front {front_end:3} px  out {out_end:5}  mass {}",
