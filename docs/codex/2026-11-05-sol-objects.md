@@ -12,7 +12,7 @@ blast`). Until then, do the design step (1a), which needs no code.
 
 **Where this is going** (Robin, 5 Nov): "There was a game, like 40 years ago, called Tanks on MS-DOS, something like
 that. That's basically what I'm trying to replicate here, but with a lot more dynamic ground." The DOS artillery games
-(tanks on a hillside lobbing shells over terrain that craters, Tank Wars and Scorched Earth the well-known ones) are
+(tanks on a hillside lobbing shells over terrain that craters; Robin confirmed Scorched Earth, 1991, is the one he means) are
 the genre: our own design and look, in real time, on ground that is real matter. Build the framework so several tanks,
 each driven or later AI-driven, with weapons on mounts, is the natural next step.
 
