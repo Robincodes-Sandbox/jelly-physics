@@ -175,3 +175,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - Packed snow on water should break up with the water's motion; the same for water frozen into ice.
 - 4 Nov, guns merged: guns look great. Projectiles move too fast; check the scale; slow them about 4x; the rocket 3x smaller with the explosion the same size (#178).
 - 5 Nov: gravel from the hose is one stream that looks liquid; at force it should scatter pebbles and throw dust; dirt shouldn't land and flow like a perfect liquid (#179).
+- 5 Nov voice note: lava under a sand pile seeps through like water; water runs through dry sand and out a small hole in seconds, never wetting it; sand acts 100% dry (#182).
