@@ -148,7 +148,7 @@ fn the_grenade_sits_deeper_the_harder_it_hits_and_lays_its_marker_trail_by_the_m
     let (fast, _) = embed_at("packed sand", 241.0);
     assert!(slow > 0.0 && fast > 1.5 * slow, "76 m/s {slow} m, 241 m/s {fast} m");
     // Twenty pixels of flight at the row's soot a metre, give or take the pixel it seated in.
-    let want = 4.0e-7 * 20.0 * 0.015;
+    let want = 2.0e-6 * 20.0 * 0.015;
     assert!((soot - want).abs() < 0.1 * want, "soot {soot} kg, want {want}");
     println!("embed 76 m/s {:.1} cm, 241 m/s {:.1} cm; trail soot {soot:.2e} kg", slow * 100.0, fast * 100.0);
 }
