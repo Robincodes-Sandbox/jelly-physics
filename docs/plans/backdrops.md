@@ -154,3 +154,8 @@ frames/transforms, no parallax overshoot; hall/none pouring both 8.33 ms mean at
 explicit temporary URL override and live reduced-motion/resume checks pass. Source: a59808e mountain, 57bdb60 canvas
 isolation/prefs checks, e2a8350 forest/mobile picker, 27f806e corrected timing. Next: integrate newer master feedback,
 re-run gate as required, fast-forward master, then create spray from master for #179.
+
+Latest master feedback/handoff merged at cd63265 (no physics changes); required repeated gate green: 186 passed,
+zero failed, three existing ignores. Final browser checks remain on identical executable source. Ready to
+fast-forward master. The live handoff now inserts blast performance #89 before spray #179; scope clarification
+was requested because the original user instruction said four jobs. No source work begun on either remaining branch.

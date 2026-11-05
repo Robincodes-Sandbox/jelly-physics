@@ -5,8 +5,9 @@
 Mountain a59808e, forest e2a8350, canvas/prefs 57bdb60, measurement fix 27f806e. Hall unchanged. Full web build;
 gate 186/0/3 known ignores; viewer/layout (5 sizes)/backdrop/pad (85/85) pass. Stills/strips/frames.json in
 ~/Movies/jelly-backdrops, numeric record docs/measurements/backdrops-2026-11-05.json. Handover docs/plans/backdrops.md.
-Next: merge master's latest feedback-only commit, re-run gate and fast-forward master; then #179 per
- docs/codex/2026-11-05-sol-guns-backdrops.md. Prepared research/probe in /tmp/jelly-spray-*; no spray source edited yet.
+Latest master handoff merged at cd63265; repeated gate 186/0/3 green. Next: master fast-forward. Live brief now
+inserts blast performance #89 before spray #179 (five jobs); user scope clarification pending. Prepared read-only
+research/probes in /tmp/jelly-spray-* and /tmp/jelly-blast-*; neither remaining feature branch created yet.
 
 ## Guns round six verified, 5 Nov (#176, #175)
 
