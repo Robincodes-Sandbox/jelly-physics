@@ -218,3 +218,34 @@ Brief: `docs/plans/round-two-claude.md` section 5. Rules: `docs/codex/2026-11-05
 - Measured: (pending, first run)
 - Done: harness.
 - Next: measure before; find what carries the liquid sideways; limit relative flow by k and mu, mass exact.
+
+### The wetting step (#160 stage 1), written up, not built (it needs job 4, #183's settled cohesion)
+
+What Robin asked for: sand holding 5 to 15 % water by volume at field capacity, turning damp and cohesive. The full
+design is `docs/adr/draft-pore-water.md` (stages 1, 2 and 4); this is the order and the joins with what #182 built.
+
+1. **State.** A saturation S in [0, 1] of the pore volume per grain particle, in `State.w` (16 bits of mass units;
+   grains never boil, so the word is free on them; check every reader of `w` gates on a liquid first). The pore
+   fluid's id in 8 bits of `State.s`. Porosity n per row (`porosity` on granular rows: sand 0.43, Carsel and Parrish
+   1988). Water content theta = n S: field capacity 0.05 to 0.15 for sand is S 0.12 to 0.35.
+2. **Absorption, once a tick, not per substep.** A liquid particle in a pore cell (the cells #182 already marks:
+   grain-majority with liquid, `gsum` part 4) is taken into the cell's grains when their summed room
+   sum (1 - S) n V covers its volume, at no more than the Green-Ampt rate f = K (1 + psi_f dtheta / F) (psi_f 4.95 cm,
+   Rawls 1983; F from the cell column's mean S below). Mass exact by the #149 running balance: the particle retires
+   whole, its mass units go into S of the cell's grains in integer units; the liquid count falls by exactly what
+   the grains' S sum rises. This removes stage 0's extra volume (a liquid particle among grains stops being a
+   particle), which is what turns flats/gravel-summit, water-on-sleeping-island and cross-grain-sub back.
+3. **Drainage to field capacity.** Above S_fc the cell's surplus moves to the cell below at K(S) (Mualem-van
+   Genuchten, alpha 14.5 /m, n_vg 2.68); at or below S_fc it stays. A grain at S = 1 with a pore cell under it full
+   releases liquid as a particle at its top face (stage 3, needs the GPU spawn path shared with #158).
+4. **Damp and cohesive: this is where job 4 comes in.** Capillary cohesion c(S): zero dry, about 1 kPa from a few %
+   to most of saturation, zero at S = 1 (Richefeu et al. 2006). It enters the friction bound exactly as `cohesion_pa`
+   does, per grain mass in `gsum` part 3, so it waits on #183: until cohesion of a few kPa settles instead of creeping
+   (#140), damp sand would jitter. Once job 4 has soil at a sourced damp cohesion that rests, sand's c(S) uses the
+   same path with S read per grain.
+5. **Weight and look.** Grain density 1600 + n 1000 S (saturated 2030 kg/m3); the effective-stress column
+   (`friction.wgsl` `column`) reads pore pressure where S = 1. Colour darkened by S (Lekner and Dorf 1988).
+
+Case to judge it: water ponded on a dry sand bed (`darcy` example, `water-down-20`): infiltrated depth within 30 % of
+Green-Ampt with suction (2.6 cm at 30 s with psi 0; more with psi_f), mass exact; a wetted column drains to theta
+0.05-0.15 and a damp heap stands steeper than dry (repose up 10 to 30 degrees) and rests.

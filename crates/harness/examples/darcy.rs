@@ -94,6 +94,8 @@ fn run(c: &Case) -> Result<bool, String> {
         wall(&mut live, 104, by1, 308, by1 + 4);
         wall(&mut live, 304, floor, 308, by1);
         wall(&mut live, 40, floor, 44, floor + BED_SIDE_PX + c.head + 20);
+        // The reservoir's right side above the lid, so its head bears only on the bed's face.
+        wall(&mut live, 100, by1, 104, floor + BED_SIDE_PX + c.head + 20);
         // The grate: a cell of rock every other cell up the bed's left face.
         for y in (floor..by1).step_by(4) {
             wall(&mut live, 100, y, 104, y + 2);
