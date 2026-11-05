@@ -1031,3 +1031,13 @@ lava-pour-4 crosses all 40 bed pixels. Mass exact. Pore storage and separate por
 written up only. Details and reproduction: docs/plans/pockets.md, final continuation.
 
 Try https://pixel-game-4.projects.localhost/b/darcy/ : water onto a sand pile over a small hole, lava under a heap.
+
+## wetting
+
+#160 stages 1 and 2 (pore water held in grains, Green-Ampt under a pond, drainage), #194 (grains in water fill at
+once, mass exact) and #153 (a water bar for sand and soil). Green-Ampt now stops once the front is slower than a pixel
+in two seconds (Robin's rule). Sand poured into a tank of water: mean S 0.984, 96.7% of grains at S >= 0.95, 2 s after
+the pour (browser read-out); `sandsink` 0.95 1.72 s after, mass exact. Plan: docs/plans/wetting.md.
+
+Try https://pixel-game-4.projects.localhost/b/wetting/ : hose water into a hollow, then sand into it; with sand or soil
+picked, the water bar under the palette (dry, damp, wet, saturated) sets how wet the poured grains start.

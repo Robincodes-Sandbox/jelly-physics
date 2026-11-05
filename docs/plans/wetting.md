@@ -84,6 +84,20 @@ Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, wat
   the sand under water reaches 0.95 1.72 s after the pour and holds, 0.980 at 10 s (94% of grains at S >= 0.95),
   liquid x U + held exact every tick. Stills `~/Movies/jelly-wetting/after/sandsink-{2,10}s.png`.
 
+## Water content control (5 Nov, #153, ADR stage 6)
+
+- Every spawn (hose, pen, rows) goes through pour.wgsl's `pour` kernel. A pore grain now spawns with
+  floor(S x porosity x U) units and their weight; S is the f32 in the tally's spare word (byte 12), written by
+  `Live::set_spawn_saturation`. Porosity and rho_w / rho_ref ride heat's mats rows, words 25 and 26 (`_f.y`, `_f.z`),
+  filled from `pore::rows`, so any pore row gets it. The water is new, held, so it adds to liquid x U + held once.
+- Page: `#wet-set` under the palette, dry 0 / damp 0.3 / wet 0.7 / saturated 1, shown under the hose and the pen when
+  `view.holds_water(material)`; kept across starts. View: `set_wetness`, `holds_water`, `request_pore`/`take_pore`
+  (JSON of each pore grain's x, y, S read from its d, and the pore fluid's positions).
+- `sandsink -- wet`: 1600 grains at S 0.7 hold exactly 1600 x 2524971 units every tick. Browser (temporary
+  Playwright script, deleted): bar at wet, 1040 grains S 0.696..0.706, mean 0.700; a drawn concrete tank, 7 s of
+  water, 2.5 s of sand: all 1040 grains under water, mean S 0.984, 96.7% at S >= 0.95, 2 s after the pour. Stills
+  `~/Movies/jelly-wetting/after/viewer-sand-into-pool.png`, `viewer-wet-sand.png`, `sandsink-wet-10s.png`.
+
 ## Known gaps
 
 - Pore water is lost when a grain changes form (sand melting); pore water does not boil.
@@ -105,3 +119,6 @@ Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, wat
    (expected 0.05..0.15; physical drainage at this scale takes about an hour, so a long small run or a CPU twin).
 3. water-pile-4 (stage 4 cohesion is the likely fix, on Codex's `cohesion` branch).
 4. Stage 3 release; relief.wgsl darkening; heat handed over on absorption; CPU sim S (backport row).
+5. The front-stop rule leaves the darcy cases' F well under Green-Ampt's 30 s value by design; decide whether those
+   cases should judge against the 10 s front instead. Rounding down leaves a column short by under one particle
+   (sandsink: 94% of grains at S >= 0.95, mean 0.980); a rounded-up take with a spare was tried and leaked.
