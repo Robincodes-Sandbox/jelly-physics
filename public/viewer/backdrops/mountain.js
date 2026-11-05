@@ -1,6 +1,6 @@
 // A cold valley beneath a broken sky (#177). Three ranges, five suspended stones;
 // snow and sky move, all rock, mist and facets are painted only once.
-import { MARGIN, mulberry, smooth, clamp, noise1, painter, wind } from './kit.js';
+import { MARGIN, mulberry, smooth, clamp, noise1, tile, painter, wind } from './kit.js';
 import { churn, snow } from './weather.js';
 
 const SEED = 177;
@@ -17,24 +17,42 @@ export function build(W, H) {
     const ns = [noise1(rand, 11), noise1(rand, 23), noise1(rand, 47), noise1(rand, 97)];
     return (x) => ns.reduce((v, f, i) => v + (1 - Math.abs(2 * f(x * (1 << i) * 3.5 / W) - 1)) ** 1.5 / (1 << i), 0) / 1.875;
   };
-  function range({ base, amp, rock, cap, haze, par, floor = 0 }) {
-    const r = ridge(), seam = ridge(), fleck = noise1(rand, 499);
+  function range({ base, amp, rock, cap, haze, par, floor = 0, snowy: wet = 1, strata = 6 }) {
+    const r = ridge(), seam = ridge(), fleck = noise1(rand, 499), grain = tile(rand, 256, 128, 10, 4, 0.5);
     const top = (x) => H * (base - amp * r(x));
+    // The surface smoothed twice over: strata and facets follow this, so they run with the slope and
+    // do not jitter from column to column the way the raw ridge does.
+    const X0 = -MARGIN - 24, N = Math.ceil(W + 2 * MARGIN + 48);
+    const blur = (a, k) => { const o = new Float32Array(N); for (let i = 0; i < N; i++) { let t = 0; for (let j = -k; j <= k; j++) t += a[clamp(i + j, 0, N - 1)]; o[i] = t / (2 * k + 1); } return o; };
+    const raw = Float32Array.from({ length: N }, (_, i) => top(X0 + i));
+    const sm = blur(blur(raw, 4), 4), bd = blur(blur(raw, 12), 12);
+    const at = (a, x) => a[clamp(Math.round(x - X0), 0, N - 1)];
+    const gr = (u, v) => grain[((v & 127) << 8) + (u & 255)];
     const c = paint((x, y) => {
-      const ty = top(x);
+      const ty = at(raw, x);
       if (y < ty) return null;
-      const depth = y - ty, slope = top(x + 1) - top(x - 1);
-      const face = Math.floor(depth / (5 + 13 * seam(x + depth * 0.4)));
-      const lit = clamp(0.52 - 0.18 * slope + 0.12 * Math.sin(face * 2.4), 0.12, 1);
-      const snowline = H * (0.02 + 0.05 * (1 - ty / H)) / (1 + Math.abs(slope) * 0.7);
-      const couloir = fleck(x + 0.3 * depth) > 0.73 && depth < H * 0.16 && lit > 0.3;
-      const snowy = depth < snowline || couloir;
-      let v = (snowy ? cap : rock) * (0.7 + 0.42 * lit);
-      if (snowy) v += 0.015 * fleck(x - depth);
+      const depth = y - ty, tm = at(sm, x), q = y - tm;
+      const slope = (at(bd, x + 4) - at(bd, x - 4)) / 8, fine = (at(sm, x + 2) - at(sm, x - 2)) / 4;
+      const alt = 1 - ty / H;
+      const side = clamp(0.5 - 0.5 * slope, 0, 1);
+      const sheet = Math.floor((q + 3 * seam(x * 0.4)) / strata);
+      const edge = ((q + 3 * seam(x * 0.4)) / strata) - sheet;
+      const facet = Math.floor((x + 0.7 * q * Math.sign(slope || 1)) / (9 + 7 * seam(sheet * 0.3)));
+      const tone = Math.sin(facet * 12.9898 + sheet * 4.1) * 0.5;
+      let lit = clamp(0.5 * side + 0.3 + 0.1 * tone - 0.05 * (edge < 0.2 ? 1 : 0), 0.12, 1);
+      const bite = gr(Math.round(x * 1.6 + q * 0.5), Math.round(q * 0.9)) - 0.5;
+      lit = clamp(lit + 0.12 * bite, 0.1, 1);
+      const flat = 1 - clamp(Math.abs(fine) * 0.9, 0, 1);
+      const ragged = 5 * (gr(Math.round(x * 2), 40) - 0.5);
+      const capDepth = H * (0.015 + 0.2 * alt * wet) * (0.55 + 0.7 * flat) + ragged;
+      const ledge = edge < 0.34 + 0.4 * flat && flat > 0.3 && gr(Math.round(x * 0.8 + q), sheet * 5) > 0.74 - 0.5 * alt * wet - 0.2 * (wet - 1);
+      const gully = gr(Math.round(x * 0.9 + q * 0.4), Math.round(q * 0.12)) > 0.7 - 0.35 * alt * wet && depth < H * 0.3 * wet && Math.abs(slope) > 0.25;
+      const onSnow = depth < capDepth || ((ledge || gully) && depth < H * 0.5);
+      let v = onSnow ? cap * (0.82 + 0.35 * lit) + 0.015 * (gr(x, y) - 0.5) : rock * (0.7 + 0.42 * lit);
       const fog = clamp(haze + (1 - haze) * smooth(base - 0.06, base + 0.19, y / H), 0, 1);
       v = mix(v, air(y), fog * (1 - floor));
       v *= 1 - floor * smooth(0.72, 1.06, y / H);
-      return [v, 1, snowy ? 0.8 : 0.1];
+      return [v, 1, onSnow ? 0.8 : 0.1];
     });
     return { c, par };
   }
