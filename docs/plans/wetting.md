@@ -164,3 +164,13 @@ Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, wat
   end mean 0.980/0.983/0.980 (2a20b50: 1.48 s, 0.983). sandstream: 27 to 58 grain-ticks left, all at the impact zone:
   their column before the tick was the plunging run's bottom, on the water and beside it, with the pool risen by the
   wall to 3 to 6 px over the median surface. The metric now also counts water where the grain was before the tick.
+- #200 measured: `cargo run --release -p jp-harness --features gpu --example pondfront`, a dry bed 60 px deep under a
+  pond kept at 2 cm or 1 m, front = median deepest grain at S >= 0.5. Front at 5 s / 10 s, and measured over analytic
+  Green-Ampt with ponding (no stop):
+  sand 2 cm 3/3 px (GA 0.81/1.17, ratio 3.69/2.55); sand 1 m 4/5 px (GA 3.03/4.31, ratio 1.32/1.16);
+  soil 2 cm 3/3 (GA 0.42/0.60, 7.10/4.99); soil 1 m 3/3 (GA 1.22/1.73, 2.46/1.73);
+  loam 2 cm 3/3 (GA 0.18/0.26, 16.6/11.7); loam 1 m 3/3 (GA 0.57/0.80, 5.29/3.74). Mass exact in all six.
+  The 3 px floor is the #194 instant fill of the surface cell (the bed's top is mid-cell, so up to two cells); deep
+  sand gets one to two pixels of Green-Ampt past it now that F leaves the surface cell out. Soil and loam's Green-Ampt
+  under 1 m is under a cell in 10 s, so they look the same at both heads: the front is a cell, 3 cm, coarser than
+  what they would wet. Same code path for every pore row, no special case.
