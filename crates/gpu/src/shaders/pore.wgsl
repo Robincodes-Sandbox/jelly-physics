@@ -127,35 +127,68 @@ fn conductivity(id: u32, theta: f32) -> f32 {
     return row(id, 6u) * sqrt(se) * f * f;
 }
 
+fn net(j: u32, i: u32) -> i32 { return w(j, i, ROOM); }
+// Whole liquid particles that fit in `units` of room, rounded down: no grain is given more than it holds.
+fn whole(units: i32) -> i32 { return units / i32(U); }
+// A sum of rooms that stops short of overflowing: a deep dry bed's would pass i32's top.
+fn sat(a: i32, b: i32) -> i32 { return select(a + b, 2147483647, a > 2147483647 - b); }
+
 @compute @workgroup_size(256)
 fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     if (i >= cfg.nx) { return; }
     let ny = min(cfg.ny, MAX_ROWS);
     // The bed under a pond: walking down, liquid in cells short of a bed adds to the pond, a cell without breaks it;
-    // the first cell of BED grains is the surface.
+    // the first cell of BED grains is the surface. The pond's loose grains' room and its top cell come with it.
     var pond = 0;
+    var proom = 0;
+    var ptop = -1;
     var js = -1;
     for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
         let j = ny - 1u - t;
         if (w(j, i, G) >= BED) { js = i32(j); break; }
         let l = w(j, i, LIQ);
-        pond = select(0, pond + l, l > 0);
+        if (l > 0) {
+            if (pond == 0) { ptop = i32(j); proom = 0; }
+            pond += l;
+            proom = sat(proom, net(j, i));
+        } else {
+            pond = 0;
+            proom = 0;
+            ptop = -1;
+        }
     }
     var credit = cols[i];
     var tickets = 0;
+    // Grains in liquid (pixel-game-4#194): the pond's loose grains and the wetted top of the bed under it (the surface
+    // cell and the cells below it already half full or more, so never past the front) fill at once, as many whole
+    // particles as their room holds, taken from the pond. `sub` is that water and `fill` the bed's part of it, water
+    // through the face, so a debt on the Green-Ampt credit; it goes down the run with the Green-Ampt water.
+    var sub = 0;
+    var subn = 0;
+    var fill = 0;
     if (js >= 0) {
         let s = u32(js);
         pond += w(s, i, LIQ);
+        if (ptop < 0) { ptop = js; }
         // The bed's run of BED cells below the surface: its room, and its water as the depth infiltrated, F.
         var room = 0;
         var held = 0;
+        var wroom = 0;
+        var wet = true;
         for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
             if (t > s || w(s - t, i, G) < BED) { break; }
-            room += w(s - t, i, ROOM);
-            held += w(s - t, i, HELD);
+            let r = net(s - t, i);
+            wet = wet && (t == 0u || w(s - t, i, HELD) >= r);
+            if (wet) { wroom = sat(wroom, r); }
+            room = sat(room, r);
+            held = sat(held, w(s - t, i, HELD));
         }
         if (pond > 0) {
+            subn = min(pond, whole(sat(proom, wroom)));
+            sub = subn * i32(U);
+            fill = sub - min(sub, proom);
+            credit -= f32(fill);
             // Green-Ampt (Green and Ampt 1911; the form in Rawls et al. 1983): f = K (1 + (h0 + psi_f) dtheta / F), taken
             // over the tick as F' = sqrt(F^2 + 2 K A dt) + K dt with A = (h0 + psi_f) dtheta, exact for each term alone.
             // A column is two pixels wide, so U units are s / 2 of depth. The bed starts dry: dtheta is the porosity.
@@ -164,13 +197,17 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             let depth = px() * 0.5 / U;
             let f = f32(held) * depth;
             let a = (f32(pond) * px() * 0.5 + row(mid, 5u)) * row(mid, 1u);
-            let df = sqrt(f * f + 2.0 * k * a * dt()) + k * dt() - f;
+            // Robin's rule for #160: no soaking that takes an hour. The front stops once it is slower than a pixel in
+            // two seconds, f / dtheta < px / 2 s: what would be wet in the first ten seconds or so, then no more.
+            let fast = k * (1.0 + a / max(f, 1e-9)) / max(row(mid, 1u), 1e-6) >= px() / 2.0;
+            let df = select(0.0, sqrt(f * f + 2.0 * k * a * dt()) + k * dt() - f, fast);
             credit += df / depth;
-            tickets = min(i32(floor(credit / U)), min(pond, room / i32(U)));
+            tickets = max(min(i32(floor(credit / U)), min(pond - subn, (room - fill) / i32(U))), 0);
             credit -= f32(tickets) * U;
             if (tickets < i32(floor(credit / U))) { credit = min(credit, U); }
+            if (!fast) { credit = 0.0; }
             // The tickets go to the pond's lowest liquid first: the surface cell, then up through the pond.
-            var rest = tickets;
+            var rest = tickets + subn;
             for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
                 let j = s + t;
                 if (rest == 0 || j >= ny) { break; }
@@ -191,23 +228,51 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     // gradient), takes the Green-Ampt water in from the top of its run, then the liquid inside the run. A run is the
     // cells of BED grains one under another; its grains give their drain before they take, so what a cell can take is
     // its room, plus its drain, less what drains into it, and over a run that sums to the run's room. The Green-Ampt
-    // tickets and a run's own liquid are kept within it, and handed out greedily from the top: exact.
-    var ga = tickets * i32(U);
+    // tickets and a run's own liquid are kept within it, handed out greedily from the top: exact.
+    // Liquid cells short of a bed away from the surface's pond are segments
+    // whose loose grains take their own segment's liquid at once, as the pond's do.
+    var ga = tickets * i32(U) + fill;
     var carry = 0;
     var inflow = 0;
+    var subl = sub - fill;
+    var segl = 0;
+    var seg_end = -1;
     for (var t = 0u; t < MAX_ROWS && t < ny; t++) {
         let j = ny - 1u - t;
         let g = w(j, i, G);
+        let l = w(j, i, LIQ);
+        let in_pond = js >= 0 && i32(j) > js && i32(j) <= ptop;
+        if (!in_pond && g < BED && l > 0 && seg_end < 0) {
+            // A segment's top: its loose grains' room and its liquid, the tickets from its top down.
+            var sroom = 0;
+            var sliq = 0;
+            var e = -1;
+            for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
+                if (t2 > j || w(j - t2, i, G) >= BED || w(j - t2, i, LIQ) == 0) { break; }
+                sroom = sat(sroom, net(j - t2, i));
+                sliq += w(j - t2, i, LIQ);
+                if (w(j - t2, i, G) > 0) { e = i32(j - t2); }
+            }
+            var rest = select(0, min(sliq, whole(sroom)), e >= 0);
+            segl = rest * i32(U);
+            seg_end = select(-1, e, rest > 0);
+            for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
+                if (rest == 0 || i32(j - t2) < e) { break; }
+                let take = min(rest, w(j - t2, i, LIQ));
+                put(j - t2, i, TICK, take);
+                rest -= take;
+            }
+        }
         if (g >= BED && (j + 1u >= ny || w(j + 1u, i, G) < BED)) {
             // The run's top: its room and the liquid in it below the surface, as whole liquid particles.
             var room = 0;
             var liq = 0;
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
                 if (t2 > j || w(j - t2, i, G) < BED) { break; }
-                room += w(j - t2, i, ROOM);
+                room = sat(room, net(j - t2, i));
                 if (i32(j - t2) != js) { liq += w(j - t2, i, LIQ); }
             }
-            let n = min(liq, max(room - ga, 0) / i32(U));
+            let n = min(liq, whole(max(room - ga, 0)));
             carry = n * i32(U);
             var rest = n;
             for (var t2 = 0u; t2 < MAX_ROWS && t2 < ny; t2++) {
@@ -227,19 +292,32 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             let dither = hash01((j * cfg.nx + i) ^ u32(w(j, i, HELD)));
             drain = min(i32(min(floor(q + dither), 1e9)), min(w(j, i, SUR), w(j - 1u, i, ROOM)));
         }
-        var free = w(j, i, ROOM) + drain - inflow;
+        var free = max(w(j, i, ROOM) + drain - inflow, 0);
         var gain = inflow;
+        if (in_pond) {
+            let take = min(subl, free);
+            subl -= take;
+            gain += take;
+            free = max(free - take, 0);
+        }
+        if (seg_end >= 0) {
+            let take = select(min(segl, free), segl, i32(j) == seg_end);
+            segl -= take;
+            gain += take;
+            free = max(free - take, 0);
+            if (i32(j) == seg_end) { seg_end = -1; }
+        }
         if (g >= BED) {
             let a = min(ga, free);
             let b = min(carry, free - a);
             ga -= a;
             carry -= b;
             gain += a + b;
-        } else if (g > 0 && (i32(j) < js || js < 0)) {
-            // A grain or so on its own, out of the bed: whole liquid particles into its own room.
-            let take = min(w(j, i, LIQ), free / i32(U));
-            put(j, i, TICK, take);
-            gain += take * i32(U);
+            if (j == 0u || w(j - 1u, i, G) < BED) {
+                gain += ga + carry;
+                ga = 0;
+                carry = 0;
+            }
         }
         put(j, i, GAIN, gain);
         put(j, i, DRAIN, drain);

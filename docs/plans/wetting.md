@@ -67,6 +67,23 @@ against 10.6); viewer 120 fps, frame 8.3 ms. Not isolated per kernel.
 
 Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, water-down-20 at 1, 10, 30 s.
 
+## Grains in water and the front stop (5 Nov, #194 and Robin's #160 rule)
+
+- #194: sand poured through water landed dry. `column` in pore.wgsl now fills grains in liquid at once: the pond's
+  loose grains plus the wetted top of the bed under it (the surface cell and the cells below it already half full,
+  so never past the front) take as many whole particles as their summed room holds, from the pond; liquid cells with
+  loose grains away from a bed (water in mid-air, a cavity) do the same per contiguous segment of the column. Rounding
+  is down, so no grain is given more than it holds and a column's grains can be short by under one particle. The
+  "surrounded" test is the cell: a grain whose 2 px cell has pore-fluid liquid in it. It applies to every pore row.
+  An earlier try rounded up and kept the overshoot as a per-cell spare; it leaked (mean S 1.5, mass lost), dropped.
+- Robin's rule (coordinator, 5 Nov): no soaking that takes an hour. Green-Ampt stops once the front is slower than a
+  pixel in two seconds, f / porosity < px / 2 s, per the row's own K, suction and porosity. darcy water-down-20 now:
+  front 2 px, F 7.5e-3 m against Green-Ampt's 30 s 2.9e-2 m (ratio 0.26), mass exact. The darcy F-against-GA bound
+  no longer means what it did; the cases report it only.
+- `cargo run --release -p jp-harness --features gpu --example sandsink`: a 40 px pool, 2 s of tap sand. Mean S of
+  the sand under water reaches 0.95 1.72 s after the pour and holds, 0.980 at 10 s (94% of grains at S >= 0.95),
+  liquid x U + held exact every tick. Stills `~/Movies/jelly-wetting/after/sandsink-{2,10}s.png`.
+
 ## Known gaps
 
 - Pore water is lost when a grain changes form (sand melting); pore water does not boil.
