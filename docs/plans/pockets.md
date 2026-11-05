@@ -238,14 +238,15 @@ Brief: `docs/plans/round-two-claude.md` section 5. Rules: `docs/codex/2026-11-05
 - Found, not yet fixed:
   1. Water's bulk infiltration is about zero, not Darcy's: a liquid particle among grains adds a pixel of volume
      (stage 0), so the volume correction pushes it back out. Only the wetting step (absorption) can fix that.
-  2. Robin's pile over a hole is not pore flow: the tap 40 px up arrives at 3.4 m/s and digs a crater (the front
-     moves 25 px/s with the sand), and the heap drains through the 6 cm hole as an hourglass. Next: `water-pile-0`
-     (dry: does the heap drain alone?) and `DARCY_DROP=4 water-pile-4` (a gentle tap).
+  2. Robin's pile over a hole: controls run. Dry (`water-pile-0`) no sand goes through the hole in 30 s. Tapped from
+     4 px up (`DARCY_DROP=4`, about 0.5 m/s, no jet) the water still reaches the hole: front 37 px at 2 s, 1183
+     liquid and 596 sand through it by 4 s, 1673 of 1920 by 30 s. So it is not jet erosion: the water takes the
+     heap's strength away and core and water drain through together, the same failure as 3.
   3. Lava swaps with the bed during a pour (sand parcels at 1600 kg/m3 float on 2700), not through FLIP. Suspect:
      friction.wgsl `column` sets `wet` for every cell below the first liquid in a column, at once, with u at the
      reference (water) density: pore pressure as if the bed were already saturated, at any permeability. Next: gate
      `wet` on the cell being a pore cell (that is friction.wgsl, the cohesion agent's ground: agree it first), measure.
-- Next: the three above, then tests (water flux at two heads under Green-Ampt, lava F under 5x its Green-Ampt,
+- Next: 3's `wet` gate first (it should fix 2 and 3 together), then 1 is the wetting step; then tests (water flux at two heads under Green-Ampt, lava F under 5x its Green-Ampt,
   mass exact), after stills, gate, web build, viewers.
 
 ### The wetting step (#160 stage 1), written up, not built (it needs job 4, #183's settled cohesion)
