@@ -50,8 +50,8 @@ const SEED_JITTER_PX: f32 = 0.7;
 
 /// Snow and powders (granular, density under [`LIGHT_KG_M3`]) are blown out from just under the surface with this
 /// share of the energy they took, against [`EJECT_SHARE`] for the rest. TASTE BAND, deliberately exaggerated (Robin,
-/// 4 Nov: "an outward blast from just under the surface"); 0.3 to 0.5 reads as a puff, not a fountain.
-const LIGHT_BLAST_SHARE: f32 = 0.4;
+/// 4 Nov: "an outward blast from just under the surface"); now 0.2% as a GAME CHOICE; the earlier 40% made an unphysical fountain.
+const LIGHT_BLAST_SHARE: f32 = 0.002;
 const LIGHT_KG_M3: f32 = 800.0;
 /// How far under the surface the light-matter blast starts, px.
 const LIGHT_DEPTH_PX: f32 = 1.5;
@@ -77,8 +77,7 @@ pub(super) struct Debris {
     pub(super) below_px: f32,
     pub(super) drops: bool,
     pub(super) cap_m_s: f32,
-    /// Of broken ground, the share ground to fines that hang in the air ([`super::puff`]); none from loose matter,
-    /// whose grains the round moves rather than grinds.
+    /// Share lofted as fine dust into the air; dry loose beds hold a smaller reservoir of fines.
     pub(super) fines: f32,
 }
 
@@ -98,7 +97,14 @@ pub(super) fn debris(kind: Kind, density: f32, wetness: f32) -> Debris {
         let dry = if density < LIGHT_KG_M3 { LIGHT_BLAST_SHARE } else { EJECT_SHARE };
         let (lo, hi) = FRAG_GRAINS_M;
         let hi = (hi * (1.0 + (CLUMP_GROWTH - 1.0) * w)).min(FRAG_GROUND_M.1);
-        return Debris { range: (lo, hi), share: dry + (EJECT_SHARE - dry) * w, below_px: LIGHT_DEPTH_PX, drops: false, cap_m_s: f32::INFINITY, fines: 0.0 };
+        return Debris {
+            range: (lo, hi),
+            share: dry + (EJECT_SHARE - dry) * w,
+            below_px: LIGHT_DEPTH_PX,
+            drops: false,
+            cap_m_s: f32::INFINITY,
+            fines: if density < LIGHT_KG_M3 { 0.0 } else { super::puff::LOOSE_FINES_SHARE * (1.0 - w) },
+        };
     }
     Debris { range: FRAG_GROUND_M, share: EJECT_SHARE, below_px: 0.0, drops: false, cap_m_s: f32::INFINITY, fines: super::puff::FINES_SHARE * (1.0 - w) }
 }
@@ -117,6 +123,11 @@ pub(super) struct Budget {
     /// Where the matter really came from, world px: the crater's cut pixels or the grains the round pushed. Each
     /// fragment starts between two of them, jittered; with none, at `at`.
     pub(super) seeds: Vec<(f32, f32)>,
+}
+
+/// Speed from impulse N s and fragment mass kg. Used before the common energy normalisation.
+fn impulse_speed(impulse_ns: f32, mass_kg: f32) -> f32 {
+    impulse_ns / mass_kg
 }
 
 /// A standard normal draw (Box and Muller).
@@ -184,17 +195,20 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
             side * (CURTAIN_RAD + CURTAIN_SIGMA_RAD * normal(draws))
         };
         let z = normal(draws);
-        let k = (FRAG_SPEED_SIGMA * z - 0.5 * FRAG_SPEED_SIGMA * FRAG_SPEED_SIGMA).exp().min(FRAG_SPEED_MAX_K);
+        let impulse_weight = (FRAG_SPEED_SIGMA * z - 0.5 * FRAG_SPEED_SIGMA * FRAG_SPEED_SIGMA).exp().min(FRAG_SPEED_MAX_K);
+        // Each piece receives a sampled impulse, not a sampled speed: v = J/m.
+        let min_mass = b.density * std::f32::consts::PI / 6.0 * range.0.powi(3);
+        let k = impulse_speed(impulse_weight * min_mass, m);
         frags.push((d, m, a, k));
         sum_e += 0.5 * m * k * k;
         drawn += m;
         events.extend_from_slice(&[FRAG, x, y, ax * a.cos() - ay * a.sin(), ax * a.sin() + ay * a.cos(), 0.0]);
     }
-    // Speeds: the drawn fragments are a sample of the budget, so each moves as its share of the whole would: the mean
-    // speed is the budget's, sqrt(2 ke / M), and the draws are renormalised so the mass-weighted mean of k² is one. What the
+    // Impulses: the drawn fragments are a sample of the budget, so each moves as its share of the whole would: the mean
+    // speed is the budget's, sqrt(2 ke / M), and the impulses are reduced only if they would exceed that energy. Unused work stays dissipated. What the
     // cap leaves undrawn is the fines (step 3: the dust).
     let k2 = sum_e * 2.0 / drawn.max(1e-12);
-    let v = (2.0 * b.ke_j / (b.mass_kg * k2.max(1e-6))).sqrt();
+    let v = (2.0 * b.ke_j / (b.mass_kg * k2.max(1.0))).sqrt();
     let cap = b.debris.cap_m_s;
     for (i, &(d, _, _, k)) in frags.iter().enumerate() {
         let e = &mut events[start + 6 * i..start + 6 * i + 6];
@@ -205,3 +219,7 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
     }
     drawn
 }
+
+#[cfg(test)]
+#[path = "spray_tests.rs"]
+mod tests;

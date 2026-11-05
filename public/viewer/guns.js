@@ -32,7 +32,6 @@ const TRACER_HEAD_PX = 3, TRACER_SPARKS = [3, 5], FLASH_PETALS = [3, 5], PULSE_P
 const FLASH_SPARKS = [4, 6], FLASH_CONE = 0.35, FLASH_SPEED = [160, 380], FLASH_LIFE = [0.1, 0.25];
 // World pixel size, m: dust speeds come from the engine in m/s.
 const PX_M = 0.015;
-const SMOKE_LIFE = 0.9, SMOKE_PX = 5;
 // Dust where a crater is dug: a grain of the hit material's colour, flying with the velocity the engine gave it.
 const DUST_LIFE = 0.6, DUST_MAX = 160, DUST_GRAV = 650;
 // A round through water reports a thousand wake events; only this many are drawn at once.
@@ -53,7 +52,7 @@ const INK = '255, 92, 92';
 export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0) {
-    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], smoke: [], dust: [], bubbles: [], waterTop: { y: -1, t: 0 }, rgb: [], inFlight: 0, last: performance.now(), drawn: false });
+    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], dust: [], bubbles: [], waterTop: { y: -1, t: 0 }, rgb: [], inFlight: 0, last: performance.now(), drawn: false });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
@@ -81,7 +80,7 @@ export class Guns {
   // What the panel says of the gun picked.
   label(name = this.name) { return name === 'laser' ? `laser, ${watts(this.laser.power)} over ${this.laser.diameter} mm, held` : `${name}, ${this.row(name).rate} a second held`; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
-  busy() { return !!this.held || !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.smoke.length > 0 || this.dust.length > 0 || this.debris.busy() || this.bubbles.length > 0; }
+  busy() { return !!this.held || !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.bubbles.length > 0; }
 
   // The press: the cursor is the muzzle and the shot goes now; held, the gun goes on firing at its rate.
   press(x, y, paused) {
@@ -112,8 +111,7 @@ export class Guns {
     this.muzzle(h.x, h.y, row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1);
   }
 
-  // Sparks in a cone along the aim and a puff of smoke drifting up: JS only, there is no way to put soot into the
-  // engine's air.
+  // Sparks in a cone; muzzle smoke is already in the engine air grid.
   muzzle(x, y, size) {
     const [lo, hi] = FLASH_SPARKS;
     const n = Math.round((lo + Math.random() * (hi - lo)) * Math.min(1.3, size));
@@ -123,7 +121,6 @@ export class Guns {
       const life = FLASH_LIFE[0] + Math.random() * (FLASH_LIFE[1] - FLASH_LIFE[0]);
       this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: life, life, hot: true });
     }
-    this.smoke.push({ x: x + Math.cos(this.aim) * 2, y: y + Math.sin(this.aim) * 2, vx: Math.cos(this.aim) * 14, vy: 22, r: SMOKE_PX * size, t: SMOKE_LIFE });
   }
 
   // One engine tick of the trigger and of everything in flight; call before the tick runs. `dt` is the tick, s.
@@ -231,7 +228,7 @@ export class Guns {
     const real = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const live = (a) => a.filter((e) => (e.t -= real) > 0);
-    for (const e of [...this.sparks, ...this.smoke, ...this.dust]) if (e.vx !== undefined && !e.fall) {
+    for (const e of [...this.sparks, ...this.dust]) if (e.vx !== undefined && !e.fall) {
       e.x += e.vx * real; e.y += e.vy * real;
       if (e.rgb) e.vy -= DUST_GRAV * real;
       else if (e.r) { e.r += 5 * real; e.vx *= 0.97; }
@@ -249,8 +246,8 @@ export class Guns {
       if (b.y >= b.top) { b.y = b.top; b.t = Math.min(b.t, POP_S); }
     }
     this.bubbles = live(this.bubbles);
-    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.smoke = live(this.smoke); this.dust = live(this.dust);
-    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.sparks.length || this.smoke.length || this.dust.length || this.debris.busy() || this.bubbles.length;
+    this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.dust = live(this.dust);
+    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.sparks.length || this.dust.length || this.debris.busy() || this.bubbles.length;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -301,12 +298,6 @@ export class Guns {
     this.laser?.draw(g);
     this.drawNades(g);
     g.globalCompositeOperation = 'source-over';
-    for (const sm of this.smoke) {
-      const a = Math.max(0, sm.t / SMOKE_LIFE) * 0.22;
-      const r = g.createRadialGradient(sm.x, sm.y, 0, sm.x, sm.y, sm.r);
-      r.addColorStop(0, `rgba(70,70,72,${a})`); r.addColorStop(1, 'rgba(70,70,72,0)');
-      g.fillStyle = r; g.fillRect(sm.x - sm.r, sm.y - sm.r, sm.r * 2, sm.r * 2);
-    }
     for (const b of this.bubbles) {
       const popping = b.t < POP_S, a = popping ? 0.5 : 0.55 * Math.min(1, b.t * 8);
       g.strokeStyle = `rgba(${b.rgb[0]},${b.rgb[1]},${b.rgb[2]},${a})`; g.lineWidth = 0.5;

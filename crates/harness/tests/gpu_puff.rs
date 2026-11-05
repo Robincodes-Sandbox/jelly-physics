@@ -60,3 +60,43 @@ fn a_puff_goes_into_the_air_and_is_carried() {
         }
     }
 }
+
+/// A puff's initial disc overlaps a full-height wall: neither injection nor subsequent
+/// advection/mixing may put a single soot unit in the wall or the chamber beyond it.
+#[test]
+fn impact_smoke_cannot_cross_a_wall_cell() {
+    use jp_harness::look::ground_colours;
+    use jp_sim::{Command, PixelRect};
+    let sandbox = twin::STARTS.iter().position(|&n| n == "sandbox").unwrap() as u32;
+    let (mut sim, scene) = twin::start(sandbox, false).unwrap();
+    let v = scene.view;
+    let s = sim.settings.pixel_size_m;
+    let wall_x = v.x0 + v.w as i32 / 2;
+    let wall = PixelRect { x0: wall_x, x1: wall_x + 8, y0: v.y0, y1: v.y0 + v.h as i32 };
+    let rock = sim.table.id("rock").unwrap();
+    sim.edit(&Command::Fill { material: rock, rect: wall });
+    let mut live = Live::headless(v.w as u32, v.h as u32, &sim.world, &sim.table, &sim.settings, 400_000).expect("GPU available for wall law");
+    live.show(&jp_harness::look::gpu_look(&sim, v));
+    let colours = ground_colours(&sim, wall.x0, wall.y0, wall.x1, wall.y1);
+    live.set_ground(wall.x0, wall.y0, 8, v.h, &colours);
+    live.puff((wall_x - 4) as f32 * s, (v.y0 as f32 + 0.6 * v.h as f32) * s, 0.30, 1e-5, 10.0);
+    for tick in 0..120 {
+        live.tick(1.0 / sim.settings.tick_hz as f32, Input::default()).unwrap();
+        live.wait().unwrap();
+        let f = live.matter.air_field().unwrap();
+        let mut left = 0.0;
+        let mut beyond = 0.0;
+        for j in 0..f.ny {
+            for i in 0..f.nx {
+                let x = live.matter.origin_px.0 as f32 * s + (i as f32 + 0.5) * f.side_m;
+                if x >= wall_x as f32 * s {
+                    beyond += f.soot_kg_m3[j * f.nx + i];
+                } else {
+                    left += f.soot_kg_m3[j * f.nx + i];
+                }
+            }
+        }
+        assert_eq!(beyond, 0.0, "tick {tick}: no soot in or beyond the wall");
+        assert!(left > 0.0, "a real puff was injected");
+    }
+}

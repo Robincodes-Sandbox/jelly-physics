@@ -9,6 +9,7 @@ Keep each section short and current; update it in the same commit as the work.
 Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
 
 ### State
+- Round six #176: wall-aware air-grid impact dust and heat, no fake cloud overlay; impulse/mass fragments, rifle/concrete median 2 m/s (was 66). Shared bubbles #175 next.
 - Round five (#111, #113, #112, 4 Nov): laser cannon (tile 4: power and width sliders, heat by absorptance, melts
   and chars, its own melt blown out of the kerf), grenade launcher (tile 5: 40 mm, seats in sand and soil, bounces
   off rock and concrete, three flashes then a 32 g charge), rocket (tile 6: RPG-7 class, 115 to 300 m/s by

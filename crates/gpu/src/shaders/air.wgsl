@@ -83,6 +83,35 @@ fn temp(c: u32) -> f32 { return clamp(hdr.air_t + air_temperature_rise(f32(ld(0u
 
 // Each tick first: which cells matter blocks, all of their matter cells, so that any air beside matter (where
 // heat.wgsl puts vapour) is in an open cell.
+// A puff may seed only cells visible from its source. DDA visits every crossed air cell,
+// including both sides at a corner. 256 faces is the supported injection reach; farther
+// cells receive none rather than jumping a wall. Transport then uses blocked face fluxes.
+const PUFF_FACES: u32 = 256u;
+fn puff_visible(origin: vec2<f32>, dest: vec2<f32>) -> bool {
+    let hc = hdr.c * P.h;
+    let a = (origin - vec2<f32>(P.ox, P.oy)) / hc;
+    let b = (dest - vec2<f32>(P.ox, P.oy)) / hc;
+    var c = vec2<i32>(floor(a));
+    let end = vec2<i32>(floor(b));
+    let delta = b - a;
+    let step = vec2<i32>(sign(delta));
+    let inv = 1.0 / max(abs(delta), vec2<f32>(1e-20));
+    var t = (select(a - floor(a), floor(a) + 1.0 - a, delta > vec2<f32>(0.0))) * inv;
+    for (var face = 0u; face < PUFF_FACES; face++) {
+        if (!inside(c.x, c.y) || blk[at(c.x, c.y)] != 0u) { return false; }
+        if (all(c == end)) { return true; }
+        if (t.x == t.y) {
+            let cx = c + vec2<i32>(step.x, 0);
+            let cy = c + vec2<i32>(0, step.y);
+            if ((inside(cx.x, cx.y) && blk[at(cx.x,cx.y)] != 0u) ||
+                (inside(cy.x, cy.y) && blk[at(cy.x,cy.y)] != 0u)) { return false; }
+        }
+        if (t.x < t.y) { c.x += step.x; t.x += inv.x; }
+        else { c.y += step.y; t.y += inv.y; }
+    }
+    return false;
+}
+
 @compute @workgroup_size(256)
 fn cover(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -146,7 +175,7 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
             let o = PUFF_AT + k * PUFF_WORDS;
             let rc = max(tool[o + 2u] / hc, PUFF_MIN_CELLS);
             let d = length(x - vec2<f32>(tool[o], tool[o + 1u])) / (rc * hc);
-            if (d < 1.0) {
+            if (d < 1.0 && puff_visible(vec2<f32>(tool[o], tool[o + 1u]), x)) {
                 let w = (1.0 - d * d) * (1.0 - d * d) * 3.0 / (3.14159265 * rc * rc);
                 let ds = i32(round(tool[o + 3u] * w));
                 let dh = i32(round(tool[o + 4u] * w));

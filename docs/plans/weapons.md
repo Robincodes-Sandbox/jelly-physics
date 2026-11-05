@@ -235,8 +235,34 @@ launch (delay 0, burn 1.2 s, 74 exhaust puffs into the air grid); the motor hold
 for 3: the web build (`tools/build-web.sh`), a browser still, the #112/#174 ticket notes, and a look at
 tools/pad-check.mjs, which mentions the rocket and may assume the old speed.
 
-Next: finish 3's checks, then 4, impact smoke and debris (#176), 5, bubble trails (#175), and the end checks (gate,
-branch-viewers --build guns, viewer-check, layout-check, pad-check).
+Done (4, #176, 5 Nov): impact fines now start in a 3 cm air-grid puff, including dry sand/soil;
+fracture heat contributes 0.1% of impact work to the cloud (game choice). The overlay's fake dust clouds and duplicate
+muzzle smoke are removed. Air puff injection uses bounded cell-by-cell visibility: a radius overlapping a wall
+cannot seed the chamber behind it; blocked-face advection/mixing then preserves that separation.
+
+Fragments receive a sampled impulse divided by their spherical mass. Normalisation can only reduce energy;
+unspent work remains deformation/heat. The ejecta allocation is explicitly a game choice: 0.1% dense and 0.2%
+light powder, replacing 15% and 40%. Housen & Holsapple 2011 (doi:10.1016/j.icarus.2010.09.017) supplies the
+material-dependent partition/scaling motivation, not a universal bullet-impact percentage. Size-dependent quadratic
+air drag remains. These fragments represent the unmodelled 3D crater outside the slab; no slice mass is removed twice.
+The air's SOOT is still an optical-equivalent reuse for fines, not a conserved dust species (the spray stage adds that).
+
+Recorded native probe (`cargo test --release -p jp-play fragment_size_table -- --nocapture`), 100 J impact into
+50 g of concrete, fixed seed, 1 ms flight with the viewer's drag until returning to the launch plane:
+
+| diameter mm | before median/max speed m/s | after median/max speed m/s | before median/max range m | after median/max range m |
+|---|---|---|---|---|
+| 1–2 | 17.327 / 61.527 | 0.760 / 4.833 | 4.445 / 9.316 | 0.051 / 1.438 |
+| 4–6 | 16.827 / 59.752 | 0.917 / 4.871 | 11.262 / 27.750 | 0.070 / 2.049 |
+| 10–15 | 15.092 / 57.134 | 0.937 / 4.691 | 14.226 / 49.552 | 0.075 / 1.721 |
+
+Each probe restricts its size interval but keeps total struck mass/work fixed; the law test separately holds impulse
+fixed and verifies the inverse mass dependence. The real rifle/concrete event median falls 66 → 2 m/s, sand 20 → 1.
+Laws: inverse mass launch, kinetic-energy partition bound, GPU initial-disc and transport wall isolation for 120 ticks.
+Warm smoke rises 10.2 cm in 2 s, 0.450 mg injected/retained; cold fines retain 1.219 of 1.220 mg.
+
+Next: 5, shared bubble trails (#175), then full gate, build, branch viewer, controller/game checks and stills before
+fast-forwarding master. No new GPU dispatch for this step.
 
 ### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
 

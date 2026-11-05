@@ -649,7 +649,7 @@ fn the_crater_table() {
             println!("{name:8} {into:9} puffs: fines as soot {:.3} mg; muzzle smoke {:.3} mg soot, {:.0} J", fines[0] * 1e6, smoke[0] * 1e6, smoke[1]);
             assert!(fines.iter().chain(&smoke).all(|v| v.is_finite() && *v >= 0.0), "{name} {into}: puffs finite");
             assert!(smoke[0] > 0.0, "{name}: a shot smokes");
-            assert_eq!(fines[0] > 0.0, into == "concrete", "{name} {into}: only broken ground makes fines");
+            assert_eq!(fines[0] > 0.0, into != "snow", "{name} {into}: dry mineral impacts make physical fines");
             assert!(frags <= jp_play::impact::FRAGS_MAX * 2, "bounded");
             if carved.cavity_kg > 0.0 {
                 println!(

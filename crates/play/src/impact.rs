@@ -21,8 +21,10 @@ pub use spray::{FRAG, FRAGS_MAX};
 /// Fastest a thrown particle leaves an impact, m/s: it rises 1.8 m, inside the demo world, and the solver takes it in
 /// few substeps.
 pub const EJECT_MAX_M_S: f32 = 6.0;
-/// Share of the energy that breaks a pixel which goes into throwing it.
-const EJECT_SHARE: f32 = 0.15;
+/// GAME CHOICE: 0.1% of fracture work becomes ejecta kinetic energy; the rest is deformation/heat.
+/// Housen & Holsapple 2011, doi:10.1016/j.icarus.2010.09.017 motivates a small, material-dependent
+/// partition, not this bullet-scale value. Kept explicit rather than claiming a measured universal fraction.
+const EJECT_SHARE: f32 = 0.001;
 /// Half the cone a broken pixel is thrown in, about the line between the surface normal and the reflection, rad.
 const EJECT_SPREAD_RAD: f32 = 0.7;
 /// Weight of the round's reflection against the surface normal in the throw's direction.
@@ -491,6 +493,7 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
         let seeds = pushes.keys().map(|&(x, y)| (x as f32 + 0.5, y as f32 + 0.5)).collect();
         let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris, seeds };
         let drawn = spray::spray(&mut out.events, draws, &b);
+        puff::fines(&mut out.events, at, n, mass_kg, p.density_kg_m3, debris.fines, (m.pixel_m(), out.unslab_j));
         out.carved.drawn_kg += drawn;
         out.carved.undrawn_kg += mass_kg - drawn;
     }

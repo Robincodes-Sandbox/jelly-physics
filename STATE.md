@@ -1,5 +1,11 @@
 # State
 
+## Guns, 5 Nov: impact smoke and debris (#176)
+
+Air-grid impact dust/heat, wall-aware puff injection, impulse/mass fragments with explicit energy partition.
+Guns law tests and native/wasm clippy green; wall smoke law exercised on Metal. Next: shared bubbles #175,
+then gate/build/viewer checks and merge. Measures and resume: docs/plans/weapons.md, Round six.
+
 ## Latest (2026-11-04): integrate merged to master at 026a4b7
 
 - Merged (docs/plans/integrate.md): stability 6a480b9, smoothing d4e8507, pockets 0d77827 (its three flats
