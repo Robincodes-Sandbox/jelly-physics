@@ -20,7 +20,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
 // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
-// [cell row impulses | corner row impulses | the substep they were made at].
+// [cell row impulses | corner row impulses | their substep | per-cell isotropic correction].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
 // Per material id: (granular, sin(phi), cohesion Pa, permeability m2); slot 0's w is the reference density, kg/m3.
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
@@ -30,16 +30,16 @@ const CFX: f32 = 256.0;
 const NO_WALL: f32 = -1.0;
 
 fn nn() -> u32 { return (P.nx + 1u) * (P.ny + 1u); }
+// Pressure correction accumulated inside the friction solve, in the same impulse units as the stress rows.
+fn pressure_slot(c: u32) -> u32 { return P.ncell + nn() + 1u + c; }
 fn law_at() -> u32 { return 3u * P.ncell + nn() + nu() + nv(); }
 fn cell_law(c: u32) -> vec4<f32> { let o = law_at() + 4u * c; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
 fn corner_law(k: u32) -> vec4<f32> { let o = law_at() + 4u * P.ncell + 5u * k; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
 fn corner_wall(k: u32) -> f32 { return fr[law_at() + 4u * P.ncell + 5u * k + 4u]; }
 fn put_law(o: u32, l: vec4<f32>) { fr[o] = l.x; fr[o + 1u] = l.y; fr[o + 2u] = l.z; fr[o + 3u] = l.w; }
-// The mean effective stress the law allows at a point whose normal deviator is s (Pa, + compressing across and
-// stretching along the vertical): the projection's pressure, or what the weight above makes of it, sigma_yy = W so
-// sigma_m = W - s, whichever is larger (ADR 0070).
-fn mean_stress(l: vec4<f32>, s: f32) -> f32 { return max(l.z, l.w - s); }
-// The most the cell row may carry, any s: the passive side, s = -sin(phi) (W + |s|) solved for |s|. Clamps the warm start.
+// The effective mean stress is solved jointly with friction (ADR0097). Column weight is only a warm-start predictor.
+fn mean_stress(l: vec4<f32>) -> f32 { return max(l.z, 0.0); }
+// Existing conservative passive estimate for the initial warm start; the sweeps use their solved mean pressure.
 fn law_cap(l: vec4<f32>) -> f32 { return max(l.x * l.z, l.x * l.w / max(1.0 - l.x, 0.05)) + l.y; }
 fn rho_ref() -> f32 { return mats[0].w; }
 fn in_grid(i: i32, j: i32) -> bool { return i >= 0 && j >= 0 && i < i32(P.nx) && j < i32(P.ny); }
@@ -89,7 +89,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // Down each column from the top, through runs of matter: the grains' weight above (a dry grain cell its weight, a
 // grain cell under liquid its buoyant weight, a liquid cell nothing), and the pore pressure, hydrostatic from the top
-// of the run's liquid. Then each cell row's bound, sin(phi) max(p - u, W') + c cos(phi).
+// of the run's liquid. Store the initial pressure and weight and the conservative warm-start cap.
 @compute @workgroup_size(256)
 fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
@@ -256,6 +256,17 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = row(r);
     let last = acc[P.ncell + nn()];
     let scale = select(0.0, P.dt / last, last > 0.0);
+    if (r < P.ncell) {
+        var p = 0.0;
+        if (kind[r] == MATTER && granular(r) && cell_law(r).y > 0.0) {
+            let l = cell_law(r);
+            let base = pressure(r);
+            let q = P.dt / P.h;
+            let cap = max(base, l.w + law_cap(l));
+            p = clamp(acc[pressure_slot(r)] * scale, -max(base, 0.0) * q, (cap - base) * q);
+        }
+        acc[pressure_slot(r)] = p;
+    }
     var a = 0.0;
     if (o.bound > 0.0 && stiffness(o) > 0.0) { a = clamp(acc[r] * scale, -o.bound, o.bound); }
     acc[r] = a;
@@ -272,15 +283,15 @@ fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
     var s = 0.0;
     if (f < nu()) {
         let i = i32(f % (P.nx + 1u)); let j = i32(f / (P.nx + 1u));
-        if (in_grid(i - 1, j)) { s += acc[u32(j) * P.nx + u32(i - 1)]; }
-        if (in_grid(i, j)) { s -= acc[u32(j) * P.nx + u32(i)]; }
+        if (in_grid(i - 1, j)) { let c = u32(j) * P.nx + u32(i - 1); s += acc[c] - acc[pressure_slot(c)]; }
+        if (in_grid(i, j)) { let c = u32(j) * P.nx + u32(i); s -= acc[c] - acc[pressure_slot(c)]; }
         s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
         s -= acc[cn + u32(j + 1) * (P.nx + 1u) + u32(i)];
     } else {
         let e = f - nu();
         let i = i32(e % P.nx); let j = i32(e / P.nx);
-        if (in_grid(i, j - 1)) { s -= acc[u32(j - 1) * P.nx + u32(i)]; }
-        if (in_grid(i, j)) { s += acc[u32(j) * P.nx + u32(i)]; }
+        if (in_grid(i, j - 1)) { let c = u32(j - 1) * P.nx + u32(i); s -= acc[c] + acc[pressure_slot(c)]; }
+        if (in_grid(i, j)) { let c = u32(j) * P.nx + u32(i); s += acc[c] + acc[pressure_slot(c)]; }
         s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
         s -= acc[cn + u32(j) * (P.nx + 1u) + u32(i + 1)];
     }
@@ -308,27 +319,48 @@ fn other(r: u32) -> f32 {
     return 0.25 * t;
 }
 
-// Row r's bound now, as impulse, from its law and the normal deviator at its point as the rows hold it (ADR 0070): a
-// cell row's own, a corner's the mean of its cells' (`ot`). Within the grains, the Mohr-Coulomb radius
+fn corner_pressure(k: u32) -> f32 {
+    let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
+    var p = 0.0; var m = 0.0;
+    for (var n = 0; n < 4; n++) {
+        let a = i - 1 + n % 2; let b = j - 1 + n / 2;
+        if (kind_at(a, b) == MATTER) { p += acc[pressure_slot(u32(b) * P.nx + u32(a))]; m += 1.0; }
+    }
+    return p / max(m, 1.0);
+}
+
+// A corner's bound now, with its mean normal deviator (`ot`) and coupled isotropic correction. Mohr-Coulomb radius
 // sin(phi) sigma_m + c cos(phi). On a wall, Coulomb on the wall's own plane, tan(phi) sigma_n + c, a clamp on tau
 // alone, with the wall's normal stress: sigma_yy = sigma_m + s on a floor, sigma_xx = sigma_m - s on a side, which is
 // the active earth pressure when the grains are at yield and nothing when they stand free beside it; a corner wall
 // takes the two by its share of each.
-fn law(r: u32, ot: f32) -> f32 {
+fn corner_bound(r: u32, ot: f32) -> f32 {
     let q = P.dt / P.h;
-    if (r < P.ncell) {
-        let l = cell_law(r);
-        return max(l.x * mean_stress(l, acc[r] / q) + l.y, 0.0) * q;
-    }
     let k = r - P.ncell;
-    let l = corner_law(k);
+    var l = corner_law(k);
+    if (l.y > 0.0) { l.z += corner_pressure(k) / q; }
     let s = ot / q;
-    let sm = mean_stress(l, s);
+    let sm = select(max(l.z, l.w - s), mean_stress(l), l.y > 0.0);
     let share = corner_wall(k);
     if (share == NO_WALL) { return max(l.x * sm + l.y, 0.0) * q; }
     let sn = share * (sm + s) + (1.0 - share) * max(sm - s, 0.0);
     let cs = sqrt(max(1.0 - l.x * l.x, 0.01));
     return max((l.x * sn + l.y) / cs, 0.0) * q;
+}
+
+// With the mean pressure held, the normal coordinate has a true disc interval. Pressure is a separate coordinate
+// of the same solve, rather than a radius inferred from the old normal stress (ADR0097).
+fn project_normal(l: vec4<f32>, tw: f32, tau: f32) -> f32 {
+    let radius = max(l.x * mean_stress(l) + l.y, 0.0) * P.dt / P.h;
+    let room = sqrt(max(radius * radius - tau * tau, 0.0));
+    return clamp(tw, -room, room);
+}
+
+// The pressure coordinate removes the divergence introduced by friction. Positive compression is unrestricted;
+// a correction may unload the initial positive pressure but cannot pull a grain cell below that zero-pressure
+// limit. This is the same constrained kinetic-energy minimum as each shear coordinate, not another volume source.
+fn pressure_trial(base_pa: f32, previous: f32, rate: f32, stiffness: f32) -> f32 {
+    return max(previous + rate / stiffness, -max(base_pa, 0.0) * P.dt / P.h);
 }
 
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
@@ -347,18 +379,51 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
         r = P.ncell + k;
     }
     let o = row(r);
+    // Every cohesive row has a positive cohesion bound, including at zero pressure. The assembly already tests
+    // its material and occupancy; repeating those atomic mass reads in all55 sweeps costs the dry path needlessly.
     if (o.bound <= 0.0) { return; }
     let st = stiffness(o);
     if (st <= 0.0) { return; }
+    if (r < P.ncell && cell_law(r).y > 0.0) {
+        var rate = 0.0;
+        for (var n = 0u; n < 4u; n++) {
+            let c = select(-o.c[n], o.c[n], n >= 2u);
+            rate += c * velf(o.f[n]);
+        }
+        let previous = acc[pressure_slot(r)];
+        let want = pressure_trial(pressure(r), previous, rate, st);
+        let dp = want - previous;
+        acc[pressure_slot(r)] = want;
+        for (var n = 0u; n < 4u; n++) {
+            let f = o.f[n];
+            let c = select(-o.c[n], o.c[n], n >= 2u);
+            if (f != NONE) { vel[f] -= c * fw(f) * dp; }
+        }
+    }
     var rate = 0.0;
     for (var n = 0u; n < 4u; n++) { rate += o.c[n] * velf(o.f[n]); }
     let tw = acc[r] + rate / st;
     let ot = other(r);
-    let contact = r >= P.ncell && corner_wall(r - P.ncell) != NO_WALL;
-    let oc = select(ot, 0.0, contact);
-    let bound = law(r, ot);
-    let room = sqrt(max(bound * bound - oc * oc, 0.0));
-    let want = clamp(tw, -room, room);
+    var want: f32;
+    if (r < P.ncell) {
+        var l = cell_law(r);
+        l.z += acc[pressure_slot(r)] * P.h / P.dt;
+        if (l.y > 0.0) {
+            want = project_normal(l, tw, ot);
+        } else {
+            // Preserve the established cohesionless split solve (ADR0090). Coupling its pressure changes dry
+            // column runout and requires a separate validation, rather than retuning those existing bands here.
+            let bound = max(l.x * max(l.z, l.w - acc[r] * P.h / P.dt), 0.0) * P.dt / P.h;
+            let room = sqrt(max(bound * bound - ot * ot, 0.0));
+            want = clamp(tw, -room, room);
+        }
+    } else {
+        let contact = corner_wall(r - P.ncell) != NO_WALL;
+        let oc = select(ot, 0.0, contact);
+        let bound = corner_bound(r, ot);
+        let room = sqrt(max(bound * bound - oc * oc, 0.0));
+        want = clamp(tw, -room, room);
+    }
     let dp = want - acc[r];
     acc[r] = want;
     if (dp == 0.0) { return; }
@@ -368,8 +433,16 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// The substep the kept impulses belong to, for the next one's scale.
-@compute @workgroup_size(1)
-fn keep() {
-    acc[P.ncell + nn()] = P.dt;
+// Keep the full tensor and publish its final effective mean pressure for native diagnostics. The next assembly
+// overwrites these initial-law words before another solve, so the correction is added exactly once.
+@compute @workgroup_size(256)
+fn keep(@builtin(global_invocation_id) id: vec3<u32>) {
+    let r = idx(id);
+    if (r == 0u) { acc[P.ncell + nn()] = P.dt; }
+    if (r < P.ncell) {
+        if (kind[r] == MATTER && granular(r)) { fr[law_at() + 4u * r + 2u] += acc[pressure_slot(r)] * P.h / P.dt; }
+    } else if (r < P.ncell + nn()) {
+        let k = r - P.ncell;
+        if (fr[3u * P.ncell + k] > 0.0) { fr[law_at() + 4u * P.ncell + 5u * k + 2u] += corner_pressure(k) * P.h / P.dt; }
+    }
 }

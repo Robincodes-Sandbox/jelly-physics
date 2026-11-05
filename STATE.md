@@ -1,6 +1,39 @@
+# Cohesion takeover, 5 Nov: measurements and solver candidate, not verified for review yet
+
+- Existing `cohesion` worktree; merge of master cd050b6 is staged but uncommitted. Original dirty material patch
+  and32-soil.toml preserved under target/takeover/. Three soil/debris rows currently3kPa with verified source.
+- JIT overrides silently reset pixels0.015->0.1m: fixed. Correct baseline and experiment summaries in
+  docs/measurements/cohesion-2026-11-05.json; raw outputs under target/cohesion/.
+- Normal-coordinate projection now solves its NEW yield radius (production WGSL test passes). Expanding the
+  warm-start cap or projecting a snapshot worsened5kPa settling; both reverted.
+- Affine-filter and RPIC experiments rejected: they left the mixed-heap regression WRONG; g2p restored.
+- Current uncommitted candidate: pressure coordinate interleaved with normal/shear friction in the existing55
+  sweeps, one scratch pressure/cell after the kept stress vector. Production WGSL law/energy test passes.
+  /tmp/cohesion-coupled-checks.sh measures cases and5kPa jitter. No added dispatches or loosened guards.
+- Must reject any new PASS->WRONG in turf-heap-on-soil; before0.0019m/s,3kPa without affine fix0.0253 vs0.01.
+  New cut case is narrowly WRONG and must stay visible; do not widen bands. Case wall region now flat0 and
+  half-second deposit; dry control sticks0, removing the old false positive. Mass spans exclude initial fill.
+- Need complete diagnosis, full gate, web build, central branch viewer, viewer/pad/game checks, stills, commit/push.
+  Then spray#179 in its existing worktree; hand-over docs/plans/spray.md. One job at a time, gpuwait before every
+  bounded GPU run. Do not merge master. Darcy already pushed d7ae76c, blocked#160, all review checks complete.
+
 # State
 
-## Now (5 Nov, 10:00): master 921836c, round six and backdrops merged, Sol stopped at its usage limit
+## Now (5 Nov, evening): master c797a15, stopped at the 95% weekly cap (resets Fri 09:00)
+
+- On master: blastperf (#89, review; browser high sand barrage 20.2 -> 8.3 ms mean, 98 -> 15 worst) and bubble
+  shading (#188 done). Gate green on both trees.
+- Codex (Sol) brief: docs/codex/2026-11-05-sol-objects.md. Design 1a done on `objects` (docs/plans/objects.md, ADR
+  0096); Robin passed it the build prompt for 1b+1c (#184, #186 doing). 1g now says component damage is stepped
+  (100/75/50/25/0%), no per-pixel axles.
+- Claude jobs, docs/plans/round-two-claude.md, each pushed with its hand-over, none merged:
+  - Darcy #182, branch `darcy`, hand-over in docs/plans/pockets.md (41d5cbe: the wet gate at friction.wgsl:109 was
+    measured and reverted; crater-floor scour is the lead). Not gated.
+  - Cohesion #183, branch `cohesion`, hand-over docs/plans/stability-140.md. Running when the cap hit.
+  - Spray #179, branch `spray`, hand-over docs/plans/spray.md. Started just before the cap.
+- Resume: read each hand-over, restart one fresh agent per branch from it, verify before merging.
+
+## Earlier (5 Nov, 10:00): master 921836c, round six and backdrops merged, Sol stopped at its usage limit
 
 - On master: guns round six (impact smoke into the air grid, debris by impulse over mass at a 0.1% ejecta share,
   shared bubble trails; #176, #175 done; docs/plans/weapons.md "Round six") and backdrops (hall, mountain, forest, the

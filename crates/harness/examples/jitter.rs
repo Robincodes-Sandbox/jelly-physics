@@ -14,6 +14,8 @@ use jp_sim::{Command, PixelRect};
 use std::io::Write;
 
 const CROP: (usize, usize, usize, usize) = (54, 100, 300, 120); // x0, y0 (from the top), w, h
+/// The game harness's runaway stop, m/s; abort before another GPU tick rather than continue a broken probe.
+const VMAX_STOP_M_S: f32 = 50.0;
 
 fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().collect();
@@ -45,7 +47,10 @@ fn main() -> Result<(), String> {
             }
         }
         sim.table = Table::parse(&mt).map_err(|e| e.to_string())?;
+        // new_sim sets the scene's pixel size after loading settings; material/matter overrides must preserve it.
+        let pixel_size_m = sim.settings.pixel_size_m;
         sim.settings = Settings::parse(&st).map_err(|e| e.to_string())?;
+        sim.settings.pixel_size_m = pixel_size_m;
         println!("sets {sets:?}");
     }
     let sand = sim.table.id(mname).ok_or(format!("no material {mname}"))?;
@@ -64,6 +69,12 @@ fn main() -> Result<(), String> {
     live.set_smoothing(std::env::var("JIT_SMOOTH").is_ok_and(|v| v == "1"));
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
+    // Record less often for large heaps without changing simulation stepping or per-tick safety checks.
+    let record_hz = std::env::var("JIT_RECORD_HZ").ok().map(|v| v.parse::<u32>().map_err(|e| e.to_string())).transpose()?.unwrap_or(hz);
+    if record_hz == 0 || hz % record_hz != 0 {
+        return Err("JIT_RECORD_HZ must divide the tick rate".into());
+    }
+    let stride = hz / record_hz;
     let mut fr = std::io::BufWriter::new(std::fs::File::create(out.join("frames.bin")).map_err(|e| e.to_string())?);
     let mut pa = std::io::BufWriter::new(std::fs::File::create(out.join("parts.bin")).map_err(|e| e.to_string())?);
     let mut sl = std::io::BufWriter::new(std::fs::File::create(out.join("sleep.bin")).map_err(|e| e.to_string())?);
@@ -87,26 +98,32 @@ fn main() -> Result<(), String> {
             Input { x: tx, y: ty, pour, width_px: 8, material: sand.0, ..Input::default() }
         };
         live.tick(dt, input)?;
-        let (cw, _, rgba) = live.capture()?;
-        for y in CROP.1..CROP.1 + CROP.3 {
-            for x in CROP.0..CROP.0 + CROP.2 {
-                let i = (y * cw as usize + x) * 4;
-                fr.write_all(&rgba[i..i + 3]).map_err(|e| e.to_string())?;
-            }
-        }
         let p = live.read_particles()?;
-        pa.write_all(&(p.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
-        for q in &p {
-            let v = [q[0] / s, q[1] / s, q[2], q[3]];
-            pa.write_all(bytemuck_f32(&v)).map_err(|e| e.to_string())?;
+        if live.substeps >= sim.settings.matter.max_substeps || p.iter().any(|q| q.iter().any(|v| !v.is_finite()) || q[2].hypot(q[3]) > VMAX_STOP_M_S) {
+            return Err(format!("jitter: runaway or substep guard at tick {t}"));
         }
-        let asleep = live.read_asleep()?;
-        sl.write_all(&(asleep.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
-        sl.write_all(&asleep.iter().map(|&b| u8::from(b)).collect::<Vec<_>>()).map_err(|e| e.to_string())?;
+        if t % stride == 0 {
+            let (cw, _, rgba) = live.capture()?;
+            for y in CROP.1..CROP.1 + CROP.3 {
+                for x in CROP.0..CROP.0 + CROP.2 {
+                    let i = (y * cw as usize + x) * 4;
+                    fr.write_all(&rgba[i..i + 3]).map_err(|e| e.to_string())?;
+                }
+            }
+            pa.write_all(&(p.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
+            for q in &p {
+                let v = [q[0] / s, q[1] / s, q[2], q[3]];
+                pa.write_all(bytemuck_f32(&v)).map_err(|e| e.to_string())?;
+            }
+            let asleep = live.read_asleep()?;
+            sl.write_all(&(asleep.len() as u32).to_le_bytes()).map_err(|e| e.to_string())?;
+            sl.write_all(&asleep.iter().map(|&b| u8::from(b)).collect::<Vec<_>>()).map_err(|e| e.to_string())?;
+        }
         if t % hz == 0 {
             println!("t {:5.1} s np {} sub {}", t as f32 / hz as f32, p.len(), live.substeps);
         }
     }
+    let (hz, total, t_drop, t_stop, t_start) = (record_hz, total.div_ceil(stride), t_drop / stride, t_stop / stride, t_start / stride);
     let meta = format!(
         "{{\"hz\":{hz},\"pixel_m\":{s},\"w\":{w},\"h\":{h},\"crop\":[{},{},{},{}],\"ticks\":{total},\"drop\":[{t_drop},{t_stop}],\"tap\":[{tx},{ty}],\"pile\":[{},{},{}],\"wall\":{WALL},\"material\":\"{mname}\",\"start\":{t_start},\"poured\":{poured},\"cohesion_pa\":{}}}",
         CROP.0,

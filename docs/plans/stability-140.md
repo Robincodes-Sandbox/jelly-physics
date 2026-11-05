@@ -47,7 +47,7 @@ moved over 0.5 px in the last second, share over 0.05 m/s, asleep, interior and 
 after the pour. Runs: soil, 10 s pour, 31 s settle (`jitter <dir> 31 0.5 soil pour 10`). Wrap GPU runs in a script
 file so gpuwait's pgrep does not match its own shell (an inline call deadlocked on itself).
 
-### Measured
+### Measured (superseded: override reset pixel size to 0.1 m; not a sandbox comparison)
 
 Soil heap on current master (b9e33a9), 19.2k particles, harness, per cohesion: share moved >0.5 px in the last
 second, interior / slope mean speed m/s, repose deg.
@@ -67,3 +67,77 @@ measurement was 57.6k particles (30 s pour) on 25a3d1f; next is that size on mas
 
 1. Heap at 0, 689, 2000, 5000 Pa. 2. Cause in friction.wgsl. 3. Fix, sourced damp-soil cohesion, cases (cut, hole,
 wall), stills to ~/Movies/jelly-cohesion/. 4. Merge checks (gate, web build, branch viewer, viewer/pad/game-check).
+
+
+## #183 takeover: corrected scale and complete stress warm start (5 Nov)
+
+The inherited uncommitted3kPa soil/turf/loose-soil rows and32-soil.toml belong to this job. Retain them with the
+verified Schlosser/Unterreiner1991 TRR1330 p76 apparent-cohesion source, rather than the unverified suction estimate.
+Density, terrain strength and mass stay as before. This is a damp-strength proxy; actual moisture remains #160.
+
+### Correct baseline
+
+JIT_COH/JIT_SET rebuilt settings after new_sim and silently changed pixel size0.015->0.1m. Fix it before taking any
+strength comparison. The old table above is superseded. Recorded meta.json now confirms0.015m. The corrected
+10s pour (19,200 particles), old solver, moved>0.5px over the last second:
+
+| cohesion Pa | +5s | +15s | +30s | interior +5s m/s | slope +5s m/s | repose +30s deg |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 | 0.391% | 0 | 0 | 0.0000035 | 0.00034 | 24.53 |
+| 689 | 1.969% | 0 | 0 | 0.000027 | 0.00114 | 41.92 |
+| 2000 | 39.823% | 0 | 0 | 0.01273 | 0.03019 | 51.46 |
+| 5000 | 68.484% | 16.396% | 0 | 0.02245 | 0.06697 | 36.03 |
+
+Canonical summary: docs/measurements/cohesion-2026-11-05.json. Raw captures target/cohesion/ are losslessly gzipped
+when analysis finishes; Movies/jelly-cohesion/ contains the colour/motion films and settled stills.
+
+### Cause and retained candidate
+
+The split pressure projection followed by friction drops the isotropic part of the retained stress between
+substeps. Large cohesive deviatoric impulses then warm start without their balancing pressure. Interleave a pressure
+coordinate into the existing55x4 friction colours for cohesive cells, and retain/scale/apply the complete tensor.
+Use its mean pressure for the cohesive yield radius. Production WGSL tests cover the unilateral pressure update's
+kinetic-energy inequality, fixed-pressure disc admissibility, and a nonuniform static tensor that must leave every
+face exactly at rest after warm starting. ADR0097 has the equations. No added dispatch or binding; one f32/cell.
+
+The zero-cohesion law is preserved. Applying the coupled solve to dry sand moved column runout56.6->92.1px and
+failed its unchanged bands; the retained split path measures66.0px and passes both. Generalizing the new solve to
+dry grains needs separate validation. No band, sleep threshold, loop ceiling or runaway guard was changed.
+
+Rejected: larger warm caps, snapshot/projected warm starts, below-yield affine filtering and RPIC, pressure-only
+coupling with its correction cleared every substep. The first four left mixed heaps creeping; cleared-pressure
+coupling collapsed a cohesive heap. g2p/APIC is restored. Normal-coordinate interval projection alone helped but
+did not fix the mixed-heap regression. The complete pressure warm start is essential, not an optional optimization.
+
+### Cases and scope
+
+All four new soil cases pass, as does the existing turf-on-soil regression (0.0029m/s against0.01). The21cm cut
+front stays29.51px inside[29,32]; no soil falls through the10.5cm arch;619 particles remain in the upper wall region.
+The wall measurement is particles on flat0, not unsupported count over every flat. A half-second deposit keeps the
+dry basal heap below the measurement region: its dry control leaves0 stuck. All mass spans after fill/pour are0.
+The23 matched granular/rest/snow/flour cases have no PASS->WRONG. Soil-on-snow and snow-column becomePASS; inherited
+rest timing/flicker and flour/water failures remain visible. No claim that the entire historical case suite is green.
+
+Clods are not built: wall material sticks and slumps as a cohesive continuum, without bonded rigid slabs. This
+unblocks #169 bonds/damage and #160 per-particle wetness. #181's damp arch now has a measured case; Beverloo discharge
+and Janssen silo stress still need their own implementations and checks. Full piles, budget and review checks follow.
+
+
+### Retained measurements
+
+19.2k particles,10s pour, at+5/+15/+30s: moved-share0/0/0% at0,689 and2000Pa; at5000Pa2.750/0/0.0052%.
+At5kPa the old solver was68.484/16.396/0%. The retained+5s slope speed is0.00847m/s (was0.06697).
+The57.6k-particle,30s pour at5kPa confirms the cause: moved-share46.65/27.99/0% ->0.26/0/0%; all asleep by+15s,
+repose57.0deg. The failed full-rate after capture ran out of disk at46s, not a guard. The completed repeat records
+10Hz while stepping60Hz and checking the original guards every tick; the old baseline records60Hz. Per-second
+particle displacement and speed are comparable; per-frame colour-change percentages at different rates are not.
+Original counts remain57,600 through all three observations,19,200 in each smaller comparison. No mass adjustment.
+
+### Checkpoint, 5 Nov evening
+
+Preserving the inherited candidate and staged master merge before further optimization. Native and wasm clippy,
+formatting and the production WGSL law/energy/warm-start test pass. Full gate and rebuilt viewer remain pending.
+The last busy budget measured friction 3.27/3.00 ms; next step is dry-row cost reduction without changing its law.
+Completed before/after stills are in ~/Movies/jelly-cohesion/large-{before,after}/last-settled.png. The failed
+aborted-disk-large-after capture has been moved to Trash. New recordings must be <=10 Hz with compression during
+capture and a 5 GiB free-space floor. Leave STATE.md as inherited; this plan is the branch resume point.
