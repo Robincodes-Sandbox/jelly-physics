@@ -1,8 +1,8 @@
 # Impact smoke, debris, bubble trails, backdrops, granular spray (#176, #175, #177, #179), 5 Nov 2026
 
 For Codex (gpt-6.1-sol). Jelly is a 2D MLS-MPM pixel sandbox in Rust with WebGPU compute shaders and a JS viewer; the
-world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. Four jobs left from Robin's voice note of 4 Nov
-(2026-11-04-214233), his backdrop request and his note on granular streams, in this order. Push after every step.
+world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. Five jobs left from Robin's voice note of 4 Nov
+(2026-11-04-214233), his backdrop request, blast performance and his note on granular streams, in this order. Push after every step.
 
 ## Read first, and only this
 
@@ -67,12 +67,47 @@ flurries), second is a beautiful forest, leaves falling from the trees".
 - `tools/gate.sh`, viewer-check, layout-check (watch the extra dropdown at 390 px), backdrop-check, pad-check on
   https://pixel-game-4.projects.localhost/b/backdrops/ . Then merge into master the same way as job 1.
 
-## 4. Granular streams and impacts (#179), new worktree `~/Projects/pixel-game-4-spray`, branch `spray`
+## 4. Blast performance (#89), new worktree `~/Projects/pixel-game-4-blastperf`, branch `blastperf`
+
+Robin, 5 Nov: frame rate drops a lot when explosions happen (grenades especially); optimise heavily. Create the worktree
+from master after job 3 has merged. Read the notes on `tix show pixel-game-4#89`, `#97`, `#99` first.
+
+What is known (3 Nov, measured on a busy machine, so re-measure): dispatches a substep are fixed (about 750, MGPCG at 8
+iterations, friction alone 220: #99). What scales with blasting is the substep count: 3.0 at rest with 427k particles,
+5 to 7.7 during blasts (up to 5813 dispatches a tick, 24 to 38 ms GPU), because the substep rule takes the global max
+particle speed (25 to 50 m/s after an impact, 2 to 3 times anything the hose puts in). Codex review #97: keep the max as
+a safety bound; a percentile only with a conservative separate integration for fast particles.
+
+Measure first, on a quiet machine (check `uptime` load under 3 before trusting any ms): a scripted series of grenade and
+rocket blasts on high (`jp budget`, `--kernels`, gpuDoneMs), per tick: substeps, dispatches, GPU ms per pass, the speed
+distribution (p50, p99, max) and how many particles are above the speed that sets the substeps, and how many regions
+blasts wake. Write the table in `docs/plans/blast-perf.md`. Then, in the order the numbers say, aiming for blasts costing
+no more than 1.5x a quiet frame:
+
+1. **Where the fast particles come from.** Separate real ejecta (a blast genuinely throws grains at tens of m/s) from
+   spurious speed (impact and wall handling, the unconverged pressure solve). Fix the spurious source; never cap speeds
+   to hide it.
+2. **Fast, dilute particles leave the substep rule.** Airborne ejecta with few neighbours fly ballistically (gravity,
+   drag against the air grid, swept collision against solid cells so nothing tunnels) and rejoin the continuum when they
+   land or slow. The substeps then follow the dense matter only. This is the dense/dilute split job 5 writes up, so
+   build it once, in a form job 5 can reuse.
+3. **Cheaper fixed cost a substep.** Friction's 220 full-grid dispatches (#99: block Schwarz in workgroup memory, keep
+   its dissipation and convergence), the pressure solve (warm start from the last substep), and work done over the whole
+   box that only the woken regions need (#100).
+4. Wake regions: a blast should wake only what it reaches.
+
+No new indirect dispatches (Windows D3D12 costs about 50 us each). Tests: the existing laws and cases green with no band
+widened, a law that a ballistic particle and the continuum agree on a free-fall arc, mass and momentum conserved across
+leaving and rejoining. Before/after table in the plan, the gate, web build, branch viewer, viewer-check, pad-check,
+game-check (no new WRONG), and frame times in the browser with a grenade barrage on high. Merge into master as in job 1.
+Tickets: notes on #89 (and #99, #100 if you land them), `tix done` when on master.
+
+## 5. Granular streams and impacts (#179), new worktree `~/Projects/pixel-game-4-spray`, branch `spray`
 
 Robin, 5 Nov: gravel fired from the hose comes out as a single stream that looks like liquid; landing at force there
 would be pebbles and rocks scattering as well as dust and debris clouds; dirt wouldn't impact cleanly and flow like a
 perfect liquid. Cause: MPM treats grains as a dense continuum everywhere, while airborne and colliding grains are the
-dilute, collisional regime. Create the worktree from master after job 3 has merged
+dilute, collisional regime. Create the worktree from master after job 4 has merged
 (`cd ~/Projects/pixel-game-4 && git worktree add ../pixel-game-4-spray -b spray origin/master`, push with upstream).
 Read `docs/plans/material-state.md` (grain size, bonds) and how the hose pours (`grep -rn "nozzle\|pour" crates/play
 public/viewer | head`).

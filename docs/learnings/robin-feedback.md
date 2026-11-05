@@ -180,3 +180,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 5 Nov, round six on master (514a907): "yeah that's looking improved". Impact smoke in the air grid, debris by impulse over mass (0.1% ejecta share kept), shared bubble trails (#175, #176).
 - 5 Nov: rockets and grenades are mechanical objects, the same framework as machines: embed, displace, heat; where a charge sits sets the blast; a grenade's trail should be light (#184, #185, #114).
 - 5 Nov: the RPG (call it that) is a real force-propelled round: booster ejects it, sustainer thrust, fins, drag, 2D instabilities, light guidance; real forces, fitted to the sandbox with time not fake forces (pixel-game-4#186).
+- 5 Nov: explosions (grenades) drop performance a lot; optimise heavily (#89, Sol job 4).
