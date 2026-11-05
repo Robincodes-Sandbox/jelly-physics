@@ -89,9 +89,11 @@ frags = 48
 frag_mass_kg = 0.0005
 frag_speed_m_s = 700.0
 frag_diameter_mm = 5.0
-# A GAME CHOICE: a 40 mm grenade leaves no smoke. A thin marker trail (20 mg of soot and 2 kJ a metre, laid as 3 cm
-# puffs into the air, so it rises and drifts) is there so the round can be followed in flight.
-trail_soot_kg_m = 2.0e-5
+# A GAME CHOICE: a 40 mm grenade leaves no smoke. A faint marker trail (0.4 mg of soot and 2 kJ a metre, laid as 3 cm
+# puffs into the air, so it rises and drifts) is there so the round can be followed in flight. The soot is the
+# quantity that makes it faint, not a measure of the round: at soot's 8.6 m2/g the air draws 20 mg a metre fully opaque
+# at the heart of a puff (a thick plume, #185), and 0.4 mg a metre about a third opaque there, thinning as it spreads.
+trail_soot_kg_m = 4.0e-7
 trail_heat_j_m = 2000.0
 trail_radius_m = 0.03
 # A GAME CHOICE: flies at 19 m/s (real 76) under full gravity, so it arcs about 30 px over the sandbox; it seats or

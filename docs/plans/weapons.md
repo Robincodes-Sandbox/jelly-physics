@@ -221,7 +221,7 @@ Done (1, laser heat, #111):
 
 Done (2, #113, 69cef13): the grenade drawn to size in flight (103 x 40 mm capsule, olive with a pale rim, was a 2.7 px
 dark square on a dark backdrop) and hidden once seated (fly header kind 3), only its flashes showing; a marker smoke
-trail laid into the air grid along its path (`trail_soot_kg_m` 20 mg/m, 2 kJ/m so it rises, 3 cm puffs; a game choice,
+trail laid into the air grid along its path (`trail_soot_kg_m` 0.4 mg/m (was 20 mg/m, drawn opaque, #185), 2 kJ/m so it rises, 3 cm puffs; a game choice,
 labelled in the row); seated, it goes on by its Poncelet depth at its whole speed, stopping short of the far side:
 1.5 cm in packed sand at 76 m/s, 11.3 cm at 241 m/s (launcher.rs law test). Speed kept at 76 m/s, right for the
 40x46 mm (M203/M320/M433); the high-velocity 40x53 mm (Mk 19) is about 241 m/s, noted in the row if "quite fast" means
