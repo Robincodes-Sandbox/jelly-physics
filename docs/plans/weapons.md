@@ -153,6 +153,58 @@ rise to is a guessed shared `waterTop`.
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
+### RPG: real forces in a six-metre world (#186, #174; design 1a)
+
+Decision before code, 5 Nov: replace the hover motor with axial thrust, aero stability and pitch, on an explicitly
+slowed physical clock. The [Czech Army's RPG-7V data](https://acr.mo.gov.cz/technika-a-vyzbroj/pechotni/-pancerovka-rpg-7-rpg-7v-89696/)
+gives 2.2 kg, a 0.925 m complete round, an 85 mm warhead and 120 m/s launch (the often quoted 115 m/s is an
+approximation). It crosses our 6.12 m box in 0.051 s before an approximately 11 m motor-lighting point. Slowdown
+alone does not shorten that distance. The current row's 5 m/s, 4 g fuel and `holds_weight` are being replaced.
+
+| quantity | initial value / unit | provenance or explicit choice |
+|---|---|---|
+| launch mass / speed | 2.2 kg / 120 m/s | Czech Army data above; mask includes represented occupied volume |
+| length / largest diameter | 0.925 m / 0.085 m | same; rasterise true silhouette, replace the one-third drawing |
+| slowdown | 24, dimensionless | GAME CHOICE: 5 m/s visible at launch, about 1.2 s across if unpowered |
+| physical time step | game dt / slow, s | GAME CHOICE: gravity, motor and aero share this clock; no hover force |
+| motor ignition | 0.004 s physical | GAME CHOICE: about 0.48 m or 0.096 s of play after launch; shortened from ~11 m |
+| target drag-off burnout speed | 300 m/s | model target from the brief, not a newly verified motor measurement |
+| effective exhaust speed | 1960 m/s | MODEL CHOICE, Isp about 200 s; no verified PG-7V motor curve found |
+| propellant mass | 0.193041 kg, derived | `2.2 * (1-exp(-(300-120)/1960))`; quantise once to matter units |
+| burn duration | 0.4 s physical | MODEL CHOICE pending primary motor data; 9.6 s of play at slow 24 |
+| thrust / impulse | about 946 N / 378 N s | derived from chosen mass flow and exhaust speed, not measured PG-7V values |
+| axial Cd | 0.5 | MODEL CHOICE: [NASA rocketry guide](https://www.nasa.gov/wp-content/uploads/2023/11/sl-video-instruction-book.pdf?emrc=c0e719) uses this estimate; not measured PG-7V Cd |
+| CP behind mask CG | 0.15 m | MODEL CHOICE; [NASA stability](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/rocket-stability/) gives the restoring relation, not this dimension |
+| normal-force slope | 2 / rad | MODEL CHOICE, tune only against recorded decay/weathercocking, not a fake path wave |
+| tip-off / thrust error | at most 2 deg/s / 0.15 deg | GAME CHOICES, deterministic seed stream; pitch only, no 3D roll |
+| guidance | at most 3 deg/s and 10% fin authority | GAME CHOICE: the real round is unguided; torque, not a position correction |
+| self-destruct | 4.5 s physical | GAME CHOICE within reported fuze variation; also retire top/side exits with mass counted |
+| impact fuze default | delay, 0.010 s physical | GAME CHOICE for a buried burst; real piezo nose/base initiates at impact |
+| soot / chemical energy | 0.01 kg/kg / 5 MJ/kg | MODEL CHOICES pending primary propellant data; account all burnt mass, heat and jet energy |
+
+This clock preserves physical gravitational drop: an unpowered level crossing drops about 1.28 cm in 0.051 physical
+seconds, displayed over about 1.22 s. Keeping full game-time gravity would drop it about 7.3 m instead, requiring
+the old invented lift. Launcher/bullet slowdown semantics remain as documented under #178 until separately changed.
+Burnout occurs outside a normal level shot's box, so the rocket-equation test uses an unbounded test world; the
+in-box film must show ignition and acceleration, not falsely claim full burnout. Self-destruct also tests a large
+world; an exiting in-box round is explicitly retired. A shorter burn would need a new labelled row choice.
+
+Thrust follows the object's axis, not its velocity. Relative wind comes from the air grid at the object; drag is
+`rho Cd A |v_air-relative|² / 2`, normal force acts at CP, damping opposes pitch rate. Fins restore a disturbance and
+weathercock the nose into a crosswind. The seeded fixed thrust error and launch tip-off cause the wavering. Guidance
+adds a small capped torque toward the captured aim point. Fuel removal changes mask mass/CG/inertia; exhaust owns
+the removed mass and opposite momentum. Booster/backblast balances the shot, giving zero net mount recoil.
+
+The real [piezo nose/base fuze](https://www.gichd.org/fileadmin/user_upload/Explosive_Ordnance_Guide_for_Ukraine__GICHD_-_Third_edition__v06_WEB.pdf)
+is for surface initiation/HEAT stand-off; no checked microsecond latency or exact arming range is claimed here.
+Sandbox arming at launch is a game choice. `superquick` remains selectable data. The delayed default penetrates
+through the shared impact law for its actual delay; no fixed seat depth or fixed two-tick stop. See objects.md
+and ADR 0096 for the ownership transition, thermal model and mass ledger.
+
+Rename the public row/palette to `rpg`; accept legacy `rocket` when reading old cases. Internal module filenames
+may remain. At design time none of this table is implemented or measured. Before/after flight, impulse, pitch,
+fuzes and frame-cost results are filled in here with the 1b+1c merge.
+
 ### #178: projectiles slowed 4x, rocket a third the size -- hand-over
 
 Robin, 4 Nov (#178): "guns look great! projectiles - moving too fast, remember to check scale? maybe slow down 4x make

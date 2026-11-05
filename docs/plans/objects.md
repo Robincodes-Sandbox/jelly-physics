@@ -1,0 +1,221 @@
+# Objects in the world (#184, #186, #189–192)
+
+Design step 1a, 5 November 2026. Decision: ADR 0096. Branch `objects`, worktree
+`~/Projects/pixel-game-4-objects`, cut from `eb5b8e1`. This is the restart point.
+
+## Now and order
+
+Design only. Formatting, native workspace clippy and wasm clippy pass. No mechanics or performance
+claims yet. Master does not yet contain blastperf; its
+`docs/plans/blast-perf.md`, “Step 0 as built”, was read from branch `blastperf`. Merge master before each slice.
+
+1. 1a: this plan, ADR, and the RPG trade-off in weapons.md; format, clippy, commit, push.
+2. 1b + 1c: mask editing/splitting foundation, object records, grenade contact and fuzes, RPG forces and bindings.
+   Gate, build, recordings, branch viewer and browser checks; merge and push master only when playable.
+3. 1d–1f: mounts, cursor/drive controls, one-hull tank, lava sprayer; same checks and merge.
+4. 1g: route all hits, blast and heat through mask damage; component failure and debris; same checks and merge.
+
+No moving-body joints before M3. The CPU matter oracle stays frozen. Native object/game rules are shared by shells.
+
+## One object contract
+
+An object is a material mask, one pose, named components, named mounts, and an optional controller. The mask owns
+matter; components refer to mask cells and carry function, never extra invisible mass. A fuze, warhead, engine,
+track, turret and barrel use that same record. Later enemies add a controller/skin, not another physics system.
+
+Keep the physical record below web bindings in Rust. `jp-bodies` owns mask geometry, mass properties, rigid contact,
+edits and splitting; `jp-play` owns templates, component function, weapons, fuzes and control. The GPU shell adapts
+the existing matter query and batched changes. Rendering reads pose, component state and track phase only.
+
+Object IDs are monotonic handles, never vector positions. A component has stable local cell membership, initial
+and remaining matter units, a failure threshold and a function kind. A mount has an optional body ID, local point,
+local rest angle, aim limits, slew rate and required component IDs. The cursor is a mount without a body.
+
+### Mass and scale
+
+Material density, occupied volume and cell location determine mass, centre of mass and inertia. Do not set a
+rapier mass independent of the mask, or change steel density to fit a round's quoted mass. Munitions need a finite
+extrusion depth/fill representation: a 2D silhouette alone cannot specify a 3D mass. Extend the mask with explicit
+represented matter units if its existing volume convention cannot represent the quoted mass. Defaults preserve
+old masks. Allocate integer units once, using deterministic largest remainders in cell order; splitting, burn and
+debris transfer those same units. Conversion to kg for forces is derived, never the conservation test.
+
+The 40 mm silhouette is only 2.67 world pixels wide at 1.5 cm (5.33 at high). Raster contact is an acknowledged
+resolution limit. Use the physical dimensions to rasterise an ogive and cylinder, with forward casing/filler
+distribution; do not infer the flying projectile length from the complete cartridge's length. A 75 mm flying
+length is an initial **game geometry choice**, pending a measured projectile drawing. RPG geometry starts at
+0.925 m long and 85 mm warhead diameter [S1], replacing the previous one-third drawing; shell and motor cavities
+are represented in the matter units. CG and inertia are computed from that distribution. Fins affect CP, not mass
+invented at the tail. The tank is a **toy**, about 1 m long, not a scaled real battle tank.
+
+## Fast flight, impact, then calm contact
+
+Choose an off-GPU 3-DOF integrator (COM x/y, pitch, real velocity, spin). Existing rapier remains the calm contact
+solver; do not introduce a second rapier world or feed a 120 m/s rocket into ADR 0042's pressure projection.
+The flight record holds the same mask and mass properties as the eventual coupled body. There is exactly one
+motion owner: `Flight` while ballistic, `Bodies` once coupled. Change ownership once; no overlapping colliders.
+
+Use bounded swept mask support points, at most half a world pixel of translation or equivalent rim motion per
+impact segment. A broad phase uses swept mask bounds; the narrow phase tests occupied cells, not the COM point.
+Stop at first contact time, spend the remaining tick on impact/contact, and count exhaustion of the march budget.
+Use existing march ceilings; never raise them. Maximum initial population, split pieces, edits, contacts and events
+have named capacities, with refusals counted. Invalid or out-of-world flight is retired with its matter accounted.
+
+`Matter::calm_m_s()` is the sole speed boundary (7.2 m/s at high in blastperf). Require
+`|v_com| + |omega| * furthest_mask_radius <= calm`, including motor acceleration through the next tick, before
+joining the solve. A burning motor stays ballistic. Handover preserves mask, pose, real momentum and angular
+momentum; it cannot spawn an extra round or add energy. The flight clock's slowdown stops at calm contact, an
+explicit game time choice; record that boundary and check the visible speed change. Re-entry is needed only if a
+future force exceeds calm; until implemented, bound applied matter/body impulses and account the unresolved part.
+
+For a presented area A, Poncelet resistance is `F = A * (Y + rho * Cd * v² / 2)` [S2]. Existing impact.rs already
+integrates this: `depth = m / (rho * Cd * A) * ln(1 + rho * Cd * v² / (2Y))`. Use its analytic speed-over-distance
+update, and the silhouette projected normal to motion for A. Explicit extrusion supplies the third dimension.
+Do not apply the bullet's fitted mushrooming multiplier to an intact rigid grenade without labelling it.
+
+Each segment loses `delta p = m(v0-v1)` and `delta E = (m v0²-m v1²)/2`; call the shared impact path to displace
+grains, fracture ground and return debris. Reuse its material resistance, surface normal and shallow hard-surface
+ricochet. Reaction at the actual contact point changes spin (`r cross J / I`). Tangential impulse is capped by
+`mu * normal_impulse`; no `NADE_ROLL` multiplier or fixed `embed_share` stop. Transfer only bounded calm motion to
+the matter; residual impulse/energy is counted as existing impact clipping and deformation/heat. Penetration is
+limited by available energy and flight time, not a teleport to the analytic stopping depth.
+
+At low speed the actual mask contacts roll and rest through rapier, including on anchored slopes; loose/liquid
+matter uses ADR 0042. A flat-sided cylinder may settle on a facet. Its rest pose must vary with launch angle/speed;
+it must not be pinned to its first contact coordinate. Test rolling on a sufficiently resolved rounded mask as
+well as the actual coarse grenade, whose facets need not obey an ideal cylinder's smooth rolling law.
+
+## Fuzes and heat
+
+Fuze types are data: `superquick`, `delay`, `timed_contact`, and the existing hand grenade's `timed_launch`.
+Arming is separate from first touch. A real arming distance can be tested; the sandbox default arms at launch,
+a **game choice** because real 40 mm arming distances (14–27 m [S3]) exceed the world. A dud still collides.
+
+Keep the launcher's 1.5 s first-contact countdown and three flashes as `timed_contact`, explicitly a **game choice**.
+Offer `superquick` for realistic surface initiation. RPG default is `delay`, 0.010 s of **physical impact time**,
+a **game choice**: continue penetration/deceleration until that time elapses, then burst at the actual nose/warhead
+position. Its real piezoelectric nose/base fuze initiates on impact [S1, S4], rather than burying the whole HEAT
+round; no shaped-charge jet is claimed. Do not multiply the fuze's delay by a game tick or turn it into a fixed
+depth. Split a segment at fuze expiry. A stopped round waits the remainder. Self-destruct uses the declared clock.
+
+Blastperf's resistance rays already distinguish surface, buried and confined charges. Keep that contract; measure
+buried depth, cavity width and venting rather than imposing a second crater shape.
+
+Body cells exchange heat with sampled neighbouring material through conductance, with casing/filler heat capacity
+and interface area explicit. The filler, not the lava temperature or surface sample, triggers cook-off. Initial
+`cookoff_k = 473.15 K` is a **game threshold**, approximately 200 C, not a universal Comp B ignition temperature:
+thermal explosion depends on heating rate, geometry and confinement [S5]. A lumped casing/filler network is a
+labelled approximation; the heat lost by the environment equals heat gained by the body. Cook-off bypasses fuze
+arming; a reduced burn/deflagration yield must be a named game choice with the rest in the heat account.
+
+## RPG forces
+
+See weapons.md, “RPG: real forces in a six-metre world”. Use that table as the source for code/data values.
+Thrust is axial; drag uses velocity relative to the local air grid; normal force acts at CP behind CG, so it
+restores angle of attack. Add pitch damping and integrate moment through the mask's inertia. Propellant leaves
+motor cells in integer units; CG and inertia update as it burns; the exhaust owns the removed mass.
+
+Instability comes from seeded launch pitch rate and a fixed small thrust-axis error, not position noise. This is
+pitch only: there is no 3D fin-canted roll averaging. Small guidance torque toward the captured aim point is a
+labelled game choice, capped by both turn rate and fin authority. A backblast balances launch momentum, so a
+recoilless RPG gives zero mount recoil. Record round, mount and exhaust momentum; injecting heat alone does not
+prove momentum conservation. Booster heat/soot goes behind the muzzle with a bounded plume.
+
+## Mounts, intent and the toy tank
+
+Resolve muzzle world pose from body pose and mount angle each tick; inherit the mount point's linear/rotational
+velocity. Place the muzzle outside the intact hull. Fire the same weapon contract for cursor and vehicle. Apply
+the opposite shot/gas impulse to the owning body at the mount, with torque; the cursor's external support books
+that impulse. A 4 g rifle round at 900 m/s is 3.6 N s before muzzle gas: on a measured 100 kg toy it is only
+0.036 m/s. Report the actual hull mass and recoil, not that assumed mass.
+
+Top-bar cursor/drive switch; V and a free pad button after checking the existing scheme. Clicking a vehicle or
+selecting its ID chooses the controller. Drive mode filters the palette to weapons. A/D or arrows and pad drive
+the hull; mouse/right stick aims, trigger fires. Zoomed camera follows the selected hull; reset/lost selection
+returns to cursor. Inputs become native intent once per simulation tick. JS implements device and camera mapping,
+not driving rules. The turret slews to the target within data limits and stops firing if its required barrel fails.
+
+One hull mask contains steel armour, track runs, sprocket regions, engine and turret. Tracks are traction regions
+on that hull, with an animated belt phase derived from commanded track travel. There are no hidden wheels or
+jointed masses. A component's material and function are independent; existing materials are reused by properties.
+
+Use a small drive envelope based on Honda GX25's published 0.72 kW at 7000 rpm and 1 N m at 5000 rpm [S6]. This
+is a **toy drive choice**, not a diesel model. Initial gearing 40:1, efficiency 0.8 and sprocket radius 0.08 m are
+**game choices**: rated track speed 1.47 m/s, torque-limited track force about 400 N in total. Interpolate the
+declared torque/power envelope, with no infinite `P/v` at rest. Power supplied is counted; brake/slip losses are
+heat. Cap each contacting run's force by its normal load times the ground material's friction, not a tuned speed.
+Apply the equal and opposite traction to loose ground at contact pixels, bounded by calm; on anchored ground it
+is an external support reaction. Never push against empty space. Steep slopes slip/tip by contact and gravity;
+water acts by ADR 0042, so the steel hull sinks according to its occupied volume and total density.
+
+A 2D side view cannot yaw like a plan-view tank. A failed front/rear run loses its contact force; the other may
+crawl or pitch the hull, rather than inventing an out-of-plane pivot. Independent left/right yaw, track links,
+suspension, jointed turret/barrel and moving-body machines wait for M3. Pressure/sinkage laws (Bekker-style
+terramechanics) are stretch work; ordinary matter contact may sink the hull, but is not presented as that model.
+
+## Lava sprayer
+
+Register a continuous weapon, reusing the existing hose/run_pours path. Initial width 0.030 m, exit speed 4 m/s,
+and source supply are **game choices**. Width is two base pixels, four high pixels; speed is below high's calm
+7.2 m/s. Derive flow from the volume actually accepted by the pour (including slab depth), not a requested flow
+that the engine may refuse. Reaction is `accepted_mass * exit_velocity` each tick at the nozzle. External cursor
+supply is booked; a vehicle's ideal supply adds exactly that mass to the world and the ledger. Temperature uses
+the material table. Do not claim the supply has finite tank capacity. No MPM injection exceeds calm.
+
+## Damage and splitting
+
+Finding from bodies/src/lib.rs: it exposes add/restore/remove_in and whole-mask contact, but no mask editing or
+connected-component split API. Build that API first in slice 1b, use it for motor mass changes, then expose damage
+in 1g. Batch cell removals in ascending local cell order. Rebuild colliders and mass properties once per changed
+body/tick; invalidate its GPU stamp and wake only the affected neighbourhood.
+
+Use bounded four-neighbour connected components. The largest surviving piece keeps the original body ID; ties
+use lowest original cell index. Other pieces get deterministic IDs and shifted local masks. Every piece and
+detached pixel inherits `v_com + omega cross r` and spin; recompute COM velocity before replacing the old mask.
+Preserve original cell IDs in component membership. Components/mounts belong to the piece containing their anchor;
+lose function if the required anchor/path is gone. Split or damage cannot retain phantom full-hull mass.
+
+Rounds/fragments use the same resistance/energy strike on body pixels as ground; blasts spend their ray energy
+on whichever surface is first; heat uses the same material phase/combustion properties. Steel is not invulnerable
+just because existing anchored steel has an unbreakable tool setting. Distinguish physical strength from that
+setting through a material property, not a material-name exception. No new armour/crew model.
+
+Each cell has accumulated fracture work and thermal state. Lost cells transfer their exact matter units to debris
+or the appropriate melt/burn product; pending transfers remain owned and counted if the destination is full.
+Initial component integrity threshold 50% of initial units is a **game choice**, registered per component. Engine
+failure removes drive, a run failure removes that run's traction, barrel failure disables its mount. No random
+failure chances. A fractured fuze/warhead has explicit failure/cook-off behaviour, not an immortal marker.
+
+## Verification and evidence to fill in at each slice
+
+Native laws: mask mass/COM/inertia; split/debris integer mass and linear/angular momentum; ideal rolling and actual
+grenade rest variation; Poncelet depth in two materials at two speeds; energy-bounded ricochet; surface versus
+delayed fuze; filler heating/cook-off; RPG integrated impulse and drag-off rocket equation; restoring/damped pitch,
+crosswind weathercocking, deterministic three seeds, zero mount recoil, 4.5 s physical self-destruct and top exit;
+mount round/gas recoil balance; traction power/top speed and ice cap; no airborne drive; track/engine/barrel failure;
+accepted lava mass and nozzle impulse. No widened case bands.
+
+Every slice: fmt, native and wasm clippy, relevant native laws, gate, web build, committed build, branch viewer,
+viewer-check, pad-check, layout-check for changed page, game-check --no-frames (only the brief's four known WRONG).
+One bounded GPU job at a time using the brief's gpuwait. Restore generated tests/history after case runs.
+
+Record three seeds into `~/Movies/jelly-objects/`: per-tick pose, real/visible speed, spin, thrust, contact/track
+force, matter units, fuze state and frame cost. Save slope grenade, RPG launch/light/buried burst, sand/slope drive
+and each mounted weapon, lava stream and track failure strips. Attach evidence to the relevant tickets.
+Before/after high frame times must compare the same scene quiet and driving/firing, with substeps and calm
+boundary events counted. Until those runs exist, these are acceptance criteria, not measured results.
+
+## Sources
+
+- S1: [Czech Army RPG-7V technical data](https://acr.mo.gov.cz/technika-a-vyzbroj/pechotni/-pancerovka-rpg-7-rpg-7v-89696/):
+  2.2 kg complete round, 0.925 m length, 85 mm warhead, 120 m/s launch, recoilless gas discharge, piezoelectric fuze.
+- S2: [USACE ERDC/CRREL TR-17-12, section 2.1](https://usace.contentdm.oclc.org/digital/api/collection/p266001coll1/id/4396/download):
+  Poncelet velocity-squared plus constant resistance; empirical soil-model limitations apply.
+- S3: [US Army FM 3-22.31, chapter 3](https://wiki.w9cr.net/images/8/8f/FM_3-22.31_40mm_Grenade_Launcher_M203_February_2003.pdf):
+  M406/M433 construction and arming range. Complete-cartridge dimensions are not projectile dimensions.
+- S4: [GICHD ordnance guide, VP-7M entry](https://www.gichd.org/fileadmin/user_upload/Explosive_Ordnance_Guide_for_Ukraine__GICHD_-_Third_edition__v06_WEB.pdf):
+  piezo nose and base element, impact initiation, self-destruct. Do not claim a verified microsecond latency here.
+- S5: [LLNL scaled thermal explosion experiments](https://www.osti.gov/servlets/purl/15006365):
+  Comp B confinement/heating-rate dependence; the initial 200 C threshold remains a game simplification.
+- S6: [Honda GX25 owner's specifications](https://www.honda-engines-eu.com/files/files/owners-manual-gx25-35-50-en-fr-es-37z3v6010.pdf):
+  0.72 kW at 7000 rpm, peak 1 N m at 5000 rpm. Gearing and toy performance are our choices.
