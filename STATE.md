@@ -3,8 +3,9 @@
 ## Guns, 5 Nov: impact smoke and debris (#176)
 
 Air-grid impact dust/heat, wall-aware puff injection, impulse/mass fragments with explicit energy partition.
-Guns law tests and native/wasm clippy green; wall smoke law exercised on Metal. Next: shared bubbles #175,
-then gate/build/viewer checks and merge. Measures and resume: docs/plans/weapons.md, Round six.
+Shared native bubbles #175 implemented for all projectile classes and overlay fragments, with drag-law rise and
+actual surface bursts. Guns laws and native/wasm clippy green; wall smoke law exercised on Metal. Next: full
+gate/build/viewer checks and merge. Measures and resume: docs/plans/weapons.md, Round six.
 
 ## Latest (2026-11-04): integrate merged to master at 026a4b7
 

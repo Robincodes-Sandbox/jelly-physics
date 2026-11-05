@@ -82,6 +82,7 @@ pub enum Flown {
 
 #[derive(Default)]
 pub struct Flight {
+    pub bubbles: crate::bubbles::Bubbles,
     pub rounds: Vec<Round>,
     pub nades: Vec<Nade>,
     /// Muzzle blasts of shots fired since the last step: x, y, aim, propellant kg, muzzle speed.
@@ -95,6 +96,7 @@ pub struct Flight {
 impl Flight {
     /// Nothing in flight; the shot and burst counts run on, so ids stay unique.
     pub fn clear(&mut self) {
+        self.bubbles = crate::bubbles::Bubbles::default();
         self.rounds.clear();
         self.nades.clear();
         self.muzzles.clear();
@@ -144,6 +146,7 @@ impl Flight {
     /// fragments, if it bursts, fly from the next step.
     pub fn step<M: Matter>(&mut self, m: &mut M, im: &mut Impacts, draws: &mut Draws, guns: &[Gun], charge: Charge<'_>, dt: f32) -> Vec<Flown> {
         let mut out = Vec::new();
+        self.bubbles.step(m, dt);
         let g = m.gravity_m_s2();
         let (w, h) = m.size();
         // One tick has 1024 rectangles to push with (ERASE_RECTS): shared out, so the first pellet of a charge cannot take them all.
@@ -156,6 +159,9 @@ impl Flight {
             let (from, v0) = ([r.x, r.y], r.v);
             let s0 = v0[0].hypot(v0[1]);
             let st = strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt / r.slow, &mut r.wet);
+            for e in st.events.as_chunks::<6>().0.iter().filter(|e| e[0] == crate::impact::WAKE) {
+                self.bubbles.trail(m, [e[1], e[2]], [e[3], e[4]], r.diameter_m);
+            }
             let [x, y, vx, vy] = st.end;
             (r.x, r.y, r.v) = (x, y, [vx, vy]);
             let s1 = vx.hypot(vy);
@@ -187,7 +193,9 @@ impl Flight {
         let mut burst = Vec::new();
         for (k, n) in self.nades.iter_mut().enumerate() {
             if let Some(gun) = guns.get(n.gun) {
+                let from = [n.x, n.y];
                 let puffs = nade_step(m, n, gun, g, dt);
+                self.bubbles.trail(m, from, [n.x, n.y], gun.diameter_mm * 0.001);
                 if !puffs.is_empty() {
                     out.push(Flown::Exhaust { puffs });
                 }

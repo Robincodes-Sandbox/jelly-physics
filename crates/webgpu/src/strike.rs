@@ -293,6 +293,25 @@ impl GpuView {
         out
     }
 
+    /// Shared liquid trail for an overlay fragment, sampled on the game's fixed tick.
+    pub fn liquid_trail(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, diameter_m: f32) {
+        let (world, play) = self.world();
+        play.flight.bubbles.trail(&world, [x0, y0], [x1, y1], diameter_m);
+    }
+
+    /// Versioned, named bubble snapshot. Drawing reads it and never advances it.
+    pub fn bubbles(&self) -> String {
+        let b = &self.play.flight.bubbles;
+        let rows: Vec<String> = b
+            .rows
+            .iter()
+            .map(|r| {
+                format!(r#"{{"x":{},"y":{},"diameter_m":{},"rise_m_s":{},"material":{},"pop_s":{}}}"#, r.x, r.y, r.diameter_m, r.rise_m_s, r.material, r.pop_s)
+            })
+            .collect();
+        format!(r#"{{"version":1,"emitted":{},"refused":{},"rows":[{}]}}"#, b.emitted, b.refused, rows.join(","))
+    }
+
     /// One game step's length, s: the engine's tick, from its rate in full precision. The f32 the engine steps with
     /// is a part in ten million long, enough to put six ticks at 60 Hz under the rifle's 10 Hz band.
     pub fn tick_s(&self) -> f64 {

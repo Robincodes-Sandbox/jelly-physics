@@ -6,6 +6,7 @@
 //! Positions are world pixels, y up; velocities m/s; masses kg.
 
 pub mod blast;
+pub mod bubbles;
 pub mod flight;
 pub mod guns;
 pub mod impact;

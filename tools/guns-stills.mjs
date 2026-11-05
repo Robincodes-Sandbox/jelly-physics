@@ -84,7 +84,7 @@ try {
     globalThis.__costStop = true;
     const c = globalThis.__cost, g = globalThis.jpGuns;
     const s = (a) => ({ n: a.length, mean: +(a.reduce((x, y) => x + y, 0) / (a.length || 1)).toFixed(3), max: +Math.max(0, ...a).toFixed(3) });
-    return { laser: g.laser?.stats, blasts: g.stats.blasts ?? 0, blast: g.stats.blast, puffs: g.stats.puffs ?? 0, frags: g.debris.frags.length, dust: g.debris.dust.length, debris: g.debris.count, tick: s(c.tick), events: s(c.events), draw: s(c.draw), debrisStep: s(c.debrisStep), debrisDraw: s(c.debrisDraw), occupancy: s(c.occupancy), frame: s(c.frame.slice(1)), status: document.getElementById('status').textContent };
+    return { laser: g.laser?.stats, blasts: g.stats.blasts ?? 0, blast: g.stats.blast, puffs: g.stats.puffs ?? 0, frags: g.debris.frags.length, bubbles: g.bubbles.length, debris: g.debris.count, tick: s(c.tick), events: s(c.events), draw: s(c.draw), debrisStep: s(c.debrisStep), debrisDraw: s(c.debrisDraw), occupancy: s(c.occupancy), frame: s(c.frame.slice(1)), status: document.getElementById('status').textContent };
   });
   console.log(material, gun, 'below', below, 'saved', out);
   console.log(JSON.stringify(r));

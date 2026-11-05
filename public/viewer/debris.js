@@ -59,7 +59,12 @@ export class Debris {
   solid(x, y) {
     const xi = Math.floor(x), yi = Math.floor(y);
     if (xi < 0 || yi < 0 || xi >= this.w || yi >= this.ht) return yi < 0;
-    return this.occ ? this.occ[yi * this.w + xi] !== 0 : false;
+    return this.occ ? (this.occ[yi * this.w + xi] === 1 || this.occ[yi * this.w + xi] === 2) : false;
+  }
+
+  liquid(x, y) {
+    const i = Math.floor(x), j = Math.floor(y);
+    return i >= 0 && j >= 0 && i < this.w && j < this.ht && this.occ[j * this.w + i] === 3;
   }
 
   step(real) {
@@ -71,6 +76,9 @@ export class Debris {
       const sp = Math.hypot(f.vx, f.vy), q = 1 / (1 + f.k * sp * PX_M * real);
       f.vx *= q; f.vy = f.vy * q - GRAV_PX * real;
       const nx = f.x + f.vx * real, ny = f.y + f.vy * real;
+      // Same native liquid-trail sampler as rounds, pellets, grenades and rockets.
+      // This update runs on the fixed game tick, before fly(), never during drawing.
+      if (this.occ && (this.liquid(f.x, f.y) || this.liquid(nx, ny))) this.view.liquid_trail(f.x, f.y, nx, ny, f.d);
       f.a += f.w * real;
       if (!f.out) { f.out = !this.solid(nx, ny); f.x = nx; f.y = ny; continue; }
       if (this.solid(nx, ny)) {

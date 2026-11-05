@@ -9,7 +9,7 @@ Keep each section short and current; update it in the same commit as the work.
 Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
 
 ### State
-- Round six #176: wall-aware air-grid impact dust and heat, no fake cloud overlay; impulse/mass fragments, rifle/concrete median 2 m/s (was 66). Shared bubbles #175 next.
+- Round six #176: wall-aware air-grid impact dust and heat, no fake cloud overlay; impulse/mass fragments, rifle/concrete median 2 m/s (was 66). Shared native bubble trails #175 rise by diameter/viscosity and burst at the actual surface.
 - Round five (#111, #113, #112, 4 Nov): laser cannon (tile 4: power and width sliders, heat by absorptance, melts
   and chars, its own melt blown out of the kerf), grenade launcher (tile 5: 40 mm, seats in sand and soil, bounces
   off rock and concrete, three flashes then a 32 g charge), rocket (tile 6: RPG-7 class, 115 to 300 m/s by
@@ -24,7 +24,7 @@ Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
 - Craters, debris and liquid splash come from forces: the round's lost momentum is pushed into the matter and the solve
   does the rest. Rifle in sand throws 16 particles (46 before the radial share was cut), gravel 3; the angle to the
   reflected direction is 26 to 38 degrees. Splash is small: 0.12 m at 45 degrees in water, none in lava.
-- Bubble trail is a JS overlay, visual only. Muzzle flash strengthened.
+- Bubble trails are native fixed-tick state shared by every mover; JS draws their versioned snapshot. Muzzle flash strengthened.
 - Fracture of drawn solids (#148) is not done. Scorch mark is 1 to 2 px after 10 s, below the 2 to 4 px asked.
 
 ### Try

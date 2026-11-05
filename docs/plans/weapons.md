@@ -261,8 +261,20 @@ fixed and verifies the inverse mass dependence. The real rifle/concrete event me
 Laws: inverse mass launch, kinetic-energy partition bound, GPU initial-disc and transport wall isolation for 120 ticks.
 Warm smoke rises 10.2 cm in 2 s, 0.450 mg injected/retained; cold fines retain 1.219 of 1.220 mg.
 
-Next: 5, shared bubble trails (#175), then full gate, build, branch viewer, controller/game checks and stills before
-fast-forwarding master. No new GPU dispatch for this step.
+Done (5, #175): `jp-play::bubbles` owns a shared, bounded liquid-path sampler and fixed-tick bubble state.
+Rounds/pellets/explosive fragments use the existing wet segments; launcher grenades and rockets submit their swept
+paths; resolved overlay fragments submit theirs on game ticks. The previous visual-only wake and guessed surface
+height are deleted. Bubbles rise against buoyancy/Schiller–Naumann drag using the liquid's density and viscosity,
+stop at solid roofs and burst at the actual empty cell above the liquid. Air comes from the external atmosphere;
+liquid mass stays unchanged. A version-1 named snapshot is read by drawing. Marker spacing and bubble diameters
+(0.2–1 mm, a tenth of mover diameter) are explicit game choices; physical rise is independent of the gun's `slow`.
+The subpixel bubble uses a 1 px display marker, not a claim to a 15 mm physical bubble.
+Sources: Schiller–Naumann via https://link.springer.com/article/10.1007/s00348-021-03274-9 (Schiller–Naumann correction), Stokes limit; contaminated/spherical
+bubble assumption (clean bubbles may rise faster). Queue refusals are visible in `stats.bubblesRefused`.
+
+Laws: buoyancy/drag balance, Stokes microbubble limit, viscosity dependence, actual free surface burst, solid roof
+blocking, bounded queue/refusal accounting; same sampler exercised at bullet, pellet, grenade, rocket and fragment
+sizes. No new GPU dispatch in steps 4–5. Next: gate, web build, branch viewer, pad/game checks and stills, then master.
 
 ### Round five: laser, then grenades and rockets (#111, #113, #112) -- hand-over
 

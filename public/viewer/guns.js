@@ -36,11 +36,8 @@ const PX_M = 0.015;
 const DUST_LIFE = 0.6, DUST_MAX = 160, DUST_GRAV = 650;
 // A round through water reports a thousand wake events; only this many are drawn at once.
 const SPARK_MAX = 400;
-// Bubbles along a round's path through a liquid: VISUAL ONLY, drawn on the overlay and never in the simulation (the
-// engine has no bubble hook). The engine reports the wet stretch of each round's path (event kind 4); a bubble every
-// BUBBLE_EVERY_PX along it, 0.5 to 1.4 px across, rising 20 to 40 px/s (0.3 to 0.6 m/s) with a little sway, gone in
-// 0.6 to 1.1 s with a two-frame ring where it pops.
-const BUBBLE_EVERY_PX = 2.5, BUBBLE_MAX = 220, BUBBLE_LIFE = [0.6, 1.1], BUBBLE_RISE = [20, 40], BUBBLE_R = [0.5, 1.4], POP_S = 0.04;
+// Bubble motion and surface bursts belong to jp-play. These are only marker sizes.
+const BUBBLE_MIN_PX = 0.5, POP_S = 0.06;
 // Fragments (event kind 5, #166) and their dust: VISUAL ONLY, flown and drawn by debris.js. Steel's sparks (kind 2)
 // fly and fall under gravity and a light drag here.
 const GRAV_PX = 9.81 / 0.015;
@@ -52,7 +49,7 @@ const INK = '255, 92, 92';
 export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0) {
-    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], dust: [], bubbles: [], waterTop: { y: -1, t: 0 }, rgb: [], inFlight: 0, last: performance.now(), drawn: false });
+    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
@@ -141,7 +138,13 @@ export class Guns {
         }
       }
     }
+    this.debris.step(dt);
     this.fly();
+    const bubbles = JSON.parse(this.view.bubbles());
+    if (bubbles.version !== 1) throw new Error('bubble snapshot version');
+    this.bubbles = bubbles.rows;
+    this.stats.bubbles = bubbles.emitted;
+    this.stats.bubblesRefused = bubbles.refused;
   }
 
   // One step of the rounds in flight, as public/demo/demo.js reads `GpuView::fly`: the rounds and grenades in flight,
@@ -189,7 +192,7 @@ export class Guns {
         this.stats.dust = (this.stats.dust ?? 0) + 1;
         continue;
       }
-      if (kind === 4) { this.wake(out[k + 1], out[k + 2], out[k + 3], out[k + 4], out[k + 5]); continue; }
+      if (kind === 4) continue; // Native shared liquid trail already consumed this stretch.
       if (kind === 5) { this.debris.add(out.subarray(k + 1, k + 6)); continue; }
       // A puff (a crater's fines, a muzzle's smoke): the engine's air has it already (strike.rs `fly`).
       if (kind === 6) { this.stats.puffs = (this.stats.puffs ?? 0) + 1; continue; }
@@ -201,24 +204,6 @@ export class Guns {
       }
       if (this.sparks.length < SPARK_MAX) this.sparks.push({ x: out[k + 1], y: out[k + 2], t: SPARK_S, hit: kind === 1 });
       this.stats[kind === 1 ? 'broke' : 'struck']++;
-    }
-  }
-
-  // A trail of bubbles from (x0, y0) to (x1, y1), the stretch of a round's path through the liquid of material `mat`.
-  wake(x0, y0, x1, y1, mat) {
-    const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(len / BUBBLE_EVERY_PX));
-    const c = this.rgb[mat] ?? [140, 180, 220], rgb = c.map((v) => Math.round(120 + 0.5 * v));
-    this.stats.bubbles = (this.stats.bubbles ?? 0) + n;
-    // The surface they rise to: the highest point any wet stretch began at in the last three seconds (the entry), else
-    // this stretch's own highest point.
-    const now = performance.now();
-    if (now - this.waterTop.t > 3000 || Math.max(y0, y1) > this.waterTop.y) this.waterTop = { y: Math.max(y0, y1), t: now };
-    const top = this.waterTop.y;
-    const r = (a) => a[0] + Math.random() * (a[1] - a[0]);
-    for (let i = 0; i < n && this.bubbles.length < BUBBLE_MAX; i++) {
-      const u = (i + Math.random()) / n;
-      const life = r(BUBBLE_LIFE);
-      this.bubbles.push({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u, r: r(BUBBLE_R), vy: r(BUBBLE_RISE), ph: Math.random() * 6.28, t: life, life, rgb, top });
     }
   }
 
@@ -234,18 +219,12 @@ export class Guns {
       else if (e.r) { e.r += 5 * real; e.vx *= 0.97; }
       else { e.vx *= 0.96; e.vy *= 0.96; }
     }
-    this.debris.step(real);
     for (const e of this.sparks.filter((q) => q.fall)) {
       // Quadratic drag in m: dv/dt = -k |v| v, with v in px/s, so k |v| PX_M per second; exact per step for the speed.
       const sp = Math.hypot(e.vx, e.vy), f = 1 / (1 + (e.k ?? 0.4) * sp * PX_M * real);
       e.vx *= f; e.vy = e.vy * f - GRAV_PX * real;
       e.x += e.vx * real; e.y += e.vy * real;
     }
-    for (const b of this.bubbles) {
-      b.y += b.vy * real; b.x += Math.sin(b.ph + b.t * 7) * 6 * real;
-      if (b.y >= b.top) { b.y = b.top; b.t = Math.min(b.t, POP_S); }
-    }
-    this.bubbles = live(this.bubbles);
     this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.dust = live(this.dust);
     const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.sparks.length || this.dust.length || this.debris.busy() || this.bubbles.length;
     if (!any && !this.drawn) return;
@@ -299,9 +278,11 @@ export class Guns {
     this.drawNades(g);
     g.globalCompositeOperation = 'source-over';
     for (const b of this.bubbles) {
-      const popping = b.t < POP_S, a = popping ? 0.5 : 0.55 * Math.min(1, b.t * 8);
-      g.strokeStyle = `rgba(${b.rgb[0]},${b.rgb[1]},${b.rgb[2]},${a})`; g.lineWidth = 0.5;
-      g.beginPath(); g.arc(b.x, b.y, popping ? b.r * 1.7 : b.r, 0, 6.2832); g.stroke();
+      const popping = b.pop_s >= 0, a = popping ? 0.5 * (1 - b.pop_s / POP_S) : 0.55;
+      const rgb = (this.rgb[b.material] ?? [140, 180, 220]).map((v) => Math.round(120 + 0.5 * v));
+      const radius = Math.max(BUBBLE_MIN_PX, b.diameter_m / (2 * PX_M));
+      g.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`; g.lineWidth = 0.5;
+      g.beginPath(); g.arc(b.x, b.y, popping ? radius * 1.7 : radius, 0, 6.2832); g.stroke();
     }
     for (const d of this.dust) {
       g.fillStyle = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${Math.min(1, d.t * 4)})`;
