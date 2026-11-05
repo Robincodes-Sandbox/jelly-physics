@@ -51,14 +51,23 @@ fn main() -> Result<(), String> {
     };
     let mut bins: Vec<Vec<f32>> = vec![vec![]; (drop_m / BIN_M).ceil() as usize];
     let (mut ej_n, mut ej_v) = (vec![], vec![]);
-    let mut csv = String::from("tick,particles,ejecta,max_speed_m_s,substeps,waited_ms,collisions,ejected,fallback\n");
+    let mut csv = String::from(
+        "tick,particles,ejecta,max_speed_m_s,substeps,waited_ms,collisions,ejected,fallback,dust_units,deposited_units,out_units,injected_units,refused\n",
+    );
     let mut sampled_ms = Vec::new();
     let period = sim.settings.tick_hz.div_ceil(SAMPLE_HZ);
+    let (mut dust_out, mut dust_injected) = (0u64, 0u64);
     for t in 0..ticks {
         let start = std::time::Instant::now();
         live.tick(dt, input)?;
         live.wait()?;
         let ms = start.elapsed().as_secs_f64() * 1000.0;
+        let air = live.matter.air()?;
+        dust_out += air.dust_out_units;
+        dust_injected += air.dust_injected_units;
+        if air.dust_units + air.dust_deposited_units + dust_out != dust_injected || air.non_finite > 0 {
+            return Err(format!("dust ledger/nonfinite guard at tick{t}: {air:?}"));
+        }
         if live.substeps >= sim.settings.matter.max_substeps || !live.vmax.is_finite() || live.vmax > SPEED_GUARD_M_S {
             return Err(format!("guard at tick{t}: vmax{}, substeps{}", live.vmax, live.substeps));
         }
@@ -93,8 +102,20 @@ fn main() -> Result<(), String> {
         if peak > SPEED_GUARD_M_S {
             return Err(format!("particle speed guard {peak}"));
         }
-        let _ =
-            writeln!(csv, "{t},{},{n_ej},{peak},{},{ms},{},{},{}", q.len(), live.substeps, contact.collisions, contact.ejected_parcels, contact.fallback_cells);
+        let _ = writeln!(
+            csv,
+            "{t},{},{n_ej},{peak},{},{ms},{},{},{},{},{},{},{},{}",
+            q.len(),
+            live.substeps,
+            contact.collisions,
+            contact.ejected_parcels,
+            contact.fallback_cells,
+            air.dust_units,
+            air.dust_deposited_units,
+            dust_out,
+            dust_injected,
+            air.dust_refused
+        );
         if t >= ticks / 2 {
             ej_n.push(n_ej);
             sampled_ms.push(ms);
@@ -119,5 +140,6 @@ fn main() -> Result<(), String> {
     let mean_n = ej_n.iter().sum::<u32>() as f32 / ej_n.len().max(1) as f32;
     let mean_ms = sampled_ms.iter().sum::<f64>() / sampled_ms.len().max(1) as f64;
     println!("ejecta mean{mean_n:.2}/sample, speed median{:.3} p90{:.3} max{:.3}m/s; waited tick{mean_ms:.3}ms", pick(0.5), pick(0.9), pick(1.0));
+    println!("dust exact: injected{dust_injected} units, out{dust_out} units");
     Ok(())
 }

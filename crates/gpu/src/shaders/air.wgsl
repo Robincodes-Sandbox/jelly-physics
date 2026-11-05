@@ -13,6 +13,7 @@ struct Hdr {
     heat_per: f32, o2_per: f32, soot_per: f32, water_per: f32, t_max: f32, vmax: f32, o2_amb: f32, air_t: f32,
     c: f32, t_lo: f32, kappa: f32, glow: f32, steps: f32, mix: f32, entrain: f32,
     alpha: f32, side: f32, depth: f32, cp_beta: f32,
+    dust_unit_kg: f32, dust_settle_m_s: f32,
 }
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 // Velocity m/s at cell centres: copy 0 then copy 1.
@@ -31,14 +32,14 @@ struct Hdr {
 // The quantities, each zero in the ambient air so that air flowing in brings none and a velocity not quite free of
 // divergence moves none about: heat in heat.wgsl's units from the ambient, then masses in units: fuel vapour, the
 // oxygen used (short of the ambient's), soot, steam; then the fuel burned this tick, not carried.
-const NQ: u32 = 6u;
-const CARRIED: u32 = 5u;
+const NQ: u32 = 9u;
+const CARRIED: u32 = 6u;
 const HEAT: u32 = 0u;
 const FUEL: u32 = 1u;
 const O2: u32 = 2u;
 const SOOT: u32 = 3u;
 const STEAM: u32 = 4u;
-const BURN: u32 = 5u;
+const BURN: u32 = 6u;
 // Matter cells a side of an air cell, at most.
 const MAXC: u32 = 4u;
 // The share of a cell's content one face may pass in one advection substep.
@@ -63,12 +64,12 @@ const PUFF_MIN_CELLS: f32 = 1.5;
 // carried quantity, the heat the guard took, the fuel burned, the heat the tool put in, the heat the soot radiated
 // out of the box, the soot the puffs put in. Fewer words than a copy holds, so heat.wgsl and the view still find the grid's size from the
 // buffer's length.
-const TAIL: u32 = 10u;
-const T_CLAMPED: u32 = 5u;
-const T_BURNED: u32 = 6u;
-const T_TOOL: u32 = 7u;
-const T_RADIATED: u32 = 8u;
-const T_PUFF: u32 = 9u;
+const TAIL: u32 = 15u;
+const T_CLAMPED: u32 = 6u;
+const T_BURNED: u32 = 7u;
+const T_TOOL: u32 = 8u;
+const T_RADIATED: u32 = 9u;
+const T_PUFF: u32 = 10u;
 const KELVIN: f32 = 293.15;
 
 fn na() -> u32 { return cfg.nx * cfg.ny; }
@@ -428,6 +429,12 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     for (var s = 0u; s < CARRIED; s++) {
         let a = ld(src, s, c);
+        if (s == DUST && blk[c] != 0u) {
+            // Matter closing over suspended dust deposits it locally; it cannot drain through a solid wall.
+            dust_deposit(c, u32(max(a, 0)));
+            st(cfg.b, s, c, 0);
+            continue;
+        }
         var out = select(0, a, gone);
         if (!gone && a != 0 && (s == HEAT || s == SOOT || s == STEAM || ((s == O2 || s == FUEL) && ko > 0.0))) {
             let e = i32(f32(a) * ke);
@@ -436,10 +443,27 @@ fn carry(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         for (var f = 0u; f < 4u; f++) {
             let b = select(0, ld(src, s, u32(max(n[f], 0))), n[f] >= 0);
-            let fl = flux(a, b, k[f]) + mixflux(a, b, d[f]);
+            var fl = flux(a, b, k[f]) + mixflux(a, b, d[f]);
+            if (s == DUST) {
+                var courant = k[f];
+                if (f == 2u || f == 3u) {
+                    let below = f == 2u;
+                    let down = select(-1.0, 1.0, below) * hdr.dust_settle_m_s * hdr.dt / (hdr.steps * hdr.side);
+                    let blocked = n[f] < 0 || blk[u32(max(n[f], 0))] != 0u;
+                    if (below && blocked) {
+                        let deposit = min(a / 4, i32(floor(f32(a) * min(down, COURANT))));
+                        out += deposit;
+                        dust_deposit(c, u32(max(deposit, 0)));
+                    } else if (!blocked) { courant = clamp(courant + down, -COURANT, COURANT); }
+                }
+                fl = dust_flux(a, b, flux(a, b, courant) + mixflux(a, b, d[f]));
+            }
             out += fl;
-            if (n[f] < 0 && fl != 0) { atomicAdd(&q[tl(s)], fl); }
-            if (fed[f]) { out -= b; }
+            if (n[f] < 0 && fl != 0) {
+                if (s == DUST) { dust_tally(5u, 14u, u32(fl)); }
+                else { atomicAdd(&q[tl(s)], fl); }
+            }
+            if (fed[f] && s != DUST) { out -= b; }
         }
         st(cfg.b, s, c, a - out);
     }

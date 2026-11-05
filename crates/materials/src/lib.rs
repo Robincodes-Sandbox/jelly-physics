@@ -63,6 +63,9 @@ pub struct Material {
     /// Pressure-hose agitation grain size (#179); independent of the liquid settling-law opt-in.
     #[serde(default)]
     pub median_grain_m: f32,
+    /// Aerosolizable mineral fraction of a pressure-hose parcel (#179), represented by whole-parcel quotas.
+    #[serde(default)]
+    pub fines_fraction: f32,
     #[serde(default)]
     pub particle_density_kg_m3: f32,
     /// Elastoplastic grains (ADR 0009): the elastic response under the yield surface.

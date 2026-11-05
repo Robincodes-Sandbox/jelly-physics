@@ -71,8 +71,8 @@ fn flame_flux() -> f32 { return mats[0].boil; }
 fn burn_kbeta() -> f32 { return mats[0]._p0; }
 // The largest effusivity, the cell sums' full scale for it (ADR 0082).
 fn e_max() -> f32 { return mats[0].lv; }
-const AIR_NQ: u32 = 6u;
-const BURN_Q: u32 = 5u;  // the air's fuel burnt last tick, air.wgsl BURN
+const AIR_NQ: u32 = 9u;
+const BURN_Q: u32 = 6u;  // the air's fuel burnt last tick, air.wgsl BURN
 // Three copies of NQ quantities a cell, then fewer tally words than a copy (air.wgsl `TAIL`).
 fn air_n() -> u32 { return arrayLength(&airq) / (3u * AIR_NQ); }
 fn inbox(s: u32, a: u32) -> u32 { return (2u * AIR_NQ + s) * air_n() + a; }
@@ -536,6 +536,7 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         atomicAdd(&out[14], i32(round(mass * (1.0 - 1.0 / m.ratio) * h / heat_unit())));
+        if (parts[k].b == 0u) { parts[k].r = 0u; } // Beans retain their local rest coordinate.
         parts[k].m = (parts[k].m & 0x00ff0000u) | to;
         parts[k].d = d_to;
     }

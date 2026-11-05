@@ -5,12 +5,12 @@ use crate::kernels::{Cfg, Gpu, Op, groups};
 use jp_materials::{AMBIENT_C, Settings};
 
 /// Quantities a cell of `q` holds per copy (air.wgsl `NQ`), and its copies: two to step between and the inbox.
-pub(crate) const NQ: u32 = 6;
+pub(crate) const NQ: u32 = 9;
 const COPIES: u32 = 3;
 /// The tick's tallies after the copies (air.wgsl `TAIL`): the outflow of each carried quantity, the heat the guard
 /// took, the fuel burned, the heat the tool (and the puffs) put in, the heat the soot radiated away, the soot the
 /// puffs put in (#166).
-const TAIL: u32 = 10;
+const TAIL: u32 = 15;
 /// The air's mass in units a cell: what the unit of mass is set by.
 const UNITS_A_CELL: f32 = 1.0e5;
 /// Stefan-Boltzmann, W/m2 K4.
@@ -84,6 +84,12 @@ pub struct AirReading {
     pub radiated_j: f64,
     /// Soot the puffs put in over the tick, kg (#166: a crater's fines and a muzzle's smoke, as soot).
     pub puffed_kg: f64,
+    pub dust_units: u64,
+    pub dust_deposited_units: u64,
+    pub dust_out_units: u64,
+    pub dust_injected_units: u64,
+    pub dust_refused: u32,
+    pub dust_unit_kg: f64,
 }
 
 /// The air cell by cell, row 0 at the bottom, from the box's bottom-left corner: temperature C, soot and steam kg/m3.
@@ -107,7 +113,7 @@ pub(crate) struct Air {
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,
-    words: [f32; 27],
+    words: [f32; 29],
 }
 
 /// The buffers the air reads besides its own.
@@ -115,6 +121,10 @@ pub(crate) struct Bufs<'a> {
     pub params: &'a wgpu::Buffer,
     pub kind: &'a wgpu::Buffer,
     pub tool: &'a wgpu::Buffer,
+    pub parts: &'a wgpu::Buffer,
+    pub state: &'a wgpu::Buffer,
+    pub capacity: u32,
+    pub reference_density: f32,
 }
 
 impl Air {
@@ -160,6 +170,8 @@ impl Air {
             side,
             scale.depth * settings.pixel_size_m,
             a.heat_capacity_slope_per_k,
+            b.reference_density * settings.pixel_size_m.powi(3) / crate::granular::GRID_MASS_UNITS,
+            crate::granular::dust_settle_m_s(settings.gravity_m_s2, a.density_kg_m3),
         ];
         let na = scale.nx * scale.ny;
         let hdr = gpu.storage_init("air header", bytemuck::cast_slice(&words));
@@ -168,15 +180,16 @@ impl Air {
         let init = vec![0i32; (COPIES * NQ * na + TAIL) as usize];
         let q = gpu.storage_init("air quantities", bytemuck::cast_slice(&init));
         let blk = gpu.storage("air blocked", 4 * u64::from(na));
-        let m = gpu.module("air", include_str!("shaders/air.wgsl"), 7);
-        let bufs = [b.kind, &vel, &scal, &q, &blk, &hdr, b.tool];
+        let m = gpu.module("air", &format!("{}{}", include_str!("shaders/air.wgsl"), include_str!("shaders/dust.wgsl")), 9);
+        let bufs = [b.kind, &vel, &scal, &q, &blk, &hdr, b.tool, b.parts, b.state];
         let base = Cfg { nx: scale.nx, ny: scale.ny, n: na, ..Cfg::default() };
         let mut bind = |c: Cfg| gpu.bind(&m, c, b.params, &bufs);
         let (b0, b_jac) = (bind(base), [bind(Cfg { b: 0, ..base }), bind(Cfg { b: 1, ..base })]);
         let b_carry = [bind(Cfg { a: 0, b: 1, ..base }), bind(Cfg { a: 1, b: 0, ..base })];
         let g = groups(na);
         let mut op = |name: &str, bind: usize| Op { pipe: gpu.pipe(&m, name), bind, groups: g };
-        let mut ops = vec![op("cover", b0), op("absorb", b0), op("curl", b0), op("force", b0), op("advect", b0), op("divergence", b0)];
+        let mut ops = vec![op("cover", b0), op("dust_release", b0), op("absorb", b0), op("curl", b0), op("force", b0), op("advect", b0), op("divergence", b0)];
+        ops[1].groups = groups(b.capacity);
         // Even counts, so the pressure and the quantities end in copy 0.
         for k in 0..a.sweeps.max(2).next_multiple_of(2) {
             ops.push(op("jacobi", b_jac[(k % 2) as usize]));
@@ -222,15 +235,21 @@ impl Air {
             hottest_c: air_c + jp_materials::air_thermo::temperature_rise(hottest as f32 * heat_unit / self.scale.cap_j_k, self.words[26]),
             heat_j: sum(0) * hu,
             kg: [1, 2, 3, 4].map(|s| sum(s) * kg),
-            burning_kg_s: f64::from(tail[6]) * kg / f64::from(self.words[3]),
+            burning_kg_s: f64::from(tail[7]) * kg / f64::from(self.words[3]),
             fastest_m_s: v.iter().map(|w| w[0].hypot(w[1])).fold(0.0, f32::max),
             non_finite: v.iter().filter(|w| !(w[0].is_finite() && w[1].is_finite())).count(),
             out_j: f64::from(tail[0]) * hu,
             out_kg: [1, 2, 3, 4].map(|s| f64::from(tail[s]) * kg),
-            clamped_j: f64::from(tail[5]) * hu,
-            tool_j: f64::from(tail[7]) * hu,
-            radiated_j: f64::from(tail[8]) * hu,
-            puffed_kg: f64::from(tail[9]) * kg,
+            clamped_j: f64::from(tail[6]) * hu,
+            tool_j: f64::from(tail[8]) * hu,
+            radiated_j: f64::from(tail[9]) * hu,
+            puffed_kg: f64::from(tail[10]) * kg,
+            dust_units: q[5 * na..6 * na].iter().map(|&x| x as u32 as u64).sum(),
+            dust_deposited_units: (0..na).map(|i| q[7 * na + i] as u32 as u64 + ((q[8 * na + i] as u32 as u64) << 32)).sum(),
+            dust_out_units: tail[5] as u32 as u64 + ((tail[14] as u32 as u64) << 32),
+            dust_injected_units: tail[11] as u32 as u64 + ((tail[12] as u32 as u64) << 32),
+            dust_refused: tail[13] as u32,
+            dust_unit_kg: f64::from(self.words[27]),
         })
     }
 

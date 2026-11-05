@@ -35,7 +35,7 @@ fn p2g(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
-    if (in_band(p.x)) { return; }
+    if (in_band(p.x) || loose_flight(p.b, p.r)) { return; }
     let g = grid_xy(p.x);
     let c = u32(g.y) * P.nx + u32(g.x);
     // Frozen: counted, for the pour's room and the cell's kind, and nothing scattered (its cell is solid).

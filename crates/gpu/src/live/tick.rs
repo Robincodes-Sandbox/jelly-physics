@@ -15,6 +15,9 @@ impl Live {
         }
         self.frame += 1;
         self.collect_speed();
+        if let Some(e) = self.failed() {
+            return Err(e);
+        }
         let mut ledger = self.matter.ledger.take();
         if let Some(l) = ledger.as_mut() {
             l.np = self.gpu_np()?;
@@ -62,7 +65,7 @@ impl Live {
         m.vmax = m.vmax.max(self.jet_speed);
         let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
-        (self.substeps, self.vmax) = (n, m.vmax);
+        (self.substeps, self.vmax) = (n, m.vmax.max(m.spray.vmax));
         let g = &m.gpu;
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
         super::flats::camera(&mut self.ctl, dt_s);
@@ -142,6 +145,11 @@ impl Live {
         if let Ok(range) = self.staging.slice(..).get_mapped_range() {
             let v2 = f32::from_bits(u32::from_le_bytes([range[0], range[1], range[2], range[3]]));
             self.matter.vmax = v2.max(0.0).sqrt();
+            let counters: &[u32] = bytemuck::cast_slice(&range[..STAT_BYTES as usize]);
+            self.matter.spray.vmax = f32::from_bits(counters[4]).max(0.0).sqrt();
+            if counters[5] != 0 || counters[6] != 0 {
+                super::record(&self.failed, format!("loose-flight guard: walk{}, finite/speed{}", counters[5], counters[6]));
+            }
             let k = STAT_BYTES as usize;
             self.np = u32::from_le_bytes([range[k], range[k + 1], range[k + 2], range[k + 3]]);
         }

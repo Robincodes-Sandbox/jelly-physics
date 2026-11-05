@@ -76,7 +76,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= P.np) { return; }
     let p = parts[k];
     let mt = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
-    if (mt.x == 0.0 || in_band(p.x)) { return; }
+    if (mt.x == 0.0 || in_band(p.x) || loose_flight(p.b, p.r)) { return; }
     let g = grid_xy(p.x);
     let c = u32(g.y) * P.nx + u32(g.x);
     let m = 1.0 + p.d;
@@ -331,6 +331,15 @@ fn law(r: u32, ot: f32) -> f32 {
     return max((l.x * sn + l.y) / cs, 0.0) * q;
 }
 
+// A packed checkerboard lane's grid row, or NONE for padding on odd widths or the final workgroup.
+fn colour_row(k: u32, width: u32, height: u32, colour: u32) -> u32 {
+    let half_width = (width + 1u) / 2u;
+    let j = k / half_width;
+    let i = 2u * (k % half_width) + ((colour + j) & 1u);
+    if (j >= height || i >= width) { return NONE; }
+    return j * width + i;
+}
+
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
 // takes the impulse that would stop its shear, clamped to the interval the Mohr-Coulomb disc leaves it with the other
 // component at its point held, |own| <= sqrt(bound^2 - other^2) (ADR 0044, ADR 0090): the row's own minimum of the
@@ -338,14 +347,11 @@ fn law(r: u32, ot: f32) -> f32 {
 @compute @workgroup_size(256)
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    var r: u32;
-    if (cfg.a < 2u) {
-        if (k >= P.ncell || ((k % P.nx + k / P.nx) & 1u) != cfg.a) { return; }
-        r = k;
-    } else {
-        if (k >= nn() || ((k % (P.nx + 1u) + k / (P.nx + 1u)) & 1u) != cfg.a - 2u) { return; }
-        r = P.ncell + k;
-    }
+    let width = select(P.nx + 1u, P.nx, cfg.a < 2u);
+    let height = select(P.ny + 1u, P.ny, cfg.a < 2u);
+    let local = colour_row(k, width, height, cfg.a & 1u);
+    if (local == NONE) { return; }
+    let r = select(P.ncell, 0u, cfg.a < 2u) + local;
     let o = row(r);
     if (o.bound <= 0.0) { return; }
     let st = stiffness(o);

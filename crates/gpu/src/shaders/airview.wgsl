@@ -7,7 +7,7 @@
 @group(0) @binding(4) var<storage, read_write> q: array<i32>;
 @group(0) @binding(5) var<storage, read_write> heat: array<f32>;
 
-const NQ: u32 = 6u;
+const NQ: u32 = 9u;
 // Soot's mass extinction coefficient, m2/kg: 8.6 m2/g for flame soot at 633 nm (Mulholland and Croarkin 2000).
 const SOOT_EXT: f32 = 8600.0;
 // Fog droplets of 10 um: 3 / (2 rho_w r), m2/kg.
@@ -59,14 +59,16 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     let per_m3 = heat[7] / volume / depth;
     let soot = max(sample(3u, g, nx, ny), 0.0) * per_m3;
     let steam = max(sample(4u, g, nx, ny), 0.0) * per_m3;
+    let dust = max(sample(5u, g, nx, ny), 0.0) * heat[16] / (volume * depth);
+    let a_dust = 1.0 - exp(-heat[17] * dust * P.s * depth);
     // Seen through the box's own depth, one pixel, as the air's densities are reckoned (Robin, 2026-10-08: a tenth of a
     // metre drew the smoke and fog 6.7 times too thick at 1.5 cm).
     let a_soot = 1.0 - exp(-SOOT_EXT * soot * P.s * depth);
     // No visible soot and no steam cannot change this pixel: skip the caloric inverse in clear air.
-    if (a_soot < 0.004 && steam <= 0.0) { return; }
+    if (a_soot < 0.004 && steam <= 0.0 && a_dust < 0.004) { return; }
     let t = heat[1] + air_temperature_rise(sample(0u, g, nx, ny) * bitcast<f32>(cfg.a) / heat[6], heat[27]) + 20.0;
     var a_fog = (1.0 - exp(-FOG_EXT * max(steam - saturation(t), 0.0) * P.s * depth)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
-    if (a_soot < 0.004 && a_fog < 0.004) { return; }
+    if (a_soot < 0.004 && a_fog < 0.004 && a_dust < 0.004) { return; }
     let w = img[c];
     // Laid over premultiplied: the same mix over matter, and over clear air (`clear`, alpha under 0xfe) the fog and
     // smoke are what covers the page's backdrop.
@@ -75,7 +77,7 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     // drew as white squares in the water; the boil shows as bubbles instead (overlay.wgsl). Stills without `clear`
     // (air_look.rs `paint`) draw it everywhere, as before.
     if (ctl.clear != 0u && !see) { a_fog = 0.0; }
-    if (a_soot < 0.004 && a_fog < 0.004) { return; }
+    if (a_soot < 0.004 && a_fog < 0.004 && a_dust < 0.004) { return; }
     var a = select(1.0, f32(w >> 24u) / 255.0, see);
     var o = vec3<f32>(f32(w & 255u), f32((w >> 8u) & 255u), f32((w >> 16u) & 255u)) / 255.0;
     o = mix(o, vec3<f32>(0.88, 0.9, 0.92), a_fog);
@@ -83,6 +85,9 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     let hot = clamp((t - 500.0) / 400.0, 0.0, 1.0);
     o = mix(o, mix(SMOKE, glow(t), hot), a_soot);
     a = a * (1.0 - a_soot) + a_soot;
+    // MODEL mineral tint; dust is its own mass, not soot or vapour.
+    o = mix(o, vec3<f32>(0.56, 0.45, 0.31), a_dust);
+    a = a * (1.0 - a_dust) + a_dust;
     let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
     let alpha = select(w & 0xff000000u, min(u32(round(a * 255.0)), 0xfdu) << 24u, see);
     img[c] = alpha | b.x | (b.y << 8u) | (b.z << 16u);

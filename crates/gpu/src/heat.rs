@@ -248,7 +248,7 @@ impl Heat {
             h0[k + 1] = h;
         }
         let tool = gpu.storage("heat tool", (4 * (PILOT_AT + 4)) as u64);
-        let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
+        let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool, parts: b.parts, state: &state, capacity, reference_density: taken.rho_ref };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
         let sc = air_grid.scale;
         let mut header = [0.0; ROW];
@@ -279,6 +279,9 @@ impl Heat {
         header[25] = settings.heat.burn_kbeta_per_m;
         header[26] = sc.depth * s;
         header[27] = settings.air.heat_capacity_slope_per_k;
+        // Separate mineral-dust units use the scatter's integer mass scale, not the gas species' unit.
+        header[16] = taken.rho_ref * s * s * s / crate::granular::GRID_MASS_UNITS;
+        header[17] = 3.0 / (crate::granular::DUST_DENSITY_KG_M3 * crate::granular::DUST_DIAMETER_M);
         mats[0] = header;
         let mats_b = gpu.storage_init("heat materials", bytemuck::cast_slice(&mats));
         let nc = cfg.nx * cfg.ny;

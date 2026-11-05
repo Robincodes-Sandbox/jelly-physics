@@ -77,3 +77,8 @@ section.
 - Air face transport (#154,ADR0094): same Poisson/face gradient and wall divergence on GPU; CPU has no air step.
 
 - Cached plume geometry (#154,ADR0095): GPU-only scratch-buffer reuse at the tick boundary; CPU has no air step.
+
+- Granular pressure hose (#179, ADR0098): optional median grain/restitution/fines data is shared. GPU-only paired
+  nozzle agitation, bounded conservative contact-cell splash and exact mineral-dust transport/deposition. CPU
+  oracle unchanged. Port the contact contract after its gather and introduce an air mass owner before dust;
+  do not reuse soot as conserved mineral mass. Part.r flags/seed apply only when Part.b==0; beans retain their rest coordinate.

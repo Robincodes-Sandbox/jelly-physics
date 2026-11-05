@@ -1021,3 +1021,10 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
+
+## spray
+
+#179: measured granular nozzle spread, rebound and splash, then fines carried as dust by the air grid.
+Viewer: https://pixel-game-4.projects.localhost/b/spray/. Try a gravel hose into the floor or a wall, then sand
+and soil at normal and high pressure. Flight and dust retain exact parcel mass; source choices and limitations
+are in docs/adr/0098-granular-hose-contact.md, measurements and handover in docs/plans/spray.md.

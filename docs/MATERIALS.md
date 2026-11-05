@@ -142,7 +142,7 @@ Keys: bulk density kg/m3, friction angle phi, cohesion c, c_p, k.
 |---|---|---|---|---|---|---|---|---|---|
 | sand | 1600 / 1400 to 1700 dry bulk (grain 2650) | 33 / 30 to 35 | 0 / 0 dry; 1 to 5 kPa peak damp | 830 / 740 to 830 | 0.3 / 0.15 to 0.25 dry, 2 to 3 saturated [F12] | 2e6 / 1e7 to 1e8 [F7] | none / quartz melts 1713 C, about 140 kJ/kg [F10] | 5e6 | permeability 8.4e-12 m2 / K 8.25e-5 m/s (Carsel and Parrish 1988); no grain size or porosity keys |
 | gravel | 1800 / 1500 to 1800 | 40 / 38 to 42 | 0 / 0 | 840 / 840 | 0.5 / 0.4 to 0.6 | 2e6 / 1e7 and up [F7] | none | 10e6 | K 1e-2 to 1 m/s: drains at once |
-| soil (dry loam) | 1300 / 1100 to 1600 | 30 / 28 to 35 | 5000 / 5 to 20 kPa | 800 / 800 | 0.3 / 0.15 to 0.3 dry, 1 to 2 wet [F12] | 2e6 / 5e6 to 5e7 [F7] | none | 6e6 | moisture, mud, cracking absent |
+| soil (dry loam) | 1300 / 1100 to 1600 | 30 / 28 to 35 | 0 / 0 dry; few kPa damp | 800 / 800 | 0.3 / 0.15 to 0.3 dry, 1 to 2 wet [F12] | 2e6 / 5e6 to 5e7 [F7] | none | 6e6 | moisture, mud, cracking absent |
 | loose soil | 1200 / - | 32 / - | 0 / - | 800 | 0.3 | 2e6 | none | 5e6 | broken loam, impact debris |
 | turf | 1150 / 1000 to 1300 | 36 / - | 0 broken; 5 to 30 kPa rooted / same | 1400 / - | 0.4 / - | 2e6 | none / burns | 30e6 | |
 | snow (settled) | 300 / 200 to 400 | 38 / 30 to 45 | 1000 / 500 to 5000 | 2100 / 2100 | 0.2 / 0.1 to 0.5 | 5e5 / 1e6 to 3e7 [F7] | **spawns at 20 C; no melt** / melts 0 C, 334 kJ/kg [F5] | 1.5e6 | compaction to firn absent |
@@ -160,6 +160,14 @@ porosity).
 Grain density is not carried. A sand pixel is 1600 kg/m3 of bulk (a quartz grain is 2650 and the pore is air). Settling
 through water uses the bulk figure, 1.7x slower than a bed of quartz grains would (a gap under 2x, so not flagged). Once
 pores carry water the bulk figure must include it (section 4.2).
+
+Pressure-hose profiles (#179, ADR0098): optional `median_grain_m`, `restitution` and `fines_fraction` on grains.
+Sand0.4mm/0.3/1%, gravel8mm/0.4/0.5%, soil1mm/0.1/5%are MODEL profiles anchored in USDA/FHWA size/fines classes
+and bead-splash experiments, not measured material-specific hose data. `median_grain_m` does not enable the
+Ferguson/Church liquid-settling law. Nozzle rotations keep speed/KE; bounded contact cells conserve momentum and
+spend only incoming KE. Fine parcels transfer exact scatter mass units into a separate mineral-dust air quantity,
+settling as5um quartz by Stokes; deposits and outflow remain owned mass. Details, sources and before/after values:
+`docs/plans/spray.md`. Moisture-dependent dust and bonded soil clods wait for material-state work.
 
 ### 2.3 Solids
 

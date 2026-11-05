@@ -316,7 +316,7 @@ impl GpuMatter {
         let (vel, valid, vel2, valid2, dvel) =
             (gpu.storage("vel", w4(nf)), gpu.storage("valid", w4(nf)), gpu.storage("vel2", w4(nf)), gpu.storage("valid2", w4(nf)), gpu.storage("dvel", w4(nf)));
         let (b1, b2) = (gpu.storage("b1", w4(nc)), gpu.storage("b2", w4(nc)));
-        let stat = gpu.storage("stat and bounded spray bins", 4 * u64::from(4 + granular::BIN_WORDS * nc));
+        let stat = gpu.storage("stat and bounded spray bins", 4 * u64::from(granular::STAT_WORDS + (granular::BIN_WORDS + 1) * nc));
         let (old, oldv) = (gpu.storage("old", w4(nf)), gpu.storage("old valid", w4(nf)));
 
         let solver = Solver::new(
@@ -341,7 +341,7 @@ impl GpuMatter {
         let zero = gpu.pipe(&zero_m, "zero");
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
-        let mut tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
+        let mut tick_ops = vec![zero_op(&mut gpu, &stat, granular::STAT_WORDS)];
         let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 3 * nc)];
         let gp = |n: u32| groups(n);
         let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc, &rest]);
@@ -425,14 +425,16 @@ impl GpuMatter {
             .map(|id| {
                 let fl = fluidity.get(id).copied().unwrap_or(0.0);
                 table.get(jp_materials::MaterialId(id as u16)).map_or([0.0, 0.0, 0.0, fl, 0.0, 0.0, calm, 0.0], |m| {
-                    [m.grain_diameter_m, m.particle_density_kg_m3 / rho_ref, reference_nu, fl, m.median_grain_m, m.restitution, calm, 0.0]
+                    [m.grain_diameter_m, m.particle_density_kg_m3 / rho_ref, reference_nu, fl, m.median_grain_m, m.restitution, calm, m.fines_fraction]
                 })
             })
             .collect();
-        let settling = gpu.storage_init("grain settling materials", bytemuck::cast_slice(&settling));
+        let settling_host = settling;
+        let settling = gpu.storage_init("grain settling materials", bytemuck::cast_slice(&settling_host));
         let gs = [&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest, &friction_kept.gsum, &settling];
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
-        let spray = granular::Spray::new(&mut gpu, &g2p_m, gb, nc, capacity, ops.len());
+        let shifted = gpu.bind(&g2p_m, Cfg { a: 1, e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
+        let spray = granular::Spray::new(&mut gpu, &g2p_m, [gb, shifted], (nc, capacity), ops.len(), &settling_host);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
@@ -603,10 +605,14 @@ impl GpuMatter {
         }
         self.gpu.queue.submit([enc.finish()]);
         self.heat.collect(&self.gpu)?;
-        let stat = self.gpu.read(&self.stat, 4)?;
-        let v2 = f32::from_bits(u32::from_le_bytes([stat[0], stat[1], stat[2], stat[3]]));
-        self.vmax = v2.max(0.0).sqrt();
-        Ok(GpuStats { substeps: n, max_speed_m_s: self.vmax })
+        let bytes = self.gpu.read(&self.stat, 4 * u64::from(granular::STAT_WORDS))?;
+        let stat: &[u32] = bytemuck::try_cast_slice(&bytes).map_err(|e| e.to_string())?;
+        self.vmax = f32::from_bits(stat[0]).max(0.0).sqrt();
+        self.spray.vmax = f32::from_bits(stat[4]).max(0.0).sqrt();
+        if stat[5] != 0 || stat[6] != 0 {
+            return Err(format!("loose-flight guard: walk{}, finite/speed{}", stat[5], stat[6]));
+        }
+        Ok(GpuStats { substeps: n, max_speed_m_s: self.vmax.max(self.spray.vmax) })
     }
 
     /// Writes positions, velocities, affine terms and material back into `p`, which must be the particles the solver
@@ -641,3 +647,9 @@ impl GpuMatter {
 fn calm_speed(cfl: f32, h: f32, max_substep_s: f32, dt_s: f32) -> f32 {
     ((dt_s / max_substep_s).ceil() as u32).max(1) as f32 * cfl * h / dt_s
 }
+
+#[cfg(test)]
+mod dust_tests;
+
+#[cfg(test)]
+mod friction_colour_tests;

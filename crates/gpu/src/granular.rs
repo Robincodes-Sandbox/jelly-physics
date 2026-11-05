@@ -52,6 +52,8 @@ mod tests {
 
 /// Bounded contact neighbourhood:32 parcels/cell, plus its count; overflow uses unchanged MPM and is counted.
 pub(crate) const BIN_WORDS: u32 = 33;
+/// pressure vmax, contact counts, loose vmax, walk/finite guard counts, spare (common.wgsl).
+pub(crate) const STAT_WORDS: u32 = 8;
 pub(crate) const JET: u32 = 1;
 pub(crate) fn impact_seed(serial: u64) -> u8 {
     rng::random_u64(0, serial, 0, PURPOSE_JET + 1) as u8
@@ -61,15 +63,43 @@ pub(crate) struct Spray {
     pub ops: Vec<crate::kernels::Op>,
     pub at: usize,
     pub on: bool,
+    pub vmax: f32,
+    fines: Vec<u32>,
+    credit: Vec<u32>,
 }
 impl Spray {
-    pub fn new(gpu: &mut crate::kernels::Gpu, module: &crate::kernels::Module, bind: usize, cells: u32, capacity: u32, at: usize) -> Self {
+    /// Deterministic material quota: at most one parcel of error against the quantized fines share. Selection
+    /// assigns existing mass, never creates it; only an energetic impact releases a selected parcel.
+    pub fn fine_flag(&mut self, material: u16) -> u32 {
+        let Some(credit) = self.credit.get_mut(material as usize) else {
+            return 0;
+        };
+        *credit += self.fines[material as usize];
+        if *credit < FINES_QUOTA {
+            return 0;
+        }
+        *credit -= FINES_QUOTA;
+        2
+    }
+    pub fn new(
+        gpu: &mut crate::kernels::Gpu,
+        module: &crate::kernels::Module,
+        binds: [usize; 2],
+        (cells, capacity): (u32, u32),
+        at: usize,
+        profiles: &[[f32; 8]],
+    ) -> Self {
         use crate::kernels::{Op, groups};
-        let ops = [("spray_clear", cells), ("spray_bins", capacity), ("spray_resolve", cells)]
-            .into_iter()
-            .map(|(entry, n)| Op { pipe: gpu.pipe(module, entry), bind, groups: groups(n) })
-            .collect();
-        Self { ops, at, on: false }
+        let mut ops = Vec::new();
+        let pipes = ["spray_clear", "spray_bins", "spray_resolve"].map(|entry| gpu.pipe(module, entry));
+        // Two fixed shifted partitions cover contacts crossing a grid-cell boundary, without overlapping writers.
+        for bind in binds {
+            for (pipe, n) in pipes.into_iter().zip([cells, capacity, cells]) {
+                ops.push(Op { pipe, bind, groups: groups(n) });
+            }
+        }
+        let fines = profiles.iter().map(|p| (p[7] * FINES_QUOTA as f32).round() as u32).collect();
+        Self { ops, at, on: false, vmax: 0.0, fines, credit: vec![0; profiles.len()] }
     }
 }
 
@@ -149,4 +179,86 @@ pub struct Counts {
     pub fallback_cells: u32,
     pub collisions: u32,
     pub ejected_parcels: u32,
+}
+
+/// Whole-parcel material quotas, in1/65536ths of a parcel; not a per-pixel probability.
+const FINES_QUOTA: u32 = 65536;
+/// MODEL representative aerosol diameter5um. LLNL-TR-654366 section3.2.2 gives Stokes and mu at293K;
+/// quartz2650kg/m3: USGS SIR2008-5219. The generic mineral tint is a look choice.
+pub(crate) const DUST_DIAMETER_M: f32 = 5e-6;
+pub(crate) const DUST_DENSITY_KG_M3: f32 = 2650.0;
+const AIR_VISCOSITY_PA_S: f32 = 1.81e-5;
+pub(crate) const GRID_MASS_UNITS: f32 = (1u32 << 20) as f32;
+pub(crate) fn dust_settle_m_s(gravity: f32, air_density: f32) -> f32 {
+    gravity * (DUST_DENSITY_KG_M3 - air_density) * DUST_DIAMETER_M * DUST_DIAMETER_M / (18.0 * AIR_VISCOSITY_PA_S)
+}
+
+#[cfg(test)]
+mod flight_tests {
+    use crate::kernels::{Cfg, Dispatch, Op, device};
+    use crate::{Params, Part};
+    #[test]
+    fn loose_ejecta_keep_ballistic_motion_and_leave_the_pressure_grid() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let (mut gpu, _, _) = pollster::block_on(device(&instance, None)).expect("GPU for loose grain flight");
+        let params = gpu.storage_uniform(&Params {
+            nx: 8,
+            ny: 8,
+            ncell: 64,
+            np: 1,
+            h: 1.0,
+            s: 0.5,
+            top: 8.0,
+            ceil: 16.0,
+            g: 9.81,
+            grow: u32::MAX,
+            dt: 0.01,
+            ..Params::default()
+        });
+        let source = format!("{}{}", include_str!("shaders/g2p.wgsl"), include_str!("shaders/granular_contact.wgsl"));
+        let module = gpu.module("loose grain flight", &source, 10);
+        let buffers: Vec<_> = (0..10).map(|_| gpu.storage("loose input", 16384)).collect();
+        let refs: Vec<_> = buffers.iter().collect();
+        let bind = gpu.bind(&module, Cfg::default(), &params, &refs);
+        let op = Op { pipe: gpu.pipe(&module, "g2p"), bind, groups: Dispatch::Direct([1, 1]) };
+        let initial = Part { x: [3.25, 3.25], v: [2.0, 3.0], m: 1, r: 16 | 32, ..Part::default() };
+        gpu.queue.write_buffer(&buffers[0], 0, bytemuck::bytes_of(&initial));
+        let mut table = [0.0f32; 16];
+        table[8..].copy_from_slice(&[0.0, 0.0, 0.0, 0.0, 0.008, 0.4, 6.0, 0.0]);
+        gpu.queue.write_buffer(&buffers[9], 0, bytemuck::cast_slice(&table));
+        let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            gpu.encode(&mut pass, &[op]);
+        }
+        gpu.queue.submit([enc.finish()]);
+        let bytes = gpu.read(&buffers[0], 48).unwrap();
+        let flying: Part = bytemuck::pod_read_unaligned(&bytes);
+        assert!((flying.v[0] - 2.0).abs() < 1e-6);
+        assert!((flying.v[1] - (3.0 - 9.81 * 0.01)).abs() < 1e-5);
+        assert!((flying.x[0] - (3.25 + 2.0 * 0.01)).abs() < 1e-5);
+        assert!((flying.x[1] - (3.25 + flying.v[1] * 0.01)).abs() < 1e-5);
+        let bytes = gpu.read(&buffers[4], 32).unwrap();
+        let stat: &[u32] = bytemuck::cast_slice(&bytes);
+        assert_eq!(stat[0], 0, "loose velocity must not size the pressure CFL");
+        assert!(f32::from_bits(stat[4]) > 0.0);
+        assert_eq!(&stat[5..7], &[0, 0]);
+        let scatter = gpu.module("loose exclusion", include_str!("shaders/p2g.wgsl"), 5);
+        let bind = gpu.bind(&scatter, Cfg::default(), &params, &[&buffers[0], &buffers[5], &buffers[6], &buffers[7], &buffers[8]]);
+        let scatter = Op { pipe: gpu.pipe(&scatter, "p2g"), bind, groups: Dispatch::Direct([1, 1]) };
+        for loose in [true, false] {
+            let p = Part { r: if loose { 16 | 32 } else { 0 }, ..flying };
+            gpu.queue.write_buffer(&buffers[0], 0, bytemuck::bytes_of(&p));
+            gpu.queue.write_buffer(&buffers[6], 0, bytemuck::cast_slice(&[0u32; 64]));
+            let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            {
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+                gpu.encode(&mut pass, &[scatter]);
+            }
+            gpu.queue.submit([enc.finish()]);
+            let bytes = gpu.read(&buffers[6], 256).unwrap();
+            let counts: &[u32] = bytemuck::cast_slice(&bytes);
+            assert_eq!(counts.iter().sum::<u32>(), u32::from(!loose));
+        }
+    }
 }

@@ -36,6 +36,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
             &[
                 "grain_diameter_m",
                 "median_grain_m",
+                "fines_fraction",
                 "restitution",
                 "particle_density_kg_m3",
                 "melted",
@@ -83,6 +84,9 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         }
         if !m.median_grain_m.is_finite() || !(0.0..=0.1).contains(&m.median_grain_m) {
             return fail("median_grain_m must be finite in0..0.1m".into());
+        }
+        if !m.fines_fraction.is_finite() || !(0.0..=0.25).contains(&m.fines_fraction) || (m.fines_fraction > 0.0 && m.median_grain_m == 0.0) {
+            return fail("fines_fraction needs a median_grain_m profile and a finite share0..0.25".into());
         }
         // Dissolving (ADR 0053): all its keys or none, positive, into a liquid in the table.
         let solute = [m.solubility_kg_kg, m.diffusivity_m2_s, m.grain_m, m.crystal_density_kg_m3, m.solution_density_kg_m3];

@@ -15,7 +15,9 @@ const SPRAY_STOP_KE: f32 = 0.5;
 const SPRAY_ANGLE_RAD: f32 = 1.04719755;
 const SPRAY_ANGLE_SPREAD_RAD: f32 = 0.34906585;
 
-fn spray_bin(c: u32) -> u32 { return 4u + SPRAY_BIN_WORDS * c; }
+fn spray_width() -> u32 { return (P.nx + cfg.a + 1u) / 2u; }
+fn spray_cells() -> u32 { return spray_width() * ((P.ny + cfg.a + 1u) / 2u); }
+fn spray_bin(c: u32) -> u32 { return SIM_STATS_WORDS + SPRAY_BIN_WORDS * c; }
 fn spray_uniform(r: u32) -> f32 { return (f32((r >> 8u) & 255u) + 0.5) / 256.0; }
 fn spray_grid(p: Part) -> vec2<f32> {
     let g = grid_xy(p.x);
@@ -28,16 +30,21 @@ fn spray_grid(p: Part) -> vec2<f32> {
 @compute @workgroup_size(256)
 fn spray_clear(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
-    if (c < P.ncell) { atomicStore(&stat[spray_bin(c)], 0u); }
+    if (c < P.ncell) {
+        atomicStore(&stat[spray_bin(c)], 0u);
+        atomicStore(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + c], 0u);
+    }
 }
 @compute @workgroup_size(256)
 fn spray_bins(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
-    if (p.x.y < 0.0 || in_band(p.x) || settling[p.m & 0xffffu].impact.x <= 0.0) { return; }
+    if (p.x.y < 0.0 || in_band(p.x) || loose_flight(p.b, p.r)) { return; }
     let g = grid_xy(p.x);
-    let c = u32(g.y) * P.nx + u32(g.x);
+    atomicAdd(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + u32(g.y) * P.nx + u32(g.x)], 1u);
+    if (p.b != 0u || settling[p.m & 0xffffu].impact.x <= 0.0) { return; }
+    let c = ((u32(g.y) + cfg.a) / 2u) * spray_width() + (u32(g.x) + cfg.a) / 2u;
     let n = atomicAdd(&stat[spray_bin(c)], 1u);
     if (n < SPRAY_CELL_MAX) { atomicStore(&stat[spray_bin(c) + 1u + n], k); }
 }
@@ -54,7 +61,7 @@ fn spray_calm_scale(com: vec2<f32>, relative: vec2<f32>, calm: f32) -> f32 {
 @compute @workgroup_size(256)
 fn spray_resolve(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
-    if (c >= P.ncell) { return; }
+    if (c >= spray_cells()) { return; }
     let n = atomicLoad(&stat[spray_bin(c)]);
     if (n < 2u) { return; }
     if (n > SPRAY_CELL_MAX) { atomicAdd(&stat[1], 1u); return; }
@@ -64,7 +71,8 @@ fn spray_resolve(@builtin(global_invocation_id) id: vec3<u32>) {
         ids[a] = atomicLoad(&stat[spray_bin(c) + 1u + a]);
         let p = parts[ids[a]];
         let profile = settling[p.m & 0xffffu].impact;
-        has_incident = has_incident || ((p.r & SPRAY_JET) != 0u && p.v.y < 0.0 && dot(p.v,p.v) > SPRAY_FROUDE_MIN * SPRAY_FROUDE_MIN * P.g * profile.x);
+        let incoming = select(p.v, p.cu, (p.r & SPRAY_SOLVED) != 0u);
+        has_incident = has_incident || ((p.r & SPRAY_JET) != 0u && incoming.y < 0.0 && dot(incoming,incoming) > SPRAY_FROUDE_MIN * SPRAY_FROUDE_MIN * P.g * profile.x);
     }
     if (!has_incident) { return; }
     // Stable particle order, independent of the append order. No partial neighbourhood is ever used.
@@ -78,7 +86,7 @@ fn spray_resolve(@builtin(global_invocation_id) id: vec3<u32>) {
     var momentum = vec2<f32>(0.0); var total = 0.0; var energy = 0.0;
     for (var a = 0u; a < SPRAY_CELL_MAX && a < n; a++) {
         let p = parts[ids[a]];
-        v[a] = p.v + vec2<f32>(0.0, -grav(c / P.nx) * P.dt);
+        v[a] = select(p.v + vec2<f32>(0.0, -grav(u32(grid_xy(p.x).y)) * P.dt), p.cu, (p.r & SPRAY_SOLVED) != 0u);
         mass[a] = 1.0 + p.d;
         total += mass[a]; momentum += mass[a] * v[a]; energy += mass[a] * dot(v[a],v[a]);
         let profile = settling[p.m & 0xffffu].impact;
@@ -133,9 +141,47 @@ fn spray_resolve(@builtin(global_invocation_id) id: vec3<u32>) {
         var q = parts[ids[a]];
         q.cu = com + scale * (v[a] - com);
         q.r |= SPRAY_SOLVED;
-        if (selected[a]) { q.r = (q.r & ~SPRAY_JET) | SPRAY_IMPACT; }
+        if (selected[a]) {
+            q.r = (q.r & ~SPRAY_JET) | SPRAY_IMPACT;
+            if (dot(q.cu, normal) > 0.0) { q.r = (q.r & ~LOOSE_CLEAR) | LOOSE_FLIGHT; }
+        }
         q.m &= 0x7fffffffu;
         parts[ids[a]] = q;
     }
     atomicAdd(&stat[2], 1u); atomicAdd(&stat[3], ejected);
+}
+
+// Same half-pixel walk and WALK displacement ceiling as g2p. A launched parcel ignores its source bed until it
+// reaches free space, then rejoins the pressure solve on its next contact. This is explicit launch ownership,
+// not the deferred neighbour-density DEM switch.
+const LOOSE_MOVE_STEPS: u32 = u32(4.0 * WALK) + 1u;
+fn loose_occupied(x: vec2<f32>) -> bool {
+    if (in_band(x)) { return false; }
+    let g = grid_xy(x);
+    return atomicLoad(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + u32(g.y) * P.nx + u32(g.x)]) > 0u;
+}
+fn loose_move(q: ptr<function, Part>, dx: vec2<f32>) {
+    var p = *q;
+    let steps = u32(2.0 * max(abs(dx.x), abs(dx.y)) / P.s) + 1u;
+    let st = dx / f32(steps);
+    for (var n = 0u; n < LOOSE_MOVE_STEPS && n < steps; n++) {
+        let next = p.x + st;
+        if (solid_at(next)) {
+            let incoming = p.v;
+            sweep(&p, st);
+            let restitution = settling[p.m & 0xffffu].impact.y;
+            if (p.v.x == 0.0) { p.v.x = -restitution * incoming.x; }
+            if (p.v.y == 0.0) { p.v.y = -restitution * incoming.y; }
+            if (dot(p.v,p.v) < P.g * P.s) { p.r = (p.r & ~LOOSE_FLIGHT) | SPRAY_JET; }
+            break;
+        }
+        let occupied = loose_occupied(next);
+        if (!occupied) { p.r |= LOOSE_CLEAR; }
+        if (occupied && (p.r & LOOSE_CLEAR) != 0u) {
+            p.r = (p.r & ~LOOSE_FLIGHT) | SPRAY_JET;
+            break;
+        }
+        p.x = next;
+    }
+    *q = p;
 }

@@ -123,7 +123,7 @@ pub struct Rows {
 const BRUSH_WEIGHT: f32 = 0.35;
 /// The bytes read back each tick: the solver's stat, then the tally's first four words.
 const TALLY_BYTES: u64 = 16;
-const STAT_BYTES: u64 = 16;
+const STAT_BYTES: u64 = 4 * crate::granular::STAT_WORDS as u64;
 
 pub struct Live {
     pub matter: GpuMatter,

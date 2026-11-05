@@ -76,8 +76,13 @@ pub(crate) fn ops(
         ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
     }
     let sweep = gpu.pipe(&m, "sweep");
-    let colours: Vec<Op> =
-        (0..4u32).map(|a| Op { pipe: sweep, bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs), groups: groups(if a < 2 { nc } else { nn }) }).collect();
+    let colours: Vec<Op> = (0..4u32)
+        .map(|a| Op {
+            pipe: sweep,
+            bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs),
+            groups: groups(if a < 2 { nx.div_ceil(2) * ny } else { (nx + 1).div_ceil(2) * (ny + 1) }),
+        })
+        .collect();
     for _ in 0..sweeps {
         ops.extend_from_slice(&colours);
     }

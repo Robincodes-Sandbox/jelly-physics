@@ -76,7 +76,7 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
     if (k >= P.np) { return; }
     let p = parts[k];
     // In the overhead band (ADR 0078): never counted nor put to sleep, only waking what it is about to fall into.
-    let band = in_band(p.x);
+    let band = in_band(p.x) || loose_flight(p.b, p.r);
     // Taken by the crossing (y below zero) or out of the box: a leaver, gone this tick.
     let g = (p.x - vec2<f32>(P.ox, P.oy)) / P.h;
     if (!band && !(p.x.y >= 0.0 && all(g >= vec2<f32>(0.0)) && all(g < vec2<f32>(f32(P.nx), f32(P.ny))))) { return; }

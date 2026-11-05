@@ -131,3 +131,102 @@ rebound/ejection speed and count, and calm. All GPU-crate tests, including loop 
 shader spray.wgsl is preserved; contact is granular_contact.wgsl. The same six live fixtures are running to
 `target/spray/splash/`; no claim about live ejecta until they finish. Counters distinguish collisions, outgoing
 parcels and counted fallback cells. No guard or band changed. Dust comes next, from owned material fines.
+
+Contact live repeat complete (202759d binary; small CSV/PNG captures):
+
+```
+gravel-23: ejecta mean246.76/sample, speed median0.761 p901.313 max7.349m/s; waited tick15.546ms; max collision/eject/fallback counts [228, 37, 95]
+gravel-6: ejecta mean1.40/sample, speed median0.645 p900.784 max0.999m/s; waited tick6.121ms; max collision/eject/fallback counts [13, 3, 2]
+sand-23: ejecta mean1067.64/sample, speed median0.803 p901.771 max13.775m/s; waited tick17.215ms; max collision/eject/fallback counts [280, 161, 100]
+sand-6: ejecta mean1.72/sample, speed median0.572 p900.650 max0.755m/s; waited tick6.527ms; max collision/eject/fallback counts [22, 16, 1]
+soil-23: ejecta mean1307.80/sample, speed median0.816 p902.241 max12.256m/s; waited tick16.851ms; max collision/eject/fallback counts [310, 104, 126]
+soil-6: ejecta mean3.24/sample, speed median0.574 p900.637 max1.729m/s; waited tick6.080ms; max collision/eject/fallback counts [15, 9, 1]
+```
+All runs stayed within the original guards. Fallback includes a full contact cell or a COM above calm; both retain ordinary MPM.
+
+## Dust contract (implementation in flight)
+
+A granular row's optional `fines_fraction` allocates whole source parcels with a deterministic1/65536-parcel
+quota, not a per-pixel probability. Sand1%, gravel0.5%, soil5% are MODEL aerosolizable shares. FHWA's clean
+sand/gravel classes have<5%passingNo200; that is a range anchor, not a measured airborne fraction. Soil5%is a
+model subset of its silt/clay. Only an energetic contact releases a selected parcel. Until accepted into the air
+inbox it remains owned matter; a full/closed destination counts a refusal and leaves that matter intact.
+
+Mineral dust has its own carried quantity, not soot. Its unit is rho_reference*s^3/2^20kg, the scatter's fixed-point
+mass unit. Whole-parcel removal and inbox addition transfer the same integer units. Conservative donor-cell fluxes
+carry it with the air; each face also limits donor mass and receiver capacity. A solid below receives a deposited
+dust account; covered dust deposits locally, never drains through a wall. Deposits and injected/outflow tallies
+use low/high32-bit words. An energetic parcel's enthalpy follows its mass into the air. Phase changes clear its
+old nozzle profile before a liquid can be emitted as mineral dust.
+
+Representative mineral fines are5um diameter (MODEL), density2650kg/m3 (quartz, USGS SIR2008-5219
+https://pubs.usgs.gov/sir/2008/5219/pdf/SIR08-5219_508.pdf). Stokes settling uses g(rho_p-rho_air)d^2/(18mu),
+mu1.81e-5Pa s at293K, LLNL-TR-654366 section3.2.2:
+https://narac.llnl.gov/sites/narac/files/2024-02/LLNL-TR-654366.pdf . One mineral tint is a look choice;
+this is not a per-mineral optical spectrum. The production law test checks exact dust+grain mass, Stokes centroid
+fall and wall blocking. A blocked-face test caught double counting and is being rerun after correcting that face.
+
+## Next stage, explicitly not built here
+
+- **Dense/dilute coupling**: Yue et al., *Hybrid Grains*, TOG37(6),283,2018:
+  https://www.cg.it.aoyama.ac.jp/yonghao/siga18/abstsiga18.html . MPM handles the packed interior; discrete contact
+  handles the free surface and dilute flight. Use occupancy/packing hysteresis to avoid switching every substep,
+  stable parcel IDs, and one motion/mass owner through enrichment/homogenization. Bound pair lists and log overflow;
+  fast grains remain off the pressure solve until their full rim speed is calm. Tests: transition mass/momentum,
+  drag/terminal speed in air, angle/count/speed distributions, repose and no new creep. This branch's bounded hose
+  contact cell is a closure inside MPM, not that general density-based switch.
+- **Soil clods**: depend on cohesive equilibrium (#183), moisture (#160/#139) and material-state bonds/damage (#169).
+  Add history-dependent bond strength and a fracture-work account, then let impact energy break a bonded region into
+  clods and fines. Per material-state.md use a damage field rather than an unbounded pair-bond graph. Verify clod
+  mass, fracture energy, residual motion and damp wall slabs. Do not imitate slabs with random particle deletion.
+- **Per-particle grain size**: draw a bounded size distribution at the source, record the seed/size with the parcel,
+  and use it consistently in nozzle agitation, splash, air drag, permeability, settling and look. Size segregation
+  needs its own law/case. Version any extended particle/save record; Part.r is typed flags/seed only when Part.b==0; beans keep their packed rest coordinate.
+  Existing `grain_diameter_m` stays the liquid-settling opt-in until a deliberate unified contract replaces it.
+
+
+### Latest verification work
+
+Dust's exact integer ledger passes every tick in all six5s hose runs (target/spray/after). The production GPU suite
+passes mass, momentum, KE, Stokes fall, wall blocking, full-inbox ownership, bean-state exclusion and shader loops.
+Native/wasm clippy pass; all three web builds completed before the following refinement, so rebuild them again.
+Review of weak normal-pressure rebounds exposed contact loss across one grid-cell boundary. Candidate now uses
+two fixed shifted2x2-cell contact patches (same32-parcel ceiling), with separate non-overlapping writers in each
+pass. Resolved velocities feed the second pass and gravity is applied once. Dust drag KE is transferred to heat.
+The updated law suite is running at target/spray/laws-final.txt; build/pilot/live comparisons still pending.
+No guard, case band or mass has changed. Do not claim this refinement reviewed until it has run.
+
+A browser fixture tools/spray-stills.mjs captures the same12cm gravel hose against the right wall on high before
+and after, at2Hz PNG /10Hz stats, with frame intervals reduced online. It also makes an8-frame strip. The native
+before captures are retained in Movies/jelly-spray/before. Recheck disk before captures (last15GiB free).
+
+### Explicit ejecta flight candidate (latest resume point)
+
+Single-cell/shifted-patch impulses were damped again by the next PIC gather: normal-pressure outgoing speed stayed
+about1m/s despite correct instantaneous laws. Ejected parcels now have explicit flight ownership in Part.r (only
+when b==0). p2g/friction/sleep exclude that flight from dense matter; g2p reuses the bounded gravity/drag walk until
+it leaves the source bed and touches coupled matter again. Solid rebounds use row restitution and subpixel hops
+return to dense contact. This is an explicit launch state on the GPU, not an automatic density-based MPM/DEM switch.
+Mass stays in the same parcel. Flight speeds have a separate50m/s/nonfinite/walk guard, are still exposed to the
+viewer guard, and do not size pressure CFL while airborne. Re-entry publishes its speed for ordinary CFL sizing.
+The unchanged WALK ceiling also bounds the flight. No guard is loosened.
+
+Latest checks pending: target/spray/laws-flight.txt (GPU laws, now includes pressure-grid exclusion and ballistic
+motion), build-flight.txt, clippy-wasm-flight.txt, build-web-flight.txt. Source is not yet committed after202759d.
+Next: inspect those logs, run a gravel pilot, then final six-run capture; gate, budget, commit/push rebuilt web,
+central branch viewer, viewer/pad/layout/game checks. tools/guns-stills.mjs --hose routes to spray-stills.mjs so
+other worktrees' gpuwait sees the capture. Baseline high wall capture completed in target/spray/web-before:
+mean20.47ms/max108.4ms (includes screenshot disturbance), before sourcec9d9f50;8compressed frames plus strip.
+A temporary baseline viewer at pixel-game-4/public/capture-spray-baseline-20261105 must be trashed after copying
+its captures to Movies. Last free disk15GiB. Keep STATE.md untouched. Then objects1b/1c; Darcy untouched.
+
+### Gate-green source checkpoint
+
+Full gate now passes196/0/3; all three web builds are rebuilt. The loose-flight law verifies ballistic velocity,
+position and pressure-grid exclusion, while separate guard counters still cover its speed/finite/walk state.
+A3s normal-pressure gravel pilot now gives8.07outgoing parcels/sample, max2.445m/s (the5s baseline0.32/0.576;
+this pilot is not the final matched comparison). Dust ledger closes every tick. target/spray/flight-pilot/ holds
+small CSV/PNG evidence. Dry friction now uses the same verified packed-lane layout as cohesion, retaining its own
+law and0Pa soil; production odd/even coverage passes. Final matched six-run capture, regressions and budget are
+running in /tmp/spray-final-validation.sh; logs target/spray/{gate,cases,budget}.txt and final/. Browser checks and
+final handover remain pending. No case band, allocation, substep cap, loop ceiling or runaway guard changed.

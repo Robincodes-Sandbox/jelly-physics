@@ -124,20 +124,28 @@ fn fly(k: u32, q: Part) {
         parts[k] = p;
         return;
     }
-    p.v.y -= grav(P.ny - 1u) * P.dt;
+    let ballistic = loose_flight(p.b, p.r);
+    let row = select(P.ny - 1u, u32(grid_xy(p.x).y), !in_band(p.x));
+    p.v.y -= grav(row) * P.dt;
     let kd = P.kd / max(1.0 + p.d, 0.01);
     p.v = p.v / (1.0 + kd * length(p.v) * P.dt);
     p.cu = vec2<f32>(0.0);
     p.cv = vec2<f32>(0.0);
+    if (ballistic && !all(abs(p.v) <= vec2<f32>(LOOSE_GUARD_M_S))) {
+        atomicAdd(&stat[6], 1u); p.v = vec2<f32>(0.0);
+    }
     var dx = P.dt * p.v;
     let far = max(abs(dx.x), abs(dx.y));
     if (!(far <= WALK * P.h)) {
+        if (ballistic) { atomicAdd(&stat[5], 1u); }
         dx = select(vec2<f32>(0.0), dx * (WALK * P.h / far), far > 0.0);
         p.v = vec2<f32>(0.0);
     }
-    sweep(&p, dx);
+    if (ballistic) { loose_move(&p, dx); } else { sweep(&p, dx); }
     parts[k] = p;
-    atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v)));
+    // Off-pressure ejecta do not size the pressure solve's CFL; their own walk remains under the same ceiling.
+    if (ballistic) { atomicMax(&stat[4], bitcast<u32>(dot(p.v, p.v))); }
+    if (!ballistic || !loose_flight(p.b, p.r)) { atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v))); }
 }
 
 @compute @workgroup_size(256)
@@ -145,7 +153,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     var p = parts[k];
-    if (in_band(p.x)) { fly(k, p); return; }
+    if (in_band(p.x) || (loose_flight(p.b, p.r) && (p.r & SPRAY_SOLVED) == 0u)) { fly(k, p); return; }
     let g = grid_xy(p.x);
     if (frozen(p.m, rest[u32(g.y) * P.nx + u32(g.x)])) { return; }
     let k4 = 4.0 / (P.h * P.h);
@@ -168,7 +176,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     } else {
         p.v = vg;
     }
-    let collision = (p.r & SPRAY_SOLVED) != 0u;
+    let collision = p.b == 0u && (p.r & SPRAY_SOLVED) != 0u;
     let resolved = p.cu;
     p.cu = k4 * gu.yz;
     p.cv = k4 * gv.yz;

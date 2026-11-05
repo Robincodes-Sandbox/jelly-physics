@@ -71,3 +71,12 @@ fn air_heat_ratio(dt: f32, beta: f32) -> f32 { return dt * (1.0 + 0.5 * beta * d
 fn air_temperature_rise(h: f32, beta: f32) -> f32 {
     return 2.0 * h / (1.0 + sqrt(max(1.0 + 2.0 * beta * h, 0.0)));
 }
+
+// Explicitly launched loose-grain flight (#179). Beans use r for a local rest coordinate instead.
+const LOOSE_FLIGHT: u32 = 16u;
+const LOOSE_CLEAR: u32 = 32u;
+fn loose_flight(b: u32, r: u32) -> bool { return b == 0u && (r & LOOSE_FLIGHT) != 0u; }
+
+// Counter header shared with granular::STAT_WORDS. Loose flight has its own guard reading, not pressure CFL.
+const SIM_STATS_WORDS: u32 = 8u;
+const LOOSE_GUARD_M_S: f32 = 50.0;

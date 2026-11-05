@@ -9,6 +9,13 @@ import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
+// The hose benchmark shares this watched entrypoint so other worktrees' gpuwait sees it.
+if (process.argv[2] === '--hose') {
+  process.argv.splice(2, 1);
+  await import('./spray-stills.mjs');
+  process.exit(0);
+}
+
 const [url, material, out, gun = 'rifle', belowArg = '0', holdArg = '2'] = process.argv.slice(2);
 if (!url || !material || !out) { console.log('node tools/guns-stills.mjs <url> <material> <out.png> [gun] [below] [hold_s]'); process.exit(2); }
 const below = Number(belowArg), hold = Number(holdArg);
