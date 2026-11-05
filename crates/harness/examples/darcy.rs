@@ -109,6 +109,7 @@ fn run(c: &Case) -> Result<bool, String> {
     sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let (w, h) = (1225u32, 672u32);
     let mut live = Live::headless(w, h, &sim.world, &sim.table, &sim.settings, 400_000)?;
+    live.dry_start();
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     let s = sim.settings.pixel_size_m;
     let hz = sim.settings.tick_hz;
@@ -185,7 +186,8 @@ fn run(c: &Case) -> Result<bool, String> {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| Path::new(&std::env::var("HOME").expect("HOME for stills")).join("Movies/jelly-darcy"));
     std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
-    let mut csv = String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,held_px,bed_held_px,wet_theta,f_m,front_px,sand_out_n,liquid_out_n,liquid_vmax_m_s,substeps\n");
+    let mut csv =
+        String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,held_px,bed_held_px,wet_theta,f_m,front_px,sand_out_n,liquid_out_n,liquid_vmax_m_s,substeps\n");
     let ticks = (RUN_S * hz as f32) as u32;
     let (mut n0, mut f_end, mut mass_ok, mut front_end, mut out_end) = (None, 0.0, true, 0, 0);
     let mut units0: Option<u64> = None;
@@ -277,7 +279,9 @@ fn run(c: &Case) -> Result<bool, String> {
         match n0 {
             None if k >= judged => n0 = Some(counts),
             None => {}
-            Some(c0) if (pores.is_some() && c0.1 != counts.1) || (pores.is_none() && c0 != counts && (c.liquid != "lava" || c0.0 + c0.1 != nl + ns + nb)) => mass_ok = false,
+            Some(c0) if (pores.is_some() && c0.1 != counts.1) || (pores.is_none() && c0 != counts && (c.liquid != "lava" || c0.0 + c0.1 != nl + ns + nb)) => {
+                mass_ok = false
+            }
             _ => {}
         }
         let _ = writeln!(csv, "{t:.4},{nl},{ns},{nb},{pore},{held:.4},{bed_held:.4},{wet_theta:.4},{f:.6e},{front},{out_n},{lout},{vmax:.4},{}", live.substeps);

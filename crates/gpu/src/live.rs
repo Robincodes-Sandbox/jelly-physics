@@ -292,7 +292,8 @@ impl Live {
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
         let initial = matter.taken.parts_of(world)?;
-        let initial_state = crate::heat::states_of(world);
+        let mut initial_state = crate::heat::states_of(world);
+        crate::pore::wet_spawn(world, table, settings.pixel_size_m, &mut initial_state);
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
             size: STAT_BYTES + TALLY_BYTES,
@@ -361,6 +362,17 @@ impl Live {
         c.offx = 0.5 * (c.sw - vw * c.scale);
         c.offy = 0.5 * (c.sh - vh * c.scale);
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// Starts every grain dry, undoing `pore::wet_spawn`'s saturated sea beds, for a measure of water soaking into a
+    /// bed placed under it (the darcy example); before the first tick, and kept by `reset`.
+    pub fn dry_start(&mut self) {
+        for s in &mut self.initial_state {
+            if s.w & 0xff00_0000 == crate::pore::WATER_BYTE {
+                s.w = 0;
+            }
+        }
+        self.matter.heat.upload(&self.matter.gpu.queue, &self.initial_state);
     }
 
     /// Back to the particles the view was built with.

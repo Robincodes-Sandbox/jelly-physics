@@ -49,6 +49,8 @@ pub struct Sample<'a> {
     /// The look's slope per material id (`Look::slopes`): how a surface word names what stands there.
     pub slopes: &'a [f32],
     pub water: u16,
+    /// Per particle its `State.w`, pore water in a grain (pixel-game-4#160); empty where not read.
+    pub held: &'a [u32],
     pub vmax: f32,
     pub substeps: u32,
     /// Costs measured at this sample, by name: `view_ms`, `view_ms:<kernel>`, `cross_ms`, `sleep_ms`.
@@ -172,8 +174,11 @@ fn chosen_at<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (usize, 
     })
 }
 
+/// The filter's particles; for water, with the pore water its grains hold, so a sea soaking in is not lost.
 fn matter(s: &Sample, fl: &Filter) -> f64 {
-    chosen(s, fl).map(|c| weight(c.0)).sum()
+    let held = |k: usize| s.held.get(k).filter(|w| *w >> 24 == 1).map_or(0.0, |w| f64::from(w & 0x00ff_ffff) / f64::from(1u32 << 23));
+    let pores = if fl.material == Some(s.water) { chosen_at(s, &Filter { material: None, ..*fl }).map(|(k, c)| held(k) * weight(c.0)).sum() } else { 0.0 };
+    chosen(s, fl).map(|c| weight(c.0)).sum::<f64>() + pores
 }
 
 /// Median and the 10th to 90th percentile spread: a wave or a tilt shows, a dimple a few columns wide where a drop

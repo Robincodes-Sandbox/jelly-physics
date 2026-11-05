@@ -6,6 +6,7 @@
 use crate::kernels::{Cfg, Gpu, Op, groups};
 use crate::taken::Taken;
 use jp_materials::{Family, MaterialId, Settings, Table};
+use jp_world::World;
 
 /// Words a cell keeps and words a material's row (pore.wgsl `NW`, `ROWW`).
 const NW: u32 = 10;
@@ -38,20 +39,8 @@ fn rows(table: &Table, taken: &Taken, settings: &Settings) -> (Vec<[f32; ROWW]>,
         let Some((_, base)) = taken.of(id) else { continue };
         // Darcy: K = k rho g / mu for the fluid in this grain's pores, as stage 0's slip.
         let ks = m.permeability_m2 * water.density_kg_m3 * settings.gravity_m_s2 / water.viscosity_pa_s.max(1e-6);
-        rows[id as usize] = [
-            1.0,
-            p.porosity,
-            p.residual,
-            p.vg_alpha_per_m,
-            p.vg_n,
-            p.suction_m,
-            ks,
-            p.field_capacity(ks),
-            base,
-            water.density_kg_m3 / taken.rho_ref,
-            0.0,
-            0.0,
-        ];
+        rows[id as usize] =
+            [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, p.suction_m, ks, p.field_capacity(ks), base, water.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
         any = true;
         for to in [m.phase.lo_to, m.phase.hi_to].into_iter().flatten() {
             let t = table.get(to);
@@ -104,6 +93,31 @@ impl Pore {
             gpu.queue.write_buffer(&self.tab, 0, bytemuck::cast_slice(&self.header));
         }
         gpu.encode(pass, &self.ops);
+    }
+}
+
+/// The pore water a world starts with, into `states` (one per particle): a pore grain takes its particle's
+/// `moisture` (theta, the stage 6 slider's spawn point), and one with liquid water anywhere above it in its pixel
+/// column starts saturated, as a sea bed is (a game choice: a world made with a sea over dry soil would otherwise
+/// soak the sea away in its first seconds). The held water is part of the world's starting mass.
+pub(crate) fn wet_spawn(world: &World, table: &Table, pixel_m: f32, states: &mut [crate::heat::State]) {
+    let p = &world.particles;
+    let Some(water) = table.id("water") else { return };
+    let col = |k: usize| (p.x_m[k] / pixel_m.max(1e-6)).floor() as i64;
+    let mut top: std::collections::HashMap<i64, f32> = std::collections::HashMap::new();
+    for k in (0..p.material.len()).filter(|&k| p.material[k] == water.0) {
+        let y = top.entry(col(k)).or_insert(f32::MIN);
+        *y = y.max(p.y_m[k]);
+    }
+    for (k, s) in states.iter_mut().enumerate().take(p.material.len()) {
+        let Some(m) = table.get(MaterialId(p.material[k])) else { continue };
+        let Some(pores) = m.pore.filter(|_| m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) else { continue };
+        let under = top.get(&col(k)).is_some_and(|&y| y > p.y_m[k]);
+        let theta = if under { pores.porosity } else { p.moisture.get(k).copied().unwrap_or(0.0).clamp(0.0, pores.porosity) };
+        let units = (theta * UNITS_PER_PIXEL) as u32 & 0x00ff_ffff;
+        if units > 0 {
+            s.w = WATER_BYTE | units;
+        }
     }
 }
 
