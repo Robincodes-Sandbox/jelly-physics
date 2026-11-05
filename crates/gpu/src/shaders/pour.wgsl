@@ -12,7 +12,8 @@ struct Mat {
     lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
     _d: vec4<f32>, _e: vec4<f32>, _f: vec4<f32>,
 }
-// np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
+// np, the candidates this tick, the slots there are, the saturation a poured pore grain spawns at (f32 bits, Live's
+// `set_spawn_saturation`, pixel-game-4#153); then this tick's leavers, and
 // the holes they leave below the new count and the particles above it that fill them.
 struct Count {
     np: atomic<u32>, n: u32, cap: u32, _w: u32,
@@ -47,8 +48,15 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     if (in_ground(p.x)) { return; }
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
-        parts[i] = p;
-        state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u, 0u, 0);
+        let mt = mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)];
+        // A pore grain (porosity in _f.y, its water's rho_w / rho_ref in _f.z) holds S x porosity x U units, as
+        // pore.wgsl counts them, and their weight; the water is new, counted in the pore balance as held.
+        let room = floor(mt._f.y * 8388608.0);
+        let u = u32(min(floor(clamp(bitcast<f32>(live._w), 0.0, 1.0) * mt._f.y * 8388608.0), room));
+        var q = p;
+        q.d += f32(u) / 8388608.0 * mt._f.z;
+        parts[i] = q;
+        state[i] = State(mt.h0, select(0u, 0x01000000u | u, u > 0u), 0u, 0);
         let c = u32(g.y) * P.nx + u32(g.x);
         if (atomicLoad(&count[c]) + atomicAdd(&src[c], 1u) >= 4u) { atomicAdd(&src[P.ncell + c], 1u); }
     }

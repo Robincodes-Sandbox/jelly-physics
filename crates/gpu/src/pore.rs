@@ -22,12 +22,14 @@ pub(crate) struct Pore {
     tab: wgpu::Buffer,
     header: [f32; ROWW],
     ops: Vec<Op>,
+    /// Per material id its porosity, dry density excess and water's rho_w / rho_ref, for reading S back from d.
+    sat: Vec<[f32; 3]>,
 }
 
 /// The rows pore.wgsl reads, row 0 the header: per material id its kind (1 a pore grain, 2 the pore fluid, 3 what a
 /// pore grain changes form into), porosity, residual, van Genuchten alpha and n, suction m, Ks m/s for the fluid,
 /// field capacity, dry density excess and the fluid's density over the reference.
-fn rows(table: &Table, taken: &Taken, settings: &Settings) -> (Vec<[f32; ROWW]>, bool) {
+pub(crate) fn rows(table: &Table, taken: &Taken, settings: &Settings) -> (Vec<[f32; ROWW]>, bool) {
     let mut rows = vec![[0.0f32; ROWW]; table.len() + 1];
     // Stage 1 holds one fluid, water (stage 5 brings the rest, docs/adr/draft-pore-water.md).
     let Some(water_id) = table.id("water").filter(|w| taken.of(w.0).is_some()) else { return (rows, false) };
@@ -80,7 +82,15 @@ impl Pore {
             Op { pipe: gpu.pipe(&m, "column"), bind: b, groups: groups(nx) },
             Op { pipe: gpu.pipe(&m, "apply"), bind: b, groups: groups(capacity) },
         ];
-        Pore { on, tab, header, ops }
+        let sat = rows.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect();
+        Pore { on, tab, header, ops, sat }
+    }
+
+    /// A grain's saturation S from its density excess `d` (`apply` writes dry base + theta rho_w / rho_ref), None for a
+    /// material that holds no pore water.
+    pub fn saturation(&self, material: u16, d: f32) -> Option<f32> {
+        let &[n, base, ratio] = self.sat.get(material as usize)?;
+        (n > 0.0 && ratio > 0.0).then(|| ((d - base) / ratio / n).clamp(0.0, 1.0))
     }
 
     /// The pass for a tick of `dt_s`.

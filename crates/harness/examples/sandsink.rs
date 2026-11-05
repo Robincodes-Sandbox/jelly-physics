@@ -7,6 +7,9 @@
 //! throughout. Water comes in whole particles, so a column's grains can be short by up to one: the mean, not every
 //! grain, is the measure.
 //! Stills to `~/Movies/jelly-wetting/after/`.
+//!
+//! `-- wet`: the water-content control (pixel-game-4#153). No water; the sand is poured at S 0.7 into the dry tank,
+//! and every tick the units held must be exactly the sand's count x floor(0.7 x porosity x U), as pour.wgsl spawns.
 use jp_gpu::{Input, Live};
 use jp_harness::media;
 use jp_harness::run::{commands_at, new_sim};
@@ -31,6 +34,7 @@ fn wall(live: &mut Live, x0: i32, y0: i32, x1: i32, y1: i32) {
 }
 
 fn main() -> Result<(), String> {
+    let wet = std::env::args().nth(1).is_some_and(|a| a == "wet");
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     let sand = sim.table.id("sand").ok_or("no sand")?;
     let water = sim.table.id("water").ok_or("no water")?;
@@ -46,7 +50,13 @@ fn main() -> Result<(), String> {
     let (x0, x1, floor, depth) = (104, 224, 4, 40);
     wall(&mut live, 100, floor, 104, floor + 160);
     wall(&mut live, 224, floor, 228, floor + 160);
-    live.place(x0, floor, x1, floor + depth, water.0);
+    if wet {
+        live.set_spawn_saturation(0.7);
+    } else {
+        live.place(x0, floor, x1, floor + depth, water.0);
+    }
+    let each = (0.7f32 * porosity * (1u32 << 23) as f32).floor().min((porosity * (1u32 << 23) as f32).floor()) as u64;
+    let mut wet_ok = true;
     let idle = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 0, rows: None, material: 0, aim_rad: 0.0, pressure_pa: 0.0 };
     for _ in 0..(SETTLE_S * hz as f32) as u32 {
         live.tick(dt, idle)?;
@@ -94,6 +104,16 @@ fn main() -> Result<(), String> {
             }
         }
         let all = nw * (1 << 23) + units;
+        if wet {
+            wet_ok &= units == u64::from(ns) * each;
+            if k == (RUN_S * hz as f32) as u32 {
+                let (cw, ch, rgba) = live.capture()?;
+                media::png(&movies.join("sandsink-wet-10s.png"), &jp_render::Image { w: cw as usize, h: ch as usize, rgba }, 1)?;
+                println!("sandsink wet: {ns} grains at S 0.7, held {units} units, {} each: {}", each, if wet_ok { "exact" } else { "WRONG" });
+                return if wet_ok { Ok(()) } else { Err("sandsink wet failed".into()) };
+            }
+            continue;
+        }
         if *all0.get_or_insert(all) != all {
             mass_ok = false;
         }

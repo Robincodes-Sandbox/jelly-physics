@@ -208,6 +208,33 @@ impl GpuView {
         format!("{tick} {n} {slept} {slow} {fast} {mean:.4} {:.4} {:.4} {:.3}", at(0.5), at(0.99), at(1.0))
     }
 
+    /// The saturation S, 0 dry to 1 full, that sand, soil and every row holding pore water spawn at from now on
+    /// (pixel-game-4#153, the page's water-content bar). The water is new, held in the grains' pores.
+    pub fn set_wetness(&mut self, s: f32) {
+        self.live.set_spawn_saturation(s);
+    }
+
+    /// Whether `material`'s grains hold pore water, so the water-content bar applies to them.
+    pub fn holds_water(&self, material: u16) -> bool {
+        self.live.holds_pore_water(material)
+    }
+
+    /// For probes (pixel-game-4#153): asks for a copy of the particles for `take_pore`; false while one is in flight.
+    pub fn request_pore(&mut self) -> bool {
+        self.mirror.is_none() && self.live.request_particles(self.ticks)
+    }
+
+    /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S],...]}`, every
+    /// grain of a row that holds pore water, y up; empty before.
+    pub fn take_pore(&mut self) -> String {
+        if self.mirror.is_some() {
+            return String::new();
+        }
+        let Some((tick, grains)) = self.live.take_saturations() else { return String::new() };
+        let list: Vec<String> = grains.iter().map(|[x, y, s]| format!("[{x:.1},{y:.1},{s:.3}]")).collect();
+        format!("{{\"tick\":{tick},\"grains\":[{}]}}", list.join(","))
+    }
+
     /// The last picture, RGBA rows from the top, the view's width by height.
     pub fn picture(&self) -> Vec<u8> {
         self.picture.clone()

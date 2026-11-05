@@ -247,6 +247,13 @@ impl Heat {
             mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
+        // A pore grain's porosity and its water's density over the reference (pore.rs `rows`), for pour.wgsl to spawn it
+        // at the viewer's saturation (pixel-game-4#153).
+        for (id, r) in crate::pore::rows(table, taken, settings).0.iter().enumerate().skip(1) {
+            if r[0] == 1.0 && id < mats.len() {
+                (mats[id][25], mats[id][26]) = (r[1], r[9]);
+            }
+        }
         let tool = gpu.storage("heat tool", (4 * (PILOT_AT + 4)) as u64);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
