@@ -1,0 +1,185 @@
+//! `cargo run --release -p jp-harness --features gpu --example darcy [case ...]`: liquid through a dry sand bed on the
+//! live GPU path at the sandbox's 1.5 cm, against Darcy (pixel-game-4#182). Cases `<liquid>-<dir>-<head px>`, liquid
+//! `water` or `lava`, dir `down` (a pond on a 40 px bed in a 120 px column) or `side` (a reservoir feeding a 30 px bed
+//! under a lid through a grate that holds the sand back). Sand settles for 1 s, the liquid is placed, then 30 s.
+//! Every tick to `target/darcy/<case>.csv`: liquid in the bed's pores (liquid particles in sand-majority 2 px bins
+//! inside the bed), that as a depth F of liquid through the face, the front's reach, sand out of the bed, particle
+//! counts for mass, the fastest liquid. At the end, F against Green-Ampt with no suction for the case's head and
+//! k rho g / mu (porosity 0.4, Carsel and Parrish's sand class), and stills to `~/Movies/jelly-darcy/`. Non-zero when
+//! a particle count changes or the measured flux is over the bound `DARCY_BOUND` times Green-Ampt's (default: report
+//! only).
+use jp_gpu::{Input, Live};
+use jp_harness::media;
+use jp_harness::run::{commands_at, new_sim};
+use jp_harness::scenes::SceneId;
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::Path;
+
+/// Real sand's porosity, for the reference only: the model's grains count full and liquid among them is extra.
+const POROSITY: f64 = 0.4;
+/// The bed: 40 px deep going down, 30 px tall going sideways, and the run after the liquid lands.
+const BED_DOWN_PX: i32 = 40;
+const BED_SIDE_PX: i32 = 30;
+const SETTLE_S: f32 = 1.0;
+const RUN_S: f32 = 30.0;
+const ROCK: Option<[u8; 3]> = Some([96, 92, 86]);
+
+struct Case {
+    name: String,
+    liquid: String,
+    side: bool,
+    head_px: i32,
+}
+
+/// Green-Ampt with no suction: the depth F infiltrated by t under a ponded head H into a dry bed of porosity n,
+/// K t = F - H n ln(1 + F / (H n)), solved for F by bisection (60 halvings of a bracket that holds it).
+fn green_ampt(k_m_s: f64, head_m: f64, t_s: f64) -> f64 {
+    let hn = head_m * POROSITY;
+    let f = |x: f64| x - hn * (x / hn).ln_1p() - k_m_s * t_s;
+    let (mut lo, mut hi) = (0.0, k_m_s * t_s + (2.0 * k_m_s * hn * t_s).sqrt() + 1e-12);
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if f(mid) > 0.0 { hi = mid } else { lo = mid }
+    }
+    0.5 * (lo + hi)
+}
+
+fn wall(live: &mut Live, x0: i32, y0: i32, x1: i32, y1: i32) {
+    let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
+    live.set_ground(x0, y0, w, h, &vec![ROCK; w * h]);
+}
+
+fn run(c: &Case) -> Result<bool, String> {
+    let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
+    let sand = sim.table.id("sand").ok_or("no sand")?;
+    let liq = sim.table.id(&c.liquid).ok_or("no such liquid")?;
+    let basalt = sim.table.id("basalt").map(|m| m.0);
+    let (sm, lm) = (sim.table.get(sand).ok_or("sand row")?, sim.table.get(liq).ok_or("liquid row")?);
+    let k_m2 = f64::from(sm.permeability_m2);
+    let rho = f64::from(lm.density_kg_m3);
+    let mu = f64::from(lm.viscosity_pa_s);
+    sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
+    let (w, h) = (1225u32, 672u32);
+    let mut live = Live::headless(w, h, &sim.world, &sim.table, &sim.settings, 400_000)?;
+    live.show(&jp_harness::look::gpu_look(&sim, sc.view));
+    let s = sim.settings.pixel_size_m;
+    let hz = sim.settings.tick_hz;
+    let dt = 1.0 / hz as f32;
+    let floor = 4;
+    // The bed's box in pixels, the face the liquid comes through, and where the liquid goes.
+    let (bx0, by0, bx1, by1, face_m, liquid_rect);
+    if c.side {
+        (bx0, by0, bx1, by1) = (104, floor, 304, floor + BED_SIDE_PX);
+        wall(&mut live, 104, by1, 308, by1 + 4);
+        wall(&mut live, 304, floor, 308, by1);
+        wall(&mut live, 40, floor, 44, floor + BED_SIDE_PX + c.head_px + 20);
+        // The grate: a cell of rock every other cell up the bed's left face.
+        for y in (floor..by1).step_by(4) {
+            wall(&mut live, 100, y, 104, y + 2);
+        }
+        face_m = f64::from(BED_SIDE_PX) * f64::from(s);
+        liquid_rect = (44, floor, 100, floor + BED_SIDE_PX + c.head_px);
+    } else {
+        (bx0, by0, bx1, by1) = (104, floor, 224, floor + BED_DOWN_PX);
+        wall(&mut live, 100, floor, 104, by1 + c.head_px + 20);
+        wall(&mut live, 224, floor, 228, by1 + c.head_px + 20);
+        face_m = f64::from(bx1 - bx0) * f64::from(s);
+        liquid_rect = (bx0, by1, bx1, by1 + c.head_px);
+    }
+    live.place(bx0, by0, bx1, by1, sand.0);
+    let idle = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 0, rows: None, material: 0, aim_rad: 0.0, pressure_pa: 0.0 };
+    for _ in 0..(SETTLE_S * hz as f32) as u32 {
+        live.tick(dt, idle)?;
+    }
+    live.place(liquid_rect.0, liquid_rect.1, liquid_rect.2, liquid_rect.3, liq.0);
+    let out = Path::new("target/darcy");
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let movies = Path::new(&std::env::var("HOME").map_err(|e| e.to_string())?).join("Movies/jelly-darcy");
+    std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
+    let mut csv = String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,f_m,front_px,sand_out_n,liquid_vmax_m_s,substeps\n");
+    let ticks = (RUN_S * hz as f32) as u32;
+    let (mut n0, mut f_end, mut mass_ok, mut front_end) = (None, 0.0, true, 0);
+    for k in 1..=ticks {
+        live.tick(dt, idle)?;
+        let q = live.read_particles_of()?;
+        // 2 px bins: sand and liquid mass, the reference's pixel as 1.
+        let mut bins: BTreeMap<(i32, i32), (f64, f64)> = BTreeMap::new();
+        let (mut nl, mut ns, mut nb, mut out_n, mut vmax) = (0u32, 0u32, 0u32, 0u32, 0f32);
+        for &([x, y, vx, vy], m) in &q {
+            let (px, py) = ((x / s).floor() as i32, (y / s).floor() as i32);
+            let e = bins.entry((px.div_euclid(2), py.div_euclid(2))).or_default();
+            if m == sand.0 {
+                ns += 1;
+                e.0 += 1.6;
+                if px < bx0 || px >= bx1 || py >= by1 + 2 {
+                    out_n += 1;
+                }
+            } else if m == liq.0 {
+                nl += 1;
+                e.1 += rho / 1000.0;
+                vmax = vmax.max(vx.hypot(vy));
+            } else if Some(m) == basalt {
+                nb += 1;
+            }
+        }
+        let (mut pore, mut front) = (0u32, 0i32);
+        for &([x, y, _, _], m) in &q {
+            if m != liq.0 {
+                continue;
+            }
+            let (px, py) = ((x / s).floor() as i32, (y / s).floor() as i32);
+            let (sm, lm) = bins[&(px.div_euclid(2), py.div_euclid(2))];
+            if px >= bx0 && px < bx1 && py >= by0 && py < by1 && sm > lm {
+                pore += 1;
+                front = front.max(if c.side { px - bx0 + 1 } else { by1 - py });
+            }
+        }
+        let f = f64::from(pore) * f64::from(s * s) / face_m;
+        let counts = (nl, ns + nb);
+        match n0 {
+            None => n0 = Some(counts),
+            Some(c0) if c0 != counts && (c.liquid != "lava" || c0.0 + c0.1 != nl + ns + nb) => mass_ok = false,
+            _ => {}
+        }
+        let t = k as f32 * dt;
+        let _ = writeln!(csv, "{t:.4},{nl},{ns},{nb},{pore},{f:.6e},{front},{out_n},{vmax:.4},{}", live.substeps);
+        (f_end, front_end) = (f, front);
+        if k == hz || k == ticks {
+            let (cw, ch, rgba) = live.capture()?;
+            let still = movies.join(format!("{}-{}s.png", c.name, k / hz));
+            media::png(&still, &jp_render::Image { w: cw as usize, h: ch as usize, rgba }, 1)?;
+        }
+    }
+    std::fs::write(out.join(format!("{}.csv", c.name)), csv).map_err(|e| e.to_string())?;
+    let kd = k_m2 * rho * 9.81 / mu;
+    // The head over the face: the pond's depth going down, the reservoir's mean head over the bed's face sideways.
+    let head_m = f64::from(s) * if c.side { f64::from(c.head_px) + 0.5 * f64::from(BED_SIDE_PX) } else { f64::from(c.head_px) };
+    let ga = green_ampt(kd, head_m, f64::from(RUN_S));
+    let ratio = f_end / ga.max(1e-30);
+    println!(
+        "{:16} K {kd:9.3e} m/s  F {f_end:9.3e} m  Green-Ampt F {ga:9.3e} m  ratio {ratio:9.3e}  mean flux {:9.3e} m/s  front {front_end:3} px  mass {}",
+        c.name,
+        f_end / f64::from(RUN_S),
+        if mass_ok { "exact" } else { "CHANGED" }
+    );
+    let bound: Option<f64> = std::env::var("DARCY_BOUND").ok().and_then(|v| v.parse().ok());
+    // One particle through the face is the resolution: the bound never asks for less than that.
+    let floor_f = f64::from(s * s) / face_m;
+    Ok(mass_ok && bound.is_none_or(|b| f_end <= (b * ga).max(floor_f)))
+}
+
+fn main() -> Result<(), String> {
+    let mut names: Vec<String> = std::env::args().skip(1).collect();
+    if names.is_empty() {
+        names = ["water-down-20", "water-down-80", "water-side-20", "water-side-80", "lava-down-20", "lava-side-20"].map(String::from).to_vec();
+    }
+    let mut ok = true;
+    for n in names {
+        let p: Vec<&str> = n.split('-').collect();
+        let [liquid, dir, head] = p[..] else { return Err(format!("case {n}: <liquid>-<down|side>-<head px>")) };
+        let head_px = head.parse().map_err(|_| format!("case {n}: head"))?;
+        ok &= run(&Case { name: n.clone(), liquid: liquid.into(), side: dir == "side", head_px })?;
+    }
+    if ok { Ok(()) } else { Err("a case broke mass or the flux bound".into()) }
+}

@@ -204,3 +204,17 @@ Mud, soil and sand share one saturation field later (not this branch).
 3. #162 H0: the case measures already cover KE (`ke_j`), the speed bound (`speed_max`), churn at rest (`moving`),
    voids (`voids`) and inversion (`layer_order`); void births/deaths and energy-without-input are only in
    tools/pockets-map.py so far.
+
+## #182 liquids through sand at Darcy's speed: hand-over (branch `darcy`, worktree `~/Projects/pixel-game-4-darcy`)
+
+Brief: `docs/plans/round-two-claude.md` section 5. Rules: `docs/codex/2026-11-05-sol-objects.md` "Rules".
+
+- Harness: `cargo run --release -p jp-harness --features gpu --example darcy [water|lava]-[down|side]-<head px> ...`
+  (no args: water down 20 and 80, side 20 and 80, lava down 20 and side 20). Dry 40 px sand bed in a 120 px column
+  with a pond on it, or a 30 px bed under a lid fed sideways from a reservoir through a grate; 1 s settle, 30 s run.
+  Every tick to `target/darcy/<case>.csv`; at the end F (liquid depth through the face) against Green-Ampt with no
+  suction (porosity 0.4) and K = k rho g / mu; stills to `~/Movies/jelly-darcy/`. Run it through gpuwait as
+  `target/release/examples/inspect-darcy` (a copy) so other agents' gpuwait sees it: `/tmp/darcy-run.sh`-style.
+- Measured: (pending, first run)
+- Done: harness.
+- Next: measure before; find what carries the liquid sideways; limit relative flow by k and mu, mass exact.

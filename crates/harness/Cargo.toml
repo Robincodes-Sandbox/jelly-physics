@@ -35,5 +35,9 @@ required-features = ["gpu"]
 name = "livepour"
 required-features = ["gpu"]
 
+[[example]]
+name = "darcy"
+required-features = ["gpu"]
+
 [dev-dependencies]
 rayon.workspace = true
