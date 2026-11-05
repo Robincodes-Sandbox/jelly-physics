@@ -51,7 +51,7 @@ fn main() -> Result<(), String> {
     };
     let mut bins: Vec<Vec<f32>> = vec![vec![]; (drop_m / BIN_M).ceil() as usize];
     let (mut ej_n, mut ej_v) = (vec![], vec![]);
-    let mut csv = String::from("tick,particles,ejecta,max_speed_m_s,substeps,waited_ms\n");
+    let mut csv = String::from("tick,particles,ejecta,max_speed_m_s,substeps,waited_ms,collisions,ejected,fallback\n");
     let mut sampled_ms = Vec::new();
     let period = sim.settings.tick_hz.div_ceil(SAMPLE_HZ);
     for t in 0..ticks {
@@ -66,6 +66,7 @@ fn main() -> Result<(), String> {
             continue;
         }
         let q = live.read_particles_of()?;
+        let contact = live.matter.spray_counts()?;
         let mut n_ej = 0;
         let mut peak = 0.0f32;
         for (p, _) in &q {
@@ -92,7 +93,8 @@ fn main() -> Result<(), String> {
         if peak > SPEED_GUARD_M_S {
             return Err(format!("particle speed guard {peak}"));
         }
-        let _ = writeln!(csv, "{t},{},{n_ej},{peak},{},{ms}", q.len(), live.substeps);
+        let _ =
+            writeln!(csv, "{t},{},{n_ej},{peak},{},{ms},{},{},{}", q.len(), live.substeps, contact.collisions, contact.ejected_parcels, contact.fallback_cells);
         if t >= ticks / 2 {
             ej_n.push(n_ej);
             sampled_ms.push(ms);

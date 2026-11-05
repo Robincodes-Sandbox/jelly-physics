@@ -142,6 +142,7 @@ pub struct GpuMatter {
     pub(crate) shared_cells: bool,
     /// Beans held as one after the gather (ADR 0086), once one is poured.
     pub(crate) beans: beans::Beans,
+    pub(crate) spray: granular::Spray,
     /// The reference density, kg/m^3, the pressure's scale.
     pub(crate) rho_ref: f32,
     /// Named phases of `substep_ops`, by end index.
@@ -315,7 +316,7 @@ impl GpuMatter {
         let (vel, valid, vel2, valid2, dvel) =
             (gpu.storage("vel", w4(nf)), gpu.storage("valid", w4(nf)), gpu.storage("vel2", w4(nf)), gpu.storage("valid2", w4(nf)), gpu.storage("dvel", w4(nf)));
         let (b1, b2) = (gpu.storage("b1", w4(nc)), gpu.storage("b2", w4(nc)));
-        let stat = gpu.storage("stat", 16);
+        let stat = gpu.storage("stat and bounded spray bins", 4 * u64::from(4 + granular::BIN_WORDS * nc));
         let (old, oldv) = (gpu.storage("old", w4(nf)), gpu.storage("old valid", w4(nf)));
 
         let solver = Solver::new(
@@ -336,7 +337,7 @@ impl GpuMatter {
         let grid_m = gpu.module("grid", include_str!("shaders/grid.wgsl"), 10);
         let mix_m = gpu.module("mix", include_str!("shaders/mix.wgsl"), 6);
         let upd_m = gpu.module("update", include_str!("shaders/update.wgsl"), 7);
-        let g2p_m = gpu.module("g2p", include_str!("shaders/g2p.wgsl"), 10);
+        let g2p_m = gpu.module("g2p", &format!("{}{}", include_str!("shaders/g2p.wgsl"), include_str!("shaders/granular_contact.wgsl")), 10);
         let zero = gpu.pipe(&zero_m, "zero");
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
@@ -419,17 +420,19 @@ impl GpuMatter {
         // liquid's pore fluidity (friction.rs `fluidity`, pixel-game-4#160), packed here to keep g2p at ten buffers.
         let reference_nu = table.get(jp_materials::MaterialId(taken.reference)).map_or(0.0, |m| m.viscosity_pa_s / rho_ref);
         let fluidity = friction::fluidity(table);
-        let settling: Vec<[f32; 4]> = (0..taken::MATERIALS)
+        let calm = calm_speed(m.cfl, p.h, m.max_substep_s, 1.0 / settings.tick_hz as f32);
+        let settling: Vec<[f32; 8]> = (0..taken::MATERIALS)
             .map(|id| {
                 let fl = fluidity.get(id).copied().unwrap_or(0.0);
-                table
-                    .get(jp_materials::MaterialId(id as u16))
-                    .map_or([0.0, 0.0, 0.0, fl], |m| [m.grain_diameter_m, m.particle_density_kg_m3 / rho_ref, reference_nu, fl])
+                table.get(jp_materials::MaterialId(id as u16)).map_or([0.0, 0.0, 0.0, fl, 0.0, 0.0, calm, 0.0], |m| {
+                    [m.grain_diameter_m, m.particle_density_kg_m3 / rho_ref, reference_nu, fl, m.median_grain_m, m.restitution, calm, 0.0]
+                })
             })
             .collect();
         let settling = gpu.storage_init("grain settling materials", bytemuck::cast_slice(&settling));
         let gs = [&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest, &friction_kept.gsum, &settling];
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
+        let spray = granular::Spray::new(&mut gpu, &g2p_m, gb, nc, capacity, ops.len());
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
@@ -469,6 +472,7 @@ impl GpuMatter {
             viscous,
             bodies,
             beans,
+            spray,
             body_faces_at,
             body_hooks,
             body_solved_at,
@@ -510,8 +514,14 @@ impl GpuMatter {
     /// The fastest a particle may move, m/s, without raising a tick of `dt_s` over its floor of substeps: what a tool
     /// may hand the solver for free (pixel-game-4#89).
     pub fn calm_m_s(&self, dt_s: f32) -> f32 {
-        let lo = ((dt_s / self.max_substep_s).ceil() as u32).max(1);
-        lo as f32 * self.cfl * self.p.h / dt_s
+        calm_speed(self.cfl, self.p.h, self.max_substep_s, dt_s)
+    }
+
+    /// Last tick's bounded splash counts; native measurement only, never used to drive simulation.
+    pub fn spray_counts(&self) -> Result<granular::Counts, String> {
+        let bytes = self.gpu.read(&self.stat, 16)?;
+        let words: &[u32] = bytemuck::try_cast_slice(&bytes).map_err(|e| e.to_string())?;
+        Ok(granular::Counts { fallback_cells: words[1], collisions: words[2], ejected_parcels: words[3] })
     }
 
     pub fn particles(&self) -> u32 {
@@ -547,6 +557,9 @@ impl GpuMatter {
             }
             out.extend(self.body_hooks.apply.iter().map(|&at| (at, b.on_d[k].as_slice(), "bodies")));
             out.push((self.body_solved_at, &b.solved, "bodies"));
+        }
+        if self.spray.on {
+            out.push((self.spray.at, &self.spray.ops, "gather"));
         }
         if self.beans.on {
             out.push((self.beans.at, &self.beans.ops, "gather"));
@@ -622,4 +635,9 @@ impl GpuMatter {
         }
         Ok(())
     }
+}
+
+/// CFL floor shared by the public calm boundary and the granular collision table.
+fn calm_speed(cfl: f32, h: f32, max_substep_s: f32, dt_s: f32) -> f32 {
+    ((dt_s / max_substep_s).ceil() as u32).max(1) as f32 * cfl * h / dt_s
 }

@@ -49,3 +49,104 @@ mod tests {
         assert_eq!(jet_velocity(0.0, 0.12, 4.0, 0.0, 0), [0.0, -4.0]);
     }
 }
+
+/// Bounded contact neighbourhood:32 parcels/cell, plus its count; overflow uses unchanged MPM and is counted.
+pub(crate) const BIN_WORDS: u32 = 33;
+pub(crate) const JET: u32 = 1;
+pub(crate) fn impact_seed(serial: u64) -> u8 {
+    rng::random_u64(0, serial, 0, PURPOSE_JET + 1) as u8
+}
+
+pub(crate) struct Spray {
+    pub ops: Vec<crate::kernels::Op>,
+    pub at: usize,
+    pub on: bool,
+}
+impl Spray {
+    pub fn new(gpu: &mut crate::kernels::Gpu, module: &crate::kernels::Module, bind: usize, cells: u32, capacity: u32, at: usize) -> Self {
+        use crate::kernels::{Op, groups};
+        let ops = [("spray_clear", cells), ("spray_bins", capacity), ("spray_resolve", cells)]
+            .into_iter()
+            .map(|(entry, n)| Op { pipe: gpu.pipe(module, entry), bind, groups: groups(n) })
+            .collect();
+        Self { ops, at, on: false }
+    }
+}
+
+#[cfg(test)]
+mod contact_tests {
+    use crate::kernels::{Cfg, Dispatch, Op, device};
+    use crate::{Params, Part};
+    #[test]
+    fn production_splash_conserves_momentum_and_spends_only_incoming_energy() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let (mut gpu, _, _) = pollster::block_on(device(&instance, None)).expect("GPU for parcel splash");
+        let params = gpu.storage_uniform(&Params { nx: 8, ny: 8, ncell: 64, np: 16, h: 1.0, s: 0.5, top: 8.0, g: 9.81, ..Params::default() });
+        let source = format!("{}{}", include_str!("shaders/g2p.wgsl"), include_str!("shaders/granular_contact.wgsl"));
+        let module = gpu.module("splash law", &source, 10);
+        let buffers: Vec<_> = (0..10).map(|_| gpu.storage("splash input", 16384)).collect();
+        let refs: Vec<_> = buffers.iter().collect();
+        let bind = gpu.bind(&module, Cfg::default(), &params, &refs);
+        let ops: Vec<_> = ["spray_clear", "spray_bins", "spray_resolve"]
+            .into_iter()
+            .map(|s| Op { pipe: gpu.pipe(&module, s), bind, groups: Dispatch::Direct([1, 1]) })
+            .collect();
+        for diameter in [0.0004f32, 0.008] {
+            for speed in [5.0f32, 10.0, 20.0] {
+                let mut particles = vec![Part { x: [3.25, 3.25], m: 1, ..Part::default() }; 16];
+                particles[0].v = [0.0, -speed];
+                particles[0].r = super::JET;
+                let profile = [0.0f32, 0.0, 0.0, 0.0, diameter, 0.4, 6.0, 0.0];
+                let mut table = [0.0f32; 16];
+                table[8..].copy_from_slice(&profile);
+                gpu.queue.write_buffer(&buffers[0], 0, bytemuck::cast_slice(&particles));
+                gpu.queue.write_buffer(&buffers[4], 0, bytemuck::cast_slice(&[0u32; 4]));
+                gpu.queue.write_buffer(&buffers[9], 0, bytemuck::cast_slice(&table));
+                let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+                {
+                    let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+                    gpu.encode(&mut pass, &ops);
+                }
+                gpu.queue.submit([enc.finish()]);
+                let result: Vec<Part> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[0], 16 * std::mem::size_of::<Part>() as u64).unwrap());
+                let stats: Vec<u32> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[4], 16).unwrap());
+                let triggered = speed * speed > 400.0 * 9.81 * diameter;
+                assert_eq!(stats[2], u32::from(triggered));
+                if !triggered {
+                    continue;
+                }
+                let mut momentum = [0.0f32; 2];
+                let mut energy = 0.0;
+                for (before, after) in particles.iter().zip(&result) {
+                    assert_eq!(before.m, after.m);
+                    assert_eq!(before.d, after.d);
+                    assert_eq!(before.x, after.x);
+                    assert_ne!(after.r & 8, 0);
+                    let v = after.cu;
+                    momentum[0] += v[0];
+                    momentum[1] += v[1];
+                    energy += v[0] * v[0] + v[1] * v[1];
+                    assert!(v[0].hypot(v[1]) <= 6.00001);
+                }
+                assert!(momentum[0].abs() < 1e-4 && (momentum[1] + speed).abs() < 1e-4, "{momentum:?}");
+                assert!(energy <= speed * speed + 1e-3, "{energy} > {}", speed * speed);
+                let expected_ejecta = ((0.03 * speed / (9.81 * diameter).sqrt() + 0.5 / 256.0).floor() as u32).min(14);
+                assert_eq!(stats[3], expected_ejecta);
+                if speed <= 10.0 {
+                    assert!((result[0].cu[1] - 0.4 * speed).abs() < 1e-4);
+                    if expected_ejecta > 0 {
+                        assert!((result[1].cu[0].hypot(result[1].cu[1]) - 0.2 * speed).abs() < 1e-4);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Diagnostics of the last tick's explicit collision closure (not a count of microscopic grains).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Counts {
+    pub fallback_cells: u32,
+    pub collisions: u32,
+    pub ejected_parcels: u32,
+}

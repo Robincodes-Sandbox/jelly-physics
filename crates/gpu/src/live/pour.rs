@@ -129,7 +129,13 @@ impl Live {
                 self.matter.freezable |= self.matter.taken.freezes(m);
                 self.matter.viscous |= self.matter.taken.is_viscous(m);
                 self.matter.heat.on |= self.matter.heat.spawns_hot(m);
-                new.push(Part { x, v, m, d, ..Part::default() });
+                let r = if diameter > 0.0 {
+                    self.matter.spray.on = true;
+                    crate::granular::JET | (u32::from(crate::granular::impact_seed(self.spawned - 1)) << 8)
+                } else {
+                    0
+                };
+                new.push(Part { x, v, m, d, r, ..Part::default() });
             }
             self.beans_in(&mut new[start..], material);
         }

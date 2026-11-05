@@ -120,3 +120,14 @@ soil-23: 1.05 1365 3.520 12.384; ejecta mean428.76/sample, speed median0.842 p90
 soil-6: 1.05 236 2.027 11.567; ejecta mean3.40/sample, speed median0.562 p900.622 max0.676m/s; waited tick5.935ms
 ```
 Native/wasm clippy and the nozzle law test pass. These are waited timings, not quiet GPU-budget verdicts.
+
+## Contact closure checkpoint
+
+ADR0098 explains the cell model and its limits.32-parcel bounded bins are sorted before resolving one incident per
+cell/substep. Restitution and the Froude-scaled splash function allocate actual bed parcels; the remaining bed takes
+the reaction. Any energy/calm constraint scales velocities about COM, so linear momentum stays closed. The test
+runs production WGSL for two grain sizes and three speeds and checks unchanged mass, momentum, KE, nominal
+rebound/ejection speed and count, and calm. All GPU-crate tests, including loop ceilings, pass. The old rendering
+shader spray.wgsl is preserved; contact is granular_contact.wgsl. The same six live fixtures are running to
+`target/spray/splash/`; no claim about live ejecta until they finish. Counters distinguish collisions, outgoing
+parcels and counted fallback cells. No guard or band changed. Dust comes next, from owned material fines.

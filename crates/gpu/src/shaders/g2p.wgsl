@@ -18,7 +18,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(10) var<storage, read_write> pore: array<i32>;
 // Per material id (ADR 0038): grain diameter, particle density over the reference, the reference's kinematic
 // viscosity, and a liquid's density over its viscosity, s/m2 (friction.rs `fluidity`, pixel-game-4#160); 0 for the rest.
-@group(0) @binding(11) var<storage, read_write> settling: array<vec4<f32>>;
+@group(0) @binding(11) var<storage, read_write> settling: array<Grain>;
+struct Grain { settle: vec4<f32>, impact: vec4<f32> }
 // Cells a particle may move in one substep before it counts as a blow-up: four times the most the sizing allows
 // (settings `cfl`, 4).
 const WALK: f32 = 16.0;
@@ -63,7 +64,7 @@ fn load(off: u32, w: u32, fx: f32, fy: f32, src: u32) -> array<f32, 9> {
 fn slip(p: Part, g: vec2<f32>, grain: bool) -> f32 {
     let c = u32(g.y) * P.nx + u32(g.x);
     let rf = slipc[c];
-    let row = settling[p.m & 0xffffu];
+    let row = settling[p.m & 0xffffu].settle;
     if (row.x > 0.0 && rf > 0.0) {
         // Ferguson & Church 2004, ADR 0038: C1=18, C2=1 for natural grains.
         let d = min(row.x, P.s);
@@ -81,7 +82,7 @@ fn slip(p: Part, g: vec2<f32>, grain: bool) -> f32 {
     if (nu > 0.0) { speed = min(speed, gr * P.s * P.s * abs(dr) / (18.0 * nu)); }
     let ik = bitcast<f32>(pore[3u * P.ncell + c]);
     if (ik > 0.0) {
-        let darcy = gr * settling[min(p.m & 0xffffu, arrayLength(&settling) - 1u)].w / ik;
+        let darcy = gr * settling[min(p.m & 0xffffu, arrayLength(&settling) - 1u)].settle.w / ik;
         return select(-min(speed, darcy), 0.0, grain);
     }
     return select(speed, -speed, dr > 0.0);
@@ -167,12 +168,19 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     } else {
         p.v = vg;
     }
+    let collision = (p.r & SPRAY_SOLVED) != 0u;
+    let resolved = p.cu;
     p.cu = k4 * gu.yz;
     p.cv = k4 * gv.yz;
+    if (collision) {
+        p.v = resolved;
+        p.cu = vec2<f32>(0.0); p.cv = vec2<f32>(0.0);
+        p.r &= ~SPRAY_SOLVED;
+    }
     f = load(0u, P.nx + 1u, g.x, g.y - 0.5, 1u);
-    let cx = gather(&f, g.x, g.y - 0.5).x;
+    let cx = select(gather(&f, g.x, g.y - 0.5).x, 0.0, collision);
     f = load(nu(), P.nx, g.x - 0.5, g.y, 1u);
-    let cy = gather(&f, g.x - 0.5, g.y).x + slip(p, g, grain);
+    let cy = select(gather(&f, g.x - 0.5, g.y).x + slip(p, g, grain), 0.0, collision);
     let cap = 0.25 * P.h / P.dt;
     let c2 = cx * cx + cy * cy;
     let kc = select(1.0, cap / sqrt(c2), c2 > cap * cap);

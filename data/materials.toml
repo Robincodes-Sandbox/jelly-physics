@@ -43,6 +43,7 @@ source = "water at 20 C: 998 kg/m3, 0.001 Pa s, typical; heat: water at 20 C, c,
 [[material]]
 name = "sand"
 family = "granular"
+restitution = 0.3 # #179 MODEL parcel restitution, not measured loam/stone contact data; Beladjine2007 supplies splash scaling
 median_grain_m = 0.0004 # #179 MODEL profile; USDA medium sand0.25-0.5mm, FHWA gravel>4.75mm; soil1mm is an aggregate proxy
 density_kg_m3 = 1600.0    # bulk, dry
 friction_angle_deg = 33.0
@@ -138,6 +139,7 @@ source = "basalt lava 2600 to 2800 kg/m3, 100 to 1000 Pa s at eruption; brief 5.
 [[material]]
 name = "gravel"
 family = "granular"
+restitution = 0.4 # #179 MODEL parcel restitution, not measured loam/stone contact data; Beladjine2007 supplies splash scaling
 median_grain_m = 0.008 # #179 MODEL profile; USDA medium sand0.25-0.5mm, FHWA gravel>4.75mm; soil1mm is an aggregate proxy
 density_kg_m3 = 1800.0    # bulk, loose
 friction_angle_deg = 40.0
@@ -157,6 +159,7 @@ source = "#179 grain-size profile is a model choice inside USDA/FHWA classes (do
 [[material]]
 name = "soil"
 family = "granular"
+restitution = 0.1 # #179 MODEL parcel restitution, not measured loam/stone contact data; Beladjine2007 supplies splash scaling
 median_grain_m = 0.001 # #179 MODEL profile; USDA medium sand0.25-0.5mm, FHWA gravel>4.75mm; soil1mm is an aggregate proxy
 density_kg_m3 = 1300.0    # bulk, dry loam
 friction_angle_deg = 30.0

@@ -36,6 +36,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
             &[
                 "grain_diameter_m",
                 "median_grain_m",
+                "restitution",
                 "particle_density_kg_m3",
                 "melted",
                 "impact_pa",
