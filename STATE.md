@@ -1,6 +1,20 @@
 # State
 
-## Now (5 Nov, 10:00): master 921836c, round six and backdrops merged, Sol stopped at its usage limit
+## Now (5 Nov, evening): master c797a15, stopped at the 95% weekly cap (resets Fri 09:00)
+
+- On master: blastperf (#89, review; browser high sand barrage 20.2 -> 8.3 ms mean, 98 -> 15 worst) and bubble
+  shading (#188 done). Gate green on both trees.
+- Codex (Sol) brief: docs/codex/2026-11-05-sol-objects.md. Design 1a done on `objects` (docs/plans/objects.md, ADR
+  0096); Robin passed it the build prompt for 1b+1c (#184, #186 doing). 1g now says component damage is stepped
+  (100/75/50/25/0%), no per-pixel axles.
+- Claude jobs, docs/plans/round-two-claude.md, each pushed with its hand-over, none merged:
+  - Darcy #182, branch `darcy`, hand-over in docs/plans/pockets.md (41d5cbe: the wet gate at friction.wgsl:109 was
+    measured and reverted; crater-floor scour is the lead). Not gated.
+  - Cohesion #183, branch `cohesion`, hand-over docs/plans/stability-140.md. Running when the cap hit.
+  - Spray #179, branch `spray`, hand-over docs/plans/spray.md. Started just before the cap.
+- Resume: read each hand-over, restart one fresh agent per branch from it, verify before merging.
+
+## Earlier (5 Nov, 10:00): master 921836c, round six and backdrops merged, Sol stopped at its usage limit
 
 - On master: guns round six (impact smoke into the air grid, debris by impulse over mass at a 0.1% ejecta share,
   shared bubble trails; #176, #175 done; docs/plans/weapons.md "Round six") and backdrops (hall, mountain, forest, the
