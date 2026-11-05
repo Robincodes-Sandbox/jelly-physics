@@ -346,3 +346,8 @@ Raw comparisons: `target/darcy/before/`, `target/darcy/vector/`; stills:
 `~/Movies/jelly-darcy/before/`, `after-grain-order/`, `after-vector/`, `measured-grain/`, and final `after/`.
 
 Continuation gate: 191 passed, 0 failed, 3 existing ignored; native and wasm clippy and formatting green.
+
+Review build 4e1e20d: full tools/build-web.sh complete; central tools/branch-viewers.sh darcy published. Viewer-check
+passes on WebGPU (2 substeps, 8.3ms frame), pad-check passes, game-check --no-frames exits 0 with exactly the known
+WRONGs walk, fire-recoil, blast-ground and pool. Final stills in ~/Movies/jelly-darcy/after reproduce 1706 water out
+and lava-under front0; two stills attached to #182. URL: https://pixel-game-4.projects.localhost/b/darcy/ .

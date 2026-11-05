@@ -26,6 +26,8 @@ const RUN_S: f32 = 30.0;
 const ROCK: Option<[u8; 3]> = Some([96, 92, 86]);
 /// The game harness's runaway stop, m/s; diagnostics must stop before submitting another unsafe tick.
 const VMAX_STOP_M_S: f32 = 50.0;
+/// Quartz particle density, kg/m3 (USACE HEC-RAS sediment properties); only the optional grain-size experiment.
+const QUARTZ_DENSITY_KG_M3: f32 = 2650.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
@@ -87,7 +89,7 @@ fn run(c: &Case) -> Result<bool, String> {
     if let Ok(diameter) = std::env::var("DARCY_GRAIN_M") {
         let diameter: f32 = diameter.parse().map_err(|_| "DARCY_GRAIN_M must be metres")?;
         let data = jp_materials::MATERIALS_TOML
-            .replace("name = \"sand\"\n", &format!("name = \"sand\"\ngrain_diameter_m = {diameter:?}\nparticle_density_kg_m3 = 2650.0\n"));
+            .replace("name = \"sand\"\n", &format!("name = \"sand\"\ngrain_diameter_m = {diameter:?}\nparticle_density_kg_m3 = {QUARTZ_DENSITY_KG_M3:?}\n"));
         sim.table = jp_materials::Table::parse(&data).map_err(|e| e.to_string())?;
     }
     let sand = sim.table.id("sand").ok_or("no sand")?;

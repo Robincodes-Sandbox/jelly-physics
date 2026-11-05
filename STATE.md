@@ -3,7 +3,9 @@
 Master cd050b6 merged into darcy. Native pore-cell probe and bounded harness retained; vector-pressure and
 physical-grain experiments measured and reverted. Water pile still drains 1706/1920 particles; poured lava crosses
 40px bed. Mass exact. Wetting not built; #160 pore storage/phase pressure is required. See the last continuation
-in docs/plans/pockets.md. Gate green: 191 passed, 0 failed, 3 existing ignored. Branch viewer being completed; do not merge as a drainage fix.
+in docs/plans/pockets.md. Gate green: 191 passed, 0 failed, 3 existing ignored. Full web build and branch viewer complete; viewer/pad pass, game has only walk/fire-recoil/blast-ground/pool WRONG.
+Try https://pixel-game-4.projects.localhost/b/darcy/ . Before/after stills in ~/Movies/jelly-darcy/.
+#182 blocked on #160; do not merge as a drainage fix.
 
 # State
 
