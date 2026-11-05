@@ -54,10 +54,12 @@ async function scene(page) {
   await page.waitForTimeout(1500);
 }
 const record = (page) => page.evaluate(() => {
+  const generation = (globalThis.backdropRecording ?? 0) + 1;
+  globalThis.backdropRecording = generation;
   globalThis.gaps = [];
   globalThis.jpBackdrop.series.length = 0;
   let last = performance.now();
-  const f = (t) => { globalThis.gaps.push(t - last); last = t; if (globalThis.gaps) requestAnimationFrame(f); };
+  const f = (t) => { if (globalThis.backdropRecording !== generation) return; globalThis.gaps.push(t - last); last = t; requestAnimationFrame(f); };
   requestAnimationFrame(f);
 });
 const stats = (a) => {

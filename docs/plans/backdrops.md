@@ -128,3 +128,8 @@ Choice checks pass for explicit hall over stored forest, persistence, one engine
 (no frames and identical still) and resumed motion for all three choices. The 390 px layout exposed 63 px overflow
 from the new picker; it is hidden in phone mode as planned (choice remains in Start settings). Other four sizes pass.
 Next: forest still/strip, all-backdrop frame measures, gate/build and final browser checks.
+
+First full timing run completed and both new stills/strips reviewed. Own backdrop work during pours: hall 0.030 ms,
+mountain 0.293 ms, forest 0.157 ms mean. Whole-frame tails were contaminated by the concurrent threaded web build
+(even none was slower). Also fixed the timing tool's second record phase leaving the old rAF recorder alive, which
+duplicated pour frame samples. Repeating the comparison with no build/GPU job alongside it before reporting numbers.
