@@ -9,6 +9,7 @@ pub mod blast;
 pub mod bubbles;
 pub mod flight;
 pub mod guns;
+pub mod heave;
 pub mod impact;
 pub mod laser;
 pub mod place;
@@ -134,6 +135,10 @@ pub trait Matter {
     fn break_cell(&mut self, cell: (i32, i32), pixels: &[(i32, i32)]);
     /// A particle of `material` at (x, y) moving at `v` joins the solver; false if refused.
     fn place(&mut self, x: f32, y: f32, v: [f32; 2], material: u16) -> bool;
+    /// The fastest the solver takes matter moving without more work a tick, m/s: a blast's heave goes no faster.
+    fn calm_m_s(&self) -> f32 {
+        f32::INFINITY
+    }
 }
 
 /// What pixel (x, y) holds, [`OUTSIDE`] past the world's edge.

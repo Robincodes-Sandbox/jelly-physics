@@ -114,6 +114,9 @@ impl Matter for World<'_> {
     fn place(&mut self, x: f32, y: f32, v: [f32; 2], material: u16) -> bool {
         self.live.place_moving(x, y, v[0], v[1], material)
     }
+    fn calm_m_s(&self) -> f32 {
+        self.live.matter.calm_m_s(1.0 / self.sim.settings.tick_hz as f32)
+    }
 }
 
 /// The GPU's ground colours over x0..x1, y0..y1 from the sim's record.

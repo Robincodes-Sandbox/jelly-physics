@@ -166,7 +166,8 @@ fn a_charges_energy_is_accounted_and_its_crater_goes_as_the_cube_root_and_the_gr
     for ground in ["packed soil", "rock", "steel"] {
         let mut g = Grid::new(120, 80);
         g.fill(ground, 40);
-        let b = detonate(&mut g, &row, (60.0, 40.5), 0.032);
+        let (b, mut h) = detonate(&g, &row, (60.0, 40.5), 0.032, DT);
+        h.finish(&mut g);
         let sum = b.bond_j + b.throw_j + b.heat_j + b.air_j;
         assert!((sum / b.energy_j - 1.0).abs() < 1e-12 && b.air_j >= 0.0, "{ground}: {b:?}");
         assert!((b.energy_j - 0.032 * 4.184e6).abs() < 1.0);
@@ -189,7 +190,8 @@ fn a_charges_energy_is_accounted_and_its_crater_goes_as_the_cube_root_and_the_gr
             g.cells[(y * g.w + x) as usize] = Cell { kind: Kind::Ground, material: steel };
         }
     }
-    let b = detonate(&mut g, &row, (60.0, 40.5), 0.032);
+    let (b, mut h) = detonate(&g, &row, (60.0, 40.5), 0.032, DT);
+    h.finish(&mut g);
     let right = (64..80).filter(|&x| g.cells[(39 * g.w + x) as usize].kind == Kind::Empty).count();
     let left = (40..56).filter(|&x| g.cells[(39 * g.w + x) as usize].kind == Kind::Empty).count();
     assert!(b.cells > 0 && left > right, "left {left} right {right}");
@@ -201,7 +203,8 @@ fn a_charge_in_loose_sand_throws_it_rather_than_breaking_it() {
     let row = guns::charge(guns::GUNS_TOML).unwrap();
     let mut g = Grid::new(120, 80);
     g.fill("sand", 40);
-    let b = detonate(&mut g, &row, (60.0, 40.5), 0.032);
+    let (b, mut h) = detonate(&g, &row, (60.0, 40.5), 0.032, DT);
+    h.finish(&mut g);
     assert!(b.cells == 0 && b.loose > 0 && b.throw_m_s > 0.0, "{b:?}");
     assert!(((b.bond_j + b.throw_j + b.heat_j + b.air_j) / b.energy_j - 1.0).abs() < 1e-12);
 }

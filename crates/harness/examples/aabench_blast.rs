@@ -157,6 +157,9 @@ impl Matter for World {
     fn place(&mut self, x: f32, y: f32, v: [f32; 2], material: u16) -> bool {
         self.live.place_moving(x, y, v[0], v[1], material)
     }
+    fn calm_m_s(&self) -> f32 {
+        self.live.matter.calm_m_s(1.0 / self.sim.settings.tick_hz as f32)
+    }
 }
 
 /// What runs once a tick rather than a substep, as `jp budget` counts it: the view, the heat with the air inside
