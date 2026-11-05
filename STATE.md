@@ -1,10 +1,12 @@
 # State
 
-## Backdrops, 5 Nov (#177)
+## Backdrops verified, 5 Nov (#177)
 
-Master 514a907 merged at 1d7774f. Existing hall browser check passes (5 layers, 74 ms build); baseline in
-~/Movies/jelly-backdrops/hall.png. Mountain still and strip reviewed (13 layers, 111 ms build); forest and leaf atlas implemented. Native code unchanged.
-Choice/live reduced-motion checks pass. Fixed the 390 px picker overflow; next forest still/strip and final timings/checks. Resume: docs/plans/backdrops.md.
+Mountain a59808e, forest e2a8350, canvas/prefs 57bdb60, measurement fix 27f806e. Hall unchanged. Full web build;
+gate 186/0/3 known ignores; viewer/layout (5 sizes)/backdrop/pad (85/85) pass. Stills/strips/frames.json in
+~/Movies/jelly-backdrops, numeric record docs/measurements/backdrops-2026-11-05.json. Handover docs/plans/backdrops.md.
+Next: merge master's latest feedback-only commit, re-run gate and fast-forward master; then #179 per
+ docs/codex/2026-11-05-sol-guns-backdrops.md. Prepared research/probe in /tmp/jelly-spray-*; no spray source edited yet.
 
 ## Guns round six verified, 5 Nov (#176, #175)
 

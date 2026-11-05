@@ -32,21 +32,18 @@ flurries), second is a beautiful forest, leaves falling from the trees". Ticket 
 - 1. Plan.
 - 2. Split: `backdrop.js` (machinery, `use`, `choose`, `NAMES`), `backdrops/kit.js`, `backdrops/hall.js` (the hall's
   build moved unchanged). Picker `#bkd` in the top bar (index.html), a `backdrop` row in Start's settings
-  (viewer.js `menuRows`), saved as prefs `backdrop`. mountain.js and forest.js are placeholders re-exporting the hall.
+  (viewer.js `menuRows`), saved as prefs `backdrop`. mountain.js and forest.js began as placeholders; both are now implemented (final record below).
   backdrop-check imports the module relative to the page (it imported the root's on a branch viewer).
 
-- 5 (written, not yet run): `tools/backdrop-stills.mjs [base] [--out dir] [--only hall,mountain,forest,0]
+- 5 (run and corrected, 5 Nov): `tools/backdrop-stills.mjs [base] [--out dir] [--only hall,mountain,forest,0]
   [--no-time]`: per backdrop build ms and layers, rAF intervals idle (pointer wandering) and during the check's
   pours (mean, p99, worst), the backdrop's own work a frame (`jpBackdrop.series[i][6]`), stills to
   ~/Movies/jelly-backdrops/<name>.png, strips (8 crops 100 ms apart) and 4x zoom crops for mountain and forest,
   `frames.json`. Syntax-checked only.
-- The split (step 2) has not been run in a browser yet. First on restart: `tools/branch-viewers.sh backdrops`, then
+- The split (step 2) was verified on 5 Nov; its initial check was: `tools/branch-viewers.sh backdrops`, then
   `node tools/backdrop-stills.mjs --only hall --no-time` to see the hall still comes on as before.
 
-Stopped 4 Nov at the weekly usage cap, before writing `backdrops/weather.js`. If the stills tool is uncommitted,
-commit it first (it was written but the cap blocked the commit).
-
-## Next: the mountain (step 3), as designed
+## Mountain design (step 3, implemented)
 
 `backdrops/weather.js` (mountain only):
 - `churn(W, H, rand, { colour, base, bottom = 0.64, par = 0.4 })`: half-res canvas (s = 2 play px a pixel),
@@ -79,7 +76,7 @@ commit it first (it was written but the cap blocked the commit).
 - Order: sky, far range, far monoliths, mid range, far snow, mid monoliths, valley mist, near range, near monolith,
   near snow.
 
-## Then the forest (step 4), as designed
+## Forest design (step 4, implemented)
 
 Palette v * mix(shade [0.78, 1, 0.92], light [1.35, 1.12, 0.7], t). Static: a misty void, pale at mid height and
 toward a light source off the top left, darkest at the floor; far trunks (2..4 px, near the haze value) under canopy
@@ -133,3 +130,27 @@ First full timing run completed and both new stills/strips reviewed. Own backdro
 mountain 0.293 ms, forest 0.157 ms mean. Whole-frame tails were contaminated by the concurrent threaded web build
 (even none was slower). Also fixed the timing tool's second record phase leaving the old rAF recorder alive, which
 duplicated pour frame samples. Repeating the comparison with no build/GPU job alongside it before reporting numbers.
+
+## Final measured comparison, 27f806e
+
+Isolated serial Metal browser run after the full web build; corrected recorder has one sample per displayed frame.
+Milliseconds, mean / p99 / worst; the complete counts and own-work distributions are in
+`docs/measurements/backdrops-2026-11-05.json` and `~/Movies/jelly-backdrops/frames.json`.
+
+| backdrop | idle frame ms | pouring frame ms | own work during pours, mean / worst ms |
+|---|---|---|---|
+| hall | 8.42 / 10.59 / 41.72 | 8.64 / 11.19 / 33.59 | 0.030 / 0.585 |
+| mountain | 8.71 / 16.40 / 58.76 | 8.55 / 16.66 / 35.03 | 0.289 / 0.690 |
+| forest | 8.92 / 25.39 / 42.11 | 8.38 / 10.78 / 25.42 | 0.159 / 0.645 |
+| none | 8.41 / 10.76 / 14.97 | 8.43 / 15.82 / 24.89 | 0.000 / 0.000 |
+
+The viewer targets 120 Hz (8.33 ms); these runs include occasional longer frames on hall and none as well as the
+new scenes, so they are not a claim that every frame met that period. New scene work stays below 0.82 ms in this run.
+Build times: hall 83 ms, mountain 140 ms, forest 212 ms. No new physics/GPU pass. All static canvases paint once.
+Final stills hall.png, mountain.png, forest.png and eight-frame motion strips/4x crops are in ~/Movies/jelly-backdrops/.
+Gate green at 27f806e: 186 passed, zero failed, three existing ignores. Final viewer-check, layout-check (all five sizes), backdrop-check and pad-check (85/85) pass at 27f806e.
+Backdrop-check: 100% clear air, 100% identical opaque matter, rec still opaque, CPU backdrop off, reduced motion zero
+frames/transforms, no parallax overshoot; hall/none pouring both 8.33 ms mean at 120 fps. All three choice persistence,
+explicit temporary URL override and live reduced-motion/resume checks pass. Source: a59808e mountain, 57bdb60 canvas
+isolation/prefs checks, e2a8350 forest/mobile picker, 27f806e corrected timing. Next: integrate newer master feedback,
+re-run gate as required, fast-forward master, then create spray from master for #179.
