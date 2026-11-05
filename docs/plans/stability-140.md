@@ -49,7 +49,19 @@ file so gpuwait's pgrep does not match its own shell (an inline call deadlocked 
 
 ### Measured
 
-(pending)
+Soil heap on current master (b9e33a9), 19.2k particles, harness, per cohesion: share moved >0.5 px in the last
+second, interior / slope mean speed m/s, repose deg.
+
+| c Pa | +1 s | +3 s | +5 s | +15 s | +30 s | interior +5 s | slope +5 s | repose | all asleep by |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 71.6 % | 21.9 % | 2.66 % | 0 | 0 | 0.0002 | 0.031 | 21.2 | +10 s |
+| 689 | 74.2 % | 22.2 % | 4.52 % | 0 | 0 | 0.0013 | 0.046 | 24.1 | +10 s |
+| 2000 | 79.3 % | 20.3 % | 0.10 % | 0 | 0 | 0 | 0.0004 | 31.1 | +10 s |
+| 5000 | 80.8 % | 0.22 % | 0.03 % | 0 | 0 | 0.0001 | 0.0008 | 38.5 | +10 s |
+
+So on today's master 5 kPa does not creep at this size: it stops sooner than 0 Pa and stands steeper. The #140
+measurement was 57.6k particles (30 s pour) on 25a3d1f; next is that size on master and on 25a3d1f
+(`target/release/examples/jitter-old`, built from a /tmp worktree at 25a3d1f) to find what changed.
 
 ### Next
 
