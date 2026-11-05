@@ -39,8 +39,8 @@ export function build(W, H) {
       const edge = ((q + 3 * seam(x * 0.4)) / strata) - sheet;
       const facet = Math.floor((x + 0.7 * q * Math.sign(slope || 1)) / (6 + 8 * seam(sheet * 0.3 + x * 0.02)));
       const tone = Math.sin(facet * 12.9898 + sheet * 4.1) * 0.5;
-      let lit = clamp(0.9 * side + 0.15 + 0.4 * tone - (edge < 0.18 && bite > -0.1 ? 0.16 : 0), 0.05, 1);
       const bite = gr(Math.round(x * 1.6 + q * 0.5), Math.round(q * 0.9)) - 0.5;
+      let lit = clamp(0.9 * side + 0.15 + 0.4 * tone - (edge < 0.18 && bite > -0.1 ? 0.16 : 0), 0.05, 1);
       lit = clamp(lit + 0.25 * bite, 0.03, 1);
       const flat = 1 - clamp(Math.abs(fine) * 0.9, 0, 1);
       const ragged = 5 * (gr(Math.round(x * 2), 40) - 0.5);
