@@ -1,8 +1,8 @@
-# Impact smoke, debris, bubble trails, backdrops (#176, #175, #177), 5 Nov 2026
+# Impact smoke, debris, bubble trails, backdrops, granular spray (#176, #175, #177, #179), 5 Nov 2026
 
 For Codex (gpt-6.1-sol). Jelly is a 2D MLS-MPM pixel sandbox in Rust with WebGPU compute shaders and a JS viewer; the
-world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. Three jobs left from Robin's voice note of 4 Nov
-(2026-11-04-214233) and his backdrop request, in this order. Push after every step.
+world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. Four jobs left from Robin's voice note of 4 Nov
+(2026-11-04-214233), his backdrop request and his note on granular streams, in this order. Push after every step.
 
 ## Read first, and only this
 
@@ -66,6 +66,41 @@ flurries), second is a beautiful forest, leaves falling from the trees".
   viewer holds 120 fps). Stills hall.png, mountain.png, forest.png and motion strips to `~/Movies/jelly-backdrops/`.
 - `tools/gate.sh`, viewer-check, layout-check (watch the extra dropdown at 390 px), backdrop-check, pad-check on
   https://pixel-game-4.projects.localhost/b/backdrops/ . Then merge into master the same way as job 1.
+
+## 4. Granular streams and impacts (#179), new worktree `~/Projects/pixel-game-4-spray`, branch `spray`
+
+Robin, 5 Nov: gravel fired from the hose comes out as a single stream that looks like liquid; landing at force there
+would be pebbles and rocks scattering as well as dust and debris clouds; dirt wouldn't impact cleanly and flow like a
+perfect liquid. Cause: MPM treats grains as a dense continuum everywhere, while airborne and colliding grains are the
+dilute, collisional regime. Create the worktree from master after job 3 has merged
+(`cd ~/Projects/pixel-game-4 && git worktree add ../pixel-game-4-spray -b spray origin/master`, push with upstream).
+Read `docs/plans/material-state.md` (grain size, bonds) and how the hose pours (`grep -rn "nozzle\|pour" crates/play
+public/viewer | head`).
+
+Measure first, from recorded data: the stream's width against distance from the nozzle, and on landing the speed and
+count of particles leaving the impact zone, for gravel, sand and soil at the hose's normal and pressure settings.
+Then, in this order:
+
+1. **Spread at the nozzle (granular temperature).** Each poured grain gets a velocity fluctuation about the stream's
+   mean, scaled by grain size against the nozzle (coarse gravel more than sand; source the spread angle, granular jets
+   fan by several degrees). The stream should fan and thin with distance, not stay a ribbon.
+2. **Bounce and splash on landing.** An incoming grain fast enough against the bed rebounds with the row's
+   coefficient of restitution and ejects grains by a measured splash function (Anderson & Haff 1988; Beladjine et al.
+   2007: ejected count grows with impact speed over sqrt(g d), ejecta at roughly 0.1 to 0.3 of the impact speed,
+   broad angles). Add `restitution` to each granular row, sourced. Ejected grains fly ballistically until they land.
+3. **Dust from fines.** A `fines_fraction` per granular row (washed gravel near 0, sand small, soil large; sourced).
+   An impact above an energy threshold puts that share of the struck mass's fines into the air grid as dust, the way
+   job 1 puts impact smoke there: carried by the air, blocked by walls, settling at its Stokes speed. Mass stays
+   exact: dust taken from a particle is taken from its mass.
+4. Write up, without building it: the dense/dilute switch (grains with few neighbours leaving the continuum stress,
+   e.g. hybrid MPM-DEM, Yue et al. 2018), clods for soil from bonds and damage (#169, blocked by cohesion creep #140),
+   and per-particle grain size from material-state.md. Put it in `docs/plans/spray.md` as the next stage.
+
+Tests: law tests for the spread angle, the rebound and ejecta speeds against the splash function, and that dust mass
+plus grain mass is conserved. Then the gate, the web build, the branch viewer
+(`tools/branch-viewers.sh spray`), viewer-check, pad-check, layout-check, and a before/after still and short strip of
+gravel and soil fired at a wall and the floor to `~/Movies/jelly-spray/`. Merge into master as in job 1.
+Hand-over: `docs/plans/spray.md`.
 
 ## Rules
 
