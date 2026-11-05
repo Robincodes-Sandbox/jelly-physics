@@ -44,10 +44,10 @@ export function build(W, H) {
       lit = clamp(lit + 0.12 * bite, 0.1, 1);
       const flat = 1 - clamp(Math.abs(fine) * 0.9, 0, 1);
       const ragged = 5 * (gr(Math.round(x * 2), 40) - 0.5);
-      const capDepth = H * (0.015 + 0.2 * alt * wet) * (0.55 + 0.7 * flat) + ragged;
-      const ledge = edge < 0.34 + 0.4 * flat && flat > 0.3 && gr(Math.round(x * 0.8 + q), sheet * 5) > 0.74 - 0.5 * alt * wet - 0.2 * (wet - 1);
-      const gully = gr(Math.round(x * 0.9 + q * 0.4), Math.round(q * 0.12)) > 0.7 - 0.35 * alt * wet && depth < H * 0.3 * wet && Math.abs(slope) > 0.25;
-      const onSnow = depth < capDepth || ((ledge || gully) && depth < H * 0.5);
+      const capDepth = H * (0.008 + 0.075 * alt * alt * wet) * (0.5 + 0.8 * flat) + ragged;
+      const ledge = edge < 0.34 + 0.4 * flat && flat > 0.3 && gr(Math.round(x * 0.8 + q), sheet * 5) > 0.9 - 0.3 * alt * wet;
+      const gully = gr(Math.round(x * 0.9 + q * 0.4), Math.round(q * 0.12)) > 0.86 - 0.22 * alt * wet && depth < H * 0.22 * wet && Math.abs(slope) > 0.25;
+      const onSnow = depth < capDepth || ((ledge || gully) && depth < H * 0.3);
       let v = onSnow ? cap * (0.82 + 0.35 * lit) + 0.015 * (gr(x, y) - 0.5) : rock * (0.7 + 0.42 * lit);
       const fog = clamp(haze + (1 - haze) * smooth(base - 0.06, base + 0.19, y / H), 0, 1);
       v = mix(v, air(y), fog * (1 - floor));
@@ -79,15 +79,15 @@ export function build(W, H) {
   }, { wide: true });
   return [
     { c: sky, par: 0.2 }, churn(W, H, rand, { colour, base: air }),
-    range({ base: 0.56, amp: 0.32, rock: 0.26, cap: 0.42, haze: 0.45, par: 1.2 }),
+    range({ base: 0.56, amp: 0.32, rock: 0.26, cap: 0.62, haze: 0.45, par: 1.2 }),
     stone({ x: W * 0.19, y: H * 0.16, w: 5, h: 20, par: 1.8, haze: 0.65, phase: 0 }),
     stone({ x: W * 0.76, y: H * 0.09, w: 9, h: 30, shape: 'pierced', par: 1.8, haze: 0.55, phase: 2 }),
-    range({ base: 0.72, amp: 0.28, rock: 0.14, cap: 0.36, haze: 0.2, par: 3 }),
+    range({ base: 0.72, amp: 0.28, rock: 0.14, cap: 0.56, haze: 0.2, par: 3 }),
     snow(W, H, rand, flow, { n: 500, z0: 0, z1: 0.5, colour }),
     stone({ x: W * 0.36, y: H * 0.34, w: 10, h: 32, shape: 'pierced', par: 4.5, haze: 0.22, phase: 1 }),
     stone({ x: W * 0.82, y: H * 0.4, w: 7, h: 30, shape: 'shard', par: 4.5, haze: 0.17, phase: 3 }),
     { c: mist, par: 4, drift: 0.45 },
-    range({ base: 0.95, amp: 0.2, rock: 0.06, cap: 0.24, haze: 0, par: 6, floor: 0.7 }),
+    range({ base: 0.95, amp: 0.2, rock: 0.06, cap: 0.4, haze: 0, par: 6, floor: 0.7 }),
     stone({ x: W * 0.57, y: H * 0.15, w: 17, h: 54, shape: 'seam', par: 8, haze: 0.02, phase: 4 }),
     snow(W, H, rand, flow, { n: 160, z0: 0.5, z1: 1, colour }),
   ];
