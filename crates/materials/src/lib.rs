@@ -5,8 +5,10 @@ use serde::Deserialize;
 pub mod air_thermo;
 mod contract;
 mod phase;
+mod pore;
 
 pub use phase::Phase;
+pub use pore::Pores;
 
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
 pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
@@ -146,6 +148,9 @@ pub struct Material {
     /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
     #[serde(default)]
     pub permeability_m2: f32,
+    /// Pore water (pixel-game-4#160 stage 1, pore.rs): None where a grain holds none.
+    #[serde(default)]
+    pub pore: Option<Pores>,
     #[serde(default)]
     pub debris: Option<String>,
     /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid

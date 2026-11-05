@@ -49,6 +49,7 @@ cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6  # softened from 1e7 to 1e8 for real sand: wave speed 42 m/s; a 4 m heap compresses 3 %
 poisson_ratio = 0.3
 permeability_m2 = 8.4e-12   # pixel-game-4#160: saturated K 8.25e-5 m/s for the sand class (Carsel and Parrish 1988) as k = K mu / rho g
+pore = { porosity = 0.43, residual = 0.045, vg_alpha_per_m = 14.5, vg_n = 2.68, suction_m = 0.0495 }  # pixel-game-4#160: sand, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 4.95 cm, Rawls, Brakensiek and Miller 1983 Table 1
 colour_rgb = [214, 184, 120]
 colour_spread = 0.16
 specific_heat_j_kg_k = 830.0
@@ -161,6 +162,7 @@ cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a po
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
 permeability_m2 = 2.9e-13   # pixel-game-4#160: saturated K 2.89e-6 m/s for loam (Carsel and Parrish 1988)
+pore = { porosity = 0.43, residual = 0.078, vg_alpha_per_m = 3.6, vg_n = 1.56, suction_m = 0.0889 }  # pixel-game-4#160: loam, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 8.89 cm, Rawls, Brakensiek and Miller 1983 Table 1
 colour_rgb = [112, 80, 52]
 colour_spread = 0.18
 specific_heat_j_kg_k = 800.0
