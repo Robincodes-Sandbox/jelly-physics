@@ -177,3 +177,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 5 Nov: gravel from the hose is one stream that looks liquid; at force it should scatter pebbles and throw dust; dirt shouldn't land and flow like a perfect liquid (#179).
 - 5 Nov voice note: lava under a sand pile seeps through like water; water runs through dry sand and out a small hole in seconds, never wetting it; sand acts 100% dry (#182).
 - 5 Nov voice note: soil flows out a small hole and peels off a wall like dry grains; it should be damp, clump and layer (#183).
+- 5 Nov, round six on master (514a907): "yeah that's looking improved". Impact smoke in the air grid, debris by impulse over mass (0.1% ejecta share kept), shared bubble trails (#175, #176).
