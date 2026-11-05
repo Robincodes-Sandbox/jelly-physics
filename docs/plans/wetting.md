@@ -122,3 +122,21 @@ Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, wat
 5. The front-stop rule leaves the darcy cases' F well under Green-Ampt's 30 s value by design; decide whether those
    cases should judge against the 10 s front instead. Rounding down leaves a column short by under one particle
    (sandsink: 94% of grains at S >= 0.95, mean 0.980); a rounded-up take with a spare was tried and leaked.
+
+## Stream into a pool and ponding depth (5 Nov, #199 and #200, in progress)
+
+- #199 reproduced: `cargo run --release -p jp-harness --features gpu --example sandstream`, a packed 16 px stream thrown
+  at 2.5 m/s into a 40 px pool. Grains in flight (over the median surface by 3 px, moving across at 1 m/s or more, no
+  water in their 2 px column over them or in the cell under them) holding water: 463 grain-ticks on 2a20b50's shader,
+  S up to 1.0, up to 25 px over the surface; mass exact. Cause, from the column dumps: the run carry in `column`. A
+  stream that plunges into the pool is one run of BED cells from the air down into the water; the liquid inside its
+  submerged cells was handed out greedily from the run's top, the dry part in the air. Not splash or film particles.
+- Fix in progress: a run's own liquid goes only to cells from its level down. Level = the run's top when water is on it
+  (the cell over its top at least half liquid), else its highest cell with liquid in it (`LEVEL` = 1); the budget's
+  room is the cells under the level less the Green-Ampt spill and the most the cell over the level can drain into it.
+  sandstream: 4 grain-ticks left (at 3 to 5 px, S 1.0, liquid two cells under them: grains dipped and thrown back out,
+  by the look of the dumps; no particle ids to prove it). Mass exact.
+- But sandsink (#194) drops from mean S 0.983 to about 0.92 at 10 s: its pass relied on the bug. The tap curtain's air
+  part got the run's water and landed wet; now it lands dry on the bed and the front stop leaves it dry. The fix needs
+  a submerged dense run (water over it, or liquid under it: sinking through the pool) to fill from the water round it,
+  as the pond's loose grains do, or #200's ponding depth to carry the front through it. Next step here.
