@@ -44,8 +44,9 @@ struct Case {
     head: i32,
 }
 
-/// The pour's rate, rows a second, 40 px wide.
-const POUR_ROWS_PER_S: f32 = 20.0;
+/// The pour's rate, rows a second, 40 px wide. `pour_rows` spawns whole rows each tick and drops the fraction, so the
+/// harness pours one row on every (tick rate / this)th tick.
+const POUR_ROWS_PER_S: u32 = 20;
 const POUR_W: i32 = 40;
 
 /// Green-Ampt with no suction: the depth F infiltrated by t under a ponded head H into a dry bed of porosity n,
@@ -121,7 +122,7 @@ fn run(c: &Case) -> Result<bool, String> {
     if liquid_rect.2 > liquid_rect.0 {
         live.place(liquid_rect.0, liquid_rect.1, liquid_rect.2, liquid_rect.3, liq.0);
     }
-    let rows = jp_gpu::Rows { x: (bx0 + bx1 - POUR_W) / 2, y: by1 + 60, width: POUR_W, rows_per_s: POUR_ROWS_PER_S };
+    let rows = jp_gpu::Rows { x: (bx0 + bx1 - POUR_W) / 2, y: by1 + 60, width: POUR_W, rows_per_s: 1.5 * hz as f32 };
     let pouring = Input { pour: true, rows: Some(rows), material: liq.0, ..idle };
     let out = Path::new("target/darcy");
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
@@ -134,7 +135,8 @@ fn run(c: &Case) -> Result<bool, String> {
     let judged = ((pour_s + 2.0) * hz as f32) as u32;
     for k in 1..=ticks {
         let t = k as f32 * dt;
-        live.tick(dt, if t <= pour_s { pouring } else { idle })?;
+        let pour_now = t <= pour_s && k % (hz / POUR_ROWS_PER_S).max(1) == 0;
+        live.tick(dt, if pour_now { pouring } else { idle })?;
         let q = live.read_particles_of()?;
         // 2 px bins: sand and liquid mass, the reference's pixel as 1.
         let mut bins: BTreeMap<(i32, i32), (f64, f64)> = BTreeMap::new();
