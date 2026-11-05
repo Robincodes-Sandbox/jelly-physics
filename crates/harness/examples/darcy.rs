@@ -25,12 +25,28 @@ const SETTLE_S: f32 = 1.0;
 const RUN_S: f32 = 30.0;
 const ROCK: Option<[u8; 3]> = Some([96, 92, 86]);
 
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    /// A pond placed at rest on the bed, `head` px deep.
+    Down,
+    /// A reservoir `head` px over the bed's top feeding it sideways through a grate.
+    Side,
+    /// Poured onto the bed from 60 px above it for `head` seconds, the bed on the tank's floor.
+    Pour,
+    /// The same, the bed on a shelf with a 4 px hole in its middle (Robin's pile over a hole, 5 Nov).
+    Hole,
+}
+
 struct Case {
     name: String,
     liquid: String,
-    side: bool,
-    head_px: i32,
+    mode: Mode,
+    head: i32,
 }
+
+/// The pour's rate, rows a second, 40 px wide.
+const POUR_ROWS_PER_S: f32 = 20.0;
+const POUR_W: i32 = 40;
 
 /// Green-Ampt with no suction: the depth F infiltrated by t under a ponded head H into a dry bed of porosity n,
 /// K t = F - H n ln(1 + F / (H n)), solved for F by bisection (60 halvings of a bracket that holds it).
@@ -69,55 +85,73 @@ fn run(c: &Case) -> Result<bool, String> {
     let floor = 4;
     // The bed's box in pixels, the face the liquid comes through, and where the liquid goes.
     let (bx0, by0, bx1, by1, face_m, liquid_rect);
-    if c.side {
+    let side = c.mode == Mode::Side;
+    let shelf = if c.mode == Mode::Hole { 24 } else { 0 };
+    let pour_s = if matches!(c.mode, Mode::Pour | Mode::Hole) { c.head as f32 } else { 0.0 };
+    let wall_top = floor + shelf + BED_DOWN_PX + 100;
+    if side {
         (bx0, by0, bx1, by1) = (104, floor, 304, floor + BED_SIDE_PX);
         wall(&mut live, 104, by1, 308, by1 + 4);
         wall(&mut live, 304, floor, 308, by1);
-        wall(&mut live, 40, floor, 44, floor + BED_SIDE_PX + c.head_px + 20);
+        wall(&mut live, 40, floor, 44, floor + BED_SIDE_PX + c.head + 20);
         // The grate: a cell of rock every other cell up the bed's left face.
         for y in (floor..by1).step_by(4) {
             wall(&mut live, 100, y, 104, y + 2);
         }
         face_m = f64::from(BED_SIDE_PX) * f64::from(s);
-        liquid_rect = (44, floor, 100, floor + BED_SIDE_PX + c.head_px);
+        liquid_rect = (44, floor, 100, floor + BED_SIDE_PX + c.head);
     } else {
-        (bx0, by0, bx1, by1) = (104, floor, 224, floor + BED_DOWN_PX);
-        wall(&mut live, 100, floor, 104, by1 + c.head_px + 20);
-        wall(&mut live, 224, floor, 228, by1 + c.head_px + 20);
+        (bx0, by0, bx1, by1) = (104, floor + shelf, 224, floor + shelf + BED_DOWN_PX);
+        wall(&mut live, 100, floor, 104, wall_top);
+        wall(&mut live, 224, floor, 228, wall_top);
+        if shelf > 0 {
+            wall(&mut live, 104, by0 - 4, 162, by0);
+            wall(&mut live, 166, by0 - 4, 224, by0);
+        }
         face_m = f64::from(bx1 - bx0) * f64::from(s);
-        liquid_rect = (bx0, by1, bx1, by1 + c.head_px);
+        liquid_rect = if c.mode == Mode::Down { (bx0, by1, bx1, by1 + c.head) } else { (0, 0, 0, 0) };
     }
     live.place(bx0, by0, bx1, by1, sand.0);
     let idle = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 0, rows: None, material: 0, aim_rad: 0.0, pressure_pa: 0.0 };
     for _ in 0..(SETTLE_S * hz as f32) as u32 {
         live.tick(dt, idle)?;
     }
-    live.place(liquid_rect.0, liquid_rect.1, liquid_rect.2, liquid_rect.3, liq.0);
+    if liquid_rect.2 > liquid_rect.0 {
+        live.place(liquid_rect.0, liquid_rect.1, liquid_rect.2, liquid_rect.3, liq.0);
+    }
+    let rows = jp_gpu::Rows { x: (bx0 + bx1 - POUR_W) / 2, y: by1 + 60, width: POUR_W, rows_per_s: POUR_ROWS_PER_S };
+    let pouring = Input { pour: true, rows: Some(rows), material: liq.0, ..idle };
     let out = Path::new("target/darcy");
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let movies = Path::new(&std::env::var("HOME").map_err(|e| e.to_string())?).join("Movies/jelly-darcy");
     std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
-    let mut csv = String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,f_m,front_px,sand_out_n,liquid_vmax_m_s,substeps\n");
+    let mut csv = String::from("t_s,liquid_n,sand_n,basalt_n,pore_n,f_m,front_px,sand_out_n,liquid_out_n,liquid_vmax_m_s,substeps\n");
     let ticks = (RUN_S * hz as f32) as u32;
-    let (mut n0, mut f_end, mut mass_ok, mut front_end) = (None, 0.0, true, 0);
+    let (mut n0, mut f_end, mut mass_ok, mut front_end, mut out_end) = (None, 0.0, true, 0, 0);
+    // The particle counts are judged from 2 s after the last liquid joins: placing and pouring take ticks.
+    let judged = ((pour_s + 2.0) * hz as f32) as u32;
     for k in 1..=ticks {
-        live.tick(dt, idle)?;
+        let t = k as f32 * dt;
+        live.tick(dt, if t <= pour_s { pouring } else { idle })?;
         let q = live.read_particles_of()?;
         // 2 px bins: sand and liquid mass, the reference's pixel as 1.
         let mut bins: BTreeMap<(i32, i32), (f64, f64)> = BTreeMap::new();
-        let (mut nl, mut ns, mut nb, mut out_n, mut vmax) = (0u32, 0u32, 0u32, 0u32, 0f32);
+        let (mut nl, mut ns, mut nb, mut out_n, mut lout, mut vmax) = (0u32, 0u32, 0u32, 0u32, 0u32, 0f32);
         for &([x, y, vx, vy], m) in &q {
             let (px, py) = ((x / s).floor() as i32, (y / s).floor() as i32);
             let e = bins.entry((px.div_euclid(2), py.div_euclid(2))).or_default();
             if m == sand.0 {
                 ns += 1;
                 e.0 += 1.6;
-                if px < bx0 || px >= bx1 || py >= by1 + 2 {
+                if px < bx0 || px >= bx1 || py >= by1 + 2 || py < by0 {
                     out_n += 1;
                 }
             } else if m == liq.0 {
                 nl += 1;
                 e.1 += rho / 1000.0;
+                if py < by0 - shelf.min(1) * 4 {
+                    lout += 1;
+                }
                 vmax = vmax.max(vx.hypot(vy));
             } else if Some(m) == basalt {
                 nb += 1;
@@ -132,19 +166,19 @@ fn run(c: &Case) -> Result<bool, String> {
             let (sm, lm) = bins[&(px.div_euclid(2), py.div_euclid(2))];
             if px >= bx0 && px < bx1 && py >= by0 && py < by1 && sm > lm {
                 pore += 1;
-                front = front.max(if c.side { px - bx0 + 1 } else { by1 - py });
+                front = front.max(if side { px - bx0 + 1 } else { by1 - py });
             }
         }
         let f = f64::from(pore) * f64::from(s * s) / face_m;
         let counts = (nl, ns + nb);
         match n0 {
-            None => n0 = Some(counts),
+            None if k >= judged => n0 = Some(counts),
+            None => {}
             Some(c0) if c0 != counts && (c.liquid != "lava" || c0.0 + c0.1 != nl + ns + nb) => mass_ok = false,
             _ => {}
         }
-        let t = k as f32 * dt;
-        let _ = writeln!(csv, "{t:.4},{nl},{ns},{nb},{pore},{f:.6e},{front},{out_n},{vmax:.4},{}", live.substeps);
-        (f_end, front_end) = (f, front);
+        let _ = writeln!(csv, "{t:.4},{nl},{ns},{nb},{pore},{f:.6e},{front},{out_n},{lout},{vmax:.4},{}", live.substeps);
+        (f_end, front_end, out_end) = (f, front, lout);
         if k == hz || k == ticks {
             let (cw, ch, rgba) = live.capture()?;
             let still = movies.join(format!("{}-{}s.png", c.name, k / hz));
@@ -153,12 +187,18 @@ fn run(c: &Case) -> Result<bool, String> {
     }
     std::fs::write(out.join(format!("{}.csv", c.name)), csv).map_err(|e| e.to_string())?;
     let kd = k_m2 * rho * 9.81 / mu;
-    // The head over the face: the pond's depth going down, the reservoir's mean head over the bed's face sideways.
-    let head_m = f64::from(s) * if c.side { f64::from(c.head_px) + 0.5 * f64::from(BED_SIDE_PX) } else { f64::from(c.head_px) };
+    // The head over the face: the pond's depth going down, the reservoir's mean head over the bed's face sideways, and
+    // for a pour the depth all of it would stand at over the bed, the most it could press with.
+    let head_m = f64::from(s)
+        * match c.mode {
+            Mode::Side => f64::from(c.head) + 0.5 * f64::from(BED_SIDE_PX),
+            Mode::Down => f64::from(c.head),
+            Mode::Pour | Mode::Hole => f64::from(n0.map_or(0, |n: (u32, u32)| n.0)) / f64::from(bx1 - bx0),
+        };
     let ga = green_ampt(kd, head_m, f64::from(RUN_S));
     let ratio = f_end / ga.max(1e-30);
     println!(
-        "{:16} K {kd:9.3e} m/s  F {f_end:9.3e} m  Green-Ampt F {ga:9.3e} m  ratio {ratio:9.3e}  mean flux {:9.3e} m/s  front {front_end:3} px  mass {}",
+        "{:16} K {kd:9.3e} m/s  F {f_end:9.3e} m  Green-Ampt F {ga:9.3e} m  ratio {ratio:9.3e}  mean flux {:9.3e} m/s  front {front_end:3} px  out {out_end:5}  mass {}",
         c.name,
         f_end / f64::from(RUN_S),
         if mass_ok { "exact" } else { "CHANGED" }
@@ -166,20 +206,30 @@ fn run(c: &Case) -> Result<bool, String> {
     let bound: Option<f64> = std::env::var("DARCY_BOUND").ok().and_then(|v| v.parse().ok());
     // One particle through the face is the resolution: the bound never asks for less than that.
     let floor_f = f64::from(s * s) / face_m;
-    Ok(mass_ok && bound.is_none_or(|b| f_end <= (b * ga).max(floor_f)))
+    Ok(mass_ok && n0.is_some() && bound.is_none_or(|b| f_end <= (b * ga).max(floor_f)))
 }
 
 fn main() -> Result<(), String> {
     let mut names: Vec<String> = std::env::args().skip(1).collect();
     if names.is_empty() {
-        names = ["water-down-20", "water-down-80", "water-side-20", "water-side-80", "lava-down-20", "lava-side-20"].map(String::from).to_vec();
+        names =
+            ["water-pour-4", "water-pour-8", "water-hole-4", "water-side-20", "water-side-80", "water-down-20", "lava-pour-4", "lava-hole-4", "lava-side-20"]
+                .map(String::from)
+                .to_vec();
     }
     let mut ok = true;
     for n in names {
         let p: Vec<&str> = n.split('-').collect();
-        let [liquid, dir, head] = p[..] else { return Err(format!("case {n}: <liquid>-<down|side>-<head px>")) };
-        let head_px = head.parse().map_err(|_| format!("case {n}: head"))?;
-        ok &= run(&Case { name: n.clone(), liquid: liquid.into(), side: dir == "side", head_px })?;
+        let [liquid, dir, head] = p[..] else { return Err(format!("case {n}: <liquid>-<down|side|pour|hole>-<head px or pour s>")) };
+        let head = head.parse().map_err(|_| format!("case {n}: head"))?;
+        let mode = match dir {
+            "down" => Mode::Down,
+            "side" => Mode::Side,
+            "pour" => Mode::Pour,
+            "hole" => Mode::Hole,
+            _ => return Err(format!("case {n}: down, side, pour or hole")),
+        };
+        ok &= run(&Case { name: n.clone(), liquid: liquid.into(), mode, head })?;
     }
     if ok { Ok(()) } else { Err("a case broke mass or the flux bound".into()) }
 }
