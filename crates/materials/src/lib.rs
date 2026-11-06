@@ -8,7 +8,7 @@ mod phase;
 mod pore;
 
 pub use phase::Phase;
-pub use pore::Pores;
+pub use pore::{Pair, PoreSettings, Pores, Wetting, pair, takes};
 
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
 pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
@@ -151,6 +151,9 @@ pub struct Material {
     /// Pore water (pixel-game-4#160 stage 1, pore.rs): None where a grain holds none.
     #[serde(default)]
     pub pore: Option<Pores>,
+    /// A liquid's wetting (pixel-game-4#193, pore.rs): None where it never enters pores.
+    #[serde(default)]
+    pub wetting: Option<Wetting>,
     #[serde(default)]
     pub debris: Option<String>,
     /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid
@@ -241,6 +244,8 @@ pub struct Settings {
     pub heat: HeatSettings,
     #[serde(default)]
     pub air: AirSettings,
+    #[serde(default)]
+    pub pore: PoreSettings,
 }
 
 /// Heat to the surroundings (ADR 0045): still air at a fixed temperature takes heat from any matter face open to it.

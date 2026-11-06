@@ -30,21 +30,24 @@ pub(crate) struct Pore {
 
 /// The rows pore.wgsl reads, row 0 the header: per material id its kind (1 a pore grain, 2 the pore fluid, 3 what a
 /// pore grain changes form into), porosity, residual, van Genuchten alpha and n, suction m, Ks m/s for the fluid,
-/// field capacity, dry density excess and the fluid's density over the reference.
+/// field capacity, dry density excess and the fluid's density over the reference. The grain's numbers are the pair
+/// (grain, fluid)'s (jp_materials `pair`, docs/adr/draft-mixture.md); the fluid is the reference liquid (`[pore]
+/// reference`, water), whose pair is the row's own numbers bit for bit.
 pub(crate) fn rows(table: &Table, taken: &Taken, settings: &Settings) -> (Vec<[f32; ROWW]>, bool) {
     let mut rows = vec![[0.0f32; ROWW]; table.len() + 1];
-    // Stage 1 holds one fluid, water (stage 5 brings the rest, docs/adr/draft-pore-water.md).
-    let Some(water_id) = table.id("water").filter(|w| taken.of(w.0).is_some()) else { return (rows, false) };
-    let Some(water) = table.get(water_id) else { return (rows, false) };
+    let Some(fluid_id) = table.id(&settings.pore.reference).filter(|w| taken.of(w.0).is_some()) else { return (rows, false) };
+    let Some(fluid) = table.get(fluid_id) else { return (rows, false) };
     let mut any = false;
     for id in 1..=table.len() as u16 {
         let Some(m) = table.get(MaterialId(id)) else { continue };
-        let Some(p) = m.pore.filter(|_| m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) else { continue };
+        if !(m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) {
+            continue;
+        }
+        let (Some(p), Some(pair)) = (m.pore, jp_materials::takes(m, fluid, fluid, settings)) else { continue };
         let Some((_, base)) = taken.of(id) else { continue };
-        // Darcy: K = k rho g / mu for the fluid in this grain's pores, as stage 0's slip.
-        let ks = m.permeability_m2 * water.density_kg_m3 * settings.gravity_m_s2 / water.viscosity_pa_s.max(1e-6);
+        let (ks, psi) = (pair.k_sat_m_s, pair.suction_m);
         rows[id as usize] =
-            [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, p.suction_m, ks, p.field_capacity(ks), base, water.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
+            [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, psi, ks, pair.field_capacity, base, fluid.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
         any = true;
         for to in [m.phase.lo_to, m.phase.hi_to].into_iter().flatten() {
             let t = table.get(to);
@@ -53,7 +56,7 @@ pub(crate) fn rows(table: &Table, taken: &Taken, settings: &Settings) -> (Vec<[f
             }
         }
     }
-    rows[water_id.0 as usize][0] = 2.0;
+    rows[fluid_id.0 as usize][0] = 2.0;
     (rows, any)
 }
 
@@ -141,6 +144,57 @@ pub fn theta(w: u32) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    use crate::taken::Taken;
+    use jp_materials::{Family, MaterialId, Settings, Table};
+
+    /// 7d201c7's `rows`, water's numbers baked in, kept to hold the derived pair table to it.
+    fn rows_7d201c7(table: &Table, taken: &Taken, settings: &Settings) -> Vec<[f32; super::ROWW]> {
+        let mut rows = vec![[0.0f32; super::ROWW]; table.len() + 1];
+        let water_id = table.id("water").unwrap();
+        let water = table.get(water_id).unwrap();
+        for id in 1..=table.len() as u16 {
+            let Some(m) = table.get(MaterialId(id)) else { continue };
+            let Some(p) = m.pore.filter(|_| m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) else { continue };
+            let Some((_, base)) = taken.of(id) else { continue };
+            let ks = m.permeability_m2 * water.density_kg_m3 * settings.gravity_m_s2 / water.viscosity_pa_s.max(1e-6);
+            rows[id as usize] =
+                [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, p.suction_m, ks, p.field_capacity(ks), base, water.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
+            for to in [m.phase.lo_to, m.phase.hi_to].into_iter().flatten() {
+                let t = table.get(to);
+                if t.is_some_and(|t| t.pore.is_none() && t.boil_c.is_none() && t.soluble_in.is_none()) {
+                    rows[to.0 as usize][0] = 3.0;
+                }
+            }
+        }
+        rows[water_id.0 as usize][0] = 2.0;
+        rows
+    }
+
+    #[test]
+    fn water_pairs_are_the_rows_bit_for_bit() {
+        // docs/adr/draft-mixture.md M0: water's scale factor is exactly 1.0, so its pair rows are 7d201c7's to the bit,
+        // at the sandbox's 1.5 cm pixel and the settings file's 10 cm.
+        let table = Table::builtin().unwrap();
+        for px in [0.015, 0.1] {
+            let mut settings = Settings::builtin().unwrap();
+            settings.pixel_size_m = px;
+            let taken = Taken::new(&table, &settings);
+            let (new, on) = super::rows(&table, &taken, &settings);
+            let old = rows_7d201c7(&table, &taken, &settings);
+            assert!(on);
+            let bits = |r: &[[f32; super::ROWW]]| r.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+            assert_eq!(bits(&new), bits(&old), "pixel {px}");
+            for name in ["sand", "soil", "loam"] {
+                let id = table.id(name).unwrap().0 as usize;
+                assert_eq!(new[id][0], 1.0, "{name} holds water");
+            }
+            let water = table.get(table.id("water").unwrap()).unwrap();
+            let sand = table.get(table.id("sand").unwrap()).unwrap();
+            let pair = jp_materials::pair(sand, water, water, &settings).unwrap();
+            assert_eq!(pair.suction_m.to_bits(), sand.pore.unwrap().suction_m.to_bits());
+            assert_eq!(pair.vg_alpha_per_m.to_bits(), sand.pore.unwrap().vg_alpha_per_m.to_bits());
+        }
+    }
     #[test]
     fn units_match_the_shader() {
         let src = include_str!("shaders/pore.wgsl");

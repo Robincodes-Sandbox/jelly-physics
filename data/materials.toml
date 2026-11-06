@@ -27,6 +27,7 @@ viscosity_pa_s = 0.001
 colour_rgb = [96, 170, 200]
 deep_rgb = [16, 52, 84]
 absorption_per_m = 0.9    # Beer-Lambert darkening for the look; not physics
+wetting = { surface_tension_n_m = 0.07274, contact_angle_deg = 0.0 }  # pixel-game-4#193: 72.74 mN/m at 20 C (IAPWS R1-76(2014), surface tension of ordinary water); clean quartz is wetted (0 to 20 deg by cleanliness), 0 the reference; no stain
 colour_spread = 0.0
 specific_heat_j_kg_k = 4186.0
 conductivity_w_m_k = 0.6
@@ -69,6 +70,7 @@ viscosity_pa_s = 0.0012
 colour_rgb = [110, 182, 176]
 deep_rgb = [18, 66, 70]
 absorption_per_m = 1.1
+wetting = { surface_tension_n_m = 0.0735, contact_angle_deg = 0.0 }  # pixel-game-4#193: sea water at 20 C about 73.5 mN/m, a little over pure water (Nayar et al. 2014, J. Phys. Chem. Ref. Data 43, 043103; value from memory, the correlation not opened); wets as water does; no stain
 colour_spread = 0.0
 specific_heat_j_kg_k = 3990.0
 conductivity_w_m_k = 0.58
@@ -85,6 +87,7 @@ viscosity_pa_s = 0.003
 colour_rgb = [196, 160, 64]
 deep_rgb = [84, 56, 14]
 absorption_per_m = 3.0
+wetting = { surface_tension_n_m = 0.026, contact_angle_deg = 0.0, stain_rgb = [84, 56, 14], stain = 0.25 }  # pixel-game-4#193: diesel and kerosene 23 to 30 mN/m at 20 C (handbook range from memory, unchecked); light oils spread on clean silica in air (0 deg); stain tint and weight a game choice (Robin, 6 Nov 2026)
 colour_spread = 0.0
 specific_heat_j_kg_k = 2000.0
 conductivity_w_m_k = 0.15
@@ -104,6 +107,7 @@ viscosity_pa_s = 0.5
 colour_rgb = [58, 44, 32]
 deep_rgb = [14, 10, 8]
 absorption_per_m = 25.0
+wetting = { surface_tension_n_m = 0.029, contact_angle_deg = 0.0, stain_rgb = [30, 20, 12], stain = 0.6 }  # pixel-game-4#193: crude oils 24 to 32 mN/m in air (from memory, unchecked); spreads on clean silica; at 0.5 Pa s it fills a pixel of sand in about an hour, so no pair takes it at fill_once_s; stain a game choice
 colour_spread = 0.0
 specific_heat_j_kg_k = 1900.0
 conductivity_w_m_k = 0.15
@@ -490,6 +494,7 @@ viscosity_pa_s = 0.0015
 colour_rgb = [214, 218, 224]
 deep_rgb = [92, 98, 110]
 absorption_per_m = 60.0   # opaque: the look darkens it to the deep colour within a few pixels
+wetting = { surface_tension_n_m = 0.485, contact_angle_deg = 140.0 }  # pixel-game-4#193: 485 mN/m at 25 C (CRC Handbook, from memory); 140 deg, the angle mercury porosimetry assumes (ISO 15901-1; 130 to 150 measured): over 90, so it never enters (Robin, 6 Nov 2026: a wall)
 colour_spread = 0.0
 specific_heat_j_kg_k = 140.0
 conductivity_w_m_k = 8.3
