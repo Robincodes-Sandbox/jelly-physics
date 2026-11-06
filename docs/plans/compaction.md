@@ -23,23 +23,33 @@ The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/t
    (`tools/compaction-stills.mjs`, branch and master). In the stills the 3 m block slumps into a mound on both (snow's
    1 kPa cohesion does not hold a 3 m wall); the branch's mound stands a few px lower with fewer voids, so the squish
    barely shows by eye at this height. The cases measure it.
+8. [x] Snow at 210 (Robin, 6 Nov 2026), its cases re-derived from the line; the overburden as the mass above
+   (`heft`), on both paths. `phase/snow-melts-under-tool` holds the tool 2.1 s, not 3: the same heat per kg, or
+   the lighter heap boils off and the mass balance reads 0.25 against 0.08.
+9. [ ] The island sleep regression: a deadband on the correction's underfill.
+10. [ ] The GPU WRONGs rechecked on a quiet GPU, base against branch, three runs each.
+11. [ ] Gate, wasm, stills at 210, master merged in, gate again. Then the fast-forward waits on the coordinator.
 
 ## Numbers
 
-Expected (line integrated down a 3 m column): snow 300 drops 9.5 px, bottom 327 kg/m3; sand 0.5 px, bottom 1608.
-Measured, mean from 3 s, against the line integrated down the column (kg/m3; top in px from the floor, 200 loose):
+Expected (line integrated down a 3 m column): snow 210 drops 44.8 px, bottom 296 kg/m3; sand 0.5 px, bottom 1608.
+Measured, mean from 3 s, against the line integrated down the column (kg/m3; top in px from the floor, 199.5 loose):
 
 | | line | GPU | CPU |
 |---|---|---|---|
-| snow top | 190.0 | 190.10 | 190.45 |
-| snow 0-60 px | 324.0 | 322.3 | 322.4 |
-| snow 60-130 px | 315.5 | 316.6 | 316.6 |
-| snow 130-185 px | 305.9 | 305.2 | 305.8 |
-| snow law state, bottom 20 px | 326.4 | 327.3 | 327.3 |
-| snow law state, 130-185 px | 305.9 | 306.3 | 306.3 |
-| sand top | 199.0 | 199.61 | 199.52 |
-| sand 0-60 px | 1606.7 | 1609.5 | 1609.6 |
-| sand law state, bottom 20 px | 1608.0 | 1607.3 | 1607.3 |
+| snow top | 154.7 | 154.2 | 154.4 |
+| snow 0-50 px | 290.6 | 290.8 | 291.0 |
+| snow 50-100 px | 276.1 | 277.1 | 277.0 |
+| snow 100-145 px | 253.0 | 252.8 | 252.1 |
+| snow law state, bottom 20 px | 294.1 | 294.7 | 294.5 |
+| snow law state, 100-145 px | 253.4 | 254.3 | 254.6 |
+| sand top | 199.0 | 199.2 | 199.2 |
+| sand 0-60 px | 1606.7 | 1610 | 1609 |
+| sand law state, bottom 20 px | 1608.0 | 1607 | 1607 |
+
+At 300 (the first build) snow read 190.1 against 190.0 and 322 / 317 / 305 against 324 / 315.5 / 305.9. At 210
+before the weight fix (ADR 0096, the overburden is the mass above) both paths read 152.0 for the top and 302.4 for
+the law's state at the bottom.
 
 `mass_worst` 0 every tick on both paths.
 
@@ -79,8 +89,6 @@ deadband on the deficit is the likely cure; not tried.
 
 ## Waits on Robin
 
-- Snow spawns at 300 (settled), put on Abele & Gow's line at 7.1 kPa. Fresh snow at 210 would squish 45 px in 3 m
-  instead of 9.5, but changes every snow case. It is one line in `materials.toml`.
 - A pile of 1 to 2 m of snow does not reach 400 to 550 by its own weight, which takes 0.1 to 0.5 MPa. Deep-pack
   densities are creep and sintering over days.
 - The line takes the overburden only, so an impact compacts nothing beyond the weight of what lands, and a body on

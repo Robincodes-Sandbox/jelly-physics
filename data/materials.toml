@@ -185,15 +185,15 @@ source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 k
 [[material]]
 name = "snow"
 family = "granular"
-density_kg_m3 = 300.0     # settled
+density_kg_m3 = 210.0     # fresh (Robin, 6 Nov 2026: "so the squish shows"); was 300, settled
 friction_angle_deg = 38.0
 cohesion_pa = 1000.0
-youngs_modulus_pa = 5.0e5  # softened; keeps the wave near sand's at a fifth of the density
+youngs_modulus_pa = 3.5e5  # softened; keeps the wave near sand's (was 5e5 at 300 kg/m3, scaled with the density)
 poisson_ratio = 0.2
 permeability_m2 = 2.0e-9   # pixel-game-4#160: settled snow 1e-10 to 5e-9 m2 (Calonne et al. 2012, from memory, unchecked)
-void_ratio = 2.057           # ADR 0096: ice 917 kg/m3 at 300 bulk
+void_ratio = 3.367           # ADR 0096: ice 917 kg/m3 at 210 bulk
 compression_index = 0.73     # ADR 0096: Abele & Gow 1975 oedometer line
-compression_stress_pa = 7.1e3  # where Abele & Gow's line from 210 kg/m3 reaches 300
+compression_stress_pa = 114.0  # Abele & Gow's zero-strain yield
 dense_density_kg_m3 = 830.0  # pore close-off
 colour_rgb = [236, 240, 246]
 colour_spread = 0.04
@@ -203,7 +203,7 @@ emissivity = 0.98
 temperature_c = -5.0
 melted = "water"    # pixel-game-4#150: melts at water's melting point and latent heat, a kg of snow a kg of water; water freezes to ice, not back to snow
 impact_pa = 1.5e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "snow spawns at -5 C as ice does, below the melting point; latent heat of fusion 334 kJ/kg as ice (water's row); settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0096): Abele and Gow 1975 (CRREL RR 336), 21 oedometer tests on natural snow of 200 to 220 kg/m3 at 0 to -3 C, rate 0.027 to 27 cm/s without significant effect, via Shoop 2001 (ERDC/CRREL TR-01-16) Tables 2 and 3: 380 at 0.05 MPa to 620 at 1 MPa, yield 114 Pa; Cc 0.73 from 210 kg/m3 fits within 2 % to 1 MPa; this row's 300 put on that line at 7.1 kPa; dense limit 830 pore close-off (Cuffey and Paterson 2010)"
+source = "snow spawns at -5 C as ice does, below the melting point; latent heat of fusion 334 kJ/kg as ice (water's row); fresh snow 50 to 250 kg/m3, settled 200 to 400, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0096): Abele and Gow 1975 (CRREL RR 336), 21 oedometer tests on natural snow of 200 to 220 kg/m3 at 0 to -3 C, rate 0.027 to 27 cm/s without significant effect, via Shoop 2001 (ERDC/CRREL TR-01-16) Tables 2 and 3: 380 at 0.05 MPa to 620 at 1 MPa, yield 114 Pa; Cc 0.73 from 210 kg/m3 with sigma_c at the 114 Pa yield fits within 2 % to 1 MPa, and this row spawns at that 210; dense limit 830 pore close-off (Cuffey and Paterson 2010)"
 
 [[material]]
 name = "wood"

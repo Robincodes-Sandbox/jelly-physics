@@ -10,7 +10,7 @@
 id = "compaction/snow-3m"
 category = "compaction"
 title = "a 3 m column of snow squishes at the bottom"
-about = "Snow at 300 kg/m3 on Abele & Gow's oedometer line (CRREL RR 336; e0 2.057, Cc 0.73, sigma_c 7.1 kPa). Integrated down 200 px the line drops the top 9.5 px and takes the bottom to 327 kg/m3 under 8.8 kPa."
+about = "Fresh snow at 210 kg/m3 on Abele & Gow's oedometer line (CRREL RR 336; e0 3.367, Cc 0.73, sigma_c the 114 Pa yield). Integrated down 200 px the line drops the top 44.8 px and takes the bottom to 296 kg/m3 under 6.2 kPa."
 world = [60, 215]
 seconds = 6
 sample_hz = 10
@@ -30,27 +30,27 @@ name = "rho_0_20"
 measure = "density_kg_m3"
 region = [5, 0, 55, 20]
 [[case.series]]
-name = "rho_0_60"
+name = "rho_0_50"
 measure = "density_kg_m3"
-region = [5, 0, 55, 60]
+region = [5, 0, 55, 50]
 [[case.series]]
-name = "rho_60_130"
+name = "rho_50_100"
 measure = "density_kg_m3"
-region = [5, 60, 55, 130]
+region = [5, 50, 55, 100]
 [[case.series]]
-name = "rho_130_185"
+name = "rho_100_145"
 measure = "density_kg_m3"
-region = [5, 130, 55, 185]
+region = [5, 100, 55, 145]
 [[case.series]]
 name = "line_0_20"
 measure = "line_kg_m3"
 material = "snow"
 region = [5, 0, 55, 20]
 [[case.series]]
-name = "line_130_185"
+name = "line_100_145"
 measure = "line_kg_m3"
 material = "snow"
-region = [5, 130, 55, 185]
+region = [5, 100, 55, 145]
 [[case.series]]
 name = "vmax"
 measure = "speed_max"
@@ -58,9 +58,9 @@ material = "snow"
 [[case.expect]]
 series = "top"
 reduce = "last"
-range = [189.0, 191.0]
+range = [153.7, 155.7]
 kind = "law"
-basis = "the line integrated down 200 px puts the top particle at 190.0 from 199.5; 1 px either way for the pixel"
+basis = "the line integrated down 200 px puts the top particle at 154.7 from 199.5; 1 px either way for the pixel"
 [[case.expect]]
 series = "mass_worst"
 reduce = "max"
@@ -68,40 +68,40 @@ range = [0, 0]
 kind = "conservation"
 basis = "compaction changes a particle's volume, never its mass: the sum after every tick is the first one's"
 [[case.expect]]
-series = "rho_0_60"
+series = "rho_0_50"
 reduce = "mean"
 from = 3
-range = [317.5, 330.5]
+range = [284.8, 296.4]
 kind = "law"
-basis = "the line gives 324.0 kg/m3 over this band after the drop; 2 %, Abele & Gow's scatter about the line"
+basis = "the line gives 290.6 kg/m3 over this band after the drop; 2 %, Abele & Gow's scatter about the line"
 [[case.expect]]
-series = "rho_60_130"
+series = "rho_50_100"
 reduce = "mean"
 from = 3
-range = [309.2, 321.8]
+range = [270.6, 281.6]
 kind = "law"
-basis = "the line gives 315.5 kg/m3 over this band after the drop; 2 %, the source's scatter"
+basis = "the line gives 276.1 kg/m3 over this band after the drop; 2 %, the source's scatter"
 [[case.expect]]
-series = "rho_130_185"
+series = "rho_100_145"
 reduce = "mean"
 from = 3
-range = [299.8, 312.0]
+range = [247.9, 258.1]
 kind = "law"
-basis = "the line gives 305.9 kg/m3 over this band after the drop; 2 %, the source's scatter"
+basis = "the line gives 253.0 kg/m3 over this band after the drop; 2 %, the source's scatter"
 [[case.expect]]
 series = "line_0_20"
 reduce = "mean"
 from = 3
-range = [323.1, 329.7]
+range = [291.2, 297.0]
 kind = "law"
-basis = "each particle's line at its depth gives 326.4 kg/m3 over this band; 1 % for the stress read at the cell's centre, 1 px from the particle's"
+basis = "each particle's line at its depth gives 294.1 kg/m3 over this band; 1 % for the stress read at the cell's centre, 1 px from the particle's"
 [[case.expect]]
-series = "line_130_185"
+series = "line_100_145"
 reduce = "mean"
 from = 3
-range = [302.8, 309.0]
+range = [250.9, 255.9]
 kind = "law"
-basis = "each particle's line at its depth gives 305.9 kg/m3 over this band; 1 % for the stress read at the cell's centre, 1 px from the particle's"
+basis = "each particle's line at its depth gives 253.4 kg/m3 over this band; 1 % for the stress read at the cell's centre, 1 px from the particle's"
 
 [[case]]
 id = "compaction/sand-3m"

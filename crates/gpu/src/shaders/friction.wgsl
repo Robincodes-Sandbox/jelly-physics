@@ -57,6 +57,14 @@ fn rho(c: u32) -> f32 {
     let dv = f32(cell[3u * P.ncell + c]) / FX;
     return select(r, r * f32(n) / max(f32(n) - dv, 0.01), dv != 0.0);
 }
+// The density a cell weighs at in the column (grid.rs `heft`): with compacted grains, its mass over the larger of
+// their volume and the lesser of their loose volume and the cell's four pixels.
+fn heft(c: u32) -> f32 {
+    let n = f32(count[c]);
+    let dv = f32(cell[3u * P.ncell + c]) / FX;
+    if (dv == 0.0 || n == 0.0) { return rho(c); }
+    return rho_ref() * (n + f32(cell[c]) / FX) / max(n - dv, min(n, 4.0));
+}
 // The projection's pressure, Pa: the potential is dt p / (rho_ref h) (update.wgsl `gradient`).
 fn pressure(c: u32) -> f32 { return phi[c] * rho_ref() * P.h / P.dt; }
 // Grains are over half the cell's mass, as grid.rs decides.
@@ -111,7 +119,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             let g = granular(c);
             if (!g || !pore_liquid(c)) { atomicStore(&gsum[3u * P.ncell + c], 0); }
             if (!g) { wet = true; }
-            let r = rho(c);
+            let r = heft(c);
             let rb = select(0.0, select(r, max(r - rl, 0.0), wet), g);
             let wc = w + 0.5 * rb * gh;
             let uc = select(0.0, u + 0.5 * rl * gh, wet);
