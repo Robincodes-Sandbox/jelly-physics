@@ -525,3 +525,8 @@ source = "loose powder shears under the sole: tan(38 deg), flour internal fricti
 material = "glass"
 mu = 0.70
 source = "glass grains shear under the sole: tan 35 deg (materials.toml), the bed's own coefficient"
+
+[[sole]]
+material = "jelly"
+mu = 0.176
+source = "torn jelly shears under the sole: tan(10 deg), materials.toml's jelly (ADR 0100); a boot on real jelly would squash it and slip on its wet faces, not modelled"
