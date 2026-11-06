@@ -1,25 +1,38 @@
 # State
 
-## Objects worktree (6 Nov): native 1b checkpoint, GPU queue occupied
+## Objects worktree (6 Nov, 12:30): 1b GPU evidence, frozen-flight fix 334d99c, merging
 
-This checkout is `objects`. Master 919eed1 was merged as 942a71d; foundation tests are pushed as 4739e60,
-mask/contact/thermal foundation as bdd91fc. Follow-up 9f2fbd6 covers exact fuel/fragment transfers, charge location,
-paired fragment energy/momentum and arming after a dud. 10 bodies and 56 play tests pass, plus save/character/static
-shader checks and native/wasm clippy. GPU runtime, recordings, gate and browser checks remain pending; no slice
-has merged. Robin confirmed the other agents' GPU waits are intentional: continue bounded gpuwait, touch no other
-processes/branches. Browser builds from 9f2fbd6 are complete; runtime verification still waits on gpuwait.
-Three-seed telemetry/stills recorder prepared through `guns-probe`'s `objects` mode; syntax checked, not run.
-Resume from `docs/plans/objects.md`; 1c–1g have not started.
-Master aa9413a merged next (palette, lodge and #208 audit). The discrete liquid/capture gaps in #207/#208 now
-belong to 1b; body viscosity #209 and general body heat #210 remain on the other owners' branches.
-Native liquid follow-up: mask contacts and rounds share `liquid_exchange` (density/viscosity, exact loss and entry
-crown). Coating follow-up: 62 play tests pass, wet restitution, re-read film shear, exact capture/release ownership,
-low-Re Stokes limit and counted film depth. Browser rebuild and all GPU runtime checks remain. Captured flight
-stays discrete until #209; rounds' legacy hard ricochet policy still needs convergence under #208.
+This checkout is `objects`, finished by a Claude agent after Codex stopped. Web build f7128ed (rebuilt wasm matched).
+`aabench_objects_env` passes (-0.005130 J against a 0.1 J limit). Three-seed recordings in ~/Movies/jelly-objects/:
+10 and 30 degrees on rock, low and high. The 30 degree run found rounds frozen in flight against anchored ground
+(205 of 663 shots natively); 334d99c fixes it (start-of-segment contact arm; `contact::crossing` resolves a refused
+advance against the crossed cell face with the shared surface exchange). 0 of 663 freeze. Gate: 220 tests pass.
+#207 oil-on-water recordings and the merge checks are in progress. 1c (grains contact, then RPG forces #186) goes
+to a Claude agent: its resume point is at the end of the status section in `docs/plans/objects.md`.
 
 The master-level status below is inherited context, not the state of the objects job.
 
-## Now (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
+## Now (6 Nov, 11:45): Codex stopped at its limit; eight branches in flight, week at 4% of a 16% cap
+
+- Merged today: palette as a vertical list (#205, d9db992), lodge backdrop (#203, 24a45bf), the one-physical-system
+  audit (#208, aa9413a: docs/audits/2026-11-06-one-physical-system.md).
+- Direction (Robin, 6 Nov): everything that moves is one physical system (#208): drag and buoyancy in liquids,
+  capture in honey and tar (wet Stokes number), bounce off bare walls, heat both ways. Codex took the addendum on
+  `objects` (78bb572 shared liquid drag and entry crown, 8250fa7 coated-wall capture) then hit its usage limit; a
+  Claude agent is finishing slice 1b there (GPU evidence, #207 grenade into liquid, merge). 1c (grenade contact with grains, then RPG forces, #184 #186) goes to a Claude agent when 1b merges (Robin, 6 Nov); 1d-1g wait for Codex.
+- Running (hand-over in docs/plans/<branch>.md each): `compaction` (#180), `debris` (#206 sparks and debris as
+  objects), `spray` (#179 perf runs), `wetting` M2 final checks (#193), `bodyvisc` (#209 bodies feel viscosity),
+  `twinpeaks` round two (#204 crude for oil, garmonbozia, #212 name card, #213 isometric lodge from The Return
+  stills), `objects` (1b finish).
+- Waiting on Robin's look: `spawntemp` (#198, https://pixel-game-4.projects.localhost/b/spawntemp/), `twinpeaks`
+  (#204, https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks), `debris`, `hdr`, `wetting`, `cohesion`, `spray`.
+- Queued: #215 splashes too big for a 3D-looking world (voice note 2026-11-06-113334; design spike for an
+  out-of-plane loss), #210 body heat and ignition. Parked: #214 fabric (Robin: nice to have).
+- Tidy: 39 worktrees of merged branches removed (13 -> 17 GB free); one with untracked files kept
+  (.claude/worktrees/agent-a539f2ab18132837b, branch backdrop). /tmp/bb-wait.sh gpubusy now ignores shell lines
+  (a runner whose own command line named inspect waited on itself for 37 min).
+
+## Earlier (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
 
 - Robin's voice note 2026-11-06-100756 sets the order: compression first (#180: snow compacts a lot, sand barely),
   vehicles (Codex, `objects`), and a Twin Peaks backdrop (#203) plus a `?twinpeaks` mode with four materials (#204:
