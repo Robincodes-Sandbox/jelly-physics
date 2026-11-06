@@ -5,7 +5,7 @@ weird corn stuff. There's oil, there is coffee, and something else." The fourth 
 
 ## What it is
 
-`?twinpeaks` (or `?twinpeaks=1`) makes a session whose palette holds four materials on digits 1 to 4:
+`?twinpeaks` (or `?twinpeaks=1`) makes a session whose palette holds a few materials on digits 1 to 5 (the fir was replaced by the purple sea on 6 Nov, #252; steam still to come as the fourth, see Third round):
 
 1. creamed corn, shown as "garmonbozia" (new: a liquid carrying corn kernel pieces, ADR 0099)
 2. engine oil, shown "scorched engine oil" (#252; was crude, before that oil)
@@ -132,3 +132,17 @@ comments say four and must become five).
   bodies.wgsl (report if it needs one), no clamps. Measure surface height at three x over 60 s: no drift or blow-up,
   mass exact. Backdrop `purplesea` beside the lodge (own hand: dark plum sky, a small dark block on the horizon, faint
   sheen on crests), selectable where the lodge is, a still at default size and full screen, in twinpeaks-check.
+
+### Fir dropped, purple sea in (6 Nov, #252)
+
+The fir is gone from the palette and the starts (wood and its fir starts removed). `purple sea` is a row of its own
+with water's constants and a dark plum look (data/materials.toml; water's own row is untouched, so the normal game
+keeps its blue), on digit 4 for now; steam goes in front of it when it exists, making it digit 5. Starts: empty, a pot
+of coffee, oil on coffee, the purple sea (a plain fill, no wave maker yet).
+
+Wave maker, what the code says: a body is a dynamic rapier body (`RigidBodyBuilder::dynamic()`,
+crates/bodies/src/lib.rs:139); `Live::set_bodies` (crates/gpu/src/live/bodies.rs) takes a pose and velocity from the
+host each tick and treats a body with no mass (`inv` of 0) as infinitely heavy, so the GPU side already copes with a
+driven body (BRIEF.md "a driven axle is a kinematic body"). Missing: a kinematic kind in jp-bodies (rapier's
+`kinematic_position_based`), a start op that makes one with a path, and the viewer stepping that path each tick. No
+change to bodies.wgsl is needed on that evidence.

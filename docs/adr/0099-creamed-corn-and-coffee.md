@@ -5,7 +5,7 @@ Status: accepted on the branch `twinpeaks`, 2026-11-06 (ticket pixel-game-4#204)
 
 ## Context
 
-Robin, voice note 6 Nov: "for Twin Peaks mode, which will be a URL parameter, there's only four materials. There's the
+Robin, voice note 6 Nov: "for Twin Peaks mode, which will be a URL parameter, there's only a few materials. There's the
 weird corn stuff. There's oil, there is coffee, and something else." Then: "oil should just be crude, like the tar pit
 in the forest", so the oil place was the `crude` row. Superseded 6 Nov (#252): the oil place is now `engine oil`, a row added for it
 (used SAE 30, 880 kg/m3, 0.2 Pa s, sources in its `source`), shown "scorched engine oil"; coffee is shown "coffee (black)".

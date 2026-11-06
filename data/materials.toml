@@ -785,3 +785,24 @@ conductivity_w_m_k = 0.14
 emissivity = 0.9
 temperature_c = 20.0
 source = "used SAE 30 motor oil: density 860 to 885 kg/m3 across new and used engine-oil blends measured from -10 to 60 C (Acta Universitatis Agriculturae et Silviculturae Mendelianae Brunensis, Jan 2013, https://actavia.mendelu.cz/pdfs/acu/2013/01/14.pdf, abstract read), 880 taken; SAE 30 is about 100 mPa s at 40 C and 10 to 12 at 100 C (num8ers.com viscosity conversion page via search), and a mineral oil roughly doubles in viscosity from 40 to 25 C (my estimate, unchecked), so 0.2 Pa s; c 1900 J/kg K, k 0.14 W/m K and emissivity as crude's, mineral-oil handbook values from memory, unchecked; colour black-brown as used oil, for the look; no boiling or burning modelled (a lubricant's flash point is above 200 C, vapour constants unchecked), so it does not light; the lore name is scorched engine oil (pixel-game-4#252)"
+
+# pixel-game-4#252: the Twin Peaks mode's "purple sea" (The Return, Part 3). Water's constants with a dark, desaturated
+# plum look, so the normal game's water is untouched. No frozen pair (ice is water's own row).
+[[material]]
+name = "purple sea"
+family = "liquid"
+density_kg_m3 = 1000.0
+expansion_per_k = 4.5e-4
+viscosity_pa_s = 0.001
+colour_rgb = [70, 52, 82]
+deep_rgb = [18, 12, 26]
+absorption_per_m = 1.6
+colour_spread = 0.0
+specific_heat_j_kg_k = 4186.0
+conductivity_w_m_k = 0.6
+emissivity = 0.96
+temperature_c = 20.0
+boil_c = 100.0
+vapour_latent_j_kg = 2.257e6
+vapour = "steam"
+source = "water's constants (the water row above: 1000 kg/m3, 0.001 Pa s, c 4186 J/kg K, k 0.6 W/m K, boils to steam at 100 C), for a sea that is physically water; the colour is a dark desaturated plum, chosen for the look (Robin, 6 Nov: liminally purple, sort of darkly tinted), not measured; no freezing modelled (pixel-game-4#252)"
