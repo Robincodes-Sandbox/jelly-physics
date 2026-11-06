@@ -14,7 +14,7 @@ https://pixel-game-4.projects.localhost/b/mounts/?scale=10&start=tankfield
 - **Loadout**: data/mounts.toml, per host kind, rows of data/guns.toml (or "laser"), each with a magazine and reload.
 - **Shot**: `Play::host_fire(bodies, s, host, row)` (jp-play mounts.rs) flies the row from the host's muzzle along its
   bore and gives the host's gun back the vector sum of m v of every round and grenade that left (`recoil_ns`).
-- **Mount** (public/viewer/mount.js, to write): per host, per weapon, the trigger (click one, hold at the row's rate),
+- **Mount** (public/viewer/mount.js): per host, per weapon, the trigger (click one, hold at the row's rate),
   reload and magazine timers and the selected row. Takes commands only: aim(x, y), lay(rate), trigger(on), select(i).
 - **Controller**: the player is one (control.js): pointer is the driven host's aim point, click/hold fires, Q/E or
   digits select, up/down lay, pad RT fires, RB/LB cycle, right stick lays. Nothing in a mount reads input.
@@ -24,10 +24,16 @@ https://pixel-game-4.projects.localhost/b/mounts/?scale=10&start=tankfield
 
 - Done (f1a5b2f): the Rust side. Lay, `elevation_to`, turret.rs, mounts.toml, `host_fire`, the coax row (`unscaled`),
   GpuView `turret(x, y, facing)`, `aim_at(id, x, y)` (NaN clears), `vehicle_fire(id, row)`, `loadout(id)`;
-  `vehicles()` lists muzzle, bore, wanted, limits, target, hull velocity. `tank_fire` removed (control.js still calls
-  it: the JS step replaces it).
-- Next: mount.js; control.js as hosts plus the player controller; strip gun mode from viewer.js, index.html, prefs.js,
-  cursor.js; gamepad.js driving branch; starts.js `'turret'` kind; the mount check; port the gun checks.
+  `vehicles()` lists muzzle, bore, wanted, limits, target, hull velocity. `tank_fire` removed.
+- Done (bdbec6e, 8f3c2cc): mount.js; control.js as hosts plus the player controller (sight, weapon panel,
+  `jpControl.mounts/mount/turret/trigger/pick`); guns.js front end only; viewer.js gun tool is the turret tool, mounts
+  step in gpuFrame; gamepad.js RT held, RB/LB; starts.js `turret` rows (tankfield 209, x1 `turret` start).
+- Done (d902cf4): built wasm. (0e81003): tools/mount-check.mjs, pad-check and tank-check ported.
+- ADR 0104 written.
+- Next: gate result; publish (`tools/branch-viewers.sh mounts` from ~/Projects/pixel-game-4, cmp the wasm); run
+  viewer-check, pad-check, tank-check, mount-check at /b/mounts/ and ?scale=10&start=tankfield; fix what they show.
+- Not ported (fail at `jpGuns.pick`): guns-r6, guns-probe, guns-pile, guns-mass, guns-speed, guns-stills, strip,
+  debris-check, objects-record. ADR 0104 says how.
 
 ## Loadout and sources
 
