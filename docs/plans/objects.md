@@ -258,6 +258,22 @@ records the pushes):
 - Handover inside a pile is shown on the GPU, where ADR 0042 holds the body in the grains; the native grid's bodies
   see only solids, so after handover the test body falls through the sand, which the laws do not read.
 
+**Grenades into sand and water on the GPU** (beach start: sand x 0-160 by 70 px, water 160-400 by 50; three seeds
+each, low and high; `/tmp/objects-tools/rec-grains.sh`, `rec-sand.sh`; `~/Movies/jelly-objects/1c-{sand-beach60,
+beach30,water-beach10}-{low,high}`). Every seed: source units equal owned units every tick, retired 0,
+`sweep_exhausted` 0, no failure.
+- Sand, 60 degrees down (`1c-sand-beach60`): the muzzle sits at the pile's surface, so the round enters sand in
+  tick 1 and the bore spends it there: 1.7-3.8 m/s after the first tick at low quality, 3.1-8.5 at high (from 76).
+  Low hands over at t1-5 and stays buried; high ploughs on at 2-8 m/s just under the surface for 15-29 ticks, with
+  the sand it pushed, before handover. The beach's sand face is itself slumping into the water, and the buried body
+  goes with it: 0.3-1.1 m (low) and to the floor at the pile's foot (high) by the t92 burst. This start cannot
+  separate a body sinking through still sand from the slope carrying it; a dry, level sand bed start is what would.
+- 30 degrees down (`1c-beach30`): it clips the pile's corner (65 to 26 m/s in a tick), crosses the water, hands
+  over on the floor at t5-6 (low) and bursts there at t96-97; high hands over at t6-35 and bursts on the floor.
+- Water, 10 degrees down (`1c-water-beach10`): enters at 70 m/s, 14 m/s two ticks later, hands over t5-6 against the
+  right wall and sinks to the floor at about 2 m/s; bursts there at t96-97.
+- `fly` per tick, mean over 360 ticks: 0.065-0.215 ms; max 6-21 ms in the entry ticks.
+
 ### 1c resume point, for a Claude agent
 
 Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then
