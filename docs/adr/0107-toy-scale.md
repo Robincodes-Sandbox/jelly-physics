@@ -34,3 +34,16 @@ shorter lol. and a little more toy like, or stylised". Then: "ensure micromissle
 
 - Mass stays exact in integer units; a fractional factor rounds a row's unit count once, where the row is made.
 - `world_scale_of` rounds the scale to a thousandth so x2.5 is 2.5, not 2.4999998.
+
+## Timing (6 Nov, tools/toyscale-timing.mjs, headless Chromium on WebGPU, 3 runs each, medians with the spread)
+
+A 12 by 12 px sand block let go 100 px above concrete. The GPU was shared with other agents' runs, so treat the
+wall times as noisy, although the spread came out tight.
+
+| scale | pixel | free fall sqrt(2h/g) | sim to impact | wall to impact (spread) | fps | substeps | peak |
+|---|---|---|---|---|---|---|---|
+| x10 | 15 cm | 1.749 s | 1.783 s | 1.782 s (1.768-1.801) | 120.4 | 2 | 16.9 m/s |
+| x2.5 (game) | 3.75 cm | 0.874 s | 0.917 s | 0.906 s (0.905-0.917) | 120.2 | 2 | 8.5 m/s |
+| x0.625 | 0.94 cm | 0.437 s | 0.483 s | 0.472 s (0.470-0.480) | 120.5 | 2 | 4.3 m/s |
+
+The game scale lands the same on-screen pour in half the time of x10 (sqrt 4), at the same frame rate and substeps.

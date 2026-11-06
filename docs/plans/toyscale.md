@@ -24,8 +24,8 @@ screen. Drop 1x from the menu and prefs; default the game scale. Tanks 20% short
 2. [x] TankSpec.k and at_scale; turret by b; unscaled rows by b.
 3. [x] tanks 20% shorter (hull and turret heights).
 4. [x] merge origin/micromissile; mount weapon; Estes motor data; scaled.
-5. [~] toy look (drawing done: rounded hull, dark rim, brick turret, chunkier barrel; stills pending); stills in docs/plans/toyscale/.
-6. [ ] checks; timing table x10 / x2.5 / x0.625.
+5. [x] toy look (rounded hull, dark rim, brick turret, chunkier barrel; stills before-x10.png, after-x2.5.png); stills in docs/plans/toyscale/.
+6. [x] checks (misses listed below); timing table x10 / x2.5 / x0.625 (below).
 
 ## Progress
 
@@ -37,3 +37,25 @@ screen. Drop 1x from the menu and prefs; default the game scale. Tanks 20% short
 - Target dir: CARGO_TARGET_DIR=~/Projects/pixel-game-4-mounts/target (shared, builds clean). build-web.sh copies from
   ./target, so symlink target -> that dir before building the wasm.
 - Timing: `node tools/toyscale-timing.mjs https://pixel-game-4.projects.localhost/b/toyscale/ 3 10 2.5 0.625`.
+
+## Timing (6 Nov, tools/toyscale-timing.mjs, headless Chromium on WebGPU, 3 runs each, medians with the spread)
+
+A 12 by 12 px sand block let go 100 px above concrete. The GPU was shared with other agents' runs, so treat the
+wall times as noisy, although the spread came out tight.
+
+| scale | pixel | free fall sqrt(2h/g) | sim to impact | wall to impact (spread) | fps | substeps | peak |
+|---|---|---|---|---|---|---|---|
+| x10 | 15 cm | 1.749 s | 1.783 s | 1.782 s (1.768-1.801) | 120.4 | 2 | 16.9 m/s |
+| x2.5 (game) | 3.75 cm | 0.874 s | 0.917 s | 0.906 s (0.905-0.917) | 120.2 | 2 | 8.5 m/s |
+| x0.625 | 0.94 cm | 0.437 s | 0.483 s | 0.472 s (0.470-0.480) | 120.5 | 2 | 4.3 m/s |
+
+The game scale lands the same on-screen pour in half the time of x10 (sqrt 4), at the same frame rate and substeps.
+
+## Check results at /b/toyscale/ (72e7c77)
+
+- viewer-check ok (3.75 cm, 15.30 x 8.40 m, 30 fps, substeps 2); pad-check ok.
+- tank-check: one MISS, "space fires the main gun once": j = 87.35 N s against the band j > 1000. The rifle's momentum
+  goes as k^3.5, so x2.5 is 1/128 of x10. Band left alone; it was written for x10.
+- mount-check: two MISSes, "a click fires the main gun once" j = 89.7 against > 1000, and "the coax held fires at about
+  20 a second" 39.7/s against 16-22 (the row rate is 20/sqrt(0.25)). Bands left alone.
+- Open: mount reload_s (3 s main gun, 6 s pod) is a game choice and does not follow the Froude clock while row rates do.
