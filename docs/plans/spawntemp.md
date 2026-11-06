@@ -10,5 +10,10 @@ Branch `spawntemp`, from origin/master. A spawn temperature bar beside the brush
 - UI: `#temp-set` / `#temp-s` under the brush, `public/viewer/viewer.js` `tempFor`: stops default, -20, -5, 0, 20, 40, 80, 95, 200, 600, 1000, 1400, kept to what suits the material (top: boil+150, else melt+300, else 600; bottom: -50, or ambient for rows that melt over 100 C), plus the material's melt/freeze and boil points, marked with an accent underline and named. `[` and `]` step it. Reset to default when the bar is hidden (other tools).
 - Tests: crates/harness/tests/gpu_spawntemp.rs.
 
+## Checked
+- Gate green (193 passed, 0 failed, 3 ignored). Wasm built and committed; published at https://pixel-game-4.projects.localhost/b/spawntemp/ (build 4a095fc). viewer-check passes.
+- Stills: ~/Movies/jelly-spawntemp/ (cold-water-minus5, hot-water-95, steam-water-200 .png).
+- A 12x2 px strip of water at 150 C: all of it boils off as steam within the 12 ticks, 24 whole pixels of mass back as steam; a 6x6 block keeps its interior (it has no open face to boil from) at 100 C.
+
 ## Left
-- Gate, build, wasm commit, publish, viewer-check, stills in ~/Movies/jelly-spawntemp/.
+- Robin: look at the bar; decide whether the stop filter (top: boil+150, else melt+300, else 600) suits.
