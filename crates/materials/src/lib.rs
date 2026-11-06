@@ -4,6 +4,7 @@ use serde::Deserialize;
 
 pub mod air_thermo;
 mod contract;
+pub mod edit;
 mod phase;
 
 pub use phase::Phase;

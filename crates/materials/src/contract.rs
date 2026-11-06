@@ -4,11 +4,11 @@
 use crate::{Family, LoadError, Material};
 
 /// Every row has these.
-const COMMON: &[&str] =
+pub(crate) const COMMON: &[&str] =
     &["name", "family", "density_kg_m3", "colour_rgb", "colour_spread", "specific_heat_j_kg_k", "conductivity_w_m_k", "emissivity", "temperature_c", "source"];
 
 /// Per family: the keys it must have, then the ones it may.
-fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
+pub(crate) fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
     match family {
         Family::Liquid => (
             &["viscosity_pa_s", "deep_rgb"],
