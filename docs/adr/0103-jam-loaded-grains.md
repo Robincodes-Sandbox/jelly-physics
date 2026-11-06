@@ -37,6 +37,11 @@ Per grain cell and substep, g2p keeps exp(-d) of a grain's velocity and affine t
   grain particles only, and the pass skips cells that are not over half grain), but held grains at a sea's bed and
   shore, or round a pocket of melt, changed the liquid they share the grid with: the right sea of
   flats/water-on-sleeping-island, the meltwater of phase/snow-melts-under-tool, the last lava of phase/lava-sets.
+- Nor a cell still compacting (ADR 0102): a grain whose dilation fell this substep clears its cell's support in
+  `compact`. Compaction frees space its grains move into; held, they reach it by the density correction alone, and
+  that drift, crossing into regions already asleep, kept flour/heap from ever sleeping (asleep 0.55 from 15 s at every
+  jam rate down to 20/s; with flour's compression line removed it slept). Once the load stops rising the line stops
+  and the jam holds.
 
 It only scales velocities down, so energy never rises, and it moves no particles between cells, so mass is exact.
 No substep cap, loop ceiling or runaway guard changes. It is one dispatch over cells after the friction sweeps
@@ -62,8 +67,10 @@ In `data/settings.toml` `[matter]`, all in physical units, so they hold when the
   steeper (flank 85 degrees against 70), because the baseline's slump was the creep. Ice is cohesive enough to stand
   there (unconfined strength 34.6 kPa against a 36 kPa column), but it is a visible change.
 - Sand and gravel are unchanged: same heights and flank angles, sleep at the same time.
-- Snow is not helped. Its rows are far from yield (0.25), but the density correction shuffles it at 2 to 4 px/s and
-  the middle creeps 1.3 px/s with or without the jam. Compaction (origin/compaction) works on that overfill.
+- Snow, before compaction, was not helped: the density correction shuffled it at 2 to 4 px/s and the middle crept
+  1.3 px/s with or without the jam. With compaction (ADR 0102, merged) the two together hold it: the 32 px snow tower
+  slumps 15% against 29% with compaction alone, creeps 1.4/0.26/0.13 px/s (top, middle, flank) against 4.4/3.2/0.39,
+  stands at 70 degrees against 60, and 59% of it sleeps against 17%.
 - Liveliness: free fall is within 0.15% of g either way. Column collapse runout, sand and gravel repose, dam break
   and the pool blast all stay in their bands; gravel's repose moves from 36.7 to 33.7 degrees (band 33 to 42).
 - Against master's physics (the same build, `jam_rate_hz = 0`), over the suites granular rest settle snow liquid
@@ -75,6 +82,12 @@ In `data/settings.toml` `[matter]`, all in physical units, so they hold when the
   (54 for 55), master's physics gives span 3 and glass 28; 56 and 60 sweeps give glass 30 and 29. The right sea's
   surface columns sit at 37 or at 40 to 41 px, so its median level flips with any change to the island; the last
   molten pocket of the sand heap freezes before 120 s or does not. Bands untouched; docs/plans/solid.md.
+- After merging master at 0543751 (compaction, scale, objects) and the compaction gate, the same suites against the
+  merged tree with the jam off: 63 PASS both, 37 WRONG both, 3 WRONG to PASS, 3 PASS to WRONG. The three are
+  flats/water-on-sleeping-island settle on (as before), impact/gravel-into-pool (water level 43.5 against 42.8) and
+  phase/lava-sets (basalt churn mean 0.059 against 0.05, a mean of the boil's spikes). Each goes WRONG on master's
+  physics with one friction sweep more or fewer (54 or 56 for 55). phase/sand-melts-to-glass is WRONG on the merged
+  tree either way (glass 28, 0.236 kg).
 
 ## Rejected
 

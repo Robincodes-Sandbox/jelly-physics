@@ -121,20 +121,66 @@ Cost: `friction.jam` 0.022 ms a substep on the tower's grid (profile, 7.7-7.9 ms
 Stills: ~/Movies/jelly-solid/ (compare-moved.png: orange is what moved between 1 s and 6 s of rest, 52,974 px before
 against 3,060 after).
 
+## After merging master (0543751: compaction, scale, objects; then dc98c16, tank)
+
+The jam on top of compaction (ADR 0102). Merge conflicts were only in friction.rs/friction.wgsl (both sides kept:
+compaction's two slots per material, heft and `compact`, the jam's slot last and its fifth gsum plane) and the docs.
+The jam reads `cell_law(c).w`, which compaction keeps as the weight above, now from `heft`.
+
+One more gate came out of it. On the merged tree the jam kept flour/heap awake (asleep 0.55 from 15 s, at jam rates
+2000, 200 and 20/s: 0.55, 0.87, 0.84) and pushed phase/snow-melts-under-tool to 0.0945; with flour's compression line
+removed (a throwaway build) the heap slept with the jam. So `compact` clears a cell's support flag when a grain's
+dilation falls that substep, and the jam leaves a cell still compacting alone (ADR 0103). Both cases pass with it.
+
+Towers on the merged tree, jam off against on (same harness, deterministic):
+
+| tower, 32 px nozzle | height m | slump % | creep top/mid/flank px/s | ring top px @ s | flank deg | asleep at end | half asleep |
+|---|---|---|---|---|---|---|---|
+| ice, off | 2.94 | 67.6 | 16.5 / 0.35 / 1.97 | 0.33 @ 1.29 | 69.6 | 17% | never |
+| ice, on | 3.30 | 0.7 | 0.05 / 0.01 / 0.01 | 0.22 @ 0.16 | 84.6 | 85% | 2.25 s |
+| sand, off | 2.92 | 46.9 | 0.39 / 0.15 / 16.3 | 6.7 @ 0.13 | 25.2 | 99% | 2.5 s |
+| sand, on | 2.93 | 42.5 | 0.07 / 0.19 / 7.3 | 7.1 @ 0.15 | 26.3 | 100% | 2.5 s |
+| gravel, off | 2.93 | 44.6 | 2.6 / 0.16 / 18.9 | 5.7 @ 0.22 | 26.8 | 100% | 2.75 s |
+| gravel, on | 2.91 | 48.3 | 1.9 / 0.12 / 15.8 | 6.6 @ 0.21 | 25.7 | 100% | 2.25 s |
+| snow, off | 2.93 | 29.1 | 4.4 / 3.2 / 0.39 | 0.36 @ 0.36 | 59.7 | 17% | never |
+| snow, on | 2.86 | 15.3 | 1.4 / 0.26 / 0.13 | 0.76 @ 0.28 | 69.7 | 59% | 4.75 s |
+| ice x10, off | 31.6 | 4.0 | 0.03 / 0.00 / 0.05 | 0.28 @ 0.16 | 42.8 | 99% | 0.25 s |
+| ice x10, on | 31.6 | 5.1 | 0.08 / 0.00 / 0.14 | 0.14 @ 0.25 | 42.0 | 99.5% | 0.25 s |
+
+Ice is identical to the pre-merge numbers to the last digit (ice has no compression line). Snow is the first time it
+has both: compaction alone halves its slump (77.5% before it to 29%), and the jam takes it to 15% with the middle's
+creep from 3.2 to 0.26 px/s. Before the compaction gate the jam left snow at 37.8% slump (top creeping 7 px/s). Free
+fall +0.15% (ice), +0.16% (sand) either way. column-collapse-runout, gravel-repose (36.5 off, 35.2 on), dam-front,
+blast/level, foam-heap and flour/heap pass both ways; granular/sand-repose is WRONG on the merged tree both ways
+(29.7 off, 30.0 on, band from 30).
+
+Suites (granular rest settle snow liquid blast impact dense-foam flour flats phase), jam on against jam off on the
+merged tree: 63 PASS both, 37 WRONG both, 3 WRONG to PASS (flats/gravel-on-sleeping-island settle off,
+flats/gravel-summit, flats/water-on-sleeping-island settle off), 3 PASS to WRONG, each a knife edge on master's
+physics (jam off, one friction sweep more or fewer):
+
+- flats/water-on-sleeping-island settle on: span 3 against 1, as before the merge. Jam off with 54 sweeps: span 16.
+- impact/gravel-into-pool: water level median 43.51 against 42.8. Jam off with 54 sweeps 43.74, with 56 43.43, both
+  WRONG; jam rates 200 and 20 WRONG too (43.72, 43.13). Deterministic.
+- phase/lava-sets: basalt churn mean from 10 s 0.059 against 0.05. The series is the boil's spikes (single samples to
+  0.18 off and 0.21 on); jam off with 56 sweeps gives 0.068 and lava churn 0.167, WRONG; 54 and 60 pass; jam rate 200
+  passes, 20 fails on lava churn (0.059).
+
+phase/sand-melts-to-glass is WRONG on the merged tree with the jam off (glass 28, 0.236 kg) and the same with it on,
+so it no longer goes PASS to WRONG. flats/block-in-air-look came out WRONG with the jam (122) and PASS without in
+this pair, as flaky as before. flats/hose-underwater passes with the gated jam (pack_max 19); the jam-off tree fails
+it at 56 sweeps (23). Raw output /tmp/solid/mm and /tmp/solid/m4 (not kept).
+
 ## Merging
 
-- compaction (origin/compaction, not merged): edits friction.wgsl (the overburden), grid.wgsl, p2g.wgsl, mix.wgsl,
-  lib.rs, friction.rs. A merge conflicts in friction.wgsl, friction.rs, lib.rs and grid.wgsl. The jam reads
-  `cell_law(c).w`, the weight above; if compaction renames or redefines it as its heft, point the jam at that.
-- scale (origin/scale, not merged): the jam is in physical units (Pa, m/s, 1/s), so it holds when the pixel size
-  changes; the x10 run here sets the pixel size directly.
+- compaction and scale are merged (above). The jam is in physical units (Pa, m/s, 1/s), so it holds when the pixel
+  size changes; the x10 run sets the pixel size directly.
+- solid is master plus the jam at cd34fae and after; it fast-forwards.
 
 ## Next
 
-- Snow: its rows sit at a quarter of yield, but the density correction shuffles it at 2 to 4 px/s and the middle
-  creeps 1.3 px/s with or without the jam. Compaction's occupancy under load is the likely fix; re-measure after it.
-- block-in-air-look, water-on-sleeping-island (settle on and off) and sand-melts-to-glass flip on master's physics
-  with nothing but run-to-run noise or one friction sweep; logged under #230. Their bands want a look on master, not
+- Snow still creeps at its top (1.4 px/s) and 41% of the tower is awake at the end.
+- block-in-air-look, water-on-sleeping-island, gravel-into-pool, lava-sets and sand-melts-to-glass flip on master's
+  physics with run-to-run noise or one friction sweep; logged under #230. Their bands want a look on master, not
   here.
-- Ice now stands at 85 degrees where it slumped to 70. Robin's call whether that reads right.
-- /tmp/bb-wait.sh's gpubusy does not list the `solid` example.
+- Ice stands at 85 degrees where it slumped to 70; Robin approved the look (2026-11-06, "Ice looks GOOD!").
