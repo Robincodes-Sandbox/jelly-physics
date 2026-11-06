@@ -35,7 +35,11 @@ temperature) merged in. Design and reasons: docs/adr/0106-shapes.md. Viewer: htt
 - Drive (Playwright, Metal): dense sand circle 915 particles over 861 px, 4.941 kg against 4.940, count +915; snow rect
   hung, count unchanged, the cut released 2008; water polygon with hang refused, 602 particles; Escape/Enter; gravel
   svg star 1341 particles; hot-core sand t 400/20 at rho 1700/1650; snow at 20 C "melts on arrival (0 °C)"; concrete
-  body and ground; pen with sand +300. Final numbers from the published build are in the ticket.
+  body and ground; pen with sand +300. Run again on the published build afa49bc: every step ok, the cut released
+  2010 this time; JSON in /tmp/shapes-drive.json while it lasts.
+- Gate green at afa49bc: 264 passed, 0 failed, 5 ignored. build-web left the committed wasm unchanged (no Rust change
+  since 65ac902 but a test); `tools/branch-viewers.sh shapes` published afa49bc, the three wasm files cmp identical.
+  viewer-check ok (webgpu, apple metal-3, keys ok); pad-check 85 ok, 0 FAIL.
 
 ## Unsure / left
 - Pen with a liquid or grain picked under a shape kind, then switched to pen, paints that material on the GPU path;
