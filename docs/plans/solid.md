@@ -74,7 +74,8 @@ Liveliness, before and after (jp cases --gpu, `--set matter.jam_rate_hz=0` for b
 | flour/heap, dense-foam/foam-heap | | PASS | PASS |
 
 There is no ice repose case; the tower's flank angle above stands in for it. The ground crater lives in game-check
-(blast-ground, a known WRONG); see the viewer check.
+(blast-ground, a known WRONG). On master and on /b/solid/ alike it times out in page.waitForFunction (30 s) before
+any tick, so neither gives crater numbers; the pool blast above (blast/level) is identical before and after.
 
 Suites: granular rest settle snow liquid blast impact dense-foam flour flats. Status changes, before to after:
 
