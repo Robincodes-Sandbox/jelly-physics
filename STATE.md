@@ -12,6 +12,8 @@ Three-seed telemetry/stills recorder prepared through `guns-probe`'s `objects` m
 Resume from `docs/plans/objects.md`; 1c–1g have not started.
 Master aa9413a merged next (palette, lodge and #208 audit). The discrete liquid/capture gaps in #207/#208 now
 belong to 1b; body viscosity #209 and general body heat #210 remain on the other owners' branches.
+Native liquid follow-up: mask contacts and rounds share `liquid_exchange` (density/viscosity, exact loss and entry
+crown); 57 play tests pass. Wall capture/shared dry contact and all GPU runtime checks remain.
 
 The master-level status below is inherited context, not the state of the objects job.
 

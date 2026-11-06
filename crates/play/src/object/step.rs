@@ -98,13 +98,25 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                 let v = [n.v[0] - p.spin_rad_s * c.arm_m[1], n.v[1] + p.spin_rad_s * c.arm_m[0]];
                 let speed = v[0].hypot(v[1]);
                 if speed > STOP_M_S {
+                    if c.cell.kind == Kind::Liquid {
+                        p.wet.len_m += speed * ds;
+                    }
                     let cross = (c.arm_m[0] * v[1] - c.arm_m[1] * v[0]) / speed;
                     let effective = 1.0 / (1.0 / p.mass.mass_kg as f32 + cross * cross / p.mass.inertia_kg_m2 as f32);
+                    let near_surface = p.wet.len_m < crate::impact::SHARE_RADIUS_LIQUID_PX * m.pixel_m();
                     let st = object_strike(
                         m,
                         im,
                         draws,
-                        ContactStrike { at_px: c.at_px, v, mass_kg: effective, area_m2: contact::area_m2(&p, gun, v), distance_m: speed * ds },
+                        ContactStrike {
+                            at_px: c.at_px,
+                            v,
+                            mass_kg: effective,
+                            area_m2: contact::area_m2(&p, gun, v),
+                            distance_m: speed * ds,
+                            diameter_m: gun.diameter_mm * 1e-3,
+                            near_surface,
+                        },
                     );
                     let impulse = [effective * (st.end[2] - v[0]), effective * (st.end[3] - v[1])];
                     apply_impulse(n, &mut p, c.arm_m, impulse);
@@ -127,6 +139,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     p.travelled_m += advance[0].hypot(advance[1]);
                 }
             } else {
+                p.wet = crate::impact::Wet::default();
                 n.x += delta[0] / m.pixel_m();
                 n.y += delta[1] / m.pixel_m();
                 p.angle_rad += turn;

@@ -21,6 +21,8 @@ Follow-up 9f2fbd6 and its browser rebuild are complete. GPU runtime/strips/gate/
 occupied by other agents' intentional waits: Robin answered to keep waiting (#201), and they remain untouched.
 The three-seed recorder is prepared in `guns-probe`'s `objects` mode; syntax checked, not run yet.
 Master aa9413a is merged next; its #208 audit extends 1b with #207's shared liquid drag/splash and viscous capture.
+Native liquid follow-up shares `liquid_exchange` with rounds and adds a real entry crown; 57 play tests pass.
+Viscous wall capture/shared dry contact and runtime pool evidence still remain.
 No slice has merged and 1c–1g are not started. The rocket still has its old motor until 1c.
 
 **Where this is going** (Robin, 5 Nov): "There was a game, like 40 years ago, called Tanks on MS-DOS, something like

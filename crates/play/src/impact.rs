@@ -7,6 +7,7 @@ use std::collections::HashMap;
 
 mod cells;
 mod crater;
+mod exchange;
 mod muzzle;
 mod object;
 mod puff;
@@ -14,6 +15,7 @@ mod push;
 mod spray;
 use cells::{hit, quad, sparks, take};
 pub use crater::Carved;
+pub use exchange::{Exchange, LiquidContact, liquid_exchange};
 pub use muzzle::muzzle_blast;
 pub use object::{ContactStrike, object_strike};
 pub use puff::{PUFF, smoke};
@@ -92,7 +94,7 @@ const SPARK_DRAW_M_S: f32 = 10.0;
 /// [`EJECT_MAX_M_S`] of any pixel in sand; where it does, the clip is counted (`Strike::clipped_ns`).
 const SHARE_RADIUS_PX: f32 = 10.0;
 /// The same in liquid: the cavity is a few calibres wide, and a liquid's pressure solve spreads what it is given.
-const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
+pub(crate) const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
 /// Share of the energy a round loses that goes into the matter's outward motion (the cavity opening, the grains
 /// shoved aside) as kinetic energy; the rest is plastic work, compaction and heat, which the solver's own friction and
 /// viscosity take. Grains and liquid: a cavity in water carries about half in the outflow (Truscott et al. 2014).
@@ -339,10 +341,19 @@ pub fn strike_wet(
                 }
                 wet.len_m += dl;
                 let tumbling = wet.entry_m_s >= TUMBLE_ENTRY_M_S && wet.len_m >= YAW_CALIBRES * diameter_m;
-                let (cd, area) = if tumbling { (CD_TUMBLE, area0 * TUMBLE_AREA) } else { (liquid_cd(speed, diameter_m, rho, mu), area0) };
-                let was = speed;
-                speed = poncelet_speed(speed, dl, mass_kg, area, rho, 0.0, cd);
-                let lost = 0.5 * mass_kg * (was * was - speed * speed);
+                let exchange = liquid_exchange(LiquidContact {
+                    speed_m_s: speed,
+                    distance_m: dl,
+                    mass_kg,
+                    diameter_m,
+                    area_m2: area0,
+                    density_kg_m3: rho,
+                    viscosity_pa_s: mu,
+                    tumbling,
+                    near_surface: wet.len_m < SHARE_RADIUS_LIQUID_PX * s,
+                });
+                speed = exchange.speed_m_s;
+                let lost = exchange.lost_j;
                 out.wet_j += lost;
                 energy = 0.5 * mass_kg * speed * speed;
                 if wet_entry.is_none() {
@@ -363,11 +374,11 @@ pub fn strike_wet(
                     Loss {
                         at: (px, py),
                         d: (dx, dy),
-                        dp: mass_kg * (was - speed),
+                        dp: exchange.momentum_n_s,
                         de: lost,
                         radius: SHARE_RADIUS_LIQUID_PX,
                         radial_share: RADIAL_SHARE_LIQUID,
-                        crown: crown_share(wet.len_m < SHARE_RADIUS_LIQUID_PX * s, was, diameter_m, rho, mu),
+                        crown: exchange.crown_share,
                         extrude: false,
                     },
                 );

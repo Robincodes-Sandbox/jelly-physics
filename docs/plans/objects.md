@@ -74,6 +74,18 @@ Foundation committed/pushed as 4739e60 after merge 942a71d. Native mask-flight/c
   is running. Follow-up 9f2fbd6 and its single/threaded/WebGPU browser rebuild are complete; GPU runtime verification
   still waits on gpuwait before publication.
 
+### #207/#208 discrete liquid follow-up (native, not runtime verified)
+
+`impact::liquid_exchange` now supplies one drag/loss/crown calculation to both `strike_wet` and mask contacts.
+The mask supplies its projected area and actual calibre; it has no sub-grid bullet tumble multiplier. Liquid
+contacts use density and viscosity through `liquid_cd`, book loss as `wet_j`, keep the full 2D momentum share,
+and give the solver the same viscosity-dependent entry crown as rounds. No grain extrusion or zero-crown stand-in.
+The mask remembers its entered-liquid distance until it returns to clear space. Native law: at 76/241 m/s,
+after 1 mm in water 75.937744/240.802567 m/s (1.087783/10.939375 J loss); in honey
+75.878609/240.707520 m/s (2.120200/16.202423 J). Entry pushes include upward liquid and carry at most the lost energy.
+57 play tests pass after this follow-up. Viscous wall capture, a fully shared dry-contact evaluator and the GPU
+pool/splash recording still remain; do not claim #207 or 1b complete.
+
 Next, before 1b can merge: run `aabench_objects_env`, record flight evidence for three seeds, high GPU cost
 measurements and strips after gpuwait clears; publish the branch viewer and run all required gate/browser/game checks. The current
 rocket motor remains its old 5-to-8 m/s/holds_weight model until 1c; do not claim real RPG forces yet. Mounts,

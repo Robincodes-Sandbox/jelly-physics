@@ -16,6 +16,7 @@ struct Grid {
     thermal_k: f32,
     heat_j: f64,
     width: i32,
+    pushed: Vec<[f32; 2]>,
 }
 
 impl Grid {
@@ -28,6 +29,7 @@ impl Grid {
             thermal_k: 293.15,
             heat_j: 0.0,
             width: 2000,
+            pushed: Vec::new(),
         }
     }
     fn floor(&mut self, name: &str, height: i32) {
@@ -76,6 +78,10 @@ impl Matter for Grid {
         true
     }
     fn kick(&mut self, _: i32, _: i32, _: [f32; 2]) -> bool {
+        true
+    }
+    fn push(&mut self, _: i32, _: i32, dv: [f32; 2], _: u8) -> bool {
+        self.pushed.push(dv);
         true
     }
     fn vacate(&mut self, _: i32, _: i32) {}
@@ -221,7 +227,7 @@ fn a_hard_contact_caps_tangential_impulse_by_coulomb_friction() {
         &mut m,
         &mut Impacts::default(),
         &mut Draws::new(1),
-        ContactStrike { at_px: [100.5, 39.5], v, mass_kg: mass, area_m2: 0.001, distance_m: 0.001 },
+        ContactStrike { at_px: [100.5, 39.5], v, mass_kg: mass, area_m2: 0.001, distance_m: 0.001, diameter_m: 0.04, near_surface: false },
     );
     let jn = mass * (st.end[3] - v[1]);
     let jt = mass * (st.end[2] - v[0]);
@@ -362,7 +368,7 @@ fn intact_contact_depth_matches_poncelet_for_two_materials_and_two_speeds() {
                     &mut m,
                     &mut impacts,
                     &mut draws,
-                    ContactStrike { at_px: [10.5, 10.5], v: [v, 0.0], mass_kg: 0.23, area_m2: area, distance_m: dl },
+                    ContactStrike { at_px: [10.5, 10.5], v: [v, 0.0], mass_kg: 0.23, area_m2: area, distance_m: dl, diameter_m: 0.04, near_surface: false },
                 );
                 spent += st.spent_j;
                 v = st.end[2].hypot(st.end[3]);
@@ -476,4 +482,49 @@ fn filler_heating_conserves_energy_and_cookoff_bypasses_arming() {
         assert!((heat + m.heat_j).abs() < 0.5, "body {heat}, environment {}", m.heat_j);
     }
     assert!(burst, "filler never reached cookoff");
+}
+
+#[test]
+fn liquid_contact_pays_viscous_drag_and_returns_an_energy_bounded_entry_crown() {
+    use jp_play::impact::{CD_LIQUID, liquid_cd, poncelet_speed};
+    let diameter = 0.04;
+    let area = std::f32::consts::PI * diameter * diameter / 4.0;
+    for speed in [76.0, 241.0] {
+        let mut endings = Vec::new();
+        for name in ["water", "honey"] {
+            let mut m = Grid::new();
+            m.floor(name, 40);
+            let props = m.props(m.table.id(name).unwrap().0).unwrap();
+            let cd = liquid_cd(speed, diameter, props.density_kg_m3, props.viscosity_pa_s);
+            let next = poncelet_speed(speed, 0.001, 0.23, area, props.density_kg_m3, 0.0, cd);
+            if name == "water" {
+                assert!((cd - CD_LIQUID).abs() < 1e-6);
+            }
+            let st = object_strike(
+                &mut m,
+                &mut Impacts::default(),
+                &mut Draws::new(1),
+                ContactStrike {
+                    at_px: [100.5, 37.5],
+                    v: [0.0, -speed],
+                    mass_kg: 0.23,
+                    area_m2: area,
+                    distance_m: 0.001,
+                    diameter_m: diameter,
+                    near_surface: true,
+                },
+            );
+            assert!((st.end[3] + next).abs() < 1e-4);
+            assert!((st.wet_j - 0.5 * 0.23 * (speed * speed - next * next)).abs() < 1e-4);
+            assert!(st.spent_j == 0.0 && st.wet_j > 0.0 && st.pushed > 0);
+            assert!((st.p_slice[1] + 0.23 * (speed - next)).abs() < 1e-5, "liquid must retain its full in-plane reaction");
+            assert!(st.push_j <= st.wet_j * 1.001, "{} J push from {} J loss", st.push_j, st.wet_j);
+            if name == "water" {
+                assert!(st.back_px > 0 && m.pushed.iter().any(|v| v[1] > 0.0), "no entry splash");
+            }
+            endings.push(next);
+            println!("liquid {name} at {speed} m/s: after 1 mm {next:.6} m/s, loss {:.6} J, back pixels {}", st.wet_j, st.back_px);
+        }
+        assert!(endings[1] < endings[0], "viscosity did not slow the grenade");
+    }
 }
