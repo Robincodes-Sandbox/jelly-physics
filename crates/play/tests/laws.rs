@@ -527,7 +527,7 @@ fn the_matter_is_given_the_momentum_the_round_loses() {
     );
     for name in ["sand", "gravel", "water"] {
         let (s, _) = bore_wet(name, RIFLE_KG, 5.7, RIFLE_M_S);
-        // The slice's part: all of the loss in liquid, the column's share of the 3D sphere in grains (#166).
+        // The slice's part: the column's share of the 3D sphere, in grains (#166) and liquid (#215).
         let lost = s.p_slice[0];
         let given = s.p_given[0];
         let lost_j = s.spent_j + s.wet_j;
@@ -541,6 +541,8 @@ fn the_matter_is_given_the_momentum_the_round_loses() {
         );
         assert!(lost > 0.0 && lost <= s.p_lost[0] * 1.0001);
         println!("{name:10} slice share {:.3} of the {:.3} N s lost", lost / s.p_lost[0], s.p_lost[0]);
+        // A sphere of matter about the nose, not a wall as deep as the world: liquid as much as grains (#215).
+        assert!(lost < 0.5 * s.p_lost[0], "{name}: the slice keeps {:.3} of the momentum lost", lost / s.p_lost[0]);
         assert!(given > 0.9 * lost && given < 1.02 * lost, "{name}: given {given} of {lost} N s forward");
         assert!(s.push_j < lost_j, "{name}: the push's kinetic energy is part of the energy lost");
     }

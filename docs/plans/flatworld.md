@@ -107,7 +107,20 @@ source) and the crest's arrival times there (its speed, against c_g), and the li
 
 A round entering liquid gave the slice all of its lost momentum (`extrude: false`), while grains gave only the
 slice's column of the 3D sphere (#166). The liquid branch now extrudes too: the slice keeps `p_slice`, the share of
-an extruded sphere of the share radius, and the rest is `unslab_j`, energy that leaves the slice.
+an extruded sphere of the share radius. The out-of-slab energy is counted as `unslab_wet_j`, apart from the grains'
+`unslab_j` (their drawn-spray budget), so a round through water into a sandy bed does not throw the water's share
+as sand. The droplet spray keeps its budget, all the energy lost in the entry zone (`entry_wet_j`): the drawn spray
+stands for the whole 3D splash seen from the front. The crown's back-push is scaled by the slice share too, or the
+net forward momentum would go below the slice's `dp`.
+
+Rifle round (4 g, 900 m/s) into water, `laws.rs` `the_matter_is_given_the_momentum_the_round_loses`:
+
+| | slice's momentum | given | clipped by the 2.5 m/s cap | fastest push before the cap | KE the cap cut |
+|---|---|---|---|---|---|
+| before | 3.481 N s (share 1.000) | 3.137 N s | 0.312 N s | 46.5 m/s | 643 J |
+| after | 0.458 N s (share 0.132) | 0.454 N s | 0.000 N s | 16.8 m/s | 79 J |
+
+Grains unchanged (share 0.079). The test now asserts the slice keeps under half in every material.
 
 ## Bodies are slabs (assessment only; `crates/bodies` untouched)
 
@@ -122,7 +135,7 @@ after this, the place is the body's coupling share, as `push.rs` does for rounds
 ## Plan and hand-over
 
 1. This plan. Done.
-2. The `impact.rs` liquid fix.
+2. The `impact.rs` liquid fix. Done.
 3. Harness, before numbers; the law (`crates/gpu/src/flatworld.rs`, `shaders/flatworld.wgsl`: mark, spread, copy, damp,
    once a tick in `tick_ops`), a `[flatworld]` setting, ADR, CPU backport note, budget; after numbers; stills.
 4. Gate, wasm, publish, viewer-check.

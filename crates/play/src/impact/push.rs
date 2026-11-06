@@ -30,11 +30,12 @@ pub(super) struct Loss {
     pub(super) radius: f32,
     pub(super) radial_share: f32,
     /// Share of `dp` sent back up the path by the liquid behind the nose, with the same again added to the push forward so
-    /// the net is still `dp`; zero past the entry zone and in the grains.
+    /// the net is still the slice's part of `dp`; zero past the entry zone and in the grains.
     pub(super) crown: f32,
-    /// Grains: the slice is one pixel thick through a 3D world extruded across it, so the loss is shared over the
-    /// sphere of pixels about the nose and the slice keeps its column's part (#166). Liquid keeps the 2D share.
-    pub(super) extrude: bool,
+    /// Whether the matter is liquid: its out-of-slab energy is counted apart from the grains' spray budget. Either way
+    /// the slice is one pixel thick through a 3D world extruded across it, so the loss is shared over the sphere of
+    /// pixels about the nose and the slice keeps its column's part (#166 for grains, #215 for liquid).
+    pub(super) liquid: bool,
 }
 
 /// The weight of pixel column at in-plane distance squared `d2` px² through an extruded world: the sum over the
@@ -50,7 +51,7 @@ fn column(d2: f32, radius: f32) -> f32 {
 /// lost, among the loose pixels within `radius` px of its nose: the reaction is forward, `dp` shared by 1 - (d/R)^2 / 2, and
 /// `radial_share` of `de` is outward kinetic energy from the nose, by the same weights. Records the sums.
 pub(super) fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut Strike, loss: Loss) {
-    let Loss { at, d, dp, de, radius, radial_share, crown, extrude } = loss;
+    let Loss { at, d, dp, de, radius, radial_share, crown, liquid } = loss;
     let s = m.pixel_m();
     let (cx, cy) = (at.0.floor() as i32, at.1.floor() as i32);
     let r = radius.ceil() as i32;
@@ -77,8 +78,7 @@ pub(super) fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut 
     if plane <= 0.0 {
         return;
     }
-    let total =
-        if extrude { cells.iter().map(|c| column((c.0.0 as f32 + 0.5 - at.0).powi(2) + (c.0.1 as f32 + 0.5 - at.1).powi(2), radius)).sum() } else { plane };
+    let total: f32 = cells.iter().map(|c| column((c.0.0 as f32 + 0.5 - at.0).powi(2) + (c.0.1 as f32 + 0.5 - at.1).powi(2), radius)).sum();
     let slice = plane / total;
     // The liquid behind the nose, between it and the free surface, is where displaced liquid can go back up the path.
     let behind = |dir: (f32, f32)| crown > 0.0 && dir.0 * d.0 + dir.1 * d.1 < -0.2;
@@ -89,7 +89,8 @@ pub(super) fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut 
             continue;
         }
         let f = dp * (1.0 + crown) * w / total / mass;
-        let back = if behind(dir) { crown * dp * w / total_back / mass } else { 0.0 };
+        // The slice's share of the liquid sent back up the path, so the net forward stays the slice's dp.
+        let back = if behind(dir) { crown * dp * slice * w / total_back / mass } else { 0.0 };
         let vr = (2.0 * radial_share * de * w / total / mass).sqrt();
         let e = pushes.entry((x, y)).or_insert([0.0; 4]);
         e[0] += d.0 * (f - back) + dir.0 * vr;
@@ -98,7 +99,11 @@ pub(super) fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut 
         e[3] += d.1 * (f - back);
     }
     out.radial_budget_j += radial_share * de * slice;
-    out.unslab_j += de * (1.0 - slice);
+    if liquid {
+        out.unslab_wet_j += de * (1.0 - slice);
+    } else {
+        out.unslab_j += de * (1.0 - slice);
+    }
     out.p_lost[0] += d.0 * dp;
     out.p_lost[1] += d.1 * dp;
     out.p_slice[0] += d.0 * dp * slice;

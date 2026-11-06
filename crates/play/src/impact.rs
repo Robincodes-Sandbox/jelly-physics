@@ -177,7 +177,8 @@ pub struct Strike {
     /// and what no rectangle was left for (`unhanded_ns`).
     pub p_lost: [f32; 2],
     pub p_given: [f32; 2],
-    /// The slice's part of `p_lost`: all of it in liquid, its column's share of the 3D sphere in grains (#166).
+    /// The slice's part of `p_lost`: its column's share of the 3D sphere about the nose, in grains (#166) and in liquid
+    /// (#215: a round entering water pushes a sphere of it, not a wall as deep as the world).
     pub p_slice: [f32; 2],
     /// The vector sum of every push after the cap, radial parts included, N s; and the forward momentum a push the
     /// tick had no rectangle for would have carried.
@@ -199,8 +200,10 @@ pub struct Strike {
     /// The craters cut into ground, summed (#166): the 3D cavity, the slice broken out, the matter outside the slab.
     pub carved: Carved,
     /// Energy the round lost to grains that belongs to the slices either side of the plane, J (#166): the budget of a
-    /// grain strike's drawn spray. And the energy it lost in a liquid's entry zone, the droplets' budget.
+    /// grain strike's drawn spray. The same for liquid (#215), only counted: the droplets' budget is all the energy
+    /// lost in a liquid's entry zone, `entry_wet_j`, since the drawn spray stands for the whole 3D splash.
     pub unslab_j: f32,
+    pub unslab_wet_j: f32,
     pub entry_wet_j: f32,
 }
 
@@ -372,7 +375,7 @@ pub fn strike_wet(
                         radius: SHARE_RADIUS_LIQUID_PX,
                         radial_share: RADIAL_SHARE_LIQUID,
                         crown: crown_share(wet.len_m < SHARE_RADIUS_LIQUID_PX * s, was, diameter_m, rho, mu),
-                        extrude: false,
+                        liquid: true,
                     },
                 );
                 if speed < SPENT_M_S {
@@ -450,7 +453,7 @@ pub fn strike_wet(
                     radius: SHARE_RADIUS_PX,
                     radial_share: RADIAL_SHARE_GRAINS,
                     crown: 0.0,
-                    extrude: true,
+                    liquid: false,
                 },
             );
         } else {
