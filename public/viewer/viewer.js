@@ -689,7 +689,8 @@ function radial(x, y, h) {
 function toolFor(m, id) {
   if (!pane || (m !== 'drop' && m !== 'draw')) return m;
   const solid = jp.jp_material_family(pane.h, id) === 0;
-  return m === 'drop' && solid && pane.view ? 'draw' : m === 'draw' && !solid ? 'drop' : m;
+  // The shape tools (shapes.js) take any row; the pen hands a liquid or a grain to the hose.
+  return m === 'drop' && solid && pane.view ? 'draw' : m === 'draw' && !solid && !shapes.takes() ? 'drop' : m;
 }
 function choose(m, id) {
   if (m !== 'heat') m = toolFor(m, id);

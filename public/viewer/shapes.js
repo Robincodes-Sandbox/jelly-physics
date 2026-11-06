@@ -382,5 +382,8 @@ function report(r) {
   $('shape-report').textContent = out ? out() : JSON.stringify(r);
 }
 
+// Whether the draw tool keeps a liquid or a grain picked: the shapes take any row, the pen only solids.
+export const takes = () => kind !== 'pen';
+
 export const state = () => ({ kind, on, hang, split, pack: { ...pack }, temp: { ...temp }, size: SIZES[size], points: points.length });
 export { pick };
