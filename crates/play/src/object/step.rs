@@ -264,8 +264,8 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
 const SPAWN_SEARCH_PX: f32 = 16.0;
 
 /// A muzzle inside fixed ground or a wall (the viewer's floor is an 8 px wall) would start the round in rock. It
-/// starts instead at the first spot along its aim, or else straight up, where its whole mask is out of solid ground;
-/// where neither has one within reach it stays where it was fired (#184).
+/// starts instead at the first spot along its aim, or else straight up, where its centre is in the box and its whole
+/// mask is out of solid ground; where neither has one within reach it stays where it was fired (#184).
 fn clear_spawn(m: &impl Matter, n: &mut Nade, p: &Projectile) {
     if contact::clear(m, n, p, [0.0, 0.0]) {
         return;
@@ -273,11 +273,15 @@ fn clear_spawn(m: &impl Matter, n: &mut Nade, p: &Projectile) {
     let Motion::Flight(mask) = &p.motion else { return };
     let reach = (mask.w as f32).hypot(mask.h as f32) + SPAWN_SEARCH_PX;
     let (sin, cos) = p.angle_rad.sin_cos();
+    let (w, h) = m.size();
     for dir in [[cos, sin], [0.0, 1.0]] {
         for k in 1..=(reach * 2.0).ceil() as usize {
             let d = k as f32 * 0.5;
             let offset = [dir[0] * d, dir[1] * d];
-            if contact::clear(m, n, p, offset) {
+            let at = [n.x + offset[0], n.y + offset[1]];
+            // Cells beyond the box read as free, so a muzzle aimed into the floor would walk out through it.
+            let inside = at[0] >= 0.0 && at[1] >= 0.0 && at[0] < w as f32 && at[1] < h as f32;
+            if inside && contact::clear(m, n, p, offset) {
                 n.x += offset[0];
                 n.y += offset[1];
                 return;

@@ -506,3 +506,28 @@ fn a_grenade_fired_from_inside_the_floor_wall_starts_clear_of_it_and_stays_above
     println!("rpg fired from y 0: first tick at {:.2} {:.2}", n.x, n.y);
     assert!(n.y >= 8.5, "the rpg started in the floor at y {}", n.y);
 }
+
+#[test]
+fn a_grenade_aimed_into_the_floor_from_inside_its_wall_starts_above_it_and_is_still_flying_after_200_ms() {
+    // pad-check's case: the cursor on the box floor, the stick aiming 60 degrees down. Along the aim there is no free
+    // spot inside the box (cells past the box read as free, so the search must not walk out through the bottom), so
+    // the round starts straight above the wall and meets the rock face in flight (#184). The 4 px wall is low
+    // quality's, 8 px high's.
+    for wall in [4.0f32, 8.0] {
+        let mut m = Grid::new();
+        m.width = 12000;
+        m.floor("rock", wall as _);
+        let (mut p, k) = play();
+        p.fire(k, 300.0, 0.0, -std::f32::consts::FRAC_PI_3);
+        for tick in 0..12 {
+            for f in p.fly(&mut m, DT) {
+                assert!(!matches!(f, Flown::Blast { .. }), "wall {wall}: burst at tick {tick}");
+            }
+            assert_eq!(p.flight.owned_units(), p.flight.source_units);
+            m.rigid_step();
+            let n = p.flight.nades.first().unwrap_or_else(|| panic!("wall {wall}: gone at tick {tick}"));
+            assert!(n.y >= wall + 0.5 && n.x > 300.0, "wall {wall}: tick {tick} at {} {}", n.x, n.y);
+        }
+        assert_eq!(p.flight.retired_units, 0);
+    }
+}
