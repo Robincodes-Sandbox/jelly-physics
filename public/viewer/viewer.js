@@ -784,6 +784,7 @@ function frame(now) {
   phone.show(fps, tps);
   if (pane?.view) {
     gpuFrame(real, gap);
+    backdrop.expose(hdr.on ? pane.view.exposure_ev() : 0);
   } else if (!paused && pane) {
     owed += real;
     const t0 = performance.now();

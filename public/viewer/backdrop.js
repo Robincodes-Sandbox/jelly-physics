@@ -149,6 +149,13 @@ export function attach(canvas, view, W, H) {
 }
 
 export const on = () => !!st;
+// The picture's exposure in stops (pixel-game-4#195) on the backdrop too, so the sky dims with the scene: a CSS
+// brightness on the encoded colour, 2^ev in linear light being about 2^(ev / 2.2) on sRGB.
+export function expose(ev) {
+  if (!st || Math.abs((st.ev ?? 0) - ev) < 0.02) return;
+  st.ev = ev;
+  st.box.style.filter = ev ? `brightness(${(2 ** (ev / 2.2)).toFixed(3)})` : '';
+}
 export const current = () => chosen;
 // The stored choice, taken at load unless the address picked one.
 export function choose(name) { if (NAMES.includes(name)) { remembered = name; if (!forced) chosen = name; } }

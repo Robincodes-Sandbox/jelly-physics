@@ -16,14 +16,22 @@ Ticket pixel-game-4#195. Branch `hdr`, worktree `~/Projects/pixel-game-4-hdr`, a
   - `sun.wgsl` `sun_shade`: what the sun pushes past white (rim, shimmer), and a glint on near-white lit edges
     (snow, ice, salt).
 - `hdr.wgsl` `meter`: one workgroup of 256 threads samples a 64 x 64 grid of the picture, decoded to linear with the
-  emission added, and takes the mean log2 luminance. It adapts in the log domain, 0.4 s brightening and 1.2 s
-  darkening, by the time since the last picture, and writes the exposure to a small buffer the draw reads. The
-  first frame snaps.
+  emission added. Air (the background colour, or see-through over a backdrop) without emission is left out: the dark
+  air is the night around the scene, and metering it made pouring matter dim the picture. The level is half the
+  mean log2 luminance (the scene key, Reinhard et al. 2002) and half the log2 of the mean (which a small bright patch
+  moves); under 10% matter it leans to REF. It adapts in the log domain, 0.4 s brightening and 1.2 s darkening, by
+  the time ticked since the last meter (`Hdr::owe`, `pay`), and writes the exposure, KEY of the way from the adapted
+  level to REF, clamped to -3..+1.5 stops, to a 32 B buffer the draw reads. Turning HDR on snaps it.
+- The meter is its own op list (`hdr_ops`) after the view's kernels, since `view_kernels` drops its last op with
+  heat off. `Live::exposure` reads it back without waiting, a frame or two late, for the viewer's backdrop.
 - `draw.wgsl` `fs`: the old `fs` became `base`; with `ctl.hdr` on, decode sRGB to linear, add emission, times the
   exposure, tonemap, encode sRGB by hand (the surface is Bgra8Unorm with the suffix stripped).
 - `ctl.hdr`: 0 off, 1 ACES fitted (Narkowicz), 2 AgX. Replaces one pad word in `Ctl` (live.rs, ctl.wgsl,
   draw.wgsl).
-- Viewer: key `Y` and the footer button `hdr`, saved in prefs; `?tonemap=aces|agx` picks the curve.
+- Viewer: key `Y` and the footer button `hdr`, saved in prefs; `?tonemap=aces|agx` picks the curve. The backdrop
+  (backdrop.js `expose`) takes a CSS brightness of 2^(ev / 2.2) so the sky dims with the scene.
+- Not covered: the laser beam (laser.js, drawn in JS over the picture) and the flats/3D look get the tonemap and
+  exposure but no emission.
 
 ## Steps
 
@@ -37,3 +45,4 @@ Ticket pixel-game-4#195. Branch `hdr`, worktree `~/Projects/pixel-game-4-hdr`, a
 ## Done
 
 - 1. Plan.
+- 2, 3. Engine and viewer toggle (6a82fd0): compiles; GPU checks next.
