@@ -179,7 +179,7 @@ stress in it, the sweeps follow, then each round: rhs of what the friction left 
 the bodies' hooks, gradient, the increment's push on bodies, x0 += x2, column, corners, sweeps; the jam and keep last.
 `jp cases bearing --gpu --set matter.bearing_rounds=2` sets it without a rebuild; `ROUNDS=n` in the examples.
 
-Plate example, 1.5 cm, 50 kPa, 2 s hold (`rounds/m50-r*`): rounds after the projection only (first version): 0
+Plate example, 1.5 cm, 50 kPa, 2 s hold (`rounds/m50-after-r*` the first version, `rounds/m50-r*` the second): rounds after the projection only: 0
 0.88 m at 0.44 m/s, 2 0.31 m at 0.14, 4 0.20 m at 0.079, 8 0.12 m at 0.050 (too slow: begin clamped the kept
 stress to the liquid's pressure each substep). With the kept impulses before the projection: 1 2.0 cm, 2 1.7 cm at
 0.17 mm/s, 8 1.2 cm at 0.02 mm/s.
