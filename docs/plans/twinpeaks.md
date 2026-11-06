@@ -1,0 +1,53 @@
+# Twin Peaks mode (`?twinpeaks`), branch `twinpeaks`, pixel-game-4#204
+
+Robin, voice note 6 Nov: "for Twin Peaks mode, which will be a URL parameter, there's only four materials. There's the
+weird corn stuff. There's oil, there is coffee, and something else." The fourth was left to us: Douglas fir.
+
+## What it is
+
+`?twinpeaks` (or `?twinpeaks=1`) makes a session whose palette holds four materials on digits 1 to 4:
+
+1. creamed corn (new: a liquid carrying corn kernel pieces, ADR 0096)
+2. oil (the existing row)
+3. coffee (new: a liquid poured at 85 C, ADR 0096)
+4. douglas fir (the existing `wood` row, shown under that name in this mode)
+
+Everything else is off the palette, the right-button menu and the controller's Start menu; Start's scenario list
+offers only starts made of these four. Tools are unchanged. Its settings live under their own storage key, so the
+normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (branch `lodge`, #203) through
+`backdrop.use`, which ignores a name it lacks, so on this branch it falls back quietly to the stored backdrop.
+
+## Decisions
+
+- Creamed corn takes ADR 0086's shape (a liquid `carries` a grain): the cream is the liquid, kernels are two-pixel
+  pieces held as one. A kernel is about 1 cm, a piece 3 cm by 1.5 cm; beans are the same stretch (1.2 cm bean, 3 cm
+  piece). The kernels are what make it read as corn rather than custard, and it is data only, no engine code. A single
+  viscous liquid would need per-particle speckle in the liquid look, which the look does not have.
+- Cream rheology: US 4990347 (Rasmussen et al. 1991) gives cream-style corn K = 8.5 Pa s^n, n = 0.315 at 190 F
+  (88 C). Taken to 20 C by Arrhenius at 9 kJ/mol (native corn starch dispersions 6.4 to 11.5 kJ/mol, MSU dissertation),
+  a factor 2.0: K = 17 Pa s^n. The engine's shear-rate rows are a Cross step (ADR 0077); fit to the power law over
+  0.1 to 10 /s: rest 110 Pa s, sheared 2 Pa s, critical rate 0.18 /s, exponent 1 (within 15 % over that range).
+  Density 1080 kg/m3 from USDA FDC 11174's composition (water 78.7, carbohydrate 18.1, protein 1.7, fat 0.4 g/100 g)
+  by Choi and Okos; c 3630 J/kg K the same way.
+- Coffee: brewed, about 1.3 % dissolved solids, so water's properties at 85 C: 969 kg/m3 (+ a few for the solids:
+  972), 0.33 mPa s (below the engine's 0.01 Pa s floor, so inviscid as water), c 4200 J/kg K, k 0.67 W/m K. Spawn
+  temperature is the row's `temperature_c` (as lava's 1150 C and liquid nitrogen's -196 C): 85 C. #198 (spawntemp,
+  unmerged) is a per-pour control and is not needed for this. Expansion: water's secant 85 to 20 C, 4.7e-4 /K.
+  Boils at 100 C to steam as water does. Does not freeze (a phase pair needs its own frozen row).
+- Douglas fir: `wood` is 500 kg/m3 (pine, 400 to 600). Douglas fir (coast) is specific gravity 0.48 at 12 % moisture,
+  about 530 kg/m3 (USDA Wood Handbook): within 6 %, so the row stays and is named "douglas fir" in this mode only.
+- Burning: on master solids carry no heat (MATERIALS.md F8, ADR 0082) and wood does not burn (F05). So oil on fir
+  burns as an oil fire; the fir under it neither chars nor ignites. Not fixed here (it is the solid heat work); noted
+  for Robin.
+
+## Steps
+
+1. Plan (this file). Done when committed.
+2. Rows in `data/materials.toml` (appended, ids unchanged): creamed corn, corn kernel, coffee; ADR 0096. Cases in
+   `data/cases/29-twinpeaks.toml`. Gate.
+3. The mode in `public/viewer/viewer.js` (+ `prefs.js` key), GPU_LIQUIDS. build-web, commit wasm.
+4. Publish, viewer-check both URLs, recorded data, stills, `docs/branches.md`, tix review.
+
+## State
+
+- Step 1 in progress.
