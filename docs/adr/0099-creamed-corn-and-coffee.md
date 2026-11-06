@@ -97,4 +97,9 @@ ADR 0086's backport row.
 ## Amendment, #252 (6 Nov)
 
 The case `twinpeaks/crude-on-coffee` is now `twinpeaks/engine-oil-on-coffee` (engine oil, 880 kg/m3, 0.2 Pa s). Its
-numbers above are the crude's. Steam as a fourth place is not placeable without new physics: see docs/plans/twinpeaks.md.
+numbers above are the crude's. 
+Steam is placeable after all, as a source rather than matter (6 Nov): the `steam` row is a placeholder and a pour of it
+goes to `Live::pour_steam`, which puts 6 g/s of vapour at 100 C into the air's steam slot through the puff path (ledger
+tally `T_STEAM_PUFF`), no particles. Test `crates/harness/tests/gpu_steam_pour.rs`. Hot steam is clear in the physics
+(ADR 0052); a faint pale shimmer in `airview.wgsl` is look only, handing over to the fog under 100 C. The fir is dropped
+for the purple sea (a row of water's constants in dark plum). The wave maker is not built: it needs a kinematic body.

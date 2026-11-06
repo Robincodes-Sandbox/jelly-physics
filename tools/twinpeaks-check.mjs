@@ -95,6 +95,19 @@ try {
   if (process.env.STILLS) await sea.screenshot({ path: `${process.env.STILLS}/purplesea.png` });
   await sea.context().close();
 
+  // Hot steam shimmer (#252): a pot of coffee, key 4 held for 3 s over it, one still while the plume is up.
+  const kt = await open(`${base}?twinpeaks`);
+  await kt.selectOption('#start', 'a pot of coffee');
+  await kt.waitForTimeout(2500);
+  const kc = await kt.locator('.pane canvas:not(.over)').first().boundingBox();
+  await kt.keyboard.press('Digit4');
+  await kt.mouse.move(kc.x + kc.width * 0.5, kc.y + kc.height * 0.55);
+  await kt.mouse.down();
+  await kt.waitForTimeout(3000);
+  if (process.env.STILLS) await kt.screenshot({ path: `${process.env.STILLS}/steam-plume.png` });
+  await kt.mouse.up();
+  await kt.context().close();
+
   const plain = await open(base);
   const normal = (await names(plain)).map(([n]) => n);
   say('plain', `${normal.length} places: ${normal.slice(0, 5).join(', ')} ...`, normal[0] === 'water' && !normal.includes('creamed corn') && !normal.includes('coffee'));
