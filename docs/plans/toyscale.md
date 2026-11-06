@@ -1,0 +1,30 @@
+# toyscale (pixel-game-4#251, #236)
+
+Hand-over for the toy-scale branch. Branch `toyscale` from origin/mounts, worktree ~/Projects/pixel-game-4-toyscale.
+ADR: 0107 (0104 mounts, 0105 bearing, 0106 shapes taken on 6 Nov).
+
+## The ask (Robin, 6 Nov)
+
+The game view looks like x10 today (camera, tank pixels, terrain pixels); the physics underneath runs at a quarter of
+x10's length scale, x2.5 (3.75 cm a pixel). Tanks and everything they carry a quarter size physically, so the same on
+screen. Drop 1x from the menu and prefs; default the game scale. Tanks 20% shorter, more toy-like. Micromissile on.
+
+## The scale rule
+
+- World scale k = play pixel / 1.5 cm, now any positive number (`?scale=2.5`, `?scale=0.625`), not rounded.
+- Vehicles are drawn at x10: at scale k a host (tank, turret) and the `unscaled` rows are taken by toy factor
+  b = k / 10 with the same laws as guns.rs `at_scale`: lengths b, masses b^3, speeds and times sqrt(b), rates
+  1/sqrt(b), power b^3.5 (force b^3 times speed sqrt(b)), charges b^3. So pixels, arcs, craters and recoil look the
+  same at every k; the rest of the guns already follow k by the same law, so they sit with the tank as at x10.
+- k = 1 (the harness's physics cases) is unchanged.
+
+## Steps
+
+1. [ ] viewer: any numeric scale, no 1x, default 2.5; un-round k in webgpu lib.rs and tank.rs.
+2. [ ] TankSpec.k and at_scale; turret by b; unscaled rows by b.
+3. [ ] tanks 20% shorter (hull and turret heights).
+4. [ ] merge origin/micromissile; mount weapon; Estes motor data; scaled.
+5. [ ] toy look; stills in docs/plans/toyscale/.
+6. [ ] checks; timing table x10 / x2.5 / x0.625.
+
+## Progress
