@@ -42,6 +42,8 @@ slow = 4.0
 source = "00 buckshot: nine pellets of about 3.5 g at about 400 m/s"
 
 [[gun]]
+# Fragment-only demo source: its chemical budget is the registered fragments' KE, without a ground blast.
+# Charged rows debit fragment KE from the unresolved air share; a smaller charge cannot create full-speed fragments.
 name = "grenade"
 rate_hz = 1.2
 mass_kg = 0.23
@@ -60,6 +62,7 @@ source = "40 mm grenade: 230 g at about 22 m/s off the shoulder; fragments of ha
 [gun.object]
 mass_units = 230000000
 length_m = 0.075
+charge_x_share = 0.5
 fuze = "timed_launch"
 arming_m = 0.0
 delay_s = 0.0
@@ -126,6 +129,7 @@ source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, abou
 [gun.object]
 mass_units = 230000000
 length_m = 0.075
+charge_x_share = 0.5
 fuze = "timed_contact"
 arming_m = 0.0
 delay_s = 0.0
@@ -157,6 +161,8 @@ source = "RPG-7 class (PG-7V): about 2.6 kg leaving the tube at about 115 m/s, t
 [gun.object]
 mass_units = 2600000000
 length_m = 0.925
+# GAME CHOICE: effective delayed blast at the penetrating nose, not a HEAT jet model.
+charge_x_share = 1.0
 fuze = "delay"
 arming_m = 0.0
 delay_s = 0.01
@@ -169,7 +175,7 @@ conductivity_w_m_k = 15.0
 source = "ADR 0096: flying 40 mm length 75 mm is a game geometry choice, ogive forward quarter, forward mass bias 0.5; steel casing cp 500 J/kg/K and effective conductance 15 W/m/K are model choices; two lump casing/filler thermal approximation, 200 C cookoff game threshold (LLNL slow-heating onset varies with confinement). Arms at launch in the small sandbox. A finite round leaving the sandbox initiates at its boundary; invalid flight retires with units counted."
 
 [gun.motor]
-propellant_kg = 0.004
+propellant_units = 4000000
 exhaust_m_s = 1960.0
 burn_s = 1.2
 delay_s = 0.0

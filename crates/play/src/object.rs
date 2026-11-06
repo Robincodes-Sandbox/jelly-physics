@@ -4,6 +4,7 @@ use jp_bodies::{Mask, MassProps, Pose};
 use serde::Deserialize;
 
 pub mod contact;
+pub mod fuel;
 pub mod step;
 
 /// Fixed capacities, independent of the matter solver's guards.
@@ -32,6 +33,7 @@ pub enum Fuze {
 pub struct Row {
     pub mass_units: u64,
     pub length_m: f32,
+    pub charge_x_share: f32,
     pub fuze: Fuze,
     pub arming_m: f32,
     pub delay_s: f32,
@@ -48,6 +50,7 @@ impl Row {
     pub fn valid(&self) -> bool {
         [
             self.length_m,
+            self.charge_x_share,
             self.arming_m,
             self.delay_s,
             self.self_destruct_s,
@@ -60,6 +63,7 @@ impl Row {
         .iter()
         .all(|x| x.is_finite() && *x >= 0.0)
             && self.mass_units > 0
+            && self.charge_x_share <= 1.0
             && self.length_m > 0.0
             && self.self_destruct_s > 0.0
             && self.casing_share > 0.0
@@ -77,6 +81,7 @@ pub enum Motion {
 
 #[derive(Clone, Debug)]
 pub struct Projectile {
+    pub fuel: Option<fuel::Fuel>,
     pub motion: Motion,
     pub mass: MassProps,
     pub angle_rad: f32,
@@ -84,15 +89,26 @@ pub struct Projectile {
     pub travelled_m: f32,
     pub contacted: bool,
     pub contact_s: f32,
-    pub casing_k: f32,
-    pub filler_k: f32,
-    pub heat_j: f64,
+    pub surface_burst_px: Option<[f32; 2]>,
+    pub thermal: ThermalState,
     pub sweep_exhausted: u32,
     pub handovers: u32,
     pub initial_units: u64,
     pub remaining_units: u64,
-    pub thermal_wait_s: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct ThermalState {
+    pub casing_k: f32,
+    pub filler_k: f32,
+    pub heat_j: f64,
+    pub wait_s: f32,
     pub wind_m_s: [f32; 2],
+}
+impl Default for ThermalState {
+    fn default() -> Self {
+        Self { casing_k: INITIAL_K, filler_k: INITIAL_K, heat_j: 0.0, wait_s: 0.0, wind_m_s: [0.0; 2] }
+    }
 }
 
 /// Version 1 object telemetry, sampled after physics and before retirement/detonation.
@@ -127,7 +143,7 @@ impl Sample {
             age_s: n.age_s,
             contact_s: p.contact_s,
             fuse_s: n.fuse_s,
-            filler_k: p.filler_k,
+            filler_k: p.thermal.filler_k,
             sweep_exhausted: p.sweep_exhausted,
             handovers: p.handovers,
             terminal,
@@ -162,7 +178,16 @@ impl Projectile {
         let initial_units = row.mass_units;
         mask.represent(initial_units, &weights)?;
         let mass = mask.mass(m.table(), f64::from(s));
+        let fuel = if let Some(motor) = &gun.motor {
+            let cells: Vec<_> =
+                mask.material.iter().enumerate().filter(|(i, mat)| **mat != 0 && (*i as i32 % w) < w.div_euclid(3).max(1)).map(|(i, _)| i as u32).collect();
+            mask.drained(&cells, motor.propellant_units)?;
+            Some(fuel::Fuel { total_units: motor.propellant_units, burnt_units: 0, cells })
+        } else {
+            None
+        };
         Ok(Self {
+            fuel,
             motion: Motion::Flight(mask),
             mass,
             angle_rad,
@@ -170,15 +195,12 @@ impl Projectile {
             travelled_m: 0.0,
             contacted: false,
             contact_s: 0.0,
-            casing_k: INITIAL_K,
-            filler_k: INITIAL_K,
-            heat_j: 0.0,
+            surface_burst_px: None,
+            thermal: ThermalState::default(),
             sweep_exhausted: 0,
             handovers: 0,
             initial_units,
             remaining_units: initial_units,
-            thermal_wait_s: 0.0,
-            wind_m_s: [0.0; 2],
         })
     }
 
@@ -195,6 +217,17 @@ impl Projectile {
             spin_rad_s: self.spin_rad_s,
             sleeping: false,
         }
+    }
+
+    pub fn charge_at(&self, n: &Nade, gun: &Gun, s: f32) -> [f32; 2] {
+        if let Some(at) = self.surface_burst_px {
+            return at;
+        }
+        let row = gun.object.as_ref().expect("projectile row");
+        let pose = self.pose(n, s);
+        let x = row.length_m * row.charge_x_share;
+        let y = (gun.diameter_mm * 1e-3 / s).ceil() * s * 0.5;
+        [(pose.x_m + pose.cos * x - pose.sin * y) / s, (pose.y_m + pose.sin * x + pose.cos * y) / s]
     }
 
     pub fn sync(&mut self, n: &mut Nade, m: &impl Matter) -> bool {
@@ -231,6 +264,7 @@ pub struct ThermalRequest {
     pub casing_k: f32,
     pub capacity_j_k: f32,
     pub conductance_dt_j_k: f32,
+    pub surface_area_dt_m2_s: f32,
 }
 
 #[derive(Default)]

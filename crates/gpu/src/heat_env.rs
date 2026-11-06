@@ -21,7 +21,8 @@ pub struct EnvironmentRequest {
     pub casing_k: f32,
     pub capacity_j_k: f32,
     pub conductance_dt_j_k: f32,
-    pub reply: [f32; 6],
+    pub surface_area_dt_m2_s: f32,
+    pub reply: [f32; 5],
 }
 const _: () = assert!(std::mem::size_of::<EnvironmentRequest>() as u64 == RECORD_BYTES);
 
@@ -37,10 +38,10 @@ pub struct Environment {
 }
 
 impl Environment {
-    pub fn new(g: &mut Gpu, params: &wgpu::Buffer, c: Cfg, cells: &wgpu::Buffer, mats: &wgpu::Buffer, air: &air::Air) -> Self {
+    pub fn new(g: &mut Gpu, params: &wgpu::Buffer, c: Cfg, cells: &wgpu::Buffer, mats: &wgpu::Buffer, dtemp: &wgpu::Buffer, air: &air::Air) -> Self {
         let records = g.storage("object environment", RECORD_BYTES * ENV_MAX as u64);
-        let module = g.module("object environment", include_str!("shaders/object_env.wgsl"), 5);
-        let bind = g.bind(&module, c, params, &[&records, cells, mats, &air.q, &air.vel]);
+        let module = g.module("object environment", include_str!("shaders/object_env.wgsl"), 6);
+        let bind = g.bind(&module, c, params, &[&records, cells, mats, &air.q, &air.vel, dtemp]);
         let op = Op { pipe: g.pipe(&module, "exchange"), bind, groups: groups(1) };
         Self { op, records, read: None, pending: Vec::new(), count: 0, encoded: false, in_flight: false, ready: Arc::new(AtomicBool::new(false)) }
     }
@@ -52,11 +53,14 @@ impl Environment {
             return false;
         }
         if requests.iter().any(|r| {
-            ![r.x_m, r.y_m, r.cos, r.sin, r.half_length_m, r.half_width_m, r.casing_k, r.capacity_j_k, r.conductance_dt_j_k].iter().all(|v| v.is_finite())
+            ![r.x_m, r.y_m, r.cos, r.sin, r.half_length_m, r.half_width_m, r.casing_k, r.capacity_j_k, r.conductance_dt_j_k, r.surface_area_dt_m2_s]
+                .iter()
+                .all(|v| v.is_finite())
                 || r.half_length_m < 0.0
                 || r.half_width_m < 0.0
                 || r.capacity_j_k <= 0.0
                 || r.conductance_dt_j_k < 0.0
+                || r.surface_area_dt_m2_s < 0.0
         }) {
             return false;
         }

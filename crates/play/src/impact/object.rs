@@ -24,7 +24,17 @@ pub fn object_strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, c
     let hard = c.kind == Kind::Ground && (p.impact_pa <= 0.0 || p.impact_pa >= HARD_PA && incidence < GLANCE_DEG.to_radians().sin());
     let (direction, next) = if hard {
         let dot = d.0 * n.0 + d.1 * n.1;
-        ((d.0 - 2.0 * dot * n.0, d.1 - 2.0 * dot * n.1), speed * p.restitution)
+        if dot >= 0.0 {
+            return out;
+        }
+        let tangent = (-n.1, n.0);
+        let normal_impulse = -(1.0 + p.restitution) * mass * speed * dot;
+        let cap = p.friction_mu * normal_impulse;
+        let tangential_impulse = (-mass * (v[0] * tangent.0 + v[1] * tangent.1)).clamp(-cap, cap);
+        let next_v =
+            [v[0] + (normal_impulse * n.0 + tangential_impulse * tangent.0) / mass, v[1] + (normal_impulse * n.1 + tangential_impulse * tangent.1) / mass];
+        let next = next_v[0].hypot(next_v[1]);
+        (if next > 0.0 { (next_v[0] / next, next_v[1] / next) } else { (0.0, 0.0) }, next)
     } else {
         (d, poncelet_speed(speed, dl, mass, area, p.density_kg_m3, if c.kind == Kind::Liquid { 0.0 } else { p.impact_pa }, CD_SOLID))
     };

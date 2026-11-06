@@ -22,6 +22,25 @@ fn largest_remainders_preserve_exact_mass_and_cell_order_ties() {
 }
 
 #[test]
+fn partial_cell_drain_is_order_independent_exact_and_atomic_on_refusal() {
+    let mut m = mask(4, 1);
+    m.represent(101, &[1.0; 4]).unwrap();
+    let before = m.clone();
+    let (a, removed) = m.drained(&[2, 0, 1, 1], 40).unwrap();
+    let (b, same) = m.drained(&[0, 1, 2], 40).unwrap();
+    assert_eq!(a, b);
+    assert_eq!(removed, same);
+    assert_eq!(a.total_units().unwrap() + removed.total_units().unwrap(), 101);
+    assert_eq!(removed.total_units(), Some(40));
+    assert_eq!(a.units, Some(vec![0, 11, 25, 25]));
+    assert_eq!(a.material[0], 0);
+    assert_ne!(a.material[1], 0);
+    assert!(m.drained(&[0], 27).is_err());
+    assert!(m.drained(&[100], 1).is_err());
+    assert_eq!(m, before);
+}
+
+#[test]
 fn repeated_edits_and_splits_transfer_every_unit_seed_and_material_once() {
     let mut m = mask(7, 3);
     let weights: Vec<_> = (1..=21).map(f64::from).collect();
@@ -140,4 +159,17 @@ fn split_capacity_is_an_error_and_diagonal_cells_are_not_connected() {
     let mut m = mask(2, 2);
     m.material = vec![m.material[0], 0, 0, m.material[0]];
     assert_eq!(m.edited(&[]).unwrap().pieces.len(), 2);
+}
+
+#[test]
+fn malformed_mask_layout_is_rejected_before_an_edit_can_index_it() {
+    let mut m = mask(2, 2);
+    m.seed.pop();
+    assert!(m.edited(&[]).is_err());
+    m.seed.push(0);
+    m.units = Some(vec![1; 3]);
+    assert!(m.edited(&[]).is_err());
+    m.units = None;
+    m.w = 3;
+    assert!(m.edited(&[]).is_err());
 }

@@ -151,6 +151,189 @@ fn refused_mask_capacity_keeps_its_integer_mass_accounted() {
 }
 
 #[test]
+fn motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units() {
+    let mut m = Grid::new();
+    let mut p = Play::new(1).unwrap();
+    let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
+    p.fire(k, 100.0, 300.0, 0.0);
+    let mut initial_cg = None;
+    for _ in 0..350 {
+        p.fly(&mut m, DT);
+        let o = p.flight.nades[0].object.as_ref().unwrap();
+        initial_cg.get_or_insert(o.mass.com_m[0]);
+        let Motion::Flight(mask) = &o.motion else { panic!("burning motor coupled") };
+        assert_eq!(mask.total_units(), Some(o.remaining_units));
+        assert_eq!(o.remaining_units + p.flight.exhaust_units, o.initial_units);
+    }
+    let o = p.flight.nades[0].object.as_ref().unwrap();
+    assert_eq!(p.flight.exhaust_units, 4_000_000);
+    assert_eq!(o.remaining_units, 2_596_000_000);
+    assert!(o.mass.com_m[0] > initial_cg.unwrap());
+}
+
+#[test]
+fn every_munition_unit_has_one_owner_through_burst_fragments_retirement_and_clear() {
+    for seed in [1, 2, 3] {
+        let mut m = Grid::new();
+        let mut p = Play::new(seed).unwrap();
+        let k = p.guns.iter().position(|g| g.name == "launcher").unwrap();
+        p.guns[k].object.as_mut().unwrap().fuze = Fuze::TimedLaunch;
+        p.guns[k].fuse_s = Some(0.05);
+        p.guns[k].speed_m_s = 0.0;
+        p.fire(k, 100.0, 300.0, 0.0);
+        p.fire(0, 100.0, 300.0, 0.0);
+        assert_eq!(p.flight.source_units, 234_000_000);
+        for _ in 0..180 {
+            assert_eq!(p.flight.owned_units(), p.flight.source_units);
+            p.fly(&mut m, DT);
+            m.rigid_step();
+        }
+        assert_eq!(p.flight.owned_units(), p.flight.source_units);
+        assert_eq!(p.flight.burst_outflow_units, 206_000_000);
+        assert!(p.flight.round_retired_units > 0);
+        p.fire(k, 100.0, 300.0, 0.0);
+        p.clear();
+        assert_eq!(p.flight.owned_units(), p.flight.source_units);
+    }
+}
+
+#[test]
+fn simultaneous_symmetric_face_contacts_do_not_invent_an_off_axis_arm() {
+    let mut m = Grid::new();
+    m.floor("steel", 40);
+    let (mut p, k) = play();
+    p.fire(k, 100.5, 42.0, -std::f32::consts::FRAC_PI_2);
+    let mut n = p.flight.nades[0].clone();
+    n.v = [0.0, -76.0];
+    let object = jp_play::object::Projectile::new(&m, &p.guns[k], -std::f32::consts::FRAC_PI_2).unwrap();
+    let contact = jp_play::object::contact::first(&m, &n, &object, [0.0; 2], 0.0).unwrap();
+    assert!(contact.arm_m[0].abs() < 1e-6, "biased face arm {:?}", contact.arm_m);
+}
+
+#[test]
+fn a_hard_contact_caps_tangential_impulse_by_coulomb_friction() {
+    let mut m = Grid::new();
+    m.floor("steel", 40);
+    let props = m.props(m.table.id("steel").unwrap().0).unwrap();
+    let v = [50.0, -10.0];
+    let mass = 0.23;
+    let st = object_strike(
+        &mut m,
+        &mut Impacts::default(),
+        &mut Draws::new(1),
+        ContactStrike { at_px: [100.5, 39.5], v, mass_kg: mass, area_m2: 0.001, distance_m: 0.001 },
+    );
+    let jn = mass * (st.end[3] - v[1]);
+    let jt = mass * (st.end[2] - v[0]);
+    assert!(jn > 0.0 && st.end[3] >= 0.0);
+    assert!(jt.abs() <= props.friction_mu * jn + 1e-6);
+    assert!(st.end[2].hypot(st.end[3]) <= v[0].hypot(v[1]));
+}
+
+#[test]
+fn calm_superquick_uses_surface_contact_without_waiting_for_rest() {
+    let mut m = Grid::new();
+    m.floor("rock", 20);
+    let (mut p, k) = play();
+    p.guns[k].speed_m_s = 3.0;
+    p.guns[k].object.as_mut().unwrap().fuze = Fuze::Superquick;
+    p.guns[k].frags = 0;
+    p.fire(k, 100.0, 35.0, -std::f32::consts::FRAC_PI_2);
+    let mut first_impulse = None;
+    let mut burst = None;
+    for tick in 0..120 {
+        for event in p.fly(&mut m, DT) {
+            if let Flown::Blast { at, .. } = event {
+                burst = Some((tick, at));
+            }
+        }
+        if burst.is_some() {
+            break;
+        }
+        let before = m.bodies.iter().next().map(|(b, p)| (b.id, p.vy_m_s));
+        m.rigid_step();
+        if let Some((id, vy)) = before {
+            let now = m.bodies.get(id).unwrap().1;
+            if now.vy_m_s - vy + m.settings.gravity_m_s2 * DT > 0.001 {
+                first_impulse.get_or_insert(tick);
+            }
+        }
+    }
+    let (tick, at) = burst.expect("calm superquick did not initiate");
+    assert!((at[1] - 20.0).abs() < 1.0, "burst off the surface {at:?}");
+    if let Some(hit) = first_impulse {
+        assert!(tick <= hit + 1, "impact {hit}, burst {tick}");
+    }
+}
+
+#[test]
+fn fragments_share_the_blast_energy_and_inherit_the_munitions_translation() {
+    for name in ["grenade", "launcher", "rocket"] {
+        let mut m = Grid::new();
+        let mut p = Play::new(3).unwrap();
+        let k = p.guns.iter().position(|g| g.name == name).unwrap();
+        p.guns[k].object.as_mut().unwrap().fuze = Fuze::TimedLaunch;
+        p.guns[k].fuse_s = Some(0.0);
+        p.guns[k].speed_m_s = 3.0;
+        p.charge_g = Some(5.0);
+        p.fire(k, 100.0, 300.0, 0.0);
+        let blast = p.fly(&mut m, DT).into_iter().find_map(|f| if let Flown::Blast { blast, .. } = f { Some(blast) } else { None }).unwrap();
+        let inherited = p.flight.object_samples[0].velocity_m_s;
+        let mut momentum = [0.0f64; 2];
+        let mut kinetic = 0.0;
+        for r in &p.flight.rounds {
+            let mass = r.mass_units as f64 * jp_bodies::KG_PER_UNIT;
+            let relative = [f64::from(r.v[0]) - f64::from(inherited[0]), f64::from(r.v[1]) - f64::from(inherited[1])];
+            kinetic += 0.5 * mass * (relative[0].powi(2) + relative[1].powi(2));
+            for axis in 0..2 {
+                momentum[axis] += mass * relative[axis];
+            }
+        }
+        assert!(momentum[0].hypot(momentum[1]) < 1e-5, "{name}: relative momentum {momentum:?}");
+        assert!((kinetic - blast.fragment_j).abs() < 1e-6 * kinetic.max(1.0));
+        let total = blast.bond_j + blast.throw_j + blast.heat_j + blast.air_j + blast.fragment_j;
+        assert!((total - blast.energy_j).abs() < 1e-9 * total.max(1.0));
+        assert!(blast.air_j >= 0.0);
+        if name == "rocket" {
+            assert!(kinetic < 0.5 * 0.096 * 800.0f64.powi(2), "tiny charge created full-speed RPG fragments");
+        }
+        assert_eq!(p.flight.owned_units(), p.flight.source_units);
+    }
+}
+
+#[test]
+fn contact_before_the_arming_distance_is_a_dud_and_later_contact_can_start_the_fuze() {
+    let mut m = Grid::new();
+    m.floor("steel", 20);
+    let (mut p, k) = play();
+    p.guns[k].speed_m_s = 3.0;
+    p.guns[k].object.as_mut().unwrap().arming_m = 2.0;
+    p.guns[k].object.as_mut().unwrap().self_destruct_s = 100.0;
+    p.fire(k, 100.0, 30.0, 0.0);
+    let mut dud = false;
+    let mut triggered = false;
+    for _ in 0..300 {
+        p.fly(&mut m, DT);
+        let n = p.flight.nades.first().expect("dud disappeared before arming");
+        let object = n.object.as_ref().unwrap();
+        dud |= object.contacted && !n.armed;
+        if n.armed {
+            assert!(dud && object.travelled_m >= 2.0);
+            triggered = true;
+            break;
+        }
+        if dud && let Motion::Coupled(id) = object.motion {
+            let mu = m.props(m.table.id("steel").unwrap().0).unwrap().friction_mu;
+            // A controlled external push continues the path after the first unarmed impact.
+            let force = object.mass.mass_kg as f32 * (m.gravity_m_s2() * mu + 1.0);
+            m.bodies.add_force(id, object.mass.com_m.map(|v| v as f32), [force, 0.0]);
+        }
+        m.rigid_step();
+    }
+    assert!(triggered, "travel after a dud never armed the contact fuze");
+}
+
+#[test]
 fn intact_contact_depth_matches_poncelet_for_two_materials_and_two_speeds() {
     for ground in ["packed sand", "packed soil"] {
         for speed in [76.0f32, 241.0] {
@@ -187,6 +370,7 @@ fn intact_contact_depth_matches_poncelet_for_two_materials_and_two_speeds() {
             }
             assert!((depth - expected).abs() <= expected / 500.0, "{ground} {speed}: {depth} vs {expected}");
             assert!((spent / (0.5 * 0.23 * speed * speed) - 1.0).abs() < 0.001);
+            println!("Poncelet {ground}, {speed} m/s: depth {depth:.6} m, analytic {expected:.6} m, spent {spent:.3} J");
         }
     }
 }
@@ -213,6 +397,7 @@ fn calm_grenade_contacts_arm_the_fuze_and_rest_depends_on_launch_motion() {
         rests.push(n.x);
     }
     assert!((rests[1] - rests[0]).abs() > 2.0, "identical rest {rests:?}");
+    println!("coarse grenade rest: {rests:?} px for (2 m/s, 0 rad), (4 m/s, 0.4 rad)");
 }
 
 #[test]
@@ -223,6 +408,8 @@ fn superquick_fires_on_touch_and_delay_uses_physical_time() {
         m.floor("packed soil", 40);
         let (mut p, k) = play();
         p.guns[k].frags = 0;
+        // 40x53-class speed: enough Poncelet depth in this soil to bury the charge centre, not only the nose.
+        p.guns[k].speed_m_s = 241.0;
         let row = p.guns[k].object.as_mut().unwrap();
         row.fuze = fuze;
         row.delay_s = 0.01;
@@ -271,15 +458,21 @@ fn filler_heating_conserves_energy_and_cookoff_bypasses_arming() {
     row.self_destruct_s = 100.0;
     p.fire(k, 100.0, 300.0, 0.0);
     let mut burst = false;
-    for _ in 0..3000 {
+    for tick in 0..3000 {
         for f in p.fly(&mut m, DT) {
             burst |= matches!(f, Flown::Blast { .. });
         }
         if burst {
+            println!(
+                "dud cookoff: {:.3} game s, filler {:.3} K, environment debit {:.3} J",
+                (tick + 1) as f32 * DT,
+                p.flight.object_samples[0].filler_k,
+                -m.heat_j
+            );
             break;
         }
         let o = p.flight.nades[0].object.as_ref().unwrap();
-        let heat = o.mass.mass_kg * (0.6 * 500.0 * f64::from(o.casing_k - 293.15) + 0.4 * 1000.0 * f64::from(o.filler_k - 293.15));
+        let heat = o.mass.mass_kg * (0.6 * 500.0 * f64::from(o.thermal.casing_k - 293.15) + 0.4 * 1000.0 * f64::from(o.thermal.filler_k - 293.15));
         assert!((heat + m.heat_j).abs() < 0.5, "body {heat}, environment {}", m.heat_j);
     }
     assert!(burst, "filler never reached cookoff");

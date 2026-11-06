@@ -9,6 +9,15 @@ pub struct Contact {
     pub cell: Cell,
 }
 
+fn priority(kind: Kind) -> u8 {
+    match kind {
+        Kind::Empty => 0,
+        Kind::Liquid => 1,
+        Kind::Grains => 2,
+        Kind::Ground => 3,
+    }
+}
+
 pub fn first(m: &impl Matter, n: &Nade, p: &Projectile, advance_m: [f32; 2], turn_rad: f32) -> Option<Contact> {
     let mask = match &p.motion {
         Motion::Flight(mask) => mask,
@@ -17,6 +26,9 @@ pub fn first(m: &impl Matter, n: &Nade, p: &Projectile, advance_m: [f32; 2], tur
     let s = m.pixel_m();
     let (sin, cos) = (p.angle_rad + turn_rad).sin_cos();
     let centre = [n.x + advance_m[0] / s, n.y + advance_m[1] / s];
+    let mut first: Option<Contact> = None;
+    let mut sum_arm = [0.0; 2];
+    let mut count = 0u32;
     for y in 0..mask.h {
         for x in 0..mask.w {
             if mask.at(x, y) == 0 {
@@ -30,12 +42,25 @@ pub fn first(m: &impl Matter, n: &Nade, p: &Projectile, advance_m: [f32; 2], tur
                 continue;
             }
             let c = cell(m, at_px[0].floor() as i32, at_px[1].floor() as i32);
-            if c.kind != Kind::Empty {
-                return Some(Contact { at_px, arm_m, cell: c });
+            if c.kind == Kind::Empty {
+                continue;
+            }
+            if first.as_ref().is_none_or(|hit| priority(c.kind) > priority(hit.cell.kind)) {
+                first = Some(Contact { at_px, arm_m, cell: c });
+                sum_arm = [0.0; 2];
+                count = 0;
+            }
+            if first.as_ref().is_some_and(|hit| hit.cell == c) {
+                sum_arm[0] += arm_m[0];
+                sum_arm[1] += arm_m[1];
+                count += 1;
             }
         }
     }
-    None
+    first.map(|mut hit| {
+        hit.arm_m = sum_arm.map(|v| v / count as f32);
+        hit
+    })
 }
 
 /// Projected silhouette width times a circular cross-section's mean extrusion, pi d / 4.

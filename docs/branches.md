@@ -1027,5 +1027,6 @@ stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop
 Native checkpoint for ADR 0096/#184, not ready to merge. Exact mask edits/splits and legacy save tests are in
 4739e60. Flying munitions now have masks, pose/spin, contact fuzes and calm ownership transfer; the viewer reads
 versioned object snapshots. GPU thermal exchange and actual mask rendering await runtime checks. No current
-viewer is published for this checkpoint. GPU verification is waiting on other agents' wrappers (#201).
+viewer is published for this checkpoint. GPU verification is waiting on other agents' intentional wrappers;
+Robin asked to keep waiting (#201 answered). Fuel and fragment matter now have exact integer accounts.
 Resume from docs/plans/objects.md. RPG forces, mounts, tank, sprayer and damage remain queued.

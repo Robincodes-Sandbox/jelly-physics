@@ -10,10 +10,11 @@ pub struct Outcome {
     pub events: Vec<Flown>,
     pub retired: bool,
     pub refused_units: u64,
+    pub burnt_units: u64,
 }
 
 pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Nade, gun: &Gun, dt_game: f32) -> Outcome {
-    let mut out = Outcome { events: Vec::new(), retired: false, refused_units: 0 };
+    let mut out = Outcome { events: Vec::new(), retired: false, refused_units: 0, burnt_units: 0 };
     let mut p = match n.object.take() {
         Some(p) => p,
         None => match Projectile::new(m, gun, n.v[1].atan2(n.v[0])) {
@@ -26,12 +27,16 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
         },
     };
     let row = gun.object.as_ref().expect("projectile row");
+    let previous = [n.x, n.y];
     if !p.sync(n, m) {
         out.retired = true;
         n.object = Some(p);
         return out;
     }
     let coupled = matches!(p.motion, Motion::Coupled(_));
+    if coupled {
+        p.travelled_m += (n.x - previous[0]).hypot(n.y - previous[1]) * m.pixel_m();
+    }
     let mut dt = if coupled { dt_game } else { dt_game / gun.slow };
     if p.contacted && row.fuze == Fuze::Delay && n.armed {
         dt = dt.min(n.fuse_s.max(0.0));
@@ -41,14 +46,18 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
         n.fuse_s -= dt_game;
     }
     if coupled {
-        if contact::first(m, n, &p, [0.0, -m.pixel_m()], 0.0).is_some_and(|c| c.cell.kind.solid()) {
+        if let Some(c) = contact::first(m, n, &p, [0.0, -m.pixel_m()], 0.0).filter(|c| c.cell.kind.solid()) {
             touch(n, &mut p, row);
+            if n.armed && row.fuze == Fuze::Superquick {
+                p.surface_burst_px = Some(c.at_px);
+            }
         }
         countdown(n, &mut p, row, dt);
     } else {
         // Legacy RPG propulsion is replaced by axial forces in slice 1c; its single physical clock already applies here.
         let from = [n.x, n.y];
         if let Some(motor) = &gun.motor {
+            out.burnt_units = fuel::consume(m, n, &mut p, motor);
             let b = crate::rocket::burn(motor, gun.mass_kg, n.age_s - dt, n.v[0].hypot(n.v[1]), dt);
             let (sin, cos) = p.angle_rad.sin_cos();
             n.v[0] += cos * b.dv;
@@ -79,6 +88,9 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
             if let Some(c) = contact::first(m, n, &p, delta, turn) {
                 if c.cell.kind.solid() {
                     touch(n, &mut p, row);
+                    if n.armed && row.fuze == Fuze::Superquick {
+                        p.surface_burst_px = Some(c.at_px);
+                    }
                 }
                 if n.armed && n.fuse_s <= 0.0 {
                     break;
@@ -96,7 +108,6 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     );
                     let impulse = [effective * (st.end[2] - v[0]), effective * (st.end[3] - v[1])];
                     apply_impulse(n, &mut p, c.arm_m, impulse);
-                    n.embed_m += speed * ds;
                     out.events.push(Flown::Round {
                         id: 0,
                         mass_kg: p.mass.mass_kg as f32,
@@ -108,11 +119,12 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     });
                 }
                 // Anchored faces that survived the work are impenetrable to the mask. Loose matter is displaced by its reaction.
-                let cell = crate::cell(m, c.at_px[0].floor() as i32, c.at_px[1].floor() as i32);
-                if cell.kind != Kind::Ground {
+                let advance = n.v.map(|v| v * ds);
+                if contact::first(m, n, &p, advance, p.spin_rad_s * ds).is_none_or(|hit| hit.cell.kind != Kind::Ground) {
                     n.x += n.v[0] * ds / m.pixel_m();
                     n.y += n.v[1] * ds / m.pixel_m();
                     p.angle_rad += p.spin_rad_s * ds;
+                    p.travelled_m += advance[0].hypot(advance[1]);
                 }
             } else {
                 n.x += delta[0] / m.pixel_m();
@@ -140,7 +152,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
         }
     }
     heat(m, n, &mut p, row, gun, dt);
-    if p.filler_k >= row.cookoff_k {
+    if p.thermal.filler_k >= row.cookoff_k {
         n.armed = true;
         n.fuse_s = 0.0;
     }
@@ -162,12 +174,10 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
 }
 
 fn touch(n: &mut Nade, p: &mut Projectile, row: &Row) {
-    if p.contacted {
-        return;
-    }
     p.contacted = true;
-    if p.travelled_m >= row.arming_m {
+    if !n.armed && p.travelled_m >= row.arming_m {
         n.armed = true;
+        p.contact_s = 0.0;
         if row.fuze == Fuze::Delay {
             n.fuse_s = row.delay_s;
         }
@@ -204,25 +214,26 @@ fn heat(m: &mut impl Matter, n: &Nade, p: &mut Projectile, row: &Row, gun: &Gun,
     let cf = p.mass.mass_kg as f32 * (1.0 - row.casing_share) * row.filler_cp_j_kg_k;
     let d = gun.diameter_mm * 1e-3;
     let conductance = row.conductivity_w_m_k * std::f32::consts::PI * d * row.length_m / (d * 0.5);
-    p.thermal_wait_s += dt;
+    p.thermal.wait_s += dt;
     let reply = m.thermal_exchange(ThermalRequest {
         id: n.id,
         at_m: [n.x * m.pixel_m(), n.y * m.pixel_m()],
         axis: [p.angle_rad.cos(), p.angle_rad.sin()],
         half_size_m: [(row.length_m + m.pixel_m()) * 0.5, (d + m.pixel_m()) * 0.5],
-        casing_k: p.casing_k,
+        casing_k: p.thermal.casing_k,
         capacity_j_k: cc,
-        conductance_dt_j_k: conductance * p.thermal_wait_s,
+        conductance_dt_j_k: conductance * p.thermal.wait_s,
+        surface_area_dt_m2_s: (std::f32::consts::PI * d * row.length_m + std::f32::consts::FRAC_PI_2 * d * d) * p.thermal.wait_s,
     });
-    p.casing_k += reply.received_j / cc;
-    p.heat_j += f64::from(reply.received_j);
+    p.thermal.casing_k += reply.received_j / cc;
+    p.thermal.heat_j += f64::from(reply.received_j);
     if reply.has_wind {
-        p.wind_m_s = reply.wind_m_s;
+        p.thermal.wind_m_s = reply.wind_m_s;
     }
     if reply.submitted {
-        p.thermal_wait_s = 0.0;
+        p.thermal.wait_s = 0.0;
     }
-    let q = (p.casing_k - p.filler_k) * (conductance * dt).min(cc * cf / (cc + cf));
-    p.casing_k -= q / cc;
-    p.filler_k += q / cf;
+    let q = (p.thermal.casing_k - p.thermal.filler_k) * (conductance * dt).min(cc * cf / (cc + cf));
+    p.thermal.casing_k -= q / cc;
+    p.thermal.filler_k += q / cf;
 }

@@ -7,7 +7,7 @@ use wasm_bindgen::prelude::*;
 impl GpuView {
     pub fn objects(&self) -> String {
         let samples: Vec<_> = self.play.flight.object_samples.iter().map(|r| format!(
-            r#"{{"id":{},"at_px":[{},{}],"velocity_m_s":[{},{}],"angle_rad":{},"spin_rad_s":{},"mass_units":{},"coupled":{},"age_s":{},"contact_s":{},"fuse_s":{},"filler_k":{},"sweep_exhausted":{},"handovers":{},"terminal":{}}}"#,
+            r#"{{"id":{},"at_px":[{},{}],"velocity_m_s":[{},{}],"angle_rad":{},"spin_rad_s":{},"mass_units":"{}","coupled":{},"age_s":{},"contact_s":{},"fuse_s":{},"filler_k":{},"sweep_exhausted":{},"handovers":{},"terminal":{}}}"#,
             r.id, r.at_px[0], r.at_px[1], r.velocity_m_s[0], r.velocity_m_s[1], r.angle_rad, r.spin_rad_s,
             r.mass_units, r.coupled, r.age_s, r.contact_s, r.fuse_s, r.filler_k, r.sweep_exhausted, r.handovers, r.terminal
         )).collect();
@@ -43,9 +43,14 @@ impl GpuView {
             .collect();
         let pending: f64 = self.sensed.replies.values().map(|r| f64::from(r.reply[0])).sum();
         format!(
-            r#"{{"version":1,"retired_units":{},"burst_units":{},"refused":{},"pending_heat_j":{},"retired_heat_j":{},"rows":[{}],"shapes":[{}]}}"#,
+            r#"{{"version":1,"source_units":"{}","owned_units":"{}","burst_outflow_units":"{}","round_retired_units":"{}","retired_units":"{}","burst_units":"{}","exhaust_units":"{}","refused":{},"pending_heat_j":{},"retired_heat_j":{},"rows":[{}],"shapes":[{}]}}"#,
+            self.play.flight.source_units,
+            self.play.flight.owned_units(),
+            self.play.flight.burst_outflow_units,
+            self.play.flight.round_retired_units,
             self.play.flight.retired_units,
             self.play.flight.burst_units,
+            self.play.flight.exhaust_units,
             self.play.flight.refused_objects,
             pending,
             self.sensed.retired_heat_j,

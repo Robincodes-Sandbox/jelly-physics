@@ -90,6 +90,8 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
             || g.mass_kg <= 0.0
             || g.diameter_mm <= 0.0
             || g.pellets == 0
+            || g.pellets > 16
+            || g.frags > 64
             || g.fuse_s.is_some_and(|f| !(f.is_finite() && f >= 0.0))
         {
             return Err(format!("guns.toml: {} has a value out of range", g.name));

@@ -32,7 +32,8 @@ fn main() -> Result<(), String> {
         casing_k: 293.15,
         capacity_j_k: 69.0,
         conductance_dt_j_k: 1.0,
-        reply: [0.0; 6],
+        surface_area_dt_m2_s: 0.0,
+        reply: [0.0; 5],
     };
     assert!(live.queue_environment(&[r]));
     assert!(!live.queue_environment(&[r]), "in-flight batch must not be overwritten");

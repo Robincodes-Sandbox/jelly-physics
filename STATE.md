@@ -1,5 +1,16 @@
 # State
 
+## Objects worktree (6 Nov): native 1b checkpoint, GPU queue occupied
+
+This checkout is `objects`. Master 919eed1 was merged as 942a71d; foundation tests are pushed as 4739e60,
+mask/contact/thermal foundation as bdd91fc. The follow-up covers exact fuel/fragment transfers, charge location,
+paired fragment energy/momentum and arming after a dud. 10 bodies and 56 play tests pass, plus save/character/static
+shader checks and native/wasm clippy. GPU runtime, recordings, gate and browser checks remain pending; no slice
+has merged. Robin confirmed the other agents' GPU waits are intentional: continue bounded gpuwait, touch no other
+processes/branches. Resume from `docs/plans/objects.md`; 1c–1g have not started.
+
+The master-level status below is inherited context, not the state of the objects job.
+
 ## Now (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
 
 - Master: oobleck back on alt+8; palette five columns, names as tooltips (#197). Gate green.

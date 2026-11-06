@@ -44,5 +44,6 @@ fn a_resolved_circle_rolls_down_a_slope_without_creating_energy() {
         }
     }
     let mean = ratios.iter().sum::<f32>() / ratios.len() as f32;
+    println!("resolved circle: mean omega R / v = {mean:.6}; energy never exceeds initial by 1%");
     assert!((mean - 1.0).abs() < 0.12, "omega R / v = {mean}, samples {ratios:?}");
 }

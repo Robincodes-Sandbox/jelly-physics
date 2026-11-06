@@ -30,19 +30,46 @@ Foundation committed/pushed as 4739e60 after merge 942a71d. Native mask-flight/c
   per object, at most 64 objects, in stable serial order. Actual gathered matter heat is debited through the existing
   integer hand-back inbox; up to 4 KiB comes back asynchronously. Air velocity is sampled for 1c. Pending replies
   own their heat until consumed; replies for a departed object go to a retired-heat account. No spawn-temperature
-  stand-in. Air-to-casing radiation/convection is not implemented yet; these samples exchange with adjacent matter.
+  stand-in. Adjacent gas exchanges by the existing table's convection coefficient and nonlinear air temperature;
+  object radiation is not implemented. Exchange runs after conduction, before hand-back, and reads its actual
+  post-conduction temperature so the two mechanisms cannot spend the same heat.
 - Viewer reads version-1 `objects()` records and draws the actual flying mask; calm masks are drawn by the GPU.
   Per-tick samples include real velocity, pitch, spin, units, owner, age, contact/fuze clock, filler K and limits.
-- Verification: 8 bodies tests (including a resolved circle's rolling/no-energy-gain law), 49 play tests, 3 save
+- Follow-up: `Mask::drained` removes partial-cell matter atomically in deterministic cell order. Motors declare
+  integer propellant units; rear cells lose exactly those units and the remaining mask recomputes COM/inertia,
+  preserving its frame and rigid point motion. Legacy motor: 4,000,000 units to exhaust, 2,596,000,000 left in the
+  round at burnout; the sum is exactly 2,600,000,000 every tick. Real RPG forces/distribution remain 1c.
+- Projectile accounting now follows source units through active masks, in-plane fragments, exhausted propellant,
+  spent rounds, retirement and the burst's outside-plane outflow. `burst_units` is a cumulative statistic, not
+  a second owner. Three seeds conserve every unit through burst, fragment flight, retirement and clear. Unfollowed
+  burst casing is still the explicit 3D/outflow account; a coupled casing-debris adapter belongs to 1g.
+- Simultaneous contacts in one material share their torque arm, preventing a symmetric face hit from applying the
+  full impulse to an arbitrary corner. Charge position is registered in the mask frame; superquick initiates at
+  the actual surface contact. The RPG delay uses its nose as the effective charge point (game choice), instead of
+  exploding from a COM still outside the face. Burial of the grenade charge centre is tested at 241 m/s, whose
+  analytic depth in this soil is sufficient; 76 m/s need not bury a 75 mm projectile's centre.
+- Fragment relative KE is now debited from the blast's unresolved air share; the old launcher emitted 5,880 J
+  of fragments on top of its full 133,888 J blast budget. Tiny charges cap fragment speed by available energy.
+  The fragment-only demo row declares its registered fragment KE as its source. Opposite pairs inherit the round's
+  translation and cancel relative momentum. `Blast::fragment_j` closes the account; it is appended to the existing
+  length-delimited burst record. An unarmed first touch no longer prevents a later armed touch from starting the fuze.
+- Verification: 10 bodies tests (including a resolved circle's rolling/no-energy-gain law), 56 play tests, 3 save
   tests and tick-order pass; 24 character tests pass. New shader parses/validates through naga without a GPU;
   fixed-loop and WGSL precedence checks pass. Native all-target and wasm clippy pass. The old point-seat tests
   are replaced by mask/contact laws. The determinism fixture now witnesses a material strike, rather than requiring
   that its particular boundary burst break a whole pixel; specific fracture tests remain. No case bands changed.
+- Native readings (`target/objects-laws.log`): rolling `omega R / v = 0.960120`; coarse grenade rest x = 133.83359
+  versus 263.38504 px (2 m/s, 0 rad versus 4 m/s, 0.4 rad). Intact Poncelet depth at 76/241 m/s: packed sand
+  0.019304/0.117371 m, packed soil 0.016529/0.111992 m, matching the analytic law within the declared discretisation.
+  The unarmed thermal fixture cooks off at 8.833 game s, filler 473.314 K, environment debit 54,127.252 J;
+  casing/filler gain plus environmental loss stays within 0.5 J throughout. These are native laws, not GPU timings.
 - GPU runtime NOT verified. A sandboxed attempt could not list processes or acquire Metal; it did no simulation.
   The unsandboxed idle check is blocked by other agents' waiting wrappers (spray 43608/50790, spawntemp 50878), whose
-  command lines match gpuwait. Leave them untouched; Robin was asked to have their owners clear the waits.
+  command lines match gpuwait. Robin answered that these waits are intentional: keep waiting, leave them
+  untouched (#201 answered/closed). A 900 s idle wait expired without launching a GPU job; another bounded wait
+  is running. The web builds completed once at bdd91fc; rebuild after the fuel/accounting follow-up before publishing.
 
-Next, before 1b can merge: finish fuel-unit removal/CG update and thermal/terminal accounting review, native
+Next, before 1b can merge: finish thermal/terminal accounting review, native
 impact/rolling evidence for three seeds; run `aabench_objects_env`, high GPU cost measurements and strips after
 gpuwait clears; build the web, publish the branch viewer and run all required gate/browser/game checks. The current
 rocket motor remains its old 5-to-8 m/s/holds_weight model until 1c; do not claim real RPG forces yet. Mounts,
@@ -213,8 +240,10 @@ body/tick; invalidate its GPU stamp and wake only the affected neighbourhood.
 Use bounded four-neighbour connected components. The largest surviving piece keeps the original body ID; ties
 use lowest original cell index. Other pieces get deterministic IDs and shifted local masks. Every piece and
 detached pixel inherits `v_com + omega cross r` and spin; recompute COM velocity before replacing the old mask.
-Preserve original cell IDs in component membership. Components/mounts belong to the piece containing their anchor;
-lose function if the required anchor/path is gone. Split or damage cannot retain phantom full-hull mass.
+Preserve original cell IDs in component membership. An anchor locates component/mount ownership while present;
+if removed, choose the piece holding most of that component's remaining units, then lowest original cell index.
+Function follows only the stepped integrity share in 1g, not anchor pixels or load paths. Split or damage cannot
+retain phantom full-hull mass.
 
 Rounds/fragments use the same resistance/energy strike on body pixels as ground; blasts spend their ray energy
 on whichever surface is first; heat uses the same material phase/combustion properties. Steel is not invulnerable

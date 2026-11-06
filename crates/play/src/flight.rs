@@ -1,11 +1,14 @@
 //! Everything in flight, in one owner (pixel-game-4#19): rounds, the fragments a grenade bursts into, which fly as
 //! rounds, and the grenades themselves. One step is one engine tick (#17).
 
-use crate::blast::{Blast, detonate};
+use crate::blast::Blast;
 use crate::heave::Heave;
 use crate::impact::{Impacts, Strike, Wet, strike_wet};
 use crate::rocket::boost;
 use crate::{Charge, Draws, Gun, Matter};
+
+#[path = "flight_burst.rs"]
+mod burst;
 
 /// Each pellet's muzzle speed varies uniformly by this share of the gun's, in all.
 const SPEED_JITTER: f32 = 0.04;
@@ -23,9 +26,15 @@ const FRAG_JITTER_RAD: f32 = 0.1;
 /// Round ids: a shot's pellets are `shot * PER_SHOT + pellet`; a burst's fragments `-(burst * PER_BURST + k + 1)`.
 const PER_SHOT: i64 = 16;
 const PER_BURST: i64 = 64;
+pub const ROUNDS_MAX: usize = 4096;
+
+fn units(kg: f32) -> u64 {
+    (f64::from(kg) / jp_bodies::KG_PER_UNIT).round() as u64
+}
 
 #[derive(Clone, Debug)]
 pub struct Round {
+    pub mass_units: u64,
     pub id: i64,
     /// World pixels, y up.
     pub x: f32,
@@ -44,6 +53,7 @@ pub struct Round {
 
 #[derive(Clone, Debug)]
 pub struct Nade {
+    pub initial_units: u64,
     pub id: u64,
     pub object: Option<crate::object::Projectile>,
     pub x: f32,
@@ -59,8 +69,6 @@ pub struct Nade {
     pub stuck: bool,
     /// Since it was fired, s, on its own clock (the game's over the gun's `slow`): a rocket's motor runs on it.
     pub age_s: f32,
-    /// How far it went on into what it struck once seated, m.
-    pub embed_m: f32,
 }
 
 /// What one step did, for the page to draw and record.
@@ -93,18 +101,37 @@ pub struct Flight {
     pub refused_objects: u32,
     pub retired_units: u64,
     pub burst_units: u64,
+    pub exhaust_units: u64,
     pub object_samples: Vec<crate::object::Sample>,
+    pub source_units: u64,
+    pub round_retired_units: u64,
+    /// The burst's matter outside the explicitly followed in-plane fragments (3D/outflow account).
+    pub burst_outflow_units: u64,
+    pub refused_rounds: u32,
 }
 
 impl Flight {
     /// Nothing in flight; the shot and burst counts run on, so ids stay unique.
     pub fn clear(&mut self) {
+        self.retired_units += self.nades.iter().map(|n| n.object.as_ref().map_or(n.initial_units, |p| p.remaining_units)).sum::<u64>();
+        self.round_retired_units += self.rounds.iter().map(|r| r.mass_units).sum::<u64>();
         self.bubbles = crate::bubbles::Bubbles::default();
         self.rounds.clear();
         self.nades.clear();
         self.muzzles.clear();
         self.boosts.clear();
         self.heaves.clear();
+        self.object_samples.clear();
+    }
+
+    /// Munition matter across its active and terminal owners; blast_units is a cumulative statistic, not another owner.
+    pub fn owned_units(&self) -> u64 {
+        self.nades.iter().map(|n| n.object.as_ref().map_or(n.initial_units, |p| p.remaining_units)).sum::<u64>()
+            + self.rounds.iter().map(|r| r.mass_units).sum::<u64>()
+            + self.retired_units
+            + self.round_retired_units
+            + self.exhaust_units
+            + self.burst_outflow_units
     }
 
     /// A shot of `g` (index `gun`) from (x, y) aimed `aim_rad` from +x, each round drawn into the spread and its speed
@@ -121,13 +148,16 @@ impl Flight {
         for p in 0..g.pellets {
             let a = aim_rad + (draws.unit() - 0.5) * 2.0 * g.spread_rad;
             let s = g.speed_m_s * (1.0 + (draws.unit() - 0.5) * SPEED_JITTER);
-            impulse += g.mass_kg * s;
             let v = [a.cos() * s, a.sin() * s];
             match g.fuse_s {
                 Some(fuse_s) => {
                     if self.nades.len() < crate::object::OBJECTS_MAX {
+                        let mass_units = g.object.as_ref().expect("fused gun row").mass_units;
+                        self.source_units += mass_units;
+                        impulse += g.mass_kg * s;
                         self.nades.push(Nade {
-                            id: self.shots as u64,
+                            initial_units: mass_units,
+                            id: (self.shots * PER_SHOT + i64::from(p)) as u64,
                             object: None,
                             x,
                             y,
@@ -137,33 +167,55 @@ impl Flight {
                             armed: g.object.as_ref().is_some_and(|o| o.fuze == crate::object::Fuze::TimedLaunch),
                             stuck: false,
                             age_s: 0.0,
-                            embed_m: 0.0,
                         });
                     } else {
                         self.refused_objects += 1;
                     }
                 }
-                None => self.rounds.push(Round {
-                    id: self.shots * PER_SHOT + i64::from(p),
-                    x,
-                    y,
-                    v,
-                    slow: g.slow,
-                    mass_kg: g.mass_kg,
-                    diameter_m: g.diameter_mm * 1e-3,
-                    age_s: 0.0,
-                    wet: Wet::default(),
-                }),
+                None => {
+                    if self.rounds.len() < ROUNDS_MAX {
+                        let mass_units = units(g.mass_kg);
+                        self.source_units += mass_units;
+                        impulse += g.mass_kg * s;
+                        self.rounds.push(Round {
+                            mass_units,
+                            id: self.shots * PER_SHOT + i64::from(p),
+                            x,
+                            y,
+                            v,
+                            slow: g.slow,
+                            mass_kg: g.mass_kg,
+                            diameter_m: g.diameter_mm * 1e-3,
+                            age_s: 0.0,
+                            wet: Wet::default(),
+                        });
+                    } else {
+                        self.refused_rounds += 1;
+                    }
+                }
             }
         }
         impulse
     }
 
     /// A grenade of gun `gun` at (x, y) moving at `v` with `fuse_s` to go.
-    pub fn lob(&mut self, gun: usize, (x, y): (f32, f32), v: [f32; 2], fuse_s: f32) {
+    pub fn lob(&mut self, gun: usize, (x, y): (f32, f32), v: [f32; 2], fuse_s: f32, mass_units: u64) {
         self.shots += 1;
         if self.nades.len() < crate::object::OBJECTS_MAX {
-            self.nades.push(Nade { id: self.shots as u64, object: None, x, y, v, fuse_s, gun, armed: true, stuck: false, age_s: 0.0, embed_m: 0.0 });
+            self.source_units += mass_units;
+            self.nades.push(Nade {
+                initial_units: mass_units,
+                id: (self.shots * PER_SHOT) as u64,
+                object: None,
+                x,
+                y,
+                v,
+                fuse_s,
+                gun,
+                armed: true,
+                stuck: false,
+                age_s: 0.0,
+            });
         } else {
             self.refused_objects += 1;
         }
@@ -213,8 +265,11 @@ impl Flight {
             out.push(Flown::Muzzle { at, aim, strike: st });
         }
         let mut i = 0;
-        self.rounds.retain(|_| {
+        self.rounds.retain(|r| {
             let keep = !matches!(out[i], Flown::Round { done: true, .. });
+            if !keep {
+                self.round_retired_units += r.mass_units;
+            }
             i += 1;
             keep
         });
@@ -226,6 +281,7 @@ impl Flight {
                 let from = [n.x, n.y];
                 let result = crate::object::step::step(m, im, draws, n, gun, dt);
                 self.retired_units += result.refused_units;
+                self.exhaust_units += result.burnt_units;
                 self.refused_objects += u32::from(result.refused_units > 0);
                 self.bubbles.trail(m, from, [n.x, n.y], gun.diameter_mm * 0.001);
                 out.extend(result.events);
@@ -245,41 +301,7 @@ impl Flight {
             }
         }
         for &k in &burst {
-            let n = self.nades[k].clone();
-            if let Some(p) = &n.object {
-                p.retire(m);
-                self.burst_units += p.remaining_units;
-            }
-            if let Some(gun) = guns.get(n.gun) {
-                for f in 0..gun.frags {
-                    let a = (f as f32 / gun.frags as f32) * std::f32::consts::TAU + draws.unit() * FRAG_JITTER_RAD;
-                    let v = [a.cos() * gun.frag_speed_m_s, a.sin() * gun.frag_speed_m_s];
-                    let id = -(self.bursts * PER_BURST + i64::from(f) + 1);
-                    self.rounds.push(Round {
-                        id,
-                        x: n.x,
-                        y: n.y,
-                        v,
-                        slow: 1.0,
-                        mass_kg: gun.frag_mass_kg,
-                        diameter_m: gun.frag_diameter_mm * 1e-3,
-                        age_s: 0.0,
-                        wet: Wet::default(),
-                    });
-                }
-            }
-            let w_kg = guns.get(n.gun).map_or(0.0, |gun| if gun.charge_g > 0.0 { charge.g.unwrap_or(gun.charge_g) } else { 0.0 }) * 1e-3;
-            let blast = if w_kg > 0.0 {
-                let (blast, mut heave) = detonate(m, charge.row, (n.x, n.y), w_kg, dt);
-                if !heave.step(m) {
-                    self.heaves.push(heave);
-                }
-                blast
-            } else {
-                Blast::default()
-            };
-            out.push(Flown::Blast { at: [n.x, n.y], blast });
-            self.bursts += 1;
+            out.push(self.burst_one(m, draws, guns, charge, dt, k));
         }
         for &k in &retired {
             if let Some(p) = &self.nades[k].object {

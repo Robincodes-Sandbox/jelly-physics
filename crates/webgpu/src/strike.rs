@@ -52,7 +52,8 @@ impl Matter for World<'_> {
                 casing_k: r.casing_k + out.received_j / r.capacity_j_k,
                 capacity_j_k: r.capacity_j_k,
                 conductance_dt_j_k: r.conductance_dt_j_k,
-                reply: [0.0; 6],
+                surface_area_dt_m2_s: r.surface_area_dt_m2_s,
+                reply: [0.0; 5],
             });
             out.submitted = true;
         }
@@ -281,8 +282,8 @@ impl GpuView {
     /// flight after it; x, y, fuse, heading rad and what it is (0 a grenade in flight, 1 a rocket coasting, 2 a rocket
     /// burning, 3 a grenade seated in what it struck) of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
     /// the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
-    /// an event, as `jp_play::Strike::floats`) per burst (2, x, y, 10, then its charge's energy, bonds, throw, heat and air
-    /// J, cells broken, kg moved, the throw m/s, the crater's reach m and loose pixels thrown) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
+    /// an event, as `jp_play::Strike::floats`) per burst (2, x, y, 11, then its charge's energy, bonds, throw, heat and air
+    /// J, cells broken, kg moved, the throw m/s, the crater's reach m loose pixels thrown and fragment kinetic J) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
     /// The strikes' puffs (a crater's fines, a muzzle's smoke) go into the engine's air for the next tick too.
     pub fn fly(&mut self) -> Vec<f32> {
         let dt = self.tick_s;
@@ -312,7 +313,7 @@ impl GpuView {
                     out.extend(s);
                 }
                 Flown::Blast { at, blast: b } => {
-                    out.extend_from_slice(&[2.0, at[0], at[1], 10.0]);
+                    out.extend_from_slice(&[2.0, at[0], at[1], 11.0]);
                     out.extend(
                         [
                             b.energy_j,
@@ -325,6 +326,7 @@ impl GpuView {
                             f64::from(b.throw_m_s),
                             f64::from(b.reach_m),
                             f64::from(b.loose),
+                            b.fragment_j,
                         ]
                         .map(|v| v as f32),
                     );

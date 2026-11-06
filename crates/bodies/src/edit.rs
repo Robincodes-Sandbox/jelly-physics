@@ -36,6 +36,50 @@ pub struct BodyEdit {
 }
 
 impl Mask {
+    /// Drain represented matter in stable original-cell order; returned matter owns every transferred unit.
+    /// Partial cells retain their material; an exhausted cell becomes empty. No rigid mass override.
+    pub fn drained(&self, cells: &[u32], amount: u64) -> Result<(Mask, Mask), String> {
+        let units = self.units.as_ref().ok_or("drain requires represented matter")?;
+        if self.material.len() > EDIT_CELLS_MAX
+            || units.len() != self.material.len()
+            || self.seed.len() != self.material.len()
+            || cells.len() > self.material.len()
+        {
+            return Err("drain mask exceeds edit contract".into());
+        }
+        let mut cells = cells.to_vec();
+        cells.sort_unstable();
+        cells.dedup();
+        let mut available = 0u64;
+        for &i in &cells {
+            let i = i as usize;
+            let u = units.get(i).ok_or("drain cell outside frame")?;
+            available = available.checked_add(*u).ok_or("drain mass overflow")?;
+        }
+        if amount > available {
+            return Err("drain exceeds region's represented matter".into());
+        }
+        let (mut kept, mut removed) = (self.clone(), self.clone());
+        removed.material.fill(0);
+        removed.units.as_mut().expect("represented mask").fill(0);
+        let mut left = amount;
+        for i in cells {
+            let i = i as usize;
+            let take = units[i].min(left);
+            if take == 0 {
+                continue;
+            }
+            kept.units.as_mut().expect("represented mask")[i] -= take;
+            removed.units.as_mut().expect("represented mask")[i] = take;
+            removed.material[i] = self.material[i];
+            if units[i] == take {
+                kept.material[i] = 0;
+            }
+            left -= take;
+        }
+        Ok((kept, removed))
+    }
+
     pub fn total_units(&self) -> Option<u64> {
         self.units.as_ref().map(|u| u.iter().sum())
     }
@@ -60,7 +104,8 @@ impl Mask {
             remainders.push((i, exact.fract()));
         }
         remainders.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        let left = total.checked_sub(units.iter().sum()).ok_or("represented mass overflow")?;
+        let allocated = units.iter().try_fold(0u64, |sum, u| sum.checked_add(*u)).ok_or("represented mass overflow")?;
+        let left = total.checked_sub(allocated).ok_or("represented mass overflow")?;
         if left > remainders.len() as u64 {
             return Err("represented mass precision exhausted".into());
         }
@@ -79,6 +124,7 @@ impl Mask {
             || self.w <= 0
             || self.h <= 0
             || n as i64 != i64::from(self.w) * i64::from(self.h)
+            || self.seed.len() != n
             || self.units.as_ref().is_some_and(|u| u.len() != n)
         {
             return Err("mask exceeds edit contract".into());

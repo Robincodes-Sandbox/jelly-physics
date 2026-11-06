@@ -314,7 +314,7 @@ impl Heat {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
-        let environment = environment::Environment::new(gpu, params, c, &cells, &mats_b, &air_grid);
+        let environment = environment::Environment::new(gpu, params, c, &cells, &mats_b, &dtemp, &air_grid);
         Heat {
             environment,
             state,
@@ -495,7 +495,6 @@ impl Heat {
         let (_, rest) = self.ops.split_at(2);
         let (gather, rest) = rest.split_at(1);
         gpu.encode(pass, gather);
-        self.environment.encode(gpu, pass);
         if let Some(l) = lit {
             gpu.queue.write_buffer(&self.tool, 16, bytemuck::cast_slice(&l));
             gpu.encode(pass, std::slice::from_ref(&self.light));
@@ -512,7 +511,12 @@ impl Heat {
             self.beams.clear();
         }
         // Only the fire brush reads words 4 to 7, and only on the ticks it is dispatched, so they are never cleared.
-        gpu.encode(pass, rest);
+        // Exchange with the post-conduction temperature, before the signed inbox is handed back. Sampling the
+        // old temperature would let object cooling and conduction spend the same heat twice.
+        let (conduct, hand_back) = rest.split_at(2);
+        gpu.encode(pass, conduct);
+        self.environment.encode(gpu, pass);
+        gpu.encode(pass, hand_back);
         self.air.encode(gpu, pass, dt_s);
     }
 

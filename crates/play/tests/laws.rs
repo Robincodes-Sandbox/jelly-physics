@@ -381,9 +381,10 @@ fn a_grenade_falls_rests_on_the_ground_and_bursts_into_its_fragments() {
     let frags = p.guns[2].frags as usize;
     assert_eq!(p.flight.rounds.len(), frags);
     assert!(p.flight.nades.is_empty());
-    let speeds: Vec<f32> = p.flight.rounds.iter().map(|r| r.v[0].hypot(r.v[1])).collect();
+    let inherited = p.flight.object_samples[0].velocity_m_s;
+    let speeds: Vec<f32> = p.flight.rounds.iter().map(|r| (r.v[0] - inherited[0]).hypot(r.v[1] - inherited[1])).collect();
     assert!(speeds.iter().all(|s| (s - p.guns[2].frag_speed_m_s).abs() < 1e-2));
-    let net = p.flight.rounds.iter().fold([0.0f32; 2], |a, r| [a[0] + r.v[0], a[1] + r.v[1]]);
+    let net = p.flight.rounds.iter().fold([0.0f32; 2], |a, r| [a[0] + r.v[0] - inherited[0], a[1] + r.v[1] - inherited[1]]);
     assert!(net[0].hypot(net[1]) < 0.02 * p.guns[2].frag_speed_m_s * frags as f32, "fragments spread evenly: net {net:?}");
 }
 

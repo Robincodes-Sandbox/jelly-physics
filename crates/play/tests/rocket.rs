@@ -145,11 +145,11 @@ fn the_motors_energy_is_the_rockets_kinetic_energy_gained_and_the_exhausts_heat(
         heat += f64::from(b.heat_j);
         soot += f64::from(b.soot_kg);
     }
-    let m1 = f64::from(gun.mass_kg - mo.propellant_kg);
+    let m1 = f64::from(gun.mass_kg - mo.propellant_kg());
     let ke = 0.5 * m1 * f64::from(v).powi(2) - 0.5 * f64::from(gun.mass_kg) * f64::from(gun.speed_m_s).powi(2);
-    let chem = f64::from(mo.propellant_kg) * f64::from(mo.energy_j_kg);
+    let chem = f64::from(mo.propellant_kg()) * f64::from(mo.energy_j_kg);
     assert!(((ke + heat) / chem - 1.0).abs() < 1e-3, "ke {ke} + heat {heat} against {chem}");
-    assert!((soot / (f64::from(mo.propellant_kg * mo.soot_kg_kg)) - 1.0).abs() < 1e-3);
+    assert!((soot / (f64::from(mo.propellant_kg() * mo.soot_kg_kg)) - 1.0).abs() < 1e-3);
     // The booster: its charge less the rocket's kinetic energy at the muzzle, the slab's slice, half out of each end.
     let b = boost(&mo, &gun, (100.0, 50.0), 0.0, PIXEL_M);
     let slice = 3.0 * PIXEL_M / (4.0 * mo.plume_m);
@@ -189,6 +189,6 @@ fn the_mask_nose_contacts_before_the_centre_and_the_delay_uses_physical_time() {
         let sample = &p.flight.object_samples[0];
         assert!((sample.contact_s - 0.01).abs() < 1e-6, "{wall}: {sample:?}");
         assert!(blast.is_some());
-        assert_eq!(p.flight.burst_units, p.guns[k].object.as_ref().unwrap().mass_units);
+        assert_eq!(p.flight.burst_units + p.flight.exhaust_units, p.guns[k].object.as_ref().unwrap().mass_units);
     }
 }

@@ -65,6 +65,8 @@ pub struct Props {
     pub crater_pa: f32,
     pub density_kg_m3: f32,
     pub restitution: f32,
+    /// Coulomb coefficient, tan of the registered friction angle.
+    pub friction_mu: f32,
     /// What a broken pixel of this becomes.
     pub debris: Option<u16>,
     /// Dynamic viscosity of a liquid, Pa s: what its drag on a round depends on beside its density.
@@ -87,6 +89,7 @@ impl Props {
             crater_pa: m.crater_pa,
             density_kg_m3: m.density_kg_m3,
             restitution: m.restitution,
+            friction_mu: jp_base::dmath::tan(m.friction_angle_deg * jp_base::dmath::DEG),
             debris,
             viscosity_pa_s: m.viscosity_pa_s,
             specific_heat_j_kg_k: m.specific_heat_j_kg_k,
@@ -220,7 +223,7 @@ impl Play {
     /// A grenade of the first fused gun set at rest at (x, y) with `fuse_s` to go.
     pub fn lob(&mut self, x: f32, y: f32, fuse_s: f32) {
         if let Some(g) = self.guns.iter().position(|g| g.fuse_s.is_some()) {
-            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s);
+            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s, self.guns[g].object.as_ref().expect("fused gun row").mass_units);
         }
     }
 
