@@ -47,6 +47,85 @@ pub struct Gun {
     #[serde(default = "trail_m")]
     pub trail_radius_m: f32,
     pub source: String,
+    /// The real weapon this row is at a world scale (pixel-game-4#218), `[[gun.at]]`: the label the palette shows there.
+    #[serde(default)]
+    pub at: Vec<At>,
+    /// The label at the scale the row was taken to (`at_scale`), empty at the game's own.
+    #[serde(skip)]
+    pub label: String,
+}
+
+/// A gun row's real equivalent at a world scale.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct At {
+    pub scale: f32,
+    pub label: String,
+    pub source: String,
+}
+
+/// `g` at world scale `k` (pixel-game-4#218), by the laws rather than by hand: lengths k times, masses and charges k^3
+/// (a blast's and a crater's radius go as the charge's cube root, Hopkinson-Cranz), speeds sqrt(k) and times sqrt(k)
+/// (Froude: the same arc in pixels under the same gravity). Fragments keep their speed (Gurney's: set by the ratio
+/// of charge to case, not the size) and take k^3 the mass. The trail's soot and heat a metre go as its section, k^2. A
+/// motor's propellant goes as the mass and its exhaust as the speeds, so its push keeps the same share of the weight.
+/// The flying object row goes the same way: mass k^3, lengths k, times sqrt(k). A finned round's air forces (`aero`)
+/// keep their coefficients and angles; with the air's density unchanged, drag and normal force go as v^2 d^2, k^3 like
+/// the weight, so the centre of pressure's lever goes as k and the tip-off rate as 1/sqrt(k), Froude's clock.
+/// At k = 1 the row is unchanged.
+pub fn at_scale(g: &Gun, k: f32) -> Gun {
+    let mut g = g.clone();
+    if k == 1.0 {
+        return g;
+    }
+    let (l, m, v) = (k, k * k * k, k.sqrt());
+    g.rate_hz /= v;
+    g.mass_kg *= m;
+    g.speed_m_s *= v;
+    g.diameter_mm *= l;
+    g.propellant_g *= m;
+    g.fuse_s = g.fuse_s.map(|f| f * v);
+    g.frag_mass_kg *= m;
+    g.frag_diameter_mm *= l;
+    g.charge_g *= m;
+    g.trail_soot_kg_m *= l * l;
+    g.trail_heat_j_m *= l * l;
+    g.trail_radius_m *= l;
+    if let Some(mo) = &mut g.motor {
+        mo.propellant_units = units_at(mo.propellant_units, k);
+        mo.booster_kg *= m;
+        mo.exhaust_m_s *= v;
+        mo.burn_s *= v;
+        mo.delay_s *= v;
+        mo.plume_m *= l;
+        mo.tube_m *= l;
+    }
+    // The flying object (ADR 0096): its mass in units by k^3 exactly, its length and arming distance k, its fuze's
+    // delay and self-destruct by Froude's clock. Cook-off, the casing's share and the thermal rows are the material's.
+    if let Some(o) = &mut g.object {
+        o.mass_units = units_at(o.mass_units, k);
+        o.length_m *= l;
+        o.arming_m *= l;
+        o.delay_s *= v;
+        o.self_destruct_s *= v;
+    }
+    // Drag, normal-force and crossflow coefficients and the thrust-axis error are the shape's, unchanged.
+    if let Some(a) = &mut g.aero {
+        a.cp_behind_cg_m *= l;
+        a.tip_off_rad_s /= v;
+    }
+    g.label = g.at.iter().find(|a| (a.scale - k).abs() < 1e-3 * k).map_or_else(|| format!("{} x{k}", g.name), |a| a.label.clone());
+    g
+}
+
+/// `u` mass units at world scale `k`: k^3 times, in integers when k is a whole number so mass stays exact.
+fn units_at(u: u64, k: f32) -> u64 {
+    if k.fract() == 0.0 && k >= 1.0 {
+        let k = k as u64;
+        u.checked_mul(k * k * k).expect("mass units overflow at this world scale")
+    } else {
+        (u as f64 * f64::from(k).powi(3)).round() as u64
+    }
 }
 
 fn frag_mm() -> f32 {
@@ -149,7 +228,8 @@ pub fn json(guns: &[Gun]) -> String {
         .iter()
         .map(|g| {
             let fuse = g.fuse_s.map_or(String::new(), |f| format!(r#","fuse":{f},"charge":{}"#, g.charge_g));
-            format!(r#"{{"name":"{}","rate":{},"pellets":{}{fuse}}}"#, g.name, g.rate_hz, g.pellets)
+            let label = if g.label.is_empty() { String::new() } else { format!(r#","label":"{}""#, g.label.replace('"', "'")) };
+            format!(r#"{{"name":"{}","rate":{},"pellets":{}{fuse}{label}}}"#, g.name, g.rate_hz, g.pellets)
         })
         .collect();
     format!("[{}]", rows.join(","))
@@ -166,6 +246,31 @@ mod tests {
         assert_eq!(index(&g, "rocket"), index(&g, "rpg"));
         assert!(g[2].fuse_s.is_some() && g[2].frags > 0);
         assert!(json(&g).starts_with(r#"[{"name":"rifle","rate":13,"pellets":1}"#));
+    }
+
+    #[test]
+    fn a_world_scale_takes_the_rows_by_the_laws() {
+        let g = builtin().unwrap();
+        let l = g.iter().find(|g| g.name == "launcher").unwrap();
+        assert_eq!(format!("{:?}", at_scale(l, 1.0)), format!("{l:?}"));
+        let x10 = at_scale(l, 10.0);
+        assert!((x10.charge_g / l.charge_g - 1000.0).abs() < 0.1 && (x10.speed_m_s / l.speed_m_s - 10f32.sqrt()).abs() < 1e-4);
+        assert!((x10.diameter_mm - 400.0).abs() < 1e-3 && x10.frag_speed_m_s == l.frag_speed_m_s && !x10.label.is_empty());
+        let (o, o10) = (l.object.as_ref().unwrap(), x10.object.as_ref().unwrap());
+        assert_eq!(o10.mass_units, o.mass_units * 1000);
+        assert!((o10.length_m / o.length_m - 10.0).abs() < 1e-4 && (o10.self_destruct_s / o.self_destruct_s - 10f32.sqrt()).abs() < 1e-4);
+        let r = &g[index(&g, "rpg").unwrap()];
+        let (mo, a) = (r.motor.as_ref().unwrap(), r.aero.as_ref().unwrap());
+        for (k, cube) in [(10.0f32, 1_000u64), (1000.0, 1_000_000_000)] {
+            let rk = at_scale(r, k);
+            let (mok, ak) = (rk.motor.as_ref().unwrap(), rk.aero.as_ref().unwrap());
+            assert_eq!(mok.propellant_units, mo.propellant_units * cube);
+            assert_eq!(rk.object.as_ref().unwrap().mass_units, r.object.as_ref().unwrap().mass_units * cube);
+            assert!((mok.delay_s / mo.delay_s - k.sqrt()).abs() < 1e-3 * k.sqrt() && (mok.burn_s / mo.burn_s - k.sqrt()).abs() < 1e-3 * k.sqrt());
+            assert!((ak.cp_behind_cg_m / a.cp_behind_cg_m - k).abs() < 1e-4 * k && (ak.tip_off_rad_s * k.sqrt() / a.tip_off_rad_s - 1.0).abs() < 1e-4);
+            assert!(ak.cd == a.cd && ak.cn_alpha == a.cn_alpha && ak.crossflow_cd == a.crossflow_cd && ak.thrust_error_rad == a.thrust_error_rad);
+            assert!(mok.valid(rk.mass_kg) && ak.valid());
+        }
     }
 
     #[test]

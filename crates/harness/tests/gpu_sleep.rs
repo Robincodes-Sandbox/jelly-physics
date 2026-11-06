@@ -1,6 +1,10 @@
 //! ADR 0050 stage B: what an edit wakes. An island left alone falls largely asleep; a small bite erased from its summit
 //! wakes the regions round the bite and leaves the rest asleep. The wake rectangles once read their margin from a
 //! word that also carried the tick rate, so every rectangle grew by about 15000 px and any edit woke the whole world.
+//!
+//! The island is still falling asleep at 6 s, so the bite is judged against a control run from the same state with no
+//! bite, not against the count before it. At 3f99b66 (ADR 0102, compacted soil): 193 regions asleep at 6 s, 200 two
+//! ticks later with no bite, 197 with it. Without the compaction deadband: 192, 190 and 187.
 
 #![cfg(feature = "gpu")]
 
@@ -9,8 +13,8 @@ use jp_harness::flats;
 use jp_harness::run::new_sim;
 use jp_harness::scenes::{self, SANDBOX_W, SceneId, WALL};
 
-#[test]
-fn an_edit_wakes_what_it_touches_and_no_more() {
+/// Regions asleep after 6 s of the island alone, then two ticks after the bite (or none); None without a GPU.
+fn asleep(bite: bool) -> Option<(u32, u32)> {
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015).unwrap();
     let d = scenes::sandbox_density(0.015);
     let (start, view) = flats::island(1, d, &sim.table, &sc);
@@ -19,7 +23,7 @@ fn an_edit_wakes_what_it_touches_and_no_more() {
         Ok(l) => l,
         Err(e) => {
             eprintln!("no GPU here: {e}");
-            return;
+            return None;
         }
     };
     live.show(&jp_harness::look::gpu_look(&sim, view));
@@ -30,14 +34,24 @@ fn an_edit_wakes_what_it_touches_and_no_more() {
     }
     live.wait().unwrap();
     let rest = live.matter.sleep_reading().unwrap().regions;
-    assert!(rest > 50, "the island falls asleep: {rest} regions");
-    let (mid, top) = ((WALL + SANDBOX_W / 2) * d, (WALL + 80) * d);
-    live.erase(mid - 3 * d, top - 10 * d, mid + 3 * d, top + 4 * d);
+    if bite {
+        let (mid, top) = ((WALL + SANDBOX_W / 2) * d, (WALL + 80) * d);
+        live.erase(mid - 3 * d, top - 10 * d, mid + 3 * d, top + 4 * d);
+    }
     for _ in 0..2 {
         live.tick(dt, Input::default()).unwrap();
     }
     live.wait().unwrap();
-    let after = live.matter.sleep_reading().unwrap().regions;
-    assert!(after < rest, "the bite wakes what it touches: {rest} asleep before, {after} after");
-    assert!(after * 10 >= rest * 7, "the bite wakes its neighbourhood, not the island: {rest} asleep before, {after} after");
+    Some((rest, live.matter.sleep_reading().unwrap().regions))
+}
+
+#[test]
+fn an_edit_wakes_what_it_touches_and_no_more() {
+    let Some((rest, after)) = asleep(true) else { return };
+    let (rest0, control) = asleep(false).unwrap();
+    eprintln!("asleep at 6 s {rest} (control {rest0}); two ticks on, {after} with the bite, {control} without");
+    assert!(rest > 50, "the island falls asleep: {rest} regions");
+    assert_eq!(rest, rest0, "the control starts from the same state");
+    assert!(after < control, "the bite wakes what it touches: {control} asleep without it, {after} with it");
+    assert!(after * 10 >= control * 7, "the bite wakes its neighbourhood, not the island: {control} asleep without it, {after} with it");
 }

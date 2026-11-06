@@ -27,11 +27,13 @@ import { Guns, ORDER as GUN_ORDER, canon as gunCanon } from './guns.js';
 import { watts } from './laser.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
-let DENSITY = 1, SIZE = 0.015;
+// SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
+let DENSITY = 1, SIZE = 0.015, SCALE = 1;
+const PLAY_M = 0.015;
 // The scene (the sandbox unless a save or a replay says otherwise), the solver path (WebGPU when the browser has it,
 // ?gpu=0 or a failure the CPU) and the sandbox's pixels per play pixel from the resolution buttons.
 const SCENES = { 0: 'dam break', 1: 'sand pour', 2: 'strata', 3: 'sandbox', 4: 'topple' };
-let scene = '3', path = 'webgpu', density = '1';
+let scene = '3', path = 'webgpu', density = '1', scale = '1';
 const brushPx = () => Number($('brush').value) * DENSITY;
 // The heat tool (warm, cool, fire), live since pixel-game-4#54 merged.
 const HEAT_TOOL = true;
@@ -42,6 +44,8 @@ let wheel = 0;
 const TICK_S = 1 / 60, BUDGET_MS = 12;
 // A held pointer pours one row a tick: at 60 rows/s and 1.5 cm the stream leaves at 0.9 m/s, a tap running.
 const ROWS_PER_S = 60;
+// The pixel in cm under a metre, else in m: 1.5 cm, 15 cm, 1.5 m, 15 m.
+const pixelLabel = m => m < 1 ? `${+(m * 100).toPrecision(3)} cm` : `${+m.toPrecision(3)} m`;
 
 // ?threads=n sizes the CPU build's pool, default 4; ?threads=1 takes the single-threaded build (cpu.js).
 const want = Number(new URLSearchParams(location.search).get('threads') ?? Math.min(4, navigator.hardwareConcurrency || 1));
@@ -127,7 +131,7 @@ const FACTS = {
   water: ['water', '1000 kg/m³ · boils at 100 C'], sand: ['sand', '1600 kg/m³ · heaps at 33°'],
   oil: ['oil', '830 kg/m³ · floats on water'], lava: ['lava', '2700 kg/m³ · 1150 C, crusts'],
   gravel: ['gravel', '1800 kg/m³ · heaps at 40°'], soil: ['soil', '1300 kg/m³ · heaps at 30°'],
-  snow: ['snow', '300 kg/m³ · melts at 0 C'], honey: ['honey', '1420 kg/m³ · 7.4 Pa s, 7400x water'],
+  snow: ['snow', '300 kg/m³ · melts at 0 C'], honey: ['honey', '1420 kg/m³ · 30 Pa s, 30000x water'],
   tar: ['tar', '1030 kg/m³ · 10⁵ Pa s, barely moves'], brine: ['brine', '1100 kg/m³ · sinks in water'],
   crude: ['crude', '900 kg/m³ · 0.5 Pa s, floats'], ice: ['ice', '917 kg/m³ · floats, melts at 0 C'],
   salt: ['salt', '1200 kg/m³ · dissolves in water'], turf: ['turf', '1150 kg/m³ · roots hold it'],
@@ -137,7 +141,7 @@ const FACTS = {
   foam: ['foam', '100 kg/m³ · sprays, piles up'], bromine: ['bromine', '3103 kg/m³ · red-brown liquid'],
   'clerici solution': ['clerici', '4250 kg/m³ · densest solution'], galinstan: ['galinstan', '6440 kg/m³ · liquid metal'],
   flour: ['flour', '550 kg/m³ · cohesive powder'], 'molten glass': ['hot glass', '2350 kg/m³ · 1800 C, very slow'],
-  glass: ['glass', '2500 kg/m³ · melts at 1700 C'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
+  glass: ['glass', '2500 kg/m³ · melts at 1700 C'], basalt: ['basalt', '2700 kg/m³ · heaps at 40°'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
   loam: ['loam', '1250 kg/m³ · heaps at 30°'], 'orange juice': ['juice', '998 kg/m³ · stains orange'],
 };
 // A palette button as a list row: the tile, then the short name over its facts. The full name stays the button's
@@ -153,7 +157,21 @@ function listRow(b, url, short, facts) {
   b.prepend(sw);
   b.append(tx);
 }
-const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
+// The palette at a world scale (pixel-game-4#218, docs/plans/scale.md). Every material is correct at every scale;
+// a place leaves from the scale where what makes it itself is smaller than a pixel (a bean, turf's rooted top
+// 10 cm) or where it only comes in containers (a pixel is 3.4 m3 at x100), and basalt, lava's rubble, joins at x100.
+// At x1 the list is PLACES as it was.
+const SCALE_DROPS = [
+  [10, ['baked beans']],
+  [100, ['honey', 'turf', 'mercury', 'liquid nitrogen', 'bromine', 'clerici solution', 'galinstan', 'flour', 'oobleck']],
+  [1000, ['oil', 'crude', 'tar', 'brine', 'salt', 'wood', 'steel', 'foam', 'molten glass', 'glass']],
+];
+const SCALE_ADDS = [[100, [['basalt', 'cooled lava rubble, heaps at 40°']]]];
+const places = () => {
+  const gone = SCALE_DROPS.filter(([k]) => SCALE >= k).flatMap(([, n]) => n);
+  return [...PLACES.map((p) => (gone.includes(p[0]) ? null : p)), ...SCALE_ADDS.filter(([k]) => SCALE >= k).flatMap(([, p]) => p)];
+};
+const slotOf = (name) => places().findIndex((p) => p?.[0] === name);
 // Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.
 const slotKey = (i) => `${i >= 20 ? '⌥' : i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
 const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X' };
@@ -205,8 +223,11 @@ function palette(h, gpuPath) {
   }
   if (mode === 'gun') { gunPalette(box); return; }
   material = picked[mode];
-  const all = tiles(jp, PLACES.map(([n]) => materialId(h, n)).filter(Boolean));
-  PLACES.forEach(([name, desc], i) => {
+  const shown = places();
+  const all = tiles(jp, shown.filter(Boolean).map(([n]) => materialId(h, n)).filter(Boolean));
+  shown.forEach((p, i) => {
+    if (!p) return;
+    const [name, desc] = p;
     const id = materialId(h, name);
     // A place whose material the engine lacks is left out; the rest keep their keys.
     if (!id) return;
@@ -248,10 +269,12 @@ function chargeSlider(g) {
   const row = g.view.charge_row ? JSON.parse(g.view.charge_row()) : null;
   showSets(g);
   if (!row) return;
-  const list = CHARGES_G.filter((c) => c >= row.min && c <= row.max);
+  // At a world scale k the ends are k^3 times (jp-play Play::at_scale), and the steps with them.
+  const list = CHARGES_G.map((c) => c * SCALE ** 3).filter((c) => c >= row.min * 0.999 && c <= row.max * 1.001);
   const el = $('charge-g');
   if (!el.dataset.made) { slider(el); el.dataset.made = '1'; }
-  const say = (c) => (c >= 1000 ? `${c / 1000} kg` : `${c} g`);
+  const say = (c) => (c >= 1e9 ? `${+(c / 1e9).toPrecision(3)} kt` : c >= 1e6 ? `${+(c / 1e6).toPrecision(3)} t` : c >= 1000 ? `${+(c / 1000).toPrecision(3)} kg` : `${c} g`);
+  if (!list.includes(chargeKept)) chargeKept = 0;
   const now = chargeKept || row.own;
   el.max = list.length - 1;
   el.value = Math.max(0, list.indexOf(now));
@@ -327,7 +350,8 @@ async function start(bytes) {
   ultra.disabled = path === 'cpu';
   ultra.title = path === 'cpu' ? 'ultra needs the GPU path' : '0.5 cm pixels, for high-end systems';
   if (path === 'cpu' && density === '3') setDensity('2');
-  DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1; SIZE = 0.015 / DENSITY;
+  DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1;
+  SCALE = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(scale) : 1; SIZE = PLAY_M * SCALE / DENSITY;
   const run = ++starting;
   pane?.view?.free();
   pane = null;
@@ -344,11 +368,11 @@ async function start(bytes) {
       scene = String(jp.jp_scene(h));
     }
   }
-  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create(Number(scene), SIZE);
+  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create_scaled(Number(scene), SIZE, PLAY_M * SCALE);
   document.querySelector('#panes > .pane')?.remove();
   jp.jp_render(h);
   const w = jp.jp_width(h), ht = jp.jp_height(h);
-  let scale = 1;
+  let zoom = 1;
   const div = document.createElement('div');
   div.className = 'pane';
   const label = $('label');
@@ -388,7 +412,7 @@ async function start(bytes) {
   }
   // A replay feeds the recorded calls to the bare view, its surface size among them; otherwise every call is logged.
   const replay = view && replaying ? new Replay(replaying, replaying.meta.to) : null;
-  if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
+  if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, scale: SCALE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
   // The largest size that fits the room left of the bars and the tools, both ways, no taller than MAX_CANVAS_H: whole
@@ -402,14 +426,14 @@ async function start(bytes) {
     const roomH = Math.min(MAX_CANVAS_H, window.innerHeight - px('--bar') - px('--foot') - pad);
     const most = Math.max(0.25, Math.min(roomW / w, roomH / ht));
     const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
-    scale = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
+    zoom = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
     // A phone fills the screen at whatever scale fits, whole pixels or not.
-    if (phone.on) scale = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
-    canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
+    if (phone.on) zoom = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
+    canvas.style.width = `${w * zoom}px`; canvas.style.height = `${ht * zoom}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     for (const l of holder.querySelectorAll('.gunlay')) { l.style.width = canvas.style.width; l.style.height = canvas.style.height; }
-    if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * scale + toolsW + 3 * pad)}px`);
-    if (METRICS) metrics.canvas.width = w * scale;
+    if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * zoom + toolsW + 3 * pad)}px`);
+    if (METRICS) metrics.canvas.width = w * zoom;
     if (view && !replay) {
       [canvas.width, canvas.height] = surface();
       view.resize(canvas.width, canvas.height);
@@ -419,7 +443,7 @@ async function start(bytes) {
   window.onresize = fit;
   const at = (e) => {
     const r = canvas.getBoundingClientRect();
-    const k = phone.on ? r.width / w : scale;
+    const k = phone.on ? r.width / w : zoom;
     pointer.x = jp.jp_view_x0(h) + Math.floor((e.clientX - r.left) / k);
     pointer.y = jp.jp_view_y0(h) + ht - 1 - Math.floor((e.clientY - r.top) / k);
     pointer.cx = (e.clientX - r.left) * canvas.width / r.width;
@@ -481,7 +505,7 @@ async function start(bytes) {
   if (view && smooth.on && AA >= 0) view.set_smoothing_rule(AA);
   smooth.disabled = !view;
   // The weapons ride the live view; a replay and the CPU path have none.
-  const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h)) : null;
+  const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), PLAY_M * SCALE) : null;
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
@@ -497,13 +521,14 @@ async function start(bytes) {
   setMode(mode);
   $('save').disabled = !!view;
   $('res').hidden = scene !== '3';
+  $('scl').hidden = scene !== '3';
   if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY);
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
-  $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
+  $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE); if (!view) draw();
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
 const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])];
@@ -769,8 +794,9 @@ function tool(h) {
   if (mode === 'heat') return;
   const r = brushPx();
   // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68); never below the world's floor,
-  // where the sim drops what it spawns.
-  jp.jp_pour(h, material, pointer.x - (r >> 1), Math.max(0, pointer.y - (r >> 1)), r, ROWS_PER_S * DENSITY);
+  // where the sim drops what it spawns. At a world scale the tap runs sqrt(SCALE) times faster in metres, Froude's
+  // rule (pour.rs TAP_ROWS_PER_S), so fewer rows a second.
+  jp.jp_pour(h, material, pointer.x - (r >> 1), Math.max(0, pointer.y - (r >> 1)), r, ROWS_PER_S * DENSITY / Math.sqrt(SCALE));
 }
 
 function draw() {
@@ -785,7 +811,7 @@ function draw() {
     p.ctx.strokeRect(x0 - jp.jp_view_x0(p.h) + 0.5, p.ht - (y1 - jp.jp_view_y0(p.h)) + 0.5, x1 - x0 - 1, y1 - y0 - 1);
   }
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
-  p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${jp.jp_bodies(p.h)} bodies  ${p.ms.toFixed(1)} ms/tick`;
+  p.label.textContent = `${pixelLabel(SIZE)} pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${jp.jp_bodies(p.h)} bodies  ${p.ms.toFixed(1)} ms/tick`;
 }
 
 // Frames drawn and ticks stepped in the last whole second, for the status line and the phone's readout.
@@ -855,6 +881,8 @@ let behindFor = 0;
 // top speed in quadrature (ADR 0051: a full jet splashes at up to 1.4 times its 28.8 m/s), for FAST_S, or at once past
 // BLOWUP_M_S, where the substeps reach their cap (cfl 4 cells x 64 substeps x 60 ticks at 1.5 cm, 230 m/s). Water
 // squeezed out from under a landing plank leaves at several times the plank's speed for a few ticks: a splash.
+// The speeds are cells a tick at heart (the substep cap is in cells): at a world scale (pixel-game-4#218) they are the
+// same cells a tick, so x1 is unchanged and x10 pauses at ten times the metres a second, as its ceiling is ten times.
 const STALL_S = 0.5, RUNAWAY_M_S = 30, SPLASH = 1.5, FAST_S = 0.5, BLOWUP_M_S = 200;
 // Frames since the GPU run started (the first few include the build), slow frames in a row, seconds matter was fast.
 let guarded = '', hidden = false, gpuRun = 0, slow = 0, fastFor = 0;
@@ -905,9 +933,9 @@ function gpuFrame(real, gap) {
   const vmax = Math.max(matter, body);
   gpuRun++;
   slow = gap > STALL_S && !hidden && gpuRun > 3 ? slow + 1 : 0;
-  fastFor = matter > Math.hypot(RUNAWAY_M_S, SPLASH * p.view.hose_speed(1e30, material, 1)) ? fastFor + real : 0;
+  fastFor = matter > Math.hypot(RUNAWAY_M_S * SCALE, SPLASH * p.view.hose_speed(1e30, material, 1)) ? fastFor + real : 0;
   const stalled = slow >= 2;
-  const runaway = !(body <= RUNAWAY_M_S) || !(matter <= BLOWUP_M_S) || fastFor > FAST_S;
+  const runaway = !(body <= RUNAWAY_M_S * SCALE) || !(matter <= BLOWUP_M_S * SCALE) || fastFor > FAST_S;
   if (!paused && (stalled || runaway)) {
     guarded = stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`;
     setPaused(true);
@@ -924,7 +952,7 @@ function gpuFrame(real, gap) {
   const guard = (guarded ? `  ${guarded}` : '') + (p.replay ? `  replay ${p.replay.i}/${p.replay.until}${p.replay.done ? ' done' : ''}` : '');
   $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}${guard}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${vmax.toFixed(2)} m/s`;
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
-  p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
+  p.label.textContent = `${pixelLabel(SIZE)} pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
 }
 
 // tools/watch.sh rewrites build.txt after each rebuild; reload onto it, keeping the start.
@@ -973,6 +1001,23 @@ function pickDensity(d) {
   else ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(d); start(); });
 }
 // Ultra that the GPU will not open, or loses mid-run, goes back to high with the reason rather than crawling on the CPU.
+// The world scale (pixel-game-4#218): the play pixel 1.5 cm times it, so the sandbox's 408 pixels are 6.1, 61, 612 or
+// 6120 m. Every law reads the pixel's metres; a new scale is a new world, asked first as a new quality is.
+const SCALES = ['1', '10', '100', '1000'];
+const urlScale = new URLSearchParams(location.search).get('scale');
+if (SCALES.includes(urlScale)) scale = urlScale;
+else if (SCALES.includes(saved.scale)) scale = saved.scale;
+const scales = dropdown($('scl'), pickScale);
+function setScale(k) {
+  scale = SCALES.includes(k) ? k : '1';
+  scales.show(scale);
+}
+setScale(scale);
+function pickScale(k) {
+  if (scale === k) return;
+  const m = PLAY_M * Number(k);
+  ask(`A ${m < 1 ? `${+(m * 100).toFixed(1)} cm` : `${+m.toFixed(1)} m`} pixel: the sandbox becomes ${+(408 * m).toFixed(1)} m wide. This will restart the simulation.`, 'restart', () => { setScale(k); start(); });
+}
 function ultraFailed(why) {
   setDensity('2');
   ask(`Ultra did not run on this GPU: ${why.split('. ')[0]}. Back on high.`, 'ok', () => {}, true);
@@ -1069,13 +1114,14 @@ if (replayId) {
     scene = String(replaying.meta.scene);
     $('start').value = replaying.meta.start;
     path = 'webgpu';
-    setDensity(String(Math.round(0.015 / (replaying.meta.size_m ?? 0.015))));
+    setScale(String(replaying.meta.scale ?? 1));
+    setDensity(String(Math.round(PLAY_M * (replaying.meta.scale ?? 1) / (replaying.meta.size_m ?? PLAY_M))));
     $('rec').disabled = true;
   }
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

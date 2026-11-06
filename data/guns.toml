@@ -9,7 +9,10 @@
 #   propellant_g  powder burnt per shot; its gas blasts loose matter near the muzzle
 #   fuse_s        a fused gun throws a grenade that bursts after this long into `frags` fragments of `frag_mass_kg`
 #                 at `frag_speed_m_s`, spread evenly round the circle
-
+#   [[gun.at]]    the row's real equivalent at a world scale (pixel-game-4#218): `scale`, the palette's `label` there,
+#                 its `source`. The row itself is taken there by the laws (jp-play guns.rs `at_scale`): lengths k, masses
+#                 and charges k^3, speeds and times sqrt(k), fragments at their own speed; the label is only the name of
+#                 the nearest real weapon, and its source says how far off the scaled row is
 [[gun]]
 name = "rifle"
 rate_hz = 13.0
@@ -20,7 +23,14 @@ pellets = 1
 diameter_mm = 5.7
 propellant_g = 3.0
 source = "5.56 mm rifle round: 4 g at about 900 m/s, at an M4's cyclic rate of 780 rpm (13 a second)"
-
+[[gun.at]]
+scale = 10.0
+label = "120 mm APFSDS"
+source = "120 mm tank gun armour-piercing fin-stabilised round (DM53 class): a tungsten rod of about 4.6 kg leaving at about 1670 m/s; the law-scaled row is 4 kg at 2850 m/s, 1.7 times faster. Figures from memory, unchecked"
+[[gun.at]]
+scale = 100.0
+label = "kinetic rod, no gun"
+source = "No gun fires 4 t at 9 km/s: the nearest is the orbital kinetic-strike idea (Project Thor, tungsten rods of about 9 t), never built. Figures from memory, unchecked"
 [[gun]]
 name = "shotgun"
 rate_hz = 1.6
@@ -31,7 +41,14 @@ pellets = 9
 diameter_mm = 8.4
 propellant_g = 2.0
 source = "00 buckshot: nine pellets of about 3.5 g at about 400 m/s"
-
+[[gun.at]]
+scale = 10.0
+label = "120 mm canister"
+source = "120 mm tank canister round (M1028): about 1150 tungsten balls of 9.5 mm at about 1400 m/s; the law-scaled row is 9 slugs of 3.5 kg at 1260 m/s, a much coarser load. Figures from memory, unchecked"
+[[gun.at]]
+scale = 100.0
+label = "no real weapon"
+source = "Nine 3.5 t slugs at 4 km/s: nothing real. Figures from memory, unchecked"
 [[gun]]
 # Fragment-only demo source: its chemical budget is the registered fragments' KE, without a ground blast.
 # Charged rows debit fragment KE from the unresolved air share; a smaller charge cannot create full-speed fragments.
@@ -49,6 +66,14 @@ diameter_mm = 40.0
 frag_diameter_mm = 5.0
 source = "40 mm grenade: 230 g at about 22 m/s off the shoulder; fragments of half a gram at 700 m/s, chosen for the demo"
 
+[[gun.at]]
+scale = 10.0
+label = "500 lb bomb casing"
+source = "Mk 82 general-purpose bomb: 227 kg, of it about 89 kg of Tritonal; the law-scaled row is a 230 kg case thrown at 70 m/s that bursts into fragments without a charge, as the hand grenade does. Figures from memory, unchecked"
+[[gun.at]]
+scale = 100.0
+label = "no real weapon"
+source = "230 t thrown at 220 m/s: nothing real. Figures from memory, unchecked"
 # Last, so the indices the demo and the cases use stay put.
 [gun.object]
 mass_units = 230000000
@@ -76,6 +101,14 @@ diameter_mm = 9.0
 propellant_g = 0.4
 source = "9 mm Parabellum, 124 grain: 8 g at about 360 m/s; semi-automatic, so a shot a press, 5 a second only as fast as a finger pulls"
 
+[[gun.at]]
+scale = 10.0
+label = "76 mm tank gun AP"
+source = "76 mm M1 tank gun armour-piercing shot (M62): about 7 kg at about 790 m/s; the law-scaled row is 8 kg at 1140 m/s. Figures from memory, unchecked"
+[[gun.at]]
+scale = 100.0
+label = "800 mm railway gun"
+source = "Schwerer Gustav, 800 mm railway gun: a 7.1 t armour-piercing shell at about 720 m/s; the law-scaled row is 8 t at 3600 m/s, five times faster. Figures from memory, unchecked"
 # The grenade launcher: an ogive/cylinder mask (ADR 0096); contact starts the game countdown. Poncelet resistance
 # spends its momentum/energy, and calm contact transfers the same mask to the rigid/pressure solver.
 [[gun]]
@@ -102,6 +135,18 @@ trail_radius_m = 0.03
 # The marker trail is laid a metre of actual path.
 source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked. 76 m/s is the 40x46 mm's muzzle speed; the high-velocity 40x53 mm (Mk 19, belt-fed) leaves at about 241 m/s, 3.2 times faster and 10 times the energy, and would seat about 2.5 times deeper in sand"
 
+[[gun.at]]
+scale = 10.0
+label = "240 mm heavy mortar"
+source = "240 mm self-propelled mortar 2S4 Tyulpan, F-864 HE bomb: about 130 kg with about 32 kg of explosive, about 360 m/s; the law-scaled row is 230 kg with 32 kg TNT equivalent at 240 m/s. Figures from memory, unchecked"
+[[gun.at]]
+scale = 100.0
+label = "32 t of TNT, past any bomb"
+source = "32 t TNT equivalent is about three times the largest conventional bomb used (GBU-43 MOAB, about 8.5 t of H6, about 11 t TNT equivalent); the law-scaled round is 230 t at 760 m/s, which no gun fires. Figures from memory, unchecked"
+[[gun.at]]
+scale = 1000.0
+label = "32 kt, a fission bomb"
+source = "32 kt TNT equivalent: of the order of the Nagasaki bomb (Fat Man, about 21 kt). Figures from memory, unchecked"
 [gun.object]
 mass_units = 230000000
 length_m = 0.075
@@ -177,7 +222,15 @@ cp_behind_cg_m = 0.15
 tip_off_rad_s = 0.035
 thrust_error_rad = 0.00036
 source = "cd 0.9 on the 85 mm section: fitted to S8's mean trajectory heights (appendix 3, sights 2-5) with burn-out held at 300 m/s; 0.5, NASA's model-rocket estimate, flies 10-20 percent flat at 500 m. cn_alpha 2 per radian and the centre of pressure 0.15 m behind the centre of mass are model choices (NASA's beginner's guide gives the relation, not these values). crossflow_cd 1.2: a circular cylinder across subsonic flow (Jorgensen, NASA TR R-474). Tip-off up to 2 deg/s, a game choice. Thrust error: the real round spins (S8: the booster's turbine, and canted fins), which averages most of its motor's misalignment out; in a plane it cannot, so the error here is the effective one that gives S8's dispersion (appendix 2, vertical probable error 0.4 m at 300 m)"
-
+[[gun.at]]
+scale = 10.0
+label = "cruise missile"
+source = "Tomahawk class cruise missile: about 1.3 to 1.6 t with a warhead of about 450 kg; the law-scaled row is 2.2 t with 360 kg TNT equivalent. Figures from memory, unchecked"
+[[gun.at]]
+scale = 100.0
+label = "0.36 kt, a small nuclear yield"
+source = "360 t TNT equivalent: the lowest settings of variable-yield nuclear bombs are about 0.3 kt (B61); no conventional weapon comes near. Figures from memory, unchecked"
+# What a charge does (pixel-game-4#113, #114; jp-play's blast.rs): its energy shared out in three dimensions.
 [charge]
 tnt_j_kg = 4.184e6
 crater_share = 0.3

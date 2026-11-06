@@ -116,7 +116,8 @@ pub fn deform(p: &mut Particles, lame: &[Option<Lame>], mac: &Mac, dt: f32) {
         let Some(Some(l)) = lame.get(p.material[k] as usize) else { continue };
         let Some(c) = mac.cell_of(p.x_m[k], p.y_m[k]) else { continue };
         if !mac.granular[c] {
-            (p.fe_xx[k], p.fe_xy[k], p.fe_yx[k], p.fe_yy[k], p.dilation[k]) = (1.0, 0.0, 0.0, 1.0, 0.0);
+            // Its compaction stays (ADR 0102): one-way.
+            (p.fe_xx[k], p.fe_xy[k], p.fe_yx[k], p.fe_yy[k]) = (1.0, 0.0, 0.0, 1.0);
             continue;
         }
         let (gxx, gxy, gyx, gyy) = (1.0 + dt * p.cux[k], dt * p.cuy[k], dt * p.cvx[k], 1.0 + dt * p.cvy[k]);

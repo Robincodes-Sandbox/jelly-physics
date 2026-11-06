@@ -8,14 +8,17 @@
 //! and the blasts that went off; to `<out_dir>/<scenario>.csv` (default `target/aabench_blast/`), and a line each half
 //! second. `KERNELS=<ticks>` also times one substep kernel by kernel every that many ticks (it runs the substep
 //! twice more, so the series is perturbed: use it for the ms a substep, not for the look). `STILLS=<dir>` writes the
-//! view before the first blast and at 0.1, 0.3, 0.6 and 2 s after each.
+//! view before the first blast and at 0.1, 0.3, 0.6 and 2 s after each. `SCALE=k` runs it at world scale k
+//! (pixel-game-4#218: the pixel and the play pixel k times the metres, the weapons by jp-play's `at_scale`), `CHARGE_G`
+//! sets the charge every fused round carries (g TNT equivalent, as the page's slider), `GUN` fires that row instead of
+//! the launcher (a round's strike), `SPEED` times its muzzle speed.
 //!
 //! Scenarios: `barrage` (eight grenades over soil, a concrete wall and sand under water, 0.4 s apart), `layers` (one
 //! in 10 cm of packed soil over rock), `wall` (one seated against a concrete wall's face), `sandwater` (one on a sand
 //! bed under water).
 use jp_gpu::{Input, Live};
-use jp_harness::run::{commands_at, new_sim};
-use jp_harness::scenes::{SceneId, sandbox_density};
+use jp_harness::run::commands_at;
+use jp_harness::scenes::SceneId;
 use jp_materials::{Family, MaterialId};
 use jp_play::{Cell, Flown, Kind, Matter, Play, Props};
 use jp_render::Image;
@@ -109,6 +112,9 @@ impl Matter for World {
     fn pixel_m(&self) -> f32 {
         self.sim.settings.pixel_size_m
     }
+    fn world_scale(&self) -> f32 {
+        self.sim.settings.play_pixel_m / 0.015
+    }
     fn gravity_m_s2(&self) -> f32 {
         self.sim.settings.gravity_m_s2
     }
@@ -196,8 +202,11 @@ fn main() -> Result<(), String> {
     let stills = std::env::var("STILLS").ok().map(PathBuf::from);
     let sc = scenario(name)?;
 
-    let (mut sim, scene) = new_sim(SceneId::Sandbox, PIXEL_M)?;
-    let d = sandbox_density(PIXEL_M);
+    let env = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok());
+    let k = env("SCALE").unwrap_or(1.0);
+    let pixel_m = PIXEL_M * k;
+    let (mut sim, scene) = jp_scene::start::new_sim_scaled(SceneId::Sandbox, pixel_m, 0.015 * k)?;
+    let d = jp_harness::scenes::sandbox_density_at(pixel_m, 0.015 * k);
     sim.advance_with(&commands_at(&scene, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let look = jp_harness::look::gpu_look(&sim, scene.view);
     let mut live = Live::headless(CANVAS.0, CANVAS.1, &sim.world, &sim.table, &sim.settings, EXTRA)?;
@@ -218,13 +227,23 @@ fn main() -> Result<(), String> {
         }
     }
     let mut play = Play::new(1)?;
-    let launcher = play.guns.iter().position(|g| g.name == "launcher").ok_or("no launcher in guns.toml")?;
+    if k != 1.0 {
+        play.at_scale(k)?;
+    }
+    let gun = std::env::var("GUN").unwrap_or_else(|_| "launcher".into());
+    let launcher = play.guns.iter().position(|g| g.name == gun).ok_or(format!("no {gun} in guns.toml"))?;
+    if let Some(x) = env("SPEED") {
+        play.guns[launcher].speed_m_s *= x;
+    }
+    play.charge_g = env("CHARGE_G");
+    let g = &play.guns[launcher];
+    println!("{} ({}): {} kg at {} m/s, charge {} g, scale x{k}", g.name, g.label, g.mass_kg, g.speed_m_s, play.charge_g.unwrap_or(g.charge_g));
     let hz = world.sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     // The substep rule's floor, and the speed past which a particle raises the substeps above it.
     let ms = &world.sim.settings.matter;
     let floor = ((dt / ms.max_substep_s).ceil() as u32).max(1);
-    let h_m = 2.0 * PIXEL_M;
+    let h_m = 2.0 * pixel_m;
     let v_floor = floor as f32 * ms.cfl * h_m / dt;
     world.live.matter.profile()?;
     let dps = world.live.matter.dispatches_per_substep();
@@ -237,7 +256,7 @@ fn main() -> Result<(), String> {
     let mut half = (0u32, 0f64, 0u32, 0f32);
     // Per tick for the summary: substeps, dispatches, wall ms, the 99th percentile speed, how many over the floor.
     let mut rows: Vec<(u32, usize, f64, f32, usize)> = Vec::new();
-    println!("{name}: {w} x {h} px at {PIXEL_M} m, floor {floor} substeps (over {v_floor:.1} m/s rises), {dps} dispatches a substep, {per_tick} a tick");
+    println!("{name}: {w} x {h} px at {pixel_m} m, floor {floor} substeps (over {v_floor:.1} m/s rises), {dps} dispatches a substep, {per_tick} a tick");
     println!("   s  particles  sub/tick  disp/tick  wall ms  vmax  blasts");
     let ticks = (seconds * hz as f32) as u32;
     for t in 0..ticks {
@@ -332,7 +351,9 @@ fn main() -> Result<(), String> {
             let tag = if t == first {
                 Some("before".to_string())
             } else {
-                blast_ticks.iter().enumerate().find_map(|(i, &b)| after.iter().find(|&&k| t == b + k).map(|k| format!("b{i}-{:03}ms", k * 1000 / hz)))
+                // A round that carries no charge has no blast: its stills follow the shot instead.
+                let (mark, ticks) = if blast_ticks.is_empty() { ("s", sc.shots.iter().map(|s| s.0).collect()) } else { ("b", blast_ticks.clone()) };
+                ticks.iter().enumerate().find_map(|(i, &b)| after.iter().find(|&&k| t == b + k).map(|k| format!("{mark}{i}-{:03}ms", k * 1000 / hz)))
             };
             if let Some(tag) = tag {
                 std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

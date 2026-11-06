@@ -92,7 +92,13 @@ pub const MAX_DENSITY: i32 = 4;
 
 /// The sandbox's pixels per play pixel at `pixel_size_m`: 1 unless the play pixel is 2 to `MAX_DENSITY` of them.
 pub fn sandbox_density(pixel_size_m: f32) -> i32 {
-    let k = PLAY_PIXEL_M / pixel_size_m;
+    sandbox_density_at(pixel_size_m, PLAY_PIXEL_M)
+}
+
+/// The same for a play pixel of `play_pixel_m`: the world scale (pixel-game-4#218) multiplies the play pixel, and the
+/// quality divides it.
+pub fn sandbox_density_at(pixel_size_m: f32, play_pixel_m: f32) -> i32 {
+    let k = play_pixel_m / pixel_size_m;
     (2..=MAX_DENSITY).find(|&d| (k - d as f32).abs() < 1e-3).unwrap_or(1)
 }
 
@@ -120,7 +126,7 @@ pub fn build(id: SceneId, table: &Table, settings: &Settings) -> Scene {
         SceneId::Strata => strata(table, STRATA, tick_hz),
         SceneId::Sandbox | SceneId::Topple => {
             // Topple's bodies are placed in play pixels: it keeps the play pixel's box.
-            let d = if id == SceneId::Sandbox { sandbox_density(settings.pixel_size_m) } else { 1 };
+            let d = if id == SceneId::Sandbox { sandbox_density_at(settings.pixel_size_m, settings.play_pixel_m) } else { 1 };
             let (w, h, wall) = (SANDBOX_W * d, SANDBOX_H * d, WALL * d);
             let mut commands = vec![
                 fill(rock, rect(0, 0, w + 2 * wall, wall)),
@@ -244,6 +250,22 @@ mod density {
             s.pixel_size_m = px;
             let v = build(SceneId::Sandbox, &t, &s).view;
             assert_eq!((v.w, v.h), (((SANDBOX_W + 2 * WALL) * d) as usize, ((SANDBOX_H + WALL) * d) as usize));
+        }
+    }
+
+    /// pixel-game-4#218: at a world scale the play pixel is that many 1.5 cm, and the quality divides it the same way.
+    #[test]
+    fn a_world_scale_multiplies_the_play_pixel() {
+        let t = Table::builtin().unwrap();
+        let mut s = Settings::builtin().unwrap();
+        for scale in [10.0f32, 100.0, 1000.0] {
+            for d in 1..=3 {
+                let play = PLAY_PIXEL_M * scale;
+                assert_eq!(sandbox_density_at(play / d as f32, play), d, "x{scale} density {d}");
+                (s.pixel_size_m, s.play_pixel_m) = (play / d as f32, play);
+                let v = build(SceneId::Sandbox, &t, &s).view;
+                assert_eq!((v.w, v.h), (((SANDBOX_W + 2 * WALL) * d) as usize, ((SANDBOX_H + WALL) * d) as usize));
+            }
         }
     }
 }
