@@ -29,7 +29,7 @@ const MAX_BACK_STEPS: f32 = 1024.0;
 pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, Vec<Op>) {
     let cap = matter.capacity;
     let g = &mut matter.gpu;
-    let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, 0]));
+    let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, super::edit::NO_SPAWN_TEMP]));
     let cand = g.storage("pour candidates", PART_BYTES * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
     let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 10);

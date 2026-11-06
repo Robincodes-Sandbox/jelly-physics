@@ -8,7 +8,46 @@ use crate::Part;
 /// Eraser rectangles a tick carries (pour.wgsl `ERASE_RECTS`): a 128 px round brush is 128 rows a stamp.
 pub(crate) const ERASE_RECTS: usize = 1024;
 
+/// The tally word (`spawn_t` in pour.wgsl) when each row spawns at its own temperature: the bits of a quiet NaN.
+pub(crate) const NO_SPAWN_TEMP: u32 = 0x7fc0_0000;
+
+/// A row's phase limits for the spawn-temperature bar, C: where it changes form (melting or freezing), and where it
+/// boils off; `None` for a row with no such point.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SpawnMarks {
+    /// What the row spawns at without `set_spawn_temperature`.
+    pub default_c: f32,
+    pub melt_c: Option<f32>,
+    /// The row is the liquid of its pair, so it freezes below `melt_c`; false, the solid, which melts above it.
+    pub freezes: bool,
+    pub boil_c: Option<f32>,
+}
+
 impl Live {
+    /// The temperature C that every particle spawned from now on takes, whatever its row, or `None` for each row's own
+    /// (pixel-game-4#198). Held to the heat tool's range, which the heat sums are sized for. It is not held to the
+    /// row's form: past the limit the matter changes phase through the heat tick, water over 100 C to steam, lava
+    /// under its solidus to rock.
+    pub fn set_spawn_temperature(&mut self, c: Option<f32>) {
+        let (lo, hi) = self.spawn_range_c;
+        let bits = match c {
+            Some(c) if c.is_finite() => c.clamp(lo, hi).to_bits(),
+            _ => NO_SPAWN_TEMP,
+        };
+        self.matter.heat.on |= bits != NO_SPAWN_TEMP;
+        self.matter.gpu.queue.write_buffer(&self.tally, 28, bytemuck::bytes_of(&bits));
+    }
+
+    /// The temperatures `set_spawn_temperature` takes, C: the heat tool's range.
+    pub fn spawn_range_c(&self) -> (f32, f32) {
+        self.spawn_range_c
+    }
+
+    /// Where `material` (a table id) changes phase, for the bar to mark.
+    pub fn spawn_marks(&self, material: u16) -> SpawnMarks {
+        self.spawn_marks.get(usize::from(material)).copied().unwrap_or_default()
+    }
+
     /// The world pixels `w` by `h` from (x0, y0), y up, made fixed ground in the colour given, or cleared where
     /// `None`. The solver's terrain and the picture's both change; matter caught inside leaves with the next tick.
     pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, colours: &[Option<[u8; 3]>]) {

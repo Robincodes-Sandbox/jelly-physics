@@ -7,6 +7,7 @@ mod beans;
 mod bodies;
 mod cross;
 mod edit;
+pub use edit::SpawnMarks;
 mod flats;
 mod look;
 mod picture;
@@ -147,6 +148,9 @@ pub struct Live {
     /// The particle count, the pour's offers this tick and its limits, the leavers (`Count` in pour.wgsl); the
     /// candidates; the kernels that add particles before a tick and take out those that left after it.
     tally: wgpu::Buffer,
+    /// What `set_spawn_temperature` takes, C, and each table row's phase limits (pixel-game-4#198).
+    spawn_range_c: (f32, f32),
+    spawn_marks: Vec<edit::SpawnMarks>,
     cand: wgpu::Buffer,
     pour_ops: Vec<Op>,
     leave_ops: Vec<Op>,
@@ -320,6 +324,8 @@ impl Live {
             initial_state,
             initial_np: n,
             tally,
+            spawn_range_c: (settings.heat.tool_min_c, settings.heat.tool_max_c),
+            spawn_marks: spawn_marks(table),
             cand,
             pour_ops,
             leave_ops,
@@ -457,4 +463,19 @@ fn record(failed: &Mutex<Option<String>>, why: String) {
     if let Ok(mut f) = failed.lock() {
         f.get_or_insert(why);
     }
+}
+
+/// Each row's phase limits by table id (slot 0 is no material).
+fn spawn_marks(table: &Table) -> Vec<edit::SpawnMarks> {
+    let mut v = vec![edit::SpawnMarks::default()];
+    for id in 1..=table.len() as u16 {
+        let m = table.get(jp_materials::MaterialId(id));
+        v.push(m.map_or_else(Default::default, |m| edit::SpawnMarks {
+            default_c: m.temperature_c,
+            freezes: m.phase.lo_to.is_some(),
+            melt_c: (m.phase.lo_to.is_some() || m.phase.hi_to.is_some()).then_some(m.phase.melt_c),
+            boil_c: m.boil_c.filter(|_| m.vapour_latent_j_kg > 0.0),
+        }));
+    }
+    v
 }

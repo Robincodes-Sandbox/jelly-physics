@@ -337,6 +337,21 @@ impl GpuView {
         self.warming = Some((x, y, width_px, sign));
     }
 
+    /// The temperature C every particle spawned from now on takes (the page's temperature bar, pixel-game-4#198); NaN
+    /// for each row's own. Held to the heat tool's range; not to the row's form, which changes phase on arrival.
+    pub fn set_spawn_temperature(&mut self, c: f32) {
+        self.live.set_spawn_temperature(Some(c).filter(|c| !c.is_nan()));
+    }
+
+    /// What the temperature bar needs for `material`, as JSON `{"lo":C,"hi":C,"def":C,"melt":C|null,"freezes":bool,
+    /// "boil":C|null}`: the range it can set, what the row spawns at, and where it changes phase.
+    pub fn spawn_marks(&self, material: u16) -> String {
+        let (lo, hi) = self.live.spawn_range_c();
+        let m = self.live.spawn_marks(material);
+        let n = |v: Option<f32>| v.map_or("null".to_string(), |v| format!("{v:.1}"));
+        format!("{{\"lo\":{lo:.1},\"hi\":{hi:.1},\"def\":{:.1},\"melt\":{},\"freezes\":{},\"boil\":{}}}", m.default_c, n(m.melt_c), m.freezes, n(m.boil_c))
+    }
+
     /// The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
     /// default's index, 0 to 2 (settings.toml `heat.tool_*_w_m2`).
     pub fn tool_levels(&self) -> Vec<f32> {
