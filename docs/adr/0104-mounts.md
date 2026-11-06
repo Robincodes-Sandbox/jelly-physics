@@ -45,11 +45,16 @@ rounds in flight, flashes and sparks, the laser beam.
 - The cursor as a muzzle, its palette of six guns, its arrow and its hose-direction aim: Robin's call above.
 - `GpuView::tank_fire`: `vehicle_fire(id, row)` fires any row from any host.
 - Checks that drove the old tool through `jpGuns.press/pick/point/aim` and the palette: guns-r6, guns-probe,
-  guns-pile, guns-mass, guns-speed, guns-stills, strip, debris-check, objects-record. Not ported in this branch
-  (the time went to the mounts and the three checks below); each would place a turret with `jpControl.turret(x, y,
-  facing, true)`, pick with `jpControl.pick({ i })`, aim with `jpControl.mount(key).aim(x, y)` and fire with
-  `jpControl.trigger('key', on)`. Until then they fail at their first `jpGuns.pick`. The engine laws they measured
-  (mass, speed, piles, debris) are unchanged by this branch: `fire` is the same call underneath.
+  guns-pile, guns-mass, guns-speed, guns-stills, strip, debris-check, objects-record. All nine are ported to
+  tools/mounted.mjs (`mountAt` places a turret with its muzzle where the cursor's was and lays it, closed-loop on the
+  bore; `fire` triggers through the mount; `senseOn` keeps the particle copy fresh). Each placed turret is the game
+  turret (`jpControl.turret(x, y, facing, true)`), except where a check fired steeper than -10 degrees: those take the
+  test-only `range` host, whose lay limits are -90 to 170 (data/mounts.toml). The engine laws they measured (mass,
+  speed, piles, debris) are unchanged by this branch: `fire` is the same call underneath. Where a number moved it is
+  the muzzle, not the law: the stand holds a muzzle at least about 30 px above the floor and 78 px in from the left
+  edge, so the shot starts higher and later than the cursor's did (guns-speed, guns-pile, guns-r6 note this in
+  docs/plans/mounts.md step 5). objects-record counts its quiet frames with the turret placed, because the viewer
+  ticks the weapons only while a host is driven, a mount busy or something in flight.
 - Ported: pad-check (turret: RT held, RB/LB, right stick, laser, launcher, RPG), tank-check (space fires through the
   mount). New: tools/mount-check.mjs.
 
@@ -61,3 +66,5 @@ rounds in flight, flashes and sparks, the laser beam.
 - The 3 s main-gun reload is a game choice (Robin: "3s is fine for sim"); the real 120 mm loader is about 3 to 4 s, from memory.
 - Trigger, reload and magazine live in the page; a case harness or server-side enemy needs them in Rust
   (mounts.rs POTENTIAL).
+- The turret's gun sags under its own weight on its elevation motor: 1.8 degrees at level, falling with the cosine of the
+  elevation, so the bore is below the ordered elevation (pixel-game-4#257). The check harness lays the bore closed-loop.
