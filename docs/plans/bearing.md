@@ -1,0 +1,151 @@
+# bearing: sand bears a load like a liquid (#240)
+
+Branch `bearing` from master f40da48, worktree `~/Projects/pixel-game-4-bearing`. Hand-over for whoever picks it up.
+
+## Status
+
+- Step 1 (measurement): done with the `plate` example. No case in `data/cases` yet. See "Case" below.
+- Step 2 (cause): narrowed by the tests below. The cause is in the design, not a bug in a sweep.
+- Step 3 (fix): not started. A design is under "Fix". There is no ADR yet. 0104 is the next free number, but
+  check every origin branch again before taking it.
+
+## The measurement
+
+`cargo build --release -p jp-harness --features gpu --example plate`, then
+`./target/release/examples/plate <out>`. The env knobs are documented at the top of
+`crates/harness/examples/plate.rs`. The setup:
+
+- a rock plate, 40 x 4 px (B = 40 px), mass exact from the mask;
+- a 100 px sand bed, settled first;
+- a wrench of q·B − m·g applied every tick, clamped at 0, so at x10 the plate's self weight of 15.3 kPa is the
+  smallest load it can apply;
+- the pressure stepped up after each hold.
+
+Outputs: `plate.csv` at 10 Hz and `steps.csv`. All the CSVs are under `docs/plans/bearing/`.
+
+Theory, for sand φ 33°, ρ 1600, γ 15.7 kN/m³ (`data/materials.toml`), with a strip footing on the surface (no
+embedment, so the q·Nq term is 0):
+
+- Terzaghi: q_ult = 0.5 γ B Nγ. The Nγ values are Vesic 35.2, Meyerhof 26.2 and Hansen 24.4.
+  - 1.5 cm, B 0.6 m: 115–166 kPa.
+  - x10, B 6 m: 1.15–1.66 MPa, so the plate should not fail anywhere in the 10–200 kPa range.
+- Bekker, dry sand (n 1.1, kc 0.99, kφ 1528), z = (p/(kc/b + kφ))^(1/n): 1.0 cm at 10 kPa, 4.5 cm at 50,
+  8.4 cm at 100, 11.4 cm at 140. For the tank at 81–92 kPa, about 7.8 cm.
+- The model is incompressible apart from compaction (ADR 0102), so below q_ult the sinkage should be small and
+  should stop.
+
+### GPU at 1.5 cm (`gpu1/`)
+
+At 10 kPa, a fourteenth of q_ult, the plate sank at a steady 0.92–0.99 m/s and reached the floor (1.50 m, 100 px)
+by t = 1.52 s. The matter's push rose to the load (9.6–9.8 kPa) and held there while the plate kept moving. That
+is a drag at terminal velocity, not bearing.
+
+Result: WRONG. Expected 1 cm and stopping; measured 150 cm and still moving.
+
+### GPU at x10, pixel 0.15 m (`gpu10/`)
+
+| q (kPa) | sinkage at end of step (m) | rate over the second half of the step (m/s) |
+|---|---|---|
+| 15.3 (self weight) | 0.20 | 0.0147, falling slowly |
+| 25 | 1.29 | 0.111 |
+| 50 | 5.16 | 0.438 |
+| 75 | 11.66 | 0.646 |
+| 100 | reached the floor (15 m) | |
+
+The plate never stops at any load. The rate grows with the load the way a drag's does. Expected: no failure up to
+1.15 MPa and centimetres of sinkage. Result: WRONG.
+
+### CPU path (`cpu1/`, `cpu1ep/`)
+
+The plate falls freely at a = F/m, about 64 m/s², with both the frictional and the elastoplastic models. The CPU
+path has no body–matter coupling at all: ADR 0029 is parked and `crates/bodies` only collides with anchored
+terrain. So the CPU path cannot answer "is it the GPU solver" with a body.
+
+The earlier finding in `docs/learnings/grains.md` is the CPU comparison that exists: CPU elastoplastic held a gravel
+block on soil.
+
+## Why: the tests (1.5 cm, 10 kPa, 0.6 s hold)
+
+The rate is over the hold's second half.
+
+| run | rate (m/s) | reading |
+|---|---|---|
+| master | 0.90 | |
+| friction off (`SWEEPS=0`), a pure liquid | 1.23 | friction slows a liquid's sink by only 27% |
+| jam off (`JAM=0`) | 0.90 | the jam (ADR 0103) is not the cause |
+| 220 sweeps, 4x the default | 0.90 | Gauss–Seidel convergence is not the cause |
+
+The rows under the plate, from `PROBE=1` (`probe1/rows-10.csv`), with the plate sinking at 0.9 m/s:
+
+- W, the weight from `column`, is 471 Pa one cell below the plate. That is 3 cm of sand: the plate's 11.5 kPa is
+  not in it, because `column` resets at the body's SOLID cells.
+- p, the projection's pressure, is 4.26 kPa directly under the plate, against an 11.5 kPa load and against 5.2 kPa
+  hydrostatic at the same height beside the plate. The liquid projection lets the plate sink, so the pressure under
+  it is a liquid's pressure, not the load.
+- The bound is sin φ · p = 2321 Pa, and s is 2320 Pa. The rows under the plate are at yield. They converge, and
+  they converge to a bound set by a liquid's pressure.
+- The friction rows' stress never reaches the body. `faces()` holds any face with SOLID on either side (fw = 0),
+  and the body's velocity is an unknown only of the pressure solve (ADR 0042). The push is the projection's
+  pressure only.
+
+### Cause
+
+The grains' strength is sin φ times a mean stress taken from a solve that treats them as a liquid ("the projection
+never sees the friction", ADR 0044 item 3). Under a body that liquid solve lets the body sink, so its pressure
+never rises to the load. The confining strength that bearing capacity comes from never builds.
+
+The two measures that could carry the load both miss it:
+
+- W stops at the body;
+- the friction rows cannot push on the body.
+
+What is left is a drag. Each substep the projection gives the body a velocity as if the bed were liquid. The friction
+then takes kinetic energy out of the grains but cannot slow the body. The plate settles at the speed where that loss
+balances the load. That explains why the rate grows with the load and why a larger plate (more added mass, x10)
+moves slower but never stops.
+
+Not tested yet: the warm start losing stress between substeps, and dilatancy. Neither can explain a rate that does
+not change with 4x the sweeps when the rows are already at yield. The deadband is not tested either.
+
+## Fix: design, not implemented
+
+Following the literature, ordered by cost:
+
+1. **The body's contact stress in W** (cheap; Terzaghi's surcharge). `column` should carry the weight of a
+   body's pixels, ρ s³ g per pixel with the mass exact from the stamp, through the body's cells instead of resetting
+   there. The grains under a body then have bound sin φ·(q + γz).
+   - This gives pressure-dependent strength under the load. It is a column estimate with no lateral spreading, so
+     it overstates the strength directly under the body and leaves the edges weak.
+   - An applied wrench (the plate's load) is not on the GPU, so the plate case would have to load with mass, a
+     thicker or denser plate, rather than a wrench.
+2. **Friction rows push on bodies.** At a body face, use the row's normal or shear stress times h as an impulse on
+   the body, through the same j vectors as couple.wgsl. Accumulate it in fixed point per colour, like `forces`, and
+   apply it to the body's velocity between colours. This is ADR 0029 item 2.3, "sum the projection's pressure
+   impulse and the friction rows' impulses on those faces".
+   - On its own it cannot give bearing at the surface, where the liquid p is about 0. It is needed so that the
+     stress from item 1 reaches the body.
+   - Watch for Jacobi overshoot: 40 rows push on one body in each colour. Divide by the number of rows touching
+     the body, or use the body's effective mass in each row's denominator.
+3. **A coupled solve** (the real fix). Pressure and friction in one solve with the bodies' degrees of freedom:
+   - Daviet and Bertails-Descoubes 2016, a semi-implicit MPM with one Drucker–Prager solve;
+   - Narain et al. 2010, unilateral incompressibility plus friction with two-way solids;
+   - the cheap version is to alternate projection and friction within a substep, with the body in both.
+
+   This is the "global stress solve" that `docs/learnings/grains.md` already says holding a bed under load needs.
+
+Verify the fix with the plate at 1.5 cm and x10 against the bands below, then tanksand, then the granular, rest,
+settle, snow, impact, blast and flats suites, with the change on and off, against master and #244.
+
+## Case
+
+`data/cases` has no runner that couples bodies on the GPU. `case/run.rs` runs GPU cases through `gpu_step` with no
+`Coupling`, and flats cases reject body measures. A plate case needs a live case kind with `Coupling` that reads the
+particles back into the sim, so that `body_y_px` and the other body measures work.
+
+Until that exists, the `plate` example is the measurement. Bands from the theory:
+
+- 1.5 cm, 50 kPa (below q_ult at 115 kPa): sinkage under 10 cm, and the rate under 1 mm/s over the hold's second
+  half.
+- x10, 100 kPa: sinkage under 1 m, and the rate under 1 mm/s.
+
+Master is WRONG on both, by roughly 15x and 10x+ respectively.
