@@ -11,6 +11,7 @@
 //! `-- --liquid oil sand soil` ponds another liquid (pixel-game-4#193 M1): K and psi_f are the pair's
 //! (jp_materials `pair`, Leverett-scaled from water's), the units held are those under the liquid's slot byte, and
 //! units under any other byte must stay 0. A liquid the grain does not take (mercury, crude) must hold 0 every tick.
+//! A still at 10 s to `~/Movies/jelly-wetting/mixture/`.
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::SceneId;
@@ -154,6 +155,13 @@ fn run(name: &str, liquid: &str, head_m: f32) -> Result<Front, String> {
         }
         if kk == (RUN_S * hz as f32) as u32 {
             at10 = f64::from(front);
+            if liquid != "water" {
+                let movies = Path::new(&std::env::var("HOME").map_err(|e| e.to_string())?).join("Movies/jelly-wetting/mixture");
+                std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
+                let (cw, ch, rgba) = live.capture()?;
+                let still = jp_render::Image { w: cw as usize, h: ch as usize, rgba };
+                jp_harness::media::png(&movies.join(format!("{liquid}-{name}-{}cm-10s.png", (head_m * 100.0).round())), &still, 1)?;
+            }
         }
         // Keep the head: a row across the tank whenever the pond is a row short, and not again until it has spawned.
         if nw + width <= w0 && kk >= last + 4 {
@@ -202,6 +210,11 @@ fn main() -> Result<(), String> {
         for &h in &HEADS_M {
             let (m5, m10, g5, g10, c5, c10, mass) = run(name, &liquid, h)?;
             ok &= mass;
+            if g5 == 0.0 {
+                let held = if mass { "held 0 units every tick, mass exact" } else { "HELD SOME or mass CHANGED" };
+                println!("  {name} under {:.0} cm: walled out (no pair), front 5 s {m5:.0} px, 10 s {m10:.0} px; {held}", h * 100.0);
+                continue;
+            }
             println!(
                 "  {name} under {:.0} cm: 5 s {m5:.0} px (GA {g5:.2}, ratio {:.2}; capped {c5:.2}, ratio {:.2}), 10 s {m10:.0} px (GA {g10:.2}, ratio {:.2}; capped {c10:.2}, ratio {:.2}); mass {}",
                 h * 100.0,
