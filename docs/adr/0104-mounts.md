@@ -24,7 +24,7 @@ Four parts, each knowing nothing of the one above it.
   (`Bodies::recoil_ns`, the share of the slice the gun carries). Tested: per row, each host's momentum changes by
   -share x shot to 1e-4, the other host's exactly not at all, units exact, the total held over ten steps to 1e-3.
 - **Loadout** (data/mounts.toml): per host kind, rows of data/guns.toml (or "laser") with magazine and reload,
-  sourced. Tank: main gun = rifle row (120 mm APFSDS at x10), magazine 1, 6 s; coax MG = new `coax` row, 7.62x51
+  sourced. Tank: main gun = rifle row (120 mm APFSDS at x10), magazine 1, 3 s; coax MG = new `coax` row, 7.62x51
   M80, `unscaled` (it keeps its real numbers at every world scale). Turret: every row the old tool fired, fed.
 - **Mount** (public/viewer/mount.js): per host, per weapon, the trigger (a press fires one, held past 0.25 s at the
   row's rate, the next due a period after the last was due so a slow frame banks no burst), reload, magazine and the
@@ -58,6 +58,6 @@ rounds in flight, flashes and sparks, the laser beam.
 - All mounts share one laser beam (guns.js holds one `Laser`); two hosts beaming at once would fight over it.
 - The beam carries no recoil (it launches no mass).
 - Rounds do not inherit the muzzle's velocity (a tank at 10 m/s against a 2,850 m/s round, under 1%).
-- The 6 s main-gun reload is the brief's figure; the FAS M1 rate behind it is from memory, unchecked.
+- The 3 s main-gun reload is a game choice (Robin: "3s is fine for sim"); the real 120 mm loader is about 3 to 4 s, from memory.
 - Trigger, reload and magazine live in the page; a case harness or server-side enemy needs them in Rust
   (mounts.rs POTENTIAL).

@@ -41,6 +41,6 @@ https://pixel-game-4.projects.localhost/b/mounts/?scale=10&start=tankfield
 
 ## Loadout and sources
 
-data/mounts.toml carries the sources. Tank: main gun = rifle row (120 mm APFSDS at x10), magazine 1, reload 6 s;
+data/mounts.toml carries the sources. Tank: main gun = rifle row (120 mm APFSDS at x10), magazine 1, reload 3 s;
 coax MG = new `coax` row, 7.62x51 M80 9.5 g at 840 m/s, 20 Hz, fed. Turret: rifle, pistol, shotgun, laser, launcher,
 rpg, fed (every row the cursor tool fired). Turret body: TURRET in turret.rs, all ESTIMATE or game choice, labelled.

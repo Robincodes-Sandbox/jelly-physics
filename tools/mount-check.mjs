@@ -1,7 +1,7 @@
 // The weapon mounts in the viewer (pixel-game-4#243, ADR 0104), checked from recorded data, not pictures: the x10
 // tankfield start has two tanks and a turret. Driven, a host lays its gun on the pointer (bore against the angle to
 // the aim point, sampled at 10 Hz), a click fires one, holding fires at the row's rate, the main gun's reload holds
-// the next for its 6 s; each shot is the engine's (`vehicle_fire`'s momentum); firing one host changes no other
+// the next for its 3 s; each shot is the engine's (`vehicle_fire`'s momentum); firing one host changes no other
 // host's shot counts and no other hull's velocity; the turret fires every one of its rows; the turret tool puts a new
 // one down and hands it over. Prints the series as JSON lines and a verdict; non-zero on any miss.
 // node tools/mount-check.mjs [url]
@@ -85,7 +85,7 @@ try {
     check(`${other}'s hull takes none of Tank 1's recoil`, Math.hypot(b.row.hull_vx - a.row.hull_vx, b.row.hull_vy - a.row.hull_vy) < 0.05, { dv: [b.row.hull_vx - a.row.hull_vx, b.row.hull_vy - a.row.hull_vy] });
   }
 
-  // The reload: held, the trigger fires nothing more until 6 s of sim time have run, then fires the next.
+  // The reload: held, the trigger fires nothing more until 3 s of sim time have run, then fires the next.
   const reload = [];
   await page.mouse.down();
   for (let k = 0; k < 120; k++) {
@@ -98,7 +98,7 @@ try {
   series('tank1-reload', reload);
   const fired = reload.find((r) => r.shots > main(after).shots);
   const gap = fired && fired.t - main(after).last.t;
-  check('the main gun fires its next round 6 s (sim) after the last', !!fired && gap > 5.9 && gap < 6.4, { gap });
+  check('the main gun fires its next round 3 s (sim) after the last', !!fired && gap > 2.9 && gap < 3.4, { gap });
 
   // The coax: E picks it, held 1.5 s it fires at its 20 Hz.
   await page.keyboard.press('e'); await wait(100);

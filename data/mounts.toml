@@ -18,8 +18,8 @@ source = "Leopard 2 class main battle tank (jp-bodies MBT): a 120 mm main gun an
 name = "main gun"
 row = "rifle"
 magazine = 1
-reload_s = 6.0
-source = "The rifle row taken to the tank's world scale is the 120 mm APFSDS (guns.toml [[gun.at]], docs/plans/scale.md). A magazine of one: the loader rams each round by hand. 6 s between rounds, about ten a minute, the hand-loaded rate FAS quotes for the M1's 120 mm, from memory, unchecked; set by the brief (#243)"
+reload_s = 3.0
+source = "Game choice (Robin, 6 Nov: 3 s is fine for sim). A magazine of one, the loader ramming each round by hand; the real 120 mm loader manages about a round every 3 to 4 s, so 3 s is the quick end. The rifle row taken to the tank's world scale is the 120 mm APFSDS (guns.toml [[gun.at]], docs/plans/scale.md)"
 
 [[host.weapon]]
 name = "coax MG"
