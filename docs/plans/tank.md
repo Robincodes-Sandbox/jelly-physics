@@ -13,8 +13,7 @@ https://pixel-game-4.projects.localhost/b/tank/?scale=10&start=tankfield
   (W/S) lay the gun, space or F fires (6 s reload), shift crawls, Escape back to the cursor. Pad: left stick drives,
   right stick lays, RT fires.
 - A tank exists only at SCALE >= 10 and only on the GPU path. At x1 the tankfield draws its ground with no tanks.
-- origin/master is not merged: debris.js, guns.js, jp_webgpu.js and the wasm conflict. Merge once the objects agent's
-  crates/bodies changes land, then rebuild the wasm.
+- origin/master merged 6 Nov at 44845a1 (below, "Merge of master"); master can fast-forward to this branch.
 
 ## Shared files touched
 
@@ -94,6 +93,39 @@ median is not taken because the result is a failure of the ground, not a spread)
 The granular as it is on this branch bears a load like a liquid: a 92 kPa shoe goes to the bottom. Compaction (#180)
 and solidity (#230) are the work that should give it a bearing capacity; the tank should be rerun on sand once they
 are on master. In the browser Tank 2, idle on the sand, drifts at up to 1.77 m/s for the same reason.
+
+## Merge of master (6 Nov, tank-merge agent)
+
+Robin approved the order on 6 Nov: scale, bscale, objects, then tank. origin/master 0543751 (103 commits: world
+objects ADR 0096, compaction ADR 0102, bodyvisc, the late push swept against the ground #219, the push made as a
+force 59fc982) merged at 44845a1; the density fix 44ce0b1; the web build d4b8c42.
+
+- **crates/scene/src/bodies.rs**, the one source conflict: both kept. The tank's `pushes` (each station's latest
+  measured push, read by `loose_ground` for the traction) and master's `pushed` (the in-step part of each kick, taken
+  out of the contact record) are two records filled in the same loop; neither replaces the other. The wasm and glue
+  were rebuilt by tools/build-web.sh, not merged.
+- **Merged silently, needed a fix (44ce0b1)**: the parts' colliders kept rapier's default density of 1 kg/m2, so the
+  rigid tank weighed 6,528.5 kg against the slice's 6,513.8 (hull +12.4 kg, each station +0.25 kg or 0.46%, gun
+  +0.6 kg). Master's `kick` now makes the matter's push as F = m dv / dt over the body's recorded mass, which assumes
+  the two agree, so a station's push fell 0.46% short. Colliders now take density 0, as every other body's do
+  (lib.rs), and `the_rigid_solver_carries_exactly_the_slices_mass` holds each part's rapier mass and inertia to its
+  record (it fails without the fix).
+- **Checked, no change needed**: the gun fires through `play.fire` on the rifle row; the row, `at_scale` and its
+  momentum (mass x speed) are as before, and a round's units are integer from `units(mass_kg)`. The 30 m/s face cap
+  and the 400 m/s rigid guard are unchanged. No ADR on this branch, so nothing to renumber.
+- **Gate** green at d4b8c42: 238 passed, 0 failed, 5 ignored (master 237/0/5 at its merge, plus the mass test).
+- **Rock courses**: the merge alone gives the same output as e378699 byte for byte on every course (rigid side,
+  deterministic). With the density fix: top 18.90 m/s and 0-30 km/h 2.87 s unchanged; 60% crossed, 65% stops;
+  steps 0.9/1.05/1.2 m crossed and 1.35 stopped, ditches 2.7/3.0/3.5 m crossed and 4.0 stopped, all at crawl 0.1
+  (`tank -- step 1.2 0.1`; the table's "a crawl" is 0.1: at 0.2 the 4.0 m ditch is crossed, at full throttle the
+  1.35 m step too); rest level 7.71e-5 m/s (was 7.07e-5); 30% slope median 1.54e-4, max 3.51e-3 (was 1.36e-4,
+  3.58e-3); fire at 0/9.7/19.7 deg hull vx least -0.066/-0.062/-0.055 m/s (the gun reaches 9.3 and 19.3 deg, the
+  arg is the order). The table above gave 1.5e-4 and -0.054, which the pre-merge binary also does not reproduce
+  (1.36e-4, -0.055): they were from an earlier state of the branch.
+- **Sand** (one run each, no spread taken): sinkage 3.0 m to the rock floor and 0.36 m/s at throttle 0.5 before
+  the merge, after it, and after the fix. Compaction (ADR 0102) is snow's, so sand still bears like a liquid (#240).
+  The rut figure moved -0.248, -1.632, -0.013 m across the three, with the "untouched" reference surface moving
+  3.89, 2.55, 3.86 m: the sand flowing into the pit dominates it, so it is not a measure until #240 lands.
 
 ## Firing at x10
 
