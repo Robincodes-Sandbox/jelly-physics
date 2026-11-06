@@ -22,8 +22,9 @@ pub struct Pores {
 
 impl Pores {
     /// The water content drained to field capacity: Twarakavi, Sakai and Simunek 2009 (Water Resources Research 45,
-    /// W10410, eq. 7), theta_r + (theta_s - theta_r) n^(-0.60 (2 + log10 Ks)), Ks in cm/day. The coefficients are from
-    /// memory of the paper (check). `k_sat_m_s` is the saturated conductivity for the pore fluid.
+    /// W10410, eq. 7, checked against the paper 6 Nov 2026), theta_r + (theta_s - theta_r) n^(-0.60 (2 + log10 Ks)),
+    /// Ks in cm/day, the negligible drainage flux 0.01 cm/d. `k_sat_m_s` is the saturated conductivity for the pore
+    /// fluid.
     pub fn field_capacity(&self, k_sat_m_s: f32) -> f32 {
         let ks_cm_day = (k_sat_m_s * 100.0 * 86_400.0).max(1e-6);
         let e = -0.60 * (2.0 + ks_cm_day.log10());

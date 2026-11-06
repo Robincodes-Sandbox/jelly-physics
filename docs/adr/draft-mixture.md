@@ -204,6 +204,30 @@ Robin accepted the draft's assumptions on questions 1, 2 and 4 and left mixing t
    grain dries, or snow melts. No dilution or blending between liquids for now; revisit if a rinse looks wrong.
 4. Stain strength: one tint and strength number per liquid row, so clear liquids (diesel) can still show.
 
+## Field capacity, checked (6 Nov 2026)
+
+Source opened: Twarakavi, N. K. C., Sakai, M. and Šimůnek, J. (2009), "An objective analysis of the dynamic nature of
+field capacity", Water Resources Research 45, W10410, doi 10.1029/2009WR007944 (authors' copy,
+https://www.pc-progress.com/Documents/Jirka/Twarakavi_et_al_WRR_2009_Field_Capacity.pdf, p. 8, read from the rendered
+page). Field capacity is the water content at which unit-gradient drainage falls to a negligible flux q_fc (their eq. 5,
+q_fc = Ks Se^l (1 - (1 - Se^(1/m))^m)^2). The empirical fit to it is
+
+    eq. 6:  S_fc = (theta_fc - theta_r) / (theta_s - theta_r) = n^(0.60 log10(q_fc / Ks))
+    eq. 7:  S_fc = n^(-0.60 (2 + log10 Ks)),   Ks in cm/d, q_fc = 0.01 cm/d
+
+`Pores::field_capacity` is eq. 7 term for term (theta_r + (theta_s - theta_r) n^(-0.60 (2 + log10 Ks)), Ks converted
+from m/s to cm/d), so nothing changes: water's field capacity moves by 0 in sand (0.0669), soil and loam.
+
+The mHM issue (git.ufz.de/mhm/mhm/-/issues/21, Marx 2018, read through the GitLab API) is about mHM's own code, not the
+paper: mHM computes theta_s n^x, which is eq. 7 with theta_r taken as 0 (its docstring says so); the reporter replaced
+it with n^x alone, which is S_fc, a saturation, not a water content. mHM's current `field_cap`
+(github.com/mhm-ufz/mHM, src/MPR/mo_mpr_soilmoist.f90) still has theta_s n^x. Neither discrepancy touches ours, which
+keeps theta_r as the paper does.
+
+Note for other liquids: eq. 7 fixes q_fc at 0.01 cm/d of the liquid's own volume flux, and Ks is the liquid's own
+(k rho_L g / mu_L), so a pair's field capacity comes from the same equation with no new number. The paper's credit
+belongs to Twarakavi, Sakai and Šimůnek; van Genuchten is the retention model, not an author.
+
 ## Open questions
 
 1. T_once = 120 s for "fills at once". It sets which liquids soak where (diesel into soil at 72 s is the one near
@@ -218,9 +242,8 @@ Robin accepted the draft's assumptions on questions 1, 2 and 4 and left mixing t
    darkening grows as the liquid's index nears the grain's) would cover it, one more liquid number.
 5. Snow at -5 C: water soaking in should freeze; heat is not handed over on absorption (known gap) and pore water
    does not freeze. Also d = 1 mm and the unchecked k.
-6. Twarakavi et al. 2009's field-capacity formula is still from memory; a UFZ mHM issue reports a coding
-   discrepancy in its eq. 7 (git.ufz.de/mhm/mhm/-/issues/21). It now sets oil's trapped amount too, so it should be
-   opened before M1.
+6. Twarakavi et al. 2009's field-capacity formula: checked against the paper, 6 Nov; see "Field capacity, checked"
+   below. The code was already right.
 7. Green-Ampt's dtheta is the porosity (dry bed). Using the room left is right for damp beds and two liquids but
    changes water on beds spawned damp by the slider.
 8. A pond of two liquids: each pass sees only its own liquid's head.
