@@ -2,7 +2,8 @@
 //! into a sand pit 3 m deep, stops in the middle of it, drives on and stops again. Reports the shoes' height against the
 //! ground on rock and on sand at rest (the sinkage), the rut left in the sand behind it from the particles, the speed
 //! it made on sand, and the cost of a tick.
-//! `cargo run --release -p jp-harness --example tanksand -- [throttle]`; `TANK_TRACE=1` prints the 10 Hz record.
+//! `cargo run --release -p jp-harness --example tanksand -- [throttle]`; `TANK_TRACE=1` prints the 10 Hz record,
+//! `TANK_SECS=n` stops at n s (90).
 
 use jp_gpu::{Input, Live};
 use jp_harness::bodies::Coupling;
@@ -62,7 +63,8 @@ fn main() {
         s.iter().sum::<f32>() / s.len().max(1) as f32 - surface
     };
     let centre = |sim: &jp_sim::Sim| sim.bodies.get(v0.hull).map_or(f32::NAN, |(b, p)| p.x_m + b.mask.w as f32 * 0.5 * S * p.cos);
-    for t in 0..(90 * hz) {
+    let secs: u32 = std::env::var("TANK_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(90);
+    for t in 0..(secs * hz) {
         let time = t as f32 * dt;
         since += dt;
         let x = centre(&sim);
