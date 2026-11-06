@@ -52,7 +52,7 @@ pub(crate) fn ops(
     let w4 = |n: u32| 4 * u64::from(n);
     let vsum = gpu.storage("viscosity sums", w4(2 * nc));
     // A row a body after the faces' three parts (visc_wall.wgsl `body_row`).
-    let fv = gpu.storage("viscous faces", w4(3 * nf + 8 * crate::MAX_BODIES as u32));
+    let fv = gpu.storage("viscous faces", w4(3 * nf + 16 * crate::MAX_BODIES as u32));
     let mut mats: Vec<[f32; 4]> = taken
         .viscosity
         .iter()

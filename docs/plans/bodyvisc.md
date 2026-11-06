@@ -30,6 +30,29 @@ it over.
   while it sank at 0.089. The push is now `add_force` for the coming step (F = m dv / dt, tau = I dw / dt), the late
   part's displacement kept, and the contact record takes the in-step push out. After it, velocity and motion agree
   (tar -0.0074 and -0.0074, disc -0.1076 and -0.1079).
+- **The late move stops at the ground** (`crates/bodies/src/late.rs`, pixel-game-4#219). The late part's move was a
+  `set_translation` through the ground: the objects 1b trace's grenade, at rest on the pool floor, was kicked
+  -0.4 and -0.3 m/s six frames late into the 8 px floor and removed as outflow. The move is swept with a shape cast
+  against the fixed colliders and stops a contact slop short of the first face. A hit on a face with ground behind
+  it (a seam between ground rectangles) stops it only if the whole move would also end deeper in the ground. Without
+  that rule a box kicked along the floor across the 256 px seam stopped at 0.0597 of 0.1 m. Test:
+  `rigid.rs` `a_late_push_into_the_ground_stops_at_the_ground`.
+
+## Cost
+
+`jp budget plankhoney --kernels`, a by-name workload made for the measurement and not committed: the plank
+workload with honey poured over it in place of water, so a body is in a viscous liquid. GPU 84 to 91 % busy (four
+other agents), so the figures are not a verdict. vbody a substep, at 16 sweeps (32 body rows):
+
+| version | vbody ms a substep | a dispatch |
+|---|---|---|
+| nine-row workgroup array (9 KB), nine tree sums | 5.6 | 0.175 |
+| one 256 row, nine sums | 0.617 | 0.019 |
+| A summed once in vopen, three sums in vbody | 0.454 | 0.014 |
+
+The 9 KB array was the cost by itself: stiffen, which uses two rows of it, took 0.160 ms with its entries loop
+removed, and 0.007 with a 512-float array of its own. The rest is the walk over the links. Caching them would need a
+link buffer, and the stage is at ten storage buffers.
 
 ## Cases (`crates/harness/tests/gpu_bodyvisc.rs`)
 
@@ -81,10 +104,14 @@ times the law and the honey disc from 1.33 to 1.01 at 73 Pa s.
 - Entries cap at 4096 a body (ADR 0042); `vbody` reads at most 16 rounds of 256. A body with more entry cells has
   the rest left out of its viscous row.
 - No CPU path: the CPU projection has no bodies in it yet (ADR 0042 backport).
+- `crates/bodies/src/lib.rs` is 441 lines (435 on master), the sweep in its own `late.rs`.
+- ADR draft: `docs/adr/draft-bodies-in-the-viscous-solve.md`.
 
 ## Status
 
 - [x] cases written, master numbers (commit 81b5e51)
 - [x] moving-wall coupling, body row, stiffening
 - [x] rapier lift fix
+- [x] late move swept against the ground (#219)
+- [x] workgroup reduction cost found and cut
 - [ ] gate, wasm, branch viewers, viewer-check

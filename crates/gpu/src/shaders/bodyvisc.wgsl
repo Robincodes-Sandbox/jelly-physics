@@ -31,17 +31,21 @@ struct Entry { cell: u32, turn: u32, jx: f32, jy: f32, jw: f32, slot: u32, p0: u
 const FN: f32 = 1024.0;
 const ROUNDS: u32 = 16u;
 
-// Nine rows of 256 for the tree sums: the six of sum a j j^T, then the three of sum a u j.
-var<workgroup> red: array<f32, 2304>;
+// One row of 256 for the tree sums, reused sum by sum: on Metal a workgroup array of nine rows (9 KB) cost about
+// 0.15 ms a dispatch whatever the kernel did with it, one of 256 a few microseconds.
+var<workgroup> red: array<f32, 256>;
 
-fn reduce(li: u32, rows: u32) {
+// The workgroup's sum of v, returned to every invocation. The opening barrier keeps a call from overwriting the
+// last call's sum before every invocation has read it.
+fn total(li: u32, v: f32) -> f32 {
+    workgroupBarrier();
+    red[li] = v;
     workgroupBarrier();
     for (var s = 128u; s > 0u; s >>= 1u) {
-        if (li < s) {
-            for (var q = 0u; q < rows; q++) { red[q * 256u + li] += red[q * 256u + li + s]; }
-        }
+        if (li < s) { red[li] += red[li + s]; }
         workgroupBarrier();
     }
+    return red[0];
 }
 
 // Before the body's gravity, each substep while a viscous liquid is in the box: the body's stiffness, the mean over
@@ -64,23 +68,29 @@ fn stiffen(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_inde
             }
         }
     }
-    red[li] = se; red[256u + li] = sn;
-    reduce(li, 2u);
+    let te = total(li, se);
+    let tn = total(li, sn);
     if (li == 0u) {
-        let s = select(1.0, red[0] / red[256], red[256] > 0.0);
+        let s = select(1.0, te / tn, tn > 0.0);
         bodies[b].pad = select(0u, bitcast<u32>(s), s > 1.0);
     }
 }
 
-// Before the sweeps: the body's row, its centre and its velocity as the pressure solve left it, twice.
+// Before the sweeps: the body's row, its centre and its velocity as the pressure solve left it, twice, and sum a j j^T,
+// which holds through the sweeps (mu and the fills are set before them).
 @compute @workgroup_size(256)
 fn vopen(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let b = wid.x;
-    if (li != 0u) { return; }
     let o = body_row(b);
+    if (li == 0u) { fv[o] = bodies[b].com.x; fv[o + 1u] = bodies[b].com.y; }
+    storageBarrier();
+    let m = walk(b, li);
+    var t = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for (var q = 0u; q < 6u; q++) { t[q] = total(li, m[q]); }
+    if (li != 0u) { return; }
     let x = vec3<f32>(bodies[b].v, bodies[b].w);
-    fv[o] = bodies[b].com.x; fv[o + 1u] = bodies[b].com.y;
     for (var q = 0u; q < 3u; q++) { fv[o + 2u + q] = x[q]; fv[o + 5u + q] = x[q]; }
+    for (var q = 0u; q < 6u; q++) { fv[o + 8u + q] = t[q]; }
 }
 
 fn u_face(i: i32, j: i32) -> u32 { return u32(j) * (P.nx + 1u) + u32(i); }
@@ -100,13 +110,11 @@ fn link(f: u32, g: u32, along: bool, n: i32, b: u32, m: ptr<function, array<f32,
     (*m)[6] += au * j.x; (*m)[7] += au * j.y; (*m)[8] += au * j.z;
 }
 
-// After each colour of a sweep: the body's row against the faces as they stand, solved for X. The links are found from
-// the body's entry cells, each once: across, the cell's face opposite the wall; along, the cell's two faces at right
-// angles, f with its neighbour g a cell into the wall, counted from the higher of f's cells where the wall beside it is
-// g's owner and from the lower only where it is not.
-@compute @workgroup_size(256)
-fn vbody(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
-    let b = wid.x;
+// The body's links, found from its entry cells, each once: across, the cell's face opposite the wall; along, the
+// cell's two faces at right angles, f with its neighbour g a cell into the wall, counted from the higher of f's cells
+// where the wall beside it is g's owner and from the lower only where it is not. This invocation's share of
+// (sum a j j^T as xx, xy, xw, yy, yw, ww; sum a u j).
+fn walk(b: u32, li: u32) -> array<f32, 9> {
     let first = bodies[b].first; let n = bodies[b].count;
     let own = b + 2u;
     var m = array<f32, 9>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
@@ -136,21 +144,28 @@ fn vbody(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index)
             }
         }
     }
-    for (var q = 0u; q < 9u; q++) { red[q * 256u + li] = m[q]; }
-    reduce(li, 9u);
+    return m;
+}
+
+// After each colour of a sweep: the body's row against the faces as they stand, solved for X, with vopen's
+// sum a j j^T.
+@compute @workgroup_size(256)
+fn vbody(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
+    let b = wid.x;
+    let m = walk(b, li);
+    var t = array<f32, 3>(0.0, 0.0, 0.0);
+    for (var q = 0u; q < 3u; q++) { t[q] = total(li, m[6u + q]); }
     if (li != 0u) { return; }
     // (I + W A) X = X0 + W s, W = (1/m, 1/m, 1/I): a fixed body (W = 0) keeps X0. Its determinant is at least 1.
     let o = body_row(b);
     let x0 = vec3<f32>(fv[o + 5u], fv[o + 6u], fv[o + 7u]);
     let w = vec3<f32>(bodies[b].im, bodies[b].im, bodies[b].ii);
-    let a = mat3x3<f32>(
-        vec3<f32>(red[0], red[256], red[512]),
-        vec3<f32>(red[256], red[768], red[1024]),
-        vec3<f32>(red[512], red[1024], red[1280]),
-    );
+    var s6 = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for (var q = 0u; q < 6u; q++) { s6[q] = fv[o + 8u + q]; }
+    let a = mat3x3<f32>(vec3<f32>(s6[0], s6[1], s6[2]), vec3<f32>(s6[1], s6[3], s6[4]), vec3<f32>(s6[2], s6[4], s6[5]));
     var k = mat3x3<f32>(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0));
     for (var q = 0u; q < 3u; q++) { k[q] += a[q] * w; }
-    let rhs = x0 + w * vec3<f32>(red[1536], red[1792], red[2048]);
+    let rhs = x0 + w * vec3<f32>(t[0], t[1], t[2]);
     let det = determinant(k);
     var x = x0;
     if (det >= 0.5 && det < 1e30) {

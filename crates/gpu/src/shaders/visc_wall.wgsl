@@ -33,8 +33,8 @@ fn wall_pull(f: u32, l: vec4<i32>, base: i32, n: i32) -> f32 {
 }
 
 // A body's row in fv's tail, after the faces' three parts: the centre of mass, the velocity and spin the sweeps see,
-// and those before the solve.
-const BODY_ROW: u32 = 8u;
+// those before the solve, and bodyvisc.wgsl's sum a j j^T (six), two spare.
+const BODY_ROW: u32 = 16u;
 fn body_row(b: u32) -> u32 { return 3u * nf() + BODY_ROW * b; }
 
 fn word_at(i: i32, j: i32) -> u32 {
