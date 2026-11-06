@@ -125,6 +125,8 @@ export class Debris {
       if (f.drop && f.out && wet) { this.view.liquid_trail(f.x, f.y, nx, ny, f.d); f.dead = true; continue; }
       if (!f.drop && this.occ && (this.liquid(f.x, f.y) || wet)) this.view.liquid_trail(f.x, f.y, nx, ny, f.d);
       f.a += f.w * real;
+      // A seed unburied (or spawned) on an open pixel is already out: only a piece still in the matter flies through it unchecked.
+      if (!f.out && !f.drop && this.occ && !this.solid(f.x, f.y)) f.out = true;
       if (!f.out) { f.out = !this.solid(nx, ny) && (!f.drop || !wet); f.x = nx; f.y = ny; continue; }
       // March the step in substeps of at most 1 px, so no chip tunnels a thin crust; a hit leaves it on the last open pixel.
       const dist = Math.hypot(nx - f.x, ny - f.y), n = Math.max(1, Math.ceil(dist / SUB_PX));

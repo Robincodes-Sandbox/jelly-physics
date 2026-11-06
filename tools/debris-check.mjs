@@ -80,7 +80,7 @@ try {
     const sol = (o, x, y) => { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= w || yi >= ht) return yi < 0; const v = o[yi * w + xi]; return v === 1 || v === 2; };
     const by = new Map();
     for (const r of T.rec) { if (!by.has(r[0])) by.set(r[0], []); by.get(r[0]).push(r); }
-    let n = 0, landed = 0, landOpen = 0, landBelow = 0, landAny = 0, endInside = 0, everInside = 0, spawnInside = 0, tunnel = 0, crossed = 0, neverLanded = 0, finished = 0;
+    let n = 0, released = 0, nlInside = 0, nlOpen = 0, landed = 0, landOpen = 0, landBelow = 0, landAny = 0, endInside = 0, everInside = 0, spawnInside = 0, tunnel = 0, crossed = 0, neverLanded = 0, finished = 0;
     const rests = [], flights = [];
     const last = performance.now();
     for (const [, rs0] of by) {
@@ -106,7 +106,8 @@ try {
       const li = rs.findIndex((r) => r[1] === 'landed');
       const end = rs[rs.length - 1], eo = T.occs[end[5]];
       if (eo && sol(eo, end[2], end[3])) endInside++;
-      if (li < 0) { neverLanded++; flights.push((end[4] - rs[0][4]) / 1000); continue; }
+      for (let i = 1; i < rs.length; i++) if (rs[i - 1][1] === 'landed' && rs[i][1] === 'flying') { released++; break; }
+      if (li < 0) { neverLanded++; if (eo && sol(eo, end[2], end[3])) nlInside++; else nlOpen++; flights.push((end[4] - rs[0][4]) / 1000); continue; }
       landed++;
       const L = rs[li], lo = T.occs[L[5]];
       if (lo && !sol(lo, L[2], L[3])) landOpen++;
@@ -116,7 +117,7 @@ try {
       if (end[4] < performance.now() - 500) { finished++; rests.push((end[4] - L[4]) / 1000); }
     }
     const med = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? +a[a.length >> 1].toFixed(2) : null; };
-    return { pieces: n, spawnInside, landed, neverLanded, landOpen, landBelowSolid: landBelow, landAdjSolid: landAny, endInside, everInside, crossedAny: crossed, tunnel12px: tunnel, restSecMedian: med(rests), restSecMin: rests.length ? +Math.min(...rests).toFixed(2) : null, restSecMax: rests.length ? +Math.max(...rests).toFixed(2) : null, restedCount: rests.length, flightSecMedian: med(flights) };
+    return { released, neverLandedInside: nlInside, neverLandedOpen: nlOpen, pieces: n, spawnInside, landed, neverLanded, landOpen, landBelowSolid: landBelow, landAdjSolid: landAny, endInside, everInside, crossedAny: crossed, tunnel12px: tunnel, restSecMedian: med(rests), restSecMin: rests.length ? +Math.min(...rests).toFixed(2) : null, restSecMax: rests.length ? +Math.max(...rests).toFixed(2) : null, restedCount: rests.length, flightSecMedian: med(flights) };
   });
   console.log(material, gun, 'below', below, 'saved', out);
   console.log(JSON.stringify(r));
