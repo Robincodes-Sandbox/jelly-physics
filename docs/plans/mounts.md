@@ -30,8 +30,12 @@ https://pixel-game-4.projects.localhost/b/mounts/?scale=10&start=tankfield
   step in gpuFrame; gamepad.js RT held, RB/LB; starts.js `turret` rows (tankfield 209, x1 `turret` start).
 - Done (d902cf4): built wasm. (0e81003): tools/mount-check.mjs, pad-check and tank-check ported.
 - ADR 0104 written.
-- Next: gate result; publish (`tools/branch-viewers.sh mounts` from ~/Projects/pixel-game-4, cmp the wasm); run
-  viewer-check, pad-check, tank-check, mount-check at /b/mounts/ and ?scale=10&start=tankfield; fix what they show.
+- Verified (b6cefe1 and the tank-check fix after): gate green (242 passed, 0 failed, 5 ignored); published to
+  /b/mounts/, wasm cmp same; mount-check 23/23 PASS, tank-check 19/19, pad-check 87 ok 0 MISS, viewer-check rc 0 at
+  /b/mounts/ and ?scale=10&start=tankfield. Stills: /tmp/mounts-stills/ (tank1-aimed, tank1-fired, turret1-driven).
+- Seen in the stills, not fixed: the tankfield turret's stand leans about 20 degrees (it lands on the grade's edge at
+  x 209); the hose cursor's drop icon still draws over the aim ring while driving; the weapon panel sits under the
+  host.
 - Not ported (fail at `jpGuns.pick`): guns-r6, guns-probe, guns-pile, guns-mass, guns-speed, guns-stills, strip,
   debris-check, objects-record. ADR 0104 says how.
 
