@@ -17,7 +17,7 @@ tests committed and pushed as 4739e60. Native mask-flight/contact, calm handover
 rendering are now a checkpoint in progress; full details and remaining work are in `docs/plans/objects.md`.
 10 bodies, 56 play, 4 sim and 24 character tests plus static shader validation pass. Partial fuel-cell drains,
 CG/inertia updates, exact fragment/retirement/outflow accounting and an explicit charge point are included.
-GPU runtime/strips/gate/browser checks are still pending; rebuild the web after the latest follow-up. gpuwait is
+Follow-up 9f2fbd6 and its browser rebuild are complete. GPU runtime/strips/gate/browser checks are still pending. gpuwait is
 occupied by other agents' intentional waits: Robin answered to keep waiting (#201), and they remain untouched.
 No slice has merged and 1c–1g are not started. The rocket still has its old motor until 1c.
 

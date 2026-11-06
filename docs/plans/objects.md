@@ -67,11 +67,11 @@ Foundation committed/pushed as 4739e60 after merge 942a71d. Native mask-flight/c
   The unsandboxed idle check is blocked by other agents' waiting wrappers (spray 43608/50790, spawntemp 50878), whose
   command lines match gpuwait. Robin answered that these waits are intentional: keep waiting, leave them
   untouched (#201 answered/closed). A 900 s idle wait expired without launching a GPU job; another bounded wait
-  is running. The web builds completed once at bdd91fc; rebuild after the fuel/accounting follow-up before publishing.
+  is running. Follow-up 9f2fbd6 and its single/threaded/WebGPU browser rebuild are complete; GPU runtime verification
+  still waits on gpuwait before publication.
 
-Next, before 1b can merge: finish thermal/terminal accounting review, native
-impact/rolling evidence for three seeds; run `aabench_objects_env`, high GPU cost measurements and strips after
-gpuwait clears; build the web, publish the branch viewer and run all required gate/browser/game checks. The current
+Next, before 1b can merge: run `aabench_objects_env`, record flight evidence for three seeds, high GPU cost
+measurements and strips after gpuwait clears; publish the branch viewer and run all required gate/browser/game checks. The current
 rocket motor remains its old 5-to-8 m/s/holds_weight model until 1c; do not claim real RPG forces yet. Mounts,
 tank, sprayer and damage are not started. Master has not been changed by this checkpoint.
 
