@@ -38,6 +38,7 @@ export class Mount {
     this.letGo();
     this.sel = i;
     this.heldFor = 0;
+    this.pending = false;
   }
 
   cycle(d = 1) { this.select((this.sel + d + this.weapons.length) % this.weapons.length); }
@@ -57,6 +58,7 @@ export class Mount {
     const w = this.weapon();
     if (!row) return;
     if (w.row === 'laser') {
+      this.pending = false;
       if (this.on) { this.front?.beam(row.muzzle[0], row.muzzle[1], row.bore * Math.PI / 180); this.beaming = true; w.shots++; }
       return;
     }

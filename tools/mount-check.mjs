@@ -57,7 +57,20 @@ try {
   }
   series('tank1-lay', lay);
   const last = lay.at(-1);
-  check('Tank 1 lays its bore on the pointer within 1 degree', !!last && near(last.bore, last.want) < 1, last);
+  // Within its limits the bore goes to the pointer; past them it stops at the nearer one (the tank's +20 here).
+  const top = last && last.limits[1], inside = last && last.wanted < top - 0.5;
+  check('Tank 1 lays its bore on the pointer, or on its limit past it, within 1 degree', !!last && (inside ? near(last.bore, last.want) < 1 : last.want > top && Math.abs(last.wanted - top) < 0.5 && Math.abs(last.bore - last.wanted) < 1.5), last);
+  // A point inside the limits: the bore follows it there.
+  await page.mouse.move(...at(0.75, 0.62));
+  const lay2 = [];
+  for (let t = 0; t < 30; t++) {
+    const m = by(await mounts(), 'Tank 1');
+    if (m.row?.target) lay2.push({ t: +m.t.toFixed(2), bore: +m.row.bore.toFixed(2), want: +wantDeg(m.row).toFixed(2), wanted: m.row.wanted, limits: m.row.limits });
+    await wait(100);
+  }
+  series('tank1-lay-inside', lay2);
+  const l2 = lay2.at(-1);
+  check('inside its limits the bore is on the pointer within 1 degree', !!l2 && near(l2.bore, l2.want) < 1, l2);
   check('the bore slews at a finite rate (not a jump)', lay.length > 5 && near(lay[0].bore, lay[0].want) > near(last.bore, last.want), { first: lay[0], last });
 
   // A click fires one round of the main gun; the others' counts and hulls do not move.
