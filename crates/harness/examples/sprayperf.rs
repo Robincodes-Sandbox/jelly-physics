@@ -1,5 +1,5 @@
 //! Tick cost of the granular hose closure (#179): `sprayperf scene [ticks]`, scene `spray` (gravel hose, normal
-//! pressure, measured while pouring), `heap` (the same hose for 5 s, then 5 s at rest, measured with no jet) or `water`
+//! pressure, measured while pouring), `high` (the same at high pressure), `heap` (the same hose for 5 s, then 5 s at rest, measured with no jet) or `water`
 //! (a water hose, measured while pouring). Same sandbox, canvas and nozzle as `spraymeasure`. Prints the waited tick
 //! (CPU wall time to the GPU finishing, median and spread), substeps, and one substep and the heat pass timed on the
 //! GPU by phase and kernel (medians of five timings). Uses only the API master has, so it builds there unchanged.
@@ -9,7 +9,6 @@ use jp_harness::scenes::{SceneId, WALL};
 
 const CANVAS: (u32, u32) = (1225, 672);
 const WIDTH: u32 = 8;
-const STEP: f32 = 6.0;
 const DROP_M: f32 = 3.0;
 const POUR_TICKS: u32 = 300;
 const REST_TICKS: u32 = 300;
@@ -24,11 +23,13 @@ fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().collect();
     let scene = a.get(1).map(String::as_str).unwrap_or("spray");
     let measure: u32 = a.get(2).and_then(|v| v.parse().ok()).unwrap_or(120);
-    let (material, rest) = match scene {
-        "spray" => ("gravel", 0),
-        "heap" => ("gravel", REST_TICKS),
-        "water" => ("water", 0),
-        _ => return Err("scene spray | heap | water".into()),
+    // Pressure steps of 23 on the hose slider, as spraymeasure's normal and high rows.
+    let (material, rest, step) = match scene {
+        "spray" => ("gravel", 0, 6.0),
+        "high" => ("gravel", 0, 23.0),
+        "heap" => ("gravel", REST_TICKS, 6.0),
+        "water" => ("water", 0, 6.0),
+        _ => return Err("scene spray | high | heap | water".into()),
     };
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     let m = sim.table.id(material).ok_or("no such material")?;
@@ -42,7 +43,7 @@ fn main() -> Result<(), String> {
     let scale = (CANVAS.0 as f32 / look.w as f32).min(CANVAS.1 as f32 / look.h as f32);
     let off = [0.5 * (CANVAS.0 as f32 - look.w as f32 * scale), 0.5 * (CANVAS.1 as f32 - look.h as f32 * scale)];
     let [lo, hi] = live.hose_range(dt, WIDTH);
-    let pressure_pa = lo * (hi / lo).powf(STEP / 23.0);
+    let pressure_pa = lo * (hi / lo).powf(step / 23.0);
     let hose = Input {
         x: off[0] + (nozzle[0] / s - look.x0 as f32) * scale,
         y: off[1] + (look.h as f32 + look.y0 as f32 - nozzle[1] / s) * scale,
