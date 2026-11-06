@@ -17,6 +17,7 @@ mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
 pub use look::{Look, Overlay, Smoothing};
+pub use picture::ViewPixels;
 pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
@@ -172,6 +173,8 @@ pub struct Live {
     colours: wgpu::Buffer,
     /// The flats' surfaces for the 3D look, a row and a colour per flat and column (`surface.wgsl`).
     surf: wgpu::Buffer,
+    /// view.wgsl's flags, tags and image (`picture.rs` `read_view`).
+    pixels: [wgpu::Buffer; 3],
     /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
     erase_buf: wgpu::Buffer,
     erase: Vec<([f32; 4], [f32; 4])>,
@@ -286,7 +289,7 @@ impl Live {
         let prov_draw = provenance::pipeline(&matter.gpu.device);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
-        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf } =
+        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf, pixels } =
             look::build(&mut matter, &mut ctl, &ctl_buf, [&draw, &prov_draw], &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + 2 * edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
@@ -336,6 +339,7 @@ impl Live {
             look: blank,
             colours,
             surf,
+            pixels,
             erase_buf,
             erase: Vec::new(),
             placed: Vec::new(),

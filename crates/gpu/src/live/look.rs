@@ -51,7 +51,7 @@ impl Look {
 }
 
 /// An opaque colour as the shaders unpack it.
-fn rgba(c: [u8; 3]) -> u32 {
+pub(super) fn rgba(c: [u8; 3]) -> u32 {
     u32::from(c[0]) | u32::from(c[1]) << 8 | u32::from(c[2]) << 16 | 0xff00_0000
 }
 
@@ -164,6 +164,8 @@ pub(super) struct Built {
     pub prov_bind: wgpu::BindGroup,
     pub colours: wgpu::Buffer,
     pub surf: wgpu::Buffer,
+    /// view.wgsl's flags, tags and image, for `read_view`.
+    pub pixels: [wgpu::Buffer; 3],
 }
 
 /// The view's buffers and kernels for `view`, with the control block set to it.
@@ -275,7 +277,7 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
     let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep, &dens]);
-    Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf }
+    Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf, pixels: [flags, tag, img] }
 }
 
 impl Live {
@@ -331,8 +333,8 @@ impl Live {
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
         let b = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, [&self.draw, &self.prov_draw], look);
-        (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf) =
-            (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf);
+        (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf, self.pixels) =
+            (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf, b.pixels);
         self.look = look.clone();
         self.cross = super::cross::Cross::build(&mut self.matter, &self.ctl, look, &self.tally, self.cross.on);
         self.stamps.forget();

@@ -57,6 +57,67 @@ impl Live {
     }
 }
 
+/// What view.wgsl drew on each pixel of its rectangle, from its own words rather than the colours: `w` by `h` world
+/// pixels from the look's (x0, y0), rows from the bottom, y up, as the kernels index them.
+pub struct ViewPixels {
+    pub w: u32,
+    pub h: u32,
+    /// `flags`: DENSE 1, LIQUID 2, SPRAY 8, a drawn grain's material plus one in bits 8 to 13.
+    pub flags: Vec<u32>,
+    /// The last liquid particle to splat on the pixel, as (index + 1) << 6 | material; 0 for none.
+    pub liquid: Vec<u32>,
+    /// The last grain in the pixel, its index plus one; 0 for none.
+    pub grain: Vec<u32>,
+    pub img: Vec<u32>,
+}
+
+impl ViewPixels {
+    /// Pixel c drawn in a liquid's colours: the liquid's body, a drop, or an empty pixel `drops` filled from the liquid
+    /// (no grain drawn, not the background). `bg` is `view_origin`'s background word. Terrain counts too: check it apart.
+    pub fn liquid_drawn(&self, c: usize, bg: u32) -> bool {
+        let f = self.flags[c];
+        if (f >> 8) & 63 != 0 {
+            return false;
+        }
+        f & (2 | 8) != 0 || (self.img[c] & 0xff_ffff) != (bg & 0xff_ffff) && self.img[c] != 0
+    }
+}
+
+impl Live {
+    /// The view's own words after drawing the picture as it stands (`ViewPixels`). Waits for the GPU; for checks.
+    pub fn read_view(&self) -> Result<ViewPixels, String> {
+        let g = &self.matter.gpu;
+        let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("read view") });
+        {
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
+            g.encode(&mut pass, self.view_kernels());
+        }
+        g.queue.submit([enc.finish()]);
+        let (w, h) = (self.ctl.vw, self.ctl.vh);
+        let np = u64::from(w * h);
+        let words = |b: &wgpu::Buffer, n: u64| -> Result<Vec<u32>, String> { Ok(bytemuck::cast_slice::<u8, u32>(&g.read(b, 4 * n)?).to_vec()) };
+        let [flags, tag, img] = &self.pixels;
+        let flags = words(flags, np)?;
+        let tags = words(tag, 3 * np)?;
+        let img = words(img, np)?;
+        let n = np as usize;
+        Ok(ViewPixels { w, h, flags, liquid: tags[..n].to_vec(), grain: tags[2 * n..].to_vec(), img })
+    }
+
+    /// The look's rectangle origin in world pixels and its background colour, for `ViewPixels`.
+    pub fn view_origin(&self) -> (i32, i32, u32) {
+        (self.ctl.vx0, self.ctl.vy0, super::look::rgba(self.look.background))
+    }
+
+    /// The surface pixel the pointer must be at to act on world pixel (x, y), y up: `to_world`'s inverse in the plain
+    /// view (one flat).
+    pub fn screen_at(&self, x: f32, y: f32) -> (f32, f32) {
+        let c = &self.ctl;
+        let (fx, fy) = (x - c.vx0 as f32, y - c.vy0 as f32);
+        (c.offx + fx * c.scale, c.offy + (c.fh - fy) * c.scale)
+    }
+}
+
 impl Live {
     /// Milliseconds a draw of the picture to the screen takes at the surface's size: `n` draws in one submission,
     /// waited for, the wall time over `n`. For comparing draws (ADR 0079), not an exact GPU time.
