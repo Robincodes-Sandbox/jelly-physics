@@ -177,15 +177,28 @@ t128/128/123, y 10.99/10.98/13.69 (wall 8 px); source equals owned units every t
 Gate green 225/0/5; build-web reproducible (no artifact diff); branch viewer 249edef; viewer-check clean;
 layout-check ok at all five sizes.
 
-**Blocker: pad-check MISS "launcher: RT fires a grenade" ({"flying":0}); master passes the same check.**
-pad-check fires the launcher with the cursor on the box floor (its earlier "RT pours with the circle on the floor",
-y 0) and samples `jpGuns.nades` 200 ms later. The 1b mask grenade fired level from y 0 falls below the box in its
-first tick and the boundary game choice (#174, step.rs: a finite round leaving the sandbox initiates) bursts it.
-Native reproduction, launcher fired level from x 300 in the objects test Grid: from y 0 it bursts at tick 0, from
-y 0.5 at tick 3, from y 2 at tick 11, from y 5 at tick 21. Master's legacy grenade stays in the box there. Not
-fixed: the brief says stop and report. Choices for whoever decides: the muzzle lifted clear of the floor, the
-boundary rule applied only to the top and sides, or the check firing from mid-box. game-check not yet run; master
-not fast-forwarded; #184/#207 not moved to review.
+**pad-check MISS "launcher: RT fires a grenade" ({"flying":0}); master passes the same check.** First reading: the
+cursor on the box floor (y 0) puts the grenade inside the floor wall. Overseer: lift the muzzle clear, leave #174
+and pad-check alone. Done in 8095e59 and 95a640d: `contact::clear` and `step.rs` `clear_spawn` move any launched
+mask (grenade, launcher, RPG) along its aim, else straight up, to the first half-pixel step whose centre is in the
+box and whose whole mask is out of solid ground (cells past the box read as free, so a muzzle aimed down must not
+walk out through the bottom). Laws in `crates/play/tests/objects.rs`: fired level from y 0/2/5 over an 8 px rock
+floor it starts at y 9.39, never goes below 9.02, skids, tumbles off the rock (spin about -1400 rad/s) and bursts in
+the air at tick 94 when the 1.5 s contact fuze runs out, never at an edge; aimed 60 degrees down over 4 px and 8 px
+floors it is still flying after 12 ticks; the RPG fired level from y 0 starts at y 8.99. Gate 227/0/5.
+
+**The MISS remains, for a different reason (6 Nov, data from the browser).** Sampled `jpGuns` per frame and
+`GpuView::material_at` on /b/objects/ and on master: the launcher fires from world (331, 0) at aim -2.62 rad (down
+and left; the -1.047 pad-check reports is the hose's). pad-check's rifle burst just before it ("RT held fires more
+than once", same muzzle, same aim) has shot a hole clean through the 4 px low-quality rock floor at x 326-343, and the
+hose's water lies in it. The grenade starts in that hole in open air, so nothing is in solid ground and the spawn
+rightly leaves it; aimed down it leaves the box through the hole in its first tick and #174 bursts it at (314, 0.8).
+Master has the same hole: there the legacy grenade reflects off the box edge, (333, 0) to (327.4, 3.1) to (336.2, 9),
+so it is still flying at 200 ms. The difference is the boundary rule, not the spawn. Choices for whoever decides: box
+walls that rounds cannot break, a box edge that reflects (rather than initiates) where it is a floor, or the check
+firing the launcher before the rifle or aimed up. With `slow` gone (#217) the round leaves 4x sooner, so the choice
+stands either way. game-check: only the known WRONGs (walk, fire-recoil, blast-ground, pool); layout-check ok;
+viewer-check clean; branch viewer 95a640d. Master not fast-forwarded; #184/#207 not moved to review.
 
 ### 1c resume point, for a Claude agent
 
