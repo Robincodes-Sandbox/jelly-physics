@@ -119,8 +119,32 @@ Other placements, read for the same fault (6 Nov):
 
 ## Next steps
 
-0. Gate, suites on and off, build-web, publish, viewer-check, then rerun probe run 5 on /b/wisp/ and check `dup`
-   stays 0. Results go below as they land.
+0. Find the second, smaller source of stacks by the right-hand tank (results below), then rerun the probe.
+
+### Results of the fix (6 Nov)
+
+- Gate green at be11c1f: 240 passed, 0 failed, 5 ignored. That needed `gpu_bodyvisc`'s water sink reference moved
+  from 1.462 to 1.595 m/s (separate commit, band unchanged at 0.0715). With the fix off on this base it reads 1.432;
+  with it on, 1.595, nearer the inertial terminal 1.67. Worth a look before merging.
+- Suites liquid, granular, rest, settle, melt and bodies with the fix off and on: identical PASS/WRONG lists, no
+  flips. The WRONGs (rest heaps' flicker and us_pixel, settle heap/gate/drain/sand-on-water, granular sand-repose,
+  flour/water, soil-on-snow, phase/sand-melts-to-glass, bodies/slide) are there with the fix off too.
+- build-web --single: only the GPU wasm changed (jp.wasm identical, so the CPU path is unchanged). Published as
+  /b/wisp/ at 3cab08c, both wasm files cmp-identical, viewer-check clean.
+- Probe run 6 on https://pixel-game-4.projects.localhost/b/wisp/?scale=10&start=tankfield (60 s pour, 60 s watch,
+  HIGH), against run 5 on master:
+
+| | run 5, master | run 6, fix |
+|---|---|---|
+| first duplicates | 21.8 s, during the pour | 63.1 s, after the pour |
+| at the pour's end (63 s) | 903 particles in 70 groups | 0 |
+| at 126 s | 3143 in 226 groups, biggest 323 | 175 in 46 groups, biggest 74 |
+
+  What is left is a second source, all by the right-hand tank (x 700-765, y 70-110 world pixels): sand (material 3)
+  at rest at (705.00, 77.36), growing from 2 at 63 s to 74, and molten glass (37) at (759, 105) and (761, 100), at
+  v about 0. Run 5 had its largest stacks in the same place (258 at (714.15, 107.89)). Not push: push now gives
+  every particle its own place. Unread suspects: how the vehicle's tracks and hull meet the matter (vehicle.rs, off
+  limits to this branch), and whatever puts particles on exact pixel corners at rest.
 1. Re-run `tools/wisp-probe.mjs` with the cluster filter widened to the walls and the full per-particle record of
    any particle over 10 m/s in the watch phase (id-less, so track by nearest neighbour between samples); find
    where the fast ones start (the pool's surface, the tank, the wall) and what is under them (`Field.code`).
