@@ -53,7 +53,8 @@ fn motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units() {
     let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
     p.fire(k, 100.0, 300.0, 0.0);
     let mut initial_cg = None;
-    for _ in 0..350 {
+    // 1.46 s, past the motor's 1.2 s burn: 350 ticks on the 4x slowed clock before #217, 88 at real time.
+    for _ in 0..88 {
         p.fly(&mut m, DT);
         let o = p.flight.nades[0].object.as_ref().unwrap();
         initial_cg.get_or_insert(o.mass.com_m[0]);
@@ -440,7 +441,8 @@ fn a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight() {
             p.guns[k].fuse_s = Some(10.0);
             p.fire(k, 84.0, 109.6, aim);
             let (mut held, mut last) = (0, [f32::NAN; 2]);
-            for t in 0..240 {
+            // 1 s, and a freeze held 2 ticks: 240 and 10 on the 4x slowed clock before #217, rounded to the stricter side.
+            for t in 0..60 {
                 p.fly(&mut m, DT);
                 m.rigid_step();
                 let Some(n) = p.flight.nades.first() else { break };
@@ -448,7 +450,7 @@ fn a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight() {
                 let moved = (n.x - last[0]).hypot(n.y - last[1]);
                 last = [n.x, n.y];
                 held = if matches!(o.motion, Motion::Flight(_)) && n.v[0].hypot(n.v[1]) > 1.0 && moved < 1e-3 { held + 1 } else { 0 };
-                if held == 10 {
+                if held == 2 {
                     stuck.push((seed, aim.to_degrees(), t, n.x, n.y, n.v));
                     break;
                 }

@@ -7,10 +7,6 @@
 #   pellets       rounds a shot
 #   diameter_mm   the round's calibre, which sets its frontal area for Poncelet drag (jp-play impact.rs)
 #   propellant_g  powder burnt per shot; its gas blasts loose matter near the muzzle
-#   slow          A GAME CHOICE (pixel-game-4#178, Robin 4 Nov: "moving too fast ... slow down 4x"): the round flies
-#                 `slow` times slower than speed_m_s, under full gravity, and carries the real speed (slow times its
-#                 flight speed) into what it strikes, so its damage, depth, embedding and debris are the real round's.
-#                 Default 1
 #   fuse_s        a fused gun throws a grenade that bursts after this long into `frags` fragments of `frag_mass_kg`
 #                 at `frag_speed_m_s`, spread evenly round the circle
 
@@ -23,9 +19,6 @@ spread_rad = 0.012
 pellets = 1
 diameter_mm = 5.7
 propellant_g = 3.0
-# A GAME CHOICE: flies at 225 m/s (real 900), about 250 px a tick, so it is seen for two ticks across the sandbox; it
-# strikes at the real speed.
-slow = 4.0
 source = "5.56 mm rifle round: 4 g at about 900 m/s, at an M4's cyclic rate of 780 rpm (13 a second)"
 
 [[gun]]
@@ -37,8 +30,6 @@ spread_rad = 0.07
 pellets = 9
 diameter_mm = 8.4
 propellant_g = 2.0
-# A GAME CHOICE: the pellets fly at 100 m/s (real 400) and strike at the real speed.
-slow = 4.0
 source = "00 buckshot: nine pellets of about 3.5 g at about 400 m/s"
 
 [[gun]]
@@ -83,8 +74,6 @@ spread_rad = 0.015
 pellets = 1
 diameter_mm = 9.0
 propellant_g = 0.4
-# A GAME CHOICE: flies at 90 m/s (real 360) and strikes at the real speed.
-slow = 4.0
 source = "9 mm Parabellum, 124 grain: 8 g at about 360 m/s; semi-automatic, so a shot a press, 5 a second only as fast as a finger pulls"
 
 # The grenade launcher: an ogive/cylinder mask (ADR 0096); contact starts the game countdown. Poncelet resistance
@@ -110,9 +99,7 @@ frag_diameter_mm = 5.0
 trail_soot_kg_m = 5.0e-6
 trail_heat_j_m = 2000.0
 trail_radius_m = 0.03
-# GAME CHOICE: 19 m/s visible, 76 m/s physical. Mask flight now uses one physical clock, including gravity;
-# calm handover ends slowdown. The marker trail is laid a metre of actual path.
-slow = 4.0
+# The marker trail is laid a metre of actual path.
 source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked. 76 m/s is the 40x46 mm's muzzle speed; the high-velocity 40x53 mm (Mk 19, belt-fed) leaves at about 241 m/s, 3.2 times faster and 10 times the energy, and would seat about 2.5 times deeper in sand"
 
 # The rocket (pixel-game-4#112, #174): out of the tube at the booster's speed, its motor alight from the launch pushing
@@ -122,8 +109,7 @@ source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, abou
 # m/s at burn-out, about a second across the 6 m sandbox; the motor carries its weight while it burns (`holds_weight`;
 # a real rocket this slow would fall 5 m in that second) and lays a thick smoke (`soot_kg_kg` 0.5, real double-base
 # leaves about 1 percent). The real round: 115 m/s from the tube, about 300 m/s at burn-out, lit 11 m out.
-# A GAME CHOICE on top (#178): slowed 4 times again, it flies at 1.25 m/s out of the tube and 2 m/s at burn-out, its
-# motor's 1.2 s burning over 4.8 s of play and laying the same smoke a metre; about 3.5 s across the sandbox.
+# Since #217 it flies at these speeds on the world tick, no clock of its own; #186 replaces it with the real round.
 # A GAME CHOICE (#178): drawn and sized a third of the RPG-7's, the warhead 28 mm across (real 85); its charge, and so
 # the explosion, is the real one's.
 [gun.object]
@@ -146,7 +132,6 @@ name = "rocket"
 rate_hz = 0.5
 mass_kg = 2.6
 speed_m_s = 5.0
-slow = 4.0
 spread_rad = 0.004
 pellets = 1
 diameter_mm = 28.3

@@ -43,15 +43,7 @@ pub struct Gun {
     pub trail_heat_j_m: f32,
     #[serde(default = "trail_m")]
     pub trail_radius_m: f32,
-    /// A GAME CHOICE (pixel-game-4#178): the round flies `slow` times slower than `speed_m_s` under full gravity, and
-    /// carries its real speed (`slow` times its flight speed) into whatever it strikes, so the hit is the real round's.
-    #[serde(default = "one")]
-    pub slow: f32,
     pub source: String,
-}
-
-fn one() -> f32 {
-    1.0
 }
 
 fn frag_mm() -> f32 {
@@ -86,7 +78,6 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
             return Err(format!("guns.toml: {}'s motor has a value out of range", g.name));
         }
         if !finite
-            || !(g.slow.is_finite() && g.slow >= 1.0)
             || g.mass_kg <= 0.0
             || g.diameter_mm <= 0.0
             || g.pellets == 0

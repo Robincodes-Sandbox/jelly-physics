@@ -40,7 +40,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
     if coupled {
         p.travelled_m += (n.x - previous[0]).hypot(n.y - previous[1]) * m.pixel_m();
     }
-    let mut dt = if coupled { dt_game } else { dt_game / gun.slow };
+    let mut dt = dt_game;
     if p.contacted && row.fuze == Fuze::Delay && n.armed {
         dt = dt.min(n.fuse_s.max(0.0));
     }

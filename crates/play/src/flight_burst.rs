@@ -68,7 +68,6 @@ impl Flight {
                     x: at[0],
                     y: at[1],
                     v: [inherited[0] + sign * relative[0], inherited[1] + sign * relative[1]],
-                    slow: 1.0,
                     mass_kg: mass_kg as f32,
                     diameter_m: gun.frag_diameter_mm * 1e-3,
                     age_s: 0.0,

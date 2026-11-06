@@ -96,8 +96,7 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
     p.guns[k].spread_rad = 0.0;
     p.fire(k, 10.0, 300.0, 0.0);
     let speed = |p: &Play| p.flight.nades[0].v[0].hypot(p.flight.nades[0].v[1]);
-    // Slowed (#178), its clock runs `slow` times slower than the game's: the burn lasts `slow` times as many ticks.
-    let burn_ticks = ((mo.delay_s + mo.burn_s) * gun.slow / DT).ceil() as usize;
+    let burn_ticks = ((mo.delay_s + mo.burn_s) / DT).ceil() as usize;
     let (mut lit, mut out, mut puffs, mut x_first) = (None, None, 0usize, None);
     for _ in 0..burn_ticks + 2 {
         let age = p.flight.nades[0].age_s;
@@ -117,9 +116,9 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
         x_first.get_or_insert(p.flight.nades[0].x - x0);
         assert!(!p.flight.nades[0].stuck, "struck something at {}", p.flight.nades[0].x);
     }
-    // It flies at the real speed over `slow`: the first tick's step in pixels.
+    // It flies at its real speed on the world tick (#217): the first tick's step in pixels.
     let step = x_first.unwrap();
-    let want = gun.speed_m_s / gun.slow * DT / PIXEL_M;
+    let want = gun.speed_m_s * DT / PIXEL_M;
     assert!((step / want - 1.0).abs() < 0.05, "first tick {step} px against {want}");
     let (lit, out) = (lit.unwrap(), out.unwrap());
     let gained = out - lit;
@@ -129,7 +128,7 @@ fn the_motor_takes_the_rocket_from_the_boosters_speed_to_its_burn_out_speed_by_t
     // The motor holds its weight: level all through the burn.
     assert!((p.flight.nades[0].y - 300.0).abs() < 0.5, "fell to {}", p.flight.nades[0].y);
     // Each tick of the burn lays its exhaust along the path.
-    assert!(puffs * 10 >= (mo.burn_s * gun.slow / DT) as usize * 9, "{puffs} exhaust puffs over {burn_ticks} ticks");
+    assert!(puffs * 10 >= (mo.burn_s / DT) as usize * 9, "{puffs} exhaust puffs over {burn_ticks} ticks");
 }
 
 #[test]
