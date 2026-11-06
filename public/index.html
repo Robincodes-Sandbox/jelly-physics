@@ -53,8 +53,8 @@ body.pad header .pad-hint{display:block}
 [data-key]{position:relative}
 [data-key]::after{content:attr(data-key);position:absolute;right:-1px;bottom:-1px;min-width:7px;padding:0 2px;font-size:9px;line-height:11px;text-align:center;background:var(--bg);border:1px solid var(--line);color:var(--ink);pointer-events:none;z-index:1}
 button:disabled[data-key]::after{color:var(--dim)}
-/* The materials: ten on the digits, then ten on shift and the same digits, one run four to a row. Each tile is the
-   material's own pixels (tiles.js), its key bottom left and its name bottom right on dark backings. */
+/* The materials: ten on the digits, then ten on shift, then ten on alt. Each tile is the material's own pixels
+   (tiles.js), its key bottom left. On a phone, a grid with the name bottom right; elsewhere a list, below. */
 #palette{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #palette button{position:relative;aspect-ratio:1;padding:0;min-width:0;border:1px solid #4a5263;background-color:var(--panel);background-size:100% 100%;image-rendering:pixelated}
 #palette .nm{display:none}
@@ -73,6 +73,20 @@ body.phone #palette button[data-shift]::before,body.phone #palette button[data-a
 #palette button.on .nm{color:#fff}
 #palette button:disabled{opacity:.3}
 #palette:empty{display:none}
+/* Phone: the tile is the button's own background. */
+body.phone #palette button{background-image:var(--tile)}
+#palette .sw,#palette .tx{display:none}
+/* Wider screens: one material a row, its tile on the left at a fixed size, a short name, and two facts under it,
+   cut short with an ellipsis. The list shrinks and scrolls on its own so the controls below it stay in view. The
+   short name and facts are drawn from data attributes so the button's text stays the material's full name. */
+body:not(.phone) #palette{display:flex;flex-direction:column;gap:3px;flex:0 1 auto;min-height:120px;overflow-y:auto;scrollbar-width:thin;padding:1px}
+body:not(.phone) #palette button{display:flex;align-items:center;gap:8px;flex:none;aspect-ratio:auto;height:36px;padding:0 6px 0 0;text-align:left;text-transform:none;letter-spacing:0;overflow:hidden}
+body:not(.phone) #palette .sw{display:block;flex:none;width:34px;height:34px;background:var(--tile) 0 0/100% 100%;image-rendering:pixelated}
+body:not(.phone) #palette .tx{display:flex;flex-direction:column;min-width:0;flex:1}
+body:not(.phone) #palette .tx::before{content:attr(data-n);line-height:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.phone) #palette .tx::after{content:attr(data-f);font-size:10.5px;line-height:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.phone) #palette button.on{outline:0;border-color:#fff;background-color:#222734}
+body:not(.phone) #palette button.on .tx::after{color:var(--ink)}
 #picked{display:none}
 .row{display:flex;align-items:center;gap:8px}
 /* The size slider (slider.js): square steps rising left to right, lit up to the size, the size a white square. */
