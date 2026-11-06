@@ -218,7 +218,9 @@ an absolute m/s, decided with the sleep's own threshold.
 1. This plan. Done.
 2. The `impact.rs` liquid fix. Done (411ca0e). It touches `crates/play/src/impact.rs` and `laws.rs`; if master's
    impact.rs moves (the `objects` agent's weapons), rebase it by hand: the change is the liquid branch's `extrude`,
-   the `unslab_wet_j` count and the crown back-push scaled by the share.
+   the `unslab_wet_j` count and the crown back-push scaled by the share. Checked 6 Nov against origin/master: it
+   already conflicts in `impact.rs` (master took objects' frozen-flight and coated-wall work), and in
+   `data/budget.toml` and `docs/branches.md` (both adds, keep both) and the committed wasm (rebuild after merging).
 3. The law, harness, `[flatworld]`, ADR 0096, backport row, budget line, before/after. Done (2a9f54d and after).
 4. Gate green (197 passed, 5 ignored); `jp cases liquid/ impact/ bodies/ --gpu` as before (bodies/slide WRONG at
    139.1457 with the law on and off alike, the rest PASS); wasm committed (066c9fa); published at
