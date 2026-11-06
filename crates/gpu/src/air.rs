@@ -48,8 +48,7 @@ impl Scale {
         let side = cell as f32 * 2.0 * settings.pixel_size_m;
         let volume = side * side * settings.pixel_size_m;
         let mass = a.density_kg_m3 * volume;
-        let height_m = ny as f32 * 2.0 * settings.pixel_size_m;
-        let depth = (if a.depth_m > 0.0 { a.depth_m } else { height_m } / settings.pixel_size_m).max(1.0);
+        let depth = (settings.world_depth_m(ny) / settings.pixel_size_m).max(1.0);
         let dilution = if a.dilute_gas { depth } else { 1.0 };
         Scale {
             on: a.cell > 0,

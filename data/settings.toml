@@ -109,3 +109,10 @@ water_kg_kg = 1.29            # CnH2n: 18/14 kg of water per kg of fuel
 soot_density_kg_m3 = 1800.0   # soot's material density, 1.8 to 2.0 g/cm3 (Dobbins and Megaridis 1987)
 soot_kappa_m_k = 1862.0       # soot's Planck-mean absorption, kappa = 1862 fv T per m (Hubbard and Tien 1978; the TNF radiation model)
 max_c = 2000.0                # a guard: no open flame is hotter
+
+# pixel-game-4#215, ADR 0096: the slab is a slice of a world as deep as the air's depth_m (0: as deep as it is tall).
+# A local disturbance in the liquid spreads in 3D as a ring and the slice keeps r0 / r of its energy, out to where the
+# ring meets the world's front and back (Lamb 1932, art. 255-256; Heller and Spinneken 2015, Coastal Eng. 104: 2D
+# waves decay as x^-0.30, 3D as r^-0.67 to r^-1.0). false is the infinitely deep slab, the 2D flume.
+[flatworld]
+on = true

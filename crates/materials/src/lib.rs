@@ -4,8 +4,10 @@ use serde::Deserialize;
 
 pub mod air_thermo;
 mod contract;
+mod flatworld;
 mod phase;
 
+pub use flatworld::FlatworldSettings;
 pub use phase::Phase;
 
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
@@ -241,6 +243,8 @@ pub struct Settings {
     pub heat: HeatSettings,
     #[serde(default)]
     pub air: AirSettings,
+    #[serde(default)]
+    pub flatworld: FlatworldSettings,
 }
 
 /// Heat to the surroundings (ADR 0045): still air at a fixed temperature takes heat from any matter face open to it.

@@ -1,0 +1,76 @@
+//! Flatworld on the GPU (pixel-game-4#215, ADR 0096, `[flatworld]`): a local disturbance in the liquid loses the
+//! energy a 3D ring carries out of the slice. `shaders/flatworld.wgsl` holds the law; this records its four kernels for
+//! the start of a tick and writes the tick's length.
+
+use crate::kernels::{Cfg, Gpu, Op, groups};
+use jp_materials::Settings;
+
+/// A block's side in cells: the sleep's 8 px regions.
+const BLOCK_CELLS: u32 = 4;
+
+pub(crate) struct Flatworld {
+    pub on: bool,
+    clock: wgpu::Buffer,
+    /// Per block r, r0, q, w (flatworld.wgsl `state`), and the blocks across; none when off.
+    state: Option<(wgpu::Buffer, u32)>,
+}
+
+/// What the law reads, all from the last substep: the particles, the face velocities, the cells' kinds, the
+/// pressure potential and the sleep's rest cells.
+pub(crate) struct Bufs<'a> {
+    pub parts: &'a wgpu::Buffer,
+    pub vel: &'a wgpu::Buffer,
+    pub kind: &'a wgpu::Buffer,
+    pub phi: &'a wgpu::Buffer,
+    pub rest: &'a wgpu::Buffer,
+}
+
+impl Flatworld {
+    /// The law and its kernels in order, for the tick's ops; none when `[flatworld] on` is false.
+    pub fn new(gpu: &mut Gpu, params: &wgpu::Buffer, cells: (u32, u32), bufs: Bufs<'_>, grain_mask: [u32; 2], capacity: u32, settings: &Settings) -> (Flatworld, Vec<Op>) {
+        let on = settings.flatworld.on;
+        let clock = gpu.storage("flatworld clock", 4);
+        if !on {
+            return (Flatworld { on, clock, state: None }, Vec::new());
+        }
+        let (nx, ny) = cells;
+        let across = nx.div_ceil(BLOCK_CELLS);
+        let blocks = across * ny.div_ceil(BLOCK_CELLS);
+        let speed = gpu.storage("flatworld speed", 8 * u64::from(blocks));
+        let none: Vec<[f32; 4]> = vec![[-1.0, 0.0, 0.0, 0.0]; blocks as usize];
+        let state = gpu.storage_init("flatworld state", bytemuck::cast_slice(&none));
+        let next = gpu.storage_init("flatworld next", bytemuck::cast_slice(&none));
+        let cfg = Cfg {
+            nx,
+            ny,
+            n: blocks,
+            a: (settings.settle.wake_px_s * settings.pixel_size_m).to_bits(),
+            b: (0.5 * settings.world_depth_m(ny)).to_bits(),
+            c: across,
+            d: grain_mask[1],
+            e: grain_mask[0],
+        };
+        let m = gpu.module("flatworld", include_str!("shaders/flatworld.wgsl"), 9);
+        let b = gpu.bind(&m, cfg, params, &[bufs.parts, bufs.vel, bufs.kind, bufs.phi, bufs.rest, &speed, &state, &next, &clock]);
+        let ops = vec![
+            Op { pipe: gpu.pipe(&m, "mark"), bind: b, groups: groups(blocks) },
+            Op { pipe: gpu.pipe(&m, "spread"), bind: b, groups: groups(blocks) },
+            Op { pipe: gpu.pipe(&m, "keep"), bind: b, groups: groups(blocks) },
+            Op { pipe: gpu.pipe(&m, "damp"), bind: b, groups: groups(capacity) },
+        ];
+        (Flatworld { on, clock, state: Some((state, across)) }, ops)
+    }
+
+    /// The blocks across and each block's r, r0, q, w, for a harness to see what the law found; waits on the device.
+    pub fn read(&self, gpu: &Gpu) -> Result<(u32, Vec<[f32; 4]>), String> {
+        let Some((buf, across)) = &self.state else { return Ok((0, Vec::new())) };
+        Ok((*across, bytemuck::pod_collect_to_vec(&gpu.read(buf, buf.size())?)))
+    }
+
+    /// The tick's length to the GPU, before it is submitted.
+    pub fn prepare(&self, gpu: &Gpu, dt_s: f32) {
+        if self.on {
+            gpu.queue.write_buffer(&self.clock, 0, bytemuck::bytes_of(&dt_s));
+        }
+    }
+}

@@ -9,6 +9,7 @@ mod air;
 mod beans;
 mod bodies;
 mod bodyvisc;
+mod flatworld;
 mod friction;
 pub use air::{AirField, AirReading};
 mod ground;
@@ -169,6 +170,8 @@ pub struct GpuMatter {
     pub(crate) heat: heat::Heat,
     /// Sleep (sleep.rs, ADR 0050 stage B): encoded at the end of a live tick when `[settle] enabled`.
     pub(crate) sleep: sleep::Sleep,
+    /// The out-of-plane loss (flatworld.rs): its kernels are in `tick_ops`; this writes the tick's length.
+    flat: flatworld::Flatworld,
     /// The energy ledger (ledger.rs): set, the live tick runs its substeps phase by phase and records each one's energy.
     pub ledger: Option<Ledger>,
     led: ledger::Bufs,
@@ -446,6 +449,9 @@ impl GpuMatter {
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
+        let fw = flatworld::Bufs { parts: &parts, vel: &vel2, kind: &kind, phi: &solver.x[0], rest: &rest };
+        let (flat, flat_ops) = flatworld::Flatworld::new(&mut gpu, &params, (nx, ny), fw, taken.grain_mask(), capacity, settings);
+        tick_ops.extend(flat_ops);
         let sleep = sleep::Sleep::new(&mut gpu, &params, (nx, ny), rest, &parts, &count, capacity, settings);
 
         Ok(GpuMatter {
@@ -495,6 +501,7 @@ impl GpuMatter {
             taken,
             heat,
             sleep,
+            flat,
             ledger: None,
             led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
         })
@@ -503,6 +510,7 @@ impl GpuMatter {
     /// Substeps for a tick of `dt_s` by the CFL on the last fastest speed and at most `max_substep_s` each, with the
     /// substep and its FLIP fraction written into the parameters.
     fn size_substeps(&mut self, dt_s: f32) -> u32 {
+        self.flat.prepare(&self.gpu, dt_s);
         let lo = ((dt_s / self.max_substep_s).ceil() as u32).max(1);
         let n = ((dt_s * self.vmax / (self.cfl * self.p.h)).ceil() as u32).max(lo).min(self.max_substeps);
         self.p.dt = dt_s / n as f32;
@@ -519,6 +527,11 @@ impl GpuMatter {
 
     pub fn particles(&self) -> u32 {
         self.p.np
+    }
+
+    /// The out-of-plane loss's blocks (flatworld.rs `read`): blocks across, then r, r0, q, w each.
+    pub fn flatworld_blocks(&self) -> Result<(u32, Vec<[f32; 4]>), String> {
+        self.flat.read(&self.gpu)
     }
 
     pub fn capacity(&self) -> u32 {

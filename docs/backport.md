@@ -77,3 +77,5 @@ section.
 - Air face transport (#154,ADR0094): same Poisson/face gradient and wall divergence on GPU; CPU has no air step.
 
 - Cached plume geometry (#154,ADR0095): GPU-only scratch-buffer reuse at the tick boundary; CPU has no air step.
+
+- Flatworld out-of-plane loss (#215,ADR0096): GPU-only block tracker and v_y damping of liquid under pressure once a tick; CPU matter oracle has no such loss.
