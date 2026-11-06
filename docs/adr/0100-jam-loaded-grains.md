@@ -61,7 +61,10 @@ In `data/settings.toml` `[matter]`, all in physical units, so they hold when the
   the middle creeps 1.3 px/s with or without the jam. Compaction (origin/compaction) works on that overfill.
 - Liveliness: free fall is within 0.15% of g either way. Column collapse runout, sand and gravel repose, dam break
   and the pool blast all stay in their bands; gravel's repose moves from 36.7 to 33.7 degrees (band 33 to 42).
-- Pre-existing WRONGs on master are unchanged in kind. See docs/plans/solid.md for the full before and after.
+- Six cases that are WRONG on master pass. Three go WRONG: phase/snow-melts-under-tool (mass_kept span 0.084 against
+  0.08, one particle of 50 in the melting balance of #149, which master already runs 2 particles short on),
+  flats/water-on-sleeping-island with settle on (level span 3 px against 1) and flats/block-in-air-look (air_px 123
+  against 8). Bands untouched; they are open in docs/plans/solid.md.
 
 ## Rejected
 

@@ -1021,3 +1021,11 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
+
+## solid
+
+#230, ADR 0100 (a game choice): slow, loaded, supported grains inside their yield are held (the jam), so a poured
+ice tower stands instead of creeping and slumping like foam. 32 px ice tower: creep 16.5/0.35/1.97 px/s (top, middle,
+flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
+0.2% of g. Snow not helped yet. Three cases go WRONG (open in the plan). Settings `jam_*` in `[matter]`; 0 rate
+switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
