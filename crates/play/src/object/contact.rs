@@ -63,6 +63,29 @@ pub fn first(m: &impl Matter, n: &Nade, p: &Projectile, advance_m: [f32; 2], tur
     })
 }
 
+/// No cell of the flying mask, its centre moved `offset_px`, lies in solid ground; cells beyond the box, where the
+/// viewer has its walls as ground pixels anyway, are not tested, as in [`first`].
+pub fn clear(m: &impl Matter, n: &Nade, p: &Projectile, offset_px: [f32; 2]) -> bool {
+    let Motion::Flight(mask) = &p.motion else { return true };
+    let s = m.pixel_m();
+    let (w, h) = m.size();
+    let (sin, cos) = p.angle_rad.sin_cos();
+    for y in 0..mask.h {
+        for x in 0..mask.w {
+            if mask.at(x, y) == 0 {
+                continue;
+            }
+            let r = [(x as f32 + 0.5) * s - p.mass.com_m[0] as f32, (y as f32 + 0.5) * s - p.mass.com_m[1] as f32];
+            let at = [n.x + offset_px[0] + (cos * r[0] - sin * r[1]) / s, n.y + offset_px[1] + (sin * r[0] + cos * r[1]) / s];
+            if at[0] >= 0.0 && at[1] >= 0.0 && at[0] < w as f32 && at[1] < h as f32 && cell(m, at[0].floor() as i32, at[1].floor() as i32).kind == Kind::Ground
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// Mask cells that a sweep step carries from open cells into anchored ground, at their current arms, with the cell faces
 /// they cross. The sweep's impenetrability test is this staircase, so its residual contact is resolved against it.
 pub struct Crossing {

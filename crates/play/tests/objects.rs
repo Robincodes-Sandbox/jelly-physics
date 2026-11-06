@@ -457,3 +457,52 @@ fn a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight() {
     }
     assert!(stuck.is_empty(), "frozen in flight: {stuck:?}");
 }
+
+#[test]
+fn a_grenade_fired_from_inside_the_floor_wall_starts_clear_of_it_and_stays_above_it() {
+    // pad-check fires with the cursor on the box floor, y 0, inside the viewer's 8 px wall: the round must start at
+    // the first spot where its whole mask is free, not in the rock, from which it left through the bottom and the
+    // boundary rule burst it on tick 0 (#184). Level at 76 m/s it skids, tumbles off the rock and bursts in the air
+    // when its contact fuze runs out; what is asserted is that it never enters the floor and never meets an edge.
+    for y0 in [0.0f32, 2.0, 5.0] {
+        let mut m = Grid::new();
+        m.width = 12000;
+        m.floor("rock", 8);
+        let (mut p, k) = play();
+        p.fire(k, 300.0, y0, 0.0);
+        let (mut burst, mut low, mut first) = (None, f32::INFINITY, None);
+        for tick in 0..900 {
+            for f in p.fly(&mut m, DT) {
+                if let Flown::Blast { at, .. } = f {
+                    burst.get_or_insert((tick, at));
+                }
+            }
+            assert_eq!(p.flight.owned_units(), p.flight.source_units);
+            if burst.is_some() {
+                break;
+            }
+            m.rigid_step();
+            let n = p.flight.nades.first().unwrap();
+            first.get_or_insert(n.y);
+            low = low.min(n.y);
+            assert!(n.x > 1.0 && n.x < m.width as f32 - 1.0, "y0 {y0}: at the edge at tick {tick}, {} {}", n.x, n.y);
+        }
+        let (tick, at) = burst.unwrap_or_else(|| panic!("y0 {y0}: never burst"));
+        println!("fired from y {y0}: first tick at y {:.2}, lowest {low:.2}, burst at tick {tick} at {at:?}", first.unwrap());
+        // Contact tests each mask cell at its centre, and the 40 mm mask is three cells across at 1.5 cm: its middle
+        // row's centre is the object's, so out of the rock means at least half a cell above the 8 px floor's face.
+        assert!(low >= 8.5, "y0 {y0}: the centre went to y {low}, inside the floor");
+        assert!(at[1] >= 8.0 && at[0] > 300.0 && at[0] < m.width as f32 - 1.0, "y0 {y0}: burst at {at:?}");
+        assert_eq!(p.flight.retired_units, 0);
+    }
+    // The RPG takes the same launch: fired level from y 0, its first tick finds its centre above the floor's face.
+    let mut m = Grid::new();
+    m.floor("rock", 8);
+    let mut p = Play::new(1).unwrap();
+    let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
+    p.fire(k, 300.0, 0.0, 0.0);
+    p.fly(&mut m, DT);
+    let n = &p.flight.nades[0];
+    println!("rpg fired from y 0: first tick at {:.2} {:.2}", n.x, n.y);
+    assert!(n.y >= 8.5, "the rpg started in the floor at y {}", n.y);
+}

@@ -18,7 +18,10 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
     let mut p = match n.object.take() {
         Some(p) => p,
         None => match Projectile::new(m, gun, n.v[1].atan2(n.v[0])) {
-            Ok(p) => p,
+            Ok(p) => {
+                clear_spawn(m, n, &p);
+                p
+            }
             Err(_) => {
                 out.retired = true;
                 out.refused_units = gun.object.as_ref().map_or(0, |r| r.mass_units);
@@ -255,6 +258,32 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
     }
     n.object = Some(p);
     out
+}
+
+/// Half-pixel steps a launch searches beyond the mask's own extent for a free spot.
+const SPAWN_SEARCH_PX: f32 = 16.0;
+
+/// A muzzle inside fixed ground or a wall (the viewer's floor is an 8 px wall) would start the round in rock. It
+/// starts instead at the first spot along its aim, or else straight up, where its whole mask is out of solid ground;
+/// where neither has one within reach it stays where it was fired (#184).
+fn clear_spawn(m: &impl Matter, n: &mut Nade, p: &Projectile) {
+    if contact::clear(m, n, p, [0.0, 0.0]) {
+        return;
+    }
+    let Motion::Flight(mask) = &p.motion else { return };
+    let reach = (mask.w as f32).hypot(mask.h as f32) + SPAWN_SEARCH_PX;
+    let (sin, cos) = p.angle_rad.sin_cos();
+    for dir in [[cos, sin], [0.0, 1.0]] {
+        for k in 1..=(reach * 2.0).ceil() as usize {
+            let d = k as f32 * 0.5;
+            let offset = [dir[0] * d, dir[1] * d];
+            if contact::clear(m, n, p, offset) {
+                n.x += offset[0];
+                n.y += offset[1];
+                return;
+            }
+        }
+    }
 }
 
 fn touch(n: &mut Nade, p: &mut Projectile, row: &Row) {
