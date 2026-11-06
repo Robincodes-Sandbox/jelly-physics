@@ -9,8 +9,13 @@
   across. #199 (wet grains flung above a pool): column kernel fills by level and splits plunging runs, 463 -> 27-58
   grain-ticks in flight, all at the impact zone; not zero. #200 (pond depth ignored): F excludes the surface cell,
   sand front 4-5 px under 1 m vs 3 px under 2 cm; soil and loam show 3 px either way because their front moves
-  less than a cell in 10 s. Gate green at 444427d. Open: sandsink's 2 s limit is flaky (1.22-2.05 s). Hand-over
-  docs/plans/wetting.md. Merge after Robin's look.
+  less than a cell in 10 s. Open: sandsink's 2 s limit is flaky (1.22-2.05 s). Hand-over docs/plans/wetting.md.
+  Merge after Robin's look.
+- #193 mixture model on `wetting` (ADR docs/adr/draft-mixture.md, Robin's decisions 6 Nov recorded there): M0 and M1
+  built (head 26e64ab, gate green): any wetting liquid soaks in, one per grain, one pore pass per pore liquid; water
+  bit-identical to before (0 of 5.6e9 cell words differ); diesel enters sand and soil, crude/honey/mercury walled out;
+  mass exact per liquid. Twarakavi 2009 eq. 7 checked, code matched. Loose ends: take_pore reads oil grains with
+  water's density; passes run for every pore liquid, not just those present. Next: those, then M2 (snow, stains).
 - `cohesion` (#183, /b/cohesion/) and `spray` (#179, /b/spray/): Codex finished both, checks pass, in review.
   Spray adds ~5 ms per tick at normal pressure: look at its cost before merging.
 - `objects`: Codex stopped mid 1b at its usage limit; I committed its work as 87575a6 (represented mass per cell,
