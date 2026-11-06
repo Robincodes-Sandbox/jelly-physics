@@ -15,6 +15,51 @@ the flats `matter` measure for water counting held water. Gate green, web built,
 https://pixel-game-4.projects.localhost/b/wetting/; viewer-check and pad-check ok; game-check WRONGs are only the
 known walk, fire-recoil, blast-ground and pool. Stage 2 drainage is in the column pass with no long drain case yet.
 
+## Flecks in a pile under water and the thinning stream (6 Nov 2026, pixel-game-4#216)
+
+Robin's report (POOL, sand 24 px, water content dry to saturated): blue flecks through a pile under water, and a
+narrow stream that thins as it enters the water. `cargo run --release -p jp-harness --features gpu --example sandflecks
+-- [dry|saturated] [wide|narrow] [under]` reproduces both and samples the particles and view.wgsl's own words
+(`Live::read_view`) every 0.1 s; CSVs to `target/sandflecks/`, stills to `~/Movies/jelly-wetting/216/`.
+
+- Cause of the flecks: real free water. 700 to 950 water particles sit in the pile's footprint at the end in every
+  case, books exact, sand count constant, and no pixel with a grain in it is drawn as anything but a grain. So (a),
+  never (b) or (c). They are locked in by the solver: matrix cells (grains over half the mass) hold the grains in
+  place and let the liquid only Darcy-drain (g2p `slip`), and `in_pore` liquid takes the grid velocity, so water
+  caught in a settling pile stays. The pile is also under-packed (porosity about 0.54 against loose sand's 0.46),
+  which is where that water lives. Physically it is pore water, invisible at 1.5 cm a pixel. Hindered settling
+  (Richardson-Zaki) was considered and left: too slow at the pile's fraction to clear pockets, and g2p is at its
+  ten-buffer limit.
+- Fix 1 (9603b24): view.wgsl `pore`: a liquid pixel with no grain on it whose four ways all meet terrain or a resting
+  grain within REACH_GRAIN, one at least a grain, draws as the nearest grain when it holds liquid (wet sand);
+  `drops` treats a WET fill from such a pixel the same. A pool over a bed, a pond in a hollow and the water round a
+  falling stream meet nothing one way and stay water. The first try at REACH_LIQUID 4 left pockets 5 to 8 px across
+  (92 of the leftovers measured); REACH_GRAIN 7, the reach that already closes a grain bed's void, takes 84 of them.
+- Cause of the "thinning": not sand drawn as water. The stream's width is drawn 82 to 88% grain in the water band,
+  the rest the water between its grains, as in the air. The pale shaft under it is depth shading: the stream opens a
+  cavity 5 to 12 px deep in the surface, and each column's depth counted from its own first liquid pixel, so the
+  stream's columns drew shallow water down to the bed. Grain pixels also counted no depth.
+- Fix 2 (9603b24, 78dcf25): `col_walk` counts a grain pixel under the liquid as a pixel of depth; `column_join` starts
+  a column's depth at how far its surface lies under the lower of the highest surfaces within TROUGH_REACH 7 either
+  side, at most TROUGH_MAX 14 (`column_sum` keeps each segment's highest liquid row, a seventh dens word). Faint
+  vertical stripes under a rippled surface go too. CPU twin: jp_render `contiguous::pore`, `contiguous::trough`.
+
+Before (caa5380's view) and after (78dcf25), same example, median of 3 [range] (saturated runs are deterministic):
+
+| case | free water in pile | pile px drawn as water | under the top 3 rows | shaft (R+G+B) |
+|---|---|---|---|---|
+| dry wide | 906 / 941 | 941 [902-1043] / 189 [178-198] | 712 [654-817] / 26 [24-44] | 90.1 / 70.0 |
+| saturated wide | 952 / 952 | 1138 / 273 | 812 / 76 | 96.3 / 74.9 |
+| dry narrow | 732 / 730 | 695 [666-731] / 205 [187-208] | 439 [388-493] / 16 [13-21] | 37.5 / 12.1 |
+| saturated narrow | 716 / 716 | 678 / 222 | 403 / 13 | 39.9 / 13.6 |
+| dry narrow under | 505 / 451 | 373 [304-428] / 154 [137-157] | 226 [174-243] / 15 [13-17] | 7.2 / 7.5 |
+
+Grain pixels drawn as anything else 0 in all; holes (background) in the pile 0 to 6 before and after; books exact.
+
+Left: the pile's top 3 rows still show water where the pool meets the bed (open above, so honestly water); the wide
+stream's cavity is wider than the trough reach, so its shaft is only cut by a fifth (a real broad dip, lit as one);
+the under-packed pile and the trapped water itself are the physics' (a consolidation/hindered-settling follow-up).
+
 ## Mixture M0 and M1 (6 Nov 2026, pixel-game-4#193, `docs/adr/draft-mixture.md`)
 
 Commits e883ede (field capacity checked: the code already matches Twarakavi 2009 eq. 7, water's fc moves by 0),
