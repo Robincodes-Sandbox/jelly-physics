@@ -97,8 +97,9 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                 if n.armed && n.fuse_s <= 0.0 {
                     break;
                 }
-                // The sweep finds the overlap at the segment's end pose; the contact acts across the segment, so its arm is the
-                // midpoint's. The end arm paired with the start spin leaves a chord error of turn²·r/2 into the face (#184).
+                // The sweep finds the overlap at the segment's end pose, but the impulse acts on the start-of-segment
+                // velocity, so the arm is turned back to the start pose. The end arm paired with the start spin leaves a
+                // chord error of turn²·r/2 into the face; the start arm lifts a stopped point off by that much (#184).
                 let (sin, cos) = (-turn).sin_cos();
                 let arm = [cos * c.arm_m[0] - sin * c.arm_m[1], sin * c.arm_m[0] + cos * c.arm_m[1]];
                 let v = [n.v[0] - p.spin_rad_s * arm[1], n.v[1] + p.spin_rad_s * arm[0]];

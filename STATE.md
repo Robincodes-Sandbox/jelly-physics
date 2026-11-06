@@ -1,14 +1,17 @@
 # State
 
-## Objects worktree (6 Nov, 12:30): 1b GPU evidence, frozen-flight fix 334d99c, merging
+## Objects worktree (6 Nov, 13:00): 1b evidence done, merge held on a Bodies bug
 
-This checkout is `objects`, finished by a Claude agent after Codex stopped. Web build f7128ed (rebuilt wasm matched).
+This checkout is `objects`, finished by a Claude agent after Codex stopped. Master 2a356e8 merged in (0c9cef5).
 `aabench_objects_env` passes (-0.005130 J against a 0.1 J limit). Three-seed recordings in ~/Movies/jelly-objects/:
-10 and 30 degrees on rock, low and high. The 30 degree run found rounds frozen in flight against anchored ground
-(205 of 663 shots natively); 334d99c fixes it (start-of-segment contact arm; `contact::crossing` resolves a refused
-advance against the crossed cell face with the shared surface exchange). 0 of 663 freeze. Gate: 220 tests pass.
-#207 oil-on-water recordings and the merge checks are in progress. 1c (grains contact, then RPG forces #186) goes
-to a Claude agent: its resume point is at the end of the status section in `docs/plans/objects.md`.
+10 and 30 degrees on rock and oil on water (#207), low and high. 334d99c fixes rounds frozen in flight against
+anchored ground (205 of 663 shots natively, now 0). #207 passes at low (slows 75 to 11 m/s, splashes, bursts on the
+pool floor) and in two of three high seeds. **Held from master:** in high seed 2 a late ADR 0042 push (`Bodies::kick`
+moves the body by dv x late_s with `set_translation`) carries the resting grenade into the 8 px floor; rapier pushes
+it out of the bottom and `Bodies::step` removes it as outflow, so it never bursts. Master's coupling code, not 1b's;
+diagnosis and fix options in `docs/plans/objects.md` ("Recordings at 334d99c"). Needs a decision: fix the coupling
+on `objects` or on its own branch (bodyvisc #209 works in the same area). 1c's resume point (remove `slow` first,
+#217; then grains; then RPG forces #186) is in the same file.
 
 The master-level status below is inherited context, not the state of the objects job.
 

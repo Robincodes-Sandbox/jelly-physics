@@ -2,6 +2,7 @@
 // node tools/guns-probe.mjs <url> rock launcher 10 1 objects <out-dir>
 // HIGH=1 selects high quality. Three fresh pages record one seed each, with fixed tick and wall-time limits.
 // START=<name> loads one of starts.js's setups first (e.g. START='oil on water', #207); material `none` paints no slope.
+// SEEDS=2 or SEEDS=1,3 records only those seeds; TRACE=1 adds each tick's GpuView::body_trace (bodies and ADR 0042 pushes).
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
     '--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal',
   ] });
   try {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of (process.env.SEEDS ?? '1,2,3').split(',').map(Number)) {
       const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -42,7 +43,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
           await page.waitForFunction((width) => globalThis.jpGuns.w === width * 2 && document.getElementById('status').textContent.includes('webgpu'), width, { timeout: DEADLINE_MS });
         }
         await page.keyboard.press('KeyX');
-        const setup = await page.evaluate(({ material, seed, quiet, flight, cap, gun }) => {
+        const setup = await page.evaluate(({ material, seed, quiet, flight, cap, gun, trace }) => {
           const g = globalThis.jpGuns, v = g.view;
           const m = material === 'none' ? null : JSON.parse(v.materials()).find((r) => r.name === material);
           if (material !== 'none' && (!m || m.family !== 'solid')) throw new Error('recording slope needs a registered solid material');
@@ -55,7 +56,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
             v.paint(m.id, g.x0 + x, g.y0, g.x0 + x + 1, g.y0 + y);
           }
           const r = globalThis.__objectsRecord = { version: 1, seed, rows: [], quiet: [], active: [], frame: [],
-            quietTick: v.ticks(), start: null, stop: false, failure: null, lastFrame: null, snapshots: [] };
+            quietTick: v.ticks(), start: null, stop: false, failure: null, lastFrame: null, snapshots: [], trace };
           const fly = g.fly.bind(g);
           g.fly = () => {
             const t0 = performance.now();
@@ -75,7 +76,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
             if (snapshot.rows.some((p) => p.sweep_exhausted > 0 || p.film_exhausted > 0) || snapshot.refused > 0) r.failure = 'object capacity/sweep/film limit';
             if (r.failure) { r.stop = true; return; }
             r.active.push(ms);
-            r.rows.push({ game_tick: r.rows.length + 1, matter_tick: v.ticks(), copied_tick: v.copy_tick(), substeps, matter_m_s: matter, body_m_s: body, ...account });
+            r.rows.push({ game_tick: r.rows.length + 1, matter_tick: v.ticks(), copied_tick: v.copy_tick(), substeps, matter_m_s: matter, body_m_s: body, ...account, ...(r.trace ? { trace: v.body_trace() } : {}) });
             if (r.rows.length === 1) r.snapshots = shapes;
             if (r.rows.length >= flight) r.stop = true;
           };
@@ -87,7 +88,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
           };
           requestAnimationFrame(frame);
           return { w: g.w, h: g.ht, x0: g.x0, y0: g.y0, material, gun, quietTick: r.quietTick };
-        }, { material, seed, quiet: QUIET_TICKS, flight: FLIGHT_TICKS, cap, gun });
+        }, { material, seed, quiet: QUIET_TICKS, flight: FLIGHT_TICKS, cap, gun, trace: process.env.TRACE === '1' });
         const healthy = async (ticks, quiet = false) => {
           await page.waitForFunction(({ ticks, quiet }) => {
             const r = globalThis.__objectsRecord;

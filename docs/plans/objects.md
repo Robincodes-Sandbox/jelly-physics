@@ -100,7 +100,7 @@ Until #209 lands, captured or low-St immersed munitions remain in the discrete e
 cannot hold them by viscosity. Water's calm handover still uses ADR 0042. Capture/shear/depth-limit telemetry is
 exported and the recorder stops on a depth limit. This follow-up's browser rebuild and all GPU evidence remain
 pending. Rounds' legacy hard ricochet policy still needs convergence onto the shared surface evaluator under #208;
-the surface API is available to debris without a weapon branch. Do not claim #207 or 1b complete.
+the surface API is available to debris without a weapon branch. GPU evidence follows below.
 
 ### GPU evidence and the frozen-flight fix (6 Nov, objects agent)
 
@@ -126,17 +126,94 @@ never coupled. Natively, 205 of 663 shots (5 to 60 degrees, three seeds) froze t
 After: 0 of 663 froze. Law `a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight` (63 shots
 around 30 degrees) fails on the old code and passes. No ceiling, guard, cap or band changed.
 
-Next, before 1b can merge: run `aabench_objects_env`, record flight evidence for three seeds, high GPU cost
-measurements and strips after gpuwait clears; publish the branch viewer and run all required gate/browser/game checks. The current
-rocket motor remains its old 5-to-8 m/s/holds_weight model until 1c; do not claim real RPG forces yet. Mounts,
-tank, sprayer and damage are not started. Master has not been changed by this checkpoint.
+### Recordings at 334d99c and the pool-floor loss (6 Nov, objects agent)
 
-Recorder prepared (syntax checked, not run): `node tools/guns-probe.mjs <branch-url> rock launcher 10 1 objects
-<out-dir>`, with `HIGH=1` for high quality. The existing entry point is recognized by gpuwait. It records three
-fresh seeded pages, 90 quiet ticks and 360 active ticks each, versioned native telemetry and exact integer mass
-accounts, stills and HTML strips, quiet/active flight-call and frame cost, and partial evidence on failure. It
-reads the unchanged substep cap from settings and stops on that cap, a sweep/capacity failure, non-finite telemetry,
-mass loss or the existing page guard. Every awaited page operation has a deadline; still bound the whole run at 900 s.
+Recorder: `node tools/guns-probe.mjs <branch-url> <material|none> launcher <deg> 1 objects <out-dir>`; `HIGH=1` for
+high quality, `START='oil on water'` for a starts.js setup, `SEEDS=2` for chosen seeds, `TRACE=1` for each tick's
+`GpuView::body_trace` (bodies and ADR 0042 pushes). Stills and strips are in `~/Movies/jelly-objects/<run>/`.
+All runs below: 360 rows a seed, source units equal owned units every tick, no sweep/film/capacity limit.
+
+| run | result |
+|---|---|
+| 1b-slope-low (10 deg, f7128ed) | rest in the right-wall corner, burst t107; peak matter 1.51/1.65/1.90 m/s |
+| 1b-slope30-low-fix | no freeze. Seed 1 ricochets (19.7 m/s, -500 rad/s), boundary burst t67; seeds 2/3 hand over t48/t57, burst t95/t70 |
+| 1b-slope10-high-fix | contact t16, handover t18-19, burst t107 all seeds; max 2 substeps |
+| 1b-slope30-high-fix | contact t4; ricochets 23.8/28.1/30.6 m/s out of the top, boundary bursts t49/72/86 (existing game choice) |
+| 1b-oil-water-low (35 deg) | #207 passes, below |
+| 1b-oil-water-high (35 deg) | seeds 1/3 pass; seed 2 lost through the floor, below |
+
+Cost (range over the three seeds, shared GPU so noisy): quiet `fly` 0.017-0.030 ms, active `fly` 0.043-0.077 ms
+(max 1.9-3.5 ms); low frame mean 8.3-8.4 ms (p95 8.8-9.0), high 9.2-30 ms depending on contention.
+
+#207, oil on water, low (seed-N-006.png shows the oil crater, crown and trail into the water): 74.8 m/s at entry,
+60.0 in the oil at t2, about 32.9 at t5 near the interface, 18.4 at t10, 11.3 at t15. Matter speed 3.85 m/s at t5,
+peak 8.26/7.14/6.24 m/s (the splash). Calm handover to Bodies at t15 in all seeds; rest on the pool floor at
+y 5.5-6.8 (wall 4 px); the floor touch starts the 1.5 s fuze at t25/29/28 and it bursts on the floor at t116/120/119.
+High: the same slowing (74.8, 59.6, 31.7, 17.6, 10.9 m/s at t1/2/5/10/15), handover t28-35, seeds 1/3 rest at
+y 11.0/13.8 (wall 8 px) and burst on the floor at t127/t122.
+
+**Blocker, not 1b's code: seed 2 high loses the grenade through the pool floor.** Reproduced with `TRACE=1`
+(`/tmp/oilhigh-trace`, row 53): the body rests on the floor at y 11.19, then two late ADR 0042 pushes arrive
+(frames 140 and 141, dv_y -0.4 and -0.3 m/s, about six frames late) and `Bodies::kick` moves it by dv x late_s with
+`set_translation`, which no ground collider sees: y 11.19 to 3.77 in one tick, inside the 8 px wall. Rapier pushes
+it out of the near (bottom) face, its centre goes below y 0 and `Bodies::step` removes it as outflow. The object
+then fails `sync`, retires its 230,000,000 units (counted, not lost) and never bursts. `kick` and `Coupling::tick`
+(crates/bodies/src/lib.rs, crates/scene/src/bodies.rs) are master's, unchanged by 1b; any small dense body resting
+under a deep column can meet it. The fix belongs to the coupling: the late displacement must not carry a body into
+anchored ground (sweep it with a shape cast against the fixed colliders, or drop the late translation for a body
+in ground contact). Not merged to master until that is decided, since 1b is what puts grenades on pool floors.
+
+### 1c resume point, for a Claude agent
+
+Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then
+calm contact" and "RPG forces" below, then `crates/play/src/object/step.rs`, `object/contact.rs`,
+`impact/object.rs`. Start from the `objects` branch (or master once 1b is merged there).
+
+**First commit: remove the per-gun `slow` clock (pixel-game-4#217).** Robin: "no arbitrary slowness, everything
+should work on actual force numbers - real speeds". Everything flies at its real speed on the world tick:
+- `data/guns.toml`: the five `slow = 4.0` rows and the `slow` key's comment; the RPG's comments about being slowed.
+- `crates/play/src/guns.rs`: the `slow` field and its `slow >= 1` validation.
+- `crates/play/src/flight.rs`: `Round::slow`, rounds' `v[1] -= slow * g * dt` and `strike_wet(.., dt / slow, ..)`,
+  fragments' `slow: 1`, the doc comments on real velocity "over slow".
+- `crates/play/src/object/step.rs:40`: `dt_game / gun.slow` for a mask in Flight. The rocket motor's clock
+  (`rocket::burn(.., n.age_s - dt, .., dt)`, `fuel::consume`) runs on that same `dt`, so it changes with it.
+- `public/viewer/viewer.js`, `crates/play/tests/rocket.rs`, `tests/laws.rs`, and any test that counts ticks.
+What in 1b leans on `slow`, and what changes with it:
+- The calm handover (`speed + rim + g dt_game <= calm_m_s`) already reads real speed and the game tick, so its
+  boundary is unchanged; what goes is the visible 4x speed jump at handover ("calm contact ends slowdown").
+- The sweep: segments stay at most half a pixel, so the frozen-flight fix (start-of-segment arm, `contact::crossing`)
+  holds per segment, but a tick now has 4x the segments (75 m/s: about 83 px a tick low, 167 high, so 166/334
+  segments, under `SWEEP_STEPS_MAX` 1024). Expect active `fly` to rise from 0.04-0.08 ms; measure it, never raise
+  the ceiling. The staircase law's 10-tick freeze window and tick budgets are counts of ticks: rescale them, not
+  its 1 m/s / 1e-3 px tolerances.
+- Fuzes: `timed_contact`/`timed_launch` count `dt_game`, `delay` counts the physical `dt`; they now coincide.
+  `age_s` and `self_destruct_s` move to real time.
+- The RPG motor is still the old 5-to-8 m/s `holds_weight` game choice; at real speed it is 4x faster. #186's real
+  forces replace it later in 1c; until then, say so in the commit.
+- Every recording above changes its tick numbers (contact t16, handover, burst t107 ...): redo the 1b set
+  (slope 10/30 low and high, oil on water low and high) on the first commit and compare against this section.
+
+**Then grenade contact with grains.** Much of the path exists: `object_strike` sends a Grains cell through the
+Poncelet branch (`CD_SOLID`, the material's `impact_pa` and density) and `share` displaces grains with
+`RADIAL_SHARE_GRAINS` and extrusion; `apply_impulse` gives spin from r x J bounded by work. Not yet proven:
+- penetration limited by energy (no teleport to the analytic depth): a law against `poncelet_depth_m` in sand
+  and soil piles at two speeds, like the 76/241 m/s packed-soil law;
+- grains actually displaced and their momentum accounted (`dp`, `de` into `share`), mass exact;
+- spin from an off-centre hit into a pile, signed, from r x J;
+- handover inside grains: `touching` blocks handover only for Ground, so a mask at rest in sand joins Bodies with
+  ADR 0042 around it. Check it does not sink or lift through the pile;
+- a recording: `node tools/guns-probe.mjs <branch-url> sand launcher 30 1 objects <out>` (the recorder paints a
+  slope of the named solid; for a loose pile add a starts.js setup such as 'sand under water'),
+  low and high, three seeds, with the same table as above.
+**Then RPG forces (#186)**, per "RPG forces" below and weapons.md.
+
+Left by 1b that 1c depends on:
+- The pool-floor loss above (late `kick` translation into ground). If it is not fixed before 1c, every pool
+  recording can lose a resting body; check `retired_units` against `burst_units` in each run.
+- #209 (other owner): captured or low-St immersed munitions stay in the discrete evaluator until body viscosity
+  lands; do not hand them over.
+- #208: rounds still use the legacy hard ricochet, not `surface_exchange`.
+- Rounds leaving through the top burst at the boundary (existing game choice, #174); at real speed more will.
 
 1. 1a: this plan, ADR, and the RPG trade-off in weapons.md; format, clippy, commit, push.
 2. 1b, then 1c: mask editing/splitting foundation, object records, grenade contact and fuzes, then RPG forces.
