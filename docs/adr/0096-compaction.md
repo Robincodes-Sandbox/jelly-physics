@@ -15,6 +15,13 @@ cells reach occupancy 1 with more particles in them, and the two-sided correctio
 they do. That is what shortens the column. The projection stays incompressible, so nothing new enters the
 pressure solve.
 
+The underfill side has a deadband: an enclosed cell less than 5 % under full is left alone (`project.rs DEADBAND`,
+`grid.wgsl DEADBAND`). Loose cells hold whole quarters, so before compaction an enclosed cell was either full or at
+least a quarter under, and the deadband changes nothing for them. A compacted cell sits a few percent under 1 as
+particles layer (the 10 px bands of a resting column scatter about 5 %), and without the deadband the correction
+kept drawing those cells in, so a resting bed never stopped moving: `flats/water-on-sleeping-island` read
+asleep_soil0 0.569 against a band from 0.6. Overfill is corrected as before.
+
 ## The law
 
 For each row, a normal compression line in vertical effective stress sigma' (Pa):

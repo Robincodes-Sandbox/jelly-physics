@@ -26,7 +26,7 @@ The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/t
 8. [x] Snow at 210 (Robin, 6 Nov 2026), its cases re-derived from the line; the overburden as the mass above
    (`heft`), on both paths. `phase/snow-melts-under-tool` holds the tool 2.1 s, not 3: the same heat per kg, or
    the lighter heap boils off and the mass balance reads 0.25 against 0.08.
-9. [ ] The island sleep regression: a deadband on the correction's underfill.
+9. [x] The island sleep regression: a 5 % deadband on the correction's underfill, on both paths.
 10. [ ] The GPU WRONGs rechecked on a quiet GPU, base against branch, three runs each.
 11. [ ] Gate, wasm, stills at 210, master merged in, gate again. Then the fast-forward waits on the coordinator.
 
@@ -77,8 +77,9 @@ Sand moves little: the 3 m column drops 0.4 to 0.5 px; its heaps' repose and run
 
 `flats/water-on-sleeping-island` settle=true: asleep_soil0 mean 2 to 4.9 s 0.813 at base, 0.569 here, band from 0.6.
 With soil and loose soil set to Cc 1e-4 (so the compacted path runs with J about 1) it reads 0.665 and passes. So
-part is the path itself: a full cell's occupancy just under 1, which the two-sided correction keeps drawing in. A
-deadband on the deficit is the likely cure; not tried.
+part is the path itself: a full cell's occupancy just under 1, which the two-sided correction keeps drawing in.
+With the 5 % deadband on the underfill (the layering scatter above) it reads 0.695 and passes. The settle=false
+variant is WRONG at base too (level_left 61, right span 13 at base; 61 and 12 here).
 
 ## Frame cost
 
@@ -97,5 +98,9 @@ deadband on the deficit is the likely cure; not tried.
 - `Part.r` carries the dilation for non-bean particles; the objects branch may change the bean words.
 - ADR 0096's number may collide with another branch's at merge.
 - The density cases judge 60 px bands, chosen after seeing the 10 px layering scatter (about 5 %).
-- The island sleep regression above, and `rest/soil-heap` settling about 0.4 s later.
+- `rest/soil-heap` on the CPU: flicker max from 6 s 0.0042 with the deadband (0.0056 without, 0 at base, band to
+  0.001). The case sits on a knife edge: eight tiny perturbations (soil phi 30, 30.01, 29.99; density 1299.5, 1300.1,
+  1300.5; E 2.001e6, 1.999e6) read 0, 0.0046, 0.0009, 0, 0.0130, 0.0102, 0, 0 at base (5 of 8 pass) and 0.0042,
+  0.0106, 0.0014, 0.0028, 0.0111, 0.0051, 0.0042, 0.0042 here (0 of 8). With soil Cc 1e-4 it is 1 of 8, so it is the
+  compacting path, not the amount of compaction, that moves the last particles' settling later.
 - `snow/column` was WRONG at base and still is (top 21.41 to 21.15).

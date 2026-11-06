@@ -19,6 +19,8 @@ fn kind_at(i: i32, j: i32) -> u32 {
 
 // A cell's occupancy: four loose pixels fill it, less the volume compacted grains gave up (ADR 0096, `p2g.wgsl`).
 fn occupancy(c: u32) -> f32 { return (f32(count[c]) - f32(acc[3u * (nu() + nv()) + c]) / FX) * 0.25; }
+// An enclosed cell this little under full is left alone (project.rs `DEADBAND`): only compaction makes such a cell.
+const DEADBAND: f32 = 0.05;
 
 // A cell is MATTER at `fill` of its rest volume.
 @compute @workgroup_size(256)
@@ -93,5 +95,5 @@ fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     b1[c] = b;
     let ii = i32(i); let jj = i32(j);
     let enclosed = kind_at(ii - 1, jj) != AIR && kind_at(ii + 1, jj) != AIR && kind_at(ii, jj - 1) != AIR && kind_at(ii, jj + 1) != AIR;
-    b2[c] = select(0.0, P.corr * (occ - 1.0) * P.h / P.dt, occ > 1.0 || enclosed);
+    b2[c] = select(0.0, P.corr * (occ - 1.0) * P.h / P.dt, occ > 1.0 || (enclosed && occ <= 1.0 - DEADBAND));
 }
