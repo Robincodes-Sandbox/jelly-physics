@@ -70,7 +70,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
             if (!values.every(Number.isFinite) || !Number.isFinite(matter + body)) r.failure = 'non-finite telemetry';
             if (source !== owned) r.failure = 'munition mass changed';
             if (substeps >= cap) r.failure = 'substep cap';
-            if (snapshot.rows.some((p) => p.sweep_exhausted > 0) || snapshot.refused > 0) r.failure = 'object capacity/sweep limit';
+            if (snapshot.rows.some((p) => p.sweep_exhausted > 0 || p.film_exhausted > 0) || snapshot.refused > 0) r.failure = 'object capacity/sweep/film limit';
             if (r.failure) { r.stop = true; return; }
             r.active.push(ms);
             r.rows.push({ game_tick: r.rows.length + 1, matter_tick: v.ticks(), copied_tick: v.copy_tick(), substeps, matter_m_s: matter, body_m_s: body, ...account });

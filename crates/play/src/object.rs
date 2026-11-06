@@ -3,6 +3,7 @@ use crate::{Gun, Matter, Nade};
 use jp_bodies::{Mask, MassProps, Pose};
 use serde::Deserialize;
 
+mod capture;
 pub mod contact;
 pub mod fuel;
 pub mod step;
@@ -89,7 +90,7 @@ pub struct Projectile {
     pub travelled_m: f32,
     pub contacted: bool,
     pub contact_s: f32,
-    pub wet: crate::impact::Wet,
+    pub contact: capture::ContactState,
     pub surface_burst_px: Option<[f32; 2]>,
     pub thermal: ThermalState,
     pub sweep_exhausted: u32,
@@ -126,6 +127,9 @@ pub struct Sample {
     pub contact_s: f32,
     pub fuse_s: f32,
     pub filler_k: f32,
+    pub captured: bool,
+    pub shear_loss_j: f64,
+    pub film_exhausted: u32,
     pub sweep_exhausted: u32,
     pub handovers: u32,
     pub terminal: bool,
@@ -145,6 +149,9 @@ impl Sample {
             contact_s: p.contact_s,
             fuse_s: n.fuse_s,
             filler_k: p.thermal.filler_k,
+            captured: p.contact.film.is_some(),
+            shear_loss_j: p.contact.shear_loss_j,
+            film_exhausted: p.contact.film_exhausted,
             sweep_exhausted: p.sweep_exhausted,
             handovers: p.handovers,
             terminal,
@@ -196,7 +203,7 @@ impl Projectile {
             travelled_m: 0.0,
             contacted: false,
             contact_s: 0.0,
-            wet: crate::impact::Wet::default(),
+            contact: capture::ContactState::default(),
             surface_burst_px: None,
             thermal: ThermalState::default(),
             sweep_exhausted: 0,

@@ -203,8 +203,11 @@ through the shared impact law for its actual delay; no fixed seat depth or fixed
 and ADR 0096 for the ownership transition, thermal model and mass ledger.
 
 Rename the public row/palette to `rpg`; accept legacy `rocket` when reading old cases. Internal module filenames
-may remain. At design time none of this table is implemented or measured. Before/after flight, impulse, pitch,
-fuzes and frame-cost results are filled in here with the 1b+1c merge.
+may remain. Real RPG forces in this table are still queued for 1c. The 1b native foundation now has represented
+masks, fuel/CG/inertia transfers, physical delay, contact/thermal fuzes, liquid drag/crowns and coated-wall capture
+(62 play laws; docs/plans/objects.md). The actual rocket row still uses its legacy motor and hover; no real RPG
+impulse or GPU frame-cost claim yet. The latest native follow-up needs its browser rebuild and GPU runtime checks.
+Before/after flight, impulse, pitch, fuzes and frame-cost results are filled in here with the 1b+1c merge.
 
 ### #178: projectiles slowed 4x, rocket a third the size -- hand-over
 

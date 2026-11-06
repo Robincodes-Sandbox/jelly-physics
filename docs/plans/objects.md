@@ -83,8 +83,24 @@ and give the solver the same viscosity-dependent entry crown as rounds. No grain
 The mask remembers its entered-liquid distance until it returns to clear space. Native law: at 76/241 m/s,
 after 1 mm in water 75.937744/240.802567 m/s (1.087783/10.939375 J loss); in honey
 75.878609/240.707520 m/s (2.120200/16.202423 J). Entry pushes include upward liquid and carry at most the lost energy.
-57 play tests pass after this follow-up. Viscous wall capture, a fully shared dry-contact evaluator and the GPU
-pool/splash recording still remain; do not claim #207 or 1b complete.
+57 play tests passed at 78bb572. The coating follow-up adds five laws (62 play tests total): actual resolved film
+depth and a counted 32-pixel depth refusal; wet Stokes `m v / (6 pi mu a²)`; no rebound below St 10; coating removal
+releases the captured flight owner into Bodies; exact integer ownership through that release. For the 230 g/40 mm
+contact at 76 m/s, honey St = 313.2915; a model restitution of 0.6 gives dry/honey/tar normal rebound
+45.6/44.144485/0 m/s. The [Joseph et al. primary abstract](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/abs/particlewall-collisions-in-a-viscous-fluid/AA9C176CEDAC4CB1D40847D2E68C3F65)
+confirms the approximately 10 threshold, not a universal interpolation or adhesive bond. Our wet restitution
+interpolation and resolved-film shear `k = mu A / h`, pitch damping `k r²`, are labelled model choices. The coating
+is re-read each step, never a permanent attachment. The quasi-steady film passes shear reaction to the fixed wall;
+its linear/angular impulse and heat loss are recorded as wall/thermal accounts, not another finite-mass body.
+The zero-gravity law closes translational/angular KE loss within 1e-6 J and wall momentum within 1e-6 N s.
+Very-low-Re exchange now uses the analytic Stokes limit so the old Reynolds floor
+does not erase tar's viscosity dependence. No solver cap or case band changed.
+
+Until #209 lands, captured or low-St immersed munitions remain in the discrete evaluator: the current body solve
+cannot hold them by viscosity. Water's calm handover still uses ADR 0042. Capture/shear/depth-limit telemetry is
+exported and the recorder stops on a depth limit. This follow-up's browser rebuild and all GPU evidence remain
+pending. Rounds' legacy hard ricochet policy still needs convergence onto the shared surface evaluator under #208;
+the surface API is available to debris without a weapon branch. Do not claim #207 or 1b complete.
 
 Next, before 1b can merge: run `aabench_objects_env`, record flight evidence for three seeds, high GPU cost
 measurements and strips after gpuwait clears; publish the branch viewer and run all required gate/browser/game checks. The current

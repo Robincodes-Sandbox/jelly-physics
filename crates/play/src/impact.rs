@@ -13,6 +13,7 @@ mod object;
 mod puff;
 mod push;
 mod spray;
+mod surface;
 use cells::{hit, quad, sparks, take};
 pub use crater::Carved;
 pub use exchange::{Exchange, LiquidContact, liquid_exchange};
@@ -21,6 +22,7 @@ pub use object::{ContactStrike, object_strike};
 pub use puff::{PUFF, smoke};
 use push::{Loss, Pushes, crown_share, hand_over, share};
 pub use spray::{FRAG, FRAGS_MAX};
+pub use surface::{CRITICAL_STOKES, Coating, CoatingRead, SurfaceCapture, SurfaceContact, SurfaceExchange, coating, surface_exchange, wet_stokes};
 
 /// Fastest a thrown particle leaves an impact, m/s: it rises 1.8 m, inside the demo world, and the solver takes it in
 /// few substeps.
@@ -157,6 +159,8 @@ pub struct Impacts {
 /// One march's answer: where the round ends and its velocity, zero once stopped, and what it did on the way.
 #[derive(Clone, Debug, Default)]
 pub struct Strike {
+    pub capture: Option<SurfaceCapture>,
+    pub film_exhausted: u32,
     pub end: [f32; 4],
     /// Six numbers an event: kind ([`CHIP`], [`SPARK`], [`DUST`], [`WAKE`], [`FRAG`] or [`PUFF`]), then its five.
     pub events: Vec<f32>,
@@ -255,7 +259,7 @@ fn coefficients(kind: Kind) -> (f32, f32) {
 /// Grace and Weber 1978), re-evaluated as the round slows, times a nose factor that falls from 1 at Re 10 to
 /// `CD_LIQUID / 0.44` at Re 3000 and above, so that water at rifle speed gives [`CD_LIQUID`]. Re = rho v d / mu.
 pub fn liquid_cd(speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
-    let re = (rho * speed * diameter_m / mu.max(1e-6)).max(1e-3);
+    let re = (rho * speed * diameter_m / mu.max(1e-6)).max(exchange::RE_FLOOR);
     let sphere = if re < 1000.0 { 24.0 / re * (1.0 + 0.15 * re.powf(0.687)) } else { 0.44 };
     let t = ((re.log10() - 1.0) / 2.5).clamp(0.0, 1.0);
     sphere * (1.0 - t * (1.0 - CD_LIQUID / 0.44))
@@ -559,9 +563,11 @@ type Entry = ((f32, f32), (f32, f32), (f32, f32));
 /// The surface's outward normal at (x, y) from the empty pixels around it, else back along the path.
 fn normal(m: &impl Matter, x: i32, y: i32, dx: f32, dy: f32) -> (f32, f32) {
     let (mut nx, mut ny) = (0.0f32, 0.0f32);
+    let ground = cell(m, x, y).kind == Kind::Ground;
     for j in -NORMAL_RADIUS_PX..=NORMAL_RADIUS_PX {
         for i in -NORMAL_RADIUS_PX..=NORMAL_RADIUS_PX {
-            if cell(m, x + i, y + j).kind == Kind::Empty {
+            let neighbour = cell(m, x + i, y + j).kind;
+            if if ground { neighbour != Kind::Ground } else { neighbour == Kind::Empty } {
                 nx += i as f32;
                 ny += j as f32;
             }

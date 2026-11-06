@@ -22,7 +22,9 @@ occupied by other agents' intentional waits: Robin answered to keep waiting (#20
 The three-seed recorder is prepared in `guns-probe`'s `objects` mode; syntax checked, not run yet.
 Master aa9413a is merged next; its #208 audit extends 1b with #207's shared liquid drag/splash and viscous capture.
 Native liquid follow-up shares `liquid_exchange` with rounds and adds a real entry crown; 57 play tests pass.
-Viscous wall capture/shared dry contact and runtime pool evidence still remain.
+Coating follow-up has 62 play tests: wet restitution, resolved film shear/release and low-Re Stokes drag. Browser
+rebuild/runtime pool evidence and rounds' hard-contact policy convergence remain. Captured flight stays discrete
+until #209 provides body viscosity. Full details and primary source are in the objects plan.
 No slice has merged and 1c–1g are not started. The rocket still has its old motor until 1c.
 
 **Where this is going** (Robin, 5 Nov): "There was a game, like 40 years ago, called Tanks on MS-DOS, something like

@@ -70,6 +70,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
         if !gun.motor.as_ref().is_some_and(|mo| mo.holds_weight && mo.burning(n.age_s)) {
             n.v[1] -= m.gravity_m_s2() * dt;
         }
+        capture::retain(m, n, &mut p, gun, dt);
         let rim = p.spin_rad_s.abs() * p.radius_m(row, gun);
         let distance = (n.v[0].hypot(n.v[1]) + rim) * dt;
         let wanted = (distance / (m.pixel_m() * 0.5)).ceil().max(1.0) as usize;
@@ -99,11 +100,11 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                 let speed = v[0].hypot(v[1]);
                 if speed > STOP_M_S {
                     if c.cell.kind == Kind::Liquid {
-                        p.wet.len_m += speed * ds;
+                        p.contact.wet.len_m += speed * ds;
                     }
                     let cross = (c.arm_m[0] * v[1] - c.arm_m[1] * v[0]) / speed;
                     let effective = 1.0 / (1.0 / p.mass.mass_kg as f32 + cross * cross / p.mass.inertia_kg_m2 as f32);
-                    let near_surface = p.wet.len_m < crate::impact::SHARE_RADIUS_LIQUID_PX * m.pixel_m();
+                    let near_surface = p.contact.wet.len_m < crate::impact::SHARE_RADIUS_LIQUID_PX * m.pixel_m();
                     let st = object_strike(
                         m,
                         im,
@@ -120,6 +121,11 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     );
                     let impulse = [effective * (st.end[2] - v[0]), effective * (st.end[3] - v[1])];
                     apply_impulse(n, &mut p, c.arm_m, impulse);
+                    p.contact.film_exhausted += st.film_exhausted;
+                    if let Some(mut film) = st.capture {
+                        film.at_px = [film.at_px[0] - n.x, film.at_px[1] - n.y];
+                        p.contact.film = Some(film);
+                    }
                     out.events.push(Flown::Round {
                         id: 0,
                         mass_kg: p.mass.mass_kg as f32,
@@ -139,7 +145,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     p.travelled_m += advance[0].hypot(advance[1]);
                 }
             } else {
-                p.wet = crate::impact::Wet::default();
+                p.contact.wet = crate::impact::Wet::default();
                 n.x += delta[0] / m.pixel_m();
                 n.y += delta[1] / m.pixel_m();
                 p.angle_rad += turn;
@@ -151,7 +157,16 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
             }
         }
         let speed = n.v[0].hypot(n.v[1]) + p.spin_rad_s.abs() * p.radius_m(row, gun) + m.gravity_m_s2() * dt_game;
-        if speed <= m.calm_m_s() && gun.motor.is_none() && contact::first(m, n, &p, [0.0, 0.0], 0.0).is_none_or(|c| c.cell.kind != Kind::Ground) {
+        let touching = contact::first(m, n, &p, [0.0, 0.0], 0.0);
+        // Until #209 lands, a low-St object remains in the discrete viscous evaluator, not a body in inviscid matter.
+        let viscous = touching.as_ref().is_some_and(|c| {
+            c.cell.kind == Kind::Liquid
+                && m.props(c.cell.material).is_some_and(|props| {
+                    crate::impact::wet_stokes(p.mass.mass_kg as f32, speed, gun.diameter_mm * 1e-3 * 0.5, props.viscosity_pa_s)
+                        <= crate::impact::CRITICAL_STOKES
+                })
+        });
+        if speed <= m.calm_m_s() && gun.motor.is_none() && !viscous && p.contact.film.is_none() && touching.is_none_or(|c| c.cell.kind != Kind::Ground) {
             let pose = p.pose(n, m.pixel_m());
             if let Motion::Flight(mask) = p.motion {
                 p.motion = match m.body_insert(mask, pose) {

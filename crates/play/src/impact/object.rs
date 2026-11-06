@@ -40,16 +40,19 @@ pub fn object_strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, c
     let (direction, next) = if let Some(exchange) = &liquid {
         (d, exchange.speed_m_s)
     } else if hard {
-        let dot = d.0 * n.0 + d.1 * n.1;
-        if dot >= 0.0 {
-            return out;
-        }
-        let tangent = (-n.1, n.0);
-        let normal_impulse = -(1.0 + p.restitution) * mass * speed * dot;
-        let cap = p.friction_mu * normal_impulse;
-        let tangential_impulse = (-mass * (v[0] * tangent.0 + v[1] * tangent.1)).clamp(-cap, cap);
-        let next_v =
-            [v[0] + (normal_impulse * n.0 + tangential_impulse * tangent.0) / mass, v[1] + (normal_impulse * n.1 + tangential_impulse * tangent.1) / mass];
+        let film = coating(m, [x, y], [n.0, n.1]);
+        out.film_exhausted = u32::from(film.exhausted);
+        let exchange = surface_exchange(SurfaceContact {
+            v,
+            normal: [n.0, n.1],
+            mass_kg: mass,
+            diameter_m,
+            restitution: p.restitution,
+            friction_mu: p.friction_mu,
+            coating: film.coating,
+        });
+        out.capture = exchange.captured.then_some(SurfaceCapture { at_px: [x, y], normal: [n.0, n.1] });
+        let next_v = exchange.velocity_m_s;
         let next = next_v[0].hypot(next_v[1]);
         (if next > 0.0 { (next_v[0] / next, next_v[1] / next) } else { (0.0, 0.0) }, next)
     } else {

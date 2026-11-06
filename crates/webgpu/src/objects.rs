@@ -7,9 +7,10 @@ use wasm_bindgen::prelude::*;
 impl GpuView {
     pub fn objects(&self) -> String {
         let samples: Vec<_> = self.play.flight.object_samples.iter().map(|r| format!(
-            r#"{{"id":{},"at_px":[{},{}],"velocity_m_s":[{},{}],"angle_rad":{},"spin_rad_s":{},"mass_units":"{}","coupled":{},"age_s":{},"contact_s":{},"fuse_s":{},"filler_k":{},"sweep_exhausted":{},"handovers":{},"terminal":{}}}"#,
+            r#"{{"id":{},"at_px":[{},{}],"velocity_m_s":[{},{}],"angle_rad":{},"spin_rad_s":{},"mass_units":"{}","coupled":{},"age_s":{},"contact_s":{},"fuse_s":{},"filler_k":{},"sweep_exhausted":{},"handovers":{},"terminal":{},"captured":{},"shear_loss_j":{},"film_exhausted":{}}}"#,
             r.id, r.at_px[0], r.at_px[1], r.velocity_m_s[0], r.velocity_m_s[1], r.angle_rad, r.spin_rad_s,
-            r.mass_units, r.coupled, r.age_s, r.contact_s, r.fuse_s, r.filler_k, r.sweep_exhausted, r.handovers, r.terminal
+            r.mass_units, r.coupled, r.age_s, r.contact_s, r.fuse_s, r.filler_k, r.sweep_exhausted, r.handovers, r.terminal,
+            r.captured, r.shear_loss_j, r.film_exhausted
         )).collect();
         let shapes: Vec<_> = self
             .play
