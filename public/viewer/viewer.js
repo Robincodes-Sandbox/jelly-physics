@@ -34,7 +34,7 @@ const PLAY_M = 0.015;
 // The scene (the sandbox unless a save or a replay says otherwise), the solver path (WebGPU when the browser has it,
 // ?gpu=0 or a failure the CPU) and the sandbox's pixels per play pixel from the resolution buttons.
 const SCENES = { 0: 'dam break', 1: 'sand pour', 2: 'strata', 3: 'sandbox', 4: 'topple' };
-let scene = '3', path = 'webgpu', density = '1', scale = '1';
+let scene = '3', path = 'webgpu', density = '1', scale = '2.5';
 const brushPx = () => Number($('brush').value) * DENSITY;
 // The heat tool (warm, cool, fire), live since pixel-game-4#54 merged.
 const HEAT_TOOL = true;
@@ -501,7 +501,7 @@ async function start(bytes) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY,
-      (x, y, f, kind) => view && (kind === 'turret' ? control.turret(view, x, y, f) : SCALE >= 10 && control.tank(view, x, y, f)));
+      (x, y, f, kind) => view && (kind === 'turret' ? control.turret(view, x, y, f) : control.tank(view, x, y, f)));
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE); if (!view) draw();
@@ -988,16 +988,22 @@ function pickDensity(d) {
   else ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(d); start(); });
 }
 // Ultra that the GPU will not open, or loses mid-run, goes back to high with the reason rather than crawling on the CPU.
-// The world scale (pixel-game-4#218): the play pixel 1.5 cm times it, so the sandbox's 408 pixels are 6.1, 61, 612 or
-// 6120 m. Every law reads the pixel's metres; a new scale is a new world, asked first as a new quality is.
-const SCALES = ['1', '10', '100', '1000'];
-const urlScale = new URLSearchParams(location.search).get('scale');
-if (SCALES.includes(urlScale)) scale = urlScale;
+// The world scale (pixel-game-4#218): the play pixel 1.5 cm times it. The menu has the game scale (pixel-game-4#251,
+// ADR 0107: x2.5, 3.75 cm, the vehicles drawn as at x10 and their physics a quarter of it) and x10 to x1000; x1 is
+// the harness's physics scale and not offered. `?scale=` takes any positive number for side-by-side trials
+// (x0.625 is the game scale's 4x clock). Every law reads the pixel's metres; a new scale is a new world, asked first.
+const SCALES = ['2.5', '10', '100', '1000'];
+const GAME_SCALE = '2.5';
+const anyScale = (v) => (v && Number.isFinite(Number(v)) && Number(v) > 0 ? String(Number(v)) : null);
+const urlScale = anyScale(new URLSearchParams(location.search).get('scale'));
+if (urlScale) scale = urlScale;
 else if (SCALES.includes(saved.scale)) scale = saved.scale;
+else scale = GAME_SCALE;
 const scales = dropdown($('scl'), pickScale);
 function setScale(k) {
-  scale = SCALES.includes(k) ? k : '1';
+  scale = anyScale(k) ?? GAME_SCALE;
   scales.show(scale);
+  if (!SCALES.includes(scale)) $('scl').querySelector('.now').textContent = `x${scale}`;
 }
 setScale(scale);
 function pickScale(k) {
@@ -1101,7 +1107,7 @@ if (replayId) {
     scene = String(replaying.meta.scene);
     $('start').value = replaying.meta.start;
     path = 'webgpu';
-    setScale(String(replaying.meta.scale ?? 1));
+    setScale(String(replaying.meta.scale ?? GAME_SCALE));
     setDensity(String(Math.round(PLAY_M * (replaying.meta.scale ?? 1) / (replaying.meta.size_m ?? PLAY_M))));
     $('rec').disabled = true;
   }

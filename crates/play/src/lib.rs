@@ -20,6 +20,13 @@ pub mod rng;
 pub mod rocket;
 
 pub use flight::{Flight, Flown, Nade, Round};
+pub use guns::{TOY_DRAWN_AT, toy_factor};
+
+/// The world scale of a play pixel `play_pixel_m` (pixel-game-4#218): over ADR 0015's 1.5 cm, to a thousandth so
+/// x2.5 is 2.5 and not 2.4999998 (ADR 0107: any positive scale, not only whole ones).
+pub fn world_scale_of(play_pixel_m: f32) -> f32 {
+    ((play_pixel_m / 0.015) * 1000.0).round() / 1000.0
+}
 pub use guns::Gun;
 pub use impact::{Impacts, Strike};
 pub use laser::Laser;
