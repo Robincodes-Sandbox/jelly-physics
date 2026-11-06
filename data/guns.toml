@@ -235,6 +235,66 @@ scale = 10.0
 label = "7.62 mm coax MG"
 source = "The real round at the real tank's scale; the row is not scaled"
 
+# The micromissile (pixel-game-4#236, #251): a model rocket on an Estes C6 motor, drawn at x10 as the tank is, so it
+# is `unscaled` (guns.rs): real at x10 and taken by the toy factor below it (ADR 0107), a quarter at the game's x2.5.
+# One trigger pull lets a burst of six go together, each with its own swing, error and tip-off from the one stream of
+# draws. The motor is the real one; the airframe is a small model rocket's; the warhead and the burst are game choices.
+[[gun]]
+name = "micromissile"
+rate_hz = 0.5
+mass_kg = 0.0581
+speed_m_s = 10.0
+spread_rad = 0.04
+pellets = 6
+diameter_mm = 24.8
+fuse_s = 0.0
+charge_g = 60.0
+frags = 0
+unscaled = true
+source = "Airframe: a small Estes model rocket of the Alpha III's class, about 34 g empty, 24.8 mm across and 0.31 m long (Estes catalogue figures as commonly quoted; ESTIMATE, not checked against a page), with the C6's 24.1 g loaded weight (ThrustCurve.org, NAR certification: https://www.thrustcurve.org/motors/Estes/C6/), 58.1 g on the rail. GAME CHOICE: 10 m/s off the rail (a kick so the burst leaves the pod together), six a pull from a 0.04 rad splay, a pull every 2 s held, a 60 g TNT equivalent warhead (a sixth of the rpg's 360 g, so one burst is about one rpg) through blast.rs with no fragments"
+
+[gun.object]
+mass_units = 58100000
+length_m = 0.31
+charge_x_share = 1.0
+fuze = "superquick"
+arming_m = 1.0
+delay_s = 0.0
+self_destruct_s = 3.0
+cookoff_k = 473.15
+casing_share = 0.6
+casing_cp_j_kg_k = 500.0
+filler_cp_j_kg_k = 1000.0
+conductivity_w_m_k = 15.0
+source = "ADR 0096's ogive and cylinder at the airframe's 0.31 m. GAME CHOICE: goes off on its first touch once 1 m out; self-destructs at 3 s, after the 1.86 s burn, by when any burst has crossed the box. Thermal values as the launcher's (ADR 0096 model choices)"
+
+[gun.motor]
+propellant_units = 10800000
+exhaust_m_s = 816.7
+burn_s = 1.86
+delay_s = 0.02
+energy_j_kg = 3.0e6
+soot_kg_kg = 0.05
+plume_m = 0.05
+booster_kg = 0.0
+tube_m = 0.5
+source = "Estes C6 (NAR certified; ThrustCurve.org https://www.thrustcurve.org/motors/Estes/C6/, fetched 6 Nov 2026): total impulse 8.82 N s, average thrust 4.74 N, peak 14.09 N, burn 1.86 s, propellant 10.8 g, 18 by 70 mm. The engine burns at a constant rate, so the curve is taken at its average: 8.82 N s over 10.8 g is an effective exhaust speed of 816.7 m/s, 4.74 N over 1.86 s; the 14 N ignition spike is not modelled. Black powder about 3 MJ/kg (ESTIMATE). No booster: a model rocket lights on the rail. GAME CHOICE: lit 0.02 s out, a 0.5 m rail, a 5 cm plume and 5 percent soot so the trail reads thin"
+
+[gun.aero]
+cd = 0.75
+cn_alpha = 2.0
+crossflow_cd = 1.2
+cp_behind_cg_m = 0.0124
+tip_off_rad_s = 0.32
+thrust_error_rad = 0.01
+wobble_rad = 0.02
+wobble_hz = 1.9
+source = "cd 0.75, the usual figure for a small model rocket (ESTIMATE, the model-rocketry rule of thumb, not checked against a page); normal-force slope 2 per radian and crossflow 1.2 as the RPG's. GAME CHOICE (#236): the centre of pressure half a calibre behind the centre of mass, a marginal margin so the air barely holds it; tip-off up to 0.32 rad/s and the jet's swing at 1.9 Hz (the 1.5 cm design's 1 rad/s and 6 Hz taken to x10 by Froude's clock); a fixed thrust error up to 0.01 rad and a 0.02 rad swing while it burns, which is what makes each one weave"
+[[gun.at]]
+scale = 10.0
+label = "C6 micromissile"
+source = "The model rocket at the real tank's scale; the row is drawn there"
+
 # What a charge does (pixel-game-4#113, #114; jp-play's blast.rs): its energy shared out in three dimensions.
 [charge]
 tnt_j_kg = 4.184e6

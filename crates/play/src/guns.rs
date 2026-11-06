@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn the_builtin_guns_load() {
         let g = builtin().unwrap();
-        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rpg", "coax"]);
+        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rpg", "coax", "micromissile"]);
         assert_eq!(index(&g, "rocket"), index(&g, "rpg"));
         assert!(g[2].fuse_s.is_some() && g[2].frags > 0);
         assert!(json(&g).starts_with(r#"[{"name":"rifle","rate":13,"pellets":1}"#));

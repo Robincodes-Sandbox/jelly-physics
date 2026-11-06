@@ -25,12 +25,45 @@ pub struct Aero {
     /// Largest angle between the thrust line and the body's axis, rad; each round draws one, uniform within plus or
     /// minus this, fixed for its flight.
     pub thrust_error_rad: f32,
+    /// Largest swing of the thrust line about that error while the motor burns, rad (#236): a small motor's jet wandering
+    /// round its axis. Each round draws its own amplitude (half to all of this), frequency and phase; zero, a steady jet.
+    #[serde(default)]
+    pub wobble_rad: f32,
+    /// The swing's middle frequency, Hz; each round's is drawn within a quarter either side.
+    #[serde(default)]
+    pub wobble_hz: f32,
     pub source: String,
 }
 
 impl Aero {
     pub fn valid(&self) -> bool {
-        [self.cd, self.cn_alpha, self.crossflow_cd, self.cp_behind_cg_m, self.tip_off_rad_s, self.thrust_error_rad].iter().all(|x| x.is_finite() && *x >= 0.0)
+        [self.cd, self.cn_alpha, self.crossflow_cd, self.cp_behind_cg_m, self.tip_off_rad_s, self.thrust_error_rad, self.wobble_rad, self.wobble_hz]
+            .iter()
+            .all(|x| x.is_finite() && *x >= 0.0)
+    }
+}
+
+/// One round's swing of its thrust line, drawn at launch: amplitude rad, angular frequency rad/s, phase rad.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Wobble {
+    pub amplitude_rad: f32,
+    pub omega_rad_s: f32,
+    pub phase_rad: f32,
+}
+
+impl Wobble {
+    /// A round's swing from three uniform draws in [0, 1): amplitude from half to all of the row's, frequency within a
+    /// quarter of it either side, any phase.
+    pub fn draw(a: &Aero, u: [f32; 3]) -> Wobble {
+        Wobble {
+            amplitude_rad: a.wobble_rad * (0.5 + 0.5 * u[0]),
+            omega_rad_s: std::f32::consts::TAU * a.wobble_hz * (0.75 + 0.5 * u[1]),
+            phase_rad: std::f32::consts::TAU * u[2],
+        }
+    }
+    /// The thrust line's angle off the round's fixed error at `age_s` after launch, rad.
+    pub fn at(&self, age_s: f32) -> f32 {
+        self.amplitude_rad * (self.omega_rad_s * age_s + self.phase_rad).sin()
     }
 }
 
@@ -104,7 +137,17 @@ mod tests {
     use super::*;
 
     fn row() -> Aero {
-        Aero { cd: 0.9, cn_alpha: 2.0, crossflow_cd: 1.2, cp_behind_cg_m: 0.15, tip_off_rad_s: 0.0, thrust_error_rad: 0.0, source: String::new() }
+        Aero {
+            cd: 0.9,
+            cn_alpha: 2.0,
+            crossflow_cd: 1.2,
+            cp_behind_cg_m: 0.15,
+            tip_off_rad_s: 0.0,
+            thrust_error_rad: 0.0,
+            wobble_rad: 0.0,
+            wobble_hz: 0.0,
+            source: String::new(),
+        }
     }
     fn still() -> Air {
         Air { wind_m_s: [0.0; 2], kg_m3: 1.204 }
