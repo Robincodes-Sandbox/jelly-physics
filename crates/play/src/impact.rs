@@ -11,7 +11,7 @@ mod muzzle;
 mod puff;
 mod push;
 mod spray;
-use cells::{hit, quad, sparks, take};
+use cells::{hit, quad, spark_count, sparks, take};
 pub use crater::Carved;
 pub use muzzle::muzzle_blast;
 pub use puff::{PUFF, smoke};
@@ -77,9 +77,14 @@ const MARCH_PER_PX: f32 = 2.0;
 const MARCH_MAX: f32 = 4000.0;
 /// Pixels either side the surface normal is taken over.
 const NORMAL_RADIUS_PX: i32 = 2;
-/// Sparks a round stopping on what nothing breaks throws, and a ricochet.
-const SPARKS_STOP: usize = 18;
-const SPARKS_RICOCHET: usize = 8;
+/// Sparks (pixel-game-4#206): a material's `sparks_per_hit` is the mean count for this much energy dissipated on it,
+/// a 5.56 mm round's whole (4 g at 900 m/s, data/guns.toml), and a strike throws in proportion to what it dissipates
+/// there: the flecks are heated by the plastic work and fracture of the impact, all of the kinetic energy that is lost
+/// (Finney et al. 2013, "A study of ignition by rifle bullets", USDA RMRS-RP-104, eq. 4 and p. 3), so a pistol round
+/// throws a third of a rifle round's and a glance only its share.
+const SPARK_REF_J: f32 = 0.5 * 0.004 * 900.0 * 900.0;
+/// How far one strike's count strays either way from its mean, as a share of it, before the draw rounds it.
+const SPARK_COUNT_SPREAD: f32 = 0.4;
 /// Half the cone sparks leave in, rad, and their speeds, m/s: `SPARK_MIN_M_S` plus a draw of up to `SPARK_DRAW_M_S`.
 const SPARK_SPREAD_RAD: f32 = 0.8;
 const SPARK_MIN_M_S: f32 = 4.0;
@@ -300,6 +305,7 @@ pub fn strike_wet(
     let mut pushes = Pushes::new();
     let cap = if im.push_px == 0 { PUSH_MAX_PX } else { im.push_px.min(PUSH_MAX_PX) };
     let mut entry: Option<Entry> = None;
+    let mut entry_mat = 0u16;
     let mut wet_entry: Option<((f32, f32), (f32, f32))> = None;
     let mut wet_last: Option<((f32, f32), u16)> = None;
     let mut solid_steps = 0usize;
@@ -381,7 +387,8 @@ pub fn strike_wet(
         let cos_i = -(dx * nx + dy * ny);
         if c.kind == Kind::Ground && (pa <= 0.0 || (pa >= HARD_PA && cos_i < GLANCE_DEG.to_radians().sin())) {
             if pa <= 0.0 && cos_i > STOP_COS {
-                sparks(&mut out.events, draws, (px, py), (nx, ny), SPARKS_STOP);
+                let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), energy);
+                sparks(&mut out.events, draws, (px, py), (nx, ny), n, c.material);
                 out.glanced_j += energy;
                 speed = 0.0;
                 px = ox;
@@ -395,11 +402,13 @@ pub fn strike_wet(
             let before = energy;
             energy = 0.5 * mass_kg * speed * speed;
             out.glanced_j += before - energy;
-            sparks(&mut out.events, draws, (ox, oy), (dx, dy), SPARKS_RICOCHET);
+            let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), before - energy);
+            sparks(&mut out.events, draws, (ox, oy), (dx, dy), n, c.material);
             if pa > 0.0 {
                 // The glance chips the surface under it: what it lost is the dent's energy.
                 if entry.is_none() {
                     entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+                    entry_mat = c.material;
                 }
                 let de = (before - energy) * 0.5;
                 hit(m, im, draws, &mut out.events, (cx, cy), de, (nx, ny), (dx, dy));
@@ -420,6 +429,7 @@ pub fn strike_wet(
         out.spent_j += lost;
         if entry.is_none() {
             entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+            entry_mat = c.material;
         }
         solid_steps += 1;
         if c.kind == Kind::Grains {
@@ -468,9 +478,11 @@ pub fn strike_wet(
     hand_over(m, &pushes, &mut out, wet_entry);
     if let Some((at, n, _)) = entry {
         stain(m, at, STAIN_PX, SCORCH_TRACK);
-        // A round that found nothing loose to push still shows where it landed.
+        // A round that found nothing loose to push shows where it landed by its stain, and by sparks where what it met
+        // throws them.
         if out.events.is_empty() && pushes.is_empty() {
-            sparks(&mut out.events, draws, at, n, SPARKS_RICOCHET);
+            let k = spark_count(draws, m.props(entry_mat).map_or(0.0, |p| p.sparks_per_hit), out.spent_j);
+            sparks(&mut out.events, draws, at, n, k, entry_mat);
         }
     }
     if let Some(((from, _), (to, liquid))) = wet_entry.zip(wet_last) {

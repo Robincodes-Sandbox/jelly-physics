@@ -16,6 +16,7 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 120.0e6     # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 debris = "gravel"
+sparks_per_hit = 1.0   # mean glowing flecks a 5.56 round's whole energy throws (#206): quartz-bearing rock sparks under steel impact, quartzite and sandstone the most (NIOSH RI 7713, RI 7930); a round on rock throws one or two at most and often none (Robin, 6 Nov 2026, #206)
 source = "granite 2600 to 2700 kg/m3, friction 0.6 to 0.7, restitution 0.2 to 0.4; brief 5.5, typical; heat: granite, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
@@ -219,6 +220,7 @@ emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 40.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
 debris = "gravel"
+sparks_per_hit = 0.3   # mean glowing flecks a 5.56 round's whole energy throws (#206): fired clay with some free quartz: rarely a spark (Robin, 6 Nov 2026, #206; NIOSH RI 7713)
 source = "brick 1800 to 2000 kg/m3, friction 0.6, restitution 0.2; brief 5.5, typical; heat: common brick, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
@@ -336,6 +338,7 @@ emissivity = 0.92
 temperature_c = 20.0
 impact_pa = 70.0e6
 debris = "gravel"
+sparks_per_hit = 0.6   # mean glowing flecks a 5.56 round's whole energy throws (#206): quartz-sand aggregate sparks as rock does, less of the face being quartz; one at most and often none (Robin, 6 Nov 2026, #206; NIOSH RI 7713)
 source = "normal concrete 2300 to 2400 kg/m3, compressive 20 to 40 MPa; heat: c, k typical handbook values from memory, unchecked; impact_pa tuned for feel: a rifle round spalls a crater of a few centimetres (ADR 0064)"
 
 [[material]]
@@ -350,6 +353,7 @@ specific_heat_j_kg_k = 490.0
 conductivity_w_m_k = 50.0
 emissivity = 0.3
 temperature_c = 20.0
+sparks_per_hit = 5.0   # mean glowing flecks a 5.56 round's whole energy throws (#206): a jacketed round on a steel plate throws a handful of glowing flecks, 3 to 8 (Robin, 6 Nov 2026, pixel-game-4#206); fragments over 800 C by IR and paints, tougher metals in fewer, larger pieces (Finney et al. 2013, USDA RMRS-RP-104, pp. 3, 11)
 source = "structural steel 7850 kg/m3, c 490 J/kg K, k 45 to 55 W/m K, typical handbook values from memory; no impact_pa: nothing the guns carry breaks it, rounds ricochet or stop (ADR 0064)"
 
 [[material]]
@@ -439,6 +443,7 @@ temperature_c = 20.0
 impact_pa = 50.0e6
 crater_pa = 9.0e6
 debris = "gravel"
+sparks_per_hit = 0.4   # mean glowing flecks a 5.56 round's whole energy throws (#206): quartz pebbles in packed fines: now and then a spark (Robin, 6 Nov 2026, #206; NIOSH RI 7713)
 source = "gravel at rest as ground, a little denser than loose; struck, it breaks into gravel (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]

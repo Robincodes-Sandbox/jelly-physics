@@ -158,7 +158,10 @@ fn a_round_stops_on_steel() {
     assert_eq!(last.chips(), 0, "nothing breaks steel");
     assert_eq!(g.count("steel"), 20 * 80);
     let sparks = last.events.as_chunks::<6>().0.iter().filter(|e| e[0] == SPARK).count();
-    assert_eq!(sparks, 18, "a stop on steel throws a shower of sparks");
+    // sparks_per_hit 5 for steel, the rifle's whole energy, spread 0.4 either way before the draw rounds it (#206).
+    assert!((3..=7).contains(&sparks), "a stop on steel throws a handful of sparks: {sparks}");
+    let steel = f32::from(g.id("steel"));
+    assert!(last.events.as_chunks::<6>().0.iter().filter(|e| e[0] == SPARK).all(|e| e[5] == steel), "each spark names steel");
     let e0 = energy(RIFLE_KG, [RIFLE_M_S, 0.0]);
     assert!((last.glanced_j - e0).abs() < 1e-3 * e0, "all {e0} J left at the face: {}", last.glanced_j);
 }
