@@ -348,6 +348,16 @@ impl GpuView {
         self.live.set_lighting(on);
     }
 
+    /// HDR and auto exposure (pixel-game-4#195, `Live::set_tonemap`): 0 off, the default, 1 ACES fitted, 2 AgX.
+    pub fn set_tonemap(&mut self, curve: u32) {
+        self.live.set_tonemap(jp_gpu::Tonemap::from_u32(curve));
+    }
+
+    /// The exposure the picture is drawn at, in stops, as of a frame or two ago; 0 with HDR off.
+    pub fn exposure_ev(&mut self) -> f32 {
+        if self.live.tonemap() == jp_gpu::Tonemap::Off { 0.0 } else { self.live.exposure().ev }
+    }
+
     /// Smoothing of the stepped edges on screen (ADR 0079, `Live::set_smoothing`), on by default.
     pub fn set_smoothing(&mut self, on: bool) {
         self.live.set_smoothing(on);

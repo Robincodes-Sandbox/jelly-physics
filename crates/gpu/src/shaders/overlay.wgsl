@@ -161,6 +161,16 @@ fn glow_light(c: u32) -> f32 {
     return mix(mix(l00, l10, f.x), mix(l01, l11, f.x), f.y) / 1024.0;
 }
 
+// The emission (emit.wgsl) at the lava's spawn, 1150 C (materials.toml), over white; T_ref in kelvin; and the most
+// the T^4 is let reach, 16 times the reference, about 2580 C. Look numbers but the law's exponent.
+const HOT_GAIN: f32 = 1.0;
+const HOT_REF_K: f32 = 1423.15;
+const HOT_CAP: f32 = 16.0;
+fn emit_add(c: u32, e: vec3<f32>) {
+    let a = emit_at() + c;
+    atomicStore(&dens[a], pack9e5(unpack9e5(atomicLoad(&dens[a])) + e));
+}
+
 fn put_rgb(c: u32, o: vec3<f32>) {
     let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
     img[c] = (img[c] & 0xff000000u) | b.x | (b.y << 8u) | (b.z << 16u);
@@ -178,6 +188,12 @@ fn glow(c: u32, l: f32) {
         // The glow over the material's own colour, its grain kept: the colour's value scales the glow.
         let grain = 0.6 + 0.8 * dot(own, vec3<f32>(0.3, 0.5, 0.2));
         put_rgb(c, mix(base, glow_colour(t.x) * grain * 1.1, g * 0.75) + base * GLOW_LIGHT * l * 0.9 * (1.0 - g));
+        if (ctl.hdr != 0u && g > 0.0) {
+            // Past white (pixel-game-4#195): the glow's colour by its strength and by the Stefan-Boltzmann T^4 over the
+            // lava's spawn temperature, so lava at its spawn shines HOT_GAIN over white and hotter matter more.
+            let r = (t.x + 273.15) / HOT_REF_K;
+            emit_add(c, glow_colour(t.x) * grain * g * HOT_GAIN * min(r * r * r * r, HOT_CAP));
+        }
         return;
     }
     if (l < 0.01) { return; }

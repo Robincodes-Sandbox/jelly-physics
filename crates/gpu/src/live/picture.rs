@@ -10,9 +10,12 @@ impl Live {
     }
 
     /// The picture's kernels timed on the GPU, as `GpuMatter::profile` times a substep: phase "view" first, then each
-    /// kernel. The draw to the screen is left out, one quad.
+    /// kernel; with HDR on, phase "hdr", the meter. The draw to the screen is left out, one quad.
     pub fn profile_view(&self) -> Result<Vec<(String, f64, usize)>, String> {
-        let plan: Vec<(&'static str, &crate::kernels::Op)> = self.view_kernels().iter().map(|op| ("view", op)).collect();
+        let mut plan: Vec<(&'static str, &crate::kernels::Op)> = self.view_kernels().iter().map(|op| ("view", op)).collect();
+        if self.ctl.hdr != 0 {
+            plan.extend(self.hdr_ops.iter().map(|op| ("hdr", op)));
+        }
         self.matter.time(&plan)
     }
 
@@ -36,7 +39,7 @@ impl Live {
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("capture") });
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
-            g.encode(&mut pass, self.view_kernels());
+            self.encode_view(&mut pass);
         }
         draw_to(&self.draw, &self.draw_bind, &mut enc, &tex);
         enc.copy_texture_to_buffer(
@@ -106,9 +109,11 @@ pub(super) fn draw_to(draw: &wgpu::RenderPipeline, bind: &wgpu::BindGroup, enc: 
 }
 
 /// The pipeline that fits the view's image to the target; its bindings are the view's control block, the image, the
-/// colour tables (for the background around it) and the flats' surfaces (the 3D look).
+/// colour tables (for the background around it), the flats' surfaces (the 3D look), the view's density buffer (the
+/// edge field and the emission) and the exposure (`hdr.rs`).
 pub(super) fn draw_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> wgpu::RenderPipeline {
-    fitted(device, format, "draw", include_str!("../shaders/draw.wgsl"), 5)
+    let src = format!("{}{}", include_str!("../shaders/draw.wgsl"), super::look::EMIT);
+    fitted(device, format, "draw", &src, 6)
 }
 
 /// A full-screen triangle into `format` by `source`'s `vs` and `fs`, over `n` read-only storage buffers.
