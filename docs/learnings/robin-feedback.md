@@ -216,3 +216,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 
 - 6 Nov 2026, tank on master: still sinks into sand; aiming with the cursor does not work; it seems to fire only one round (the 6 s loader reload). "This needs to use a systemwide weapons system but which can be tailored to e.g. fire from each tank independently, not just a fudge that sort of overlays on the tank."
 - 6 Nov 2026: remove cursor aiming entirely. Weapons always fire from a host in the world, a vehicle or a gun placed on a turret. Firing and aiming must be independent per host, because there will be lots of independent systems, enemies and so on (#243).
+
+- 6 Nov: shape tools (circle, square, polygon, SVG) with compactness chosen within what the material allows, optionally as a centre-to-edge gradient; shapes drop as soon as drawn, or optionally hang until damaged, when loose parts and particles fall (#245). This reverses the 3 Nov "drawn shapes stay in place; remove drop (it explodes)" (#52) for shapes: dropping is wanted, the explosion was the problem.
