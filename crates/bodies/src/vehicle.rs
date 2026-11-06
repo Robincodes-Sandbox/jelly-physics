@@ -362,6 +362,7 @@ impl Bodies {
         let (hull_poly, turret_poly) = (HULL_POLY.map(|q| [q[0] * kl, q[1] * kl]), TURRET_POLY.map(|q| [q[0] * kl, q[1] * kl]));
         let steel = table.id("steel")?.0;
         let dark = table.id("basalt").map_or(steel, |m| m.0);
+        let accent = table.id("brick").map_or(steel, |m| m.0);
         let share = f64::from(s) / (2.0 * spec.track_width_m);
         let f = if facing < 0.0 { -1.0f32 } else { 1.0 };
         let vid = self.vehicles.iter().map(|v| v.id + 1).max().unwrap_or(0);
@@ -399,8 +400,14 @@ impl Bodies {
             if y >= top_run.0 && y < top_run.1 && xf > sprocket[0] && xf < idler[0] {
                 return dark;
             }
-            if y >= top_run.1 && (in_poly(&hull_poly, x, y) || in_poly(&turret_poly, x, y)) {
-                return steel;
+            // The toy look (pixel-game-4#251): a dark rim a pixel wide round the hull and the turret, the hull steel and
+            // the turret brick-red, two flat colours and an outline.
+            let rim = |p: &[[f32; 2]]| (0..p.len()).any(|i| to_segment(p[i], p[(i + 1) % p.len()], x, y) < 0.9 * s);
+            if y >= top_run.1 && in_poly(&turret_poly, x, y) {
+                return if rim(&turret_poly) { dark } else { accent };
+            }
+            if y >= top_run.1 && in_poly(&hull_poly, x, y) {
+                return if rim(&hull_poly) { dark } else { steel };
             }
             0
         };
@@ -484,11 +491,10 @@ impl Bodies {
         let tube_r = 0.07 * kl;
         let at = |x: f32, y: f32| -> u16 {
             let xf = f * x;
-            if ((0.0..barrel_m).contains(&xf) && y.abs() <= tube_r.max(s / 2.0)) || ((-0.2 * kl..1.05 * kl).contains(&xf) && y.abs() < 0.24 * kl) {
-                steel
-            } else {
-                0
-            }
+            // Drawn chunkier than its collider (the toy look): a tube 0.22 m across with a muzzle block 0.36 m across.
+            let tube = (0.0..barrel_m).contains(&xf) && y.abs() <= (0.11 * kl).max(s / 2.0);
+            let muzzle = (barrel_m - 0.5 * kl..barrel_m).contains(&xf) && y.abs() < 0.18 * kl;
+            if tube || muzzle || ((-0.2 * kl..1.05 * kl).contains(&xf) && y.abs() < 0.24 * kl) { steel } else { 0 }
         };
         let (gx0, gx1) = if f > 0.0 { (-0.2 * kl, barrel_m) } else { (-barrel_m, 0.2 * kl) };
         let gun_d = Drawing { x0: gx0, y0: -0.25 * kl, x1: gx1, y1: 0.25 * kl, at: &at };
