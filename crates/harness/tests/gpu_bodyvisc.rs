@@ -113,11 +113,8 @@ fn run(p: Pool) -> Option<Trace> {
             live.wait().unwrap();
             let (_, parts, mats) = live.take_particles().unwrap();
             let s3 = f64::from(PIXEL_M).powi(3);
-            let matter: f64 = parts
-                .iter()
-                .zip(&mats)
-                .map(|(q, (id, _))| rho_of(*id) * s3 * (0.5 * f64::from(q[2] * q[2] + q[3] * q[3]) + g * f64::from(q[1])))
-                .sum();
+            let matter: f64 =
+                parts.iter().zip(&mats).map(|(q, (id, _))| rho_of(*id) * s3 * (0.5 * f64::from(q[2] * q[2] + q[3] * q[3]) + g * f64::from(q[1]))).sum();
             let v2 = f64::from(q.vx_m_s * q.vx_m_s + q.vy_m_s * q.vy_m_s);
             let w = f64::from(q.spin_rad_s);
             let body = 0.5 * b.mass.mass_kg * v2 + 0.5 * b.mass.inertia_kg_m2 * w * w + b.mass.mass_kg * g * f64::from(com[1]);

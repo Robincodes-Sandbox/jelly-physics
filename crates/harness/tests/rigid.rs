@@ -243,7 +243,12 @@ fn a_sliding_box_stops_where_friction_says() {
 fn a_late_push_into_the_ground_stops_at_the_ground() {
     let (side, dt, late) = (12, 1.0f32 / 60.0, 6.0f32 / 60.0);
     let mut sim = sandbox();
-    sim.advance(&[body(&sim, "rock", 200, WALL, side, side), body(&sim, "rock", WALL + 1, WALL + 100, side, side), body(&sim, "rock", 300, WALL + 100, side, side), body(&sim, "rock", 240, WALL, side, side)]);
+    sim.advance(&[
+        body(&sim, "rock", 200, WALL, side, side),
+        body(&sim, "rock", WALL + 1, WALL + 100, side, side),
+        body(&sim, "rock", 300, WALL + 100, side, side),
+        body(&sim, "rock", 240, WALL, side, side),
+    ]);
     run(&mut sim, 60);
     let ids: Vec<u32> = sim.bodies.iter().map(|(b, _)| b.id).collect();
     // The boxes in the air are held there, so only the late moves count: the kicks below and a lift against gravity.

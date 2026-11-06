@@ -67,6 +67,9 @@ impl Grid {
 }
 
 impl Matter for Grid {
+    fn table(&self) -> &Table {
+        &self.table
+    }
     fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }
@@ -326,7 +329,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
     g.fill("steel", (380, 20), (400, 120));
     let mut p = Play::new(seed).unwrap();
     let mut seen = Vec::new();
-    let (mut blasts, mut chips) = (0, 0);
+    let (mut blasts, mut hits) = (0, 0);
     for t in 0..240 {
         if t % 40 == 0 {
             p.fire(1, 20.0, 60.0, -0.1 + 0.01 * t as f32);
@@ -337,7 +340,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
         for f in p.fly(&mut g, TICK_S) {
             match f {
                 Flown::Round { id, strike, .. } => {
-                    chips += strike.chips();
+                    hits += usize::from(strike.spent_j + strike.glanced_j + strike.wet_j > 0.0);
                     seen.push(id as f32);
                     seen.extend(strike.floats());
                 }
@@ -346,6 +349,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
                     seen.extend(at);
                 }
                 Flown::Muzzle { at, strike, .. } => {
+                    hits += usize::from(strike.spent_j + strike.glanced_j + strike.wet_j > 0.0);
                     seen.extend(at);
                     seen.extend(strike.events);
                 }
@@ -354,16 +358,16 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
         }
         p.place(&mut g);
     }
-    (seen, blasts, chips)
+    (seen, blasts, hits)
 }
 
 #[test]
 fn a_seed_fixes_every_event() {
-    let (a, blasts, chips) = run(7);
+    let (a, blasts, hits) = run(7);
     let (b, ..) = run(7);
     let (c, ..) = run(8);
     assert_eq!(blasts, 1, "the grenade bursts once");
-    assert!(chips > 0, "something broke");
+    assert!(hits > 0, "material was struck; fracture has separate law tests");
     assert_eq!(a, b, "same seed, same flights");
     assert_ne!(a, c, "another seed, other flights");
     assert!(a.iter().all(|v| v.is_finite()));
@@ -404,9 +408,10 @@ fn a_grenade_falls_rests_on_the_ground_and_bursts_into_its_fragments() {
     let frags = p.guns[2].frags as usize;
     assert_eq!(p.flight.rounds.len(), frags);
     assert!(p.flight.nades.is_empty());
-    let speeds: Vec<f32> = p.flight.rounds.iter().map(|r| r.v[0].hypot(r.v[1])).collect();
+    let inherited = p.flight.object_samples[0].velocity_m_s;
+    let speeds: Vec<f32> = p.flight.rounds.iter().map(|r| (r.v[0] - inherited[0]).hypot(r.v[1] - inherited[1])).collect();
     assert!(speeds.iter().all(|s| (s - p.guns[2].frag_speed_m_s).abs() < 1e-2));
-    let net = p.flight.rounds.iter().fold([0.0f32; 2], |a, r| [a[0] + r.v[0], a[1] + r.v[1]]);
+    let net = p.flight.rounds.iter().fold([0.0f32; 2], |a, r| [a[0] + r.v[0] - inherited[0], a[1] + r.v[1] - inherited[1]]);
     assert!(net[0].hypot(net[1]) < 0.02 * p.guns[2].frag_speed_m_s * frags as f32, "fragments spread evenly: net {net:?}");
 }
 

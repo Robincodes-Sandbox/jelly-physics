@@ -13,6 +13,7 @@ mod friction;
 pub use air::{AirField, AirReading};
 mod ground;
 mod heat;
+pub use heat::{ENV_MAX, EnvironmentRequest};
 mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};

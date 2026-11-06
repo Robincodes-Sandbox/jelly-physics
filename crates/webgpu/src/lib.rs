@@ -17,6 +17,7 @@ use web_sys::HtmlCanvasElement;
 mod game_probe;
 mod laser;
 mod materials;
+mod objects;
 mod strike;
 
 #[wasm_bindgen]
