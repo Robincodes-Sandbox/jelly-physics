@@ -94,7 +94,7 @@ cell's volume deficit `(1 - J)`, fixed point, to a new plane after the face sums
 takes occupancy as `(count - deficit) / 4`. `mix.wgsl mixed` copies the deficit to a fourth plane of the cell
 buffer (4 nc), for `mix rel_at` and `friction rho`, so the cell density is mass over volume as on the CPU. No module
 gains a binding (grid and friction are at ten). The update is a `compact` entry in `friction.wgsl` after `column`,
-over particles, reading the cell's law (p - u, W). The compaction line is a second vec4 per material in friction's
+over particles, reading the cell's law for its buoyant overburden W. The compaction line is a second vec4 per material in friction's
 `mats` (now 2 per id). With no grain in the box it is not encoded, as the friction is not.
 
 ## Settling (CPU)
