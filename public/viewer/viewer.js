@@ -589,7 +589,7 @@ function radial(x, y, h) {
       const n = materialName(h, id);
       if (offered(h, id, gpuPath) && (!twin.ON || twin.allows(n))) list.push([id, n, `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`, twin.ON ? FACTS[n]?.[0] : undefined]);
     }
-    return list;
+    return twin.ON ? list.sort((a, b) => slotOf(a[1]) - slotOf(b[1])) : list;
   };
   const modes = [['drop', gpuPath ? 'hose' : 'drop'], ['draw', 'draw'], ['erase', 'erase']];
   if (HEAT_TOOL) modes.push(['heat', 'heat']);
