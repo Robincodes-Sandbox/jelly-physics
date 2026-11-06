@@ -1,0 +1,18 @@
+case                                                  ms/tick   work/tick  change since last run
+flour/heap                                     PASS     10.44       10305  first run
+flour/water/gpu                               WRONG     14.84        5792  first run
+    WRONG law    height last = 48.0309 [20.5000 .. 22.1000]
+granular/oil-into-sand/gpu                     PASS     18.63        2376  first run
+granular/water-into-sand/gpu                   PASS     18.46        2376  first run
+granular/sand-heap-rests/gpu                   PASS     18.56        1728  first run
+granular/column-collapse/gpu                   PASS     35.93        1024  runout last 56.6196 -> 63.9988; 
+granular/column-collapse-runout/gpu            PASS     34.47        1024  first run
+granular/sand-repose/gpu                      WRONG     30.24        1543  now WRONG; repose last 30.7798 -> 29.9824; aspect last 0.5563 -> 0.5558; 
+    WRONG law    repose last = 29.9824 [30.0000 .. 36.0000]
+granular/gravel-repose/gpu                     PASS     12.79        1543  repose last 36.8317 -> 35.1893; 
+granular/gravel-layer-on-soil/gpu              PASS     15.71       14400  
+granular/gravel-block-on-soil/gpu              PASS     13.07       17600  gravel_y min 0.5.. 45.5809 -> 45.7170; soil_y span 0.5.. 0.0455 -> 0.0410; 
+granular/gravel-poured-on-soil/gpu             PASS     13.43       17224  gravel_y min 4.. 42.5925 -> 43.6293; soil_y span 4.. 0.0765 -> 0.0349; 
+granular/soil-poured-on-snow/gpu              WRONG     21.28       17224  soil_y min 4.. 23.4181 -> 18.0558; 
+    WRONG law    soil_y min 4.. = 18.0558 [23.6000 .. 68.6000]
+granular/turf-heap-on-soil/gpu                 PASS     11.36        5544  speed max 10.. 0.0068 -> 0.0011; 

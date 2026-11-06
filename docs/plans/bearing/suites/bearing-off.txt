@@ -1,0 +1,6 @@
+case                                                  ms/tick   work/tick  change since last run
+bearing/plate/gpu                             WRONG      8.45       78496  first run
+    WRONG law    y span 2.3.. = 85.3828 [0.0000 .. 6.6700]
+bearing/plate-x10/gpu                         WRONG      7.94       79551  first run
+    WRONG law    y span 7.. = 8.6059 [0.0000 .. 6.6700]
+    WRONG law    speed mean 14.. = 0.1221 [0.0000 .. 0.0010]

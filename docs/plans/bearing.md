@@ -108,7 +108,7 @@ moves slower but never stops.
 Not tested yet: the warm start losing stress between substeps, and dilatancy. Neither can explain a rate that does
 not change with 4x the sweeps when the rows are already at yield. The deadband is not tested either.
 
-## Fix: design, not implemented
+## Fix: the design (fixes 1 and 2 are now in, see "Fix results")
 
 Following the literature, ordered by cost:
 
@@ -139,14 +139,40 @@ settle, snow, impact, blast and flats suites, with the change on and off, agains
 
 ## Case
 
-`data/cases` has no runner that couples bodies on the GPU. `case/run.rs` runs GPU cases through `gpu_step` with no
-`Coupling`, and flats cases reject body measures. A plate case needs a live case kind with `Coupling` that reads the
-particles back into the sim, so that `body_y_px` and the other body measures work.
+`data/cases/33-bearing.toml`: `bearing/plate` (1.5 cm, steel 40 x 43 px, 49.7 kPa) and `bearing/plate-x10` (x10,
+steel 40 x 9 px, 104 kPa), run by `jp cases bearing --gpu`. They run on a new coupled runner, `case/coupled.rs`
+(`coupled = true`): the live path with `Coupling`, fills placed on the GPU, body measures only. Bands from the
+theory, not to be widened:
 
-Until that exists, the `plate` example is the measurement. Bands from the theory:
+- 1.5 cm, 50 kPa (below q_ult at 115 kPa): sinkage under 10 cm (`y span` from 2.3 s), rate under 1 mm/s over the
+  last second.
+- x10, 100 kPa: sinkage under 1 m (`y span` from 7 s), rate under 1 mm/s over the last two seconds.
 
-- 1.5 cm, 50 kPa (below q_ult at 115 kPa): sinkage under 10 cm, and the rate under 1 mm/s over the hold's second
-  half.
-- x10, 100 kPa: sinkage under 1 m, and the rate under 1 mm/s.
+Both are WRONG, on and off (`bearing/suites/bearing-*.txt`). With both off the 1.5 cm plate reaches the floor at
+4.0 s, so its rate band passes there, on the floor; the sinkage band fails.
 
-Master is WRONG on both, by roughly 15x and 10x+ respectively.
+## Fix results
+
+Plate loaded by mass, `MASS=1 PLATE=steel`; records `m50-*` (1.5 cm) and `x10m-*` (x10).
+
+| run | 1.5 cm, 49.7 kPa | x10, 104 kPa, 9.5 s hold |
+|---|---|---|
+| both off | floor (1.5 m) in about 2.3 s, about 1.0 m/s (`m50-bl0`) | 1.40 m, 0.126 m/s (`x10m-off`) |
+| fix 1 only | floor, about 1.0 m/s (`m50-bl1`) | 1.43 m, 0.130 m/s (`x10m-f1`) |
+| fixes 1 and 2 | 1.06 m in 3 s, 0.16-0.5 m/s (`m50-f`); case 0.89 m, 0.32 m/s | 0.65 m, 0.056 m/s (`x10m-on`) |
+
+Probes (`m50-probe`, `m50-fp`): with fix 1 W under the plate is 50.1 kPa (471 Pa before), but p is 59 kPa and s is
+at yield on it, and the plate is at 0.85 m/s: the bound rose, the push on the body did not. With fix 2 at 1 s,
+p 35 kPa and s 19 kPa = sin phi p under the plate (active state at yield), W 11 kPa at the edge.
+
+Tank (`suites/tanksand-*.txt`): sinkage 2.98 m on, 3.00 m off; Bekker about 7.8 cm.
+
+Suites (`suites/`): rest, granular, settle, snow, impact, blast and flats have the same verdicts on and off except
+`flats/block-in-air-look` (PASS on, WRONG off), on #244's list. No case there has a body on the GPU path, so off is
+master's path; the #244 cases read master's values.
+
+## Next
+
+The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
+projection and the friction two or three times within a substep, with the body's velocity an unknown in both, and
+the friction's stress fed into the next projection's right-hand side. Measure with `bearing/plate` first.

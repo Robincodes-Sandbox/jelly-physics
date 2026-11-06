@@ -4,6 +4,22 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## bearing
+
+Ticket pixel-game-4#240, branch `bearing`, ADR 0105. Plan and records: docs/plans/bearing.md.
+
+### State
+- Sand bore a load like a liquid on the GPU path: a plate at a fourteenth of q_ult sank to the floor at 1 m/s.
+- A body's weight now goes into the grains' friction column (`matter.body_load`), and the grains' friction pushes on
+  bodies (`matter.body_friction`). The second halves the sink rate; the first changes nothing measurable alone.
+- Still WRONG: 1.5 cm plate at 50 kPa sinks 0.9 m at 0.32 m/s (Bekker: 6 cm, then stops); x10 at 104 kPa 0.65 m at
+  0.056 m/s. The tank still sinks 3 m. The real fix is a coupled pressure-friction solve (ADR 0105, Not done).
+- `bearing/plate` and `bearing/plate-x10` cases on a new coupled runner (`case/coupled.rs`): bodies on the live path.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/bearing/?scale=10&start=tankfield : drive onto the sand; the tank still sinks,
+  about 3 m in tanksand, as on master.
+
 ## guns
 
 Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.

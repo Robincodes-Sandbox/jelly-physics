@@ -1,0 +1,66 @@
+case                                                  ms/tick   work/tick  change since last run
+flats/water-level                             WRONG      4.06       23202  spread0 max 5.. 2.0000 -> 3.0000; look_miss0 mean 5.. 0.0214 -> 0.1369; look_miss1 mean 5.. 0.0000 -> 0.0167; vmax max 2.4586 -> 1.8057; 
+    WRONG law    spread0 max 5.. = 3.0000 [0.0000 .. 2.0000]
+    WRONG law    spread1 max 5.. = 3.0000 [0.0000 .. 2.0000]
+    WRONG look   look_miss0 mean 5.. = 0.1369 [0.0000 .. 0.0500]
+flats/gravel-on-0                             WRONG      8.49        6561  excess last -0.4319 -> -0.4123; columns last 150.0000 -> 171.0000; repose last 26.6778 -> 26.0848; vmax max 5.8094 -> 5.5824; 
+    WRONG law    repose last = 26.0848 [30.0000 .. 43.0000]
+flats/gravel-on-1                             WRONG      7.18        6804  excess last 0.0668 -> 0.1040; columns last 156.0000 -> 173.0000; repose last 24.0195 -> 25.4610; vmax max 2.4248 -> 2.1739; 
+    WRONG law    excess last = 0.1040 [-10.0000 .. 0.1000]
+    WRONG law    repose last = 25.4610 [30.0000 .. 43.0000]
+flats/gravel-on-2                             WRONG      9.14        6545  excess last 0.0509 -> 0.0823; columns last 155.0000 -> 151.0000; repose last 24.1251 -> 29.2879; vmax max 2.6174 -> 2.4557; 
+    WRONG law    repose last = 29.2879 [30.0000 .. 43.0000]
+flats/tar-mound                                PASS      4.42        5641  columns last 152.0000 -> 150.0000; vmax max 2.0656 -> 1.9268; 
+flats/lava-mound                              WRONG      5.78        9038  share last 0.4372 -> 0.4142; columns last 210.0000 -> 201.0000; vmax max 2.7601 -> 2.4263; 
+    WRONG law    share last = 0.4142 [0.9000 .. 1.0000]
+flats/water-crosses                            PASS      4.10        2664  work -3%; share last 0.3167 -> 0.3100; vmax max 7.8091 -> 8.4872; 
+flats/honey-crosses                            PASS      4.44        5773  work +11%; share last 0.6311 -> 0.8678; vmax max 6.4612 -> 5.8165; 
+flats/mixed-pours                              PASS     11.04      123387  vmax max 5.9973 -> 5.8195; vmax max 5.9973 -> 5.8195; 
+flats/lava-look-columns                       WRONG     11.01      125919  now WRONG; look_bed min 0.5.. 0.8571 -> 0.0000; vmax max 5.4406 -> 4.6898; 
+    WRONG look   look_bed min 0.5.. = 0.0000 [0.7500 .. 1.0000]
+flats/front-sea-after-gravel                   PASS      8.59      127431  miss mean 6.. 0.0058 -> 0.0205; phantom mean 6.. 9.080e-4 -> 0.0000; vmax max 5.6957 -> 5.0238; 
+flats/front-gravel-look                        PASS      8.69      125094  vmax max 5.0553 -> 4.2827; 
+flats/rest-look                                PASS      8.48      116848  vmax max 0.3842 -> 0.3242; 
+flats/pour-stream-look                        WRONG      8.95      125281  over_px max 8.0000 -> 12.0000; over_cols max 7.0000 -> 11.0000; under_px max 8.0000 -> 7.0000; vmax max 5.5055 -> 5.2355; 
+    WRONG look   over_cols max = 11.0000 [0.0000 .. 4.0000]
+flats/lava-stream-look                        WRONG     13.07      125886  over_cols max 13.0000 -> 88.0000; under_cols max 2.0000 -> 0.0000; under_water max 0.0000 -> 63.0000; vmax max 5.6581 -> 5.2163; 
+    WRONG look   over_cols max = 88.0000 [0.0000 .. 4.0000]
+flats/hollow-off                               PASS      5.24       41200  vmax max 11.1179 -> 10.2993; 
+flats/hollow-on                                PASS      4.59       28304  air0 mean 3.5.. 0.0240 -> 0.0233; vmax max 10.1059 -> 15.1764; 
+flats/gravel-summit                            PASS      8.88      127939  gravel_y1 span 4.. 1.3148 -> 1.0911; vmax max 1.7625 -> 1.2985; 
+flats/gravel-on-dry-soil                      WRONG      7.58       27077  work -6%; gravel_y0 span 4.. 7.3850 -> 2.4861; vmax max 4.7623 -> 4.9262; 
+    WRONG law    gravel_y0 span 4.. = 2.4861 [0.0000 .. 2.0000]
+flats/block-in-air-look                        PASS     10.19      121194  air_px max 0.4..0.75 0.0000 -> 1.0000; vmax max 11.0610 -> 11.5667; 
+flats/island-sleeps                            PASS      7.98      116848  now PASS; asleep_soil last 0.7463 -> 0.9552; asleep1 mean 2.. 0.4547 -> 1.0000; rest_cells last 7179.0000 -> 13040.0000; sleep_ms last 0.0384 -> 0.0402; asleep_water last 0.1176 -> 0.7840; vmax max 0.4421 -> 0.3900; 
+flats/water-on-sleeping-island/settle.enabled=true  WRONG     11.86      121906  now WRONG; level_left last 64.0000 -> 66.0000; spread_left min 12.. 1.0000 -> 0.0000; level_right span 1.0000 -> 3.0000; asleep_soil0 mean 2..4.9 0.8207 -> 0.7823; vmax max 6.5529 -> 6.1602; 
+    WRONG law    level_right span = 3.0000 [0.0000 .. 1.0000]
+flats/water-on-sleeping-island/settle.enabled=false   PASS     17.12      121807  level_left last 63.0000 -> 65.0000; spread_left min 12.. 1.0000 -> 0.0000; vmax max 6.7690 -> 5.7800; 
+flats/gravel-on-sleeping-island/settle.enabled=true   PASS     14.83      122078  gravel_y0 last 52.7294 -> 51.1995; asleep_soil0 min 6.. 0.4827 -> 0.4918; asleep2 min 6.. 0.4229 -> 1.0000; vmax max 4.8420 -> 3.9193; 
+flats/gravel-on-sleeping-island/settle.enabled=false   PASS     17.83      122088  gravel_y0 last 52.1451 -> 53.0220; level_right span 0.0000 -> 1.0000; vmax max 4.8275 -> 3.9008; 
+flats/turf-heap-rests                          PASS      9.23       27440  speed max 10.. 0.2331 -> 0.0130; asleep_soil min 11.. 0.8597 -> 0.9934; vmax max 6.2524 -> 5.7717; 
+flats/hose-down-wall                           PASS     51.60      589319  work +3%; vmax max 1.. 38.1475 -> 49.6462; substeps max 1.. 6.0000 -> 7.0000; vmax max 56.3378 -> 62.9027; 
+flats/hose-side-back                           PASS     27.73      245699  work -3%; vmax max 1.. 16.1713 -> 16.1143; vmax max 16.1713 -> 19.1156; 
+flats/hose-underwater                          PASS     23.32      380278  work +118%; pack_max max 0.5.. 15.0000 -> 19.0000; vmax max 42.8550 -> 44.7498; 
+flats/hose-underwater-gentle                   PASS     10.27       58840  vmax max 5.4398 -> 4.1564; 
+flats/cross-pour-mid                           PASS     11.27      128174  front_over_mid max 2.5.. -0.5250 -> -0.5100; vmax max 4.4885 -> 3.5830; 
+flats/cross-sink-mid                           PASS      8.57       70458  back_right_over_mid_right mean 15.. 0.0029 -> 0.0014; vmax max 2.1699 -> 2.0296; 
+flats/cross-rise-front                        WRONG     10.62      120902  now WRONG; front max ..0.55 0.6000 -> 0.6300; mid_water first 1.25.. 30260.0000 -> 30332.0000; back_water first 1.9.. 40400.0000 -> 40420.0000; vmax max 6.8467 -> 6.6715; 
+    WRONG law    front max ..0.55 = 0.6300 [0.0000 .. 0.6000]
+flats/cross-grain-sub                         WRONG      9.25      132443  now WRONG; back_soil last 3484.0000 -> 4704.0000; vmax max 1.5835 -> 1.4884; 
+    WRONG law    back_soil last = 4704.0000 [2600.0000 .. 4000.0000]
+flats/cross-block-air                          PASS      8.93        5900  
+flats/cross-hose-wall                         WRONG     39.67      343180  work +3%; water span 0.5..2.5 84646.0000 -> 88137.0000; water span 3.2.. 1291.0000 -> 1554.0000; vmax max 40.7048 -> 48.6116; 
+    WRONG conservation water span 3.2.. = 1554.0000 [0.0000 .. 0.0000]
+flats/cross-hose-back                          PASS     17.12      188032  vmax max 0.05..0.2 14.4112 -> 14.4642; vmax max 16.8655 -> 18.8236; vmax max 16.8655 -> 18.8236; 
+flats/lava-lip-look                            PASS     13.07      119121  vmax max 5.4889 -> 5.0065; 
+flats/water-block-landing-look                 PASS     12.80      121036  glass max 81.0000 -> 27.0000; vmax max 11.8173 -> 10.7454; 
+flats/block-landing-boxes-look                WRONG      9.76      120132  opaque max 4119.0000 -> 14145.0000; dark max 801.0000 -> 1530.0000; vmax max 5.3939 -> 5.7873; 
+    WRONG look   opaque max = 14145.0000 [0.0000 .. 4000.0000]
+    WRONG look   dark max = 1530.0000 [0.0000 .. 100.0000]
+flats/slope-film-look                         WRONG      9.61      119339  climb mean 2..4 357.0000 -> 366.0000; vmax max 4.6098 -> 5.5653; 
+    WRONG look   climb mean 2..4 = 366.0000 [0.0000 .. 30.0000]
+flats/rest-teeth-look                          PASS      9.08      116848  teeth max 1..3 12.0000 -> 4.0000; vmax max 0.4233 -> 0.4478; 
+flats/jet-width-look                          WRONG      9.87      121838  now WRONG; over max 12.0000 -> 18.0000; vmax max 7.1024 -> 6.0674; 
+    WRONG look   over max = 18.0000 [0.0000 .. 12.0000]
+flats/beans-hold                               PASS      6.22       11993  first run
+flats/beans-hose                               PASS      8.00       25579  first run

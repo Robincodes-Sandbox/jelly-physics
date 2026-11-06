@@ -1,0 +1,14 @@
+case                                                  ms/tick   work/tick  change since last run
+phase/snow-melts-under-tool/gpu                PASS     14.11          28  first run
+phase/snow-in-warm-water/gpu                   PASS     10.53         815  first run
+pairs/lava-on-snow/gpu                         PASS     27.64        1064  first run
+pairs/hot-water-on-snow/gpu                    PASS     26.61        1416  first run
+dense-foam/foam-floats-water/gpu               PASS     14.49        1560  first run
+dense-foam/foam-heap/gpu                       PASS     13.73        1131  first run
+granular/soil-poured-on-snow/gpu              WRONG     27.70       17224  soil_y min 4.. 23.4181 -> 18.0558; 
+    WRONG law    soil_y min 4.. = 18.0558 [23.6000 .. 68.6000]
+compaction/snow-3m/gpu                         PASS     33.02       24000  first run
+snow/pour/gpu                                  PASS     30.96        1543  first run
+snow/column/gpu                               WRONG     33.38        1024  first run
+    WRONG law    top last = 21.5569 [25.4000 .. 28.4000]
+snow/on-water/gpu                              PASS     27.41        3360  first run

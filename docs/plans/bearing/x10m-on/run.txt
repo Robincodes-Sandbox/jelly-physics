@@ -1,0 +1,2 @@
+plate 40 x 9 px at 0.14999999 m: B 6.000 m, mass 9537.748 kg, self 103.96 kPa; bed 100 px, surface 15.6000 m; 64 substeps cap; path gpu
+q  100.0 kPa  sink +0.6481 m (+4.32 px)  rate +0.05647 m/s  tilt -0.0014  push 104.0 kPa
