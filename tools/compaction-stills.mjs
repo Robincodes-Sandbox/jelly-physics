@@ -1,5 +1,5 @@
 // Stills of a deep snow pile before and after it squishes under its own weight (ADR 0096, pixel-game-4#180): a block
-// of snow 100 px wide and 200 px (3 m) tall placed at rest on the sandbox floor while paused, shot one tick in, then
+// of snow 100 px wide and 200 px (3 m) tall placed at rest on the sandbox floor while paused, shot eight ticks in, once it has all spawned, then
 // after `wait` seconds running. Run against the branch and against master to set the two side by side. The numbers
 // are the cases' (data/cases/32-compaction.toml); these are for the look.
 // node tools/compaction-stills.mjs <url> <out prefix> [wait seconds]
@@ -27,7 +27,8 @@ try {
   await page.waitForTimeout(1000);
   await page.keyboard.press('Space');
   await page.evaluate(([m, b]) => globalThis.jpDebug.view().paint(m, ...b), [SNOW, BLOCK]);
-  await page.keyboard.press('.');
+  // The paint spawns a few thousand particles a tick, so the 20 000 of the block take about five: step eight.
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('.'); await page.waitForTimeout(150); }
   await page.waitForTimeout(500);
   await canvas.screenshot({ path: `${prefix}-before.png` });
   console.log(`${prefix}-before.png  ${await page.evaluate(() => document.getElementById('status').textContent)}`);
