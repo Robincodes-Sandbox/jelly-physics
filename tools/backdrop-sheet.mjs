@@ -36,8 +36,8 @@ for (const name of names) {
   const shots = [];
   for (const scale of scales) {
     const r = await page.evaluate(async ([name, scale, K, RUNS]) => {
-      const mod = await import(`/viewer/backdrops/${name}.js?v=${Date.now()}`);
-      const { MARGIN } = await import('/viewer/backdrops/kit.js');
+      const mod = await import(new URL(`${name}.js?v=${Date.now()}`, location.href).href);
+      const { MARGIN } = await import(new URL('kit.js', location.href).href);
       const W = 408, H = 224, m = 0.015 * scale, ms = [];
       let layers;
       for (let i = 0; i < RUNS; i++) { const t0 = performance.now(); layers = mod.build(W, H, m); ms.push(performance.now() - t0); }
