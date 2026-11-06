@@ -28,7 +28,7 @@ const PER_SHOT: i64 = 16;
 const PER_BURST: i64 = 64;
 pub const ROUNDS_MAX: usize = 4096;
 
-fn units(kg: f32) -> u64 {
+pub(crate) fn units(kg: f32) -> u64 {
     (f64::from(kg) / jp_bodies::KG_PER_UNIT).round() as u64
 }
 

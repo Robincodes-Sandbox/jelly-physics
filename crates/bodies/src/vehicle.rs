@@ -133,7 +133,10 @@ const LAYER_PX: f32 = 2.0;
 pub struct Vehicle {
     pub id: u32,
     pub kind: &'static str,
-    pub spec: TankSpec,
+    /// The tank's class; None for a host that is not driven (a placed turret, turret.rs).
+    pub spec: Option<TankSpec>,
+    /// How its gun is laid (pixel-game-4#243).
+    pub lay: Lay,
     /// +1 facing +x, -1 facing -x.
     pub facing: f32,
     /// The slice's share of the whole tank.
@@ -159,6 +162,40 @@ pub struct Vehicle {
     pub loose_t_n: f32,
 }
 
+/// How a host's gun is laid (pixel-game-4#243, ADR 0104): its elevation limits and how fast the layer moves it, where
+/// its bore is on the gun's body, and the point it is laid toward. The same law lays a tank's gun and a placed turret's.
+#[derive(Clone, Copy, Debug)]
+pub struct Lay {
+    /// Elevation limits, rad, from the bore level along the host's facing, and the slew rate, rad/s.
+    pub elev_min: f32,
+    pub elev_max: f32,
+    pub elev_rate: f32,
+    /// The trunnion in the gun body's frame, m: the bore runs through it along the body's x, `barrel_m` to the muzzle
+    /// (toward +x facing +x, -x facing -x).
+    pub trunnion: [f32; 2],
+    pub barrel_m: f32,
+    /// The point the gun is laid toward, world metres; None, the layer's rate (`elevate`) moves it.
+    pub target: Option<[f32; 2]>,
+    /// The elevation the target asks for, within the limits, rad (the ordered elevation slews to it), for the record.
+    pub wanted: f32,
+}
+
+/// The elevation that lays a bore through `trunnion` (world m) on `target`, for a host whose hull is at `hull_rad` and
+/// faces `facing`, within `lim` (rad); out of them, the nearer limit the long way round or the short.
+pub fn elevation_to(trunnion: [f32; 2], target: [f32; 2], hull_rad: f32, facing: f32, lim: (f32, f32)) -> f32 {
+    use std::f32::consts::{PI, TAU};
+    let phi = (target[1] - trunnion[1]).atan2(target[0] - trunnion[0]);
+    // Facing -x the gun's frame is mirrored: its bore points along -x of the body, so elevation e aims at a + pi - e.
+    let e = if facing > 0.0 { phi - hull_rad } else { hull_rad + PI - phi };
+    let wrap = |a: f32| a - TAU * ((a + PI) / TAU).floor();
+    let e = wrap(e);
+    if (lim.0..=lim.1).contains(&e) {
+        return e;
+    }
+    let (d0, d1) = (wrap(e - lim.0).abs(), wrap(e - lim.1).abs());
+    if d0 <= d1 { lim.0 } else { lim.1 }
+}
+
 /// What the belt hook needs per track collider.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Belt {
@@ -182,12 +219,12 @@ pub struct Reaction {
 }
 
 /// A part's drawing: which material is at a point of its frame (0 none), and its frame's extent.
-struct Drawing<'a> {
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
-    at: &'a dyn Fn(f32, f32) -> u16,
+pub(crate) struct Drawing<'a> {
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+    pub at: &'a dyn Fn(f32, f32) -> u16,
 }
 
 fn in_poly(p: &[[f32; 2]], x: f32, y: f32) -> bool {
@@ -229,7 +266,7 @@ impl Drawing<'_> {
 
     /// Centroid and second moment about it of the drawn area, per unit area, on a 1 cm grid: the part's mass is
     /// spread evenly over its drawing, at any pixel size.
-    fn moments(&self) -> ([f64; 2], f64) {
+    pub(crate) fn moments(&self) -> ([f64; 2], f64) {
         let d = 0.01f32;
         let (mut a, mut sx, mut sy, mut sxx) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
         let (nx, ny) = (((self.x1 - self.x0) / d) as i32, ((self.y1 - self.y0) / d) as i32);
@@ -250,7 +287,7 @@ impl Drawing<'_> {
     }
 }
 
-fn groups(vehicle: u32) -> InteractionGroups {
+pub(crate) fn groups(vehicle: u32) -> InteractionGroups {
     let bit = Group::from_bits_truncate(1 << (vehicle % 31 + 1));
     InteractionGroups::new(bit, Group::ALL ^ bit, InteractionTestMode::And)
 }
@@ -258,7 +295,7 @@ fn groups(vehicle: u32) -> InteractionGroups {
 impl Bodies {
     /// A part: a body with the drawing's mask, the given mass in the slice, and its own colliders (positions in the
     /// drawing's frame), at the hull frame's (x, y) with `facing`. The body's frame is the mask's bottom-left corner.
-    fn add_part(&mut self, d: &Drawing, s: f32, mass: MassProps, shapes: Vec<ColliderBuilder>, at: [f32; 2]) -> (u32, RigidBodyHandle) {
+    pub(crate) fn add_part(&mut self, d: &Drawing, s: f32, mass: MassProps, shapes: Vec<ColliderBuilder>, at: [f32; 2]) -> (u32, RigidBodyHandle) {
         let mask = d.mask(s);
         // Mass props were given in the drawing's frame; the body's frame starts at (x0, y0).
         let com = [mass.com_m[0] - f64::from(d.x0), mass.com_m[1] - f64::from(d.y0)];
@@ -458,7 +495,16 @@ impl Bodies {
         self.vehicles.push(Vehicle {
             id: vid,
             kind: "Tank",
-            spec,
+            spec: Some(spec),
+            lay: Lay {
+                elev_min: spec.elev_min as f32,
+                elev_max: spec.elev_max as f32,
+                elev_rate: spec.elev_rate as f32,
+                trunnion: [-gx0, 0.25],
+                barrel_m: BARREL_M,
+                target: None,
+                wanted: 0.0,
+            },
             facing: f,
             share,
             weight_n: spec.mass_kg * share * f64::from(settings.gravity_m_s2),
@@ -482,16 +528,33 @@ impl Bodies {
         &self.vehicles
     }
 
-    /// The driver's and layer's commands, each -1 to 1, held until changed.
+    /// The driver's and layer's commands, each -1 to 1, held until changed. Laying by rate drops any aim point.
     pub fn steer(&mut self, vehicle: u32, throttle: f32, elevate: f32) {
         if let Some(v) = self.vehicles.iter_mut().find(|v| v.id == vehicle) {
-            v.throttle = throttle.clamp(-1.0, 1.0);
+            v.throttle = if v.spec.is_some() { throttle.clamp(-1.0, 1.0) } else { 0.0 };
             v.elevate = elevate.clamp(-1.0, 1.0);
+            if elevate != 0.0 {
+                v.lay.target = None;
+            }
             if let Some(rb) = self.bodies.iter().find(|b| b.id == v.hull).and_then(|b| self.world.bodies.get_mut(b.handle))
                 && (throttle != 0.0 || elevate != 0.0)
             {
                 rb.wake_up(true);
             }
+        }
+    }
+
+    /// Lays vehicle `vehicle`'s gun toward the world point `target`, m, at its slew rate within its limits, held until
+    /// changed; None leaves the gun where it is, for the layer's rate.
+    pub fn aim(&mut self, vehicle: u32, target: Option<[f32; 2]>) {
+        let Some(v) = self.vehicles.iter_mut().find(|v| v.id == vehicle) else { return };
+        v.lay.target = target.filter(|t| t[0].is_finite() && t[1].is_finite());
+        if target.is_some() {
+            v.elevate = 0.0;
+        }
+        let gun = v.gun;
+        if let Some(rb) = self.bodies.iter().find(|b| Some(b.id) == gun).and_then(|b| self.world.bodies.get_mut(b.handle)) {
+            rb.wake_up(true);
         }
     }
 
@@ -521,11 +584,9 @@ impl Bodies {
     pub fn muzzle(&self, vehicle: u32) -> Option<([f32; 2], [f32; 2], [f32; 2])> {
         let v = self.vehicles.iter().find(|v| v.id == vehicle)?;
         let gun = v.gun?;
-        let (b, p) = self.get(gun)?;
-        let x0 = if v.facing > 0.0 { 0.2 } else { BARREL_M };
-        let local = [x0 + v.facing * BARREL_M, 0.25];
+        let (_, p) = self.get(gun)?;
+        let local = [v.lay.trunnion[0] + v.facing * v.lay.barrel_m, v.lay.trunnion[1]];
         let (at, vel) = self.point_motion(gun, local)?;
-        let _ = b;
         Some((at, [v.facing * p.cos, v.facing * p.sin], vel))
     }
 
@@ -533,18 +594,23 @@ impl Bodies {
     /// muzzle, the direction, and the round's mass and speed.
     pub fn fire(&mut self, vehicle: u32) -> Option<([f32; 2], [f32; 2], f32, f32)> {
         let (at, dir, _) = self.muzzle(vehicle)?;
-        let spec = self.vehicles.iter().find(|v| v.id == vehicle)?.spec;
+        let spec = self.vehicles.iter().find(|v| v.id == vehicle)?.spec?;
         self.recoil(vehicle, dir, (spec.round_kg * spec.muzzle_m_s) as f32).then_some((at, dir, spec.round_kg as f32, spec.muzzle_m_s as f32))
     }
 
     /// A round of momentum `round_ns` (the whole round's, m v) leaving along `dir`: the slice's share of it backwards
     /// as an impulse on the gun at the trunnion (the recoil system hands it to the hull through the trunnion and motor).
     pub fn recoil(&mut self, vehicle: u32, dir: [f32; 2], round_ns: f32) -> bool {
+        self.recoil_ns(vehicle, [dir[0] * round_ns, dir[1] * round_ns])
+    }
+
+    /// What left the muzzle carried momentum `p_ns` (the whole of it, every pellet's m v summed): the slice's share of it
+    /// backwards as an impulse on the gun at the trunnion, so the host and what it fired carry no momentum between them.
+    pub fn recoil_ns(&mut self, vehicle: u32, p_ns: [f32; 2]) -> bool {
         let Some(v) = self.vehicles.iter().find(|v| v.id == vehicle) else { return false };
-        let (Some(gun), share) = (v.gun, v.share) else { return false };
-        let j = round_ns * share as f32;
+        let (Some(gun), share) = (v.gun, v.share as f32) else { return false };
         let Some(rb) = self.bodies.iter().find(|b| b.id == gun).and_then(|b| self.world.bodies.get_mut(b.handle)) else { return false };
-        rb.apply_impulse(Vector::new(-dir[0] * j, -dir[1] * j), true);
+        rb.apply_impulse(Vector::new(-p_ns[0] * share, -p_ns[1] * share), true);
         true
     }
 
@@ -574,7 +640,8 @@ impl Bodies {
                 continue;
             }
             let (target, cap) = drive_law(v, hull.vx_m_s.hypot(hull.vy_m_s), total + v.rock_n);
-            let mass = (v.spec.mass_kg * v.share) as f32;
+            let Some(spec) = v.spec else { continue };
+            let mass = (spec.mass_kg * v.share) as f32;
             let vf = hull.vx_m_s * fwd[0] + hull.vy_m_s * fwd[1];
             // Deadbeat: the force that would bring the slice to the belt's speed this tick, shared by the loads.
             let need = mass * (target - vf) / dt * total / (total + v.rock_n);
@@ -652,6 +719,11 @@ impl Bodies {
             let v = &self.vehicles[vi];
             let Some(hull) = poses.get(&v.hull).copied() else { continue };
             let parts: Vec<u32> = std::iter::once(v.hull).chain(v.stations.iter().copied()).collect();
+            // Where the trunnion is now, for laying on a point.
+            let gun_at = v.gun.and_then(|g| poses.get(&g)).map(|p| {
+                let t = v.lay.trunnion;
+                [p.x_m + t[0] * p.cos - t[1] * p.sin, p.y_m + t[0] * p.sin + t[1] * p.cos]
+            });
             // Rapier's normal load on the track last step, N.
             let mut rock = 0.0f32;
             for b in self.bodies.iter().filter(|b| parts.contains(&b.id)) {
@@ -669,7 +741,17 @@ impl Bodies {
             let (target, cap) = drive_law(v, hull.vx_m_s.hypot(hull.vy_m_s), rock + loose);
             v.belt_m_s = target;
             v.cap_n = if cap.is_finite() { cap * (rock + loose) } else { f32::INFINITY };
-            v.elevation = (v.elevation + v.elevate * v.spec.elev_rate as f32 * dt).clamp(v.spec.elev_min as f32, v.spec.elev_max as f32);
+            let lay = v.lay;
+            let step = lay.elev_rate * dt;
+            v.elevation = match (lay.target, gun_at) {
+                (Some(t), Some(trunnion)) => {
+                    let want = elevation_to(trunnion, t, hull.sin.atan2(hull.cos), v.facing, (lay.elev_min, lay.elev_max));
+                    v.lay.wanted = want;
+                    v.elevation + (want - v.elevation).clamp(-step, step)
+                }
+                _ => v.elevation + v.elevate * step,
+            }
+            .clamp(lay.elev_min, lay.elev_max);
             let (elev, facing, joint) = (v.elevation, v.facing, v.gun_joint);
             for b in self.bodies.iter().filter(|b| parts.contains(&b.id)) {
                 let Some(rb) = self.world.bodies.get(b.handle) else { continue };
@@ -695,7 +777,7 @@ impl Bodies {
 /// resistance, over the load; the power is taken over the hull's whole speed, since a track pulling the tank up a face
 /// does work too. Off the throttle: the brakes hold the belt to the hull, no cap past Coulomb's.
 fn drive_law(v: &Vehicle, speed: f32, load_n: f32) -> (f32, f32) {
-    let sp = v.spec;
+    let Some(sp) = v.spec else { return (0.0, f32::INFINITY) };
     if v.throttle == 0.0 {
         return (0.0, f32::INFINITY);
     }

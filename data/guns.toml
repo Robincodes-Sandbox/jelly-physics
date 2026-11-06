@@ -230,6 +230,25 @@ source = "Tomahawk class cruise missile: about 1.3 to 1.6 t with a warhead of ab
 scale = 100.0
 label = "0.36 kt, a small nuclear yield"
 source = "360 t TNT equivalent: the lowest settings of variable-yield nuclear bombs are about 0.3 kt (B61); no conventional weapon comes near. Figures from memory, unchecked"
+# The tank's coaxial machine gun (pixel-game-4#243, data/mounts.toml): a real 7.62 mm round on a real tank, so it is
+# `unscaled`: the world scale's laws leave it as it is, since the tank it rides on is already the real one (at x10)
+# and no gun row stands in for it there.
+[[gun]]
+name = "coax"
+rate_hz = 20.0
+mass_kg = 0.0095
+speed_m_s = 840.0
+spread_rad = 0.002
+pellets = 1
+diameter_mm = 7.62
+propellant_g = 2.9
+unscaled = true
+source = "7.62x51 mm NATO ball (M80): about 9.5 g (146-147 gr) at about 840 m/s; Swiss-P quotes 838 m/s from a 562 mm barrel (https://swiss-p.com/en/duty/p/7-62x51-fmj-m80-9-5-g-146-gr), Nammo above 810 m/s (https://www.nammo.com/products/ammunition/small-caliber-ammunition/7-62mm-series/7-62-mm-x-51-nato-ball/). 1,200 rounds a minute, the Leopard 2's MG3A1 coax (War Thunder wiki, a secondary source: https://wiki.warthunder.com/unit/germ_leopard_2a4_pzbtl_123). Propellant about 2.9 g and the spread of 2 mrad (a vehicle mount's dispersion) are ESTIMATES, unchecked"
+[[gun.at]]
+scale = 10.0
+label = "7.62 mm coax MG"
+source = "The real round at the real tank's scale; the row is not scaled"
+
 # What a charge does (pixel-game-4#113, #114; jp-play's blast.rs): its energy shared out in three dimensions.
 [charge]
 tnt_j_kg = 4.184e6

@@ -8,11 +8,13 @@ mod mask;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;
+mod turret;
 mod vehicle;
 
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use mask::{Mask, MassProps, Rect, rects};
-pub use vehicle::{MBT, Reaction, TankSpec, Vehicle};
+pub use turret::{TURRET, TurretSpec};
+pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
 
 use jp_base::dmath::{DEG, tan};
 use jp_base::hash::StateHasher;

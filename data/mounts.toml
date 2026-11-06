@@ -1,0 +1,75 @@
+# What each host carries (pixel-game-4#243, ADR 0104; jp-play's mounts.rs). A host is a body with a gun station: the
+# tank (jp-bodies vehicle.rs) and the placed turret (turret.rs). Its weapons are rows of data/guns.toml, or "laser"
+# for the beam (guns.toml [laser]), fired from the host's muzzle along its bore; every mount of every host keeps its
+# own reload and magazine and takes its commands from whatever controls it (the player, later a machine).
+#   kind        the host, lowercase as jp-bodies names it ("tank", "turret")
+#   [[host.weapon]]
+#     name      what the HUD calls it
+#     row       a gun row's name in data/guns.toml, or "laser"
+#     magazine  rounds before a reload; 0, fed (a belt, or the old tool's endless supply)
+#     reload_s  seconds to reload a spent magazine, or between rounds of a magazine of 1
+#     source    where the numbers come from, or "game choice"
+
+[[host]]
+kind = "tank"
+source = "Leopard 2 class main battle tank (jp-bodies MBT): a 120 mm main gun and a coaxial 7.62 mm machine gun"
+
+[[host.weapon]]
+name = "main gun"
+row = "rifle"
+magazine = 1
+reload_s = 6.0
+source = "The rifle row taken to the tank's world scale is the 120 mm APFSDS (guns.toml [[gun.at]], docs/plans/scale.md). A magazine of one: the loader rams each round by hand. 6 s between rounds, about ten a minute, the hand-loaded rate FAS quotes for the M1's 120 mm, from memory, unchecked; set by the brief (#243)"
+
+[[host.weapon]]
+name = "coax MG"
+row = "coax"
+magazine = 0
+reload_s = 0.0
+source = "MG3A1 coaxial machine gun on a belt; the Leopard 2 stows 4,600 rounds (War Thunder wiki, secondary), which no session empties, so fed. Game choice"
+
+[[host]]
+kind = "turret"
+source = "Game choice: the placed gun carries every row the old cursor tool fired (#243 retired the tool), so each stays firable from a host"
+
+[[host.weapon]]
+name = "rifle"
+row = "rifle"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "pistol"
+row = "pistol"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "shotgun"
+row = "shotgun"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "laser"
+row = "laser"
+magazine = 0
+reload_s = 0.0
+source = "game choice: the beam while the trigger is held, as the old tool"
+
+[[host.weapon]]
+name = "launcher"
+row = "launcher"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "rpg"
+row = "rpg"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool; its own row's rate (0.1 a second) still paces it"
