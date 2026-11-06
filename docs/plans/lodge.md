@@ -150,3 +150,20 @@ https://idyllopuspress.com/idyllopus/film/images/tp/. Fandom's wiki is behind a 
   MIKE's face.
 - Lamps: close in shape (pole, flared cone, lit mouth, disc base); the real ones are thinner.
 - Statue and the Saturn lamp: recognisable at a glance, little more.
+
+### Checks and frame cost (d081a60, published /b/twinpeaks/)
+
+viewer-check clean; twinpeaks-check clean (card, radial, starts, backdrop lodge, prefs apart, plain URL untouched);
+backdrop-check ok (lodge chosen and stored, one engine canvas, zero reduced-motion frames, still identical, parallax
+max step 1 px a frame, no overshoot). Stills `~/Movies/jelly-twinpeaks/lodge.png`, `lodge-strip.png`,
+`namecard.png`, `crude-on-coffee.png`.
+
+| | build ms | own work idle, mean / worst ms | own work pouring, mean / worst ms |
+|---|---|---|---|
+| iso lodge, Metal 1920 x 1080, one run | 41 | 0.063 / 0.290 | 0.071 / 0.350 |
+| iso lodge, headless canvas only, five runs | 31, 34, 36, 37, 47 (median 36) | breath alone 0.033..0.042 / 0.1..0.3 | |
+| first lodge (above), three runs | 57, 54, 54 | 0.095 / 0.27 | 0.08 / 0.28..0.32 |
+
+Whole frames 8.33 ms mean, p99 9.23 idle and 9.28 pouring, against 9.23 and 9.17 with no backdrop. The GPU and CPU
+are shared with other agents' runs, so single figures move by a few tenths of a millisecond; the build by about
+plus or minus 8 ms.
