@@ -73,3 +73,51 @@ row = "rpg"
 magazine = 0
 reload_s = 0.0
 source = "game choice: fed, as the old tool; its own row's rate (0.1 a second) still paces it"
+
+[[host]]
+kind = "range"
+source = "Test range (tools/mounted.mjs): the placed turret with its lay limits widened so a check can fire steeper than the game turret lays (the old cursor tool fired at any angle). Not placed by the game; only a check asks for it. Loadout as the turret's"
+elev_min_deg = -90.0
+elev_max_deg = 170.0
+
+[[host.weapon]]
+name = "rifle"
+row = "rifle"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "pistol"
+row = "pistol"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "shotgun"
+row = "shotgun"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "laser"
+row = "laser"
+magazine = 0
+reload_s = 0.0
+source = "game choice: the beam while the trigger is held, as the old tool"
+
+[[host.weapon]]
+name = "launcher"
+row = "launcher"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "rpg"
+row = "rpg"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool; its own row's rate (0.1 a second) still paces it"

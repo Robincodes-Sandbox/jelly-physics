@@ -39,6 +39,12 @@ pub struct Weapon {
 pub struct Host {
     pub kind: String,
     pub source: String,
+    /// The lay limits of a host that sets its own, degrees from its horizon (the test range's mount); absent, the
+    /// kind's own in jp-bodies.
+    #[serde(default)]
+    pub elev_min_deg: Option<f32>,
+    #[serde(default)]
+    pub elev_max_deg: Option<f32>,
     pub weapon: Vec<Weapon>,
 }
 
@@ -135,7 +141,7 @@ mod tests {
         let g = guns::builtin().unwrap();
         let h = builtin(&g).unwrap();
         let kinds: Vec<&str> = h.iter().map(|h| h.kind.as_str()).collect();
-        assert_eq!(kinds, ["tank", "turret"]);
+        assert_eq!(kinds, ["tank", "turret", "range"]);
         let tank: Vec<&str> = h[0].weapon.iter().map(|w| w.row.as_str()).collect();
         assert_eq!(tank, ["rifle", "coax"]);
         assert!(h[0].weapon[0].magazine == 1 && h[0].weapon[0].reload_s == 3.0);

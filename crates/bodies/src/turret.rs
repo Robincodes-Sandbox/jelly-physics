@@ -20,6 +20,8 @@ use rapier2d::prelude::*;
 /// The turret at the game's own scale (x1). ESTIMATES and game choices, labelled each.
 #[derive(Clone, Copy, Debug)]
 pub struct TurretSpec {
+    /// What the vehicle list calls it: "Turret", or "Range" for the test range's mount (data/mounts.toml).
+    pub kind: &'static str,
     /// The world scale the drawing and masses are taken to; 1 is the game's own.
     pub k: f32,
     /// ESTIMATE: a steel pedestal with its base plate, as a pintle mount for a general-purpose machine gun, kg.
@@ -39,6 +41,7 @@ pub struct TurretSpec {
 }
 
 pub const TURRET: TurretSpec = TurretSpec {
+    kind: "Turret",
     k: 1.0,
     stand_kg: 40.0,
     gun_kg: 15.0,
@@ -50,6 +53,12 @@ pub const TURRET: TurretSpec = TurretSpec {
 };
 
 impl TurretSpec {
+    /// The same stand with other lay limits, degrees, and another kind's name: the test range's mount, whose limits are
+    /// a row of data/mounts.toml (the game turret's are not changed; checks that fire steeper than it lays use this).
+    pub fn limited(&self, kind: &'static str, min_deg: f32, max_deg: f32) -> TurretSpec {
+        TurretSpec { kind, elev_min: min_deg * DEG, elev_max: max_deg * DEG, ..*self }
+    }
+
     /// The turret at world scale `k`: lengths k, masses k^3, the slew rate 1 / sqrt(k); the limits are angles, kept.
     pub fn at_scale(&self, k: f32) -> TurretSpec {
         let (l, m) = (f64::from(k), f64::from(k).powi(3));
@@ -155,7 +164,7 @@ impl Bodies {
         let gun_joint = self.world.insert_impulse_joint(stand_h, gun_h, joint);
         self.vehicles.push(Vehicle {
             id: vid,
-            kind: "Turret",
+            kind: spec.kind,
             spec: None,
             lay: Lay {
                 elev_min: spec.elev_min,
@@ -249,6 +258,25 @@ mod tests {
         // Laying by rate drops the point.
         b.steer(v, 0.0, 1.0);
         assert!(b.vehicles()[0].lay.target.is_none());
+    }
+
+    /// The test range's mount lays past the game turret's floor: straight down, -90 degrees, is reached and held.
+    #[test]
+    fn the_range_mount_lays_steeper_than_the_game_turret() {
+        let (table, mut settings) = world();
+        settings.gravity_m_s2 = 0.0;
+        let mut b = Bodies::default();
+        let spec = TURRET.limited("Range", -90.0, 170.0).at_scale(10.0);
+        let v = b.add_turret(&table, &settings, spec, 10.0, 3.0, 1.0).unwrap();
+        assert_eq!(b.vehicles()[0].kind, "Range");
+        let w = jp_world::World::default();
+        let trunnion = [10.0, 3.0 + TRUNNION_Y * 10.0];
+        b.aim(v, Some([trunnion[0] + 0.01, trunnion[1] - 20.0]));
+        for _ in 0..600 {
+            b.step(&w, &table, &settings, 1.0 / 60.0);
+        }
+        let (_, dir, _) = b.muzzle(v).unwrap();
+        assert!((dir[1].atan2(dir[0]) + 90f32.to_radians()).abs() < 0.03, "bore {}", dir[1].atan2(dir[0]).to_degrees());
     }
 
     /// Fired with gravity on, the stand does not move: a fixed body, whatever the recoil.

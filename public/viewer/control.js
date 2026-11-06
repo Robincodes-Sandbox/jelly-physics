@@ -61,13 +61,15 @@ export function tank(view, x, y, facing) {
 }
 
 // A gun on its stand at world pixel column x, standing on what is at or below row y, put down by a start or the
-// player's turret tool; `take`, the player drives it at once.
-export function turret(view, x, y, facing, take = false) {
-  const id = view.turret(x, y, facing);
+// player's turret tool; `take`, the player drives it at once. `range` puts the test range's mount instead (data/mounts.toml,
+// lay limits of its own row), which only the checks ask for.
+export function turret(view, x, y, facing, take = false, range = false) {
+  const id = range ? view.range_mount(x, y, facing) : view.turret(x, y, facing);
   if (id < 0) return null;
-  const n = things.filter((t) => t.kind === 'turret').length + 1;
+  const kind = range ? 'range' : 'turret';
+  const n = things.filter((t) => t.kind === kind).length + 1;
   const t = register({
-    kind: 'turret', label: `Turret ${n}`, view, id, facing,
+    kind, label: `${range ? 'Range' : 'Turret'} ${n}`, view, id, facing,
     body: () => rows.find((v) => v.id === id) ?? row(view, id),
     input({ lay }) { view.drive(id, 0, lay); },
     remove() { view.remove_vehicle(id); },
@@ -286,5 +288,5 @@ globalThis.jpControl = {
   keys: () => things.map((t) => ({ key: t.key, label: t.label, kind: t.kind, id: t.id, shots: t.mount.weapons.reduce((a, w) => a + w.shots, 0) })),
   mounts: () => things.map((t) => ({ key: t.key, label: t.label, kind: t.kind, ...t.mount.state(), row: rows.find((v) => v.id === t.id) ?? null })),
   mount: (key) => things.find((t) => String(t.key) === String(key))?.mount ?? null,
-  turret: (x, y, facing, take = false) => { const v = host?.view(); const t = v && turret(v, x, y, facing, take); return t ? t.key : -1; },
+  turret: (x, y, facing, take = false, range = false) => { const v = host?.view(); const t = v && turret(v, x, y, facing, take, range); return t ? t.key : -1; },
 };

@@ -31,6 +31,18 @@ impl GpuView {
     /// ground or grains at or below row y (or the top of the ground it is buried in). Returns its id, or -1 with
     /// nothing under it or nothing to stand on.
     pub fn turret(&mut self, x: f32, y: f32, facing: f32) -> i32 {
+        self.place_turret(x, y, facing, None)
+    }
+
+    /// The test range's mount (data/mounts.toml `range`: the turret's stand with the row's own lay limits), put down as
+    /// `turret` is. For checks that fire steeper than the game turret lays; the game never places one.
+    pub fn range_mount(&mut self, x: f32, y: f32, facing: f32) -> i32 {
+        let Some(h) = self.play.hosts.iter().find(|h| h.kind == "range") else { return -1 };
+        let (lo, hi) = (h.elev_min_deg.unwrap_or(-10.0), h.elev_max_deg.unwrap_or(170.0));
+        self.place_turret(x, y, facing, Some((lo, hi)))
+    }
+
+    fn place_turret(&mut self, x: f32, y: f32, facing: f32, limits: Option<(f32, f32)>) -> i32 {
         let s = self.sim.settings.pixel_size_m;
         let k = (self.sim.settings.play_pixel_m / 0.015).round().max(1.0);
         let (world, _) = self.world();
@@ -55,7 +67,7 @@ impl GpuView {
         }
         let sim = &mut self.sim;
         let f = if facing < 0.0 { -1.0 } else { 1.0 };
-        sim.bodies.add_turret(&sim.table, &sim.settings, TURRET.at_scale(k), x * s, yi as f32 * s, f).map_or(-1, |id| id as i32)
+        sim.bodies.add_turret(&sim.table, &sim.settings, limits.map_or(TURRET, |(lo, hi)| TURRET.limited("Range", lo, hi)).at_scale(k), x * s, yi as f32 * s, f).map_or(-1, |id| id as i32)
     }
 
     /// Lays host `id`'s gun on world pixel (x, y) at its slew rate within its limits, held until changed; a NaN

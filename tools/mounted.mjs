@@ -6,9 +6,10 @@
 //   await fire(page, m, { shots: 1 });                  // trigger presses, each after the weapon's own wait
 //   await hold(page, m, ms);                            // trigger held
 //
-// World pixels, y up, deg from +x anticlockwise (the old pad `aim` less 90). The turret lays down to 10 degrees below its
-// horizon (turret.rs: the game turret's limits, not changed here), so a shot steeper than that cannot be had: `mountAt`
-// throws for it rather than fire a different shot, and the check says what it did instead.
+// World pixels, y up, deg from +x anticlockwise (the old pad `aim` less 90). The game turret lays down to 10 degrees below
+// its horizon (turret.rs; its limits are not changed). A shot steeper than that (the old tool fired at any angle) is
+// taken by the test range's mount, the same stand with the lay limits of its own data/mounts.toml row, down to straight
+// down; the checks that need it say so in their output (a `Range` host, not `Turret`).
 // The stand stands on a slab of concrete painted under it, so a muzzle in open air still has ground to be bolted to.
 
 // The turret's drawing (turret.rs, metres at x1; the world pixel is 1.5 cm times the scale, so in pixels it is the same
@@ -17,6 +18,7 @@ export const TRUNNION_PX = 0.46 / 0.015;
 export const BARREL_PX = 0.75 / 0.015;
 export const ELEV_MIN = -10;
 export const ELEV_MAX = 170;
+export const RANGE_MIN = -90;
 
 // Places a turret with its muzzle at (x, y) bearing `deg`, picks `gun`, lays it and waits for the bore. Returns
 // { key, x, y, deg, muzzle, bore, err } where `muzzle` is where the engine says it is and `err` its distance from (x, y).
@@ -25,8 +27,10 @@ export async function mountAt(page, { x, y, deg, gun = 'rifle', tol = 0.3, slab 
   deg = ((((deg + 180) % 360) + 360) % 360) - 180;
   const facing = Math.cos((deg * Math.PI) / 180) >= 0 ? 1 : -1;
   const elev = (Math.atan2(Math.sin((deg * Math.PI) / 180), Math.abs(Math.cos((deg * Math.PI) / 180))) * 180) / Math.PI;
-  if (elev < ELEV_MIN) throw new Error(`the turret lays ${-ELEV_MIN} degrees below level at most; ${deg} (${elev.toFixed(1)} below its horizon) is out of reach`);
-  const placed = await page.evaluate(({ x, y, deg, facing, slab, TRUNNION_PX, BARREL_PX }) => {
+  // Steeper than the game turret lays: the test range's mount (its stand, the lay limits of its own mounts.toml row).
+  const range = elev < ELEV_MIN;
+  if (elev < RANGE_MIN) throw new Error(`the range mount lays ${-RANGE_MIN} degrees below level at most; ${deg} is out of reach`);
+  const placed = await page.evaluate(({ x, y, deg, facing, range, slab, TRUNNION_PX, BARREL_PX }) => {
     const a = (deg * Math.PI) / 180;
     // The base's column and the foot row that put the muzzle at (x, y).
     // Held 28 px in from the world's edges so the slab fits; the muzzle is then that much off (reported as `err`).
@@ -37,9 +41,9 @@ export async function mountAt(page, { x, y, deg, gun = 'rifle', tol = 0.3, slab 
       const v = globalThis.jpGuns.view, id = JSON.parse(v.materials()).find((m) => m.name === 'concrete').id;
       v.paint(id, bx - 24, foot - 8, bx + 24, foot);
     }
-    const key = globalThis.jpControl.turret(bx, foot, facing, true);
+    const key = globalThis.jpControl.turret(bx, foot, facing, true, range);
     return { key, bx, foot };
-  }, { x, y, deg, facing, slab, TRUNNION_PX, BARREL_PX });
+  }, { x, y, deg, facing, range, slab, TRUNNION_PX, BARREL_PX });
   if (placed.key < 0) throw new Error(`no turret at column ${placed.bx} foot ${placed.foot}`);
   const sel = await page.evaluate(({ key, gun }) => {
     const m = globalThis.jpControl.mount(key);
@@ -66,7 +70,7 @@ export async function mountAt(page, { x, y, deg, gun = 'rifle', tol = 0.3, slab 
     return { bore: r.bore, muzzle: r.muzzle, err: Math.hypot(r.muzzle[0] - x, r.muzzle[1] - y), waited: performance.now() - t0 };
   }, { key: placed.key, deg, x, y, tol, BARREL_PX });
   if (Math.abs((((lay.bore - deg + 540) % 360) + 360) % 360 - 180) >= tol) throw new Error(`bore ${lay.bore} did not reach ${deg}`);
-  return { key: placed.key, x, y, deg, gun, ...lay };
+  return { key: placed.key, x, y, deg, gun, range, ...lay };
 }
 
 // `shots` presses, one at a time, each once the weapon's own reload or rate allows it (never patched), at least `gapMs`
