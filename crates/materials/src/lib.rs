@@ -200,6 +200,15 @@ pub struct MatterSettings {
     pub slip_drag_coefficient: f32,
     pub friction_iterations: u32,
     pub friction_tolerance_m_s: f32,
+    /// The jam (ADR 0100), GPU only, a game choice: loaded grains inside their yield lose velocity at this rate times
+    /// W / (W + `jam_stress_pa`), W the weight above, times the room left to yield and times 1 - speed / `jam_speed_m_s`.
+    /// 0 for none.
+    #[serde(default)]
+    pub jam_rate_hz: f32,
+    #[serde(default = "jam_stress")]
+    pub jam_stress_pa: f32,
+    #[serde(default = "jam_speed")]
+    pub jam_speed_m_s: f32,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,
@@ -211,6 +220,14 @@ pub struct MatterSettings {
     /// heights of the world above the top edge.
     #[serde(default = "band_screens")]
     pub band_screens: f32,
+}
+
+fn jam_stress() -> f32 {
+    1.0e4
+}
+
+fn jam_speed() -> f32 {
+    0.3
 }
 
 fn band_screens() -> f32 {

@@ -34,9 +34,29 @@ fn still(live: &mut Live, name: &str) -> Result<(), String> {
 }
 
 fn setup(name: &str) -> Result<Run, String> {
-    let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
+    // SCALE=k runs at k times the 1.5 cm pixel (the scale branch's x10 is k = 10), by the pixel size alone.
+    let k: f32 = std::env::var("SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
+    let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015 * k)?;
     let mat = sim.table.id(name).ok_or("no such material")?.0;
     sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
+    // Experiments only: CORR overrides the density correction's share a substep.
+    if let Some(c) = std::env::var("CORR").ok().and_then(|v| v.parse().ok()) {
+        sim.settings.matter.density_correction = c;
+    }
+    if let Some(n) = std::env::var("SWEEPS").ok().and_then(|v| v.parse().ok()) {
+        sim.settings.matter.friction_iterations = n;
+    }
+    // JAM=rate,stress sets the jam (ADR 0100); JAM=0 turns it off, the before.
+    if let Ok(v) = std::env::var("JAM") {
+        let mut it = v.split(',').filter_map(|x| x.parse::<f32>().ok());
+        sim.settings.matter.jam_rate_hz = it.next().unwrap_or(0.0);
+        if let Some(st) = it.next() {
+            sim.settings.matter.jam_stress_pa = st;
+        }
+        if let Some(v) = it.next() {
+            sim.settings.matter.jam_speed_m_s = v;
+        }
+    }
     let mut live = Live::headless(W, H, &sim.world, &sim.table, &sim.settings, 600_000)?;
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     Ok(Run { s: sim.settings.pixel_size_m, hz: sim.settings.tick_hz, live, mat })
@@ -212,6 +232,11 @@ fn tower(a: &[String]) -> Result<(), String> {
     let (fa, fper, frms) = ring(&fx, dt, win);
     // The tracked top's fall from the first sample to the last, as a share of the height.
     let sag = 100.0 * (ty.first().copied().unwrap_or(0.0) - ty.last().copied().unwrap_or(0.0)) / (top - floor).max(1.0);
+    if std::env::var("RESID").is_ok() {
+        let it = [0, 2, 4, 8, 16, 32, 64, 128];
+        let rr = r.live.matter.pressure_residuals(&it)?;
+        println!("pressure residual by iterations: {}", it.iter().zip(&rr).map(|(i, x)| format!("{i}:{x:.2e}")).collect::<Vec<_>>().join(" "));
+    }
     let prof = r.live.matter.profile()?;
     let ms: Vec<String> = prof.iter().map(|(n, m, _)| format!("{n} {m:.3}")).collect();
     println!(
@@ -260,7 +285,8 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
     let q = dt / h;
     let law_at = (3 * nc + nn + nf) as usize;
     let nu = ((nx + 1) * ny) as usize;
-    let mut b: [Vec<(f32, f32)>; 4] = Default::default();
+    let corr = m.correction_faces()?;
+    let mut b: [Vec<(f32, f32, f32, f32, f32)>; 4] = Default::default();
     for j in 1..ny - 1 {
         for i in 1..nx - 1 {
             let c = (j * nx + i) as usize;
@@ -282,7 +308,21 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
             let fu = (j * (nx + 1) + i) as usize;
             let fv = nu + c;
             let e = ((vel[fu + 1] - vel[fu]) - (vel[fv + nx as usize] - vel[fv])) / h;
-            b[(f * 4.0) as usize].push((sv.hypot(tau) / radius, e.abs()));
+            let w = nx as usize;
+            let (ui, vi) = (fu, fv);
+            let shear = |a: usize, bb: usize| (vel[a] - vel[a - (w + 1)]) / h + (vel[bb] - vel[bb - 1]) / h;
+            // The four corners of the cell: (i, j), (i+1, j), (i, j+1), (i+1, j+1).
+            let g = 0.25
+                * (shear(ui, vi).abs()
+                    + shear(ui + 1, vi + 1).abs()
+                    + shear(ui + w + 1, vi + w).abs()
+                    + shear(ui + w + 2, vi + w + 1).abs());
+            let cu = 0.5 * (corr[fu] + corr[fu + 1]);
+            let cv = 0.5 * (corr[fv] + corr[fv + w]);
+            let vu = 0.5 * (vel[fu] + vel[fu + 1]);
+            let vv = 0.5 * (vel[fv] + vel[fv + w]);
+            let div = ((vel[fu + 1] - vel[fu]) + (vel[fv + w] - vel[fv])) / h;
+            b[(f * 4.0) as usize].push((sv.hypot(tau) / radius, div, l[2] / 1000.0, l[3] / 1000.0, vv / s));
         }
     }
     let mut o = String::new();
@@ -292,12 +332,22 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
             o.push_str(" -");
             continue;
         }
-        let mut u: Vec<f32> = v.iter().map(|x| x.0).collect();
-        let mut e: Vec<f32> = v.iter().map(|x| x.1).collect();
-        u.sort_by(f32::total_cmp);
-        e.sort_by(f32::total_cmp);
-        let at = u.iter().filter(|&&x| x > 0.95).count() as f32 / n as f32;
-        let _ = write!(o, " {:.2}/{:.0}%/{:.3}", u[n / 2], 100.0 * at, e[n / 2]);
+        let med = |k: fn(&(f32, f32, f32, f32, f32)) -> f32| {
+            let mut x: Vec<f32> = v.iter().map(k).collect();
+            x.sort_by(f32::total_cmp);
+            x[n / 2]
+        };
+        let at = v.iter().filter(|x| x.0 > 0.95).count() as f32 / n as f32;
+        let _ = write!(
+            o,
+            " {:.2}/{:.0}%/div{:.3}/p{:.1}k/W{:.1}k/v{:.2}",
+            med(|x| x.0),
+            100.0 * at,
+            med(|x| x.1),
+            med(|x| x.2),
+            med(|x| x.3),
+            med(|x| x.4)
+        );
     }
     Ok(o)
 }
