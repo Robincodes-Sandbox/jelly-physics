@@ -4,12 +4,14 @@ Branch `scale`. Hand-over first; the write-up sections fill in as the runs land.
 
 ## Hand-over
 
-- Done: the world-scale dropdown (`#scl` in `public/index.html`, `pickScale` in `viewer.js`, `?scale=10` in the URL),
-  `Settings.play_pixel_m` so the quality still divides the play pixel at every scale, `jp_create_scaled`,
-  `GpuView.create(.., play_pixel_m, ..)`, `jp cases --scale k`. The viewer's runaway guard is the same cells a tick at
-  every scale (x1 unchanged).
-- Next: the physics fixes ranked below, then the case suite and recordings at x10 and x100.
-- Rule: x1 stays bit-for-bit (case hashes against master's binary), no band widened, no ceiling loosened.
+- Robin, 6 Nov (via the coordinator): x10 (15 cm) is the working scale; vehicles come next and build on it. x100 is
+  numbers only. A separate spike builds panning, zoom and the big world: no camera here.
+- Done: the dropdown (a03e189); the physics fixes and weapon scaling (f6af678), x1 checked against the branch base
+  (below). Bench and case runs at x10 and x100 in flight: scripts `/tmp/scale-cases.sh`, `/tmp/scale-bench.sh`
+  (records to `/tmp/scale-x{10,100}.jsonl`, `/tmp/scale-bench/`, stills to `~/Movies/jelly-scale/`).
+- Next: the case table at x10 and x100, weapon range, recordings, then gate, build-web, publish.
+- Rule: x1 stays bit-for-bit (case hashes against the branch base's binary), no band widened, no ceiling loosened.
+- `source /tmp/bb-wait.sh` sets `k` (gpuwait's counter): never use `k` as a loop variable around it.
 
 ## Audit: what reads the pixel
 
