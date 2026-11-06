@@ -267,6 +267,38 @@ most 1 (instantaneous 0.3-2.3 mm/s about a creep of about 0.45 mm/s); x10 span 0
 is not the cheaper default any more: early alone passes both at rounds-0 cost. The x1 speed margin is thin; a smoother
 plate reading or less jitter would widen it, not tried.
 
+### Third pass: cohesion counted twice, the hose traced
+
+Dense foam (c 300 Pa, phi 45, 100 kg/m3). Two directions:
+
+- The bounds leave out the pressure the kept cohesive impulse raised. Not cheap: the projection is one global solve,
+  so that pressure is only had from a second solve of the cohesive share's divergence, a PCG a substep, the price of
+  rounds 1 (about twice the tick), which is what `bearing_early` avoids. Not tried.
+- The early step carries only the frictional share and the cohesion's goes on after the projection, as with early
+  off. Done as a proportional share: each row's kept impulse times f / (f + c cos phi), f = sin(phi) max(p - u, W, 0),
+  before the projection, the rest after it, both from the same laws so they sum to the whole. The split tried before
+  clamped instead: everything up to the frictional cap went early, so a row under its cap, most of a standing heap,
+  sent its cohesive stress into the projection all the same, and only a row at its cap moved anything. Rows with no
+  cohesion are untouched, bit for bit.
+
+Results (`rounds/early-cohesion-share.txt`, early on): foam-heap aspect 1.53 (2.07 before, 0.6-1.4, off passes),
+foam-floats-water top 25.96 (26.2 before, at most 24). Sand repose 28.88, gravel 36.07, column-collapse PASS, plate
+and x10 PASS, all as before. Snow suite (`suites/snow-early2.txt`): the same flips as early (both foam cases WRONG,
+soil-poured-on-snow PASS). So the share closes about two thirds of the heap's gap and does nothing for the floating
+foam: the floating foam's height is not the cohesion. Kept, behind `bearing_early`.
+
+A warning on margins: a first version wrote the share as a * f / all, which for cohesionless rows is a times one but
+not to the last bit. That alone moved sand repose from 28.88 to 26.14 and put the plate at 2.0 mm/s, WRONG
+(`rounds/early-cohesion-share-ulp.txt`). Sand repose and the plate's mean speed move by several degrees and 1 mm/s with
+rounding: the 28.9 against 29.98 is inside that, and so is the plate's 0.94 against 1.
+
+`flats/hose-underwater` traced (`rounds/hose-fullest-pixel.txt`, the fullest water pixel at each sample): the 22 is
+one sample, pure water in a 5x5 of pure water, moving 15 m/s, in the jet; the next fullest early is 19, as off, whose
+fullest are 19 three times, also in the jet. No grains at or near it, so early does not pack grains at the island's
+face; it is the jet's own packing, an extreme of one sample, moved by the changed flow. Not fixed; no band widened.
+
+Tank not re-run: the foam did not close.
+
 Tank: left alone. It stands stuck with the throttle on and sinks 5-13 cm/s; shear under the turning tracks is the
 suspect; the untouched sand top reading 5.10 against 3.74 before is unexplained.
 

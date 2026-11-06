@@ -1,0 +1,206 @@
+early off:
+PACKDBG px (403, 43) water 1 mix {2: 1} speed 0.000 near5x5 {2: 9} vmax 0.00
+PACKDBG px (102, 71) water 9 mix {2: 9} speed 22.424 near5x5 {2: 36} vmax 28.80
+PACKDBG px (144, 24) water 7 mix {2: 7} speed 12.683 near5x5 {2: 29} vmax 38.72
+PACKDBG px (141, 41) water 9 mix {2: 9} speed 18.303 near5x5 {2: 35} vmax 44.75
+PACKDBG px (209, 11) water 10 mix {2: 10} speed 14.752 near5x5 {2: 37} vmax 33.73
+PACKDBG px (289, 72) water 13 mix {2: 13} speed 15.321 near5x5 {2: 47} vmax 31.56
+PACKDBG px (242, 40) water 11 mix {2: 11} speed 17.956 near5x5 {2: 44} vmax 31.14
+PACKDBG px (269, 23) water 11 mix {2: 11} speed 10.810 near5x5 {2: 52, 9: 2} vmax 40.19
+PACKDBG px (366, 180) water 8 mix {2: 8} speed 17.376 near5x5 {2: 41} vmax 35.46
+PACKDBG px (282, 46) water 11 mix {2: 11} speed 20.651 near5x5 {2: 38} vmax 31.52
+PACKDBG px (275, 13) water 14 mix {2: 14} speed 13.123 near5x5 {2: 53} vmax 30.88
+PACKDBG px (337, 92) water 12 mix {2: 12} speed 19.143 near5x5 {2: 34} vmax 31.87
+PACKDBG px (366, 130) water 11 mix {2: 11} speed 15.853 near5x5 {2: 60} vmax 30.02
+PACKDBG px (321, 6) water 14 mix {2: 14} speed 14.044 near5x5 {2: 59} vmax 29.68
+PACKDBG px (401, 103) water 16 mix {2: 16} speed 13.676 near5x5 {2: 49, 9: 4} vmax 29.68
+PACKDBG px (379, 106) water 13 mix {2: 13} speed 18.825 near5x5 {2: 71} vmax 29.68
+PACKDBG px (376, 44) water 14 mix {2: 14} speed 9.151 near5x5 {2: 72} vmax 31.87
+PACKDBG px (370, 27) water 10 mix {2: 10} speed 12.869 near5x5 {2: 98} vmax 33.61
+PACKDBG px (359, 31) water 19 mix {2: 19} speed 11.536 near5x5 {2: 63} vmax 29.68
+PACKDBG px (363, 6) water 18 mix {2: 18} speed 12.656 near5x5 {2: 47} vmax 29.66
+PACKDBG px (373, 19) water 15 mix {2: 15} speed 14.775 near5x5 {2: 110} vmax 31.29
+PACKDBG px (393, 42) water 10 mix {2: 10} speed 10.354 near5x5 {2: 93} vmax 29.79
+PACKDBG px (385, 96) water 14 mix {2: 14} speed 17.544 near5x5 {2: 65} vmax 29.66
+PACKDBG px (393, 38) water 17 mix {2: 17} speed 7.760 near5x5 {2: 75} vmax 29.66
+PACKDBG px (376, 31) water 13 mix {2: 13} speed 15.882 near5x5 {2: 95} vmax 29.66
+PACKDBG px (399, 151) water 11 mix {2: 11} speed 23.177 near5x5 {2: 43} vmax 29.66
+PACKDBG px (372, 57) water 9 mix {2: 9} speed 13.320 near5x5 {2: 41} vmax 29.66
+PACKDBG px (375, 61) water 14 mix {2: 14} speed 17.325 near5x5 {2: 73} vmax 29.66
+PACKDBG px (387, 38) water 10 mix {2: 10} speed 7.620 near5x5 {2: 74} vmax 31.01
+PACKDBG px (387, 42) water 19 mix {2: 19} speed 11.263 near5x5 {2: 79} vmax 29.66
+PACKDBG px (362, 6) water 19 mix {2: 19} speed 15.468 near5x5 {2: 88} vmax 29.66
+PACKDBG px (363, 7) water 13 mix {2: 13} speed 10.925 near5x5 {2: 94} vmax 30.05
+PACKDBG px (373, 27) water 7 mix {2: 7} speed 4.692 near5x5 {2: 28} vmax 29.16
+PACKDBG px (399, 40) water 5 mix {2: 5} speed 2.839 near5x5 {2: 25} vmax 28.61
+PACKDBG px (402, 6) water 5 mix {2: 5} speed 0.384 near5x5 {2: 19, 9: 1} vmax 25.48
+PACKDBG px (387, 140) water 5 mix {2: 5} speed 3.728 near5x5 {2: 21} vmax 22.95
+PACKDBG px (401, 62) water 5 mix {2: 5} speed 0.652 near5x5 {2: 26} vmax 20.71
+PACKDBG px (402, 224) water 4 mix {2: 4} speed 3.174 near5x5 {2: 23, 9: 1} vmax 18.68
+PACKDBG px (402, 6) water 7 mix {2: 7} speed 0.093 near5x5 {2: 18, 9: 1} vmax 16.87
+PACKDBG px (403, 187) water 4 mix {2: 4} speed 0.439 near5x5 {2: 15} vmax 15.21
+PACKDBG px (402, 212) water 4 mix {2: 4} speed 1.261 near5x5 {2: 17, 9: 3} vmax 13.68
+PACKDBG px (402, 220) water 5 mix {2: 5} speed 2.287 near5x5 {2: 13, 9: 3} vmax 13.68
+PACKDBG px (403, 196) water 6 mix {2: 6, 9: 1} speed 4.883 near5x5 {2: 15, 9: 3} vmax 14.14
+PACKDBG px (402, 6) water 5 mix {2: 5} speed 0.225 near5x5 {2: 21, 9: 1} vmax 14.25
+PACKDBG px (380, 21) water 5 mix {2: 5} speed 7.064 near5x5 {2: 19, 9: 2} vmax 14.61
+PACKDBG px (401, 15) water 6 mix {2: 6} speed 1.631 near5x5 {2: 24} vmax 14.83
+PACKDBG px (367, 15) water 6 mix {2: 6} speed 3.299 near5x5 {2: 23, 9: 1} vmax 15.09
+PACKDBG px (387, 19) water 7 mix {2: 7} speed 2.801 near5x5 {2: 27, 9: 3} vmax 15.45
+PACKDBG px (410, 91) water 5 mix {2: 5} speed 7.136 near5x5 {2: 16, 9: 2} vmax 15.60
+PACKDBG px (386, 17) water 5 mix {2: 5} speed 0.854 near5x5 {2: 19, 9: 2} vmax 15.77
+PACKDBG px (352, 27) water 7 mix {2: 7} speed 2.491 near5x5 {2: 25, 9: 1} vmax 16.32
+PACKDBG px (403, 43) water 1 mix {2: 1} speed 0.000 near5x5 {2: 9} vmax 0.00
+PACKDBG px (46, 33) water 4 mix {2: 4} speed 0.473 near5x5 {2: 33} vmax 1.50
+PACKDBG px (50, 30) water 5 mix {2: 5} speed 0.933 near5x5 {2: 37} vmax 1.54
+PACKDBG px (44, 19) water 8 mix {2: 8} speed 0.784 near5x5 {2: 44} vmax 1.66
+PACKDBG px (43, 22) water 6 mix {2: 6} speed 0.678 near5x5 {2: 23} vmax 1.52
+PACKDBG px (37, 19) water 9 mix {2: 9} speed 0.640 near5x5 {2: 38} vmax 1.52
+PACKDBG px (64, 45) water 7 mix {2: 7} speed 0.680 near5x5 {2: 32} vmax 1.52
+PACKDBG px (37, 37) water 7 mix {2: 7} speed 0.600 near5x5 {2: 33} vmax 1.52
+PACKDBG px (41, 31) water 7 mix {2: 7} speed 0.271 near5x5 {2: 29} vmax 1.98
+PACKDBG px (38, 40) water 9 mix {2: 9} speed 1.217 near5x5 {2: 52} vmax 2.68
+PACKDBG px (27, 25) water 7 mix {2: 7} speed 1.293 near5x5 {2: 41} vmax 2.65
+PACKDBG px (36, 39) water 8 mix {2: 8} speed 0.322 near5x5 {2: 27} vmax 2.66
+PACKDBG px (38, 25) water 5 mix {2: 5} speed 0.478 near5x5 {2: 21} vmax 2.37
+PACKDBG px (41, 33) water 7 mix {2: 7} speed 0.350 near5x5 {2: 25} vmax 2.53
+PACKDBG px (46, 41) water 10 mix {2: 10} speed 0.701 near5x5 {2: 38} vmax 2.67
+PACKDBG px (51, 19) water 8 mix {2: 8} speed 1.017 near5x5 {2: 36} vmax 2.76
+PACKDBG px (66, 6) water 7 mix {2: 7} speed 0.092 near5x5 {2: 25, 9: 6} vmax 2.99
+PACKDBG px (52, 25) water 7 mix {2: 7} speed 1.673 near5x5 {2: 44} vmax 3.22
+PACKDBG px (41, 13) water 6 mix {2: 6} speed 0.692 near5x5 {2: 32} vmax 3.24
+PACKDBG px (44, 19) water 6 mix {2: 6} speed 1.014 near5x5 {2: 45} vmax 3.69
+PACKDBG px (57, 51) water 8 mix {2: 8} speed 1.023 near5x5 {2: 37} vmax 3.44
+PACKDBG px (66, 29) water 10 mix {2: 10} speed 0.909 near5x5 {2: 33} vmax 3.04
+PACKDBG px (329, 29) water 7 mix {2: 7} speed 0.834 near5x5 {2: 21, 9: 2} vmax 3.18
+PACKDBG px (38, 34) water 10 mix {2: 10} speed 0.683 near5x5 {2: 47} vmax 3.32
+PACKDBG px (44, 27) water 8 mix {2: 8} speed 0.302 near5x5 {2: 56} vmax 3.38
+PACKDBG px (66, 29) water 6 mix {2: 6} speed 0.963 near5x5 {2: 29} vmax 3.55
+PACKDBG px (42, 32) water 8 mix {2: 8} speed 0.406 near5x5 {2: 25} vmax 3.69
+PACKDBG px (388, 64) water 7 mix {2: 7} speed 0.681 near5x5 {2: 25} vmax 3.53
+PACKDBG px (393, 31) water 6 mix {2: 6} speed 0.166 near5x5 {2: 27} vmax 3.66
+PACKDBG px (98, 37) water 7 mix {2: 7} speed 1.188 near5x5 {2: 36} vmax 3.33
+PACKDBG px (387, 61) water 7 mix {2: 7} speed 0.429 near5x5 {2: 21} vmax 3.37
+PACKDBG px (390, 43) water 5 mix {2: 5} speed 0.318 near5x5 {2: 27} vmax 3.44
+PACKDBG px (84, 43) water 6 mix {2: 6} speed 0.909 near5x5 {2: 28} vmax 3.41
+PACKDBG px (400, 49) water 8 mix {2: 8} speed 0.716 near5x5 {2: 32} vmax 3.39
+PACKDBG px (346, 58) water 5 mix {2: 5} speed 0.214 near5x5 {2: 20, 9: 6} vmax 3.61
+PACKDBG px (59, 5) water 6 mix {2: 6} speed 0.559 near5x5 {2: 22} vmax 3.98
+PACKDBG px (253, 49) water 6 mix {2: 6} speed 0.028 near5x5 {2: 15, 9: 13} vmax 3.85
+PACKDBG px (284, 53) water 8 mix {2: 8} speed 0.118 near5x5 {2: 20, 9: 12} vmax 3.23
+PACKDBG px (82, 7) water 6 mix {2: 6} speed 0.475 near5x5 {2: 22, 9: 10} vmax 4.16
+PACKDBG px (254, 49) water 7 mix {2: 7} speed 0.079 near5x5 {2: 16, 9: 10} vmax 3.29
+PACKDBG px (254, 49) water 7 mix {2: 7} speed 0.129 near5x5 {2: 18, 9: 9} vmax 3.01
+PACKDBG px (283, 54) water 6 mix {2: 6} speed 0.018 near5x5 {2: 19, 9: 6} vmax 2.85
+PACKDBG px (394, 18) water 6 mix {2: 6} speed 0.455 near5x5 {2: 25} vmax 3.07
+PACKDBG px (344, 22) water 7 mix {2: 7} speed 0.145 near5x5 {2: 20, 9: 7} vmax 3.02
+PACKDBG px (82, 7) water 7 mix {2: 7} speed 0.525 near5x5 {2: 19, 9: 11} vmax 2.99
+PACKDBG px (367, 35) water 6 mix {2: 6} speed 1.692 near5x5 {2: 25} vmax 2.81
+PACKDBG px (97, 17) water 6 mix {2: 6} speed 0.093 near5x5 {2: 17, 9: 13} vmax 2.99
+PACKDBG px (393, 6) water 6 mix {2: 6} speed 0.098 near5x5 {2: 25, 9: 2} vmax 2.96
+PACKDBG px (82, 8) water 8 mix {2: 8} speed 0.033 near5x5 {2: 21, 9: 2} vmax 3.43
+PACKDBG px (199, 58) water 7 mix {2: 7} speed 0.224 near5x5 {2: 19, 9: 2} vmax 3.34
+PACKDBG px (313, 61) water 6 mix {2: 6} speed 0.243 near5x5 {2: 17, 9: 12} vmax 3.29
+early on:
+PACKDBG px (403, 43) water 1 mix {2: 1} speed 0.000 near5x5 {2: 9} vmax 0.00
+PACKDBG px (26, 14) water 10 mix {2: 10} speed 2.042 near5x5 {2: 76} vmax 28.80
+PACKDBG px (32, 4) water 9 mix {2: 9} speed 9.866 near5x5 {2: 28} vmax 38.72
+PACKDBG px (177, 28) water 8 mix {2: 8} speed 14.432 near5x5 {2: 37} vmax 31.47
+PACKDBG px (360, 50) water 7 mix {2: 7} speed 5.216 near5x5 {2: 35} vmax 43.68
+PACKDBG px (238, 31) water 15 mix {2: 15} speed 16.905 near5x5 {2: 61} vmax 31.10
+PACKDBG px (289, 45) water 15 mix {2: 15} speed 14.583 near5x5 {2: 99} vmax 31.05
+PACKDBG px (252, 15) water 15 mix {2: 15} speed 17.169 near5x5 {2: 63} vmax 30.71
+PACKDBG px (329, 50) water 12 mix {2: 12} speed 13.972 near5x5 {2: 52} vmax 30.51
+PACKDBG px (376, 119) water 12 mix {2: 12} speed 13.322 near5x5 {2: 57} vmax 30.61
+PACKDBG px (370, 137) water 12 mix {2: 12} speed 17.761 near5x5 {2: 57} vmax 30.60
+PACKDBG px (327, 9) water 22 mix {2: 22} speed 15.139 near5x5 {2: 79} vmax 30.72
+PACKDBG px (333, 12) water 14 mix {2: 14} speed 10.342 near5x5 {2: 47} vmax 30.81
+PACKDBG px (401, 57) water 16 mix {2: 16} speed 4.371 near5x5 {2: 43} vmax 29.68
+PACKDBG px (345, 6) water 13 mix {2: 13} speed 10.213 near5x5 {2: 52} vmax 29.81
+PACKDBG px (368, 31) water 12 mix {2: 12} speed 12.616 near5x5 {2: 54} vmax 30.53
+PACKDBG px (381, 27) water 12 mix {2: 12} speed 8.369 near5x5 {2: 66} vmax 30.32
+PACKDBG px (395, 38) water 13 mix {2: 13} speed 8.721 near5x5 {2: 82} vmax 29.66
+PACKDBG px (359, 5) water 10 mix {2: 10} speed 14.215 near5x5 {2: 87} vmax 29.69
+PACKDBG px (395, 92) water 11 mix {2: 11} speed 17.176 near5x5 {2: 65} vmax 30.27
+PACKDBG px (378, 23) water 12 mix {2: 12} speed 7.725 near5x5 {2: 63} vmax 29.68
+PACKDBG px (373, 47) water 11 mix {2: 11} speed 9.696 near5x5 {2: 53} vmax 29.66
+PACKDBG px (364, 117) water 13 mix {2: 13} speed 22.421 near5x5 {2: 38} vmax 30.01
+PACKDBG px (382, 28) water 9 mix {2: 9} speed 7.211 near5x5 {2: 104} vmax 29.85
+PACKDBG px (391, 73) water 19 mix {2: 19} speed 12.551 near5x5 {2: 135} vmax 29.83
+PACKDBG px (372, 35) water 10 mix {2: 10} speed 9.992 near5x5 {2: 51} vmax 30.94
+PACKDBG px (365, 25) water 11 mix {2: 11} speed 11.267 near5x5 {2: 75} vmax 29.68
+PACKDBG px (383, 42) water 13 mix {2: 13} speed 8.646 near5x5 {2: 82} vmax 29.66
+PACKDBG px (393, 117) water 13 mix {2: 13} speed 21.800 near5x5 {2: 57} vmax 31.12
+PACKDBG px (383, 52) water 8 mix {2: 8} speed 8.767 near5x5 {2: 37} vmax 30.80
+PACKDBG px (369, 23) water 11 mix {2: 11} speed 12.168 near5x5 {2: 66} vmax 30.14
+PACKDBG px (391, 125) water 11 mix {2: 11} speed 21.098 near5x5 {2: 45} vmax 31.83
+PACKDBG px (396, 84) water 8 mix {2: 8} speed 9.374 near5x5 {2: 38} vmax 30.73
+PACKDBG px (398, 70) water 5 mix {2: 5} speed 4.288 near5x5 {2: 27} vmax 31.11
+PACKDBG px (396, 132) water 5 mix {2: 5} speed 4.323 near5x5 {2: 23} vmax 27.83
+PACKDBG px (401, 39) water 5 mix {2: 5} speed 0.491 near5x5 {2: 26} vmax 24.99
+PACKDBG px (402, 26) water 4 mix {2: 4} speed 0.159 near5x5 {2: 18} vmax 22.52
+PACKDBG px (396, 33) water 5 mix {2: 5} speed 0.873 near5x5 {2: 24} vmax 20.32
+PACKDBG px (401, 109) water 5 mix {2: 5} speed 1.222 near5x5 {2: 25} vmax 17.77
+PACKDBG px (396, 210) water 6 mix {2: 6} speed 1.276 near5x5 {2: 21, 9: 2} vmax 16.09
+PACKDBG px (403, 157) water 4 mix {2: 4} speed 2.182 near5x5 {2: 16} vmax 14.96
+PACKDBG px (381, 32) water 5 mix {2: 5} speed 3.454 near5x5 {2: 26} vmax 15.29
+PACKDBG px (377, 96) water 5 mix {2: 5} speed 7.008 near5x5 {2: 12, 9: 1} vmax 15.51
+PACKDBG px (385, 5) water 6 mix {2: 6} speed 0.187 near5x5 {2: 19, 9: 1} vmax 15.53
+PACKDBG px (401, 100) water 5 mix {2: 5} speed 10.247 near5x5 {2: 18, 9: 3} vmax 16.07
+PACKDBG px (404, 224) water 7 mix {2: 7} speed 0.371 near5x5 {2: 15} vmax 16.22
+PACKDBG px (392, 43) water 6 mix {2: 6} speed 2.787 near5x5 {2: 13} vmax 16.83
+PACKDBG px (344, 19) water 6 mix {2: 6} speed 4.783 near5x5 {2: 20} vmax 17.34
+PACKDBG px (189, 27) water 7 mix {2: 7} speed 6.523 near5x5 {2: 21, 9: 1} vmax 16.68
+PACKDBG px (391, 20) water 5 mix {2: 5} speed 2.987 near5x5 {2: 27, 9: 1} vmax 16.86
+PACKDBG px (376, 19) water 6 mix {2: 6} speed 3.285 near5x5 {2: 18} vmax 16.95
+PACKDBG px (403, 43) water 1 mix {2: 1} speed 0.000 near5x5 {2: 9} vmax 0.00
+PACKDBG px (38, 5) water 4 mix {2: 4} speed 0.498 near5x5 {2: 19} vmax 1.50
+PACKDBG px (39, 38) water 5 mix {2: 5} speed 0.596 near5x5 {2: 26} vmax 1.54
+PACKDBG px (37, 40) water 8 mix {2: 8} speed 0.214 near5x5 {2: 27} vmax 1.52
+PACKDBG px (43, 25) water 8 mix {2: 8} speed 0.222 near5x5 {2: 28} vmax 1.55
+PACKDBG px (37, 6) water 7 mix {2: 7} speed 0.090 near5x5 {2: 23} vmax 1.52
+PACKDBG px (85, 38) water 7 mix {2: 7} speed 1.154 near5x5 {2: 27} vmax 1.52
+PACKDBG px (38, 39) water 8 mix {2: 8} speed 0.544 near5x5 {2: 29} vmax 1.62
+PACKDBG px (62, 33) water 10 mix {2: 10} speed 0.888 near5x5 {2: 33} vmax 2.09
+PACKDBG px (9, 40) water 6 mix {2: 6} speed 0.275 near5x5 {2: 27} vmax 2.56
+PACKDBG px (44, 19) water 9 mix {2: 9} speed 0.988 near5x5 {2: 38} vmax 2.70
+PACKDBG px (40, 12) water 6 mix {2: 6} speed 0.755 near5x5 {2: 29} vmax 2.66
+PACKDBG px (50, 27) water 6 mix {2: 6} speed 0.678 near5x5 {2: 31} vmax 2.46
+PACKDBG px (43, 27) water 7 mix {2: 7} speed 0.127 near5x5 {2: 38} vmax 2.22
+PACKDBG px (58, 15) water 9 mix {2: 9} speed 0.845 near5x5 {2: 31} vmax 2.20
+PACKDBG px (38, 34) water 12 mix {2: 12} speed 0.532 near5x5 {2: 39} vmax 2.62
+PACKDBG px (50, 43) water 8 mix {2: 8} speed 1.095 near5x5 {2: 34} vmax 3.36
+PACKDBG px (54, 33) water 9 mix {2: 9} speed 1.129 near5x5 {2: 45} vmax 2.94
+PACKDBG px (153, 61) water 7 mix {2: 7} speed 0.234 near5x5 {2: 19, 9: 10} vmax 3.25
+PACKDBG px (48, 37) water 6 mix {2: 6} speed 0.590 near5x5 {2: 38} vmax 3.38
+PACKDBG px (40, 7) water 8 mix {2: 8} speed 0.780 near5x5 {2: 38} vmax 3.24
+PACKDBG px (179, 69) water 6 mix {2: 6} speed 1.126 near5x5 {2: 24} vmax 2.99
+PACKDBG px (33, 63) water 8 mix {2: 8} speed 0.761 near5x5 {2: 32} vmax 3.15
+PACKDBG px (43, 28) water 7 mix {2: 7} speed 0.364 near5x5 {2: 22} vmax 3.16
+PACKDBG px (51, 18) water 8 mix {2: 8} speed 1.175 near5x5 {2: 48} vmax 3.33
+PACKDBG px (53, 29) water 9 mix {2: 9} speed 0.859 near5x5 {2: 36} vmax 3.42
+PACKDBG px (53, 10) water 7 mix {2: 7} speed 1.575 near5x5 {2: 46} vmax 3.50
+PACKDBG px (74, 64) water 10 mix {2: 10} speed 0.529 near5x5 {2: 29} vmax 4.43
+PACKDBG px (396, 47) water 7 mix {2: 7} speed 0.297 near5x5 {2: 43} vmax 3.64
+PACKDBG px (56, 16) water 11 mix {2: 11} speed 0.747 near5x5 {2: 48} vmax 3.45
+PACKDBG px (53, 33) water 7 mix {2: 7} speed 0.900 near5x5 {2: 38} vmax 3.38
+PACKDBG px (402, 72) water 5 mix {2: 5} speed 0.186 near5x5 {2: 19} vmax 3.50
+PACKDBG px (358, 50) water 5 mix {2: 5} speed 0.313 near5x5 {2: 13, 9: 11} vmax 3.51
+PACKDBG px (361, 10) water 6 mix {2: 6} speed 0.014 near5x5 {2: 21, 9: 3} vmax 3.48
+PACKDBG px (361, 10) water 5 mix {2: 5} speed 0.031 near5x5 {2: 22, 9: 2} vmax 3.51
+PACKDBG px (94, 14) water 6 mix {2: 6} speed 0.007 near5x5 {2: 24, 9: 1} vmax 3.89
+PACKDBG px (323, 57) water 7 mix {2: 7} speed 0.232 near5x5 {2: 18, 9: 10} vmax 4.32
+PACKDBG px (361, 10) water 7 mix {2: 7} speed 0.017 near5x5 {2: 19, 9: 6} vmax 3.62
+PACKDBG px (361, 9) water 9 mix {2: 9} speed 0.526 near5x5 {2: 15, 9: 12} vmax 3.54
+PACKDBG px (361, 9) water 6 mix {2: 6} speed 0.017 near5x5 {2: 16, 9: 10} vmax 3.49
+PACKDBG px (289, 54) water 7 mix {2: 7} speed 0.017 near5x5 {2: 18, 9: 4} vmax 3.64
+PACKDBG px (309, 60) water 6 mix {2: 6} speed 0.609 near5x5 {2: 19, 9: 7} vmax 3.18
+PACKDBG px (138, 56) water 8 mix {2: 8} speed 0.169 near5x5 {2: 26, 9: 4} vmax 4.27
+PACKDBG px (138, 56) water 8 mix {2: 8} speed 0.022 near5x5 {2: 23, 9: 3} vmax 2.70
+PACKDBG px (356, 15) water 6 mix {2: 6} speed 0.020 near5x5 {2: 18, 9: 10} vmax 2.85
+PACKDBG px (273, 55) water 9 mix {2: 9} speed 0.273 near5x5 {2: 28, 9: 7} vmax 2.83
+PACKDBG px (82, 7) water 8 mix {2: 8} speed 0.343 near5x5 {2: 20, 9: 11} vmax 2.94
+PACKDBG px (146, 57) water 7 mix {2: 7} speed 0.320 near5x5 {2: 15, 9: 11} vmax 2.73
+PACKDBG px (224, 51) water 7 mix {2: 7} speed 0.249 near5x5 {2: 25, 9: 12} vmax 2.54
+PACKDBG px (254, 51) water 10 mix {2: 10} speed 0.192 near5x5 {2: 15, 9: 16} vmax 2.29
+PACKDBG px (167, 62) water 7 mix {2: 7} speed 0.254 near5x5 {2: 23, 9: 7} vmax 2.35

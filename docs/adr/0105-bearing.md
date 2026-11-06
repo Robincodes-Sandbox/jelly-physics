@@ -109,6 +109,13 @@ against 14-24), `flats/hose-underwater` (its fullest water pixel 22 against 20; 
 unchanged). Sand repose 28.9 (29.98 off, both under the band's 30), gravel 35 either way. Rounds 2 add nothing the
 plates need and cost twice the tick; without the sum a collapsing column runs out to 78 (band 60-72).
 
+Third pass: step 1 carries only each kept impulse's frictional share, f / (f + c cos phi) of it with f = sin(phi)
+max(p - u, W, 0); the cohesion's share goes on after the projection, as with step 1 off, so the projection's
+pressure no longer answers cohesion that the next bound then adds again. Cohesionless rows are untouched. The foam
+heap's aspect falls from 2.07 to 1.53 (band 0.6-1.4); the floating foam's top stays at 26 (band 14-24). The hose
+flip is one sample of the jet, pure water, no grains near. Sand repose and the plate's speed move by degrees and
+1 mm/s with a last-bit change, so their margins are noise.
+
 Foam stiffens because of step 1: its kept cohesive stress goes into the projection, the pressure answers it, and
 the next bounds read that pressure (sin 45 of it) on top of the cohesion. Without cohesion the kept stress is itself
 bounded by sin(phi) of the pressure, so the loop gains less than one. Splitting the kept impulse (the cohesion's
