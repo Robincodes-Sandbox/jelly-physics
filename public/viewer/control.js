@@ -3,13 +3,15 @@
 // the top bar lists "Cursor" then each machine, C on the keyboard and Y on the pad step through them. With a machine
 // selected every key, click and stick goes to it and the tools take nothing; a small mark stands over it. When it
 // goes from the world the control falls back to the cursor.
-//   keys    left and right drive (toward that side of the screen), up and down lay the gun, shift for a crawl,
-//           Escape back to the cursor
-//   pad     left stick drives, right stick lays the gun, Y next, X pause and Start the menu as before
+//   keys    left and right drive (toward that side of the screen), up and down lay the gun, space or F fires,
+//           shift for a crawl, Escape back to the cursor
+//   pad     left stick drives, right stick lays the gun, RT fires, Y next, X pause and Start the menu as before
 import { dropdown } from './dropdown.js';
 
 // Shift held: the throttle a crawl takes, as a share of the governed speed.
 const CRAWL = 0.15;
+// Seconds between a tank gun's rounds. ESTIMATE: a loader's 120 mm round, about 10 a minute (M1 Abrams, FAS).
+const RELOAD_S = 6;
 // Keys a machine takes whole while it is driven; the rest (restart, info, the maps) still reach the viewer.
 const TAKEN = /^(arrow(up|down|left|right)|[wasdfqbexhg0-9 ])$/;
 
@@ -41,6 +43,8 @@ export function tank(view, x, y, facing) {
     kind: 'tank', label: `Tank ${n}`, view, id, facing,
     body: find,
     input({ drive, lay }) { view.drive(id, drive * facing, lay); },
+    fire() { return view.tank_fire(id); },
+    reload_s: RELOAD_S,
     remove() { view.remove_vehicle(id); },
   });
 }
@@ -58,6 +62,16 @@ export function choose(key) {
   last = '';
   picker?.show(chosen ? String(chosen.key) : 'cursor');
   if (mark) mark.hidden = !chosen;
+}
+
+// Fires the driven machine's gun, if it has one and has reloaded; the round's momentum, N s, or 0.
+export function fire() {
+  const t = chosen;
+  const now = performance.now() / 1000;
+  if (!t?.fire || now < (t.ready ?? 0)) return 0;
+  t.ready = now + (t.reload_s ?? 0);
+  t.shots = (t.shots ?? 0) + 1;
+  return t.fire();
 }
 
 export function cycle() {
@@ -138,6 +152,7 @@ addEventListener('keydown', (e) => {
   if (!chosen) return;
   if (k === 'escape') { choose('cursor'); return; }
   if (k === 'shift') held.add('shift');
+  if ((k === ' ' || k === 'f') && !e.repeat) fire();
   if (TAKEN.test(k) || /^Digit/.test(e.code)) { held.add(k); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 addEventListener('keyup', (e) => { held.delete(e.key.toLowerCase()); }, true);
@@ -150,4 +165,4 @@ for (const type of ['pointerdown', 'pointerup', 'wheel', 'contextmenu']) {
 }
 
 // For the checks (tools/tank-check.mjs).
-globalThis.jpControl = { state, choose, cycle, keys: () => things.map((t) => ({ key: t.key, label: t.label, id: t.id })) };
+globalThis.jpControl = { state, choose, cycle, fire, keys: () => things.map((t) => ({ key: t.key, label: t.label, id: t.id, shots: t.shots ?? 0 })) };

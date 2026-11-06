@@ -24,6 +24,18 @@ impl GpuView {
         self.sim.bodies.steer(id, throttle, elevate);
     }
 
+    /// Fires vehicle `id`'s gun: the world scale's round of the rifle row (at x10 the 120 mm APFSDS, docs/plans/scale.md)
+    /// flown from the muzzle along the barrel by the game, as any gun's; the hull's slice takes the round's momentum
+    /// back through the gun. Returns that momentum, N s, or 0 with no gun.
+    pub fn tank_fire(&mut self, id: u32) -> f32 {
+        let s = self.sim.settings.pixel_size_m;
+        let Some((at, dir, _)) = self.sim.bodies.muzzle(id) else { return 0.0 };
+        let Some(row) = self.play.guns.iter().position(|g| g.name == "rifle") else { return 0.0 };
+        let j = self.play.fire(row, at[0] / s, at[1] / s, dir[1].atan2(dir[0]));
+        self.sim.bodies.recoil(id, dir, j);
+        j
+    }
+
     /// Removes vehicle `id` and all its parts.
     pub fn remove_vehicle(&mut self, id: u32) {
         self.sim.bodies.remove_vehicle(id);

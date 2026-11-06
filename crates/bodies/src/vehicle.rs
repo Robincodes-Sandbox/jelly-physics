@@ -526,18 +526,23 @@ impl Bodies {
         Some((at, [v.facing * p.cos, v.facing * p.sin], vel))
     }
 
-    /// Fires the gun: the hull's slice takes the round's momentum backwards, m v times the share, as an impulse on
-    /// the gun at the trunnion (the recoil system hands it to the hull through the trunnion and motor). Returns the
+    /// Fires the gun with the class's own round: the hull's slice takes the round's momentum backwards. Returns the
     /// muzzle, the direction, and the round's mass and speed.
     pub fn fire(&mut self, vehicle: u32) -> Option<([f32; 2], [f32; 2], f32, f32)> {
         let (at, dir, _) = self.muzzle(vehicle)?;
-        let v = self.vehicles.iter().find(|v| v.id == vehicle)?;
-        let (gun, spec, share) = (v.gun?, v.spec, v.share);
-        let j = (spec.round_kg * spec.muzzle_m_s * share) as f32;
-        let b = self.bodies.iter().find(|b| b.id == gun)?;
-        let rb = self.world.bodies.get_mut(b.handle)?;
+        let spec = self.vehicles.iter().find(|v| v.id == vehicle)?.spec;
+        self.recoil(vehicle, dir, (spec.round_kg * spec.muzzle_m_s) as f32).then_some((at, dir, spec.round_kg as f32, spec.muzzle_m_s as f32))
+    }
+
+    /// A round of momentum `round_ns` (the whole round's, m v) leaving along `dir`: the slice's share of it backwards
+    /// as an impulse on the gun at the trunnion (the recoil system hands it to the hull through the trunnion and motor).
+    pub fn recoil(&mut self, vehicle: u32, dir: [f32; 2], round_ns: f32) -> bool {
+        let Some(v) = self.vehicles.iter().find(|v| v.id == vehicle) else { return false };
+        let (Some(gun), share) = (v.gun, v.share) else { return false };
+        let j = round_ns * share as f32;
+        let Some(rb) = self.bodies.iter().find(|b| b.id == gun).and_then(|b| self.world.bodies.get_mut(b.handle)) else { return false };
         rb.apply_impulse(Vector::new(-dir[0] * j, -dir[1] * j), true);
-        Some((at, dir, spec.round_kg as f32, spec.muzzle_m_s as f32))
+        true
     }
 
     /// The matter's push on each station this tick, N, as the GPU measured it (body id, force): the traction on

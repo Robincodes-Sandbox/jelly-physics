@@ -6,6 +6,7 @@
 //!   step <m>       a vertical step of that height after a run-up
 //!   ditch <m>      a ditch of that width, 2.5 m deep
 //!   rest           standing on level rock and on a 30% slope, brakes on: the hull's speed sampled
+//!   fire [deg]     standing on level rock, the gun laid to that elevation, fired at 0 s: the recoil's push and rock
 //! then optionally `[throttle] [start offset m]` for the obstacle courses (default full throttle, no offset).
 //! Prints `t x y vx vy pitch belt cap rock_n` rows and a summary line starting `=`; `TANK_TRACE=a,b` adds every tick
 //! from a to b seconds with each contact of the tank's parts.
@@ -72,6 +73,10 @@ fn main() {
             ground(&mut sim, x0 + wd + px(30.0), |x| if x >= x0 && x < x0 + wd { base - px(2.5) } else { base });
             (10.0, 60.0, 1.0, at(x0 + wd) + 2.0)
         }
+        "fire" => {
+            ground(&mut sim, px(60.0), |_| base);
+            (12.0, 6.0, 0.0, f32::INFINITY)
+        }
         "rest" => {
             ground(&mut sim, px(60.0), |x| base + if x > px(25.0) { ((x - px(25.0)) as f32 * 0.3).round() as i32 } else { 0 });
             (if arg > 0.0 { 40.0 } else { 12.0 }, 20.0, 0.0, f32::INFINITY)
@@ -95,12 +100,19 @@ fn main() {
     let (mut t30, mut vmax, mut xmax, mut ymax, mut crossed) = (None, 0.0f32, 0.0f32, f32::MIN, None);
     let (mut pitch_max, mut vy_max) = (0.0f32, 0.0f32);
     let mut rest_v = Vec::new();
+    let (mut fired, mut pitch_at, mut x_at, mut vx_min, mut x_min, mut pitch_lo, mut pitch_hi) = (None, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
     let (x_start, y_start) = { let (_, p) = sim.bodies.get(hull).unwrap(); (p.x_m, p.y_m) };
     let wall = std::time::Instant::now();
     let n = ((seconds + settle) * hz as f32) as u32;
     for i in 0..n {
         let t = i as f32 * dt - settle;
-        sim.bodies.steer(vid, if t >= 0.0 { throttle } else { 0.0 }, 0.0);
+        let lay = if course == "fire" && t < 0.0 { (arg.to_radians() - sim.bodies.vehicles()[0].elevation).signum() * f32::from(u8::from((arg.to_radians() - sim.bodies.vehicles()[0].elevation).abs() > 0.01)) } else { 0.0 };
+        sim.bodies.steer(vid, if t >= 0.0 { throttle } else { 0.0 }, lay);
+        if course == "fire" && t >= 0.0 && fired.is_none() {
+            let (_, p) = sim.bodies.get(hull).unwrap();
+            (pitch_at, x_at) = (p.sin.atan2(p.cos).to_degrees(), p.x_m);
+            fired = sim.bodies.fire(vid);
+        }
         sim.bodies.step(&sim.world, &sim.table, &sim.settings, dt);
         let Some((_, p)) = sim.bodies.get(hull) else { println!("= hull gone at {t:.2} s"); return };
         let v = &sim.bodies.vehicles()[0];
@@ -115,6 +127,10 @@ fn main() {
             ymax = ymax.max(p.y_m - y_start);
             if t30.is_none() && p.vx_m_s >= 30.0 / 3.6 {
                 t30 = Some(t);
+            }
+            if course == "fire" {
+                let pitch = p.sin.atan2(p.cos).to_degrees() - pitch_at;
+                (vx_min, x_min, pitch_lo, pitch_hi) = (vx_min.min(p.vx_m_s), x_min.min(p.x_m - x_at), pitch_lo.min(pitch), pitch_hi.max(pitch));
             }
             if course == "rest" && t >= 5.0 {
                 rest_v.push(p.vx_m_s.hypot(p.vy_m_s));
@@ -138,6 +154,17 @@ fn main() {
     let ms = wall.elapsed().as_secs_f64() * 1e3 / f64::from(n);
     match course {
         "flat" => println!("= top {vmax:.2} m/s ({:.1} km/h), 0-30 km/h {}, step {ms:.3} ms", vmax * 3.6, t30.map_or("never".into(), |t| format!("{t:.2} s"))),
+        "fire" => {
+            let (_, p) = sim.bodies.get(hull).unwrap();
+            let (_, _, kg, v) = fired.unwrap_or_default();
+            println!(
+                "= fired {kg} kg at {v} m/s, elevation {:.1} deg: hull vx least {vx_min:.3} m/s (free recoil of the whole tank {:.3}), moved back {:.3} m, ends {:.3} m; pitch {pitch_lo:+.2} to {pitch_hi:+.2} deg; step {ms:.3} ms",
+                sim.bodies.vehicles()[0].elevation.to_degrees(),
+                -(kg * v) as f64 / MBT.mass_kg,
+                -x_min,
+                p.x_m - x_at
+            );
+        }
         "rest" => {
             rest_v.sort_by(f32::total_cmp);
             let med = rest_v[rest_v.len() / 2];

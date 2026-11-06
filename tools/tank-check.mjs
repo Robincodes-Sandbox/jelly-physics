@@ -74,6 +74,14 @@ try {
   const parts1 = await page.evaluate(() => jpDebug.view().particles());
   check('driving, a click pours nothing', parts1 === parts0, { before: parts0, after: parts1 });
 
+  // Laying and firing: up raises the gun; space fires once, the reload holds the next; the hull takes the recoil.
+  await hold('ArrowUp', 800);
+  await wait(300);
+  const laid = (await tanks())[0].elevation;
+  check('up lays the gun higher', laid > 8, laid);
+  const j = await page.evaluate(() => jpControl.fire());
+  const again = await page.evaluate(() => jpControl.fire());
+  check('fire sends a round with momentum, the reload holds a second', j > 1000 && again === 0, { j, again });
   await page.keyboard.press('c');
   s = await st();
   check('C again selects Tank 2', s.chosen === 'Tank 2', s.chosen);
