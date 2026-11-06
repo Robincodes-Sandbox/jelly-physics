@@ -37,6 +37,10 @@ impl Matter for World<'_> {
         self.sim.settings.pixel_size_m
     }
 
+    fn world_scale(&self) -> f32 {
+        self.sim.settings.play_pixel_m / 0.015
+    }
+
     fn gravity_m_s2(&self) -> f32 {
         self.sim.settings.gravity_m_s2
     }

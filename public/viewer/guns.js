@@ -30,17 +30,20 @@ const TRACER_PX = 60, TRACER_S = 0.06, FLASH_S = 0.05, SPARK_S = 0.15;
 const TRACER_HEAD_PX = 3, TRACER_SPARKS = [3, 5], FLASH_PETALS = [3, 5], PULSE_PX = 34;
 // The muzzle flash: sparks in a cone along the aim, px/s and s, and the smoke puff after it.
 const FLASH_SPARKS = [4, 6], FLASH_CONE = 0.35, FLASH_SPEED = [160, 380], FLASH_LIFE = [0.1, 0.25];
-// World pixel size, m: dust speeds come from the engine in m/s.
-const PX_M = 0.015;
+// World pixel size, m: dust speeds come from the engine in m/s. The play pixel (pixel-game-4#218: 1.5 cm times the
+// world scale), set by the Guns made for a view.
+let PX_M = 0.015;
 // Dust where a crater is dug: a grain of the hit material's colour, flying with the velocity the engine gave it.
-const DUST_LIFE = 0.6, DUST_MAX = 160, DUST_GRAV = 650;
+const DUST_LIFE = 0.6, DUST_MAX = 160;
+// Dust falls at 650 px/s2 at 1.5 cm (9.75 m/s2), the same in metres at any pixel.
+let DUST_GRAV = 650;
 // A round through water reports a thousand wake events; only this many are drawn at once.
 const SPARK_MAX = 400;
 // Bubble motion and surface bursts belong to jp-play. These are only marker sizes.
 const BUBBLE_MIN_PX = 0.5, POP_S = 0.06;
 // Fragments (event kind 5, #166) and their dust: VISUAL ONLY, flown and drawn by debris.js. Steel's sparks (kind 2)
 // fly and fall under gravity and a light drag here.
-const GRAV_PX = 9.81 / 0.015;
+let GRAV_PX = 9.81 / 0.015;
 // A number in [0, 1) from an event's numbers: the overlay's jitter, so that drawing draws no randomness of its own.
 const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
 // Fire-aim line and muzzle in the tool's colour (cursor.js TOOL.gun).
@@ -48,13 +51,14 @@ const INK = '255, 92, 92';
 
 export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
-  constructor(view, holder, w, ht, x0, y0) {
+  constructor(view, holder, w, ht, x0, y0, px = 0.015) {
+    PX_M = px; GRAV_PX = 9.81 / px; DUST_GRAV = 650 * (0.015 / px);
     Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
     for (const m of mats) this.rgb[m.id] = m.rgb;
-    this.debris = new Debris(view, w, ht, mats);
+    this.debris = new Debris(view, w, ht, mats, px);
     this.laser = view.laser_row ? new Laser(view) : null;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'over gunlay';
@@ -75,7 +79,7 @@ export class Guns {
   has(name) { return name === 'laser' ? !!this.laser : this.index(name) >= 0; }
   pick(name) { if (this.has(name)) { this.laser?.off(); this.name = name; } }
   // What the panel says of the gun picked.
-  label(name = this.name) { return name === 'laser' ? `laser, ${watts(this.laser.power)} over ${this.laser.diameter} mm, held` : `${name}, ${this.row(name).rate} a second held`; }
+  label(name = this.name) { return name === 'laser' ? `laser, ${watts(this.laser.power)} over ${this.laser.diameter} mm, held` : `${this.row(name).label ?? name}, ${+this.row(name).rate.toPrecision(3)} a second held`; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
   busy() { return !!this.held || !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.bubbles.length > 0; }
 
@@ -158,7 +162,7 @@ export class Guns {
     while (i < o.length) {
       if (o[i] === 2) {
         const n = o[i + 3], b = o.subarray(i + 4, i + 4 + n);
-        this.flashes.push({ x: o[i + 1], y: o[i + 2], t: 0.18, r: 14 + 0.6 * b[8] / 0.015 });
+        this.flashes.push({ x: o[i + 1], y: o[i + 2], t: 0.18, r: 14 + 0.6 * b[8] / PX_M });
         this.stats.blasts = (this.stats.blasts ?? 0) + 1;
         this.stats.blast = { energy: b[0], bond: b[1], thrown: b[2], heat: b[3], air: b[4], cells: b[5], kg: b[6], throw: b[7], reach: b[8], loose: b[9] };
         i += 4 + n; continue;
@@ -331,8 +335,10 @@ export class Guns {
   tiles() {
     return ORDER.filter((n) => this.has(n)).map((name, i) => {
       const r = this.row(name);
-      const how = name === 'laser' ? 'continuous while held' : `${r.rate} a second held`;
-      return { name, title: `${name}: ${BLURB[name]}, ${how} (${i + 1})`, glyph: glyph(name) };
+      const how = name === 'laser' ? 'continuous while held' : `${+r.rate.toPrecision(3)} a second held`;
+      // At a world scale the row is the real weapon of that size (pixel-game-4#218), named by its label.
+      const what = r.label ? `${r.label}, the ${name} at this scale` : BLURB[name];
+      return { name, title: `${name}: ${what}, ${how} (${i + 1})`, glyph: glyph(name) };
     });
   }
 

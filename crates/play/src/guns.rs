@@ -55,6 +55,58 @@ pub struct Gun {
     #[serde(default = "one")]
     pub slow: f32,
     pub source: String,
+    /// The real weapon this row is at a world scale (pixel-game-4#218), `[[gun.at]]`: the label the palette shows there.
+    #[serde(default)]
+    pub at: Vec<At>,
+    /// The label at the scale the row was taken to (`at_scale`), empty at the game's own.
+    #[serde(skip)]
+    pub label: String,
+}
+
+/// A gun row's real equivalent at a world scale.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct At {
+    pub scale: f32,
+    pub label: String,
+    pub source: String,
+}
+
+/// `g` at world scale `k` (pixel-game-4#218), by the laws rather than by hand: lengths k times, masses and charges k^3
+/// (a blast's and a crater's radius go as the charge's cube root, Hopkinson-Cranz), speeds sqrt(k) and times sqrt(k)
+/// (Froude: the same arc in pixels under the same gravity). Fragments keep their speed (Gurney's: set by the ratio
+/// of charge to case, not the size) and take k^3 the mass. The trail's soot and heat a metre go as its section, k^2. A
+/// motor's propellant goes as the mass and its exhaust as the speeds, so its push keeps the same share of the weight.
+/// At k = 1 the row is unchanged.
+pub fn at_scale(g: &Gun, k: f32) -> Gun {
+    let mut g = g.clone();
+    if k == 1.0 {
+        return g;
+    }
+    let (l, m, v) = (k, k * k * k, k.sqrt());
+    g.rate_hz /= v;
+    g.mass_kg *= m;
+    g.speed_m_s *= v;
+    g.diameter_mm *= l;
+    g.propellant_g *= m;
+    g.fuse_s = g.fuse_s.map(|f| f * v);
+    g.frag_mass_kg *= m;
+    g.frag_diameter_mm *= l;
+    g.charge_g *= m;
+    g.trail_soot_kg_m *= l * l;
+    g.trail_heat_j_m *= l * l;
+    g.trail_radius_m *= l;
+    if let Some(mo) = &mut g.motor {
+        mo.propellant_kg *= m;
+        mo.booster_kg *= m;
+        mo.exhaust_m_s *= v;
+        mo.burn_s *= v;
+        mo.delay_s *= v;
+        mo.plume_m *= l;
+        mo.tube_m *= l;
+    }
+    g.label = g.at.iter().find(|a| (a.scale - k).abs() < 1e-3 * k).map_or_else(|| format!("{} x{k}", g.name), |a| a.label.clone());
+    g
 }
 
 fn one() -> f32 {
@@ -142,7 +194,8 @@ pub fn json(guns: &[Gun]) -> String {
         .iter()
         .map(|g| {
             let fuse = g.fuse_s.map_or(String::new(), |f| format!(r#","fuse":{f},"charge":{}"#, g.charge_g));
-            format!(r#"{{"name":"{}","rate":{},"pellets":{}{fuse}}}"#, g.name, g.rate_hz, g.pellets)
+            let label = if g.label.is_empty() { String::new() } else { format!(r#","label":"{}""#, g.label.replace('"', "'")) };
+            format!(r#"{{"name":"{}","rate":{},"pellets":{}{fuse}{label}}}"#, g.name, g.rate_hz, g.pellets)
         })
         .collect();
     format!("[{}]", rows.join(","))
@@ -158,6 +211,16 @@ mod tests {
         assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rocket"]);
         assert!(g[2].fuse_s.is_some() && g[2].frags > 0);
         assert!(json(&g).starts_with(r#"[{"name":"rifle","rate":13,"pellets":1}"#));
+    }
+
+    #[test]
+    fn a_world_scale_takes_the_rows_by_the_laws() {
+        let g = builtin().unwrap();
+        let l = g.iter().find(|g| g.name == "launcher").unwrap();
+        assert_eq!(format!("{:?}", at_scale(l, 1.0)), format!("{l:?}"));
+        let x10 = at_scale(l, 10.0);
+        assert!((x10.charge_g / l.charge_g - 1000.0).abs() < 0.1 && (x10.speed_m_s / l.speed_m_s - 10f32.sqrt()).abs() < 1e-4);
+        assert!((x10.diameter_mm - 400.0).abs() < 1e-3 && x10.frag_speed_m_s == l.frag_speed_m_s && !x10.label.is_empty());
     }
 
     #[test]

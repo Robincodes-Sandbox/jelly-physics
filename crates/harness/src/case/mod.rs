@@ -35,6 +35,10 @@ pub struct Case {
     pub about: String,
     #[serde(default = "default_pixel")]
     pub pixel_m: f32,
+    /// The world scale `jp cases --scale` ran it at (pixel-game-4#218): its pixel and the play pixel both that many
+    /// times the metres. Not for case files.
+    #[serde(skip, default = "default_scale")]
+    pub scale: f32,
     /// Inside the walls, in pixels. Walls are rock, WALL thick, on the floor and both sides. In a flats case with the
     /// `floor` setup, the basin in the middle of each flat and its rock sides' height (the whole box by default).
     #[serde(default = "default_world")]
@@ -82,6 +86,10 @@ pub struct Case {
     /// impact known to splash past it for a few ticks, as a full-pressure hose does; the viewer's own instant guard
     /// is 200.
     pub vmax_stop: Option<f32>,
+}
+
+fn default_scale() -> f32 {
+    1.0
 }
 
 fn default_pixel() -> f32 {
@@ -219,6 +227,7 @@ impl Case {
         }
         let mut s = Settings::parse(&settings).map_err(|e| format!("{}: {e}", self.id))?;
         s.pixel_size_m = self.pixel_m;
+        s.play_pixel_m *= self.scale;
         Ok((Table::parse(&materials).map_err(|e| format!("{}: {e}", self.id))?, s))
     }
 

@@ -11,7 +11,9 @@
 // piece only lands once it has been in the open, so one starting inside the face it came from is not stopped there.
 // Jitter is a hash of the event's numbers: drawing takes no randomness of its own.
 
-const PX_M = 0.015, GRAV_PX = 9.81 / PX_M, AIR_RHO = 1.2, FRAG_CD = 1.0;
+// The play pixel, m (pixel-game-4#218: 1.5 cm times the world scale), set by the Debris made for a view.
+let PX_M = 0.015, GRAV_PX = 9.81 / PX_M;
+const AIR_RHO = 1.2, FRAG_CD = 1.0;
 const FRAG_MAX = 900;
 // Lives, s: drawn from these ranges by hash, then faded.
 const CHIP_LIFE = [0.4, 1.2], CHUNK_LIFE = [1.2, 2.6];
@@ -28,7 +30,8 @@ const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37
 const lerp = (r, u) => r[0] + (r[1] - r[0]) * u;
 
 export class Debris {
-  constructor(view, w, ht, mats) {
+  constructor(view, w, ht, mats, px = 0.015) {
+    PX_M = px; GRAV_PX = 9.81 / px;
     Object.assign(this, { view, w, ht, frags: [], occ: null, occAge: 1e9, rgb: [], rho: [], hot: [], drops: [] });
     for (const m of mats) { this.rgb[m.id] = m.rgb; this.rho[m.id] = m.density ?? 2000; this.hot[m.id] = MOLTEN.test(m.name); this.drops[m.id] = m.family === 'liquid'; }
     this.count = 0;

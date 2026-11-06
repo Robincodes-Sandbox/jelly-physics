@@ -280,7 +280,12 @@ impl GpuView {
         live.set_smoothing(mirror.is_none());
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        let play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
+        let mut play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
+        // The weapons of the world's scale (pixel-game-4#218); the game's own at x1.
+        let k = (sim.settings.play_pixel_m / 0.015).round().max(1.0);
+        if k > 1.0 {
+            play.at_scale(k).map_err(|e| JsError::new(&e))?;
+        }
         Ok(GpuView {
             live,
             adapter,

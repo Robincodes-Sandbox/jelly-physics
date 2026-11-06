@@ -32,12 +32,15 @@ const RAY_STEP_PX: f32 = 0.5;
 /// charge's own hole or a crack is not the open, and the rays skimming the surface from a charge seated on it reach
 /// the ground and open the crater's rim). Its share goes to the rays still in the ground, so a charge at the surface
 /// breaks the hemisphere of [`crater_radius_m`] and one buried breaks the sphere.
+/// At a world scale k (pixel-game-4#218) it is k times as far: the palette's small charge there is k^3 the TNT and its
+/// crater k times the size (`world_scale`), the same pixels.
 const VENT_M: f64 = 0.1;
 /// Ground at least this many times as resistant as the charge's seat turns a ray back (a game choice: at a layer of
 /// much stiffer ground most of the wave reflects, as at any impedance mismatch; rock under packed soil is fourfold,
 /// concrete twice and a third, packed sand over packed soil not quite once)...
 const HARD_RATIO: f64 = 2.0;
-/// ...once it has cracked this far into it, m: a little more than a solver cell at the coarsest pixel.
+/// ...once it has cracked this far into it, m: a little more than a solver cell at the coarsest pixel. k times as far
+/// at a world scale k, as `VENT_M`.
 const CRACK_M: f64 = 0.02;
 /// The seat is looked for this many pixels round the charge.
 const SEAT_PX: i32 = 2;
@@ -201,7 +204,7 @@ pub fn rays(m: &impl Matter, (x, y): (f32, f32), energy_j: f64) -> (Vec<f32>, f6
 
 /// Ray `i` marched on until it is turned back or cannot pay its next step.
 fn march(m: &impl Matter, (x, y): (f32, f32), i: usize, ray: &mut Ray, seat: Option<f64>) {
-    let s = f64::from(m.pixel_m());
+    let (s, k) = (f64::from(m.pixel_m()), f64::from(m.world_scale()));
     let cone = 4.0 * std::f64::consts::PI / RAYS as f64 / 3.0;
     let step_m = f64::from(RAY_STEP_PX) * s;
     let a = i as f32 / RAYS as f32 * std::f32::consts::TAU;
@@ -216,12 +219,12 @@ fn march(m: &impl Matter, (x, y): (f32, f32), i: usize, ray: &mut Ray, seat: Opt
             None => ray.blocked = true,
             Some(_) if c.kind == Kind::Empty => {
                 ray.open_m += step_m;
-                ray.blocked = ray.open_m > VENT_M;
+                ray.blocked = ray.open_m > VENT_M * k;
             }
             Some(sigma) => {
                 ray.open_m = 0.0;
                 let hard = c.kind == Kind::Ground && seat.is_some_and(|seat| sigma >= HARD_RATIO * seat);
-                if hard && r2 - *ray.hard_from.get_or_insert(r1) > CRACK_M {
+                if hard && r2 - *ray.hard_from.get_or_insert(r1) > CRACK_M * k {
                     ray.blocked = true;
                 } else {
                     let cost = sigma * cone * (r2.powi(3) - r1.powi(3));

@@ -79,6 +79,7 @@ pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String>
         }
         if let Some(k) = scale {
             c.pixel_m *= k;
+            c.scale = k;
             c.id.push_str(&format!("/x{k}"));
         }
         // A flats case is on the live GPU path either way (ADR 0059): its id stays.

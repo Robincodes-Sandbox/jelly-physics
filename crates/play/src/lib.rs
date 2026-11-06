@@ -105,6 +105,11 @@ pub trait Matter {
     fn size(&self) -> (i32, i32);
     /// One pixel's side, m.
     fn pixel_m(&self) -> f32;
+    /// The world scale (pixel-game-4#218): the play pixel over ADR 0015's 1.5 cm, which the quality divides. The game
+    /// choices that are lengths about a small charge or a round (a blast's vent, a share's radius) go with it.
+    fn world_scale(&self) -> f32 {
+        1.0
+    }
     /// Gravity's pull, m/s², downward.
     fn gravity_m_s2(&self) -> f32;
     /// What pixel (x, y), inside the world, holds.
@@ -181,6 +186,17 @@ impl Play {
             charge: guns::charge(guns::GUNS_TOML)?,
             charge_g: None,
         })
+    }
+
+    /// The weapons at world scale `k` (pixel-game-4#218): each row by `guns::at_scale`, the charge slider's ends k^3
+    /// times. The laser keeps its real powers.
+    pub fn at_scale(&mut self, k: f32) -> Result<(), String> {
+        self.guns = guns::builtin()?.iter().map(|g| guns::at_scale(g, k)).collect();
+        let row = guns::charge(guns::GUNS_TOML)?;
+        let m = k * k * k;
+        self.charge = blast::Row { charge_min_g: row.charge_min_g * m, charge_max_g: row.charge_max_g * m, ..row };
+        self.charge_g = None;
+        Ok(())
     }
 
     /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.

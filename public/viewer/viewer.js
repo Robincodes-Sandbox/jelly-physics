@@ -44,6 +44,8 @@ let wheel = 0;
 const TICK_S = 1 / 60, BUDGET_MS = 12;
 // A held pointer pours one row a tick: at 60 rows/s and 1.5 cm the stream leaves at 0.9 m/s, a tap running.
 const ROWS_PER_S = 60;
+// The pixel in cm under a metre, else in m: 1.5 cm, 15 cm, 1.5 m, 15 m.
+const pixelLabel = m => m < 1 ? `${+(m * 100).toPrecision(3)} cm` : `${+m.toPrecision(3)} m`;
 
 // ?threads=n sizes the CPU build's pool, default 4; ?threads=1 takes the single-threaded build (cpu.js).
 const want = Number(new URLSearchParams(location.search).get('threads') ?? Math.min(4, navigator.hardwareConcurrency || 1));
@@ -139,7 +141,7 @@ const FACTS = {
   foam: ['foam', '100 kg/m³ · sprays, piles up'], bromine: ['bromine', '3103 kg/m³ · red-brown liquid'],
   'clerici solution': ['clerici', '4250 kg/m³ · densest solution'], galinstan: ['galinstan', '6440 kg/m³ · liquid metal'],
   flour: ['flour', '550 kg/m³ · cohesive powder'], 'molten glass': ['hot glass', '2350 kg/m³ · 1800 C, very slow'],
-  glass: ['glass', '2500 kg/m³ · melts at 1700 C'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
+  glass: ['glass', '2500 kg/m³ · melts at 1700 C'], basalt: ['basalt', '2700 kg/m³ · heaps at 40°'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
   loam: ['loam', '1250 kg/m³ · heaps at 30°'], 'orange juice': ['juice', '998 kg/m³ · stains orange'],
 };
 // A palette button as a list row: the tile, then the short name over its facts. The full name stays the button's
@@ -155,7 +157,21 @@ function listRow(b, url, short, facts) {
   b.prepend(sw);
   b.append(tx);
 }
-const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
+// The palette at a world scale (pixel-game-4#218, docs/plans/scale.md). Every material is correct at every scale;
+// a place leaves from the scale where what makes it itself is smaller than a pixel (a bean, turf's rooted top
+// 10 cm) or where it only comes in containers (a pixel is 3.4 m3 at x100), and basalt, lava's rubble, joins at x100.
+// At x1 the list is PLACES as it was.
+const SCALE_DROPS = [
+  [10, ['baked beans']],
+  [100, ['honey', 'turf', 'mercury', 'liquid nitrogen', 'bromine', 'clerici solution', 'galinstan', 'flour', 'oobleck']],
+  [1000, ['oil', 'crude', 'tar', 'brine', 'salt', 'wood', 'steel', 'foam', 'molten glass', 'glass']],
+];
+const SCALE_ADDS = [[100, [['basalt', 'cooled lava rubble, heaps at 40°']]]];
+const places = () => {
+  const gone = SCALE_DROPS.filter(([k]) => SCALE >= k).flatMap(([, n]) => n);
+  return [...PLACES.map((p) => (gone.includes(p[0]) ? null : p)), ...SCALE_ADDS.filter(([k]) => SCALE >= k).flatMap(([, p]) => p)];
+};
+const slotOf = (name) => places().findIndex((p) => p?.[0] === name);
 // Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.
 const slotKey = (i) => `${i >= 20 ? '⌥' : i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
 const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X' };
@@ -207,8 +223,11 @@ function palette(h, gpuPath) {
   }
   if (mode === 'gun') { gunPalette(box); return; }
   material = picked[mode];
-  const all = tiles(jp, PLACES.map(([n]) => materialId(h, n)).filter(Boolean));
-  PLACES.forEach(([name, desc], i) => {
+  const shown = places();
+  const all = tiles(jp, shown.filter(Boolean).map(([n]) => materialId(h, n)).filter(Boolean));
+  shown.forEach((p, i) => {
+    if (!p) return;
+    const [name, desc] = p;
     const id = materialId(h, name);
     // A place whose material the engine lacks is left out; the rest keep their keys.
     if (!id) return;
@@ -250,10 +269,12 @@ function chargeSlider(g) {
   const row = g.view.charge_row ? JSON.parse(g.view.charge_row()) : null;
   showSets(g);
   if (!row) return;
-  const list = CHARGES_G.filter((c) => c >= row.min && c <= row.max);
+  // At a world scale k the ends are k^3 times (jp-play Play::at_scale), and the steps with them.
+  const list = CHARGES_G.map((c) => c * SCALE ** 3).filter((c) => c >= row.min * 0.999 && c <= row.max * 1.001);
   const el = $('charge-g');
   if (!el.dataset.made) { slider(el); el.dataset.made = '1'; }
-  const say = (c) => (c >= 1000 ? `${c / 1000} kg` : `${c} g`);
+  const say = (c) => (c >= 1e9 ? `${+(c / 1e9).toPrecision(3)} kt` : c >= 1e6 ? `${+(c / 1e6).toPrecision(3)} t` : c >= 1000 ? `${+(c / 1000).toPrecision(3)} kg` : `${c} g`);
+  if (!list.includes(chargeKept)) chargeKept = 0;
   const now = chargeKept || row.own;
   el.max = list.length - 1;
   el.value = Math.max(0, list.indexOf(now));
@@ -484,7 +505,7 @@ async function start(bytes) {
   if (view && smooth.on && AA >= 0) view.set_smoothing_rule(AA);
   smooth.disabled = !view;
   // The weapons ride the live view; a replay and the CPU path have none.
-  const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h)) : null;
+  const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), PLAY_M * SCALE) : null;
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
@@ -773,8 +794,9 @@ function tool(h) {
   if (mode === 'heat') return;
   const r = brushPx();
   // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68); never below the world's floor,
-  // where the sim drops what it spawns.
-  jp.jp_pour(h, material, pointer.x - (r >> 1), Math.max(0, pointer.y - (r >> 1)), r, ROWS_PER_S * DENSITY);
+  // where the sim drops what it spawns. At a world scale the tap runs sqrt(SCALE) times faster in metres, Froude's
+  // rule (pour.rs TAP_ROWS_PER_S), so fewer rows a second.
+  jp.jp_pour(h, material, pointer.x - (r >> 1), Math.max(0, pointer.y - (r >> 1)), r, ROWS_PER_S * DENSITY / Math.sqrt(SCALE));
 }
 
 function draw() {
@@ -789,7 +811,7 @@ function draw() {
     p.ctx.strokeRect(x0 - jp.jp_view_x0(p.h) + 0.5, p.ht - (y1 - jp.jp_view_y0(p.h)) + 0.5, x1 - x0 - 1, y1 - y0 - 1);
   }
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
-  p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${jp.jp_bodies(p.h)} bodies  ${p.ms.toFixed(1)} ms/tick`;
+  p.label.textContent = `${pixelLabel(SIZE)} pixels  ${world}  t ${p.t.toFixed(2)} s  ${jp.jp_particles(p.h)} particles  ${jp.jp_bodies(p.h)} bodies  ${p.ms.toFixed(1)} ms/tick`;
 }
 
 // Frames drawn and ticks stepped in the last whole second, for the status line and the phone's readout.
@@ -930,7 +952,7 @@ function gpuFrame(real, gap) {
   const guard = (guarded ? `  ${guarded}` : '') + (p.replay ? `  replay ${p.replay.i}/${p.replay.until}${p.replay.done ? ' done' : ''}` : '');
   $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}${guard}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${vmax.toFixed(2)} m/s`;
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
-  p.label.textContent = `${SIZE * 100} cm pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
+  p.label.textContent = `${pixelLabel(SIZE)} pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
 }
 
 // tools/watch.sh rewrites build.txt after each rebuild; reload onto it, keeping the start.
