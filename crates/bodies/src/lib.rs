@@ -8,9 +8,11 @@ mod mask;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;
+mod vehicle;
 
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use mask::{Mask, MassProps, Rect, rects};
+pub use vehicle::{MBT, Reaction, TankSpec, Vehicle};
 
 use jp_base::dmath::{DEG, tan};
 use jp_base::hash::StateHasher;
@@ -64,6 +66,10 @@ pub struct Bodies {
     index: HashMap<RigidBodyHandle, usize>,
     /// Bodies added since the last step: the solver's awake set takes them in only during the step.
     fresh: Vec<RigidBodyHandle>,
+    /// Driven machines (vehicle.rs): each one's parts, its track colliders' belts, and loose-ground traction to push.
+    vehicles: Vec<vehicle::Vehicle>,
+    belts: HashMap<ColliderHandle, vehicle::Belt>,
+    pending: Vec<(u32, [f32; 2])>,
 }
 
 impl Default for Bodies {
@@ -77,6 +83,9 @@ impl Default for Bodies {
             forced: Vec::new(),
             index: HashMap::new(),
             fresh: Vec::new(),
+            vehicles: Vec::new(),
+            belts: HashMap::new(),
+            pending: Vec::new(),
         }
     }
 }
@@ -346,8 +355,9 @@ impl Bodies {
         p.max_ccd_substeps = settings.bodies.max_ccd_substeps as usize;
         self.mark_bullets(s, dt);
         self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
-        let seams = seams::Seams { world, pixel_m: s };
-        self.world.step_with_events(&seams, &());
+        self.drive_vehicles(dt);
+        let hooks = vehicle::Hooks { seams: seams::Seams { world, pixel_m: s }, belts: &self.belts };
+        self.world.step_with_events(&hooks, &());
         self.fresh.clear();
         for h in self.forced.drain(..) {
             if let Some(rb) = self.world.bodies.get_mut(h) {

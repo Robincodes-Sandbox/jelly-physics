@@ -44,11 +44,14 @@ impl Coupling {
         // The coming tick's step is the first that sees a push that lands now; one from tick `frame` was due in the
         // step after it, live.frames() - frame ticks ago.
         let last = live.frames();
+        let mut pushes: Vec<(u32, [f32; 2])> = Vec::new();
         // The pushes made inside the coming step, kept out of what it says the contacts did.
         let mut pushed: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
         for (frame, forces) in live.body_forces() {
             let late_s = last.saturating_sub(frame) as f32 * dt_s;
             for (id, f) in forces {
+                pushes.retain(|p| p.0 != id);
+                pushes.push((id, [f[0], f[1]]));
                 let Some(shape) = self.shapes.get_mut(&id) else { continue };
                 if f[..3] == [0.0; 3] || f.iter().any(|x| !x.is_finite()) {
                     continue;
@@ -67,6 +70,9 @@ impl Coupling {
                 (0..3).for_each(|i| sum[i] += dv[i]);
                 self.applied.push((frame, id, f, dv));
             }
+        }
+        if !sim.bodies.vehicles().is_empty() {
+            loose_ground(sim, live, &pushes, dt_s);
         }
         let before: BTreeMap<u32, [f32; 3]> = sim.bodies.iter().map(|(b, p)| (b.id, [p.vx_m_s, p.vy_m_s, p.spin_rad_s])).collect();
         sim.outflow_kg += sim.bodies.step(&sim.world, &sim.table, &sim.settings, dt_s);
@@ -115,5 +121,16 @@ impl Coupling {
             })
             .collect();
         live.set_bodies(&stamps);
+    }
+}
+
+/// Vehicles on loose ground (pixel-game-4#223): the tracks' traction from the matter's push on each station, and its
+/// reaction into the grains under the shoes.
+fn loose_ground(sim: &mut Sim, live: &mut Live, pushes: &[(u32, [f32; 2])], dt_s: f32) {
+    let s = sim.settings.pixel_size_m;
+    let grain = sim.table.id("sand").and_then(|m| sim.table.get(m)).map_or(1600.0, |r| r.density_kg_m3);
+    for r in sim.bodies.loose_ground(pushes, dt_s, s, grain) {
+        let [x0, y0, x1, y1] = r.rect_m.map(|m| m / s);
+        live.impulse(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32, r.dv_m_s[0], r.dv_m_s[1], 0);
     }
 }

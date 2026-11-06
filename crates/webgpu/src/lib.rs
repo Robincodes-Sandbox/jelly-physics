@@ -18,6 +18,7 @@ mod game_probe;
 mod laser;
 mod objects;
 mod strike;
+mod tank;
 
 #[wasm_bindgen]
 pub struct GpuView {
