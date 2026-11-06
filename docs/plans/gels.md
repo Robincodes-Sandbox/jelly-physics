@@ -30,7 +30,11 @@ for slime but rounder. figure out properties of those and if similar can be appl
 - Cases: eight of nine PASS. `flats/jelly-stand` width 15.4 px against at most 15.0 is WRONG; the band stays.
   Height passes. The foot spreads under the grain's own pressure against the soft hold. Possible fixes, untried: let
   the hold also take the grain stress (the pieces' particles skip friction's lateral push), or a stiffer piece.
-- Next: gate, build-web, wasm, publish, viewer-check, stills.
+- Gate green; web builds committed (e1be69f); published at https://pixel-game-4.projects.localhost/b/gels/,
+  viewer-check clean; stills in docs/shots/gels/ from `tools/gel-stills.mjs`.
+- Open: jelly-stand's width; torn jelly is drawn as spiky grains (the grain look), which reads as red sand once it
+  has splattered. A softer look for torn gel, or a lower drop in play, is Robin's call.
+- Not merged; matedit's editor entries wait on the merge (below).
 
 ## Material editor (matedit, #229)
 

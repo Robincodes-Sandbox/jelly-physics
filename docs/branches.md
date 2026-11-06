@@ -1044,6 +1044,10 @@ ADR 0100, plan docs/plans/gels.md.
   pieces relaxing over 0.48 s. Palette slots 29 and 30 (alt+9, alt+0).
 - Cases (data/cases/32-gels.toml): eight of nine PASS. `flats/jelly-stand` width 15.4 px against at most 15.0 WRONG
   (height 7.9 against the elastic sag's 7.4 passes). Clumped pours keep 0.91 to 1.00 of the plain stream's mass.
+- Stills (`node tools/gel-stills.mjs <url> docs/shots/gels`): docs/shots/gels/{jelly,slime,foam}-{pour,landed}.png.
+  Slime leaves as round blobs and pools as a green dome; foam as dollops onto its tower; jelly as irregular red
+  clumps that splatter on landing from 2 m (6 m/s, six times its wave speed), drawn as spiky grains once torn.
+- Gate green, viewer-check clean at e1be69f.
 
 ### What to try
 - https://pixel-game-4.projects.localhost/b/gels/ alt+9 (jelly) or alt+0 (slime) with the tap or hose: clumps leave
