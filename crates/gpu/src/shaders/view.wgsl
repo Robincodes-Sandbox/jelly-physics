@@ -10,7 +10,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(4) var<storage, read_write> flags: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read_write> img: array<u32>;
 // The background, a drop per material, a ramp by depth per material (nramp each), a grain colour per material and
-// seed (256 each), then the terrain over the view, zero where there is none.
+// seed (256 each), then the terrain over the view, zero where there is none, a slope per material, and a stain per
+// pore slot (`stain_of`).
 @group(0) @binding(6) var<storage, read_write> look: array<u32>;
 @group(0) @binding(7) var<storage, read_write> ctl: Ctl;
 // Per pixel, [the last liquid particle to splat on it | the last drop in it], as (index + 1) << 6 | material, then
@@ -67,9 +68,24 @@ fn scorched(c: u32, level: u32) -> u32 {
 // Asner 2002, check), WET_THETA a game choice. jp_render `wet` is the CPU's twin; its test reads these constants.
 const WET_DARK: f32 = 0.5;
 const WET_THETA: f32 = 0.05;
+// A pore slot's stain (pixel-game-4#193 M2, pore.rs `stains`): the liquid's tint in the low bytes, its strength in
+// 255ths in the top byte, 0 for none; STAINS words, slot bytes 0 to 8, after the slopes. The weight follows the
+// darkening's curve in theta, rounded down to 1/STAIN_STEPS (a game choice), so water and diesel, strength 0, draw
+// exactly as before. jp_render `stained` is the CPU's twin.
+const STAINS: u32 = 9u;
+const STAIN_STEPS: f32 = 32.0;
+fn stain_of(s: u32) -> u32 { return look[grains() + ctl.nmat * 256u + npix() + ctl.nmat + min(s, STAINS - 1u)]; }
 fn wetted(c: u32, w: u32) -> u32 {
     if ((w & 0xff000000u) == 0u) { return c; }
     let k = 1.0 - WET_DARK * (1.0 - exp(-f32(w & 0x00ffffffu) / 8388608.0 / WET_THETA));
+    let t = stain_of(w >> 24u);
+    let weight = floor(f32(t >> 24u) / 255.0 * (1.0 - exp(-f32(w & 0x00ffffffu) / 8388608.0 / WET_THETA)) * STAIN_STEPS) / STAIN_STEPS;
+    if (weight > 0.0) {
+        let r = u32((f32(c & 255u) * (1.0 - weight) + f32(t & 255u) * weight) * k);
+        let g = u32((f32((c >> 8u) & 255u) * (1.0 - weight) + f32((t >> 8u) & 255u) * weight) * k);
+        let b = u32((f32((c >> 16u) & 255u) * (1.0 - weight) + f32((t >> 16u) & 255u) * weight) * k);
+        return (c & 0xff000000u) | r | (g << 8u) | (b << 16u);
+    }
     let r = u32(f32(c & 255u) * k);
     let g = u32(f32((c >> 8u) & 255u) * k);
     let b = u32(f32((c >> 16u) & 255u) * k);

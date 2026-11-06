@@ -98,8 +98,8 @@ pub(super) fn body_word(c: Option<[u8; 3]>) -> u32 {
 
 /// The tables as `view.wgsl` reads them: the background, a drop per material, a ramp per material padded with its
 /// deepest colour (the background where it has none), a grain colour per seed (the background where it is not a
-/// grain), then the terrain, zero where none, then a slope per material as f32 bits.
-fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
+/// grain), then the terrain, zero where none, then a slope per material as f32 bits, then a stain per pore slot.
+fn packed(look: &Look, w: usize, h: usize, stains: &[u32]) -> Vec<u32> {
     let (nmat, nramp) = slots(look);
     let bg = rgba(look.background);
     let mut out = vec![bg];
@@ -114,6 +114,7 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     }
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
     out.extend((0..nmat).map(|m| look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)).to_bits()));
+    out.extend_from_slice(stains);
     out
 }
 
@@ -168,7 +169,7 @@ pub(super) struct Built {
 /// The view's buffers and kernels for `view`, with the control block set to it.
 pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffer, draws: [&wgpu::RenderPipeline; 2], look: &Look) -> Built {
     let (w, h) = (look.w.max(1), look.h.max(1));
-    let colours = packed(look, w, h);
+    let colours = packed(look, w, h, &matter.pore.stains);
     let (w, h) = (w as u32, h as u32);
     let (nmat, nramp) = slots(look);
     (ctl.vw, ctl.vh, ctl.vx0, ctl.vy0, ctl.nramp, ctl.nmat) = (w, h, look.x0, look.y0, nramp as u32, nmat as u32);

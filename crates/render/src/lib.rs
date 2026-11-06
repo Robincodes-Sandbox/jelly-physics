@@ -101,6 +101,23 @@ pub fn wet(c: [u8; 3], theta: f32) -> [u8; 3] {
     c.map(|v| (f32::from(v) * k) as u8)
 }
 
+/// Steps a stain's weight is rounded down to (docs/adr/draft-mixture.md, "What the viewer shows"), a game choice: a
+/// faint stain shows no tint at all.
+pub const STAIN_STEPS: f32 = 32.0;
+
+/// A grain holding a liquid that stains (pixel-game-4#193 M2): the dry colour drawn toward the liquid's `tint` by
+/// `strength` (its `wetting.stain`, the weight at saturation) on the darkening's curve in theta, rounded down to
+/// 1/STAIN_STEPS, then darkened as `wet`. A strength of 0 is `wet` exactly. view.wgsl `wetted` is the GPU's twin.
+pub fn stained(c: [u8; 3], theta: f32, tint: [u8; 3], strength: f32) -> [u8; 3] {
+    let near = 1.0 - (-theta.max(0.0) / WET_THETA).exp();
+    let weight = (strength.clamp(0.0, 1.0) * near * STAIN_STEPS).floor() / STAIN_STEPS;
+    if weight <= 0.0 {
+        return wet(c, theta);
+    }
+    let k = 1.0 - WET_DARK * near;
+    std::array::from_fn(|i| ((f32::from(c[i]) * (1.0 - weight) + f32::from(tint[i]) * weight) * k) as u8)
+}
+
 pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
     render_with(snap, table, view, None)
 }

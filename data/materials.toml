@@ -203,7 +203,8 @@ friction_angle_deg = 38.0
 cohesion_pa = 1000.0
 youngs_modulus_pa = 5.0e5  # softened; keeps the wave near sand's at a fifth of the density
 poisson_ratio = 0.2
-permeability_m2 = 2.0e-9   # pixel-game-4#160: settled snow 1e-10 to 5e-9 m2 (Calonne et al. 2012, from memory, unchecked)
+permeability_m2 = 1.5e-8   # pixel-game-4#193 M2: Calonne et al. 2012 (The Cryosphere 6, 939, abstract read 6 Nov 2026) K = 3.0 r_es^2 exp(-0.0130 rho_s), r_es = d/2 = 0.5 mm for 1 mm spheres, rho_s 300: 1.52e-8 m2 (was 2e-9, unchecked)
+pore = { porosity = 0.605, residual = 0.02, vg_alpha_per_m = 18.9, vg_n = 6.92, suction_m = 0.0436 }  # pixel-game-4#193 M2: Yamaguchi et al. 2012 (Ann. Glaciol. 53(61), 6-12, read 6 Nov 2026): theta_r 0.02 and theta_s 10 % under the porosity (1 - 300/917 ice at 0 C = 0.673, so 0.605) for all samples; Eqns 6 and 7, alpha = 4.4e6 (rho/d)^-0.98 per m and n = 1 + 2.7e-3 (rho/d)^0.61, rho kg/m3 and d m, at rho 300 and d 1 mm (game choice: rounded grains 0.5 to 1 mm, melt forms 1 to 4 mm, the paper's 3.2), rho/d 3e5 inside the screened samples' 7e4 to 1.2e6; psi_f Morel-Seytoux et al. 1996 (WRR 32(5)) effective capillary drive (0.046m + 2.07m^2 + 19.5m^3) / (1 + 4.7m + 16m^2) / alpha, m = 1 - 1/n, 0.82 / alpha (polynomial as cited by Ghezzehei et al., the original not opened)
 colour_rgb = [236, 240, 246]
 colour_spread = 0.04
 specific_heat_j_kg_k = 2100.0
@@ -731,3 +732,20 @@ temperature_c = 20.0
 melted = "molten glass"
 impact_pa = 15.0e6
 source = "soda-lime glass: 2.5 g/cm3, c 840 J/kg K, k 1.0 W/m K, emissivity 0.92 (handbook values, from memory, unchecked); a pale green-grey as window glass seen edge-on; drawn opaque, the renderer has no translucent grains; a cohesive grain as ice is, cohesion standing in for a solid piece, unmeasured; impact_pa tuned for feel"
+
+[[material]]
+name = "orange juice"
+family = "liquid"
+density_kg_m3 = 998.0     # pixel-game-4#193 M2: water's numbers (docs/adr/draft-mixture.md, M2), so the stain is the one difference from water
+expansion_per_k = 4.5e-4   # water's (ADR 0074)
+viscosity_pa_s = 0.001
+colour_rgb = [236, 150, 28]    # game choice: orange juice's orange
+deep_rgb = [150, 70, 6]        # game choice
+absorption_per_m = 6.0    # Beer-Lambert darkening for the look; not physics; game choice, cloudier than water's 0.9
+wetting = { surface_tension_n_m = 0.07274, contact_angle_deg = 0.0, stain_rgb = [232, 128, 16], stain = 0.8 }  # pixel-game-4#193 M2: water's wetting (IAPWS R1-76(2014), 72.74 mN/m at 20 C), so it ranks with water and neither displaces the other (the ADR's rule 4); stain tint and weight a game choice (Robin, 6 Nov 2026: one tint and strength a liquid)
+colour_spread = 0.0
+specific_heat_j_kg_k = 4186.0
+conductivity_w_m_k = 0.6
+emissivity = 0.96
+temperature_c = 20.0
+source = "orange juice: water's numbers throughout (docs/adr/draft-mixture.md M2: water's numbers, its colour and absorption), colour and stain game choices; like brine it neither freezes nor boils here, so it never turns into water's ice or steam"

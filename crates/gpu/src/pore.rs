@@ -40,6 +40,8 @@ pub(crate) struct Pore {
     pub fluid: u16,
     /// Per fluid slot (index + 1 is the byte in `State.w`) its material id.
     pub fluids: Vec<u16>,
+    /// Per slot byte, 0 for dry, the stain view.wgsl `stain_of` reads (`stains`).
+    pub stains: [u32; MAX_FLUIDS + 1],
     /// With JP_PORE_PARITY set (native only): 7d201c7's shader and slot 1's clear, gather and column run every tick into
     /// cells of their own, read back and compared word for word (docs/adr/draft-mixture.md, "Water gives today's results
     /// exactly").
@@ -97,6 +99,20 @@ fn block(table: &Table, taken: &Taken, settings: &Settings, fluid_id: MaterialId
     }
     rows[fluid_id.0 as usize][0] = 2.0;
     (rows, any)
+}
+
+/// Per slot byte (0 dry, then each fluid's slot) the stain a grain holding it is drawn toward (pixel-game-4#193 M2,
+/// view.wgsl `wetted`): the liquid's `wetting.stain_rgb` in the low three bytes, its `stain` in 255ths in the top byte;
+/// 0 for none, as water's.
+pub(crate) fn stains(table: &Table, fluids: &[MaterialId]) -> [u32; MAX_FLUIDS + 1] {
+    let mut out = [0u32; MAX_FLUIDS + 1];
+    for (k, f) in fluids.iter().enumerate().take(MAX_FLUIDS) {
+        if let Some(w) = table.get(*f).and_then(|m| m.wetting) {
+            let [r, g, b] = w.stain_rgb.map(u32::from);
+            out[k + 1] = r | g << 8 | b << 16 | ((w.stain.clamp(0.0, 1.0) * 255.0).round() as u32) << 24;
+        }
+    }
+    out
 }
 
 /// The pore fluids, by slot: the reference first, then every other liquid some grain takes, the more wetting first
@@ -188,8 +204,9 @@ impl Pore {
         let parity = parity(gpu, (params, parts, state, &tab, &pres), cells, capacity, (&m, cfg_of(0))).filter(|_| on);
         let held = Held::new(&rows, block_rows, &fluids);
         let fluid = fluids.first().map_or(0, |f| f.0);
+        let stains = stains(table, &fluids);
         let fluids = fluids.iter().map(|f| f.0).collect();
-        Pore { on, tab, block: block_rows, dt: 0.0, ops, held, fluid, fluids, parity }
+        Pore { on, tab, block: block_rows, dt: 0.0, ops, held, fluid, fluids, stains, parity }
     }
 
     /// A grain's saturation S from its density excess `d` if it holds the reference liquid (slot 1), None for a
@@ -404,14 +421,19 @@ mod tests {
     }
     #[test]
     fn fluids_by_slot() {
-        // pixel-game-4#193 M1: water first, then the other liquids some grain takes, the more wetting first; crude,
-        // honey and mercury fill no grain at the sandbox's pixel, so they get no slot and never enter.
+        // pixel-game-4#193 M1: water first, then the other liquids some grain takes, the more wetting first; honey and
+        // mercury fill no grain at the sandbox's pixel, so they get no slot and never enter. Crude enters snow only
+        // (M2: snow's k is 50 times sand's), and orange juice ranks with water.
         let table = Table::builtin().unwrap();
         let mut settings = Settings::builtin().unwrap();
         settings.pixel_size_m = 0.015;
         let taken = Taken::new(&table, &settings);
         let names: Vec<String> = super::fluids(&table, &taken, &settings).iter().map(|&f| table.get(f).unwrap().name.clone()).collect();
-        assert_eq!(names, ["water", "brine", "oil"]);
+        assert_eq!(names, ["water", "brine", "orange juice", "crude", "oil"]);
+        let crude = super::block(&table, &taken, &settings, table.id("crude").unwrap()).0;
+        for (name, holds) in [("snow", 1.0), ("sand", 0.0), ("soil", 0.0), ("loam", 0.0)] {
+            assert_eq!(crude[table.id(name).unwrap().0 as usize][0], holds, "crude into {name}");
+        }
         let oil = table.id("oil").unwrap();
         let (b, on) = super::block(&table, &taken, &settings, oil);
         assert!(on);
@@ -422,7 +444,7 @@ mod tests {
         let (sand, o) = (table.get(table.id("sand").unwrap()).unwrap(), table.get(oil).unwrap());
         assert!((row("sand")[9] - o.density_kg_m3 / taken.rho_ref).abs() < 1e-6, "a grain's density follows its liquid");
         assert!(row("sand")[5] < sand.pore.unwrap().suction_m, "oil's suction is under water's");
-        for name in ["crude", "mercury", "honey"] {
+        for name in ["mercury", "honey"] {
             let Some(id) = table.id(name) else { continue };
             assert!(!super::block(&table, &taken, &settings, id).1, "{name} enters no grain");
         }
@@ -471,6 +493,8 @@ mod tests {
         assert!(src.contains(&format!("const HOLDS: u32 = {}u;", super::HOLDS)));
         assert!(arm.contains(&format!("const FULL: u32 = {}u;", super::FULL)));
         assert!(src.contains(&format!("const NW: u32 = {}u;", super::NW)));
+        let view = include_str!("shaders/view.wgsl");
+        assert!(view.contains(&format!("const STAINS: u32 = {}u;", super::MAX_FLUIDS + 1)));
         assert!(src.contains(&format!("const ROWW: u32 = {}u;", super::ROWW)));
         assert_eq!(super::theta(super::WATER_BYTE | (1 << 22)), 0.5);
         assert_eq!(super::theta(1 << 22), 0.0);
