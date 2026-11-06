@@ -1,20 +1,25 @@
 # State
 
-## Now (5 Nov, 23:00): master + three branches waiting on Robin's look, week at the 97% cap (resets Fri 09:00)
+## Now (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
 
 - Master: oobleck back on alt+8; palette five columns, names as tooltips (#197). Gate green.
-- `wetting` (head 5902885, https://pixel-game-4.projects.localhost/b/wetting/): pore water stages 1 and 2 (#160),
+- `wetting` (head 659f371, https://pixel-game-4.projects.localhost/b/wetting/): pore water stages 1 and 2 (#160),
   grains under water saturate at once and Green-Ampt stops when the front is slower than 1 px per 2 s (#194), the
-  dry/damp/wet/saturated bar for sand and soil (#153). Robin liked the soaking. Hand-over docs/plans/wetting.md.
-  Merge after his look. Open: darcy cases now judged against a stopped front; field-capacity coefficients "check".
+  dry/damp/wet/saturated bar (#153), loam on alt+9 with soil now sandy loam (#196), palette and oobleck picked
+  across. #199 (wet grains flung above a pool): column kernel fills by level and splits plunging runs, 463 -> 27-58
+  grain-ticks in flight, all at the impact zone; not zero. #200 (pond depth ignored): F excludes the surface cell,
+  sand front 4-5 px under 1 m vs 3 px under 2 cm; soil and loam show 3 px either way because their front moves
+  less than a cell in 10 s. Gate green at 444427d. Open: sandsink's 2 s limit is flaky (1.22-2.05 s). Hand-over
+  docs/plans/wetting.md. Merge after Robin's look.
 - `cohesion` (#183, /b/cohesion/) and `spray` (#179, /b/spray/): Codex finished both, checks pass, in review.
   Spray adds ~5 ms per tick at normal pressure: look at its cost before merging.
 - `objects`: Codex stopped mid 1b at its usage limit; I committed its work as 87575a6 (represented mass per cell,
   mask edits and split pieces, save format 2). Builds, tests pass, no tests for edit.rs yet. Next: finish 1b,
-  then 1c, then the tank (1d-1f). Codex weekly resets Wed 11 Nov; its 5h window first.
+  then 1c, then the tank (1d-1f). Codex weekly resets Wed 11 Nov; its 5h window first. Robin has the prompt; brief
+  status in docs/codex/2026-11-05-sol-objects.md.
 - Next for Claude, from Robin's voice notes 2026-11-05-220020 and -221625: #193 one mixture model for any liquid
-  in any porous row (oil into sand and soil, water on oily sand, mercury stays out, snow staining); #196 loam;
-  #198 spawn temperature control; #195 HDR and auto exposure; #144 debris lands and rests; #180 compaction.
+  in any porous row (oil into sand and soil, water on oily sand, mercury stays out, snow staining); pore stage 4
+  capillary cohesion on top of cohesion (wet sand clumps, soil to mud #139); #198 spawn temperature control; #195 HDR and auto exposure; #144 debris lands and rests; #180 compaction; #170 honey.
   Feedback recorded: one consistent model across all materials, never a sand special case.
 
 ## Earlier (5 Nov, evening): master c797a15, stopped at the 95% weekly cap (resets Fri 09:00)
