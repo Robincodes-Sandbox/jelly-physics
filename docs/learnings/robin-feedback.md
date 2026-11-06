@@ -189,3 +189,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 5 Nov: "water mixing" means water into sand and soil (pore water, #160 stages 1-2), not liquids with each other; oil and water as they are now look realistic to Robin, leave them.
 
 - 5 Nov 2026, voice note 2026-11-05-220020: liquids in grains need one consistent, extensible model (water in mud, oil in mud, oil in sand, water on oily sand, mercury), not a hand-written behaviour per pair. A few numbers per liquid and per grain, the pair's behaviour derived from them (#193).
+
+- 6 Nov 2026, voice note 2026-11-06-103613 and the message after it: one physical system for everything that moves. Machines, vehicles, weapons, projectiles and debris all meet every material by the same laws: a grenade in water pays drag and floats or sinks, things stick in honey or in tar on a wall and bounce off a bare one, heat and friction act both ways. No per-weapon special cases (#208, #207).
