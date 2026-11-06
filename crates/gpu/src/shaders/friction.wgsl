@@ -20,7 +20,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
 // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share) |
-// per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0104)].
+// per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0105)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
@@ -119,7 +119,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         on = select(kind[c] == SOLID, on, kind[c] == MATTER);
         atomicStore(&gsum[4u * P.ncell + c], select(0, 1, on && kind[c] == MATTER));
     }
-    // A body's cell passes the weight above on and adds its own (ADR 0104): a footing's load is vertical stress on
+    // A body's cell passes the weight above on and adds its own (ADR 0105): a footing's load is vertical stress on
     // the grains under it, Terzaghi's surcharge. `carried` is the bodies' part of w; a liquid cell under a body takes
     // it off, the body floating on the liquid rather than standing on the grains below it.
     var w = 0.0; var u = 0.0; var wet = false; var carried = 0.0;

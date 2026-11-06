@@ -181,7 +181,7 @@ impl Live {
             let rect = [r[0].clamp(lo_x, hi_x), r[1].clamp(lo_y, hi_y), r[2].clamp(lo_x, hi_x), r[3].clamp(lo_y, hi_y)];
             slot.rect = rect;
             dirty.push(rect);
-            // Each pixel's share of the mass, so the columns carry the body's mass exactly (ADR 0104).
+            // Each pixel's share of the mass, so the columns carry the body's mass exactly (ADR 0105).
             let pixels = b.colours.iter().filter(|c| c.is_some()).count();
             let per_px = if pixels > 0 && b.mass_kg.is_finite() { b.mass_kg / pixels as f32 } else { 0.0 };
             for y in rect[1]..rect[3] {

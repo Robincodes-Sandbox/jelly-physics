@@ -44,7 +44,7 @@ pub(crate) fn fluidity(table: &Table) -> Vec<f32> {
         .collect()
 }
 
-/// Where the bodies' mass per area starts in the friction rows, in f32s (friction.wgsl `load_at`, ADR 0104): after
+/// Where the bodies' mass per area starts in the friction rows, in f32s (friction.wgsl `load_at`, ADR 0105): after
 /// W, u, the two bounds, the faces' 1/rho and the cell and corner laws. One f32 a cell, kg/m2, written by the host.
 pub(crate) fn load_at(nx: u32, ny: u32) -> u32 {
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));

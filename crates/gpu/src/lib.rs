@@ -411,7 +411,7 @@ impl GpuMatter {
         let mut zero_f = zero_op;
         let (friction_ops, mut friction_kept) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]), &mut zero_f);
         friction_kept.corr = Some(dvel.clone());
-        // The bodies' mass per area for the grains' weight above (ADR 0104): kg over a cell's area in the slice, h s.
+        // The bodies' mass per area for the grains' weight above (ADR 0105): kg over a cell's area in the slice, h s.
         let load = m.body_load.then(|| (friction_kept.fr.clone(), 4 * u64::from(friction::load_at(nx, ny)), 1.0 / (2.0 * s * s)));
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
         let freezable = parts_host.iter().any(|q| taken.freezes(q.m));

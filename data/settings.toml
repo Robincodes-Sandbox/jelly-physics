@@ -30,8 +30,8 @@ jam_speed_m_s = 0.15          # faster than this nothing is held. Creep measured
                               # 16 px/s (0.24 m/s). Swept on the tower and the heap cases: 0.05 and 0.1 left the tower's middle
                               # creeping 1.1-1.2 px/s; 0.3 froze cohesive heaps steep (flour 63 deg, band 45-60; foam aspect 1.48,
                               # band to 1.4); 0.15 held the tower within 0.05 px/s and passed all of them
-body_load = true              # a body's weight passes down the grains' column as weight above (ADR 0104, pixel-game-4#240): Terzaghi's surcharge
-body_friction = true          # the grains' friction stress on a body's faces is part of its push (ADR 0104), as the pressure is
+body_load = true              # a body's weight passes down the grains' column as weight above (ADR 0105, pixel-game-4#240): Terzaghi's surcharge
+body_friction = true          # the grains' friction stress on a body's faces is part of its push (ADR 0105), as the pressure is
 pcg_tolerance = 1e-5          # relative residual
 pcg_max_iterations = 400
 multigrid_sweeps = 2          # weighted Jacobi sweeps before and after each coarse correction

@@ -11,7 +11,7 @@ pub(crate) struct Ground {
     pub px: Vec<u32>,
     /// The same pixels: a body's slot plus 2 where it stands, else 0.
     pub body: Vec<u32>,
-    /// The same pixels: the mass of the body standing there, kg, else 0 (ADR 0104).
+    /// The same pixels: the mass of the body standing there, kg, else 0 (ADR 0105).
     pub kg: Vec<f32>,
     pub w: usize,
     pub solid: wgpu::Buffer,

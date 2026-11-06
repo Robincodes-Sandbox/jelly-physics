@@ -6,8 +6,9 @@ Branch `bearing` from master f40da48, worktree `~/Projects/pixel-game-4-bearing`
 
 - Step 1 (measurement): done with the `plate` example. No case in `data/cases` yet. See "Case" below.
 - Step 2 (cause): narrowed by the tests below. The cause is in the design, not a bug in a sweep.
-- Step 3 (fix): not started. A design is under "Fix". There is no ADR yet. 0104 is the next free number, but
-  check every origin branch again before taking it.
+- Step 3 (fix): in progress. Fix 1 (body weight into the friction column) and an experimental fix 2 (the
+  grains' friction impulses pushing back on bodies) are in, each behind a setting (`matter.body_load`,
+  `matter.body_friction`). ADR 0105 (0104 is mounts' on origin/mounts). Results under "Fix results".
 
 ## The measurement
 

@@ -221,12 +221,12 @@ pub struct MatterSettings {
     pub jam_stress_pa: f32,
     #[serde(default = "jam_speed")]
     pub jam_speed_m_s: f32,
-    /// A body's weight in the grains' weight above (ADR 0104), GPU only: the column passes through a body's cells
+    /// A body's weight in the grains' weight above (ADR 0105), GPU only: the column passes through a body's cells
     /// and adds its mass, so the grains under a footing take its load as confining stress. Off for the old column,
     /// which started again under any solid.
     #[serde(default = "body_load")]
     pub body_load: bool,
-    /// The grains' friction stress on bodies (ADR 0104), GPU only: the rows' impulses on a body's faces, which they
+    /// The grains' friction stress on bodies (ADR 0105), GPU only: the rows' impulses on a body's faces, which they
     /// hold at the body's velocity, become the body's push as the projection's pressure does. Off: pressure alone.
     #[serde(default = "body_load")]
     pub body_friction: bool,

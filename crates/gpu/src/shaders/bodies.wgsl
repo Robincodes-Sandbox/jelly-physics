@@ -134,7 +134,7 @@ fn corner_row(i: i32, j: i32) -> f32 {
     return acc[P.ncell + u32(j) * (P.nx + 1u) + u32(i)];
 }
 
-// After `force` (ADR 0104): the grains' friction stress on every body face, from the last substep's rows as the warm
+// After `force` (ADR 0105): the grains' friction stress on every body face, from the last substep's rows as the warm
 // start keeps them. A row moves its free faces by -c dp / rho; a body face it cannot move takes the same push as a
 // force, -sum(c lambda) h / dt over the face's area h s along its axis, the rows' signs as friction.wgsl `row`.
 @compute @workgroup_size(256)

@@ -18,6 +18,9 @@ const PIT: (i32, i32) = (60, 340);
 fn main() {
     let throttle: f32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(0.5);
     let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, S, S).unwrap();
+    // ADR 0105's two changes, each off with =0.
+    sim.settings.matter.body_load = std::env::var("BODY_LOAD").map_or(true, |v| v != "0");
+    sim.settings.matter.body_friction = std::env::var("BODY_FRICTION").map_or(true, |v| v != "0");
     let rock = sim.table.id("rock").unwrap();
     let sand = sim.table.id("sand").unwrap();
     let mut c = commands_at(&sc, 0);

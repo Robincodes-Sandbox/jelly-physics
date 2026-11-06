@@ -64,7 +64,7 @@ pub(crate) struct Bufs<'a> {
     pub q: &'a wgpu::Buffer,
     pub parts: &'a wgpu::Buffer,
     pub kind: &'a wgpu::Buffer,
-    /// The grains' friction impulses (friction.rs `Kept::acc`), for their push on bodies (ADR 0104); none for off.
+    /// The grains' friction impulses (friction.rs `Kept::acc`), for their push on bodies (ADR 0105); none for off.
     pub acc: Option<&'a wgpu::Buffer>,
 }
 
