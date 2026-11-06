@@ -99,6 +99,12 @@ Step 1 is what makes it work. The first version ran the rounds only after the pr
 about n^-0.65, because `begin` clamped the stress the rounds built back to the liquid's pressure every substep. With
 step 1 the stress persists across substeps and the alternation continues from one to the next.
 
+Results at rounds 2 (n 1 for the cheapest): `bearing/plate` PASS (span 0.07 cm from 2.3 s, mean speed 0.97 mm/s,
+marginal; at n 1 WRONG on speed only, a 0.03 px jitter about a fixed y), `bearing/plate-x10` PASS (0.01 cm, 0.38
+mm/s; PASS at n 1). The plate example at 50 kPa sinks 1.7 cm (Bekker about 4.5 cm). The tank still reaches the pit
+floor (2.99 m), sinking while stuck with its tracks turning. The sand heap flattens (repose 29.98 to 24.73) and
+dense foam stands as a column; flips in `docs/plans/bearing.md`. So it stays off.
+
 Mass is untouched: velocities and pressures only. No ceiling changes: each round uses the existing PCG iteration
 count and sweep count; the substep cap and the runaway guard (`bounded`) are as they were.
 

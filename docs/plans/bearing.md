@@ -198,6 +198,20 @@ Gravel 35.19, 35.94, 35.74, 35.62. The rounds flatten the sand heap by 2-5 degre
 Suspects: `begin` now clamps to the last substep's bounds, so a cell that has just become grain starts with no kept
 stress; the jam's (1 - u) with the rows nearer yield. #238 is the CPU path and this change is GPU only.
 
+Suites at rounds 2 (`suites/*-r2.txt`) against rounds 0 (`suites/*-on.txt`, the same op lists; sand-repose
+re-run at rounds 0 on this branch reads 29.9824 as recorded):
+
+- WRONG->PASS: `granular/soil-poured-on-snow` (in granular and snow), `impact/gravel-into-pool` (#244),
+  `flats/gravel-on-dry-soil`, `flats/water-on-sleeping-island` (#244).
+- PASS->WRONG: `dense-foam/foam-heap` (aspect 2.56 against 0.6-1.4: stands as a column),
+  `dense-foam/foam-floats-water` (top 25.5 against 14-24), `flats/front-sea-after-gravel`,
+  `flats/gravel-on-sleeping-island` (settle on), `flats/hose-underwater`, `flats/block-in-air-look` (#244).
+- No flips in rest, settle, blast. sand-repose stays WRONG and lower (24.7).
+
+So the rounds give bearing but are not ready to turn on: dense foam stiffens into columns and the sand heap
+flattens. Before turning them on: find why foam (cohesive) stands and sand (cohesionless) flattens, the
+heap at rounds 1 and 2, and the cost (ms/tick roughly 1.3x at 1 round, 1.6x at 2, from noisy shared-GPU runs).
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
