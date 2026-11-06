@@ -62,14 +62,14 @@ pub(crate) struct Kept {
 }
 
 /// How many of the ops lead: the cleared sums, `gather` .. `faces`, `begin` and `apply`. With rounds (ADR 0105 fix 3)
-/// they run before the projection, the bounds from the last substep's whole pressure, so the kept stress is in what
+/// they run before the projection, the bounds from the last substep's projected pressure, so the kept stress is in what
 /// the projection solves for and is not clamped to a liquid's pressure.
 pub(crate) const EARLY: usize = 8;
 
 /// The friction's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// sweeps of the four colours, then the jam (rate 1/s, stress Pa, speed m/s) where its rate is above 0. `zero` clears a buffer of n
-/// words. Also a later round's (ADR 0105 fix 3): the bounds again from the summed pressure, then the sweeps, the
-/// impulses carried on; and how many ops end the list (the jam, `keep`), which go after the rounds. The first
+/// words. Also a later round's (ADR 0105 fix 3): the sweeps again, the impulses carried
+/// on; and how many ops end the list (the jam, `keep`), which go after the rounds. The first
 /// [`EARLY`] ops are the gather, the bounds, the faces and the kept impulses onto the faces.
 pub(crate) fn ops(
     gpu: &mut Gpu,
@@ -100,7 +100,7 @@ pub(crate) fn ops(
     for _ in 0..sweeps {
         ops.extend_from_slice(&colours);
     }
-    let mut round = vec![Op { pipe: gpu.pipe(&m, "column"), bind, groups: groups(nx) }, Op { pipe: gpu.pipe(&m, "corners"), bind, groups: groups(nn) }];
+    let mut round = Vec::new();
     for _ in 0..sweeps {
         round.extend_from_slice(&colours);
     }

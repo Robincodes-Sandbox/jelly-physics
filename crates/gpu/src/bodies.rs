@@ -150,7 +150,8 @@ pub(crate) fn ops(
     if b.acc.is_some() {
         solved.insert(1, op(gpu, "react", nf));
     }
-    let rbind = gpu.bind(&m, Cfg { a: rho_ref.to_bits(), b: 1, ..cfg }, params, &[b.solid, b.solid_px, b.vel, b.x_round, b.parts, b.kind, &table, &forces, acc]);
+    let rbind =
+        gpu.bind(&m, Cfg { a: rho_ref.to_bits(), b: 1, ..cfg }, params, &[b.solid, b.solid_px, b.vel, b.x_round, b.parts, b.kind, &table, &forces, acc]);
     let round = vec![Op { pipe: gpu.pipe(&m, "force"), bind: rbind, groups: groups(nc) }, kick, face];
     let (open, close) = (each(gpu, "tick_open"), each(gpu, "tick_close"));
     let zero = zero(gpu, &forces, words);

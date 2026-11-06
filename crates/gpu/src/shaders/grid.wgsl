@@ -91,8 +91,9 @@ fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     let fv = nu() + j * P.nx + i;
     let occ = occupancy(c);
     var b = -(vel[fu + 1u] - vel[fu] + vel[fv + P.nx] - vel[fv]);
-    // cfg.b 1: a later round of the substep (ADR 0105), whose pour the first round already took.
-    if (P.pour_sub > 0u && cfg.b == 0u) { b += min(f32(src[P.ncell + c]) * 0.25, max(occ - 1.0, 0.0)) * P.h / (f32(P.pour_sub) * P.dt); }
+    // The pour is a target divergence, so a later round (ADR 0105 fix 3) keeps it: with nothing changed since the first
+    // projection its right-hand side is zero.
+    if (P.pour_sub > 0u) { b += min(f32(src[P.ncell + c]) * 0.25, max(occ - 1.0, 0.0)) * P.h / (f32(P.pour_sub) * P.dt); }
     b1[c] = b;
     let ii = i32(i); let jj = i32(j);
     let enclosed = kind_at(ii - 1, jj) != AIR && kind_at(ii + 1, jj) != AIR && kind_at(ii, jj - 1) != AIR && kind_at(ii, jj + 1) != AIR;

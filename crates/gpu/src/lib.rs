@@ -409,21 +409,19 @@ impl GpuMatter {
         ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
         phases.push(("overfill solve", ops.len()));
         let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid, &wf]);
-        // A later round (ADR 0105 fix 3): the divergence the friction left, without the pour, solved cold into x[2]
-        // with the bodies' term at `round_hooks`, its gradient onto the faces, and the increment onto x[0], so that the
-        // rows' bounds and the next substep's warm start read the substep's whole pressure.
+        // A later round (ADR 0105 fix 3): the divergence the friction left solved cold into x[2] with the bodies' term
+        // at `round_hooks`, and its gradient onto the faces. x[0] keeps the first projection's pressure: added to it,
+        // the increment flattened a sand heap from 30 to 25 degrees (`docs/plans/bearing.md`).
         let rounds = m.bearing_rounds;
         let mut round_pre = Vec::new();
         let mut round_hooks = Vec::new();
         let mut round_post = Vec::new();
         if rounds > 0 {
-            let rb = gpu.bind(&grid_m, Cfg { b: 1, ..cfg }, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
+            let rb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
             round_pre.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: rb, groups: gp(nc) });
             round_hooks = solver.record(&mut round_pre, 2, settings.gpu.pcg_iterations).apply;
             let on_inc = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x[2], &vel, &valid, &vel2, &valid2, &wf]);
-            let into = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[2], &solver.x[0], &valid, &vel2, &valid2, &wf]);
             round_post.push(Op { pipe: grad, bind: on_inc, groups: gp(nf) });
-            round_post.push(Op { pipe: gpu.pipe(&upd_m, "sum"), bind: into, groups: gp(nc) });
         }
         let friction_at = ops.len();
         // After the projection (ADR 0046): before it, each substep's pressure kick dt g slope reached the particles
@@ -431,7 +429,15 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept, friction_round, friction_tail) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]), &mut zero_f);
+        let (friction_ops, mut friction_kept, friction_round, friction_tail) = friction::ops(
+            &mut gpu,
+            &params,
+            cfg,
+            fb,
+            (table, rho_ref),
+            (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
+            &mut zero_f,
+        );
         friction_kept.corr = Some(dvel.clone());
         // The bodies' mass per area for the grains' weight above (ADR 0105): kg over a cell's area in the slice, h s.
         let load = m.body_load.then(|| (friction_kept.fr.clone(), 4 * u64::from(friction::load_at(nx, ny)), 1.0 / (2.0 * s * s)));
@@ -464,7 +470,19 @@ impl GpuMatter {
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
         let x_round = solver.x.get(2).unwrap_or(x);
-        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind, acc: m.body_friction.then_some(&friction_kept.acc), x_round };
+        let bb = bodies::Bufs {
+            solid: &solid,
+            solid_px: &solid_pxb,
+            vel: &vel,
+            x,
+            r,
+            d,
+            q,
+            parts: &parts,
+            kind: &kind,
+            acc: m.body_friction.then_some(&friction_kept.acc),
+            x_round,
+        };
         let mut zero_b = zero_op;
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
