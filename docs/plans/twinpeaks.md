@@ -146,3 +146,24 @@ host each tick and treats a body with no mass (`inv` of 0) as infinitely heavy, 
 driven body (BRIEF.md "a driven axle is a kinematic body"). Missing: a kinematic kind in jp-bodies (rapier's
 `kinematic_position_based`), a start op that makes one with a path, and the viewer stepping that path each tick. No
 change to bodies.wgsl is needed on that evidence.
+
+### Steam as a poured gas, backdrop, state (80a8fef, 6 Nov, #252)
+
+Done: five places on 1 to 5 (garmonbozia, scorched engine oil, coffee (black), steam, purple sea). Steam is a source,
+not matter: `Live::pour_steam` (crates/gpu/src/live/edit.rs) puts `STEAM_KG_S` 6 g/s of vapour at 100 C straight into
+the air's steam slot over 6 cm, with its sensible heat (2.01 kJ/kg K x 80 K, steam tables from memory); the existing
+puff path carries it (air.wgsl puff word 5, tally T_STEAM_PUFF, `AirReading::puffed_steam_kg`, heat.rs `puff_steam`).
+The `steam` row is a placeholder (palette identity and swatch); tick.rs routes a pour of it to `pour_steam`, so no
+particles. Test `crates/harness/tests/gpu_steam_pour.rs`: asked 12.000 g over 2 s, put 11.996 g, 3.6 g still in the air
+after the last tick (the air's own decay at 2 alpha w / d takes the rest, ADR 0052), 0 particles. A `[[case]]` cannot
+drive it (the case runner's `pour` spawns particles), hence a test. What Robin sees: steam at or above 100 C is clear
+in the look, so the pour is invisible until the air has cooled it under 100 C and it fades in as fog (20 C span); with
+a 6 g/s source into 54 cm3 cells it cools fast, so expect a faint fog plume. Not looked at yet: a still of the plume.
+A look change to show hot steam (a faint luminance or refraction shimmer above 100 C in airview.wgsl) is proposed, not
+done. The steam does not rise as a buoyant gas in a measured way beyond what the air solver does with its heat.
+Purple sea backdrop: public/viewer/backdrops/purplesea.js, in the picker and the check, still
+~/Movies/jelly-twinpeaks/purplesea.png (default size; full screen not taken).
+
+Still open: the wave maker (needs a kinematic body kind, see above) and the 60 s three-point surface measurement, a
+start "the kettle" (starts cannot pour; steam over coffee is poured by hand with 4 over "a pot of coffee"), a still
+of the steam plume, a full-screen still of the sea.
