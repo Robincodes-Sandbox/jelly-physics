@@ -2,7 +2,8 @@
 // is the four places in order, digits 1 to 4 pick them (4, the fir, takes the pencil on the GPU path), the right-button
 // menu offers only them, Start offers only its own scenarios, the backdrop is the lodge where the build has it, and
 // the normal game's stored settings ('jp.prefs') are left as they were while the mode writes its own. Then the plain
-// <base> to see the normal palette still has its places. Non-zero on any miss or page error.
+// <base> to see the normal palette still has its places. It pours creamed corn for 2 s first, as viewer-check pours
+// water (which this palette does not have, so viewer-check itself cannot run here). Non-zero on any miss or page error.
 // node tools/twinpeaks-check.mjs [base]
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
@@ -44,6 +45,20 @@ try {
   }
   console.log(`keys     ${keys.join('  ')}`);
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
+  // The stock viewer-check's pour, with what this palette has: 2 s of creamed corn, the time and the particles moving.
+  const label = () => page.evaluate(() => document.getElementById('label')?.textContent ?? '');
+  const num = (s, re) => Number((s.match(re) ?? [])[1]);
+  const l0 = await label();
+  await page.keyboard.press('Digit1');
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.waitForTimeout(2000);
+  await page.mouse.up();
+  await page.waitForTimeout(1000);
+  const l1 = await label();
+  const status = await page.evaluate(() => document.getElementById('status').textContent);
+  say('status', status, !/not webgpu/.test(status));
+  say('pour', `${l0}  ->  ${l1}`, num(l1, /t ([\d.]+) s/) > num(l0, /t ([\d.]+) s/) && num(l1, /(\d+) particles/) > 0);
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: 'right' });
   await page.waitForTimeout(200);
   const ring = await page.evaluate(() => [...document.querySelectorAll('svg text')].map((t) => t.textContent));
