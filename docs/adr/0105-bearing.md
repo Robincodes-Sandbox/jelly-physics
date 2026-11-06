@@ -116,6 +116,11 @@ heap's aspect falls from 2.07 to 1.53 (band 0.6-1.4); the floating foam's top st
 flip is one sample of the jet, pure water, no grains near. Sand repose and the plate's speed move by degrees and
 1 mm/s with a last-bit change, so their margins are noise.
 
+Fourth pass, read from five-run ensembles (each run one or two last bits off in two settings, `docs/plans/bearing.md`):
+the plates' improvement and a sand heap 2.8 degrees flatter (27.4-28.9 against 30.0-32.5) are real; the foam and hose
+flips are not, their ranges overlapping off's. The x1 plate stops below 1 mm/s in one run of five. The tank at x10
+sinks onto the pit floor either way, in about 15 s with step 1 against 3 s without.
+
 Foam stiffens because of step 1: its kept cohesive stress goes into the projection, the pressure answers it, and
 the next bounds read that pressure (sin 45 of it) on top of the cohesion. Without cohesion the kept stress is itself
 bounded by sin(phi) of the pressure, so the loop gains less than one. Splitting the kept impulse (the cohesion's
