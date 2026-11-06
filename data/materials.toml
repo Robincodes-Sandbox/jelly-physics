@@ -806,3 +806,21 @@ boil_c = 100.0
 vapour_latent_j_kg = 2.257e6
 vapour = "steam"
 source = "water's constants (the water row above: 1000 kg/m3, 0.001 Pa s, c 4186 J/kg K, k 0.6 W/m K, boils to steam at 100 C), for a sea that is physically water; the colour is a dark desaturated plum, chosen for the look (Robin, 6 Nov: liminally purple, sort of darkly tinted), not measured; no freezing modelled (pixel-game-4#252)"
+
+# pixel-game-4#252: the Twin Peaks mode's steam. Poured, it is not matter: the live pour (live/edit.rs `pour_steam`)
+# puts water vapour straight into the air's steam slot, so this row only gives the palette an identity and a swatch.
+# It is never spawned as particles and is not on any other palette.
+[[material]]
+name = "steam"
+family = "liquid"
+density_kg_m3 = 0.598
+viscosity_pa_s = 0.00001
+colour_rgb = [200, 205, 215]
+deep_rgb = [150, 156, 170]
+absorption_per_m = 1.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 2010.0
+conductivity_w_m_k = 0.025
+emissivity = 0.9
+temperature_c = 100.0
+source = "water vapour at 100 C and 1 atm: 0.598 kg/m3, c 2.01 kJ/kg K (steam tables, from memory, unchecked); a palette placeholder only, nothing of this row is ever matter; the pour writes steam mass and its sensible heat into the air grid (pixel-game-4#252)"

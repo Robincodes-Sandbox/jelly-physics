@@ -34,10 +34,10 @@ const names = (page) => page.evaluate(() => [...document.querySelectorAll('#pale
 try {
   const page = await open(`${base}?twinpeaks`);
   const got = await names(page);
-  say('palette', got.map(([n, s]) => (n === s ? n : `${n} as ${s}`)).join(', '), got.map(([n]) => n).join() === 'creamed corn,engine oil,coffee,purple sea' && got[0][1] === 'garmonbozia' && got[3][1] === 'purple sea' && got[1][1] === 'scorched engine oil' && got[2][1] === 'coffee (black)');
+  say('palette', got.map(([n, s]) => (n === s ? n : `${n} as ${s}`)).join(', '), got.map(([n]) => n).join() === 'creamed corn,engine oil,coffee,steam,purple sea' && got[0][1] === 'garmonbozia' && got[3][1] === 'steam' && got[4][1] === 'purple sea' && got[1][1] === 'scorched engine oil' && got[2][1] === 'coffee (black)');
   const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id].join(','));
   const keys = [];
-  for (const [key, want] of [['Digit1', 'garmonbozia,m-drop'], ['Digit2', 'scorched engine oil,m-drop'], ['Digit3', 'coffee (black),m-drop'], ['Digit4', 'purple sea,m-drop'], ['Digit1', 'garmonbozia,m-drop']]) {
+  for (const [key, want] of [['Digit1', 'garmonbozia,m-drop'], ['Digit2', 'scorched engine oil,m-drop'], ['Digit3', 'coffee (black),m-drop'], ['Digit4', 'steam,m-drop'], ['Digit5', 'purple sea,m-drop'], ['Digit1', 'garmonbozia,m-drop']]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(100);
     const g = await picked();
@@ -63,12 +63,20 @@ try {
   const status = await page.evaluate(() => document.getElementById('status').textContent);
   say('status', status, !/not webgpu/.test(status));
   say('pour', `${l0}  ->  ${l1}`, num(l1, /t ([\d.]+) s/) > num(l0, /t ([\d.]+) s/) && num(l1, /(\d+) particles/) > 0);
+  // Steam (#252) pours as a gas into the air: the pointer held down for 1.5 s makes no particles (the corn's stay).
+  await page.keyboard.press('Digit4');
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  await page.mouse.up();
+  const l2 = await label();
+  say('steam', `${l1}  ->  ${l2}`, num(l2, /t ([\d.]+) s/) > num(l1, /t ([\d.]+) s/) && num(l2, /(\d+) particles/) <= num(l1, /(\d+) particles/));
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: 'right' });
   await page.waitForTimeout(200);
   const ring = await page.evaluate(() => [...document.querySelectorAll('svg text')].map((t) => t.textContent));
   await page.keyboard.press('Escape');
   const items = ring.filter((t) => t && !/^[⇧⌥]?[0-9QBEHX]$/.test(t) && !['hose', 'drop', 'draw', 'erase', 'heat'].includes(t));
-  say('radial', items.join(', '), items.join() === 'garmonbozia,scorched engine oil,coffee (black),purple sea');
+  say('radial', items.join(', '), items.join() === 'garmonbozia,scorched engine oil,coffee (black),steam,purple sea');
   const starts = await page.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
   say('starts', starts.join(', '), starts.join() === 'empty,a pot of coffee,oil on coffee,the purple sea');
   const bkd = await page.evaluate(() => document.querySelector('#bkd .nm, #bkd button')?.textContent ?? '');

@@ -115,7 +115,7 @@ pub(crate) struct Heat {
     pilot_k: f32,
     /// Puffs for the next tick: centre x, y m, radius m, soot and heat in the air's units; and whether the last tick's
     /// count was nonzero, so it is zeroed once after.
-    puffs: Vec<[f32; 5]>,
+    puffs: Vec<[f32; 6]>,
     puffs_live: bool,
     /// The laser's dispatch and its spots for the next tick: stop x, y m, the ray's direction, heat J; and the heat it
     /// put in since the last read, J.
@@ -417,16 +417,23 @@ impl Heat {
     /// of (x, y) m, densest at the centre. A crater's fines and a muzzle's smoke go in as soot (a reuse, labelled in
     /// jp-play's `impact/puff.rs`). Nothing without air. Turns the pass on.
     pub fn puff(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
-        let ok = [x, y, radius_m, soot_kg, heat_j].iter().all(|v| v.is_finite());
-        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && heat_j >= 0.0) {
+        self.puff_steam(x, y, radius_m, soot_kg, 0.0, heat_j);
+    }
+
+    /// A puff with steam in it (#252): as `puff`, and `steam_kg` into the air's steam slot over the same disc. The
+    /// caller carries the steam's heat in `heat_j`; the steam is counted in `AirReading::puffed_steam_kg`.
+    pub fn puff_steam(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, steam_kg: f32, heat_j: f32) {
+        let ok = [x, y, radius_m, soot_kg, steam_kg, heat_j].iter().all(|v| v.is_finite());
+        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && steam_kg >= 0.0 && heat_j >= 0.0) {
             return;
         }
-        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit];
+        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit, steam_kg / self.air.scale.unit_kg];
         if self.puffs.len() < PUFF_MAX {
             self.puffs.push(p);
         } else if let Some(last) = self.puffs.last_mut() {
             last[3] += p[3];
             last[4] += p[4];
+            last[5] += p[5];
         }
         self.on = true;
     }
@@ -477,7 +484,7 @@ impl Heat {
             let mut w = vec![0.0f32; 4 + self.puffs.len() * PUFF_WORDS];
             w[0] = self.puffs.len() as f32;
             for (k, p) in self.puffs.iter().enumerate() {
-                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 5].copy_from_slice(p);
+                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 6].copy_from_slice(p);
             }
             gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&w));
             self.puffs_live = !self.puffs.is_empty();

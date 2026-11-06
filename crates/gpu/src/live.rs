@@ -183,6 +183,8 @@ pub struct Live {
     /// The speed the hose hands its particles this tick, zero without it: the substeps are sized for at least this,
     /// since the fastest speed read back comes from a tick before the particles were in.
     jet_speed: f32,
+    /// The id of the `steam` row, zero without one: poured, it is a source into the air, not particles (#252).
+    steam_id: u16,
     /// Matter placed into full cells is a volume source in the pressure solve (ADR 0061, settings `gpu.pour_source`).
     pour_source: bool,
     /// The bodies stamped into the terrain and the picture, and their forces on the way back (ADR 0041).
@@ -341,6 +343,7 @@ impl Live {
             spawned: 0,
             jet_owed: 0.0,
             jet_speed: 0.0,
+            steam_id: table.id("steam").map_or(0, |m| m.0),
             pour_source: settings.gpu.pour_source,
             stamps: bodies::Stamps::new(),
         };
