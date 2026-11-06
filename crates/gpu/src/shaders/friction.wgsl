@@ -23,7 +23,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
-// Per material id: (granular, sin(phi), cohesion Pa, permeability m2); slot 0's w is the reference density, kg/m3.
+// Per material id two: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's w the reference density, kg/m3;
+// then its compression line (ADR 0102, jp-materials `Line`): (b, 1/sigma_c 1/Pa, least J, 1 + e0), b 0 for none.
 // The last slot is the jam (`jam`): (0, rate 1/s, stress Pa, speed m/s), its x 0 so that no id reads it as a grain.
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
 
@@ -49,11 +50,22 @@ fn kind_at(i: i32, j: i32) -> u32 {
     if (!in_grid(i, j)) { return AIR; }
     return kind[u32(j) * P.nx + u32(i)];
 }
-// Density of a cell from its particles, kg/m3; 0 with none.
+// Density of a cell from its particles, mass over volume, kg/m3; 0 with none. Compacted grains' deficit (ADR 0102) is
+// the cell buffer's fourth plane (mix.wgsl `mixed`).
 fn rho(c: u32) -> f32 {
     let n = count[c];
     if (n == 0u) { return 0.0; }
-    return rho_ref() * (1.0 + f32(cell[c]) / (f32(n) * FX));
+    let r = rho_ref() * (1.0 + f32(cell[c]) / (f32(n) * FX));
+    let dv = f32(cell[3u * P.ncell + c]) / FX;
+    return select(r, r * f32(n) / max(f32(n) - dv, 0.01), dv != 0.0);
+}
+// The density a cell weighs at in the column (grid.rs `heft`): with compacted grains, its mass over the larger of
+// their volume and the lesser of their loose volume and the cell's four pixels.
+fn heft(c: u32) -> f32 {
+    let n = f32(count[c]);
+    let dv = f32(cell[3u * P.ncell + c]) / FX;
+    if (dv == 0.0 || n == 0.0) { return rho(c); }
+    return rho_ref() * (n + f32(cell[c]) / FX) / max(n - dv, min(n, 4.0));
 }
 // The projection's pressure, Pa: the potential is dt p / (rho_ref h) (update.wgsl `gradient`).
 fn pressure(c: u32) -> f32 { return phi[c] * rho_ref() * P.h / P.dt; }
@@ -77,7 +89,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
-    let mt = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
+    let mt = mats[2u * min(p.m & 0xffffu, arrayLength(&mats) / 2u - 1u)];
     if (mt.x == 0.0 || in_band(p.x)) { return; }
     let g = grid_xy(p.x);
     let c = u32(g.y) * P.nx + u32(g.x);
@@ -117,7 +129,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             let g = granular(c);
             if (!g || !pore_liquid(c)) { atomicStore(&gsum[3u * P.ncell + c], 0); }
             if (!g) { wet = true; }
-            let r = rho(c);
+            let r = heft(c);
             let rb = select(0.0, select(r, max(r - rl, 0.0), wet), g);
             let wc = w + 0.5 * rb * gh;
             let uc = select(0.0, u + 0.5 * rl * gh, wet);
@@ -429,3 +441,28 @@ fn jam(@builtin(global_invocation_id) id: vec3<u32>) {
 fn keep() {
     acc[P.ncell + nn()] = P.dt;
 }
+
+// Compaction (ADR 0102), after `column`: each grain of a line in a grain cell takes the buoyant weight above it, the
+// sustained vertical effective stress an oedometer loads with, and its dilation falls to the line's ln J if that is
+// lower. Not the projection's pressure: one-way, the line would ratchet on its transient peaks and keep a heap awake.
+// A bean's r is its rest place, not this.
+@compute @workgroup_size(256)
+fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np) { return; }
+    let p = parts[k];
+    if (p.b != 0u || in_band(p.x)) { return; }
+    let line = mats[2u * min(p.m & 0xffffu, arrayLength(&mats) / 2u - 1u) + 1u];
+    if (line.x <= 0.0) { return; }
+    let g = grid_xy(p.x);
+    let c = u32(g.y) * P.nx + u32(g.x);
+    if (kind[c] != MATTER || !granular(c)) { return; }
+    let l = cell_law(c);
+    let j = max(1.0 - line.x * log(1.0 + l.w * line.y), line.z);
+    let d = log(j);
+    if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); }
+}
+
+// A grain's porosity from its dilation, as jp-matter's `compact::porosity`: the hook for pore flow and strength by
+// density (ADR 0102), not yet read.
+fn porosity(line: vec4<f32>, dil: f32) -> f32 { return 1.0 - 1.0 / (line.w * exp(min(dil, 0.0))); }

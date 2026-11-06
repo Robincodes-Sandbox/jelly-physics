@@ -4,7 +4,7 @@
 use jp_materials::{Family, MaterialId};
 use jp_render::{Image, overlay, render};
 use jp_scene::scenes::{Scene, SceneId};
-use jp_scene::start::{commands_at, new_sim};
+use jp_scene::start::{commands_at, new_sim, new_sim_scaled};
 use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::cell::RefCell;
 
@@ -53,6 +53,14 @@ fn with<T>(h: u32, f: impl FnOnce(&mut Viewer) -> T, default: T) -> T {
 pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
     let Some(id) = SceneId::from_index(scene) else { return u32::MAX };
     let Ok((sim, scene)) = new_sim(id, pixel_size_m) else { return u32::MAX };
+    add(sim, scene, id)
+}
+
+/// `jp_create` at a world scale (pixel-game-4#218): `play_pixel_m` is 1.5 cm times the scale, which the quality divides.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_create_scaled(scene: u32, pixel_size_m: f32, play_pixel_m: f32) -> u32 {
+    let Some(id) = SceneId::from_index(scene) else { return u32::MAX };
+    let Ok((sim, scene)) = new_sim_scaled(id, pixel_size_m, play_pixel_m) else { return u32::MAX };
     add(sim, scene, id)
 }
 

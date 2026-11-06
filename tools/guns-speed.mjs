@@ -15,12 +15,12 @@ const flag = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 
 const stillDir = flag('--still');
 const only = flag('--guns');
 const url = args[0] ?? 'https://pixel-game-4.projects.localhost/';
-const GUNS = (only ?? 'rifle,pistol,shotgun,launcher,rocket').split(',');
-const KEY = { rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', launcher: 'Digit5', rocket: 'Digit6' };
-// Ticks of flight before the still: a round crosses the sandbox in a tick or two, a grenade in a few, the rocket in seconds.
-const STILL_TICK = { rifle: 1, pistol: 1, shotgun: 1, launcher: 6, rocket: 90 };
+const GUNS = (only ?? 'rifle,pistol,shotgun,launcher,rpg').split(',');
+const KEY = { rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', launcher: 'Digit5', rpg: 'Digit6', rocket: 'Digit6' };
+// Ticks of flight before the still: a round crosses the sandbox in a tick or two, a grenade in a few, the RPG in two.
+const STILL_TICK = { rifle: 1, pistol: 1, shotgun: 1, launcher: 6, rpg: 2, rocket: 2 };
 // Ticks recorded after the shot.
-const RECORD = { rifle: 20, pistol: 20, shotgun: 20, launcher: 60, rocket: 400 };
+const RECORD = { rifle: 20, pistol: 20, shotgun: 20, launcher: 60, rpg: 60, rocket: 60 };
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],

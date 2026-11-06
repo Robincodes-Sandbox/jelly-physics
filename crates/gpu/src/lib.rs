@@ -13,6 +13,7 @@ mod friction;
 pub use air::{AirField, AirReading};
 mod ground;
 mod heat;
+pub use heat::{ENV_MAX, EnvironmentRequest};
 mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
@@ -88,7 +89,8 @@ struct Part {
     m: u32,
     d: f32,
     /// The bean it belongs to (ADR 0086, `beans.wgsl`): its slot plus one, 0 for none; and its place in the bean at
-    /// rest, in pixels, as two halves (`pack2x16float`).
+    /// rest, in pixels, as two halves (`pack2x16float`). Not in a bean, `r` is the grain's dilation's f32 bits
+    /// (ADR 0102), 0 loose.
     b: u32,
     r: u32,
 }
@@ -303,8 +305,9 @@ impl GpuMatter {
         let nf = (nx + 1) * ny + nx * (ny + 1);
         let w4 = |n: u32| 4 * u64::from(n);
         let parts = gpu.storage_init("particles", bytemuck::cast_slice(&parts_host));
-        let acc = gpu.storage("scatter", w4(3 * nf));
-        let cellacc = gpu.storage("cell scatter", w4(3 * nc));
+        // After the face sums, each cell's volume deficit (ADR 0102, `p2g.wgsl`); the cells' copy of it is their fourth plane.
+        let acc = gpu.storage("scatter", w4(3 * nf + nc));
+        let cellacc = gpu.storage("cell scatter", w4(4 * nc));
         let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(2 * nc)));
         let count = gpu.storage("count", w4(nc));
         let src = gpu.storage("pour source", w4(2 * nc));
@@ -341,9 +344,10 @@ impl GpuMatter {
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
         let mut tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
-        let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 3 * nc)];
+        let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf + nc), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 4 * nc)];
         let gp = |n: u32| groups(n);
-        let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc, &rest]);
+        let cm = taken.compact_mask();
+        let b = gpu.bind(&p2g_m, Cfg { e: cm[0], d: cm[1], ..cfg }, &params, &[&parts, &acc, &count, &cellacc, &rest]);
         ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
         let mut phases = vec![("scatter", ops.len())];
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
@@ -613,6 +617,9 @@ impl GpuMatter {
         for (k, q) in parts.iter().enumerate().take(p.len()) {
             (p.x_m[k], p.y_m[k], p.vx_m_s[k], p.vy_m_s[k]) = (q.x[0], q.x[1], q.v[0], q.v[1]);
             (p.cux[k], p.cuy[k], p.cvx[k], p.cvy[k]) = (q.cu[0], q.cu[1], q.cv[0], q.cv[1]);
+            if q.b == 0 {
+                p.dilation[k] = f32::from_bits(q.r);
+            }
             let m = (q.m & 0xffff) as u16;
             if m != p.material[k] && m != 0 {
                 p.material[k] = m;

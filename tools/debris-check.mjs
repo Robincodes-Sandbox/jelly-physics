@@ -100,7 +100,7 @@ try {
     muzzle = at(0.45, 0.8);
   }
   await page.keyboard.press('KeyX');
-  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5', rocket: 'Digit6' }[gun]);
+  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5', rpg: 'Digit6', rocket: 'Digit6' }[gun]);
   const want = 90 - below;
   const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
   let key = 'ArrowLeft', last = await now();

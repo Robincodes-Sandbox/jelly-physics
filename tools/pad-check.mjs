@@ -160,20 +160,24 @@ try {
     // The launcher: RT fires a grenade, which flies and then goes off.
     if (tiles.includes('launcher')) {
       await onWheel('launcher');
-      const f0 = await dom(() => jpGuns.fired), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
+      // An input check: within 200 ms of RT the engine launched a grenade. Whether it is still airborne then is the
+      // world's business (aimed down through a hole the rifle just shot it leaves the box and bursts, #174); its mass
+      // and retirement are the native laws'.
+      const f0 = await dom(() => jpGuns.launched), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
       await button(B.RT, 1); await wait(200);
-      const flying = await dom(() => jpGuns.nades?.length ?? 0);
+      const launched = (await dom(() => jpGuns.launched)) - f0, flying = await dom(() => jpGuns.nades?.length ?? 0);
       await button(B.RT, 0);
-      check('launcher: RT fires a grenade', (await dom(() => jpGuns.fired)) > f0 && flying > 0, { flying });
-      // Slowed to a quarter in flight (#178): waits for the blast, 6 s at most.
+      check('launcher: RT fires a grenade', launched > 0, { launched, flying });
+      // Its fuze: waits for the blast, 6 s at most.
       for (let k = 0; k < 60 && (await dom(() => jpGuns.stats.blasts ?? 0)) <= b0; k++) await wait(100);
       check('launcher: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
       await onWheel('rifle');
     }
-    // The rocket: RT fires one, its motor lights and it goes off where it strikes.
-    if (tiles.includes('rocket')) {
-      await onWheel('rocket');
-      // Straight up, the longest open path in most scenes: the motor lights 0.1 s (11 m) out.
+    // The RPG: RT fires one; it goes off where it strikes, or at the box's edge (#174).
+    if (tiles.includes('rpg')) {
+      await onWheel('rpg');
+      // Straight up, the longest open path in most scenes. At 120 m/s it crosses a 6 m box in three ticks, and its
+      // motor lights 0.14 s (17 m) out, so in the sandbox it goes off at the edge first (#186).
       await axes([0, 0, 0, -1]); await wait(150); await axes([0, 0, 0, 0]);
       const f0 = await dom(() => jpGuns.fired), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
       await button(B.RT, 1);
@@ -185,12 +189,11 @@ try {
         far = Math.max(far, await dom(() => Math.max(0, ...(jpGuns.nades ?? []).filter((n) => n.rocket).map((n) => n.y))));
       }
       await button(B.RT, 0);
-      check('rocket: RT fires a rocket', (await dom(() => jpGuns.fired)) > f0 && rocket, { rocket });
-      // The motor lights 11 m out; most scenes are smaller, so whether it did is reported, not checked.
-      console.log(`note  rocket: motor lit ${lit}, highest ${Math.round(far)} px`);
-      // At a quarter of 5 to 8 m/s (#178) it can take a few seconds to strike: waits for the blast, 8 s at most.
+      // The launch is the input check; at 120 m/s the round may be gone before the first sample sees it.
+      check('rpg: RT fires an RPG', (await dom(() => jpGuns.fired)) > f0, { rocket });
+      console.log(`note  rpg: seen in flight ${rocket}, motor lit ${lit}, highest ${Math.round(far)} px`);
       for (let k = 0; k < 80 && (await dom(() => jpGuns.stats.blasts ?? 0)) <= b0; k++) await wait(100);
-      check('rocket: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
+      check('rpg: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });
       await onWheel('rifle');
     }
     await tap(B.BACK);

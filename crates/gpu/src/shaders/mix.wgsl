@@ -12,13 +12,18 @@
 // material id, 0 to 31 and 32 to 63.
 @group(0) @binding(7) var<storage, read_write> slipc: array<f32>;
 
-// Relative density of cell (i, j) from its particles, 0 with none.
+// The volume compacted grains in cell c gave up, in pixels (ADR 0102, `p2g.wgsl`).
+fn deficit(c: u32) -> f32 { return f32(acc[3u * (nu() + nv()) + c]) / FX; }
+
+// Relative density of cell (i, j) from its particles, mass over volume, 0 with none.
 fn rel_at(i: i32, j: i32) -> f32 {
     if (i < 0 || j < 0 || i >= i32(P.nx) || j >= i32(P.ny)) { return 0.0; }
     let c = u32(j) * P.nx + u32(i);
     let n = count[c];
     if (n == 0u) { return 0.0; }
-    return 1.0 + f32(cell[c]) / (f32(n) * FX);
+    let r = 1.0 + f32(cell[c]) / (f32(n) * FX);
+    let dv = deficit(c);
+    return select(r, r * f32(n) / max(f32(n) - dv, 0.01), dv != 0.0);
 }
 
 // From the particle weights on the face where there are any (over a twentieth of one particle's), else from the
@@ -55,4 +60,6 @@ fn mixed(@builtin(global_invocation_id) id: vec3<u32>) {
     slipc[c] = select(0.0, rel_at(i32(c % P.nx), i32(c / P.nx)), many && fluid && kind[c] == MATTER);
     // No viscosity until the viscous module, if it runs, writes the cell's (viscosity_mu.wgsl).
     slipc[P.ncell + c] = 0.0;
+    // The deficit for the friction's densities, which cannot bind the scatter (friction.wgsl `rho`).
+    cell[3u * P.ncell + c] = acc[3u * (nu() + nv()) + c];
 }

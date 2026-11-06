@@ -1022,6 +1022,15 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
 
+## objects
+
+Native checkpoint for ADR 0096/#184, not ready to merge. Exact mask edits/splits and legacy save tests are in
+4739e60. Flying munitions now have masks, pose/spin, contact fuzes and calm ownership transfer; the viewer reads
+versioned object snapshots. GPU thermal exchange and actual mask rendering await runtime checks. No current
+viewer is published for this checkpoint. GPU verification is waiting on other agents' intentional wrappers;
+Robin asked to keep waiting (#201 answered). Fuel and fragment matter now have exact integer accounts.
+Resume from docs/plans/objects.md. RPG forces, mounts, tank, sprayer and damage remain queued.
+
 ## solid
 
 #230, ADR 0103 (a game choice): slow, loaded, supported grains inside their yield are held (the jam), so a poured

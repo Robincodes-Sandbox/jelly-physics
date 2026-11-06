@@ -827,7 +827,9 @@ name = "jp-play"
 version = "0.1.0"
 dependencies = [
  "jp-base",
+ "jp-bodies",
  "jp-materials",
+ "jp-world",
  "serde",
  "toml",
 ]
@@ -881,6 +883,7 @@ name = "jp-webgpu"
 version = "0.1.0"
 dependencies = [
  "jp-base",
+ "jp-bodies",
  "jp-gpu",
  "jp-materials",
  "jp-play",

@@ -2,10 +2,14 @@
 //! and drawing; rectangles fitted to it are only for contact. Static ground is the anchored world pixels, as
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
+mod edit;
 mod late;
 mod mask;
+#[cfg(test)]
+mod rolling_tests;
 mod seams;
 
+pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use mask::{Mask, MassProps, Rect, rects};
 
 use jp_base::dmath::{DEG, tan};
@@ -420,6 +424,11 @@ impl Bodies {
             h.u32s(&[b.mask.w as u32, b.mask.h as u32]);
             h.u16s(&b.mask.material);
             h.u8s(&b.mask.seed);
+            if let Some(units) = &b.mask.units {
+                for &unit in units {
+                    h.u64(unit);
+                }
+            }
             h.f32s(&[p.x_m, p.y_m, p.cos, p.sin, p.vx_m_s, p.vy_m_s, p.spin_rad_s]);
             h.u64(u64::from(p.sleeping));
         }

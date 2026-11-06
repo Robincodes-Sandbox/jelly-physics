@@ -5,6 +5,7 @@
 //!
 //! Positions are world pixels, y up; velocities m/s; masses kg.
 
+pub mod aero;
 pub mod blast;
 pub mod bubbles;
 pub mod flight;
@@ -12,6 +13,7 @@ pub mod guns;
 pub mod heave;
 pub mod impact;
 pub mod laser;
+pub mod object;
 pub mod place;
 pub mod rng;
 pub mod rocket;
@@ -66,6 +68,8 @@ pub struct Props {
     pub sparks_per_hit: f32,
     pub density_kg_m3: f32,
     pub restitution: f32,
+    /// Coulomb coefficient, tan of the registered friction angle.
+    pub friction_mu: f32,
     /// What a broken pixel of this becomes.
     pub debris: Option<u16>,
     /// Dynamic viscosity of a liquid, Pa s: what its drag on a round depends on beside its density.
@@ -89,6 +93,7 @@ impl Props {
             sparks_per_hit: m.sparks_per_hit,
             density_kg_m3: m.density_kg_m3,
             restitution: m.restitution,
+            friction_mu: jp_base::dmath::tan(m.friction_angle_deg * jp_base::dmath::DEG),
             debris,
             viscosity_pa_s: m.viscosity_pa_s,
             specific_heat_j_kg_k: m.specific_heat_j_kg_k,
@@ -104,12 +109,40 @@ pub const OUTSIDE: Cell = Cell { kind: Kind::Ground, material: 1 };
 
 /// The world as the game reaches it. Only [`at`](Matter::at) is asked inside the world; [`cell`] answers outside.
 pub trait Matter {
+    /// The same material table as the matter solver, for material-mask mass properties.
+    fn table(&self) -> &jp_materials::Table;
+    /// Transfer the only mask owner into the shell's calm rigid/pressure solver, or return ownership on refusal.
+    fn body_insert(&mut self, mask: jp_bodies::Mask, _pose: jp_bodies::Pose) -> Result<u32, jp_bodies::Mask> {
+        Err(mask)
+    }
+    fn body_state(&self, _id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
+        None
+    }
+    fn body_mask(&self, _id: u32) -> Option<&jp_bodies::Mask> {
+        None
+    }
+    fn body_take(&mut self, _id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        None
+    }
+    /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
+    fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {
+        object::ThermalReply::default()
+    }
     /// The world's size in pixels.
     fn size(&self) -> (i32, i32);
     /// One pixel's side, m.
     fn pixel_m(&self) -> f32;
+    /// The world scale (pixel-game-4#218): the play pixel over ADR 0015's 1.5 cm, which the quality divides. The game
+    /// choices that are lengths about a small charge or a round (a blast's vent, a share's radius) go with it.
+    fn world_scale(&self) -> f32 {
+        1.0
+    }
     /// Gravity's pull, m/s², downward.
     fn gravity_m_s2(&self) -> f32;
+    /// The still air's density, kg/m3: by default `data/settings.toml`'s `[air]` value, dry air at 20 C and 1 atm.
+    fn air_kg_m3(&self) -> f32 {
+        1.204
+    }
     /// What pixel (x, y), inside the world, holds.
     fn at(&self, x: i32, y: i32) -> Cell;
     fn props(&self, material: u16) -> Option<Props>;
@@ -186,6 +219,17 @@ impl Play {
         })
     }
 
+    /// The weapons at world scale `k` (pixel-game-4#218): each row by `guns::at_scale`, the charge slider's ends k^3
+    /// times. The laser keeps its real powers.
+    pub fn at_scale(&mut self, k: f32) -> Result<(), String> {
+        self.guns = guns::builtin()?.iter().map(|g| guns::at_scale(g, k)).collect();
+        let row = guns::charge(guns::GUNS_TOML)?;
+        let m = k * k * k;
+        self.charge = blast::Row { charge_min_g: row.charge_min_g * m, charge_max_g: row.charge_max_g * m, ..row };
+        self.charge_g = None;
+        Ok(())
+    }
+
     /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.
     pub fn clear(&mut self) {
         self.impacts = Impacts::default();
@@ -203,7 +247,7 @@ impl Play {
     /// A grenade of the first fused gun set at rest at (x, y) with `fuse_s` to go.
     pub fn lob(&mut self, x: f32, y: f32, fuse_s: f32) {
         if let Some(g) = self.guns.iter().position(|g| g.fuse_s.is_some()) {
-            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s);
+            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s, self.guns[g].object.as_ref().expect("fused gun row").mass_units);
         }
     }
 
