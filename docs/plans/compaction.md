@@ -27,7 +27,7 @@ The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/t
    (`heft`), on both paths. `phase/snow-melts-under-tool` holds the tool 2.1 s, not 3: the same heat per kg, or
    the lighter heap boils off and the mass balance reads 0.25 against 0.08.
 9. [x] The island sleep regression: a 5 % deadband on the correction's underfill, on both paths.
-10. [ ] The GPU WRONGs rechecked on a quiet GPU, base against branch, three runs each.
+10. [x] The GPU WRONGs rechecked on a quiet GPU, base against branch, three runs each: run-to-run scatter, not real.
 11. [ ] Gate, wasm, stills at 210, master merged in, gate again. Then the fast-forward waits on the coordinator.
 
 ## Numbers
@@ -64,7 +64,11 @@ take stay awake (640 of 12 000 in the snow column). The cases run with settling 
 GPU suite (`jp cases --gpu`): 110 of 188 pass at base, 109 of 188 plus the two new. 82 identical bit for bit, among
 them every scene without a compacting grain (liquids, fire, bodies, heat). Into WRONG: `diag/bed-density-correction`
 at 0.3 (flicker 0 to 0.016, a diagnostic), `flats/hose-down-wall` (substeps 7 to 8, a hose through a moved grain
-realisation; it passed in the CPU suite's run), `flats/water-on-sleeping-island` settle=true (below). Into PASS:
+realisation; it passed in the CPU suite's run), `flats/water-on-sleeping-island` settle=true (below). Rechecked
+alone, base and branch alternated, three runs each, nothing else on the GPU (the CPU still loaded, 4 to 24, by other
+agents): neither is real. `hose-down-wall` is WRONG at base 2 of 3 (vmax max from 1 s 50.50, 51.27, 47.38, ceiling
+50; substeps 8, 8, 7, ceiling 7) and passes here 3 of 3 (48.42, 39.52, 40.43; substeps 7, 6, 6).
+`bed-density-correction` passes 6 of 6 on each, flicker max from 3 s 0 at 0.0 and at 0.3. Into PASS:
 `flats/front-sea-after-gravel`, `flats/hose-underwater`. Moved within bands: repose angles (sand 30.4 to 31.5, gravel
 36.7 to 35.0, flour heap 55.0 to 49.7), `turf-heap-rests` asleep_soil 0.995 to 0.945 (band from 0.85).
 
