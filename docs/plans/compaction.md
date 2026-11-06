@@ -29,6 +29,7 @@ The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/t
 9. [x] The island sleep regression: a 5 % deadband on the correction's underfill, on both paths.
 10. [x] The GPU WRONGs rechecked on a quiet GPU, base against branch, three runs each: run-to-run scatter, not real.
 11. [ ] Gate, wasm, stills at 210, master merged in, gate again. Then the fast-forward waits on the coordinator.
+    Gate red on two GPU tests (below); waits on the coordinator, since passing them means a band or a test changing.
 
 ## Numbers
 
@@ -84,6 +85,18 @@ With soil and loose soil set to Cc 1e-4 (so the compacted path runs with J about
 part is the path itself: a full cell's occupancy just under 1, which the two-sided correction keeps drawing in.
 With the 5 % deadband on the underfill (the layering scatter above) it reads 0.695 and passes. The settle=false
 variant is WRONG at base too (level_left 61, right span 13 at base; 61 and 12 here).
+
+The gate at cc692c6 is red on two GPU tests (190 pass, 2 fail):
+
+- `gpu_grains gpu_sand_heap_stands_in_band`: `granular/sand-repose` on the GPU, mean over the last second, 29.70 deg
+  against 30 to 36 (base 30.78; with heft and no deadband 30.11; with sand Cc 1e-6, so no deficit, 30.90). A
+  realisation: sand Cc 0.005, 0.02, 0.051, 0.2 read 31.27, 30.91, 29.70, 31.25, and five tiny perturbations (phi
+  33.01, 32.99; density 1600.5, 1599.5; E 2.001e6) read 31.21, 31.81, 32.11, 30.97, 30.90 at base and 31.51, 31.62,
+  31.03, 31.80, 29.70 here. The E run equals the unperturbed one on both, so E seems not to reach this case.
+- `gpu_sleep an_edit_wakes_what_it_touches_and_no_more`: 193 regions asleep before the bite and 197 two ticks after.
+  Without the bite the count goes 193 to 200, so the bite still wakes 3 regions (as without the deadband: 192, 190 with
+  no bite, 187 with it). The island is still falling asleep at 6 s, which the test's `after < rest` takes for the
+  bite waking nothing.
 
 ## Frame cost
 
