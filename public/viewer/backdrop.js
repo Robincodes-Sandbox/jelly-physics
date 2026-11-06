@@ -14,8 +14,9 @@ import * as hall from './backdrops/hall.js';
 import * as mountain from './backdrops/mountain.js';
 import * as forest from './backdrops/forest.js';
 import * as lodge from './backdrops/lodge.js';
+import * as purplesea from './backdrops/purplesea.js';
 
-const KINDS = { hall, mountain, forest, lodge };
+const KINDS = { hall, mountain, forest, lodge, purplesea };
 export const NAMES = Object.keys(KINDS);
 // The eased offset's time constant, seconds.
 const EASE_S = 0.45;

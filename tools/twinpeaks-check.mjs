@@ -79,6 +79,14 @@ try {
   say('prefs', `jp.prefs ${store[0] === SENTINEL ? 'untouched' : 'CHANGED'}; jp.prefs.twinpeaks ${store[1] ? `picked ${JSON.stringify(JSON.parse(store[1]).picked)}` : 'missing'}`, store[0] === SENTINEL && !!store[1]);
   await page.context().close();
 
+  // The purple sea backdrop (#252) beside the lodge: picked by the URL, drawn dark, with one still for the look.
+  const sea = await open(`${base}?twinpeaks&backdrop=purplesea`);
+  const seaName = await sea.evaluate(() => import('./viewer/backdrop.js').then((m) => [m.current(), m.NAMES.includes('lodge'), m.NAMES.includes('purplesea')]));
+  say('sea', `${seaName[0]}, lodge still listed ${seaName[1]}`, seaName[0] === 'purplesea' && seaName[1] && seaName[2]);
+  await sea.waitForTimeout(1500);
+  if (process.env.STILLS) await sea.screenshot({ path: `${process.env.STILLS}/purplesea.png` });
+  await sea.context().close();
+
   const plain = await open(base);
   const normal = (await names(plain)).map(([n]) => n);
   say('plain', `${normal.length} places: ${normal.slice(0, 5).join(', ')} ...`, normal[0] === 'water' && !normal.includes('creamed corn') && !normal.includes('coffee'));
