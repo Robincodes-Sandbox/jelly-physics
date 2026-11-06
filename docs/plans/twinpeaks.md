@@ -109,3 +109,26 @@ Glastonbury Grove. This supersedes "oil should just be crude" above.
    the brush (a heat.rs/air.wgsl input and a mass ledger entry so mass stays exact), plus a hot-steam look, since it is
    invisible above 100 C. Boiling the coffee with the heat tool already makes real steam.
 4. Namecard and FACTS use the display names above.
+
+### Steps 1-4 done (cbcc627 gate green, 6ddd7b4 wasm): engine oil and coffee (black) in, checks pass. Not done, restart here
+
+Robin's later messages, 6 Nov, change the mode to FIVE places on digits 1 to 5: garmonbozia, scorched engine oil, coffee
+(black), steam, purple sea. The fir is to go (it is still the 4th place; the check, FACTS, PLACES, STARTS and the doc
+comments say four and must become five).
+
+- Steam, "pour out steam like a liquid but gas; think of Jeffries as a kettle" (fact line e.g. "steam · water vapour at
+  100 C · ask Jeffries"; a start "the kettle", steam rising over black coffee). Finding: no gas can be poured; pour.wgsl
+  only offers particles. Vapour exists only as the air grid's STEAM mass, written by `hand_back` in heat.wgsl when a
+  surface particle holds heat past its boil (`past_boil`, ADR 0057). Candidate with no new physics, to test first: a
+  `steam` row = water with `boil_c` 100, `vapour = "steam"` and a spawn `temperature_c` of about 640 C, where
+  c (T - 20) = latent 2.257e6 + c x 80 K, i.e. exactly the enthalpy of steam at 100 C, so the pour flashes to hot steam
+  at the surface and mass and energy are kept. Unknown: it must reach an air-open surface before it flashes, and the
+  2000 C guard and conduction into neighbours will change what the air gets. Measure with `air_steam_kg`, `mass_kept`,
+  `temp_max_c` in a `twinpeaks/steam-pour` case. If it fails, what is missing is a source kernel writing STEAM mass
+  into the air cells under the nozzle from the pour (air.wgsl + pour.wgsl + a ledger entry), i.e. new plumbing.
+- Purple sea: water's row shown "purple sea" with a dark desaturated plum look in this mode only (like garmonbozia's
+  shown name; "liminally purple, darkly tinted"), pourable like the others, a start "the purple sea" filling the
+  lower world, kept waving by a kinematic paddle body at one edge on a sinusoid (period 2 to 4 s, a few px), no edit to
+  bodies.wgsl (report if it needs one), no clamps. Measure surface height at three x over 60 s: no drift or blow-up,
+  mass exact. Backdrop `purplesea` beside the lodge (own hand: dark plum sky, a small dark block on the horizon, faint
+  sheen on crests), selectable where the lodge is, a still at default size and full screen, in twinpeaks-check.
