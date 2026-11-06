@@ -16,6 +16,7 @@ use jp_harness::scenes::SceneId;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
+use std::time::Instant;
 
 const ROCK: Option<[u8; 3]> = Some([96, 92, 86]);
 const VMAX_STOP_M_S: f32 = 50.0;
@@ -90,8 +91,14 @@ fn main() -> Result<(), String> {
     wall(&mut live, 224, floor, 228, floor + depth + 10);
     live.place(x0, floor, x1, floor + depth, water.0);
     let idle = Input { x: 0.0, y: 0.0, pour: false, push: false, width_px: 0, rows: None, material: 0, aim_rad: 0.0, pressure_pa: 0.0 };
-    for _ in 0..(SETTLE_S * hz as f32) as u32 {
+    // Time a tick, the GPU waited on, readbacks left out: the pool alone while it settles, then the run with the stream.
+    let (mut settle_s, mut run_s) = (0f64, 0f64);
+    let settle_n = (SETTLE_S * hz as f32) as u32;
+    for _ in 0..settle_n {
+        let t0 = Instant::now();
         live.tick(dt, idle)?;
+        live.wait()?;
+        settle_s += t0.elapsed().as_secs_f64();
     }
     let q = live.read_particles_of()?;
     let mut tops: BTreeMap<i32, i32> = BTreeMap::new();
@@ -124,7 +131,10 @@ fn main() -> Result<(), String> {
                 }
             }
         }
+        let t0 = Instant::now();
         live.tick(dt, idle)?;
+        live.wait()?;
+        run_s += t0.elapsed().as_secs_f64();
         let q = live.read_particles_of()?;
         let st = live.read_heat()?;
         if live.substeps >= sim.settings.matter.max_substeps || q.iter().any(|(p, _)| p.iter().any(|v| !v.is_finite()) || p[2].hypot(p[3]) > VMAX_STOP_M_S) {
@@ -213,6 +223,12 @@ fn main() -> Result<(), String> {
         println!("    {h:4} px: {n:6} {wn:6} {mx:.3}");
     }
     println!("  grain-ticks in flight over the surface but with water over them in their column (the pool risen round the stream): {under_n}, wetted {under_wet}");
+    let run_n = (RUN_S * hz as f32) as u32;
+    println!(
+        "sandstream: ms a tick, GPU waited, readbacks out: pool settling {:.3} ({settle_n} ticks), stream run {:.3} ({run_n} ticks)",
+        1e3 * settle_s / f64::from(settle_n.max(1)),
+        1e3 * run_s / f64::from(run_n.max(1))
+    );
     println!(
         "sandstream: grain-ticks in flight in the air holding water {wet_air}, highest S in flight {max_air:.3}; mass {}",
         if mass_ok { "exact" } else { "CHANGED" }

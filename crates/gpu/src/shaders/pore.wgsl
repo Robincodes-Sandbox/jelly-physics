@@ -26,6 +26,9 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 // Per fluid a block of cfg.b rows from row cfg.a: row 0 the header (tick s, pixel m, the slot); then per material id
 // ROWW words, as pore.rs writes them.
 @group(0) @binding(6) var<storage, read_write> tab: array<f32>;
+// Per slot whether its liquid is in the world this tick (pixel-game-4#193): slot 1's gather marks them, pore_arm.wgsl's
+// `arm` reads and clears them and dispatches slots 2 and on only where marked.
+@group(0) @binding(7) var<storage, read_write> pres: array<atomic<u32>>;
 
 // cfg: nx, ny the cells; n unused; a the block's first row, b its rows; c the slot; d the column credit's first word.
 const NW: u32 = 10u;
@@ -46,6 +49,10 @@ const UNITS: u32 = 0x00ffffffu;
 const WATER: u32 = 0x01000000u;
 // This pass's fluid byte; WATER for slot 1.
 fn fluid() -> u32 { return cfg.c << 24u; }
+// The most fluid slots (pore.rs MAX_FLUIDS); a material's slot-1 row word 10 is its presence code: a pore fluid's slot,
+// HOLDS for a grain that may hold one (its slot byte says which), 0 for neither.
+const MAX_SLOT: u32 = 8u;
+const HOLDS: u32 = 255u;
 // Every column walk stops here whatever the grid's height.
 const MAX_ROWS: u32 = 4096u;
 // A surface is a cell of at least this many pore grains (half a cell of pixels).
@@ -94,11 +101,20 @@ fn clear(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&cells[k], 0);
 }
 
+// Slot 1's gather marks the slot of every pore liquid particle and of every grain holding liquid of a later slot, so
+// a world without them runs one pass. Marks only what is unmarked, so few threads write.
+fn mark(k: u32, id: u32) {
+    let code = u32(row(id, 10u));
+    let s = select(code, state[k].w >> 24u, code == HOLDS);
+    if (s >= 2u && s <= MAX_SLOT && atomicLoad(&pres[s]) == 0u) { atomicStore(&pres[s], 1u); }
+}
+
 @compute @workgroup_size(256)
 fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
+    if (cfg.c == 1u) { mark(k, p.m & 0xffffu); }
     let c = cell_of(p);
     let r = role(k);
     // A grain that changed form (kind 3: what a pore grain melts or freezes into, none of which boils or dissolves)
