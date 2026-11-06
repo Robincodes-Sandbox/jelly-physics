@@ -40,6 +40,11 @@ try {
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   await page.waitForFunction(() => jpControl.state().list.length >= 4, null, { timeout: 15000 }).catch(() => {});
+  // The bands were written at x10 and follow the rows' laws at the page's scale k (ADR 0107): the rifle is drawn at x1,
+  // so its momentum goes as k^3.5 and the x10 band as (k/10)^3.5; the coax is `unscaled`, taken by the toy factor
+  // b = min(k/10, 1), so its rate goes as 1/sqrt(b). At x10 both are the bands as written.
+  const pageK = await page.evaluate(() => jpDebug.scale());
+  const jBand = 1000 * (pageK / 10) ** 3.5, rateBy = 1 / Math.sqrt(Math.min(pageK / 10, 1));
   const s0 = await st();
   check('the hosts: Tank 1, Tank 2, Turret 1', JSON.stringify(s0.list) === '["Cursor","Tank 1","Tank 2","Turret 1"]', s0.list);
   await wait(2500);
@@ -78,7 +83,7 @@ try {
   await page.mouse.down(); await wait(80); await page.mouse.up(); await wait(400);
   let after = await mounts();
   const main = (ms) => by(ms, 'Tank 1').weapons[0];
-  check('a click fires the main gun once, the engine launching it', main(after).shots - main(before).shots === 1 && main(after).launched - main(before).launched === 1 && main(after).last.j > 1000, main(after));
+  check('a click fires the main gun once, the engine launching it', main(after).shots - main(before).shots === 1 && main(after).launched - main(before).launched === 1 && main(after).last.j > jBand, { ...main(after), jBand: +jBand.toFixed(2) });
   for (const other of ['Tank 2', 'Turret 1']) {
     const a = by(before, other), b = by(after, other);
     check(`${other} fires nothing when Tank 1 does`, shots(a) === shots(b), { before: shots(a), after: shots(b) });
@@ -109,7 +114,7 @@ try {
   const cx0 = by(before, 'Tank 1').weapons[1], cx1 = by(after, 'Tank 1').weapons[1];
   const dt = by(after, 'Tank 1').t - by(before, 'Tank 1').t;
   const rate = (cx1.shots - cx0.shots - 1) / Math.max(1e-3, cx1.last.t - by(before, 'Tank 1').t - 0.25);
-  check('the coax held fires at about 20 a second', cx1.shots - cx0.shots > 5 && rate > 16 && rate < 22, { shots: cx1.shots - cx0.shots, rate: +rate.toFixed(1), simS: +dt.toFixed(2) });
+  check('the coax held fires at about 20 a second at x10 (1/sqrt(b) at the page scale)', cx1.shots - cx0.shots > 5 && rate > 16 * rateBy && rate < 22 * rateBy, { shots: cx1.shots - cx0.shots, rate: +rate.toFixed(1), band: [+(16 * rateBy).toFixed(1), +(22 * rateBy).toFixed(1)], simS: +dt.toFixed(2) });
   check('Tank 2 still has fired nothing', shots(by(after, 'Tank 2')) === 0);
 
   // Tank 2 fires on its own; Tank 1's counts hold.

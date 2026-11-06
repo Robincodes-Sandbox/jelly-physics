@@ -51,6 +51,10 @@ try {
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   await page.waitForFunction(() => jpControl.state().list.length >= 4, null, { timeout: 15000 }).catch(() => {});
+  // The bands were written at x10 and follow the rows' laws at the page's scale k (ADR 0107): the rifle is drawn at x1,
+  // so its momentum goes as k^3.5 and the x10 band as (k/10)^3.5. At x10 it is the band as written.
+  const pageK = await page.evaluate(() => jpDebug.scale());
+  const jBand = 1000 * (pageK / 10) ** 3.5;
   let s = await st();
   check('the selector lists Cursor, Tank 1, Tank 2, Turret 1', JSON.stringify(s.list) === '["Cursor","Tank 1","Tank 2","Turret 1"]', s.list);
   check('the selector is in the top bar', await page.evaluate(() => !!document.querySelector('#ctl .drop-btn') && !document.getElementById('ctl').hidden));
@@ -93,7 +97,7 @@ try {
   await page.keyboard.press(' '); await wait(300);
   await page.keyboard.press(' '); await wait(300);
   const w1 = await shots();
-  check('space fires the main gun once, the reload holds the second', w1.shots - w0.shots === 1 && w1.last?.j > 1000 && w1.wait > 1.5, { shots: w1.shots - w0.shots, j: w1.last?.j, wait: w1.wait });
+  check('space fires the main gun once, the reload holds the second', w1.shots - w0.shots === 1 && w1.last?.j > jBand && w1.wait > 1.5, { shots: w1.shots - w0.shots, j: w1.last?.j, jBand: +jBand.toFixed(2), wait: w1.wait });
   await page.keyboard.press('c');
   s = await st();
   check('C again selects Tank 2', s.chosen === 'Tank 2', s.chosen);

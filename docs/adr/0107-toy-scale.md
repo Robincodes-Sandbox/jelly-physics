@@ -27,6 +27,19 @@ shorter lol. and a little more toy like, or stylised". Then: "ensure micromissle
   harness's 1.5 cm cases stay: they are the physics tests.
 - **The tank is 20% lower**: hull and turret above the 0.48 m clearance at 0.75 of the first drawing, 1.96 m to the
   turret roof, the same length; the corners rounded for the toy look.
+- **A look must not change the physics.** The bodies carry one material per pixel and no per-body tint, so the toy look
+  is in the shapes only: rounded corners and a chunkier drawn barrel with a muzzle block (the collider tube as before).
+  A first pass drew the turret in brick and a basalt rim round hull and turret for colour; it was dropped, since 123
+  pixels of the slice then heated, broke and fell as brick and basalt. The slice's mass and centre of mass did not
+  move either way (101.777809 kg, (10.031406, 3.306636) m at x2.5 after a step, before and after): the rigid parts
+  take explicit masses and the drawing's moments count pixels, not their material. A two-tone tank waits on a
+  render-side look id beside the material.
+- **Reloads are a game clock.** A mount's `reload_s` (3 s main gun, Robin, 6 Nov: "yea 3s is fine for sim"; 6 s for the
+  micromissile pod) is wall seconds at every scale, on purpose, while the rows' own rates follow the laws (the coax
+  fires at 20/sqrt(b), about 40 a second at x2.5).
+- **The browser checks' bands follow the rows' laws** from the page's scale (`jpDebug.scale()`): the main gun's
+  momentum band, written as j > 1000 N s at x10, is 1000 (k/10)^3.5 (the rifle is drawn at x1, so its momentum goes as
+  k^3.5); the coax's 16-22 a second is times 1/sqrt(b). At x10 both are as written.
 - **The micromissile** is a model rocket on an Estes C6 (ThrustCurve.org, NAR: 8.82 N s, 4.74 N average, 1.86 s,
   10.8 g propellant), drawn at x10; on the tank's and turret's mounts.
 

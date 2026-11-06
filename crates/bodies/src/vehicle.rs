@@ -362,7 +362,6 @@ impl Bodies {
         let (hull_poly, turret_poly) = (HULL_POLY.map(|q| [q[0] * kl, q[1] * kl]), TURRET_POLY.map(|q| [q[0] * kl, q[1] * kl]));
         let steel = table.id("steel")?.0;
         let dark = table.id("basalt").map_or(steel, |m| m.0);
-        let accent = table.id("brick").map_or(steel, |m| m.0);
         let share = f64::from(s) / (2.0 * spec.track_width_m);
         let f = if facing < 0.0 { -1.0f32 } else { 1.0 };
         let vid = self.vehicles.iter().map(|v| v.id + 1).max().unwrap_or(0);
@@ -400,14 +399,10 @@ impl Bodies {
             if y >= top_run.0 && y < top_run.1 && xf > sprocket[0] && xf < idler[0] {
                 return dark;
             }
-            // The toy look (pixel-game-4#251): a dark rim a pixel wide round the hull and the turret, the hull steel and
-            // the turret brick-red, two flat colours and an outline.
-            let rim = |p: &[[f32; 2]]| (0..p.len()).any(|i| to_segment(p[i], p[(i + 1) % p.len()], x, y) < 0.9 * s);
-            if y >= top_run.1 && in_poly(&turret_poly, x, y) {
-                return if rim(&turret_poly) { dark } else { accent };
-            }
-            if y >= top_run.1 && in_poly(&hull_poly, x, y) {
-                return if rim(&hull_poly) { dark } else { steel };
+            // Hull and turret steel throughout: a look must not change the physics (ADR 0107), and the bodies carry
+            // only a material per pixel, so the toy look is in the shapes, not a second colour.
+            if y >= top_run.1 && (in_poly(&turret_poly, x, y) || in_poly(&hull_poly, x, y)) {
+                return steel;
             }
             0
         };

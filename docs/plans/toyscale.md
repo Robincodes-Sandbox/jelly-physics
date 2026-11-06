@@ -24,7 +24,7 @@ screen. Drop 1x from the menu and prefs; default the game scale. Tanks 20% short
 2. [x] TankSpec.k and at_scale; turret by b; unscaled rows by b.
 3. [x] tanks 20% shorter (hull and turret heights).
 4. [x] merge origin/micromissile; mount weapon; Estes motor data; scaled.
-5. [x] toy look (rounded hull, dark rim, brick turret, chunkier barrel; stills before-x10.png, after-x2.5.png); stills in docs/plans/toyscale/.
+5. [x] toy look (rounded hull, chunkier barrel; the brick turret and basalt rim dropped, a look must not change physics; stills before-x10.png, after-x2.5.png); stills in docs/plans/toyscale/.
 6. [x] checks (misses listed below); timing table x10 / x2.5 / x0.625 (below).
 
 ## Progress
@@ -58,7 +58,8 @@ The game scale lands the same on-screen pour in half the time of x10 (sqrt 4), a
   goes as k^3.5, so x2.5 is 1/128 of x10. Band left alone; it was written for x10.
 - mount-check: two MISSes, "a click fires the main gun once" j = 89.7 against > 1000, and "the coax held fires at about
   20 a second" 39.7/s against 16-22 (the row rate is 20/sqrt(0.25)). Bands left alone.
-- Open: mount reload_s (3 s main gun, 6 s pod) is a game choice and does not follow the Froude clock while row rates do.
+- reload_s stays wall seconds, a game clock (Robin: "yea 3s is fine for sim"); in ADR 0107.
+- Bands ported to the rows' laws from `jpDebug.scale()`: main gun j > 1000 (k/10)^3.5, coax 16-22 x 1/sqrt(b).
 
 ## Micromissile flight (6 Nov, tools/micromissile-flight.mjs at /b/toyscale/?start=tankfield, x2.5)
 
