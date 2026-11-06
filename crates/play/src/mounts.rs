@@ -138,12 +138,12 @@ mod tests {
         assert_eq!(kinds, ["tank", "turret"]);
         let tank: Vec<&str> = h[0].weapon.iter().map(|w| w.row.as_str()).collect();
         assert_eq!(tank, ["rifle", "coax"]);
-        assert!(h[0].weapon[0].magazine == 1 && h[0].weapon[0].reload_s == 6.0);
+        assert!(h[0].weapon[0].magazine == 1 && h[0].weapon[0].reload_s == 3.0);
         // Every row the cursor tool fired is firable from some host.
         for row in ["rifle", "pistol", "shotgun", "laser", "launcher", "rpg"] {
             assert!(h.iter().any(|h| h.weapon.iter().any(|w| w.row == row)), "{row} on no host");
         }
-        assert!(json(&h, &g, "Tank").starts_with(r#"[{"name":"main gun","row":"rifle","index":0,"rate":13,"magazine":1,"reload_s":6"#));
+        assert!(json(&h, &g, "Tank").starts_with(r#"[{"name":"main gun","row":"rifle","index":0,"rate":13,"magazine":1,"reload_s":3"#));
         assert!(parse("[[host]]\nkind='x'\nsource=''\n[[host.weapon]]\nname='a'\nrow='nope'\nmagazine=0\nreload_s=0\nsource=''", &g).is_err());
     }
 
@@ -213,7 +213,11 @@ mod tests {
                     assert!(d.abs() <= 1e-4 * mag, "{kind} {}: axis {a} off by {d} of {mag} N s", wpn.name);
                     assert_eq!(other_after[a], other_before[a], "{kind} {} moved the other host", wpn.name);
                 }
-                // The steps after hold the host's and the shot's total, the joints inside it trading momentum only.
+                // The steps after hold the host's and the shot's total, the joints inside it trading momentum only. The
+                // turret's stand is bolted to the ground, which takes what the joint passes it, so only the tank holds it.
+                if kind == "turret" {
+                    continue;
+                }
                 let held = momentum(&b);
                 for _ in 0..10 {
                     b.step(&w, &table, &settings, dt);

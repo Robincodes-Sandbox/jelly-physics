@@ -259,18 +259,31 @@ mod tests {
     #[test]
     fn a_world_scale_takes_the_rows_by_the_laws() {
         let g = builtin().unwrap();
-        let l = g.iter().find(|g| g.name == "launcher").unwrap();
+        let l = g.iter().find(|g| g.name == "grenade").unwrap();
         assert_eq!(format!("{:?}", at_scale(l, 1.0)), format!("{l:?}"));
         let x10 = at_scale(l, 10.0);
-        assert!((x10.charge_g / l.charge_g - 1000.0).abs() < 0.1 && (x10.speed_m_s / l.speed_m_s - 10f32.sqrt()).abs() < 1e-4);
+        assert!((x10.mass_kg / l.mass_kg - 1000.0).abs() < 0.1 && (x10.speed_m_s / l.speed_m_s - 10f32.sqrt()).abs() < 1e-4);
         assert!((x10.diameter_mm - 400.0).abs() < 1e-3 && x10.frag_speed_m_s == l.frag_speed_m_s && !x10.label.is_empty());
         let coax = g.iter().find(|g| g.name == "coax").unwrap();
         let c10 = at_scale(coax, 10.0);
+        for name in ["rpg", "launcher"] {
+            let r = g.iter().find(|g| g.name == name).unwrap();
+            for k in [10.0, 100.0] {
+                let s = at_scale(r, k);
+                assert!(s.mass_kg == r.mass_kg && s.speed_m_s == r.speed_m_s && s.diameter_mm == r.diameter_mm && s.charge_g == r.charge_g, "{name} x{k}");
+                let (o, so) = (r.object.as_ref().unwrap(), s.object.as_ref().unwrap());
+                assert!(so.mass_units == o.mass_units && so.length_m == o.length_m, "{name} x{k} object");
+                assert!(s.motor.as_ref().map(|m| m.propellant_units) == r.motor.as_ref().map(|m| m.propellant_units));
+            }
+        }
         assert!(c10.mass_kg == coax.mass_kg && c10.speed_m_s == coax.speed_m_s && c10.rate_hz == coax.rate_hz && c10.label == "7.62 mm coax MG");
+        // The laws, on the launcher and the rpg as if they were scaled rows (their own rows are `unscaled`, above).
+        let l = Gun { unscaled: false, ..g.iter().find(|g| g.name == "launcher").unwrap().clone() };
+        let x10 = at_scale(&l, 10.0);
         let (o, o10) = (l.object.as_ref().unwrap(), x10.object.as_ref().unwrap());
         assert_eq!(o10.mass_units, o.mass_units * 1000);
         assert!((o10.length_m / o.length_m - 10.0).abs() < 1e-4 && (o10.self_destruct_s / o.self_destruct_s - 10f32.sqrt()).abs() < 1e-4);
-        let r = &g[index(&g, "rpg").unwrap()];
+        let r = &Gun { unscaled: false, ..g[index(&g, "rpg").unwrap()].clone() };
         let (mo, a) = (r.motor.as_ref().unwrap(), r.aero.as_ref().unwrap());
         for (k, cube) in [(10.0f32, 1_000u64), (1000.0, 1_000_000_000)] {
             let rk = at_scale(r, k);

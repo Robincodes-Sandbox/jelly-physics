@@ -125,6 +125,9 @@ frags = 48
 frag_mass_kg = 0.0005
 frag_speed_m_s = 700.0
 frag_diameter_mm = 5.0
+# Real size at every world scale (pixel-game-4#243, Robin: a 40 mm grenade and a shoulder-fired rocket are not tank-scale
+# things): see `unscaled` in guns.rs. Its mass, length, charge and speed are the ones below at x1 and at x10 alike.
+unscaled = true
 # A GAME CHOICE: a 40 mm grenade leaves no smoke. A light marker trail (5 mg of soot and 2 kJ a metre, laid as 3 cm
 # puffs into the air, so it rises and drifts) is there so the round can be followed in flight. The soot is the
 # quantity that sets how heavy it looks, not a measure of the round: the air draws soot in proportion to its mass
@@ -133,20 +136,8 @@ trail_soot_kg_m = 5.0e-6
 trail_heat_j_m = 2000.0
 trail_radius_m = 0.03
 # The marker trail is laid a metre of actual path.
-source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Figures from memory, unchecked. 76 m/s is the 40x46 mm's muzzle speed; the high-velocity 40x53 mm (Mk 19, belt-fed) leaves at about 241 m/s, 3.2 times faster and 10 times the energy, and would seat about 2.5 times deeper in sand"
+source = "40x46 mm low-velocity grenade (M203/M320 class): 230 g at 76 m/s, about 32 g of explosive (M433 HEDP carries 32 g of Composition A5, taken at about 1.0 TNT equivalent); one a second from a rotary launcher; fragments as the hand grenade's. Checked 6 Nov (#243) against https://en.wikipedia.org/wiki/40%C3%9746mm_grenade : 40x46 mm low-velocity rounds leave at 75 to 84 m/s, a Romanian 40x46 mm shell is 245 g and the Swedish 40 GPSGR (the M433's equivalent) 190 g with a 43.5 g fill, so 230 g with 32 g is the right class. 76 m/s is the 40x46 mm's muzzle speed; the high-velocity 40x53 mm (Mk 19, belt-fed) leaves at about 241 m/s, 3.2 times faster and 10 times the energy, and would seat about 2.5 times deeper in sand"
 
-[[gun.at]]
-scale = 10.0
-label = "240 mm heavy mortar"
-source = "240 mm self-propelled mortar 2S4 Tyulpan, F-864 HE bomb: about 130 kg with about 32 kg of explosive, about 360 m/s; the law-scaled row is 230 kg with 32 kg TNT equivalent at 240 m/s. Figures from memory, unchecked"
-[[gun.at]]
-scale = 100.0
-label = "32 t of TNT, past any bomb"
-source = "32 t TNT equivalent is about three times the largest conventional bomb used (GBU-43 MOAB, about 8.5 t of H6, about 11 t TNT equivalent); the law-scaled round is 230 t at 760 m/s, which no gun fires. Figures from memory, unchecked"
-[[gun.at]]
-scale = 1000.0
-label = "32 kt, a fission bomb"
-source = "32 kt TNT equivalent: of the order of the Nagasaki bomb (Fat Man, about 21 kt). Figures from memory, unchecked"
 [gun.object]
 mass_units = 230000000
 length_m = 0.075
@@ -182,7 +173,10 @@ frags = 32
 frag_mass_kg = 0.003
 frag_speed_m_s = 800.0
 frag_diameter_mm = 6.0
-source = "PG-7V (S8, the RPG-7 manual's appendix 1): 2.2 kg, 925 mm, 85 mm warhead, 120 m/s out of the tube, 300 m/s at most; 4 to 6 aimed shots a minute, so 0.1 a second held. Spread 0: its dispersion comes from its tip-off and thrust error below. Charge: about 330 g of A-IX-1, taken at about 1.1 TNT equivalent, and the fragments, from memory, unchecked"
+# Real size at every world scale (pixel-game-4#243, Robin: "rpg is generally a lot smaller think e.g. shoulder mounted
+# ones"): 2.2 kg and 0.925 m at x10 as at x1; see `unscaled` in guns.rs.
+unscaled = true
+source = "PG-7V (S8, the RPG-7 manual's appendix 1): 2.2 kg, 925 mm, 85 mm warhead, 120 m/s out of the tube, 300 m/s at most; 4 to 6 aimed shots a minute, so 0.1 a second held. Spread 0: its dispersion comes from its tip-off and thrust error below. Checked 6 Nov (#243) against https://en.wikipedia.org/wiki/RPG-7 : 85 mm warhead, 115 m/s out of the tube, 295 m/s at most, which the 120 and 300 above match. Charge: about 330 g of A-IX-1, taken at about 1.1 TNT equivalent, and the fragments, from memory, unchecked"
 
 [gun.object]
 mass_units = 2200000000
@@ -222,14 +216,6 @@ cp_behind_cg_m = 0.15
 tip_off_rad_s = 0.035
 thrust_error_rad = 0.00036
 source = "cd 0.9 on the 85 mm section: fitted to S8's mean trajectory heights (appendix 3, sights 2-5) with burn-out held at 300 m/s; 0.5, NASA's model-rocket estimate, flies 10-20 percent flat at 500 m. cn_alpha 2 per radian and the centre of pressure 0.15 m behind the centre of mass are model choices (NASA's beginner's guide gives the relation, not these values). crossflow_cd 1.2: a circular cylinder across subsonic flow (Jorgensen, NASA TR R-474). Tip-off up to 2 deg/s, a game choice. Thrust error: the real round spins (S8: the booster's turbine, and canted fins), which averages most of its motor's misalignment out; in a plane it cannot, so the error here is the effective one that gives S8's dispersion (appendix 2, vertical probable error 0.4 m at 300 m)"
-[[gun.at]]
-scale = 10.0
-label = "cruise missile"
-source = "Tomahawk class cruise missile: about 1.3 to 1.6 t with a warhead of about 450 kg; the law-scaled row is 2.2 t with 360 kg TNT equivalent. Figures from memory, unchecked"
-[[gun.at]]
-scale = 100.0
-label = "0.36 kt, a small nuclear yield"
-source = "360 t TNT equivalent: the lowest settings of variable-yield nuclear bombs are about 0.3 kt (B61); no conventional weapon comes near. Figures from memory, unchecked"
 # The tank's coaxial machine gun (pixel-game-4#243, data/mounts.toml): a real 7.62 mm round on a real tank, so it is
 # `unscaled`: the world scale's laws leave it as it is, since the tank it rides on is already the real one (at x10)
 # and no gun row stands in for it there.
