@@ -230,6 +230,10 @@ export function build(W, H) {
     const [r, g, b] = colour(q * LEVEL, RED).map((v) => Math.round(clamp(v, 0, 1) * 255));
     lut[q] = (255 << 24) | (b << 16) | (g << 8) | r;
   }
+  // Per pixel only lookups: phases in 256ths, the shading pre-scaled into dither levels, the Bayer offsets.
+  const phase256 = phase.map((p) => p * 256), shift = new Float32Array(LW);
+  const [shadeL, shadeR] = shade.map((a) => a.map((v) => (v * 0.36) / LEVEL));
+  const dith = Float32Array.from({ length: 16 }, (_, n) => bayer(n & 3, n >> 2));
   const cc = document.createElement('canvas');
   cc.width = LW; cc.height = CH;
   const cg = cc.getContext('2d'), img = cg.createImageData(LW, CH), px = new Uint32Array(img.data.buffer);
@@ -240,13 +244,14 @@ export function build(W, H) {
     anim(t, dt) {
       const all = !dt, r0 = all ? 0 : Math.floor((band * CH) / PHASES), r1 = all ? CH : Math.floor(((band + 1) * CH) / PHASES);
       const w1 = (2 * Math.PI * t) / BREATH[1], w2 = (2 * Math.PI * t) / BREATH[2];
+      // The wave's shift of each column's phase, once a frame; a row scales it by how far down it hangs.
+      for (let i = 0; i < LW; i++) shift[i] = rate[i] * (Math.sin(w1 + i * 0.045) * 0.7 + 0.3 * Math.sin(w2 - i * 0.11)) * 256;
       for (let j = r0; j < r1; j++) {
-        const hang = BREATH[0] * (0.25 + 0.75 * smooth(0, FOOT, j - MARGIN)), row = j * LW;
+        const hang = BREATH[0] * (0.25 + 0.75 * smooth(0, FOOT, j - MARGIN)), row = j * LW, b4 = (j & 3) * 4;
         for (let i = 0; i < LW; i++) {
-          const d = hang * (Math.sin(w1 + i * 0.045) * 0.7 + 0.3 * Math.sin(w2 - i * 0.11));
-          const k = ((phase[i] - rate[i] * d) * 256) & 255;
-          const v = light[row + i] * shade[toward[i]][k] * 0.36;
-          px[row + i] = lut[clamp(Math.round(v / LEVEL + bayer(i, j)), 0, levels)];
+          const k = (phase256[i] - hang * shift[i]) & 255;
+          const q = (light[row + i] * (toward[i] ? shadeR[k] : shadeL[k]) + dith[b4 + (i & 3)] + 0.5) | 0;
+          px[row + i] = lut[q < 0 ? 0 : q > levels ? levels : q];
         }
       }
       cg.putImageData(img, 0, 0, 0, r0, LW, r1 - r0);
