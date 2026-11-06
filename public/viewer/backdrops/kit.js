@@ -138,7 +138,15 @@ export const FOV = (50 * Math.PI) / 180;
 const R_EFF = 6.371e6 / (1 - 0.13);
 // The pointer's parallax: a layer at PAR_Z play-plane distances shifts PAR play px at full travel, nearer ones up to
 // PAR (under MARGIN), farther ones as 1 / Z; the eye moving sideways a fixed share of the view.
-const PAR = 9.5, PAR_Z = 1.6;
+export const PAR = 9.5, PAR_Z = 1.6;
+// Where a ray sloping s down from the eye (radians, negative up) first reaches a plane dh below the eye (negative:
+// above), over an earth that curves away beneath it, so a ray's height above the ground is h - s Z + Z^2 / 2R. Written
+// to keep its digits when Z is small next to R. Infinity when it never does.
+export function cross(s, dh) {
+  const q = s * s - (2 * dh) / R_EFF;
+  if (dh >= 0) return q < 0 || s <= 0 ? (dh === 0 ? 0 : Infinity) : (2 * dh) / (s + Math.sqrt(q));
+  return s > 0 ? R_EFF * (s + Math.sqrt(q)) : (-2 * dh) / (Math.sqrt(q) - s);
+}
 export function camera(W, H, m, hor) {
   const f = W / 2 / Math.tan(FOV / 2), D0 = f * m, h = (H - hor) * m, cx = W / 2;
   return {
@@ -148,13 +156,11 @@ export function camera(W, H, m, hor) {
     sx: (X, Z) => cx + (f * X) / Z,
     sy: (Y, Z) => hor + (f * (h - Y + (Z * Z) / (2 * R_EFF))) / Z,
     X: (x, Z) => ((x - cx) * Z) / f,
-    // Where row y's ray comes down to height Y (curvature included), or Infinity if it never does.
-    hit(y, Y) {
-      const s = (y - hor) / f, dh = h - Y;
-      if (dh <= 0) return s < 0 ? Infinity : Infinity;
-      const q = s * s + (2 * dh) / R_EFF;
-      return R_EFF * (Math.sqrt(q) - s);
-    },
+    // Where row y's ray first reaches height Y, curvature included, or Infinity if it never does: down to a plane
+    // below the eye, or up to one above it. Written to keep its digits when Z is small next to R.
+    hit(y, Y) { return cross((y - hor) / f, h - Y); },
+    // The height of row y's ray at distance Z.
+    Y: (y, Z) => h - ((y - hor) * Z) / f + (Z * Z) / (2 * R_EFF),
     par: (Z) => Math.min(PAR, (PAR * PAR_Z * D0) / Z),
   };
 }
