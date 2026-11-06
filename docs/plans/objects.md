@@ -303,6 +303,33 @@ In the 6 m box it crosses in three ticks and goes off at the boundary (#174) bef
 1.5 cm, left unfudged. Fired level lying flush on the floor, the first drop under gravity grazes the face and its
 delay fuze takes it there, on the face.
 
+### Merge C: master into objects (6 Nov, objects-merge agent)
+
+Robin approved the order scale, bscale, objects, tank. f1024be merges master 013cd7b (scale #218, bscale #235,
+compaction ADR 0102) into c189159; 1e33d55 is the web build. Conflicts:
+- `data/guns.toml`: objects' side kept for the rows (no `slow`, the `rpg` row at its real numbers, its motor and
+  `[gun.aero]`, the launcher's object row); master's `[[gun.at]]` labels kept beside them, the launcher's three
+  (x10, x100, x1000) and the RPG's two (x10, x100). The old rocket's game-choice comment went with the row. The RPG's
+  x10 source reads 2.2 t now (was the old row's 2.6 t).
+- Generated viewer files (`public/viewer/gpu/jp_webgpu.js`, `jp_webgpu_bg.wasm`): rebuilt with `tools/build-web.sh`,
+  not merged. Everything else auto-merged; `guns.js` keeps master's `setPixel` beside objects' `canon` and blurbs.
+
+World scale for what objects adds (`guns::at_scale`): the `aero` row's `cp_behind_cg_m` is a length (x k) and
+`tip_off_rad_s` a rate on Froude's clock (/ sqrt k); `cd`, `cn_alpha`, `crossflow_cd` and `thrust_error_rad` are
+the shape's and stay. With the air's density unchanged, drag and normal force go as rho v^2 d^2 = k^3, like the
+weight, and thrust as k^3, so the flight is similar under Froude scaling. The motor (propellant units k^3 in
+integers, burn and delay sqrt k) and the object row were already scaled by master. `Matter::air_kg_m3` is a material
+property. `a_world_scale_takes_the_rows_by_the_laws` now finds the RPG by `index(.., "rpg")` and asserts at x10 and
+x1000: propellant and mass units exactly x1000 / x1e9, motor delay and burn x sqrt k, the lever x k, tip-off / sqrt k,
+coefficients equal, the scaled motor still valid. No ADR on objects since the merge base, so no renumbering.
+
+Gate green at 1e33d55: 237 passed, 0 failed, 5 ignored. The local `objects` ref stays at c189159 (Robin's worktree
+holds uncommitted micromissile work on it), so `tools/branch-viewers.sh objects` would publish c189159;
+public/b/objects/ was filled from origin/objects by the same steps the script runs, and the wasm matches the commit.
+On https://pixel-game-4.projects.localhost/b/objects/ at x1 and with ?scale=10: viewer-check clean at both (webgpu,
+120 fps, frame 8.3 ms, substeps 2; vmax 3.63 m/s at x1, 20.18 m/s at x10 on 15 cm pixels); pad-check no MISS and no
+page errors at both; the RPG is seen in flight and does not light before the box edge (highest 212/213 px), as above.
+
 ### 1c resume point, for a Claude agent
 
 Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then
