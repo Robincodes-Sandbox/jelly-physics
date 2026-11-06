@@ -59,3 +59,11 @@ The game scale lands the same on-screen pour in half the time of x10 (sqrt 4), a
 - mount-check: two MISSes, "a click fires the main gun once" j = 89.7 against > 1000, and "the coax held fires at about
   20 a second" 39.7/s against 16-22 (the row rate is 20/sqrt(0.25)). Bands left alone.
 - Open: mount reload_s (3 s main gun, 6 s pod) is a game choice and does not follow the Froude clock while row rates do.
+
+## Micromissile flight (6 Nov, tools/micromissile-flight.mjs at /b/toyscale/?start=tankfield, x2.5)
+
+One burst from Tank 1 (E twice to "micromissiles"), sampled at 10 Hz; series in toyscale/micromissile-flight.jsonl.
+Six rounds out; 17 m/s at 0.17 s, 25 at 0.28, 30 at 0.37, 37-39 at 0.48 s (about 65 m/s^2, the C6's 4.74 N average on
+the scaled airframe less drag and g); one round gone between 0.17 and 0.28 s (a fuze on something near the muzzle,
+not traced); the other five reached 287 px from the muzzle (x 368 of a 408 px field) still under burn and were gone by
+0.58 s, which fits leaving the field's right edge. Burn at x2.5 is 1.86 x sqrt(0.25) = 0.93 s. No page errors.
