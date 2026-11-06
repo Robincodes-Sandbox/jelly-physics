@@ -124,4 +124,8 @@ times the law and the honey disc from 1.33 to 1.01 at 73 Pa s.
 - [x] rapier lift fix
 - [x] late move swept against the ground (#219)
 - [x] workgroup reduction cost found and cut
-- [ ] gate, wasm, branch viewers, viewer-check
+- [x] gate green at 0973d0a (194 passed, 5 ignored); `jp cases thick --gpu` the same PASS/WRONG set as
+  `docs/perf/post-astra/cases-gpu.txt`
+- [x] wasm (4256103): GPU 3,599,435 to 3,636,253 bytes (+36,818), single-thread +92, threaded -1,370
+- [x] branch viewers published; viewer-check passes on the GPU and CPU paths at 4256103; game-check WRONG only the
+  known walk, fire-recoil, blast-ground and pool, mass ok
