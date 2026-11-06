@@ -37,6 +37,11 @@ contact_hz = 120.0            # contact spring; a quarter of the substep rate is
 contact_damping_ratio = 10.0  # rapier's default, overdamped: a loaded stack settles without ringing
 max_ccd_substeps = 1          # a fast body's tick is split at most this many times at an impact
 
+# pixel-game-4#224 (BRIEF 5.8): ground cut off from a root falls. Game choices, not measurements.
+[hold]
+body_min_px = 6               # a falling piece under this many pixels goes as its debris: a speck is not worth a rigid body
+search_max_px = 65536         # the most pixels one search for a root visits (the 400 x 220 sandbox is 88,000); ground left undecided stays
+
 [hand]
 grip_hz = 4.0                 # the held point follows the pointer within about a quarter second
 grip_damping_ratio = 1.0      # critically damped: no overshoot

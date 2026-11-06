@@ -10,6 +10,9 @@ const AREA: usize = (CHUNK_SIZE * CHUNK_SIZE) as usize;
 pub const FLAG_ANCHORED: u8 = 1;
 /// Loose matter at rest, frozen out of the matter solver until motion comes near (ADR 0019).
 pub const FLAG_SETTLED: u8 = 2;
+/// Fixed ground held only through what joins it to a root, fixed ground without this flag (pixel-game-4#224): cut
+/// off from every root, it falls.
+pub const FLAG_HELD: u8 = 4;
 
 /// Chunk coordinates; ordered by row then column so iteration is stable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

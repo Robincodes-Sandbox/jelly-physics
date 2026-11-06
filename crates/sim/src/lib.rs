@@ -4,11 +4,13 @@
 //! other stages of brief 4.4 slot in as their solvers arrive.
 
 mod command;
+mod hold;
 mod save;
 mod settle;
 mod snapshot;
 
 pub use command::{Command, PixelRect, Stamped};
+pub use hold::{Detached, Loose};
 pub use jp_bodies::Launch;
 pub use save::{SAVE_FORMAT, SaveHeader};
 pub use snapshot::{SnapBody, SnapChunk, Snapshot};
