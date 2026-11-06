@@ -60,8 +60,7 @@ pub(crate) fn ops(
     cfg: Cfg,
     b: Bufs,
     (table, rho_ref): (&Table, f32),
-    (capacity, sweeps): (u32, u32),
-    jam: [f32; 3],
+    (capacity, sweeps, jam): (u32, u32, [f32; 3]),
     zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
 ) -> (Vec<Op>, Kept) {
     let (nx, ny) = (cfg.nx, cfg.ny);

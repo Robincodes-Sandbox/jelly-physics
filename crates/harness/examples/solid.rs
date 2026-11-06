@@ -165,7 +165,7 @@ fn tower(a: &[String]) -> Result<(), String> {
         let input = Input { x: W as f32 * 0.5, y: y_canvas, pour: true, width_px: nozzle, material: mat, ..Input::default() };
         r.live.tick(dt, input)?;
         t += 1;
-        if t % (hz / 10) == 0 {
+        if t.is_multiple_of(hz / 10) {
             let p = r.live.read_particles_of()?;
             top = top_near(&p, mat, xc, nozzle as f32, s);
             floor = p.iter().filter(|q| q.1 == mat).map(|q| q.0[1] / s).fold(f32::MAX, f32::min).min(top);
@@ -173,11 +173,11 @@ fn tower(a: &[String]) -> Result<(), String> {
                 let (u, v, w, e) = affine(&p, mat, s, floor + 0.25 * (top - floor), top - 30.0);
                 let (bu, bv, bw, be) = affine(&p, mat, s, floor, floor + 0.25 * (top - floor));
                 let _ = writeln!(fit, "{:.3},{:.1},{u:.3},{v:.3},{w:.4},{e:.4},{bu:.3},{bv:.3},{bw:.4},{be:.4}", t as f32 * dt, top - floor);
-                if t % hz == 0 {
+                if t.is_multiple_of(hz) {
                     std::fs::write(&dir, &fit).map_err(|e| e.to_string())?;
                 }
             }
-            if t % hz == 0 {
+            if t.is_multiple_of(hz) {
                 println!("pour {:5.2} s top {:6.1} px bands mean/p90 px/s{}", t as f32 * dt, top - floor, bands(&p, mat, s, floor, top));
                 println!("     rows util/at_yield/div 1/s/p/W/|v| px/s/|corr| px/s{}", rows(&r.live, floor, top, s)?);
                 still(&mut r.live, &format!("pour{:02}", t / hz))?;
@@ -219,12 +219,12 @@ fn tower(a: &[String]) -> Result<(), String> {
         tx.push(tp.0);
         my.push(md.1);
         fx.push(fl.0);
-        if k % hz == 0 {
+        if k.is_multiple_of(hz) {
             println!("rest {:5.2} s top {:6.1} px bands mean/p90 px/s{}", k as f32 * dt, last_top - floor, bands(&p, mat, s, floor, last_top));
             println!("     rows util/at_yield/div 1/s/p/W/|v| px/s/|corr| px/s{}", rows(&r.live, floor, last_top, s)?);
             still(&mut r.live, &format!("rest{:02}", k / hz))?;
         }
-        if k % (hz / 4) == 0 {
+        if k.is_multiple_of(hz / 4) {
             last_top = top_near(&p, mat, xc, nozzle as f32, s);
             let asleep = r.live.read_asleep()?;
             let (mut n, mut z) = (0usize, 0usize);
@@ -303,6 +303,10 @@ fn bands(p: &[([f32; 4], u16)], mat: u16, s: f32, floor: f32, top: f32) -> Strin
     o
 }
 
+/// One grain cell's reading: yield share, divergence 1/s, projected pressure and weight above kPa, speed and
+/// correction px/s.
+type Row = (f32, f32, f32, f32, f32, f32);
+
 /// The friction rows by height band (pixel-game-4#230 diagnosis): over the grain cells in each quarter of the heap,
 /// the median of |stress| over the Mohr-Coulomb radius (1 is at yield) and the median strain rate, 1/s.
 fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
@@ -317,7 +321,7 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
     let law_at = (3 * nc + nn + nf) as usize;
     let nu = ((nx + 1) * ny) as usize;
     let corr = m.correction_faces()?;
-    let mut b: [Vec<(f32, f32, f32, f32, f32, f32)>; 4] = Default::default();
+    let mut b: [Vec<Row>; 4] = Default::default();
     for j in 1..ny - 1 {
         for i in 1..nx - 1 {
             let c = (j * nx + i) as usize;
@@ -354,7 +358,7 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
             o.push_str(" -");
             continue;
         }
-        let med = |k: fn(&(f32, f32, f32, f32, f32, f32)) -> f32| {
+        let med = |k: fn(&Row) -> f32| {
             let mut x: Vec<f32> = v.iter().map(k).collect();
             x.sort_by(f32::total_cmp);
             x[n / 2]
@@ -473,8 +477,9 @@ fn solve3(mut m: [[f64; 3]; 3], mut v: [f64; 3]) -> Option<[f64; 3]> {
         for r in 0..3 {
             if r != c {
                 let f = m[r][c] / m[c][c];
-                for k in 0..3 {
-                    m[r][k] -= f * m[c][k];
+                let pivot = m[c];
+                for (x, p) in m[r].iter_mut().zip(pivot) {
+                    *x -= f * p;
                 }
                 v[r] -= f * v[c];
             }
