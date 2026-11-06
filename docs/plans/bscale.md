@@ -28,7 +28,11 @@ caverns become vaster and more mysterious".
 - [x] mountain (36dce5b): a height field marched per column, ranges at 3.6/9.5/27/55/100 km with passes, valley haze
   (V 70 km at the floor, 200 km above 1.2 km), stones at real size, snow at real size, a cloud sea from above.
   Build 450 ms at x1 (was 84): a one-off per scale, but the cost to watch once #221 zooms continuously.
-- [ ] hall   - [ ] lodge
+- [x] hall (510edbd): the painted hall keeps its real size (11-66 m) and shrinks into a cavern in metres: a hypostyle
+  of 12 m arcades (Karnak's columns ~21 m, spacing ~7 m), viaducts on 49 m arches (Pont du Gard) over an abyss, 120 m
+  pillars on a 1.5 km grid carrying a vault lost at 4 km. Lamps by Allard's law E = I T / d^2, fog V 900 m at the
+  floor (WMO fog < 1 km) thinning over 90 m, mist decks. Parallax rises with depth via the kit law.
+- [ ] lodge
 - [ ] stills --scale, numbers, checks, publish
 
 Baseline x1 build ms (headless, no GPU): hall 69, mountain 84, forest 101, lodge 46.
