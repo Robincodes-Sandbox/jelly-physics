@@ -50,6 +50,13 @@ fn bounded(b: u32) {
     bodies[b].w = clamp(w, -most, most);
 }
 
+// The body's weight in the solve is over its stiffness (bodyvisc.wgsl `stiffen`), as a viscous face's is over its
+// (ADR 0047): `pad` holds it as bits, 0 for 1.
+fn stiffness(b: u32) -> f32 {
+    let s = bodies[b].pad;
+    return select(1.0, bitcast<f32>(s), s != 0u);
+}
+
 // One workgroup a body: jd = W j^T vin by a fixed tree, then vout += or -= j jd on the cells no earlier body shares.
 @compute @workgroup_size(256)
 fn couple(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
@@ -69,7 +76,7 @@ fn couple(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index
         if (li < s) { sx[li] += sx[li + s]; sy[li] += sy[li + s]; sw[li] += sw[li + s]; }
         workgroupBarrier();
     }
-    let t = vec3<f32>(sx[0] * bodies[b].wm, sy[0] * bodies[b].wm, sw[0] * bodies[b].wi);
+    let t = vec3<f32>(sx[0] * bodies[b].wm, sy[0] * bodies[b].wm, sw[0] * bodies[b].wi) / stiffness(b);
     if (li == 0u) { jd[b] = vec4<f32>(t, 0.0); }
     let sg = select(1.0, -1.0, cfg.b == 1u);
     for (var r = 0u; r < ROUNDS; r++) {

@@ -3,8 +3,9 @@
 //!
 //! Each body's velocity is an unknown of the GPU's pressure solve, which hands back the push it gave each body over a
 //! tick. That push lands here a tick or more late; each is applied once, as the change of velocity it was on the GPU,
-//! and the body moved by what that change would have moved it since it was due. The GPU meanwhile adds the pushes
-//! this side has not applied yet to the velocity it is handed (`couple.wgsl`), so both sides see one motion.
+//! made over the coming rigid step as a force so that it holds against gravity substep by substep, and the body moved
+//! by what that change would have moved it since it was due. The GPU meanwhile adds the pushes this side has not
+//! applied yet to the velocity it is handed (`couple.wgsl`), so both sides see one motion.
 //!
 //! A contact pushes only as hard as it must. Had a late push come in time, a contact in the steps since would have
 //! pushed that much less the same way: a plank stopped by the floor before the water's stopping push lands is not
@@ -43,6 +44,8 @@ impl Coupling {
         // The coming tick's step is the first that sees a push that lands now; one from tick `frame` was due in the
         // step after it, live.frames() - frame ticks ago.
         let last = live.frames();
+        // The pushes made inside the coming step, kept out of what it says the contacts did.
+        let mut pushed: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
         for (frame, forces) in live.body_forces() {
             let late_s = last.saturating_sub(frame) as f32 * dt_s;
             for (id, f) in forces {
@@ -59,7 +62,9 @@ impl Coupling {
                         }
                     }
                 }
-                sim.bodies.kick(id, [dv[0], dv[1]], dv[2], late_s);
+                sim.bodies.kick(id, [dv[0], dv[1]], dv[2], late_s, dt_s);
+                let sum = pushed.entry(id).or_default();
+                (0..3).for_each(|i| sum[i] += dv[i]);
                 self.applied.push((frame, id, f, dv));
             }
         }
@@ -68,7 +73,8 @@ impl Coupling {
         let fall = sim.settings.gravity_m_s2 * dt_s;
         for (b, p) in sim.bodies.iter() {
             let (Some(v0), Some(shape)) = (before.get(&b.id), self.shapes.get_mut(&b.id)) else { continue };
-            shape.contact.push_back((last + 1, [p.vx_m_s - v0[0], p.vy_m_s - v0[1] + fall, p.spin_rad_s - v0[2]]));
+            let k = pushed.get(&b.id).copied().unwrap_or_default();
+            shape.contact.push_back((last + 1, [p.vx_m_s - v0[0] - k[0], p.vy_m_s - v0[1] + fall - k[1], p.spin_rad_s - v0[2] - k[2]]));
             if shape.contact.len() > HISTORY {
                 shape.contact.pop_front();
             }

@@ -8,6 +8,7 @@
 mod air;
 mod beans;
 mod bodies;
+mod bodyvisc;
 mod friction;
 pub use air::{AirField, AirReading};
 mod ground;
@@ -366,6 +367,7 @@ impl GpuMatter {
         let state = heat::state_buffer(&mut gpu, &states, capacity);
         let vb = viscosity::Bufs {
             parts: &parts,
+            solid: &solid,
             count: &count,
             kind: &kind,
             cell: &cellacc,
@@ -438,6 +440,8 @@ impl GpuMatter {
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
         bodies.on_d.iter_mut().for_each(|v| v.push(body_hooks.redot));
+        let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
+        bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
@@ -536,10 +540,13 @@ impl GpuMatter {
         let mut out: Vec<(usize, &[Op], &'static str)> = Vec::new();
         if self.viscous {
             out.push((self.viscous_pre_at, &self.viscous_pre, "viscosity"));
-            out.push((self.viscous_at, &self.viscous_ops, "viscosity"));
+            out.push((self.viscous_at, if self.has_bodies { &b.visc } else { &self.viscous_ops }, "viscosity"));
         }
         if self.has_bodies {
             let k = usize::from(self.shared_cells);
+            if self.viscous {
+                out.push((self.body_faces_at, &b.stiffen, "bodies"));
+            }
             out.push((self.body_faces_at, &b.faces, "bodies"));
             if let Some(at) = self.body_hooks.start {
                 out.push((at, &b.on_x[k], "bodies"));
