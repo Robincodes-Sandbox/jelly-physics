@@ -48,8 +48,16 @@ const SQUARE_SIN: f32 = 0.3;
 /// How far a fragment starts from the point between two seeds it is placed at, px either way.
 const SEED_JITTER_PX: f32 = 0.7;
 
+/// Share of the energy a round loses in dry grains (sand, gravel, soil) that leaves as the ejecta's kinetic energy.
+/// Hartmann 1983, "Energy partitioning in impacts into regolith-like powders", Lunar Planet. Sci. XIV, 281-282, fig. 1
+/// (Ames vertical gun, basalt and pumice powders in vacuo, 5 to 2321 m/s): "(ejecta energy)/(impact energy) fraction
+/// mostly ranged from 10^-4 to 10^-2 for V_imp < 1500 m/s", rising to 0.01-0.3 above; the coarser basalt powder lies
+/// higher than the finer pumice, its fit at about 1% for a rifle round's 900 m/s (0.6% measured at about 600 m/s).
+/// Sand is coarser than either, so the top of that range. Was [`EJECT_SHARE`] (0.1%, the pumice powder's level), which
+/// threw a rifle strike's drawn grains at a median 0.75 m/s, most rising under a pixel.
+const GRAIN_EJECT_SHARE: f32 = 0.01;
 /// Snow and powders (granular, density under [`LIGHT_KG_M3`]) are blown out from just under the surface with this
-/// share of the energy they took, against [`EJECT_SHARE`] for the rest. TASTE BAND, deliberately exaggerated (Robin,
+/// share of the energy they took, against [`GRAIN_EJECT_SHARE`] for the rest. TASTE BAND, deliberately exaggerated (Robin,
 /// 4 Nov: "an outward blast from just under the surface"); now 0.2% as a GAME CHOICE; the earlier 40% made an unphysical fountain.
 const LIGHT_BLAST_SHARE: f32 = 0.002;
 const LIGHT_KG_M3: f32 = 800.0;
@@ -94,7 +102,7 @@ pub(super) fn debris(kind: Kind, density: f32, wetness: f32) -> Debris {
         return Debris { range: FRAG_DROPS_M, share: DROP_SHARE, below_px: 0.0, drops: true, cap_m_s: DROP_MAX_M_S, fines: 0.0 };
     }
     if kind == Kind::Grains {
-        let dry = if density < LIGHT_KG_M3 { LIGHT_BLAST_SHARE } else { EJECT_SHARE };
+        let dry = if density < LIGHT_KG_M3 { LIGHT_BLAST_SHARE } else { GRAIN_EJECT_SHARE };
         let (lo, hi) = FRAG_GRAINS_M;
         let hi = (hi * (1.0 + (CLUMP_GROWTH - 1.0) * w)).min(FRAG_GROUND_M.1);
         return Debris {

@@ -243,7 +243,7 @@ reduce = "min"
 from = 4.0
 range = [23.6, 68.6]
 kind = "law"
-basis = "snow at c 1 kPa, phi 38 deg carries a soil heap this low (about 5 kPa) many times over, so the soil stays on the bed less 5 px where the stream presses in. The bed squishes first: Abele & Gow's line (ADR 0096) takes 40 px of snow at 210 kg/m3 to 35.1 px under its own weight and to 28.6 px under the heap, so the band is the old [35, 80] moved down 11.4 px. Measured 3 Nov: master 13.9 px on the GPU, 11.8 on the CPU with settling off; after ADR 0075 (slip needs a liquid) 23.4 and 22.0, the snow's centre rising 20.8 to 21.9 px: still sinking at about 0.7 px/s at 10 s. Not slip, which no longer runs in grain-only cells, but the frictional creep of pixel-game-4#6 letting the five-to-one density pair overturn. WRONG."
+basis = "snow at c 1 kPa, phi 38 deg carries a soil heap this low (about 5 kPa) many times over, so the soil stays on the bed less 5 px where the stream presses in. The bed squishes first: Abele & Gow's line (ADR 0102) takes 40 px of snow at 210 kg/m3 to 35.1 px under its own weight and to 28.6 px under the heap, so the band is the old [35, 80] moved down 11.4 px. Measured 3 Nov: master 13.9 px on the GPU, 11.8 on the CPU with settling off; after ADR 0075 (slip needs a liquid) 23.4 and 22.0, the snow's centre rising 20.8 to 21.9 px: still sinking at about 0.7 px/s at 10 s. Not slip, which no longer runs in grain-only cells, but the frictional creep of pixel-game-4#6 letting the five-to-one density pair overturn. WRONG."
 
 [[case]]
 id = "granular/turf-heap-on-soil"

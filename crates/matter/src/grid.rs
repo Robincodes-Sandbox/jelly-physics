@@ -42,7 +42,7 @@ pub struct Mac {
     pub cell: Vec<u8>,
     pub occupancy: Vec<f32>,
     pub rho: Vec<f32>,
-    /// The density a cell weighs at in the column's weight (ADR 0096): `rho`, but a cell with compacted grains in it
+    /// The density a cell weighs at in the column's weight (ADR 0102): `rho`, but a cell with compacted grains in it
     /// counts its mass over the larger of its grains' volume and the lesser of their loose volume and the cell. A
     /// column that has compacted but not yet fallen weighs what it holds, not its grains' density over its old height.
     pub heft: Vec<f32>,
@@ -197,7 +197,7 @@ impl Mac {
 
     /// Solid pixels from the world: every world pixel is fixed, terrain and settled matter alike (ADR 0019); cells from
     /// solids and particle volume; per-cell density and grain constants.
-    /// `ratio` is per particle its volume over a loose pixel's (ADR 0096).
+    /// `ratio` is per particle its volume over a loose pixel's (ADR 0102).
     pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams, ratio: &[f32]) {
         let w = 2 * self.nx;
         // Chunk by chunk over the overlap with the box, a row slice at a time; `solid_px` starts false.

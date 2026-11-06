@@ -17,7 +17,7 @@ fn kind_at(i: i32, j: i32) -> u32 {
     return kind[u32(j) * P.nx + u32(i)];
 }
 
-// A cell's occupancy: four loose pixels fill it, less the volume compacted grains gave up (ADR 0096, `p2g.wgsl`).
+// A cell's occupancy: four loose pixels fill it, less the volume compacted grains gave up (ADR 0102, `p2g.wgsl`).
 fn occupancy(c: u32) -> f32 { return (f32(count[c]) - f32(acc[3u * (nu() + nv()) + c]) / FX) * 0.25; }
 // An enclosed cell this little under full is left alone (project.rs `DEADBAND`): only compaction makes such a cell.
 const DEADBAND: f32 = 0.05;

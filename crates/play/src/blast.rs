@@ -69,6 +69,8 @@ pub struct Blast {
     pub throw_j: f64,
     pub heat_j: f64,
     pub air_j: f64,
+    /// Fragment kinetic energy relative to the munition, debited from the unresolved air share by Flight.
+    pub fragment_j: f64,
     /// Ground cells broken in the slab, loose pixels thrown, and the mass of both, kg.
     pub cells: u32,
     pub loose: u32,

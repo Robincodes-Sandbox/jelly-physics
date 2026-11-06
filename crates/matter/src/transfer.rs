@@ -96,7 +96,7 @@ impl Mac {
     /// rows r - 1 to r + 1 and v rows r - 1 to r + 2, so bands two apart write disjoint faces: the even bands scatter
     /// in parallel, then the odd ones, each band's particles in index order. A face's sum has that order whatever
     /// the thread count.
-    /// `ratio` is per particle its volume over a loose pixel's (ADR 0096, `compact::ratios`).
+    /// `ratio` is per particle its volume over a loose pixel's (ADR 0102, `compact::ratios`).
     pub fn particle_to_grid(&mut self, p: &Particles, shift: &[[f32; 4]], ratio: &[f32]) {
         let vol = self.s * self.s * self.s;
         let h = self.h;

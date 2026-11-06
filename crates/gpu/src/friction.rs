@@ -17,7 +17,7 @@ pub(crate) struct Bufs<'a> {
 }
 
 /// Per material id as `friction.wgsl` reads it, two each: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's
-/// last word the reference density; then the compression line (ADR 0096), (b, 1/sigma_c, least J, 1 + e0), zero for none.
+/// last word the reference density; then the compression line (ADR 0102), (b, 1/sigma_c, least J, 1 + e0), zero for none.
 fn mats(table: &Table, rho_ref: f32) -> Vec<[f32; 4]> {
     let mut out: Vec<[f32; 4]> = (0..=table.len() as u16)
         .flat_map(|id| match table.get(MaterialId(id)) {

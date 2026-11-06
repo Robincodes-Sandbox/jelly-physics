@@ -1,6 +1,58 @@
 # State
 
-## Now (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
+## Objects worktree (6 Nov, 13:00): 1b evidence done, merge held on a Bodies bug
+
+This checkout is `objects`, finished by a Claude agent after Codex stopped. Master 2a356e8 merged in (0c9cef5).
+`aabench_objects_env` passes (-0.005130 J against a 0.1 J limit). Three-seed recordings in ~/Movies/jelly-objects/:
+10 and 30 degrees on rock and oil on water (#207), low and high. 334d99c fixes rounds frozen in flight against
+anchored ground (205 of 663 shots natively, now 0). #207 passes at low (slows 75 to 11 m/s, splashes, bursts on the
+pool floor) and in two of three high seeds. **Held from master:** in high seed 2 a late ADR 0042 push (`Bodies::kick`
+moves the body by dv x late_s with `set_translation`) carries the resting grenade into the 8 px floor; rapier pushes
+it out of the bottom and `Bodies::step` removes it as outflow, so it never bursts. Master's coupling code, not 1b's;
+diagnosis and fix options in `docs/plans/objects.md` ("Recordings at 334d99c"). Needs a decision: fix the coupling
+on `objects` or on its own branch (bodyvisc #209 works in the same area). 1c's resume point (remove `slow` first,
+#217; then grains; then RPG forces #186) is in the same file.
+
+The master-level status below is inherited context, not the state of the objects job.
+
+## Now (6 Nov, 11:45): Codex stopped at its limit; eight branches in flight, week at 4% of a 16% cap
+
+- Merged today: palette as a vertical list (#205, d9db992), lodge backdrop (#203, 24a45bf), the one-physical-system
+  audit (#208, aa9413a: docs/audits/2026-11-06-one-physical-system.md).
+- Direction (Robin, 6 Nov): everything that moves is one physical system (#208): drag and buoyancy in liquids,
+  capture in honey and tar (wet Stokes number), bounce off bare walls, heat both ways. Codex took the addendum on
+  `objects` (78bb572 shared liquid drag and entry crown, 8250fa7 coated-wall capture) then hit its usage limit; a
+  slice 1b is done on `objects` (5012754, gate green) but not merged: a grenade resting on the pool floor is pushed through it by a late liquid kick (#219, master's `Bodies::kick`), fixed on bodyvisc first, then oil-on-water high reruns and objects merges. Robin 6 Nov priorities: 1 a tank that drives (#223, at 15 cm once the scale spike lands), 2 proper rocket and grenade projectiles (1c, #186, first when 1b merges), 3 floating platforms that drop material when damaged (#224, branch platforms, running).
+- Running (hand-over in docs/plans/<branch>.md each): `compaction` (#180), `debris` (#206 sparks and debris as
+  objects), `spray` (#179 perf runs), `wetting` M2 final checks (#193), `bodyvisc` (#209 bodies feel viscosity),
+  `twinpeaks` round two (#204 crude for oil, garmonbozia, #212 name card, #213 isometric lodge from The Return
+  stills), `objects` (1b finish).
+- Waiting on Robin's look: `spawntemp` (#198, https://pixel-game-4.projects.localhost/b/spawntemp/), `twinpeaks`
+  (#204, https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks), `debris`, `hdr`, `wetting`, `cohesion`, `spray`.
+- Queued: #215 splashes too big for a 3D-looking world (voice note 2026-11-06-113334; design spike for an
+  out-of-plane loss), #210 body heat and ignition. Parked: #214 fabric (Robin: nice to have).
+- Tidy: 39 worktrees of merged branches removed (13 -> 17 GB free); one with untracked files kept
+  (.claude/worktrees/agent-a539f2ab18132837b, branch backdrop). /tmp/bb-wait.sh gpubusy now ignores shell lines
+  (a runner whose own command line named inspect waited on itself for 37 min).
+
+## Earlier (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
+
+- Robin's voice note 2026-11-06-100756 sets the order: compression first (#180: snow compacts a lot, sand barely),
+  vehicles (Codex, `objects`), and a Twin Peaks backdrop (#203) plus a `?twinpeaks` mode with four materials (#204:
+  creamed corn, oil, coffee, and my pick, Douglas fir).
+- Running (Claude agents, each with a hand-over in docs/plans/<branch>.md): `compaction` (#180), `lodge` (#203),
+  `twinpeaks` (#204), `spawntemp` (#198), `spray` (#179 perf, cutting Codex's ~5 ms). `wetting` M2 (#193) is built
+  (eb0ef86: snow pores, orange juice, stains; snowsoak numbers in docs/plans/wetting.md); final checks pending.
+  Next on #193 waits on Robin: the striped stain band (spreading units breaks parity with 7d201c7), removing the
+  parity code.
+- Waiting on Robin's look: `debris` (#144, https://pixel-game-4.projects.localhost/b/debris/: 900 of 900 land, 0
+  buried, rest 4 s, +0.25 ms), `hdr` (#195, https://pixel-game-4.projects.localhost/b/hdr/: Y or the footer toggles,
+  AgX default, ?tonemap=aces, ~0.06 ms), `wetting`, `cohesion`, `spray`.
+- Logged: #202 Live::pour_rows drops the fractional remainder.
+- Disk: cleared 13 merged branch-viewer caches (target/branches) and the idle darcy and hdr targets, 8.6 -> 21 GB
+  free. Codex's cohesion captures (~10 GB in its target) go once Robin has looked at cohesion.
+
+## Earlier (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
 
 - Master: oobleck back on alt+8; palette five columns, names as tooltips (#197). Gate green.
 - `wetting` (head 659f371, https://pixel-game-4.projects.localhost/b/wetting/): pore water stages 1 and 2 (#160),

@@ -8,10 +8,12 @@
 mod air;
 mod beans;
 mod bodies;
+mod bodyvisc;
 mod friction;
 pub use air::{AirField, AirReading};
 mod ground;
 mod heat;
+pub use heat::{ENV_MAX, EnvironmentRequest};
 mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
@@ -88,7 +90,7 @@ struct Part {
     d: f32,
     /// The bean it belongs to (ADR 0086, `beans.wgsl`): its slot plus one, 0 for none; and its place in the bean at
     /// rest, in pixels, as two halves (`pack2x16float`). Not in a bean, `r` is the grain's dilation's f32 bits
-    /// (ADR 0096), 0 loose.
+    /// (ADR 0102), 0 loose.
     b: u32,
     r: u32,
 }
@@ -303,7 +305,7 @@ impl GpuMatter {
         let nf = (nx + 1) * ny + nx * (ny + 1);
         let w4 = |n: u32| 4 * u64::from(n);
         let parts = gpu.storage_init("particles", bytemuck::cast_slice(&parts_host));
-        // After the face sums, each cell's volume deficit (ADR 0096, `p2g.wgsl`); the cells' copy of it is their fourth plane.
+        // After the face sums, each cell's volume deficit (ADR 0102, `p2g.wgsl`); the cells' copy of it is their fourth plane.
         let acc = gpu.storage("scatter", w4(3 * nf + nc));
         let cellacc = gpu.storage("cell scatter", w4(4 * nc));
         let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(2 * nc)));
@@ -369,6 +371,7 @@ impl GpuMatter {
         let state = heat::state_buffer(&mut gpu, &states, capacity);
         let vb = viscosity::Bufs {
             parts: &parts,
+            solid: &solid,
             count: &count,
             kind: &kind,
             cell: &cellacc,
@@ -441,6 +444,8 @@ impl GpuMatter {
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
         bodies.on_d.iter_mut().for_each(|v| v.push(body_hooks.redot));
+        let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
+        bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
@@ -539,10 +544,13 @@ impl GpuMatter {
         let mut out: Vec<(usize, &[Op], &'static str)> = Vec::new();
         if self.viscous {
             out.push((self.viscous_pre_at, &self.viscous_pre, "viscosity"));
-            out.push((self.viscous_at, &self.viscous_ops, "viscosity"));
+            out.push((self.viscous_at, if self.has_bodies { &b.visc } else { &self.viscous_ops }, "viscosity"));
         }
         if self.has_bodies {
             let k = usize::from(self.shared_cells);
+            if self.viscous {
+                out.push((self.body_faces_at, &b.stiffen, "bodies"));
+            }
             out.push((self.body_faces_at, &b.faces, "bodies"));
             if let Some(at) = self.body_hooks.start {
                 out.push((at, &b.on_x[k], "bodies"));

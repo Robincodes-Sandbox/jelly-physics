@@ -1,11 +1,11 @@
 # Compaction (branch `compaction`, pixel-game-4#180)
 
-The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/tmp/compaction-work/ncl.py`,
+The hand-over. Design and sources: ADR 0102. Fit script and fetched sources: `/tmp/compaction-work/ncl.py`,
 `/tmp/compaction-src/` (scratch, not committed).
 
 ## Steps
 
-1. [x] ADR 0096 and this plan.
+1. [x] ADR 0102 and this plan.
 2. [x] materials: keys `void_ratio`, `compression_index`, `compression_stress_pa`, `dense_density_kg_m3` (granular
    may-list in `contract.rs`), `Material::compaction()` (J line) and `porosity()`; rows with sources.
 3. [x] CPU: per-particle volume in `classify` and `particle_to_grid`; `granular::compact` after friction; stop
@@ -17,7 +17,7 @@ The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/t
    after on both paths. Baselines: `/tmp/compaction-work/base-{cpu,gpu}.jsonl` from a build of the base commit;
    `cmp.py base new [filter]` compares (scratch, not committed).
 6. [x] The line takes the overburden only (44aba98); loose particles keep the unchanged scatter (a7cacda). Both in
-   ADR 0096.
+   ADR 0102.
 7. [x] Gate green at 6486186 (192 tests), wasm rebuilt (ef22081), viewer at
    https://pixel-game-4.projects.localhost/b/compaction/ (viewer-check clean), stills in ~/Movies/jelly-compaction/
    (`tools/compaction-stills.mjs`, branch and master). In the stills the 3 m block slumps into a mound on both (snow's
@@ -49,7 +49,7 @@ Measured, mean from 3 s, against the line integrated down the column (kg/m3; top
 | sand law state, bottom 20 px | 1608.0 | 1607 | 1607 |
 
 At 300 (the first build) snow read 190.1 against 190.0 and 322 / 317 / 305 against 324 / 315.5 / 305.9. At 210
-before the weight fix (ADR 0096, the overburden is the mass above) both paths read 152.0 for the top and 302.4 for
+before the weight fix (ADR 0102, the overburden is the mass above) both paths read 152.0 for the top and 302.4 for
 the law's state at the bottom.
 
 `mass_worst` 0 every tick on both paths.
@@ -115,7 +115,7 @@ coordinator's call, 6 Nov; no band moved):
   snow compacts nothing (a solid cell restarts the column's sum). Footprints in snow want a load term of their own.
 - CPU settling cannot hold a compacted grain (a pixel is a whole loose pixel); the cases run with settling off.
 - `Part.r` carries the dilation for non-bean particles; the objects branch may change the bean words.
-- ADR 0096's number may collide with another branch's at merge.
+- Renumbered from ADR 0096 to 0102 at the master merge: master's 0096 is world objects, 0097-0101 were taken.
 - The density cases judge 60 px bands, chosen after seeing the 10 px layering scatter (about 5 %).
 - `rest/soil-heap` on the CPU: flicker max from 6 s 0.0042 with the deadband (0.0056 without, 0 at base, band to
   0.001). The case sits on a knife edge: eight tiny perturbations (soil phi 30, 30.01, 29.99; density 1299.5, 1300.1,

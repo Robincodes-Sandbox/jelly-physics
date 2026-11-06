@@ -38,7 +38,7 @@ pub(crate) struct Taken {
     granular: Vec<bool>,
     /// Per material id: whether it changes form into a grain (ADR 0048), as a liquid freezes.
     freezes: Vec<bool>,
-    /// Per material id: whether it compacts (ADR 0096), a grain with a compression line.
+    /// Per material id: whether it compacts (ADR 0102), a grain with a compression line.
     compacts: Vec<bool>,
     /// Per material id: the grain it carries as beans (ADR 0086) and their share of its pixels.
     carries: Vec<Option<(u16, f32)>>,
@@ -140,7 +140,7 @@ impl Taken {
         mask
     }
 
-    /// The materials that compact (ADR 0096) as a bitmask of ids, as `grain_mask`: `p2g.wgsl` reads a particle's
+    /// The materials that compact (ADR 0102) as a bitmask of ids, as `grain_mask`: `p2g.wgsl` reads a particle's
     /// dilation only for these.
     pub fn compact_mask(&self) -> [u32; 2] {
         let mut mask = [0u32; 2];
@@ -151,7 +151,7 @@ impl Taken {
     }
 
     /// The world's particles as the solver holds them; any the GPU does not take is refused. A grain's dilation
-    /// (ADR 0096) rides in `r`, which only a bean's particles use otherwise.
+    /// (ADR 0102) rides in `r`, which only a bean's particles use otherwise.
     pub fn parts_of(&self, world: &World) -> Result<Vec<Part>, String> {
         let pa = &world.particles;
         (0..pa.len())

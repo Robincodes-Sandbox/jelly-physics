@@ -1,7 +1,7 @@
-# Compaction (ADR 0096): a one-way normal compression line per grain row. 3 m (200 px) columns in a box as wide as
+# Compaction (ADR 0102): a one-way normal compression line per grain row. 3 m (200 px) columns in a box as wide as
 # they are, judged against the line integrated down the depth (Lagrangian: each layer's load is the mass above it).
 # Settling is off: a settled pixel is a whole pixel of the row's density and cannot hold the solver's sub-pixel volume
-# (ADR 0096), and the GPU path, which these judge as well, does not settle.
+# (ADR 0102), and the GPU path, which these judge as well, does not settle.
 # Two densities: `density_kg_m3`, the column's mass over its volume in a band (the geometry), and `line_kg_m3`, the
 # row density over exp(dilation) of the particles in it (the law's state). Bands of 10 px scatter about 5 % in the
 # first with the particles' layering (docs/plans/compaction.md); 60 px bands average it.

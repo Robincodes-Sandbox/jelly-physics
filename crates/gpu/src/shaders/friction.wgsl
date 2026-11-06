@@ -23,7 +23,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
 // Per material id two: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's w the reference density, kg/m3;
-// then its compression line (ADR 0096, jp-materials `Line`): (b, 1/sigma_c 1/Pa, least J, 1 + e0), b 0 for none.
+// then its compression line (ADR 0102, jp-materials `Line`): (b, 1/sigma_c 1/Pa, least J, 1 + e0), b 0 for none.
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
 
 const CFX: f32 = 256.0;
@@ -48,7 +48,7 @@ fn kind_at(i: i32, j: i32) -> u32 {
     if (!in_grid(i, j)) { return AIR; }
     return kind[u32(j) * P.nx + u32(i)];
 }
-// Density of a cell from its particles, mass over volume, kg/m3; 0 with none. Compacted grains' deficit (ADR 0096) is
+// Density of a cell from its particles, mass over volume, kg/m3; 0 with none. Compacted grains' deficit (ADR 0102) is
 // the cell buffer's fourth plane (mix.wgsl `mixed`).
 fn rho(c: u32) -> f32 {
     let n = count[c];
@@ -386,7 +386,7 @@ fn keep() {
     acc[P.ncell + nn()] = P.dt;
 }
 
-// Compaction (ADR 0096), after `column`: each grain of a line in a grain cell takes the buoyant weight above it, the
+// Compaction (ADR 0102), after `column`: each grain of a line in a grain cell takes the buoyant weight above it, the
 // sustained vertical effective stress an oedometer loads with, and its dilation falls to the line's ln J if that is
 // lower. Not the projection's pressure: one-way, the line would ratchet on its transient peaks and keep a heap awake.
 // A bean's r is its rest place, not this.
@@ -408,5 +408,5 @@ fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 
 // A grain's porosity from its dilation, as jp-matter's `compact::porosity`: the hook for pore flow and strength by
-// density (ADR 0096), not yet read.
+// density (ADR 0102), not yet read.
 fn porosity(line: vec4<f32>, dil: f32) -> f32 { return 1.0 - 1.0 / (line.w * exp(min(dil, 0.0))); }

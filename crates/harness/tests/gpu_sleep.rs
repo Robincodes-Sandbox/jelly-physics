@@ -3,7 +3,7 @@
 //! word that also carried the tick rate, so every rectangle grew by about 15000 px and any edit woke the whole world.
 //!
 //! The island is still falling asleep at 6 s, so the bite is judged against a control run from the same state with no
-//! bite, not against the count before it. At 3f99b66 (ADR 0096, compacted soil): 193 regions asleep at 6 s, 200 two
+//! bite, not against the count before it. At 3f99b66 (ADR 0102, compacted soil): 193 regions asleep at 6 s, 200 two
 //! ticks later with no bite, 197 with it. Without the compaction deadband: 192, 190 and 187.
 
 #![cfg(feature = "gpu")]

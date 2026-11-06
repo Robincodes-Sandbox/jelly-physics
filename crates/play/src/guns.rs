@@ -27,21 +27,14 @@ pub struct Gun {
     pub frag_speed_m_s: f32,
     #[serde(default = "frag_mm")]
     pub frag_diameter_mm: f32,
-    /// The fuse starts on the first thing the grenade touches, not when it is fired.
-    #[serde(default)]
-    pub fuse_on_contact: bool,
-    /// It embeds where its Poncelet depth passes this share of its diameter; zero, it never does.
-    #[serde(default)]
-    pub embed_share: f32,
     /// Explosive it carries, g TNT equivalent; zero, it only bursts into its fragments.
     #[serde(default)]
     pub charge_g: f32,
-    /// It stops where it first strikes, whatever it strikes, its nose seated there for the fuse: an impact fuze.
-    #[serde(default)]
-    pub impact_fuze: bool,
     /// A rocket's motor (pixel-game-4#112), if it has one.
     #[serde(default)]
     pub motor: Option<crate::rocket::Motor>,
+    #[serde(default)]
+    pub object: Option<crate::object::Row>,
     /// Marker smoke laid along a grenade's path in flight, soot kg and heat J a metre, as puffs this wide, m (a game
     /// choice, so the round can be followed; flight.rs `trail`).
     #[serde(default)]
@@ -83,6 +76,12 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
         let finite = [g.rate_hz, g.mass_kg, g.speed_m_s, g.spread_rad, g.frag_mass_kg, g.frag_speed_m_s, g.propellant_g, g.frag_diameter_mm]
             .iter()
             .all(|v| v.is_finite() && *v >= 0.0);
+        if g.object.as_ref().is_some_and(|o| !o.valid()) {
+            return Err(format!("guns.toml: {} object row invalid", g.name));
+        }
+        if g.fuse_s.is_some() != g.object.is_some() {
+            return Err(format!("guns.toml: {} fused gun requires an object row", g.name));
+        }
         if g.motor.as_ref().is_some_and(|m| !m.valid(g.mass_kg)) {
             return Err(format!("guns.toml: {}'s motor has a value out of range", g.name));
         }
@@ -91,6 +90,8 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
             || g.mass_kg <= 0.0
             || g.diameter_mm <= 0.0
             || g.pellets == 0
+            || g.pellets > 16
+            || g.frags > 64
             || g.fuse_s.is_some_and(|f| !(f.is_finite() && f >= 0.0))
         {
             return Err(format!("guns.toml: {} has a value out of range", g.name));

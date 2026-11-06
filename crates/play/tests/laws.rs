@@ -67,6 +67,9 @@ impl Grid {
 }
 
 impl Matter for Grid {
+    fn table(&self) -> &Table {
+        &self.table
+    }
     fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }
@@ -158,9 +161,36 @@ fn a_round_stops_on_steel() {
     assert_eq!(last.chips(), 0, "nothing breaks steel");
     assert_eq!(g.count("steel"), 20 * 80);
     let sparks = last.events.as_chunks::<6>().0.iter().filter(|e| e[0] == SPARK).count();
-    assert_eq!(sparks, 18, "a stop on steel throws a shower of sparks");
+    // sparks_per_hit 5 for steel, the rifle's whole energy, spread 0.4 either way before the draw rounds it (#206).
+    assert!((3..=7).contains(&sparks), "a stop on steel throws a handful of sparks: {sparks}");
+    let steel = f32::from(g.id("steel"));
+    assert!(last.events.as_chunks::<6>().0.iter().filter(|e| e[0] == SPARK).all(|e| e[5] == steel), "each spark names steel");
     let e0 = energy(RIFLE_KG, [RIFLE_M_S, 0.0]);
     assert!((last.glanced_j - e0).abs() < 1e-3 * e0, "all {e0} J left at the face: {}", last.glanced_j);
+}
+
+/// Sparks a rifle round throws boring into `name`, one round on a fresh slab per seed.
+fn bored_sparks(name: &str, seeds: u64) -> Vec<usize> {
+    (1..=seeds)
+        .map(|seed| {
+            let mut g = Grid::new(400, 80);
+            g.fill(name, (100, 0), (400, 80));
+            let mut im = Impacts::default();
+            let mut draws = Draws::new(seed);
+            let s = strike(&mut g, &mut im, &mut draws, (10.0, 40.5), [RIFLE_M_S, 0.0], RIFLE_KG, RIFLE_M, TICK_S);
+            s.events.as_chunks::<6>().0.iter().filter(|e| e[0] == SPARK).count()
+        })
+        .collect()
+}
+
+#[test]
+fn concrete_throws_a_spark_now_and_then_and_soil_none() {
+    // sparks_per_hit 0.6 for concrete (#206): a round boring in throws at most a couple, often none, about 0.6 a round.
+    let c = bored_sparks("concrete", 40);
+    assert!(c.iter().all(|&n| n <= 2), "at most a couple a round: {c:?}");
+    let total: usize = c.iter().sum();
+    assert!((10..=40).contains(&total), "about 24 in 40 rounds: {total}");
+    assert_eq!(bored_sparks("soil", 10).iter().sum::<usize>(), 0, "soil throws none");
 }
 
 /// A round of `kg` and `mm` calibre fired level at `v` m/s from x = 10 into `name` from x = 100, until it stops (or
@@ -299,7 +329,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
     g.fill("steel", (380, 20), (400, 120));
     let mut p = Play::new(seed).unwrap();
     let mut seen = Vec::new();
-    let (mut blasts, mut chips) = (0, 0);
+    let (mut blasts, mut hits) = (0, 0);
     for t in 0..240 {
         if t % 40 == 0 {
             p.fire(1, 20.0, 60.0, -0.1 + 0.01 * t as f32);
@@ -310,7 +340,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
         for f in p.fly(&mut g, TICK_S) {
             match f {
                 Flown::Round { id, strike, .. } => {
-                    chips += strike.chips();
+                    hits += usize::from(strike.spent_j + strike.glanced_j + strike.wet_j > 0.0);
                     seen.push(id as f32);
                     seen.extend(strike.floats());
                 }
@@ -319,6 +349,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
                     seen.extend(at);
                 }
                 Flown::Muzzle { at, strike, .. } => {
+                    hits += usize::from(strike.spent_j + strike.glanced_j + strike.wet_j > 0.0);
                     seen.extend(at);
                     seen.extend(strike.events);
                 }
@@ -327,16 +358,16 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
         }
         p.place(&mut g);
     }
-    (seen, blasts, chips)
+    (seen, blasts, hits)
 }
 
 #[test]
 fn a_seed_fixes_every_event() {
-    let (a, blasts, chips) = run(7);
+    let (a, blasts, hits) = run(7);
     let (b, ..) = run(7);
     let (c, ..) = run(8);
     assert_eq!(blasts, 1, "the grenade bursts once");
-    assert!(chips > 0, "something broke");
+    assert!(hits > 0, "material was struck; fracture has separate law tests");
     assert_eq!(a, b, "same seed, same flights");
     assert_ne!(a, c, "another seed, other flights");
     assert!(a.iter().all(|v| v.is_finite()));
@@ -377,9 +408,10 @@ fn a_grenade_falls_rests_on_the_ground_and_bursts_into_its_fragments() {
     let frags = p.guns[2].frags as usize;
     assert_eq!(p.flight.rounds.len(), frags);
     assert!(p.flight.nades.is_empty());
-    let speeds: Vec<f32> = p.flight.rounds.iter().map(|r| r.v[0].hypot(r.v[1])).collect();
+    let inherited = p.flight.object_samples[0].velocity_m_s;
+    let speeds: Vec<f32> = p.flight.rounds.iter().map(|r| (r.v[0] - inherited[0]).hypot(r.v[1] - inherited[1])).collect();
     assert!(speeds.iter().all(|s| (s - p.guns[2].frag_speed_m_s).abs() < 1e-2));
-    let net = p.flight.rounds.iter().fold([0.0f32; 2], |a, r| [a[0] + r.v[0], a[1] + r.v[1]]);
+    let net = p.flight.rounds.iter().fold([0.0f32; 2], |a, r| [a[0] + r.v[0] - inherited[0], a[1] + r.v[1] - inherited[1]]);
     assert!(net[0].hypot(net[1]) < 0.02 * p.guns[2].frag_speed_m_s * frags as f32, "fragments spread evenly: net {net:?}");
 }
 
@@ -817,5 +849,128 @@ fn a_slowed_round_flies_its_speed_over_slow_a_tick() {
             gun.speed_m_s,
             gun.slow
         );
+    }
+}
+
+/// One drawn fragment flown by the viewer's laws (public/viewer/motion.js): gravity and Schiller-Naumann drag floored at
+/// Cd 1 in air at 300 K, the added mass of a sphere. From its seed it is first unburied along its direction of travel
+/// (debris.js `unbury`), then flown until it comes back under `top(x)`. Returns the launch point's rise to the peak,
+/// px, the range, px, and the time in the air, s.
+/// The top of a scene's bed at x, px.
+type Top<'a> = &'a dyn Fn(f32) -> f32;
+
+fn fly_fragment(e: &[f32; 6], rho: f32, top: Top) -> (f32, f32, f32) {
+    const AIR_RHO: f32 = 1.1614;
+    const AIR_MU: f32 = 1.846e-5;
+    let d = (e[5] % 32.0) * 1e-3;
+    let (mut x, mut y, mut vx, mut vy) = (e[1], e[2], e[3], e[4]);
+    let sp = vx.hypot(vy).max(1e-6);
+    for i in 0..=24 {
+        let (tx, ty) = (x + vx / sp * i as f32, y + vy / sp * i as f32);
+        if ty >= top(tx) {
+            (x, y) = (tx, ty);
+            break;
+        }
+    }
+    let (x0, base) = (x, top(x));
+    let (mut peak, mut t) = (y, 0.0f32);
+    let dt = 1.0 / 2000.0;
+    while t < 10.0 {
+        let v = vx.hypot(vy);
+        let re = AIR_RHO * v * d / AIR_MU;
+        let cd = if re > 0.0 { (24.0 / re * (1.0 + 0.15 * re.powf(0.687))).max(1.0) } else { 1.0 };
+        let k = 3.0 * AIR_RHO * cd * v / (4.0 * d * (rho + 0.5 * AIR_RHO));
+        vx -= k * vx * dt;
+        vy -= (k * vy + 9.81) * dt;
+        x += vx * dt / PIXEL_M;
+        y += vy * dt / PIXEL_M;
+        t += dt;
+        peak = peak.max(y);
+        if y < top(x) {
+            break;
+        }
+    }
+    (peak - base, (x - x0).abs(), t)
+}
+
+/// A rifle round into level sand (10 and 30 degrees below level) and into a 30 degree slope of it (level shot), eight
+/// seeds each (pixel-game-4#206, sand ejecta): per strike the matter outside the slab, the fragments drawn and their
+/// mass against it, their launch speeds, and flown by the viewer's laws their rise, range and time in the air, and
+/// the size they are drawn at (debris.js: the larger of 0.8 px and the diameter). Printed with `--nocapture`.
+#[test]
+fn the_sand_ejecta_table() {
+    let q = |a: &mut Vec<f32>, p: f32| {
+        a.sort_by(f32::total_cmp);
+        a.get(((a.len() as f32 - 1.0) * p).round() as usize).copied().unwrap_or(0.0)
+    };
+    let slope = |x: f32| if x < 200.0 { 30.0 } else { (30.0 + (x - 200.0) * 30f32.to_radians().tan()).min(130.0) };
+    let level = |_: f32| 40.0;
+    let scenes: [(&str, (f32, f32), f32, Top); 3] =
+        [("level -10", (40.0, 70.5), -10.0, &level), ("level -30", (40.0, 70.5), -30.0, &level), ("slope 30", (40.0, 60.5), 0.0, &slope)];
+    println!(
+        "{:10} {:>8} {:>6} {:>9} {:>22} {:>22} {:>22} {:>16} {:>6} {:>6}",
+        "into sand",
+        "budget g",
+        "frags",
+        "drawn mg",
+        "speed m/s p50/p90/max",
+        "rise px p50/p90/max",
+        "range px p50/p90/max",
+        "air s p50/max",
+        ">=5px",
+        ">=20px"
+    );
+    for (name, from, deg, top) in scenes {
+        let (mut budget, mut drawn, mut n) = (0.0f32, 0.0f32, 0usize);
+        let (mut speed, mut rise, mut range, mut air) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut drawn_px, mut seen5, mut seen20) = (Vec::new(), 0, 0);
+        for seed in 1..=8 {
+            let mut g = Grid::new(600, 140);
+            for x in 0..600 {
+                g.fill("sand", (x, 0), (x + 1, top(x as f32 + 0.5).round() as i32));
+            }
+            let rho = g.table.get(MaterialId(g.id("sand"))).unwrap().density_kg_m3;
+            let mut p = Play::new(seed).unwrap();
+            let gun = p.guns.iter().position(|g| g.name == "rifle").unwrap();
+            p.fire(gun, from.0, from.1, deg.to_radians());
+            for _ in 0..40 {
+                for f in p.fly(&mut g, TICK_S) {
+                    let Flown::Round { strike, .. } = f else { continue };
+                    budget += strike.carved.drawn_kg + strike.carved.undrawn_kg;
+                    drawn += strike.carved.drawn_kg;
+                    for e in strike.events.as_chunks::<6>().0.iter().filter(|e| e[0] == jp_play::impact::FRAG) {
+                        n += 1;
+                        speed.push(e[3].hypot(e[4]));
+                        let (r, l, t) = fly_fragment(e, rho, top);
+                        if r >= 5.0 {
+                            seen5 += 1;
+                        }
+                        if r >= 20.0 {
+                            seen20 += 1;
+                        }
+                        rise.push(r);
+                        range.push(l);
+                        air.push(t);
+                        drawn_px.push(((e[5] % 32.0) * 1e-3 / PIXEL_M).max(0.8));
+                    }
+                }
+            }
+        }
+        let s = |a: &mut Vec<f32>| format!("{:.2}/{:.2}/{:.2}", q(a, 0.5), q(a, 0.9), q(a, 1.0));
+        println!(
+            "{name:10} {:8.1} {:6.1} {:9.2} {:>22} {:>22} {:>22} {:>16} {:6.1} {:6.1}",
+            budget * 1e3 / 8.0,
+            n as f32 / 8.0,
+            drawn * 1e6 / 8.0,
+            s(&mut speed),
+            s(&mut rise),
+            s(&mut range),
+            format!("{:.2}/{:.2}", q(&mut air, 0.5), q(&mut air, 1.0)),
+            seen5 as f32 / 8.0,
+            seen20 as f32 / 8.0,
+        );
+        println!("{name:10} drawn px p50/max {:.2}/{:.2} (debris.js: max(0.8, d / 1.5 cm))", q(&mut drawn_px, 0.5), q(&mut drawn_px, 1.0));
+        assert!(n > 0 && n <= 8 * 2 * jp_play::impact::FRAGS_MAX, "{name}: fragments bounded");
+        assert!(drawn <= budget * (1.0 + 1e-5), "{name}: never more drawn than the budget");
     }
 }

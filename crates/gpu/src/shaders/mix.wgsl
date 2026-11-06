@@ -12,7 +12,7 @@
 // material id, 0 to 31 and 32 to 63.
 @group(0) @binding(7) var<storage, read_write> slipc: array<f32>;
 
-// The volume compacted grains in cell c gave up, in pixels (ADR 0096, `p2g.wgsl`).
+// The volume compacted grains in cell c gave up, in pixels (ADR 0102, `p2g.wgsl`).
 fn deficit(c: u32) -> f32 { return f32(acc[3u * (nu() + nv()) + c]) / FX; }
 
 // Relative density of cell (i, j) from its particles, mass over volume, 0 with none.

@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| material-mask munitions and exact edits (ADR 0096, objects checkpoint) | native flight/contact; GPU thermal exchange pending runtime verification | mask/edit/rolling laws shared; CPU matter oracle unchanged | bind calm bodies and the same typed object events; add paired environment heat exchange when CPU heat exists |
 | impact dust and wall-aware puff seeding (#176) | yes | no air field | carry the same soot/heat source and cell visibility test when the CPU gets air; fragment impulse law is shared jp-play |
 | shared bubble trails (#175) | jp-play state, WebGPU shell draws | game core shared; CPU viewer has no guns | bind the same native bubble snapshot; no GPU physics kernel needed |
 | water, one density | yes (ADR 0032) | yes | (origin CPU) |
@@ -63,7 +64,7 @@ section.
 | film boiling and nitrogen (ADR 0077): a film-boiling liquid's face conductivity max(k, film h / 2); nitrogen vapour in the steam slot | yes: heat rows (`heat.rs`) | no (no CPU heat): liquid nitrogen is a thin liquid at 807 kg/m3 that floats and never boils | with CPU heat: none beyond it, the film is a row value |
 | the overhead band (ADR 0078): over the grid's top no grid, ballistic flight with drag, back through the edge, removed past 2 world heights | yes: `g2p.wgsl` `fly`, early returns in the per-particle kernels, `pour.wgsl` `out` | yes: `jp-matter` `band.rs`, split and merged around the substep | done on both paths in the same branch |
 | carried pieces (ADR 0086): a liquid row `carries` a grain at `carries_share`; two-pixel pieces held as one by shape matching; baked beans | yes: `beans.wgsl`, `Part.b`/`Part.r`, spawned on the live pour, hose and pen | sauce only: `carries` ignored, the row is a viscous liquid | small (a piece id on the CPU particle, the spawn, four loops after the gather); not while the CPU is frozen |
-| compaction (ADR 0096): a one-way compression line per grain row, each particle's volume `s^3 exp(dilation)` | yes: `p2g.wgsl` weight and deficit, `grid.wgsl` occupancy, `mix.wgsl` and `friction.wgsl` rho, `friction.wgsl compact`; dilation in `Part.r` | yes: `compact.rs`, `grid.rs classify`, `transfer.rs` | done on both paths in the same branch. CPU settling turns a compacted grain into a whole loose pixel; the extra particles a full pixel cannot take stay awake |
+| compaction (ADR 0102): a one-way compression line per grain row, each particle's volume `s^3 exp(dilation)` | yes: `p2g.wgsl` weight and deficit, `grid.wgsl` occupancy, `mix.wgsl` and `friction.wgsl` rho, `friction.wgsl compact`; dilation in `Part.r` | yes: `compact.rs`, `grid.rs classify`, `transfer.rs` | done on both paths in the same branch. CPU settling turns a compacted grain into a whole loose pixel; the extra particles a full pixel cannot take stay awake |
 
 - Flour (#163): optional grain_diameter_m and particle_density_kg_m3 are shared table data. GPU g2p uses
   Ferguson/Church (ADR0038) for measured rows; CPU still uses pixel-blob slip. Backport is the same optional law

@@ -1,4 +1,4 @@
-// Stills of a deep snow pile before and after it squishes under its own weight (ADR 0096, pixel-game-4#180): a block
+// Stills of a deep snow pile before and after it squishes under its own weight (ADR 0102, pixel-game-4#180): a block
 // of snow 100 px wide and 200 px (3 m) tall placed at rest on the sandbox floor while paused, shot eight ticks in, once it has all spawned, then
 // after `wait` seconds running. Run against the branch and against master to set the two side by side. The numbers
 // are the cases' (data/cases/32-compaction.toml); these are for the look.

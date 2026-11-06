@@ -37,7 +37,7 @@ material = "snow"
 id = "snow/column"
 category = "snow"
 title = "a block of snow stands"
-about = "A vertical cut in cohesive matter stands to H_c = (4 c / rho g) tan(45 + phi / 2): 4.0 m for snow at 210 kg/m3, phi 38, c 1 kPa, so a 0.48 m block at 1.5 cm stands. It still squishes: Abele & Gow's line (ADR 0096) integrated down 32 px drops the top 3.6 px."
+about = "A vertical cut in cohesive matter stands to H_c = (4 c / rho g) tan(45 + phi / 2): 4.0 m for snow at 210 kg/m3, phi 38, c 1 kPa, so a 0.48 m block at 1.5 cm stands. It still squishes: Abele & Gow's line (ADR 0102) integrated down 32 px drops the top 3.6 px."
 world = [120, 50]
 seconds = 4
 [[case.do]]

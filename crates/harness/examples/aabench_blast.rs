@@ -100,6 +100,9 @@ impl World {
 }
 
 impl Matter for World {
+    fn table(&self) -> &jp_materials::Table {
+        &self.sim.table
+    }
     fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }

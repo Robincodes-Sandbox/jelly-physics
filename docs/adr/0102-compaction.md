@@ -1,4 +1,4 @@
-# 0096 Compaction: a one-way compression line per grain row
+# 0102 Compaction: a one-way compression line per grain row
 
 2026-11-06, compaction, pixel-game-4#180 (related #165). Amends ADR 0010, which made grains incompressible and
 retired the dilation bank.

@@ -35,7 +35,7 @@ pub struct Points {
     pub mass_kg: Vec<f32>,
     /// J/kg from 20 C (ADR 0045).
     pub enthalpy: Vec<f32>,
-    /// ln(V / V_loose) (ADR 0096); 0 for a settled pixel.
+    /// ln(V / V_loose) (ADR 0102); 0 for a settled pixel.
     pub dilation: Vec<f32>,
     pub id: Vec<Option<u32>>,
     pub particles: usize,
@@ -105,7 +105,7 @@ pub struct Tracker {
     heat_first_j: Option<f64>,
     /// All the loose matter's mass at the first sample, kg (`mass_kept`).
     mass_first_kg: Option<f64>,
-    /// `mass_worst` (ADR 0096): the matter's mass summed after every tick, and the largest share it has moved by.
+    /// `mass_worst` (ADR 0102): the matter's mass summed after every tick, and the largest share it has moved by.
     pub mass_each_tick: bool,
     mass_worst: f64,
     /// The air's tallies summed since the start (ADR 0052): out through its open sides and top, heat J then fuel,
@@ -477,7 +477,7 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "heat_mass_j" => tr.heat_mass_j,
         // All the matter's mass over its mass at the first sample (pixel-game-4#149): 1 when mass is kept through a change of form.
         "mass_worst" => tr.mass_worst,
-        // Mass over the region's pixels as a 1.5 cm cube each, kg/m3 (ADR 0096): a band of a column's density.
+        // Mass over the region's pixels as a 1.5 cm cube each, kg/m3 (ADR 0102): a band of a column's density.
         "density_kg_m3" => {
             let [x0, y0, x1, y1] = f.region.ok_or(format!("{name}: needs a region"))?;
             let col: Vec<usize> = (0..p.x.len()).filter(|&k| p.x[k] >= x0 && p.x[k] < x1 && f.material.is_none_or(|id| p.material[k] == id)).collect();

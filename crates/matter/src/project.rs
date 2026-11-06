@@ -9,7 +9,7 @@ use jp_base::par::{self, Shared};
 use jp_materials::MatterSettings;
 
 /// An enclosed cell this little under full is left alone by the density correction; only compaction makes one (ADR
-/// 0096). 5 %, the layering scatter of a resting column's density in 10 px bands. As grid.wgsl's.
+/// 0102). 5 %, the layering scatter of a resting column's density in 10 px bands. As grid.wgsl's.
 const DEADBAND: f32 = 0.05;
 
 /// The connected components of matter cells, and which have no air beside them. Such a pocket (liquid shut in by

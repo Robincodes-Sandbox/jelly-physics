@@ -144,11 +144,16 @@ pub struct Material {
     /// Zero for `impact_pa`; nothing `impact_pa` never breaks is dug.
     #[serde(default)]
     pub crater_pa: f32,
+    /// Sparks (pixel-game-4#206): the mean number of glowing flecks a 5.56 mm round (4 g at 900 m/s, 1620 J) throws
+    /// when all its energy goes into this material; a strike spends a share of that and throws that share of these.
+    /// Zero for what throws none (wood, soil, sand, snow, ice, every liquid).
+    #[serde(default)]
+    pub sparks_per_hit: f32,
     /// Pore flow (pixel-game-4#160 stage 0): a grain's intrinsic permeability, m2. A liquid in a cell mostly of grains
     /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
     #[serde(default)]
     pub permeability_m2: f32,
-    /// Compaction (ADR 0096, `compaction.rs`): the void ratio at the row's density, the compression index, the
+    /// Compaction (ADR 0102, `compaction.rs`): the void ratio at the row's density, the compression index, the
     /// stress where the line bends, Pa, and the densest it packs. Zero index: it does not compact.
     #[serde(default)]
     pub void_ratio: f32,

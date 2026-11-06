@@ -1,4 +1,4 @@
-//! Compaction (ADR 0096): a grain row's normal compression line, e = e0 - Cc log10(1 + sigma/sigma_c), as the volume
+//! Compaction (ADR 0102): a grain row's normal compression line, e = e0 - Cc log10(1 + sigma/sigma_c), as the volume
 //! ratio J = V/V_loose = (1 + e)/(1 + e0) = 1 - b ln(1 + sigma/sigma_c), held at or above rho/rho_dense.
 
 use crate::Material;

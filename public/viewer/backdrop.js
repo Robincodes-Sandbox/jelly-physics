@@ -1,6 +1,7 @@
 // The sandbox's backdrop (pixel-game-4#50, #177) behind the engine's canvas, which draws its air clear
-// (`view.clear_air`, as the demo's #13 backdrop). A choice of three, each a module in backdrops/: the underground hall
-// (the default), a snowy mountain range under a churning sky with monoliths afloat, and a forest dropping leaves.
+// (`view.clear_air`, as the demo's #13 backdrop). A choice of four, each a module in backdrops/: the underground hall
+// (the default), a snowy mountain range under a churning sky with monoliths afloat, a forest dropping leaves, and a
+// red room of curtains, a zigzag floor and still figures (lodge, #203).
 // Every layer is built once from a fixed seed, a pixel a play pixel, value-dithered on a 4x4 Bayer grid (kit.js), and
 // is its own element the compositor moves: the pointer over the page slides each layer a few play pixels by its
 // depth, eased; a haze drifts, a monolith bobs. Static layers draw nothing a frame; the few animated ones (a sky, the
@@ -12,8 +13,9 @@ import { MARGIN, clamp } from './backdrops/kit.js';
 import * as hall from './backdrops/hall.js';
 import * as mountain from './backdrops/mountain.js';
 import * as forest from './backdrops/forest.js';
+import * as lodge from './backdrops/lodge.js';
 
-const KINDS = { hall, mountain, forest };
+const KINDS = { hall, mountain, forest, lodge };
 export const NAMES = Object.keys(KINDS);
 // The eased offset's time constant, seconds.
 const EASE_S = 0.45;

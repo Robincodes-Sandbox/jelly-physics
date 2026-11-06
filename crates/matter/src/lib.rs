@@ -102,7 +102,7 @@ pub struct MatterSolver {
     mac: Mac,
     warm: granular::Warm,
     shift: Vec<[f32; 4]>,
-    /// Compaction (ADR 0096): each material's line, and each particle's volume over a loose pixel's this substep.
+    /// Compaction (ADR 0102): each material's line, and each particle's volume over a loose pixel's this substep.
     lines: Vec<Option<jp_materials::Line>>,
     ratio: Vec<f32>,
     slip: Vec<f32>,

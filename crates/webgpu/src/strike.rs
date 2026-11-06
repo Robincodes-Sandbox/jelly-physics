@@ -19,6 +19,9 @@ pub(crate) struct Sensed {
     /// tick it was asked for at.
     pub(crate) copy: Vec<f32>,
     pub(crate) copy_tick: f64,
+    environment: Vec<jp_gpu::EnvironmentRequest>,
+    pub(crate) replies: std::collections::BTreeMap<u64, jp_gpu::EnvironmentRequest>,
+    pub(crate) retired_heat_j: f64,
 }
 
 /// The live solver as the game's matter: the ground from the sim's record, the loose matter from the copy.
@@ -29,6 +32,49 @@ pub(crate) struct World<'a> {
 }
 
 impl Matter for World<'_> {
+    fn thermal_exchange(&mut self, r: jp_play::object::ThermalRequest) -> jp_play::object::ThermalReply {
+        let ack = self.sensed.replies.remove(&r.id);
+        let mut out = jp_play::object::ThermalReply {
+            received_j: ack.as_ref().map_or(0.0, |a| a.reply[0]),
+            wind_m_s: ack.as_ref().map_or([0.0; 2], |a| [a.reply[2], a.reply[3]]),
+            submitted: false,
+            has_wind: ack.is_some(),
+        };
+        if !self.live.environment_busy() && self.sensed.environment.len() < jp_gpu::ENV_MAX && r.id <= u64::from(u32::MAX) {
+            self.sensed.environment.push(jp_gpu::EnvironmentRequest {
+                id: r.id as u32,
+                x_m: r.at_m[0],
+                y_m: r.at_m[1],
+                cos: r.axis[0],
+                sin: r.axis[1],
+                half_length_m: r.half_size_m[0],
+                half_width_m: r.half_size_m[1],
+                casing_k: r.casing_k + out.received_j / r.capacity_j_k,
+                capacity_j_k: r.capacity_j_k,
+                conductance_dt_j_k: r.conductance_dt_j_k,
+                surface_area_dt_m2_s: r.surface_area_dt_m2_s,
+                reply: [0.0; 5],
+            });
+            out.submitted = true;
+        }
+        out
+    }
+    fn table(&self) -> &jp_materials::Table {
+        &self.sim.table
+    }
+    fn body_insert(&mut self, mask: jp_bodies::Mask, pose: jp_bodies::Pose) -> Result<u32, jp_bodies::Mask> {
+        let id = self.sim.bodies.next_id();
+        if self.sim.bodies.restore(&self.sim.table, &self.sim.settings, id, mask.clone(), pose).is_some() { Ok(id) } else { Err(mask) }
+    }
+    fn body_state(&self, id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
+        self.sim.bodies.get(id).map(|(b, p)| (b.mass, p))
+    }
+    fn body_mask(&self, id: u32) -> Option<&jp_bodies::Mask> {
+        self.sim.bodies.get(id).map(|(b, _)| &b.mask)
+    }
+    fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        self.sim.bodies.take(id)
+    }
     fn size(&self) -> (i32, i32) {
         (self.sensed.w, self.sensed.h)
     }
@@ -147,6 +193,15 @@ impl GpuView {
 
     /// Asks for a particle copy and folds in one that has landed; once a frame keeps the loose map a few frames old.
     pub fn sense(&mut self) {
+        if let Some(replies) = self.live.take_environment() {
+            for r in replies {
+                if self.play.flight.nades.iter().any(|n| n.id == u64::from(r.id)) {
+                    self.sensed.replies.insert(u64::from(r.id), r);
+                } else {
+                    self.sensed.retired_heat_j += f64::from(r.reply[0]);
+                }
+            }
+        }
         if let Some((tick, parts, materials)) = self.live.take_particles() {
             let s = self.sim.settings.pixel_size_m;
             let g = &mut self.sensed;
@@ -177,6 +232,17 @@ impl GpuView {
         out
     }
 
+    /// The material at world pixel (x, y) as the game sees it (ground, else the loose matter of the last copy), 0 for
+    /// empty or outside: what a piece meets, for its drag, buoyancy, bounce and cooling (pixel-game-4#206).
+    pub fn material_at(&mut self, x: i32, y: i32) -> u16 {
+        let (w, h) = (self.sensed.w, self.sensed.h);
+        if x < 0 || y < 0 || x >= w || y >= h {
+            return 0;
+        }
+        let (world, _) = self.world();
+        world.at(x, y).material
+    }
+
     /// Material names, families, restitution and colours as JSON, for the page's chips and its tool bar.
     pub fn materials(&self) -> String {
         let t = &self.sim.table;
@@ -189,9 +255,21 @@ impl GpuView {
                     Family::Granular => "granular",
                 };
                 let [r, g, b] = m.colour_rgb;
+                // The columns the page's pieces and sparks move and cool by (pixel-game-4#206): a grain's own density
+                // beside the bulk, friction as Coulomb's mu, the liquid's viscosity, the heat columns.
                 format!(
-                    r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{},"density":{}}}"#,
-                    m.name, m.restitution, m.impact_pa, m.density_kg_m3
+                    r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{},"density":{},"particle_density":{},"friction":{},"viscosity":{},"specific_heat":{},"conductivity":{},"emissivity":{},"temperature":{}}}"#,
+                    m.name,
+                    m.restitution,
+                    m.impact_pa,
+                    m.density_kg_m3,
+                    m.particle_density_kg_m3,
+                    m.friction_angle_deg.to_radians().tan(),
+                    m.viscosity_pa_s,
+                    m.specific_heat_j_kg_k,
+                    m.conductivity_w_m_k,
+                    m.emissivity,
+                    m.temperature_c
                 )
             })
             .collect();
@@ -227,8 +305,8 @@ impl GpuView {
     /// flight after it; x, y, fuse, heading rad and what it is (0 a grenade in flight, 1 a rocket coasting, 2 a rocket
     /// burning, 3 a grenade seated in what it struck) of each grenade; then a record per round flown (1, id, mass kg, x0, y0, speed at
     /// the start m/s, ricochet 0 or 1, done 0 or 1, then n and the n numbers of its strike: x, y, vx, vy, and six
-    /// an event, as `jp_play::Strike::floats`) per burst (2, x, y, 10, then its charge's energy, bonds, throw, heat and air
-    /// J, cells broken, kg moved, the throw m/s, the crater's reach m and loose pixels thrown) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
+    /// an event, as `jp_play::Strike::floats`) per burst (2, x, y, 11, then its charge's energy, bonds, throw, heat and air
+    /// J, cells broken, kg moved, the throw m/s, the crater's reach m loose pixels thrown and fragment kinetic J) and per muzzle blast (3, x, y, aim rad, n, then n numbers of events).
     /// The strikes' puffs (a crater's fines, a muzzle's smoke) go into the engine's air for the next tick too.
     pub fn fly(&mut self) -> Vec<f32> {
         let dt = self.tick_s;
@@ -258,7 +336,7 @@ impl GpuView {
                     out.extend(s);
                 }
                 Flown::Blast { at, blast: b } => {
-                    out.extend_from_slice(&[2.0, at[0], at[1], 10.0]);
+                    out.extend_from_slice(&[2.0, at[0], at[1], 11.0]);
                     out.extend(
                         [
                             b.energy_j,
@@ -271,6 +349,7 @@ impl GpuView {
                             f64::from(b.throw_m_s),
                             f64::from(b.reach_m),
                             f64::from(b.loose),
+                            b.fragment_j,
                         ]
                         .map(|v| v as f32),
                     );
@@ -292,6 +371,10 @@ impl GpuView {
         let s = self.sim.settings.pixel_size_m;
         for e in puffs {
             self.live.puff(e[1] * s, e[2] * s, e[3] * s, e[4], e[5]);
+        }
+        if !self.sensed.environment.is_empty() {
+            assert!(self.live.queue_environment(&self.sensed.environment), "validated environment batch refused");
+            self.sensed.environment.clear();
         }
         out
     }

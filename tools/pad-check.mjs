@@ -160,11 +160,14 @@ try {
     // The launcher: RT fires a grenade, which flies and then goes off.
     if (tiles.includes('launcher')) {
       await onWheel('launcher');
-      const f0 = await dom(() => jpGuns.fired), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
+      // An input check: within 200 ms of RT the engine launched a grenade. Whether it is still airborne then is the
+      // world's business (aimed down through a hole the rifle just shot it leaves the box and bursts, #174); its mass
+      // and retirement are the native laws'.
+      const f0 = await dom(() => jpGuns.launched), b0 = await dom(() => jpGuns.stats.blasts ?? 0);
       await button(B.RT, 1); await wait(200);
-      const flying = await dom(() => jpGuns.nades?.length ?? 0);
+      const launched = (await dom(() => jpGuns.launched)) - f0, flying = await dom(() => jpGuns.nades?.length ?? 0);
       await button(B.RT, 0);
-      check('launcher: RT fires a grenade', (await dom(() => jpGuns.fired)) > f0 && flying > 0, { flying });
+      check('launcher: RT fires a grenade', launched > 0, { launched, flying });
       // Slowed to a quarter in flight (#178): waits for the blast, 6 s at most.
       for (let k = 0; k < 60 && (await dom(() => jpGuns.stats.blasts ?? 0)) <= b0; k++) await wait(100);
       check('launcher: it goes off', (await dom(() => jpGuns.stats.blasts ?? 0)) > b0, { blasts: await dom(() => jpGuns.stats.blasts) });

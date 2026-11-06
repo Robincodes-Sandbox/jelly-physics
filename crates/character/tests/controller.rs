@@ -48,6 +48,9 @@ impl Grid {
 }
 
 impl Matter for Grid {
+    fn table(&self) -> &Table {
+        &self.table
+    }
     fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }

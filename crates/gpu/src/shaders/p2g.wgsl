@@ -3,7 +3,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 // [u weight | u momentum | v weight | v momentum | u density excess | v density excess | cell volume deficit], fixed
 // point. Weight and excess are by volume, momentum by mass, as jp-matter's scatter: velocity is momentum over weight
-// plus excess. A compacted grain (ADR 0096) weighs J of a pixel's volume and its excess makes up the rest of its mass;
+// plus excess. A compacted grain (ADR 0102) weighs J of a pixel's volume and its excess makes up the rest of its mass;
 // its cell's deficit is 1 - J, so the cell's volume is its count less that.
 @group(0) @binding(3) var<storage, read_write> acc: array<atomic<i32>>;
 @group(0) @binding(4) var<storage, read_write> count: array<atomic<u32>>;
