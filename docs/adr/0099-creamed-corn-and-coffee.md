@@ -7,8 +7,9 @@ Status: accepted on the branch `twinpeaks`, 2026-11-06 (ticket pixel-game-4#204)
 
 Robin, voice note 6 Nov: "for Twin Peaks mode, which will be a URL parameter, there's only four materials. There's the
 weird corn stuff. There's oil, there is coffee, and something else." Then: "oil should just be crude, like the tar pit
-in the forest", so the oil place is the `crude` row, already in the table (900 kg/m3, 0.5 Pa s). Creamed corn and
-coffee are not. The fourth, Douglas fir, is the `wood` row (below). And "garmonbozia" for the corn (below).
+in the forest", so the oil place was the `crude` row. Superseded 6 Nov (#252): the oil place is now `engine oil`, a row added for it
+(used SAE 30, 880 kg/m3, 0.2 Pa s, sources in its `source`), shown "scorched engine oil"; coffee is shown "coffee (black)".
+Creamed corn and coffee are new rows. The fourth, Douglas fir, is the `wood` row (below). And "garmonbozia" for the corn (below).
 
 ## Decision
 
@@ -91,3 +92,9 @@ GPU, 6 Nov 2026, under four other agents' load (ms per tick are not compared).
 Coffee needs nothing beyond heat (backport ledger: heat). Creamed corn on the CPU is the cream alone, as baked beans'
 sauce: `carries` is ignored and the CPU has no shear-rate step, so it pours as a 110 Pa s liquid. The kernels follow
 ADR 0086's backport row.
+
+
+## Amendment, #252 (6 Nov)
+
+The case `twinpeaks/crude-on-coffee` is now `twinpeaks/engine-oil-on-coffee` (engine oil, 880 kg/m3, 0.2 Pa s). Its
+numbers above are the crude's. Steam as a fourth place is not placeable without new physics: see docs/plans/twinpeaks.md.

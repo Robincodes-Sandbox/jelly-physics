@@ -8,7 +8,7 @@ weird corn stuff. There's oil, there is coffee, and something else." The fourth 
 `?twinpeaks` (or `?twinpeaks=1`) makes a session whose palette holds four materials on digits 1 to 4:
 
 1. creamed corn, shown as "garmonbozia" (new: a liquid carrying corn kernel pieces, ADR 0099)
-2. crude (the existing row; was oil until Robin, 6 Nov: "oil should just be crude, like the tar pit in the forest")
+2. engine oil, shown "scorched engine oil" (#252; was crude, before that oil)
 3. coffee (new: a liquid poured at 85 C, ADR 0099)
 4. douglas fir (the existing `wood` row, shown under that name in this mode)
 
@@ -86,3 +86,26 @@ to 0 by 2.6 s; key, palette click and radial each show it with the display name;
 motion 1.00 to 1.9 s then 0.00, no steps between; none on load, none on the plain URL. twinpeaks-check asserts the
 card. Step 3 done (d081a60): the lodge redrawn as a 2:1 iso corner from The Return's Part 2 stills, references,
 design and how close each figure is in docs/plans/lodge.md. All three wait on Robin's look (`tix review` 212, 213).
+
+## Third round (#252, 6 Nov): coffee (black), scorched engine oil, steam
+
+Robin, 6 Nov: "twin peaks scene change coffee to coffee (black) and oil should be burnt engine oil (check spelling in
+twin peaks lore) find a 4th liquid, not wood", then "actually make it steam. does that fit?". Lore: "scorched engine
+oil" is the Log Lady's jar Cooper and Truman name in the season 2 finale, and it marks the Lodge entrance in
+Glastonbury Grove. This supersedes "oil should just be crude" above.
+
+1. Coffee is shown "coffee (black)" (FACTS and the name card); the row stays `coffee`.
+2. The oil place is a new row `engine oil` (data/materials.toml, appended): used SAE 30, 880 kg/m3 (860 to 885 across
+   new and used engine-oil blends, Acta Univ. Agri. Silvic. Mendel. Brun. 2013), 0.2 Pa s at 20 C (SAE 30 is about
+   0.1 Pa s at 40 C; roughly double at 25 C, my estimate), near black. No boil or burn modelled. Still lighter than
+   coffee (973). Shown "scorched engine oil". The case is `twinpeaks/engine-oil-on-coffee` (was crude-on-coffee).
+   No existing row fitted: `oil` is kerosene (830 kg/m3, 3 mPa s), `crude` is 0.5 Pa s.
+3. Steam: not placeable without new physics, so the fourth place is still douglas fir for now. How steam exists:
+   there is no material row. It is a mass field in the air grid (slot STEAM, `air.wgsl`), made only when a row with
+   `vapour = "steam"` (water, coffee) boils at 100 C; the heat pass moves that mass out of the matter into the air.
+   It is shown only as fog once it falls below 100 C (hot steam is clear, ADR 0052), carries no volume (MATERIALS.md
+   F1), and never condenses (F16). The palette places matter (particles); nothing lets a tool write into the air grid.
+   What it would take: an air-source tool or a gas row that deposits steam mass at 100 C or more in the air cells under
+   the brush (a heat.rs/air.wgsl input and a mass ledger entry so mass stays exact), plus a hot-steam look, since it is
+   invisible above 100 C. Boiling the coffee with the heat tool already makes real steam.
+4. Namecard and FACTS use the display names above.

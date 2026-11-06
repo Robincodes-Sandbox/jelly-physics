@@ -766,3 +766,22 @@ boil_c = 100.0
 vapour_latent_j_kg = 2.257e6
 vapour = "steam"
 source = "brewed black coffee, about 1.3 percent dissolved solids (SCA brewing range 1.15 to 1.45 percent, from memory, unchecked), so water's properties at 85 C: 968.6 kg/m3 (CRC density of water) and about 4 kg/m3 for the solids (my estimate, unchecked), 0.33 mPa s, c 4200 J/kg K, k 0.67 W/m K (water at 85 C, IAPWS values from memory, unchecked); poured at 85 C, a fresh pot's serving temperature, about 80 to 85 C as surveys of coffee serving temperature report (from memory, unchecked); boils at 100 C to steam with water's latent heat; does not freeze, the phase pair would need its own frozen row; absorption chosen for the look, not measured"
+
+# pixel-game-4#252: the Twin Peaks mode's oil place, "scorched engine oil" (the Log Lady's jar, season 2 finale; the
+# Lodge entrance in Glastonbury Grove). Used motor oil of SAE 30 grade, a row of its own: oil is kerosene thin and crude
+# 0.5 Pa s, and neither is an engine oil.
+[[material]]
+name = "engine oil"
+family = "liquid"
+density_kg_m3 = 880.0
+expansion_per_k = 7.0e-4   # ADR 0074: mineral oil 7 to 9e-4 /K
+viscosity_pa_s = 0.2
+colour_rgb = [34, 26, 18]
+deep_rgb = [8, 6, 4]
+absorption_per_m = 60.0    # used oil is near black within a few pixels
+colour_spread = 0.0
+specific_heat_j_kg_k = 1900.0
+conductivity_w_m_k = 0.14
+emissivity = 0.9
+temperature_c = 20.0
+source = "used SAE 30 motor oil: density 860 to 885 kg/m3 across new and used engine-oil blends measured from -10 to 60 C (Acta Universitatis Agriculturae et Silviculturae Mendelianae Brunensis, Jan 2013, https://actavia.mendelu.cz/pdfs/acu/2013/01/14.pdf, abstract read), 880 taken; SAE 30 is about 100 mPa s at 40 C and 10 to 12 at 100 C (num8ers.com viscosity conversion page via search), and a mineral oil roughly doubles in viscosity from 40 to 25 C (my estimate, unchecked), so 0.2 Pa s; c 1900 J/kg K, k 0.14 W/m K and emissivity as crude's, mineral-oil handbook values from memory, unchecked; colour black-brown as used oil, for the look; no boiling or burning modelled (a lubricant's flash point is above 200 C, vapour constants unchecked), so it does not light; the lore name is scorched engine oil (pixel-game-4#252)"
