@@ -143,7 +143,7 @@ export function mount(after, place, view, { world, front, paused, changed } = {}
   document.body.append(sight);
   hud = document.createElement('div');
   hud.className = 'ctl-hud';
-  hud.style.cssText = 'position:fixed;pointer-events:none;z-index:5;transform:translate(-50%,0);font:11px/1.35 ui-monospace,monospace;color:#d8d8d8;background:rgba(14,16,22,.72);padding:3px 6px;white-space:nowrap';
+  hud.style.cssText = 'position:fixed;left:12px;bottom:12px;pointer-events:none;z-index:5;font:11px/1.35 ui-monospace,monospace;color:#d8d8d8;background:rgba(14,16,22,.72);padding:3px 6px;white-space:nowrap';
   hud.hidden = true;
   document.body.append(hud);
   rebuild();
@@ -226,8 +226,6 @@ function drawHud(b) {
     return `<div style="opacity:${i === st.sel ? 1 : 0.55}">${i === st.sel ? '&gt;' : '&nbsp;'} ${i + 1} ${w.name}${mag} <span style="color:${ready === 'ready' ? '#9fd88f' : '#ffb05c'}">${ready}</span></div>`;
   }).join('');
   if (text !== lastHud) { hud.innerHTML = text; lastHud = text; hud.title = st.weapons.map((w) => BLURB[w.row] ?? w.name).join('; '); }
-  const p = host.place(b.x, b.y - 18);
-  if (p) { hud.style.left = `${p[0]}px`; hud.style.top = `${p[1]}px`; }
 }
 
 // The pad, while a host is driven (gamepad.js): the left stick's x drives, the right stick's y lays the gun.

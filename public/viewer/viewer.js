@@ -847,7 +847,7 @@ function frame(now) {
   // Paused, the stroke and the eraser still follow the pointer.
   if (pane && !pane.view && paused && (mode === 'draw' || pointer.erase)) tool(pane.h);
   if (pane?.guns) pane.guns.draw(true);
-  overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside, pointer.down, pointer.erase, heatSign);
+  overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside && !control.driving(), pointer.down, pointer.erase, heatSign);
   requestAnimationFrame(frame);
 }
 
