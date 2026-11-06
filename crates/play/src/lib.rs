@@ -62,6 +62,8 @@ pub struct Props {
     pub impact_pa: f32,
     /// Energy a cubic metre takes to dig out under a blast, J/m³; zero for `impact_pa` (pixel-game-4#89).
     pub crater_pa: f32,
+    /// Mean sparks a rifle round's whole energy throws off this, at the reference energy (pixel-game-4#206).
+    pub sparks_per_hit: f32,
     pub density_kg_m3: f32,
     pub restitution: f32,
     /// What a broken pixel of this becomes.
@@ -84,6 +86,7 @@ impl Props {
         Some(Props {
             impact_pa: m.impact_pa,
             crater_pa: m.crater_pa,
+            sparks_per_hit: m.sparks_per_hit,
             density_kg_m3: m.density_kg_m3,
             restitution: m.restitution,
             debris,

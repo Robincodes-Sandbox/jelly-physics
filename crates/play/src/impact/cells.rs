@@ -130,10 +130,23 @@ pub(super) fn chip(
     events.extend_from_slice(&[CHIP, cx, cy, v[0], v[1], f32::from(into)]);
 }
 
-pub(super) fn sparks(events: &mut Vec<f32>, draws: &mut Draws, (x, y): (f32, f32), (dx, dy): (f32, f32), n: usize) {
+/// How many sparks `spent_j` dissipated on a material of `per_hit` throws: its mean scaled by the energy, spread by
+/// [`SPARK_COUNT_SPREAD`], and rounded by a draw so the mean holds exactly (floor of x plus a unit draw averages x).
+pub(super) fn spark_count(draws: &mut Draws, per_hit: f32, spent_j: f32) -> usize {
+    if per_hit <= 0.0 || spent_j.is_nan() || spent_j <= 0.0 {
+        return 0;
+    }
+    let mean = per_hit * spent_j / SPARK_REF_J;
+    let x = mean * (1.0 + SPARK_COUNT_SPREAD * (2.0 * draws.unit() - 1.0));
+    (x + draws.unit()).floor().max(0.0) as usize
+}
+
+/// `n` sparks from (x, y) in a cone about (dx, dy); the event's last number is the struck material, whose columns the
+/// page flies and cools them by.
+pub(super) fn sparks(events: &mut Vec<f32>, draws: &mut Draws, (x, y): (f32, f32), (dx, dy): (f32, f32), n: usize, material: u16) {
     for _ in 0..n {
         let a = (draws.unit() - 0.5) * 2.0 * SPARK_SPREAD_RAD;
         let v = SPARK_MIN_M_S + SPARK_DRAW_M_S * draws.unit();
-        events.extend_from_slice(&[SPARK, x, y, (dx * a.cos() - dy * a.sin()) * v, (dx * a.sin() + dy * a.cos()) * v, 0.0]);
+        events.extend_from_slice(&[SPARK, x, y, (dx * a.cos() - dy * a.sin()) * v, (dx * a.sin() + dy * a.cos()) * v, f32::from(material)]);
     }
 }

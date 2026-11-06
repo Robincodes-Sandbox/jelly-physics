@@ -177,6 +177,17 @@ impl GpuView {
         out
     }
 
+    /// The material at world pixel (x, y) as the game sees it (ground, else the loose matter of the last copy), 0 for
+    /// empty or outside: what a piece meets, for its drag, buoyancy, bounce and cooling (pixel-game-4#206).
+    pub fn material_at(&mut self, x: i32, y: i32) -> u16 {
+        let (w, h) = (self.sensed.w, self.sensed.h);
+        if x < 0 || y < 0 || x >= w || y >= h {
+            return 0;
+        }
+        let (world, _) = self.world();
+        world.at(x, y).material
+    }
+
     /// Material names, families, restitution and colours as JSON, for the page's chips and its tool bar.
     pub fn materials(&self) -> String {
         let t = &self.sim.table;
@@ -189,9 +200,21 @@ impl GpuView {
                     Family::Granular => "granular",
                 };
                 let [r, g, b] = m.colour_rgb;
+                // The columns the page's pieces and sparks move and cool by (pixel-game-4#206): a grain's own density
+                // beside the bulk, friction as Coulomb's mu, the liquid's viscosity, the heat columns.
                 format!(
-                    r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{},"density":{}}}"#,
-                    m.name, m.restitution, m.impact_pa, m.density_kg_m3
+                    r#"{{"id":{id},"name":"{}","family":"{fam}","restitution":{},"rgb":[{r},{g},{b}],"impact_pa":{},"density":{},"particle_density":{},"friction":{},"viscosity":{},"specific_heat":{},"conductivity":{},"emissivity":{},"temperature":{}}}"#,
+                    m.name,
+                    m.restitution,
+                    m.impact_pa,
+                    m.density_kg_m3,
+                    m.particle_density_kg_m3,
+                    m.friction_angle_deg.to_radians().tan(),
+                    m.viscosity_pa_s,
+                    m.specific_heat_j_kg_k,
+                    m.conductivity_w_m_k,
+                    m.emissivity,
+                    m.temperature_c
                 )
             })
             .collect();
