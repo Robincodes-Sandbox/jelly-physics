@@ -17,6 +17,7 @@ use web_sys::HtmlCanvasElement;
 mod game_probe;
 mod laser;
 mod strike;
+mod tank;
 
 #[wasm_bindgen]
 pub struct GpuView {

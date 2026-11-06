@@ -12,6 +12,7 @@ import * as rings from './wheel.js';
 import * as menu from './menu.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
+import * as control from './control.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
@@ -525,7 +526,8 @@ async function start(bytes) {
   if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
-      (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY);
+      (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY,
+      (x, y, f) => view && SCALE >= 10 && control.tank(view, x, y, f));
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
@@ -985,6 +987,7 @@ backdrop.choose(saved.backdrop);
 const bkd = dropdown($('bkd'), pickBackdrop);
 bkd.show(backdrop.current());
 function pickBackdrop(n) { backdrop.use(n); bkd.show(backdrop.current()); }
+control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect(); return r && [r.left + (x - jp.jp_view_x0(pane.h)) * r.width / pane.w, r.top + (pane.ht - (y - jp.jp_view_y0(pane.h))) * r.height / pane.ht]; }, () => pane?.view);
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
 if (DENSITIES.includes(saved.density)) density = saved.density;
