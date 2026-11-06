@@ -3,7 +3,7 @@
 Hand-over. Stopped at the weekly usage cap (95%) before any behaviour change; nothing here is merged and no
 measurement has completed yet. Brief: `docs/plans/round-two-claude.md` section 3.
 
-Current handover: “Performance pass, 6 Nov” at the end (after “Final handover, 5 Nov22:11”). The earlier checkpoints
+Current handover: “Rebound trace and wrap-up, 6 Nov” at the end (after “Performance pass, 6 Nov”). The earlier checkpoints
 below are historical.
 
 ## Done
@@ -331,3 +331,70 @@ gravel and sand at step 6 reproduce 7f16869 to every digit on both builds, dust 
 outcomes, five of them (22.76/2.237, 21.60/5.116, 21.96/5.116, 22.08/1.688, 22.32/1.978 outgoing/max m/s) on both
 builds; 21.72/8.744 came up 3 times in 11 on the new build and not in 11 on e01d6b7 (not significant, p about 0.2).
 GPU laws pass, with new checks for the pending flag and the emptied bin.
+
+### Rebound trace and wrap-up, 6 Nov (spray-perf-agent)
+
+Robin on /b/spray/: no visible change at the impact, "gravel still looks like liquid", "a few little puffs of sand
+dust but it's not enough". Then: draw the fine details to a close. The trace below was run; nothing in the physics
+changed after it. The three fixes are tickets #225, #226, #227 (related to #179), not built.
+
+`crates/harness/examples/spraytrace.rs material step [warm 150] [traced 25] [drop 3]`: same hose and canvas as
+spraymeasure. `GpuMatter::trace` (lib.rs, tick.rs) submits each substep alone and keeps every particle after it; the
+dispatches are unchanged and gravel at step 6 reproduces to the digit. A parcel whose IMPACT flag is newly set (the
+closure picked it, as incident or ejecta) is followed for ten ticks. Nominal is e times the incoming speed for an
+incident, 0.2 times the paired incident's speed for ejecta (SPRAY_EJECT_SPEED). The default viewer step is 6
+(hose.js TAP_STEP), so the six fixtures cover it. Raw: target/spray/trace-before/*.txt.
+
+Speeds are medians, m/s; rise is the highest point reached above the tag point within ten ticks, px (1.5 cm).
+
+| fixture | arrivals picked | never loose | nominal | 1 substep | 1 tick | 5 ticks | rise med / p90 px |
+|---|---|---|---|---|---|---|---|
+| gravel 6 | 81 of 98 (83%) | 47 of 64 (73%) | 2.68 | 3.71 | 1.10 | 0.05 | 0 / 6.0 |
+| gravel 23 | 2542 of 7377 (34%) | 1776 of 1840 (97%) | 4.67 | 10.33 | 3.87 | 0.80 | 0 / 0 |
+| sand 6 | 183 of 300 (61%) | 121 of 155 (78%) | 1.71 | 1.83 | 0.49 | 0.07 | 0.2 / 2.4 |
+| sand 23 | 5379 of 25176 (21%) | 3956 of 4003 (99%) | 2.23 | 5.12 | 1.54 | 0.70 | 0.4 / 11.2 |
+| soil 6 | 190 of 373 (51%) | 127 of 140 (91%) | 0.64 | 2.28 | 0.91 | 0.10 | 0 / 2.9 |
+| soil 23 | 4350 of 22409 (19%) | 3342 of 3381 (99%) | 1.00 | 7.94 | 1.87 | 0.78 | 0.8 / 10.8 |
+
+The parcels that do go loose (gravel 6: 17 of 64; gravel 23: 64 of 1840) fly: gravel 6's land in matter after a
+median of 7 substeps with a median rise of 6 px (9 cm); gravel 23's p90 is 24 px (36 cm). Rise histograms, px,
+bins [0,1) [1,2) [2,4) [4,8) [8,16) [16,32) [32,64) 64+:
+- gravel 6: 51 3 2 3 4 1 0 0; gravel 23: 1778 17 9 16 12 3 5 0
+- sand 6: 105 24 21 5 0 0 0 0; sand 23: 2115 197 344 576 737 34 0 0
+- soil 6: 100 19 15 6 0 0 0 0; soil 23: 1728 169 333 550 513 88 0 0
+
+Loss by cause, largest first:
+1. The rebound stays in the stream (73-99% of picked parcels). Their speed one substep after the closure is above
+   nominal (gravel 23: 10.4 against 4.7), so the closure did not slow them: it sent them on downward, dot(cu, normal)
+   <= 0, so they never go loose and MPM takes them to under 1 m/s within five ticks. From the code, not instrumented
+   separately: spray_resolve reflects about `bed`, the mass-mean velocity of the other parcels in the 2x2 contact
+   cells (granular_contact.wgsl:125-137), and in a stream most of those are the incoming stream, so the relative
+   speed is small and the outgoing velocity is the stream's. Every unpicked parcel in the cells is also set to one
+   shared `receiving` velocity (line 152), itself an averaging.
+2. Arrivals never picked (17-81%): one incident per 2x2 cell per substep; at step 23 four in five incident-grade
+   arrivals go straight into MPM. Fallback cells (full bin or COM above calm) are in this count too, since they set
+   no flag.
+3. Loose parcels landing in matter after 6-16 substeps: the occupancy test lands a loose parcel in any occupied cell
+   once it has been clear, which near a stream is the stream.
+- Not causes: the calm and energy rescale (1-substep speeds are at or above nominal; calm is 14.4 m/s at 1.5 cm,
+  lib.rs calm_speed: 2 substeps x cfl 4 x h 3 cm x 60 Hz); idle skip and readback lag (the hose sets Spray::jet every
+  tick it pours); placement inside matter was not separated from cause 3.
+
+Proposed fixes (tickets, not built):
+- #225 gravel as discrete stones. A dense/dilute switch keyed on median_grain_m against pixel_size_m (gravel 8 mm is
+  half a 1.5 cm pixel; at x10 world scale it is continuum again, #218), not on the material name. A gravel parcel in a
+  dilute neighbourhood (the stream, an ejected stone) flies on the loose path (7f16869), collides with restitution
+  and Coulomb friction against matter and grains in flight, and rejoins MPM only at rest on or packed into a dense
+  region. Loose parcels are already out of the bins, so a discrete stream would also fix cause 1 for gravel: the
+  closure's `bed` would be the bed. For sand and soil (continuum) cause 1 needs the bed frame taken from the
+  parcels that are not arriving (not JET, or below the incident speed); that change is small and is the next thing
+  to try under #179 itself.
+- #226 dust drawn by Beer-Lambert: transmittance exp(-k rho L), k for few-micron mineral dust (about 0.6 m2/g, to
+  source), L the cloud's faux-3D depth (about its width, capped at world depth, #215 rule in robin-feedback.md),
+  instead of a tint at an arbitrary opacity. No mass or physics cost; measure first whether the current draw is
+  fainter than the law.
+- #227 soil puffs harder than washed sand: shares now sand 1%, soil 5%, gravel 0.5% (materials.toml
+  fines_fraction, FHWA-sourced range); check the released mass against impact energy and move within the range only.
+
+Commits: 490289a (trace). No wasm published after ad5e249; the published viewer is the perf pass.
+
