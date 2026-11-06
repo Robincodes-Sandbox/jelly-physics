@@ -852,6 +852,8 @@ dependencies = [
  "jp-render",
  "jp-sim",
  "jp-world",
+ "serde",
+ "toml",
 ]
 
 [[package]]

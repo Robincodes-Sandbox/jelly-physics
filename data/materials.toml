@@ -408,6 +408,7 @@ temperature_c = 20.0
 impact_pa = 25.0e6
 crater_pa = 5.0e6
 debris = "sand"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "sand at rest as ground, a little denser than loose; struck, it breaks into sand (ADR 0064); impact_pa tuned so a rifle round buries itself about 30 cm, as in sandbags; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -425,6 +426,7 @@ temperature_c = 20.0
 impact_pa = 30.0e6
 crater_pa = 6.0e6
 debris = "loose soil"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "soil at rest as ground, a little denser than loose; struck, it breaks into soil (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -442,6 +444,7 @@ temperature_c = 20.0
 impact_pa = 35.0e6
 crater_pa = 7.0e6
 debris = "turf"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "turf at rest as ground, a little denser than loose; struck, it breaks into turf (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -459,6 +462,7 @@ temperature_c = 20.0
 impact_pa = 50.0e6
 crater_pa = 9.0e6
 debris = "gravel"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 sparks_per_hit = 0.4   # mean glowing flecks a 5.56 round's whole energy throws (#206): quartz pebbles in packed fines: now and then a spark (Robin, 6 Nov 2026, #206; NIOSH RI 7713)
 source = "gravel at rest as ground, a little denser than loose; struck, it breaks into gravel (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 

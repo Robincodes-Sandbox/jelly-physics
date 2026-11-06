@@ -11,7 +11,7 @@ import * as gamepad from './gamepad.js';
 import * as rings from './wheel.js';
 import * as menu from './menu.js';
 import * as phone from './phone.js';
-import { STARTS, apply } from './starts.js';
+import { STARTS, LAYOUTS, apply } from './starts.js';
 import * as control from './control.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
@@ -527,7 +527,8 @@ async function start(bytes) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY,
-      (x, y, f) => view && SCALE >= 10 && control.tank(view, x, y, f));
+      (x, y, f) => view && SCALE >= 10 && control.tank(view, x, y, f),
+      (n) => view ? view.layout(n) : jp.jp_layout(h, LAYOUTS.indexOf(n)));
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE); if (!view) draw();
