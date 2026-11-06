@@ -32,7 +32,7 @@ caverns become vaster and more mysterious".
   of 12 m arcades (Karnak's columns ~21 m, spacing ~7 m), viaducts on 49 m arches (Pont du Gard) over an abyss, 120 m
   pillars on a 1.5 km grid carrying a vault lost at 4 km. Lamps by Allard's law E = I T / d^2, fog V 900 m at the
   floor (WMO fog < 1 km) thinning over 90 m, mist decks. Parallax rises with depth via the kit law.
-- [ ] lodge
+- [x] lodge: the room at its real size among rows of curtained rooms (tiers at 1, 15.4 and 167 times, the VAB doors and a 1.5 km drape), lamps by Allard's law, floor pools, smoke by Koschmieder (V 500 m in a 40 m floor layer, 30 km above). Build 58-95 ms, 5-14 layers, anim 0.09 ms a frame at x1, none from x100.
 - [ ] stills --scale, numbers, checks, publish
 
 Baseline x1 build ms (headless, no GPU): hall 69, mountain 84, forest 101, lodge 46.
