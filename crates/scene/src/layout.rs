@@ -131,11 +131,18 @@ fn minus(a: PixelRect, b: PixelRect) -> Vec<PixelRect> {
         .collect()
 }
 
-/// Lays the solid ground into `sim` and marks what is held; the loose matter is the caller's to place, as its solver
+/// Lays the solid ground into `sim`, marked laid (`FLAG_LAID`, for the look), and marks what is held; the loose matter is the caller's to place, as its solver
 /// takes it. Returns the rectangles of ground laid.
 pub fn apply(sim: &mut Sim, laid: &Laid) -> Vec<PixelRect> {
     for &(material, rect) in &laid.solid {
         sim.edit(&Command::Fill { material, rect });
+        for y in rect.y0..rect.y1 {
+            for x in rect.x0..rect.x1 {
+                let mut p = sim.world.pixel(x, y);
+                p.flags |= jp_world::FLAG_LAID;
+                sim.world.set_pixel(x, y, p);
+            }
+        }
     }
     for &r in &laid.held {
         sim.hold(r);

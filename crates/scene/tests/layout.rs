@@ -119,3 +119,30 @@ fn undercutting_the_left_ledge_drops_the_overhang() {
     assert!(d.bodies.len() == 1 && !d.loose.is_empty(), "rock as a body, soil and turf as grains: {d:?}");
     assert_eq!(d.rects.iter().map(|r| r.x0).min(), Some(a + 2));
 }
+
+#[cfg(feature = "gpu")]
+#[test]
+fn laid_ground_shows_its_edges_and_anchors_and_other_ground_looks_as_before() {
+    let (sim, laid) = platforms(PLAY_PIXEL_M);
+    let luma = |x: i32, y: i32| {
+        let c = jp_scene::look::ground_colours(&sim, x, y, x + 1, y + 1)[0].unwrap();
+        c.iter().map(|&v| u32::from(v)).sum::<u32>()
+    };
+    let plain = |x: i32, y: i32| {
+        let p = sim.world.pixel(x, y);
+        jp_render::pixel_rgb(sim.table.get(p.material).unwrap(), p.seed)
+    };
+    // The concrete platform, 21..33 m at 17 m, 1.2 m thick: its underside rim against its middle row, column by column.
+    let (x0, y0) = at(&laid, 26.0, 17.0);
+    let (_, y1) = at(&laid, 26.0, 18.2);
+    let mid = (y0 + y1) / 2;
+    let darker = (x0..x0 + 10).filter(|&x| luma(x, y0) * 100 < luma(x, mid) * 80).count();
+    assert!(darker >= 9, "the underside reads darker: {darker} of 10");
+    // An anchor span, 22.5..24 m, darker than the held concrete beside it, in the same middle row on average.
+    let (a0, _) = at(&laid, 22.6, 17.0);
+    let (h0, _) = at(&laid, 25.0, 17.0);
+    let (anchor, held): (u32, u32) = ((a0..a0 + 6).map(|x| luma(x, mid)).sum(), (h0..h0 + 6).map(|x| luma(x, mid)).sum());
+    assert!(anchor * 100 < held * 95, "anchor {anchor} held {held}");
+    // The sandbox's own floor is not laid: its colours are the material's as before.
+    assert_eq!(jp_scene::look::ground_colours(&sim, 100, 1, 101, 2)[0], Some(plain(100, 1)));
+}

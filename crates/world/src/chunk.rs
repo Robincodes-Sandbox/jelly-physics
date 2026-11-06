@@ -13,6 +13,8 @@ pub const FLAG_SETTLED: u8 = 2;
 /// Fixed ground held only through what joins it to a root, fixed ground without this flag (pixel-game-4#224): cut
 /// off from every root, it falls.
 pub const FLAG_HELD: u8 = 4;
+/// Fixed ground a layout laid (pixel-game-4#224), drawn with its edges and anchors shown (`jp_scene::look`).
+pub const FLAG_LAID: u8 = 8;
 
 /// Chunk coordinates; ordered by row then column so iteration is stable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]

@@ -189,6 +189,24 @@ pub extern "C" fn jp_erase(h: u32, x0: i32, y0: i32, x1: i32, y1: i32) {
     with(h, |v| v.queued.push(Command::Erase { rect: PixelRect { x0, y0, x1, y1 } }), ());
 }
 
+/// Layout `i` of `jp_scene::layout::LAYOUTS` queued as fills, its ground fixed; 0 for no such layout. The CPU path
+/// does not hold or detach (pixel-game-4#224, docs/backport.md).
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_layout(h: u32, i: u32) -> u32 {
+    let Some((name, _)) = jp_scene::layout::LAYOUTS.get(i as usize) else { return 0 };
+    with(
+        h,
+        |v| {
+            let Ok(laid) = jp_scene::layout::lay(name, &v.sim.table, v.sim.settings.pixel_size_m) else { return 0 };
+            for &(material, rect) in laid.solid.iter().chain(&laid.loose) {
+                v.queued.push(Command::Fill { material, rect });
+            }
+            1
+        },
+        0,
+    )
+}
+
 /// A solid rectangle x0..x1 by y0..y1 (y up) as one free body at rest.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_body(h: u32, material: u32, x0: i32, y0: i32, x1: i32, y1: i32) {

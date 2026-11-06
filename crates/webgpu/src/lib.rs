@@ -16,6 +16,7 @@ use web_sys::HtmlCanvasElement;
 
 mod game_probe;
 mod laser;
+mod platforms;
 mod strike;
 
 #[wasm_bindgen]
@@ -40,6 +41,8 @@ pub struct GpuView {
     /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
     sensed: strike::Sensed,
     play: jp_play::Play,
+    /// Held ground (pixel-game-4#224): what fell of it since the layout.
+    hold: platforms::Ledger,
 }
 
 #[wasm_bindgen]
@@ -295,6 +298,7 @@ impl GpuView {
             lighting: None,
             sensed: Default::default(),
             play,
+            hold: Default::default(),
         })
     }
 
@@ -380,6 +384,7 @@ impl GpuView {
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
+        self.sensed.cut.push(PixelRect { x0, y0, x1, y1 });
     }
 
     fn ground(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
@@ -389,6 +394,7 @@ impl GpuView {
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        self.detach_cut();
         self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);

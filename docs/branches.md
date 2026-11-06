@@ -4,6 +4,26 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## platforms
+
+Ticket pixel-game-4#224, branch `platforms`. Plan: docs/plans/platforms.md. ADR 0096.
+
+### State
+- The `platforms` start (`?start=platforms`, or the starts menu): a layout in metres from data
+  (`data/layouts/platforms.toml`, 60 by 33 m fitted to the sandbox, 1:1 at 15 cm, a 1:10 model at 1.5 cm): two ledges
+  and a chasm, platforms of soil on rock, concrete, sand on rock, wood, a rock pool of water, and a brick bridge between
+  two piers.
+- Held ground (BRIEF 5.8's first half): a platform stays while it reaches an anchor span; what a cut, a blast, a round
+  or the eraser leaves with no root falls, solid as a body, packed sand and soil as grains. Mass exact, 16 native tests.
+- Laid ground shows its edges: a darker rim and underside, a lighter top row, anchor spans a shade darker.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/platforms/?start=platforms : the Weapons tool (X), 5 launcher or 6 rocket,
+  at the concrete platform's right end past its anchor; at the bridge twice; erase under the sand platform's end.
+
+### Resume
+- The cantilever stress check (BRIEF 5.8's second half). The CPU path holds nothing (docs/backport.md).
+
 ## guns
 
 Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.

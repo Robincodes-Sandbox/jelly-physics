@@ -8,6 +8,7 @@ section.
 |---|---|---|---|
 | impact dust and wall-aware puff seeding (#176) | yes | no air field | carry the same soot/heat source and cell visibility test when the CPU gets air; fragment impulse law is shared jp-play |
 | shared bubble trails (#175) | jp-play state, WebGPU shell draws | game core shared; CPU viewer has no guns | bind the same native bubble snapshot; no GPU physics kernel needed |
+| held ground falls when cut off (#224, BRIEF 5.8) | detach once a tick after breaks and erases (`webgpu/src/platforms.rs`) | layout laid as fills (`jp_layout`), nothing held, nothing detaches | `Sim::detach` and `Sim::hold` are shared jp-sim: call `hold` on the layout's `held` rects and `detach` on each tick's erase rects in `Sim::advance` |
 | water, one density | yes (ADR 0032) | yes | (origin CPU) |
 | ground drawn and erased, water placed | yes (ADR 0034 step 1) | yes | (origin CPU): the edits are `Command::Fill`/`Erase`, which the GPU takes the result of |
 | brine, oil | yes (ADR 0037) | yes | (origin CPU): the GPU follows `project.rs` and `slip.rs`, held to the CPU by `tests/gpu_liquids.rs` |
