@@ -418,3 +418,42 @@ fn liquid_contact_pays_viscous_drag_and_returns_an_energy_bounded_entry_crown() 
         assert!(endings[1] < endings[0], "viscosity did not slow the grenade");
     }
 }
+
+#[test]
+fn a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight() {
+    // The 30 degree slope recording of 6 Nov 2026: a fast round pivoting over its nose was held in flight at 20 m/s
+    // because the sweep refused every advance while the contact law saw no approach to resolve.
+    let mut stuck = Vec::new();
+    for seed in 1..=3 {
+        for step in 0..=20 {
+            let aim = -(25.0f32 + step as f32 * 0.5).to_radians();
+            let mut m = Grid::new();
+            let rock = m.table.id("rock").unwrap();
+            for x in 0..m.width {
+                let top = 4 + 26.4f32.max(77.0 - ((x - 84).max(0) as f32) / 8.0).round() as i32;
+                for y in 0..top {
+                    m.world.set_pixel(x, y, Pixel { material: rock, flags: FLAG_ANCHORED, ..Pixel::default() });
+                }
+            }
+            let mut p = Play::new(seed).unwrap();
+            let k = p.guns.iter().position(|g| g.name == "launcher").unwrap();
+            p.guns[k].fuse_s = Some(10.0);
+            p.fire(k, 84.0, 109.6, aim);
+            let (mut held, mut last) = (0, [f32::NAN; 2]);
+            for t in 0..240 {
+                p.fly(&mut m, DT);
+                m.rigid_step();
+                let Some(n) = p.flight.nades.first() else { break };
+                let o = n.object.as_ref().unwrap();
+                let moved = (n.x - last[0]).hypot(n.y - last[1]);
+                last = [n.x, n.y];
+                held = if matches!(o.motion, Motion::Flight(_)) && n.v[0].hypot(n.v[1]) > 1.0 && moved < 1e-3 { held + 1 } else { 0 };
+                if held == 10 {
+                    stuck.push((seed, aim.to_degrees(), t, n.x, n.y, n.v));
+                    break;
+                }
+            }
+        }
+    }
+    assert!(stuck.is_empty(), "frozen in flight: {stuck:?}");
+}

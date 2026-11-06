@@ -52,6 +52,7 @@ pub fn object_strike(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, c
             coating: film.coating,
         });
         out.capture = exchange.captured.then_some(SurfaceCapture { at_px: [x, y], normal: [n.0, n.1] });
+        out.surface = true;
         let next_v = exchange.velocity_m_s;
         let next = next_v[0].hypot(next_v[1]);
         (if next > 0.0 { (next_v[0] / next, next_v[1] / next) } else { (0.0, 0.0) }, next)

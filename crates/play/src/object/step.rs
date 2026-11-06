@@ -87,6 +87,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
             let delta = n.v.map(|v| v * ds);
             let turn = p.spin_rad_s * ds;
             if let Some(c) = contact::first(m, n, &p, delta, turn) {
+                let mut bored = false;
                 if c.cell.kind.solid() {
                     touch(n, &mut p, row);
                     if n.armed && row.fuze == Fuze::Superquick {
@@ -96,13 +97,17 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                 if n.armed && n.fuse_s <= 0.0 {
                     break;
                 }
-                let v = [n.v[0] - p.spin_rad_s * c.arm_m[1], n.v[1] + p.spin_rad_s * c.arm_m[0]];
+                // The sweep finds the overlap at the segment's end pose; the contact acts across the segment, so its arm is the
+                // midpoint's. The end arm paired with the start spin leaves a chord error of turn²·r/2 into the face (#184).
+                let (sin, cos) = (-turn).sin_cos();
+                let arm = [cos * c.arm_m[0] - sin * c.arm_m[1], sin * c.arm_m[0] + cos * c.arm_m[1]];
+                let v = [n.v[0] - p.spin_rad_s * arm[1], n.v[1] + p.spin_rad_s * arm[0]];
                 let speed = v[0].hypot(v[1]);
                 if speed > STOP_M_S {
                     if c.cell.kind == Kind::Liquid {
                         p.contact.wet.len_m += speed * ds;
                     }
-                    let cross = (c.arm_m[0] * v[1] - c.arm_m[1] * v[0]) / speed;
+                    let cross = (arm[0] * v[1] - arm[1] * v[0]) / speed;
                     let effective = 1.0 / (1.0 / p.mass.mass_kg as f32 + cross * cross / p.mass.inertia_kg_m2 as f32);
                     let near_surface = p.contact.wet.len_m < crate::impact::SHARE_RADIUS_LIQUID_PX * m.pixel_m();
                     let st = object_strike(
@@ -120,7 +125,8 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                         },
                     );
                     let impulse = [effective * (st.end[2] - v[0]), effective * (st.end[3] - v[1])];
-                    apply_impulse(n, &mut p, c.arm_m, impulse);
+                    apply_impulse(n, &mut p, arm, impulse);
+                    bored = c.cell.kind == Kind::Ground && !st.surface;
                     p.contact.film_exhausted += st.film_exhausted;
                     if let Some(mut film) = st.capture {
                         film.at_px = [film.at_px[0] - n.x, film.at_px[1] - n.y];
@@ -137,10 +143,59 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     });
                 }
                 // Anchored faces that survived the work are impenetrable to the mask. Loose matter is displaced by its reaction.
-                let advance = n.v.map(|v| v * ds);
-                if contact::first(m, n, &p, advance, p.spin_rad_s * ds).is_none_or(|hit| hit.cell.kind != Kind::Ground) {
-                    n.x += n.v[0] * ds / m.pixel_m();
-                    n.y += n.v[1] * ds / m.pixel_m();
+                let mut advance = n.v.map(|v| v * ds);
+                let mut blocked = contact::first(m, n, &p, advance, p.spin_rad_s * ds).is_some_and(|hit| hit.cell.kind == Kind::Ground);
+                // A bore keeps working the face on later segments. The surface exchange reads a smoothed normal; where that
+                // calls a contact glancing or separating while a mask cell still crosses an anchored cell face, the same
+                // hard-surface law resolves it against that face (#184).
+                if blocked
+                    && !bored
+                    && let Some(x) = contact::crossing(m, n, &p, advance, p.spin_rad_s * ds)
+                {
+                    let u = [n.v[0] - p.spin_rad_s * x.arm_m[1], n.v[1] + p.spin_rad_s * x.arm_m[0]];
+                    let speed = u[0].hypot(u[1]);
+                    if speed > STOP_M_S
+                        && let Some(props) = m.props(x.cell.material)
+                    {
+                        let cross = (x.arm_m[0] * u[1] - x.arm_m[1] * u[0]) / speed;
+                        let effective = 1.0 / (1.0 / p.mass.mass_kg as f32 + cross * cross / p.mass.inertia_kg_m2 as f32);
+                        let film = crate::impact::coating(m, x.at_px, x.normal);
+                        let exchange = crate::impact::surface_exchange(crate::impact::SurfaceContact {
+                            v: u,
+                            normal: x.normal,
+                            mass_kg: effective,
+                            diameter_m: gun.diameter_mm * 1e-3,
+                            restitution: props.restitution,
+                            friction_mu: props.friction_mu,
+                            coating: film.coating,
+                        });
+                        let end = exchange.velocity_m_s;
+                        apply_impulse(n, &mut p, x.arm_m, [effective * (end[0] - u[0]), effective * (end[1] - u[1])]);
+                        p.contact.film_exhausted += u32::from(film.exhausted);
+                        if exchange.captured {
+                            p.contact.film = Some(crate::impact::SurfaceCapture { at_px: [x.at_px[0] - n.x, x.at_px[1] - n.y], normal: x.normal });
+                        }
+                        out.events.push(Flown::Round {
+                            id: 0,
+                            mass_kg: p.mass.mass_kg as f32,
+                            from: x.at_px,
+                            v0: speed,
+                            ricochet: u[0] * end[0] + u[1] * end[1] < 0.0,
+                            done: false,
+                            strike: crate::impact::Strike {
+                                surface: true,
+                                end: [x.at_px[0], x.at_px[1], end[0], end[1]],
+                                spent_j: 0.5 * effective * (speed * speed - end[0] * end[0] - end[1] * end[1]).max(0.0),
+                                ..crate::impact::Strike::default()
+                            },
+                        });
+                        advance = n.v.map(|v| v * ds);
+                        blocked = contact::first(m, n, &p, advance, p.spin_rad_s * ds).is_some_and(|hit| hit.cell.kind == Kind::Ground);
+                    }
+                }
+                if !blocked {
+                    n.x += advance[0] / m.pixel_m();
+                    n.y += advance[1] / m.pixel_m();
                     p.angle_rad += p.spin_rad_s * ds;
                     p.travelled_m += advance[0].hypot(advance[1]);
                 }

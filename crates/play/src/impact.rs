@@ -160,6 +160,8 @@ pub struct Impacts {
 #[derive(Clone, Debug, Default)]
 pub struct Strike {
     pub capture: Option<SurfaceCapture>,
+    /// The hard-surface exchange (restitution, Coulomb friction) resolved the contact, rather than a Poncelet bore.
+    pub surface: bool,
     pub film_exhausted: u32,
     pub end: [f32; 4],
     /// Six numbers an event: kind ([`CHIP`], [`SPARK`], [`DUST`], [`WAKE`], [`FRAG`] or [`PUFF`]), then its five.

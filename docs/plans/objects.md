@@ -102,6 +102,30 @@ exported and the recorder stops on a depth limit. This follow-up's browser rebui
 pending. Rounds' legacy hard ricochet policy still needs convergence onto the shared surface evaluator under #208;
 the surface API is available to debris without a weapon branch. Do not claim #207 or 1b complete.
 
+### GPU evidence and the frozen-flight fix (6 Nov, objects agent)
+
+Web build f7128ed: the rebuilt jp_webgpu_bg.wasm was byte-identical to the uncommitted one (3,715,801 to 3,714,176 B).
+`aabench_objects_env` passes: lava 617,811.739920 to 616,669.296273 J, object +1,126.769775 J, outside 15.668742 J,
+error -0.005130 J (limit 0.1). The 10 degree slope recording (three seeds, low) is clean: 360 rows each, mass units
+equal every tick, max 2 substeps, rest in the right-wall corner, burst tick 107.
+
+The 30 degree recording found a bug: seed 2 sat at (141.9, 73.3) from tick 4 to 95 at 20 m/s and -540 rad/s,
+never coupled. Natively, 205 of 663 shots (5 to 60 degrees, three seeds) froze the same way. Two causes:
+- `contact::first` reports arms at the segment's end pose (angle + turn); step.rs paired them with the start spin.
+  Zeroing `v + w x r_end` leaves the contact point's real chord motion turn^2 r / 2 into the face (0.0047 px at
+  540 rad/s, measured 0.0034), so every advance was refused while v and w never changed. The arm is now rotated
+  back to the segment start: a stopped contact point then lifts off by turn^2 r / 2 toward the centre, as a face
+  that cannot pull requires.
+- The hard-surface exchange reads `impact::normal`'s smoothed normal. Beside a staircase step it called an 11 degree
+  approach onto a cell's top glancing and near-separating, while the sweep's cell test still found the mask
+  crossing that face. `contact::crossing` now finds the mask cells a step carries into anchored ground, at their
+  current arms, with the cell faces crossed; a refused advance is resolved there with the same `surface_exchange`
+  (material restitution, Coulomb friction, coating) and its loss booked as `spent_j` in a Round strike, like the
+  hard branch. Not after a Poncelet bore (`Strike::surface` false), which keeps working the face on later
+  segments; the 241 m/s delay burial law caught that.
+After: 0 of 663 froze. Law `a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight` (63 shots
+around 30 degrees) fails on the old code and passes. No ceiling, guard, cap or band changed.
+
 Next, before 1b can merge: run `aabench_objects_env`, record flight evidence for three seeds, high GPU cost
 measurements and strips after gpuwait clears; publish the branch viewer and run all required gate/browser/game checks. The current
 rocket motor remains its old 5-to-8 m/s/holds_weight model until 1c; do not claim real RPG forces yet. Mounts,

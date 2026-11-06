@@ -63,6 +63,62 @@ pub fn first(m: &impl Matter, n: &Nade, p: &Projectile, advance_m: [f32; 2], tur
     })
 }
 
+/// Mask cells that a sweep step carries from open cells into anchored ground, at their current arms, with the cell faces
+/// they cross. The sweep's impenetrability test is this staircase, so its residual contact is resolved against it.
+pub struct Crossing {
+    pub at_px: [f32; 2],
+    pub arm_m: [f32; 2],
+    pub normal: [f32; 2],
+    pub cell: Cell,
+}
+
+pub fn crossing(m: &impl Matter, n: &Nade, p: &Projectile, advance_m: [f32; 2], turn_rad: f32) -> Option<Crossing> {
+    let Motion::Flight(mask) = &p.motion else { return None };
+    let s = m.pixel_m();
+    let (w, h) = m.size();
+    let (sin0, cos0) = p.angle_rad.sin_cos();
+    let (sin1, cos1) = (p.angle_rad + turn_rad).sin_cos();
+    let (mut first, mut arm, mut normal, mut count) = (None, [0.0f32; 2], [0.0f32; 2], 0u32);
+    for y in 0..mask.h {
+        for x in 0..mask.w {
+            if mask.at(x, y) == 0 {
+                continue;
+            }
+            let r = [(x as f32 + 0.5) * s - p.mass.com_m[0] as f32, (y as f32 + 0.5) * s - p.mass.com_m[1] as f32];
+            let now = [cos0 * r[0] - sin0 * r[1], sin0 * r[0] + cos0 * r[1]];
+            let end = [cos1 * r[0] - sin1 * r[1], sin1 * r[0] + cos1 * r[1]];
+            let from = [n.x + now[0] / s, n.y + now[1] / s];
+            let to = [n.x + (advance_m[0] + end[0]) / s, n.y + (advance_m[1] + end[1]) / s];
+            if to[0] < 0.0 || to[1] < 0.0 || to[0] >= w as f32 || to[1] >= h as f32 {
+                continue;
+            }
+            let (cx, cy) = (to[0].floor(), to[1].floor());
+            let c = cell(m, cx as i32, cy as i32);
+            if c.kind != Kind::Ground || cell(m, from[0].floor() as i32, from[1].floor() as i32).kind == Kind::Ground {
+                continue;
+            }
+            let face = |v: f32, lo: f32| {
+                if v >= lo + 1.0 {
+                    1.0
+                } else if v < lo {
+                    -1.0
+                } else {
+                    0.0
+                }
+            };
+            normal[0] += face(from[0], cx);
+            normal[1] += face(from[1], cy);
+            arm[0] += now[0];
+            arm[1] += now[1];
+            count += 1;
+            first.get_or_insert((to, c));
+        }
+    }
+    let (at_px, cell) = first?;
+    let length = normal[0].hypot(normal[1]);
+    (length > 0.0).then(|| Crossing { at_px, arm_m: arm.map(|v| v / count as f32), normal: normal.map(|v| v / length), cell })
+}
+
 /// Projected silhouette width times a circular cross-section's mean extrusion, pi d / 4.
 pub fn area_m2(p: &Projectile, gun: &Gun, v: [f32; 2]) -> f32 {
     let row = gun.object.as_ref().expect("object row");
