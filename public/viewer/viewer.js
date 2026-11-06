@@ -20,6 +20,7 @@ import * as cursor from './cursor.js';
 import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
 import * as twin from './twinpeaks.js';
+import * as namecard from './namecard.js';
 import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
@@ -73,6 +74,8 @@ let material = 0;
 // The tool mode (tools.js), the material picked in each, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
 if (twin.ON) prefs.scope('twinpeaks');
+// The name card on a pick (#212), the Twin Peaks mode's for now.
+if (twin.ON) namecard.enable();
 const saved = prefs.load();
 hose.init(saved.hose);
 let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', stroke = null, over = null, dirty = true;
@@ -237,13 +240,23 @@ function palette(h, gpuPath) {
       $('picked').textContent = twin.ON ? short : name;
       $('picked').style.color = c;
       showSize();
+      if (!rebuilding) announce(id);
     };
     box.append(b);
-    if (material === id && !b.disabled && toolFor(mode, id) === mode) b.click();
+    if (material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
   });
   // Nothing kept for this tool: water for the hose, the first solid for the pen.
   const fits = (b) => !b.disabled && toolFor(mode, materialId(h, b.textContent)) === mode;
-  if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits))?.click();
+  if (!box.querySelector('.on')) quietly([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits));
+}
+// The palette's own clicks while it is built are not picks, so they show no name card.
+let rebuilding = false;
+function quietly(b) { if (!b) return; rebuilding = true; try { b.click(); } finally { rebuilding = false; } }
+// A pick's name card (namecard.js): the name the list shows in a mode that renames (Twin Peaks), else the row's.
+function announce(id) {
+  if (!pane || !id) return;
+  const n = materialName(pane.h, id);
+  namecard.show(twin.ON ? FACTS[n]?.[0] ?? n : n, document.querySelector('#panes > .pane .view'));
 }
 
 // The charge slider: grams of TNT equivalent for every grenade that carries one, from the engine's ends; kept
@@ -608,6 +621,7 @@ function choose(m, id) {
   if (m !== 'heat') m = toolFor(m, id);
   if (m === 'heat') heatSign = id; else picked[m] = id;
   setMode(m);
+  if (m === 'drop' || m === 'draw') announce(id);
 }
 
 // A hotkey's target (prefs.js) taken as a click on it would.

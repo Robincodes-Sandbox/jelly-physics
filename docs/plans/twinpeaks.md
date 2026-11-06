@@ -81,4 +81,7 @@ normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (b
    rebuild's own clicks so a load or rebuild shows nothing.
 3. Isometric lodge: references and the redesign in docs/plans/lodge.md; `public/viewer/backdrops/lodge.js`.
 
-State: step 1 being committed.
+State: step 1 done (fc8183d). Step 2 done: the card's opacity sampled at 10 Hz holds 1.00 for 1.2 s and falls
+to 0 by 2.6 s; key, palette click and radial each show it with the display name; a re-pick holds again; reduced
+motion 1.00 to 1.9 s then 0.00, no steps between; none on load, none on the plain URL. twinpeaks-check asserts the
+card. Step 3 next.

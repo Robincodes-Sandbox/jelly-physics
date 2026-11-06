@@ -45,6 +45,9 @@ try {
     if (g !== want) { ok = false; keys.push(`(wanted ${want})`); }
   }
   console.log(`keys     ${keys.join('  ')}`);
+  // The name card (#212) shows the last pick's display name, never takes the pointer.
+  const card = await page.evaluate(() => { const e = document.querySelector('.namecard'); return e ? [e.textContent, getComputedStyle(e).opacity, getComputedStyle(e).pointerEvents] : []; });
+  say('card', card.join(', '), card[0] === 'garmonbozia' && +card[1] > 0.5 && card[2] === 'none');
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
   // The stock viewer-check's pour, with what this palette has: 2 s of creamed corn, the time and the particles moving.
   const label = () => page.evaluate(() => document.getElementById('label')?.textContent ?? '');
@@ -81,6 +84,10 @@ try {
   say('plain', `${normal.length} places: ${normal.slice(0, 5).join(', ')} ...`, normal[0] === 'water' && !normal.includes('creamed corn') && !normal.includes('coffee'));
   const pstarts = await plain.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
   say('pstarts', pstarts.join(', '), pstarts.includes('pool') && !pstarts.includes('crude on coffee'));
+  await plain.keyboard.press('Digit2');
+  await plain.waitForTimeout(100);
+  const pcard = await plain.evaluate(() => !!document.querySelector('.namecard'));
+  say('pcard', pcard ? 'a name card' : 'no name card', !pcard);
   await plain.context().close();
 } catch (e) {
   console.log(`failed   ${e.message.split('\n')[0]}`);

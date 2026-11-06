@@ -1037,6 +1037,9 @@ master 24a45bf (the lodge backdrop) merged in. Not merged. ADR 0099; plan and ha
   the current's 1 /s); coffee 85.00 to 84.994 C in 4 s; crude floats on coffee (level by 11 s); corn and coffee pours keep their
   particles, kernels whole (torn at most 0.001), corn at rest 3 s after the pour where coffee sloshes as water.
 - The fir does not burn: solids carry no heat on master (F8). Crude on fir burns as a fuel fire.
+- The name card (#212): a pick by key, click or the right-button menu shows the name in a heavy serif at the bottom
+  left of the play area, held 1.2 s and faded over 1.5 s; a new pick starts it over; reduced motion shows it and
+  drops it at 1.95 s without the fade. Only in ?twinpeaks; `public/viewer/namecard.js`.
 
 ### What to try
 - https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks 1 and hold over the floor: pale cream with deeper
