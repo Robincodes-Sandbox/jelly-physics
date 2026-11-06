@@ -437,11 +437,12 @@ pub fn open(world: &jp_world::World, mask: &Mask) -> Mask {
 }
 
 impl crate::Sim {
-    /// Hangs a liquid or grain shape (ADR 0106): its open pixels laid as held ground of its own row, each column's
+    /// Hangs a grain shape (ADR 0106): its open pixels laid as held ground of its own row, each column's
     /// lowest pixel a root, and what each pixel will release when it falls recorded in `hung`. The plan it holds.
     pub fn hang(&mut self, material: MaterialId, mask: &Mask, spec: &Spec) -> Option<Plan> {
         let row = self.table.get(material)?.clone();
-        if row.family == Family::Solid {
+        // Only a grain holds: a liquid has no strength to hang by, and a solid is fixed ground already.
+        if row.family != Family::Granular {
             return None;
         }
         let mask = open(&self.world, mask);

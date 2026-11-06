@@ -37,6 +37,8 @@ struct Count {
 @group(0) @binding(11) var<storage, read_write> src: array<atomic<u32>>;
 
 const NO_TEMP: u32 = 0x7fc00000u;
+// A drawn shape's grain (shape.rs, ADR 0106) carries this in cu.y and its temperature in cu.x, NaN for the set one.
+const SHAPE_MARK: f32 = 3.0e38;
 const AMBIENT_C: f32 = 20.0;
 
 // The enthalpy a poured particle of m takes: its row's own, or that of the set temperature, the inverse of heat.wgsl's
@@ -45,7 +47,12 @@ const AMBIENT_C: f32 = 20.0;
 // the heat tick changes the phase of what lands past its limit.
 fn spawn_h(m: Mat) -> f32 {
     if (live.spawn_t == NO_TEMP) { return m.h0; }
-    let t = bitcast<f32>(live.spawn_t) - AMBIENT_C;
+    return spawn_h_at(m, bitcast<f32>(live.spawn_t));
+}
+
+// The enthalpy at temperature `c`, C, as `spawn_h` takes the set one.
+fn spawn_h_at(m: Mat, c: f32) -> f32 {
+    let t = c - AMBIENT_C;
     if (t == m.tm) { return 0.5 * (m.h_lo + m.h_hi); }
     var u = t;
     if (m.lv > 0.0 && t > m.boil) { u = t + m.lv / m.c; }
@@ -65,8 +72,20 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
         parts[i] = p;
-        state[i] = State(spawn_h(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)]), 0u, 0u, 0);
+        let mat = mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)];
         let c = u32(g.y) * P.nx + u32(g.x);
+        if (p.cu.y == SHAPE_MARK) {
+            // Packed by its dilation, not poured into a full cell: no volume source, and at rest.
+            parts[i].cu = vec2<f32>(0.0);
+            parts[i].cv = vec2<f32>(0.0);
+            // NaN by its bits: a shader may take x != x as false.
+            let unset = (bitcast<u32>(p.cu.x) & 0x7f800000u) == 0x7f800000u;
+            let h = select(spawn_h_at(mat, p.cu.x), spawn_h(mat), unset);
+            state[i] = State(h, 0u, 0u, 0);
+            atomicAdd(&src[c], 1u);
+            return;
+        }
+        state[i] = State(spawn_h(mat), 0u, 0u, 0);
         if (atomicLoad(&count[c]) + atomicAdd(&src[c], 1u) >= 4u) { atomicAdd(&src[P.ncell + c], 1u); }
     }
 }

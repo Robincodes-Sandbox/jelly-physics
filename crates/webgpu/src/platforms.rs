@@ -46,7 +46,13 @@ impl GpuView {
         let s3 = f64::from(s).powi(3);
         for l in &d.loose {
             let kg = self.sim.table.get(l.from).map_or(0.0, |m| f64::from(m.density_kg_m3) * s3);
-            if self.live.place_moving(l.x_m / s, l.y_m / s, 0.0, 0.0, l.material.0) {
+            // A hung shape's grain keeps its packing and temperature (ADR 0106).
+            let placed = if l.dilation != 0.0 || l.temp_c.is_some() {
+                self.live.place_shape(&[[l.x_m, l.y_m, l.dilation, l.temp_c.unwrap_or(f32::NAN)]], l.material.0) == 1
+            } else {
+                self.live.place_moving(l.x_m / s, l.y_m / s, 0.0, 0.0, l.material.0)
+            };
+            if placed {
                 h.loose += 1;
                 h.loose_ground_kg += kg;
             } else {

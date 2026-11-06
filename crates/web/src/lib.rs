@@ -191,10 +191,40 @@ pub extern "C" fn jp_fill(h: u32, material: u32, x0: i32, y0: i32, x1: i32, y1: 
     with(h, |v| v.queued.push(Command::Fill { material, rect: PixelRect { x0, y0, x1, y1 } }), ());
 }
 
-/// Removes everything in x0..x1 by y0..y1 (y up).
+/// Removes everything in x0..x1 by y0..y1 (y up). With a hung shape in the world (ADR 0106) it is a cut, and what
+/// lost its hold falls.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_erase(h: u32, x0: i32, y0: i32, x1: i32, y1: i32) {
-    with(h, |v| v.queued.push(Command::Erase { rect: PixelRect { x0, y0, x1, y1 } }), ());
+    let rect = PixelRect { x0, y0, x1, y1 };
+    with(h, |v| v.queued.push(if v.sim.hung.is_empty() { Command::Erase { rect } } else { Command::Cut { rect } }), ());
+}
+
+/// A drawn shape (ADR 0106) of `material` over the `w` by `h` pixels from (x0, y0), y up, where the inbox's `w * h`
+/// bytes (`jp_inbox`) are non-zero: packed to `c_centre` and `c_edge` of the row's range, at `t_centre` and `t_edge`
+/// C (NaN for the row's own), hung (1) or dropped (0). A dropped solid is one body, as the body tool's; a held one
+/// fixed ground.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn jp_shape(h: u32, material: u32, x0: i32, y0: i32, w: i32, bh: i32, c_centre: f32, c_edge: f32, t_centre: f32, t_edge: f32, hang: u32) {
+    use jp_sim::shape::{Gradient, Mask, Spec};
+    let bytes = INBOX.with(|b| std::mem::take(&mut *b.borrow_mut()));
+    let mask = Mask::from_bytes(x0, y0, w, bh, &bytes);
+    let material = MaterialId(material as u16);
+    let t = |a: f32, b: f32| if a.is_nan() { b } else { a };
+    let temp_c = (!(t_centre.is_nan() && t_edge.is_nan())).then(|| Gradient::new(t(t_centre, t_edge), t(t_edge, t_centre)));
+    let spec = Spec { compact: Gradient::new(c_centre, c_edge), temp_c };
+    with(
+        h,
+        |v| match (v.sim.table.family(material), hang != 0) {
+            (Some(Family::Solid), false) => {
+                v.sim.add_shape(material, x0, y0, w, bh, &mask.inside);
+            }
+            (Some(Family::Solid), true) => v.queued.push(Command::Shape { material, mask: Box::new(mask), spec, hang: false }),
+            (Some(_), hang) => v.queued.push(Command::Shape { material, mask: Box::new(mask), spec, hang }),
+            (None, _) => {}
+        },
+        (),
+    );
 }
 
 /// Layout `i` of `jp_scene::layout::LAYOUTS` queued as fills, its ground fixed; 0 for no such layout. The CPU path

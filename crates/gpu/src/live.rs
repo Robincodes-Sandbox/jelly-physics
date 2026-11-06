@@ -14,6 +14,7 @@ mod picture;
 mod pour;
 mod provenance;
 mod readback;
+mod shape;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};

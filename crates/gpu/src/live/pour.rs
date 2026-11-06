@@ -19,8 +19,9 @@ const HOSE_MIN_M_S: f32 = 0.3;
 /// tick runs anyway (`max_substep_s`). 28.8 m/s at 1.5 cm, about 4 bar of water: a mains hose. A coarser pixel keeps
 /// the 28.8 m/s (pixel-game-4#218): the cells' ceiling there is 288 m/s at x10, a water jet nothing real makes.
 const HOSE_SUBSTEPS: f32 = 4.0;
-/// Nozzle particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600.
-pub(super) const POUR_MAX: u32 = 4096;
+/// Particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600; a drawn shape (ADR 0106)
+/// goes in one tick up to this, a packed circle 70 px across, so it does not fall apart while the rest waits.
+pub(super) const POUR_MAX: u32 = 65536;
 /// Half pixels the hose's walk back from the nozzle takes at most: a tick of travel at its ceiling is 64 at 1.5 cm.
 const MAX_BACK_STEPS: f32 = 1024.0;
 
