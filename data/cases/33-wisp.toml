@@ -1,0 +1,113 @@
+# The wisp (pixel-game-4#247): after a big molten-glass pour lone particles flew at 34 to 52 m/s and a lone drop sat on
+# a wall above the pour. These cases pour and place molten glass headless so the force behind it can be read from the
+# series rather than the viewer.
+
+[[case]]
+id = "wisp/glass-pour"
+category = "wisp"
+title = "molten glass poured on the floor throws nothing faster than its fall"
+about = "Molten glass at 1800 C (2000 Pa s) poured 24 px wide from 80 px up (60 cm at 7.5 mm pixels) for 4 s, then left 8 s. Nothing in the box drives a particle but gravity, so no particle can move faster than a fall from the spout, sqrt(2 g h) = 3.4 m/s, plus the spout's own speed."
+gpu_only = true
+pixel_m = 0.0075
+world = [160, 100]
+seconds = 12
+sample_hz = 4
+[[case.do]]
+pour = "molten glass"
+spout = [30, 80, 24]
+rows_per_s = 20.0
+for_s = 4.0
+[[case.series]]
+name = "fastest"
+measure = "speed_max"
+[[case.series]]
+name = "alone"
+measure = "detached"
+[[case.series]]
+name = "glass_n"
+measure = "count"
+material = "molten glass"
+[[case.series]]
+name = "top"
+measure = "top_px"
+
+[[case]]
+id = "wisp/drop-on-wall"
+category = "wisp"
+title = "a lone drop of molten glass on a wall slides down or sticks, never hovers or climbs"
+about = "A 3 by 3 px drop of molten glass at 1800 C against the left wall 60 px up. A viscous drop on a wall creeps down at about rho g R^2 / 3 mu, 0.04 mm/s at 2000 Pa s and R = 1.1 cm: it stays put to the eye, and never rises or leaves the wall."
+gpu_only = true
+pixel_m = 0.0075
+world = [60, 80]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "molten glass"
+rect = [0, 60, 3, 63]
+[[case.series]]
+name = "fastest"
+measure = "speed_max"
+[[case.series]]
+name = "y"
+measure = "com_y_px"
+[[case.series]]
+name = "x"
+measure = "com_x_px"
+[[case.series]]
+name = "molten_n"
+measure = "count"
+material = "molten glass"
+[[case.series]]
+name = "glass_n"
+measure = "count"
+material = "glass"
+[[case.series]]
+name = "out"
+measure = "outflow_kg"
+[[case.series]]
+name = "worst"
+measure = "mass_worst"
+[[case.series]]
+name = "tmax"
+measure = "temp_max_c"
+
+[[case]]
+id = "wisp/glass-sweep"
+category = "wisp"
+title = "a long molten-glass pour across a wide box throws nothing faster than its fall"
+about = "The viewer's pour headless: molten glass at 1800 C poured 24 px wide from 140 px up at three places in turn, 8 s each, then left 16 s, in a box 300 by 160 px. Run with --scale 10 for the viewer's x10 world (7.5 cm pixels, a 10.5 m fall, sqrt(2 g h) = 14.4 m/s); at 7.5 mm the fall is 1.4 m/s... 4.5 m/s. Nothing but gravity drives a particle, so none may pass the fall from the spout."
+gpu_only = true
+pixel_m = 0.0075
+world = [300, 160]
+seconds = 40
+sample_hz = 2
+[[case.do]]
+pour = "molten glass"
+spout = [50, 140, 24]
+rows_per_s = 20.0
+for_s = 8.0
+[[case.do]]
+at = 8.0
+pour = "molten glass"
+spout = [140, 140, 24]
+rows_per_s = 20.0
+for_s = 8.0
+[[case.do]]
+at = 16.0
+pour = "molten glass"
+spout = [230, 140, 24]
+rows_per_s = 20.0
+for_s = 8.0
+[[case.series]]
+name = "fastest"
+measure = "speed_max"
+[[case.series]]
+name = "alone"
+measure = "detached"
+[[case.series]]
+name = "glass_n"
+measure = "count"
+material = "molten glass"
+[[case.series]]
+name = "air_fastest"
+measure = "air_speed_max"

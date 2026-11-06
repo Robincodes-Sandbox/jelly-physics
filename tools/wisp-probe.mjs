@@ -71,7 +71,18 @@ try {
     const above = comps.filter((k) => k.cy > surf[Math.round(k.cx)] + 4 && k.parts < 400).map((k) => ({ ...k, surf: surf[Math.round(k.cx)] }));
     const frags = g.debris.frags.map((f) => ({ id: f.id, x: +f.x.toFixed(2), y: +f.y.toFixed(2), vx: +f.vx.toFixed(1), vy: +f.vy.toFixed(1), mat: f.mat, d: f.d, hot: f.hot, chunk: f.chunk, drop: f.drop, wet: f.wet, phi: +f.phi.toFixed(2), down: f.down, clock: f.clock, t: f.t, age: +f.age.toFixed(2), flight: +f.flight.toFixed(2), wetAt: +f.wetAt.toFixed(2), code: F.code(f.x, f.y), codeBelow: F.code(f.x, f.y - 1), drawn: !f.hidden && f.seeded }));
     const hot = g.hot.list.map((s) => ({ id: s.id, x: s.x, y: s.y, T: s.T, down: s.down }));
-    return { t: performance.now(), paused: document.getElementById('pause').dataset.icon, status: document.getElementById('status').textContent.slice(0, 80), brush: document.getElementById('brush').value, copyTick: v.copy_tick(), parts: n, w, ht, busy: g.busy(), frags, hot, sparks: g.sparks.length, dust: g.dust.length, above, nparts: v.particles ? v.particles() : -1, surfMax: Math.max(...surf), objects: v.objects ? v.objects().length : -1, out: { ...g.debris.out } };
+    // #247 run 4: every particle over 10 m/s or with fewer than 3 others in its 3 by 3 pixels, with its velocity, its
+    // neighbour count and its own pixel's count (the cell's mass in particles), capped at 400 a sample.
+    const fast = [];
+    for (let i = 0; i < n && fast.length < 400; i++) {
+      const x = Math.floor(c[i * 5]), y = Math.floor(c[i * 5 + 1]);
+      if (x < 0 || y < 0 || x >= w || y >= ht) continue;
+      let nb = -1;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < ht) nb += cnt[yy * w + xx]; }
+      const vx = c[i * 5 + 2], vy = c[i * 5 + 3], sp = Math.hypot(vx, vy);
+      if (sp > 10 || nb < 3) fast.push([+c[i * 5].toFixed(2), +c[i * 5 + 1].toFixed(2), +vx.toFixed(2), +vy.toFixed(2), c[i * 5 + 4], nb, cnt[y * w + x], surf[x]]);
+    }
+    return { fast, t: performance.now(), paused: document.getElementById('pause').dataset.icon, status: document.getElementById('status').textContent.slice(0, 80), brush: document.getElementById('brush').value, copyTick: v.copy_tick(), parts: n, w, ht, busy: g.busy(), frags, hot, sparks: g.sparks.length, dust: g.dust.length, above, nparts: v.particles ? v.particles() : -1, surfMax: Math.max(...surf), objects: v.objects ? v.objects().length : -1, out: { ...g.debris.out } };
   });
   const pour = Number(pourArg) * 1000, watch = Number(watchArg) * 1000;
   const t0 = Date.now();
