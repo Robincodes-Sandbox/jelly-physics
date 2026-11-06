@@ -64,8 +64,50 @@ mass is kept: 9 particles become 8 the moment the last freezes. Run 3's 98514 ->
 18,000 particles frozen over the 120 s watch, about 18 % of the glass. Not a loss of mass; the count falls by design.
 To confirm in the viewer: count the glass and molten glass separately across the watch (run 4 records materials).
 
+### Exact duplicates: the wisp is a stack of particles at one point
+
+`tools/wisp-probe.mjs` now records `dup` (groups of particles with bit-identical x, y, vx, vy) and `fast` (over
+10 m/s or under 3 neighbours) per sample. In the viewer's tankfield at x10 (`?scale=10&start=tankfield`, HIGH):
+
+- run 4 (90 s pour, 60 s watch): groups of thousands at one position and velocity, e.g. 9893 particles at
+  (204.42, 138.47) moving (-1.93, -47.1) m/s, 5321 at (117, 52) at (15.22, 0), one group at vx 235 m/s.
+- run 5 (60 s pour, 60 s watch): the first duplicates appear at 21.8 s (15 groups, 51 particles) and grow to 3143
+  particles in 226 groups by 120 s; the biggest, 323 particles at about (104, 60), holds from 45 s; another of 258 at
+  about (714, 108). The two tanks (starts.js TANKFIELD, x 35 and 363) are roughly at both places if the probe coordinates are
+  at d = 2; not checked against the body pixels.
+
+Two particles at the same point with the same velocity get the same grid weights, so they move identically for ever:
+an MPM stack never spreads. A few hundred stacked particles are one point mass of a few hundred particles' weight,
+which pushes through the glass and the air like a heavy bead, the "doesn't follow the air, dives back under" orb.
+The fast entries in run 3 (34-52 m/s, "alone") are very likely the same stacks (not checked particle by particle): `detached` counts neighbours by pixel, and a
+stack has none but itself.
+
+Where they are made: bodies.wgsl `push` (line 119) puts every particle a body overlaps at the centre of the nearest
+open pixel, at the body's velocity there:
+
+    p.x = vec2<f32>(P.ox, P.oy) + (vec2<f32>(vec2<i32>(x, y) + best) + 0.5) * P.s;
+    p.v = point_v(word - 2u, p.x);
+
+Every particle in one body pixel lands on one point with one velocity: an exact duplicate, made every substep a
+body moves into fluid (a tank's hull and tracks in a glass pool). cross.wgsl spawn also places at pixel centres and
+is a second, unconfirmed source. Not yet reproduced headless: `wisp/glass-on-body` (a dropped rock, a rock set
+moving) settles its bodies within 1.25 s and `coincident` stays 0, in glass and in water; harness bodies do not
+plough fluid the way a tank does. The measure `coincident` (share of particles sharing a bit-identical position)
+is in measure.rs for the case that does.
+
+Proposed fix (not applied; bodies.wgsl is the bearing agent's file): move the particle by whole pixels, keeping its
+own offset within the pixel, so particles from one body pixel stay apart:
+
+    p.x = p.x + vec2<f32>(best) * P.s;
+
+It lands in the same open pixel as now (floor of the old position plus best), moves no further on average, and the
+map from (pixel, offset) to (pixel + best, offset) cannot merge two particles. Velocity stays the body's.
+
 ## Next steps
 
+0. Reproduce coincident > 0 headless (a body driven through glass, or the tank in a pool), add
+   `[[case.expect]] series = "coincident" range = [0, 0]` to `wisp/glass-on-body`, check it fails, apply the push
+   change (with the bearing agent), check it passes, then the gate, suites, build-web and viewer-check.
 1. Re-run `tools/wisp-probe.mjs` with the cluster filter widened to the walls and the full per-particle record of
    any particle over 10 m/s in the watch phase (id-less, so track by nearest neighbour between samples); find
    where the fast ones start (the pool's surface, the tank, the wall) and what is under them (`Field.code`).

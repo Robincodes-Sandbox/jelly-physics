@@ -111,3 +111,34 @@ material = "molten glass"
 [[case.series]]
 name = "air_fastest"
 measure = "air_speed_max"
+
+[[case]]
+id = "wisp/glass-on-body"
+category = "wisp"
+title = "bodies moving through molten glass never pile particles onto one point"
+about = "A pool of molten glass 20 px deep; a 12 by 8 px rock dropped into it from 10 px above, and an 8 px rock in it set moving at 3 m/s. A particle the body overlaps goes to the nearest open pixel (bodies.wgsl `push`); two particles at one point see the grid alike and move as one for ever, so a stack of them is a point mass that wanders through the pool (the wisp). No two particles should ever share a position. Not yet a reproduction: headless the bodies settle within 1.25 s and coincident stays 0 (6 Nov), so this has no expect yet; the viewer probe (tools/wisp-probe.mjs, dup) is the evidence."
+gpu_only = true
+pixel_m = 0.0075
+world = [80, 60]
+seconds = 10
+sample_hz = 4
+[[case.do]]
+fill = "molten glass"
+rect = [0, 0, 80, 20]
+[[case.do]]
+body = "rock"
+rect = [30, 30, 42, 38]
+[[case.do]]
+body = "rock"
+rect = [6, 8, 14, 16]
+v = [3, 0]
+[[case.series]]
+name = "coincident"
+measure = "coincident"
+[[case.series]]
+name = "fastest"
+measure = "speed_max"
+[[case.series]]
+name = "glass_n"
+measure = "count"
+material = "molten glass"
