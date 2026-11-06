@@ -20,6 +20,7 @@ import * as cursor from './cursor.js';
 import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
 import * as margin from './margin.js';
+import * as materials from './materials.js';
 import { screen } from './screen.js';
 import * as icons from './icons.js';
 import { tiles } from './tiles.js';
@@ -51,6 +52,7 @@ const [jp, THREADS] = await cpu.load(want).catch((e) => {
 });
 const $ = (id) => document.getElementById(id);
 phone.setup();
+materials.init({ jp, gpu, ask: (...a) => ask(...a), restart: () => start() });
 const LIGHT_OFF = new URLSearchParams(location.search).get('light') === '0';
 const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
 // ?aa=off|epx|slopes|contours: the smoothing rule while smoothing is on (pixel-game-4#157), to compare them.
@@ -222,6 +224,7 @@ function palette(h, gpuPath) {
     const tile = all.get(id);
     const [short, facts] = FACTS[name] ?? [name, desc];
     listRow(b, tile?.toDataURL(), short, facts);
+    materials.mark(b, name);
     const c = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
     b.title = `${name}: ${desc} (${slotKey(i)})`;
     b.disabled = !offered(h, id, gpuPath);
@@ -567,6 +570,8 @@ function menuRows() {
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
 globalThis.jpDebug = { askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view,
+  // The CPU wasm and the running viewer's handle, for the checks that build sims of their own (tools/materials-check.mjs).
+  cpu: () => ({ jp, h: pane?.h }),
   // What the controller has done, for the checks (tools/pad-check.mjs).
   pad: () => ({ ...gamepad.state(), wheel: rings.state(), menu: menu.state(), padMode: document.body.classList.contains('pad'), mode, material: pane && material ? materialName(pane.h, material) : '', brush: $('brush').value, aim: hose.aimRad(), level: hose.level(), paused, pointer: { ...pointer } }) };
 
@@ -910,7 +915,7 @@ function gpuFrame(real, gap) {
   const stalled = slow >= 2;
   const runaway = !(body <= RUNAWAY_M_S) || !(matter <= BLOWUP_M_S) || fastFor > FAST_S;
   if (!paused && (stalled || runaway)) {
-    guarded = stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`;
+    guarded = (stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`) + materials.blame();
     setPaused(true);
   }
   if (!paused) guarded = '';

@@ -191,6 +191,43 @@ body:not(.phone) #palette .ed::before{content:'edit'}
 body:not(.phone) #palette button:hover .ed,body:not(.phone) #palette button.on .ed,body:not(.phone) #palette button.custom .ed{visibility:visible}
 body:not(.phone) #palette .ed:hover{color:var(--ink);border-color:var(--ink)}
 body:not(.phone) #palette button.custom .ed{color:var(--hot);border-color:var(--hot)}
+#mat-all.custom{color:var(--hot);border-color:var(--hot)}
+/* The material editor (materials.js, pixel-game-4#229): a window beside the materials, every material down its left
+   with its default or custom switch, the chosen one's fields by group on its right, apply and export along the foot. */
+#ed-win{position:fixed;z-index:8;left:calc(var(--tools) + 2 * var(--pad));top:calc(var(--bar) + var(--pad));bottom:var(--pad);width:min(640px,calc(100vw - var(--tools) - 3 * var(--pad)));box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:8px;background:#151821f2;border:1px solid var(--line);box-shadow:3px 3px 0 #000}
+#ed-win[hidden],body.phone #ed-win{display:none}
+#ed-win .win-bar{display:flex;align-items:center;gap:6px}
+#ed-win button{box-shadow:none}
+#ed-body{flex:1;min-height:0;display:flex;gap:8px}
+#ed-list{flex:none;width:200px;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:2px}
+.ed-row{display:flex;gap:4px;align-items:center}
+.ed-row .ed-name{flex:1;min-width:0;text-align:left;padding:1px 6px;border-color:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-row.on .ed-name{border-color:var(--ink);background:#222734}
+.ed-row.custom .ed-name{color:var(--hot)}
+.ed-row.custom .ed-name::before{content:'*';margin-right:4px}
+.tog,.rs{padding:0 6px;height:20px;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
+.tog{width:64px}
+.tog[aria-pressed=true]{color:var(--bg);background:var(--hot);border-color:var(--hot)}
+#ed-fields{flex:1;min-width:0;overflow-y:auto;scrollbar-width:thin;padding-right:4px}
+.ed-head{display:flex;align-items:center;gap:8px;justify-content:space-between;padding-bottom:4px}
+#ed-fields h3{margin:10px 0 4px;font-size:10px;font-weight:normal;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);border-bottom:1px solid var(--line)}
+.ed-f{display:grid;grid-template-columns:minmax(0,1fr) 120px auto;gap:2px 6px;align-items:center;padding:3px 0}
+.ed-f .k{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-f.chg .k{color:var(--hot)}
+.ed-f input[type=text],.ed-f select{width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:0;padding:2px 4px}
+.ed-f.bad input[type=text],.ed-f.bad select{border-color:var(--erase)}
+.ed-f input[type=range]{grid-column:1/-1;width:100%;margin:0;accent-color:var(--hot)}
+.ed-f .d{grid-column:1/-1;color:var(--dim);font-size:10.5px;line-height:13px}
+.ed-f .why{grid-column:1/-1;color:var(--erase)}
+.ed-f .why:empty{display:none}
+#ed-fields.off .ed-f{opacity:.55}
+.ed-foot{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:6px}
+.ed-foot .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#ed-state{flex:1;color:var(--dim)}
+#ed-apply.due{background:var(--hot);color:var(--bg);border-color:var(--hot)}
+#ed-text{height:84px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:0;font:inherit;font-size:11px;padding:4px;resize:vertical}
+#ed-msg{color:var(--dim);min-height:1.45em}
+#ed-msg.bad{color:var(--erase)}
 /* The tools' windows are only boxes for wider screens: on a phone their contents lay out as before. */
 body.phone .win{display:contents}
 body.phone #tools .modes{order:-2}
