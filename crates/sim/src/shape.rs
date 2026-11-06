@@ -248,10 +248,31 @@ pub fn compacts(m: &Material) -> bool {
 pub fn no_compaction_because(m: &Material) -> Option<String> {
     match m.family {
         _ if compacts(m) => None,
-        Family::Solid => Some(format!("{} is laid as fixed ground", m.name)),
+        Family::Solid => Some(format!("{} is a solid: it is laid at its own density", m.name)),
         Family::Liquid => Some(format!("{} is a liquid: it does not pack", m.name)),
         _ => Some(format!("{} has no compression index in materials.toml (ADR 0102): it does not pack", m.name)),
     }
+}
+
+/// The shape panel's facts about the row, as JSON for both bindings: its family, whether it packs and between which
+/// densities kg/m3 (loose, dense), why not where it does not, whether it hangs and why not, and what dropping it makes.
+/// A solid keeps its current behaviour (pixel-game-4#52 not reopened): held it is fixed ground, dropped one body.
+pub fn panel(m: &Material) -> String {
+    let text = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
+    let (family, hang_why, drop) = match m.family {
+        Family::Granular => ("granular", "null".to_string(), "grains at rest that fall"),
+        Family::Solid => ("solid", "null".to_string(), "one rigid body, as the body tool draws it"),
+        Family::Liquid => ("liquid", text(&format!("{} is a liquid: nothing holds it up", m.name)), "liquid at rest that falls"),
+    };
+    let packs = compacts(m);
+    let why = no_compaction_because(m).map_or("null".to_string(), |s| text(&s));
+    format!(
+        "{{\"family\":\"{family}\",\"packs\":{packs},\"rho\":{:.2},\"dense\":{:.2},\"why\":{why},\"hangs\":{},\"hang_why\":{hang_why},\"drop\":{}}}",
+        m.density_kg_m3,
+        if packs { m.dense_density_kg_m3 } else { m.density_kg_m3 },
+        m.family != Family::Liquid,
+        text(drop),
+    )
 }
 
 /// The row's density at share `f` of its range, kg/m3: loose `density_kg_m3` to `dense_density_kg_m3`.

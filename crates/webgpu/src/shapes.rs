@@ -16,35 +16,11 @@ fn opt(v: Option<f32>) -> String {
     v.map_or("null".to_string(), num)
 }
 
-fn text(s: &str) -> String {
-    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
 #[wasm_bindgen]
 impl GpuView {
-    /// What the shape panel needs for `material`, as JSON: its family, whether it packs and between which densities
-    /// kg/m3 (loose, dense), why not where it does not, whether it hangs and why not, and what dropping it makes.
+    /// The shape panel's facts about `material` (`jp_sim::shape::panel`), "null" for no such row.
     pub fn shape_info(&self, material: u16) -> String {
-        let Some(m) = self.sim.table.get(MaterialId(material)) else { return "null".to_string() };
-        let family = match m.family {
-            Family::Solid => "solid",
-            Family::Liquid => "liquid",
-            Family::Granular => "granular",
-        };
-        let packs = shape::compacts(m);
-        let why = shape::no_compaction_because(m).map_or("null".to_string(), |s| text(&s));
-        let (hangs, hang_why, drop) = match m.family {
-            Family::Granular => (true, "null".to_string(), "grains at rest that fall"),
-            // A solid keeps its current behaviour (pixel-game-4#52 not reopened): held is fixed ground, dropped a body.
-            Family::Solid => (true, "null".to_string(), "one rigid body, as the body tool draws it"),
-            Family::Liquid => (false, text(&format!("{} is a liquid: nothing holds it up", m.name)), "liquid at rest that falls"),
-        };
-        format!(
-            "{{\"family\":\"{family}\",\"packs\":{packs},\"rho\":{},\"dense\":{},\"why\":{why},\"hangs\":{hangs},\"hang_why\":{hang_why},\"drop\":{}}}",
-            num(m.density_kg_m3),
-            num(if packs { m.dense_density_kg_m3 } else { m.density_kg_m3 }),
-            text(drop),
-        )
+        self.sim.table.get(MaterialId(material)).map_or("null".to_string(), shape::panel)
     }
 
     /// Spawns `material` over the `w` by `h` world pixels from (x0, y0), y up, rows from the bottom, where `mask` is

@@ -362,6 +362,17 @@ pub extern "C" fn jp_material_name(h: u32, id: u32) -> *const u8 {
     })
 }
 
+/// The shape panel's facts about the material as JSON (`jp_sim::shape::panel`), like `jp_material_name`.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_shape_info(h: u32, id: u32) -> *const u8 {
+    let info = with(h, |v| v.sim.table.get(MaterialId(id as u16)).map(jp_sim::shape::panel), None).unwrap_or_else(|| "null".to_string());
+    NAME.with(|n| {
+        let mut n = n.borrow_mut();
+        *n = info.into_bytes();
+        n.as_ptr()
+    })
+}
+
 /// Metrics column `i`'s name, like `jp_material_name`.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_metric_name(i: u32) -> *const u8 {

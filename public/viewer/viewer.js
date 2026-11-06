@@ -26,6 +26,7 @@ import { slider } from './slider.js';
 import { dropdown } from './dropdown.js';
 import { Guns, ORDER as GUN_ORDER, canon as gunCanon } from './guns.js';
 import { watts } from './laser.js';
+import * as shapes from './shapes.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -93,7 +94,7 @@ const LEVELS = ['low', 'medium', 'high', 'max'];
 let heatLevel = LEVELS.includes(saved.heatLevel) ? LEVELS.indexOf(saved.heatLevel) : null;
 const levelShare = (view) => { const l = view.tool_levels(); return l[heatLevel ?? l[4]]; };
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
-const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
+const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false, shape: false };
 
 function materialName(h, id) {
   const ptr = jp.jp_material_name(h, id);
@@ -334,6 +335,7 @@ function tempApply() {
   pane?.view?.set_spawn_temperature(!$('temp-set').hidden && s.c !== null ? s.c : NaN);
 }
 function showTemp() {
+  shapes.show(mode === 'draw' && !!pane);
   $('temp-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw'));
   if (!$('temp-set').hidden) tempSlider(); else tempApply();
 }
@@ -344,6 +346,9 @@ function stepTemp(d) {
   tempKept = tempStops[Number(el.value)].c;
   tempApply();
 }
+
+// The shape tools' panel (shapes.js), under the temperature bar in draw mode.
+shapes.init(jp, () => ({ pane, material, stroke, tempKept }), () => { dirty = true; });
 
 // Which of the gun's own settings show: the laser's two sliders, the charge for a gun that carries one.
 function showSets(g) {
@@ -526,6 +531,7 @@ async function start(bytes) {
   const press = (e, erase, push) => {
     pointer.down = true; pointer.erase = erase; pointer.push = push; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
+    pointer.shape = mode === 'draw' && !erase && !push && shapes.down(pointer.x, pointer.y);
     if (view || mode !== 'drop') return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
     const solid = jp.jp_material_family(h, material) === 0;
@@ -537,11 +543,13 @@ async function start(bytes) {
     press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
     if (mode === 'gun' && pane?.guns && !pointer.erase && !pointer.push) pane.guns.press(pointer.x, pointer.y, paused);
   };
-  canvas.onpointermove = (e) => { at(e); dirty = true; if (mode === 'gun') pane?.guns?.point(pointer.x, pointer.y); };
+  canvas.onpointermove = (e) => { at(e); dirty = true; if (mode === 'gun') pane?.guns?.point(pointer.x, pointer.y); if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
-  canvas.onpointerleave = () => { pointer.inside = false; dirty = true; };
+  canvas.onpointerleave = () => { pointer.inside = false; dirty = true; shapes.move(null); };
+  canvas.ondblclick = () => shapes.dbl();
   const release = () => {
     if (!pointer.down) return;
+    if (pointer.shape) { shapes.up(pointer.x, pointer.y); pointer.down = false; pointer.shape = false; dirty = true; return; }
     if (pointer.grab) jp.jp_release(h);
     pane?.guns?.release();
     if (pointer.rect) {
@@ -779,6 +787,7 @@ maps.pressure.on = !saved.temp && !!saved.pressure;
 $('brush').onchange = () => { showSize(); dirty = true; };
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden) return;
+  if (mode === 'draw' && shapes.key(e)) { dirty = true; e.preventDefault(); return; }
   // The materials by place, on the key's code so that shift and the digit work on any layout.
   const digit = /^Digit([0-9])$/.exec(e.code);
   if (digit) {
@@ -835,7 +844,7 @@ function brush(erase) {
   const r = brushPx();
   if (pointer.erase) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, erase);
-  } else {
+  } else if (!pointer.shape) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, (x0, y0, x1, y1) => stroke.add(x0, y0, x1, y1));
     dirty = true;
   }

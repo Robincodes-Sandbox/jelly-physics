@@ -92,6 +92,15 @@ body:not(.phone) #palette button.on .tx::after{color:var(--ink)}
 /* The size slider (slider.js): square steps rising left to right, lit up to the size, the size a white square. */
 :is(#laser-set,#charge-set,#temp-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set) .row{margin-top:4px}
 #temp-set span[id]{width:92px;white-space:nowrap}
+/* The shape tools (shapes.js): the kinds as a row of small buttons, the same steps as the bars, a dim line under each. */
+#shape-set{display:flex;flex-direction:column;gap:4px;margin-top:4px} #shape-set[hidden],#shape-set [hidden]{display:none}
+#shape-set .lbl{width:44px;color:var(--dim)} #shape-set span[id]{width:52px;text-align:right;color:var(--dim);white-space:nowrap}
+#shape-set .kinds{gap:3px} #shape-set .row button{flex:1;padding:3px 4px;min-width:0} #shape-set button.on,#shape-split[aria-pressed=true]{color:var(--bg);background:var(--draw);border-color:var(--draw)}
+#shape-set button:disabled{opacity:.4;cursor:default}
+#shape-set .say{color:var(--dim);font-size:11px;line-height:14px;min-height:0}
+#shape-set .say:empty{display:none}
+#shape-d{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:11px/14px ui-monospace,monospace;resize:vertical}
+#shape-svg{display:flex;flex-direction:column;gap:4px} #shape-svg-why{flex:1;width:auto!important;text-align:left!important}
 /* A step where the picked material changes phase (#temp-set). */
 .steps i.mark{box-shadow:0 2px 0 0 var(--temp)}
 #size,.steps{flex:1;min-width:0;height:24px;box-sizing:border-box;display:flex;align-items:flex-end;gap:2px;padding:3px;border:1px solid var(--line);background:var(--bg);cursor:pointer;touch-action:none;outline:none}
