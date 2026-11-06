@@ -21,7 +21,10 @@ const CHUNK_M = 0.004;
 // Spin of a chunk, rad/s, either way.
 const SPIN = [8, 40];
 // Game choices, not physics: how long a settled piece stays and fades, how long one may wander in a liquid or the air.
-const REST_S = 3, FADE_S = 2, WET_S = 8, FLIGHT_MAX_S = 4, UNBURY_PX = 24;
+// WET_S is long enough for a sinking chip to reach the bottom: a 2 mm concrete chip falls through water at ~0.2 m/s
+// (Newton drag, Cd ~1, density 2400 against 1000), about 13 px a second, so a two-metre tank takes ~10 s. A piece the
+// liquid still carries after it is 'adrift': its clock starts where it is.
+const REST_S = 3, FADE_S = 2, WET_S = 20, FLIGHT_MAX_S = 4, UNBURY_PX = 24;
 const MOLTEN = /lava|magma|molten/;
 const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
 const lerp = (r, u) => r[0] + (r[1] - r[0]) * u;
@@ -30,7 +33,7 @@ export class Debris {
   // `field` is motion.js's Field, shared with the sparks and the dust.
   constructor(view, field) {
     Object.assign(this, { view, field, frags: [], count: 0 });
-    this.out = { landed: 0, floated: 0, sank: 0, rejoined: 0, expired: 0, buried: 0, capped: 0, dropped: 0 };
+    this.out = { landed: 0, floated: 0, sank: 0, adrift: 0, rejoined: 0, expired: 0, buried: 0, capped: 0, dropped: 0 };
   }
 
   busy() { return this.frags.length > 0; }
@@ -132,7 +135,7 @@ export class Debris {
         f.down = true; f.vx = f.vy = f.w = 0;
         this.settle(f, r.wet || F.liquid(f.x, f.y + 1) ? 'sank' : 'landed');
       } else if (r.wet && r.phi < 1 && f.rho < r.wet.rho && sp < V_REST_PX) this.settle(f, 'floated');
-      else if (r.wet && f.age - f.wetAt > WET_S) this.settle(f, f.rho < r.wet.rho ? 'floated' : 'sank');
+      else if (r.wet && f.age - f.wetAt > WET_S) this.settle(f, 'adrift');
       else if (!r.wet && !f.clock && f.flight > FLIGHT_MAX_S) this.kill(f, 'capped');
     }
     const T = globalThis.jpDebrisTrace;
