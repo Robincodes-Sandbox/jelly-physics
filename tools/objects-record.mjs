@@ -1,6 +1,7 @@
 // Recording only: native Rust flies the round and owns all decisions. Invoke through guns-probe so gpuwait sees it:
 // node tools/guns-probe.mjs <url> rock launcher 10 1 objects <out-dir>
 // HIGH=1 selects high quality. Three fresh pages record one seed each, with fixed tick and wall-time limits.
+// START=<name> loads one of starts.js's setups first (e.g. START='oil on water', #207); material `none` paints no slope.
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -31,6 +32,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
       try {
+        if (process.env.START) await page.addInitScript((s) => sessionStorage.setItem('jp-start', s), process.env.START);
         await page.goto(url, { timeout: DEADLINE_MS });
         await page.waitForFunction(() => globalThis.jpGuns && document.getElementById('status').textContent.includes('webgpu'), null, { timeout: DEADLINE_MS });
         if (process.env.HIGH === '1') {
@@ -42,13 +44,13 @@ export async function recordObjects({ url, material, gun, below, out }) {
         await page.keyboard.press('KeyX');
         const setup = await page.evaluate(({ material, seed, quiet, flight, cap, gun }) => {
           const g = globalThis.jpGuns, v = g.view;
-          const m = JSON.parse(v.materials()).find((r) => r.name === material);
-          if (!m || m.family !== 'solid') throw new Error('recording slope needs a registered solid material');
+          const m = material === 'none' ? null : JSON.parse(v.materials()).find((r) => r.name === material);
+          if (material !== 'none' && (!m || m.family !== 'solid')) throw new Error('recording slope needs a registered solid material');
           if (!g.has(gun)) throw new Error('unknown gun');
           g.pick(gun);
           v.game_seed(seed);
           // One continuous descending slope, with a level run-out. Sizes scale with the world's pixel density.
-          for (let x = 0; x < g.w; x++) {
+          for (let x = 0; m && x < g.w; x++) {
             const y = Math.round(Math.max(g.ht * 0.12, g.ht * 0.35 - Math.max(0, x - g.w * 0.2) / 8));
             v.paint(m.id, g.x0 + x, g.y0, g.x0 + x + 1, g.y0 + y);
           }
@@ -116,7 +118,7 @@ export async function recordObjects({ url, material, gun, below, out }) {
           return { ...r, status: document.getElementById('status').textContent, build: null };
         });
         result.build = await page.evaluate(async () => (await (await fetch('viewer/build.txt')).text()).trim());
-        result.setup = { ...setup, below_deg: below, high: process.env.HIGH === '1', url };
+        result.setup = { ...setup, below_deg: below, high: process.env.HIGH === '1', start: process.env.START ?? null, url };
         result.errors = errors;
         result.films = films;
         result.cost = { quiet_fly: stats(result.quiet), active_fly: stats(result.active),
