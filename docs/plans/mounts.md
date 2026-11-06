@@ -44,3 +44,13 @@ https://pixel-game-4.projects.localhost/b/mounts/?scale=10&start=tankfield
 data/mounts.toml carries the sources. Tank: main gun = rifle row (120 mm APFSDS at x10), magazine 1, reload 3 s;
 coax MG = new `coax` row, 7.62x51 M80 9.5 g at 840 m/s, 20 Hz, fed. Turret: rifle, pistol, shotgun, laser, launcher,
 rpg, fed (every row the cursor tool fired). Turret body: TURRET in turret.rs, all ESTIMATE or game choice, labelled.
+
+## Follow-ups after review (6 Nov, Robin's approval to merge once done)
+
+1. Done: master merged (wasm conflicts only, taken from mounts, rebuilt at step 7).
+2. Done: main-gun reload 3 s, game choice in data/mounts.toml; mount-check expects 3 s.
+3. Done: turret stand is a fixed body (turret.rs), recoil goes through the joint into the world; tankfield turret at x 184 on the flat top (34 high).
+4. Done: rpg and launcher `unscaled` in guns.toml, labels/at rows dropped, sources checked (Wikipedia 40x46 mm and RPG-7), unit tests.
+5. NOT DONE: port the nine checks. Plan: a shared tools/mounted.mjs that puts a turret at the muzzle's column (`jpControl.turret(x, y, facing, true)`), picks the row (`jpControl.pick({i})`), aims (`mount(key).aim(x, y)`, iterated until the bore matches) and fires (`jpControl.trigger('key', true/false)`). Watch: the turret's elevation floor is -10 degrees, so the checks that fire 30 degrees or straight down (guns-probe, guns-r6, guns-stills, debris-check) cannot reach their angle; and each weapon's own rate gates repeated shots. Baselines: run the old checks against master's published viewer.
+6. NOT DONE: hose-cursor drop icon while driving; weapon panel clear of the host.
+7. NOT DONE: gate, build-web, commit wasm, publish, viewer/pad/tank/mount checks.
