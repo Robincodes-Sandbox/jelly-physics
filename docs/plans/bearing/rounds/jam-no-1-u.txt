@@ -1,0 +1,20 @@
+case                                                  ms/tick   work/tick  change since last run
+granular/sand-repose/gpu                      WRONG      9.58        1543  now WRONG; repose last 30.7798 -> 44.4050; aspect last 0.5563 -> 0.9653; 
+    WRONG law    repose last = 44.4050 [30.0000 .. 36.0000]
+    WRONG look   aspect last = 0.9653 [0.0000 .. 0.7800]
+granular/gravel-repose/gpu                    WRONG      7.58        1543  now WRONG; repose last 36.8317 -> 42.1534; 
+    WRONG law    repose last = 42.1534 [33.0000 .. 42.0000]
+bearing/plate/gpu                             WRONG      9.30       78562  first run
+    WRONG law    y span 2.3.. = 52.0930 [0.0000 .. 6.6700]
+    WRONG law    speed mean 4.. = 0.2194 [0.0000 .. 0.0010]
+bearing/plate-x10/gpu                         WRONG      8.52       79551  first run
+    WRONG law    speed mean 14.. = 0.0578 [0.0000 .. 0.0010]
+--- bearing_early=true
+case                                                  ms/tick   work/tick  change since last run
+granular/sand-repose/gpu                      WRONG     22.74        1543  now WRONG; repose last 30.7798 -> 43.2308; aspect last 0.5563 -> 0.9320; 
+    WRONG law    repose last = 43.2308 [30.0000 .. 36.0000]
+    WRONG look   aspect last = 0.9320 [0.0000 .. 0.7800]
+granular/gravel-repose/gpu                    WRONG     17.35        1543  now WRONG; repose last 36.8317 -> 71.5603; 
+    WRONG law    repose last = 71.5603 [33.0000 .. 42.0000]
+bearing/plate/gpu                              PASS     18.43       78562  first run
+bearing/plate-x10/gpu                          PASS     10.25       79551  first run

@@ -76,34 +76,44 @@ it holds. Here the mean stress comes from the projection, which treats the grain
 at whatever speed keeps the bed incompressible, and the friction afterwards cannot raise p. So the confinement never
 builds, and the plate settles at the speed where the friction's loss balances its weight.
 
-## Amendment, 7 Nov: fix 3, rounds of projection and friction (`matter.bearing_rounds`)
+## Amendment, 7 Nov: fix 3, the kept friction stress in the projection (`matter.bearing_early`, `matter.bearing_rounds`)
 
-Off by default (0) until proven. The cheapest form of the coupled solve the plan names, after Narain et al. 2010's
-alternation of the incompressibility and the friction constraints, with the bodies' degrees of freedom in both
-through the existing coupling (ADR 0042) rather than one Drucker-Prager solve as in Daviet & Bertails-Descoubes 2016.
+Both off by default. The cheapest form of the coupled solve the plan names, after Narain et al. 2010's alternation
+of the incompressibility and the friction constraints, with the bodies' degrees of freedom in both through the
+existing coupling (ADR 0042) rather than one Drucker-Prager solve as in Daviet & Bertails-Descoubes 2016.
 
-With n rounds, each substep:
+`bearing_early`, each substep:
 
 1. Before the right-hand side: the friction's gather, column, compaction, corners and faces, then `begin` and `apply`,
    so the kept impulses (last substep's stress) are on the faces before the projection, clamped to bounds from the
-   last substep's whole pressure.
+   last substep's pressure.
 2. The projection, as before (warm started, the bodies coupled), now solving with the kept stress in it.
-3. Column and corners again from the new pressure, then the sweeps.
-4. n times: the divergence the friction left as a right-hand side (without the pour, which round 1 took), a cold
-   PCG into a third solution x[2] with the bodies' hooks, its gradient, its push on bodies (`force` without the
-   liquid-weight term, then `kick` and `faces`), x0 += x2, then column, corners and the sweeps. The impulses carry on.
-5. The jam and `keep`, last.
+3. Column, compaction and corners again from the new pressure, then the sweeps, the jam and `keep`.
 
-Step 1 is what makes it work. The first version ran the rounds only after the projection: the plate at 1.5 cm and
-50 kPa sank 0.88 m in 2 s with no rounds, 0.31 m with 2, 0.20 m with 4 and 0.12 m with 8, the rate falling only as
-about n^-0.65, because `begin` clamped the stress the rounds built back to the liquid's pressure every substep. With
-step 1 the stress persists across substeps and the alternation continues from one to the next.
+`bearing_rounds = n` implies step 1 and adds, after step 3's sweeps, n times: the divergence the friction left as a
+right-hand side, a cold PCG into a third solution x[2] with the bodies' hooks, its gradient on the velocity, its
+push on bodies, then the sweeps again. x[0] keeps the first projection's pressure: adding the increments to it (the
+first version) flattened the sand heap from 30 to 25 degrees, because the next bounds then read a pressure the
+friction had built.
 
-Results at rounds 2 (n 1 for the cheapest): `bearing/plate` PASS (span 0.07 cm from 2.3 s, mean speed 0.97 mm/s,
-marginal; at n 1 WRONG on speed only, a 0.03 px jitter about a fixed y), `bearing/plate-x10` PASS (0.01 cm, 0.38
-mm/s; PASS at n 1). The plate example at 50 kPa sinks 1.7 cm (Bekker about 4.5 cm). The tank still reaches the pit
-floor (2.99 m), sinking while stuck with its tracks turning. The sand heap flattens (repose 29.98 to 24.73) and
-dense foam stands as a column; flips in `docs/plans/bearing.md`. So it stays off.
+Step 1 is what bears the load: the stress persists from substep to substep and the projection answers it. Rounds
+run only after the projection (the first attempt) left the plate at 50 kPa sinking 0.88 m in 2 s with none and 0.12
+m with 8, since `begin` clamped the built stress back to the liquid's pressure each substep.
+
+Results (`docs/plans/bearing.md`, fix 3 second pass), `bearing_early` alone at about the cost of off:
+`bearing/plate` PASS (y span from 2.3 s 0.20 px, mean speed from 4 s 0.94 mm/s against 1, marginal: the plate
+creeps about 0.45 mm/s under a jitter), `bearing/plate-x10` PASS (span 0, 0.23 mm/s). Also WRONG->PASS:
+`granular/soil-poured-on-snow`, `flats/gravel-on-dry-soil`, `flats/water-on-sleeping-island` settle on (#244).
+PASS->WRONG: `dense-foam/foam-heap` (aspect 2.07 against 0.6-1.4), `dense-foam/foam-floats-water` (top 26.2
+against 14-24), `flats/hose-underwater` (its fullest water pixel 22 against 20; 19 off; the 99th percentile
+unchanged). Sand repose 28.9 (29.98 off, both under the band's 30), gravel 35 either way. Rounds 2 add nothing the
+plates need and cost twice the tick; without the sum a collapsing column runs out to 78 (band 60-72).
+
+Foam stiffens because of step 1: its kept cohesive stress goes into the projection, the pressure answers it, and
+the next bounds read that pressure (sin 45 of it) on top of the cohesion. Without cohesion the kept stress is itself
+bounded by sin(phi) of the pressure, so the loop gains less than one. Splitting the kept impulse (the cohesion's
+share after the projection) over-corrected the heap to 13.6 degrees and left the floating foam's top at 25.1, so it
+was reverted. The tank was not re-run: it stood stuck with its throttle on, sinking 5-13 cm/s.
 
 Mass is untouched: velocities and pressures only. No ceiling changes: each round uses the existing PCG iteration
 count and sweep count; the substep cap and the runaway guard (`bounded`) are as they were.

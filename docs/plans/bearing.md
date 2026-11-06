@@ -253,6 +253,20 @@ Tried for foam and reverted: the kept impulses split, the part within the bound 
 projection and the rest after (`rounds/early-cohesion-split.txt`). Sand unchanged to the digit; the foam heap then
 spread to 13.6 degrees (band 18-65) and the floating foam's top was still 25.1. Not the fix.
 
+The jam's (1 - u), the other heap suspect: with it removed (the jam at full strength however near yield) the heaps
+freeze steep, sand 44.4 and gravel 42.2 off, 43.2 and 71.6 early (`rounds/jam-no-1-u.txt`). So (1 - u) is what lets a
+heap reach its angle, and the jam is not why the sand heap stands under 30. Reverted.
+
+`flats/hose-underwater`: the measure is the single fullest water pixel; the 99th-percentile pack is unchanged early
+(no change reported against history), and the fullest pixel reads 19 off, 21 at rounds 2, 22 early. It shares the
+early step (both forms over 20, off under it): the kept grain stress on the faces before the projection, by the island
+the jet drives into. The band was not widened; it stays a flip.
+
+Plate margin (`bearing_early`, no rounds): plate y span from 2.3 s 0.20 px, mean speed from 4 s 0.94 mm/s against at
+most 1 (instantaneous 0.3-2.3 mm/s about a creep of about 0.45 mm/s); x10 span 0, 0.23 mm/s. Rounds 1 with a jitter fix
+is not the cheaper default any more: early alone passes both at rounds-0 cost. The x1 speed margin is thin; a smoother
+plate reading or less jitter would widen it, not tried.
+
 Tank: left alone. It stands stuck with the throttle on and sinks 5-13 cm/s; shear under the turning tracks is the
 suspect; the untouched sand top reading 5.10 against 3.74 before is unexplained.
 
