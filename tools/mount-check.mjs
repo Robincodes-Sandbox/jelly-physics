@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
-const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/mounts/?scale=10&start=tankfield';
+const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/toyscale/?start=tankfield';
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],

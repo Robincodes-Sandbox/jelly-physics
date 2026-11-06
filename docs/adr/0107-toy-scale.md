@@ -17,8 +17,8 @@ shorter lol. and a little more toy like, or stylised". Then: "ensure micromissle
   (a sixteenth); the viewer takes any positive `?scale=` so the two can be tried side by side.
 - **The vehicles are drawn at x10** (`TOY_DRAWN_AT`). Below x10 the tank (`TankSpec::at_scale`) and the `unscaled` gun
   rows (the coax, the rpg, the launcher, the micromissile) are taken by the toy factor b = k / 10 with the laws
-  guns.rs `at_scale` already uses for every other row: lengths b, masses b^3 (the bodies' slice share follows the
-  track width, b, so a slice's mass goes as b^2, the area rule the bodies use), speeds and times sqrt(b), rates and
+  guns.rs `at_scale` already uses for every other row: lengths b, masses b^3 (the slice's share, the pixel over the
+  track width, is unchanged, both a quarter, so a slice's mass goes as b^3 too, by the bodies' own volume rule), speeds and times sqrt(b), rates and
   frequencies 1/sqrt(b), power b^3.5, charges b^3 (a crater's radius goes as the charge's cube root, so b in metres,
   the same pixels). At and above x10 b = 1: everything as before. At x1, the harness's physics scale, nothing changes.
 - The placed turret and the other gun rows were already drawn at x1 and taken by k, so they sit against the tank at
