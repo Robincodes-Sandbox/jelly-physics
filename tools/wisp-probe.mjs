@@ -82,7 +82,17 @@ try {
       const vx = c[i * 5 + 2], vy = c[i * 5 + 3], sp = Math.hypot(vx, vy);
       if (sp > 10 || nb < 3) fast.push([+c[i * 5].toFixed(2), +c[i * 5 + 1].toFixed(2), +vx.toFixed(2), +vy.toFixed(2), c[i * 5 + 4], nb, cnt[y * w + x], surf[x]]);
     }
-    return { fast, t: performance.now(), paused: document.getElementById('pause').dataset.icon, status: document.getElementById('status').textContent.slice(0, 80), brush: document.getElementById('brush').value, copyTick: v.copy_tick(), parts: n, w, ht, busy: g.busy(), frags, hot, sparks: g.sparks.length, dust: g.dust.length, above, nparts: v.particles ? v.particles() : -1, surfMax: Math.max(...surf), objects: v.objects ? v.objects().length : -1, out: { ...g.debris.out } };
+    // Exact duplicates: particles sharing x, y, vx and vy to the bit. Per group of more than one, its size, its
+    // position and velocity, the material and the lowest and highest index and how many runs of consecutive indices.
+    const groups = new Map();
+    for (let i = 0; i < n; i++) {
+      const key = c[i * 5] + ',' + c[i * 5 + 1] + ',' + c[i * 5 + 2] + ',' + c[i * 5 + 3];
+      const g0 = groups.get(key);
+      if (g0) { g0.n++; if (i !== g0.last + 1) g0.runs++; g0.last = i; } else groups.set(key, { n: 1, first: i, last: i, runs: 1, i });
+    }
+    const dups = [...groups.values()].filter((g0) => g0.n > 1).sort((a, b) => b.n - a.n);
+    const dup = { groups: dups.length, parts: dups.reduce((a, g0) => a + g0.n, 0), top: dups.slice(0, 6).map((g0) => [g0.n, +c[g0.i * 5].toFixed(2), +c[g0.i * 5 + 1].toFixed(2), +c[g0.i * 5 + 2].toFixed(2), +c[g0.i * 5 + 3].toFixed(2), c[g0.i * 5 + 4], g0.first, g0.last, g0.runs]) };
+    return { dup, fast, t: performance.now(), paused: document.getElementById('pause').dataset.icon, status: document.getElementById('status').textContent.slice(0, 80), brush: document.getElementById('brush').value, copyTick: v.copy_tick(), parts: n, w, ht, busy: g.busy(), frags, hot, sparks: g.sparks.length, dust: g.dust.length, above, nparts: v.particles ? v.particles() : -1, surfMax: Math.max(...surf), objects: v.objects ? v.objects().length : -1, out: { ...g.debris.out } };
   });
   const pour = Number(pourArg) * 1000, watch = Number(watchArg) * 1000;
   const t0 = Date.now();

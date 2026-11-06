@@ -42,6 +42,28 @@ Run 3 (`tools/wisp-probe.mjs`, HIGH, forest, 120 s pour sweeping x 0.3-0.9 at br
   frames. If that holds, part of what he saw moves without engine ticks (only the backdrop and DOM overlays
   animate while paused). Not yet reconciled with orb B being real matter.
 
+## Pass 2 (6 Nov, wisp-agent)
+
+Corrections from Robin's caller: his frames do not show the sim paused (the pour surface changes between them), and
+debris.js is out (0 debris in the pour runs).
+
+Headless cases, `data/cases/33-wisp.toml`, `jp cases wisp --gpu [--scale 10] --print`:
+
+- `wisp/glass-pour`, `wisp/glass-sweep` (three spouts, 8 s each, 40 s, 11520 particles): at 7.5 mm the fastest
+  particle is 3.0 m/s (fall from the spout 3.4); at x10 (7.5 cm) 13.8 m/s while pouring (fall 14.4 m/s) and under
+  1.2 m/s from 2 s after the pour stops; `detached` under 0.5 % throughout, air at most 3.4 m/s. No spurious force on
+  the jp-sim GPU path, air on. So the 34-52 m/s lone particles of run 3 come from something the headless cases lack:
+  the live path (jp-webgpu), the tankfield terrain, the viewer's hose pour (live/pour.rs `jet`, Bernoulli speed), or
+  the size of the pool.
+- `wisp/drop-on-wall`: a 3x3 px drop on the left wall slides 10 px in 4 s at 7.5 mm and 20 px in 10 s at x10, cooling;
+  it never rises or leaves the wall. At 7.5 mm it freezes to glass by 9 s.
+
+#249 (1.1 % particle loss): the drop case shows the mechanism. Freezing molten glass (2350 kg/m3) into glass (2500)
+retires 1 - 2350/2500 = 6 % of the particles that change (heat.wgsl, the `ratio < 1` branch, pixel-game-4#149), so the
+mass is kept: 9 particles become 8 the moment the last freezes. Run 3's 98514 -> 97422 (1092 fewer) needs about
+18,000 particles frozen over the 120 s watch, about 18 % of the glass. Not a loss of mass; the count falls by design.
+To confirm in the viewer: count the glass and molten glass separately across the watch (run 4 records materials).
+
 ## Next steps
 
 1. Re-run `tools/wisp-probe.mjs` with the cluster filter widened to the walls and the full per-particle record of
