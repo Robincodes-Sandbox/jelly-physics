@@ -5,13 +5,20 @@ Design step 1a, 5 November 2026. Decision: ADR 0096. Branch `objects`, worktree
 
 ## Now and order
 
-Implementation of1b/1c is now authorized. Merged origin/master24bcf8c on5Nov; blastperf is present.
-No new object mechanics yet. Verify the merge, push, then build the mask edit/split foundation.
-Keep STATE.md unchanged; handovers live here. Stop after1b/1c and report; do not merge master.
+Resumed 6 November from 87575a6. Merged origin/master 919eed1 before editing; blastperf is present.
+The current brief authorizes merging each green playable slice to master, then continuing through 1g.
+Do not touch cohesion, spray or wetting. This file is the objects resume point.
+
+Foundation verification: five edit tests now cover exact largest-remainder allocation, repeated removal/splitting,
+cell/seed mapping, deterministic largest-first/tied order, capacity refusal, stable handles, rigid point motion,
+and linear/angular momentum including detached matter. Three save tests cover genuine format-1 legacy layout,
+upgrade to format 2, split represented masks beside legacy masks, byte round trip and continued handles.
+`cargo test --release -p jp-bodies -p jp-sim`: 7 bodies, 3 save, 1 tick-order tests pass. No GPU run or
+munition mechanics yet. Next: commit this verified foundation, then implement the object/flight contract for 1b.
 
 1. 1a: this plan, ADR, and the RPG trade-off in weapons.md; format, clippy, commit, push.
-2. 1b + 1c: mask editing/splitting foundation, object records, grenade contact and fuzes, RPG forces and bindings.
-   Gate, build, recordings, branch viewer and browser checks; push the branch for review when playable; no master merge in this brief.
+2. 1b, then 1c: mask editing/splitting foundation, object records, grenade contact and fuzes, then RPG forces.
+   Gate, build, recordings, branch viewer and browser checks; merge each green playable slice by the current brief.
 3. 1d–1f: mounts, cursor/drive controls, one-hull tank, lava sprayer; same checks and merge.
 4. 1g: route all hits, blast and heat through mask damage; component failure and debris; same checks and merge.
 

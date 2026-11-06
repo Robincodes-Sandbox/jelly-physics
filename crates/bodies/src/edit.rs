@@ -2,6 +2,10 @@
 use crate::{Bodies, Mask, Pose};
 use jp_materials::{Settings, Table};
 
+#[cfg(test)]
+#[path = "edit_tests.rs"]
+mod tests;
+
 /// Microgram quantum: 2.2 kg is 2.2 billion units, exactly transferable through fuel, edits and debris.
 pub const KG_PER_UNIT: f64 = 1.0e-9;
 /// New edit API bounds, not a change to the rigid or matter solver's guards.

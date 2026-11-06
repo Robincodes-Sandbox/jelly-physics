@@ -7,6 +7,10 @@ use jp_base::bytes::{Reader, Writer};
 use jp_bodies::{Mask, Pose};
 use jp_world::World;
 
+#[cfg(test)]
+#[path = "save_tests.rs"]
+mod tests;
+
 const MAGIC: &[u8; 8] = b"JPSTATE\0";
 /// The layout of the file; bumped when it changes. Distinct from the physics version, which the header carries.
 pub const SAVE_FORMAT: u32 = 2;
