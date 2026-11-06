@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt } from './mounted.mjs';
 
 const [url, material = 'sand', gun = 'rifle', belowArg = '30', shotsArg = '1', mode = 'pile'] = process.argv.slice(2);
 if (!url) { console.log('node tools/guns-probe.mjs <url> [material] [gun] [deg below horizontal] [shots] [pile|water]'); process.exit(2); }
@@ -35,18 +36,6 @@ try {
   await page.mouse.down();
   await page.waitForTimeout(mode === 'water' ? 6000 : 4000);
   await page.mouse.up();
-  await page.keyboard.press('KeyX');
-  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5', rpg: 'Digit6', rocket: 'Digit6' }[gun]);
-  // The hose's angle: 90 is level to the right, so below the horizontal is 90 - below.
-  const want = 90 - below;
-  const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
-  let key = 'ArrowLeft', last = await now();
-  for (let i = 0; i < 80 && Math.abs(want - last) > 1; i++) {
-    await page.keyboard.press(key);
-    const d = await now();
-    if (Math.abs(want - d) > Math.abs(want - last)) key = key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-    last = d;
-  }
   await page.waitForTimeout(9000);
   const snap = () => page.evaluate(async () => {
     await new Promise((r) => setTimeout(r, 1500));
@@ -54,7 +43,7 @@ try {
     return { tick: v.copy_tick(), c: Array.from(v.copy()) };
   });
   const before = await snap();
-  const geo = await page.evaluate(() => { const g = globalThis.jpGuns; return { w: g.w, ht: g.ht, x0: g.x0, y0: g.y0, aim: g.aim, mats: JSON.parse(g.view.materials()) }; });
+  const geo = await page.evaluate(() => { const g = globalThis.jpGuns; return { w: g.w, ht: g.ht, x0: g.x0, y0: g.y0, mats: JSON.parse(g.view.materials()) }; });
   // Surface of the pre-shot copy: the top particle of each column. The muzzle sits 45 px back along the line at
   // `below` degrees that meets the surface where the pile's flank is a third up its height.
   const col = new Map();
@@ -70,9 +59,13 @@ try {
   const R = 55;
   const mx = tx - Math.cos(th) * R, my = ty + Math.sin(th) * R;
   console.log('pile', JSON.stringify({ left, right, top: +top.toFixed(1), n: before.c.length / 5 }), 'aim target', tx.toFixed(1), ty.toFixed(1), 'muzzle', mx.toFixed(1), my.toFixed(1));
+  // The old cursor tool's muzzle on that line, now a turret's (tools/mounted.mjs), laid on it and fired through its mount.
+  // The turret lays 10 degrees below level at most: a steeper `below` throws here and the run is not made.
+  const m = await mountAt(page, { x: mx + geo.x0, y: my + geo.y0, deg: -below, gun });
+  console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
   // Frames: a copy each time a new one lands, for 1.5 s from the first shot.
-  await page.evaluate(({ mx, my, shots }) => {
-    const g = globalThis.jpGuns;
+  await page.evaluate(({ shots, key }) => {
+    const g = globalThis.jpGuns, mt = globalThis.jpControl.mount(key);
     globalThis.__frames = [];
     let lastTick = -1;
     const id = setInterval(() => {
@@ -80,8 +73,15 @@ try {
       if (t !== lastTick) { lastTick = t; globalThis.__frames.push({ t, c: Array.from(g.view.copy()) }); }
     }, 8);
     globalThis.__stop = () => clearInterval(id);
-    for (let i = 0; i < shots; i++) setTimeout(() => g.shoot({ x: mx + g.x0, y: my + g.y0 }), i * 120);
-  }, { mx, my, shots });
+    // Each press once the weapon's own rate allows it, 120 ms apart at the soonest.
+    const press = (i) => {
+      if (i >= shots) return;
+      if (mt.wait() > 0) { setTimeout(() => press(i), 10); return; }
+      globalThis.jpControl.trigger('key', true);
+      setTimeout(() => { globalThis.jpControl.trigger('key', false); setTimeout(() => press(i + 1), 120); }, 40);
+    };
+    press(0);
+  }, { shots, key: m.key });
   await page.waitForTimeout(1800 + shots * 120);
   const frames = await page.evaluate(() => { globalThis.__stop(); return globalThis.__frames; });
   await page.waitForTimeout(9000);

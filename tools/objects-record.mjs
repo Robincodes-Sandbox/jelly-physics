@@ -8,6 +8,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt } from './mounted.mjs';
 
 const QUIET_TICKS = 90, FLIGHT_TICKS = 360, DEADLINE_MS = 60000;
 const SHOTS = [1, 6, 15, 30, 60, 90, 120, 180, 240, 360];
@@ -47,8 +48,6 @@ export async function recordObjects({ url, material, gun, below, out }) {
           const g = globalThis.jpGuns, v = g.view;
           const m = material === 'none' ? null : JSON.parse(v.materials()).find((r) => r.name === material);
           if (material !== 'none' && (!m || m.family !== 'solid')) throw new Error('recording slope needs a registered solid material');
-          if (!g.has(gun)) throw new Error('unknown gun');
-          g.pick(gun);
           v.game_seed(seed);
           // One continuous descending slope, with a level run-out. Sizes scale with the world's pixel density.
           for (let x = 0; m && x < g.w; x++) {
@@ -98,12 +97,17 @@ export async function recordObjects({ url, material, gun, below, out }) {
           }, { ticks, quiet }, { timeout: DEADLINE_MS });
         };
         await healthy(QUIET_TICKS, true);
-        await page.evaluate(({ below }) => {
+        // The old cursor tool's muzzle at (0.2, 0.48) of the world, now a turret's (tools/mounted.mjs), laid `below` degrees
+        // under level before the recording starts, fired through its mount. The turret lays 10 degrees down at most.
+        const org = await page.evaluate(() => ({ w: globalThis.jpGuns.w, ht: globalThis.jpGuns.ht, x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
+        const m = await mountAt(page, { x: org.x0 + org.w * 0.2, y: org.y0 + org.ht * 0.48, deg: -below, gun });
+        console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+        await page.evaluate(() => {
           const g = globalThis.jpGuns, r = globalThis.__objectsRecord;
           r.start = g.view.ticks();
-          g.aim = -below * Math.PI / 180;
-          g.shoot({ x: g.x0 + g.w * 0.2, y: g.y0 + g.ht * 0.48, shots: 0 });
-        }, { below });
+          globalThis.jpControl.trigger('key', true);
+          setTimeout(() => globalThis.jpControl.trigger('key', false), 40);
+        });
         const films = [];
         for (const tick of SHOTS) {
           await healthy(tick);
