@@ -16,7 +16,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const base = (args.find((a, i) => !a.startsWith('--') && !['--out', '--only'].includes(args[i - 1])) ?? 'https://pixel-game-4.projects.localhost/b/backdrops/').replace(/\/?$/, '/');
 const out = opt('--out', `${homedir()}/Movies/jelly-backdrops`);
-const names = opt('--only', 'hall,mountain,forest,0').split(',');
+const names = opt('--only', 'hall,mountain,forest,lodge,0').split(',');
 const timing = !args.includes('--no-time');
 mkdirSync(out, { recursive: true });
 let ok = true;
@@ -112,7 +112,7 @@ for (const name of names) {
   const file = name === '0' ? 'none' : name;
   await engine(p).screenshot({ path: `${out}/${file}.png` });
   console.log(`  still ${out}/${file}.png`);
-  if (name === 'mountain' || name === 'forest') {
+  if (name === 'mountain' || name === 'forest' || name === 'lodge') {
     const clip = { x: box.x + box.width * 0.05, y: box.y + box.height * 0.04, width: Math.round(box.width * 0.5), height: Math.round(box.height * 0.42) };
     const shots = [], t = [];
     for (let i = 0; i < 8; i++) { t.push(Date.now()); shots.push(await p.screenshot({ clip })); await p.waitForTimeout(Math.max(0, 100 - (Date.now() - t[i]))); }
