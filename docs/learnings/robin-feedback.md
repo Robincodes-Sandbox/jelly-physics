@@ -215,3 +215,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov 2026, on the solid branch (#230): ice towers standing at about 85 deg after the jam law, "Ice looks GOOD!"
 
 - 6 Nov 2026, tank on master: still sinks into sand; aiming with the cursor does not work; it seems to fire only one round (the 6 s loader reload). "This needs to use a systemwide weapons system but which can be tailored to e.g. fire from each tank independently, not just a fudge that sort of overlays on the tank."
+- 6 Nov 2026: remove cursor aiming entirely. Weapons always fire from a host in the world, a vehicle or a gun placed on a turret. Firing and aiming must be independent per host, because there will be lots of independent systems, enemies and so on (#243).
