@@ -205,7 +205,7 @@ fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
 // The draw's edge field (pixel-game-4#157, draw.wgsl `contours`), a word a pixel past what `column` and the glow
 // reuse the density buffer for: the box sum's density in particles a pixel, EDGE_ONE to one, in bits 0 to 15, and
 // EDGE_LIQUID where `drops` left the pixel drawn as the liquid's body.
-fn edge_at() -> u32 { return max(npix(), 6u * nseg() * ctl.vw); }
+fn edge_at() -> u32 { return max(npix(), 7u * nseg() * ctl.vw); }
 const EDGE_ONE: f32 = 4096.0;
 const EDGE_MAX: f32 = 15.99;
 const EDGE_LIQUID: u32 = 0x10000u;
@@ -304,9 +304,41 @@ const SEG: u32 = 32u;
 const INHERIT: u32 = 0xffffu;
 fn nseg() -> u32 { return (ctl.vh + SEG - 1u) / SEG; }
 // In `dens`: per segment and column, four words of `column_sum` (depth then material, coming in without a material
-// and then with one), then two of `column_join` (the depth and material it starts with).
+// and then with one), then two of `column_join` (the depth and material it starts with), then one of `column_sum`'s:
+// the segment's highest liquid row plus one, 0 for none.
 fn sum_at(s: u32, x: u32) -> u32 { return 4u * (s * ctl.vw + x); }
 fn in_at(s: u32, x: u32) -> u32 { return 4u * nseg() * ctl.vw + 2u * (s * ctl.vw + x); }
+fn top_at(s: u32, x: u32) -> u32 { return 6u * nseg() * ctl.vw + s * ctl.vw + x; }
+// A trough in the liquid's surface no wider than twice TROUGH_REACH (the reach that closes a grain bed's void) is
+// lit as the lower of its two rims: daylight comes down through the whole surface round it, so the depth below a
+// narrow dip starts at the rims' level, not the dip's floor. Without it the cavity a falling stream opens in a pool
+// (5 to 12 px deep in sandflecks) drew a shaft of shallow water down to the bed, a stream's width, which read as the
+// sand turning to water (pixel-game-4#216); the ripples' one-pixel bumps drew faint vertical stripes the same way. At
+// most TROUGH_MAX deeper, so the pool between two jets falling a few pixels apart (both rims high) is shaded no
+// deeper than that.
+const TROUGH_REACH: u32 = 7u;
+const TROUGH_MAX: u32 = 14u;
+fn surface(x: u32) -> u32 {
+    for (var s = 0u; s < 2048u; s++) {
+        if (s >= nseg()) { break; }
+        let v = atomicLoad(&dens[top_at(s, x)]);
+        if (v != 0u) { return v; }
+    }
+    return 0u;
+}
+// The depth column x's walk starts with: how far its surface lies under the lower of the highest surfaces within
+// TROUGH_REACH either side, at most TROUGH_MAX; 0 if either side has no liquid.
+fn trough(x: u32) -> u32 {
+    let own = surface(x);
+    if (own == 0u) { return 0u; }
+    var l = 0u; var r = 0u;
+    for (var d = 1u; d <= TROUGH_REACH; d++) {
+        if (x >= d) { l = max(l, surface(x - d)); }
+        if (x + d < ctl.vw) { r = max(r, surface(x + d)); }
+    }
+    let rim = min(l, r);
+    return select(0u, min(rim - own, TROUGH_MAX), rim > own);
+}
 // Bit 31 of a depth word: the segment restarted the depth, so the rest is the depth it leaves, not an addition.
 const RESTART: u32 = 0x80000000u;
 
@@ -388,6 +420,14 @@ fn column_sum(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&dens[at + 1u], a.z);
     atomicStore(&dens[at + 2u], b.x | b.y);
     atomicStore(&dens[at + 3u], b.z);
+    var top = 0u;
+    let y0 = i32(ctl.vh) - 1 - i32(s * SEG);
+    for (var i = 0; i < i32(SEG); i++) {
+        let y = y0 - i;
+        if (y < 0) { break; }
+        if ((atomicLoad(&flags[u32(y) * ctl.vw + x]) & LIQUID) != 0u) { top = u32(y) + 1u; break; }
+    }
+    atomicStore(&dens[top_at(s, x)], top);
 }
 
 @compute @workgroup_size(64)
@@ -395,7 +435,7 @@ fn column_join(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = idx(id);
     if (x >= ctl.vw) { return; }
     if (ctl.nflat > 1u) { atomicStore(&flags[npix() + x], u32(ctl.fh)); }
-    var d = 0u;
+    var d = trough(x);
     var m = 0u;
     // A view is at most 65536 rows (look.rs), so 2048 segments.
     for (var s = 0u; s < 2048u; s++) {

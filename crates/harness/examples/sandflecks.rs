@@ -8,8 +8,8 @@
 //! - the pile: per pixel column its top, the highest pixel with 5 or more grains in the 3 by 3 round it; its
 //!   footprint, the pixels from the floor up to that top. Free water particles in the footprint, the pixels there drawn
 //!   in the water's colours (the liquid's body, a drop, or an empty pixel filled from the liquid) and how many of those
-//!   have a water particle in them or within one pixel, and those under the top 3 rows (`SKIN`), and the pixels with a
-//!   grain in them drawn as anything else;
+//!   have a water particle in them or within one pixel, and those under the top 3 rows (`SKIN`); the pixels there
+//!   drawn as the background (holes); and the pixels with a grain in them drawn as anything else;
 //! - the rest of the sand under water: grains outside the footprint (in suspension or falling), their mean S;
 //! - the books: the sand's count (never changes once poured), and water particles x U plus the units held less what
 //!   the pour spawned held, which must not change.
@@ -92,7 +92,7 @@ fn main() -> Result<(), String> {
     let movies = Path::new(&std::env::var("HOME").map_err(|e| e.to_string())?).join("Movies/jelly-wetting/216");
     std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
     let mut csv = String::from(
-        "t_s,sand_n,water_n,pile_px,pile_grains,pile_free_water,pile_water_drawn,pile_water_drawn_near_particle,pile_water_drawn_deep,grain_px_drawn_other,\
+        "t_s,sand_n,water_n,pile_px,pile_grains,pile_free_water,pile_water_drawn,pile_water_drawn_near_particle,pile_water_drawn_deep,pile_bg,grain_px_drawn_other,\
          outside_grains,outside_mean_s,pile_mean_s,balance_less_spawned,\
          air_grains_row,air_width,air_grain_drawn,air_liquid_drawn,air_speed,water_grains_row,water_width,water_grain_drawn,water_liquid_drawn,water_speed,water_shaft\n",
     );
@@ -156,8 +156,8 @@ fn main() -> Result<(), String> {
             let (a, b) = (x as i32 + x0 - vx0, y as i32 + floor - vy0);
             (a >= 0 && b >= 0 && (a as u32) < v.w && (b as u32) < v.h).then(|| b as usize * v.w as usize + a as usize)
         };
-        let (mut pile_px, mut pile_g, mut pile_free, mut pile_drawn, mut pile_drawn_near, mut pile_drawn_deep, mut grain_other) =
-            (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
+        let (mut pile_px, mut pile_g, mut pile_free, mut pile_drawn, mut pile_drawn_near, mut pile_drawn_deep, mut pile_bg, mut grain_other) =
+            (0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
         let mut in_pile = vec![false; w * h];
         for (x, top) in tops.iter().enumerate() {
             let &Some(top) = top else { continue };
@@ -168,6 +168,9 @@ fn main() -> Result<(), String> {
                 pile_g += grains[c];
                 pile_free += wet[c];
                 let Some(vi) = vc(x, y) else { continue };
+                if (v.flags[vi] >> 8) & 63 == 0 && (v.img[vi] == 0 || v.img[vi] & 0xff_ffff == bg & 0xff_ffff) {
+                    pile_bg += 1;
+                }
                 if v.liquid_drawn(vi, bg) {
                     pile_drawn += 1;
                     if near(&wet, x, y) > 0 {
@@ -260,7 +263,7 @@ fn main() -> Result<(), String> {
             sand_ok &= *sand_after.get_or_insert(ns) == ns;
         }
         let row = format!(
-            "{t:.2},{ns},{nw},{pile_px},{pile_g},{pile_free},{pile_drawn},{pile_drawn_near},{pile_drawn_deep},{grain_other},{out_n},{:.3},{:.3},{books},{:.2},{:.2},{:.3},{:.3},{:.3},{:.2},{:.2},{:.3},{:.3},{:.3},{sh:.1}",
+            "{t:.2},{ns},{nw},{pile_px},{pile_g},{pile_free},{pile_drawn},{pile_drawn_near},{pile_drawn_deep},{pile_bg},{grain_other},{out_n},{:.3},{:.3},{books},{:.2},{:.2},{:.3},{:.3},{:.3},{:.2},{:.2},{:.3},{:.3},{:.3},{sh:.1}",
             out_s / f64::from(out_n.max(1)),
             pile_s / f64::from(pile_g.max(1)),
             ab[0], ab[1], ab[2], ab[3], ab[4], wb[0], wb[1], wb[2], wb[3], wb[4],
@@ -276,7 +279,7 @@ fn main() -> Result<(), String> {
     }
     std::fs::write(out.join(format!("{case}.csv")), csv).map_err(|e| e.to_string())?;
     println!("sandflecks {case}: last sample");
-    println!("  t_s,sand_n,water_n,pile_px,pile_grains,pile_free_water,pile_water_drawn,pile_water_drawn_near_particle,pile_water_drawn_deep,grain_px_drawn_other,outside_grains,outside_mean_s,pile_mean_s,balance_less_spawned");
+    println!("  t_s,sand_n,water_n,pile_px,pile_grains,pile_free_water,pile_water_drawn,pile_water_drawn_near_particle,pile_water_drawn_deep,pile_bg,grain_px_drawn_other,outside_grains,outside_mean_s,pile_mean_s,balance_less_spawned");
     println!("  {last}");
     println!("  water books {}, sand count after the pour {}", if books_ok { "exact" } else { "CHANGED" }, if sand_ok { "constant" } else { "CHANGED" });
     if books_ok && sand_ok { Ok(()) } else { Err("sandflecks: books changed".into()) }

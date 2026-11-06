@@ -206,3 +206,18 @@ pub fn splat_near(w: usize, h: usize, x: usize, y: usize, mat: &[u16]) -> u16 {
     }
     0
 }
+
+/// As `view.wgsl`'s `trough` (pixel-game-4#216): a dip in the liquid's surface no wider than twice `TROUGH_REACH` is
+/// lit from the lower of its rims. `tops` is each column's highest liquid row plus one (0 for none); the depth column
+/// `x` starts with, at most `TROUGH_MAX`.
+pub const TROUGH_REACH: usize = 7;
+pub const TROUGH_MAX: usize = 14;
+pub fn trough(tops: &[usize], x: usize) -> usize {
+    let own = tops[x];
+    if own == 0 {
+        return 0;
+    }
+    let l = (1..=TROUGH_REACH).filter_map(|d| x.checked_sub(d)).map(|i| tops[i]).max().unwrap_or(0);
+    let r = (1..=TROUGH_REACH).map(|d| x + d).filter(|&i| i < tops.len()).map(|i| tops[i]).max().unwrap_or(0);
+    l.min(r).saturating_sub(own).min(TROUGH_MAX)
+}

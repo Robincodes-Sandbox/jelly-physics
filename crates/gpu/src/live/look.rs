@@ -181,10 +181,10 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
-    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with; past
+    // The box sum's density, then `column`'s segment words (seven a segment and column) once the sum is done with; past
     // them a word a pixel, the draw's edge field (view.wgsl `edge_at`).
     let segs = h.div_ceil(SEG);
-    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w) + np));
+    let dens = g.storage("view density", 4 * u64::from(np.max(7 * segs * w) + np));
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));

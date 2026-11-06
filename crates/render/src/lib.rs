@@ -209,8 +209,9 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
     let held: Vec<bool> = (0..snap.px.len()).map(|k| snap.moisture.get(k).is_some_and(|&t| t > 0.0)).collect();
     let field = contiguous::Field { w, h, wall: &wall, grain: &grain, moving: &moving, held: &held };
     let liquid = contiguous::seal(&field, &dense);
+    let tops: Vec<usize> = (0..w).map(|x| (0..h).rev().find(|&y| liquid[y * w + x]).map_or(0, |y| y + 1)).collect();
     for x in 0..w {
-        let mut depth = 0usize;
+        let mut depth = contiguous::trough(&tops, x);
         let mut mat = 0u16;
         for y in (0..h).rev() {
             let i = y * w + x;
