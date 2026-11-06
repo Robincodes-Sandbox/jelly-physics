@@ -190,8 +190,10 @@ fn a_disc_settles_through_cold_honey_at_the_stokes_speed() {
 
 /// The same disc in water, in the open box: inertial, terminal U = sqrt(pi (rho_b - rho) g a / (rho Cd)) with a
 /// cylinder's Cd about 1.2 at Re 1e4 to 1e5 (Roshko 1961) is 1.67 m/s, and it only nears it in the 150 px it has.
-/// Water is below viscosity_min_pa_s, so the viscous rows never run: the check is the fastest sink against master's
-/// 1.462 m/s. One thing does move it, the rigid step now making the push over its substeps as gravity is made
+/// Water is below viscosity_min_pa_s, so the viscous rows never run: the check is the fastest sink against 1.595 m/s.
+/// That was 1.462 (1.432 on the wisp branch's base) while bodies.wgsl `push` stacked the particles it moved onto pixel
+/// centres (pixel-game-4#247), hundreds of them as point masses beside the disc; spread, it sinks nearer the terminal
+/// speed. One thing does move it, the rigid step now making the push over its substeps as gravity is made
 /// (`Bodies::kick`), which takes out a lift of up to g dt (n - 1) / 2n = 0.0715 m/s (n = 8 substeps at 60 Hz): that
 /// is the band.
 #[test]
@@ -211,8 +213,8 @@ fn a_disc_sinks_through_water_as_before() {
     let Some(t) = run(pool) else { return };
     let fastest = t.v.iter().map(|v| -v[1]).fold(0.0f32, f32::max);
     eprintln!("water: heights {}", heights(&t));
-    eprintln!("water: fastest sink {fastest:.3} m/s, master 1.462, inertial terminal 1.67");
-    assert!((fastest - 1.462).abs() <= 0.0715, "fastest sink {fastest:.3} m/s against master's 1.462");
+    eprintln!("water: fastest sink {fastest:.3} m/s, reference 1.595, inertial terminal 1.67");
+    assert!((fastest - 1.595).abs() <= 0.0715, "fastest sink {fastest:.3} m/s against 1.595");
 }
 
 /// A brick 20 px wide and 40 high hanging in a slot between rock walls, a tar film 4 px (2 cells, h = 0.06 m) thick
