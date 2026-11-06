@@ -478,12 +478,10 @@ pub fn strike_wet(
     hand_over(m, &pushes, &mut out, wet_entry);
     if let Some((at, n, _)) = entry {
         stain(m, at, STAIN_PX, SCORCH_TRACK);
-        // A round that found nothing loose to push shows where it landed by its stain, and by sparks where what it met
-        // throws them.
-        if out.events.is_empty() && pushes.is_empty() {
-            let k = spark_count(draws, m.props(entry_mat).map_or(0.0, |p| p.sparks_per_hit), out.spent_j);
-            sparks(&mut out.events, draws, at, n, k, entry_mat);
-        }
+        // What it spent boring in throws sparks from the entry by what it met, whatever else the strike broke or pushed
+        // (#206): the glances' and stops' sparks are counted where they happen, from the energy they left at the face.
+        let k = spark_count(draws, m.props(entry_mat).map_or(0.0, |p| p.sparks_per_hit), out.spent_j);
+        sparks(&mut out.events, draws, at, n, k, entry_mat);
     }
     if let Some(((from, _), (to, liquid))) = wet_entry.zip(wet_last) {
         out.events.extend_from_slice(&[WAKE, from.0, from.1, to.0, to.1, f32::from(liquid)]);

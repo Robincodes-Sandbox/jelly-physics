@@ -175,13 +175,26 @@ export class Debris {
 
   // Chips and chunks; molten ones glow, white-yellow cooling to their own colour.
   draw(g) {
+    // The fill is set only when it changes, and a cold piece's colour string is kept per fade step: most pieces lie
+    // still at full alpha, and building and parsing a colour per piece per frame was most of the drawing's cost.
+    let mode = null, style = null;
     for (const f of this.frags) {
       if (f.hidden || !f.seeded) continue;
-      const k = Math.max(0, 1 - f.age / f.life), a = f.clock ? Math.min(1, f.t / FADE_S) : 1;
-      let [r, gg, b] = f.rgb;
-      if (f.hot) { const h = Math.max(0, k * 1.4 - 0.2); r = Math.min(255, r + (255 - r) * h); gg = Math.min(255, gg + (225 - gg) * h); b = b + (150 - b) * h * 0.6; }
-      g.globalCompositeOperation = f.hot ? 'lighter' : 'source-over';
-      g.strokeStyle = g.fillStyle = `rgba(${r | 0},${gg | 0},${b | 0},${a.toFixed(3)})`;
+      const a = f.clock ? Math.min(1, f.t / FADE_S) : 1;
+      let css;
+      if (f.hot) {
+        const k = Math.max(0, 1 - f.age / f.life), h = Math.max(0, k * 1.4 - 0.2);
+        let [r, gg, b] = f.rgb;
+        r = Math.min(255, r + (255 - r) * h); gg = Math.min(255, gg + (225 - gg) * h); b = b + (150 - b) * h * 0.6;
+        css = `rgba(${r | 0},${gg | 0},${b | 0},${a.toFixed(3)})`;
+      } else {
+        const q = Math.round(a * 64);
+        if (f.q !== q) { f.q = q; f.css = `rgba(${f.rgb[0] | 0},${f.rgb[1] | 0},${f.rgb[2] | 0},${(q / 64).toFixed(3)})`; }
+        css = f.css;
+      }
+      const m = f.hot ? 'lighter' : 'source-over';
+      if (m !== mode) g.globalCompositeOperation = mode = m;
+      if (css !== style) g.strokeStyle = g.fillStyle = style = css;
       const sp = Math.hypot(f.vx, f.vy), w = Math.max(0.8, f.d / PX_M);
       if (!f.down && sp > 600 && !f.chunk && !f.drop) {
         // Its path over the last 8 ms, shortened to nothing where that would cross matter.

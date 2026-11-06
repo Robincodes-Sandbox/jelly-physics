@@ -298,9 +298,13 @@ export class Guns {
       g.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`; g.lineWidth = 0.5;
       g.beginPath(); g.arc(b.x, b.y, popping ? radius * 1.7 : radius, 0, 6.2832); g.stroke();
     }
+    // A grain's colour string is kept per fade step and the fill set only when it changes (as debris.js).
+    let style = null;
     for (const d of this.dust) {
       if (!d.out) continue;
-      g.fillStyle = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${Math.min(1, d.t / DUST_FADE_S).toFixed(3)})`;
+      const q = Math.round(Math.min(1, d.t / DUST_FADE_S) * 64);
+      if (d.q !== q) { d.q = q; d.css = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${(q / 64).toFixed(3)})`; }
+      if (d.css !== style) g.fillStyle = style = d.css;
       g.fillRect(d.x - 0.5, d.y - 0.5, 1, 1);
     }
     this.debris.draw(g);

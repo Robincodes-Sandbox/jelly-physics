@@ -166,6 +166,30 @@ fn a_round_stops_on_steel() {
     assert!((last.glanced_j - e0).abs() < 1e-3 * e0, "all {e0} J left at the face: {}", last.glanced_j);
 }
 
+/// Sparks a rifle round throws boring into `name`, one round on a fresh slab per seed.
+fn bored_sparks(name: &str, seeds: u64) -> Vec<usize> {
+    (1..=seeds)
+        .map(|seed| {
+            let mut g = Grid::new(400, 80);
+            g.fill(name, (100, 0), (400, 80));
+            let mut im = Impacts::default();
+            let mut draws = Draws::new(seed);
+            let s = strike(&mut g, &mut im, &mut draws, (10.0, 40.5), [RIFLE_M_S, 0.0], RIFLE_KG, RIFLE_M, TICK_S);
+            s.events.as_chunks::<6>().0.iter().filter(|e| e[0] == SPARK).count()
+        })
+        .collect()
+}
+
+#[test]
+fn concrete_throws_a_spark_now_and_then_and_soil_none() {
+    // sparks_per_hit 0.6 for concrete (#206): a round boring in throws at most a couple, often none, about 0.6 a round.
+    let c = bored_sparks("concrete", 40);
+    assert!(c.iter().all(|&n| n <= 2), "at most a couple a round: {c:?}");
+    let total: usize = c.iter().sum();
+    assert!((10..=40).contains(&total), "about 24 in 40 rounds: {total}");
+    assert_eq!(bored_sparks("soil", 10).iter().sum::<usize>(), 0, "soil throws none");
+}
+
 /// A round of `kg` and `mm` calibre fired level at `v` m/s from x = 10 into `name` from x = 100, until it stops (or
 /// slows under `ROUND_SPENT`), up to 40 ticks: the strikes and the depth it reached, px.
 fn bore(g: &mut Grid, kg: f32, mm: f32, v: f32) -> (Vec<Strike>, f32) {

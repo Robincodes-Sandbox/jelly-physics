@@ -43,7 +43,8 @@ export class Sparks {
   }
 
   busy() { return this.list.length > 0; }
-  wants() { return this.list.length > 0; }
+  // A spark lying still needs no fresher map than the one it landed on to stay where it is.
+  wants() { return this.list.some((s) => !s.down); }
   fresh() { return this.list.some((s) => !s.seeded); }
 
   // A spark event: x, y, vx, vy (m/s), the struck material's id.
