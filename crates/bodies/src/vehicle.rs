@@ -270,6 +270,9 @@ impl Bodies {
             let mut c = c.build();
             // A collider taken in by a body keeps its own pose as its pose on the body.
             c.set_translation(c.translation() - Vector::new(d.x0, d.y0));
+            // The part's mass is all in `mass`, the slice's: rapier's default 1 kg/m2 on the colliders added 14.7 kg
+            // to the tank, and the matter's push (`kick`) is made as a force over `mass`.
+            c.set_density(0.0);
             self.world.insert_collider(c, Some(handle));
         }
         let id = self.next_id;
@@ -791,5 +794,32 @@ impl PhysicsHooks for Hooks<'_> {
         for sc in c.solver_contacts.iter_mut() {
             sc.tangent_velocity = tv;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The rigid solver's mass and inertia of every part are the slice's (pixel-game-4#223): no collider adds its
+    /// own, so the tank weighs 55.15 t x share and a push made as a force over `mass` (`kick`) makes the change asked.
+    #[test]
+    fn the_rigid_solver_carries_exactly_the_slices_mass() {
+        let table = Table::builtin().unwrap();
+        let mut settings = Settings::builtin().unwrap();
+        (settings.pixel_size_m, settings.play_pixel_m) = (0.15, 0.15);
+        let mut b = Bodies::default();
+        let v = b.add_tank(&table, &settings, MBT, 10.0, 3.0, 1.0).unwrap();
+        b.step(&jp_world::World::default(), &table, &settings, 1.0 / 60.0);
+        let share = b.vehicles().iter().find(|x| x.id == v).unwrap().share;
+        let mut sum = 0.0;
+        for body in &b.bodies {
+            let rb = b.world.bodies.get(body.handle).unwrap();
+            assert!((f64::from(rb.mass()) - body.mass.mass_kg).abs() < 1e-6 * body.mass.mass_kg, "part {}", body.id);
+            let i = f64::from(rb.mass_properties().local_mprops.principal_inertia());
+            assert!((i - body.mass.inertia_kg_m2).abs() < 1e-5 * body.mass.inertia_kg_m2, "part {} inertia", body.id);
+            sum += body.mass.mass_kg;
+        }
+        assert!((sum - MBT.mass_kg * share).abs() < 1e-6, "slice {sum} kg");
     }
 }
