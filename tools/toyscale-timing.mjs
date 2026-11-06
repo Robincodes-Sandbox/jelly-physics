@@ -14,12 +14,12 @@ const scales = args.length > 2 ? args.slice(2).map(Number) : [10, 2.5, 0.625];
 const G = 9.81, DROP_PX = 100, PLAY_M = 0.015;
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=metal'] });
+const browser = await chromium.launch({ channel: 'chromium', args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
 const out = [];
 for (const k of scales) {
   const rows = [];
   for (let r = 0; r < runs; r++) {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
     await page.goto(`${base}?scale=${k}`);
     await page.waitForFunction(() => globalThis.jpGuns && document.getElementById('status')?.textContent.includes('webgpu'), null, { timeout: 60000 });
     await page.waitForTimeout(1500);
