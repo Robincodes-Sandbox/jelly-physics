@@ -50,8 +50,10 @@ export class Debris {
       const life = lerp(chunk ? CHUNK_LIFE : CHIP_LIFE, h[0]);
       this.frags.push({
         x, y, vx: vx / PX_M, vy: vy / PX_M, k: (3 * AIR_RHO * FRAG_CD) / (4 * rho * d), d, t: life, life, rgb, hot, chunk, drop: !!this.drops[mat], hidden: false,
-        a: 6.283 * h[2], w: chunk ? (h[3] < 0.5 ? -1 : 1) * lerp(SPIN, h[2]) : 0, out: false, down: false,
+        a: 6.283 * h[2], w: chunk ? (h[3] < 0.5 ? -1 : 1) * lerp(SPIN, h[2]) : 0, out: false, down: false, id: this.count,
       });
+      const T = globalThis.jpDebrisTrace;
+      if (T) T.rec.push([this.count, 'spawn', x, y, performance.now(), T.occs.length - 1]);
     }
   }
 
@@ -93,6 +95,12 @@ export class Debris {
         continue;
       }
       f.x = nx; f.y = ny;
+    }
+    const T = globalThis.jpDebrisTrace;
+    if (T) {
+      if (this.occ && T.occs[T.occs.length - 1] !== this.occ) T.occs.push(this.occ);
+      const now = performance.now();
+      for (const f of this.frags) T.rec.push([f.id, f.down ? 'landed' : 'flying', f.x, f.y, now, T.occs.length - 1]);
     }
     const live = (a) => a.filter((e) => (e.t -= real) > 0);
     this.frags = live(this.frags);
