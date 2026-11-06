@@ -8,6 +8,10 @@ Design step 1a, 5 November 2026. Decision: ADR 0096. Branch `objects`, worktree
 Resumed 6 November from 87575a6. Merged origin/master 919eed1 before editing; blastperf is present.
 The current brief authorizes merging each green playable slice to master, then continuing through 1g.
 Do not touch cohesion, spray or wetting. This file is the objects resume point.
+Refreshed master aa9413a while waiting on the GPU: palette/lodge and the #208 physical-system audit are included.
+The audit's discrete liquid drag/splash/capture gaps (#207) extend 1b. Coulomb friction and air heat exchange
+were already added after the audit's bdd91fc snapshot. Do not implement the other owners' body viscosity (#209),
+general body heat/ignition (#210) or native debris (#206) here. Keep the shared contact surface open to them.
 
 Foundation verification: five edit tests now cover exact largest-remainder allocation, repeated removal/splitting,
 cell/seed mapping, deterministic largest-first/tied order, capacity refusal, stable handles, rigid point motion,

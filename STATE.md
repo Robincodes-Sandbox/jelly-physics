@@ -10,10 +10,29 @@ has merged. Robin confirmed the other agents' GPU waits are intentional: continu
 processes/branches. Browser builds from 9f2fbd6 are complete; runtime verification still waits on gpuwait.
 Three-seed telemetry/stills recorder prepared through `guns-probe`'s `objects` mode; syntax checked, not run.
 Resume from `docs/plans/objects.md`; 1c–1g have not started.
+Master aa9413a merged next (palette, lodge and #208 audit). The discrete liquid/capture gaps in #207/#208 now
+belong to 1b; body viscosity #209 and general body heat #210 remain on the other owners' branches.
 
 The master-level status below is inherited context, not the state of the objects job.
 
-## Now (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
+## Now (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
+
+- Robin's voice note 2026-11-06-100756 sets the order: compression first (#180: snow compacts a lot, sand barely),
+  vehicles (Codex, `objects`), and a Twin Peaks backdrop (#203) plus a `?twinpeaks` mode with four materials (#204:
+  creamed corn, oil, coffee, and my pick, Douglas fir).
+- Running (Claude agents, each with a hand-over in docs/plans/<branch>.md): `compaction` (#180), `lodge` (#203),
+  `twinpeaks` (#204), `spawntemp` (#198), `spray` (#179 perf, cutting Codex's ~5 ms). `wetting` M2 (#193) is built
+  (eb0ef86: snow pores, orange juice, stains; snowsoak numbers in docs/plans/wetting.md); final checks pending.
+  Next on #193 waits on Robin: the striped stain band (spreading units breaks parity with 7d201c7), removing the
+  parity code.
+- Waiting on Robin's look: `debris` (#144, https://pixel-game-4.projects.localhost/b/debris/: 900 of 900 land, 0
+  buried, rest 4 s, +0.25 ms), `hdr` (#195, https://pixel-game-4.projects.localhost/b/hdr/: Y or the footer toggles,
+  AgX default, ?tonemap=aces, ~0.06 ms), `wetting`, `cohesion`, `spray`.
+- Logged: #202 Live::pour_rows drops the fractional remainder.
+- Disk: cleared 13 merged branch-viewer caches (target/branches) and the idle darcy and hdr targets, 8.6 -> 21 GB
+  free. Codex's cohesion captures (~10 GB in its target) go once Robin has looked at cohesion.
+
+## Earlier (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
 
 - Master: oobleck back on alt+8; palette five columns, names as tooltips (#197). Gate green.
 - `wetting` (head 659f371, https://pixel-game-4.projects.localhost/b/wetting/): pore water stages 1 and 2 (#160),
@@ -29,6 +48,13 @@ The master-level status below is inherited context, not the state of the objects
   bit-identical to before (0 of 5.6e9 cell words differ); diesel enters sand and soil, crude/honey/mercury walled out;
   mass exact per liquid. Twarakavi 2009 eq. 7 checked, code matched. Loose ends: take_pore reads oil grains with
   water's density; passes run for every pore liquid, not just those present. Next: those, then M2 (snow, stains).
+- Scout findings, 6 Nov 09:00 (read-only, each is a note on its ticket): #144 debris is viewer-only (debris.js), the
+  start-inside gate at :88 sinks pieces, fix all in debris.js; #198 spawn temperature plan copies `#wet-set`; #195 HDR
+  side buffer + log-luminance reduce + ACES in draw.wgsl fs, ~0.1 ms est.; #180 compaction can use the unused
+  `dilation` slot as ln(V/V_loose); #139 Lu-Likos suction stress from the VG rows, mud past the liquid limit, after
+  cohesion merges; #194 sandsink flake is pore apply's thread-order winners, fix by index; #179 spray's cost is six
+  dispatches per substep over full capacity; #183 cohesion merges clean on master, mechanical conflict with wetting in
+  friction.rs, re-time friction on a quiet machine; #170 honey has no adhesion term, viscosity only slows it.
 - `cohesion` (#183, /b/cohesion/) and `spray` (#179, /b/spray/): Codex finished both, checks pass, in review.
   Spray adds ~5 ms per tick at normal pressure: look at its cost before merging.
 - `objects`: Codex stopped mid 1b at its usage limit; I committed its work as 87575a6 (represented mass per cell,

@@ -121,6 +121,38 @@ const PLACES = [
   ['clerici solution', 'amber, 4250 kg/m3, densest solution'], ['galinstan', 'liquid metal, 6440 kg/m3'], ['flour', 'fine cohesive corn starch, dry powder'],
   ['molten glass', '1800 C, glowing, very slow'], ['glass', 'pale green grains, melts at 1700 C'], ['oobleck', 'cornflour and water, runs slowly, stiffens when struck'],
 ];
+// The list's short name and two facts for each place, the numbers from data/materials.toml. A place missing here
+// shows its full name and its line from PLACES.
+const FACTS = {
+  water: ['water', '1000 kg/m³ · boils at 100 C'], sand: ['sand', '1600 kg/m³ · heaps at 33°'],
+  oil: ['oil', '830 kg/m³ · floats on water'], lava: ['lava', '2700 kg/m³ · 1150 C, crusts'],
+  gravel: ['gravel', '1800 kg/m³ · heaps at 40°'], soil: ['soil', '1300 kg/m³ · heaps at 30°'],
+  snow: ['snow', '300 kg/m³ · melts at 0 C'], honey: ['honey', '1420 kg/m³ · 7.4 Pa s, 7400x water'],
+  tar: ['tar', '1030 kg/m³ · 10⁵ Pa s, barely moves'], brine: ['brine', '1100 kg/m³ · sinks in water'],
+  crude: ['crude', '900 kg/m³ · 0.5 Pa s, floats'], ice: ['ice', '917 kg/m³ · floats, melts at 0 C'],
+  salt: ['salt', '1200 kg/m³ · dissolves in water'], turf: ['turf', '1150 kg/m³ · roots hold it'],
+  wood: ['wood', '500 kg/m³ · solid, burns'], steel: ['steel', '7850 kg/m³ · solid'],
+  concrete: ['concrete', '2400 kg/m³ · solid'], mercury: ['mercury', '13534 kg/m³ · steel floats on it'],
+  'baked beans': ['beans', '1080 kg/m³ · beans in sauce'], 'liquid nitrogen': ['LN₂', '807 kg/m³ · boils at -196 C'],
+  foam: ['foam', '100 kg/m³ · sprays, piles up'], bromine: ['bromine', '3103 kg/m³ · red-brown liquid'],
+  'clerici solution': ['clerici', '4250 kg/m³ · densest solution'], galinstan: ['galinstan', '6440 kg/m³ · liquid metal'],
+  flour: ['flour', '550 kg/m³ · cohesive powder'], 'molten glass': ['hot glass', '2350 kg/m³ · 1800 C, very slow'],
+  glass: ['glass', '2500 kg/m³ · melts at 1700 C'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
+  loam: ['loam', '1250 kg/m³ · heaps at 30°'], 'orange juice': ['juice', '998 kg/m³ · stains orange'],
+};
+// A palette button as a list row: the tile, then the short name over its facts. The full name stays the button's
+// only text, for the tools and checks that pick a button by it.
+function listRow(b, url, short, facts) {
+  if (url) b.style.setProperty('--tile', `url(${url})`);
+  const sw = document.createElement('span');
+  sw.className = 'sw';
+  const tx = document.createElement('span');
+  tx.className = 'tx';
+  tx.dataset.n = short;
+  tx.dataset.f = facts;
+  b.prepend(sw);
+  b.append(tx);
+}
 const slotOf = (name) => PLACES.findIndex(([n]) => n === name);
 // Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.
 const slotKey = (i) => `${i >= 20 ? '⌥' : i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
@@ -188,7 +220,8 @@ function palette(h, gpuPath) {
     if (i >= 20) b.dataset.alt = '';
     else if (i >= 10) b.dataset.shift = '';
     const tile = all.get(id);
-    if (tile) b.style.backgroundImage = `url(${tile.toDataURL()})`;
+    const [short, facts] = FACTS[name] ?? [name, desc];
+    listRow(b, tile?.toDataURL(), short, facts);
     const c = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
     b.title = `${name}: ${desc} (${slotKey(i)})`;
     b.disabled = !offered(h, id, gpuPath);
@@ -272,7 +305,7 @@ function gunPalette(box) {
     nm.textContent = name;
     b.append(nm);
     b.dataset.slot = i;
-    b.style.backgroundImage = `url(${glyph.toDataURL()})`;
+    listRow(b, glyph.toDataURL(), name, title);
     b.title = title;
     b.onclick = () => {
       g.pick(name); gunName = name;
