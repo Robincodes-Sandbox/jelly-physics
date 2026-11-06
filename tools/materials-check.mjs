@@ -9,7 +9,8 @@
 //           least squares, both sides averaged. (A column let fall measures the run-out, not the repose: at 15 degrees
 //           it ran from wall to wall.)
 //   spread: a block of water 40 x 60 cells let go on the floor; how fast its footprint widens over the first 0.4 s.
-// A sim is deterministic, so the switch back to the built-in water must give the first numbers exactly.
+// A sim is deterministic, so the switch back to the built-in water must give the first numbers exactly. Last, the
+// GPU path's own baked table, where there is one.
 // node tools/materials-check.mjs [url]
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -207,6 +208,39 @@ const msg = await page.locator('#ed-msg').textContent();
 expect(msg.startsWith('import refused') && JSON.stringify((await stored()).rows) === JSON.stringify(saved.rows), `a bad import: ${msg}`);
 lines.push(`bad import      ${msg}`);
 await page.evaluate(() => localStorage.removeItem('jp-materials-v1'));
+
+// The GPU path bakes the table too: the hose's exit speed there is sqrt(2 p / rho) of the material's density
+// (crates/gpu/src/live/pour.rs), so water and oil at twice their density leave at 1/sqrt(2) the speed. Skipped
+// without WebGPU.
+const gpage = await browser.newPage({ viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: true });
+gpage.on('pageerror', (e) => errors.push(e.message));
+const HOSE_PA = 2000, NOZZLE_PX = 2;
+const speeds = () => gpage.evaluate(([pa, px]) => {
+  const v = globalThis.jpDebug.view();
+  const { jp, h } = globalThis.jpDebug.cpu();
+  const out = {};
+  for (let id = 1; id <= jp.jp_material_count(h); id++) {
+    const p = jp.jp_material_name(h, id);
+    const n = new TextDecoder().decode(new Uint8Array(jp.memory.buffer, p, jp.jp_name_len()).slice());
+    if (n === 'water' || n === 'oil') out[n] = v.hose_speed(pa, id, px);
+  }
+  return out;
+}, [HOSE_PA, NOZZLE_PX]);
+const gpuReady = () => gpage.waitForFunction(() => globalThis.jpDebug?.view?.() || /cpu|wasm/.test(document.getElementById('status').textContent), null, { timeout: 40000 }).then(() => gpage.evaluate(() => !!globalThis.jpDebug.view()));
+await gpage.goto(base);
+if (await gpuReady()) {
+  const g0 = await speeds();
+  await gpage.evaluate(() => localStorage.setItem('jp-materials-v1', JSON.stringify({ version: 1, rows: { water: { on: true, values: { density_kg_m3: 2000 } }, oil: { on: true, values: { density_kg_m3: 1660 } } } })));
+  await gpage.reload();
+  await gpuReady();
+  const g1 = await speeds();
+  await gpage.evaluate(() => localStorage.removeItem('jp-materials-v1'));
+  const r = (k) => g1[k] / g0[k];
+  for (const k of ['water', 'oil']) expect(Math.abs(r(k) - Math.SQRT1_2) < 1e-3, `GPU hose speed of ${k} at twice the density: ratio ${r(k)}`);
+  lines.push(`gpu hose        water ${g0.water.toFixed(3)} -> ${g1.water.toFixed(3)} m/s, oil ${g0.oil.toFixed(3)} -> ${g1.oil.toFixed(3)} m/s at twice the density (ratios ${r('water').toFixed(4)}, ${r('oil').toFixed(4)}; 1/sqrt 2 is 0.7071)`);
+} else {
+  lines.push('gpu hose        skipped: no GPU path here');
+}
 fails.push(...errors.map((e) => `pageerror ${e}`));
 console.log(`${lines.join('\n')}\n${fails.length ? `FAIL\n  ${fails.join('\n  ')}` : 'ok'}`);
 await browser.close();

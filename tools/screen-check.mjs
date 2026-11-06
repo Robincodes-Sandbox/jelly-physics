@@ -79,7 +79,9 @@ for (const [W, H] of [[1920, 1080], [2560, 1080], [1366, 768]]) {
   const c1 = await state();
   if (!(c1.n > c0.n)) fails.push(`a press on the view poured nothing (${c0.n}->${c1.n}): the leak test measures nothing`);
   const leaks = [`view ${c0.n}->${c1.n}`];
-  for (const sel of ['#tool-win', '#mat-win', '#hint-win', 'footer']) {
+  // The material editor's window too, opened over the view's left side (materials.js), and closed after.
+  for (const sel of ['#tool-win', '#mat-win', '#hint-win', 'footer', '#ed-win']) {
+    if (sel === '#ed-win') await page.locator('#mat-all').click();
     const r = await page.locator(sel).boundingBox();
     if (!r) { fails.push(`${sel} not shown`); continue; }
     const before = await state();
@@ -95,11 +97,13 @@ for (const [W, H] of [[1920, 1080], [2560, 1080], [1366, 768]]) {
     await page.mouse.up();
     await page.waitForTimeout(200);
     const after = await state();
-    // Poured water settles and a few particles leave by the top: a leak is the view taking the press or the pointer,
-    // or the count rising.
-    const leak = held.down || held.inside || after.n > before.n || after.brush !== before.brush;
+    // Poured water settles and a few particles leave by the top or come back (a count moved by 2 either way with no
+    // press at 1366 x 768): a leak is the view taking the press or the pointer, or a rise of a hose row (the brush's
+    // width a tick; the half-second press on the view pours 30 of them).
+    const leak = held.down || held.inside || after.n - before.n >= Number(before.brush) || after.brush !== before.brush;
     leaks.push(`${sel} ${before.n}->${after.n}${held.inside ? ' inside' : ''}${held.down ? ' down' : ''}${leak ? ' LEAK' : ''}`);
     if (leak) fails.push(`${sel} let the pointer through (${before.n}->${after.n} particles, inside ${held.inside}, down ${held.down})`);
+    if (sel === '#ed-win') await page.locator('#ed-close').click();
   }
   // A wheel over the materials list scrolls it and leaves the brush alone.
   const pal = await page.locator('#palette').boundingBox();
