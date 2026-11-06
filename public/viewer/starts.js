@@ -20,10 +20,12 @@ const TANKFIELD = [
   ['fill', 'sand', 250, 18, 330, 34],
   ['tank', null, 35, 10, 1],
   ['tank', null, 363, 34, -1],
+  ['turret', null, 209, 16, -1],
 ];
 
 export const STARTS = {
   empty: [],
+  turret: [['fill', 'sand', 0, 0, 400, 20], ['turret', null, 60, 20, 1]],
   pool: [['fill', 'water', 0, 0, 400, 110]],
   puddle: [['fill', 'water', 0, 0, 400, 4]],
   'plank in a pool': [['fill', 'water', 0, 0, 400, 110], ['body', 'wood', 150, 112, 100, 16]],
@@ -40,7 +42,7 @@ export const STARTS = {
 // sandbox_density). Unknown materials are skipped. `tank(x, y, facing)`, where given, puts a vehicle down.
 export function apply(name, id, fill, body, d = 1, tank = null) {
   for (const [kind, mat, ...at] of STARTS[name] ?? []) {
-    if (kind === 'tank') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2]); continue; }
+    if (kind === 'tank' || kind === 'turret') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2], kind); continue; }
     const m = id(mat);
     if (!m) continue;
     const [x, y, a, b] = at.map((v) => v * d), w = WALL * d;
