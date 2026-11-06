@@ -218,3 +218,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov 2026: remove cursor aiming entirely. Weapons always fire from a host in the world, a vehicle or a gun placed on a turret. Firing and aiming must be independent per host, because there will be lots of independent systems, enemies and so on (#243).
 
 - 6 Nov: shape tools (circle, square, polygon, SVG) with compactness chosen within what the material allows, optionally as a centre-to-edge gradient; shapes drop as soon as drawn, or optionally hang until damaged, when loose parts and particles fall (#245). This reverses the 3 Nov "drawn shapes stay in place; remove drop (it explodes)" (#52) for shapes: dropping is wanted, the explosion was the problem.
+- 6 Nov: shapes also take a temperature, again with a core and an outer value (#245, building on spawntemp #198).
