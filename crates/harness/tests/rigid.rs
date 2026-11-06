@@ -232,3 +232,48 @@ fn a_sliding_box_stops_where_friction_says() {
     assert!(lift < 0.2, "the box left the floor by {lift} px");
     assert!(tilt < 0.01, "the box tipped, sin {tilt}");
 }
+
+/// pixel-game-4#219: a push that arrives late moves the body by what it would have moved it since it was due, and
+/// that move stops at the ground. The trace's grenade: at rest on the floor, two late pushes of -0.4 and -0.3 m/s six
+/// frames late (4.7 px), which put it inside the 8 px floor; the solver pushed it out through the bottom and it was
+/// removed as outflow. Here the box stays on the floor, a box beside the wall kicked into it late stays outside it,
+/// one kicked late through open air still moves by the whole of it, v times the lateness, and so does one kicked
+/// along the floor across a chunk seam (x 256 px, where two ground rectangles meet).
+#[test]
+fn a_late_push_into_the_ground_stops_at_the_ground() {
+    let (side, dt, late) = (12, 1.0f32 / 60.0, 6.0f32 / 60.0);
+    let mut sim = sandbox();
+    sim.advance(&[body(&sim, "rock", 200, WALL, side, side), body(&sim, "rock", WALL + 1, WALL + 100, side, side), body(&sim, "rock", 300, WALL + 100, side, side), body(&sim, "rock", 240, WALL, side, side)]);
+    run(&mut sim, 60);
+    let ids: Vec<u32> = sim.bodies.iter().map(|(b, _)| b.id).collect();
+    // The boxes in the air are held there, so only the late moves count: the kicks below and a lift against gravity.
+    let hold = |sim: &mut Sim| {
+        for id in &ids[1..3] {
+            let (b, p) = sim.bodies.get(*id).unwrap();
+            let (m, g) = (b.mass.mass_kg as f32, sim.settings.gravity_m_s2);
+            let (dvx, dvy) = (-p.vx_m_s, -p.vy_m_s);
+            sim.bodies.add_wrench(*id, [m * dvx / dt, m * (g + dvy / dt)], 0.0);
+        }
+    };
+    hold(&mut sim);
+    sim.advance(&[]);
+    let before = centres(&sim);
+    sim.bodies.kick(ids[0], [0.0, -0.4], 0.0, late, dt);
+    sim.bodies.kick(ids[0], [0.0, -0.3], 0.0, late, dt);
+    sim.bodies.kick(ids[1], [-1.0, 0.0], 0.0, late, dt);
+    sim.bodies.kick(ids[2], [-1.0, 0.0], 0.0, late, dt);
+    sim.bodies.kick(ids[3], [1.0, 0.0], 0.0, late, dt);
+    let moved = (centres(&sim)[2].0 - before[2].0) * S;
+    assert!((moved + 1.0 * late).abs() < 1e-4, "through open air the late move is whole: {moved} m against {}", -late);
+    let slid = (centres(&sim)[3].0 - before[3].0) * S;
+    assert!((slid - 1.0 * late).abs() < 1e-4, "along the floor across a seam the late move is whole: {slid} m against {late}");
+    for t in 0..30 {
+        sim.advance(&[]);
+        assert_eq!(sim.bodies.len(), 4, "tick {t}: a box was lost");
+        let c = centres(&sim);
+        let low = WALL as f32 + side as f32 / 2.0 - 0.5;
+        assert!(c[0].1 > low, "tick {t}: the floor box is at {} px, the floor's top {WALL}", c[0].1);
+        let left = WALL as f32 + side as f32 / 2.0 - 0.5;
+        assert!(c[1].0 > left, "tick {t}: the wall box is at {} px, the wall's face {WALL}", c[1].0);
+    }
+}
