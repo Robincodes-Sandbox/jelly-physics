@@ -5,9 +5,12 @@ world is a 2D slice, 1.5 cm a pixel, the sandbox 6.12 x 3.36 m. One job, in slic
 Push after every step. Claude agents are working on other things in parallel (bubble shading, granular spray, soil
 cohesion, sand drainage, on their own branches); expect master to move under you, and merge it in before each slice.
 
-**Status, 5 Nov:** the previous brief (`2026-11-05-sol-guns-backdrops.md`) is closed: its jobs 1 to 3 are on
-master, and its job 4 (blast performance, #89) is on master too, merged from `blastperf`. Merge master into
-`objects` and carry on with 1b and 1c.
+**Status, 6 Nov:** cohesion (#183) and spray (#179) are done on their branches and wait on Robin's look; don't
+merge them and don't touch them. 1b was stopped mid-slice at your usage limit and committed as is on `objects`
+(87575a6: represented mass per mask cell, `crates/bodies/src/edit.rs` mask edits and split pieces, save format 2;
+builds, bodies and sim tests pass, no tests for edit.rs yet). Merge master into `objects`, write the edit.rs tests,
+finish 1b, then 1c, merging each slice to master when green. Then 1d to 1f (mounts, tank, lava sprayer) back to
+back, then 1g. A Claude agent is working on `wetting` (pore water); stay off it.
 
 **Where this is going** (Robin, 5 Nov): "There was a game, like 40 years ago, called Tanks on MS-DOS, something like
 that. That's basically what I'm trying to replicate here, but with a lot more dynamic ground." The DOS artillery games
