@@ -21,6 +21,17 @@ mod strike;
 mod tank;
 
 #[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(s: &str);
+}
+
+/// Panics reach the console with their message, not as a bare "unreachable" (a wasm trap carries nothing else).
+fn panic_to_console() {
+    std::panic::set_hook(Box::new(|info| console_error(&format!("rust panic: {info}"))));
+}
+
+#[wasm_bindgen]
 pub struct GpuView {
     live: Live,
     adapter: String,
@@ -49,6 +60,7 @@ impl GpuView {
     /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles. `play_pixel_m` is
     /// the play pixel the quality divides: 1.5 cm times the world scale (pixel-game-4#218).
     pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        panic_to_console();
         let id = SceneId::from_index(scene).ok_or_else(|| JsError::new(&format!("no scene {scene}")))?;
         let (mut sim, sc) = new_sim_scaled(id, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
         // Matter scripted after the start, or poured and pushed over time, would need the CPU's commands each tick.

@@ -20,8 +20,8 @@ await page.addInitScript(() => {
   navigator.getGamepads = () => [pad.connected ? pad : null, null, null, null];
 });
 const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); if (process.env.CONSOLE) console.log('console', m.type(), m.text().slice(0, 300)); });
+page.on('pageerror', (e) => errors.push(`pageerror ${e.message} ${(e.stack ?? '').split('\n').slice(0, 6).join(' / ')}`));
 const wait = (ms) => page.waitForTimeout(ms);
 const results = [];
 let ok = true;
@@ -122,7 +122,7 @@ try {
   check('the mark is hidden', await page.evaluate(() => document.querySelector('.ctl-mark').hidden));
   check('no errors', errors.length === 0, errors.slice(0, 3));
 } catch (e) {
-  check('ran to the end', false, String(e).split('\n')[0]);
+  check('ran to the end', false, String(e).split('\n')[0] + ' | errors: ' + errors.slice(0, 3).join(' ; ') + ' | status: ' + await page.evaluate(() => document.getElementById('status').textContent + ' | ' + (document.getElementById('notice')?.textContent ?? '')).catch(() => '?'));
 }
 console.log(results.join('\n'));
 await browser.close();
