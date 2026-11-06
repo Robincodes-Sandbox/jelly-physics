@@ -7,9 +7,9 @@ weird corn stuff. There's oil, there is coffee, and something else." The fourth 
 
 `?twinpeaks` (or `?twinpeaks=1`) makes a session whose palette holds four materials on digits 1 to 4:
 
-1. creamed corn (new: a liquid carrying corn kernel pieces, ADR 0096)
+1. creamed corn (new: a liquid carrying corn kernel pieces, ADR 0099)
 2. oil (the existing row)
-3. coffee (new: a liquid poured at 85 C, ADR 0096)
+3. coffee (new: a liquid poured at 85 C, ADR 0099)
 4. douglas fir (the existing `wood` row, shown under that name in this mode)
 
 Everything else is off the palette, the right-button menu and the controller's Start menu; Start's scenario list
@@ -36,6 +36,15 @@ normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (b
   Boils at 100 C to steam as water does. Does not freeze (a phase pair needs its own frozen row).
 - Douglas fir: `wood` is 500 kg/m3 (pine, 400 to 600). Douglas fir (coast) is specific gravity 0.48 at 12 % moisture,
   about 530 kg/m3 (USDA Wood Handbook): within 6 %, so the row stays and is named "douglas fir" in this mode only.
+- Lodge: master has it since 24a45bf; the mode passes `saved.backdrop ?? 'lodge'` to `backdrop.choose`, which ignores
+  a name it lacks, and `?backdrop=` still wins. Coordinator, 6 Nov: open on the lodge by default; give the three
+  FACTS rows (master's palette is a list).
+- The mode is `public/viewer/twinpeaks.js` (places, facts, starts, backdrop); viewer.js swaps PLACES, FACTS and the
+  start names when it is on, and filters the radial. `prefs.scope('twinpeaks')` keys the settings
+  `jp.prefs.twinpeaks`. The buttons keep the row name `wood` (prefs and checks pick by it); the list, the picked
+  label and the radial show "douglas fir".
+- Creamed corn and coffee go on GPU_LIQUIDS, so the normal game's radial lists them as it lists every offered
+  material; they get no places on the normal palette.
 - Burning: on master solids carry no heat (MATERIALS.md F8, ADR 0082) and wood does not burn (F05). So oil on fir
   burns as an oil fire; the fir under it neither chars nor ignites. Not fixed here (it is the solid heat work); noted
   for Robin.
@@ -43,11 +52,12 @@ normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (b
 ## Steps
 
 1. Plan (this file). Done when committed.
-2. Rows in `data/materials.toml` (appended, ids unchanged): creamed corn, corn kernel, coffee; ADR 0096. Cases in
-   `data/cases/29-twinpeaks.toml`. Gate.
+2. Rows in `data/materials.toml` (appended, ids unchanged): creamed corn, corn kernel, coffee; ADR 0099. Cases in
+   `data/cases/32-twinpeaks.toml`. Gate.
 3. The mode in `public/viewer/viewer.js` (+ `prefs.js` key), GPU_LIQUIDS. build-web, commit wasm.
 4. Publish, viewer-check both URLs, recorded data, stills, `docs/branches.md`, tix review.
 
 ## State
 
-- Step 1 in progress.
+- Steps 1 and 2 done: rows, cases (all five PASS, numbers in ADR 0099), ADR 0099, branches and backport rows.
+- Step 3: the mode is in, master merged (1af314c). Gate and build-web next, then step 4.
