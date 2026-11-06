@@ -1,0 +1,20 @@
+case                                                  ms/tick   work/tick  change since last run
+flats/hose-underwater                          PASS     16.22      467068  work +168%; pack_max max 0.5.. 15.0000 -> 19.0000; vmax max 42.8550 -> 42.2775; 
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+flats/hose-underwater-gentle                   PASS      8.84       58880  vmax max 5.4398 -> 3.8485; 
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+dense-foam/foam-floats-water/gpu              WRONG     10.32        1560  first run
+    WRONG law    foam_top last = 26.0075 [14.0000 .. 24.0000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	foam_bottom	foam_top	water_level	speed
+dense-foam/foam-heap/gpu                       PASS      9.74        1131  first run
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect	top	front	vmax
+granular/sand-repose/gpu                      WRONG     13.70        1543  now WRONG; repose last 30.7798 -> 28.1980; aspect last 0.5563 -> 0.5421; 
+    WRONG law    repose last = 28.1980 [30.0000 .. 36.0000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect
+granular/gravel-repose/gpu                     PASS     10.15        1543  repose last 36.8317 -> 37.9928; 
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose
+bearing/plate/gpu                             WRONG      9.06       78562  first run
+    WRONG law    speed mean 4.. = 0.0024 [0.0000 .. 0.0010]
+t_s	substeps	guard	particles	vmax	y	speed
+bearing/plate-x10/gpu                          PASS      8.38       79551  first run
+t_s	substeps	guard	particles	vmax	y	speed

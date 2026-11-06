@@ -1,0 +1,21 @@
+case                                                  ms/tick   work/tick  change since last run
+flats/hose-underwater                          PASS     14.20      348748  work +100%; pack_max max 0.5.. 15.0000 -> 18.0000; vmax max 42.8550 -> 38.7234; 
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+flats/hose-underwater-gentle                   PASS      8.50       58944  vmax max 5.4398 -> 4.1728; 
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+dense-foam/foam-floats-water/gpu               PASS      9.80        1560  first run
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	foam_bottom	foam_top	water_level	speed
+dense-foam/foam-heap/gpu                       PASS      9.80        1131  first run
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect	top	front	vmax
+granular/sand-repose/gpu                       PASS     13.01        1543  repose last 30.7798 -> 30.6782; aspect last 0.5563 -> 0.5559; 
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect
+granular/gravel-repose/gpu                    WRONG      9.64        1543  now WRONG; repose last 36.8317 -> 32.3929; 
+    WRONG law    repose last = 32.3929 [33.0000 .. 42.0000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose
+bearing/plate/gpu                             WRONG     11.19       78562  first run
+    WRONG law    y span 2.3.. = 63.0970 [0.0000 .. 6.6700]
+    WRONG law    speed mean 4.. = 0.2405 [0.0000 .. 0.0010]
+t_s	substeps	guard	particles	vmax	y	speed
+bearing/plate-x10/gpu                         WRONG      8.23       79551  first run
+    WRONG law    speed mean 14.. = 0.0570 [0.0000 .. 0.0010]
+t_s	substeps	guard	particles	vmax	y	speed

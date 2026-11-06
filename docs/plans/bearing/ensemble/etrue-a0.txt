@@ -1,0 +1,20 @@
+case                                                  ms/tick   work/tick  change since last run
+flats/hose-underwater                          PASS     20.13      439553  work +152%; pack_max max 0.5.. 15.0000 -> 19.0000; vmax max 42.8550 -> 38.7234; 
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+flats/hose-underwater-gentle                   PASS      6.57       58861  vmax max 5.4398 -> 4.3065; 
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+dense-foam/foam-floats-water/gpu               PASS     16.25        1560  first run
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	foam_bottom	foam_top	water_level	speed
+dense-foam/foam-heap/gpu                      WRONG     15.55        1131  first run
+    WRONG law    aspect last = 1.4514 [0.6000 .. 1.4000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect	top	front	vmax
+granular/sand-repose/gpu                      WRONG     20.11        1543  now WRONG; repose last 30.7798 -> 27.6530; aspect last 0.5563 -> 0.5377; 
+    WRONG law    repose last = 27.6530 [30.0000 .. 36.0000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect
+granular/gravel-repose/gpu                     PASS     16.95        1543  repose last 36.8317 -> 36.1241; 
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose
+bearing/plate/gpu                             WRONG      9.96       78562  first run
+    WRONG law    speed mean 4.. = 0.0010 [0.0000 .. 0.0010]
+t_s	substeps	guard	particles	vmax	y	speed
+bearing/plate-x10/gpu                          PASS     10.10       79551  first run
+t_s	substeps	guard	particles	vmax	y	speed

@@ -299,6 +299,56 @@ face; it is the jet's own packing, an extreme of one sample, moved by the change
 
 Tank not re-run: the foam did not close.
 
+### Fourth pass: the tank, and ensembles
+
+Tank, `tanksand` (x10, 15 cm pixels, pit 3 m deep at x 9-51 m; this branch has no x2.5 scale and no toy tank, so x10
+is the nearest), throttle 0.5 for 30 s after 3 s on rock, `TANK_SECS=33 TANK_TRACE=1` (`tank/x10-early-*.txt`).
+Shoes against the rock surface, every 2 s from entering the pit at 4.3 s:
+
+| t s | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 | 24 | 32 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| off, m | -1.59 | -2.43 floor | -2.39 | -2.39 | -2.41 | -2.38 | -2.41 | -2.37 | -2.40 | -2.81 |
+| early, m | -1.32 | -1.48 | -1.62 | -1.69 | -1.80 | -2.04 | -2.53 | -2.69 floor | -2.48 | -2.20 |
+
+Off, it drops 1.6 m within 2 s and stands on the pit's rock floor by 8 s, then drives along it at 0.43-0.46 m/s.
+Early, it drops 1.3 m in the first 2 s as well, then stands stuck (x 15.28 to 15.39 m over 10 s, throttle on) and sinks
+on at 5-6 cm/s, faster from 14 s, onto the floor by 20 s, and then drives along it. So early slows the sinking from
+about 3 s to the floor to about 15 s, but does not hold the tank: neither bears it. Untouched sand top 5.100 m both
+ways, which is exactly the fill's top, (WALL + TOP) x 0.15 = 5.1 m; the rut's floor behind it 2.86 m off, 1.99 m
+early. The 3.74 m read earlier is the one that does not fit, not the 5.10.
+
+Ensembles (`ensemble/`, `summary.txt`; runner `bearing-ens2.sh`, reducer `ens-analyse.py`, which reduces the
+`--print` series as `case/run.rs` does). The harness has no seed, and `--set` takes only section.key, so not gravity.
+A first try perturbed `gpu.pressure_anchor` by one and two last bits: all five runs came out identical, bit for bit,
+since 5e-7 on a diagonal near 4 is under the diagonal's own last bit. That at least shows the runs deterministic. The
+ensemble used instead: `matter.jam_speed_m_s` and `matter.flip_relax_s` together, each at -2, -1, 0, +1, +2 f32 last
+bits (0.15 and 0.05 as stored), five runs a side, early on and off. Ranges are min..max over the five; a flip counts
+only where the ranges do not overlap.
+
+| case, measure (band) | off: mean, range, in band | early: mean, range, in band | |
+|---|---|---|---|
+| plate speed mm/s (at most 1) | 256, 225..281, 0/5 | 1.29, 0.94..2.36, 1/5 | separate |
+| plate y span px (at most 6.67) | 60.7, 54.7..63.1, 0/5 | 0.200, 0.197..0.205, 5/5 | separate |
+| plate-x10 speed mm/s | 56.4, 55.6..57.3, 0/5 | 0.22, 0.215..0.226, 5/5 | separate |
+| sand repose (30-36) | 30.86, 29.95..32.47, 3/5 | 28.05, 27.44..28.88, 0/5 | separate |
+| gravel repose (33-42) | 33.23, 30.85..35.19, 3/5 | 36.16, 35.04..37.99, 5/5 | overlap |
+| foam-heap aspect (0.6-1.4) | 1.298, 1.292..1.306, 5/5 | 1.472, 1.291..1.55, 1/5 | overlap |
+| foam-floats top px (14-24) | 22.95, 22.08..23.75, 5/5 | 23.74, 20.65..26.01, 2/5 | overlap |
+| foam-floats bottom px (6-9.5) | 8.50, 8.46..8.58 | 8.19, 8.13..8.29 | separate, both in band |
+| foam-floats water level (6.5-8.5) | 7.54, 7.47..7.63 | 7.71, 7.69..7.73 | separate, both in band |
+| hose-underwater fullest pixel (at most 20) | 17.8, 16..19, 5/5 | 18.6, 16..22, 4/5 | overlap |
+
+Read by that rule: early is a real change for both plates (by two orders of magnitude, though the x1 plate passes its
+1 mm/s only 1 run in 5: it bears, it does not quite stop) and a real regression for the sand heap, 2.8 degrees flatter,
+every early run under the band. Gravel, both foam cases and the hose do not flip: their early ranges overlap off's. The
+single-run flips reported before for foam and the hose were each one draw from a spread that wide. The foam heap is
+the closest to real: one early run in five passes, at 1.29, against off's 1.29-1.31.
+
+Floating foam with early, from the same runs: its underside sits lower (8.19 against 8.50, separate) and the water a
+little higher (7.71 against 7.54), so nothing holds it up, no air under it and no extra pressure: it floats deeper, if
+anything. Its top's mean is 0.8 px higher with a range twice as wide, a pile left taller and narrower: the same
+stiffness as the heap's aspect, not buoyancy.
+
 Tank: left alone. It stands stuck with the throttle on and sinks 5-13 cm/s; shear under the turning tracks is the
 suspect; the untouched sand top reading 5.10 against 3.74 before is unexplained.
 

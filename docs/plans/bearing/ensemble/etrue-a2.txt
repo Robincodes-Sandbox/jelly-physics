@@ -1,0 +1,21 @@
+case                                                  ms/tick   work/tick  change since last run
+flats/hose-underwater                         WRONG     17.28      430230  now WRONG; work +147%; pack_max max 0.5.. 15.0000 -> 22.0000; vmax max 42.8550 -> 43.6827; 
+    WRONG law    pack_max max 0.5.. = 22.0000 [0.0000 .. 20.0000]
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+flats/hose-underwater-gentle                   PASS      5.74       58840  vmax max 5.4398 -> 4.4310; 
+t_s	substeps	guard	particles	vmax	non_finite	matter	pack	pack_max	water	level
+dense-foam/foam-floats-water/gpu              WRONG     10.86        1560  first run
+    WRONG law    foam_top last = 25.9565 [14.0000 .. 24.0000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	foam_bottom	foam_top	water_level	speed
+dense-foam/foam-heap/gpu                      WRONG     11.94        1131  first run
+    WRONG law    aspect last = 1.5334 [0.6000 .. 1.4000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect	top	front	vmax
+granular/sand-repose/gpu                      WRONG     16.13        1543  now WRONG; repose last 30.7798 -> 28.8816; aspect last 0.5563 -> 0.5466; 
+    WRONG law    repose last = 28.8816 [30.0000 .. 36.0000]
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose	aspect
+granular/gravel-repose/gpu                     PASS     10.78        1543  repose last 36.8317 -> 36.0665; 
+t_s	us_pixel	work	substeps	pcg	grid_cells	guard	particles	settled	awake	mass_kg	speed_mean	speed_max	moving	flicker	drift_px_s	bodies_awake	repose
+bearing/plate/gpu                              PASS      8.62       78562  first run
+t_s	substeps	guard	particles	vmax	y	speed
+bearing/plate-x10/gpu                          PASS      8.21       79551  first run
+t_s	substeps	guard	particles	vmax	y	speed
