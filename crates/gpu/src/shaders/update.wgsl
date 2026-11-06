@@ -35,6 +35,14 @@ fn gradient(@builtin(global_invocation_id) id: vec3<u32>) {
     if (cfg.a == 1u) { valid[f] = 1u; }
 }
 
+// A later round's pressure increment onto the substep's total (ADR 0105): phi the increment, vel the total.
+@compute @workgroup_size(256)
+fn sum(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= P.ncell) { return; }
+    vel[c] += phi[c];
+}
+
 // One layer: a face without weight takes the mean of its valid neighbours (left, right, below, above). Reads
 // vel/valid, writes vel2/valid2.
 @compute @workgroup_size(256)

@@ -119,6 +119,9 @@ pub struct GpuMatter {
     substep_ops: Vec<Op>,
     /// The grains' friction (friction.rs), encoded into the substep at `friction_at` once `grains` is set.
     friction_ops: Vec<Op>,
+    /// The friction with `bearing_rounds` later rounds of projection and friction before its tail (ADR 0105 fix 3):
+    /// without bodies, then with bodies by `shared_cells`. Empty when there are no rounds.
+    friction_rounds: [Vec<Op>; 3],
     friction_kept: friction::Kept,
     friction_at: usize,
     pub(crate) grains: bool,
@@ -332,7 +335,8 @@ impl GpuMatter {
                 coarsest_cells: settings.gpu.coarsest_cells,
                 coarse_sweep_pairs: settings.gpu.coarse_sweep_pairs,
             },
-            &[(&b1, true), (&b2, false)],
+            // A third, cold, for the later rounds' increments (ADR 0105 fix 3), only when they run.
+            &[(&b1, true), (&b2, false), (&b1, false)][..if m.bearing_rounds > 0 { 3 } else { 2 }],
         );
         let zero_m = gpu.module("zero", include_str!("shaders/zero.wgsl"), 1);
         let p2g_m = gpu.module("p2g", include_str!("shaders/p2g.wgsl"), 5);
@@ -403,13 +407,29 @@ impl GpuMatter {
         ops.push(Op { pipe: grad, bind: on_dvel, groups: gp(nf) });
         phases.push(("overfill solve", ops.len()));
         let back = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[0], &vel2, &valid2, &vel, &valid, &wf]);
+        // A later round (ADR 0105 fix 3): the divergence the friction left, without the pour, solved cold into x[2]
+        // with the bodies' term at `round_hooks`, its gradient onto the faces, and the increment onto x[0], so that the
+        // rows' bounds and the next substep's warm start read the substep's whole pressure.
+        let rounds = m.bearing_rounds;
+        let mut round_pre = Vec::new();
+        let mut round_hooks = Vec::new();
+        let mut round_post = Vec::new();
+        if rounds > 0 {
+            let rb = gpu.bind(&grid_m, Cfg { b: 1, ..cfg }, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
+            round_pre.push(Op { pipe: gpu.pipe(&grid_m, "rhs"), bind: rb, groups: gp(nc) });
+            round_hooks = solver.record(&mut round_pre, 2, settings.gpu.pcg_iterations).apply;
+            let on_inc = gpu.bind(&upd_m, Cfg { a: 1, ..cfg }, &params, &[&kind, &solver.x[2], &vel, &valid, &vel2, &valid2, &wf]);
+            let into = gpu.bind(&upd_m, cfg, &params, &[&kind, &solver.x[2], &solver.x[0], &valid, &vel2, &valid2, &wf]);
+            round_post.push(Op { pipe: grad, bind: on_inc, groups: gp(nf) });
+            round_post.push(Op { pipe: gpu.pipe(&upd_m, "sum"), bind: into, groups: gp(nc) });
+        }
         let friction_at = ops.len();
         // After the projection (ADR 0046): before it, each substep's pressure kick dt g slope reached the particles
         // unresisted, a slip of a few px/s at any viscosity. A pool at rest projects to zero, which diffuses to zero.
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]), &mut zero_f);
+        let (friction_ops, mut friction_kept, friction_round, friction_tail) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]), &mut zero_f);
         friction_kept.corr = Some(dvel.clone());
         // The bodies' mass per area for the grains' weight above (ADR 0105): kg over a cell's area in the slice, h s.
         let load = m.body_load.then(|| (friction_kept.fr.clone(), 4 * u64::from(friction::load_at(nx, ny)), 1.0 / (2.0 * s * s)));
@@ -441,7 +461,8 @@ impl GpuMatter {
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
-        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind, acc: m.body_friction.then_some(&friction_kept.acc) };
+        let x_round = solver.x.get(2).unwrap_or(x);
+        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind, acc: m.body_friction.then_some(&friction_kept.acc), x_round };
         let mut zero_b = zero_op;
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
@@ -449,6 +470,32 @@ impl GpuMatter {
         let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
         bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
+        // The friction with its later rounds, one list per way the bodies may stand: none, then by `shared_cells`.
+        let friction_rounds: [Vec<Op>; 3] = std::array::from_fn(|w| {
+            if rounds == 0 {
+                return Vec::new();
+            }
+            let head = friction_ops.len() - friction_tail;
+            let mut out = friction_ops[..head].to_vec();
+            for _ in 0..rounds {
+                let mut from = 0;
+                for &at in &round_hooks {
+                    out.extend_from_slice(&round_pre[from..at]);
+                    if w > 0 {
+                        out.extend_from_slice(&bodies.on_d[w - 1]);
+                    }
+                    from = at;
+                }
+                out.extend_from_slice(&round_pre[from..]);
+                if w > 0 {
+                    out.extend_from_slice(&bodies.round);
+                }
+                out.extend_from_slice(&round_post);
+                out.extend_from_slice(&friction_round);
+            }
+            out.extend_from_slice(&friction_ops[head..]);
+            out
+        });
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
@@ -466,6 +513,7 @@ impl GpuMatter {
             tick_ops,
             substep_ops: ops,
             friction_ops,
+            friction_rounds,
             friction_kept,
             friction_at,
             grains,
@@ -564,7 +612,9 @@ impl GpuMatter {
             out.push((self.beans.at, &self.beans.ops, "gather"));
         }
         if self.grains {
-            out.push((self.friction_at, &self.friction_ops, "friction"));
+            let w = if self.has_bodies { 1 + usize::from(self.shared_cells) } else { 0 };
+            let ops = if self.friction_rounds[w].is_empty() { &self.friction_ops } else { &self.friction_rounds[w] };
+            out.push((self.friction_at, ops, "friction"));
         }
         if self.has_bodies {
             out.push((self.substep_ops.len(), &b.end, "bodies"));

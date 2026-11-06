@@ -88,7 +88,9 @@ fn force(@builtin(global_invocation_id) id: vec3<u32>) {
         // At the face, half a cell up or down from the centre, by the weight of the liquid between.
         // The potential is the stiffened projection's, which a stiffened body felt over its stiffness (couple.wgsl).
         let st = select(1.0, bitcast<f32>(bodies[b].pad), bodies[b].pad != 0u);
-        let f = (p / st - 0.5 * P.h * rho * P.g * n.y) * P.h * P.s * n;
+        // cfg.b 1: phi is a later round's increment (ADR 0105), whose push has no weight of liquid of its own.
+        let hydro = select(0.5 * P.h * rho * P.g * n.y, 0.0, cfg.b == 1u);
+        let f = (p / st - hydro) * P.h * P.s * n;
         let r = centre + 0.5 * P.h * n - bodies[b].com;
         atomicAdd(&forces[4u * b], i32(round(f.x * FN)));
         atomicAdd(&forces[4u * b + 1u], i32(round(f.y * FN)));

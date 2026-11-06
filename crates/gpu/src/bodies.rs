@@ -66,6 +66,8 @@ pub(crate) struct Bufs<'a> {
     pub kind: &'a wgpu::Buffer,
     /// The grains' friction impulses (friction.rs `Kept::acc`), for their push on bodies (ADR 0105); none for off.
     pub acc: Option<&'a wgpu::Buffer>,
+    /// A later round's pressure increment (ADR 0105 fix 3), for `round`.
+    pub x_round: &'a wgpu::Buffer,
 }
 
 pub(crate) struct GpuBodies {
@@ -84,6 +86,8 @@ pub(crate) struct GpuBodies {
     pub on_x: [Vec<Op>; 2],
     /// After the solve, before the gradient: the force sums, the kick, the faces at the new velocity.
     pub solved: Vec<Op>,
+    /// After a later round's solve (ADR 0105 fix 3): the increment's push, the kick, the faces.
+    pub round: Vec<Op>,
     /// The kick and the faces alone, for the viscous solve's impulse (bodyvisc.rs).
     pub kick: Op,
     pub face: Op,
@@ -146,6 +150,8 @@ pub(crate) fn ops(
     if b.acc.is_some() {
         solved.insert(1, op(gpu, "react", nf));
     }
+    let rbind = gpu.bind(&m, Cfg { a: rho_ref.to_bits(), b: 1, ..cfg }, params, &[b.solid, b.solid_px, b.vel, b.x_round, b.parts, b.kind, &table, &forces, acc]);
+    let round = vec![Op { pipe: gpu.pipe(&m, "force"), bind: rbind, groups: groups(nc) }, kick, face];
     let (open, close) = (each(gpu, "tick_open"), each(gpu, "tick_close"));
     let zero = zero(gpu, &forces, words);
     GpuBodies {
@@ -159,6 +165,7 @@ pub(crate) fn ops(
         on_d: hook(on_dq),
         on_x: hook(on_xr),
         solved,
+        round,
         kick,
         face,
         stiffen: Vec::new(),

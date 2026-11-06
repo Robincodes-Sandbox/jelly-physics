@@ -230,6 +230,11 @@ pub struct MatterSettings {
     /// hold at the body's velocity, become the body's push as the projection's pressure does. Off: pressure alone.
     #[serde(default = "body_load")]
     pub body_friction: bool,
+    /// Extra rounds of projection then friction in each substep (ADR 0105 fix 3), GPU only: the friction's stopped
+    /// shear leaves divergence, the next projection turns it into pressure, and the rows' bound reads the summed
+    /// pressure, so confinement can build under a load. 0: one projection, one friction, as before.
+    #[serde(default)]
+    pub bearing_rounds: u32,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,

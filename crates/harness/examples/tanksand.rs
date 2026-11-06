@@ -21,6 +21,9 @@ fn main() {
     // ADR 0105's two changes, each off with =0.
     sim.settings.matter.body_load = std::env::var("BODY_LOAD").map_or(true, |v| v != "0");
     sim.settings.matter.body_friction = std::env::var("BODY_FRICTION").map_or(true, |v| v != "0");
+    if let Some(n) = std::env::var("ROUNDS").ok().and_then(|v| v.parse().ok()) {
+        sim.settings.matter.bearing_rounds = n;
+    }
     let rock = sim.table.id("rock").unwrap();
     let sand = sim.table.id("sand").unwrap();
     let mut c = commands_at(&sc, 0);

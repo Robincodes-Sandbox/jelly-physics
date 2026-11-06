@@ -63,7 +63,8 @@ pub(crate) struct Kept {
 
 /// The friction's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// sweeps of the four colours, then the jam (rate 1/s, stress Pa, speed m/s) where its rate is above 0. `zero` clears a buffer of n
-/// words.
+/// words. Also a later round's (ADR 0105 fix 3): the bounds again from the summed pressure, then the sweeps, the
+/// impulses carried on; and how many ops end the list (the jam, `keep`), which go after the rounds.
 pub(crate) fn ops(
     gpu: &mut Gpu,
     params: &wgpu::Buffer,
@@ -72,7 +73,7 @@ pub(crate) fn ops(
     (table, rho_ref): (&Table, f32),
     (capacity, sweeps, jam): (u32, u32, [f32; 3]),
     zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
-) -> (Vec<Op>, Kept) {
+) -> (Vec<Op>, Kept, Vec<Op>, usize) {
     let (nx, ny) = (cfg.nx, cfg.ny);
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
@@ -93,9 +94,15 @@ pub(crate) fn ops(
     for _ in 0..sweeps {
         ops.extend_from_slice(&colours);
     }
+    let mut round = vec![Op { pipe: gpu.pipe(&m, "column"), bind, groups: groups(nx) }, Op { pipe: gpu.pipe(&m, "corners"), bind, groups: groups(nn) }];
+    for _ in 0..sweeps {
+        round.extend_from_slice(&colours);
+    }
+    let before = ops.len();
     if jam[0] > 0.0 {
         ops.push(Op { pipe: gpu.pipe(&m, "jam"), bind, groups: groups(nc) });
     }
     ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: Dispatch::Direct([1, 1]) });
-    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None })
+    let tail = ops.len() - before;
+    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None }, round, tail)
 }
