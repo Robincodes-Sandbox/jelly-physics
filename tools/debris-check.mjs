@@ -156,7 +156,8 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: out.replace(/\.png$/, '-after.png'), clip });
-  await page.waitForTimeout(12000);
+  // Long enough for every piece to end: in a liquid, WET_S 20 s and then REST_S + FADE_S.
+  await page.waitForTimeout(scene === "water" ? 28000 : 12000);
   const r = await page.evaluate(() => {
     globalThis.__spStop = true;
     const T = globalThis.jpDebrisTrace, g = globalThis.jpGuns, d = g.debris, E = globalThis.__ev, S = globalThis.__sp;
