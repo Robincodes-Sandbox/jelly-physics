@@ -178,6 +178,63 @@ tip_off_rad_s = 0.035
 thrust_error_rad = 0.00036
 source = "cd 0.9 on the 85 mm section: fitted to S8's mean trajectory heights (appendix 3, sights 2-5) with burn-out held at 300 m/s; 0.5, NASA's model-rocket estimate, flies 10-20 percent flat at 500 m. cn_alpha 2 per radian and the centre of pressure 0.15 m behind the centre of mass are model choices (NASA's beginner's guide gives the relation, not these values). crossflow_cd 1.2: a circular cylinder across subsonic flow (Jorgensen, NASA TR R-474). Tip-off up to 2 deg/s, a game choice. Thrust error: the real round spins (S8: the booster's turbine, and canted fins), which averages most of its motor's misalignment out; in a plane it cannot, so the error here is the effective one that gives S8's dispersion (appendix 2, vertical probable error 0.4 m at 300 m)"
 
+# The micromissile (pixel-game-4#236): a game invention for the 1.5 cm box, not a real munition. Every number below is
+# a GAME CHOICE, derived from the engine's own physics and tuned for feel: a body of a few pixels (60 by 15 mm, 4 by 1
+# at 1.5 cm), a motor whose thrust is many times its weight burning out inside the box, a jet that swings about its
+# axis so each one weaves on its own path, fins only just aft of the centre of mass so the air barely holds it, and a
+# small charge that goes off where it strikes. One trigger pull lets a burst of six go together, each with its own
+# swing, error and tip-off from the one stream of draws. The arithmetic is in docs/plans/objects.md "Micromissile".
+[[gun]]
+name = "micromissile"
+rate_hz = 1.5
+mass_kg = 0.02
+speed_m_s = 10.0
+spread_rad = 0.04
+pellets = 6
+diameter_mm = 15.0
+fuse_s = 0.0
+charge_g = 3.0
+frags = 0
+source = "GAME CHOICE (#236): 20 g, 60 by 15 mm, about the mass of that cylinder at a mean density of 1.9 t/m3 (casing, filler and propellant); 10 m/s off the rail; six a pull from a 0.04 rad splay; 1.5 pulls a second held; 3 g TNT equivalent through blast.rs, no fragments"
+
+[gun.object]
+mass_units = 20000000
+length_m = 0.06
+charge_x_share = 1.0
+fuze = "superquick"
+arming_m = 0.1
+delay_s = 0.0
+self_destruct_s = 1.2
+cookoff_k = 473.15
+casing_share = 0.6
+casing_cp_j_kg_k = 500.0
+filler_cp_j_kg_k = 1000.0
+conductivity_w_m_k = 15.0
+source = "GAME CHOICE (#236): ADR 0096's ogive and cylinder at 60 by 15 mm, forward mass bias 0.5, propellant in the rear third. Goes off on its first touch once 0.1 m out; self-destructs at 1.2 s, by when any burst has crossed the box. Thermal values as the launcher's (ADR 0096 model choices)"
+
+[gun.motor]
+propellant_units = 1000000
+exhaust_m_s = 800.0
+burn_s = 0.15
+delay_s = 0.02
+energy_j_kg = 3.0e6
+soot_kg_kg = 0.05
+plume_m = 0.02
+booster_kg = 0.0002
+tube_m = 0.3
+source = "GAME CHOICE (#236): 1 g of propellant at an effective exhaust speed of 800 m/s gives Tsiolkovsky's 800 ln(20/19) = 41 m/s; burnt over 0.15 s that is 5.3 N, about 27 times the round's weight. Lit 0.02 s out, 0.2 m from the rail. 3 MJ/kg and 5 percent soot so the trail reads thin; a 0.2 g kick charge and a 0.3 m rail"
+
+[gun.aero]
+cd = 0.6
+cn_alpha = 2.0
+crossflow_cd = 1.2
+cp_behind_cg_m = 0.0075
+tip_off_rad_s = 1.0
+thrust_error_rad = 0.01
+wobble_rad = 0.02
+wobble_hz = 6.0
+source = "GAME CHOICE (#236): drag 0.6 on the 15 mm section; normal-force slope 2 per radian and crossflow 1.2 as the RPG's; the centre of pressure half a calibre behind the centre of mass, a marginal margin so the air barely holds it; tip-off up to 1 rad/s and a fixed thrust error up to 0.01 rad; the jet swings up to 0.02 rad about that at about 6 Hz while it burns, which is what makes each one weave"
+
 [charge]
 tnt_j_kg = 4.184e6
 crater_share = 0.3
