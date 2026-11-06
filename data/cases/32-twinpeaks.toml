@@ -57,8 +57,7 @@ name = "kept"
 measure = "mass_kept"
 [[case.series]]
 name = "steam"
-measure = "count"
-material = "steam"
+measure = "air_steam_kg"
 [[case.expect]]
 series = "mean_c"
 reduce = "first"
@@ -132,8 +131,8 @@ basis = "nothing is made or lost"
 [[case]]
 id = "flats/corn-pour"
 category = "twinpeaks"
-title = "creamed corn poured from the viewer's hose heaps, spreads slowly and keeps its kernels whole"
-about = "The viewer's path (Live, 1.5 cm): 3 s of creamed corn from the hose at the middle of a bare floor, 7 s left alone. The cream is 110 Pa s at rest and 2 Pa s sheared, so it piles under the hose and creeps out after; the kernels are two pixels held as one piece (ADR 0086), 30 % of the pour."
+title = "creamed corn poured from the viewer's hose covers the floor, comes to rest and keeps its kernels whole"
+about = "The viewer's path (Live, 1.5 cm): 3 s of creamed corn from the hose at the middle of a bare floor, 7 s left alone. The cream is 110 Pa s at rest and 2 Pa s sheared, and 3 s of the hose is enough to cover the floor 18 px deep even at 110 Pa s, so it runs to the walls, but its viscosity stops it there where coffee sloshes; the kernels are two pixels held as one piece (ADR 0086), 30 % of the pour."
 flats = 1
 setup = "floor"
 sea_px = 0
@@ -210,11 +209,30 @@ range = [0.8, 1.5]
 kind = "law"
 basis = "settled, a kernel's two pixels 1 px apart within half a pixel, as beans"
 
+[[case.expect]]
+series = "width"
+reduce = "last"
+range = [390.0, 400.0]
+kind = "law"
+basis = "Huppert's current from a line source: 3 s of the hose is 7200 px, 1.62 m2 in the plane, half each way; x = 1.411 (rho g A^3 t / 3 mu)^(1/5) reaches the walls 3 m out within 2.5 s even at the rest 110 Pa s, so the floor is covered"
+[[case.expect]]
+series = "depth"
+reduce = "last"
+range = [16.0, 20.0]
+kind = "conservation"
+basis = "the cream and kernels' 7200 particles over the floor's 400 columns at one a pixel: 18 px"
+[[case.expect]]
+series = "speed"
+reduce = "last"
+range = [0.0, 10.0]
+kind = "law"
+basis = "viscous: momentum diffuses through the 0.27 m layer in rho h^2 / mu, 0.7 s at 110 Pa s and 4 s at 19, so 7 s after the pour it is near rest, where the coffee from the same hose still sloshes at 30 to 40 px/s"
+
 [[case]]
 id = "flats/coffee-pour"
 category = "twinpeaks"
-title = "coffee poured from the viewer's hose spreads flat over the floor and settles as water does"
-about = "The viewer's path (Live, 1.5 cm): 3 s of coffee from the hose at the middle of a bare floor, 7 s left alone. Coffee at 85 C is 0.33 mPa s, under the engine's 0.01 Pa s floor, so it is inviscid as water: it runs to the walls and lies level."
+title = "coffee poured from the viewer's hose runs to the walls and sloshes as water does"
+about = "The viewer's path (Live, 1.5 cm): 3 s of coffee from the hose at the middle of a bare floor, 7 s left alone. Coffee at 85 C is 0.33 mPa s, under the engine's 0.01 Pa s floor, so it is inviscid as water: it runs to the walls and sways there as water does."
 flats = 1
 setup = "floor"
 sea_px = 0
@@ -260,9 +278,14 @@ range = [0.0, 0.0]
 kind = "conservation"
 basis = "once the pour stops nothing is made or lost (none boils at 85 C)"
 [[case.expect]]
-series = "level_spread"
+series = "width"
 reduce = "last"
-from = 9.0
-range = [0.0, 2.0]
+range = [390.0, 400.0]
 kind = "law"
-basis = "an inviscid liquid at rest lies level: the 10th to 90th percentile of its columns' levels within 2 px, as the flats' water"
+basis = "an inviscid liquid runs to the walls: a dam-break front at about 2 (g h)^(1/2), 3 m/s, crosses the 3 m to each wall within the pour. Water from the same hose: 400 (6 Nov 2026)"
+[[case.expect]]
+series = "level"
+reduce = "last"
+range = [15.0, 21.0]
+kind = "conservation"
+basis = "the pour's 7200 particles over the floor's 400 columns at one a pixel: 18 px; the level is a median, so the slosh moves it a few px. The level spread is not judged: 0.27 m deep in a 6 m box the slosh's period is 2 L / (g h)^(1/2) = 7.4 s, so 7 s after the pour it still sways; water from the same hose had 5 to 17 px of spread from 6 to 10 s, coffee 11 to 22 (6 Nov 2026)"
