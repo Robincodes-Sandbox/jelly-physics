@@ -153,7 +153,7 @@ High: the same slowing (74.8, 59.6, 31.7, 17.6, 10.9 m/s at t1/2/5/10/15), hando
 y 11.0/13.8 (wall 8 px) and burst on the floor at t127/t122.
 
 **Blocker, not 1b's code: seed 2 high loses the grenade through the pool floor.** Reproduced with `TRACE=1`
-(`/tmp/oilhigh-trace`, row 53): the body rests on the floor at y 11.19, then two late ADR 0042 pushes arrive
+(`~/Movies/jelly-objects/1b-oil-water-high-seed2-trace`, row 53): the body rests on the floor at y 11.19, then two late ADR 0042 pushes arrive
 (frames 140 and 141, dv_y -0.4 and -0.3 m/s, about six frames late) and `Bodies::kick` moves it by dv x late_s with
 `set_translation`, which no ground collider sees: y 11.19 to 3.77 in one tick, inside the 8 px wall. Rapier pushes
 it out of the near (bottom) face, its centre goes below y 0 and `Bodies::step` removes it as outflow. The object
