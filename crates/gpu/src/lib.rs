@@ -122,6 +122,8 @@ pub struct GpuMatter {
     /// The friction with `bearing_rounds` later rounds of projection and friction before its tail (ADR 0105 fix 3):
     /// without bodies, then with bodies by `shared_cells`. Empty when there are no rounds.
     friction_rounds: [Vec<Op>; 3],
+    /// With rounds, the friction's leading ops ([`friction::EARLY`]), encoded before the right-hand side.
+    friction_early: Vec<Op>,
     friction_kept: friction::Kept,
     friction_at: usize,
     pub(crate) grains: bool,
@@ -470,13 +472,15 @@ impl GpuMatter {
         let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
         bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
+        let friction_early = if rounds > 0 { friction_ops[..friction::EARLY].to_vec() } else { Vec::new() };
         // The friction with its later rounds, one list per way the bodies may stand: none, then by `shared_cells`.
         let friction_rounds: [Vec<Op>; 3] = std::array::from_fn(|w| {
             if rounds == 0 {
                 return Vec::new();
             }
             let head = friction_ops.len() - friction_tail;
-            let mut out = friction_ops[..head].to_vec();
+            // The kept impulses went on before the projection (`friction_early`): the bounds again from its pressure.
+            let mut out = friction_round.clone();
             for _ in 0..rounds {
                 let mut from = 0;
                 for &at in &round_hooks {
@@ -513,6 +517,7 @@ impl GpuMatter {
             tick_ops,
             substep_ops: ops,
             friction_ops,
+            friction_early,
             friction_rounds,
             friction_kept,
             friction_at,
@@ -595,6 +600,9 @@ impl GpuMatter {
         if self.viscous {
             out.push((self.viscous_pre_at, &self.viscous_pre, "viscosity"));
             out.push((self.viscous_at, if self.has_bodies { &b.visc } else { &self.viscous_ops }, "viscosity"));
+        }
+        if self.grains && !self.friction_early.is_empty() {
+            out.push((self.body_faces_at, &self.friction_early, "friction"));
         }
         if self.has_bodies {
             let k = usize::from(self.shared_cells);
