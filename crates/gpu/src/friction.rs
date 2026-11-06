@@ -65,6 +65,8 @@ pub(crate) struct Kept {
 /// they run before the projection, the bounds from the last substep's projected pressure, so the kept stress is in what
 /// the projection solves for and is not clamped to a liquid's pressure.
 pub(crate) const EARLY: usize = 8;
+/// Where in the ops the bounds are: `column`, `compact`, `corners`.
+pub(crate) const BOUNDS: std::ops::Range<usize> = 2..5;
 
 /// The friction's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// sweeps of the four colours, then the jam (rate 1/s, stress Pa, speed m/s) where its rate is above 0. `zero` clears a buffer of n

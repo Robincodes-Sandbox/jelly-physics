@@ -120,9 +120,10 @@ pub struct GpuMatter {
     /// The grains' friction (friction.rs), encoded into the substep at `friction_at` once `grains` is set.
     friction_ops: Vec<Op>,
     /// The friction with `bearing_rounds` later rounds of projection and friction before its tail (ADR 0105 fix 3):
-    /// without bodies, then with bodies by `shared_cells`. Empty when there are no rounds.
+    /// without bodies, then with bodies by `shared_cells`. Empty with the kept impulses after the projection.
     friction_rounds: [Vec<Op>; 3],
-    /// With rounds, the friction's leading ops ([`friction::EARLY`]), encoded before the right-hand side.
+    /// With the kept impulses early (`bearing_early` or rounds), the friction's leading ops ([`friction::EARLY`]),
+    /// encoded before the right-hand side.
     friction_early: Vec<Op>,
     friction_kept: friction::Kept,
     friction_at: usize,
@@ -490,15 +491,18 @@ impl GpuMatter {
         let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
         bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
-        let friction_early = if rounds > 0 { friction_ops[..friction::EARLY].to_vec() } else { Vec::new() };
+        let early = rounds > 0 || m.bearing_early;
+        let friction_early = if early { friction_ops[..friction::EARLY].to_vec() } else { Vec::new() };
         // The friction with its later rounds, one list per way the bodies may stand: none, then by `shared_cells`.
         let friction_rounds: [Vec<Op>; 3] = std::array::from_fn(|w| {
-            if rounds == 0 {
+            if !early {
                 return Vec::new();
             }
             let head = friction_ops.len() - friction_tail;
-            // The kept impulses went on before the projection (`friction_early`): the bounds again from its pressure.
-            let mut out = friction_round.clone();
+            // The kept impulses went on before the projection (`friction_early`): the bounds again from its pressure
+            // (`column`, `compact`, `corners`, as with no rounds), then the sweeps.
+            let mut out = friction_ops[friction::BOUNDS].to_vec();
+            out.extend_from_slice(&friction_round);
             for _ in 0..rounds {
                 let mut from = 0;
                 for &at in &round_hooks {

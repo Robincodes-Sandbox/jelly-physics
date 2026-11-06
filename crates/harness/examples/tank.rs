@@ -11,8 +11,8 @@
 //! Prints `t x y vx vy pitch belt cap rock_n` rows and a summary line starting `=`; `TANK_TRACE=a,b` adds every tick
 //! from a to b seconds with each contact of the tank's parts.
 
-use jp_sim::MBT;
 use jp_materials::{Settings, Table};
+use jp_sim::MBT;
 use jp_sim::{Command, PixelRect, Sim};
 
 const S: f32 = 0.15;
@@ -92,21 +92,37 @@ fn main() {
     let gy = ground_y(start_x, &sim);
     let vid = sim.bodies.add_tank(&sim.table, &sim.settings, MBT, start_x, gy, 1.0).expect("tank");
     let hull = sim.bodies.vehicles()[0].hull;
-    println!("# course {course} {arg} share {:.4} slice mass {:.0} kg", sim.bodies.vehicles()[0].share, sim.bodies.iter().filter(|(b, _)| {
-        let v = &sim.bodies.vehicles()[0];
-        b.id == v.hull || v.stations.contains(&b.id) || v.gun == Some(b.id)
-    }).map(|(b, _)| b.mass.mass_kg).sum::<f64>());
+    println!(
+        "# course {course} {arg} share {:.4} slice mass {:.0} kg",
+        sim.bodies.vehicles()[0].share,
+        sim.bodies
+            .iter()
+            .filter(|(b, _)| {
+                let v = &sim.bodies.vehicles()[0];
+                b.id == v.hull || v.stations.contains(&b.id) || v.gun == Some(b.id)
+            })
+            .map(|(b, _)| b.mass.mass_kg)
+            .sum::<f64>()
+    );
     let settle = 2.0;
     let (mut t30, mut vmax, mut xmax, mut ymax, mut crossed) = (None, 0.0f32, 0.0f32, f32::MIN, None);
     let (mut pitch_max, mut vy_max) = (0.0f32, 0.0f32);
     let mut rest_v = Vec::new();
     let (mut fired, mut pitch_at, mut x_at, mut vx_min, mut x_min, mut pitch_lo, mut pitch_hi) = (None, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
-    let (x_start, y_start) = { let (_, p) = sim.bodies.get(hull).unwrap(); (p.x_m, p.y_m) };
+    let (x_start, y_start) = {
+        let (_, p) = sim.bodies.get(hull).unwrap();
+        (p.x_m, p.y_m)
+    };
     let wall = std::time::Instant::now();
     let n = ((seconds + settle) * hz as f32) as u32;
     for i in 0..n {
         let t = i as f32 * dt - settle;
-        let lay = if course == "fire" && t < 0.0 { (arg.to_radians() - sim.bodies.vehicles()[0].elevation).signum() * f32::from(u8::from((arg.to_radians() - sim.bodies.vehicles()[0].elevation).abs() > 0.01)) } else { 0.0 };
+        let lay = if course == "fire" && t < 0.0 {
+            (arg.to_radians() - sim.bodies.vehicles()[0].elevation).signum()
+                * f32::from(u8::from((arg.to_radians() - sim.bodies.vehicles()[0].elevation).abs() > 0.01))
+        } else {
+            0.0
+        };
         sim.bodies.steer(vid, if t >= 0.0 { throttle } else { 0.0 }, lay);
         if course == "fire" && t >= 0.0 && fired.is_none() {
             let (_, p) = sim.bodies.get(hull).unwrap();
@@ -114,7 +130,10 @@ fn main() {
             fired = sim.bodies.fire(vid);
         }
         sim.bodies.step(&sim.world, &sim.table, &sim.settings, dt);
-        let Some((_, p)) = sim.bodies.get(hull) else { println!("= hull gone at {t:.2} s"); return };
+        let Some((_, p)) = sim.bodies.get(hull) else {
+            println!("= hull gone at {t:.2} s");
+            return;
+        };
         let v = &sim.bodies.vehicles()[0];
         if t >= 0.0 {
             pitch_max = pitch_max.max(p.sin.atan2(p.cos).to_degrees().abs());
@@ -136,9 +155,20 @@ fn main() {
                 rest_v.push(p.vx_m_s.hypot(p.vy_m_s));
             }
         }
-        let trace = std::env::var("TANK_TRACE").ok().and_then(|w| w.split_once(',').map(|(a, b)| (a.parse::<f32>().unwrap_or(0.0), b.parse::<f32>().unwrap_or(0.0))));
+        let trace =
+            std::env::var("TANK_TRACE").ok().and_then(|w| w.split_once(',').map(|(a, b)| (a.parse::<f32>().unwrap_or(0.0), b.parse::<f32>().unwrap_or(0.0))));
         if i % (hz / 10) == 0 || trace.is_some_and(|(a, b)| t >= a && t < b) {
-            println!("{t:.1} {:.2} {:.3} {:.3} {:.3} {:.2} {:.2} {:.0} {:.0}", p.x_m, p.y_m, p.vx_m_s, p.vy_m_s, p.sin.atan2(p.cos).to_degrees(), v.belt_m_s, v.cap_n, v.rock_n);
+            println!(
+                "{t:.1} {:.2} {:.3} {:.3} {:.3} {:.2} {:.2} {:.0} {:.0}",
+                p.x_m,
+                p.y_m,
+                p.vx_m_s,
+                p.vy_m_s,
+                p.sin.atan2(p.cos).to_degrees(),
+                v.belt_m_s,
+                v.cap_n,
+                v.rock_n
+            );
             if trace.is_some_and(|(a, b)| t >= a && t < b) {
                 let (cs, hs) = sim.bodies.track_contacts(vid);
                 println!("#   heights {}", hs.iter().map(|h| format!("{h:.3}")).collect::<Vec<_>>().join(" "));

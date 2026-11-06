@@ -9,7 +9,8 @@
 //! (2); `SWEEPS` and `JAM=rate[,stress[,speed]]` as in `solid`; `MODEL=elastoplastic` (CPU); `PROBE=1`
 //! writes the rows under the plate at each step's end (`rows-<kPa>.csv`); `PLATE` its material (rock); `MASS=1` loads by
 //! the plate's own weight instead, as thick as the first step needs, one step (ADR 0105: the GPU never sees a wrench);
-//! `ROUNDS=n` extra projection-then-friction rounds a substep (ADR 0105 fix 3).
+//! `EARLY=1` the kept friction impulses before the projection, `ROUNDS=n` extra projection-then-friction rounds a
+//! substep (ADR 0105 fix 3).
 //! `BODY_LOAD=0` the old column, which a body's weight never reached; `BODY_FRICTION=0` no friction push on bodies.
 //!
 //! Writes `plate.csv` (10 Hz: t, q, sinkage, plate speed, tilt, the matter's push, vmax) and `steps.csv` (per step:
@@ -125,6 +126,9 @@ fn main() -> Result<(), String> {
     }
     if std::env::var("BODY_FRICTION").is_ok_and(|v| v == "0") {
         sim.settings.matter.body_friction = false;
+    }
+    if std::env::var("EARLY").is_ok_and(|v| v == "1") {
+        sim.settings.matter.bearing_early = true;
     }
     if let Some(n) = std::env::var("ROUNDS").ok().and_then(|v| v.parse().ok()) {
         sim.settings.matter.bearing_rounds = n;
