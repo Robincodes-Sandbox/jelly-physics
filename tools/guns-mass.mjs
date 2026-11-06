@@ -6,6 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt, fire } from './mounted.mjs';
 
 const [url, material = 'gravel', gun = 'rifle', shotsArg = '30', aimArg = '90', restArg = '8'] = process.argv.slice(2);
 if (!url) { console.log('node tools/guns-mass.mjs <url> [material] [gun] [shots] [aim_deg] [rest_s]'); process.exit(2); }
@@ -28,16 +29,6 @@ try {
   await page.mouse.down();
   await page.waitForTimeout(4000);
   await page.mouse.up();
-  await page.keyboard.press('KeyX');
-  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3' }[gun]);
-  const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
-  let key = 'ArrowLeft', last = await now();
-  for (let i = 0; i < 80 && Math.abs(want - last) > 1; i++) {
-    await page.keyboard.press(key);
-    const d = await now();
-    if (Math.abs(want - d) > Math.abs(want - last)) key = key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-    last = d;
-  }
   await page.waitForTimeout(rest * 1000);
   // Counts by material id from the engine's copy; waits for a copy newer than the one asked for.
   const count = () => page.evaluate(async () => {
@@ -62,10 +53,10 @@ try {
   const mx = Number(process.env.MX ?? Math.max(5, pile.left - geo.x0 - 0.2 * geo.w));
   const my = Number(process.env.MY ?? Math.max(5, pile.top - geo.y0 - 6));
   console.log('geo', JSON.stringify(geo), 'muzzle', mx, my);
-  await page.evaluate(async ({ shots, mx, my }) => {
-    const g = globalThis.jpGuns;
-    for (let i = 0; i < shots; i++) { g.shoot({ x: mx + g.x0, y: my + g.y0 }); await new Promise((r) => setTimeout(r, 120)); }
-  }, { shots, mx, my });
+  // The old cursor tool's muzzle point and level aim, now a turret's (tools/mounted.mjs); 90 is level, as the pad's aim read.
+  const m = await mountAt(page, { x: mx + geo.x0, y: my + geo.y0, deg: want - 90, gun });
+  console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+  console.log('fired', JSON.stringify(await fire(page, m, { shots, gapMs: 120 })));
   await page.waitForTimeout(rest * 1000);
   const after = await count();
   console.log('after ', JSON.stringify(after));

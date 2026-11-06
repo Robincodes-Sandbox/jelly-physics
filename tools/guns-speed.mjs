@@ -9,6 +9,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt, fire } from './mounted.mjs';
 
 const args = process.argv.slice(2);
 const flag = (k) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
@@ -16,7 +17,6 @@ const stillDir = flag('--still');
 const only = flag('--guns');
 const url = args[0] ?? 'https://pixel-game-4.projects.localhost/';
 const GUNS = (only ?? 'rifle,pistol,shotgun,launcher,rpg').split(',');
-const KEY = { rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', launcher: 'Digit5', rpg: 'Digit6', rocket: 'Digit6' };
 // Ticks of flight before the still: a round crosses the sandbox in a tick or two, a grenade in a few, the RPG in two.
 const STILL_TICK = { rifle: 1, pistol: 1, shotgun: 1, launcher: 6, rpg: 2, rocket: 2 };
 // Ticks recorded after the shot.
@@ -36,16 +36,6 @@ try {
     await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
     const box = await canvas.boundingBox();
     const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
-    await page.keyboard.press('KeyX');
-    await page.keyboard.press(KEY[gun]);
-    const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
-    let key = 'ArrowLeft', last = await now();
-    for (let i = 0; i < 80 && Math.abs(90 - last) > 0; i++) {
-      await page.keyboard.press(key);
-      const d = await now();
-      if (Math.abs(90 - d) > Math.abs(90 - last)) key = key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-      last = d;
-    }
     await page.evaluate(({ stillTick, record }) => {
       const g = globalThis.jpGuns, v = g.view;
       const rec = (globalThis.__rec = { steps: [], px: Number(document.getElementById('label').textContent.match(/([\d.]+) cm pixels/)?.[1]) / 100, w: g.w, cssW: g.canvas.getBoundingClientRect().width, frozen: false });
@@ -79,10 +69,11 @@ try {
         return o;
       };
     }, { stillTick: stillDir ? STILL_TICK[gun] : -1, record: RECORD[gun] });
-    await page.mouse.move(...at(0.05, 0.3));
-    await page.mouse.down();
-    await page.waitForTimeout(60);
-    await page.mouse.up();
+    // The old cursor tool's muzzle at (0.05, 0.3) of the canvas, level right: a turret's, fired through its mount.
+    const geo = await page.evaluate(() => ({ w: globalThis.jpGuns.w, ht: globalThis.jpGuns.ht, x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
+    const m = await mountAt(page, { x: geo.x0 + geo.w * 0.05, y: geo.y0 + geo.ht * 0.7, deg: 0, gun });
+    console.log(gun, 'mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+    await fire(page, m, { shots: 1 });
     const want = RECORD[gun];
     await page.waitForFunction((n) => (globalThis.__rec.steps.at(-1)?.tick ?? -1) >= n || globalThis.__rec.frozen, want, { timeout: 15000 }).catch(() => {});
     if (stillDir) {

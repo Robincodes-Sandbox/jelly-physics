@@ -6,6 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt } from './mounted.mjs';
 
 const [url, material = 'snow', gun = 'pistol', pourArg = '9'] = process.argv.slice(2);
 if (!url) { console.log('node tools/guns-pile.mjs <url> [material] [gun] [pour_s]'); process.exit(2); }
@@ -28,19 +29,9 @@ try {
     await page.waitForTimeout((Number(pourArg) * 1000) / 3);
     await page.mouse.up();
   }
-  await page.keyboard.press('KeyX');
-  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3' }[gun]);
-  // Level to the right: the pad's aim reads 90 degrees.
-  const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
-  let key = 'ArrowLeft', last = await now();
-  for (let i = 0; i < 80 && Math.abs(90 - last) > 1; i++) {
-    await page.keyboard.press(key);
-    const d = await now();
-    if (Math.abs(90 - d) > Math.abs(90 - last)) key = key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-    last = d;
-  }
   await page.waitForTimeout(12000);
-  const r = await page.evaluate(async ({ MOVING_M_S }) => {
+  // The pile and where its flank is, read from a fresh copy before the turret goes in.
+  const pre = await page.evaluate(async ({ MOVING_M_S }) => {
     const g = globalThis.jpGuns, v = g.view;
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     const fresh = async () => { const t = v.copy_tick(); while (v.copy_tick() === t) await wait(4); return Array.from(v.copy()); };
@@ -61,17 +52,38 @@ try {
       }
       return { t, n, share: mov / n, moving: mov, far_cm: far * 1.5 };
     };
-    const out = [read(c0, 'before')];
+    return { pile: { left: xs[0], right: xs[xs.length - 1], top, n: c0.length / 5, y, flank: fx }, mx, y, before: read(c0, 'before') };
+  }, { MOVING_M_S });
+  // The old cursor tool's muzzle 60 px left of the flank, level right, now a turret's (tools/mounted.mjs).
+  const geo = await page.evaluate(() => ({ x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
+  const m = await mountAt(page, { x: pre.mx + geo.x0, y: pre.y + geo.y0, deg: 0, gun });
+  console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+  const r = await page.evaluate(async ({ MOVING_M_S, y }) => {
+    const g = globalThis.jpGuns, v = g.view;
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const fresh = async () => { const t = v.copy_tick(); while (v.copy_tick() === t) await wait(4); return Array.from(v.copy()); };
+    const read = (c, t) => {
+      let n = 0, mov = 0, far = 0;
+      for (let i = 0; i < c.length; i += 5) {
+        n++;
+        if (Math.hypot(c[i + 2], c[i + 3]) > MOVING_M_S) { mov++; far = Math.max(far, Math.abs(c[i + 1] - y)); }
+      }
+      return { t, n, share: mov / n, moving: mov, far_cm: far * 1.5 };
+    };
+    const out = [];
     const t0 = performance.now();
-    g.shoot({ x: mx + g.x0, y: y + g.y0 });
+    globalThis.jpControl.trigger('key', true);
+    await wait(40);
+    globalThis.jpControl.trigger('key', false);
     for (const at of [250, 500, 1000]) {
       while (performance.now() - t0 < at) await wait(4);
       out.push(read(await fresh(), `${at} ms`));
     }
-    return { pile: { left: xs[0], right: xs[xs.length - 1], top, n: c0.length / 5, y, flank: fx }, out };
-  }, { MOVING_M_S });
-  console.log(material, gun, 'pile', JSON.stringify(r.pile));
-  for (const o of r.out) console.log(`${o.t.padEnd(8)} particles ${o.n}  moving > ${MOVING_M_S} m/s: ${o.moving} = ${(100 * o.share).toFixed(1)}%  farthest from the line ${o.far_cm.toFixed(0)} cm`);
+    return out;
+  }, { MOVING_M_S, y: pre.y });
+  const res = { pile: pre.pile, out: [pre.before, ...r] };
+  console.log(material, gun, 'pile', JSON.stringify(res.pile));
+  for (const o of res.out) console.log(`${o.t.padEnd(8)} particles ${o.n}  moving > ${MOVING_M_S} m/s: ${o.moving} = ${(100 * o.share).toFixed(1)}%  farthest from the line ${o.far_cm.toFixed(0)} cm`);
 } finally {
   await browser.close();
 }
