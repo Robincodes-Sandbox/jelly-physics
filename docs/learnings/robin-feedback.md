@@ -205,3 +205,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov 2026: fine detail (spray, dust, gravel bounce, wetting polish) is drawn to a close; next is vehicles and sculpting the landscape into game scenarios, working at 15 cm per pixel (x10). The world should pan and zoom at a fixed sim scale, about 8 screens across, with full simulation where it matters and lighter simulation elsewhere if needed.
 
 - 6 Nov 2026, on #215: "I dont mean we model the water in 3D at all just the energy we see in 2D is mitigated by some of it being lost to this 3D world. Flatworld, in a sense!" No third dimension in the sim or the draw; the 2D motion simply loses a share of its energy and momentum to an implied depth.
+
+- 6 Nov 2026, on #230 (ice towers wobble like jelly): "want to start trying to get a sense of scale and solidity in all this. if e.g. using it as a game base, don't want the world wobbling. so even a dampening fudge factor here would work well as weight increases". Solidity beats fidelity for the softened elastic modes: damping that grows with the load above is welcome, flow and falls must stay as they are.
