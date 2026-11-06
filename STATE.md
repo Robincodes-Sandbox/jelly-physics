@@ -1,6 +1,23 @@
 # State
 
-## Now (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
+## Now (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
+
+- Robin's voice note 2026-11-06-100756 sets the order: compression first (#180: snow compacts a lot, sand barely),
+  vehicles (Codex, `objects`), and a Twin Peaks backdrop (#203) plus a `?twinpeaks` mode with four materials (#204:
+  creamed corn, oil, coffee, and my pick, Douglas fir).
+- Running (Claude agents, each with a hand-over in docs/plans/<branch>.md): `compaction` (#180), `lodge` (#203),
+  `twinpeaks` (#204), `spawntemp` (#198), `spray` (#179 perf, cutting Codex's ~5 ms). `wetting` M2 (#193) is built
+  (eb0ef86: snow pores, orange juice, stains; snowsoak numbers in docs/plans/wetting.md); final checks pending.
+  Next on #193 waits on Robin: the striped stain band (spreading units breaks parity with 7d201c7), removing the
+  parity code.
+- Waiting on Robin's look: `debris` (#144, https://pixel-game-4.projects.localhost/b/debris/: 900 of 900 land, 0
+  buried, rest 4 s, +0.25 ms), `hdr` (#195, https://pixel-game-4.projects.localhost/b/hdr/: Y or the footer toggles,
+  AgX default, ?tonemap=aces, ~0.06 ms), `wetting`, `cohesion`, `spray`.
+- Logged: #202 Live::pour_rows drops the fractional remainder.
+- Disk: cleared 13 merged branch-viewer caches (target/branches) and the idle darcy and hdr targets, 8.6 -> 21 GB
+  free. Codex's cohesion captures (~10 GB in its target) go once Robin has looked at cohesion.
+
+## Earlier (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
 
 - Master: oobleck back on alt+8; palette five columns, names as tooltips (#197). Gate green.
 - `wetting` (head 659f371, https://pixel-game-4.projects.localhost/b/wetting/): pore water stages 1 and 2 (#160),
