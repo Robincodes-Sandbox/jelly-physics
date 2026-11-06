@@ -23,9 +23,32 @@ pore liquid, one liquid a grain), 5ff8cb1 (pondfront `--liquid`, stills), c245c7
 and viewer-check ok. Numbers and what is left are in the ADR's "M0 and M1 as built". Stills in
 `~/Movies/jelly-wetting/mixture/`.
 
-Next for #193: per-fluid S in `take_pore`; pk-oil-sand field-capacity check; M2 (snow row, stain tint, juice).
-Re-check parity with `JP_PORE_PARITY=1` on darcy/sandsink/sandstream/pondfront after any pore.wgsl change; remove
-`pore_7d201c7.wgsl` and the parity code once M2 has landed.
+M1 loose ends (6697e4e, 7c6cec9): `take_pore` reads each grain's own liquid and S; slots 2 and up dispatch
+indirectly, only when slot 1's gather has seen their liquid or a grain holding it. sandstream, GPU-waited ms a tick:
+run 7.18 to 7.37 before, 6.51 to 6.65 after.
+
+## Mixture M2 (6 Nov 2026, pixel-game-4#193)
+
+Commits cbef037 (snow pore row, Calonne permeability, orange juice, the stain, the melt guard), 054dbd7 (`snowsoak`,
+juice on the palette at alt+0, ADR "M2 as built"), 737c052 (wasm). The numbers and their sources are in the ADR.
+
+- Snow: theta_s 0.605, theta_r 0.02, alpha 18.9 /m, n 6.92 (Yamaguchi 2012 eqns 6, 7 at 300 kg/m3 and d 1 mm, d a
+  game choice), psi_f 4.36 cm (Morel-Seytoux 1996), permeability 1.52e-8 m2 (Calonne 2012; was 2e-9 unsourced).
+  Water's Ks in snow 0.147 m/s. Crude now enters snow (slot 4), not sand or soil.
+- Stain: `stain_rgb` and `stain` on a liquid's `wetting`; view.wgsl `wetted` mixes toward it by stain x the darkening
+  curve, in 1/32 steps; jp_render `stained` is the twin (`tests/wet.rs`). Strength 0 is the old path exactly.
+- Melt: a pore grain becoming a boiling liquid clears its pore word (heat.wgsl `hand_back`); its held liquid is lost.
+- `cargo run --release -p jp-harness --example snowsoak [liquid ...]`, 6 px laid on a 60 px snow bed, 10 s:
+  water and juice the same to 3 places. Top 6 rows' S 0.90 at 0.25 s, 0.57 at 0.5 s, 0.38 at 1 s, 0.27 at 2 s, 0.18
+  at 5 s, 0.13 at 10 s; reached 44 of 60 px; 0 particles free; mass exact every tick; no other liquid in snow. Of
+  2952 grains passed, 2429 (water) / 2477 (juice) at S >= theta_r/theta_s, 497 / 461 dry, while 755 / 756 of 756
+  matter cells hold that mean: the dry grains are `apply` handing a cell's units to its grains first come, so the
+  stained band draws striped. Stills `~/Movies/jelly-wetting/mixture/snow-{water,orange-juice}-10s.png`.
+
+Next for #193: the stripes (spread a cell's units over its grains, which breaks parity with 7d201c7, so a decision);
+drainage in snow stops at S 0.13 at 10 s against the field capacity's 0.033 (VG with n 6.9 drains fast then slowly;
+check against a long run or a CPU twin); water freezing in cold snow (M3 or later); pk-oil-sand field capacity;
+remove `pore_7d201c7.wgsl` and the parity code now that M2 has landed, once Robin agrees.
 
 ## Design
 
@@ -112,7 +135,8 @@ Stills: `~/Movies/jelly-wetting/{before,after}/` water-pour-4, water-pile-4, wat
 
 ## Known gaps
 
-- Pore water is lost when a grain changes form (sand melting); pore water does not boil.
+- Pore water is lost when a grain changes form (sand melting, snow melting: the word is cleared); pore water does
+  not boil. M4 hands it over.
 - relief.wgsl (3D look) is not darkened.
 - The CPU sim has no S; needs a row in `docs/backport.md`.
 
