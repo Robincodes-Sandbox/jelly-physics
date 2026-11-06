@@ -130,7 +130,7 @@ try {
       }
       for (let k = from; k + 5 < o.length; k += 6) {
         if (o[k] === 2) { E.sparks++; E.sparkMat[o[k + 5]] = (E.sparkMat[o[k + 5]] ?? 0) + 1; }
-        else if (o[k] === 5) E.frags++;
+        else if (o[k] === 5) { E.frags++; (E.fragV ??= []).push(Math.hypot(o[k + 3], o[k + 4])); }
         else if (o[k] === 3) E.dust++;
       }
       return f(o, from);
@@ -252,12 +252,13 @@ try {
       rangePx: { median: med(flight.range), p90: q9(flight.range), max: max(flight.range) },
       airSec: { median: med(flight.air), p90: q9(flight.air), max: max(flight.air) },
       screenPxPerWorldPx: +(document.querySelector('.pane canvas:not(.over)').getBoundingClientRect().width / w).toFixed(2),
+      launchMs: { median: med(E.fragV ?? []), p90: q9(E.fragV ?? []), max: max(E.fragV ?? []) },
       fragsPerStrike: (E.strikes ?? []).map((k) => JSON.parse(k[1])['5'] ?? 0).filter((n) => n > 0),
     };
     const stat = (o) => Object.fromEntries(Object.entries(o).map(([m, a]) => [m, { n: a.length, median: med(a), max: max(a) }]));
     const out = d.out ?? null, alive = d.frags.length;
-    // Every fragment event is a piece dropped at the cap, or traced to an end (expired, buried, capped, rejoined) or alive.
-    const ends = out ? out.expired + out.buried + out.capped + out.rejoined + out.dropped : null;
+    // Every fragment event is a piece dropped at the cap, or traced to an end (expired, buried, capped, rejoined, evicted for a newer one) or alive.
+    const ends = out ? out.expired + out.buried + out.capped + out.rejoined + out.dropped + (out.evicted ?? 0) : null;
     return {
       sparks,
       debris: { events: E.frags, traced: n, flights, endInside, crossed, outcomes: per, restSecByMaterial: stat(rest), liquidToRestSecByMaterial: stat(wetRest), counters: out, alive, balance: out ? E.frags - ends - alive : null },

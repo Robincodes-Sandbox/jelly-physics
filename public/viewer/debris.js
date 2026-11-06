@@ -33,7 +33,7 @@ export class Debris {
   // `field` is motion.js's Field, shared with the sparks and the dust.
   constructor(view, field) {
     Object.assign(this, { view, field, frags: [], count: 0 });
-    this.out = { landed: 0, floated: 0, sank: 0, adrift: 0, rejoined: 0, expired: 0, buried: 0, capped: 0, dropped: 0 };
+    this.out = { landed: 0, floated: 0, sank: 0, adrift: 0, rejoined: 0, expired: 0, buried: 0, capped: 0, dropped: 0, evicted: 0 };
   }
 
   busy() { return this.frags.length > 0; }
@@ -45,7 +45,10 @@ export class Debris {
   add([x, y, vx, vy, packed]) {
     this.count++;
     const mat = Math.floor(packed / 32), d = (packed - mat * 32) / 1000;
-    if (this.frags.length >= FRAG_MAX) { this.out.dropped++; return; }
+    // Full, a new piece takes the place of the settled one nearest its end (#206, sand ejecta): a rifle burst into sand
+    // seeded 1600 pieces and 900 lie still for 5 s each, so from the fourteenth round on nothing new flew. Only with
+    // none settled is the new one dropped.
+    if (this.frags.length >= FRAG_MAX && !this.evict()) { this.out.dropped++; return; }
     const row = this.field.rows[mat];
     const h = [hash(x, vx, vy), hash(vy, x, d), hash(y, vy, vx), hash(d, y, x)];
     // A shade either way of the material's colour, so a spray is not one flat colour.
@@ -54,12 +57,25 @@ export class Debris {
     const chunk = d >= CHUNK_M;
     this.frags.push({
       id: this.count, x, y, vx: vx / PX_M, vy: vy / PX_M, d, rho: row?.rho ?? 2000, mat, rgb, chunk,
-      hot: MOLTEN.test(row?.name ?? ''), drop: row?.family === 'liquid', life: lerp(chunk ? CHUNK_LIFE : CHIP_LIFE, h[0]),
+      hot: MOLTEN.test(row?.name ?? ''), drop: row?.family === 'liquid', grain: row?.family === 'granular', life: lerp(chunk ? CHUNK_LIFE : CHIP_LIFE, h[0]),
       a: 6.283 * h[2], w: chunk ? (h[3] < 0.5 ? -1 : 1) * lerp(SPIN, h[2]) : 0,
       t: Infinity, clock: '', age: 0, flight: 0, wetAt: -1, wet: 0, phi: 0, seeded: false, out: false, down: false, dead: false, hidden: false,
     });
     const T = globalThis.jpDebrisTrace;
     if (T) T.rec.push([this.count, 'spawn', x, y, performance.now(), T.occs.length - 1, mat, d]);
+  }
+
+  // Ends the settled piece with the least time left, if any. True when one made room.
+  evict() {
+    let k = -1;
+    for (let i = 0; i < this.frags.length; i++) {
+      const f = this.frags[i];
+      if (f.clock && !f.dead && (k < 0 || f.t < this.frags[k].t)) k = i;
+    }
+    if (k < 0) return false;
+    this.kill(this.frags[k], 'evicted');
+    this.frags.splice(k, 1);
+    return true;
   }
 
   // Seeded pieces can start inside the matter they came from. Push one along its own direction of travel (the ejecta curtain
@@ -195,7 +211,7 @@ export class Debris {
       const m = f.hot ? 'lighter' : 'source-over';
       if (m !== mode) g.globalCompositeOperation = mode = m;
       if (css !== style) g.strokeStyle = g.fillStyle = style = css;
-      const sp = Math.hypot(f.vx, f.vy), w = Math.max(0.8, f.d / PX_M);
+      const sp = Math.hypot(f.vx, f.vy), w = Math.max(f.grain ? 1 : 0.8, f.d / PX_M);
       if (!f.down && sp > 600 && !f.chunk && !f.drop) {
         // Its path over the last 8 ms, shortened to nothing where that would cross matter.
         let tx = f.x - f.vx * 0.008, ty = f.y - f.vy * 0.008;
@@ -203,6 +219,10 @@ export class Debris {
         g.lineWidth = Math.min(1.2, w); g.beginPath(); g.moveTo(f.x, f.y); g.lineTo(tx, ty); g.stroke();
       } else if (f.chunk) {
         g.save(); g.translate(f.x, f.y); g.rotate(f.a); g.fillRect(-w / 2, -w * 0.35, w, w * 0.7); g.restore();
+      } else if (f.grain && w <= 1) {
+        // A grain under a pixel fills the whole pixel it is in: drawn at 0.8 px between pixels it smeared over four at a
+        // quarter of its colour each, and a spray of sand read as nothing (#206).
+        g.fillRect(Math.floor(f.x), Math.floor(f.y), 1, 1);
       } else g.fillRect(f.x - w / 2, f.y - w / 2, w, w);
     }
     g.globalCompositeOperation = 'source-over';
