@@ -1,0 +1,268 @@
+# Twin Peaks (pixel-game-4#204, ADR 0099): creamed corn, a shear-thinning cream carrying corn kernel pieces (ADR 0086's
+# shape), and coffee, a water-thin liquid poured at 85 C. GPU only: the rheology's shear-rate step and the heat are on
+# the GPU, and the kernels exist on the live path (the viewer's), which spawns them.
+
+[[case]]
+id = "twinpeaks/corn-slump"
+category = "twinpeaks"
+title = "a block of the corn's cream slumps between its rest and its sheared viscosity"
+about = "The cream alone, 10 px wide and 10 high against the left wall, as beans/sauce-slump. Huppert's viscous gravity current of fixed area A, x = 1.411 (rho g A^3 t / 3 mu)^(1/5), at 1080 kg/m3 gives 30.6 px at 10 s for the rest 110 Pa s and 68.3 px for the sheared 2 Pa s. The cream thins with shear (n = 0.315, US 4990347); a current about 0.04 m deep moving 0.012 m/s shears at about 1 /s, where the Cross step gives about 19 Pa s and Huppert 43 px."
+gpu_only = true
+world = [120, 16]
+seconds = 10
+sample_hz = 2
+[[case.do]]
+fill = "creamed corn"
+rect = [0, 0, 10, 10]
+[[case.series]]
+name = "front"
+measure = "front_px"
+[[case.series]]
+name = "kept"
+measure = "mass_kept"
+[[case.expect]]
+series = "front"
+reduce = "last"
+range = [30.6, 68.3]
+kind = "law"
+basis = "Huppert 1982 at 1080 kg/m3 from a 10 by 10 block at 10 s: no slower than at its rest 110 Pa s (30.6 px), no faster than at its sheared 2 Pa s (68.3 px); about 43 px at the 1 /s the current shears at"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0.0, 0.0]
+kind = "conservation"
+basis = "nothing is made or lost: the mass at the end is the mass at the start"
+
+[[case]]
+id = "twinpeaks/coffee-hot"
+category = "twinpeaks"
+title = "coffee is poured at 85 C and stays near it over a few seconds in still air"
+about = "Coffee 40 px wide and 10 deep in a box of 20 C air for 4 s. The row's spawn temperature is 85 C (served 80 to 85 C). A 0.15 m layer holds 973 x 4200 x 0.15 = 613 kJ/m2 K; losing about 1.1 kW/m2 off its top (convection about 10 W/m2 K and radiation about 7 over a 65 K difference) it cools 0.002 K a second, so it is 85 C to well under a degree at 4 s. It stays under its 100 C boil, so none turns to steam."
+gpu_only = true
+world = [40, 30]
+seconds = 4
+sample_hz = 2
+[[case.do]]
+fill = "coffee"
+rect = [0, 0, 40, 10]
+[[case.series]]
+name = "mean_c"
+measure = "temp_mean_c"
+material = "coffee"
+[[case.series]]
+name = "hottest_c"
+measure = "temp_max_c"
+[[case.series]]
+name = "kept"
+measure = "mass_kept"
+[[case.series]]
+name = "steam"
+measure = "count"
+material = "steam"
+[[case.expect]]
+series = "mean_c"
+reduce = "first"
+range = [84.0, 86.0]
+kind = "law"
+basis = "the row's spawn temperature, 85 C"
+[[case.expect]]
+series = "mean_c"
+reduce = "last"
+range = [83.0, 85.5]
+kind = "law"
+basis = "Newton cooling of a 0.15 m layer at about 17 W/m2 K: 0.008 K in 4 s; a degree or two allows the surface pixels' faster loss"
+[[case.expect]]
+series = "steam"
+reduce = "max"
+range = [0.0, 0.0]
+kind = "law"
+basis = "85 C is under the 100 C boil"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0.0, 0.0]
+kind = "conservation"
+basis = "nothing is made or lost"
+
+[[case]]
+id = "twinpeaks/oil-on-coffee"
+category = "twinpeaks"
+title = "oil poured under coffee comes up and floats on it"
+about = "A column 20 px wide: oil 5 px deep at the floor, coffee 10 px over it. Oil at 830 kg/m3 is lighter than coffee at 973 (less again hot: 85 C coffee is 973, oil warmed by it expands at 7e-4 /K), so the oil rises through it and ends as a 5 px layer on top, its centre at 12.5 px."
+gpu_only = true
+world = [20, 30]
+seconds = 6
+sample_hz = 2
+[[case.do]]
+fill = "oil"
+rect = [0, 0, 20, 5]
+[[case.do]]
+fill = "coffee"
+rect = [0, 5, 20, 15]
+[[case.series]]
+name = "oil_y"
+measure = "com_y_px"
+material = "oil"
+[[case.series]]
+name = "coffee_y"
+measure = "com_y_px"
+material = "coffee"
+[[case.series]]
+name = "kept"
+measure = "mass_kept"
+[[case.expect]]
+series = "oil_y"
+reduce = "last"
+range = [10.5, 14.5]
+kind = "law"
+basis = "Archimedes: oil at 830 on coffee at 973 floats, a 5 px layer on 10 px of coffee with its centre at 12.5 px; 2 px either way allows the layers' mixing and the slope of their faces. Started at 2.5"
+[[case.expect]]
+series = "coffee_y"
+reduce = "last"
+range = [3.0, 7.0]
+kind = "law"
+basis = "the coffee under it, its centre at 5 px. Started at 10"
+[[case.expect]]
+series = "kept"
+reduce = "span"
+range = [0.0, 0.0]
+kind = "conservation"
+basis = "nothing is made or lost"
+
+[[case]]
+id = "flats/corn-pour"
+category = "twinpeaks"
+title = "creamed corn poured from the viewer's hose heaps, spreads slowly and keeps its kernels whole"
+about = "The viewer's path (Live, 1.5 cm): 3 s of creamed corn from the hose at the middle of a bare floor, 7 s left alone. The cream is 110 Pa s at rest and 2 Pa s sheared, so it piles under the hose and creeps out after; the kernels are two pixels held as one piece (ADR 0086), 30 % of the pour."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 10
+sample_hz = 4
+[[case.do]]
+pour = "creamed corn"
+flat = 0
+x = 0.5
+for_s = 3
+[[case.series]]
+name = "cream"
+measure = "particles"
+flat = 0
+material = "creamed corn"
+[[case.series]]
+name = "kernels"
+measure = "particles"
+flat = 0
+material = "corn kernel"
+[[case.series]]
+name = "pieces"
+measure = "beans"
+flat = 0
+[[case.series]]
+name = "gap"
+measure = "bean_gap_px"
+flat = 0
+[[case.series]]
+name = "torn"
+measure = "bean_torn_share"
+flat = 0
+[[case.series]]
+name = "width"
+measure = "columns"
+flat = 0
+material = "creamed corn"
+[[case.series]]
+name = "depth"
+measure = "level_px"
+flat = 0
+material = "creamed corn"
+[[case.series]]
+name = "speed"
+measure = "speed_p90_px_s"
+flat = 0
+[[case.series]]
+name = "vmax"
+measure = "vmax"
+[[case.expect]]
+series = "cream"
+reduce = "span"
+from = 3.5
+range = [0.0, 0.0]
+kind = "conservation"
+basis = "once the pour stops nothing is made or lost: the cream's particles stay the same number"
+[[case.expect]]
+series = "kernels"
+reduce = "span"
+from = 3.5
+range = [0.0, 0.0]
+kind = "conservation"
+basis = "and the kernels' the same"
+[[case.expect]]
+series = "torn"
+reduce = "max"
+range = [0.0, 0.01]
+kind = "law"
+basis = "a kernel is one piece: at most one in a hundred torn at any sample, as beans"
+[[case.expect]]
+series = "gap"
+reduce = "last"
+range = [0.8, 1.5]
+kind = "law"
+basis = "settled, a kernel's two pixels 1 px apart within half a pixel, as beans"
+
+[[case]]
+id = "flats/coffee-pour"
+category = "twinpeaks"
+title = "coffee poured from the viewer's hose spreads flat over the floor and settles as water does"
+about = "The viewer's path (Live, 1.5 cm): 3 s of coffee from the hose at the middle of a bare floor, 7 s left alone. Coffee at 85 C is 0.33 mPa s, under the engine's 0.01 Pa s floor, so it is inviscid as water: it runs to the walls and lies level."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 10
+sample_hz = 4
+[[case.do]]
+pour = "coffee"
+flat = 0
+x = 0.5
+for_s = 3
+[[case.series]]
+name = "coffee"
+measure = "particles"
+flat = 0
+material = "coffee"
+[[case.series]]
+name = "width"
+measure = "columns"
+flat = 0
+material = "coffee"
+[[case.series]]
+name = "level"
+measure = "level_px"
+flat = 0
+material = "coffee"
+[[case.series]]
+name = "level_spread"
+measure = "level_spread_px"
+flat = 0
+material = "coffee"
+[[case.series]]
+name = "speed"
+measure = "speed_p90_px_s"
+flat = 0
+[[case.series]]
+name = "vmax"
+measure = "vmax"
+[[case.expect]]
+series = "coffee"
+reduce = "span"
+from = 3.5
+range = [0.0, 0.0]
+kind = "conservation"
+basis = "once the pour stops nothing is made or lost (none boils at 85 C)"
+[[case.expect]]
+series = "level_spread"
+reduce = "last"
+from = 9.0
+range = [0.0, 2.0]
+kind = "law"
+basis = "an inviscid liquid at rest lies level: the 10th to 90th percentile of its columns' levels within 2 px, as the flats' water"
