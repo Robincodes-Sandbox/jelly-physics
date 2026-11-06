@@ -255,6 +255,39 @@ belongs to Twarakavi, Sakai and Šimůnek; van Genuchten is the retention model,
 - Mercury and crude on sand, 2 cm and 1 m: 0 units held every tick, mass exact.
 - Not yet: `take_pore`/the wetness read-out reads S with water's density ratio; pour.wgsl's water-content slider
   stays water; pk-oil-sand's field-capacity check; per-world fluid presence (the passes are per table fluid).
+- After M1 (6697e4e, 7c6cec9): `take_pore` reads each grain's liquid and S from its state word (`[x, y, S, liquid]`),
+  with the liquid's own density for the read-back from d. Slots 2 and up run only for liquids in the world: slot 1's
+  gather marks a later slot present when it sees its liquid or a grain holding it (row word 10), a one-thread `arm`
+  kernel turns the marks into indirect dispatch args, and slots 2+ dispatch indirectly. A water-only world runs one
+  pass. sandstream, GPU-waited ms a tick: run 7.18 to 7.37 before, 6.51 to 6.65 after (settle 3.82 to 4.10, 3.52 to
+  3.84). Parity 0 differ after it.
+
+## M2 as built (6 Nov 2026, branch `wetting`)
+
+- Snow's `pore` row from Yamaguchi et al. 2012 (Ann. Glaciol. 53(61), 6-12), read from the paper: theta_r 0.02 and
+  theta_s 10 % under the porosity "for all samples" (section 2.3), so 0.9 x (1 - 300/917) = 0.605; Eqns 6 and 7,
+  alpha = 4.4e6 (rho/d)^-0.98 and n = 1 + 2.7e-3 (rho/d)^0.61 with rho in kg/m3 and d in m (alpha per m), at rho 300 and
+  d 1 mm: alpha 18.9 /m, n 6.92. The fit is over the screened samples, 424 to 594 kg/m3 and d 0.5 to 5.8 mm, so
+  rho/d 7e4 to 1.2e6; 3e5 is inside it though 300 kg/m3 is under the samples. d 1 mm is a game choice (the paper's
+  rounded grains 0.5 to 1 mm, melt forms 1 to 4 mm). psi_f by Morel-Seytoux et al. 1996's effective capillary drive,
+  (0.046m + 2.07m^2 + 19.5m^3) / (1 + 4.7m + 16m^2) / alpha with m = 1 - 1/n: 0.82 / alpha = 4.36 cm (the polynomial as
+  Ghezzehei et al. cite it; the 1996 paper not opened).
+- Snow's permeability is Calonne et al. 2012's fit (The Cryosphere 6, 939; the abstract's K = 3.0 r_es^2
+  exp(-0.0130 rho_s)), r_es = d/2 for spheres: 1.52e-8 m2, was an unchecked 2e-9. Water's Ks in snow 0.147 m/s. A side
+  effect: crude (0.5 Pa s) now fills snow at once, so it has a slot (water 1, brine 2, orange juice 3, crude 4, oil 5)
+  and enters snow only.
+- Orange juice: water's numbers (density, viscosity, heat, wetting), its own colour, absorption 6 /m and a stain
+  ([232, 128, 16], 0.8), all game choices. It neither freezes nor boils (as brine), so it never becomes water's ice.
+  Equal adhesion to water: neither displaces the other (rule 4). On the palette at alt+0.
+- The stain: view.wgsl `wetted` draws the grain toward its liquid's `stain_rgb` by `stain` x (1 - exp(-theta /
+  WET_THETA)), the darkening's own curve, rounded down to 1/32, then darkens it as before. The stains sit after the
+  slopes in the look table, a word per slot byte (pore.rs `stains`: rgb and strength in 255ths). jp_render `stained`
+  is the CPU twin; `crates/render/tests/wet.rs` checks the formulas match and that strength 0 is `wet` exactly. Water
+  and brine have no stain, so their pixels are unchanged.
+- A pore grain that changes into a liquid that boils (snow melting into water) clears its pore word in heat.wgsl; the
+  liquid read the word as its boiling state. What it held is lost, as for sand melting, until M4.
+- `snowsoak` (6 px of liquid laid once on a 60 px snow bed at 1.5 cm, 10 s): see the numbers in
+  `docs/plans/wetting.md`.
 
 ## Open questions
 
