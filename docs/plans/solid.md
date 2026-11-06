@@ -35,10 +35,18 @@ speed. Settings in `data/settings.toml` `[matter]`: `jam_rate_hz`, `jam_stress_p
 switches it off, and the pass is not dispatched. The density correction is not held: it carries no momentum, and
 holding it left flour/heap shuffling awake.
 
+Only dry grains are held. The pass skips a cell with liquid in its pores (`pore_liquid`, over a quarter pixel that
+is not grain) and a cell with a wet 4-neighbour (matter that is not granular, or grains with liquid in their pores).
+Water never went through the jam itself (g2p scales grain particles only; the pass skips cells under half grain),
+but held grains at a sea's bed and shore and round a pocket of melt changed the liquid beside them: without the
+gates phase/snow-melts-under-tool went to 0.084 (deterministic, three runs) and phase/lava-sets to lava 0.154
+against 0.05 (master 0.017). With them both pass and the towers are identical to the last digit.
+
 ## Measurements
 
-GPU runs are deterministic here: three runs of the 128 px ice tower, jam on and off, gave identical numbers to the
-last digit (spread 0), so one run per setting stands for the median below. Harness:
+The tower and phase runs are deterministic: three runs of the 128 px ice tower, jam on and off, gave identical numbers to the
+last digit (spread 0), so one run per setting stands for the median below. The flats cases are not: the same
+binary and seed give different numbers run to run. Harness:
 `JAM=0|2000 target/release/examples/solid tower <mat> 32 4 12 6` (pour 12 s, rest 6 s, 1.5 cm pixels). Creep is the
 tracked top's and middle's fall and the flank's spread after the first second of rest. Raw output in
 /tmp/solid/m (not kept).
@@ -77,18 +85,33 @@ There is no ice repose case; the tower's flank angle above stands in for it. The
 (blast-ground, a known WRONG). On master and on /b/solid/ alike it times out in page.waitForFunction (30 s) before
 any tick, so neither gives crater numbers; the pool blast above (blast/level) is identical before and after.
 
-Suites: granular rest settle snow liquid blast impact dense-foam flour flats. Status changes, before to after:
+Suites: granular rest settle snow liquid blast impact dense-foam flour flats phase, the gated build against the
+same build with `jam_rate_hz = 0` (master's physics). 63 PASS both, 34 WRONG both, 5 WRONG to PASS, 3 PASS to WRONG.
 
-- now PASS: granular/soil-poured-on-snow, impact/gravel-into-pool, flats/gravel-on-sleeping-island (settle off),
-  flats/gravel-on-dry-soil, flats/front-sea-after-gravel, flats/hose-underwater.
-- now WRONG, three:
-  - phase/snow-melts-under-tool: mass_kept span 0.084 against 0.08. 50 snow pixels melt to water by a running
-    balance that retires particles (#149); master already ends at 0.961 (2 particles short), the jam run ends at
-    0.916 (one more). The jam creates and retires nothing; it changes where the snow sits under the tool. It passed
-    under an earlier version of the jam. Band not touched.
-  - flats/water-on-sleeping-island (settle on): level_right span 3 against 1 (37 to 40 px). The settle-off variant
-    of the same case is WRONG on master (span 13) and comes in at 2 with the jam.
-  - flats/block-in-air-look: air_px 123 against 8 in 0.4-0.75 s (water block over the sea; master 0-1).
+- now PASS: flats/front-sea-after-gravel, flats/gravel-on-dry-soil, flats/gravel-on-sleeping-island (settle off),
+  flats/hose-underwater, flats/water-on-sleeping-island (settle off). granular/soil-poured-on-snow and
+  impact/gravel-into-pool, which passed under the ungated jam, are WRONG again, as on master.
+- now WRONG, three, none of them the jam's alone. Bands not touched.
+  - flats/block-in-air-look (air_px, band 0-8 over 0.4-0.75 s; a water block let go over the sea, no grain in it):
+    flaky on master's physics. Jam off: 110, 101, 117, 122, 1, 112, 112, 118, 106. Jam on: 1, 119, 120, 117, 1,
+    106, 122, 125, 78, 1, 118, 115, 114, 1, 121. Master's own tests/history flips between 0 and 103-125 at the
+    same commit.
+  - flats/water-on-sleeping-island, settle on (level_right span 3, band 0-1): a knife edge. The right sea's surface
+    columns sit at 37 or at 40-41 px and the level is their median, so it flips late (11-17.5 s) while the water
+    mass stays 3305-3313. Master's physics with friction_iterations 54 instead of 55 also gives span 3; 56 and 60
+    pass; jam rates 20 and 200 pass. The settle-off variant flakes on master too (span 13 in three runs, PASS in
+    another).
+  - phase/sand-melts-to-glass (glass 30 and 0.253 kg at 120 s, bands 30-34 and 0.26-0.29): a knife edge. Two molten
+    particles are still at about 1930 C at the end. Master's physics gives 32 and 0.27 kg; with friction_iterations
+    54, 56 and 60 it gives 28, 30 and 29, all WRONG. Jam rate 200 gives 32, rate 20 gives 28.
+  - flats/water-block-landing-look (glass max, band 0-300) passes in the suite run but flakes. Jam off, 17
+    runs: 99, 18, 0, 27, 9, 9, 0, 27, 54, 9, 27, 9, 27, 18, 27, 0, 18 (none over 300). Jam on, 19 runs: 36, 315, 9,
+    27, 396, 18, 9, 27, 18, 207, 36, 18, 216, 36, 18, 45, 18, 9, 45 (two over 300). The case's own basis records 1485
+    and 2043 on master before its fix and calls the landing chaotic; master's tests/history has 45, 117, 225, 81. The
+    jam's tail looks a little heavier (0 of 17 against 4 of 19 over 200, p about 0.07), with no path from the jam to
+    the sea: the bed and shore grains under and beside water are gated out, so only dry island sand is held, which
+    can only reach the landing through the chaos. Logged, not chased.
+- phase/snow-melts-under-tool and phase/lava-sets pass (above).
 - flats/turf-heap-rests passes; it failed only under the 0.3 m/s version.
 - The rest (rest/*, settle/*, snow/column, flour/water, ...) are WRONG on master and stay so.
 
@@ -110,7 +133,8 @@ against 3,060 after).
 
 - Snow: its rows sit at a quarter of yield, but the density correction shuffles it at 2 to 4 px/s and the middle
   creeps 1.3 px/s with or without the jam. Compaction's occupancy under load is the likely fix; re-measure after it.
-- The three new WRONGs above want a look before merging, block-in-air-look first (a look case, nothing granular in
-  the block itself).
+- block-in-air-look, water-on-sleeping-island (settle on and off) and sand-melts-to-glass flip on master's physics
+  with nothing but run-to-run noise or one friction sweep; logged under #230. Their bands want a look on master, not
+  here.
 - Ice now stands at 85 degrees where it slumped to 70. Robin's call whether that reads right.
 - /tmp/bb-wait.sh's gpubusy does not list the `solid` example.

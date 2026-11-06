@@ -32,6 +32,11 @@ Per grain cell and substep, g2p keeps exp(-d) of a grain's velocity and affine t
   not held.
 - The density correction is not held. It carries no momentum, and holding it left overfilled heaps shuffling awake
   (flour/heap never slept).
+- Only dry grains are held: not a cell with liquid in its pores (`pore_liquid`, over a quarter of a pixel that is
+  not grain), nor one beside a liquid cell or such a cell. Water never passes through the jam itself (g2p scales
+  grain particles only, and the pass skips cells that are not over half grain), but held grains at a sea's bed and
+  shore, or round a pocket of melt, changed the liquid they share the grid with: the right sea of
+  flats/water-on-sleeping-island, the meltwater of phase/snow-melts-under-tool, the last lava of phase/lava-sets.
 
 It only scales velocities down, so energy never rises, and it moves no particles between cells, so mass is exact.
 No substep cap, loop ceiling or runaway guard changes. It is one dispatch over cells after the friction sweeps
@@ -61,10 +66,15 @@ In `data/settings.toml` `[matter]`, all in physical units, so they hold when the
   the middle creeps 1.3 px/s with or without the jam. Compaction (origin/compaction) works on that overfill.
 - Liveliness: free fall is within 0.15% of g either way. Column collapse runout, sand and gravel repose, dam break
   and the pool blast all stay in their bands; gravel's repose moves from 36.7 to 33.7 degrees (band 33 to 42).
-- Six cases that are WRONG on master pass. Three go WRONG: phase/snow-melts-under-tool (mass_kept span 0.084 against
-  0.08, one particle of 50 in the melting balance of #149, which master already runs 2 particles short on),
-  flats/water-on-sleeping-island with settle on (level span 3 px against 1) and flats/block-in-air-look (air_px 123
-  against 8). Bands untouched; they are open in docs/plans/solid.md.
+- Against master's physics (the same build, `jam_rate_hz = 0`), over the suites granular rest settle snow liquid
+  blast impact dense-foam flour flats phase: five cases WRONG there pass, and three pass there and go WRONG, none
+  of them through the jam alone. flats/block-in-air-look flakes run to run either way (air_px over 0.4 to 0.75 s,
+  band to 8: 122, 1, 112, 112, 118, 106 without the jam, 1, 118, 115, 114, 1, 121 with it).
+  flats/water-on-sleeping-island with settle on (level_right span 3, band to 1) and phase/sand-melts-to-glass (glass
+  30 and 0.253 kg at the end, bands from 31 and 0.26) are knife edges: with the jam off and one friction sweep fewer
+  (54 for 55), master's physics gives span 3 and glass 28; 56 and 60 sweeps give glass 30 and 29. The right sea's
+  surface columns sit at 37 or at 40 to 41 px, so its median level flips with any change to the island; the last
+  molten pocket of the sand heap freezes before 120 s or does not. Bands untouched; docs/plans/solid.md.
 
 ## Rejected
 
