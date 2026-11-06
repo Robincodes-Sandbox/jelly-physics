@@ -27,13 +27,18 @@ put the decay exponent at x^-0.30 in a flume and r^-0.67 to r^-1.0 in a basin; g
 - `keep`: copy.
 - `damp`: liquid particles (not grains, not frozen, not in the band) in cells under pressure get v.y and its affine
   column times exp(-2 (c_g / r) dt), c_g = (1/2) sqrt(2 g r0 / pi) (deep water, length 4 r0), while r0 <= r < W / 2
-  and c_g q < W / 2. A quarter of a gravity wave's energy is vertical motion, so 2 gamma on v.y is gamma on the wave.
+  and c_g q < W / 2, down to the wave's depth, 2 r0 below the surface (phi under 2 r0 / h cells of head): below half
+  a wavelength the wave's motion is under 4 % (exp(-k z), Lamb 1932 art. 229) and what moves is a current or a
+  body's flow. Not within NEAR = 2 blocks of a body's cell (the terrain word, slot plus 2): a body's own flow is its
+  speed and drag, which the slab already gets per slice; without this a brick sinking through water ran 1.552 m/s
+  against 1.462 (`gpu_bodyvisc`). A quarter of a gravity wave's energy is vertical motion, so 2 gamma on v.y is
+  gamma on the wave.
 
 Only factors at most 1 on velocities: mass and positions untouched, energy never rises. Grains are left (slides thin
 in 3D, they do not slow; terminal velocity is intensive). Free motion is left: jets, crowns, spray and falling streams
 are at zero pressure, and their heights are set by impact speed. Currents keep their horizontal speed.
 
-One storage module of 9 buffers; three block-sized buffers (8 + 16 + 16 bytes a block). No atomics, each block reads
+One storage module of 10 buffers (the WebGPU limit); three block-sized buffers (16 + 16 + 16 bytes a block). No atomics, each block reads
 only the previous pass: deterministic per device. No loop ceiling, substep cap or guard moved; the run walk is
 capped at RUN = 64 blocks each way and only taken by blocks that are a local maximum.
 
@@ -46,4 +51,7 @@ capped at RUN = 64 blocks each way and only taken by blocks that are a local max
   the sand lands), so the 1 m gauge moves little; energy after the source is driven falls as the law says.
 - Thresholds use the sleep's `wake_px_s` in pixels a second. At a larger world scale (#218) the threshold grows as
   the scale and Froude speeds as its root, so the law sees fewer disturbances there. Noted in the plan for #218.
+- Cost: 0.04 ms a frame in the reference pours (0.10 in honey on a busy GPU), four dispatches a tick. `jp budget`
+  times it as its own phase; its 0.05 ms comes from the overfill solve (1.70 to 1.65), whose worst pour reads 0.83 to
+  1.13. A transfer from a line with headroom rather than one made cheaper first: Robin's to confirm.
 - CPU backport: the CPU path is frozen; the law is GPU only (`docs/backport.md`).

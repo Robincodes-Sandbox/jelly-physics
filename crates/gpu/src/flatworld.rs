@@ -2,6 +2,7 @@
 //! energy a 3D ring carries out of the slice. `shaders/flatworld.wgsl` holds the law; this records its four kernels for
 //! the start of a tick and writes the tick's length.
 
+use crate::GpuMatter;
 use crate::kernels::{Cfg, Gpu, Op, groups};
 use jp_materials::Settings;
 
@@ -13,16 +14,19 @@ pub(crate) struct Flatworld {
     clock: wgpu::Buffer,
     /// Per block r, r0, q, w (flatworld.wgsl `state`), and the blocks across; none when off.
     state: Option<(wgpu::Buffer, u32)>,
+    /// The kernels as `tick_ops` holds them, for the budget's timing.
+    ops: Vec<Op>,
 }
 
 /// What the law reads, all from the last substep: the particles, the face velocities, the cells' kinds, the
-/// pressure potential and the sleep's rest cells.
+/// pressure potential, the sleep's rest cells and the terrain's cells (bodies among them).
 pub(crate) struct Bufs<'a> {
     pub parts: &'a wgpu::Buffer,
     pub vel: &'a wgpu::Buffer,
     pub kind: &'a wgpu::Buffer,
     pub phi: &'a wgpu::Buffer,
     pub rest: &'a wgpu::Buffer,
+    pub solid: &'a wgpu::Buffer,
 }
 
 impl Flatworld {
@@ -31,12 +35,12 @@ impl Flatworld {
         let on = settings.flatworld.on;
         let clock = gpu.storage("flatworld clock", 4);
         if !on {
-            return (Flatworld { on, clock, state: None }, Vec::new());
+            return (Flatworld { on, clock, state: None, ops: Vec::new() }, Vec::new());
         }
         let (nx, ny) = cells;
         let across = nx.div_ceil(BLOCK_CELLS);
         let blocks = across * ny.div_ceil(BLOCK_CELLS);
-        let speed = gpu.storage("flatworld speed", 8 * u64::from(blocks));
+        let speed = gpu.storage("flatworld speed", 16 * u64::from(blocks));
         let none: Vec<[f32; 4]> = vec![[-1.0, 0.0, 0.0, 0.0]; blocks as usize];
         let state = gpu.storage_init("flatworld state", bytemuck::cast_slice(&none));
         let next = gpu.storage_init("flatworld next", bytemuck::cast_slice(&none));
@@ -50,15 +54,15 @@ impl Flatworld {
             d: grain_mask[1],
             e: grain_mask[0],
         };
-        let m = gpu.module("flatworld", include_str!("shaders/flatworld.wgsl"), 9);
-        let b = gpu.bind(&m, cfg, params, &[bufs.parts, bufs.vel, bufs.kind, bufs.phi, bufs.rest, &speed, &state, &next, &clock]);
+        let m = gpu.module("flatworld", include_str!("shaders/flatworld.wgsl"), 10);
+        let b = gpu.bind(&m, cfg, params, &[bufs.parts, bufs.vel, bufs.kind, bufs.phi, bufs.rest, &speed, &state, &next, &clock, bufs.solid]);
         let ops = vec![
             Op { pipe: gpu.pipe(&m, "mark"), bind: b, groups: groups(blocks) },
             Op { pipe: gpu.pipe(&m, "spread"), bind: b, groups: groups(blocks) },
             Op { pipe: gpu.pipe(&m, "keep"), bind: b, groups: groups(blocks) },
             Op { pipe: gpu.pipe(&m, "damp"), bind: b, groups: groups(capacity) },
         ];
-        (Flatworld { on, clock, state: Some((state, across)) }, ops)
+        (Flatworld { on, clock, state: Some((state, across)), ops: ops.clone() }, ops)
     }
 
     /// The blocks across and each block's r, r0, q, w, for a harness to see what the law found; waits on the device.
@@ -72,5 +76,17 @@ impl Flatworld {
         if self.on {
             gpu.queue.write_buffer(&self.clock, 0, bytemuck::bytes_of(&dt_s));
         }
+    }
+}
+
+impl GpuMatter {
+    /// The law's four kernels (once a tick) timed under "flatworld", as `time` gives it; empty while it is off. Runs
+    /// them twice, so the sources move on two ticks' worth: for budgets, not for judged runs.
+    pub fn profile_flatworld(&self) -> Result<Vec<(String, f64, usize)>, String> {
+        let plan: Vec<(&'static str, &Op)> = self.flat.ops.iter().map(|op| ("flatworld", op)).collect();
+        if plan.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.time(&plan)
     }
 }

@@ -17,8 +17,9 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // The last pressure solve's potential (solver x[0]): vel -= wf (phi_b - phi_a), so one cell of hydrostatic head is g dt.
 @group(0) @binding(5) var<storage, read_write> phi: array<f32>;
 @group(0) @binding(6) var<storage, read_write> rest: array<u32>;
-// Per block: the rms speed of its matter under pressure, m/s, or -1 for none; then its average over the last LTA s.
-@group(0) @binding(7) var<storage, read_write> speed: array<vec2<f32>>;
+// Per block: the rms speed of its matter under pressure, m/s, or -1 for none; its average over the last LTA s; 1 when a
+// body's cell is in it, else 0; unused.
+@group(0) @binding(7) var<storage, read_write> speed: array<vec4<f32>>;
 // Per block, as the last tick left it and as this one decides: r, the distance from its disturbance's source, m (-1:
 // none); r0, the source's half-width, m; q, seconds since that source was last driven; w, -1 for a driven source,
 // else seconds calm.
@@ -26,6 +27,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(9) var<storage, read_write> next: array<vec4<f32>>;
 // [0] the tick's length, s.
 @group(0) @binding(10) var<storage, read_write> clock: array<f32>;
+// The terrain word per cell: 0 open, 1 ground, a body's slot plus 2 (bodies.wgsl).
+@group(0) @binding(11) var<storage, read_write> solid: array<u32>;
 
 // cfg: nx, ny the grid's cells; n the blocks; a the wake speed, m/s (f32 bits, `settle.wake_px_s`: the engine's line
 // between rest and motion); b half the world's depth, m (f32 bits); c the blocks across; e and d the grain mask's
@@ -40,6 +43,9 @@ const CONTRAST: f32 = 2.0;
 // 0.5 to 2 m: 0.6 to 1.1 s). The short-term over long-term average trigger of seismic onset picking (Allen 1978).
 const LTA: f32 = 1.0;
 const PI: f32 = 3.14159265;
+// A body's own flow, blocks round any block it is in: the flow past a cylinder falls as (a / r)^2 (potential flow), to
+// a ninth at three radii, three blocks from an 8 px disc's middle.
+const NEAR: i32 = 2;
 
 fn wake() -> f32 { return bitcast<f32>(cfg.a); }
 fn half_depth() -> f32 { return bitcast<f32>(cfg.b); }
@@ -60,12 +66,14 @@ fn mark(@builtin(global_invocation_id) id: vec3<u32>) {
     let by = b / cfg.c;
     var sum = 0.0;
     var n = 0u;
+    var body = 0.0;
     for (var dj = 0u; dj < BC; dj++) {
         for (var di = 0u; di < BC; di++) {
             let i = bx * BC + di;
             let j = by * BC + dj;
             if (i >= cfg.nx || j >= cfg.ny) { continue; }
             let c = j * cfg.nx + i;
+            if (solid[c] >= 2u) { body = 1.0; }
             if (!pressed(c)) { continue; }
             let u = 0.5 * (vel[j * (cfg.nx + 1u) + i] + vel[j * (cfg.nx + 1u) + i + 1u]);
             let o = (cfg.nx + 1u) * cfg.ny;
@@ -76,7 +84,7 @@ fn mark(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let now = select(-1.0, sqrt(sum / f32(max(n, 1u))), n > 0u);
     let lta = speed[b].y;
-    speed[b] = vec2<f32>(now, lta + (max(now, 0.0) - lta) * min(clock[0] / LTA, 1.0));
+    speed[b] = vec4<f32>(now, lta + (max(now, 0.0) - lta) * min(clock[0] / LTA, 1.0), body, 0.0);
 }
 
 fn disturbed(b: u32) -> bool { return speed[b].x > wake(); }
@@ -195,7 +203,16 @@ fn damp(@builtin(global_invocation_id) id: vec3<u32>) {
     let g = clamp(floor((p.x - vec2<f32>(P.ox, P.oy)) / P.h), vec2<f32>(0.0), vec2<f32>(f32(cfg.nx) - 1.0, f32(cfg.ny) - 1.0));
     let c = u32(g.y) * cfg.nx + u32(g.x);
     if (frozen(p.m, rest[c]) || !pressed(c)) { return; }
-    let st = state[at(i32(u32(g.x) / BC), i32(u32(g.y) / BC))];
+    let bx = i32(u32(g.x) / BC);
+    let by = i32(u32(g.y) / BC);
+    // A body moving through the liquid carries its own flow, the body's speed (intensive) and its drag; the slab is
+    // already the body's slice, so the law leaves it. Its waves, once clear of it, are spread like any other.
+    for (var dy = -NEAR; dy <= NEAR; dy++) {
+        for (var dx = -NEAR; dx <= NEAR; dx++) {
+            if (inside(bx + dx, by + dy) && speed[at(bx + dx, by + dy)].z > 0.0) { return; }
+        }
+    }
+    let st = state[at(bx, by)];
     let r = st.x;
     let r0 = max(st.y, 0.5 * block_m());
     // The deep-water group speed of the wave a source of width 2 r0 makes, its length taken as twice that width.
@@ -204,6 +221,10 @@ fn damp(@builtin(global_invocation_id) id: vec3<u32>) {
     // slides); past depth / 2 the ring is a plane wave between the world's faces; and once even the last waves from
     // the source was last driven have travelled that far, what is left (reflections, a seiche) is plane too.
     if (r < r0 || r >= half_depth() || cg * st.z >= half_depth()) { return; }
+    // A wave's motion falls as exp(-k z) below the surface (Lamb 1932, art. 229): at half its length, 2 r0, to 4 % and
+    // its energy to 0.2 %. Below that the motion is a current or a body's own flow (a stone sinking), not the wave, and
+    // keeps its speed. Depth from the pressure: one cell of hydrostatic head is g dt of phi.
+    if (phi[c] > P.g * P.dt * 2.0 * r0 / P.h) { return; }
     let f = exp(-2.0 * (cg / r) * clock[0]);
     parts[k].v.y = p.v.y * f;
     parts[k].cv = p.cv * f;

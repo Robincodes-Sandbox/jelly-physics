@@ -449,7 +449,7 @@ impl GpuMatter {
         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
-        let fw = flatworld::Bufs { parts: &parts, vel: &vel2, kind: &kind, phi: &solver.x[0], rest: &rest };
+        let fw = flatworld::Bufs { parts: &parts, vel: &vel2, kind: &kind, phi: &solver.x[0], rest: &rest, solid: &solid };
         let (flat, flat_ops) = flatworld::Flatworld::new(&mut gpu, &params, (nx, ny), fw, taken.grain_mask(), capacity, settings);
         tick_ops.extend(flat_ops);
         let sleep = sleep::Sleep::new(&mut gpu, &params, (nx, ny), rest, &parts, &count, capacity, settings);

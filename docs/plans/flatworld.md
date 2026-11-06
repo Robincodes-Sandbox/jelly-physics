@@ -41,6 +41,10 @@ energy feeds the kinetic over each period, so the wave energy falls at gamma. Da
 
 - leaves currents alone. A flow along a floor or down a slope spreads in 3D by thinning, its speed set by its depth
   and slope (intensive); the slab cannot thin, since mass is exact, and slowing it would be wrong.
+- leaves deep motion alone: only the wave's own depth, 2 r0 under the surface, is touched; a wave's motion falls as
+  exp(-k z) and is under 4 % at half a wavelength (Lamb 1932, art. 229).
+- leaves bodies' own flow alone: nothing within two regions (16 to 24 px) of a body's cell. The flow round a body is
+  its drag and speed, per slice already; damping it let a brick sink 6 % faster through water (`gpu_bodyvisc`).
 - leaves free motion alone. Only particles in cells with pressure above half a cell of hydrostatic head are touched,
   so a falling stream, a crown, a Worthington jet, spray and droplets keep their speed. Jet height is set by impact
   speed (below), an intensive quantity.
@@ -53,20 +57,31 @@ their terminal velocity (intensive) to an extra drag. A grain slide into water h
 the water's waves then spread under the law. So the law is the liquid's.
 
 **r, r0 and c_g in the field.** The grid has no notion of "the source", so it is tracked. The domain is cut into the
-sleep's 8 px regions (4 by 4 cells). A region is disturbed when the mean speed of its matter under pressure is over
-the wake speed (`settle.wake_px_s`, the engine's own line between rest and motion, so it follows whatever the scale
-work does to it). Each region keeps the distance r from its disturbance's source and the source's half-width r0:
+sleep's 8 px regions (4 by 4 cells); each holds the rms speed of its matter under pressure and that speed's average
+over the last second. A region is disturbed when its speed is over the wake speed (`settle.wake_px_s`, the engine's
+own line between rest and motion). Each region keeps r (its distance from its disturbance's source), r0 (the
+source's half-width) and q (seconds since the source was last driven):
 
-- a region that stops being disturbed forgets them;
-- a disturbed region keeps the shortest of its own r and each disturbed neighbour's r plus the step between them
-  (a distance through the disturbance, so a continuous pour stays the source while its waves spread from it);
-- a disturbed region with neither is a new source. The run of new sources along its row, all disturbed this tick
-  with no disturbed neighbour last tick, is the source: r0 is half its width, r the distance from its middle.
+- a region calm for a period of the source's wave forgets them;
+- a disturbed region is a source when it is the fastest within 4 regions (32 px), at least twice the wake speed, and
+  at least twice the speed of the regions 4 past either end of its row's run (the regions at half its speed or more,
+  whose width is 2 r0). Deep-water waves move the water at one speed along their length, so a train or a seiche runs
+  to the walls and is never a source. As built, the contrast was first taken at a fixed 4 regions; that sat inside a
+  0.96 m pour and missed it until its crater formed;
+- and is driven: its speed twice its last second's average (the short-term over long-term onset trigger of seismic
+  picking, Allen 1978), or a driven source next to it last tick. A region already in a source's waves, more than a
+  region outside its run, cannot be a new one: a crest running into calm water or up a wall has as sharp an onset as
+  a strike, and without this rule travelling crests kept resetting q and the pour lost 90 % of its energy, not 50 %;
+- any other disturbed region takes the shortest r through disturbed neighbours, one region a tick, and q with it.
+
+The loss stops once c_g q passes W / 2: by then even the last waves from the source are plane between the world's
+faces, and what remains (reflections, the seiche) is a 2D motion the slab already gets right.
 
 c_g is the deep-water group speed of the wave the source makes, its length taken as twice the source's width
 (lambda = 4 r0): c_g = (1/2) sqrt(g lambda / 2 pi) = (1/2) sqrt(2 g r0 / pi). For the 0.96 m pour, 0.87 m/s. This is the
 one assumed number; the harness measures the crest speed between two gauges to check it. A wrong c_g changes the
-exponent (E ~ r^(-c_g / c_true)), so it matters.
+exponent (E ~ r^(-c_g / c_true)), so it matters. Measured: the crest moves 1.4 to 1.8 m/s between the gauges, the phase
+speed sqrt(g lambda / 2 pi) = 1.73 m/s of lambda = 1.92 m, twice c_g as deep water has it; so lambda = 4 r0 holds.
 
 ## Sources and numbers
 
@@ -132,12 +147,79 @@ The waves it makes are a local source in the liquid, and the continuum law sprea
 own motion is a speed and stays. Recommendation: no change to the bodies; if grenade splashes still read large
 after this, the place is the body's coupling share, as `push.rs` does for rounds, in the `objects` agent's files.
 
+## Before and after
+
+`FLAT=0` / `FLAT=1 target/release/examples/flatworld <pour|round> <0|1|2>`, the viewer's sandbox and pool at 1.5 cm,
+W = 3.60 m. Three runs each (the strike at -2, 0, +2 px); median, then the range. Four other agents shared the GPU;
+each run is deterministic on the device, so the spread is the strike's position, not the load.
+
+64 px sand pour, 2.5 s:
+
+| | off (2D slab) | on (Flatworld) | on / off |
+|---|---|---|---|
+| highest water over the start level, m (the wall run-up) | 0.722 (0.697-0.725) | 0.628 (0.607-0.632) | 0.87 |
+| highest surface rise, m | 0.717 (0.693-0.721) | 0.616 (0.603-0.629) | 0.86 |
+| heave over the pool's median level, m | 0.418 (0.408-0.422) | 0.367 (0.363-0.371) | 0.88 |
+| settled level, m (mass) | 0.339 (0.333-0.341) | 0.336 (0.333-0.340) | 0.99 |
+| first crest at 1 m, m | 0.2182 (0.2098-0.2228) | 0.2116 (0.2092-0.2142) | 0.97 |
+| first crest at 2 m, m | 0.1603 (0.1548-0.1608) | 0.1540 (0.1468-0.1570) | 0.96 |
+| crest speed 1 to 2 m, m/s | 1.50 (1.40-1.82) | 1.54 (1.43-1.76) | |
+| water KE peak, J | 53.6 (52.7-56.1) | 45.6 (42.5-47.5) | 0.85 |
+| water KE at 6 s, J | 21.3 (20.9-24.5) | 13.5 (10.5-16.7) | 0.63 |
+| particles first and last | 44000, 44000 | 44000, 44000 | exact |
+
+Grenade-sized round (0.4 kg, 64 mm, 20 m/s, 60 degrees down):
+
+| | off | on | on / off |
+|---|---|---|---|
+| splash (highest water), m | 0.106 (0.106-0.124) | 0.107 (0.102-0.128) | 1.0 |
+| highest surface rise, m | 0.093 (0.093-0.107) | 0.090 (0.090-0.096) | 0.97 |
+| rise off the source, m | 0.029 (0.029-0.030) | 0.022 (0.021-0.026) | 0.76 |
+| heave, m | 0.044 (0.043-0.046) | 0.038 (0.036-0.041) | 0.86 |
+| first crest at 1 m, m | 0.0313 (0.0289-0.0385) | 0.0165 (0.0161-0.0229) | 0.53 |
+| first crest at 2 m, m | 0.0164 (0.0120-0.0185) | 0.0160 (0.0152-0.0167) | 0.98 |
+| water KE peak, J | 0.791 (0.772-0.827) | 0.602 (0.581-0.781) | 0.76 |
+| water KE at 6 s, J | 0.350 (0.331-0.429) | 0.049 (0.021-0.057) | 0.14 |
+| level, m; particles | -0.003; exact | -0.002; exact | |
+
+Against 3D, by the law's own geometry: a source of r0 = 0.48 m keeps 0.69 of the amplitude at 1 m and 0.52 at
+W / 2, and never less than r0 / (W / 2) = 0.27 of the energy. The pour's late energy at 0.63 sits inside that; the
+round's (r0 found 0.12 to 0.18 m) at 0.14 against a floor of about 0.1. Heller and Spinneken's 2D-to-3D exponent
+change of 0.37 to 0.70 gives 0.64 to 0.43 of the amplitude at 2 m from a 0.5 m source; geometric spreading's 0.5 gives
+0.5. The round's 2 m gauge does not move because its crest there is under 2 cm, at the gauge's resolution.
+
+**What did not move, and why.** The pour's first crests (gauges at 1 and 2 m) barely change: the first wave is the
+displaced water pushed out in the 0.1 s between the sand landing and the source being seen (the onset needs a peak
+twice the speed of the water past its run, and the whole pool moves at first). The splash and surface rise of the
+pour are the wall run-up 3.3 s in, on top of the level the sand's volume raises: 0.33 m of the 0.72 m is that level,
+mass, which no energy law can or should remove. **The heave that reaches the top of the frame is half
+displacement.** In 3D a round stream of the nozzle's width brings (pi / 4)(d0 / W) = 0.21 of the slab's sand into a
+body of water W deep; the slab gets all of it. That is the nozzle's mass share, a tool decision, for Robin.
+
+Cost: 0.04 ms a frame in the reference pours, 0.10 in honey on a busy GPU; `jp budget` has it as its own line, 0.05 ms
+from the overfill solve (ADR 0096).
+
+## Scale (#218) composes
+
+Read on `origin/scale` (5b14055), not edited. W is the world's height in metres, so in pixels it does not change with
+the scale, the rule `docs/plans/scale.md` asks for ("a world depth W that is a length in pixels"). The blocks, SEED and
+the run are in pixels; r0, r and W grow as the scale k; c_g as sqrt(k), so the loss time W / c_g goes as sqrt(k), on
+Froude's clock. One thing does not: the disturbed and seed thresholds are the sleep's `wake_px_s` (8 px/s), which in
+m/s grows as k while Froude speeds grow as sqrt(k). At x10 the law needs disturbances 3.2 times stronger, relative to
+the motion, than at x1; at x100, 10 times. Fix when scale merges: thresholds as wake_px_s times s / sqrt(k) (Froude), or
+an absolute m/s, decided with the sleep's own threshold.
+
 ## Plan and hand-over
 
 1. This plan. Done.
-2. The `impact.rs` liquid fix. Done.
-3. Harness, before numbers; the law (`crates/gpu/src/flatworld.rs`, `shaders/flatworld.wgsl`: mark, spread, copy, damp,
-   once a tick in `tick_ops`), a `[flatworld]` setting, ADR, CPU backport note, budget; after numbers; stills.
-4. Gate, wasm, publish, viewer-check.
+2. The `impact.rs` liquid fix. Done (411ca0e). It touches `crates/play/src/impact.rs` and `laws.rs`; if master's
+   impact.rs moves (the `objects` agent's weapons), rebase it by hand: the change is the liquid branch's `extrude`,
+   the `unslab_wet_j` count and the crown back-push scaled by the share.
+3. The law, harness, `[flatworld]`, ADR 0096, backport row, budget line, before/after. Done (2a9f54d and after).
+4. Gate, wasm, publish, viewer-check: see the commits after this one.
+
+Open, for Robin: the nozzle's mass share (above); the budget transfer from the overfill solve; the scale thresholds;
+`[flatworld] on = true` in `data/settings.toml` (off reproduces the old slab exactly). A follow-up worth having: see the
+source earlier (a strike's onset at the first tick, before the bulk moves) so a pour's first crest is damped too.
 
 CPU backport: the CPU path is frozen; the law is GPU only. Row in `docs/backport.md`.

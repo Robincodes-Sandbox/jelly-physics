@@ -266,12 +266,16 @@ fn measure(w: &Workload, b: &Budget, adapter: &mut String) -> Result<(&'static s
         // Sleep runs once a tick too (ADR 0050 stage B), after the substeps.
         let sleep = least(PROFILES, || live.matter.profile_sleep())?;
         phases.push(("sleep".into(), phase_ms(&sleep, "sleep")));
+        // The out-of-plane loss (ADR 0096), once a tick before the substeps.
+        let flat = least(PROFILES, || live.matter.profile_flatworld())?;
+        phases.push(("flatworld".into(), phase_ms(&flat, "flatworld")));
         let hp = heat.iter().take_while(|e| e.0 == "heat" || e.0 == "air").count();
-        let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(hp)).chain(sleep.iter().skip(1)).cloned().collect();
+        let kernels = step[names.len()..].iter().chain(&view[1..]).chain(heat.iter().skip(hp)).chain(sleep.iter().skip(1)).chain(flat.iter().skip(1)).cloned().collect();
         let dispatches = substeps * live.matter.dispatches_per_substep() as f64
             + view[0].2 as f64
             + heat.iter().take(hp).map(|h| h.2 as f64).sum::<f64>()
-            + sleep.first().map_or(0.0, |e| e.2 as f64);
+            + sleep.first().map_or(0.0, |e| e.2 as f64)
+            + flat.first().map_or(0.0, |e| e.2 as f64);
         out.push(Second { phases, np: live.particles(), substeps, wall_ms: wall * 1e3 / f64::from(hz), dispatches, kernels });
     }
     Ok((w.name, out))
