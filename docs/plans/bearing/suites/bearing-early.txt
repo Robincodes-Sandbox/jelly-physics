@@ -1,0 +1,3 @@
+case                                                  ms/tick   work/tick  change since last run
+bearing/plate/gpu                              PASS      9.85       78562  first run
+bearing/plate-x10/gpu                          PASS     10.14       79551  first run

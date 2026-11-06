@@ -212,6 +212,50 @@ So the rounds give bearing but are not ready to turn on: dense foam stiffens int
 flattens. Before turning them on: find why foam (cohesive) stands and sand (cohesionless) flattens, the
 heap at rounds 1 and 2, and the cost (ms/tick roughly 1.3x at 1 round, 1.6x at 2, from noisy shared-GPU runs).
 
+## Fix 3, second pass (7 Nov): the confinement is step 1, `matter.bearing_early`
+
+Two things checked and ruled out for the flattened sand heap, both bit-identical at rounds 1 and 2 (27.88, 24.73): re-running
+`compact` after the round's `column` (the column resets the jam's support flags that compact clears), and keeping the
+pour's divergence in a later round's right-hand side (right in principle; cases run with no pour source, so no effect).
+The pour now stays in every round: it is a target divergence, so with nothing changed the round's rhs is zero.
+
+Then the variants, at rounds 2 unless noted (sand-repose band 30-36 / column-collapse-runout 60-72 / foam-heap aspect
+0.6-1.4 / foam-floats-water top 14-24; rounds 0: 29.98 / 64.0 / pass / pass):
+
+| variant | sand repose | runout | foam aspect | foam top | plate, x10 |
+|---|---|---|---|---|---|
+| round increments summed into x[0] (the first pass) | 24.7 | 66.7 | 2.56 | 25.5 | PASS, PASS |
+| only their compressive part summed | 26.7 | 62.2 | 1.80 | 25.2 | |
+| not summed (x[0] the projection's pressure) | 32.3 | 78.4 | NaN | 25.8 | PASS, PASS |
+| kept impulses early, no rounds | 28.9 | 64.6 | 2.07 | 26.2 | PASS, PASS |
+
+The last row is step 1 alone at rounds-0 cost (about 12 ms/tick against 20-25 with rounds), and passes both bearing
+cases: the confinement comes from the kept stress being in what the projection solves, carried from substep to
+substep, not from the rounds. So it is its own setting, `matter.bearing_early` (off). The rounds keep the not-summed
+form, which flattens nothing but lets a collapsing column run out too far. Also a bug fixed on the way: with the
+bounds left out of a round, the first sweeps after the projection had read the last substep's bounds; they now run
+`column`, `compact`, `corners` first, as with no rounds.
+
+Foam stiffens in every variant, step 1 alone included, so its cause is step 1: the kept cohesive stress goes into the
+projection, whose pressure answers it, and the next bounds read that pressure (sin 45 of it) on top of the cohesion.
+Without cohesion the kept stress is itself bounded by sin(phi) of the pressure, so the loop gains less than one.
+
+Suites with `bearing_early = true` (`suites/*-early.txt`) against off (`suites/*-on.txt`):
+
+- WRONG->PASS: `bearing/plate`, `bearing/plate-x10`, `granular/soil-poured-on-snow` (granular and snow),
+  `flats/gravel-on-dry-soil`, `flats/water-on-sleeping-island` settle on (#244).
+- PASS->WRONG: `dense-foam/foam-heap` (aspect 2.07 against 0.6-1.4), `dense-foam/foam-floats-water` (top 26.2
+  against 14-24), `flats/hose-underwater` (pack_max 22 against at most 20; 19 off, 21 at rounds 2).
+- No flips in rest, settle, impact, blast. sand-repose stays WRONG at 28.9 (29.98 off; on #244's list); gravel-repose
+  PASS; column-collapse 64.6 (64.0 off).
+
+Tried for foam and reverted: the kept impulses split, the part within the bound less the cohesion before the
+projection and the rest after (`rounds/early-cohesion-split.txt`). Sand unchanged to the digit; the foam heap then
+spread to 13.6 degrees (band 18-65) and the floating foam's top was still 25.1. Not the fix.
+
+Tank: left alone. It stands stuck with the throttle on and sinks 5-13 cm/s; shear under the turning tracks is the
+suspect; the untouched sand top reading 5.10 against 3.74 before is unexplained.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
