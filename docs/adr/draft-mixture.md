@@ -194,6 +194,16 @@ outside; the row's k is unchecked (Calonne et al. 2012's fit gives about 1.5e-8 
 Stage 4 of draft-pore-water.md (capillary cohesion) then scales by the same r, with alpha_L: one more column in the
 pair row, no new data.
 
+## Decided (Robin, 6 Nov 2026)
+
+Robin accepted the draft's assumptions on questions 1, 2 and 4 and left mixing to us:
+
+1. T_once is 120 s.
+2. Mercury and other non-wetting liquids meet a wall; the entry head (M5) stays optional.
+3. Mixing: liquids keep separate identities. A stain stays until a more wetting liquid displaces it (M4), the
+   grain dries, or snow melts. No dilution or blending between liquids for now; revisit if a rinse looks wrong.
+4. Stain strength: one tint and strength number per liquid row, so clear liquids (diesel) can still show.
+
 ## Open questions
 
 1. T_once = 120 s for "fills at once". It sets which liquids soak where (diesel into soil at 72 s is the one near
