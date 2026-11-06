@@ -207,6 +207,15 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="3"><span class="nm">ultra</span><small>0.5 cm</small></button>
     </div>
   </div>
+  <div class="drop" id="scl" title="world scale: the size of a pixel; a new scale restarts the sandbox (pixel-game-4#218)">
+    <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="world scale"><span class="now">x1</span><i class="caret"></i></button>
+    <div role="listbox" aria-label="world scale" hidden>
+      <button role="option" data-value="1"><span class="nm">x1</span><small>1.5 cm</small></button>
+      <button role="option" data-value="10"><span class="nm">x10</span><small>15 cm</small></button>
+      <button role="option" data-value="100"><span class="nm">x100</span><small>1.5 m</small></button>
+      <button role="option" data-value="1000"><span class="nm">x1000</span><small>15 m</small></button>
+    </div>
+  </div>
   <button id="smooth" class="ico" data-icon="smooth" title="smooth edges: the stepped edges of matter and ground smoothed on screen (WebGPU only)" aria-label="smooth edges" aria-pressed="true"></button>
   <div class="drop" id="scn" title="what the sandbox starts with">
     <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="scenario"><span class="now">empty</span><i class="caret"></i></button>

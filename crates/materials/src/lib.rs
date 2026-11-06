@@ -226,6 +226,10 @@ pub enum GranularModel {
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     pub pixel_size_m: f32,
+    /// The play pixel the viewer's quality divides (ADR 0015's 1.5 cm times the world scale, pixel-game-4#218): the
+    /// sandbox keeps its size in metres at a whole division of it. Not in settings.toml; the viewer sets it.
+    #[serde(default = "play_pixel_default")]
+    pub play_pixel_m: f32,
     pub tick_hz: u32,
     pub gravity_m_s2: f32,
     pub matter: MatterSettings,
@@ -514,6 +518,10 @@ impl Table {
     pub fn is_empty(&self) -> bool {
         self.materials.is_empty()
     }
+}
+
+fn play_pixel_default() -> f32 {
+    0.015
 }
 
 impl Settings {

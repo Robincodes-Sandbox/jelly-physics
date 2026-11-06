@@ -27,11 +27,13 @@ import { Guns, ORDER as GUN_ORDER } from './guns.js';
 import { watts } from './laser.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
-let DENSITY = 1, SIZE = 0.015;
+// SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
+let DENSITY = 1, SIZE = 0.015, SCALE = 1;
+const PLAY_M = 0.015;
 // The scene (the sandbox unless a save or a replay says otherwise), the solver path (WebGPU when the browser has it,
 // ?gpu=0 or a failure the CPU) and the sandbox's pixels per play pixel from the resolution buttons.
 const SCENES = { 0: 'dam break', 1: 'sand pour', 2: 'strata', 3: 'sandbox', 4: 'topple' };
-let scene = '3', path = 'webgpu', density = '1';
+let scene = '3', path = 'webgpu', density = '1', scale = '1';
 const brushPx = () => Number($('brush').value) * DENSITY;
 // The heat tool (warm, cool, fire), live since pixel-game-4#54 merged.
 const HEAT_TOOL = true;
@@ -327,7 +329,8 @@ async function start(bytes) {
   ultra.disabled = path === 'cpu';
   ultra.title = path === 'cpu' ? 'ultra needs the GPU path' : '0.5 cm pixels, for high-end systems';
   if (path === 'cpu' && density === '3') setDensity('2');
-  DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1; SIZE = 0.015 / DENSITY;
+  DENSITY = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(density) : 1;
+  SCALE = scene === '3' && !(bytes instanceof ArrayBuffer) ? Number(scale) : 1; SIZE = PLAY_M * SCALE / DENSITY;
   const run = ++starting;
   pane?.view?.free();
   pane = null;
@@ -344,7 +347,7 @@ async function start(bytes) {
       scene = String(jp.jp_scene(h));
     }
   }
-  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create(Number(scene), SIZE);
+  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create_scaled(Number(scene), SIZE, PLAY_M * SCALE);
   document.querySelector('#panes > .pane')?.remove();
   jp.jp_render(h);
   const w = jp.jp_width(h), ht = jp.jp_height(h);
@@ -388,7 +391,7 @@ async function start(bytes) {
   }
   // A replay feeds the recorded calls to the bare view, its surface size among them; otherwise every call is logged.
   const replay = view && replaying ? new Replay(replaying, replaying.meta.to) : null;
-  if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
+  if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, scale: SCALE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
   // The largest size that fits the room left of the bars and the tools, both ways, no taller than MAX_CANVAS_H: whole
@@ -497,6 +500,7 @@ async function start(bytes) {
   setMode(mode);
   $('save').disabled = !!view;
   $('res').hidden = scene !== '3';
+  $('scl').hidden = scene !== '3';
   if (scene === '3' && !(bytes instanceof ArrayBuffer) && !replay) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
@@ -855,6 +859,8 @@ let behindFor = 0;
 // top speed in quadrature (ADR 0051: a full jet splashes at up to 1.4 times its 28.8 m/s), for FAST_S, or at once past
 // BLOWUP_M_S, where the substeps reach their cap (cfl 4 cells x 64 substeps x 60 ticks at 1.5 cm, 230 m/s). Water
 // squeezed out from under a landing plank leaves at several times the plank's speed for a few ticks: a splash.
+// The speeds are cells a tick at heart (the substep cap is in cells): at a world scale (pixel-game-4#218) they are the
+// same cells a tick, so x1 is unchanged and x10 pauses at ten times the metres a second, as its ceiling is ten times.
 const STALL_S = 0.5, RUNAWAY_M_S = 30, SPLASH = 1.5, FAST_S = 0.5, BLOWUP_M_S = 200;
 // Frames since the GPU run started (the first few include the build), slow frames in a row, seconds matter was fast.
 let guarded = '', hidden = false, gpuRun = 0, slow = 0, fastFor = 0;
@@ -905,9 +911,9 @@ function gpuFrame(real, gap) {
   const vmax = Math.max(matter, body);
   gpuRun++;
   slow = gap > STALL_S && !hidden && gpuRun > 3 ? slow + 1 : 0;
-  fastFor = matter > Math.hypot(RUNAWAY_M_S, SPLASH * p.view.hose_speed(1e30, material, 1)) ? fastFor + real : 0;
+  fastFor = matter > Math.hypot(RUNAWAY_M_S * SCALE, SPLASH * p.view.hose_speed(1e30, material, 1)) ? fastFor + real : 0;
   const stalled = slow >= 2;
-  const runaway = !(body <= RUNAWAY_M_S) || !(matter <= BLOWUP_M_S) || fastFor > FAST_S;
+  const runaway = !(body <= RUNAWAY_M_S * SCALE) || !(matter <= BLOWUP_M_S * SCALE) || fastFor > FAST_S;
   if (!paused && (stalled || runaway)) {
     guarded = stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`;
     setPaused(true);
@@ -973,6 +979,23 @@ function pickDensity(d) {
   else ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(d); start(); });
 }
 // Ultra that the GPU will not open, or loses mid-run, goes back to high with the reason rather than crawling on the CPU.
+// The world scale (pixel-game-4#218): the play pixel 1.5 cm times it, so the sandbox's 408 pixels are 6.1, 61, 612 or
+// 6120 m. Every law reads the pixel's metres; a new scale is a new world, asked first as a new quality is.
+const SCALES = ['1', '10', '100', '1000'];
+const urlScale = new URLSearchParams(location.search).get('scale');
+if (SCALES.includes(urlScale)) scale = urlScale;
+else if (SCALES.includes(saved.scale)) scale = saved.scale;
+const scales = dropdown($('scl'), pickScale);
+function setScale(k) {
+  scale = SCALES.includes(k) ? k : '1';
+  scales.show(scale);
+}
+setScale(scale);
+function pickScale(k) {
+  if (scale === k) return;
+  const m = PLAY_M * Number(k);
+  ask(`A ${m < 1 ? `${+(m * 100).toFixed(1)} cm` : `${+m.toFixed(1)} m`} pixel: the sandbox becomes ${+(408 * m).toFixed(1)} m wide. This will restart the simulation.`, 'restart', () => { setScale(k); start(); });
+}
 function ultraFailed(why) {
   setDensity('2');
   ask(`Ultra did not run on this GPU: ${why.split('. ')[0]}. Back on high.`, 'ok', () => {}, true);
@@ -1069,13 +1092,14 @@ if (replayId) {
     scene = String(replaying.meta.scene);
     $('start').value = replaying.meta.start;
     path = 'webgpu';
-    setDensity(String(Math.round(0.015 / (replaying.meta.size_m ?? 0.015))));
+    setScale(String(replaying.meta.scale ?? 1));
+    setDensity(String(Math.round(PLAY_M * (replaying.meta.scale ?? 1) / (replaying.meta.size_m ?? PLAY_M))));
     $('rec').disabled = true;
   }
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

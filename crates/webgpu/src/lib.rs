@@ -8,7 +8,7 @@ use jp_gpu::{Input, Live, Rows};
 use jp_materials::{Family, MaterialId};
 use jp_render::{View, render};
 use jp_scene::scenes::SceneId;
-use jp_scene::start::{commands_at, new_sim};
+use jp_scene::start::{commands_at, new_sim_scaled};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
@@ -44,10 +44,11 @@ pub struct GpuView {
 
 #[wasm_bindgen]
 impl GpuView {
-    /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles.
-    pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
+    /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles. `play_pixel_m` is
+    /// the play pixel the quality divides: 1.5 cm times the world scale (pixel-game-4#218).
+    pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
         let id = SceneId::from_index(scene).ok_or_else(|| JsError::new(&format!("no scene {scene}")))?;
-        let (mut sim, sc) = new_sim(id, pixel_size_m).map_err(|e| JsError::new(&e))?;
+        let (mut sim, sc) = new_sim_scaled(id, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
         // Matter scripted after the start, or poured and pushed over time, would need the CPU's commands each tick.
         let over_time = |c: &Command| matches!(c, Command::Pour { .. } | Command::Push { .. });
         if sc.commands.iter().any(|c| c.tick > 0 || over_time(&c.command)) {
@@ -65,9 +66,9 @@ impl GpuView {
     }
 
     /// The sandbox stacked `flats` times with an island in each (ADR 0050), drawn one flat behind another.
-    pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
-        let (mut sim, sc) = new_sim(SceneId::Sandbox, pixel_size_m).map_err(|e| JsError::new(&e))?;
-        let d = jp_scene::scenes::sandbox_density(pixel_size_m);
+    pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
+        let d = jp_scene::scenes::sandbox_density_at(pixel_size_m, play_pixel_m);
         let (start, view) = jp_scene::flats::island(flats, d, &sim.table, &sc);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         let (w, h) = (canvas.width(), canvas.height());

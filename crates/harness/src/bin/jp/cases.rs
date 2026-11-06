@@ -1,11 +1,12 @@
-//! `jp cases [filter ...] [--gpu] [--jobs n] [--set key=value ...] [--print [series,...]] [--dump <s> <file.csv>]`
+//! `jp cases [filter ...] [--gpu] [--jobs n] [--set key=value ...] [--scale k] [--print [series,...]] [--dump <s> <file.csv>]`
 //!
 //! Runs every case whose id or category contains a filter (all when none), on n threads (default: all cores; pass 1
 //! when timing matters), writes `public/cases/data/`, appends `tests/history/cases.jsonl` and prints each verdict
 //! with its change since the last run. `--set` overrides a parameter in every selected case; `--gpu` steps the matter on the GPU solver. A flats case
 //! (ADR 0059) runs on the live GPU path with or without it, one at a time. `--print` writes the
 //! series as text; `--dump` writes every particle at a time to CSV, for looking at one moment closely; for a flats case, every
-//! column of every flat, the particles' top beside the look's words.
+//! column of every flat, the particles' top beside the look's words. `--scale k` runs every case with its pixel k times
+//! as many metres, the same pixels (pixel-game-4#218, the world scale); ids get "/xk".
 
 use jp_harness::case::{self, out, run};
 use std::path::{Path, PathBuf};
@@ -27,6 +28,7 @@ pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String>
     let mut sets = Vec::new();
     let mut print: Option<Vec<String>> = None;
     let mut dump: Option<(f64, String)> = None;
+    let mut scale: Option<f32> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -42,6 +44,10 @@ pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String>
                     .and_then(|t| t.get("v").cloned())
                     .unwrap_or_else(|| toml::Value::String(v.to_string()));
                 sets.push((k.to_string(), value));
+            }
+            "--scale" => {
+                i += 1;
+                scale = Some(args.get(i).and_then(|v| v.parse().ok()).filter(|k: &f32| *k > 0.0).ok_or("--scale k")?);
             }
             "--print" => {
                 let list = args.get(i + 1).filter(|a| !a.starts_with("--"));
@@ -70,6 +76,10 @@ pub fn run(args: &[String], gpu: bool) -> Result<std::process::ExitCode, String>
     for c in &mut chosen {
         for (k, v) in &sets {
             c.set.insert(k.clone(), v.clone());
+        }
+        if let Some(k) = scale {
+            c.pixel_m *= k;
+            c.id.push_str(&format!("/x{k}"));
         }
         // A flats case is on the live GPU path either way (ADR 0059): its id stays.
         if gpu && c.flats.is_none() {
