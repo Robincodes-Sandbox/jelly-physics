@@ -15,6 +15,18 @@ the flats `matter` measure for water counting held water. Gate green, web built,
 https://pixel-game-4.projects.localhost/b/wetting/; viewer-check and pad-check ok; game-check WRONGs are only the
 known walk, fire-recoil, blast-ground and pool. Stage 2 drainage is in the column pass with no long drain case yet.
 
+## Mixture M0 and M1 (6 Nov 2026, pixel-game-4#193, `docs/adr/draft-mixture.md`)
+
+Commits e883ede (field capacity checked: the code already matches Twarakavi 2009 eq. 7, water's fc moves by 0),
+d66298e (M0: `wetting` on liquid rows, `[pore]` settings, `jp_materials::pair`/`takes`), a4d7219 (M1: one pass per
+pore liquid, one liquid a grain), 5ff8cb1 (pondfront `--liquid`, stills), c245c77 (wasm). Gate green, viewer published
+and viewer-check ok. Numbers and what is left are in the ADR's "M0 and M1 as built". Stills in
+`~/Movies/jelly-wetting/mixture/`.
+
+Next for #193: per-fluid S in `take_pore`; pk-oil-sand field-capacity check; M2 (snow row, stain tint, juice).
+Re-check parity with `JP_PORE_PARITY=1` on darcy/sandsink/sandstream/pondfront after any pore.wgsl change; remove
+`pore_7d201c7.wgsl` and the parity code once M2 has landed.
+
 ## Design
 
 - **Where S lives.** Pore units in the low 24 bits of `State.w` on a grain particle (heat state buffer, always

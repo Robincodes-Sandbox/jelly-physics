@@ -228,6 +228,34 @@ Note for other liquids: eq. 7 fixes q_fc at 0.01 cm/d of the liquid's own volume
 (k rho_L g / mu_L), so a pair's field capacity comes from the same equation with no new number. The paper's credit
 belongs to Twarakavi, Sakai and Šimůnek; van Genuchten is the retention model, not an author.
 
+## M0 and M1 as built (6 Nov 2026, branch `wetting`)
+
+- `wetting = { surface_tension_n_m, contact_angle_deg, stain_rgb, stain }` is an inline table on the liquid row (one
+  key, so the contract lists it once), not two loose keys. `[pore] reference = "water"`, `fill_once_s = 120.0` in
+  settings.toml.
+- The fill-at-once test is t_fill <= max(T_once, the reference's own t_fill in that grain). The max keeps water in
+  every water grain at any pixel: settings.toml's default pixel is 10 cm, where loam's water t_fill is far over 120 s,
+  while the sandbox runs at 1.5 cm. A pair over it gets no row in the liquid's block, so it never enters at all; a
+  liquid with no pair anywhere gets no slot. At 1.5 cm: water and brine enter sand, soil and loam; oil (diesel) sand
+  and soil, not loam; crude, honey and mercury nothing.
+- Slots: water 1, then the liquids some grain takes, more wetting first (brine 2, oil 3); at most 8. One table block
+  of (materials + 1) rows per slot, header [dt, px, slot]; one bind group per slot with cfg a/b the block, c the slot,
+  d its column credit. A grain dry or holding the pass's liquid is the pass's; one holding another counts in G with no
+  ROOM, and apply leaves it alone. Density uses the slot's liquid (row word 9).
+- Parity: `JP_PORE_PARITY=1` runs 7d201c7's shader (`shaders/pore_7d201c7.wgsl`) and slot 1's clear, gather and
+  column into their own cells every tick and compares the words. 0 of 1.2e9 words differed over darcy (all eight
+  cases), sandsink (600 ticks), sandstream (300) and pondfront sand (2 x 660). The unit test
+  `water_pairs_are_the_rows_bit_for_bit` covers the table at 1.5 and 10 cm. The extra passes for brine and oil in a
+  water-only world change nothing (no liquid of theirs, no grain holding it, so every budget is 0); they cost a gather
+  over every particle each.
+- `pondfront --liquid oil sand soil` (front at 5 s / 10 s in px, against Green-Ampt with the pair's Ks and psi_f):
+  sand 2 cm 3/3 (GA 0.32/0.47), sand 1 m 4/4 (GA 1.56/2.22), soil 2 cm 3/3 (GA 0.16/0.23), soil 1 m 3/3 (GA
+  0.62/0.88). Mass exact every tick; held oil after 10 s 80, 120, 80, 80 px of oil. Water at the same settings: sand
+  1 m 5/5 (GA 3.03/4.31), 160 px held. The floor of 3 px is the at-once fill of the surface cell, as for water.
+- Mercury and crude on sand, 2 cm and 1 m: 0 units held every tick, mass exact.
+- Not yet: `take_pore`/the wetness read-out reads S with water's density ratio; pour.wgsl's water-content slider
+  stays water; pk-oil-sand's field-capacity check; per-world fluid presence (the passes are per table fluid).
+
 ## Open questions
 
 1. T_once = 120 s for "fills at once". It sets which liquids soak where (diesel into soil at 72 s is the one near
