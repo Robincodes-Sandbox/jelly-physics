@@ -65,6 +65,8 @@ export class Guns {
     holder.append(this.canvas);
     this.name = ORDER[0];
     this.fired = 0;
+    // Shots the engine put in flight: `fire` returns the momentum it launched, zero when nothing left the muzzle.
+    this.launched = 0;
     // What the engine has reported, for the checks: rounds flown, pixels broken, other strikes, and the farthest a round went, px.
     this.stats = { rounds: 0, broke: 0, struck: 0, reach: 0, log: [] };
     // The engine sizes its map of what is loose to the world; without this a round has nothing to fly through.
@@ -101,7 +103,7 @@ export class Guns {
   shoot(h) {
     const row = this.row();
     if (!row) return;
-    this.view.fire(this.index(), h.x, h.y, this.aim);
+    if (this.view.fire(this.index(), h.x, h.y, this.aim) > 0) this.launched++;
     h.shots++;
     this.fired++;
     const size = row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1;
