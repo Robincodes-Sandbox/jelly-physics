@@ -441,7 +441,7 @@ impl GpuMatter {
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
-        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };
+        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind, acc: m.body_friction.then_some(&friction_kept.acc) };
         let mut zero_b = zero_op;
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.

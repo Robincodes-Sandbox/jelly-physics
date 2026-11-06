@@ -226,6 +226,10 @@ pub struct MatterSettings {
     /// which started again under any solid.
     #[serde(default = "body_load")]
     pub body_load: bool,
+    /// The grains' friction stress on bodies (ADR 0104), GPU only: the rows' impulses on a body's faces, which they
+    /// hold at the body's velocity, become the body's push as the projection's pressure does. Off: pressure alone.
+    #[serde(default = "body_load")]
+    pub body_friction: bool,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,
