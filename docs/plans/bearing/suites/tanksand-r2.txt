@@ -1,0 +1,1 @@
+= shoes at rest: on rock -0.000 m, on sand -2.994 m: sinkage 2.994 m; rut 0.935 m (sand top 4.165 behind, 5.100 untouched); speed on sand 0.20 m/s at throttle 0.5; tick 20.14 ms, coupling 1.567 ms, over 5400; reached phase 3
