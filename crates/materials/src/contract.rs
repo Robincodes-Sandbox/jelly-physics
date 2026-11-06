@@ -29,6 +29,8 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "film_w_m2_k",
                 "carries",
                 "carries_share",
+                "pour",
+                "piece",
             ],
         ),
         Family::Granular => (
@@ -46,6 +48,8 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "grain_m",
                 "crystal_density_kg_m3",
                 "solution_density_kg_m3",
+                "pour",
+                "piece",
             ],
         ),
         Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "sparks_per_hit", "debris"]),
@@ -146,6 +150,10 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             }
         } else if m.carries_share != 0.0 {
             return fail("carries_share needs carries".into());
+        }
+        // Clumps and soft pieces (ADR 0100).
+        if let Err(e) = crate::gel::check(m.pour.as_ref(), m.piece.as_ref()) {
+            return fail(e);
         }
         let curve = ["viscosity_cold_pa_s", "temperature_cold_c"].map(|key| named.is_some_and(|r| r.contains_key(key)));
         if curve[0] != curve[1] {

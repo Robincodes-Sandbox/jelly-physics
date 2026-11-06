@@ -4,6 +4,7 @@ use serde::Deserialize;
 
 pub mod air_thermo;
 mod contract;
+pub mod gel;
 mod phase;
 
 pub use phase::Phase;
@@ -159,6 +160,11 @@ pub struct Material {
     pub carries: Option<String>,
     #[serde(default)]
     pub carries_share: f32,
+    /// Clumps from a nozzle and pieces held soft (ADR 0100, `gel.rs`); None for the plain stream and loose matter.
+    #[serde(default)]
+    pub pour: Option<gel::Pour>,
+    #[serde(default)]
+    pub piece: Option<gel::Piece>,
     pub source: String,
 }
 
