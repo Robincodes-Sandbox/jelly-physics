@@ -23,6 +23,8 @@ pub struct Field<'a> {
     pub grain: &'a [usize],
     /// Per particle: moving faster than `FALL_M_S`.
     pub moving: &'a [bool],
+    /// Per particle: holds a liquid in its pores.
+    pub held: &'a [bool],
 }
 
 /// As `view.wgsl`'s: a grain moving faster than this is in flight.
@@ -103,8 +105,14 @@ pub fn filled(f: &Field, i: usize, liquid: &[bool]) -> Fill {
     if grain[i] != 0 {
         return Fill::Grain(grain[i]);
     }
-    if f.wall[i] || liquid[i] {
+    if f.wall[i] {
         return Fill::None;
+    }
+    if liquid[i] {
+        return match pore(f, i, liquid) {
+            0 => Fill::None,
+            g => Fill::Grain(g),
+        };
     }
     let wet = |d: usize| liquid[d] && grain[d] == 0;
     let hits = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|way| meets(f, i, way, &wet, false, REACH_GRAIN));
@@ -143,7 +151,37 @@ pub fn filled(f: &Field, i: usize, liquid: &[bool]) -> Fill {
     if falls && rests && !all {
         return Fill::None;
     }
+    // The liquid met is in a bed's pores: the empty pixel takes the grain that pixel is drawn as.
+    if let Fill::Liquid(d) = best {
+        let g = pore(f, d, liquid);
+        if g != 0 {
+            return Fill::Grain(g);
+        }
+    }
     best
+}
+
+/// As `view.wgsl`'s `pore` (pixel-game-4#216): a pixel of the liquid's body with no grain on it, where every way meets
+/// a wall or a grain at rest within `REACH_GRAIN`, past the liquid and empty pixels, at least one a grain, is water in a
+/// bed's pores, drawn as the nearest grain met (ties below, left, right, up) when that grain holds a liquid. Its
+/// particle index plus one, or 0.
+pub fn pore(f: &Field, i: usize, liquid: &[bool]) -> usize {
+    if !liquid[i] || f.wall[i] || f.grain[i] != 0 {
+        return 0;
+    }
+    let hits = [(0, -1), (-1, 0), (1, 0), (0, 1)].map(|way| meets(f, i, way, &|_| false, true, REACH_GRAIN));
+    if hits.iter().any(|m| m.0 == Met::Nothing) {
+        return 0;
+    }
+    let mut best = (0, usize::MAX);
+    for &(m, k) in &hits {
+        if let Met::Grain(g) = m
+            && k < best.1
+        {
+            best = (g, k);
+        }
+    }
+    if best.0 != 0 && f.held[best.0 - 1] { best.0 } else { 0 }
 }
 
 /// As `view.wgsl`'s `splat_near`: the liquid material splatted within 2 pixels of (x, y), nearest ring first, in the

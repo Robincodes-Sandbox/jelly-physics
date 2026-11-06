@@ -339,12 +339,16 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
         if ((t >> 24u) == 0xfeu) {
             depth += 1u;
         } else if ((fl & LIQUID) == 0u) {
-            // Air, gas or a grain in the liquid is a gap that depth carries across: the column under an underwater
-            // bubble is deep water, not a fresh surface (pixel-game-4#188). Only fixed ground restarts it. A column
-            // with no liquid above holds depth 0, so open air to the sky needs no rule of its own.
+            // Air or gas in the liquid is a gap that depth carries across: the column under an underwater bubble is deep
+            // water, not a fresh surface (pixel-game-4#188). Only fixed ground restarts it. A column with no liquid
+            // above holds depth 0, so open air to the sky needs no rule of its own. A grain under the liquid's material
+            // adds a pixel, one optical depth for every pixel of matter (jp_render light.rs): uncounted, the water
+            // under a stream of sand falling through a pool drew a stream's width paler (pixel-game-4#216).
             if (t != 0u) {
                 depth = 0u;
                 restart = RESTART;
+            } else if (mat != 0u && atomicLoad(&tag[2u * npix() + c]) != 0u) {
+                depth += 1u;
             }
         } else {
             if (k != 0u) { mat = k & 63u; }
@@ -444,6 +448,51 @@ fn fill_way(x: i32, y: i32, dx: i32, dy: i32) -> vec2<u32> {
     return vec2<u32>(0u, 0u);
 }
 
+// Liquid among wet grains (pixel-game-4#216). Sand poured into a pool settles with free water between its grains, a
+// pixel or a few across, and keeps it: where grains are most of a cell's mass the liquid moves with them and only
+// drains down at Darcy's speed (g2p.wgsl `slip`), so a pile under water holds about one water particle to four grains
+// (`sandflecks`). That is water in the bed's pores, a loose packing, which at 1.5 cm a pixel no eye sees as water.
+// A pixel of the liquid's body with no grain on it, where every way meets terrain or a grain at rest within
+// REACH_GRAIN pixels, past the liquid and empty pixels (the reach that closes a grain bed's empty void: a pore of
+// water is the same gap filled), at least one way a grain, is drawn as the nearest grain met (ties below, left, right, up) when that grain holds a
+// liquid: wet sand. A pool over a bed, a pond in a hollow and the water round a falling stream meet nothing one way,
+// and a free drop in dry sand stays water. Grain index plus one, or 0. jp_render `contiguous::pore` is the twin.
+fn pore_way(x: i32, y: i32, dx: i32, dy: i32) -> vec2<u32> {
+    for (var i = 1; i <= REACH_GRAIN; i++) {
+        let a = x + dx * i; let b = y + dy * i;
+        if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { return vec2<u32>(0u, 0u); }
+        let d = u32(b) * ctl.vw + u32(a);
+        if (terrain(d) != 0u) { return vec2<u32>(WALL | (u32(i) << 8u), 0u); }
+        let g = atomicLoad(&tag[2u * npix() + d]);
+        if (g != 0u) {
+            if (length(parts[min(g, P.np) - 1u].v) > FALL_M_S) { return vec2<u32>(0u, 0u); }
+            return vec2<u32>(GRAIN | (u32(i) << 8u), g);
+        }
+    }
+    return vec2<u32>(0u, 0u);
+}
+fn pore(c: u32) -> u32 {
+    if ((atomicLoad(&flags[c]) & LIQUID) == 0u || terrain(c) != 0u || atomicLoad(&tag[2u * npix() + c]) != 0u) { return 0u; }
+    let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
+    // Below and above first: a pool's pixel stops at the second.
+    let dn = pore_way(x, y, 0, -1);
+    if (dn.x == 0u) { return 0u; }
+    let up = pore_way(x, y, 0, 1);
+    if (up.x == 0u) { return 0u; }
+    let lf = pore_way(x, y, -1, 0);
+    if (lf.x == 0u) { return 0u; }
+    let rt = pore_way(x, y, 1, 0);
+    if (rt.x == 0u) { return 0u; }
+    let hits = array<vec2<u32>, 4>(dn, lf, rt, up);
+    var best = 0u; var near = 99u;
+    for (var i = 0u; i < 4u; i++) {
+        if ((hits[i].x & 0xffu) == GRAIN && (hits[i].x >> 8u) < near) { near = hits[i].x >> 8u; best = hits[i].y; }
+    }
+    if (best == 0u) { return 0u; }
+    let w = state[min(best, P.np) - 1u].w;
+    return select(0u, best, (w & 0xff000000u) != 0u && (w & 0x00ffffffu) != 0u);
+}
+
 // Grains rest about one to a pixel, so a pixel-per-grain bed leaves a quarter to a third of its pixels empty and the
 // background shows through (pixel-game-4#46). An empty pixel that is not the liquid's body and is enclosed (`meets`:
 // every way meets a grain, the liquid or terrain) or in a seam (below and above) takes the look of the nearest grain or
@@ -457,7 +506,11 @@ fn fill_way(x: i32, y: i32, dx: i32, dy: i32) -> vec2<u32> {
 fn filled(c: u32) -> vec2<u32> {
     let own = atomicLoad(&tag[2u * npix() + c]);
     if (own != 0u) { return vec2<u32>(GRAIN, own); }
-    if (terrain(c) != 0u || (atomicLoad(&flags[c]) & LIQUID) != 0u) { return vec2<u32>(0u, 0u); }
+    if (terrain(c) != 0u) { return vec2<u32>(0u, 0u); }
+    if ((atomicLoad(&flags[c]) & LIQUID) != 0u) {
+        let g = pore(c);
+        return select(vec2<u32>(0u, 0u), vec2<u32>(GRAIN, g), g != 0u);
+    }
     let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
     // Below and above first: with nothing met on either way, neither rule draws, and most of the air stops here.
     let dn = fill_way(x, y, 0, -1);
@@ -480,6 +533,11 @@ fn filled(c: u32) -> vec2<u32> {
     }
     if (moving == 3u && !all) { return vec2<u32>(0u, 0u); }
     if (best.x == GRAIN && (moving & 2u) != 0u) { best.y |= FLY; }
+    // The liquid met is in a bed's pores: the empty pixel takes the grain that pixel is drawn as.
+    if (best.x == WET) {
+        let g = pore(best.y);
+        if (g != 0u) { best = vec2<u32>(GRAIN, g); }
+    }
     return best;
 }
 const FLY: u32 = 0x80000000u;

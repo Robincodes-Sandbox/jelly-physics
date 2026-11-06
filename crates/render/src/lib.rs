@@ -206,7 +206,8 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
     }
     let dense: Vec<bool> = smooth.iter().map(|&s| s >= SURFACE_THRESHOLD).collect();
     let moving: Vec<bool> = snap.vx_m_s.iter().zip(&snap.vy_m_s).map(|(&vx, &vy)| vx.hypot(vy) > contiguous::FALL_M_S).collect();
-    let field = contiguous::Field { w, h, wall: &wall, grain: &grain, moving: &moving };
+    let held: Vec<bool> = (0..snap.px.len()).map(|k| snap.moisture.get(k).is_some_and(|&t| t > 0.0)).collect();
+    let field = contiguous::Field { w, h, wall: &wall, grain: &grain, moving: &moving, held: &held };
     let liquid = contiguous::seal(&field, &dense);
     for x in 0..w {
         let mut depth = 0usize;
@@ -214,9 +215,12 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
         for y in (0..h).rev() {
             let i = y * w + x;
             if !liquid[i] {
-                // A gap (gas, air, a grain) carries the depth across; only fixed ground restarts it (view.wgsl, #188).
+                // A gap (gas, air) carries the depth across; only fixed ground restarts it (view.wgsl, #188). A grain
+                // under the liquid's material adds a pixel (#216).
                 if wall[i] {
                     depth = 0;
+                } else if mat != 0 && grain[i] != 0 {
+                    depth += 1;
                 }
                 continue;
             }
