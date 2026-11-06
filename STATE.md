@@ -16,6 +16,13 @@
   bit-identical to before (0 of 5.6e9 cell words differ); diesel enters sand and soil, crude/honey/mercury walled out;
   mass exact per liquid. Twarakavi 2009 eq. 7 checked, code matched. Loose ends: take_pore reads oil grains with
   water's density; passes run for every pore liquid, not just those present. Next: those, then M2 (snow, stains).
+- Scout findings, 6 Nov 09:00 (read-only, each is a note on its ticket): #144 debris is viewer-only (debris.js), the
+  start-inside gate at :88 sinks pieces, fix all in debris.js; #198 spawn temperature plan copies `#wet-set`; #195 HDR
+  side buffer + log-luminance reduce + ACES in draw.wgsl fs, ~0.1 ms est.; #180 compaction can use the unused
+  `dilation` slot as ln(V/V_loose); #139 Lu-Likos suction stress from the VG rows, mud past the liquid limit, after
+  cohesion merges; #194 sandsink flake is pore apply's thread-order winners, fix by index; #179 spray's cost is six
+  dispatches per substep over full capacity; #183 cohesion merges clean on master, mechanical conflict with wetting in
+  friction.rs, re-time friction on a quiet machine; #170 honey has no adhesion term, viscosity only slows it.
 - `cohesion` (#183, /b/cohesion/) and `spray` (#179, /b/spray/): Codex finished both, checks pass, in review.
   Spray adds ~5 ms per tick at normal pressure: look at its cost before merging.
 - `objects`: Codex stopped mid 1b at its usage limit; I committed its work as 87575a6 (represented mass per cell,
