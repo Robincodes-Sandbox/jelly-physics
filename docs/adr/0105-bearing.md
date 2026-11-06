@@ -134,6 +134,12 @@ pixels each, held on loose ground by the matter's push alone. The sand heap with
 longer toe. Its extra outflow is everywhere at about 2 s, then widest at the toe and the lower flank, where every grain
 flows during the pour; it stops at once when the pour ends.
 
+Sixth pass: a flat steel skid the tank's shoe length and weight (33 x 8 px, 93 kPa) parked on the same sand holds with
+step 1, 1.5 cm and still, the push equal to its weight. The tank's own push does carry its weight, but on the hull.
+Each of the seven stations takes 0.05-0.2 of its share on 2-8 wet faces, from the first second and at every depth.
+The stations' masks are too small to be a footing; they punch into the sand under the hull. A fix is a footprint that
+tiles the shoe line (`vehicle.rs`, the tank's lane), with step 1 on (docs/plans/bearing.md, sixth pass).
+
 Mass is untouched: velocities and pressures only. No ceiling changes: each round uses the existing PCG iteration
 count and sweep count; the substep cap and the runaway guard (`bounded`) are as they were.
 

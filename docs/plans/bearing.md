@@ -400,6 +400,70 @@ the guess that the kept stress goes into the projection where the pressure is ne
 it does not fit a crest failure. It is not yet a proof: these bands mix depth with distance, and no per-face reading of
 the early impulse at the toe was taken. No fix came out of it, so no code changed beyond the two examples.
 
+### Sixth pass: the skid, the load per station, what a fix needs
+
+Skid (`SKID=8 TANK_AT=175 tanksand 0`, `bearing/tank/x10-skid8-early-{0,1}.txt`). The seven stations are replaced by
+one steel body the length of the shoe line, 33 x 8 px (4.95 x 1.2 m), 6994 kg against the slice's 6514. There is no
+mass override, and 8 px is the nearest depth: 93 kPa against the tank's 87. It is parked on the same fresh sand for
+30 s.
+- Early on, it holds like the plate. It settles 1.5 cm in the first 2 s and does not move again: vy 0.000, cos 1.000.
+  The push is 68,614-68,617 N against a weight of 68,615 N, on 17 wet faces.
+- Early off, it creeps and slows: 8.8 cm by 2 s, 15 cm by 20 s, 19.5 cm by 28 s, vy from -21 to -6 mm/s. The push
+  equals the weight here too. It is nothing like the tank's 3 m in 6 s.
+
+The sand bears 87-93 kPa over a 4.9 m flat footing at x10. The contact is confirmed: the tank sinks because of how
+it touches the sand, not because of the load.
+
+Per station (`STATIONS=1 TANK_AT=175 tanksand 0`, `bearing/tank/x10-stations-early-{0,1}.txt`). The record is the
+matter's push on each body in the coupling's `applied`, read from the example. No engine code was touched, so there
+was nothing to revert. It is in units of a seventh of the slice's weight (9.13 kN), with depth under the surface and
+wet faces.
+
+| | per station (each of 7) | hull | all bodies together, of the weight |
+|---|---|---|---|
+| early on, 1-16 s, sinking | -0.4 to +0.5, mostly 0.05-0.2; 2-8 wet faces | 4.9-8.1 sevenths; 16-36 wet faces | 0.81-1.29 |
+| early off, 1-4 s, sinking | -0.05 to +0.5, mostly 0.1-0.35; 2-6 wet faces | 4.7-5.2; 18-32 wet faces | 0.89-0.96 |
+
+- **The push is not short.** All bodies together carry the weight (0.8-1.3 of it) while the tank sinks. The `loose_n`
+  2-15 kN read last pass counted the stations only; the rest of the weight is on the hull.
+- **The stations carry almost none of it, every one of them.** No particular station drops its load. Each takes
+  0.05-0.2 of its share from the first second, with stray spikes to 0.5. That does not fall as a station sinks: it
+  is as low at -0.6 m as at -2.5 m.
+- **Why.** A station's mask has 2-8 wet faces. Its drawing is a wheel of 2.3 px radius and a shoe of 0.10 m, under
+  the 0.15 m pixel. The mask takes the material at each pixel's centre, so the shoe drops out where no centre falls
+  in it. To carry 9.13 kN on 2-4 faces of 0.15 x 0.15 m would need 400-200 kPa per face. That is a punch, not a
+  footing.
+- **What follows.** The stations push down into the sand ahead of the hull. The hull meets the sand by 1 s, at
+  -0.6 m early and -1 m off, and takes the weight. It then sinks at 5-20 cm/s while the stations keep cutting the
+  sand under it. The skid, with the same weight on one flat face, does not move.
+- **The rear goes first.** The first-listed station leads by up to 1 m (-2.86 against -1.89 m at 14 s early), so the
+  tank sinks rear first, nose up.
+
+What a fix would need. The fix itself is not built here.
+
+1. **A footprint that tiles the shoe line.** The ground must see one continuous flat face about 4.9 m long, as the
+   skid does, not seven punches. Three ways, nearest first:
+   - (a) Draw the stations' masks as tiles the full pitch wide (0.70 m, 4.7 px at x10) and at least a pixel deep at
+     every scale, so their bottoms join.
+   - (b) Add a belt body per track run, on loose ground only. It is a thin flat mask under the stations, which carry
+     their springs onto it. This is the same thing as (a), with one body and not seven.
+   - (c) Let the matter's `push` give small bodies shear, or spread a station's load over the faces it covers.
+   (a) and (b) are in `vehicle.rs`, in the `Drawing` mask and the station layout. Neither touches `push`.
+2. **Mass and the slice's share as they are.** The skid shows the load is fine.
+3. **Step 1 (`matter.bearing_early`) on.** With it off, the skid creeps about 20 cm in 30 s. That is near the plate's
+   off result at 1.5 cm, so a fixed footprint without step 1 would bear the tank but not stop it.
+4. **Checks.**
+   - Parked: the skid's numbers, under 10 cm and stopped.
+   - Driving: the tanksand run.
+   - On rock: the tank courses (#223) unchanged, since rock contacts go through rapier, not the masks.
+
+Where a fix should land:
+- (a) or (b) is a change to the tank's drawing in `vehicle.rs`. That is outside this branch's lane, and it does not
+  conflict with wisp's `push`. It belongs on its own branch off master, in the tank's lane (#223). It needs
+  `bearing_early` first, so either `bearing` merges, or the branch starts from `bearing`.
+- (c) waits for wisp to merge and then goes on a branch from master after it. It would change every small body in
+  the sandbox, not only the tank, so it is the larger change. Keep it in reserve: (a) is the narrow one.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
