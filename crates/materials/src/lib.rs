@@ -200,7 +200,7 @@ pub struct MatterSettings {
     pub slip_drag_coefficient: f32,
     pub friction_iterations: u32,
     pub friction_tolerance_m_s: f32,
-    /// The jam (ADR 0100), GPU only, a game choice: loaded grains inside their yield lose velocity at this rate times
+    /// The jam (ADR 0101), GPU only, a game choice: loaded grains inside their yield lose velocity at this rate times
     /// W / (W + `jam_stress_pa`), W the weight above, times the room left to yield and times 1 - speed / `jam_speed_m_s`.
     /// 0 for none.
     #[serde(default)]

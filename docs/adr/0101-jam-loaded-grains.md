@@ -1,4 +1,4 @@
-# 0100 Jam slow, loaded grains inside their yield (a game choice)
+# 0101 Jam slow, loaded grains inside their yield (a game choice)
 
 2026-11-06, solid, pixel-game-4#230. GPU path only. A game choice, not a law of grains.
 
