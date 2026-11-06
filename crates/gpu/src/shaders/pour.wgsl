@@ -9,14 +9,15 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 struct State { h: f32, w: u32, s: u32, q: i32 }
 struct Mat {
     cap: f32, c: f32, k: f32, eps: f32, h0: f32, tm: f32, h_lo: f32, h_hi: f32,
-    lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, _a: f32, _b: f32, _c: f32,
+    lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, boil: f32, lv: f32, _c: f32,
     _d: vec4<f32>, _e: vec4<f32>, _f: vec4<f32>,
 }
 // np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
-// the holes they leave below the new count and the particles above it that fill them.
+// the holes they leave below the new count and the particles above it that fill them, and the spawn temperature
+// (`set_spawn_temperature`, pixel-game-4#198) as f32 bits, C; the bits of NaN for each row's own.
 struct Count {
     np: atomic<u32>, n: u32, cap: u32, _w: u32,
-    gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, _p: u32,
+    gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, spawn_t: u32,
 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 @group(0) @binding(3) var<storage, read_write> count: array<atomic<u32>>;
@@ -35,6 +36,22 @@ struct Count {
 // counts occupancy): the volume the grid's b1 makes room for (ADR 0061). Cleared before the pour.
 @group(0) @binding(11) var<storage, read_write> src: array<atomic<u32>>;
 
+const NO_TEMP: u32 = 0x7fc00000u;
+const AMBIENT_C: f32 = 20.0;
+
+// The enthalpy a poured particle of m takes: its row's own, or that of the set temperature, the inverse of heat.wgsl's
+// `temp` (which counts from 20 C): either side of the melting point on its form's line, at it mid-plateau; past the
+// boiling point the vapour plateau's width is added, as `boiled` takes it off. Nothing is clamped to the row's form:
+// the heat tick changes the phase of what lands past its limit.
+fn spawn_h(m: Mat) -> f32 {
+    if (live.spawn_t == NO_TEMP) { return m.h0; }
+    let t = bitcast<f32>(live.spawn_t) - AMBIENT_C;
+    if (t == m.tm) { return 0.5 * (m.h_lo + m.h_hi); }
+    var u = t;
+    if (m.lv > 0.0 && t > m.boil) { u = t + m.lv / m.c; }
+    return select(m.h_hi, m.h_lo, u < m.tm) + (u - m.tm) * m.c;
+}
+
 @compute @workgroup_size(256)
 fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -48,7 +65,7 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
         parts[i] = p;
-        state[i] = State(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)].h0, 0u, 0u, 0);
+        state[i] = State(spawn_h(mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)]), 0u, 0u, 0);
         let c = u32(g.y) * P.nx + u32(g.x);
         if (atomicLoad(&count[c]) + atomicAdd(&src[c], 1u) >= 4u) { atomicAdd(&src[P.ncell + c], 1u); }
     }

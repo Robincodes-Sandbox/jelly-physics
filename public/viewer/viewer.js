@@ -198,6 +198,7 @@ function palette(h, gpuPath) {
       $('picked').textContent = name;
       $('picked').style.color = c;
       showSize();
+      showTemp();
     };
     box.append(b);
     if (material === id && !b.disabled && toolFor(mode, id) === mode) b.click();
@@ -229,6 +230,62 @@ function chargeSlider(g) {
     g.view.set_charge(chargeKept);
     $('charge-g-v').textContent = say(chargeKept);
   };
+}
+
+// The spawn temperature bar (pixel-game-4#198): the temperature C a poured or drawn particle starts at, kept across
+// materials and starts. Its steps are these, kept to what suits the picked material, with the material's own phase
+// points added and marked; one set past its limit changes phase on arrival (water over its boiling point flashes to
+// steam, lava under its solidus lands as rock).
+const TEMPS_C = [-20, -5, 0, 20, 40, 80, 95, 200, 600, 1000, 1400];
+let tempKept = null;
+let tempStops = [];
+function tempFor(m) {
+  const edge = m.boil !== null ? m.boil + 150 : m.melt !== null ? m.melt + 300 : 600;
+  const floor = m.melt !== null && m.melt > 100 ? 20 : m.lo;
+  const stops = [{ c: null, say: `default ${Math.round(m.def)} °C` }];
+  const at = new Map();
+  for (const c of TEMPS_C) if (c >= floor && c <= Math.min(edge, m.hi)) at.set(c, { c, say: c === 20 ? '20 °C' : `${c} °C`, mark: false });
+  const mark = (c, word) => {
+    if (c === null || c < m.lo || c > m.hi) return;
+    const e = at.get(c) ?? { c, say: `${c} °C`, mark: true };
+    e.say = `${c} °C ${word}`;
+    e.mark = true;
+    at.set(c, e);
+  };
+  mark(m.melt, m.freezes ? 'freezes' : 'melts');
+  mark(m.boil, 'boils');
+  return stops.concat([...at.values()].sort((a, b) => a.c - b.c));
+}
+function tempSlider() {
+  const el = $('temp-s');
+  if (!el.dataset.made) { slider(el); el.dataset.made = '1'; el.oninput = () => { tempKept = tempStops[Number(el.value)].c; tempApply(); }; }
+  const m = JSON.parse(pane.view.spawn_marks(material));
+  tempStops = tempFor(m);
+  let i = tempStops.findIndex((s) => s.c === tempKept);
+  if (i < 0) { i = 0; tempKept = null; }
+  el.max = tempStops.length - 1;
+  el.marks = tempStops.flatMap((s, k) => (s.mark ? [k] : []));
+  el.value = i;
+  tempApply();
+}
+function tempApply() {
+  const el = $('temp-s');
+  const s = tempStops[Number(el.value)];
+  $('temp-s-v').textContent = s.c === null ? 'default' : s.say;
+  $('temp-s-v').title = s.say;
+  // Off the bar's tools the spawns are the rows' own.
+  pane?.view?.set_spawn_temperature(!$('temp-set').hidden && s.c !== null ? s.c : NaN);
+}
+function showTemp() {
+  $('temp-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw'));
+  if (!$('temp-set').hidden) tempSlider(); else tempApply();
+}
+function stepTemp(d) {
+  if ($('temp-set').hidden) return;
+  const el = $('temp-s');
+  el.value = Math.max(0, Math.min(tempStops.length - 1, Number(el.value) + d));
+  tempKept = tempStops[Number(el.value)].c;
+  tempApply();
 }
 
 // Which of the gun's own settings show: the laser's two sliders, the charge for a gun that carries one.
@@ -452,6 +509,7 @@ async function start(bytes) {
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; guns.pick(gunName); laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
+  showTemp();
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
   if (!view && maps.temp.on) maps.temp.on = false;
@@ -602,7 +660,7 @@ function setMode(m) {
   $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
-  hose.sizes(m === 'drop'); showSize(); dirty = true;
+  hose.sizes(m === 'drop'); showSize(); showTemp(); dirty = true;
 }
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
@@ -673,6 +731,8 @@ addEventListener('keydown', (e) => {
   if (!e.shiftKey && hose.key(e, true)) { dirty = true; return; }
   const k = e.key.toLowerCase();
   if (e.shiftKey) return;
+  if (e.key === '[') stepTemp(-1);
+  if (e.key === ']') stepTemp(1);
   if (k === 'q') setMode('drop');
   if (k === 'b') setMode('draw');
   if (k === 'e') setMode('erase');

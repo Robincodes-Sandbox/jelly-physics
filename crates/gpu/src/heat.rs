@@ -541,6 +541,11 @@ impl Heat {
 
 /// The heat and the air read from the solver, and its tools.
 impl crate::GpuMatter {
+    /// Kilograms a mass unit of vapour is, the grain `State::w` and `boiled_kg` count in (pixel-game-4#198's mass check).
+    pub fn mass_unit_kg(&self) -> f32 {
+        self.heat.air.scale.unit_kg
+    }
+
     /// The air's totals (ADR 0052); waits on the device.
     pub fn air(&self) -> Result<air::AirReading, String> {
         self.heat.air.read(&self.gpu, self.heat.heat_unit, self.heat.air_c())

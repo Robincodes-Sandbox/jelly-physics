@@ -76,7 +76,10 @@ body.phone #palette button[data-shift]::before,body.phone #palette button[data-a
 #picked{display:none}
 .row{display:flex;align-items:center;gap:8px}
 /* The size slider (slider.js): square steps rising left to right, lit up to the size, the size a white square. */
-:is(#laser-set,#charge-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set) .row{margin-top:4px}
+:is(#laser-set,#charge-set,#temp-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set) .row{margin-top:4px}
+#temp-set span[id]{width:92px;white-space:nowrap}
+/* A step where the picked material changes phase (#temp-set). */
+.steps i.mark{box-shadow:0 2px 0 0 var(--temp)}
 #size,.steps{flex:1;min-width:0;height:24px;box-sizing:border-box;display:flex;align-items:flex-end;gap:2px;padding:3px;border:1px solid var(--line);background:var(--bg);cursor:pointer;touch-action:none;outline:none}
 #size:focus-visible,.steps:focus-visible{border-color:var(--erase)}
 #size i,.steps i{flex:1;min-width:0;background:var(--line)}
@@ -232,6 +235,9 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   </div>
   <div id="charge-set" hidden>
     <div class="row" title="the charge a grenade carries, grams of TNT equivalent"><span class="lbl">charge</span><div id="charge-g" class="steps" aria-label="charge"></div><span id="charge-g-v"></span></div>
+  </div>
+  <div id="temp-set" hidden>
+    <div class="row" title="the temperature a poured or drawn particle starts at; [ and ] step it. The lit marks are where this material changes phase, and one set past its limit changes phase on arrival"><span class="lbl">temp</span><div id="temp-s" class="steps" aria-label="spawn temperature"></div><span id="temp-s-v"></span></div>
   </div>
   <div id="gun-keys" hidden>
     <div><b>cursor</b> muzzle</div><div><b>arrows, W A S D</b> aim, as the hose</div><div><b>click</b> one shot</div><div><b>hold</b> fire at the gun's rate, the laser's beam on</div>
