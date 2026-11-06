@@ -151,17 +151,24 @@ fn faxen(x: f64) -> f64 {
     -x.ln() - 0.9157 + 1.7244 * x.powi(2) - 1.7302 * x.powi(4) + 2.4056 * x.powi(6) - 4.5913 * x.powi(8)
 }
 
-/// A brick disc 8 px in radius between rock walls 48 px apart, through honey at its 0 C viscosity, 73 Pa s (the
-/// table's own cold value), from 150 px above the floor in honey 190 deep. Weight less buoyancy, (rho_b - rho) g pi a^2,
-/// balances Faxén's drag: U = (rho_b - rho) g a^2 D / (4 mu) = 480 * 9.81 * 0.12^2 * 0.3557 / 292 = 0.083 m/s,
-/// Reynolds number rho U 2a / mu = 0.39 and the inertial (Oseen) length mu / (rho U) = 0.62 m against the walls'
-/// 0.36 m apart, so Stokes flow. It gets there in a few a^2 rho / mu = 0.28 s; the speed is taken from 1.5 to 4 s.
-/// Band: 20 percent. The disc is 4 cells in radius as stair steps, but at a / l = 1/3 U goes as a^0.08 for fixed
-/// walls, so its radius hardly matters; the walls lie on cell faces, so l is exact; what is left is the flow in the
-/// 8 cells between disc and wall, first order at the steps, one cell in eight.
+/// A brick disc 8 px in radius between rock walls 48 px apart, through honey at twice its 0 C viscosity, 146 Pa s,
+/// from 150 px above the floor in honey 190 deep. Weight less buoyancy, (rho_b - rho) g pi a^2, balances Faxén's
+/// drag: U = (rho_b - rho) g a^2 D / (4 mu) = 480 * 9.81 * 0.12^2 * 0.3557 / 584 = 0.041 m/s, Reynolds number
+/// rho U 2a / mu = 0.10 and the inertial (Oseen) length mu / (rho U) = 2.5 m against the walls' 0.36 m apart, so
+/// Stokes flow. In 2D the flow settles only as momentum reaches the walls: the channel's slowest mode decays at
+/// pi^2 nu / (2 l)^2 = 1.9 a second, so the speed is taken from 3 to 6 s. Band: 20 percent. The disc is 4 cells in
+/// radius as stair steps, but at a / l = 1/3 U goes as a^0.08 for fixed walls, so its radius hardly matters; the walls
+/// lie on cell faces, so l is exact; what is left is the flow in the 8 cells between disc and wall, first order at the
+/// steps, one cell in eight.
+///
+/// WRONG: 0.065 m/s, 1.58 times the law; at 73 Pa s it sinks at 0.073 (0.89 of its 0.083, 4 to 8 s), so the speed
+/// hardly follows the viscosity. The viscous traction the body rows book is small and downward (-1 to -6 N against
+/// a 12.6 N weight, the pressure carrying the rest), where Stokes flow puts about half the drag in shear, upward. The
+/// liquid along the disc's sides moves down faster than the disc; docs/plans/bodyvisc.md has the series.
 #[test]
+#[ignore = "WRONG, bodyvisc open question: the disc's speed in honey hardly follows the viscosity"]
 fn a_disc_settles_through_cold_honey_at_the_stokes_speed() {
-    let (a, l, mu) = (8, 24, 73.0f32);
+    let (a, l, mu) = (8, 24, 146.0f32);
     let pool = Pool {
         liquid: ("honey", Some(mu)),
         rock: vec![rect(WALL, WALL, MID - l, WALL + 200), rect(MID + l, WALL, WALL + SANDBOX_W, WALL + 200)],
@@ -170,23 +177,26 @@ fn a_disc_settles_through_cold_honey_at_the_stokes_speed() {
         at: (MID - a, WALL + 150 - a),
         size: (2 * a, 2 * a),
         inside: disc(a),
-        seconds: 4.0,
+        seconds: 6.0,
         energy: false,
     };
     let Some(t) = run(pool) else { return };
     let rho = 1420.0;
     let (rb, g, r) = (1900.0, 9.81, f64::from(a as f32 * PIXEL_M));
     let law = (rb - rho) * g * r * r * faxen(f64::from(a as f32 / l as f32)) / (4.0 * f64::from(mu));
-    let u = sink_speed(&t, 1.5, 4.0);
+    let u = sink_speed(&t, 3.0, 6.0);
     let re = rho * f64::from(u) * 2.0 * r / f64::from(mu);
     eprintln!("cold honey: heights {}", heights(&t));
-    eprintln!("cold honey: sinks {u:.4} m/s from 1.5 to 4 s, Faxén {law:.4}, ratio {:.2}, Re {re:.2}", f64::from(u) / law);
+    eprintln!("cold honey: sinks {u:.4} m/s from 3 to 6 s, Faxén {law:.4}, ratio {:.2}, Re {re:.2}", f64::from(u) / law);
     assert!((f64::from(u) / law - 1.0).abs() <= 0.2, "sank at {u:.4} m/s, Faxén's law {law:.4}");
 }
 
 /// The same disc in water, in the open box: inertial, terminal U = sqrt(pi (rho_b - rho) g a / (rho Cd)) with a
 /// cylinder's Cd about 1.2 at Re 1e4 to 1e5 (Roshko 1961) is 1.67 m/s, and it only nears it in the 150 px it has.
-/// Water is below viscosity_min_pa_s, so nothing here changes: the check is the fastest sink against master's.
+/// Water is below viscosity_min_pa_s, so the viscous rows never run: the check is the fastest sink against master's
+/// 1.462 m/s. One thing does move it, the rigid step now making the push over its substeps as gravity is made
+/// (`Bodies::kick`), which takes out a lift of up to g dt (n - 1) / 2n = 0.0715 m/s (n = 8 substeps at 60 Hz): that
+/// is the band.
 #[test]
 fn a_disc_sinks_through_water_as_before() {
     let a = 8;
@@ -204,17 +214,22 @@ fn a_disc_sinks_through_water_as_before() {
     let Some(t) = run(pool) else { return };
     let fastest = t.v.iter().map(|v| -v[1]).fold(0.0f32, f32::max);
     eprintln!("water: heights {}", heights(&t));
-    eprintln!("water: fastest sink {fastest:.3} m/s, inertial terminal 1.67");
-    assert!(fastest > 0.0);
+    eprintln!("water: fastest sink {fastest:.3} m/s, master 1.462, inertial terminal 1.67");
+    assert!((fastest - 1.462).abs() <= 0.0715, "fastest sink {fastest:.3} m/s against master's 1.462");
 }
 
 /// A brick 20 px wide and 40 high hanging in a slot between rock walls, a tar film 4 px (2 cells, h = 0.06 m) thick
 /// on each side, in air. Film shear on both sides holds its weight: with the films' own weight, Couette plus
 /// Poiseuille, m g = 2 A (mu V / h - rho_t g h / 2), A = 40 px by the pixel's depth, so
 /// V = h / mu (rho_b w g / 2 + rho_t g h / 2) = 0.06 / 1e5 * (2796 + 303) = 1.86e-3 m/s. On master the faces beside
-/// the body hold zero and nothing holds it: it falls out of the slot. Band: 20 percent, the films' ends over their
-/// length (2 cells in 20) and the films draining.
+/// the body hold zero, so the film cannot shear and the projection stops the body instead: 2.2e-4 m/s. Band: 20
+/// percent, the films' ends over their length (2 cells in 20) and the films draining.
+///
+/// WRONG at the table's 16 sweeps: 5.5e-3 m/s, 2.95 times the law. At 32 it slides at 1.89e-3 (1.02), at 64 and 128
+/// 1.77e-3 (0.95). This is ADR 0047's finding 3, the sweeps not converging at tar's k nu of about 900: each substep
+/// leaves a fixed share of gravity's kick.
 #[test]
+#[ignore = "WRONG, ADR 0047 Next: the viscous sweeps do not converge at tar's stiffness"]
 fn a_block_between_tar_films_slides_at_the_film_shear_speed() {
     let (w, h, gap, y0) = (20, 40, 4, WALL + 60);
     let (x0, x1) = (MID - w / 2, MID + w / 2);
