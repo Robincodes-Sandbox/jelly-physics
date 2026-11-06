@@ -59,7 +59,7 @@ try {
   const geo = await page.evaluate(() => ({ x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
   // The stand cannot put a muzzle this near the floor: it is laid from as low as it goes onto the flank point the level line struck.
   const m = await mountAt(page, { x: pre.mx + geo.x0, y: pre.y + geo.y0, deg: 0, gun, aimAt: [pre.pile.flank + geo.x0, pre.y + geo.y0] });
-  console.log('mount', JSON.stringify({ muzzle_off_px: +m.off.toFixed(2), bore: +m.bore.toFixed(2) }));
+  console.log('mount', JSON.stringify({ muzzle_off_px: +m.off.toFixed(2), bore: +m.bore.toFixed(2), muzzle_from_flank_px: [+(m.muzzle[0] - geo.x0 - pre.pile.flank).toFixed(1), +(m.muzzle[1] - geo.y0 - pre.y).toFixed(1)] }));
   const r = await page.evaluate(async ({ MOVING_M_S, y }) => {
     const g = globalThis.jpGuns, v = g.view;
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
