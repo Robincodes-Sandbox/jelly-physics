@@ -62,7 +62,7 @@ export class Debris {
       t: Infinity, clock: '', age: 0, flight: 0, wetAt: -1, wet: 0, phi: 0, seeded: false, out: false, down: false, dead: false, hidden: false,
     });
     const T = globalThis.jpDebrisTrace;
-    if (T) T.rec.push([this.count, 'spawn', x, y, performance.now(), T.occs.length - 1, mat, d]);
+    if (T) T.rec.push([this.count, 'spawn', x, y, performance.now(), T.occs.length - 1, mat, d, vx, vy]);
   }
 
   // Ends the settled piece with the least time left, if any. True when one made room.

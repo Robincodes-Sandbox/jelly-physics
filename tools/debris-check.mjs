@@ -235,6 +235,7 @@ try {
     // record before it settled or died, and its age when it settled (time from seeding, so in the air).
     const flight = { rise: [], range: [], air: [] };
     let up5 = 0, up20 = 0;
+    const still = { n: 0, up: 0, v: [], dug: [], age: [], y0: [], sy: [], over: [], el: [], blk: [], above: [], newOcc: 0, arrived: 0, clearV: [] }, rising = { n: 0, up: 0, v: [], dug: [], age: [], y0: [], sy: [], over: [], el: [], blk: [], above: [], newOcc: 0, arrived: 0, clearV: [] };
     for (const [, rs] of by) {
       const fl = rs.filter((q) => q[1] === 'flying' && q[6] === 1);
       if (!fl.length) continue;
@@ -244,6 +245,26 @@ try {
       if (top - y0 >= 20) up20++;
       const st = rs.find((q) => q[1] === 'settle');
       if (st) flight.air.push(st[8]);
+      const sp = rs.find((q) => q[1] === 'spawn');
+      if (sp && sp[8] !== undefined) {
+        const k = top - y0 < 1 ? still : rising;
+        k.v.push(Math.hypot(sp[8], sp[9])); k.up += sp[9] > 0 ? 1 : 0; k.n++;
+        k.dug.push(Math.hypot(x0 - sp[2], y0 - sp[3])); k.age.push(st ? st[8] : NaN); k.y0.push(y0); k.sy.push(sp[3]); k.el.push(Math.atan2(sp[9], Math.abs(sp[8])) * 57.3);
+        const fo = T.occs[fl[0][5]];
+        if (fo) {
+          const L = Math.hypot(sp[8], sp[9]) || 1; let blk = 0, above = 0;
+          for (let i = 1; i <= 6; i++) if (sol(fo, x0 + (sp[8] / L) * i, y0 + (sp[9] / L) * i)) { blk++; }
+          for (let i = 1; i <= 30; i++) if (sol(fo, x0, y0 + i)) above++;
+          k.blk.push(blk); k.above.push(above); if (!blk) k.clearV.push(Math.hypot(sp[8], sp[9]));
+        }
+        if (st && fo) {
+          const so2 = T.occs[st[5]]; let was = 0, now = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (sol(fo, st[2] + dx, st[3] + dy)) was++; if (so2 && sol(so2, st[2] + dx, st[3] + dy)) now++; }
+          k.newOcc += st[5] !== fl[0][5] ? 1 : 0; k.arrived += was === 0 && now > 0 ? 1 : 0;
+        }
+        const so = st && T.occs[st[5]];
+        if (so) { let b = 4; while (b < 400 && sol(so, st[2], b)) b++; k.over.push(st[3] - b); }
+      }
     }
     const q9 = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? +a[Math.round((a.length - 1) * 0.9)].toFixed(2) : null; };
     const flights = {
@@ -252,6 +273,7 @@ try {
       rangePx: { median: med(flight.range), p90: q9(flight.range), max: max(flight.range) },
       airSec: { median: med(flight.air), p90: q9(flight.air), max: max(flight.air) },
       screenPxPerWorldPx: +(document.querySelector('.pane canvas:not(.over)').getBoundingClientRect().width / w).toFixed(2),
+      byRise: Object.fromEntries([['under1px', still], ['rose', rising]].map(([k, o]) => [k, { n: o.n, launchedUp: o.up, launchMs: { median: med(o.v), p90: q9(o.v) }, spawnToOpenPx: { median: med(o.dug), p90: q9(o.dug) }, settleAgeS: { median: med(o.age.filter((a) => a === a)) }, openY: { p10: med(o.y0.slice().sort((a, b) => a - b).slice(0, Math.max(1, o.y0.length / 5 | 0))), median: med(o.y0), max: max(o.y0) }, spawnY: { median: med(o.sy) }, elevDeg: { p10: o.el.length ? +[...o.el].sort((a, b) => a - b)[o.el.length / 10 | 0].toFixed(1) : null, median: med(o.el), p90: q9(o.el) }, settledOnNewMap: o.newOcc, matterArrivedAtRest: o.arrived, rayClearLaunchMs: { median: med(o.clearV), p90: q9(o.clearV), underRest: o.clearV.filter((v) => v < 0.54).length }, rayBlocked6px: { median: med(o.blk), any: o.blk.filter((v) => v > 0).length }, solidAbove30px: { median: med(o.above), p90: q9(o.above) }, settleOverBedPx: { median: med(o.over), p90: q9(o.over), over2: o.over.filter((v) => v > 2).length } }])),
       launchMs: { median: med(E.fragV ?? []), p90: q9(E.fragV ?? []), max: max(E.fragV ?? []) },
       fragsPerStrike: (E.strikes ?? []).map((k) => JSON.parse(k[1])['5'] ?? 0).filter((n) => n > 0),
     };
