@@ -12,6 +12,7 @@ pub mod guns;
 pub mod heave;
 pub mod impact;
 pub mod laser;
+pub mod object;
 pub mod place;
 pub mod rng;
 pub mod rocket;
@@ -62,8 +63,12 @@ pub struct Props {
     pub impact_pa: f32,
     /// Energy a cubic metre takes to dig out under a blast, J/m³; zero for `impact_pa` (pixel-game-4#89).
     pub crater_pa: f32,
+    /// Mean sparks a rifle round's whole energy throws off this, at the reference energy (pixel-game-4#206).
+    pub sparks_per_hit: f32,
     pub density_kg_m3: f32,
     pub restitution: f32,
+    /// Coulomb coefficient, tan of the registered friction angle.
+    pub friction_mu: f32,
     /// What a broken pixel of this becomes.
     pub debris: Option<u16>,
     /// Dynamic viscosity of a liquid, Pa s: what its drag on a round depends on beside its density.
@@ -84,8 +89,10 @@ impl Props {
         Some(Props {
             impact_pa: m.impact_pa,
             crater_pa: m.crater_pa,
+            sparks_per_hit: m.sparks_per_hit,
             density_kg_m3: m.density_kg_m3,
             restitution: m.restitution,
+            friction_mu: jp_base::dmath::tan(m.friction_angle_deg * jp_base::dmath::DEG),
             debris,
             viscosity_pa_s: m.viscosity_pa_s,
             specific_heat_j_kg_k: m.specific_heat_j_kg_k,
@@ -101,6 +108,25 @@ pub const OUTSIDE: Cell = Cell { kind: Kind::Ground, material: 1 };
 
 /// The world as the game reaches it. Only [`at`](Matter::at) is asked inside the world; [`cell`] answers outside.
 pub trait Matter {
+    /// The same material table as the matter solver, for material-mask mass properties.
+    fn table(&self) -> &jp_materials::Table;
+    /// Transfer the only mask owner into the shell's calm rigid/pressure solver, or return ownership on refusal.
+    fn body_insert(&mut self, mask: jp_bodies::Mask, _pose: jp_bodies::Pose) -> Result<u32, jp_bodies::Mask> {
+        Err(mask)
+    }
+    fn body_state(&self, _id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
+        None
+    }
+    fn body_mask(&self, _id: u32) -> Option<&jp_bodies::Mask> {
+        None
+    }
+    fn body_take(&mut self, _id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        None
+    }
+    /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
+    fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {
+        object::ThermalReply::default()
+    }
     /// The world's size in pixels.
     fn size(&self) -> (i32, i32);
     /// One pixel's side, m.
@@ -216,7 +242,7 @@ impl Play {
     /// A grenade of the first fused gun set at rest at (x, y) with `fuse_s` to go.
     pub fn lob(&mut self, x: f32, y: f32, fuse_s: f32) {
         if let Some(g) = self.guns.iter().position(|g| g.fuse_s.is_some()) {
-            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s);
+            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s, self.guns[g].object.as_ref().expect("fused gun row").mass_units);
         }
     }
 

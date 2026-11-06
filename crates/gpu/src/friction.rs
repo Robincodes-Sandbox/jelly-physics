@@ -16,13 +16,16 @@ pub(crate) struct Bufs<'a> {
     pub phi: &'a wgpu::Buffer,
 }
 
-/// Per material id as `friction.wgsl` reads it: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's last
-/// word the reference density.
+/// Per material id as `friction.wgsl` reads it, two each: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's
+/// last word the reference density; then the compression line (ADR 0102), (b, 1/sigma_c, least J, 1 + e0), zero for none.
 fn mats(table: &Table, rho_ref: f32) -> Vec<[f32; 4]> {
     let mut out: Vec<[f32; 4]> = (0..=table.len() as u16)
-        .map(|id| match table.get(MaterialId(id)) {
-            Some(m) if m.family == Family::Granular => [1.0, sin(m.friction_angle_deg * DEG), m.cohesion_pa, m.permeability_m2],
-            _ => [0.0; 4],
+        .flat_map(|id| match table.get(MaterialId(id)) {
+            Some(m) if m.family == Family::Granular => [
+                [1.0, sin(m.friction_angle_deg * DEG), m.cohesion_pa, m.permeability_m2],
+                m.compaction().map_or([0.0; 4], |l| [l.b, 1.0 / l.sigma_c, l.j_min, l.voids]),
+            ],
+            _ => [[0.0; 4]; 2],
         })
         .collect();
     out[0] = [0.0, 0.0, 0.0, rho_ref];
@@ -72,7 +75,7 @@ pub(crate) fn ops(
     let bufs = [b.parts, b.count, b.kind, b.cell, b.vel, b.phi, &gsum, &fr, &acc, &mats];
     let bind = gpu.bind(&m, cfg, params, &bufs);
     let mut ops = vec![zero(gpu, &gsum, 4 * nc)];
-    for (name, n) in [("gather", capacity), ("column", nx), ("corners", nn), ("faces", nf), ("begin", nc + nn), ("apply", nf)] {
+    for (name, n) in [("gather", capacity), ("column", nx), ("compact", capacity), ("corners", nn), ("faces", nf), ("begin", nc + nn), ("apply", nf)] {
         ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
     }
     let sweep = gpu.pipe(&m, "sweep");

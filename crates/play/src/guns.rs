@@ -27,21 +27,14 @@ pub struct Gun {
     pub frag_speed_m_s: f32,
     #[serde(default = "frag_mm")]
     pub frag_diameter_mm: f32,
-    /// The fuse starts on the first thing the grenade touches, not when it is fired.
-    #[serde(default)]
-    pub fuse_on_contact: bool,
-    /// It embeds where its Poncelet depth passes this share of its diameter; zero, it never does.
-    #[serde(default)]
-    pub embed_share: f32,
     /// Explosive it carries, g TNT equivalent; zero, it only bursts into its fragments.
     #[serde(default)]
     pub charge_g: f32,
-    /// It stops where it first strikes, whatever it strikes, its nose seated there for the fuse: an impact fuze.
-    #[serde(default)]
-    pub impact_fuze: bool,
     /// A rocket's motor (pixel-game-4#112), if it has one.
     #[serde(default)]
     pub motor: Option<crate::rocket::Motor>,
+    #[serde(default)]
+    pub object: Option<crate::object::Row>,
     /// Marker smoke laid along a grenade's path in flight, soot kg and heat J a metre, as puffs this wide, m (a game
     /// choice, so the round can be followed; flight.rs `trail`).
     #[serde(default)]
@@ -77,6 +70,7 @@ pub struct At {
 /// (Froude: the same arc in pixels under the same gravity). Fragments keep their speed (Gurney's: set by the ratio
 /// of charge to case, not the size) and take k^3 the mass. The trail's soot and heat a metre go as its section, k^2. A
 /// motor's propellant goes as the mass and its exhaust as the speeds, so its push keeps the same share of the weight.
+/// The flying object row goes the same way: mass k^3, lengths k, times sqrt(k).
 /// At k = 1 the row is unchanged.
 pub fn at_scale(g: &Gun, k: f32) -> Gun {
     let mut g = g.clone();
@@ -97,7 +91,7 @@ pub fn at_scale(g: &Gun, k: f32) -> Gun {
     g.trail_heat_j_m *= l * l;
     g.trail_radius_m *= l;
     if let Some(mo) = &mut g.motor {
-        mo.propellant_kg *= m;
+        mo.propellant_units = units_at(mo.propellant_units, k);
         mo.booster_kg *= m;
         mo.exhaust_m_s *= v;
         mo.burn_s *= v;
@@ -105,8 +99,27 @@ pub fn at_scale(g: &Gun, k: f32) -> Gun {
         mo.plume_m *= l;
         mo.tube_m *= l;
     }
+    // The flying object (ADR 0096): its mass in units by k^3 exactly, its length and arming distance k, its fuze's
+    // delay and self-destruct by Froude's clock. Cook-off, the casing's share and the thermal rows are the material's.
+    if let Some(o) = &mut g.object {
+        o.mass_units = units_at(o.mass_units, k);
+        o.length_m *= l;
+        o.arming_m *= l;
+        o.delay_s *= v;
+        o.self_destruct_s *= v;
+    }
     g.label = g.at.iter().find(|a| (a.scale - k).abs() < 1e-3 * k).map_or_else(|| format!("{} x{k}", g.name), |a| a.label.clone());
     g
+}
+
+/// `u` mass units at world scale `k`: k^3 times, in integers when k is a whole number so mass stays exact.
+fn units_at(u: u64, k: f32) -> u64 {
+    if k.fract() == 0.0 && k >= 1.0 {
+        let k = k as u64;
+        u.checked_mul(k * k * k).expect("mass units overflow at this world scale")
+    } else {
+        (u as f64 * f64::from(k).powi(3)).round() as u64
+    }
 }
 
 fn one() -> f32 {
@@ -135,6 +148,12 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
         let finite = [g.rate_hz, g.mass_kg, g.speed_m_s, g.spread_rad, g.frag_mass_kg, g.frag_speed_m_s, g.propellant_g, g.frag_diameter_mm]
             .iter()
             .all(|v| v.is_finite() && *v >= 0.0);
+        if g.object.as_ref().is_some_and(|o| !o.valid()) {
+            return Err(format!("guns.toml: {} object row invalid", g.name));
+        }
+        if g.fuse_s.is_some() != g.object.is_some() {
+            return Err(format!("guns.toml: {} fused gun requires an object row", g.name));
+        }
         if g.motor.as_ref().is_some_and(|m| !m.valid(g.mass_kg)) {
             return Err(format!("guns.toml: {}'s motor has a value out of range", g.name));
         }
@@ -143,6 +162,8 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
             || g.mass_kg <= 0.0
             || g.diameter_mm <= 0.0
             || g.pellets == 0
+            || g.pellets > 16
+            || g.frags > 64
             || g.fuse_s.is_some_and(|f| !(f.is_finite() && f >= 0.0))
         {
             return Err(format!("guns.toml: {} has a value out of range", g.name));
@@ -221,6 +242,13 @@ mod tests {
         let x10 = at_scale(l, 10.0);
         assert!((x10.charge_g / l.charge_g - 1000.0).abs() < 0.1 && (x10.speed_m_s / l.speed_m_s - 10f32.sqrt()).abs() < 1e-4);
         assert!((x10.diameter_mm - 400.0).abs() < 1e-3 && x10.frag_speed_m_s == l.frag_speed_m_s && !x10.label.is_empty());
+        let (o, o10) = (l.object.as_ref().unwrap(), x10.object.as_ref().unwrap());
+        assert_eq!(o10.mass_units, o.mass_units * 1000);
+        assert!((o10.length_m / o.length_m - 10.0).abs() < 1e-4 && (o10.self_destruct_s / o.self_destruct_s - 10f32.sqrt()).abs() < 1e-4);
+        let r = g.iter().find(|g| g.name == "rocket").unwrap();
+        let r1000 = at_scale(r, 1000.0);
+        assert_eq!(r1000.motor.as_ref().unwrap().propellant_units, r.motor.as_ref().unwrap().propellant_units * 1_000_000_000);
+        assert_eq!(r1000.object.as_ref().unwrap().mass_units, r.object.as_ref().unwrap().mass_units * 1_000_000_000);
     }
 
     #[test]
