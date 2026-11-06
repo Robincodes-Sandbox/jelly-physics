@@ -1,8 +1,10 @@
 //! The material table and solver settings, loaded from TOML with units in the key names (ADR 0003).
 
+pub use compaction::Line;
 use serde::Deserialize;
 
 pub mod air_thermo;
+mod compaction;
 mod contract;
 mod phase;
 
@@ -146,6 +148,16 @@ pub struct Material {
     /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
     #[serde(default)]
     pub permeability_m2: f32,
+    /// Compaction (ADR 0096, `compaction.rs`): the void ratio at the row's density, the compression index, the
+    /// stress where the line bends, Pa, and the densest it packs. Zero index: it does not compact.
+    #[serde(default)]
+    pub void_ratio: f32,
+    #[serde(default)]
+    pub compression_index: f32,
+    #[serde(default)]
+    pub compression_stress_pa: f32,
+    #[serde(default)]
+    pub dense_density_kg_m3: f32,
     #[serde(default)]
     pub debris: Option<String>,
     /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid

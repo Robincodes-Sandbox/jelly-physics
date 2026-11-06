@@ -17,13 +17,16 @@ fn kind_at(i: i32, j: i32) -> u32 {
     return kind[u32(j) * P.nx + u32(i)];
 }
 
-// A cell is MATTER at `fill` of its rest volume: four pixels, so occupancy is count / 4.
+// A cell's occupancy: four loose pixels fill it, less the volume compacted grains gave up (ADR 0096, `p2g.wgsl`).
+fn occupancy(c: u32) -> f32 { return (f32(count[c]) - f32(acc[3u * (nu() + nv()) + c]) / FX) * 0.25; }
+
+// A cell is MATTER at `fill` of its rest volume.
 @compute @workgroup_size(256)
 fn classify(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= P.ncell) { return; }
     var k = AIR;
-    if (solid[c] != 0u || rest[c] != 0u) { k = SOLID; } else if (f32(count[c]) * 0.25 >= P.fill) { k = MATTER; }
+    if (solid[c] != 0u || rest[c] != 0u) { k = SOLID; } else if (occupancy(c) >= P.fill) { k = MATTER; }
     kind[c] = k;
 }
 
@@ -84,7 +87,7 @@ fn rhs(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = c % P.nx; let j = c / P.nx;
     let fu = j * (P.nx + 1u) + i;
     let fv = nu() + j * P.nx + i;
-    let occ = f32(count[c]) * 0.25;
+    let occ = occupancy(c);
     var b = -(vel[fu + 1u] - vel[fu] + vel[fv + P.nx] - vel[fv]);
     if (P.pour_sub > 0u) { b += min(f32(src[P.ncell + c]) * 0.25, max(occ - 1.0, 0.0)) * P.h / (f32(P.pour_sub) * P.dt); }
     b1[c] = b;

@@ -5,6 +5,7 @@
 //! Reads: particles, fixed world pixels (as solid boundaries). Writes: particles only.
 
 mod band;
+pub mod compact;
 mod elastoplastic;
 mod granular;
 mod grid;
@@ -101,6 +102,9 @@ pub struct MatterSolver {
     mac: Mac,
     warm: granular::Warm,
     shift: Vec<[f32; 4]>,
+    /// Compaction (ADR 0096): each material's line, and each particle's volume over a loose pixel's this substep.
+    lines: Vec<Option<jp_materials::Line>>,
+    ratio: Vec<f32>,
     slip: Vec<f32>,
     u_old: Vec<f32>,
     v_old: Vec<f32>,
@@ -211,7 +215,9 @@ impl MatterSolver {
         if let Some(l) = elastic {
             elastoplastic::stress_shift(&world.particles, l, dt, 2.0 * params.pixel_size_m, &mut self.shift);
         }
-        mac.particle_to_grid(&world.particles, &self.shift);
+        self.lines = compact::lines(table);
+        let compacts = compact::ratios(&world.particles, &self.lines, &mut self.ratio);
+        mac.particle_to_grid(&world.particles, &self.shift, &self.ratio);
         lap(ms, 0);
         // The FLIP fraction a substep keeps: a particle's own motion relaxes to the grid's over flip_relax_s, so the
         // damping is the same however many substeps a tick takes. Implicit Euler, no platform exp.
@@ -220,7 +226,7 @@ impl MatterSolver {
         if flip > 0.0 {
             mac.extrapolated_copy(3, &mut self.u_old, &mut self.v_old);
         }
-        mac.classify(world, table, params);
+        mac.classify(world, table, params, &self.ratio);
         if let Some(pr) = probe.as_mut() {
             pr.snapshot(mac);
         }
@@ -248,6 +254,10 @@ impl MatterSolver {
         let frictional = params.settings.granular_model == GranularModel::Frictional;
         if frictional {
             granular::friction(mac, &mut self.warm, dt, params.gravity_m_s2.abs(), params.settings.friction_iterations, params.settings.friction_tolerance_m_s);
+        }
+        if compacts {
+            let load = granular::overburden(mac, params.gravity_m_s2.abs());
+            compact::update(mac, &mut world.particles, &self.lines, &load);
         }
         mac.enforce_solids();
         // ADR 0020: part of the frictional model. The elastoplastic model's bands were measured with these faces

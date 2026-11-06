@@ -191,7 +191,8 @@ impl Mac {
 
     /// Solid pixels from the world: every world pixel is fixed, terrain and settled matter alike (ADR 0019); cells from
     /// solids and particle volume; per-cell density and grain constants.
-    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams) {
+    /// `ratio` is per particle its volume over a loose pixel's (ADR 0096).
+    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams, ratio: &[f32]) {
         let w = 2 * self.nx;
         // Chunk by chunk over the overlap with the box, a row slice at a time; `solid_px` starts false.
         let fixed: Vec<bool> = (0..=table.len()).map(|m| m != 0).collect();
@@ -236,7 +237,7 @@ impl Mac {
                 self.mixed[c] = true;
             }
             self.cmass[c] += p.mass_kg[k];
-            self.cvol[c] += vol;
+            self.cvol[c] += vol * ratio.get(k).copied().unwrap_or(1.0);
             if let Some(m) = rated {
                 // The strain rate from this substep's scatter, as viscosity_mu.wgsl.
                 let gd = self.scattered_rate(p.x_m[k], p.y_m[k]);

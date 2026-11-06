@@ -174,7 +174,7 @@ fn corner_limit(mac: &Mac, load: &[f32], g: f32, i: isize, j: isize) -> (f32, bo
 }
 
 /// The weight of the matter above each cell's centre, Pa, down the run of matter cells from the top of its column.
-fn overburden(mac: &Mac, g: f32) -> Vec<f32> {
+pub(crate) fn overburden(mac: &Mac, g: f32) -> Vec<f32> {
     let (nx, ny, h) = (mac.nx, mac.ny, mac.h);
     let mut load = vec![0.0f32; nx * ny];
     // Row by row from the top, a running weight per column; a column that leaves the visited span (air) restarts.
