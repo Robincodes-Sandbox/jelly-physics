@@ -396,9 +396,12 @@ fn used(r: u32) -> f32 {
 // the grains' velocity and affine terms by keep, not the position correction (it carries no momentum). The rows,
 // swept a fixed number of times, leave a tall heap creeping and swaying without end; this holds slow, loaded grains inside
 // their yield where they lie. The free surface (no weight), a falling clump (air under it), grains at yield
-// (flowing, avalanching), fast grains (thrown, falling, splashing) and grains with liquid in their pores (a sea's
-// bed, melting snow: held, they move the water over them) keep their motion. It only slows grains, so it
+// (flowing, avalanching), fast grains (thrown, falling, splashing) and grains with liquid in their pores or beside
+// them (a sea's bed and shore, melting snow: held, they move the water) keep their motion. It only slows grains, so it
 // adds no energy, and it moves no mass.
+// Matter that is not dry grain: a liquid's cell, or grains with liquid in their pores.
+fn wet(c: u32) -> bool { return kind[c] == MATTER && (!granular(c) || pore_liquid(c)); }
+
 @compute @workgroup_size(256)
 fn jam(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -406,9 +409,10 @@ fn jam(@builtin(global_invocation_id) id: vec3<u32>) {
     let on = atomicLoad(&gsum[4u * P.ncell + c]) == 1;
     atomicStore(&gsum[4u * P.ncell + c], 0);
     if (!on || !granular(c) || pore_liquid(c)) { return; }
+    let i = c % P.nx; let j = c / P.nx;
+    if ((i > 0u && wet(c - 1u)) || (i + 1u < P.nx && wet(c + 1u)) || (j > 0u && wet(c - P.nx)) || (j + 1u < P.ny && wet(c + P.nx))) { return; }
     let jm = mats[arrayLength(&mats) - 1u];
     let w = max(cell_law(c).w, 0.0);
-    let i = c % P.nx; let j = c / P.nx;
     let fu = j * (P.nx + 1u) + i;
     let fv = nu() + c;
     let speed = length(0.5 * vec2<f32>(vel[fu] + vel[fu + 1u], vel[fv] + vel[fv + P.nx]));
