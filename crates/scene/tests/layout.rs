@@ -19,10 +19,11 @@ fn cut(sim: &mut Sim, rect: PixelRect) -> jp_sim::Detached {
     sim.detach(&[rect])
 }
 
-/// Layout metres to world pixels at the play pixel's fit.
+/// Layout metres to world pixels at the play pixel's fit, each edge on a whole 2 px cell as the layout lays it.
 fn at(laid: &Laid, x_m: f32, y_m: f32) -> (i32, i32) {
     let o = jp_scene::scenes::WALL;
-    ((x_m * laid.px_per_m).round() as i32 + o, (y_m * laid.px_per_m).round() as i32 + o)
+    let px = |m: f32| ((m * laid.px_per_m / 2.0).round() * 2.0) as i32 + o;
+    (px(x_m), px(y_m))
 }
 
 #[test]
@@ -60,13 +61,13 @@ fn nothing_falls_until_something_is_cut() {
 #[test]
 fn an_edge_hit_on_the_concrete_drops_its_end() {
     let (mut sim, laid) = platforms(PLAY_PIXEL_M);
-    // Concrete over the chasm, x 21..33 m at 17..18.2 m, anchors to 31.5 m: a cut at 32 m drops 32.3..33 m.
+    // Concrete over the chasm, x 21..35 m at 17..18.2 m, anchors to 28.5 m: a cut at 32 m drops 32.3..35 m.
     let (x, y) = at(&laid, 32.0, 17.0);
     let (_, top) = at(&laid, 0.0, 18.2);
     let d = cut(&mut sim, PixelRect { x0: x, y0: y - 1, x1: x + 2, y1: top + 1 });
     assert_eq!(d.bodies.len(), 1, "{d:?}");
     assert!(d.loose.is_empty());
-    let (end, _) = at(&laid, 33.0, 0.0);
+    let (end, _) = at(&laid, 35.0, 0.0);
     assert_eq!(d.rects[0].x0, x + 2);
     assert_eq!(d.rects[0].x1, end);
 }

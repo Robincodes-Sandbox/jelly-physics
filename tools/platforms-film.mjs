@@ -1,9 +1,9 @@
 // The platforms start's films (pixel-game-4#224): loads ?start=platforms, does one scenario to the layout's ground,
 // takes the canvas at 10 Hz and samples the hold's ledger (`GpuView::hold_ledger`), the particles, the bodies and the
 // frame interval with every frame, then writes <out>/<scenario>.mp4 (needs ffmpeg), <scenario>.csv and a summary.
-//   edge    a grenade on the concrete platform's end, beyond its outer anchor: the end drops.
-//   bridge  a grenade on the brick bridge between its piers (both halves stay), then a second nearer the east pier
-//           (the span between the two craters drops).
+//   edge    a rocket straight down onto the concrete platform's end, beyond its outer anchor: the end drops.
+//   bridge  a launcher grenade straight down onto the brick bridge between its piers (both halves stay), then a
+//           second nearer the east pier (the span between the two craters drops).
 //   sand    the eraser through the rock under the sand-on-rock platform's east end: the rock beyond falls and the
 //           packed sand on it pours off as sand.
 // node tools/platforms-film.mjs <url> <scenario> <out dir> [seconds=8]
@@ -18,7 +18,8 @@ if (!url || !scenario || !out) { console.log('node tools/platforms-film.mjs <url
 const SAMPLE_HZ = 10;
 // data/layouts/platforms.toml is 60 m across the sandbox's 400 px inside its 4 px wall (jp_scene::layout::lay).
 const PX_PER_M = 400 / 60, WALL = 4;
-const px = (m) => Math.round(m * PX_PER_M) + WALL;
+// Each edge on a whole 2 px cell of the GPU's terrain, as the layout lays it.
+const px = (m) => Math.round(m * PX_PER_M / 2) * 2 + WALL;
 const frames = `${out}/${scenario}-frames`;
 rmSync(frames, { recursive: true, force: true });
 mkdirSync(frames, { recursive: true });
@@ -44,10 +45,12 @@ try {
   await page.mouse.move(2, 2);
   await page.keyboard.press('KeyX');
   await page.waitForTimeout(1500);
-  // When, s, and the call on the view with its world pixels: a grenade set 2 px over a platform's top, 0.6 s fuse.
+  // When, s, and the call on the view with its world pixels: a round fired straight down from 6 px over a platform's
+  // top (`fire`, its gun by name), or the eraser.
+  const down = -Math.PI / 2;
   const acts = {
-    edge: [[0.5, 'lob', px(32.4), px(18.2) + 2, 0.6]],
-    bridge: [[0.5, 'lob', px(28.5), px(26.5) + 2, 0.6], [4.0, 'lob', px(33.5), px(26.5) + 2, 0.6]],
+    edge: [[0.5, 'fire', 'rocket', px(30.5), px(18.2) + 6, down]],
+    bridge: [[0.5, 'fire', 'launcher', px(28.5), px(26.5) + 6, down], [4.0, 'fire', 'launcher', px(33.5), px(26.5) + 6, down]],
     sand: [[0.5, 'erase', px(44.4), px(11.0), px(44.4) + 2, px(12.5)]],
   }[scenario];
   if (!acts) throw new Error(`no scenario ${scenario}`);
@@ -58,7 +61,11 @@ try {
   while ((Date.now() - t0) / 1000 < total) {
     const t = (Date.now() - t0) / 1000;
     while (done < acts.length && t >= acts[done][0]) {
-      await page.evaluate(([fn, ...a]) => globalThis.jpDebug.view()[fn](...a), acts[done].slice(1));
+      await page.evaluate(([fn, ...a]) => {
+        const v = globalThis.jpDebug.view();
+        if (fn === 'fire') a[0] = JSON.parse(v.guns()).findIndex((g) => g.name === a[0]);
+        return v[fn](...a);
+      }, acts[done].slice(1));
       done++;
     }
     const s = await page.evaluate(() => {

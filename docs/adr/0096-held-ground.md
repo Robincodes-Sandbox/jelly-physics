@@ -42,6 +42,8 @@ but initially fixed in place. when material is damaged some of it drops down". E
 
 ## Consequences
 
+- A layout lays every edge on a whole 2 px cell of the GPU's terrain (a game choice): the terrain breaks a cell at a
+  time, and a platform laid from an odd row kept a pixel's skin under every crater, holding all of it up.
 - The GPU path only: the CPU path lays the layout as fills and holds nothing (docs/backport.md).
 - A detach allocates a dense box over the world's chunks (9 bytes a pixel, 0.84 MB at the sandbox's 408 by 228),
   only on a tick with a cut in a world with a layout. A much bigger world wants it windowed round the cuts.

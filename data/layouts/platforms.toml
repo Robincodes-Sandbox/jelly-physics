@@ -40,13 +40,14 @@ y_m = 12.0
 layers = [["rock", 1.8], ["packed soil", 0.6], ["sod", 0.3]]
 anchors_m = [[12.5, 14.0], [17.0, 18.5]]
 
-# Concrete over the chasm, its anchors either side of it.
+# Concrete over the chasm, an anchor at each side of it, its east end 6.5 m out past the second: a ledge to fire from,
+# and an end a rocket's crater (about 1.8 m across each way here) breaks off whole.
 [[platform]]
 name = "concrete"
-x_m = [21.0, 33.0]
+x_m = [21.0, 35.0]
 y_m = 17.0
 layers = [["concrete", 1.2]]
-anchors_m = [[22.5, 24.0], [30.0, 31.5]]
+anchors_m = [[22.5, 24.0], [27.0, 28.5]]
 
 # Sand on rock over the sand flats: cut its support and the sand pours off.
 [[platform]]

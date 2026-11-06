@@ -8,6 +8,10 @@ use jp_materials::{Family, MaterialId, Table};
 use jp_sim::{Command, PixelRect, Sim};
 use serde::Deserialize;
 
+/// A GAME CHOICE (pixel-game-4#224): every edge a layout lays is on a whole cell of the GPU's terrain, which breaks two
+/// by two (`jp_gpu` `Live::cell_px`); a platform starting on an odd row kept a skin a pixel thick under every crater.
+const CELL_PX: f32 = 2.0;
+
 /// The layouts by name.
 pub const LAYOUTS: [(&str, &str); 1] = [("platforms", include_str!("../../../data/layouts/platforms.toml"))];
 
@@ -75,7 +79,9 @@ pub fn lay(name: &str, table: &Table, pixel_size_m: f32) -> Result<Laid, String>
     if !(l.width_m > 0.0 && l.height_m * k <= (crate::scenes::SANDBOX_H * d) as f32 + 0.5) {
         return Err(format!("layout {name}: {} by {} m does not fit the sandbox", l.width_m, l.height_m));
     }
-    let px = |m: f32| (m * k).round() as i32 + o;
+    // Whole cells at the sandbox's density 1, so a layout at density d is the one at 1 scaled d times.
+    let snap = CELL_PX * d as f32;
+    let px = |m: f32| ((m * k / snap).round() * snap) as i32 + o;
     let id = |n: &str, fam: Option<Family>| {
         table.id(n).filter(|m| fam.is_none_or(|f| table.family(*m) == Some(f))).ok_or(format!("layout {name}: no material {n} here"))
     };

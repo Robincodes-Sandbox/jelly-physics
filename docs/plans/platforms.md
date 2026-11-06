@@ -52,6 +52,36 @@ under it and hangs from nothing: sand left over a hole, and rock hung under sand
   brick bridge between two piers), `jp_scene::layout::{lay, apply}`; 6 tests in `crates/scene/tests/layout.rs` (the
   same pixels at 1.5 and 15 cm, nothing falls uncut, an edge hit, the bridge, sand pouring, the ledge undercut).
 
+- Step 3: `GpuView::layout` and `detach_cut` (`crates/webgpu/src/platforms.rs`): a crater's broken cells and the
+  eraser's rectangles queue as cuts (`Sensed::cut`), detached once a tick before the bodies step; bodies go through the
+  coupling, grains are placed at rest; `GpuView::hold_ledger` for probes. The CPU shell lays the layout as fills.
+- Step 4: `platforms` in `public/viewer/starts.js`, `?start=platforms`.
+- Step 5, presentation, built: laid ground (`FLAG_LAID`) drawn with its edges (`jp_scene::look`): a darker rim on the
+  unlit faces, a darker underside two rows deep, a lighter top row, anchor spans a shade darker; one look test.
+- Found while filming: the GPU's terrain breaks in 2 by 2 cells, and a crater left a skin a pixel thick under a platform
+  laid from an odd row, so nothing ever fell. A game choice: the layout lays every edge on a whole cell
+  (`layout.rs CELL_PX`). The concrete platform runs to 35 m, its outer anchor 27..28.5 m, so a rocket's crater (about
+  12 px each way at 1.5 cm) leaves an end to drop.
+- Step 6, evidence in ~/Movies/jelly-platforms/ (`tools/platforms-film.mjs`, 10 Hz asked, mp4, csv and summary each):
+  - edge: a rocket down onto the concrete's end at 30.5 m. One body, 168 px, 1.3608 kg, at 0.7 s; its mass the same
+    at every sample while it falls into the chasm.
+  - bridge: a launcher grenade at 28.5 m cuts the brick through and nothing falls (both halves reach a pier); a second
+    at 33.5 m drops the span between, one body of 88 px, 0.5643 kg, at 5.9 s.
+  - sand: the eraser through the rock under the sand platform's end: one body of rock, 160 px, 1.404 kg, and 144 grains
+    of sand, 0.8262 kg as packed sand; fell = body + grains to 1e-9 kg at every sample.
+  - Frames: median 8.3 ms (p10 8.2, p90 9.3) in all three, noisy; single frames to 225 ms come and go before any
+    detach too, so they are the capture's, not the hold's. A detach natively: median 0.024 ms (21 runs, max 0.12) for
+    the concrete edge cut.
+  - Red specks on surfaces after a rocket burst are not the hold's (no brick broken, none in the eraser film); not
+    looked into.
+
+## Presentation not built
+
+- Parallax: the backdrop's layers moving at their depths with the camera.
+- Shadows the platforms cast on the backdrop.
+- Edges that crumble: a broken edge drawn rougher than a laid one.
+- The detach grid windowed round the cuts (now the world's whole box, 0.84 MB at the sandbox's size).
+
 ## Next (not this branch)
 
 - The cantilever stress check (BRIEF 5.8's second half): a long held span on one small root should break at the root.
