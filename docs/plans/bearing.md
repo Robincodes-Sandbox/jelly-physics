@@ -171,7 +171,24 @@ Suites (`suites/`): rest, granular, settle, snow, impact, blast and flats have t
 `flats/block-in-air-look` (PASS on, WRONG off), on #244's list. No case there has a body on the GPU path, so off is
 master's path; the #244 cases read master's values.
 
-## Next
+## Fix 3: rounds (in progress, 7 Nov)
+
+`matter.bearing_rounds` (0 off, the default). With rounds on, the friction's gather, bounds and kept impulses run
+before the right-hand side (bounds from the last substep's whole pressure), the projection solves with the kept
+stress in it, the sweeps follow, then each round: rhs of what the friction left (no pour), a cold PCG into x[2] with
+the bodies' hooks, gradient, the increment's push on bodies, x0 += x2, column, corners, sweeps; the jam and keep last.
+`jp cases bearing --gpu --set matter.bearing_rounds=2` sets it without a rebuild; `ROUNDS=n` in the examples.
+
+Plate example, 1.5 cm, 50 kPa, 2 s hold (`rounds/m50-r*`): rounds after the projection only (first version): 0
+0.88 m at 0.44 m/s, 2 0.31 m at 0.14, 4 0.20 m at 0.079, 8 0.12 m at 0.050 (too slow: begin clamped the kept
+stress to the liquid's pressure each substep). With the kept impulses before the projection: 1 2.0 cm, 2 1.7 cm at
+0.17 mm/s, 8 1.2 cm at 0.02 mm/s.
+
+Cases: rounds 1 plate WRONG on speed only (0.0107 m/s mean: a jitter of 0.03 px about a fixed y), x10 PASS;
+rounds 2 and 4 both PASS. Rounds 2: plate y span from 2.3 s 0.07 cm, speed mean from 4 s 0.97 mm/s (marginal);
+x10 span 0.01 cm, 0.38 mm/s.
+
+## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
 projection and the friction two or three times within a substep, with the body's velocity an unknown in both, and

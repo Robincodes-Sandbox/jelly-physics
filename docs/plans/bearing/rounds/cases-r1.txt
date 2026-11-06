@@ -1,0 +1,4 @@
+case                                                  ms/tick   work/tick  change since last run
+bearing/plate/gpu                             WRONG     14.70       78562  first run
+    WRONG law    speed mean 4.. = 0.0107 [0.0000 .. 0.0010]
+bearing/plate-x10/gpu                          PASS     14.24       79551  first run
