@@ -219,3 +219,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 
 - 6 Nov: shape tools (circle, square, polygon, SVG) with compactness chosen within what the material allows, optionally as a centre-to-edge gradient; shapes drop as soon as drawn, or optionally hang until damaged, when loose parts and particles fall (#245). This reverses the 3 Nov "drawn shapes stay in place; remove drop (it explodes)" (#52) for shapes: dropping is wanted, the explosion was the problem.
 - 6 Nov: shapes also take a temperature, again with a core and an outer value (#245, building on spawntemp #198).
+- 6 Nov: the 3 Nov drop explosion (#52) was solid bodies (a drawn block of wood), not drawn material; it doesn't bear on shape drop for grains (#245).
