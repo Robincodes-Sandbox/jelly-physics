@@ -148,3 +148,6 @@ for (const type of ['pointerdown', 'pointerup', 'wheel', 'contextmenu']) {
     if (chosen && e.target.closest?.('.pane')) { e.stopPropagation(); if (type !== 'pointerup') e.preventDefault(); }
   }, { capture: true, passive: false });
 }
+
+// For the checks (tools/tank-check.mjs).
+globalThis.jpControl = { state, choose, cycle, keys: () => things.map((t) => ({ key: t.key, label: t.label, id: t.id })) };

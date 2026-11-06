@@ -973,7 +973,7 @@ setInterval(async () => {
 // CPU with ?gpu=0, without WebGPU, or after a failure (gpuFrame).
 const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
 for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
-const keptStart = sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
+const keptStart = new URLSearchParams(location.search).get('start') ?? sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
 // The same choice in the top bar, asked first as a new quality is.
 for (const n of Object.keys(STARTS)) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
