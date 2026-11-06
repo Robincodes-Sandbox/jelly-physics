@@ -23,8 +23,9 @@ shorter lol. and a little more toy like, or stylised". Then: "ensure micromissle
   the same pixels). At and above x10 b = 1: everything as before. At x1, the harness's physics scale, nothing changes.
 - The placed turret and the other gun rows were already drawn at x1 and taken by k, so they sit against the tank at
   x2.5 as at x10 with no change.
-- **x1 leaves the viewer's menu** (game, x10, x100, x1000); a saved `scale` of 1 falls back to the game scale. The
-  harness's 1.5 cm cases stay: they are the physics tests.
+- **x1 stays as a test scale** (Robin, 6 Nov: "we can keep 1x scale though for testing"): the menu is x1 (test),
+  game, x10, x100, x1000 and a saved `scale` of 1 is kept; the default for a new visitor stays the game scale. The
+  harness's 1.5 cm cases are the physics tests. (A first pass dropped x1 from the menu and prefs.)
 - **The tank is 20% lower**: hull and turret above the 0.48 m clearance at 0.75 of the first drawing, 1.96 m to the
   turret roof, the same length; the corners rounded for the toy look.
 - **A look must not change the physics.** The bodies carry one material per pixel and no per-body tint, so the toy look

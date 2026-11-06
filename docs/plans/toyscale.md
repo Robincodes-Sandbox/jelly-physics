@@ -68,3 +68,5 @@ Six rounds out; 17 m/s at 0.17 s, 25 at 0.28, 30 at 0.37, 37-39 at 0.48 s (about
 the scaled airframe less drag and g); one round gone between 0.17 and 0.28 s (a fuze on something near the muzzle,
 not traced); the other five reached 287 px from the muzzle (x 368 of a 408 px field) still under burn and were gone by
 0.58 s, which fits leaving the field's right edge. Burn at x2.5 is 1.86 x sqrt(0.25) = 0.93 s. No page errors.
+
+- 6 Nov: x1 back in the menu as "x1 (test)" and accepted from saved prefs (Robin: "we can keep 1x scale though for testing"); default still x2.5.

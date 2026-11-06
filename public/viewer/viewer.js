@@ -992,7 +992,7 @@ function pickDensity(d) {
 // ADR 0107: x2.5, 3.75 cm, the vehicles drawn as at x10 and their physics a quarter of it) and x10 to x1000; x1 is
 // the harness's physics scale and not offered. `?scale=` takes any positive number for side-by-side trials
 // (x0.625 is the game scale's 4x clock). Every law reads the pixel's metres; a new scale is a new world, asked first.
-const SCALES = ['2.5', '10', '100', '1000'];
+const SCALES = ['1', '2.5', '10', '100', '1000'];
 const GAME_SCALE = '2.5';
 const anyScale = (v) => (v && Number.isFinite(Number(v)) && Number(v) > 0 ? String(Number(v)) : null);
 const urlScale = anyScale(new URLSearchParams(location.search).get('scale'));
