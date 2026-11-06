@@ -25,9 +25,12 @@ for slime but rounder. figure out properties of those and if similar can be appl
 
 ## State
 
-- Done: rows and keys (b0952bc); shader, emitter, pen lumps and measures (uncommitted at the time of writing).
-- Next: run the cases, bit-for-bit check of older rows against master, palette labels, ADR, gate, build-web, publish,
-  viewer-check, clump data from a sampled pour, stills.
+- Done: rows and keys (b0952bc); shader, emitter, pen lumps, measures, cases, palette (74c96a3); results and the
+  check against master in ADR 0100.
+- Cases: eight of nine PASS. `flats/jelly-stand` width 15.4 px against at most 15.0 is WRONG; the band stays.
+  Height passes. The foot spreads under the grain's own pressure against the soft hold. Possible fixes, untried: let
+  the hold also take the grain stress (the pieces' particles skip friction's lateral push), or a stiffer piece.
+- Next: gate, build-web, wasm, publish, viewer-check, stills.
 
 ## Material editor (matedit, #229)
 

@@ -1030,3 +1030,22 @@ versioned object snapshots. GPU thermal exchange and actual mask rendering await
 viewer is published for this checkpoint. GPU verification is waiting on other agents' intentional wrappers;
 Robin asked to keep waiting (#201 answered). Fuel and fragment matter now have exact integer accounts.
 Resume from docs/plans/objects.md. RPG forces, mounts, tank, sprayer and damage remain queued.
+
+## gels
+
+Ticket pixel-game-4#237 (jelly and slime). Worktree `~/Projects/pixel-game-4-gels`, from master 3bc9518. Not merged.
+ADR 0100, plan docs/plans/gels.md.
+
+### State
+- Two optional row keys, GPU only: `pour = { kind = "clumps", ... }` lets the hose and the tap out whole connected
+  clumps (jelly irregular, slime rounder, foam too); `piece = { shear_modulus_pa, tear_strain, relax_s }` holds
+  clumps and pen blocks soft in ADR 0086's shape-matched pieces, with tearing and Maxwell relaxation.
+- Jelly: a weakly sticky grain (cut faces 100 Pa) held in soft pieces at G 1 kPa. Slime: a 745 Pa s liquid held in
+  pieces relaxing over 0.48 s. Palette slots 29 and 30 (alt+9, alt+0).
+- Cases (data/cases/32-gels.toml): eight of nine PASS. `flats/jelly-stand` width 15.4 px against at most 15.0 WRONG
+  (height 7.9 against the elastic sag's 7.4 passes). Clumped pours keep 0.91 to 1.00 of the plain stream's mass.
+
+### What to try
+- https://pixel-game-4.projects.localhost/b/gels/ alt+9 (jelly) or alt+0 (slime) with the tap or hose: clumps leave
+  the nozzle as separate wobbling pieces; jelly heaps as torn lumps, slime pools and spreads.
+- Draw (B) a block of jelly on the floor: it stands and wobbles; draw one in the air and it parts on landing.
