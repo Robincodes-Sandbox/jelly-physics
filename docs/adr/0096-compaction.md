@@ -31,8 +31,8 @@ overburden. On the GPU the pressure is less pore pressure where the column holds
 buoyant. On the CPU it is `max(p, overburden)`, with no pore pressure, as `granular.rs limit` has it. Oedometer data
 are vertical stress, which is what a resting column's overburden is.
 
-Porosity per particle, `n = 1 - 1/((1 + e0) exp(dilation))`, is one function on each side (`Material::porosity`,
-`compact.wgsl porosity`). It is the hook for the `wetting` branch: permeability from porosity (Kozeny-Carman), and
+Porosity per particle, `n = 1 - 1/((1 + e0) exp(dilation))`, is one function on each side (`jp_matter::compact::porosity`,
+`friction.wgsl porosity`). It is the hook for the `wetting` branch: permeability from porosity (Kozeny-Carman), and
 friction and cohesion rising with relative density. Neither is done here.
 
 ## Per-row numbers (data/materials.toml, sources on the rows)
@@ -90,6 +90,14 @@ buffer (4 nc), for `mix rel_at` and `friction rho`, so the cell density is mass 
 gains a binding (grid and friction are at ten). The update is a `compact` entry in `friction.wgsl` after `column`,
 over particles, reading the cell's law (p - u, W). The compaction line is a second vec4 per material in friction's
 `mats` (now 2 per id). With no grain in the box it is not encoded, as the friction is not.
+
+## Settling (CPU)
+
+The CPU settles still matter into world pixels (ADR 0019), and a pixel is a whole pixel of the row's density: it
+cannot hold a compacted grain's smaller volume. A settled compacted column keeps its height, because a grain that
+loses its pixel and finds no free one near stays a particle (in the 3 m snow column, 640 of 12 000), awake and at
+rest among the settled pixels. A woken pixel comes back loose, dilation 0, and is compacted again by its load. The
+GPU path, which the game runs on, does not settle; this is the CPU sandbox only. The cases run with settling off.
 
 ## Not done
 
