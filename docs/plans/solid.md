@@ -1,6 +1,6 @@
 # solid: loaded ground reads as solid (#230)
 
-Branch `solid`, worktree `~/Projects/pixel-game-4-solid`, cut from master 2ec88f5. ADR 0101. Viewer:
+Branch `solid`, worktree `~/Projects/pixel-game-4-solid`, cut from master 2ec88f5. ADR 0103. Viewer:
 https://pixel-game-4.projects.localhost/b/solid/
 
 Robin: ice poured into a tower on MOUNTAIN "feels like foam ... the whole thing wobbles like jelly". "Don't want the
@@ -26,7 +26,7 @@ Measured with `crates/harness/examples/solid.rs` (ice tower, 32 px nozzle, 1.5 c
 
 ## The law (a game choice)
 
-See ADR 0101. Per grain cell, each substep, in g2p: the grain keeps `exp(-d)` of its velocity and affine terms, with
+See ADR 0103. Per grain cell, each substep, in g2p: the grain keeps `exp(-d)` of its velocity and affine terms, with
 
     d = rate * dt * W / (W + stress) * (1 - u) * max(1 - |v| / speed, 0)
 

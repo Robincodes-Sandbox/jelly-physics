@@ -1024,7 +1024,7 @@ stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop
 
 ## solid
 
-#230, ADR 0101 (a game choice): slow, loaded, supported grains inside their yield are held (the jam), so a poured
+#230, ADR 0103 (a game choice): slow, loaded, supported grains inside their yield are held (the jam), so a poured
 ice tower stands instead of creeping and slumping like foam. 32 px ice tower: creep 16.5/0.35/1.97 px/s (top, middle,
 flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
 0.2% of g. Snow not helped yet. Three cases go WRONG (open in the plan). Settings `jam_*` in `[matter]`; 0 rate

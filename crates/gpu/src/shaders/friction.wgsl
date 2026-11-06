@@ -388,7 +388,7 @@ fn used(r: u32) -> f32 {
     return length(vec2<f32>(acc[r], ot)) / b;
 }
 
-// The jam (pixel-game-4#230, ADR 0101), a game choice and not a law of grains. Per grain cell, the share of its
+// The jam (pixel-game-4#230, ADR 0103), a game choice and not a law of grains. Per grain cell, the share of its
 // grains' motion this substep takes out, as the exponent d of keep = exp(-d), for g2p:
 //   d = rate dt  W / (W + stress)  (1 - u)  (1 - |v| / speed)
 // W the weight above the cell (the overburden, `column`), counted only where the column stands on something; u the

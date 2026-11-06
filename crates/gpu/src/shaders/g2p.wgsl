@@ -170,7 +170,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     p.cu = k4 * gu.yz;
     p.cv = k4 * gv.yz;
-    // The jam (ADR 0101): a loaded grain inside its yield keeps exp(-d) of its motion this substep. Not of the density
+    // The jam (ADR 0103): a loaded grain inside its yield keeps exp(-d) of its motion this substep. Not of the density
     // correction below: that moves no momentum, and held it left overfilled heaps shuffling awake (flour/heap).
     var keep = 1.0;
     if (grain) {

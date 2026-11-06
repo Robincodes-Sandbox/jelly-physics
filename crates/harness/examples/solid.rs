@@ -46,7 +46,7 @@ fn setup(name: &str) -> Result<Run, String> {
     if let Some(n) = std::env::var("SWEEPS").ok().and_then(|v| v.parse().ok()) {
         sim.settings.matter.friction_iterations = n;
     }
-    // JAM=rate,stress sets the jam (ADR 0101); JAM=0 turns it off, the before.
+    // JAM=rate,stress sets the jam (ADR 0103); JAM=0 turns it off, the before.
     if let Ok(v) = std::env::var("JAM") {
         let mut it = v.split(',').filter_map(|x| x.parse::<f32>().ok());
         sim.settings.matter.jam_rate_hz = it.next().unwrap_or(0.0);
