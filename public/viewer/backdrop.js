@@ -8,6 +8,10 @@
 // snow, the leaves) redraw one small canvas each. Off on the CPU path, in the hinterland (?flats), under ?backdrop=0,
 // and still under prefers-reduced-motion or a coarse pointer (animated layers drawn once). `?backdrop=<name>` picks
 // one for a load; the top bar and Start's settings pick and keep one (`use`).
+// Each follows the world scale (#235): `attach` takes the metres a play pixel, and the backdrop is built as the same
+// place seen at that scale, through one camera (kit.js), so a forest at x1000 is seen from the air and a hall goes on
+// for kilometres. `zoom(m)` rebuilds it at any other scale, the hook for the big-world camera (#221); the static layers
+// are made once a scale, the animated ones redraw a frame as before.
 
 import { MARGIN, clamp } from './backdrops/kit.js';
 import * as hall from './backdrops/hall.js';
@@ -33,9 +37,11 @@ let remembered = 'hall';
 
 // The state of the one backdrop on the page, and what it was attached with, for `use`.
 let st = null, args = null;
+// Metres a play pixel at x1, the floor of the scale the backdrops are drawn for.
+const PLAY_M = 0.015;
 const target = { x: 0, y: 0 };
 const pos = { x: 0, y: 0 };
-globalThis.jpBackdrop = { on: false, name: chosen, series: [], pos, target };
+globalThis.jpBackdrop = { on: false, name: chosen, series: [], pos, target, m: PLAY_M, at: (m) => zoom(m) };
 
 addEventListener('pointermove', (e) => {
   if (!st) return;
@@ -104,13 +110,13 @@ function element(l) {
   return e;
 }
 
-// Lays the backdrop under `canvas` for a GPU `view` of W x H play pixels, or takes it away (no view, or not wanted).
-// Returns whether it is on.
-export function attach(canvas, view, W, H) {
+// Lays the backdrop under `canvas` for a GPU `view` of W x H play pixels of `pxM` metres, or takes it away (no view,
+// or not wanted). Returns whether it is on.
+export function attach(canvas, view, W, H, pxM = PLAY_M) {
   st?.box.remove();
   st?.ro.disconnect();
   st = null;
-  args = [canvas, view, W, H];
+  args = [canvas, view, W, H, pxM];
   globalThis.jpBackdrop.on = false;
   if (!view || !WANTED || !view.clear_air(true)) return false;
   const holder = canvas.parentElement;
@@ -120,7 +126,7 @@ export function attach(canvas, view, W, H) {
   box.style.cssText = 'position:absolute;overflow:hidden;z-index:-1;pointer-events:none';
   const t0 = performance.now();
   W = Math.round(W); H = Math.round(H);
-  const layers = KINDS[chosen].build(W, H);
+  const layers = KINDS[chosen].build(W, H, pxM);
   const m = motion();
   // The first frame of the animated layers, the only one under reduced motion.
   for (const l of layers) l.anim?.(m ? performance.now() / 1000 : 0, 0, pos);
@@ -145,12 +151,14 @@ export function attach(canvas, view, W, H) {
   st.ro = new ResizeObserver(fit);
   st.ro.observe(canvas);
   fit();
-  Object.assign(globalThis.jpBackdrop, { on: true, name: chosen, buildMs: st.ms });
+  Object.assign(globalThis.jpBackdrop, { on: true, name: chosen, buildMs: st.ms, m: pxM, layers: layers.length, animated: layers.filter((l) => l.anim).length });
   wake();
   return true;
 }
 
 export const on = () => !!st;
+// The same backdrop rebuilt for `m` metres a play pixel, the sim untouched (#221's zoom; jpBackdrop.at in a console).
+export function zoom(m) { if (args && m > 0 && m !== args[4]) { args[4] = m; attach(...args); } }
 export const current = () => chosen;
 // The stored choice, taken at load unless the address picked one.
 export function choose(name) { if (NAMES.includes(name)) { remembered = name; if (!forced) chosen = name; } }
