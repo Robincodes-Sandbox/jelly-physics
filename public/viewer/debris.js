@@ -13,7 +13,7 @@
 
 const PX_M = 0.015, GRAV_PX = 9.81 / PX_M, AIR_RHO = 1.2, FRAG_CD = 1.0;
 const FRAG_MAX = 900;
-// Lives, s: drawn from these ranges by hash, then faded.
+// Cooling times of a hot piece, s: drawn from these ranges by hash (a piece's life is its rest and fade once it lands).
 const CHIP_LIFE = [0.4, 1.2], CHUNK_LIFE = [1.2, 2.6];
 // Diameter from which a fragment is a chunk, m.
 const CHUNK_M = 0.004;
@@ -22,7 +22,10 @@ const CHUNK_M = 0.004;
 const BOUNCE = 0.3, SLIDE = 0.6, STICK_PX_S = 40;
 // Spin of a chunk, rad/s, either way.
 const SPIN = [8, 40];
-const OCC_S = 0.15;
+const OCC_S = 0.15, OCC_FRESH_S = 0.03;
+// A landed piece rests REST_S then fades over FADE_S (Robin, 5 Nov 2026: land, rest on the surface, fade after a few
+// seconds). Flight is capped at FLIGHT_MAX_S, SUB_PX is the march step, UNBURY_PX how far a buried seed is pushed out.
+const REST_S = 3, FADE_S = 1, FLIGHT_MAX_S = 4, SUB_PX = 1, UNBURY_PX = 24;
 const MOLTEN = /lava|magma|molten/;
 const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
 const lerp = (r, u) => r[0] + (r[1] - r[0]) * u;
@@ -49,7 +52,7 @@ export class Debris {
       const chunk = d >= CHUNK_M;
       const life = lerp(chunk ? CHUNK_LIFE : CHIP_LIFE, h[0]);
       this.frags.push({
-        x, y, vx: vx / PX_M, vy: vy / PX_M, k: (3 * AIR_RHO * FRAG_CD) / (4 * rho * d), d, t: life, life, rgb, hot, chunk, drop: !!this.drops[mat], hidden: false,
+        x, y, vx: vx / PX_M, vy: vy / PX_M, k: (3 * AIR_RHO * FRAG_CD) / (4 * rho * d), d, t: Infinity, life, age: 0, flight: 0, seeded: false, dead: false, state: 'flying', rgb, hot, chunk, drop: !!this.drops[mat], hidden: false,
         a: 6.283 * h[2], w: chunk ? (h[3] < 0.5 ? -1 : 1) * lerp(SPIN, h[2]) : 0, out: false, down: false, id: this.count,
       });
       const T = globalThis.jpDebrisTrace;
@@ -69,11 +72,46 @@ export class Debris {
     return i >= 0 && j >= 0 && i < this.w && j < this.ht && this.occ[j * this.w + i] === 3;
   }
 
+  // Seeded pieces can start inside the matter they came from. Push one along its own direction of travel (the ejecta curtain
+  // leaves the surface along the impact normal) to the first open pixel; failing that straight up; failing that, drop it.
+  unbury(f) {
+    f.seeded = true;
+    if (!this.solid(f.x, f.y)) return true;
+    const sp = Math.hypot(f.vx, f.vy) || 1, dirs = [[f.vx / sp, f.vy / sp], [0, 1]];
+    for (const [dx, dy] of dirs) {
+      for (let i = 1; i <= UNBURY_PX; i++) {
+        if (!this.solid(f.x + dx * i, f.y + dy * i)) { f.x += dx * i; f.y += dy * i; return true; }
+      }
+    }
+    return false;
+  }
+
+  // Anything solid in the eight pixels round a resting piece.
+  held(f) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && this.solid(f.x + dx, f.y + dy)) return true;
+    return false;
+  }
+
+  land(f) {
+    f.down = true; f.state = 'landed'; f.vx = f.vy = f.w = 0; f.t = REST_S + FADE_S;
+  }
+
   step(real) {
     this.occAge += real;
-    if (this.frags.some((f) => !f.down) && this.occAge >= OCC_S) { this.occ = this.view.occupancy(); this.occAge = 0; }
+    const fresh = this.frags.some((f) => !f.seeded);
+    if (this.frags.some((f) => !f.down) && (this.occAge >= OCC_S || (fresh && this.occAge >= OCC_FRESH_S))) { this.occ = this.view.occupancy(); this.occAge = 0; }
     for (const f of this.frags) {
-      if (f.down) continue;
+      if (f.dead) continue;
+      if (!f.seeded && this.occ) { if (f.drop) f.seeded = true; else if (!this.unbury(f)) { f.dead = true; continue; } }
+      if (f.down) {
+        // Resting: if the matter under it has gone (a sand pile slumping), it falls again; if matter has come over it, lift it out.
+        if (this.occ && !f.drop && this.solid(f.x, f.y) && !this.unbury(f)) f.dead = true;
+        else if (this.occ && !f.drop && !this.held(f)) { f.down = false; f.state = 'flying'; f.t = Infinity; f.flight = 0; }
+        continue;
+      }
+      f.flight += real;
+      f.age += real;
+      if (f.flight > FLIGHT_MAX_S) { f.dead = true; continue; }
       // Quadratic drag in m: dv/dt = -k |v| v, with v in px/s; exact per step for the speed.
       const sp = Math.hypot(f.vx, f.vy), q = 1 / (1 + f.k * sp * PX_M * real);
       f.vx *= q; f.vy = f.vy * q - GRAV_PX * real;
@@ -84,26 +122,35 @@ export class Debris {
       // A liquid droplet rejoins the receiving liquid; it cannot make a new air
       // cavity on every submerged step. Solid fragments use the shared wake.
       f.hidden = f.drop && wet;
-      if (f.drop && f.out && wet) { this.view.liquid_trail(f.x, f.y, nx, ny, f.d); f.t = 0; continue; }
+      if (f.drop && f.out && wet) { this.view.liquid_trail(f.x, f.y, nx, ny, f.d); f.dead = true; continue; }
       if (!f.drop && this.occ && (this.liquid(f.x, f.y) || wet)) this.view.liquid_trail(f.x, f.y, nx, ny, f.d);
       f.a += f.w * real;
       if (!f.out) { f.out = !this.solid(nx, ny) && (!f.drop || !wet); f.x = nx; f.y = ny; continue; }
-      if (this.solid(nx, ny)) {
-        // Landed: into the matter below, else against a wall.
-        if (this.solid(f.x, ny)) { f.vy = -f.vy * BOUNCE; f.vx *= SLIDE; } else { f.vx = -f.vx * BOUNCE; f.vy *= SLIDE; }
-        if (!f.chunk || Math.hypot(f.vx, f.vy) < STICK_PX_S) { f.down = true; f.w = 0; f.t = Math.min(f.t, 0.6 + 0.6 * (f.life / CHUNK_LIFE[1])); }
-        continue;
+      // March the step in substeps of at most 1 px, so no chip tunnels a thin crust; a hit leaves it on the last open pixel.
+      const dist = Math.hypot(nx - f.x, ny - f.y), n = Math.max(1, Math.ceil(dist / SUB_PX));
+      const sx = (nx - f.x) / n, sy = (ny - f.y) / n;
+      let hit = false;
+      for (let i = 0; i < n; i++) {
+        const px = f.x + sx, py = f.y + sy;
+        if (this.solid(px, py)) {
+          hit = true;
+          // Against the matter below, else a wall; chunks bounce off it, chips and slow chunks stop.
+          if (this.solid(f.x, py)) { f.vy = -f.vy * BOUNCE; f.vx *= SLIDE; } else { f.vx = -f.vx * BOUNCE; f.vy *= SLIDE; }
+          break;
+        }
+        f.x = px; f.y = py;
       }
-      f.x = nx; f.y = ny;
+      if (hit && (!f.chunk || Math.hypot(f.vx, f.vy) < STICK_PX_S)) this.land(f);
     }
     const T = globalThis.jpDebrisTrace;
     if (T) {
       if (this.occ && T.occs[T.occs.length - 1] !== this.occ) T.occs.push(this.occ);
       const now = performance.now();
-      for (const f of this.frags) T.rec.push([f.id, f.down ? 'landed' : 'flying', f.x, f.y, now, T.occs.length - 1]);
+      for (const f of this.frags) if (!f.dead) T.rec.push([f.id, f.down ? 'landed' : 'flying', f.x, f.y, now, T.occs.length - 1]);
     }
-    const live = (a) => a.filter((e) => (e.t -= real) > 0);
-    this.frags = live(this.frags);
+    // Life counts only once a piece is down: REST_S at rest, then FADE_S fading. Airborne it is capped by FLIGHT_MAX_S.
+    for (const f of this.frags) if (f.down) f.t -= real;
+    this.frags = this.frags.filter((f) => !f.dead && f.t > 0);
   }
 
   // Dust first, behind; then chips and chunks; molten ones glow, white-yellow cooling to their own colour.
@@ -111,7 +158,7 @@ export class Debris {
     g.globalCompositeOperation = 'source-over';
     for (const f of this.frags) {
       if (f.hidden) continue;
-      const k = f.t / f.life, a = Math.min(1, f.t * 3);
+      const k = Math.max(0, 1 - f.age / f.life), a = f.down ? Math.min(1, f.t / FADE_S) : 1;
       let [r, gg, b] = f.rgb;
       if (f.hot) { const h = Math.max(0, k * 1.4 - 0.2); r = Math.min(255, r + (255 - r) * h); gg = Math.min(255, gg + (225 - gg) * h); b = b + (150 - b) * h * 0.6; }
       g.globalCompositeOperation = f.hot ? 'lighter' : 'source-over';
