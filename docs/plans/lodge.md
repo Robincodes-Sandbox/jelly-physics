@@ -83,3 +83,70 @@ own work.
 - The view is only MARGIN (12 px) wider than the play area, so parallax shifts layers a few pixels; the elements are
   spread across the visible width instead of being revealed by panning.
 - Waiting on Robin's look (`tix review`).
+
+## Isometric redraw (#213, branch `twinpeaks`, twinpeaks2 agent, 6 Nov)
+
+Robin, 6 Nov: "also possible to update the background so it's isometric? review stills from The Return please, try
+and match look of cooper, seats, lamps, curtains, MIKE, tree."
+
+### References
+
+Stills from Idyllopus Press's Return pages (https://idyllopuspress.com/idyllopus/film/tpr2.htm), images under
+https://idyllopuspress.com/idyllopus/film/images/tp/. Fandom's wiki is behind a bot check, so not used.
+
+- `tp_redroomreturn_sm.jpg`, the room in Part 2: low wide club chairs in very dark velvet with tufted backs, the
+  arm fronts rounded and banded in curved strips of pale wood; one black crushed-velvet chair with a patterned
+  nap; a small dark side table carrying a green Saturn lamp (a ball inside a ring); the white Venus statue between
+  chairs; thin silver cone uplighters on disc bases, a trumpet shade lit at the mouth; crimson curtains in dense
+  narrow folds; the floor reddish-brown and cream chevrons turning 90 degrees.
+- `tp_redroomdoppelcatch_sm.jpg`, a high wide shot: the curtain walls round the corners instead of meeting in a
+  crease, the floor fills two thirds of the frame, furniture strung along the walls with the middle clear.
+- `tp_redroomonearm_sm.jpg`, MIKE (Al Strobel) in Part 2: seated in a club chair, grey-brown beard, grey hair swept
+  back, a dark brown tweed jacket over a black turtleneck, the empty left sleeve. No standing still of him in the
+  Return's lodge turned up, so he sits.
+- `tp_armevolution_sm.jpg`, the Evolution of the Arm: a bare silver-grey tree, thin branches fanning wide from a
+  straight trunk, a pink-red knot of flesh on top.
+- `tp_lauraandcooper_sm.jpg`: Cooper in the patterned velvet chair by the Saturn lamp, two cone lamps, the statue,
+  Laura in a club chair opposite.
+- `tpr1.jpg`: the chevrons close up. `tp_redroomdoppelhall_sm.jpg`: the corridor.
+- `cooperbw_sm.png`, the Fireman's room in Part 1 (not the red room): Cooper frontal, dark suit, white shirt, black
+  tie, and a fringed pleated lampshade. The first lodge's pleated shades came from here; the Return's red room has
+  cone uplighters.
+
+### Design
+
+- Projection: parallel, 2:1 pixel iso, no vanishing point. A back corner at the middle of the view, its foot at
+  0.29 H, the two walls running down-left and down-right at 1 px down per 2 across, the corner rounded (a hyperbola,
+  `foot(x) = yc - R + sqrt(((x - cx) / 2)^2 + R^2)`, R 7 px) as the wide shot shows. The floor fills the rest, so
+  the front of the view, where matter lands, is floor: darkened to near black at the bottom so the sim reads.
+- Floor: chevrons in screen space, `z = y - rise * tri((x - cx) / (4 rise))`, bands of 5 px, rise 13; the legs run
+  along the two walls, so each turn is 90 degrees on the floor as in the stills. Cream at 0.43 and a reddish maroon
+  (hue index 12) at 0.095, a red bounce near the curtain foot, pools under the lamps. Static, par 1.4.
+- Curtains: pleats every 6.5 px in a per-pixel hang map, the light falling off into the corner fold, warmer toward
+  each lamp, near black at the top. Rows the floor covers are skipped (`skip0`, `skip1` a row). The breath is as
+  before: about 0.8 px, 9 s and 5.3 s, a quarter of the rows a frame; all rows when dt is 0 (attach, reduced motion).
+- Sprites: front-view polygons in metres, 40 px a metre across, 0.866 of that up, tops seen from 30 degrees above
+  (a metre of depth shows as about 0.58 m), so seat cushions and arm pads show their lit tops. Two or three flat
+  tones a surface, no outlines. Each part carries a bounding box so a pixel tests only the parts over it (51 ms to
+  about 12 ms for the sprites).
+- Along the walls, left to right as a share of W: cone lamp 0.06, club chair 0.165, the table and Saturn lamp
+  0.265, Cooper in the black velvet chair 0.355, the tree before the corner 0.5, MIKE in a club chair 0.645, the
+  statue 0.75, club chair 0.845, cone lamp 0.94. Everything on the floor shares the floor's parallax (1.4) so
+  nothing slides over it; the near curtain edges are gone (they read as a frame in iso).
+- Eleven layers: curtains, floor, nine sprites drawn back to front by their feet.
+
+### How close each one is
+
+- Curtains: close. The folds, the falloff into the rounded corner and the breath read as the stills; the real folds
+  are narrower and more even.
+- Floor: close in pattern and turn; the cream is warmer and the dark band redder than black, as on screen.
+- Club chairs: fair. Low and wide, tufted back, the wood bands on the arm fronts read; the curved arm profile is
+  squared off at this size.
+- Cooper: fair. Dark suit, white collar, black tie, upright, hands on knees, in the black velvet chair by the
+  Saturn lamp. The face is a few pixels; the stare is the brow shadow.
+- MIKE: fair. Grey hair, beard, tweed fleck, black turtleneck, the empty pinned left sleeve, seated. At six
+  pixels a head he is identified by the tweed and the sleeve more than the face.
+- Tree: close. Silver trunk, thin branches fanning wide, the flesh knot on top; shortened so the branches clear
+  MIKE's face.
+- Lamps: close in shape (pole, flared cone, lit mouth, disc base); the real ones are thinner.
+- Statue and the Saturn lamp: recognisable at a glance, little more.
