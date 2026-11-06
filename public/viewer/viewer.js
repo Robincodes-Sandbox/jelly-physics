@@ -372,7 +372,7 @@ async function start(bytes) {
   document.querySelector('#panes > .pane')?.remove();
   jp.jp_render(h);
   const w = jp.jp_width(h), ht = jp.jp_height(h);
-  let scale = 1;
+  let zoom = 1;
   const div = document.createElement('div');
   div.className = 'pane';
   const label = $('label');
@@ -426,14 +426,14 @@ async function start(bytes) {
     const roomH = Math.min(MAX_CANVAS_H, window.innerHeight - px('--bar') - px('--foot') - pad);
     const most = Math.max(0.25, Math.min(roomW / w, roomH / ht));
     const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
-    scale = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
+    zoom = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
     // A phone fills the screen at whatever scale fits, whole pixels or not.
-    if (phone.on) scale = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
-    canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
+    if (phone.on) zoom = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
+    canvas.style.width = `${w * zoom}px`; canvas.style.height = `${ht * zoom}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     for (const l of holder.querySelectorAll('.gunlay')) { l.style.width = canvas.style.width; l.style.height = canvas.style.height; }
-    if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * scale + toolsW + 3 * pad)}px`);
-    if (METRICS) metrics.canvas.width = w * scale;
+    if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * zoom + toolsW + 3 * pad)}px`);
+    if (METRICS) metrics.canvas.width = w * zoom;
     if (view && !replay) {
       [canvas.width, canvas.height] = surface();
       view.resize(canvas.width, canvas.height);
@@ -443,7 +443,7 @@ async function start(bytes) {
   window.onresize = fit;
   const at = (e) => {
     const r = canvas.getBoundingClientRect();
-    const k = phone.on ? r.width / w : scale;
+    const k = phone.on ? r.width / w : zoom;
     pointer.x = jp.jp_view_x0(h) + Math.floor((e.clientX - r.left) / k);
     pointer.y = jp.jp_view_y0(h) + ht - 1 - Math.floor((e.clientY - r.top) / k);
     pointer.cx = (e.clientX - r.left) * canvas.width / r.width;
