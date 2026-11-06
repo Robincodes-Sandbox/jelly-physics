@@ -1021,3 +1021,11 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
+
+## flatworld
+
+#215: the slab loses the energy a 3D ring would carry out of the slice (ADR 0096, `[flatworld] on`). A pour or a
+strike into the pool is tracked as a source; the waves it sends lose energy at c_g / r between its edge and half the
+world's depth, down to the wave's depth, never near a body. Grains, jets, crowns and spray are untouched; mass exact.
+Pour 64 px of sand into the pool at https://pixel-game-4.projects.localhost/b/flatworld/ and compare with master: the
+slosh settles sooner, the level the sand's volume raises stays. Plan and numbers: docs/plans/flatworld.md.
