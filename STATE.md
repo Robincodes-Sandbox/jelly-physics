@@ -7,7 +7,7 @@
 - Direction (Robin, 6 Nov): everything that moves is one physical system (#208): drag and buoyancy in liquids,
   capture in honey and tar (wet Stokes number), bounce off bare walls, heat both ways. Codex took the addendum on
   `objects` (78bb572 shared liquid drag and entry crown, 8250fa7 coated-wall capture) then hit its usage limit; a
-  Claude agent is finishing slice 1b there (GPU evidence, #207 grenade into liquid, merge). 1c-1g wait for Codex.
+  Claude agent is finishing slice 1b there (GPU evidence, #207 grenade into liquid, merge). 1c (grenade contact with grains, then RPG forces, #184 #186) goes to a Claude agent when 1b merges (Robin, 6 Nov); 1d-1g wait for Codex.
 - Running (hand-over in docs/plans/<branch>.md each): `compaction` (#180), `debris` (#206 sparks and debris as
   objects), `spray` (#179 perf runs), `wetting` M2 final checks (#193), `bodyvisc` (#209 bodies feel viscosity),
   `twinpeaks` round two (#204 crude for oil, garmonbozia, #212 name card, #213 isometric lodge from The Return
