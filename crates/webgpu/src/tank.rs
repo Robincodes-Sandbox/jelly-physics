@@ -67,7 +67,9 @@ impl GpuView {
         }
         let sim = &mut self.sim;
         let f = if facing < 0.0 { -1.0 } else { 1.0 };
-        sim.bodies.add_turret(&sim.table, &sim.settings, limits.map_or(TURRET, |(lo, hi)| TURRET.limited("Range", lo, hi)).at_scale(k), x * s, yi as f32 * s, f).map_or(-1, |id| id as i32)
+        sim.bodies
+            .add_turret(&sim.table, &sim.settings, limits.map_or(TURRET, |(lo, hi)| TURRET.limited("Range", lo, hi)).at_scale(k), x * s, yi as f32 * s, f)
+            .map_or(-1, |id| id as i32)
     }
 
     /// Lays host `id`'s gun on world pixel (x, y) at its slew rate within its limits, held until changed; a NaN

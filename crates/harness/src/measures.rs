@@ -1,8 +1,20 @@
 //! Measures read particle positions in pixels and speeds in m/s, as the snapshot carries them. Each has a probe test
 //! below built to make it fail if it lies (brief 9.1.7); `PROBED` lists the measures that have one.
 
-pub const PROBED: &[&str] =
-    &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap", "layer_order", "holes", "density"];
+pub const PROBED: &[&str] = &[
+    "front",
+    "column_depth",
+    "roughness",
+    "heap_profile",
+    "surface_profile",
+    "packing",
+    "flank_angle",
+    "aspect",
+    "stream_gap",
+    "layer_order",
+    "holes",
+    "density",
+];
 
 /// Density of the band `y0..y1` of a column `width_px` wide, kg/m3, each pixel a cube of side `pixel_m`. A particle
 /// counts by how much of its pixel-tall span `y - 0.5..y + 0.5` lies in the band, so a band does not read a whole row

@@ -242,7 +242,8 @@ fn tower(a: &[String]) -> Result<(), String> {
                 slept_at = Some(k as f32 * dt);
             }
         }
-        let _ = writeln!(series, "{:.4},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{last_top:.1},{asleep_share:.3}", k as f32 * dt, tp.0, tp.1, md.0, md.1, fl.0, fl.1);
+        let _ =
+            writeln!(series, "{:.4},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{last_top:.1},{asleep_share:.3}", k as f32 * dt, tp.0, tp.1, md.0, md.1, fl.0, fl.1);
     }
     if let Some(path) = csv {
         std::fs::write(&path, series).map_err(|e| e.to_string())?;
@@ -382,11 +383,7 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
 /// The affine fit v = v0 + G (x - x0) to the material's particles between heights lo and hi (px), in px and px/s:
 /// the mean velocity, the spin (G21 - G12) / 2 and the strain rate's size, |sym G| (Frobenius), both 1/s.
 fn affine(p: &[([f32; 4], u16)], mat: u16, s: f32, lo: f32, hi: f32) -> (f32, f32, f32, f32) {
-    let q: Vec<[f64; 4]> = p
-        .iter()
-        .filter(|q| q.1 == mat && (lo..hi).contains(&(q.0[1] / s)))
-        .map(|q| q.0.map(|v| f64::from(v / s)))
-        .collect();
+    let q: Vec<[f64; 4]> = p.iter().filter(|q| q.1 == mat && (lo..hi).contains(&(q.0[1] / s))).map(|q| q.0.map(|v| f64::from(v / s))).collect();
     let n = q.len().max(1) as f64;
     let m = q.iter().fold([0.0; 4], |a, v| [a[0] + v[0] / n, a[1] + v[1] / n, a[2] + v[2] / n, a[3] + v[3] / n]);
     let (mut sxx, mut sxy, mut syy) = (0.0, 0.0, 0.0);
