@@ -203,3 +203,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov 2026, looking at /b/spray/: "I don't see significant change at the spray endpoint ... gravel still looks like liquid". Measured counts are not the test; what reads on screen is. Gravel at 1.5 cm is about half a pixel per stone, so it must behave as discrete stones (bouncing, scattering, rolling down a heap), not as a continuum splash. Grain size against pixel size decides which (#179, #218).
 
 - 6 Nov 2026: fine detail (spray, dust, gravel bounce, wetting polish) is drawn to a close; next is vehicles and sculpting the landscape into game scenarios, working at 15 cm per pixel (x10). The world should pan and zoom at a fixed sim scale, about 8 screens across, with full simulation where it matters and lighter simulation elsewhere if needed.
+
+- 6 Nov 2026, on #215: "I dont mean we model the water in 3D at all just the energy we see in 2D is mitigated by some of it being lost to this 3D world. Flatworld, in a sense!" No third dimension in the sim or the draw; the 2D motion simply loses a share of its energy and momentum to an implied depth.
