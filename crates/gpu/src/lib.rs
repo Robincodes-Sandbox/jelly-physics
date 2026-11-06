@@ -434,7 +434,7 @@ impl GpuMatter {
         let gs = [&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest, &friction_kept.gsum, &settling];
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
         let shifted = gpu.bind(&g2p_m, Cfg { a: 1, e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
-        let spray = granular::Spray::new(&mut gpu, &g2p_m, [gb, shifted], (nc, capacity), ops.len(), &settling_host);
+        let spray = granular::Spray::new(&mut gpu, &g2p_m, [gb, shifted], (nx, ny, capacity), ops.len(), &settling_host);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
@@ -560,7 +560,7 @@ impl GpuMatter {
             out.extend(self.body_hooks.apply.iter().map(|&at| (at, b.on_d[k].as_slice(), "bodies")));
             out.push((self.body_solved_at, &b.solved, "bodies"));
         }
-        if self.spray.on {
+        if self.spray.active() {
             out.push((self.spray.at, &self.spray.ops, "gather"));
         }
         if self.beans.on {
@@ -609,6 +609,7 @@ impl GpuMatter {
         let stat: &[u32] = bytemuck::try_cast_slice(&bytes).map_err(|e| e.to_string())?;
         self.vmax = f32::from_bits(stat[0]).max(0.0).sqrt();
         self.spray.vmax = f32::from_bits(stat[4]).max(0.0).sqrt();
+        self.spray.pending = stat[7] != 0;
         if stat[5] != 0 || stat[6] != 0 {
             return Err(format!("loose-flight guard: walk{}, finite/speed{}", stat[5], stat[6]));
         }

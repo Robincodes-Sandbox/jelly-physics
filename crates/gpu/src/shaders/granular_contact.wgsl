@@ -15,6 +15,15 @@ const SPRAY_STOP_KE: f32 = 0.5;
 const SPRAY_ANGLE_RAD: f32 = 1.04719755;
 const SPRAY_ANGLE_SPREAD_RAD: f32 = 0.34906585;
 
+// A bin's count word: parcels appended, and a flag set by any parcel that could be this substep's incident.
+const SPRAY_COUNT: u32 = 0x7fffffffu;
+const SPRAY_HAS_INCIDENT: u32 = 0x80000000u;
+// Stat word 7: some parcel may need the closure within the next ticks; the host skips its dispatches otherwise.
+const SPRAY_PENDING: u32 = 7u;
+// A jet parcel at a quarter of its incident speed (a sixteenth of the energy) or a loose one keeps the closure on.
+// Gravity alone takes sand (0.4 mm, the smallest row) from 0.31 to 1.25 m/s in 96 ms, about six ticks.
+const SPRAY_PENDING_ENERGY: f32 = 0.0625;
+
 fn spray_width() -> u32 { return (P.nx + cfg.a + 1u) / 2u; }
 fn spray_cells() -> u32 { return spray_width() * ((P.ny + cfg.a + 1u) / 2u); }
 fn spray_bin(c: u32) -> u32 { return SIM_STATS_WORDS + SPRAY_BIN_WORDS * c; }
@@ -27,13 +36,25 @@ fn spray_grid(p: Part) -> vec2<f32> {
     return vec2<f32>(u, gather(&f, g.x - 0.5, g.y).x);
 }
 
+fn spray_incoming(p: Part) -> vec2<f32> { return select(p.v, p.cu, (p.r & SPRAY_SOLVED) != 0u); }
+fn spray_incident(p: Part, incoming: vec2<f32>) -> bool {
+    let d = settling[p.m & 0xffffu].impact.x;
+    return (p.r & SPRAY_JET) != 0u && incoming.y < 0.0 && dot(incoming,incoming) > SPRAY_FROUDE_MIN * SPRAY_FROUDE_MIN * P.g * d;
+}
+// Called by g2p for every parcel it moves; one store a substep at most.
+fn spray_mark_pending(p: Part) {
+    if (p.b != 0u) { return; }
+    let d = settling[p.m & 0xffffu].impact.x;
+    let near = (p.r & SPRAY_JET) != 0u && d > 0.0 && dot(p.v,p.v) > SPRAY_PENDING_ENERGY * SPRAY_FROUDE_MIN * SPRAY_FROUDE_MIN * P.g * d;
+    if ((near || (p.r & LOOSE_FLIGHT) != 0u) && atomicLoad(&stat[SPRAY_PENDING]) == 0u) { atomicStore(&stat[SPRAY_PENDING], 1u); }
+}
+
+// Occupancy is cleared once a substep, by the first partition: nothing moves between the two. The bins are cleared
+// by the resolve that read them.
 @compute @workgroup_size(256)
 fn spray_clear(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
-    if (c < P.ncell) {
-        atomicStore(&stat[spray_bin(c)], 0u);
-        atomicStore(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + c], 0u);
-    }
+    if (c < P.ncell) { atomicStore(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + c], 0u); }
 }
 @compute @workgroup_size(256)
 fn spray_bins(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -42,11 +63,12 @@ fn spray_bins(@builtin(global_invocation_id) id: vec3<u32>) {
     let p = parts[k];
     if (p.x.y < 0.0 || in_band(p.x) || loose_flight(p.b, p.r)) { return; }
     let g = grid_xy(p.x);
-    atomicAdd(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + u32(g.y) * P.nx + u32(g.x)], 1u);
+    if (cfg.a == 0u) { atomicAdd(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + u32(g.y) * P.nx + u32(g.x)], 1u); }
     if (p.b != 0u || settling[p.m & 0xffffu].impact.x <= 0.0) { return; }
     let c = ((u32(g.y) + cfg.a) / 2u) * spray_width() + (u32(g.x) + cfg.a) / 2u;
-    let n = atomicAdd(&stat[spray_bin(c)], 1u);
+    let n = atomicAdd(&stat[spray_bin(c)], 1u) & SPRAY_COUNT;
     if (n < SPRAY_CELL_MAX) { atomicStore(&stat[spray_bin(c) + 1u + n], k); }
+    if (spray_incident(p, spray_incoming(p))) { atomicOr(&stat[spray_bin(c)], SPRAY_HAS_INCIDENT); }
 }
 
 // Largest common scaling about the centre-of-mass velocity satisfying |v|<=calm. Never changes total momentum.
@@ -62,19 +84,16 @@ fn spray_calm_scale(com: vec2<f32>, relative: vec2<f32>, calm: f32) -> f32 {
 fn spray_resolve(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
     if (c >= spray_cells()) { return; }
-    let n = atomicLoad(&stat[spray_bin(c)]);
+    let word = atomicLoad(&stat[spray_bin(c)]);
+    if (word == 0u) { return; }
+    atomicStore(&stat[spray_bin(c)], 0u);
+    let n = word & SPRAY_COUNT;
     if (n < 2u) { return; }
     if (n > SPRAY_CELL_MAX) { atomicAdd(&stat[1], 1u); return; }
+    // The flag bins set is the old per-parcel scan's test over the same parcels; without it nothing here can act.
+    if ((word & SPRAY_HAS_INCIDENT) == 0u) { return; }
     var ids: array<u32,32>;
-    var has_incident = false;
-    for (var a = 0u; a < SPRAY_CELL_MAX && a < n; a++) {
-        ids[a] = atomicLoad(&stat[spray_bin(c) + 1u + a]);
-        let p = parts[ids[a]];
-        let profile = settling[p.m & 0xffffu].impact;
-        let incoming = select(p.v, p.cu, (p.r & SPRAY_SOLVED) != 0u);
-        has_incident = has_incident || ((p.r & SPRAY_JET) != 0u && incoming.y < 0.0 && dot(incoming,incoming) > SPRAY_FROUDE_MIN * SPRAY_FROUDE_MIN * P.g * profile.x);
-    }
-    if (!has_incident) { return; }
+    for (var a = 0u; a < SPRAY_CELL_MAX && a < n; a++) { ids[a] = atomicLoad(&stat[spray_bin(c) + 1u + a]); }
     // Stable particle order, independent of the append order. No partial neighbourhood is ever used.
     for (var a = 0u; a < SPRAY_CELL_MAX && a < n; a++) {
         for (var b = a + 1u; b < SPRAY_CELL_MAX && b < n; b++) {

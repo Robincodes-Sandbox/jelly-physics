@@ -42,6 +42,7 @@ impl Live {
         c.br = (0.03 * c.wpx).max(12.0) * s;
         c.bk = if input.push && !self.paused { BRUSH_WEIGHT } else { 0.0 };
         self.jet_speed = 0.0;
+        self.matter.spray.jet = false;
         let offered = match input.rows {
             _ if self.paused => 0,
             Some(r) => self.pour_rows(r, dt_s, input.material),
@@ -147,6 +148,7 @@ impl Live {
             self.matter.vmax = v2.max(0.0).sqrt();
             let counters: &[u32] = bytemuck::cast_slice(&range[..STAT_BYTES as usize]);
             self.matter.spray.vmax = f32::from_bits(counters[4]).max(0.0).sqrt();
+            self.matter.spray.pending = counters[7] != 0;
             if counters[5] != 0 || counters[6] != 0 {
                 super::record(&self.failed, format!("loose-flight guard: walk{}, finite/speed{}", counters[5], counters[6]));
             }

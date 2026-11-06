@@ -146,6 +146,7 @@ fn fly(k: u32, q: Part) {
     // Off-pressure ejecta do not size the pressure solve's CFL; their own walk remains under the same ceiling.
     if (ballistic) { atomicMax(&stat[4], bitcast<u32>(dot(p.v, p.v))); }
     if (!ballistic || !loose_flight(p.b, p.r)) { atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v))); }
+    spray_mark_pending(p);
 }
 
 @compute @workgroup_size(256)
@@ -203,4 +204,5 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     sweep(&p, dx);
     parts[k] = p;
     atomicMax(&stat[0], bitcast<u32>(dot(p.v, p.v)));
+    spray_mark_pending(p);
 }

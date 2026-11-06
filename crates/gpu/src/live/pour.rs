@@ -131,6 +131,7 @@ impl Live {
                 self.matter.heat.on |= self.matter.heat.spawns_hot(m);
                 let r = if diameter > 0.0 {
                     self.matter.spray.on = true;
+                    self.matter.spray.jet = true;
                     self.matter.heat.on = true;
                     crate::granular::JET | self.matter.spray.fine_flag(material) | (u32::from(crate::granular::impact_seed(self.spawned - 1)) << 8)
                 } else {

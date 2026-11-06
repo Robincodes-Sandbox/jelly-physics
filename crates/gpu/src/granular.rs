@@ -52,7 +52,7 @@ mod tests {
 
 /// Bounded contact neighbourhood:32 parcels/cell, plus its count; overflow uses unchanged MPM and is counted.
 pub(crate) const BIN_WORDS: u32 = 33;
-/// pressure vmax, contact counts, loose vmax, walk/finite guard counts, spare (common.wgsl).
+/// pressure vmax, contact counts, loose vmax, walk/finite guard counts, closure pending (common.wgsl).
 pub(crate) const STAT_WORDS: u32 = 8;
 pub(crate) const JET: u32 = 1;
 pub(crate) fn impact_seed(serial: u64) -> u8 {
@@ -62,7 +62,12 @@ pub(crate) fn impact_seed(serial: u64) -> u8 {
 pub(crate) struct Spray {
     pub ops: Vec<crate::kernels::Op>,
     pub at: usize,
+    /// A jet parcel has been poured: the closure exists in this box.
     pub on: bool,
+    /// A granular jet poured this tick.
+    pub jet: bool,
+    /// The last tick read back had a jet parcel near its incident speed or a loose parcel (stat word 7).
+    pub pending: bool,
     pub vmax: f32,
     fines: Vec<u32>,
     credit: Vec<u32>,
@@ -85,21 +90,29 @@ impl Spray {
         gpu: &mut crate::kernels::Gpu,
         module: &crate::kernels::Module,
         binds: [usize; 2],
-        (cells, capacity): (u32, u32),
+        (nx, ny, capacity): (u32, u32, u32),
         at: usize,
         profiles: &[[f32; 8]],
     ) -> Self {
         use crate::kernels::{Op, groups};
-        let mut ops = Vec::new();
-        let pipes = ["spray_clear", "spray_bins", "spray_resolve"].map(|entry| gpu.pipe(module, entry));
+        let [clear, bins, resolve] = ["spray_clear", "spray_bins", "spray_resolve"].map(|entry| gpu.pipe(module, entry));
         // Two fixed shifted partitions cover contacts crossing a grid-cell boundary, without overlapping writers.
-        for bind in binds {
-            for (pipe, n) in pipes.into_iter().zip([cells, capacity, cells]) {
-                ops.push(Op { pipe, bind, groups: groups(n) });
-            }
+        // The first clears the per-cell occupancy both share; each resolve runs over its own 2x2 contact cells
+        // (granular_contact.wgsl `spray_cells`) and clears the bins it read.
+        let mut ops = vec![Op { pipe: clear, bind: binds[0], groups: groups(nx * ny) }];
+        for (a, bind) in binds.into_iter().enumerate() {
+            let a = a as u32;
+            ops.push(Op { pipe: bins, bind, groups: groups(capacity) });
+            ops.push(Op { pipe: resolve, bind, groups: groups((nx + a + 1) / 2 * ((ny + a + 1) / 2)) });
         }
         let fines = profiles.iter().map(|p| (p[7] * FINES_QUOTA as f32).round() as u32).collect();
-        Self { ops, at, on: false, vmax: 0.0, fines, credit: vec![0; profiles.len()] }
+        Self { ops, at, on: false, jet: false, pending: false, vmax: 0.0, fines, credit: vec![0; profiles.len()] }
+    }
+
+    /// The closure's dispatches run this tick: a jet poured now, or a parcel last tick could still need them. A
+    /// substep with neither has no incident to resolve and no loose parcel to read the occupancy.
+    pub fn active(&self) -> bool {
+        self.on && (self.jet || self.pending)
     }
 }
 
@@ -140,6 +153,8 @@ mod contact_tests {
                 gpu.queue.submit([enc.finish()]);
                 let result: Vec<Part> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[0], 16 * std::mem::size_of::<Part>() as u64).unwrap());
                 let stats: Vec<u32> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[4], 16).unwrap());
+                let bin: Vec<u32> = bytemuck::pod_collect_to_vec(&gpu.read(&buffers[4], 4 * u64::from(super::STAT_WORDS + 1)).unwrap());
+                assert_eq!(bin[super::STAT_WORDS as usize], 0, "resolve leaves its bin empty for the next substep");
                 let triggered = speed * speed > 400.0 * 9.81 * diameter;
                 assert_eq!(stats[2], u32::from(triggered));
                 if !triggered {
@@ -243,6 +258,22 @@ mod flight_tests {
         assert_eq!(stat[0], 0, "loose velocity must not size the pressure CFL");
         assert!(f32::from_bits(stat[4]) > 0.0);
         assert_eq!(&stat[5..7], &[0, 0]);
+        assert_eq!(stat[7], 1, "a loose parcel keeps the closure's dispatches on");
+        // Only a jet parcel near its incident speed keeps them on: a quarter of sqrt(400 g d), 1.4 m/s at 8 mm.
+        for (y, v, r, pending) in [(10.0, -10.0, super::JET, 1u32), (10.0, -10.0, 0, 0), (3.25, 0.0, super::JET, 0)] {
+            let p = Part { x: [3.25, y], v: [0.0, v], m: 1, r, ..Part::default() };
+            gpu.queue.write_buffer(&buffers[0], 0, bytemuck::bytes_of(&p));
+            gpu.queue.write_buffer(&buffers[4], 0, bytemuck::cast_slice(&[0u32; 8]));
+            let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            {
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+                gpu.encode(&mut pass, &[op]);
+            }
+            gpu.queue.submit([enc.finish()]);
+            let bytes = gpu.read(&buffers[4], 32).unwrap();
+            let stat: &[u32] = bytemuck::cast_slice(&bytes);
+            assert_eq!(stat[7], pending, "y{y} v{v} r{r}");
+        }
         let scatter = gpu.module("loose exclusion", include_str!("shaders/p2g.wgsl"), 5);
         let bind = gpu.bind(&scatter, Cfg::default(), &params, &[&buffers[0], &buffers[5], &buffers[6], &buffers[7], &buffers[8]]);
         let scatter = Op { pipe: gpu.pipe(&scatter, "p2g"), bind, groups: Dispatch::Direct([1, 1]) };
