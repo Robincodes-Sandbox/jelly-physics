@@ -163,6 +163,30 @@ under a deep column can meet it. The fix belongs to the coupling: the late displ
 anchored ground (sweep it with a shape cast against the fixed colliders, or drop the late translation for a body
 in ground contact). Not merged to master until that is decided, since 1b is what puts grenades on pool floors.
 
+### Merges A and B (6 Nov, objects agent)
+
+A: master took bodyvisc (4071859) as 5d0e69c, `--no-ff`, artifacts rebuilt by `tools/build-web.sh`; gate green
+196/0/5, viewer-check clean on https://pixel-game-4.projects.localhost/. Pushed; noted on #209 and #219.
+
+B: objects took master as 249edef. Kept both sides: `mod edit` beside bodyvisc's `mod late`
+(crates/bodies/src/lib.rs), `mod surface` beside master's `spark_count` import (crates/play/src/impact.rs);
+artifacts rebuilt. The pool-floor loss above is gone with #219: `~/Movies/jelly-objects/1b-merged-oil-water-high`
+(HIGH, `START='oil on water'`, seeds 1-3, TRACE=1) hands over at t36/35/29 and bursts on the floor at
+t128/128/123, y 10.99/10.98/13.69 (wall 8 px); source equals owned units every tick, retired 0, burst
+230,000,000 units each. Active `fly` mean 0.12-0.13 ms (p95 0.33-0.36), frame mean 8.3-9.1 ms.
+Gate green 225/0/5; build-web reproducible (no artifact diff); branch viewer 249edef; viewer-check clean;
+layout-check ok at all five sizes.
+
+**Blocker: pad-check MISS "launcher: RT fires a grenade" ({"flying":0}); master passes the same check.**
+pad-check fires the launcher with the cursor on the box floor (its earlier "RT pours with the circle on the floor",
+y 0) and samples `jpGuns.nades` 200 ms later. The 1b mask grenade fired level from y 0 falls below the box in its
+first tick and the boundary game choice (#174, step.rs: a finite round leaving the sandbox initiates) bursts it.
+Native reproduction, launcher fired level from x 300 in the objects test Grid: from y 0 it bursts at tick 0, from
+y 0.5 at tick 3, from y 2 at tick 11, from y 5 at tick 21. Master's legacy grenade stays in the box there. Not
+fixed: the brief says stop and report. Choices for whoever decides: the muzzle lifted clear of the floor, the
+boundary rule applied only to the top and sides, or the check firing from mid-box. game-check not yet run; master
+not fast-forwarded; #184/#207 not moved to review.
+
 ### 1c resume point, for a Claude agent
 
 Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then
