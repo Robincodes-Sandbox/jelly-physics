@@ -70,9 +70,17 @@ try {
   const parts0 = await page.evaluate(() => jpDebug.view().particles());
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.3);
-  await page.mouse.down(); await wait(600); await page.mouse.up(); await wait(300);
+  const g0 = await page.evaluate(() => jpControl.mounts()[0].weapons[0].shots);
+  await page.mouse.down(); await wait(300);
+  const brush = await page.evaluate(() => jpDebug.pad().pointer.down);
+  await wait(300); await page.mouse.up(); await wait(300);
   const parts1 = await page.evaluate(() => jpDebug.view().particles());
-  check('driving, a click pours nothing', parts1 === parts0, { before: parts0, after: parts1 });
+  const g1 = await page.evaluate(() => jpControl.mounts()[0].weapons[0].shots);
+  // The click is the trigger (#243): the main gun fires and no tool takes the press (the round's strike may throw a
+  // few particles loose, so the count is reported, not held).
+  check('driving, a click fires the main gun and reaches no tool', !brush && g1 - g0 === 1, { brush, shots: g1 - g0, particles: parts1 - parts0 });
+  // The reload, before space is tried.
+  for (let k = 0; k < 80 && (await page.evaluate(() => jpControl.mounts()[0].weapons[0].wait)) > 0; k++) await wait(100);
 
   // Laying and firing: up raises the gun; space fires once, the reload holds the next; the hull takes the recoil.
   await hold('ArrowUp', 800);
