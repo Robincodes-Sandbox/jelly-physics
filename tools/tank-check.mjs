@@ -29,19 +29,21 @@ const check = (name, pass, got) => { results.push(`${pass ? 'ok  ' : 'MISS'}  ${
 const tanks = () => page.evaluate(() => JSON.parse(jpDebug.view()?.vehicles() ?? '[]'));
 const st = () => page.evaluate(() => jpControl.state());
 const hold = async (key, ms) => { await page.keyboard.down(key); await wait(ms); await page.keyboard.up(key); };
-// Each tank's x moved over `ms` of `act`, world pixels, and the fastest speed seen, sampled at 10 Hz.
+// Each tank's x moved over `ms` of `act`, world pixels, the fastest speed and the most throttle seen, sampled at 10 Hz.
+// A tank not driven has no throttle; one left on the sand may still settle a pixel or two.
+const still = (v) => v.throttle === 0 && Math.abs(v.dx) < 3;
 async function moved(act, ms) {
   const a = await tanks();
-  const fast = {};
+  const fast = {}, thr = {};
   const run = act();
   for (let t = 0; t < ms; t += 100) {
-    for (const v of await tanks()) fast[v.id] = Math.max(fast[v.id] ?? 0, v.speed);
+    for (const v of await tanks()) { fast[v.id] = Math.max(fast[v.id] ?? 0, v.speed); thr[v.id] = Math.max(thr[v.id] ?? 0, Math.abs(v.throttle)); }
     await wait(100);
   }
   await run;
   await wait(400);
   const b = await tanks();
-  return a.map((v) => ({ id: v.id, dx: +((b.find((w) => w.id === v.id)?.x ?? NaN) - v.x).toFixed(1), top: +(fast[v.id] ?? 0).toFixed(2) }));
+  return a.map((v) => ({ id: v.id, dx: +((b.find((w) => w.id === v.id)?.x ?? NaN) - v.x).toFixed(1), top: +(fast[v.id] ?? 0).toFixed(2), throttle: thr[v.id] ?? 0 }));
 }
 
 try {
@@ -57,14 +59,14 @@ try {
   check('two tanks stand on the ground', !!t1 && !!t2 && t1.speed < 0.2 && t2.speed < 0.2, [t1, t2]);
   await page.mouse.move(700, 450);
   let m = await moved(() => hold('ArrowRight', 1500), 1500);
-  check('Cursor: the keys move neither tank', m.every((v) => Math.abs(v.dx) < 1), m);
+  check('Cursor: the keys move neither tank', m.every((v) => v.throttle === 0 && Math.abs(v.dx) < 1), m);
 
   await page.keyboard.press('c');
   s = await st();
   check('C selects Tank 1', s.chosen === 'Tank 1', s.chosen);
   check('the mark shows over it', await page.evaluate(() => !document.querySelector('.ctl-mark').hidden));
   m = await moved(() => hold('ArrowRight', 2500), 2500);
-  check('Tank 1 drives right, Tank 2 stays', m[0].dx > 20 && Math.abs(m[1].dx) < 1, m);
+  check('Tank 1 drives right, Tank 2 stays', m[0].dx > 20 && still(m[1]), m);
   const parts0 = await page.evaluate(() => jpDebug.view().particles());
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.3);
@@ -76,7 +78,7 @@ try {
   s = await st();
   check('C again selects Tank 2', s.chosen === 'Tank 2', s.chosen);
   m = await moved(() => hold('ArrowLeft', 2000), 2000);
-  check('Tank 2 (facing left) drives left, Tank 1 stays', m[1].dx < -15 && Math.abs(m[0].dx) < 1, m);
+  check('Tank 2 (facing left) drives left, Tank 1 stays', m[1].dx < -15 && still(m[0]), m);
 
   await page.keyboard.press('Escape');
   check('Escape goes back to the cursor', (await st()).chosen === 'Cursor', (await st()).chosen);
@@ -88,7 +90,7 @@ try {
   await tapY();
   check('pad Y selects Tank 1', (await st()).chosen === 'Tank 1', (await st()).chosen);
   m = await moved(async () => { await page.evaluate(() => { stubPad.axes = [-1, 0, 0, 0]; }); await wait(1500); await page.evaluate(() => { stubPad.axes = [0, 0, 0, 0]; }); }, 1500);
-  check('the left stick drives Tank 1 back, Tank 2 stays', m[0].dx < -5 && Math.abs(m[1].dx) < 1, m);
+  check('the left stick drives Tank 1 back, Tank 2 stays', m[0].dx < -5 && still(m[1]), m);
   await tapY();
   check('pad Y steps on to Tank 2', (await st()).chosen === 'Tank 2', (await st()).chosen);
 
