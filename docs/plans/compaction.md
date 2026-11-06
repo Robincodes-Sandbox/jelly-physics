@@ -18,7 +18,11 @@ The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/t
    `cmp.py base new [filter]` compares (scratch, not committed).
 6. [x] The line takes the overburden only (44aba98); loose particles keep the unchanged scatter (a7cacda). Both in
    ADR 0096.
-7. [ ] gate, build-web, wasm commit, branch-viewers, viewer-check, stills in ~/Movies/jelly-compaction/.
+7. [x] Gate green at 6486186 (192 tests), wasm rebuilt (ef22081), viewer at
+   https://pixel-game-4.projects.localhost/b/compaction/ (viewer-check clean), stills in ~/Movies/jelly-compaction/
+   (`tools/compaction-stills.mjs`, branch and master). In the stills the 3 m block slumps into a mound on both (snow's
+   1 kPa cohesion does not hold a 3 m wall); the branch's mound stands a few px lower with fewer voids, so the squish
+   barely shows by eye at this height. The cases measure it.
 
 ## Numbers
 
