@@ -229,3 +229,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov, Twin Peaks purple sea (#252): "ooooh purple sea" then "give me that. and it has a sort of self sustaining wave action". A simulated sea that keeps waving (wave maker), with a purple-sky backdrop.
 - 6 Nov, purple sea look: "it's liminally purple and sort of darkly tinted". Dark, desaturated, barely purple; not bright violet.
 - 6 Nov: "give me 5 actually steam and purple ocean (see if you can find out what its called in lore)". Twin Peaks mode has five places; the lore has no name, reviews call it "the purple sea" (The Return, Part 3).
+- 6 Nov 2026, ice towers at x10: *"yeah 1x works well ... we can keep 1x scale though for testing"*. x1 stays in the viewer as a test scale (amends the toyscale request to drop it). And: *"if we have ice that's more... like slush, or something that would stack better that'd be good"*: a material that builds towers at game scale (#255).
