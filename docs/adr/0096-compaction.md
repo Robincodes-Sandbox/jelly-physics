@@ -26,10 +26,16 @@ bends, and `rho_dense` the densest the row packs. Each substep, each grain does 
 It is one-way: no spring-back on unloading, and no shear dilation back toward loose (Tampubolon et al. 2017). That
 would need the plastic shear rate per particle on both paths, so it is not cheap, and it is left out.
 
-sigma' is the one the friction bound already uses (ADR 0070): the larger of the projection's pressure and the
-overburden. On the GPU the pressure is less pore pressure where the column holds liquid, and the overburden is
-buoyant. On the CPU it is `max(p, overburden)`, with no pore pressure, as `granular.rs limit` has it. Oedometer data
-are vertical stress, which is what a resting column's overburden is.
+sigma' is the overburden: the weight of the column above the grain, buoyant on the GPU where the column holds
+liquid (the friction bound's `W`, ADR 0070), dry on the CPU (`granular::overburden`). Oedometer data and Abele & Gow's
+pits are sustained vertical stress, which is what a resting column's overburden is.
+
+The first build took the friction bound's larger of the projection's pressure and the overburden. The projection's
+pressure has transient peaks at every contact, and a one-way line keeps the deepest of them, so heaps went on
+compacting after they stopped and slept late: `flats/turf-heap-rests` read asleep_soil 0.82 from 11 s against
+[0.85, 1], and 0.96 with the overburden alone (0.995 at base). The cost: an impact compacts nothing beyond the
+weight of what lands once it rests, and a body standing on snow compacts nothing, since a solid cell starts the
+column's sum again. Both want a load term of their own (Not done).
 
 Porosity per particle, `n = 1 - 1/((1 + e0) exp(dilation))`, is one function on each side (`jp_matter::compact::porosity`,
 `friction.wgsl porosity`). It is the hook for the `wetting` branch: permeability from porosity (Kozeny-Carman), and
@@ -101,10 +107,10 @@ GPU path, which the game runs on, does not settle; this is the CPU sandbox only.
 
 ## Not done
 
-Shear dilation, rate and creep, sintering, friction and cohesion with density, permeability with porosity (the
-`wetting` hook), and spring-back.
+Loads from bodies and impacts (above), shear dilation, rate and creep, sintering, friction and cohesion with density,
+permeability with porosity (the `wetting` hook), and spring-back.
 
 ## CPU backport
 
 Done in the same change, not deferred. `grid.rs classify` and `transfer.rs particle_to_grid` use the per-particle
-volume. `granular::compact` runs after `friction`, with `max(p, overburden)`. Determinism: `dmath::ln` and `exp`.
+volume. `compact::update` runs after `friction`, with the overburden. Determinism: `dmath::ln` and `exp`.

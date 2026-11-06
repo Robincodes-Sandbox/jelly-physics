@@ -39,8 +39,9 @@ pub fn porosity(m: &Material, dilation: f32) -> Option<f32> {
     m.compaction().map(|l| 1.0 - 1.0 / (l.voids * exp(dilation.min(0.0))))
 }
 
-/// After the friction: each grain of a line in a grain cell takes the stress there, the projection's pressure or the
-/// weight above, whichever is larger (`granular.rs limit`), and its dilation falls to the line's if that is lower.
+/// After the friction: each grain of a line in a grain cell takes the weight above it, the sustained vertical stress
+/// the oedometer and Abele & Gow's pits load with, and its dilation falls to the line's if that is lower. Not the
+/// projection's pressure: its peaks are transient, and a one-way line ratchets on every one (ADR 0096).
 pub(crate) fn update(mac: &Mac, p: &mut Particles, lines: &[Option<Line>], load: &[f32]) {
     for k in 0..p.len() {
         let Some(Some(l)) = lines.get(p.material[k] as usize) else { continue };
@@ -48,7 +49,7 @@ pub(crate) fn update(mac: &Mac, p: &mut Particles, lines: &[Option<Line>], load:
         if mac.cell[c] != MATTER || !mac.granular[c] {
             continue;
         }
-        let d = ln(ratio_at(l, mac.p[c].max(load[c])));
+        let d = ln(ratio_at(l, load[c]));
         if d < p.dilation[k] {
             p.dilation[k] = d;
         }

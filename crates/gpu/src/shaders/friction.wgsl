@@ -378,9 +378,10 @@ fn keep() {
     acc[P.ncell + nn()] = P.dt;
 }
 
-// Compaction (ADR 0096), after `column`: each grain of a line in a grain cell takes the cell's vertical effective
-// stress, the projection's less the pore pressure or the buoyant weight above, whichever is larger (`mean_stress` at
-// s = 0), and its dilation falls to the line's ln J if that is lower. One-way. A bean's r is its rest place, not this.
+// Compaction (ADR 0096), after `column`: each grain of a line in a grain cell takes the buoyant weight above it, the
+// sustained vertical effective stress an oedometer loads with, and its dilation falls to the line's ln J if that is
+// lower. Not the projection's pressure: one-way, the line would ratchet on its transient peaks and keep a heap awake.
+// A bean's r is its rest place, not this.
 @compute @workgroup_size(256)
 fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -393,7 +394,7 @@ fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = u32(g.y) * P.nx + u32(g.x);
     if (kind[c] != MATTER || !granular(c)) { return; }
     let l = cell_law(c);
-    let j = max(1.0 - line.x * log(1.0 + max(l.z, l.w) * line.y), line.z);
+    let j = max(1.0 - line.x * log(1.0 + l.w * line.y), line.z);
     let d = log(j);
     if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); }
 }
