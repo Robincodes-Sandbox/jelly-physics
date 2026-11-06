@@ -1,37 +1,76 @@
-// Debris landing check (pixel-game-4#144): pours a material, enables globalThis.jpDebrisTrace (debris.js), fires a gun at it
-// and analyses every piece's recorded states and positions against the engine's occupancy map: where each lands, whether
-// it ends inside matter, whether a step crossed 1-2 px of matter, and how long it rests.
+// Debris and spark check (pixel-game-4#144, #206): sets up a material, enables globalThis.jpDebrisTrace (debris.js,
+// sparks.js), fires a gun at it and analyses what was recorded against the engine's occupancy maps:
+//   sparks   impact sparks per round by the material struck (counted from the engine's events, so the same on any
+//            build), the drawn sparks sampled each frame against the matter (a point inside it, or the drawn line
+//            crossing it), and on a build with the trace, every spark's life and how it ended;
+//   debris   how each piece ends (landed, floated, sank, rejoined, expired) by material, the time to rest and the time
+//            from entering a liquid to rest, whether one ends inside matter or a step crossed matter, and the
+//            accounting: every fragment the engine reported is ended or still alive.
+// SCENE=block (default): the material drawn as a block right of centre (poured if not solid). SCENE=water: the
+// 'oil on water' start with the material drawn as a block above the liquid, the round fired into its face.
 // node tools/debris-check.mjs <url> <material> <out.png> [gun=rifle] [below=0] [hold_s=2]
+// HIGH=1 runs it on high (0.75 cm a pixel).
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
 const [url, material, out, gun = 'rifle', belowArg = '0', holdArg = '2'] = process.argv.slice(2);
-if (!url || !material || !out) { console.log('node tools/guns-stills.mjs <url> <material> <out.png> [gun] [below] [hold_s]'); process.exit(2); }
-const below = Number(belowArg), hold = Number(holdArg);
+if (!url || !material || !out) { console.log('node tools/debris-check.mjs <url> <material> <out.png> [gun] [below] [hold_s]'); process.exit(2); }
+const below = Number(belowArg), hold = Number(holdArg), scene = process.env.SCENE ?? 'block';
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
 });
+const ready = (page) => page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading') && globalThis.jpGuns, null, { timeout: 30000 });
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
   await page.goto(url);
   const canvas = page.locator('.pane canvas:not(.over)');
   await canvas.waitFor({ timeout: 15000 });
-  await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
+  await ready(page);
   // HIGH=1: G steps the fresh page's low to high, the dialog confirmed, and the restarted world awaited (#89).
   if (process.env.HIGH === '1') {
     await page.keyboard.press('KeyG');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(1500);
-    await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
+    await ready(page);
     await page.waitForTimeout(1500);
+  }
+  if (scene === 'water') {
+    await page.evaluate(() => { const s = document.getElementById('start'); s.value = 'oil on water'; s.onchange(); });
+    await page.waitForTimeout(1500);
+    await ready(page);
+    await page.waitForTimeout(3000);
   }
   const box = await canvas.boundingBox();
   const at = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
+  const geo = await page.evaluate(() => {
+    const g = globalThis.jpGuns, o = g.view.occupancy();
+    let top = -1;
+    const cx = Math.floor(g.w / 2);
+    for (let y = 0; y < g.ht; y++) if (o[y * g.w + cx] === 3) top = y;
+    // The map is only sensed while the guns are busy; failing it, the start's own surface: oil to 90 px over a 4 px
+    // wall (starts.js), at the quality's pixels per low pixel.
+    if (top < 0) top = 94 * Math.round(g.ht / 224);
+    return { w: g.w, ht: g.ht, top };
+  });
+  // A world pixel (y up) on the page.
+  const world = (wx, wy) => at(wx / geo.w, 1 - wy / geo.ht);
   await page.locator('#palette button', { hasText: new RegExp(`^${material}$`) }).first().click();
   const solid = await page.evaluate((m) => JSON.parse(globalThis.jpGuns.view.materials()).find((r) => r.name === m)?.family === 'solid', material);
-  if (solid) {
+  let muzzle;
+  if (scene === 'water') {
+    // A block 30 px tall from 15 px above the liquid, 0.6 to 0.8 across; the muzzle level with its middle.
+    const y0 = geo.top + 15, y1 = geo.top + 45;
+    for (let wy = y1; wy >= y0; wy -= 2) {
+      await page.mouse.move(...world(geo.w * 0.6, wy));
+      await page.mouse.down();
+      await page.mouse.move(...world(geo.w * 0.8, wy), { steps: 12 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(1500);
+    muzzle = world(geo.w * 0.4, (y0 + y1) / 2);
+  } else if (solid) {
     // A block from 0.6 to 0.8 across and the lower half down, drawn in rows.
     for (let fy = 0.55; fy <= 0.97; fy += 0.02) {
       await page.mouse.move(...at(0.6, fy));
@@ -40,12 +79,14 @@ try {
       await page.mouse.up();
     }
     await page.waitForTimeout(1500);
+    muzzle = at(0.4, 0.75);
   } else {
     await page.mouse.move(...at(0.68, 0.3));
     await page.mouse.down();
     await page.waitForTimeout(7000);
     await page.mouse.up();
     await page.waitForTimeout(4000);
+    muzzle = at(0.45, 0.8);
   }
   await page.keyboard.press('KeyX');
   await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5', rocket: 'Digit6' }[gun]);
@@ -59,13 +100,55 @@ try {
     last = d;
   }
 
-  await page.evaluate(() => { globalThis.jpDebrisTrace = { rec: [], occs: [] }; });
-  const muzzle = solid ? at(0.4, 0.75) : at(0.45, 0.8);
+  await page.evaluate(() => {
+    const g = globalThis.jpGuns;
+    globalThis.jpDebrisTrace = { rec: [], occs: [], sparks: [] };
+    // The engine's events, tallied as they arrive: the same on a build from before the change.
+    const E = (globalThis.__ev = { sparks: 0, sparkMat: {}, frags: 0, dust: 0, rounds0: g.stats.rounds, fired0: g.fired });
+    const f = g.events.bind(g);
+    E.hist = {};
+    g.events = (o, from) => {
+      let n = 0;
+      for (let k = from; k + 5 < o.length; k += 6) if (o[k] === 2) n++;
+      if (from === 4) {
+        // A record with no events is a round still in the air this tick, not a strike.
+        const kinds = {};
+        for (let k = from; k + 5 < o.length; k += 6) kinds[o[k]] = (kinds[o[k]] ?? 0) + 1;
+        if (o.length > from + 5) { E.hist[n] = (E.hist[n] ?? 0) + 1; (E.strikes ??= []).push([n, JSON.stringify(kinds), o[from + 5]]); }
+        else E.airborne = (E.airborne ?? 0) + 1;
+      }
+      for (let k = from; k + 5 < o.length; k += 6) {
+        if (o[k] === 2) { E.sparks++; E.sparkMat[o[k + 5]] = (E.sparkMat[o[k + 5]] ?? 0) + 1; }
+        else if (o[k] === 5) E.frags++;
+        else if (o[k] === 3) E.dust++;
+      }
+      return f(o, from);
+    };
+    // Each frame, the impact sparks as drawn, against the matter: a point inside it, or the drawn line crossing it.
+    const S = (globalThis.__sp = { samples: 0, inside: 0, crossing: 0, frames: 0, peak: 0, muzzle: 0, tracer: 0 });
+    const solid = g.field ? (x, y) => g.field.solid(x, y) : (x, y) => g.debris.solid(x, y);
+    const seen = new WeakSet();
+    const tick = () => {
+      if (globalThis.__spStop) return;
+      S.frames++;
+      const list = g.hot ? g.hot.list.filter((s) => s.seeded).map((s) => [s.x, s.y, s.fx, s.fy]) : g.sparks.filter((s) => s.fall).map((s) => [s.x, s.y, s.x - s.vx * 0.02, s.y - s.vy * 0.02]);
+      for (const s of g.sparks) if (!seen.has(s)) { seen.add(s); if (s.tiny) S.tracer++; else if (s.hot && !s.fall) S.muzzle++; }
+      S.peak = Math.max(S.peak, list.length);
+      for (const [x, y, x1, y1] of list) {
+        S.samples++;
+        if (solid(x, y)) { S.inside++; continue; }
+        const L = Math.hypot(x1 - x, y1 - y), m = Math.max(1, Math.ceil(L / 0.5));
+        for (let k = 1; k <= m; k++) if (solid(x + ((x1 - x) * k) / m, y + ((y1 - y) * k) / m)) { S.crossing++; break; }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await page.mouse.move(...muzzle);
   await page.mouse.down();
   await page.waitForTimeout(hold * 600);
   const [mx, my] = muzzle;
-  const clip = { x: mx - 40, y: my - 220, width: box.width * 0.45, height: 300 };
+  const clip = { x: mx - 40, y: my - (scene === 'water' ? 120 : 220), width: box.width * 0.45, height: 300 };
   clip.y = Math.max(box.y, clip.y);
   clip.height = Math.min(box.y + box.height - clip.y, clip.height);
   await page.screenshot({ path: out, clip });
@@ -73,53 +156,78 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: out.replace(/\.png$/, '-after.png'), clip });
-  await page.waitForTimeout(6500);
+  await page.waitForTimeout(12000);
   const r = await page.evaluate(() => {
-    const T = globalThis.jpDebrisTrace, d = globalThis.jpGuns.debris, w = d.w, ht = d.ht;
+    globalThis.__spStop = true;
+    const T = globalThis.jpDebrisTrace, g = globalThis.jpGuns, d = g.debris, E = globalThis.__ev, S = globalThis.__sp;
+    const w = g.w, ht = g.ht;
     globalThis.jpDebrisTrace = null;
+    const names = {};
+    for (const m of JSON.parse(g.view.materials())) names[m.id] = m.name;
     const sol = (o, x, y) => { const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= w || yi >= ht) return yi < 0; const v = o[yi * w + xi]; return v === 1 || v === 2; };
-    const by = new Map();
-    for (const r of T.rec) { if (!by.has(r[0])) by.set(r[0], []); by.get(r[0]).push(r); }
-    let n = 0, released = 0, nlInside = 0, nlOpen = 0, landed = 0, landOpen = 0, landBelow = 0, landAny = 0, endInside = 0, everInside = 0, spawnInside = 0, tunnel = 0, crossed = 0, neverLanded = 0, finished = 0;
-    const rests = [], flights = [];
-    const last = performance.now();
-    for (const [, rs0] of by) {
-      let rs = rs0;
-      n++;
-      let first = rs[0], occIdx = (r) => T.occs[Math.max(0, r[5])];
-      if (first[1] === 'spawn') { if (occIdx(rs[1] ?? first) && sol(occIdx(rs[1] ?? first), first[2], first[3])) spawnInside++; rs = rs.slice(1); }
-      if (!rs.length) continue;
-      let inside = false, tun = false, cross = false;
-      for (let i = 0; i < rs.length; i++) {
-        const o = T.occs[rs[i][5]]; if (!o) continue;
-        if (sol(o, rs[i][2], rs[i][3])) inside = true;
-        if (i > 0 && rs[i - 1][1] === 'flying' && rs[i][1] !== undefined) {
-          const a = rs[i - 1], b = rs[i], L = Math.hypot(b[2] - a[2], b[3] - a[3]), m = Math.max(1, Math.ceil(L / 0.25));
-          if (!sol(o, a[2], a[3]) && !sol(o, b[2], b[3])) {
-            let run = 0, maxRun = 0;
-            for (let k = 1; k < m; k++) { const x = a[2] + (b[2] - a[2]) * k / m, y = a[3] + (b[3] - a[3]) * k / m; if (sol(o, x, y)) { run += 0.25; maxRun = Math.max(maxRun, run); } else run = 0; }
-            if (maxRun > 0) { cross = true; if (maxRun <= 2.01) tun = true; }
-          }
+    const med = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? +a[a.length >> 1].toFixed(2) : null; };
+    const max = (a) => (a.length ? +Math.max(...a).toFixed(2) : null);
+    const rounds = g.stats.rounds - E.rounds0;
+    const sparks = {
+      shots: g.fired - E.fired0, roundRecords: rounds, events: E.sparks, perShot: g.fired > E.fired0 ? +(E.sparks / (g.fired - E.fired0)).toFixed(2) : null, perRecordHistogram: E.hist, airborneRecords: E.airborne ?? 0, strikes: E.strikes,
+      byMaterial: Object.fromEntries(Object.entries(E.sparkMat).map(([k, v]) => [names[k] ?? k, v])),
+      muzzleFlecks: S.muzzle, tracerFlecks: S.tracer, drawnPeak: S.peak, drawnSamples: S.samples, drawnInside: S.inside, drawnCrossing: S.crossing,
+    };
+    // Every spark's own records, on a build with the trace.
+    if (T.sparks.length) {
+      const life = [], why = {}, t0 = [];
+      let inside = 0, crossing = 0, recs = 0;
+      for (const s of T.sparks) {
+        if (s[1] === 'spawn') t0.push(s[7]);
+        else if (s[1] === 'die') { why[s[5]] = (why[s[5]] ?? 0) + 1; if (s[5] !== 'buried') life.push(s[6]); }
+        else if (s[1] === 'fly') {
+          recs++;
+          const o = T.occs[s[5]]; if (!o) continue;
+          if (sol(o, s[2], s[3])) { inside++; continue; }
+          const L = Math.hypot(s[6] - s[2], s[7] - s[3]), m = Math.max(1, Math.ceil(L / 0.25));
+          for (let k = 1; k <= m; k++) if (sol(o, s[2] + ((s[6] - s[2]) * k) / m, s[3] + ((s[7] - s[3]) * k) / m)) { crossing++; break; }
         }
       }
-      if (inside) everInside++; if (tun) tunnel++; if (cross) crossed++;
-      const li = rs.findIndex((r) => r[1] === 'landed');
-      const end = rs[rs.length - 1], eo = T.occs[end[5]];
-      if (eo && sol(eo, end[2], end[3])) endInside++;
-      for (let i = 1; i < rs.length; i++) if (rs[i - 1][1] === 'landed' && rs[i][1] === 'flying') { released++; break; }
-      if (li < 0) { neverLanded++; if (eo && sol(eo, end[2], end[3])) nlInside++; else nlOpen++; flights.push((end[4] - rs[0][4]) / 1000); continue; }
-      landed++;
-      const L = rs[li], lo = T.occs[L[5]];
-      if (lo && !sol(lo, L[2], L[3])) landOpen++;
-      if (lo && sol(lo, L[2], L[3] - 1)) landBelow++;
-      if (lo && (sol(lo, L[2], L[3] - 1) || sol(lo, L[2] - 1, L[3]) || sol(lo, L[2] + 1, L[3]) || sol(lo, L[2], L[3] + 1))) landAny++;
-      flights.push((L[4] - rs[0][4]) / 1000);
-      if (end[4] < performance.now() - 500) { finished++; rests.push((end[4] - L[4]) / 1000); }
+      Object.assign(sparks, { spawned: t0.length, records: recs, recInside: inside, recCrossing: crossing, ended: why, lifeSecMedian: med(life), lifeSecMax: max(life), startCMedian: med(t0) });
     }
-    const med = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? +a[a.length >> 1].toFixed(2) : null; };
-    return { released, neverLandedInside: nlInside, neverLandedOpen: nlOpen, pieces: n, spawnInside, landed, neverLanded, landOpen, landBelowSolid: landBelow, landAdjSolid: landAny, endInside, everInside, crossedAny: crossed, tunnel12px: tunnel, restSecMedian: med(rests), restSecMin: rests.length ? +Math.min(...rests).toFixed(2) : null, restSecMax: rests.length ? +Math.max(...rests).toFixed(2) : null, restedCount: rests.length, flightSecMedian: med(flights) };
+    // Debris: tick records are flying, wet or landed (the new build's carry an out flag, 1 once in the open); the rest
+    // are events: spawn, settle (and why), die (and why).
+    const by = new Map();
+    for (const q of T.rec) { if (!by.has(q[0])) by.set(q[0], []); by.get(q[0]).push(q); }
+    const TICK = new Set(['flying', 'wet', 'landed']);
+    let endInside = 0, crossed = 0, n = 0;
+    const per = {}, rest = {}, wetRest = {};
+    const bump = (m, k) => { per[m] ??= {}; per[m][k] = (per[m][k] ?? 0) + 1; };
+    for (const [, rs] of by) {
+      n++;
+      const sp = rs.find((q) => q[1] === 'spawn'), mat = names[sp?.[6]] ?? '?';
+      const ticks = rs.filter((q) => TICK.has(q[1]) && (q.length < 8 || q[6] === 1 || q[1] === 'landed'));
+      for (let i = 1; i < ticks.length; i++) {
+        const o = T.occs[ticks[i][5]]; if (!o || ticks[i - 1][1] === 'landed') continue;
+        const a = ticks[i - 1], b = ticks[i], L = Math.hypot(b[2] - a[2], b[3] - a[3]), m = Math.max(1, Math.ceil(L / 0.25));
+        if (!sol(o, a[2], a[3]) && !sol(o, b[2], b[3])) for (let k = 1; k < m; k++) if (sol(o, a[2] + ((b[2] - a[2]) * k) / m, a[3] + ((b[3] - a[3]) * k) / m)) { crossed++; break; }
+      }
+      const end = ticks[ticks.length - 1], eo = end && T.occs[end[5]];
+      if (eo && sol(eo, end[2], end[3])) endInside++;
+      const settled = rs.find((q) => q[1] === 'settle'), died = rs.find((q) => q[1] === 'die');
+      if (settled) {
+        bump(mat, settled[6]);
+        (rest[mat] ??= []).push(settled[8]);
+        if (settled[9] >= 0) (wetRest[mat] ??= []).push(settled[9]);
+      } else if (died) bump(mat, died[6]);
+      else bump(mat, 'unsettled, alive');
+    }
+    const stat = (o) => Object.fromEntries(Object.entries(o).map(([m, a]) => [m, { n: a.length, median: med(a), max: max(a) }]));
+    const out = d.out ?? null, alive = d.frags.length;
+    // Every fragment event is a piece dropped at the cap, or traced to an end (expired, buried, capped, rejoined) or alive.
+    const ends = out ? out.expired + out.buried + out.capped + out.rejoined + out.dropped : null;
+    return {
+      sparks,
+      debris: { events: E.frags, traced: n, endInside, crossed, outcomes: per, restSecByMaterial: stat(rest), liquidToRestSecByMaterial: stat(wetRest), counters: out, alive, balance: out ? E.frags - ends - alive : null },
+      dust: E.dust,
+    };
   });
-  console.log(material, gun, 'below', below, 'saved', out);
+  console.log(material, gun, 'below', below, 'scene', scene, 'saved', out);
   console.log(JSON.stringify(r));
 } finally {
   await browser.close();

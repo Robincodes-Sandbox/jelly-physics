@@ -123,7 +123,8 @@ export function move(field, p, dt) {
     const qx = p.x + sx, qy = p.y + sy;
     if (field.solid(qx, qy)) {
       const floor = field.solid(p.x, qy);
-      hit = field.row(floor ? p.x : qx, floor ? qy : p.y) ?? field.row(qx, qy) ?? { e: 0.3, f: 0.6 };
+      // A map a refresh behind can show matter the engine no longer names: then it is the floor's material.
+      hit = field.row(floor ? p.x : qx, floor ? qy : p.y) ?? field.row(qx, qy) ?? field.rows[1];
       bounce(p, floor, hit);
       from = [p.x, p.y];
       break;
