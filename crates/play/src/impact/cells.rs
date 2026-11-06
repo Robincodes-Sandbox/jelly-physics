@@ -133,7 +133,7 @@ pub(super) fn chip(
 /// How many sparks `spent_j` dissipated on a material of `per_hit` throws: its mean scaled by the energy, spread by
 /// [`SPARK_COUNT_SPREAD`], and rounded by a draw so the mean holds exactly (floor of x plus a unit draw averages x).
 pub(super) fn spark_count(draws: &mut Draws, per_hit: f32, spent_j: f32) -> usize {
-    if per_hit <= 0.0 || !(spent_j > 0.0) {
+    if per_hit <= 0.0 || spent_j.is_nan() || spent_j <= 0.0 {
         return 0;
     }
     let mean = per_hit * spent_j / SPARK_REF_J;
