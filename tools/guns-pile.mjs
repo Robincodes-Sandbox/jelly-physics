@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
-import { mountAt } from './mounted.mjs';
+import { senseOn, mountAt } from './mounted.mjs';
 
 const [url, material = 'snow', gun = 'pistol', pourArg = '9'] = process.argv.slice(2);
 if (!url) { console.log('node tools/guns-pile.mjs <url> [material] [gun] [pour_s]'); process.exit(2); }
@@ -22,6 +22,7 @@ try {
   await canvas.waitFor({ timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   const box = await canvas.boundingBox();
+  await senseOn(page);
   await page.locator('#palette button', { hasText: new RegExp(`^${material}$`) }).first().click();
   for (const fx of [0.4, 0.5, 0.6]) {
     await page.mouse.move(box.x + box.width * fx, box.y + box.height * 0.2);
@@ -56,8 +57,9 @@ try {
   }, { MOVING_M_S });
   // The old cursor tool's muzzle 60 px left of the flank, level right, now a turret's (tools/mounted.mjs).
   const geo = await page.evaluate(() => ({ x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
-  const m = await mountAt(page, { x: pre.mx + geo.x0, y: pre.y + geo.y0, deg: 0, gun });
-  console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+  // The stand cannot put a muzzle this near the floor: it is laid from as low as it goes onto the flank point the level line struck.
+  const m = await mountAt(page, { x: pre.mx + geo.x0, y: pre.y + geo.y0, deg: 0, gun, aimAt: [pre.pile.flank + geo.x0, pre.y + geo.y0] });
+  console.log('mount', JSON.stringify({ muzzle_off_px: +m.off.toFixed(2), bore: +m.bore.toFixed(2) }));
   const r = await page.evaluate(async ({ MOVING_M_S, y }) => {
     const g = globalThis.jpGuns, v = g.view;
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
