@@ -20,6 +20,13 @@ viscosity_max_iterations = 200
 slip_drag_coefficient = 0.44  # a pixel settling or rising through its cell's mixture: Newton drag on a sphere, Re 1e3 to 2e5 (Clift, Grace and Weber 1978)
 friction_iterations = 55      # Gauss-Seidel sweeps of the grains' friction rows a substep (granular.rs), warm started (ADR 0025); from zero, 30 left a cfl-2 pour's heap at 27 deg and 90 were needed (ADR 0023)
 friction_tolerance_m_s = 1e-4  # a band of rows sits a sweep out once it and its neighbours moved no face by more than this (ADR 0025)
+# The jam (ADR 0100, pixel-game-4#230), GPU only. A GAME CHOICE, not a law of grains (Robin, 6 Nov 2026: "even a
+# dampening fudge factor here would work well as weight increases"): slow, loaded grains inside their yield, on a column
+# that stands on something, keep exp(-rate dt W/(W+stress) (1-u) (1-|v|/speed)) of their motion a substep. Measured on a
+# 3.4 m ice tower (crates/harness/examples/solid.rs): without it the body creeps 2-3 px/s and never sleeps.
+jam_rate_hz = 2000            # at full load a grain keeps under 1/e of its motion within half a millisecond: held within any substep
+jam_stress_pa = 3000          # half strength under 3 kPa of weight above, about 0.33 m of ice or 0.2 m of sand: the top few cm stay loose
+jam_speed_m_s = 0.3           # faster than this nothing is held: the creep measured 0.015-0.2 m/s, poured and avalanching grains 0.75 m/s and up
 pcg_tolerance = 1e-5          # relative residual
 pcg_max_iterations = 400
 multigrid_sweeps = 2          # weighted Jacobi sweeps before and after each coarse correction

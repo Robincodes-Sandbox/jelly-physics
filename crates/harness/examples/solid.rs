@@ -160,7 +160,7 @@ fn tower(a: &[String]) -> Result<(), String> {
             }
             if t % hz == 0 {
                 println!("pour {:5.2} s top {:6.1} px bands mean/p90 px/s{}", t as f32 * dt, top - floor, bands(&p, mat, s, floor, top));
-                println!("     rows util_median/at_yield/strain_rate_1_s{}", rows(&r.live, floor, top, s)?);
+                println!("     rows util/at_yield/div 1/s/p/W/|v| px/s/|corr| px/s{}", rows(&r.live, floor, top, s)?);
                 still(&mut r.live, &format!("pour{:02}", t / hz))?;
             }
             if top - floor >= target_px || t as f32 * dt >= max_pour {
@@ -186,6 +186,7 @@ fn tower(a: &[String]) -> Result<(), String> {
     let mut series = String::from("t_s,top_x,top_y,mid_x,mid_y,flank_x,flank_y,top_px,asleep\n");
     let (mut ty, mut my, mut fx, mut tx) = (vec![], vec![], vec![], vec![]);
     let mut slept_at = None;
+    let mut half_at = None;
     let mut asleep_share = 0.0;
     let ticks = (rest_s * hz as f32) as u32;
     let mut last_top = top;
@@ -201,7 +202,7 @@ fn tower(a: &[String]) -> Result<(), String> {
         fx.push(fl.0);
         if k % hz == 0 {
             println!("rest {:5.2} s top {:6.1} px bands mean/p90 px/s{}", k as f32 * dt, last_top - floor, bands(&p, mat, s, floor, last_top));
-            println!("     rows util_median/at_yield/strain_rate_1_s{}", rows(&r.live, floor, last_top, s)?);
+            println!("     rows util/at_yield/div 1/s/p/W/|v| px/s/|corr| px/s{}", rows(&r.live, floor, last_top, s)?);
             still(&mut r.live, &format!("rest{:02}", k / hz))?;
         }
         if k % (hz / 4) == 0 {
@@ -215,6 +216,9 @@ fn tower(a: &[String]) -> Result<(), String> {
                 }
             }
             asleep_share = z as f32 / n.max(1) as f32;
+            if half_at.is_none() && asleep_share >= 0.5 {
+                half_at = Some(k as f32 * dt);
+            }
             if slept_at.is_none() && asleep_share >= 0.9 {
                 slept_at = Some(k as f32 * dt);
             }
@@ -232,6 +236,12 @@ fn tower(a: &[String]) -> Result<(), String> {
     let (fa, fper, frms) = ring(&fx, dt, win);
     // The tracked top's fall from the first sample to the last, as a share of the height.
     let sag = 100.0 * (ty.first().copied().unwrap_or(0.0) - ty.last().copied().unwrap_or(0.0)) / (top - floor).max(1.0);
+    // The creep after the first second (the last of the pour landing): px/s of the tracked top's and mid's fall and the
+    // flank's spread.
+    let from = (hz as usize).min(ty.len().saturating_sub(1));
+    let span = ((ty.len() - 1 - from) as f32 * dt).max(dt);
+    let rate = |v: &[f32]| (v[v.len() - 1] - v[from]).abs() / span;
+    let (ct, cm, cf) = (rate(&ty), rate(&my), rate(&fx));
     if std::env::var("RESID").is_ok() {
         let it = [0, 2, 4, 8, 16, 32, 64, 128];
         let rr = r.live.matter.pressure_residuals(&it)?;
@@ -242,8 +252,9 @@ fn tower(a: &[String]) -> Result<(), String> {
     println!(
         "tower {name} nozzle {nozzle} pour {pour_s:.2} s n {n_mat} top {:.2} m sag {sag:.2} % base_ppx {base_ppx:.3} all_ppx {all_ppx:.3} \
          ring top_y {ta:.3} px {tper:.3} s rms {trms:.3} top_x {txa:.3} px {txper:.3} s mid_y {ma:.3} px {mper:.3} s flank_x {fa:.3} px {fper:.3} s rms {frms:.3} \
-         asleep90 {} final_asleep {asleep_share:.3} tracked {}/{}/{}",
+         creep_px_s top {ct:.3} mid {cm:.3} flank {cf:.3} asleep50 {} asleep90 {} final_asleep {asleep_share:.3} tracked {}/{}/{}",
         (top - floor) * s,
+        half_at.map_or("never".into(), |v| format!("{v:.2} s")),
         slept_at.map_or("never".into(), |v| format!("{v:.2} s")),
         top_ids.len(),
         mid_ids.len(),
@@ -286,7 +297,7 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
     let law_at = (3 * nc + nn + nf) as usize;
     let nu = ((nx + 1) * ny) as usize;
     let corr = m.correction_faces()?;
-    let mut b: [Vec<(f32, f32, f32, f32, f32)>; 4] = Default::default();
+    let mut b: [Vec<(f32, f32, f32, f32, f32, f32)>; 4] = Default::default();
     for j in 1..ny - 1 {
         for i in 1..nx - 1 {
             let c = (j * nx + i) as usize;
@@ -307,22 +318,13 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
             let radius = (l[0] * sm + l[1]).max(1e-3);
             let fu = (j * (nx + 1) + i) as usize;
             let fv = nu + c;
-            let e = ((vel[fu + 1] - vel[fu]) - (vel[fv + nx as usize] - vel[fv])) / h;
             let w = nx as usize;
-            let (ui, vi) = (fu, fv);
-            let shear = |a: usize, bb: usize| (vel[a] - vel[a - (w + 1)]) / h + (vel[bb] - vel[bb - 1]) / h;
-            // The four corners of the cell: (i, j), (i+1, j), (i, j+1), (i+1, j+1).
-            let g = 0.25
-                * (shear(ui, vi).abs()
-                    + shear(ui + 1, vi + 1).abs()
-                    + shear(ui + w + 1, vi + w).abs()
-                    + shear(ui + w + 2, vi + w + 1).abs());
             let cu = 0.5 * (corr[fu] + corr[fu + 1]);
             let cv = 0.5 * (corr[fv] + corr[fv + w]);
             let vu = 0.5 * (vel[fu] + vel[fu + 1]);
             let vv = 0.5 * (vel[fv] + vel[fv + w]);
             let div = ((vel[fu + 1] - vel[fu]) + (vel[fv + w] - vel[fv])) / h;
-            b[(f * 4.0) as usize].push((sv.hypot(tau) / radius, div, l[2] / 1000.0, l[3] / 1000.0, vv / s));
+            b[(f * 4.0) as usize].push((sv.hypot(tau) / radius, div, l[2] / 1000.0, l[3] / 1000.0, vu.hypot(vv) / s, cu.hypot(cv) / s));
         }
     }
     let mut o = String::new();
@@ -332,7 +334,7 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
             o.push_str(" -");
             continue;
         }
-        let med = |k: fn(&(f32, f32, f32, f32, f32)) -> f32| {
+        let med = |k: fn(&(f32, f32, f32, f32, f32, f32)) -> f32| {
             let mut x: Vec<f32> = v.iter().map(k).collect();
             x.sort_by(f32::total_cmp);
             x[n / 2]
@@ -340,13 +342,14 @@ fn rows(live: &Live, floor: f32, top: f32, s: f32) -> Result<String, String> {
         let at = v.iter().filter(|x| x.0 > 0.95).count() as f32 / n as f32;
         let _ = write!(
             o,
-            " {:.2}/{:.0}%/div{:.3}/p{:.1}k/W{:.1}k/v{:.2}",
+            " {:.2}/{:.0}%/div{:.3}/p{:.1}k/W{:.1}k/v{:.2}/c{:.2}",
             med(|x| x.0),
             100.0 * at,
             med(|x| x.1),
             med(|x| x.2),
             med(|x| x.3),
-            med(|x| x.4)
+            med(|x| x.4),
+            med(|x| x.5)
         );
     }
     Ok(o)
