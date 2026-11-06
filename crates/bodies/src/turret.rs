@@ -2,7 +2,7 @@
 //! second kind of host after the tank (vehicle.rs). Two bodies of this crate: the stand, standing on whatever is under
 //! it, and the gun on a revolute joint to it with a position motor for elevation, laid by the same law as the tank's
 //! (`Lay`). It is not driven: no tracks, no stations, no throttle. A round's momentum goes back into the gun and through
-//! the joint into the stand, which the ground then holds by its friction, as a tank's hull.
+//! the joint into the stand, which is a fixed body, anchored where it was placed: the ground takes the recoil.
 //!
 //! The plane is a slice through the stand, `depth_m` deep, so the slice carries `share = s / depth` of it, as the
 //! tank's carries s / (2 b) of the tank: mass, inertia and recoil all take that share, here and nowhere else.
@@ -91,7 +91,7 @@ impl Bodies {
         let f = if facing < 0.0 { -1.0f32 } else { 1.0 };
         let vid = self.vehicles.iter().map(|v| v.id + 1).max().unwrap_or(0);
         let g = groups(vid);
-        let origin = [x_m, ground_y_m + 0.02 * k];
+        let origin = [x_m, ground_y_m];
 
         // The stand: dark base and column, the yoke steel.
         let stand_at = |x: f32, y: f32| -> u16 {
@@ -116,6 +116,12 @@ impl Bodies {
                 .collision_groups(g)
         };
         let (stand, stand_h) = self.add_part(&stand_d, s, stand_mass, vec![block(BASE), block(COLUMN), block(YOKE)], origin);
+        // Bolted to the ground where it was put (Robin, 6 Nov: the turret is fixed to the ground): a fixed body, so the
+        // recoil goes through the joint into the world and the stand neither slides, tips nor sinks. Its mask is still
+        // stamped into the grid by pose like any body's, and the gun on its motor is the only part that moves.
+        if let Some(b) = self.world.bodies.get_mut(stand_h) {
+            b.set_body_type(RigidBodyType::Fixed, true);
+        }
 
         // The gun, drawn facing +x and mirrored for -x, its mass over its drawing.
         let tube_r = (TUBE_R * k).max(s / 2.0);
@@ -211,7 +217,7 @@ mod tests {
     }
 
     /// Laid on a point, the ordered elevation slews to it no faster than the mount's rate, stops at a limit when the
-    /// point is out of reach, and the gun's bore follows (no gravity, nothing under it and the stand held, so only the motor moves it).
+    /// point is out of reach, and the gun's bore follows (no gravity, so only the motor moves it).
     #[test]
     fn a_turret_lays_on_a_point_at_its_rate_within_its_limits() {
         let (table, mut settings) = world();
@@ -219,13 +225,9 @@ mod tests {
         let mut b = Bodies::default();
         let spec = TURRET.at_scale(10.0);
         let v = b.add_turret(&table, &settings, spec, 10.0, 3.0, 1.0).unwrap();
-        // The stand held still, so the elevation is the bore's angle (free, the motor's torque would turn it too).
-        let stand = b.vehicles()[0].hull;
-        let h = b.bodies.iter().find(|x| x.id == stand).unwrap().handle;
-        b.world.bodies.get_mut(h).unwrap().set_body_type(RigidBodyType::Fixed, true);
         let w = jp_world::World::default();
         let dt = 1.0 / 60.0;
-        let trunnion = [10.0, 3.0 + 0.2 + TRUNNION_Y * 10.0];
+        let trunnion = [10.0, 3.0 + TRUNNION_Y * 10.0];
         // Up and to the left, 135 degrees: past the vertical, the gun swings over the top.
         b.aim(v, Some([trunnion[0] - 10.0, trunnion[1] + 10.0]));
         let mut last = 0.0f32;
@@ -247,5 +249,27 @@ mod tests {
         // Laying by rate drops the point.
         b.steer(v, 0.0, 1.0);
         assert!(b.vehicles()[0].lay.target.is_none());
+    }
+
+    /// Fired with gravity on, the stand does not move: a fixed body, whatever the recoil.
+    #[test]
+    fn the_stand_stays_where_it_was_placed_under_recoil() {
+        let (table, settings) = world();
+        let mut b = Bodies::default();
+        let v = b.add_turret(&table, &settings, TURRET.at_scale(10.0), 10.0, 3.0, 1.0).unwrap();
+        let stand = b.vehicles()[0].hull;
+        let h = b.bodies.iter().find(|x| x.id == stand).unwrap().handle;
+        let w = jp_world::World::default();
+        let at = b.world.bodies.get(h).unwrap().translation();
+        for i in 0..240 {
+            if i % 20 == 0 {
+                b.recoil_ns(v, [-5.0e4, 2.0e4]);
+            }
+            b.step(&w, &table, &settings, 1.0 / 60.0);
+        }
+        let rb = b.world.bodies.get(h).unwrap();
+        assert!(rb.is_fixed());
+        assert_eq!(rb.translation(), at);
+        assert_eq!(rb.rotation().angle(), 0.0);
     }
 }

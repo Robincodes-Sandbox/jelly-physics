@@ -20,7 +20,9 @@ const TANKFIELD = [
   ['fill', 'sand', 250, 18, 330, 34],
   ['tank', null, 35, 10, 1],
   ['tank', null, 363, 34, -1],
-  ['turret', null, 209, 16, -1],
+  // The placed gun stands bolted on the flat top between the grade and the ditch (x 169 to 199, 34 high), centred, not on
+  // the ditch or the grade it would straddle (Robin, 6 Nov).
+  ['turret', null, 184, 34, -1],
 ];
 
 export const STARTS = {
