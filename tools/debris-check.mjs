@@ -7,7 +7,10 @@
 //            from entering a liquid to rest, whether one ends inside matter or a step crossed matter, and the
 //            accounting: every fragment the engine reported is ended or still alive.
 // SCENE=block (default): the material drawn as a block right of centre (poured if not solid). SCENE=water: the
-// 'oil on water' start with the material drawn as a block above the liquid, the round fired into its face.
+// 'oil on water' start with the material drawn as a block above the liquid, the round fired into its face. SCENE=level
+// (#206, sand ejecta): a granular material painted as a level bed along the bottom, the round fired down into it from the
+// left; `below` is then the angle under level. For every traced piece, its flight: rise from where it first reached
+// the open to its highest, range to where it settled, time in the air, and the screen pixels a world pixel is drawn at.
 // node tools/debris-check.mjs <url> <material> <out.png> [gun=rifle] [below=0] [hold_s=2]
 // HIGH=1 runs it on high (0.75 cm a pixel).
 import { createRequire } from 'node:module';
@@ -80,6 +83,14 @@ try {
     }
     await page.waitForTimeout(1500);
     muzzle = at(0.4, 0.75);
+  } else if (scene === 'level') {
+    // A level bed a quarter of the height deep from wall to wall, painted as the starts are.
+    await page.evaluate((m) => {
+      const g = globalThis.jpGuns, id = JSON.parse(g.view.materials()).find((r) => r.name === m).id;
+      globalThis.jpDebug.view().paint(id, 4, 4, g.w - 4, Math.round(g.ht * 0.25));
+    }, material);
+    await page.waitForTimeout(4000);
+    muzzle = at(0.15, 0.45);
   } else {
     await page.mouse.move(...at(0.68, 0.3));
     await page.mouse.down();
@@ -148,7 +159,9 @@ try {
   await page.mouse.down();
   await page.waitForTimeout(hold * 600);
   const [mx, my] = muzzle;
-  const clip = { x: mx - 40, y: my - (scene === 'water' ? 120 : 220), width: box.width * 0.45, height: 300 };
+  const clip = scene === 'level'
+    ? { x: box.x + box.width * 0.1, y: box.y + box.height * 0.5, width: box.width * 0.6, height: box.height * 0.5 }
+    : { x: mx - 40, y: my - (scene === 'water' ? 120 : 220), width: box.width * 0.45, height: 300 };
   clip.y = Math.max(box.y, clip.y);
   clip.height = Math.min(box.y + box.height - clip.y, clip.height);
   await page.screenshot({ path: out, clip });
@@ -218,13 +231,36 @@ try {
       } else if (died) bump(mat, died[6]);
       else bump(mat, 'unsettled, alive');
     }
+    // Flight of each traced piece: from its first record in the open, its rise to the highest, its range to its last
+    // record before it settled or died, and its age when it settled (time from seeding, so in the air).
+    const flight = { rise: [], range: [], air: [] };
+    let up5 = 0, up20 = 0;
+    for (const [, rs] of by) {
+      const fl = rs.filter((q) => q[1] === 'flying' && q[6] === 1);
+      if (!fl.length) continue;
+      const x0 = fl[0][2], y0 = fl[0][3], top = Math.max(...fl.map((q) => q[3]));
+      flight.rise.push(top - y0); flight.range.push(Math.abs(fl[fl.length - 1][2] - x0));
+      if (top - y0 >= 5) up5++;
+      if (top - y0 >= 20) up20++;
+      const st = rs.find((q) => q[1] === 'settle');
+      if (st) flight.air.push(st[8]);
+    }
+    const q9 = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? +a[Math.round((a.length - 1) * 0.9)].toFixed(2) : null; };
+    const flights = {
+      flew: flight.rise.length, rose5px: up5, rose20px: up20,
+      risePx: { median: med(flight.rise), p90: q9(flight.rise), max: max(flight.rise) },
+      rangePx: { median: med(flight.range), p90: q9(flight.range), max: max(flight.range) },
+      airSec: { median: med(flight.air), p90: q9(flight.air), max: max(flight.air) },
+      screenPxPerWorldPx: +(document.querySelector('.pane canvas:not(.over)').getBoundingClientRect().width / w).toFixed(2),
+      fragsPerStrike: (E.strikes ?? []).map((k) => JSON.parse(k[1])['5'] ?? 0).filter((n) => n > 0),
+    };
     const stat = (o) => Object.fromEntries(Object.entries(o).map(([m, a]) => [m, { n: a.length, median: med(a), max: max(a) }]));
     const out = d.out ?? null, alive = d.frags.length;
     // Every fragment event is a piece dropped at the cap, or traced to an end (expired, buried, capped, rejoined) or alive.
     const ends = out ? out.expired + out.buried + out.capped + out.rejoined + out.dropped : null;
     return {
       sparks,
-      debris: { events: E.frags, traced: n, endInside, crossed, outcomes: per, restSecByMaterial: stat(rest), liquidToRestSecByMaterial: stat(wetRest), counters: out, alive, balance: out ? E.frags - ends - alive : null },
+      debris: { events: E.frags, traced: n, flights, endInside, crossed, outcomes: per, restSecByMaterial: stat(rest), liquidToRestSecByMaterial: stat(wetRest), counters: out, alive, balance: out ? E.frags - ends - alive : null },
       dust: E.dust,
     };
   });
