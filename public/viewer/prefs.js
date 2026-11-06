@@ -5,7 +5,8 @@
 // fixes the keys (`fix`), every item has its own and the digits are the viewer's: binding stops, the stored
 // bindings are kept but unused.
 
-const KEY = 'jp.prefs', VERSION = 1, SAVE_MS = 300;
+const VERSION = 1, SAVE_MS = 300;
+let KEY = 'jp.prefs';
 const MODES = ['drop', 'draw', 'erase', 'heat', 'gun'];
 
 let keys = {};
@@ -18,6 +19,12 @@ export const keyOf = (t) => (fixed ? fixed(t) ?? '' : Object.keys(keys).find((d)
 export function fix(keyFor) {
   fixed = keyFor;
   mark();
+}
+
+// A session of its own (twinpeaks.js) keeps its settings under its own key, before `load`, so the normal game's are
+// never overwritten.
+export function scope(name) {
+  KEY = `jp.prefs.${name}`;
 }
 
 // What is stored, checked field by field; {} when there is nothing usable.

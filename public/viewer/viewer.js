@@ -19,6 +19,7 @@ import * as hose from './hose.js';
 import * as cursor from './cursor.js';
 import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
+import * as twin from './twinpeaks.js';
 import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
@@ -71,6 +72,7 @@ let simSpent = 0, realSpent = 0;
 let material = 0;
 // The tool mode (tools.js), the material picked in each, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
+if (twin.ON) prefs.scope('twinpeaks');
 const saved = prefs.load();
 hose.init(saved.hose);
 let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', stroke = null, over = null, dirty = true;
@@ -98,8 +100,9 @@ function materialName(h, id) {
 // The mode's materials. The GPU path takes the thin liquids (ADR 0037) and the grains (ADR 0038), and draws solids
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
-// Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck'];
+// Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them;
+// creamed corn and coffee (#204) are Twin Peaks' and have no places in the game's palette.
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'creamed corn', 'coffee'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
@@ -140,6 +143,9 @@ const FACTS = {
   glass: ['glass', '2500 kg/m³ · melts at 1700 C'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
   loam: ['loam', '1250 kg/m³ · heaps at 30°'], 'orange juice': ['juice', '998 kg/m³ · stains orange'],
 };
+// Twin Peaks (twinpeaks.js): its four places and starts replace the game's for the session.
+if (twin.ON) { PLACES.splice(0, PLACES.length, ...twin.PLACES); Object.assign(FACTS, twin.FACTS); Object.assign(STARTS, twin.STARTS); }
+const START_NAMES = twin.ON ? Object.keys(twin.STARTS) : Object.keys(STARTS);
 // A palette button as a list row: the tile, then the short name over its facts. The full name stays the button's
 // only text, for the tools and checks that pick a button by it.
 function listRow(b, url, short, facts) {
@@ -228,7 +234,7 @@ function palette(h, gpuPath) {
     b.onclick = () => {
       if (toolFor(mode, id) !== mode) { choose(mode, id); return; }
       material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
-      $('picked').textContent = name;
+      $('picked').textContent = twin.ON ? short : name;
       $('picked').style.color = c;
       showSize();
     };
@@ -545,7 +551,7 @@ const pad = {
 };
 // Start's menu: what the top bar does, and the settings behind it.
 function menuRows() {
-  const names = Object.keys(STARTS);
+  const names = START_NAMES;
   let next = $('start').value;
   const shown = DENSITIES.filter((d) => !$('res').querySelector(`[data-value="${d}"]`).disabled);
   let q = density;
@@ -580,7 +586,8 @@ function radial(x, y, h) {
     const list = [];
     if (m === 'heat') return HEAT;
     for (let id = 1; m !== 'erase' && id <= jp.jp_material_count(h); id++) {
-      if (offered(h, id, gpuPath)) list.push([id, materialName(h, id), `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`]);
+      const n = materialName(h, id);
+      if (offered(h, id, gpuPath) && (!twin.ON || twin.allows(n))) list.push([id, n, `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`, twin.ON ? FACTS[n]?.[0] : undefined]);
     }
     return list;
   };
@@ -942,18 +949,18 @@ setInterval(async () => {
 // Over the stored choices the reload keeps its own. The path is not a choice: WebGPU where the browser has it, the
 // CPU with ?gpu=0, without WebGPU, or after a failure (gpuFrame).
 const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
-for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
+for (const n of START_NAMES) $('start').add(new Option(n, n));
 const keptStart = sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
 // The same choice in the top bar, asked first as a new quality is.
-for (const n of Object.keys(STARTS)) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
+for (const n of START_NAMES) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
 const scn = dropdown($('scn'), pickStart);
 scn.show($('start').value);
 function pickStart(n) { ask(`This will restart the simulation with ${n}.`, 'restart', () => { $('start').value = n; $('start').onchange(); }); }
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
 // The backdrop (backdrop.js): swapped in place, the sim untouched, and kept.
 const BACKDROPS = backdrop.NAMES;
-backdrop.choose(saved.backdrop);
+backdrop.choose(twin.ON ? saved.backdrop ?? twin.BACKDROP : saved.backdrop);
 const bkd = dropdown($('bkd'), pickBackdrop);
 bkd.show(backdrop.current());
 function pickBackdrop(n) { backdrop.use(n); bkd.show(backdrop.current()); }
