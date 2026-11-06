@@ -1021,3 +1021,18 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
+
+## hdr
+
+Ticket pixel-game-4#195, branch `hdr`. Plan: docs/plans/hdr.md.
+
+### State
+- Light past white kept beside the picture (rgb9e5 emission: hot matter, fire, sparks, soot, sun glint on snow and
+  ice), a metered auto exposure (0.4 s brightening, 1.2 s darkening) and AgX. Off, the picture is unchanged.
+- Lava pour in a dark room: exposure falls as the glow rises and settles 1.1 s after the pour, no oscillation. Cost
+  about 0.06 ms a frame.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/hdr/ : `Y` or the footer button `hdr`. Pour lava in a dark corner, set
+  oil alight, pan from snow into a cave. `?tonemap=aces` for ACES instead of AgX.
+
