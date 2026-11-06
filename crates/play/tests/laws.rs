@@ -901,7 +901,16 @@ fn the_sand_ejecta_table() {
         [("level -10", (40.0, 70.5), -10.0, &level), ("level -30", (40.0, 70.5), -30.0, &level), ("slope 30", (40.0, 60.5), 0.0, &slope)];
     println!(
         "{:10} {:>8} {:>6} {:>9} {:>22} {:>22} {:>22} {:>16} {:>6} {:>6}",
-        "into sand", "budget g", "frags", "drawn mg", "speed m/s p50/p90/max", "rise px p50/p90/max", "range px p50/p90/max", "air s p50/max", ">=5px", ">=20px"
+        "into sand",
+        "budget g",
+        "frags",
+        "drawn mg",
+        "speed m/s p50/p90/max",
+        "rise px p50/p90/max",
+        "range px p50/p90/max",
+        "air s p50/max",
+        ">=5px",
+        ">=20px"
     );
     for (name, from, deg, top) in scenes {
         let (mut budget, mut drawn, mut n) = (0.0f32, 0.0f32, 0usize);
