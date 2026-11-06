@@ -52,21 +52,56 @@ fn motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units() {
     // The RPG burns out about 125 m downrange (#186): 12000 px is 180 m.
     m.width = 12000;
     let mut p = Play::new(1).unwrap();
-    let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
+    let k = p.guns.iter().position(|g| g.name == "rpg").unwrap();
+    let gun = p.guns[k].clone();
+    let motor = gun.motor.as_ref().unwrap();
+    let row = gun.object.as_ref().unwrap();
+    // The row's own accounting: 2.2 kg of units, 0.232 kg of them propellant, the rest the round after burn-out.
+    assert_eq!(row.mass_units, 2_200_000_000);
+    assert_eq!(motor.propellant_units, 232_000_000);
+    assert!((row.mass_units as f64 * jp_bodies::KG_PER_UNIT - f64::from(gun.mass_kg)).abs() < 1e-6);
     p.fire(k, 100.0, 300.0, 0.02);
-    let mut initial_cg = None;
+    let (mut start, mut initial_cg, mut age, mut lit, mut out) = (None, None, 0.0f32, None, None);
     // 0.68 s, past the motor's 0.14 s delay and 0.5 s burn.
-    for _ in 0..41 {
+    for tick in 1..=41 {
+        let before = p.flight.exhaust_units;
         p.fly(&mut m, DT);
+        age += DT;
         let o = p.flight.nades[0].object.as_ref().unwrap();
         initial_cg.get_or_insert(o.mass.com_m[0]);
         let Motion::Flight(mask) = &o.motion else { panic!("burning motor coupled") };
+        // The mask is built on the first tick, still whole: the motor lights at 0.14 s.
+        assert_eq!(start.get_or_insert_with(|| mask.clone()).total_units(), Some(row.mass_units));
         assert_eq!(mask.total_units(), Some(o.remaining_units));
         assert_eq!(o.remaining_units + p.flight.exhaust_units, o.initial_units);
+        assert!((o.mass.mass_kg - o.remaining_units as f64 * jp_bodies::KG_PER_UNIT).abs() < 1e-12);
+        // Each tick burns the units the row's even burn gives by then, rounded once: none before the delay, all at the end.
+        let progress = ((f64::from(age) - f64::from(motor.delay_s)) / f64::from(motor.burn_s)).clamp(0.0, 1.0);
+        assert_eq!(p.flight.exhaust_units, (motor.propellant_units as f64 * progress).round() as u64, "tick {tick}");
+        if p.flight.exhaust_units > before {
+            lit.get_or_insert(tick);
+            out = Some(tick);
+        }
     }
+    // Lit on the first tick past 0.14 s (tick 9, 0.15 s) and burnt out on the tick that crosses 0.64 s (tick 39).
+    assert_eq!((lit, out), (Some(9), Some(39)));
     let o = p.flight.nades[0].object.as_ref().unwrap();
     assert_eq!(p.flight.exhaust_units, 232_000_000);
     assert_eq!(o.remaining_units, 1_968_000_000);
+    // Only the rear third's cells gave units; every forward cell holds what it held at launch.
+    let Motion::Flight(end) = &o.motion else { unreachable!() };
+    let start = start.unwrap();
+    let (units0, units1) = (start.units.as_ref().unwrap(), end.units.as_ref().unwrap());
+    let rear = start.w.div_euclid(3).max(1);
+    let mut taken = 0u64;
+    for (i, (a, b)) in units0.iter().zip(units1).enumerate() {
+        assert!(b <= a);
+        if a != b {
+            assert!((i as i32 % start.w) < rear, "cell {i} outside the rear third gave units");
+            taken += a - b;
+        }
+    }
+    assert_eq!(taken, 232_000_000);
     assert!(o.mass.com_m[0] > initial_cg.unwrap());
 }
 

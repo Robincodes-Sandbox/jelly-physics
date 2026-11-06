@@ -295,6 +295,10 @@ with the heat exchange. Measured natively in an open sky up to 600 m long (`crat
   error / 0.6745) [S8 app. 2], from an effective thrust error of up to 0.021 degrees and tip-off up to 2 deg/s: the
   real round spins and averages its motor's misalignment; a pitch-only round has to carry the averaged error. 0.15
   degrees, the 5 Nov plan's, scatters about seven times the real spread.
+The motor-mass law (`crates/play/tests/objects.rs`, `motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units`) now
+checks the `rpg` row's units every tick: 2 200 000 000 units for 2.2 kg, 232 000 000 of propellant; exhaust equals
+round(232e6 x (age - 0.14 s) / 0.5 s) each tick, so none before tick 9 (0.15 s) and the last units on tick 39 (0.65 s);
+mass_kg equals units x 1e-9 to 1e-12; only rear-third cells give units, and they give exactly 232 000 000.
 In the 6 m box it crosses in three ticks and goes off at the boundary (#174) before it lights: the true picture at
 1.5 cm, left unfudged. Fired level lying flush on the floor, the first drop under gravity grazes the face and its
 delay fuze takes it there, on the face.
