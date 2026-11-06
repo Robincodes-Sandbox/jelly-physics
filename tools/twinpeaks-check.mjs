@@ -97,7 +97,7 @@ try {
 
   // Hot steam shimmer (#252): a pot of coffee, key 4 held for 3 s over it, one still while the plume is up.
   const kt = await open(`${base}?twinpeaks`);
-  await kt.selectOption('#start', 'a pot of coffee');
+  await kt.evaluate(() => { const e = document.getElementById('start'); e.value = 'a pot of coffee'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await kt.waitForTimeout(2500);
   const kc = await kt.locator('.pane canvas:not(.over)').first().boundingBox();
   await kt.keyboard.press('Digit4');
