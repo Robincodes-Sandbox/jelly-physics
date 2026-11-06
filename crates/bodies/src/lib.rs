@@ -253,14 +253,20 @@ impl Bodies {
     }
 
     /// A change of velocity `dv` and of spin `dw` that should have reached the body `late_s` ago: the matter's push
-    /// as the GPU path solved it with the body (ADR 0042), read back after the rigid step went on without it. The
-    /// body is moved by what that change would have moved it since, so a late push lands where it would have.
-    pub fn kick(&mut self, id: u32, dv: [f32; 2], dw: f32, late_s: f32) {
+    /// as the GPU path solved it with the body (ADR 0042), read back after the rigid step went on without it. It is
+    /// made over the coming step of `dt_s` as a force, spread over the solver's substeps as gravity is: a push that
+    /// holds a body against gravity then holds it in every substep, where a change made at the step's start lifts it
+    /// by g dt (n - 1) / 2n a step against what its velocity says. The body is moved by what the change would have
+    /// moved it since it was due, so a late push lands where it would have.
+    pub fn kick(&mut self, id: u32, dv: [f32; 2], dw: f32, late_s: f32, dt_s: f32) {
         let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return };
         let Some(rb) = self.world.bodies.get_mut(b.handle) else { return };
-        let v = rb.linvel() + Vector::new(dv[0], dv[1]);
-        rb.set_linvel(v, true);
-        rb.set_angvel(rb.angvel() + dw, true);
+        if dt_s <= 0.0 {
+            return;
+        }
+        let (m, i) = (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32);
+        rb.add_force(Vector::new(dv[0], dv[1]) * (m / dt_s), true);
+        rb.add_torque(dw * i / dt_s, true);
         if late_s > 0.0 {
             // About the centre of mass: the frame's origin turns with the body around it.
             let com = Vector::new(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
