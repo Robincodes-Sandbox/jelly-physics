@@ -49,8 +49,9 @@ fn spray_mark_pending(p: Part) {
     if ((near || (p.r & LOOSE_FLIGHT) != 0u) && atomicLoad(&stat[SPRAY_PENDING]) == 0u) { atomicStore(&stat[SPRAY_PENDING], 1u); }
 }
 
-// Occupancy is cleared once a substep, by the first partition: nothing moves between the two. The bins are cleared
-// by the resolve that read them.
+// Occupancy is cleared once a substep, before the first partition, and counted by the second, after the first's
+// resolve has set some parcels loose: what g2p's loose landing reads is the count with those left out. The bins are
+// cleared by the resolve that read them.
 @compute @workgroup_size(256)
 fn spray_clear(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -63,7 +64,7 @@ fn spray_bins(@builtin(global_invocation_id) id: vec3<u32>) {
     let p = parts[k];
     if (p.x.y < 0.0 || in_band(p.x) || loose_flight(p.b, p.r)) { return; }
     let g = grid_xy(p.x);
-    if (cfg.a == 0u) { atomicAdd(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + u32(g.y) * P.nx + u32(g.x)], 1u); }
+    if (cfg.a == 1u) { atomicAdd(&stat[SIM_STATS_WORDS + SPRAY_BIN_WORDS * P.ncell + u32(g.y) * P.nx + u32(g.x)], 1u); }
     if (p.b != 0u || settling[p.m & 0xffffu].impact.x <= 0.0) { return; }
     let c = ((u32(g.y) + cfg.a) / 2u) * spray_width() + (u32(g.x) + cfg.a) / 2u;
     let n = atomicAdd(&stat[spray_bin(c)], 1u) & SPRAY_COUNT;
