@@ -108,6 +108,14 @@ loses its pixel and finds no free one near stays a particle (in the 3 m snow col
 rest among the settled pixels. A woken pixel comes back loose, dilation 0, and is compacted again by its load. The
 GPU path, which the game runs on, does not settle; this is the CPU sandbox only. The cases run with settling off.
 
+## Results
+
+`data/cases/32-compaction.toml`, 3 m columns, mean from 3 s, GPU (CPU within 0.4 px and 0.6 kg/m3): snow's top
+particle at 190.1 px against the line's 190.0, its density 322 / 317 / 305 kg/m3 in the bottom, middle and upper 60
+px bands against the line's 324 / 315.5 / 305.9, the law's state 327 at the bottom against 326.4. Sand's top at
+199.6 against 199.0 (it creeps up about 0.5 px over 6 s), its bottom band 1609.5 against 1606.7. Mass moves by 0
+every tick. Suite movement, regressions and frame cost: `docs/plans/compaction.md`.
+
 ## Not done
 
 Loads from bodies and impacts (above), shear dilation, rate and creep, sintering, friction and cohesion with density,
