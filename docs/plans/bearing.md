@@ -450,8 +450,9 @@ What a fix would need. The fix itself is not built here.
    - (c) Let the matter's `push` give small bodies shear, or spread a station's load over the faces it covers.
    (a) and (b) are in `vehicle.rs`, in the `Drawing` mask and the station layout. Neither touches `push`.
 2. **Mass and the slice's share as they are.** The skid shows the load is fine.
-3. **Step 1 (`matter.bearing_early`) on.** With it off, the skid creeps about 20 cm in 30 s. That is near the plate's
-   off result at 1.5 cm, so a fixed footprint without step 1 would bear the tank but not stop it.
+3. **Step 1 (`matter.bearing_early`) on.** With it off, the skid creeps about 20 cm in 30 s and is still moving at
+   6 mm/s. That is far better than the plate off (55-63 px, about 0.9 m at 1.5 cm), but it does not stop, so a fixed
+   footprint without step 1 would hold the tank up without bringing it to rest.
 4. **Checks.**
    - Parked: the skid's numbers, under 10 cm and stopped.
    - Driving: the tanksand run.
