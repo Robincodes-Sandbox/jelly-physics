@@ -49,12 +49,14 @@ fn refused_mask_capacity_keeps_its_integer_mass_accounted() {
 #[test]
 fn motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units() {
     let mut m = Grid::new();
+    // The RPG burns out about 125 m downrange (#186): 12000 px is 180 m.
+    m.width = 12000;
     let mut p = Play::new(1).unwrap();
     let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
-    p.fire(k, 100.0, 300.0, 0.0);
+    p.fire(k, 100.0, 300.0, 0.02);
     let mut initial_cg = None;
-    // 1.46 s, past the motor's 1.2 s burn: 350 ticks on the 4x slowed clock before #217, 88 at real time.
-    for _ in 0..88 {
+    // 0.68 s, past the motor's 0.14 s delay and 0.5 s burn.
+    for _ in 0..41 {
         p.fly(&mut m, DT);
         let o = p.flight.nades[0].object.as_ref().unwrap();
         initial_cg.get_or_insert(o.mass.com_m[0]);
@@ -63,8 +65,8 @@ fn motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units() {
         assert_eq!(o.remaining_units + p.flight.exhaust_units, o.initial_units);
     }
     let o = p.flight.nades[0].object.as_ref().unwrap();
-    assert_eq!(p.flight.exhaust_units, 4_000_000);
-    assert_eq!(o.remaining_units, 2_596_000_000);
+    assert_eq!(p.flight.exhaust_units, 232_000_000);
+    assert_eq!(o.remaining_units, 1_968_000_000);
     assert!(o.mass.com_m[0] > initial_cg.unwrap());
 }
 
@@ -165,7 +167,7 @@ fn calm_superquick_uses_surface_contact_without_waiting_for_rest() {
 
 #[test]
 fn fragments_share_the_blast_energy_and_inherit_the_munitions_translation() {
-    for name in ["grenade", "launcher", "rocket"] {
+    for name in ["grenade", "launcher", "rpg"] {
         let mut m = Grid::new();
         let mut p = Play::new(3).unwrap();
         let k = p.guns.iter().position(|g| g.name == name).unwrap();
@@ -191,7 +193,7 @@ fn fragments_share_the_blast_energy_and_inherit_the_munitions_translation() {
         let total = blast.bond_j + blast.throw_j + blast.heat_j + blast.air_j + blast.fragment_j;
         assert!((total - blast.energy_j).abs() < 1e-9 * total.max(1.0));
         assert!(blast.air_j >= 0.0);
-        if name == "rocket" {
+        if name == "rpg" {
             assert!(kinetic < 0.5 * 0.096 * 800.0f64.powi(2), "tiny charge created full-speed RPG fragments");
         }
         assert_eq!(p.flight.owned_units(), p.flight.source_units);
@@ -497,16 +499,20 @@ fn a_grenade_fired_from_inside_the_floor_wall_starts_clear_of_it_and_stays_above
         assert!(at[1] >= 8.0 && at[0] > 300.0 && at[0] < m.width as f32 - 1.0, "y0 {y0}: burst at {at:?}");
         assert_eq!(p.flight.retired_units, 0);
     }
-    // The RPG takes the same launch: fired level from y 0, its first tick finds its centre above the floor's face.
+    // The RPG takes the same launch: fired level from y 0, its first tick finds its centre above the floor's face. Its
+    // 85 mm mask starts flush on the rock, so the tick's first drop under gravity, with or without its fins, grazes the
+    // face it lies on, and its delay fuze takes it there (#186): on the face, never in the floor.
     let mut m = Grid::new();
     m.floor("rock", 8);
     let mut p = Play::new(1).unwrap();
     let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
     p.fire(k, 300.0, 0.0, 0.0);
-    p.fly(&mut m, DT);
-    let n = &p.flight.nades[0];
-    println!("rpg fired from y 0: first tick at {:.2} {:.2}", n.x, n.y);
-    assert!(n.y >= 8.5, "the rpg started in the floor at y {}", n.y);
+    let burst = p.fly(&mut m, DT).into_iter().find_map(|f| if let Flown::Blast { at, .. } = f { Some(at) } else { None });
+    let first = p.flight.object_samples.first().map(|s| s.at_px).or_else(|| p.flight.nades.first().map(|n| [n.x, n.y])).unwrap();
+    println!("rpg fired from y 0: first tick at {:.2} {:.2}, burst {burst:?}", first[0], first[1]);
+    assert!(first[1] >= 8.5, "the rpg started in the floor at y {}", first[1]);
+    assert!(burst.is_none_or(|at| at[1] >= 8.0), "burst in the floor at {burst:?}");
+    assert_eq!(p.flight.owned_units(), p.flight.source_units);
 }
 
 #[test]

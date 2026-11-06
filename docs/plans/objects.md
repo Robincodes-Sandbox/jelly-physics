@@ -215,7 +215,7 @@ gitignored public/harness/data, not on the served /harness/ page): only the know
 **`slow` is gone (6a4da88).** Every round and mask flies its real speed on the world tick; laws rescaled by tick
 count only (motor-mass 350 to 88 ticks, staircase 240 to 60 and its freeze window 10 to 2), no tolerance widened,
 `SWEEP_STEPS_MAX` still 1024. `slowing_a_gun_leaves_its_hit_as_the_real_rounds` retired with the clock it tested.
-The RPG motor is still the old `holds_weight` game choice until #186 below.
+The RPG's `holds_weight` hover went with #186 (below).
 
 The 1b set again at real speed, against /b/objects/ at 6a4da88 (`/tmp/objects-tools/rec1c.sh`, summary
 `/tmp/objects-tools/summ.py`; stills and seed JSON in `~/Movies/jelly-objects/1c-real-*`). All 18 seeds: 360 rows,
@@ -274,6 +274,31 @@ beach30,water-beach10}-{low,high}`). Every seed: source units equal owned units 
   right wall and sinks to the floor at about 2 m/s; bursts there at t96-97.
 - `fly` per tick, mean over 360 ticks: 0.065-0.215 ms; max 6-21 ms in the entry ticks.
 
+**The RPG at its real numbers (#186).** The row is `rpg` now (`rocket` still finds it: `guns::LEGACY`, guns.js
+`canon`). 2.2 kg, 0.925 m, 85 mm, 120 m/s out of the tube [S1, S8]; the sustainer lights at 0.14 s, about 17 m out, and
+burns 0.5 s [S9]; 0.232 kg of propellant at 1960 m/s takes it to 300 m/s at burn-out [S8] against its drag. No hover:
+`holds_weight` is gone. `crates/play/src/aero.rs` gives the air's forces each sweep segment: drag along the
+air-relative velocity, Jorgensen's normal force at a centre of pressure 0.15 m behind the launch CG, pitch damping;
+thrust along the axis turned by the round's own thrust error, at the nozzle; tip-off and thrust error drawn per round
+from the one stream. Air density is the settings' 1.204 kg/m3 (`Matter::air_kg_m3`), the wind the air grid's, sampled
+with the heat exchange. Measured natively in an open sky up to 600 m long (`crates/play/tests/rpg.rs`, release):
+- lit 17.8 m out at 121.0 m/s, burn-out 125.3 m out at 298.5 m/s, an active section of 107.5 m [S9: 100–120 m]; drag
+  takes 41 of the 218 m/s Tsiolkovsky gives; an exhaust puff along every burn tick; `sweep_exhausted` 0 at 1.5 cm
+  (about 670 segments a tick at 300 m/s).
+- Cd 0.9 fitted to the manual's mean trajectory heights [S8 app. 3]: RMS 0.18 m over 24 heights, sights 2–5 (Cd 0.5
+  gives 0.52, 0.7 gives 0.29, 1.1 gives 0.45, from the prototype `/tmp/objects-tools/fit.py`).
+- 4 m/s side wind: it turns into the wind and drifts upwind 1.42, 3.85, 6.05, 7.97, 9.55 m at 100–500 m (15 cm: 1.30
+  to 8.94) against the manual's 1.4, 2.7, 4.1, 5.5, 6.9 [S8 §126–127]. 100 m matches; beyond it about 1.4x, a gap
+  held in the test, not tuned away. Neither the lever nor the normal-force slope moves it much. Likely the real round's
+  roll (several tens of revolutions a second [S9]) and the manual's rounded rule.
+- 20 rounds, vertical SD 0.12, 0.37, 0.62, 0.86, 1.11 m against the manual's 0.30, 0.44, 0.59, 0.74, 1.04 (probable
+  error / 0.6745) [S8 app. 2], from an effective thrust error of up to 0.021 degrees and tip-off up to 2 deg/s: the
+  real round spins and averages its motor's misalignment; a pitch-only round has to carry the averaged error. 0.15
+  degrees, the 5 Nov plan's, scatters about seven times the real spread.
+In the 6 m box it crosses in three ticks and goes off at the boundary (#174) before it lights: the true picture at
+1.5 cm, left unfudged. Fired level lying flush on the floor, the first drop under gravity grazes the face and its
+delay fuze takes it there, on the face.
+
 ### 1c resume point, for a Claude agent
 
 Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then
@@ -299,8 +324,8 @@ What in 1b leans on `slow`, and what changes with it:
   its 1 m/s / 1e-3 px tolerances.
 - Fuzes: `timed_contact`/`timed_launch` count `dt_game`, `delay` counts the physical `dt`; they now coincide.
   `age_s` and `self_destruct_s` move to real time.
-- The RPG motor is still the old 5-to-8 m/s `holds_weight` game choice; at real speed it is 4x faster. #186's real
-  forces replace it later in 1c; until then, say so in the commit.
+- (Done, #186.) The RPG motor was still the old 5-to-8 m/s `holds_weight` game choice; at real speed it is 4x faster.
+  #186's real forces replace it later in 1c; until then, say so in the commit.
 - Every recording above changes its tick numbers (contact t16, handover, burst t107 ...): redo the 1b set
   (slope 10/30 low and high, oil on water low and high) on the first commit and compare against this section.
 
@@ -429,16 +454,12 @@ arming; a reduced burn/deflagration yield must be a named game choice with the r
 
 ## RPG forces
 
-See weapons.md, “RPG: real forces in a six-metre world”. Use that table as the source for code/data values.
-Thrust is axial; drag uses velocity relative to the local air grid; normal force acts at CP behind CG, so it
-restores angle of attack. Add pitch damping and integrate moment through the mask's inertia. Propellant leaves
-motor cells in integer units; CG and inertia update as it burns; the exhaust owns the removed mass.
-
-Instability comes from seeded launch pitch rate and a fixed small thrust-axis error, not position noise. This is
-pitch only: there is no 3D fin-canted roll averaging. Small guidance torque toward the captured aim point is a
-labelled game choice, capped by both turn rate and fin authority. A backblast balances launch momentum, so a
-recoilless RPG gives zero mount recoil. Record round, mount and exhaust momentum; injecting heat alone does not
-prove momentum conservation. Booster heat/soot goes behind the muzzle with a bounded plume.
+Built (#186): see "The RPG at its real numbers" above and weapons.md's table. Thrust is axial; drag uses velocity
+relative to the local air grid; normal force acts at CP behind CG, so it restores angle of attack; pitch damping;
+moments through the mask's inertia. Propellant leaves motor cells in integer units; CG and inertia update as it burns;
+the exhaust owns the removed mass. Instability comes from seeded launch pitch rate and a fixed small thrust-axis
+error, not position noise. Pitch only: no 3D roll. Guidance dropped (the real round is unguided). Not yet built: the
+booster's backblast momentum balance for a mounted launcher (1d), recorded as round, mount and exhaust momentum.
 
 ## Mounts, intent and the toy tank
 
@@ -543,3 +564,10 @@ boundary events counted. Until those runs exist, these are acceptance criteria, 
   0.72 kW at 7000 rpm, peak 1 N m at 5000 rpm. Gearing and toy performance are our choices.
 - S7: [US Army TM 43-0001-28, M739/M739A1 entry](https://wiki.w9cr.net/images/6/68/TM_43-0001-28_Army_Ammunition_Data_Sheets.pdf):
   the M739 selects superquick or 0.05 s delay. This is an example of a real delay fuze, not the RPG's fuze.
+- S8: [Наставление по стрелковому делу: 85-мм ручной противотанковый гранатомёт РПГ-7 и РПГ-7Д](https://www.forgottenweapons.com/wp-content/uploads/manuals/rpg7manual.pdf),
+  the Soviet RPG-7 manual: appendix 1 (2.2 kg, 925 mm, 85 mm, 120 m/s initial and 300 m/s maximum, 4–6 aimed shots a
+  minute), appendix 2 (probable errors), appendix 3 (trajectory heights above the line of sight), §126–127 (crosswind
+  deflection into the wind, 1.4 m at 100 m for 4 m/s).
+- S9: Lovi A. A., [Отечественные противотанковые гранатомётные комплексы](https://tech.wikireading.ru/8335): the PG-7V's
+  motor lights 15–20 m out, burns 0.4–0.6 s over an active section of 100–120 m, 120 to 300 m/s; the round rolls at
+  several tens of revolutions a second.

@@ -35,6 +35,9 @@ pub struct Gun {
     pub motor: Option<crate::rocket::Motor>,
     #[serde(default)]
     pub object: Option<crate::object::Row>,
+    /// A finned round's air forces (#186), if it has them.
+    #[serde(default)]
+    pub aero: Option<crate::aero::Aero>,
     /// Marker smoke laid along a grenade's path in flight, soot kg and heat J a metre, as puffs this wide, m (a game
     /// choice, so the round can be followed; flight.rs `trail`).
     #[serde(default)]
@@ -76,6 +79,9 @@ pub fn parse(text: &str) -> Result<Vec<Gun>, String> {
         }
         if g.motor.as_ref().is_some_and(|m| !m.valid(g.mass_kg)) {
             return Err(format!("guns.toml: {}'s motor has a value out of range", g.name));
+        }
+        if g.aero.as_ref().is_some_and(|a| !a.valid()) || g.aero.is_some() && g.object.is_none() {
+            return Err(format!("guns.toml: {}'s aero row is out of range or has no object", g.name));
         }
         if !finite
             || g.mass_kg <= 0.0
@@ -128,6 +134,15 @@ pub fn charge(text: &str) -> Result<crate::blast::Row, String> {
     Ok(r)
 }
 
+/// Names a row once had, and the row that answers to them now: the RPG was "rocket" until #186.
+pub const LEGACY: [(&str, &str); 1] = [("rocket", "rpg")];
+
+/// The row called `name`, or the one that answers to it under an old name.
+pub fn index(guns: &[Gun], name: &str) -> Option<usize> {
+    let name = LEGACY.iter().find(|(old, _)| *old == name).map_or(name, |(_, new)| new);
+    guns.iter().position(|g| g.name == name)
+}
+
 /// The rows the page draws its bar and figure from, as JSON: name, rate, pellets and the fuse where there is one.
 pub fn json(guns: &[Gun]) -> String {
     let rows: Vec<String> = guns
@@ -147,7 +162,8 @@ mod tests {
     #[test]
     fn the_builtin_guns_load() {
         let g = builtin().unwrap();
-        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rocket"]);
+        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rpg"]);
+        assert_eq!(index(&g, "rocket"), index(&g, "rpg"));
         assert!(g[2].fuse_s.is_some() && g[2].frags > 0);
         assert!(json(&g).starts_with(r#"[{"name":"rifle","rate":13,"pellets":1}"#));
     }

@@ -86,6 +86,9 @@ impl Matter for World<'_> {
     fn gravity_m_s2(&self) -> f32 {
         self.sim.settings.gravity_m_s2
     }
+    fn air_kg_m3(&self) -> f32 {
+        self.sim.settings.air.density_kg_m3
+    }
 
     fn at(&self, x: i32, y: i32) -> Cell {
         let ground = self.sim.world.material_at(x, y);

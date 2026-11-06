@@ -5,6 +5,7 @@
 //!
 //! Positions are world pixels, y up; velocities m/s; masses kg.
 
+pub mod aero;
 pub mod blast;
 pub mod bubbles;
 pub mod flight;
@@ -133,6 +134,10 @@ pub trait Matter {
     fn pixel_m(&self) -> f32;
     /// Gravity's pull, m/s², downward.
     fn gravity_m_s2(&self) -> f32;
+    /// The still air's density, kg/m3: by default `data/settings.toml`'s `[air]` value, dry air at 20 C and 1 atm.
+    fn air_kg_m3(&self) -> f32 {
+        1.204
+    }
     /// What pixel (x, y), inside the world, holds.
     fn at(&self, x: i32, y: i32) -> Cell;
     fn props(&self, material: u16) -> Option<Props>;

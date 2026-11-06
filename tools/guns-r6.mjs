@@ -11,7 +11,7 @@ mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({ channel: 'chromium', args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
 const recorded = [];
 try {
-  for (const kind of ['sand-wall', 'rifle', 'pistol', 'shotgun', 'launcher', 'rocket']) {
+  for (const kind of ['sand-wall', 'rifle', 'pistol', 'shotgun', 'launcher', 'rpg']) {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -44,7 +44,7 @@ try {
         globalThis.__records.push({ clock: performance.now(), count: b.rows.length, emitted: b.emitted, refused: b.refused, rows: b.rows.slice(0, 8) });
       }, 16);
     }, kind);
-    await page.waitForTimeout(kind === 'rocket' ? 1800 : 450);
+    await page.waitForTimeout(kind === 'rpg' ? 600 : 450);
     if (kind === 'sand-wall' || kind === 'rifle') await page.locator('.pane').first().screenshot({ path: join(dir, kind === 'sand-wall' ? 'r6-sand-wall.png' : 'r6-water.png') });
     await page.waitForTimeout(1200);
     const r = await page.evaluate(() => {

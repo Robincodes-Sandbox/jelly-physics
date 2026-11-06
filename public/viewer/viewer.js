@@ -23,7 +23,7 @@ import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
 import { dropdown } from './dropdown.js';
-import { Guns, ORDER as GUN_ORDER } from './guns.js';
+import { Guns, ORDER as GUN_ORDER, canon as gunCanon } from './guns.js';
 import { watts } from './laser.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
@@ -160,7 +160,7 @@ const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
-  if (m === 'gun') return String(GUN_ORDER.indexOf(name) + 1 || '');
+  if (m === 'gun') return String(GUN_ORDER.indexOf(gunCanon(name)) + 1 || '');
   // A palette key shows its digit only; the shift mark is the tile's own (data-shift).
   const i = slotOf(name);
   return i < 0 ? '' : String((i + 1) % 10);

@@ -97,6 +97,10 @@ pub struct Projectile {
     pub handovers: u32,
     pub initial_units: u64,
     pub remaining_units: u64,
+    /// Where the centre of pressure sits in the mask's frame, m along its axis from the tail (`aero` rows only).
+    pub cp_x_m: f32,
+    /// This round's thrust-axis error, rad, drawn at launch (`aero` rows only).
+    pub thrust_error_rad: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -210,6 +214,8 @@ impl Projectile {
             handovers: 0,
             initial_units,
             remaining_units: initial_units,
+            cp_x_m: mass.com_m[0] as f32 - gun.aero.as_ref().map_or(0.0, |a| a.cp_behind_cg_m),
+            thrust_error_rad: 0.0,
         })
     }
 

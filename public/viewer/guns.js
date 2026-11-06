@@ -13,10 +13,13 @@ import { Field, move } from './motion.js';
 import { Laser, watts } from './laser.js';
 
 // The palette order; the hand grenade is the blast demo's, not offered here. The laser is a beam, not a guns.toml row.
-export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher', 'rocket'];
+export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher', 'rpg'];
+// Names a row once had: the RPG was "rocket" until #186, and a link or a tool that says so still finds it.
+const LEGACY = { rocket: 'rpg' };
+export const canon = (name) => LEGACY[name] ?? name;
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
-// The projectiles fly a quarter of their speed so they can be seen (#178) and strike at the full one.
-const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s, flown at a quarter of it', pistol: '9 mm, 8 g at 360 m/s, flown at a quarter of it, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s, flown at a quarter of it', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s, flown at a quarter of it; buries in soft ground, bounces and rolls on hard, flashes three times and goes off', rocket: 'a third-size RPG-7 with the full warhead, slowed so it can be watched: 1.25 m/s, its smoky motor to 2 m/s; goes off where it strikes' };
+// They fly at their real speed on the world tick (#217).
+const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; buries in soft ground, bounces and rolls on hard, flashes three times and goes off', rpg: 'PG-7V, 2.2 kg out of the tube at 120 m/s, its motor lit 17 m out takes it to 300 m/s; it crosses the 6 m box before it lights; goes off where it strikes' };
 // A press fires at once; held this many seconds it goes on firing at the gun's rate.
 const HOLD_S = 0.25;
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
@@ -73,12 +76,12 @@ export class Guns {
     view.game_world(w, ht);
   }
 
-  index(name = this.name) { return this.rows.findIndex((g) => g.name === name); }
+  index(name = this.name) { return this.rows.findIndex((g) => g.name === canon(name)); }
   row(name = this.name) { return name === 'laser' ? { name, rate: 0 } : this.rows[this.index(name)]; }
   // A gun whose grenades carry a charge: the charge slider shows for it.
   charged(name) { return !!this.row(name)?.charge; }
   has(name) { return name === 'laser' ? !!this.laser : this.index(name) >= 0; }
-  pick(name) { if (this.has(name)) { this.laser?.off(); this.name = name; } }
+  pick(name) { if (this.has(name)) { this.laser?.off(); this.name = canon(name); } }
   // What the panel says of the gun picked.
   label(name = this.name) { return name === 'laser' ? `laser, ${watts(this.laser.power)} over ${this.laser.diameter} mm, held` : `${name}, ${this.row(name).rate} a second held`; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
@@ -350,7 +353,7 @@ function glyph(name) {
     shotgun: [[0, 7, 16, 1], [0, 9, 16, 1], [0, 8, 5, 3], [5, 8, 3, 2]],
     laser: [[1, 6, 10, 4], [11, 7, 3, 2], [3, 10, 3, 3], [2, 5, 6, 1]],
     launcher: [[2, 5, 11, 5], [13, 6, 2, 3], [4, 10, 3, 3], [8, 10, 2, 2], [0, 6, 2, 3]],
-    rocket: [[0, 7, 16, 2], [10, 5, 4, 6], [14, 6, 2, 4], [4, 9, 2, 3], [8, 9, 2, 3]],
+    rpg: [[0, 7, 16, 2], [10, 5, 4, 6], [14, 6, 2, 4], [4, 9, 2, 3], [8, 9, 2, 3]],
   }[name] ?? [];
   for (const [x, y, w, h] of R) g.fillRect(x, y, w, h);
   g.fillStyle = `rgb(${INK})`;
