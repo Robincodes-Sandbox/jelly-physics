@@ -8,10 +8,12 @@ tank battlefield.
 
 - Robin, 6 Nov (via the coordinator): x10 (15 cm) is the working scale; vehicles come next and build on it. x100 is
   numbers only. A separate spike builds panning, zoom and the big world: no camera here.
-- Commits: a03e189 the dropdown; f6af678 the physics fixes and weapon scaling; b9f1154 `jp cases --froude`; this doc;
-  then the wasm. x1 is bit-for-bit against the branch base (bdc15a2) on the 144 GPU cases that are deterministic run to
+- Commits: a03e189 the dropdown; f6af678 the physics fixes and weapon scaling; b9f1154 `jp cases --froude`; 2fc4025
+  this doc; e66a0b2 the wasm; 7f6d4f2 a viewer.js fix (start()'s local `scale`, the canvas zoom, shadowed the world
+  scale it now reads, so every load threw; renamed `zoom`). Gate green at 2fc4025 (193 tests); viewer-check clean at
+  x1, x10 and x100 on https://pixel-game-4.projects.localhost/b/scale/?scale=10. x1 is bit-for-bit against the branch base (bdc15a2) on the 144 GPU cases that are deterministic run to
   run; the other 44 differ between two runs of the same binary and keep their pass and fail.
-- Open: #228 oil under water never rises at x10 and x100; #220 the overlay's `PX_M` at high and ultra; the body face
+- Open: #228 oil under water never rises from x5 up (x2 and x3 pass); #220 the overlay's `PX_M` at high and ultra; the body face
   cap for vehicles (below).
 - `source /tmp/bb-wait.sh` sets `k` (gpuwait's counter): never use `k` as a loop variable around it.
 
