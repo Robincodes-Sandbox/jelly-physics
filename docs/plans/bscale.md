@@ -23,7 +23,12 @@ caverns become vaster and more mysterious".
 ## Status
 
 - [x] kit + backdrop.js + viewer hook + sheet tool
-- [ ] forest   - [ ] mountain   - [ ] hall   - [ ] lodge
+- [x] forest (7616a25): among trunks at x1, a stand at x10, canopy carpet with clearings at x100, aerial with river
+  and coast at x1000; leaves keep real size and drop out when sub-pixel, canopy gusts instead.
+- [x] mountain (36dce5b): a height field marched per column, ranges at 3.6/9.5/27/55/100 km with passes, valley haze
+  (V 70 km at the floor, 200 km above 1.2 km), stones at real size, snow at real size, a cloud sea from above.
+  Build 450 ms at x1 (was 84): a one-off per scale, but the cost to watch once #221 zooms continuously.
+- [ ] hall   - [ ] lodge
 - [ ] stills --scale, numbers, checks, publish
 
 Baseline x1 build ms (headless, no GPU): hall 69, mountain 84, forest 101, lodge 46.
