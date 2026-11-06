@@ -127,6 +127,13 @@ bounded by sin(phi) of the pressure, so the loop gains less than one. Splitting 
 share after the projection) over-corrected the heap to 13.6 degrees and left the floating foam's top at 25.1, so it
 was reverted. The tank was not re-run: it stood stuck with its throttle on, sinking 5-13 cm/s.
 
+Fifth pass: a tank parked on the sand at x10 sinks too, in about 27 s with step 1 and 6 s without, so the tracks'
+shear is not the cause. Bearing does not carry from the plate to the tank. The tank is the lighter load against
+q_ult (87 kPa on a 4.9 m strip, against the plate's 50 kPa on 0.6 m), but it stands on seven sprung stations of a few
+pixels each, held on loose ground by the matter's push alone. The sand heap with step 1 has a rounder crest and a
+longer toe. Its extra outflow is everywhere at about 2 s, then widest at the toe and the lower flank, where every grain
+flows during the pour; it stops at once when the pour ends.
+
 Mass is untouched: velocities and pressures only. No ceiling changes: each round uses the existing PCG iteration
 count and sweep count; the substep cap and the runaway guard (`bounded`) are as they were.
 

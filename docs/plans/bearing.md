@@ -352,6 +352,54 @@ stiffness as the heap's aspect, not buoyancy.
 Tank: left alone. It stands stuck with the throttle on and sinks 5-13 cm/s; shear under the turning tracks is the
 suspect; the untouched sand top reading 5.10 against 3.74 before is unexplained.
 
+### Fifth pass: the parked tank, and where the sand heap spreads
+
+Parked tank (`TANK_AT=175 tanksand 0`, x10, spawned over the pit's middle on sand placed the same tick, throttle 0
+for 33 s; `bearing/tank/x10-parked-early-{0,1}.txt`). It sinks parked too, so the tracks' shear is not the cause:
+
+| shoes below the surface | 3 s | 6 s | 9 s | 12 s | 15 s | 18 s | 27 s |
+|---|---|---|---|---|---|---|---|
+| early off | 2.05 | 2.99 (floor) | 3.01 | | | | |
+| early on | 0.84 | 1.16 | 1.72 | 2.05 | 2.50 | 2.76 | 2.99 (floor) |
+
+Early on, parked, takes about 27 s to reach the floor, against about 20 s driving: driving is not worse. The belt reads
+0 throughout. One confound: the sand had no time to settle before the tank landed, where the driving runs met sand
+3 s old; the first metre (1.3 m driving, 1.16 m parked by 6 s) is alike, so it does not change the reading.
+
+Bearing does not carry over from the plate to the tank. What differs:
+- Pressure: the slice carries s/(2b) of the tank, 63.9 kN over 4.9 m of shoe at 0.15 m depth, 87 kPa, against the
+  plate's 50 kPa. Against q_ult it is the lighter load: a 4.9 m strip on phi 33 sand gives 0.5 gamma B N_gamma of
+  about 1.4 MPa, so the tank is at about 6 percent of q_ult and the plate at about 30. On theory the tank is the easy
+  case.
+- Contact: the plate is one 40 x 43 px block. The tank stands on seven sprung stations at 0.70 m pitch, each a
+  wheel of 2.3 px radius at x10 and a shoe 0.10 m thick, under one pixel. Each station's mask is a few pixels, so
+  the matter pushes on seven small bodies, not on one wide one.
+- Support: the matter's push on the stations (`loose_n`) reads 2-15 kN of the 63.9 kN while the tank sinks. On loose
+  ground the stations are held by the push alone, which has no shear (vehicle.rs header, ADR 0041/0042). The push
+  is outside this ticket's scope.
+- Moving terrain: not the cause, since parked sinks as well.
+
+Sand heap (`heaptrace granular/sand-repose {0,1}`, `bearing/heap/sand-early-{0,1}.txt`; 6 px bands out from the spout
+at x 70, every 0.5 s). At 7 s the tops by band are 22.0 20.6 19.8 16.6 12.9 8.9 4.7 1.3 off, against 22.7 21.3
+18.9 15.6 13.0 9.3 4.3 2.0 early. With early on the crest stands higher and rounder, the mid-flank lower, and the toe
+runs out a band further (10-11 grains at 42-48 px, against 3-5). So it is a rounded cap over a long toe, not a heap
+that slumped.
+
+Where the outflow differs:
+- 1.0-1.5 s: alike in every band.
+- 2.0-2.5 s: early runs faster in every band, crest included (+51 and +63 mm/s outward in band 0, against +5 and -2).
+- 2.5-5.0 s: the gap is widest at the toe and the lower flank. At 3.5 s bands 4 and 5 move outward at +145 and
+  +164 mm/s early, against +25 and +10 off. In the outer bands every grain moves with early on (65 of 65), and about
+  half with it off (34 of 59). Off, the flank builds by stick and slip on a base that stands; early, the whole outer
+  layer flows while the pour feeds it.
+- After the pour (5.0 s on): early stops at once, with no grain over 2 cm/s anywhere by 6.0 s, against 16-23 still
+  moving off.
+
+So the extra outflow starts everywhere at about 2 s and then concentrates at the toe and the lower flank. That fits
+the guess that the kept stress goes into the projection where the pressure is near zero and cannot be resisted, and
+it does not fit a crest failure. It is not yet a proof: these bands mix depth with distance, and no per-face reading of
+the early impulse at the toe was taken. No fix came out of it, so no code changed beyond the two examples.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the

@@ -3,7 +3,8 @@
 //! ground on rock and on sand at rest (the sinkage), the rut left in the sand behind it from the particles, the speed
 //! it made on sand, and the cost of a tick.
 //! `cargo run --release -p jp-harness --example tanksand -- [throttle]`; `TANK_TRACE=1` prints the 10 Hz record,
-//! `TANK_SECS=n` stops at n s (90).
+//! `TANK_SECS=n` stops at n s (90),
+//! `TANK_AT=px` spawns the tank n pixels into the floor (30, on rock; 175 is the pit's middle, to park on sand).
 
 use jp_gpu::{Input, Live};
 use jp_harness::bodies::Coupling;
@@ -47,7 +48,8 @@ fn main() {
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     live.place(WALL + PIT.0, WALL + TOP - 20, WALL + PIT.1, WALL + TOP, sand.0);
     let surface = (WALL + TOP) as f32 * S;
-    let vid = sim.bodies.add_tank(&sim.table, &sim.settings, MBT, (WALL + 30) as f32 * S, surface, 1.0).expect("tank");
+    let at: i32 = std::env::var("TANK_AT").ok().and_then(|v| v.parse().ok()).unwrap_or(30);
+    let vid = sim.bodies.add_tank(&sim.table, &sim.settings, MBT, (WALL + at) as f32 * S, surface, 1.0).expect("tank");
     let v0 = sim.bodies.vehicles()[0].clone();
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
@@ -99,14 +101,16 @@ fn main() {
             let v = &sim.bodies.vehicles()[0];
             let loose: f32 = v.loose_n.iter().map(|l| l.1).sum();
             println!(
-                "{time:.1} ph {phase} x {x:.2} y {:.3} vx {:.2} vy {:.2} shoes {:+.3} rock_n {:.0} loose_n {loose:.0} t_n {:.0} vmax {:.1}",
+                "{time:.1} ph {phase} x {x:.2} y {:.3} vx {:.2} vy {:.2} shoes {:+.3} rock_n {:.0} loose_n {loose:.0} t_n {:.0} vmax {:.1} belt {:.2} w {:.0}",
                 p.y_m,
                 p.vx_m_s,
                 p.vy_m_s,
                 shoes(&sim),
                 v.rock_n,
                 v.loose_t_n,
-                live.vmax
+                live.vmax,
+                v.belt_m_s,
+                v.weight_n
             );
         }
         if next {
