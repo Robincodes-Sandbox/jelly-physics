@@ -61,13 +61,14 @@ fn scorched(c: u32, level: u32) -> u32 {
     return (c & 0xff000000u) | r | (g << 8u) | (b << 16u);
 }
 // A grain colour darkened by the water in its pores (pixel-game-4#160, pore.wgsl): theta its units over a pixel's
-// (the low 24 bits of `State.w` under the water byte). Reflectance falls by about half when the pores fill (Lekner
+// (the low 24 bits of `State.w` under any fluid byte, pixel-game-4#193 M1: every pore liquid darkens alike until M2's
+// stain). Reflectance falls by about half when the pores fill (Lekner
 // and Dorf 1988); most of it within the first few percent of water, exponential in theta (the form of Lobell and
 // Asner 2002, check), WET_THETA a game choice. jp_render `wet` is the CPU's twin; its test reads these constants.
 const WET_DARK: f32 = 0.5;
 const WET_THETA: f32 = 0.05;
 fn wetted(c: u32, w: u32) -> u32 {
-    if ((w & 0xff000000u) != 0x01000000u) { return c; }
+    if ((w & 0xff000000u) == 0u) { return c; }
     let k = 1.0 - WET_DARK * (1.0 - exp(-f32(w & 0x00ffffffu) / 8388608.0 / WET_THETA));
     let r = u32(f32(c & 255u) * k);
     let g = u32(f32((c >> 8u) & 255u) * k);

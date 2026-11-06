@@ -7,6 +7,10 @@
 //! the units held, less the water added, which must not change. At 5 and 10 s the front against Green-Ampt with ponding
 //! for a dry bed, K t = F - A ln(1 + F / A), A = (h0 + psi_f) n, front F / n, and against the same capped at the stop
 //! (the front stops once K (1 + A / F) / n is under a pixel in two seconds). Non-zero if the balance changes.
+//!
+//! `-- --liquid oil sand soil` ponds another liquid (pixel-game-4#193 M1): K and psi_f are the pair's
+//! (jp_materials `pair`, Leverett-scaled from water's), the units held are those under the liquid's slot byte, and
+//! units under any other byte must stay 0. A liquid the grain does not take (mercury, crude) must hold 0 every tick.
 use jp_gpu::{Input, Live};
 use jp_harness::run::{commands_at, new_sim};
 use jp_harness::scenes::SceneId;
@@ -49,19 +53,26 @@ fn median(mut v: Vec<i32>) -> i32 {
 /// Measured front at 5 and 10 s, Green-Ampt at 5 and 10 s, the same capped at the stop, and whether mass held.
 type Front = (f64, f64, f64, f64, f64, f64, bool);
 
-fn run(name: &str, head_m: f32) -> Result<Front, String> {
+fn run(name: &str, liquid: &str, head_m: f32) -> Result<Front, String> {
     let (mut sim, sc) = new_sim(SceneId::Sandbox, 0.015)?;
     let mat = sim.table.id(name).ok_or("no such material")?;
-    let water = sim.table.id("water").ok_or("no water")?;
-    let m = sim.table.get(mat).ok_or("no row")?;
+    let water = sim.table.id(liquid).ok_or("no such liquid")?;
+    let m = sim.table.get(mat).ok_or("no row")?.clone();
+    let m = &m;
     let pore = m.pore.ok_or("holds no water")?;
-    let wm = sim.table.get(water).ok_or("no water row")?;
-    let k = f64::from(m.permeability_m2 * wm.density_kg_m3 * sim.settings.gravity_m_s2 / wm.viscosity_pa_s.max(1e-6));
+    let wm = sim.table.get(water).ok_or("no liquid row")?;
+    let reference = sim.table.get(sim.table.id(&sim.settings.pore.reference).ok_or("no reference")?).ok_or("no reference row")?;
+    let pair = jp_materials::takes(m, wm, reference, &sim.settings);
+    let k = f64::from(pair.map_or(0.0, |p| p.k_sat_m_s));
+    let psi = pair.map_or(0.0, |p| p.suction_m);
     let n = f64::from(pore.porosity);
     let cap = (pore.porosity * (1u32 << 23) as f32).floor() as f64;
     sim.advance_with(&commands_at(&sc, 0), |_, _, _, _| Ok::<_, String>(Default::default()))?;
     let mut live = Live::headless(1225, 672, &sim.world, &sim.table, &sim.settings, 400_000)?;
     live.dry_start();
+    // The liquid's slot byte, 0 for one no grain takes.
+    let slot = live.pore_fluids().iter().position(|&f| f == water.0).map_or(0, |i| i as u32 + 1);
+    let mine = move |w: u32| u64::from(slot != 0 && w >> 24 == slot);
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     let s = sim.settings.pixel_size_m;
     let hz = sim.settings.tick_hz;
@@ -93,14 +104,14 @@ fn run(name: &str, head_m: f32) -> Result<Front, String> {
         let q = live.read_particles_of()?;
         let st = live.read_heat()?;
         let nw = q.iter().filter(|(_, mm)| *mm == water.0).count() as u64;
-        let held = st.iter().map(|&(_, w)| u64::from(w & 0x00ff_ffff) * u64::from(w >> 24 == 1)).sum::<u64>();
+        let held = st.iter().map(|&(_, w)| u64::from(w & 0x00ff_ffff) * mine(w)).sum::<u64>();
         if nw + held.div_ceil(1 << 23) >= w0 {
             break;
         }
     }
     let out = Path::new("target/pondfront");
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
-    let mut csv = String::from("t_s,front_px,water_n,balance\n");
+    let mut csv = String::from("t_s,front_px,liquid_n,balance,held_units\n");
     let (mut all0, mut added, mut mass_ok) = (None, 0u64, true);
     let mut last = 0u32;
     let (mut at5, mut at10) = (0f64, 0f64);
@@ -113,9 +124,12 @@ fn run(name: &str, head_m: f32) -> Result<Front, String> {
             return Err(format!("runaway or substep guard at {t}s"));
         }
         let mut deep: BTreeMap<i32, i32> = BTreeMap::new();
-        let (mut nw, mut units) = (0u64, 0u64);
+        let (mut nw, mut units, mut other) = (0u64, 0u64, 0u64);
         for (&([x, y, _, _], mm), &(_, w)) in q.iter().zip(&st) {
-            units += u64::from(w & 0x00ff_ffff) * u64::from(w >> 24 == 1);
+            units += u64::from(w & 0x00ff_ffff) * mine(w);
+            if m.family == jp_materials::Family::Granular && w >> 24 != 0 && mine(w) == 0 && mm == mat.0 {
+                other += u64::from(w & 0x00ff_ffff);
+            }
             if mm == water.0 {
                 nw += 1;
             }
@@ -123,7 +137,7 @@ fn run(name: &str, head_m: f32) -> Result<Front, String> {
             if mm != mat.0 || px < x0 + WALL_PX || px >= x1 - WALL_PX || py >= top {
                 continue;
             }
-            let sv = f64::from(w & 0x00ff_ffff) * f64::from(u8::from(w >> 24 == 1)) / cap;
+            let sv = f64::from(w & 0x00ff_ffff) * mine(w) as f64 / cap;
             let e = deep.entry(px).or_insert(0);
             if sv >= 0.5 {
                 *e = (*e).max(top - py);
@@ -131,10 +145,10 @@ fn run(name: &str, head_m: f32) -> Result<Front, String> {
         }
         let front = median(deep.values().copied().collect());
         let all = nw * (1 << 23) + units - added * (1 << 23);
-        if *all0.get_or_insert(all) != all {
+        if *all0.get_or_insert(all) != all || other != 0 || (slot == 0 && units != 0) {
             mass_ok = false;
         }
-        let _ = writeln!(csv, "{t:.4},{front},{nw},{all}");
+        let _ = writeln!(csv, "{t:.4},{front},{nw},{all},{units}");
         if kk == (5.0 * hz as f32) as u32 {
             at5 = f64::from(front);
         }
@@ -148,8 +162,15 @@ fn run(name: &str, head_m: f32) -> Result<Front, String> {
             last = kk;
         }
     }
-    std::fs::write(out.join(format!("{name}-{}cm.csv", (head_m * 100.0).round())), csv).map_err(|e| e.to_string())?;
-    let a = (f64::from(head_m) + f64::from(pore.suction_m)) * n;
+    let tag = if liquid == "water" { String::new() } else { format!("{liquid}-") };
+    std::fs::write(out.join(format!("{tag}{name}-{}cm.csv", (head_m * 100.0).round())), csv).map_err(|e| e.to_string())?;
+    if let Some((ticks, words, differ)) = live.pore_parity() {
+        println!("    pore parity against 7d201c7: {ticks} ticks, {words} cell words, {differ} differ");
+    }
+    if pair.is_none() {
+        return Ok((at5, at10, 0.0, 0.0, 0.0, 0.0, mass_ok));
+    }
+    let a = (f64::from(head_m) + f64::from(psi)) * n;
     let px = f64::from(s);
     // The stop: K (1 + A / F) / n >= px / 2 s, so F <= A / (px n / 2 K - 1).
     let stop = if px * n / (2.0 * k) > 1.0 { a / (px * n / (2.0 * k) - 1.0) } else { f64::INFINITY };
@@ -159,7 +180,15 @@ fn run(name: &str, head_m: f32) -> Result<Front, String> {
 }
 
 fn main() -> Result<(), String> {
-    let names: Vec<String> = std::env::args().skip(1).collect();
+    let mut names: Vec<String> = std::env::args().skip(1).collect();
+    let liquid = match names.iter().position(|a| a == "--liquid") {
+        Some(i) if i + 1 < names.len() => {
+            let l = names.remove(i + 1);
+            names.remove(i);
+            l
+        }
+        _ => "water".to_string(),
+    };
     let sim = new_sim(SceneId::Sandbox, 0.015)?.0;
     let all: Vec<String> = (1..=sim.table.len() as u16)
         .filter_map(|id| sim.table.get(jp_materials::MaterialId(id)))
@@ -168,10 +197,10 @@ fn main() -> Result<(), String> {
         .collect();
     let pick: Vec<String> = if names.is_empty() { all } else { names };
     let mut ok = true;
-    println!("pondfront: front depth in px; Green-Ampt with ponding for a dry bed, and the same capped at the stop");
+    println!("pondfront ({liquid}): front depth in px; Green-Ampt with ponding for a dry bed, and the same capped at the stop");
     for name in &pick {
         for &h in &HEADS_M {
-            let (m5, m10, g5, g10, c5, c10, mass) = run(name, h)?;
+            let (m5, m10, g5, g10, c5, c10, mass) = run(name, &liquid, h)?;
             ok &= mass;
             println!(
                 "  {name} under {:.0} cm: 5 s {m5:.0} px (GA {g5:.2}, ratio {:.2}; capped {c5:.2}, ratio {:.2}), 10 s {m10:.0} px (GA {g10:.2}, ratio {:.2}; capped {c10:.2}, ratio {:.2}); mass {}",
@@ -184,5 +213,5 @@ fn main() -> Result<(), String> {
             );
         }
     }
-    if ok { Ok(()) } else { Err("pondfront: mass changed".into()) }
+    if ok { Ok(()) } else { Err("pondfront: mass changed, or a grain held a liquid it should not".into()) }
 }

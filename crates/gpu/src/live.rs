@@ -293,7 +293,7 @@ impl Live {
 
         let initial = matter.taken.parts_of(world)?;
         let mut initial_state = crate::heat::states_of(world);
-        crate::pore::wet_spawn(world, table, settings.pixel_size_m, &mut initial_state);
+        crate::pore::wet_spawn(world, table, &matter.taken, settings, &mut initial_state);
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
             size: STAT_BYTES + TALLY_BYTES,
@@ -364,11 +364,11 @@ impl Live {
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
     }
 
-    /// Starts every grain dry, undoing `pore::wet_spawn`'s saturated sea beds, for a measure of water soaking into a
+    /// Starts every grain dry of every pore liquid, undoing `pore::wet_spawn`'s saturated sea beds, for a measure of water soaking into a
     /// bed placed under it (the darcy example); before the first tick, and kept by `reset`.
     pub fn dry_start(&mut self) {
         for s in &mut self.initial_state {
-            if s.w & 0xff00_0000 == crate::pore::WATER_BYTE {
+            if (1..=self.matter.pore.fluids.len() as u32).contains(&(s.w >> 24)) {
                 s.w = 0;
             }
         }

@@ -367,7 +367,7 @@ impl GpuMatter {
         }
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
         let mut states = heat::states_of(world);
-        pore::wet_spawn(world, table, settings.pixel_size_m, &mut states);
+        pore::wet_spawn(world, table, &taken, settings, &mut states);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
         let vb = viscosity::Bufs {
             parts: &parts,

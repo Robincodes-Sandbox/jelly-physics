@@ -1,5 +1,8 @@
-// Pore water (pixel-game-4#160 stages 1 and 2, docs/adr/draft-pore-water.md): water held in a grain's pores as whole
-// units in the low 24 bits of its `State.w`, the top byte its pore fluid (1, water). A pixel of liquid is U units, so a
+// Pore liquid (pixel-game-4#160 stages 1 and 2, #193 M1, docs/adr/draft-pore-water.md, draft-mixture.md): liquid held
+// in a grain's pores as whole units in the low 24 bits of its `State.w`, the top byte its pore fluid's slot (1 water,
+// the reference; pore.rs `fluids` the rest), one liquid a grain. One pass of these kernels per slot, each reading its
+// own block of the table (the (grain, liquid) pairs) and its own column credit, and touching only the grains dry or
+// holding its liquid. A pixel of liquid is U units, so a
 // grain holds up to porosity x U. Once a tick, after the heat and before the sleep and the leavers, four kernels:
 // `clear` and `gather` sum each cell's grains, room, held water, surplus over field capacity and liquid; `column`, a
 // thread a column walking down it, decides how many liquid particles each cell's grains take in (Green-Ampt at the bed
@@ -20,10 +23,11 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 @group(0) @binding(4) var<storage, read_write> cells: array<atomic<i32>>;
 // Per column: the Green-Ampt credit in units, what the pond has earned and not yet taken.
 @group(0) @binding(5) var<storage, read_write> cols: array<f32>;
-// Row 0 the header (tick s, pixel m, the pore fluid's id); then per material id ROWW words, as pore.rs writes them.
+// Per fluid a block of cfg.b rows from row cfg.a: row 0 the header (tick s, pixel m, the slot); then per material id
+// ROWW words, as pore.rs writes them.
 @group(0) @binding(6) var<storage, read_write> tab: array<f32>;
 
-// cfg: nx, ny the cells; n unused.
+// cfg: nx, ny the cells; n unused; a the block's first row, b its rows; c the slot; d the column credit's first word.
 const NW: u32 = 10u;
 const G: u32 = 0u;
 const ROOM: u32 = 1u;
@@ -40,6 +44,8 @@ const ROWW: u32 = 12u;
 const U: f32 = 8388608.0;
 const UNITS: u32 = 0x00ffffffu;
 const WATER: u32 = 0x01000000u;
+// This pass's fluid byte; WATER for slot 1.
+fn fluid() -> u32 { return cfg.c << 24u; }
 // Every column walk stops here whatever the grid's height.
 const MAX_ROWS: u32 = 4096u;
 // A surface is a cell of at least this many pore grains (half a cell of pixels).
@@ -52,10 +58,10 @@ const SUNK: i32 = 8;
 // The thickest pocket of dry sand inside wet sand under a pond that fills at once, in cells (pixel-game-4#199).
 const POCKET: u32 = 3u;
 
-fn row(id: u32, w: u32) -> f32 { return tab[min(id, arrayLength(&tab) / ROWW - 1u) * ROWW + w]; }
+fn row(id: u32, w: u32) -> f32 { return tab[(cfg.a + min(id, cfg.b - 1u)) * ROWW + w]; }
 fn kind(id: u32) -> u32 { return u32(row(id, 0u)); }
-fn dt() -> f32 { return tab[0]; }
-fn px() -> f32 { return tab[1]; }
+fn dt() -> f32 { return tab[cfg.a * ROWW]; }
+fn px() -> f32 { return tab[cfg.a * ROWW + 1u]; }
 
 // The particle's cell, or NONE for one gone, leaving or in the overhead band.
 fn cell_of(p: Part) -> u32 {
@@ -74,7 +80,10 @@ fn role(k: u32) -> u32 {
     return r;
 }
 
-fn units(k: u32) -> i32 { return i32(state[k].w & UNITS); }
+// A grain this pass may fill or drain: dry, or holding this pass's liquid.
+fn mine(k: u32) -> bool { let b = state[k].w & 0xff000000u; return b == 0u || b == fluid(); }
+// The units of this pass's liquid a grain holds; none for a grain holding another.
+fn units(k: u32) -> i32 { return select(0, i32(state[k].w & UNITS), (state[k].w & 0xff000000u) == fluid()); }
 fn cap_units(id: u32) -> i32 { return i32(floor(row(id, 1u) * U)); }
 fn fc_units(id: u32) -> i32 { return i32(floor(row(id, 7u) * U)); }
 
@@ -94,7 +103,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let r = role(k);
     // A grain that changed form (kind 3: what a pore grain melts or freezes into, none of which boils or dissolves)
     // keeps the word it held: its water is gone with it, tallied, and the word cleared.
-    if (kind(p.m & 0xffffu) == 3u && (state[k].w & 0xff000000u) == WATER) {
+    if (kind(p.m & 0xffffu) == 3u && (state[k].w & 0xff000000u) == fluid()) {
         atomicAdd(&cells[LOST], units(k));
         state[k].w = 0u;
         return;
@@ -108,7 +117,8 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let mid = p.m & 0xffffu;
     let u = units(k);
     atomicAdd(&cells[o + G], 1);
-    atomicAdd(&cells[o + ROOM], max(cap_units(mid) - u, 0));
+    // A grain holding another liquid is full to this one.
+    atomicAdd(&cells[o + ROOM], select(0, max(cap_units(mid) - u, 0), mine(k)));
     atomicAdd(&cells[o + HELD], u);
     atomicAdd(&cells[o + SUR], max(u - fc_units(mid), 0));
     atomicMax(&cells[o + MAT], i32(mid));
@@ -169,7 +179,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             ptop = -1;
         }
     }
-    var credit = cols[i];
+    var credit = cols[cfg.d + i];
     var tickets = 0;
     // Grains in liquid (pixel-game-4#194): the pond's loose grains and the wetted top of the bed under it (the surface
     // cell and the cells below it already half full or more, so never past the front) fill at once, as many whole
@@ -250,7 +260,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     } else {
         credit = 0.0;
     }
-    cols[i] = credit;
+    cols[cfg.d + i] = credit;
     // Down the column: each bed cell drains what is over field capacity to the bed cell below at K(theta) (unit
     // gradient), takes the Green-Ampt water in from the top of its run, then the liquid inside the run. A run is the
     // cells of BED grains one under another; its grains give their drain before they take, so what a cell can take is
@@ -418,13 +428,14 @@ fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
         if (claim(o + TICK, 1) == 1) { parts[k].x.y = -1.0; }
         return;
     }
+    if (!mine(k)) { return; }
     let mid = p.m & 0xffffu;
     var u = units(k);
     let was = u;
     u -= claim(o + DRAIN, u - fc_units(mid));
     u += claim(o + GAIN, cap_units(mid) - u);
     if (u != was) {
-        state[k].w = select(0u, WATER | u32(u), u > 0);
+        state[k].w = select(0u, fluid() | u32(u), u > 0);
         parts[k].d = row(mid, 8u) + f32(u) / U * row(mid, 9u);
     }
 }

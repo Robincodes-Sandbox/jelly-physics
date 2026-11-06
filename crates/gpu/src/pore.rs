@@ -1,7 +1,10 @@
-//! Pore water on the GPU (pixel-game-4#160 stages 1 and 2, `shaders/pore.wgsl`): water soaks into the grains of a
-//! row with `pore` set by Green-Ampt under a pond, drains down through them at K(theta) to field capacity, and is held
-//! in each grain's `State.w` as whole units. Encoded once a live tick, after the heat and before the sleep and the
-//! leavers, which take the liquid particles it retires. `GpuMatter::step` has no leavers and does not run it.
+//! Pore liquid on the GPU (pixel-game-4#160 stages 1 and 2, #193 M1, `shaders/pore.wgsl`): a wetting liquid soaks into
+//! the grains of a row with `pore` set by Green-Ampt under a pond, drains down through them at K(theta) to field
+//! capacity, and is held in each grain's `State.w` as whole units under its fluid slot's byte, one liquid a grain. One
+//! pass of the four kernels per pore fluid, slot 1 the reference (water) first, each with its own block of the table
+//! (the (grain, liquid) pair rows, docs/adr/draft-mixture.md) and its own column credit. Encoded once a live tick, after
+//! the heat and before the sleep and the leavers, which take the liquid particles it retires. `GpuMatter::step` has no
+//! leavers and does not run it.
 
 use crate::kernels::{Cfg, Gpu, Op, groups};
 use crate::taken::Taken;
@@ -13,51 +16,97 @@ const NW: u32 = 10;
 const ROWW: usize = 12;
 /// A pixel of liquid in units (pore.wgsl `U`): 2^23, so a grain's porosity of it fits the word's low 24 bits.
 pub const UNITS_PER_PIXEL: f32 = 8_388_608.0;
-/// The pore fluid's byte in `State.w` (pore.wgsl `WATER`).
+/// The reference fluid's (water's) byte in `State.w`: slot 1. Slot f is f << 24.
 pub const WATER_BYTE: u32 = 0x0100_0000;
+/// The most pore fluids a world takes: slot bytes 1..=MAX_FLUIDS.
+pub const MAX_FLUIDS: usize = 8;
 
 pub(crate) struct Pore {
-    /// Off where no row holds pore water or there is no water to hold.
+    /// Off where no row holds pore liquid.
     pub on: bool,
     tab: wgpu::Buffer,
-    header: [f32; ROWW],
+    /// Rows a fluid's block holds (the table's length plus its header).
+    block: usize,
+    dt: f32,
     ops: Vec<Op>,
     /// Per material id its porosity, dry density excess and water's rho_w / rho_ref, for reading S back from d.
     sat: Vec<[f32; 3]>,
-    /// The pore fluid's material id, 0 for none.
+    /// The reference fluid's material id, 0 for none.
     pub fluid: u16,
+    /// Per fluid slot (index + 1 is the byte in `State.w`) its material id.
+    pub fluids: Vec<u16>,
+    /// With JP_PORE_PARITY set (native only): 7d201c7's shader and slot 1's clear, gather and column run every tick into
+    /// cells of their own, read back and compared word for word (docs/adr/draft-mixture.md, "Water gives today's results
+    /// exactly").
+    parity: Option<Parity>,
 }
 
-/// The rows pore.wgsl reads, row 0 the header: per material id its kind (1 a pore grain, 2 the pore fluid, 3 what a
-/// pore grain changes form into), porosity, residual, van Genuchten alpha and n, suction m, Ks m/s for the fluid,
-/// field capacity, dry density excess and the fluid's density over the reference. The grain's numbers are the pair
-/// (grain, fluid)'s (jp_materials `pair`, docs/adr/draft-mixture.md); the fluid is the reference liquid (`[pore]
-/// reference`, water), whose pair is the row's own numbers bit for bit.
+struct Parity {
+    ops: Vec<Op>,
+    old: wgpu::Buffer,
+    new: wgpu::Buffer,
+    bytes: u64,
+    primed: bool,
+    ticks: u64,
+    words: u64,
+    differ: u64,
+}
+
+/// The rows pore.wgsl reads for the reference fluid (`[pore] reference`, water), row 0 the header: per material id its
+/// kind (1 a pore grain that takes the fluid, 2 the fluid, 3 what a pore grain changes form into), porosity, residual,
+/// van Genuchten alpha and n, suction m, Ks m/s for the fluid, field capacity, dry density excess and the fluid's
+/// density over the reference. The grain's numbers are the pair (grain, fluid)'s (jp_materials `pair`); the
+/// reference's pair is the row's own numbers bit for bit.
 pub(crate) fn rows(table: &Table, taken: &Taken, settings: &Settings) -> (Vec<[f32; ROWW]>, bool) {
+    match table.id(&settings.pore.reference) {
+        Some(f) => block(table, taken, settings, f),
+        None => (vec![[0.0f32; ROWW]; table.len() + 1], false),
+    }
+}
+
+/// As `rows`, for any pore fluid: the block of the table the fluid's pass reads.
+fn block(table: &Table, taken: &Taken, settings: &Settings, fluid_id: MaterialId) -> (Vec<[f32; ROWW]>, bool) {
     let mut rows = vec![[0.0f32; ROWW]; table.len() + 1];
-    let Some(fluid_id) = table.id(&settings.pore.reference).filter(|w| taken.of(w.0).is_some()) else { return (rows, false) };
-    let Some(fluid) = table.get(fluid_id) else { return (rows, false) };
+    let reference = table.id(&settings.pore.reference).and_then(|r| table.get(r));
+    let Some(fluid) = Some(fluid_id).filter(|w| taken.of(w.0).is_some()).and_then(|f| table.get(f)) else { return (rows, false) };
+    let Some(reference) = reference else { return (rows, false) };
     let mut any = false;
     for id in 1..=table.len() as u16 {
         let Some(m) = table.get(MaterialId(id)) else { continue };
         if !(m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) {
             continue;
         }
-        let (Some(p), Some(pair)) = (m.pore, jp_materials::takes(m, fluid, fluid, settings)) else { continue };
-        let Some((_, base)) = taken.of(id) else { continue };
-        let (ks, psi) = (pair.k_sat_m_s, pair.suction_m);
-        rows[id as usize] =
-            [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, psi, ks, pair.field_capacity, base, fluid.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
-        any = true;
+        let Some(p) = m.pore else { continue };
         for to in [m.phase.lo_to, m.phase.hi_to].into_iter().flatten() {
             let t = table.get(to);
             if t.is_some_and(|t| t.pore.is_none() && t.boil_c.is_none() && t.soluble_in.is_none()) {
                 rows[to.0 as usize][0] = 3.0;
             }
         }
+        let Some(pair) = jp_materials::takes(m, fluid, reference, settings) else { continue };
+        let Some((_, base)) = taken.of(id) else { continue };
+        let (ks, psi) = (pair.k_sat_m_s, pair.suction_m);
+        rows[id as usize] =
+            [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, psi, ks, pair.field_capacity, base, fluid.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
+        any = true;
     }
     rows[fluid_id.0 as usize][0] = 2.0;
     (rows, any)
+}
+
+/// The pore fluids, by slot: the reference first, then every other liquid some grain takes, the more wetting first
+/// (adhesion tension sigma cos theta, ties by id). At most MAX_FLUIDS.
+pub(crate) fn fluids(table: &Table, taken: &Taken, settings: &Settings) -> Vec<MaterialId> {
+    let Some(reference) = table.id(&settings.pore.reference) else { return Vec::new() };
+    let mut out: Vec<(MaterialId, f32)> = (1..=table.len() as u16)
+        .map(MaterialId)
+        .filter(|&f| f != reference && table.family(f) == Some(Family::Liquid))
+        .filter(|&f| block(table, taken, settings, f).1)
+        .filter_map(|f| Some((f, table.get(f)?.wetting?.adhesion())))
+        .collect();
+    out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let first = block(table, taken, settings, reference).1.then_some(reference);
+    first.into_iter().chain(out.into_iter().map(|f| f.0)).take(MAX_FLUIDS).collect()
 }
 
 impl Pore {
@@ -72,24 +121,40 @@ impl Pore {
         (table, taken, settings): (&Table, &Taken, &Settings),
     ) -> Pore {
         let (nx, ny) = cells;
-        let (mut rows, on) = rows(table, taken, settings);
-        let header = [1.0 / settings.tick_hz.max(1) as f32, settings.pixel_size_m, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-        rows[0] = header;
+        let fluids = fluids(table, taken, settings);
+        let block_rows = table.len() + 1;
+        let mut rows = Vec::with_capacity(block_rows * fluids.len().max(1));
+        for (k, &f) in fluids.iter().enumerate() {
+            let (mut b, _) = block(table, taken, settings, f);
+            b[0] = [1.0 / settings.tick_hz.max(1) as f32, settings.pixel_size_m, (k + 1) as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+            rows.extend(b);
+        }
+        if rows.is_empty() {
+            rows = vec![[0.0f32; ROWW]; block_rows];
+        }
+        let on = !fluids.is_empty();
+        let nf = fluids.len().max(1) as u32;
         let tab = gpu.storage_init("pore table", bytemuck::cast_slice(&rows));
         let cellw = gpu.storage("pore cells", 4 * u64::from(NW * nx * ny));
-        let cols = gpu.storage("pore columns", 4 * u64::from(nx));
+        let cols = gpu.storage("pore columns", 4 * u64::from(nx * nf));
         let m = gpu.module("pore", include_str!("shaders/pore.wgsl"), 5);
-        let cfg = Cfg { nx, ny, n: 0, a: 0, b: 0, c: 0, d: 0, e: 0 };
-        let b = gpu.bind(&m, cfg, params, &[parts, state, &cellw, &cols, &tab]);
-        let ops = vec![
-            Op { pipe: gpu.pipe(&m, "clear"), bind: b, groups: groups(NW * nx * ny) },
-            Op { pipe: gpu.pipe(&m, "gather"), bind: b, groups: groups(capacity) },
-            Op { pipe: gpu.pipe(&m, "column"), bind: b, groups: groups(nx) },
-            Op { pipe: gpu.pipe(&m, "apply"), bind: b, groups: groups(capacity) },
-        ];
-        let sat = rows.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect();
-        let fluid = rows.iter().position(|r| r[0] == 2.0).unwrap_or(0) as u16;
-        Pore { on, tab, header, ops, sat, fluid }
+        let (clear, gather, column, apply) = (gpu.pipe(&m, "clear"), gpu.pipe(&m, "gather"), gpu.pipe(&m, "column"), gpu.pipe(&m, "apply"));
+        let mut ops = Vec::new();
+        // Per fluid: a: its block's first row, b: rows a block, c: its slot (the byte in State.w), d: its credit's first column.
+        let cfg_of = |k: u32| Cfg { nx, ny, n: 0, a: k * block_rows as u32, b: block_rows as u32, c: k + 1, d: k * nx, e: 0 };
+        for k in 0..fluids.len() as u32 {
+            let b = gpu.bind(&m, cfg_of(k), params, &[parts, state, &cellw, &cols, &tab]);
+            ops.push(Op { pipe: clear, bind: b, groups: groups(NW * nx * ny) });
+            ops.push(Op { pipe: gather, bind: b, groups: groups(capacity) });
+            ops.push(Op { pipe: column, bind: b, groups: groups(nx) });
+            ops.push(Op { pipe: apply, bind: b, groups: groups(capacity) });
+        }
+        let parity = parity(gpu, (params, parts, state, &tab), cells, capacity, (&m, cfg_of(0))).filter(|_| on);
+        let first = &rows[..block_rows];
+        let sat = first.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect();
+        let fluid = fluids.first().map_or(0, |f| f.0);
+        let fluids = fluids.iter().map(|f| f.0).collect();
+        Pore { on, tab, block: block_rows, dt: 0.0, ops, sat, fluid, fluids, parity }
     }
 
     /// A grain's saturation S from its density excess `d` (`apply` writes dry base + theta rho_w / rho_ref), None for a
@@ -104,42 +169,110 @@ impl Pore {
         if !self.on {
             return;
         }
-        if self.header[0] != dt_s {
-            self.header[0] = dt_s;
-            gpu.queue.write_buffer(&self.tab, 0, bytemuck::cast_slice(&self.header));
+        if self.dt != dt_s {
+            self.dt = dt_s;
+            for k in 0..self.fluids.len() {
+                gpu.queue.write_buffer(&self.tab, (k * self.block * ROWW * 4) as u64, bytemuck::bytes_of(&dt_s));
+            }
+        }
+        if let Some(p) = &mut self.parity {
+            p.compare(gpu);
+            gpu.encode(pass, &p.ops);
         }
         gpu.encode(pass, &self.ops);
+    }
+
+    /// The parity check's tally: ticks compared, cell words compared, words that differed.
+    pub fn parity(&self) -> Option<(u64, u64, u64)> {
+        self.parity.as_ref().map(|p| (p.ticks, p.words, p.differ))
+    }
+}
+
+/// The parity check's kernels, with JP_PORE_PARITY set on a native build: 7d201c7's shader and the new one's slot 1,
+/// clear, gather and column each, into cells and column credits of their own.
+fn parity(gpu: &mut Gpu, bufs: (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer), cells: (u32, u32), capacity: u32, new: (&crate::kernels::Module, Cfg)) -> Option<Parity> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (gpu, bufs, cells, capacity, new);
+        None
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::var_os("JP_PORE_PARITY")?;
+        let (params, parts, state, tab) = bufs;
+        let (nx, ny) = cells;
+        let bytes = 4 * u64::from(NW * nx * ny);
+        let (old, newc) = (gpu.storage("pore parity old", bytes), gpu.storage("pore parity new", bytes));
+        let (oc, nc) = (gpu.storage("pore parity old cols", 4 * u64::from(nx)), gpu.storage("pore parity new cols", 4 * u64::from(nx)));
+        let om = gpu.module("pore 7d201c7", include_str!("shaders/pore_7d201c7.wgsl"), 5);
+        let ob = gpu.bind(&om, Cfg { nx, ny, n: 0, a: 0, b: 0, c: 0, d: 0, e: 0 }, params, &[parts, state, &old, &oc, tab]);
+        let nb = gpu.bind(new.0, new.1, params, &[parts, state, &newc, &nc, tab]);
+        let mut ops = Vec::new();
+        for (m, b) in [(&om, ob), (new.0, nb)] {
+            ops.push(Op { pipe: gpu.pipe(m, "clear"), bind: b, groups: groups(NW * nx * ny) });
+            ops.push(Op { pipe: gpu.pipe(m, "gather"), bind: b, groups: groups(capacity) });
+            ops.push(Op { pipe: gpu.pipe(m, "column"), bind: b, groups: groups(nx) });
+        }
+        Some(Parity { ops, old, new: newc, bytes, primed: false, ticks: 0, words: 0, differ: 0 })
+    }
+}
+
+impl Parity {
+    /// Compares last tick's cells, old against new; the first call has nothing to compare.
+    fn compare(&mut self, gpu: &Gpu) {
+        let (Ok(a), Ok(b)) = (gpu.read(&self.old, self.bytes), gpu.read(&self.new, self.bytes)) else { return };
+        if !self.primed {
+            self.primed = true;
+            return;
+        }
+        self.ticks += 1;
+        self.words += self.bytes / 4;
+        self.differ += a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count() as u64;
+        if self.ticks.is_multiple_of(60) {
+            eprintln!("pore parity: {} ticks, {} cell words compared, {} differ", self.ticks, self.words, self.differ);
+        }
     }
 }
 
 /// The pore water a world starts with, into `states` (one per particle): a pore grain takes its particle's
 /// `moisture` (theta, the stage 6 slider's spawn point), and one with liquid water anywhere above it in its pixel
 /// column starts saturated, as a sea bed is (a game choice: a world made with a sea over dry soil would otherwise
-/// soak the sea away in its first seconds). The held water is part of the world's starting mass.
-pub(crate) fn wet_spawn(world: &World, table: &Table, pixel_m: f32, states: &mut [crate::heat::State]) {
+/// soak the sea away in its first seconds). The held water is part of the world's starting mass. Any pore liquid
+/// does the same (pixel-game-4#193 M1): a grain under a liquid it takes starts full of the first such, by slot.
+pub(crate) fn wet_spawn(world: &World, table: &Table, taken: &Taken, settings: &Settings, states: &mut [crate::heat::State]) {
     let p = &world.particles;
-    let Some(water) = table.id("water") else { return };
+    let fluids = fluids(table, taken, settings);
+    let blocks: Vec<Vec<[f32; ROWW]>> = fluids.iter().map(|&f| block(table, taken, settings, f).0).collect();
+    let pixel_m = settings.pixel_size_m;
     let col = |k: usize| (p.x_m[k] / pixel_m.max(1e-6)).floor() as i64;
-    let mut top: std::collections::HashMap<i64, f32> = std::collections::HashMap::new();
-    for k in (0..p.material.len()).filter(|&k| p.material[k] == water.0) {
-        let y = top.entry(col(k)).or_insert(f32::MIN);
+    let mut top: std::collections::HashMap<(usize, i64), f32> = std::collections::HashMap::new();
+    for k in 0..p.material.len() {
+        let Some(slot) = fluids.iter().position(|f| f.0 == p.material[k]) else { continue };
+        let y = top.entry((slot, col(k))).or_insert(f32::MIN);
         *y = y.max(p.y_m[k]);
     }
     for (k, s) in states.iter_mut().enumerate().take(p.material.len()) {
         let Some(m) = table.get(MaterialId(p.material[k])) else { continue };
         let Some(pores) = m.pore.filter(|_| m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) else { continue };
-        let under = top.get(&col(k)).is_some_and(|&y| y > p.y_m[k]);
-        let theta = if under { pores.porosity } else { p.moisture.get(k).copied().unwrap_or(0.0).clamp(0.0, pores.porosity) };
+        let takes = |slot: usize| blocks[slot].get(p.material[k] as usize).is_some_and(|r| r[0] == 1.0);
+        let under = (0..fluids.len()).find(|&f| takes(f) && top.get(&(f, col(k))).is_some_and(|&y| y > p.y_m[k]));
+        let (slot, theta) = match under {
+            Some(f) => (f, pores.porosity),
+            None if takes(0) && table.id(&settings.pore.reference) == fluids.first().copied() => {
+                (0, p.moisture.get(k).copied().unwrap_or(0.0).clamp(0.0, pores.porosity))
+            }
+            None => continue,
+        };
         let units = (theta * UNITS_PER_PIXEL) as u32 & 0x00ff_ffff;
         if units > 0 {
-            s.w = WATER_BYTE | units;
+            s.w = ((slot as u32 + 1) << 24) | units;
         }
     }
 }
 
-/// A grain's water content theta from its state word: units over a pixel's, none without the pore fluid's byte.
+/// The liquid a pore grain's `State.w` holds, in pixels of it: its units under any fluid byte.
 pub fn theta(w: u32) -> f32 {
-    if w & 0xff00_0000 == WATER_BYTE { (w & 0x00ff_ffff) as f32 / UNITS_PER_PIXEL } else { 0.0 }
+    if w & 0xff00_0000 != 0 { (w & 0x00ff_ffff) as f32 / UNITS_PER_PIXEL } else { 0.0 }
 }
 
 #[cfg(test)]
@@ -195,6 +328,33 @@ mod tests {
             assert_eq!(pair.vg_alpha_per_m.to_bits(), sand.pore.unwrap().vg_alpha_per_m.to_bits());
         }
     }
+    #[test]
+    fn fluids_by_slot() {
+        // pixel-game-4#193 M1: water first, then the other liquids some grain takes, the more wetting first; crude,
+        // honey and mercury fill no grain at the sandbox's pixel, so they get no slot and never enter.
+        let table = Table::builtin().unwrap();
+        let mut settings = Settings::builtin().unwrap();
+        settings.pixel_size_m = 0.015;
+        let taken = Taken::new(&table, &settings);
+        let names: Vec<String> = super::fluids(&table, &taken, &settings).iter().map(|&f| table.get(f).unwrap().name.clone()).collect();
+        assert_eq!(names, ["water", "brine", "oil"]);
+        let oil = table.id("oil").unwrap();
+        let (b, on) = super::block(&table, &taken, &settings, oil);
+        assert!(on);
+        let row = |n: &str| b[table.id(n).unwrap().0 as usize];
+        assert_eq!(row("oil")[0], 2.0);
+        assert_eq!(row("sand")[0], 1.0);
+        assert_eq!(row("loam")[0], 0.0, "oil fills loam too slowly at 1.5 cm");
+        let (sand, o) = (table.get(table.id("sand").unwrap()).unwrap(), table.get(oil).unwrap());
+        assert!((row("sand")[9] - o.density_kg_m3 / taken.rho_ref).abs() < 1e-6, "a grain's density follows its liquid");
+        assert!(row("sand")[5] < sand.pore.unwrap().suction_m, "oil's suction is under water's");
+        for name in ["crude", "mercury", "honey"] {
+            let Some(id) = table.id(name) else { continue };
+            assert!(!super::block(&table, &taken, &settings, id).1, "{name} enters no grain");
+        }
+        assert_eq!(super::theta((3 << 24) | (1 << 22)), 0.5);
+    }
+
     #[test]
     fn units_match_the_shader() {
         let src = include_str!("shaders/pore.wgsl");
