@@ -48,8 +48,8 @@ try {
   await page.waitForTimeout(200);
   const ring = await page.evaluate(() => [...document.querySelectorAll('svg text')].map((t) => t.textContent));
   await page.keyboard.press('Escape');
-  const items = ring.filter((t) => !['hose', 'drop', 'draw', 'erase', 'heat'].includes(t));
-  say('radial', items.join(', '), items.join() === 'creamed corn,oil,coffee');
+  const items = ring.filter((t) => t && !/^[⇧⌥]?[0-9QBEHX]$/.test(t) && !['hose', 'drop', 'draw', 'erase', 'heat'].includes(t));
+  say('radial', items.join(', '), items.join() === 'creamed corn,oil,coffee,douglas fir');
   const starts = await page.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
   say('starts', starts.join(', '), starts.join() === 'empty,fir on fir,a pot of coffee,oil on coffee,fir on coffee');
   const bkd = await page.evaluate(() => document.querySelector('#bkd .nm, #bkd button')?.textContent ?? '');
