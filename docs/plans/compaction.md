@@ -29,7 +29,7 @@ The hand-over. Design and sources: ADR 0096. Fit script and fetched sources: `/t
 9. [x] The island sleep regression: a 5 % deadband on the correction's underfill, on both paths.
 10. [x] The GPU WRONGs rechecked on a quiet GPU, base against branch, three runs each: run-to-run scatter, not real.
 11. [ ] Gate, wasm, stills at 210, master merged in, gate again. Then the fast-forward waits on the coordinator.
-    Gate red on two GPU tests (below); waits on the coordinator, since passing them means a band or a test changing.
+    Two GPU tests now judge a median of realisations and a no-bite control (below).
 
 ## Numbers
 
@@ -86,17 +86,19 @@ part is the path itself: a full cell's occupancy just under 1, which the two-sid
 With the 5 % deadband on the underfill (the layering scatter above) it reads 0.695 and passes. The settle=false
 variant is WRONG at base too (level_left 61, right span 13 at base; 61 and 12 here).
 
-The gate at cc692c6 is red on two GPU tests (190 pass, 2 fail):
+The gate at cc692c6 was red on two GPU tests (190 pass, 2 fail). Both now measure what they claim to (the
+coordinator's call, 6 Nov; no band moved):
 
-- `gpu_grains gpu_sand_heap_stands_in_band`: `granular/sand-repose` on the GPU, mean over the last second, 29.70 deg
-  against 30 to 36 (base 30.78; with heft and no deadband 30.11; with sand Cc 1e-6, so no deficit, 30.90). A
-  realisation: sand Cc 0.005, 0.02, 0.051, 0.2 read 31.27, 30.91, 29.70, 31.25, and five tiny perturbations (phi
-  33.01, 32.99; density 1600.5, 1599.5; E 2.001e6) read 31.21, 31.81, 32.11, 30.97, 30.90 at base and 31.51, 31.62,
-  31.03, 31.80, 29.70 here. The E run equals the unperturbed one on both, so E seems not to reach this case.
-- `gpu_sleep an_edit_wakes_what_it_touches_and_no_more`: 193 regions asleep before the bite and 197 two ticks after.
-  Without the bite the count goes 193 to 200, so the bite still wakes 3 regions (as without the deadband: 192, 190 with
-  no bite, 187 with it). The island is still falling asleep at 6 s, which the test's `after < rest` takes for the
-  bite waking nothing.
+- `gpu_grains gpu_sand_heap_stands_in_band` judges the median of five realisations of `granular/sand-repose` (the
+  row, phi 33.01 and 32.99, density 1600.5 and 1599.5), band still 30 to 36. Mean over the last second, settle off:
+  base 30.78, 31.21, 31.81, 32.11, 30.97, median 31.21; here 29.70, 31.51, 31.62, 31.03, 31.80, median 31.51 (the
+  base figures are `jp cases` runs of the same case and settings, which the test reproduces to the hundredth here).
+  One heap read 29.70 alone: heft alone gives 30.11, sand Cc 1e-6 (no deficit) 30.90, Cc 0.005, 0.02, 0.2 read
+  31.27, 30.91, 31.25. Over the realisations the heap sits about 0.4 deg lower than at base, within their scatter.
+  The material editor found heaps cannot hold below about 25 deg (pixel-game-4#238), so this is far from that floor.
+- `gpu_sleep an_edit_wakes_what_it_touches_and_no_more` judges the bite against a no-bite control from the same
+  state: 193 asleep at 6 s, two ticks on 200 without the bite and 197 with it (without the deadband 192, 190, 187).
+  The island is still falling asleep at 6 s, which the old `after < rest` took for the bite waking nothing.
 
 ## Frame cost
 
