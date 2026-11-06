@@ -221,3 +221,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov: shapes also take a temperature, again with a core and an outer value (#245, building on spawntemp #198).
 - 6 Nov: the 3 Nov drop explosion (#52) was solid bodies (a drawn block of wood), not drawn material; it doesn't bear on shape drop for grains (#245).
 - 6 Nov, on mounts (#243): main-gun reload 3 s ("fine for sim"); move the tankfield turret to flat ground and fix turrets to the ground; port the nine old gun checks; merge approved. Rockets are far too big at x10 and the RPG should be shoulder-fired size: launcher and rpg rounds keep their real size at every world scale (unscaled, like the coax). Micromissiles wanted as a mount weapon option (#236).
+- 6 Nov: weapons shoot other vehicles too (#248).
