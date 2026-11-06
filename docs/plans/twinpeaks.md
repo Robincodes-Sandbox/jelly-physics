@@ -60,4 +60,11 @@ normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (b
 ## State
 
 - Steps 1 and 2 done: rows, cases (all five PASS, numbers in ADR 0099), ADR 0099, branches and backport rows.
-- Step 3: the mode is in, master merged (1af314c). Gate and build-web next, then step 4.
+- Step 3 done: the mode is in, master merged (1af314c), gate green (191 passed, 0 failed, 3 ignored), wasm built
+  and committed (8410974), published to /b/twinpeaks/ at d8df400.
+- Step 4 done: viewer-check passes on the plain /b/twinpeaks/ (webgpu, all keys); `tools/twinpeaks-check.mjs` exit 0 on
+  ?twinpeaks (palette, keys 1 to 4, a 2 s corn pour, radial, starts, lodge, prefs kept apart) and on the plain URL
+  (28 places from water, no corn or coffee). The stock viewer-check cannot run on ?twinpeaks: it clicks water.
+- Stills in ~/Movies/jelly-twinpeaks/ (1 to 7). The heat tool's fire on the fir shows no flame in 6 and 7: the fir
+  carries no heat (F8), so the oil on it is not lit from it. Lighting the oil itself is untested.
+- Waiting on Robin: the look, and whether the fir should burn (it needs solids with heat, F8).
