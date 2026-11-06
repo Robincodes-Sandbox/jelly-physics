@@ -44,6 +44,13 @@ pub(crate) fn fluidity(table: &Table) -> Vec<f32> {
         .collect()
 }
 
+/// Where the bodies' mass per area starts in the friction rows, in f32s (friction.wgsl `load_at`, ADR 0104): after
+/// W, u, the two bounds, the faces' 1/rho and the cell and corner laws. One f32 a cell, kg/m2, written by the host.
+pub(crate) fn load_at(nx: u32, ny: u32) -> u32 {
+    let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
+    7 * nc + 6 * nn + nf
+}
+
 /// The rows' buffers kept for `probe` and the slip: grain sums (and the pore cells, `g2p.wgsl` `slip`), bounds and face weights, impulses, the face velocities, and the
 /// position correction's face velocities once the substep sets it.
 pub(crate) struct Kept {
@@ -70,7 +77,7 @@ pub(crate) fn ops(
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
     let gsum = gpu.storage("grain sums", w4(5 * nc));
-    let fr = gpu.storage("friction rows", w4(7 * nc + 6 * nn + nf));
+    let fr = gpu.storage("friction rows", w4(load_at(nx, ny) + nc));
     let acc = gpu.storage("friction impulses", w4(nc + nn + 1));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref, jam)));
     let m = gpu.module("friction", include_str!("shaders/friction.wgsl"), 10);

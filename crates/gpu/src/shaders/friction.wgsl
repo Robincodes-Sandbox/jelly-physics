@@ -19,7 +19,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(8) var<storage, read_write> gsum: array<atomic<i32>>;
 // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
-// projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share)].
+// projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share) |
+// per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0104)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
@@ -34,6 +35,7 @@ const NO_WALL: f32 = -1.0;
 
 fn nn() -> u32 { return (P.nx + 1u) * (P.ny + 1u); }
 fn law_at() -> u32 { return 3u * P.ncell + nn() + nu() + nv(); }
+fn load_at() -> u32 { return law_at() + 4u * P.ncell + 5u * nn(); }
 fn cell_law(c: u32) -> vec4<f32> { let o = law_at() + 4u * c; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
 fn corner_law(k: u32) -> vec4<f32> { let o = law_at() + 4u * P.ncell + 5u * k; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
 fn corner_wall(k: u32) -> f32 { return fr[law_at() + 4u * P.ncell + 5u * k + 4u]; }
@@ -117,18 +119,28 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         on = select(kind[c] == SOLID, on, kind[c] == MATTER);
         atomicStore(&gsum[4u * P.ncell + c], select(0, 1, on && kind[c] == MATTER));
     }
-    var w = 0.0; var u = 0.0; var wet = false;
+    // A body's cell passes the weight above on and adds its own (ADR 0104): a footing's load is vertical stress on
+    // the grains under it, Terzaghi's surcharge. `carried` is the bodies' part of w; a liquid cell under a body takes
+    // it off, the body floating on the liquid rather than standing on the grains below it.
+    var w = 0.0; var u = 0.0; var wet = false; var carried = 0.0;
     for (var j = i32(P.ny) - 1; j >= 0; j--) {
         let c = u32(j) * P.nx + i;
         let gh = grav(u32(j)) * P.h;
         var bound = 0.0;
-        if (kind[c] != MATTER) {
-            w = 0.0; u = 0.0; wet = false;
+        let body = fr[load_at() + c];
+        if (kind[c] == SOLID && body > 0.0) {
+            let b = body * grav(u32(j));
+            w += b; carried += b; u = 0.0; wet = false;
+            atomicStore(&gsum[3u * P.ncell + c], 0);
+        } else if (kind[c] != MATTER) {
+            w = 0.0; u = 0.0; wet = false; carried = 0.0;
             atomicStore(&gsum[3u * P.ncell + c], 0);
         } else {
             let g = granular(c);
             if (!g || !pore_liquid(c)) { atomicStore(&gsum[3u * P.ncell + c], 0); }
-            if (!g) { wet = true; }
+            if (!g) { wet = true; w -= carried; carried = 0.0; }
+            // A body's edge pixels in a matter cell, too few to make it the body's.
+            if (body > 0.0 && g) { let b = body * grav(u32(j)); w += b; carried += b; }
             let r = heft(c);
             let rb = select(0.0, select(r, max(r - rl, 0.0), wet), g);
             let wc = w + 0.5 * rb * gh;

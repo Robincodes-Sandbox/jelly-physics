@@ -221,6 +221,11 @@ pub struct MatterSettings {
     pub jam_stress_pa: f32,
     #[serde(default = "jam_speed")]
     pub jam_speed_m_s: f32,
+    /// A body's weight in the grains' weight above (ADR 0104), GPU only: the column passes through a body's cells
+    /// and adds its mass, so the grains under a footing take its load as confining stress. Off for the old column,
+    /// which started again under any solid.
+    #[serde(default = "body_load")]
+    pub body_load: bool,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,
@@ -232,6 +237,10 @@ pub struct MatterSettings {
     /// heights of the world above the top edge.
     #[serde(default = "band_screens")]
     pub band_screens: f32,
+}
+
+fn body_load() -> bool {
+    true
 }
 
 fn jam_stress() -> f32 {

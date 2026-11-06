@@ -7,7 +7,9 @@
 //! Env: `SCALE=k` the pixel at k times 1.5 cm; `B` plate width px (40); `DEPTH` bed px (100); `T` plate px (4);
 //! `STEPS` kPa list (10,25,50,75,100,125,150,175,200); `HOLD` s a step (3, times sqrt k); `SETTLE` s before the plate
 //! (2); `SWEEPS` and `JAM=rate[,stress[,speed]]` as in `solid`; `MODEL=elastoplastic` (CPU); `PROBE=1`
-//! writes the rows under the plate at each step's end (`rows-<kPa>.csv`).
+//! writes the rows under the plate at each step's end (`rows-<kPa>.csv`); `PLATE` its material (rock); `MASS=1` loads by
+//! the plate's own weight instead, as thick as the first step needs, one step (ADR 0104: the GPU never sees a wrench);
+//! `BODY_LOAD=0` the old column, which a body's weight never reached.
 //!
 //! Writes `plate.csv` (10 Hz: t, q, sinkage, plate speed, tilt, the matter's push, vmax) and `steps.csv` (per step:
 //! q, sinkage at the end, sink rate over the step's last half) to the out dir, and prints the steps.
@@ -94,7 +96,7 @@ fn main() -> Result<(), String> {
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let k: f32 = env("SCALE", 1.0);
     let s = 0.015 * k;
-    let (b, depth, t): (i32, i32, i32) = (env("B", 40), env("DEPTH", 100), env("T", 4));
+    let (b, depth, mut t): (i32, i32, i32) = (env("B", 40), env("DEPTH", 100), env("T", 4));
     let steps: Vec<f32> =
         std::env::var("STEPS").unwrap_or_else(|_| "10,25,50,75,100,125,150,175,200".into()).split(',').filter_map(|x| x.parse().ok()).collect();
     let hold: f32 = env("HOLD", 3.0 * k.sqrt());
@@ -117,9 +119,20 @@ fn main() -> Result<(), String> {
     if std::env::var("MODEL").is_ok_and(|m| m == "elastoplastic") {
         sim.settings.matter.granular_model = jp_materials::GranularModel::Elastoplastic;
     }
+    if std::env::var("BODY_LOAD").is_ok_and(|v| v == "0") {
+        sim.settings.matter.body_load = false;
+    }
     sim.settings.settle.enabled = false;
     let sand = sim.table.id("sand").ok_or("no sand")?;
-    let rock = sim.table.id("rock").ok_or("no rock")?;
+    let plate_material = std::env::var("PLATE").unwrap_or_else(|_| "rock".into());
+    let rock = sim.table.id(&plate_material).ok_or("no plate material")?;
+    // MASS=1: the load is the plate's own weight, the plate as thick as the first step's pressure needs, no wrench.
+    let by_mass = std::env::var("MASS").is_ok_and(|v| v == "1");
+    if by_mass {
+        let rho = sim.table.get(rock).ok_or("plate material")?.density_kg_m3;
+        let q = steps.first().copied().unwrap_or(10.0);
+        t = (q * 1e3 / (rho * sim.settings.gravity_m_s2 * s)).round().max(1.0) as i32;
+    }
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     let g = sim.settings.gravity_m_s2;
@@ -189,7 +202,7 @@ fn main() -> Result<(), String> {
     let mut time = 0.0f32;
     let probe_on = std::env::var("PROBE").is_ok();
     for &q in &steps {
-        let force = (q * 1e3 * area - mass * g).max(0.0);
+        let force = if by_mass { 0.0 } else { (q * 1e3 * area - mass * g).max(0.0) };
         let n = (hold * hz as f32) as u32;
         let mut mid = f32::NAN;
         let mut push = 0.0f32;
