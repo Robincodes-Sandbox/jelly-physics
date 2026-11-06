@@ -1,7 +1,8 @@
 // The exposure meter (pixel-game-4#195), after the view's kernels while `ctl.hdr` is on: one workgroup samples a GRID
 // by GRID lattice over the picture, each sample the pixel's colour decoded to linear with the emission beside it added
-// (emit.wgsl), and meters its luminance (Rec. 709 weights). Air, the background's colour or see-through over a page's
-// backdrop, is left out: the sandbox's dark air is the night around the scene, not part of what the eye adapts to.
+// (emit.wgsl), and meters its luminance (Rec. 709 weights). Air, off the terrain and within AIR_LIFT of the background
+// or see-through over a page's backdrop, is left out: the sandbox's dark air is the night around the scene, not part
+// of what the eye adapts to.
 // The level mixes the mean log2 luminance, the scene's key (Reinhard et al. 2002), with the log2 of the mean, which a
 // small bright patch moves; with little matter in view it leans to REF. The adapted level follows it in the log domain
 // with the time constant of the way it is going, BRIGHTEN_S when the scene brightens and DARKEN_S when it darkens, the
@@ -26,12 +27,15 @@ const LUM_FLOOR: f32 = 1.0 / 1024.0;
 const BRIGHTEN_S: f32 = 0.4;
 const DARKEN_S: f32 = 1.2;
 // REF and KEY: look numbers, set by hdrstrip `calibrate` (docs/plans/hdr.md).
-const REF: f32 = -4.6;
+const REF: f32 = -2.0;
 const KEY: f32 = 0.6;
 const EV_MIN: f32 = -3.0;
 const EV_MAX: f32 = 1.5;
 // The share of the metered level that is the log of the mean rather than the mean of the logs.
 const MEAN_SHARE: f32 = 0.5;
+// A sample off the terrain no brighter than this many times the background is air: the background itself, and the
+// faint glow, haze and shimmer laid over it, which would otherwise count as dark matter and drag the level down.
+const AIR_LIFT: f32 = 4.0;
 // Under this share of the samples being matter, the level leans to REF.
 const FEW: f32 = 0.1;
 
@@ -45,6 +49,7 @@ var<workgroup> tops: array<f32, 256>;
 fn meter(@builtin(local_invocation_index) li: u32) {
     let emitting = ctl.nflat <= 1u;
     let clear = ctl.clear != 0u && ctl.nflat <= 1u;
+    let bg = max(dot(to_linear(bytes_rgb(look[0])), LUMA), LUM_FLOOR);
     var sl = 0.0;
     var sy = 0.0;
     var sn = 0.0;
@@ -60,9 +65,10 @@ fn meter(@builtin(local_invocation_index) li: u32) {
         if (emitting) { ye = dot(unpack9e5(dens[emit_at() + c]), LUMA); }
         se += ye;
         top = max(top, ye);
-        let air = (clear && (w >> 24u) < 0xfeu) || (w & 0xffffffu) == (look[0] & 0xffffffu);
-        if (air && ye <= 0.0) { continue; }
         let l = max(dot(to_linear(bytes_rgb(w)), LUMA) + ye, LUM_FLOOR);
+        let open = look[1u + ctl.nmat * (1u + ctl.nramp) + ctl.nmat * 256u + c] == 0u;
+        let air = (clear && (w >> 24u) < 0xfeu && ye <= 0.0) || (open && l < AIR_LIFT * bg);
+        if (air) { continue; }
         sl += log2(l);
         sy += l;
         sn += 1.0;

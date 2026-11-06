@@ -318,6 +318,9 @@ fn aces(x: vec3<f32>) -> vec3<f32> {
 // encoded over AGX_LO to AGX_HI stops, the sigmoid's sixth-order polynomial, the outset; its output is display encoded.
 const AGX_LO: f32 = -12.47393;
 const AGX_HI: f32 = 4.026069;
+// The saturation of Wrensch's "punchy" look, without its power, so mid grey stays put: AgX alone takes glowing lava
+// to pale yellow.
+const AGX_SAT: f32 = 1.4;
 fn agx(c: vec3<f32>) -> vec3<f32> {
     let inset = mat3x3<f32>(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
         0.0784335999999992, 0.878468636469772, 0.0784336,
@@ -329,7 +332,8 @@ fn agx(c: vec3<f32>) -> vec3<f32> {
     let v2 = v * v;
     let v4 = v2 * v2;
     let s = 15.5 * v4 * v2 - 40.14 * v4 * v + 31.96 * v4 - 6.868 * v2 * v + 0.4298 * v2 + 0.1191 * v - 0.00232;
-    return clamp(outset * s, vec3<f32>(0.0), vec3<f32>(1.0));
+    let y = dot(s, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return clamp(outset * (y + AGX_SAT * (s - y)), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 fn base(pos: vec4<f32>) -> vec4<f32> {

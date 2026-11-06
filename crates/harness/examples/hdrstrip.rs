@@ -1,14 +1,16 @@
-//! `cargo run --release -p jp-harness --example hdrstrip <lava|cave|cost|calibrate> [out dir]`: HDR and auto exposure
-//! (pixel-game-4#195) on the live GPU path, headless, in the sandbox at 1.5 cm, at 1225 x 672.
+//! `cargo run --release -p jp-harness --example hdrstrip <lava|fire|cave|cost|calibrate> [out dir]`: HDR and auto
+//! exposure (pixel-game-4#195) on the live GPU path, headless, in the sandbox at 1.5 cm, at 1225 x 672.
 //!
 //! - `lava`: a dark room (rock ceiling, the sun off); after a second lava pours through 3 s and settles. Every 0.1 s
-//!   prints the exposure and the emission. Stills at 5 s off, ACES and AgX.
+//!   prints the exposure and the emission. Stills at the end, 9 s, off, ACES and AgX: taken last, since turning HDR
+//!   back on snaps the exposure.
+//! - `fire`: oil on the floor of the dark room, lit at half a second. Every 0.1 s as `lava`; stills at the end, 6 s.
 //! - `cave`: a sunlit snow field beside a cave under rock; at 2 s the view walks into the cave over 1.5 s, holds, at
 //!   9 s walks out over 1.5 s and holds. Every 0.1 s the exposure. Stills in the cave and on the snow, three ways.
 //! - `cost`: the lava scene at 5 s, the view's kernels timed with HDR off and on and the meter, and the draw, seven
 //!   runs each: median and range.
-//! - `calibrate`: the sandbox as the viewer opens it, lit, empty and with sand, water and rock; the metered level and
-//!   the mean luma off and on.
+//! - `calibrate`: the sandbox as the viewer opens it, lit: empty, with sand and water, under snow; the metered level
+//!   and the mean luma off and on.
 //!
 //! Stills are written to `out dir` (~/Movies/jelly-hdr).
 use jp_gpu::{Exposure, Input, Live, Rows, Tonemap};
@@ -105,21 +107,22 @@ fn lava_room() -> Result<(Sim, View, Live), String> {
         ("rock", rect(40, 0, 70, 40)),
         ("rock", rect(SANDBOX_W - 90, 0, SANDBOX_W - 50, 60)),
     ])?;
-    live.set_tonemap(Tonemap::Aces);
+    live.set_lighting(false);
+    live.set_tonemap(Tonemap::Agx);
     Ok((sim, view, live))
 }
 
 fn lava_pour(sim: &Sim, t: f32) -> Input {
     let pouring = (1.0..4.0).contains(&t);
     let lava = sim.table.id("lava").map_or(0, |m| m.0);
-    let rows = pouring.then_some(Rows { x: WALL + SANDBOX_W / 2 - 8, y: WALL + 145, width: 16, rows_per_s: 40.0 });
+    let rows = pouring.then_some(Rows { x: WALL + SANDBOX_W / 2 - 8, y: WALL + 145, width: 16, rows_per_s: 60.0 });
     Input { rows, material: lava, ..Input::default() }
 }
 
 fn lava(out: &Path) -> Result<(), String> {
     let (sim, _, mut live) = lava_room()?;
     let dt = 1.0 / HZ as f32;
-    println!("lava pour in a dark room: sun off, pour 1 to 4 s, ACES; every 0.1 s");
+    println!("lava pour in a dark room: sun off, pour 1 to 4 s, AgX; every 0.1 s");
     for k in 0..90 {
         for _ in 0..HZ / 10 {
             live.tick(dt, lava_pour(&sim, k as f32 / 10.0))?;
@@ -127,8 +130,36 @@ fn lava(out: &Path) -> Result<(), String> {
         let t = (k + 1) as f32 / 10.0;
         let e = live.meter()?;
         row(t, &e, emission(&live)?);
-        if k + 1 == 50 {
+        if k + 1 == 90 {
             stills(&mut live, out, "lava")?;
+        }
+    }
+    Ok(())
+}
+
+/// Oil on the floor of the dark room, lit across its middle from 0.5 to 1 s, then left to burn.
+fn fire(out: &Path) -> Result<(), String> {
+    let mid = SANDBOX_W / 2;
+    let (_, _, mut live) = scene(&[
+        ("rock", rect(0, 150, mid - 14, 162)),
+        ("rock", rect(mid + 14, 150, SANDBOX_W, 162)),
+        ("oil", rect(mid - 70, 0, mid + 70, 8)),
+    ])?;
+    live.set_lighting(false);
+    live.set_tonemap(Tonemap::Agx);
+    let dt = 1.0 / HZ as f32;
+    println!("oil fire in a dark room: sun off, lit 0.5 to 1 s, AgX; every 0.1 s");
+    for k in 0..60 {
+        for _ in 0..HZ / 10 {
+            if (5..10).contains(&k) {
+                live.light(W as f32 / 2.0, H as f32 - 30.0, 60);
+            }
+            live.tick(dt, Input::default())?;
+        }
+        let e = live.meter()?;
+        row((k + 1) as f32 / 10.0, &e, emission(&live)?);
+        if k + 1 == 60 {
+            stills(&mut live, out, "fire")?;
         }
     }
     Ok(())
@@ -147,7 +178,7 @@ fn cave(out: &Path) -> Result<(), String> {
         ("gravel", rect(260, 6, 330, 12)),
     ])?;
     live.set_lighting(true);
-    live.set_tonemap(Tonemap::Aces);
+    live.set_tonemap(Tonemap::Agx);
     let far = (SANDBOX_W + 2 * WALL) - 204;
     let at = |t: f32| -> i32 {
         let s = if t < 2.0 {
@@ -166,7 +197,7 @@ fn cave(out: &Path) -> Result<(), String> {
     let dt = 1.0 / HZ as f32;
     let mut x0 = at(0.0);
     live.show(&jp_harness::look::gpu_look(&sim, cave_view(x0)));
-    println!("bright snow into a cave: sun on, walk in 2 to 3.5 s, out 9 to 10.5 s, ACES; every 0.1 s");
+    println!("bright snow into a cave: sun on, walk in 2 to 3.5 s, out 9 to 10.5 s, AgX; every 0.1 s");
     for k in 0..140 {
         let t = k as f32 / 10.0;
         if at(t) != x0 {
@@ -206,7 +237,7 @@ fn cost() -> Result<(), String> {
         live.set_tonemap(Tonemap::Off);
         v_off.push(phase(&live.profile_view()?, "view"));
         d_off.push(live.time_draw(50)?);
-        live.set_tonemap(Tonemap::Aces);
+        live.set_tonemap(Tonemap::Agx);
         let p = live.profile_view()?;
         v_on.push(phase(&p, "view"));
         meter.push(phase(&p, "hdr"));
@@ -230,7 +261,7 @@ fn calibrate(out: &Path) -> Result<(), String> {
     for (name, fills) in setups {
         let (_, _, mut live) = scene(&fills)?;
         live.set_lighting(true);
-        live.set_tonemap(Tonemap::Aces);
+        live.set_tonemap(Tonemap::Agx);
         for _ in 0..30 {
             live.tick(1.0 / HZ as f32, Input::default())?;
         }
@@ -248,8 +279,9 @@ fn main() -> Result<(), String> {
     match a.get(1).map_or("lava", String::as_str) {
         "lava" => lava(&out),
         "cave" => cave(&out),
+        "fire" => fire(&out),
         "cost" => cost(),
         "calibrate" => calibrate(&out),
-        s => Err(format!("{s}: lava, cave, cost or calibrate")),
+        s => Err(format!("{s}: lava, fire, cave, cost or calibrate")),
     }
 }

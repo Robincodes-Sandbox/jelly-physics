@@ -52,7 +52,7 @@ fn gas_draw(@builtin(global_invocation_id) id: vec3<u32>) {
     put(c, col, a);
     var e = vec3<f32>(0.0);
     if (ctl.hdr != 0u && (g.kind == 1u || g.kind == 3u)) {
-        e = col * a * select(SPARK_GAIN, FLAME_GAIN, g.kind == 1u) * (1.0 - f) * (1.0 - f);
+        e = to_linear(col) * a * select(SPARK_GAIN, FLAME_GAIN, g.kind == 1u) * (1.0 - f) * (1.0 - f);
         emit_add(c, e);
     }
     // A flame pixel draws its last place too, a shade darker (ADR 0083): a streak along its path, so the flame reads

@@ -162,8 +162,10 @@ fn glow_light(c: u32) -> f32 {
 }
 
 // The emission (emit.wgsl) at the lava's spawn, 1150 C (materials.toml), over white; T_ref in kelvin; and the most
-// the T^4 is let reach, 16 times the reference, about 2580 C. Look numbers but the law's exponent.
-const HOT_GAIN: f32 = 1.0;
+// the T^4 is let reach, 16 times the reference, about 2580 C. Look numbers but the law's exponent: HOT_GAIN puts the
+// brightest lava a stop and a quarter over white (hdrstrip lava: 2.4, 0.6 at a gain of 1), within the exposure's
+// reach.
+const HOT_GAIN: f32 = 4.0;
 const HOT_REF_K: f32 = 1423.15;
 const HOT_CAP: f32 = 16.0;
 fn emit_add(c: u32, e: vec3<f32>) {
@@ -192,7 +194,7 @@ fn glow(c: u32, l: f32) {
             // Past white (pixel-game-4#195): the glow's colour by its strength and by the Stefan-Boltzmann T^4 over the
             // lava's spawn temperature, so lava at its spawn shines HOT_GAIN over white and hotter matter more.
             let r = (t.x + 273.15) / HOT_REF_K;
-            emit_add(c, glow_colour(t.x) * grain * g * HOT_GAIN * min(r * r * r * r, HOT_CAP));
+            emit_add(c, to_linear(glow_colour(t.x)) * grain * g * HOT_GAIN * min(r * r * r * r, HOT_CAP));
         }
         return;
     }

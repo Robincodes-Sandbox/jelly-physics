@@ -88,7 +88,7 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     o = mix(o, mix(SMOKE, glow(t), hot), a_soot);
     if (ctl.hdr != 0u && hot > 0.0) {
         let e = emit_at() + c;
-        dens[e] = pack9e5(unpack9e5(dens[e]) + glow(t) * hot * hot * a_soot * SOOT_GAIN);
+        dens[e] = pack9e5(unpack9e5(dens[e]) + to_linear(glow(t)) * hot * hot * a_soot * SOOT_GAIN);
     }
     a = a * (1.0 - a_soot) + a_soot;
     let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
