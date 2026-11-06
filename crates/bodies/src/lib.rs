@@ -61,6 +61,8 @@ pub struct Bodies {
     ground: BTreeMap<ChunkKey, (u64, Vec<ColliderHandle>)>,
     /// The world revision the ground colliders were built from.
     ground_revision: Option<u64>,
+    /// The collider count and ground revision the CCD solver's fixed-target list was last cleared at.
+    ccd_seen: (usize, Option<u64>),
     /// Bodies given a force this tick, cleared after the step. Only these are touched mutably: rapier counts every
     /// body taken mutably as modified and revisits it in the next step, which made 2,000 sleeping bodies cost.
     forced: Vec<RigidBodyHandle>,
@@ -82,6 +84,7 @@ impl Default for Bodies {
             next_id: 0,
             ground: BTreeMap::new(),
             ground_revision: None,
+            ccd_seen: (0, None),
             forced: Vec::new(),
             index: HashMap::new(),
             fresh: Vec::new(),
@@ -341,6 +344,14 @@ impl Bodies {
         }
         let s = settings.pixel_size_m;
         self.sync_ground(world, table, s);
+        // rapier 0.35.3 rebuilds the CCD solver's list of fixed colliders only in a step where a fast body is active, so
+        // ground removed while none was leaves dead handles in it and the next shell panics indexing one. Clear it
+        // whenever the colliders or the ground changed.
+        let seen = (self.world.colliders.len(), self.ground_revision);
+        if seen != self.ccd_seen {
+            self.ccd_seen = seen;
+            self.world.ccd_solver = CCDSolver::new();
+        }
         let p = &mut self.world.integration_parameters;
         p.dt = dt;
         // Lengths in metres (length_unit 1), tolerances from the pixel: what the eye can see is the scale.
