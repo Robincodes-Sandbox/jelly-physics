@@ -1,0 +1,75 @@
+// Twin Peaks mode (pixel-game-4#204): loads <base>?twinpeaks in headless Chromium on Metal and checks that the palette
+// is the four places in order, digits 1 to 4 pick them (4, the fir, takes the pencil on the GPU path), the right-button
+// menu offers only them, Start offers only its own scenarios, the backdrop is the lodge where the build has it, and
+// the normal game's stored settings ('jp.prefs') are left as they were while the mode writes its own. Then the plain
+// <base> to see the normal palette still has its places. Non-zero on any miss or page error.
+// node tools/twinpeaks-check.mjs [base]
+import { createRequire } from 'node:module';
+const require = createRequire('/Users/robin/Projects/node_modules/');
+const { chromium } = require('playwright');
+
+const base = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/';
+const browser = await chromium.launch({
+  channel: 'chromium',
+  args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
+});
+const errors = [];
+let ok = true;
+const say = (k, v, pass) => { console.log(`${k.padEnd(9)}${v}${pass ? '' : '  MISS'}`); if (!pass) ok = false; };
+const SENTINEL = JSON.stringify({ v: 1, mode: 'drop', picked: { drop: 'honey' }, start: 'pool', keys: {} });
+async function open(url) {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
+  await ctx.addInitScript((s) => { if (!sessionStorage.getItem('tp-set')) { localStorage.setItem('jp.prefs', s); sessionStorage.setItem('tp-set', '1'); } }, SENTINEL);
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().split('\n')[0]); });
+  await page.goto(url);
+  await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
+  await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
+  return page;
+}
+const names = (page) => page.evaluate(() => [...document.querySelectorAll('#palette button')].map((b) => [b.textContent, b.querySelector('.tx')?.dataset.n, b.disabled]));
+try {
+  const page = await open(`${base}?twinpeaks`);
+  const got = await names(page);
+  say('palette', got.map(([n, s]) => (n === s ? n : `${n} as ${s}`)).join(', '), got.map(([n]) => n).join() === 'creamed corn,oil,coffee,wood' && got[3][1] === 'douglas fir');
+  const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id].join(','));
+  const keys = [];
+  for (const [key, want] of [['Digit1', 'creamed corn,m-drop'], ['Digit2', 'oil,m-drop'], ['Digit3', 'coffee,m-drop'], ['Digit4', 'douglas fir,m-draw'], ['Digit1', 'creamed corn,m-drop']]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    const g = await picked();
+    keys.push(`${key} ${g}`);
+    if (g !== want) { ok = false; keys.push(`(wanted ${want})`); }
+  }
+  console.log(`keys     ${keys.join('  ')}`);
+  const box = await page.locator('.pane canvas:not(.over)').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5, { button: 'right' });
+  await page.waitForTimeout(200);
+  const ring = await page.evaluate(() => [...document.querySelectorAll('svg text')].map((t) => t.textContent));
+  await page.keyboard.press('Escape');
+  const items = ring.filter((t) => !['hose', 'drop', 'draw', 'erase', 'heat'].includes(t));
+  say('radial', items.join(', '), items.join() === 'creamed corn,oil,coffee');
+  const starts = await page.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
+  say('starts', starts.join(', '), starts.join() === 'empty,fir on fir,a pot of coffee,oil on coffee,fir on coffee');
+  const bkd = await page.evaluate(() => document.querySelector('#bkd .nm, #bkd button')?.textContent ?? '');
+  const lodge = await page.evaluate(() => import('./viewer/backdrop.js').then((m) => [m.current(), m.NAMES.includes('lodge')]));
+  say('backdrop', `${lodge[0]} (shown ${bkd.trim()})`, lodge[1] ? lodge[0] === 'lodge' : true);
+  await page.waitForTimeout(800);
+  const store = await page.evaluate(() => [localStorage.getItem('jp.prefs'), localStorage.getItem('jp.prefs.twinpeaks')]);
+  say('prefs', `jp.prefs ${store[0] === SENTINEL ? 'untouched' : 'CHANGED'}; jp.prefs.twinpeaks ${store[1] ? `picked ${JSON.stringify(JSON.parse(store[1]).picked)}` : 'missing'}`, store[0] === SENTINEL && !!store[1]);
+  await page.context().close();
+
+  const plain = await open(base);
+  const normal = (await names(plain)).map(([n]) => n);
+  say('plain', `${normal.length} places: ${normal.slice(0, 5).join(', ')} ...`, normal[0] === 'water' && !normal.includes('creamed corn') && !normal.includes('coffee'));
+  const pstarts = await plain.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
+  say('pstarts', pstarts.join(', '), pstarts.includes('pool') && !pstarts.includes('oil on coffee'));
+  await plain.context().close();
+} catch (e) {
+  console.log(`failed   ${e.message.split('\n')[0]}`);
+  ok = false;
+}
+for (const e of errors) console.log(`error    ${e}`);
+await browser.close();
+process.exit(ok && errors.length === 0 ? 0 : 1);
