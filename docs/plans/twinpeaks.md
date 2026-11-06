@@ -84,4 +84,5 @@ normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (b
 State: step 1 done (fc8183d). Step 2 done: the card's opacity sampled at 10 Hz holds 1.00 for 1.2 s and falls
 to 0 by 2.6 s; key, palette click and radial each show it with the display name; a re-pick holds again; reduced
 motion 1.00 to 1.9 s then 0.00, no steps between; none on load, none on the plain URL. twinpeaks-check asserts the
-card. Step 3 next.
+card. Step 3 done (d081a60): the lodge redrawn as a 2:1 iso corner from The Return's Part 2 stills, references,
+design and how close each figure is in docs/plans/lodge.md. All three wait on Robin's look (`tix review` 212, 213).

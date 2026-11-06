@@ -1040,6 +1040,9 @@ master 24a45bf (the lodge backdrop) merged in. Not merged. ADR 0099; plan and ha
 - The name card (#212): a pick by key, click or the right-button menu shows the name in a heavy serif at the bottom
   left of the play area, held 1.2 s and faded over 1.5 s; a new pick starts it over; reduced motion shows it and
   drops it at 1.95 s without the fade. Only in ?twinpeaks; `public/viewer/namecard.js`.
+- The lodge (#213) is isometric here: a 2:1 parallel view of a rounded back corner of curtains, the chevrons
+  along both walls, cone uplighters, club chairs with wood-banded arms, Cooper by the Saturn lamp, MIKE seated in
+  tweed with the pinned sleeve, the arm tree, the statue, as in The Return's Part 2 (docs/plans/lodge.md).
 
 ### What to try
 - https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks 1 and hold over the floor: pale cream with deeper
