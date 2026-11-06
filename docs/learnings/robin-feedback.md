@@ -211,3 +211,5 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov 2026: "you can invent micromissiles for 1.5cm scale". A weapon of our own whose whole flight reads in the 6 m box at 1.5 cm, the RPG kept for the 15 cm world. Invent the weapon, not the physics: motor, airframe, drag and charge numbers all from real hardware that size (model-rocket motor certification data), the blast through blast.rs.
 
 - 6 Nov 2026, on the micromissiles: "they should be like super nippy and also kinda unstable. think like Doom Eternal's micromissiles, really satisfying". The game is a reference for feel only, none of its names, art or look. Nippy is a small motor's peak thrust on a light airframe, at full speed within about a metre; unstable is a marginal static margin, no spin, a sourced nozzle misalignment and the air field's gusts, so the wobble and the odd tumble come out of the forces; satisfying is a fixed-cadence burst with a magazine and reload, a bright exhaust point and thin smoke, a small punchy blast.
+
+- 6 Nov 2026, on the solid branch (#230): ice towers standing at about 85 deg after the jam law, "Ice looks GOOD!"
