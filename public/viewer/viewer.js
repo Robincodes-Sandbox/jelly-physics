@@ -127,7 +127,7 @@ const FACTS = {
   water: ['water', '1000 kg/m³ · boils at 100 C'], sand: ['sand', '1600 kg/m³ · heaps at 33°'],
   oil: ['oil', '830 kg/m³ · floats on water'], lava: ['lava', '2700 kg/m³ · 1150 C, crusts'],
   gravel: ['gravel', '1800 kg/m³ · heaps at 40°'], soil: ['soil', '1300 kg/m³ · heaps at 30°'],
-  snow: ['snow', '300 kg/m³ · melts at 0 C'], honey: ['honey', '1420 kg/m³ · 7.4 Pa s, 7400x water'],
+  snow: ['snow', '300 kg/m³ · melts at 0 C'], honey: ['honey', '1420 kg/m³ · 30 Pa s, 30000x water'],
   tar: ['tar', '1030 kg/m³ · 10⁵ Pa s, barely moves'], brine: ['brine', '1100 kg/m³ · sinks in water'],
   crude: ['crude', '900 kg/m³ · 0.5 Pa s, floats'], ice: ['ice', '917 kg/m³ · floats, melts at 0 C'],
   salt: ['salt', '1200 kg/m³ · dissolves in water'], turf: ['turf', '1150 kg/m³ · roots hold it'],
