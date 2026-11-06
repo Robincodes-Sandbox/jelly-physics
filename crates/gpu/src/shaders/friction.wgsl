@@ -393,8 +393,8 @@ fn used(r: u32) -> f32 {
 //   d = rate dt  W / (W + stress)  (1 - u)  (1 - |v| / speed)
 // W the weight above the cell (the overburden, `column`), counted only where the column stands on something; u the
 // largest share of yield the rows at the cell (its own and its four corners) use; |v| the cell's speed. g2p scales
-// the grains' velocity, affine terms and position correction by keep. The rows, swept a fixed number of times, and
-// the position correction leave a tall heap creeping and swaying without end; this holds slow, loaded grains inside
+// the grains' velocity and affine terms by keep, not the position correction (it carries no momentum). The rows,
+// swept a fixed number of times, leave a tall heap creeping and swaying without end; this holds slow, loaded grains inside
 // their yield where they lie. The free surface (no weight), a falling clump (air under it), grains at yield
 // (flowing, avalanching) and fast grains (thrown, falling, splashing) keep their motion. It only slows grains, so it
 // adds no energy, and it moves no mass.

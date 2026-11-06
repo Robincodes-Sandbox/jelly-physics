@@ -227,7 +227,7 @@ fn jam_stress() -> f32 {
 }
 
 fn jam_speed() -> f32 {
-    0.3
+    0.15
 }
 
 fn band_screens() -> f32 {

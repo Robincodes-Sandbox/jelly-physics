@@ -75,6 +75,25 @@ fn mean_of(p: &[([f32; 4], u16)], ids: &[usize], s: f32) -> Option<(f32, f32)> {
 }
 
 /// The heap's top (px) within `half` px of `xc`, the 99th percentile of height there.
+/// The heap's flank angle at rest, degrees: over 1 px columns, the rise from a quarter to three quarters of the heap's
+/// height over the run between the outermost columns that reach them, averaged over the two sides.
+fn flank_angle(p: &[([f32; 4], u16)], mat: u16, s: f32, floor: f32) -> f32 {
+    let mut cols = std::collections::BTreeMap::<i32, f32>::new();
+    for q in p.iter().filter(|q| q.1 == mat) {
+        let h = cols.entry((q.0[0] / s) as i32).or_insert(0.0);
+        *h = h.max(q.0[1] / s - floor);
+    }
+    let hmax = cols.values().copied().fold(0.0, f32::max);
+    let (lo, hi) = (0.25 * hmax, 0.75 * hmax);
+    let reach = |t: f32| {
+        let x: Vec<i32> = cols.iter().filter(|c| *c.1 >= t).map(|c| *c.0).collect();
+        (x.first().copied().unwrap_or(0) as f32, x.last().copied().unwrap_or(0) as f32)
+    };
+    let ((l25, r25), (l75, r75)) = (reach(lo), reach(hi));
+    let run = 0.5 * ((l75 - l25) + (r25 - r75)).max(1.0);
+    (hi - lo).atan2(run).to_degrees()
+}
+
 fn top_near(p: &[([f32; 4], u16)], mat: u16, xc: f32, half: f32, s: f32) -> f32 {
     let mut y: Vec<f32> = p.iter().filter(|q| q.1 == mat && (q.0[0] / s - xc).abs() < half).map(|q| q.0[1] / s).collect();
     if y.is_empty() {
@@ -247,12 +266,13 @@ fn tower(a: &[String]) -> Result<(), String> {
         let rr = r.live.matter.pressure_residuals(&it)?;
         println!("pressure residual by iterations: {}", it.iter().zip(&rr).map(|(i, x)| format!("{i}:{x:.2e}")).collect::<Vec<_>>().join(" "));
     }
+    let slope = flank_angle(&r.live.read_particles_of()?, mat, s, floor);
     let prof = r.live.matter.profile()?;
     let ms: Vec<String> = prof.iter().map(|(n, m, _)| format!("{n} {m:.3}")).collect();
     println!(
         "tower {name} nozzle {nozzle} pour {pour_s:.2} s n {n_mat} top {:.2} m sag {sag:.2} % base_ppx {base_ppx:.3} all_ppx {all_ppx:.3} \
          ring top_y {ta:.3} px {tper:.3} s rms {trms:.3} top_x {txa:.3} px {txper:.3} s mid_y {ma:.3} px {mper:.3} s flank_x {fa:.3} px {fper:.3} s rms {frms:.3} \
-         creep_px_s top {ct:.3} mid {cm:.3} flank {cf:.3} asleep50 {} asleep90 {} final_asleep {asleep_share:.3} tracked {}/{}/{}",
+         creep_px_s top {ct:.3} mid {cm:.3} flank {cf:.3} flank_deg {slope:.1} asleep50 {} asleep90 {} final_asleep {asleep_share:.3} tracked {}/{}/{}",
         (top - floor) * s,
         half_at.map_or("never".into(), |v| format!("{v:.2} s")),
         slept_at.map_or("never".into(), |v| format!("{v:.2} s")),

@@ -170,7 +170,8 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     p.cu = k4 * gu.yz;
     p.cv = k4 * gv.yz;
-    // The jam (ADR 0100): a loaded grain inside its yield keeps exp(-d) of its motion this substep.
+    // The jam (ADR 0100): a loaded grain inside its yield keeps exp(-d) of its motion this substep. Not of the density
+    // correction below: that moves no momentum, and held it left overfilled heaps shuffling awake (flour/heap).
     var keep = 1.0;
     if (grain) {
         keep = exp(-bitcast<f32>(pore[4u * P.ncell + u32(g.y) * P.nx + u32(g.x)]));
@@ -186,7 +187,7 @@ fn g2p(@builtin(global_invocation_id) id: vec3<u32>) {
     let cap = 0.25 * P.h / P.dt;
     let c2 = cx * cx + cy * cy;
     let kc = select(1.0, cap / sqrt(c2), c2 > cap * cap);
-    var dx = P.dt * (p.v + kc * (keep * vec2<f32>(cx, cy - sl) + vec2<f32>(0.0, sl)));
+    var dx = P.dt * (p.v + kc * vec2<f32>(cx, cy));
     // The substeps keep a move under `cfl` cells; one past WALK cells is a blow-up, and walking it a half pixel at a time
     // would hold the GPU for seconds (the whole machine, on macOS). Cut short, and stopped there.
     let far = max(abs(dx.x), abs(dx.y));
