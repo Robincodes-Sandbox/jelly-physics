@@ -460,7 +460,9 @@ fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
     let l = cell_law(c);
     let j = max(1.0 - line.x * log(1.0 + l.w * line.y), line.z);
     let d = log(j);
-    if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); }
+    // A cell still compacting is not jammed (ADR 0103): compaction frees space that its grains move into, and held,
+    // they reach it by the density correction alone, a drift that keeps a flour heap from sleeping.
+    if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); atomicStore(&gsum[4u * P.ncell + c], 0); }
 }
 
 // A grain's porosity from its dilation, as jp-matter's `compact::porosity`: the hook for pore flow and strength by
