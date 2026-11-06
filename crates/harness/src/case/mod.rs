@@ -4,6 +4,8 @@
 
 pub mod air_look;
 #[cfg(feature = "gpu")]
+pub mod coupled;
+#[cfg(feature = "gpu")]
 pub mod flats;
 pub mod flats_measure;
 pub mod measure;
@@ -86,6 +88,10 @@ pub struct Case {
     /// impact known to splash past it for a few ticks, as a full-pressure hose does; the viewer's own instant guard
     /// is 200.
     pub vmax_stop: Option<f32>,
+    /// Bodies coupled to the matter on the live GPU path as the viewer runs them (`coupled.rs`, pixel-game-4#240):
+    /// fills are loose matter placed on the GPU, bodies are made on the CPU, and only body measures are taken.
+    #[serde(default)]
+    pub coupled: bool,
 }
 
 fn default_scale() -> f32 {

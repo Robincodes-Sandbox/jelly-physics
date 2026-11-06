@@ -1,0 +1,85 @@
+# Bearing (pixel-game-4#240, ADR 0105): a steel plate standing on a sand bed, loaded by its own weight, on the live GPU
+# path with the body coupled to the grains (`coupled = true`, case/coupled.rs). GPU only: the batch paths run no
+# coupling. Theory for sand at phi 33 deg, gamma 15.7 kN/m3, a strip footing at the surface: Terzaghi's
+# q_ult = 0.5 gamma B N_gamma is 115-166 kPa at B 0.6 m and 1.15-1.66 MPa at B 6 m (N_gamma 24-35 by author);
+# Bekker's sinkage is about 6 cm at 50 kPa. Each case loads to well under q_ult, so the plate settles in centimetres
+# and stops. Both were WRONG when written: the plate sinks to the floor (docs/plans/bearing.md).
+
+[[case]]
+id = "bearing/plate"
+category = "bearing"
+title = "a 50 kPa steel plate on sand stops within 10 cm"
+about = "40 x 43 px steel at 1.5 cm (B 0.6 m, 49.7 kPa, under half of q_ult 115-166 kPa) set on a 100 px sand bed after it settles."
+gpu_only = true
+coupled = true
+seconds = 5
+sample_hz = 10
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 400, 100]
+[[case.do]]
+at = 2.0
+body = "steel"
+rect = [180, 101, 220, 144]
+[[case.series]]
+name = "y"
+measure = "body_y_px"
+body = 0
+[[case.series]]
+name = "speed"
+measure = "body_speed_m_s"
+body = 0
+[[case.expect]]
+series = "y"
+reduce = "span"
+from = 2.3
+range = [0, 6.67]
+kind = "law"
+basis = "under 10 cm (6.67 px) of sinkage after landing: Bekker gives about 6 cm at 50 kPa, and the load is under half of q_ult"
+[[case.expect]]
+series = "speed"
+reduce = "mean"
+from = 4.0
+range = [0, 0.001]
+kind = "law"
+basis = "under 1 mm/s over the last second: below q_ult a footing settles and stops"
+
+[[case]]
+id = "bearing/plate-x10"
+category = "bearing"
+title = "a 100 kPa steel plate on sand at x10 stops within 1 m"
+about = "40 x 9 px steel at 15 cm (B 6 m, 104 kPa, under a tenth of q_ult 1.15-1.66 MPa) set on a 100 px sand bed after it settles."
+gpu_only = true
+coupled = true
+pixel_m = 0.15
+seconds = 16
+sample_hz = 5
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 400, 100]
+[[case.do]]
+at = 6.0
+body = "steel"
+rect = [180, 101, 220, 110]
+[[case.series]]
+name = "y"
+measure = "body_y_px"
+body = 0
+[[case.series]]
+name = "speed"
+measure = "body_speed_m_s"
+body = 0
+[[case.expect]]
+series = "y"
+reduce = "span"
+from = 7.0
+range = [0, 6.67]
+kind = "law"
+basis = "under 1 m (6.67 px) of sinkage after landing: the load is under a tenth of q_ult"
+[[case.expect]]
+series = "speed"
+reduce = "mean"
+from = 14.0
+range = [0, 0.001]
+kind = "law"
+basis = "under 1 mm/s over the last two seconds: below q_ult a footing settles and stops"

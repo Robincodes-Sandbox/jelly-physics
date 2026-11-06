@@ -228,6 +228,12 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         #[cfg(not(feature = "gpu"))]
         return Err(format!("{}: flats cases need the GPU", case.id));
     }
+    if case.coupled {
+        #[cfg(feature = "gpu")]
+        return super::coupled::run(case);
+        #[cfg(not(feature = "gpu"))]
+        return Err(format!("{}: coupled cases need the GPU", case.id));
+    }
     let (table, settings) = case.data()?;
     let commands = case.commands(&table, settings.tick_hz)?;
     let warms = case.warms(settings.tick_hz);
