@@ -75,7 +75,7 @@ impl GpuMatter {
     }
 
     /// The live particles, `np` of them: the count is the GPU's (the pour's and the leavers' tally).
-    fn parts_now(&self, np: u32) -> Result<Vec<Part>, String> {
+    pub(crate) fn parts_now(&self, np: u32) -> Result<Vec<Part>, String> {
         if np == 0 {
             return Ok(Vec::new());
         }

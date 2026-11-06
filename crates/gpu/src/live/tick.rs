@@ -88,6 +88,7 @@ impl Live {
         }
         enc.copy_buffer_to_buffer(&self.tally, 0, &m.params, 8, 4);
         let measured = n > 0 && ledger.is_some();
+        let traced = n > 0 && !measured && m.trace.is_some();
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
             if n > 0 {
@@ -96,7 +97,7 @@ impl Live {
                 if m.has_bodies {
                     g.encode(&mut pass, &[m.bodies.open]);
                 }
-                if !measured {
+                if !measured && !traced {
                     for _ in 0..n {
                         m.encode_substep(&mut pass);
                     }
@@ -109,6 +110,14 @@ impl Live {
             m.gpu.queue.submit([enc.finish()]);
             l.np = u32::from_le_bytes(m.gpu.read(&self.tally, 4)?[..4].try_into().map_err(|_| "tally")?);
             m.ledger_substeps(l, n)?;
+            enc = m.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
+            let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
+            after_substeps(m, &self.cross, &self.leave_ops, &mut pass, dt_s);
+        }
+        if traced {
+            m.gpu.queue.submit([enc.finish()]);
+            let np = u32::from_le_bytes(m.gpu.read(&self.tally, 4)?[..4].try_into().map_err(|_| "tally")?);
+            m.trace_substeps(np, n)?;
             enc = m.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("live") });
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("live"), timestamp_writes: None });
             after_substeps(m, &self.cross, &self.leave_ops, &mut pass, dt_s);

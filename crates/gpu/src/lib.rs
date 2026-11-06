@@ -173,6 +173,19 @@ pub struct GpuMatter {
     /// The energy ledger (ledger.rs): set, the live tick runs its substeps phase by phase and records each one's energy.
     pub ledger: Option<Ledger>,
     led: ledger::Bufs,
+    /// Set, the live tick submits its substeps one by one and appends every particle after each (`TracePart`).
+    /// A measuring aid for the harness (spray trace, #179); the dispatches are the same.
+    pub trace: Option<Vec<Vec<TracePart>>>,
+}
+
+/// One particle after a traced substep: position, velocity, material word and the contact flags (`r`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TracePart {
+    pub x: [f32; 2],
+    pub v: [f32; 2],
+    pub m: u32,
+    pub b: u32,
+    pub r: u32,
 }
 
 fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
@@ -499,6 +512,7 @@ impl GpuMatter {
             heat,
             sleep,
             ledger: None,
+            trace: None,
             led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
         })
     }
@@ -578,6 +592,24 @@ impl GpuMatter {
 
     /// One substep's dispatches into `pass`, the viscosity among them once there is a viscous liquid, the friction
     /// once there are grains and the bodies' once there are bodies.
+    /// The traced tick's substeps, each submitted alone with the particles read after it.
+    pub(crate) fn trace_substeps(&mut self, np: u32, n: u32) -> Result<(), String> {
+        for _ in 0..n {
+            let mut enc = self.gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("trace") });
+            {
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("trace"), timestamp_writes: None });
+                self.encode_substep(&mut pass);
+            }
+            self.gpu.queue.submit([enc.finish()]);
+            let parts = self.parts_now(np)?;
+            let snap = parts.iter().map(|q| TracePart { x: q.x, v: q.v, m: q.m, b: q.b, r: q.r }).collect();
+            if let Some(t) = self.trace.as_mut() {
+                t.push(snap);
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn encode_substep(&self, pass: &mut wgpu::ComputePass<'_>) {
         let mut from = 0;
         for (at, ops, _) in self.extras() {
