@@ -103,7 +103,7 @@ impl Spray {
         for (a, bind) in binds.into_iter().enumerate() {
             let a = a as u32;
             ops.push(Op { pipe: bins, bind, groups: groups(capacity) });
-            ops.push(Op { pipe: resolve, bind, groups: groups((nx + a + 1) / 2 * ((ny + a + 1) / 2)) });
+            ops.push(Op { pipe: resolve, bind, groups: groups((nx + a).div_ceil(2) * (ny + a).div_ceil(2)) });
         }
         let fines = profiles.iter().map(|p| (p[7] * FINES_QUOTA as f32).round() as u32).collect();
         Self { ops, at, on: false, jet: false, pending: false, vmax: 0.0, fines, credit: vec![0; profiles.len()] }

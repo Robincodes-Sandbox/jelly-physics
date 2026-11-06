@@ -3,7 +3,8 @@
 Hand-over. Stopped at the weekly usage cap (95%) before any behaviour change; nothing here is merged and no
 measurement has completed yet. Brief: `docs/plans/round-two-claude.md` section 3.
 
-Current handover: “Final handover, 5 Nov22:11” at the end. The earlier checkpoints below are historical.
+Current handover: “Performance pass, 6 Nov” at the end (after “Final handover, 5 Nov22:11”). The earlier checkpoints
+below are historical.
 
 ## Done
 
@@ -275,3 +276,58 @@ was left alone. This slice includes nozzle spread, conservative rebound/splash, 
 in air. It does not implement automatic density-triggered DEM, clod fracture or wetness suppression; the contracts
 and deferred dependencies are described above. No merge to master. Next job is objects1b/1c, after merging master
 into objects. Darcy#182 remains unchanged waiting on#160.
+
+### Performance pass, 6 Nov (spray-perf-agent)
+
+Ticket #179 said the branch adds about 5 ms per tick at normal pressure. Measured, the closure's GPU cost was about
+0.3 ms per tick and the dust's heat/air pass 0.55 ms; most of the 5 ms in the matched table above is the shared
+machine (four other agents, load 5-30), since water, with identical kernels on every build, swings 3.5-14 ms.
+
+`crates/harness/examples/sprayperf.rs scene`: scene spray (gravel hose 487 Pa, 3 m, measured while pouring), high
+(the same at step 23), heap (5 s of the hose then 5 s at rest, measured with no jet) or water. Prints the waited tick
+and one substep plus the heat pass timed on the GPU by kernel. It uses only master's API, so the same file builds on
+master. Runs here interleave master, e01d6b7 and the new build, the order rotating per rep.
+
+Changes (09911fe, bd6e39d), five dispatches per substep instead of six:
+- Occupancy is cleared once a substep and counted once, by the second partition. It leaves loose parcels out and the
+  first partition's resolve sets some loose, so the second partition's count is the one g2p always read; counting it
+  in the first (09911fe) changed landings and the resting heap, which bd6e39d put back.
+- spray_bins ORs an incident bit into the bin's count word; spray_resolve reads one word and returns for a resting
+  cell without loading a parcel, and clears its own bin. resolve dispatches over its partition's 2x2 cells only.
+- The closure is encoded only when a granular jet poured this tick (`Spray::jet`) or the last readback's stat word 7
+  saw a loose parcel or a jet parcel above a quarter of its incident speed (`Spray::pending`, set in g2p). The
+  approximation: a parcel kicked from rest straight past sqrt(400 g d) by something other than the hose could miss
+  its splash for the 1-3 ticks of readback lag. While the hose runs it is always on, so the matched runs are the
+  same code path.
+
+GPU ms, spray kernels per substep (2 substeps; high 3), medians of 3 v3 runs, e01d6b7 -> now:
+
+| scene | spray kernels per substep | heat+air per tick | GPU per tick master / e01d6b7 / now |
+|---|---|---|---|
+| spray | 0.150 -> 0.105 | 0.55 -> 0.56 | 4.90 / 5.33 / 5.75 |
+| high | 0.430 -> 0.404 | 0.76 -> 0.89 | 21.19 / 13.69 / 14.91 |
+| heap | 0.093 -> 0.032 | 0.57 -> 0.58 | 5.57 / 4.07 / 4.08 |
+| water | 0 -> 0 | 0 -> 0 | 3.65 / 3.26 / 2.64 |
+
+Whole-tick GPU sums move with contention (water's identical kernels give 2.6-3.7), so read the first two columns.
+Master's high hose takes 4 substeps to the branch's 3, so the branch is cheaper there. Waited tick medians and spread
+are in the ticket; pooled over all runs they are spray master 6.2, e01d6b7 7.0, now 8.2-8.9; heap 5.0 / 4.6 / 5.9;
+water 3.8 / 3.5 / 4.1, every one with a tail to 10-18 ms under load. Raw: target/perf/{before,after,v2,v3}.
+
+What is left, and why it stays:
+- Heat and air, 0.55 ms a tick, is the dust. pour.rs turns heat on for the fines; Stokes settling at about 2 mm/s
+  keeps 3 m of dust aloft for some 25 minutes, and heat never turns off once on. Air carries 9 quantities now (6 on
+  master); carry is 0.37 ms of it. A later optimisation could skip carrying an all-zero dust quantity.
+- spray_resolve is the remaining closure cost in a live hose: real incidents, up to 32 parcels sorted per cell.
+- In the resting heap three loose gravel parcels skate along the floor at 0.5 m/s for good and keep the closure
+  encoded (0.03 ms a substep): loose_move lands a parcel on a wall hit only when its whole speed is under sqrt(g s).
+  Logged as pixel-game-4#211, not changed (behaviour).
+
+Behaviour, matched sweep (tools/spray-sweep.sh's six runs, alternating the two builds, target/spray/perf-after):
+gravel and sand at step 6 reproduce 7f16869 to every digit on both builds, dust units included (7,549,748 and
+20,132,664). The rest are not deterministic run to run on e01d6b7 itself (high rows: gravel 515.00/534.20, sand
+1816.40/1488.80, soil 1291.48/1494.60 outgoing a sample), and the new build lands inside that: gravel 485.68, sand
+1445.92, soil 1599.24. Soil at step 6, ten runs each (target/spray/perf-soil): the runs fall on a handful of exact
+outcomes, five of them (22.76/2.237, 21.60/5.116, 21.96/5.116, 22.08/1.688, 22.32/1.978 outgoing/max m/s) on both
+builds; 21.72/8.744 came up 3 times in 11 on the new build and not in 11 on e01d6b7 (not significant, p about 0.2).
+GPU laws pass, with new checks for the pending flag and the emptied bin.
