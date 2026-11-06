@@ -851,7 +851,10 @@ fn a_slowed_round_flies_its_speed_over_slow_a_tick() {
 /// Cd 1 in air at 300 K, the added mass of a sphere. From its seed it is first unburied along its direction of travel
 /// (debris.js `unbury`), then flown until it comes back under `top(x)`. Returns the launch point's rise to the peak,
 /// px, the range, px, and the time in the air, s.
-fn fly_fragment(e: &[f32; 6], rho: f32, top: &dyn Fn(f32) -> f32) -> (f32, f32, f32) {
+/// The top of a scene's bed at x, px.
+type Top<'a> = &'a dyn Fn(f32) -> f32;
+
+fn fly_fragment(e: &[f32; 6], rho: f32, top: Top) -> (f32, f32, f32) {
     const AIR_RHO: f32 = 1.1614;
     const AIR_MU: f32 = 1.846e-5;
     let d = (e[5] % 32.0) * 1e-3;
@@ -897,7 +900,7 @@ fn the_sand_ejecta_table() {
     };
     let slope = |x: f32| if x < 200.0 { 30.0 } else { (30.0 + (x - 200.0) * 30f32.to_radians().tan()).min(130.0) };
     let level = |_: f32| 40.0;
-    let scenes: [(&str, (f32, f32), f32, &dyn Fn(f32) -> f32); 3] =
+    let scenes: [(&str, (f32, f32), f32, Top); 3] =
         [("level -10", (40.0, 70.5), -10.0, &level), ("level -30", (40.0, 70.5), -30.0, &level), ("slope 30", (40.0, 60.5), 0.0, &slope)];
     println!(
         "{:10} {:>8} {:>6} {:>9} {:>22} {:>22} {:>22} {:>16} {:>6} {:>6}",
