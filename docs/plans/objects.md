@@ -210,6 +210,54 @@ on /b/objects/. Master had two feedback commits (#215, #230) in robin-feedback.m
 gitignored public/harness/data, not on the served /harness/ page): only the known WRONGs. Master fast-forwarded to
 0048667 and pushed; viewer-check clean on https://pixel-game-4.projects.localhost/; #184 and #207 in review.
 
+### 1c: real speed (#217) and grenades in grains (6 Nov, objects agent)
+
+**`slow` is gone (6a4da88).** Every round and mask flies its real speed on the world tick; laws rescaled by tick
+count only (motor-mass 350 to 88 ticks, staircase 240 to 60 and its freeze window 10 to 2), no tolerance widened,
+`SWEEP_STEPS_MAX` still 1024. `slowing_a_gun_leaves_its_hit_as_the_real_rounds` retired with the clock it tested.
+The RPG motor is still the old `holds_weight` game choice until #186 below.
+
+The 1b set again at real speed, against /b/objects/ at 6a4da88 (`/tmp/objects-tools/rec1c.sh`, summary
+`/tmp/objects-tools/summ.py`; stills and seed JSON in `~/Movies/jelly-objects/1c-real-*`). All 18 seeds: 360 rows,
+source units equal owned units every tick, retired 0, `sweep_exhausted` 0, no film or capacity limit, no errors.
+
+| run | 1b at 334d99c (4x slowed) | 1c at 6a4da88 (real speed) |
+|---|---|---|
+| slope 10, low | burst t107 in the right-wall corner | crosses the 6 m box in 4 ticks: contact t4 on the right wall, handover t4-5, burst t95 (1.5 s fuze) |
+| slope 10, high | contact t16, handover t18-19, burst t107 | contact t4 on the wall; seeds 2/3 hand over t5 and burst t95 there; seed 1 rebounds at 4 m/s, lands on the slope, hands over t58, bursts t95 |
+| slope 30, low | seed 1 boundary burst t67; seeds 2/3 burst t95/t70 | contact t1, ricochet at 22 m/s (-440 rad/s) to the right wall, handover t12, burst t92, all seeds |
+| slope 30, high | contact t4, out of the top, boundary bursts t49/72/86 | contact t1, ricochet 24-29 m/s up the right wall, boundary bursts t19/20/15 (#174) |
+| oil on water, low | handover t15, floor bursts t116-120 | in the oil within tick 1 (39 m/s at t1), handover t4, floor bursts t99, y 5.5 (wall 4) |
+| oil on water, high | handover t29-36, floor bursts t123-128 | handover t7-10, floor bursts t101-102, y 11.0 (wall 8) |
+
+Cost of `fly` per tick, mean over 360 ticks (range over three seeds; shared GPU, noisy): slopes low 0.037-0.048 ms
+(was 0.043-0.077), high 0.051-0.074 ms; oil on water low 0.080-0.089 ms, high 0.126-0.141 ms (was 0.12-0.13 at
+merge B). Max 3.4-4.8 ms on slopes (was 1.9-3.5), 11-23 ms on oil on water (was 15.7-16.3). Four times the segments
+a tick did not move the means: the extra segments come in the few ticks of flight, which are now four times fewer.
+At 75 m/s a grenade crosses the 400 px low box in under four ticks, so every slope run is now a wall hit: the box is
+6 m at 1.5 cm and the launcher's real range is hundreds of metres. That is the true picture; #223's 15 cm world is
+where a launcher arc fits.
+
+**Grenades in grains, native laws** (`crates/play/tests/objects.rs`, the test grid leaves grains in place and
+records the pushes):
+- `a_grenade_bores_into_a_grain_pile_as_far_as_poncelet_says_and_hands_the_pile_the_momentum_it_loses`: level into
+  a sand or soil face at 76 and 241 m/s. It stops (end speed 0) with its nose 6.97/26.21 cm into sand against
+  Poncelet's closed form 7.47/26.63 cm, soil 6.34/27.51 against 6.82/27.93: within one half-pixel sweep segment,
+  which is where the sweep finds the face. Joules booked as `spent_j` equal the kinetic energy lost to 1e-3; the
+  momentum lost is m(v0 - v) to 1e-3; the slice's share (#166, 8 % of it) is handed to the grains forward
+  in full (given + clipped + unhanded = slice to 1e-4, nothing clipped); the pushes' energy (0.39-2.8 J) is part
+  of the 662/6656 J lost. It hands over to Bodies inside the pile, on the line of fire (y within 0.5 px).
+- Fix found by that law: a loose-matter segment charged Poncelet for `speed * ds` of travel but moved the mask
+  `v_after * ds`, so the bore fell short by about the first segment (0.78-0.83 px against 0.5). In grains and
+  liquid the mask now covers the segment on its start-of-segment velocity (`step.rs`, `loose`); anchored ground and
+  hard faces are unchanged.
+- `an_off_centre_hit_on_a_pile_edge_spins_the_grenade_the_way_the_drag_turns_it`: level at 76 m/s, one mask row
+  meets the pile. On a pile's top edge the lower row is held and the nose pitches down: -507.6 rad/s; on an
+  overhang's underside, +501.4 rad/s; centred on the face, under 2 % of that (3.9 rad/s). Motion after the hit plus
+  the energy spent never exceeds what came in (69.9 + 592.1 of 662.0 J).
+- Handover inside a pile is shown on the GPU, where ADR 0042 holds the body in the grains; the native grid's bodies
+  see only solids, so after handover the test body falls through the sand, which the laws do not read.
+
 ### 1c resume point, for a Claude agent
 
 Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then

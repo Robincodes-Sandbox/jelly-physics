@@ -91,6 +91,9 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
             let turn = p.spin_rad_s * ds;
             if let Some(c) = contact::first(m, n, &p, delta, turn) {
                 let mut bored = false;
+                // Poncelet and the liquid exchange give the speed after `speed * ds` of travel through the matter: in loose
+                // matter the mask covers that distance on its start-of-segment velocity, not the slower one it ends on.
+                let mut loose = false;
                 if c.cell.kind.solid() {
                     touch(n, &mut p, row);
                     if n.armed && row.fuze == Fuze::Superquick {
@@ -131,6 +134,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     let impulse = [effective * (st.end[2] - v[0]), effective * (st.end[3] - v[1])];
                     apply_impulse(n, &mut p, arm, impulse);
                     bored = c.cell.kind == Kind::Ground && !st.surface;
+                    loose = matches!(c.cell.kind, Kind::Grains | Kind::Liquid);
                     p.contact.film_exhausted += st.film_exhausted;
                     if let Some(mut film) = st.capture {
                         film.at_px = [film.at_px[0] - n.x, film.at_px[1] - n.y];
@@ -147,7 +151,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     });
                 }
                 // Anchored faces that survived the work are impenetrable to the mask. Loose matter is displaced by its reaction.
-                let mut advance = n.v.map(|v| v * ds);
+                let mut advance = if loose { delta } else { n.v.map(|v| v * ds) };
                 let mut blocked = contact::first(m, n, &p, advance, p.spin_rad_s * ds).is_some_and(|hit| hit.cell.kind == Kind::Ground);
                 // A bore keeps working the face on later segments. The surface exchange reads a smoothed normal; where that
                 // calls a contact glancing or separating while a mask cell still crosses an anchored cell face, the same
