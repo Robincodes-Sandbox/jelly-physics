@@ -76,6 +76,32 @@ it holds. Here the mean stress comes from the projection, which treats the grain
 at whatever speed keeps the bed incompressible, and the friction afterwards cannot raise p. So the confinement never
 builds, and the plate settles at the speed where the friction's loss balances its weight.
 
+## Amendment, 7 Nov: fix 3, rounds of projection and friction (`matter.bearing_rounds`)
+
+Off by default (0) until proven. The cheapest form of the coupled solve the plan names, after Narain et al. 2010's
+alternation of the incompressibility and the friction constraints, with the bodies' degrees of freedom in both
+through the existing coupling (ADR 0042) rather than one Drucker-Prager solve as in Daviet & Bertails-Descoubes 2016.
+
+With n rounds, each substep:
+
+1. Before the right-hand side: the friction's gather, column, compaction, corners and faces, then `begin` and `apply`,
+   so the kept impulses (last substep's stress) are on the faces before the projection, clamped to bounds from the
+   last substep's whole pressure.
+2. The projection, as before (warm started, the bodies coupled), now solving with the kept stress in it.
+3. Column and corners again from the new pressure, then the sweeps.
+4. n times: the divergence the friction left as a right-hand side (without the pour, which round 1 took), a cold
+   PCG into a third solution x[2] with the bodies' hooks, its gradient, its push on bodies (`force` without the
+   liquid-weight term, then `kick` and `faces`), x0 += x2, then column, corners and the sweeps. The impulses carry on.
+5. The jam and `keep`, last.
+
+Step 1 is what makes it work. The first version ran the rounds only after the projection: the plate at 1.5 cm and
+50 kPa sank 0.88 m in 2 s with no rounds, 0.31 m with 2, 0.20 m with 4 and 0.12 m with 8, the rate falling only as
+about n^-0.65, because `begin` clamped the stress the rounds built back to the liquid's pressure every substep. With
+step 1 the stress persists across substeps and the alternation continues from one to the next.
+
+Mass is untouched: velocities and pressures only. No ceiling changes: each round uses the existing PCG iteration
+count and sweep count; the substep cap and the runaway guard (`bounded`) are as they were.
+
 ## Not done
 
 - **A coupled pressure-friction solve** (the real fix; fix 3 of the plan). Pressure and friction in one solve with

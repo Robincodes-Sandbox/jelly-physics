@@ -1,0 +1,20 @@
+case                                                  ms/tick   work/tick  change since last run
+rest/sand-bed/gpu                             WRONG     56.99        1920  us_pixel mean 3.. 13.7473 -> 57.9031; 
+    WRONG speed  us_pixel mean 3.. = 57.9031 [0.0000 .. 0.0500]
+rest/sand-heap/gpu                            WRONG     47.13        1131  flicker max 6.. 0.0657 -> 0.0412; drift_px_s max 6.. 0.1921 -> 0.0288; us_pixel mean 6.. 47.7098 -> 42.5663; repose last 30.5273 -> 26.5764; 
+    WRONG look   flicker max 6.. = 0.0412 [0.0000 .. 0.0010]
+    WRONG speed  us_pixel mean 6.. = 42.5663 [0.0000 .. 0.0500]
+    WRONG law    repose last = 26.5764 [28.0000 .. 38.0000]
+rest/gravel-heap/gpu                          WRONG     31.23        1131  flicker max 6.. 0.0833 -> 0.0449; us_pixel mean 6.. 51.9477 -> 39.5785; 
+    WRONG look   flicker max 6.. = 0.0449 [0.0000 .. 0.0010]
+    WRONG speed  us_pixel mean 6.. = 39.5785 [0.0000 .. 0.0500]
+rest/soil-heap/gpu                            WRONG     28.92        1131  flicker max 6.. 0.0787 -> 0.0662; us_pixel mean 6.. 51.6606 -> 45.2755; 
+    WRONG look   flicker max 6.. = 0.0662 [0.0000 .. 0.0010]
+    WRONG speed  us_pixel mean 6.. = 45.2755 [0.0000 .. 0.0500]
+rest/water-pool/gpu                           WRONG     21.81        1920  us_pixel mean 3.. 13.9992 -> 20.3367; 
+    WRONG speed  us_pixel mean 3.. = 20.3367 [0.0000 .. 0.0500]
+rest/box-sleeps/gpu                            PASS     12.44           0  
+flats/rest-look                                PASS     27.63      116848  vmax max 0.3842 -> 0.2273; 
+flats/turf-heap-rests                          PASS     17.14       27204  speed max 10.. 0.2331 -> 2.864e-7; asleep_soil min 11.. 0.8597 -> 1.0000; vmax max 6.2524 -> 5.5025; 
+flats/rest-teeth-look                          PASS     21.19      116848  teeth max 1..3 12.0000 -> 0.0000; vmax max 0.4233 -> 0.2972; 
+granular/sand-heap-rests/gpu                   PASS     27.27        1728  first run

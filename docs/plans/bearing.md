@@ -188,6 +188,16 @@ Cases: rounds 1 plate WRONG on speed only (0.0107 m/s mean: a jitter of 0.03 px 
 rounds 2 and 4 both PASS. Rounds 2: plate y span from 2.3 s 0.07 cm, speed mean from 4 s 0.97 mm/s (marginal);
 x10 span 0.01 cm, 0.38 mm/s.
 
+Tank (`suites/tanksand-r2.txt`, trace `rounds/tanksand-r2-trace.txt`): sinkage 2.99 m (2.98 at rounds 0); Bekker
+about 7.8 cm. Not fixed. The trace: it sinks 1.4 m while driving into the pit (3.9-7.9 s), then stands stuck at
+vx 0.01-0.03 m/s in phase 1 with the throttle on, sinking 5-13 cm/s to the pit floor by 28 s. A track turning on the
+spot shears the bed under the shoes to yield, which the plate's vertical load never does; unexplored.
+
+Heap (`granular/sand-repose`, GPU, phi 33, band 30-36): 29.98 at rounds 0, 27.88 at 1, 24.73 at 2, 27.60 at 4.
+Gravel 35.19, 35.94, 35.74, 35.62. The rounds flatten the sand heap by 2-5 degrees: a regression, cause not found.
+Suspects: `begin` now clamps to the last substep's bounds, so a cell that has just become grain starts with no kept
+stress; the jam's (1 - u) with the rows nearer yield. #238 is the CPU path and this change is GPU only.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
