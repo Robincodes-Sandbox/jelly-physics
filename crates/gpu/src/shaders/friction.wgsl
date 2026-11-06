@@ -295,6 +295,20 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
     acc[r] = a;
 }
 
+// Row r's kept impulse as `apply` puts it on: all of it (cfg.b 0), or with the kept impulses before the projection
+// (ADR 0105 fix 3) its frictional share, sin(phi) of the mean stress over the bound with cohesion (1), then the rest,
+// the cohesion's share, after it (2). The projection answers the frictional share with pressure; the cohesion's share
+// needs none, so put before it the pressure it raised went into the next bound on top of the cohesion.
+fn kept(r: u32) -> f32 {
+    let a = acc[r];
+    if (cfg.b == 0u || a == 0.0) { return a; }
+    let l = select(corner_law(r - P.ncell), cell_law(r), r < P.ncell);
+    let f = l.x * max(max(l.z, l.w), 0.0);
+    let all = f + max(l.y, 0.0);
+    let early = select(a, a * (f / all), l.y > 0.0);
+    return select(a - early, early, cfg.b == 1u);
+}
+
 // The kept impulses onto the faces: each face sums the four rows that touch it, so no two threads write one face.
 @compute @workgroup_size(256)
 fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -306,17 +320,17 @@ fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
     var s = 0.0;
     if (f < nu()) {
         let i = i32(f % (P.nx + 1u)); let j = i32(f / (P.nx + 1u));
-        if (in_grid(i - 1, j)) { s += acc[u32(j) * P.nx + u32(i - 1)]; }
-        if (in_grid(i, j)) { s -= acc[u32(j) * P.nx + u32(i)]; }
-        s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
-        s -= acc[cn + u32(j + 1) * (P.nx + 1u) + u32(i)];
+        if (in_grid(i - 1, j)) { s += kept(u32(j) * P.nx + u32(i - 1)); }
+        if (in_grid(i, j)) { s -= kept(u32(j) * P.nx + u32(i)); }
+        s += kept(cn + u32(j) * (P.nx + 1u) + u32(i));
+        s -= kept(cn + u32(j + 1) * (P.nx + 1u) + u32(i));
     } else {
         let e = f - nu();
         let i = i32(e % P.nx); let j = i32(e / P.nx);
-        if (in_grid(i, j - 1)) { s -= acc[u32(j - 1) * P.nx + u32(i)]; }
-        if (in_grid(i, j)) { s += acc[u32(j) * P.nx + u32(i)]; }
-        s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
-        s -= acc[cn + u32(j) * (P.nx + 1u) + u32(i + 1)];
+        if (in_grid(i, j - 1)) { s -= kept(u32(j - 1) * P.nx + u32(i)); }
+        if (in_grid(i, j)) { s += kept(u32(j) * P.nx + u32(i)); }
+        s += kept(cn + u32(j) * (P.nx + 1u) + u32(i));
+        s -= kept(cn + u32(j) * (P.nx + 1u) + u32(i + 1));
     }
     vel[f] -= w * s;
 }

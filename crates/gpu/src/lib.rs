@@ -430,7 +430,7 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept, friction_round, friction_tail) = friction::ops(
+        let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest]) = friction::ops(
             &mut gpu,
             &params,
             cfg,
@@ -492,7 +492,7 @@ impl GpuMatter {
         bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
         let early = rounds > 0 || m.bearing_early;
-        let friction_early = if early { friction_ops[..friction::EARLY].to_vec() } else { Vec::new() };
+        let friction_early = if early { [&friction_ops[..friction::EARLY - 1], &[apply_early]].concat() } else { Vec::new() };
         // The friction with its later rounds, one list per way the bodies may stand: none, then by `shared_cells`.
         let friction_rounds: [Vec<Op>; 3] = std::array::from_fn(|w| {
             if !early {
@@ -500,8 +500,10 @@ impl GpuMatter {
             }
             let head = friction_ops.len() - friction_tail;
             // The kept impulses went on before the projection (`friction_early`): the bounds again from its pressure
-            // (`column`, `compact`, `corners`, as with no rounds), then the sweeps.
-            let mut out = friction_ops[friction::BOUNDS].to_vec();
+            // (`column`, `compact`, `corners`, as with no rounds), then the sweeps. Only their frictional share went
+            // before it; the cohesion's goes on first.
+            let mut out = vec![apply_rest];
+            out.extend_from_slice(&friction_ops[friction::BOUNDS]);
             out.extend_from_slice(&friction_round);
             for _ in 0..rounds {
                 let mut from = 0;

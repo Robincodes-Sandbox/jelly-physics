@@ -1,0 +1,11 @@
+case                                                  ms/tick   work/tick  change since last run
+dense-foam/foam-floats-water/gpu              WRONG     13.42        1560  first run
+    WRONG law    foam_top last = 25.9565 [14.0000 .. 24.0000]
+dense-foam/foam-heap/gpu                      WRONG     13.08        1131  first run
+    WRONG law    aspect last = 1.5334 [0.6000 .. 1.4000]
+granular/column-collapse-runout/gpu            PASS     28.01        1024  first run
+granular/sand-repose/gpu                      WRONG     17.48        1543  now WRONG; repose last 30.7798 -> 28.8816; aspect last 0.5563 -> 0.5466; 
+    WRONG law    repose last = 28.8816 [30.0000 .. 36.0000]
+granular/gravel-repose/gpu                     PASS     13.30        1543  repose last 36.8317 -> 36.0665; 
+bearing/plate/gpu                              PASS     16.40       78562  first run
+bearing/plate-x10/gpu                          PASS      9.02       79551  first run

@@ -81,7 +81,7 @@ pub(crate) fn ops(
     (table, rho_ref): (&Table, f32),
     (capacity, sweeps, jam): (u32, u32, [f32; 3]),
     zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
-) -> (Vec<Op>, Kept, Vec<Op>, usize) {
+) -> (Vec<Op>, Kept, Vec<Op>, usize, [Op; 2]) {
     let (nx, ny) = (cfg.nx, cfg.ny);
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
@@ -112,5 +112,7 @@ pub(crate) fn ops(
     }
     ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: Dispatch::Direct([1, 1]) });
     let tail = ops.len() - before;
-    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None }, round, tail)
+    let apply = gpu.pipe(&m, "apply");
+    let split = [1, 2].map(|b| Op { pipe: apply, bind: gpu.bind(&m, Cfg { b, ..cfg }, params, &bufs), groups: groups(nf) });
+    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None }, round, tail, split)
 }
