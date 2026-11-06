@@ -90,24 +90,37 @@ open pixel, at the body's velocity there:
 
 Every particle in one body pixel lands on one point with one velocity: an exact duplicate, made every substep a
 body moves into fluid (a tank's hull and tracks in a glass pool). cross.wgsl spawn also places at pixel centres and
-is a second, unconfirmed source. Not yet reproduced headless: `wisp/glass-on-body` (a dropped rock, a rock set
-moving) settles its bodies within 1.25 s and `coincident` stays 0, in glass and in water; harness bodies do not
-plough fluid the way a tank does. The measure `coincident` (share of particles sharing a bit-identical position)
-is in measure.rs for the case that does.
+is a second possible source (below). The case harness's bodies do not plough fluid (`wisp/glass-on-body` settles
+its bodies within 1.25 s and `coincident` stays 0), so the reproduction is a GPU test on the coupled path,
+`crates/harness/tests/gpu_wisp.rs`: a brick disc (radius 8 px) sinking through a pool 160 px deep at 1.5 cm pixels,
+64000 particles, counting particles that share a bit-identical position every 0.5 s.
 
-Proposed fix (not applied; bodies.wgsl is the bearing agent's file): move the particle by whole pixels, keeping its
-own offset within the pixel, so particles from one body pixel stay apart:
+| push | molten glass, 2 s | water, 2 s |
+|---|---|---|
+| pixel centre (master) | 203 -> 208 | 211 -> 318, growing as it sinks |
+| whole pixels, own offset | 194, flat | 194, flat |
+| own offset turned by an index hash (the fix) | 0 | 0 |
 
-    p.x = p.x + vec2<f32>(best) * P.s;
+The 194 left with the offset alone are particles filled at pixel centres: they all have the same offset, so two body
+pixels sending to one open pixel still merge them. The fix (5cd1cf2) keeps the particle's place within the pixel,
+turned by a hash of its index (PCG's multiplier 747796405 and increment 2891336453), and still lands it in the same
+open pixel at the body's velocity. It adds no clamp and no speed limit.
 
-It lands in the same open pixel as now (floor of the old position plus best), moves no further on average, and the
-map from (pixel, offset) to (pixel + best, offset) cannot merge two particles. Velocity stays the body's.
+Other placements, read for the same fault (6 Nov):
+
+- cross.wgsl `spawn` (the flats' exchange): puts particles at pixel centres, the k-th of a tick k rows above the
+  column's surface, so within a tick none coincide. Across ticks a new one can land on the centre where an
+  earlier one still sits at rest. That is a possible source, unconfirmed, and it applies only to the overhead flats.
+- live/pour.rs `pour_rows` and `jet` (the pour and the hose): one particle per pixel per row, with rows a pixel
+  apart along the stream and moving, so they do not coincide.
+- shapes on origin/shapes, `shape::spots`: n particles in a pixel go to distinct cells of a g by g grid, with a stride
+  coprime to the cell count, so they do not coincide. Before this fix, though, push would have merged all n of them
+  into one point the moment a body overlapped a packed pixel.
 
 ## Next steps
 
-0. Reproduce coincident > 0 headless (a body driven through glass, or the tank in a pool), add
-   `[[case.expect]] series = "coincident" range = [0, 0]` to `wisp/glass-on-body`, check it fails, apply the push
-   change (with the bearing agent), check it passes, then the gate, suites, build-web and viewer-check.
+0. Gate, suites on and off, build-web, publish, viewer-check, then rerun probe run 5 on /b/wisp/ and check `dup`
+   stays 0. Results go below as they land.
 1. Re-run `tools/wisp-probe.mjs` with the cluster filter widened to the walls and the full per-particle record of
    any particle over 10 m/s in the watch phase (id-less, so track by nearest neighbour between samples); find
    where the fast ones start (the pool's surface, the tank, the wall) and what is under them (`Field.code`).
