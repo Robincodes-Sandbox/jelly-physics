@@ -153,40 +153,44 @@ after this, the place is the body's coupling share, as `push.rs` does for rounds
 W = 3.60 m. Three runs each (the strike at -2, 0, +2 px); median, then the range. Four other agents shared the GPU;
 each run is deterministic on the device, so the spread is the strike's position, not the load.
 
-64 px sand pour, 2.5 s:
+64 px sand pour, 2.5 s (the law as committed in d6b6f67; `FLAT=0` reproduces the slab bit for bit):
 
 | | off (2D slab) | on (Flatworld) | on / off |
 |---|---|---|---|
-| highest water over the start level, m (the wall run-up) | 0.722 (0.697-0.725) | 0.628 (0.607-0.632) | 0.87 |
-| highest surface rise, m | 0.717 (0.693-0.721) | 0.616 (0.603-0.629) | 0.86 |
-| heave over the pool's median level, m | 0.418 (0.408-0.422) | 0.367 (0.363-0.371) | 0.88 |
-| settled level, m (mass) | 0.339 (0.333-0.341) | 0.336 (0.333-0.340) | 0.99 |
-| first crest at 1 m, m | 0.2182 (0.2098-0.2228) | 0.2116 (0.2092-0.2142) | 0.97 |
-| first crest at 2 m, m | 0.1603 (0.1548-0.1608) | 0.1540 (0.1468-0.1570) | 0.96 |
-| crest speed 1 to 2 m, m/s | 1.50 (1.40-1.82) | 1.54 (1.43-1.76) | |
-| water KE peak, J | 53.6 (52.7-56.1) | 45.6 (42.5-47.5) | 0.85 |
-| water KE at 6 s, J | 21.3 (20.9-24.5) | 13.5 (10.5-16.7) | 0.63 |
+| highest water over the start level, m (the wall run-up) | 0.722 (0.697-0.725) | 0.645 (0.632-0.684) | 0.89 |
+| highest surface rise, m | 0.717 (0.693-0.721) | 0.637 (0.628-0.678) | 0.89 |
+| heave over the pool's median level, m | 0.418 (0.408-0.422) | 0.371 (0.367-0.380) | 0.89 |
+| settled level, m (mass) | 0.339 (0.333-0.341) | 0.336 (0.335-0.337) | 0.99 |
+| first crest at 1 m, m | 0.2182 (0.2098-0.2228) | 0.2110 (0.2096-0.2145) | 0.97 |
+| first crest at 2 m, m | 0.1603 (0.1548-0.1608) | 0.1546 (0.1470-0.1555) | 0.96 |
+| crest speed 1 to 2 m, m/s | 1.50 (1.40-1.82) | 1.58 (1.43-1.94) | |
+| water KE peak, J | 53.6 (52.7-56.1) | 50.8 (49.4-51.7) | 0.95 |
+| water KE at 6 s, J | 21.3 (20.9-24.5) | 16.2 (13.9-20.1) | 0.76 |
 | particles first and last | 44000, 44000 | 44000, 44000 | exact |
 
 Grenade-sized round (0.4 kg, 64 mm, 20 m/s, 60 degrees down):
 
 | | off | on | on / off |
 |---|---|---|---|
-| splash (highest water), m | 0.106 (0.106-0.124) | 0.107 (0.102-0.128) | 1.0 |
-| highest surface rise, m | 0.093 (0.093-0.107) | 0.090 (0.090-0.096) | 0.97 |
-| rise off the source, m | 0.029 (0.029-0.030) | 0.022 (0.021-0.026) | 0.76 |
-| heave, m | 0.044 (0.043-0.046) | 0.038 (0.036-0.041) | 0.86 |
-| first crest at 1 m, m | 0.0313 (0.0289-0.0385) | 0.0165 (0.0161-0.0229) | 0.53 |
-| first crest at 2 m, m | 0.0164 (0.0120-0.0185) | 0.0160 (0.0152-0.0167) | 0.98 |
-| water KE peak, J | 0.791 (0.772-0.827) | 0.602 (0.581-0.781) | 0.76 |
-| water KE at 6 s, J | 0.350 (0.331-0.429) | 0.049 (0.021-0.057) | 0.14 |
-| level, m; particles | -0.003; exact | -0.002; exact | |
+| splash (highest water), m | 0.106 (0.106-0.124) | 0.115 (0.106-0.122) | 1.08 |
+| highest surface rise, m | 0.093 (0.093-0.107) | 0.089 (0.089-0.096) | 0.96 |
+| rise off the source, m | 0.029 (0.029-0.030) | 0.026 (0.023-0.026) | 0.90 |
+| heave, m | 0.044 (0.043-0.046) | 0.040 (0.038-0.041) | 0.91 |
+| first crest at 1 m, m | 0.0313 (0.0289-0.0385) | 0.0168 (0.0106-0.0197) | 0.54 |
+| first crest at 2 m, m | 0.0164 (0.0120-0.0185) | 0.0139 (0.0138-0.0161) | 0.85 |
+| water KE peak, J | 0.791 (0.772-0.827) | 0.651 (0.620-0.864) | 0.82 |
+| water KE at 6 s, J | 0.350 (0.331-0.429) | 0.312 (0.290-0.387) | 0.89 |
+| level, m; particles | -0.003; exact | -0.003; exact | |
+
+The splash is within the off runs' spread: the law leaves free water. The KE columns are all the water's motion,
+currents and the round's plunge included, not only the waves; the law takes only the waves' share. An earlier
+version that damped the whole column took the pour's late KE to 0.63 and the round's to 0.14, but it also sped a
+brick sinking through water by 6 % (`gpu_bodyvisc`), so it was cut to the wave's depth and kept off bodies' flow.
 
 Against 3D, by the law's own geometry: a source of r0 = 0.48 m keeps 0.69 of the amplitude at 1 m and 0.52 at
-W / 2, and never less than r0 / (W / 2) = 0.27 of the energy. The pour's late energy at 0.63 sits inside that; the
-round's (r0 found 0.12 to 0.18 m) at 0.14 against a floor of about 0.1. Heller and Spinneken's 2D-to-3D exponent
-change of 0.37 to 0.70 gives 0.64 to 0.43 of the amplitude at 2 m from a 0.5 m source; geometric spreading's 0.5 gives
-0.5. The round's 2 m gauge does not move because its crest there is under 2 cm, at the gauge's resolution.
+W / 2, and never less than r0 / (W / 2) = 0.27 of the energy. Heller and Spinneken's 2D-to-3D exponent change of 0.37
+to 0.70 gives 0.64 to 0.43 of the amplitude at 2 m from a 0.5 m source; geometric spreading's 0.5 gives 0.5. The
+round's 1 m crest at 0.54 is that; the pour's crests are not, below.
 
 **What did not move, and why.** The pour's first crests (gauges at 1 and 2 m) barely change: the first wave is the
 displaced water pushed out in the 0.1 s between the sand landing and the source being seen (the onset needs a peak
@@ -216,7 +220,10 @@ an absolute m/s, decided with the sleep's own threshold.
    impact.rs moves (the `objects` agent's weapons), rebase it by hand: the change is the liquid branch's `extrude`,
    the `unslab_wet_j` count and the crown back-push scaled by the share.
 3. The law, harness, `[flatworld]`, ADR 0096, backport row, budget line, before/after. Done (2a9f54d and after).
-4. Gate, wasm, publish, viewer-check: see the commits after this one.
+4. Gate green (197 passed, 5 ignored); `jp cases liquid/ impact/ bodies/ --gpu` as before (bodies/slide WRONG at
+   139.1457 with the law on and off alike, the rest PASS); wasm committed (066c9fa); published at
+   https://pixel-game-4.projects.localhost/b/flatworld/; viewer-check clean (WebGPU, 134 fps, no page errors).
+   Stills at peak rise, run 1: ~/Movies/jelly-flatworld/pour-before.png and pour-after.png.
 
 Open, for Robin: the nozzle's mass share (above); the budget transfer from the overfill solve; the scale thresholds;
 `[flatworld] on = true` in `data/settings.toml` (off reproduces the old slab exactly). A follow-up worth having: see the
