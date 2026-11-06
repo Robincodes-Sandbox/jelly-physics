@@ -409,7 +409,7 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);
+        let (friction_ops, mut friction_kept) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]), &mut zero_f);
         friction_kept.corr = Some(dvel.clone());
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
         let freezable = parts_host.iter().any(|q| taken.freezes(q.m));

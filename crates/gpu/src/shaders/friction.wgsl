@@ -14,7 +14,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Per cell, fixed point: [grain mass | grain mass sin(phi) | grain mass cohesion], masses relative to the reference's
 // pixel; cohesion at CFX. Then the pore cells (pixel-game-4#160, g2p.wgsl `slip`): one over the least permeability of
 // the cell's grains, 1/m2, as f32 bits, where grains are over half its mass and liquid is in it, else 0. The finest
-// grains set the flow. A dry grain cell keeps 0, so grains among grains slip as before.
+// grains set the flow. A dry grain cell keeps 0, so grains among grains slip as before. Then the jam's exponent per
+// cell (`jam`), f32 bits, 0 where it does not act; `column` leaves its support flag there for `jam`.
 @group(0) @binding(8) var<storage, read_write> gsum: array<atomic<i32>>;
 // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
@@ -24,6 +25,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
 // Per material id two: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's w the reference density, kg/m3;
 // then its compression line (ADR 0102, jp-materials `Line`): (b, 1/sigma_c 1/Pa, least J, 1 + e0), b 0 for none.
+// The last slot is the jam (`jam`): (0, rate 1/s, stress Pa, speed m/s), its x 0 so that no id reads it as a grain.
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
 
 const CFX: f32 = 256.0;
@@ -107,6 +109,14 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     if (i >= P.nx) { return; }
     let rl = rho_ref();
+    // Up the column first: which matter cells stand on something, solid or the grid's floor, through matter only (the
+    // jam's support; a falling clump has air under it).
+    var on = true;
+    for (var j = 0; j < i32(P.ny); j++) {
+        let c = u32(j) * P.nx + i;
+        on = select(kind[c] == SOLID, on, kind[c] == MATTER);
+        atomicStore(&gsum[4u * P.ncell + c], select(0, 1, on && kind[c] == MATTER));
+    }
     var w = 0.0; var u = 0.0; var wet = false;
     for (var j = i32(P.ny) - 1; j >= 0; j--) {
         let c = u32(j) * P.nx + i;
@@ -380,6 +390,52 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
+// A row's share of its yield, |(own, other)| / bound, from the impulses the sweeps left; 1 for a row without room.
+fn used(r: u32) -> f32 {
+    let o = row(r);
+    if (o.bound <= 0.0 || stiffness(o) <= 0.0) { return 0.0; }
+    let ot = other(r);
+    let b = law(r, ot);
+    if (b <= 0.0) { return 1.0; }
+    return length(vec2<f32>(acc[r], ot)) / b;
+}
+
+// The jam (pixel-game-4#230, ADR 0103), a game choice and not a law of grains. Per grain cell, the share of its
+// grains' motion this substep takes out, as the exponent d of keep = exp(-d), for g2p:
+//   d = rate dt  W / (W + stress)  (1 - u)  (1 - |v| / speed)
+// W the weight above the cell (the overburden, `column`), counted only where the column stands on something; u the
+// largest share of yield the rows at the cell (its own and its four corners) use; |v| the cell's speed. g2p scales
+// the grains' velocity and affine terms by keep, not the position correction (it carries no momentum). The rows,
+// swept a fixed number of times, leave a tall heap creeping and swaying without end; this holds slow, loaded grains inside
+// their yield where they lie. The free surface (no weight), a falling clump (air under it), grains at yield
+// (flowing, avalanching), fast grains (thrown, falling, splashing) and grains with liquid in their pores or beside
+// them (a sea's bed and shore, melting snow: held, they move the water) keep their motion. It only slows grains, so it
+// adds no energy, and it moves no mass.
+// Matter that is not dry grain: a liquid's cell, or grains with liquid in their pores.
+fn wet(c: u32) -> bool { return kind[c] == MATTER && (!granular(c) || pore_liquid(c)); }
+
+@compute @workgroup_size(256)
+fn jam(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= P.ncell) { return; }
+    let on = atomicLoad(&gsum[4u * P.ncell + c]) == 1;
+    atomicStore(&gsum[4u * P.ncell + c], 0);
+    if (!on || !granular(c) || pore_liquid(c)) { return; }
+    let i = c % P.nx; let j = c / P.nx;
+    if ((i > 0u && wet(c - 1u)) || (i + 1u < P.nx && wet(c + 1u)) || (j > 0u && wet(c - P.nx)) || (j + 1u < P.ny && wet(c + P.nx))) { return; }
+    let jm = mats[arrayLength(&mats) - 1u];
+    let w = max(cell_law(c).w, 0.0);
+    let fu = j * (P.nx + 1u) + i;
+    let fv = nu() + c;
+    let speed = length(0.5 * vec2<f32>(vel[fu] + vel[fu + 1u], vel[fv] + vel[fv + P.nx]));
+    let slow = max(1.0 - speed / jm.w, 0.0);
+    if (w <= 0.0 || slow <= 0.0) { return; }
+    let k = P.ncell + j * (P.nx + 1u) + i;
+    let u = max(max(used(c), max(used(k), used(k + 1u))), max(used(k + P.nx + 1u), used(k + P.nx + 2u)));
+    let d = jm.y * P.dt * w / (w + jm.z) * max(1.0 - u, 0.0) * slow;
+    atomicStore(&gsum[4u * P.ncell + c], bitcast<i32>(d));
+}
+
 // The substep the kept impulses belong to, for the next one's scale.
 @compute @workgroup_size(1)
 fn keep() {
@@ -404,7 +460,9 @@ fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
     let l = cell_law(c);
     let j = max(1.0 - line.x * log(1.0 + l.w * line.y), line.z);
     let d = log(j);
-    if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); }
+    // A cell still compacting is not jammed (ADR 0103): compaction frees space that its grains move into, and held,
+    // they reach it by the density correction alone, a drift that keeps a flour heap from sleeping.
+    if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); atomicStore(&gsum[4u * P.ncell + c], 0); }
 }
 
 // A grain's porosity from its dilation, as jp-matter's `compact::porosity`: the hook for pore flow and strength by

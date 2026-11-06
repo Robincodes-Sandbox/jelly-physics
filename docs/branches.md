@@ -1030,3 +1030,11 @@ versioned object snapshots. GPU thermal exchange and actual mask rendering await
 viewer is published for this checkpoint. GPU verification is waiting on other agents' intentional wrappers;
 Robin asked to keep waiting (#201 answered). Fuel and fragment matter now have exact integer accounts.
 Resume from docs/plans/objects.md. RPG forces, mounts, tank, sprayer and damage remain queued.
+
+## solid
+
+#230, ADR 0103 (a game choice): slow, loaded, supported grains inside their yield are held (the jam), so a poured
+ice tower stands instead of creeping and slumping like foam. 32 px ice tower: creep 16.5/0.35/1.97 px/s (top, middle,
+flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
+0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
+switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
