@@ -26,6 +26,9 @@ pub struct Loose {
     pub y_m: f32,
     pub material: MaterialId,
     pub from: MaterialId,
+    /// A hung shape's grain (ADR 0106): its dilation and temperature, C; 0 and None for debris.
+    pub dilation: f32,
+    pub temp_c: Option<f32>,
 }
 
 /// What one `detach` did.
@@ -89,8 +92,9 @@ fn node(sim: &Sim, x: i32, y: i32) -> Option<Node> {
     if p.flags & FLAG_ANCHORED == 0 {
         return None;
     }
-    let m = sim.table.get(p.material).filter(|m| m.family == Family::Solid)?;
-    Some(Node { root: p.flags & FLAG_HELD == 0, loosens: m.loosens })
+    let m = sim.table.get(p.material)?;
+    // A hung shape's grains or liquid (ADR 0106) hold as ground packed from a grain does.
+    Some(Node { root: p.flags & FLAG_HELD == 0, loosens: m.loosens || m.family != Family::Solid })
 }
 
 /// Whether hold passes from a pixel to its neighbour `step` away.
@@ -219,7 +223,7 @@ impl Sim {
             }
             pieces += 1;
             let first = self.world.pixel(g.xy(start).0, g.xy(start).1);
-            let loosens = self.table.get(first.material).is_some_and(|m| m.loosens);
+            let loosens = self.table.get(first.material).is_some_and(|m| m.loosens || m.family != Family::Solid);
             // A piece: the falling pixels joined to `start` that loosen as it does.
             let mut piece = vec![start];
             g.seen[start] = pieces;
@@ -233,7 +237,7 @@ impl Sim {
                         continue;
                     }
                     let m = self.world.pixel(x + dx, y + dy).material;
-                    if self.table.get(m).is_some_and(|m| m.loosens) == loosens {
+                    if self.table.get(m).is_some_and(|m| m.loosens || m.family != Family::Solid) == loosens {
                         g.seen[n] = pieces;
                         piece.push(n);
                     }
@@ -243,7 +247,8 @@ impl Sim {
             let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
             for &(x, y, p) in &px {
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
-                out.ground_kg += self.table.get(p.material).map_or(0.0, |m| f64::from(m.density_kg_m3) * s3);
+                let row_kg = self.table.get(p.material).map_or(0.0, |m| f64::from(m.density_kg_m3) * s3);
+                out.ground_kg += self.hung.get(x, y).map_or(row_kg, |h| f64::from(h.n) * row_kg);
             }
             out.pixels += px.len() as u32;
             out.rects.push(PixelRect { x0, y0, x1, y1 });
@@ -267,8 +272,22 @@ impl Sim {
             }
         }
         for (x, y, p) in loose_px {
+            if let Some(h) = self.hung.take(x, y) {
+                // A hung shape's pixel: the grains it was planned as, where they were planned.
+                for (fx, fy) in crate::shape::spots(h.n, x, y) {
+                    out.loose.push(Loose {
+                        x_m: (x as f32 + fx) * s,
+                        y_m: (y as f32 + fy) * s,
+                        material: p.material,
+                        from: p.material,
+                        dilation: h.dilation,
+                        temp_c: h.temp_c,
+                    });
+                }
+                continue;
+            }
             let Some(debris) = self.table.get(p.material).and_then(|m| m.debris.as_deref()).and_then(|d| self.table.id(d)) else { continue };
-            out.loose.push(Loose { x_m: (x as f32 + 0.5) * s, y_m: (y as f32 + 0.5) * s, material: debris, from: p.material });
+            out.loose.push(Loose { x_m: (x as f32 + 0.5) * s, y_m: (y as f32 + 0.5) * s, material: debris, from: p.material, dilation: 0.0, temp_c: None });
         }
         for &k in falling {
             let (x, y) = g.xy(k);

@@ -40,6 +40,13 @@ pub enum Command {
     Pour { material: MaterialId, x: i32, y: i32, width: i32, rows_per_s: f32, duration_ticks: u32 },
     /// The loose matter moving in a rectangle takes this velocity: a throw. A tool, not physics; it changes no pixels.
     Throw { rect: PixelRect, vx_m_s: f32, vy_m_s: f32 },
+    /// A drawn shape (ADR 0106): a solid as fixed ground over the mask, as `Fill`; a liquid or grain as the particles
+    /// `shape::plan` makes, packed and warmed along its gradients, at rest; `hang`, laid as held ground that releases
+    /// them when it falls (`Sim::hang`).
+    Shape { material: MaterialId, mask: Box<crate::shape::Mask>, spec: crate::shape::Spec, hang: bool },
+    /// The eraser over a rectangle, and then what lost its hold falls (pixel-game-4#224): held ground's grains placed at
+    /// rest as particles. Bodies it cuts off are made by `Sim::detach`.
+    Cut { rect: PixelRect },
 }
 
 /// A command and the tick it applies at: a replay is an initial state plus a list of these.
@@ -181,7 +188,49 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
             }
         }
         Command::Release => sim.hold = None,
+        Command::Shape { material, ref mask, spec, hang: true } => {
+            sim.hang(material, mask, &spec)?;
+            return Some(PixelRect { x0: mask.x0, y0: mask.y0, x1: mask.x0 + mask.w, y1: mask.y0 + mask.h });
+        }
+        Command::Cut { rect } => {
+            apply(sim, &Command::Erase { rect });
+            let d = sim.detach(&[rect]);
+            for l in d.loose {
+                let Some(row) = sim.table.get(l.material).cloned() else { continue };
+                spawn(sim, l.material, l.x_m, l.y_m, 0.0);
+                let pa = &mut sim.world.particles;
+                let k = pa.len() - 1;
+                pa.dilation[k] = l.dilation;
+                if let Some(t) = l.temp_c {
+                    pa.enthalpy_j_kg[k] = crate::shape::enthalpy_at(&row, t);
+                }
+            }
+            return Some(rect);
+        }
+        Command::Shape { material, ref mask, spec, hang: false } => {
+            let row = sim.table.get(material)?.clone();
+            let mask = &crate::shape::open(&sim.world, mask);
+            if row.family == Family::Solid {
+                for (x, y) in mask.pixels() {
+                    let seed = random_u64(sim.seed, sim.tick, ((x as u32 as u64) << 32) | y as u32 as u64, 2) as u8;
+                    sim.world.set_pixel(x, y, Pixel { material, seed, flags: FLAG_ANCHORED, ..Default::default() });
+                }
+            } else {
+                let range = (sim.settings.heat.tool_min_c, sim.settings.heat.tool_max_c);
+                for g in crate::shape::plan(&row, mask, &spec, s, range).grains {
+                    spawn(sim, material, g.x_m, g.y_m, 0.0);
+                    let pa = &mut sim.world.particles;
+                    let k = pa.len() - 1;
+                    pa.dilation[k] = g.dilation;
+                    if let Some(t) = g.temp_c {
+                        pa.enthalpy_j_kg[k] = crate::shape::enthalpy_at(&row, t);
+                    }
+                }
+            }
+            return Some(PixelRect { x0: mask.x0, y0: mask.y0, x1: mask.x0 + mask.w, y1: mask.y0 + mask.h });
+        }
         Command::Erase { rect } => {
+            sim.hung.clear(rect.x0, rect.y0, rect.x1, rect.y1);
             for y in rect.y0..rect.y1 {
                 for x in rect.x0..rect.x1 {
                     sim.world.set_pixel(x, y, Pixel::default());

@@ -198,7 +198,7 @@ impl Tracker {
 
 pub fn unit(measure: &str) -> &'static str {
     match measure {
-        "count" | "particles" | "settled" | "awake" | "bodies_awake" | "body_count" => "",
+        "count" | "particles" | "settled" | "awake" | "bodies_awake" | "body_count" | "held_px" => "",
         "mass_kg" | "outflow_kg" => "kg",
         "ke_j" => "J",
         "speed_mean" | "speed_max" | "body_speed_m_s" => "m/s",
@@ -228,6 +228,7 @@ pub fn unit(measure: &str) -> &'static str {
 
 pub const NAMES: &[&str] = &[
     "count",
+    "held_px",
     "particles",
     "settled",
     "awake",
@@ -352,6 +353,22 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "count" => n,
         "particles" => keep.iter().filter(|&&k| k < p.particles).count() as f64,
         "settled" => keep.iter().filter(|&&k| k >= p.particles).count() as f64,
+        // Anchored world pixels of a loose row (ADR 0106): a hung shape's pixels still held.
+        "held_px" => sim
+            .world
+            .chunks()
+            .map(|(_, c)| {
+                c.material
+                    .iter()
+                    .zip(&c.flags)
+                    .filter(|&(&m, &fl)| {
+                        fl & jp_world::FLAG_ANCHORED != 0
+                            && f.material.is_none_or(|id| m == id)
+                            && sim.table.family(jp_materials::MaterialId(m)) != Some(jp_materials::Family::Solid)
+                    })
+                    .count()
+            })
+            .sum::<usize>() as f64,
         "awake" => {
             if keep.is_empty() {
                 0.0

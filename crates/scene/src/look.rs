@@ -74,7 +74,12 @@ pub fn ground_colours(sim: &Sim, x0: i32, y0: i32, x1: i32, y1: i32) -> Vec<Opti
     for y in y0..y1 {
         for x in x0..x1 {
             let p = sim.world.pixel(x, y);
-            out.push(t.get(p.material).filter(|m| m.family == Family::Solid).map(|m| edged(sim, x, y, p.flags, jp_render::pixel_rgb(m, p.seed))));
+            // A hung shape's grains (ADR 0106) are anchored ground of a loose row, drawn as the row.
+            out.push(
+                t.get(p.material)
+                    .filter(|m| m.family == Family::Solid || p.flags & jp_world::FLAG_ANCHORED != 0)
+                    .map(|m| edged(sim, x, y, p.flags, jp_render::pixel_rgb(m, p.seed))),
+            );
         }
     }
     out

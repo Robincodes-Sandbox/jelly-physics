@@ -98,7 +98,7 @@ impl Matter for World<'_> {
 
     fn at(&self, x: i32, y: i32) -> Cell {
         let ground = self.sim.world.material_at(x, y);
-        if self.sim.table.family(ground) == Some(Family::Solid) {
+        if self.sim.table.family(ground) == Some(Family::Solid) || self.sim.world.pixel(x, y).flags & jp_world::FLAG_ANCHORED != 0 {
             return Cell { kind: Kind::Ground, material: ground.0 };
         }
         let s = &self.sensed;

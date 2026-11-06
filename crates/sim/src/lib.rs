@@ -7,6 +7,7 @@ mod command;
 mod hold;
 mod save;
 mod settle;
+pub mod shape;
 mod snapshot;
 
 pub use command::{Command, PixelRect, Stamped};
@@ -61,6 +62,8 @@ pub struct Sim {
     /// The overhead band over the terrain (ADR 0078), worked out again when a command changes pixels; None until
     /// then, Some(None) for a world with no terrain. Derived, so not hashed.
     band: Option<Option<jp_world::Band>>,
+    /// Hung shapes' pixels (ADR 0106): what each releases when it falls.
+    pub hung: shape::Hung,
 }
 
 impl Sim {
@@ -80,6 +83,7 @@ impl Sim {
             outflow_kg: 0.0,
             clock: None,
             band: None,
+            hung: Default::default(),
         }
     }
 
