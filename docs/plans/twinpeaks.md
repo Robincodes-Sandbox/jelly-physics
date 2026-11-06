@@ -7,8 +7,8 @@ weird corn stuff. There's oil, there is coffee, and something else." The fourth 
 
 `?twinpeaks` (or `?twinpeaks=1`) makes a session whose palette holds four materials on digits 1 to 4:
 
-1. creamed corn (new: a liquid carrying corn kernel pieces, ADR 0099)
-2. oil (the existing row)
+1. creamed corn, shown as "garmonbozia" (new: a liquid carrying corn kernel pieces, ADR 0099)
+2. crude (the existing row; was oil until Robin, 6 Nov: "oil should just be crude, like the tar pit in the forest")
 3. coffee (new: a liquid poured at 85 C, ADR 0099)
 4. douglas fir (the existing `wood` row, shown under that name in this mode)
 
@@ -45,8 +45,8 @@ normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (b
   label and the radial show "douglas fir".
 - Creamed corn and coffee go on GPU_LIQUIDS, so the normal game's radial lists them as it lists every offered
   material; they get no places on the normal palette.
-- Burning: on master solids carry no heat (MATERIALS.md F8, ADR 0082) and wood does not burn (F05). So oil on fir
-  burns as an oil fire; the fir under it neither chars nor ignites. Not fixed here (it is the solid heat work); noted
+- Burning: on master solids carry no heat (MATERIALS.md F8, ADR 0082) and wood does not burn (F05). So crude on fir
+  burns as a fuel fire; the fir under it neither chars nor ignites. Not fixed here (it is the solid heat work); noted
   for Robin.
 
 ## Steps
@@ -68,3 +68,17 @@ normal game's saved prefs are never overwritten. It asks for backdrop `lodge` (b
 - Stills in ~/Movies/jelly-twinpeaks/ (1 to 7). The heat tool's fire on the fir shows no flame in 6 and 7: the fir
   carries no heat (F8), so the oil on it is not lit from it. Lighting the oil itself is untested.
 - Waiting on Robin: the look, and whether the fir should burn (it needs solids with heat, F8).
+
+## Second round (twinpeaks2 agent, 6 Nov): #204 crude and garmonbozia, #212 name card, #213 isometric lodge
+
+1. Crude for oil, and "garmonbozia" for creamed corn (display only: the row and the button text stay `creamed corn`,
+   tools pick by it). twinpeaks.js, twinpeaks-check, the case `twinpeaks/crude-on-coffee` (was oil-on-coffee; 14 s,
+   bands unchanged: the flat-faced overturn takes 3 s to start at 0.5 Pa s and is level by 11 s, ends 12.57 / 4.98,
+   PASS), ADR 0099, branches.md.
+2. Name card: `public/viewer/namecard.js`, a heavy system serif bottom left of the play area on a pick by click, key
+   or radial, held 1.2 s and faded 1.5 s, restarted by a new pick; reduced motion shows it and drops it, no fade.
+   On in ?twinpeaks only (`namecard.enable()`); viewer.js `announce(id)` after a pick, `quietly()` for the palette
+   rebuild's own clicks so a load or rebuild shows nothing.
+3. Isometric lodge: references and the redesign in docs/plans/lodge.md; `public/viewer/backdrops/lodge.js`.
+
+State: step 1 being committed.

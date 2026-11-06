@@ -1,9 +1,10 @@
 // Twin Peaks mode (pixel-game-4#204): loads <base>?twinpeaks in headless Chromium on Metal and checks that the palette
-// is the four places in order, digits 1 to 4 pick them (4, the fir, takes the pencil on the GPU path), the right-button
-// menu offers only them, Start offers only its own scenarios, the backdrop is the lodge where the build has it, and
-// the normal game's stored settings ('jp.prefs') are left as they were while the mode writes its own. Then the plain
-// <base> to see the normal palette still has its places. It pours creamed corn for 2 s first, as viewer-check pours
-// water (which this palette does not have, so viewer-check itself cannot run here). Non-zero on any miss or page error.
+// is the four places in order (creamed corn shown as garmonbozia, crude in oil's place, wood shown as douglas fir),
+// digits 1 to 4 pick them (4, the fir, takes the pencil on the GPU path), the right-button menu offers only them, Start
+// offers only its own scenarios, the backdrop is the lodge where the build has it, and the normal game's stored
+// settings ('jp.prefs') are left as they were while the mode writes its own. Then the plain <base> to see the normal
+// palette still has its places. It pours creamed corn for 2 s first, as viewer-check pours water (which this palette
+// does not have, so viewer-check itself cannot run here). Non-zero on any miss or page error.
 // node tools/twinpeaks-check.mjs [base]
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
@@ -33,10 +34,10 @@ const names = (page) => page.evaluate(() => [...document.querySelectorAll('#pale
 try {
   const page = await open(`${base}?twinpeaks`);
   const got = await names(page);
-  say('palette', got.map(([n, s]) => (n === s ? n : `${n} as ${s}`)).join(', '), got.map(([n]) => n).join() === 'creamed corn,oil,coffee,wood' && got[3][1] === 'douglas fir');
+  say('palette', got.map(([n, s]) => (n === s ? n : `${n} as ${s}`)).join(', '), got.map(([n]) => n).join() === 'creamed corn,crude,coffee,wood' && got[0][1] === 'garmonbozia' && got[3][1] === 'douglas fir');
   const picked = () => page.evaluate(() => [document.getElementById('picked').textContent, document.querySelector('#tools .modes .on')?.id].join(','));
   const keys = [];
-  for (const [key, want] of [['Digit1', 'creamed corn,m-drop'], ['Digit2', 'oil,m-drop'], ['Digit3', 'coffee,m-drop'], ['Digit4', 'douglas fir,m-draw'], ['Digit1', 'creamed corn,m-drop']]) {
+  for (const [key, want] of [['Digit1', 'garmonbozia,m-drop'], ['Digit2', 'crude,m-drop'], ['Digit3', 'coffee,m-drop'], ['Digit4', 'douglas fir,m-draw'], ['Digit1', 'garmonbozia,m-drop']]) {
     await page.keyboard.press(key);
     await page.waitForTimeout(100);
     const g = await picked();
@@ -64,9 +65,9 @@ try {
   const ring = await page.evaluate(() => [...document.querySelectorAll('svg text')].map((t) => t.textContent));
   await page.keyboard.press('Escape');
   const items = ring.filter((t) => t && !/^[⇧⌥]?[0-9QBEHX]$/.test(t) && !['hose', 'drop', 'draw', 'erase', 'heat'].includes(t));
-  say('radial', items.join(', '), items.join() === 'creamed corn,oil,coffee,douglas fir');
+  say('radial', items.join(', '), items.join() === 'garmonbozia,crude,coffee,douglas fir');
   const starts = await page.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
-  say('starts', starts.join(', '), starts.join() === 'empty,fir on fir,a pot of coffee,oil on coffee,fir on coffee');
+  say('starts', starts.join(', '), starts.join() === 'empty,fir on fir,a pot of coffee,crude on coffee,fir on coffee');
   const bkd = await page.evaluate(() => document.querySelector('#bkd .nm, #bkd button')?.textContent ?? '');
   const lodge = await page.evaluate(() => import('./viewer/backdrop.js').then((m) => [m.current(), m.NAMES.includes('lodge')]));
   say('backdrop', `${lodge[0]} (shown ${bkd.trim()})`, lodge[1] ? lodge[0] === 'lodge' : true);
@@ -79,7 +80,7 @@ try {
   const normal = (await names(plain)).map(([n]) => n);
   say('plain', `${normal.length} places: ${normal.slice(0, 5).join(', ')} ...`, normal[0] === 'water' && !normal.includes('creamed corn') && !normal.includes('coffee'));
   const pstarts = await plain.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
-  say('pstarts', pstarts.join(', '), pstarts.includes('pool') && !pstarts.includes('oil on coffee'));
+  say('pstarts', pstarts.join(', '), pstarts.includes('pool') && !pstarts.includes('crude on coffee'));
   await plain.context().close();
 } catch (e) {
   console.log(`failed   ${e.message.split('\n')[0]}`);

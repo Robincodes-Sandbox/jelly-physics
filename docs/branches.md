@@ -1028,20 +1028,21 @@ Ticket pixel-game-4#204: Twin Peaks mode, `?twinpeaks`. Worktree `~/Projects/pix
 master 24a45bf (the lodge backdrop) merged in. Not merged. ADR 0099; plan and hand-over in docs/plans/twinpeaks.md.
 
 ### State
-- `?twinpeaks` (or `=1`): four places on 1 to 4, creamed corn, oil, coffee and douglas fir (the `wood` row); nothing
-  else on the palette, the right-button menu or Start's scenarios (empty, fir on fir, a pot of coffee, oil on coffee,
-  fir on coffee). Settings under their own key, `jp.prefs.twinpeaks`; the lodge backdrop by default.
+- `?twinpeaks` (or `=1`): four places on 1 to 4, garmonbozia (the `creamed corn` row), crude, coffee and douglas fir (the `wood` row); nothing
+  else on the palette, the right-button menu or Start's scenarios (empty, fir on fir, a pot of coffee, crude on
+  coffee, fir on coffee). Settings under their own key, `jp.prefs.twinpeaks`; the lodge backdrop by default.
 - Creamed corn: a cream at 1080 kg/m3, 110 Pa s at rest thinning to 2 (US 4990347's power law, Cross fit), carrying
   two-pixel corn kernels at 0.3 (ADR 0086). Coffee: water at 85 C, 973 kg/m3, inviscid, boils to steam at 100 C.
 - Cases (data/cases/32-twinpeaks.toml) PASS: corn slump 42.1 px at 10 s (Huppert 30.6 at rest, 68.3 sheared, 43 at
-  the current's 1 /s); coffee 85.00 to 84.994 C in 4 s; oil floats on coffee; corn and coffee pours keep their
+  the current's 1 /s); coffee 85.00 to 84.994 C in 4 s; crude floats on coffee (level by 11 s); corn and coffee pours keep their
   particles, kernels whole (torn at most 0.001), corn at rest 3 s after the pour where coffee sloshes as water.
-- The fir does not burn: solids carry no heat on master (F8). Oil on fir burns as oil.
+- The fir does not burn: solids carry no heat on master (F8). Crude on fir burns as a fuel fire.
 
 ### What to try
 - https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks 1 and hold over the floor: pale cream with deeper
-  yellow kernels, slow to spread; 3 pours coffee, dark where deep, thin and runny; 2 oil floats on it.
-- Start, scenario, fir on coffee: the plank floats. Oil on fir, then the heat tool on fire: the oil burns.
+  yellow kernels, slow to spread; 3 pours coffee, dark where deep, thin and runny; 2 crude, dark and slow, comes
+  up through it and floats.
+- Start, scenario, fir on coffee: the plank floats. Crude on fir, then the heat tool on fire: the crude burns.
 - The plain https://pixel-game-4.projects.localhost/b/twinpeaks/ is the normal game, its palette and settings as
   they were.
 

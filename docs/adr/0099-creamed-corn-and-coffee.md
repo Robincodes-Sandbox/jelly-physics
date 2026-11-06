@@ -6,8 +6,9 @@ Status: accepted on the branch `twinpeaks`, 2026-11-06 (ticket pixel-game-4#204)
 ## Context
 
 Robin, voice note 6 Nov: "for Twin Peaks mode, which will be a URL parameter, there's only four materials. There's the
-weird corn stuff. There's oil, there is coffee, and something else." Oil is in the table. Creamed corn and coffee are
-not. The fourth, Douglas fir, is the `wood` row (below).
+weird corn stuff. There's oil, there is coffee, and something else." Then: "oil should just be crude, like the tar pit
+in the forest", so the oil place is the `crude` row, already in the table (900 kg/m3, 0.5 Pa s). Creamed corn and
+coffee are not. The fourth, Douglas fir, is the `wood` row (below). And "garmonbozia" for the corn (below).
 
 ## Decision
 
@@ -43,8 +44,14 @@ not. The fourth, Douglas fir, is the `wood` row (below).
 
 `wood` is 500 kg/m3 (pine, 400 to 600). Coast Douglas fir is specific gravity 0.48 at 12 % moisture, about
 530 kg/m3 (USDA Wood Handbook, FPL-GTR-190, table 5-3a): within 6 %. The row stays as it is and the mode names it
-"douglas fir". It does not burn: solids carry no heat on master (MATERIALS.md F8, ADR 0082), so oil on fir burns as an
-oil fire and the fir under it neither chars nor ignites.
+"douglas fir". It does not burn: solids carry no heat on master (MATERIALS.md F8, ADR 0082), so crude on fir burns as
+a fuel fire (its vapour is `fuel`, boiling from 300 C) and the fir under it neither chars nor ignites.
+
+### Display names
+
+The mode shows `creamed corn` as "garmonbozia" (the show's spelling) and `wood` as "douglas fir": the short name in
+the list, the picked label, the right-button menu and the name card (#212). The rows and the palette buttons' text stay
+`creamed corn` and `wood`, which the tools and viewer.js pick by. The facts line keeps the real properties.
 
 ## Results
 
@@ -56,8 +63,10 @@ GPU, 6 Nov 2026, under four other agents' load (ms per tick are not compared).
   Measured 42.1 px. Band 30.6 .. 68.3, PASS. Mass kept exactly.
 - `twinpeaks/coffee-hot`: 40 x 10 px of coffee in 20 C air. 85.00 C at the first sample, 84.994 C at 4 s; a 0.15 m
   layer losing about 17 W/m2 K over 65 K cools 0.008 K in 4 s. No steam. PASS.
-- `twinpeaks/oil-on-coffee`: 5 px of oil under 10 px of coffee. The oil's centre ends at 12.67 px (12.5 for a layer
-  on top), the coffee's at 4.89 (5). PASS.
+- `twinpeaks/crude-on-coffee` (was oil-on-coffee): 5 px of crude under 10 px of coffee, 14 s. The faces start flat, so the
+  Rayleigh-Taylor overturn grows from almost nothing: the crude's centre moves 2.6 to 3.7 px in the first 3 s, then
+  1 to 2 px/s, 8.4 px at 6 s, level by 11 s. Ends 12.57 px (12.5 for a layer on top), the coffee 4.98 (5); mass kept.
+  PASS, the same series on two runs. Oil (0.003 Pa s) had finished inside 6 s: 12.67 and 4.89.
 - `flats/corn-pour` (the viewer's path, 3 s from the hose at the middle of the bare floor, 7 s alone): 7200 particles,
   5116 cream and 2084 kernel (a 0.289 share against 0.3), 1042 pieces, the same counts every sample after the pour.
   Torn share at most 0.00096 (one sample, 3.25 s), settled gap 1.00 to 1.015 px. It covers the floor (400 columns at

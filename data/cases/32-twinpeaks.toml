@@ -1,4 +1,4 @@
-# Twin Peaks (pixel-game-4#204, ADR 0099): creamed corn, a shear-thinning cream carrying corn kernel pieces (ADR 0086's
+# Twin Peaks (pixel-game-4#204, ADR 0099): crude floats on coffee; creamed corn, a shear-thinning cream carrying corn kernel pieces (ADR 0086's
 # shape), and coffee, a water-thin liquid poured at 85 C. GPU only: the rheology's shear-rate step and the heat are on
 # the GPU, and the kernels exist on the live path (the viewer's), which spawns them.
 
@@ -84,24 +84,24 @@ kind = "conservation"
 basis = "nothing is made or lost"
 
 [[case]]
-id = "twinpeaks/oil-on-coffee"
+id = "twinpeaks/crude-on-coffee"
 category = "twinpeaks"
-title = "oil poured under coffee comes up and floats on it"
-about = "A column 20 px wide: oil 5 px deep at the floor, coffee 10 px over it. Oil at 830 kg/m3 is lighter than coffee at 973 (less again hot: 85 C coffee is 973, oil warmed by it expands at 7e-4 /K), so the oil rises through it and ends as a 5 px layer on top, its centre at 12.5 px."
+title = "crude poured under coffee comes up and floats on it"
+about = "A column 20 px wide: crude 5 px deep at the floor, coffee 10 px over it. Crude at 900 kg/m3 is lighter than coffee at 973 (less again warmed: crude expands at 7e-4 /K), so it rises through it and ends as a 5 px layer on top, its centre at 12.5 px. A heavy layer laid flat on a light one is a Rayleigh-Taylor overturn that grows from whatever unevenness the face has; a filled rect starts almost perfectly flat, so the first 3 s barely move (crude centre 2.6 to 3.7 px in the first run), then the blob comes up at 1 to 2 px/s, slowed by its 0.5 Pa s, 50 times the engine floor, which damps the short wavelengths that would let a thinner oil plume through. At 6 s it was half way (8.4 px) and it is level by 11 s (12.4), so the case runs 14 s. Robin, 6 Nov: the mode's oil is crude."
 gpu_only = true
 world = [20, 30]
-seconds = 6
+seconds = 14
 sample_hz = 2
 [[case.do]]
-fill = "oil"
+fill = "crude"
 rect = [0, 0, 20, 5]
 [[case.do]]
 fill = "coffee"
 rect = [0, 5, 20, 15]
 [[case.series]]
-name = "oil_y"
+name = "crude_y"
 measure = "com_y_px"
-material = "oil"
+material = "crude"
 [[case.series]]
 name = "coffee_y"
 measure = "com_y_px"
@@ -110,11 +110,11 @@ material = "coffee"
 name = "kept"
 measure = "mass_kept"
 [[case.expect]]
-series = "oil_y"
+series = "crude_y"
 reduce = "last"
 range = [10.5, 14.5]
 kind = "law"
-basis = "Archimedes: oil at 830 on coffee at 973 floats, a 5 px layer on 10 px of coffee with its centre at 12.5 px; 2 px either way allows the layers' mixing and the slope of their faces. Started at 2.5"
+basis = "Archimedes: crude at 900 on coffee at 973 floats, a 5 px layer on 10 px of coffee with its centre at 12.5 px; 2 px either way allows the layers' mixing and the slope of their faces. Started at 2.5"
 [[case.expect]]
 series = "coffee_y"
 reduce = "last"
