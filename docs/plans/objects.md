@@ -200,6 +200,16 @@ firing the launcher before the rifle or aimed up. With `slow` gone (#217) the ro
 stands either way. game-check: only the known WRONGs (walk, fire-recoil, blast-ground, pool); layout-check ok;
 viewer-check clean; branch viewer 95a640d. Master not fast-forwarded; #184/#207 not moved to review.
 
+**Resolved (overseer, 6 Nov): objects is right, the check was checking the wrong thing.** The #174 rule and breakable
+walls stay; master passed only because its legacy grenade bounced off the box edge. "RT fires a grenade" is an input
+check, so it now asserts the launch: `jpGuns.launched` counts the shots `GpuView::fire` put in flight (non-zero
+momentum), one within 200 ms of RT (b9c6dbb; steps and aim unchanged). pad-check 85/85, viewer-check clean, layout ok
+on /b/objects/. Master had two feedback commits (#215, #230) in robin-feedback.md; merged into objects keeping both
+(0048667). game-check run from the objects tree (its bands, its commit label; it drives `--url`, and
+/b/objects/demo/ imports /b/objects/viewer/, so the cases ran on the objects build; results in that tree's
+gitignored public/harness/data, not on the served /harness/ page): only the known WRONGs. Master fast-forwarded to
+0048667 and pushed; viewer-check clean on https://pixel-game-4.projects.localhost/; #184 and #207 in review.
+
 ### 1c resume point, for a Claude agent
 
 Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then
