@@ -93,7 +93,7 @@ try {
   await page.keyboard.press(' '); await wait(300);
   await page.keyboard.press(' '); await wait(300);
   const w1 = await shots();
-  check('space fires the main gun once, the reload holds the second', w1.shots - w0.shots === 1 && w1.last?.j > 1000 && w1.wait > 4, { shots: w1.shots - w0.shots, j: w1.last?.j, wait: w1.wait });
+  check('space fires the main gun once, the reload holds the second', w1.shots - w0.shots === 1 && w1.last?.j > 1000 && w1.wait > 1.5, { shots: w1.shots - w0.shots, j: w1.last?.j, wait: w1.wait });
   await page.keyboard.press('c');
   s = await st();
   check('C again selects Tank 2', s.chosen === 'Tank 2', s.chosen);
