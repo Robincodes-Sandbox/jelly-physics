@@ -29,8 +29,8 @@ pub(crate) struct Pore {
     block: usize,
     dt: f32,
     ops: Vec<Op>,
-    /// Per material id its porosity, dry density excess and water's rho_w / rho_ref, for reading S back from d.
-    sat: Vec<[f32; 3]>,
+    /// What a grain's state words and density say it holds.
+    held: Held,
     /// The reference fluid's material id, 0 for none.
     pub fluid: u16,
     /// Per fluid slot (index + 1 is the byte in `State.w`) its material id.
@@ -150,18 +150,22 @@ impl Pore {
             ops.push(Op { pipe: apply, bind: b, groups: groups(capacity) });
         }
         let parity = parity(gpu, (params, parts, state, &tab), cells, capacity, (&m, cfg_of(0))).filter(|_| on);
-        let first = &rows[..block_rows];
-        let sat = first.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect();
+        let held = Held::new(&rows, block_rows, &fluids);
         let fluid = fluids.first().map_or(0, |f| f.0);
         let fluids = fluids.iter().map(|f| f.0).collect();
-        Pore { on, tab, block: block_rows, dt: 0.0, ops, sat, fluid, fluids, parity }
+        Pore { on, tab, block: block_rows, dt: 0.0, ops, held, fluid, fluids, parity }
     }
 
-    /// A grain's saturation S from its density excess `d` (`apply` writes dry base + theta rho_w / rho_ref), None for a
-    /// material that holds no pore water.
+    /// A grain's saturation S from its density excess `d` if it holds the reference liquid (slot 1), None for a
+    /// material that holds none.
     pub fn saturation(&self, material: u16, d: f32) -> Option<f32> {
-        let &[n, base, ratio] = self.sat.get(material as usize)?;
-        (n > 0.0 && ratio > 0.0).then(|| ((d - base) / ratio / n).clamp(0.0, 1.0))
+        self.held.by_density(material, 1, d)
+    }
+
+    /// A grain's saturation S and the material id of the liquid it holds (0 dry) from its `State.w`; None for a
+    /// material that holds no pore liquid.
+    pub fn held(&self, material: u16, w: u32) -> Option<(f32, u16)> {
+        self.held.of(material, w)
     }
 
     /// The pass for a tick of `dt_s`.
@@ -231,6 +235,39 @@ impl Parity {
         if self.ticks.is_multiple_of(60) {
             eprintln!("pore parity: {} ticks, {} cell words compared, {} differ", self.ticks, self.words, self.differ);
         }
+    }
+}
+
+/// What a grain holds, read back (pixel-game-4#193): per fluid slot and material id the porosity, dry density excess and
+/// the slot liquid's rho / rho_ref (block words 1, 8 and 9), and per slot the liquid's material id.
+pub(crate) struct Held {
+    sat: Vec<Vec<[f32; 3]>>,
+    fluids: Vec<u16>,
+}
+
+impl Held {
+    fn new(rows: &[[f32; ROWW]], block_rows: usize, fluids: &[MaterialId]) -> Held {
+        let sat = rows.chunks(block_rows.max(1)).take(fluids.len()).map(|b| b.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect()).collect();
+        Held { sat, fluids: fluids.iter().map(|f| f.0).collect() }
+    }
+
+    /// The porosity of `material` if some slot's liquid enters it.
+    fn porosity(&self, material: u16) -> Option<f32> {
+        self.sat.iter().filter_map(|b| b.get(material as usize)).map(|r| r[0]).find(|&n| n > 0.0)
+    }
+
+    /// S and the liquid's material id from a grain's `State.w`: its units over porosity x U, under its slot byte.
+    fn of(&self, material: u16, w: u32) -> Option<(f32, u16)> {
+        let n = self.porosity(material)?;
+        let Some(&fluid) = ((w >> 24) as usize).checked_sub(1).and_then(|k| self.fluids.get(k)) else { return Some((0.0, 0)) };
+        Some((((w & 0x00ff_ffff) as f32 / UNITS_PER_PIXEL / n).clamp(0.0, 1.0), fluid))
+    }
+
+    /// S from a grain's density excess `d` holding slot `slot`'s liquid: `apply` writes dry base + theta rho_L / rho_ref
+    /// with the slot liquid's own density.
+    fn by_density(&self, material: u16, slot: usize, d: f32) -> Option<f32> {
+        let &[n, base, ratio] = self.sat.get(slot.checked_sub(1)?)?.get(material as usize)?;
+        (n > 0.0 && ratio > 0.0).then(|| ((d - base) / ratio / n).clamp(0.0, 1.0))
     }
 }
 
@@ -353,6 +390,36 @@ mod tests {
             assert!(!super::block(&table, &taken, &settings, id).1, "{name} enters no grain");
         }
         assert_eq!(super::theta((3 << 24) | (1 << 22)), 0.5);
+    }
+
+    #[test]
+    fn oil_reads_with_its_own_density() {
+        // pixel-game-4#193: a grain holding oil reads S from its units under oil's slot, and from its density with
+        // oil's rho / rho_ref, not water's (which read sand full of diesel as S 0.83).
+        let table = Table::builtin().unwrap();
+        let mut settings = Settings::builtin().unwrap();
+        settings.pixel_size_m = 0.015;
+        let taken = Taken::new(&table, &settings);
+        let fluids = super::fluids(&table, &taken, &settings);
+        let block_rows = table.len() + 1;
+        let rows: Vec<_> = fluids.iter().flat_map(|&f| super::block(&table, &taken, &settings, f).0).collect();
+        let held = super::Held::new(&rows, block_rows, &fluids);
+        let (oil, sand) = (table.id("oil").unwrap(), table.id("sand").unwrap().0);
+        let slot = fluids.iter().position(|&f| f == oil).unwrap() + 1;
+        let n = table.get(MaterialId(sand)).unwrap().pore.unwrap().porosity;
+        let units = (0.6 * n * super::UNITS_PER_PIXEL) as u32;
+        let w = ((slot as u32) << 24) | units;
+        let (s, liquid) = held.of(sand, w).unwrap();
+        assert_eq!(liquid, oil.0);
+        assert!((s - 0.6).abs() < 1e-5, "S {s}");
+        let r = &rows[(slot - 1) * block_rows + sand as usize];
+        let d = r[8] + units as f32 / super::UNITS_PER_PIXEL * r[9];
+        let by_d = held.by_density(sand, slot, d).unwrap();
+        assert!((by_d - 0.6).abs() < 1e-5, "S from d {by_d}");
+        let as_water = held.by_density(sand, 1, d).unwrap();
+        assert!((as_water - 0.6).abs() > 0.05, "water's density reads it wrong: {as_water}");
+        assert_eq!(held.of(sand, 0), Some((0.0, 0)));
+        assert_eq!(held.of(oil.0, w), None, "a liquid holds nothing");
     }
 
     #[test]

@@ -168,7 +168,7 @@ impl GpuView {
     /// Asks for the particles as they stand after the ticks run so far, for `take_print` (ADR 0049); false while an
     /// earlier copy is on its way. Not on the side-by-side page, whose pictures use the same copy.
     pub fn request_print(&mut self) -> bool {
-        self.mirror.is_none() && self.live.request_particles(self.ticks)
+        self.mirror.is_none() && self.live.request_pore(self.ticks)
     }
 
     /// The copy `request_print` asked for once it has landed, as "tick count hash", empty before. The hash is a
@@ -224,15 +224,15 @@ impl GpuView {
         self.mirror.is_none() && self.live.request_particles(self.ticks)
     }
 
-    /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S],...],
-    /// "water":[[x_px,y_px],...]}`, every grain of a row that holds pore water and every particle of the pore fluid, y
-    /// up; empty before.
+    /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S,liquid],...],
+    /// "water":[[x_px,y_px],...]}`, every grain of a row that holds pore liquid with its saturation and the material id of
+    /// the liquid it holds (0 dry, pixel-game-4#193), and every particle of the reference pore fluid, y up; empty before.
     pub fn take_pore(&mut self) -> String {
         if self.mirror.is_some() {
             return String::new();
         }
         let Some((tick, grains, water)) = self.live.take_saturations() else { return String::new() };
-        let list: Vec<String> = grains.iter().map(|[x, y, s]| format!("[{x:.1},{y:.1},{s:.3}]")).collect();
+        let list: Vec<String> = grains.iter().map(|[x, y, s, f]| format!("[{x:.1},{y:.1},{s:.3},{f}]")).collect();
         let water: Vec<String> = water.iter().map(|[x, y]| format!("[{x:.1},{y:.1}]")).collect();
         format!("{{\"tick\":{tick},\"grains\":[{}],\"water\":[{}]}}", list.join(","), water.join(","))
     }
