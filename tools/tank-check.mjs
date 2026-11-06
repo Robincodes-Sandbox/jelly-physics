@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
-const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/tank/?scale=10&start=tankfield';
+const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/mounts/?scale=10&start=tankfield';
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
@@ -50,9 +50,9 @@ try {
   await page.goto(url);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
-  await page.waitForFunction(() => jpControl.state().list.length >= 3, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => jpControl.state().list.length >= 4, null, { timeout: 15000 }).catch(() => {});
   let s = await st();
-  check('the selector lists Cursor, Tank 1, Tank 2', JSON.stringify(s.list) === '["Cursor","Tank 1","Tank 2"]', s.list);
+  check('the selector lists Cursor, Tank 1, Tank 2, Turret 1', JSON.stringify(s.list) === '["Cursor","Tank 1","Tank 2","Turret 1"]', s.list);
   check('the selector is in the top bar', await page.evaluate(() => !!document.querySelector('#ctl .drop-btn') && !document.getElementById('ctl').hidden));
   await wait(3000);
   const [t1, t2] = await tanks();
@@ -79,9 +79,13 @@ try {
   await wait(300);
   const laid = (await tanks())[0].elevation;
   check('up lays the gun higher', laid > 8, laid);
-  const j = await page.evaluate(() => jpControl.fire());
-  const again = await page.evaluate(() => jpControl.fire());
-  check('fire sends a round with momentum, the reload holds a second', j > 1000 && again === 0, { j, again });
+  // Space is the trigger (#243): the main gun's one round, then its reload holds the next.
+  const shots = () => page.evaluate(() => jpControl.mounts()[0].weapons[0]);
+  const w0 = await shots();
+  await page.keyboard.press(' '); await wait(300);
+  await page.keyboard.press(' '); await wait(300);
+  const w1 = await shots();
+  check('space fires the main gun once, the reload holds the second', w1.shots - w0.shots === 1 && w1.last?.j > 1000 && w1.wait > 4, { shots: w1.shots - w0.shots, j: w1.last?.j, wait: w1.wait });
   await page.keyboard.press('c');
   s = await st();
   check('C again selects Tank 2', s.chosen === 'Tank 2', s.chosen);
@@ -106,7 +110,7 @@ try {
   await page.evaluate(() => { const k = jpControl.keys().find((t) => t.label === 'Tank 2'); jpDebug.view().remove_vehicle(k.id); });
   await wait(300);
   s = await st();
-  check('Tank 2 gone: back to the cursor, Tank 1 listed', s.chosen === 'Cursor' && JSON.stringify(s.list) === '["Cursor","Tank 1"]', s);
+  check('Tank 2 gone: back to the cursor, Tank 1 listed', s.chosen === 'Cursor' && JSON.stringify(s.list) === '["Cursor","Tank 1","Turret 1"]', s);
   check('the mark is hidden', await page.evaluate(() => document.querySelector('.ctl-mark').hidden));
   check('no errors', errors.length === 0, errors.slice(0, 3));
 } catch (e) {
