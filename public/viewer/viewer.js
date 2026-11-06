@@ -19,6 +19,8 @@ import * as hose from './hose.js';
 import * as cursor from './cursor.js';
 import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
+import * as margin from './margin.js';
+import { screen } from './screen.js';
 import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
@@ -35,8 +37,6 @@ let scene = '3', path = 'webgpu', density = '1';
 const brushPx = () => Number($('brush').value) * DENSITY;
 // The heat tool (warm, cool, fire), live since pixel-game-4#54 merged.
 const HEAT_TOOL = true;
-// The canvas never grows past this, CSS pixels high, so a big screen does not get an excessively large box.
-const MAX_CANVAS_H = 960;
 const WHEEL_STEP_PX = 60;
 let wheel = 0;
 const TICK_S = 1 / 60, BUDGET_MS = 12;
@@ -346,8 +346,15 @@ async function start(bytes) {
   }
   if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create(Number(scene), SIZE);
   document.querySelector('#panes > .pane')?.remove();
-  jp.jp_render(h);
   const w = jp.jp_width(h), ht = jp.jp_height(h);
+  // The margin's source (margin.js): the scene as built, in a sim of its own run one tick, since the walls and the
+  // floor are the first tick's commands, then dropped. A save is its own.
+  const bare = bytes instanceof ArrayBuffer || !jp.jp_forget ? h : jp.jp_create(Number(scene), SIZE);
+  if (bare !== h) jp.jp_step(bare);
+  const frame0 = jp.jp_render(bare);
+  margin.source(new Uint8ClampedArray(jp.memory.buffer, frame0, w * ht * 4), w, ht, DENSITY);
+  if (bare !== h) jp.jp_forget(bare);
+  jp.jp_render(h);
   let scale = 1;
   const div = document.createElement('div');
   div.className = 'pane';
@@ -391,16 +398,11 @@ async function start(bytes) {
   if (!replay) view = session.begin(view, canvas, { scene: Number(scene), start: $('start').value, path: view ? 'webgpu' : 'cpu', adapter, size_m: SIZE, dpr, physics: jp.jp_physics_version(), build, agent: navigator.userAgent });
   canvas.ondragover = (e) => e.preventDefault();
   canvas.ondrop = (e) => { e.preventDefault(); e.dataTransfer.files[0]?.arrayBuffer().then(start); };
-  // The largest size that fits the room left of the bars and the tools, both ways, no taller than MAX_CANVAS_H: whole
-  // device pixels per world pixel when that keeps 88 % of the room, else the room itself. The column then hugs the
-  // tools and the canvas, centred, so an ultrawide screen gets a column in its middle.
+  // The largest size that fits the whole window both ways (pixel-game-4#231), the panels floating over it: whole
+  // device pixels per world pixel when that keeps 88 % of the room, else the room itself. The margin left over is the
+  // scene's own ground and air, drawn by margin.js.
   const fit = () => {
-    const css = getComputedStyle(document.documentElement);
-    const px = (k) => parseFloat(css.getPropertyValue(k)) || 0;
-    const pad = px('--pad'), toolsW = px('--tools');
-    const roomW = window.innerWidth - 2 * pad - toolsW - pad;
-    const roomH = Math.min(MAX_CANVAS_H, window.innerHeight - px('--bar') - px('--foot') - pad);
-    const most = Math.max(0.25, Math.min(roomW / w, roomH / ht));
+    const most = Math.max(0.25, Math.min(window.innerWidth / w, window.innerHeight / ht));
     const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
     scale = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
     // A phone fills the screen at whatever scale fits, whole pixels or not.
@@ -408,23 +410,17 @@ async function start(bytes) {
     canvas.style.width = `${w * scale}px`; canvas.style.height = `${ht * scale}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     for (const l of holder.querySelectorAll('.gunlay')) { l.style.width = canvas.style.width; l.style.height = canvas.style.height; }
-    if (!phone.on) document.documentElement.style.setProperty('--col', `${Math.ceil(w * scale + toolsW + 3 * pad)}px`);
     if (METRICS) metrics.canvas.width = w * scale;
     if (view && !replay) {
       [canvas.width, canvas.height] = surface();
       view.resize(canvas.width, canvas.height);
     }
+    margin.paint(canvas, phone.on);
   };
   fit();
   window.onresize = fit;
-  const at = (e) => {
-    const r = canvas.getBoundingClientRect();
-    const k = phone.on ? r.width / w : scale;
-    pointer.x = jp.jp_view_x0(h) + Math.floor((e.clientX - r.left) / k);
-    pointer.y = jp.jp_view_y0(h) + ht - 1 - Math.floor((e.clientY - r.top) / k);
-    pointer.cx = (e.clientX - r.left) * canvas.width / r.width;
-    pointer.cy = (e.clientY - r.top) * canvas.height / r.height;
-  };
+  const scr = screen(canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h));
+  const at = (e) => Object.assign(pointer, scr.toWorld(e.clientX, e.clientY));
   canvas.oncontextmenu = (e) => e.preventDefault();
   // The wheel steps the brush through its sizes: up larger, down smaller. A trackpad sends many small events a swipe,
   // so the travel is summed and a size taken each WHEEL_STEP_PX; a mouse's line clicks step one each.
@@ -504,6 +500,7 @@ async function start(bytes) {
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
+  margin.paint(canvas, phone.on);
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
 const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])];
@@ -688,6 +685,10 @@ function showSize() {
 $('size').oninput = () => { $('brush').selectedIndex = Number($('size').value); showSize(); dirty = true; };
 for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
 if (saved.brush && [...$('brush').options].some((o) => o.value === saved.brush)) $('brush').value = saved.brush;
+// The materials window folds to its title (pixel-game-4#231) and stays as it was left.
+const fold = (on) => { $('mat-win').classList.toggle('folded', on); $('mat-fold').textContent = on ? '+' : '-'; $('mat-fold').setAttribute('aria-expanded', String(!on)); };
+fold(!!saved.folded);
+$('mat-fold').onclick = () => fold(!$('mat-win').classList.contains('folded'));
 maps.temp.on = !!saved.temp;
 maps.pressure.on = !saved.temp && !!saved.pressure;
 $('brush').onchange = () => { showSize(); dirty = true; };
@@ -956,7 +957,7 @@ const BACKDROPS = backdrop.NAMES;
 backdrop.choose(saved.backdrop);
 const bkd = dropdown($('bkd'), pickBackdrop);
 bkd.show(backdrop.current());
-function pickBackdrop(n) { backdrop.use(n); bkd.show(backdrop.current()); }
+function pickBackdrop(n) { backdrop.use(n); bkd.show(backdrop.current()); if (pane) margin.paint(pane.canvas, phone.on); }
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
 if (DENSITIES.includes(saved.density)) density = saved.density;
@@ -1075,7 +1076,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on,
+  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

@@ -155,6 +155,46 @@ footer button[hidden]{display:none}
 #note textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:0;font:inherit;padding:6px;resize:vertical}
 #note .modes{display:flex;gap:6px}
 #note-state{color:var(--dim)}
+/* Wider screens (pixel-game-4#231): the view fills the window behind everything (viewer.js fit, margin.js) and the
+   rest floats over it. The bar's controls each float on their own; down the left the tools, then the materials at two
+   thirds of the window's height scrolling inside themselves, which fold to their title; the keys bottom right, the
+   heat maps bottom left of the view's middle. A window takes the pointer; the gaps between them are the view's. */
+.win-bar{display:none}
+body:not(.phone) #app{max-width:none;padding:0;display:block;height:auto}
+body:not(.phone) header{position:fixed;left:var(--pad);right:var(--pad);top:4px;z-index:10;border:0;pointer-events:none}
+body:not(.phone) header>:not(.gap){pointer-events:auto}
+body:not(.phone) #stage{display:block;padding:0}
+body:not(.phone) #panes{position:fixed;inset:0;align-items:center}
+body:not(.phone) .pane canvas:not(.over){outline:0}
+body:not(.phone) #tools{position:fixed;left:var(--pad);top:calc(var(--bar) + var(--pad));bottom:var(--pad);z-index:8;overflow:visible;padding:0;gap:var(--pad);pointer-events:none}
+body:not(.phone) .win{pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:8px;background:#151821d9;border:1px solid var(--line);box-shadow:3px 3px 0 #000}
+body:not(.phone) #tool-win{flex:none}
+body:not(.phone) #mat-win{flex:0 1 66.667vh;min-height:0;gap:6px}
+body:not(.phone) #mat-win #palette{flex:1 1 0;min-height:0}
+body:not(.phone) #mat-win.folded{flex:none}
+body:not(.phone) #mat-win.folded #palette{display:none}
+body:not(.phone) .win-bar{display:flex;align-items:center;gap:6px}
+.win-bar .lbl{flex:1;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.win-bar button{padding:0 8px;height:20px;box-shadow:none}
+.win-bar #mat-fold{width:22px;padding:0}
+body:not(.phone) #hint-win{position:fixed;right:var(--pad);bottom:var(--pad);width:auto}
+body:not(.phone) #hint-win #keys,body:not(.phone) #hint-win #gun-keys{margin-top:0;padding-top:0}
+body:not(.phone) #hint-win:not(:has(> :not([hidden]))){display:none}
+body:not(.phone) footer{position:fixed;left:calc(var(--tools) + 2 * var(--pad));bottom:var(--pad);height:auto;padding:0;z-index:8;pointer-events:none}
+body:not(.phone) footer>*{pointer-events:auto}
+body:not(.phone) #notice{position:fixed;z-index:9;left:calc(var(--tools) + 2 * var(--pad));top:calc(var(--bar) + var(--pad))}
+body:not(.phone) #info{position:fixed;z-index:11;right:var(--pad);top:calc(var(--bar) + var(--pad));max-height:calc(100vh - var(--bar) - 2 * var(--pad));background:#0d0f14e6}
+/* The edit control on a material's row (materials.js): drawn here, so the button's text stays the material's name. */
+#palette .ed{display:none}
+body:not(.phone) #palette .ed{display:grid;place-items:center;flex:none;height:20px;padding:0 5px;border:1px solid var(--line);background:var(--bg);color:var(--dim);font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;visibility:hidden}
+body:not(.phone) #palette .ed::before{content:'edit'}
+body:not(.phone) #palette button:hover .ed,body:not(.phone) #palette button.on .ed,body:not(.phone) #palette button.custom .ed{visibility:visible}
+body:not(.phone) #palette .ed:hover{color:var(--ink);border-color:var(--ink)}
+body:not(.phone) #palette button.custom .ed{color:var(--hot);border-color:var(--hot)}
+/* The tools' windows are only boxes for wider screens: on a phone their contents lay out as before. */
+body.phone .win{display:contents}
+body.phone #tools .modes{order:-2}
+body.phone #palette{order:-1}
 /* phone.js: a compact top bar with the map toggles in it, the scene on top and the tools in a strip under it
    (portrait) or a column beside it (landscape). Touch has no keys, so no keycaps. */
 body.phone{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -227,6 +267,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
 </header>
 <div id="stage">
 <aside id="tools">
+<section class="win" id="tool-win">
   <div class="modes">
     <button id="m-drop" data-icon="hose" data-px="28" title="hose (Q)" aria-label="hose"></button>
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"></button>
@@ -234,7 +275,6 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
     <button id="m-gun" hidden title="weapons (X)" aria-label="weapons">guns</button>
   </div>
-  <div id="palette"></div>
   <div id="picked"></div>
   <div class="row" title="brush size, or the mouse wheel over the view">
     <div id="size" aria-label="size"></div>
@@ -248,6 +288,12 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   <div id="charge-set" hidden>
     <div class="row" title="the charge a grenade carries, grams of TNT equivalent"><span class="lbl">charge</span><div id="charge-g" class="steps" aria-label="charge"></div><span id="charge-g-v"></span></div>
   </div>
+</section>
+<section class="win" id="mat-win">
+  <div class="win-bar"><span class="lbl" id="mat-title">materials</span><button id="mat-all" hidden title="edit every material's parameters">edit all</button><button id="mat-fold" title="fold the list away" aria-expanded="true">-</button></div>
+  <div id="palette"></div>
+</section>
+<section class="win" id="hint-win">
   <div id="gun-keys" hidden>
     <div><b>cursor</b> muzzle</div><div><b>arrows, W A S D</b> aim, as the hose</div><div><b>click</b> one shot</div><div><b>hold</b> fire at the gun's rate, the laser's beam on</div>
     <div><b>1 to 6</b> rifle, pistol, shotgun, laser, launcher, rocket</div><div><b>X</b> weapons, <b>Q</b> hose back</div>
@@ -261,6 +307,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <div class="w" data-icon="wheel" data-px="22" style="justify-self:center"></div>
     <div class="w">size</div>
   </div>
+</section>
 </aside>
 <main id="panes">
   <div id="notice"></div>

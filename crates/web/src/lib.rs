@@ -67,6 +67,18 @@ pub extern "C" fn jp_start(i: u32, settle: u32) -> u32 {
     add(sim, scene, id)
 }
 
+/// Drops viewer `h` when it is the newest, as the margin's scratch sim (public/viewer/margin.js) is; any other is
+/// kept, so no handle ever moves.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_forget(h: u32) {
+    VIEWERS.with(|v| {
+        let mut v = v.borrow_mut();
+        if v.len() == h as usize + 1 {
+            v.pop();
+        }
+    });
+}
+
 /// Simulated ticks run, for keeping two paths in step.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_tick(h: u32) -> f64 {
