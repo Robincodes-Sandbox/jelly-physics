@@ -1,0 +1,495 @@
+# Jelly and slime (pixel-game-4#237, ADR 0100): a set gelatin jelly that stands and breaks, a PVA-borax slime that
+# keeps its shape through a short knock and spreads as a liquid over seconds, and both coming out of the viewer's tap
+# and hose as clumps. On the live path (the viewer's), which sets a pen block in lumps and holds them soft in pieces;
+# a fill at the start is the CPU's, without pieces, so every block here is placed a tick in.
+
+[[case]]
+id = "flats/jelly-stand"
+category = "gels"
+title = "a block of jelly set on the floor holds its shape"
+about = "The viewer's path (Live, 1.5 cm): a 10 px (15 cm) jelly block placed on a bare floor and left 5 s. 100 particles, so one soft piece. It stands by the piece, not by cohesion (100 Pa, the cut faces'): held at rate omega = c_s / R towards its fit, every particle sags g / omega^2 = rho g R^2 / G below it, R^2 = H^2 / 6 for a square, the same as an elastic block's top, rho g H^2 / (2 E) with E = 3 G: 1060 x 9.81 x 0.15^2 / 6000 = 0.039 m, 2.6 px, so 7.4 px tall. A loose heap of the same jelly (10 deg) would spread to about 47 px."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 5
+sample_hz = 4
+[[case.do]]
+at = 0.05
+fill = "jelly"
+rect = [195, 0, 205, 10]
+[[case.series]]
+name = "height"
+measure = "height_px"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "width"
+measure = "width_px"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "pieces"
+measure = "pieces"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "held"
+measure = "piece_share"
+flat = 0
+material = "jelly"
+[[case.expect]]
+series = "height"
+reduce = "last"
+range = [6.3, 8.5]
+kind = "law"
+basis = "elastic self-weight sag at G = 1 kPa: 10 px less 2.6, 7.4 px, within 15 %"
+[[case.expect]]
+series = "width"
+reduce = "last"
+range = [9.5, 15.0]
+kind = "law"
+basis = "a block, not a heap: under a third of the 47 px a loose heap of it at 10 deg would spread to"
+[[case.expect]]
+series = "held"
+reduce = "min"
+range = [0.99, 1.0]
+kind = "law"
+basis = "standing, its strain (0.26) is under the tear strain (1): nothing torn"
+
+[[case]]
+id = "flats/jelly-drop"
+category = "gels"
+title = "a block of jelly dropped onto the floor breaks into more than one piece"
+about = "The viewer's path (Live, 1.5 cm): a 16 px (24 cm) jelly block placed 30 px (0.45 m) up, set as four lumps of 8 px, falling 0.30 s to land at about 3 m/s, then left 3.5 s. The impact's stress, rho c_s v = 1060 x 0.97 x 3 = 3.1 kPa with c_s = sqrt(G / rho) for G = 1 kPa, is past what the cut faces hold (100 Pa) and three times what the gel does (G at a strain of 1): the block should part along its lumps (a game choice, a set jelly with cracks already in it)."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 4
+sample_hz = 4
+[[case.do]]
+at = 0.05
+fill = "jelly"
+rect = [192, 30, 208, 46]
+[[case.series]]
+name = "lumps"
+measure = "lumps"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "lump_max"
+measure = "lump_px_max"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "pieces"
+measure = "pieces"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "held"
+measure = "piece_share"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "height"
+measure = "height_px"
+flat = 0
+material = "jelly"
+[[case.expect]]
+series = "lumps"
+reduce = "max"
+from = 0.0
+to = 0.25
+range = [1.0, 1.0]
+kind = "law"
+basis = "in the air it is one block: the lumps touch"
+[[case.expect]]
+series = "lumps"
+reduce = "last"
+range = [2.0, 1000.0]
+kind = "law"
+basis = "landed at 3 m/s, its impact stress three times the gel's strength: more than one piece on the floor"
+
+[[case]]
+id = "flats/slime-drop"
+category = "gels"
+title = "a blob of slime dropped onto the floor keeps its shape through the knock and spreads over seconds"
+about = "The viewer's path (Live, 1.5 cm): a 10 px (15 cm) slime block placed 15 px (0.225 m) up, landing at 2.1 m/s after 0.21 s, then left 10 s. The knock lasts about H / v = 0.07 s, under the gel's 0.48 s relaxation time (Bharadwaj and Ewoldt's Maxwell fit): it answers as a solid and keeps its height. Over seconds, many relaxation times, it is a 745 Pa s liquid and spreads."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 10
+sample_hz = 4
+[[case.do]]
+at = 0.05
+fill = "slime"
+rect = [195, 15, 205, 25]
+[[case.series]]
+name = "height"
+measure = "height_px"
+flat = 0
+material = "slime"
+[[case.series]]
+name = "width"
+measure = "width_px"
+flat = 0
+material = "slime"
+[[case.series]]
+name = "lumps"
+measure = "lumps"
+flat = 0
+material = "slime"
+[[case.series]]
+name = "held"
+measure = "piece_share"
+flat = 0
+material = "slime"
+[[case.expect]]
+series = "height"
+reduce = "min"
+from = 0.25
+to = 0.75
+range = [7.0, 11.0]
+kind = "law"
+basis = "Deborah number over one: the knock (0.07 s) is under the relaxation time (0.48 s), so the blob answers elastically; the viscous slump time mu / (rho g H) is 0.5 s. Within half a second of landing it keeps at least 70 % of its 10 px"
+[[case.expect]]
+series = "width"
+reduce = "last"
+range = [15.0, 1000.0]
+kind = "law"
+basis = "after 20 relaxation times it is a liquid: it spreads past one and a half times its 10 px"
+
+[[case]]
+id = "flats/slime-slump"
+category = "gels"
+title = "a blob of slime set on the floor spreads as fast as 745 Pa s allows"
+about = "The viewer's path (Live, 1.5 cm): a 10 px slime block placed on a bare floor and left 10 s. Huppert's planar viscous gravity current of fixed area, x_N = 1.411 (rho g A^3 t / 3 mu)^(1/5), for each half of the block (A = 0.01125 m2 against the symmetry line) at 1015 kg/m3 and 745 Pa s gives 13.6 px at 10 s, 27.2 px across. The 2nd to 98th percentile width cuts the current's blunt nose (h ~ (1 - x^2)^(1/3)) at 0.92 of it, and adds the pixel: 26 px. Settling is off: the current is slower than its 2 px/s (ADR 0019) by 4.5 s and stops there, at 20.7 px, in the viewer as on the case's first run."
+set = { "settle.enabled" = false }
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 10
+sample_hz = 2
+[[case.do]]
+at = 0.05
+fill = "slime"
+rect = [195, 0, 205, 10]
+[[case.series]]
+name = "width"
+measure = "width_px"
+flat = 0
+material = "slime"
+[[case.series]]
+name = "height"
+measure = "height_px"
+flat = 0
+material = "slime"
+[[case.expect]]
+series = "width"
+reduce = "last"
+range = [22.1, 29.9]
+kind = "law"
+basis = "Huppert 1982 at 745 Pa s and 1015 kg/m3: 26 px wide at 10 s from a 10 by 10 block, percentile cut; within 15 %, as honey's band"
+
+[[case]]
+id = "flats/jelly-tap"
+category = "gels"
+title = "jelly leaves the viewer's tap as separate irregular clumps, at the plain stream's mass a second"
+about = "The viewer's path (Live, 1.5 cm): 4 s of jelly from the tap 8 px wide, 60 rows a second, at the middle of a bare floor, then 1 s left alone. The plain stream would be 8 x 60 x 4 = 1920 particles. Clumps are 1.3 to 2 times the nozzle across, 85 to 200 particles, each one connected piece; the spacing rule gives parity when a clump's particles over the nozzle's width outrun its length plus a pixel, less for the smallest draws."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "jelly"
+flat = 0
+x = 0.5
+width = 8
+for_s = 4
+[[case.series]]
+name = "lumps"
+measure = "lumps"
+flat = 0
+material = "jelly"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "lump_px"
+measure = "lump_px_mean"
+flat = 0
+material = "jelly"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "spacing"
+measure = "lump_spacing_px"
+flat = 0
+material = "jelly"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "count"
+measure = "particles"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "held"
+measure = "piece_share"
+flat = 0
+material = "jelly"
+[[case.series]]
+name = "held_air"
+measure = "piece_share"
+flat = 0
+material = "jelly"
+region = [0, 40, 400, 220]
+[[case.expect]]
+series = "lumps"
+reduce = "max"
+from = 0.5
+to = 4.0
+range = [2.0, 100.0]
+kind = "law"
+basis = "a stream in clumps: more than one separate lump in the air at once (a plain stream is one)"
+[[case.expect]]
+series = "lump_px"
+reduce = "mean"
+from = 0.5
+to = 4.0
+range = [60.0, 260.0]
+kind = "law"
+basis = "each lump one clump, 85 to 200 particles (1.3 to 2 times 8 px across), within 30 % for its pixels as drawn"
+[[case.expect]]
+series = "count"
+reduce = "last"
+range = [1540.0, 1940.0]
+kind = "law"
+basis = "the plain stream's 1920 particles in 4 s: at most one spacing (about 17 rows of 60 a second here) still owed at the end, and the smallest clumps spaced by their length, so 80 % to 101 %"
+[[case.expect]]
+series = "held_air"
+reduce = "min"
+from = 0.5
+to = 4.0
+range = [0.95, 1.0]
+kind = "law"
+basis = "every clump is held soft in pieces in the air; landed at about 6 m/s, six times the shear wave speed, it shatters, as a gel does"
+
+[[case]]
+id = "flats/slime-tap"
+category = "gels"
+title = "slime leaves the viewer's tap as separate round clumps, at the plain stream's mass a second"
+about = "The viewer's path (Live, 1.5 cm): 4 s of slime from the tap 8 px wide, 60 rows a second, at the middle of a bare floor, then 1 s left alone. The plain stream would be 1920 particles. Clumps are 1.45 to 1.7 times the nozzle across and nearly round, 105 to 145 particles."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "slime"
+flat = 0
+x = 0.5
+width = 8
+for_s = 4
+[[case.series]]
+name = "lumps"
+measure = "lumps"
+flat = 0
+material = "slime"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "lump_px"
+measure = "lump_px_mean"
+flat = 0
+material = "slime"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "spacing"
+measure = "lump_spacing_px"
+flat = 0
+material = "slime"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "count"
+measure = "particles"
+flat = 0
+material = "slime"
+[[case.series]]
+name = "held"
+measure = "piece_share"
+flat = 0
+material = "slime"
+[[case.expect]]
+series = "lumps"
+reduce = "max"
+from = 0.5
+to = 4.0
+range = [2.0, 100.0]
+kind = "law"
+basis = "a stream in clumps: more than one separate lump in the air at once (a plain stream is one)"
+[[case.expect]]
+series = "lump_px"
+reduce = "mean"
+from = 0.5
+to = 4.0
+range = [75.0, 190.0]
+kind = "law"
+basis = "each lump one clump, 105 to 145 particles (1.45 to 1.7 times 8 px across), within 30 % for its pixels as drawn"
+[[case.expect]]
+series = "count"
+reduce = "last"
+range = [1630.0, 1940.0]
+kind = "law"
+basis = "the plain stream's 1920 particles in 4 s: at most one spacing (about 15 rows) still owed at the end, 85 % to 101 %"
+
+[[case]]
+id = "flats/jelly-hose"
+category = "gels"
+title = "jelly jetted from the viewer's hose under pressure leaves it as separate clumps"
+about = "The viewer's path (Live, 1.5 cm): 3 s of jelly from the hose 8 px wide at 2 kPa, straight down, at the middle of a bare floor, then 1 s left alone. Bernoulli's sqrt(2 p / rho) gives 1.94 m/s."
+flats = 1
+setup = "floor"
+sea_px = 0
+seconds = 4
+sample_hz = 10
+[[case.do]]
+pour = "jelly"
+flat = 0
+x = 0.5
+width = 8
+for_s = 3
+pressure_pa = 2000.0
+[[case.series]]
+name = "lumps"
+measure = "lumps"
+flat = 0
+material = "jelly"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "lump_px"
+measure = "lump_px_mean"
+flat = 0
+material = "jelly"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "spacing"
+measure = "lump_spacing_px"
+flat = 0
+material = "jelly"
+region = [0, 20, 400, 220]
+[[case.series]]
+name = "count"
+measure = "particles"
+flat = 0
+material = "jelly"
+[[case.expect]]
+series = "lumps"
+reduce = "max"
+from = 0.3
+to = 3.0
+range = [2.0, 100.0]
+kind = "law"
+basis = "a stream in clumps: more than one separate lump in the air at once (a plain stream is one)"
+[[case.expect]]
+series = "lump_px"
+reduce = "mean"
+from = 0.3
+to = 3.0
+range = [60.0, 260.0]
+kind = "law"
+basis = "each lump one clump, 85 to 200 particles (1.3 to 2 times 8 px across), within 30 % for its pixels as drawn"
+
+[[case]]
+id = "flats/jelly-tap-fine"
+category = "gels"
+title = "jelly leaves the viewer's tap in clumps at 0.75 cm"
+about = "As flats/jelly-tap at the high setting's 0.75 cm: twice the pixels a metre, the tap's 60 rows a second at 1.5 cm doubled to 120, so the plain stream from 8 px is 3840 particles in 4 s."
+flats = 1
+setup = "floor"
+sea_px = 0
+pixel_m = 0.0075
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "jelly"
+flat = 0
+x = 0.5
+width = 8
+for_s = 4
+[[case.series]]
+name = "lumps"
+measure = "lumps"
+flat = 0
+material = "jelly"
+region = [0, 40, 800, 440]
+[[case.series]]
+name = "lump_px"
+measure = "lump_px_mean"
+flat = 0
+material = "jelly"
+region = [0, 40, 800, 440]
+[[case.series]]
+name = "count"
+measure = "particles"
+flat = 0
+material = "jelly"
+[[case.expect]]
+series = "lumps"
+reduce = "max"
+from = 0.5
+to = 4.0
+range = [2.0, 100.0]
+kind = "law"
+basis = "a stream in clumps: more than one separate lump in the air at once"
+[[case.expect]]
+series = "count"
+reduce = "last"
+range = [3080.0, 3880.0]
+kind = "law"
+basis = "the plain stream's 3840 particles in 4 s, 80 % to 101 %, as at 1.5 cm"
+
+[[case]]
+id = "flats/slime-tap-ultra"
+category = "gels"
+title = "slime leaves the viewer's tap in clumps at 0.5 cm"
+about = "As flats/slime-tap at the ultra setting's 0.5 cm: three times the pixels a metre, the tap at 180 rows a second, so the plain stream from 8 px is 5760 particles in 4 s."
+flats = 1
+setup = "floor"
+sea_px = 0
+pixel_m = 0.005
+seconds = 5
+sample_hz = 10
+[[case.do]]
+pour = "slime"
+flat = 0
+x = 0.5
+width = 8
+for_s = 4
+[[case.series]]
+name = "lumps"
+measure = "lumps"
+flat = 0
+material = "slime"
+region = [0, 60, 1200, 660]
+[[case.series]]
+name = "lump_px"
+measure = "lump_px_mean"
+flat = 0
+material = "slime"
+region = [0, 60, 1200, 660]
+[[case.series]]
+name = "count"
+measure = "particles"
+flat = 0
+material = "slime"
+[[case.expect]]
+series = "lumps"
+reduce = "max"
+from = 0.5
+to = 4.0
+range = [2.0, 100.0]
+kind = "law"
+basis = "a stream in clumps: more than one separate lump in the air at once"
+[[case.expect]]
+series = "count"
+reduce = "last"
+range = [4900.0, 5820.0]
+kind = "law"
+basis = "the plain stream's 5760 particles in 4 s, 85 % to 101 %, as at 1.5 cm"

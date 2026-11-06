@@ -161,9 +161,7 @@ pub struct Material {
     #[serde(default)]
     pub carries_share: f32,
     /// Clumps from a nozzle and pieces held soft (ADR 0100, `gel.rs`); None for the plain stream and loose matter.
-    #[serde(default)]
     pub pour: Option<gel::Pour>,
-    #[serde(default)]
     pub piece: Option<gel::Piece>,
     pub source: String,
 }

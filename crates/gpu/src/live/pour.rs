@@ -113,6 +113,14 @@ impl Live {
         let rows_max = (POUR_MAX as i32 / width.max(1)).max(1) as f32;
         self.jet_owed = (self.jet_owed + speed / s * dt_s).min(rows_max);
         let shift = self.jet_shift(c, width, along, across, speed * dt_s);
+        if let Some((pour, _)) = self.matter.taken.pour(material) {
+            // A gel's clumps (ADR 0100) in place of the rows, their rear from the rim's front on the centre line.
+            let front = rim(width, width >> 1, s).1;
+            let n = super::clumps::Nozzle { c, width, along, across, speed, front, back: speed * dt_s - shift };
+            self.clumps(&mut new, &n, dt_s, material, pour, POUR_MAX as usize);
+            self.jet_owed = 0.0;
+            return self.offer(new);
+        }
         while self.jet_owed >= 1.0 {
             self.jet_owed -= 1.0;
             let start = new.len();
@@ -177,6 +185,13 @@ impl Live {
         let speed = r.rows_per_s * s;
         let mut owed = r.rows_per_s * dt_s;
         let mut new = std::mem::take(&mut self.placed);
+        if let Some((pour, _)) = self.matter.taken.pour(material) {
+            // A gel's clumps (ADR 0100), falling from the nozzle's bottom row as the rows would.
+            let c = ((r.x as f32 + 0.5 * r.width as f32) * s, (r.y + 1) as f32 * s);
+            let n = super::clumps::Nozzle { c, width: r.width, along: (0.0, -1.0), across: (1.0, 0.0), speed, front: 0.0, back: 0.0 };
+            self.clumps(&mut new, &n, dt_s, material, pour, POUR_MAX as usize);
+            return self.offer(new);
+        }
         while let Some((m, d)) = mat.filter(|_| owed >= 1.0) {
             owed -= 1.0;
             let y = (r.y as f32 + 0.5) * s - owed * s;

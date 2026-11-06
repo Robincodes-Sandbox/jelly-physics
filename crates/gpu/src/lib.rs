@@ -433,7 +433,7 @@ impl GpuMatter {
         let gs = [&parts, &vel2, &dvel, &solid_pxb, &stat, &old, &slipc, &rest, &friction_kept.gsum, &settling];
         let gb = gpu.bind(&g2p_m, Cfg { e: taken.grain_mask()[0], d: taken.grain_mask()[1], ..cfg }, &params, &gs);
         ops.push(Op { pipe: gpu.pipe(&g2p_m, "g2p"), bind: gb, groups: gp(capacity) });
-        let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
+        let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], table, capacity, ops.len());
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
         let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };

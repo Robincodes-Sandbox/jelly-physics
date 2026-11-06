@@ -186,6 +186,7 @@ impl Live {
         let (ox, oy) = self.matter.origin_px;
         let ph = (self.matter.ground.px.len() / self.matter.ground.w.max(1)) as i32;
         let mut placed = std::mem::take(&mut self.placed);
+        let first = placed.len();
         for y in y0..y1 {
             let start = placed.len();
             for x in x0..x1 {
@@ -204,6 +205,8 @@ impl Live {
             }
             self.beans_in(&mut placed[start..], material);
         }
+        // A gel's block set in lumps (ADR 0100); nothing for any other material.
+        self.lumps(&mut placed[first..], x1 - x0, y1 - y0);
         self.placed = placed;
     }
 

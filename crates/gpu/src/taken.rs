@@ -40,6 +40,10 @@ pub(crate) struct Taken {
     freezes: Vec<bool>,
     /// Per material id: the grain it carries as beans (ADR 0086) and their share of its pixels.
     carries: Vec<Option<(u16, f32)>>,
+    /// Per material id: how a nozzle lets it out, None for the plain stream; and whether its pieces are held soft
+    /// (ADR 0100).
+    pours: Vec<Option<jp_materials::gel::Pour>>,
+    soft: Vec<bool>,
     /// The reference liquid, whose density the potential is scaled to: water, else the first thin liquid taken.
     pub reference: u16,
     /// The reference liquid's density, kg/m3.
@@ -84,8 +88,10 @@ impl Taken {
             })
             .collect();
         let carries = all.clone().map(|id| liquid(id).and_then(|m| Some((table.id(m.carries.as_deref()?)?.0, m.carries_share)))).collect();
+        let pours = all.clone().map(|id| liquid(id).or_else(|| grain(id)).and_then(|m| m.pour)).collect();
+        let soft = all.clone().map(|id| liquid(id).or_else(|| grain(id)).is_some_and(|m| m.piece.is_some())).collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, freezes, carries, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
+        Taken { excess, granular, freezes, carries, pours, soft, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
     }
 
     /// Kinematic viscosity per material id below `MATERIALS`, m^2/s, as solved for: the viscous liquids' at their hot point,
@@ -110,6 +116,17 @@ impl Taken {
     pub fn carried(&self, material: u16) -> Option<(u32, f32, f32)> {
         let (bean, share) = self.carries.get(self.of(material)?.0 as usize).copied().flatten()?;
         self.of(bean).map(|(m, d)| (m, d, share))
+    }
+
+    /// How a nozzle lets `material` out (ADR 0100), and whether its pieces are held soft; None for the plain stream.
+    pub fn pour(&self, material: u16) -> Option<(jp_materials::gel::Pour, bool)> {
+        let m = self.of(material)?.0 as usize;
+        Some((self.pours.get(m).copied().flatten()?, self.is_soft(m as u32)))
+    }
+
+    /// Whether a particle's material word is a material whose pieces are held soft (ADR 0100).
+    pub fn is_soft(&self, word: u32) -> bool {
+        self.soft.get((word & 0xffff) as usize).copied().unwrap_or(false)
     }
 
     /// Whether a particle's material word is a viscous liquid's.

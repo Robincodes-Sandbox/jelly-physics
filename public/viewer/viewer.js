@@ -99,7 +99,7 @@ function materialName(h, id) {
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
 // Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck'];
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'jelly', 'slime'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
@@ -120,6 +120,7 @@ const PLACES = [
   ['foam', 'very light, sprays out and piles up'], ['bromine', 'red-brown, 3100 kg/m3'],
   ['clerici solution', 'amber, 4250 kg/m3, densest solution'], ['galinstan', 'liquid metal, 6440 kg/m3'], ['flour', 'fine cohesive corn starch, dry powder'],
   ['molten glass', '1800 C, glowing, very slow'], ['glass', 'pale green grains, melts at 1700 C'], ['oobleck', 'cornflour and water, runs slowly, stiffens when struck'],
+  ['jelly', 'set gelatin, wobbles, comes out in clumps'], ['slime', 'PVA and borax, holds a knock, then spreads'],
 ];
 // The list's short name and two facts for each place, the numbers from data/materials.toml. A place missing here
 // shows its full name and its line from PLACES.
@@ -138,6 +139,7 @@ const FACTS = {
   'clerici solution': ['clerici', '4250 kg/m³ · densest solution'], galinstan: ['galinstan', '6440 kg/m³ · liquid metal'],
   flour: ['flour', '550 kg/m³ · cohesive powder'], 'molten glass': ['hot glass', '2350 kg/m³ · 1800 C, very slow'],
   glass: ['glass', '2500 kg/m³ · melts at 1700 C'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
+  jelly: ['jelly', '1060 kg/m³ · G 1 kPa, wobbles'], slime: ['slime', '1015 kg/m³ · 745 Pa s, holds 0.5 s'],
   loam: ['loam', '1250 kg/m³ · heaps at 30°'], 'orange juice': ['juice', '998 kg/m³ · stains orange'],
 };
 // A palette button as a list row: the tile, then the short name over its facts. The full name stays the button's

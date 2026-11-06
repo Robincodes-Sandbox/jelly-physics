@@ -712,15 +712,15 @@ melted = "molten glass"
 impact_pa = 15.0e6
 source = "soda-lime glass: 2.5 g/cm3, c 840 J/kg K, k 1.0 W/m K, emissivity 0.92 (handbook values, from memory, unchecked); a pale green-grey as window glass seen edge-on; drawn opaque, the renderer has no translucent grains; a cohesive grain as ice is, cohesion standing in for a solid piece, unmeasured; impact_pa tuned for feel"
 
-# ADR 0100 (pixel-game-4#237): jelly and slime. Jelly is a set gel: a grain whose pieces are held soft (`piece`),
-# cohesion standing in for the gel between them, so a block stands and a dropped one parts along its lumps. The hose
+# ADR 0100 (pixel-game-4#237): jelly and slime. Jelly is a set gel: a grain whose pieces are held soft (`piece`), its
+# cohesion only the cut faces' stickiness, so a block stands by its piece and a dropped one parts along its lumps. The hose
 # lets both out in clumps (`pour`), each one connected piece.
 [[material]]
 name = "jelly"
 family = "granular"
 density_kg_m3 = 1060.0      # a packet jelly is about 15 percent sugars by mass; sucrose solution at 15 percent is 1.06 g/cm3 (from memory, unchecked)
-friction_angle_deg = 10.0   # a guess: wet gel faces slide on one another; cohesion does the holding
-cohesion_pa = 1000.0        # G times the fracture strain of about 1 (Baumberger et al.), standing in for the uncut gel
+friction_angle_deg = 10.0   # a guess: wet gel faces slide on one another; a heap of torn jelly stands steeper (#238)
+cohesion_pa = 100.0         # a guess: wet, sugared cut faces sticking; the uncut gel's strength is in its pieces (`piece`)
 youngs_modulus_pa = 3.0e3   # 2.5 to 3 wt% gelatin, 1.5 to 5 kPa (Pansino and Taisne 2020 table 1); CPU only
 poisson_ratio = 0.45        # a gel is nearly incompressible; 0.5 is out of the contract's range
 permeability_m2 = 1.0e-15   # a guess: the gel's pores are nanometres, water barely moves through
@@ -732,7 +732,7 @@ emissivity = 0.95
 temperature_c = 20.0
 pour = { kind = "clumps", width_share = [1.3, 2.0], irregularity = 0.3 }
 piece = { shear_modulus_pa = 1000.0, tear_strain = 1.0 }
-source = "British dessert jelly, a few percent gelatin set in sugared water: Young's modulus of 2.5 to 3 wt% gelatin 1.5 to 5 kPa, densities 1010 to 1030 kg/m3 for plain gelatins (Pansino and Taisne 2020, Front. Earth Sci. 8:171, table 1, https://www.frontiersin.org/articles/10.3389/feart.2020.00171/full), so G = E/3 near 1 kPa; gelatin gels fail at a strain near 1, rate dependent (Baumberger, Caroli and Martina, arXiv cond-mat/0605395); density 1060 for the sugar, c 3.8 kJ/kg K and k 0.55 W/m K for a 15 percent sugar solution (from memory, unchecked); friction angle and permeability guesses; it melts near 30 to 35 C, not modelled; colour a strawberry jelly, my choice; clumps' sizes and irregularity a look choice (Robin, 6 Nov: irregular clumps)"
+source = "British dessert jelly, a few percent gelatin set in sugared water: Young's modulus of 2.5 to 3 wt% gelatin 1.5 to 5 kPa, densities 1010 to 1030 kg/m3 for plain gelatins (Pansino and Taisne 2020, Front. Earth Sci. 8:171, table 1, https://www.frontiersin.org/articles/10.3389/feart.2020.00171/full), so G = E/3 near 1 kPa, held in its pieces; gelatin gels fail at a strain near 1, rate dependent (Baumberger, Caroli and Martina, arXiv cond-mat/0605395); cohesion 100 Pa only the cut faces' wet stickiness, a guess; density 1060 for the sugar, c 3.8 kJ/kg K and k 0.55 W/m K for a 15 percent sugar solution (from memory, unchecked); friction angle (10 deg, wet faces sliding) and permeability guesses, and a heap of torn jelly stands steeper than 10 deg (#238); it melts near 30 to 35 C, not modelled; colour a strawberry jelly, my choice; clumps' sizes and irregularity a look choice (Robin, 6 Nov: irregular clumps)"
 
 [[material]]
 name = "slime"

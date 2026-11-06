@@ -181,13 +181,13 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     live.set_provenance(provenance);
     let names: Vec<&str> = case.series.iter().map(|sp| sp.measure.as_str()).collect();
     let sleep_read = names.iter().any(|n| fm::SLEEP.contains(n));
-    let bean_read = names.iter().any(|n| fm::BEANS.contains(n));
+    let bean_read = names.iter().any(|n| fm::BEANS.contains(n) || super::flats_gel::BEANS.contains(n));
 
     let filters: Vec<Filter> = case
         .series
         .iter()
         .map(|sp| {
-            let known = fm::NAMES.iter().any(|n| n.0 == sp.measure) || sp.measure.starts_with("view_ms:") || fm::image_unit(&sp.measure).is_some();
+            let known = fm::NAMES.iter().chain(super::flats_gel::NAMES).any(|n| n.0 == sp.measure) || sp.measure.starts_with("view_ms:") || fm::image_unit(&sp.measure).is_some();
             if !known || sp.body.is_some() {
                 return Err(format!("{}: no flats measure {}{}", case.id, sp.measure, if sp.body.is_some() { " with a body" } else { "" }));
             }

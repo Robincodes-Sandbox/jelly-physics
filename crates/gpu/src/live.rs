@@ -5,6 +5,7 @@
 
 mod beans;
 mod bodies;
+mod clumps;
 mod cross;
 mod edit;
 mod flats;
@@ -180,6 +181,10 @@ pub struct Live {
     spawned: u64,
     /// The hose's part of a row owed into the next tick, so a slow jet still runs.
     jet_owed: f32,
+    /// Pixels the stream of a clumped pour has run since its last clump fell due, and the clumps so far, which draws
+    /// each one's size and outline (ADR 0100, `clumps.rs`).
+    clump_run: f32,
+    clumps: u64,
     /// The speed the hose hands its particles this tick, zero without it: the substeps are sized for at least this,
     /// since the fastest speed read back comes from a tick before the particles were in.
     jet_speed: f32,
@@ -340,6 +345,8 @@ impl Live {
             placed: Vec::new(),
             spawned: 0,
             jet_owed: 0.0,
+            clump_run: 0.0,
+            clumps: 0,
             jet_speed: 0.0,
             pour_source: settings.gpu.pour_source,
             stamps: bodies::Stamps::new(),

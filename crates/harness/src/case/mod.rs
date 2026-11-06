@@ -5,6 +5,7 @@
 pub mod air_look;
 #[cfg(feature = "gpu")]
 pub mod flats;
+pub mod flats_gel;
 pub mod flats_measure;
 pub mod measure;
 pub mod out;

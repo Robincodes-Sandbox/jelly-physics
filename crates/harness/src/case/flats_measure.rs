@@ -130,7 +130,7 @@ pub fn unit(name: &str) -> &'static str {
     if name.starts_with("view_ms:") {
         return "ms";
     }
-    NAMES.iter().find(|n| n.0 == name).map_or("", |n| n.1)
+    NAMES.iter().chain(super::flats_gel::NAMES).find(|n| n.0 == name).map_or("", |n| n.1)
 }
 
 /// A particle as (flat, x, y) in that flat's own pixels inside its walls; None outside every flat (taken by the
@@ -159,7 +159,7 @@ fn chosen<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (u32, f32, 
 }
 
 /// As `chosen`, with each particle's index.
-fn chosen_at<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (usize, (u32, f32, f32, f32))> + 'a {
+pub(super) fn chosen_at<'a>(s: &'a Sample, fl: &'a Filter) -> impl Iterator<Item = (usize, (u32, f32, f32, f32))> + 'a {
     s.parts.iter().enumerate().filter_map(move |(k, (p, m))| {
         if fl.material.is_some_and(|w| w != *m) {
             return None;
@@ -529,7 +529,7 @@ pub fn take(name: &str, s: &Sample, fl: &Filter) -> Result<f64, String> {
         "substeps" => f64::from(s.substeps),
         "non_finite" => s.parts.iter().filter(|(p, _)| p.iter().any(|v| !v.is_finite())).count() as f64,
         n if n == "cross_ms" || n == "sleep_ms" || n == "view_ms" || n.starts_with("view_ms:") => s.costs.iter().find(|c| c.0 == n).map_or(f64::NAN, |c| c.1),
-        other => return Err(format!("no flats measure {other}")),
+        other => return super::flats_gel::take(other, s, fl).ok_or(format!("no flats measure {other}")),
     })
 }
 
