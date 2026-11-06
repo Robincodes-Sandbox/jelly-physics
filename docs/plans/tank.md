@@ -126,6 +126,11 @@ force 59fc982) merged at 44845a1; the density fix 44ce0b1; the web build d4b8c42
   the merge, after it, and after the fix. Compaction (ADR 0102) is snow's, so sand still bears like a liquid (#240).
   The rut figure moved -0.248, -1.632, -0.013 m across the three, with the "untouched" reference surface moving
   3.89, 2.55, 3.86 m: the sand flowing into the pit dominates it, so it is not a measure until #240 lands.
+- **Browser**, branch viewer d4b8c42 (its wasm cmp-equal to origin/tank's): viewer-check clean on
+  https://pixel-game-4.projects.localhost/b/tank/ (webgpu, 119 fps, frame 8.2 ms, substeps 2, vmax 3.62 m/s) and
+  https://pixel-game-4.projects.localhost/b/tank/?scale=10&start=tankfield (121 fps, 8.2 ms, vmax 18.04 m/s); pad-check
+  85/85 at x1 and at x10, no MISS, no page errors (the RPG note "motor lit false" is master's too); tank-check all ok,
+  the viewer's round 11,486 N s (the x10 rifle row at 2,850 m/s, left as it is for Robin's call).
 
 ## Firing at x10
 
