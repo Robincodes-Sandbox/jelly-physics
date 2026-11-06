@@ -228,3 +228,4 @@ spray in depth): "all those six points, yes, good ... work on all that in the or
 - 6 Nov, Twin Peaks steam (#252): "steam should be the ability to pour out steam just like a liquid but gas. And thinking of Jeffries as a kettle lol". Steam pours from the pour tool as vapour, a nod to Phillip Jeffries the kettle.
 - 6 Nov, Twin Peaks purple sea (#252): "ooooh purple sea" then "give me that. and it has a sort of self sustaining wave action". A simulated sea that keeps waving (wave maker), with a purple-sky backdrop.
 - 6 Nov, purple sea look: "it's liminally purple and sort of darkly tinted". Dark, desaturated, barely purple; not bright violet.
+- 6 Nov: "give me 5 actually steam and purple ocean (see if you can find out what its called in lore)". Twin Peaks mode has five places; the lore has no name, reviews call it "the purple sea" (The Return, Part 3).
