@@ -16,6 +16,7 @@ use web_sys::HtmlCanvasElement;
 
 mod game_probe;
 mod laser;
+mod objects;
 mod strike;
 mod tank;
 

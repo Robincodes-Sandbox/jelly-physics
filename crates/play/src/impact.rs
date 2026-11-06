@@ -7,16 +7,22 @@ use std::collections::HashMap;
 
 mod cells;
 mod crater;
+mod exchange;
 mod muzzle;
+mod object;
 mod puff;
 mod push;
 mod spray;
-use cells::{hit, quad, sparks, take};
+mod surface;
+use cells::{hit, quad, spark_count, sparks, take};
 pub use crater::Carved;
+pub use exchange::{Exchange, LiquidContact, liquid_exchange};
 pub use muzzle::muzzle_blast;
+pub use object::{ContactStrike, object_strike};
 pub use puff::{PUFF, smoke};
 use push::{Loss, Pushes, crown_share, hand_over, share};
 pub use spray::{FRAG, FRAGS_MAX};
+pub use surface::{CRITICAL_STOKES, Coating, CoatingRead, SurfaceCapture, SurfaceContact, SurfaceExchange, coating, surface_exchange, wet_stokes};
 
 /// Fastest a thrown particle leaves an impact, m/s: it rises 1.8 m, inside the demo world, and the solver takes it in
 /// few substeps.
@@ -77,9 +83,14 @@ const MARCH_PER_PX: f32 = 2.0;
 const MARCH_MAX: f32 = 4000.0;
 /// Pixels either side the surface normal is taken over.
 const NORMAL_RADIUS_PX: i32 = 2;
-/// Sparks a round stopping on what nothing breaks throws, and a ricochet.
-const SPARKS_STOP: usize = 18;
-const SPARKS_RICOCHET: usize = 8;
+/// Sparks (pixel-game-4#206): a material's `sparks_per_hit` is the mean count for this much energy dissipated on it,
+/// a 5.56 mm round's whole (4 g at 900 m/s, data/guns.toml), and a strike throws in proportion to what it dissipates
+/// there: the flecks are heated by the plastic work and fracture of the impact, all of the kinetic energy that is lost
+/// (Finney et al. 2013, "A study of ignition by rifle bullets", USDA RMRS-RP-104, eq. 4 and p. 3), so a pistol round
+/// throws a third of a rifle round's and a glance only its share.
+const SPARK_REF_J: f32 = 0.5 * 0.004 * 900.0 * 900.0;
+/// How far one strike's count strays either way from its mean, as a share of it, before the draw rounds it.
+const SPARK_COUNT_SPREAD: f32 = 0.4;
 /// Half the cone sparks leave in, rad, and their speeds, m/s: `SPARK_MIN_M_S` plus a draw of up to `SPARK_DRAW_M_S`.
 const SPARK_SPREAD_RAD: f32 = 0.8;
 const SPARK_MIN_M_S: f32 = 4.0;
@@ -90,7 +101,7 @@ const SPARK_DRAW_M_S: f32 = 10.0;
 /// [`EJECT_MAX_M_S`] of any pixel in sand; where it does, the clip is counted (`Strike::clipped_ns`).
 const SHARE_RADIUS_PX: f32 = 10.0;
 /// The same in liquid: the cavity is a few calibres wide, and a liquid's pressure solve spreads what it is given.
-const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
+pub(crate) const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
 /// Share of the energy a round loses that goes into the matter's outward motion (the cavity opening, the grains
 /// shoved aside) as kinetic energy; the rest is plastic work, compaction and heat, which the solver's own friction and
 /// viscosity take. Grains and liquid: a cavity in water carries about half in the outflow (Truscott et al. 2014).
@@ -153,6 +164,10 @@ pub struct Impacts {
 /// One march's answer: where the round ends and its velocity, zero once stopped, and what it did on the way.
 #[derive(Clone, Debug, Default)]
 pub struct Strike {
+    pub capture: Option<SurfaceCapture>,
+    /// The hard-surface exchange (restitution, Coulomb friction) resolved the contact, rather than a Poncelet bore.
+    pub surface: bool,
+    pub film_exhausted: u32,
     pub end: [f32; 4],
     /// Six numbers an event: kind ([`CHIP`], [`SPARK`], [`DUST`], [`WAKE`], [`FRAG`] or [`PUFF`]), then its five.
     pub events: Vec<f32>,
@@ -251,7 +266,7 @@ fn coefficients(kind: Kind) -> (f32, f32) {
 /// Grace and Weber 1978), re-evaluated as the round slows, times a nose factor that falls from 1 at Re 10 to
 /// `CD_LIQUID / 0.44` at Re 3000 and above, so that water at rifle speed gives [`CD_LIQUID`]. Re = rho v d / mu.
 pub fn liquid_cd(speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
-    let re = (rho * speed * diameter_m / mu.max(1e-6)).max(1e-3);
+    let re = (rho * speed * diameter_m / mu.max(1e-6)).max(exchange::RE_FLOOR);
     let sphere = if re < 1000.0 { 24.0 / re * (1.0 + 0.15 * re.powf(0.687)) } else { 0.44 };
     let t = ((re.log10() - 1.0) / 2.5).clamp(0.0, 1.0);
     sphere * (1.0 - t * (1.0 - CD_LIQUID / 0.44))
@@ -300,6 +315,7 @@ pub fn strike_wet(
     let mut pushes = Pushes::new();
     let cap = if im.push_px == 0 { PUSH_MAX_PX } else { im.push_px.min(PUSH_MAX_PX) };
     let mut entry: Option<Entry> = None;
+    let mut entry_mat = 0u16;
     let mut wet_entry: Option<((f32, f32), (f32, f32))> = None;
     let mut wet_last: Option<((f32, f32), u16)> = None;
     let mut solid_steps = 0usize;
@@ -337,10 +353,19 @@ pub fn strike_wet(
                 }
                 wet.len_m += dl;
                 let tumbling = wet.entry_m_s >= TUMBLE_ENTRY_M_S && wet.len_m >= YAW_CALIBRES * diameter_m;
-                let (cd, area) = if tumbling { (CD_TUMBLE, area0 * TUMBLE_AREA) } else { (liquid_cd(speed, diameter_m, rho, mu), area0) };
-                let was = speed;
-                speed = poncelet_speed(speed, dl, mass_kg, area, rho, 0.0, cd);
-                let lost = 0.5 * mass_kg * (was * was - speed * speed);
+                let exchange = liquid_exchange(LiquidContact {
+                    speed_m_s: speed,
+                    distance_m: dl,
+                    mass_kg,
+                    diameter_m,
+                    area_m2: area0,
+                    density_kg_m3: rho,
+                    viscosity_pa_s: mu,
+                    tumbling,
+                    near_surface: wet.len_m < SHARE_RADIUS_LIQUID_PX * s,
+                });
+                speed = exchange.speed_m_s;
+                let lost = exchange.lost_j;
                 out.wet_j += lost;
                 energy = 0.5 * mass_kg * speed * speed;
                 if wet_entry.is_none() {
@@ -361,11 +386,11 @@ pub fn strike_wet(
                     Loss {
                         at: (px, py),
                         d: (dx, dy),
-                        dp: mass_kg * (was - speed),
+                        dp: exchange.momentum_n_s,
                         de: lost,
                         radius: SHARE_RADIUS_LIQUID_PX,
                         radial_share: RADIAL_SHARE_LIQUID,
-                        crown: crown_share(wet.len_m < SHARE_RADIUS_LIQUID_PX * s, was, diameter_m, rho, mu),
+                        crown: exchange.crown_share,
                         extrude: false,
                     },
                 );
@@ -381,7 +406,8 @@ pub fn strike_wet(
         let cos_i = -(dx * nx + dy * ny);
         if c.kind == Kind::Ground && (pa <= 0.0 || (pa >= HARD_PA && cos_i < GLANCE_DEG.to_radians().sin())) {
             if pa <= 0.0 && cos_i > STOP_COS {
-                sparks(&mut out.events, draws, (px, py), (nx, ny), SPARKS_STOP);
+                let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), energy);
+                sparks(&mut out.events, draws, (px, py), (nx, ny), n, c.material);
                 out.glanced_j += energy;
                 speed = 0.0;
                 px = ox;
@@ -395,11 +421,13 @@ pub fn strike_wet(
             let before = energy;
             energy = 0.5 * mass_kg * speed * speed;
             out.glanced_j += before - energy;
-            sparks(&mut out.events, draws, (ox, oy), (dx, dy), SPARKS_RICOCHET);
+            let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), before - energy);
+            sparks(&mut out.events, draws, (ox, oy), (dx, dy), n, c.material);
             if pa > 0.0 {
                 // The glance chips the surface under it: what it lost is the dent's energy.
                 if entry.is_none() {
                     entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+                    entry_mat = c.material;
                 }
                 let de = (before - energy) * 0.5;
                 hit(m, im, draws, &mut out.events, (cx, cy), de, (nx, ny), (dx, dy));
@@ -420,6 +448,7 @@ pub fn strike_wet(
         out.spent_j += lost;
         if entry.is_none() {
             entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+            entry_mat = c.material;
         }
         solid_steps += 1;
         if c.kind == Kind::Grains {
@@ -468,10 +497,10 @@ pub fn strike_wet(
     hand_over(m, &pushes, &mut out, wet_entry);
     if let Some((at, n, _)) = entry {
         stain(m, at, STAIN_PX, SCORCH_TRACK);
-        // A round that found nothing loose to push still shows where it landed.
-        if out.events.is_empty() && pushes.is_empty() {
-            sparks(&mut out.events, draws, at, n, SPARKS_RICOCHET);
-        }
+        // What it spent boring in throws sparks from the entry by what it met, whatever else the strike broke or pushed
+        // (#206): the glances' and stops' sparks are counted where they happen, from the energy they left at the face.
+        let k = spark_count(draws, m.props(entry_mat).map_or(0.0, |p| p.sparks_per_hit), out.spent_j);
+        sparks(&mut out.events, draws, at, n, k, entry_mat);
     }
     if let Some(((from, _), (to, liquid))) = wet_entry.zip(wet_last) {
         out.events.extend_from_slice(&[WAKE, from.0, from.1, to.0, to.1, f32::from(liquid)]);
@@ -546,9 +575,11 @@ type Entry = ((f32, f32), (f32, f32), (f32, f32));
 /// The surface's outward normal at (x, y) from the empty pixels around it, else back along the path.
 fn normal(m: &impl Matter, x: i32, y: i32, dx: f32, dy: f32) -> (f32, f32) {
     let (mut nx, mut ny) = (0.0f32, 0.0f32);
+    let ground = cell(m, x, y).kind == Kind::Ground;
     for j in -NORMAL_RADIUS_PX..=NORMAL_RADIUS_PX {
         for i in -NORMAL_RADIUS_PX..=NORMAL_RADIUS_PX {
-            if cell(m, x + i, y + j).kind == Kind::Empty {
+            let neighbour = cell(m, x + i, y + j).kind;
+            if if ground { neighbour != Kind::Ground } else { neighbour == Kind::Empty } {
                 nx += i as f32;
                 ny += j as f32;
             }

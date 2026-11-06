@@ -4,7 +4,7 @@
 // the frames, the debris (particles leaving at 1.5 m/s or more above the entry's old surface): how many, their speed and
 // the angle of their velocity against the normal and against the incoming direction reflected about it; from the rest
 // copy, the crater the forces left (pixels emptied within 15 px of the entry) and the matter's count.
-// node tools/guns-probe.mjs <url> [material=sand] [gun=rifle] [aim_deg_below_horizontal=30] [shots=1] [mode=pile|water]
+// node tools/guns-probe.mjs <url> [material=sand] [gun=rifle] [aim_deg_below_horizontal=30] [shots=1] [mode=pile|water|objects] [out-dir]
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
@@ -12,6 +12,12 @@ const { chromium } = require('playwright');
 const [url, material = 'sand', gun = 'rifle', belowArg = '30', shotsArg = '1', mode = 'pile'] = process.argv.slice(2);
 if (!url) { console.log('node tools/guns-probe.mjs <url> [material] [gun] [deg below horizontal] [shots] [pile|water]'); process.exit(2); }
 const below = Number(belowArg), shots = Number(shotsArg);
+// Keep this entry point visible to the shared gpuwait process check.
+if (mode === 'objects') {
+  const { recordObjects } = await import('./objects-record.mjs');
+  await recordObjects({ url, material, gun, below, out: process.argv[8] ?? 'target/objects-record' });
+  process.exit(0);
+}
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
@@ -30,7 +36,7 @@ try {
   await page.waitForTimeout(mode === 'water' ? 6000 : 4000);
   await page.mouse.up();
   await page.keyboard.press('KeyX');
-  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5', rocket: 'Digit6' }[gun]);
+  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5', rpg: 'Digit6', rocket: 'Digit6' }[gun]);
   // The hose's angle: 90 is level to the right, so below the horizontal is 90 - below.
   const want = 90 - below;
   const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));

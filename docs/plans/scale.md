@@ -13,6 +13,10 @@ tank battlefield.
   scale it now reads, so every load threw; renamed `zoom`). Gate green at 2fc4025 (193 tests); viewer-check clean at
   x1, x10 and x100 on https://pixel-game-4.projects.localhost/b/scale/?scale=10. x1 is bit-for-bit against the branch base (bdc15a2) on the 144 GPU cases that are deterministic run to
   run; the other 44 differ between two runs of the same binary and keep their pass and fail.
+- 6 Nov, merge of master (79 commits: world objects ADR 0096, compaction ADR 0102, debris and sparks on motion.js):
+  1a44916. motion.js's `PX_M`, `GRAV_PX`, `V_REST_PX` are live bindings set by `setPixel(px)` from the Guns made for a
+  view, so debris, sparks and dust fly in the scaled pixel. `at_scale` takes the object row (mass units k^3 exactly,
+  length and arming k, fuze delay and self-destruct sqrt(k)) and the motor's `propellant_units` (k^3 in integers).
 - Open: #228 oil under water never rises from x5 up (x2 and x3 pass); #220 the overlay's `PX_M` at high and ultra; the body face
   cap for vehicles (below).
 - `source /tmp/bb-wait.sh` sets `k` (gpuwait's counter): never use `k` as a loop variable around it.

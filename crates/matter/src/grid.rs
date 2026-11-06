@@ -42,6 +42,10 @@ pub struct Mac {
     pub cell: Vec<u8>,
     pub occupancy: Vec<f32>,
     pub rho: Vec<f32>,
+    /// The density a cell weighs at in the column's weight (ADR 0102): `rho`, but a cell with compacted grains in it
+    /// counts its mass over the larger of its grains' volume and the lesser of their loose volume and the cell. A
+    /// column that has compacted but not yet fallen weighs what it holds, not its grains' density over its old height.
+    pub heft: Vec<f32>,
     pub granular: Vec<bool>,
     pub sin_phi: Vec<f32>,
     pub cohesion_pa: Vec<f32>,
@@ -59,6 +63,8 @@ pub struct Mac {
     pub vspan: Vec<(usize, usize)>,
     cmass: Vec<f32>,
     cvol: Vec<f32>,
+    /// The cell's particles' volume loose, before compaction.
+    lvol: Vec<f32>,
     gmass: Vec<f32>,
     /// Density of the first particle seen in each cell this substep, 0 for none.
     first_rho: Vec<f32>,
@@ -136,10 +142,10 @@ impl Mac {
         resize(&mut self.uvalid, nu, false);
         resize(&mut self.vvalid, nv, false);
         resize(&mut self.cell, nc, AIR);
-        for v in [&mut self.occupancy, &mut self.rho, &mut self.sin_phi, &mut self.cohesion_pa, &mut self.viscosity_pa_s, &mut self.p] {
+        for v in [&mut self.occupancy, &mut self.rho, &mut self.heft, &mut self.sin_phi, &mut self.cohesion_pa, &mut self.viscosity_pa_s, &mut self.p] {
             resize(v, nc, 0.0);
         }
-        for v in [&mut self.cmass, &mut self.cvol, &mut self.gmass, &mut self.first_rho] {
+        for v in [&mut self.cmass, &mut self.cvol, &mut self.lvol, &mut self.gmass, &mut self.first_rho] {
             resize(v, nc, 0.0);
         }
         resize(&mut self.granular, nc, false);
@@ -191,7 +197,8 @@ impl Mac {
 
     /// Solid pixels from the world: every world pixel is fixed, terrain and settled matter alike (ADR 0019); cells from
     /// solids and particle volume; per-cell density and grain constants.
-    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams) {
+    /// `ratio` is per particle its volume over a loose pixel's (ADR 0102).
+    pub fn classify(&mut self, world: &World, table: &Table, params: &crate::MatterParams, ratio: &[f32]) {
         let w = 2 * self.nx;
         // Chunk by chunk over the overlap with the box, a row slice at a time; `solid_px` starts false.
         let fixed: Vec<bool> = (0..=table.len()).map(|m| m != 0).collect();
@@ -236,7 +243,8 @@ impl Mac {
                 self.mixed[c] = true;
             }
             self.cmass[c] += p.mass_kg[k];
-            self.cvol[c] += vol;
+            self.cvol[c] += vol * ratio.get(k).copied().unwrap_or(1.0);
+            self.lvol[c] += vol;
             if let Some(m) = rated {
                 // The strain rate from this substep's scatter, as viscosity_mu.wgsl.
                 let gd = self.scattered_rate(p.x_m[k], p.y_m[k]);
@@ -258,6 +266,7 @@ impl Mac {
                 let solid = [(0, 0), (1, 0), (0, 1), (1, 1)].iter().filter(|(a, b)| self.solid_px[(2 * j + b) * w + 2 * i + a]).count();
                 self.occupancy[c] = self.cvol[c] / cell_vol;
                 self.rho[c] = if self.cvol[c] > 0.0 { self.cmass[c] / self.cvol[c] } else { 0.0 };
+                self.heft[c] = if self.cvol[c] < self.lvol[c] { self.cmass[c] / self.cvol[c].max(self.lvol[c].min(cell_vol)) } else { self.rho[c] };
                 if self.cmass[c] > 0.0 {
                     self.viscosity_pa_s[c] /= self.cmass[c];
                 }

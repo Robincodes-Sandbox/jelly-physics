@@ -24,7 +24,7 @@ import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
 import { dropdown } from './dropdown.js';
-import { Guns, ORDER as GUN_ORDER } from './guns.js';
+import { Guns, ORDER as GUN_ORDER, canon as gunCanon } from './guns.js';
 import { watts } from './laser.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
@@ -132,7 +132,7 @@ const FACTS = {
   water: ['water', '1000 kg/m³ · boils at 100 C'], sand: ['sand', '1600 kg/m³ · heaps at 33°'],
   oil: ['oil', '830 kg/m³ · floats on water'], lava: ['lava', '2700 kg/m³ · 1150 C, crusts'],
   gravel: ['gravel', '1800 kg/m³ · heaps at 40°'], soil: ['soil', '1300 kg/m³ · heaps at 30°'],
-  snow: ['snow', '300 kg/m³ · melts at 0 C'], honey: ['honey', '1420 kg/m³ · 7.4 Pa s, 7400x water'],
+  snow: ['snow', '300 kg/m³ · melts at 0 C'], honey: ['honey', '1420 kg/m³ · 30 Pa s, 30000x water'],
   tar: ['tar', '1030 kg/m³ · 10⁵ Pa s, barely moves'], brine: ['brine', '1100 kg/m³ · sinks in water'],
   crude: ['crude', '900 kg/m³ · 0.5 Pa s, floats'], ice: ['ice', '917 kg/m³ · floats, melts at 0 C'],
   salt: ['salt', '1200 kg/m³ · dissolves in water'], turf: ['turf', '1150 kg/m³ · roots hold it'],
@@ -179,7 +179,7 @@ const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
-  if (m === 'gun') return String(GUN_ORDER.indexOf(name) + 1 || '');
+  if (m === 'gun') return String(GUN_ORDER.indexOf(gunCanon(name)) + 1 || '');
   // A palette key shows its digit only; the shift mark is the tile's own (data-shift).
   const i = slotOf(name);
   return i < 0 ? '' : String((i + 1) % 10);
@@ -530,7 +530,7 @@ async function start(bytes) {
       (x, y, f) => view && SCALE >= 10 && control.tank(view, x, y, f));
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
-  $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY); if (!view) draw();
+  $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE); if (!view) draw();
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
 const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])];

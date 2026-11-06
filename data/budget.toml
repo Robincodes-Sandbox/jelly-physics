@@ -19,7 +19,7 @@ friction = 3.0           # ADR 0044: 0.4 from the reserve for the Mohr-Coulomb d
 viscosity = 0.6           # ADR 0047: 0.1 from the reserve for the stiff faces before the projection
 view = 0.27              # ADR 0074: 0.02 from the reserve for gas_draw over the fire and smoke slots, only while heat is on
 bodies = 0.3             # ADR 0041, 0042: faces, the coupling in the solve, force, push-out; 0.21 in the plank pour
-heat = 0.12              # ADR 0045: gather, conduct, hand back once a tick; 0 while nothing is off 20 C. ADR 0074: 0.02 from the reserve for gas_move
+heat = 0.13              # ADR 0096: 0.01 from reserve for bounded object/environment exchange and its <=4 KiB asynchronous readback
 air = 0.15               # ADR 0052: the air grid in the heat pass, once a tick, a fixed grid at a quarter of the matter's cells; 0.10 in the lava pour (busy GPU)
 sleep = 0.10             # ADR 0050 stage B: still, decide, commit once a tick, from the reserve; 0.05 to 0.14 on a loaded machine (load 95)
-reserve = 0.01           # unallocated: reactions draw on this first
+reserve = 0.0            # ADR 0096: object/environment exchange takes the last 0.01; measure before adding another pass
