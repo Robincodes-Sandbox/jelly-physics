@@ -1,6 +1,26 @@
 # State
 
-## Now (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
+## Now (6 Nov, 11:45): Codex stopped at its limit; eight branches in flight, week at 4% of a 16% cap
+
+- Merged today: palette as a vertical list (#205, d9db992), lodge backdrop (#203, 24a45bf), the one-physical-system
+  audit (#208, aa9413a: docs/audits/2026-11-06-one-physical-system.md).
+- Direction (Robin, 6 Nov): everything that moves is one physical system (#208): drag and buoyancy in liquids,
+  capture in honey and tar (wet Stokes number), bounce off bare walls, heat both ways. Codex took the addendum on
+  `objects` (78bb572 shared liquid drag and entry crown, 8250fa7 coated-wall capture) then hit its usage limit; a
+  Claude agent is finishing slice 1b there (GPU evidence, #207 grenade into liquid, merge). 1c-1g wait for Codex.
+- Running (hand-over in docs/plans/<branch>.md each): `compaction` (#180), `debris` (#206 sparks and debris as
+  objects), `spray` (#179 perf runs), `wetting` M2 final checks (#193), `bodyvisc` (#209 bodies feel viscosity),
+  `twinpeaks` round two (#204 crude for oil, garmonbozia, #212 name card, #213 isometric lodge from The Return
+  stills), `objects` (1b finish).
+- Waiting on Robin's look: `spawntemp` (#198, https://pixel-game-4.projects.localhost/b/spawntemp/), `twinpeaks`
+  (#204, https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks), `debris`, `hdr`, `wetting`, `cohesion`, `spray`.
+- Queued: #215 splashes too big for a 3D-looking world (voice note 2026-11-06-113334; design spike for an
+  out-of-plane loss), #210 body heat and ignition. Parked: #214 fabric (Robin: nice to have).
+- Tidy: 39 worktrees of merged branches removed (13 -> 17 GB free); one with untracked files kept
+  (.claude/worktrees/agent-a539f2ab18132837b, branch backdrop). /tmp/bb-wait.sh gpubusy now ignores shell lines
+  (a runner whose own command line named inspect waited on itself for 37 min).
+
+## Earlier (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
 
 - Robin's voice note 2026-11-06-100756 sets the order: compression first (#180: snow compacts a lot, sand barely),
   vehicles (Codex, `objects`), and a Twin Peaks backdrop (#203) plus a `?twinpeaks` mode with four materials (#204:
