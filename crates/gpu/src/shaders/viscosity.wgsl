@@ -1,10 +1,10 @@
 // Implicit viscosity for thick liquids, jp-matter's viscosity.rs on the GPU (ADR 0039): backward Euler on each
 // velocity component, rho u* + k sum mu (u* - u_n) = rho u, k = dt / h^2, over the faces of liquid whose viscosity
-// passes viscosity_min_pa_s. A neighbour face on terrain holds zero (no slip); one outside the viscous liquid is left
-// out (stress free). Red-black Gauss-Seidel in place: faces of a component with (i + j) even, then odd, both
-// components in one dispatch since their rows never meet.
-struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
-@group(0) @binding(2) var<storage, read_write> parts: array<Part>;
+// passes viscosity_min_pa_s. A neighbour face on ground holds zero (no slip), one on a body the body's velocity there
+// (visc_wall.wgsl); one outside the viscous liquid is left out (stress free). Red-black Gauss-Seidel in place: faces
+// of a component with (i + j) even, then odd, both components in one dispatch since their rows never meet.
+// After visc_wall.wgsl. Each cell's terrain word (ground.rs), for whose wall a face is.
+@group(0) @binding(2) var<storage, read_write> solid: array<u32>;
 @group(0) @binding(3) var<storage, read_write> count: array<u32>;
 @group(0) @binding(4) var<storage, read_write> kind: array<u32>;
 @group(0) @binding(5) var<storage, read_write> cell: array<i32>;
@@ -16,7 +16,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Per cell, two sums of mass times viscosity, masses relative to the reference's pixel (viscosity_mu.wgsl): the
 // particles up to SPLIT Pa s at VFX, those above at mats[0].z.
 @group(0) @binding(9) var<storage, read_write> vsum: array<atomic<i32>>;
-// Per face: [viscosity, 0 where the face is not solved | velocity before the solve | the residual, debug only].
+// Per face: [viscosity, 0 where the face is not solved | velocity before the solve | the residual, debug only], then
+// a row a body (visc_wall.wgsl `body_row`).
 @group(0) @binding(10) var<storage, read_write> fv: array<f32>;
 // Per material id, as viscosity_mu.wgsl reads them; slot 0 holds (the minimum, the reference density, the scale of
 // the second sum, _).
@@ -24,7 +25,6 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 
 const VFX: f32 = 4096.0;
 
-fn nf() -> u32 { return nu() + nv(); }
 fn kind_at(i: i32, j: i32) -> u32 {
     if (i < 0 || j < 0 || i >= i32(P.nx) || j >= i32(P.ny)) { return AIR; }
     return kind[u32(j) * P.nx + u32(i)];
@@ -36,16 +36,6 @@ fn cell_mu(i: i32, j: i32) -> f32 {
     let m = f32(count[c]) + f32(cell[c]) / FX;
     let sum = f32(atomicLoad(&vsum[2u * c])) / VFX + f32(atomicLoad(&vsum[2u * c + 1u])) / mats[0].z;
     return select(0.0, sum / m, m > 0.0);
-}
-// The face's lattice position and the two cells beside it: u faces (i, j) between (i - 1, j) and (i, j), v faces
-// between (i, j - 1) and (i, j). Returns (i, j, lattice width, lattice height).
-fn lattice(f: u32) -> vec4<i32> {
-    if (f < nu()) { return vec4<i32>(i32(f % (P.nx + 1u)), i32(f / (P.nx + 1u)), i32(P.nx + 1u), i32(P.ny)); }
-    let e = f - nu();
-    return vec4<i32>(i32(e % P.nx), i32(e / P.nx), i32(P.nx), i32(P.ny + 1u));
-}
-fn behind(f: u32, l: vec4<i32>) -> vec2<i32> {
-    return select(vec2<i32>(l.x, l.y - 1), vec2<i32>(l.x - 1, l.y), f < nu());
 }
 fn wall(f: u32) -> bool {
     let l = lattice(f);
@@ -89,23 +79,6 @@ fn faces(@builtin(global_invocation_id) id: vec3<u32>) {
     fv[nf() + f] = vel[f];
 }
 
-// The pull of a terrain face along the flow, in units of k mu. Twice the cell's where the liquid above is solved too
-// (the ghost holds -u). A film on the floor thinner than a cell (no solved face above) shears across its own
-// thickness H, not the cell's: lubrication's wall stress 3 mu u / H^2, H the fill of the two cells beside the face
-// at four particles a full cell, held to a quarter cell at least.
-fn wall_pull(f: u32, l: vec4<i32>, base: i32, n: i32) -> f32 {
-    if (f >= nu() || n != 2) { return 2.0; }
-    if (l.y + 1 < l.w && fv[u32(base + (l.y + 1) * l.z + l.x)] > 0.0) { return 2.0; }
-    let b = behind(f, l);
-    var full = 0.0;
-    for (var s = 0; s < 2; s++) {
-        let i = select(l.x, b.x, s == 0);
-        if (i >= 0 && i < i32(P.nx)) { full += f32(count[u32(l.y) * P.nx + u32(i)]); }
-    }
-    let phi = clamp(full / 8.0, 0.25, 1.0);
-    return max(2.0, 3.0 / (phi * phi));
-}
-
 // A solved face's row as (sum, diagonal): its value is sum / diagonal once its neighbours hold still.
 fn row(f: u32, mu: f32, l: vec4<i32>) -> vec2<f32> {
     let k = P.dt / (P.h * P.h);
@@ -129,8 +102,12 @@ fn row(f: u32, mu: f32, l: vec4<i32>) -> vec2<f32> {
             // No slip at the terrain's face. Along the wall (u above or below, v beside) the neighbour's position is
             // a cell inside the terrain but the wall is half a cell away: the ghost holds -u, twice the pull. Across
             // it the neighbour is the wall's own face, holding zero a cell away.
+            // A body's wall moves: the ghost holds 2 U - u along, the wall's face U across.
             let along = (f < nu()) == (n >= 2);
-            diag += k * mu * select(1.0, wall_pull(f, l, base, n), along);
+            let a = k * mu * select(1.0, wall_pull(f, l, base, n), along);
+            diag += a;
+            let o = owner(g);
+            if (o >= 2u) { sum += a * dot(link_j(f, g, along, o - 2u), body_x(o - 2u)); }
         }
     }
     return vec2<f32>(sum, diag);

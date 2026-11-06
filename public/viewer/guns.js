@@ -8,6 +8,8 @@
 
 import { drawObjects } from './objects.js';
 import { Debris } from './debris.js';
+import { Sparks } from './sparks.js';
+import { Field, move } from './motion.js';
 import { Laser, watts } from './laser.js';
 
 // The palette order; the hand grenade is the blast demo's, not offered here. The laser is a beam, not a guns.toml row.
@@ -23,20 +25,23 @@ const TRACER_PX = 60, TRACER_S = 0.06, FLASH_S = 0.05, SPARK_S = 0.15;
 // Tracer: a 1 px core with a bright 3 px head, a faint 3 px air-disturbance line along the whole path, and a few 1 px sparks
 // left along it. Muzzle flash: two frames, a white core, 3 to 5 petals biased along the aim, a wide faint light pulse.
 // Practice taken from docs/plans/weapons.md "Tracer and muzzle flash" (sources there).
-const TRACER_HEAD_PX = 3, TRACER_SPARKS = [3, 5], FLASH_PETALS = [3, 5], PULSE_PX = 34;
+// Few and short (Robin, 6 Nov 2026, #206: "far too many of them"); one on matter is not drawn.
+const TRACER_HEAD_PX = 3, TRACER_SPARKS = [1, 2], FLASH_PETALS = [3, 5], PULSE_PX = 34;
 // The muzzle flash: sparks in a cone along the aim, px/s and s, and the smoke puff after it.
-const FLASH_SPARKS = [4, 6], FLASH_CONE = 0.35, FLASH_SPEED = [160, 380], FLASH_LIFE = [0.1, 0.25];
+const FLASH_SPARKS = [1, 3], FLASH_CONE = 0.35, FLASH_SPEED = [160, 380], FLASH_LIFE = [0.08, 0.2];
 // World pixel size, m: dust speeds come from the engine in m/s.
 const PX_M = 0.015;
-// Dust where a crater is dug: a grain of the hit material's colour, flying with the velocity the engine gave it.
-const DUST_LIFE = 0.6, DUST_MAX = 160, DUST_GRAV = 650;
-// A round through water reports a thousand wake events; only this many are drawn at once.
+// Dust where a crater is dug: a grain of the hit material's colour, flying with the velocity the engine gave it, by
+// motion.js's drag and gravity for a medium sand grain of DUST_M (Wentworth 1922: medium sand 0.25 to 0.5 mm). It does
+// not bounce or sink: where it meets matter or a liquid it stops, and it lives DUST_LIFE, fading over its last DUST_FADE_S
+// (Robin, 6 Nov 2026: "stay for a few seconds before fading slowly; those particles don't need to interact with anything").
+const DUST_M = 0.0005, DUST_LIFE = [3, 4], DUST_FADE_S = 2, DUST_MAX = 160;
+// Hit marks and the muzzle's and tracer's flecks drawn at once, at most.
 const SPARK_MAX = 400;
 // Bubble motion and surface bursts belong to jp-play. These are only marker sizes.
 const BUBBLE_MIN_PX = 0.5, POP_S = 0.06;
-// Fragments (event kind 5, #166) and their dust: VISUAL ONLY, flown and drawn by debris.js. Steel's sparks (kind 2)
-// fly and fall under gravity and a light drag here.
-const GRAV_PX = 9.81 / 0.015;
+// Fragments (event kind 5, #166) and impact sparks (kind 2, #206): VISUAL ONLY, flown and drawn by debris.js and
+// sparks.js over one shared Field, by motion.js's laws.
 // A number in [0, 1) from an event's numbers: the overlay's jitter, so that drawing draws no randomness of its own.
 const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
 // Fire-aim line and muzzle in the tool's colour (cursor.js TOOL.gun).
@@ -50,7 +55,9 @@ export class Guns {
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
     for (const m of mats) this.rgb[m.id] = m.rgb;
-    this.debris = new Debris(view, w, ht, mats);
+    this.field = new Field(view, w, ht, mats);
+    this.debris = new Debris(view, this.field);
+    this.hot = new Sparks(view, this.field);
     this.laser = view.laser_row ? new Laser(view) : null;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'over gunlay';
@@ -73,7 +80,7 @@ export class Guns {
   // What the panel says of the gun picked.
   label(name = this.name) { return name === 'laser' ? `laser, ${watts(this.laser.power)} over ${this.laser.diameter} mm, held` : `${name}, ${this.row(name).rate} a second held`; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
-  busy() { return !!this.held || !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.bubbles.length > 0; }
+  busy() { return !!this.held || !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.hot.busy() || this.bubbles.length > 0; }
 
   // The press: the cursor is the muzzle and the shot goes now; held, the gun goes on firing at its rate.
   press(x, y, paused) {
@@ -112,7 +119,7 @@ export class Guns {
       const a = this.aim + (Math.random() - 0.5) * 2 * FLASH_CONE;
       const v = (FLASH_SPEED[0] + Math.random() * (FLASH_SPEED[1] - FLASH_SPEED[0])) * size;
       const life = FLASH_LIFE[0] + Math.random() * (FLASH_LIFE[1] - FLASH_LIFE[0]);
-      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: life, life, hot: true });
+      this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: life, life, hot: true });
     }
   }
 
@@ -134,7 +141,18 @@ export class Guns {
         }
       }
     }
+    const F = this.field;
+    F.tick(dt, this.debris.wants() || this.hot.wants() || this.dust.some((d) => !d.stop), this.debris.fresh() || this.hot.fresh());
     this.debris.step(dt);
+    this.hot.step(dt);
+    for (const d of this.dust) {
+      if (d.stop || !F.occ) continue;
+      // A grain thrown from inside the crater's face flies out unchecked, and is drawn once it is in the open.
+      if (!d.out && !F.open(d.x, d.y)) { d.vy -= 9.81 / PX_M * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.t = Math.min(d.t, 1.5); continue; }
+      d.out = true;
+      const r = move(F, d, dt);
+      if (r.hit || r.wet || !F.open(d.x, d.y)) { d.stop = true; d.vx = d.vy = 0; }
+    }
     this.fly();
     const bubbles = JSON.parse(this.view.bubbles());
     if (bubbles.version !== 1) throw new Error('bubble snapshot version');
@@ -172,8 +190,8 @@ export class Guns {
       this.tracers.push(trc);
       const ns = TRACER_SPARKS[0] + Math.floor(Math.random() * (TRACER_SPARKS[1] - TRACER_SPARKS[0] + 1));
       for (let q = 0; q < ns && this.sparks.length < SPARK_MAX; q++) {
-        const u = Math.random();
-        this.sparks.push({ x: x0 + (out[0] - x0) * u + (Math.random() - 0.5) * 2, y: y0 + (out[1] - y0) * u + (Math.random() - 0.5) * 2, t: 0.05 + Math.random() * 0.08, tiny: true });
+        const u = Math.random(), sx = x0 + (out[0] - x0) * u + (Math.random() - 0.5) * 2, sy = y0 + (out[1] - y0) * u + (Math.random() - 0.5) * 2;
+        if (this.field.open(sx, sy)) this.sparks.push({ x: sx, y: sy, t: 0.05 + Math.random() * 0.08, tiny: true });
       }
       this.events(out, 4);
     }
@@ -185,7 +203,8 @@ export class Guns {
     for (let k = from; k + 5 < out.length; k += 6) {
       const kind = out[k];
       if (kind === 3) {
-        if (this.dust.length < DUST_MAX) this.dust.push({ x: out[k + 1], y: out[k + 2], vx: out[k + 3] / PX_M, vy: out[k + 4] / PX_M, rgb: this.rgb[out[k + 5]] ?? [200, 180, 140], t: DUST_LIFE * (0.6 + 0.4 * Math.random()) });
+        const u = hash(out[k + 1], out[k + 3], out[k + 4]);
+        if (this.dust.length < DUST_MAX) this.dust.push({ x: out[k + 1], y: out[k + 2], vx: out[k + 3] / PX_M, vy: out[k + 4] / PX_M, d: DUST_M, rho: this.field.rows[out[k + 5]]?.rho ?? 2600, rgb: this.rgb[out[k + 5]] ?? [200, 180, 140], t: DUST_LIFE[0] + (DUST_LIFE[1] - DUST_LIFE[0]) * u, stop: false, out: false });
         this.stats.dust = (this.stats.dust ?? 0) + 1;
         continue;
       }
@@ -193,10 +212,10 @@ export class Guns {
       if (kind === 5) { this.debris.add(out.subarray(k + 1, k + 6)); continue; }
       // A puff (a crater's fines, a muzzle's smoke): the engine's air has it already (strike.rs `fly`).
       if (kind === 6) { this.stats.puffs = (this.stats.puffs ?? 0) + 1; continue; }
-      if (kind === 2 && this.sparks.length < SPARK_MAX) {
-        const life = SPARK_S * (1.5 + 2 * hash(out[k + 1], out[k + 3], out[k + 4]));
-        this.sparks.push({ x: out[k + 1], y: out[k + 2], vx: out[k + 3] / PX_M, vy: out[k + 4] / PX_M, t: life, life, hot: true, fall: true });
+      if (kind === 2) {
+        this.hot.add(out.subarray(k + 1, k + 6));
         this.stats.struck++;
+        this.stats.sparks = (this.stats.sparks ?? 0) + 1;
         continue;
       }
       if (this.sparks.length < SPARK_MAX) this.sparks.push({ x: out[k + 1], y: out[k + 2], t: SPARK_S, hit: kind === 1 });
@@ -210,20 +229,15 @@ export class Guns {
     const real = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     const live = (a) => a.filter((e) => (e.t -= real) > 0);
-    for (const e of [...this.sparks, ...this.dust]) if (e.vx !== undefined && !e.fall) {
+    // The muzzle's flecks: burning grains of powder, gone in a fifth of a second, and at once where they meet matter.
+    for (const e of this.sparks) if (e.vx !== undefined) {
+      e.px = e.x; e.py = e.y;
       e.x += e.vx * real; e.y += e.vy * real;
-      if (e.rgb) e.vy -= DUST_GRAV * real;
-      else if (e.r) { e.r += 5 * real; e.vx *= 0.97; }
-      else { e.vx *= 0.96; e.vy *= 0.96; }
-    }
-    for (const e of this.sparks.filter((q) => q.fall)) {
-      // Quadratic drag in m: dv/dt = -k |v| v, with v in px/s, so k |v| PX_M per second; exact per step for the speed.
-      const sp = Math.hypot(e.vx, e.vy), f = 1 / (1 + (e.k ?? 0.4) * sp * PX_M * real);
-      e.vx *= f; e.vy = e.vy * f - GRAV_PX * real;
-      e.x += e.vx * real; e.y += e.vy * real;
+      e.vx *= 0.96; e.vy *= 0.96;
+      if (!this.field.open(e.x, e.y)) e.t = 0;
     }
     this.tracers = live(this.tracers); this.flashes = live(this.flashes); this.sparks = live(this.sparks); this.dust = live(this.dust);
-    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.sparks.length || this.dust.length || this.debris.busy() || this.bubbles.length;
+    const any = this.laser?.busy() || this.nades?.length || this.tracers.length || this.flashes.length || this.sparks.length || this.dust.length || this.debris.busy() || this.hot.busy() || this.bubbles.length;
     if (!any && !this.drawn) return;
     this.drawn = !!any;
     const g = this.canvas.getContext('2d');
@@ -281,17 +295,23 @@ export class Guns {
       g.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`; g.lineWidth = 0.5;
       g.beginPath(); g.arc(b.x, b.y, popping ? radius * 1.7 : radius, 0, 6.2832); g.stroke();
     }
+    // A grain's colour string is kept per fade step and the fill set only when it changes (as debris.js).
+    let style = null;
     for (const d of this.dust) {
-      g.fillStyle = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${Math.min(1, d.t * 4)})`;
+      if (!d.out) continue;
+      const q = Math.round(Math.min(1, d.t / DUST_FADE_S) * 64);
+      if (d.q !== q) { d.q = q; d.css = `rgba(${d.rgb[0]},${d.rgb[1]},${d.rgb[2]},${(q / 64).toFixed(3)})`; }
+      if (d.css !== style) g.fillStyle = style = d.css;
       g.fillRect(d.x - 0.5, d.y - 0.5, 1, 1);
     }
     this.debris.draw(g);
+    this.hot.draw(g);
     g.globalCompositeOperation = 'source-over';
     for (const s of this.sparks) {
       if (s.hot) {
         const k = Math.min(1, s.t / s.life);
         g.strokeStyle = `rgba(255,${Math.round(150 + 90 * k)},${Math.round(60 + 90 * k)},${Math.min(1, s.t * 10)})`; g.lineWidth = 0.7;
-        g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * 0.02, s.y - s.vy * 0.02); g.stroke();
+        g.beginPath(); g.moveTo(s.px, s.py); g.lineTo(s.x, s.y); g.stroke();
         continue;
       }
       if (s.tiny) { g.fillStyle = `rgba(255,235,170,${Math.min(1, s.t * 12)})`; g.fillRect(s.x - 0.5, s.y - 0.5, 1, 1); continue; }

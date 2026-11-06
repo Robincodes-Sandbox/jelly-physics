@@ -22,7 +22,7 @@ The master-level status below is inherited context, not the state of the objects
 - Direction (Robin, 6 Nov): everything that moves is one physical system (#208): drag and buoyancy in liquids,
   capture in honey and tar (wet Stokes number), bounce off bare walls, heat both ways. Codex took the addendum on
   `objects` (78bb572 shared liquid drag and entry crown, 8250fa7 coated-wall capture) then hit its usage limit; a
-  Claude agent is finishing slice 1b there (GPU evidence, #207 grenade into liquid, merge). 1c (grenade contact with grains, then RPG forces, #184 #186) goes to a Claude agent when 1b merges (Robin, 6 Nov); 1d-1g wait for Codex.
+  slice 1b is done on `objects` (5012754, gate green) but not merged: a grenade resting on the pool floor is pushed through it by a late liquid kick (#219, master's `Bodies::kick`), fixed on bodyvisc first, then oil-on-water high reruns and objects merges. Robin 6 Nov priorities: 1 a tank that drives (#223, at 15 cm once the scale spike lands), 2 proper rocket and grenade projectiles (1c, #186, first when 1b merges), 3 floating platforms that drop material when damaged (#224, branch platforms, running).
 - Running (hand-over in docs/plans/<branch>.md each): `compaction` (#180), `debris` (#206 sparks and debris as
   objects), `spray` (#179 perf runs), `wetting` M2 final checks (#193), `bodyvisc` (#209 bodies feel viscosity),
   `twinpeaks` round two (#204 crude for oil, garmonbozia, #212 name card, #213 isometric lodge from The Return

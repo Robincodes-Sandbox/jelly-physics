@@ -3,6 +3,7 @@
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
 mod edit;
+mod late;
 mod mask;
 #[cfg(test)]
 mod rolling_tests;
@@ -257,22 +258,33 @@ impl Bodies {
     }
 
     /// A change of velocity `dv` and of spin `dw` that should have reached the body `late_s` ago: the matter's push
-    /// as the GPU path solved it with the body (ADR 0042), read back after the rigid step went on without it. The
-    /// body is moved by what that change would have moved it since, so a late push lands where it would have.
-    pub fn kick(&mut self, id: u32, dv: [f32; 2], dw: f32, late_s: f32) {
+    /// as the GPU path solved it with the body (ADR 0042), read back after the rigid step went on without it. It is
+    /// made over the coming step of `dt_s` as a force, spread over the solver's substeps as gravity is: a push that
+    /// holds a body against gravity then holds it in every substep, where a change made at the step's start lifts it
+    /// by g dt (n - 1) / 2n a step against what its velocity says. The body is moved by what the change would have
+    /// moved it since it was due, so a late push lands where it would have, short of the ground (late.rs); the
+    /// change of velocity is made whole either way.
+    pub fn kick(&mut self, id: u32, dv: [f32; 2], dw: f32, late_s: f32, dt_s: f32) {
         let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return };
-        let Some(rb) = self.world.bodies.get_mut(b.handle) else { return };
-        let v = rb.linvel() + Vector::new(dv[0], dv[1]);
-        rb.set_linvel(v, true);
-        rb.set_angvel(rb.angvel() + dw, true);
-        if late_s > 0.0 {
-            // About the centre of mass: the frame's origin turns with the body around it.
+        if dt_s <= 0.0 {
+            return;
+        }
+        let Some(from) = self.world.bodies.get(b.handle).map(|rb| *rb.position()) else { return };
+        // The late move, swept against the ground (late.rs): the turn about the centre of mass, the frame's origin
+        // turning with the body around it, then the shift.
+        let pose = (late_s > 0.0).then(|| {
             let com = Vector::new(b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
-            let (r0, t0) = (*rb.rotation(), rb.translation());
-            let r1 = Rotation::new(r0.angle() + dw * late_s);
-            let t1 = t0 + r0 * com - r1 * com + Vector::new(dv[0], dv[1]) * late_s;
-            rb.set_rotation(r1, true);
-            rb.set_translation(t1, true);
+            let r1 = Rotation::new(from.rotation.angle() + dw * late_s);
+            let turned = rapier2d::math::Pose::from_parts(from.translation + from.rotation * com - r1 * com, r1);
+            let skin = self.world.integration_parameters.normalized_allowed_linear_error * self.world.integration_parameters.length_unit;
+            late::late_pose(&self.world, b.handle, from, turned, Vector::new(dv[0], dv[1]) * late_s, skin)
+        });
+        let Some(rb) = self.world.bodies.get_mut(b.handle) else { return };
+        let (m, i) = (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32);
+        rb.add_force(Vector::new(dv[0], dv[1]) * (m / dt_s), true);
+        rb.add_torque(dw * i / dt_s, true);
+        if let Some(p) = pose {
+            rb.set_position(p, true);
         }
         self.forced.push(b.handle);
     }
