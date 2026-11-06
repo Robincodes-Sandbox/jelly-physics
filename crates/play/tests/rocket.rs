@@ -39,6 +39,9 @@ impl Grid {
 }
 
 impl Matter for Grid {
+    fn table(&self) -> &Table {
+        &self.table
+    }
     fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }
@@ -156,35 +159,36 @@ fn the_motors_energy_is_the_rockets_kinetic_energy_gained_and_the_exhausts_heat(
 }
 
 #[test]
-fn the_impact_fuze_stops_the_rocket_at_the_face_of_rock_or_steel_and_it_goes_off() {
+fn the_mask_nose_contacts_before_the_centre_and_the_delay_uses_physical_time() {
     for wall in ["rock", "steel", "packed sand"] {
         let mut g = Grid::new(600, 200);
         g.wall(wall, 300);
         let mut p = Play::new(1).unwrap();
         let k = rocket(&p);
         p.fire(k, 20.0, 100.0, 0.0);
-        let (mut stuck_x, mut ticks_stuck, mut blast) = (None, 0, None);
-        // 280 px at a quarter of 5 to 8 m/s (#178) is about 2.5 s.
+        let mut contact_x = None;
+        let mut blast = None;
         for _ in 0..600 {
             for f in p.fly(&mut g, DT) {
                 if let Flown::Blast { at, .. } = f {
-                    blast.get_or_insert(at);
+                    blast = Some(at);
                 }
             }
             if let Some(n) = p.flight.nades.first()
-                && n.stuck
+                && n.object.as_ref().unwrap().contacted
             {
-                stuck_x.get_or_insert(n.x);
-                ticks_stuck += 1;
+                contact_x.get_or_insert(n.x);
             }
             if blast.is_some() {
                 break;
             }
         }
-        let x = stuck_x.unwrap_or_else(|| panic!("{wall}: never seated"));
-        assert!((299.0..301.0).contains(&x), "{wall}: seated at {x}");
-        assert!((1..=3).contains(&ticks_stuck), "{wall}: {ticks_stuck} ticks seated before the fuze");
-        let at = blast.unwrap_or_else(|| panic!("{wall}: never went off"));
-        assert!((at[0] - x).abs() < 1.0, "{wall}: went off at {at:?}");
+        let x = contact_x.unwrap_or_else(|| panic!("{wall}: never contacted"));
+        let length_px = p.guns[k].object.as_ref().unwrap().length_m / PIXEL_M;
+        assert!(x < 300.0 && x > 300.0 - length_px, "{wall}: centre at {x}, length {length_px}");
+        let sample = &p.flight.object_samples[0];
+        assert!((sample.contact_s - 0.01).abs() < 1e-6, "{wall}: {sample:?}");
+        assert!(blast.is_some());
+        assert_eq!(p.flight.burst_units, p.guns[k].object.as_ref().unwrap().mass_units);
     }
 }

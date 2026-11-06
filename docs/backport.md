@@ -6,6 +6,7 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| material-mask munitions and exact edits (ADR 0096, objects checkpoint) | native flight/contact; GPU thermal exchange pending runtime verification | mask/edit/rolling laws shared; CPU matter oracle unchanged | bind calm bodies and the same typed object events; add paired environment heat exchange when CPU heat exists |
 | impact dust and wall-aware puff seeding (#176) | yes | no air field | carry the same soot/heat source and cell visibility test when the CPU gets air; fragment impulse law is shared jp-play |
 | shared bubble trails (#175) | jp-play state, WebGPU shell draws | game core shared; CPU viewer has no guns | bind the same native bubble snapshot; no GPU physics kernel needed |
 | water, one density | yes (ADR 0032) | yes | (origin CPU) |

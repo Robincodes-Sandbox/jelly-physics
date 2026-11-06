@@ -13,8 +13,40 @@ Foundation verification: five edit tests now cover exact largest-remainder alloc
 cell/seed mapping, deterministic largest-first/tied order, capacity refusal, stable handles, rigid point motion,
 and linear/angular momentum including detached matter. Three save tests cover genuine format-1 legacy layout,
 upgrade to format 2, split represented masks beside legacy masks, byte round trip and continued handles.
-`cargo test --release -p jp-bodies -p jp-sim`: 7 bodies, 3 save, 1 tick-order tests pass. No GPU run or
-munition mechanics yet. Next: commit this verified foundation, then implement the object/flight contract for 1b.
+Foundation committed/pushed as 4739e60 after merge 942a71d. Native mask-flight/contact work follows below.
+
+### 1b native checkpoint, 6 November (not ready to merge)
+
+- `jp-play::object`: represented steel cylinder/ogive masks, forward-biased cell mass, pose/spin, bounded mask
+  sweep, Poncelet contact with the silhouette's projected area (no bullet mushrooming multiplier), impulse work
+  bounded including rotation, and sole-owner transfer into the shell's existing calm rigid/pressure solver.
+- The 230 g mask owns exactly 230,000,000 units. Refused masks and invalid/terminal flight retain an integer
+  retirement/burst account. The old `embed_share`, fixed seat and `NADE_ROLL` mechanics are removed.
+- Registered `superquick`, `delay`, `timed_contact`, `timed_launch`; delay splits at physical expiry, including
+  a calm ownership transition. Contact countdown keeps the game's 1.5 s/three flashes. Finite world exits
+  initiate at the boundary (game choice); invalid flight retires. The mask's physical clock also governs grenade
+  gravity, replacing the legacy full-visible-gravity arc. Calm contact ends slowdown, explicitly.
+- Casing/filler thermal network credits only acknowledged exchange. A new GPU batch uses eight boundary samples
+  per object, at most 64 objects, in stable serial order. Actual gathered matter heat is debited through the existing
+  integer hand-back inbox; up to 4 KiB comes back asynchronously. Air velocity is sampled for 1c. Pending replies
+  own their heat until consumed; replies for a departed object go to a retired-heat account. No spawn-temperature
+  stand-in. Air-to-casing radiation/convection is not implemented yet; these samples exchange with adjacent matter.
+- Viewer reads version-1 `objects()` records and draws the actual flying mask; calm masks are drawn by the GPU.
+  Per-tick samples include real velocity, pitch, spin, units, owner, age, contact/fuze clock, filler K and limits.
+- Verification: 8 bodies tests (including a resolved circle's rolling/no-energy-gain law), 49 play tests, 3 save
+  tests and tick-order pass; 24 character tests pass. New shader parses/validates through naga without a GPU;
+  fixed-loop and WGSL precedence checks pass. Native all-target and wasm clippy pass. The old point-seat tests
+  are replaced by mask/contact laws. The determinism fixture now witnesses a material strike, rather than requiring
+  that its particular boundary burst break a whole pixel; specific fracture tests remain. No case bands changed.
+- GPU runtime NOT verified. A sandboxed attempt could not list processes or acquire Metal; it did no simulation.
+  The unsandboxed idle check is blocked by other agents' waiting wrappers (spray 43608/50790, spawntemp 50878), whose
+  command lines match gpuwait. Leave them untouched; Robin was asked to have their owners clear the waits.
+
+Next, before 1b can merge: finish fuel-unit removal/CG update and thermal/terminal accounting review, native
+impact/rolling evidence for three seeds; run `aabench_objects_env`, high GPU cost measurements and strips after
+gpuwait clears; build the web, publish the branch viewer and run all required gate/browser/game checks. The current
+rocket motor remains its old 5-to-8 m/s/holds_weight model until 1c; do not claim real RPG forces yet. Mounts,
+tank, sprayer and damage are not started. Master has not been changed by this checkpoint.
 
 1. 1a: this plan, ADR, and the RPG trade-off in weapons.md; format, clippy, commit, push.
 2. 1b, then 1c: mask editing/splitting foundation, object records, grenade contact and fuzes, then RPG forces.

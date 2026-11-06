@@ -12,6 +12,13 @@ builds, bodies and sim tests pass, no tests for edit.rs yet). Merge master into 
 finish 1b, then 1c, merging each slice to master when green. Then 1d to 1f (mounts, tank, lava sprayer) back to
 back, then 1g. A Claude agent is working on `wetting` (pore water); stay off it.
 
+**Objects branch resume update, 6 Nov:** master 919eed1 merged as 942a71d; exact edit/split and format 1/2 save
+tests committed and pushed as 4739e60. Native mask-flight/contact, calm handover, fuzes, thermal exchange and mask
+rendering are now a checkpoint in progress; full details and remaining work are in `docs/plans/objects.md`.
+8 bodies, 49 play, 4 sim and 24 character tests plus static shader validation pass. GPU runtime/strips/gate/browser
+checks and the web build are still pending. gpuwait is blocked by other agents' waiting wrappers (#201), left
+untouched. No slice has merged and 1c–1g are not started. The rocket still has its old motor until 1c.
+
 **Where this is going** (Robin, 5 Nov): "There was a game, like 40 years ago, called Tanks on MS-DOS, something like
 that. That's basically what I'm trying to replicate here, but with a lot more dynamic ground." The DOS artillery games
 (tanks on a hillside lobbing shells over terrain that craters; Robin confirmed Scorched Earth, 1991, is the one he means) are

@@ -19,6 +19,9 @@ pub(crate) struct Sensed {
     /// tick it was asked for at.
     pub(crate) copy: Vec<f32>,
     pub(crate) copy_tick: f64,
+    environment: Vec<jp_gpu::EnvironmentRequest>,
+    pub(crate) replies: std::collections::BTreeMap<u64, jp_gpu::EnvironmentRequest>,
+    pub(crate) retired_heat_j: f64,
 }
 
 /// The live solver as the game's matter: the ground from the sim's record, the loose matter from the copy.
@@ -29,6 +32,48 @@ pub(crate) struct World<'a> {
 }
 
 impl Matter for World<'_> {
+    fn thermal_exchange(&mut self, r: jp_play::object::ThermalRequest) -> jp_play::object::ThermalReply {
+        let ack = self.sensed.replies.remove(&r.id);
+        let mut out = jp_play::object::ThermalReply {
+            received_j: ack.as_ref().map_or(0.0, |a| a.reply[0]),
+            wind_m_s: ack.as_ref().map_or([0.0; 2], |a| [a.reply[2], a.reply[3]]),
+            submitted: false,
+            has_wind: ack.is_some(),
+        };
+        if !self.live.environment_busy() && self.sensed.environment.len() < jp_gpu::ENV_MAX && r.id <= u64::from(u32::MAX) {
+            self.sensed.environment.push(jp_gpu::EnvironmentRequest {
+                id: r.id as u32,
+                x_m: r.at_m[0],
+                y_m: r.at_m[1],
+                cos: r.axis[0],
+                sin: r.axis[1],
+                half_length_m: r.half_size_m[0],
+                half_width_m: r.half_size_m[1],
+                casing_k: r.casing_k + out.received_j / r.capacity_j_k,
+                capacity_j_k: r.capacity_j_k,
+                conductance_dt_j_k: r.conductance_dt_j_k,
+                reply: [0.0; 6],
+            });
+            out.submitted = true;
+        }
+        out
+    }
+    fn table(&self) -> &jp_materials::Table {
+        &self.sim.table
+    }
+    fn body_insert(&mut self, mask: jp_bodies::Mask, pose: jp_bodies::Pose) -> Result<u32, jp_bodies::Mask> {
+        let id = self.sim.bodies.next_id();
+        if self.sim.bodies.restore(&self.sim.table, &self.sim.settings, id, mask.clone(), pose).is_some() { Ok(id) } else { Err(mask) }
+    }
+    fn body_state(&self, id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
+        self.sim.bodies.get(id).map(|(b, p)| (b.mass, p))
+    }
+    fn body_mask(&self, id: u32) -> Option<&jp_bodies::Mask> {
+        self.sim.bodies.get(id).map(|(b, _)| &b.mask)
+    }
+    fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        self.sim.bodies.take(id)
+    }
     fn size(&self) -> (i32, i32) {
         (self.sensed.w, self.sensed.h)
     }
@@ -147,6 +192,15 @@ impl GpuView {
 
     /// Asks for a particle copy and folds in one that has landed; once a frame keeps the loose map a few frames old.
     pub fn sense(&mut self) {
+        if let Some(replies) = self.live.take_environment() {
+            for r in replies {
+                if self.play.flight.nades.iter().any(|n| n.id == u64::from(r.id)) {
+                    self.sensed.replies.insert(u64::from(r.id), r);
+                } else {
+                    self.sensed.retired_heat_j += f64::from(r.reply[0]);
+                }
+            }
+        }
         if let Some((tick, parts, materials)) = self.live.take_particles() {
             let s = self.sim.settings.pixel_size_m;
             let g = &mut self.sensed;
@@ -292,6 +346,10 @@ impl GpuView {
         let s = self.sim.settings.pixel_size_m;
         for e in puffs {
             self.live.puff(e[1] * s, e[2] * s, e[3] * s, e[4], e[5]);
+        }
+        if !self.sensed.environment.is_empty() {
+            assert!(self.live.queue_environment(&self.sensed.environment), "validated environment batch refused");
+            self.sensed.environment.clear();
         }
         out
     }

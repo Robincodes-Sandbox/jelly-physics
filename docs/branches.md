@@ -1021,3 +1021,11 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 #177: hall, mountain and forest choices in the top bar and Start settings. Mountain implemented: turbulent grey sky,
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
+
+## objects
+
+Native checkpoint for ADR 0096/#184, not ready to merge. Exact mask edits/splits and legacy save tests are in
+4739e60. Flying munitions now have masks, pose/spin, contact fuzes and calm ownership transfer; the viewer reads
+versioned object snapshots. GPU thermal exchange and actual mask rendering await runtime checks. No current
+viewer is published for this checkpoint. GPU verification is waiting on other agents' wrappers (#201).
+Resume from docs/plans/objects.md. RPG forces, mounts, tank, sprayer and damage remain queued.

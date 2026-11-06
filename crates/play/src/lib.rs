@@ -12,6 +12,7 @@ pub mod guns;
 pub mod heave;
 pub mod impact;
 pub mod laser;
+pub mod object;
 pub mod place;
 pub mod rng;
 pub mod rocket;
@@ -101,6 +102,25 @@ pub const OUTSIDE: Cell = Cell { kind: Kind::Ground, material: 1 };
 
 /// The world as the game reaches it. Only [`at`](Matter::at) is asked inside the world; [`cell`] answers outside.
 pub trait Matter {
+    /// The same material table as the matter solver, for material-mask mass properties.
+    fn table(&self) -> &jp_materials::Table;
+    /// Transfer the only mask owner into the shell's calm rigid/pressure solver, or return ownership on refusal.
+    fn body_insert(&mut self, mask: jp_bodies::Mask, _pose: jp_bodies::Pose) -> Result<u32, jp_bodies::Mask> {
+        Err(mask)
+    }
+    fn body_state(&self, _id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
+        None
+    }
+    fn body_mask(&self, _id: u32) -> Option<&jp_bodies::Mask> {
+        None
+    }
+    fn body_take(&mut self, _id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        None
+    }
+    /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
+    fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {
+        object::ThermalReply::default()
+    }
     /// The world's size in pixels.
     fn size(&self) -> (i32, i32);
     /// One pixel's side, m.

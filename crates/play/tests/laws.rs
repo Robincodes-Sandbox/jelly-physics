@@ -67,6 +67,9 @@ impl Grid {
 }
 
 impl Matter for Grid {
+    fn table(&self) -> &Table {
+        &self.table
+    }
     fn size(&self) -> (i32, i32) {
         (self.w, self.h)
     }
@@ -299,7 +302,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
     g.fill("steel", (380, 20), (400, 120));
     let mut p = Play::new(seed).unwrap();
     let mut seen = Vec::new();
-    let (mut blasts, mut chips) = (0, 0);
+    let (mut blasts, mut hits) = (0, 0);
     for t in 0..240 {
         if t % 40 == 0 {
             p.fire(1, 20.0, 60.0, -0.1 + 0.01 * t as f32);
@@ -310,7 +313,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
         for f in p.fly(&mut g, TICK_S) {
             match f {
                 Flown::Round { id, strike, .. } => {
-                    chips += strike.chips();
+                    hits += usize::from(strike.spent_j + strike.glanced_j + strike.wet_j > 0.0);
                     seen.push(id as f32);
                     seen.extend(strike.floats());
                 }
@@ -319,6 +322,7 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
                     seen.extend(at);
                 }
                 Flown::Muzzle { at, strike, .. } => {
+                    hits += usize::from(strike.spent_j + strike.glanced_j + strike.wet_j > 0.0);
                     seen.extend(at);
                     seen.extend(strike.events);
                 }
@@ -327,16 +331,16 @@ fn run(seed: u64) -> (Vec<f32>, usize, usize) {
         }
         p.place(&mut g);
     }
-    (seen, blasts, chips)
+    (seen, blasts, hits)
 }
 
 #[test]
 fn a_seed_fixes_every_event() {
-    let (a, blasts, chips) = run(7);
+    let (a, blasts, hits) = run(7);
     let (b, ..) = run(7);
     let (c, ..) = run(8);
     assert_eq!(blasts, 1, "the grenade bursts once");
-    assert!(chips > 0, "something broke");
+    assert!(hits > 0, "material was struck; fracture has separate law tests");
     assert_eq!(a, b, "same seed, same flights");
     assert_ne!(a, c, "another seed, other flights");
     assert!(a.iter().all(|v| v.is_finite()));

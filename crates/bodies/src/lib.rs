@@ -4,6 +4,8 @@
 
 mod edit;
 mod mask;
+#[cfg(test)]
+mod rolling_tests;
 mod seams;
 
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};

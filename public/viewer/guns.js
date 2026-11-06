@@ -6,7 +6,7 @@
 // impact dust, on a canvas of their own over the view, so the brush overlay's held picture is left alone. The
 // direction arrow at the cursor is the hose's, drawn by the page's overlay.
 
-import { drawRocket } from './rocket.js';
+import { drawObjects } from './objects.js';
 import { Debris } from './debris.js';
 import { Laser, watts } from './laser.js';
 
@@ -15,10 +15,6 @@ export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher', 'rocket
 // What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
 // The projectiles fly a quarter of their speed so they can be seen (#178) and strike at the full one.
 const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s, flown at a quarter of it', pistol: '9 mm, 8 g at 360 m/s, flown at a quarter of it, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s, flown at a quarter of it', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s, flown at a quarter of it; seats in soft ground, bounces off hard, flashes three times and goes off', rocket: 'a third-size RPG-7 with the full warhead, slowed so it can be watched: 1.25 m/s, its smoky motor to 2 m/s; goes off where it strikes' };
-// A grenade: its body, px across (40 mm), and how long each of its three flashes lasts, s.
-// The 40 mm grenade drawn to size, 103 mm long and 40 mm across at 1.5 cm a pixel, pale-rimmed so it reads on the dark
-// backdrop; once seated only its flashes show, the body being inside what it struck.
-const NADE_PX = 2.7, NADE_LEN_PX = 6.9, BLINK_S = 0.09;
 // A press fires at once; held this many seconds it goes on firing at the gun's rate.
 const HOLD_S = 0.25;
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
@@ -151,6 +147,7 @@ export class Guns {
   // then a record per round flown (1, id, mass, x0, y0, v0, ricochet, done, n, n numbers of its strike) and per burst.
   fly() {
     const o = this.view.fly();
+    this.objects = JSON.parse(this.view.objects());
     this.inFlight = o[0] + o[1];
     this.nades = [];
     for (let k = 0; k < o[1]; k++) { const j = 2 + 5 * k; this.nades.push({ x: o[j], y: o[j + 1], fuse: o[j + 2], aim: o[j + 3], rocket: o[j + 4] === 1 || o[j + 4] === 2, burning: o[j + 4] === 2, seated: o[j + 4] === 3 }); }
@@ -303,29 +300,7 @@ export class Guns {
     }
   }
 
-  // Grenades on their way or lying where they stopped: a dark body, and once the fuse runs, three red flashes over it.
-  drawNades(g) {
-    const full = Math.max(0, ...this.rows.map((r) => r.fuse ?? 0));
-    for (const n of this.nades ?? []) {
-      if (n.rocket) { drawRocket(g, n); continue; }
-      g.globalCompositeOperation = 'source-over';
-      if (!n.seated) {
-        const L = NADE_LEN_PX, r = NADE_PX / 2;
-        g.save(); g.translate(n.x, n.y); g.rotate(n.aim);
-        g.beginPath(); g.moveTo(-L / 2, -r); g.lineTo(L / 2 - r, -r); g.arc(L / 2 - r, 0, r, -1.5708, 1.5708); g.lineTo(-L / 2, r); g.closePath();
-        g.fillStyle = '#56603d'; g.fill(); g.strokeStyle = '#d8d2b0'; g.lineWidth = 0.6; g.stroke();
-        g.fillStyle = '#c9a227'; g.fillRect(L / 2 - r - 1.2, -r, 0.6, NADE_PX);
-        g.restore();
-      }
-      g.globalCompositeOperation = 'lighter';
-      const run = full - n.fuse;
-      if (full > 0 && run > 0.005 && run % (full / 3) < BLINK_S) {
-        const b = g.createRadialGradient(n.x, n.y, 0, n.x, n.y, 7);
-        b.addColorStop(0, 'rgba(255,240,230,0.95)'); b.addColorStop(0.3, 'rgba(255,40,30,0.7)'); b.addColorStop(1, 'rgba(255,0,0,0)');
-        g.fillStyle = b; g.fillRect(n.x - 7, n.y - 7, 14, 14);
-      }
-    }
-  }
+  drawNades(g) { drawObjects(g, this.objects, this.rgb); }
 
   // The palette's tiles: [name, title, glyph canvas] for each gun the engine has.
   tiles() {
