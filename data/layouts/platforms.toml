@@ -1,0 +1,103 @@
+# The platforms start (pixel-game-4#224): ground across the bottom, floating platforms at different heights, gaps a
+# vehicle cannot cross and ledges to fire from. Metres, y up from the inside of the sandbox's floor, at the 15 cm
+# working scale (Robin, 6 Nov 2026: the game works at 15 cm a pixel), where the sandbox's inside, 400 by 220 pixels,
+# is 60 by 33 m. At any other pixel size the layout is fitted to the sandbox whole: at 1.5 cm it is a 1:10 model.
+#
+# Layers go bottom to top, [material, thickness m]. Every pixel laid here is held (FLAG_HELD): the ground rests on
+# the sandbox's own floor and walls, which are roots; a platform stays only through its anchors, spans of its whole
+# thickness that are roots, so an edge hit beyond the outer anchor drops the end and a blast between them leaves both
+# halves. A platform with no anchors is held by what it touches. A dip is a hollow in a platform's top, filled with
+# what it names, at rest.
+title = "platforms"
+width_m = 60.0
+height_m = 33.0
+
+# The left ledge, to fire from: 8 m of rock under soil and turf.
+[[ground]]
+x_m = [0.0, 8.0]
+layers = [["rock", 7.0], ["packed soil", 1.0], ["sod", 0.45]]
+
+[[ground]]
+x_m = [8.0, 22.0]
+layers = [["rock", 3.5], ["packed soil", 1.1], ["sod", 0.45]]
+
+# x 22 to 30: the chasm, 8 m across and down to the floor. A vehicle a few metres long does not cross it.
+
+[[ground]]
+x_m = [30.0, 52.0]
+layers = [["rock", 3.0], ["packed sand", 1.5]]
+
+# The right ledge: a concrete block 10 m up.
+[[ground]]
+x_m = [52.0, 60.0]
+layers = [["concrete", 10.0]]
+
+# Soil on rock, low over the left ground.
+[[platform]]
+name = "soil on rock"
+x_m = [10.0, 21.0]
+y_m = 12.0
+layers = [["rock", 1.8], ["packed soil", 0.6], ["sod", 0.3]]
+anchors_m = [[12.5, 14.0], [17.0, 18.5]]
+
+# Concrete over the chasm, its anchors either side of it.
+[[platform]]
+name = "concrete"
+x_m = [21.0, 33.0]
+y_m = 17.0
+layers = [["concrete", 1.2]]
+anchors_m = [[22.5, 24.0], [30.0, 31.5]]
+
+# Sand on rock over the sand flats: cut its support and the sand pours off.
+[[platform]]
+name = "sand on rock"
+x_m = [35.0, 47.0]
+y_m = 11.0
+layers = [["rock", 1.5], ["packed sand", 1.2]]
+anchors_m = [[38.0, 39.5], [42.5, 44.0]]
+
+# A wooden deck, thin, high on the right.
+[[platform]]
+name = "wood"
+x_m = [46.0, 55.0]
+y_m = 19.5
+layers = [["wood", 0.6]]
+anchors_m = [[48.0, 49.0], [52.0, 53.0]]
+
+# Rock with water in a dip, high on the left.
+[[platform]]
+name = "pool"
+x_m = [2.0, 14.0]
+y_m = 20.0
+layers = [["rock", 2.4]]
+anchors_m = [[4.0, 5.5], [10.5, 12.0]]
+dip = { x_m = [4.0, 12.0], depth_m = 1.3, fill = "water" }
+
+# Two rock piers joined by a narrow brick bridge: a cut leaves both halves, a second drops the span between.
+[[platform]]
+name = "west pier"
+x_m = [20.0, 24.0]
+y_m = 24.5
+layers = [["rock", 2.5]]
+anchors_m = [[20.5, 23.5]]
+
+[[platform]]
+name = "bridge"
+x_m = [24.0, 36.0]
+y_m = 25.9
+layers = [["brick", 0.6]]
+
+[[platform]]
+name = "east pier"
+x_m = [36.0, 40.0]
+y_m = 24.5
+layers = [["rock", 2.5]]
+anchors_m = [[36.5, 39.5]]
+
+# A rock shelf high on the right, anchored at its wall end only.
+[[platform]]
+name = "shelf"
+x_m = [49.0, 59.0]
+y_m = 27.0
+layers = [["rock", 1.5]]
+anchors_m = [[56.5, 59.0]]

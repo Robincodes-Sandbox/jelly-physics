@@ -48,6 +48,9 @@ under it and hangs from nothing: sand left over a hole, and rock hung under sand
 
 - Step 1: 9 native tests in `crates/sim/tests/hold.rs` (severing, both halves, the ledger across a fall, loosening
   sand, rock hung under sand, an unheld world unchanged, the search cap).
+- Step 2: `data/layouts/platforms.toml` (60 by 33 m: two ledges, a chasm, soil, concrete, sand, wood, a pool and a
+  brick bridge between two piers), `jp_scene::layout::{lay, apply}`; 6 tests in `crates/scene/tests/layout.rs` (the
+  same pixels at 1.5 and 15 cm, nothing falls uncut, an edge hit, the bridge, sand pouring, the ledge undercut).
 
 ## Next (not this branch)
 
