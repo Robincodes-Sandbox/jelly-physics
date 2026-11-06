@@ -50,6 +50,16 @@ other agents), so the figures are not a verdict. vbody a substep, at 16 sweeps (
 | one 256 row, nine sums | 0.617 | 0.019 |
 | A summed once in vopen, three sums in vbody | 0.454 | 0.014 |
 
+At 32 sweeps, which passes the tar case (1.02 of the law), against 16, two runs each (GPU 91 to 98 % busy):
+
+| sweeps | vbody ms a substep | viscosity.sweep ms a substep | viscosity phase ms a frame (allocation 0.60) |
+|---|---|---|---|
+| 16 | 0.495, 0.434 | 0.419, 0.438 | 1.75, 1.87 |
+| 32 | 0.917, 0.987 | 0.902, 0.797 | 3.21, 3.60 |
+
+Both scale with the sweeps; the body rows are about half the phase. The viscosity phase is over its allocation at
+16 already, with a body in honey; without one vbody does not run.
+
 The 9 KB array was the cost by itself: stiffen, which uses two rows of it, took 0.160 ms with its entries loop
 removed, and 0.007 with a 512-float array of its own. The rest is the walk over the links. Caching them would need a
 link buffer, and the stage is at ten storage buffers.
@@ -93,7 +103,7 @@ times the law and the honey disc from 1.33 to 1.01 at 73 Pa s.
 ## Decisions for Robin
 
 1. The rapier lift fix touches every body (water too: the water disc's fastest sink 1.462 to 1.432). Keep it?
-2. Tar needs more sweeps or a better solver (ADR 0047 Next). 32 sweeps passes the tar case; cost in `jp budget` below.
+2. Tar needs more sweeps or a better solver (ADR 0047 Next). 32 sweeps passes the tar case and doubles the viscosity phase with a body in it, 1.8 to 3.4 ms a frame (Cost).
 3. Stiffening bodies (extending ADR 0047) is a fix to master's buoyancy in any viscous liquid.
 4. The audit's "0.1 m/s in honey" is Re about 37, not Stokes: not a Stokes check.
 
