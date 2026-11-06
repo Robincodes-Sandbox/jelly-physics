@@ -75,6 +75,13 @@ measurements and strips after gpuwait clears; publish the branch viewer and run 
 rocket motor remains its old 5-to-8 m/s/holds_weight model until 1c; do not claim real RPG forces yet. Mounts,
 tank, sprayer and damage are not started. Master has not been changed by this checkpoint.
 
+Recorder prepared (syntax checked, not run): `node tools/guns-probe.mjs <branch-url> rock launcher 10 1 objects
+<out-dir>`, with `HIGH=1` for high quality. The existing entry point is recognized by gpuwait. It records three
+fresh seeded pages, 90 quiet ticks and 360 active ticks each, versioned native telemetry and exact integer mass
+accounts, stills and HTML strips, quiet/active flight-call and frame cost, and partial evidence on failure. It
+reads the unchanged substep cap from settings and stops on that cap, a sweep/capacity failure, non-finite telemetry,
+mass loss or the existing page guard. Every awaited page operation has a deadline; still bound the whole run at 900 s.
+
 1. 1a: this plan, ADR, and the RPG trade-off in weapons.md; format, clippy, commit, push.
 2. 1b, then 1c: mask editing/splitting foundation, object records, grenade contact and fuzes, then RPG forces.
    Gate, build, recordings, branch viewer and browser checks; merge each green playable slice by the current brief.

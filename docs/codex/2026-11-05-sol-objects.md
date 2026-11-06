@@ -19,6 +19,7 @@ rendering are now a checkpoint in progress; full details and remaining work are 
 CG/inertia updates, exact fragment/retirement/outflow accounting and an explicit charge point are included.
 Follow-up 9f2fbd6 and its browser rebuild are complete. GPU runtime/strips/gate/browser checks are still pending. gpuwait is
 occupied by other agents' intentional waits: Robin answered to keep waiting (#201), and they remain untouched.
+The three-seed recorder is prepared in `guns-probe`'s `objects` mode; syntax checked, not run yet.
 No slice has merged and 1c–1g are not started. The rocket still has its old motor until 1c.
 
 **Where this is going** (Robin, 5 Nov): "There was a game, like 40 years ago, called Tanks on MS-DOS, something like

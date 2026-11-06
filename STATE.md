@@ -8,6 +8,7 @@ paired fragment energy/momentum and arming after a dud. 10 bodies and 56 play te
 shader checks and native/wasm clippy. GPU runtime, recordings, gate and browser checks remain pending; no slice
 has merged. Robin confirmed the other agents' GPU waits are intentional: continue bounded gpuwait, touch no other
 processes/branches. Browser builds from 9f2fbd6 are complete; runtime verification still waits on gpuwait.
+Three-seed telemetry/stills recorder prepared through `guns-probe`'s `objects` mode; syntax checked, not run.
 Resume from `docs/plans/objects.md`; 1c–1g have not started.
 
 The master-level status below is inherited context, not the state of the objects job.
