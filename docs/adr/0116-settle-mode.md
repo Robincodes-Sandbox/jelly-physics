@@ -61,16 +61,20 @@ the settle map (overlay 3): full sim red, settling amber, asleep grains grey, as
 
 ## Numbers
 
-`crates/harness/tests/gpu_settle.rs`, the island start (every region disturbed at t = 0):
+`crates/harness/tests/gpu_settle.rs`, the island start (every region disturbed at t = 0), then a splash in the sea's
+left basin at 6 s (2 m/s up):
 
 - on and off identical to 3 s; the first settling tick is 179 (`full_s` 180 ticks);
-- settled at 4.5 s with settle mode (263 regions asleep, 95 quiet), all asleep at 10.6 s; without it never settled
-  through 16 s (about 155 regions awake at the end, the sea's jitter);
-- a kick at the summit after 6 s restarts 10 regions, the rest keep their state, and the world is settled again
-  1.5 s after it; particles by material unchanged throughout.
+- on train 497acbae the start settled at 4.5 s with settle mode (263 regions asleep, 95 quiet) and never without it
+  (about 155 regions awake at 16 s). Train's pore pass (ADR 0109) soaks the contact water into the sand, and since
+  the merge (train 52b8f801) the start settles both ways: 3.2 s on, 3.7 s off;
+- after the splash: settled 4.9 s after it and all asleep at 7.9 s with settle mode; without it 80 to 86 regions
+  of sloshing sea stay awake through 16 s;
+- a kick at the summit restarts its own regions only (13 of 361), and the world is settled again 0.55 s after it;
+- mass exact throughout: particles by material, water counted as particles x U plus the units the grains hold.
 
 `crates/harness/tests/gpu_sleep.rs` (an edit wakes what it touches and no more), `gpu_overlay`, `gpu_picture` and the
-granular repose cases read the same as on train 497acbae (sand-repose 29.98, gravel-repose 35.19, both runs).
+granular repose cases read the same as on their train base (sand-repose 29.98, gravel-repose 35.19, both runs).
 
 ## Consequences
 
@@ -80,3 +84,7 @@ granular repose cases read the same as on train 497acbae (sand-repose 29.98, gra
   tried and left the island's shoreline awake for good.
 - Quiet regions still awake run the damped sim: cheap, but not free.
 - The lap is drawn, not simulated: a body floating on water asleep does not bob with it.
+- Pore water (ADR 0109) goes on in asleep regions: the pass moves units between grains and takes liquid particles
+  whatever the sleep, exact in units. A particle it takes changes its region's count, which wakes the region without
+  disturbing it (its age goes on), so a seeping region past its window wakes quiet and damped and sleeps again; one
+  inside its window runs the full sim as any other.

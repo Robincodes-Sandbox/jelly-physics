@@ -1262,7 +1262,7 @@ Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesiv
 
 ## settle
 
-pixel-game-4#269, #270, branch `settle` from train 497acbae. ADR 0116 (a game choice). Plan: docs/plans/settle.md.
+pixel-game-4#269, #270, branch `settle` from train 497acbae, merged with train at 52b8f801. ADR 0116 (a game choice). Plan: docs/plans/settle.md.
 
 ### State
 - Settle mode per 8 px sleep region: the full sim for `full_s` (3 s) after the region was last disturbed, then
@@ -1273,9 +1273,10 @@ pixel-game-4#269, #270, branch `settle` from train 497acbae. ADR 0116 (a game ch
   sim and comes back to steady.
 - The world's settled signal: `Live::settled()` / `settle_since_s()`, the view's `settled()`, `settle_counts()`.
   The game loop is not touched.
-- Beach (tools/settle-check.mjs): settled 4.5 s after the load and 4.5 s after a grenade, never in 16 s with
-  `?settlemode=0`. A second disturbance restarts 22 regions against 184 without the mode. Island test: settled at
-  4.5 s, all asleep at 10.6 s; off, never.
+- Beach (tools/settle-check.mjs, after the merge): settled 4.5 s after the load and 4.5 s after a grenade, never
+  in 16 s with `?settlemode=0`. A second disturbance restarts 17 regions against 86 without the mode. Island test:
+  a splash in the sea is settled 4.9 s after and all asleep at 7.9 s; off, 80 to 86 regions awake through 16 s.
+  Gate 359/0/7.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/settle/?start=beach&settle : the status line ends "full sim / settling /

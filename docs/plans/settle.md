@@ -1,10 +1,17 @@
 # Settle mode and steady water (pixel-game-4#269, #270)
 
-Branch `settle` from origin/train 497acbae. Design: ADR 0116, `docs/adr/0116-settle-mode.md`.
+Branch `settle` from origin/train 497acbae, merged with train at 52b8f801 (7 Nov). Design: ADR 0116, `docs/adr/0116-settle-mode.md`.
 
 ## Status
 
-- Updated 7 Nov 2026 by the settle agent.
+- Updated 7 Nov 2026 by the settle agent. Merged with train 52b8f801 (pore water ADR 0109, cohesion, machines,
+  shapes, characters): gate 359/0/7; gpu_pore, gpu_sleep, gpu_settle pass.
+- Since the merge the island's start settles without settle mode too (3.7 s off, 3.2 s on): the pore pass soaks
+  the contact water into the sand. gpu_settle now compares a splash in the sea at 6 s: on, settled 4.9 s after and
+  all asleep at 7.9 s; off, 80 to 86 regions awake through 16 s. Water's books count held pore units.
+- Pore water in an asleep region: the pass sees asleep particles (it masks the material to 16 bits), so units move
+  and liquid is taken while the region sleeps; a taken particle changes the count, which wakes the region with its
+  age kept (quiet and damped, it sleeps again). Exact in units (gpu_settle's books, gpu_pore).
 - Built in order, each step usable:
   1. Settle mode (#269): region age in sleep.wgsl, full sim for `full_s`, a damping ramp, the quiet regime; sleep is
      ADR 0050's, unchanged.
