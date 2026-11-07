@@ -20,7 +20,7 @@ https://pixel-game-4.projects.localhost/b/traction/?scale=10&start=tankfield
 ## Status
 - Unit tests: `loose_tests.rs` (tracks bit for bit; the cart to governed speed and braked; either facing; a plate
   takes no grip) and `parting.rs` (the part leaves the group a tick after it clears the frame).
-- `tools/traction-check.mjs`: beach grip and A/B against train, the pit (in, scoop, out), the yard (sheared bucket
+- `tools/traction-check.mjs`: beach grip and A/B against train, the pit (in, dig, out), the yard (sheared bucket
   struck and pushed). Results in docs/branches.md `traction`; stills and series in ~/Movies/jelly-traction/.
 - Finding: on train the wheels already move on sand because the GPU pushes their turning pixel discs (a paddle).
   With the sand not bearing a vehicle (#240), the Loader's travel is limited by sinking and plowing, so the grip
