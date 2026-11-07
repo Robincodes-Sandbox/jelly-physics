@@ -166,14 +166,21 @@ pub fn fill(cones: &[Cone], pixel_m: f32, blend_m: f32, light: [i32; 2]) -> Resu
 /// The figure in `poses` (world, already mirrored when it faces -x) on the grid of `pixel_m`; `facing` +1 or -1 puts
 /// the eye on the right side of the head.
 pub fn raster(ch: &Character, poses: &[Pose2], facing: f32, pixel_m: f32) -> Result<Mask, String> {
+    raster_at_least(ch, poses, facing, pixel_m, 0.0)
+}
+
+/// As [`raster`], every cone at least `min_radius_m` round: a limb thinner than about half a pixel covers no pixel
+/// centre and is not drawn at all, so a small figure draws its limbs a pixel across.
+pub fn raster_at_least(ch: &Character, poses: &[Pose2], facing: f32, pixel_m: f32, min_radius_m: f32) -> Result<Mask, String> {
     let sk = &ch.skeleton;
+    let floor = if min_radius_m.is_finite() { min_radius_m.max(0.0) } else { 0.0 };
     if poses.len() != sk.segments.len() || !poses.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.a.is_finite()) {
         return Err("raster: the pose has the wrong length or is not finite".into());
     }
     let cones: Vec<Cone> = (0..poses.len())
         .map(|i| {
             let (a, ra, b, rb) = sk.circles(i, &poses[i]);
-            Cone { a, b, ra, rb, far: sk.segments[i].side == Side::Far }
+            Cone { a, b, ra: ra.max(floor), rb: rb.max(floor), far: sk.segments[i].side == Side::Far }
         })
         .collect();
     let mut mask = fill(&cones, pixel_m, ch.silhouette.blend_m, ch.silhouette.light)?;
