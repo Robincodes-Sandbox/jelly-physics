@@ -13,6 +13,8 @@ import * as menu from './menu.js';
 import * as phone from './phone.js';
 import { STARTS, LAYOUTS, apply } from './starts.js';
 import * as control from './control.js';
+import * as machines from './machines.js';
+import * as characters from './characters.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
@@ -612,10 +614,11 @@ async function start(bytes) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY,
-      (x, y, f, kind) => view && (kind === 'turret' ? control.turret(view, x, y, f) : control.tank(view, x, y, f)),
+      (x, y, f, kind, name) => view && (kind === 'machine' ? machines.place(view, x, y, f, name) : kind === 'turret' ? control.turret(view, x, y, f) : control.tank(view, x, y, f)),
       (m, x0, y0, bw, bh, stroke, period) => view && view.paddle(m, x0, y0, bw, bh, stroke, period),
       (n) => view ? view.layout(n) : jp.jp_layout(h, LAYOUTS.indexOf(n)));
   }
+  if (view && !replay) characters.started();
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE); if (!view) draw();
 }
@@ -1015,7 +1018,7 @@ function gpuFrame(real, gap) {
     if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
       p.view.sense();
       for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
-    }
+    } else if (p.guns && !p.replay && characters.busy()) p.view.sense();
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
@@ -1098,6 +1101,8 @@ control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect
   changed: () => showSets(pane?.guns),
   palette: () => (pane ? picked.drop || materialId(pane.h, 'water') || 0 : 0),
 });
+characters.mount(() => pane?.view, (cx, cy) => { if (!pane) return null; pane.at({ clientX: cx, clientY: cy }); return [pointer.x, pointer.y]; },
+  () => pane && [jp.jp_view_x0(pane.h), jp.jp_view_y0(pane.h), pane.w, pane.ht]);
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
 if (DENSITIES.includes(saved.density)) density = saved.density;
