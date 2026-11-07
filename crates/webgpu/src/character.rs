@@ -227,7 +227,11 @@ impl GpuView {
             while yi > 0 && !solid(yi - 1) {
                 yi -= 1;
             }
-            yi > 0 && figure.place(&foot, [(xi as f32 + 0.5) * s, yi as f32 * s], facing)
+            // At a step's edge the box does not fit on the column's ground: it is put on the higher side.
+            let most = (UNSTICK_SHARE * ch.skeleton.height_m / s).ceil() as i32;
+            yi > 0
+                && (figure.place(&foot, [(xi as f32 + 0.5) * s, yi as f32 * s], facing)
+                    || (figure.unstick(&foot, most) && figure.place(&foot, figure.controller().feet_m(), facing)))
         };
         if !placed {
             return -1;
