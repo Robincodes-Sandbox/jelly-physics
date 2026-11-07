@@ -1,0 +1,102 @@
+diff --git a/crates/gpu/src/lib.rs b/crates/gpu/src/lib.rs
+index 9e8120a..4c96c6b 100644
+--- a/crates/gpu/src/lib.rs
++++ b/crates/gpu/src/lib.rs
+@@ -437,10 +437,14 @@ impl GpuMatter {
+         // pass).
+         let under = m.bearing_early && m.bearing_early_under && rounds == 0;
+         let reach = if under { m.bearing_under_reach.max(0.0) } else { 0.0 };
++        // BX: eleventh-pass experiment switches (temporary, removed before commit).
++        let bx = std::env::var("JP_BX").unwrap_or_default();
++        let bxh = |f: &str| under && bx.split(',').any(|x| x == f);
++        let bx_e = u32::from(bxh("all")) | (u32::from(bxh("noclamp")) << 1);
+         let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest, share, foot, edges, widen]) = friction::ops(
+             &mut gpu,
+             &params,
+-            Cfg { c: u32::from(under), d: reach.to_bits(), ..cfg },
++            Cfg { c: u32::from(under), d: reach.to_bits(), e: bx_e, ..cfg },
+             fb,
+             (table, rho_ref),
+             (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
+@@ -502,7 +506,15 @@ impl GpuMatter {
+         let friction_early = if under && reach > 0.0 {
+             vec![foot, edges, widen, friction_ops[friction::FACES], share, apply_early]
+         } else if under {
+-            vec![friction_ops[friction::FACES], share, apply_early]
++            let mut v = Vec::new();
++            if bxh("pre") {
++                v.extend_from_slice(&[friction_ops[0], friction_ops[1], friction_ops[2], friction_ops[4]]);
++            }
++            if bxh("prec") {
++                v.extend_from_slice(&friction_ops[0..5]);
++            }
++            v.extend_from_slice(&[friction_ops[friction::FACES], share, apply_early]);
++            v
+         } else if early {
+             [&friction_ops[..friction::EARLY - 1], &[apply_early]].concat()
+         } else {
+@@ -539,6 +551,19 @@ impl GpuMatter {
+             out.extend_from_slice(&friction_ops[head..]);
+             out
+         });
++        let friction_rounds = if under && !bx.is_empty() {
++            let mut post: Vec<Op> = friction_ops.clone();
++            if bxh("noclamp") {
++                post.remove(6);
++            }
++            if bxh("jam2") {
++                post.insert(4, friction_ops[2]);
++            }
++            eprintln!("BX {bx}: e {bx_e}, before {}, after {}", friction_early.len(), post.len());
++            [post.clone(), post.clone(), post]
++        } else {
++            friction_rounds
++        };
+         let hb = heat::Bufs { parts: &parts, solid: &solid, kind: &kind };
+         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
+         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
+diff --git a/crates/gpu/src/shaders/friction.wgsl b/crates/gpu/src/shaders/friction.wgsl
+index 9caea8b..f54ba25 100644
+--- a/crates/gpu/src/shaders/friction.wgsl
++++ b/crates/gpu/src/shaders/friction.wgsl
+@@ -131,6 +131,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
+         let c = u32(j) * P.nx + i;
+         let gh = grav(u32(j)) * P.h;
+         var bound = 0.0;
++        var bx_g = false;
+         let body = fr[load_at() + c];
+         if (kind[c] == SOLID && body > 0.0) {
+             let b = body * grav(u32(j));
+@@ -141,6 +142,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
+             atomicStore(&gsum[3u * P.ncell + c], 0);
+         } else {
+             let g = granular(c);
++            bx_g = g;
+             if (!g || !pore_liquid(c)) { atomicStore(&gsum[3u * P.ncell + c], 0); }
+             if (!g) { wet = true; w -= carried; carried = 0.0; }
+             // A body's edge pixels in a matter cell, too few to make it the body's.
+@@ -159,7 +161,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
+             }
+         }
+         fr[c] = w;
+-        fr[load_at() + P.ncell + c] = select(0.0, 1.0, carried > 0.0);
++        fr[load_at() + P.ncell + c] = select(0.0, 1.0, carried > 0.0 || ((cfg.e & 1u) != 0u && bx_g));
+         fr[P.ncell + c] = u;
+         fr[2u * P.ncell + c] = bound;
+     }
+@@ -439,6 +441,15 @@ fn share(@builtin(global_invocation_id) id: vec3<u32>) {
+         }
+     }
+     fr[early_at() + r] = e;
++    // BX experiment 2: begin here, before the projection, against the bound before it.
++    if ((cfg.e & 2u) != 0u) {
++        let o = row(r);
++        let last = acc[P.ncell + nn()];
++        let scale = select(0.0, P.dt / last, last > 0.0);
++        var a = 0.0;
++        if (o.bound > 0.0 && stiffness(o) > 0.0) { a = clamp(acc[r] * scale, -o.bound, o.bound); }
++        acc[r] = a;
++    }
+ }
+ 
+ // The kept impulses onto the faces: each face sums the four rows that touch it, so no two threads write one face.

@@ -919,6 +919,13 @@ The switches (`JP_BX`, comma-separated, only with early + under; cfg.e bits to `
 - `pre` (D3): zero, gather, column, corners before the projection, ahead of faces and share, so E is from this
   substep's laws and bounds. `prec` the same with compact, which also gives D7's flags.
 
+Status (paused 7 Nov at Robin's request; the agent was cut off when the Mac slept): the differences and switches
+above are written, and the early and every-cell-marked baselines are in ac3068a. The switch patch is
+`ensemble/bx.patch` (not applied; the engine on this branch is d6d982d's). Only `all,jam2` had started: three of five
+runs in `ensemble/bx/all-jam2-a*.txt`, plate-x10 PASS in each, the x1 plate lines not reached. Restart: apply
+bx.patch, run each switch (`all`, `all,jam2`, `all,noclamp`, `all,pre`, `all,prec`) on the x1 plate, table the speeds
+here, then build the one that carries the gap into under's schedule with no-body hashes still equal to off.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
