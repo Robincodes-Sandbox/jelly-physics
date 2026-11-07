@@ -1,7 +1,7 @@
 use super::*;
 use crate::impact::{CD_SOLID, GROUND_AREA, poncelet_depth_m, poncelet_speed};
 use crate::{Cell, Flown, Play, Props, guns};
-use jp_bodies::{Bodies, Launch, MBT, Mask};
+use jp_bodies::{Bodies, Launch, MBT, Mask, TURRET};
 use jp_materials::{Settings, Table};
 
 /// Open air, nothing in the matter, the bodies reached as the GPU shell reaches them (crates/webgpu/src/strike.rs).
@@ -9,6 +9,8 @@ struct Open {
     table: Table,
     bodies: Bodies,
     s: f32,
+    /// Basalt ground below this world row, pixels; 0 for none.
+    ground_px: i32,
 }
 
 impl Matter for Open {
@@ -16,7 +18,7 @@ impl Matter for Open {
         &self.table
     }
     fn body_hit(&self, x: f32, y: f32) -> Option<jp_bodies::Hit> {
-        self.bodies.hit_at(x * self.s, y * self.s, self.s)
+        self.bodies.hit_at(x * self.s, y * self.s, self.s, |x, y| crate::matter_at(self, x / self.s, y / self.s))
     }
     fn body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> bool {
         self.bodies.impulse_at(id, [x * self.s, y * self.s], p_ns).is_some()
@@ -33,8 +35,12 @@ impl Matter for Open {
     fn gravity_m_s2(&self) -> f32 {
         0.0
     }
-    fn at(&self, _: i32, _: i32) -> Cell {
-        Cell { kind: Kind::Empty, material: 0 }
+    fn at(&self, _: i32, y: i32) -> Cell {
+        if y < self.ground_px {
+            Cell { kind: Kind::Ground, material: self.table.id("basalt").map_or(1, |m| m.0) }
+        } else {
+            Cell { kind: Kind::Empty, material: 0 }
+        }
     }
     fn props(&self, material: u16) -> Option<Props> {
         Props::of(&self.table, material)
@@ -69,7 +75,7 @@ fn duel() -> (Open, Settings, Play, u32, u32, usize) {
     let a = bodies.add_tank(&table, &settings, MBT, 20.0, 3.0, 1.0).unwrap();
     let b = bodies.add_tank(&table, &settings, MBT, 60.0, 3.0, -1.0).unwrap();
     bodies.step(&jp_world::World::default(), &table, &settings, 1.0 / 60.0);
-    (Open { table, bodies, s: settings.pixel_size_m }, settings, play, a, b, row)
+    (Open { table, bodies, s: settings.pixel_size_m, ground_px: 0 }, settings, play, a, b, row)
 }
 
 fn parts(b: &Bodies, host: u32) -> Vec<u32> {
@@ -251,7 +257,7 @@ fn plate(w_px: i32) -> (Open, Round, u32) {
     play.fire(row, 1.0 / s, 0.75 / s, 0.0);
     let mut r = play.flight.rounds[0].clone();
     r.v = [r.v[0].hypot(r.v[1]), 0.0];
-    (Open { table, bodies, s }, r, id)
+    (Open { table, bodies, s, ground_px: 0 }, r, id)
 }
 
 fn body_p(b: &Bodies, id: u32) -> [f64; 2] {
@@ -330,4 +336,36 @@ fn the_laser_stops_at_a_body_and_books_what_it_absorbs() {
     assert!((g.body_j - e * g.slab_j).abs() <= 1e-9 * g.slab_j && g.body_j > 0.0);
     assert!((g.body_j + g.reflected_j - g.slab_j).abs() <= 1e-9 * g.slab_j);
     println!("laser {power_w} W: the plate absorbed {:.1} J of the slab's {:.1} J this tick", g.body_j, g.slab_j);
+}
+
+/// pixel-game-4#261: Turret 1's basalt foot standing on the ground at x10 (tankfield), and the main gun's round
+/// skimming the ground into it half a pixel up. The face it meets is the foot's side; the ground under the foot is no
+/// face, so the normal there leans no way down: the round is stopped at the foot or turned back up, never down into
+/// the ground.
+#[test]
+fn a_round_skimming_the_ground_into_a_foot_is_not_turned_into_the_ground() {
+    let table = Table::builtin().unwrap();
+    let mut settings = Settings::builtin().unwrap();
+    (settings.pixel_size_m, settings.play_pixel_m, settings.gravity_m_s2) = (0.15, 0.15, 0.0);
+    let s = settings.pixel_size_m;
+    let ground_px = 20;
+    let mut bodies = Bodies::default();
+    bodies.add_turret(&table, &settings, TURRET.at_scale(10.0), 30.0, ground_px as f32 * s, 1.0).unwrap();
+    bodies.step(&jp_world::World::default(), &table, &settings, 1.0 / 60.0);
+    let mut m = Open { table, bodies, s, ground_px };
+    let basalt = m.table.id("basalt").unwrap().0;
+    let mut play = Play::new(7).unwrap();
+    play.at_scale(10.0).unwrap();
+    let row = guns::index(&play.guns, "rifle").unwrap();
+    play.guns[row].spread_rad = 0.0;
+    let y = ground_px as f32 + 0.5;
+    play.fire(row, 25.0 / s, y, 0.0);
+    let mut r = play.flight.rounds[0].clone();
+    (r.x, r.y, r.v) = (25.0 / s, y, [r.v[0].hypot(r.v[1]), 0.0]);
+    let met = meet(&mut m, &mut Draws::new(3), &mut r, 1.0 / 60.0, &mut Strike::default()).expect("the foot is met");
+    let hit = m.body_hit(met.at[0], met.at[1]).expect("met in a body pixel");
+    assert_eq!(hit.material, basalt, "met the foot's basalt");
+    assert!(hit.normal[1] >= 0.0 && hit.normal[0] < 0.0, "the foot's face normal leans into the ground: {:?}", hit.normal);
+    assert!(r.v[1] >= 0.0, "turned down into the ground: {:?} m/s", r.v);
+    println!("foot met at {:?}, normal {:?}, stopped {}, out {:?} m/s", met.at, hit.normal, met.stopped, r.v);
 }

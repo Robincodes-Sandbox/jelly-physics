@@ -77,7 +77,7 @@ impl Matter for World<'_> {
     }
     fn body_hit(&self, x: f32, y: f32) -> Option<jp_bodies::Hit> {
         let s = self.sim.settings.pixel_size_m;
-        self.sim.bodies.hit_at(x * s, y * s, s)
+        self.sim.bodies.hit_at(x * s, y * s, s, |x, y| jp_play::matter_at(self, x / s, y / s))
     }
     fn body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> bool {
         let s = self.sim.settings.pixel_size_m;

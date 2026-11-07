@@ -204,6 +204,12 @@ pub fn cell(m: &impl Matter, x: i32, y: i32) -> Cell {
     if x < 0 || y < 0 || x >= w || y >= h { OUTSIDE } else { m.at(x, y) }
 }
 
+/// Whether world point (x, y), pixels, holds matter (anything not empty, or past the world's edge): what a body's face
+/// normal counts as filled beside the body (`Bodies::hit_at`, pixel-game-4#261).
+pub fn matter_at(m: &impl Matter, x: f32, y: f32) -> bool {
+    cell(m, x.floor() as i32, y.floor() as i32).kind != Kind::Empty
+}
+
 /// What the fused guns' charges go off with: the row, and the slider's grams if it is set.
 #[derive(Clone, Copy)]
 pub struct Charge<'a> {

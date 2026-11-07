@@ -132,8 +132,13 @@ the world with its units. A vehicle-aware edit and the shell's transfer come fir
   (333.6, 51.6), Tank 2's front, speed 0; Tank 2's hull peaked at 0.125 m/s away from the shot, sampled each frame
   (the whole tank free would take 11486 / 55150 = 0.208 m/s; its tracks hold it on the ground).
 - Follow-ups: damage (a vehicle-aware `Bodies::edit` and the shell's transfer); bodies taking heat (the laser's
-  `body_j`); the normal at a mask's bottom row counts the cells below as empty even where it stands on ground, so a
-  round skimming the ground into a stand's foot is turned down into the ground.
+  `body_j`).
+- #261, ricochet off a stand's foot (fixed): `Bodies::hit_at` took every cell outside its own mask as empty, so at a
+  foot's bottom row the ground under it counted as face and the normal leaned 45 degrees down. `hit_at` now takes
+  `matter(x_m, y_m)` from the shell (`jp_play::matter_at`: anything not empty, or past the world's edge) and also counts
+  another body's pixel as filled. Test `a_round_skimming_the_ground_into_a_foot_is_not_turned_into_the_ground`
+  (Turret 1 at x10 on basalt ground, the main gun's round half a pixel up): before, normal (-0.707, -0.707) and the
+  round turned down; now (-0.832, 0.555), the foot-and-ground corner, and the round stops at the foot.
 - Known limits of step 2: the rest of the tick's path after a body hit is not flown; a round that enters matter
   first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
   as unbreakable (they have no `target_resistance_pa`). A bore follows one body id: a round leaving the hull into
