@@ -614,6 +614,69 @@ Bit for bit with no body (`ensemble/under-hash/`): sand-repose, gravel-repose an
 (the GPU path is deterministic here), and full early differs from the first sample. So with no body the setting is
 off, exactly.
 
+Five-run ensembles (`ensemble/bearing-ens4.sh`, `ensemble/eunder-a*.txt`, `ensemble/summary-under.txt`), the same
+last-bit perturbations of `jam_speed_m_s` and `flip_relax_s` as passes 7-8:
+
+| case, measure | band | off | early | shear only | under |
+|---|---|---|---|---|---|
+| plate, speed (mm/s) | <= 1 | 225-281 | 0.94-2.36 | 209-261 | 60.0-87.3 (0/5) |
+| plate, y span (px) | <= 6.67 | 54.7-63.1 | 0.197-0.205 | 39.8-44.6 | 14.65-15.8 (0/5) |
+| plate-x10, speed (mm/s) | <= 1 | 55.6-57.3 | 0.215-0.226 | 38.0-47.2 | 0.40-0.76 (5/5) |
+| plate-x10, y span (px) | <= 6.67 | 4.26-4.29 | 0 | 2.31-2.35 | 0.141-0.144 (5/5) |
+| sand, repose (deg) | 30-36 | 29.95-32.47 (3/5) | 27.44-28.88 (0/5) | 25.07-33.27 (1/5) | 29.95-32.47 (3/5) |
+| gravel, repose (deg) | 33-42 | 30.85-35.19 (3/5) | 35.04-37.99 (5/5) | 26.07-36.28 (2/5) | 30.85-35.19 (3/5) |
+| foam-heap, aspect | 0.6-1.4 | 1.292-1.306 (5/5) | 1.291-1.55 (1/5) | 1.26-1.42 (4/5) | 1.292-1.306 (5/5) |
+| foam-heap, vmax (m/s) | <= 0.5 | 0.037-0.043 | 0.035-0.122 | 0.063-0.739 (4/5) | 0.037-0.043 (5/5) |
+
+In every one of the five runs the three heaps are off's in every printed column but the timing: there is no body,
+so E is 0. The sand repose stays in 30-36 exactly as often as off does (3/5, mean 30.86), because it is off.
+
+Parks at x10, early and under both on (`tank/x10-skid8-under.txt`, `tank/x10-parked-under.txt`,
+`tank/x10-stations-under.txt`; one run each, `SKID=8 TANK_AT=175 tanksand 0`, then `TANK_AT=175 TANK_SECS=33
+TANK_TRACE=1 STATIONS=1 tanksand 0`):
+- Skid: settles 1.7 cm by 2 s and 1.8 cm by 5 s, then does not move (vy 0.000, cos 1.000, push 68,614-68,615 N on 17
+  wet faces) to 30 s. Early: 1.5 cm, the same. Off: 20 cm and still creeping at 7 mm/s.
+- Parked tank, shoes below the surface:
+
+| | 3 s | 6 s | 9 s | 12 s | 15 s | 18 s | 33 s |
+|---|---|---|---|---|---|---|---|
+| off | 2.05 | 2.99 (floor) | 3.01 | | | | 3.00 |
+| early | 0.84 | 1.16 | 1.72 | 2.05 | 2.50 | 2.76 | 3.01 (floor at 30 s) |
+| under | 1.05 | 1.77 | 2.13 | 2.56 | 2.98 (floor) | 2.96 | 2.95 |
+
+- The stations carry what they did in the sixth pass, 0.0-0.45 of their share each, mostly 0.1-0.25, on 2-7 wet
+  faces; the hull takes 5.4-5.9 sevenths. The tank still stands on seven punches.
+- The tank run's tick read 25 ms against 8-9.5 before; another agent's browser checks shared the GPU then. The plate
+  cases' ms/tick in the ensembles (8.4-11.4 under, 8.1-18.2 off, 8.2-14.1 early) show no cost of note.
+
+What it shows:
+- It passes the plate band at x10 (5/5) and keeps sand repose in 30-36 as off does (3/5, every number off's). It does
+  not pass the plate band at x1: 60-87 mm/s and 15 px against 1 mm/s and 6.67 px. It takes off's 60 px to 15, about
+  three quarters of the gain.
+- The two plates differ in what holds them. At x1 the plate is at a third of q_ult (115-166 kPa against 50) on a bed
+  2.5 B deep; at x10 it is at a tenth of q_ult on a bed 2.5 B deep too, but loaded far below its failure. A footing
+  near a third of q_ult leans on the Prandtl zones beside it: the wedge under it pushes the sand out sideways, and
+  the passive zones beside the footing, which rise, hold it in. `column`'s mark runs straight down the footing's own
+  columns, so those zones run as off. At x10 the load is low enough that what the column under the footing carries
+  is most of it. The skid (93 kPa on 4.9 m) is in the x10 regime, and holds.
+- The heap regression is gone by construction, and so is any effect on a free heap: what is not in a body's column is
+  off. So under is the first form of step 1 that keeps heaps, gravel and foam as they were.
+- The tank is not fixed by it. It sinks slower than off (floor at 15 s against 6 s) but faster than with early
+  everywhere (30 s): its load goes through seven narrow punches, which fail sideways like the x1 plate, only worse.
+  That is the sixth pass's footprint problem, which no setting of step 1 alone fixes.
+
+What next (not built):
+1. Widen the mark to where a footing's failure reaches: for a body bearing at the column's top, mark the grain cells
+   within about B on either side of its footprint and down to about B under it (B the footprint's width in cells),
+   so the Prandtl zones' rows go early too. A heap with no body near it stays off by construction, and the
+   bit-for-bit proof above still applies. This is the one change that could take the x1 plate into its band. Check:
+   plate at x1 into band, plate-x10 kept, heaps identical to off, and a heap with a plate on it (no case yet) for what
+   the wider mark does to a slope beside a body.
+2. The tank's footprint (sixth pass (a) or (b)) in `vehicle.rs` on its own branch; with it, the tank should stand on
+   a flat face as the skid does, and the skid holds with under.
+3. `bearing_early_under` stays default off. The decision to turn it on (with `bearing_early`) is Robin's: as it stands
+   it is a free win at x10 and for heavy flat bodies, at no cost to heaps, but the plate at x1 still fails.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
