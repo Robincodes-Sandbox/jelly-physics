@@ -73,3 +73,43 @@ nothing, since it can't know what is left. A cell is 2 px square, and no cell co
   fails at the cells.
 - Which grains wet first inside a cell is now a fixed hash order rather than scheduling noise. Over a cell of four
   pixels, the picture is the same kind of speckle.
+
+## Addendum: the even share-out (pixel-game-4#287, 7 Nov 2026, branch `wetstripes`)
+
+The greedy walk was deterministic but uneven. In a cell given less than its grains want, the grains at the front of
+the list filled and the rest stayed dry, so the soaked band drew as stripes: snowsoak (water) had 992 of 3900 grains
+in the band dry, 216 cells holding a dry grain beside one at S 0.5 or more.
+
+Each budget now goes out evenly. A grain's share of a budget B over its cell's caps c is `min(c, L)`, with L the
+largest level for which the cell's grains take no more than B between them: `sum(min(c_j, L)) <= B`. That leaves
+fewer than one unit per grain with room past L. Those units go one each to the first of those grains in `before`
+order. What a full grain can't take goes to the others by the same rule. Every grain finds L on its own by halving
+over `[0, max c]`, at most 32 walks of its list (`MAX_HALVE`), plus one walk for the totals and one for its rank.
+
+- **Drain first, then gain.** A grain's gain cap is its room plus its drain, so the gain's level needs every grain's
+  drain. A new kernel, `spread`, works out each grain's drain and writes it into a fifth word of the grain's list
+  entry (`LINKW` 5). `apply`, one dispatch later, reads those drains and shares GAIN the same way. Liquid particles
+  still leave as before: the first TICK in `before` order.
+- **Exact, capped, deterministic.** The shares add up to `min(B, sum c)`, the same total as the greedy walk, so mass
+  is exact to the unit. No grain goes past its cap. Everything is integers read from the list; no atomics claim
+  anything.
+- **The code.** `pore_share.wgsl` (the two kernels) is added onto the end of `pore.wgsl` as one module. `pore_arm`
+  dispatches five kernels a slot (`KERNELS`). `pore_share.rs` is the CPU twin and its tests: exact, capped, within a
+  unit of level, and independent of list order. It is also where the CPU backport would start.
+- **Parity with 7d201c7 is retired.** The cells' words are unchanged, but the grains' words are not. Now that M2 has
+  landed, `pore_7d201c7.wgsl` and `JP_PORE_PARITY` are gone. `tests/gpu_pore.rs` is the determinism test.
+  `water_pairs_are_the_rows_bit_for_bit` still holds water's pair table to the old rows. That checks the table, not
+  the shader.
+
+Measured (snowsoak at 10 s on the soaked band, 3 px above the front; sandsink at 10 s):
+
+| run | dry grains before | after | cells dry beside S >= 0.5 | mean S spread in a cell |
+|---|---|---|---|---|
+| snowsoak water | 992 / 3900 (25.4%) | 63 / 3701 (1.7%), 55 of them in the band's bottom 10 px | 216 / 0 | 0.438 / 0.050 |
+| snowsoak juice | 1216 / 3701 (32.9%) | 154 / 3900 (3.9%) | 334 / 0 | 0.525 / 0.040 |
+| sandsink | 0 / 1600 | 0 / 1600 | 0 / 0 | 0.052 / 0.051 |
+
+Mass was exact every tick in all of them. The largest spread inside any one cell is still 0.48 to 0.89. That is a
+grain that has just moved in from another cell: the shares are even, but what the grains already held is not
+levelled. A fill to the lowest grain first would level it too. That is a different rule, worth trying only if Robin
+still sees speckle.

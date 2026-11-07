@@ -1213,3 +1213,16 @@ Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesiv
   Open: soil/heap repose 61.78 against [30, 60] and asleep 0.973 (58.53 and all asleep before the merge), and
   snow/column top 31.38 against [25.4, 28.4] (train 21.56): compaction does not squish cohesive cells under the
   coupled solve. Plan: docs/plans/stability-140.md, "Merged with train".
+
+## wetstripes
+
+Ticket pixel-game-4#287, branch `wetstripes` from train 50ea97e0. Plan: docs/plans/wetstripes.md, ADR 0109 addendum.
+
+### State
+- The pore pass shares each cell's drain and gain evenly over its grains, so a soaked band no longer draws as
+  stripes. snowsoak (water): dry grains in the band went from 25.4% to 1.7%, most of what is left at the front, and
+  cells with a dry grain beside a wet one went from 216 to 0. Mass exact. pore_7d201c7 parity retired.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/wetstripes/ : draw a snow bed, then pour water or orange juice (alt+0) on
+  it. The stain should come out even, not speckled. Same with sand under water.

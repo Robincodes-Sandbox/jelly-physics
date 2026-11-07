@@ -242,7 +242,7 @@ belongs to Twarakavi, Sakai and Šimůnek; van Genuchten is the retention model,
   of (materials + 1) rows per slot, header [dt, px, slot]; one bind group per slot with cfg a/b the block, c the slot,
   d its column credit. A grain dry or holding the pass's liquid is the pass's; one holding another counts in G with no
   ROOM, and apply leaves it alone. Density uses the slot's liquid (row word 9).
-- Parity: `JP_PORE_PARITY=1` runs 7d201c7's shader (`shaders/pore_7d201c7.wgsl`) and slot 1's clear, gather and
+- Parity (retired 7 Nov 2026 with the even share-out, ADR 0109 addendum, pixel-game-4#287): `JP_PORE_PARITY=1` ran 7d201c7's shader (`shaders/pore_7d201c7.wgsl`) and slot 1's clear, gather and
   column into their own cells every tick and compares the words. 0 of 5.6e9 words differed over darcy (all its
   cases), sandsink (600 ticks), sandstream (300) and pondfront sand (2 x 660). The unit test
   `water_pairs_are_the_rows_bit_for_bit` covers the table at 1.5 and 10 cm. The extra passes for brine and oil in a
