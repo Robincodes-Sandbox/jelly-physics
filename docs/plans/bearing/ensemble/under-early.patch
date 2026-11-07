@@ -1,0 +1,105 @@
+diff --git a/crates/gpu/src/friction.rs b/crates/gpu/src/friction.rs
+index f986120..e6f8c90 100644
+--- a/crates/gpu/src/friction.rs
++++ b/crates/gpu/src/friction.rs
+@@ -86,7 +86,7 @@ pub(crate) fn ops(
+     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
+     let w4 = |n: u32| 4 * u64::from(n);
+     let gsum = gpu.storage("grain sums", w4(5 * nc));
+-    let fr = gpu.storage("friction rows", w4(load_at(nx, ny) + nc));
++    let fr = gpu.storage("friction rows", w4(load_at(nx, ny) + 2 * nc));
+     let acc = gpu.storage("friction impulses", w4(nc + nn + 1));
+     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref, jam)));
+     let m = gpu.module("friction", include_str!("shaders/friction.wgsl"), 10);
+diff --git a/crates/gpu/src/lib.rs b/crates/gpu/src/lib.rs
+index 8b30b9e..8616e62 100644
+--- a/crates/gpu/src/lib.rs
++++ b/crates/gpu/src/lib.rs
+@@ -433,7 +433,7 @@ impl GpuMatter {
+         let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest]) = friction::ops(
+             &mut gpu,
+             &params,
+-            cfg,
++            Cfg { c: u32::from(m.bearing_early_under), ..cfg },
+             fb,
+             (table, rho_ref),
+             (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
+diff --git a/crates/gpu/src/shaders/friction.wgsl b/crates/gpu/src/shaders/friction.wgsl
+index a129487..d7da762 100644
+--- a/crates/gpu/src/shaders/friction.wgsl
++++ b/crates/gpu/src/shaders/friction.wgsl
+@@ -20,7 +20,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32,
+ // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
+ // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
+ // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share) |
+-// per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0105)].
++// per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0105) | per
++// cell 1 where `column` carries a body's weight through it, else 0].
+ @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
+ // [cell row impulses | corner row impulses | the substep they were made at].
+ @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
+@@ -155,6 +156,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
+             }
+         }
+         fr[c] = w;
++        fr[load_at() + P.ncell + c] = select(0.0, 1.0, carried > 0.0);
+         fr[P.ncell + c] = u;
+         fr[2u * P.ncell + c] = bound;
+     }
+@@ -295,13 +297,27 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
+     acc[r] = a;
+ }
+ 
++// Whether row r is where a body bears (`bearing_early_under`, cfg.c 1): its cell, or for a corner any of the cells
++// around it, in a run of a column that carries a body's weight (`column`).
++fn carries(i: i32, j: i32) -> bool {
++    return in_grid(i, j) && fr[load_at() + P.ncell + u32(j) * P.nx + u32(i)] > 0.0;
++}
++fn borne(r: u32) -> bool {
++    if (r < P.ncell) { return fr[load_at() + P.ncell + r] > 0.0; }
++    let k = r - P.ncell;
++    let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
++    return carries(i - 1, j - 1) || carries(i, j - 1) || carries(i - 1, j) || carries(i, j);
++}
++
+ // Row r's kept impulse as `apply` puts it on: all of it (cfg.b 0), or with the kept impulses before the projection
+ // (ADR 0105 fix 3) its frictional share, sin(phi) of the mean stress over the bound with cohesion (1), then the rest,
+ // the cohesion's share, after it (2). The projection answers the frictional share with pressure; the cohesion's share
+-// needs none, so put before it the pressure it raised went into the next bound on top of the cohesion.
++// needs none, so put before it the pressure it raised went into the next bound on top of the cohesion. With
++// `bearing_early_under` (cfg.c 1) a row where no body bears (`borne`) goes on all after it.
+ fn kept(r: u32) -> f32 {
+     let a = acc[r];
+     if (cfg.b == 0u || a == 0.0) { return a; }
++    if (cfg.c == 1u && !borne(r)) { return select(0.0, a, cfg.b == 2u); }
+     let l = select(corner_law(r - P.ncell), cell_law(r), r < P.ncell);
+     let f = l.x * max(max(l.z, l.w), 0.0);
+     let all = f + max(l.y, 0.0);
+diff --git a/crates/materials/src/lib.rs b/crates/materials/src/lib.rs
+index 5108cc9..da74529 100644
+--- a/crates/materials/src/lib.rs
++++ b/crates/materials/src/lib.rs
+@@ -235,6 +235,11 @@ pub struct MatterSettings {
+     /// read it, and confinement builds under a load from substep to substep. Off: the kept impulses after it.
+     #[serde(default)]
+     pub bearing_early: bool,
++    /// With `bearing_early`, the kept impulses go on before the projection only where a body bears: a row in a cell of
++    /// a column `body_load` carries a body's weight down, or a corner next to one, GPU only (ADR 0105 ninth pass).
++    /// Everywhere else they go on after it, as with `bearing_early` off. Off: early everywhere.
++    #[serde(default)]
++    pub bearing_early_under: bool,
+     /// Extra rounds of projection then friction in each substep (ADR 0105 fix 3), GPU only, with the kept impulses
+     /// early as `bearing_early`: the divergence the friction left, projected, then the sweeps again. 0: none.
+     #[serde(default)]
+diff --git a/data/settings.toml b/data/settings.toml
+index 06124bc..76fa681 100644
+--- a/data/settings.toml
++++ b/data/settings.toml
+@@ -33,6 +33,7 @@ jam_speed_m_s = 0.15          # faster than this nothing is held. Creep measured
+ body_load = true              # a body's weight passes down the grains' column as weight above (ADR 0105, pixel-game-4#240): Terzaghi's surcharge
+ body_friction = true          # the grains' friction stress on a body's faces is part of its push (ADR 0105), as the pressure is
+ bearing_early = false         # the friction's kept impulses before the projection, so its pressure carries their confinement (ADR 0105 fix 3)
++bearing_early_under = false   # with bearing_early, kept impulses early only in columns carrying a body's weight (ADR 0105)
+ bearing_rounds = 0            # extra projection-then-friction rounds a substep, kept impulses early (ADR 0105 fix 3); 0 off
+ pcg_tolerance = 1e-5          # relative residual
+ pcg_max_iterations = 400

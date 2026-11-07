@@ -557,6 +557,44 @@ column already marks them). That is a design change, not a tweak, and it is not 
 The code is not committed. `ensemble/shear-early.patch` is its diff (8 lines), for reproduction. `bearing_early`
 stays default off.
 
+### Ninth pass: early only under a body (stopped at the usage cap, unfinished)
+
+The idea: the early step only in rows in a column that `body_load` carries a body's weight through, or at corners
+next to such a cell. Everywhere else the rows behave as with early off.
+
+First version, `ensemble/under-early.patch` (not committed). Setting `matter.bearing_early_under`, cfg.c 1.
+`column` writes a per-cell mark (1 where `carried > 0`) after the bodies' load in `fr`, which grows by nc. In
+`kept()`, an unmarked row's impulse goes on all after the projection.
+
+One smoke run, run 2 of the ensemble (unperturbed):
+
+| case | band | off | early | under |
+|---|---|---|---|---|
+| plate, speed | <= 1 mm/s | 225-281 | 0.94-2.36 | 51 |
+| plate, y span | <= 6.67 px | 54.7-63.1 | 0.20 | 12.7 |
+| plate-x10, speed | <= 1 mm/s | 55.6-57.3 | 0.22 | 1.4 |
+| sand, repose | 30-36 | 29.95-32.47 | 27.44-28.88 | 29.36 |
+
+Sand with no body is not equal to off, though no row is marked. The reason is the schedule, not the split. With
+early on, `begin` scales and clamps the rows before the projection, against bounds from the old pressure. `column`
+and `compact` run again after the projection. The second `compact` no longer clears the jam's support flag, because
+grain r was already lowered. So "unmarked rows as off" needs off's schedule after the projection, unchanged.
+
+The design to build next (not written):
+- With `bearing_early_under`, keep the off list after the projection exactly as it is.
+- Before the projection add only two ops. A per-row `share` kernel stores E[r] in a new `fr` region (nc + nn): for
+  a row marked by last substep's `column`, the frictional share of acc[r] dt/last under last substep's law; 0
+  otherwise. Then `apply` with b 1 puts on E.
+- The post-projection `apply` puts on acc[r] - E[r] after `begin`'s scale and clamp. The substep's total is then off's
+  total by construction, and with no body anywhere E is all 0. That gives off bit for bit: `vel - w * 0` is `vel`.
+- Then the five-run ensembles (plate, plate-x10, sand, gravel, foam-heap), and the skid and tank parks at x10.
+
+How far the mark reaches: from the body's face straight down its own columns, through every contiguous grain cell,
+to the first cell that is not matter (air, a solid, the floor) or a liquid cell. A liquid cell sets `carried` back to
+0, because the body is taken to float. It does not spread sideways. A buried or sinking body is still marked: the
+host writes its mass per area into its cells wherever they are, and `column` carries it down from there. Grains on
+top of a buried body are not marked. In this first version, a body's edge pixels in a matter cell mark it as well.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
