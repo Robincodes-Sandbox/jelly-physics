@@ -347,6 +347,8 @@ function tempSlider() {
 function tempApply() {
   const el = $('temp-s');
   const s = tempStops[Number(el.value)];
+  // Before the bar is first built (a start on the CPU path, or in a tool without it) there are no stops: the rows' own.
+  if (!s) { pane?.view?.set_spawn_temperature(NaN); return; }
   $('temp-s-v').textContent = s.c === null ? 'default' : s.say;
   $('temp-s-v').title = s.say;
   // Off the bar's tools the spawns are the rows' own.
