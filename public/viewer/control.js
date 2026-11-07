@@ -269,7 +269,7 @@ function drawArc() {
   land.setAttribute('d', arc.hit ? `M${x - 4},${y - 4}L${x + 4},${y + 4}M${x - 4},${y + 4}L${x + 4},${y - 4}` : `M${x + 3},${y}A3,3 0 1 0 ${x - 3},${y}A3,3 0 1 0 ${x + 3},${y}`);
 }
 
-// The aim's numbers: elevation over the horizon toward the host's front, power, muzzle speed, and the arc's time and
+// The aim's numbers, for the picked weapon's line: elevation over the horizon toward the host's front, power, muzzle speed, and the arc's time and
 // range; a blob's mass.
 function aimLine(b) {
   const m = chosen.mount, w = m.weapon();
@@ -282,17 +282,19 @@ function aimLine(b) {
     parts.push(arc.hit ? `${arc.t.toFixed(2)} s ${range.toFixed(range < 10 ? 1 : 0)} m` : 'no landing');
   }
   if (w.kind === 'blob') parts.push(`${w.blob_kg.toFixed(w.blob_kg < 1 ? 2 : 0)} kg`);
-  return `<div style="color:#ffd23f">${parts.join('  ')}</div>`;
+  return ` <span style="color:#ffd23f">${parts.join('  ')}</span>`;
 }
 
-// The driven host's weapons under it: the one picked bright, each with its reload or rounds left; above them the aim.
+// The driven host's weapons under it: the one picked bright, each with its reload or rounds left, and the aim's
+// numbers on its line.
 function drawHud(b) {
   if (!hud || !b) return;
   const st = chosen.mount.state();
-  const text = aimLine(b) + st.weapons.map((w, i) => {
+  const aim = aimLine(b);
+  const text = st.weapons.map((w, i) => {
     const ready = w.wait > 0.05 ? (w.magazine > 0 && w.left === 0 ? `reload ${w.wait.toFixed(1)} s` : 'cycling') : 'ready';
     const mag = w.magazine > 1 ? ` ${w.left}/${w.magazine}` : '';
-    return `<div style="opacity:${i === st.sel ? 1 : 0.55}">${i === st.sel ? '&gt;' : '&nbsp;'} ${i + 1} ${w.name}${mag} <span style="color:${ready === 'ready' ? '#9fd88f' : '#ffb05c'}">${ready}</span></div>`;
+    return `<div style="opacity:${i === st.sel ? 1 : 0.55}">${i === st.sel ? '&gt;' : '&nbsp;'} ${i + 1} ${w.name}${mag} <span style="color:${ready === 'ready' ? '#9fd88f' : '#ffb05c'}">${ready}</span>${i === st.sel ? aim : ''}</div>`;
   }).join('');
   if (text !== lastHud) { hud.innerHTML = text; lastHud = text; hud.title = st.weapons.map((w) => BLURB[w.row] ?? w.name).join('; '); }
 }

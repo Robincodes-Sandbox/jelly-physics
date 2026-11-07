@@ -52,9 +52,10 @@ https://pixel-game-4.projects.localhost/b/artillery/?scale=10&start=tankfield
   no drag in the grid; above the grid (the overhead band, ADR 0078) Newton drag v / (1 + kd / (1 + d) |v| dt) with
   the solver's kd; it ends where the clump's rim (a disc of the blob's radius, half a pixel for a stream), marched
   along each step at half pixels, first touches a non-empty cell. Bodies are not in a clump's arc.
-- **Where a shot ends** (`preview::landing`, shared by the preview and its test): matter on the segment it flew this
-  tick; if it stopped (a write refused by the Ghost, a grenade's contact, retired), matter on the free-flight segment,
-  else where it stopped; gone in the air (a burst, out of the world) is not a hit. A grenade's arc follows the grenade,
+- **Where a shot ends** (`preview::landing`, shared by the preview and its test): matter or another's body
+  (`body_hit`, the host's own passed) on the segment it flew this tick; if it stopped (a write refused by the Ghost,
+  a grenade's contact, retired), the same on the free-flight segment, else where it stopped; gone in the air (a
+  burst, out of the world) is not a hit, and ends where that segment leaves the world. A grenade's arc follows the grenade,
   not its fragments.
 - Wind is not in the preview (finned rows feel it, ADR 0099); none in the tests.
 
@@ -67,8 +68,12 @@ https://pixel-game-4.projects.localhost/b/artillery/?scale=10&start=tankfield
 | fire | space, F (stream: held) | click (stream: held) | RT (held) |
 | weapon | Q/E, digits | | RB/LB |
 
-Power and the arc show in the sight: the arc as a dotted line from the muzzle, the numbers (angle deg, power %, speed
-m/s, a blob's kg) in the HUD.
+Power and the arc show in the sight: the arc as a dotted line from the muzzle to a cross where it lands (a ring
+where it bursts or leaves), the numbers on the picked weapon's line of the panel: elevation over the horizon toward
+the host's front, power %, muzzle speed m/s, time of flight s and range m (or "no landing"), a blob's kg. The arc is
+flown again when the aim, power or weapon changes, and every 150 ms for the ground changing. The power is per mount
+and kept across weapons. The wheel over the world, driving, was swallowed before; the tools keep it for the brush.
+The page's material for a "palette" row is the drop tool's pick (water if none).
 
 ### Tests
 
