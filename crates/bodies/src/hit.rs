@@ -64,6 +64,9 @@ impl Bodies {
     /// of mass. Returns the share taken, or `None` for a body that is not dynamic (a turret's fixed stand): the world
     /// takes it.
     pub fn impulse_at(&mut self, id: u32, at_m: [f32; 2], p_ns: [f32; 2]) -> Option<f32> {
+        if let Some(taken) = self.puppet_impulse(id, p_ns) {
+            return taken;
+        }
         let share = self.share_of(id);
         let b = self.bodies.iter().find(|b| b.id == id)?;
         let rb = self.world.bodies.get_mut(b.handle)?;

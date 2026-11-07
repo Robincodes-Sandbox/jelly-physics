@@ -15,6 +15,7 @@ mod machine_drive;
 mod machine_tests;
 mod machine_tyre;
 mod mask;
+mod puppet;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;
@@ -127,6 +128,8 @@ pub struct Bodies {
     lay_to: HashMap<u32, f32>,
     /// The machines' wheel colliders and their rolling radii, m (machine_tyre.rs).
     tyres: HashMap<ColliderHandle, f32>,
+    /// Bodies a character poses (puppet.rs).
+    puppets: BTreeMap<u32, puppet::Puppet>,
 }
 
 impl Default for Bodies {
@@ -147,6 +150,7 @@ impl Default for Bodies {
             machines: Vec::new(),
             lay_to: HashMap::new(),
             tyres: HashMap::new(),
+            puppets: BTreeMap::new(),
         }
     }
 }

@@ -72,6 +72,28 @@ machine is the Loader, a wheel loader. Not merged.
 - https://pixel-game-4.projects.localhost/b/machines/?scale=10&start=machineyard is a flat, a 25% grade and the end
   wall. Raise the boom before the grade, then drive into the wall to break the bucket off.
 
+## characters
+
+Characters, basic version (pixel-game-4#271, ADR 0112), branch `characters`. Plan: docs/plans/characters.md.
+
+### State
+- A figure on the pixel-grid controller, posed each tick: gait with IK feet on the probed ground, arms swinging or
+  pointing at the aim, legs tucked in the air. At x2.5 it is the toy scale (ADR 0107): 0.44 m, 1.17 kg, 12 px.
+- Drawn and hit as a puppet body: rounds and blasts reach it through the bodies' paths; past the capture point it
+  falls as a pendulum about its feet, lies, and gets up over 0.8 s.
+- Driven by one intent (move, run, crouch, jump, aim, fire) that the page's keys or the CPU player (#273) fill.
+- `node tools/characters-check.mjs`: walk 0.70 m/s on rock and along the sand, jump apex 0.113 m, a pistol round
+  knocks it at 5.8 m/s (cap 6) and 25 px, get-up 0.817 s, one fall counted.
+- Not yet: the ragdoll, recoil, damage; matter does not push it (the puppet is infinitely heavy to the solver);
+  lying ignores walls; save and restore drop the figures.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/characters/?start=tankfield&scale=2.5&figure=1 puts Figure 1 on the field
+  and drives it: A and D walk (shift slow), W jumps, S crouches, the pointer aims, click or space fires the pistol,
+  Q and E switch to the rifle, C cycles hosts, Escape back to the cursor.
+- N puts another figure at the pointer and takes it: shoot one from another, or put one by a tank and fire the main
+  gun near it.
+
 ## ejecta
 
 Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:
