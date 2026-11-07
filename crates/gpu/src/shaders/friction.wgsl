@@ -368,18 +368,18 @@ fn edges(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = foot_at() + P.nx + 4u * u32(i);
     var e = vec4<f32>(-1.0, 0.0, -1.0, 0.0);
     if (foot_row(i) < 0.0) {
-        var k = i - 1;
-        while (k >= 0 && foot_row(k) < 0.0) { k--; }
+        var k = -1;
+        for (var s = i - 1; s >= 0; s--) { if (foot_row(s) >= 0.0) { k = s; break; } }
         if (k >= 0) {
-            var a = k;
-            while (a >= 0 && foot_row(a) >= 0.0) { a--; }
+            var a = -1;
+            for (var s = k - 1; s >= 0; s--) { if (foot_row(s) < 0.0) { a = s; break; } }
             e.x = f32(k); e.y = f32(k - a);
         }
-        k = i + 1;
-        while (k < i32(P.nx) && foot_row(k) < 0.0) { k++; }
+        k = i32(P.nx);
+        for (var s = i + 1; s < i32(P.nx); s++) { if (foot_row(s) >= 0.0) { k = s; break; } }
         if (k < i32(P.nx)) {
-            var a = k;
-            while (a < i32(P.nx) && foot_row(a) >= 0.0) { a++; }
+            var a = i32(P.nx);
+            for (var s = k + 1; s < i32(P.nx); s++) { if (foot_row(s) < 0.0) { a = s; break; } }
             e.z = f32(k); e.w = f32(a - k);
         }
     }
