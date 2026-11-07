@@ -259,9 +259,10 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
         Command::Pour { material, x, y, width, rows_per_s, duration_ticks } => {
             // The same tap poured last tick under a row a tick: its part of a row carries on (pixel-game-4#293), as
             // the GPU's `pour_rows` carries its tap's. A pour of 0 ticks runs one, as it always has.
-            let tail = sim.pours.iter().position(|p| {
-                p.ticks_left == 0 && p.material == material && p.width == width && p.rows_per_s.to_bits() == rows_per_s.to_bits()
-            });
+            let tail = sim
+                .pours
+                .iter()
+                .position(|p| p.ticks_left == 0 && p.material == material && p.width == width && p.rows_per_s.to_bits() == rows_per_s.to_bits());
             let rows_owed = tail.map_or(0.0, |i| sim.pours.remove(i).rows_owed);
             sim.pours.push(ActivePour { material, x, y, width, rows_per_s, ticks_left: duration_ticks.max(1), rows_owed });
         }
