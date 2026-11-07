@@ -17,6 +17,7 @@ use web_sys::HtmlCanvasElement;
 mod artillery;
 mod game_probe;
 mod laser;
+mod machine;
 mod objects;
 mod platforms;
 mod shapes;

@@ -55,7 +55,11 @@ impl Bodies {
         let before_units = mask.total_units().ok_or("represented mask")?;
         let edit = mask.edited(&cells)?;
         match vehicle {
-            Some(v) => self.damage_part(table, settings, id, v, mask, edit, before_units, cells),
+            Some(v) => {
+                let done = self.damage_part(table, settings, id, v, mask, edit, before_units, cells);
+                self.welds_struck(id, s);
+                done
+            }
             None => {
                 let i = self.bodies.iter().position(|b| b.id == id).ok_or("damage: no such body")?;
                 self.bodies[i].mass.mass_kg = before_units as f64 * KG_PER_UNIT;

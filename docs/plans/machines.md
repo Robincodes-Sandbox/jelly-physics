@@ -61,3 +61,26 @@ crawler. IK from the character crate sets the targets.
 - Control: keys, a switch in the world, or a program [panel and keys first].
 - The anchor: an axle fixed to the world regardless of the ground under it, or needing ground pixels [world first].
 - Gears and belts: cheap in rapier as ratios, after M3.
+
+## Status (7 Nov 2026, branch `machines`, pixel-game-4#272, ADR 0109)
+
+A first cut, not in the stage order above. The tank showed that rapier joints between pixel bodies hold up on the GPU
+path when the bodies are the vehicle's own. So the parts the tank was built from became general, and the first
+machine is a vehicle described in data, not a pinned rotor in water.
+
+- **Done, part of M3:** a weld, an axle (limits, a position servo or a velocity motor) and a slider in
+  crates/bodies/src/machine.rs. The tank and the turret use them, and are unchanged bit for bit. Machines are described
+  in data/machines.toml and driven through `Intent`. The Loader (wheels, a laid boom, a welded bucket) is on the
+  tankfield and in the machine yard (`?start=machineyard`). The bucket's weld breaks under load or when struck.
+- **Done, part of M2:** breaking at welds, on force only.
+- **Not started:** M0 and M1 as written (axles pinned to the world, motor heat and burnout, coupling to the water), M4
+  limbs, M5 propellers.
+
+### Next
+
+1. Loose-ground traction for wheels, as the tracks have it, so the Loader can work the sand pit.
+2. A pin tool: put a powered axle in the world, M0, on the same `axle` part.
+3. Tyre compliance, or a sprung axle on a `slider`, so a 30% grade and a hard landing are driveable.
+4. The bucket as a tool: scoop and carry loose matter, not just push it.
+5. The tank's figures into data/machines.toml, once the tracks are a joint kind.
+6. A second machine that tests the parts differently, e.g. a buggy on sprung wheels or a crane on a long arm.

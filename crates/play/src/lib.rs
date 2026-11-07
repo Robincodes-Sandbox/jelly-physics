@@ -15,6 +15,7 @@ pub mod heave;
 pub mod hits;
 pub mod impact;
 pub mod laser;
+pub mod machines;
 pub mod mounts;
 pub mod object;
 pub mod place;

@@ -1,0 +1,106 @@
+# Machines (pixel-game-4#272, ADR 0109): hosts built from the parts in crates/bodies/src/machine.rs, a pixel body per
+# part, welds and axles between them, read by crates/play/src/machines.rs. Every figure is the whole machine's; the
+# slice carries pixel / depth_m of it. Metres, kilograms, seconds, newtons, watts; angles in degrees.
+#
+# The drawing is laid out facing +x in the machine's frame: x forward from its rear, y up from the ground under it at
+# rest. The first part is the chassis. Where shapes overlap, the first listed draws. A shape is `rect = [x0, y0, x1, y1]`, `disc = [x, y, r]` or
+# `poly = [[x, y], ...]` (convex, counter-clockwise), of a material of data/materials.toml; `solid = false` draws and
+# weighs it without a collider. A joint hangs part b on part a at `at`: `wheel = true` (a driven wheel on an axle at
+# its centre), `arm = {...}` (laid by a servo, as a gun is) or `weld = {...}` (held as one until it breaks).
+#
+# The drawings are our own, not any machine's.
+
+# A compact wheel loader: a slow, light, four-wheel-drive machine with a bucket on a laid boom, to push and lift the
+# ground the guns break, where the tank fights. ESTIMATES throughout, of the class of compact loaders around 5.5 t and
+# 55 kW (operating weight, net power, 20 km/h top speed, 405/70-20 tyres, a 2.2 m wheelbase as the class quotes them;
+# not checked against one datasheet).
+[[machine]]
+kind = "Loader"
+# Two 405 mm tyres on the ground across the machine.
+depth_m = 0.81
+
+[machine.drive]
+power_w = 55_000.0
+# ESTIMATE: a hydrostatic drive, engine to wheels, 0.6 to 0.7.
+driveline_eff = 0.65
+governed_km_h = 20.0
+reverse_km_h = 20.0
+# ESTIMATE: four-wheel drive geared to slip its tyres on dry ground; the tyres' rolling resistance on hard ground,
+# 0.02 to 0.03 of the load; the service brakes hold 0.5 g.
+max_tractive = 0.75
+rolling = 0.025
+brake = 0.5
+
+[[machine.part]]
+name = "frame"
+# ESTIMATE: 5,500 kg less the wheels, boom and bucket below.
+mass_kg = 4_260.0
+friction = 0.6
+shapes = [
+  { rect = [1.50, 0.60, 2.50, 1.20], material = "steel" },
+  { rect = [0.00, 0.85, 0.30, 1.20], material = "basalt" },
+  { rect = [0.05, 1.20, 3.10, 1.50], material = "steel" },
+  { poly = [[0.10, 1.50], [1.55, 1.50], [1.55, 2.00], [0.25, 2.00]], material = "steel" },
+  { rect = [1.75, 1.80, 2.35, 2.45], material = "basalt", solid = false },
+  { poly = [[1.55, 1.50], [2.60, 1.50], [2.45, 2.65], [1.65, 2.65]], material = "steel" },
+  { rect = [2.60, 1.50, 3.05, 2.15], material = "steel" },
+]
+
+[[machine.part]]
+name = "rear wheel"
+# ESTIMATE: an axle's two tyres on their rims, 110 kg each.
+mass_kg = 220.0
+friction = 0.8
+shapes = [{ disc = [0.90, 0.55, 0.55], material = "basalt" }]
+
+[[machine.part]]
+name = "front wheel"
+mass_kg = 220.0
+friction = 0.8
+shapes = [{ disc = [3.10, 0.55, 0.55], material = "basalt" }]
+
+[[machine.part]]
+name = "boom"
+# ESTIMATE: the lift arms and their cross tube.
+mass_kg = 450.0
+friction = 0.6
+shapes = [{ rect = [2.70, 1.80, 5.00, 2.10], material = "steel" }]
+
+[[machine.part]]
+name = "bucket"
+# ESTIMATE: a 0.8 m3 general-purpose bucket.
+mass_kg = 350.0
+friction = 0.6
+shapes = [
+  { rect = [5.00, 1.15, 5.20, 2.45], material = "steel" },
+  { poly = [[5.00, 1.15], [5.95, 1.15], [5.95, 1.30], [5.00, 1.35]], material = "steel" },
+  { rect = [5.00, 2.30, 5.45, 2.45], material = "steel" },
+]
+
+[[machine.joint]]
+a = "frame"
+b = "rear wheel"
+at = [0.90, 0.55]
+wheel = true
+
+[[machine.joint]]
+a = "frame"
+b = "front wheel"
+at = [3.10, 0.55]
+wheel = true
+
+# The boom from level (its drawing) down to the bucket on the ground and up to a dump height. ESTIMATE: a loader's lift
+# cylinders raise the arms in about 5 s through 85 degrees; the hydraulics' holding torque about the boom pivot, a
+# breakout force of about 40 kN at the bucket's edge, 2.5 m out.
+[[machine.joint]]
+a = "frame"
+b = "boom"
+at = [2.85, 1.95]
+arm = { min_deg = -40.0, max_deg = 45.0, rate_deg_s = 17.0, servo_hz = 3.0, damping_ratio = 0.9, max_torque_nm = 100_000.0, reach_m = 2.15 }
+
+# ESTIMATE: the bucket's pins and quick coupler, 150 kN before they shear.
+[[machine.joint]]
+a = "boom"
+b = "bucket"
+at = [5.00, 1.95]
+weld = { strength_n = 150_000.0 }
