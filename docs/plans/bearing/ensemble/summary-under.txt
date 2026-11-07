@@ -1,0 +1,26 @@
+case | measure | band | false: mean, min..max | true: mean, min..max | shear: mean, min..max | under: mean, min..max | first two
+bearing/plate | speed mean | 0..0.001 | 0.2556, 0.2247..0.2805 (n 5) in band 0/5 | 0.001294, 0.0009428..0.002355 (n 5) in band 1/5 | 0.2406, 0.2091..0.2605 (n 5) in band 0/5 | 0.07464, 0.05995..0.08734 (n 5) in band 0/5 | separate
+bearing/plate | y span | 0..6.67 | 60.68, 54.67..63.1 (n 5) in band 0/5 | 0.1995, 0.1971..0.2049 (n 5) in band 5/5 | 42.5, 39.84..44.55 (n 5) in band 0/5 | 15.34, 14.65..15.8 (n 5) in band 0/5 | separate
+bearing/plate-x10 | speed mean | 0..0.001 | 0.05644, 0.05561..0.05726 (n 5) in band 0/5 | 0.0002174, 0.000215..0.0002259 (n 5) in band 5/5 | 0.04329, 0.03795..0.04724 (n 5) in band 0/5 | 0.0005511, 0.0004013..0.0007556 (n 5) in band 5/5 | separate
+bearing/plate-x10 | y span | 0..6.67 | 4.271, 4.259..4.288 (n 5) in band 5/5 | 0, 0..0 (n 5) in band 5/5 | 2.328, 2.31..2.349 (n 5) in band 5/5 | 0.1429, 0.1412..0.1437 (n 5) in band 5/5 | separate
+dense-foam/foam-floats-water | foam_bottom mean | 6.0..9.5 | 8.502, 8.458..8.584 (n 5) in band 5/5 | 8.194, 8.125..8.286 (n 5) in band 5/5 | n/a in band 0/0 | n/a in band 0/0 | overlap
+dense-foam/foam-floats-water | foam_top last | 14.0..24.0 | 22.95, 22.08..23.75 (n 5) in band 5/5 | 23.74, 20.65..26.01 (n 5) in band 2/5 | n/a in band 0/0 | n/a in band 0/0 | overlap
+dense-foam/foam-floats-water | water_level last | 6.5..8.5 | 7.537, 7.465..7.634 (n 5) in band 5/5 | 7.708, 7.685..7.729 (n 5) in band 5/5 | n/a in band 0/0 | n/a in band 0/0 | overlap
+dense-foam/foam-heap | aspect last | 0.6..1.4 | 1.298, 1.292..1.306 (n 5) in band 5/5 | 1.472, 1.291..1.55 (n 5) in band 1/5 | 1.322, 1.26..1.42 (n 5) in band 4/5 | 1.298, 1.292..1.306 (n 5) in band 5/5 | overlap
+dense-foam/foam-heap | repose last | 18.0..65.0 | 60.47, 58.13..63.17 (n 5) in band 5/5 | 55.95, 52.38..58.75 (n 5) in band 5/5 | 52.56, 51.01..54.47 (n 5) in band 5/5 | 60.47, 58.13..63.17 (n 5) in band 5/5 | overlap
+dense-foam/foam-heap | vmax last | 0.0..0.5 | 0.03928, 0.0369..0.0426 (n 5) in band 5/5 | 0.06562, 0.0352..0.122 (n 5) in band 5/5 | 0.2855, 0.063..0.739 (n 5) in band 4/5 | 0.03928, 0.0369..0.0426 (n 5) in band 5/5 | overlap
+flats/hose-underwater | pack max | 0..4 | 4, 4..4 (n 5) in band 5/5 | 4, 4..4 (n 5) in band 5/5 | n/a in band 0/0 | n/a in band 0/0 | overlap
+flats/hose-underwater | pack_max max | 0..20 | 17.8, 16..19 (n 5) in band 5/5 | 18.6, 16..22 (n 5) in band 4/5 | n/a in band 0/0 | n/a in band 0/0 | overlap
+flats/hose-underwater-gentle | pack max | 0..4 | 3, 3..3 (n 5) in band 5/5 | 3, 3..3 (n 5) in band 5/5 | n/a in band 0/0 | n/a in band 0/0 | overlap
+flats/hose-underwater-gentle | water loss | -0.001..0.02 | n/a in band 0/5 | n/a in band 0/5 | n/a in band 0/0 | n/a in band 0/0 | overlap
+granular/gravel-repose | repose last | 33..42 | 33.23, 30.85..35.19 (n 5) in band 3/5 | 36.16, 35.04..37.99 (n 5) in band 5/5 | 31.35, 26.07..36.28 (n 5) in band 2/5 | 33.23, 30.85..35.19 (n 5) in band 3/5 | overlap
+granular/sand-repose | aspect last | 0..0.78 | 0.5587, 0.5558..0.5696 (n 5) in band 5/5 | 0.5375, 0.5281..0.5466 (n 5) in band 5/5 | 0.5017, 0.4768..0.5517 (n 5) in band 5/5 | 0.5587, 0.5558..0.5696 (n 5) in band 5/5 | overlap
+granular/sand-repose | repose last | 30..36 | 30.86, 29.95..32.47 (n 5) in band 3/5 | 28.05, 27.44..28.88 (n 5) in band 0/5 | 28.04, 25.07..33.27 (n 5) in band 1/5 | 30.86, 29.95..32.47 (n 5) in band 3/5 | overlap
+bearing/plate false ['WRONG', 'WRONG', 'WRONG', 'WRONG', 'WRONG'] true ['WRONG', 'WRONG', 'PASS', 'WRONG', 'WRONG'] shear ['WRONG', 'WRONG', 'WRONG', 'WRONG', 'WRONG'] under ['WRONG', 'WRONG', 'WRONG', 'WRONG', 'WRONG']
+bearing/plate-x10 false ['WRONG', 'WRONG', 'WRONG', 'WRONG', 'WRONG'] true ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] shear ['WRONG', 'WRONG', 'WRONG', 'WRONG', 'WRONG'] under ['PASS', 'PASS', 'PASS', 'PASS', 'PASS']
+dense-foam/foam-floats-water false ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] true ['PASS', 'PASS', 'WRONG', 'WRONG', 'WRONG'] shear ['-', '-', '-', '-', '-'] under ['-', '-', '-', '-', '-']
+dense-foam/foam-heap false ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] true ['WRONG', 'WRONG', 'WRONG', 'WRONG', 'PASS'] shear ['WRONG', 'PASS', 'PASS', 'PASS', 'WRONG'] under ['PASS', 'PASS', 'PASS', 'PASS', 'PASS']
+flats/hose-underwater false ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] true ['PASS', 'PASS', 'WRONG', 'PASS', 'PASS'] shear ['-', '-', '-', '-', '-'] under ['-', '-', '-', '-', '-']
+flats/hose-underwater-gentle false ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] true ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] shear ['-', '-', '-', '-', '-'] under ['-', '-', '-', '-', '-']
+granular/gravel-repose false ['WRONG', 'PASS', 'PASS', 'PASS', 'WRONG'] true ['PASS', 'PASS', 'PASS', 'PASS', 'PASS'] shear ['PASS', 'WRONG', 'WRONG', 'WRONG', 'PASS'] under ['WRONG', 'PASS', 'PASS', 'PASS', 'WRONG']
+granular/sand-repose false ['PASS', 'WRONG', 'WRONG', 'PASS', 'PASS'] true ['WRONG', 'WRONG', 'WRONG', 'WRONG', 'WRONG'] shear ['WRONG', 'PASS', 'WRONG', 'WRONG', 'WRONG'] under ['PASS', 'WRONG', 'WRONG', 'PASS', 'PASS']
