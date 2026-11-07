@@ -25,12 +25,14 @@ https://pixel-game-4.projects.localhost/b/traction/?scale=10&start=tankfield
 - Finding: on train the wheels already move on sand because the GPU pushes their turning pixel discs (a paddle).
   With the sand not bearing a vehicle (#240), the Loader's travel is limited by sinking and plowing, so the grip
   adds no measurable distance in the viewer yet (beach, 3 s: 7.7 to 10.6 px here against 8.0 to 9.1 px on train).
+- Paddle and grip now share one Coulomb budget per wheel (ADR 0114, Measured). On the beach the ground's forward
+  force on the wheels over mu N went from mean 0.95 (past it in 29 of 64 ticks) to 0.47 (7 of 61); train, the paddle
+  alone, is -0.28 (9 of 58). `tools/paddle-probe.mjs <base>` reproduces it.
 - The bucket digs (the sand's resistance on its weld, about 2.1 kN against 0.7 kN empty) but holds nothing when
   lifted: #301.
 
 ## Next
 - #240 (bearing): once sand carries a vehicle, the grip is what moves it on the sand; re-measure then.
-- The paddle and the CPU grip both act on a wheel in sand: possibly double counting at full slip. Measure the GPU's
-  tangential push on a wheel and subtract it from the need, or keep it and lower the cap.
+- The tracks could take the same share of their stations' push; that re-pins LOOSE_TANK, TANK and TURRET.
 - mu per material from the patch (one friction for sand, soil and snow now).
 - Debris struck off a machine (damage.rs) could part ways the same.

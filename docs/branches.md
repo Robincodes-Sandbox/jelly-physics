@@ -13,10 +13,12 @@ Tickets pixel-game-4#285 (wheels grip loose ground) and #284 (a broken-off part 
 - One loose-ground grip law (crates/bodies/src/loose.rs) for track stations and wheels; tracks bit for bit as before
   (TANK, TURRET, LOOSE_TANK pins). A wheel's grip goes on it at the axle with its torque against the motor.
   `machines()` reports `grip_n` and `freed`.
+- The GPU's push on a wheel's turning pixels (a paddle) and the grip share one Coulomb budget per wheel: on the
+  beach the forward force over mu N went from mean 0.95 (29 of 64 ticks past) to 0.47 (7 of 61); train 9 of 58.
 - A sheared bucket leaves the Loader's collision group once clear of it, so the Loader strikes and pushes it.
 - The tankfield pit's rock floor ramps up its west end under the sand, so a machine that sinks to it (#240) drives out.
-- traction-check all ok: into the pit to x 262.5, digging 2.1 kN on the weld (0.7 kN empty), boom up, backed out in
-  4.1 s; the yard's bucket pushed 9.3 px. On the beach the Loader goes about as far as on train (7.7 against 9.1 px
+- traction-check all ok: into the pit to x 262.9, digging 2.1 kN on the weld (0.7 kN empty), boom up, backed out in
+  3.9 s; the yard's bucket pushed 9.3 px. On the beach the Loader goes about as far as on train (10.5 against 10.6 px
   in 3 s): train's wheels paddle the grains, and travel is set by sinking (#240). The bucket holds no sand (#301).
 
 ### Try
