@@ -18,6 +18,7 @@ mod machine_drive;
 mod machine_tests;
 mod machine_tyre;
 mod mask;
+mod parting;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;

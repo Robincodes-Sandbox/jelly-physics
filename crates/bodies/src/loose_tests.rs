@@ -144,7 +144,7 @@ fn bed(share_n: f32, rest_m: f32, y_m: f32, vy_m_s: f32) -> f32 {
     (share_n + m * w * w * (rest_m - y_m) - 2.0 * 0.7 * m * w * vy_m_s).max(0.0)
 }
 
-fn add_cart(facing: f32) -> Bodies {
+pub(crate) fn add_cart(facing: f32) -> Bodies {
     let (table, settings) = x10();
     let mut b = Bodies::default();
     b.add_machine(&table, &settings, &cart(), 10.0, 20.0, facing).unwrap();

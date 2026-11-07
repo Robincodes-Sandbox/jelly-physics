@@ -53,12 +53,25 @@ pub(crate) struct Machine {
     pub pull_n: f32,
     pub wheel_rad_s: Vec<f32>,
     pub weld_n: Vec<f32>,
+    /// Parts whose weld broke, still in the machine's collision group until clear of it (parting.rs).
+    pub parting: Vec<u32>,
 }
 
 impl Machine {
     pub(crate) fn new(vehicle: u32, drive: DriveSpec, k: f32, wheels: Vec<Wheel>, welds: Vec<Weld>) -> Machine {
         let (nw, nj) = (wheels.len(), welds.len());
-        Machine { vehicle, drive, k, wheels, welds, intent: Intent::default(), pull_n: 0.0, wheel_rad_s: vec![0.0; nw], weld_n: vec![0.0; nj] }
+        Machine {
+            vehicle,
+            drive,
+            k,
+            wheels,
+            welds,
+            intent: Intent::default(),
+            pull_n: 0.0,
+            wheel_rad_s: vec![0.0; nw],
+            weld_n: vec![0.0; nj],
+            parting: Vec::new(),
+        }
     }
 }
 
@@ -137,6 +150,7 @@ impl Bodies {
         for mi in 0..self.machines.len() {
             self.drive_one(mi, dt);
             self.weld_loads(mi, dt);
+            self.part_ways(mi);
         }
     }
 
@@ -224,6 +238,7 @@ impl Bodies {
         if let Some(v) = self.vehicles.iter_mut().find(|v| v.id == vid) {
             v.stations.retain(|s| *s != b);
         }
+        self.machines[mi].parting.push(b);
     }
 
     /// After damage to part `id`: a weld of it whose anchor has no pixel of the part left within a pixel breaks.
