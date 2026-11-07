@@ -11,7 +11,7 @@
 //! the plate's own weight instead, as thick as the first step needs, one step (ADR 0105: the GPU never sees a wrench);
 //! `EARLY=1` the kept friction impulses before the projection, `ROUNDS=n` extra projection-then-friction rounds a
 //! substep (ADR 0105 fix 3); with `UNDER=1` only where a body bears, `REACH=r` and in the failure zones beside it, r
-//! footprint widths out (`bearing_under_reach`). `TERRACE=h,e`: a terrace of sand h px over the bed from the left wall
+//! footprint widths out (`bearing_under_reach`); `LOCK=1` the bearing lock (`bearing_lock`). `TERRACE=h,e`: a terrace of sand h px over the bed from the left wall
 //! to e px past the plate's right edge, which slumps to a slope while the bed settles, so the plate stands e px back
 //! from a crest; the sand's top in 10 px columns is printed when the plate lands and at the end.
 //! `BODY_LOAD=0` the old column, which a body's weight never reached; `BODY_FRICTION=0` no friction push on bodies.
@@ -138,6 +138,9 @@ fn main() -> Result<(), String> {
     }
     if std::env::var("UNDER").is_ok_and(|v| v == "1") {
         sim.settings.matter.bearing_early_under = true;
+    }
+    if std::env::var("LOCK").is_ok_and(|v| v == "1") {
+        sim.settings.matter.bearing_lock = true;
     }
     if let Some(r) = std::env::var("REACH").ok().and_then(|v| v.parse().ok()) {
         sim.settings.matter.bearing_under_reach = r;

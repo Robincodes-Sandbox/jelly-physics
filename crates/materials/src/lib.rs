@@ -247,6 +247,13 @@ pub struct MatterSettings {
     /// zone, at the base's angle of friction, out to this many widths. 0: only the body's own columns (ninth pass).
     #[serde(default)]
     pub bearing_under_reach: f32,
+    /// The bearing lock (docs/plans/bearing-rethink.md), GPU only, with `body_load`: the grain cells under a footing
+    /// whose mean load is within Terzaghi's strip capacity at its base (width, embedment, the grains' friction,
+    /// cohesion and weight) are held still, their faces out of the projection, so a body stops on them in the coupled
+    /// solve as on terrain. Above the capacity nothing locks and the body sinks until embedment holds it. With no body
+    /// nothing changes. Off: grains under bodies only as the friction holds them.
+    #[serde(default)]
+    pub bearing_lock: bool,
     /// Extra rounds of projection then friction in each substep (ADR 0105 fix 3), GPU only, with the kept impulses
     /// early as `bearing_early`: the divergence the friction left, projected, then the sweeps again. 0: none.
     #[serde(default)]

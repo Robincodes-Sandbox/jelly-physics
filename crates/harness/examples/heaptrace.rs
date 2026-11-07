@@ -1,7 +1,7 @@
 //! `cargo run --release -p jp-harness --example heaptrace -- [case] [early]`: a granular case on the GPU, with
 //! `matter.bearing_early` on (1) or off (0), its sand binned by distance from the heap's centre every half second: the
 //! count, the top, the mean outward speed and how many move, to see where a heap's outflow starts (#240).
-//! `UNDER=1` sets `matter.bearing_early_under` too; `HASH=1` prints instead a hash of every particle's state, bit for
+//! `UNDER=1` sets `matter.bearing_early_under` too, `LOCK=1` `matter.bearing_lock`; `HASH=1` prints instead a hash of every particle's state, bit for
 //! bit, at each half second, to compare two settings that should not differ.
 use jp_harness::case;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -17,6 +17,9 @@ fn main() -> Result<(), String> {
     c.set.insert("matter.bearing_early".into(), toml::Value::Boolean(early));
     if std::env::var("UNDER").is_ok_and(|v| v == "1") {
         c.set.insert("matter.bearing_early_under".into(), toml::Value::Boolean(true));
+    }
+    if std::env::var("LOCK").is_ok_and(|v| v == "1") {
+        c.set.insert("matter.bearing_lock".into(), toml::Value::Boolean(true));
     }
     let hash = std::env::var("HASH").is_ok_and(|v| v == "1");
     for kv in a.iter().skip(3) {

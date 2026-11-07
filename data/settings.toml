@@ -35,6 +35,7 @@ body_friction = true          # the grains' friction stress on a body's faces is
 bearing_early = false         # the friction's kept impulses before the projection, so its pressure carries their confinement (ADR 0105 fix 3)
 bearing_early_under = false   # with bearing_early, kept impulses early only in columns carrying a body's weight (ADR 0105)
 bearing_under_reach = 0.0     # with bearing_early_under, also Prandtl's failure zones beside a footing, this many footprint widths out
+bearing_lock = false          # grains under a footing within its bearing capacity held still, out of the projection (bearing-rethink.md)
 bearing_rounds = 0            # extra projection-then-friction rounds a substep, kept impulses early (ADR 0105 fix 3); 0 off
 pcg_tolerance = 1e-5          # relative residual
 pcg_max_iterations = 400

@@ -128,6 +128,10 @@ pub struct GpuMatter {
     friction_early: Vec<Op>,
     friction_kept: friction::Kept,
     friction_at: usize,
+    /// The bearing lock (lock.wgsl, `bearing_lock`), with bodies and grains: the footings, their gate and the held
+    /// faces out of the projection at `body_faces_at`, their weights back before the viscosity and friction at
+    /// `friction_at`, and their velocity held again after the friction. Empty when off.
+    lock: [Vec<Op>; 3],
     pub(crate) grains: bool,
     /// Whether any particle could freeze into a grain (ADR 0048): the friction is encoded once heat is on too.
     pub(crate) freezable: bool,
@@ -447,6 +451,23 @@ impl GpuMatter {
             &mut zero_f,
         );
         friction_kept.corr = Some(dvel.clone());
+        // The bearing lock (docs/plans/bearing-rethink.md): from the last substep's body columns (`column`).
+        let lock: [Vec<Op>; 3] = if m.bearing_lock && m.body_load {
+            let lm = gpu.module("lock", include_str!("shaders/lock.wgsl"), 5);
+            let lk = gpu.storage("bearing lock", w4(4 * nx + nc));
+            let bufs = [&kind, &friction_kept.fr, &vel, &wf, &lk];
+            let held = |gpu: &mut Gpu, a: u32| Op { pipe: gpu.pipe(&lm, "hold"), bind: gpu.bind(&lm, Cfg { a, ..cfg }, &params, &bufs), groups: gp(nf) };
+            let b0 = gpu.bind(&lm, Cfg { a: 0, ..cfg }, &params, &bufs);
+            let pre = vec![
+                Op { pipe: gpu.pipe(&lm, "foot"), bind: b0, groups: gp(nx) },
+                Op { pipe: gpu.pipe(&lm, "gate"), bind: b0, groups: gp(nx) },
+                Op { pipe: gpu.pipe(&lm, "cells"), bind: b0, groups: gp(nc) },
+                held(&mut gpu, 0),
+            ];
+            [pre, vec![held(&mut gpu, 1)], vec![held(&mut gpu, 2)]]
+        } else {
+            Default::default()
+        };
         // The bodies' mass per area for the grains' weight above (ADR 0105): kg over a cell's area in the slice, h s.
         let load = m.body_load.then(|| (friction_kept.fr.clone(), 4 * u64::from(friction::load_at(nx, ny)), 1.0 / (2.0 * s * s)));
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
@@ -560,6 +581,7 @@ impl GpuMatter {
             friction_rounds,
             friction_kept,
             friction_at,
+            lock,
             grains,
             freezable,
             pixel_mass_kg: (0..=table.len() as u16).map(|id| table.get(jp_materials::MaterialId(id)).map_or(0.0, |m| m.pixel_mass_kg(s))).collect(),
@@ -636,6 +658,10 @@ impl GpuMatter {
     fn extras(&self) -> Vec<(usize, &[Op], &'static str)> {
         let b = &self.bodies;
         let mut out: Vec<(usize, &[Op], &'static str)> = Vec::new();
+        let lock = self.has_bodies && self.grains && !self.lock[0].is_empty();
+        if lock {
+            out.push((self.friction_at, &self.lock[1], "bearing lock"));
+        }
         if self.viscous {
             out.push((self.viscous_pre_at, &self.viscous_pre, "viscosity"));
             out.push((self.viscous_at, if self.has_bodies { &b.visc } else { &self.viscous_ops }, "viscosity"));
@@ -649,6 +675,9 @@ impl GpuMatter {
                 out.push((self.body_faces_at, &b.stiffen, "bodies"));
             }
             out.push((self.body_faces_at, &b.faces, "bodies"));
+            if lock {
+                out.push((self.body_faces_at, &self.lock[0], "bearing lock"));
+            }
             if let Some(at) = self.body_hooks.start {
                 out.push((at, &b.on_x[k], "bodies"));
             }
@@ -662,6 +691,9 @@ impl GpuMatter {
             let w = if self.has_bodies { 1 + usize::from(self.shared_cells) } else { 0 };
             let ops = if self.friction_rounds[w].is_empty() { &self.friction_ops } else { &self.friction_rounds[w] };
             out.push((self.friction_at, ops, "friction"));
+            if lock {
+                out.push((self.friction_at, &self.lock[2], "bearing lock"));
+            }
         }
         if self.has_bodies {
             out.push((self.substep_ops.len(), &b.end, "bodies"));

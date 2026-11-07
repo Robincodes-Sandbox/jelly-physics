@@ -7,7 +7,8 @@
 //! `TANK_AT=px` spawns the tank n pixels into the floor (30, on rock; 175 is the pit's middle, to park on sand),
 //! `STATIONS=1` prints the matter's push on each station every half second, `SKID=h` parks a steel skid instead;
 //! `EARLY=1` the kept friction impulses before the projection, with `UNDER=1` only where a body bears (ADR 0105),
-//! `REACH=r` also in the failure zones beside a footing, r footprint widths out (`bearing_under_reach`);
+//! `REACH=r` also in the failure zones beside a footing, r footprint widths out (`bearing_under_reach`); `LOCK=1` the bearing
+//! lock (`bearing_lock`);
 //! `SCALE=k` the pixel at k times 1.5 cm, the pit the same pixels.
 
 use jp_gpu::{Input, Live};
@@ -36,6 +37,9 @@ fn main() {
     }
     if std::env::var("UNDER").is_ok_and(|v| v == "1") {
         sim.settings.matter.bearing_early_under = true;
+    }
+    if std::env::var("LOCK").is_ok_and(|v| v == "1") {
+        sim.settings.matter.bearing_lock = true;
     }
     if let Some(r) = std::env::var("REACH").ok().and_then(|v| v.parse().ok()) {
         sim.settings.matter.bearing_under_reach = r;
