@@ -13,6 +13,7 @@ pub mod guns;
 pub mod heave;
 pub mod impact;
 pub mod laser;
+pub mod mounts;
 pub mod object;
 pub mod place;
 pub mod rng;
@@ -204,15 +205,19 @@ pub struct Play {
     /// equivalent; `None`, each gun's own.
     pub charge: blast::Row,
     pub charge_g: Option<f32>,
+    /// What each kind of host carries (pixel-game-4#243, data/mounts.toml).
+    pub hosts: Vec<mounts::Host>,
 }
 
 impl Play {
     pub fn new(seed: u64) -> Result<Play, String> {
+        let guns = guns::builtin()?;
         Ok(Play {
+            hosts: mounts::builtin(&guns)?,
             impacts: Impacts::default(),
             flight: Flight::default(),
             draws: Draws::new(seed),
-            guns: guns::builtin()?,
+            guns,
             laser: Laser::new(guns::laser(guns::GUNS_TOML)?),
             charge: guns::charge(guns::GUNS_TOML)?,
             charge_g: None,

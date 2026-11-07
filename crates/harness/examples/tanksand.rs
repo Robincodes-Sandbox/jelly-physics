@@ -7,8 +7,8 @@
 use jp_gpu::{Input, Live};
 use jp_harness::bodies::Coupling;
 use jp_harness::run::commands_at;
-use jp_scene::start::new_sim_scaled;
 use jp_harness::scenes::{SceneId, WALL};
+use jp_scene::start::new_sim_scaled;
 use jp_sim::{Command, MBT, PixelRect};
 
 const S: f32 = 0.15;
@@ -21,7 +21,8 @@ fn main() {
     let rock = sim.table.id("rock").unwrap();
     let sand = sim.table.id("sand").unwrap();
     let mut c = commands_at(&sc, 0);
-    let fill = |x0: i32, y0: i32, x1: i32, y1: i32| Command::Fill { material: rock, rect: PixelRect { x0: WALL + x0, y0: WALL + y0, x1: WALL + x1, y1: WALL + y1 } };
+    let fill =
+        |x0: i32, y0: i32, x1: i32, y1: i32| Command::Fill { material: rock, rect: PixelRect { x0: WALL + x0, y0: WALL + y0, x1: WALL + x1, y1: WALL + y1 } };
     c.push(fill(0, 0, 400, TOP - 20));
     c.push(fill(0, TOP - 20, PIT.0, TOP));
     c.push(fill(PIT.1, TOP - 20, 400, TOP));
@@ -86,7 +87,16 @@ fn main() {
         if std::env::var("TANK_TRACE").is_ok() && t % (hz / 10) == 0 {
             let v = &sim.bodies.vehicles()[0];
             let loose: f32 = v.loose_n.iter().map(|l| l.1).sum();
-            println!("{time:.1} ph {phase} x {x:.2} y {:.3} vx {:.2} vy {:.2} shoes {:+.3} rock_n {:.0} loose_n {loose:.0} t_n {:.0} vmax {:.1}", p.y_m, p.vx_m_s, p.vy_m_s, shoes(&sim), v.rock_n, v.loose_t_n, live.vmax);
+            println!(
+                "{time:.1} ph {phase} x {x:.2} y {:.3} vx {:.2} vy {:.2} shoes {:+.3} rock_n {:.0} loose_n {loose:.0} t_n {:.0} vmax {:.1}",
+                p.y_m,
+                p.vx_m_s,
+                p.vy_m_s,
+                shoes(&sim),
+                v.rock_n,
+                v.loose_t_n,
+                live.vmax
+            );
         }
         if next {
             phase += 1;

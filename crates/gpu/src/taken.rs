@@ -88,7 +88,20 @@ impl Taken {
             .collect();
         let carries = all.clone().map(|id| liquid(id).and_then(|m| Some((table.id(m.carries.as_deref()?)?.0, m.carries_share)))).collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, freezes, compacts, carries, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
+        Taken {
+            excess,
+            granular,
+            freezes,
+            compacts,
+            carries,
+            reference,
+            rho_ref,
+            viscosity,
+            viscosity_min: min,
+            viscosity_curve,
+            viscosity_rate,
+            viscous_ratio_max,
+        }
     }
 
     /// Kinematic viscosity per material id below `MATERIALS`, m^2/s, as solved for: the viscous liquids' at their hot point,

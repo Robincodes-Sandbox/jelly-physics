@@ -1,10 +1,9 @@
-// The weapons tool (pixel-game-4#110, #130, docs/plans/weapons.md "The tool"): the cursor is the muzzle, the aim is the
-// hose's (arrows or WASD, set from outside as `aim`, rad from +x anticlockwise), a click fires one shot and a hold
-// fires at the gun's rate. The rounds are the engine's (`GpuView::fire` and `fly`, crates/webgpu/src/
-// strike.rs, as the blast demo calls them): flown by jp-play through the live matter, one engine tick a step, never
-// as particles. This file only asks for shots and draws what the engine reports: the tracers, muzzle flash and smoke,
-// impact dust, on a canvas of their own over the view, so the brush overlay's held picture is left alone. The
-// direction arrow at the cursor is the hose's, drawn by the page's overlay.
+// The weapons' front end (pixel-game-4#110, #130, #243; ADR 0104): what every mount's shots look like. A shot is asked
+// for by a mount (mount.js) from its host's gun station and flown by the engine (`GpuView::vehicle_fire` and `fly`,
+// crates/webgpu/src/tank.rs and strike.rs): through the live matter, one engine tick a step, never as particles. This
+// file only draws what the engine reports: the tracers, muzzle flash and smoke, impact dust, on a canvas of their own
+// over the view, so the brush overlay's held picture is left alone; and it holds the one laser beam (laser.js), which a
+// mount lays from its muzzle. Nothing here reads input or fires: the cursor is no longer a muzzle (#243).
 
 import { drawObjects } from './objects.js';
 import { Debris } from './debris.js';
@@ -12,16 +11,12 @@ import { Sparks } from './sparks.js';
 import { Field, move, PX_M, setPixel } from './motion.js';
 import { Laser, watts } from './laser.js';
 
-// The palette order; the hand grenade is the blast demo's, not offered here. The laser is a beam, not a guns.toml row.
-export const ORDER = ['rifle', 'pistol', 'shotgun', 'laser', 'launcher', 'rpg'];
-// Names a row once had: the RPG was "rocket" until #186, and a link or a tool that says so still finds it.
+// Names a row once had: the RPG was "rocket" until #186, and a link or a check that says so still finds it.
 const LEGACY = { rocket: 'rpg' };
 export const canon = (name) => LEGACY[name] ?? name;
-// What each tile says, from the gun's data/guns.toml row; the rate comes from the engine.
+// What each row is at the game's own scale, for the mount HUD's titles; at a world scale the row's label says it.
 // They fly at their real speed on the world tick (#217).
-const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; buries in soft ground, bounces and rolls on hard, flashes three times and goes off', rpg: 'PG-7V, 2.2 kg out of the tube at 120 m/s, its motor lit 17 m out takes it to 300 m/s; it crosses the 6 m box before it lights; goes off where it strikes' };
-// A press fires at once; held this many seconds it goes on firing at the gun's rate.
-const HOLD_S = 0.25;
+export const BLURB = { rifle: '5.56 mm, 4 g at 900 m/s', pistol: '9 mm, 8 g at 360 m/s, semi-automatic', shotgun: '00 buckshot, nine pellets at 400 m/s', laser: 'a beam held on, its power and width on the sliders', launcher: '40 mm grenade, 230 g at 76 m/s; buries in soft ground, bounces and rolls on hard, flashes three times and goes off', rpg: 'PG-7V, 2.2 kg out of the tube at 120 m/s, its motor lit 17 m out takes it to 300 m/s; it crosses the 6 m box before it lights; goes off where it strikes' };
 // A tracer is the last TRACER_PX of a round's tick (8 px of it is a metre at 1.5 cm a pixel), and fades over TRACER_S
 // of real time.
 const TRACER_PX = 60, TRACER_S = 0.06, FLASH_S = 0.05, SPARK_S = 0.15;
@@ -47,14 +42,12 @@ const BUBBLE_MIN_PX = 0.5, POP_S = 0.06;
 // sparks.js over one shared Field, by motion.js's laws.
 // A number in [0, 1) from an event's numbers: the overlay's jitter, so that drawing draws no randomness of its own.
 const hash = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };
-// Fire-aim line and muzzle in the tool's colour (cursor.js TOOL.gun).
-const INK = '255, 92, 92';
 
 export class Guns {
   // `view` the GPU view, `holder` the div over the canvas, w by ht view pixels whose corner is world pixel (x0, y0).
   constructor(view, holder, w, ht, x0, y0, px = 0.015) {
     setPixel(px);
-    Object.assign(this, { view, w, ht, x0, y0, aim: 0, cool: 0, held: null, shots: 0, tracers: [], flashes: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false });
+    Object.assign(this, { view, w, ht, x0, y0, shots: 0, tracers: [], flashes: [], sparks: [], dust: [], bubbles: [], rgb: [], inFlight: 0, last: performance.now(), drawn: false });
     this.rows = JSON.parse(view.guns());
     // Material colours for the dust, by id.
     const mats = JSON.parse(view.materials());
@@ -67,9 +60,8 @@ export class Guns {
     this.canvas.className = 'over gunlay';
     this.canvas.width = w; this.canvas.height = ht;
     holder.append(this.canvas);
-    this.name = ORDER[0];
     this.fired = 0;
-    // Shots the engine put in flight: `fire` returns the momentum it launched, zero when nothing left the muzzle.
+    // Shots the engine put in flight: `vehicle_fire` returns the momentum it launched, zero when nothing left.
     this.launched = 0;
     // What the engine has reported, for the checks: rounds flown, pixels broken, other strikes, and the farthest a round went, px.
     this.stats = { rounds: 0, broke: 0, struck: 0, reach: 0, log: [] };
@@ -77,76 +69,41 @@ export class Guns {
     view.game_world(w, ht);
   }
 
-  index(name = this.name) { return this.rows.findIndex((g) => g.name === canon(name)); }
-  row(name = this.name) { return name === 'laser' ? { name, rate: 0 } : this.rows[this.index(name)]; }
-  // A gun whose grenades carry a charge: the charge slider shows for it.
-  charged(name) { return !!this.row(name)?.charge; }
-  has(name) { return name === 'laser' ? !!this.laser : this.index(name) >= 0; }
-  pick(name) { if (this.has(name)) { this.laser?.off(); this.name = canon(name); } }
-  // What the panel says of the gun picked.
-  label(name = this.name) { return name === 'laser' ? `laser, ${watts(this.laser.power)} over ${this.laser.diameter} mm, held` : `${this.row(name).label ?? name}, ${+this.row(name).rate.toPrecision(3)} a second held`; }
+  index(name) { return this.rows.findIndex((g) => g.name === canon(name)); }
+  row(name) { return name === 'laser' ? { name, rate: 0 } : this.rows[this.index(name)]; }
   // Anything to draw or fly: the page keeps sensing the matter while this is so.
-  busy() { return !!this.held || !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.hot.busy() || this.bubbles.length > 0; }
+  busy() { return !!this.laser?.busy() || this.inFlight > 0 || this.tracers.length > 0 || this.flashes.length > 0 || this.sparks.length > 0 || this.dust.length > 0 || this.debris.busy() || this.hot.busy() || this.bubbles.length > 0; }
 
-  // The press: the cursor is the muzzle and the shot goes now; held, the gun goes on firing at its rate.
-  press(x, y, paused) {
-    this.held = { x, y, t: 0, shots: 0 };
-    this.cool = 0;
-    // The press's shot counts against the rate: a slow gun held does not fire again at HOLD_S.
-    if (!paused && this.name !== 'laser') { this.shoot(this.held); this.cool = 1 / (this.row()?.rate || 1); }
-  }
-
-  // The cursor moved: the muzzle with it.
-  point(x, y) {
-    const h = this.held;
-    if (h) { h.x = x; h.y = y; }
-  }
-
-  release() { this.held = null; this.laser?.off(); }
-
-  shoot(h) {
-    const row = this.row();
-    if (!row) return;
-    if (this.view.fire(this.index(), h.x, h.y, this.aim) > 0) this.launched++;
-    h.shots++;
+  // A mount's shot left world pixel (x, y) along `aim` (rad from +x): its flash and the muzzle's sparks, sized by the
+  // row; `launched`, whether the engine put anything in flight.
+  shot(x, y, aim, name, pellets = 1, launched = true) {
     this.fired++;
-    const size = row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1;
+    if (launched) this.launched++;
+    const size = pellets > 1 ? 1.4 : name === 'pistol' ? 0.8 : 1;
     const np = FLASH_PETALS[0] + Math.floor(Math.random() * (FLASH_PETALS[1] - FLASH_PETALS[0] + 1));
     const petals = Array.from({ length: np }, (_, i) => ({ a: (i - (np - 1) / 2) * 0.32 + (Math.random() - 0.5) * 0.16, len: (13 + Math.random() * 9) * size }));
-    this.flashes.push({ x: h.x, y: h.y, t: FLASH_S, muz: true, aim: this.aim, r: 4.5 * size, petals, size });
-    this.muzzle(h.x, h.y, row.pellets > 1 ? 1.4 : this.name === 'pistol' ? 0.8 : 1);
+    this.flashes.push({ x, y, t: FLASH_S, muz: true, aim, r: 4.5 * size, petals, size });
+    this.muzzle(x, y, aim, size);
   }
 
+  // A mount's beam held on from world pixel (x, y) along `aim` for this tick; `beamOff` lets it go.
+  beam(x, y, aim) { if (this.laser) { this.laser.tick(x, y, aim); this.fired++; } }
+  beamOff() { this.laser?.off(); }
+
   // Sparks in a cone; muzzle smoke is already in the engine air grid.
-  muzzle(x, y, size) {
+  muzzle(x, y, aim, size) {
     const [lo, hi] = FLASH_SPARKS;
     const n = Math.round((lo + Math.random() * (hi - lo)) * Math.min(1.3, size));
     for (let i = 0; i < n; i++) {
-      const a = this.aim + (Math.random() - 0.5) * 2 * FLASH_CONE;
+      const a = aim + (Math.random() - 0.5) * 2 * FLASH_CONE;
       const v = (FLASH_SPEED[0] + Math.random() * (FLASH_SPEED[1] - FLASH_SPEED[0])) * size;
       const life = FLASH_LIFE[0] + Math.random() * (FLASH_LIFE[1] - FLASH_LIFE[0]);
       this.sparks.push({ x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: life, life, hot: true });
     }
   }
 
-  // One engine tick of the trigger and of everything in flight; call before the tick runs. `dt` is the tick, s.
+  // One engine tick of everything in flight; call after the mounts' tick, before the engine's. `dt` is the tick, s.
   tick(dt) {
-    const h = this.held;
-    if (h && this.name === 'laser') {
-      this.laser.tick(h.x, h.y, this.aim);
-      this.fired++;
-    } else if (h) {
-      h.t += dt;
-      if (h.t < HOLD_S) this.cool = Math.max(0, this.cool - dt);
-      else {
-        // The carry keeps the mean rate exact between ticks; a slow frame never banks a burst.
-        this.cool -= dt;
-        if (this.cool <= 0) {
-          this.cool = Math.max(0, this.cool + 1 / (this.row()?.rate || 1));
-          this.shoot(h);
-        }
-      }
-    }
     const F = this.field;
     F.tick(dt, this.debris.wants() || this.hot.wants() || this.dust.some((d) => !d.stop), this.debris.fresh() || this.hot.fresh());
     this.debris.step(dt);
@@ -229,7 +186,7 @@ export class Guns {
     }
   }
 
-  // Each frame, in real time: the aim line from the muzzle to the pointer while held, and the tracers fading.
+  // Each frame, in real time: the tracers, flashes and dust fading.
   draw(show) {
     const now = performance.now();
     const real = Math.min(0.1, (now - this.last) / 1000);
@@ -328,38 +285,5 @@ export class Guns {
 
   drawNades(g) { drawObjects(g, this.objects, this.rgb); }
 
-  // The palette's tiles: [name, title, glyph canvas] for each gun the engine has.
-  tiles() {
-    return ORDER.filter((n) => this.has(n)).map((name, i) => {
-      const r = this.row(name);
-      const how = name === 'laser' ? 'continuous while held' : `${+r.rate.toPrecision(3)} a second held`;
-      // At a world scale the row is the real weapon of that size (pixel-game-4#218), named by its label.
-      const what = r.label ? `${r.label}, the ${name} at this scale` : BLURB[name];
-      return { name, title: `${name}: ${what}, ${how} (${i + 1})`, glyph: glyph(name) };
-    });
-  }
-
   free() { this.canvas.remove(); }
-}
-
-// A tile's picture: the gun in side view, in pixel blocks on the panel's dark.
-function glyph(name) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
-  const g = c.getContext('2d');
-  g.fillStyle = '#1a1d25';
-  g.fillRect(0, 0, 16, 16);
-  g.fillStyle = '#c9cbd0';
-  const R = {
-    rifle: [[1, 6, 13, 2], [11, 5, 4, 1], [3, 8, 4, 2], [6, 8, 2, 3], [0, 6, 2, 3], [4, 4, 4, 1]],
-    pistol: [[3, 6, 9, 3], [3, 9, 3, 4], [11, 5, 2, 1], [6, 9, 2, 1]],
-    shotgun: [[0, 7, 16, 1], [0, 9, 16, 1], [0, 8, 5, 3], [5, 8, 3, 2]],
-    laser: [[1, 6, 10, 4], [11, 7, 3, 2], [3, 10, 3, 3], [2, 5, 6, 1]],
-    launcher: [[2, 5, 11, 5], [13, 6, 2, 3], [4, 10, 3, 3], [8, 10, 2, 2], [0, 6, 2, 3]],
-    rpg: [[0, 7, 16, 2], [10, 5, 4, 6], [14, 6, 2, 4], [4, 9, 2, 3], [8, 9, 2, 3]],
-  }[name] ?? [];
-  for (const [x, y, w, h] of R) g.fillRect(x, y, w, h);
-  g.fillStyle = `rgb(${INK})`;
-  g.fillRect(14, 2, 1, 1); g.fillRect(12, 3, 1, 1);
-  return c;
 }

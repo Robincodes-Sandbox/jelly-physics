@@ -14,7 +14,7 @@
 //   Start        the menu: continue, pause, restart, start again, scenario, settings
 // In the house dialog A confirms and B cancels; in the menu the d-pad moves and steps a value, A picks, B goes back.
 // Y steps what the input drives: the cursor, then each machine (control.js); driving one, the left stick drives it and
-// the right stick lays its gun, RT fires it, X and Start as above. LB and the stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
+// the right stick lays its gun, RT held fires it (one shot, then the weapon's rate), RB and LB pick its weapon, X and Start as above. The stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
 
 import * as control from './control.js';
 
@@ -86,7 +86,10 @@ export function poll(now, api) {
   } else if (control.driving()) {
     if (pressing) { api.release(); pressing = null; }
     control.pad(ls, rs);
-    if (edge(BUTTON.RT)) control.fire();
+    const pulled = !!now_[BUTTON.RT];
+    if (pulled !== control.state().pulls.includes('pad')) control.trigger('pad', pulled);
+    if (edge(BUTTON.RB)) control.pick({ d: 1 });
+    if (edge(BUTTON.LB)) control.pick({ d: -1 });
     if (edge(BUTTON.Y)) control.cycle();
     if (edge(BUTTON.X)) api.pause();
     if (edge(BUTTON.START)) api.menu('open');

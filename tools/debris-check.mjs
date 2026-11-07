@@ -16,6 +16,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt } from './mounted.mjs';
 
 const [url, material, out, gun = 'rifle', belowArg = '0', holdArg = '2'] = process.argv.slice(2);
 if (!url || !material || !out) { console.log('node tools/debris-check.mjs <url> <material> <out.png> [gun] [below] [hold_s]'); process.exit(2); }
@@ -61,7 +62,7 @@ try {
   const world = (wx, wy) => at(wx / geo.w, 1 - wy / geo.ht);
   await page.locator('#palette button', { hasText: new RegExp(`^${material}$`) }).first().click();
   const solid = await page.evaluate((m) => JSON.parse(globalThis.jpGuns.view.materials()).find((r) => r.name === m)?.family === 'solid', material);
-  let muzzle;
+  let muzzle, muzzleW;
   if (scene === 'water') {
     // A block 30 px tall from 15 px above the liquid, 0.6 to 0.8 across; the muzzle level with its middle.
     const y0 = geo.top + 15, y1 = geo.top + 45;
@@ -73,6 +74,7 @@ try {
     }
     await page.waitForTimeout(1500);
     muzzle = world(geo.w * 0.4, (y0 + y1) / 2);
+    muzzleW = [geo.w * 0.4, (y0 + y1) / 2];
   } else if (solid) {
     // A block from 0.6 to 0.8 across and the lower half down, drawn in rows.
     for (let fy = 0.55; fy <= 0.97; fy += 0.02) {
@@ -83,6 +85,7 @@ try {
     }
     await page.waitForTimeout(1500);
     muzzle = at(0.4, 0.75);
+    muzzleW = [geo.w * 0.4, geo.ht * 0.25];
   } else if (scene === 'level') {
     // A level bed a quarter of the height deep from wall to wall, painted as the starts are.
     await page.evaluate((m) => {
@@ -91,6 +94,7 @@ try {
     }, material);
     await page.waitForTimeout(4000);
     muzzle = at(0.15, 0.45);
+    muzzleW = [geo.w * 0.15, geo.ht * 0.55];
   } else {
     await page.mouse.move(...at(0.68, 0.3));
     await page.mouse.down();
@@ -98,18 +102,12 @@ try {
     await page.mouse.up();
     await page.waitForTimeout(4000);
     muzzle = at(0.45, 0.8);
+    muzzleW = [geo.w * 0.45, geo.ht * 0.2];
   }
-  await page.keyboard.press('KeyX');
-  await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3', laser: 'Digit4', launcher: 'Digit5', rpg: 'Digit6', rocket: 'Digit6' }[gun]);
-  const want = 90 - below;
-  const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
-  let key = 'ArrowLeft', last = await now();
-  for (let i = 0; i < 80 && Math.abs(want - last) > 1; i++) {
-    await page.keyboard.press(key);
-    const d = await now();
-    if (Math.abs(want - d) > Math.abs(want - last)) key = key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-    last = d;
-  }
+  // The old cursor tool's muzzle point and aim (`below` degrees under level): a turret's, fired through its mount.
+  const org = await page.evaluate(() => ({ x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
+  const m = await mountAt(page, { x: org.x0 + muzzleW[0], y: org.y0 + muzzleW[1], deg: -below, gun });
+  console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
 
   await page.evaluate(() => {
     const g = globalThis.jpGuns;
@@ -155,8 +153,7 @@ try {
     };
     requestAnimationFrame(tick);
   });
-  await page.mouse.move(...muzzle);
-  await page.mouse.down();
+  await page.evaluate(() => globalThis.jpControl.trigger('key', true));
   await page.waitForTimeout(hold * 600);
   const [mx, my] = muzzle;
   const clip = scene === 'level'
@@ -166,7 +163,7 @@ try {
   clip.height = Math.min(box.y + box.height - clip.y, clip.height);
   await page.screenshot({ path: out, clip });
   await page.waitForTimeout(hold * 400);
-  await page.mouse.up();
+  await page.evaluate(() => globalThis.jpControl.trigger('key', false));
   await page.waitForTimeout(1500);
   await page.screenshot({ path: out.replace(/\.png$/, '-after.png'), clip });
   // Long enough for every piece to end: in a liquid, WET_S 20 s and then REST_S + FADE_S.
