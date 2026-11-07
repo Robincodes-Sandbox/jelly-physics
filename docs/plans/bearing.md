@@ -762,8 +762,8 @@ lattice):
 
 So the extent takes the y span into band at R 1 (the plate sinks 5 px instead of 15), but no extent takes the speed
 there: marking every grain cell under pass 9's schedule still leaves 4.4 mm/s against early's 1. The rest of the gap
-is the schedule, not the mark: early everywhere also runs `compact` twice, puts the jam's support and `begin`'s
-clamp before the projection, which under's apply-after does not. And at x10 a wider mark costs the band in these
+looks like the schedule, not the mark: early everywhere differs from under's list in more than the split (`compact`
+twice, the jam's support and `begin`'s clamp before the projection). That is a guess, not checked. And at x10 a wider mark costs the band in these
 single runs (2.6 and 1.7 mm/s against pass 9's 0.40-0.76): the ensembles below say whether that holds. R 1 is kept,
 as the rule says: the wider ones buy little at x1 and cost as much at x10.
 
