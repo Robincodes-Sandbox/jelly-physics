@@ -769,6 +769,11 @@ as the rule says: the wider ones buy little at x1 and cost as much at x10.
 
 #### Checks
 
+Bit for bit with no body (`ensemble/reach-hash/`, `heaptrace` `HASH=1`, 14 samples over 7 s): sand-repose,
+gravel-repose and foam-heap, off against early + under + R 1 (`UNDER=1 heaptrace <case> 1
+matter.bearing_under_reach=1.0`): every hash equal. Off run twice on sand-repose: equal, and equal to pass 9's
+`under-hash/hash-sand-off0.txt`. So with no body R 1 is still off, exactly.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
