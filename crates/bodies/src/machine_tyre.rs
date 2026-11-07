@@ -1,4 +1,4 @@
-//! A machine's tyres on the ground (pixel-game-4#272, ADR 0109). The ground is pixels, so a slope is a stair of
+//! A machine's tyres on the ground (pixel-game-4#272, ADR 0113). The ground is pixels, so a slope is a stair of
 //! one-pixel steps, and a rigid wheel meets each step's lip with a normal leaning back through the corner: at 15 cm
 //! steps under a 55 cm wheel the lean is 43 degrees, and the wheel needs a friction of tan 43 = 0.94 to climb what is
 //! drawn as a 10% grade. A tyre spans its own diameter of the ground and rides the line through it, not its pixels:

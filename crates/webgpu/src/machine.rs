@@ -1,4 +1,4 @@
-//! Machines in the viewer (pixel-game-4#272, ADR 0109): a machine of data/machines.toml put down and driven through
+//! Machines in the viewer (pixel-game-4#272, ADR 0113): a machine of data/machines.toml put down and driven through
 //! its intent (jp-bodies `Intent`, the seam a CPU driver fills too), and its state for the page and the checks. A
 //! machine is a host as the tank is, so `vehicles`, `remove_vehicle` and the control selector take it unchanged.
 

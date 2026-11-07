@@ -1,4 +1,4 @@
-// Machines in the viewer (pixel-game-4#272, ADR 0109), checked from sampled series of the viewer's own state
+// Machines in the viewer (pixel-game-4#272, ADR 0113), checked from sampled series of the viewer's own state
 // (jpMachines, the view's vehicles), not from pictures. Four things:
 //   1. speed on flat ground: the Loader in the machine yard, picked in the selector and driven by the keys, reaches its
 //      governed speed (20 km/h, 5.56 m/s at x10) on the flat;
@@ -26,7 +26,7 @@ const GOVERNED = 20 / 3.6;
 const FOOT = 190, TOP = 270, RISE = 20;
 // The machine's centre stops short of the right wall here, world pixels (the box is 400 wide at x10).
 const WALL_AT = 385;
-// Within this of the order, degrees: the servo holds the boom's weight with a small sag (ADR 0109).
+// Within this of the order, degrees: the servo holds the boom's weight with a small sag (ADR 0113).
 const ARM_TOL = 1;
 const browser = await chromium.launch({
   channel: 'chromium',

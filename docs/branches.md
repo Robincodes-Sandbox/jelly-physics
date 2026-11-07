@@ -50,7 +50,7 @@ Ticket pixel-game-4#224, branch `platforms`. Plan: docs/plans/platforms.md. ADR 
 
 ## machines
 
-Machines, basic version (pixel-game-4#272, ADR 0109, plan `docs/plans/machines.md`). Welds, axles with motors and
+Machines, basic version (pixel-game-4#272, ADR 0113, plan `docs/plans/machines.md`). Welds, axles with motors and
 limits, and sliders are now general parts, used by the tank, the turret and a machine described in data. The first
 machine is the Loader, a wheel loader. Not merged.
 

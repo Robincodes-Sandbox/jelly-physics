@@ -1,4 +1,4 @@
-# 0109 Machines: parts in data, joined by welds and axles, driven through an intent
+# 0113 Machines: parts in data, joined by welds and axles, driven through an intent
 
 2026-11-07, machines, pixel-game-4#272 (under #123, plan `docs/plans/machines.md`). Builds on ADR 0104 (hosts and
 mounts) and ADR 0107 (the toy scale).

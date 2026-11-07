@@ -1,4 +1,4 @@
-//! Machines (pixel-game-4#272, ADR 0109): the parts every driven or laid host is built from, and a machine described
+//! Machines (pixel-game-4#272, ADR 0113): the parts every driven or laid host is built from, and a machine described
 //! by data from them.
 //!
 //! The parts: a part is a pixel body (vehicle.rs `add_part`, its mass the slice's share of the machine's); a weld holds

@@ -1,4 +1,4 @@
-//! Driving a machine (machine.rs, ADR 0109): the intent a player or the CPU fills, the wheels' motors under the drive
+//! Driving a machine (machine.rs, ADR 0113): the intent a player or the CPU fills, the wheels' motors under the drive
 //! law, the laid arm by rate or to an angle, and welds that break under load or when the pixels under them are struck.
 
 use crate::machine::DriveSpec;

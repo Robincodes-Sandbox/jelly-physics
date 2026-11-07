@@ -1,4 +1,4 @@
-//! A machine of `MachineSpec` built from the parts (machine.rs, ADR 0109): each part a pixel body of the slice's share
+//! A machine of `MachineSpec` built from the parts (machine.rs, ADR 0113): each part a pixel body of the slice's share
 //! of its mass, each joint a weld, a driven wheel's axle or the laid arm's, and the whole a vehicle record (vehicle.rs)
 //! so the selector, the lay, damage, debris and removal treat it as they treat the tank.
 

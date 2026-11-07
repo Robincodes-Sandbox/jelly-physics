@@ -1,4 +1,4 @@
-# Machines (pixel-game-4#272, ADR 0109): hosts built from the parts in crates/bodies/src/machine.rs, a pixel body per
+# Machines (pixel-game-4#272, ADR 0113): hosts built from the parts in crates/bodies/src/machine.rs, a pixel body per
 # part, welds and axles between them, read by crates/play/src/machines.rs. Every figure is the whole machine's; the
 # slice carries pixel / depth_m of it. Metres, kilograms, seconds, newtons, watts; angles in degrees.
 #

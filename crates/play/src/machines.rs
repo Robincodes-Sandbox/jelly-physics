@@ -1,4 +1,4 @@
-//! Machines (pixel-game-4#272, ADR 0109): the hosts of data/machines.toml, read into jp-bodies' `MachineSpec`, which
+//! Machines (pixel-game-4#272, ADR 0113): the hosts of data/machines.toml, read into jp-bodies' `MachineSpec`, which
 //! builds and drives them from the parts the tank is made of (crates/bodies/src/machine.rs).
 
 use jp_base::dmath::DEG;

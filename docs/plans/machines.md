@@ -62,7 +62,7 @@ crawler. IK from the character crate sets the targets.
 - The anchor: an axle fixed to the world regardless of the ground under it, or needing ground pixels [world first].
 - Gears and belts: cheap in rapier as ratios, after M3.
 
-## Status (7 Nov 2026, branch `machines`, pixel-game-4#272, ADR 0109)
+## Status (7 Nov 2026, branch `machines`, pixel-game-4#272, ADR 0113)
 
 A first cut, not in the stage order above. The tank showed that rapier joints between pixel bodies hold up on the GPU
 path when the bodies are the vehicle's own. So the parts the tank was built from became general, and the first
