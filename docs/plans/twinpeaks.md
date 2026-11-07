@@ -1,5 +1,22 @@
 # Twin Peaks mode (`?twinpeaks`), branch `twinpeaks`, pixel-game-4#204
 
+## Status, 7 Nov: merged with train at 0d00e29c
+
+Merge fabea87e: Body has train's `edits` and this branch's `path`; `insert` takes the path and train's edit and
+debris pieces pass `None` (so a struck or edited paddle's pieces are ordinary dynamic bodies, as before); the coupling
+rebuilds a shape on each edit (train) and still gives a driven body mass 0; the start's `apply` keeps train's tank
+call (no `SCALE >= 10` test) and adds the paddle. Gate green, 295 passed, 0 failed, 6 ignored. Viewer 37b053ce,
+published, the three wasm files cmp equal. Checks on https://pixel-game-4.projects.localhost/b/twinpeaks/ all exit 0:
+viewer-check, pad-check three times, tank, mount at x10 and x2.5, artillery, twinpeaks-check, twinpeaks-sea.
+
+Open, needs a call: train's default world scale is x2.5 (ADR 0107), so `?twinpeaks` now opens at a 3.75 cm pixel.
+The paddle runs its path exactly in pixels (span 12.0 px, about 15 px/s at peak, per frame series) but its stroke is
+22.5 cm and it peaks at 0.57 m/s; at `&scale=1` it peaks at 0.23 m/s as designed. The sea is 2.6 m deep in a 14 m box,
+so long waves go at 5.1 m/s, a 2.5 s period is 12.7 m long and the box's sloshing mode is 5.6 s; the 60 s series
+below was measured at x1 and does not describe the default any more. Either the mode pins x1 or the period is
+retuned for x2.5 (Froude: x sqrt(2.5), about 3.95 s, keeps the x1 swell's shape). The rest of the mode (corn slump,
+pours) also runs at x2.5 by default now; the cases in data/cases/32-twinpeaks.toml run at x1 and still pass.
+
 ## Wave maker (7 Nov, #252): built and measured
 
 Code: `jp-bodies` has a driven kind (`Bodies::add_driven`, `Path`, `Body::driven()`): rapier's

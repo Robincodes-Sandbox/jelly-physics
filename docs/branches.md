@@ -1071,6 +1071,12 @@ stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop
 Ticket pixel-game-4#204: Twin Peaks mode, `?twinpeaks`. Worktree `~/Projects/pixel-game-4-twinpeaks`, from master,
 master 24a45bf (the lodge backdrop) merged in. Not merged. ADR 0099; plan and hand-over in docs/plans/twinpeaks.md.
 
+Merged with train at 0d00e29c (fabea87e, viewer 37b053ce, 7 Nov): gate green (295 passed, 0 failed, 6 ignored);
+viewer, pad (x3), tank, mount (x10, x2.5), artillery, twinpeaks-check and twinpeaks-sea all exit 0 on /b/twinpeaks/.
+Train's default world scale is now x2.5 (ADR 0107), so `?twinpeaks` opens at a 3.75 cm pixel: the paddle's 6 px stroke
+is 22.5 cm and peaks at 0.57 m/s (0.23 at `&scale=1`, as designed), the sea 2.6 m deep. Whether the mode pins x1 or
+the wave maker is retuned for x2.5 waits on a call; nothing changed for it yet.
+
 ### State
 - `?twinpeaks` (or `=1`): four places on 1 to 4, garmonbozia (the `creamed corn` row), crude, coffee and douglas fir (the `wood` row); nothing
   else on the palette, the right-button menu or Start's scenarios (empty, fir on fir, a pot of coffee, crude on
