@@ -56,6 +56,7 @@ moves_max = 3
 # or a wall), deg, is stopped, and the next goes back the other way.
 move_tilt_max_deg = 22.0
 # The weapons it searches, by name in its host's loadout (data/mounts.toml; a name the host lacks is passed over), in
-# order: the first whose best lands on the target is fired, else the best of them. The main gun is all but straight at the field's ranges; the
-# micromissile's motor lobs it over a ridge the gun cannot see past.
-weapons = ["main gun", "rifle", "micromissiles"]
+# order: the first whose best lands on the target is fired, else the best of them. The micromissiles are left out: on
+# the page a burst planned onto the far tank flew to the box's top above it (cpu-loop branch, 7 Nov 2026), so their
+# preview is not yet the flight they fly.
+weapons = ["main gun", "rifle"]

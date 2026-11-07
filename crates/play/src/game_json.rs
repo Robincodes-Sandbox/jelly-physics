@@ -17,12 +17,15 @@ impl Game {
             .iter()
             .map(|q| {
                 let at = q.view.as_ref().map_or("null".into(), |v| format!("[{:.2},{:.2}]", v.centre[0], v.centre[1]));
+                // The share of its parts' mass it has lost (negative where a lodged round outweighs what was struck).
+                let lost = q.view.as_ref().map_or(1.0, |v| 1.0 - v.mass_kg / q.mass0.max(f64::MIN_POSITIVE));
                 format!(
-                    r#"{{"host":{},"team":{},"ctl":"{}","health":{:.4},"out":{},"at":{},"cpu":{}}}"#,
+                    r#"{{"host":{},"team":{},"ctl":"{}","health":{:.4},"lost":{:.6},"out":{},"at":{},"cpu":{}}}"#,
                     q.host,
                     q.team,
                     q.ctl.name(),
                     q.health,
+                    lost,
                     q.out,
                     at,
                     q.ctl.report().unwrap_or_else(|| "null".into())
