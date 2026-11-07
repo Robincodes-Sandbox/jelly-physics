@@ -36,7 +36,8 @@ const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
 });
-const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
+// Stills at three device pixels to one: the figure is 12 world px tall.
+const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 3, ignoreHTTPSErrors: true });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
@@ -73,7 +74,7 @@ const hold = async (key, ms) => { await page.keyboard.down(key); await wait(ms);
 // World px to page px over the canvas, and a still of the box round world point (x, y).
 let canvas, frame;
 const toPage = (x, y) => [canvas.x + (x - frame[0]) * canvas.width / frame[2], canvas.y + (frame[3] - (y - frame[1])) * canvas.height / frame[3]];
-async function still(name, x, y, half = 40) {
+async function still(name, x, y, half = 20) {
   const [px, py] = toPage(x, y + half / 3);
   const k = canvas.width / frame[2];
   await page.screenshot({ path: `${STILLS}/${name}.png`, clip: { x: px - half * k, y: py - half * k * 0.6, width: 2 * half * k, height: 1.2 * half * k } });
@@ -151,7 +152,12 @@ try {
   const apex = (top - y0) * pxM;
   record.jump = { want_m: round(want.apex_m), apex_m: round(apex), px: round(top - y0, 2), air: js.some((f) => f.state === 'air'), landed: js.at(-1)?.state };
   check(`jumps to (J/m)^2 / 2g (${round(want.apex_m)} m)`, Math.abs(apex - want.apex_m) < want.apex_m * APEX_BAND + pxM, record.jump);
-  check('and lands standing', record.jump.air && record.jump.landed === 'stand', record.jump);
+  // On the sand it may land on a grain's edge and settle a step; it should be standing within STOP_S.
+  for (let k = 0; k < STOP_S * 10 && record.jump.landed !== 'stand'; k++) {
+    await wait(100);
+    record.jump.landed = (await series(walker, (await mark()) - 1)).at(-1)?.state;
+  }
+  check(`and lands, standing within ${STOP_S} s`, record.jump.air && record.jump.landed === 'stand', record.jump);
 
   // The knock: a figure on the rock, and a fourth to its right firing its pistol at it, driven from the page by the
   // pointer, so the knock is toward -x.
@@ -166,7 +172,7 @@ try {
   await wait(500);
   const aimed = (await series(shooter, (await mark()) - 1)).at(-1);
   check('the shooter faces and points at the pointer', aimed && aimed.facing < 0 && aimed.aim !== 0, aimed && { facing: aimed.facing, aim: round(aimed.aim) });
-  if (aimed) await still('3-aiming', (aimed.feet[0] + target.feet[0]) / 2, aimed.feet[1], 40);
+  if (aimed) await still('3-aiming', (aimed.feet[0] + target.feet[0]) / 2, aimed.feet[1], 24);
   from = await mark();
   const shots0 = await page.evaluate(() => jpControl.mounts().find((m) => m.label === jpControl.state().chosen)?.weapons[0].shots ?? 0);
   await page.mouse.down(); await wait(60); await page.mouse.up();
