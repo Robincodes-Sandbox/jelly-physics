@@ -134,8 +134,9 @@ pub fn builtin(guns: &[Gun]) -> Result<Vec<Host>, String> {
 /// What host kind `kind` carries at world scale `k`, as JSON for its controller: per weapon its name, row, the gun
 /// row's index (-1 for the beam and matter), rate a second held (0 for the beam and a stream, which are held on),
 /// magazine, reload, the row's label at this scale, pellets, whether it is fused (a grenade's charge, which the page's
-/// slider sets); and its kind (gun, laser, stream, blob), slot in the loadout, and a matter row's material, speed at
-/// this scale m/s, width px and mass at this scale kg (0 for none).
+/// slider sets); and its kind (gun, laser, stream, blob), slot in the loadout, its muzzle speed at this scale m/s
+/// (a gun row's own, a matter row's from mounts.toml, 0 for the beam), and a matter row's material, width px and mass
+/// at this scale kg (0 for none).
 pub fn json(hosts: &[Host], guns: &[Gun], kind: &str, k: f32) -> String {
     let Some(h) = hosts.iter().find(|h| h.kind.eq_ignore_ascii_case(kind)) else { return "[]".into() };
     let rows: Vec<String> = h
@@ -165,7 +166,7 @@ pub fn json(hosts: &[Host], guns: &[Gun], kind: &str, k: f32) -> String {
                 kind,
                 slot,
                 w.material.as_deref().unwrap_or("").replace('"', "'"),
-                w.speed_at(k),
+                g.map_or(w.speed_at(k), |g| g.speed_m_s),
                 w.width_px.unwrap_or(0),
                 w.blob_kg_at(k),
             )

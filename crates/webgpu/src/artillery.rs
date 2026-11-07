@@ -90,10 +90,11 @@ impl GpuView {
         Some(self.live.stream(id, &n, width, self.tick_s, &blocked))
     }
 
-    /// The aim's arc for host `id`'s weapon in `slot` at `power` (`palette` the page's material, for a matter row):
-    /// a gun row's next shot flown ahead by the game (`Play::preview`), a matter row's clump by the matter's law in the
-    /// air (`matter_arc`, the overhead band's drag above the grid). Bodies are not in a clump's arc.
-    fn arc(&mut self, id: u32, slot: usize, power: f32, palette: u16) -> Option<Arc> {
+    /// The aim's arc for host `id`'s weapon in `slot` at `power` (`palette` the page's material, for a matter row),
+    /// and the muzzle speed it leaves at, m/s: a gun row's next shot flown ahead by the game (`Play::preview`), a
+    /// matter row's clump by the matter's law in the air (`matter_arc`, the overhead band's drag above the grid).
+    /// Bodies are not in a clump's arc.
+    fn arc(&mut self, id: u32, slot: usize, power: f32, palette: u16) -> Option<(Arc, f32)> {
         let s = self.sim.settings.pixel_size_m;
         let v = self.sim.bodies.vehicles().iter().find(|v| v.id == id)?;
         let h = self.play.hosts.iter().find(|h| h.kind.eq_ignore_ascii_case(v.kind))?;
@@ -102,8 +103,10 @@ impl GpuView {
         let dt = self.tick_s;
         if !w.is_matter() {
             let row = jp_play::guns::index(&self.play.guns, &w.row)?;
+            let speed = mounts::powered(&self.play.guns[row], power).speed_m_s;
             let (world, play) = self.world();
-            return Some(play.preview(&world, row, (at_m[0] / s, at_m[1] / s), dir[1].atan2(dir[0]), power, Some(id), dt));
+            let arc = play.preview(&world, row, (at_m[0] / s, at_m[1] / s), dir[1].atan2(dir[0]), power, Some(id), dt);
+            return Some((arc, speed));
         }
         let material = self.material_of(&w, palette)?;
         let (width, ahead_px, lead_px) = if w.row == BLOB {
@@ -120,7 +123,8 @@ impl GpuView {
         let band = Band { top_px: top / s, ceil_px: ceil / s, kd_per_m: kd / (1.0 + d).max(0.01) };
         let substeps = self.live.substeps.max(1);
         let (world, _) = self.world();
-        Some(matter_arc(&world, from, [n.speed_m_s * n.dir[0], n.speed_m_s * n.dir[1]], dt, substeps, lead_px, Some(band)))
+        let arc = matter_arc(&world, from, [n.speed_m_s * n.dir[0], n.speed_m_s * n.dir[1]], dt, substeps, lead_px, Some(band));
+        Some((arc, n.speed_m_s))
     }
 }
 
@@ -155,11 +159,12 @@ impl GpuView {
     }
 
     /// The arc of host `id`'s next shot from `slot` at `power` (`palette` for a matter row taking the page's
-    /// material): hit (1 or 0), its time s, the end x, y, then the points a tick apart, x, y in world pixels. Empty for
-    /// the beam, or with no such row or muzzle.
+    /// material): hit (1 or 0), its time s, the end x, y, the world's pixel m and the muzzle speed m/s, then the
+    /// points a tick apart, x, y in world pixels. Empty for the beam, or with no such row or muzzle.
     pub fn aim_preview(&mut self, id: u32, slot: u32, power: f32, palette: u16) -> Vec<f32> {
-        let Some(a) = self.arc(id, slot as usize, power, palette) else { return Vec::new() };
-        let mut out = vec![f32::from(u8::from(a.hit)), a.t_s, a.end[0], a.end[1]];
+        let Some((a, speed)) = self.arc(id, slot as usize, power, palette) else { return Vec::new() };
+        let s = self.sim.settings.pixel_size_m;
+        let mut out = vec![f32::from(u8::from(a.hit)), a.t_s, a.end[0], a.end[1], s, speed];
         out.extend(a.points.iter().flatten());
         out
     }
