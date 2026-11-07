@@ -284,15 +284,46 @@ pub fn push(m: &mut impl Matter, (x, y): (f32, f32), w_kg: f32, air_j: f64, out:
             let Some(hit) = m.body_hit(px, py) else { continue };
             let depth_m = f64::from(s / m.body_share(hit.id));
             let half = depth_m / (2.0 * f64::from(r_px * s));
-            let p = p0 / RAYS as f64 * half / (1.0 + half * half).sqrt();
+            // In the plane the lune is a band `r` dTheta wide across the ray; the body stands in what its silhouette
+            // covers of it and is pushed at that part's centre. Taken at the ray's own point instead, a chip a pixel
+            // across took a whole band four times its width, off its centre, and spun to thousands of rad/s.
+            let (t, b) = ([-dy, dx], -dy * x + dx * y);
+            let hw = r_px * std::f32::consts::PI / RAYS as f32;
+            let (lo, hi) = across(m, hit.id, t).map_or((b - hw, b + hw), |(e0, e1)| (e0.max(b - hw), e1.min(b + hw)));
+            if hi <= lo {
+                break;
+            }
+            let covered = f64::from((hi - lo) / (2.0 * hw));
+            let at = (px + t[0] * (0.5 * (lo + hi) - b), py + t[1] * (0.5 * (lo + hi) - b));
+            let p = p0 / RAYS as f64 * covered * half / (1.0 + half * half).sqrt();
             let p_ns = [(p * f64::from(dx)) as f32, (p * f64::from(dy)) as f32];
-            if m.body_impulse(hit.id, (px, py), p_ns) {
+            if m.body_impulse(hit.id, at, p_ns) {
                 out.body_ns = [out.body_ns[0] + p_ns[0], out.body_ns[1] + p_ns[1]];
                 out.body_rays += 1;
             }
             break;
         }
     }
+}
+
+/// Body `id`'s silhouette across a ray, world pixels along `t` (a unit vector): the least and most of its pixels'
+/// squares, or None where the shell gives no mask.
+fn across(m: &impl Matter, id: u32, t: [f32; 2]) -> Option<(f32, f32)> {
+    let (mask, (_, p)) = (m.body_mask(id)?, m.body_state(id)?);
+    let s = m.pixel_m();
+    let (ox, oy) = (p.x_m / s, p.y_m / s);
+    let (au, av) = (p.cos * t[0] + p.sin * t[1], -p.sin * t[0] + p.cos * t[1]);
+    let r = 0.5 * (au.abs() + av.abs());
+    let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
+    for (i, &mat) in mask.material.iter().enumerate() {
+        if mat == 0 {
+            continue;
+        }
+        let (u, v) = ((i as i32 % mask.w) as f32 + 0.5, (i as i32 / mask.w) as f32 + 0.5);
+        let c = ox * t[0] + oy * t[1] + u * au + v * av;
+        (lo, hi) = (lo.min(c - r), hi.max(c + r));
+    }
+    (lo <= hi).then_some((lo, hi))
 }
 
 pub(crate) fn inside(m: &impl Matter, x: i32, y: i32) -> bool {

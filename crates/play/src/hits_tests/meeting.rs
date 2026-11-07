@@ -108,6 +108,42 @@ fn a_blast_beside_a_tank_pushes_it_by_what_its_rays_hand_over() {
     }
 }
 
+/// pixel-game-4#275: a chip of rock one pixel across, shed by a hit, standing near a charge, at the toy tank's 3.75 cm
+/// pixels and nearer to farther. A ray's band at that reach is wider than the chip, so the chip takes the share of the
+/// band it covers, not the band's whole: its momentum is the products' over the rays, times its width over the
+/// band's, times its depth share. And the push goes through its centre, as a front far wider than it pushes a square:
+/// no spin to speak of (it was thousands of rad/s, the push taken at the ray's own point).
+#[test]
+fn a_blast_pushes_a_one_pixel_chip_through_its_centre_by_what_it_covers() {
+    let table = Table::builtin().unwrap();
+    let mut settings = Settings::builtin().unwrap();
+    (settings.pixel_size_m, settings.play_pixel_m, settings.gravity_m_s2) = (0.0375, 0.0375, 0.0);
+    let s = settings.pixel_size_m;
+    let basalt = table.id("basalt").unwrap();
+    let (w_kg, air_j) = (0.5f32, 1.0e6f64);
+    let p0 = (2.0 * f64::from(w_kg) * air_j).sqrt();
+    for (r_px, off) in [(12.0f32, 0.0f32), (30.0, 0.3), (60.0, -0.4), (90.0, 0.17)] {
+        let mut bodies = Bodies::default();
+        let id = bodies.add(&table, &settings, Mask::filled(1, 1, basalt, |_, _| 0), 15.0, 1.875, Launch::default()).unwrap();
+        bodies.step(&jp_world::World::default(), &table, &settings, 1.0 / 60.0);
+        let (b, p) = bodies.get(id).unwrap();
+        let (mass, centre) = (b.mass.mass_kg, [p.x_m / s + 0.5, p.y_m / s + 0.5]);
+        let mut m = Open { table: table.clone(), bodies, s, ground_px: 0, damage: None };
+        let at = (centre[0] - r_px, centre[1] + off);
+        let mut out = crate::blast::Blast::default();
+        crate::blast::push(&mut m, at, w_kg, air_j, &mut out);
+        let (_, q) = m.bodies.get(id).unwrap();
+        let v = f64::from(q.vx_m_s).hypot(f64::from(q.vy_m_s));
+        let band = f64::from(r_px) * std::f64::consts::TAU / crate::blast::RAYS as f64;
+        let half = f64::from(s) / (2.0 * f64::from(r_px * s));
+        let most = p0 / crate::blast::RAYS as f64 * half / (1.0 + half * half).sqrt() * (1.0 / band).min(1.0) * f64::from(out.body_rays.max(1));
+        println!("{r_px} px: {} rays, {v:.2} m/s (at most {:.2}), spin {:.3} rad/s", out.body_rays, most / mass, q.spin_rad_s);
+        assert!(out.body_rays > 0, "no ray met the chip from {r_px} px");
+        assert!(v * mass <= most * (1.0 + 1e-3), "{r_px} px: {:.4} N s over the covered share {most:.4}", v * mass);
+        assert!(f64::from(q.spin_rad_s.abs()) * f64::from(s) < 1e-3 * v, "{r_px} px: spin {} at {v} m/s", q.spin_rad_s);
+    }
+}
+
 /// pixel-game-4#261: Turret 1's basalt foot standing on the ground at x10 (tankfield), and the main gun's round
 /// skimming the ground into it half a pixel up. The face it meets is the foot's side; the ground under the foot is no
 /// face, so the normal there leans no way down: the round is stopped at the foot or turned back up, never down into
