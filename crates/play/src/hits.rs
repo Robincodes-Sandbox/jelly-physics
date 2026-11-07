@@ -1,7 +1,7 @@
 //! Rounds meet bodies (pixel-game-4#248): a round's path for the tick is marched against the rigid bodies before the
 //! matter. On a body pixel it is turned or stopped by the same rule as on ground nothing breaks (ADR 0064: an
 //! unbreakable solid stops a square hit and turns a glancing one, keeping the material's restitution), and the body
-//! takes exactly the momentum the round lost, at that point. Steel, the vehicles' material, has no `impact_pa`, so
+//! takes exactly the momentum the round lost, at that point (a vehicle's slice its share of it, as with its recoil). Steel, the vehicles' material, has no `impact_pa`, so
 //! nothing the guns carry bores it; a penetration law for the main gun is the plan's next step (docs/plans/hits.md).
 //!
 //! A round fired by a host ignores that host's bodies until it has once been clear of all of them: it leaves the
@@ -20,7 +20,7 @@ pub struct Met {
     pub body: u32,
     /// Where, world pixels.
     pub at: [f32; 2],
-    /// The momentum the body was given, N s: the round's loss, m (v_in - v_out).
+    /// The momentum the round lost, m (v_in - v_out), N s: what the whole body was given.
     pub p_ns: [f32; 2],
     /// False where the body could not take it (fixed): the world did.
     pub taken: bool,
@@ -64,7 +64,8 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
             [0.0; 2]
         } else {
             let d = dx * n[0] + dy * n[1];
-            let keep = (props.map_or(RESTITUTION_DEFAULT, |p| p.restitution).max(RICOCHET_KEEP_MIN) + RICOCHET_GLANCE_KEEP * (1.0 - cos_i)).min(RICOCHET_KEEP_MAX);
+            let keep =
+                (props.map_or(RESTITUTION_DEFAULT, |p| p.restitution).max(RICOCHET_KEEP_MIN) + RICOCHET_GLANCE_KEEP * (1.0 - cos_i)).min(RICOCHET_KEEP_MAX);
             [(dx - 2.0 * d * n[0]) * speed * keep, (dy - 2.0 * d * n[1]) * speed * keep]
         };
         let p_ns = [r.mass_kg * (v_in[0] - v_out[0]), r.mass_kg * (v_in[1] - v_out[1])];
@@ -80,3 +81,7 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
     }
     None
 }
+
+#[cfg(test)]
+#[path = "hits_tests.rs"]
+mod tests;

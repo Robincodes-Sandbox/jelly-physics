@@ -12,8 +12,8 @@ mod seams;
 mod turret;
 mod vehicle;
 
-pub use hit::Hit;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
+pub use hit::Hit;
 pub use mask::{Mask, MassProps, Rect, rects};
 pub use turret::{TURRET, TurretSpec};
 pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};

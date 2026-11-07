@@ -36,20 +36,33 @@ impl Bodies {
         }
         let n = nx.hypot(ny);
         let normal = if n > 0.0 { [(nx * p.cos - ny * p.sin) / n, (nx * p.sin + ny * p.cos) / n] } else { [0.0; 2] };
-        let host = self.vehicles.iter().find(|v| v.hull == id || v.gun == Some(id) || v.stations.contains(&id)).map(|v| v.id);
+        let host = self.host_of(id);
         Some(Hit { id, host, material: b.mask.at(u, v), normal })
     }
 
-    /// An impulse on body `id` at a world point, N s, applied now: its momentum changes by exactly `p_ns` and its spin
-    /// by the moment about its centre of mass. False for a body that is not dynamic (a turret's fixed stand): the
-    /// world takes it.
-    pub fn impulse_at(&mut self, id: u32, at_m: [f32; 2], p_ns: [f32; 2]) -> bool {
-        let Some(b) = self.bodies.iter().find(|b| b.id == id) else { return false };
-        let Some(rb) = self.world.bodies.get_mut(b.handle) else { return false };
+    /// An impulse on body `id` at a world point, N s, applied now: the whole of what struck the whole object. A part of
+    /// a vehicle takes the slice's share of it, as its mass and its recoil do (vehicle.rs), so the motion is the full
+    /// vehicle's; any other body is its own slice and takes all of it. Its spin changes by the moment about its centre
+    /// of mass. Returns the share taken, or `None` for a body that is not dynamic (a turret's fixed stand): the world
+    /// takes it.
+    pub fn impulse_at(&mut self, id: u32, at_m: [f32; 2], p_ns: [f32; 2]) -> Option<f32> {
+        let share = self.share_of(id);
+        let b = self.bodies.iter().find(|b| b.id == id)?;
+        let rb = self.world.bodies.get_mut(b.handle)?;
         if !rb.is_dynamic() {
-            return false;
+            return None;
         }
-        rb.apply_impulse_at_point(Vector::new(p_ns[0], p_ns[1]), Vector::new(at_m[0], at_m[1]), true);
-        true
+        rb.apply_impulse_at_point(Vector::new(p_ns[0] * share, p_ns[1] * share), Vector::new(at_m[0], at_m[1]), true);
+        Some(share)
+    }
+
+    /// The vehicle body `id` is a part of (its hull, gun or a station), if any.
+    pub fn host_of(&self, id: u32) -> Option<u32> {
+        self.vehicles.iter().find(|v| v.hull == id || v.gun == Some(id) || v.stations.contains(&id)).map(|v| v.id)
+    }
+
+    /// The share of a whole object body `id` carries: its vehicle's slice share, or 1.
+    pub fn share_of(&self, id: u32) -> f32 {
+        self.host_of(id).and_then(|h| self.vehicles.iter().find(|v| v.id == h)).map_or(1.0, |v| v.share as f32)
     }
 }

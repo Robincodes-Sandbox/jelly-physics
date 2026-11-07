@@ -10,8 +10,8 @@ pub mod blast;
 pub mod bubbles;
 pub mod flight;
 pub mod guns;
-pub mod hits;
 pub mod heave;
+pub mod hits;
 pub mod impact;
 pub mod laser;
 pub mod mounts;
@@ -130,7 +130,8 @@ pub trait Matter {
     fn body_hit(&self, _x: f32, _y: f32) -> Option<jp_bodies::Hit> {
         None
     }
-    /// An impulse on body `id` at world pixel (x, y), N s; false where the body cannot take it (the world does).
+    /// An impulse on body `id` at world pixel (x, y), N s, the whole of what struck it (a vehicle's part takes its slice's
+    /// share, `Bodies::impulse_at`); false where the body cannot take it (the world does).
     fn body_impulse(&mut self, _id: u32, _at: (f32, f32), _p_ns: [f32; 2]) -> bool {
         false
     }
