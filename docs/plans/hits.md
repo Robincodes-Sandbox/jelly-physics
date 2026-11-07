@@ -71,6 +71,49 @@ Damage is not in this step: `Bodies::edit` re-inserts a part as a plain body (it
 an unrepresented vehicle mask is re-massed at full steel density), and no shell takes an edit's removed matter into
 the world with its units. A vehicle-aware edit and the shell's transfer come first; recorded as follow-ups.
 
+## Damage to bodies and vehicle parts (pixel-game-4#259, written 7 Nov, before coding it)
+
+Today `Bodies::edit` takes a body out and re-inserts each piece as a plain body: a vehicle part loses its handle, so its
+joints (the stations' springs, the gun's trunnion) go with it, its drawn colliders are replaced by the mask's, and a
+part whose mask carries no units is re-massed at full material density (an MBT slice is about a third full, so the
+hull would triple). Nothing hands an edit's removed matter on. The design, the simplest that keeps mass exact:
+
+1. **Which pixels a bore removes.** The round's swept strip: at each half-pixel step of `hits::bore` while the round
+   goes on, the point and points across the line out to the calibre's half-width (half-pixel spacing and the two
+   edges, so every cell the strip touches has a point in it; capped at `STRIP_MAX_PX` across). Only cells of the
+   body being bored. The step where it stops is not taken: a round that stops leaves a blind hole up to where it
+   rests, one that over-matches a channel through. GAME CHOICE: the bored channel's matter leaves the body (the
+   crater's ejecta and the plug in one); real armour keeps most of a blind crater's metal as lips.
+2. **The ledger.** Mass is the microgram unit (`KG_PER_UNIT`, ADR 0096). A body first damaged without units is given
+   them then (`Mask::represent`): total `round(mass_kg / KG_PER_UNIT)`, spread by the body's own density rule, a
+   vehicle part's evenly over its pixels (its mass is given and spread over its drawing, vehicle.rs), a placed
+   body's by each pixel's material density (what `Mask::mass` gives it). From then on the body's mass is its units.
+   Exact: units before = units kept + units in every new body, as `u64`, and each body's `mass_kg` is its units.
+3. **Where removed matter goes.** Into debris bodies, one per connected piece of the removed cells (`Mask::edited`
+   on the removed mask), each carrying its cells' units: equal mass by construction. Not into the matter: a world
+   particle is a whole pixel of its material at full density, and a slice pixel is not. Each piece starts with the
+   body's rigid point velocity at its own centre of mass, so the motion field is unchanged and momentum with it.
+   Debris of a vehicle collides with everything but that vehicle (its collision group), as the vehicle's parts never
+   touch each other: born inside the hull's drawn colliders, it would otherwise be thrown out by the contact solver.
+4. **A vehicle part is edited in place.** Same id, same rapier handle, so its joints and drawn colliders stay. Its
+   mask keeps its frame (the joints' anchors and the colliders are in it); removed cells are zeroed. Its mass model is
+   kept and only what left is taken out of it: `M' = M - sum m_i`, the centre `c' = (M c - sum m_i x_i) / M'`, the
+   inertia by parallel axes about the frame origin, each pixel a square (`m s^2 / 6` about its own centre); if that
+   comes out not positive the kept pixels' own moments are used. The rapier body's additional mass properties are
+   set to that and its velocity moved to the point velocity at the new centre (spin unchanged), so no point of it
+   changes speed. A plain body goes through `Bodies::edit` as before (now with units).
+5. **Cut in two.** The largest piece (`Mask::edited`'s order) stays the part, as above; the other pieces leave as
+   debris bodies like the removed matter, units and point velocity theirs. A part with no piece left is not edited:
+   the damage is refused and the round's other effects stand (a part never becomes massless).
+6. **The shells.** `Matter::body_damage(id, points)` (world pixels), default none; the GPU shell calls
+   `Bodies::damage` with the sim's table and settings. `hits::meet` calls it after the impulse, so the debris starts
+   with the struck body's new motion. The renderer's per-body cache (jp-scene `Shape`) is keyed by id; a body now
+   carries an `edits` count, and the cache is rebuilt when it changes, so the hole is drawn.
+
+Known limits, recorded: a part's drawn colliders do not shrink with its pixels (a holed hull rests and collides as
+drawn; a cut barrel keeps its capsule and its muzzle); `Vehicle.weight_n` stays the drawn slice's; the round's own
+mass is retired, not left in the hole.
+
 ## What will be measured
 
 - Unit test (jp-play + jp-bodies, CPU, no GPU): a round of the rifle row at a parked MBT hull at rest, no gravity;
@@ -131,8 +174,8 @@ the world with its units. A vehicle-aware edit and the shell's transfer come fir
   turret removed and Tank 1 laid on a clear line to Tank 2 (55.5 px, 4.7 degrees): the 4 kg round stopped at
   (333.6, 51.6), Tank 2's front, speed 0; Tank 2's hull peaked at 0.125 m/s away from the shot, sampled each frame
   (the whole tank free would take 11486 / 55150 = 0.208 m/s; its tracks hold it on the ground).
-- Follow-ups: damage (a vehicle-aware `Bodies::edit` and the shell's transfer); bodies taking heat (the laser's
-  `body_j`).
+- Follow-ups: bodies taking heat (the laser's `body_j`).
+- #259, damage: designed (the section above), building next.
 - #261, ricochet off a stand's foot (fixed): `Bodies::hit_at` took every cell outside its own mask as empty, so at a
   foot's bottom row the ground under it counted as face and the normal leaned 45 degrees down. `hit_at` now takes
   `matter(x_m, y_m)` from the shell (`jp_play::matter_at`: anything not empty, or past the world's edge) and also counts
