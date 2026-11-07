@@ -169,5 +169,7 @@ globalThis.jpCharacters = {
   spawn: (x, y, facing = 1, take = false) => { const v = host?.view(); const t = v && figure(v, x, y, facing, take); return t ? t.id : -1; },
   rows: () => { const v = host?.view(); return v ? [...v.characters()].map((id) => state(v, id)).filter(Boolean) : []; },
   state: (id) => { const v = host?.view(); return v ? state(v, id) : null; },
+  frame: () => host?.frame() ?? null,
+  pending: () => startPending,
   STATES,
 };
