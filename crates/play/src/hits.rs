@@ -162,5 +162,5 @@ fn bore(
 }
 
 #[cfg(test)]
-#[path = "hits_tests.rs"]
+#[path = "hits_tests/mod.rs"]
 mod tests;

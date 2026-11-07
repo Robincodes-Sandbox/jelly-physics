@@ -164,7 +164,7 @@ not part of the body it stopped in (it falls out under gravity once the hole let
   m(v_in - v_out) at the point; sparks. Wired into `Flight::step` before `strike_wet`. `Round.host` is set by
   `host_fire` and cleared on the first march step outside every body; fragments carry no host. The impact.rs
   ricochet constants and `cells::{sparks, spark_count}` are now pub(crate).
-- Step 3 (b17e634): unit tests in crates/play/src/hits_tests.rs. Two MBTs at x10, 20 m and 60 m, g 0, the rifle row
+- Step 3 (b17e634): unit tests in crates/play/src/hits_tests.rs (now crates/play/src/hits_tests/, #262). Two MBTs at x10, 20 m and 60 m, g 0, the rifle row
   (4 kg at 2846 m/s, spread zeroed): the round stops on the second tank, which takes 1362.81 N s, the slice share 0.11811
   of the 11538.46 N s the round lost (to 1e-3; the strike's `p_lost` agrees to 1e-4); the firing tank's momentum is
   unchanged across every fly step (exactly 0). Host exclusion: from inside its own barrel outward a round meets
@@ -251,11 +251,15 @@ not part of the body it stopped in (it falls out under gravity once the hole let
      drawn 63 900.182 N = parts 6513.779786 kg x g (to 1e-9); hull row 9 columns 0..4 struck and the gun cut at
      column 29: 62 779.165 N = parts 6399.506853 kg x g exactly, the drop equal to the 114.272933 kg of debris x g (to
      1e-9); the second tank's weight unchanged.
-  3. A stopped round's mass stays (design point 9). Tests (jp-play hits_tests.rs): `a_round_that_stops_in_a_tank_leaves_its_mass_there`
+  3. A stopped round's mass stays (design point 9). Tests (jp-play hits_tests/damage.rs): `a_round_that_stops_in_a_tank_leaves_its_mass_there`
      (the duel with damage through `Play::fly`, ten ticks: bodies' + rounds' units 13 031 559 572 784 every tick,
      `source_units == owned_units` every tick, `lodged_units` = the round's 4 000 000 000, none retired; its body 1.12 px
      from the stop point, at rest, the stop point in the hole it bored in Tank 2's gun);
      `a_bore_strikes_out_the_pixels_it_crossed_and_keeps_every_unit` now counts the round (18 cm plate: lodged in a
      cell the bore emptied, at rest; 6 cm: the round keeps its units, nothing lodged);
      `a_round_holes_the_tank_it_meets_and_the_part_keeps_its_joints` counts the round's units in the debris.
+  4. hits_tests.rs (531 lines after step 3) split into crates/play/src/hits_tests/: `mod.rs` (the `Open` mock shell,
+     `duel`, `parts`, `host_p`, `plate`, `body_p`; 136 lines), `meeting.rs` (momentum to the tank met, the host spared,
+     the blast push, the foot on the ground; 141), `penetration.rs` (Lanz-Odermatt, the plate bored, the glance, the
+     laser; 115), `damage.rs` (pixels struck out, the tank holed, a round's mass left; 150). Same 11 tests, all green.
 
