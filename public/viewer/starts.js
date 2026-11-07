@@ -37,6 +37,9 @@ export const STARTS = {
   beach: [['fill', 'sand', 0, 0, 160, 70], ['fill', 'water', 160, 0, 400, 50]],
   'sand under water': [['fill', 'sand', 0, 0, 400, 30], ['fill', 'water', 0, 30, 400, 120]],
   tankfield: TANKFIELD,
+  // The tank course without the placed gun, which stands across every line the tanks' 20 degree lay can take at each
+  // other: a tank-against-tank match that can end (pixel-game-4#274).
+  duel: TANKFIELD.filter(([kind]) => kind !== 'turret'),
 };
 
 // Applies start `name` to the scene: `id(name)` is a material's id, or 0 if the table has none; `fill` and `body` take

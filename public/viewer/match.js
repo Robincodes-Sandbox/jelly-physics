@@ -5,19 +5,24 @@
 // while the host may act and are held (no drive, no lay, the trigger let go) while it may not. The CPU's come from
 // `game_tick` each engine tick in `step`, applied through the same mounts, so it fires by the same reloads and laws.
 // With every tank the player's and real time nothing is seated and the hosts are the page's alone, as before.
-//   panel   bottom right, with two tanks or more: real time or turns, each tank the player's or the CPU's, the CPU's
-//           error in metres at the target (0 lays its plan exactly); a change starts the match over
+//   panel   bottom right, with two hosts or more: real time or turns, each host the player's, the CPU's or out of the
+//           match (a placed turret is out unless put in: it stands where it was, a neutral obstacle), the CPU's error
+//           in metres at the target (0 lays its plan exactly); a change starts the match over
 //   banner  top middle: the turn, whose it is and the seconds left, or the winner and a new match (a restart)
 //   bars    over each seated tank its health, the share of the knockout's mass loss it has not lost
-//   URL     ?play=turns, ?cpu=2 or cpu=1,2 (tanks by number), ?cpuerr=0.5 (m)
+//   URL     ?play=turns, ?cpu=2 or cpu=1,2 (hosts by number: the tanks, then the turrets), ?player=3, ?off=1,
+//           ?cpuerr=0.5 (m)
 // In turns, when it is a tank of the player's turn, the control takes that tank.
 
 const INTENT = 9;
 const params = new URLSearchParams(location.search);
 // The CPU's error, m, while the page has not set one: data/match.toml's.
+const nums = (k) => (params.get(k) ?? '').split(',').map(Number).filter((n) => n > 0);
 let cfg = {
   turns: params.get('play') === 'turns',
-  cpu: new Set((params.get('cpu') ?? '').split(',').map(Number).filter((n) => n > 0)),
+  cpu: new Set(nums('cpu')),
+  player: new Set(nums('player')),
+  off: new Set(nums('off')),
   err: Number.isFinite(parseFloat(params.get('cpuerr'))) ? Math.max(0, parseFloat(params.get('cpuerr'))) : null,
 };
 let host = null;
@@ -29,11 +34,16 @@ let view = null;
 let state = null;
 let turnSeen = -1;
 
-const tanks = () => (host?.hosts() ?? []).filter((t) => t.kind === 'tank');
+// The hosts that can play, numbered from 1: the tanks, then the others.
+const tanks = () => { const h = host?.hosts() ?? []; return [...h.filter((t) => t.kind === 'tank'), ...h.filter((t) => t.kind !== 'tank')]; };
 const number = (t) => tanks().indexOf(t) + 1;
-const seated = () => cfg.turns || cfg.cpu.size > 0;
+// Host number `n`'s seat: the CPU's, the player's, or out of the match ('off'); a tank is the player's, the rest out.
+const role = (n, t) => (cfg.cpu.has(n) ? 'cpu' : cfg.player.has(n) ? 'player' : cfg.off.has(n) ? 'off' : t?.kind === 'tank' ? 'player' : 'off');
+const isCpu = (t) => role(number(t), t) === 'cpu';
+const playing = () => tanks().filter((t, i) => role(i + 1, t) !== 'off');
+const seated = () => cfg.turns || playing().some(isCpu);
 // A game is on: the page keeps ticking the mounts for it (control.js `busy`).
-export const active = () => seated() && tanks().length > 1 && !!view;
+export const active = () => seated() && playing().length > 1 && !!view;
 
 // The intent of host `t` as the engine reads it: throttle along the hull, lay, aim, trigger, weapon slot, power.
 function floats(t, w) {
@@ -73,7 +83,7 @@ function seat(v) {
   v.game_clear();
   if (seated()) {
     if (cfg.err != null) v.game_cpu_error(cfg.err);
-    tanks().forEach((t, i) => v.game_seat(t.id, cfg.cpu.has(i + 1), i + 1));
+    tanks().forEach((t, i) => { const r = role(i + 1, t); if (r !== 'off') v.game_seat(t.id, r === 'cpu', i + 1); });
     v.game_mode(cfg.turns);
   }
   for (const t of host.hosts()) { t.want = null; t.applied = null; }
@@ -97,7 +107,7 @@ export function step() {
   for (let i = 0; i + INTENT < f.length; i += INTENT + 1) {
     const t = things.find((h) => h.id === f[i]);
     if (!t) continue;
-    if (cfg.cpu.has(number(t))) { apply(t, f, i + 1); continue; }
+    if (isCpu(t)) { apply(t, f, i + 1); continue; }
     const drive = f[i + 1] * (t.facing ?? 1), lay = f[i + 2];
     if (t.applied && (t.applied.drive !== drive || t.applied.lay !== lay)) { t.input({ drive, lay }); t.applied = { drive, lay }; }
     if (f[i + 5] < 0.5 && t.mount.on) t.mount.trigger(false);
@@ -122,20 +132,26 @@ export function mount({ hosts, view: liveView, place, choose, restart }) {
 
 function build() {
   const ts = tanks();
-  const key = `${ts.length}|${cfg.turns}|${[...cfg.cpu].join(',')}|${cfg.err}`;
+  const roles = ts.map((t, i) => role(i + 1, t)).join(',');
+  const key = `${ts.length}|${cfg.turns}|${roles}|${cfg.err}`;
   if (panel.dataset.key === key) return;
   panel.dataset.key = key;
   const err = cfg.err ?? state?.seats?.find((q) => q.cpu)?.cpu?.spread_m ?? 1;
   const opt = (v, n, on) => `<option value="${v}"${on ? ' selected' : ''}>${n}</option>`;
   panel.innerHTML = `<div>play <select data-k="mode">${opt('rt', 'real time', !cfg.turns)}${opt('turns', 'turns', cfg.turns)}</select></div>`
-    + ts.map((t, i) => `<div>${t.label} <select data-k="tank" data-n="${i + 1}">${opt('player', 'player', !cfg.cpu.has(i + 1))}${opt('cpu', 'CPU', cfg.cpu.has(i + 1))}</select></div>`).join('')
+    + ts.map((t, i) => { const r = role(i + 1, t); return `<div>${t.label} <select data-k="tank" data-n="${i + 1}">${opt('player', 'player', r === 'player')}${opt('cpu', 'CPU', r === 'cpu')}${opt('off', 'out of it', r === 'off')}</select></div>`; }).join('')
     + `<div title="the CPU's error: how far off, m, its shot lands at the target's range; 0 lays its plan exactly">CPU error <input data-k="err" type="range" min="0" max="3" step="0.05" value="${err}" style="width:80px;vertical-align:middle"> <span class="v">${(+err).toFixed(2)} m</span></div>`;
   panel.querySelector('[data-k=mode]').onchange = (e) => { cfg.turns = e.target.value === 'turns'; seat(view); };
   for (const s of panel.querySelectorAll('[data-k=tank]')) {
-    s.onchange = (e) => { const n = Number(e.target.dataset.n); if (e.target.value === 'cpu') cfg.cpu.add(n); else cfg.cpu.delete(n); seat(view); };
+    s.onchange = (e) => {
+      const n = Number(e.target.dataset.n);
+      for (const k of ['cpu', 'player', 'off']) cfg[k].delete(n);
+      cfg[e.target.value].add(n);
+      seat(view);
+    };
   }
   const r = panel.querySelector('[data-k=err]');
-  r.oninput = () => { cfg.err = Number(r.value); panel.querySelector('.v').textContent = `${cfg.err.toFixed(2)} m`; view?.game_cpu_error?.(cfg.err); panel.dataset.key = `${ts.length}|${cfg.turns}|${[...cfg.cpu].join(',')}|${cfg.err}`; };
+  r.oninput = () => { cfg.err = Number(r.value); panel.querySelector('.v').textContent = `${cfg.err.toFixed(2)} m`; view?.game_cpu_error?.(cfg.err); panel.dataset.key = `${ts.length}|${cfg.turns}|${roles}|${cfg.err}`; };
   for (const el of panel.querySelectorAll('select, input')) el.addEventListener('keydown', (e) => e.stopPropagation());
 }
 
@@ -149,7 +165,7 @@ function frame() {
   state = active() ? JSON.parse(view.game_state()) : null;
   if (!state || state.seats.length === 0) { banner.style.display = 'none'; for (const b of bars.values()) b.remove(); bars.clear(); return; }
   const by = (id) => host.hosts().find((t) => t.id === id);
-  const name = (id) => { const t = by(id); return t ? `${t.label}${cfg.cpu.has(number(t)) ? ' (CPU)' : ''}` : `host ${id}`; };
+  const name = (id) => { const t = by(id); return t ? `${t.label}${isCpu(t) ? ' (CPU)' : ''}` : `host ${id}`; };
   let text;
   if (state.phase === 'over') {
     const w = state.seats.find((q) => q.team === state.winner);
@@ -158,7 +174,7 @@ function frame() {
     const cur = state.current;
     text = `turn ${state.turn}: ${name(cur)} ${state.phase === 'aim' ? `aims, ${Math.ceil(state.left_s)} s` : 'shot away, settling'}`;
     const t = by(cur);
-    if (state.turn !== turnSeen && state.phase === 'aim' && t && !cfg.cpu.has(number(t))) host.choose(String(t.key));
+    if (state.turn !== turnSeen && state.phase === 'aim' && t && !isCpu(t)) host.choose(String(t.key));
     turnSeen = state.turn;
   } else text = 'real time';
   if (banner.dataset.text !== text) {
@@ -190,11 +206,13 @@ function frame() {
 // For the checks (tools/cpu-loop-check.mjs): the game's state, and the panel's choices as a click would make them.
 globalThis.jpMatch = {
   state: () => (view?.game_state ? JSON.parse(view.game_state()) : null),
-  set({ turns, cpu, err } = {}) {
+  set({ turns, cpu, player, off, err } = {}) {
     if (turns != null) cfg.turns = !!turns;
     if (cpu) cfg.cpu = new Set(cpu);
+    if (player) cfg.player = new Set(player);
+    if (off) cfg.off = new Set(off);
     if (err != null) cfg.err = err;
     seat(view);
-    return { turns: cfg.turns, cpu: [...cfg.cpu], err: cfg.err };
+    return { turns: cfg.turns, roles: tanks().map((t, i) => [t.label, role(i + 1, t)]), err: cfg.err };
   },
 };

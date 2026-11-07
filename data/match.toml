@@ -9,9 +9,12 @@ aim_s = 20.0
 settle_max_s = 8.0
 quiet_s = 0.5
 # Calm, m/s at the reference 1.5 cm pixel, sqrt(k) at world scale k (Froude, as the mounts' speeds): a body slower than
-# `calm_body_m_s` (a sleeping body always), the fastest matter slower than `calm_matter_m_s`.
-calm_body_m_s = 0.05
-calm_matter_m_s = 0.1
+# `calm_body_m_s` (a sleeping body always), the fastest matter slower than `calm_matter_m_s`. Set above the background
+# measured on the tankfield at x2.5 with nothing fired (cpu-loop branch, 7 Nov 2026): a tank resting in sand rocks at
+# 0.08-0.10 m/s and never sleeps; the fastest grain (live.vmax, one jittering grain is enough) reads 0.1-0.93 m/s.
+# At k 2.5 these give 0.16 and 1.26 m/s, clear of both; a shot's debris and a sliding hull run at metres a second.
+calm_body_m_s = 0.1
+calm_matter_m_s = 0.8
 # A tank is out once it has lost this share of its parts' mass to damage (jp-bodies damage.rs strikes the pixels a
 # round passes out of the parts); its health is what is left of that share. A full-charge main gun round into the toy
 # tank at the game's scale takes about 0.1 % (crates/play/tests/cpu_match.rs prints it), so about five hits.
