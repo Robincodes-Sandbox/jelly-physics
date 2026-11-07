@@ -369,6 +369,7 @@ specific_heat_j_kg_k = 490.0
 conductivity_w_m_k = 50.0
 emissivity = 0.3
 temperature_c = 20.0
+target_resistance_pa = 4.5e9   # armour steel's dynamic target resistance, the middle of "RHA ~ 4 to 5 GPa" (the Lanz-Odermatt critique, dergipark.org.tr/tr/download/article-file/3680363, via search 7 Nov 2026); against Lanz-Odermatt's long-rod fit within 35 % (docs/plans/hits.md, hits_tests/penetration.rs). Bodies only: steel as ground still never breaks
 sparks_per_hit = 5.0   # mean glowing flecks a 5.56 round's whole energy throws (#206): a jacketed round on a steel plate throws a handful of glowing flecks, 3 to 8 (Robin, 6 Nov 2026, pixel-game-4#206); fragments over 800 C by IR and paints, tougher metals in fewer, larger pieces (Finney et al. 2013, USDA RMRS-RP-104, pp. 3, 11)
 source = "structural steel 7850 kg/m3, c 490 J/kg K, k 45 to 55 W/m K, typical handbook values from memory; no impact_pa: nothing the guns carry breaks it, rounds ricochet or stop (ADR 0064)"
 

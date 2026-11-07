@@ -4,6 +4,26 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## hits
+
+Weapons hit vehicles, pixel-game-4#248, branch `hits`. Plan: docs/plans/hits.md.
+
+### State
+- Rounds meet bodies before the matter: the body takes exactly the momentum the round lost (a tank's slice its
+  share, as with recoil); a round passes its own tank until clear of it. Steel bores by the ground's Poncelet law at
+  `target_resistance_pa` 4.5 GPa, within 35 % of Lanz-Odermatt; the x10 main gun stops inside an MBT slice, goes
+  through 6 cm of plate at 1642 m/s and glances under 10 degrees. Blasts push bodies along their rays (a snowplow
+  lower bound); the laser stops at a body and books what it absorbs.
+- Damage (#259): a bore strikes its swept strip out of the body, every microgram unit kept (the struck pixels and
+  anything a cut severs become debris bodies); a tank's part keeps its id, joints and colliders. A round skimming
+  the ground into a turret's foot stops at the foot (#261).
+- Not yet: colliders shrinking with a hole, bodies taking heat, the rest of a tick's path after a body.
+
+### Try
+- Tanks (the tank tiles): fire the main gun at the other tank and watch it rock back and lose the pixels it bored
+  (bits fall to the ground); a grenade or charge beside a tank shoves it away from the blast; the laser stops at a
+  hull.
+
 ## guns
 
 Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.

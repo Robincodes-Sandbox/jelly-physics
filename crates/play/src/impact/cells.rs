@@ -132,7 +132,7 @@ pub(super) fn chip(
 
 /// How many sparks `spent_j` dissipated on a material of `per_hit` throws: its mean scaled by the energy, spread by
 /// [`SPARK_COUNT_SPREAD`], and rounded by a draw so the mean holds exactly (floor of x plus a unit draw averages x).
-pub(super) fn spark_count(draws: &mut Draws, per_hit: f32, spent_j: f32) -> usize {
+pub(crate) fn spark_count(draws: &mut Draws, per_hit: f32, spent_j: f32) -> usize {
     if per_hit <= 0.0 || spent_j.is_nan() || spent_j <= 0.0 {
         return 0;
     }
@@ -143,7 +143,7 @@ pub(super) fn spark_count(draws: &mut Draws, per_hit: f32, spent_j: f32) -> usiz
 
 /// `n` sparks from (x, y) in a cone about (dx, dy); the event's last number is the struck material, whose columns the
 /// page flies and cools them by.
-pub(super) fn sparks(events: &mut Vec<f32>, draws: &mut Draws, (x, y): (f32, f32), (dx, dy): (f32, f32), n: usize, material: u16) {
+pub(crate) fn sparks(events: &mut Vec<f32>, draws: &mut Draws, (x, y): (f32, f32), (dx, dy): (f32, f32), n: usize, material: u16) {
     for _ in 0..n {
         let a = (draws.unit() - 0.5) * 2.0 * SPARK_SPREAD_RAD;
         let v = SPARK_MIN_M_S + SPARK_DRAW_M_S * draws.unit();

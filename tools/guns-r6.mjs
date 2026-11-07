@@ -34,11 +34,11 @@ try {
     }, kind);
     await page.waitForTimeout(2500);
     // The old cursor tool's muzzle and aim (-30 degrees for the sand wall, straight down for the water), now a turret's
-    // (tools/mounted.mjs). The turret lays 10 degrees below level at most, so this throws for both until the check has a
-    // mount that reaches them (docs/plans/mounts.md).
+    // (tools/mounted.mjs). Both are steeper than the game turret lays (10 degrees below level), so
+    // mountAt takes the test range mount.
     const shot = await page.evaluate(() => globalThis.__shot);
     const m = await mountAt(page, { x: shot.x, y: shot.y, deg: kind === 'sand-wall' ? -30 : -90, gun: kind === 'sand-wall' ? 'rifle' : kind });
-    console.log(kind, 'mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+    console.log(kind, 'mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2), muzzle: m.muzzle.map((v) => +v.toFixed(1)), waited_ms: Math.round(m.waited) }));
     await page.evaluate(() => {
       const g = jpGuns;
       globalThis.__records = [];

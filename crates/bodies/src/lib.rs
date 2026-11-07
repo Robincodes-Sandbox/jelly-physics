@@ -2,7 +2,9 @@
 //! and drawing; rectangles fitted to it are only for contact. Static ground is the anchored world pixels, as
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
+mod damage;
 mod edit;
+mod hit;
 mod late;
 mod mask;
 #[cfg(test)]
@@ -11,7 +13,9 @@ mod seams;
 mod turret;
 mod vehicle;
 
+pub use damage::Damage;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
+pub use hit::Hit;
 pub use mask::{Mask, MassProps, Rect, rects};
 pub use turret::{TURRET, TurretSpec};
 pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
@@ -29,6 +33,9 @@ pub struct Body {
     pub id: u32,
     pub mask: Mask,
     pub mass: MassProps,
+    /// How many times its mask has been edited under this id (`Bodies::edit`, `Bodies::damage`): what draws it from
+    /// a cache keyed by id rebuilds when this changes.
+    pub edits: u32,
     handle: RigidBodyHandle,
 }
 
@@ -107,18 +114,23 @@ fn materials_in(ids: &[u16]) -> Vec<u16> {
     seen
 }
 
+/// The rectangles covering the cells of a w by h frame where `inside` holds, as a compound's parts, metres.
+pub(crate) fn cuboids(s: f32, w: i32, h: i32, inside: impl Fn(i32, i32) -> bool) -> Vec<(rapier2d::math::Pose, SharedShape)> {
+    rects(0, 0, w, h, inside)
+        .into_iter()
+        .map(|r| {
+            let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
+            let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
+            (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
+        })
+        .collect()
+}
+
 /// One compound collider per material: each keeps its own friction and restitution.
 fn colliders(table: &Table, s: f32, w: i32, h: i32, cells: &[u16]) -> Vec<Collider> {
     let mut out = Vec::new();
     for m in materials_in(cells) {
-        let shapes: Vec<(rapier2d::math::Pose, SharedShape)> = rects(0, 0, w, h, |x, y| cells[(y * w + x) as usize] == m)
-            .into_iter()
-            .map(|r| {
-                let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
-                let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
-                (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
-            })
-            .collect();
+        let shapes = cuboids(s, w, h, |x, y| cells[(y * w + x) as usize] == m);
         let (mu, e) = friction(table, m);
         out.push(ColliderBuilder::compound(shapes).density(0.0).friction(mu).restitution(e).build());
     }
@@ -174,7 +186,7 @@ impl Bodies {
         if !p.sleeping {
             self.fresh.push(handle);
         }
-        self.bodies.push(Body { id, mask, mass, handle });
+        self.bodies.push(Body { id, mask, mass, edits: 0, handle });
         Some(())
     }
 

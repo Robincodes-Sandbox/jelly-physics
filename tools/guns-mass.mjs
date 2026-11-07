@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
-import { mountAt, fire } from './mounted.mjs';
+import { senseOn, mountAt, fire } from './mounted.mjs';
 
 const [url, material = 'gravel', gun = 'rifle', shotsArg = '30', aimArg = '90', restArg = '8'] = process.argv.slice(2);
 if (!url) { console.log('node tools/guns-mass.mjs <url> [material] [gun] [shots] [aim_deg] [rest_s]'); process.exit(2); }
@@ -23,6 +23,7 @@ try {
   await canvas.waitFor({ timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   const box = await canvas.boundingBox();
+  await senseOn(page);
   const b = page.locator('#palette button', { hasText: new RegExp(`^${material}$`) });
   await b.first().click();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.25);
@@ -54,8 +55,20 @@ try {
   const my = Number(process.env.MY ?? Math.max(5, pile.top - geo.y0 - 6));
   console.log('geo', JSON.stringify(geo), 'muzzle', mx, my);
   // The old cursor tool's muzzle point and level aim, now a turret's (tools/mounted.mjs); 90 is level, as the pad's aim read.
-  const m = await mountAt(page, { x: mx + geo.x0, y: my + geo.y0, deg: want - 90, gun });
-  console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+  // Where the old line struck the pile: its nearest particle on that line (the muzzle is a touch under the pile's top),
+  // read from the pre-shot copy. The stand cannot put a muzzle as low as that, so it is laid from the lowest it goes onto this point.
+  const hit = await page.evaluate(({ my, a, mx }) => {
+    const c = globalThis.jpGuns.view.copy(), t = Math.tan(a);
+    let best = null;
+    for (let i = 0; i < c.length; i += 5) {
+      const along = c[i] - mx; if (along <= 0) continue;
+      if (Math.abs(c[i + 1] - (my + along * t)) < 1.5 && (best === null || c[i] < best[0])) best = [c[i], c[i + 1]];
+    }
+    return best;
+  }, { my: my + geo.y0, a: ((want - 90) * Math.PI) / 180, mx: mx + geo.x0 });
+  if (!hit) throw new Error('the old line meets no part of the pile');
+  const m = await mountAt(page, { x: mx + geo.x0, y: my + geo.y0, deg: want - 90, gun, aimAt: hit });
+  console.log('mount', JSON.stringify({ muzzle_off_px: +m.off.toFixed(2), bore: +m.bore.toFixed(2), aimed_at: hit.map((v) => +v.toFixed(1)) }));
   console.log('fired', JSON.stringify(await fire(page, m, { shots, gapMs: 120 })));
   await page.waitForTimeout(rest * 1000);
   const after = await count();

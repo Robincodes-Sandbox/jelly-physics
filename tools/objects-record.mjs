@@ -96,12 +96,14 @@ export async function recordObjects({ url, material, gun, below, out }) {
             return quiet ? r.quiet.length >= ticks : r.rows.length >= ticks;
           }, { ticks, quiet }, { timeout: DEADLINE_MS });
         };
-        await healthy(QUIET_TICKS, true);
         // The old cursor tool's muzzle at (0.2, 0.48) of the world, now a turret's (tools/mounted.mjs), laid `below` degrees
         // under level before the recording starts, fired through its mount. The turret lays 10 degrees down at most.
         const org = await page.evaluate(() => ({ w: globalThis.jpGuns.w, ht: globalThis.jpGuns.ht, x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
         const m = await mountAt(page, { x: org.x0 + org.w * 0.2, y: org.y0 + org.ht * 0.48, deg: -below, gun });
         console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+        // The viewer ticks the weapons only while a host is driven, a mount busy or something flying, so the quiet frames
+        // (nothing in flight) are counted with the turret placed, not before it; they carry the mount's own per-tick cost.
+        await healthy(QUIET_TICKS, true);
         await page.evaluate(() => {
           const g = globalThis.jpGuns, r = globalThis.__objectsRecord;
           r.start = g.view.ticks();

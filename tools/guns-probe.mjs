@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
-import { mountAt } from './mounted.mjs';
+import { senseOn, mountAt } from './mounted.mjs';
 
 const [url, material = 'sand', gun = 'rifle', belowArg = '30', shotsArg = '1', mode = 'pile'] = process.argv.slice(2);
 if (!url) { console.log('node tools/guns-probe.mjs <url> [material] [gun] [deg below horizontal] [shots] [pile|water]'); process.exit(2); }
@@ -31,6 +31,7 @@ try {
   await canvas.waitFor({ timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   const box = await canvas.boundingBox();
+  await senseOn(page);
   await page.locator('#palette button', { hasText: new RegExp(`^${material}$`) }).first().click();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.25);
   await page.mouse.down();
@@ -60,7 +61,7 @@ try {
   const mx = tx - Math.cos(th) * R, my = ty + Math.sin(th) * R;
   console.log('pile', JSON.stringify({ left, right, top: +top.toFixed(1), n: before.c.length / 5 }), 'aim target', tx.toFixed(1), ty.toFixed(1), 'muzzle', mx.toFixed(1), my.toFixed(1));
   // The old cursor tool's muzzle on that line, now a turret's (tools/mounted.mjs), laid on it and fired through its mount.
-  // The turret lays 10 degrees below level at most: a steeper `below` throws here and the run is not made.
+  // Steeper than the game turret lays is the test range mount (mounted.mjs).
   const m = await mountAt(page, { x: mx + geo.x0, y: my + geo.y0, deg: -below, gun });
   console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
   // Frames: a copy each time a new one lands, for 1.5 s from the first shot.
