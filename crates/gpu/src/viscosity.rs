@@ -8,6 +8,8 @@ use crate::taken::Taken;
 /// The buffers the rows read and write.
 pub(crate) struct Bufs<'a> {
     pub parts: &'a wgpu::Buffer,
+    /// The terrain words a cell, for whose wall a face is (visc_wall.wgsl).
+    pub solid: &'a wgpu::Buffer,
     pub count: &'a wgpu::Buffer,
     pub kind: &'a wgpu::Buffer,
     pub cell: &'a wgpu::Buffer,
@@ -49,7 +51,8 @@ pub(crate) fn ops(
     let (nc, nf) = (nx * ny, (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
     let vsum = gpu.storage("viscosity sums", w4(2 * nc));
-    let fv = gpu.storage("viscous faces", w4(3 * nf));
+    // A row a body after the faces' three parts (visc_wall.wgsl `body_row`).
+    let fv = gpu.storage("viscous faces", w4(3 * nf + 16 * crate::MAX_BODIES as u32));
     let mut mats: Vec<[f32; 4]> = taken
         .viscosity
         .iter()
@@ -66,8 +69,8 @@ pub(crate) fn ops(
     // The shear-rate rows after the curves, one per id (viscosity_mu.wgsl reads the second half).
     mats.extend_from_slice(&taken.viscosity_rate);
     let mats = gpu.storage_init("viscous materials", bytemuck::cast_slice(&mats));
-    let m = gpu.module("viscosity", include_str!("shaders/viscosity.wgsl"), 10);
-    let bufs = [b.parts, b.count, b.kind, b.cell, b.acc, b.wf, b.vel, &vsum, &fv, &mats];
+    let m = gpu.module("viscosity", concat!(include_str!("shaders/visc_wall.wgsl"), include_str!("shaders/viscosity.wgsl")), 10);
+    let bufs = [b.solid, b.count, b.kind, b.cell, b.acc, b.wf, b.vel, &vsum, &fv, &mats];
     let bind = gpu.bind(&m, cfg, params, &bufs);
     let mu_m = gpu.module("viscosity_mu", include_str!("shaders/viscosity_mu.wgsl"), 9);
     let mu_bind = gpu.bind(&mu_m, cfg, params, &[b.parts, b.state, &mats, &vsum, b.count, b.cell, b.slip, b.vel, b.valid]);

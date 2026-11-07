@@ -8,6 +8,14 @@ use crate::Part;
 /// Eraser rectangles a tick carries (pour.wgsl `ERASE_RECTS`): a 128 px round brush is 128 rows a stamp.
 pub(crate) const ERASE_RECTS: usize = 1024;
 
+/// The Twin Peaks steam pour's rate, kg a second: a kettle's few grams a second, tuned so the air's cells (F1: steam is
+/// 100 times too dense in them) neither fog at once nor show nothing. Unmeasured, tunable.
+const STEAM_KG_S: f32 = 0.006;
+/// The disc it spreads over, m: two air cells at 1.5 cm pixels.
+const STEAM_RADIUS_M: f32 = 0.06;
+/// Water vapour's specific heat near 100 C, J/kg K (steam tables, 2.01 kJ/kg K, from memory, unchecked).
+const STEAM_CP: f32 = 2010.0;
+
 impl Live {
     /// The world pixels `w` by `h` from (x0, y0), y up, made fixed ground in the colour given, or cleared where
     /// `None`. The solver's terrain and the picture's both change; matter caught inside leaves with the next tick.
@@ -76,6 +84,17 @@ impl Live {
     /// spread over the open air within `radius_m`.
     pub fn puff(&mut self, x_m: f32, y_m: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
         self.matter.heat.puff(x_m, y_m, radius_m, soot_kg, heat_j);
+    }
+
+    /// Steam poured at (x, y) m for one tick of `dt_s` (#252): `STEAM_KG_S` of water vapour at 100 C straight into the
+    /// air over `STEAM_RADIUS_M`, with the sensible heat of steam over the ambient (`STEAM_CP` x (100 C - ambient)).
+    /// A source, not boiled matter: the steam is tallied in `AirReading::puffed_steam_kg`. No particles are offered,
+    /// so it returns zero.
+    pub(super) fn pour_steam(&mut self, at: (f32, f32), dt_s: f32) -> u32 {
+        let kg = STEAM_KG_S * dt_s;
+        let dt_k = (100.0 - self.matter.heat.air_c()).max(0.0);
+        self.matter.heat.puff_steam(at.0, at.1, STEAM_RADIUS_M, 0.0, kg, kg * STEAM_CP * dt_k);
+        0
     }
 
     /// Takes out the matter in world pixels x0..x1, y0..y1 with the next tick. A tick keeps ERASE_RECTS of them, so a

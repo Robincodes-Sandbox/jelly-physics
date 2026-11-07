@@ -168,7 +168,7 @@ series = "repose"
 reduce = "last"
 range = [18.0, 65.0]
 kind = "law"
-basis = "a heap, not a film: steeper than 18 deg. Snow poured the same way reads 30.3 deg and aspect 0.96 (snow/pour); foam 24.6 deg. CPU 24.6, GPU 59.2: the GPU heap stands tall and narrow (4 Nov 2026)"
+basis = "a heap, not a film: steeper than 18 deg. Snow at 300 kg/m3 poured the same way read 30.3 deg and aspect 0.96 (snow/pour); foam 24.6 deg. CPU 24.6, GPU 59.2: the GPU heap stands tall and narrow (4 Nov 2026)"
 [[case.expect]]
 series = "aspect"
 reduce = "last"

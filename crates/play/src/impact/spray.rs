@@ -48,8 +48,16 @@ const SQUARE_SIN: f32 = 0.3;
 /// How far a fragment starts from the point between two seeds it is placed at, px either way.
 const SEED_JITTER_PX: f32 = 0.7;
 
+/// Share of the energy a round loses in dry grains (sand, gravel, soil) that leaves as the ejecta's kinetic energy.
+/// Hartmann 1983, "Energy partitioning in impacts into regolith-like powders", Lunar Planet. Sci. XIV, 281-282, fig. 1
+/// (Ames vertical gun, basalt and pumice powders in vacuo, 5 to 2321 m/s): "(ejecta energy)/(impact energy) fraction
+/// mostly ranged from 10^-4 to 10^-2 for V_imp < 1500 m/s", rising to 0.01-0.3 above; the coarser basalt powder lies
+/// higher than the finer pumice, its fit at about 1% for a rifle round's 900 m/s (0.6% measured at about 600 m/s).
+/// Sand is coarser than either, so the top of that range. Was [`EJECT_SHARE`] (0.1%, the pumice powder's level), which
+/// threw a rifle strike's drawn grains at a median 0.75 m/s, most rising under a pixel.
+const GRAIN_EJECT_SHARE: f32 = 0.01;
 /// Snow and powders (granular, density under [`LIGHT_KG_M3`]) are blown out from just under the surface with this
-/// share of the energy they took, against [`EJECT_SHARE`] for the rest. TASTE BAND, deliberately exaggerated (Robin,
+/// share of the energy they took, against [`GRAIN_EJECT_SHARE`] for the rest. TASTE BAND, deliberately exaggerated (Robin,
 /// 4 Nov: "an outward blast from just under the surface"); now 0.2% as a GAME CHOICE; the earlier 40% made an unphysical fountain.
 const LIGHT_BLAST_SHARE: f32 = 0.002;
 const LIGHT_KG_M3: f32 = 800.0;
@@ -58,8 +66,6 @@ const LIGHT_DEPTH_PX: f32 = 1.5;
 /// Liquid droplets: this share of the energy a round loses in the liquid's first [`SHARE_RADIUS_LIQUID_PX`] goes into
 /// drawn droplets thrown out at random about the normal. TASTE VALUE, visual only: the liquid's mass stays the pushes'.
 const DROP_SHARE: f32 = 0.02;
-/// Fastest a drawn droplet leaves, m/s (a lava fleck rises about 1.3 m).
-pub(super) const DROP_MAX_M_S: f32 = 5.0;
 
 /// Wetness from which loose matter flies as droplets rather than clods (slush), 0 dry to 1 saturated. TASTE VALUE,
 /// unused until a wetness is passed to [`debris`].
@@ -77,6 +83,10 @@ pub(super) struct Debris {
     pub(super) below_px: f32,
     pub(super) drops: bool,
     pub(super) cap_m_s: f32,
+    /// Cohesionless matter's ejecta scaling (`crate::ejecta`): the drawn pieces' median speed is at most the row's
+    /// median times sqrt(g R) of the crater (`Budget::froude_m_s`), so they land in the same pixels at every world
+    /// scale. `None` for ground, whose chips are the strength regime's and keep their speed in m/s.
+    pub(super) regime: Option<crate::ejecta::Row>,
     /// Share lofted as fine dust into the air; dry loose beds hold a smaller reservoir of fines.
     pub(super) fines: f32,
 }
@@ -91,10 +101,18 @@ pub(super) struct Debris {
 pub(super) fn debris(kind: Kind, density: f32, wetness: f32) -> Debris {
     let w = wetness.clamp(0.0, 1.0);
     if kind == Kind::Liquid || (kind == Kind::Grains && w >= SLUSH_WETNESS) {
-        return Debris { range: FRAG_DROPS_M, share: DROP_SHARE, below_px: 0.0, drops: true, cap_m_s: DROP_MAX_M_S, fines: 0.0 };
+        return Debris {
+            range: FRAG_DROPS_M,
+            share: DROP_SHARE,
+            below_px: 0.0,
+            drops: true,
+            cap_m_s: f32::INFINITY,
+            regime: Some(crate::ejecta::WATER),
+            fines: 0.0,
+        };
     }
     if kind == Kind::Grains {
-        let dry = if density < LIGHT_KG_M3 { LIGHT_BLAST_SHARE } else { EJECT_SHARE };
+        let dry = if density < LIGHT_KG_M3 { LIGHT_BLAST_SHARE } else { GRAIN_EJECT_SHARE };
         let (lo, hi) = FRAG_GRAINS_M;
         let hi = (hi * (1.0 + (CLUMP_GROWTH - 1.0) * w)).min(FRAG_GROUND_M.1);
         return Debris {
@@ -103,10 +121,19 @@ pub(super) fn debris(kind: Kind, density: f32, wetness: f32) -> Debris {
             below_px: LIGHT_DEPTH_PX,
             drops: false,
             cap_m_s: f32::INFINITY,
+            regime: Some(crate::ejecta::SAND),
             fines: if density < LIGHT_KG_M3 { 0.0 } else { super::puff::LOOSE_FINES_SHARE * (1.0 - w) },
         };
     }
-    Debris { range: FRAG_GROUND_M, share: EJECT_SHARE, below_px: 0.0, drops: false, cap_m_s: f32::INFINITY, fines: super::puff::FINES_SHARE * (1.0 - w) }
+    Debris {
+        range: FRAG_GROUND_M,
+        share: EJECT_SHARE,
+        below_px: 0.0,
+        drops: false,
+        cap_m_s: f32::INFINITY,
+        regime: None,
+        fines: super::puff::FINES_SHARE * (1.0 - w),
+    }
 }
 
 /// What a spray is drawn from: where, the surface normal and the round's direction there, the mass budget and the
@@ -120,6 +147,9 @@ pub(super) struct Budget {
     pub(super) density: f32,
     pub(super) material: u16,
     pub(super) debris: Debris,
+    /// sqrt(g R) of the crater the spray comes from, m/s (`crate::ejecta::froude_m_s`); what a gravity-regime
+    /// [`Debris`] speed is a multiple of.
+    pub(super) froude_m_s: f32,
     /// Where the matter really came from, world px: the crater's cut pixels or the grains the round pushed. Each
     /// fragment starts between two of them, jittered; with none, at `at`.
     pub(super) seeds: Vec<(f32, f32)>,
@@ -208,7 +238,30 @@ pub(super) fn spray(events: &mut Vec<f32>, draws: &mut Draws, b: &Budget) -> f32
     // speed is the budget's, sqrt(2 ke / M), and the impulses are reduced only if they would exceed that energy. Unused work stays dissipated. What the
     // cap leaves undrawn is the fines (step 3: the dust).
     let k2 = sum_e * 2.0 / drawn.max(1e-12);
-    let v = (2.0 * b.ke_j / (b.mass_kg * k2.max(1.0))).sqrt();
+    let mut v = (2.0 * b.ke_j / (b.mass_kg * k2.max(1.0))).sqrt();
+    // Cohesionless matter: the drawn pieces' median at most the gravity regime's (Housen and Holsapple 2011), whatever
+    // energy is left over stays dissipated. The median of the drawn impulse speeds sets the scale, so the drawn
+    // fragments' own median is the row's, by number.
+    if let Some(row) = b.debris.regime
+        && !frags.is_empty()
+    {
+        let mut ks: Vec<f32> = frags.iter().map(|f| f.3).collect();
+        ks.sort_by(f32::total_cmp);
+        let mid = ks[ks.len() / 2].max(1e-12);
+        let median = row.median() * b.froude_m_s / mid;
+        v = v.min(median);
+        // Droplets are drawn only (the liquid's mass stays the pushes'), so they take the median speed outright and
+        // are fewer instead, the last drawn going until they carry no more than their energy.
+        if b.debris.drops {
+            v = median;
+            while frags.len() > 1 && sum_e * v * v > b.ke_j {
+                let (_, m, _, k) = frags.pop().unwrap_or_default();
+                sum_e -= 0.5 * m * k * k;
+                drawn -= m;
+                events.truncate(start + 6 * frags.len());
+            }
+        }
+    }
     let cap = b.debris.cap_m_s;
     for (i, &(d, _, _, k)) in frags.iter().enumerate() {
         let e = &mut events[start + 6 * i..start + 6 * i + 6];

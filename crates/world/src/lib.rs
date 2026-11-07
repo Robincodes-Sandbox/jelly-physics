@@ -7,6 +7,7 @@ mod band;
 mod chunk;
 mod particles;
 mod save;
+pub mod zoom;
 
 pub use band::Band;
 pub use chunk::{CHUNK_SIZE, Chunk, ChunkKey, FLAG_ANCHORED, FLAG_SETTLED};

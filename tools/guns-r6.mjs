@@ -5,19 +5,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt } from './mounted.mjs';
 const [url, dir] = process.argv.slice(2);
 if (!url || !dir) throw new Error('usage: guns-r6.mjs <url> <output-dir>');
 mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({ channel: 'chromium', args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
 const recorded = [];
 try {
-  for (const kind of ['sand-wall', 'rifle', 'pistol', 'shotgun', 'launcher', 'rocket']) {
+  for (const kind of ['sand-wall', 'rifle', 'pistol', 'shotgun', 'launcher', 'rpg']) {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, ignoreHTTPSErrors: true });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url);
     await page.waitForFunction(() => globalThis.jpGuns?.view.bubbles, null, { timeout: 30000 });
-    await page.keyboard.press('KeyX');
     await page.evaluate((kind) => {
       const g = jpGuns, v = g.view, mats = JSON.parse(v.materials());
       const id = (name) => mats.find((m) => m.name === name).id;
@@ -33,18 +33,23 @@ try {
       globalThis.__shot = { x: kind === 'sand-wall' ? x - 26 : x + 40, y: kind === 'sand-wall' ? 62 : 75, shots: 0 };
     }, kind);
     await page.waitForTimeout(2500);
-    await page.evaluate((kind) => {
+    // The old cursor tool's muzzle and aim (-30 degrees for the sand wall, straight down for the water), now a turret's
+    // (tools/mounted.mjs). Both are steeper than the game turret lays (10 degrees below level), so
+    // mountAt takes the test range mount.
+    const shot = await page.evaluate(() => globalThis.__shot);
+    const m = await mountAt(page, { x: shot.x, y: shot.y, deg: kind === 'sand-wall' ? -30 : -90, gun: kind === 'sand-wall' ? 'rifle' : kind });
+    console.log(kind, 'mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2), muzzle: m.muzzle.map((v) => +v.toFixed(1)), waited_ms: Math.round(m.waited) }));
+    await page.evaluate(() => {
       const g = jpGuns;
-      g.pick(kind === 'sand-wall' ? 'rifle' : kind);
-      g.aim = kind === 'sand-wall' ? -Math.PI / 6 : -Math.PI / 2;
-      g.shoot(globalThis.__shot);
       globalThis.__records = [];
       globalThis.__timer = setInterval(() => {
         const b = JSON.parse(g.view.bubbles());
         globalThis.__records.push({ clock: performance.now(), count: b.rows.length, emitted: b.emitted, refused: b.refused, rows: b.rows.slice(0, 8) });
       }, 16);
-    }, kind);
-    await page.waitForTimeout(kind === 'rocket' ? 1800 : 450);
+      globalThis.jpControl.trigger('key', true);
+      setTimeout(() => globalThis.jpControl.trigger('key', false), 40);
+    });
+    await page.waitForTimeout(kind === 'rpg' ? 600 : 450);
     if (kind === 'sand-wall' || kind === 'rifle') await page.locator('.pane').first().screenshot({ path: join(dir, kind === 'sand-wall' ? 'r6-sand-wall.png' : 'r6-water.png') });
     await page.waitForTimeout(1200);
     const r = await page.evaluate(() => {

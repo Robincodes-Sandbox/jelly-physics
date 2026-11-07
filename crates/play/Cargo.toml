@@ -9,5 +9,9 @@ publish.workspace = true
 [dependencies]
 jp-base.workspace = true
 jp-materials.workspace = true
+jp-bodies.workspace = true
 serde.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+jp-world.workspace = true

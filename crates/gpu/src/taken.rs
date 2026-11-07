@@ -38,6 +38,8 @@ pub(crate) struct Taken {
     granular: Vec<bool>,
     /// Per material id: whether it changes form into a grain (ADR 0048), as a liquid freezes.
     freezes: Vec<bool>,
+    /// Per material id: whether it compacts (ADR 0102), a grain with a compression line.
+    compacts: Vec<bool>,
     /// Per material id: the grain it carries as beans (ADR 0086) and their share of its pixels.
     carries: Vec<Option<(u16, f32)>>,
     /// The reference liquid, whose density the potential is scaled to: water, else the first thin liquid taken.
@@ -72,6 +74,7 @@ impl Taken {
         let granular = all.clone().map(|id| grain(id).is_some()).collect();
         let freezes =
             all.clone().map(|id| table.get(MaterialId(id)).and_then(|m| m.phase.lo_to.or(m.phase.hi_to)).is_some_and(|t| grain(t.0).is_some())).collect();
+        let compacts = all.clone().map(|id| grain(id).and_then(|m| m.compaction()).is_some()).collect();
         let viscous = |id: u16| liquid(id).filter(|m| m.viscosity_pa_s >= min);
         let viscosity = all.clone().map(|id| viscous(id).map_or(0.0, |m| m.viscosity_pa_s)).collect();
         let viscosity_curve = all.clone().map(|id| viscous(id).and_then(|m| m.viscosity_curve())).collect();
@@ -85,7 +88,20 @@ impl Taken {
             .collect();
         let carries = all.clone().map(|id| liquid(id).and_then(|m| Some((table.id(m.carries.as_deref()?)?.0, m.carries_share)))).collect();
         let viscous_ratio_max = all.filter_map(viscous).map(|m| m.density_kg_m3 / rho_ref).fold(1.0, f32::max);
-        Taken { excess, granular, freezes, carries, reference, rho_ref, viscosity, viscosity_min: min, viscosity_curve, viscosity_rate, viscous_ratio_max }
+        Taken {
+            excess,
+            granular,
+            freezes,
+            compacts,
+            carries,
+            reference,
+            rho_ref,
+            viscosity,
+            viscosity_min: min,
+            viscosity_curve,
+            viscosity_rate,
+            viscous_ratio_max,
+        }
     }
 
     /// Kinematic viscosity per material id below `MATERIALS`, m^2/s, as solved for: the viscous liquids' at their hot point,
@@ -137,7 +153,18 @@ impl Taken {
         mask
     }
 
-    /// The world's particles as the solver holds them; any the GPU does not take is refused.
+    /// The materials that compact (ADR 0102) as a bitmask of ids, as `grain_mask`: `p2g.wgsl` reads a particle's
+    /// dilation only for these.
+    pub fn compact_mask(&self) -> [u32; 2] {
+        let mut mask = [0u32; 2];
+        for (id, _) in self.compacts.iter().enumerate().filter(|&(id, &c)| c && id < MATERIALS) {
+            mask[id / 32] |= 1 << (id % 32);
+        }
+        mask
+    }
+
+    /// The world's particles as the solver holds them; any the GPU does not take is refused. A grain's dilation
+    /// (ADR 0102) rides in `r`, which only a bean's particles use otherwise.
     pub fn parts_of(&self, world: &World) -> Result<Vec<Part>, String> {
         let pa = &world.particles;
         (0..pa.len())
@@ -151,6 +178,7 @@ impl Taken {
                     cv: [pa.cvx[k], pa.cvy[k]],
                     m,
                     d,
+                    r: pa.dilation[k].min(0.0).to_bits(),
                     ..Part::default()
                 })
             })

@@ -31,7 +31,7 @@ function el(name, attrs, parent) {
   return e;
 }
 
-// Opens at client (x, y). `modes` is [[mode, label], ...]; `items(mode)` gives [[id, name, '#rrggbb'], ...];
+// Opens at client (x, y). `modes` is [[mode, label], ...]; `items(mode)` gives [[id, name, '#rrggbb', label?], ...], the label shown in place of the name;
 // `choose(mode, id)` takes the pick; `current` is [mode, id] to mark.
 export function openRadial(x, y, modes, items, choose, current) {
   closeRadial();
@@ -81,14 +81,14 @@ export function openRadial(x, y, modes, items, choose, current) {
     });
     ring.replaceChildren();
     const list = lists[shown];
-    list.forEach(([id, name, colour], k) => {
+    list.forEach(([id, name, colour, label], k) => {
       const [a0, a1] = itemAt(k, list.length);
       const a1c = Math.min(a1, a0 + 359.9);
       const mark = current[0] === shown && current[1] === id;
       const lit = hot?.[0] === 'item' && hot[2] === id;
       el('path', { d: sector(MODES, outer, a0, a1c), class: `item${mark ? ' on' : ''}${lit ? ' hot' : ''}` }, ring);
       el('path', { d: sector(outer - 6, outer, a0, a1c), fill: colour, class: 'band' }, ring);
-      el('text', { transform: `translate(${pt((MODES + outer - 6) / 2, (a0 + a1) / 2)})` }, ring).textContent = name;
+      el('text', { transform: `translate(${pt((MODES + outer - 6) / 2, (a0 + a1) / 2)})` }, ring).textContent = label ?? name;
       tag(ring, pt(outer - 16, a0 + 5), target(shown, name));
     });
   };

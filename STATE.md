@@ -19,7 +19,111 @@
 
 # State
 
-## Now (5 Nov, evening): master c797a15, stopped at the 95% weekly cap (resets Fri 09:00)
+## Now (7 Nov, night): train stage 1 on master at 0d00e29c; stage 2 agents running
+
+Robin, 7 Nov: finish and merge everything in flight, wetting and grains first. Standing OK to merge after verification.
+
+- **master = train = 0d00e29c**: master + arsenal + wisp + ejecta (#263, #264 part) + artillery (#265, #266) + zoom
+  (#267; #268 stage 1 behind ZoomDetail, off). Gate 292 passed. On /b/train/: viewer-check (default, x25), pad-check x3,
+  tank-check x4/x10, mount-check x2.5/x4/x10/x25, artillery-check x10/default all exit 0.
+- The pad-check runaway (failing about half the runs) was two body bugs, both fixed with tests: a struck part kept
+  0.075 of its inertia (#275, e2a8bfae), and a lodged rifle round became a 7.8 mg one-pixel steel body the matter push
+  threw at 1100 m/s (#277, 7847f70b: lodge refuses a pixel lighter than the lightest solid). Also the blast push now
+  pushes by the band share the body covers (#276). No guard loosened. Cherry-picked onto arsenal (6af79316).
+- Running, each merging train 0d00e29c INTO its branch, gate + publish + checks, then the overseer merges into train:
+  twinpeaks; wetting (holds darcy); shapes (holds spawntemp, platforms). Brief: /tmp/stage2-brief.md.
+- Queue after those: cohesion, spray, gels; hdr, matedit; flatworld. micromissile is already in train (its worktree is
+  `objects`). Then characters #271, machines #272; settle mode #269, steady state #270; CPU control #273, turn/real-time
+  loop #274; sweeps of weapons, materials, sim correctness.
+- Waiting on Robin: the twinpeaks look; #221 vs zoom ADR 0108 (live detail-follows-view); gels scale question; #255.
+
+## Objects worktree (6 Nov, 13:00): 1b evidence done, merge held on a Bodies bug
+
+This checkout is `objects`, finished by a Claude agent after Codex stopped. Master 2a356e8 merged in (0c9cef5).
+`aabench_objects_env` passes (-0.005130 J against a 0.1 J limit). Three-seed recordings in ~/Movies/jelly-objects/:
+10 and 30 degrees on rock and oil on water (#207), low and high. 334d99c fixes rounds frozen in flight against
+anchored ground (205 of 663 shots natively, now 0). #207 passes at low (slows 75 to 11 m/s, splashes, bursts on the
+pool floor) and in two of three high seeds. **Held from master:** in high seed 2 a late ADR 0042 push (`Bodies::kick`
+moves the body by dv x late_s with `set_translation`) carries the resting grenade into the 8 px floor; rapier pushes
+it out of the bottom and `Bodies::step` removes it as outflow, so it never bursts. Master's coupling code, not 1b's;
+diagnosis and fix options in `docs/plans/objects.md` ("Recordings at 334d99c"). Needs a decision: fix the coupling
+on `objects` or on its own branch (bodyvisc #209 works in the same area). 1c's resume point (remove `slow` first,
+#217; then grains; then RPG forces #186) is in the same file.
+
+The master-level status below is inherited context, not the state of the objects job.
+
+## Now (6 Nov, 11:45): Codex stopped at its limit; eight branches in flight, week at 4% of a 16% cap
+
+- Merged today: palette as a vertical list (#205, d9db992), lodge backdrop (#203, 24a45bf), the one-physical-system
+  audit (#208, aa9413a: docs/audits/2026-11-06-one-physical-system.md).
+- Direction (Robin, 6 Nov): everything that moves is one physical system (#208): drag and buoyancy in liquids,
+  capture in honey and tar (wet Stokes number), bounce off bare walls, heat both ways. Codex took the addendum on
+  `objects` (78bb572 shared liquid drag and entry crown, 8250fa7 coated-wall capture) then hit its usage limit; a
+  slice 1b is done on `objects` (5012754, gate green) but not merged: a grenade resting on the pool floor is pushed through it by a late liquid kick (#219, master's `Bodies::kick`), fixed on bodyvisc first, then oil-on-water high reruns and objects merges. Robin 6 Nov priorities: 1 a tank that drives (#223, at 15 cm once the scale spike lands), 2 proper rocket and grenade projectiles (1c, #186, first when 1b merges), 3 floating platforms that drop material when damaged (#224, branch platforms, running).
+- Running (hand-over in docs/plans/<branch>.md each): `compaction` (#180), `debris` (#206 sparks and debris as
+  objects), `spray` (#179 perf runs), `wetting` M2 final checks (#193), `bodyvisc` (#209 bodies feel viscosity),
+  `twinpeaks` round two (#204 crude for oil, garmonbozia, #212 name card, #213 isometric lodge from The Return
+  stills), `objects` (1b finish).
+- Waiting on Robin's look: `spawntemp` (#198, https://pixel-game-4.projects.localhost/b/spawntemp/), `twinpeaks`
+  (#204, https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks), `debris`, `hdr`, `wetting`, `cohesion`, `spray`.
+- Queued: #215 splashes too big for a 3D-looking world (voice note 2026-11-06-113334; design spike for an
+  out-of-plane loss), #210 body heat and ignition. Parked: #214 fabric (Robin: nice to have).
+- Tidy: 39 worktrees of merged branches removed (13 -> 17 GB free); one with untracked files kept
+  (.claude/worktrees/agent-a539f2ab18132837b, branch backdrop). /tmp/bb-wait.sh gpubusy now ignores shell lines
+  (a runner whose own command line named inspect waited on itself for 37 min).
+
+## Earlier (6 Nov, 10:40): six branches in flight, week at 2% of a 16% cap (resets Fri 09:00)
+
+- Robin's voice note 2026-11-06-100756 sets the order: compression first (#180: snow compacts a lot, sand barely),
+  vehicles (Codex, `objects`), and a Twin Peaks backdrop (#203) plus a `?twinpeaks` mode with four materials (#204:
+  creamed corn, oil, coffee, and my pick, Douglas fir).
+- Running (Claude agents, each with a hand-over in docs/plans/<branch>.md): `compaction` (#180), `lodge` (#203),
+  `twinpeaks` (#204), `spawntemp` (#198), `spray` (#179 perf, cutting Codex's ~5 ms). `wetting` M2 (#193) is built
+  (eb0ef86: snow pores, orange juice, stains; snowsoak numbers in docs/plans/wetting.md); final checks pending.
+  Next on #193 waits on Robin: the striped stain band (spreading units breaks parity with 7d201c7), removing the
+  parity code.
+- Waiting on Robin's look: `debris` (#144, https://pixel-game-4.projects.localhost/b/debris/: 900 of 900 land, 0
+  buried, rest 4 s, +0.25 ms), `hdr` (#195, https://pixel-game-4.projects.localhost/b/hdr/: Y or the footer toggles,
+  AgX default, ?tonemap=aces, ~0.06 ms), `wetting`, `cohesion`, `spray`.
+- Logged: #202 Live::pour_rows drops the fractional remainder.
+- Disk: cleared 13 merged branch-viewer caches (target/branches) and the idle darcy and hdr targets, 8.6 -> 21 GB
+  free. Codex's cohesion captures (~10 GB in its target) go once Robin has looked at cohesion.
+
+## Earlier (6 Nov, 00:30): master + three branches waiting on Robin's look, week at 97% of a 99% cap (resets Fri 09:00)
+
+- Master: oobleck back on alt+8; palette five columns, names as tooltips (#197). Gate green.
+- `wetting` (head 659f371, https://pixel-game-4.projects.localhost/b/wetting/): pore water stages 1 and 2 (#160),
+  grains under water saturate at once and Green-Ampt stops when the front is slower than 1 px per 2 s (#194), the
+  dry/damp/wet/saturated bar (#153), loam on alt+9 with soil now sandy loam (#196), palette and oobleck picked
+  across. #199 (wet grains flung above a pool): column kernel fills by level and splits plunging runs, 463 -> 27-58
+  grain-ticks in flight, all at the impact zone; not zero. #200 (pond depth ignored): F excludes the surface cell,
+  sand front 4-5 px under 1 m vs 3 px under 2 cm; soil and loam show 3 px either way because their front moves
+  less than a cell in 10 s. Open: sandsink's 2 s limit is flaky (1.22-2.05 s). Hand-over docs/plans/wetting.md.
+  Merge after Robin's look.
+- #193 mixture model on `wetting` (ADR docs/adr/draft-mixture.md, Robin's decisions 6 Nov recorded there): M0 and M1
+  built (head 26e64ab, gate green): any wetting liquid soaks in, one per grain, one pore pass per pore liquid; water
+  bit-identical to before (0 of 5.6e9 cell words differ); diesel enters sand and soil, crude/honey/mercury walled out;
+  mass exact per liquid. Twarakavi 2009 eq. 7 checked, code matched. Loose ends: take_pore reads oil grains with
+  water's density; passes run for every pore liquid, not just those present. Next: those, then M2 (snow, stains).
+- Scout findings, 6 Nov 09:00 (read-only, each is a note on its ticket): #144 debris is viewer-only (debris.js), the
+  start-inside gate at :88 sinks pieces, fix all in debris.js; #198 spawn temperature plan copies `#wet-set`; #195 HDR
+  side buffer + log-luminance reduce + ACES in draw.wgsl fs, ~0.1 ms est.; #180 compaction can use the unused
+  `dilation` slot as ln(V/V_loose); #139 Lu-Likos suction stress from the VG rows, mud past the liquid limit, after
+  cohesion merges; #194 sandsink flake is pore apply's thread-order winners, fix by index; #179 spray's cost is six
+  dispatches per substep over full capacity; #183 cohesion merges clean on master, mechanical conflict with wetting in
+  friction.rs, re-time friction on a quiet machine; #170 honey has no adhesion term, viscosity only slows it.
+- `cohesion` (#183, /b/cohesion/) and `spray` (#179, /b/spray/): Codex finished both, checks pass, in review.
+  Spray adds ~5 ms per tick at normal pressure: look at its cost before merging.
+- `objects`: Codex stopped mid 1b at its usage limit; I committed its work as 87575a6 (represented mass per cell,
+  mask edits and split pieces, save format 2). Builds, tests pass, no tests for edit.rs yet. Next: finish 1b,
+  then 1c, then the tank (1d-1f). Codex weekly resets Wed 11 Nov; its 5h window first. Robin has the prompt; brief
+  status in docs/codex/2026-11-05-sol-objects.md.
+- Next for Claude, from Robin's voice notes 2026-11-05-220020 and -221625: #193 one mixture model for any liquid
+  in any porous row (oil into sand and soil, water on oily sand, mercury stays out, snow staining); pore stage 4
+  capillary cohesion on top of cohesion (wet sand clumps, soil to mud #139); #198 spawn temperature control; #195 HDR and auto exposure; #144 debris lands and rests; #180 compaction; #170 honey.
+  Feedback recorded: one consistent model across all materials, never a sand special case.
+
+## Earlier (5 Nov, evening): master c797a15, stopped at the 95% weekly cap (resets Fri 09:00)
 
 - On master: blastperf (#89, review; browser high sand barrage 20.2 -> 8.3 ms mean, 98 -> 15 worst) and bubble
   shading (#188 done). Gate green on both trees.

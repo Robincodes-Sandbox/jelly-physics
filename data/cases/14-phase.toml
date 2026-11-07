@@ -308,7 +308,7 @@ basis = "the total at the end over the start, 0.27 kg of sand; before #149 it wa
 id = "phase/snow-melts-under-tool"
 category = "phase"
 title = "a snow heap under the heat tool melts to a thin film of water of the same mass"
-about = "pixel-game-4#150, #149. A heap of snow (300 kg/m3) at -5 C with the heat tool at its max setting (1e7 W/m2 into the surface open to the air) held on it for 3 s, then let go in open air. Snow has its own melting pair: at 0 C it holds for 334 kJ/kg of snow, then becomes water. Mass is kept, so 50 snow pixels become 50 x 300 / 1000 = 15 water pixels: the heap loses the air between its flakes and spreads as a film."
+about = "pixel-game-4#150, #149. A heap of snow (210 kg/m3) at -5 C with the heat tool at its max setting (1e7 W/m2 into the surface open to the air) held on it for 2.1 s, then let go in open air: 3 s at 300 kg/m3 scaled to 210, the same heat per kg of snow, so the melt water warms without boiling off. Snow has its own melting pair: at 0 C it holds for 334 kJ/kg of snow, then becomes water. Mass is kept, so 50 snow pixels become 50 x 210 / 1000 = 10.5 water pixels: the heap loses the air between its flakes and spreads as a film."
 gpu_only = true
 world = [30, 20]
 seconds = 30
@@ -319,7 +319,7 @@ fill = "snow"
 rect = [10, 0, 20, 5]
 [[case.do]]
 warm = [15, 3, 12]
-for_s = 3
+for_s = 2.1
 [[case.series]]
 name = "snow"
 measure = "count"
@@ -367,9 +367,9 @@ basis = "the tool takes the middle of the heap through its latent heat in a few 
 [[case.expect]]
 series = "water"
 reduce = "max"
-range = [10.0, 17.0]
+range = [5.5, 12.5]
 kind = "law"
-basis = "mass kept: 50 snow pixels of 300 kg/m3 are 15 pixels of water at 1000 kg/m3, within a pixel or two of the running balance"
+basis = "mass kept: 50 snow pixels of 210 kg/m3 are 10.5 pixels of water at 1000 kg/m3, within a pixel or two of the running balance"
 [[case.expect]]
 series = "mass_kept"
 reduce = "span"
@@ -387,7 +387,7 @@ basis = "the tool takes the snow through 0 C and the latent heat, and warms the 
 id = "phase/snow-in-warm-water"
 category = "phase"
 title = "snow in warm water melts and the water cools by the latent heat of the snow's mass"
-about = "pixel-game-4#150. As phase/ice-melts with snow in place of ice: a block of snow at -5 C in a box of water at 20 C, closed to the air. Snow floats, melts, and the box settles where the energy balance with 334 kJ/kg of snow gives, mass kept: 400 x 1000 x 4.186 (20 - T) = 32 x 300 (2.1 x 5 + 334 + 4.186 T) gives T = 17.60 C. Latent heat and the specific heats are cut a thousandfold together, as in phase/ice-melts."
+about = "pixel-game-4#150. As phase/ice-melts with snow in place of ice: a block of snow at -5 C in a box of water at 20 C, closed to the air. Snow floats, melts, and the box settles where the energy balance with 334 kJ/kg of snow gives, mass kept: 400 x 1000 x 4.186 (20 - T) = 32 x 210 (2.1 x 5 + 334 + 4.186 T) gives T = 18.31 C. Latent heat and the specific heats are cut a thousandfold together, as in phase/ice-melts."
 gpu_only = true
 world = [40, 16]
 pixel_m = 0.005
@@ -441,17 +441,17 @@ series = "mass_kept"
 reduce = "span"
 range = [0, 0.003]
 kind = "conservation"
-basis = "mass is kept through melting (#149): 32 snow pixels become 9.6 of water, 9 or 10 pixels, 0.1 % of the 432 particles' mass either way; without it they would have become 32 and the total risen 3 %"
+basis = "mass is kept through melting (#149): 32 snow pixels become 6.7 of water, 6 or 7 pixels, 0.1 % of the 432 particles' mass either way; without it they would have become 32 and the total risen 6 %"
 [[case.expect]]
 series = "t_mean"
 reduce = "last"
-range = [17.1, 18.1]
+range = [17.8, 18.8]
 kind = "law"
-basis = "400 water particles at 20 C and 32 of snow at -5 C (300 kg/m3): 400 x 1000 x 4.186 (20 - T) = 32 x 300 (2.1 x 5 + 334 + 4.186 T) gives T = 17.60 C; within 0.5 K"
+basis = "400 water particles at 20 C and 32 of snow at -5 C (210 kg/m3): 400 x 1000 x 4.186 (20 - T) = 32 x 210 (2.1 x 5 + 334 + 4.186 T) gives T = 18.31 C; within 0.5 K"
 [[case.expect]]
 series = "t_max"
 reduce = "last"
-range = [17.1, 18.1]
+range = [17.8, 18.8]
 kind = "law"
 basis = "closed and still, the box ends at one temperature"
 [[case.expect]]

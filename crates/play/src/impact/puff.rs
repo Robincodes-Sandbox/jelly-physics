@@ -18,11 +18,16 @@ pub(super) const LOOSE_FINES_SHARE: f32 = 0.0005;
 const FINES_R_M: f32 = 2.5e-6;
 /// Flame soot's mass extinction coefficient, m²/kg, as the air draws it (airview.wgsl, Mulholland and Croarkin 2000).
 const SOOT_EXT_M2_KG: f32 = 8600.0;
-/// How far a crater's cloud and a muzzle's smoke spread before the air takes them, m. TASTE VALUE: a rifle's puff off
-/// concrete reads as a fist-sized cloud growing to a head's width.
+/// How far a muzzle's smoke spreads before the air takes them, m, for a rifle's charge of [`CLOUD_PROPELLANT_KG`].
+/// TASTE VALUE: a rifle's puff reads as a fist-sized cloud growing to a head's width. Other charges go as the cube
+/// root of the gas they make (its volume goes with the propellant's mass), so a row Froude-scaled to the world (its
+/// charge times k³, ADR 0107) makes a cloud k times as wide, the same in pixels (docs/plans/ejecta.md).
 const CLOUD_R_M: f32 = 0.15;
-/// Impact dust starts at one air cell, 3 cm; expansion belongs to the air. GAME CHOICE.
-const IMPACT_R_M: f32 = 0.03;
+/// A rifle cartridge's propellant, kg: data/guns.toml's rifle row, 3 g.
+pub(super) const CLOUD_PROPELLANT_KG: f32 = 0.003;
+/// Impact dust starts at one air cell, two matter pixels across (crates/gpu/src/air.rs) at every world scale;
+/// expansion belongs to the air. GAME CHOICE.
+const IMPACT_R_PX: f32 = 2.0;
 /// Impact energy warming its dust cloud, dimensionless. GAME CHOICE, part of the dissipated energy.
 const IMPACT_HEAT_SHARE: f32 = 0.001;
 /// Of the propellant's mass, the share leaving as visible smoke (unburnt powder, primer residue, condensing
@@ -51,7 +56,8 @@ fn slab_share(s_m: f32, r_m: f32) -> f32 {
 /// as much light.
 pub(super) fn fines(events: &mut Vec<f32>, at: (f32, f32), n: (f32, f32), cavity_kg: f32, density: f32, fines: f32, scale_energy: (f32, f32)) {
     let (s_m, energy_j) = scale_energy;
-    let kg = cavity_kg * fines * slab_share(s_m, IMPACT_R_M);
+    let r_m = IMPACT_R_PX * s_m;
+    let kg = cavity_kg * fines * slab_share(s_m, r_m);
     // Mass extinction of spheres much larger than the wavelength: 3 Q / (4 rho r) with Q = 2 (van de Hulst 1957).
     let ext = 1.5 / (density.max(1.0) * FINES_R_M);
     let soot = kg * ext / SOOT_EXT_M2_KG;
@@ -60,17 +66,23 @@ pub(super) fn fines(events: &mut Vec<f32>, at: (f32, f32), n: (f32, f32), cavity
             PUFF,
             at.0 + n.0 * FINES_OUT_PX,
             at.1 + n.1 * FINES_OUT_PX,
-            IMPACT_R_M / s_m,
+            IMPACT_R_PX,
             soot,
-            energy_j * IMPACT_HEAT_SHARE * slab_share(s_m, IMPACT_R_M),
+            energy_j * IMPACT_HEAT_SHARE * slab_share(s_m, r_m),
         ]);
     }
 }
 
 /// The smoke of `propellant_kg` fired from `at` (world px) along `aim`: its slab share as soot and as heat.
 pub fn smoke(at: [f32; 2], aim: f32, propellant_kg: f32, s_m: f32) -> [f32; 6] {
-    let share = slab_share(s_m, CLOUD_R_M);
+    let r_m = cloud_r_m(propellant_kg);
+    let share = slab_share(s_m, r_m);
     let (x, y) = (at[0] + aim.cos() * SMOKE_AHEAD_PX, at[1] + aim.sin() * SMOKE_AHEAD_PX);
     let heat = propellant_kg * PROPELLANT_J_KG * GAS_HEAT_SHARE * share;
-    [PUFF, x, y, CLOUD_R_M / s_m, propellant_kg * SMOKE_SHARE * share, heat]
+    [PUFF, x, y, r_m / s_m, propellant_kg * SMOKE_SHARE * share, heat]
+}
+
+/// How wide the smoke of `propellant_kg` spreads, m: [`CLOUD_R_M`] for a rifle's charge, as the cube root of the gas.
+pub(super) fn cloud_r_m(propellant_kg: f32) -> f32 {
+    CLOUD_R_M * (propellant_kg.max(0.0) / CLOUD_PROPELLANT_KG).cbrt()
 }

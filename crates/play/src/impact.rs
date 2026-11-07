@@ -5,18 +5,24 @@
 use crate::{Draws, Kind, Matter, cell};
 use std::collections::HashMap;
 
-mod cells;
+pub(crate) mod cells;
 mod crater;
+mod exchange;
 mod muzzle;
+mod object;
 mod puff;
 mod push;
 mod spray;
-use cells::{hit, quad, sparks, take};
+mod surface;
+use cells::{hit, quad, spark_count, sparks, take};
 pub use crater::Carved;
+pub use exchange::{Exchange, LiquidContact, liquid_exchange};
 pub use muzzle::muzzle_blast;
+pub use object::{ContactStrike, object_strike};
 pub use puff::{PUFF, smoke};
 use push::{Loss, Pushes, crown_share, hand_over, share};
 pub use spray::{FRAG, FRAGS_MAX};
+pub use surface::{CRITICAL_STOKES, Coating, CoatingRead, SurfaceCapture, SurfaceContact, SurfaceExchange, coating, surface_exchange, wet_stokes};
 
 /// Fastest a thrown particle leaves an impact, m/s: it rises 1.8 m, inside the demo world, and the solver takes it in
 /// few substeps.
@@ -35,19 +41,19 @@ const EJECT_SPEED_MIN: f32 = 0.5;
 /// degrees. Measured critical angles are a few degrees: 5 to 9 on hard surfaces (AAFS 2018 B99, after Haag), and
 /// rifle bullets on unfrozen concrete were tested at 2 to 20 degrees for it (2014 .30-06 study); steeper, the round
 /// flattens and breaks the face instead. Was 22.
-const GLANCE_DEG: f32 = 10.0;
+pub(crate) const GLANCE_DEG: f32 = 10.0;
 /// Solids from this `impact_pa` up are hard enough to glance a round, Pa.
-const HARD_PA: f32 = 30.0e6;
+pub(crate) const HARD_PA: f32 = 30.0e6;
 /// A round meeting an unbreakable solid more squarely than this (cosine to the normal) stops on it.
-const STOP_COS: f32 = 0.8;
+pub(crate) const STOP_COS: f32 = 0.8;
 /// Least share of its speed a ricocheting round keeps, whatever the material's restitution.
-const RICOCHET_KEEP_MIN: f32 = 0.2;
+pub(crate) const RICOCHET_KEEP_MIN: f32 = 0.2;
 /// Extra share of speed kept per unit of (1 - cosine to the normal): a glancing round keeps more.
-const RICOCHET_GLANCE_KEEP: f32 = 0.4;
+pub(crate) const RICOCHET_GLANCE_KEEP: f32 = 0.4;
 /// Most of its speed a ricochet keeps.
-const RICOCHET_KEEP_MAX: f32 = 0.95;
+pub(crate) const RICOCHET_KEEP_MAX: f32 = 0.95;
 /// Restitution taken for a material with no row.
-const RESTITUTION_DEFAULT: f32 = 0.3;
+pub(crate) const RESTITUTION_DEFAULT: f32 = 0.3;
 /// Density taken for a liquid with no row, kg/m³.
 const LIQUID_DENSITY_DEFAULT: f32 = 1000.0;
 
@@ -72,32 +78,25 @@ pub const GROUND_AREA: f32 = 3.0;
 /// A round slower than this in liquid is spent: the march ends and the flight retires it, m/s.
 pub const SPENT_M_S: f32 = 30.0;
 /// Steps of the march per pixel of path: half a pixel each.
-const MARCH_PER_PX: f32 = 2.0;
+pub(crate) const MARCH_PER_PX: f32 = 2.0;
 /// Most steps of one march, so no speed makes the loop long.
-const MARCH_MAX: f32 = 4000.0;
+pub(crate) const MARCH_MAX: f32 = 4000.0;
 /// Pixels either side the surface normal is taken over.
 const NORMAL_RADIUS_PX: i32 = 2;
-/// Sparks a round stopping on what nothing breaks throws, and a ricochet.
-const SPARKS_STOP: usize = 18;
-const SPARKS_RICOCHET: usize = 8;
-/// Half the cone sparks leave in, rad, and their speeds, m/s: `SPARK_MIN_M_S` plus a draw of up to `SPARK_DRAW_M_S`.
-const SPARK_SPREAD_RAD: f32 = 0.8;
-const SPARK_MIN_M_S: f32 = 4.0;
-const SPARK_DRAW_M_S: f32 = 10.0;
 /// How far the matter a round passes shares its momentum, px: the stress wave's length scale, a few calibres. The
 /// round's reaction (what Poncelet's drag takes from it) is handed to the loose matter within this of its nose, by
 /// (1 - d/R)^2, and the solver moves it; nothing is carved. Fitted so a rifle round's reaction does not need more than
 /// [`EJECT_MAX_M_S`] of any pixel in sand; where it does, the clip is counted (`Strike::clipped_ns`).
 const SHARE_RADIUS_PX: f32 = 10.0;
 /// The same in liquid: the cavity is a few calibres wide, and a liquid's pressure solve spreads what it is given.
-const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
+pub(crate) const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
 /// Share of the energy a round loses that goes into the matter's outward motion (the cavity opening, the grains
 /// shoved aside) as kinetic energy; the rest is plastic work, compaction and heat, which the solver's own friction and
 /// viscosity take. Grains and liquid: a cavity in water carries about half in the outflow (Truscott et al. 2014).
 const RADIAL_SHARE_GRAINS: f32 = 0.004;
 const RADIAL_SHARE_LIQUID: f32 = 0.4;
 /// Fastest the matter of one pixel is left moving by one round's impulse, m/s, grains and liquid. The liquid's is the
-/// splash cap the wake always had.
+/// splash cap the wake always had; its outward part is held to water's ejecta median as well (`push::hand_over`).
 const PUSH_MAX_GRAINS_M_S: f32 = EJECT_MAX_M_S;
 const PUSH_MAX_LIQUID_M_S: f32 = 2.5;
 /// Most pixels one round's march pushes, so a burst stays inside the tick's rectangles.
@@ -153,6 +152,10 @@ pub struct Impacts {
 /// One march's answer: where the round ends and its velocity, zero once stopped, and what it did on the way.
 #[derive(Clone, Debug, Default)]
 pub struct Strike {
+    pub capture: Option<SurfaceCapture>,
+    /// The hard-surface exchange (restitution, Coulomb friction) resolved the contact, rather than a Poncelet bore.
+    pub surface: bool,
+    pub film_exhausted: u32,
     pub end: [f32; 4],
     /// Six numbers an event: kind ([`CHIP`], [`SPARK`], [`DUST`], [`WAKE`], [`FRAG`] or [`PUFF`]), then its five.
     pub events: Vec<f32>,
@@ -251,7 +254,7 @@ fn coefficients(kind: Kind) -> (f32, f32) {
 /// Grace and Weber 1978), re-evaluated as the round slows, times a nose factor that falls from 1 at Re 10 to
 /// `CD_LIQUID / 0.44` at Re 3000 and above, so that water at rifle speed gives [`CD_LIQUID`]. Re = rho v d / mu.
 pub fn liquid_cd(speed: f32, diameter_m: f32, rho: f32, mu: f32) -> f32 {
-    let re = (rho * speed * diameter_m / mu.max(1e-6)).max(1e-3);
+    let re = (rho * speed * diameter_m / mu.max(1e-6)).max(exchange::RE_FLOOR);
     let sphere = if re < 1000.0 { 24.0 / re * (1.0 + 0.15 * re.powf(0.687)) } else { 0.44 };
     let t = ((re.log10() - 1.0) / 2.5).clamp(0.0, 1.0);
     sphere * (1.0 - t * (1.0 - CD_LIQUID / 0.44))
@@ -300,6 +303,7 @@ pub fn strike_wet(
     let mut pushes = Pushes::new();
     let cap = if im.push_px == 0 { PUSH_MAX_PX } else { im.push_px.min(PUSH_MAX_PX) };
     let mut entry: Option<Entry> = None;
+    let mut entry_mat = 0u16;
     let mut wet_entry: Option<((f32, f32), (f32, f32))> = None;
     let mut wet_last: Option<((f32, f32), u16)> = None;
     let mut solid_steps = 0usize;
@@ -337,10 +341,19 @@ pub fn strike_wet(
                 }
                 wet.len_m += dl;
                 let tumbling = wet.entry_m_s >= TUMBLE_ENTRY_M_S && wet.len_m >= YAW_CALIBRES * diameter_m;
-                let (cd, area) = if tumbling { (CD_TUMBLE, area0 * TUMBLE_AREA) } else { (liquid_cd(speed, diameter_m, rho, mu), area0) };
-                let was = speed;
-                speed = poncelet_speed(speed, dl, mass_kg, area, rho, 0.0, cd);
-                let lost = 0.5 * mass_kg * (was * was - speed * speed);
+                let exchange = liquid_exchange(LiquidContact {
+                    speed_m_s: speed,
+                    distance_m: dl,
+                    mass_kg,
+                    diameter_m,
+                    area_m2: area0,
+                    density_kg_m3: rho,
+                    viscosity_pa_s: mu,
+                    tumbling,
+                    near_surface: wet.len_m < SHARE_RADIUS_LIQUID_PX * s,
+                });
+                speed = exchange.speed_m_s;
+                let lost = exchange.lost_j;
                 out.wet_j += lost;
                 energy = 0.5 * mass_kg * speed * speed;
                 if wet_entry.is_none() {
@@ -361,11 +374,11 @@ pub fn strike_wet(
                     Loss {
                         at: (px, py),
                         d: (dx, dy),
-                        dp: mass_kg * (was - speed),
+                        dp: exchange.momentum_n_s,
                         de: lost,
                         radius: SHARE_RADIUS_LIQUID_PX,
                         radial_share: RADIAL_SHARE_LIQUID,
-                        crown: crown_share(wet.len_m < SHARE_RADIUS_LIQUID_PX * s, was, diameter_m, rho, mu),
+                        crown: exchange.crown_share,
                         extrude: false,
                     },
                 );
@@ -381,7 +394,8 @@ pub fn strike_wet(
         let cos_i = -(dx * nx + dy * ny);
         if c.kind == Kind::Ground && (pa <= 0.0 || (pa >= HARD_PA && cos_i < GLANCE_DEG.to_radians().sin())) {
             if pa <= 0.0 && cos_i > STOP_COS {
-                sparks(&mut out.events, draws, (px, py), (nx, ny), SPARKS_STOP);
+                let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), energy);
+                sparks(&mut out.events, draws, (px, py), (nx, ny), (n, speed), c.material);
                 out.glanced_j += energy;
                 speed = 0.0;
                 px = ox;
@@ -395,11 +409,13 @@ pub fn strike_wet(
             let before = energy;
             energy = 0.5 * mass_kg * speed * speed;
             out.glanced_j += before - energy;
-            sparks(&mut out.events, draws, (ox, oy), (dx, dy), SPARKS_RICOCHET);
+            let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), before - energy);
+            sparks(&mut out.events, draws, (ox, oy), (dx, dy), (n, (2.0 * before / mass_kg).sqrt()), c.material);
             if pa > 0.0 {
                 // The glance chips the surface under it: what it lost is the dent's energy.
                 if entry.is_none() {
                     entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+                    entry_mat = c.material;
                 }
                 let de = (before - energy) * 0.5;
                 hit(m, im, draws, &mut out.events, (cx, cy), de, (nx, ny), (dx, dy));
@@ -420,6 +436,7 @@ pub fn strike_wet(
         out.spent_j += lost;
         if entry.is_none() {
             entry = Some(((ox, oy), (nx, ny), (dx, dy)));
+            entry_mat = c.material;
         }
         solid_steps += 1;
         if c.kind == Kind::Grains {
@@ -468,10 +485,10 @@ pub fn strike_wet(
     hand_over(m, &pushes, &mut out, wet_entry);
     if let Some((at, n, _)) = entry {
         stain(m, at, STAIN_PX, SCORCH_TRACK);
-        // A round that found nothing loose to push still shows where it landed.
-        if out.events.is_empty() && pushes.is_empty() {
-            sparks(&mut out.events, draws, at, n, SPARKS_RICOCHET);
-        }
+        // What it spent boring in throws sparks from the entry by what it met, whatever else the strike broke or pushed
+        // (#206): the glances' and stops' sparks are counted where they happen, from the energy they left at the face.
+        let k = spark_count(draws, m.props(entry_mat).map_or(0.0, |p| p.sparks_per_hit), out.spent_j);
+        sparks(&mut out.events, draws, at, n, (k, (2.0 * out.spent_j / mass_kg).sqrt()), entry_mat);
     }
     if let Some(((from, _), (to, liquid))) = wet_entry.zip(wet_last) {
         out.events.extend_from_slice(&[WAKE, from.0, from.1, to.0, to.1, f32::from(liquid)]);
@@ -483,6 +500,7 @@ pub fn strike_wet(
 /// The drawn sprays of a march's grains and liquid (#166): the grains' matter outside the slab, blown out from just
 /// under the surface, and the droplets thrown from a liquid's entry zone.
 fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(Entry, u16)>, splash: Option<(Entry, u16)>, pushes: &Pushes) {
+    let froude_m_s = crate::ejecta::froude_m_s(m.gravity_m_s2(), push::pushed_radius_px(pushes) * m.pixel_m());
     if let Some(((at, n, d), material)) = loose
         && let Some(p) = m.props(material)
         && p.impact_pa > 0.0
@@ -491,7 +509,7 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
         let debris = spray::debris(Kind::Grains, p.density_kg_m3, 0.0);
         // Seeded from the grains the round pushed, the matter really thrown.
         let seeds = pushes.keys().map(|&(x, y)| (x as f32 + 0.5, y as f32 + 0.5)).collect();
-        let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris, seeds };
+        let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris, froude_m_s, seeds };
         let drawn = spray::spray(&mut out.events, draws, &b);
         puff::fines(&mut out.events, at, n, mass_kg, p.density_kg_m3, debris.fines, (m.pixel_m(), out.unslab_j));
         out.carved.drawn_kg += drawn;
@@ -502,10 +520,10 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
     {
         let debris = spray::debris(Kind::Liquid, p.density_kg_m3, 0.0);
         let ke_j = debris.share * out.entry_wet_j;
-        // Mass enough for the energy at half the fastest droplet's speed; the fragment cap bounds it.
-        let half = 0.5 * debris.cap_m_s;
+        // Mass enough for the energy at water's ejecta median for this crater; the fragment cap bounds it.
+        let half = (crate::ejecta::WATER.median() * froude_m_s).max(f32::EPSILON);
         let mass_kg = 2.0 * ke_j / (half * half);
-        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, debris, seeds: Vec::new() };
+        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, debris, froude_m_s, seeds: Vec::new() };
         spray::spray(&mut out.events, draws, &b);
     }
 }
@@ -546,9 +564,11 @@ type Entry = ((f32, f32), (f32, f32), (f32, f32));
 /// The surface's outward normal at (x, y) from the empty pixels around it, else back along the path.
 fn normal(m: &impl Matter, x: i32, y: i32, dx: f32, dy: f32) -> (f32, f32) {
     let (mut nx, mut ny) = (0.0f32, 0.0f32);
+    let ground = cell(m, x, y).kind == Kind::Ground;
     for j in -NORMAL_RADIUS_PX..=NORMAL_RADIUS_PX {
         for i in -NORMAL_RADIUS_PX..=NORMAL_RADIUS_PX {
-            if cell(m, x + i, y + j).kind == Kind::Empty {
+            let neighbour = cell(m, x + i, y + j).kind;
+            if if ground { neighbour != Kind::Ground } else { neighbour == Kind::Empty } {
                 nx += i as f32;
                 ny += j as f32;
             }

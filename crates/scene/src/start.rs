@@ -5,9 +5,16 @@ use jp_materials::{Settings, Table};
 use jp_sim::Sim;
 
 pub fn new_sim(scene: SceneId, pixel_size_m: f32) -> Result<(Sim, scenes::Scene), String> {
+    new_sim_scaled(scene, pixel_size_m, scenes::PLAY_PIXEL_M)
+}
+
+/// The same at a world scale (pixel-game-4#218): `play_pixel_m` is the play pixel the viewer's quality divides, 1.5 cm
+/// times the scale.
+pub fn new_sim_scaled(scene: SceneId, pixel_size_m: f32, play_pixel_m: f32) -> Result<(Sim, scenes::Scene), String> {
     let table = Table::builtin().map_err(|e| e.0)?;
     let mut settings = Settings::builtin().map_err(|e| e.0)?;
     settings.pixel_size_m = pixel_size_m;
+    settings.play_pixel_m = play_pixel_m;
     let sc = scenes::build(scene, &table, &settings);
     Ok((Sim::new(table, settings, 0x5eed), sc))
 }

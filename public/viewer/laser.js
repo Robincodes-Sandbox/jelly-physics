@@ -10,7 +10,7 @@ const DIAMETERS_MM = [5, 10, 15, 25, 40, 60, 100, 150];
 // keeps its heat on its own time constant).
 const GLOW_S = 1.2;
 // Ledger names, in GpuView::beam's order.
-const LEDGER = ['emitted', 'slab', 'reflected', 'ground', 'spent', 'conducted', 'loose', 'out', 'melted_kg', 'charred_kg'];
+const LEDGER = ['emitted', 'slab', 'reflected', 'ground', 'spent', 'conducted', 'loose', 'out', 'melted_kg', 'charred_kg', 'body'];
 
 export class Laser {
   constructor(view) {
