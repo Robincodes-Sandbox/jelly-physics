@@ -212,7 +212,7 @@ impl Bodies {
     /// rectangles of the mask's filled cells whose centres it held (a cell held by one is not taken again), keeping
     /// its friction, restitution, groups and hooks, so the part collides where its pixels are. Drawn shapes on the
     /// first damage, their rectangles after, which hold exactly their cells' centres: the same rule each time.
-    fn reshape(&mut self, handle: RigidBodyHandle, mask: &Mask, s: f32) {
+    pub(crate) fn reshape(&mut self, handle: RigidBodyHandle, mask: &Mask, s: f32) {
         let Some(rb) = self.world.bodies.get(handle) else { return };
         let own: Vec<ColliderHandle> = rb.colliders().iter().copied().filter(|h| !self.belts.contains_key(h)).collect();
         let mut taken = vec![false; mask.material.len()];

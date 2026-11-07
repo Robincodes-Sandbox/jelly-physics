@@ -187,7 +187,8 @@ fn a_barrel_cut_across_no_longer_collides_past_the_cut() {
 
 /// How deep a 2 by 2 pixel steel block flown at 1 m/s along +x into an MBT hull's rear plate at x10 gets past the
 /// plate's face, m in the hull's frame, the hull first holed by `pocket` (rows, and columns from the rear plate) with
-/// its debris taken away; the block is centred on hull row 9.5, a third of a metre high.
+/// its debris taken away; the block is centred on hull row 8.5, a third of a metre high. The toy hull (#251) is full
+/// to its rear face only on rows 7 and 8, its corner open below, so a pocket strikes out the steel within its range.
 fn into_the_rear_plate(pocket: Option<(std::ops::RangeInclusive<i32>, std::ops::RangeInclusive<i32>)>) -> f32 {
     let (table, settings) = x10();
     let s = settings.pixel_size_m;
@@ -199,8 +200,14 @@ fn into_the_rear_plate(pocket: Option<(std::ops::RangeInclusive<i32>, std::ops::
     let hull = b.vehicles().iter().find(|x| x.id == v).unwrap().hull;
     if let Some((rows, cols)) = pocket {
         let mask = b.get(hull).unwrap().0.mask.clone();
-        let cells: Vec<u32> = rows.flat_map(|y| cols.clone().map(move |x| (y, x))).map(|(y, x)| (y * mask.w + x) as u32).collect();
-        assert!(cells.iter().all(|&i| mask.material[i as usize] != 0), "the pocket is all steel");
+        let end = *cols.end() + 1;
+        assert!(rows.clone().all(|y| mask.material[(y * mask.w + end) as usize] != 0), "the pocket ends in steel");
+        let cells: Vec<u32> = rows
+            .flat_map(|y| cols.clone().map(move |x| (y, x)))
+            .map(|(y, x)| (y * mask.w + x) as u32)
+            .filter(|&i| mask.material[i as usize] != 0)
+            .collect();
+        assert!(!cells.is_empty(), "the pocket holds steel");
         let points: Vec<[f32; 2]> = cells.iter().map(|&i| centre(&b, hull, i, s)).collect();
         let d = b.damage(&table, &settings, hull, &points).unwrap();
         ledger(&b, hull, &d);
@@ -212,7 +219,7 @@ fn into_the_rear_plate(pocket: Option<(std::ops::RangeInclusive<i32>, std::ops::
         }
     }
     let p = b.get(hull).unwrap().1;
-    let (side, y) = (2.0 * s, 9.5 * s);
+    let (side, y) = (2.0 * s, 8.5 * s);
     let block = b
         .add(
             &table,
@@ -241,8 +248,8 @@ fn into_the_rear_plate(pocket: Option<(std::ops::RangeInclusive<i32>, std::ops::
 fn a_hull_with_a_hole_lets_a_body_in_if_the_hole_is_big_enough() {
     let s = 0.15;
     let whole = into_the_rear_plate(None);
-    let pocket = into_the_rear_plate(Some((8..=10, 0..=3)));
-    let slot = into_the_rear_plate(Some((9..=9, 0..=3)));
+    let pocket = into_the_rear_plate(Some((7..=9, 0..=3)));
+    let slot = into_the_rear_plate(Some((8..=8, 0..=3)));
     println!("block front past the rear plate: whole {whole:.3} m, pocket {pocket:.3} m, slot {slot:.3} m");
     assert!(whole.abs() < 0.02, "the whole plate let the block {whole} m in");
     assert!((pocket - 4.0 * s).abs() < 0.02, "the pocket, 4 px deep, let the block {pocket} m in");
