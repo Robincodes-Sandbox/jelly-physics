@@ -18,6 +18,8 @@ mod artillery;
 mod game_probe;
 mod laser;
 mod objects;
+mod platforms;
+mod shapes;
 mod strike;
 mod tank;
 
@@ -54,6 +56,8 @@ pub struct GpuView {
     /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
     sensed: strike::Sensed,
     play: jp_play::Play,
+    /// Held ground (pixel-game-4#224): what fell of it since the layout.
+    hold: platforms::Ledger,
     /// The streams held on, by host (artillery.rs, pixel-game-4#265).
     holds: std::collections::BTreeMap<u32, artillery::Hold>,
 }
@@ -318,6 +322,7 @@ impl GpuView {
             lighting: None,
             sensed: Default::default(),
             play,
+            hold: Default::default(),
             holds: Default::default(),
         })
     }
@@ -355,6 +360,21 @@ impl GpuView {
     /// `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
     pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {
         self.warming = Some((x, y, width_px, sign));
+    }
+
+    /// The temperature C every particle spawned from now on takes (the page's temperature bar, pixel-game-4#198); NaN
+    /// for each row's own. Held to the heat tool's range; not to the row's form, which changes phase on arrival.
+    pub fn set_spawn_temperature(&mut self, c: f32) {
+        self.live.set_spawn_temperature(Some(c).filter(|c| !c.is_nan()));
+    }
+
+    /// What the temperature bar needs for `material`, as JSON `{"lo":C,"hi":C,"def":C,"melt":C|null,"freezes":bool,
+    /// "boil":C|null}`: the range it can set, what the row spawns at, and where it changes phase.
+    pub fn spawn_marks(&self, material: u16) -> String {
+        let (lo, hi) = self.live.spawn_range_c();
+        let m = self.live.spawn_marks(material);
+        let n = |v: Option<f32>| v.map_or("null".to_string(), |v| format!("{v:.1}"));
+        format!("{{\"lo\":{lo:.1},\"hi\":{hi:.1},\"def\":{:.1},\"melt\":{},\"freezes\":{},\"boil\":{}}}", m.default_c, n(m.melt_c), m.freezes, n(m.boil_c))
     }
 
     /// The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
@@ -412,6 +432,7 @@ impl GpuView {
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
+        self.sensed.cut.push(PixelRect { x0, y0, x1, y1 });
     }
 
     fn ground(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
@@ -421,6 +442,7 @@ impl GpuView {
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        self.detach_cut();
         self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);

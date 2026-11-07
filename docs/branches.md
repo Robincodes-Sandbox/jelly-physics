@@ -4,6 +4,50 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## shapes
+
+Ticket pixel-game-4#245, branch `shapes`. Plan: docs/plans/shapes.md, ADR 0106. Includes `spawntemp` (#198) and
+`platforms` (#224) whole; merged with train at 0d00e29c (7 Nov).
+
+### State
+- Shape tools in draw mode (B): circle, rect, polygon and SVG beside the pen; drop or hang; packing 0 to 100 % of the
+  row's loose..dense range and a temperature, each split centre/edge if wanted. The spawn temperature bar under the
+  brush (#198), and the `platforms` start with held ground (#224).
+- Gate 318 passed; viewer, pad (x3), tank, mount (x10, x2.5), artillery and the shapes drive all ok on train's
+  weapons. Cases: 6 PASS, gradient-snow WRONG (#250, the density correction).
+- At the default x2.5 the rpg and launcher break no ground at all (train's real-size weapons), so no weapon cuts a
+  platform there; at x1 they do and the hold drops what they free, mass exact.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/shapes/ : B, pick sand, circle, drag; hang a snow rect and erase under
+  it; the temperature bar with `[` and `]`.
+- https://pixel-game-4.projects.localhost/b/shapes/?scale=1&start=platforms : the rpg (X) down onto a platform.
+
+## platforms
+
+Ticket pixel-game-4#224, branch `platforms`. Plan: docs/plans/platforms.md. ADR 0096.
+
+### State
+- The `platforms` start (`?start=platforms`, or the starts menu): a layout in metres from data
+  (`data/layouts/platforms.toml`, 60 by 33 m fitted to the sandbox, 1:1 at 15 cm, a 1:10 model at 1.5 cm): two ledges
+  and a chasm, platforms of soil on rock, concrete, sand on rock, wood, a rock pool of water, and a brick bridge between
+  two piers.
+- Held ground (BRIEF 5.8's first half): a platform stays while it reaches an anchor span; what a cut, a blast, a round
+  or the eraser leaves with no root falls, solid as a body, packed sand and soil as grains. Mass exact, 16 native tests.
+- Laid ground shows its edges: a darker rim and underside, a lighter top row, anchor spans a shade darker. Every edge
+  on a whole 2 px cell, so a crater cuts a platform through.
+- Films in ~/Movies/jelly-platforms/: a rocket drops the concrete's end (168 px body, 1.3608 kg held while it falls);
+  two launcher grenades cut the bridge, both halves stay after the first, the span drops after the second; the eraser
+  under the sand platform drops its rock as a body and pours its sand (fell = body + grains to 1e-9 kg). Frames median
+  8.3 ms; a detach 0.024 ms natively.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/platforms/?start=platforms : the Weapons tool (X), the rocket at the
+  concrete platform's right end past its anchor; the launcher at the bridge twice; erase under the sand platform's end.
+
+### Resume
+- The cantilever stress check (BRIEF 5.8's second half). The CPU path holds nothing (docs/backport.md).
+
 ## ejecta
 
 Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:

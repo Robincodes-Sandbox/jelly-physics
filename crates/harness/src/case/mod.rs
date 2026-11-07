@@ -159,6 +159,19 @@ pub struct Action {
     /// and its aim in degrees from straight down, positive toward +x.
     pub pressure_pa: Option<f32>,
     pub aim_deg: Option<f32>,
+    /// A drawn shape of this material (ADR 0106): a `circle` [cx, cy, r] or a `polygon` of [x, y] in pixels, or the
+    /// `rect`; packed to `compact` [centre, edge] as shares of the row's range, at `temp_c` [centre, edge]; `hang` lays
+    /// it as held ground.
+    pub shape: Option<String>,
+    pub circle: Option<[f32; 3]>,
+    pub polygon: Option<Vec<[f32; 2]>>,
+    pub compact: Option<[f32; 2]>,
+    pub temp_c: Option<[f32; 2]>,
+    #[serde(default)]
+    pub hang: bool,
+    /// The eraser over `rect`, and then what lost its hold falls (`Command::Cut`).
+    #[serde(default)]
+    pub cut: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -303,6 +316,22 @@ impl Case {
                 Command::Push { x_m: (x + WALL as f32) * s, y_m: (y + WALL as f32) * s, fx_n, fy_n, duration_ticks }
             } else if a.erase {
                 Command::Erase { rect: rect()? }
+            } else if a.cut {
+                Command::Cut { rect: rect()? }
+            } else if let Some(n) = &a.shape {
+                use jp_sim::shape::{Gradient, Mask, Spec};
+                let w = WALL as f32;
+                let mask = match (&a.circle, &a.polygon) {
+                    (Some([x, y, r]), _) => Mask::circle(x + w, y + w, *r),
+                    (_, Some(p)) => Mask::polygon(&p.iter().map(|[x, y]| [x + w, y + w]).collect::<Vec<_>>()),
+                    _ => {
+                        let r = rect()?;
+                        Mask::polygon(&[[r.x0 as f32, r.y0 as f32], [r.x1 as f32, r.y0 as f32], [r.x1 as f32, r.y1 as f32], [r.x0 as f32, r.y1 as f32]])
+                    }
+                };
+                let [c, e] = a.compact.unwrap_or([0.0, 0.0]);
+                let spec = Spec { compact: Gradient::new(c, e), temp_c: a.temp_c.map(|[c, e]| Gradient::new(c, e)) };
+                Command::Shape { material: mat(n)?, mask: Box::new(mask), spec, hang: a.hang }
             } else if a.warm.is_some() || a.light.is_some() || a.pilot.is_some() {
                 continue;
             } else {

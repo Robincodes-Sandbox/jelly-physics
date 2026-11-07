@@ -52,7 +52,9 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "dense_density_kg_m3",
             ],
         ),
-        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris"]),
+        Family::Solid => {
+            (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris", "loosens"])
+        }
     }
 }
 
@@ -147,6 +149,10 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             && !materials.iter().any(|o| &o.name == d && o.family == Family::Granular)
         {
             return fail(format!("debris names {d}, which is not a grain in the table"));
+        }
+        // Losing its hold (pixel-game-4#224): what loosens falls apart into its debris, so it needs one.
+        if m.loosens && m.debris.is_none() {
+            return fail("loosens needs a debris".into());
         }
         // Carried pieces (ADR 0086): a grain in the table, a share of the pour under 0.8, or neither.
         if let Some(c) = &m.carries {

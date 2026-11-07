@@ -14,6 +14,8 @@ jp-matter.workspace = true
 jp-render.workspace = true
 jp-sim.workspace = true
 jp-world.workspace = true
+serde.workspace = true
+toml.workspace = true
 
 [features]
 # The GPU view's colours (`look`), the body coupling (`bodies`) and the flats' look and nozzle, all on jp-gpu.
