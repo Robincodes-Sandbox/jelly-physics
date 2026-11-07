@@ -291,3 +291,41 @@ fn a_struck_vehicle_weighs_what_its_parts_kept() {
     assert!(lost_n > 0.0);
     assert_eq!(tank(&b, other).weight_n, other0, "the other tank");
 }
+
+/// The pixels' inertia about their own centre, from the units: what a part's inertia follows when it is struck.
+fn pixel_inertia_of(mask: &Mask, s: f32) -> f64 {
+    super::pixel_inertia(mask, f64::from(s)).unwrap()
+}
+
+/// A part struck at one end keeps its pixels' share of its inertia (the drawn-to-pixel ratio it had), so none is left
+/// near zero: a road wheel drawn tighter than its pixels kept 0.075 of that share by subtracting the struck pixels'
+/// second moment from its drawn one, and the next contact spun it at 175 rad/s, over the viewer's runaway guard. The
+/// hull, gun and a station of the toy tank at x2.5 and the MBT at x10, the last 30% of each one's columns struck.
+#[test]
+fn a_part_struck_at_one_end_keeps_its_share_of_inertia() {
+    let table = Table::builtin().unwrap();
+    for (px, k) in [(0.0375f32, 0.25f32), (0.15, 1.0)] {
+        let mut settings = Settings::builtin().unwrap();
+        (settings.pixel_size_m, settings.play_pixel_m, settings.gravity_m_s2) = (px, px, 0.0);
+        let mut b = Bodies::default();
+        let v = b.add_tank(&table, &settings, MBT.at_scale(k), 20.0, 3.0, 1.0).unwrap();
+        b.step(&jp_world::World::default(), &table, &settings, 1.0 / 60.0);
+        let ve = b.vehicles().iter().find(|x| x.id == v).unwrap().clone();
+        for id in [ve.hull, ve.gun.unwrap(), ve.stations[0]] {
+            let before = represented(b.get(id).unwrap().0, &table, f64::from(px), true).unwrap();
+            let old = b.get(id).unwrap().0.mass.inertia_kg_m2;
+            let umax = (0..before.material.len()).filter(|&i| before.material[i] != 0).map(|i| i as i32 % before.w).max().unwrap();
+            let cut = (umax as f32 * 0.7) as i32;
+            let cells: Vec<u32> =
+                (0..before.material.len() as u32).filter(|&i| before.material[i as usize] != 0 && i as i32 % before.w >= cut).take(EDIT_CELLS_MAX).collect();
+            let points: Vec<[f32; 2]> = cells.iter().map(|&i| centre(&b, id, i, px)).collect();
+            b.damage(&table, &settings, id, &points).unwrap();
+            let (body, _) = b.get(id).unwrap();
+            let share = pixel_inertia_of(&body.mask, px) / pixel_inertia_of(&before, px);
+            let kept = body.mass.inertia_kg_m2 / old;
+            println!("x{px} part {id}: {} cells struck, inertia kept {kept:.3}, the pixels' share {share:.3}", cells.len());
+            assert!(kept > 0.0 && kept <= 1.0, "part {id} at {px} m: inertia kept {kept}");
+            assert!((kept - share).abs() <= 1e-9 * share, "part {id} at {px} m: inertia kept {kept}, its pixels' share {share}");
+        }
+    }
+}
