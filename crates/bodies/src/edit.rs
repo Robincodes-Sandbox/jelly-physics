@@ -226,7 +226,7 @@ impl Bodies {
     pub fn edit(&mut self, table: &Table, settings: &Settings, id: u32, remove: &[u32]) -> Result<BodyEdit, String> {
         let (b, p) = self.get(id).ok_or("body edit handle missing")?;
         let edit = b.mask.edited(remove)?;
-        let old = b.mass;
+        let (old, edits) = (b.mass, b.edits + 1);
         let s = settings.pixel_size_m;
         let mut poses = Vec::new();
         for piece in &edit.pieces {
@@ -234,17 +234,7 @@ impl Bodies {
             if mass.mass_kg <= 0.0 {
                 return Err("edited piece has zero mass".into());
             }
-            let offset = piece.offset_px.map(|v| v as f32 * s);
-            let d = [offset[0] + mass.com_m[0] as f32 - old.com_m[0] as f32, offset[1] + mass.com_m[1] as f32 - old.com_m[1] as f32];
-            let r = [p.cos * d[0] - p.sin * d[1], p.sin * d[0] + p.cos * d[1]];
-            poses.push(Pose {
-                x_m: p.x_m + p.cos * offset[0] - p.sin * offset[1],
-                y_m: p.y_m + p.sin * offset[0] + p.cos * offset[1],
-                vx_m_s: p.vx_m_s - p.spin_rad_s * r[1],
-                vy_m_s: p.vy_m_s + p.spin_rad_s * r[0],
-                sleeping: false,
-                ..p
-            });
+            poses.push(piece_pose(p, old.com_m, piece.offset_px, mass.com_m, s));
         }
         self.take(id).expect("validated edit handle");
         let mut pieces = Vec::new();
@@ -257,8 +247,29 @@ impl Bodies {
                 next
             };
             self.insert(table, settings, piece.mask.clone(), pose, next, None).ok_or("edited piece has zero mass")?;
+            if i == 0
+                && let Some(b) = self.bodies.iter_mut().find(|b| b.id == id)
+            {
+                b.edits = edits;
+            }
             pieces.push((next, piece));
         }
         Ok(BodyEdit { removed: edit.removed, old_pose: p, pieces })
+    }
+}
+
+/// Where a piece cut from a body in pose `p` (its centre of mass `old_com`, frame metres) starts: its frame at
+/// `offset_px` in the old frame, moving with the old rigid motion's point velocity at its own centre `com`, spin kept.
+pub(crate) fn piece_pose(p: Pose, old_com: [f64; 2], offset_px: [i32; 2], com: [f64; 2], s: f32) -> Pose {
+    let offset = offset_px.map(|v| v as f32 * s);
+    let d = [offset[0] + com[0] as f32 - old_com[0] as f32, offset[1] + com[1] as f32 - old_com[1] as f32];
+    let r = [p.cos * d[0] - p.sin * d[1], p.sin * d[0] + p.cos * d[1]];
+    Pose {
+        x_m: p.x_m + p.cos * offset[0] - p.sin * offset[1],
+        y_m: p.y_m + p.sin * offset[0] + p.cos * offset[1],
+        vx_m_s: p.vx_m_s - p.spin_rad_s * r[1],
+        vy_m_s: p.vy_m_s + p.spin_rad_s * r[0],
+        sleeping: false,
+        ..p
     }
 }

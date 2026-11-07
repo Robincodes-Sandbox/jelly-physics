@@ -94,7 +94,7 @@ impl Live {
     }
 
     /// The fastest jet: `HOSE_SUBSTEPS` by the CFL rule, and no more particles a tick than `POUR_MAX`.
-    fn hose_vmax(&self, dt_s: f32, width_px: u32) -> f32 {
+    pub(super) fn hose_vmax(&self, dt_s: f32, width_px: u32) -> f32 {
         let (s, dt) = (self.matter.p.s, dt_s.max(1e-4));
         let cfl = (HOSE_SUBSTEPS * self.matter.cfl * self.matter.p.h / dt).min(HOSE_SUBSTEPS * self.matter.cfl * (2.0 * TAP_PIXEL_M) / dt);
         let offers = POUR_MAX as f32 * s / (dt * width_px.max(1) as f32);

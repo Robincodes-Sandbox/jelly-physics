@@ -10,9 +10,13 @@
 //   pointer the aim point; click fires one, hold fires at the weapon's rate
 //   keys    left and right drive (toward that side of the screen), up and down lay the gun by rate (dropping the aim
 //           point until the pointer moves), space or F fire as the click, Q and E or 1 to 9 the weapon, shift for a
-//           crawl, Escape back to the cursor
-//   pad     left stick drives, right stick lays the gun, RT held fires, RB and LB the weapon, Y next host, X pause
-//           and Start the menu as before
+//           crawl, - and = the power (pixel-game-4#266) a tenth down and up, a hundredth with shift, Escape back to
+//           the cursor
+//   wheel   over the world, the power: up more, down less, a tenth a step (the brush size's wheel in the tools)
+//   pad     left stick drives, right stick lays the gun, RT held fires, RB and LB the weapon, d-pad up and down the
+//           power (the hose's pressure in the tools), Y next host, X pause and Start the menu as before
+// The sight carries the next shot's arc at the power set (mount.js `preview`, the engine's `aim_preview`), dotted to
+// where it lands, and the panel its numbers: elevation, power, muzzle speed, time of flight and range.
 import { dropdown } from './dropdown.js';
 import { Mount } from './mount.js';
 import { BLURB } from './guns.js';
@@ -21,6 +25,13 @@ import { BLURB } from './guns.js';
 const CRAWL = 0.15;
 // Keys a machine takes whole while it is driven; the rest (restart, info, the maps) still reach the viewer.
 const TAKEN = /^(arrow(up|down|left|right)|[wasdfqbexhg0-9 ])$/;
+// The power's steps: a key or a wheel step, and with shift.
+const POWER_STEP = 0.1;
+const POWER_FINE = 0.01;
+// A trackpad's travel summed to one wheel step, px (viewer.js's brush wheel).
+const WHEEL_STEP_PX = 60;
+// The arc is flown again when the aim, power or weapon changes, and at least this often for the ground changing, ms.
+const ARC_MS = 150;
 
 let things = [];
 let chosen = null;
@@ -39,7 +50,7 @@ let rows = [];
 // each -1 to 1, `remove()`; and its mount, made from the engine's loadout for it. Returns its entry.
 export function register(thing) {
   const t = { key: ++made, ...thing };
-  t.mount = new Mount(t.view, t.id, JSON.parse(t.view.loadout(t.id)), host?.front?.());
+  t.mount = new Mount(t.view, t.id, JSON.parse(t.view.loadout(t.id)), host?.front?.(), () => host?.palette?.() ?? 0);
   things.push(t);
   rebuild();
   return t;
@@ -122,6 +133,13 @@ export function pick({ d, i }) {
   host?.changed?.();
 }
 
+// The driven mount's power: stepped by `d` or set `to`, POWER_MIN to 1 (mount.js). Returns it, or null for the cursor.
+export function power({ d, to } = {}) {
+  if (!chosen) return null;
+  arcSig = '';
+  return chosen.mount.setPower(to ?? chosen.mount.power + (d ?? 0));
+}
+
 export function cycle() {
   const keys = ['cursor', ...things.map((t) => String(t.key))];
   choose(keys[(keys.indexOf(chosen ? String(chosen.key) : 'cursor') + 1) % keys.length]);
@@ -129,9 +147,10 @@ export function cycle() {
 
 // Puts the selector in the top bar after `after`; `place(x, y)` turns world pixels into page pixels, `world(cx, cy)`
 // page pixels into world pixels, `view()` is the live view (a new one drops the hosts of the last), `front()` the
-// weapons' front end (guns.js), `paused()` the page's pause, `changed()` called when the driven weapon may differ.
-export function mount(after, place, view, { world, front, paused, changed } = {}) {
-  host = { after, place, view, world, front, paused, changed };
+// weapons' front end (guns.js), `paused()` the page's pause, `changed()` called when the driven weapon may differ,
+// `palette()` the page's material for a matter row that takes it.
+export function mount(after, place, view, { world, front, paused, changed, palette } = {}) {
+  host = { after, place, view, world, front, paused, changed, palette };
   mark = document.createElement('div');
   mark.className = 'ctl-mark';
   mark.hidden = true;
@@ -140,7 +159,7 @@ export function mount(after, place, view, { world, front, paused, changed } = {}
   const ns = 'http://www.w3.org/2000/svg';
   sight = document.createElementNS(ns, 'svg');
   sight.setAttribute('style', 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:5;overflow:visible');
-  sight.innerHTML = '<line class="bore" stroke="#ffd23f" stroke-opacity=".35" stroke-width="1" /><line class="want" stroke="#ff5c5c" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 3" /><circle class="tgt" r="5" fill="none" stroke="#ff5c5c" stroke-width="1.2" />';
+  sight.innerHTML = '<line class="bore" stroke="#ffd23f" stroke-opacity=".35" stroke-width="1" /><line class="want" stroke="#ff5c5c" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 3" /><circle class="tgt" r="5" fill="none" stroke="#ff5c5c" stroke-width="1.2" /><polyline class="arc" fill="none" stroke="#ffd23f" stroke-opacity=".75" stroke-width="1.2" stroke-dasharray="1 4" stroke-linecap="square" /><path class="land" fill="none" stroke="#ffd23f" stroke-width="1.2" />';
   sight.style.display = 'none';
   document.body.append(sight);
   hud = document.createElement('div');
@@ -155,6 +174,11 @@ export function mount(after, place, view, { world, front, paused, changed } = {}
 let sight = null;
 let hud = null;
 let lastHud = '';
+// The driven mount's arc and what it was flown for.
+let arc = null;
+let arcSig = '';
+let arcAt = 0;
+let wheelSum = 0;
 
 function rebuild() {
   if (!host) return;
@@ -192,6 +216,7 @@ export function tick() {
   const b = chosen.body();
   const p = b && host.place(b.x, b.y + 14);
   if (p) { mark.style.left = `${p[0]}px`; mark.style.top = `${p[1]}px`; }
+  flyArc(b);
   drawSight(b);
   drawHud(b);
   if (padDrive) return;
@@ -216,16 +241,60 @@ function drawSight(b) {
   if (m && e) set(bore, { x1: m[0], y1: m[1], x2: e[0], y2: e[1] });
   want.style.display = tgt.style.display = tp ? '' : 'none';
   if (m && tp) { set(want, { x1: m[0], y1: m[1], x2: tp[0], y2: tp[1] }); set(tgt, { cx: tp[0], cy: tp[1] }); }
+  drawArc();
 }
 
-// The driven host's weapons under it: the one picked bright, each with its reload or rounds left.
+// The next shot's arc, flown again when the aim, power or weapon has changed, or ARC_MS has passed.
+function flyArc(b) {
+  if (!b?.muzzle) { arc = null; return; }
+  const m = chosen.mount;
+  const sig = `${chosen.key},${m.sel},${m.power},${b.bore.toFixed(1)},${b.muzzle[0].toFixed(0)},${b.muzzle[1].toFixed(0)}`;
+  const now = performance.now();
+  if (sig === arcSig && now - arcAt < ARC_MS) return;
+  arcSig = sig;
+  arcAt = now;
+  arc = m.preview();
+}
+
+// The arc dotted from the muzzle to where it ends: a cross where it lands, a ring where it bursts or leaves.
+function drawArc() {
+  const [, , , line, land] = sight.children;
+  const pts = arc?.points.map(([x, y]) => host.place(x, y)).filter(Boolean) ?? [];
+  line.style.display = land.style.display = pts.length > 1 ? '' : 'none';
+  if (pts.length < 2) return;
+  line.setAttribute('points', pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' '));
+  const e = host.place(arc.end[0], arc.end[1]);
+  if (!e) return;
+  const [x, y] = e;
+  land.setAttribute('d', arc.hit ? `M${x - 4},${y - 4}L${x + 4},${y + 4}M${x - 4},${y + 4}L${x + 4},${y - 4}` : `M${x + 3},${y}A3,3 0 1 0 ${x - 3},${y}A3,3 0 1 0 ${x + 3},${y}`);
+}
+
+// The aim's numbers, for the picked weapon's line: elevation over the horizon toward the host's front, power, muzzle speed, and the arc's time and
+// range; a blob's mass.
+function aimLine(b) {
+  const m = chosen.mount, w = m.weapon();
+  if (!w || w.kind === 'laser') return '';
+  const el = ((b.facing < 0 ? 180 - b.bore : b.bore) + 540) % 360 - 180;
+  const parts = [`el ${el.toFixed(1)}&deg;`, `pow ${Math.round(m.power * 100)}%`];
+  if (arc) {
+    parts.push(`${arc.speed.toFixed(1)} m/s`);
+    const range = Math.abs(arc.end[0] - b.muzzle[0]) * arc.pixelM;
+    parts.push(arc.hit ? `${arc.t.toFixed(2)} s ${range.toFixed(range < 10 ? 1 : 0)} m` : 'no landing');
+  }
+  if (w.kind === 'blob') parts.push(`${w.blob_kg.toFixed(w.blob_kg < 1 ? 2 : 0)} kg`);
+  return ` <span style="color:#ffd23f">${parts.join('  ')}</span>`;
+}
+
+// The driven host's weapons under it: the one picked bright, each with its reload or rounds left, and the aim's
+// numbers on its line.
 function drawHud(b) {
   if (!hud || !b) return;
   const st = chosen.mount.state();
+  const aim = aimLine(b);
   const text = st.weapons.map((w, i) => {
     const ready = w.wait > 0.05 ? (w.magazine > 0 && w.left === 0 ? `reload ${w.wait.toFixed(1)} s` : 'cycling') : 'ready';
     const mag = w.magazine > 1 ? ` ${w.left}/${w.magazine}` : '';
-    return `<div style="opacity:${i === st.sel ? 1 : 0.55}">${i === st.sel ? '&gt;' : '&nbsp;'} ${i + 1} ${w.name}${mag} <span style="color:${ready === 'ready' ? '#9fd88f' : '#ffb05c'}">${ready}</span></div>`;
+    return `<div style="opacity:${i === st.sel ? 1 : 0.55}">${i === st.sel ? '&gt;' : '&nbsp;'} ${i + 1} ${w.name}${mag} <span style="color:${ready === 'ready' ? '#9fd88f' : '#ffb05c'}">${ready}</span>${i === st.sel ? aim : ''}</div>`;
   }).join('');
   if (text !== lastHud) { hud.innerHTML = text; lastHud = text; hud.title = st.weapons.map((w) => BLURB[w.row] ?? w.name).join('; '); }
 }
@@ -251,6 +320,8 @@ addEventListener('keydown', (e) => {
   if (k === 'shift') held.add('shift');
   if ((k === ' ' || k === 'f') && !e.repeat) trigger('key', true);
   if ((k === 'q' || k === 'e') && !e.repeat) pick({ d: k === 'e' ? 1 : -1 });
+  const up = e.code === 'Equal' || e.code === 'NumpadAdd', down = e.code === 'Minus' || e.code === 'NumpadSubtract';
+  if (up || down) { power({ d: (up ? 1 : -1) * (e.shiftKey ? POWER_FINE : POWER_STEP) }); e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (/^Digit[1-9]$/.test(e.code) && !e.repeat) pick({ i: Number(e.code.slice(5)) - 1 });
   if (TAKEN.test(k) || /^Digit/.test(e.code)) { held.add(k); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
@@ -273,6 +344,13 @@ for (const type of ['pointerdown', 'pointerup', 'wheel', 'contextmenu']) {
     if (!over(e)) return;
     e.stopPropagation();
     if (type !== 'pointerup') e.preventDefault();
+    if (type === 'wheel') {
+      // Up more power, down less; shift turns a mouse's wheel sideways on a Mac, so either axis.
+      const dy = e.deltaY || e.deltaX;
+      wheelSum = e.deltaMode === 0 ? wheelSum + dy : Math.sign(dy) * WHEEL_STEP_PX;
+      const n = Math.trunc(wheelSum / WHEEL_STEP_PX);
+      if (n) { wheelSum -= n * WHEEL_STEP_PX; power({ d: -n * (e.shiftKey ? POWER_FINE : POWER_STEP) }); }
+    }
     if (type === 'pointerdown' && e.button === 0) {
       const w = host?.world?.(e.clientX, e.clientY);
       if (w) chosen.mount.aim(w[0], w[1]);
@@ -284,7 +362,8 @@ for (const type of ['pointerdown', 'pointerup', 'wheel', 'contextmenu']) {
 // For the checks (tools/mount-check.mjs, tank-check.mjs, pad-check.mjs): the hosts, their mounts' state, and the
 // controller's commands as a machine would give them.
 globalThis.jpControl = {
-  state, choose, cycle, trigger, pick,
+  state, choose, cycle, trigger, pick, power,
+  arc: () => arc,
   keys: () => things.map((t) => ({ key: t.key, label: t.label, kind: t.kind, id: t.id, shots: t.mount.weapons.reduce((a, w) => a + w.shots, 0) })),
   mounts: () => things.map((t) => ({ key: t.key, label: t.label, kind: t.kind, ...t.mount.state(), row: rows.find((v) => v.id === t.id) ?? null })),
   mount: (key) => things.find((t) => String(t.key) === String(key))?.mount ?? null,

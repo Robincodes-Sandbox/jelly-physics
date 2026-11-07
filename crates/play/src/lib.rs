@@ -8,18 +8,28 @@
 pub mod aero;
 pub mod blast;
 pub mod bubbles;
+pub mod ejecta;
 pub mod flight;
 pub mod guns;
 pub mod heave;
+pub mod hits;
 pub mod impact;
 pub mod laser;
 pub mod mounts;
 pub mod object;
 pub mod place;
+pub mod preview;
 pub mod rng;
 pub mod rocket;
 
 pub use flight::{Flight, Flown, Nade, Round};
+pub use guns::{TOY_DRAWN_AT, toy_factor};
+
+/// The world scale of a play pixel `play_pixel_m` (pixel-game-4#218): over ADR 0015's 1.5 cm, to a thousandth so
+/// x2.5 is 2.5 and not 2.4999998 (ADR 0107: any positive scale, not only whole ones).
+pub fn world_scale_of(play_pixel_m: f32) -> f32 {
+    ((play_pixel_m / 0.015) * 1000.0).round() / 1000.0
+}
 pub use guns::Gun;
 pub use impact::{Impacts, Strike};
 pub use laser::Laser;
@@ -65,6 +75,8 @@ pub struct Props {
     pub impact_pa: f32,
     /// Energy a cubic metre takes to dig out under a blast, J/m³; zero for `impact_pa` (pixel-game-4#89).
     pub crater_pa: f32,
+    /// Dynamic target resistance a round meets boring through a body of this, Pa; zero: it does not bore it (#248).
+    pub target_resistance_pa: f32,
     /// Mean sparks a rifle round's whole energy throws off this, at the reference energy (pixel-game-4#206).
     pub sparks_per_hit: f32,
     pub density_kg_m3: f32,
@@ -91,6 +103,7 @@ impl Props {
         Some(Props {
             impact_pa: m.impact_pa,
             crater_pa: m.crater_pa,
+            target_resistance_pa: m.target_resistance_pa,
             sparks_per_hit: m.sparks_per_hit,
             density_kg_m3: m.density_kg_m3,
             restitution: m.restitution,
@@ -124,6 +137,30 @@ pub trait Matter {
     }
     fn body_take(&mut self, _id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
         None
+    }
+    /// The body pixel at world pixel (x, y), y up, if any (pixel-game-4#248): shots meet bodies through this.
+    fn body_hit(&self, _x: f32, _y: f32) -> Option<jp_bodies::Hit> {
+        None
+    }
+    /// An impulse on body `id` at world pixel (x, y), N s, the whole of what struck it (a vehicle's part takes its slice's
+    /// share, `Bodies::impulse_at`); false where the body cannot take it (the world does).
+    fn body_impulse(&mut self, _id: u32, _at: (f32, f32), _p_ns: [f32; 2]) -> bool {
+        false
+    }
+    /// Strike out of body `id` the pixels under world pixel points `at` (pixel-game-4#259, `Bodies::damage`): what it
+    /// did in the ledger's units, or None where the body takes no damage (the shell has none, or refused it).
+    fn body_damage(&mut self, _id: u32, _at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
+        None
+    }
+    /// Leave `units` of a round's matter in body `id` at world pixel `at`, where it stopped (pixel-game-4#262,
+    /// `Bodies::lodge`): the id of the body now holding them, or None where the shell keeps no such matter (the round
+    /// is retired as before).
+    fn body_lodge(&mut self, _id: u32, _at: (f32, f32), _units: u64) -> Option<u32> {
+        None
+    }
+    /// The share of a whole object body `id` is: its vehicle's slice share, or 1 (`Bodies::share_of`).
+    fn body_share(&self, _id: u32) -> f32 {
+        1.0
     }
     /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
     fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {
@@ -185,6 +222,12 @@ pub trait Matter {
 pub fn cell(m: &impl Matter, x: i32, y: i32) -> Cell {
     let (w, h) = m.size();
     if x < 0 || y < 0 || x >= w || y >= h { OUTSIDE } else { m.at(x, y) }
+}
+
+/// Whether world point (x, y), pixels, holds matter (anything not empty, or past the world's edge): what a body's face
+/// normal counts as filled beside the body (`Bodies::hit_at`, pixel-game-4#261).
+pub fn matter_at(m: &impl Matter, x: f32, y: f32) -> bool {
+    cell(m, x.floor() as i32, y.floor() as i32).kind != Kind::Empty
 }
 
 /// What the fused guns' charges go off with: the row, and the slider's grams if it is set.

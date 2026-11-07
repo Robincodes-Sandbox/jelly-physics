@@ -44,11 +44,12 @@ impl GpuView {
             .collect();
         let pending: f64 = self.sensed.replies.values().map(|r| f64::from(r.reply[0])).sum();
         format!(
-            r#"{{"version":1,"source_units":"{}","owned_units":"{}","burst_outflow_units":"{}","round_retired_units":"{}","retired_units":"{}","burst_units":"{}","exhaust_units":"{}","refused":{},"pending_heat_j":{},"retired_heat_j":{},"rows":[{}],"shapes":[{}]}}"#,
+            r#"{{"version":1,"source_units":"{}","owned_units":"{}","burst_outflow_units":"{}","round_retired_units":"{}","lodged_units":"{}","retired_units":"{}","burst_units":"{}","exhaust_units":"{}","refused":{},"pending_heat_j":{},"retired_heat_j":{},"rows":[{}],"shapes":[{}]}}"#,
             self.play.flight.source_units,
             self.play.flight.owned_units(),
             self.play.flight.burst_outflow_units,
             self.play.flight.round_retired_units,
+            self.play.flight.lodged_units,
             self.play.flight.retired_units,
             self.play.flight.burst_units,
             self.play.flight.exhaust_units,

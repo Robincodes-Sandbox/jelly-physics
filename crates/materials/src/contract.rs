@@ -52,7 +52,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "dense_density_kg_m3",
             ],
         ),
-        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "sparks_per_hit", "debris"]),
+        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris"]),
     }
 }
 
@@ -136,6 +136,9 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         }
         if !(m.crater_pa >= 0.0 && m.crater_pa.is_finite()) {
             return fail(format!("crater_pa = {} is out of range", m.crater_pa));
+        }
+        if !(m.target_resistance_pa >= 0.0 && m.target_resistance_pa.is_finite()) {
+            return fail(format!("target_resistance_pa = {} is out of range", m.target_resistance_pa));
         }
         if !(0.0..=20.0).contains(&m.sparks_per_hit) {
             return fail(format!("sparks_per_hit = {} is out of range (0 to 20)", m.sparks_per_hit));

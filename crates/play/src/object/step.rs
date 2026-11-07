@@ -24,6 +24,10 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                 if let Some(a) = &gun.aero {
                     p.spin_rad_s = (draws.unit() - 0.5) * 2.0 * a.tip_off_rad_s;
                     p.thrust_error_rad = (draws.unit() - 0.5) * 2.0 * a.thrust_error_rad;
+                    // Only a row with a wobble draws one, so the rows without keep their stream (#236).
+                    if a.wobble_rad > 0.0 {
+                        p.wobble = crate::aero::Wobble::draw(a, [draws.unit(), draws.unit(), draws.unit()]);
+                    }
                 }
                 p
             }
@@ -81,11 +85,14 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
         }
         let segment = dt / wanted as f32;
         let mut in_matter = false;
+        let mut age = n.age_s - dt;
         for _ in 0..steps {
             let mut ds = segment;
             if p.contacted && row.fuze == Fuze::Delay {
                 ds = ds.min(n.fuse_s.max(0.0));
             }
+            let mid_age = age + 0.5 * ds;
+            age += ds;
             // Thrust pushes in matter too; the air's forces act only where the mask is in the air.
             if thrust_dv > 0.0 || gun.aero.is_some() && !in_matter {
                 let com_x = p.mass.com_m[0] as f32;
@@ -98,7 +105,8 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                 };
                 if thrust_dv > 0.0 {
                     // The nozzle is the mask's tail, its frame's origin.
-                    let t = crate::aero::thrust(body, p.angle_rad, p.thrust_error_rad, thrust_dv * ds / dt, com_x);
+                    let error = p.thrust_error_rad + p.wobble.at(mid_age);
+                    let t = crate::aero::thrust(body, p.angle_rad, error, thrust_dv * ds / dt, com_x);
                     n.v = [n.v[0] + t.dv[0], n.v[1] + t.dv[1]];
                     p.spin_rad_s += t.dspin;
                 }

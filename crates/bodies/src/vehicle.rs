@@ -77,6 +77,32 @@ pub struct TankSpec {
     /// DM53 muzzle velocity, 1,670 m/s (Rheinmetall's figure as commonly quoted).
     pub round_kg: f64,
     pub muzzle_m_s: f64,
+    /// The drawing's length scale (ADR 0107): 1 for the real tank, b for the toy one `at_scale(b)` makes.
+    pub k: f32,
+}
+
+impl TankSpec {
+    /// The tank taken by length factor `b` by the scale laws guns.rs `at_scale` uses (ADR 0107): lengths b, masses b^3,
+    /// speeds and times sqrt(b) (Froude: the same motion in pixels under the same gravity), rates and frequencies
+    /// 1/sqrt(b), power b^3.5 (a force b^3 at a speed sqrt(b)). Fractions and angles are kept. At b = 1, unchanged.
+    pub fn at_scale(&self, b: f32) -> TankSpec {
+        let (l, m, v) = (f64::from(b), f64::from(b).powi(3), f64::from(b).sqrt());
+        TankSpec {
+            mass_kg: self.mass_kg * m,
+            power_w: self.power_w * m * v,
+            track_width_m: self.track_width_m * l,
+            governed_m_s: self.governed_m_s * v,
+            reverse_m_s: self.reverse_m_s * v,
+            station_kg: self.station_kg * m,
+            gun_kg: self.gun_kg * m,
+            bounce_hz: self.bounce_hz / v,
+            elev_rate: self.elev_rate / v,
+            round_kg: self.round_kg * m,
+            muzzle_m_s: self.muzzle_m_s * v,
+            k: self.k * b,
+            ..*self
+        }
+    }
 }
 
 pub const MBT: TankSpec = TankSpec {
@@ -97,6 +123,7 @@ pub const MBT: TankSpec = TankSpec {
     elev_rate: 20.0 * std::f64::consts::PI / 180.0,
     round_kg: 4.0,
     muzzle_m_s: 1670.0,
+    k: 1.0,
 };
 
 // The drawing (our own design, not any vehicle's), metres, in the hull frame: x forward from the rear plate, y up from
@@ -112,10 +139,13 @@ const FIRST_X: f32 = 1.6;
 const CLEARANCE: f32 = 0.48;
 const SPROCKET: [f32; 3] = [0.55, 0.80, 0.32];
 const IDLER: [f32; 3] = [7.20, 1.05, 0.32];
-const TRUNNION: [f32; 2] = [4.95, 2.12];
+// The hull and turret above the clearance are 0.75 of the first drawing's height (pixel-game-4#251: "20% shorter"), so
+// the tank stands 1.96 m to the turret roof rather than 2.45 m, the same length; the corners rounded for the toy look.
+const TRUNNION: [f32; 2] = [4.95, 1.71];
 const BARREL_M: f32 = 5.28;
-const HULL_POLY: [[f32; 2]; 7] = [[0.0, 0.75], [1.2, CLEARANCE], [6.2, CLEARANCE], [7.5, 0.9], [7.75, 1.25], [5.9, 1.78], [0.0, 1.78]];
-const TURRET_POLY: [[f32; 2]; 6] = [[1.7, 1.78], [1.95, 2.45], [4.7, 2.45], [5.95, 2.1], [5.95, 1.95], [5.7, 1.78]];
+const HULL_POLY: [[f32; 2]; 10] =
+    [[0.0, 0.70], [0.25, 0.55], [1.2, CLEARANCE], [6.2, CLEARANCE], [7.5, 0.80], [7.75, 1.06], [7.6, 1.30], [5.9, 1.46], [0.3, 1.46], [0.05, 1.30]];
+const TURRET_POLY: [[f32; 2]; 7] = [[1.7, 1.46], [1.85, 1.80], [2.15, 1.96], [4.5, 1.96], [5.95, 1.70], [5.95, 1.58], [5.7, 1.46]];
 // Suspension travel about the static position, m: droop and bump (ESTIMATE; class wheel travel is 0.35 to 0.4 m).
 const DROOP: f32 = 0.12;
 const BUMP: f32 = 0.30;
@@ -316,7 +346,7 @@ impl Bodies {
         self.next_id += 1;
         self.index.insert(handle, self.bodies.len());
         self.fresh.push(handle);
-        self.bodies.push(Body { id, mask, mass, handle, path: None });
+        self.bodies.push(Body { id, mask, mass, edits: 0, handle, path: None });
         (id, handle)
     }
 
@@ -324,15 +354,21 @@ impl Bodies {
     /// Returns the vehicle's id. The drawing is laid out facing +x and mirrored for -x.
     pub fn add_tank(&mut self, table: &Table, settings: &Settings, spec: TankSpec, x_m: f32, ground_y_m: f32, facing: f32) -> Option<u32> {
         let s = settings.pixel_size_m;
+        // The drawing at the spec's length scale (ADR 0107): every length below is the design's times kl.
+        let kl = spec.k;
+        let (wheel_r, shoe_h, shoe_end, pitch, first_x) = (WHEEL_R * kl, SHOE_H * kl, SHOE_END * kl, PITCH * kl, FIRST_X * kl);
+        let (droop, bump, run_low, barrel_m) = (DROOP * kl, BUMP * kl, RUN_LOW * kl, BARREL_M * kl);
+        let (sprocket, idler, trunnion) = (SPROCKET.map(|q| q * kl), IDLER.map(|q| q * kl), TRUNNION.map(|q| q * kl));
+        let (hull_poly, turret_poly) = (HULL_POLY.map(|q| [q[0] * kl, q[1] * kl]), TURRET_POLY.map(|q| [q[0] * kl, q[1] * kl]));
         let steel = table.id("steel")?.0;
         let dark = table.id("basalt").map_or(steel, |m| m.0);
         let share = f64::from(s) / (2.0 * spec.track_width_m);
         let f = if facing < 0.0 { -1.0f32 } else { 1.0 };
         let vid = self.vehicles.iter().map(|v| v.id + 1).max().unwrap_or(0);
         let g = groups(vid);
-        let mid = FIRST_X + PITCH * (STATIONS as f32 - 1.0) / 2.0;
+        let mid = first_x + pitch * (STATIONS as f32 - 1.0) / 2.0;
         // The hull frame's origin in the world; mirrored drawings flip about the frame's x = 0.
-        let origin = [x_m - f * mid, ground_y_m + 0.02];
+        let origin = [x_m - f * mid, ground_y_m + 0.02 * kl];
         let mx = |x: f32| f * x;
         let mirror = |p: &[[f32; 2]]| -> Vec<[f32; 2]> {
             let mut v: Vec<[f32; 2]> = p.iter().map(|q| [mx(q[0]), q[1]]).collect();
@@ -341,35 +377,37 @@ impl Bodies {
             }
             v
         };
-        let hull_poly = mirror(&HULL_POLY);
-        let turret_poly = mirror(&TURRET_POLY);
-        let (spr, idl) = ([mx(SPROCKET[0]), SPROCKET[1], SPROCKET[2]], [mx(IDLER[0]), IDLER[1], IDLER[2]]);
-        let first = FIRST_X - PITCH / 2.0;
-        let last = FIRST_X + PITCH * (STATIONS as f32 - 1.0) + PITCH / 2.0;
+        let hull_poly = mirror(&hull_poly);
+        let turret_poly = mirror(&turret_poly);
+        let (spr, idl) = ([mx(sprocket[0]), sprocket[1], sprocket[2]], [mx(idler[0]), idler[1], idler[2]]);
+        let first = first_x - pitch / 2.0;
+        let last = first_x + pitch * (STATIONS as f32 - 1.0) + pitch / 2.0;
         let (rear_run, front_run) = (
-            ([mx(first), RUN_LOW], [mx(SPROCKET[0] - 0.05), SPROCKET[1] - SPROCKET[2] + 0.05]),
-            ([mx(last), RUN_LOW], [mx(IDLER[0] + 0.05), IDLER[1] - IDLER[2] + 0.05]),
+            ([mx(first), run_low], [mx(sprocket[0] - 0.05 * kl), sprocket[1] - sprocket[2] + 0.05 * kl]),
+            ([mx(last), run_low], [mx(idler[0] + 0.05 * kl), idler[1] - idler[2] + 0.05 * kl]),
         );
-        let top_run = (WHEEL_R * 2.0 + SHOE_H + 0.05, WHEEL_R * 2.0 + SHOE_H + 0.2);
+        let top_run = (wheel_r * 2.0 + shoe_h + 0.05 * kl, wheel_r * 2.0 + shoe_h + 0.2 * kl);
         let hull_at = |x: f32, y: f32| -> u16 {
             if in_disc(spr, x, y)
                 || in_disc(idl, x, y)
-                || to_segment(rear_run.0, rear_run.1, x, y) < SHOE_H
-                || to_segment(front_run.0, front_run.1, x, y) < SHOE_H
+                || to_segment(rear_run.0, rear_run.1, x, y) < shoe_h
+                || to_segment(front_run.0, front_run.1, x, y) < shoe_h
             {
                 return dark;
             }
             let xf = f * x;
-            if y >= top_run.0 && y < top_run.1 && xf > SPROCKET[0] && xf < IDLER[0] {
+            if y >= top_run.0 && y < top_run.1 && xf > sprocket[0] && xf < idler[0] {
                 return dark;
             }
-            if y >= top_run.1 && (in_poly(&hull_poly, x, y) || in_poly(&turret_poly, x, y)) {
+            // Hull and turret steel throughout: a look must not change the physics (ADR 0107), and the bodies carry
+            // only a material per pixel, so the toy look is in the shapes, not a second colour.
+            if y >= top_run.1 && (in_poly(&turret_poly, x, y) || in_poly(&hull_poly, x, y)) {
                 return steel;
             }
             0
         };
-        let (hx0, hx1) = if f > 0.0 { (0.0, 7.8) } else { (-7.8, 0.0) };
-        let hull_d = Drawing { x0: hx0, y0: 0.0, x1: hx1, y1: 2.5, at: &hull_at };
+        let (hx0, hx1) = if f > 0.0 { (0.0, 7.8 * kl) } else { (-7.8 * kl, 0.0) };
+        let hull_d = Drawing { x0: hx0, y0: 0.0, x1: hx1, y1: 2.5 * kl, at: &hull_at };
         let unsprung = spec.station_kg * STATIONS as f64;
         let hull_kg = (spec.mass_kg - unsprung - spec.gun_kg) * share;
         let (c, j) = hull_d.moments();
@@ -397,8 +435,8 @@ impl Bodies {
         let mut axes = vec![None, None, Some(unit(rear_run.0, rear_run.1)), Some(unit(front_run.1, front_run.0))];
         hull_shapes.push(belt(ColliderBuilder::ball(spr[2]).translation(Vector::new(spr[0], spr[1]))));
         hull_shapes.push(belt(ColliderBuilder::ball(idl[2]).translation(Vector::new(idl[0], idl[1]))));
-        hull_shapes.push(belt(ColliderBuilder::capsule_from_endpoints(v(rear_run.0), v(rear_run.1), SHOE_H / 2.0)));
-        hull_shapes.push(belt(ColliderBuilder::capsule_from_endpoints(v(front_run.0), v(front_run.1), SHOE_H / 2.0)));
+        hull_shapes.push(belt(ColliderBuilder::capsule_from_endpoints(v(rear_run.0), v(rear_run.1), shoe_h / 2.0)));
+        hull_shapes.push(belt(ColliderBuilder::capsule_from_endpoints(v(front_run.0), v(front_run.1), shoe_h / 2.0)));
         let (hull, hull_h) = self.add_part(&hull_d, s, hull_mass, hull_shapes, origin);
         let hull_colliders: Vec<ColliderHandle> = self.world.bodies.get(hull_h).map(|rb| rb.colliders().to_vec()).unwrap_or_default();
         let mut belts: Vec<ColliderHandle> = hull_colliders.into_iter().skip(belts_at).collect();
@@ -415,15 +453,15 @@ impl Bodies {
         let sag = (sprung * f64::from(settings.gravity_m_s2) / k) as f32;
         let mut stations = Vec::new();
         for i in 0..STATIONS {
-            let cx = FIRST_X + PITCH * i as f32;
-            let wheel = [0.0, SHOE_H + WHEEL_R, WHEEL_R];
-            let at = |x: f32, y: f32| -> u16 { if y < SHOE_H || in_disc(wheel, x, y) { dark } else { 0 } };
-            let d = Drawing { x0: -PITCH / 2.0, y0: 0.0, x1: PITCH / 2.0, y1: SHOE_H + 2.0 * WHEEL_R, at: &at };
+            let cx = first_x + pitch * i as f32;
+            let wheel = [0.0, shoe_h + wheel_r, wheel_r];
+            let at = |x: f32, y: f32| -> u16 { if y < shoe_h || in_disc(wheel, x, y) { dark } else { 0 } };
+            let d = Drawing { x0: -pitch / 2.0, y0: 0.0, x1: pitch / 2.0, y1: shoe_h + 2.0 * wheel_r, at: &at };
             let (c, j) = d.moments();
             let mass = MassProps { mass_kg: m_st, com_m: c, inertia_kg_m2: m_st * j };
-            // The shoe's contact shape: flat underneath, its ends rounded to SHOE_END. At this pixel a grade is a stair of
+            // The shoe's contact shape: flat underneath, its ends rounded to shoe_end. At this pixel a grade is a stair of
             // pixel-high risers, and a square-ended shoe meets each one head on; the track's own links ride up them.
-            let shoe = belt(ColliderBuilder::capsule_x(PITCH / 2.0 - SHOE_END, SHOE_END).translation(Vector::new(0.0, SHOE_END)));
+            let shoe = belt(ColliderBuilder::capsule_x(pitch / 2.0 - shoe_end, shoe_end).translation(Vector::new(0.0, shoe_end)));
             let (id, h) = self.add_part(&d, s, mass, vec![shoe], [origin[0] + mx(cx), origin[1]]);
             if let Some(rb) = self.world.bodies.get(h) {
                 belts.extend(rb.colliders().iter().copied());
@@ -433,8 +471,8 @@ impl Bodies {
             }
             let joint = PrismaticJointBuilder::new(Vector::Y)
                 .local_anchor1(Vector::new(mx(cx) - hx0, 0.0))
-                .local_anchor2(Vector::new(PITCH / 2.0, 0.0))
-                .limits([-DROOP, BUMP])
+                .local_anchor2(Vector::new(pitch / 2.0, 0.0))
+                .limits([-droop, bump])
                 .motor_model(MotorModel::ForceBased)
                 .motor_position(-sag, k as f32, damp as f32)
                 .contacts_enabled(false);
@@ -445,31 +483,34 @@ impl Bodies {
         // The gun: tube and breech on the trunnion, the mantlet with them. Its mass is centred a little ahead of the
         // trunnion (ESTIMATE: a balanced gun, the tube's weight ahead nearly matched by the breech behind).
         let gun_kg = spec.gun_kg * share;
-        let tube_r = 0.07;
+        let tube_r = 0.07 * kl;
         let at = |x: f32, y: f32| -> u16 {
             let xf = f * x;
-            if ((0.0..BARREL_M).contains(&xf) && y.abs() <= tube_r.max(s / 2.0)) || ((-0.2..1.05).contains(&xf) && y.abs() < 0.24) { steel } else { 0 }
+            // Drawn chunkier than its collider (the toy look): a tube 0.22 m across with a muzzle block 0.36 m across.
+            let tube = (0.0..barrel_m).contains(&xf) && y.abs() <= (0.11 * kl).max(s / 2.0);
+            let muzzle = (barrel_m - 0.5 * kl..barrel_m).contains(&xf) && y.abs() < 0.18 * kl;
+            if tube || muzzle || ((-0.2 * kl..1.05 * kl).contains(&xf) && y.abs() < 0.24 * kl) { steel } else { 0 }
         };
-        let (gx0, gx1) = if f > 0.0 { (-0.2, BARREL_M) } else { (-BARREL_M, 0.2) };
-        let gun_d = Drawing { x0: gx0, y0: -0.25, x1: gx1, y1: 0.25, at: &at };
-        let gun_com = [f64::from(mx(0.5)), 0.0];
+        let (gx0, gx1) = if f > 0.0 { (-0.2 * kl, barrel_m) } else { (-barrel_m, 0.2 * kl) };
+        let gun_d = Drawing { x0: gx0, y0: -0.25 * kl, x1: gx1, y1: 0.25 * kl, at: &at };
+        let gun_com = [f64::from(mx(0.5 * kl)), 0.0];
         // Tube (40%, ESTIMATE) as a rod from 0 to L, breech and cradle (60%) a block about the trunnion.
         let (tube, rest) = (0.4 * gun_kg, 0.6 * gun_kg);
-        let l = f64::from(BARREL_M);
-        let i_tube = tube * (l * l / 12.0 + (l / 2.0 - 0.5).powi(2));
-        let i_rest = rest * (1.2f64.powi(2) / 12.0 + 0.5f64.powi(2));
+        let l = f64::from(barrel_m);
+        let i_tube = tube * (l * l / 12.0 + (l / 2.0 - 0.5 * f64::from(kl)).powi(2));
+        let i_rest = rest * ((1.2 * f64::from(kl)).powi(2) / 12.0 + (0.5 * f64::from(kl)).powi(2));
         let gun_mass = MassProps { mass_kg: gun_kg, com_m: gun_com, inertia_kg_m2: i_tube + i_rest };
-        let gun_shape = ColliderBuilder::capsule_from_endpoints(Vector::new(mx(1.2), 0.0), Vector::new(mx(BARREL_M), 0.0), tube_r)
+        let gun_shape = ColliderBuilder::capsule_from_endpoints(Vector::new(mx(1.2 * kl), 0.0), Vector::new(mx(barrel_m), 0.0), tube_r)
             .friction(tan(31.0 * DEG))
             .collision_groups(g);
-        let (gun, gun_h) = self.add_part(&gun_d, s, gun_mass, vec![gun_shape], [origin[0] + mx(TRUNNION[0]), origin[1] + TRUNNION[1]]);
+        let (gun, gun_h) = self.add_part(&gun_d, s, gun_mass, vec![gun_shape], [origin[0] + mx(trunnion[0]), origin[1] + trunnion[1]]);
         // Elevation motor: stiff enough to hold the gun's weight about the trunnion within a fraction of a degree.
         // ESTIMATE, a 4 Hz loop well damped.
         let wg = 2.0 * std::f64::consts::PI * 4.0;
-        let i_gun = gun_mass.inertia_kg_m2 + gun_kg * 0.25;
+        let i_gun = gun_mass.inertia_kg_m2 + gun_kg * 0.25 * f64::from(kl * kl);
         let joint = RevoluteJointBuilder::new()
-            .local_anchor1(Vector::new(mx(TRUNNION[0]) - hx0, TRUNNION[1]))
-            .local_anchor2(Vector::new(-gx0, 0.25))
+            .local_anchor1(Vector::new(mx(trunnion[0]) - hx0, trunnion[1]))
+            .local_anchor2(Vector::new(-gx0, 0.25 * kl))
             .limits([
                 (spec.elev_min * f64::from(f)).min(spec.elev_max * f64::from(f)) as f32,
                 (spec.elev_min * f64::from(f)).max(spec.elev_max * f64::from(f)) as f32,
@@ -500,8 +541,8 @@ impl Bodies {
                 elev_min: spec.elev_min as f32,
                 elev_max: spec.elev_max as f32,
                 elev_rate: spec.elev_rate as f32,
-                trunnion: [-gx0, 0.25],
-                barrel_m: BARREL_M,
+                trunnion: [-gx0, 0.25 * kl],
+                barrel_m,
                 target: None,
                 wanted: 0.0,
             },
@@ -653,8 +694,9 @@ impl Bodies {
                 let Some(p) = poses.get(&st) else { continue };
                 let force = [fwd[0] * t, fwd[1] * t];
                 // Under the shoe: the station's frame origin is its mask's bottom-left corner.
-                let (x0, x1) = (p.x_m.min(p.x_m + PITCH * p.cos), p.x_m.max(p.x_m + PITCH * p.cos));
-                let (y1, y0) = (p.y_m + PITCH * p.sin.max(0.0) + s * 0.5, p.y_m - LAYER_PX * s);
+                let pitch = PITCH * spec.k;
+                let (x0, x1) = (p.x_m.min(p.x_m + pitch * p.cos), p.x_m.max(p.x_m + pitch * p.cos));
+                let (y1, y0) = (p.y_m + pitch * p.sin.max(0.0) + s * 0.5, p.y_m - LAYER_PX * s);
                 let layer_kg = grain_kg_m3 * (x1 - x0) * (y1 - y0) * s;
                 out.push(Reaction { rect_m: [x0, y0, x1, y1], dv_m_s: [-force[0] * dt / layer_kg, -force[1] * dt / layer_kg] });
                 self.pending.push((st, force));
@@ -787,7 +829,7 @@ fn drive_law(v: &Vehicle, speed: f32, load_n: f32) -> (f32, f32) {
     }
     // The throttle asks for a speed; the transmission gives the engine's full power toward it, as a driver crawling up
     // a step does in a low gear.
-    let engine = (sp.driveline_eff * sp.power_w * v.share / f64::from(speed).max(V_FLOOR)).min(sp.max_tractive * v.weight_n);
+    let engine = (sp.driveline_eff * sp.power_w * v.share / f64::from(speed).max(V_FLOOR * f64::from(sp.k).sqrt())).min(sp.max_tractive * v.weight_n);
     let net = (engine - sp.rolling * f64::from(load_n)).max(0.0);
     (target, (net / f64::from(load_n)) as f32)
 }

@@ -61,7 +61,8 @@ impl Live {
             self.body_state();
         }
         let m = &mut self.matter;
-        m.vmax = m.vmax.max(self.jet_speed);
+        // A weapon's matter (`emit.rs`) as the hose's: the substeps sized for the speed it was handed.
+        m.vmax = m.vmax.max(self.jet_speed).max(std::mem::take(&mut self.emit.speed));
         let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);

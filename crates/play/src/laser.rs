@@ -10,6 +10,10 @@
 //! one (below `char_below_kg_m3`) gasifies instead, into the air as hot gas and soot with a flame lit. On loose matter
 //! the ray's heat goes to the engine's heat pass, which puts it into that matter by its emissivity: water boils off as
 //! steam, the melt runs, sand heats.
+//!
+//! A ray stops at the first body pixel too (pixel-game-4#248): the body absorbs by its material's emissivity and the
+//! rest is reflected. Bodies carry no heat yet, so what they absorb is only booked (`Ledger::body_j`); it neither warms
+//! nor cuts them. The beam's push, P/c, 3 mN at the row's megawatt, is not given.
 
 use std::collections::HashMap;
 
@@ -68,6 +72,8 @@ pub struct Ledger {
     pub loose_j: f64,
     /// Rays that left the world.
     pub out_j: f64,
+    /// Absorbed by bodies, which hold no heat yet: booked, not kept.
+    pub body_j: f64,
     pub melted_kg: f64,
     pub charred_kg: f64,
 }
@@ -189,6 +195,13 @@ impl Laser {
             last = (px, py);
             if px < 0 || py < 0 || px >= w || py >= h {
                 self.ledger.out_j += q;
+                return p;
+            }
+            // Once a world pixel, as for the matter: a ray clipping a body's corner inside one may pass it.
+            if let Some(hit) = m.body_hit(p[0], p[1]) {
+                let e = m.props(hit.material).map_or(1.0, |pr| f64::from(pr.emissivity).clamp(0.0, 1.0));
+                self.ledger.body_j += q * e;
+                self.ledger.reflected_j += q * (1.0 - e);
                 return p;
             }
             let c = cell(m, px, py);

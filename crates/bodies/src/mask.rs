@@ -85,7 +85,9 @@ impl Mask {
                 i += mi * (dx * dx + dy * dy + s * s / 6.0);
             }
         }
-        MassProps { mass_kg: m, com_m: com, inertia_kg_m2: i }
+        // A mask with units weighs its units exactly (the ledger's, ADR 0096), not their sum in floating point.
+        let mass_kg = self.units.as_ref().map_or(m, |u| u.iter().sum::<u64>() as f64 * super::KG_PER_UNIT);
+        MassProps { mass_kg, com_m: com, inertia_kg_m2: i }
     }
 }
 

@@ -105,6 +105,12 @@ pub(super) fn share(m: &impl Matter, cap: usize, pushes: &mut Pushes, out: &mut 
     out.p_slice[1] += d.1 * dp * slice;
 }
 
+/// The radius of the half disc a strike's pushed pixels would fill, px: the crater a gravity-regime spray scales
+/// with (`crate::ejecta`). At least a pixel.
+pub(super) fn pushed_radius_px(pushes: &Pushes) -> f32 {
+    (2.0 * pushes.len() as f32 / std::f32::consts::PI).sqrt().max(1.0)
+}
+
 /// Hands the matter what was shared: each pixel's change of velocity, capped, as an impulse the solver adds.
 pub(super) fn hand_over(m: &mut impl Matter, pushes: &Pushes, out: &mut Strike, entry: Option<((f32, f32), (f32, f32))>) {
     let s = m.pixel_m();
@@ -118,11 +124,20 @@ pub(super) fn hand_over(m: &mut impl Matter, pushes: &Pushes, out: &mut Strike, 
         }
     }
     let kr = if raw_j > out.radial_budget_j { (out.radial_budget_j / raw_j).sqrt() } else { 1.0 };
+    // A liquid's splash, the outward part, goes no faster than water's ejecta median for the crater its pushes fill
+    // (Housen and Holsapple 2011, case C1): the solver carries the bulk, the drawn droplets the fast tail. As sqrt(g R),
+    // so the splash lands in the same pixels at every world scale. The forward part is the round's momentum going on
+    // into the liquid and keeps the wake's cap.
+    let splash_cap = crate::ejecta::WATER.median() * crate::ejecta::froude_m_s(m.gravity_m_s2(), pushed_radius_px(pushes) * s);
     for (&(x, y), &dv) in pushes {
-        let dv = [dv[2] + (dv[0] - dv[2]) * kr, dv[3] + (dv[1] - dv[3]) * kr, dv[2], dv[3]];
         let c = cell(m, x, y);
         let Some(p) = m.props(c.material) else { continue };
         let mass = (p.density_kg_m3 * s * s * s).max(1e-6);
+        let (rx, ry) = ((dv[0] - dv[2]) * kr, (dv[1] - dv[3]) * kr);
+        let rr = rx.hypot(ry);
+        let kl = if c.kind == Kind::Liquid && rr > splash_cap { splash_cap / rr } else { 1.0 };
+        out.radial_clipped_j += 0.5 * mass * rr * rr * (1.0 - kl * kl);
+        let dv = [dv[2] + rx * kl, dv[3] + ry * kl, dv[2], dv[3]];
         let cap = if c.kind == Kind::Liquid { PUSH_MAX_LIQUID_M_S } else { PUSH_MAX_GRAINS_M_S };
         let raw = dv[0].hypot(dv[1]);
         out.raw_vmax = out.raw_vmax.max(raw);
