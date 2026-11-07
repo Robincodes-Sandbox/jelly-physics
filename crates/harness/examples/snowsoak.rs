@@ -186,7 +186,7 @@ fn run(liquid: &str) -> Result<(bool, Vec<String>), String> {
     let top_end = profile.range(0..TOP_ROWS).fold((0.0, 0u32), |(a, n), (_, &(s, c))| (a + s, n + c));
     lines.push(format!("  top {TOP_ROWS} rows' mean S:{}", fill.trim_end_matches(',')));
     lines.push(format!(
-        "  at 10 s: reached {} px of {} (bed {BED_PX}); {left} of {passed} grains passed ({FRONT_PX} px above the front) at S >= theta_r/theta_s {floor_s:.3}, {dry} dry (a cell's units go to its grains first come, pore.wgsl `apply`), {cells_left} of {} matter cells at that mean S; top rows S {:.3} (field capacity {:.3} as S {:.3}); {free_end} particles still free",
+        "  at 10 s: reached {} px of {} (bed {BED_PX}); {left} of {passed} grains passed ({FRONT_PX} px above the front) at S >= theta_r/theta_s {floor_s:.3}, {dry} dry (a cell's units go to its grains greedily in a fixed order, ADR 0109), {cells_left} of {} matter cells at that mean S; top rows S {:.3} (field capacity {:.3} as S {:.3}); {free_end} particles still free",
         deepest + 1,
         profile.keys().max().map_or(0, |d| d + 1),
         cells.len(),

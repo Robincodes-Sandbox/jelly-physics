@@ -3,28 +3,70 @@
 Tickets: pixel-game-4#160 (parent), #182 (Darcy, waits on this), #139 (mud). Design: `docs/adr/draft-pore-water.md`.
 Branch `wetting`, worktree `~/Projects/pixel-game-4-wetting`. Never merged to master from here.
 
-## Merged with train at 0d00e29c (7 Nov 2026, 64bb4e4): gate red, not ready for train
+## Merged with train at 0d00e29c (7 Nov 2026): pore pass made deterministic, gate green
 
-Conflicts were all side by side: pore rows and train's compaction keys (ADR 0102) on sand, soil, snow and loose soil;
-both sets of fields in jp-materials; both live re-exports; loam and orange juice added to train's list palette; the
-water bar beside train's weapon settings. Clippy and wasm clippy green. Tests 299 passed, 1 failed, 6 ignored.
+Merge 64bb4e4. The conflicts were all side by side:
 
-- **The failure: the pore pass is not deterministic.** Train's `gpu_sleep` now runs the island twice from the same
-  start and asserts the two agree at 6 s. Here they never do: 251/236, 212/304, 239/259, 269/299 regions asleep. With
-  the `pore =` rows stripped from materials.toml it passes twice running. `apply` in pore.wgsl hands out each cell's
-  TICK, DRAIN and GAIN budgets first come (`claim`, atomicSub), so which liquid particle leaves and which grains take
-  the units depends on thread order. Mass stays exact; the run does not repeat. This breaks the rule that the GPU path
-  is deterministic per device (ADR 0011). Fixing it means a deterministic share-out (the same decision as the
-  "stripes" item under M2: spread a cell's units over its grains, which breaks parity with 7d201c7). Not done here;
-  no viewer built or published from the merge, no browser checks run.
-- Snow: train spawns it at 210 kg/m3 (Robin, 6 Nov); its pore row and Calonne permeability were derived at 300. The
-  same formulas at 210 give porosity 0.771 (theta_s 0.694), alpha 26.8 /m, n 5.76, psi_f 0.0294 m, k 4.89e-8 m2. Left
-  at the 300 values; per-particle porosity from compaction (`compact::porosity`) is the hook ADR 0102 left for this.
-- Loam has no compaction keys (Cc 0, so it does not compact); soil's are silt numbers at 1300.
-- At `?scale=100`, where train adds basalt after the palette, basalt lands on slot 30, which has no key, because loam
-  and orange juice take 28 and 29.
-- darcy after the merge (one run, and the pore pass varies): water-pile-4 out 776 (1313 before the merge, 1706 on
-  darcy), front 50 px, mass exact; lava-pour-4 front 40 px, crosses the whole bed. #182 stays WRONG.
+- pore rows next to train's compaction keys (ADR 0102) on sand, soil, snow and loose soil;
+- both sets of fields in jp-materials;
+- both live re-exports;
+- loam and orange juice added to train's list palette;
+- the water bar next to train's weapon settings.
+
+After the merge one test failed, gpu_sleep: train's version runs the island twice from one start, and the two runs
+disagreed (251/236, 212/304 regions asleep). The cause was the pore pass. `apply` handed out each cell's budgets
+first come (atomicSub), so the result depended on thread order. With the `pore =` rows stripped, the test passed.
+
+- **1be7072, ADR 0109:** `gather` links each cell's grains and liquid particles into lists, and the budgets go out
+  greedily in a fixed order, a hash of position. Mass is still exact, no cell overdraws a budget and none stalls. The
+  cells' words are unchanged, so the 7d201c7 parity still holds. gpu_sleep `an_edit_wakes_what_it_touches_and_no_more`
+  passed three times out of three.
+- **New `tests/gpu_pore.rs`:** a pond soaks into a sand bed for 3 s, twice from one start. The units per cell and
+  every particle match bit for bit, and the books are exact. The test fails on the first-come `apply`.
+- **deb41ff, snow at train's 210 kg/m3**, using the same formulas: theta_s 0.694 (porosity 0.771), alpha 26.8 /m,
+  n 5.76, psi_f 0.0294 m, k 4.89e-8 m2.
+- **Gate:** 301 passed, 0 failed, 6 ignored. Viewer 4ef3360, published, all three wasm files the same as the branch.
+- **Browser checks, all exit 0:** viewer-check; pad-check three times; tank-check; mount-check at x10 and x2.5;
+  artillery-check.
+- **Open (overseer's call, not fixed here):** pixel-game-4#279, loam has no compaction keys. pixel-game-4#280, at
+  `?scale=100` basalt lands on slot 30, which has no key.
+
+Checks after the fix. Every run is now deterministic, so all three dry runs gave the same numbers. The #216 columns,
+before and after the merge and fix:
+
+| case | free water in pile | pile px drawn as water | under the top 3 rows | shaft (R+G+B) |
+|---|---|---|---|---|
+| dry wide | 941 / 762 | 189 / 171 | 26 / 15 | 70.0 / 71.3 |
+| saturated wide | 952 / 954 | 273 / 182 | 76 / 22 | 74.9 / 78.4 |
+| dry narrow | 730 / 684 | 205 / 260 | 16 / 56 | 12.1 / 12.4 |
+| saturated narrow | 716 / 743 | 222 / 228 | 13 / 31 | 13.6 / 15.1 |
+| dry narrow under | 451 / 534 | 154 / 144 | 15 / 13 | 7.5 / 6.8 |
+
+All five cases drew 0 grain pixels as anything else, left 0 to 2 holes in the pile, kept the books exact and the
+sand count constant. These are measurements, not bands. Train's compaction changes how the pile packs, and the
+dry runs used to be a median of three noisy runs. The narrow cases now have more water drawn under the skin: dry
+narrow 260 against 205, with 56 under the top 3 rows against 16. Worth a look on #216.
+
+- **darcy:**
+  - water-down-20: F 22.5 mm against Green-Ampt 28.9, front 6 px.
+  - water-pour-4: F 42.3 mm against 31.6.
+  - water-pile-4: out 1090 (1313 before the merge), front 50 px.
+  - lava-pour-4: front 40 px, crossing the whole bed.
+  - Mass exact in all four. #182 stays WRONG. Pore storage is still the blocker, and capillary cohesion (on the
+    cohesion branch) is the likely lever.
+- **sandsink:** S 0.95 reached 1.35 s after the pour (was 1.72), end mean 0.981, 96.6% of grains at S >= 0.95, mass
+  exact.
+- **pondfront:**
+  - sand, soil and loam the same as on 6 Nov, except sand under 1 m at 5 px at 5 s (was 4).
+  - Snow, now at 210 (K 0.48 m/s): 51 px at 5 s.
+  - Mass exact in all.
+- **snowsoak at 210:**
+  - top 6 rows' S: 0.60 at 0.25 s, 0.24 at 1 s, 0.086 at 10 s;
+  - water reached 49 px of 51, juice 47;
+  - mass exact.
+  - The dry grains among wet ones are still there: 1596 of 3881. The share-out is greedy, now in a fixed order, so a
+    partly filled cell still has some full grains and some dry ones. Spreading a cell's units over its grains (the
+    "stripes" item under M2) is still open.
 
 ## Status (5 Nov 2026, 9929ccb)
 
