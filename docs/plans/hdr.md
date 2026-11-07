@@ -87,3 +87,17 @@ tones' cost. `?tonemap=aces` shows ACES.
 - Cost, lava room at 5 s, 1225 x 672, 7 runs, medians (range); the GPU is shared with other agents' jobs, so these
   are noisy: view kernels off 0.246 ms (0.242-0.254), on 0.249 (0.248-0.256); meter 0.015 (0.015-0.016); draw off
   0.049 (0.047-0.051), on 0.092 (0.090-0.094). About 0.06 ms a frame in all against the 10 ms budget.
+
+## Merged with train (7 Nov)
+
+- Train merged at 28726234 (50ea97e0), a7c82d28 (52b8f801, machines and characters) and 7a511266 (9c254e66,
+  weaponscale). Status: merged, checked, waiting on review.
+- Re-homed: emit.wgsl's `emit_at` follows train's 7-word segment layout (`max(n, 7 * nseg * vw) + n`); look::Built
+  carries the pixels and the hdr ops and density; the backdrop's expose sits beside train's zoom; `hdr` is back in
+  prefs.js's boolean keys.
+- Gate 358 passed, 0 failed, 6 ignored. Published viewers byte-identical to the branch's.
+- hdrstrip after the merge: calibrate, lit sandbox AgX mean luma 42.1 against 42.3 off, ev +0.013; lava, ev -0.258 at
+  9 s, emission max 2.37, about 2980 pixels over white; no NaN. Stills in ~/Movies/jelly-hdr/train-merge/.
+- Checks on https://pixel-game-4.projects.localhost/b/hdr/ : viewer-check, pad-check x3, tank-check, mount-check at
+  x10 and x2.5, artillery-check (?start=tankfield), ?gpu=0 and ?tonemap=aces viewer-check, no page errors. In the
+  browser: mean luma 39.4 off, 40.1 AgX, 39.5 ACES, 39.3 off again; exposure finite over 3 s.

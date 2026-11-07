@@ -1294,3 +1294,9 @@ Ticket pixel-game-4#195, branch `hdr`. Plan: docs/plans/hdr.md.
 - https://pixel-game-4.projects.localhost/b/hdr/ : `Y` or the footer button `hdr`. Pour lava in a dark corner, set
   oil alight, pan from snow into a cave. `?tonemap=aces` for ACES instead of AgX.
 
+- Merged with train at 28726234 (50ea97e0), a7c82d28 (52b8f801, machines and characters) and 7a511266 (9c254e66,
+  weaponscale), 7 Nov. Emission sits after train's 7-word segment layout; look::Built carries the hdr ops beside the
+  pixels; the backdrop's exposure sits beside zoom. Gate 358/0/6. viewer, pad x3, tank, mount x10/x2.5, artillery,
+  ?gpu=0 and ?tonemap=aces viewer pass. hdrstrip unchanged: calibrate AgX 42.1 against 42.3 off (ev +0.013), lava ev
+  -0.258 at 9 s, emission max 2.37.
+
