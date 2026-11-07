@@ -18,10 +18,10 @@ surface, so nothing overtops it) with its left edge at x 10, stroke 6 px either 
 m deep, so long waves go at sqrt(g h) = 3.2 m/s; a 2.5 s period is 8 m long, longer than the 5.7 m box, so what the
 eye sees is a travelling swell that bounces off the far wall (a standing-wave mix) rather than ripples. It sits off the
 box's sloshing mode (2L/c = 3.6 s) so it does not build up. A stroke of 12 px peak to peak (18 cm) gives a swell of
-about 1 to 1.5 m of period in height terms (12 to 18 px, 18 to 27 cm), clear on screen and gentle on the solver
+about 12 to 18 px peak to peak (18 to 27 cm), clear on screen and gentle on the solver
 (no runaway, peak speed 0.23 m/s). The sea starts 2 px right of the paddle's rest face so the first stroke pushes into
 water and not through it. Not handled: erasing part of the paddle splits it into ordinary dynamic pieces
-(`Bodies::split` path passes `None`); saving a world with a paddle (the GPU path has no save anyway).
+(the edit path in crates/bodies/src/edit.rs inserts its pieces with no path); saving a world with a paddle (the GPU path has no save anyway).
 
 Tests: `crates/bodies/src/driven_tests.rs` (900 steps with a 1e6 N shove and torque every step: position error 0, velocity
 within 0.005 m/s of the path's derivative, stroke 12 px) and `crates/harness/tests/gpu_wavemaker.rs` (GPU, 60 s: paddle

@@ -37,7 +37,7 @@ fn the_paddle_follows_its_path_and_the_seas_mass_is_exact() {
     };
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     let (px, py, pw, ph) = PADDLE;
-    let id = sim.add_paddle(steel, WALL + px, WALL + py, pw, ph, [STROKE_PX, 0.0], PERIOD_S).unwrap();
+    let id = sim.add_paddle(steel, [WALL + px, WALL + py, pw, ph], [STROKE_PX, 0.0], PERIOD_S).unwrap();
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     let mut coupling = Coupling::default();
