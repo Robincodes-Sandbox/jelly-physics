@@ -38,6 +38,39 @@ One law, no per-weapon cases (Robin, 6 Nov, one physical system).
 6. **Laser**: where the beam meets a body pixel it stops and its energy goes to the body's heat, through the thermal
    exchange the objects already use, if the body has one; otherwise recorded as a follow-up.
 
+## The penetration law (written 7 Nov, before coding it)
+
+A round entering a body pixel is decelerated by the law the ground already uses (impact.rs `poncelet_speed`, ADR 0066
+in its Poncelet form): over each half-pixel step `dl`, `m v dv = -A g (R + 1/2 C rho v^2) dl`, with
+
+- `R` the material's new column `target_resistance_pa` (solids only; zero means none: the round stops or turns as in
+  step 2, which keeps every breakable body material as before). Steel: **4.5 GPa**, the middle of "RHA ~ 4 to 5 GPa",
+  the dynamic target resistance the Lanz-Odermatt critique quotes for armour steel (search, 7 Nov:
+  dergipark.org.tr/tr/download/article-file/3680363; Anderson, Walker and Hauver 1992 measure `R_t` for tungsten rods
+  into S-7 steel, doi 10.1016/0029-5493(92)90281-Y). A body's steel is armour.
+- `rho` the material's density, `C` = `CD_SOLID` (1.0), `A` the round's calibre area and `g` = `GROUND_AREA` (3.0),
+  the ground's area growth as it stands. Nothing is fitted for bodies.
+- The slice does not draw the armour, it carries the mass: a pixel holds `fill = rho_eff / rho` of its depth in its
+  material, `rho_eff` the body's mass over its pixels (a vehicle part, whose mass is given) or the cell's represented
+  units over s^3 (a placed body), at most 1. The step is `dl fill`. An MBT's hull slice is about a third full, so a
+  15 cm pixel is about 5 cm of steel and the turret's 3 m run about 1 m: the order of a real turret front's line of
+  sight against kinetic rounds.
+- A square hit on a body of `R` from `HARD_PA` up glances under `GLANCE_DEG` as on hard ground; otherwise it bores.
+  It stops where its speed reaches zero (the body takes all its momentum there) or leaves the far face with what is
+  left along the same line (the body takes `m (v_in - v_out)`; any point on the line gives the same moment). It
+  stops at the exit for the tick, as step 2 stops at the face.
+
+Cross-check, the band, not a knob: Lanz-Odermatt (longrods.ch/peneq.php, from the equation image, 7 Nov):
+`P / L = a / tanh(b0 + b1 L/D) sqrt(rho_p / rho_t) exp(-s^2 / v^2)`, `s^2 = (c0 + c1 BHN) BHN / rho_p`, tungsten:
+a 0.921, b0 0.283, b1 0.0656, c0 138, c1 -0.10, rho in kg/m3 and v in km/s; valid L/D >= 4, 150 < BHN < 500,
+148 tests at 3.9 % standard deviation. For tungsten rods (17600 kg/m3, 25 mm) of L/D 15 and 25 at 1.4 to 1.8 km/s into
+BHN 300 steel, the law above comes 5 to 32 % deeper by hand (a rigid nose against an eroding rod): the test holds it
+within 35 %. DeMarre for bullets is not checked: no constants to hand that are not from memory.
+
+Damage is not in this step: `Bodies::edit` re-inserts a part as a plain body (its joints to the hull and gun go, and
+an unrepresented vehicle mask is re-massed at full steel density), and no shell takes an edit's removed matter into
+the world with its units. A vehicle-aware edit and the shell's transfer come first; recorded as follow-ups.
+
 ## What will be measured
 
 - Unit test (jp-play + jp-bodies, CPU, no GPU): a round of the rifle row at a parked MBT hull at rest, no gravity;
