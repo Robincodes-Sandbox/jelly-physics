@@ -120,13 +120,20 @@ try {
   await page.mouse.move(...P(0.85, 0.2));
   await wait(100);
   const size = await text('shape-svg-why');
+  // The earlier steps' water may still be soaking into their sand (pore water, mass exact, pixel-game-4#286), which
+  // takes particles away while the star lands. The same 1.1 s idle just before measures that drift: zero on a world
+  // without soaking, so the count stays exact there.
+  const idle = await particles();
+  await wait(1100);
   before = await particles();
+  const drift = idle - before;
   await click(P(0.85, 0.2));
   await wait(300);
   r = await last();
   await wait(800);
   after = await particles();
-  record('svg: a gravel star placed', r?.report.made === 'grains' && after - before === r.report.particles && Math.max(r.w, r.h) <= 64 && Math.max(r.w, r.h) >= 56, { size, report: r?.report, w: r?.w, h: r?.h, before, after });
+  const placed = after - before;
+  record('svg: a gravel star placed', r?.report.made === 'grains' && placed <= r.report.particles && placed >= r.report.particles - 2 * drift && Math.max(r.w, r.h) <= 64 && Math.max(r.w, r.h) >= 56, { size, report: r?.report, w: r?.w, h: r?.h, before, after, drift });
 
   // 6. A hot-cored sand circle: centre 400 C, edge 20 C.
   await kind('circle');
