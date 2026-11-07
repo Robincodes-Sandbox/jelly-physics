@@ -5,8 +5,8 @@
 //      branch, no wheel grip, where the wheels' turning pixels push the grains like a paddle). The sand does not bear
 //      it yet (#240), so it sinks as it goes; the beach's sand is 10 m deep, so it never reaches rock;
 //   1. the sand pit: on the tankfield the Loader, its boom lowered into the sand, drives forward off the flat into the
-//      pit on its own wheels, the sand carrying it (its loose-ground load); it raises the boom with the sand it
-//      scooped (the bucket's weld carries more than empty), and backs out of the pit onto the flat under its own power;
+//      pit on its own wheels, the sand carrying it (its loose-ground load), the bucket digging (the sand's resistance
+//      on its weld, the weld whole); it raises the boom out of the sand and backs out onto the flat under its own power;
 //   2. the sheared bucket: in the machine yard it runs into the end wall until the bucket's weld breaks, backs off,
 //      and drives at the bucket where it fell: the bucket is struck and pushed along the Loader's way.
 // Non-zero on any miss. Every series is written to ~/Movies/jelly-traction/series.json, with stills beside it.
@@ -132,14 +132,16 @@ try {
   const onSand = inn.filter((r) => r.x > PIT0 + HALF_BASE);
   check('it drives off the flat into the pit, both wheels on the sand', deep > PIT0 + HALF_BASE + 4, { deepest_x: r2(deep), from: r2(rest.x) });
   check('the sand carries it there (load on loose ground)', onSand.length > 0 && onSand.some((r) => r.loose > 0), { loose_n: onSand.map((r) => Math.round(r.loose)).slice(-5) });
-  // Scoop: the boom up with what the bucket took.
+  // Dig: the bucket, lowered, goes through the sand as the wheels push it in; the sand's resistance is on its weld. The
+  // bucket does not hold what it digs yet (docs/plans/machines.md, next 4), so no carried load is asserted.
+  const digging = mean(onSand, 'weld');
+  check('the bucket digs through the sand: its weld carries the sand\'s resistance, over twice empty', digging > 2 * empty, { empty_n: Math.round(empty), digging_n: Math.round(digging), broken: inn.at(-1).broken });
+  // The boom up out of the sand.
   await cmd(page, id, 0, CARRY);
   const lift = await sample(page, 5000, loader, at);
   series.lift = lift;
-  const full = mean(lift.slice(-10), 'weld');
-  await page.screenshot({ path: `${OUT}/3-scooped.png` });
-  check('the boom comes up to carry', Math.abs(lift.at(-1).arm - CARRY) < 3, { arm: r2(lift.at(-1).arm) });
-  check('the bucket scooped sand: its weld carries more than empty', full > empty * 1.15, { empty_n: Math.round(empty), full_n: Math.round(full) });
+  await page.screenshot({ path: `${OUT}/3-boom-up.png` });
+  check('the boom comes up out of the sand to carry', Math.abs(lift.at(-1).arm - CARRY) < 3 && lift.at(-1).broken === 0, { arm: r2(lift.at(-1).arm) });
   // Out: reverse until the front wheel is back on the flat, or 15 s.
   await cmd(page, id, -1, CARRY);
   const out = await sample(page, 15000, loader, at, (rows) => rows.length && rows.at(-1).x < PIT0 - HALF_BASE - 3);
