@@ -1018,11 +1018,14 @@ function pickDensity(d) {
 // clock). Every law reads the pixel's metres; a new scale is a new world, asked first.
 const SCALES = ['1', '2.5', '4', '10', '25'];
 const GAME_SCALE = '2.5';
+// Twin Peaks opens at x1: its paddle's stroke and period are in pixels and were tuned there (0.23 m/s peak); at x2.5
+// the same stroke is 2.5 times as fast. `?scale=` still overrides. POTENTIAL: the paddle's path in metres.
+const TWIN_SCALE = '1';
 const anyScale = (v) => (v && Number.isFinite(Number(v)) && Number(v) > 0 ? String(Number(v)) : null);
 const urlScale = anyScale(new URLSearchParams(location.search).get('scale'));
 if (urlScale) scale = urlScale;
 else if (SCALES.includes(saved.scale)) scale = saved.scale;
-else scale = GAME_SCALE;
+else scale = twin.ON ? TWIN_SCALE : GAME_SCALE;
 const scales = dropdown($('scl'), pickScale);
 function setScale(k) {
   scale = anyScale(k) ?? GAME_SCALE;
