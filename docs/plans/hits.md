@@ -262,4 +262,10 @@ not part of the body it stopped in (it falls out under gravity once the hole let
      `duel`, `parts`, `host_p`, `plate`, `body_p`; 136 lines), `meeting.rs` (momentum to the tank met, the host spared,
      the blast push, the foot on the ground; 141), `penetration.rs` (Lanz-Odermatt, the plate bored, the glance, the
      laser; 115), `damage.rs` (pixels struck out, the tank holed, a round's mass left; 150). Same 11 tests, all green.
+  Paused here at Robin's request (082735e, pushed; all four items done, jp-bodies and jp-play tests green, clippy
+  clean). Not yet done, in order: tools/gate.sh; tools/build-web.sh and commit the wasm; from ~/Projects/pixel-game-4
+  `tools/branch-viewers.sh hits`; cmp origin/hits's public/viewer/{gpu/jp_webgpu_bg.wasm, jp.wasm, mt/jp_web_bg.wasm}
+  against ~/Projects/pixel-game-4/public/b/hits/viewer/; viewer-check, pad-check, tank-check, mount-check (tank and
+  mount at `?scale=10&start=tankfield`, gpuwait first, each bounded); a before/after still of a holed hull in
+  /Users/robin/Movies/jelly-hits/ under new names.
 
