@@ -1164,3 +1164,21 @@ ice tower stands instead of creeping and slumping like foam. 32 px ice tower: cr
 flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
 0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
 switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
+
+## cohesion
+
+Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesive creep (#183 stage 1).
+
+- Soil, loose soil and turf debris carry 3 kPa sourced apparent cohesion; moisture and bonded clods remain future work.
+- The coupled pressure/friction solve retains the complete stress tensor. The 57.6k heap's moved share at +5/+15 s
+  falls from 46.65/27.99% to 0.26/0%, with exact particle counts.
+- Try a soil heap, a short sideways hose against a wall, or soil above a narrow gap. Stills and strips:
+  ~/Movies/jelly-cohesion/. Hand-over: docs/plans/stability-140.md.
+- Packed checkerboard lanes retain 55 sweeps and measure friction 1.98/3.00 ms on a busy machine. Existing air,
+  heat and view budget overruns remain; no budget, guard or band has been widened.
+- Merged with train at 0ffd8ee4 (7 Nov): train's jam (ADR 0103) and compaction (ADR 0102) kept beside the coupled
+  pressure. The dry bound now rounds exactly as train's `law`; gravel-repose and sand-repose read train's 35.19 and
+  29.98. Gate 297/0/6; viewer, pad x3, tank, mount x10/x2.5, artillery and game-check (the four known WRONG) pass.
+  Open: soil/heap repose 61.78 against [30, 60] and asleep 0.973 (58.53 and all asleep before the merge), and
+  snow/column top 31.38 against [25.4, 28.4] (train 21.56): compaction does not squish cohesive cells under the
+  coupled solve. Plan: docs/plans/stability-140.md, "Merged with train".

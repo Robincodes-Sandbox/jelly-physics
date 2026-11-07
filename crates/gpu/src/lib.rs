@@ -10,6 +10,8 @@ mod beans;
 mod bodies;
 mod bodyvisc;
 mod friction;
+#[cfg(test)]
+mod friction_tests;
 pub use air::{AirField, AirReading};
 mod ground;
 mod heat;

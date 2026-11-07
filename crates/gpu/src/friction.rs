@@ -2,7 +2,7 @@
 //! a dispatch each, with the effective stress in the bound. Recorded apart from the substep and encoded only once a
 //! grain is in the box, so liquids alone pay nothing.
 
-use crate::kernels::{Cfg, Dispatch, Gpu, Op, groups};
+use crate::kernels::{Cfg, Gpu, Op, groups};
 use jp_base::dmath::{DEG, sin};
 use jp_materials::{Family, MaterialId, Table};
 
@@ -71,7 +71,7 @@ pub(crate) fn ops(
     let w4 = |n: u32| 4 * u64::from(n);
     let gsum = gpu.storage("grain sums", w4(5 * nc));
     let fr = gpu.storage("friction rows", w4(7 * nc + 6 * nn + nf));
-    let acc = gpu.storage("friction impulses", w4(nc + nn + 1));
+    let acc = gpu.storage("friction impulses", w4(2 * nc + nn + 1));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref, jam)));
     let m = gpu.module("friction", include_str!("shaders/friction.wgsl"), 10);
     let bufs = [b.parts, b.count, b.kind, b.cell, b.vel, b.phi, &gsum, &fr, &acc, &mats];
@@ -81,14 +81,19 @@ pub(crate) fn ops(
         ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
     }
     let sweep = gpu.pipe(&m, "sweep");
-    let colours: Vec<Op> =
-        (0..4u32).map(|a| Op { pipe: sweep, bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs), groups: groups(if a < 2 { nc } else { nn }) }).collect();
+    let colours: Vec<Op> = (0..4u32)
+        .map(|a| Op {
+            pipe: sweep,
+            bind: gpu.bind(&m, Cfg { a, ..cfg }, params, &bufs),
+            groups: groups(if a < 2 { nx.div_ceil(2) * ny } else { (nx + 1).div_ceil(2) * (ny + 1) }),
+        })
+        .collect();
     for _ in 0..sweeps {
         ops.extend_from_slice(&colours);
     }
     if jam[0] > 0.0 {
         ops.push(Op { pipe: gpu.pipe(&m, "jam"), bind, groups: groups(nc) });
     }
-    ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: Dispatch::Direct([1, 1]) });
+    ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: groups(nc + nn) });
     (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None })
 }

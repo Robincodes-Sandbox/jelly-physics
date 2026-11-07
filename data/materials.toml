@@ -166,7 +166,7 @@ name = "soil"
 family = "granular"
 density_kg_m3 = 1300.0    # bulk, dry loam
 friction_angle_deg = 30.0
-cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a poured heap creeping for 15 s+ (pixel-game-4#140); 0 sleeps in 7 s like sand, as turf does
+cohesion_pa = 3000.0    # representative damp strength: CLOUTERRE unsaturated sandy soil, 3 kPa; moisture state follows in #160 (#183)
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
 permeability_m2 = 2.9e-13   # pixel-game-4#160: saturated K 2.89e-6 m/s for loam (Carsel and Parrish 1988)
@@ -181,7 +181,7 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 6.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0102): Cc 0.20 for uniform silt, USACE TM 5-818-1 Table 3-3; sigma_c 38 kPa fitted to Lambe & Whitman loose silt m_v 25e-4/psi at 62 to 97 kPa (TM Table 3-4); dense 1600 typical compacted loam, from memory"
+source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, typical, from memory; cohesion: 3 kPa apparent strength measured before saturation in CLOUTERRE sandy soil (Schlosser and Unterreiner 1991, Soil Nailing in France: Research and Practice, TRR 1330 p76, https://onlinepubs.trb.org/Onlinepubs/trr/1991/1330/1330-009.pdf); representative damp-soil default, not a measurement of this loam or simulated pore water; suction-strength law Fredlund et al. 1978, doi:10.1139/t78-029; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0102): Cc 0.20 for uniform silt, USACE TM 5-818-1 Table 3-3; sigma_c 38 kPa fitted to Lambe & Whitman loose silt m_v 25e-4/psi at 62 to 97 kPa (TM Table 3-4); dense 1600 typical compacted loam, from memory"
 
 [[material]]
 name = "snow"
@@ -378,7 +378,7 @@ name = "turf"
 family = "granular"
 density_kg_m3 = 1150.0
 friction_angle_deg = 36.0
-cohesion_pa = 0.0               # broken clods; the rooted strength is sod's, as ground
+cohesion_pa = 3000.0            # broken clods keep soil's damp (capillary) cohesion; the rooted strength is sod's, as ground (pixel-game-4#183)
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
 permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; root channels let more through, unmeasured
@@ -389,7 +389,7 @@ conductivity_w_m_k = 0.4
 emissivity = 0.95
 temperature_c = 20.0
 impact_pa = 30.0e6
-source = "rooted topsoil: 1000 to 1300 kg/m3 bulk, roots add 5 to 30 kPa of cohesion, from memory, unchecked; lighter than soil so it stays on top. No cohesion: cohesive grains heaped by an impact blow up on the GPU friction step (bug 1, docs/learnings/grains.md) (ADR 0064); compaction (ADR 0102): none, no source found"
+source = "rooted topsoil: 1000 to 1300 kg/m3 bulk, roots add 5 to 30 kPa of cohesion, from memory, unchecked; lighter than soil so it stays on top. Broken turf keeps soil's 3 kPa damp apparent strength (same CLOUTERRE source); rooted strength remains the fixed sod terrain's (ADR 0064, #183); compaction (ADR 0102): none, no source found"
 
 # ADR 0064: ground that holds still until it is struck, then breaks into the grain it is packed from. The world is
 # drawn in these, so a big level costs no particles until something disturbs it.
@@ -472,7 +472,7 @@ name = "loose soil"
 family = "granular"
 density_kg_m3 = 1200.0    # broken loam, looser than the bed
 friction_angle_deg = 32.0
-cohesion_pa = 0.0
+cohesion_pa = 3000.0      # broken, it stays as damp as soil: the capillary cohesion goes with the water, not the packing (pixel-game-4#183)
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
 permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; broken soil drains faster, unmeasured
@@ -487,7 +487,7 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 5.0e6
-source = "soil broken by an impact: soil's values without cohesion, bulk a little lower; cohesive grains heaped by an impact blow up on the GPU friction step (bug 1) (ADR 0064); compaction (ADR 0102): as soil's row, from its own looser start"
+source = "soil broken by an impact: soil's values, its damp cohesion included, bulk a little lower (ADR 0064); compaction (ADR 0102): as soil's row, from its own looser start"
 
 # pixel-game-4#59, ADR 0077: three liquids on shift+8, shift+9 and shift+0.
 [[material]]

@@ -471,12 +471,12 @@ fn creep_tick(w: &World, now: f32) -> Result<(), String> {
     let lo = 3 * nc + nn + nu + nx * (ny + 1);
     let cell_bound = |c: usize, s: f32| {
         let l = &fr[lo + 4 * c..lo + 4 * c + 4];
-        (l[0] * l[2].max(l[3] - s) + l[1]).max(0.0)
+        (l[0] * if l[1] > 0.0 { l[2].max(0.0) } else { l[2].max(l[3] - s) } + l[1]).max(0.0)
     };
     let corner_bound = |k: usize, s: f32| {
         let o = lo + 4 * nc + 5 * k;
         let (l, share) = (&fr[o..o + 4], fr[o + 4]);
-        let sm = l[2].max(l[3] - s);
+        let sm = if l[1] > 0.0 { l[2].max(0.0) } else { l[2].max(l[3] - s) };
         if share < 0.0 {
             return (l[0] * sm + l[1]).max(0.0);
         }
