@@ -1083,6 +1083,10 @@ once, mass exact) and #153 (a water bar for sand and soil). Green-Ampt now stops
 in two seconds (Robin's rule). Sand poured into a tank of water: mean S 0.984, 96.7% of grains at S >= 0.95, 2 s after
 the pour (browser read-out); `sandsink` 0.95 1.72 s after, mass exact. Plan: docs/plans/wetting.md.
 
+Merged with train at 0d00e29c (64bb4e4); not ready for train: the pore pass is not deterministic (pore.wgsl `apply`
+claims first come), which train's two-run `gpu_sleep` test catches, 1 of 300 tests failing. Contains darcy. The
+published viewer is still the pre-merge build. Details in the plan's merge section.
+
 Try https://pixel-game-4.projects.localhost/b/wetting/ : hose water into a hollow, then sand into it; with sand or soil
 picked, the water bar under the palette (dry, damp, wet, saturated) sets how wet the poured grains start.
 

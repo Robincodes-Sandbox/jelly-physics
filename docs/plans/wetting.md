@@ -3,6 +3,29 @@
 Tickets: pixel-game-4#160 (parent), #182 (Darcy, waits on this), #139 (mud). Design: `docs/adr/draft-pore-water.md`.
 Branch `wetting`, worktree `~/Projects/pixel-game-4-wetting`. Never merged to master from here.
 
+## Merged with train at 0d00e29c (7 Nov 2026, 64bb4e4): gate red, not ready for train
+
+Conflicts were all side by side: pore rows and train's compaction keys (ADR 0102) on sand, soil, snow and loose soil;
+both sets of fields in jp-materials; both live re-exports; loam and orange juice added to train's list palette; the
+water bar beside train's weapon settings. Clippy and wasm clippy green. Tests 299 passed, 1 failed, 6 ignored.
+
+- **The failure: the pore pass is not deterministic.** Train's `gpu_sleep` now runs the island twice from the same
+  start and asserts the two agree at 6 s. Here they never do: 251/236, 212/304, 239/259, 269/299 regions asleep. With
+  the `pore =` rows stripped from materials.toml it passes twice running. `apply` in pore.wgsl hands out each cell's
+  TICK, DRAIN and GAIN budgets first come (`claim`, atomicSub), so which liquid particle leaves and which grains take
+  the units depends on thread order. Mass stays exact; the run does not repeat. This breaks the rule that the GPU path
+  is deterministic per device (ADR 0011). Fixing it means a deterministic share-out (the same decision as the
+  "stripes" item under M2: spread a cell's units over its grains, which breaks parity with 7d201c7). Not done here;
+  no viewer built or published from the merge, no browser checks run.
+- Snow: train spawns it at 210 kg/m3 (Robin, 6 Nov); its pore row and Calonne permeability were derived at 300. The
+  same formulas at 210 give porosity 0.771 (theta_s 0.694), alpha 26.8 /m, n 5.76, psi_f 0.0294 m, k 4.89e-8 m2. Left
+  at the 300 values; per-particle porosity from compaction (`compact::porosity`) is the hook ADR 0102 left for this.
+- Loam has no compaction keys (Cc 0, so it does not compact); soil's are silt numbers at 1300.
+- At `?scale=100`, where train adds basalt after the palette, basalt lands on slot 30, which has no key, because loam
+  and orange juice take 28 and 29.
+- darcy after the merge (one run, and the pore pass varies): water-pile-4 out 776 (1313 before the merge, 1706 on
+  darcy), front 50 px, mass exact; lava-pour-4 front 40 px, crosses the whole bed. #182 stays WRONG.
+
 ## Status (5 Nov 2026, 9929ccb)
 
 Built and pushed: material fields (`crates/materials/src/pore.rs`, sand and soil rows in `data/materials.toml`), the
