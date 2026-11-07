@@ -13,6 +13,7 @@ import * as menu from './menu.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
 import * as control from './control.js';
+import * as machines from './machines.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
@@ -520,7 +521,7 @@ async function start(bytes) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY,
-      (x, y, f, kind) => view && (kind === 'turret' ? control.turret(view, x, y, f) : control.tank(view, x, y, f)),
+      (x, y, f, kind, name) => view && (kind === 'machine' ? machines.place(view, x, y, f, name) : kind === 'turret' ? control.turret(view, x, y, f) : control.tank(view, x, y, f)),
       (m, x0, y0, bw, bh, stroke, period) => view && view.paddle(m, x0, y0, bw, bh, stroke, period));
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;

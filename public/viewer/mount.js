@@ -79,7 +79,7 @@ export class Mount {
     this.t += dt;
     for (const w of this.weapons) if (w.magazine > 0 && w.left === 0 && this.t >= w.ready) w.left = w.magazine;
     const w = this.weapon();
-    if (!row) return;
+    if (!row || !w) return;
     if (w.row === 'laser') {
       this.pending = false;
       if (this.on) { this.front?.beam(row.muzzle[0], row.muzzle[1], row.bore * Math.PI / 180); this.beaming = true; w.shots++; }
