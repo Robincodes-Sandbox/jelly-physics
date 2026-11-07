@@ -682,8 +682,8 @@ https://pixel-game-4.projects.localhost/b/bearing/ (the three wasm files equal o
 
 ### Tenth pass: the mark widened to the failure zones beside a footing
 
-Status: built at 1383ca4 (R chosen 1); hash checks, terrace, parks and ensembles done (below, with the
-recommendation); gate and publish next. Restart from "Gate and publish" at the end of this section.
+Status: done. Built at 1383ca4, R 1; checks, recommendation (leave it off), gate and publish below. Next is the
+schedule, not the extent (see the recommendation).
 
 Why. Pass 9's mark runs straight down a body's own columns. The x1 plate (50 kPa, B 20 cells, at a third of q_ult)
 fails with it (60-87 mm/s, 15 px), because a footing that close to failure is held by the zones beside it, which ran
@@ -861,6 +861,13 @@ measuring is not the mark's extent but the schedule: why early everywhere quiets
 schedule with every grain cell marked leaves 4.4. That is a list of op-order differences (`compact` twice, the jam's
 support, `begin`'s clamp before the projection) to try one at a time with the mark at R 0. The tank still needs its
 footprint (`vehicle.rs`, sixth pass) on its own branch.
+
+Gate and publish. The first gate failed on `bounded_loops`: `edges` scanned with `while`, which the loop-ceiling rule
+forbids. Rewritten as `for` loops bounded by `P.nx` (10f12cb); ensemble run a0's plate and plate-x10 series with R 1
+are equal line for line before and after, so every number above stands. Gate green at 10f12cb (238 passed, 5
+ignored). Viewer built and committed at 125abe8, published with `tools/branch-viewers.sh bearing` at
+https://pixel-game-4.projects.localhost/b/bearing/ ; the three wasm files equal origin/bearing's (cmp); viewer-check
+exit 0, no page errors.
 
 ## Next (before fix 3)
 
