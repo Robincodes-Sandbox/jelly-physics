@@ -677,6 +677,9 @@ What next (not built):
 3. `bearing_early_under` stays default off. The decision to turn it on (with `bearing_early`) is Robin's: as it stands
    it is a free win at x10 and for heavy flat bodies, at no cost to heaps, but the plate at x1 still fails.
 
+Gate green at f1a3dcc (238 tests). Viewer built and committed at f2e2949, published at
+https://pixel-game-4.projects.localhost/b/bearing/ (the three wasm files equal origin/bearing's; viewer-check clean).
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
