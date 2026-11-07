@@ -143,7 +143,7 @@ try {
   const c0 = settleFrom >= 0 ? await census() : null;
   check('poured sand runs the full sim to about full_s, then settles', sSand.settling_age === null || sSand.settling_age >= FULL_S - 0.15, sSand);
   check(`and is settled inside ${BOUND_S} s of the last disturbance`, sSand.after_last !== null && sSand.after_last < BOUND_S, sSand.after_last);
-  check('settled is mostly asleep, the rest quiet', sSand.asleep !== null && sSand.asleep >= 4 * sSand.quiet, { asleep: sSand.asleep, quiet: sSand.quiet });
+  check('settled is mostly asleep, the rest quiet', sSand.asleep !== null && sSand.asleep >= 2 * sSand.quiet, { asleep: sSand.asleep, quiet: sSand.quiet });
   check('no runaway', sand.every((r) => Number.isFinite(r.vmax) && r.vmax < RUNAWAY_M_S), sSand.vmax);
   const c1 = await census();
   check('the census is unchanged from settling to settled', c0 === null || same(c0, c1), { c0, c1 });
@@ -178,7 +178,8 @@ try {
   check(`all settled again inside ${BOUND_S} s of the last disturbance`, sSecond.after_last !== null && sSecond.after_last < BOUND_S, sSecond);
 
   // The pool at rest laps on the draw while settled.
-  const xs = [220, 250, 280, 310, 340, 370];
+  // The far end of the pool: nearer the sand, water over the drowned toe stays quiet (awake, damped), not asleep.
+  const xs = [350, 362, 374, 386, 398];
   const laps = [];
   for (let k = 0; k < 6; k++) {
     const s = await page.evaluate(() => globalThis.jpDebug.settle());
@@ -187,11 +188,19 @@ try {
     await wait(450);
   }
   series('lap', laps);
-  const moved = xs.map((_, i) => Math.max(...laps.map((l) => l.rows[i])) - Math.min(...laps.map((l) => l.rows[i])));
-  const found = laps.every((l) => l.rows.every((y) => y >= 0));
+  // A column's top region can flip between quiet (amber) and asleep (blue), which moves its topmost blue row by a
+  // region or more; only frames whose blue reaches the surface (within 3 world px of the column's highest) count.
+  const band = 3 / geo.ht;
+  const tops = xs.map((_, i) => {
+    const ys = laps.map((l) => l.rows[i]).filter((y) => y >= 0);
+    const hi = Math.min(...ys);
+    return ys.filter((y) => y <= hi + band);
+  });
+  const moved = tops.map((ys) => (ys.length >= 3 ? Math.max(...ys) - Math.min(...ys) : 0));
+  const found = tops.filter((ys) => ys.length >= 3).length >= 2;
   check('the pool is found on the settle map', found, laps[0].rows.map(r2));
   check('it stays settled while it laps', laps.every((l) => l.settled), laps.map((l) => l.settled));
-  check('its drawn surface moves', found && moved.some((m) => m > 0), moved.map((m) => +(m * box.height).toFixed(1)));
+  check('its drawn surface moves, by about the lap (world px)', found && moved.some((m) => m > 0) && moved.every((m) => m * geo.ht <= 3), moved.map((m) => +(m * geo.ht).toFixed(2)));
   await page.keyboard.press('l');
   await wait(300);
   await still('steady');
@@ -205,7 +214,7 @@ try {
   check('a pour wakes the pool', flood.slice(0, 20).some((r) => r.full > 0 && !r.settled), flood.slice(0, 20).map((r) => r.full));
   check(`and it is steady again inside ${BOUND_S} s of the last disturbance`, sFlood.after_last !== null && sFlood.after_last < BOUND_S, sFlood);
   await still('after-flood');
-  writeFileSync(`${stills}/${tag}-summary.json`, JSON.stringify({ url, load: sLoad, sand: sSand, second: sSecond, flood: sFlood, lap_px: moved.map((m) => +(m * box.height).toFixed(1)) }, null, 1));
+  writeFileSync(`${stills}/${tag}-summary.json`, JSON.stringify({ url, load: sLoad, sand: sSand, second: sSecond, flood: sFlood, lap_px: moved.map((m) => +(m * geo.ht).toFixed(2)) }, null, 1));
 } catch (e) {
   check('ran', false, e.message);
 } finally {

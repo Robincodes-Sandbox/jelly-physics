@@ -1164,3 +1164,30 @@ ice tower stands instead of creeping and slumping like foam. 32 px ice tower: cr
 flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
 0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
 switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
+
+## settle
+
+pixel-game-4#269, #270, branch `settle` from train 497acbae. ADR 0111 (a game choice). Plan: docs/plans/settle.md.
+
+### State
+- Settle mode per 8 px sleep region: the full sim for `full_s` (3 s) after the region was last disturbed, then
+  velocity damping ramped in over 1 s, then quiet (residual jitter no longer keeps it awake) and asleep through
+  ADR 0050's sleep. A new disturbance restarts only the regions it touches. Mass exact; settings in
+  `[settle_mode]`, data/settings.toml.
+- Steady water: asleep water laps on the draw (0.9 px, 48 px wavelength, 3.2 s); touched, it wakes, runs the full
+  sim and comes back to steady.
+- The world's settled signal: `Live::settled()` / `settle_since_s()`, the view's `settled()`, `settle_counts()`.
+  The game loop is not touched.
+- Beach (tools/settle-check.mjs): settled 4.5 s after the load and 4.5 s after a grenade, never in 16 s with
+  `?settlemode=0`. A second disturbance restarts 22 regions against 184 without the mode. Island test: settled at
+  4.5 s, all asleep at 10.6 s; off, never.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/settle/?start=beach&settle : the status line ends "full sim / settling /
+  settled (n quiet)"; L flips the settle map (red full sim, amber settling or quiet, grey asleep grains, blue
+  asleep water). Fire a grenade into the sand, pour water at the pool's far end.
+- https://pixel-game-4.projects.localhost/b/settle/?start=beach&settle&settlemode=0 : the reference, as train.
+
+### Resume
+- Water over the drowned sand toe stays quiet (awake, damped) for good: seepage arrivals wake its regions. Counted as
+  settled, drawn amber. The lap is draw-only, so floating bodies do not bob.
