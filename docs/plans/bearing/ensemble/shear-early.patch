@@ -1,0 +1,56 @@
+diff --git a/crates/gpu/src/lib.rs b/crates/gpu/src/lib.rs
+index 8b30b9e..060c3c4 100644
+--- a/crates/gpu/src/lib.rs
++++ b/crates/gpu/src/lib.rs
+@@ -433,7 +433,7 @@ impl GpuMatter {
+         let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest]) = friction::ops(
+             &mut gpu,
+             &params,
+-            cfg,
++            Cfg { c: u32::from(m.bearing_early_shear), ..cfg },
+             fb,
+             (table, rho_ref),
+             (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
+diff --git a/crates/gpu/src/shaders/friction.wgsl b/crates/gpu/src/shaders/friction.wgsl
+index a129487..7faebc3 100644
+--- a/crates/gpu/src/shaders/friction.wgsl
++++ b/crates/gpu/src/shaders/friction.wgsl
+@@ -299,9 +299,11 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
+ // (ADR 0105 fix 3) its frictional share, sin(phi) of the mean stress over the bound with cohesion (1), then the rest,
+ // the cohesion's share, after it (2). The projection answers the frictional share with pressure; the cohesion's share
+ // needs none, so put before it the pressure it raised went into the next bound on top of the cohesion.
++// With `bearing_early_shear` (cfg.c 1) a cell row's impulse is all after the projection, a corner row's as above.
+ fn kept(r: u32) -> f32 {
+     let a = acc[r];
+     if (cfg.b == 0u || a == 0.0) { return a; }
++    if (cfg.c == 1u && r < P.ncell) { return select(0.0, a, cfg.b == 2u); }
+     let l = select(corner_law(r - P.ncell), cell_law(r), r < P.ncell);
+     let f = l.x * max(max(l.z, l.w), 0.0);
+     let all = f + max(l.y, 0.0);
+diff --git a/crates/materials/src/lib.rs b/crates/materials/src/lib.rs
+index 5108cc9..157f4a4 100644
+--- a/crates/materials/src/lib.rs
++++ b/crates/materials/src/lib.rs
+@@ -235,6 +235,10 @@ pub struct MatterSettings {
+     /// read it, and confinement builds under a load from substep to substep. Off: the kept impulses after it.
+     #[serde(default)]
+     pub bearing_early: bool,
++    /// With `bearing_early`, only the corner (shear) rows' kept impulses go on before the projection, GPU only: the
++    /// cell (normal) rows' go on after it, as with `bearing_early` off (ADR 0105 eighth pass). Off: both early.
++    #[serde(default)]
++    pub bearing_early_shear: bool,
+     /// Extra rounds of projection then friction in each substep (ADR 0105 fix 3), GPU only, with the kept impulses
+     /// early as `bearing_early`: the divergence the friction left, projected, then the sweeps again. 0: none.
+     #[serde(default)]
+diff --git a/data/settings.toml b/data/settings.toml
+index 06124bc..c46042c 100644
+--- a/data/settings.toml
++++ b/data/settings.toml
+@@ -33,6 +33,7 @@ jam_speed_m_s = 0.15          # faster than this nothing is held. Creep measured
+ body_load = true              # a body's weight passes down the grains' column as weight above (ADR 0105, pixel-game-4#240): Terzaghi's surcharge
+ body_friction = true          # the grains' friction stress on a body's faces is part of its push (ADR 0105), as the pressure is
+ bearing_early = false         # the friction's kept impulses before the projection, so its pressure carries their confinement (ADR 0105 fix 3)
++bearing_early_shear = false   # with bearing_early, only the corner (shear) rows' kept impulses early, the cell rows' after (ADR 0105)
+ bearing_rounds = 0            # extra projection-then-friction rounds a substep, kept impulses early (ADR 0105 fix 3); 0 off
+ pcg_tolerance = 1e-5          # relative residual
+ pcg_max_iterations = 400

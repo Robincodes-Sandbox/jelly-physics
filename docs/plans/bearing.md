@@ -518,6 +518,45 @@ What a fix would have to do instead: keep the kept deviator from becoming isotro
 Neither has been tried. Either is a change to the projection's coupling and needs its own ensembles on sand,
 gravel, plate and plate-x10. This branch stops here: `bearing_early` stays default off.
 
+### Eighth pass: only the shear rows early, which fails
+
+The cheaper of last pass's two candidates: with step 1 on, only the corner (shear) rows' kept impulses go on before
+the projection, and the cell (normal) rows' go on after it, as with step 1 off. Built behind its own setting,
+`matter.bearing_early_shear`, default off, as one branch in `kept()` on cfg.c (unused by the friction otherwise).
+Rows the setting does not touch stay bit-identical. Five runs each, with the same last-bit perturbations of
+`jam_speed_m_s` and `flip_relax_s` (`ensemble/bearing-ens3.sh`, `ensemble/summary-shear.txt`):
+
+| case, measure | band | off | early | shear only |
+|---|---|---|---|---|
+| plate, speed (mm/s) | <= 1 | 225-281 | 0.94-2.36 | 209-261 |
+| plate, y span (px) | <= 6.67 | 54.7-63.1 | 0.197-0.205 | 39.8-44.6 |
+| plate-x10, speed (mm/s) | <= 1 | 55.6-57.3 | 0.215-0.226 | 38.0-47.2 |
+| sand, repose (deg) | 30-36 | 29.95-32.47 (3/5) | 27.44-28.88 (0/5) | 25.07-33.27 (1/5), mean 28.04 |
+| gravel, repose (deg) | 33-42 | 30.85-35.19 (3/5) | 35.04-37.99 (5/5) | 26.07-36.28 (2/5) |
+| foam-heap, aspect | 0.6-1.4 | 1.292-1.306 (5/5) | 1.291-1.55 (1/5) | 1.26-1.42 (4/5) |
+| foam-heap, vmax (m/s) | <= 0.5 | 0.037-0.043 | 0.035-0.122 | 0.063-0.739 (4/5) |
+
+It fails both tests:
+- The plates lose almost all of their gain. Plate speed is back in off's range. Plate-x10 keeps about a quarter of
+  the gain and is still 40 times over its band.
+- Sand does not come back. The mean stays at 28.0 degrees, and the spread is three times off's.
+- Gravel loses step 1's gain and spreads wider than off.
+- The foam heap's aspect improves on step 1, but one run's vmax goes to 0.74 m/s: the foam is not settling.
+
+So the bearing gain is in the cell rows. The plate is held by the normal deviator, pushed into the projection and
+back as pressure under the footing. That is the same pressure that spreads the heap's flank during the pour (seventh
+pass). Shear alone early does not confine, and it unbalances the rows: the shear goes in against a pressure that has
+not seen the normal stress, so the sand and gravel spread wider either way.
+
+That also counts against the other candidate, though it was not tried. Taking the early impulse's divergence out of
+the projection's source would take away the same pressure the plate stands on. Bearing and the heap regression look
+like one mechanism. A fix would have to tell a footing's confinement apart from a free heap's, by where the load
+comes from rather than by row type: for example, early only in cells under or next to a body's face (`body_load`'s
+column already marks them). That is a design change, not a tweak, and it is not on this branch.
+
+The code is not committed. `ensemble/shear-early.patch` is its diff (8 lines), for reproduction. `bearing_early`
+stays default off.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the

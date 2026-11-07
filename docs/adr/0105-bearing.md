@@ -148,6 +148,11 @@ pour runs. A confinement gate would not touch that, so it was not built. Step 1 
 for a fix, the early impulse's divergence out of the projection's source, or only the shear rows early, are in
 docs/plans/bearing.md.
 
+Eighth pass: only the shear (corner) rows early, the cell rows after, fails. The plates lose almost all their gain
+(plate 209-261 mm/s against 225-281 off) and sand stays out of band (mean 28.0 degrees). The bearing gain is the
+cell rows' normal deviator returned as pressure, the same pressure that spreads the heap, so splitting by row type
+cannot keep one and lose the other. Not committed; the patch and the ensembles are in docs/plans/bearing.
+
 Mass is untouched: velocities and pressures only. No ceiling changes: each round uses the existing PCG iteration
 count and sweep count; the substep cap and the runaway guard (`bounded`) are as they were.
 

@@ -44,17 +44,18 @@ def hdr_of(path,cid):
         if cur==cid and l.startswith('t_s\t'): return l.rstrip('\n').split('\t')
     return []
 allr={}
-for e in ('true','false'):
+MODES=sys.argv[1:] or ['false','true']
+for e in MODES:
     for k in range(5):
         p=f'/tmp/ens/e{e}-a{k}.txt'
         try: allr[(e,k)]=parse(p)
         except FileNotFoundError: pass
 keys=sorted({k for r in allr.values() for k in r if k[1]!='verdict'})
-print('case | measure | band | early off: mean, min..max | early on: mean, min..max | verdicts off/on | flip?')
+print('case | measure | band | '+' | '.join(f'{e}: mean, min..max' for e in MODES)+' | first two')
 for key in keys:
     row=[]
     rng=None
-    for e in ('false','true'):
+    for e in MODES:
         vals=[allr[(e,k)][key][0] for k in range(5) if (e,k) in allr and key in allr[(e,k)]]
         rng=[allr[(e,k)][key][1] for k in range(5) if (e,k) in allr and key in allr[(e,k)]][:1] or rng
         row.append(vals)
@@ -63,8 +64,8 @@ for key in keys:
         v=[x for x in v if not math.isnan(x)]
         return f'{st.mean(v):.4g}, {min(v):.4g}..{max(v):.4g} (n {len(v)})' if v else 'n/a'
     def inb(v): return sum(1 for x in v if lo<=x<=hi)
-    a=[x for x in row[0] if not math.isnan(x)]; b=[x for x in row[1] if not math.isnan(x)]
+    a=[x for x in row[0] if not math.isnan(x)]; b=[x for x in row[-1] if not math.isnan(x)]
     flip = (a and b and (max(a)<min(b) or max(b)<min(a)))
-    print(f'{key[0]} | {key[1]} | {lo}..{hi} | {s(row[0])} in band {inb(row[0])}/{len(row[0])} | {s(row[1])} in band {inb(row[1])}/{len(row[1])} | {"separate" if flip else "overlap"}')
+    print(f'{key[0]} | {key[1]} | {lo}..{hi} | '+' | '.join(f'{s(r)} in band {inb(r)}/{len(r)}' for r in row)+f' | {"separate" if flip else "overlap"}')
 for cid in sorted({k[0] for r in allr.values() for k in r}):
-    print(cid, 'off', [allr[("false",k)].get((cid,'verdict'),'-') for k in range(5) if ("false",k) in allr], 'on', [allr[("true",k)].get((cid,'verdict'),'-') for k in range(5) if ("true",k) in allr])
+    print(cid, *[f'{e} {[allr[(e,k)].get((cid,"verdict"),"-") for k in range(5) if (e,k) in allr]}' for e in MODES])
