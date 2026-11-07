@@ -114,12 +114,14 @@ the world with its units. A vehicle-aware edit and the shell's transfer come fir
   nothing bored. The MBT duel still holds (stops inside the slice, 1362.81 N s, round retired).
 - Damage through `Bodies::edit`: deferred, reasons in the penetration-law section (joints lost, unrepresented
   vehicle masks re-massed, no shell transfer of removed matter). Follow-up.
-- Step 6, the laser (this commit): a ray stops at the first body pixel (checked once a world pixel, as the matter
+- Step 6, the laser (31983d6): a ray stops at the first body pixel (checked once a world pixel, as the matter
   is); the body absorbs by its emissivity (steel 0.3) into the new `Ledger::body_j` and reflects the rest. Bodies
   hold no heat, so it is booked, not kept: no warming or cutting (follow-up, with damage). The shell's ledger array
   and viewer/laser.js `LEDGER` gain `body` before `blown`. Test: the 1 MW row on the 6 cm plate from 1 m: every ray
   stops at its face; 3000.0 J of the slab's 10000.0 J absorbed, the rest reflected, to 1e-9.
-- Next: build-web, publish and the GPU checks.
+- Gate green at 31983d6: fmt, clippy, clippy-wasm, tests 251 passed, 0 failed, 5 ignored.
+- Web build of 31983d6 committed with docs/branches.md's `hits` section. Next: tools/branch-viewers.sh hits from
+  ~/Projects/pixel-game-4, the cmp of the three wasm files, then viewer, pad, tank and mount checks at /b/hits/.
 - Known limits of step 2: the rest of the tick's path after a body hit is not flown; a round that enters matter
   first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
   as unbreakable (they have no `target_resistance_pa`). A bore follows one body id: a round leaving the hull into

@@ -45,7 +45,7 @@ export class GpuView {
      * as numbers: the rays' count and each ray's x0, y0, x1, y1; the hot cells' count and each one's x, y and share
      * of its melting heat; then the sweep m/s, the energy a square metre J/m², the loose stops this tick, and the
      * ledger since the start: emitted, slab's share, reflected, absorbed by ground, spent melting, conducted away,
-     * handed to the engine, left the world, J; melted, charred, kg. What the engine took of its share it tallies on
+     * handed to the engine, left the world, J; melted, charred, kg; absorbed by bodies, J. What the engine took of its share it tallies on
      * the GPU (`take_beam_j`), read where the heat pass is read.
      * @param {number} x
      * @param {number} y
