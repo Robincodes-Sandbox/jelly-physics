@@ -194,10 +194,8 @@ pub fn rays(m: &impl Matter, (x, y): (f32, f32), energy_j: f64) -> (Vec<f32>, f6
         .map(|(px, py)| cell(m, px, py))
         .filter(|c| matches!(c.kind, Kind::Ground | Kind::Grains))
         .collect();
-    let debris = |c: &Cell| {
-        c.kind == Kind::Grains
-            && touched.iter().any(|g| g.kind == Kind::Ground && m.props(g.material).and_then(|p| p.debris) == Some(c.material))
-    };
+    let debris =
+        |c: &Cell| c.kind == Kind::Grains && touched.iter().any(|g| g.kind == Kind::Ground && m.props(g.material).and_then(|p| p.debris) == Some(c.material));
     let seat = touched.iter().filter(|c| !debris(c)).filter_map(|&c| resistance(m, c)).reduce(f64::min);
     let mut rays = vec![Ray { energy: energy_j / RAYS as f64, ..Ray::default() }; RAYS];
     let mut pool = 0.0;
