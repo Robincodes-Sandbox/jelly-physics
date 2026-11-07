@@ -49,7 +49,15 @@ column is mostly the paddle's own displacement, so it reads small and slow (a no
 count (26,600 particles at every sample, outflow 0 kg); the paddle is not in the ledger (it never falls out and it
 has no matter of its own to the solver).
 
-Still open: the stills for Robin (below), the gate, the wasm, the published viewer check.
+Done after the measurement: gate green (247 passed, 0 failed, 5 ignored) at c0a5a65, wasm rebuilt and committed, published
+with `tools/branch-viewers.sh twinpeaks` (the three wasm files cmp equal to origin/twinpeaks). `tools/viewer-check.mjs`
+cannot run at `?twinpeaks` (it clicks water, which this palette lacks), so it was run on the plain
+`/b/twinpeaks/` (pour 0 to 1048 particles, keys ok) and `tools/twinpeaks-check.mjs` passes on the mode. New
+`tools/twinpeaks-sea.mjs` reads the paddle from `body_trace()` in the browser: 6 s, x 8.0 to 20.0 px (span 12, as the
+path), peak 0.23 m/s, no page errors. Stills in ~/Movies/jelly-twinpeaks: `purplesea-swell.png`,
+`purplesea-swell-full.png` (2560 x 1440 viewport; there is no fullscreen control), `steam-plume.png` (retaken). The
+full still caught the sea at a calm moment about 9 s in (swell about 2 px at that column); the series, not the
+still, is the measure. Steam-plume look change (hot shimmer) still proposed, not done.
 
 Robin, voice note 6 Nov: "for Twin Peaks mode, which will be a URL parameter, there's only four materials. There's the
 weird corn stuff. There's oil, there is coffee, and something else." The fourth was left to us: Douglas fir.
