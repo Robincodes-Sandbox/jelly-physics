@@ -4,6 +4,7 @@
 //! through the bodies' paths, and what they hand it comes back as the next tick's knock. Glue only.
 
 use crate::GpuView;
+use crate::figure_world::{Record, matter_force};
 use crate::strike::World;
 use jp_base::dmath;
 use jp_bodies::{KG_PER_UNIT, Mask, Pose};
@@ -41,25 +42,32 @@ const MUZZLE_STEP_PX: f32 = 0.5;
 const SENSED_FRESH_TICKS: f64 = 8.0;
 
 pub(crate) struct Slot {
-    body: u32,
-    figure: Figure,
+    pub(crate) body: u32,
+    pub(crate) figure: Figure,
     intent: Intent,
+    pub(crate) record: Record,
+}
+
+impl Slot {
+    pub(crate) fn new(body: u32, figure: Figure) -> Slot {
+        Slot { body, figure, intent: Intent::default(), record: Record::default() }
+    }
 }
 
 #[derive(Default)]
 pub(crate) struct Cast {
-    slots: Vec<Slot>,
+    pub(crate) slots: Vec<Slot>,
 }
 
 /// The game's matter with the other bodies near the figure as ground under it (a tank's roof), read only. Other
 /// figures are not ground: two put down in one place would each lift the other out of it, up to the sky.
-struct Footing<'a> {
-    world: World<'a>,
-    near: Vec<(Pose, Mask)>,
+pub(crate) struct Footing<'a> {
+    pub(crate) world: World<'a>,
+    pub(crate) near: Vec<(Pose, Mask)>,
 }
 
 /// Whether body mask `m` at pose `p` covers world point (wx, wy), m, on `s` m pixels.
-fn covers(p: &Pose, m: &Mask, s: f32, wx: f32, wy: f32) -> bool {
+pub(crate) fn covers(p: &Pose, m: &Mask, s: f32, wx: f32, wy: f32) -> bool {
     let (dx, dy) = (wx - p.x_m, wy - p.y_m);
     let (lx, ly) = (dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos);
     m.at((lx / s).floor() as i32, (ly / s).floor() as i32) != 0
@@ -110,13 +118,13 @@ impl Matter for Footing<'_> {
 }
 
 /// A puppet's mask, a colour per cell, and its frame's origin, m.
-type Drawn = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
+pub(crate) type Drawn = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
 
 /// The figure's pose as a body mask in a fixed frame round its feet, wide enough for it lying either way, with the
 /// frame's origin, m, and a colour per cell. Its mass is the figure's to the microgram. Cells over ground or grains in
 /// `m` are left out: the box stands on them, and a sole or a knee drawn into the sand would push it aside each tick
 /// until the figure stood in a hole of its own digging.
-fn puppet_mask(f: &Figure, wood: u16, s: f32, m: &impl Matter) -> Option<Drawn> {
+pub(crate) fn puppet_mask(f: &Figure, wood: u16, s: f32, m: &impl Matter) -> Option<Drawn> {
     let ch: &Character = f.character();
     let feet = f.controller().feet_m();
     let reach_px = (ch.skeleton.height_m / s).ceil() as i32 + MARGIN_PX;
@@ -177,8 +185,14 @@ impl GpuView {
         let s = self.sim.settings.pixel_size_m;
         let Some(wood) = self.cast.slots.first().and_then(|slot| self.sim.table.id(&slot.figure.character().figure.material)) else { return };
         let mut slots = std::mem::take(&mut self.cast.slots);
+        self.hit_by_bodies(&mut slots);
+        let mut reactions = Vec::new();
         slots.retain_mut(|slot| {
             let Some(knock) = self.sim.bodies.take_puppet(slot.body) else { return false };
+            let pushed = self.bodies.puppet_ns.remove(&slot.body).unwrap_or_default();
+            let force_n = matter_force(&slot.figure, pushed, self.tick_s);
+            (slot.record.knock_ns, slot.record.push_ns) = (knock, pushed);
+            slot.record.held_ns = [force_n[0] * self.tick_s, force_n[1] * self.tick_s];
             let height = slot.figure.character().skeleton.height_m;
             let feet = slot.figure.controller().feet_m();
             let near: Vec<(Pose, Mask)> = self
@@ -194,7 +208,8 @@ impl GpuView {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let foot = Footing { world, near };
             slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
-            slot.figure.step(&foot, slot.intent, Push { force_n: [0.0, 0.0], impulse_n_s: knock });
+            slot.figure.step(&foot, slot.intent, Push { force_n, impulse_n_s: knock });
+            reactions.extend(GpuView::react_feet(slot, &foot, s));
             let drawn = puppet_mask(&slot.figure, wood.0, s, &foot);
             drop(foot);
             if let Some((mask, colours, origin)) = drawn {
@@ -203,6 +218,7 @@ impl GpuView {
             true
         });
         self.cast.slots = slots;
+        jp_scene::bodies::react(&mut self.live, s, &reactions);
     }
 
     fn slot(&mut self, id: u32) -> Option<&mut Slot> {
@@ -222,11 +238,8 @@ impl GpuView {
             return -1;
         }
         let s = self.sim.settings.pixel_size_m;
-        let b = jp_play::toy_factor(jp_play::world_scale_of(self.sim.settings.play_pixel_m));
-        let Ok(ch) = Character::builtin().and_then(|c| c.at_scale(b)) else { return -1 };
-        let Ok(mut figure) = Figure::new(&ch, &self.sim.table, s, self.tick_s) else { return -1 };
-        let Some(wood) = self.sim.table.id(&ch.figure.material) else { return -1 };
-        let room_ns = ch.figure.knock_max_m_s * figure.mass_kg();
+        let Some((mut figure, wood, room_ns)) = self.new_figure() else { return -1 };
+        let height = figure.character().skeleton.height_m;
         let drawn = {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let foot = Footing { world, near: Vec::new() };
@@ -243,15 +256,15 @@ impl GpuView {
                 yi -= 1;
             }
             // At a step's edge the box does not fit on the column's ground: it is put on the higher side.
-            let most = (UNSTICK_SHARE * ch.skeleton.height_m / s).ceil() as i32;
+            let most = (UNSTICK_SHARE * height / s).ceil() as i32;
             let placed = yi > 0
                 && (figure.place(&foot, [(xi as f32 + 0.5) * s, yi as f32 * s], facing)
                     || (figure.unstick(&foot, most) && figure.place(&foot, figure.controller().feet_m(), facing)));
-            if placed { puppet_mask(&figure, wood.0, s, &foot) } else { None }
+            if placed { puppet_mask(&figure, wood, s, &foot) } else { None }
         };
         let Some((mask, colours, origin)) = drawn else { return -1 };
         let Some(body) = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room_ns) else { return -1 };
-        self.cast.slots.push(Slot { body, figure, intent: Intent::default() });
+        self.cast.slots.push(Slot::new(body, figure));
         body as i32
     }
 
@@ -297,7 +310,7 @@ impl GpuView {
 
     /// A shot of gun `gun` (`GpuView::guns`' order) from figure `id`'s near hand along its aim, starting at the first
     /// point clear of its own silhouette. Returns that start x, y (world px), the aim (rad from +x, anticlockwise) and
-    /// the shot's momentum, N s; empty for no figure or one that is not on its feet. The figure takes no recoil yet.
+    /// the shot's momentum, N s; empty for no figure or one that is not on its feet. The figure takes the recoil.
     pub fn character_fire(&mut self, id: u32, gun: u32) -> Vec<f32> {
         let s = self.sim.settings.pixel_size_m;
         let Some(slot) = self.cast.slots.iter().find(|x| x.body == id) else { return Vec::new() };
@@ -323,6 +336,14 @@ impl GpuView {
             return Vec::new();
         }
         let j = self.fire(gun, x, y, a);
+        // The recoil: the shot's momentum back along the aim, into the figure's hand as any knock (#300).
+        let recoil = [-j * cos, -j * sin];
+        if j.is_finite() && j > 0.0 {
+            self.sim.bodies.impulse_at(id, r.hand_m, recoil);
+            if let Some(slot) = self.slot(id) {
+                slot.record.recoil_ns = recoil;
+            }
+        }
         vec![x, y, a, j]
     }
 

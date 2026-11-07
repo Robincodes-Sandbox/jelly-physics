@@ -15,6 +15,7 @@ import { STARTS, LAYOUTS, apply } from './starts.js';
 import * as control from './control.js';
 import * as machines from './machines.js';
 import * as characters from './characters.js';
+import './figure2.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';

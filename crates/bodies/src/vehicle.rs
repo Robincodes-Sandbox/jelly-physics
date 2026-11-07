@@ -157,7 +157,7 @@ const RUN_LOW: f32 = SHOE_H + 0.12;
 pub(crate) const V_FLOOR: f64 = 0.1;
 /// Grain layer under a shoe that takes a loose-ground reaction, pixels deep. ESTIMATE: the shear band under a track
 /// is a few grain-scale cells; two pixels.
-const LAYER_PX: f32 = 2.0;
+pub const LAYER_PX: f32 = 2.0;
 
 /// What one vehicle is made of and what it is told.
 #[derive(Clone, Debug)]

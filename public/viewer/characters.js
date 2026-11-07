@@ -101,6 +101,11 @@ function state(view, id) {
 export function figure(view, x, y, facing = 1, take = true) {
   const id = view.character_spawn(x, y, facing);
   if (id < 0) return null;
+  return adopt(view, id, facing, take);
+}
+
+// Figure `id`, already in the engine (put down, or loaded: figure2.js), as a controller host.
+export function adopt(view, id, facing = 1, take = true) {
   const want = { move: 0, run: false, crouch: false, jump: false };
   let hand = null;
   const send = () => {
@@ -120,6 +125,9 @@ export function figure(view, x, y, facing = 1, take = true) {
   if (take) choose(t.key);
   return t;
 }
+
+// The live view, for the page modules beside this one.
+export function current() { return host?.view() ?? null; }
 
 // Hooks the page: `view()` the live view, `world(cx, cy)` page pixels to world pixels, `frame()` the box as
 // [x0, y0, w, ht] world pixels.
@@ -158,7 +166,9 @@ function tick() {
   const r = d?.kind === 'figure' ? d.body() : null;
   if (panel) panel.hidden = !r;
   if (!r) return;
-  const text = `${d.label}  ${r.state}  ${Math.abs(r.v[0]).toFixed(2)} m/s  ${r.grounded ? 'ground' : 'air'}  falls ${r.falls}  ${r.heightM.toFixed(2)} m ${r.kg.toFixed(2)} kg`;
+  const w = host.view()?.character_world?.(d.id);
+  const health = w && w.length ? `  health ${(w[0] * 100).toFixed(0)}%` : '';
+  const text = `${d.label}  ${w && w.length && w[0] <= 0 ? 'dead' : r.state}${health}  ${Math.abs(r.v[0]).toFixed(2)} m/s  ${r.grounded ? 'ground' : 'air'}  falls ${r.falls}  ${r.heightM.toFixed(2)} m ${r.kg.toFixed(2)} kg`;
   if (text !== lastPanel) { panel.textContent = text; lastPanel = text; }
 }
 

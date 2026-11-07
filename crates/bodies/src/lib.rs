@@ -29,7 +29,7 @@ pub use machine::{ArmSpec, DriveSpec, Form, JointKind, JointSpec, MachineSpec, P
 pub use machine_drive::{Intent, MachineState};
 pub use mask::{Mask, MassProps, Rect, rects};
 pub use turret::{TURRET, TurretSpec};
-pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
+pub use vehicle::{LAYER_PX, Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
 
 use jp_base::dmath::{DEG, tan};
 use jp_base::hash::StateHasher;
