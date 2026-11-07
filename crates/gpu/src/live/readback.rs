@@ -116,11 +116,8 @@ impl Live {
         let states = states?;
         let s = self.matter.p.s;
         let pore = &self.matter.pore;
-        let grains = parts
-            .iter()
-            .zip(&states)
-            .filter_map(|(p, st)| pore.held(p.m as u16, st.w).map(|(v, f)| [p.x[0] / s, p.x[1] / s, v, f32::from(f)]))
-            .collect();
+        let grains =
+            parts.iter().zip(&states).filter_map(|(p, st)| pore.held(p.m as u16, st.w).map(|(v, f)| [p.x[0] / s, p.x[1] / s, v, f32::from(f)])).collect();
         let fluid = parts.iter().filter(|p| pore.fluid != 0 && p.m as u16 == pore.fluid).map(|p| [p.x[0] / s, p.x[1] / s]).collect();
         Some((label, grains, fluid))
     }
@@ -156,12 +153,6 @@ impl Live {
     /// top of its `State.w` (`read_heat`'s second word), the value its material id.
     pub fn pore_fluids(&self) -> &[u16] {
         &self.matter.pore.fluids
-    }
-
-    /// With JP_PORE_PARITY set: ticks, cell words compared between 7d201c7's pore shader and slot 1 of today's, and how
-    /// many differed.
-    pub fn pore_parity(&self) -> Option<(u64, u64, u64)> {
-        self.matter.pore.parity()
     }
 
     /// Frames a copy has been waited on, for a caller that holds back its ticks when the GPU falls behind.

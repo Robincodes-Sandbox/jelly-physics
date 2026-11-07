@@ -65,10 +65,14 @@ fn main() -> Result<(), String> {
     let pouring = Input { pour: true, rows: Some(rows), material: sand.0, ..idle };
     let out = Path::new("target/sandsink");
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
-    let movies = Path::new(&std::env::var("HOME").map_err(|e| e.to_string())?).join("Movies/jelly-wetting/after");
+    let movies = match std::env::var_os("JELLY_STILLS") {
+        Some(d) => d.into(),
+        None => Path::new(&std::env::var("HOME").map_err(|e| e.to_string())?).join("Movies/jelly-wetting/after"),
+    };
     std::fs::create_dir_all(&movies).map_err(|e| e.to_string())?;
     let mut csv = String::from("t_s,water_n,sand_n,under_n,mean_s,saturated_share,balance\n");
     let mut last = (0.0, 0.0);
+    let mut stripes = jp_harness::stripes::Stripes::default();
     let (mut all0, mut mass_ok, mut since) = (None, true, None::<f32>);
     let every = (hz / POUR_ROWS_PER_S).max(1);
     for k in 1..=(RUN_S * hz as f32) as u32 {
@@ -90,6 +94,7 @@ fn main() -> Result<(), String> {
             }
         }
         let (mut under, mut sum, mut sat) = (0u32, 0f64, 0u32);
+        let mut band = Vec::new();
         for (&([x, y, _, _], m), &(_, w)) in q.iter().zip(&st) {
             if m != sand.0 {
                 continue;
@@ -101,6 +106,7 @@ fn main() -> Result<(), String> {
                 under += 1;
                 sum += sv;
                 sat += u32::from(sv >= 0.95);
+                band.push((px, py, sv));
             }
         }
         let all = nw * (1 << 23) + units;
@@ -121,6 +127,7 @@ fn main() -> Result<(), String> {
         let mean = sum / f64::from(under.max(1));
         let _ = writeln!(csv, "{t:.4},{nw},{ns},{under},{mean:.4},{share:.4},{all}");
         last = (mean, share);
+        stripes = jp_harness::stripes::stripes(band);
         if t > POUR_S && under > 0 {
             // From the last time it came up to 0.95: the grains still falling in when the pour stops land dry.
             match (since, mean >= 0.95) {
@@ -143,5 +150,6 @@ fn main() -> Result<(), String> {
         last.1,
         if mass_ok { "exact" } else { "CHANGED" }
     );
+    println!("  sand under water at the end: {stripes}");
     if mass_ok && after.is_some_and(|a| a <= WITHIN_S) { Ok(()) } else { Err("sandsink failed".into()) }
 }

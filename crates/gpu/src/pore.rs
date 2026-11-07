@@ -1,7 +1,7 @@
 //! Pore liquid on the GPU (pixel-game-4#160 stages 1 and 2, #193 M1, `shaders/pore.wgsl`): a wetting liquid soaks into
 //! the grains of a row with `pore` set by Green-Ampt under a pond, drains down through them at K(theta) to field
 //! capacity, and is held in each grain's `State.w` as whole units under its fluid slot's byte, one liquid a grain. One
-//! pass of the four kernels per pore fluid, slot 1 the reference (water) first, each with its own block of the table
+//! pass of the five kernels per pore fluid, slot 1 the reference (water) first, each with its own block of the table
 //! (the (grain, liquid) pair rows, docs/adr/draft-mixture.md) and its own column credit. Encoded once a live tick, after
 //! the heat and before the sleep and the leavers, which take the liquid particles it retires. `GpuMatter::step` has no
 //! leavers and does not run it.
@@ -11,11 +11,16 @@ use crate::taken::Taken;
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::World;
 
+/// The share-out's CPU twin (pore_share.wgsl), held to by its tests.
+#[cfg(test)]
+#[path = "pore_share.rs"]
+mod share;
+
 /// Words a cell keeps and words a material's row (pore.wgsl `NW`, `ROWW`).
 const NW: u32 = 10;
 const ROWW: usize = 12;
 /// Words a particle's entry in its cell's list takes (pore.wgsl `LINKW`, ADR 0109).
-const LINKW: u32 = 4;
+const LINKW: u32 = 5;
 /// A pixel of liquid in units (pore.wgsl `U`): 2^23, so a grain's porosity of it fits the word's low 24 bits.
 pub const UNITS_PER_PIXEL: f32 = 8_388_608.0;
 /// The reference fluid's (water's) byte in `State.w`: slot 1. Slot f is f << 24.
@@ -27,6 +32,8 @@ const HOLDS: f32 = 255.0;
 /// The presence buffer's words (pore_arm.wgsl): the marks, then from FULL the full workgroups of clear, gather and column.
 const FULL: usize = 16;
 const PRES_WORDS: usize = 24;
+/// Kernels a slot's pass dispatches (pore_arm.wgsl `KERNELS`): clear, gather, column, spread, apply.
+const KERNELS: u32 = 5;
 
 pub(crate) struct Pore {
     /// Off where no row holds pore liquid.
@@ -44,21 +51,6 @@ pub(crate) struct Pore {
     pub fluids: Vec<u16>,
     /// Per slot byte, 0 for dry, the stain view.wgsl `stain_of` reads (`stains`).
     pub stains: [u32; MAX_FLUIDS + 1],
-    /// With JP_PORE_PARITY set (native only): 7d201c7's shader and slot 1's clear, gather and column run every tick into
-    /// cells of their own, read back and compared word for word (docs/adr/draft-mixture.md, "Water gives today's results
-    /// exactly").
-    parity: Option<Parity>,
-}
-
-struct Parity {
-    ops: Vec<Op>,
-    old: wgpu::Buffer,
-    new: wgpu::Buffer,
-    bytes: u64,
-    primed: bool,
-    ticks: u64,
-    words: u64,
-    differ: u64,
 }
 
 /// The rows pore.wgsl reads for the reference fluid (`[pore] reference`, water), row 0 the header: per material id its
@@ -178,17 +170,18 @@ impl Pore {
             marks[FULL + 2 * j..FULL + 2 * j + 2].copy_from_slice(&full(g));
         }
         let pres = gpu.storage_init("pore presence", bytemuck::cast_slice(&marks));
-        let m = gpu.module("pore", include_str!("shaders/pore.wgsl"), 7);
-        let (clear, gather, column, apply) = (gpu.pipe(&m, "clear"), gpu.pipe(&m, "gather"), gpu.pipe(&m, "column"), gpu.pipe(&m, "apply"));
+        let m = gpu.module("pore", &[include_str!("shaders/pore.wgsl"), include_str!("shaders/pore_share.wgsl")].concat(), 7);
+        let (clear, gather, column) = (gpu.pipe(&m, "clear"), gpu.pipe(&m, "gather"), gpu.pipe(&m, "column"));
+        let (spread, apply) = (gpu.pipe(&m, "spread"), gpu.pipe(&m, "apply"));
         let mut ops = Vec::new();
         // Per fluid: a: its block's first row, b: rows a block, c: its slot (the byte in State.w), d: its credit's first column.
         let cfg_of = |k: u32| Cfg { nx, ny, n: 0, a: k * block_rows as u32, b: block_rows as u32, c: k + 1, d: k * nx, e: 0 };
         let later = fluids.len().saturating_sub(1) as u32;
-        let args = (later > 0).then(|| gpu.indirect_args_n("pore args", 4 * later));
+        let args = (later > 0).then(|| gpu.indirect_args_n("pore args", KERNELS * later));
         for k in 0..fluids.len() as u32 {
             let b = gpu.bind(&m, cfg_of(k), params, &[parts, state, &cellw, &cols, &tab, &pres, &links]);
             let each = |j: u32, g| match args {
-                Some(a) if k > 0 => crate::kernels::Dispatch::IndirectAt(a, u64::from(((k - 1) * 4 + j) * 16)),
+                Some(a) if k > 0 => crate::kernels::Dispatch::IndirectAt(a, u64::from(((k - 1) * KERNELS + j) * 16)),
                 _ => g,
             };
             if k == 1
@@ -202,14 +195,14 @@ impl Pore {
             ops.push(Op { pipe: clear, bind: b, groups: each(0, gc) });
             ops.push(Op { pipe: gather, bind: b, groups: each(1, gg) });
             ops.push(Op { pipe: column, bind: b, groups: each(2, gl) });
-            ops.push(Op { pipe: apply, bind: b, groups: each(3, gg) });
+            ops.push(Op { pipe: spread, bind: b, groups: each(3, gg) });
+            ops.push(Op { pipe: apply, bind: b, groups: each(4, gg) });
         }
-        let parity = parity(gpu, (params, parts, state, &tab, &pres, &links), cells, capacity, (&m, cfg_of(0))).filter(|_| on);
         let held = Held::new(&rows, block_rows, &fluids);
         let fluid = fluids.first().map_or(0, |f| f.0);
         let stains = stains(table, &fluids);
         let fluids = fluids.iter().map(|f| f.0).collect();
-        Pore { on, tab, block: block_rows, dt: 0.0, ops, held, fluid, fluids, stains, parity }
+        Pore { on, tab, block: block_rows, dt: 0.0, ops, held, fluid, fluids, stains }
     }
 
     /// A grain's saturation S from its density excess `d` if it holds the reference liquid (slot 1), None for a
@@ -235,64 +228,7 @@ impl Pore {
                 gpu.queue.write_buffer(&self.tab, (k * self.block * ROWW * 4) as u64, bytemuck::bytes_of(&dt_s));
             }
         }
-        if let Some(p) = &mut self.parity {
-            p.compare(gpu);
-            gpu.encode(pass, &p.ops);
-        }
         gpu.encode(pass, &self.ops);
-    }
-
-    /// The parity check's tally: ticks compared, cell words compared, words that differed.
-    pub fn parity(&self) -> Option<(u64, u64, u64)> {
-        self.parity.as_ref().map(|p| (p.ticks, p.words, p.differ))
-    }
-}
-
-/// The parity check's kernels, with JP_PORE_PARITY set on a native build: 7d201c7's shader and the new one's slot 1,
-/// clear, gather and column each, into cells and column credits of their own.
-/// The new shader's gather writes the live lists, which the live clear empties after it.
-#[allow(clippy::type_complexity, reason = "the buffers both shaders bind, in their order")]
-fn parity(gpu: &mut Gpu, bufs: (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer), cells: (u32, u32), capacity: u32, new: (&crate::kernels::Module, Cfg)) -> Option<Parity> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (gpu, bufs, cells, capacity, new);
-        None
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::env::var_os("JP_PORE_PARITY")?;
-        let (params, parts, state, tab, pres, links) = bufs;
-        let (nx, ny) = cells;
-        let bytes = 4 * u64::from(NW * nx * ny);
-        let (old, newc) = (gpu.storage("pore parity old", bytes), gpu.storage("pore parity new", bytes));
-        let (oc, nc) = (gpu.storage("pore parity old cols", 4 * u64::from(nx)), gpu.storage("pore parity new cols", 4 * u64::from(nx)));
-        let om = gpu.module("pore 7d201c7", include_str!("shaders/pore_7d201c7.wgsl"), 5);
-        let ob = gpu.bind(&om, Cfg { nx, ny, n: 0, a: 0, b: 0, c: 0, d: 0, e: 0 }, params, &[parts, state, &old, &oc, tab]);
-        let nb = gpu.bind(new.0, new.1, params, &[parts, state, &newc, &nc, tab, pres, links]);
-        let mut ops = Vec::new();
-        for (m, b) in [(&om, ob), (new.0, nb)] {
-            ops.push(Op { pipe: gpu.pipe(m, "clear"), bind: b, groups: groups(NW * nx * ny) });
-            ops.push(Op { pipe: gpu.pipe(m, "gather"), bind: b, groups: groups(capacity) });
-            ops.push(Op { pipe: gpu.pipe(m, "column"), bind: b, groups: groups(nx) });
-        }
-        Some(Parity { ops, old, new: newc, bytes, primed: false, ticks: 0, words: 0, differ: 0 })
-    }
-}
-
-impl Parity {
-    /// Compares last tick's cells, old against new; the first call has nothing to compare.
-    fn compare(&mut self, gpu: &Gpu) {
-        let (Ok(a), Ok(b)) = (gpu.read(&self.old, self.bytes), gpu.read(&self.new, self.bytes)) else { return };
-        if !self.primed {
-            self.primed = true;
-            return;
-        }
-        self.ticks += 1;
-        self.words += self.bytes / 4;
-        self.differ += a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| x != y).count() as u64;
-        if self.ticks.is_multiple_of(60) {
-            eprintln!("pore parity: {} ticks, {} cell words compared, {} differ", self.ticks, self.words, self.differ);
-        }
     }
 }
 
@@ -305,7 +241,11 @@ pub(crate) struct Held {
 
 impl Held {
     fn new(rows: &[[f32; ROWW]], block_rows: usize, fluids: &[MaterialId]) -> Held {
-        let sat = rows.chunks(block_rows.max(1)).take(fluids.len()).map(|b| b.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect()).collect();
+        let sat = rows
+            .chunks(block_rows.max(1))
+            .take(fluids.len())
+            .map(|b| b.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect())
+            .collect();
         Held { sat, fluids: fluids.iter().map(|f| f.0).collect() }
     }
 
@@ -385,8 +325,20 @@ mod tests {
             let Some(p) = m.pore.filter(|_| m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) else { continue };
             let Some((_, base)) = taken.of(id) else { continue };
             let ks = m.permeability_m2 * water.density_kg_m3 * settings.gravity_m_s2 / water.viscosity_pa_s.max(1e-6);
-            rows[id as usize] =
-                [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, p.suction_m, ks, p.field_capacity(ks), base, water.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
+            rows[id as usize] = [
+                1.0,
+                p.porosity,
+                p.residual,
+                p.vg_alpha_per_m,
+                p.vg_n,
+                p.suction_m,
+                ks,
+                p.field_capacity(ks),
+                base,
+                water.density_kg_m3 / taken.rho_ref,
+                0.0,
+                0.0,
+            ];
             for to in [m.phase.lo_to, m.phase.hi_to].into_iter().flatten() {
                 let t = table.get(to);
                 if t.is_some_and(|t| t.pore.is_none() && t.boil_c.is_none() && t.soluble_in.is_none()) {
@@ -496,6 +448,7 @@ mod tests {
         }
         assert!(src.contains(&format!("const HOLDS: u32 = {}u;", super::HOLDS)));
         assert!(arm.contains(&format!("const FULL: u32 = {}u;", super::FULL)));
+        assert!(arm.contains(&format!("const KERNELS: u32 = {}u;", super::KERNELS)));
         assert!(src.contains(&format!("const NW: u32 = {}u;", super::NW)));
         assert!(src.contains(&format!("const LINKW: u32 = {}u;", super::LINKW)));
         let view = include_str!("shaders/view.wgsl");
