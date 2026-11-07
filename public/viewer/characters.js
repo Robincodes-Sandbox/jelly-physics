@@ -16,6 +16,8 @@ const CARRIED = ['pistol', 'rifle'];
 // Where `?figure=1` puts one, as shares of the box: across from the left, on the step past the left tank; and the
 // height it is dropped from, under the box's top wall.
 const START_AT = [0.18, 0.9];
+// How long after the start a figure is still tried for, ms.
+const START_TRY_MS = 5000;
 // The controller's mark stands this far above a host's row y, px (control.js `tick`); a figure's row y is set so the
 // mark sits just over its head.
 const MARK_PX = 14;
@@ -28,6 +30,7 @@ const FIGURE_AT_START = new URLSearchParams(location.search).get('figure') === '
 let host = null;
 let made = 0;
 let startPending = false;
+let startedAt = 0;
 let lastPointer = null;
 let panel = null;
 let lastPanel = '';
@@ -131,14 +134,15 @@ export function mount(view, world, frame) {
 }
 
 // A new start: `?figure=1` puts one down once the engine has run a tick.
-export function started() { startPending = FIGURE_AT_START; }
+export function started() { startPending = FIGURE_AT_START; startedAt = performance.now(); }
 
 function tick() {
   const v = host?.view();
+  // The engine's copy of the matter comes back from the GPU a few frames after the start; until then it has no room.
   if (startPending && v && v.ticks() > 0) {
-    startPending = false;
     const f = host.frame();
-    if (f) figure(v, f[0] + f[2] * START_AT[0], f[1] + f[3] * START_AT[1], 1, true);
+    if (f && figure(v, f[0] + f[2] * START_AT[0], f[1] + f[3] * START_AT[1], 1, true)) startPending = false;
+    else if (performance.now() - startedAt > START_TRY_MS) startPending = false;
   }
   const d = driving();
   const r = d?.kind === 'figure' ? d.body() : null;
