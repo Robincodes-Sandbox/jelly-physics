@@ -1,7 +1,7 @@
 // The platforms start's films (pixel-game-4#224): loads ?start=platforms, does one scenario to the layout's ground,
 // takes the canvas at 10 Hz and samples the hold's ledger (`GpuView::hold_ledger`), the particles, the bodies and the
 // frame interval with every frame, then writes <out>/<scenario>.mp4 (needs ffmpeg), <scenario>.csv and a summary.
-//   edge    a rocket straight down onto the concrete platform's end, beyond its outer anchor: the end drops.
+//   edge    the rpg straight down onto the concrete platform's end, beyond its outer anchor: the end drops.
 //   bridge  a launcher grenade straight down onto the brick bridge between its piers (both halves stay), then a
 //           second nearer the east pier (the span between the two craters drops).
 //   sand    the eraser through the rock under the sand-on-rock platform's east end: the rock beyond falls and the
@@ -49,7 +49,7 @@ try {
   // top (`fire`, its gun by name), or the eraser.
   const down = -Math.PI / 2;
   const acts = {
-    edge: [[0.5, 'fire', 'rocket', px(30.5), px(18.2) + 6, down]],
+    edge: [[0.5, 'fire', 'rpg', px(30.5), px(18.2) + 6, down]],
     bridge: [[0.5, 'fire', 'launcher', px(28.5), px(26.5) + 6, down], [4.0, 'fire', 'launcher', px(33.5), px(26.5) + 6, down]],
     sand: [[0.5, 'erase', px(44.4), px(11.0), px(44.4) + 2, px(12.5)]],
   }[scenario];
@@ -64,7 +64,11 @@ try {
       await page.evaluate(([fn, ...a]) => {
         const v = globalThis.jpDebug.view();
         if (fn === 'fire') a[0] = JSON.parse(v.guns()).findIndex((g) => g.name === a[0]);
-        return v[fn](...a);
+        const r = v[fn](...a);
+        // The page steps the guns only while a host is driven, a mount is busy or something flies (viewer.js
+        // gpuFrame); a shot fired here straight at the view counts as flying until the guns' own step reads it back.
+        if (fn === 'fire' && globalThis.jpGuns) globalThis.jpGuns.inFlight = Math.max(globalThis.jpGuns.inFlight, 1);
+        return r;
       }, acts[done].slice(1));
       done++;
     }
