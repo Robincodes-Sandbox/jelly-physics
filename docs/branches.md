@@ -4,6 +4,22 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## hosefix
+
+The CPU hose pours its rate at every world scale (pixel-game-4#293), branch `hosefix` from `train`.
+
+### State
+- The viewer queues a one-tick Pour each tick it holds the hose. Over x1 the rate is under a row a tick (0.63 at x2.5),
+  and each new Pour started owing 0, so it poured nothing. The same tap poured again carries its part of a row into the
+  next tick, as the GPU's `pour_rows` carries `tap_owed`; a stopped tap's carry is dropped. Whole particles only, so
+  mass stays exact. Tests in crates/sim/src/command.rs.
+- CPU hose, water, 2 s held, brush 8: x1 960 of 979, x2.5 600 of 616, x10 304 of 305 particles (train at x2.5: 0).
+- Gate 359/0/6. screen-check (matedit's) passes at x2.5 and x10 on a local build of hosefix merged into matedit; its
+  control pour gives 144-152 particles at x2.5 and 72 at x10 in half a second, where train gave 0.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/hosefix/?gpu=0&scale=2.5 : the hose (Q) pours water.
+
 ## shapes
 
 Ticket pixel-game-4#245, branch `shapes`. Plan: docs/plans/shapes.md, ADR 0106. Includes `spawntemp` (#198) and
