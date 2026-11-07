@@ -1259,3 +1259,19 @@ Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesiv
   Open: soil/heap repose 61.78 against [30, 60] and asleep 0.973 (58.53 and all asleep before the merge), and
   snow/column top 31.38 against [25.4, 28.4] (train 21.56): compaction does not squish cohesive cells under the
   coupled solve. Plan: docs/plans/stability-140.md, "Merged with train".
+
+## matedit
+
+The material editor (#229) and the full-window view (#231). Every material's properties are editable in a floating
+window beside the materials list, checked against the table's contract and sourced bounds, saved locally, reset per
+field, per material or all, and exported or imported as data/materials.toml rows. The view fills the window; the
+tools, materials, hints and editor float over it. Try https://pixel-game-4.projects.localhost/b/matedit/ , "edit all"
+in the materials window. Plan: docs/plans/matedit.md.
+
+- Merged with train at 7ff1838a (50ea97e0) and 2af2c5e6 (52b8f801, machines and characters), 7 Nov. One constructor,
+  `new_sim_with(scene, pixel, play_pixel, table)`, under train's world scale; the editor gained train's keys
+  (compaction, pore and wetting tables, target resistance, loosens). The density floor is 0.5 kg/m3 (steam 0.598).
+- Gate 363/0/6. viewer, pad x3, tank, mount x10/x2.5, artillery, ?gpu=0 viewer, materials-check and screen-check
+  (at ?scale=1) pass. mount-check's turret click moved off the materials window.
+- Open: the CPU hose pours nothing over x1 (#293, train's too); the phone top bar overflows at 390 px (#294, train's
+  too).
