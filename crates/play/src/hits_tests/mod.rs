@@ -32,6 +32,12 @@ impl Matter for Open {
     fn body_share(&self, id: u32) -> f32 {
         self.bodies.share_of(id)
     }
+    fn body_state(&self, id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
+        self.bodies.get(id).map(|(b, p)| (b.mass, p))
+    }
+    fn body_mask(&self, id: u32) -> Option<&jp_bodies::Mask> {
+        self.bodies.get(id).map(|(b, _)| &b.mask)
+    }
     fn body_lodge(&mut self, id: u32, (x, y): (f32, f32), units: u64) -> Option<u32> {
         let settings = self.damage.as_ref()?;
         self.bodies.lodge(&self.table, settings, id, [x * self.s, y * self.s], units).ok()
