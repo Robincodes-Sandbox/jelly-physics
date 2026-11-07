@@ -1140,3 +1140,14 @@ ice tower stands instead of creeping and slumping like foam. 32 px ice tower: cr
 flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
 0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
 switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
+
+## sprayer
+
+#191, ADR 0115: a lava sprayer, from `weaponscale` (merges after it). Hold fire for a narrow lava stream at a set
+power and width: [ ] (pad d-pad left/right) set the width 1 to 8 px, - = the power, the readout gives width, kg/s and
+N. On the tank it is slot 4; in the weapons tool (X, click to place a turret) it is 0. Flow, speed and width follow
+ADR 0110 (flow k^2.5, force k^3, reach the same px). A stream now starts two solver cells clear of the muzzle: from a
+pixel out the projection dragged it to 61% of its speed against the body's faces, so it reached about 60% of the
+drag-free range (hoses too). tools/sprayer-check.mjs: mass put out within a row of the set flow, reach within 1.5% of
+the law, at x1, x2.5 and x10. Try https://pixel-game-4.projects.localhost/b/sprayer/?start=empty&scale=2.5 .
+Plan: docs/plans/sprayer.md.
