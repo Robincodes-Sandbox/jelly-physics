@@ -40,7 +40,7 @@ impl Game {
             .map(|l| format!(r#"{{"host":{},"at":[{:.2},{:.2}],"struck":{},"t_s":{:.3}}}"#, l.host, l.at[0], l.at[1], l.struck.map_or(-1, i64::from), l.t_s))
             .collect();
         format!(
-            r#"{{"mode":"{}","phase":"{}","left_s":{:.3},"winner":{},"current":{},"turn":{},"clock_s":{:.3},"aim_s":{},"seats":[{}],"log":[{}],"landings":[{}]}}"#,
+            r#"{{"mode":"{}","phase":"{}","left_s":{:.3},"winner":{},"current":{},"turn":{},"clock_s":{:.3},"aim_s":{},"body_m_s":{:.4},"matter_m_s":{:.4},"seats":[{}],"log":[{}],"landings":[{}]}}"#,
             if self.mode == Mode::Turns { "turns" } else { "realtime" },
             phase,
             left_s,
@@ -49,6 +49,8 @@ impl Game {
             self.turn_n,
             self.clock_s,
             self.turns.aim_s,
+            self.body_m_s,
+            self.matter_m_s,
             seats.join(","),
             log.join(","),
             landings.join(",")

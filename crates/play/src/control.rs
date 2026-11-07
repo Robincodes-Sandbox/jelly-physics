@@ -1,4 +1,4 @@
-//! Who drives a controllable (pixel-game-4#273, ADR 0110): every host in the world (a tank, a placed turret; later a
+//! Who drives a controllable (pixel-game-4#273, ADR 0111): every host in the world (a tank, a placed turret; later a
 //! character #271 and a machine #272) is told what to do by one controller, each tick, as an [`Intent`]: the player's
 //! keys, pad and pointer ([`Player`], filled in by the page), or a machine ([`crate::cpu::Cpu`]). The page applies an
 //! intent the same way whoever made it, so a CPU tank fires through the same mount, reload and recoil as the player's.

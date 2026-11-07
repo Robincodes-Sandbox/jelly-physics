@@ -1,4 +1,4 @@
-//! The game loop and its controllers on the page (pixel-game-4#273, #274, ADR 0110): jp-play's `Game` over this
+//! The game loop and its controllers on the page (pixel-game-4#273, #274, ADR 0111): jp-play's `Game` over this
 //! world's hosts. The page seats each host as the player's or the CPU's, picks real time or turns, sends the player's
 //! intent through `player_input` and asks `game_tick` each engine tick for every seat's; it applies them through the
 //! hosts' mounts (public/viewer/match.js). The CPU's preview is the engine's own (`strike::World`). Glue only.

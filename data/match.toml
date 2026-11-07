@@ -1,4 +1,4 @@
-# The game loop and the CPU player (pixel-game-4#273, #274, ADR 0110; jp-play game.rs and cpu.rs). Every number here is
+# The game loop and the CPU player (pixel-game-4#273, #274, ADR 0111; jp-play game.rs and cpu.rs). Every number here is
 # a GAME CHOICE: how long a turn is and how good the machine is are the game's to set, not measurements.
 
 [turns]
@@ -45,10 +45,13 @@ lay_trim_max_deg = 3.0
 # A pause before it starts, and the longest it holds the trigger for its mount to fire (a reload under way).
 think_s = 0.6
 fire_wait_s = 5.0
-# With no plan landing on the target it drives toward it for `move_s` and searches again, `moves_max` times a turn at
-# most; then it fires the best it has.
+# With no plan landing on the target it drives for `move_s` and searches again, `moves_max` times a turn at most; then
+# it fires the best it has.
 move_s = 1.5
 moves_max = 3
+# A move toward the target that has run the worse for it, or has tipped the hull past this from level (climbing a body
+# or a wall), deg, is stopped, and the next goes back the other way.
+move_tilt_max_deg = 22.0
 # The weapons it searches, by name in its host's loadout (data/mounts.toml; a name the host lacks is passed over), in
 # order: the first whose best lands on the target is fired, else the best of them. The main gun is all but straight at the field's ranges; the
 # micromissile's motor lobs it over a ridge the gun cannot see past.

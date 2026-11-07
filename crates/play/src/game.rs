@@ -1,4 +1,4 @@
-//! The game loop over the controllers (pixel-game-4#274, ADR 0110): a seat per host, each with its controller and
+//! The game loop over the controllers (pixel-game-4#274, ADR 0111): a seat per host, each with its controller and
 //! team, and two ways to play. Real time, the default: every seat acts every tick. Turns: the seat whose turn it is
 //! aims within `aim_s` and fires, the world runs until it settles (nothing in flight, the bodies and the matter calm
 //! for `quiet_s`, `settle_max_s` at most), and the next seat in order has its turn. A seat's health is the share of
@@ -121,6 +121,9 @@ pub struct Game {
     tracks: Vec<Track>,
     aimed_s: f32,
     calm: bool,
+    /// What the settle last read: the fastest body awake and the fastest matter, m/s.
+    pub body_m_s: f32,
+    pub matter_m_s: f32,
 }
 
 impl Game {
@@ -140,6 +143,8 @@ impl Game {
             tracks: Vec::new(),
             aimed_s: 0.0,
             calm: false,
+            body_m_s: 0.0,
+            matter_m_s: 0.0,
         })
     }
 
@@ -277,7 +282,8 @@ impl Game {
             q.out = q.out || q.view.is_none() || q.health <= 0.0;
         }
         let calm = self.turns.calm_body_m_s * k.max(0.0).sqrt();
-        self.calm = bodies.iter().all(|(_, p)| p.sleeping || p.vx_m_s.hypot(p.vy_m_s) < calm);
+        self.body_m_s = bodies.iter().filter(|(_, p)| !p.sleeping).map(|(_, p)| p.vx_m_s.hypot(p.vy_m_s)).fold(0.0, f32::max);
+        self.calm = self.body_m_s < calm;
     }
 
     /// One tick of `now.dt`: the phase moves on, then every seat's controller is asked for its intent, held where it
@@ -312,6 +318,7 @@ impl Game {
     }
 
     fn phases(&mut self, in_flight: bool, vmax_m_s: f32, k: f32, dt: f32) {
+        self.matter_m_s = vmax_m_s;
         let seated: Vec<u32> = self.seats.iter().filter(|q| q.team != 0).map(|q| q.team).collect();
         let mut left: Vec<u32> = self.seats.iter().filter(|q| q.team != 0 && !q.out).map(|q| q.team).collect();
         left.sort_unstable();

@@ -1,4 +1,4 @@
-//! The first CPU player (pixel-game-4#273, ADR 0110): it picks the nearest enemy host, searches its weapons'
+//! The first CPU player (pixel-game-4#273, ADR 0111): it picks the nearest enemy host, searches its weapons'
 //! elevation and charge with the engine's own preview (`Oracle`, the arc the shot will fly) for a shot on the target,
 //! spoils the plan by a draw of its error (`spread_m` at the target's range, the page's slider: what makes it
 //! beatable), lays the gun and fires through the same mount as the player. With no plan on the target it drives toward
@@ -31,6 +31,7 @@ pub struct CpuRow {
     pub fire_wait_s: f32,
     pub move_s: f32,
     pub moves_max: u32,
+    pub move_tilt_max_deg: f32,
     pub weapons: Vec<String>,
 }
 
@@ -79,6 +80,9 @@ pub struct Cpu {
     pub step: Step,
     clock_s: f32,
     moves: u32,
+    /// The best score before its last move, px, and whether that move ended tipped too far.
+    moved_from: Option<f32>,
+    tipped: bool,
     target: Option<(u32, [f32; 2])>,
     /// The elevation it lays at, the plan's with its error.
     lay_e: f32,
@@ -102,6 +106,8 @@ impl Cpu {
             step: Step::Think,
             clock_s: 0.0,
             moves: 0,
+            moved_from: None,
+            tipped: false,
             target: None,
             lay_e: 0.0,
             trim: 0.0,
@@ -196,8 +202,14 @@ impl Cpu {
                 let Some(best) = best else { return self.go(Step::Done) };
                 self.plan = Some(best.clone());
                 if !best.on_target && self.moves < self.row.moves_max {
-                    self.moves += 1;
-                    self.throttle = ((want[0] - me.centre[0]) * me.facing).signum();
+                    // Toward the target first; back the other way once a move made it worse or tipped it up.
+                    let worse = self.moved_from.is_some_and(|was| best.score_px > was);
+                    self.throttle = match self.moved_from {
+                        None => ((want[0] - me.centre[0]) * me.facing).signum(),
+                        Some(_) if worse || self.tipped => -self.throttle,
+                        Some(_) => self.throttle,
+                    };
+                    (self.moves, self.moved_from, self.tipped) = (self.moves + 1, Some(best.score_px.min(self.moved_from.unwrap_or(f32::MAX))), false);
                     return self.go(Step::Move);
                 }
                 let (e, power) = self.spoil(me, &best, seen.pixel_m);
@@ -207,7 +219,9 @@ impl Cpu {
                 self.go(Step::Lay);
             }
             Step::Move => {
-                if self.clock_s >= self.row.move_s {
+                let tilt = wrap(me.hull_rad).abs().min(wrap(me.hull_rad - std::f32::consts::PI).abs());
+                self.tipped = tilt > self.row.move_tilt_max_deg.to_radians();
+                if self.clock_s >= self.row.move_s || self.tipped {
                     self.throttle = 0.0;
                     self.search = Some(Search::new(&self.row, me, self.searched.clone(), seen.pixel_m));
                     self.go(Step::Search);
@@ -259,7 +273,7 @@ impl Controller for Cpu {
             return self.intent.held();
         }
         if seen.new_turn || self.step == Step::Idle {
-            self.moves = 0;
+            (self.moves, self.moved_from, self.tipped) = (0, None, false);
             self.go(Step::Think);
         }
         self.clock_s += seen.dt;
@@ -269,7 +283,7 @@ impl Controller for Cpu {
         self.advance(seen, oracle);
         // In real time a fired shot is followed by the next once it has thought again.
         if self.step == Step::Done && seen.real_time && self.clock_s >= self.row.think_s {
-            self.moves = 0;
+            (self.moves, self.moved_from, self.tipped) = (0, None, false);
             self.go(Step::Think);
         }
         Intent {

@@ -1,4 +1,4 @@
-// The match (pixel-game-4#273, #274, ADR 0110): who controls each tank, the player or the CPU, and how the game is
+// The match (pixel-game-4#273, #274, ADR 0111): who controls each tank, the player or the CPU, and how the game is
 // played, in real time (the default) or in turns. The rules are the engine's (jp-play game.rs, cpu.rs through
 // `GpuView::game_*`); this file seats the hosts, carries every controller's intent to the hosts' mounts and shows the
 // match. The player's commands from control.js come through `player`: as the game's Player they pass as they came
