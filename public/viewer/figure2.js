@@ -6,7 +6,9 @@ import { adopt, current } from './characters.js';
 const KEY = 'jelly-figures';
 // `character_world`'s numbers, in order.
 const WORLD = ['health', 'hitMS', 'knockX', 'knockY', 'pushX', 'pushY', 'heldX', 'heldY', 'contactX', 'contactY',
-  'reactionX', 'reactionY', 'loose', 'layerKg', 'surroundPx', 'bodiesX', 'bodiesY', 'recoilX', 'recoilY'];
+  'reactionX', 'reactionY', 'loose', 'layerKg', 'surroundPx', 'bodiesX', 'bodiesY', 'recoilX', 'recoilY',
+  'hitX', 'hitY', 'hitDvX', 'hitDvY', 'hits', 'borneX', 'borneY',
+  'spareX', 'spareY'];
 
 function world(id) {
   const v = current();

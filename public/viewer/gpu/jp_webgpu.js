@@ -220,8 +220,9 @@ export class GpuView {
      * Figure `id` and the world, its last tick: health (1 to 0), the hardest change of speed (m/s), the knock its
      * puppet took x, y, the matter's push measured x, y and held x, y, what the ground gave the box x, y, what the
      * grains under it took x, y (all N s), the loose share of its support, the grains' layer (kg), the ground's mean
-     * height either side (world px, NaN for none), the bodies' push x, y and the last recoil x, y (N s). Empty for no
-     * figure.
+     * height either side (world px, NaN for none), the bodies' push x, y and the last recoil x, y (N s), the last knock
+     * x, y (N s), its tick's change of speed x, y (m/s), the count of knocked ticks and the matter's push the ground
+     * bore x, y and what went back to the matter round it x, y (N s). Empty for no figure.
      * @param {number} id
      * @returns {Float32Array}
      */

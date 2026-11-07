@@ -7,6 +7,7 @@ pub mod figure;
 pub mod gait;
 pub mod ground;
 pub mod harm;
+pub mod held;
 pub mod ik;
 pub mod inertial;
 pub mod lying;

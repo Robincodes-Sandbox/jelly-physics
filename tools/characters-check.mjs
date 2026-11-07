@@ -3,8 +3,8 @@
 // b = 0.25, ADR 0107): `?figure=1` puts one down and takes it; on the flat past the ditch a second walks right over
 // rock and onto the sand pit at walk_m_s sqrt b; it jumps to (J/m)^2 / 2g; a third, driven from the page, fires its
 // pistol at it, and the round's impulse through the hits path knocks it past the capture point: it falls, lies, and is
-// back on its feet getup_s sqrt b after it starts up. Stills of each go to ~/Movies/jelly-characters/. Non-zero on any
-// miss.
+// back on its feet getup_s sqrt b after it starts up, and the shooter takes the recoil (#300). Stills of each go to
+// ~/Movies/jelly-characters/. Non-zero on any miss.
 // node tools/characters-check.mjs [url]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -204,7 +204,11 @@ try {
   check('it falls, lies, gets up and stands', JSON.stringify(states.filter((st) => st !== 'air')) === '["stand","fall","down","get-up","stand"]', states);
   check(`the get-up takes getup_s sqrt b (${round(want.getup_s)} s)`, Math.abs(getup - want.getup_s) < want.getup_s * GETUP_BAND + 2 * TICK_S, record.knock);
   check('and it counts the fall', last?.falls === 1, last?.falls);
-  check('the shooter stays on its feet (no recoil yet)', (await series(shooter, from)).every((f) => f.state === 'stand' || f.state === 'walk'));
+  // The shooter takes the round's momentum back along its aim (pixel-game-4#300): toward +x, away from the struck one.
+  // The figure fires the world's pistol, as many times its own scale as the world is, so the shot throws it too.
+  const recoil = await page.evaluate((id) => globalThis.jpFigure2?.world(id), shooter);
+  record.recoil = recoil && { recoil_ns: [round(recoil.recoilX), round(recoil.recoilY)], states: (await series(shooter, from)).map((f) => f.state).filter((st, i, a) => st !== a[i - 1]) };
+  check('the shooter takes the recoil, back along its aim', !!recoil && recoil.recoilX > 0, record.recoil);
 
   check('no page errors', errors.length === 0, errors.slice(0, 3));
 } catch (e) {

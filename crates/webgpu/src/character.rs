@@ -4,7 +4,7 @@
 //! through the bodies' paths, and what they hand it comes back as the next tick's knock. Glue only.
 
 use crate::GpuView;
-use crate::figure_world::{Record, matter_force};
+use crate::figure_world::{Record, matter_force, round_reaction};
 use crate::strike::World;
 use jp_base::dmath;
 use jp_bodies::{KG_PER_UNIT, Mask, Pose};
@@ -190,9 +190,9 @@ impl GpuView {
         slots.retain_mut(|slot| {
             let Some(knock) = self.sim.bodies.take_puppet(slot.body) else { return false };
             let pushed = self.bodies.puppet_ns.remove(&slot.body).unwrap_or_default();
-            let force_n = matter_force(&slot.figure, pushed, self.tick_s);
-            (slot.record.knock_ns, slot.record.push_ns) = (knock, pushed);
-            slot.record.held_ns = [force_n[0] * self.tick_s, force_n[1] * self.tick_s];
+            let held = matter_force(&slot.figure, pushed, self.sim.settings.gravity_m_s2, self.tick_s);
+            let force_n = held.force_n;
+            slot.record.held(knock, pushed, held, self.tick_s);
             let height = slot.figure.character().skeleton.height_m;
             let feet = slot.figure.controller().feet_m();
             let near: Vec<(Pose, Mask)> = self
@@ -208,8 +208,11 @@ impl GpuView {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let foot = Footing { world, near };
             slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
+            let v0 = slot.figure.controller().velocity();
             slot.figure.step(&foot, slot.intent, Push { force_n, impulse_n_s: knock });
-            reactions.extend(GpuView::react_feet(slot, &foot, s));
+            slot.record.knocked(knock, v0, slot.figure.controller().velocity());
+            reactions.extend(GpuView::react_feet(slot, &foot, s, held.borne_ns));
+            reactions.extend(round_reaction(&slot.figure, &foot, s, held.spare_ns));
             let drawn = puppet_mask(&slot.figure, wood.0, s, &foot);
             drop(foot);
             if let Some((mask, colours, origin)) = drawn {
