@@ -174,7 +174,7 @@ frag_mass_kg = 0.003
 frag_speed_m_s = 800.0
 frag_diameter_mm = 6.0
 # The real round at x1, taken by the laws at every other scale (ADR 0110, pixel-game-4#281), as the launcher: at the
-# game's x2.5 a 2.3 m, 34 kg round leaving at 190 m/s with 5.6 kg, the same 62 px rocket and 12 px crater as at x1.
+# game's x2.5 a 2.3 m, 34 kg round leaving at 190 m/s with 5.6 kg, the same 62 px rocket, arc and crater as at x1.
 source = "PG-7V (S8, the RPG-7 manual's appendix 1): 2.2 kg, 925 mm, 85 mm warhead, 120 m/s out of the tube, 300 m/s at most; 4 to 6 aimed shots a minute, so 0.1 a second held. Spread 0: its dispersion comes from its tip-off and thrust error below. Checked 6 Nov (#243) against https://en.wikipedia.org/wiki/RPG-7 : 85 mm warhead, 115 m/s out of the tube, 295 m/s at most, which the 120 and 300 above match. Charge: about 330 g of A-IX-1, taken at about 1.1 TNT equivalent, and the fragments, from memory, unchecked"
 
 [gun.object]

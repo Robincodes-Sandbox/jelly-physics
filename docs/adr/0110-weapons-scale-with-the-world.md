@@ -7,7 +7,7 @@ Status: proposed (pixel-game-4#281, the weapons part of #264), 7 Nov 2026. Branc
 At the game's x2.5 no weapon broke a concrete or brick platform; at x1 the rpg and the launcher broke 16 cells. Both
 were `unscaled` rows (ADR 0107): the real round at x1 (`at_scale` returns a row unchanged at k = 1) and a toy taken
 by b = k / 10 below x10, so at x2.5 the rpg was a quarter-size round with a 5.6 g charge and a 1.2 px crater, against
-the real 360 g round's 12 px at x1. Robin, 7 Nov: "yeah weapons should scale with the world". Not weaker ground and
+the real 360 g round's 8 px reach at x1. Robin, 7 Nov: "yeah weapons should scale with the world". Not weaker ground and
 not a separate charge setting.
 
 ## Decision
@@ -52,6 +52,16 @@ Before this change the rpg dug 0 px of concrete at x2.5 and x10 and the launcher
   bursts lands between the blast's 1 and k^(2/3): it digs more at a bigger scale, never less. The arc needs the speed
   to go as sqrt(k) and a scale-free bore needs it fixed, so this residue is the price of a scale-free arc; weaker
   ground was ruled out.
+- On the GPU (tools/weaponscale-check.mjs, three rounds a slab in the viewer, 7 Nov) the same holds: the rpg broke
+  564, 632, 752 and 840 px of concrete at x1, x2.5, x4 and x10 (1, 1.12, 1.33, 1.49), brick 844 to 1188 (1 to 1.41);
+  the bursts threw 3165 px of sand within 0.1% at every scale and the launcher's 488 within 3%; the arc from the range
+  mount at 40 degrees and a tenth power peaked at 82 px and came down 392 px out (launcher), 202 and 972 px (the rpg's
+  coast), within 1% at every scale.
+- **The blast's seat** (blast.rs `rays`) no longer counts a charge's own chips as its bed. An rpg's bore chips into
+  concrete come back as gravel in the hole before the burst; the seat took the gravel, so the concrete read as hard and
+  every ray stopped at the crack length: 0 cells, at any scale, depending on readback timing. The seat now leaves out
+  grains that are the debris of ground the charge touches (blast.rs test
+  `a_charge_in_its_own_chips_breaks_the_concrete_round_it`).
 - The rpg is 62 px long at every scale now, longer than the toy tank (about 47 px). Robin, 6 Nov, on x10: "rockets
   way too big for 10x view ... rpg is generally a lot smaller". A smaller drawn rpg would be a separate x1 row.
 
@@ -61,3 +71,5 @@ Before this change the rpg dug 0 px of concrete at x2.5 and x10 and the launcher
   keep it in the floor.
 - The coax and micromissile are real at x1 against a 0.1 toy tank (the k = 1 early return); harmless at x1, a test
   scale, and left alone here.
+- On the GPU where a round bursts in sand is not scale-free (the rpg 19 px deep at x1, 38 at x10; the launcher's
+  grenade sinks for its fuse, 11 to 79 px), though what the burst throws is: pixel-game-4#290.

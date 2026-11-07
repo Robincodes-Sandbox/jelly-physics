@@ -28,6 +28,26 @@ docs/plans/ejecta.md.
 - A charge in sand at both scales: the throw should land in the same pixels.
 - Pistol against rifle on steel: the pistol's sparks are slower and fewer.
 
+## weaponscale
+
+The weapons scale with the world (pixel-game-4#281, the weapons part of #264), branch `weaponscale` from `train`.
+ADR 0110, plan docs/plans/weaponscale.md.
+
+### State
+- The rpg and the launcher are the x1 round made k times bigger at world scale k (lengths k, masses and charges k^3,
+  speeds sqrt(k)), so on screen they do the same at every scale. At x2.5 the rpg now breaks concrete (632 px for three
+  rounds against 564 at x1; before, 0); its readout shows the real 5.6 kg charge.
+- Same arc in pixels at x1, x2.5, x4, x10 within 1%; sand thrown within 3%; a round digs into solids up to k^(2/3)
+  more at a bigger scale (rpg into concrete 1.49 at x10), by physics: its energy goes as k^4 against the pixels' k^3.
+- Blast seat fix: an rpg's own gravel chips in its bore no longer make the concrete round it read as hard (it broke 0
+  cells whenever the chips read back first).
+- Rough: on the GPU a round sinks deeper in sand at bigger scales (#290); the rpg is 62 px long, longer than the tank.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/weaponscale/?scale=1 then ?scale=2.5 and ?scale=10: paint a concrete
+  block, Weapons tool (X), 6 rocket and 5 launcher at it. The craters and the lob should look the same size at each.
+- `node tools/weaponscale-check.mjs https://pixel-game-4.projects.localhost/b/weaponscale/` for the numbers.
+
 ## hits
 
 Weapons hit vehicles, pixel-game-4#248, branch `hits`. Plan: docs/plans/hits.md.
