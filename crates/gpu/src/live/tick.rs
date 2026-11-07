@@ -159,6 +159,7 @@ fn after_substeps(m: &mut GpuMatter, cross: &super::cross::Cross, leave: &[Op], 
         m.gpu.encode(pass, &[m.bodies.close]);
     }
     m.heat.encode(&m.gpu, pass, dt_s);
+    m.pore.encode(&m.gpu, pass, dt_s);
     // Before the crossing and the leavers, so it sees the particles of P.np only: one taken or erased is missing from
     // its region's count next tick, which wakes it.
     m.sleep.encode(&m.gpu, pass);

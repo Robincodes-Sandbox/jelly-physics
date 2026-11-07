@@ -29,6 +29,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "film_w_m2_k",
                 "carries",
                 "carries_share",
+                "wetting",
             ],
         ),
         Family::Granular => (
@@ -46,6 +47,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "grain_m",
                 "crystal_density_kg_m3",
                 "solution_density_kg_m3",
+                "pore",
                 "void_ratio",
                 "compression_index",
                 "compression_stress_pa",
@@ -131,6 +133,12 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         ];
         if let Some((key, v, _)) = ranges.iter().find(|r| !r.2 || !r.1.is_finite()) {
             return fail(format!("{key} = {v} is out of range"));
+        }
+        if let Some(why) = m.wetting.as_ref().and_then(|w| w.refused()) {
+            return fail(why);
+        }
+        if let Some(why) = m.pore.as_ref().and_then(|p| p.refused()) {
+            return fail(why);
         }
         // Impact (ADR 0064): a non-negative strength; debris names a grain in the table.
         if !(m.impact_pa >= 0.0 && m.impact_pa.is_finite()) {

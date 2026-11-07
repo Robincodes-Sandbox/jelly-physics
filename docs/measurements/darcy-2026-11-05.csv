@@ -1,0 +1,15 @@
+candidate,case,liquid_out_n,front_px,infiltration_m,green_ampt_m,retained
+rebuilt-pic,water-pile-4,1706,49,0.005344,0.02055,yes
+rebuilt-pic,lava-pour-4,0,40,0.004375,0.00008302,yes
+rebuilt-pic,lava-under-12,1249,0,0,0.00005662,yes
+grain-order,water-pile-4,1706,49,0.005344,0.02055,no
+grain-order,lava-pour-4,0,40,0.004375,0.00008302,no
+vector,water-pile-4,1772,47,0.004594,0.02055,no
+vector,lava-pour-4,0,40,0.005125,0.00008314,no
+vector,lava-under-12,1228,0,0,0.00005662,no
+vector,water-side-20,0,2,0.001,0.03389,no
+vector,water-side-80,0,1,0.0005,0.05475,no
+vector,water-down-20,0,0,0,0.02603,no
+vector,water-down-80,0,0,0,0.05038,no
+vector-measured-grain,water-pile-4,1711,50,0.005438,0.02055,no
+vector-measured-grain,lava-pour-4,0,40,0.00475,0.00008306,no

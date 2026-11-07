@@ -110,7 +110,7 @@ function materialName(h, id) {
 // body drawn as a rectangle.
 // Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them;
 // creamed corn and coffee (#204) are Twin Peaks' and have no places in the game's palette.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam'];
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
@@ -131,6 +131,7 @@ const PLACES = [
   ['foam', 'very light, sprays out and piles up'], ['bromine', 'red-brown, 3100 kg/m3'],
   ['clerici solution', 'amber, 4250 kg/m3, densest solution'], ['galinstan', 'liquid metal, 6440 kg/m3'], ['flour', 'fine cohesive corn starch, dry powder'],
   ['molten glass', '1800 C, glowing, very slow'], ['glass', 'pale green grains, melts at 1700 C'], ['oobleck', 'cornflour and water, runs slowly, stiffens when struck'],
+  ['loam', 'dark, rich, soaks slowly'], ['orange juice', 'runs like water, stains what it soaks'],
 ];
 // The list's short name and two facts for each place, the numbers from data/materials.toml. A place missing here
 // shows its full name and its line from PLACES.
@@ -264,6 +265,7 @@ function palette(h, gpuPath) {
       showSize();
       if (!rebuilding) announce(id);
       showTemp();
+      showWet();
     };
     box.append(b);
     if (material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
@@ -306,6 +308,22 @@ function chargeSlider(g) {
     g.view.set_charge(chargeKept);
     $('charge-g-v').textContent = say(chargeKept);
   };
+}
+
+// The water-content bar (pixel-game-4#153): the saturation a poured or drawn grain of any row that holds pore water
+// (sand, soil) spawns at; kept across starts. Shown under the hose and the pen while such a row is picked.
+const WETNESS = [['dry', 0], ['damp', 0.3], ['wet', 0.7], ['saturated', 1]];
+let wetKept = 0;
+function wetSlider() {
+  const el = $('wet-s');
+  if (!el.dataset.made) { slider(el); el.dataset.made = '1'; el.max = WETNESS.length - 1; }
+  el.value = wetKept;
+  $('wet-s-v').textContent = WETNESS[wetKept][0];
+  pane?.view?.set_wetness(WETNESS[wetKept][1]);
+  el.oninput = () => { wetKept = Number(el.value); wetSlider(); };
+}
+function showWet() {
+  $('wet-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw') && pane.view.holds_water(material));
 }
 
 // The spawn temperature bar (pixel-game-4#198): the temperature C a poured or drawn particle starts at, kept across
@@ -570,6 +588,8 @@ async function start(bytes) {
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
+  wetSlider();
+  showWet();
   showTemp();
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
@@ -735,7 +755,7 @@ function setMode(m) {
   $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
-  hose.sizes(m === 'drop'); showSize(); showTemp(); dirty = true;
+  hose.sizes(m === 'drop'); showSize(); showTemp(); showWet(); dirty = true;
 }
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');

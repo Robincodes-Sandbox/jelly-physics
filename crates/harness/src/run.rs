@@ -189,7 +189,7 @@ pub fn gpu_step(
 pub fn loose(sim: &Sim, snap: &jp_sim::Snapshot) -> jp_sim::Snapshot {
     let pts = crate::case::measure::Points::of(sim);
     let n = pts.x.len();
-    jp_sim::Snapshot { px: pts.x, py: pts.y, vx_m_s: pts.vx, vy_m_s: pts.vy, material: pts.material, seed: vec![0; n], ..snap.clone() }
+    jp_sim::Snapshot { px: pts.x, py: pts.y, vx_m_s: pts.vx, vy_m_s: pts.vy, material: pts.material, seed: vec![0; n], moisture: vec![0.0; n], ..snap.clone() }
 }
 
 fn loose_mass_kg(sim: &Sim) -> f64 {

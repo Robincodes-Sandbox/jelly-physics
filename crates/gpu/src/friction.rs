@@ -47,6 +47,8 @@ pub(crate) fn fluidity(table: &Table) -> Vec<f32> {
 /// The rows' buffers kept for `probe` and the slip: grain sums (and the pore cells, `g2p.wgsl` `slip`), bounds and face weights, impulses, the face velocities, and the
 /// position correction's face velocities once the substep sets it.
 pub(crate) struct Kept {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub cell: wgpu::Buffer,
     pub gsum: wgpu::Buffer,
     pub fr: wgpu::Buffer,
     pub acc: wgpu::Buffer,
@@ -95,5 +97,16 @@ pub(crate) fn ops(
         ops.push(Op { pipe: gpu.pipe(&m, "jam"), bind, groups: groups(nc) });
     }
     ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: groups(nc + nn) });
-    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None })
+    (
+        ops,
+        Kept {
+            #[cfg(not(target_arch = "wasm32"))]
+            cell: b.cell.clone(),
+            gsum,
+            fr,
+            acc,
+            vel: b.vel.clone(),
+            corr: None,
+        },
+    )
 }

@@ -7,8 +7,10 @@ pub mod air_thermo;
 mod compaction;
 mod contract;
 mod phase;
+mod pore;
 
 pub use phase::Phase;
+pub use pore::{Pair, PoreSettings, Pores, Wetting, pair, takes};
 
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
 pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
@@ -158,6 +160,12 @@ pub struct Material {
     /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
     #[serde(default)]
     pub permeability_m2: f32,
+    /// Pore water (pixel-game-4#160 stage 1, pore.rs): None where a grain holds none.
+    #[serde(default)]
+    pub pore: Option<Pores>,
+    /// A liquid's wetting (pixel-game-4#193, pore.rs): None where it never enters pores.
+    #[serde(default)]
+    pub wetting: Option<Wetting>,
     /// Compaction (ADR 0102, `compaction.rs`): the void ratio at the row's density, the compression index, the
     /// stress where the line bends, Pa, and the densest it packs. Zero index: it does not compact.
     #[serde(default)]
@@ -283,6 +291,8 @@ pub struct Settings {
     pub heat: HeatSettings,
     #[serde(default)]
     pub air: AirSettings,
+    #[serde(default)]
+    pub pore: PoreSettings,
     #[serde(default)]
     pub hold: HoldSettings,
 }

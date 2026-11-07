@@ -90,7 +90,7 @@ body:not(.phone) #palette button.on .tx::after{color:var(--ink)}
 #picked{display:none}
 .row{display:flex;align-items:center;gap:8px}
 /* The size slider (slider.js): square steps rising left to right, lit up to the size, the size a white square. */
-:is(#laser-set,#charge-set,#temp-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set) .row{margin-top:4px}
+:is(#laser-set,#charge-set,#temp-set,#wet-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set,#wet-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set,#wet-set) .row{margin-top:4px}
 #temp-set span[id]{width:92px;white-space:nowrap}
 /* The shape tools (shapes.js): the kinds as a row of small buttons, the same steps as the bars, a dim line under each. */
 #shape-set{display:flex;flex-direction:column;gap:4px;margin-top:4px} #shape-set[hidden],#shape-set [hidden]{display:none}
@@ -274,6 +274,9 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   </div>
   <div id="temp-set" hidden>
     <div class="row" title="the temperature a poured or drawn particle starts at; [ and ] step it. The lit marks are where this material changes phase, and one set past its limit changes phase on arrival"><span class="lbl">temp</span><div id="temp-s" class="steps" aria-label="spawn temperature"></div><span id="temp-s-v"></span></div>
+  </div>
+  <div id="wet-set" hidden>
+    <div class="row" title="how much water a poured or drawn grain holds in its pores"><span class="lbl">water</span><div id="wet-s" class="steps" aria-label="water content"></div><span id="wet-s-v"></span></div>
   </div>
   <div id="gun-keys" hidden>
     <div><b>click</b> put a turret down and take it</div><div><b>pointer</b> its aim point, <b>click</b> one shot, <b>hold</b> at the weapon's rate</div>

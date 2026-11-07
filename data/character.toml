@@ -492,6 +492,11 @@ mu = 0.58
 source = "the bed shears: tan 30 deg (materials.toml)"
 
 [[sole]]
+material = "loam"
+mu = 0.58
+source = "the bed shears: tan 30 deg (materials.toml)"
+
+[[sole]]
 material = "salt"
 mu = 0.62
 source = "the bed shears: tan 32 deg (materials.toml)"

@@ -190,7 +190,7 @@ impl GpuView {
     /// Asks for the particles as they stand after the ticks run so far, for `take_print` (ADR 0049); false while an
     /// earlier copy is on its way. Not on the side-by-side page, whose pictures use the same copy.
     pub fn request_print(&mut self) -> bool {
-        self.mirror.is_none() && self.live.request_particles(self.ticks)
+        self.mirror.is_none() && self.live.request_pore(self.ticks)
     }
 
     /// The copy `request_print` asked for once it has landed, as "tick count hash", empty before. The hash is a
@@ -228,6 +228,35 @@ impl GpuView {
         v.sort_by(|a, b| a.total_cmp(b));
         let at = |q: f32| if n == 0 { 0.0 } else { v[((n - 1) as f32 * q) as usize] };
         format!("{tick} {n} {slept} {slow} {fast} {mean:.4} {:.4} {:.4} {:.3}", at(0.5), at(0.99), at(1.0))
+    }
+
+    /// The saturation S, 0 dry to 1 full, that sand, soil and every row holding pore water spawn at from now on
+    /// (pixel-game-4#153, the page's water-content bar). The water is new, held in the grains' pores.
+    pub fn set_wetness(&mut self, s: f32) {
+        self.live.set_spawn_saturation(s);
+    }
+
+    /// Whether `material`'s grains hold pore water, so the water-content bar applies to them.
+    pub fn holds_water(&self, material: u16) -> bool {
+        self.live.holds_pore_water(material)
+    }
+
+    /// For probes (pixel-game-4#153): asks for a copy of the particles for `take_pore`; false while one is in flight.
+    pub fn request_pore(&mut self) -> bool {
+        self.mirror.is_none() && self.live.request_particles(self.ticks)
+    }
+
+    /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S,liquid],...],
+    /// "water":[[x_px,y_px],...]}`, every grain of a row that holds pore liquid with its saturation and the material id of
+    /// the liquid it holds (0 dry, pixel-game-4#193), and every particle of the reference pore fluid, y up; empty before.
+    pub fn take_pore(&mut self) -> String {
+        if self.mirror.is_some() {
+            return String::new();
+        }
+        let Some((tick, grains, water)) = self.live.take_saturations() else { return String::new() };
+        let list: Vec<String> = grains.iter().map(|[x, y, s, f]| format!("[{x:.1},{y:.1},{s:.3},{f}]")).collect();
+        let water: Vec<String> = water.iter().map(|[x, y]| format!("[{x:.1},{y:.1}]")).collect();
+        format!("{{\"tick\":{tick},\"grains\":[{}],\"water\":[{}]}}", list.join(","), water.join(","))
     }
 
     /// The last picture, RGBA rows from the top, the view's width by height.

@@ -238,6 +238,18 @@ impl Live {
     /// A particle at rest at the centre of each world pixel in x0..x1, y0..y1 that is not ground, as the CPU's
     /// `Fill` spawns loose matter, of `material` (zero for the reference liquid); nothing for one the GPU does not
     /// take. They join the solver with the next ticks.
+    /// Whether grains of `material` hold pore water, so `set_spawn_saturation` applies to them.
+    pub fn holds_pore_water(&self, material: u16) -> bool {
+        self.matter.pore.on && self.matter.pore.saturation(material, 0.0).is_some()
+    }
+
+    /// The saturation S, 0 dry to 1 full, that every pore grain spawned from now on holds (pixel-game-4#153): porosity
+    /// x S of a pixel of water in its pores, new water, counted as held. Clamped to [0, 1]; 0 to start with.
+    pub fn set_spawn_saturation(&mut self, s: f32) {
+        let s = if s.is_finite() { s.clamp(0.0, 1.0) } else { 0.0 };
+        self.matter.gpu.queue.write_buffer(&self.tally, 12, bytemuck::bytes_of(&s));
+    }
+
     pub fn place(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, material: u16) {
         let s = self.matter.p.s;
         let Some((m, d)) = self.matter.taken.of(material) else { return };
