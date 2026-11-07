@@ -47,10 +47,11 @@ const pulls = new Set();
 let rows = [];
 
 // A host for the selector: `label`, `body()` its row of `GpuView::vehicles` (null once gone), `input({ drive, lay })`
-// each -1 to 1, `remove()`; and its mount, made from the engine's loadout for it. Returns its entry.
+// each -1 to 1, `remove()`; and its mount, made from the engine's loadout for it unless it brings its own (`mount`, a
+// figure's hand, characters.js). Returns its entry.
 export function register(thing) {
   const t = { key: ++made, ...thing };
-  t.mount = new Mount(t.view, t.id, JSON.parse(t.view.loadout(t.id)), host?.front?.(), () => host?.palette?.() ?? 0);
+  t.mount = thing.mount ?? new Mount(t.view, t.id, JSON.parse(t.view.loadout(t.id)), host?.front?.(), () => host?.palette?.() ?? 0);
   things.push(t);
   rebuild();
   return t;

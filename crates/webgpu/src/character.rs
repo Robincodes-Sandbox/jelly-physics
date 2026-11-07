@@ -5,6 +5,7 @@
 
 use crate::GpuView;
 use crate::strike::World;
+use jp_base::dmath;
 use jp_bodies::{KG_PER_UNIT, Mask, Pose};
 use jp_character::controller::{Intent, Push};
 use jp_character::figure::Figure;
@@ -29,6 +30,11 @@ const UNSTICK_SHARE: f32 = 1.0;
 /// body's own size.
 const NEAR_SHARE: f32 = 2.0;
 
+/// How far along the aim from the hand a shot's start is looked for clear of the figure's own silhouette, as a share
+/// of its height, and the step of the look, px.
+const MUZZLE_SHARE: f32 = 0.5;
+const MUZZLE_STEP_PX: f32 = 0.5;
+
 pub(crate) struct Slot {
     body: u32,
     figure: Figure,
@@ -46,15 +52,18 @@ struct Footing<'a> {
     near: Vec<(Pose, Mask)>,
 }
 
+/// Whether body mask `m` at pose `p` covers world point (wx, wy), m, on `s` m pixels.
+fn covers(p: &Pose, m: &Mask, s: f32, wx: f32, wy: f32) -> bool {
+    let (dx, dy) = (wx - p.x_m, wy - p.y_m);
+    let (lx, ly) = (dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos);
+    m.at((lx / s).floor() as i32, (ly / s).floor() as i32) != 0
+}
+
 impl Footing<'_> {
     fn body(&self, x: i32, y: i32) -> bool {
         let s = self.world.pixel_m();
         let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
-        self.near.iter().any(|(p, m)| {
-            let (dx, dy) = (wx - p.x_m, wy - p.y_m);
-            let (lx, ly) = (dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos);
-            m.at((lx / s).floor() as i32, (ly / s).floor() as i32) != 0
-        })
+        self.near.iter().any(|(p, m)| covers(p, m, s, wx, wy))
     }
 }
 
@@ -242,7 +251,7 @@ impl GpuView {
 
     /// Figure `id` now: feet x, y (world px), velocity x, y (m/s), state (0 stand, 1 walk, 2 air, 3 fall, 4 down,
     /// 5 get-up), facing, grounded (0/1), the near hand x, y (px), aim (rad from forward), fire (0/1), the fall's
-    /// lean (rad, + toward +x), falls so far, mass (kg), height (m). Empty for no figure.
+    /// lean (rad, + toward +x), falls so far, mass (kg), height (m), height (px). Empty for no figure.
     pub fn character_state(&self, id: u32) -> Vec<f32> {
         let s = self.sim.settings.pixel_size_m;
         let Some(slot) = self.cast.slots.iter().find(|s| s.body == id) else { return Vec::new() };
@@ -264,7 +273,39 @@ impl GpuView {
             r.falls as f32,
             slot.figure.mass_kg(),
             slot.figure.character().skeleton.height_m,
+            slot.figure.character().skeleton.height_m / s,
         ]
+    }
+
+    /// A shot of gun `gun` (`GpuView::guns`' order) from figure `id`'s near hand along its aim, starting at the first
+    /// point clear of its own silhouette. Returns that start x, y (world px), the aim (rad from +x, anticlockwise) and
+    /// the shot's momentum, N s; empty for no figure or one that is not on its feet. The figure takes no recoil yet.
+    pub fn character_fire(&mut self, id: u32, gun: u32) -> Vec<f32> {
+        let s = self.sim.settings.pixel_size_m;
+        let Some(slot) = self.cast.slots.iter().find(|x| x.body == id) else { return Vec::new() };
+        let r = slot.figure.readout();
+        if !r.state.upright() {
+            return Vec::new();
+        }
+        let a = if r.facing < 0.0 { core::f32::consts::PI - r.aim_rad } else { r.aim_rad };
+        let (sin, cos) = dmath::sin_cos(a);
+        let step = MUZZLE_STEP_PX * s;
+        let most = (MUZZLE_SHARE * slot.figure.character().skeleton.height_m / step).ceil() as i32;
+        let mut at = r.hand_m;
+        if let Some((b, p)) = self.sim.bodies.iter().find(|(b, _)| b.id == id) {
+            for _ in 0..most {
+                if !covers(&p, &b.mask, s, at[0], at[1]) {
+                    break;
+                }
+                at = [at[0] + cos * step, at[1] + sin * step];
+            }
+        }
+        let (x, y) = (at[0] / s, at[1] / s);
+        if !(x.is_finite() && y.is_finite() && a.is_finite()) {
+            return Vec::new();
+        }
+        let j = self.fire(gun, x, y, a);
+        vec![x, y, a, j]
     }
 
     /// The figures' ids, in the order they were put down.
