@@ -132,6 +132,7 @@ pub struct GpuMatter {
     /// faces out of the projection at `body_faces_at`, their weights back before the viscosity and friction at
     /// `friction_at`, and their velocity held again after the friction. Empty when off.
     lock: [Vec<Op>; 3],
+    lock_buf: Option<wgpu::Buffer>,
     pub(crate) grains: bool,
     /// Whether any particle could freeze into a grain (ADR 0048): the friction is encoded once heat is on too.
     pub(crate) freezable: bool,
@@ -452,6 +453,7 @@ impl GpuMatter {
         );
         friction_kept.corr = Some(dvel.clone());
         // The bearing lock (docs/plans/bearing-rethink.md): from the last substep's body columns (`column`).
+        let mut lock_buf = None;
         let lock: [Vec<Op>; 3] = if m.bearing_lock && m.body_load {
             let lm = gpu.module("lock", include_str!("shaders/lock.wgsl"), 5);
             let lk = gpu.storage("bearing lock", w4(4 * nx + nc));
@@ -464,7 +466,9 @@ impl GpuMatter {
                 Op { pipe: gpu.pipe(&lm, "cells"), bind: b0, groups: gp(nc) },
                 held(&mut gpu, 0),
             ];
-            [pre, vec![held(&mut gpu, 1)], vec![held(&mut gpu, 2)]]
+            let out = [pre, vec![held(&mut gpu, 1)], vec![held(&mut gpu, 2)]];
+            lock_buf = Some(lk);
+            out
         } else {
             Default::default()
         };
@@ -582,6 +586,7 @@ impl GpuMatter {
             friction_kept,
             friction_at,
             lock,
+            lock_buf,
             grains,
             freezable,
             pixel_mass_kg: (0..=table.len() as u16).map(|id| table.get(jp_materials::MaterialId(id)).map_or(0.0, |m| m.pixel_mass_kg(s))).collect(),
@@ -635,6 +640,17 @@ impl GpuMatter {
     pub fn calm_m_s(&self, dt_s: f32) -> f32 {
         let lo = ((dt_s / self.max_substep_s).ceil() as u32).max(1);
         lo as f32 * self.cfl * self.p.h / dt_s
+    }
+
+    /// The bearing lock's last substep (lock.wgsl), for a probe: the footing columns, those whose footing holds,
+    /// and the locked cells. None with the lock off.
+    pub fn lock_reading(&self) -> Option<(u32, u32, u32)> {
+        let (nx, nc) = (self.p.nx as usize, (self.p.nx * self.p.ny) as usize);
+        let b = self.lock_buf.as_ref()?;
+        let raw = self.gpu.read(b, 4 * (4 * nx + nc) as u64).ok()?;
+        let f: &[f32] = bytemuck::cast_slice(&raw);
+        let n = |s: &[f32], gt: f32| s.iter().filter(|&&v| v > gt).count() as u32;
+        Some((n(&f[..nx], -0.5), n(&f[3 * nx..4 * nx], 0.5), n(&f[4 * nx..], 0.5)))
     }
 
     pub fn particles(&self) -> u32 {

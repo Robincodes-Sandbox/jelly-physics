@@ -3,11 +3,13 @@
 // footing is a run of columns whose topmost grain cell carries a body's weight; its width B, its mean load q, the
 // grains' unit weight gamma, friction phi and cohesion c at its base, and its embedment D below the surface beside it
 // give Terzaghi's strip capacity q_ult = c Nc + gamma D Nq + gamma B Ngamma / 2 (Vesic's Ngamma). Where q <= q_ult the
-// footing's marked cells lock: every face of a locked cell with no solid on either side is held at zero velocity and
-// leaves the projection (its weight negated, which `coefs` and `gradient` read as a solid face), so the locked cells'
-// divergence rows stop the body in the coupled solve (ADR 0042) and the body's momentum goes to the ground through
-// them, as through terrain. A cell with a face faster than FREE before the projection never locks. With no body
-// nothing is marked and nothing changes.
+// footing's marked cells lock: every face between a locked cell and an unlocked one, solids aside, is held at zero
+// velocity and leaves the projection (its weight negated, which `coefs` and `gradient` read as a solid face). The
+// locked block is then a pocket walled in by the held faces, the body and the ground, its faces inside still in the
+// projection, so its pressure stays connected and carries the body's weight to the ground in the coupled solve
+// (ADR 0042), as terrain would. Holding every face of a locked cell instead left each cell an island on the anchor
+// alone, and the solve threw the toy tank metres. A cell with a face faster than FREE before the projection never
+// locks. With no body nothing is marked and nothing changes.
 @group(0) @binding(2) var<storage, read_write> kind: array<u32>;
 @group(0) @binding(3) var<storage, read_write> fr: array<f32>;
 @group(0) @binding(4) var<storage, read_write> vel: array<f32>;
@@ -112,7 +114,7 @@ fn solid_at(i: i32, j: i32) -> bool {
     return kind[u32(j) * P.nx + u32(i)] == SOLID;
 }
 
-// Per face with a locked cell on either side and no solid on either: its velocity to zero, and by cfg.a its weight
+// Per face with a locked cell on one side only and no solid on either: its velocity to zero, and by cfg.a its weight
 // out of the projection (0, negated), back in (1, made positive again before the viscosity and friction read it), or
 // left as it is (2, after the friction, which moved it).
 @compute @workgroup_size(256)
@@ -126,7 +128,7 @@ fn hold(@builtin(global_invocation_id) id: vec3<u32>) {
         let e = f - nu();
         i1 = i32(e % P.nx); j1 = i32(e / P.nx); i0 = i1; j0 = j1 - 1;
     }
-    if (!(locked(i0, j0) || locked(i1, j1)) || solid_at(i0, j0) || solid_at(i1, j1)) { return; }
+    if (locked(i0, j0) == locked(i1, j1) || solid_at(i0, j0) || solid_at(i1, j1)) { return; }
     vel[f] = 0.0;
     if (cfg.a == 0u) { wf[f] = -abs(wf[f]); }
     if (cfg.a == 1u) { wf[f] = abs(wf[f]); }

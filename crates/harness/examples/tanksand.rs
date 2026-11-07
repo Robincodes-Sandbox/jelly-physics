@@ -143,6 +143,9 @@ fn main() {
                 hf / per,
                 (v.stations.iter().map(|&id| fy(id).0).sum::<f32>() + hf) / v.weight_n as f32
             );
+            if let Some((feet, hold, cells)) = live.matter.lock_reading() {
+                println!("lock {time:4.1} footing columns {feet} holding {hold} cells {cells}");
+            }
         }
         if (phase == 1 || phase == 3) && x > (WALL + PIT.0 + 40) as f32 * px && x < far {
             v_sand += p.vx_m_s;
