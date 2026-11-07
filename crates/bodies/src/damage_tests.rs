@@ -202,11 +202,8 @@ fn into_the_rear_plate(pocket: Option<(std::ops::RangeInclusive<i32>, std::ops::
         let mask = b.get(hull).unwrap().0.mask.clone();
         let end = *cols.end() + 1;
         assert!(rows.clone().all(|y| mask.material[(y * mask.w + end) as usize] != 0), "the pocket ends in steel");
-        let cells: Vec<u32> = rows
-            .flat_map(|y| cols.clone().map(move |x| (y, x)))
-            .map(|(y, x)| (y * mask.w + x) as u32)
-            .filter(|&i| mask.material[i as usize] != 0)
-            .collect();
+        let cells: Vec<u32> =
+            rows.flat_map(|y| cols.clone().map(move |x| (y, x))).map(|(y, x)| (y * mask.w + x) as u32).filter(|&i| mask.material[i as usize] != 0).collect();
         assert!(!cells.is_empty(), "the pocket holds steel");
         let points: Vec<[f32; 2]> = cells.iter().map(|&i| centre(&b, hull, i, s)).collect();
         let d = b.damage(&table, &settings, hull, &points).unwrap();
