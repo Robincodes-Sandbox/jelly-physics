@@ -16,7 +16,7 @@ Branch `ejecta` from `arsenal`, worktree ~/Projects/pixel-game-4-ejecta.
 - [x] 2. Reference with sources (below).
 - [x] 3. Fixes, each with a test or case (below).
 - [x] 4. Re-measured; before/after tables (below).
-- [ ] 5. Gate, web build, branch viewers, checks, stills. See Verification.
+- [x] 5. Gate, web build, branch viewers, checks, stills. See Verification.
 
 ## The reference
 
@@ -162,7 +162,22 @@ Not changed:
 
 ## Verification
 
-(filled in below as it runs)
+- Gate green at 2aa8df87: fmt, clippy, clippy-wasm, 273 tests passed, 0 failed, 6 ignored.
+- Web build committed in 3d63fede. `tools/branch-viewers.sh ejecta` published it at
+  https://pixel-game-4.projects.localhost/b/ejecta/. cmp of gpu/jp_webgpu_bg.wasm, jp.wasm and mt/jp_web_bg.wasm
+  against `origin/ejecta`: identical.
+- viewer-check: exit 0.
+- pad-check: exit 1. 80 ok, 5 MISS. The root miss is "X resumes": the viewer's runaway guard paused the world after
+  the RPG blast ("paused: runaway, 170 m/s"), and the four menu misses follow from that because the world is still
+  paused. The same check on the artillery viewer (a259dc26, which carries the 4c96853 backout) misses the same way at
+  157 m/s, so this is not ejecta's. It is the arsenal regression the coordinator flagged, and 4c96853 did not clear
+  it.
+- tank-check `?scale=10&start=tankfield`: exit 0. 19 ok, 0 miss; Tank 1 drives dx 62.6 px and Tank 2 dx -66.6 px.
+- mount-check `?scale=10&start=tankfield`: exit 0. 23 ok, 0 miss, no page errors.
+- Stills, `tools/guns-stills.mjs <url>?scale=1|10 sand|water <out> rifle 10 2`, in
+  file:///Users/robin/Movies/jelly-ejecta/. The x1 pair shows the spray off the sand pile and the splash. At x10 the
+  round strikes the scene's floor before the poured material, so the x10 stills do not make the comparison; the
+  measured table above is the evidence for scale.
 
 ## What's left
 
