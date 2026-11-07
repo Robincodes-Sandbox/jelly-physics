@@ -13,6 +13,7 @@ pub mod cpu;
 pub mod ejecta;
 pub mod flight;
 pub mod game;
+mod game_json;
 pub mod guns;
 pub mod heave;
 pub mod hits;

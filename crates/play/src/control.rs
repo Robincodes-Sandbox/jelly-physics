@@ -201,6 +201,8 @@ pub trait Controller {
     }
     /// The CPU's error, m, where it has one.
     fn set_spread(&mut self, _spread_m: f32) {}
+    /// The intent the page's input asks for, where the controller takes one (the player).
+    fn want(&mut self, _want: Intent) {}
 }
 
 /// The player: the intent the page last set from the keys, pad and pointer, held until changed.
@@ -215,6 +217,9 @@ impl Controller for Player {
     }
     fn name(&self) -> &'static str {
         "player"
+    }
+    fn want(&mut self, want: Intent) {
+        self.want = want;
     }
 }
 

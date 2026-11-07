@@ -65,6 +65,9 @@ fn turns_gate_who_acts() {
     let held = g.player_input(1, fire);
     assert!(!held.trigger && held.throttle == 0.0 && held.aim == Some([5.0, 5.0]), "not its turn: held");
     assert_eq!(g.player_input(9, fire), fire, "an unseated host is the page's");
+    let out = tick(&mut g, false, 0.0);
+    assert_eq!(out[0], (0, fire), "the tick gives the player what the page asked");
+    assert_eq!(out[1].1, held, "and holds the one whose turn it is not");
 }
 
 /// A turn runs out unfired after `aim_s`; a fired turn settles once calm for `quiet_s`, and the turns go round the

@@ -15,6 +15,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 mod artillery;
+mod game_loop;
 mod game_probe;
 mod laser;
 mod objects;
@@ -56,6 +57,8 @@ pub struct GpuView {
     play: jp_play::Play,
     /// The streams held on, by host (artillery.rs, pixel-game-4#265).
     holds: std::collections::BTreeMap<u32, artillery::Hold>,
+    /// Who controls each host and whose turn it is (game_loop.rs, pixel-game-4#274).
+    game: jp_play::game::Game,
 }
 
 #[wasm_bindgen]
@@ -319,6 +322,7 @@ impl GpuView {
             sensed: Default::default(),
             play,
             holds: Default::default(),
+            game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
         })
     }
 

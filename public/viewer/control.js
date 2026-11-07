@@ -15,11 +15,14 @@
 //   wheel   over the world, the power: up more, down less, a tenth a step (the brush size's wheel in the tools)
 //   pad     left stick drives, right stick lays the gun, RT held fires, RB and LB the weapon, d-pad up and down the
 //           power (the hose's pressure in the tools), Y next host, X pause and Start the menu as before
+// The player's drive, lay, aim and trigger go to the host through its controller, the game's Player (match.js): as they
+// came, unless a match in turns holds them while it is another's turn.
 // The sight carries the next shot's arc at the power set (mount.js `preview`, the engine's `aim_preview`), dotted to
 // where it lands, and the panel its numbers: elevation, power, muzzle speed, time of flight and range.
 import { dropdown } from './dropdown.js';
 import { Mount } from './mount.js';
 import { BLURB } from './guns.js';
+import * as match from './match.js';
 
 // Shift held: the throttle a crawl takes, as a share of the governed speed.
 const CRAWL = 0.15;
@@ -91,12 +94,17 @@ export function turret(view, x, y, facing, take = false, range = false) {
 
 // One engine tick of every host's mount, before the engine's tick runs; `dt` s.
 export function step(dt) {
+  match.step(dt);
   const front = host?.front?.();
   for (const t of things) { t.mount.front = front; t.mount.step(dt, rows.find((v) => v.id === t.id) ?? null); }
 }
 
 // A mount still has its trigger held or a reload running.
-export const busy = () => things.some((t) => t.mount.busy());
+export const busy = () => match.active() || things.some((t) => t.mount.busy());
+
+// The hosts registered, for the match (match.js); world pixels to page pixels.
+export const hosts = () => things;
+export const place = (x, y) => host?.place(x, y) ?? null;
 
 // The driven host's weapon, for the page's laser and charge sliders: its loadout entry, or null.
 export const weapon = () => chosen?.mount.weapon() ?? null;
@@ -123,7 +131,7 @@ export function trigger(source, on) {
   const was = pulls.size > 0;
   if (on) pulls.add(source); else pulls.delete(source);
   const now = pulls.size > 0;
-  if (chosen && now !== was) chosen.mount.trigger(now, host?.paused?.());
+  if (chosen && now !== was) match.player(chosen, { trigger: now }, host?.paused?.());
 }
 
 // The player's weapon: the next (`d` 1) or last (-1), or `i` from 0.
@@ -224,7 +232,7 @@ export function tick() {
   const slow = held.has('shift') ? CRAWL : 1;
   const drive = (k('arrowright', 'd') - k('arrowleft', 'a')) * slow, lay = k('arrowup', 'w') - k('arrowdown', 's');
   const now = `${drive},${lay}`;
-  if (now !== last) { chosen.input({ drive, lay }); last = now; if (lay) chosen.mount.target = null; }
+  if (now !== last) { match.player(chosen, { drive, lay }); last = now; if (lay) chosen.mount.target = null; }
 }
 
 // The sight: the bore from the muzzle out to the aim point's distance, and a dashed line to the aim point and its ring.
@@ -306,8 +314,8 @@ export function pad(ls, rs) {
   padDrive = !!(ls.m || rs.m);
   const drive = Math.round(ls.x * 20) / 20, lay = Math.round(-rs.y * 20) / 20;
   const now = `${drive},${lay}`;
-  if (padDrive && now !== last) { chosen.input({ drive, lay }); last = now; }
-  if (!padDrive && last && held.size === 0) { chosen.input({ drive: 0, lay: 0 }); last = ''; }
+  if (padDrive && now !== last) { match.player(chosen, { drive, lay }); last = now; }
+  if (!padDrive && last && held.size === 0) { match.player(chosen, { drive: 0, lay: 0 }); last = ''; }
 }
 
 const typing = (e) => e.target.closest?.('select, input, textarea');
@@ -336,7 +344,7 @@ const over = (e) => chosen && e.target.closest?.('.pane');
 addEventListener('pointermove', (e) => {
   if (!over(e) || !host?.world) return;
   const w = host.world(e.clientX, e.clientY);
-  if (w) chosen.mount.aim(w[0], w[1]);
+  if (w) match.player(chosen, { aim: w });
 }, { capture: true });
 for (const type of ['pointerdown', 'pointerup', 'wheel', 'contextmenu']) {
   addEventListener(type, (e) => {
@@ -353,7 +361,7 @@ for (const type of ['pointerdown', 'pointerup', 'wheel', 'contextmenu']) {
     }
     if (type === 'pointerdown' && e.button === 0) {
       const w = host?.world?.(e.clientX, e.clientY);
-      if (w) chosen.mount.aim(w[0], w[1]);
+      if (w) match.player(chosen, { aim: w });
       trigger('pointer', true);
     }
   }, { capture: true, passive: false });

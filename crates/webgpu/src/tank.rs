@@ -88,7 +88,11 @@ impl GpuView {
     /// N s, or 0 with no muzzle or no such row.
     pub fn vehicle_fire(&mut self, id: u32, row: u32, power: f32) -> f32 {
         let s = self.sim.settings.pixel_size_m;
-        self.play.host_fire(&mut self.sim.bodies, s, id, row as usize, power)
+        let j = self.play.host_fire(&mut self.sim.bodies, s, id, row as usize, power);
+        if j > 0.0 {
+            self.game.fired(id, &self.play.flight);
+        }
+        j
     }
 
     /// What host `id` carries (data/mounts.toml), as JSON for its mount: see jp-play `mounts::json`.

@@ -220,7 +220,8 @@ impl Game {
         if q.ctl.name() != "player" {
             return q.intent;
         }
-        q.intent = if may { want } else { q.intent.held() };
+        q.ctl.want(want);
+        q.intent = if may { want } else { want.held() };
         q.intent
     }
 

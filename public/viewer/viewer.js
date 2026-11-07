@@ -13,6 +13,7 @@ import * as menu from './menu.js';
 import * as phone from './phone.js';
 import { STARTS, apply } from './starts.js';
 import * as control from './control.js';
+import * as match from './match.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';
@@ -995,6 +996,7 @@ control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect
   changed: () => showSets(pane?.guns),
   palette: () => (pane ? picked.drop || materialId(pane.h, 'water') || 0 : 0),
 });
+match.mount({ hosts: control.hosts, view: () => pane?.view, place: control.place, choose: control.choose, restart: () => $('restart').click() });
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
 if (DENSITIES.includes(saved.density)) density = saved.density;

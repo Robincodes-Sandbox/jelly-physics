@@ -337,8 +337,10 @@ impl GpuView {
     /// The strikes' puffs (a crater's fines, a muzzle's smoke) go into the engine's air for the next tick too.
     pub fn fly(&mut self) -> Vec<f32> {
         let dt = self.tick_s;
-        let (mut world, play) = self.world();
+        let mut world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+        let play = &mut self.play;
         let flown = play.fly(&mut world, dt);
+        self.game.flown(&world, &play.flight, dt);
         let mut out = vec![play.flight.rounds.len() as f32, play.flight.nades.len() as f32];
         for n in &play.flight.nades {
             let gun = play.guns.get(n.gun);
