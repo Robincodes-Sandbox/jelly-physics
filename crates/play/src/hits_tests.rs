@@ -20,6 +20,9 @@ impl Matter for Open {
     fn body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> bool {
         self.bodies.impulse_at(id, [x * self.s, y * self.s], p_ns).is_some()
     }
+    fn body_share(&self, id: u32) -> f32 {
+        self.bodies.share_of(id)
+    }
     fn size(&self) -> (i32, i32) {
         (600, 100)
     }
@@ -153,4 +156,36 @@ fn a_round_spares_its_host_only_until_it_is_clear() {
     let mut r = r0.clone();
     (r.x, r.y, r.host) = (r0.x - 2.0 * dx, r0.y - 2.0 * dy, None);
     assert!(meet(&mut m, &mut draws, &mut r, dt, &mut Strike::default()).is_some_and(|h| mine.contains(&h.body)));
+}
+
+/// A charge beside a tank, nothing else near: the tank's parts change their momentum by the slice's share of exactly
+/// the push the rays that met it handed over (to 1e-3), which points away from the charge, is no more than the
+/// products' momentum over the rays that met it, and is less from further off.
+#[test]
+fn a_blast_beside_a_tank_pushes_it_by_what_its_rays_hand_over() {
+    let (mut m, _, _, a, b, _) = duel();
+    let share = m.bodies.vehicles().iter().find(|v| v.id == a).unwrap().share;
+    let (w_kg, air_j) = (1.0f32, 2.0e6f64);
+    let p0 = (2.0 * f64::from(w_kg) * air_j).sqrt();
+    let mut last = f64::INFINITY;
+    for x_m in [14.0f32, 10.0, 6.0] {
+        let at = (x_m / m.s, 4.5 / m.s);
+        let (pa, pb) = (host_p(&m.bodies, a), host_p(&m.bodies, b));
+        let mut out = crate::blast::Blast::default();
+        crate::blast::push(&mut m, at, w_kg, air_j, &mut out);
+        let (qa, qb) = (host_p(&m.bodies, a), host_p(&m.bodies, b));
+        let given = [f64::from(out.body_ns[0]), f64::from(out.body_ns[1])];
+        let mag = given[0].hypot(given[1]);
+        assert!(out.body_rays > 0 && mag > 0.0, "no ray met the tank from {x_m} m");
+        assert!(given[0] > 0.0, "the push points away from the charge");
+        assert!(mag <= p0 * f64::from(out.body_rays) / crate::blast::RAYS as f64);
+        for k in 0..2 {
+            let d = qa[k] - pa[k] - share * given[k];
+            assert!(d.abs() <= 1e-3 * share * mag, "axis {k}: {} against {}", qa[k] - pa[k], share * given[k]);
+        }
+        assert_eq!(qb, pb, "the far tank, behind the first, was pushed");
+        assert!(mag < last, "the push grew with distance");
+        last = mag;
+        println!("charge at {x_m} m: {} rays, {mag:.2} N s to the tank, its slice {:.3}", out.body_rays, share * mag);
+    }
 }

@@ -83,6 +83,9 @@ impl Matter for World<'_> {
         let s = self.sim.settings.pixel_size_m;
         self.sim.bodies.impulse_at(id, [x * s, y * s], p_ns).is_some()
     }
+    fn body_share(&self, id: u32) -> f32 {
+        self.sim.bodies.share_of(id)
+    }
     fn size(&self) -> (i32, i32) {
         (self.sensed.w, self.sensed.h)
     }

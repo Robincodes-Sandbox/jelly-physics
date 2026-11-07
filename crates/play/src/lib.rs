@@ -135,6 +135,10 @@ pub trait Matter {
     fn body_impulse(&mut self, _id: u32, _at: (f32, f32), _p_ns: [f32; 2]) -> bool {
         false
     }
+    /// The share of a whole object body `id` is: its vehicle's slice share, or 1 (`Bodies::share_of`).
+    fn body_share(&self, _id: u32) -> f32 {
+        1.0
+    }
     /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
     fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {
         object::ThermalReply::default()

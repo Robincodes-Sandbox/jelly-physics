@@ -32,6 +32,7 @@ impl Flight {
         blast.fragment_j = kinetic_j;
         if w_kg > 0.0 {
             blast.air_j -= kinetic_j;
+            crate::blast::push(m, (at[0], at[1]), w_kg, blast.air_j, &mut blast);
         } else {
             blast.energy_j = kinetic_j;
         }
