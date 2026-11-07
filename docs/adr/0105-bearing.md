@@ -140,6 +140,14 @@ Each of the seven stations takes 0.05-0.2 of its share on 2-8 wet faces, from th
 The stations' masks are too small to be a footing; they punch into the sand under the hull. A fix is a footprint that
 tiles the shoe line (`vehicle.rs`, the tank's lane), with step 1 on (docs/plans/bearing.md, sixth pass).
 
+Seventh pass: a read-back of the friction rows during the sand heap's pour rules out the toe. The toe and flank rows
+hold a few percent of the kept impulse, and the pressure backs it in full. The unbacked rows are in the deep core.
+With step 1 the deep flank's pressure rises past the weight above (rows with p - u < W, 0-5 percent against up to 63
+off): the kept deviator comes back from the projection as pressure, which drives the outer layer outward while the
+pour runs. A confinement gate would not touch that, so it was not built. Step 1 stays default off. The two candidates
+for a fix, the early impulse's divergence out of the projection's source, or only the shear rows early, are in
+docs/plans/bearing.md.
+
 Mass is untouched: velocities and pressures only. No ceiling changes: each round uses the existing PCG iteration
 count and sweep count; the substep cap and the runaway guard (`bounded`) are as they were.
 

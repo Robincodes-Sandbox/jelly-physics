@@ -465,6 +465,59 @@ Where a fix should land:
 - (c) waits for wisp to merge and then goes on a branch from master after it. It would change every small body in
   the sandbox, not only the tank, so it is the larger change. Keep it in reserve: (a) is the narrow one.
 
+### Seventh pass: the toe hypothesis ruled out
+
+The test was whether the kept stress goes into the projection at the toe, where the pressure cannot back it. A
+temporary probe read the friction rows back during the sand heap's pour, every 0.5 s from 1.5 to 5 s, early on and
+off. The probe is a `GpuMatter::rows_probe` reading the cell and corner laws and impulses, and a `rowprobe` example.
+It has been reverted; the patch is in `bearing/heap/rowprobe.patch` and the output in `bearing/heap/rows-early-{0,1}.txt`.
+
+The grid cell is 2 px. Rows are binned by distance from the spout and by depth:
+- crest: under 12 px from the spout
+- flank: 12-30 px
+- toe: 30 px and out
+- surface: the top cell of the column; deep: below it
+
+For each bin the probe reports:
+- the share of all |kept impulse| that sits there
+- the fraction of rows whose projected pressure is below the weight above (p - u < W), where the bound comes from W
+  and not from the pressure
+- the |kept|-weighted pressure-backed share, max(p - u, 0) / W where W is larger, else 1
+
+With early on, during the pour (2.5-4.5 s):
+
+| region | cell rows: share of kept, rows p<W, backed | corner rows: share of kept, rows p<W, backed |
+|---|---|---|
+| crest, deep | 0.85-0.90, 0.20-0.33, 0.94-0.96 | 0.45-0.55, 0.04-0.10, 1.00 |
+| flank, deep | 0.02-0.13, 0.00-0.02, 1.00 | 0.36-0.46, 0.00, 1.00 |
+| flank, surface | 0.02-0.04, 0.00-0.18, 0.96-1.00 | 0.02-0.04, 0.00-0.06, 1.00 |
+| toe, surface and deep | 0.00-0.02, 0.00-0.25, 0.99-1.00 | 0.01-0.03, 0.00-0.29, 0.99-1.00 |
+
+Ruled out. At the toe and on the flank the kept impulse is a few percent of the whole, and the pressure there backs
+it in full (0.96-1.00). The rows the pressure does not back sit in the deep crest under the spout, and even there
+the weighted share is 0.94 or more. A gate that sends a row's impulse early only where the pressure covers it would
+change almost nothing at the toe. So I did not build it, and ran no ensembles for it.
+
+What the probe does show is the projection answering the kept stress:
+- On the deep flank, rows with p - u < W are 0-5 percent early on, against 0-63 percent off.
+- With early off, the rows' bounds there often come from the weight above.
+- With early on, the pressure itself rises past the weight: the deep core's kept deviator goes into the projection
+  and comes back as pressure.
+- Pressure has no direction. Near the free surface it drives the outer layer outward. That fits last pass's outer
+  bands, where every grain moved during the pour, and the heap freezing at once when the feed stops.
+- It is the same loop as the foam's (third pass), here without cohesion. The loop gain is below one, so it settles,
+  but the flow it drives while the pour runs lowers the angle.
+
+What a fix would have to do instead: keep the kept deviator from becoming isotropic pressure. Two ways:
+- Take the early impulse's divergence out of the projection's source, so the projection sees only the velocity the
+  kept stress does not explain.
+- Apply only the kept shear (corner rows) early and the normal deviator (cell rows) after. The cell rows' kept
+  impulse is almost all in the deep crest. The corner rows' is split about evenly between the deep crest and the
+  deep flank.
+
+Neither has been tried. Either is a change to the projection's coupling and needs its own ensembles on sand,
+gravel, plate and plate-x10. This branch stops here: `bearing_early` stays default off.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
