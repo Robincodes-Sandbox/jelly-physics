@@ -869,6 +869,56 @@ ignored). Viewer built and committed at 125abe8, published with `tools/branch-vi
 https://pixel-game-4.projects.localhost/b/bearing/ ; the three wasm files equal origin/bearing's (cmp); viewer-check
 exit 0, no page errors.
 
+### Eleventh pass: which schedule difference quiets the x1 plate
+
+Status: in progress. Restart from here: the experiment switches are a temporary build (`JP_BX`, below), not
+committed; `ensemble/bearing-bx.sh name flags [q ...]` runs bearing/plate (x1 and x10) with early + under on and
+`ensemble/bx-analyse.py` reads the plate measures from its outputs (`ensemble/bx/`).
+
+Why. Pass 10 found that marking every grain cell under under's schedule leaves the x1 plate at 4.4 mm/s against
+early everywhere's ~1, so the gap is in the schedule. This pass lists the differences and tries them one at a time.
+
+The two schedules, with sand (cohesion 0, so a row's frictional share is all of its kept impulse, and a compression
+line). friction_ops is: zero gsum, gather, column, compact, corners, faces, begin, apply, the sweeps, jam, keep.
+- Early everywhere (`bearing_early`): before the projection zero, gather, column, compact, corners, faces, begin,
+  apply b 1 (the frictional share). After it apply b 2 (the cohesion's share, 0 for sand), column, compact,
+  corners, the sweeps, jam, keep.
+- Under (`bearing_early_under`, R 0): before the projection faces, share, apply b 1 (E). After it the whole of
+  friction_ops with `apply` putting on acc - E.
+
+The differences, op by op:
+- D1, begin's scale and clamp. Early scales and clamps the kept impulses once, before the projection, against the
+  bound from this substep's grains and the last substep's pressure, and the sweeps start from that. Under's `share`
+  makes E from the same clamp against last substep's bound, but after the projection `begin` clamps again against the
+  new pressure's bound, and the sweeps start from that; `apply` puts on the difference.
+- D2, faces. Early computes them once; under before and again after the projection. Nothing the projection changes is
+  read (kind, the cells' mass), so the values are the same. No experiment.
+- D3, share's inputs. Early's early share is begin's value against this substep's `gather`, `column` and `corners`:
+  laws and bounds from this substep's particles and the last projection's pressure. Under's E uses the laws and bounds
+  last substep's `column` left: the same pressure, last substep's particles.
+- D4, apply b 1. The same sum over the four rows; under's skips a face whose sum is 0 (the same result).
+- D5, the post-projection apply. Early puts on the cohesion share (0 for sand) before `column`; under puts on acc - E
+  after `begin`'s second clamp, so it is non-zero only where that clamp bit. Part of D1.
+- D6, column and compact after the projection. Both run them there, on the same particles, so the laws and bounds
+  the sweeps see are the same. Early also ran them before the projection (D3 and D7).
+- D7, the jam's support flag. `column` sets it on every supported matter cell; `compact` clears it in a cell whose
+  grains compacted this substep (ADR 0103: a cell still compacting is not jammed); `jam` reads it. Under runs column,
+  compact once, so a compacting cell is not jammed. Early runs column, compact, then column again: the second column
+  sets every flag again and the second compact clears none, because the first already lowered the grains' r. So with
+  early everywhere a compacting cell is jammed, against the rule.
+- D8, the bodies' friction push (`react`, between the solve and the gradient). Early's reads acc after `begin` (scaled
+  and clamped); under's reads the last substep's acc as the sweeps left it. Equal with a steady dt and no clamp.
+- D9, gather and the pore cells. Early gathers once, under once after the projection; the same particles, the same
+  sums. No experiment.
+
+The switches (`JP_BX`, comma-separated, only with early + under; cfg.e bits to `friction.wgsl`):
+- `all`: `column` marks every grain cell (the configuration of pass 10's 4.4 mm/s; not necessarily the same code).
+- `jam2` (D7): `column` again after `compact`, after the projection, as early does.
+- `noclamp` (D1, D5, D8): `share` also writes begin's value into acc for every row, before the projection, and
+  `begin` is taken out after it: the clamp is the one against the old bound, as early's, and react reads it.
+- `pre` (D3): zero, gather, column, corners before the projection, ahead of faces and share, so E is from this
+  substep's laws and bounds. `prec` the same with compact, which also gives D7's flags.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
