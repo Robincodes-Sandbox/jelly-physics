@@ -98,8 +98,10 @@ try {
   for (const p of [P(0.6, 0.2), P(0.7, 0.2), P(0.65, 0.32), P(0.6, 0.2)]) await click(p);
   await wait(300);
   r = await last();
-  await wait(800);
+  // Counted while the water is still falling: it reaches the ground about 0.8 s on and soaks into it (pore water,
+  // mass exact), which takes particles away from the count (pixel-game-4#286, the svg step's same race).
   after = await particles();
+  await wait(800);
   record('polygon: water, closed on its first point', r?.report.made === 'grains' && hangOff && after - before === r.report.particles, { hangOff, why, report: r?.report, before, after });
 
   // 4. Escape drops a polygon in hand; Enter closes one.
