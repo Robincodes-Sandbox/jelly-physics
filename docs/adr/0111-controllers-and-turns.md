@@ -20,8 +20,8 @@ in the same seat later. The headless harness has to run a CPU-vs-CPU match witho
   which asks the game (`player_input`) and passes them on as they came, or held while it is another's turn. With
   nothing seated (real time, every tank the player's, the default) the game returns them unchanged: no behaviour
   change. The CPU's intents are applied in `match.step` through the same `Mount`, so it fires by the same reloads.
-- **The CPU** picks the nearest host of another team, grid-searches elevation and charge per weapon (main gun, rifle,
-  micromissiles) then refines about the best, spread over ticks (`evals_per_tick`). An on-target plan scores the line
+- **The CPU** picks the nearest host of another team, grid-searches elevation and charge per weapon (main gun, rifle)
+  then refines about the best, spread over ticks (`evals_per_tick`). An on-target plan scores the line
   of its last arc segment against the target's centre, plus a small preference for a full charge (flat, fast).
   Off-target, it drives toward the target and searches again, `moves_max` times. Its error is a normal draw on
   elevation and charge scaled to `spread_m` at the target's range: the page's slider, 0 to 3 m. The gun droops under
@@ -40,5 +40,10 @@ in the same seat later. The headless harness has to run a CPU-vs-CPU match witho
 - The match result does not depend on the frame rate beyond what the engine already does: turns are counted in
   engine ticks.
 - Health counts the mass struck out, not hits: a glancing round that strikes few pixels does little, as it should.
+- Any host can be seated: the page numbers the tanks, then the turrets, and each is the player's, the CPU's or out
+  of it (a placed turret is out unless put in, and stands as a neutral obstacle). On the tankfield the turret blocks
+  every line between the tanks, so tank against tank is played on `duel`, the course without it.
+- The CPU searches the main gun and the rifle; the micromissiles are left out until their preview is the flight
+  they fly (docs/plans/cpu-loop.md).
 - Rough: the CPU does not read wind or lead a moving target; it may pick another host's grenade as its own landing
   when two are in flight (real time only).
