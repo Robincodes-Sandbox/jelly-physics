@@ -102,5 +102,18 @@ Built and pushed (068fa75 and after):
   within 0.04 px of the arc in flight, landing 1.22 px and 0.44 px from the arc's end (tolerance 2.6 and 3.1 px), on
   the same tick.
 
-Next: the page (mount.js power and matter rows, control.js arc and keys, gamepad.js d-pad), the browser check in
-tools/, gate, build-web, branch viewers, cmp, the four checks, stills.
+The page (87f546c, a259dc2, 0f86156): mount.js power per mount, stream rows held with `vehicle_hold` (let go on
+release or a weapon change), blob rows with `vehicle_blob` under magazine and reload, `preview()`; control.js power on
+`-`/`=`, the wheel and `jpControl.power`, the arc in the sight and the numbers on the picked weapon's line;
+gamepad.js d-pad up/down while driving; viewer.js passes the drop tool's material. `aim_preview` now returns [hit,
+t_s, end x, y, pixel m, muzzle speed m/s, then points]. `landing` meets other bodies and clips a shot leaving the
+world (jp-play `a_shot_leaving_the_world_ends_on_its_edge`).
+tools/artillery-check.mjs [url] [stills dir], all ok at x10 and the default scale: power steps on keys, wheel and pad
+exact; arcs start at the muzzle (rounds 0.005 px, a blob's at its clump centre 7.16 px against 7.155); muzzle speed as
+the power to 1e-3; up at the top elevation the arc ends on the turret's barrel (0.6 px off its line), as the round
+does; the mortar's lob reaches 149, 69, 36 px at power 1, 0.6, 0.3 (x10; 142, 68, 36 at x2.5); the blob 119
+particles, 401.6 kg against 400, nothing refused, its momentum m v to 4e-8; the sprayer streams while held and stops.
+Gate green at a259dc2 (269 passed, 6 ignored); the branch viewer's three wasm files cmp equal to origin/artillery; viewer-check and pad-check on /b/artillery/, tank-check, mount-check and artillery-check on ?scale=10&start=tankfield all exit 0. Stills: /Users/robin/Movies/jelly-artillery/.
+
+Left: the arc stops on the last shot's own matter still in the air for a moment after firing (it is matter in the
+world); wind is not in the preview; the HUD panel sits over the left column's map legend (it did before this work).
