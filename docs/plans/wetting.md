@@ -3,6 +3,22 @@
 Tickets: pixel-game-4#160 (parent), #182 (Darcy, waits on this), #139 (mud). Design: `docs/adr/draft-pore-water.md`.
 Branch `wetting`, worktree `~/Projects/pixel-game-4-wetting`. Never merged to master from here.
 
+## Merged with train at 497acbae (7 Nov 2026): shapes
+
+Merge 91ec539, viewer build 4b3ec27. pour.wgsl's tally already kept the two spawn settings apart: the spawn
+saturation in word 3 (`_w`, byte 12, `set_spawn_saturation`) and shapes' spawn temperature in word 7 (`spawn_t`, byte
+28, `set_spawn_temperature`), so the struct stays as it is. Both pour paths (poured, and shaped with SHAPE_MARK) now
+write the pore units into State.w with the water's weight in d, and the temperature into h. Keep-both elsewhere:
+SpawnMarks and ViewPixels, pore and hold settings, orange juice and the Twin Peaks rows, the two bars side by side
+(the water bar's list is fixed and showWet hides it without a GPU view, so the CPU path needs no guard).
+
+Gate green, 330 passed, 0 failed, 6 ignored (gpu_pore, gpu_sleep in it). Published, cmp identical. viewer-check,
+pad-check, tank and mount at `?scale=10&start=tankfield`, artillery at `?start=tankfield`, and a `?gpu=0` load all
+clean. shapes-drive passes every step but svg: by then the drive's water polygons sit on its sand circle and soak in
+(59 particles in 1.1 s with nothing placed), so the step's exact `after - before === particles` misses (1237 vs
+1341). The star itself is right (62 by 58 px, kg within 0.04%). That check needs a count that leaves soaking out, or a
+star placed before the water; not changed here.
+
 ## Merged with train at 0d00e29c (7 Nov 2026): pore pass made deterministic, gate green
 
 Merge 64bb4e4. The conflicts were all side by side:

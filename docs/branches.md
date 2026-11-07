@@ -1133,6 +1133,11 @@ is recomputed at 210 kg/m3. Gate green: 301 passed, 0 failed. Viewer 4ef3360 pub
 WRONG, with pore storage the blocker. Open: #279 (loam has no compaction keys), #280 (basalt on slot 30 at
 `?scale=100`). Details in the plan's merge section.
 
+Merged with train again at 497acbae (shapes, 91ec539; viewer 4b3ec27): a poured or shaped grain gets both its pore
+water (tally word 3) and the spawn temperature (word 7); the temperature and water bars sit side by side. Gate green,
+330 passed, 0 failed. viewer, pad, tank, mount, artillery and ?gpu=0 clean. shapes-drive fails only its svg step: water
+soaking into the earlier sand circle drops the count 59 in 1.1 s with nothing placed, so `after - before` misses.
+
 Try https://pixel-game-4.projects.localhost/b/wetting/ : hose water into a hollow, then sand into it; with sand or soil
 picked, the water bar under the palette (dry, damp, wet, saturated) sets how wet the poured grains start.
 
