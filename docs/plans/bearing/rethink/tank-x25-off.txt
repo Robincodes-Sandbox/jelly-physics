@@ -1,0 +1,361 @@
+st  0.0 | +0.00  -0.01m   0 | +0.00  -0.01m   0 | +0.00  -0.01m   0 | +0.00  -0.01m   0 | +0.00  -0.01m   0 | +0.00  -0.01m   0 | +0.00  -0.01m   0 | hull +0.00   0 | sum +0.00
+0.0 ph 0 x 6.76 y 1.279 vx 0.00 vy -0.12 shoes -0.007 rock_n 0 loose_n -0 t_n 0 vmax 0.0 belt 0.00 w 998
+0.1 ph 0 x 6.76 y 1.227 vx 0.00 vy -0.87 shoes -0.080 rock_n 0 loose_n 246 t_n -12 vmax 0.8 belt 0.00 w 998
+0.2 ph 0 x 6.76 y 1.141 vx -0.00 vy -0.96 shoes -0.173 rock_n 0 loose_n 351 t_n 23 vmax 1.0 belt 0.00 w 998
+0.3 ph 0 x 6.76 y 1.053 vx 0.01 vy -0.74 shoes -0.258 rock_n 0 loose_n 270 t_n -34 vmax 4.9 belt 0.00 w 998
+0.4 ph 0 x 6.76 y 0.974 vx 0.01 vy -0.60 shoes -0.327 rock_n 0 loose_n 212 t_n 6 vmax 0.7 belt 0.00 w 998
+st  0.5 | +0.19  -0.40m   3 | +0.03  -0.39m   3 | +0.38  -0.39m   2 | +0.12  -0.39m   2 | +0.18  -0.39m   3 | +0.19  -0.38m   2 | +0.38  -0.38m   4 | hull +5.20  21 | sum +0.95
+0.5 ph 0 x 6.76 y 0.906 vx 0.00 vy -0.57 shoes -0.387 rock_n 0 loose_n 211 t_n 81 vmax 0.9 belt 0.00 w 998
+0.6 ph 0 x 6.77 y 0.819 vx 0.01 vy -0.63 shoes -0.446 rock_n 0 loose_n 256 t_n 95 vmax 1.3 belt 0.00 w 998
+0.7 ph 0 x 6.79 y 0.731 vx 0.04 vy -0.58 shoes -0.509 rock_n 0 loose_n 207 t_n 75 vmax 1.4 belt 0.00 w 998
+0.8 ph 0 x 6.80 y 0.640 vx 0.06 vy -0.57 shoes -0.572 rock_n 0 loose_n 206 t_n 134 vmax 1.5 belt 0.00 w 998
+0.9 ph 0 x 6.82 y 0.560 vx 0.07 vy -0.46 shoes -0.628 rock_n 0 loose_n 244 t_n -26 vmax 1.5 belt 0.00 w 998
+st  1.0 | +0.00  -0.76m   1 | +0.00  -0.73m   1 | +0.13  -0.71m   2 | +0.19  -0.68m   2 | +0.12  -0.65m   4 | +0.17  -0.63m   2 | -0.13  -0.60m   5 | hull +5.60  31 | sum +0.87
+1.0 ph 0 x 6.82 y 0.500 vx 0.03 vy -0.53 shoes -0.679 rock_n 0 loose_n 85 t_n 55 vmax 5.0 belt 0.00 w 998
+1.1 ph 0 x 6.83 y 0.442 vx 0.06 vy -0.43 shoes -0.716 rock_n 419 loose_n 136 t_n 15 vmax 7.3 belt 0.00 w 998
+1.2 ph 0 x 6.84 y 0.440 vx 0.08 vy -0.13 shoes -0.732 rock_n 779 loose_n 13 t_n -5 vmax 1.8 belt 0.00 w 998
+1.3 ph 0 x 6.84 y 0.447 vx 0.09 vy -0.11 shoes -0.741 rock_n 838 loose_n 11 t_n -5 vmax 3.5 belt 0.00 w 998
+1.4 ph 0 x 6.84 y 0.452 vx 0.04 vy -0.08 shoes -0.746 rock_n 752 loose_n 24 t_n -6 vmax 3.0 belt 0.00 w 998
+st  1.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.24  -0.73m   3 | hull +0.79  36 | sum +0.15
+1.5 ph 0 x 6.84 y 0.457 vx 0.02 vy -0.04 shoes -0.750 rock_n 834 loose_n 35 t_n -8 vmax 2.3 belt 0.00 w 998
+1.6 ph 0 x 6.84 y 0.465 vx 0.03 vy -0.03 shoes -0.752 rock_n 844 loose_n 2 t_n -1 vmax 1.9 belt 0.00 w 998
+1.7 ph 0 x 6.84 y 0.473 vx 0.00 vy 0.02 shoes -0.752 rock_n 870 loose_n -0 t_n 0 vmax 2.9 belt 0.00 w 998
+1.8 ph 0 x 6.84 y 0.478 vx 0.01 vy -0.01 shoes -0.752 rock_n 839 loose_n -0 t_n 0 vmax 2.5 belt 0.00 w 998
+1.9 ph 0 x 6.84 y 0.480 vx 0.01 vy -0.03 shoes -0.753 rock_n 872 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+st  2.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.04  -0.75m   3 | hull -0.30  29 | sum -0.05
+2.0 ph 0 x 6.84 y 0.483 vx 0.02 vy -0.02 shoes -0.753 rock_n 1003 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+2.1 ph 0 x 6.84 y 0.487 vx 0.00 vy 0.03 shoes -0.753 rock_n 943 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+2.2 ph 0 x 6.84 y 0.486 vx 0.01 vy -0.03 shoes -0.753 rock_n 968 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 998
+2.3 ph 0 x 6.84 y 0.482 vx 0.00 vy -0.01 shoes -0.753 rock_n 1033 loose_n -0 t_n 0 vmax 3.2 belt 0.00 w 998
+2.4 ph 0 x 6.84 y 0.480 vx -0.01 vy -0.01 shoes -0.753 rock_n 1055 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+st  2.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.03  -0.75m   3 | hull -0.85  29 | sum -0.13
+2.5 ph 0 x 6.84 y 0.480 vx 0.02 vy -0.00 shoes -0.753 rock_n 1058 loose_n -0 t_n 0 vmax 2.7 belt 0.00 w 998
+2.6 ph 0 x 6.84 y 0.481 vx -0.00 vy 0.00 shoes -0.753 rock_n 1073 loose_n -0 t_n 0 vmax 2.8 belt 0.00 w 998
+2.7 ph 0 x 6.84 y 0.483 vx -0.01 vy 0.00 shoes -0.753 rock_n 1053 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+2.8 ph 0 x 6.84 y 0.485 vx 0.00 vy -0.01 shoes -0.752 rock_n 1049 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 998
+2.9 ph 0 x 6.84 y 0.486 vx -0.00 vy 0.00 shoes -0.752 rock_n 1065 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 998
+st  3.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | +0.02  -0.75m   3 | hull -1.23  28 | sum -0.17
+3.0 ph 0 x 6.84 y 0.488 vx -0.01 vy 0.01 shoes -0.752 rock_n 1049 loose_n -0 t_n 0 vmax 2.6 belt 0.00 w 998
+3.1 ph 2 x 6.84 y 0.488 vx 0.00 vy -0.01 shoes -0.752 rock_n 1057 loose_n -0 t_n 0 vmax 2.5 belt 0.00 w 998
+3.2 ph 2 x 6.84 y 0.488 vx -0.01 vy 0.01 shoes -0.752 rock_n 1057 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+3.3 ph 2 x 6.84 y 0.489 vx -0.00 vy -0.00 shoes -0.752 rock_n 1046 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+3.4 ph 2 x 6.84 y 0.492 vx 0.01 vy -0.02 shoes -0.752 rock_n 1078 loose_n -0 t_n 0 vmax 2.7 belt 0.00 w 998
+st  3.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -1.03  28 | sum -0.15
+3.5 ph 2 x 6.84 y 0.493 vx -0.00 vy -0.00 shoes -0.752 rock_n 1101 loose_n -0 t_n 0 vmax 2.5 belt 0.00 w 998
+3.6 ph 2 x 6.84 y 0.490 vx -0.01 vy 0.00 shoes -0.752 rock_n 1068 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+3.7 ph 2 x 6.84 y 0.489 vx 0.01 vy -0.00 shoes -0.752 rock_n 1076 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+3.8 ph 2 x 6.84 y 0.490 vx -0.00 vy 0.00 shoes -0.752 rock_n 1070 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+3.9 ph 2 x 6.84 y 0.490 vx -0.01 vy -0.00 shoes -0.752 rock_n 1058 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+st  4.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.00  -0.75m   3 | hull -1.56  28 | sum -0.22
+4.0 ph 2 x 6.84 y 0.490 vx 0.00 vy -0.00 shoes -0.752 rock_n 1074 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+4.1 ph 2 x 6.84 y 0.491 vx 0.01 vy 0.01 shoes -0.752 rock_n 1069 loose_n -0 t_n 0 vmax 2.5 belt 0.00 w 998
+4.2 ph 2 x 6.84 y 0.491 vx -0.01 vy 0.01 shoes -0.752 rock_n 1049 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+4.3 ph 2 x 6.84 y 0.491 vx -0.02 vy 0.00 shoes -0.752 rock_n 1036 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+4.4 ph 2 x 6.84 y 0.492 vx 0.02 vy -0.01 shoes -0.752 rock_n 1046 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+st  4.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | +0.01  -0.75m   4 | hull -1.12  32 | sum -0.16
+4.5 ph 2 x 6.84 y 0.495 vx 0.01 vy -0.01 shoes -0.752 rock_n 1046 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+4.6 ph 2 x 6.84 y 0.498 vx 0.01 vy 0.01 shoes -0.752 rock_n 1037 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+4.7 ph 2 x 6.84 y 0.502 vx 0.02 vy 0.01 shoes -0.752 rock_n 992 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+4.8 ph 2 x 6.84 y 0.505 vx -0.00 vy -0.01 shoes -0.752 rock_n 973 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+4.9 ph 2 x 6.84 y 0.506 vx -0.01 vy 0.00 shoes -0.751 rock_n 977 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+st  5.0 | +0.00  -0.75m   1 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.03  27 | sum +0.00
+5.0 ph 2 x 6.84 y 0.508 vx 0.00 vy 0.01 shoes -0.751 rock_n 976 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+5.1 ph 2 x 6.84 y 0.507 vx -0.02 vy -0.02 shoes -0.751 rock_n 976 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+5.2 ph 2 x 6.84 y 0.503 vx 0.01 vy -0.00 shoes -0.752 rock_n 1020 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+5.3 ph 2 x 6.84 y 0.505 vx -0.00 vy 0.02 shoes -0.751 rock_n 998 loose_n -0 t_n 0 vmax 2.6 belt 0.00 w 998
+5.4 ph 2 x 6.84 y 0.504 vx 0.00 vy -0.00 shoes -0.752 rock_n 998 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+st  5.5 | +0.00  -0.75m   1 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.22  29 | sum -0.03
+5.5 ph 2 x 6.84 y 0.504 vx 0.01 vy 0.01 shoes -0.752 rock_n 1006 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+5.6 ph 2 x 6.84 y 0.505 vx -0.01 vy -0.00 shoes -0.752 rock_n 988 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+5.7 ph 2 x 6.84 y 0.504 vx 0.02 vy -0.01 shoes -0.752 rock_n 974 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+5.8 ph 2 x 6.84 y 0.505 vx 0.01 vy -0.01 shoes -0.751 rock_n 1005 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+5.9 ph 2 x 6.84 y 0.506 vx -0.00 vy 0.02 shoes -0.751 rock_n 997 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+st  6.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.39  24 | sum -0.06
+6.0 ph 2 x 6.84 y 0.507 vx -0.02 vy -0.01 shoes -0.751 rock_n 1005 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+6.1 ph 2 x 6.84 y 0.504 vx 0.01 vy 0.01 shoes -0.752 rock_n 1020 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+6.2 ph 2 x 6.84 y 0.506 vx 0.01 vy -0.00 shoes -0.751 rock_n 1019 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+6.3 ph 2 x 6.84 y 0.506 vx -0.00 vy 0.00 shoes -0.751 rock_n 994 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+6.4 ph 2 x 6.84 y 0.506 vx 0.00 vy -0.01 shoes -0.751 rock_n 1020 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+st  6.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.36  22 | sum -0.05
+6.5 ph 2 x 6.84 y 0.504 vx -0.00 vy -0.01 shoes -0.751 rock_n 1040 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+6.6 ph 2 x 6.84 y 0.505 vx -0.01 vy 0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+6.7 ph 2 x 6.84 y 0.506 vx 0.00 vy -0.01 shoes -0.751 rock_n 1019 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+6.8 ph 2 x 6.84 y 0.504 vx 0.00 vy -0.01 shoes -0.751 rock_n 1034 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+6.9 ph 2 x 6.84 y 0.504 vx -0.00 vy 0.01 shoes -0.751 rock_n 1013 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+st  7.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.47  26 | sum -0.07
+7.0 ph 2 x 6.84 y 0.506 vx 0.01 vy -0.00 shoes -0.751 rock_n 995 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+7.1 ph 3 x 6.84 y 0.505 vx -0.01 vy -0.01 shoes -0.751 rock_n 1020 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+7.2 ph 3 x 6.84 y 0.504 vx -0.01 vy 0.00 shoes -0.751 rock_n 1020 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+7.3 ph 3 x 6.84 y 0.506 vx -0.01 vy 0.01 shoes -0.751 rock_n 984 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+7.4 ph 3 x 6.84 y 0.506 vx 0.01 vy 0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+st  7.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.30  28 | sum -0.04
+7.5 ph 3 x 6.84 y 0.504 vx 0.00 vy -0.01 shoes -0.751 rock_n 1025 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+7.6 ph 3 x 6.84 y 0.505 vx 0.01 vy 0.00 shoes -0.751 rock_n 1015 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+7.7 ph 3 x 6.84 y 0.506 vx -0.00 vy 0.00 shoes -0.751 rock_n 997 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 998
+7.8 ph 3 x 6.84 y 0.508 vx 0.01 vy -0.01 shoes -0.751 rock_n 990 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+7.9 ph 3 x 6.84 y 0.507 vx -0.00 vy -0.00 shoes -0.751 rock_n 1000 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+st  8.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.00  -0.75m   2 | hull -0.53  25 | sum -0.08
+8.0 ph 3 x 6.84 y 0.505 vx -0.01 vy 0.00 shoes -0.751 rock_n 1004 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+8.1 ph 3 x 6.84 y 0.507 vx 0.02 vy -0.00 shoes -0.751 rock_n 1002 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+8.2 ph 3 x 6.84 y 0.507 vx -0.01 vy -0.00 shoes -0.751 rock_n 998 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+8.3 ph 3 x 6.84 y 0.506 vx 0.01 vy -0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+8.4 ph 3 x 6.84 y 0.508 vx -0.00 vy -0.00 shoes -0.751 rock_n 1010 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+st  8.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.57  24 | sum -0.08
+8.5 ph 3 x 6.84 y 0.507 vx 0.00 vy -0.01 shoes -0.751 rock_n 1022 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 998
+8.6 ph 3 x 6.84 y 0.506 vx -0.01 vy 0.01 shoes -0.751 rock_n 1031 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+8.7 ph 3 x 6.84 y 0.507 vx 0.01 vy 0.01 shoes -0.751 rock_n 984 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+8.8 ph 3 x 6.84 y 0.509 vx -0.00 vy -0.01 shoes -0.751 rock_n 1005 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+8.9 ph 3 x 6.84 y 0.510 vx 0.00 vy 0.01 shoes -0.751 rock_n 1019 loose_n -0 t_n 0 vmax 2.6 belt 0.00 w 998
+st  9.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.36  24 | sum -0.05
+9.0 ph 3 x 6.84 y 0.509 vx -0.00 vy 0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 998
+9.1 ph 3 x 6.84 y 0.510 vx 0.01 vy 0.01 shoes -0.751 rock_n 986 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+9.2 ph 3 x 6.84 y 0.511 vx -0.00 vy -0.00 shoes -0.751 rock_n 983 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+9.3 ph 3 x 6.84 y 0.511 vx 0.00 vy -0.00 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+9.4 ph 3 x 6.84 y 0.511 vx -0.00 vy 0.00 shoes -0.751 rock_n 981 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 998
+st  9.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.14  25 | sum -0.02
+9.5 ph 3 x 6.84 y 0.511 vx 0.00 vy 0.00 shoes -0.751 rock_n 990 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+9.6 ph 3 x 6.84 y 0.510 vx -0.00 vy 0.00 shoes -0.751 rock_n 982 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+9.7 ph 3 x 6.84 y 0.509 vx -0.00 vy -0.00 shoes -0.751 rock_n 991 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+9.8 ph 3 x 6.84 y 0.509 vx 0.01 vy -0.01 shoes -0.751 rock_n 1008 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+9.9 ph 3 x 6.84 y 0.510 vx -0.00 vy -0.00 shoes -0.751 rock_n 1011 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+st 10.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.27  23 | sum -0.04
+10.0 ph 3 x 6.84 y 0.510 vx -0.00 vy 0.00 shoes -0.751 rock_n 1004 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+10.1 ph 3 x 6.84 y 0.510 vx 0.00 vy -0.00 shoes -0.751 rock_n 1013 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+10.2 ph 3 x 6.84 y 0.511 vx 0.00 vy 0.00 shoes -0.751 rock_n 1009 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+10.3 ph 3 x 6.84 y 0.512 vx 0.01 vy -0.00 shoes -0.751 rock_n 1014 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+10.4 ph 3 x 6.84 y 0.515 vx 0.01 vy 0.00 shoes -0.751 rock_n 998 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 10.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.36  24 | sum -0.05
+10.5 ph 3 x 6.84 y 0.518 vx 0.01 vy 0.00 shoes -0.751 rock_n 981 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+10.6 ph 3 x 6.84 y 0.520 vx 0.01 vy -0.01 shoes -0.751 rock_n 997 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+10.7 ph 3 x 6.84 y 0.520 vx -0.00 vy -0.01 shoes -0.751 rock_n 1032 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+10.8 ph 3 x 6.83 y 0.520 vx -0.00 vy 0.01 shoes -0.751 rock_n 1022 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+10.9 ph 3 x 6.83 y 0.520 vx 0.00 vy -0.00 shoes -0.751 rock_n 1009 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+st 11.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.16  21 | sum -0.02
+11.0 ph 3 x 6.83 y 0.520 vx 0.01 vy 0.00 shoes -0.751 rock_n 1024 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+11.1 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.00 shoes -0.751 rock_n 1007 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+11.2 ph 3 x 6.83 y 0.520 vx 0.00 vy -0.01 shoes -0.751 rock_n 1010 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+11.3 ph 3 x 6.83 y 0.520 vx -0.01 vy -0.01 shoes -0.751 rock_n 1020 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+11.4 ph 3 x 6.83 y 0.519 vx 0.00 vy -0.00 shoes -0.751 rock_n 1034 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+st 11.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.25  22 | sum -0.04
+11.5 ph 3 x 6.83 y 0.521 vx -0.00 vy 0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+11.6 ph 3 x 6.83 y 0.521 vx -0.00 vy -0.00 shoes -0.751 rock_n 995 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+11.7 ph 3 x 6.83 y 0.521 vx -0.00 vy -0.01 shoes -0.751 rock_n 1003 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+11.8 ph 3 x 6.83 y 0.520 vx -0.00 vy -0.01 shoes -0.751 rock_n 1020 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+11.9 ph 3 x 6.83 y 0.521 vx -0.00 vy -0.00 shoes -0.751 rock_n 1014 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+st 12.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.22  22 | sum -0.03
+12.0 ph 3 x 6.83 y 0.519 vx -0.01 vy -0.00 shoes -0.751 rock_n 1021 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+12.1 ph 3 x 6.83 y 0.518 vx -0.00 vy 0.01 shoes -0.751 rock_n 1026 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+12.2 ph 3 x 6.83 y 0.519 vx 0.01 vy -0.00 shoes -0.751 rock_n 1011 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+12.3 ph 3 x 6.83 y 0.520 vx 0.00 vy 0.00 shoes -0.751 rock_n 1014 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+12.4 ph 3 x 6.83 y 0.519 vx -0.01 vy -0.00 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 12.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.23  24 | sum -0.03
+12.5 ph 3 x 6.83 y 0.517 vx -0.00 vy -0.01 shoes -0.751 rock_n 1039 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+12.6 ph 3 x 6.83 y 0.518 vx 0.01 vy 0.00 shoes -0.751 rock_n 1036 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+12.7 ph 3 x 6.83 y 0.519 vx -0.00 vy 0.01 shoes -0.751 rock_n 1035 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+12.8 ph 3 x 6.83 y 0.519 vx -0.02 vy 0.01 shoes -0.751 rock_n 1017 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+12.9 ph 3 x 6.83 y 0.519 vx -0.00 vy 0.01 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 13.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.47  23 | sum -0.07
+13.0 ph 3 x 6.83 y 0.523 vx -0.00 vy 0.01 shoes -0.750 rock_n 977 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+13.1 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.01 shoes -0.750 rock_n 977 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+13.2 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.00 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+13.3 ph 3 x 6.83 y 0.521 vx -0.01 vy 0.00 shoes -0.751 rock_n 981 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+13.4 ph 3 x 6.83 y 0.521 vx 0.00 vy -0.00 shoes -0.751 rock_n 988 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 13.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.03  22 | sum -0.00
+13.5 ph 3 x 6.83 y 0.520 vx 0.00 vy -0.00 shoes -0.751 rock_n 1014 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+13.6 ph 3 x 6.83 y 0.520 vx -0.01 vy -0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+13.7 ph 3 x 6.83 y 0.520 vx -0.00 vy -0.00 shoes -0.751 rock_n 1012 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+13.8 ph 3 x 6.83 y 0.521 vx -0.00 vy 0.00 shoes -0.751 rock_n 994 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+13.9 ph 3 x 6.83 y 0.519 vx 0.01 vy -0.00 shoes -0.751 rock_n 1018 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+st 14.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.11  22 | sum +0.01
+14.0 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.01 shoes -0.751 rock_n 985 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+14.1 ph 3 x 6.83 y 0.523 vx 0.01 vy 0.00 shoes -0.750 rock_n 969 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+14.2 ph 3 x 6.83 y 0.524 vx -0.00 vy 0.00 shoes -0.750 rock_n 963 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+14.3 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.01 shoes -0.751 rock_n 979 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+14.4 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.00 shoes -0.750 rock_n 999 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+st 14.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.03  22 | sum +0.00
+14.5 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.01 shoes -0.750 rock_n 989 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+14.6 ph 3 x 6.83 y 0.524 vx 0.00 vy 0.01 shoes -0.750 rock_n 977 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+14.7 ph 3 x 6.83 y 0.525 vx 0.00 vy 0.00 shoes -0.750 rock_n 950 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+14.8 ph 3 x 6.83 y 0.525 vx -0.01 vy -0.00 shoes -0.750 rock_n 966 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+14.9 ph 3 x 6.83 y 0.526 vx 0.00 vy 0.01 shoes -0.750 rock_n 955 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 15.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.29  24 | sum +0.04
+15.0 ph 3 x 6.83 y 0.526 vx 0.00 vy -0.00 shoes -0.750 rock_n 960 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+15.1 ph 3 x 6.83 y 0.525 vx -0.00 vy -0.00 shoes -0.750 rock_n 961 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+15.2 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.01 shoes -0.750 rock_n 986 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+15.3 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.00 shoes -0.751 rock_n 991 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+15.4 ph 3 x 6.83 y 0.520 vx 0.00 vy -0.01 shoes -0.751 rock_n 998 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 15.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.31  22 | sum -0.04
+15.5 ph 3 x 6.83 y 0.518 vx 0.00 vy -0.01 shoes -0.751 rock_n 1011 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+15.6 ph 3 x 6.83 y 0.519 vx -0.00 vy -0.00 shoes -0.751 rock_n 1014 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+15.7 ph 3 x 6.83 y 0.520 vx -0.00 vy 0.00 shoes -0.751 rock_n 1002 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+15.8 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.01 shoes -0.751 rock_n 985 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+15.9 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.00 shoes -0.750 rock_n 982 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+st 16.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.08  22 | sum +0.01
+16.0 ph 3 x 6.83 y 0.523 vx 0.01 vy 0.00 shoes -0.750 rock_n 978 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+16.1 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.00 shoes -0.750 rock_n 983 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+16.2 ph 3 x 6.83 y 0.523 vx 0.00 vy -0.00 shoes -0.750 rock_n 987 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+16.3 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.00 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+16.4 ph 3 x 6.83 y 0.521 vx 0.01 vy -0.00 shoes -0.751 rock_n 983 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 16.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.15  22 | sum -0.02
+16.5 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.00 shoes -0.751 rock_n 980 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+16.6 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.00 shoes -0.750 rock_n 973 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+16.7 ph 3 x 6.83 y 0.524 vx -0.00 vy 0.00 shoes -0.750 rock_n 959 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+16.8 ph 3 x 6.83 y 0.524 vx 0.00 vy -0.01 shoes -0.750 rock_n 979 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+16.9 ph 3 x 6.83 y 0.523 vx 0.00 vy -0.00 shoes -0.750 rock_n 990 loose_n -0 t_n 0 vmax 0.8 belt 0.00 w 998
+st 17.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.26  23 | sum +0.04
+17.0 ph 3 x 6.83 y 0.524 vx 0.01 vy 0.02 shoes -0.750 rock_n 969 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+17.1 ph 3 x 6.83 y 0.525 vx 0.00 vy -0.00 shoes -0.750 rock_n 958 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+17.2 ph 3 x 6.83 y 0.524 vx -0.01 vy -0.00 shoes -0.750 rock_n 965 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+17.3 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.01 shoes -0.751 rock_n 981 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+17.4 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.00 shoes -0.750 rock_n 987 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 17.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.07  23 | sum +0.01
+17.5 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.00 shoes -0.750 rock_n 971 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+17.6 ph 3 x 6.83 y 0.524 vx 0.00 vy -0.00 shoes -0.750 rock_n 972 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+17.7 ph 3 x 6.83 y 0.524 vx 0.01 vy 0.00 shoes -0.750 rock_n 962 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+17.8 ph 3 x 6.83 y 0.524 vx -0.00 vy -0.00 shoes -0.750 rock_n 968 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+17.9 ph 3 x 6.83 y 0.524 vx -0.00 vy 0.01 shoes -0.750 rock_n 970 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+st 18.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.03  22 | sum -0.00
+18.0 ph 3 x 6.83 y 0.526 vx -0.01 vy 0.00 shoes -0.750 rock_n 947 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+18.1 ph 3 x 6.83 y 0.526 vx -0.00 vy -0.00 shoes -0.750 rock_n 947 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+18.2 ph 3 x 6.83 y 0.527 vx 0.00 vy -0.00 shoes -0.750 rock_n 945 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+18.3 ph 3 x 6.83 y 0.526 vx 0.00 vy -0.00 shoes -0.750 rock_n 947 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+18.4 ph 3 x 6.83 y 0.525 vx 0.01 vy -0.00 shoes -0.750 rock_n 960 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 18.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.13  22 | sum +0.02
+18.5 ph 3 x 6.83 y 0.527 vx -0.00 vy 0.00 shoes -0.750 rock_n 957 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+18.6 ph 3 x 6.83 y 0.526 vx 0.00 vy -0.00 shoes -0.750 rock_n 949 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+18.7 ph 3 x 6.83 y 0.526 vx -0.01 vy -0.01 shoes -0.750 rock_n 963 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+18.8 ph 3 x 6.83 y 0.527 vx 0.00 vy 0.01 shoes -0.750 rock_n 961 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+18.9 ph 3 x 6.83 y 0.527 vx -0.01 vy 0.01 shoes -0.750 rock_n 946 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+st 19.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.43  24 | sum -0.06
+19.0 ph 3 x 6.83 y 0.526 vx 0.01 vy -0.02 shoes -0.750 rock_n 945 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 998
+19.1 ph 3 x 6.83 y 0.525 vx 0.00 vy -0.00 shoes -0.750 rock_n 971 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+19.2 ph 3 x 6.83 y 0.524 vx -0.01 vy -0.00 shoes -0.750 rock_n 975 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+19.3 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.01 shoes -0.750 rock_n 969 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+19.4 ph 3 x 6.83 y 0.524 vx 0.01 vy -0.00 shoes -0.750 rock_n 965 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 19.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.13  22 | sum +0.02
+19.5 ph 3 x 6.83 y 0.524 vx -0.00 vy -0.00 shoes -0.750 rock_n 966 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+19.6 ph 3 x 6.83 y 0.525 vx 0.00 vy -0.00 shoes -0.750 rock_n 959 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+19.7 ph 3 x 6.83 y 0.524 vx -0.00 vy -0.01 shoes -0.750 rock_n 974 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+19.8 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.00 shoes -0.751 rock_n 969 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+19.9 ph 3 x 6.83 y 0.525 vx 0.01 vy 0.02 shoes -0.750 rock_n 947 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 20.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.05  22 | sum +0.01
+20.0 ph 3 x 6.83 y 0.526 vx -0.01 vy -0.01 shoes -0.750 rock_n 945 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+20.1 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.02 shoes -0.751 rock_n 980 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+20.2 ph 3 x 6.83 y 0.520 vx 0.00 vy -0.00 shoes -0.751 rock_n 1003 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+20.3 ph 3 x 6.83 y 0.520 vx -0.00 vy -0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+20.4 ph 3 x 6.83 y 0.524 vx 0.00 vy 0.02 shoes -0.750 rock_n 960 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+st 20.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.01  23 | sum -0.00
+20.5 ph 3 x 6.83 y 0.524 vx -0.01 vy -0.00 shoes -0.750 rock_n 953 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+20.6 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.01 shoes -0.751 rock_n 981 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+20.7 ph 3 x 6.83 y 0.521 vx 0.01 vy -0.00 shoes -0.751 rock_n 995 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+20.8 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.00 shoes -0.751 rock_n 982 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+20.9 ph 3 x 6.83 y 0.522 vx 0.01 vy 0.01 shoes -0.751 rock_n 966 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 21.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.06  22 | sum -0.01
+21.0 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.00 shoes -0.750 rock_n 964 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+21.1 ph 3 x 6.83 y 0.523 vx 0.01 vy -0.00 shoes -0.750 rock_n 963 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+21.2 ph 3 x 6.83 y 0.525 vx 0.00 vy 0.00 shoes -0.750 rock_n 968 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+21.3 ph 3 x 6.83 y 0.524 vx -0.00 vy -0.00 shoes -0.750 rock_n 971 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+21.4 ph 3 x 6.83 y 0.525 vx -0.01 vy 0.01 shoes -0.750 rock_n 967 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+st 21.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.19  20 | sum +0.03
+21.5 ph 3 x 6.83 y 0.524 vx 0.01 vy -0.00 shoes -0.750 rock_n 964 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+21.6 ph 3 x 6.83 y 0.524 vx -0.01 vy 0.00 shoes -0.750 rock_n 951 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+21.7 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.01 shoes -0.751 rock_n 975 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+21.8 ph 3 x 6.83 y 0.522 vx 0.01 vy -0.00 shoes -0.750 rock_n 1003 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+21.9 ph 3 x 6.83 y 0.523 vx -0.00 vy 0.01 shoes -0.750 rock_n 982 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 22.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.25  22 | sum -0.04
+22.0 ph 3 x 6.83 y 0.522 vx -0.01 vy -0.00 shoes -0.751 rock_n 965 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+22.1 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.01 shoes -0.751 rock_n 989 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+22.2 ph 3 x 6.83 y 0.521 vx -0.00 vy 0.00 shoes -0.751 rock_n 985 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+22.3 ph 3 x 6.83 y 0.521 vx 0.00 vy -0.00 shoes -0.751 rock_n 987 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+22.4 ph 3 x 6.83 y 0.521 vx -0.00 vy 0.01 shoes -0.751 rock_n 978 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 22.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.19  20 | sum -0.03
+22.5 ph 3 x 6.83 y 0.521 vx 0.00 vy -0.00 shoes -0.751 rock_n 981 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+22.6 ph 3 x 6.83 y 0.520 vx -0.01 vy -0.00 shoes -0.751 rock_n 999 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+22.7 ph 3 x 6.83 y 0.521 vx 0.01 vy 0.00 shoes -0.751 rock_n 984 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+22.8 ph 3 x 6.83 y 0.521 vx 0.00 vy -0.01 shoes -0.751 rock_n 989 loose_n -0 t_n 0 vmax 0.8 belt 0.00 w 998
+22.9 ph 3 x 6.83 y 0.520 vx 0.01 vy -0.01 shoes -0.751 rock_n 1019 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 23.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.54  22 | sum +0.08
+23.0 ph 3 x 6.83 y 0.520 vx -0.00 vy 0.02 shoes -0.751 rock_n 1020 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+23.1 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.01 shoes -0.750 rock_n 987 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+23.2 ph 3 x 6.83 y 0.524 vx -0.00 vy 0.01 shoes -0.750 rock_n 947 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+23.3 ph 3 x 6.83 y 0.523 vx 0.00 vy -0.01 shoes -0.750 rock_n 986 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+23.4 ph 3 x 6.83 y 0.521 vx -0.00 vy 0.00 shoes -0.751 rock_n 1002 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+st 23.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.24  21 | sum -0.03
+23.5 ph 3 x 6.83 y 0.520 vx -0.01 vy -0.01 shoes -0.751 rock_n 996 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+23.6 ph 3 x 6.83 y 0.520 vx 0.00 vy 0.00 shoes -0.751 rock_n 987 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+23.7 ph 3 x 6.83 y 0.520 vx 0.01 vy -0.00 shoes -0.751 rock_n 1000 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+23.8 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.02 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+23.9 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.00 shoes -0.750 rock_n 969 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 24.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.29  22 | sum -0.04
+24.0 ph 3 x 6.83 y 0.521 vx -0.01 vy -0.02 shoes -0.751 rock_n 992 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+24.1 ph 3 x 6.83 y 0.521 vx -0.00 vy 0.01 shoes -0.751 rock_n 1004 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+24.2 ph 3 x 6.83 y 0.522 vx -0.00 vy 0.01 shoes -0.750 rock_n 987 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+24.3 ph 3 x 6.83 y 0.523 vx 0.00 vy -0.00 shoes -0.750 rock_n 973 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+24.4 ph 3 x 6.83 y 0.523 vx 0.00 vy -0.00 shoes -0.750 rock_n 983 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+st 24.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.02  22 | sum +0.00
+24.5 ph 3 x 6.83 y 0.525 vx -0.00 vy 0.00 shoes -0.750 rock_n 971 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+24.6 ph 3 x 6.83 y 0.525 vx -0.00 vy 0.00 shoes -0.750 rock_n 961 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+24.7 ph 3 x 6.83 y 0.523 vx -0.00 vy 0.00 shoes -0.750 rock_n 974 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 998
+24.8 ph 3 x 6.83 y 0.524 vx -0.00 vy 0.01 shoes -0.750 rock_n 948 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+24.9 ph 3 x 6.83 y 0.523 vx 0.01 vy -0.02 shoes -0.750 rock_n 972 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+st 25.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.35  22 | sum -0.05
+25.0 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.00 shoes -0.750 rock_n 984 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+25.1 ph 3 x 6.83 y 0.521 vx -0.01 vy 0.00 shoes -0.751 rock_n 986 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+25.2 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.01 shoes -0.751 rock_n 974 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+25.3 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.01 shoes -0.750 rock_n 974 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+25.4 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.01 shoes -0.751 rock_n 989 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+st 25.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.03  22 | sum -0.00
+25.5 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.00 shoes -0.751 rock_n 996 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+25.6 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.00 shoes -0.750 rock_n 981 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 998
+25.7 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.01 shoes -0.750 rock_n 998 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+25.8 ph 3 x 6.83 y 0.521 vx 0.00 vy -0.01 shoes -0.751 rock_n 1011 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+25.9 ph 3 x 6.83 y 0.520 vx -0.00 vy -0.00 shoes -0.751 rock_n 1005 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 26.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.27  21 | sum -0.04
+26.0 ph 3 x 6.83 y 0.520 vx -0.00 vy -0.01 shoes -0.751 rock_n 1009 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+26.1 ph 3 x 6.83 y 0.521 vx -0.00 vy 0.01 shoes -0.751 rock_n 1001 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+26.2 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.00 shoes -0.750 rock_n 984 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 998
+26.3 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.00 shoes -0.750 rock_n 985 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+26.4 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.00 shoes -0.751 rock_n 990 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 26.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.00  -0.75m   2 | hull -0.18  22 | sum -0.03
+26.5 ph 3 x 6.83 y 0.521 vx -0.00 vy -0.00 shoes -0.751 rock_n 996 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+26.6 ph 3 x 6.83 y 0.522 vx -0.00 vy 0.00 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+26.7 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.00 shoes -0.751 rock_n 978 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+26.8 ph 3 x 6.83 y 0.522 vx 0.01 vy 0.00 shoes -0.751 rock_n 980 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+26.9 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.00 shoes -0.750 rock_n 983 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 27.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.02  22 | sum -0.00
+27.0 ph 3 x 6.83 y 0.526 vx -0.00 vy 0.01 shoes -0.750 rock_n 948 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+27.1 ph 3 x 6.83 y 0.524 vx 0.00 vy -0.00 shoes -0.750 rock_n 955 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 998
+27.2 ph 3 x 6.83 y 0.523 vx -0.00 vy -0.01 shoes -0.750 rock_n 967 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+27.3 ph 3 x 6.83 y 0.523 vx 0.01 vy -0.01 shoes -0.750 rock_n 988 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+27.4 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.01 shoes -0.750 rock_n 985 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 27.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.15  22 | sum -0.02
+27.5 ph 3 x 6.83 y 0.521 vx -0.01 vy -0.01 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+27.6 ph 3 x 6.83 y 0.521 vx 0.01 vy 0.00 shoes -0.751 rock_n 993 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+27.7 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.01 shoes -0.750 rock_n 975 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+27.8 ph 3 x 6.83 y 0.523 vx 0.00 vy -0.01 shoes -0.750 rock_n 974 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+27.9 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.01 shoes -0.750 rock_n 1001 loose_n -0 t_n 0 vmax 0.9 belt 0.00 w 998
+st 28.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.14  22 | sum +0.02
+28.0 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.01 shoes -0.751 rock_n 998 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+28.1 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.00 shoes -0.751 rock_n 984 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+28.2 ph 3 x 6.83 y 0.521 vx 0.01 vy -0.01 shoes -0.751 rock_n 979 loose_n -0 t_n 0 vmax 0.9 belt 0.00 w 998
+28.3 ph 3 x 6.83 y 0.521 vx -0.00 vy -0.00 shoes -0.751 rock_n 987 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+28.4 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.00 shoes -0.751 rock_n 990 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+st 28.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.14  21 | sum -0.02
+28.5 ph 3 x 6.83 y 0.523 vx 0.00 vy 0.00 shoes -0.750 rock_n 974 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+28.6 ph 3 x 6.83 y 0.522 vx 0.00 vy -0.01 shoes -0.751 rock_n 987 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+28.7 ph 3 x 6.83 y 0.521 vx 0.00 vy -0.01 shoes -0.751 rock_n 989 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+28.8 ph 3 x 6.83 y 0.521 vx 0.00 vy 0.00 shoes -0.751 rock_n 1002 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 998
+28.9 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.01 shoes -0.750 rock_n 985 loose_n -0 t_n 0 vmax 0.9 belt 0.00 w 998
+st 29.0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull +0.03  22 | sum +0.00
+29.0 ph 3 x 6.83 y 0.525 vx -0.01 vy 0.01 shoes -0.750 rock_n 938 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 998
+29.1 ph 3 x 6.83 y 0.525 vx 0.01 vy -0.01 shoes -0.750 rock_n 951 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+29.2 ph 3 x 6.83 y 0.524 vx 0.00 vy 0.00 shoes -0.750 rock_n 965 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+29.3 ph 3 x 6.83 y 0.523 vx 0.00 vy -0.00 shoes -0.750 rock_n 974 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 998
+29.4 ph 3 x 6.83 y 0.523 vx -0.00 vy 0.01 shoes -0.750 rock_n 976 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 998
+st 29.5 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   0 | +0.00  -0.75m   1 | -0.01  -0.75m   2 | hull -0.03  22 | sum -0.01
+29.5 ph 3 x 6.83 y 0.522 vx -0.01 vy 0.01 shoes -0.751 rock_n 953 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 998
+29.6 ph 3 x 6.83 y 0.522 vx 0.00 vy 0.00 shoes -0.751 rock_n 940 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+29.7 ph 3 x 6.83 y 0.521 vx 0.01 vy -0.01 shoes -0.751 rock_n 962 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 998
+29.8 ph 3 x 6.83 y 0.522 vx 0.01 vy -0.00 shoes -0.751 rock_n 975 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+29.9 ph 3 x 6.83 y 0.522 vx -0.00 vy -0.00 shoes -0.751 rock_n 975 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 998
+= shoes at rest: on rock -0.752 m, on sand -0.751 m: sinkage -0.001 m; rut -0.050 m (sand top 1.310 behind, 1.259 untouched); speed on sand -0.00 m/s at throttle 0; tick 8.78 ms, coupling 1.430 ms, over 1800; reached phase 3

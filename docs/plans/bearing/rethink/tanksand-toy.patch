@@ -1,0 +1,11 @@
+--- crates/harness/examples/tanksand.rs	2026-11-07 18:11:52
++++ /tmp/bearing-toy/crates/harness/examples/tanksand.rs	2026-11-07 18:24:28
+@@ -73,7 +73,7 @@
+     if skid.is_some() {
+         return park_skid(&mut sim, &mut live, surface);
+     }
+-    let vid = sim.bodies.add_tank(&sim.table, &sim.settings, MBT, (WALL + at) as f32 * px, surface, 1.0).expect("tank");
++    let vid = sim.bodies.add_tank(&sim.table, &sim.settings, { let mut sp = MBT.at_scale((px / 0.15).min(1.0)); if let Some(h) = std::env::var("BOUNCE_HZ").ok().and_then(|v| v.parse::<f64>().ok()) { sp.bounce_hz = h; } if let Some(z) = std::env::var("DAMP").ok().and_then(|v| v.parse::<f64>().ok()) { sp.damping_ratio = z; } sp }, (WALL + at) as f32 * px, surface, 1.0).expect("tank");
+     let v0 = sim.bodies.vehicles()[0].clone();
+     let hz = sim.settings.tick_hz;
+     let dt = 1.0 / hz as f32;

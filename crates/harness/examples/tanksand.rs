@@ -7,7 +7,8 @@
 //! `TANK_AT=px` spawns the tank n pixels into the floor (30, on rock; 175 is the pit's middle, to park on sand),
 //! `STATIONS=1` prints the matter's push on each station every half second, `SKID=h` parks a steel skid instead;
 //! `EARLY=1` the kept friction impulses before the projection, with `UNDER=1` only where a body bears (ADR 0105),
-//! `REACH=r` also in the failure zones beside a footing, r footprint widths out (`bearing_under_reach`).
+//! `REACH=r` also in the failure zones beside a footing, r footprint widths out (`bearing_under_reach`);
+//! `SCALE=k` the pixel at k times 1.5 cm, the pit the same pixels.
 
 use jp_gpu::{Input, Live};
 use jp_harness::bodies::Coupling;
@@ -16,13 +17,17 @@ use jp_harness::scenes::{SceneId, WALL};
 use jp_scene::start::new_sim_scaled;
 use jp_sim::{Command, MBT, PixelRect};
 
-const S: f32 = 0.15;
+/// The pixel, m: 15 cm (x10), or `SCALE=k` times 1.5 cm (2.5 is the game scale, ADR 0107).
+fn pixel_m() -> f32 {
+    std::env::var("SCALE").ok().and_then(|v| v.parse::<f32>().ok()).map_or(0.15, |k| 0.015 * k)
+}
 const TOP: i32 = 30;
 const PIT: (i32, i32) = (60, 340);
 
 fn main() {
     let throttle: f32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(0.5);
-    let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, S, S).unwrap();
+    let px = pixel_m();
+    let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, px, px).unwrap();
     // ADR 0105's two changes, each off with =0.
     sim.settings.matter.body_load = std::env::var("BODY_LOAD").map_or(true, |v| v != "0");
     sim.settings.matter.body_friction = std::env::var("BODY_FRICTION").map_or(true, |v| v != "0");
@@ -64,17 +69,17 @@ fn main() {
     };
     live.show(&jp_harness::look::gpu_look(&sim, sc.view));
     live.place(WALL + PIT.0, WALL + TOP - 20, WALL + PIT.1, WALL + TOP, sand.0);
-    let surface = (WALL + TOP) as f32 * S;
+    let surface = (WALL + TOP) as f32 * px;
     if skid.is_some() {
         return park_skid(&mut sim, &mut live, surface);
     }
-    let vid = sim.bodies.add_tank(&sim.table, &sim.settings, MBT, (WALL + at) as f32 * S, surface, 1.0).expect("tank");
+    let vid = sim.bodies.add_tank(&sim.table, &sim.settings, MBT, (WALL + at) as f32 * px, surface, 1.0).expect("tank");
     let v0 = sim.bodies.vehicles()[0].clone();
     let hz = sim.settings.tick_hz;
     let dt = 1.0 / hz as f32;
     let mut coupling = Coupling::default();
     // Phases: settle on rock, drive to the pit's middle, stand, drive on, stand.
-    let (mid, far) = ((WALL + 175) as f32 * S, (WALL + 300) as f32 * S);
+    let (mid, far) = ((WALL + 175) as f32 * px, (WALL + 300) as f32 * px);
     let (mut phase, mut since) = (0, 0.0f32);
     let (mut on_rock, mut on_sand) = (f32::NAN, f32::NAN);
     let (mut v_sand, mut v_n) = (0.0f32, 0);
@@ -83,7 +88,7 @@ fn main() {
         let s: Vec<f32> = v0.stations.iter().filter_map(|&id| sim.bodies.get(id).map(|(_, p)| p.y_m)).collect();
         s.iter().sum::<f32>() / s.len().max(1) as f32 - surface
     };
-    let centre = |sim: &jp_sim::Sim| sim.bodies.get(v0.hull).map_or(f32::NAN, |(b, p)| p.x_m + b.mask.w as f32 * 0.5 * S * p.cos);
+    let centre = |sim: &jp_sim::Sim| sim.bodies.get(v0.hull).map_or(f32::NAN, |(b, p)| p.x_m + b.mask.w as f32 * 0.5 * px * p.cos);
     let secs: u32 = std::env::var("TANK_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(90);
     for t in 0..(secs * hz) {
         let time = t as f32 * dt;
@@ -135,7 +140,7 @@ fn main() {
                 (v.stations.iter().map(|&id| fy(id).0).sum::<f32>() + hf) / v.weight_n as f32
             );
         }
-        if (phase == 1 || phase == 3) && x > (WALL + PIT.0 + 40) as f32 * S && x < far {
+        if (phase == 1 || phase == 3) && x > (WALL + PIT.0 + 40) as f32 * px && x < far {
             v_sand += p.vx_m_s;
             v_n += 1;
         }
@@ -168,13 +173,13 @@ fn main() {
     let cols = (PIT.1 - PIT.0) as usize;
     let mut top = vec![0.0f32; cols];
     for q in &parts {
-        let c = (q[0] / S) as i32 - WALL - PIT.0;
+        let c = (q[0] / px) as i32 - WALL - PIT.0;
         if (0..cols as i32).contains(&c) && q[2].hypot(q[3]) < 0.5 {
-            top[c as usize] = top[c as usize].max(q[1] + 0.5 * S);
+            top[c as usize] = top[c as usize].max(q[1] + 0.5 * px);
         }
     }
     let mean = |a: usize, b: usize| top[a..b].iter().sum::<f32>() / (b - a) as f32;
-    let tail = (centre(&sim) / S) as i32 - WALL - PIT.0 - 40;
+    let tail = (centre(&sim) / px) as i32 - WALL - PIT.0 - 40;
     let driven = mean(50, (tail.max(60) as usize).min(cols));
     let fresh = mean(cols - 12, cols);
     println!(

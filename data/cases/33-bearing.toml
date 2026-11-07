@@ -83,3 +83,87 @@ from = 14.0
 range = [0, 0.001]
 kind = "law"
 basis = "under 1 mm/s over the last two seconds: below q_ult a footing settles and stops"
+
+# The game scale (ADR 0107, x2.5, 3.75 cm pixel). The same pixels as the two above: a flat plate like the toy tank's
+# shoe line (q about its 22 kPa) and the 1.5 cm case's steel block, which at any scale is at about a third of q_ult
+# (q / q_ult = 2 rho_steel h / (rho_sand B N_gamma), about 0.33 h / B). Times go as sqrt(2.5) of x1's.
+
+[[case]]
+id = "bearing/plate-x2.5"
+category = "bearing"
+title = "a 26 kPa steel plate on sand at the game scale stops within 2 px"
+about = "40 x 9 px steel at 3.75 cm (B 1.5 m, 26 kPa, under a tenth of q_ult 290-410 kPa; the toy tank's shoe line carries about 22) set on a 100 px sand bed after it settles."
+gpu_only = true
+coupled = true
+pixel_m = 0.0375
+seconds = 9
+sample_hz = 10
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 400, 100]
+[[case.do]]
+at = 3.0
+body = "steel"
+rect = [180, 101, 220, 110]
+[[case.series]]
+name = "y"
+measure = "body_y_px"
+body = 0
+[[case.series]]
+name = "speed"
+measure = "body_speed_m_s"
+body = 0
+[[case.expect]]
+series = "y"
+reduce = "span"
+from = 3.5
+range = [0, 2.0]
+kind = "law"
+basis = "under 7.5 cm (2 px) of sinkage after landing: Bekker gives about 2.5 cm at 26 kPa on B 1.5 m, and the load is under a tenth of q_ult"
+[[case.expect]]
+series = "speed"
+reduce = "mean"
+from = 7.0
+range = [0, 0.001]
+kind = "law"
+basis = "under 1 mm/s over the last two seconds: below q_ult a footing settles and stops"
+
+[[case]]
+id = "bearing/block-x2.5"
+category = "bearing"
+title = "a 124 kPa steel block on sand at the game scale stops within 25 cm"
+about = "40 x 43 px steel at 3.75 cm (B 1.5 m, 124 kPa, about a third of q_ult 290-410 kPa), the 1.5 cm case's block at the game scale, set on a 100 px sand bed after it settles."
+gpu_only = true
+coupled = true
+pixel_m = 0.0375
+seconds = 9
+sample_hz = 10
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 400, 100]
+[[case.do]]
+at = 3.0
+body = "steel"
+rect = [180, 101, 220, 144]
+[[case.series]]
+name = "y"
+measure = "body_y_px"
+body = 0
+[[case.series]]
+name = "speed"
+measure = "body_speed_m_s"
+body = 0
+[[case.expect]]
+series = "y"
+reduce = "span"
+from = 3.5
+range = [0, 6.67]
+kind = "law"
+basis = "under 25 cm (6.67 px) of sinkage after landing: Bekker gives about 10 cm at 124 kPa on B 1.5 m, and the load is about a third of q_ult"
+[[case.expect]]
+series = "speed"
+reduce = "mean"
+from = 7.0
+range = [0, 0.001]
+kind = "law"
+basis = "under 1 mm/s over the last two seconds: below q_ult a footing settles and stops"
