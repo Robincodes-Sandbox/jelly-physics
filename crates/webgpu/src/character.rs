@@ -46,7 +46,8 @@ pub(crate) struct Cast {
     slots: Vec<Slot>,
 }
 
-/// The game's matter with the other bodies near the figure as ground under it (a tank's roof), read only.
+/// The game's matter with the other bodies near the figure as ground under it (a tank's roof), read only. Other
+/// figures are not ground: two put down in one place would each lift the other out of it, up to the sky.
 struct Footing<'a> {
     world: World<'a>,
     near: Vec<(Pose, Mask)>,
@@ -175,7 +176,7 @@ impl GpuView {
                 .iter()
                 .filter(|(b, p)| {
                     let size = (b.mask.w.max(b.mask.h) as f32) * s * 1.5;
-                    b.id != slot.body && (p.x_m - feet[0]).hypot(p.y_m - feet[1]) < size + NEAR_SHARE * height
+                    !self.sim.bodies.is_puppet(b.id) && (p.x_m - feet[0]).hypot(p.y_m - feet[1]) < size + NEAR_SHARE * height
                 })
                 .map(|(b, p)| (p, b.mask.clone()))
                 .collect();

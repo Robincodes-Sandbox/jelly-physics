@@ -13,8 +13,9 @@ import { Mount } from './mount.js';
 
 // The guns a figure carries, by `GpuView::guns` name: the first is in its hand at the start.
 const CARRIED = ['pistol', 'rifle'];
-// The share of the box's width, from the left, where `?figure=1` puts one: on the step past the left tank.
-const START_AT = 0.18;
+// Where `?figure=1` puts one, as shares of the box: across from the left, on the step past the left tank; and the
+// height it is dropped from, under the box's top wall.
+const START_AT = [0.18, 0.9];
 // The controller's mark stands this far above a host's row y, px (control.js `tick`); a figure's row y is set so the
 // mark sits just over its head.
 const MARK_PX = 14;
@@ -137,7 +138,7 @@ function tick() {
   if (startPending && v && v.ticks() > 0) {
     startPending = false;
     const f = host.frame();
-    if (f) figure(v, f[0] + f[2] * START_AT, f[1] + f[3] - 1, 1, true);
+    if (f) figure(v, f[0] + f[2] * START_AT[0], f[1] + f[3] * START_AT[1], 1, true);
   }
   const d = driving();
   const r = d?.kind === 'figure' ? d.body() : null;
