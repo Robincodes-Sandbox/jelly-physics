@@ -4,6 +4,25 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## shapes
+
+Ticket pixel-game-4#245, branch `shapes`. Plan: docs/plans/shapes.md, ADR 0106. Includes `spawntemp` (#198) and
+`platforms` (#224) whole; merged with train at 0d00e29c (7 Nov).
+
+### State
+- Shape tools in draw mode (B): circle, rect, polygon and SVG beside the pen; drop or hang; packing 0 to 100 % of the
+  row's loose..dense range and a temperature, each split centre/edge if wanted. The spawn temperature bar under the
+  brush (#198), and the `platforms` start with held ground (#224).
+- Gate 318 passed; viewer, pad (x3), tank, mount (x10, x2.5), artillery and the shapes drive all ok on train's
+  weapons. Cases: 6 PASS, gradient-snow WRONG (#250, the density correction).
+- At the default x2.5 the rpg and launcher break no ground at all (train's real-size weapons), so no weapon cuts a
+  platform there; at x1 they do and the hold drops what they free, mass exact.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/shapes/ : B, pick sand, circle, drag; hang a snow rect and erase under
+  it; the temperature bar with `[` and `]`.
+- https://pixel-game-4.projects.localhost/b/shapes/?scale=1&start=platforms : the rpg (X) down onto a platform.
+
 ## platforms
 
 Ticket pixel-game-4#224, branch `platforms`. Plan: docs/plans/platforms.md. ADR 0096.

@@ -75,6 +75,21 @@ under it and hangs from nothing: sand left over a hole, and rock hung under sand
   - Red specks on surfaces after a rocket burst are not the hold's (no brick broken, none in the eraser film); not
     looked into.
 
+## Merged with train (7 Nov, through shapes)
+- In shapes, merged with train at 0d00e29c; hold.rs and layout tests green in the gate (318 passed).
+- Films rerun (`tools/platforms-film.mjs`, output in /tmp/shapes-checks while it lasts). Train renamed the rocket
+  `rpg` and steps the guns only while something is driven or flying, so the tool now fires the rpg and marks the shot
+  as in flight (a218f43d). The ledger holds exactly in every run:
+  - sand (eraser), x2.5: one rock body 160 px, 21.94 kg, and 144 grains, 12.91 kg; the same pixels as before (k^3).
+  - edge, x1: train's rpg is real size (#243) and goes through the concrete to burst in the packed sand floor: 5
+    detaches, 148 px of packed sand fell as grains (0.8491 kg = 148 x 1700 x 0.015^3), no body from the platform.
+  - bridge, x1: the launcher now fuses from first touch and bounces on brick: one body of 16 px, 0.1026 kg, its mass
+    unchanged while it falls (was 88 px with the contact-fused launcher).
+  - edge and bridge at x2.5 (the viewer's default now): nothing breaks. The rpg and launcher break 0 cells at x2.5 on
+    train's own tankfield as well (x1: 16), so it is the real-size weapons at 3.75 cm, not the hold.
+- Open, for Robin: at the default scale no weapon on the Weapons tool cuts a platform. Either platforms want weaker
+  ground, a scaled weapon, or the films want a heavier charge; a game call.
+
 ## Presentation not built
 
 - Parallax: the backdrop's layers moving at their depths with the camera.

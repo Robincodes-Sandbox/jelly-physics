@@ -15,5 +15,9 @@ Branch `spawntemp`, from origin/master. A spawn temperature bar beside the brush
 - Stills: ~/Movies/jelly-spawntemp/ (cold-water-minus5, hot-water-95, steam-water-200 .png).
 - A 12x2 px strip of water at 150 C: all of it boils off as steam within the 12 ticks, 24 whole pixels of mass back as steam; a 6x6 block keeps its interior (it has no open face to boil from) at 100 C.
 
+## Merged with train (7 Nov, through shapes)
+- In shapes, merged with train at 0d00e29c. The tally's spare word is still free on train (cross.wgsl keeps `_p`, no
+  writer). gpu_spawntemp green in the gate (318 passed); the bar works in shapes-drive (hot-core sand, snow at 20 C).
+
 ## Left
 - Robin: look at the bar; decide whether the stop filter (top: boil+150, else melt+300, else 600) suits.

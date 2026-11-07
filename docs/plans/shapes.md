@@ -41,6 +41,20 @@ temperature) merged in. Design and reasons: docs/adr/0106-shapes.md. Viewer: htt
   since 65ac902 but a test); `tools/branch-viewers.sh shapes` published afa49bc, the three wasm files cmp identical.
   viewer-check ok (webgpu, apple metal-3, keys ok); pad-check 85 ok, 0 FAIL.
 
+## Merged with train (7 Nov)
+- Train at 0d00e29c merged in (81674121); conflicts were unions (export lists, the solid contract's keys, GpuView's
+  hold ledger beside train's artillery holds, the turret and layout start kinds, the temperature bar and shape panel
+  beside train's weapon settings, pointermove without guns.point). Train's emit.rs takes BLOB_MAX (POUR_MAX / 2) and
+  the stream ceiling from POUR_MAX, which this branch raised to 65536: BLOB_MAX becomes 32768, but a blob is blob_kg
+  over a particle's mass (both k^3), 119 particles of water and 1185 of foam (the lightest row, 100 kg/m3) for 0.4 kg,
+  under either cap, and the CFL term sets the ceiling for every stream up to 64 px.
+- Gate green at d53884d0: 318 passed, 0 failed, 6 ignored. Viewer build aee18c66 published; the three wasm files cmp
+  identical to /b/shapes/.
+- On /b/shapes/: viewer-check ok; pad-check 87 ok three times; tank-check 19 ok; mount-check 23 ok at x10 and x2.5;
+  artillery-check 28 ok; shapes-drive every step ok (dense sand circle 915 particles over 861 px, now at the 3.75 cm
+  default so 77.20 kg against 77.19; the cut released 2010; snow at 20 C melts on arrival). `jp cases shapes` CPU and
+  `--gpu`: 6 PASS, gradient-snow WRONG at the same numbers as before (774.67, 516.05; #250).
+
 ## Unsure / left
 - Pen with a liquid or grain picked under a shape kind, then switched to pen, paints that material on the GPU path;
   before, draw mode handed non-solids to the hose. Probably what you want; say if not.
