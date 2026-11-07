@@ -75,6 +75,14 @@ impl Matter for World<'_> {
     fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
         self.sim.bodies.take(id)
     }
+    fn body_hit(&self, x: f32, y: f32) -> Option<jp_bodies::Hit> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.hit_at(x * s, y * s, s)
+    }
+    fn body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> bool {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.impulse_at(id, [x * s, y * s], p_ns)
+    }
     fn size(&self) -> (i32, i32) {
         (self.sensed.w, self.sensed.h)
     }

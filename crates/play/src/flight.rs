@@ -47,6 +47,8 @@ pub struct Round {
     pub age_s: f32,
     /// How far it has gone in liquid, for tumbling.
     pub wet: Wet,
+    /// The host that fired it, whose bodies it passes until it has once been clear of them (pixel-game-4#248).
+    pub host: Option<u32>,
 }
 
 #[derive(Clone, Debug)]
@@ -185,6 +187,7 @@ impl Flight {
                             diameter_m: g.diameter_mm * 1e-3,
                             age_s: 0.0,
                             wet: Wet::default(),
+                            host: None,
                         });
                     } else {
                         self.refused_rounds += 1;
@@ -233,7 +236,12 @@ impl Flight {
             r.age_s += dt;
             let (from, v0) = ([r.x, r.y], r.v);
             let s0 = v0[0].hypot(v0[1]);
-            let st = strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt, &mut r.wet);
+            let mut met = Strike { end: [r.x, r.y, r.v[0], r.v[1]], ..Strike::default() };
+            let st = if crate::hits::meet(m, draws, r, dt, &mut met).is_some() {
+                met
+            } else {
+                strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt, &mut r.wet)
+            };
             for e in st.events.as_chunks::<6>().0.iter().filter(|e| e[0] == crate::impact::WAKE) {
                 self.bubbles.trail(m, [e[1], e[2]], [e[3], e[4]], r.diameter_m);
             }

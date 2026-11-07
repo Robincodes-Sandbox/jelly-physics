@@ -72,6 +72,7 @@ impl Flight {
                     diameter_m: gun.frag_diameter_mm * 1e-3,
                     age_s: 0.0,
                     wet: Wet::default(),
+                    host: None,
                 });
             }
         }

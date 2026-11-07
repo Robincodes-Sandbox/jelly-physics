@@ -10,6 +10,7 @@ pub mod blast;
 pub mod bubbles;
 pub mod flight;
 pub mod guns;
+pub mod hits;
 pub mod heave;
 pub mod impact;
 pub mod laser;
@@ -124,6 +125,14 @@ pub trait Matter {
     }
     fn body_take(&mut self, _id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
         None
+    }
+    /// The body pixel at world pixel (x, y), y up, if any (pixel-game-4#248): shots meet bodies through this.
+    fn body_hit(&self, _x: f32, _y: f32) -> Option<jp_bodies::Hit> {
+        None
+    }
+    /// An impulse on body `id` at world pixel (x, y), N s; false where the body cannot take it (the world does).
+    fn body_impulse(&mut self, _id: u32, _at: (f32, f32), _p_ns: [f32; 2]) -> bool {
+        false
     }
     /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
     fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {

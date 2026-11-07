@@ -117,8 +117,9 @@ impl Play {
         let (nr, nn) = (self.flight.rounds.len(), self.flight.nades.len());
         let j = self.fire(row, at[0] / s, at[1] / s, dir[1].atan2(dir[0]));
         let mut p = [0.0f32; 2];
-        for r in &self.flight.rounds[nr..] {
+        for r in &mut self.flight.rounds[nr..] {
             p = [p[0] + r.mass_kg * r.v[0], p[1] + r.mass_kg * r.v[1]];
+            r.host = Some(host);
         }
         for n in &self.flight.nades[nn..] {
             let m = self.guns[n.gun].mass_kg;

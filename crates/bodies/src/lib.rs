@@ -3,6 +3,7 @@
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
 mod edit;
+mod hit;
 mod late;
 mod mask;
 #[cfg(test)]
@@ -11,6 +12,7 @@ mod seams;
 mod turret;
 mod vehicle;
 
+pub use hit::Hit;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use mask::{Mask, MassProps, Rect, rects};
 pub use turret::{TURRET, TurretSpec};
