@@ -1,6 +1,7 @@
 //! Damage (pixel-game-4#259): pixels struck out of a body, the body's mass exact in the ledger's units and what left it
 //! carried on by debris bodies of the same units. A vehicle part is edited in place, keeping its id, its rapier handle,
-//! its joints, its drawn colliders and its mass model less what left; any other body goes through `Bodies::edit`.
+//! its joints, its colliders over the pixels it keeps, its mass model less what left and its vehicle's weight
+//! from its parts; any other body goes through `Bodies::edit`.
 //! The design and its limits: docs/plans/hits.md, "Damage to bodies and vehicle parts".
 
 use crate::edit::piece_pose;
@@ -164,7 +165,18 @@ impl Bodies {
             let pose = piece_pose(p, old.com_m, piece.offset_px, piece.mask.mass(table, sd).com_m, s);
             debris.push((self.debris(table, settings, piece.mask, pose, group)?, units));
         }
+        self.reweigh(vehicle, settings);
         Ok(Damage { before_units, kept_units, debris, removed })
+    }
+
+    /// A struck vehicle's weight from its parts' masses as they now are (hull, stations, gun), so the drive's traction
+    /// cap follows what is left of it. Drawn, the parts weigh the slice's share of its class's mass; only damage changes it.
+    fn reweigh(&mut self, vehicle: u32, settings: &Settings) {
+        let Some(k) = self.vehicles.iter().position(|v| v.id == vehicle) else { return };
+        let v = &self.vehicles[k];
+        let parts = std::iter::once(v.hull).chain(v.stations.iter().copied()).chain(v.gun);
+        let kg: f64 = parts.filter_map(|id| self.bodies.iter().find(|b| b.id == id)).map(|b| b.mass.mass_kg).sum();
+        self.vehicles[k].weight_n = kg * f64::from(settings.gravity_m_s2);
     }
 
     /// A part's own colliders (all but the track's belts) rebuilt over the pixels it has left: each becomes the

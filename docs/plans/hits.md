@@ -126,8 +126,13 @@ hull would triple). Nothing hands an edit's removed matter on. The design, the s
    compound per drawn shape), but rapier swap-removes, so per-collider indices may reorder (only the harness's
    `track_contacts` reads them). CCD's reset key (`ccd_seen`) is invalidated so the solver sees the new shapes.
 
-Known limits, recorded: belt colliders do not shrink with their pixels; `Vehicle.weight_n` stays the drawn slice's;
-the round's own mass is retired, not left in the hole.
+8. **A struck vehicle weighs its parts** (#262). After each part edit `Vehicle.weight_n` (the drive's traction cap,
+   `max_tractive x weight_n`) is set to the sum of its hull's, stations' and gun's masses times g (`damage.rs`
+   `reweigh`). Drawn, that sum is the class's mass by the slice's share, so an undamaged vehicle's value is as it was;
+   only damage recomputes it. Debris of the vehicle does not count: it is no longer carried.
+
+Known limits, recorded: belt colliders do not shrink with their pixels; the round's own mass is retired, not left in
+the hole.
 
 ## What will be measured
 
@@ -231,4 +236,8 @@ the round's own mass is retired, not left in the hole.
      rear plate at hull row 9.5, g 0, 150 ticks, the pocket's debris removed: whole plate 0.000 m in, pocket rows 8..=10
      x columns 0..=3 0.600 m in (its 4 px depth), slot row 9 only 0.000 m). A 2D through-hole always cuts a part in
      two, so the hole is a blind pocket. The hull test keeps 6 colliders.
+  2. Weight follows the parts (design point 8). Test `a_struck_vehicle_weighs_what_its_parts_kept` (MBT x10, g 9.81):
+     drawn 63 900.182 N = parts 6513.779786 kg x g (to 1e-9); hull row 9 columns 0..4 struck and the gun cut at
+     column 29: 62 779.165 N = parts 6399.506853 kg x g exactly, the drop equal to the 114.272933 kg of debris x g (to
+     1e-9); the second tank's weight unchanged.
 

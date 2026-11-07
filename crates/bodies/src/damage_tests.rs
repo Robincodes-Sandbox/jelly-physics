@@ -248,3 +248,41 @@ fn a_hull_with_a_hole_lets_a_body_in_if_the_hole_is_big_enough() {
     assert!((pocket - 4.0 * s).abs() < 0.02, "the pocket, 4 px deep, let the block {pocket} m in");
     assert!(slot.abs() < 0.02, "the slot under the block's height let it {slot} m in");
 }
+
+/// pixel-game-4#262: a vehicle weighs its parts. Drawn, an MBT slice at x10 under 9.81 m/s^2 weighs its parts' masses
+/// (the class's mass by its share); its hull holed and its gun cut, it weighs what its parts kept, less exactly what
+/// went into debris; the tank beside it is untouched.
+#[test]
+fn a_struck_vehicle_weighs_what_its_parts_kept() {
+    let (table, mut settings) = x10();
+    settings.gravity_m_s2 = 9.81;
+    let (s, g) = (settings.pixel_size_m, f64::from(settings.gravity_m_s2));
+    let mut b = Bodies::default();
+    let v = b.add_tank(&table, &settings, MBT, 20.0, 3.0, 1.0).unwrap();
+    let other = b.add_tank(&table, &settings, MBT, 60.0, 3.0, 1.0).unwrap();
+    let tank = |b: &Bodies, id: u32| b.vehicles().iter().find(|x| x.id == id).unwrap().clone();
+    let parts_kg = |b: &Bodies, t: &crate::Vehicle| -> f64 {
+        std::iter::once(t.hull).chain(t.stations.iter().copied()).chain(t.gun).map(|id| b.get(id).unwrap().0.mass.mass_kg).sum()
+    };
+    let t0 = tank(&b, v);
+    let (w0, kg0, other0) = (t0.weight_n, parts_kg(&b, &t0), tank(&b, other).weight_n);
+    assert!((w0 - kg0 * g).abs() <= 1e-9 * w0, "drawn: {w0} N against parts {kg0} kg");
+    let mut debris_units = 0u64;
+    for (id, (row, cols)) in [(t0.hull, (9, 0..4)), (t0.gun.unwrap(), (1, 29..30))] {
+        let mask = b.get(id).unwrap().0.mask.clone();
+        let rows: Vec<i32> = if id == t0.hull { vec![row] } else { (0..mask.h).filter(|&y| mask.at(29, y) != 0).collect() };
+        let points: Vec<[f32; 2]> =
+            rows.iter().flat_map(|&y| cols.clone().map(move |x| (y, x))).map(|(y, x)| centre(&b, id, (y * mask.w + x) as u32, s)).collect();
+        let d = b.damage(&table, &settings, id, &points).unwrap();
+        ledger(&b, id, &d);
+        debris_units += d.debris.iter().map(|&(_, u)| u).sum::<u64>();
+    }
+    let t1 = tank(&b, v);
+    let kg1 = parts_kg(&b, &t1);
+    let lost_n = debris_units as f64 * KG_PER_UNIT * g;
+    println!("weight {w0:.3} N drawn, {:.3} N struck; parts {kg0:.6} -> {kg1:.6} kg; debris {:.6} kg", t1.weight_n, debris_units as f64 * KG_PER_UNIT);
+    assert_eq!(t1.weight_n, kg1 * g, "struck: the weight is the parts' masses");
+    assert!(((w0 - t1.weight_n) - lost_n).abs() <= 1e-9 * w0, "dropped {} N, debris {lost_n} N", w0 - t1.weight_n);
+    assert!(lost_n > 0.0);
+    assert_eq!(tank(&b, other).weight_n, other0, "the other tank");
+}
