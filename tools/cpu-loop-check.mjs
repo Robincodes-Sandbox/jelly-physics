@@ -20,8 +20,11 @@ if (stills) mkdirSync(stills, { recursive: true });
 const PIXEL_M = 0.015 * Number(new URL(url).searchParams.get('scale') ?? 2.5);
 const at = (q) => url + (url.includes('?') ? '&' : '?') + q;
 // The CPU's error for the CPU-v-CPU match, m, and how far off its landings may be on the median, m: its error at the
-// target with the tank's own size (a ~2 m toy tank; a shot into its turret or hull counts).
-const ERR_M = 0.3;
+// target with the tank's own size (a ~2 m toy tank; a shot into its turret or hull counts). The match is deterministic
+// for a given error: at 0.3 m a hit throws a 1 px piece of tank 1 to the solver's 400 m/s cap and the runaway guard
+// pauses the world at 9.7 s (pixel-game-4#295); at 0.25 m the first hit knocks tank 1 out in four turns; 0.4 m plays
+// a match of about 30 turns with both tanks hit.
+const ERR_M = 0.4;
 const MEDIAN_OFF_M = 2.0;
 // The longest a match may take in page time, s (data/match.toml: ~5 hits each, a turn at most aim_s + settle_max_s).
 const MATCH_S = 420;
@@ -66,9 +69,12 @@ try {
   let s = await state();
   check('both tanks seated, the CPU, in turns', s.mode === 'turns' && s.seats.length === 2 && s.seats.every((q) => q.ctl === 'cpu'), s.seats.map((q) => q.ctl));
   const t0 = Date.now();
-  let shotAt = 0, mid = false;
+  let shotAt = 0, mid = false, guard = '';
   while ((Date.now() - t0) / 1000 < MATCH_S) {
     s = await state();
+    // The viewer's own guards (a runaway, stalled frames) pause the world, and with it the match.
+    guard = await page.evaluate(() => document.getElementById('notice').textContent);
+    if (guard) break;
     rows.push({ wall_s: +((Date.now() - t0) / 1000).toFixed(2), clock_s: s.clock_s, phase: s.phase, turn: s.turn, current: s.current,
       health: s.seats.map((q) => q.health), at: s.seats.map((q) => q.at), steps: s.seats.map((q) => q.cpu?.step), landings: s.landings.length });
     if (!mid && s.landings.length >= 3) { mid = true; await still('cpu-v-cpu-mid'); }
@@ -79,6 +85,7 @@ try {
   await still('cpu-v-cpu-over');
   series('cpu-v-cpu', rows.filter((r, i) => i % 5 === 0 || r.phase === 'over'));
   series('turns', s.log);
+  check("the viewer's guards never paused the match", !guard, guard);
   // Each landing's distance from the centre of the tank it was aimed at, at the sample nearest its time.
   const off = s.landings.map((l) => {
     const r = rows.reduce((b, r) => (Math.abs(r.clock_s - l.t_s) < Math.abs(b.clock_s - l.t_s) ? r : b), rows[0]);
