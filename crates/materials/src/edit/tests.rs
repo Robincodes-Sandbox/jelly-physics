@@ -72,7 +72,14 @@ fn bad_values_are_refused_with_the_reason() {
     };
     bad("name = \"sand\"\npoisson_ratio = 0.5", "poisson_ratio");
     bad("name = \"sand\"\ndensity_kg_m3 = -1", "density_kg_m3");
-    bad("name = \"sand\"\ndensity_kg_m3 = 1e5", "osmium");
+    // Rock, which does not compact: sand's own dense limit (ADR 0102) refuses 1e5 before the sanity bound does.
+    bad("name = \"rock\"\ndensity_kg_m3 = 1e5", "osmium");
+    bad("name = \"sand\"\ndensity_kg_m3 = 1e5", "dense_density_kg_m3");
+    bad("name = \"sand\"\npore = { porosity = 0.95, residual = 0.045, vg_alpha_per_m = 14.5, vg_n = 2.68, suction_m = 0.0495 }", "pore");
+    bad("name = \"sand\"\npore = { porosity = 0.4 }", "pore");
+    bad("name = \"water\"\nwetting = { surface_tension_n_m = 0.07, contact_angle_deg = 0.0, tint = 1.0 }", "no part tint");
+    bad("name = \"water\"\nwetting = 0.07", "wetting is {");
+    bad("name = \"steel\"\nloosens = 1", "true or false");
     bad("name = \"water\"\nviscosity_pa_s = 0", "viscosity_pa_s");
     bad("name = \"water\"\nviscosity_pa_s = 1e8", "GPU");
     bad("name = \"water\"\nviscosity_pa_s = \"thick\"", "finite number");
@@ -85,6 +92,12 @@ fn bad_values_are_refused_with_the_reason() {
     bad("name = \"sand\"\nfriction_angle_deg = 1e40", "finite number");
     bad("name = \"water\"\nboil_c = -5.0", "boil");
     bad("name = \"sand\"\nyoungs_modulus_pa = 5e12", "diamond");
+    // The new kinds go through as the file writes them: a pore table, a wetting angle, a hold.
+    let ok = "[[material]]\nname = \"sand\"\npore = { porosity = 0.4, residual = 0.045, vg_alpha_per_m = 14.5, vg_n = 2.68, suction_m = 0.0495 }\n\
+              [[material]]\nname = \"water\"\nwetting = { surface_tension_n_m = 0.07274, contact_angle_deg = 120.0 }\n";
+    let t = Overrides::parse(ok).unwrap().table().unwrap();
+    assert_eq!(t.get(t.id("sand").unwrap()).unwrap().pore.as_ref().map(|p| p.porosity), Some(0.4));
+    assert_eq!(t.get(t.id("water").unwrap()).unwrap().wetting.as_ref().map(|w| w.contact_angle_deg), Some(120.0));
     let twice = "[[material]]\nname = \"sand\"\n[[material]]\nname = \"sand\"\n";
     assert!(Overrides::parse(twice).unwrap_err().0.contains("twice"));
 }

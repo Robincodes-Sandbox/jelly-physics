@@ -1,13 +1,17 @@
 //! The material table and solver settings, loaded from TOML with units in the key names (ADR 0003).
 
+pub use compaction::Line;
 use serde::Deserialize;
 
 pub mod air_thermo;
+mod compaction;
 mod contract;
 pub mod edit;
 mod phase;
+mod pore;
 
 pub use phase::Phase;
+pub use pore::{Pair, PoreSettings, Pores, Wetting, pair, takes};
 
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
 pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
@@ -143,6 +147,11 @@ pub struct Material {
     /// Zero for `impact_pa`; nothing `impact_pa` never breaks is dug.
     #[serde(default)]
     pub crater_pa: f32,
+    /// Penetration (pixel-game-4#248): the dynamic target resistance a round's nose meets boring through a body of this,
+    /// Pa (Tate's R_t, the strength term of the Poncelet law the ground uses, impact.rs). Zero: a round does not bore
+    /// it, it stops or glances as on what nothing breaks.
+    #[serde(default)]
+    pub target_resistance_pa: f32,
     /// Sparks (pixel-game-4#206): the mean number of glowing flecks a 5.56 mm round (4 g at 900 m/s, 1620 J) throws
     /// when all its energy goes into this material; a strike spends a share of that and throws that share of these.
     /// Zero for what throws none (wood, soil, sand, snow, ice, every liquid).
@@ -152,8 +161,28 @@ pub struct Material {
     /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
     #[serde(default)]
     pub permeability_m2: f32,
+    /// Pore water (pixel-game-4#160 stage 1, pore.rs): None where a grain holds none.
+    #[serde(default)]
+    pub pore: Option<Pores>,
+    /// A liquid's wetting (pixel-game-4#193, pore.rs): None where it never enters pores.
+    #[serde(default)]
+    pub wetting: Option<Wetting>,
+    /// Compaction (ADR 0102, `compaction.rs`): the void ratio at the row's density, the compression index, the
+    /// stress where the line bends, Pa, and the densest it packs. Zero index: it does not compact.
+    #[serde(default)]
+    pub void_ratio: f32,
+    #[serde(default)]
+    pub compression_index: f32,
+    #[serde(default)]
+    pub compression_stress_pa: f32,
+    #[serde(default)]
+    pub dense_density_kg_m3: f32,
     #[serde(default)]
     pub debris: Option<String>,
+    /// Losing its hold (pixel-game-4#224): ground packed from a grain falls apart into its `debris` rather than as one
+    /// piece, and holds only on what is under it, as a grain has no strength to hang from its side.
+    #[serde(default)]
+    pub loosens: bool,
     /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid
     /// piece, taking this share of the pour's pixels. None for a plain liquid.
     #[serde(default)]
@@ -201,6 +230,15 @@ pub struct MatterSettings {
     pub slip_drag_coefficient: f32,
     pub friction_iterations: u32,
     pub friction_tolerance_m_s: f32,
+    /// The jam (ADR 0103), GPU only, a game choice: loaded grains inside their yield lose velocity at this rate times
+    /// W / (W + `jam_stress_pa`), W the weight above, times the room left to yield and times 1 - speed / `jam_speed_m_s`.
+    /// 0 for none.
+    #[serde(default)]
+    pub jam_rate_hz: f32,
+    #[serde(default = "jam_stress")]
+    pub jam_stress_pa: f32,
+    #[serde(default = "jam_speed")]
+    pub jam_speed_m_s: f32,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,
@@ -212,6 +250,14 @@ pub struct MatterSettings {
     /// heights of the world above the top edge.
     #[serde(default = "band_screens")]
     pub band_screens: f32,
+}
+
+fn jam_stress() -> f32 {
+    1.0e4
+}
+
+fn jam_speed() -> f32 {
+    0.15
 }
 
 fn band_screens() -> f32 {
@@ -232,6 +278,10 @@ pub enum GranularModel {
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     pub pixel_size_m: f32,
+    /// The play pixel the viewer's quality divides (ADR 0015's 1.5 cm times the world scale, pixel-game-4#218): the
+    /// sandbox keeps its size in metres at a whole division of it. Not in settings.toml; the viewer sets it.
+    #[serde(default = "play_pixel_default")]
+    pub play_pixel_m: f32,
     pub tick_hz: u32,
     pub gravity_m_s2: f32,
     pub matter: MatterSettings,
@@ -242,6 +292,27 @@ pub struct Settings {
     pub heat: HeatSettings,
     #[serde(default)]
     pub air: AirSettings,
+    #[serde(default)]
+    pub pore: PoreSettings,
+    #[serde(default)]
+    pub hold: HoldSettings,
+}
+
+/// Ground losing its hold (pixel-game-4#224, BRIEF 5.8): after an edit takes ground away, the held ground it cut off
+/// from a root falls. Game choices on cost and look, not measurements.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct HoldSettings {
+    /// A falling piece smaller than this, pixels, goes as its debris rather than as a body.
+    pub body_min_px: u32,
+    /// The most pixels one search for a root visits; ground it has not decided by then stays where it is.
+    pub search_max_px: u32,
+}
+
+impl Default for HoldSettings {
+    fn default() -> HoldSettings {
+        HoldSettings { body_min_px: 6, search_max_px: 65536 }
+    }
 }
 
 /// Heat to the surroundings (ADR 0045): still air at a fixed temperature takes heat from any matter face open to it.
@@ -520,6 +591,10 @@ impl Table {
     pub fn is_empty(&self) -> bool {
         self.materials.is_empty()
     }
+}
+
+fn play_pixel_default() -> f32 {
+    0.015
 }
 
 impl Settings {

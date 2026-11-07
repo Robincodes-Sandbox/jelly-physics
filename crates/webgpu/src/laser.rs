@@ -20,7 +20,7 @@ impl GpuView {
     /// as numbers: the rays' count and each ray's x0, y0, x1, y1; the hot cells' count and each one's x, y and share
     /// of its melting heat; then the sweep m/s, the energy a square metre J/m², the loose stops this tick, and the
     /// ledger since the start: emitted, slab's share, reflected, absorbed by ground, spent melting, conducted away,
-    /// handed to the engine, left the world, J; melted, charred, kg. What the engine took of its share it tallies on
+    /// handed to the engine, left the world, J; melted, charred, kg; absorbed by bodies, J. What the engine took of its share it tallies on
     /// the GPU (`take_beam_j`), read where the heat pass is read.
     pub fn beam(&mut self, x: f32, y: f32, aim_rad: f32, power_w: f32, diameter_mm: f32) -> Vec<f32> {
         let dt = self.tick_s;
@@ -46,7 +46,7 @@ impl GpuView {
         out.extend(shot.glow.iter().flatten());
         let g = self.play.laser.ledger;
         out.extend_from_slice(&[shot.sweep_m_s, shot.e_area_j_m2, shot.spots.len() as f32]);
-        let l = [g.emitted_j, g.slab_j, g.reflected_j, g.ground_j, g.spent_j, g.conducted_j, g.loose_j, g.out_j, g.melted_kg, g.charred_kg];
+        let l = [g.emitted_j, g.slab_j, g.reflected_j, g.ground_j, g.spent_j, g.conducted_j, g.loose_j, g.out_j, g.melted_kg, g.charred_kg, g.body_j];
         out.extend(l.iter().map(|&v| v as f32));
         out.push(shot.blown as f32);
         out

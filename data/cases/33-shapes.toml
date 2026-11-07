@@ -1,0 +1,395 @@
+# Shapes (ADR 0106, pixel-game-4#245): a shape drawn as one, packed and warmed along a centre-to-edge gradient, dropped
+# or hung. Compacted is more particles to a pixel, each the row's mass, dilation ln(rho_row / rho) (ADR 0102); counts
+# diffused along the rows, so a shape's mass is the density integral to half a particle and any run of a row to one.
+# Expected values from tools/shapes-expect.py, which rebuilds the masks, the distance transform and the diffusion on its
+# own. The first sample is before the shape lands, so each t = 0 judgement reads the first after 0.01 s, one tick on.
+# Settling off: a settled pixel is a whole loose pixel and cannot hold a packed one (ADR 0102).
+
+[[case]]
+id = "shapes/circle-snow-half"
+category = "shapes"
+title = "a snow circle at half its range spawns at 520 kg/m3"
+about = "A 25 px snow circle at compactness 0.5: 210 + 0.5 (830 - 210) = 520 kg/m3. 1976 pixels, 4892.95 particles of the density integral, 4893 spawned at 210 s^3 each."
+world = [120, 100]
+seconds = 0.1
+sample_hz = 60
+set = { "settle.enabled" = false }
+[[case.do]]
+shape = "snow"
+circle = [60.0, 40.0, 25.0]
+compact = [0.5, 0.5]
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
+[[case.series]]
+name = "count"
+measure = "count"
+[[case.series]]
+name = "rho"
+measure = "density_kg_m3"
+region = [45, 25, 75, 55]
+[[case.series]]
+name = "line"
+measure = "line_kg_m3"
+material = "snow"
+[[case.expect]]
+series = "count"
+reduce = "first"
+from = 0.01
+range = [4893, 4893]
+kind = "conservation"
+basis = "the density integral is 4892.95 particles of the loose row; diffusion rounds it to the nearest"
+[[case.expect]]
+series = "mass"
+reduce = "first"
+from = 0.01
+range = [3.46753, 3.46823]
+kind = "conservation"
+basis = "1976 px of 520 kg/m3 at 1.5 cm is 3.46788 kg; half a 210 kg/m3 particle (0.00035 kg) either way"
+[[case.expect]]
+series = "rho"
+reduce = "first"
+from = 0.01
+range = [513.0, 527.0]
+kind = "law"
+basis = "520 kg/m3 over a 30 by 30 px square inside it; one particle a row of the square either way, 7 kg/m3"
+[[case.expect]]
+series = "line"
+reduce = "first"
+from = 0.01
+range = [519.9, 520.1]
+kind = "law"
+basis = "every particle's dilation is ln(210 / 520): the law reads the set density back"
+
+[[case]]
+id = "shapes/circle-snow-dense"
+category = "shapes"
+title = "a snow circle at the top of its range spawns at 830 kg/m3"
+about = "The same circle at compactness 1: dense_density_kg_m3 830, the floor of the dilation. 7810 particles for 7809.9 of the integral."
+world = [120, 100]
+seconds = 0.1
+sample_hz = 60
+set = { "settle.enabled" = false }
+[[case.do]]
+shape = "snow"
+circle = [60.0, 40.0, 25.0]
+compact = [1.0, 1.0]
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
+[[case.series]]
+name = "rho"
+measure = "density_kg_m3"
+region = [45, 25, 75, 55]
+[[case.series]]
+name = "line"
+measure = "line_kg_m3"
+material = "snow"
+[[case.expect]]
+series = "mass"
+reduce = "first"
+from = 0.01
+range = [5.53492, 5.53562]
+kind = "conservation"
+basis = "1976 px of 830 kg/m3 at 1.5 cm is 5.53527 kg; half a particle either way"
+[[case.expect]]
+series = "rho"
+reduce = "first"
+from = 0.01
+range = [823.0, 837.0]
+kind = "law"
+basis = "830 kg/m3 over the inner square; one particle a row either way"
+[[case.expect]]
+series = "line"
+reduce = "first"
+from = 0.01
+range = [829.9, 830.1]
+kind = "law"
+basis = "dilation ln(210 / 830), the row's floor"
+
+[[case]]
+id = "shapes/circle-sand-dense"
+category = "shapes"
+title = "a sand circle at the top of its range spawns at 1700 kg/m3"
+about = "Sand packs only 1600 to 1700 kg/m3 (ADR 0102): one pixel in 16 holds a second particle. 2100 particles for 2099.5 of the integral."
+world = [120, 100]
+seconds = 0.1
+sample_hz = 60
+set = { "settle.enabled" = false }
+[[case.do]]
+shape = "sand"
+circle = [60.0, 40.0, 25.0]
+compact = [1.0, 1.0]
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
+[[case.series]]
+name = "line"
+measure = "line_kg_m3"
+material = "sand"
+[[case.expect]]
+series = "mass"
+reduce = "first"
+from = 0.01
+range = [11.3346, 11.3400]
+kind = "conservation"
+basis = "1976 px of 1700 kg/m3 at 1.5 cm is 11.3373 kg; half a 1600 kg/m3 particle (0.0027 kg) either way"
+[[case.expect]]
+series = "line"
+reduce = "first"
+from = 0.01
+range = [1699.9, 1700.1]
+kind = "law"
+basis = "dilation ln(1600 / 1700), sand's floor"
+
+[[case]]
+id = "shapes/gradient-snow"
+category = "shapes"
+title = "a snow slab packed at its centre and loose at its edge"
+about = "160 by 40 px of snow 10 px off the floor with gravity off, so nothing loads or moves it in the tick before the read and what moves is the spawn's own doing; compactness 1 at the centre and 0 at the edge, linear in the distance to the edge (peak 20 px). Across the middle 80 px the nearest edge is the top or bottom, so each band's density is 210 + 620 (d - 1) / 19 averaged over its rows. WRONG as of 6 Nov 2026, and not the spawn: the plan lays every band inside its range (sim shape::tests::a_gradient_plan_lays_the_profile), and with matter.density_correction = 0 the first read is 259.5, 521.4, 779.8, 519.9, 260.5 and holds. The density correction moves the dense core outward about 5 kg/m3 a tick (774.7 at the first read, 748.9 by 0.1 s) while a uniform dense circle holds (shapes/circle-snow-dense); see pixel-game-4#245's note."
+world = [160, 70]
+seconds = 0.1
+sample_hz = 60
+set = { "settle.enabled" = false, "settings.gravity_m_s2" = 0.0 }
+[[case.do]]
+shape = "snow"
+rect = [0, 10, 160, 50]
+compact = [1.0, 0.0]
+[[case.series]]
+name = "rho_0_4"
+measure = "density_kg_m3"
+region = [40, 10, 120, 14]
+[[case.series]]
+name = "rho_8_12"
+measure = "density_kg_m3"
+region = [40, 18, 120, 22]
+[[case.series]]
+name = "rho_16_24"
+measure = "density_kg_m3"
+region = [40, 26, 120, 34]
+[[case.series]]
+name = "rho_28_32"
+measure = "density_kg_m3"
+region = [40, 38, 120, 42]
+[[case.series]]
+name = "rho_36_40"
+measure = "density_kg_m3"
+region = [40, 46, 120, 50]
+[[case.expect]]
+series = "rho_0_4"
+reduce = "first"
+from = 0.01
+range = [256.32, 261.57]
+kind = "law"
+basis = "d 1 to 4 from the bottom edge: 258.95 kg/m3; one particle a row of the band either way, 2.63 kg/m3"
+[[case.expect]]
+series = "rho_8_12"
+reduce = "first"
+from = 0.01
+range = [517.37, 522.63]
+kind = "law"
+basis = "d 9 to 12: 520.00 kg/m3, one particle a row either way"
+[[case.expect]]
+series = "rho_16_24"
+reduce = "first"
+from = 0.01
+range = [778.42, 783.68]
+kind = "law"
+basis = "d 17 to 20 and back: 781.05 kg/m3, one particle a row either way"
+[[case.expect]]
+series = "rho_28_32"
+reduce = "first"
+from = 0.01
+range = [517.37, 522.63]
+kind = "law"
+basis = "d 12 to 9 from the top edge: 520.00 kg/m3, the profile is the bottom's mirrored"
+[[case.expect]]
+series = "rho_36_40"
+reduce = "first"
+from = 0.01
+range = [256.32, 261.57]
+kind = "law"
+basis = "d 4 to 1 from the top edge: 258.95 kg/m3"
+
+[[case]]
+id = "shapes/temp-core-shell"
+category = "shapes"
+title = "a gravel slab hot at its core and cold at its shell"
+about = "160 by 40 px of gravel 10 px off the floor at 400 C in the middle and 0 C at the edge, linear in the distance to the edge. At t = 0 each band's mean is 400 (d - 1) / 19 over its rows, and the heat from 20 C is 840 J/kg K times 0.006075 kg times the sum of (T - 20) over its 6400 pixels, 5307120 J. Gravel has no phase pair, so its enthalpy is c (T - 20) all the way."
+world = [160, 70]
+seconds = 0.1
+sample_hz = 60
+set = { "settle.enabled" = false }
+[[case.do]]
+shape = "gravel"
+rect = [0, 10, 160, 50]
+temp_c = [400.0, 0.0]
+[[case.series]]
+name = "heat"
+measure = "heat_j"
+[[case.series]]
+name = "t_0_4"
+measure = "temp_mean_c"
+region = [40, 10, 120, 14]
+[[case.series]]
+name = "t_8_12"
+measure = "temp_mean_c"
+region = [40, 18, 120, 22]
+[[case.series]]
+name = "t_16_24"
+measure = "temp_mean_c"
+region = [40, 26, 120, 34]
+[[case.series]]
+name = "t_36_40"
+measure = "temp_mean_c"
+region = [40, 46, 120, 50]
+[[case.series]]
+name = "t_max"
+measure = "temp_max_c"
+[[case.series]]
+name = "t_min"
+measure = "temp_min_c"
+[[case.expect]]
+series = "heat"
+reduce = "first"
+from = 0.01
+range = [5307067.0, 5307173.0]
+kind = "conservation"
+basis = "the set gradient's heat from 20 C, 5307120 J; 1e-5 for the particles' f32 enthalpies"
+[[case.expect]]
+series = "t_0_4"
+reduce = "first"
+from = 0.01
+range = [31.57, 31.59]
+kind = "law"
+basis = "d 1 to 4: 31.579 C at t = 0"
+[[case.expect]]
+series = "t_8_12"
+reduce = "first"
+from = 0.01
+range = [199.99, 200.01]
+kind = "law"
+basis = "d 9 to 12: 200.000 C"
+[[case.expect]]
+series = "t_16_24"
+reduce = "first"
+from = 0.01
+range = [368.41, 368.43]
+kind = "law"
+basis = "d 17 to 20 and back: 368.421 C"
+[[case.expect]]
+series = "t_36_40"
+reduce = "first"
+from = 0.01
+range = [31.57, 31.59]
+kind = "law"
+basis = "d 4 to 1 from the top: 31.579 C"
+[[case.expect]]
+series = "t_max"
+reduce = "first"
+from = 0.01
+range = [399.99, 400.01]
+kind = "law"
+basis = "the core, at the distance peak, is the centre value"
+[[case.expect]]
+series = "t_min"
+reduce = "first"
+from = 0.01
+range = [-0.01, 0.01]
+kind = "law"
+basis = "the shell, the edge pixels, is the edge value"
+
+[[case]]
+id = "shapes/drop-sand"
+category = "shapes"
+title = "a packed sand circle dropped falls from rest, with no kick at commit"
+about = "A 20 px sand circle at 1700 kg/m3, its bottom 60 px (0.9 m) up, let go at t = 0. Free fall from rest reaches 9.81 t m/s; it lands at 0.43 s. Before it lands nothing in it may outrun free fall: a spike at commit would."
+world = [120, 120]
+seconds = 0.5
+sample_hz = 60
+set = { "settle.enabled" = false }
+[[case.do]]
+shape = "sand"
+circle = [60.0, 80.0, 20.0]
+compact = [1.0, 1.0]
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+[[case.series]]
+name = "ke"
+measure = "ke_j"
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+to = 0.05
+range = [0.0, 0.52]
+kind = "law"
+basis = "free fall from rest is 0.49 m/s at 0.05 s, three frames; 5 % for a frame's timing. A kick at commit is above it"
+[[case.expect]]
+series = "vmax"
+reduce = "max"
+to = 0.4
+range = [0.0, 4.12]
+kind = "law"
+basis = "free fall reaches 3.92 m/s at 0.4 s, before it lands; 5 % for a frame's timing"
+
+[[case]]
+id = "shapes/hang-sand-cut"
+category = "shapes"
+title = "a hung sand circle stays for 10 s, and what a cut leaves with nothing under it falls"
+about = "A 20 px sand circle hung (1264 px): each column's lowest pixel a root, hold passing only up through a grain (pixel-game-4#224). At 10 s a 10 by 4 px slot is cut through its lower part: the 40 px cut go, the 258 px above the slot in its columns lose their root and fall as particles, the other 966 stay."
+world = [120, 100]
+seconds = 12
+sample_hz = 10
+set = { "settle.enabled" = false }
+[[case.do]]
+shape = "sand"
+circle = [60.0, 60.0, 20.0]
+hang = true
+[[case.do]]
+at = 10.0
+cut = true
+rect = [55, 50, 65, 54]
+[[case.series]]
+name = "held"
+measure = "held_px"
+material = "sand"
+[[case.series]]
+name = "count"
+measure = "count"
+[[case.series]]
+name = "mass"
+measure = "mass_kg"
+[[case.expect]]
+series = "held"
+reduce = "min"
+from = 0.05
+to = 9.9
+range = [1264, 1264]
+kind = "law"
+basis = "nothing disturbs it: every pixel stays held for 10 s"
+[[case.expect]]
+series = "count"
+reduce = "max"
+to = 9.9
+range = [0, 0]
+kind = "law"
+basis = "a hung shape is ground until it falls: no particle leaves it"
+[[case.expect]]
+series = "held"
+reduce = "last"
+range = [966, 966]
+kind = "law"
+basis = "1264 less the 40 cut less the 258 above the slot"
+[[case.expect]]
+series = "count"
+reduce = "last"
+range = [258, 258]
+kind = "conservation"
+basis = "each fallen pixel releases the one loose particle it was planned as"
+[[case.expect]]
+series = "mass"
+reduce = "last"
+range = [1.3931, 1.3933]
+kind = "conservation"
+basis = "258 particles of 1600 kg/m3 at 1.5 cm, 1.3932 kg; 1e-4 for the f32 sum"

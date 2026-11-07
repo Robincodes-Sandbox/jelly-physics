@@ -14,15 +14,18 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Per cell, fixed point: [grain mass | grain mass sin(phi) | grain mass cohesion], masses relative to the reference's
 // pixel; cohesion at CFX. Then the pore cells (pixel-game-4#160, g2p.wgsl `slip`): one over the least permeability of
 // the cell's grains, 1/m2, as f32 bits, where grains are over half its mass and liquid is in it, else 0. The finest
-// grains set the flow. A dry grain cell keeps 0, so grains among grains slip as before.
+// grains set the flow. A dry grain cell keeps 0, so grains among grains slip as before. Then the jam's exponent per
+// cell (`jam`), f32 bits, 0 where it does not act; `column` leaves its support flag there for `jam`.
 @group(0) @binding(8) var<storage, read_write> gsum: array<atomic<i32>>;
 // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
 // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
-// [cell row impulses | corner row impulses | the substep they were made at].
+// [cell row impulses | corner row impulses | their substep | per-cell isotropic correction].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
-// Per material id: (granular, sin(phi), cohesion Pa, permeability m2); slot 0's w is the reference density, kg/m3.
+// Per material id two: (granular, sin(phi), cohesion Pa, permeability m2), slot 0's w the reference density, kg/m3;
+// then its compression line (ADR 0102, jp-materials `Line`): (b, 1/sigma_c 1/Pa, least J, 1 + e0), b 0 for none.
+// The last slot is the jam (`jam`): (0, rate 1/s, stress Pa, speed m/s), its x 0 so that no id reads it as a grain.
 @group(0) @binding(11) var<storage, read_write> mats: array<vec4<f32>>;
 
 const CFX: f32 = 256.0;
@@ -30,16 +33,16 @@ const CFX: f32 = 256.0;
 const NO_WALL: f32 = -1.0;
 
 fn nn() -> u32 { return (P.nx + 1u) * (P.ny + 1u); }
+// Pressure correction accumulated inside the friction solve, in the same impulse units as the stress rows.
+fn pressure_slot(c: u32) -> u32 { return P.ncell + nn() + 1u + c; }
 fn law_at() -> u32 { return 3u * P.ncell + nn() + nu() + nv(); }
 fn cell_law(c: u32) -> vec4<f32> { let o = law_at() + 4u * c; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
 fn corner_law(k: u32) -> vec4<f32> { let o = law_at() + 4u * P.ncell + 5u * k; return vec4<f32>(fr[o], fr[o + 1u], fr[o + 2u], fr[o + 3u]); }
 fn corner_wall(k: u32) -> f32 { return fr[law_at() + 4u * P.ncell + 5u * k + 4u]; }
 fn put_law(o: u32, l: vec4<f32>) { fr[o] = l.x; fr[o + 1u] = l.y; fr[o + 2u] = l.z; fr[o + 3u] = l.w; }
-// The mean effective stress the law allows at a point whose normal deviator is s (Pa, + compressing across and
-// stretching along the vertical): the projection's pressure, or what the weight above makes of it, sigma_yy = W so
-// sigma_m = W - s, whichever is larger (ADR 0070).
-fn mean_stress(l: vec4<f32>, s: f32) -> f32 { return max(l.z, l.w - s); }
-// The most the cell row may carry, any s: the passive side, s = -sin(phi) (W + |s|) solved for |s|. Clamps the warm start.
+// The effective mean stress is solved jointly with friction (ADR0097). Column weight is only a warm-start predictor.
+fn mean_stress(l: vec4<f32>) -> f32 { return max(l.z, 0.0); }
+// Existing conservative passive estimate for the initial warm start; the sweeps use their solved mean pressure.
 fn law_cap(l: vec4<f32>) -> f32 { return max(l.x * l.z, l.x * l.w / max(1.0 - l.x, 0.05)) + l.y; }
 fn rho_ref() -> f32 { return mats[0].w; }
 fn in_grid(i: i32, j: i32) -> bool { return i >= 0 && j >= 0 && i < i32(P.nx) && j < i32(P.ny); }
@@ -47,11 +50,22 @@ fn kind_at(i: i32, j: i32) -> u32 {
     if (!in_grid(i, j)) { return AIR; }
     return kind[u32(j) * P.nx + u32(i)];
 }
-// Density of a cell from its particles, kg/m3; 0 with none.
+// Density of a cell from its particles, mass over volume, kg/m3; 0 with none. Compacted grains' deficit (ADR 0102) is
+// the cell buffer's fourth plane (mix.wgsl `mixed`).
 fn rho(c: u32) -> f32 {
     let n = count[c];
     if (n == 0u) { return 0.0; }
-    return rho_ref() * (1.0 + f32(cell[c]) / (f32(n) * FX));
+    let r = rho_ref() * (1.0 + f32(cell[c]) / (f32(n) * FX));
+    let dv = f32(cell[3u * P.ncell + c]) / FX;
+    return select(r, r * f32(n) / max(f32(n) - dv, 0.01), dv != 0.0);
+}
+// The density a cell weighs at in the column (grid.rs `heft`): with compacted grains, its mass over the larger of
+// their volume and the lesser of their loose volume and the cell's four pixels.
+fn heft(c: u32) -> f32 {
+    let n = f32(count[c]);
+    let dv = f32(cell[3u * P.ncell + c]) / FX;
+    if (dv == 0.0 || n == 0.0) { return rho(c); }
+    return rho_ref() * (n + f32(cell[c]) / FX) / max(n - dv, min(n, 4.0));
 }
 // The projection's pressure, Pa: the potential is dt p / (rho_ref h) (update.wgsl `gradient`).
 fn pressure(c: u32) -> f32 { return phi[c] * rho_ref() * P.h / P.dt; }
@@ -75,7 +89,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= P.np) { return; }
     let p = parts[k];
-    let mt = mats[min(p.m & 0xffffu, arrayLength(&mats) - 1u)];
+    let mt = mats[2u * min(p.m & 0xffffu, arrayLength(&mats) / 2u - 1u)];
     if (mt.x == 0.0 || in_band(p.x)) { return; }
     let g = grid_xy(p.x);
     let c = u32(g.y) * P.nx + u32(g.x);
@@ -89,12 +103,20 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
 
 // Down each column from the top, through runs of matter: the grains' weight above (a dry grain cell its weight, a
 // grain cell under liquid its buoyant weight, a liquid cell nothing), and the pore pressure, hydrostatic from the top
-// of the run's liquid. Then each cell row's bound, sin(phi) max(p - u, W') + c cos(phi).
+// of the run's liquid. Store the initial pressure and weight and the conservative warm-start cap.
 @compute @workgroup_size(256)
 fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     let i = idx(id);
     if (i >= P.nx) { return; }
     let rl = rho_ref();
+    // Up the column first: which matter cells stand on something, solid or the grid's floor, through matter only (the
+    // jam's support; a falling clump has air under it).
+    var on = true;
+    for (var j = 0; j < i32(P.ny); j++) {
+        let c = u32(j) * P.nx + i;
+        on = select(kind[c] == SOLID, on, kind[c] == MATTER);
+        atomicStore(&gsum[4u * P.ncell + c], select(0, 1, on && kind[c] == MATTER));
+    }
     var w = 0.0; var u = 0.0; var wet = false;
     for (var j = i32(P.ny) - 1; j >= 0; j--) {
         let c = u32(j) * P.nx + i;
@@ -107,7 +129,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             let g = granular(c);
             if (!g || !pore_liquid(c)) { atomicStore(&gsum[3u * P.ncell + c], 0); }
             if (!g) { wet = true; }
-            let r = rho(c);
+            let r = heft(c);
             let rb = select(0.0, select(r, max(r - rl, 0.0), wet), g);
             let wc = w + 0.5 * rb * gh;
             let uc = select(0.0, u + 0.5 * rl * gh, wet);
@@ -256,6 +278,17 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = row(r);
     let last = acc[P.ncell + nn()];
     let scale = select(0.0, P.dt / last, last > 0.0);
+    if (r < P.ncell) {
+        var p = 0.0;
+        if (kind[r] == MATTER && granular(r) && cell_law(r).y > 0.0) {
+            let l = cell_law(r);
+            let base = pressure(r);
+            let q = P.dt / P.h;
+            let cap = max(base, l.w + law_cap(l));
+            p = clamp(acc[pressure_slot(r)] * scale, -max(base, 0.0) * q, (cap - base) * q);
+        }
+        acc[pressure_slot(r)] = p;
+    }
     var a = 0.0;
     if (o.bound > 0.0 && stiffness(o) > 0.0) { a = clamp(acc[r] * scale, -o.bound, o.bound); }
     acc[r] = a;
@@ -272,15 +305,15 @@ fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
     var s = 0.0;
     if (f < nu()) {
         let i = i32(f % (P.nx + 1u)); let j = i32(f / (P.nx + 1u));
-        if (in_grid(i - 1, j)) { s += acc[u32(j) * P.nx + u32(i - 1)]; }
-        if (in_grid(i, j)) { s -= acc[u32(j) * P.nx + u32(i)]; }
+        if (in_grid(i - 1, j)) { let c = u32(j) * P.nx + u32(i - 1); s += acc[c] - acc[pressure_slot(c)]; }
+        if (in_grid(i, j)) { let c = u32(j) * P.nx + u32(i); s -= acc[c] - acc[pressure_slot(c)]; }
         s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
         s -= acc[cn + u32(j + 1) * (P.nx + 1u) + u32(i)];
     } else {
         let e = f - nu();
         let i = i32(e % P.nx); let j = i32(e / P.nx);
-        if (in_grid(i, j - 1)) { s -= acc[u32(j - 1) * P.nx + u32(i)]; }
-        if (in_grid(i, j)) { s += acc[u32(j) * P.nx + u32(i)]; }
+        if (in_grid(i, j - 1)) { let c = u32(j - 1) * P.nx + u32(i); s -= acc[c] + acc[pressure_slot(c)]; }
+        if (in_grid(i, j)) { let c = u32(j) * P.nx + u32(i); s += acc[c] + acc[pressure_slot(c)]; }
         s += acc[cn + u32(j) * (P.nx + 1u) + u32(i)];
         s -= acc[cn + u32(j) * (P.nx + 1u) + u32(i + 1)];
     }
@@ -308,27 +341,64 @@ fn other(r: u32) -> f32 {
     return 0.25 * t;
 }
 
-// Row r's bound now, as impulse, from its law and the normal deviator at its point as the rows hold it (ADR 0070): a
-// cell row's own, a corner's the mean of its cells' (`ot`). Within the grains, the Mohr-Coulomb radius
+fn corner_pressure(k: u32) -> f32 {
+    let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
+    var p = 0.0; var m = 0.0;
+    for (var n = 0; n < 4; n++) {
+        let a = i - 1 + n % 2; let b = j - 1 + n / 2;
+        if (kind_at(a, b) == MATTER) { p += acc[pressure_slot(u32(b) * P.nx + u32(a))]; m += 1.0; }
+    }
+    return p / max(m, 1.0);
+}
+
+// A corner's bound now, with its mean normal deviator (`ot`) and coupled isotropic correction. Mohr-Coulomb radius
 // sin(phi) sigma_m + c cos(phi). On a wall, Coulomb on the wall's own plane, tan(phi) sigma_n + c, a clamp on tau
 // alone, with the wall's normal stress: sigma_yy = sigma_m + s on a floor, sigma_xx = sigma_m - s on a side, which is
 // the active earth pressure when the grains are at yield and nothing when they stand free beside it; a corner wall
 // takes the two by its share of each.
-fn law(r: u32, ot: f32) -> f32 {
+fn corner_bound(r: u32, ot: f32) -> f32 {
     let q = P.dt / P.h;
-    if (r < P.ncell) {
-        let l = cell_law(r);
-        return max(l.x * mean_stress(l, acc[r] / q) + l.y, 0.0) * q;
-    }
     let k = r - P.ncell;
-    let l = corner_law(k);
+    var l = corner_law(k);
+    if (l.y > 0.0) { l.z += corner_pressure(k) / q; }
     let s = ot / q;
-    let sm = mean_stress(l, s);
+    let sm = select(max(l.z, l.w - s), mean_stress(l), l.y > 0.0);
     let share = corner_wall(k);
     if (share == NO_WALL) { return max(l.x * sm + l.y, 0.0) * q; }
     let sn = share * (sm + s) + (1.0 - share) * max(sm - s, 0.0);
     let cs = sqrt(max(1.0 - l.x * l.x, 0.01));
     return max((l.x * sn + l.y) / cs, 0.0) * q;
+}
+
+// A cohesionless cell's split-solve bound with its row impulse `a`, in the arithmetic of the established `law` (ADR 0070),
+// so the dry path rounds as it did before the coupled solve.
+fn dry_bound(l: vec4<f32>, a: f32) -> f32 {
+    let q = P.dt / P.h;
+    return max(l.x * max(l.z, l.w - a / q) + l.y, 0.0) * q;
+}
+
+// With the mean pressure held, the normal coordinate has a true disc interval. Pressure is a separate coordinate
+// of the same solve, rather than a radius inferred from the old normal stress (ADR0097).
+fn project_normal(l: vec4<f32>, tw: f32, tau: f32) -> f32 {
+    let radius = max(l.x * mean_stress(l) + l.y, 0.0) * P.dt / P.h;
+    let room = sqrt(max(radius * radius - tau * tau, 0.0));
+    return clamp(tw, -room, room);
+}
+
+// The pressure coordinate removes the divergence introduced by friction. Positive compression is unrestricted;
+// a correction may unload the initial positive pressure but cannot pull a grain cell below that zero-pressure
+// limit. This is the same constrained kinetic-energy minimum as each shear coordinate, not another volume source.
+fn pressure_trial(base_pa: f32, previous: f32, rate: f32, stiffness: f32) -> f32 {
+    return max(previous + rate / stiffness, -max(base_pa, 0.0) * P.dt / P.h);
+}
+
+// A packed checkerboard lane's grid row, or NONE for padding on odd widths or the final workgroup.
+fn colour_row(k: u32, width: u32, height: u32, colour: u32) -> u32 {
+    let half_width = (width + 1u) / 2u;
+    let j = k / half_width;
+    let i = 2u * (k % half_width) + ((colour + j) & 1u);
+    if (j >= height || i >= width) { return NONE; }
+    return j * width + i;
 }
 
 // One colour of one sweep, cfg.a: 0 and 1 the cell rows with (i + j) % 2 that, 2 and 3 the corner rows. Each row
@@ -338,27 +408,59 @@ fn law(r: u32, ot: f32) -> f32 {
 @compute @workgroup_size(256)
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
-    var r: u32;
-    if (cfg.a < 2u) {
-        if (k >= P.ncell || ((k % P.nx + k / P.nx) & 1u) != cfg.a) { return; }
-        r = k;
-    } else {
-        if (k >= nn() || ((k % (P.nx + 1u) + k / (P.nx + 1u)) & 1u) != cfg.a - 2u) { return; }
-        r = P.ncell + k;
-    }
+    // Pack each checkerboard colour into consecutive lanes, including odd-width grids. Rows of one colour
+    // share no writable face, so this changes only lane assignment, not coordinate order or arithmetic.
+    let width = select(P.nx + 1u, P.nx, cfg.a < 2u);
+    let height = select(P.ny + 1u, P.ny, cfg.a < 2u);
+    let local = colour_row(k, width, height, cfg.a & 1u);
+    if (local == NONE) { return; }
+    let r = select(P.ncell, 0u, cfg.a < 2u) + local;
     let o = row(r);
+    // Every cohesive row has a positive cohesion bound, including at zero pressure. The assembly already tests
+    // its material and occupancy; repeating those atomic mass reads in all55 sweeps costs the dry path needlessly.
     if (o.bound <= 0.0) { return; }
     let st = stiffness(o);
     if (st <= 0.0) { return; }
+    if (r < P.ncell && cell_law(r).y > 0.0) {
+        var rate = 0.0;
+        for (var n = 0u; n < 4u; n++) {
+            let c = select(-o.c[n], o.c[n], n >= 2u);
+            rate += c * velf(o.f[n]);
+        }
+        let previous = acc[pressure_slot(r)];
+        let want = pressure_trial(pressure(r), previous, rate, st);
+        let dp = want - previous;
+        acc[pressure_slot(r)] = want;
+        for (var n = 0u; n < 4u; n++) {
+            let f = o.f[n];
+            let c = select(-o.c[n], o.c[n], n >= 2u);
+            if (f != NONE) { vel[f] -= c * fw(f) * dp; }
+        }
+    }
     var rate = 0.0;
     for (var n = 0u; n < 4u; n++) { rate += o.c[n] * velf(o.f[n]); }
     let tw = acc[r] + rate / st;
     let ot = other(r);
-    let contact = r >= P.ncell && corner_wall(r - P.ncell) != NO_WALL;
-    let oc = select(ot, 0.0, contact);
-    let bound = law(r, ot);
-    let room = sqrt(max(bound * bound - oc * oc, 0.0));
-    let want = clamp(tw, -room, room);
+    var want: f32;
+    if (r < P.ncell) {
+        var l = cell_law(r);
+        if (l.y > 0.0) {
+            l.z += acc[pressure_slot(r)] * P.h / P.dt;
+            want = project_normal(l, tw, ot);
+        } else {
+            // Preserve the established cohesionless split solve (ADR0090). Coupling its pressure changes dry
+            // column runout and requires a separate validation, rather than retuning those existing bands here.
+            let bound = dry_bound(l, acc[r]);
+            let room = sqrt(max(bound * bound - ot * ot, 0.0));
+            want = clamp(tw, -room, room);
+        }
+    } else {
+        let contact = corner_wall(r - P.ncell) != NO_WALL;
+        let oc = select(ot, 0.0, contact);
+        let bound = corner_bound(r, ot);
+        let room = sqrt(max(bound * bound - oc * oc, 0.0));
+        want = clamp(tw, -room, room);
+    }
     let dp = want - acc[r];
     acc[r] = want;
     if (dp == 0.0) { return; }
@@ -368,8 +470,102 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// The substep the kept impulses belong to, for the next one's scale.
-@compute @workgroup_size(1)
-fn keep() {
-    acc[P.ncell + nn()] = P.dt;
+// A row's bound after the sweeps, as `sweep` clamps it: a cohesive cell's disc radius with its coupled pressure, a dry
+// cell's split-solve bound, a corner's `corner_bound`.
+fn law(r: u32, ot: f32) -> f32 {
+    let q = P.dt / P.h;
+    if (r >= P.ncell) { return corner_bound(r, ot); }
+    var l = cell_law(r);
+    if (l.y > 0.0) {
+        l.z += acc[pressure_slot(r)] * P.h / P.dt;
+        return max(l.x * mean_stress(l) + l.y, 0.0) * q;
+    }
+    return dry_bound(l, acc[r]);
 }
+
+// A row's share of its yield, |(own, other)| / bound, from the impulses the sweeps left; 1 for a row without room.
+fn used(r: u32) -> f32 {
+    let o = row(r);
+    if (o.bound <= 0.0 || stiffness(o) <= 0.0) { return 0.0; }
+    let ot = other(r);
+    let b = law(r, ot);
+    if (b <= 0.0) { return 1.0; }
+    return length(vec2<f32>(acc[r], ot)) / b;
+}
+
+// The jam (pixel-game-4#230, ADR 0103), a game choice and not a law of grains. Per grain cell, the share of its
+// grains' motion this substep takes out, as the exponent d of keep = exp(-d), for g2p:
+//   d = rate dt  W / (W + stress)  (1 - u)  (1 - |v| / speed)
+// W the weight above the cell (the overburden, `column`), counted only where the column stands on something; u the
+// largest share of yield the rows at the cell (its own and its four corners) use; |v| the cell's speed. g2p scales
+// the grains' velocity and affine terms by keep, not the position correction (it carries no momentum). The rows,
+// swept a fixed number of times, leave a tall heap creeping and swaying without end; this holds slow, loaded grains inside
+// their yield where they lie. The free surface (no weight), a falling clump (air under it), grains at yield
+// (flowing, avalanching), fast grains (thrown, falling, splashing) and grains with liquid in their pores or beside
+// them (a sea's bed and shore, melting snow: held, they move the water) keep their motion. It only slows grains, so it
+// adds no energy, and it moves no mass.
+// Matter that is not dry grain: a liquid's cell, or grains with liquid in their pores.
+fn wet(c: u32) -> bool { return kind[c] == MATTER && (!granular(c) || pore_liquid(c)); }
+
+@compute @workgroup_size(256)
+fn jam(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= P.ncell) { return; }
+    let on = atomicLoad(&gsum[4u * P.ncell + c]) == 1;
+    atomicStore(&gsum[4u * P.ncell + c], 0);
+    if (!on || !granular(c) || pore_liquid(c)) { return; }
+    let i = c % P.nx; let j = c / P.nx;
+    if ((i > 0u && wet(c - 1u)) || (i + 1u < P.nx && wet(c + 1u)) || (j > 0u && wet(c - P.nx)) || (j + 1u < P.ny && wet(c + P.nx))) { return; }
+    let jm = mats[arrayLength(&mats) - 1u];
+    let w = max(cell_law(c).w, 0.0);
+    let fu = j * (P.nx + 1u) + i;
+    let fv = nu() + c;
+    let speed = length(0.5 * vec2<f32>(vel[fu] + vel[fu + 1u], vel[fv] + vel[fv + P.nx]));
+    let slow = max(1.0 - speed / jm.w, 0.0);
+    if (w <= 0.0 || slow <= 0.0) { return; }
+    let k = P.ncell + j * (P.nx + 1u) + i;
+    let u = max(max(used(c), max(used(k), used(k + 1u))), max(used(k + P.nx + 1u), used(k + P.nx + 2u)));
+    let d = jm.y * P.dt * w / (w + jm.z) * max(1.0 - u, 0.0) * slow;
+    atomicStore(&gsum[4u * P.ncell + c], bitcast<i32>(d));
+}
+
+// Keep the full tensor and publish its final effective mean pressure for native diagnostics. The next assembly
+// overwrites these initial-law words before another solve, so the correction is added exactly once.
+@compute @workgroup_size(256)
+fn keep(@builtin(global_invocation_id) id: vec3<u32>) {
+    let r = idx(id);
+    if (r == 0u) { acc[P.ncell + nn()] = P.dt; }
+    if (r < P.ncell) {
+        if (kind[r] == MATTER && granular(r)) { fr[law_at() + 4u * r + 2u] += acc[pressure_slot(r)] * P.h / P.dt; }
+    } else if (r < P.ncell + nn()) {
+        let k = r - P.ncell;
+        if (fr[3u * P.ncell + k] > 0.0) { fr[law_at() + 4u * P.ncell + 5u * k + 2u] += corner_pressure(k) * P.h / P.dt; }
+    }
+}
+
+// Compaction (ADR 0102), after `column`: each grain of a line in a grain cell takes the buoyant weight above it, the
+// sustained vertical effective stress an oedometer loads with, and its dilation falls to the line's ln J if that is
+// lower. Not the projection's pressure: one-way, the line would ratchet on its transient peaks and keep a heap awake.
+// A bean's r is its rest place, not this.
+@compute @workgroup_size(256)
+fn compact(@builtin(global_invocation_id) id: vec3<u32>) {
+    let k = idx(id);
+    if (k >= P.np) { return; }
+    let p = parts[k];
+    if (p.b != 0u || in_band(p.x)) { return; }
+    let line = mats[2u * min(p.m & 0xffffu, arrayLength(&mats) / 2u - 1u) + 1u];
+    if (line.x <= 0.0) { return; }
+    let g = grid_xy(p.x);
+    let c = u32(g.y) * P.nx + u32(g.x);
+    if (kind[c] != MATTER || !granular(c)) { return; }
+    let l = cell_law(c);
+    let j = max(1.0 - line.x * log(1.0 + l.w * line.y), line.z);
+    let d = log(j);
+    // A cell still compacting is not jammed (ADR 0103): compaction frees space that its grains move into, and held,
+    // they reach it by the density correction alone, a drift that keeps a flour heap from sleeping.
+    if (d < bitcast<f32>(p.r)) { parts[k].r = bitcast<u32>(d); atomicStore(&gsum[4u * P.ncell + c], 0); }
+}
+
+// A grain's porosity from its dilation, as jp-matter's `compact::porosity`: the hook for pore flow and strength by
+// density (ADR 0102), not yet read.
+fn porosity(line: vec4<f32>, dil: f32) -> f32 { return 1.0 - 1.0 / (line.w * exp(min(dil, 0.0))); }

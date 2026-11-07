@@ -66,6 +66,11 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     if (a_soot < 0.004 && steam <= 0.0) { return; }
     let t = heat[1] + air_temperature_rise(sample(0u, g, nx, ny) * bitcast<f32>(cfg.a) / heat[6], heat[27]) + 20.0;
     var a_fog = (1.0 - exp(-FOG_EXT * max(steam - saturation(t), 0.0) * P.s * depth)) * clamp((100.0 - t) / 20.0, 0.0, 1.0);
+    // Look only (Robin, 6 Nov): steam at 100 C and above is clear in the physics, so a faint pale shimmer by its density
+    // stands in for it, handing over to the fog as the air cools (the same 20 C span, so the two never double up). No
+    // extinction law behind it; nothing reads it back.
+    let a_hot = 0.3 * (1.0 - exp(-FOG_EXT * steam * P.s * depth)) * clamp((t - 80.0) / 20.0, 0.0, 1.0);
+    a_fog = max(a_fog, a_hot);
     if (a_soot < 0.004 && a_fog < 0.004) { return; }
     let w = img[c];
     // Laid over premultiplied: the same mix over matter, and over clear air (`clear`, alpha under 0xfe) the fog and

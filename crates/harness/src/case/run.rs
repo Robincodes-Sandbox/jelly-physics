@@ -272,6 +272,7 @@ pub fn run_seeing(case: &Case, see: &mut dyn FnMut(&Sim, View)) -> Result<CaseRu
         columns: None,
     };
     let mut tr = Tracker::default();
+    tr.mass_each_tick = case.series.iter().any(|sp| sp.measure == "mass_worst");
     // Per interval: wall time, particle-substeps, and the worst of the solver's counts.
     let (mut ms, mut work, mut sub, mut pcg, mut cells, mut guard, mut n) = (0.0f64, 0.0f64, 0u32, 0u32, 0u32, 0u32, 0u32);
     let (mut ms_all, mut work_all) = (0.0f64, 0.0f64);

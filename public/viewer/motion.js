@@ -19,14 +19,18 @@
 // Integration is per engine tick: drag implicit in the speed (stable when Stokes' time is far under the tick, as in
 // honey), the move marched in steps of at most one pixel so nothing tunnels, convection exact over the step.
 
-export const PX_M = 0.015, GRAV = 9.81, GRAV_PX = GRAV / PX_M;
+export const GRAV = 9.81;
+// The play pixel, m (pixel-game-4#218: 1.5 cm times the world scale), set by setPixel for the view; importers read the
+// live bindings.
+export let PX_M = 0.015, GRAV_PX = GRAV / PX_M;
 // Air at 300 K for drag and buoyancy, and at a 600 K film for a hot spark's convection: rho kg/m3, mu Pa s, k W/m K,
 // Pr (Incropera and DeWitt, Fundamentals of Heat and Mass Transfer, table A.4).
 export const AIR = { rho: 1.1614, mu: 1.846e-5, k: 0.0263, pr: 0.707, t: 20 };
 export const AIR_FILM = { rho: 0.5804, mu: 3.058e-5, k: 0.0469, pr: 0.685 };
 const CA = 0.5, CD_ROUGH = 1.0, SIGMA = 5.670e-8, K0 = 273.15;
 // Resting: slower than this it could not lift itself one pixel off what it lies on, px/s.
-export const V_REST_PX = Math.sqrt(2 * GRAV * PX_M) / PX_M;
+export let V_REST_PX = Math.sqrt(2 * GRAV * PX_M) / PX_M;
+export function setPixel(px) { PX_M = px; GRAV_PX = GRAV / px; V_REST_PX = Math.sqrt(2 * GRAV * px) / px; }
 
 // Schiller-Naumann, floored at the rough piece's constant drag.
 export function cd(re) {

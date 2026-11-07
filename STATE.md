@@ -1,4 +1,41 @@
+# Cohesion takeover, 5 Nov: measurements and solver candidate, not verified for review yet
+
+- Existing `cohesion` worktree; merge of master cd050b6 is staged but uncommitted. Original dirty material patch
+  and32-soil.toml preserved under target/takeover/. Three soil/debris rows currently3kPa with verified source.
+- JIT overrides silently reset pixels0.015->0.1m: fixed. Correct baseline and experiment summaries in
+  docs/measurements/cohesion-2026-11-05.json; raw outputs under target/cohesion/.
+- Normal-coordinate projection now solves its NEW yield radius (production WGSL test passes). Expanding the
+  warm-start cap or projecting a snapshot worsened5kPa settling; both reverted.
+- Affine-filter and RPIC experiments rejected: they left the mixed-heap regression WRONG; g2p restored.
+- Current uncommitted candidate: pressure coordinate interleaved with normal/shear friction in the existing55
+  sweeps, one scratch pressure/cell after the kept stress vector. Production WGSL law/energy test passes.
+  /tmp/cohesion-coupled-checks.sh measures cases and5kPa jitter. No added dispatches or loosened guards.
+- Must reject any new PASS->WRONG in turf-heap-on-soil; before0.0019m/s,3kPa without affine fix0.0253 vs0.01.
+  New cut case is narrowly WRONG and must stay visible; do not widen bands. Case wall region now flat0 and
+  half-second deposit; dry control sticks0, removing the old false positive. Mass spans exclude initial fill.
+- Need complete diagnosis, full gate, web build, central branch viewer, viewer/pad/game checks, stills, commit/push.
+  Then spray#179 in its existing worktree; hand-over docs/plans/spray.md. One job at a time, gpuwait before every
+  bounded GPU run. Do not merge master. Darcy already pushed d7ae76c, blocked#160, all review checks complete.
+
 # State
+
+## Now (7 Nov, night): train stage 1 on master at 0d00e29c; stage 2 agents running
+
+Robin, 7 Nov: finish and merge everything in flight, wetting and grains first. Standing OK to merge after verification.
+
+- **master = train = 0d00e29c**: master + arsenal + wisp + ejecta (#263, #264 part) + artillery (#265, #266) + zoom
+  (#267; #268 stage 1 behind ZoomDetail, off). Gate 292 passed. On /b/train/: viewer-check (default, x25), pad-check x3,
+  tank-check x4/x10, mount-check x2.5/x4/x10/x25, artillery-check x10/default all exit 0.
+- The pad-check runaway (failing about half the runs) was two body bugs, both fixed with tests: a struck part kept
+  0.075 of its inertia (#275, e2a8bfae), and a lodged rifle round became a 7.8 mg one-pixel steel body the matter push
+  threw at 1100 m/s (#277, 7847f70b: lodge refuses a pixel lighter than the lightest solid). Also the blast push now
+  pushes by the band share the body covers (#276). No guard loosened. Cherry-picked onto arsenal (6af79316).
+- Running, each merging train 0d00e29c INTO its branch, gate + publish + checks, then the overseer merges into train:
+  twinpeaks; wetting (holds darcy); shapes (holds spawntemp, platforms). Brief: /tmp/stage2-brief.md.
+- Queue after those: cohesion, spray, gels; hdr, matedit; flatworld. micromissile is already in train (its worktree is
+  `objects`). Then characters #271, machines #272; settle mode #269, steady state #270; CPU control #273, turn/real-time
+  loop #274; sweeps of weapons, materials, sim correctness.
+- Waiting on Robin: the twinpeaks look; #221 vs zoom ADR 0108 (live detail-follows-view); gels scale question; #255.
 
 ## Objects worktree (6 Nov, 13:00): 1b evidence done, merge held on a Bodies bug
 

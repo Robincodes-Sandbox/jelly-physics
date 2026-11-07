@@ -55,6 +55,9 @@ export class Log {
   }
 }
 
+// A shape's temperature, NaN for the spawn temperature, as JSON keeps it: null.
+const nan = (v) => (Number.isNaN(v) ? null : v);
+
 // `view` with its inputs logged into `log`; everything else passes through.
 export function wrap(view, log) {
   const ops = {
@@ -69,6 +72,7 @@ export function wrap(view, log) {
     warm(x, y, r, sign) { log.event('warm', [q(x), q(y), r, sign]); return view.warm(q(x), q(y), r, sign); },
     light(x, y, r) { log.event('light', [q(x), q(y), r]); return view.light(q(x), q(y), r); },
     body(m, x0, y0, w, h, mask) { log.event('body', [m, x0, y0, w, h, runs(mask)]); return view.body(m, x0, y0, w, h, mask); },
+    shape(m, x0, y0, w, h, mask, cc, ce, tc, te, hang) { log.event('shape', [m, x0, y0, w, h, runs(mask), cc, ce, nan(tc), nan(te), hang ? 1 : 0]); return view.shape(m, x0, y0, w, h, mask, cc, ce, tc, te, hang); },
     temperature_view(on) { log.event('tview', [on ? 1 : 0]); return view.temperature_view(on); },
     set_overlay(kind) { log.event('overlay', [kind]); return view.set_overlay(kind); },
     resize(w, h) { log.event('resize', [w, h]); return view.resize(w, h); },
@@ -138,6 +142,7 @@ export class Replay {
     else if (op === 'warm') view.warm(...a);
     else if (op === 'light') view.light(...a);
     else if (op === 'body') view.body(a[0], a[1], a[2], a[3], a[4], unruns(a[5], a[3] * a[4]));
+    else if (op === 'shape') view.shape(a[0], a[1], a[2], a[3], a[4], unruns(a[5], a[3] * a[4]), a[6], a[7], a[8] ?? NaN, a[9] ?? NaN, !!a[10]);
     else if (op === 'tview') view.temperature_view(!!a[0]);
     else if (op === 'overlay') view.set_overlay(a[0]);
     else if (op === 'resize') { canvas.width = a[0]; canvas.height = a[1]; view.resize(a[0], a[1]); }

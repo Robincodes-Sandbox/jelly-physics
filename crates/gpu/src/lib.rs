@@ -10,6 +10,8 @@ mod beans;
 mod bodies;
 mod bodyvisc;
 mod friction;
+#[cfg(test)]
+mod friction_tests;
 pub use air::{AirField, AirReading};
 mod ground;
 mod heat;
@@ -18,7 +20,9 @@ mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
 mod live;
+pub mod pore;
 mod probe;
+pub use probe::PoreCell;
 mod salt;
 mod sleep;
 mod taken;
@@ -33,7 +37,9 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
-pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Overlay, Prov, Rows, Smoothing};
+pub use live::{
+    BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing, SpawnMarks, ViewPixels, clump,
+};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
@@ -89,7 +95,8 @@ struct Part {
     m: u32,
     d: f32,
     /// The bean it belongs to (ADR 0086, `beans.wgsl`): its slot plus one, 0 for none; and its place in the bean at
-    /// rest, in pixels, as two halves (`pack2x16float`).
+    /// rest, in pixels, as two halves (`pack2x16float`). Not in a bean, `r` is the grain's dilation's f32 bits
+    /// (ADR 0102), 0 loose.
     b: u32,
     r: u32,
 }
@@ -170,6 +177,8 @@ pub struct GpuMatter {
     pub(crate) heat: heat::Heat,
     /// Sleep (sleep.rs, ADR 0050 stage B): encoded at the end of a live tick when `[settle] enabled`.
     pub(crate) sleep: sleep::Sleep,
+    /// Pore water (pore.rs, pixel-game-4#160): encoded at the end of a live tick, after the heat.
+    pub(crate) pore: pore::Pore,
     /// The energy ledger (ledger.rs): set, the live tick runs its substeps phase by phase and records each one's energy.
     pub ledger: Option<Ledger>,
     led: ledger::Bufs,
@@ -179,7 +188,8 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
     let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
     for (k, ch) in world.chunks() {
         for (i, &m) in ch.material.iter().enumerate() {
-            if table.family(MaterialId(m)) == Some(Family::Solid) {
+            // A hung shape's grains (ADR 0106) are anchored ground of a loose row.
+            if table.family(MaterialId(m)) == Some(Family::Solid) || ch.flags[i] & jp_world::FLAG_ANCHORED != 0 {
                 let (x, y) = (k.x * CHUNK_SIZE + i as i32 % CHUNK_SIZE, k.y * CHUNK_SIZE + i as i32 / CHUNK_SIZE);
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
             }
@@ -197,6 +207,12 @@ impl GpuMatter {
     /// The overhead band's top edge, metres (ADR 0078): over it no grid.
     pub fn band_top_m(&self) -> f32 {
         self.p.top
+    }
+
+    /// The overhead band (ADR 0078): its top and ceiling, metres, and the drag `kd` per metre for matter of density
+    /// offset 0 (`g2p.wgsl`'s `fly`: v / (1 + kd / (1 + d) |v| dt)).
+    pub fn band_m(&self) -> [f32; 3] {
+        [self.p.top, self.p.ceil, self.p.kd]
     }
 
     /// Takes the world's particles and fixed terrain at this moment; the terrain is fixed for the run.
@@ -294,8 +310,8 @@ impl GpuMatter {
         let mut solid_px = vec![0u32; pw * ph];
         for (y, row) in solid_px.chunks_mut(pw).enumerate() {
             for (x, v) in row.iter_mut().enumerate() {
-                let m = world.material_at(ox_px + x as i32, oy_px + y as i32);
-                *v = u32::from(table.family(m) == Some(Family::Solid));
+                let p = world.pixel(ox_px + x as i32, oy_px + y as i32);
+                *v = u32::from(table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0);
             }
         }
         let solid_cell: Vec<u32> = (0..nc as usize).map(|c| ground::cell(&solid_px, pw, c % nx as usize, c / nx as usize)).collect();
@@ -304,8 +320,9 @@ impl GpuMatter {
         let nf = (nx + 1) * ny + nx * (ny + 1);
         let w4 = |n: u32| 4 * u64::from(n);
         let parts = gpu.storage_init("particles", bytemuck::cast_slice(&parts_host));
-        let acc = gpu.storage("scatter", w4(3 * nf));
-        let cellacc = gpu.storage("cell scatter", w4(3 * nc));
+        // After the face sums, each cell's volume deficit (ADR 0102, `p2g.wgsl`); the cells' copy of it is their fourth plane.
+        let acc = gpu.storage("scatter", w4(3 * nf + nc));
+        let cellacc = gpu.storage("cell scatter", w4(4 * nc));
         let (wf, slipc) = (gpu.storage("face weights", w4(nf)), gpu.storage("slip cells", w4(2 * nc)));
         let count = gpu.storage("count", w4(nc));
         let src = gpu.storage("pour source", w4(2 * nc));
@@ -342,9 +359,10 @@ impl GpuMatter {
         let cfg = Cfg { nx, ny, n: nc, ..Cfg::default() };
         let zero_op = |gpu: &mut Gpu, b: &wgpu::Buffer, n: u32| Op { pipe: zero, bind: gpu.bind(&zero_m, Cfg { n, ..cfg }, &params, &[b]), groups: groups(n) };
         let mut tick_ops = vec![zero_op(&mut gpu, &stat, 4)];
-        let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 3 * nc)];
+        let mut ops = vec![zero_op(&mut gpu, &acc, 3 * nf + nc), zero_op(&mut gpu, &count, nc), zero_op(&mut gpu, &cellacc, 4 * nc)];
         let gp = |n: u32| groups(n);
-        let b = gpu.bind(&p2g_m, cfg, &params, &[&parts, &acc, &count, &cellacc, &rest]);
+        let cm = taken.compact_mask();
+        let b = gpu.bind(&p2g_m, Cfg { e: cm[0], d: cm[1], ..cfg }, &params, &[&parts, &acc, &count, &cellacc, &rest]);
         ops.push(Op { pipe: gpu.pipe(&p2g_m, "p2g"), bind: b, groups: gp(capacity) });
         let mut phases = vec![("scatter", ops.len())];
         let gb = gpu.bind(&grid_m, cfg, &params, &[&count, &solid, &kind, &acc, &vel, &valid, &b1, &b2, &rest, &src]);
@@ -364,7 +382,8 @@ impl GpuMatter {
             }
         }
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
-        let states = heat::states_of(world);
+        let mut states = heat::states_of(world);
+        pore::wet_spawn(world, table, &taken, settings, &mut states);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
         let vb = viscosity::Bufs {
             parts: &parts,
@@ -406,7 +425,15 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations), &mut zero_f);
+        let (friction_ops, mut friction_kept) = friction::ops(
+            &mut gpu,
+            &params,
+            cfg,
+            fb,
+            (table, rho_ref),
+            (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
+            &mut zero_f,
+        );
         friction_kept.corr = Some(dvel.clone());
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
         let freezable = parts_host.iter().any(|q| taken.freezes(q.m));
@@ -448,6 +475,7 @@ impl GpuMatter {
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
         let sleep = sleep::Sleep::new(&mut gpu, &params, (nx, ny), rest, &parts, &count, capacity, settings);
+        let pore = pore::Pore::new(&mut gpu, &params, (nx, ny), &parts, &heat.state, capacity, (table, &taken, settings));
 
         Ok(GpuMatter {
             levels: solver.levels(),
@@ -496,6 +524,7 @@ impl GpuMatter {
             taken,
             heat,
             sleep,
+            pore,
             ledger: None,
             led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
         })
@@ -614,6 +643,9 @@ impl GpuMatter {
         for (k, q) in parts.iter().enumerate().take(p.len()) {
             (p.x_m[k], p.y_m[k], p.vx_m_s[k], p.vy_m_s[k]) = (q.x[0], q.x[1], q.v[0], q.v[1]);
             (p.cux[k], p.cuy[k], p.cvx[k], p.cvy[k]) = (q.cu[0], q.cu[1], q.cv[0], q.cv[1]);
+            if q.b == 0 {
+                p.dilation[k] = f32::from_bits(q.r);
+            }
             let m = (q.m & 0xffff) as u16;
             if m != p.material[k] && m != 0 {
                 p.material[k] = m;

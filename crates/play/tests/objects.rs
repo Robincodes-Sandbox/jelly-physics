@@ -49,21 +49,59 @@ fn refused_mask_capacity_keeps_its_integer_mass_accounted() {
 #[test]
 fn motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units() {
     let mut m = Grid::new();
+    // The RPG burns out about 125 m downrange (#186): 12000 px is 180 m.
+    m.width = 12000;
     let mut p = Play::new(1).unwrap();
-    let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
-    p.fire(k, 100.0, 300.0, 0.0);
-    let mut initial_cg = None;
-    for _ in 0..350 {
+    let k = p.guns.iter().position(|g| g.name == "rpg").unwrap();
+    let gun = p.guns[k].clone();
+    let motor = gun.motor.as_ref().unwrap();
+    let row = gun.object.as_ref().unwrap();
+    // The row's own accounting: 2.2 kg of units, 0.232 kg of them propellant, the rest the round after burn-out.
+    assert_eq!(row.mass_units, 2_200_000_000);
+    assert_eq!(motor.propellant_units, 232_000_000);
+    assert!((row.mass_units as f64 * jp_bodies::KG_PER_UNIT - f64::from(gun.mass_kg)).abs() < 1e-6);
+    p.fire(k, 100.0, 300.0, 0.02);
+    let (mut start, mut initial_cg, mut age, mut lit, mut out) = (None, None, 0.0f32, None, None);
+    // 0.68 s, past the motor's 0.14 s delay and 0.5 s burn.
+    for tick in 1..=41 {
+        let before = p.flight.exhaust_units;
         p.fly(&mut m, DT);
+        age += DT;
         let o = p.flight.nades[0].object.as_ref().unwrap();
         initial_cg.get_or_insert(o.mass.com_m[0]);
         let Motion::Flight(mask) = &o.motion else { panic!("burning motor coupled") };
+        // The mask is built on the first tick, still whole: the motor lights at 0.14 s.
+        assert_eq!(start.get_or_insert_with(|| mask.clone()).total_units(), Some(row.mass_units));
         assert_eq!(mask.total_units(), Some(o.remaining_units));
         assert_eq!(o.remaining_units + p.flight.exhaust_units, o.initial_units);
+        assert!((o.mass.mass_kg - o.remaining_units as f64 * jp_bodies::KG_PER_UNIT).abs() < 1e-12);
+        // Each tick burns the units the row's even burn gives by then, rounded once: none before the delay, all at the end.
+        let progress = ((f64::from(age) - f64::from(motor.delay_s)) / f64::from(motor.burn_s)).clamp(0.0, 1.0);
+        assert_eq!(p.flight.exhaust_units, (motor.propellant_units as f64 * progress).round() as u64, "tick {tick}");
+        if p.flight.exhaust_units > before {
+            lit.get_or_insert(tick);
+            out = Some(tick);
+        }
     }
+    // Lit on the first tick past 0.14 s (tick 9, 0.15 s) and burnt out on the tick that crosses 0.64 s (tick 39).
+    assert_eq!((lit, out), (Some(9), Some(39)));
     let o = p.flight.nades[0].object.as_ref().unwrap();
-    assert_eq!(p.flight.exhaust_units, 4_000_000);
-    assert_eq!(o.remaining_units, 2_596_000_000);
+    assert_eq!(p.flight.exhaust_units, 232_000_000);
+    assert_eq!(o.remaining_units, 1_968_000_000);
+    // Only the rear third's cells gave units; every forward cell holds what it held at launch.
+    let Motion::Flight(end) = &o.motion else { unreachable!() };
+    let start = start.unwrap();
+    let (units0, units1) = (start.units.as_ref().unwrap(), end.units.as_ref().unwrap());
+    let rear = start.w.div_euclid(3).max(1);
+    let mut taken = 0u64;
+    for (i, (a, b)) in units0.iter().zip(units1).enumerate() {
+        assert!(b <= a);
+        if a != b {
+            assert!((i as i32 % start.w) < rear, "cell {i} outside the rear third gave units");
+            taken += a - b;
+        }
+    }
+    assert_eq!(taken, 232_000_000);
     assert!(o.mass.com_m[0] > initial_cg.unwrap());
 }
 
@@ -164,7 +202,7 @@ fn calm_superquick_uses_surface_contact_without_waiting_for_rest() {
 
 #[test]
 fn fragments_share_the_blast_energy_and_inherit_the_munitions_translation() {
-    for name in ["grenade", "launcher", "rocket"] {
+    for name in ["grenade", "launcher", "rpg"] {
         let mut m = Grid::new();
         let mut p = Play::new(3).unwrap();
         let k = p.guns.iter().position(|g| g.name == name).unwrap();
@@ -190,7 +228,7 @@ fn fragments_share_the_blast_energy_and_inherit_the_munitions_translation() {
         let total = blast.bond_j + blast.throw_j + blast.heat_j + blast.air_j + blast.fragment_j;
         assert!((total - blast.energy_j).abs() < 1e-9 * total.max(1.0));
         assert!(blast.air_j >= 0.0);
-        if name == "rocket" {
+        if name == "rpg" {
             assert!(kinetic < 0.5 * 0.096 * 800.0f64.powi(2), "tiny charge created full-speed RPG fragments");
         }
         assert_eq!(p.flight.owned_units(), p.flight.source_units);
@@ -440,7 +478,8 @@ fn a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight() {
             p.guns[k].fuse_s = Some(10.0);
             p.fire(k, 84.0, 109.6, aim);
             let (mut held, mut last) = (0, [f32::NAN; 2]);
-            for t in 0..240 {
+            // 1 s, and a freeze held 2 ticks: 240 and 10 on the 4x slowed clock before #217, rounded to the stricter side.
+            for t in 0..60 {
                 p.fly(&mut m, DT);
                 m.rigid_step();
                 let Some(n) = p.flight.nades.first() else { break };
@@ -448,7 +487,7 @@ fn a_spinning_grenade_on_an_anchored_staircase_slope_never_freezes_in_flight() {
                 let moved = (n.x - last[0]).hypot(n.y - last[1]);
                 last = [n.x, n.y];
                 held = if matches!(o.motion, Motion::Flight(_)) && n.v[0].hypot(n.v[1]) > 1.0 && moved < 1e-3 { held + 1 } else { 0 };
-                if held == 10 {
+                if held == 2 {
                     stuck.push((seed, aim.to_degrees(), t, n.x, n.y, n.v));
                     break;
                 }
@@ -495,16 +534,20 @@ fn a_grenade_fired_from_inside_the_floor_wall_starts_clear_of_it_and_stays_above
         assert!(at[1] >= 8.0 && at[0] > 300.0 && at[0] < m.width as f32 - 1.0, "y0 {y0}: burst at {at:?}");
         assert_eq!(p.flight.retired_units, 0);
     }
-    // The RPG takes the same launch: fired level from y 0, its first tick finds its centre above the floor's face.
+    // The RPG takes the same launch: fired level from y 0, its first tick finds its centre above the floor's face. Its
+    // 85 mm mask starts flush on the rock, so the tick's first drop under gravity, with or without its fins, grazes the
+    // face it lies on, and its delay fuze takes it there (#186): on the face, never in the floor.
     let mut m = Grid::new();
     m.floor("rock", 8);
     let mut p = Play::new(1).unwrap();
     let k = p.guns.iter().position(|g| g.motor.is_some()).unwrap();
     p.fire(k, 300.0, 0.0, 0.0);
-    p.fly(&mut m, DT);
-    let n = &p.flight.nades[0];
-    println!("rpg fired from y 0: first tick at {:.2} {:.2}", n.x, n.y);
-    assert!(n.y >= 8.5, "the rpg started in the floor at y {}", n.y);
+    let burst = p.fly(&mut m, DT).into_iter().find_map(|f| if let Flown::Blast { at, .. } = f { Some(at) } else { None });
+    let first = p.flight.object_samples.first().map(|s| s.at_px).or_else(|| p.flight.nades.first().map(|n| [n.x, n.y])).unwrap();
+    println!("rpg fired from y 0: first tick at {:.2} {:.2}, burst {burst:?}", first[0], first[1]);
+    assert!(first[1] >= 8.5, "the rpg started in the floor at y {}", first[1]);
+    assert!(burst.is_none_or(|at| at[1] >= 8.0), "burst in the floor at {burst:?}");
+    assert_eq!(p.flight.owned_units(), p.flight.source_units);
 }
 
 #[test]
@@ -530,4 +573,130 @@ fn a_grenade_aimed_into_the_floor_from_inside_its_wall_starts_above_it_and_is_st
         }
         assert_eq!(p.flight.retired_units, 0);
     }
+}
+
+/// A loose block of `name` over `x` and `y`, px: unanchored grains, which the test grid leaves where they are.
+fn block(m: &mut Grid, name: &str, x: (i32, i32), y: (i32, i32)) {
+    let material = m.table.id(name).unwrap();
+    for yy in y.0..y.1 {
+        for xx in x.0..x.1 {
+            m.world.set_pixel(xx, yy, Pixel { material, ..Pixel::default() });
+        }
+    }
+}
+
+/// The launcher fired level from (150, `y0`) at `speed` m/s, its fuze held off.
+fn level_shot(speed: f32, y0: f32) -> (Play, usize) {
+    let (mut p, k) = play();
+    p.guns[k].speed_m_s = speed;
+    p.guns[k].fuse_s = Some(10.0);
+    p.guns[k].object.as_mut().unwrap().self_destruct_s = 20.0;
+    p.fire(k, 150.0, y0, 0.0);
+    (p, k)
+}
+
+#[test]
+fn a_grenade_bores_into_a_grain_pile_as_far_as_poncelet_says_and_hands_the_pile_the_momentum_it_loses() {
+    // The mask flies the shared impact path: each half-pixel segment in sand or soil is a Poncelet strike on its
+    // frontal area, and the mask covers the distance that strike was charged for. It must stop where the closed form
+    // stops it, never jump there, with every joule it loses booked and the momentum handed to the grains.
+    for ground in ["sand", "soil"] {
+        for speed in [76.0f32, 241.0] {
+            let mut m = Grid::new();
+            m.floor("rock", 8);
+            block(&mut m, ground, (200, 400), (8, 200));
+            let (mut p, k) = level_shot(speed, 100.0);
+            let (mut v0, mut end, mut spent, mut push_j, mut strikes) = (None, f32::NAN, 0.0f32, 0.0f32, 0);
+            let (mut lost, mut slice, mut handed) = ([0.0f32; 2], [0.0f32; 2], 0.0f32);
+            for f in p.fly(&mut m, DT) {
+                if let Flown::Round { v0: s0, strike: s, .. } = f {
+                    v0.get_or_insert(s0);
+                    end = s.end[2].hypot(s.end[3]);
+                    spent += s.spent_j;
+                    push_j += s.push_j;
+                    strikes += 1;
+                    for i in 0..2 {
+                        lost[i] += s.p_lost[i];
+                        slice[i] += s.p_slice[i];
+                    }
+                    // What the grains were given along the shot (+x), and what the per-pixel cap or no room kept back.
+                    handed += s.p_given[0] + s.clipped_ns + s.unhanded_ns;
+                }
+            }
+            assert_eq!(p.flight.owned_units(), p.flight.source_units);
+            let n = &p.flight.nades[0];
+            let o = n.object.as_ref().unwrap();
+            let Motion::Coupled(id) = o.motion else { panic!("{ground} {speed}: not handed over at rest in the pile") };
+            let mask = m.body_mask(id).unwrap();
+            let mass = o.mass.mass_kg as f32;
+            let v0 = v0.expect("no strike");
+            let props = m.props(m.table.id(ground).unwrap().0).unwrap();
+            let area = std::f32::consts::FRAC_PI_4 * (p.guns[k].diameter_mm * 1e-3).powi(2);
+            let expected = poncelet_depth_m(v0, mass, area, props.density_kg_m3, props.impact_pa, jp_play::impact::CD_SOLID);
+            // The nose is the forward column of mask cells, whose centre is what meets the pile's face at x 200.
+            let nose = n.x + mask.w as f32 - 0.5 - o.mass.com_m[0] as f32 / m.pixel_m();
+            let depth = (nose - 200.0) * m.pixel_m();
+            println!(
+                "{ground} at {speed} m/s: {strikes} strikes, {v0:.2} -> {end:.2} m/s, nose {depth:.4} m in, Poncelet {expected:.4} m; \
+                 lost {:.3} of {:.3} N s, slice {:.4}, handed {:.4}; spent {spent:.2} J of {:.2}, push {push_j:.3} J",
+                lost[0],
+                mass * v0,
+                slice[0],
+                handed,
+                0.5 * mass * v0 * v0
+            );
+            assert!(end < 0.01, "{ground} {speed}: still moving at {end} m/s");
+            // The sweep finds the face to within one half-pixel segment, and charges that whole segment.
+            assert!((depth - expected).abs() <= 0.5 * m.pixel_m(), "{ground} {speed}: nose {depth} m in, Poncelet {expected} m");
+            assert!(n.y > 99.5 && n.y < 100.5, "{ground} {speed}: the bore left the line of fire, y {}", n.y);
+            assert!((spent / (0.5 * mass * (v0 * v0 - end * end)) - 1.0).abs() < 1e-3, "{ground} {speed}: {spent} J booked");
+            assert!((lost[0] / (mass * (v0 - end)) - 1.0).abs() < 1e-3 && lost[1].abs() < 0.02 * lost[0], "{ground} {speed}: {lost:?} N s lost");
+            // The slice keeps its column's share of the 3D sphere (#166); the grains get all of it, forward.
+            assert!(slice[0] > 0.0 && slice[0] < lost[0]);
+            assert!((handed / slice[0] - 1.0).abs() < 1e-4, "{ground} {speed}: handed {handed} of {} N s", slice[0]);
+            assert!(push_j > 0.0 && push_j < spent, "{ground} {speed}: the push's energy is part of the loss");
+        }
+    }
+}
+
+#[test]
+fn an_off_centre_hit_on_a_pile_edge_spins_the_grenade_the_way_the_drag_turns_it() {
+    // Level at 76 m/s, one row of the three-cell mask meets the pile: on a pile's top edge the lower row is held back
+    // and the nose pitches down (clockwise, negative spin); on an overhang's underside the upper row is, and it pitches
+    // up. r x J at the contact, bounded by the work there: the motion after the hit never holds more energy than came in.
+    let mut spins = Vec::new();
+    for (label, y0, rows, sign) in [("top edge", 100.6f32, (8, 100), -1.0f32), ("underside", 99.4, (100, 200), 1.0)] {
+        let mut m = Grid::new();
+        m.floor("rock", 8);
+        block(&mut m, "sand", (200, 400), rows);
+        let (mut p, _) = level_shot(76.0, y0);
+        let (mut spent, mut v0) = (0.0, None);
+        for f in p.fly(&mut m, DT) {
+            if let Flown::Round { v0: s0, strike: s, .. } = f {
+                v0.get_or_insert(s0);
+                spent += s.spent_j;
+            }
+        }
+        assert_eq!(p.flight.owned_units(), p.flight.source_units);
+        let n = &p.flight.nades[0];
+        let o = n.object.as_ref().unwrap();
+        let (mass, inertia) = (o.mass.mass_kg as f32, o.mass.inertia_kg_m2 as f32);
+        let ke0 = 0.5 * mass * v0.expect("no strike").powi(2);
+        let after = 0.5 * mass * (n.v[0] * n.v[0] + n.v[1] * n.v[1]) + 0.5 * inertia * o.spin_rad_s * o.spin_rad_s;
+        println!("{label}: spin {:.1} rad/s, v {:?}, motion {after:.1} J + spent {spent:.1} J of {ke0:.1} J", o.spin_rad_s, n.v);
+        assert!(spent > 0.0, "{label}: never met the pile");
+        assert!(o.spin_rad_s * sign > 100.0, "{label}: spin {} rad/s", o.spin_rad_s);
+        assert!(after + spent <= ke0 * 1.001, "{label}: {after} J of motion after {spent} J spent from {ke0} J");
+        spins.push(o.spin_rad_s);
+    }
+    // Mirror hits, mirror spins, to within the mask's own raster asymmetry.
+    assert!((spins[0] + spins[1]).abs() < 0.1 * spins[1], "{spins:?}");
+    // Centred on the face, the same shot barely turns it.
+    let mut m = Grid::new();
+    m.floor("rock", 8);
+    block(&mut m, "sand", (200, 400), (8, 200));
+    let (mut p, _) = level_shot(76.0, 100.0);
+    p.fly(&mut m, DT);
+    let centred = p.flight.nades[0].object.as_ref().unwrap().spin_rad_s;
+    assert!(centred.abs() < 0.02 * spins[1].abs(), "centred hit spun {centred} rad/s");
 }

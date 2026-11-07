@@ -3,7 +3,7 @@
 //! value must fall in are the contract's (`contract.rs`) and the editor's sanity checks (`edit.rs`), not these.
 
 /// What a key holds, as the TOML row writes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Float,
     Int,
@@ -13,6 +13,10 @@ pub enum Kind {
     Text,
     /// One of a fixed set of words.
     Choice(&'static [&'static str]),
+    /// `true` or `false`.
+    Bool,
+    /// An inline table, `{ part = value, ... }`, of these parts (pore water and wetting, pixel-game-4#160, #193).
+    Table(&'static [Field]),
 }
 
 /// A slider over a clear range: linear from `lo` to `hi` in `steps`, or logarithmic between them.
@@ -23,7 +27,7 @@ pub enum Slider {
     Log { lo: f64, hi: f64, steps: u32 },
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Field {
     pub key: &'static str,
     pub kind: Kind,
@@ -46,13 +50,29 @@ const fn lin(lo: f64, hi: f64, steps: u32) -> Slider {
 }
 
 /// The groups in the order a panel shows them.
-pub const GROUPS: [&str; 7] = ["mechanics", "grains", "viscosity", "heat", "phase", "look", "record"];
+pub const GROUPS: [&str; 9] = ["mechanics", "grains", "compaction", "pores", "viscosity", "heat", "phase", "look", "record"];
 
 pub const VAPOURS: &[&str] = &["steam", "fuel", "nitrogen"];
 
+/// The parts of `pore` (pore.rs `Pores`), each required.
+const PORE: &[Field] = &[
+    f("porosity", "pores", "", "over 0 to 0.9, above residual", N),
+    f("residual", "pores", "", "0 to under porosity", N),
+    f("vg_alpha_per_m", "pores", "1/m", "over 0 to 100", N),
+    f("vg_n", "pores", "", "over 1 to 10", N),
+    f("suction_m", "pores", "m", "over 0 to 2", N),
+];
+/// The parts of `wetting` (pore.rs `Wetting`); the stain's two are optional.
+const WETTING: &[Field] = &[
+    f("surface_tension_n_m", "pores", "N/m", "over 0 to 1", N),
+    f("contact_angle_deg", "pores", "deg", "0 to 180; over 90 never enters", N),
+    Field { key: "stain_rgb", kind: Kind::Rgb, group: "pores", unit: "rgb", range: "optional", slider: N },
+    f("stain", "pores", "", "0 to 1, optional", N),
+];
+
 /// Every key of `Material` but `name`, `family` and the derived `phase`, grouped as its doc comments group them.
 pub const FIELDS: &[Field] = &[
-    f("density_kg_m3", "mechanics", "kg/m3", "1 to 23000 (air floats off below; osmium is 22590)", N),
+    f("density_kg_m3", "mechanics", "kg/m3", "0.5 to 23000 (steam is 0.598, osmium 22590)", N),
     f("friction_angle_deg", "mechanics", "deg", "over 0, under 90", lin(0.0, 88.0, 44)),
     f("cohesion_pa", "mechanics", "Pa", "0 or more", N),
     f("youngs_modulus_pa", "mechanics", "Pa", "over 0, at most 1.2e12 (diamond)", N),
@@ -61,7 +81,9 @@ pub const FIELDS: &[Field] = &[
     f("impact_pa", "mechanics", "J/m3", "0 or more; 0 an impact passes through", N),
     f("crater_pa", "mechanics", "J/m3", "0 or more; 0 for impact_pa", N),
     f("sparks_per_hit", "mechanics", "", "0 to 20", lin(0.0, 20.0, 20)),
+    f("target_resistance_pa", "mechanics", "Pa", "0 or more; 0 a round does not bore it", N),
     t("debris", "mechanics", "a grain in the table"),
+    Field { key: "loosens", kind: Kind::Bool, group: "mechanics", unit: "", range: "with a debris", slider: N },
     f("grain_diameter_m", "grains", "m", "0 with particle_density, or over 0 to 0.1", N),
     f("particle_density_kg_m3", "grains", "kg/m3", "0 with grain_diameter, or at least the bulk density", N),
     f("permeability_m2", "grains", "m2", "over 0, under 1e-5", Slider::Log { lo: 1e-18, hi: 1e-6, steps: 24 }),
@@ -73,6 +95,12 @@ pub const FIELDS: &[Field] = &[
     f("grain_m", "grains", "m", "over 0, with soluble_in", N),
     f("crystal_density_kg_m3", "grains", "kg/m3", "over 0, with soluble_in", N),
     f("solution_density_kg_m3", "grains", "kg/m3", "over 0, with soluble_in", N),
+    f("void_ratio", "compaction", "", "the four together, each over 0", N),
+    f("compression_index", "compaction", "", "the four together; 0 all four, it does not compact", N),
+    f("compression_stress_pa", "compaction", "Pa", "the four together, each over 0", N),
+    f("dense_density_kg_m3", "compaction", "kg/m3", "the four together, denser than density_kg_m3", N),
+    Field { key: "pore", kind: Kind::Table(PORE), group: "pores", unit: "", range: "a grain's pore water; unset holds none", slider: N },
+    Field { key: "wetting", kind: Kind::Table(WETTING), group: "pores", unit: "", range: "a liquid's; unset never enters pores", slider: N },
     f("viscosity_pa_s", "viscosity", "Pa s", "over 0, at most 1e7 (the GPU's sums)", Slider::Log { lo: 1e-4, hi: 1e7, steps: 22 }),
     f("viscosity_cold_pa_s", "viscosity", "Pa s", "at least viscosity_pa_s, at most 1e7", N),
     f("temperature_cold_c", "viscosity", "C", "below temperature_c, above -273", N),

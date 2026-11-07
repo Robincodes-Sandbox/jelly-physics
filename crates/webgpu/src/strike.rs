@@ -22,6 +22,8 @@ pub(crate) struct Sensed {
     environment: Vec<jp_gpu::EnvironmentRequest>,
     pub(crate) replies: std::collections::BTreeMap<u64, jp_gpu::EnvironmentRequest>,
     pub(crate) retired_heat_j: f64,
+    /// The ground broken or erased since the last tick, for the hold (`platforms.rs`).
+    pub(crate) cut: Vec<PixelRect>,
 }
 
 /// The live solver as the game's matter: the ground from the sim's record, the loose matter from the copy.
@@ -75,6 +77,26 @@ impl Matter for World<'_> {
     fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
         self.sim.bodies.take(id)
     }
+    fn body_hit(&self, x: f32, y: f32) -> Option<jp_bodies::Hit> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.hit_at(x * s, y * s, s, |x, y| jp_play::matter_at(self, x / s, y / s))
+    }
+    fn body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> bool {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.impulse_at(id, [x * s, y * s], p_ns).is_some()
+    }
+    fn body_damage(&mut self, id: u32, at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
+        let s = self.sim.settings.pixel_size_m;
+        let points: Vec<[f32; 2]> = at.iter().map(|q| [q[0] * s, q[1] * s]).collect();
+        self.sim.bodies.damage(&self.sim.table, &self.sim.settings, id, &points).ok()
+    }
+    fn body_lodge(&mut self, id: u32, at: (f32, f32), units: u64) -> Option<u32> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.lodge(&self.sim.table, &self.sim.settings, id, [at.0 * s, at.1 * s], units).ok()
+    }
+    fn body_share(&self, id: u32) -> f32 {
+        self.sim.bodies.share_of(id)
+    }
     fn size(&self) -> (i32, i32) {
         (self.sensed.w, self.sensed.h)
     }
@@ -83,13 +105,20 @@ impl Matter for World<'_> {
         self.sim.settings.pixel_size_m
     }
 
+    fn world_scale(&self) -> f32 {
+        self.sim.settings.play_pixel_m / 0.015
+    }
+
     fn gravity_m_s2(&self) -> f32 {
         self.sim.settings.gravity_m_s2
+    }
+    fn air_kg_m3(&self) -> f32 {
+        self.sim.settings.air.density_kg_m3
     }
 
     fn at(&self, x: i32, y: i32) -> Cell {
         let ground = self.sim.world.material_at(x, y);
-        if self.sim.table.family(ground) == Some(Family::Solid) {
+        if self.sim.table.family(ground) == Some(Family::Solid) || self.sim.world.pixel(x, y).flags & jp_world::FLAG_ANCHORED != 0 {
             return Cell { kind: Kind::Ground, material: ground.0 };
         }
         let s = &self.sensed;
@@ -155,6 +184,7 @@ impl Matter for World<'_> {
             self.sim.edit(&Command::Erase { rect: PixelRect { x0: x, y0: y, x1: x + 1, y1: y + 1 } });
         }
         ground(self.sim, self.live, qx, qy, qx + 2, qy + 2);
+        self.sensed.cut.push(PixelRect { x0: qx, y0: qy, x1: qx + 2, y1: qy + 2 });
     }
 
     fn place(&mut self, x: f32, y: f32, v: [f32; 2], material: u16) -> bool {

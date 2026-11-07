@@ -16,6 +16,8 @@ pub(super) struct Readback {
     in_flight: bool,
     label: u64,
     copied: u32,
+    /// Whether the copy carries each particle's heat state after the particles (`request_pore`).
+    states: bool,
     /// No more particles than this are live: the last count read back plus every offer since that copy was made.
     pub(super) bound: u32,
     pub(super) offered: u64,
@@ -32,6 +34,7 @@ impl Readback {
             in_flight: false,
             label: 0,
             copied: 0,
+            states: false,
             bound: np,
             offered: 0,
             offered_at_copy: 0,
@@ -44,13 +47,24 @@ impl Live {
     /// Copies the particles as they will stand once the work submitted so far has run, labelled `label`, unless an
     /// earlier copy is still on its way. Returns whether a copy was made.
     pub fn request_particles(&mut self, label: u64) -> bool {
+        self.request_copy(label, false)
+    }
+
+    /// As `request_particles`, with each particle's heat state, whose `w` names the liquid a grain holds and its units
+    /// (pixel-game-4#193), for `take_saturations`.
+    pub fn request_pore(&mut self, label: u64) -> bool {
+        self.request_copy(label, true)
+    }
+
+    fn request_copy(&mut self, label: u64, states: bool) -> bool {
         let rb = &mut self.rb;
         if rb.in_flight {
             return false;
         }
         let g = &self.matter.gpu;
         let n = rb.bound.min(self.matter.capacity);
-        let size = TALLY_BYTES + PART_BYTES * u64::from(self.matter.capacity);
+        let cap = u64::from(self.matter.capacity);
+        let size = TALLY_BYTES + (PART_BYTES + crate::heat::STATE_BYTES) * cap;
         let buf = rb.buf.get_or_insert_with(|| {
             g.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("particles readback"),
@@ -63,11 +77,16 @@ impl Live {
         enc.copy_buffer_to_buffer(&self.tally, 0, buf, 0, TALLY_BYTES);
         if n > 0 {
             enc.copy_buffer_to_buffer(&self.matter.parts, 0, buf, TALLY_BYTES, PART_BYTES * u64::from(n));
+            if states {
+                let at = TALLY_BYTES + PART_BYTES * cap;
+                enc.copy_buffer_to_buffer(&self.matter.heat.state, 0, buf, at, crate::heat::STATE_BYTES * u64::from(n));
+            }
         }
         g.queue.submit([enc.finish()]);
         let ready = rb.ready.clone();
-        buf.slice(..TALLY_BYTES + PART_BYTES * u64::from(n)).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
-        (rb.in_flight, rb.label, rb.copied, rb.offered_at_copy, rb.waited) = (true, label, n, rb.offered, 0);
+        let end = if states { size } else { TALLY_BYTES + PART_BYTES * u64::from(n) };
+        buf.slice(..end).map_async(wgpu::MapMode::Read, move |r| ready.store(r.is_ok(), Ordering::Release));
+        (rb.in_flight, rb.label, rb.copied, rb.offered_at_copy, rb.waited, rb.states) = (true, label, n, rb.offered, 0, states);
         true
     }
 
@@ -81,25 +100,65 @@ impl Live {
     /// As `take_particles`, with each particle's sleep bit (sleep.wgsl's ASLEEP), for the page's motion read-out.
     #[allow(clippy::type_complexity, reason = "the copy's label, states, tags and sleep bits, unpacked at each caller")]
     pub fn take_particles_asleep(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<(u16, u8)>, Vec<bool>)> {
+        let (label, parts, _) = self.take_parts()?;
+        let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
+        let materials = parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>();
+        Some((label, at, materials, parts.iter().map(|p| p.m & 0x8000_0000 != 0).collect()))
+    }
+
+    /// The copy `request_pore` made, for the page's wetness read-out (pixel-game-4#153, #193): each pore grain's
+    /// position in pixels, its saturation S and the material id of the liquid it holds (0 dry), read from its heat
+    /// state's slot byte and units; and each particle of the reference pore fluid's position in pixels. None for a copy
+    /// made without the states.
+    #[allow(clippy::type_complexity, reason = "the copy's label, grains and fluid, unpacked at the one caller")]
+    pub fn take_saturations(&mut self) -> Option<(u64, Vec<[f32; 4]>, Vec<[f32; 2]>)> {
+        let (label, parts, states) = self.take_parts()?;
+        let states = states?;
+        let s = self.matter.p.s;
+        let pore = &self.matter.pore;
+        let grains =
+            parts.iter().zip(&states).filter_map(|(p, st)| pore.held(p.m as u16, st.w).map(|(v, f)| [p.x[0] / s, p.x[1] / s, v, f32::from(f)])).collect();
+        let fluid = parts.iter().filter(|p| pore.fluid != 0 && p.m as u16 == pore.fluid).map(|p| [p.x[0] / s, p.x[1] / s]).collect();
+        Some((label, grains, fluid))
+    }
+
+    #[allow(clippy::type_complexity, reason = "label, particles and, when asked for, their states")]
+    fn take_parts(&mut self) -> Option<(u64, Vec<Part>, Option<Vec<crate::heat::State>>)> {
         let _ = self.matter.gpu.device.poll(wgpu::PollType::Poll);
+        let cap = u64::from(self.matter.capacity);
         let rb = &mut self.rb;
         let buf = rb.buf.as_ref().filter(|_| rb.in_flight)?;
         if !rb.ready.swap(false, Ordering::Acquire) {
             rb.waited += 1;
             return None;
         }
-        let end = TALLY_BYTES + PART_BYTES * u64::from(rb.copied);
+        let end = if rb.states { TALLY_BYTES + (PART_BYTES + crate::heat::STATE_BYTES) * cap } else { TALLY_BYTES + PART_BYTES * u64::from(rb.copied) };
         let out = buf.slice(..end).get_mapped_range().ok().map(|range| {
             let np = u32::from_le_bytes([range[0], range[1], range[2], range[3]]).min(rb.copied) as usize;
             let parts: &[Part] = bytemuck::cast_slice(&range[TALLY_BYTES as usize..TALLY_BYTES as usize + np * PART_BYTES as usize]);
-            let at = parts.iter().map(|p| [p.x[0], p.x[1], p.v[0], p.v[1]]).collect::<Vec<_>>();
-            (at, parts.iter().map(|p| (p.m as u16, (p.m >> 16) as u8)).collect::<Vec<_>>(), parts.iter().map(|p| p.m & 0x8000_0000 != 0).collect::<Vec<_>>())
+            let states = rb.states.then(|| {
+                let at = (TALLY_BYTES + PART_BYTES * cap) as usize;
+                bytemuck::pod_collect_to_vec::<u8, crate::heat::State>(&range[at..at + np * crate::heat::STATE_BYTES as usize])
+            });
+            (parts.to_vec(), states)
         });
         buf.unmap();
         rb.in_flight = false;
-        let (parts, materials, asleep) = out?;
+        let (parts, states) = out?;
         rb.bound = (parts.len() as u64 + rb.offered - rb.offered_at_copy).min(u64::from(u32::MAX)) as u32;
-        Some((rb.label, parts, materials, asleep))
+        Some((rb.label, parts, states))
+    }
+
+    /// The pore fluids by slot (pixel-game-4#193 M1): index + 1 is the byte a grain holding that liquid carries in the
+    /// top of its `State.w` (`read_heat`'s second word), the value its material id.
+    pub fn pore_fluids(&self) -> &[u16] {
+        &self.matter.pore.fluids
+    }
+
+    /// With JP_PORE_PARITY set: ticks, cell words compared between 7d201c7's pore shader and slot 1 of today's, and how
+    /// many differed.
+    pub fn pore_parity(&self) -> Option<(u64, u64, u64)> {
+        self.matter.pore.parity()
     }
 
     /// Frames a copy has been waited on, for a caller that holds back its ticks when the GPU falls behind.

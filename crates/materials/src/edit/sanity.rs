@@ -4,9 +4,9 @@
 
 use crate::{Family, LoadError, Table};
 
-/// Lightest matter the box holds as a material, kg/m3: below air (1.2 kg/m3 at 20 C) a "material" is a gas, which
-/// the solver does not carry.
-const DENSITY_LO_KG_M3: f32 = 1.0;
+/// Lightest row, kg/m3: water vapour at 100 C and 1 atm, 0.598 (the steam row, a palette entry whose pour writes
+/// vapour into the air grid, pixel-game-4#252), rounded down. Lighter than that is no gas the box names.
+const DENSITY_LO_KG_M3: f32 = 0.5;
 /// Densest: osmium, 22590 kg/m3 (CRC Handbook), rounded up.
 const DENSITY_HI_KG_M3: f32 = 23000.0;
 /// Stiffest: diamond, Young's modulus about 1.05e12 to 1.2e12 Pa (Klein and Cardinale 1993).
@@ -23,7 +23,7 @@ pub(crate) fn check(table: &Table) -> Result<(), LoadError> {
     for m in &table.materials {
         let fail = |what: String| Err(LoadError(format!("materials: {}: {what}", m.name)));
         if !(DENSITY_LO_KG_M3..=DENSITY_HI_KG_M3).contains(&m.density_kg_m3) {
-            return fail(format!("density_kg_m3 = {} is outside {DENSITY_LO_KG_M3} to {DENSITY_HI_KG_M3} (air to osmium)", m.density_kg_m3));
+            return fail(format!("density_kg_m3 = {} is outside {DENSITY_LO_KG_M3} to {DENSITY_HI_KG_M3} (steam to osmium)", m.density_kg_m3));
         }
         if m.family == Family::Liquid && m.viscosity_pa_s > VISCOSITY_HI_PA_S {
             return fail(format!("viscosity_pa_s = {} is over {VISCOSITY_HI_PA_S:e}, the most the GPU's sums hold", m.viscosity_pa_s));

@@ -18,8 +18,17 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
     let mut p = match n.object.take() {
         Some(p) => p,
         None => match Projectile::new(m, gun, n.v[1].atan2(n.v[0])) {
-            Ok(p) => {
+            Ok(mut p) => {
                 clear_spawn(m, n, &p);
+                // Each finned round leaves with its own tip-off and thrust-axis error, from the one stream of draws.
+                if let Some(a) = &gun.aero {
+                    p.spin_rad_s = (draws.unit() - 0.5) * 2.0 * a.tip_off_rad_s;
+                    p.thrust_error_rad = (draws.unit() - 0.5) * 2.0 * a.thrust_error_rad;
+                    // Only a row with a wobble draws one, so the rows without keep their stream (#236).
+                    if a.wobble_rad > 0.0 {
+                        p.wobble = crate::aero::Wobble::draw(a, [draws.unit(), draws.unit(), draws.unit()]);
+                    }
+                }
                 p
             }
             Err(_) => {
@@ -40,7 +49,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
     if coupled {
         p.travelled_m += (n.x - previous[0]).hypot(n.y - previous[1]) * m.pixel_m();
     }
-    let mut dt = if coupled { dt_game } else { dt_game / gun.slow };
+    let mut dt = dt_game;
     if p.contacted && row.fuze == Fuze::Delay && n.armed {
         dt = dt.min(n.fuse_s.max(0.0));
     }
@@ -57,40 +66,66 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
         }
         countdown(n, &mut p, row, dt);
     } else {
-        // Legacy RPG propulsion is replaced by axial forces in slice 1c; its single physical clock already applies here.
+        // A motor's tick of thrust is laid along the sweep's segments on the axis they turn (#186): the axis, not the path.
         let from = [n.x, n.y];
+        let mut burnt = None;
         if let Some(motor) = &gun.motor {
             out.burnt_units = fuel::consume(m, n, &mut p, motor);
-            let b = crate::rocket::burn(motor, gun.mass_kg, n.age_s - dt, n.v[0].hypot(n.v[1]), dt);
-            let (sin, cos) = p.angle_rad.sin_cos();
-            n.v[0] += cos * b.dv;
-            n.v[1] += sin * b.dv;
-            let puffs = crate::rocket::exhaust(motor, b, from, from, m.pixel_m());
-            if !puffs.is_empty() {
-                out.events.push(Flown::Exhaust { puffs });
-            }
+            burnt = Some(crate::rocket::burn(motor, gun.mass_kg, n.age_s - dt, n.v[0].hypot(n.v[1]), dt));
         }
-        if !gun.motor.as_ref().is_some_and(|mo| mo.holds_weight && mo.burning(n.age_s)) {
-            n.v[1] -= m.gravity_m_s2() * dt;
-        }
+        let thrust_dv = burnt.map_or(0.0, |b| b.dv);
+        n.v[1] -= m.gravity_m_s2() * dt;
         capture::retain(m, n, &mut p, gun, dt);
         let rim = p.spin_rad_s.abs() * p.radius_m(row, gun);
-        let distance = (n.v[0].hypot(n.v[1]) + rim) * dt;
+        let distance = (n.v[0].hypot(n.v[1]) + thrust_dv + rim) * dt;
         let wanted = (distance / (m.pixel_m() * 0.5)).ceil().max(1.0) as usize;
         let steps = wanted.min(SWEEP_STEPS_MAX);
         if wanted > steps {
             p.sweep_exhausted += 1;
         }
         let segment = dt / wanted as f32;
+        let mut in_matter = false;
+        let mut age = n.age_s - dt;
         for _ in 0..steps {
             let mut ds = segment;
             if p.contacted && row.fuze == Fuze::Delay {
                 ds = ds.min(n.fuse_s.max(0.0));
             }
+            let mid_age = age + 0.5 * ds;
+            age += ds;
+            // Thrust pushes in matter too; the air's forces act only where the mask is in the air.
+            if thrust_dv > 0.0 || gun.aero.is_some() && !in_matter {
+                let com_x = p.mass.com_m[0] as f32;
+                let body = crate::aero::Body {
+                    mass_kg: p.mass.mass_kg as f32,
+                    inertia_kg_m2: p.mass.inertia_kg_m2 as f32,
+                    diameter_m: gun.diameter_mm * 1e-3,
+                    length_m: row.length_m,
+                    cp_ahead_m: p.cp_x_m - com_x,
+                };
+                if thrust_dv > 0.0 {
+                    // The nozzle is the mask's tail, its frame's origin.
+                    let error = p.thrust_error_rad + p.wobble.at(mid_age);
+                    let t = crate::aero::thrust(body, p.angle_rad, error, thrust_dv * ds / dt, com_x);
+                    n.v = [n.v[0] + t.dv[0], n.v[1] + t.dv[1]];
+                    p.spin_rad_s += t.dspin;
+                }
+                if let Some(a) = gun.aero.as_ref().filter(|_| !in_matter) {
+                    let f =
+                        crate::aero::step(a, body, p.angle_rad, p.spin_rad_s, n.v, crate::aero::Air { wind_m_s: p.thermal.wind_m_s, kg_m3: m.air_kg_m3() }, ds);
+                    n.v = [n.v[0] + f.dv[0], n.v[1] + f.dv[1]];
+                    p.spin_rad_s += f.dspin;
+                }
+            }
             let delta = n.v.map(|v| v * ds);
             let turn = p.spin_rad_s * ds;
-            if let Some(c) = contact::first(m, n, &p, delta, turn) {
+            let hit = contact::first(m, n, &p, delta, turn);
+            in_matter = hit.is_some();
+            if let Some(c) = hit {
                 let mut bored = false;
+                // Poncelet and the liquid exchange give the speed after `speed * ds` of travel through the matter: in loose
+                // matter the mask covers that distance on its start-of-segment velocity, not the slower one it ends on.
+                let mut loose = false;
                 if c.cell.kind.solid() {
                     touch(n, &mut p, row);
                     if n.armed && row.fuze == Fuze::Superquick {
@@ -131,6 +166,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     let impulse = [effective * (st.end[2] - v[0]), effective * (st.end[3] - v[1])];
                     apply_impulse(n, &mut p, arm, impulse);
                     bored = c.cell.kind == Kind::Ground && !st.surface;
+                    loose = matches!(c.cell.kind, Kind::Grains | Kind::Liquid);
                     p.contact.film_exhausted += st.film_exhausted;
                     if let Some(mut film) = st.capture {
                         film.at_px = [film.at_px[0] - n.x, film.at_px[1] - n.y];
@@ -147,7 +183,7 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
                     });
                 }
                 // Anchored faces that survived the work are impenetrable to the mask. Loose matter is displaced by its reaction.
-                let mut advance = n.v.map(|v| v * ds);
+                let mut advance = if loose { delta } else { n.v.map(|v| v * ds) };
                 let mut blocked = contact::first(m, n, &p, advance, p.spin_rad_s * ds).is_some_and(|hit| hit.cell.kind == Kind::Ground);
                 // A bore keeps working the face on later segments. The surface exchange reads a smoothed normal; where that
                 // calls a contact glancing or separating while a mask cell still crosses an anchored cell face, the same
@@ -213,6 +249,12 @@ pub fn step(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, n: &mut Na
             countdown(n, &mut p, row, ds);
             if n.armed && n.fuse_s <= 0.0 {
                 break;
+            }
+        }
+        if let (Some(motor), Some(b)) = (&gun.motor, burnt) {
+            let puffs = crate::rocket::exhaust(motor, b, from, [n.x, n.y], m.pixel_m());
+            if !puffs.is_empty() {
+                out.events.push(Flown::Exhaust { puffs });
             }
         }
         let speed = n.v[0].hypot(n.v[1]) + p.spin_rad_s.abs() * p.radius_m(row, gun) + m.gravity_m_s2() * dt_game;

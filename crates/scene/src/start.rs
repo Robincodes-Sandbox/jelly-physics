@@ -5,13 +5,20 @@ use jp_materials::{Settings, Table};
 use jp_sim::Sim;
 
 pub fn new_sim(scene: SceneId, pixel_size_m: f32) -> Result<(Sim, scenes::Scene), String> {
-    new_sim_with(scene, pixel_size_m, Table::builtin().map_err(|e| e.0)?)
+    new_sim_scaled(scene, pixel_size_m, scenes::PLAY_PIXEL_M)
 }
 
-/// A sim from a scene over `table`: the built-in one, or a person's edited one (pixel-game-4#229).
-pub fn new_sim_with(scene: SceneId, pixel_size_m: f32, table: Table) -> Result<(Sim, scenes::Scene), String> {
+/// The same at a world scale (pixel-game-4#218): `play_pixel_m` is the play pixel the viewer's quality divides, 1.5 cm
+/// times the scale.
+pub fn new_sim_scaled(scene: SceneId, pixel_size_m: f32, play_pixel_m: f32) -> Result<(Sim, scenes::Scene), String> {
+    new_sim_with(scene, pixel_size_m, play_pixel_m, Table::builtin().map_err(|e| e.0)?)
+}
+
+/// A sim from a scene at a world scale over `table`: the built-in one, or a person's edited one (pixel-game-4#229).
+pub fn new_sim_with(scene: SceneId, pixel_size_m: f32, play_pixel_m: f32, table: Table) -> Result<(Sim, scenes::Scene), String> {
     let mut settings = Settings::builtin().map_err(|e| e.0)?;
     settings.pixel_size_m = pixel_size_m;
+    settings.play_pixel_m = play_pixel_m;
     let sc = scenes::build(scene, &table, &settings);
     Ok((Sim::new(table, settings, 0x5eed), sc))
 }
@@ -25,7 +32,7 @@ pub fn load_state(bytes: &[u8]) -> Result<(Sim, scenes::Scene, SceneId), String>
 pub fn load_state_with(bytes: &[u8], table: Table) -> Result<(Sim, scenes::Scene, SceneId), String> {
     let head = jp_sim::SaveHeader::read(bytes)?;
     let id = SceneId::from_index(head.scene).ok_or(format!("no scene {}", head.scene))?;
-    let (mut sim, sc) = new_sim_with(id, head.pixel_size_m, table)?;
+    let (mut sim, sc) = new_sim_with(id, head.pixel_size_m, scenes::PLAY_PIXEL_M, table)?;
     sim.restore(bytes)?;
     Ok((sim, sc, id))
 }
@@ -43,7 +50,7 @@ mod tests {
     /// The water a dam-break scene fills with, kg, over `table`, after the first tick's commands.
     fn water_kg(table: Table) -> (f64, usize) {
         let water = table.id("water").unwrap().0;
-        let (mut sim, sc) = new_sim_with(SceneId::DamBreak, 0.02, table).unwrap();
+        let (mut sim, sc) = new_sim_with(SceneId::DamBreak, 0.02, scenes::PLAY_PIXEL_M, table).unwrap();
         sim.advance(&commands_at(&sc, 0));
         let p = &sim.world.particles;
         let n = p.material.iter().filter(|m| **m == water).count();

@@ -28,6 +28,7 @@ viscosity_pa_s = 0.001
 colour_rgb = [96, 170, 200]
 deep_rgb = [16, 52, 84]
 absorption_per_m = 0.9    # Beer-Lambert darkening for the look; not physics
+wetting = { surface_tension_n_m = 0.07274, contact_angle_deg = 0.0 }  # pixel-game-4#193: 72.74 mN/m at 20 C (IAPWS R1-76(2014), surface tension of ordinary water); clean quartz is wetted (0 to 20 deg by cleanliness), 0 the reference; no stain
 colour_spread = 0.0
 specific_heat_j_kg_k = 4186.0
 conductivity_w_m_k = 0.6
@@ -50,6 +51,11 @@ cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6  # softened from 1e7 to 1e8 for real sand: wave speed 42 m/s; a 4 m heap compresses 3 %
 poisson_ratio = 0.3
 permeability_m2 = 8.4e-12   # pixel-game-4#160: saturated K 8.25e-5 m/s for the sand class (Carsel and Parrish 1988) as k = K mu / rho g
+pore = { porosity = 0.43, residual = 0.045, vg_alpha_per_m = 14.5, vg_n = 2.68, suction_m = 0.0495 }  # pixel-game-4#160: sand, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 4.95 cm, Rawls, Brakensiek and Miller 1983 Table 1
+void_ratio = 0.656           # ADR 0102: 2650 kg/m3 quartz grains at 1600 bulk
+compression_index = 0.051    # ADR 0102: fitted to m_v of loose fine sand
+compression_stress_pa = 1.11e5
+dense_density_kg_m3 = 1700.0
 colour_rgb = [214, 184, 120]
 colour_spread = 0.16
 specific_heat_j_kg_k = 830.0
@@ -58,7 +64,7 @@ emissivity = 0.9
 temperature_c = 20.0
 melted = "molten glass"    # pixel-game-4#135: melts at molten glass's melting point; molten glass freezes to glass, not back to sand
 impact_pa = 5.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "dry sand 1500 to 1700 kg/m3 bulk, phi 30 to 35 deg, typical, from memory; heat: dry sand, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0102): Lambe & Whitman 1969 p155, loose uniform fine sand m_v 4.8e-4/psi at 9 to 14 psi and 2.0e-4/psi at 28 to 74 psi, via USACE TM 5-818-1 Table 3-4, fitted to Cc 0.051 and sigma_c 111 kPa (TM Table 3-3 gives sand Cc 0.02 to 0.06); dense 1700 from the 1400 to 1700 range"
 
 [[material]]
 name = "brine"
@@ -69,6 +75,7 @@ viscosity_pa_s = 0.0012
 colour_rgb = [110, 182, 176]
 deep_rgb = [18, 66, 70]
 absorption_per_m = 1.1
+wetting = { surface_tension_n_m = 0.0735, contact_angle_deg = 0.0 }  # pixel-game-4#193: sea water at 20 C about 73.5 mN/m, a little over pure water (Nayar et al. 2014, J. Phys. Chem. Ref. Data 43, 043103; value from memory, the correlation not opened); wets as water does; no stain
 colour_spread = 0.0
 specific_heat_j_kg_k = 3990.0
 conductivity_w_m_k = 0.58
@@ -85,6 +92,7 @@ viscosity_pa_s = 0.003
 colour_rgb = [196, 160, 64]
 deep_rgb = [84, 56, 14]
 absorption_per_m = 3.0
+wetting = { surface_tension_n_m = 0.026, contact_angle_deg = 0.0, stain_rgb = [84, 56, 14], stain = 0.25 }  # pixel-game-4#193: diesel and kerosene 23 to 30 mN/m at 20 C (handbook range from memory, unchecked); light oils spread on clean silica in air (0 deg); stain tint and weight a game choice (Robin, 6 Nov 2026)
 colour_spread = 0.0
 specific_heat_j_kg_k = 2000.0
 conductivity_w_m_k = 0.15
@@ -104,6 +112,7 @@ viscosity_pa_s = 0.5
 colour_rgb = [58, 44, 32]
 deep_rgb = [14, 10, 8]
 absorption_per_m = 25.0
+wetting = { surface_tension_n_m = 0.029, contact_angle_deg = 0.0, stain_rgb = [30, 20, 12], stain = 0.6 }  # pixel-game-4#193: crude oils 24 to 32 mN/m in air (from memory, unchecked); spreads on clean silica; at 0.5 Pa s it fills a pixel of sand in about an hour, so no pair takes it at fill_once_s; stain a game choice
 colour_spread = 0.0
 specific_heat_j_kg_k = 1900.0
 conductivity_w_m_k = 0.15
@@ -144,6 +153,10 @@ cohesion_pa = 0.0
 youngs_modulus_pa = 2.0e6  # softened as sand's (ADR 0009)
 poisson_ratio = 0.3
 permeability_m2 = 1.0e-9   # pixel-game-4#160: K about 1e-2 m/s, mid of gravel 1e-3 to 1 m/s (Freeze and Cherry 1979, Table 2.2, from memory)
+void_ratio = 0.472           # ADR 0102: 2650 kg/m3 grains at 1800 bulk
+compression_index = 0.028
+compression_stress_pa = 1.68e5
+dense_density_kg_m3 = 2000.0
 colour_rgb = [134, 128, 120]
 colour_spread = 0.30
 specific_heat_j_kg_k = 840.0
@@ -151,17 +164,22 @@ conductivity_w_m_k = 0.5
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 10.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "loose gravel 1500 to 1800 kg/m3 bulk, phi 38 to 42 deg, typical, from memory; heat: loose gravel, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "loose gravel 1500 to 1800 kg/m3 bulk, phi 38 to 42 deg, typical, from memory; heat: loose gravel, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0102): Lambe & Whitman 1969 p155, uniform loose gravel m_v 2.3e-4 and 1.1e-4/psi, via USACE TM 5-818-1 Table 3-4, fitted to Cc 0.028 and sigma_c 168 kPa; dense 2000 assumed, unchecked"
 
 [[material]]
 name = "soil"
 family = "granular"
 density_kg_m3 = 1300.0    # bulk, dry loam
 friction_angle_deg = 30.0
-cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a poured heap creeping for 15 s+ (pixel-game-4#140); 0 sleeps in 7 s like sand, as turf does
+cohesion_pa = 3000.0    # representative damp strength: CLOUTERRE unsaturated sandy soil, 3 kPa; moisture state follows in #160 (#183)
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
-permeability_m2 = 2.9e-13   # pixel-game-4#160: saturated K 2.89e-6 m/s for loam (Carsel and Parrish 1988)
+permeability_m2 = 1.25e-12   # pixel-game-4#196: sandy loam, saturated K 1.228e-5 m/s (Carsel and Parrish 1988), k = K mu / (rho g)
+pore = { porosity = 0.41, residual = 0.065, vg_alpha_per_m = 7.5, vg_n = 1.89, suction_m = 0.1101 }  # pixel-game-4#196: sandy loam, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 11.01 cm, Rawls, Brakensiek and Miller 1983 Table 1 (was loam, now the loam row)
+void_ratio = 1.038           # ADR 0102: 2650 kg/m3 mineral grains at 1300 bulk
+compression_index = 0.20
+compression_stress_pa = 3.8e4
+dense_density_kg_m3 = 1600.0
 colour_rgb = [112, 80, 52]
 colour_spread = 0.18
 specific_heat_j_kg_k = 800.0
@@ -169,17 +187,41 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 6.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, typical, from memory; cohesion: 3 kPa apparent strength measured before saturation in CLOUTERRE sandy soil (Schlosser and Unterreiner 1991, Soil Nailing in France: Research and Practice, TRR 1330 p76, https://onlinepubs.trb.org/Onlinepubs/trr/1991/1330/1330-009.pdf); representative damp-soil default, not a measurement of this loam or simulated pore water; suction-strength law Fredlund et al. 1978, doi:10.1139/t78-029; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0102): Cc 0.20 for uniform silt, USACE TM 5-818-1 Table 3-3; sigma_c 38 kPa fitted to Lambe & Whitman loose silt m_v 25e-4/psi at 62 to 97 kPa (TM Table 3-4); dense 1600 typical compacted loam, from memory"
+
+[[material]]
+name = "loam"
+family = "granular"
+density_kg_m3 = 1250.0    # game choice: soil's 1300 less a little for organic matter, which is light
+friction_angle_deg = 30.0
+cohesion_pa = 0.0       # was 5000: cohesion on the GPU friction step keeps a poured heap creeping for 15 s+ (pixel-game-4#140); 0 sleeps in 7 s like sand, as turf does
+youngs_modulus_pa = 2.0e6
+poisson_ratio = 0.3
+permeability_m2 = 2.9e-13   # pixel-game-4#160, #196: saturated K 2.89e-6 m/s for loam (Carsel and Parrish 1988), k = K mu / (rho g)
+pore = { porosity = 0.43, residual = 0.078, vg_alpha_per_m = 3.6, vg_n = 1.56, suction_m = 0.0889 }  # pixel-game-4#160, #196: loam, Carsel and Parrish 1988 (theta_s, theta_r, alpha, n); psi_f 8.89 cm, Rawls, Brakensiek and Miller 1983 Table 1
+colour_rgb = [84, 58, 38]    # game choice: darker and richer than soil, for the organic matter
+colour_spread = 0.22         # game choice: a little more mottled than soil
+specific_heat_j_kg_k = 800.0
+conductivity_w_m_k = 0.3
+emissivity = 0.9
+temperature_c = 20.0
+impact_pa = 6.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
+source = "loam: soil's mechanical values, a little lighter and darker (game choice); dry loam 1100 to 1600 kg/m3 bulk, phi 28 to 35 deg, cohesion 5 to 20 kPa, typical, from memory; heat: dry loam, bulk, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
 
 [[material]]
 name = "snow"
 family = "granular"
-density_kg_m3 = 300.0     # settled
+density_kg_m3 = 210.0     # fresh (Robin, 6 Nov 2026: "so the squish shows"); was 300, settled
 friction_angle_deg = 38.0
 cohesion_pa = 1000.0
-youngs_modulus_pa = 5.0e5  # softened; keeps the wave near sand's at a fifth of the density
+youngs_modulus_pa = 3.5e5  # softened; keeps the wave near sand's (was 5e5 at 300 kg/m3, scaled with the density)
 poisson_ratio = 0.2
-permeability_m2 = 2.0e-9   # pixel-game-4#160: settled snow 1e-10 to 5e-9 m2 (Calonne et al. 2012, from memory, unchecked)
+permeability_m2 = 4.89e-8  # pixel-game-4#193 M2, recomputed at 210 kg/m3 (7 Nov 2026, was 1.5e-8 at 300): Calonne et al. 2012 (The Cryosphere 6, 939, abstract read 6 Nov 2026) K = 3.0 r_es^2 exp(-0.0130 rho_s), r_es = d/2 = 0.5 mm for 1 mm spheres, rho_s 210: 4.89e-8 m2
+pore = { porosity = 0.694, residual = 0.02, vg_alpha_per_m = 26.8, vg_n = 5.76, suction_m = 0.0294 }  # pixel-game-4#193 M2, recomputed at 210 kg/m3 with the same formulas (7 Nov 2026, was 0.605, 18.9, 6.92, 0.0436 at 300): Yamaguchi et al. 2012 (Ann. Glaciol. 53(61), 6-12, read 6 Nov 2026): theta_r 0.02 and theta_s 10 % under the porosity (1 - 210/917 ice at 0 C = 0.771, so 0.694) for all samples; Eqns 6 and 7, alpha = 4.4e6 (rho/d)^-0.98 per m and n = 1 + 2.7e-3 (rho/d)^0.61, rho kg/m3 and d m, at rho 210 and d 1 mm (game choice: rounded grains 0.5 to 1 mm, melt forms 1 to 4 mm, the paper's 3.2), rho/d 2.1e5 inside the screened samples' 7e4 to 1.2e6; psi_f Morel-Seytoux et al. 1996 (WRR 32(5)) effective capillary drive (0.046m + 2.07m^2 + 19.5m^3) / (1 + 4.7m + 16m^2) / alpha, m = 1 - 1/n, 0.79 / alpha (polynomial as cited by Ghezzehei et al., the original not opened)
+void_ratio = 3.367           # ADR 0102: ice 917 kg/m3 at 210 bulk
+compression_index = 0.73     # ADR 0102: Abele & Gow 1975 oedometer line
+compression_stress_pa = 114.0  # Abele & Gow's zero-strain yield
+dense_density_kg_m3 = 830.0  # pore close-off
 colour_rgb = [236, 240, 246]
 colour_spread = 0.04
 specific_heat_j_kg_k = 2100.0
@@ -188,7 +230,7 @@ emissivity = 0.98
 temperature_c = -5.0
 melted = "water"    # pixel-game-4#150: melts at water's melting point and latent heat, a kg of snow a kg of water; water freezes to ice, not back to snow
 impact_pa = 1.5e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "snow spawns at -5 C as ice does, below the melting point; latent heat of fusion 334 kJ/kg as ice (water's row); settled snow 200 to 400 kg/m3, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045)"
+source = "snow spawns at -5 C as ice does, below the melting point; latent heat of fusion 334 kJ/kg as ice (water's row); fresh snow 50 to 250 kg/m3, settled 200 to 400, phi 30 to 45 deg, cohesion 0.5 to 5 kPa, typical, from memory; heat: settled snow; ice 2100 J/kg K, c, k and emissivity typical handbook values from memory, unchecked (ADR 0045); compaction (ADR 0102): Abele and Gow 1975 (CRREL RR 336), 21 oedometer tests on natural snow of 200 to 220 kg/m3 at 0 to -3 C, rate 0.027 to 27 cm/s without significant effect, via Shoop 2001 (ERDC/CRREL TR-01-16) Tables 2 and 3: 380 at 0.05 MPa to 620 at 1 MPa, yield 114 Pa; Cc 0.73 from 210 kg/m3 with sigma_c at the 114 Pa yield fits within 2 % to 1 MPa, and this row spawns at that 210; dense limit 830 pore close-off (Cuffey and Paterson 2010)"
 
 [[material]]
 name = "wood"
@@ -281,7 +323,7 @@ emissivity = 0.97
 temperature_c = -5.0
 melted = "water"
 impact_pa = 8.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "ice at 0 C: 917 kg/m3, c 2100 J/kg K, k 2.2 W/m K, latent heat of fusion 334 kJ/kg, emissivity 0.97, typical handbook values from memory; crushed ice repose 30 to 35 deg; cohesion stands in for sintering, unmeasured (ADR 0048)"
+source = "ice at 0 C: 917 kg/m3, c 2100 J/kg K, k 2.2 W/m K, latent heat of fusion 334 kJ/kg, emissivity 0.97, typical handbook values from memory; crushed ice repose 30 to 35 deg; cohesion stands in for sintering, unmeasured (ADR 0048); compaction (ADR 0102): none; bulk modulus about 8.9 GPa, so a 3 m column at 27 kPa shortens by about 5 um"
 
 [[material]]
 name = "salt"
@@ -305,7 +347,7 @@ grain_m = 3.0e-4                # table salt
 crystal_density_kg_m3 = 2165.0
 solution_density_kg_m3 = 750.0  # 10 % NaCl 1071, 20 % 1148, 26 % 1197 kg/m3 at 20 C: 998 + 750 x within 0.4 %
 impact_pa = 5.0e6       # ADR 0064: energy a cubic metre takes to break or throw under impact, tuned for feel
-source = "table salt (NaCl): bulk 1150 to 1250 kg/m3, repose 30 to 35 deg, crystal 2165 kg/m3, grains 0.2 to 0.6 mm; solubility 35.9 to 36.0 g a 100 g of water at 20 to 25 C; diffusivity 1.5e-9 m2/s; solution densities from the CRC handbook's concentrative properties table; heat: rock salt c 880, bulk k about 0.5; all from memory, unchecked (ADR 0053)"
+source = "table salt (NaCl): bulk 1150 to 1250 kg/m3, repose 30 to 35 deg, crystal 2165 kg/m3, grains 0.2 to 0.6 mm; solubility 35.9 to 36.0 g a 100 g of water at 20 to 25 C; diffusivity 1.5e-9 m2/s; solution densities from the CRC handbook's concentrative properties table; heat: rock salt c 880, bulk k about 0.5; all from memory, unchecked (ADR 0053); compaction (ADR 0102): none, no source found"
 
 # ADR 0064: the game's structures, a plaster skin over concrete over a steel core, and turf over the soil.
 [[material]]
@@ -353,6 +395,7 @@ specific_heat_j_kg_k = 490.0
 conductivity_w_m_k = 50.0
 emissivity = 0.3
 temperature_c = 20.0
+target_resistance_pa = 4.5e9   # armour steel's dynamic target resistance, the middle of "RHA ~ 4 to 5 GPa" (the Lanz-Odermatt critique, dergipark.org.tr/tr/download/article-file/3680363, via search 7 Nov 2026); against Lanz-Odermatt's long-rod fit within 35 % (docs/plans/hits.md, hits_tests/penetration.rs). Bodies only: steel as ground still never breaks
 sparks_per_hit = 5.0   # mean glowing flecks a 5.56 round's whole energy throws (#206): a jacketed round on a steel plate throws a handful of glowing flecks, 3 to 8 (Robin, 6 Nov 2026, pixel-game-4#206); fragments over 800 C by IR and paints, tougher metals in fewer, larger pieces (Finney et al. 2013, USDA RMRS-RP-104, pp. 3, 11)
 source = "structural steel 7850 kg/m3, c 490 J/kg K, k 45 to 55 W/m K, typical handbook values from memory; no impact_pa: nothing the guns carry breaks it, rounds ricochet or stop (ADR 0064)"
 
@@ -361,10 +404,10 @@ name = "turf"
 family = "granular"
 density_kg_m3 = 1150.0
 friction_angle_deg = 36.0
-cohesion_pa = 0.0               # broken clods; the rooted strength is sod's, as ground
+cohesion_pa = 3000.0            # broken clods keep soil's damp (capillary) cohesion; the rooted strength is sod's, as ground (pixel-game-4#183)
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
-permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; root channels let more through, unmeasured
+permeability_m2 = 2.9e-13   # pixel-game-4#160: as the loam row; root channels let more through, unmeasured
 colour_rgb = [74, 112, 46]
 colour_spread = 0.18
 specific_heat_j_kg_k = 1400.0
@@ -372,7 +415,7 @@ conductivity_w_m_k = 0.4
 emissivity = 0.95
 temperature_c = 20.0
 impact_pa = 30.0e6
-source = "rooted topsoil: 1000 to 1300 kg/m3 bulk, roots add 5 to 30 kPa of cohesion, from memory, unchecked; lighter than soil so it stays on top. No cohesion: cohesive grains heaped by an impact blow up on the GPU friction step (bug 1, docs/learnings/grains.md) (ADR 0064)"
+source = "rooted topsoil: 1000 to 1300 kg/m3 bulk, roots add 5 to 30 kPa of cohesion, from memory, unchecked; lighter than soil so it stays on top. Broken turf keeps soil's 3 kPa damp apparent strength (same CLOUTERRE source); rooted strength remains the fixed sod terrain's (ADR 0064, #183); compaction (ADR 0102): none, no source found"
 
 # ADR 0064: ground that holds still until it is struck, then breaks into the grain it is packed from. The world is
 # drawn in these, so a big level costs no particles until something disturbs it.
@@ -392,6 +435,7 @@ temperature_c = 20.0
 impact_pa = 25.0e6
 crater_pa = 5.0e6
 debris = "sand"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "sand at rest as ground, a little denser than loose; struck, it breaks into sand (ADR 0064); impact_pa tuned so a rifle round buries itself about 30 cm, as in sandbags; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -409,6 +453,7 @@ temperature_c = 20.0
 impact_pa = 30.0e6
 crater_pa = 6.0e6
 debris = "loose soil"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "soil at rest as ground, a little denser than loose; struck, it breaks into soil (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -426,6 +471,7 @@ temperature_c = 20.0
 impact_pa = 35.0e6
 crater_pa = 7.0e6
 debris = "turf"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "turf at rest as ground, a little denser than loose; struck, it breaks into turf (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -443,6 +489,7 @@ temperature_c = 20.0
 impact_pa = 50.0e6
 crater_pa = 9.0e6
 debris = "gravel"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 sparks_per_hit = 0.4   # mean glowing flecks a 5.56 round's whole energy throws (#206): quartz pebbles in packed fines: now and then a spark (Robin, 6 Nov 2026, #206; NIOSH RI 7713)
 source = "gravel at rest as ground, a little denser than loose; struck, it breaks into gravel (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
@@ -451,10 +498,14 @@ name = "loose soil"
 family = "granular"
 density_kg_m3 = 1200.0    # broken loam, looser than the bed
 friction_angle_deg = 32.0
-cohesion_pa = 0.0
+cohesion_pa = 3000.0      # broken, it stays as damp as soil: the capillary cohesion goes with the water, not the packing (pixel-game-4#183)
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3
-permeability_m2 = 2.9e-13   # pixel-game-4#160: as soil's loam; broken soil drains faster, unmeasured
+permeability_m2 = 2.9e-13   # pixel-game-4#160: as the loam row; broken soil drains faster, unmeasured
+void_ratio = 1.208           # ADR 0102: 2650 kg/m3 mineral grains at 1200 bulk
+compression_index = 0.20     # as soil
+compression_stress_pa = 3.8e4
+dense_density_kg_m3 = 1600.0
 colour_rgb = [112, 80, 52]
 colour_spread = 0.18
 specific_heat_j_kg_k = 800.0
@@ -462,7 +513,7 @@ conductivity_w_m_k = 0.3
 emissivity = 0.9
 temperature_c = 20.0
 impact_pa = 5.0e6
-source = "soil broken by an impact: soil's values without cohesion, bulk a little lower; cohesive grains heaped by an impact blow up on the GPU friction step (bug 1) (ADR 0064)"
+source = "soil broken by an impact: soil's values, its damp cohesion included, bulk a little lower (ADR 0064); compaction (ADR 0102): as soil's row, from its own looser start"
 
 # pixel-game-4#59, ADR 0077: three liquids on shift+8, shift+9 and shift+0.
 [[material]]
@@ -474,6 +525,7 @@ viscosity_pa_s = 0.0015
 colour_rgb = [214, 218, 224]
 deep_rgb = [92, 98, 110]
 absorption_per_m = 60.0   # opaque: the look darkens it to the deep colour within a few pixels
+wetting = { surface_tension_n_m = 0.485, contact_angle_deg = 140.0 }  # pixel-game-4#193: 485 mN/m at 25 C (CRC Handbook, from memory); 140 deg, the angle mercury porosimetry assumes (ISO 15901-1; 130 to 150 measured): over 90, so it never enters (Robin, 6 Nov 2026: a wall)
 colour_spread = 0.0
 specific_heat_j_kg_k = 140.0
 conductivity_w_m_k = 8.3
@@ -553,7 +605,7 @@ specific_heat_j_kg_k = 3500.0
 conductivity_w_m_k = 0.5
 emissivity = 0.95
 temperature_c = 20.0
-source = "cooked haricot (navy) bean, as in baked beans: 1100 to 1150 kg/m3, they sink in their sauce slowly; about 1.2 by 0.7 cm, here two 1.5 cm pixels held as one piece (ADR 0086), so twice a bean's length; friction and stiffness of a soft wet skin guessed; heat mostly water's; all from memory, unchecked"
+source = "cooked haricot (navy) bean, as in baked beans: 1100 to 1150 kg/m3, they sink in their sauce slowly; about 1.2 by 0.7 cm, here two 1.5 cm pixels held as one piece (ADR 0086), so twice a bean's length; friction and stiffness of a soft wet skin guessed; heat mostly water's; all from memory, unchecked; compaction (ADR 0102): none, no source found"
 
 [[material]]
 name = "basalt"
@@ -572,7 +624,7 @@ emissivity = 0.9
 temperature_c = 20.0
 melted = "lava"
 impact_pa = 10.0e6      # ADR 0064: energy a cubic metre takes to break or throw under impact, as gravel's
-source = "basalt set from lava (pixel-game-4#119, #161; ADR 0048, ADR 0082 Next): solid basalt 2900 kg/m3, c 840 J/kg K, k 2 W/m K (docs/MATERIALS.md 2.5, from memory, unchecked), here at lava's density; crushed basalt rock phi 38 to 45 deg, from memory; cohesion and stiffness stand-ins as ice's; granular because solid rows are terrain only (ADR 0082)"
+source = "basalt set from lava (pixel-game-4#119, #161; ADR 0048, ADR 0082 Next): solid basalt 2900 kg/m3, c 840 J/kg K, k 2 W/m K (docs/MATERIALS.md 2.5, from memory, unchecked), here at lava's density; crushed basalt rock phi 38 to 45 deg, from memory; cohesion and stiffness stand-ins as ice's; granular because solid rows are terrain only (ADR 0082); compaction (ADR 0102): none, no source found"
 
 # pixel-game-4#127, #128: a row of four on alt+1 to alt+4. Foam, then three dense liquids that fill the gap between
 # brine and mercury: bromine 3100, Clerici solution 4250, galinstan 6440 kg/m3.
@@ -594,7 +646,7 @@ conductivity_w_m_k = 0.06
 emissivity = 0.96
 temperature_c = 20.0
 impact_pa = 0.3e6
-source = "firefighting foam: low expansion is 2:1 to 20:1, medium 20:1 to 200:1, finished volume over solution volume (Fire Service Manual excerpt, Firewize, HSE Watch); at about 1000 kg/m3 solution, 10:1 is 100 kg/m3 (my arithmetic, not a measured density); cohesion 300 Pa and friction angle 45 deg are the yield stress and steep heap of a stiff shaving-type foam, from memory, unchecked; conductivity 0.06 W/m K is air's 0.026 with the water film, an estimate, unchecked; c is the solution's by mass; no drainage, collapse or bubble-by-bubble flow modelled; impact_pa tuned for feel"
+source = "firefighting foam: low expansion is 2:1 to 20:1, medium 20:1 to 200:1, finished volume over solution volume (Fire Service Manual excerpt, Firewize, HSE Watch); at about 1000 kg/m3 solution, 10:1 is 100 kg/m3 (my arithmetic, not a measured density); cohesion 300 Pa and friction angle 45 deg are the yield stress and steep heap of a stiff shaving-type foam, from memory, unchecked; conductivity 0.06 W/m K is air's 0.026 with the water film, an estimate, unchecked; c is the solution's by mass; no drainage, collapse or bubble-by-bubble flow modelled; impact_pa tuned for feel; compaction (ADR 0102): none, no source found"
 
 [[material]]
 name = "bromine"
@@ -659,6 +711,10 @@ cohesion_pa = 689.0 # Processes 2023 11(7)1966 table 6 untreated corn starch max
 youngs_modulus_pa = 2.0e6
 poisson_ratio = 0.3 # parcel approximation as sand, unmeasured
 permeability_m2 = 1.8e-12 # pixel-game-4#160: Kozeny-Carman d^2 n^3 / 180 (1 - n)^2, grains 13 um, porosity 0.63 from 550 bulk over 1500
+void_ratio = 1.727           # ADR 0102: 1500 kg/m3 particles at 550 bulk
+compression_index = 0.20
+compression_stress_pa = 135.0
+dense_density_kg_m3 = 847.0
 colour_rgb = [233, 224, 201] # look: warm off-white distinguishes cold snow and white salt
 colour_spread = 0.015 # look: fine powder averages subpixel grain colour; no sand-like speckle
 specific_heat_j_kg_k = 1586.0 # Choi/Okos carbohydrate at 20 C, ASHRAE Refrigeration ch19 table1, rounded
@@ -667,7 +723,7 @@ emissivity = 0.9 # matte organic surface estimate, unmeasured
 temperature_c = 20.0
 # Heat currently heats/cools this parcel. Starch scorches/pyrolyses/chars in reality; the existing fuel-vapour
 # burner cannot express solid pyrolysis or a char residue honestly. No fake boiling point or oil burn constants.
-source = "Stasiak et al 2013 doi:10.17221/390/2012-CJFS tables 1-2 and direct shear: https://cjfs.agriculturejournals.cz/pdfs/cjf/2013/04/07.pdf; Rowe 2009 Handbook Pharmaceutical Excipients Starch monograph (13 um, 1478 kg/m3); cohesion https://www.mdpi.com/2227-9717/11/7/1966 table6; heat Choi/Okos 1986 carbohydrate at 20 C https://handbook.ashrae.org/handbooks/R18/SI/R18_Ch19/r18_ch19_si.aspx; conductivity estimate within Carson 2015 https://hdl.handle.net/10289/9411; modulus, Poisson and emissivity approximations as commented; colours are look choices"
+source = "Stasiak et al 2013 doi:10.17221/390/2012-CJFS tables 1-2 and direct shear: https://cjfs.agriculturejournals.cz/pdfs/cjf/2013/04/07.pdf; Rowe 2009 Handbook Pharmaceutical Excipients Starch monograph (13 um, 1478 kg/m3); cohesion https://www.mdpi.com/2227-9717/11/7/1966 table6; heat Choi/Okos 1986 carbohydrate at 20 C https://handbook.ashrae.org/handbooks/R18/SI/R18_Ch19/r18_ch19_si.aspx; conductivity estimate within Carson 2015 https://hdl.handle.net/10289/9411; modulus, Poisson and emissivity approximations as commented; colours are look choices; compaction (ADR 0102): Stasiak et al. 2013 (Czech J Food Sci 31:347), dry maize starch 14.4 % strain under 12 kPa in a 50 mm cell, fitted to Cc 0.20 with sigma_c 135 Pa, the loose fill's own mid-height weight; dense 847 the Carr packed density there"
 
 # pixel-game-4#135: sand melts. Sand -> molten glass at its melting point (ADR 0048 plateau with the latent heat), molten
 # glass -> glass on cooling. Glass is a cohesive grain, as ice is (a solid row has no heat state on the GPU), so it also
@@ -709,4 +765,140 @@ emissivity = 0.92
 temperature_c = 20.0
 melted = "molten glass"
 impact_pa = 15.0e6
-source = "soda-lime glass: 2.5 g/cm3, c 840 J/kg K, k 1.0 W/m K, emissivity 0.92 (handbook values, from memory, unchecked); a pale green-grey as window glass seen edge-on; drawn opaque, the renderer has no translucent grains; a cohesive grain as ice is, cohesion standing in for a solid piece, unmeasured; impact_pa tuned for feel"
+source = "soda-lime glass: 2.5 g/cm3, c 840 J/kg K, k 1.0 W/m K, emissivity 0.92 (handbook values, from memory, unchecked); a pale green-grey as window glass seen edge-on; drawn opaque, the renderer has no translucent grains; a cohesive grain as ice is, cohesion standing in for a solid piece, unmeasured; impact_pa tuned for feel; compaction (ADR 0102): none, no source found"
+
+[[material]]
+name = "orange juice"
+family = "liquid"
+density_kg_m3 = 998.0     # pixel-game-4#193 M2: water's numbers (docs/adr/draft-mixture.md, M2), so the stain is the one difference from water
+expansion_per_k = 4.5e-4   # water's (ADR 0074)
+viscosity_pa_s = 0.001
+colour_rgb = [236, 150, 28]    # game choice: orange juice's orange
+deep_rgb = [150, 70, 6]        # game choice
+absorption_per_m = 6.0    # Beer-Lambert darkening for the look; not physics; game choice, cloudier than water's 0.9
+wetting = { surface_tension_n_m = 0.07274, contact_angle_deg = 0.0, stain_rgb = [232, 128, 16], stain = 0.8 }  # pixel-game-4#193 M2: water's wetting (IAPWS R1-76(2014), 72.74 mN/m at 20 C), so it ranks with water and neither displaces the other (the ADR's rule 4); stain tint and weight a game choice (Robin, 6 Nov 2026: one tint and strength a liquid)
+colour_spread = 0.0
+specific_heat_j_kg_k = 4186.0
+conductivity_w_m_k = 0.6
+emissivity = 0.96
+temperature_c = 20.0
+source = "orange juice: water's numbers throughout (docs/adr/draft-mixture.md M2: water's numbers, its colour and absorption), colour and stain game choices; like brine it neither freezes nor boils here, so it never turns into water's ice or steam"
+
+# pixel-game-4#204, ADR 0099: the Twin Peaks mode's two new materials (?twinpeaks: creamed corn, oil, coffee and wood
+# as Douglas fir). Creamed corn has baked beans' shape: the cream is the liquid, the kernels pieces it carries.
+[[material]]
+name = "creamed corn"
+family = "liquid"
+density_kg_m3 = 1080.0
+viscosity_pa_s = 110.0          # at rest; thins under shear to the sheared value below
+viscosity_sheared_pa_s = 2.0
+shear_rate_critical_per_s = 0.18
+shear_exponent = 1
+viscosity_cold_pa_s = 144.0     # at 0 C, the same Arrhenius line as the 20 C value; heated it thins along it
+temperature_cold_c = 0.0
+expansion_per_k = 4.0e-4        # ADR 0074: watery, as baked beans' sauce
+carries = "corn kernel"
+carries_share = 0.3
+colour_rgb = [238, 214, 132]
+deep_rgb = [212, 178, 88]
+absorption_per_m = 300.0        # opaque within a few pixels, as the cream is
+colour_spread = 0.0
+specific_heat_j_kg_k = 3630.0
+conductivity_w_m_k = 0.52
+emissivity = 0.95
+temperature_c = 20.0
+source = "canned cream-style corn: a shear-thinning starchy puree, power law K = 8.5 Pa s^n, n = 0.315 at 190 F (US patent 4990347, Rasmussen et al. 1991, 'typical values for cream style corn'); taken to 20 C by Arrhenius at 9 kJ/mol, inside native corn starch dispersions' 6.4 to 11.5 kJ/mol (Michigan State dissertation via search, not read), a factor 2.0 (my arithmetic): K = 17 Pa s^n, so 82 Pa s at 0.1 /s, 17 at 1 /s and 3.5 at 10 /s; the engine's Cross step (ADR 0077) fitted over 0.1 to 10 /s, rest 110 Pa s, sheared 2 Pa s, critical 0.18 /s, exponent 1: 71, 18.5 and 3.9 Pa s at those rates, within 15 percent of the power law; the same line gives 144 Pa s at 0 C; no yield stress modelled, so a heap creeps where the real paste stands; density 1080 kg/m3 and c 3630 J/kg K by Choi and Okos (1986) from USDA FoodData Central 11174, water 78.7, carbohydrate 18.1, protein 1.7, fat 0.4 g per 100 g (my arithmetic); k mostly water's, an estimate, unchecked; 0.3 of the pour's pixels as kernel pieces, an estimate of what shows in a bowl, unchecked (ADR 0099)"
+
+[[material]]
+name = "corn kernel"
+family = "granular"
+density_kg_m3 = 1090.0
+friction_angle_deg = 24.0  # smooth wet skins, as the bean
+cohesion_pa = 0.0
+youngs_modulus_pa = 1.0e6  # cooked kernel, soft, as the bean
+poisson_ratio = 0.4
+permeability_m2 = 8.0e-8   # pixel-game-4#160: Kozeny-Carman as the bean's, 9 mm pieces at porosity 0.4
+colour_rgb = [236, 176, 34]
+colour_spread = 0.10
+specific_heat_j_kg_k = 3560.0
+conductivity_w_m_k = 0.5
+emissivity = 0.95
+temperature_c = 20.0
+source = "sweet corn kernel, cooked: about 1 cm by 0.8 cm, here two 1.5 cm pixels held as one piece (ADR 0086, 0099), three times a kernel's length as a bean piece is twice and a half a bean's; density 1090 kg/m3 and c 3560 J/kg K by Choi and Okos from raw yellow sweet corn's composition (USDA FoodData Central 11167, water 76, carbohydrate 18.7, protein 3.3, fat 1.4 g per 100 g, from memory, unchecked), so a kernel barely sinks in the cream; friction and stiffness as the bean's, guessed"
+
+[[material]]
+name = "coffee"
+family = "liquid"
+density_kg_m3 = 973.0
+expansion_per_k = 4.7e-4   # ADR 0074: water's secant from 85 to 20 C, 968.6 to 998.2 kg/m3
+viscosity_pa_s = 0.00033
+colour_rgb = [150, 92, 46]
+deep_rgb = [34, 19, 10]
+absorption_per_m = 120.0   # dark within a pixel or two; amber where it is thin
+colour_spread = 0.0
+specific_heat_j_kg_k = 4200.0
+conductivity_w_m_k = 0.67
+emissivity = 0.96
+temperature_c = 85.0       # poured hot, the rest at the 20 C ambient (as lava's 1150 C)
+boil_c = 100.0
+vapour_latent_j_kg = 2.257e6
+vapour = "steam"
+source = "brewed black coffee, about 1.3 percent dissolved solids (SCA brewing range 1.15 to 1.45 percent, from memory, unchecked), so water's properties at 85 C: 968.6 kg/m3 (CRC density of water) and about 4 kg/m3 for the solids (my estimate, unchecked), 0.33 mPa s, c 4200 J/kg K, k 0.67 W/m K (water at 85 C, IAPWS values from memory, unchecked); poured at 85 C, a fresh pot's serving temperature, about 80 to 85 C as surveys of coffee serving temperature report (from memory, unchecked); boils at 100 C to steam with water's latent heat; does not freeze, the phase pair would need its own frozen row; absorption chosen for the look, not measured"
+
+# pixel-game-4#252: the Twin Peaks mode's oil place, "scorched engine oil" (the Log Lady's jar, season 2 finale; the
+# Lodge entrance in Glastonbury Grove). Used motor oil of SAE 30 grade, a row of its own: oil is kerosene thin and crude
+# 0.5 Pa s, and neither is an engine oil.
+[[material]]
+name = "engine oil"
+family = "liquid"
+density_kg_m3 = 880.0
+expansion_per_k = 7.0e-4   # ADR 0074: mineral oil 7 to 9e-4 /K
+viscosity_pa_s = 0.2
+colour_rgb = [34, 26, 18]
+deep_rgb = [8, 6, 4]
+absorption_per_m = 60.0    # used oil is near black within a few pixels
+colour_spread = 0.0
+specific_heat_j_kg_k = 1900.0
+conductivity_w_m_k = 0.14
+emissivity = 0.9
+temperature_c = 20.0
+source = "used SAE 30 motor oil: density 860 to 885 kg/m3 across new and used engine-oil blends measured from -10 to 60 C (Acta Universitatis Agriculturae et Silviculturae Mendelianae Brunensis, Jan 2013, https://actavia.mendelu.cz/pdfs/acu/2013/01/14.pdf, abstract read), 880 taken; SAE 30 is about 100 mPa s at 40 C and 10 to 12 at 100 C (num8ers.com viscosity conversion page via search), and a mineral oil roughly doubles in viscosity from 40 to 25 C (my estimate, unchecked), so 0.2 Pa s; c 1900 J/kg K, k 0.14 W/m K and emissivity as crude's, mineral-oil handbook values from memory, unchecked; colour black-brown as used oil, for the look; no boiling or burning modelled (a lubricant's flash point is above 200 C, vapour constants unchecked), so it does not light; the lore name is scorched engine oil (pixel-game-4#252)"
+
+# pixel-game-4#252: the Twin Peaks mode's "purple sea" (The Return, Part 3). Water's constants with a dark, desaturated
+# plum look, so the normal game's water is untouched. No frozen pair (ice is water's own row).
+[[material]]
+name = "purple sea"
+family = "liquid"
+density_kg_m3 = 1000.0
+expansion_per_k = 4.5e-4
+viscosity_pa_s = 0.001
+colour_rgb = [70, 52, 82]
+deep_rgb = [18, 12, 26]
+absorption_per_m = 1.6
+colour_spread = 0.0
+specific_heat_j_kg_k = 4186.0
+conductivity_w_m_k = 0.6
+emissivity = 0.96
+temperature_c = 20.0
+boil_c = 100.0
+vapour_latent_j_kg = 2.257e6
+vapour = "steam"
+source = "water's constants (the water row above: 1000 kg/m3, 0.001 Pa s, c 4186 J/kg K, k 0.6 W/m K, boils to steam at 100 C), for a sea that is physically water; the colour is a dark desaturated plum, chosen for the look (Robin, 6 Nov: liminally purple, sort of darkly tinted), not measured; no freezing modelled (pixel-game-4#252)"
+
+# pixel-game-4#252: the Twin Peaks mode's steam. Poured, it is not matter: the live pour (live/edit.rs `pour_steam`)
+# puts water vapour straight into the air's steam slot, so this row only gives the palette an identity and a swatch.
+# It is never spawned as particles and is not on any other palette.
+[[material]]
+name = "steam"
+family = "liquid"
+density_kg_m3 = 0.598
+viscosity_pa_s = 0.00001
+colour_rgb = [200, 205, 215]
+deep_rgb = [150, 156, 170]
+absorption_per_m = 1.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 2010.0
+conductivity_w_m_k = 0.025
+emissivity = 0.9
+temperature_c = 100.0
+source = "water vapour at 100 C and 1 atm: 0.598 kg/m3, c 2.01 kJ/kg K (steam tables, from memory, unchecked); a palette placeholder only, nothing of this row is ever matter; the pour writes steam mass and its sensible heat into the air grid (pixel-game-4#252)"

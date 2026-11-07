@@ -35,6 +35,10 @@ pub struct Case {
     pub about: String,
     #[serde(default = "default_pixel")]
     pub pixel_m: f32,
+    /// The world scale `jp cases --scale` ran it at (pixel-game-4#218): its pixel and the play pixel both that many
+    /// times the metres. Not for case files.
+    #[serde(skip, default = "default_scale")]
+    pub scale: f32,
     /// Inside the walls, in pixels. Walls are rock, WALL thick, on the floor and both sides. In a flats case with the
     /// `floor` setup, the basin in the middle of each flat and its rock sides' height (the whole box by default).
     #[serde(default = "default_world")]
@@ -82,6 +86,10 @@ pub struct Case {
     /// impact known to splash past it for a few ticks, as a full-pressure hose does; the viewer's own instant guard
     /// is 200.
     pub vmax_stop: Option<f32>,
+}
+
+fn default_scale() -> f32 {
+    1.0
 }
 
 fn default_pixel() -> f32 {
@@ -151,6 +159,19 @@ pub struct Action {
     /// and its aim in degrees from straight down, positive toward +x.
     pub pressure_pa: Option<f32>,
     pub aim_deg: Option<f32>,
+    /// A drawn shape of this material (ADR 0106): a `circle` [cx, cy, r] or a `polygon` of [x, y] in pixels, or the
+    /// `rect`; packed to `compact` [centre, edge] as shares of the row's range, at `temp_c` [centre, edge]; `hang` lays
+    /// it as held ground.
+    pub shape: Option<String>,
+    pub circle: Option<[f32; 3]>,
+    pub polygon: Option<Vec<[f32; 2]>>,
+    pub compact: Option<[f32; 2]>,
+    pub temp_c: Option<[f32; 2]>,
+    #[serde(default)]
+    pub hang: bool,
+    /// The eraser over `rect`, and then what lost its hold falls (`Command::Cut`).
+    #[serde(default)]
+    pub cut: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -219,6 +240,7 @@ impl Case {
         }
         let mut s = Settings::parse(&settings).map_err(|e| format!("{}: {e}", self.id))?;
         s.pixel_size_m = self.pixel_m;
+        s.play_pixel_m *= self.scale;
         Ok((Table::parse(&materials).map_err(|e| format!("{}: {e}", self.id))?, s))
     }
 
@@ -294,6 +316,22 @@ impl Case {
                 Command::Push { x_m: (x + WALL as f32) * s, y_m: (y + WALL as f32) * s, fx_n, fy_n, duration_ticks }
             } else if a.erase {
                 Command::Erase { rect: rect()? }
+            } else if a.cut {
+                Command::Cut { rect: rect()? }
+            } else if let Some(n) = &a.shape {
+                use jp_sim::shape::{Gradient, Mask, Spec};
+                let w = WALL as f32;
+                let mask = match (&a.circle, &a.polygon) {
+                    (Some([x, y, r]), _) => Mask::circle(x + w, y + w, *r),
+                    (_, Some(p)) => Mask::polygon(&p.iter().map(|[x, y]| [x + w, y + w]).collect::<Vec<_>>()),
+                    _ => {
+                        let r = rect()?;
+                        Mask::polygon(&[[r.x0 as f32, r.y0 as f32], [r.x1 as f32, r.y0 as f32], [r.x1 as f32, r.y1 as f32], [r.x0 as f32, r.y1 as f32]])
+                    }
+                };
+                let [c, e] = a.compact.unwrap_or([0.0, 0.0]);
+                let spec = Spec { compact: Gradient::new(c, e), temp_c: a.temp_c.map(|[c, e]| Gradient::new(c, e)) };
+                Command::Shape { material: mat(n)?, mask: Box::new(mask), spec, hang: a.hang }
             } else if a.warm.is_some() || a.light.is_some() || a.pilot.is_some() {
                 continue;
             } else {

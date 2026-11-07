@@ -143,6 +143,21 @@ fn coerce(name: &str, key: &str, kind: Kind, v: &Value) -> Result<Value, LoadErr
         (Kind::Text, _) => Err(fail(name, format!("{key} is a quoted string"))),
         (Kind::Choice(words), Value::String(s)) if words.contains(&s.as_str()) => Ok(Value::String(s.clone())),
         (Kind::Choice(words), _) => Err(fail(name, format!("{key} is one of {}", words.join(", ")))),
+        (Kind::Bool, Value::Boolean(b)) => Ok(Value::Boolean(*b)),
+        (Kind::Bool, _) => Err(fail(name, format!("{key} is true or false"))),
+        (Kind::Table(parts), Value::Table(t)) => {
+            let mut out = toml::Table::new();
+            for (k, v) in t {
+                let part = parts.iter().find(|p| p.key == k).ok_or_else(|| {
+                    fail(name, format!("{key} has no part {k}; its parts are {}", parts.iter().map(|p| p.key).collect::<Vec<_>>().join(", ")))
+                })?;
+                out.insert(k.clone(), coerce(name, &format!("{key}.{k}"), part.kind, v)?);
+            }
+            Ok(Value::Table(out))
+        }
+        (Kind::Table(parts), _) => {
+            Err(fail(name, format!("{key} is {{ {} }}", parts.iter().map(|p| format!("{} = ...", p.key)).collect::<Vec<_>>().join(", "))))
+        }
     }
 }
 
@@ -154,6 +169,7 @@ pub(crate) fn value_text(v: &Value) -> String {
         Value::String(s) => quoted(s),
         Value::Array(a) => format!("[{}]", a.iter().map(value_text).collect::<Vec<_>>().join(", ")),
         Value::Boolean(b) => b.to_string(),
+        Value::Table(t) => format!("{{ {} }}", t.iter().map(|(k, v)| format!("{k} = {}", value_text(v))).collect::<Vec<_>>().join(", ")),
         _ => String::new(),
     }
 }

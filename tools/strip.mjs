@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
+import { mountAt } from './mounted.mjs';
 
 const [url, out, plan, crop] = process.argv.slice(2);
 if (!url || !out || !plan) { console.log('node tools/strip.mjs <url> <out.png> <plan> [crop w:h:x:y]'); process.exit(2); }
@@ -28,29 +29,23 @@ try {
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   const box = await canvas.boundingBox();
   let flat = 0;
+  const cur = { gun: 'rifle', aim: 90 };
   for (const step of plan.split(/\s+/).filter(Boolean)) {
     const [op, ...a] = step.split('/');
     if (op === 'wait') await page.waitForTimeout(Number(a[0]) * 1000);
     else if (op === 'key') await page.keyboard.press(a[0]);
-    else if (op === 'gun') {
-      await page.keyboard.press('KeyX');
-      await page.keyboard.press({ rifle: 'Digit1', pistol: 'Digit2', shotgun: 'Digit3' }[a[0]]);
-    } else if (op === 'aim') {
-      const want = Number(a[0]);
-      const now = () => page.evaluate(() => Math.round((globalThis.jpDebug.pad().aim * 180) / Math.PI));
-      let key = 'ArrowLeft', last = await now();
-      for (let i = 0; i < 80 && Math.abs(want - last) > 1; i++) {
-        await page.keyboard.press(key);
-        const d = await now();
-        if (Math.abs(want - d) > Math.abs(want - last)) key = key === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
-        last = d;
-      }
-    } else if (op === 'fire') {
+    else if (op === 'gun') cur.gun = a[0];
+    else if (op === 'aim') cur.aim = Number(a[0]);
+    else if (op === 'fire') {
+      // The cursor was the muzzle: now a turret (tools/mounted.mjs) with its muzzle there, laid at the aim (90 is level
+      // to the right, so the angle from +x is the aim less 90), its trigger held for the time given.
       const [x0, y0, secs] = a.map(Number);
-      await page.mouse.move(box.x + box.width * x0, box.y + box.height * y0);
-      await page.mouse.down();
+      const g = await page.evaluate(() => ({ w: globalThis.jpGuns.w, ht: globalThis.jpGuns.ht, x0: globalThis.jpGuns.x0, y0: globalThis.jpGuns.y0 }));
+      const m = await mountAt(page, { x: g.x0 + g.w * x0, y: g.y0 + g.ht * (1 - y0), deg: cur.aim - 90, gun: cur.gun });
+      console.log('mount', JSON.stringify({ muzzle_err_px: +m.err.toFixed(2), bore: +m.bore.toFixed(2) }));
+      await page.evaluate(() => globalThis.jpControl.trigger('key', true));
       await page.waitForTimeout(secs * 1000);
-      await page.mouse.up();
+      await page.evaluate(() => { globalThis.jpControl.trigger('key', false); globalThis.jpControl.choose('cursor'); });
     } else if (op === 'shot') {
       const f = out.replace(/\.png$/, `-${shots.length}.png`);
       await canvas.screenshot({ path: f });

@@ -2,15 +2,25 @@
 //! and drawing; rectangles fitted to it are only for contact. Static ground is the anchored world pixels, as
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
+mod damage;
+#[cfg(test)]
+mod driven_tests;
 mod edit;
+mod hit;
 mod late;
 mod mask;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;
+mod turret;
+mod vehicle;
 
+pub use damage::Damage;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
+pub use hit::Hit;
 pub use mask::{Mask, MassProps, Rect, rects};
+pub use turret::{TURRET, TurretSpec};
+pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
 
 use jp_base::dmath::{DEG, tan};
 use jp_base::hash::StateHasher;
@@ -25,7 +35,41 @@ pub struct Body {
     pub id: u32,
     pub mask: Mask,
     pub mass: MassProps,
+    /// How many times its mask has been edited under this id (`Bodies::edit`, `Bodies::damage`): what draws it from
+    /// a cache keyed by id rebuilds when this changes.
+    pub edits: u32,
     handle: RigidBodyHandle,
+    /// A driven body follows this and nothing pushes it (pixel-game-4#252).
+    path: Option<Path>,
+}
+
+impl Body {
+    /// Whether the body is kinematic: it follows its path, and forces, contacts and the matter's push do not move it.
+    pub fn driven(&self) -> bool {
+        self.path.is_some()
+    }
+}
+
+/// A sine stroke for a driven body: its frame's origin at `origin_m + stroke_m sin(2 pi t / period_s)`, t counted in
+/// rigid steps since the body was added, so the path is the same every run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Path {
+    pub origin_m: [f32; 2],
+    pub stroke_m: [f32; 2],
+    pub period_s: f32,
+    steps: u32,
+}
+
+impl Path {
+    pub fn new(origin_m: [f32; 2], stroke_m: [f32; 2], period_s: f32) -> Path {
+        Path { origin_m, stroke_m, period_s, steps: 0 }
+    }
+
+    /// Where the origin is after `steps` steps of `dt` seconds.
+    pub fn at(&self, steps: u32, dt: f32) -> [f32; 2] {
+        let k = (std::f64::consts::TAU * f64::from(steps) * f64::from(dt) / f64::from(self.period_s)).sin() as f32;
+        [self.origin_m[0] + self.stroke_m[0] * k, self.origin_m[1] + self.stroke_m[1] * k]
+    }
 }
 
 /// Where a body is: its frame's origin in metres, the frame's rotation as cosine and sine, and its motion.
@@ -57,6 +101,8 @@ pub struct Bodies {
     ground: BTreeMap<ChunkKey, (u64, Vec<ColliderHandle>)>,
     /// The world revision the ground colliders were built from.
     ground_revision: Option<u64>,
+    /// The collider count and ground revision the CCD solver's fixed-target list was last cleared at.
+    ccd_seen: (usize, Option<u64>),
     /// Bodies given a force this tick, cleared after the step. Only these are touched mutably: rapier counts every
     /// body taken mutably as modified and revisits it in the next step, which made 2,000 sleeping bodies cost.
     forced: Vec<RigidBodyHandle>,
@@ -64,6 +110,10 @@ pub struct Bodies {
     index: HashMap<RigidBodyHandle, usize>,
     /// Bodies added since the last step: the solver's awake set takes them in only during the step.
     fresh: Vec<RigidBodyHandle>,
+    /// Driven machines (vehicle.rs): each one's parts, its track colliders' belts, and loose-ground traction to push.
+    vehicles: Vec<vehicle::Vehicle>,
+    belts: HashMap<ColliderHandle, vehicle::Belt>,
+    pending: Vec<(u32, [f32; 2])>,
 }
 
 impl Default for Bodies {
@@ -74,9 +124,13 @@ impl Default for Bodies {
             next_id: 0,
             ground: BTreeMap::new(),
             ground_revision: None,
+            ccd_seen: (0, None),
             forced: Vec::new(),
             index: HashMap::new(),
             fresh: Vec::new(),
+            vehicles: Vec::new(),
+            belts: HashMap::new(),
+            pending: Vec::new(),
         }
     }
 }
@@ -93,18 +147,23 @@ fn materials_in(ids: &[u16]) -> Vec<u16> {
     seen
 }
 
+/// The rectangles covering the cells of a w by h frame where `inside` holds, as a compound's parts, metres.
+pub(crate) fn cuboids(s: f32, w: i32, h: i32, inside: impl Fn(i32, i32) -> bool) -> Vec<(rapier2d::math::Pose, SharedShape)> {
+    rects(0, 0, w, h, inside)
+        .into_iter()
+        .map(|r| {
+            let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
+            let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
+            (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
+        })
+        .collect()
+}
+
 /// One compound collider per material: each keeps its own friction and restitution.
 fn colliders(table: &Table, s: f32, w: i32, h: i32, cells: &[u16]) -> Vec<Collider> {
     let mut out = Vec::new();
     for m in materials_in(cells) {
-        let shapes: Vec<(rapier2d::math::Pose, SharedShape)> = rects(0, 0, w, h, |x, y| cells[(y * w + x) as usize] == m)
-            .into_iter()
-            .map(|r| {
-                let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
-                let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
-                (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
-            })
-            .collect();
+        let shapes = cuboids(s, w, h, |x, y| cells[(y * w + x) as usize] == m);
         let (mu, e) = friction(table, m);
         out.push(ColliderBuilder::compound(shapes).density(0.0).friction(mu).restitution(e).build());
     }
@@ -116,7 +175,17 @@ impl Bodies {
     pub fn add(&mut self, table: &Table, settings: &Settings, mask: Mask, x_m: f32, y_m: f32, launch: Launch) -> Option<u32> {
         let pose = Pose { x_m, y_m, cos: 1.0, sin: 0.0, vx_m_s: launch.vx_m_s, vy_m_s: launch.vy_m_s, spin_rad_s: launch.spin_rad_s, sleeping: false };
         let id = self.next_id;
-        self.insert(table, settings, mask, pose, id)?;
+        self.insert(table, settings, mask, pose, id, None)?;
+        self.next_id += 1;
+        Some(id)
+    }
+
+    /// Adds a driven body (kinematic, rapier's position-based kind) that follows `path` from the first step: nothing
+    /// moves it, and it moves the matter as an infinitely heavy body does. Its frame's origin starts at the path's.
+    pub fn add_driven(&mut self, table: &Table, settings: &Settings, mask: Mask, path: Path) -> Option<u32> {
+        let pose = Pose { x_m: path.origin_m[0], y_m: path.origin_m[1], cos: 1.0, sin: 0.0, vx_m_s: 0.0, vy_m_s: 0.0, spin_rad_s: 0.0, sleeping: false };
+        let id = self.next_id;
+        self.insert(table, settings, mask, pose, id, Some(path))?;
         self.next_id += 1;
         Some(id)
     }
@@ -124,7 +193,7 @@ impl Bodies {
     /// Puts back a saved body under its own id, rotated and moving as saved (ADR 0031). The contact solver's caches
     /// start empty, so a restored pile matches the saved one in pose, not bit for bit in the steps after.
     pub fn restore(&mut self, table: &Table, settings: &Settings, id: u32, mask: Mask, pose: Pose) -> Option<()> {
-        self.insert(table, settings, mask, pose, id)?;
+        self.insert(table, settings, mask, pose, id, None)?;
         self.next_id = self.next_id.max(id + 1);
         Some(())
     }
@@ -134,19 +203,23 @@ impl Bodies {
         self.next_id = self.next_id.max(id);
     }
 
-    fn insert(&mut self, table: &Table, settings: &Settings, mask: Mask, p: Pose, id: u32) -> Option<()> {
+    fn insert(&mut self, table: &Table, settings: &Settings, mask: Mask, p: Pose, id: u32, path: Option<Path>) -> Option<()> {
         let s = settings.pixel_size_m;
         let mass = mask.mass(table, f64::from(s));
         if mass.mass_kg <= 0.0 {
             return None;
         }
         let props = MassProperties::new(Vector::new(mass.com_m[0] as f32, mass.com_m[1] as f32), mass.mass_kg as f32, mass.inertia_kg_m2 as f32);
-        let rb = RigidBodyBuilder::dynamic()
-            .translation(Vector::new(p.x_m, p.y_m))
-            .linvel(Vector::new(p.vx_m_s, p.vy_m_s))
-            .angvel(p.spin_rad_s)
-            .sleeping(p.sleeping)
-            .additional_mass_properties(props);
+        let rb = if path.is_some() {
+            RigidBodyBuilder::kinematic_position_based().translation(Vector::new(p.x_m, p.y_m)).can_sleep(false)
+        } else {
+            RigidBodyBuilder::dynamic()
+                .translation(Vector::new(p.x_m, p.y_m))
+                .linvel(Vector::new(p.vx_m_s, p.vy_m_s))
+                .angvel(p.spin_rad_s)
+                .sleeping(p.sleeping)
+                .additional_mass_properties(props)
+        };
         let handle = self.world.insert_body(rb);
         if (p.cos, p.sin) != (1.0, 0.0)
             && let Some(rb) = self.world.bodies.get_mut(handle)
@@ -160,7 +233,7 @@ impl Bodies {
         if !p.sleeping {
             self.fresh.push(handle);
         }
-        self.bodies.push(Body { id, mask, mass, handle });
+        self.bodies.push(Body { id, mask, mass, edits: 0, handle, path });
         Some(())
     }
 
@@ -330,6 +403,14 @@ impl Bodies {
         }
         let s = settings.pixel_size_m;
         self.sync_ground(world, table, s);
+        // rapier 0.35.3 rebuilds the CCD solver's list of fixed colliders only in a step where a fast body is active, so
+        // ground removed while none was leaves dead handles in it and the next shell panics indexing one. Clear it
+        // whenever the colliders or the ground changed.
+        let seen = (self.world.colliders.len(), self.ground_revision);
+        if seen != self.ccd_seen {
+            self.ccd_seen = seen;
+            self.world.ccd_solver = CCDSolver::new();
+        }
         let p = &mut self.world.integration_parameters;
         p.dt = dt;
         // Lengths in metres (length_unit 1), tolerances from the pixel: what the eye can see is the scale.
@@ -346,8 +427,18 @@ impl Bodies {
         p.max_ccd_substeps = settings.bodies.max_ccd_substeps as usize;
         self.mark_bullets(s, dt);
         self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
-        let seams = seams::Seams { world, pixel_m: s };
-        self.world.step_with_events(&seams, &());
+        self.drive_vehicles(dt);
+        for b in &mut self.bodies {
+            if let Some(path) = &mut b.path {
+                path.steps += 1;
+                let at = path.at(path.steps, dt);
+                if let Some(rb) = self.world.bodies.get_mut(b.handle) {
+                    rb.set_next_kinematic_translation(Vector::new(at[0], at[1]));
+                }
+            }
+        }
+        let hooks = vehicle::Hooks { seams: seams::Seams { world, pixel_m: s }, belts: &self.belts };
+        self.world.step_with_events(&hooks, &());
         self.fresh.clear();
         for h in self.forced.drain(..) {
             if let Some(rb) = self.world.bodies.get_mut(h) {

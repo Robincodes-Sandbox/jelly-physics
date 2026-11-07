@@ -35,8 +35,9 @@ function call(fn, text, ...args) {
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const toml = (v) => (v === null ? '""' : Array.isArray(v) ? `[${v.join(', ')}]` : typeof v === 'string' ? JSON.stringify(v) : String(v));
-const shown = (v) => (v === undefined || v === null ? '' : Array.isArray(v) ? v.join(', ') : String(v));
+const isTable = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const toml = (v) => (v === null ? '""' : Array.isArray(v) ? `[${v.join(', ')}]` : isTable(v) ? `{ ${Object.entries(v).map(([k, x]) => `${k} = ${toml(x)}`).join(', ')} }` : typeof v === 'string' ? JSON.stringify(v) : String(v));
+const shown = (v) => (v === undefined || v === null ? '' : Array.isArray(v) ? v.join(', ') : isTable(v) ? Object.entries(v).map(([k, x]) => `${k} ${shown(x)}`).join('; ') : String(v));
 const mat = (name) => schema.materials.find((m) => m.name === name);
 const field = (key) => schema.fields.find((f) => f.key === key);
 // The rows switched on with something changed, in table order, as [name, values].
@@ -192,14 +193,15 @@ function fields() {
 function fieldRow(m, r, f) {
   const changed = !!r && f.key in r.values;
   const now = changed ? r.values[f.key] : m.values[f.key];
+  if (f.kind === 'table') return tableRow(m, r, f, changed, now);
   const row = el('div', { className: `ed-f${changed ? ' chg' : ''}` });
   row.dataset.field = f.key;
   const why = el('div', { className: 'why' });
   let input;
-  if (f.kind === 'choice') {
+  if (f.kind === 'choice' || f.kind === 'bool') {
     input = el('select', {});
     if (!m.required.includes(f.key)) input.append(el('option', { value: '', textContent: 'unset' }));
-    for (const c of f.choices) input.append(el('option', { value: c, textContent: c }));
+    for (const c of f.kind === 'bool' ? ['true', 'false'] : f.choices) input.append(el('option', { value: c, textContent: c }));
     input.value = shown(now);
     input.onchange = () => commit(f, input.value, row, why);
   } else {
@@ -225,8 +227,35 @@ function fieldRow(m, r, f) {
   return row;
 }
 
+// An inline table (pore water, wetting): an input a part, each its own kind; a part left empty is left out, and every
+// part empty takes the key out. The whole table is checked as one value, as the file writes it.
+function tableRow(m, r, f, changed, now) {
+  const row = el('div', { className: `ed-f ed-t${changed ? ' chg' : ''}` });
+  row.dataset.field = f.key;
+  const why = el('div', { className: 'why' });
+  const reset = el('button', { className: 'rs', textContent: 'reset', title: `back to ${shown(m.values[f.key]) || 'unset'}`, onclick: () => { delete r.values[f.key]; tidy(store.rows); save(); render(); } });
+  reset.style.visibility = changed ? 'visible' : 'hidden';
+  row.append(el('span', { className: 'k', textContent: f.key, title: f.key }), el('span', {}), reset);
+  for (const p of f.choices) {
+    const input = el('input', { type: 'text', value: shown(now?.[p.key]), placeholder: 'unset', title: p.range, spellcheck: false });
+    input.dataset.part = p.key;
+    input.onchange = () => {
+      const t = input.value.trim();
+      const pv = t === '' ? { v: undefined } : parse({ ...p, key: `${f.key}.${p.key}` }, { required: [], values: {}, family: m.family }, t);
+      if (pv.error) { row.classList.add('bad'); why.textContent = pv.error; return; }
+      const next = { ...(isTable(now) ? now : {}) };
+      if (pv.v === undefined) delete next[p.key]; else next[p.key] = pv.v;
+      commit(f, Object.keys(next).length ? next : '', row, why);
+    };
+    row.append(el('span', { className: 'k p', textContent: p.key, title: p.range }), input, el('span', { className: 'u', textContent: p.unit }));
+  }
+  row.append(el('span', { className: 'd', textContent: `default ${shown(m.values[f.key]) || 'unset'}${f.range ? `; ${f.range}` : ''}` }), why);
+  return row;
+}
+
 // A typed value as its kind: { v }, { v: null } to take an optional key out, { v: undefined } for no change, or { error }.
 function parse(f, m, raw) {
+  if (isTable(raw)) return { v: raw };
   const t = String(raw).trim();
   if (t === '') {
     if (m.required.includes(f.key)) return { error: `${f.key} is required for a ${m.family}` };
@@ -239,6 +268,7 @@ function parse(f, m, raw) {
     const c = hex ? [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) : t.replace(/^\[|\]$/g, '').split(/[\s,]+/).map(Number);
     return c.length === 3 && c.every((x) => Number.isInteger(x) && x >= 0 && x <= 255) ? { v: c } : { error: `${f.key} is r, g, b (each 0 to 255) or #rrggbb` };
   }
+  if (f.kind === 'bool') return t === 'true' || t === 'false' ? { v: t === 'true' } : { error: `${f.key} is true or false` };
   return { v: t };
 }
 

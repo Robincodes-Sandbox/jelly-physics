@@ -24,6 +24,8 @@ for blk in toml:
             k = k.strip()
             if k in ('density_kg_m3', 'friction_angle_deg', 'cohesion_pa', 'youngs_modulus_pa'):
                 props[k] = float(v.split('#')[0].strip())
+if M.get('cohesion_pa') is not None:
+    props['cohesion_pa'] = M['cohesion_pa']
 PHI = props.get('friction_angle_deg', 0.0)
 R = {'material': mat, 'props': props}
 

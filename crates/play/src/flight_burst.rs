@@ -32,6 +32,7 @@ impl Flight {
         blast.fragment_j = kinetic_j;
         if w_kg > 0.0 {
             blast.air_j -= kinetic_j;
+            crate::blast::push(m, (at[0], at[1]), w_kg, blast.air_j, &mut blast);
         } else {
             blast.energy_j = kinetic_j;
         }
@@ -68,11 +69,11 @@ impl Flight {
                     x: at[0],
                     y: at[1],
                     v: [inherited[0] + sign * relative[0], inherited[1] + sign * relative[1]],
-                    slow: 1.0,
                     mass_kg: mass_kg as f32,
                     diameter_m: gun.frag_diameter_mm * 1e-3,
                     age_s: 0.0,
                     wet: Wet::default(),
+                    host: None,
                 });
             }
         }

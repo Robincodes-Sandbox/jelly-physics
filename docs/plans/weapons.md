@@ -153,47 +153,45 @@ rise to is a guessed shared `waterTop`.
 Scorch (#146): the 4-bit level in the material word was cleared whenever a region slept or woke (sleep.wgsl) and when a
 liquid's density changed (heat.wgsl); those masks now keep bits 24 to 27.
 
-### RPG: real forces in a six-metre world (#186, #174; design 1a)
+### RPG: real forces in a six-metre world (#186, #174; design 1a, as built)
 
-Decision before code, 5 Nov: replace the hover motor with axial thrust, aero stability and pitch, on an explicitly
-slowed physical clock. The [Czech Army's RPG-7V data](https://acr.mo.gov.cz/technika-a-vyzbroj/pechotni/-pancerovka-rpg-7-rpg-7v-89696/)
-gives 2.2 kg, a 0.925 m complete round, an 85 mm warhead and 120 m/s launch (the often quoted 115 m/s is an
-approximation). It crosses our 6.12 m box in 0.051 s before an approximately 11 m motor-lighting point. Slowdown
-alone does not shorten that distance. The current row's 5 m/s, 4 g fuel and `holds_weight` are being replaced.
+As built, 6 Nov (#186): the round at its real numbers on the world tick, with no slowdown, no hover and no fudged
+box view (the 5 Nov plan of a 24x slowed physical clock was dropped with #217). The [Czech Army's RPG-7V
+data](https://acr.mo.gov.cz/technika-a-vyzbroj/pechotni/-pancerovka-rpg-7-rpg-7v-89696/) and the RPG-7 manual (S8 in
+objects.md) give 2.2 kg, 0.925 m, 85 mm and 120 m/s; at that speed it crosses the 6.12 m box in three ticks and goes
+off at the edge (#174) before its motor lights about 17 m out. That is the true picture at 1.5 cm; the 15 cm world
+(#223) is where its flight shows. The flight itself is tested natively in an open sky up to 600 m long
+(`crates/play/tests/rpg.rs`), against the manual's tables.
 
-| quantity | initial value / unit | provenance or explicit choice |
+| quantity | value | provenance or explicit choice |
 |---|---|---|
-| launch mass / speed | 2.2 kg / 120 m/s | Czech Army data above; mask includes represented occupied volume |
-| length / largest diameter | 0.925 m / 0.085 m | same; rasterise true silhouette, replace the one-third drawing |
-| slowdown | 24, dimensionless | GAME CHOICE: 5 m/s visible at launch, about 1.2 s across if unpowered |
-| physical time step | game dt / slow, s | GAME CHOICE: gravity, motor and aero share this clock; no hover force |
-| motor ignition | 0.004 s physical | GAME CHOICE: about 0.48 m or 0.096 s of play after launch; shortened from ~11 m |
-| target drag-off burnout speed | 300 m/s | model target from the brief, not a newly verified motor measurement |
-| effective exhaust speed | 1960 m/s | MODEL CHOICE, Isp about 200 s; no verified PG-7V motor curve found |
-| propellant mass | 0.193041 kg, derived | `2.2 * (1-exp(-(300-120)/1960))`; quantise once to matter units |
-| burn duration | 0.4 s physical | MODEL CHOICE pending primary motor data; 9.6 s of play at slow 24 |
-| thrust / impulse | about 946 N / 378 N s | derived from chosen mass flow and exhaust speed, not measured PG-7V values |
-| axial Cd | 0.5 | MODEL CHOICE: [NASA rocketry guide](https://www.nasa.gov/wp-content/uploads/2023/11/sl-video-instruction-book.pdf?emrc=c0e719) uses this estimate; not measured PG-7V Cd |
-| CP behind mask CG | 0.15 m | MODEL CHOICE; [NASA stability](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/rocket-stability/) gives the restoring relation, not this dimension |
-| normal-force slope | 2 / rad | MODEL CHOICE, tune only against recorded decay/weathercocking, not a fake path wave |
-| tip-off / thrust error | at most 2 deg/s / 0.15 deg | GAME CHOICES, deterministic seed stream; pitch only, no 3D roll |
-| guidance | at most 3 deg/s and 10% fin authority | GAME CHOICE: the real round is unguided; torque, not a position correction |
-| self-destruct | 4.5 s physical | GAME CHOICE within [VMZ VP-7M](https://vmz.bg/en/production/fuzes-igniters-and-pyro-delay-mechanisms/vzrivatel-vp-7m)'s 3.5–8 s range; retire world exits with mass counted |
-| impact fuze default | delay, 0.010 s physical | GAME CHOICE for a buried burst; real piezo nose/base initiates at impact |
-| soot / chemical energy | 0.01 kg/kg / 5 MJ/kg | MODEL CHOICES pending primary propellant data; account all burnt mass, heat and jet energy |
+| launch mass / speed | 2.2 kg / 120 m/s | S8 appendix 1, Czech Army data |
+| length / largest diameter | 0.925 m / 0.085 m | same; the mask is the full-size ogive and cylinder |
+| motor delay / burn | 0.14 s / 0.5 s | S9 (Lovi): lights 15–20 m out, burns 0.4–0.6 s; 0.14 s at 120 m/s is 16.7 m |
+| burn-out speed | 300 m/s | S8 (maximum speed); 298.5 m/s measured, burn-out 125 m out, active section 107.5 m (S9: 100–120 m) |
+| effective exhaust speed | 1960 m/s | MODEL CHOICE, Isp about 200 s for double-base |
+| propellant mass | 0.232 kg | calibrated in rpg.rs for 300 m/s at burn-out against this drag; Tsiolkovsky alone would give 339 m/s |
+| axial Cd | 0.9 on the 85 mm section | fitted to S8's mean trajectory heights (appendix 3): RMS 0.18 m over 24 heights, sights 2–5 |
+| CP behind launch CG | 0.15 m | MODEL CHOICE; burning propellant from the tail moves the CG forward and lengthens the lever |
+| normal-force slope / crossflow Cd | 2 per rad / 1.2 | Jorgensen's slender-body form (NASA TR R-474); slope a model choice, 1.2 a cylinder across subsonic flow |
+| tip-off | up to 2 deg/s | GAME CHOICE, one draw per round |
+| thrust error | up to 0.021 deg (0.00036 rad) | calibrated: the effective error that gives S8's vertical dispersion; the real round spins and averages its misalignment, a pitch-only round cannot, and the 5 Nov plan's 0.15 deg would scatter about seven times the real spread |
+| guidance | none | the real round is unguided; dropped |
+| self-destruct | 4.5 s | GAME CHOICE within VMZ VP-7M's 3.5–8 s |
+| impact fuze | delay, 0.010 s | GAME CHOICE for a buried burst |
+| soot / chemical energy | 0.01 kg/kg / 5 MJ/kg | MODEL CHOICES, from memory, unchecked |
+| rate | 0.1 a second held | S8: 4–6 aimed shots a minute |
 
-This clock preserves physical gravitational drop: an unpowered level crossing drops about 1.28 cm in 0.051 physical
-seconds, displayed over about 1.22 s. Keeping full game-time gravity would drop it about 7.3 m instead, requiring
-the old invented lift. Launcher/bullet slowdown semantics remain as documented under #178 until separately changed.
-Burnout occurs outside a normal level shot's box, so the rocket-equation test uses an unbounded test world; the
-in-box film must show ignition and acceleration, not falsely claim full burnout. Self-destruct also tests a large
-world; an exiting in-box round is explicitly retired. A shorter burn would need a new labelled row choice.
+Measured against the manual (rpg.rs, release build): crosswind 4 m/s deflects it upwind 1.42, 3.85, 6.05, 7.97 and 9.55
+m at 100–500 m against S8's 1.4, 2.7, 4.1, 5.5 and 6.9 (100 m matches; beyond it the model drifts about 1.4x, a known
+gap kept in the test; the real round rolls and the manual's figure is a rounded rule). 20 shots: vertical SD 0.12, 0.37,
+0.62, 0.86 and 1.11 m against S8's 0.30, 0.44, 0.59, 0.74 and 1.04 (E / 0.6745); at 100 m the model is tighter.
 
-Thrust follows the object's axis, not its velocity. Relative wind comes from the air grid at the object; drag is
-`rho Cd A |v_air-relative|² / 2`, normal force acts at CP, damping opposes pitch rate. Fins restore a disturbance and
-weathercock the nose into a crosswind. The seeded fixed thrust error and launch tip-off cause the wavering. Guidance
-adds a small capped torque toward the captured aim point. Fuel removal changes mask mass/CG/inertia; exhaust owns
-the removed mass and opposite momentum. Booster/backblast balances the shot, giving zero net mount recoil.
+Thrust follows the object's axis, turned off it by the round's thrust error, and acts at the nozzle, the mask's tail.
+The air's forces come from `aero.rs`: drag along the air-relative velocity, normal force at the CP, pitch damping
+against the spin; the relative wind is the air grid's, sampled at the object with its heat exchange. They act only
+while the mask is in the air; thrust acts in matter too. Fuel removal changes mask mass, CG and inertia; the exhaust
+owns the removed mass. The pitch is the only rotation: no 3D roll.
 
 The real [piezo nose/base fuze](https://www.gichd.org/fileadmin/user_upload/Explosive_Ordnance_Guide_for_Ukraine__GICHD_-_Third_edition__v06_WEB.pdf)
 is for surface initiation/HEAT stand-off; no checked microsecond latency is claimed here. VMZ's VP-7M specifies

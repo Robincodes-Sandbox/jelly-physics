@@ -204,3 +204,150 @@ Mud, soil and sand share one saturation field later (not this branch).
 3. #162 H0: the case measures already cover KE (`ke_j`), the speed bound (`speed_max`), churn at rest (`moving`),
    voids (`voids`) and inversion (`layer_order`); void births/deaths and energy-without-input are only in
    tools/pockets-map.py so far.
+
+## #182 liquids through sand at Darcy's speed: hand-over (branch `darcy`, worktree `~/Projects/pixel-game-4-darcy`)
+
+Brief: `docs/plans/round-two-claude.md` section 5. Rules: `docs/codex/2026-11-05-sol-objects.md` "Rules".
+
+- Harness: `cargo run --release -p jp-harness --features gpu --example darcy [water|lava]-[down|side]-<head px> ...`
+  (no args: water down 20 and 80, side 20 and 80, lava down 20 and side 20). Dry 40 px sand bed in a 120 px column
+  with a pond on it, or a 30 px bed under a lid fed sideways from a reservoir through a grate; 1 s settle, 30 s run.
+  Every tick to `target/darcy/<case>.csv`; at the end F (liquid depth through the face) against Green-Ampt with no
+  suction (porosity 0.4) and K = k rho g / mu; stills to `~/Movies/jelly-darcy/`. Run it through gpuwait as
+  `target/release/examples/inspect-darcy` (a copy) so other agents' gpuwait sees it: `/tmp/darcy-run.sh`-style.
+- Cases now also `water-pile-<s>` (Robin's heap over a hole, tapped; `DARCY_DROP` sets the tap's height, default
+  40 px) and `lava-under-<px>` (a lava pool with a heap placed on it). Over a shelf `sand_out_n` is sand through the
+  hole. Pours spawn one whole row every third tick (`pour_rows` drops fractions: 20 rows/s poured nothing).
+- Measured, 30 s (target/darcy/*.before.csv, *.after1.csv; F is liquid in sand-majority bins as a depth):
+
+  | case | K m/s | Green-Ampt F | F before | front before | F after PIC | front after | notes |
+  |---|---|---|---|---|---|---|---|
+  | water-pour-4 | 8.24e-5 | 30 mm | 1.1 mm | 8 px in 1 s | 0.5 mm | 5 px peak, 1 at end | the impact shot (0.12 m/s) cut; then pushed back out |
+  | water-pour-8 | | 41 mm | 1.1 mm | 8 | 0.4 mm | 2 | |
+  | water-side-20 / 80 | | 34 / 55 mm | 1.0 / 3.0 mm | 1 / 3 | 0.5 / 2.0 mm | 1 / 2 | |
+  | water-down-20 | | 26 mm | 0 | 0 | | | placed at rest: asleep, no pore cell forms |
+  | water-pile-4 | | | | 50 px in 2 s | | 49 | 1714 / 1706 of 1920 out of the hole, before / after |
+  | lava-pour-4 | 7.4e-10 | 0.08 mm | 4.6 mm | 40 (whole bed) | 4.4 mm | 40 | lava and sand swap places during the pour |
+  | lava-hole-4 | | 0.08 mm | 3.8 mm | 40 | 3.3 mm | 40 | 1271 / 1157 lava out of the hole |
+  | lava-side-20 | | 0.10 mm | 2.0 mm | 2 | 1.5 mm | 7 | |
+  | lava-under-12 | | | 0 | 0 | | | placed under a heap it stays put |
+
+- Done: harness; `g2p.wgsl` liquid in a pore cell takes the grid velocity (PIC, no FLIP), so it carries no momentum
+  of its own through the grains; its only motion relative to them is the Darcy slip. This removes the impact shot
+  (water front 8 px in the first second to 5, ending at 1) and changes nothing else measured. Gate not yet run on it.
+- Found, not yet fixed:
+  1. Water's bulk infiltration is about zero, not Darcy's: a liquid particle among grains adds a pixel of volume
+     (stage 0), so the volume correction pushes it back out. Only the wetting step (absorption) can fix that.
+  2. Robin's pile over a hole: controls run. Dry (`water-pile-0`) no sand goes through the hole in 30 s. Tapped from
+     4 px up (`DARCY_DROP=4`, about 0.5 m/s, no jet) the water still reaches the hole: front 37 px at 2 s, 1183
+     liquid and 596 sand through it by 4 s, 1673 of 1920 by 30 s. So it is not jet erosion: the water takes the
+     heap's strength away and core and water drain through together, the same failure as 3.
+  3. Lava swaps with the bed during a pour (sand parcels at 1600 kg/m3 float on 2700), not through FLIP. Suspect:
+     friction.wgsl `column` sets `wet` for every cell below the first liquid in a column, at once, with u at the
+     reference (water) density: pore pressure as if the bed were already saturated, at any permeability. Next: gate
+     `wet` on the cell being a pore cell (that is friction.wgsl, the cohesion agent's ground: agree it first), measure.
+- Tried and reverted: the `wet` gate in friction.wgsl `column` (coordinator-approved, minimal):
+  `if (!g) { wet = true; } else if (!pore_liquid(c)) { wet = false; u = 0.0; }`, so a dry grain cell under liquid
+  bears its full weight with no pore pressure. It changed nothing measured: water-pile-4 out 1687 (was 1706), front
+  49; lava-pour-4 F 5.5 mm (was 4.4), front 40; lava-hole-4 out 1249 (was 1157). So the dry bed below is not what
+  fails. What the 1 s still shows: the tap fills a crater and the crater's floor goes down about 22 px/s. Only the
+  one cell at the floor has liquid in it, and there `wet` is right: under the water column p - u is about 0, so that
+  layer has no strength and the flow over it carries it away, one layer after another. Even the "gentle" tap leaves
+  the nozzle at 0.9 m/s (`pour_rows` gives rows_per_s * s), well over sand's critical scour speed (0.2-0.3 m/s), so
+  scour is real; the rate is not.
+- Next, in order:
+  1. Look at the crater floor cell: is it granular, pore, or liquid-majority with suspended grains? Is the floor
+     carried by the liquid's grid velocity (a liquid-majority cell gives its grains no friction at all)?
+  2. Where the floor is a pore cell under a liquid column, the effective stress should come from the surface load
+     until the liquid has infiltrated: u at Darcy's rate, not at once. That needs a per-cell infiltration state, which
+     is the wetting step (stage 1). Likely the real fix for both the pile and the lava.
+  3. Then the tests (water flux at two heads under Green-Ampt, lava F under 5x its Green-Ampt, mass exact), the after
+     stills, the gate, the web build and the viewers.
+- Stopped at the weekly hard cap (95 %), 5 Nov. Run artefacts: target/darcy/*.after1.csv (PIC); the after2 (wet gate)
+  run was cut at lava-hole-4.
+
+### The wetting step (#160 stage 1), written up, not built (it needs job 4, #183's settled cohesion)
+
+What Robin asked for: sand holding 5 to 15 % water by volume at field capacity, turning damp and cohesive. The full
+design is `docs/adr/draft-pore-water.md` (stages 1, 2 and 4); this is the order and the joins with what #182 built.
+
+1. **State.** A saturation S in [0, 1] of the pore volume per grain particle, in `State.w` (16 bits of mass units;
+   grains never boil, so the word is free on them; check every reader of `w` gates on a liquid first). The pore
+   fluid's id in 8 bits of `State.s`. Porosity n per row (`porosity` on granular rows: sand 0.43, Carsel and Parrish
+   1988). Water content theta = n S: field capacity 0.05 to 0.15 for sand is S 0.12 to 0.35.
+2. **Absorption, once a tick, not per substep.** A liquid particle in a pore cell (the cells #182 already marks:
+   grain-majority with liquid, `gsum` part 4) is taken into the cell's grains when their summed room
+   sum (1 - S) n V covers its volume, at no more than the Green-Ampt rate f = K (1 + psi_f dtheta / F) (psi_f 4.95 cm,
+   Rawls 1983; F from the cell column's mean S below). Mass exact by the #149 running balance: the particle retires
+   whole, its mass units go into S of the cell's grains in integer units; the liquid count falls by exactly what
+   the grains' S sum rises. This removes stage 0's extra volume (a liquid particle among grains stops being a
+   particle), which is what turns flats/gravel-summit, water-on-sleeping-island and cross-grain-sub back.
+3. **Drainage to field capacity.** Above S_fc the cell's surplus moves to the cell below at K(S) (Mualem-van
+   Genuchten, alpha 14.5 /m, n_vg 2.68); at or below S_fc it stays. A grain at S = 1 with a pore cell under it full
+   releases liquid as a particle at its top face (stage 3, needs the GPU spawn path shared with #158).
+4. **Damp and cohesive: this is where job 4 comes in.** Capillary cohesion c(S): zero dry, about 1 kPa from a few %
+   to most of saturation, zero at S = 1 (Richefeu et al. 2006). It enters the friction bound exactly as `cohesion_pa`
+   does, per grain mass in `gsum` part 3, so it waits on #183: until cohesion of a few kPa settles instead of creeping
+   (#140), damp sand would jitter. Once job 4 has soil at a sourced damp cohesion that rests, sand's c(S) uses the
+   same path with S read per grain.
+5. **Weight and look.** Grain density 1600 + n 1000 S (saturated 2030 kg/m3); the effective-stress column
+   (`friction.wgsl` `column`) reads pore pressure where S = 1. Colour darkened by S (Lekner and Dorf 1988).
+
+Case to judge it: water ponded on a dry sand bed (`darcy` example, `water-down-20`): infiltrated depth within 30 % of
+Green-Ampt with suction (2.6 cm at 30 s with psi 0; more with psi_f), mass exact; a wetted column drains to theta
+0.05-0.15 and a damp heap stands steeper than dry (repose up 10 to 30 degrees) and rests.
+
+### 5 Nov continuation: crater-floor measurements; #182 still WRONG
+
+Master cd050b6 merged into `darcy`; master itself is untouched. Rebuild the example before each comparison: the
+inherited executable still contained the reverted wet-column gate and gave 1687 water out, not the source's 1706.
+
+`DARCY_PROBE=1` now writes `<case>-cells-<second>s.csv` alongside the tick series. `GpuMatter::pore_cells()` reads
+the actual last friction assembly (no extra simulation pass): total and grain mass in reference pixels, the pore
+mask, effective projected pressure and grain weight. Grain laws are meaningful only in grain-majority cells;
+non-granular cells retain unused law words from an earlier assembly. In the central crater strip x=202..212, at
+1 s one of two mixed grain-bearing cells is liquid-majority, at 2 s four of ten are. Those cells have no cell
+friction law; their grains move with the liquid field. Their neighbours include true pore cells carrying positive
+grain-weight stress (44 Pa at 1 s; 247-439 Pa at 2 s). The floor is not simply an entire bed with zero strength.
+
+Measured at 30 s, unchanged dry mass and exact particle counts over each judged window:
+
+| candidate | water-pile-4 water out /1920 | water front px | lava-pour-4 F mm | lava F / Green-Ampt | lava front px |
+|---|---:|---:|---:|---:|---:|
+| rebuilt retained PIC baseline | 1706 | 49 | 4.375 | 52.70 | 40 |
+| measured-grain return after matrix check | 1706 | 49 | 4.375 | 52.70 | 40 |
+| vector Darcy driven by mixture-pressure gradient | 1772 | 47 | 5.125 | 61.64 | 40 |
+| vector plus physical 0.4 mm quartz grains | 1711 | 50 | 4.750 | 57.18 | 40 |
+
+All three solver/material experiments are reverted. The measured-grain return cannot explain sand: sand has no
+`grain_diameter_m`, so it never takes that branch. The optional `DARCY_GRAIN_M` diagnostic can reproduce the final
+row without changing data/materials.toml or dry particle mass. Its quartz density is 2650 kg/m3, diameter 0.4 mm
+within medium sand's 0.25-0.5 mm class (USACE sediment properties:
+https://www.hec.usace.army.mil/confluence/rasdocs/d2sd/ras2dsedtr/6.6/model-description/water-and-sediment-properties/sediment-properties).
+
+The vector candidate used q=k/mu(rho*g-grad(p)), with two extra scratch words per cell and no extra dispatch or
+binding. A test executing production WGSL passed two horizontal heads (1 and 2), hydrostatic rest, lava viscosity,
+and a grain matrix. It was still wrong in the complete worlds: the projection's mixture pressure includes grain
+load; it is not an independently solved pore-fluid pressure. Passing the isolated operator did not validate that
+coupling, so neither the candidate nor its isolated test is retained. Darcy's pressure-head law reference:
+https://pubs.usgs.gov/twri/twri3-b2/pdf/twri_3-B2_b.pdf .
+
+Two-head bulk checks also remain WRONG: vector sideways water F 1.0/0.5 mm against 33.9/54.7 mm; placed downward
+water F 0 at both 20 and 80 px heads against 26.0/50.4 mm. A whole free-liquid pixel still adds volume in a pore;
+relative-slip changes do not create pore storage. Lava placed under the heap remains front 0 in every run.
+
+Retained changes in this continuation are diagnostic only: the native pore probe, separate still directories with
+`DARCY_STILLS`, optional physical-grain experiment, and an explicit 50 m/s/nonfinite/substep-cap stop before another
+tick. Existing PIC change 906e054 is retained. No guards, bands, mass or material rows changed. Wetting is still only
+the design above, as requested. The next implementation needs pore volume and a separate fluid-pressure/drag
+coupling; #160 is the dependency. Do not mark #182 fixed or merge it as a drainage fix.
+
+Raw comparisons: `target/darcy/before/`, `target/darcy/vector/`; stills:
+`~/Movies/jelly-darcy/before/`, `after-grain-order/`, `after-vector/`, `measured-grain/`, and final `after/`.
+
+Continuation gate: 191 passed, 0 failed, 3 existing ignored; native and wasm clippy and formatting green.
+
+Review build 4e1e20d: full tools/build-web.sh complete; central tools/branch-viewers.sh darcy published. Viewer-check
+passes on WebGPU (2 substeps, 8.3ms frame), pad-check passes, game-check --no-frames exits 0 with exactly the known
+WRONGs walk, fire-recoil, blast-ground and pool. Final stills in ~/Movies/jelly-darcy/after reproduce 1706 water out
+and lava-under front0; two stills attached to #182. URL: https://pixel-game-4.projects.localhost/b/darcy/ .

@@ -200,6 +200,136 @@ firing the launcher before the rifle or aimed up. With `slow` gone (#217) the ro
 stands either way. game-check: only the known WRONGs (walk, fire-recoil, blast-ground, pool); layout-check ok;
 viewer-check clean; branch viewer 95a640d. Master not fast-forwarded; #184/#207 not moved to review.
 
+**Resolved (overseer, 6 Nov): objects is right, the check was checking the wrong thing.** The #174 rule and breakable
+walls stay; master passed only because its legacy grenade bounced off the box edge. "RT fires a grenade" is an input
+check, so it now asserts the launch: `jpGuns.launched` counts the shots `GpuView::fire` put in flight (non-zero
+momentum), one within 200 ms of RT (b9c6dbb; steps and aim unchanged). pad-check 85/85, viewer-check clean, layout ok
+on /b/objects/. Master had two feedback commits (#215, #230) in robin-feedback.md; merged into objects keeping both
+(0048667). game-check run from the objects tree (its bands, its commit label; it drives `--url`, and
+/b/objects/demo/ imports /b/objects/viewer/, so the cases ran on the objects build; results in that tree's
+gitignored public/harness/data, not on the served /harness/ page): only the known WRONGs. Master fast-forwarded to
+0048667 and pushed; viewer-check clean on https://pixel-game-4.projects.localhost/; #184 and #207 in review.
+
+### 1c: real speed (#217) and grenades in grains (6 Nov, objects agent)
+
+**`slow` is gone (6a4da88).** Every round and mask flies its real speed on the world tick; laws rescaled by tick
+count only (motor-mass 350 to 88 ticks, staircase 240 to 60 and its freeze window 10 to 2), no tolerance widened,
+`SWEEP_STEPS_MAX` still 1024. `slowing_a_gun_leaves_its_hit_as_the_real_rounds` retired with the clock it tested.
+The RPG's `holds_weight` hover went with #186 (below).
+
+The 1b set again at real speed, against /b/objects/ at 6a4da88 (`/tmp/objects-tools/rec1c.sh`, summary
+`/tmp/objects-tools/summ.py`; stills and seed JSON in `~/Movies/jelly-objects/1c-real-*`). All 18 seeds: 360 rows,
+source units equal owned units every tick, retired 0, `sweep_exhausted` 0, no film or capacity limit, no errors.
+
+| run | 1b at 334d99c (4x slowed) | 1c at 6a4da88 (real speed) |
+|---|---|---|
+| slope 10, low | burst t107 in the right-wall corner | crosses the 6 m box in 4 ticks: contact t4 on the right wall, handover t4-5, burst t95 (1.5 s fuze) |
+| slope 10, high | contact t16, handover t18-19, burst t107 | contact t4 on the wall; seeds 2/3 hand over t5 and burst t95 there; seed 1 rebounds at 4 m/s, lands on the slope, hands over t58, bursts t95 |
+| slope 30, low | seed 1 boundary burst t67; seeds 2/3 burst t95/t70 | contact t1, ricochet at 22 m/s (-440 rad/s) to the right wall, handover t12, burst t92, all seeds |
+| slope 30, high | contact t4, out of the top, boundary bursts t49/72/86 | contact t1, ricochet 24-29 m/s up the right wall, boundary bursts t19/20/15 (#174) |
+| oil on water, low | handover t15, floor bursts t116-120 | in the oil within tick 1 (39 m/s at t1), handover t4, floor bursts t99, y 5.5 (wall 4) |
+| oil on water, high | handover t29-36, floor bursts t123-128 | handover t7-10, floor bursts t101-102, y 11.0 (wall 8) |
+
+Cost of `fly` per tick, mean over 360 ticks (range over three seeds; shared GPU, noisy): slopes low 0.037-0.048 ms
+(was 0.043-0.077), high 0.051-0.074 ms; oil on water low 0.080-0.089 ms, high 0.126-0.141 ms (was 0.12-0.13 at
+merge B). Max 3.4-4.8 ms on slopes (was 1.9-3.5), 11-23 ms on oil on water (was 15.7-16.3). Four times the segments
+a tick did not move the means: the extra segments come in the few ticks of flight, which are now four times fewer.
+At 75 m/s a grenade crosses the 400 px low box in under four ticks, so every slope run is now a wall hit: the box is
+6 m at 1.5 cm and the launcher's real range is hundreds of metres. That is the true picture; #223's 15 cm world is
+where a launcher arc fits.
+
+**Grenades in grains, native laws** (`crates/play/tests/objects.rs`, the test grid leaves grains in place and
+records the pushes):
+- `a_grenade_bores_into_a_grain_pile_as_far_as_poncelet_says_and_hands_the_pile_the_momentum_it_loses`: level into
+  a sand or soil face at 76 and 241 m/s. It stops (end speed 0) with its nose 6.97/26.21 cm into sand against
+  Poncelet's closed form 7.47/26.63 cm, soil 6.34/27.51 against 6.82/27.93: within one half-pixel sweep segment,
+  which is where the sweep finds the face. Joules booked as `spent_j` equal the kinetic energy lost to 1e-3; the
+  momentum lost is m(v0 - v) to 1e-3; the slice's share (#166, 8 % of it) is handed to the grains forward
+  in full (given + clipped + unhanded = slice to 1e-4, nothing clipped); the pushes' energy (0.39-2.8 J) is part
+  of the 662/6656 J lost. It hands over to Bodies inside the pile, on the line of fire (y within 0.5 px).
+- Fix found by that law: a loose-matter segment charged Poncelet for `speed * ds` of travel but moved the mask
+  `v_after * ds`, so the bore fell short by about the first segment (0.78-0.83 px against 0.5). In grains and
+  liquid the mask now covers the segment on its start-of-segment velocity (`step.rs`, `loose`); anchored ground and
+  hard faces are unchanged.
+- `an_off_centre_hit_on_a_pile_edge_spins_the_grenade_the_way_the_drag_turns_it`: level at 76 m/s, one mask row
+  meets the pile. On a pile's top edge the lower row is held and the nose pitches down: -507.6 rad/s; on an
+  overhang's underside, +501.4 rad/s; centred on the face, under 2 % of that (3.9 rad/s). Motion after the hit plus
+  the energy spent never exceeds what came in (69.9 + 592.1 of 662.0 J).
+- Handover inside a pile is shown on the GPU, where ADR 0042 holds the body in the grains; the native grid's bodies
+  see only solids, so after handover the test body falls through the sand, which the laws do not read.
+
+**Grenades into sand and water on the GPU** (beach start: sand x 0-160 by 70 px, water 160-400 by 50; three seeds
+each, low and high; `/tmp/objects-tools/rec-grains.sh`, `rec-sand.sh`; `~/Movies/jelly-objects/1c-{sand-beach60,
+beach30,water-beach10}-{low,high}`). Every seed: source units equal owned units every tick, retired 0,
+`sweep_exhausted` 0, no failure.
+- Sand, 60 degrees down (`1c-sand-beach60`): the muzzle sits at the pile's surface, so the round enters sand in
+  tick 1 and the bore spends it there: 1.7-3.8 m/s after the first tick at low quality, 3.1-8.5 at high (from 76).
+  Low hands over at t1-5 and stays buried; high ploughs on at 2-8 m/s just under the surface for 15-29 ticks, with
+  the sand it pushed, before handover. The beach's sand face is itself slumping into the water, and the buried body
+  goes with it: 0.3-1.1 m (low) and to the floor at the pile's foot (high) by the t92 burst. This start cannot
+  separate a body sinking through still sand from the slope carrying it; a dry, level sand bed start is what would.
+- 30 degrees down (`1c-beach30`): it clips the pile's corner (65 to 26 m/s in a tick), crosses the water, hands
+  over on the floor at t5-6 (low) and bursts there at t96-97; high hands over at t6-35 and bursts on the floor.
+- Water, 10 degrees down (`1c-water-beach10`): enters at 70 m/s, 14 m/s two ticks later, hands over t5-6 against the
+  right wall and sinks to the floor at about 2 m/s; bursts there at t96-97.
+- `fly` per tick, mean over 360 ticks: 0.065-0.215 ms; max 6-21 ms in the entry ticks.
+
+**The RPG at its real numbers (#186).** The row is `rpg` now (`rocket` still finds it: `guns::LEGACY`, guns.js
+`canon`). 2.2 kg, 0.925 m, 85 mm, 120 m/s out of the tube [S1, S8]; the sustainer lights at 0.14 s, about 17 m out, and
+burns 0.5 s [S9]; 0.232 kg of propellant at 1960 m/s takes it to 300 m/s at burn-out [S8] against its drag. No hover:
+`holds_weight` is gone. `crates/play/src/aero.rs` gives the air's forces each sweep segment: drag along the
+air-relative velocity, Jorgensen's normal force at a centre of pressure 0.15 m behind the launch CG, pitch damping;
+thrust along the axis turned by the round's own thrust error, at the nozzle; tip-off and thrust error drawn per round
+from the one stream. Air density is the settings' 1.204 kg/m3 (`Matter::air_kg_m3`), the wind the air grid's, sampled
+with the heat exchange. Measured natively in an open sky up to 600 m long (`crates/play/tests/rpg.rs`, release):
+- lit 17.8 m out at 121.0 m/s, burn-out 125.3 m out at 298.5 m/s, an active section of 107.5 m [S9: 100–120 m]; drag
+  takes 41 of the 218 m/s Tsiolkovsky gives; an exhaust puff along every burn tick; `sweep_exhausted` 0 at 1.5 cm
+  (about 670 segments a tick at 300 m/s).
+- Cd 0.9 fitted to the manual's mean trajectory heights [S8 app. 3]: RMS 0.18 m over 24 heights, sights 2–5 (Cd 0.5
+  gives 0.52, 0.7 gives 0.29, 1.1 gives 0.45, from the prototype `/tmp/objects-tools/fit.py`).
+- 4 m/s side wind: it turns into the wind and drifts upwind 1.42, 3.85, 6.05, 7.97, 9.55 m at 100–500 m (15 cm: 1.30
+  to 8.94) against the manual's 1.4, 2.7, 4.1, 5.5, 6.9 [S8 §126–127]. 100 m matches; beyond it about 1.4x, a gap
+  held in the test, not tuned away. Neither the lever nor the normal-force slope moves it much. Likely the real round's
+  roll (several tens of revolutions a second [S9]) and the manual's rounded rule.
+- 20 rounds, vertical SD 0.12, 0.37, 0.62, 0.86, 1.11 m against the manual's 0.30, 0.44, 0.59, 0.74, 1.04 (probable
+  error / 0.6745) [S8 app. 2], from an effective thrust error of up to 0.021 degrees and tip-off up to 2 deg/s: the
+  real round spins and averages its motor's misalignment; a pitch-only round has to carry the averaged error. 0.15
+  degrees, the 5 Nov plan's, scatters about seven times the real spread.
+The motor-mass law (`crates/play/tests/objects.rs`, `motor_mass_moves_from_rear_cells_to_exhaust_in_exact_units`) now
+checks the `rpg` row's units every tick: 2 200 000 000 units for 2.2 kg, 232 000 000 of propellant; exhaust equals
+round(232e6 x (age - 0.14 s) / 0.5 s) each tick, so none before tick 9 (0.15 s) and the last units on tick 39 (0.65 s);
+mass_kg equals units x 1e-9 to 1e-12; only rear-third cells give units, and they give exactly 232 000 000.
+In the 6 m box it crosses in three ticks and goes off at the boundary (#174) before it lights: the true picture at
+1.5 cm, left unfudged. Fired level lying flush on the floor, the first drop under gravity grazes the face and its
+delay fuze takes it there, on the face.
+
+### Merge C: master into objects (6 Nov, objects-merge agent)
+
+Robin approved the order scale, bscale, objects, tank. f1024be merges master 013cd7b (scale #218, bscale #235,
+compaction ADR 0102) into c189159; 1e33d55 is the web build. Conflicts:
+- `data/guns.toml`: objects' side kept for the rows (no `slow`, the `rpg` row at its real numbers, its motor and
+  `[gun.aero]`, the launcher's object row); master's `[[gun.at]]` labels kept beside them, the launcher's three
+  (x10, x100, x1000) and the RPG's two (x10, x100). The old rocket's game-choice comment went with the row. The RPG's
+  x10 source reads 2.2 t now (was the old row's 2.6 t).
+- Generated viewer files (`public/viewer/gpu/jp_webgpu.js`, `jp_webgpu_bg.wasm`): rebuilt with `tools/build-web.sh`,
+  not merged. Everything else auto-merged; `guns.js` keeps master's `setPixel` beside objects' `canon` and blurbs.
+
+World scale for what objects adds (`guns::at_scale`): the `aero` row's `cp_behind_cg_m` is a length (x k) and
+`tip_off_rad_s` a rate on Froude's clock (/ sqrt k); `cd`, `cn_alpha`, `crossflow_cd` and `thrust_error_rad` are
+the shape's and stay. With the air's density unchanged, drag and normal force go as rho v^2 d^2 = k^3, like the
+weight, and thrust as k^3, so the flight is similar under Froude scaling. The motor (propellant units k^3 in
+integers, burn and delay sqrt k) and the object row were already scaled by master. `Matter::air_kg_m3` is a material
+property. `a_world_scale_takes_the_rows_by_the_laws` now finds the RPG by `index(.., "rpg")` and asserts at x10 and
+x1000: propellant and mass units exactly x1000 / x1e9, motor delay and burn x sqrt k, the lever x k, tip-off / sqrt k,
+coefficients equal, the scaled motor still valid. No ADR on objects since the merge base, so no renumbering.
+
+Gate green at 1e33d55: 237 passed, 0 failed, 5 ignored. The local `objects` ref stays at c189159 (Robin's worktree
+holds uncommitted micromissile work on it), so `tools/branch-viewers.sh objects` would publish c189159;
+public/b/objects/ was filled from origin/objects by the same steps the script runs, and the wasm matches the commit.
+On https://pixel-game-4.projects.localhost/b/objects/ at x1 and with ?scale=10: viewer-check clean at both (webgpu,
+120 fps, frame 8.3 ms, substeps 2; vmax 3.63 m/s at x1, 20.18 m/s at x10 on 15 cm pixels); pad-check no MISS and no
+page errors at both; the RPG is seen in flight and does not light before the box edge (highest 212/213 px), as above.
+
 ### 1c resume point, for a Claude agent
 
 Robin, 6 Nov: 1c is built now by a Claude agent, not Codex. Read this section, ADR 0096, "Fast flight, impact, then
@@ -225,8 +355,8 @@ What in 1b leans on `slow`, and what changes with it:
   its 1 m/s / 1e-3 px tolerances.
 - Fuzes: `timed_contact`/`timed_launch` count `dt_game`, `delay` counts the physical `dt`; they now coincide.
   `age_s` and `self_destruct_s` move to real time.
-- The RPG motor is still the old 5-to-8 m/s `holds_weight` game choice; at real speed it is 4x faster. #186's real
-  forces replace it later in 1c; until then, say so in the commit.
+- (Done, #186.) The RPG motor was still the old 5-to-8 m/s `holds_weight` game choice; at real speed it is 4x faster.
+  #186's real forces replace it later in 1c; until then, say so in the commit.
 - Every recording above changes its tick numbers (contact t16, handover, burst t107 ...): redo the 1b set
   (slope 10/30 low and high, oil on water low and high) on the first commit and compare against this section.
 
@@ -355,16 +485,12 @@ arming; a reduced burn/deflagration yield must be a named game choice with the r
 
 ## RPG forces
 
-See weapons.md, “RPG: real forces in a six-metre world”. Use that table as the source for code/data values.
-Thrust is axial; drag uses velocity relative to the local air grid; normal force acts at CP behind CG, so it
-restores angle of attack. Add pitch damping and integrate moment through the mask's inertia. Propellant leaves
-motor cells in integer units; CG and inertia update as it burns; the exhaust owns the removed mass.
-
-Instability comes from seeded launch pitch rate and a fixed small thrust-axis error, not position noise. This is
-pitch only: there is no 3D fin-canted roll averaging. Small guidance torque toward the captured aim point is a
-labelled game choice, capped by both turn rate and fin authority. A backblast balances launch momentum, so a
-recoilless RPG gives zero mount recoil. Record round, mount and exhaust momentum; injecting heat alone does not
-prove momentum conservation. Booster heat/soot goes behind the muzzle with a bounded plume.
+Built (#186): see "The RPG at its real numbers" above and weapons.md's table. Thrust is axial; drag uses velocity
+relative to the local air grid; normal force acts at CP behind CG, so it restores angle of attack; pitch damping;
+moments through the mask's inertia. Propellant leaves motor cells in integer units; CG and inertia update as it burns;
+the exhaust owns the removed mass. Instability comes from seeded launch pitch rate and a fixed small thrust-axis
+error, not position noise. Pitch only: no 3D roll. Guidance dropped (the real round is unguided). Not yet built: the
+booster's backblast momentum balance for a mounted launcher (1d), recorded as round, mount and exhaust momentum.
 
 ## Mounts, intent and the toy tank
 
@@ -469,3 +595,10 @@ boundary events counted. Until those runs exist, these are acceptance criteria, 
   0.72 kW at 7000 rpm, peak 1 N m at 5000 rpm. Gearing and toy performance are our choices.
 - S7: [US Army TM 43-0001-28, M739/M739A1 entry](https://wiki.w9cr.net/images/6/68/TM_43-0001-28_Army_Ammunition_Data_Sheets.pdf):
   the M739 selects superquick or 0.05 s delay. This is an example of a real delay fuze, not the RPG's fuze.
+- S8: [Наставление по стрелковому делу: 85-мм ручной противотанковый гранатомёт РПГ-7 и РПГ-7Д](https://www.forgottenweapons.com/wp-content/uploads/manuals/rpg7manual.pdf),
+  the Soviet RPG-7 manual: appendix 1 (2.2 kg, 925 mm, 85 mm, 120 m/s initial and 300 m/s maximum, 4–6 aimed shots a
+  minute), appendix 2 (probable errors), appendix 3 (trajectory heights above the line of sight), §126–127 (crosswind
+  deflection into the wind, 1.4 m at 100 m for 4 m/s).
+- S9: Lovi A. A., [Отечественные противотанковые гранатомётные комплексы](https://tech.wikireading.ru/8335): the PG-7V's
+  motor lights 15–20 m out, burns 0.4–0.6 s over an active section of 100–120 m, 120 to 300 m/s; the round rolls at
+  several tens of revolutions a second.

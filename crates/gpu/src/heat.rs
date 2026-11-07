@@ -43,6 +43,8 @@ const CONDUCT: usize = 4;
 pub(crate) const GAS_SLOTS: u32 = 1 << 16;
 /// The fire brush's pixels a tick per square metre of its disc: about one in three pixels a tick.
 const LIGHT_PER_M2: f32 = 1500.0;
+/// ADR 0015's play pixel, m, which `LIGHT_PER_M2` and `fire_px_kg` count in.
+const PLAY_PIXEL_M: f32 = 0.015;
 /// Puffs into the air a tick at most (#166: a crater's fines, a muzzle's smoke); more in one tick join the last. Each is
 /// PUFF_WORDS in the tool block from word PUFF_AT, word 8 their count (air.wgsl `absorb`).
 pub(crate) const PUFF_MAX: usize = 8;
@@ -113,6 +115,8 @@ pub(crate) struct Heat {
     pub gas: wgpu::Buffer,
     light: Op,
     lighting: Option<[f32; 4]>,
+    /// `LIGHT_PER_M2` at the world scale (pixel-game-4#218): a third of the pixels a tick at any pixel size.
+    light_per_m2: f32,
     /// The igniter's pilot flame for the next tick (#154): centre x, y m, radius m, its gas K over the ambient, words 8 to
     /// 11 of the tool's block, which the air's `absorb` holds its brush at; zeroed once after.
     piloting: Option<[f32; 4]>,
@@ -120,7 +124,7 @@ pub(crate) struct Heat {
     pilot_k: f32,
     /// Puffs for the next tick: centre x, y m, radius m, soot and heat in the air's units; and whether the last tick's
     /// count was nonzero, so it is zeroed once after.
-    puffs: Vec<[f32; 5]>,
+    puffs: Vec<[f32; 6]>,
     puffs_live: bool,
     /// The laser's dispatch and its spots for the next tick: stop x, y m, the ray's direction, heat J; and the heat it
     /// put in since the last read, J.
@@ -252,6 +256,13 @@ impl Heat {
             mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
+        // A pore grain's porosity and its water's density over the reference (pore.rs `rows`), for pour.wgsl to spawn it
+        // at the viewer's saturation (pixel-game-4#153).
+        for (id, r) in crate::pore::rows(table, taken, settings).0.iter().enumerate().skip(1) {
+            if r[0] == 1.0 && id < mats.len() {
+                (mats[id][25], mats[id][26]) = (r[1], r[9]);
+            }
+        }
         let tool = gpu.storage("heat tool", (4 * (PILOT_AT + 4)) as u64);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
@@ -275,7 +286,10 @@ impl Heat {
             settings.heat.bubble_rise_m_s,
         ]);
         // Then fire as pixels (ADR 0074), heat.wgsl's `fire_px_kg`, `burn_rate` and `flame_flux`.
-        header[11..14].copy_from_slice(&[settings.heat.fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
+        // `fire_px_kg` counts 1.5 cm pixels of flame gas a kg: at a world scale k (pixel-game-4#218) a pixel is k^3 the
+        // volume, so k^3 fewer.
+        let fire_px_kg = settings.heat.fire_px_kg * (PLAY_PIXEL_M / settings.play_pixel_m).powi(3);
+        header[11..14].copy_from_slice(&[fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
         // Then the largest effusivity (ADR 0082), heat.wgsl's `e_max`.
         header[14] = e_max;
         // And how many times deeper the air's column is than the slice (`air.depth_m`), airview.wgsl's dilution.
@@ -348,6 +362,7 @@ impl Heat {
             gas,
             light,
             lighting: None,
+            light_per_m2: LIGHT_PER_M2 * (PLAY_PIXEL_M / settings.play_pixel_m).powi(2),
             piloting: None,
             pilot_live: false,
             pilot_k: (settings.heat.pilot_c - settings.heat.air_c).max(0.0),
@@ -415,7 +430,7 @@ impl Heat {
         if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
             return;
         }
-        let n = (LIGHT_PER_M2 * std::f32::consts::PI * radius_m * radius_m).ceil().min(LIGHT_MAX);
+        let n = (self.light_per_m2 * std::f32::consts::PI * radius_m * radius_m).ceil().min(LIGHT_MAX);
         self.lighting = Some([x, y, radius_m, n]);
         self.on = true;
     }
@@ -424,16 +439,23 @@ impl Heat {
     /// of (x, y) m, densest at the centre. A crater's fines and a muzzle's smoke go in as soot (a reuse, labelled in
     /// jp-play's `impact/puff.rs`). Nothing without air. Turns the pass on.
     pub fn puff(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
-        let ok = [x, y, radius_m, soot_kg, heat_j].iter().all(|v| v.is_finite());
-        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && heat_j >= 0.0) {
+        self.puff_steam(x, y, radius_m, soot_kg, 0.0, heat_j);
+    }
+
+    /// A puff with steam in it (#252): as `puff`, and `steam_kg` into the air's steam slot over the same disc. The
+    /// caller carries the steam's heat in `heat_j`; the steam is counted in `AirReading::puffed_steam_kg`.
+    pub fn puff_steam(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, steam_kg: f32, heat_j: f32) {
+        let ok = [x, y, radius_m, soot_kg, steam_kg, heat_j].iter().all(|v| v.is_finite());
+        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && steam_kg >= 0.0 && heat_j >= 0.0) {
             return;
         }
-        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit];
+        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit, steam_kg / self.air.scale.unit_kg];
         if self.puffs.len() < PUFF_MAX {
             self.puffs.push(p);
         } else if let Some(last) = self.puffs.last_mut() {
             last[3] += p[3];
             last[4] += p[4];
+            last[5] += p[5];
         }
         self.on = true;
     }
@@ -484,7 +506,7 @@ impl Heat {
             let mut w = vec![0.0f32; 4 + self.puffs.len() * PUFF_WORDS];
             w[0] = self.puffs.len() as f32;
             for (k, p) in self.puffs.iter().enumerate() {
-                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 5].copy_from_slice(p);
+                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 6].copy_from_slice(p);
             }
             gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&w));
             self.puffs_live = !self.puffs.is_empty();
