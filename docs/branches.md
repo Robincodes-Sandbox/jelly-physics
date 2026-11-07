@@ -4,6 +4,50 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## ejecta
+
+Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:
+docs/plans/ejecta.md.
+
+### State
+- Sand, soil and water thrown by a hit now leave at Housen and Holsapple 2011's speeds for their crater, as sqrt(g R).
+  They land in the same pixels at x1, x2.5 and x10. Before, a rifle into sand threw grains 74 px high at x1 and 7 px
+  at x10; now it is 10, 9 and 6 px.
+- A blast into loose ground throws no faster than sand's curtain: 3.34 sqrt(g R), against 11.6 before at x1.
+- Sparks follow the round's speed, and a strike makes at most 120 (it made 47,000 per rifle shot at x10).
+- Smoke is the same pixels at every scale: the muzzle cloud goes as the cube root of the propellant, and the strike's
+  puff is 2 px.
+- Not scale-free by physics:
+  - concrete and steel chips (strength regime, m/s)
+  - sub-mm sparks, which are drag-limited
+  - charges into water
+- Jelly and slime are only on `gels`; scaling them is a decision for Robin.
+
+### Try
+- `?scale=1`, then `?scale=10`: rifle into sand and into water. The spray should rise about as high on screen at both.
+- A charge in sand at both scales: the throw should land in the same pixels.
+- Pistol against rifle on steel: the pistol's sparks are slower and fewer.
+
+## hits
+
+Weapons hit vehicles, pixel-game-4#248, branch `hits`. Plan: docs/plans/hits.md.
+
+### State
+- Rounds meet bodies before the matter: the body takes exactly the momentum the round lost (a tank's slice its
+  share, as with recoil); a round passes its own tank until clear of it. Steel bores by the ground's Poncelet law at
+  `target_resistance_pa` 4.5 GPa, within 35 % of Lanz-Odermatt; the x10 main gun stops inside an MBT slice, goes
+  through 6 cm of plate at 1642 m/s and glances under 10 degrees. Blasts push bodies along their rays (a snowplow
+  lower bound); the laser stops at a body and books what it absorbs.
+- Damage (#259): a bore strikes its swept strip out of the body, every microgram unit kept (the struck pixels and
+  anything a cut severs become debris bodies); a tank's part keeps its id, joints and colliders. A round skimming
+  the ground into a turret's foot stops at the foot (#261).
+- Not yet: colliders shrinking with a hole, bodies taking heat, the rest of a tick's path after a body.
+
+### Try
+- Tanks (the tank tiles): fire the main gun at the other tank and watch it rock back and lose the pixels it bored
+  (bits fall to the ground); a grenade or charge beside a tank shoves it away from the blast; the laser stops at a
+  hull.
+
 ## guns
 
 Tickets pixel-game-4#142 to #148, branch `guns`. Plan: docs/plans/weapons.md.
@@ -1041,3 +1085,20 @@ the pour (browser read-out); `sandsink` 0.95 1.72 s after, mass exact. Plan: doc
 
 Try https://pixel-game-4.projects.localhost/b/wetting/ : hose water into a hollow, then sand into it; with sand or soil
 picked, the water bar under the palette (dry, damp, wet, saturated) sets how wet the poured grains start.
+
+## objects
+
+Native checkpoint for ADR 0096/#184, not ready to merge. Exact mask edits/splits and legacy save tests are in
+4739e60. Flying munitions now have masks, pose/spin, contact fuzes and calm ownership transfer; the viewer reads
+versioned object snapshots. GPU thermal exchange and actual mask rendering await runtime checks. No current
+viewer is published for this checkpoint. GPU verification is waiting on other agents' intentional wrappers;
+Robin asked to keep waiting (#201 answered). Fuel and fragment matter now have exact integer accounts.
+Resume from docs/plans/objects.md. RPG forces, mounts, tank, sprayer and damage remain queued.
+
+## solid
+
+#230, ADR 0103 (a game choice): slow, loaded, supported grains inside their yield are held (the jam), so a poured
+ice tower stands instead of creeping and slumping like foam. 32 px ice tower: creep 16.5/0.35/1.97 px/s (top, middle,
+flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
+0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
+switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.

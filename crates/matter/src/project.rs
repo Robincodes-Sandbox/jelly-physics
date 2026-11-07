@@ -8,6 +8,10 @@ use crate::multigrid::{Multigrid, PARALLEL_CELLS};
 use jp_base::par::{self, Shared};
 use jp_materials::MatterSettings;
 
+/// An enclosed cell this little under full is left alone by the density correction; only compaction makes one (ADR
+/// 0102). 5 %, the layering scatter of a resting column's density in 10 px bands. As grid.wgsl's.
+const DEADBAND: f32 = 0.05;
+
 /// The connected components of matter cells, and which have no air beside them. Such a pocket (liquid shut in by
 /// walls and settled tiles) has only Neumann boundaries: its pressure is fixed up to a constant, and its system has a
 /// solution only when its right-hand side sums to zero, which a divergence summed over a closed region does only up
@@ -211,7 +215,7 @@ pub fn project(mac: &mut Mac, dt: f32, s: &MatterSettings) -> (u32, f32) {
         for c in (0..ny).flat_map(|j| (mac.span[j].0..mac.span[j].1).map(move |i| j * nx + i)) {
             let (i, j) = ((c % nx) as isize, (c / nx) as isize);
             let enclosed = [(-1, 0), (1, 0), (0, -1), (0, 1)].iter().all(|&(a, b)| mac.kind(i + a, j + b) != AIR);
-            if mac.cell[c] == MATTER && (mac.occupancy[c] > 1.0 || enclosed) {
+            if mac.cell[c] == MATTER && (mac.occupancy[c] > 1.0 || (enclosed && mac.occupancy[c] <= 1.0 - DEADBAND)) {
                 rhs[c] = s.density_correction * (mac.occupancy[c] - 1.0) / dt;
                 any = true;
             }

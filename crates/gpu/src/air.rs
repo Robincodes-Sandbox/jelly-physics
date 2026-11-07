@@ -103,7 +103,7 @@ pub struct AirField {
 
 pub(crate) struct Air {
     pub q: wgpu::Buffer,
-    vel: wgpu::Buffer,
+    pub(crate) vel: wgpu::Buffer,
     pub scale: Scale,
     ops: Vec<Op>,
     hdr: wgpu::Buffer,

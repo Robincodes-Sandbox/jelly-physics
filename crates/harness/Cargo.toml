@@ -47,6 +47,10 @@ required-features = ["gpu"]
 name = "sandflecks"
 required-features = ["gpu"]
 
+[[example]]
+name = "tanksand"
+required-features = ["gpu"]
+
 [dev-dependencies]
 rayon.workspace = true
 jp-play.workspace = true

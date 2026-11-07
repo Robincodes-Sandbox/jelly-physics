@@ -65,7 +65,7 @@ export function open(x, y, buttons) {
   rings.forEach((ring, r) => ring.forEach((b, i) => {
     const n = ring.length, a = angleOf(r, i), half = Math.PI / n;
     const id = `wheel-${r}-${i}`;
-    const url = /url\(["']?(.*?)["']?\)/.exec(b.style.backgroundImage ?? '')?.[1];
+    const url = /url\(["']?(.*?)["']?\)/.exec(b.style.getPropertyValue('--tile') ?? '')?.[1];
     let fill = b.querySelector('i')?.style.background || '#333';
     if (url) {
       const pat = el('pattern', { id, patternUnits: 'userSpaceOnUse', width: TILE_PX, height: TILE_PX });

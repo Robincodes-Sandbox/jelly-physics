@@ -3,8 +3,31 @@
 // hold on either path. The box is scenes.rs's sandbox: walls WALL thick, 400 by 220 inside.
 const WALL = 4;
 
+// Rock under a height profile, pixels: one fill per run of columns of equal height from y0 up to h(x), x0..x1.
+function ground(x0, x1, y0, h) {
+  const out = [];
+  for (let a = x0, x = x0 + 1; x <= x1; x++) {
+    if (x === x1 || h(x) !== h(a)) { out.push(['fill', 'rock', a, y0, x, h(a)]); a = x; }
+  }
+  return out;
+}
+
+// The tank course (pixel-game-4#223), for the x10 world (15 cm pixels: the box is 60 by 33 m): a step of 0.9 m, a 30%
+// grade, a ditch 2.7 m wide, a sand pit 2.4 m deep, two tanks facing each other. 'tank' rows are the middle of the
+// tracks and the ground's top, and the facing.
+const TANKFIELD = [
+  ...ground(0, 400, 0, (x) => (x < 70 ? 10 : x < 110 ? 16 : x < 170 ? 16 + Math.round((x - 110) * 0.3) : x >= 200 && x < 218 ? 16 : x >= 250 && x < 330 ? 18 : 34)),
+  ['fill', 'sand', 250, 18, 330, 34],
+  ['tank', null, 35, 10, 1],
+  ['tank', null, 363, 34, -1],
+  // The placed gun stands bolted on the flat top between the grade and the ditch (x 169 to 199, 34 high), centred, not on
+  // the ditch or the grade it would straddle (Robin, 6 Nov).
+  ['turret', null, 184, 34, -1],
+];
+
 export const STARTS = {
   empty: [],
+  turret: [['fill', 'sand', 0, 0, 400, 20], ['turret', null, 60, 20, 1]],
   pool: [['fill', 'water', 0, 0, 400, 110]],
   puddle: [['fill', 'water', 0, 0, 400, 4]],
   'plank in a pool': [['fill', 'water', 0, 0, 400, 110], ['body', 'wood', 150, 112, 100, 16]],
@@ -13,13 +36,15 @@ export const STARTS = {
   'oil on water': [['fill', 'water', 0, 0, 400, 60], ['fill', 'oil', 0, 60, 400, 90]],
   beach: [['fill', 'sand', 0, 0, 160, 70], ['fill', 'water', 160, 0, 400, 50]],
   'sand under water': [['fill', 'sand', 0, 0, 400, 30], ['fill', 'water', 0, 30, 400, 120]],
+  tankfield: TANKFIELD,
 };
 
 // Applies start `name` to the scene: `id(name)` is a material's id, or 0 if the table has none; `fill` and `body` take
 // world pixels, y up, ends exclusive. At density d the box is d pixels for each of these, walls included (scenes.rs
-// sandbox_density). Unknown materials are skipped.
-export function apply(name, id, fill, body, d = 1) {
+// sandbox_density). Unknown materials are skipped. `tank(x, y, facing)`, where given, puts a vehicle down.
+export function apply(name, id, fill, body, d = 1, tank = null) {
   for (const [kind, mat, ...at] of STARTS[name] ?? []) {
+    if (kind === 'tank' || kind === 'turret') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2], kind); continue; }
     const m = id(mat);
     if (!m) continue;
     const [x, y, a, b] = at.map((v) => v * d), w = WALL * d;

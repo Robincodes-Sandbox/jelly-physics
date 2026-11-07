@@ -1,0 +1,202 @@
+# What each host carries (pixel-game-4#243, ADR 0104; jp-play's mounts.rs). A host is a body with a gun station: the
+# tank (jp-bodies vehicle.rs) and the placed turret (turret.rs). Its weapons are rows of data/guns.toml, or "laser"
+# for the beam (guns.toml [laser]), fired from the host's muzzle along its bore; every mount of every host keeps its
+# own reload and magazine and takes its commands from whatever controls it (the player, later a machine).
+#   kind        the host, lowercase as jp-bodies names it ("tank", "turret")
+#   [[host.weapon]]
+#     name      what the HUD calls it
+#     row       a gun row's name in data/guns.toml, or "laser"
+#     magazine  rounds before a reload; 0, fed (a belt, or the old tool's endless supply)
+#     reload_s  seconds to reload a spent magazine, or between rounds of a magazine of 1
+#     source    where the numbers come from, or "game choice"
+#   Matter rows (pixel-game-4#265): row "stream" (held on) or "blob" (one clump a shot), flown by the solver as matter,
+#     material  a palette name, or "palette" for the material the page has selected
+#     speed_m_s muzzle speed at the reference 1.5 cm pixel, sqrt(k) at world scale k; the hose's ceiling at most
+#     width_px  a stream's width, pixels
+#     blob_kg   a blob's mass at the reference pixel (a slice one pixel deep), k^3 at world scale k: the same pixels
+
+[[host]]
+kind = "tank"
+source = "Leopard 2 class main battle tank (jp-bodies MBT): a 120 mm main gun and a coaxial 7.62 mm machine gun"
+
+[[host.weapon]]
+name = "main gun"
+row = "rifle"
+magazine = 1
+reload_s = 3.0
+source = "Game choice (Robin, 6 Nov: 3 s is fine for sim). A magazine of one, the loader ramming each round by hand; the real 120 mm loader manages about a round every 3 to 4 s, so 3 s is the quick end. The rifle row taken to the tank's world scale is the 120 mm APFSDS (guns.toml [[gun.at]], docs/plans/scale.md)"
+
+[[host.weapon]]
+name = "coax MG"
+row = "coax"
+magazine = 0
+reload_s = 0.0
+source = "MG3A1 coaxial machine gun on a belt; the Leopard 2 stows 4,600 rounds (War Thunder wiki, secondary), which no session empties, so fed. Game choice"
+
+[[host.weapon]]
+name = "micromissiles"
+row = "micromissile"
+magazine = 2
+reload_s = 6.0
+source = "Game choice (pixel-game-4#236, #251): a pod of two bursts of six on the turret, reloaded in 6 s"
+
+[[host.weapon]]
+name = "lava sprayer"
+row = "stream"
+material = "lava"
+speed_m_s = 6.0
+width_px = 3
+magazine = 0
+reload_s = 0.0
+source = "Game choice (pixel-game-4#191, #265): a lava sprayer, 3 px wide at 6 m/s at the reference pixel (9.5 m/s at x2.5, 19 m/s at x10, the same arc in pixels)"
+
+[[host.weapon]]
+name = "mortar"
+row = "blob"
+material = "palette"
+speed_m_s = 6.0
+blob_kg = 0.4
+magazine = 1
+reload_s = 2.0
+source = "Game choice (pixel-game-4#265): about 120 pixels of water a shot, a lob of 2.4 m at the reference pixel and 9.5 m/s at the game's x2.5 (the same arc in pixels); 2 s between clumps"
+
+[[host]]
+kind = "turret"
+source = "Game choice: the placed gun carries every row the old cursor tool fired (#243 retired the tool), so each stays firable from a host"
+
+[[host.weapon]]
+name = "rifle"
+row = "rifle"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "pistol"
+row = "pistol"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "shotgun"
+row = "shotgun"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "laser"
+row = "laser"
+magazine = 0
+reload_s = 0.0
+source = "game choice: the beam while the trigger is held, as the old tool"
+
+[[host.weapon]]
+name = "launcher"
+row = "launcher"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "rpg"
+row = "rpg"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool; its own row's rate (0.1 a second) still paces it"
+
+[[host.weapon]]
+name = "micromissiles"
+row = "micromissile"
+magazine = 0
+reload_s = 0.0
+source = "game choice (pixel-game-4#236, #251): fed, as the other rows here; its own row's rate (a burst every 2 s) paces it"
+
+[[host.weapon]]
+name = "hose"
+row = "stream"
+material = "palette"
+speed_m_s = 6.0
+width_px = 4
+magazine = 0
+reload_s = 0.0
+source = "Game choice (pixel-game-4#265): a hose of whatever the palette holds, 4 px wide at 6 m/s at the reference pixel"
+
+[[host.weapon]]
+name = "blob"
+row = "blob"
+material = "palette"
+speed_m_s = 6.0
+blob_kg = 0.4
+magazine = 1
+reload_s = 2.0
+source = "Game choice (pixel-game-4#265): about 120 pixels of water a shot, a lob of 2.4 m at the reference pixel and 9.5 m/s at the game's x2.5 (the same arc in pixels); 2 s between clumps"
+
+[[host]]
+kind = "range"
+source = "Test range (tools/mounted.mjs): the placed turret with its lay limits widened so a check can fire steeper than the game turret lays (the old cursor tool fired at any angle). Not placed by the game; only a check asks for it. Loadout as the turret's"
+elev_min_deg = -90.0
+elev_max_deg = 170.0
+
+[[host.weapon]]
+name = "rifle"
+row = "rifle"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "pistol"
+row = "pistol"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "shotgun"
+row = "shotgun"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "laser"
+row = "laser"
+magazine = 0
+reload_s = 0.0
+source = "game choice: the beam while the trigger is held, as the old tool"
+
+[[host.weapon]]
+name = "launcher"
+row = "launcher"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool"
+
+[[host.weapon]]
+name = "rpg"
+row = "rpg"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the old tool; its own row's rate (0.1 a second) still paces it"
+
+[[host.weapon]]
+name = "hose"
+row = "stream"
+material = "palette"
+speed_m_s = 6.0
+width_px = 4
+magazine = 0
+reload_s = 0.0
+source = "Game choice (pixel-game-4#265): a hose of whatever the palette holds, 4 px wide at 6 m/s at the reference pixel"
+
+[[host.weapon]]
+name = "blob"
+row = "blob"
+material = "palette"
+speed_m_s = 6.0
+blob_kg = 0.4
+magazine = 1
+reload_s = 2.0
+source = "Game choice (pixel-game-4#265): about 120 pixels of water a shot, a lob of 2.4 m at the reference pixel and 9.5 m/s at the game's x2.5 (the same arc in pixels); 2 s between clumps"

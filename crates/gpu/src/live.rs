@@ -7,6 +7,7 @@ mod beans;
 mod bodies;
 mod cross;
 mod edit;
+mod emit;
 mod flats;
 mod look;
 mod picture;
@@ -16,6 +17,7 @@ mod readback;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
+pub use emit::{BLOB_MAX, Emitted, Nozzle, STREAM_WIDTH_MAX, clump};
 pub use look::{Look, Overlay, Smoothing};
 pub use picture::ViewPixels;
 pub use provenance::{Kind, Prov};
@@ -186,6 +188,12 @@ pub struct Live {
     /// The speed the hose hands its particles this tick, zero without it: the substeps are sized for at least this,
     /// since the fastest speed read back comes from a tick before the particles were in.
     jet_speed: f32,
+    /// The tap's part of a row carried into the next tick, when it runs under a row a tick (a coarse pixel).
+    tap_owed: f32,
+    /// The weapons' streams and blobs (`emit.rs`, pixel-game-4#265).
+    emit: emit::Emitter,
+    /// The world scale (pixel-game-4#218): the play pixel over ADR 0015's 1.5 cm, 1 at the game's own scale.
+    world_scale: f32,
     /// Matter placed into full cells is a volume source in the pressure solve (ADR 0061, settings `gpu.pour_source`).
     pour_source: bool,
     /// The bodies stamped into the terrain and the picture, and their forces on the way back (ADR 0041).
@@ -346,6 +354,9 @@ impl Live {
             spawned: 0,
             jet_owed: 0.0,
             jet_speed: 0.0,
+            tap_owed: 0.0,
+            emit: emit::Emitter::default(),
+            world_scale: settings.play_pixel_m / 0.015,
             pour_source: settings.gpu.pour_source,
             stamps: bodies::Stamps::new(),
         };

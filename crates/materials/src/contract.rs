@@ -40,6 +40,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "melted",
                 "impact_pa",
                 "crater_pa",
+                "sparks_per_hit",
                 "soluble_in",
                 "solubility_kg_kg",
                 "diffusivity_m2_s",
@@ -47,9 +48,13 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "crystal_density_kg_m3",
                 "solution_density_kg_m3",
                 "pore",
+                "void_ratio",
+                "compression_index",
+                "compression_stress_pa",
+                "dense_density_kg_m3",
             ],
         ),
-        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "debris"]),
+        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris"]),
     }
 }
 
@@ -80,6 +85,11 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             || !m.particle_density_kg_m3.is_finite()
         {
             return fail("grain_diameter_m (0..0.1 m) and particle_density_kg_m3 (0..1e5) must be positive together".into());
+        }
+        // Compaction (ADR 0102): all four keys or none, a void ratio and stress positive, denser than spawned.
+        let line = [m.void_ratio, m.compression_index, m.compression_stress_pa, m.dense_density_kg_m3];
+        if line.iter().any(|v| *v != 0.0) && (!line.iter().all(|v| *v > 0.0 && v.is_finite()) || m.dense_density_kg_m3 <= m.density_kg_m3) {
+            return fail("void_ratio, compression_index, compression_stress_pa and dense_density_kg_m3 come together, positive, denser than the row".into());
         }
         // Dissolving (ADR 0053): all its keys or none, positive, into a liquid in the table.
         let solute = [m.solubility_kg_kg, m.diffusivity_m2_s, m.grain_m, m.crystal_density_kg_m3, m.solution_density_kg_m3];
@@ -134,6 +144,12 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         }
         if !(m.crater_pa >= 0.0 && m.crater_pa.is_finite()) {
             return fail(format!("crater_pa = {} is out of range", m.crater_pa));
+        }
+        if !(m.target_resistance_pa >= 0.0 && m.target_resistance_pa.is_finite()) {
+            return fail(format!("target_resistance_pa = {} is out of range", m.target_resistance_pa));
+        }
+        if !(0.0..=20.0).contains(&m.sparks_per_hit) {
+            return fail(format!("sparks_per_hit = {} is out of range (0 to 20)", m.sparks_per_hit));
         }
         if let Some(d) = &m.debris
             && !materials.iter().any(|o| &o.name == d && o.family == Family::Granular)

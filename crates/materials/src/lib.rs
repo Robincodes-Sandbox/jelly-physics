@@ -1,8 +1,10 @@
 //! The material table and solver settings, loaded from TOML with units in the key names (ADR 0003).
 
+pub use compaction::Line;
 use serde::Deserialize;
 
 pub mod air_thermo;
+mod compaction;
 mod contract;
 mod phase;
 mod pore;
@@ -144,6 +146,16 @@ pub struct Material {
     /// Zero for `impact_pa`; nothing `impact_pa` never breaks is dug.
     #[serde(default)]
     pub crater_pa: f32,
+    /// Penetration (pixel-game-4#248): the dynamic target resistance a round's nose meets boring through a body of this,
+    /// Pa (Tate's R_t, the strength term of the Poncelet law the ground uses, impact.rs). Zero: a round does not bore
+    /// it, it stops or glances as on what nothing breaks.
+    #[serde(default)]
+    pub target_resistance_pa: f32,
+    /// Sparks (pixel-game-4#206): the mean number of glowing flecks a 5.56 mm round (4 g at 900 m/s, 1620 J) throws
+    /// when all its energy goes into this material; a strike spends a share of that and throws that share of these.
+    /// Zero for what throws none (wood, soil, sand, snow, ice, every liquid).
+    #[serde(default)]
+    pub sparks_per_hit: f32,
     /// Pore flow (pixel-game-4#160 stage 0): a grain's intrinsic permeability, m2. A liquid in a cell mostly of grains
     /// moves through them at Darcy's speed under its own weight, k rho g / mu, not at a blob's drag. Grains only.
     #[serde(default)]
@@ -154,6 +166,16 @@ pub struct Material {
     /// A liquid's wetting (pixel-game-4#193, pore.rs): None where it never enters pores.
     #[serde(default)]
     pub wetting: Option<Wetting>,
+    /// Compaction (ADR 0102, `compaction.rs`): the void ratio at the row's density, the compression index, the
+    /// stress where the line bends, Pa, and the densest it packs. Zero index: it does not compact.
+    #[serde(default)]
+    pub void_ratio: f32,
+    #[serde(default)]
+    pub compression_index: f32,
+    #[serde(default)]
+    pub compression_stress_pa: f32,
+    #[serde(default)]
+    pub dense_density_kg_m3: f32,
     #[serde(default)]
     pub debris: Option<String>,
     /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid
@@ -203,6 +225,15 @@ pub struct MatterSettings {
     pub slip_drag_coefficient: f32,
     pub friction_iterations: u32,
     pub friction_tolerance_m_s: f32,
+    /// The jam (ADR 0103), GPU only, a game choice: loaded grains inside their yield lose velocity at this rate times
+    /// W / (W + `jam_stress_pa`), W the weight above, times the room left to yield and times 1 - speed / `jam_speed_m_s`.
+    /// 0 for none.
+    #[serde(default)]
+    pub jam_rate_hz: f32,
+    #[serde(default = "jam_stress")]
+    pub jam_stress_pa: f32,
+    #[serde(default = "jam_speed")]
+    pub jam_speed_m_s: f32,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,
@@ -214,6 +245,14 @@ pub struct MatterSettings {
     /// heights of the world above the top edge.
     #[serde(default = "band_screens")]
     pub band_screens: f32,
+}
+
+fn jam_stress() -> f32 {
+    1.0e4
+}
+
+fn jam_speed() -> f32 {
+    0.15
 }
 
 fn band_screens() -> f32 {
@@ -234,6 +273,10 @@ pub enum GranularModel {
 #[serde(deny_unknown_fields)]
 pub struct Settings {
     pub pixel_size_m: f32,
+    /// The play pixel the viewer's quality divides (ADR 0015's 1.5 cm times the world scale, pixel-game-4#218): the
+    /// sandbox keeps its size in metres at a whole division of it. Not in settings.toml; the viewer sets it.
+    #[serde(default = "play_pixel_default")]
+    pub play_pixel_m: f32,
     pub tick_hz: u32,
     pub gravity_m_s2: f32,
     pub matter: MatterSettings,
@@ -524,6 +567,10 @@ impl Table {
     pub fn is_empty(&self) -> bool {
         self.materials.is_empty()
     }
+}
+
+fn play_pixel_default() -> f32 {
+    0.015
 }
 
 impl Settings {

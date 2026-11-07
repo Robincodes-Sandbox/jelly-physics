@@ -8,15 +8,29 @@ use jp_gpu::{Input, Live, Rows};
 use jp_materials::{Family, MaterialId};
 use jp_render::{View, render};
 use jp_scene::scenes::SceneId;
-use jp_scene::start::{commands_at, new_sim};
+use jp_scene::start::{commands_at, new_sim_scaled};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+mod artillery;
 mod game_probe;
 mod laser;
+mod objects;
 mod strike;
+mod tank;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(s: &str);
+}
+
+/// Panics reach the console with their message, not as a bare "unreachable" (a wasm trap carries nothing else).
+fn panic_to_console() {
+    std::panic::set_hook(Box::new(|info| console_error(&format!("rust panic: {info}"))));
+}
 
 #[wasm_bindgen]
 pub struct GpuView {
@@ -40,14 +54,18 @@ pub struct GpuView {
     /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
     sensed: strike::Sensed,
     play: jp_play::Play,
+    /// The streams held on, by host (artillery.rs, pixel-game-4#265).
+    holds: std::collections::BTreeMap<u32, artillery::Hold>,
 }
 
 #[wasm_bindgen]
 impl GpuView {
-    /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles.
-    pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
+    /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles. `play_pixel_m` is
+    /// the play pixel the quality divides: 1.5 cm times the world scale (pixel-game-4#218).
+    pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        panic_to_console();
         let id = SceneId::from_index(scene).ok_or_else(|| JsError::new(&format!("no scene {scene}")))?;
-        let (mut sim, sc) = new_sim(id, pixel_size_m).map_err(|e| JsError::new(&e))?;
+        let (mut sim, sc) = new_sim_scaled(id, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
         // Matter scripted after the start, or poured and pushed over time, would need the CPU's commands each tick.
         let over_time = |c: &Command| matches!(c, Command::Pour { .. } | Command::Push { .. });
         if sc.commands.iter().any(|c| c.tick > 0 || over_time(&c.command)) {
@@ -65,9 +83,9 @@ impl GpuView {
     }
 
     /// The sandbox stacked `flats` times with an island in each (ADR 0050), drawn one flat behind another.
-    pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
-        let (mut sim, sc) = new_sim(SceneId::Sandbox, pixel_size_m).map_err(|e| JsError::new(&e))?;
-        let d = jp_scene::scenes::sandbox_density(pixel_size_m);
+    pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
+        let d = jp_scene::scenes::sandbox_density_at(pixel_size_m, play_pixel_m);
         let (start, view) = jp_scene::flats::island(flats, d, &sim.table, &sc);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         let (w, h) = (canvas.width(), canvas.height());
@@ -308,7 +326,12 @@ impl GpuView {
         live.set_smoothing(mirror.is_none());
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        let play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
+        let mut play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
+        // The weapons of the world's scale (pixel-game-4#218); the game's own at x1.
+        let k = jp_play::world_scale_of(sim.settings.play_pixel_m);
+        if k != 1.0 {
+            play.at_scale(k).map_err(|e| JsError::new(&e))?;
+        }
         Ok(GpuView {
             live,
             adapter,
@@ -324,6 +347,7 @@ impl GpuView {
             lighting: None,
             sensed: Default::default(),
             play,
+            holds: Default::default(),
         })
     }
 
@@ -425,6 +449,7 @@ impl GpuView {
         if let Some((x, y, w)) = self.lighting {
             self.live.light(x, y, w);
         }
+        self.emit_held();
         self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
         self.ticks += 1;
         self.place_held();
@@ -468,13 +493,26 @@ impl GpuView {
         most
     }
 
-    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s), then a line per push the last
-    /// tick applied (frame, id, the push as measured: x, y, torque, wet faces; the change of velocity and spin it gave: x, y, spin).
+    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s, its edit count and pixels, mass kg and
+    /// inertia kg m^2), then a line per push the last tick applied (frame, id, the push as measured: x, y, torque, wet
+    /// faces; the change of velocity and spin it gave: x, y, spin).
     pub fn body_trace(&self) -> String {
         let s = self.sim.settings.pixel_size_m;
         let mut out = String::new();
         for (b, p) in self.sim.bodies.iter() {
-            out += &format!("body {} {:.1} {:.1} {:.2} {:.2} {:.2}\n", b.id, p.x_m / s, p.y_m / s, p.vx_m_s, p.vy_m_s, p.spin_rad_s);
+            out += &format!(
+                "body {} {:.1} {:.1} {:.2} {:.2} {:.2} {} {} {:.3e} {:.3e}\n",
+                b.id,
+                p.x_m / s,
+                p.y_m / s,
+                p.vx_m_s,
+                p.vy_m_s,
+                p.spin_rad_s,
+                b.edits,
+                b.mask.pixels(),
+                b.mass.mass_kg,
+                b.mass.inertia_kg_m2
+            );
         }
         for (frame, id, f, back) in &self.bodies.applied {
             out += &format!("push {frame} {id} {:.1} {:.1} {:.2} {:.0} {:.1} {:.1} {:.2}\n", f[0], f[1], f[2], f[3], back[0], back[1], back[2]);
