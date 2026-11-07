@@ -193,6 +193,14 @@ mass is retired, not left in the hole.
   bodies before and after; 18 cm plate: 45 pixels, 9 columns blind against 9.5 px bored) and
   `a_round_holes_the_tank_it_meets_and_the_part_keeps_its_joints` (the duel with damage: it holes Tank 2's gun, all
   9 parts and their joints [8, 1 x 7, 1] kept, 6 513 779 786 392 units before and after).
+  Gate green (258 passed, 0 failed, 5 ignored); web build eb1fc3c, published at /b/hits/ (the three wasm files cmp
+  identical to origin/hits). GPU at https://pixel-game-4.projects.localhost/b/hits/ : viewer-check 0 (120 fps,
+  8.4 ms frames, sim/real 0.98), pad-check 0 (87 ok), tank-check 0 (19 ok) and mount-check 0 (PASS, no page errors)
+  at `?scale=10&start=tankfield`. In the viewer (scratch /tmp/hits-duel/hole.mjs, Turret 1 removed, Tank 1 laid on
+  Tank 2): the round enters Tank 2's barrel end-on at (333.6, 51.6) and stops; `body_trace` shows body 17 (Tank 2's
+  gun) at edits 1, 45 pixels left; 20 bodies (18 parts + 2 debris); the muzzle third is gone and its pieces lie on
+  the ground under the tank's nose (stills in /Users/robin/Movies/jelly-hits/). `body_trace` lines now end with
+  each body's edit count and pixels.
 - #261, ricochet off a stand's foot (fixed): `Bodies::hit_at` took every cell outside its own mask as empty, so at a
   foot's bottom row the ground under it counted as face and the normal leaned 45 degrees down. `hit_at` now takes
   `matter(x_m, y_m)` from the shell (`jp_play::matter_at`: anything not empty, or past the world's edge) and also counts
