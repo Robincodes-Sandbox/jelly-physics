@@ -1,0 +1,15 @@
+# dense-foam/foam-heap early true: per 6 px band out from x 70: n, top px, mean outward vx mm/s, moving (>2 cm/s)
+ 0.5 n 104 hash fd01ba721f9e513c
+ 1.0 n 224 hash cadf77de0c9dfcbf
+ 1.5 n 344 hash 1955d4111c2dcf28
+ 2.0 n 464 hash f1ad3b14c74642d4
+ 2.5 n 584 hash fbd4f17ab049a572
+ 3.0 n 704 hash 1d49e95baa3fedbe
+ 3.5 n 720 hash a69fc4f9bc7493f0
+ 4.0 n 720 hash 5669dae9d76b1709
+ 4.5 n 720 hash a263f8f031c2fc0e
+ 5.0 n 720 hash dcc43bcd0489b21e
+ 5.5 n 720 hash f74d47f24d86dac2
+ 6.0 n 720 hash 88e74fc5c152e7fb
+ 6.5 n 720 hash 73db18a14d57e19c
+ 7.0 n 720 hash 17fa5fd5864f587d

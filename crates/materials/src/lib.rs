@@ -235,6 +235,13 @@ pub struct MatterSettings {
     /// read it, and confinement builds under a load from substep to substep. Off: the kept impulses after it.
     #[serde(default)]
     pub bearing_early: bool,
+    /// With `bearing_early`, the kept impulses' frictional share goes on before the projection only where a body bears:
+    /// a row in a cell of a column `body_load` carries a body's weight down, or a corner next to one, GPU only (ADR 0105
+    /// ninth pass). The rest of the substep runs as with `bearing_early` off, the early share taken off what goes on
+    /// after the projection, so with no body it is `bearing_early` off bit for bit. Not with `bearing_rounds`. Off:
+    /// early everywhere.
+    #[serde(default)]
+    pub bearing_early_under: bool,
     /// Extra rounds of projection then friction in each substep (ADR 0105 fix 3), GPU only, with the kept impulses
     /// early as `bearing_early`: the divergence the friction left, projected, then the sweeps again. 0: none.
     #[serde(default)]

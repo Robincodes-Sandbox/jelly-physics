@@ -33,6 +33,7 @@ jam_speed_m_s = 0.15          # faster than this nothing is held. Creep measured
 body_load = true              # a body's weight passes down the grains' column as weight above (ADR 0105, pixel-game-4#240): Terzaghi's surcharge
 body_friction = true          # the grains' friction stress on a body's faces is part of its push (ADR 0105), as the pressure is
 bearing_early = false         # the friction's kept impulses before the projection, so its pressure carries their confinement (ADR 0105 fix 3)
+bearing_early_under = false   # with bearing_early, kept impulses early only in columns carrying a body's weight (ADR 0105)
 bearing_rounds = 0            # extra projection-then-friction rounds a substep, kept impulses early (ADR 0105 fix 3); 0 off
 pcg_tolerance = 1e-5          # relative residual
 pcg_max_iterations = 400

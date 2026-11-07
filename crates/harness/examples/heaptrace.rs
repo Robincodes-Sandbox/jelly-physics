@@ -1,7 +1,10 @@
 //! `cargo run --release -p jp-harness --example heaptrace -- [case] [early]`: a granular case on the GPU, with
 //! `matter.bearing_early` on (1) or off (0), its sand binned by distance from the heap's centre every half second: the
 //! count, the top, the mean outward speed and how many move, to see where a heap's outflow starts (#240).
+//! `UNDER=1` sets `matter.bearing_early_under` too; `HASH=1` prints instead a hash of every particle's state, bit for
+//! bit, at each half second, to compare two settings that should not differ.
 use jp_harness::case;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 fn main() -> Result<(), String> {
@@ -12,6 +15,10 @@ fn main() -> Result<(), String> {
     let mut c = all.into_iter().find(|c| c.id == id).ok_or(format!("no case {id}"))?;
     c.gpu = true;
     c.set.insert("matter.bearing_early".into(), toml::Value::Boolean(early));
+    if std::env::var("UNDER").is_ok_and(|v| v == "1") {
+        c.set.insert("matter.bearing_early_under".into(), toml::Value::Boolean(true));
+    }
+    let hash = std::env::var("HASH").is_ok_and(|v| v == "1");
     for kv in a.iter().skip(3) {
         let (k, v) = kv.split_once('=').ok_or("key=value")?;
         let v: f64 = v.parse().map_err(|_| "a number")?;
@@ -28,6 +35,15 @@ fn main() -> Result<(), String> {
             return;
         }
         let p = &sim.world.particles;
+        if hash {
+            let mut h = DefaultHasher::new();
+            for f in [&p.x_m, &p.y_m, &p.vx_m_s, &p.vy_m_s, &p.cux, &p.cuy, &p.cvx, &p.cvy, &p.dilation] {
+                f.iter().for_each(|v| v.to_bits().hash(&mut h));
+            }
+            p.material.hash(&mut h);
+            println!("{:4.1} n {} hash {:016x}", f64::from(k) / c.sample_hz, p.x_m.len(), h.finish());
+            return;
+        }
         let s = sim.settings.pixel_size_m;
         let w = jp_harness::scenes::WALL as f32;
         let (mut n, mut top, mut out, mut mov) = (vec![0u32; bins], vec![0f32; bins], vec![0f64; bins], vec![0u32; bins]);

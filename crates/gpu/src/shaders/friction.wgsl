@@ -20,7 +20,9 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // [weight above each cell's bottom, grains buoyant | pore pressure at its bottom | cell row bound | corner row bound |
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
 // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share) |
-// per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0105)].
+// per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0105) | per
+// cell 1 where `column` carries a body's weight through it, else 0 | per row E, the kept impulse `share` puts on
+// before the projection (`bearing_early_under`)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
@@ -155,6 +157,7 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
         fr[c] = w;
+        fr[load_at() + P.ncell + c] = select(0.0, 1.0, carried > 0.0);
         fr[P.ncell + c] = u;
         fr[2u * P.ncell + c] = bound;
     }
@@ -295,18 +298,67 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
     acc[r] = a;
 }
 
+// Whether row r is where a body bears (`bearing_early_under`, cfg.c 1): its cell, or for a corner any of the cells
+// around it, in a run of a column that carries a body's weight (`column`).
+fn carries(i: i32, j: i32) -> bool {
+    return in_grid(i, j) && fr[load_at() + P.ncell + u32(j) * P.nx + u32(i)] > 0.0;
+}
+fn borne(r: u32) -> bool {
+    if (r < P.ncell) { return fr[load_at() + P.ncell + r] > 0.0; }
+    let k = r - P.ncell;
+    let i = i32(k % (P.nx + 1u)); let j = i32(k / (P.nx + 1u));
+    return carries(i - 1, j - 1) || carries(i, j - 1) || carries(i - 1, j) || carries(i, j);
+}
+
 // Row r's kept impulse as `apply` puts it on: all of it (cfg.b 0), or with the kept impulses before the projection
 // (ADR 0105 fix 3) its frictional share, sin(phi) of the mean stress over the bound with cohesion (1), then the rest,
 // the cohesion's share, after it (2). The projection answers the frictional share with pressure; the cohesion's share
-// needs none, so put before it the pressure it raised went into the next bound on top of the cohesion.
+// needs none, so put before it the pressure it raised went into the next bound on top of the cohesion. With
+// `bearing_early_under` (cfg.c 1) the early part is E, which `share` set (1), and after the projection, in the
+// substep's schedule with the kept impulses after it, the rest of what `begin` made of the kept impulse (0).
 fn kept(r: u32) -> f32 {
     let a = acc[r];
+    if (cfg.c == 1u) {
+        let e = fr[early_at() + r];
+        if (cfg.b == 1u) { return e; }
+        return select(a - e, a, e == 0.0);
+    }
     if (cfg.b == 0u || a == 0.0) { return a; }
+    let early = frictional(r, a);
+    return select(a - early, early, cfg.b == 1u);
+}
+
+// The frictional share of impulse a at row r, from the row's law as the friction rows hold it.
+fn frictional(r: u32, a: f32) -> f32 {
     let l = select(corner_law(r - P.ncell), cell_law(r), r < P.ncell);
     let f = l.x * max(max(l.z, l.w), 0.0);
     let all = f + max(l.y, 0.0);
-    let early = select(a, a * (f / all), l.y > 0.0);
-    return select(a - early, early, cfg.b == 1u);
+    return select(a, a * (f / all), l.y > 0.0);
+}
+
+// Where `share` keeps E, one f32 a row, after the bodies' load and `column`'s marks.
+fn early_at() -> u32 { return load_at() + 2u * P.ncell; }
+
+// E[r] before the projection (`bearing_early_under`, ADR 0105 ninth pass): for a row where a body bears by the last
+// substep's `column`, the frictional share of its kept impulse, scaled to this substep and clamped to the last
+// substep's bound as `begin` does, under the last substep's law; 0 elsewhere. `apply` puts E on before the projection
+// (cfg.b 1) and, after it, the rest of what `begin` made of the kept impulse (cfg.b 0), so that the substep's total is
+// the one it has with the kept impulses after the projection. With no body E is 0 everywhere and nothing changes.
+@compute @workgroup_size(256)
+fn share(@builtin(global_invocation_id) id: vec3<u32>) {
+    let r = idx(id);
+    if (r >= P.ncell + nn()) { return; }
+    var e = 0.0;
+    if (borne(r)) {
+        let o = row(r);
+        let last = acc[P.ncell + nn()];
+        let scale = select(0.0, P.dt / last, last > 0.0);
+        if (o.bound > 0.0 && stiffness(o) > 0.0) {
+            let a = clamp(acc[r] * scale, -o.bound, o.bound);
+            if (a != 0.0) { e = frictional(r, a); }
+        }
+    }
+    fr[early_at() + r] = e;
 }
 
 // The kept impulses onto the faces: each face sums the four rows that touch it, so no two threads write one face.
@@ -332,6 +384,8 @@ fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
         s += kept(cn + u32(j) * (P.nx + 1u) + u32(i));
         s -= kept(cn + u32(j) * (P.nx + 1u) + u32(i + 1));
     }
+    // E alone (`bearing_early_under`) leaves a face it puts nothing on untouched.
+    if (cfg.c == 1u && cfg.b == 1u && s == 0.0) { return; }
     vel[f] -= w * s;
 }
 

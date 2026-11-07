@@ -5,7 +5,8 @@
 //! `cargo run --release -p jp-harness --example tanksand -- [throttle]`; `TANK_TRACE=1` prints the 10 Hz record,
 //! `TANK_SECS=n` stops at n s (90),
 //! `TANK_AT=px` spawns the tank n pixels into the floor (30, on rock; 175 is the pit's middle, to park on sand),
-//! `STATIONS=1` prints the matter's push on each station every half second, `SKID=h` parks a steel skid instead.
+//! `STATIONS=1` prints the matter's push on each station every half second, `SKID=h` parks a steel skid instead;
+//! `EARLY=1` the kept friction impulses before the projection, with `UNDER=1` only where a body bears (ADR 0105).
 
 use jp_gpu::{Input, Live};
 use jp_harness::bodies::Coupling;
@@ -26,6 +27,9 @@ fn main() {
     sim.settings.matter.body_friction = std::env::var("BODY_FRICTION").map_or(true, |v| v != "0");
     if std::env::var("EARLY").is_ok_and(|v| v == "1") {
         sim.settings.matter.bearing_early = true;
+    }
+    if std::env::var("UNDER").is_ok_and(|v| v == "1") {
+        sim.settings.matter.bearing_early_under = true;
     }
     if let Some(n) = std::env::var("ROUNDS").ok().and_then(|v| v.parse().ok()) {
         sim.settings.matter.bearing_rounds = n;

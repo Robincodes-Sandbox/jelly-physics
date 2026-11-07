@@ -557,7 +557,7 @@ column already marks them). That is a design change, not a tweak, and it is not 
 The code is not committed. `ensemble/shear-early.patch` is its diff (8 lines), for reproduction. `bearing_early`
 stays default off.
 
-### Ninth pass: early only under a body (stopped at the usage cap, unfinished)
+### Ninth pass: early only under a body
 
 The idea: the early step only in rows in a column that `body_load` carries a body's weight through, or at corners
 next to such a cell. Everywhere else the rows behave as with early off.
@@ -594,6 +594,25 @@ to the first cell that is not matter (air, a solid, the floor) or a liquid cell.
 0, because the body is taken to float. It does not spread sideways. A buried or sinking body is still marked: the
 host writes its mass per area into its cells wherever they are, and `column` carries it down from there. Grains on
 top of a buried body are not marked. In this first version, a body's edge pixels in a matter cell mark it as well.
+
+Built (second version, committed, default off). With `bearing_early` and `bearing_early_under` both on and
+`bearing_rounds` 0, cfg.c is 1 for the friction:
+- After the projection the friction is the off list, unchanged: gather, `column`, `compact`, `corners`, `faces`,
+  `begin`, `apply`, the sweeps, the jam, `keep`. Only `apply` differs: a row puts on acc[r] - E[r], after `begin`'s
+  scale and clamp. Where E[r] is 0 it returns acc[r] itself, not acc[r] - 0.
+- Before the projection, three ops: `faces` (so E does not land on a face that turned solid; its values are what the
+  off list's `faces` writes again after the projection, since nothing it reads changes in between), `share`, and
+  `apply` with b 1. `share` writes E[r] into `fr` after the marks (nc + nn more f32s): for a row `borne` by last
+  substep's marks, the frictional share (as `kept` b 1 takes it) of acc[r] dt/last, clamped to the last substep's
+  bound as `begin` clamps; 0 elsewhere. `apply` with b 1 returns from a face whose sum is 0 without writing it.
+- `column` writes the mark every substep for every cell, so it is 0 wherever no body's weight is carried.
+- `heaptrace` takes `UNDER=1` and `HASH=1` (a hash of every particle's bits each half second); `tanksand` takes
+  `UNDER=1`.
+
+Bit for bit with no body (`ensemble/under-hash/`): sand-repose, gravel-repose and foam-heap, off against under
+(`bearing_early` and `bearing_early_under` on), 14 samples each over 7 s: every hash equal. Off run twice is equal too
+(the GPU path is deterministic here), and full early differs from the first sample. So with no body the setting is
+off, exactly.
 
 ## Next (before fix 3)
 

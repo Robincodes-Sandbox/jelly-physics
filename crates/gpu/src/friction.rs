@@ -67,12 +67,16 @@ pub(crate) struct Kept {
 pub(crate) const EARLY: usize = 8;
 /// Where in the ops the bounds are: `column`, `compact`, `corners`.
 pub(crate) const BOUNDS: std::ops::Range<usize> = 2..5;
+/// Where in the ops `faces` is.
+pub(crate) const FACES: usize = 5;
 
 /// The friction's dispatches for a box of `cfg.nx` by `cfg.ny` cells holding up to `capacity` particles, `sweeps`
 /// sweeps of the four colours, then the jam (rate 1/s, stress Pa, speed m/s) where its rate is above 0. `zero` clears a buffer of n
 /// words. Also a later round's (ADR 0105 fix 3): the sweeps again, the impulses carried
 /// on; and how many ops end the list (the jam, `keep`), which go after the rounds. The first
-/// [`EARLY`] ops are the gather, the bounds, the faces and the kept impulses onto the faces.
+/// [`EARLY`] ops are the gather, the bounds, the faces and the kept impulses onto the faces. Last, the kept impulses
+/// split about the projection: its early share, the rest, and with `bearing_early_under` (cfg.c 1) `share`, which sets
+/// the early share E where a body bears.
 pub(crate) fn ops(
     gpu: &mut Gpu,
     params: &wgpu::Buffer,
@@ -81,12 +85,12 @@ pub(crate) fn ops(
     (table, rho_ref): (&Table, f32),
     (capacity, sweeps, jam): (u32, u32, [f32; 3]),
     zero: &mut dyn FnMut(&mut Gpu, &wgpu::Buffer, u32) -> Op,
-) -> (Vec<Op>, Kept, Vec<Op>, usize, [Op; 2]) {
+) -> (Vec<Op>, Kept, Vec<Op>, usize, [Op; 3]) {
     let (nx, ny) = (cfg.nx, cfg.ny);
     let (nc, nn, nf) = (nx * ny, (nx + 1) * (ny + 1), (nx + 1) * ny + nx * (ny + 1));
     let w4 = |n: u32| 4 * u64::from(n);
     let gsum = gpu.storage("grain sums", w4(5 * nc));
-    let fr = gpu.storage("friction rows", w4(load_at(nx, ny) + nc));
+    let fr = gpu.storage("friction rows", w4(load_at(nx, ny) + 3 * nc + nn));
     let acc = gpu.storage("friction impulses", w4(nc + nn + 1));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref, jam)));
     let m = gpu.module("friction", include_str!("shaders/friction.wgsl"), 10);
@@ -113,6 +117,7 @@ pub(crate) fn ops(
     ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: Dispatch::Direct([1, 1]) });
     let tail = ops.len() - before;
     let apply = gpu.pipe(&m, "apply");
-    let split = [1, 2].map(|b| Op { pipe: apply, bind: gpu.bind(&m, Cfg { b, ..cfg }, params, &bufs), groups: groups(nf) });
-    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None }, round, tail, split)
+    let [early, rest] = [1, 2].map(|b| Op { pipe: apply, bind: gpu.bind(&m, Cfg { b, ..cfg }, params, &bufs), groups: groups(nf) });
+    let share = Op { pipe: gpu.pipe(&m, "share"), bind, groups: groups(nc + nn) };
+    (ops, Kept { gsum, fr, acc, vel: b.vel.clone(), corr: None }, round, tail, [early, rest, share])
 }

@@ -123,7 +123,7 @@ pub struct GpuMatter {
     /// without bodies, then with bodies by `shared_cells`. Empty with the kept impulses after the projection.
     friction_rounds: [Vec<Op>; 3],
     /// With the kept impulses early (`bearing_early` or rounds), the friction's leading ops ([`friction::EARLY`]),
-    /// encoded before the right-hand side.
+    /// encoded before the right-hand side; with `bearing_early_under`, `faces`, `share` and the early `apply`.
     friction_early: Vec<Op>,
     friction_kept: friction::Kept,
     friction_at: usize,
@@ -430,10 +430,13 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest]) = friction::ops(
+        // Early only where a body bears (ADR 0105 ninth pass): the substep's friction as with the kept impulses after
+        // the projection, and before it `faces`, `share` and `apply` putting on E (`friction.wgsl` `share`).
+        let under = m.bearing_early && m.bearing_early_under && rounds == 0;
+        let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest, share]) = friction::ops(
             &mut gpu,
             &params,
-            cfg,
+            Cfg { c: u32::from(under), ..cfg },
             fb,
             (table, rho_ref),
             (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
@@ -491,8 +494,14 @@ impl GpuMatter {
         let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
         bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
-        let early = rounds > 0 || m.bearing_early;
-        let friction_early = if early { [&friction_ops[..friction::EARLY - 1], &[apply_early]].concat() } else { Vec::new() };
+        let early = (rounds > 0 || m.bearing_early) && !under;
+        let friction_early = if under {
+            vec![friction_ops[friction::FACES], share, apply_early]
+        } else if early {
+            [&friction_ops[..friction::EARLY - 1], &[apply_early]].concat()
+        } else {
+            Vec::new()
+        };
         // The friction with its later rounds, one list per way the bodies may stand: none, then by `shared_cells`.
         let friction_rounds: [Vec<Op>; 3] = std::array::from_fn(|w| {
             if !early {

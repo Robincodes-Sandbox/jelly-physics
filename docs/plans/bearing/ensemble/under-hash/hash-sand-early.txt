@@ -1,0 +1,15 @@
+# granular/sand-repose early true: per 6 px band out from x 70: n, top px, mean outward vx mm/s, moving (>2 cm/s)
+ 0.5 n 104 hash f9a5ba0219b8f637
+ 1.0 n 224 hash 5293dc8346701c97
+ 1.5 n 344 hash c0b4e7984b3948ba
+ 2.0 n 464 hash 499c0e4fb46c9323
+ 2.5 n 584 hash 18a48e797a4afcdd
+ 3.0 n 704 hash f067410bd8966607
+ 3.5 n 824 hash 5281d778a87c5076
+ 4.0 n 944 hash 026846ac30afeb17
+ 4.5 n 1064 hash db8024e51daadb7b
+ 5.0 n 1184 hash e2f9d39eba3ee41d
+ 5.5 n 1200 hash ef3b85ad9d9c6e11
+ 6.0 n 1200 hash 8b24df32ea86f61f
+ 6.5 n 1200 hash eb1d59beb6638189
+ 7.0 n 1200 hash b533301d2919625a
