@@ -82,6 +82,13 @@ pub(crate) struct GpuBodies {
     pub on_x: [Vec<Op>; 2],
     /// After the solve, before the gradient: the force sums, the kick, the faces at the new velocity.
     pub solved: Vec<Op>,
+    /// The kick and the faces alone, for the viscous solve's impulse (bodyvisc.rs).
+    pub kick: Op,
+    pub face: Op,
+    /// With a viscous liquid (bodyvisc.rs): each body's stiffness before the faces, and the viscous sweeps with the
+    /// bodies in them, in place of viscosity.rs's.
+    pub stiffen: Vec<Op>,
+    pub visc: Vec<Op>,
     /// After the gather.
     pub end: Vec<Op>,
     /// Clears the force sums, once a tick.
@@ -130,8 +137,28 @@ pub(crate) fn ops(
     };
     let each = |gpu: &mut Gpu, name: &str| Op { pipe: gpu.pipe(&cm, name), bind: on_dq, groups: groups(MAX_BODIES as u32) };
     let faces = vec![each(gpu, "fall"), face];
-    let solved = vec![force, each(gpu, "kick"), face];
+    let kick = each(gpu, "kick");
+    let solved = vec![force, kick, face];
     let (open, close) = (each(gpu, "tick_open"), each(gpu, "tick_close"));
     let zero = zero(gpu, &forces, words);
-    GpuBodies { table, forces, entries, state, couple_args, shared_args, faces, on_d: hook(on_dq), on_x: hook(on_xr), solved, end, zero, open, close }
+    GpuBodies {
+        table,
+        forces,
+        entries,
+        state,
+        couple_args,
+        shared_args,
+        faces,
+        on_d: hook(on_dq),
+        on_x: hook(on_xr),
+        solved,
+        kick,
+        face,
+        stiffen: Vec::new(),
+        visc: Vec::new(),
+        end,
+        zero,
+        open,
+        close,
+    }
 }

@@ -80,8 +80,8 @@ try {
   const starts = await page.evaluate(() => [...document.getElementById('start').options].map((o) => o.value));
   say('starts', starts.join(', '), starts.join() === 'empty,a pot of coffee,oil on coffee,the purple sea');
   const bkd = await page.evaluate(() => document.querySelector('#bkd .nm, #bkd button')?.textContent ?? '');
-  const lodge = await page.evaluate(() => import('./viewer/backdrop.js').then((m) => [m.current(), m.NAMES.includes('lodge')]));
-  say('backdrop', `${lodge[0]} (shown ${bkd.trim()})`, lodge[1] ? lodge[0] === 'lodge' : true);
+  const lodge = await page.evaluate(() => import('./viewer/backdrop.js').then((m) => [m.current(), m.NAMES.includes('lodgeiso')]));
+  say('backdrop', `${lodge[0]} (shown ${bkd.trim()})`, lodge[1] ? lodge[0] === 'lodgeiso' : true);
   await page.waitForTimeout(800);
   const store = await page.evaluate(() => [localStorage.getItem('jp.prefs'), localStorage.getItem('jp.prefs.twinpeaks')]);
   say('prefs', `jp.prefs ${store[0] === SENTINEL ? 'untouched' : 'CHANGED'}; jp.prefs.twinpeaks ${store[1] ? `picked ${JSON.stringify(JSON.parse(store[1]).picked)}` : 'missing'}`, store[0] === SENTINEL && !!store[1]);
@@ -89,7 +89,7 @@ try {
 
   // The purple sea backdrop (#252) beside the lodge: picked by the URL, drawn dark, with one still for the look.
   const sea = await open(`${base}?twinpeaks&backdrop=purplesea`);
-  const seaName = await sea.evaluate(() => import('./viewer/backdrop.js').then((m) => [m.current(), m.NAMES.includes('lodge'), m.NAMES.includes('purplesea')]));
+  const seaName = await sea.evaluate(() => import('./viewer/backdrop.js').then((m) => [m.current(), m.NAMES.includes('lodgeiso'), m.NAMES.includes('purplesea')]));
   say('sea', `${seaName[0]}, lodge still listed ${seaName[1]}`, seaName[0] === 'purplesea' && seaName[1] && seaName[2]);
   await sea.waitForTimeout(1500);
   if (process.env.STILLS) await sea.screenshot({ path: `${process.env.STILLS}/purplesea.png` });

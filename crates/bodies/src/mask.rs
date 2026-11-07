@@ -20,6 +20,8 @@ pub struct Mask {
     /// 0 is empty.
     pub material: Vec<u16>,
     pub seed: Vec<u8>,
+    /// Explicit represented mass, micrograms per cell. None preserves the original cube-volume convention.
+    pub units: Option<Vec<u64>>,
 }
 
 /// Mass in kg, centre of mass in metres from the frame origin, moment of inertia about the centre in kg m^2.
@@ -33,7 +35,7 @@ pub struct MassProps {
 impl Mask {
     pub fn filled(w: i32, h: i32, material: MaterialId, seed: impl Fn(i32, i32) -> u8) -> Mask {
         let n = (w.max(0) * h.max(0)) as usize;
-        let mut m = Mask { w, h, material: vec![material.0; n], seed: vec![0; n] };
+        let mut m = Mask { w, h, material: vec![material.0; n], seed: vec![0; n], units: None };
         for y in 0..h {
             for x in 0..w {
                 m.seed[(y * w + x) as usize] = seed(x, y);
@@ -53,10 +55,19 @@ impl Mask {
     /// Each pixel is a cube of side s: mass rho s^3, and its own inertia about its centre m s^2 / 6.
     pub fn mass(&self, table: &Table, s: f64) -> MassProps {
         let (mut m, mut mx, mut my) = (0.0f64, 0.0f64, 0.0f64);
-        let each = |id: u16| table.get(MaterialId(id)).map_or(0.0, |t| f64::from(t.density_kg_m3) * s * s * s);
+        let each = |x: i32, y: i32| {
+            let id = self.at(x, y);
+            if id == 0 {
+                return 0.0;
+            }
+            self.units.as_ref().map_or_else(
+                || table.get(MaterialId(id)).map_or(0.0, |t| f64::from(t.density_kg_m3) * s * s * s),
+                |u| u[(y * self.w + x) as usize] as f64 * super::KG_PER_UNIT,
+            )
+        };
         for y in 0..self.h {
             for x in 0..self.w {
-                let mi = each(self.at(x, y));
+                let mi = each(x, y);
                 m += mi;
                 mx += mi * (f64::from(x) + 0.5) * s;
                 my += mi * (f64::from(y) + 0.5) * s;
@@ -69,7 +80,7 @@ impl Mask {
         let mut i = 0.0f64;
         for y in 0..self.h {
             for x in 0..self.w {
-                let mi = each(self.at(x, y));
+                let mi = each(x, y);
                 let (dx, dy) = ((f64::from(x) + 0.5) * s - com[0], (f64::from(y) + 0.5) * s - com[1]);
                 i += mi * (dx * dx + dy * dy + s * s / 6.0);
             }

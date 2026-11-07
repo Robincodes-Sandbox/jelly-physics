@@ -207,6 +207,15 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="3"><span class="nm">ultra</span><small>0.5 cm</small></button>
     </div>
   </div>
+  <div class="drop" id="scl" title="world scale: the size of a pixel; a new scale restarts the sandbox (pixel-game-4#218)">
+    <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="world scale"><span class="now">x1</span><i class="caret"></i></button>
+    <div role="listbox" aria-label="world scale" hidden>
+      <button role="option" data-value="1"><span class="nm">x1</span><small>1.5 cm</small></button>
+      <button role="option" data-value="10"><span class="nm">x10</span><small>15 cm</small></button>
+      <button role="option" data-value="100"><span class="nm">x100</span><small>1.5 m</small></button>
+      <button role="option" data-value="1000"><span class="nm">x1000</span><small>15 m</small></button>
+    </div>
+  </div>
   <button id="smooth" class="ico" data-icon="smooth" title="smooth edges: the stepped edges of matter and ground smoothed on screen (WebGPU only)" aria-label="smooth edges" aria-pressed="true"></button>
   <div class="drop" id="scn" title="what the sandbox starts with">
     <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="scenario"><span class="now">empty</span><i class="caret"></i></button>
@@ -219,6 +228,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="mountain"><span class="nm">mountain</span><small>snow</small></button>
       <button role="option" data-value="forest"><span class="nm">forest</span><small>leaves</small></button>
       <button role="option" data-value="lodge"><span class="nm">lodge</span><small>red room</small></button>
+      <button role="option" data-value="lodgeiso"><span class="nm">lodge, isometric</span><small>red room, Twin Peaks</small></button>
       <button role="option" data-value="purplesea"><span class="nm">purple sea</span><small>dark plum</small></button>
     </div>
   </div>
@@ -233,7 +243,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
-    <button id="m-gun" hidden title="weapons (X)" aria-label="weapons">guns</button>
+    <button id="m-gun" hidden title="place a turret (X)" aria-label="place a turret">turret</button>
   </div>
   <div id="palette"></div>
   <div id="picked"></div>
@@ -250,8 +260,8 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <div class="row" title="the charge a grenade carries, grams of TNT equivalent"><span class="lbl">charge</span><div id="charge-g" class="steps" aria-label="charge"></div><span id="charge-g-v"></span></div>
   </div>
   <div id="gun-keys" hidden>
-    <div><b>cursor</b> muzzle</div><div><b>arrows, W A S D</b> aim, as the hose</div><div><b>click</b> one shot</div><div><b>hold</b> fire at the gun's rate, the laser's beam on</div>
-    <div><b>1 to 6</b> rifle, pistol, shotgun, laser, launcher, rocket</div><div><b>X</b> weapons, <b>Q</b> hose back</div>
+    <div><b>click</b> put a turret down and take it</div><div><b>pointer</b> its aim point, <b>click</b> one shot, <b>hold</b> at the weapon's rate</div>
+    <div><b>Q E, 1 to 9</b> its weapon, <b>up down</b> lay by hand, <b>C</b> next host, <b>Escape</b> the cursor</div>
   </div>
   <div id="keys">
     <div class="pad">

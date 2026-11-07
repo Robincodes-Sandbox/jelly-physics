@@ -1,0 +1,180 @@
+# Compaction (ADR 0102): a one-way normal compression line per grain row. 3 m (200 px) columns in a box as wide as
+# they are, judged against the line integrated down the depth (Lagrangian: each layer's load is the mass above it).
+# Settling is off: a settled pixel is a whole pixel of the row's density and cannot hold the solver's sub-pixel volume
+# (ADR 0102), and the GPU path, which these judge as well, does not settle.
+# Two densities: `density_kg_m3`, the column's mass over its volume in a band (the geometry), and `line_kg_m3`, the
+# row density over exp(dilation) of the particles in it (the law's state). Bands of 10 px scatter about 5 % in the
+# first with the particles' layering (docs/plans/compaction.md); 60 px bands average it.
+
+[[case]]
+id = "compaction/snow-3m"
+category = "compaction"
+title = "a 3 m column of snow squishes at the bottom"
+about = "Fresh snow at 210 kg/m3 on Abele & Gow's oedometer line (CRREL RR 336; e0 3.367, Cc 0.73, sigma_c the 114 Pa yield). Integrated down 200 px the line drops the top 44.8 px and takes the bottom to 296 kg/m3 under 6.2 kPa."
+world = [60, 215]
+seconds = 6
+sample_hz = 10
+set = { "settle.enabled" = false }
+[[case.do]]
+fill = "snow"
+rect = [0, 0, 60, 200]
+[[case.series]]
+name = "top"
+measure = "top_px"
+material = "snow"
+[[case.series]]
+name = "mass_worst"
+measure = "mass_worst"
+[[case.series]]
+name = "rho_0_20"
+measure = "density_kg_m3"
+region = [5, 0, 55, 20]
+[[case.series]]
+name = "rho_0_50"
+measure = "density_kg_m3"
+region = [5, 0, 55, 50]
+[[case.series]]
+name = "rho_50_100"
+measure = "density_kg_m3"
+region = [5, 50, 55, 100]
+[[case.series]]
+name = "rho_100_145"
+measure = "density_kg_m3"
+region = [5, 100, 55, 145]
+[[case.series]]
+name = "line_0_20"
+measure = "line_kg_m3"
+material = "snow"
+region = [5, 0, 55, 20]
+[[case.series]]
+name = "line_100_145"
+measure = "line_kg_m3"
+material = "snow"
+region = [5, 100, 55, 145]
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+material = "snow"
+[[case.expect]]
+series = "top"
+reduce = "last"
+range = [153.7, 155.7]
+kind = "law"
+basis = "the line integrated down 200 px puts the top particle at 154.7 from 199.5; 1 px either way for the pixel"
+[[case.expect]]
+series = "mass_worst"
+reduce = "max"
+range = [0, 0]
+kind = "conservation"
+basis = "compaction changes a particle's volume, never its mass: the sum after every tick is the first one's"
+[[case.expect]]
+series = "rho_0_50"
+reduce = "mean"
+from = 3
+range = [284.8, 296.4]
+kind = "law"
+basis = "the line gives 290.6 kg/m3 over this band after the drop; 2 %, Abele & Gow's scatter about the line"
+[[case.expect]]
+series = "rho_50_100"
+reduce = "mean"
+from = 3
+range = [270.6, 281.6]
+kind = "law"
+basis = "the line gives 276.1 kg/m3 over this band after the drop; 2 %, the source's scatter"
+[[case.expect]]
+series = "rho_100_145"
+reduce = "mean"
+from = 3
+range = [247.9, 258.1]
+kind = "law"
+basis = "the line gives 253.0 kg/m3 over this band after the drop; 2 %, the source's scatter"
+[[case.expect]]
+series = "line_0_20"
+reduce = "mean"
+from = 3
+range = [291.2, 297.0]
+kind = "law"
+basis = "each particle's line at its depth gives 294.1 kg/m3 over this band; 1 % for the stress read at the cell's centre, 1 px from the particle's"
+[[case.expect]]
+series = "line_100_145"
+reduce = "mean"
+from = 3
+range = [250.9, 255.9]
+kind = "law"
+basis = "each particle's line at its depth gives 253.4 kg/m3 over this band; 1 % for the stress read at the cell's centre, 1 px from the particle's"
+
+[[case]]
+id = "compaction/sand-3m"
+category = "compaction"
+title = "a 3 m column of sand barely moves"
+about = "Sand at 1600 kg/m3, loose fine sand (Lambe & Whitman 1969 m_v via USACE TM 5-818-1; e0 0.656, Cc 0.051, sigma_c 111 kPa). Integrated down 200 px the line drops the top 0.5 px and takes the bottom to 1608 kg/m3 under 47 kPa: sand does not compress much."
+world = [60, 215]
+seconds = 6
+sample_hz = 10
+set = { "settle.enabled" = false }
+[[case.do]]
+fill = "sand"
+rect = [0, 0, 60, 200]
+[[case.series]]
+name = "top"
+measure = "top_px"
+material = "sand"
+[[case.series]]
+name = "mass_worst"
+measure = "mass_worst"
+[[case.series]]
+name = "rho_0_20"
+measure = "density_kg_m3"
+region = [5, 0, 55, 20]
+[[case.series]]
+name = "rho_0_60"
+measure = "density_kg_m3"
+region = [5, 0, 55, 60]
+[[case.series]]
+name = "rho_60_130"
+measure = "density_kg_m3"
+region = [5, 60, 55, 130]
+[[case.series]]
+name = "rho_130_185"
+measure = "density_kg_m3"
+region = [5, 130, 55, 185]
+[[case.series]]
+name = "line_0_20"
+measure = "line_kg_m3"
+material = "sand"
+region = [5, 0, 55, 20]
+[[case.series]]
+name = "line_130_185"
+measure = "line_kg_m3"
+material = "sand"
+region = [5, 130, 55, 185]
+[[case.series]]
+name = "vmax"
+measure = "speed_max"
+material = "sand"
+[[case.expect]]
+series = "top"
+reduce = "last"
+range = [198.0, 200.0]
+kind = "law"
+basis = "the line integrated down 200 px puts the top particle at 199.0 from 199.5; 1 px either way for the pixel"
+[[case.expect]]
+series = "mass_worst"
+reduce = "max"
+range = [0, 0]
+kind = "conservation"
+basis = "compaction changes a particle's volume, never its mass: the sum after every tick is the first one's"
+[[case.expect]]
+series = "rho_0_60"
+reduce = "mean"
+from = 3
+range = [1590.6, 1622.8]
+kind = "law"
+basis = "the line gives 1606.7 kg/m3 over this band after the drop; 1 %: the line's own rise, 0.4 %, is under the layering's scatter"
+[[case.expect]]
+series = "line_0_20"
+reduce = "mean"
+from = 3
+range = [1600.0, 1616.0]
+kind = "law"
+basis = "each particle's line at its depth gives 1608.0 kg/m3 over this band; 0 % for the stress read at the cell's centre, 1 px from the particle's"

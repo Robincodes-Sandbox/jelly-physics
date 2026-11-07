@@ -35,6 +35,8 @@ pub struct Points {
     pub mass_kg: Vec<f32>,
     /// J/kg from 20 C (ADR 0045).
     pub enthalpy: Vec<f32>,
+    /// ln(V / V_loose) (ADR 0102); 0 for a settled pixel.
+    pub dilation: Vec<f32>,
     pub id: Vec<Option<u32>>,
     pub particles: usize,
 }
@@ -51,6 +53,7 @@ impl Points {
             material: p.material.clone(),
             mass_kg: p.mass_kg.clone(),
             enthalpy: p.enthalpy_j_kg.clone(),
+            dilation: p.dilation.clone(),
             id: p.id.iter().map(|&i| Some(i)).collect(),
             particles: p.len(),
         };
@@ -67,6 +70,7 @@ impl Points {
                 out.material.push(c.material[i]);
                 out.mass_kg.push(m.pixel_mass_kg(s));
                 out.enthalpy.push(c.enthalpy_j_kg[i]);
+                out.dilation.push(0.0);
                 out.id.push(None);
             }
         }
@@ -101,6 +105,9 @@ pub struct Tracker {
     heat_first_j: Option<f64>,
     /// All the loose matter's mass at the first sample, kg (`mass_kept`).
     mass_first_kg: Option<f64>,
+    /// `mass_worst` (ADR 0102): the matter's mass summed after every tick, and the largest share it has moved by.
+    pub mass_each_tick: bool,
+    mass_worst: f64,
     /// The air's tallies summed since the start (ADR 0052): out through its open sides and top, heat J then fuel,
     /// oxygen used, soot and steam kg; fuel burned; vapour boiled, fuel then steam; heat the guard took; tool heat;
     /// heat the soot radiated away.
@@ -137,6 +144,10 @@ impl Tracker {
             }
         }
         self.ticks += 1;
+        if let Some(m0) = self.mass_first_kg.filter(|&m| self.mass_each_tick && m > 0.0) {
+            let m: f64 = Points::of(sim).mass_kg.iter().map(|&m| f64::from(m)).sum();
+            self.mass_worst = self.mass_worst.max((m / m0 - 1.0).abs());
+        }
         self.heat_out_j += sim.last.matter.heat_to_air_j;
         let a = &sim.last.matter.air;
         self.air_out_j += a.out_j;
@@ -195,7 +206,8 @@ pub fn unit(measure: &str) -> &'static str {
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
         "heat_j" | "heat_out_j" | "heat_balance_j" | "heat_mass_j" => "J",
-        "heat_kept" | "mass_kept" | "air_energy_error" => "",
+        "heat_kept" | "mass_kept" | "mass_worst" | "air_energy_error" => "",
+        "density_kg_m3" | "line_kg_m3" => "kg/m3",
         "temp_max_c" | "temp_min_c" | "temp_mean_c" | "air_hottest_c" => "C",
         "warm_centre_m" => "m",
         "air_heat_j" | "air_radiated_j" | "air_clamped_j" | "air_energy_balance_j" | "air_column_heat_j" => "J",
@@ -252,6 +264,9 @@ pub const NAMES: &[&str] = &[
     "heat_out_j",
     "heat_kept",
     "mass_kept",
+    "mass_worst",
+    "density_kg_m3",
+    "line_kg_m3",
     "heat_balance_j",
     "heat_clamp_hot_j",
     "heat_mass_j",
@@ -461,6 +476,19 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
         "heat_balance_j" => heat(p, &keep) + tr.heat_out_j + tr.heat_mass_j - tr.heat_first_j.unwrap_or(0.0),
         "heat_mass_j" => tr.heat_mass_j,
         // All the matter's mass over its mass at the first sample (pixel-game-4#149): 1 when mass is kept through a change of form.
+        "mass_worst" => tr.mass_worst,
+        // Mass over the region's pixels as a 1.5 cm cube each, kg/m3 (ADR 0102): a band of a column's density.
+        "density_kg_m3" => {
+            let [x0, y0, x1, y1] = f.region.ok_or(format!("{name}: needs a region"))?;
+            let col: Vec<usize> = (0..p.x.len()).filter(|&k| p.x[k] >= x0 && p.x[k] < x1 && f.material.is_none_or(|id| p.material[k] == id)).collect();
+            let (py, mass): (Vec<f32>, Vec<f32>) = col.iter().map(|&k| (p.y[k], p.mass_kg[k])).unzip();
+            f64::from(m::density(&py, &mass, y0, y1, x1 - x0, s))
+        }
+        // The density the compression line gives the kept particles, row density over exp(dilation), averaged.
+        "line_kg_m3" => mean(&|k| {
+            let row = sim.table.get(jp_materials::MaterialId(p.material[k])).map_or(0.0, |m| m.density_kg_m3);
+            f64::from(row) / f64::from(p.dilation[k]).exp()
+        }),
         "mass_kept" => match tr.mass_first_kg {
             Some(m0) if m0 > 0.0 => p.mass_kg.iter().map(|&m| f64::from(m)).sum::<f64>() / m0,
             _ => 1.0,

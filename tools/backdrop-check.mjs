@@ -52,7 +52,7 @@ async function choices() {
     b.under(c.getContext('2d'), c.width, c.height);
     return c.toDataURL();
   });
-  for (const name of ['mountain', 'forest', 'lodge', 'purplesea', 'hall']) {
+  for (const name of ['mountain', 'forest', 'lodge', 'lodgeiso', 'purplesea', 'hall']) {
     await page.click('#bkd .drop-btn');
     await page.click(`#bkd [data-value="${name}"]`);
     await page.waitForTimeout(400);

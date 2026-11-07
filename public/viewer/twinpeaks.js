@@ -32,5 +32,5 @@ export const STARTS = {
   'oil on coffee': [['fill', 'coffee', 0, 0, 400, 50], ['fill', 'engine oil', 0, 50, 400, 60]],
   'the purple sea': [['fill', 'purple sea', 0, 0, 400, 70]],
 };
-export const BACKDROP = 'lodge';
+export const BACKDROP = 'lodgeiso';
 export const allows = (name) => PLACES.some(([n]) => n === name);

@@ -13,7 +13,10 @@
 //   Back         next tool: hose, draw, erase, heat, gun
 //   Start        the menu: continue, pause, restart, start again, scenario, settings
 // In the house dialog A confirms and B cancels; in the menu the d-pad moves and steps a value, A picks, B goes back.
-// LB, Y and the stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
+// Y steps what the input drives: the cursor, then each machine (control.js); driving one, the left stick drives it and
+// the right stick lays its gun, RT held fires it (one shot, then the weapon's rate), RB and LB pick its weapon, X and Start as above. The stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
+
+import * as control from './control.js';
 
 const DEAD = 0.15;
 const TRIGGER = 0.3;
@@ -80,6 +83,16 @@ export function poll(now, api) {
     if (edge(BUTTON.A)) api.menu('pick');
     else if (edge(BUTTON.B)) api.menu('back');
     else if (edge(BUTTON.START)) api.menu('close');
+  } else if (control.driving()) {
+    if (pressing) { api.release(); pressing = null; }
+    control.pad(ls, rs);
+    const pulled = !!now_[BUTTON.RT];
+    if (pulled !== control.state().pulls.includes('pad')) control.trigger('pad', pulled);
+    if (edge(BUTTON.RB)) control.pick({ d: 1 });
+    if (edge(BUTTON.LB)) control.pick({ d: -1 });
+    if (edge(BUTTON.Y)) control.cycle();
+    if (edge(BUTTON.X)) api.pause();
+    if (edge(BUTTON.START)) api.menu('open');
   } else if (wheel) {
     if (rs.m) api.steer(rs.x, rs.y);
     if (repeat(BUTTON.LEFT)) api.nudge(-1, 0);
@@ -121,6 +134,7 @@ export function poll(now, api) {
       wheel = api.wheel(true, live || !box ? x : box.left + box.width / 2, live || !box ? y : box.top + box.height / 2);
     }
     if (edge(BUTTON.A) || edge(BUTTON.BACK)) api.cycle();
+    if (edge(BUTTON.Y)) control.cycle();
     if (edge(BUTTON.B)) api.erase();
     if (edge(BUTTON.X)) api.pause();
     if (edge(BUTTON.START)) { if (pressing) { api.release(); pressing = null; } api.menu('open'); }

@@ -1,6 +1,9 @@
 // What every backdrop is made with (pixel-game-4#50, #177): a seeded random, the 4x4 Bayer dither, value noise in one
 // and two dimensions, the layer painter (a pixel a play pixel, value-dithered) and the wind the snow and the leaves
-// ride. A backdrop module's `build(W, H)` returns its layers back to front; backdrop.js composes and moves them.
+// ride. A backdrop module's `build(W, H, m)` returns its layers back to front for a world of m metres a play pixel
+// (pixel-game-4#235: 0.015 at x1 up to 15 at x1000); backdrop.js composes and moves them. Since #235 the camera, the
+// air's extinction, noise in metres and an object raster are here too, so every backdrop is one place seen through one
+// lens at any scale.
 //
 // A layer: { c, par, drift, x, y, s, bob, anim }. `c` its canvas; `par` play px of shift at the pointer's full
 // travel; `drift` play px a second, leftward, for a canvas twice as wide that wraps; `x`, `y` its top left in play
@@ -62,17 +65,121 @@ export function painter(W, H, colour) {
       for (let k = 0; k < cw; k++) {
         const p = paint((k % w) + x0, r + y0);
         if (!p) continue;
-        const [v, a, t = 0] = p;
-        // Dithered to `step` levels of 255 in value, so the gradients read as pixel art, not banding.
-        const qv = Math.max(0, Math.round((v * 255) / step + bayer(k, r)) * step) / 255;
-        const [cr, cg, cb] = colour(qv, t);
-        const o = (r * cw + k) * 4;
-        d[o] = clamp(cr * 255, 0, 255); d[o + 1] = clamp(cg * 255, 0, 255); d[o + 2] = clamp(cb * 255, 0, 255);
-        d[o + 3] = clamp(Math.round(a * 8 + bayer(r, k)) / 8, 0, 1) * 255;
+        pixel(d, (r * cw + k) * 4, k, r, p[0], p[1], p[2] ?? 0, step, colour);
       }
     }
     g.putImageData(img, 0, 0);
     return c;
+  };
+}
+// One pixel of a layer: value dithered to `step` levels of 255, so the gradients read as pixel art, not banding; alpha
+// to eighths on the transposed grid.
+function pixel(d, o, k, r, v, a, t, step, colour) {
+  const qv = Math.max(0, Math.round((v * 255) / step + bayer(k, r)) * step) / 255;
+  const [cr, cg, cb] = colour(qv, t);
+  d[o] = clamp(cr * 255, 0, 255); d[o + 1] = clamp(cg * 255, 0, 255); d[o + 2] = clamp(cb * 255, 0, 255);
+  d[o + 3] = clamp(Math.round(a * 8 + bayer(r, k)) / 8, 0, 1) * 255;
+}
+
+// An object raster (#235): a layer's value, alpha and tint as arrays, for things drawn one at a time back to front
+// (trees, pillars, lamps) rather than asked per pixel; `over` lays a pixel on what is there, `canvas` dithers it as
+// `painter` does.
+export function sheet(W, H, colour, { w = W + 2 * MARGIN, h = H + 2 * MARGIN, x0 = -MARGIN, y0 = -MARGIN } = {}) {
+  const v = new Float32Array(w * h), a = new Float32Array(w * h), t = new Float32Array(w * h);
+  return {
+    w, h, x0, y0, v, a, t,
+    over(x, y, val, al, ti) {
+      const i = (x | 0) - x0, j = (y | 0) - y0;
+      if (i < 0 || j < 0 || i >= w || j >= h || al <= 0) return;
+      const k = j * w + i;
+      if (al >= 1 || a[k] === 0) { v[k] = val; t[k] = ti; a[k] = Math.max(a[k], al); return; }
+      const A = al + a[k] * (1 - al);
+      v[k] = (val * al + v[k] * a[k] * (1 - al)) / A; t[k] = (ti * al + t[k] * a[k] * (1 - al)) / A; a[k] = A;
+    },
+    canvas(step = 2.2) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d'), img = g.createImageData(w, h), d = img.data;
+      for (let r = 0; r < h; r++) for (let k = 0; k < w; k++) { const n = r * w + k; if (a[n] > 0) pixel(d, n * 4, k, r, v[n], a[n], t[n], step, colour); }
+      g.putImageData(img, 0, 0);
+      return c;
+    },
+  };
+}
+
+// Hashed value noise in any units, not periodic, 0..1: for a world laid out in metres (#235), where a tile would
+// repeat across a 6 km view. `fbm` sums `oct` octaves, each twice as fine at `gain` the weight.
+export function hash(i, j, s = 0) {
+  let h = Math.imul(i | 0, 0x27d4eb2d) ^ Math.imul(j | 0, 0x165667b1) ^ Math.imul(s | 0, 0x9e3779b9);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+export function vnoise(x, y, s = 0) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s);
+  return a + (b - a) * sx + (c - a + (a - b - c + d) * sx) * sy;
+}
+export function fbm(x, y, s = 0, oct = 4, gain = 0.5) {
+  let v = 0, amp = 1, sum = 0;
+  for (let o = 0; o < oct; o++) { v += amp * vnoise(x, y, s + o * 101); sum += amp; amp *= gain; x *= 2.03; y *= 2.03; }
+  return v / sum;
+}
+
+// The camera every backdrop is seen through (#235). It frames the play plane, the sandbox's W x H play pixels of m
+// metres each, from a distance D0 = f m, where f is the focal length in play pixels for a 50 degree field across (a
+// 39 mm lens on 35 mm film, about the eye's natural view). Lens shift, not tilt: the horizon sits on row `hor`,
+// verticals stay vertical, and the eye is h = (H - hor) m above the sandbox's floor, which meets the play plane at
+// the bottom row. So zooming out is the camera backing off and rising: at hor = H / 2 the eye is 1.7 m up at x1, 17 m
+// at x10, 168 m at x100. World coordinates: X across from the view's middle, Y up from the sandbox's floor, Z the
+// distance from the eye along the view, all metres; a backdrop's things lie beyond the play plane, Z > D0.
+// The earth curves away below a long view: a drop of Z^2 / 2R, with R the earth's 6371 km over 1 - k for standard
+// refraction k = 0.13 (the surveyor's coefficient; Bomford, Geodesy, 1980), so the horizon dips at altitude.
+export const FOV = (50 * Math.PI) / 180;
+const R_EFF = 6.371e6 / (1 - 0.13);
+// The pointer's parallax: a layer at PAR_Z play-plane distances shifts PAR play px at full travel, nearer ones up to
+// PAR (under MARGIN), farther ones as 1 / Z; the eye moving sideways a fixed share of the view.
+export const PAR = 9.5, PAR_Z = 1.6;
+// Where a ray sloping s down from the eye (radians, negative up) first reaches a plane dh below the eye (negative:
+// above), over an earth that curves away beneath it, so a ray's height above the ground is h - s Z + Z^2 / 2R. Written
+// to keep its digits when Z is small next to R. Infinity when it never does.
+export function cross(s, dh) {
+  const q = s * s - (2 * dh) / R_EFF;
+  if (dh >= 0) return q < 0 || s <= 0 ? (dh === 0 ? 0 : Infinity) : (2 * dh) / (s + Math.sqrt(q));
+  return s > 0 ? R_EFF * (s + Math.sqrt(q)) : (-2 * dh) / (Math.sqrt(q) - s);
+}
+export function camera(W, H, m, hor) {
+  const f = W / 2 / Math.tan(FOV / 2), D0 = f * m, h = (H - hor) * m, cx = W / 2;
+  return {
+    W, H, m, f, D0, h, hor, cx,
+    // Decades above x1: 0 at x1, 1 at x10, 3 at x1000; the art's continuous knob.
+    u: Math.log10(m / 0.015),
+    sx: (X, Z) => cx + (f * X) / Z,
+    sy: (Y, Z) => hor + (f * (h - Y + (Z * Z) / (2 * R_EFF))) / Z,
+    X: (x, Z) => ((x - cx) * Z) / f,
+    // Where row y's ray first reaches height Y, curvature included, or Infinity if it never does: down to a plane
+    // below the eye, or up to one above it. Written to keep its digits when Z is small next to R.
+    hit(y, Y) { return cross((y - hor) / f, h - Y); },
+    // The height of row y's ray at distance Z.
+    Y: (y, Z) => h - ((y - hor) * Z) / f + (Z * Z) / (2 * R_EFF),
+    par: (Z) => Math.min(PAR, (PAR * PAR_Z * D0) / Z),
+  };
+}
+
+// The air's extinction (#235). Koschmieder (1924): a dark object's apparent contrast against the horizon sky falls as
+// exp(-sigma d), and the meteorological visibility V is the distance where it reaches the eye's 2 % threshold, so
+// sigma = ln 50 / V = 3.912 / V; what is lost is made up by airlight, L = L0 T + L_air (1 - T). Mist lies low: sigma
+// runs from 3.912 / V0 at and below y0 to 3.912 / V1 far above, falling off over a scale height Hs, the shape of a
+// radiation fog or a dust haze that settles. `haze(...)(Z, ya, yb)` is the transmittance along a sight line of
+// horizontal length Z between heights ya and yb, integrated exactly over that profile.
+export const KOSCHMIEDER = 3.912;
+export function haze({ V0, V1 = V0, Hs = 1, y0 = 0 }) {
+  const b0 = KOSCHMIEDER / V0, b1 = KOSCHMIEDER / V1, db = b0 - b1;
+  const beta = (y) => (y <= y0 ? b0 : b1 + db * Math.exp(-(y - y0) / Hs));
+  const F = (y) => (y <= y0 ? b0 * (y - y0) - db * Hs : b1 * (y - y0) - db * Hs * Math.exp(-(y - y0) / Hs));
+  return (Z, ya, yb) => {
+    const dy = yb - ya, L = Math.hypot(Z, dy);
+    const mean = Math.abs(dy) < 1e-3 ? beta(ya) : (F(yb) - F(ya)) / dy;
+    return Math.exp(-L * mean);
   };
 }
 
