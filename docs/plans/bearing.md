@@ -682,7 +682,8 @@ https://pixel-game-4.projects.localhost/b/bearing/ (the three wasm files equal o
 
 ### Tenth pass: the mark widened to the failure zones beside a footing
 
-Status: rule written, code next. Restart from here: the rule below, then "Built", then the checks in order.
+Status: built at 1383ca4 (R chosen 1), smoke runs below; hash checks, ensembles, parks, terrace, gate and publish
+in that order. Restart from the first of those without a result under "Checks".
 
 Why. Pass 9's mark runs straight down a body's own columns. The x1 plate (50 kPa, B 20 cells, at a third of q_ult)
 fails with it (60-87 mm/s, 15 px), because a footing that close to failure is held by the zones beside it, which ran
@@ -730,6 +731,43 @@ plate, and the smallest R that holds it is the one to keep.
 
 With no body anywhere no column is marked, so no footing is found and nothing is widened: E stays 0 and the substep
 is off's, as in pass 9. That is checked again with HASH=1 below.
+
+Built (1383ca4). `matter.bearing_under_reach` (default 0) is R; it acts only with `bearing_early` and
+`bearing_early_under` on. With R > 0 three ops go first in the before-the-projection list, after `share`'s marks of
+last substep: `foot` (per column, the topmost grain cell `column` marked, or -1), `edges` (per column with no foot,
+the nearest footing on each side: its edge column and width, -1 if none) and `widen` (per grain cell in a column with
+no foot: marked if inside the mechanism from either edge, the test as the rule says). Then `faces`, `share`, `apply`
+as in pass 9. `fr` grows by 5 nx. R 0 runs pass 9's list, op for op. `cfg.d` carries R's bits. `plate.rs` takes
+`UNDER=1`, `REACH=r` and `TERRACE=h,e`; `tanksand` takes `REACH=r`; `ensemble/bearing-ens5.sh R` is ens4 with R.
+
+Smoke runs, x1 plate (`jp cases bearing/plate`, one unperturbed run each; band: speed <= 1 mm/s from 4 s, y span
+<= 6.67 px from 2.3 s), and the plate-x10 that the same prefix runs:
+
+| setting | x1 speed (mm/s) | x1 y span (px) | x10 speed (mm/s) |
+|---|---|---|---|
+| under, R 0 (pass 9) | 76 | 15.8 | in band |
+| R 1 | 29.3 | in band (120 to 114.9 by 8 s, still creeping) | 2.6 |
+| R 2.6 (the whole fan) | 19.4 | in band (119.7 to 116.2) | |
+| R 6 (the whole mechanism, nearly the bed) | 17.0 | in band (119.8 to 116.5) | 1.7 |
+| every grain cell marked, under's schedule (a debug switch, removed) | 4.4 | in band (holds at 120.4) | in band |
+| early everywhere | in band (about 1) | in band (holds at 120.45) | in band |
+
+Grain speed maps at 4 s (`FIELD=1`, a temporary print in the coupled runner, removed; mean speed on a 20 x 10 px
+lattice):
+- R 0: the plate's own columns move at 47-106 mm/s down to 70 px, and the sand beside it near the surface moves.
+- R 1: 6-18 mm/s through the plate's columns down to about 30 px, little to the sides.
+- R 6: 3-16 mm/s spread over the whole bed, out to the walls. A wider mark spreads the motion; it does not stop it.
+- every cell marked: 5-10 mm/s in the top 10 px under the plate, 1-2 below, 0 elsewhere. Early everywhere: 2-5 in
+  the top 10 px, 0 below.
+
+So the extent takes the y span into band at R 1 (the plate sinks 5 px instead of 15), but no extent takes the speed
+there: marking every grain cell under pass 9's schedule still leaves 4.4 mm/s against early's 1. The rest of the gap
+is the schedule, not the mark: early everywhere also runs `compact` twice, puts the jam's support and `begin`'s
+clamp before the projection, which under's apply-after does not. And at x10 a wider mark costs the band in these
+single runs (2.6 and 1.7 mm/s against pass 9's 0.40-0.76): the ensembles below say whether that holds. R 1 is kept,
+as the rule says: the wider ones buy little at x1 and cost as much at x10.
+
+#### Checks
 
 ## Next (before fix 3)
 
