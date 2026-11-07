@@ -62,10 +62,10 @@ fn gate(@builtin(global_invocation_id) id: vec3<u32>) {
     let t = foot_row(i);
     if (t >= 0.0) {
         var a = i; var b = i;
-        while (a > 0 && foot_row(a - 1) >= 0.0) { a--; }
-        while (b + 1 < i32(P.nx) && foot_row(b + 1) >= 0.0) { b++; }
+        for (var s = 0; s < i32(P.nx) && a > 0 && foot_row(a - 1) >= 0.0; s++) { a--; }
+        for (var s = 0; s < i32(P.nx) && b + 1 < i32(P.nx) && foot_row(b + 1) >= 0.0; s++) { b++; }
         var q = 0.0; var base = -1.0;
-        for (var s = a; s <= b; s++) { q += lk[P.nx + u32(s)]; base = max(base, foot_row(s)); }
+        for (var s = 0; s < i32(P.nx) && s <= b - a; s++) { q += lk[P.nx + u32(a + s)]; base = max(base, foot_row(a + s)); }
         q /= f32(b - a + 1);
         var beside = 1e9;
         if (a > 0) { beside = min(beside, top_row(a - 1)); }
