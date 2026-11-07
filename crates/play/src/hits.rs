@@ -4,7 +4,8 @@
 //! or leaves the far face with what is left (docs/plans/hits.md, the penetration law); a hit under `GLANCE_DEG` on one
 //! from `HARD_PA` up glances. On any other it is turned or stopped as on ground nothing breaks (ADR 0064: a square hit
 //! stops, a glancing one turns, keeping the material's restitution). Either way the body takes exactly the momentum
-//! the round lost, at the point it entered (a vehicle's slice its share of it, as with its recoil).
+//! the round lost, at the point it entered (a vehicle's slice its share of it, as with its recoil). A round that stops
+//! leaves its matter there (`Matter::body_lodge`), its units then the flight's `lodged_units`.
 //!
 //! A round fired by a host ignores that host's bodies until it has once been clear of all of them: it leaves the
 //! muzzle without striking its own barrel, and a ricochet back onto its own hull strikes it.
@@ -33,6 +34,9 @@ pub struct Met {
     pub bored_m: f32,
     /// Pixels of the body the bore struck out (pixel-game-4#259, `Matter::body_damage`), 0 where none.
     pub holed: usize,
+    /// The round's units left in the body where it stopped (pixel-game-4#262, `Matter::body_lodge`), its own then 0;
+    /// 0 where it went on or the shell kept none.
+    pub lodged: u64,
 }
 
 /// The widest half-width of the strip a bore strikes out, pixels: a bound on the points taken per step across the
@@ -93,6 +97,10 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         let p_ns = [r.mass_kg * (v_in[0] - v_out[0]), r.mass_kg * (v_in[1] - v_out[1])];
         let taken = m.body_impulse(hit.id, (px, py), p_ns);
         let holed = if strip.is_empty() { 0 } else { m.body_damage(hit.id, &strip).map_or(0, |d| d.removed.len()) };
+        // Stopped, its matter stays: in the last cell it holed (the step before the one it stopped in), else just
+        // before the body, so it is not born inside a body it would collide with.
+        let rest = if holed > 0 { (end[0] - dx / MARCH_PER_PX, end[1] - dy / MARCH_PER_PX) } else { (ox, oy) };
+        let lodged = if stopped && r.mass_units > 0 && m.body_lodge(hit.id, rest, r.mass_units).is_some() { std::mem::take(&mut r.mass_units) } else { 0 };
         let lost_j = 0.5 * r.mass_kg * (speed * speed - (v_out[0] * v_out[0] + v_out[1] * v_out[1]));
         out.glanced_j += lost_j;
         out.p_lost = [out.p_lost[0] + p_ns[0], out.p_lost[1] + p_ns[1]];
@@ -100,7 +108,7 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         sparks(&mut out.events, draws, (ox, oy), (n[0], n[1]), k, hit.material);
         (r.x, r.y, r.v) = (end[0], end[1], v_out);
         out.end = [end[0], end[1], v_out[0], v_out[1]];
-        return Some(Met { body: hit.id, at: [px, py], p_ns, taken, stopped, bored_m, holed });
+        return Some(Met { body: hit.id, at: [px, py], p_ns, taken, stopped, bored_m, holed, lodged });
     }
     None
 }

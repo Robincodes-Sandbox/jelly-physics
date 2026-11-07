@@ -88,6 +88,10 @@ impl Matter for World<'_> {
         let points: Vec<[f32; 2]> = at.iter().map(|q| [q[0] * s, q[1] * s]).collect();
         self.sim.bodies.damage(&self.sim.table, &self.sim.settings, id, &points).ok()
     }
+    fn body_lodge(&mut self, id: u32, at: (f32, f32), units: u64) -> Option<u32> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.lodge(&self.sim.table, &self.sim.settings, id, [at.0 * s, at.1 * s], units).ok()
+    }
     fn body_share(&self, id: u32) -> f32 {
         self.sim.bodies.share_of(id)
     }

@@ -143,6 +143,12 @@ pub trait Matter {
     fn body_damage(&mut self, _id: u32, _at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
         None
     }
+    /// Leave `units` of a round's matter in body `id` at world pixel `at`, where it stopped (pixel-game-4#262,
+    /// `Bodies::lodge`): the id of the body now holding them, or None where the shell keeps no such matter (the round
+    /// is retired as before).
+    fn body_lodge(&mut self, _id: u32, _at: (f32, f32), _units: u64) -> Option<u32> {
+        None
+    }
     /// The share of a whole object body `id` is: its vehicle's slice share, or 1 (`Bodies::share_of`).
     fn body_share(&self, _id: u32) -> f32 {
         1.0

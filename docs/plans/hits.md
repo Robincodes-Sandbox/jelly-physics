@@ -131,8 +131,19 @@ hull would triple). Nothing hands an edit's removed matter on. The design, the s
    `reweigh`). Drawn, that sum is the class's mass by the slice's share, so an undamaged vehicle's value is as it was;
    only damage recomputes it. Debris of the vehicle does not count: it is no longer carried.
 
-Known limits, recorded: belt colliders do not shrink with their pixels; the round's own mass is retired, not left in
-the hole.
+9. **A round that stops in a body stays there** (#262). Its units go into a debris body of one steel pixel holding
+   exactly them (`Bodies::lodge`, `Matter::body_lodge`, default none), not world matter: a world pixel, like a body's
+   cell, holds its material's density, and a round's mass is any. Steel for any round, a GAME CHOICE (the table has
+   no tungsten; the units, not the material, carry the mass). It sits in the last cell the bore holed (the step
+   before the one it stopped in), else just before the body, on that body's grid and turned with it, so it is not
+   born inside pixels it would collide with; it is in the vehicle's group where the body is a part. At rest, because
+   the round was stopped to rest and the body already took all it lost, so momentum stays exact. The round's own
+   units go to 0 and the flight books them as `lodged_units`, one of `owned_units()`'s owners (the shell's objects
+   ledger JSON gains it), so `source_units == owned_units` holds. Where the shell keeps no such matter (`Open`
+   without damage) the round is retired as before.
+
+Known limits, recorded: belt colliders do not shrink with their pixels; a lodged round is a loose pixel in its hole,
+not part of the body it stopped in (it falls out under gravity once the hole lets it).
 
 ## What will be measured
 
@@ -240,4 +251,11 @@ the hole.
      drawn 63 900.182 N = parts 6513.779786 kg x g (to 1e-9); hull row 9 columns 0..4 struck and the gun cut at
      column 29: 62 779.165 N = parts 6399.506853 kg x g exactly, the drop equal to the 114.272933 kg of debris x g (to
      1e-9); the second tank's weight unchanged.
+  3. A stopped round's mass stays (design point 9). Tests (jp-play hits_tests.rs): `a_round_that_stops_in_a_tank_leaves_its_mass_there`
+     (the duel with damage through `Play::fly`, ten ticks: bodies' + rounds' units 13 031 559 572 784 every tick,
+     `source_units == owned_units` every tick, `lodged_units` = the round's 4 000 000 000, none retired; its body 1.12 px
+     from the stop point, at rest, the stop point in the hole it bored in Tank 2's gun);
+     `a_bore_strikes_out_the_pixels_it_crossed_and_keeps_every_unit` now counts the round (18 cm plate: lodged in a
+     cell the bore emptied, at rest; 6 cm: the round keeps its units, nothing lodged);
+     `a_round_holes_the_tank_it_meets_and_the_part_keeps_its_joints` counts the round's units in the debris.
 

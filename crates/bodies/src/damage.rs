@@ -169,6 +169,35 @@ impl Bodies {
         Ok(Damage { before_units, kept_units, debris, removed })
     }
 
+    /// A round's matter left in body `id` where it stopped (pixel-game-4#262): one steel pixel of exactly `units`, in the
+    /// cell of `at_m` (a world point, m) on that body's grid and turned with it, at rest, in its vehicle's group if it is
+    /// a part. A debris body, not more matter of the struck one: a world pixel or a body's cell holds its material's
+    /// density, a round's mass is any. At rest because the round was stopped to rest and the body took all it lost.
+    pub fn lodge(&mut self, table: &Table, settings: &Settings, id: u32, at_m: [f32; 2], units: u64) -> Result<u32, String> {
+        if units == 0 {
+            return Err("lodge: no units".into());
+        }
+        let s = settings.pixel_size_m;
+        let p = self.get(id).ok_or("lodge: no such body")?.1;
+        let (dx, dy) = (at_m[0] - p.x_m, at_m[1] - p.y_m);
+        let (u, v) = (((dx * p.cos + dy * p.sin) / s).floor() * s, ((-dx * p.sin + dy * p.cos) / s).floor() * s);
+        let steel = table.id("steel").ok_or("lodge: no steel in the table")?;
+        let mut mask = Mask::filled(1, 1, steel, |_, _| 0);
+        mask.units = Some(vec![units]);
+        let pose = Pose {
+            x_m: p.x_m + p.cos * u - p.sin * v,
+            y_m: p.y_m + p.sin * u + p.cos * v,
+            cos: p.cos,
+            sin: p.sin,
+            vx_m_s: 0.0,
+            vy_m_s: 0.0,
+            spin_rad_s: 0.0,
+            sleeping: false,
+        };
+        let group = self.host_of(id).map(groups);
+        self.debris(table, settings, mask, pose, group)
+    }
+
     /// A struck vehicle's weight from its parts' masses as they now are (hull, stations, gun), so the drive's traction
     /// cap follows what is left of it. Drawn, the parts weigh the slice's share of its class's mass; only damage changes it.
     fn reweigh(&mut self, vehicle: u32, settings: &Settings) {
