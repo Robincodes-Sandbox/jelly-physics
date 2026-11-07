@@ -1,9 +1,11 @@
 //! Settle mode (ADR 0116, pixel-game-4#269): matter disturbed runs the full sim for `full_s`, then its regions are
 //! damped to rest and fall asleep through ADR 0050's sleep; a disturbance restarts the clock of its own regions only.
-//! The island's start disturbs everything at once (every age starts at zero), so it is the pour-and-blast in one.
+//! The island's start disturbs everything at once (every age starts at zero); a splash in its sea at 6 s is the
+//! blast, the sloshing water ADR 0050's sleep alone never brings to rest.
 
 #![cfg(feature = "gpu")]
 
+use jp_gpu::pore::UNITS_PER_PIXEL;
 use jp_gpu::{Input, Live, SleepReading};
 use jp_harness::flats;
 use jp_harness::run::new_sim;
@@ -40,58 +42,81 @@ fn run(live: &mut Live, hz: u32, ticks: u32) -> Vec<SleepReading> {
         .collect()
 }
 
-/// Particles by material: what the mass is.
-fn census(live: &Live) -> BTreeMap<u16, usize> {
+/// The mass: particles by material, water counted in pore units as particles x U plus the units grains hold (the pore
+/// pass, ADR 0109, takes water particles into the sand), so the books hold whatever soaks in.
+fn census(live: &Live, water: u16) -> BTreeMap<u16, u64> {
     let mut out = BTreeMap::new();
     for (_, m) in live.read_particles_of().unwrap() {
-        *out.entry(m).or_insert(0) += 1;
+        *out.entry(m).or_insert(0) += if m == water { UNITS_PER_PIXEL as u64 } else { 1 };
     }
+    let held: u64 = live.read_heat().unwrap().iter().map(|w| u64::from(w.1 & 0x00ff_ffff)).sum();
+    *out.entry(water).or_insert(0) += held;
     out
+}
+
+/// The splash: the sea's left basin thrown up at 2 m/s, `SPLASH_S` into the run, both ways.
+const SPLASH_S: u32 = 6;
+fn splash(live: &mut Live, d: i32) {
+    assert!(live.kick((WALL + 6) * d, 10 * d, (WALL + 44) * d, 38 * d, 0.0, 2.0), "the splash is taken");
 }
 
 #[test]
 fn the_full_sim_then_settling_then_asleep_with_the_mass_exact() {
-    let Some((mut live, sim, _)) = island(true) else { return };
+    let Some((mut live, sim, d)) = island(true) else { return };
     let hz = sim.settings.tick_hz;
+    let water = sim.table.id("water").unwrap().0;
     let (full, _, _) = sim.settings.settle_mode.ticks(hz);
-    let before = census(&live);
-    let on = run(&mut live, hz, 16 * hz);
-    let after = census(&live);
+    live.wait().unwrap();
+    let before = census(&live, water);
+    let mut on = run(&mut live, hz, SPLASH_S * hz);
+    splash(&mut live, d);
+    on.extend(run(&mut live, hz, 16 * hz));
+    live.wait().unwrap();
+    let after = census(&live, water);
     let (mut off_live, _, _) = island(false).unwrap();
-    let off = run(&mut off_live, hz, 16 * hz);
-    for t in (0..16 * hz as usize).step_by(hz as usize / 2) {
+    let mut off = run(&mut off_live, hz, SPLASH_S * hz);
+    splash(&mut off_live, d);
+    off.extend(run(&mut off_live, hz, 16 * hz));
+    for t in (0..on.len()).step_by(hz as usize / 2) {
         let (a, b) = (on[t].settle, off[t].settle);
         eprintln!(
-            "{:>4.1} s  on: full {:>4} settling {:>4} asleep {:>4}   off: awake {:>4} asleep {:>4}",
+            "{:>4.1} s  on: full {:>4} settling {:>4} asleep {:>4} quiet {:>4}   off: awake {:>4} asleep {:>4}",
             t as f32 / hz as f32,
             a.full,
             a.settling,
             a.asleep,
+            a.quiet,
             b.full,
             b.asleep
         );
     }
+    // The start disturbs everything at once: the full sim through the window, then settling, settled inside 6 s.
+    let s0 = (SPLASH_S * hz) as usize;
     let first_settling = on.iter().position(|r| r.settle.settling > 0);
-    let settled = on.iter().position(|r| r.settle.settled());
-    let settled_off = off.iter().position(|r| r.settle.settled());
+    let settled = on[..s0].iter().position(|r| r.settle.settled());
+    let settled_off = off[..s0].iter().position(|r| r.settle.settled());
     eprintln!("first settling tick {first_settling:?} (full window {full}); settled at {settled:?} on, {settled_off:?} off");
     assert!(on[..full as usize - 1].iter().all(|r| r.settle.settling == 0), "nothing settles inside the full window");
     assert!(on[full as usize - 2].settle.full > 0, "the island is on the full sim through its window");
     assert!(first_settling.is_some_and(|t| t + 1 >= full as usize && t <= (full + 2) as usize), "settling starts as the window ends: {first_settling:?}");
-    let at8 = 8 * hz as usize - 1;
-    let end = (on[at8].settle, off[at8].settle);
-    assert!(end.0.asleep > end.1.asleep, "settle mode puts more to sleep by 8 s: {} on, {} off", end.0.asleep, end.1.asleep);
-    let awake_on = end.0.full + end.0.settling;
-    let awake_off = end.1.full + end.1.settling;
-    assert!(awake_on * 4 <= awake_off.max(1), "settle mode brings the awake regions down by 8 s: {awake_on} on, {awake_off} off");
-    let all_asleep = on.iter().position(|r| r.settle.settled() && r.settle.quiet == 0);
     let at = settled.map(|t| on[t].settle);
-    eprintln!("at settled {at:?}; all asleep at {all_asleep:?}");
     assert!(settled.is_some_and(|t| t < 6 * hz as usize), "with settle mode the island is settled inside 6 s: {settled:?}");
     assert!(at.is_some_and(|r| r.asleep >= 2 * r.quiet), "settled is two thirds asleep or more, the rest quiet: {at:?}");
+    // The splash: the sea sloshes; without settle mode its jitter holds it awake, with it the sea is back to rest.
+    let back = on[s0..].iter().position(|r| r.settle.settled());
+    let all_asleep = on[s0..].iter().position(|r| r.settle.settled() && r.settle.quiet == 0);
+    let back_off = off[s0..].iter().position(|r| r.settle.settled());
+    eprintln!("after the splash: settled {back:?} on, {back_off:?} off; all asleep {all_asleep:?}");
+    assert!(back.is_some_and(|t| t < 6 * hz as usize), "with settle mode the splashed sea is settled inside 6 s: {back:?}");
     assert!(all_asleep.is_some_and(|t| t < 14 * hz as usize), "and all of it asleep inside 14 s: {all_asleep:?}");
-    assert!(settled_off.is_none(), "without it the sea's jitter holds part of it awake through 16 s: {settled_off:?}");
-    assert_eq!(before, after, "settle mode takes no matter: particles by material before and after");
+    let at8 = s0 + 8 * hz as usize - 1;
+    let end = (on[at8].settle, off[at8].settle);
+    assert!(end.0.asleep > end.1.asleep, "settle mode puts more to sleep 8 s after: {} on, {} off", end.0.asleep, end.1.asleep);
+    let awake_on = end.0.full + end.0.settling;
+    let awake_off = end.1.full + end.1.settling;
+    assert!(awake_on * 4 <= awake_off.max(1), "settle mode brings the awake regions down 8 s after: {awake_on} on, {awake_off} off");
+    assert!(back_off.is_none(), "without it the sea's jitter holds part of it awake through 16 s: {back_off:?}");
+    assert_eq!(before, after, "settle mode takes no matter: particles by material, water in units with what the sand holds");
 }
 
 #[test]
@@ -153,3 +178,4 @@ fn diagnose_awake() {
         eprintln!("{ry:>3} |{row}|");
     }
 }
+
