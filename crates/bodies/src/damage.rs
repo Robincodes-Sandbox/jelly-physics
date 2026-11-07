@@ -120,7 +120,7 @@ impl Bodies {
         }
         let units = mask.units.as_ref().ok_or("represented mask")?;
         let mut kept = mask.clone();
-        let (mut gone, mut gone_x, mut gone_y, mut gone_j) = (0u64, 0.0f64, 0.0f64, 0.0f64);
+        let (mut gone, mut gone_x, mut gone_y) = (0u64, 0.0f64, 0.0f64);
         for (i, h) in held.iter().enumerate() {
             if *h || mask.material[i] == 0 {
                 continue;
@@ -128,7 +128,7 @@ impl Bodies {
             let m = units[i] as f64 * KG_PER_UNIT;
             let (x, y) = ((f64::from(i as i32 % mask.w) + 0.5) * sd, (f64::from(i as i32 / mask.w) + 0.5) * sd);
             gone += units[i];
-            (gone_x, gone_y, gone_j) = (gone_x + m * x, gone_y + m * y, gone_j + m * (x * x + y * y + sd * sd / 6.0));
+            (gone_x, gone_y) = (gone_x + m * x, gone_y + m * y);
             kept.material[i] = 0;
             kept.units.as_mut().ok_or("represented mask")?[i] = 0;
         }
@@ -136,11 +136,16 @@ impl Bodies {
         let (i, b) = self.bodies.iter().enumerate().find(|(_, b)| b.id == id).ok_or("damage: no such body")?;
         let (old, handle) = (b.mass, b.handle);
         self.reshape(handle, &kept, s);
-        // The part's own mass model less what left: mass, centre and inertia about the frame's origin by parallel axes.
+        // The part's own mass model less what left: mass and centre by first moments. Not the inertia: a part drawn
+        // tighter than its pixels (a road wheel) less its struck pixels' second moment kept a tenth of its pixels' own,
+        // and its next contact spun it to the runaway guard. The kept pixels' inertia about their own centre, times the
+        // part's drawn-to-pixel ratio before the hit (not moved by parallel axes: the two centres are of different models).
         let (m0, m1) = (before_units as f64 * KG_PER_UNIT, kept_units as f64 * KG_PER_UNIT);
         let com = [(m0 * old.com_m[0] - gone_x) / m1, (m0 * old.com_m[1] - gone_y) / m1];
-        let j0 = old.inertia_kg_m2 + m0 * (old.com_m[0] * old.com_m[0] + old.com_m[1] * old.com_m[1]);
-        let inertia = j0 - gone_j - m1 * (com[0] * com[0] + com[1] * com[1]);
+        let inertia = match (pixel_inertia(&mask, sd), pixel_inertia(&kept, sd)) {
+            (Some(i0), Some(i1)) if i0 > 0.0 => old.inertia_kg_m2 / i0 * i1,
+            _ => f64::NAN,
+        };
         let mass = if inertia > 0.0 && inertia.is_finite() && com.iter().all(|c| c.is_finite()) {
             MassProps { mass_kg: m1, com_m: com, inertia_kg_m2: inertia }
         } else {
@@ -298,6 +303,21 @@ impl Bodies {
 
 /// Body `b`'s mask with units: its own, or its mass given them by its density rule (a vehicle part's evenly over its
 /// pixels, as its given mass is over its drawing; any other body's by each pixel's material density).
+/// A mask's inertia about its centre from its units, each pixel's spread over its square; none without units.
+fn pixel_inertia(m: &Mask, sd: f64) -> Option<f64> {
+    let units = m.units.as_ref()?;
+    let (mut w, mut sx, mut sy, mut sxx) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    for (i, &u) in units.iter().enumerate() {
+        if u == 0 || m.material[i] == 0 {
+            continue;
+        }
+        let (x, y) = ((f64::from(i as i32 % m.w) + 0.5) * sd, (f64::from(i as i32 / m.w) + 0.5) * sd);
+        let k = u as f64 * KG_PER_UNIT;
+        (w, sx, sy, sxx) = (w + k, sx + k * x, sy + k * y, sxx + k * (x * x + y * y + sd * sd / 6.0));
+    }
+    (w > 0.0).then(|| sxx - (sx * sx + sy * sy) / w)
+}
+
 fn represented(b: &crate::Body, table: &Table, s: f64, part: bool) -> Result<Mask, String> {
     let mut mask = b.mask.clone();
     if mask.units.is_none() {
