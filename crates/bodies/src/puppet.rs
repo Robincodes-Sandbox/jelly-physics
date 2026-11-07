@@ -1,0 +1,163 @@
+//! A puppet (pixel-game-4#271, docs/plans/characters.md): a body something outside the solver poses, a character's
+//! silhouette. It is driven (kinematic, infinitely heavy to the matter) and has no colliders, so the rigid step
+//! neither moves it nor lets it move others; its mask is replaced each tick with the pose's raster, carrying the
+//! figure's exact mass in units. Rounds and blasts find it by its mask as any body and hand it impulses, which it
+//! keeps for its owner to take next tick, up to the most its owner can take (`room_ns`): past that the world takes
+//! it, as it does a fixed body's. It takes no damage and lodges nothing, since the next raster would lose either.
+
+use crate::{Bodies, Mask, Path};
+use jp_materials::{Settings, Table};
+
+#[derive(Clone, Debug)]
+pub(crate) struct Puppet {
+    colours: Vec<Option<[u8; 3]>>,
+    received_ns: [f32; 2],
+    room_ns: f32,
+}
+
+impl Bodies {
+    /// Adds a puppet with its frame's origin at `origin_m`, drawn in `colours` (one per mask cell), taking at most
+    /// `room_ns` of impulse between takes. None for a mask with no matter or colours of the wrong length.
+    pub fn add_puppet(
+        &mut self,
+        table: &Table,
+        settings: &Settings,
+        mask: Mask,
+        colours: Vec<Option<[u8; 3]>>,
+        origin_m: [f32; 2],
+        room_ns: f32,
+    ) -> Option<u32> {
+        if colours.len() != mask.material.len() || !(origin_m[0].is_finite() && origin_m[1].is_finite()) {
+            return None;
+        }
+        let id = self.add_driven(table, settings, mask, Path::new(origin_m, [0.0, 0.0], 1.0))?;
+        let handle = self.bodies.iter().find(|b| b.id == id)?.handle;
+        let colliders: Vec<_> = self.world.bodies.get(handle).map(|rb| rb.colliders().to_vec()).unwrap_or_default();
+        for c in colliders {
+            self.world.remove_collider(c);
+        }
+        let room_ns = if room_ns.is_finite() { room_ns.max(0.0) } else { 0.0 };
+        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns });
+        Some(id)
+    }
+
+    /// Puts puppet `id`'s frame at `origin_m` for the next step with a new mask and its colours. False, changing
+    /// nothing, for a body that is not a puppet, a mask with no matter, or a non-finite origin.
+    pub fn pose_puppet(&mut self, table: &Table, settings: &Settings, id: u32, mask: Mask, colours: Vec<Option<[u8; 3]>>, origin_m: [f32; 2]) -> bool {
+        if !self.puppets.contains_key(&id) || colours.len() != mask.material.len() || !(origin_m[0].is_finite() && origin_m[1].is_finite()) {
+            return false;
+        }
+        let mass = mask.mass(table, f64::from(settings.pixel_size_m));
+        if mass.mass_kg <= 0.0 {
+            return false;
+        }
+        let Some(b) = self.bodies.iter_mut().find(|b| b.id == id) else {
+            self.puppets.remove(&id);
+            return false;
+        };
+        (b.mask, b.mass, b.edits) = (mask, mass, b.edits.wrapping_add(1));
+        if let Some(path) = &mut b.path {
+            path.origin_m = origin_m;
+        }
+        if let Some(p) = self.puppets.get_mut(&id) {
+            p.colours = colours;
+        }
+        true
+    }
+
+    /// The impulse puppet `id` was given since the last take, N s, and a fresh start; None once its body is gone
+    /// (removed by a tool or fallen out of the world), which forgets it.
+    pub fn take_puppet(&mut self, id: u32) -> Option<[f32; 2]> {
+        if self.bodies.iter().all(|b| b.id != id) {
+            self.puppets.remove(&id);
+            return None;
+        }
+        let p = self.puppets.get_mut(&id)?;
+        Some(std::mem::take(&mut p.received_ns))
+    }
+
+    pub fn is_puppet(&self, id: u32) -> bool {
+        self.puppets.contains_key(&id)
+    }
+
+    /// The colours a puppet is drawn in, one per mask cell, None for any other body.
+    pub fn puppet_colours(&self, id: u32) -> Option<&[Option<[u8; 3]>]> {
+        self.puppets.get(&id).map(|p| p.colours.as_slice())
+    }
+
+    /// For `impulse_at`: None when `id` is not a puppet; else the share taken, or None once its room is used up.
+    pub(crate) fn puppet_impulse(&mut self, id: u32, p_ns: [f32; 2]) -> Option<Option<f32>> {
+        let p = self.puppets.get_mut(&id)?;
+        if !(p_ns[0].is_finite() && p_ns[1].is_finite()) {
+            return Some(None);
+        }
+        let [x, y] = [p.received_ns[0] + p_ns[0], p.received_ns[1] + p_ns[1]];
+        if x.hypot(y) > p.room_ns {
+            return Some(None);
+        }
+        p.received_ns = [x, y];
+        Some(Some(1.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Bodies, KG_PER_UNIT, Mask};
+    use jp_materials::{MaterialId, Settings, Table};
+
+    fn setup() -> (Table, Settings) {
+        let table = Table::builtin().expect("table");
+        let settings = Settings { pixel_size_m: 0.0375, ..Settings::builtin().expect("settings") };
+        (table, settings)
+    }
+
+    /// A w by h mask of wood carrying `kg` exactly.
+    fn mask(table: &Table, w: i32, h: i32, kg: f64) -> (Mask, Vec<Option<[u8; 3]>>) {
+        let wood = table.id("wood").unwrap_or(MaterialId(1));
+        let mut m = Mask::filled(w, h, wood, |_, _| 0);
+        let n = (w * h) as u64;
+        let total = (kg / KG_PER_UNIT).round() as u64;
+        m.units = Some((0..n).map(|i| total / n + u64::from(i < total % n)).collect());
+        let colours = vec![Some([1, 2, 3]); n as usize];
+        (m, colours)
+    }
+
+    #[test]
+    fn a_puppet_weighs_its_units_exactly_and_follows_its_pose_without_colliding() {
+        let (table, settings) = setup();
+        let mut b = Bodies::default();
+        let (m, c) = mask(&table, 3, 11, 1.17);
+        let id = b.add_puppet(&table, &settings, m, c, [1.0, 1.0], 14.0).expect("added");
+        assert!(b.is_puppet(id));
+        assert!(b.world.bodies.get(b.bodies[0].handle).is_some_and(|rb| rb.colliders().is_empty()));
+        assert!((b.get(id).expect("body").0.mass.mass_kg - 1.17).abs() < 1e-9);
+        let world = jp_world::World::default();
+        for k in 1..=10 {
+            let (m, c) = mask(&table, 3, 11, 1.17);
+            assert!(b.pose_puppet(&table, &settings, id, m, c, [1.0 + 0.01 * k as f32, 1.0]));
+            b.step(&world, &table, &settings, 1.0 / 60.0);
+        }
+        let (body, p) = b.get(id).expect("body");
+        assert!((p.x_m - 1.1).abs() < 1e-5 && (p.vx_m_s - 0.6).abs() < 1e-3, "{p:?}");
+        assert_eq!(body.edits, 10);
+        assert_eq!(b.puppet_colours(id).map(<[_]>::len), Some(33));
+    }
+
+    #[test]
+    fn a_puppet_keeps_impulses_up_to_its_room_and_the_world_takes_the_rest() {
+        let (table, settings) = setup();
+        let mut b = Bodies::default();
+        let (m, c) = mask(&table, 3, 11, 1.17);
+        let id = b.add_puppet(&table, &settings, m, c, [1.0, 1.0], 10.0).expect("added");
+        assert_eq!(b.impulse_at(id, [1.05, 1.2], [6.0, 0.0]), Some(1.0));
+        assert_eq!(b.impulse_at(id, [1.05, 1.2], [6.0, 0.0]), None);
+        assert_eq!(b.impulse_at(id, [1.05, 1.2], [0.0, -3.0]), Some(1.0));
+        assert_eq!(b.take_puppet(id), Some([6.0, -3.0]));
+        assert_eq!(b.take_puppet(id), Some([0.0, 0.0]));
+        assert!(b.damage(&table, &settings, id, &[[1.05, 1.2]]).is_err());
+        assert!(b.lodge(&table, &settings, id, [1.05, 1.2], 1_000_000).is_err());
+        b.remove_in(0.0, 0.0, 10.0, 10.0);
+        assert_eq!(b.take_puppet(id), None);
+        assert!(!b.is_puppet(id));
+    }
+}

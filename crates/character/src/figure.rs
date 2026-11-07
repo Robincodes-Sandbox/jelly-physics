@@ -191,6 +191,18 @@ impl Figure {
         ok
     }
 
+    /// When the box no longer fits where it is (ground put on it, a body moved into it), lifts it to the nearest
+    /// row it fits at within `most_px` above, keeping its motion; false when it fits nowhere there.
+    pub fn unstick(&mut self, m: &impl Matter, most_px: i32) -> bool {
+        let b = self.ctl.bbox();
+        let Some(up) = (0..=most_px.max(0)).find(|&u| crate::ground::fits(m, b.moved(0, u))) else { return false };
+        if up > 0 {
+            let feet = self.ctl.feet_m();
+            self.ctl.reset(m, [feet[0], feet[1] + up as f32 * self.pixel_m], self.ctl.velocity());
+        }
+        true
+    }
+
     /// One tick: `intent` from the player, `push` from the world (a knock's impulse, N s, capped at
     /// `knock_max_m_s` of the figure's speed; the rest is not taken).
     pub fn step(&mut self, m: &impl Matter, intent: Intent, push: Push) {

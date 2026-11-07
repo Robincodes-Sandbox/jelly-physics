@@ -1,0 +1,283 @@
+//! Characters in the viewer (pixel-game-4#271, docs/plans/characters.md): figures put down, driven by an intent (the
+//! page's keys or the CPU player, #273) and stepped each tick before the bodies. Each is drawn and hit as a puppet
+//! body (crates/bodies/src/puppet.rs): its pose's raster replaces the mask every tick, so rounds and blasts reach it
+//! through the bodies' paths, and what they hand it comes back as the next tick's knock. Glue only.
+
+use crate::GpuView;
+use crate::strike::World;
+use jp_bodies::{KG_PER_UNIT, Mask, Pose};
+use jp_character::controller::{Intent, Push};
+use jp_character::figure::Figure;
+use jp_character::raster::{code, raster_at_least};
+use jp_character::{Character, Pose2};
+use jp_play::{Cell, Kind, Matter, Props};
+use wasm_bindgen::prelude::*;
+
+/// Empty rows and columns round the figure in its mask's frame, px: the raster's smooth join reaches past the bones.
+const MARGIN_PX: i32 = 2;
+
+/// The thinnest a limb is drawn, as a share of the pixel: under about half, a cone covers no pixel centre.
+const LIMB_MIN_PX: f32 = 0.5;
+
+/// Figures at once: the page and the CPU player put down a few.
+pub const CHARACTERS_MAX: usize = 16;
+
+/// How far above a box that no longer fits the figure is looked for a place, as a share of its height.
+const UNSTICK_SHARE: f32 = 1.0;
+
+/// How far from the figure another body is looked at for standing on, as a share of the figure's height, beyond the
+/// body's own size.
+const NEAR_SHARE: f32 = 2.0;
+
+pub(crate) struct Slot {
+    body: u32,
+    figure: Figure,
+    intent: Intent,
+}
+
+#[derive(Default)]
+pub(crate) struct Cast {
+    slots: Vec<Slot>,
+}
+
+/// The game's matter with the other bodies near the figure as ground under it (a tank's roof), read only.
+struct Footing<'a> {
+    world: World<'a>,
+    near: Vec<(Pose, Mask)>,
+}
+
+impl Footing<'_> {
+    fn body(&self, x: i32, y: i32) -> bool {
+        let s = self.world.pixel_m();
+        let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
+        self.near.iter().any(|(p, m)| {
+            let (dx, dy) = (wx - p.x_m, wy - p.y_m);
+            let (lx, ly) = (dx * p.cos + dy * p.sin, -dx * p.sin + dy * p.cos);
+            m.at((lx / s).floor() as i32, (ly / s).floor() as i32) != 0
+        })
+    }
+}
+
+impl Matter for Footing<'_> {
+    fn table(&self) -> &jp_materials::Table {
+        self.world.table()
+    }
+    fn size(&self) -> (i32, i32) {
+        self.world.size()
+    }
+    fn pixel_m(&self) -> f32 {
+        self.world.pixel_m()
+    }
+    fn gravity_m_s2(&self) -> f32 {
+        self.world.gravity_m_s2()
+    }
+    fn at(&self, x: i32, y: i32) -> Cell {
+        let c = self.world.at(x, y);
+        if !c.kind.solid() && self.body(x, y) { Cell { kind: Kind::Ground, material: 1 } } else { c }
+    }
+    fn props(&self, material: u16) -> Option<Props> {
+        self.world.props(material)
+    }
+    fn cell_of(&self, x: i32, y: i32) -> (i32, i32) {
+        self.world.cell_of(x, y)
+    }
+    fn room(&self) -> bool {
+        false
+    }
+    fn kick(&mut self, _: i32, _: i32, _: [f32; 2]) -> bool {
+        false
+    }
+    fn vacate(&mut self, _: i32, _: i32) {}
+    fn break_cell(&mut self, _: (i32, i32), _: &[(i32, i32)]) {}
+    fn place(&mut self, _: f32, _: f32, _: [f32; 2], _: u16) -> bool {
+        false
+    }
+}
+
+/// A puppet's mask, a colour per cell, and its frame's origin, m.
+type Drawn = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
+
+/// The figure's pose as a body mask in a fixed frame round its feet, wide enough for it lying either way, with the
+/// frame's origin, m, and a colour per cell. Its mass is the figure's to the microgram.
+fn puppet_mask(f: &Figure, wood: u16, s: f32) -> Option<Drawn> {
+    let ch: &Character = f.character();
+    let feet = f.controller().feet_m();
+    let reach_px = (ch.skeleton.height_m / s).ceil() as i32 + MARGIN_PX;
+    let (w, h) = (2 * reach_px, reach_px + MARGIN_PX);
+    let origin = [feet[0] - reach_px as f32 * s, (feet[1] / s).round() * s - MARGIN_PX as f32 * s];
+    let local: Vec<Pose2> = f.poses().iter().map(|p| Pose2 { x: p.x - origin[0], y: p.y - origin[1], a: p.a }).collect();
+    let r = raster_at_least(ch, &local, f.facing(), s, LIMB_MIN_PX * s).ok()?;
+    let pal = &ch.figure.palette;
+    let n = (w * h) as usize;
+    let (mut material, mut colours) = (vec![0u16; n], vec![None; n]);
+    for j in 0..r.h {
+        for i in 0..r.w {
+            let (x, y) = (r.x0 + i, r.y0 + j);
+            let c = r.at(i, j);
+            if c == code::EMPTY || !(0..w).contains(&x) || !(0..h).contains(&y) {
+                continue;
+            }
+            let k = (y * w + x) as usize;
+            material[k] = wood;
+            colours[k] = Some(match c {
+                code::FAR => pal.far,
+                code::RIM => pal.rim,
+                code::EYE => pal.eye,
+                _ => pal.body,
+            });
+        }
+    }
+    let cells = material.iter().filter(|m| **m != 0).count() as u64;
+    if cells == 0 {
+        return None;
+    }
+    let total = (f64::from(f.mass_kg()) / KG_PER_UNIT).round() as u64;
+    let mut k = 0u64;
+    let units = material
+        .iter()
+        .map(|m| {
+            if *m == 0 {
+                return 0;
+            }
+            k += 1;
+            total / cells + u64::from(k <= total % cells)
+        })
+        .collect();
+    Some((Mask { w, h, material, seed: vec![0; n], units: Some(units) }, colours, origin))
+}
+
+impl GpuView {
+    /// Each figure's tick, before the bodies': the knock its puppet was given, a step on the matter, the new pose
+    /// as its mask. A figure whose body is gone (reset, a tool) is dropped.
+    pub(crate) fn step_characters(&mut self) {
+        if self.cast.slots.is_empty() {
+            return;
+        }
+        let s = self.sim.settings.pixel_size_m;
+        let Some(wood) = self.cast.slots.first().and_then(|slot| self.sim.table.id(&slot.figure.character().figure.material)) else { return };
+        let mut slots = std::mem::take(&mut self.cast.slots);
+        slots.retain_mut(|slot| {
+            let Some(knock) = self.sim.bodies.take_puppet(slot.body) else { return false };
+            let height = slot.figure.character().skeleton.height_m;
+            let feet = slot.figure.controller().feet_m();
+            let near: Vec<(Pose, Mask)> = self
+                .sim
+                .bodies
+                .iter()
+                .filter(|(b, p)| {
+                    let size = (b.mask.w.max(b.mask.h) as f32) * s * 1.5;
+                    b.id != slot.body && (p.x_m - feet[0]).hypot(p.y_m - feet[1]) < size + NEAR_SHARE * height
+                })
+                .map(|(b, p)| (p, b.mask.clone()))
+                .collect();
+            let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+            let foot = Footing { world, near };
+            slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
+            slot.figure.step(&foot, slot.intent, Push { force_n: [0.0, 0.0], impulse_n_s: knock });
+            if let Some((mask, colours, origin)) = puppet_mask(&slot.figure, wood.0, s) {
+                self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, slot.body, mask, colours, origin);
+            }
+            true
+        });
+        self.cast.slots = slots;
+    }
+
+    fn slot(&mut self, id: u32) -> Option<&mut Slot> {
+        self.cast.slots.iter_mut().find(|s| s.body == id)
+    }
+}
+
+#[wasm_bindgen]
+impl GpuView {
+    /// A figure at the vehicles' scale (ADR 0107) with its feet in world pixel column x, on the first ground at or
+    /// below row y (or out of the top of what it is buried in), facing +x for a positive `facing`. Returns its id
+    /// (its body's), or -1 when there is no room, nothing to stand on, or too many.
+    pub fn character_spawn(&mut self, x: f32, y: f32, facing: f32) -> i32 {
+        if self.cast.slots.len() >= CHARACTERS_MAX || !(x.is_finite() && y.is_finite()) {
+            return -1;
+        }
+        let s = self.sim.settings.pixel_size_m;
+        let b = jp_play::toy_factor(jp_play::world_scale_of(self.sim.settings.play_pixel_m));
+        let Ok(ch) = Character::builtin().and_then(|c| c.at_scale(b)) else { return -1 };
+        let Ok(mut figure) = Figure::new(&ch, &self.sim.table, s, self.tick_s) else { return -1 };
+        let Some(wood) = self.sim.table.id(&ch.figure.material) else { return -1 };
+        let room_ns = ch.figure.knock_max_m_s * figure.mass_kg();
+        let placed = {
+            let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+            let foot = Footing { world, near: Vec::new() };
+            let (w, h) = foot.size();
+            let (xi, mut yi) = (x.floor() as i32, (y.floor() as i32).clamp(0, h.max(1) - 1));
+            if xi < 0 || xi >= w {
+                return -1;
+            }
+            let solid = |y: i32| foot.at(xi, y).kind.solid();
+            while yi + 1 < h && solid(yi) {
+                yi += 1;
+            }
+            while yi > 0 && !solid(yi - 1) {
+                yi -= 1;
+            }
+            yi > 0 && figure.place(&foot, [(xi as f32 + 0.5) * s, yi as f32 * s], facing)
+        };
+        if !placed {
+            return -1;
+        }
+        let Some((mask, colours, origin)) = puppet_mask(&figure, wood.0, s) else { return -1 };
+        let Some(body) = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room_ns) else { return -1 };
+        self.cast.slots.push(Slot { body, figure, intent: Intent::default() });
+        body as i32
+    }
+
+    /// What figure `id` is asked to do, held until changed: `move_x` -1 to 1, run, crouch, jump (held; a press is the
+    /// tick it comes down), the aim at world pixel (aim_x, aim_y) or NaN for none, the trigger. False for no figure.
+    #[allow(clippy::too_many_arguments)]
+    pub fn character_intent(&mut self, id: u32, move_x: f32, run: bool, crouch: bool, jump: bool, aim_x: f32, aim_y: f32, fire: bool) -> bool {
+        let s = self.sim.settings.pixel_size_m;
+        let Some(slot) = self.slot(id) else { return false };
+        let aim = (aim_x.is_finite() && aim_y.is_finite()).then_some([aim_x * s, aim_y * s]);
+        let move_x = if move_x.is_finite() { move_x.clamp(-1.0, 1.0) } else { 0.0 };
+        slot.intent = Intent { move_x, run, crouch, jump, aim, fire };
+        true
+    }
+
+    /// Figure `id` now: feet x, y (world px), velocity x, y (m/s), state (0 stand, 1 walk, 2 air, 3 fall, 4 down,
+    /// 5 get-up), facing, grounded (0/1), the near hand x, y (px), aim (rad from forward), fire (0/1), the fall's
+    /// lean (rad, + toward +x), falls so far, mass (kg), height (m). Empty for no figure.
+    pub fn character_state(&self, id: u32) -> Vec<f32> {
+        let s = self.sim.settings.pixel_size_m;
+        let Some(slot) = self.cast.slots.iter().find(|s| s.body == id) else { return Vec::new() };
+        let r = slot.figure.readout();
+        let b = |v: bool| if v { 1.0 } else { 0.0 };
+        vec![
+            r.feet_m[0] / s,
+            r.feet_m[1] / s,
+            r.v_m_s[0],
+            r.v_m_s[1],
+            f32::from(r.state.code()),
+            r.facing,
+            b(r.grounded),
+            r.hand_m[0] / s,
+            r.hand_m[1] / s,
+            r.aim_rad,
+            b(r.fire),
+            r.theta,
+            r.falls as f32,
+            slot.figure.mass_kg(),
+            slot.figure.character().skeleton.height_m,
+        ]
+    }
+
+    /// The figures' ids, in the order they were put down.
+    pub fn characters(&self) -> Vec<u32> {
+        self.cast.slots.iter().map(|s| s.body).collect()
+    }
+
+    /// Takes figure `id` and its body out; false for no figure.
+    pub fn character_remove(&mut self, id: u32) -> bool {
+        let Some(i) = self.cast.slots.iter().position(|s| s.body == id) else { return false };
+        self.cast.slots.remove(i);
+        let gone = self.sim.bodies.take(id).is_some();
+        self.sim.bodies.take_puppet(id);
+        gone
+    }
+}

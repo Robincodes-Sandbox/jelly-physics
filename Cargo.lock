@@ -884,6 +884,7 @@ version = "0.1.0"
 dependencies = [
  "jp-base",
  "jp-bodies",
+ "jp-character",
  "jp-gpu",
  "jp-materials",
  "jp-play",

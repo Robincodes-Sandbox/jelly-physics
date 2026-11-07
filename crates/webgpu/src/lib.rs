@@ -15,6 +15,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 mod artillery;
+mod character;
 mod game_probe;
 mod laser;
 mod objects;
@@ -56,6 +57,8 @@ pub struct GpuView {
     play: jp_play::Play,
     /// The streams held on, by host (artillery.rs, pixel-game-4#265).
     holds: std::collections::BTreeMap<u32, artillery::Hold>,
+    /// The figures (character.rs, pixel-game-4#271).
+    cast: character::Cast,
 }
 
 #[wasm_bindgen]
@@ -319,6 +322,7 @@ impl GpuView {
             sensed: Default::default(),
             play,
             holds: Default::default(),
+            cast: Default::default(),
         })
     }
 
@@ -421,6 +425,7 @@ impl GpuView {
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        self.step_characters();
         self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);

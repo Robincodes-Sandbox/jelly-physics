@@ -9,6 +9,7 @@ mod edit;
 mod hit;
 mod late;
 mod mask;
+mod puppet;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;
@@ -114,6 +115,8 @@ pub struct Bodies {
     vehicles: Vec<vehicle::Vehicle>,
     belts: HashMap<ColliderHandle, vehicle::Belt>,
     pending: Vec<(u32, [f32; 2])>,
+    /// Bodies a character poses (puppet.rs).
+    puppets: BTreeMap<u32, puppet::Puppet>,
 }
 
 impl Default for Bodies {
@@ -131,6 +134,7 @@ impl Default for Bodies {
             vehicles: Vec::new(),
             belts: HashMap::new(),
             pending: Vec::new(),
+            puppets: BTreeMap::new(),
         }
     }
 }

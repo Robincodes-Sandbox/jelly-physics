@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 jp-bodies.workspace = true
 jp-base.workspace = true
+jp-character.workspace = true
 jp-gpu.workspace = true
 jp-materials.workspace = true
 jp-play.workspace = true
