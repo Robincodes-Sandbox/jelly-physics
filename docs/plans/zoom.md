@@ -10,14 +10,20 @@ Branch `zoom` (from `arsenal`: toyscale + hits, then origin/arsenal 622eca5). De
   menu and stay reachable by `?scale=`; nothing depends on them being in it (tools/backdrop-sheet.mjs and the Rust
   `at_scale` tests use `?scale=` and the numbers directly). A saved scale not in the menu falls back to the game scale.
 - #268 stage 1 built, flag off: `crates/world/src/zoom.rs` and `zoom_tests.rs`, six tests green (numbers in the ADR).
-- **Blocking a clean tank-check, not this branch's change:** origin/arsenal 622eca5 (#262, hull colliders rebuilt
-  from the pixels at spawn) makes Tank 1 crawl: "Tank 1 drives right" goes from dx 62.1 px to 12.4 px at x10 (band
-  > 20), deterministic, and misses at every scale (12.3, 12.3, 12.4, 8.4 px at x2.5, x4, x10, x25). With the
-  vehicle.rs hunk of 622eca5 reverted locally and rebuilt, tank-check passes at x10 (62.1 px); /b/toyscale/ gives 62.6.
-  Tank 2, facing left, drives normally (67.6 px at x10). Belongs to whoever owns #262.
-- mount-check is timing-sensitive under a shared GPU: one run missed every Tank 2 and turret shot at x2.5, x4 and x10,
-  and three runs after (with and without the menu change) passed at x10. Treat a miss as contention until it repeats
-  on a quiet GPU.
+- Merged origin/arsenal 4c96853 (a4e471c), which backs out 622eca5's build-time hull reshape. That reshape had made
+  Tank 1 crawl ("Tank 1 drives right" dx 12.4 px at x10 against > 20; 62.1 px with the hunk reverted); after the merge
+  it is 62.7 px at x10. Gate green at a4e471c: 267 passed, 0 failed, 6 ignored.
+- **Still open, not this branch's change: the runaway guard below x10.** At x2.5 (and x4), Tank 1's main gun and a
+  coax burst on tankfield pause the sim with "runaway, 255 m/s" (494 m/s on a second run), so every later shot in
+  mount-check misses (Tank 2's main gun, all six turret rows) and pad-check misses "X resumes" and the menu steps after
+  it. The same probe with the viewer.js and index.html of 622eca5 (the menu change taken out, same wasm) trips it too
+  (255 and 494 m/s); /b/toyscale/ does not (vmax 0.01 m/s). It comes with the hits work in arsenal. x10 and x25 pass
+  mount-check.
+- **x25 tank-check, a scene in pixels:** "Tank 1 drives right" misses at x25 (dx 8.4 px). The probe shows the tank
+  reaching 6.3 m/s and bouncing back at x 57 px, twice: tankfield's ground steps from 10 to 16 px at x 70 (starts.js),
+  6 px, which is 2.25 m at x25 and 0.9 m at x10, and the tank at x25 is real-sized. A real tank does not climb a 2.25 m
+  wall, so the physics is right and the check's 20 px band and the scene are written for x10. Left as it is (bands are
+  not widened); a tankfield laid out in metres, or a band per scale, is the fix if x25 should drive there.
 - Next: stage 2 (two levels on the GPU), below. Before it, Robin's call on #221 (the view becomes a recorded input).
 
 ## What changes per zoom level (#267)
@@ -41,15 +47,18 @@ the zoom viewer, 7 Nov.
   the gun rows go by k (the rifle's j is 2.5^3.5 = 24.7 times x10's). Oil under water freezes there (#228), sand heaps
   squash more under the softened stiffness (E = 2 MPa, docs/plans/scale.md), cohesion is weaker.
 
-## Checks (7 Nov, https://pixel-game-4-zoom.projects.localhost/?scale=S&start=tankfield, after the 622eca5 rebuild)
+## Checks (7 Nov, final, https://pixel-game-4.projects.localhost/b/zoom/?scale=S&start=tankfield at 08b05fe)
+
+Exit codes. `tools/branch-viewers.sh zoom` published 08b05fe; the three wasm files cmp identical with origin/zoom.
 
 | check | x2.5 | x4 | x10 | x25 |
 |---|---|---|---|---|
 | viewer-check | 0 | 0 | 0 | 0 |
-| tank-check | 1 (Tank 1 drive, 622eca5) | 1 (same) | 1 (same) | 1 (same) |
-| mount-check | 1 (contention, see Status) | 1 (same) | 0 on rerun, three times | 0 |
+| tank-check | 0 | 0 | 0 | 1 (the 2.25 m step, above) |
+| mount-check | 1 (runaway, above) | 1 (runaway) | 0 | 0 |
 
-The branch viewer's final run (`/b/zoom/`) is in the hand-over below once it is published.
+pad-check (default scale, x2.5): 1, "X resumes" after the RPG blast and the four menu steps that follow it (runaway).
+/b/toyscale/ passes pad-check.
 
 ## #268 stages
 
@@ -66,4 +75,5 @@ split and merge as a compute pass with a fixed ceiling (`MAX_PER_BLOCK`, `MAX_LE
 
 ## Hand-over
 
-- Commits: 1f8cc18 the menu and the wasm at 622eca5.
+- Commits: 1f8cc18 the menu and the wasm at 622eca5; c2d266f ADR 0108 and stage 1; 74dc0a1 rustfmt of an inherited
+  test; a4e471c merge of origin/arsenal 4c96853; 08b05fe the wasm at a4e471c.
