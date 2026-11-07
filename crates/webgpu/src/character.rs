@@ -108,8 +108,10 @@ impl Matter for Footing<'_> {
 type Drawn = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
 
 /// The figure's pose as a body mask in a fixed frame round its feet, wide enough for it lying either way, with the
-/// frame's origin, m, and a colour per cell. Its mass is the figure's to the microgram.
-fn puppet_mask(f: &Figure, wood: u16, s: f32) -> Option<Drawn> {
+/// frame's origin, m, and a colour per cell. Its mass is the figure's to the microgram. Cells over ground or grains in
+/// `m` are left out: the box stands on them, and a sole or a knee drawn into the sand would push it aside each tick
+/// until the figure stood in a hole of its own digging.
+fn puppet_mask(f: &Figure, wood: u16, s: f32, m: &impl Matter) -> Option<Drawn> {
     let ch: &Character = f.character();
     let feet = f.controller().feet_m();
     let reach_px = (ch.skeleton.height_m / s).ceil() as i32 + MARGIN_PX;
@@ -125,6 +127,10 @@ fn puppet_mask(f: &Figure, wood: u16, s: f32) -> Option<Drawn> {
             let (x, y) = (r.x0 + i, r.y0 + j);
             let c = r.at(i, j);
             if c == code::EMPTY || !(0..w).contains(&x) || !(0..h).contains(&y) {
+                continue;
+            }
+            let (wx, wy) = (origin[0] / s + x as f32 + 0.5, origin[1] / s + y as f32 + 0.5);
+            if m.at(wx.floor() as i32, wy.floor() as i32).kind.solid() {
                 continue;
             }
             let k = (y * w + x) as usize;
@@ -184,7 +190,9 @@ impl GpuView {
             let foot = Footing { world, near };
             slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
             slot.figure.step(&foot, slot.intent, Push { force_n: [0.0, 0.0], impulse_n_s: knock });
-            if let Some((mask, colours, origin)) = puppet_mask(&slot.figure, wood.0, s) {
+            let drawn = puppet_mask(&slot.figure, wood.0, s, &foot);
+            drop(foot);
+            if let Some((mask, colours, origin)) = drawn {
                 self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, slot.body, mask, colours, origin);
             }
             true
@@ -212,7 +220,7 @@ impl GpuView {
         let Ok(mut figure) = Figure::new(&ch, &self.sim.table, s, self.tick_s) else { return -1 };
         let Some(wood) = self.sim.table.id(&ch.figure.material) else { return -1 };
         let room_ns = ch.figure.knock_max_m_s * figure.mass_kg();
-        let placed = {
+        let drawn = {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let foot = Footing { world, near: Vec::new() };
             let (w, h) = foot.size();
@@ -229,14 +237,12 @@ impl GpuView {
             }
             // At a step's edge the box does not fit on the column's ground: it is put on the higher side.
             let most = (UNSTICK_SHARE * ch.skeleton.height_m / s).ceil() as i32;
-            yi > 0
+            let placed = yi > 0
                 && (figure.place(&foot, [(xi as f32 + 0.5) * s, yi as f32 * s], facing)
-                    || (figure.unstick(&foot, most) && figure.place(&foot, figure.controller().feet_m(), facing)))
+                    || (figure.unstick(&foot, most) && figure.place(&foot, figure.controller().feet_m(), facing)));
+            if placed { puppet_mask(&figure, wood.0, s, &foot) } else { None }
         };
-        if !placed {
-            return -1;
-        }
-        let Some((mask, colours, origin)) = puppet_mask(&figure, wood.0, s) else { return -1 };
+        let Some((mask, colours, origin)) = drawn else { return -1 };
         let Some(body) = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room_ns) else { return -1 };
         self.cast.slots.push(Slot { body, figure, intent: Intent::default() });
         body as i32
