@@ -34,9 +34,9 @@ the weapons tool. Flow, speed and width are the x1 values by ADR 0110's laws, so
 | speed m/s | 6.000 | 9.487 | 18.97 |
 | flow kg/s | 10.94 | 108.1 | 3458 |
 | force N | 65.6 | 1025 | 65610 |
-| put out / owed kg | 33.160 / 33.170 | 327.62 / 327.78 | 10415.6 / 10431.5 |
-| particles, world = books | 3639 | 2301 | 1143 |
-| reach at 10 / 20 / 30 px drop | 75.4 / 104.4 / 126.4 | 75.4 / 104.4 / 126.5 | 74.2 / 103.2 / 125.3 |
+| put out / owed kg | 33.160 / 33.170 | 327.62 / 327.78 | 10470.3 / 10489.1 |
+| particles, world = books | 3639 | 2301 | 1149 |
+| reach at 10 / 20 / 30 px drop | 75.4 / 104.7 / 126.4 | 75.4 / 104.4 / 126.5 | 74.2 / 103.2 / 125.3 |
 
 The shortfall in kg is under one row (27.3 kg at x10) plus the tick it was let go. None refused.
 
@@ -45,4 +45,4 @@ The shortfall in kg is under one row (27.3 kg at x10) plus the tick it was let g
 - The width as a field of the controller's intent once cpu-loop's Intent lands (#273), so a machine player can set it.
 - The HUD's slot number shows 10 for key 0.
 - Lava on snow at x1: about 2300 snow particles go but water rises only to 125; it looks like the melt boils on to
-  steam at lava's heat. Shown in the stills, not checked; at x2.5 snow 2856 to 1232, water 0 to 229.
+  steam at lava's heat (last run: x1 snow 2549 to 500, water 113; x2.5 snow 2856 to 557, water 279). Only x2.5 is checked (snow melts to water).
