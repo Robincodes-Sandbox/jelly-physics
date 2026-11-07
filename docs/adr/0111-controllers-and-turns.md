@@ -47,3 +47,37 @@ in the same seat later. The headless harness has to run a CPU-vs-CPU match witho
   they fly (docs/plans/cpu-loop.md).
 - Rough: the CPU does not read wind or lead a moving target; it may pick another host's grenade as its own landing
   when two are in flight (real time only).
+
+## One intent for every kind (after the merge with train, 7 Nov 2026)
+
+Train brought three intents: jp-bodies `machine_drive::Intent` (ADR 0113, "the intent a player or the CPU fills"), jp-character
+`controller::Intent` (ADR 0112, a figure driven through its own intent) and this ADR's `control::Intent`. Three seams for
+one job means a CPU that drives a tank cannot drive a Loader or a figure without a second controller for each.
+
+- **The seam is `jp_play::control::Intent`, and only it.** `Player` and `Cpu` fill it for every kind: tank, turret,
+  machine, figure. The other two are kept as what they are, each kind's actuator, below the seam: the page turns the
+  one intent into `view.drive` (tank, turret), `view.command` (a machine, which becomes `machine_drive::Intent` through
+  `Bodies::command`) or `character_intent` (a figure, which becomes `controller::Intent`), and the trigger goes through
+  the kind's mount (a `Mount`, or the figure's hand). Neither actuator changed, so a machine and a figure behave
+  bit for bit as they did on train (machine_tests TANK_HASH and TURRET_HASH unmoved).
+- **Why this one.** `machine_drive::Intent` is a drive and an arm: no aim point, no trigger, no weapon, and jp-bodies
+  sits below jp-play, so it cannot know about turns or weapons. `controller::Intent` is a figure's walk, jump and hand,
+  in jp-character, which jp-play does not depend on and should not: a tank has no legs. `control::Intent` already
+  carries throttle, lay, aim, trigger, slot, power, jump and steer, the union of what every kind needs.
+- **Hosts are read through `control::Hosts`.** `Vehicles` (jp-play) answers for tanks, turrets and machines from
+  `Bodies`; `Seatable` (webgpu `game_loop.rs`) adds figures from the character cast. A figure's `HostView`: centre at
+  half its height, trunnion at the shoulder, muzzle where the aim clears its silhouette, elevations -80 to 260 degrees
+  (it turns round), and `full_charge`, since a hand fires at full power: the CPU searches its elevation alone.
+- **Ids.** Vehicles and bodies number apart, so a figure's game id is `FIGURE_HOST` (2^20) plus its body id;
+  `host_of` maps a struck body to its host (the vehicle's, else the figure's), and a figure's rounds carry that id so
+  the game sees its own shot land.
+- **A host with no weapon** (the Loader: no loadout row) is still the CPU's to take. It drives toward the nearest
+  enemy up to `moves_max` times, then passes its turn (`Controller::passed`), so turns run on without it.
+- The panel lists every host the page has: the tanks, the turrets, the Loader, each figure.
+
+Gaps: a figure's health stays at 1, since its puppet mass is redrawn every tick, so a match against a figure does not
+end by knockout (a POTENTIAL in game.rs); the CPU does not jump, run or steer a figure; its muzzle is estimated from
+the current pose, not the pose it will have when the hand fires.
+
+Weapons scale with the world (ADR 0110): the CPU's oracle is `Play::preview` after `at_scale`, so its arcs are the
+scaled flight with no assumption of its own; `cpu_match` and the page's duel at x2.5 confirm it.

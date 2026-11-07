@@ -1,4 +1,5 @@
-// The match (pixel-game-4#273, #274, ADR 0111): who controls each tank, the player or the CPU, and how the game is
+// The match (pixel-game-4#273, #274, ADR 0111): who controls each host (a tank, a turret, a machine such as the Loader,
+// a figure), the player or the CPU, and how the game is
 // played, in real time (the default) or in turns. The rules are the engine's (jp-play game.rs, cpu.rs through
 // `GpuView::game_*`); this file seats the hosts, carries every controller's intent to the hosts' mounts and shows the
 // match. The player's commands from control.js come through `player`: as the game's Player they pass as they came
@@ -6,11 +7,11 @@
 // `game_tick` each engine tick in `step`, applied through the same mounts, so it fires by the same reloads and laws.
 // With every tank the player's and real time nothing is seated and the hosts are the page's alone, as before.
 //   panel   bottom right, with two hosts or more: real time or turns, each host the player's, the CPU's or out of the
-//           match (a placed turret is out unless put in: it stands where it was, a neutral obstacle), the CPU's error
+//           match (any but a tank is out unless put in: it stands where it was, a neutral obstacle), the CPU's error
 //           in metres at the target (0 lays its plan exactly); a change starts the match over
 //   banner  top middle: the turn, whose it is and the seconds left, or the winner and a new match (a restart)
 //   bars    over each seated tank its health, the share of the knockout's mass loss it has not lost
-//   URL     ?play=turns, ?cpu=2 or cpu=1,2 (hosts by number: the tanks, then the turrets), ?player=3, ?off=1,
+//   URL     ?play=turns, ?cpu=2 or cpu=1,2 (hosts by number: the tanks, then the rest as put down), ?player=3, ?off=1,
 //           ?cpuerr=0.5 (m)
 // In turns, when it is a tank of the player's turn, the control takes that tank.
 
@@ -34,6 +35,9 @@ let view = null;
 let state = null;
 let turnSeen = -1;
 
+// A host's id in the game: a vehicle's own, a figure's body's plus the engine's offset (jp-play `FIGURE_HOST`), since
+// the two number from 0 apart.
+const gid = (t) => (t.kind === 'figure' ? (view?.game_figure_host?.() ?? 0) + t.id : t.id);
 // The hosts that can play, numbered from 1: the tanks, then the others.
 const tanks = () => { const h = host?.hosts() ?? []; return [...h.filter((t) => t.kind === 'tank'), ...h.filter((t) => t.kind !== 'tank')]; };
 const number = (t) => tanks().indexOf(t) + 1;
@@ -55,7 +59,7 @@ function floats(t, w) {
 // side), { aim: [x, y] } world pixels, { trigger }. Applied as the game lets it.
 export function player(t, cmd, paused = false) {
   t.want = { drive: 0, lay: 0, trigger: false, ...t.want, ...cmd };
-  const f = t.view.player_input(t.id, floats(t, t.want));
+  const f = t.view.player_input(gid(t), floats(t, t.want));
   const drive = f[0] * (t.facing ?? 1), lay = f[1], trigger = f[4] > 0.5;
   if ('drive' in cmd || 'lay' in cmd) t.input({ drive, lay });
   else if (t.applied && (t.applied.drive !== drive || t.applied.lay !== lay)) t.input({ drive, lay });
@@ -83,7 +87,7 @@ function seat(v) {
   v.game_clear();
   if (seated()) {
     if (cfg.err != null) v.game_cpu_error(cfg.err);
-    tanks().forEach((t, i) => { const r = role(i + 1, t); if (r !== 'off') v.game_seat(t.id, r === 'cpu', i + 1); });
+    tanks().forEach((t, i) => { const r = role(i + 1, t); if (r !== 'off') v.game_seat(gid(t), r === 'cpu', i + 1); });
     v.game_mode(cfg.turns);
   }
   for (const t of host.hosts()) { t.want = null; t.applied = null; }
@@ -93,7 +97,7 @@ function seat(v) {
 // The hosts seated anew when the view or its tanks changed.
 function sync() {
   const v = host?.view();
-  const s = `${tanks().map((t) => t.id).join(',')}|${v ? 1 : 0}`;
+  const s = `${tanks().map((t) => `${t.kind}${t.id}`).join(',')}|${v ? 1 : 0}`;
   if (v !== view || s !== sig) { sig = s; seat(v); }
 }
 
@@ -105,7 +109,7 @@ export function step() {
   const f = view.game_tick();
   const things = host.hosts();
   for (let i = 0; i + INTENT < f.length; i += INTENT + 1) {
-    const t = things.find((h) => h.id === f[i]);
+    const t = things.find((h) => gid(h) === f[i]);
     if (!t) continue;
     if (isCpu(t)) { apply(t, f, i + 1); continue; }
     const drive = f[i + 1] * (t.facing ?? 1), lay = f[i + 2];
@@ -164,7 +168,7 @@ function frame() {
   if (ts.length > 1) build();
   state = active() ? JSON.parse(view.game_state()) : null;
   if (!state || state.seats.length === 0) { banner.style.display = 'none'; for (const b of bars.values()) b.remove(); bars.clear(); return; }
-  const by = (id) => host.hosts().find((t) => t.id === id);
+  const by = (id) => host.hosts().find((t) => gid(t) === id);
   const name = (id) => { const t = by(id); return t ? `${t.label}${isCpu(t) ? ' (CPU)' : ''}` : `host ${id}`; };
   let text;
   if (state.phase === 'over') {

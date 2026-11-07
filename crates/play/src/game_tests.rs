@@ -122,3 +122,33 @@ fn a_knockout_ends_the_match() {
     let out = tick(&mut g, false, 0.0);
     assert!(out.iter().all(|(_, i)| !i.trigger));
 }
+
+/// A CPU seat with nothing to fire (the Loader) drives its moves and passes its turn, well inside `aim_s`; a figure
+/// is seated through the same hosts as a vehicle, by its own host id, and a body hit is its host's.
+#[test]
+fn an_unarmed_cpu_passes_and_a_figure_seats_like_a_vehicle() {
+    let mut g = three();
+    g.seats[0].view = Some(HostView { kind: "loader".into(), ..view(0, 0.0) });
+    g.seats[0].ctl = Box::new(Cpu::new(g.cpu.clone(), 3));
+    g.start(Mode::Turns);
+    let mut n = 0;
+    while g.turn_n == 1 && n < 2000 {
+        tick(&mut g, false, 0.0);
+        n += 1;
+    }
+    let t = &g.log[0];
+    assert!(!t.fired && t.host == 0 && t.aim_s < 0.5 * g.turns.aim_s, "{t:?}");
+
+    struct Two;
+    impl Hosts for Two {
+        fn view(&self, id: u32) -> Option<HostView> {
+            (id == 4 || id == FIGURE_HOST + 4).then(|| HostView { kind: if id == 4 { "tank" } else { "figure" }.into(), ..view(id, 0.0) })
+        }
+    }
+    assert!(g.seat(&Two, FIGURE_HOST + 4, true, 2, 1) && g.seat(&Two, 4, false, 1, 2) && !g.seat(&Two, 5, true, 1, 3));
+    assert_eq!(g.figures(), vec![4]);
+    let hit = |id, host| jp_bodies::Hit { id, host, material: 0, normal: [0.0; 2], kg_m3: 0.0 };
+    assert_eq!(host_of(&hit(4, None), &g.figures()), Some(FIGURE_HOST + 4), "the figure's body");
+    assert_eq!(host_of(&hit(4, Some(0)), &g.figures()), Some(0), "a vehicle's part");
+    assert_eq!(host_of(&hit(7, None), &g.figures()), None, "loose debris");
+}

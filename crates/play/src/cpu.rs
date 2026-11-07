@@ -199,19 +199,28 @@ impl Cpu {
                 }
                 let best = s.best.clone();
                 self.search = None;
-                let Some(best) = best else { return self.go(Step::Done) };
-                self.plan = Some(best.clone());
-                if !best.on_target && self.moves < self.row.moves_max {
+                // A host with nothing to fire (the Loader) scores its distance to the target, and only drives.
+                let unarmed = self.searched.is_empty() && self.target.is_some();
+                let score_px = match &best {
+                    Some(b) if !b.on_target => b.score_px,
+                    None if unarmed => (want[0] - me.centre[0]).hypot(want[1] - me.centre[1]),
+                    _ => f32::NAN,
+                };
+                if let Some(b) = &best {
+                    self.plan = Some(b.clone());
+                }
+                if score_px.is_finite() && self.moves < self.row.moves_max {
                     // Toward the target first; back the other way once a move made it worse or tipped it up.
-                    let worse = self.moved_from.is_some_and(|was| best.score_px > was);
+                    let worse = self.moved_from.is_some_and(|was| score_px > was);
                     self.throttle = match self.moved_from {
                         None => ((want[0] - me.centre[0]) * me.facing).signum(),
                         Some(_) if worse || self.tipped => -self.throttle,
                         Some(_) => self.throttle,
                     };
-                    (self.moves, self.moved_from, self.tipped) = (self.moves + 1, Some(best.score_px.min(self.moved_from.unwrap_or(f32::MAX))), false);
+                    (self.moves, self.moved_from, self.tipped) = (self.moves + 1, Some(score_px.min(self.moved_from.unwrap_or(f32::MAX))), false);
                     return self.go(Step::Move);
                 }
+                let Some(best) = best else { return self.go(Step::Done) };
                 let (e, power) = self.spoil(me, &best, seen.pixel_m);
                 (self.lay_e, self.intent.weapon, self.intent.power) = (e, best.slot, power);
                 self.intent.aim = Some(self.aim_point(me, e));
@@ -297,6 +306,10 @@ impl Controller for Cpu {
     }
     fn name(&self) -> &'static str {
         "cpu"
+    }
+    /// Done in its own turn's aim: a shot fired would have moved the game on to settle.
+    fn passed(&self) -> bool {
+        self.step == Step::Done
     }
     fn report(&self) -> Option<String> {
         let plan = self.plan.as_ref().map_or("null".into(), Plan::json);

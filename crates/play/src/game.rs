@@ -6,10 +6,12 @@
 //! `knockout_share`; the match is over when one team is left. The engine runs in real time throughout: turns only
 //! gate who may act. Numbers are data/match.toml.
 //
-// POTENTIAL: a seat for a character (#271) or a machine (#272) is the same seat: `host_view` learns its kind and the
-// page's apply its fields. Teams of several, a wind change between turns, a shrinking aim time.
+// Every kind is seated the same way: the hosts are read through `control::Hosts` (vehicles, figures), so a seat is a
+// tank, a turret, a machine or a figure alike.
+// POTENTIAL: a figure's health from what strikes it (its puppet's mass is redrawn every tick, so mass loss reads
+// nothing); teams of several, a wind change between turns, a shrinking aim time.
 
-use crate::control::{Controller, HostView, Intent, Oracle, Player, Seen, host_view};
+use crate::control::{Controller, FIGURE_HOST, HostView, Hosts, Intent, Oracle, Player, Seen, host_of};
 use crate::cpu::{Cpu, CpuRow};
 use crate::flight::Flight;
 use crate::{Matter, Play, preview};
@@ -148,10 +150,10 @@ impl Game {
         })
     }
 
-    /// Seats host `id` (again, if seated) on `team` (0, neutral: no turns, no one's target), the CPU's or the player's,
-    /// its mass now its whole; the CPU draws its error under `seed`.
-    pub fn seat(&mut self, bodies: &Bodies, s: f32, id: u32, cpu: bool, team: u32, seed: u64) -> bool {
-        let Some(view) = host_view(bodies, id, s) else { return false };
+    /// Seats host `id` of `hosts` (again, if seated) on `team` (0, neutral: no turns, no one's target), the CPU's or
+    /// the player's, its mass now its whole; the CPU draws its error under `seed`.
+    pub fn seat(&mut self, hosts: &dyn Hosts, id: u32, cpu: bool, team: u32, seed: u64) -> bool {
+        let Some(view) = hosts.view(id) else { return false };
         let ctl: Box<dyn Controller> = if cpu { Box::new(Cpu::new(self.cpu.clone(), seed)) } else { Box::new(Player::default()) };
         let seat = Seat {
             host: id,
@@ -183,6 +185,11 @@ impl Game {
         self.phase = Phase::Aim { left_s: 0.0 };
         self.current = self.seats.len();
         self.next_turn();
+    }
+
+    /// The seated figures' body ids (`control::host_of`).
+    pub fn figures(&self) -> Vec<u32> {
+        self.seats.iter().filter(|q| q.host >= FIGURE_HOST).map(|q| q.host - FIGURE_HOST).collect()
     }
 
     /// Whether `i` takes turns: on a team and still in.
@@ -250,6 +257,7 @@ impl Game {
     /// (`preview::landing`, as the preview's arc ends), and the rest move on.
     pub fn flown(&mut self, m: &impl Matter, flight: &Flight, dt: f32) {
         let t_s = self.clock_s;
+        let figures = self.figures();
         let mut landed = Vec::new();
         self.tracks.retain_mut(|t| {
             let now = if t.nade {
@@ -264,7 +272,12 @@ impl Game {
                 }
                 None => {
                     let at = preview::landing(m, t.at, t.v, None, true, Some(t.host), dt).map_or(t.at, |(p, _)| p);
-                    landed.push(Landing { host: t.host, at, struck: struck(m, t, at, self.turns.struck_within_m / m.pixel_m().max(f32::MIN_POSITIVE)), t_s });
+                    landed.push(Landing {
+                        host: t.host,
+                        at,
+                        struck: struck(m, t, at, self.turns.struck_within_m / m.pixel_m().max(f32::MIN_POSITIVE), &figures),
+                        t_s,
+                    });
                     false
                 }
             }
@@ -272,12 +285,12 @@ impl Game {
         self.landings.extend(landed);
     }
 
-    /// Reads every seat's host from `bodies` (`s` the pixel's size, m, `k` the world's scale), health and knockouts
-    /// with it, and whether the bodies are calm.
-    pub fn observe(&mut self, bodies: &Bodies, s: f32, k: f32) {
+    /// Reads every seat's host from `hosts` (`k` the world's scale), health and knockouts with it, and whether
+    /// `bodies` are calm.
+    pub fn observe(&mut self, hosts: &dyn Hosts, bodies: &Bodies, k: f32) {
         let ko = self.turns.knockout_share;
         for q in &mut self.seats {
-            q.view = host_view(bodies, q.host, s);
+            q.view = hosts.view(q.host);
             q.health = q.view.as_ref().map_or(0.0, |v| health(v.mass_kg / q.mass0.max(f64::MIN_POSITIVE), ko));
             q.out = q.out || q.view.is_none() || q.health <= 0.0;
         }
@@ -333,7 +346,8 @@ impl Game {
         match self.phase {
             Phase::Aim { left_s } => {
                 self.aimed_s += dt;
-                if !self.plays(self.current) || left_s - dt <= 0.0 {
+                let passed = self.seats.get(self.current).is_some_and(|q| q.ctl.passed());
+                if !self.plays(self.current) || left_s - dt <= 0.0 || passed {
                     self.log_turn(false, 0.0);
                     self.next_turn();
                 } else {
@@ -363,12 +377,12 @@ impl Game {
 /// The host a shot from `t` that stopped at `at` struck: a body of a host on its last step, from where it was to a
 /// pixel past where it stopped, then within `within_px` of that (8 at most): the round strikes the pixels out of what it
 /// hits, so a thin part such as a barrel may no longer be there.
-fn struck(m: &impl Matter, t: &Track, at: [f32; 2], within_px: f32) -> Option<u32> {
+fn struck(m: &impl Matter, t: &Track, at: [f32; 2], within_px: f32, figures: &[u32]) -> Option<u32> {
     let (dx, dy) = (at[0] - t.at[0], at[1] - t.at[1]);
     let len = dx.hypot(dy).max(f32::MIN_POSITIVE);
     let end = [at[0] + dx / len, at[1] + dy / len];
     let n = (len + 1.0).ceil() as usize;
-    let host = |p: [f32; 2]| m.body_hit(p[0], p[1]).and_then(|h| h.host).filter(|&h| h != t.host);
+    let host = |p: [f32; 2]| m.body_hit(p[0], p[1]).and_then(|h| host_of(&h, figures)).filter(|&h| h != t.host);
     let r = within_px.clamp(0.0, 8.0).ceil() as i32;
     (0..=n)
         .find_map(|k| {

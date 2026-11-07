@@ -102,6 +102,12 @@ impl GpuView {
         jp_play::mounts::json(&self.play.hosts, &self.play.guns, v.kind, k)
     }
 
+    /// What host kind `kind` carries (data/mounts.toml), as `loadout`'s JSON: a figure's hand, which is no vehicle.
+    pub fn loadout_of(&self, kind: &str) -> String {
+        let k = jp_play::world_scale_of(self.sim.settings.play_pixel_m);
+        jp_play::mounts::json(&self.play.hosts, &self.play.guns, kind, k)
+    }
+
     /// Removes vehicle `id` and all its parts.
     pub fn remove_vehicle(&mut self, id: u32) {
         self.sim.bodies.remove_vehicle(id);

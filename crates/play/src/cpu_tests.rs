@@ -147,3 +147,58 @@ fn the_spread_is_the_error() {
     c.set_spread(-1.0);
     assert_eq!(c.row.spread_m, 0.0);
 }
+
+/// A host with nothing to fire (the Loader: no loadout row) drives toward its target, `moves_max` times, then is
+/// through with its turn without firing, so the turn passes.
+#[test]
+fn an_unarmed_host_drives_at_its_target_then_passes() {
+    let play = Play::new(1).unwrap();
+    let mut me = HostView { kind: "loader".into(), ..tank(0, 0.0, -1.0) };
+    let others = vec![(tank(1, 300.0, -1.0), 2)];
+    let mut c = cpu(0.0);
+    let mut o = Line { n: 0 };
+    let mut drove = Vec::new();
+    for _ in 0..2000 {
+        let i = c.intent(&seen(&me, &others, false), &mut o, &play);
+        assert!(!i.trigger && i.aim.is_none());
+        if i.throttle != 0.0 {
+            drove.push(i.throttle);
+            me.centre[0] += i.throttle * me.facing;
+        }
+        if c.step == Step::Done {
+            break;
+        }
+    }
+    assert!(c.passed() && o.n == 0, "done without a shot or an arc flown");
+    assert!(!drove.is_empty() && drove.iter().all(|&t| t == -1.0), "reverse along its -x facing, toward the target");
+    assert!(me.centre[0] > 0.0, "nearer the target");
+}
+
+/// A figure's hand fires at full charge: its search is over the elevation alone, every arc flown at power 1.
+#[test]
+fn a_full_charge_host_is_searched_at_full_charge() {
+    let (_, row) = rows(MATCH_TOML).unwrap();
+    let me = HostView { full_charge: true, ..tank(0, 0.0, 1.0) };
+    let mut s = Search::new(&row, &me, vec![(0, 0)], 0.0375);
+    struct Full(Line);
+    impl Oracle for Full {
+        fn arc(&mut self, h: u32, r: usize, from: [f32; 2], aim: f32, power: f32) -> Arc {
+            assert_eq!(power, 1.0);
+            self.0.arc(h, r, from, aim, power)
+        }
+        fn host_at(&self, at: [f32; 2]) -> Option<u32> {
+            self.0.host_at(at)
+        }
+        fn flown(&self) -> u32 {
+            self.0.flown()
+        }
+    }
+    let mut o = Full(Line { n: 0 });
+    // Line's full-power reach is RANGE_PX from the muzzle, so put the target on that circle, inside the elevations.
+    let a = 0.15_f32;
+    let target = [me.muzzle[0] + RANGE_PX * a.cos(), me.muzzle[1] + RANGE_PX * a.sin()];
+    while !s.run(&me, None, target, row.evals_per_tick, &mut o) {}
+    let b = s.best.unwrap();
+    assert!(b.power == 1.0 && b.miss_px < 2.0, "{b:?}");
+    assert!(o.flown() < row.grid_elevations * row.grid_powers, "one charge, not a grid of them: {}", o.flown());
+}

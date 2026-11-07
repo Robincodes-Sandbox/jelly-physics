@@ -70,9 +70,10 @@ pub struct Search {
 impl Search {
     /// A search over `weapons` (slot, gun row) on `me`, across its lay limits and the whole charge, at `pixel_m` a pixel.
     pub fn new(row: &CpuRow, me: &HostView, weapons: Vec<(u32, usize)>, pixel_m: f32) -> Search {
-        let grid = (row.grid_elevations.max(2), row.grid_powers.max(2));
-        let limits = ((me.elev_min, me.elev_max.max(me.elev_min)), (POWER_MIN, 1.0));
-        let step = ((limits.0.1 - limits.0.0) / (grid.0 - 1) as f32, (limits.1.1 - limits.1.0) / (grid.1 - 1) as f32);
+        // A host that fires at full charge (a figure's hand) is searched over its elevation alone.
+        let grid = (row.grid_elevations.max(2), if me.full_charge { 1 } else { row.grid_powers.max(2) });
+        let limits = ((me.elev_min, me.elev_max.max(me.elev_min)), (if me.full_charge { 1.0 } else { POWER_MIN }, 1.0));
+        let step = ((limits.0.1 - limits.0.0) / (grid.0 - 1) as f32, (limits.1.1 - limits.1.0) / grid.1.saturating_sub(1).max(1) as f32);
         let mut s = Search {
             weapons,
             wi: 0,

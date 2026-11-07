@@ -5,7 +5,7 @@
 
 use jp_bodies::{Bodies, MBT, Mask, MassProps, Pose};
 use jp_materials::{Family, Settings, Table};
-use jp_play::control::{Intent, Preview};
+use jp_play::control::{Intent, Preview, Vehicles};
 use jp_play::game::{Game, Mode, Now, Phase};
 use jp_play::{Cell, Kind, Matter, Play, Props, guns, world_scale_of};
 use jp_world::{FLAG_ANCHORED, Pixel, World};
@@ -149,7 +149,7 @@ fn a_cpu_against_a_cpu_takes_turns_and_lands_its_shots() {
     }
     let mut game = Game::new().unwrap();
     game.cpu.spread_m = 0.1;
-    assert!(game.seat(&f.bodies, PIXEL_M, a, true, 1, 11) && game.seat(&f.bodies, PIXEL_M, b, true, 2, 12));
+    assert!(game.seat(&Vehicles { bodies: &f.bodies, s: PIXEL_M }, a, true, 1, 11) && game.seat(&Vehicles { bodies: &f.bodies, s: PIXEL_M }, b, true, 2, 12));
     game.turns.aim_s = 12.0;
     game.start(Mode::Turns);
     let mass0: Vec<f64> = game.seats.iter().map(|q| q.mass0).collect();
@@ -157,9 +157,9 @@ fn a_cpu_against_a_cpu_takes_turns_and_lands_its_shots() {
     let mut fired = Vec::new();
     let ticks = (60.0 * 120.0) as usize;
     for t in 0..ticks {
-        game.observe(&f.bodies, PIXEL_M, k);
+        game.observe(&Vehicles { bodies: &f.bodies, s: PIXEL_M }, &f.bodies, k);
         let intents = {
-            let mut o = Preview { m: &f, play: &play, dt: DT, n: 0 };
+            let mut o = Preview { m: &f, play: &play, dt: DT, n: 0, figures: &[] };
             let in_flight = !play.flight.rounds.is_empty() || !play.flight.nades.is_empty();
             game.tick(&mut o, &play, Now { in_flight, vmax_m_s: 0.0, k, s: PIXEL_M, dt: DT })
         };

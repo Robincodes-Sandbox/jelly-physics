@@ -1,16 +1,22 @@
-//! Who drives a controllable (pixel-game-4#273, ADR 0111): every host in the world (a tank, a placed turret; later a
-//! character #271 and a machine #272) is told what to do by one controller, each tick, as an [`Intent`]: the player's
-//! keys, pad and pointer ([`Player`], filled in by the page), or a machine ([`crate::cpu::Cpu`]). The page applies an
-//! intent the same way whoever made it, so a CPU tank fires through the same mount, reload and recoil as the player's.
-//! What a controller sees of the world is a [`HostView`] per host, read from jp-bodies (`host_view`), and an
-//! [`Oracle`] that flies the next shot ahead without touching anything (the engine's own preview, `preview.rs`).
+//! Who drives a controllable (pixel-game-4#273, ADR 0111): every host in the world (a tank, a placed turret, a machine
+//! such as the Loader, a figure) is told what to do by one controller, each tick, as an [`Intent`]: the player's keys,
+//! pad and pointer ([`Player`], filled in by the page), or a machine ([`crate::cpu::Cpu`]). This is the one seam the
+//! player and the CPU fill for every kind; each kind turns it into its own actuator's input, as the page does (the
+//! tank's and turret's `drive`, a machine's jp-bodies `machine_drive::Intent`, a figure's jp-character
+//! `controller::Intent`) and applies the trigger through its mount, so a CPU fires through the same mount, reload and
+//! recoil as the player. What a controller sees of the world is a [`HostView`] per host, read through [`Hosts`] (the
+//! vehicles from jp-bodies, `host_view`; the figures from the page's cast), and an [`Oracle`] that flies the next shot
+//! ahead without touching anything (the engine's own preview, `preview.rs`).
 //
-// POTENTIAL: a character's controller fills `jump` and `throttle` as walk; a machine's `steer`. Nothing here is a tank's
-// own: a new controllable kind needs its `host_view` row and the page's apply for its fields.
+// POTENTIAL: a machine's `steer`, a figure's `jump` and run as their own fields once a CPU wants them.
 
 use crate::preview::Arc;
 use crate::{Matter, Play};
-use jp_bodies::Bodies;
+use jp_bodies::{Bodies, Hit};
+
+/// A figure's host id is its body's plus this: vehicles number theirs from 0 and figures are their puppet bodies, so
+/// the two would meet; a world holds far fewer bodies than this.
+pub const FIGURE_HOST: u32 = 1 << 20;
 
 /// What a controllable is told to do for one tick. Fields a kind does not have are ignored by it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,6 +106,8 @@ pub struct HostView {
     pub mass_kg: f64,
     /// The hull's speed, m/s.
     pub speed_m_s: f32,
+    /// Its shots fire at full charge whatever the intent's power (a figure's hand); a mount's take the charge.
+    pub full_charge: bool,
 }
 
 impl HostView {
@@ -114,15 +122,17 @@ impl HostView {
     }
 }
 
-/// Host `id` as a controller sees it, with `s` the pixel's size, m; None with no such host or no gun.
+/// Vehicle `id` (a tank, a turret, a machine) as a controller sees it, with `s` the pixel's size, m; None with no
+/// such vehicle. One without a gun (the Loader) has its muzzle and trunnion at the hull's centre along the hull.
 pub fn host_view(bodies: &Bodies, id: u32, s: f32) -> Option<HostView> {
     let v = bodies.vehicles().iter().find(|v| v.id == id)?;
     let (b, p) = bodies.get(v.hull)?;
     let (cx, cy) = (b.mask.w as f32 * 0.5 * s, b.mask.h as f32 * 0.5 * s);
     let centre = [(p.x_m + cx * p.cos - cy * p.sin) / s, (p.y_m + cx * p.sin + cy * p.cos) / s];
-    let (m, d, _) = bodies.muzzle(id)?;
-    let barrel_px = v.lay.barrel_m / s;
-    let muzzle = [m[0] / s, m[1] / s];
+    let (muzzle, d, barrel_px) = match bodies.muzzle(id) {
+        Some((m, d, _)) => ([m[0] / s, m[1] / s], d, v.lay.barrel_m / s),
+        None => (centre, [v.facing * p.cos, v.facing * p.sin], 0.0),
+    };
     let parts = std::iter::once(v.hull).chain(v.stations.iter().copied()).chain(v.gun);
     let mass_kg = parts.filter_map(|id| bodies.get(id)).map(|(b, _)| b.mass.mass_kg).sum();
     Some(HostView {
@@ -139,7 +149,30 @@ pub fn host_view(bodies: &Bodies, id: u32, s: f32) -> Option<HostView> {
         elev_max: v.lay.elev_max,
         mass_kg,
         speed_m_s: p.vx_m_s.hypot(p.vy_m_s),
+        full_charge: false,
     })
+}
+
+/// Where the game reads its hosts: each kind answers for its own ids.
+pub trait Hosts {
+    fn view(&self, id: u32) -> Option<HostView>;
+}
+
+/// The vehicles alone, `s` the pixel's size, m.
+pub struct Vehicles<'a> {
+    pub bodies: &'a Bodies,
+    pub s: f32,
+}
+
+impl Hosts for Vehicles<'_> {
+    fn view(&self, id: u32) -> Option<HostView> {
+        if id >= FIGURE_HOST { None } else { host_view(self.bodies, id, self.s) }
+    }
+}
+
+/// The host a body `hit` belongs to: its vehicle, or the figure it is (`figures`, their body ids).
+pub fn host_of(hit: &Hit, figures: &[u32]) -> Option<u32> {
+    hit.host.or_else(|| figures.contains(&hit.id).then_some(FIGURE_HOST + hit.id))
 }
 
 /// What a controller is handed each tick.
@@ -169,12 +202,14 @@ pub trait Oracle {
     fn flown(&self) -> u32;
 }
 
-/// The engine's preview as the oracle: `Play::preview` against `m`, one tick of `dt` a point.
+/// The engine's preview as the oracle: `Play::preview` against `m`, one tick of `dt` a point; `figures` the seated
+/// figures' body ids, so a shot ending on one is on that host.
 pub struct Preview<'a, M: Matter> {
     pub m: &'a M,
     pub play: &'a Play,
     pub dt: f32,
     pub n: u32,
+    pub figures: &'a [u32],
 }
 
 impl<M: Matter> Oracle for Preview<'_, M> {
@@ -183,7 +218,7 @@ impl<M: Matter> Oracle for Preview<'_, M> {
         self.play.preview(self.m, row, (from[0], from[1]), aim_rad, power, Some(host), self.dt)
     }
     fn host_at(&self, at: [f32; 2]) -> Option<u32> {
-        self.m.body_hit(at[0], at[1]).and_then(|h| h.host)
+        self.m.body_hit(at[0], at[1]).and_then(|h| host_of(&h, self.figures))
     }
     fn flown(&self) -> u32 {
         self.n
@@ -203,6 +238,10 @@ pub trait Controller {
     fn set_spread(&mut self, _spread_m: f32) {}
     /// The intent the page's input asks for, where the controller takes one (the player).
     fn want(&mut self, _want: Intent) {}
+    /// It is through with its turn without firing (nothing to fire, or no shot it would take): the turn passes.
+    fn passed(&self) -> bool {
+        false
+    }
 }
 
 /// The player: the intent the page last set from the keys, pad and pointer, held until changed.
