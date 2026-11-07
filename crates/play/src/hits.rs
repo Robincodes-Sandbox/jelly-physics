@@ -31,7 +31,15 @@ pub struct Met {
     pub stopped: bool,
     /// Metres of the body's material the round bored through (each pixel's fill of its path), 0 where it did not bore.
     pub bored_m: f32,
+    /// Pixels of the body the bore struck out (pixel-game-4#259, `Matter::body_damage`), 0 where none.
+    pub holed: usize,
 }
+
+/// The widest half-width of the strip a bore strikes out, pixels: a bound on the points taken per step across the
+/// line, not a law (at x10 the main gun's round is under two pixels across at 1.5 cm pixels).
+pub const STRIP_MAX_PX: f32 = 8.0;
+/// Spacing of the points across the line, pixels: under a pixel, so every cell the strip covers has one.
+const STRIP_STEP_PX: f32 = 0.5;
 
 /// March `r` along its velocity for `dt` against the bodies, up to the first matter it would meet (the matter march
 /// takes it from there). On a body it is turned, stopped or bored, and its state set to just before the body (turned),
@@ -68,9 +76,10 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         let v_in = r.v;
         let resist = props.map_or(0.0, |p| p.target_resistance_pa);
         let glances = resist >= HARD_PA && cos_i < GLANCE_DEG.to_radians().sin();
+        let mut strip = Vec::new();
         let (end, v_out, stopped, bored_m) = match props {
             Some(p) if resist > 0.0 && !glances => {
-                let (end, v, bored) = bore(m, r, hit.id, (px, py), (dx, dy), (p.density_kg_m3, resist), steps.saturating_sub(i));
+                let (end, v, bored) = bore(m, r, hit.id, (px, py), (dx, dy), (p.density_kg_m3, resist), steps.saturating_sub(i), &mut strip);
                 (end, [dx * v, dy * v], v == 0.0, bored)
             }
             _ if resist <= 0.0 && cos_i > STOP_COS => ([ox, oy], [0.0; 2], true, 0.0),
@@ -83,6 +92,7 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         };
         let p_ns = [r.mass_kg * (v_in[0] - v_out[0]), r.mass_kg * (v_in[1] - v_out[1])];
         let taken = m.body_impulse(hit.id, (px, py), p_ns);
+        let holed = if strip.is_empty() { 0 } else { m.body_damage(hit.id, &strip).map_or(0, |d| d.removed.len()) };
         let lost_j = 0.5 * r.mass_kg * (speed * speed - (v_out[0] * v_out[0] + v_out[1] * v_out[1]));
         out.glanced_j += lost_j;
         out.p_lost = [out.p_lost[0] + p_ns[0], out.p_lost[1] + p_ns[1]];
@@ -90,7 +100,7 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         sparks(&mut out.events, draws, (ox, oy), (n[0], n[1]), k, hit.material);
         (r.x, r.y, r.v) = (end[0], end[1], v_out);
         out.end = [end[0], end[1], v_out[0], v_out[1]];
-        return Some(Met { body: hit.id, at: [px, py], p_ns, taken, stopped, bored_m });
+        return Some(Met { body: hit.id, at: [px, py], p_ns, taken, stopped, bored_m, holed });
     }
     None
 }
@@ -100,9 +110,22 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
 /// cube the material's density `rho` kg/m³ accounts for, at most 1) against its strength `resist` Pa, with the ground's
 /// drag coefficient and area growth. Returns where it ends (inside, where it stopped or the steps ran out; the first
 /// point past the far face; or the last point before matter or the world's edge), its speed there, 0 once below
-/// `SPENT_M_S`, and the material depth bored, m.
-fn bore(m: &impl Matter, r: &Round, id: u32, at: (f32, f32), (dx, dy): (f32, f32), (rho, resist): (f32, f32), steps: usize) -> ([f32; 2], f32, f32) {
+/// `SPENT_M_S`, and the material depth bored, m. Each step it goes on from adds to `strip` the world points across its
+/// line out to the round's half-width (`STRIP_STEP_PX` apart and the two edges): the step it stops in adds none.
+#[allow(clippy::too_many_arguments)]
+fn bore(
+    m: &impl Matter,
+    r: &Round,
+    id: u32,
+    at: (f32, f32),
+    (dx, dy): (f32, f32),
+    (rho, resist): (f32, f32),
+    steps: usize,
+    strip: &mut Vec<[f32; 2]>,
+) -> ([f32; 2], f32, f32) {
     let s = m.pixel_m();
+    let half = (r.diameter_m / 2.0 / s).clamp(0.0, STRIP_MAX_PX);
+    let across = (half / STRIP_STEP_PX).floor() as i32;
     let dl = s / MARCH_PER_PX;
     let area = std::f32::consts::FRAC_PI_4 * r.diameter_m * r.diameter_m * GROUND_AREA;
     let (w, h) = m.size();
@@ -115,6 +138,10 @@ fn bore(m: &impl Matter, r: &Round, id: u32, at: (f32, f32), (dx, dy): (f32, f32
         v = poncelet_speed(v, dl * fill, r.mass_kg, area, rho, resist, CD_SOLID);
         if v < SPENT_M_S {
             return ([px, py], 0.0, bored);
+        }
+        strip.push([px, py]);
+        for k in (1..=across).map(|k| k as f32 * STRIP_STEP_PX).filter(|&o| o < half).chain([half]) {
+            strip.extend([[px - dy * k, py + dx * k], [px + dy * k, py - dx * k]]);
         }
         let (nx, ny) = (px + dx / MARCH_PER_PX, py + dy / MARCH_PER_PX);
         let (cx, cy) = (nx.floor() as i32, ny.floor() as i32);

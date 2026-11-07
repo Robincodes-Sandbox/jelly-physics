@@ -316,7 +316,7 @@ impl Bodies {
         self.next_id += 1;
         self.index.insert(handle, self.bodies.len());
         self.fresh.push(handle);
-        self.bodies.push(Body { id, mask, mass, handle });
+        self.bodies.push(Body { id, mask, mass, edits: 0, handle });
         (id, handle)
     }
 

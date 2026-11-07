@@ -2,6 +2,7 @@
 //! and drawing; rectangles fitted to it are only for contact. Static ground is the anchored world pixels, as
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
+mod damage;
 mod edit;
 mod hit;
 mod late;
@@ -12,6 +13,7 @@ mod seams;
 mod turret;
 mod vehicle;
 
+pub use damage::Damage;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use hit::Hit;
 pub use mask::{Mask, MassProps, Rect, rects};
@@ -31,6 +33,9 @@ pub struct Body {
     pub id: u32,
     pub mask: Mask,
     pub mass: MassProps,
+    /// How many times its mask has been edited under this id (`Bodies::edit`, `Bodies::damage`): what draws it from
+    /// a cache keyed by id rebuilds when this changes.
+    pub edits: u32,
     handle: RigidBodyHandle,
 }
 
@@ -176,7 +181,7 @@ impl Bodies {
         if !p.sleeping {
             self.fresh.push(handle);
         }
-        self.bodies.push(Body { id, mask, mass, handle });
+        self.bodies.push(Body { id, mask, mass, edits: 0, handle });
         Some(())
     }
 

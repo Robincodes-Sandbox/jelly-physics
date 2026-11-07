@@ -103,7 +103,10 @@ hull would triple). Nothing hands an edit's removed matter on. The design, the s
    set to that and its velocity moved to the point velocity at the new centre (spin unchanged), so no point of it
    changes speed. A plain body goes through `Bodies::edit` as before (now with units).
 5. **Cut in two.** The largest piece (`Mask::edited`'s order) stays the part, as above; the other pieces leave as
-   debris bodies like the removed matter, units and point velocity theirs. A part with no piece left is not edited:
+   debris bodies like the removed matter, units and point velocity theirs. Found building it: a drawn part is
+   already several four-neighbour pieces (a stair of pixels along a slope is joined only at corners), so the rule
+   is per piece of the part as drawn: each keeps its largest remainder and only what a cut severed leaves; an
+   untouched piece stays. A part of more than `SPLIT_PIECES_MAX` pieces is refused. A part with no piece left is not edited:
    the damage is refused and the round's other effects stand (a part never becomes massless).
 6. **The shells.** `Matter::body_damage(id, points)` (world pixels), default none; the GPU shell calls
    `Bodies::damage` with the sim's table and settings. `hits::meet` calls it after the impulse, so the debris starts
@@ -175,7 +178,21 @@ mass is retired, not left in the hole.
   (333.6, 51.6), Tank 2's front, speed 0; Tank 2's hull peaked at 0.125 m/s away from the shot, sampled each frame
   (the whole tank free would take 11486 / 55150 = 0.208 m/s; its tracks hold it on the ground).
 - Follow-ups: bodies taking heat (the laser's `body_j`).
-- #259, damage: designed (the section above), building next.
+- #259, damage (built, the section above; unit tests green, GPU checks below): `crates/bodies/src/damage.rs`
+  (`Bodies::damage`, `Damage`, `Bodies::joints_of`), tests in `damage_tests.rs`; `Body.edits`, and the jp-scene
+  `Shape` cache rebuilds on it (keeping its contact history); `Mask::mass` of a mask with units weighs exactly its
+  units (`sum u64 x KG_PER_UNIT`), so every body's `mass_kg` is its ledger; `Matter::body_damage` (default none,
+  the GPU shell's in strike.rs); `hits::bore` collects the swept strip (`STRIP_MAX_PX` = 8, points 0.5 px apart and
+  the edges, not the step it stops in) and `meet` calls `body_damage` after the impulse, `Met.holed` the count.
+  Tests: jp-bodies `a_hull_struck_keeps_its_id_handle_joints_and_every_unit` (MBT x10 hull, 3 cells: same id,
+  handle, 8 joints and colliders, only those cells empty, units before = kept + debris as u64, rapier mass to 1e-6,
+  debris under 0.5 m/s ten ticks on), `a_barrel_cut_in_two_keeps_the_gun_and_sheds_the_muzzle`,
+  `a_part_with_nothing_left_is_refused`, `a_placed_body_cut_through_keeps_every_unit`; jp-play
+  `a_bore_strikes_out_the_pixels_it_crossed_and_keeps_every_unit` (x10 main gun round, 1.9 px half-width, through
+  the 6 cm plate: rows 28..=32 x 4 columns = 20 pixels, the lower half keeps the id, 6 358 499 574 units across 3
+  bodies before and after; 18 cm plate: 45 pixels, 9 columns blind against 9.5 px bored) and
+  `a_round_holes_the_tank_it_meets_and_the_part_keeps_its_joints` (the duel with damage: it holes Tank 2's gun, all
+  9 parts and their joints [8, 1 x 7, 1] kept, 6 513 779 786 392 units before and after).
 - #261, ricochet off a stand's foot (fixed): `Bodies::hit_at` took every cell outside its own mask as empty, so at a
   foot's bottom row the ground under it counted as face and the normal leaned 45 degrees down. `hit_at` now takes
   `matter(x_m, y_m)` from the shell (`jp_play::matter_at`: anything not empty, or past the world's edge) and also counts

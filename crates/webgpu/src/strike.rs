@@ -83,6 +83,11 @@ impl Matter for World<'_> {
         let s = self.sim.settings.pixel_size_m;
         self.sim.bodies.impulse_at(id, [x * s, y * s], p_ns).is_some()
     }
+    fn body_damage(&mut self, id: u32, at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
+        let s = self.sim.settings.pixel_size_m;
+        let points: Vec<[f32; 2]> = at.iter().map(|q| [q[0] * s, q[1] * s]).collect();
+        self.sim.bodies.damage(&self.sim.table, &self.sim.settings, id, &points).ok()
+    }
     fn body_share(&self, id: u32) -> f32 {
         self.sim.bodies.share_of(id)
     }

@@ -138,6 +138,11 @@ pub trait Matter {
     fn body_impulse(&mut self, _id: u32, _at: (f32, f32), _p_ns: [f32; 2]) -> bool {
         false
     }
+    /// Strike out of body `id` the pixels under world pixel points `at` (pixel-game-4#259, `Bodies::damage`): what it
+    /// did in the ledger's units, or None where the body takes no damage (the shell has none, or refused it).
+    fn body_damage(&mut self, _id: u32, _at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
+        None
+    }
     /// The share of a whole object body `id` is: its vehicle's slice share, or 1 (`Bodies::share_of`).
     fn body_share(&self, _id: u32) -> f32 {
         1.0
