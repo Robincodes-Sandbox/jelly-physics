@@ -4,6 +4,30 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## ejecta
+
+Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:
+docs/plans/ejecta.md.
+
+### State
+- Sand, soil and water thrown by a hit now leave at Housen and Holsapple 2011's speeds for their crater, as sqrt(g R).
+  They land in the same pixels at x1, x2.5 and x10. Before, a rifle into sand threw grains 74 px high at x1 and 7 px
+  at x10; now it is 10, 9 and 6 px.
+- A blast into loose ground throws no faster than sand's curtain: 3.34 sqrt(g R), against 11.6 before at x1.
+- Sparks follow the round's speed, and a strike makes at most 120 (it made 47,000 per rifle shot at x10).
+- Smoke is the same pixels at every scale: the muzzle cloud goes as the cube root of the propellant, and the strike's
+  puff is 2 px.
+- Not scale-free by physics:
+  - concrete and steel chips (strength regime, m/s)
+  - sub-mm sparks, which are drag-limited
+  - charges into water
+- Jelly and slime are only on `gels`; scaling them is a decision for Robin.
+
+### Try
+- `?scale=1`, then `?scale=10`: rifle into sand and into water. The spray should rise about as high on screen at both.
+- A charge in sand at both scales: the throw should land in the same pixels.
+- Pistol against rifle on steel: the pistol's sparks are slower and fewer.
+
 ## hits
 
 Weapons hit vehicles, pixel-game-4#248, branch `hits`. Plan: docs/plans/hits.md.

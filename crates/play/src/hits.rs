@@ -105,7 +105,7 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         out.glanced_j += lost_j;
         out.p_lost = [out.p_lost[0] + p_ns[0], out.p_lost[1] + p_ns[1]];
         let k = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), lost_j);
-        sparks(&mut out.events, draws, (ox, oy), (n[0], n[1]), k, hit.material);
+        sparks(&mut out.events, draws, (ox, oy), (n[0], n[1]), (k, speed), hit.material);
         (r.x, r.y, r.v) = (end[0], end[1], v_out);
         out.end = [end[0], end[1], v_out[0], v_out[1]];
         return Some(Met { body: hit.id, at: [px, py], p_ns, taken, stopped, bored_m, holed, lodged });

@@ -8,6 +8,7 @@
 pub mod aero;
 pub mod blast;
 pub mod bubbles;
+pub mod ejecta;
 pub mod flight;
 pub mod guns;
 pub mod heave;

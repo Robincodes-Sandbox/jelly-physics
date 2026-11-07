@@ -83,18 +83,6 @@ pub(crate) const MARCH_PER_PX: f32 = 2.0;
 pub(crate) const MARCH_MAX: f32 = 4000.0;
 /// Pixels either side the surface normal is taken over.
 const NORMAL_RADIUS_PX: i32 = 2;
-/// Sparks (pixel-game-4#206): a material's `sparks_per_hit` is the mean count for this much energy dissipated on it,
-/// a 5.56 mm round's whole (4 g at 900 m/s, data/guns.toml), and a strike throws in proportion to what it dissipates
-/// there: the flecks are heated by the plastic work and fracture of the impact, all of the kinetic energy that is lost
-/// (Finney et al. 2013, "A study of ignition by rifle bullets", USDA RMRS-RP-104, eq. 4 and p. 3), so a pistol round
-/// throws a third of a rifle round's and a glance only its share.
-const SPARK_REF_J: f32 = 0.5 * 0.004 * 900.0 * 900.0;
-/// How far one strike's count strays either way from its mean, as a share of it, before the draw rounds it.
-const SPARK_COUNT_SPREAD: f32 = 0.4;
-/// Half the cone sparks leave in, rad, and their speeds, m/s: `SPARK_MIN_M_S` plus a draw of up to `SPARK_DRAW_M_S`.
-const SPARK_SPREAD_RAD: f32 = 0.8;
-const SPARK_MIN_M_S: f32 = 4.0;
-const SPARK_DRAW_M_S: f32 = 10.0;
 /// How far the matter a round passes shares its momentum, px: the stress wave's length scale, a few calibres. The
 /// round's reaction (what Poncelet's drag takes from it) is handed to the loose matter within this of its nose, by
 /// (1 - d/R)^2, and the solver moves it; nothing is carved. Fitted so a rifle round's reaction does not need more than
@@ -108,7 +96,7 @@ pub(crate) const SHARE_RADIUS_LIQUID_PX: f32 = 6.0;
 const RADIAL_SHARE_GRAINS: f32 = 0.004;
 const RADIAL_SHARE_LIQUID: f32 = 0.4;
 /// Fastest the matter of one pixel is left moving by one round's impulse, m/s, grains and liquid. The liquid's is the
-/// splash cap the wake always had.
+/// splash cap the wake always had; its outward part is held to water's ejecta median as well (`push::hand_over`).
 const PUSH_MAX_GRAINS_M_S: f32 = EJECT_MAX_M_S;
 const PUSH_MAX_LIQUID_M_S: f32 = 2.5;
 /// Most pixels one round's march pushes, so a burst stays inside the tick's rectangles.
@@ -407,7 +395,7 @@ pub fn strike_wet(
         if c.kind == Kind::Ground && (pa <= 0.0 || (pa >= HARD_PA && cos_i < GLANCE_DEG.to_radians().sin())) {
             if pa <= 0.0 && cos_i > STOP_COS {
                 let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), energy);
-                sparks(&mut out.events, draws, (px, py), (nx, ny), n, c.material);
+                sparks(&mut out.events, draws, (px, py), (nx, ny), (n, speed), c.material);
                 out.glanced_j += energy;
                 speed = 0.0;
                 px = ox;
@@ -422,7 +410,7 @@ pub fn strike_wet(
             energy = 0.5 * mass_kg * speed * speed;
             out.glanced_j += before - energy;
             let n = spark_count(draws, props.map_or(0.0, |p| p.sparks_per_hit), before - energy);
-            sparks(&mut out.events, draws, (ox, oy), (dx, dy), n, c.material);
+            sparks(&mut out.events, draws, (ox, oy), (dx, dy), (n, (2.0 * before / mass_kg).sqrt()), c.material);
             if pa > 0.0 {
                 // The glance chips the surface under it: what it lost is the dent's energy.
                 if entry.is_none() {
@@ -500,7 +488,7 @@ pub fn strike_wet(
         // What it spent boring in throws sparks from the entry by what it met, whatever else the strike broke or pushed
         // (#206): the glances' and stops' sparks are counted where they happen, from the energy they left at the face.
         let k = spark_count(draws, m.props(entry_mat).map_or(0.0, |p| p.sparks_per_hit), out.spent_j);
-        sparks(&mut out.events, draws, at, n, k, entry_mat);
+        sparks(&mut out.events, draws, at, n, (k, (2.0 * out.spent_j / mass_kg).sqrt()), entry_mat);
     }
     if let Some(((from, _), (to, liquid))) = wet_entry.zip(wet_last) {
         out.events.extend_from_slice(&[WAKE, from.0, from.1, to.0, to.1, f32::from(liquid)]);
@@ -512,6 +500,7 @@ pub fn strike_wet(
 /// The drawn sprays of a march's grains and liquid (#166): the grains' matter outside the slab, blown out from just
 /// under the surface, and the droplets thrown from a liquid's entry zone.
 fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(Entry, u16)>, splash: Option<(Entry, u16)>, pushes: &Pushes) {
+    let froude_m_s = crate::ejecta::froude_m_s(m.gravity_m_s2(), push::pushed_radius_px(pushes) * m.pixel_m());
     if let Some(((at, n, d), material)) = loose
         && let Some(p) = m.props(material)
         && p.impact_pa > 0.0
@@ -520,7 +509,7 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
         let debris = spray::debris(Kind::Grains, p.density_kg_m3, 0.0);
         // Seeded from the grains the round pushed, the matter really thrown.
         let seeds = pushes.keys().map(|&(x, y)| (x as f32 + 0.5, y as f32 + 0.5)).collect();
-        let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris, seeds };
+        let b = spray::Budget { at, n, d, mass_kg, ke_j: debris.share * out.unslab_j, density: p.density_kg_m3, material, debris, froude_m_s, seeds };
         let drawn = spray::spray(&mut out.events, draws, &b);
         puff::fines(&mut out.events, at, n, mass_kg, p.density_kg_m3, debris.fines, (m.pixel_m(), out.unslab_j));
         out.carved.drawn_kg += drawn;
@@ -531,10 +520,10 @@ fn sprays(m: &impl Matter, draws: &mut Draws, out: &mut Strike, loose: Option<(E
     {
         let debris = spray::debris(Kind::Liquid, p.density_kg_m3, 0.0);
         let ke_j = debris.share * out.entry_wet_j;
-        // Mass enough for the energy at half the fastest droplet's speed; the fragment cap bounds it.
-        let half = 0.5 * debris.cap_m_s;
+        // Mass enough for the energy at water's ejecta median for this crater; the fragment cap bounds it.
+        let half = (crate::ejecta::WATER.median() * froude_m_s).max(f32::EPSILON);
         let mass_kg = 2.0 * ke_j / (half * half);
-        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, debris, seeds: Vec::new() };
+        let b = spray::Budget { at, n, d, mass_kg, ke_j, density: p.density_kg_m3, material, debris, froude_m_s, seeds: Vec::new() };
         spray::spray(&mut out.events, draws, &b);
     }
 }
