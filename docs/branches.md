@@ -1132,3 +1132,9 @@ Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesiv
   ~/Movies/jelly-cohesion/. Hand-over: docs/plans/stability-140.md.
 - Packed checkerboard lanes retain 55 sweeps and measure friction 1.98/3.00 ms on a busy machine. Existing air,
   heat and view budget overruns remain; no budget, guard or band has been widened.
+- Merged with train at 0ffd8ee4 (7 Nov): train's jam (ADR 0103) and compaction (ADR 0102) kept beside the coupled
+  pressure. The dry bound now rounds exactly as train's `law`; gravel-repose and sand-repose read train's 35.19 and
+  29.98. Gate 297/0/6; viewer, pad x3, tank, mount x10/x2.5, artillery and game-check (the four known WRONG) pass.
+  Open: soil/heap repose 61.78 against [30, 60] and asleep 0.973 (58.53 and all asleep before the merge), and
+  snow/column top 31.38 against [25.4, 28.4] (train 21.56): compaction does not squish cohesive cells under the
+  coupled solve. Plan: docs/plans/stability-140.md, "Merged with train".

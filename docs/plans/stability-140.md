@@ -174,3 +174,35 @@ gzipped; aborted capture trashed.20GiB free at completion. No large recording re
 
 Scope: cohesion stage1 only; moisture#160/#139 and bonded clods#169 stay separate. Darcy#182 is untouched and waits
 on#160. Next authorized job is spray#179 from docs/plans/spray.md, then objects slice1b/1c; never merge master.
+
+### Merged with train at 0ffd8ee4, 7 Nov
+
+Merge 48a4f0f7, then 233f11bb and viewer d2f9a4f7 on origin/cohesion. Friction kept both sides: train's `used`, `wet`,
+`jam` (ADR 0103) and `compact`/`heft` (ADR 0102), cohesion's pressure coordinate, packed lanes and per-cell `keep`.
+`law()` returns as the bound `sweep` clamps to, since train's `used()` calls it; jam runs after the sweeps and before
+`keep` adds the pressure. Materials: cohesion's 3 kPa on soil, turf and loose soil with train's compaction clauses.
+
+After the merge gravel-repose read 32.50 (band 33 to 42) against train's 35.19, the same over two runs of each binary.
+Cause: the dry branch computed `acc * h / dt` where train's `law` divides by `dt / h`, and dropped the zero
+c cos(phi); equal in exact arithmetic, the rounding grows through a pour. `dry_bound()` restores train's expression;
+gravel-repose reads 35.19 and sand-repose 29.98, train's exact values (sand-repose is WRONG on train too).
+
+Gate 297 passed, 0 failed, 6 ignored. Cases granular/soil/rest/flour/snow --gpu against train 0ffd8ee4: the same
+WRONG set (rest/sand-bed, sand-heap, gravel-heap, soil-heap, water-pool, flour/water, granular/sand-repose,
+snow/column), with soil-poured-on-snow now PASS (soil_y min 39.14; train 18.06 WRONG). Turf heap on soil, the
+hand-over's regression: speed max 0.0055 m/s (train 0.0011, 0.002934 before the merge, band 0.01), PASS;
+flats/turf-heap-rests PASS, speed max 2.3e-4. Busy budget, paired runs (load 7 to 8, GPU 74 to 79%): friction on
+island 3.82 merged against 4.43 train, both over 3.00; air, grid, heat and view overruns are train's.
+
+Open, needing a design call rather than a band:
+- soil/heap repose 61.78 against [30, 60], asleep min 0.973 (58.53 and all asleep before the merge). With
+  matter.jam_rate_hz=0 it reads 63.25, so the jam alone is not the cause; compaction is the other new input.
+- snow/column top 31.38 against [25.4, 28.4] (31.32 with the jam off; train 21.56, low). Snow is cohesive (1 kPa),
+  so its cells take the coupled pressure coordinate, which removes the divergence the frictional step makes and
+  appears to absorb compaction's squish too. Whether compaction's volume change should bypass the pressure
+  coordinate is ADR 0097 against ADR 0102.
+
+Checks on https://pixel-game-4.projects.localhost/b/cohesion/ after the fix, viewer d2f9a4f7 (all three wasm cmp
+equal to the published copy): viewer-check, pad-check x3, tank-check, mount-check at scale 10 and 2.5,
+artillery-check (start=tankfield) all exit 0; game-check exits 0 with exactly walk, fire-recoil, blast-ground, pool
+WRONG. Logs /tmp/coh-r2-*.txt (not kept). No guard, loop ceiling, substep cap, band or mass changed.
