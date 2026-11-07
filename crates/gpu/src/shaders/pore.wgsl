@@ -8,9 +8,12 @@
 // thread a column walking down it, decides how many liquid particles each cell's grains take in (Green-Ampt at the bed
 // under a pond, the room left inside it) and how much water each cell drains to the cell below (Mualem-van Genuchten
 // K(theta) at unit gradient, only what is over field capacity); `apply` makes it so: liquid particles claim a ticket
-// and leave (x.y below zero, the leavers take them), grains give their drain and take their gain. Each budget is
-// claimed with atomicSub and min(want, what was left), never given back, so a cell hands out exactly its budget, which
-// `column` set no larger than its claimers want: the water in liquid particles plus the units held is exact.
+// and leave (x.y below zero, the leavers take them), grains give their drain and take their gain. Each budget goes out
+// greedily in a fixed order of the cell's particles (docs/adr/0109-pore-share-out.md): `gather` links each cell's
+// grains and its liquid particles into two lists with what each wants, and in `apply` every particle walks its cell's
+// list and takes what is left of the budget after the ones before it, so a cell hands out exactly its budget, which
+// `column` set no larger than they want, whatever order the threads run in. The water in liquid particles plus the
+// units held is exact, and the same from the same start (ADR 0011).
 //
 // A grain's density excess is its dry one plus its water's, theta rho_w / rho_ref, written here; no other pass writes
 // a grain's d except a change of form, which leaves the pore water behind (counted in `cells[LOST]`). Nothing wakes a
@@ -29,6 +32,9 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 // Per slot whether its liquid is in the world this tick (pixel-game-4#193): slot 1's gather marks them, pore_arm.wgsl's
 // `arm` reads and clears them and dispatches slots 2 and on only where marked.
 @group(0) @binding(7) var<storage, read_write> pres: array<atomic<u32>>;
+// The cells' lists (ADR 0109): per cell two heads, its grains' and its liquid particles' (particle index + 1, 0 for
+// none), then per particle LINKW words, the next in its list, its key and, for a grain, what it may drain and its room.
+@group(0) @binding(8) var<storage, read_write> links: array<atomic<u32>>;
 
 // cfg: nx, ny the cells; n unused; a the block's first row, b its rows; c the slot; d the column credit's first word.
 const NW: u32 = 10u;
@@ -43,6 +49,9 @@ const GAIN: u32 = 7u;
 const DRAIN: u32 = 8u;
 const LOST: u32 = 9u;
 const ROWW: u32 = 12u;
+const LINKW: u32 = 4u;
+// The longest list a walk follows; a cell holds a few tens of particles at most.
+const MAX_WALK: u32 = 4096u;
 // A pixel of liquid in units; the fluid byte.
 const U: f32 = 8388608.0;
 const UNITS: u32 = 0x00ffffffu;
@@ -99,6 +108,34 @@ fn clear(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= cfg.nx * cfg.ny * NW) { return; }
     atomicStore(&cells[k], 0);
+    if (k < cfg.nx * cfg.ny * 2u) { atomicStore(&links[k], 0u); }
+}
+
+// A particle's key, from where it is: the order a cell's budgets go out in, pseudo-random over a cell's pixels so no
+// corner of a cell always wets first.
+fn scramble(a: u32) -> u32 {
+    var x = a * 747796405u + 2891336453u;
+    x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
+    return (x >> 22u) ^ x;
+}
+fn key_of(p: Part) -> u32 { return scramble(bitcast<u32>(p.x.x) ^ scramble(bitcast<u32>(p.x.y))); }
+fn node(k: u32) -> u32 { return cfg.nx * cfg.ny * 2u + k * LINKW; }
+// Puts particle k at the head of list `h` with its key and, for a grain, its drain and room.
+fn link(h: u32, k: u32, key: u32, s: i32, room: i32) {
+    let n = node(k);
+    atomicStore(&links[n], atomicExchange(&links[h], k + 1u));
+    atomicStore(&links[n + 1u], key);
+    atomicStore(&links[n + 2u], u32(s));
+    atomicStore(&links[n + 3u], u32(room));
+}
+// Whether particle j goes before particle k: by key, then by x (which `apply` never writes), then by index, which
+// only two particles at one x with one key in one cell could reach.
+fn before(j: u32, kj: u32, k: u32, kk: u32) -> bool {
+    if (kj != kk) { return kj < kk; }
+    let xj = bitcast<u32>(parts[j].x.x);
+    let xk = bitcast<u32>(parts[k].x.x);
+    if (xj != xk) { return xj < xk; }
+    return j < k;
 }
 
 // Slot 1's gather marks the slot of every pore liquid particle and of every grain holding liquid of a later slot, so
@@ -128,27 +165,27 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     let o = c * NW;
     if (r == 2u) {
         atomicAdd(&cells[o + LIQ], 1);
+        link(c * 2u + 1u, k, key_of(p), 0, 0);
         return;
     }
     let mid = p.m & 0xffffu;
     let u = units(k);
-    atomicAdd(&cells[o + G], 1);
     // A grain holding another liquid is full to this one.
-    atomicAdd(&cells[o + ROOM], select(0, max(cap_units(mid) - u, 0), mine(k)));
+    let room = select(0, max(cap_units(mid) - u, 0), mine(k));
+    let s = max(u - fc_units(mid), 0);
+    atomicAdd(&cells[o + G], 1);
+    atomicAdd(&cells[o + ROOM], room);
     atomicAdd(&cells[o + HELD], u);
-    atomicAdd(&cells[o + SUR], max(u - fc_units(mid), 0));
+    atomicAdd(&cells[o + SUR], s);
     atomicMax(&cells[o + MAT], i32(mid));
+    if (mine(k)) { link(c * 2u, k, key_of(p), s, room); }
 }
 
 fn w(j: u32, i: u32, word: u32) -> i32 { return atomicLoad(&cells[(j * cfg.nx + i) * NW + word]); }
 fn put(j: u32, i: u32, word: u32, v: i32) { atomicStore(&cells[(j * cfg.nx + i) * NW + word], v); }
 
 // A hash in [0, 1) for dithering a fraction of a unit.
-fn hash01(a: u32) -> f32 {
-    var x = a * 747796405u + 2891336453u;
-    x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
-    return f32((x >> 22u) ^ x) / 4294967296.0;
-}
+fn hash01(a: u32) -> f32 { return f32(scramble(a)) / 4294967296.0; }
 
 // Mualem-van Genuchten K(theta), m/s, for material `id` (jp_materials Pores::conductivity).
 fn conductivity(id: u32, theta: f32) -> f32 {
@@ -424,13 +461,8 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// What is left of `want` in the budget at `o`: exact over all claimers since nothing is handed back.
-fn claim(o: u32, want: i32) -> i32 {
-    if (want <= 0) { return 0; }
-    let old = atomicSub(&cells[o], want);
-    return clamp(old, 0, want);
-}
-
+// Each budget goes out greedily down the cell's list in `before` order, every particle working out from the ones before
+// it what is left for it (ADR 0109): no particle reads another's state, which this kernel writes, only the list.
 @compute @workgroup_size(256)
 fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -440,17 +472,45 @@ fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
     let r = role(k);
     if (c == NONE || r == 0u) { return; }
     let o = c * NW;
+    let me = atomicLoad(&links[node(k) + 1u]);
     if (r == 2u) {
-        if (claim(o + TICK, 1) == 1) { parts[k].x.y = -1.0; }
+        // The first TICK liquid particles in the list leave.
+        let tick = atomicLoad(&cells[o + TICK]);
+        if (tick <= 0) { return; }
+        var ahead = 0;
+        var j = atomicLoad(&links[c * 2u + 1u]);
+        for (var t = 0u; t < MAX_WALK && j != 0u && ahead < tick; t++) {
+            let n = node(j - 1u);
+            if (j - 1u != k && before(j - 1u, atomicLoad(&links[n + 1u]), k, me)) { ahead += 1; }
+            j = atomicLoad(&links[n]);
+        }
+        if (ahead < tick && j == 0u) { parts[k].x.y = -1.0; }
         return;
     }
     if (!mine(k)) { return; }
-    let mid = p.m & 0xffffu;
-    var u = units(k);
-    let was = u;
-    u -= claim(o + DRAIN, u - fc_units(mid));
-    u += claim(o + GAIN, cap_units(mid) - u);
-    if (u != was) {
+    // What the grains before this one may drain, and their room. Greedy, the ones before drain min(DRAIN, that) between
+    // them, and want their room plus their drain.
+    var sur = 0;
+    var room = 0;
+    var j = atomicLoad(&links[c * 2u]);
+    for (var t = 0u; t < MAX_WALK && j != 0u; t++) {
+        let n = node(j - 1u);
+        if (j - 1u != k && before(j - 1u, atomicLoad(&links[n + 1u]), k, me)) {
+            sur = sat(sur, i32(atomicLoad(&links[n + 2u])));
+            room = sat(room, i32(atomicLoad(&links[n + 3u])));
+        }
+        j = atomicLoad(&links[n]);
+    }
+    // Past the walk's end this grain cannot know what is left; it takes nothing (no cell comes near it).
+    if (j != 0u) { return; }
+    let n = node(k);
+    let s = i32(atomicLoad(&links[n + 2u]));
+    let budget = atomicLoad(&cells[o + DRAIN]);
+    let drain = clamp(budget - sur, 0, s);
+    let gain = clamp(atomicLoad(&cells[o + GAIN]) - sat(room, min(budget, sur)), 0, i32(atomicLoad(&links[n + 3u])) + drain);
+    if (gain != drain) {
+        let mid = p.m & 0xffffu;
+        let u = units(k) - drain + gain;
         state[k].w = select(0u, fluid() | u32(u), u > 0);
         parts[k].d = row(mid, 8u) + f32(u) / U * row(mid, 9u);
     }

@@ -14,6 +14,8 @@ use jp_world::World;
 /// Words a cell keeps and words a material's row (pore.wgsl `NW`, `ROWW`).
 const NW: u32 = 10;
 const ROWW: usize = 12;
+/// Words a particle's entry in its cell's list takes (pore.wgsl `LINKW`, ADR 0109).
+const LINKW: u32 = 4;
 /// A pixel of liquid in units (pore.wgsl `U`): 2^23, so a grain's porosity of it fits the word's low 24 bits.
 pub const UNITS_PER_PIXEL: f32 = 8_388_608.0;
 /// The reference fluid's (water's) byte in `State.w`: slot 1. Slot f is f << 24.
@@ -168,6 +170,7 @@ impl Pore {
         let tab = gpu.storage_init("pore table", bytemuck::cast_slice(&rows));
         let cellw = gpu.storage("pore cells", 4 * u64::from(NW * nx * ny));
         let cols = gpu.storage("pore columns", 4 * u64::from(nx * nf));
+        let links = gpu.storage("pore lists", 4 * (2 * u64::from(nx * ny) + u64::from(LINKW) * u64::from(capacity)));
         let full = |d: crate::kernels::Dispatch| if let crate::kernels::Dispatch::Direct(g) = d { g } else { [0, 0] };
         let (gc, gg, gl) = (groups(NW * nx * ny), groups(capacity), groups(nx));
         let mut marks = [0u32; PRES_WORDS];
@@ -175,7 +178,7 @@ impl Pore {
             marks[FULL + 2 * j..FULL + 2 * j + 2].copy_from_slice(&full(g));
         }
         let pres = gpu.storage_init("pore presence", bytemuck::cast_slice(&marks));
-        let m = gpu.module("pore", include_str!("shaders/pore.wgsl"), 6);
+        let m = gpu.module("pore", include_str!("shaders/pore.wgsl"), 7);
         let (clear, gather, column, apply) = (gpu.pipe(&m, "clear"), gpu.pipe(&m, "gather"), gpu.pipe(&m, "column"), gpu.pipe(&m, "apply"));
         let mut ops = Vec::new();
         // Per fluid: a: its block's first row, b: rows a block, c: its slot (the byte in State.w), d: its credit's first column.
@@ -183,7 +186,7 @@ impl Pore {
         let later = fluids.len().saturating_sub(1) as u32;
         let args = (later > 0).then(|| gpu.indirect_args_n("pore args", 4 * later));
         for k in 0..fluids.len() as u32 {
-            let b = gpu.bind(&m, cfg_of(k), params, &[parts, state, &cellw, &cols, &tab, &pres]);
+            let b = gpu.bind(&m, cfg_of(k), params, &[parts, state, &cellw, &cols, &tab, &pres, &links]);
             let each = |j: u32, g| match args {
                 Some(a) if k > 0 => crate::kernels::Dispatch::IndirectAt(a, u64::from(((k - 1) * 4 + j) * 16)),
                 _ => g,
@@ -201,7 +204,7 @@ impl Pore {
             ops.push(Op { pipe: column, bind: b, groups: each(2, gl) });
             ops.push(Op { pipe: apply, bind: b, groups: each(3, gg) });
         }
-        let parity = parity(gpu, (params, parts, state, &tab, &pres), cells, capacity, (&m, cfg_of(0))).filter(|_| on);
+        let parity = parity(gpu, (params, parts, state, &tab, &pres, &links), cells, capacity, (&m, cfg_of(0))).filter(|_| on);
         let held = Held::new(&rows, block_rows, &fluids);
         let fluid = fluids.first().map_or(0, |f| f.0);
         let stains = stains(table, &fluids);
@@ -247,8 +250,9 @@ impl Pore {
 
 /// The parity check's kernels, with JP_PORE_PARITY set on a native build: 7d201c7's shader and the new one's slot 1,
 /// clear, gather and column each, into cells and column credits of their own.
-#[allow(clippy::type_complexity, reason = "the five buffers both shaders bind, in their order")]
-fn parity(gpu: &mut Gpu, bufs: (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer), cells: (u32, u32), capacity: u32, new: (&crate::kernels::Module, Cfg)) -> Option<Parity> {
+/// The new shader's gather writes the live lists, which the live clear empties after it.
+#[allow(clippy::type_complexity, reason = "the buffers both shaders bind, in their order")]
+fn parity(gpu: &mut Gpu, bufs: (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer), cells: (u32, u32), capacity: u32, new: (&crate::kernels::Module, Cfg)) -> Option<Parity> {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (gpu, bufs, cells, capacity, new);
@@ -257,14 +261,14 @@ fn parity(gpu: &mut Gpu, bufs: (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wg
     #[cfg(not(target_arch = "wasm32"))]
     {
         std::env::var_os("JP_PORE_PARITY")?;
-        let (params, parts, state, tab, pres) = bufs;
+        let (params, parts, state, tab, pres, links) = bufs;
         let (nx, ny) = cells;
         let bytes = 4 * u64::from(NW * nx * ny);
         let (old, newc) = (gpu.storage("pore parity old", bytes), gpu.storage("pore parity new", bytes));
         let (oc, nc) = (gpu.storage("pore parity old cols", 4 * u64::from(nx)), gpu.storage("pore parity new cols", 4 * u64::from(nx)));
         let om = gpu.module("pore 7d201c7", include_str!("shaders/pore_7d201c7.wgsl"), 5);
         let ob = gpu.bind(&om, Cfg { nx, ny, n: 0, a: 0, b: 0, c: 0, d: 0, e: 0 }, params, &[parts, state, &old, &oc, tab]);
-        let nb = gpu.bind(new.0, new.1, params, &[parts, state, &newc, &nc, tab, pres]);
+        let nb = gpu.bind(new.0, new.1, params, &[parts, state, &newc, &nc, tab, pres, links]);
         let mut ops = Vec::new();
         for (m, b) in [(&om, ob), (new.0, nb)] {
             ops.push(Op { pipe: gpu.pipe(m, "clear"), bind: b, groups: groups(NW * nx * ny) });
@@ -493,6 +497,7 @@ mod tests {
         assert!(src.contains(&format!("const HOLDS: u32 = {}u;", super::HOLDS)));
         assert!(arm.contains(&format!("const FULL: u32 = {}u;", super::FULL)));
         assert!(src.contains(&format!("const NW: u32 = {}u;", super::NW)));
+        assert!(src.contains(&format!("const LINKW: u32 = {}u;", super::LINKW)));
         let view = include_str!("shaders/view.wgsl");
         assert!(view.contains(&format!("const STAINS: u32 = {}u;", super::MAX_FLUIDS + 1)));
         assert!(src.contains(&format!("const ROWW: u32 = {}u;", super::ROWW)));
