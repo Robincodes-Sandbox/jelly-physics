@@ -50,7 +50,7 @@ const COURANT: f32 = 0.25;
 const MIX_V: f32 = 0.2;
 const MIX_Q: f32 = 0.1;
 
-// The puffs (#166): at most PUFF_MAX a tick, PUFF_WORDS each: centre x, y m, radius m, soot units, heat units.
+// The puffs (#166): at most PUFF_MAX a tick, PUFF_WORDS each: centre x, y m, radius m, soot units, heat units, steam units.
 const PUFF_MAX: u32 = 8u;
 const PUFF_AT: u32 = 12u;
 const PUFF_WORDS: u32 = 8u;
@@ -63,12 +63,13 @@ const PUFF_MIN_CELLS: f32 = 1.5;
 // carried quantity, the heat the guard took, the fuel burned, the heat the tool put in, the heat the soot radiated
 // out of the box, the soot the puffs put in. Fewer words than a copy holds, so heat.wgsl and the view still find the grid's size from the
 // buffer's length.
-const TAIL: u32 = 10u;
+const TAIL: u32 = 11u;
 const T_CLAMPED: u32 = 5u;
 const T_BURNED: u32 = 6u;
 const T_TOOL: u32 = 7u;
 const T_RADIATED: u32 = 8u;
 const T_PUFF: u32 = 9u;
+const T_STEAM_PUFF: u32 = 10u;
 const KELVIN: f32 = 293.15;
 
 fn na() -> u32 { return cfg.nx * cfg.ny; }
@@ -179,8 +180,12 @@ fn absorb(@builtin(global_invocation_id) id: vec3<u32>) {
                 let w = (1.0 - d * d) * (1.0 - d * d) * 3.0 / (3.14159265 * rc * rc);
                 let ds = i32(round(tool[o + 3u] * w));
                 let dh = i32(round(tool[o + 4u] * w));
+                // Word 5, steam units (#252): the Twin Peaks steam pour, into the steam slot, tallied apart from the soot.
+                let dv = i32(round(tool[o + 5u] * w));
                 st(0u, SOOT, c, ld(0u, SOOT, c) + ds);
+                st(0u, STEAM, c, ld(0u, STEAM, c) + dv);
                 st(0u, HEAT, c, ld(0u, HEAT, c) + dh);
+                atomicAdd(&q[tl(T_STEAM_PUFF)], dv);
                 atomicAdd(&q[tl(T_PUFF)], ds);
                 atomicAdd(&q[tl(T_TOOL)], dh);
             }

@@ -55,6 +55,9 @@ impl Coupling {
                 pushes.retain(|p| p.0 != id);
                 pushes.push((id, [f[0], f[1]]));
                 let Some(shape) = self.shapes.get_mut(&id) else { continue };
+                if shape.mass_kg <= 0.0 {
+                    continue;
+                }
                 if f[..3] == [0.0; 3] || f.iter().any(|x| !x.is_finite()) {
                     continue;
                 }
@@ -98,7 +101,8 @@ impl Coupling {
                 .iter()
                 .zip(&m.seed)
                 .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)));
-            let (mass_kg, inertia_kg_m2) = (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32);
+            // A driven body is infinitely heavy to the matter: no mass, no inertia, and the push is not applied.
+            let (mass_kg, inertia_kg_m2) = if b.driven() { (0.0, 0.0) } else { (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32) };
             // An edited body keeps its contact history: it is the same body, less what left it.
             let contact = self.shapes.remove(&b.id).map(|shape| shape.contact).unwrap_or_default();
             self.shapes.insert(b.id, Shape { colours: colours.collect(), mass_kg, inertia_kg_m2, edits: b.edits, contact });

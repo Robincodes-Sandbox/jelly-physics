@@ -298,7 +298,7 @@ impl Bodies {
     /// One debris body under a new id; with `group`, its colliders pass through that vehicle's parts.
     fn debris(&mut self, table: &Table, settings: &Settings, mask: Mask, pose: Pose, group: Option<InteractionGroups>) -> Result<u32, String> {
         let id = self.next_id;
-        self.insert(table, settings, mask, pose, id).ok_or("debris piece has zero mass")?;
+        self.insert(table, settings, mask, pose, id, None).ok_or("debris piece has zero mass")?;
         self.next_id += 1;
         if let (Some(g), Some(b)) = (group, self.bodies.last()) {
             let colliders = self.world.bodies.get(b.handle).map(|rb| rb.colliders().to_vec()).unwrap_or_default();

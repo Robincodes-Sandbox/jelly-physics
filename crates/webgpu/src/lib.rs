@@ -343,6 +343,14 @@ impl GpuView {
         self.sim.add_shape(MaterialId(material), x0, y0, w, h, &inside).is_some()
     }
 
+    /// The wave maker (pixel-game-4#252): a solid `material` as a driven body, the `w` by `h` world pixels from (x0, y0),
+    /// sliding along x by `stroke_px` either way of there on a sine of `period_s`. Nothing moves it; to the matter it is
+    /// infinitely heavy. False for anything but a solid or a period that is not above zero.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paddle(&mut self, material: u16, x0: i32, y0: i32, w: i32, h: i32, stroke_px: f32, period_s: f32) -> bool {
+        self.sim.add_paddle(MaterialId(material), [x0, y0, w, h], [stroke_px, 0.0], period_s).is_some()
+    }
+
     /// The heat tool over the next frame's ticks (ADR 0048): at (x, y) in canvas pixels from the top left,
     /// `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
     pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {

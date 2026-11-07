@@ -1066,6 +1066,44 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
 
+## twinpeaks
+
+Ticket pixel-game-4#204: Twin Peaks mode, `?twinpeaks`. Worktree `~/Projects/pixel-game-4-twinpeaks`, from master,
+master 24a45bf (the lodge backdrop) merged in. Not merged. ADR 0099; plan and hand-over in docs/plans/twinpeaks.md.
+
+Merged with train at 0d00e29c (fabea87e, viewer 37b053ce, 7 Nov): gate green (295 passed, 0 failed, 6 ignored);
+viewer, pad (x3), tank, mount (x10, x2.5), artillery, twinpeaks-check and twinpeaks-sea all exit 0 on /b/twinpeaks/.
+Train's default world scale is now x2.5 (ADR 0107), so `?twinpeaks` opens at a 3.75 cm pixel: the paddle's 6 px stroke
+is 22.5 cm and peaks at 0.57 m/s (0.23 at `&scale=1`, as designed), the sea 2.6 m deep. Whether the mode pins x1 or
+the wave maker is retuned for x2.5 waits on a call; nothing changed for it yet.
+
+### State
+- `?twinpeaks` (or `=1`): four places on 1 to 4, garmonbozia (the `creamed corn` row), crude, coffee and douglas fir (the `wood` row); nothing
+  else on the palette, the right-button menu or Start's scenarios (empty, fir on fir, a pot of coffee, crude on
+  coffee, fir on coffee). Settings under their own key, `jp.prefs.twinpeaks`; the lodge backdrop by default.
+- Creamed corn: a cream at 1080 kg/m3, 110 Pa s at rest thinning to 2 (US 4990347's power law, Cross fit), carrying
+  two-pixel corn kernels at 0.3 (ADR 0086). Coffee: water at 85 C, 973 kg/m3, inviscid, boils to steam at 100 C.
+- Cases (data/cases/32-twinpeaks.toml) PASS: corn slump 42.1 px at 10 s (Huppert 30.6 at rest, 68.3 sheared, 43 at
+  the current's 1 /s); coffee 85.00 to 84.994 C in 4 s; crude floats on coffee (level by 11 s); corn and coffee pours keep their
+  particles, kernels whole (torn at most 0.001), corn at rest 3 s after the pour where coffee sloshes as water.
+- The fir does not burn: solids carry no heat on master (F8). Crude on fir burns as a fuel fire.
+- The name card (#212): a pick by key, click or the right-button menu shows the name in a heavy serif at the bottom
+  left of the play area, held 1.2 s and faded over 1.5 s; a new pick starts it over; reduced motion shows it and
+  drops it at 1.95 s without the fade. Only in ?twinpeaks; `public/viewer/namecard.js`.
+- The lodge (#213) is isometric here: a 2:1 parallel view of a rounded back corner of curtains, the chevrons
+  along both walls, cone uplighters, club chairs with wood-banded arms, Cooper by the Saturn lamp, MIKE seated in
+  tweed with the pinned sleeve, the arm tree, the statue, as in The Return's Part 2 (docs/plans/lodge.md).
+
+### What to try
+- https://pixel-game-4.projects.localhost/b/twinpeaks/?twinpeaks 1 and hold over the floor: pale cream with deeper
+  yellow kernels, slow to spread; 3 pours coffee, dark where deep, thin and runny; 2 crude, dark and slow, comes
+  up through it and floats.
+- Start, scenario, fir on coffee: the plank floats. Crude on fir, then the heat tool on fire: the crude burns.
+- The plain https://pixel-game-4.projects.localhost/b/twinpeaks/ is the normal game, its palette and settings as
+  they were.
+
+### Resume
+- Fir that chars and burns waits on solid heat (F8, F05).
 ## objects
 
 Native checkpoint for ADR 0096/#184, not ready to merge. Exact mask edits/splits and legacy save tests are in

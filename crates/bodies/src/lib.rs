@@ -3,6 +3,8 @@
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
 mod damage;
+#[cfg(test)]
+mod driven_tests;
 mod edit;
 mod hit;
 mod late;
@@ -37,6 +39,37 @@ pub struct Body {
     /// a cache keyed by id rebuilds when this changes.
     pub edits: u32,
     handle: RigidBodyHandle,
+    /// A driven body follows this and nothing pushes it (pixel-game-4#252).
+    path: Option<Path>,
+}
+
+impl Body {
+    /// Whether the body is kinematic: it follows its path, and forces, contacts and the matter's push do not move it.
+    pub fn driven(&self) -> bool {
+        self.path.is_some()
+    }
+}
+
+/// A sine stroke for a driven body: its frame's origin at `origin_m + stroke_m sin(2 pi t / period_s)`, t counted in
+/// rigid steps since the body was added, so the path is the same every run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Path {
+    pub origin_m: [f32; 2],
+    pub stroke_m: [f32; 2],
+    pub period_s: f32,
+    steps: u32,
+}
+
+impl Path {
+    pub fn new(origin_m: [f32; 2], stroke_m: [f32; 2], period_s: f32) -> Path {
+        Path { origin_m, stroke_m, period_s, steps: 0 }
+    }
+
+    /// Where the origin is after `steps` steps of `dt` seconds.
+    pub fn at(&self, steps: u32, dt: f32) -> [f32; 2] {
+        let k = (std::f64::consts::TAU * f64::from(steps) * f64::from(dt) / f64::from(self.period_s)).sin() as f32;
+        [self.origin_m[0] + self.stroke_m[0] * k, self.origin_m[1] + self.stroke_m[1] * k]
+    }
 }
 
 /// Where a body is: its frame's origin in metres, the frame's rotation as cosine and sine, and its motion.
@@ -142,7 +175,17 @@ impl Bodies {
     pub fn add(&mut self, table: &Table, settings: &Settings, mask: Mask, x_m: f32, y_m: f32, launch: Launch) -> Option<u32> {
         let pose = Pose { x_m, y_m, cos: 1.0, sin: 0.0, vx_m_s: launch.vx_m_s, vy_m_s: launch.vy_m_s, spin_rad_s: launch.spin_rad_s, sleeping: false };
         let id = self.next_id;
-        self.insert(table, settings, mask, pose, id)?;
+        self.insert(table, settings, mask, pose, id, None)?;
+        self.next_id += 1;
+        Some(id)
+    }
+
+    /// Adds a driven body (kinematic, rapier's position-based kind) that follows `path` from the first step: nothing
+    /// moves it, and it moves the matter as an infinitely heavy body does. Its frame's origin starts at the path's.
+    pub fn add_driven(&mut self, table: &Table, settings: &Settings, mask: Mask, path: Path) -> Option<u32> {
+        let pose = Pose { x_m: path.origin_m[0], y_m: path.origin_m[1], cos: 1.0, sin: 0.0, vx_m_s: 0.0, vy_m_s: 0.0, spin_rad_s: 0.0, sleeping: false };
+        let id = self.next_id;
+        self.insert(table, settings, mask, pose, id, Some(path))?;
         self.next_id += 1;
         Some(id)
     }
@@ -150,7 +193,7 @@ impl Bodies {
     /// Puts back a saved body under its own id, rotated and moving as saved (ADR 0031). The contact solver's caches
     /// start empty, so a restored pile matches the saved one in pose, not bit for bit in the steps after.
     pub fn restore(&mut self, table: &Table, settings: &Settings, id: u32, mask: Mask, pose: Pose) -> Option<()> {
-        self.insert(table, settings, mask, pose, id)?;
+        self.insert(table, settings, mask, pose, id, None)?;
         self.next_id = self.next_id.max(id + 1);
         Some(())
     }
@@ -160,19 +203,23 @@ impl Bodies {
         self.next_id = self.next_id.max(id);
     }
 
-    fn insert(&mut self, table: &Table, settings: &Settings, mask: Mask, p: Pose, id: u32) -> Option<()> {
+    fn insert(&mut self, table: &Table, settings: &Settings, mask: Mask, p: Pose, id: u32, path: Option<Path>) -> Option<()> {
         let s = settings.pixel_size_m;
         let mass = mask.mass(table, f64::from(s));
         if mass.mass_kg <= 0.0 {
             return None;
         }
         let props = MassProperties::new(Vector::new(mass.com_m[0] as f32, mass.com_m[1] as f32), mass.mass_kg as f32, mass.inertia_kg_m2 as f32);
-        let rb = RigidBodyBuilder::dynamic()
-            .translation(Vector::new(p.x_m, p.y_m))
-            .linvel(Vector::new(p.vx_m_s, p.vy_m_s))
-            .angvel(p.spin_rad_s)
-            .sleeping(p.sleeping)
-            .additional_mass_properties(props);
+        let rb = if path.is_some() {
+            RigidBodyBuilder::kinematic_position_based().translation(Vector::new(p.x_m, p.y_m)).can_sleep(false)
+        } else {
+            RigidBodyBuilder::dynamic()
+                .translation(Vector::new(p.x_m, p.y_m))
+                .linvel(Vector::new(p.vx_m_s, p.vy_m_s))
+                .angvel(p.spin_rad_s)
+                .sleeping(p.sleeping)
+                .additional_mass_properties(props)
+        };
         let handle = self.world.insert_body(rb);
         if (p.cos, p.sin) != (1.0, 0.0)
             && let Some(rb) = self.world.bodies.get_mut(handle)
@@ -186,7 +233,7 @@ impl Bodies {
         if !p.sleeping {
             self.fresh.push(handle);
         }
-        self.bodies.push(Body { id, mask, mass, edits: 0, handle });
+        self.bodies.push(Body { id, mask, mass, edits: 0, handle, path });
         Some(())
     }
 
@@ -381,6 +428,15 @@ impl Bodies {
         self.mark_bullets(s, dt);
         self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
         self.drive_vehicles(dt);
+        for b in &mut self.bodies {
+            if let Some(path) = &mut b.path {
+                path.steps += 1;
+                let at = path.at(path.steps, dt);
+                if let Some(rb) = self.world.bodies.get_mut(b.handle) {
+                    rb.set_next_kinematic_translation(Vector::new(at[0], at[1]));
+                }
+            }
+        }
         let hooks = vehicle::Hooks { seams: seams::Seams { world, pixel_m: s }, belts: &self.belts };
         self.world.step_with_events(&hooks, &());
         self.fresh.clear();
