@@ -2,7 +2,8 @@
 // (jpMachines, the view's vehicles), not from pictures. Four things:
 //   1. speed on flat ground: the Loader in the machine yard, picked in the selector and driven by the keys, reaches its
 //      governed speed (20 km/h, 5.56 m/s at x10) on the flat;
-//   2. a climb: held at full throttle it goes up the yard's 25% grade, 3 m, and over the top;
+//   2. a climb: held at full throttle it goes up the yard's 25% grade, 3 m, and over the top with its bucket on; still
+//      held it runs into the yard's end wall at speed, and the bucket's weld breaks;
 //   3. the motored joint: the boom ordered to an angle (the intent's lay_to) gets within a degree of it and holds;
 //      the up key raises it by rate;
 //   4. the tank's numbers unchanged: on the tankfield, Tank 1's settled pose and its top speed under full throttle
@@ -23,6 +24,8 @@ const GOVERNED = 20 / 3.6;
 // The yard (public/viewer/starts.js MACHINEYARD), world pixels at density 1 less the wall: the grade's foot and top,
 // and its rise.
 const FOOT = 190, TOP = 270, RISE = 20;
+// The machine's centre stops short of the right wall here, world pixels (the box is 400 wide at x10).
+const WALL_AT = 385;
 // Within this of the order, degrees: the servo holds the boom's weight with a small sag (ADR 0109).
 const ARM_TOL = 1;
 const browser = await chromium.launch({
@@ -46,10 +49,11 @@ async function open(url) {
 }
 const wait = (page, ms) => page.waitForTimeout(ms);
 // Each 100 ms for `ms`: `read()` in the page, with the page's clock, s.
-async function sample(page, ms, read, arg) {
+// `stop(rows)` true ends it early.
+async function sample(page, ms, read, arg, stop = () => false) {
   const out = [];
   const t0 = Date.now();
-  while (Date.now() - t0 < ms) {
+  while (Date.now() - t0 < ms && !stop(out)) {
     out.push({ t: +((Date.now() - t0) / 1000).toFixed(2), ...(await page.evaluate(read, arg)) });
     await wait(page, 100);
   }
@@ -92,7 +96,8 @@ try {
   // 1 and 2: right held, the flat then the grade.
   await page.mouse.move(700, 450);
   await page.keyboard.down('ArrowRight');
-  const drive = await sample(page, 45000, loader, id);
+  // Until the bucket comes off at the end wall, a second after.
+  const drive = await sample(page, 45000, loader, id, (rows) => rows.filter((r) => r.broken > 0).length > 10);
   await page.keyboard.up('ArrowRight');
   series.drive = drive;
   const flat = drive.filter((r) => r.x < FOOT - 10);
@@ -101,7 +106,9 @@ try {
   const up = drive.find((r) => r.x > TOP + 5);
   const grade = drive.filter((r) => r.x > FOOT + 10 && r.x < TOP - 10);
   check('it climbs the 25% grade and goes over the top', !!up && up.y - rest.y > RISE - 3, { over_s: up?.t, rise_px: up && +(up.y - rest.y).toFixed(1), grade_m_s: grade.length ? +(grade.reduce((a, r) => a + r.speed, 0) / grade.length).toFixed(2) : null });
-  check('the bucket stays on', drive.every((r) => r.broken === 0));
+  check('the bucket stays on up the grade and along the top', drive.filter((r) => r.x < WALL_AT - 40).every((r) => r.broken === 0));
+  const hit = drive.findIndex((r) => r.broken > 0);
+  check('into the end wall at speed, its weld breaks', hit > 0 && drive[hit - 1].speed > 3, hit > 0 ? { at_s: drive[hit].t, x: drive[hit].x, speed_before: drive[hit - 1].speed } : 'whole');
   check('no errors in the yard', page.errors.length === 0, page.errors.slice(0, 3));
   await page.screenshot({ path: `${OUT}/yard-end.png` }).catch(() => {});
   await page.close();
