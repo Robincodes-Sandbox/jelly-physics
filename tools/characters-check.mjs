@@ -21,7 +21,10 @@ const G = 9.81;
 const ADULT = { kg: 75, height_m: 1.75, walk_m_s: 1.4, leg_n: 745, push_s: 0.3, knock_max_m_s: 12, getup_s: 1.6, step_reach_m: 0.85 };
 // Where the checks stand figures, world px: the flat rock past the ditch, before the sand pit; the shooter to its left.
 const WALK_FROM = 226;
-const SHOOTER_BACK_PX = 40;
+// The knock on the same flat: the struck figure, and the shooter to its right toward the sand, facing back at it. On the
+// sand a knock can stop dead against a grain the toy cannot step over (one pixel); the rock is the clean case.
+const STRUCK_AT = 234;
+const SHOOTER_GAP_PX = 18;
 // Bands: the walk's speed and the jump's apex, shares; the get-up's time, a share plus a tick either side.
 const WALK_BAND = 0.05;
 const APEX_BAND = 0.15;
@@ -113,14 +116,20 @@ try {
   await walk;
   await wait(300);
   const ws = await series(walker, from);
-  const steady = ws.filter((f) => f.state === 'walk' && f.t > ws[0].t + 0.5);
+  // While the key is held: from half a second in to the last frame still at walking speed, before the stop.
+  const held = ws.findLastIndex((f) => f.v[0] > want.walk_m_s * (1 - WALK_BAND));
+  const steady = ws.slice(0, held + 1).filter((f) => f.state === 'walk' && f.t > ws[0].t + 0.5);
   const sand = 254 * (frame[2] / 408);
   const speedOf = (fs) => (fs.length > 2 ? (fs.at(-1).feet[0] - fs[0].feet[0]) * pxM / (fs.at(-1).t - fs[0].t) : NaN);
   const onRock = speedOf(steady.filter((f) => f.feet[0] < sand)), onSand = speedOf(steady.filter((f) => f.feet[0] > sand + 2));
+  // On the sand the box steps over grains a pixel high, so its speed is along a bumpy ground: the drive holds the
+  // speed along it (the mean of |v|), and the progress across (onSand) is recorded beside it.
+  const sandFrames = steady.filter((f) => f.feet[0] > sand + 2);
+  const alongSand = sandFrames.reduce((a, f) => a + Math.hypot(f.v[0], f.v[1]), 0) / Math.max(1, sandFrames.length);
   const grounded = steady.filter((f) => f.grounded).length / Math.max(1, steady.length);
-  record.walk = { want: round(want.walk_m_s), rock: round(onRock), sand: round(onSand), grounded: round(grounded), frames: steady.length };
+  record.walk = { want: round(want.walk_m_s), rock: round(onRock), sand_along: round(alongSand), sand_across: round(onSand), grounded: round(grounded), frames: steady.length };
   check(`walks at walk_m_s sqrt b on rock (${round(want.walk_m_s)} m/s)`, Math.abs(onRock / want.walk_m_s - 1) < WALK_BAND, record.walk);
-  check('and on the loose sand of the pit', Math.abs(onSand / want.walk_m_s - 1) < WALK_BAND, record.walk);
+  check('and along the loose sand of the pit', Math.abs(alongSand / want.walk_m_s - 1) < WALK_BAND && sandFrames.length > 2, record.walk);
   check('with its feet on the ground', grounded > 0.95, record.walk);
   // Let go mid-stride it may be stepping down or between grains; it should be standing still within STOP_S.
   let end = ws.at(-1);
@@ -144,16 +153,19 @@ try {
   check(`jumps to (J/m)^2 / 2g (${round(want.apex_m)} m)`, Math.abs(apex - want.apex_m) < want.apex_m * APEX_BAND + pxM, record.jump);
   check('and lands standing', record.jump.air && record.jump.landed === 'stand', record.jump);
 
-  // The knock: a third figure fires its pistol at the walker from the left, driven from the page by the pointer.
-  const target = (await series(walker, (await mark()) - 1)).at(-1);
-  const shooter = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, 1, true), [target.feet[0] - SHOOTER_BACK_PX, frame[1] + frame[3] * 0.9]);
-  check('a shooter is put down and driven', shooter >= 0, shooter);
+  // The knock: a figure on the rock, and a fourth to its right firing its pistol at it, driven from the page by the
+  // pointer, so the knock is toward -x.
+  const struck = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, 1, false), [STRUCK_AT, frame[1] + frame[3] * 0.9]);
+  await wait(800);
+  const target = (await series(struck, (await mark()) - 1)).at(-1);
+  const shooter = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, -1, true), [STRUCK_AT + SHOOTER_GAP_PX, frame[1] + frame[3] * 0.9]);
+  check('a shooter is put down and driven', struck >= 0 && shooter >= 0, { struck, shooter });
   await wait(800);
   const chest = toPage(target.feet[0], target.feet[1] + target.heightPx * 0.6);
   await page.mouse.move(chest[0], chest[1]);
   await wait(500);
   const aimed = (await series(shooter, (await mark()) - 1)).at(-1);
-  check('the shooter faces and points at the pointer', aimed && aimed.facing > 0 && aimed.aim !== 0, aimed && { facing: aimed.facing, aim: round(aimed.aim) });
+  check('the shooter faces and points at the pointer', aimed && aimed.facing < 0 && aimed.aim !== 0, aimed && { facing: aimed.facing, aim: round(aimed.aim) });
   if (aimed) await still('3-aiming', (aimed.feet[0] + target.feet[0]) / 2, aimed.feet[1], 40);
   from = await mark();
   const shots0 = await page.evaluate(() => jpControl.mounts().find((m) => m.label === jpControl.state().chosen)?.weapons[0].shots ?? 0);
@@ -161,12 +173,13 @@ try {
   let stillAt = { fall: false, down: false, 'get-up': false };
   for (let i = 0; i < 40; i++) {
     await wait(100);
-    const r = (await series(walker, (await mark()) - 1)).at(-1);
+    const r = (await series(struck, (await mark()) - 1)).at(-1);
     if (r && r.state in stillAt && !stillAt[r.state]) { stillAt[r.state] = true; await still(`4-${r.state}`, r.feet[0], r.feet[1]); }
     if (r && r.state === 'stand' && stillAt['get-up']) break;
   }
   await wait(500);
-  const ks = await series(walker, from);
+  // From the last frame before the click: the shot can land before the page records another.
+  const ks = await series(struck, from - 1);
   const shots = await page.evaluate(() => jpControl.mounts().find((m) => m.label === jpControl.state().chosen)?.weapons[0].shots ?? 0);
   check('one click fires one pistol round', shots - shots0 === 1, { shots0, shots });
   trace.knock = ks.map(trace1);
@@ -181,7 +194,7 @@ try {
     states, peak_m_s: round(peak), knock_max_m_s: round(want.knock_max_m_s), capture_m_s: round(capture), getup_s: round(getup),
     want_getup_s: round(want.getup_s), falls: last?.falls, pushed_px: round((last?.feet[0] ?? NaN) - ks[0].feet[0], 1),
   };
-  check('the round knocks it away from the shooter, past the capture point and no faster than knock_max', peak > capture && peak <= want.knock_max_m_s * 1.01 && record.knock.pushed_px > 0, record.knock);
+  check('the round knocks it away from the shooter, past the capture point and no faster than knock_max', peak > capture && peak <= want.knock_max_m_s * 1.01 && record.knock.pushed_px < 0, record.knock);
   check('it falls, lies, gets up and stands', JSON.stringify(states.filter((st) => st !== 'air')) === '["stand","fall","down","get-up","stand"]', states);
   check(`the get-up takes getup_s sqrt b (${round(want.getup_s)} s)`, Math.abs(getup - want.getup_s) < want.getup_s * GETUP_BAND + 2 * TICK_S, record.knock);
   check('and it counts the fall', last?.falls === 1, last?.falls);

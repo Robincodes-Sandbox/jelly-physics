@@ -45,6 +45,10 @@ ADR 0065 (a grid controller leading an active ragdoll) and ADR 0069 (the crate);
   is not floated or dragged by them. The box stands on other bodies (a tank's roof), but a tank driving into the
   figure lifts it out on top rather than knocking it.
 - Damage, blood, death: the tone table's `dead` row stays unused.
+- Lying ignores walls: the fallen pose is turned about the feet and lifted clear of the ground under it, but a wall
+  beside the figure does not stop the turn.
+- Saving and restoring: the snapshot has no figures, so a puppet restored is a plain driven body that nothing poses.
+- Other figures are not ground: two put down in one place would each lift the other.
 
 ## How it fits
 
