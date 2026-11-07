@@ -43,17 +43,24 @@ struct Footing {
     patch: [f32; 4],
     /// Torque about the part's centre per newton of forward grip, m: 0 on a track, the rim's lever on a wheel.
     lever_m: f32,
+    /// What the matter's own push already passes on along the hull's forward, N: 0 on a track; on a wheel the GPU
+    /// pushes its turning pixels like a paddle, and that comes out of the same Coulomb budget.
+    paddle_n: f32,
 }
 
 /// The grip on each footing, N forward: the force that brings a slice of `mass` (kg) to its surfaces' speed this tick,
-/// over the loose share of the load (rapier's `rock_n` takes the rest), each within `mu` and its cap on its load.
+/// over the loose share of the load (rapier's `rock_n` takes the rest), each within its cap on its load, and with
+/// what the matter's push already passes on that way (`paddle_n`) within `mu` on it: one Coulomb budget for both.
 fn grip(mass: f32, dt: f32, rock_n: f32, mu: f32, feet: &[Footing]) -> Vec<f32> {
     let total: f32 = feet.iter().map(|f| f.n).sum();
     feet.iter()
         .map(|f| {
             let need = mass * f.ahead_m_s / dt * total / (total + rock_n);
             let g = mu.min(f.cap);
-            (need * f.n / total).clamp(-g * f.n, g * f.n)
+            // With no paddle these are g n either way, as before the budget was shared (the tank's pins hold).
+            let ahead = (g * f.n).min(mu * f.n - f.paddle_n.max(0.0)).max(0.0);
+            let back = (g * f.n).min(mu * f.n + f.paddle_n.min(0.0)).max(0.0);
+            (need * f.n / total).clamp(-back, ahead)
         })
         .collect()
 }
@@ -97,7 +104,7 @@ impl Bodies {
                             let pitch = PITCH * spec.k;
                             let (x0, x1) = (p.x_m.min(p.x_m + pitch * p.cos), p.x_m.max(p.x_m + pitch * p.cos));
                             let (y1, y0) = (p.y_m + pitch * p.sin.max(0.0) + s * 0.5, p.y_m - LAYER_PX * s);
-                            Footing { part: st, n, ahead_m_s: target - vf, cap, patch: [x0, y0, x1, y1], lever_m: 0.0 }
+                            Footing { part: st, n, ahead_m_s: target - vf, cap, patch: [x0, y0, x1, y1], lever_m: 0.0, paddle_n: 0.0 }
                         })
                         .collect();
                     (feet, (spec.mass_kg * v.share) as f32, v.rock_n)
@@ -131,6 +138,7 @@ impl Bodies {
                             patch: [c.x - a, bottom - z, c.x + a, bottom + s * 0.5],
                             // The grip at the rim, -r up from the axle, crossed with forward: r times the facing.
                             lever_m: w.r_m * v.facing,
+                            paddle_n: pushes.iter().find(|p| p.0 == w.part).map_or(0.0, |p| p.1[0] * fwd[0] + p.1[1] * fwd[1]),
                         });
                     }
                     // The slice's mass as it now is: the chassis and every part still on it.

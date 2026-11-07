@@ -86,10 +86,11 @@ fn cart() -> MachineSpec {
 
 /// The cart held up by loose ground alone: no ground in the world, so no rapier contact, and each tick the matter's
 /// push holds its wheels on a bed (`bed`, each wheel's rest height kept in `rest` from the first tick) and carries
-/// `lift_plate` of the weight on the plate. The push is put on the parts as the
-/// GPU's kick would, and handed to `loose_ground`. Returns, per tick, (hull vx m/s, grip N, the most grip Coulomb
-/// allows on the wheels' loads, N, the grains' momentum change N s, and the wheels' grip torque N m).
-fn float(b: &mut Bodies, rest: &mut HashMap<u32, f32>, throttle: f32, seconds: f32, lift_plate: f32) -> Vec<[f32; 5]> {
+/// `lift_plate` of the weight on the plate, and pushes each wheel forward by `paddle` of its load, as the GPU's push on
+/// its turning pixels does. The push is put on the parts as the GPU's kick would, and handed to `loose_ground`.
+/// Returns, per tick, (hull vx m/s, grip N, the most grip Coulomb allows on the wheels' loads, N, the grains' momentum
+/// change N s, the wheels' grip torque N m, and the most any wheel's grip and paddle together take of Coulomb's on it).
+fn float(b: &mut Bodies, rest: &mut HashMap<u32, f32>, throttle: f32, seconds: f32, lift_plate: f32, paddle: f32) -> Vec<[f32; 6]> {
     let (table, settings) = x10();
     let world = World::default();
     let dt = 1.0 / settings.tick_hz as f32;
@@ -107,7 +108,8 @@ fn float(b: &mut Bodies, rest: &mut HashMap<u32, f32>, throttle: f32, seconds: f
                 let (body, _) = b.get(*id).unwrap();
                 let com = body.mass.com_m.map(|q| q as f32);
                 let (at, vel) = b.point_motion(*id, com).unwrap();
-                (*id, [0.0, bed(weight / wheels.len() as f32, *rest.get(id).unwrap_or(&at[1]), at[1], vel[1])])
+                let n = bed(weight / wheels.len() as f32, *rest.get(id).unwrap_or(&at[1]), at[1], vel[1]);
+                (*id, [paddle * n, n])
             })
             .collect();
         if rest.is_empty() {
@@ -128,9 +130,17 @@ fn float(b: &mut Bodies, rest: &mut HashMap<u32, f32>, throttle: f32, seconds: f
         let veh = &b.vehicles()[0];
         let coulomb = crate::loose::loose_mu() * veh.loose_n.iter().map(|l| l.1).sum::<f32>();
         let grip = veh.loose_t_n;
+        let shared = wheels
+            .iter()
+            .filter_map(|id| {
+                let push = pushes.iter().find(|q| q.0 == *id)?.1;
+                let g: f32 = b.pending.iter().filter(|q| q.0 == *id).map(|q| q.1[0]).sum();
+                (push[1] > 0.0).then(|| (g + push[0]).abs() / (crate::loose::loose_mu() * push[1]))
+            })
+            .fold(0.0f32, f32::max);
         b.step(&world, &table, &settings, dt);
         let hull = b.get(b.vehicles()[0].hull).unwrap().1;
-        out.push([hull.vx_m_s, grip, coulomb, p, torque]);
+        out.push([hull.vx_m_s, grip, coulomb, p, torque, shared]);
     }
     out
 }
@@ -157,7 +167,7 @@ pub(crate) fn add_cart(facing: f32) -> Bodies {
 #[test]
 fn on_loose_ground_wheels_drive_a_machine_to_its_speed_and_brake_it() {
     let (mut b, mut rest) = (add_cart(1.0), HashMap::new());
-    let run = float(&mut b, &mut rest, 1.0, 8.0, 0.0);
+    let run = float(&mut b, &mut rest, 1.0, 8.0, 0.0, 0.0);
     let gov = 20.0 / 3.6;
     let last = run.last().unwrap()[0];
     let dt = 1.0 / 60.0;
@@ -172,7 +182,7 @@ fn on_loose_ground_wheels_drive_a_machine_to_its_speed_and_brake_it() {
         run[0][1], run[0][2]
     );
     assert!((last - gov).abs() < 0.05 * gov, "{last} m/s against the governed {gov}");
-    let stop = float(&mut b, &mut rest, 0.0, 3.0, 0.0);
+    let stop = float(&mut b, &mut rest, 0.0, 3.0, 0.0, 0.0);
     let after = stop.last().unwrap()[0];
     println!("braked: {after:.3} m/s after 3 s");
     assert!(after.abs() < 0.05, "still {after} m/s braked");
@@ -182,9 +192,9 @@ fn on_loose_ground_wheels_drive_a_machine_to_its_speed_and_brake_it() {
 #[test]
 fn wheels_grip_loose_ground_facing_either_way() {
     let (mut b, mut rest) = (add_cart(-1.0), HashMap::new());
-    let fwd = float(&mut b, &mut rest, 1.0, 2.0, 0.0).last().unwrap()[0];
+    let fwd = float(&mut b, &mut rest, 1.0, 2.0, 0.0, 0.0).last().unwrap()[0];
     let (mut b, mut rest) = (add_cart(1.0), HashMap::new());
-    let back = float(&mut b, &mut rest, -1.0, 2.0, 0.0).last().unwrap()[0];
+    let back = float(&mut b, &mut rest, -1.0, 2.0, 0.0, 0.0).last().unwrap()[0];
     println!("facing -x forward {fwd:.3} m/s; facing +x in reverse {back:.3} m/s");
     assert!(fwd < -1.0 && back < -1.0);
 }
@@ -193,7 +203,7 @@ fn wheels_grip_loose_ground_facing_either_way() {
 #[test]
 fn a_part_that_is_not_a_wheel_takes_no_grip() {
     let (mut b, mut rest) = (add_cart(1.0), HashMap::new());
-    float(&mut b, &mut rest, 1.0, 0.5, 0.05);
+    float(&mut b, &mut rest, 1.0, 0.5, 0.05, 0.0);
     let wheels: Vec<u32> = b.machines[0].wheels.iter().map(|w| w.part).collect();
     let plate = b.vehicles()[0].stations.iter().copied().find(|id| !wheels.contains(id)).unwrap();
     // One more tick by hand, the plate pushed on as hard as a wheel: no grip goes on it.
@@ -205,4 +215,22 @@ fn a_part_that_is_not_a_wheel_takes_no_grip() {
     assert_eq!(loose, wheels, "the footings");
     assert_eq!(pushed, wheels, "the parts the grip goes on");
     assert_eq!(reactions.len(), wheels.len());
+}
+
+/// The GPU's push on a wheel's turning pixels (the paddle) and the grip share one Coulomb budget: with the paddle
+/// already passing on 0.4 of a wheel's load forward, grip and paddle together never pass mu on it (0.65), and the cart
+/// still goes; with a paddle past mu on its own (0.8 forward), the grip adds nothing forward.
+#[test]
+fn the_paddle_and_the_grip_share_one_coulomb_budget() {
+    let mu = crate::loose::loose_mu();
+    for paddle in [0.4, 0.8] {
+        let (mut b, mut rest) = (add_cart(1.0), HashMap::new());
+        let run = float(&mut b, &mut rest, 1.0, 2.0, 0.0, paddle);
+        let worst = run.iter().map(|r| r[5]).fold(0.0f32, f32::max);
+        println!("paddle {paddle}: grip and paddle at most {worst:.4} of Coulomb's; {:.3} m/s at 2 s", run.last().unwrap()[0]);
+        assert!(worst <= (paddle / mu).max(1.0) * (1.0 + 1e-5), "paddle {paddle}: {worst} of Coulomb's");
+        if paddle < mu {
+            assert!(worst > 0.99, "the grip did not take up the rest of the budget: {worst}");
+        }
+    }
 }
