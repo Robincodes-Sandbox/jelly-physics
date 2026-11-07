@@ -31,7 +31,14 @@ fn poured_steam_goes_into_the_air_and_makes_no_matter() {
     live.wait().unwrap();
     let r = live.matter.air().unwrap();
     let particles = live.particles() - before;
-    println!("asked {:.3} g, put {:.3} g, in the air {:.3} g, out {:.3} g, particles {particles}, soot put {}", asked * 1e3, put * 1e3, r.kg[3] * 1e3, r.out_kg[3] * 1e3, r.puffed_kg);
+    println!(
+        "asked {:.3} g, put {:.3} g, in the air {:.3} g, out {:.3} g, particles {particles}, soot put {}",
+        asked * 1e3,
+        put * 1e3,
+        r.kg[3] * 1e3,
+        r.out_kg[3] * 1e3,
+        r.puffed_kg
+    );
     assert!(put > 0.9 * asked && put < 1.1 * asked, "put {put} asked {asked}");
     assert!(r.kg[3] > 0.0, "no steam in the air");
     assert_eq!(particles, 0, "steam made matter");
