@@ -21,8 +21,10 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
 // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share) |
 // per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, ADR 0105) | per
-// cell 1 where `column` carries a body's weight through it, else 0 | per row E, the kept impulse `share` puts on
-// before the projection (`bearing_early_under`)].
+// cell 1 where `column` carries a body's weight through it, else 0, then `widen` marks the failure zones beside a
+// footing | per row E, the kept impulse `share` puts on before the projection (`bearing_early_under`) | per column the
+// row of its topmost marked grain cell, else -1 (`foot`) | per column the nearest footing's edge column and width on
+// its left, then on its right, -1 for none (`edges`)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | the substep they were made at].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
@@ -338,6 +340,84 @@ fn frictional(r: u32, a: f32) -> f32 {
 
 // Where `share` keeps E, one f32 a row, after the bodies' load and `column`'s marks.
 fn early_at() -> u32 { return load_at() + 2u * P.ncell; }
+
+// Where `foot` keeps each column's footing row, then `edges` each column's nearest footings, after E.
+fn foot_at() -> u32 { return early_at() + P.ncell + nn(); }
+fn foot_row(i: i32) -> f32 { return fr[foot_at() + u32(i)]; }
+
+// Each column's footing (ADR 0105 tenth pass): the row of the topmost grain cell `column` marked as carrying a body's
+// weight, the base of a body bearing in that column; -1 where there is none.
+@compute @workgroup_size(256)
+fn foot(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = idx(id);
+    if (i >= P.nx) { return; }
+    var t = -1;
+    for (var j = i32(P.ny) - 1; j >= 0; j--) {
+        let c = u32(j) * P.nx + i;
+        if (kind[c] == MATTER && fr[load_at() + P.ncell + c] > 0.0) { t = j; break; }
+    }
+    fr[foot_at() + i] = f32(t);
+}
+
+// For a column with no footing, the nearest footing on each side (ADR 0105 tenth pass): the column at its edge and the
+// footing's width B, the run of adjacent columns with a footing, in cells; -1 and 0 where there is none.
+@compute @workgroup_size(256)
+fn edges(@builtin(global_invocation_id) id: vec3<u32>) {
+    let i = i32(idx(id));
+    if (i >= i32(P.nx)) { return; }
+    let o = foot_at() + P.nx + 4u * u32(i);
+    var e = vec4<f32>(-1.0, 0.0, -1.0, 0.0);
+    if (foot_row(i) < 0.0) {
+        var k = i - 1;
+        while (k >= 0 && foot_row(k) < 0.0) { k--; }
+        if (k >= 0) {
+            var a = k;
+            while (a >= 0 && foot_row(a) >= 0.0) { a--; }
+            e.x = f32(k); e.y = f32(k - a);
+        }
+        k = i + 1;
+        while (k < i32(P.nx) && foot_row(k) < 0.0) { k++; }
+        if (k < i32(P.nx)) {
+            var a = k;
+            while (a < i32(P.nx) && foot_row(a) >= 0.0) { a++; }
+            e.z = f32(k); e.w = f32(a - k);
+        }
+    }
+    put_law(o, e);
+}
+
+// Whether cell (i, j)'s centre is in Prandtl's failure mechanism beside the footing whose edge column is k and width
+// b cells, no more than R footprint widths out (`matter.bearing_under_reach`, cfg.d's bits): below the base, inside
+// the log spiral of the radial shear fan centred on the edge, or the passive Rankine triangle beyond it, at the base
+// cell's angle of friction (docs/plans/bearing.md, tenth pass).
+fn prandtl(i: i32, j: i32, k: f32, b: f32) -> bool {
+    if (k < 0.0) { return false; }
+    let t = foot_row(i32(k));
+    let x = abs(f32(i) - k) - 0.5;
+    let z = t - f32(j) + 0.5;
+    if (z <= 0.0 || x > bitcast<f32>(cfg.d) * b) { return false; }
+    let sp = clamp(cell_law(u32(t) * P.nx + u32(k)).x, 0.342, 0.707);
+    let phi = asin(sp);
+    let tp = tan(phi);
+    let low = 0.7853982 - 0.5 * phi;
+    let r0 = 0.5 * b / sin(low);
+    let r1 = r0 * exp(1.5707964 * tp);
+    let a = atan2(z, x);
+    if (a >= low) { return length(vec2<f32>(x, z)) <= r0 * exp((low + 1.5707964 - a) * tp); }
+    return z <= (2.0 * r1 * cos(low) - x) * tan(low);
+}
+
+// The failure zones beside each footing marked as where a body bears (ADR 0105 tenth pass), on top of `column`'s marks:
+// a grain cell in a column with no footing of its own, inside Prandtl's mechanism of the nearest footing on either side.
+@compute @workgroup_size(256)
+fn widen(@builtin(global_invocation_id) id: vec3<u32>) {
+    let c = idx(id);
+    if (c >= P.ncell) { return; }
+    let i = i32(c % P.nx); let j = i32(c / P.nx);
+    if (kind[c] != MATTER || foot_row(i) >= 0.0 || fr[load_at() + P.ncell + c] > 0.0) { return; }
+    let o = foot_at() + P.nx + 4u * u32(i);
+    if (prandtl(i, j, fr[o], fr[o + 1u]) || prandtl(i, j, fr[o + 2u], fr[o + 3u])) { fr[load_at() + P.ncell + c] = 1.0; }
+}
 
 // E[r] before the projection (`bearing_early_under`, ADR 0105 ninth pass): for a row where a body bears by the last
 // substep's `column`, the frictional share of its kept impulse, scaled to this substep and clamped to the last

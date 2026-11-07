@@ -10,7 +10,10 @@
 //! writes the rows under the plate at each step's end (`rows-<kPa>.csv`); `PLATE` its material (rock); `MASS=1` loads by
 //! the plate's own weight instead, as thick as the first step needs, one step (ADR 0105: the GPU never sees a wrench);
 //! `EARLY=1` the kept friction impulses before the projection, `ROUNDS=n` extra projection-then-friction rounds a
-//! substep (ADR 0105 fix 3).
+//! substep (ADR 0105 fix 3); with `UNDER=1` only where a body bears, `REACH=r` and in the failure zones beside it, r
+//! footprint widths out (`bearing_under_reach`). `TERRACE=h,e`: a terrace of sand h px over the bed from the left wall
+//! to e px past the plate's right edge, which slumps to a slope while the bed settles, so the plate stands e px back
+//! from a crest; the sand's top in 10 px columns is printed when the plate lands and at the end.
 //! `BODY_LOAD=0` the old column, which a body's weight never reached; `BODY_FRICTION=0` no friction push on bodies.
 //!
 //! Writes `plate.csv` (10 Hz: t, q, sinkage, plate speed, tilt, the matter's push, vmax) and `steps.csv` (per step:
@@ -133,6 +136,16 @@ fn main() -> Result<(), String> {
     if let Some(n) = std::env::var("ROUNDS").ok().and_then(|v| v.parse().ok()) {
         sim.settings.matter.bearing_rounds = n;
     }
+    if std::env::var("UNDER").is_ok_and(|v| v == "1") {
+        sim.settings.matter.bearing_early_under = true;
+    }
+    if let Some(r) = std::env::var("REACH").ok().and_then(|v| v.parse().ok()) {
+        sim.settings.matter.bearing_under_reach = r;
+    }
+    let terrace: Option<(i32, i32)> = std::env::var("TERRACE").ok().and_then(|v| {
+        let (h, e) = v.split_once(',')?;
+        Some((h.parse().ok()?, e.parse().ok()?))
+    });
     sim.settings.settle.enabled = false;
     let sand = sim.table.id("sand").ok_or("no sand")?;
     let plate_material = std::env::var("PLATE").unwrap_or_else(|_| "rock".into());
@@ -159,6 +172,9 @@ fn main() -> Result<(), String> {
         let mut l = Live::headless(1225, 672, &sim.world, &sim.table, &sim.settings, 400_000)?;
         l.show(&jp_harness::look::gpu_look(&sim, sc.view));
         l.place(bed.x0, bed.y0, bed.x1, bed.y1, sand.0);
+        if let Some((h, e)) = terrace {
+            l.place(bed.x0, bed.y1, WALL + SANDBOX_W / 2 + b / 2 + e, bed.y1 + h, sand.0);
+        }
         Some(l)
     };
     let mut coupling = Coupling::default();
@@ -199,6 +215,13 @@ fn main() -> Result<(), String> {
         sim.advance_with(&[cmd], |_, _, _, _| Ok::<_, String>(Default::default()))?;
     }
     let mass = sim.bodies.get(id).ok_or("plate")?.0.mass.mass_kg as f32;
+    let profile = |parts: &[[f32; 4]], when: &str| {
+        let tops: Vec<String> = (0..SANDBOX_W / 10).map(|k| format!("{:.1}", sand_top(parts, s, WALL + 10 * k, WALL + 10 * k + 10) / s - WALL as f32)).collect();
+        println!("sand top px per 10 px column from the left wall, {when}: {}", tops.join(" "));
+    };
+    if terrace.is_some() {
+        profile(&parts, "as the plate lands");
+    }
     let area = b as f32 * s * s;
     println!(
         "plate {b} x {t} px at {s} m: B {:.3} m, mass {mass:.3} kg, self {:.2} kPa; bed {depth} px, surface {surface:.4} m; {} substeps cap; path {}",
@@ -253,6 +276,9 @@ fn main() -> Result<(), String> {
             println!("the plate is near the floor; stopping");
             break;
         }
+    }
+    if terrace.is_some() {
+        profile(&read(&sim, &live)?, "at the end");
     }
     std::fs::write(format!("{out}/plate.csv"), csv).map_err(|e| e.to_string())?;
     std::fs::write(format!("{out}/steps.csv"), sum).map_err(|e| e.to_string())?;

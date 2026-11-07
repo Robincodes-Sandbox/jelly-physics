@@ -242,6 +242,11 @@ pub struct MatterSettings {
     /// early everywhere.
     #[serde(default)]
     pub bearing_early_under: bool,
+    /// With `bearing_early_under`, how far beside a footing the early share reaches, in footprint widths from its edge
+    /// (ADR 0105 tenth pass): the grain cells inside Prandtl's failure mechanism, the radial shear fan and the passive
+    /// zone, at the base's angle of friction, out to this many widths. 0: only the body's own columns (ninth pass).
+    #[serde(default)]
+    pub bearing_under_reach: f32,
     /// Extra rounds of projection then friction in each substep (ADR 0105 fix 3), GPU only, with the kept impulses
     /// early as `bearing_early`: the divergence the friction left, projected, then the sweeps again. 0: none.
     #[serde(default)]

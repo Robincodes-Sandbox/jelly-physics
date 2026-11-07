@@ -123,7 +123,8 @@ pub struct GpuMatter {
     /// without bodies, then with bodies by `shared_cells`. Empty with the kept impulses after the projection.
     friction_rounds: [Vec<Op>; 3],
     /// With the kept impulses early (`bearing_early` or rounds), the friction's leading ops ([`friction::EARLY`]),
-    /// encoded before the right-hand side; with `bearing_early_under`, `faces`, `share` and the early `apply`.
+    /// encoded before the right-hand side; with `bearing_early_under`, `faces`, `share` and the early `apply`, after
+    /// `foot`, `edges` and `widen` with `bearing_under_reach`.
     friction_early: Vec<Op>,
     friction_kept: friction::Kept,
     friction_at: usize,
@@ -432,11 +433,14 @@ impl GpuMatter {
         let mut zero_f = zero_op;
         // Early only where a body bears (ADR 0105 ninth pass): the substep's friction as with the kept impulses after
         // the projection, and before it `faces`, `share` and `apply` putting on E (`friction.wgsl` `share`).
+        // With `bearing_under_reach`, `foot`, `edges` and `widen` first add the failure zones beside a footing (tenth
+        // pass).
         let under = m.bearing_early && m.bearing_early_under && rounds == 0;
-        let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest, share]) = friction::ops(
+        let reach = if under { m.bearing_under_reach.max(0.0) } else { 0.0 };
+        let (friction_ops, mut friction_kept, friction_round, friction_tail, [apply_early, apply_rest, share, foot, edges, widen]) = friction::ops(
             &mut gpu,
             &params,
-            Cfg { c: u32::from(under), ..cfg },
+            Cfg { c: u32::from(under), d: reach.to_bits(), ..cfg },
             fb,
             (table, rho_ref),
             (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
@@ -495,7 +499,9 @@ impl GpuMatter {
         bodyvisc::attach(&mut gpu, &params, cfg, bv, &mut bodies, &viscous_ops);
         tick_ops.push(bodies.zero);
         let early = (rounds > 0 || m.bearing_early) && !under;
-        let friction_early = if under {
+        let friction_early = if under && reach > 0.0 {
+            vec![foot, edges, widen, friction_ops[friction::FACES], share, apply_early]
+        } else if under {
             vec![friction_ops[friction::FACES], share, apply_early]
         } else if early {
             [&friction_ops[..friction::EARLY - 1], &[apply_early]].concat()
