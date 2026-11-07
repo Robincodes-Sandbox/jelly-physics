@@ -120,8 +120,20 @@ the world with its units. A vehicle-aware edit and the shell's transfer come fir
   and viewer/laser.js `LEDGER` gain `body` before `blown`. Test: the 1 MW row on the 6 cm plate from 1 m: every ray
   stops at its face; 3000.0 J of the slab's 10000.0 J absorbed, the rest reflected, to 1e-9.
 - Gate green at 31983d6: fmt, clippy, clippy-wasm, tests 251 passed, 0 failed, 5 ignored.
-- Web build of 31983d6 committed with docs/branches.md's `hits` section. Next: tools/branch-viewers.sh hits from
-  ~/Projects/pixel-game-4, the cmp of the three wasm files, then viewer, pad, tank and mount checks at /b/hits/.
+- Web build of 31983d6 committed (77c55fd) with docs/branches.md's `hits` section. Published with
+  tools/branch-viewers.sh hits from ~/Projects/pixel-game-4; origin/hits's gpu/jp_webgpu_bg.wasm, jp.wasm and
+  mt/jp_web_bg.wasm are byte-identical to public/b/hits/viewer/ (cmp).
+- GPU checks at https://pixel-game-4.projects.localhost/b/hits/ (webgpu, apple metal-3): viewer-check exit 0 (120 fps,
+  8.4 ms frames, sim/real 0.99); pad-check 87 ok, no misses; tank-check 19 ok (`?scale=10&start=tankfield`);
+  mount-check PASS, no page errors.
+- In the viewer, by hand (a scratch script, /tmp/hits-duel/duel.mjs, not kept): at tankfield x10 Turret 1 stands
+  between the tanks and takes any low line from Tank 1 (its basalt base turns the round into the ground). With the
+  turret removed and Tank 1 laid on a clear line to Tank 2 (55.5 px, 4.7 degrees): the 4 kg round stopped at
+  (333.6, 51.6), Tank 2's front, speed 0; Tank 2's hull peaked at 0.125 m/s away from the shot, sampled each frame
+  (the whole tank free would take 11486 / 55150 = 0.208 m/s; its tracks hold it on the ground).
+- Follow-ups: damage (a vehicle-aware `Bodies::edit` and the shell's transfer); bodies taking heat (the laser's
+  `body_j`); the normal at a mask's bottom row counts the cells below as empty even where it stands on ground, so a
+  round skimming the ground into a stand's foot is turned down into the ground.
 - Known limits of step 2: the rest of the tick's path after a body hit is not flown; a round that enters matter
   first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
   as unbreakable (they have no `target_resistance_pa`). A bore follows one body id: a round leaving the hull into
