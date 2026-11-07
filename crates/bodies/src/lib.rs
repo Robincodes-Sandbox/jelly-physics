@@ -8,6 +8,8 @@ mod driven_tests;
 mod edit;
 mod hit;
 mod late;
+#[cfg(test)]
+mod loose_tests;
 mod machine;
 mod machine_build;
 mod machine_drive;
