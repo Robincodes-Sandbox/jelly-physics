@@ -222,9 +222,7 @@ fn main() -> Result<(), String> {
     for (h, (n, wn, mx)) in &by_h {
         println!("    {h:4} px: {n:6} {wn:6} {mx:.3}");
     }
-    println!(
-        "  grain-ticks in flight over the surface but with water over them in their column (the pool risen round the stream): {under_n}, wetted {under_wet}"
-    );
+    println!("  grain-ticks in flight over the surface but with water over them in their column (the pool risen round the stream): {under_n}, wetted {under_wet}");
     let run_n = (RUN_S * hz as f32) as u32;
     println!(
         "sandstream: ms a tick, GPU waited, readbacks out: pool settling {:.3} ({settle_n} ticks), stream run {:.3} ({run_n} ticks)",

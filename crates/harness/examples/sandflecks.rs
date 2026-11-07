@@ -266,16 +266,7 @@ fn main() -> Result<(), String> {
             "{t:.2},{ns},{nw},{pile_px},{pile_g},{pile_free},{pile_drawn},{pile_drawn_near},{pile_drawn_deep},{pile_bg},{grain_other},{out_n},{:.3},{:.3},{books},{:.2},{:.2},{:.3},{:.3},{:.3},{:.2},{:.2},{:.3},{:.3},{:.3},{sh:.1}",
             out_s / f64::from(out_n.max(1)),
             pile_s / f64::from(pile_g.max(1)),
-            ab[0],
-            ab[1],
-            ab[2],
-            ab[3],
-            ab[4],
-            wb[0],
-            wb[1],
-            wb[2],
-            wb[3],
-            wb[4],
+            ab[0], ab[1], ab[2], ab[3], ab[4], wb[0], wb[1], wb[2], wb[3], wb[4],
         );
         let _ = writeln!(csv, "{row}");
         last = row;
@@ -288,10 +279,9 @@ fn main() -> Result<(), String> {
     }
     std::fs::write(out.join(format!("{case}.csv")), csv).map_err(|e| e.to_string())?;
     println!("sandflecks {case}: last sample");
-    println!(
-        "  t_s,sand_n,water_n,pile_px,pile_grains,pile_free_water,pile_water_drawn,pile_water_drawn_near_particle,pile_water_drawn_deep,pile_bg,grain_px_drawn_other,outside_grains,outside_mean_s,pile_mean_s,balance_less_spawned"
-    );
+    println!("  t_s,sand_n,water_n,pile_px,pile_grains,pile_free_water,pile_water_drawn,pile_water_drawn_near_particle,pile_water_drawn_deep,pile_bg,grain_px_drawn_other,outside_grains,outside_mean_s,pile_mean_s,balance_less_spawned");
     println!("  {last}");
     println!("  water books {}, sand count after the pour {}", if books_ok { "exact" } else { "CHANGED" }, if sand_ok { "constant" } else { "CHANGED" });
     if books_ok && sand_ok { Ok(()) } else { Err("sandflecks: books changed".into()) }
 }
+
