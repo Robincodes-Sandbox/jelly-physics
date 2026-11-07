@@ -48,5 +48,20 @@ One law, no per-weapon cases (Robin, 6 Nov, one physical system).
 
 ## Status
 
-- Step 1 (this file): written. Nothing built yet.
-- Usage cap (22% weekly) was at 21% when this started; the work may stop at any step. Restart from this file.
+- Step 1: this plan (a45125b).
+- Step 2 (694cabb; `cargo check -p jp-play -p jp-bodies` clean; no unit test yet, gate not run, not on the GPU):
+  `crates/bodies/src/hit.rs` (`Bodies::hit_at`, `Bodies::impulse_at`, `Hit`); `Matter::body_hit` and
+  `body_impulse` (crates/play/src/lib.rs, defaults none) with the GPU shell's impl (crates/webgpu/src/strike.rs);
+  `crates/play/src/hits.rs` `meet`: marches a round's path for the tick against the bodies up to the first matter;
+  on a body it stops the round at cos > STOP_COS or turns it with the ground's ricochet keep; the body gets
+  m(v_in - v_out) at the point; sparks. Wired into `Flight::step` before `strike_wet`. `Round.host` is set by
+  `host_fire` and cleared on the first march step outside every body; fragments carry no host. The impact.rs
+  ricochet constants and `cells::{sparks, spark_count}` are now pub(crate).
+- Next: a unit test in the style of the mounts.rs tests (tank at 20, a second MBT at 60, g 0, fire the rifle row
+  from the first: the second's momentum change equals the round's loss to 1e-3, and the first is not hit at the
+  muzzle); gate; blast rays meeting bodies; the penetration law and damage through `Bodies::edit`; the laser;
+  build-web, publish and the GPU checks.
+- Known limits of step 2: the rest of the tick's path after a body hit is not flown; a round that enters matter
+  first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
+  as unbreakable.
+- Stopped at the 22% weekly usage cap on 7 Nov. Restart from here.
