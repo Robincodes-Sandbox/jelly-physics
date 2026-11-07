@@ -39,6 +39,16 @@ can be beaten. #274: a turn-based mode beside real time, and health so a match e
   on the barrel) flew to the box's top above it on the page. The preview flies the first pellet with a copy of the
   draws, but the flown burst did not follow it. Not chased here.
 
+## Numbers (7 Nov 2026, tools/cpu-loop-check.mjs)
+
+- CPU v CPU on `duel` at 0.4 m error: 29 turns, strictly alternating, every one fired; settles 0.5-2.2 s, none at the
+  8 s cap; landings 1.59 m from the target's centre on the median, 12 of 29 struck; health 0.22 and 0; tank 1 wins at
+  86 s page time. At 0.25 m one hit (2.2% of the mass) ends it in four turns.
+- At 0.3 m the second shot throws a 1 px piece of tank 1 to rapier's 400 m/s cap and the viewer's runaway guard pauses
+  the world at 9.7 s (pixel-game-4#295); the check stops on any guard notice and reports it.
+- Player v CPU on the tankfield: the CPU holds on the player's turn, F fires and passes the turn, the player's F does
+  nothing on the CPU's turn, the CPU fires.
+
 ## Rough, next
 
 - The CPU on the move drives toward the target, which on the tankfield takes tank 2 into the sand pit: 75 px in its
