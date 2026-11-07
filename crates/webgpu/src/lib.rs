@@ -19,6 +19,7 @@ mod game_probe;
 mod laser;
 mod objects;
 mod platforms;
+mod settle;
 mod shapes;
 mod strike;
 mod tank;

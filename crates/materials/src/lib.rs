@@ -7,8 +7,10 @@ pub mod air_thermo;
 mod compaction;
 mod contract;
 mod phase;
+mod settle_mode;
 
 pub use phase::Phase;
+pub use settle_mode::SettleModeSettings;
 
 pub const MATERIALS_TOML: &str = include_str!("../../../data/materials.toml");
 pub const SETTINGS_TOML: &str = include_str!("../../../data/settings.toml");
@@ -285,6 +287,8 @@ pub struct Settings {
     pub air: AirSettings,
     #[serde(default)]
     pub hold: HoldSettings,
+    #[serde(default)]
+    pub settle_mode: SettleModeSettings,
 }
 
 /// Ground losing its hold (pixel-game-4#224, BRIEF 5.8): after an edit takes ground away, the held ground it cut off

@@ -38,6 +38,12 @@ impl GpuMatter {
         self.sleep.read(&self.gpu)
     }
 
+    /// Every sleep region's words (sleep.wgsl `RW` each: flags, run, pop, req, held, next, svx, svy, age, reqage, nage)
+    /// and the regions across; waits on the device.
+    pub fn sleep_regions(&self) -> Result<(Vec<u32>, u32), String> {
+        self.sleep.read_regions(&self.gpu)
+    }
+
     /// The phases `profile` names first, in order: the substep's own, then the extras now encoded.
     pub fn phase_names(&self) -> Vec<&'static str> {
         let mut out: Vec<&'static str> = Vec::new();

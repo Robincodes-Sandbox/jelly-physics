@@ -133,7 +133,8 @@ pub enum Smoothing {
     Contours = 3,
 }
 
-/// What the picture shows over the matter (ADR 0074), as `ctl.mode`: nothing, the temperature, or the pressure.
+/// What the picture shows over the matter (ADR 0074), as `ctl.mode`: nothing, the temperature, the pressure, or settle
+/// mode's state (ADR 0111, settle.wgsl).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Overlay {
@@ -141,14 +142,16 @@ pub enum Overlay {
     None = 0,
     Temperature = 1,
     Pressure = 2,
+    Settle = 3,
 }
 
 impl Overlay {
-    /// 0 none, 1 temperature, 2 pressure; anything else is none.
+    /// 0 none, 1 temperature, 2 pressure, 3 settle; anything else is none.
     pub fn from_u32(kind: u32) -> Overlay {
         match kind {
             1 => Overlay::Temperature,
             2 => Overlay::Pressure,
+            3 => Overlay::Settle,
             _ => Overlay::None,
         }
     }
@@ -188,7 +191,8 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
     // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
-    let src = format!("{CTL}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"));
+    let src = format!("{CTL}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"))
+        + include_str!("../shaders/settle.wgsl");
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];

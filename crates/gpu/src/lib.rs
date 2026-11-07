@@ -24,7 +24,7 @@ mod sleep;
 mod taken;
 mod viscosity;
 pub use salt::SaltReading;
-pub use sleep::SleepReading;
+pub use sleep::{SettleReading, SleepReading};
 mod profile;
 mod solve;
 
@@ -33,7 +33,9 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
-pub use live::{BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing, SpawnMarks, clump};
+pub use live::{
+    BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing, SpawnMarks, clump,
+};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;

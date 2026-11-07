@@ -239,7 +239,7 @@ fn bubbles(c: u32) {
 @compute @workgroup_size(256)
 fn overlay(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
-    if (c >= npix() || ctl.mode > 2u) { return; }
+    if (c >= npix() || ctl.mode > 3u) { return; }
     if (ctl.mode == 0u) {
         // Tiles with nothing hot or boiling in them and no light reaching them are left as they are.
         let busy = (atomicLoad(&dens[(c / ctl.vw / GLOW_TILE) * glow_tiles().x + (c % ctl.vw) / GLOW_TILE]) >> 31u) != 0u;
@@ -258,8 +258,10 @@ fn overlay(@builtin(global_invocation_id) id: vec3<u32>) {
         // heat.wgsl's `temp`: c, then the melting point and the plateau's ends.
         let h = state[k - 1u].h;
         tint = thermal_colour(heat[m + 5u] + (h - clamp(h, heat[m + 6u], heat[m + 7u])) / heat[m + 1u]);
-    } else {
+    } else if (ctl.mode == 2u) {
         tint = pressure_colour(pressure_at(k - 1u));
+    } else {
+        tint = settle_colour(k - 1u);
     }
     let own = vec3<f32>(f32(img[c] & 255u), f32((img[c] >> 8u) & 255u), f32((img[c] >> 16u) & 255u)) / 255.0;
     let o = mix(own, tint, 0.8);

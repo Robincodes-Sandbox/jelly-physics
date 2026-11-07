@@ -10,14 +10,17 @@
 // ADR 0019's per-particle test would never pass; over a region it averages out, and a coherent slow flow does not.
 //
 // A particle's sleep is bit 31 of its material word (ASLEEP), which the leavers, the crossing and the pour carry with
-// it; bits 24 to 27 are the scorch level (pour.wgsl), kept through sleep and wake; 28 to 30 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
+// it; bits 24 to 27 are the scorch level (pour.wgsl), kept through sleep and wake; bit 30 (SETTLING) marks an awake
+// particle its region is damping (ADR 0111), for the overlay; 28 and 29 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
 // which wakes its region as an arrival. The substep skips a particle that is ASLEEP in a `rest` cell (common.wgsl
 // `frozen`): a region freed by `commit` moves from the next substep, before `still` has cleared its particles' bits.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
 @group(0) @binding(2) var<storage, read_write> parts: array<Part>;
 // Per region RW words: FLAGS (bit 0 asleep, bit 1 fell asleep last tick), RUN (ticks still running), POP (its particles
 // this tick), REQ (a wake asked for), HELD (POP when it fell asleep), NEXT (decide's verdict for commit: bit 0 asleep,
-// bit 1 still this tick), SVX and SVY (its awake particles' velocities summed, fixed point).
+// bit 1 still this tick), SVX and SVY (its awake particles' velocities summed, fixed point); then settle mode's (ADR
+// 0111): AGE (ticks since it was last disturbed), REQAGE (the youngest age a fast particle in reach handed it this
+// tick, NONE, common.wgsl, for none), NAGE (decide's age for commit) and SEEN (the tick's POP and REQ kept).
 @group(0) @binding(3) var<storage, read_write> reg: array<atomic<u32>>;
 // Per cell: 1 where a sleeping region holds matter.
 @group(0) @binding(4) var<storage, read_write> rest: array<u32>;
@@ -26,11 +29,16 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Rectangles in metres that wake what they touch this tick (ground edits, bodies that moved, the heat tool): [0].x the
 // count, then the rectangles x0, y0, x1, y1.
 @group(0) @binding(6) var<storage, read_write> wake: array<vec4<f32>>;
+// Settle mode (ADR 0111, sleep.rs `mode_params`): the full window and the ramp in ticks, the damping's factor a tick at
+// full rate, the disturbing speed squared (f32 bits, m^2/s^2), the age past which a region is quiet and the quiet
+// speed squared (bits); then from word 8 the tick's summary for the readback: populated regions on the full sim,
+// settling, asleep, the youngest awake region's age and the youngest populated region's.
+@group(0) @binding(7) var<storage, read_write> mode: array<atomic<u32>>;
 
 // cfg: nx, ny the grid's cells; n the regions; a the still speed and b the wake speed squared (f32 bits, m/s and
 // m^2/s^2); c the still ticks that settle; d the margin in pixels (bits 0 to 7) and the ticks a second (from bit 8);
 // e the regions across.
-const RW: u32 = 8u;
+const RW: u32 = 12u;
 const FLAGS: u32 = 0u;
 const RUN: u32 = 1u;
 const POP: u32 = 2u;
@@ -39,6 +47,27 @@ const HELD: u32 = 4u;
 const NEXT: u32 = 5u;
 const SVX: u32 = 6u;
 const SVY: u32 = 7u;
+const AGE: u32 = 8u;
+const REQAGE: u32 = 9u;
+const NAGE: u32 = 10u;
+const SEEN: u32 = 11u;
+// Ages saturate here, ticks: past a day at 60 Hz, far past any window.
+const AGE_MAX: u32 = 0x10000000u;
+const SETTLING: u32 = 0x40000000u;
+const M_FULL: u32 = 0u;
+const M_RAMP: u32 = 1u;
+const M_DAMP: u32 = 2u;
+const M_DISTURB: u32 = 3u;
+const M_QUIET: u32 = 4u;
+const M_QUIET_V: u32 = 5u;
+const S_FULL: u32 = 8u;
+const S_SETTLING: u32 = 9u;
+const S_ASLEEP: u32 = 10u;
+const S_AWAKE_AGE: u32 = 11u;
+const S_AGE: u32 = 12u;
+// REQ's bits: a particle in reach faster than wake; one faster than the quiet speed, or an arrival in a region asleep.
+const REQ_ANY: u32 = 1u;
+const REQ_HARD: u32 = 2u;
 const ASLEEP: u32 = 0x80000000u;
 const JUST: u32 = 2u;
 // A region's side in cells and in pixels.
@@ -83,6 +112,7 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
     let px = pixel(p.x);
     let r = at(px.x / RP, px.y / RP);
     let flags = atomicLoad(&reg[r + FLAGS]);
+    let age = atomicLoad(&reg[r + AGE]);
     if (!band) { atomicAdd(&reg[r + POP], 1u); }
     let v2 = dot(p.v, p.v);
     // Fast, or not finite: every region it could reach within two ticks, and the margin past that, wakes, its own too,
@@ -94,9 +124,17 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
         let lo = max((px - vec2<i32>(reach)) / RP, vec2<i32>(0));
         let hi = min((px + vec2<i32>(reach)) / RP, vec2<i32>(i32(cfg.e) - 1, i32(regions_down()) - 1));
         // From the band, only once within the reach of the top edge, so matter high overhead keeps nothing awake.
+        // Settle mode: what it wakes is as young as its own region, or disturbed afresh when it is faster than the
+        // disturbing speed (or not finite). A min, so the order the particles come in does not matter.
+        let src = select(age, 0u, !(v2 <= bitcast<f32>(atomicLoad(&mode[M_DISTURB]))));
+        let bits = select(REQ_ANY, REQ_ANY | REQ_HARD, !(v2 <= bitcast<f32>(atomicLoad(&mode[M_QUIET_V]))));
         if (!band || p.x.y - P.top < f32(reach) * P.s) {
             for (var dy = 0; dy <= 4 && lo.y + dy <= hi.y; dy++) {
-                for (var dx = 0; dx <= 4 && lo.x + dx <= hi.x; dx++) { atomicOr(&reg[at(lo.x + dx, lo.y + dy) + REQ], 1u); }
+                for (var dx = 0; dx <= 4 && lo.x + dx <= hi.x; dx++) {
+                    let o = at(lo.x + dx, lo.y + dy);
+                    atomicOr(&reg[o + REQ], bits);
+                    atomicMin(&reg[o + REQAGE], src);
+                }
             }
         }
     }
@@ -112,12 +150,24 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
             parts[k].m = (p.m & 0x0fffffffu) | ASLEEP;
         } else {
             // An arrival: one moved in, spawned, or changed form.
-            atomicOr(&reg[r + REQ], 1u);
+            atomicOr(&reg[r + REQ], REQ_HARD);
         }
         return;
     }
     // Awake: its region woke and freed its cells, so it moves from rest, as ADR 0019's woken pixel starts.
-    if (asleep) { parts[k].m = p.m & 0x0fffffffu; }
+    var word = select(p.m & ~SETTLING, p.m & 0x0fffffffu, asleep);
+    // Settle mode (ADR 0111): past the full window since its region was disturbed, its velocity and affine parts are
+    // damped by a factor that ramps to the full rate's, which takes nothing from the mass or the positions.
+    let full = atomicLoad(&mode[M_FULL]);
+    if (age >= full) {
+        let ramp = clamp(f32(age - full + 1u) / f32(max(atomicLoad(&mode[M_RAMP]), 1u)), 0.0, 1.0);
+        let f = pow(clamp(bitcast<f32>(atomicLoad(&mode[M_DAMP])), 1e-3, 1.0), ramp);
+        parts[k].v = p.v * f;
+        parts[k].cu = p.cu * f;
+        parts[k].cv = p.cv * f;
+        word = word | SETTLING;
+    }
+    if (word != p.m) { parts[k].m = word; }
     let v = clamp(select(vec2<f32>(0.0), p.v / P.s, v2 <= bitcast<f32>(cfg.b)), vec2<f32>(-VCAP), vec2<f32>(VCAP));
     atomicAdd(&reg[r + SVX], u32(i32(round(v.x * VFX))));
     atomicAdd(&reg[r + SVY], u32(i32(round(v.y * VFX))));
@@ -148,11 +198,20 @@ fn hit(rx: i32, ry: i32) -> bool {
 // awake and moving.
 // Whether the region at offset o is still this tick: matter in it, no wake asked, its awake particles' mean velocity
 // under the still speed. Reads only what `still` wrote, so every region's decision sees the same values.
+// Settle mode (ADR 0111): a region quiet, past its full window, ramp and quiet time, is still whatever its residual
+// mean, and a wake asked of it counts only when one in reach was faster than the quiet speed or came from a region
+// younger than quiet; so the solver's own jitter in water at rest, which never falls under the still speed, no longer
+// holds it awake. With settle mode off the quiet age is NONE and this is the law above.
+fn req_blocks(o: u32) -> bool {
+    let q = atomicLoad(&reg[o + REQ]);
+    return (q & REQ_HARD) != 0u || (q != 0u && atomicLoad(&reg[o + REQAGE]) < atomicLoad(&mode[M_QUIET]));
+}
 fn still_at(o: u32) -> bool {
     let pop = atomicLoad(&reg[o + POP]);
     let mean = vec2<f32>(f32(bitcast<i32>(atomicLoad(&reg[o + SVX]))), f32(bitcast<i32>(atomicLoad(&reg[o + SVY])))) / (VFX * f32(max(pop, 1u)));
     let lim = bitcast<f32>(cfg.a) / P.s;
-    return pop > 0u && atomicLoad(&reg[o + REQ]) == 0u && dot(mean, mean) < lim * lim;
+    let quiet = atomicLoad(&reg[o + AGE]) >= atomicLoad(&mode[M_QUIET]);
+    return pop > 0u && !req_blocks(o) && (quiet || dot(mean, mean) < lim * lim);
 }
 
 @compute @workgroup_size(256)
@@ -162,10 +221,33 @@ fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
     let rx = i32(q % cfg.e);
     let ry = i32(q / cfg.e);
     let r = q * RW;
+    if (q == 0u) {
+        atomicStore(&mode[S_FULL], 0u);
+        atomicStore(&mode[S_SETTLING], 0u);
+        atomicStore(&mode[S_ASLEEP], 0u);
+        atomicStore(&mode[S_AWAKE_AGE], NONE);
+        atomicStore(&mode[S_AGE], NONE);
+    }
+    // Settle mode's age (ADR 0111): a tick older, or as young as a fast particle in reach handed it, or a neighbour awake
+    // and moving and a tick, or none at all under a wake rectangle (an edit, a body that moved, matter spawned). Every
+    // age rises by one a tick unless something new happens, so the youngest is never undercut: no back and forth.
+    var nage = min(atomicLoad(&reg[r + AGE]) + 1u, AGE_MAX);
+    let ra = atomicLoad(&reg[r + REQAGE]);
+    if (ra < AGE_MAX) { nage = min(nage, ra + 1u); }
+    for (var dy = -1; dy <= 1; dy++) {
+        for (var dx = -1; dx <= 1; dx++) {
+            if ((dx == 0 && dy == 0) || !inside(rx + dx, ry + dy)) { continue; }
+            let o = at(rx + dx, ry + dy);
+            if (!asleep_at(o) && atomicLoad(&reg[o + POP]) > 0u && !still_at(o)) { nage = min(nage, atomicLoad(&reg[o + AGE]) + 1u); }
+        }
+    }
+    let struck = hit(rx, ry);
+    if (struck) { nage = 0u; }
+    atomicStore(&reg[r + NAGE], nage);
     let still_now = still_at(r);
     var next = asleep_at(r);
     if (next) {
-        next = !(atomicLoad(&reg[r + REQ]) != 0u || atomicLoad(&reg[r + POP]) != atomicLoad(&reg[r + HELD]) || hit(rx, ry) || unsupported(rx, ry));
+        next = !(req_blocks(r) || atomicLoad(&reg[r + POP]) != atomicLoad(&reg[r + HELD]) || struck || unsupported(rx, ry));
         // A neighbour awake and moving wakes it: a wave or a slide reaches matter at rest awake, not as a wall. The
         // wake runs a region a tick, 8 px, faster than any wave here.
         for (var dy = -1; dy <= 1 && next; dy++) {
@@ -175,7 +257,7 @@ fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
                 if (!asleep_at(o) && atomicLoad(&reg[o + POP]) > 0u && !still_at(o)) { next = false; }
             }
         }
-    } else if (still_now && atomicLoad(&reg[r + RUN]) + 1u >= cfg.c && !hit(rx, ry) && !unsupported(rx, ry)) {
+    } else if (still_now && atomicLoad(&reg[r + RUN]) + 1u >= cfg.c && !struck && !unsupported(rx, ry)) {
         next = true;
         for (var dy = -1; dy <= 1; dy++) {
             for (var dx = -1; dx <= 1; dx++) {
@@ -216,6 +298,21 @@ fn commit(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&reg[r + FLAGS], next | select(0u, JUST, next == 1u && was == 0u));
     let run = atomicLoad(&reg[r + RUN]);
     atomicStore(&reg[r + RUN], select(0u, min(run + 1u, RUN_MAX), (verdict & 2u) != 0u && next == 0u));
+    // Settle mode: the age taken, and the summary of the regions holding matter, by sums and mins only.
+    let age = atomicLoad(&reg[r + NAGE]);
+    atomicStore(&reg[r + AGE], age);
+    atomicStore(&reg[r + REQAGE], NONE);
+    if (atomicLoad(&reg[r + POP]) > 0u) {
+        atomicMin(&mode[S_AGE], age);
+        if (next == 1u) {
+            atomicAdd(&mode[S_ASLEEP], 1u);
+        } else {
+            atomicMin(&mode[S_AWAKE_AGE], age);
+            atomicAdd(&mode[select(S_SETTLING, S_FULL, age < atomicLoad(&mode[M_FULL]))], 1u);
+        }
+    }
+    // What the tick saw, for a diagnosis (`GpuMatter::sleep_regions`): its particles, and REQ's bits from bit 30.
+    atomicStore(&reg[r + SEEN], min(atomicLoad(&reg[r + POP]), 0x3fffffffu) | (atomicLoad(&reg[r + REQ]) << 30u));
     atomicStore(&reg[r + POP], 0u);
     atomicStore(&reg[r + REQ], 0u);
     atomicStore(&reg[r + SVX], 0u);

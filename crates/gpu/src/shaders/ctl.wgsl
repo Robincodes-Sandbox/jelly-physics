@@ -22,4 +22,7 @@ struct Ctl {
     clock: f32,
     aa: u32,
     gmask_hi: u32,
+    pad0: u32,
+    pad1: u32,
+    lap: vec4<f32>,
 }
