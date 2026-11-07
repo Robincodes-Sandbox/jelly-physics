@@ -57,10 +57,16 @@ One law, no per-weapon cases (Robin, 6 Nov, one physical system).
   m(v_in - v_out) at the point; sparks. Wired into `Flight::step` before `strike_wet`. `Round.host` is set by
   `host_fire` and cleared on the first march step outside every body; fragments carry no host. The impact.rs
   ricochet constants and `cells::{sparks, spark_count}` are now pub(crate).
-- Next: a unit test in the style of the mounts.rs tests (tank at 20, a second MBT at 60, g 0, fire the rifle row
-  from the first: the second's momentum change equals the round's loss to 1e-3, and the first is not hit at the
-  muzzle); gate; blast rays meeting bodies; the penetration law and damage through `Bodies::edit`; the laser;
-  build-web, publish and the GPU checks.
+- Step 3 (b17e634): unit tests in crates/play/src/hits_tests.rs. Two MBTs at x10, 20 m and 60 m, g 0, the rifle row
+  (4 kg at 2846 m/s, spread zeroed): the round stops on the second tank, which takes 1362.81 N s, the slice share 0.11811
+  of the 11538.46 N s the round lost (to 1e-3; the strike's `p_lost` agrees to 1e-4); the firing tank's momentum is
+  unchanged across every fly step (exactly 0). Host exclusion: from inside its own barrel outward a round meets
+  nothing and forgets its host; turned back at its gun from 5 px out it meets it; with no host it meets the barrel.
+  Found and fixed: `impulse_at` gave a vehicle's slice the whole round's impulse; it now takes the slice share, as
+  mass and recoil do (`Bodies::share_of`, `host_of`).
+- Gate green at b17e634: fmt, clippy, clippy-wasm, tests 246 passed, 0 failed, 5 ignored.
+- Next: blast rays meeting bodies; the penetration law (written below before coding); damage; the laser; build-web,
+  publish and the GPU checks.
 - Known limits of step 2: the rest of the tick's path after a body hit is not flown; a round that enters matter
   first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
   as unbreakable.
