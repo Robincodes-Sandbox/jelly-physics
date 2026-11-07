@@ -127,7 +127,13 @@ pub fn detonate(m: &impl Matter, row: &Row, (x, y): (f32, f32), w_kg: f32, dt: f
         b.bond_j = f64::from(row.crater_share) * e - unspent;
         let mass_3d = rho * 2.0 / 3.0 * std::f64::consts::PI * rc.powi(3);
         let full = (2.0 * f64::from(row.throw_share) * e / mass_3d).sqrt() as f32;
-        let v = full.min(m.calm_m_s()).min(HEAVE_MAX_M_S);
+        // A crater mostly of loose matter (grains, liquid) throws no faster than the fast edge of its curtain, the
+        // fastest twentieth of sand's ejecta (Housen and Holsapple 2011, case C4): as sqrt(g R), so the throw lands in
+        // the same pixels at every world scale. The heave moves all it takes at one speed; this is the top of the range
+        // the paper gives (docs/plans/ejecta.md). Broken ground is in the strength regime, whose speeds keep to m/s.
+        let ground_px = cells.iter().map(|c| c.1.len()).sum::<usize>();
+        let curtain = if loose.len() > ground_px { crate::ejecta::SAND.p95() * crate::ejecta::froude_m_s(m.gravity_m_s2(), rc as f32) } else { f32::INFINITY };
+        let v = full.min(m.calm_m_s()).min(HEAVE_MAX_M_S).min(curtain);
         b.throw_m_s = v;
         b.throw_j = 0.5 * mass_3d * f64::from(v) * f64::from(v);
         let ticks = ((rc / (f64::from(v) * f64::from(dt.max(1e-6)))).ceil() as u32).clamp(HEAVE_TICKS_MIN, HEAVE_TICKS_MAX);
