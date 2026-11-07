@@ -774,6 +774,33 @@ gravel-repose and foam-heap, off against early + under + R 1 (`UNDER=1 heaptrace
 matter.bearing_under_reach=1.0`): every hash equal. Off run twice on sand-repose: equal, and equal to pass 9's
 `under-hash/hash-sand-off0.txt`. So with no body R 1 is still off, exactly.
 
+A plate beside a slope (`terrace/`; `MASS=1 STEPS=50 PLATE=steel B=40 DEPTH=100 SETTLE=4 HOLD=6 TERRACE=30,30
+plate`, one run each): the x1 plate (40 px, 50 kPa) on a 30 px sand terrace over the 100 px bed, which slumps during
+the 4 s settle to a slope from about x 210 to 290, so the plate (x 180-220) lands on the crest. Sinkage at the plate's
+centre (px) / tilt (rad, negative toward the slope):
+
+| | 1 s | 2 s | 3 s | 4 s | 5 s | 6 s |
+|---|---|---|---|---|---|---|
+| off | 29.4 / -0.22 | 41.6 / -0.34 | 44.6 / -0.40 | 47.4 / -0.42 | 49.5 / -0.44 | 51.6 / -0.51 |
+| under, R 0 | 9.3 / -0.19 | 9.1 / -0.45 | 9.5 / -0.58 | 11.6 / -0.66 | 16.4 / -0.73 | 20.5 / -0.75 |
+| under, R 1 | 4.5 / -0.19 | 7.4 / -0.41 | 8.5 / -0.62 | 10.0 / -0.68 | 11.7 / -0.76 | 12.7 / -0.84 |
+| early | 1.1 / -0.12 | 1.0 / -0.16 | -0.2 / -0.30 | -2.4 / -0.71 | -6.4 / -0.88 | -6.6 / -0.88 |
+
+What it shows:
+- The slope as the plate lands is the same in off, R 0 and R 1 to the printed 0.1 px (no body yet, so off), and
+  early's differs, as the hash checks say.
+- In every setting the plate tips over the crest toward the slope, 0.5 rad with off and 0.75-0.88 with the others.
+  A footing on a crest fails on its slope side (its passive zone there is cut off), and none of the settings changes
+  that. The stiffer the sand under it, the more it rotates instead of sinking: off sinks 52 px straight into the
+  terrace, early hardly sinks (its centre rises 6.6 px as it rolls), R 1 is between.
+- R 1 against R 0: 12.7 px of sinkage against 20.5, the same roll. The slope beyond the plate (x 260-400) ends
+  within a few px of off's in both (under R 1 126.0-101.4, off 125.0-102.2, early 119.3-100.3), and the far terrace
+  (x 0-150) heaves less than off's (130.6-132.9 against 132.1-136.3, early 130.1-130.4). Where the plate rolls into
+  the slope, R 0 and R 1 dig a deeper notch at x 210-240 (81-88 px against off's 115). That is the plate lying in it.
+- So the wider mark does nothing odd to a slope beside a body in this run: the sand it marks stays where off's does
+  or moves less. It is one run with a plate that topples, so not a slope stability test. A case for that would need
+  a plate set back from the crest by more than its own width.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
