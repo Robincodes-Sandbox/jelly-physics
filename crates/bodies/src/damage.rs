@@ -7,7 +7,7 @@
 use crate::edit::piece_pose;
 use crate::vehicle::groups;
 use crate::{Bodies, EDIT_CELLS_MAX, KG_PER_UNIT, Mask, MassProps, Pose};
-use jp_materials::{MaterialId, Settings, Table};
+use jp_materials::{Family, MaterialId, Settings, Table};
 use rapier2d::prelude::*;
 
 #[cfg(test)]
@@ -178,15 +178,26 @@ impl Bodies {
     /// cell of `at_m` (a world point, m) on that body's grid and turned with it, at rest, in its vehicle's group if it is
     /// a part. A debris body, not more matter of the struck one: a world pixel or a body's cell holds its material's
     /// density, a round's mass is any. At rest because the round was stopped to rest and the body took all it lost.
+    /// Not a round whose pixel would be lighter than any solid in the table (wood, 500 kg/m3): the matter's push and
+    /// the contacts take it as a whole pixel's faces, so a shell of a pixel is thrown (a rifle round in the viewer's
+    /// 3.75 cm pixels, 7.8 mg, 0.15 kg/m3: 1100 m/s from a 0.5 N push, pad-check after the RPG). Refused, the round is
+    /// retired with its units counted, as before #262. The x10 rifle round in 15 cm pixels, 1185 kg/m3, lodges.
     pub fn lodge(&mut self, table: &Table, settings: &Settings, id: u32, at_m: [f32; 2], units: u64) -> Result<u32, String> {
         if units == 0 {
             return Err("lodge: no units".into());
         }
         let s = settings.pixel_size_m;
+        let steel = table.id("steel").ok_or("lodge: no steel in the table")?;
+        let lightest = (1..=table.len() as u16)
+            .filter_map(|m| table.get(MaterialId(m)).filter(|t| t.family == Family::Solid))
+            .map(|t| f64::from(t.density_kg_m3))
+            .fold(f64::INFINITY, f64::min);
+        if (units as f64) * KG_PER_UNIT < lightest * f64::from(s).powi(3) {
+            return Err("lodge: the round's pixel would be lighter than any solid".into());
+        }
         let p = self.get(id).ok_or("lodge: no such body")?.1;
         let (dx, dy) = (at_m[0] - p.x_m, at_m[1] - p.y_m);
         let (u, v) = (((dx * p.cos + dy * p.sin) / s).floor() * s, ((-dx * p.sin + dy * p.cos) / s).floor() * s);
-        let steel = table.id("steel").ok_or("lodge: no steel in the table")?;
         let mut mask = Mask::filled(1, 1, steel, |_, _| 0);
         mask.units = Some(vec![units]);
         let pose = Pose {

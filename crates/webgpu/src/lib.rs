@@ -459,14 +459,15 @@ impl GpuView {
         most
     }
 
-    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s, its edit count and pixels), then a line per push the last
-    /// tick applied (frame, id, the push as measured: x, y, torque, wet faces; the change of velocity and spin it gave: x, y, spin).
+    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s, its edit count and pixels, mass kg and
+    /// inertia kg m^2), then a line per push the last tick applied (frame, id, the push as measured: x, y, torque, wet
+    /// faces; the change of velocity and spin it gave: x, y, spin).
     pub fn body_trace(&self) -> String {
         let s = self.sim.settings.pixel_size_m;
         let mut out = String::new();
         for (b, p) in self.sim.bodies.iter() {
             out += &format!(
-                "body {} {:.1} {:.1} {:.2} {:.2} {:.2} {} {}\n",
+                "body {} {:.1} {:.1} {:.2} {:.2} {:.2} {} {} {:.3e} {:.3e}\n",
                 b.id,
                 p.x_m / s,
                 p.y_m / s,
@@ -474,7 +475,9 @@ impl GpuView {
                 p.vy_m_s,
                 p.spin_rad_s,
                 b.edits,
-                b.mask.pixels()
+                b.mask.pixels(),
+                b.mass.mass_kg,
+                b.mass.inertia_kg_m2
             );
         }
         for (frame, id, f, back) in &self.bodies.applied {

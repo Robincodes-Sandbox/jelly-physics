@@ -329,3 +329,24 @@ fn a_part_struck_at_one_end_keeps_its_share_of_inertia() {
         }
     }
 }
+
+/// A stopped round lodges as a body of its own only where its pixel would be no lighter than wood, the table's
+/// lightest solid: the viewer's rifle round in 3.75 cm pixels (7.8 mg, 0.15 kg/m3) is refused, as it was thrown at
+/// 1100 m/s by a 0.5 N push; one of wood's pixel mass lodges.
+#[test]
+fn a_round_lighter_than_any_solid_pixel_is_not_lodged() {
+    let table = Table::builtin().unwrap();
+    let mut settings = Settings::builtin().unwrap();
+    (settings.pixel_size_m, settings.play_pixel_m, settings.gravity_m_s2) = (0.0375, 0.0375, 0.0);
+    let s = settings.pixel_size_m;
+    let mut b = Bodies::default();
+    let id = b.add(&table, &settings, Mask::filled(8, 8, table.id("steel").unwrap(), |_, _| 0), 3.0, 0.3, Launch::default()).unwrap();
+    let at = [3.0 + 2.5 * s, 0.3 + 2.5 * s];
+    let n = b.len();
+    assert!(b.lodge(&table, &settings, id, at, 7812).is_err(), "the rifle round lodged");
+    assert_eq!(b.len(), n);
+    let wood = (500.0 * f64::from(s).powi(3) / KG_PER_UNIT).ceil() as u64;
+    let r = b.lodge(&table, &settings, id, at, wood).expect("a round of wood's pixel mass is refused");
+    assert_eq!(units(&b, r), wood);
+    assert!(b.lodge(&table, &settings, id, at, wood - 1).is_err());
+}
