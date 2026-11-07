@@ -23,6 +23,16 @@ const TANKFIELD = [
   // The placed gun stands bolted on the flat top between the grade and the ditch (x 169 to 199, 34 high), centred, not on
   // the ditch or the grade it would straddle (Robin, 6 Nov).
   ['turret', null, 184, 34, -1],
+  // A machine of data/machines.toml (pixel-game-4#272): the Loader on the flat between the ditch and the sand pit, its
+  // bucket over the ditch, its back clear of where the far tank stops in tools/tank-check.mjs.
+  ['machine', 'Loader', 231, 34, -1],
+];
+
+// The machine yard (pixel-game-4#272), for the x10 world: 24 m of flat, then a 25% grade 3 m high, then flat, and the
+// Loader at the start of the flat facing the grade. tools/machine-check.mjs drives it here.
+const MACHINEYARD = [
+  ...ground(0, 400, 0, (x) => (x < 190 ? 10 : x < 270 ? 10 + Math.round((x - 190) * 0.25) : 30)),
+  ['machine', 'Loader', 30, 10, 1],
 ];
 
 export const STARTS = {
@@ -40,6 +50,7 @@ export const STARTS = {
   // A layout in metres (data/layouts/platforms.toml, pixel-game-4#224): ground and floating platforms that drop
   // what a cut leaves without a hold.
   platforms: [['layout', 'platforms']],
+  machineyard: MACHINEYARD,
 };
 
 // jp_scene::layout::LAYOUTS in order, for the CPU path's jp_layout, which takes an index.
@@ -53,7 +64,7 @@ export function apply(name, id, fill, body, d = 1, tank = null, paddle = null, l
   for (const [kind, mat, ...at] of STARTS[name] ?? []) {
     // ['paddle', material, x, y, w, h, stroke, period_s]: a driven body, the GPU path's only; the period is seconds.
     if (kind === 'paddle') { const m = id(mat); if (m && paddle) paddle(m, WALL * d + at[0] * d, WALL * d + at[1] * d, at[2] * d, at[3] * d, at[4] * d, at[5]); continue; }
-    if (kind === 'tank' || kind === 'turret') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2], kind); continue; }
+    if (kind === 'tank' || kind === 'turret' || kind === 'machine') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2], kind, mat); continue; }
     if (kind === 'layout') { layout(mat); continue; }
     const m = id(mat);
     if (!m) continue;

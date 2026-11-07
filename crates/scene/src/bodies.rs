@@ -96,16 +96,20 @@ impl Coupling {
                 continue;
             }
             let m = &b.mask;
-            let colours = m
-                .material
-                .iter()
-                .zip(&m.seed)
-                .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)));
+            let colours: Vec<Option<[u8; 3]>> = match sim.bodies.puppet_colours(b.id) {
+                Some(own) => own.to_vec(),
+                None => m
+                    .material
+                    .iter()
+                    .zip(&m.seed)
+                    .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)))
+                    .collect(),
+            };
             // A driven body is infinitely heavy to the matter: no mass, no inertia, and the push is not applied.
             let (mass_kg, inertia_kg_m2) = if b.driven() { (0.0, 0.0) } else { (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32) };
             // An edited body keeps its contact history: it is the same body, less what left it.
             let contact = self.shapes.remove(&b.id).map(|shape| shape.contact).unwrap_or_default();
-            self.shapes.insert(b.id, Shape { colours: colours.collect(), mass_kg, inertia_kg_m2, edits: b.edits, contact });
+            self.shapes.insert(b.id, Shape { colours, mass_kg, inertia_kg_m2, edits: b.edits, contact });
         }
         let stamps: Vec<BodyStamp> = sim
             .bodies

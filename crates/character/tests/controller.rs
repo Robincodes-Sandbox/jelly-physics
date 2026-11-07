@@ -323,7 +323,7 @@ fn ten_thousand_random_ticks_never_put_the_box_in_a_solid_pixel() {
     assert!(c.reset(&g, [1.0, 0.30], [0.0, 0.0]));
     let u = |k: u64, purpose: u32| random_unit(23, k, 0, purpose);
     for k in 0..10_000u64 {
-        let intent = Intent { move_x: u(k, 0) * 2.0 - 1.0, run: u(k, 1) < 0.5, crouch: u(k, 2) < 0.2, jump: u(k, 3) < 0.3 };
+        let intent = Intent { move_x: u(k, 0) * 2.0 - 1.0, run: u(k, 1) < 0.5, crouch: u(k, 2) < 0.2, jump: u(k, 3) < 0.3, ..Intent::default() };
         let impulse = if u(k, 4) < 0.02 { [(u(k, 5) * 2.0 - 1.0) * 400.0, (u(k, 6) * 2.0 - 1.0) * 400.0] } else { [0.0, 0.0] };
         let force = [(u(k, 7) * 2.0 - 1.0) * 300.0, 0.0];
         c.step(&g, intent, Push { force_n: force, impulse_n_s: impulse });

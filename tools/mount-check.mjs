@@ -39,14 +39,14 @@ try {
   await page.goto(url);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
-  await page.waitForFunction(() => jpControl.state().list.length >= 4, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => jpControl.state().list.length >= 5, null, { timeout: 15000 }).catch(() => {});
   // The bands were written at x10 and follow the rows' laws at the page's scale k (ADR 0107): the rifle is drawn at x1,
   // so its momentum goes as k^3.5 and the x10 band as (k/10)^3.5; the coax is `unscaled`, taken by the toy factor
   // b = min(k/10, 1), so its rate goes as 1/sqrt(b). At x10 both are the bands as written.
   const pageK = await page.evaluate(() => jpDebug.scale());
   const jBand = 1000 * (pageK / 10) ** 3.5, rateBy = 1 / Math.sqrt(Math.min(pageK / 10, 1));
   const s0 = await st();
-  check('the hosts: Tank 1, Tank 2, Turret 1', JSON.stringify(s0.list) === '["Cursor","Tank 1","Tank 2","Turret 1"]', s0.list);
+  check('the hosts: Tank 1, Tank 2, Turret 1, Loader 1', JSON.stringify(s0.list) === '["Cursor","Tank 1","Tank 2","Turret 1","Loader 1"]', s0.list);
   await wait(2500);
   const box = await page.evaluate(() => { const r = document.querySelector('.pane canvas').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
   const at = (fx, fy) => [box[0] + box[2] * fx, box[1] + box[3] * fy];

@@ -48,6 +48,52 @@ Ticket pixel-game-4#224, branch `platforms`. Plan: docs/plans/platforms.md. ADR 
 ### Resume
 - The cantilever stress check (BRIEF 5.8's second half). The CPU path holds nothing (docs/backport.md).
 
+## machines
+
+Machines, basic version (pixel-game-4#272, ADR 0113, plan `docs/plans/machines.md`). Welds, axles with motors and
+limits, and sliders are now general parts, used by the tank, the turret and a machine described in data. The first
+machine is the Loader, a wheel loader. Not merged.
+
+### State
+- data/machines.toml describes the Loader: 5.5 t, 55 kW, 20 km/h, four-wheel drive, a boom laid by a servo, and a
+  bucket welded on with 150 kN pins. The figures are estimates, each one noted in the file.
+- The tank and turret are unchanged bit for bit (frozen hashes). tank-check and mount-check pass with the Loader on
+  the tankfield.
+- tools/machine-check.mjs: 5.55 m/s on the flat (5.56 governed), up the yard's 25% grade at 1.0 m/s, and the boom
+  within a degree of 30 deg in 2 s. Driven into the end wall at 5.5 m/s, the bucket shears off. Tank 1's numbers
+  match the train branch.
+- Rough: a 30% grade is marginal, the wheels get no traction on sand, and a broken-off bucket does not collide with
+  its own machine.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/machines/?scale=10&start=tankfield. Press C until the selector says
+  Loader 1. Left and right drive, shift crawls, up and down raise and lower the boom, and the pointer lays the boom
+  towards it. The panel at the bottom left shows speed, boom angle and welds.
+- https://pixel-game-4.projects.localhost/b/machines/?scale=10&start=machineyard is a flat, a 25% grade and the end
+  wall. Raise the boom before the grade, then drive into the wall to break the bucket off.
+
+## characters
+
+Characters, basic version (pixel-game-4#271, ADR 0112), branch `characters`. Plan: docs/plans/characters.md.
+
+### State
+- A figure on the pixel-grid controller, posed each tick: gait with IK feet on the probed ground, arms swinging or
+  pointing at the aim, legs tucked in the air. At x2.5 it is the toy scale (ADR 0107): 0.44 m, 1.17 kg, 12 px.
+- Drawn and hit as a puppet body: rounds and blasts reach it through the bodies' paths; past the capture point it
+  falls as a pendulum about its feet, lies, and gets up over 0.8 s.
+- Driven by one intent (move, run, crouch, jump, aim, fire) that the page's keys or the CPU player (#273) fill.
+- `node tools/characters-check.mjs`: walk 0.70 m/s on rock and along the sand, jump apex 0.113 m, a pistol round
+  knocks it at 5.8 m/s (cap 6) and 25 px, get-up 0.817 s, one fall counted.
+- Not yet: the ragdoll, recoil, damage; matter does not push it (the puppet is infinitely heavy to the solver);
+  lying ignores walls; save and restore drop the figures.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/characters/?start=tankfield&scale=2.5&figure=1 puts Figure 1 on the field
+  and drives it: A and D walk (shift slow), W jumps, S crouches, the pointer aims, click or space fires the pistol,
+  Q and E switch to the rifle, C cycles hosts, Escape back to the cursor.
+- N puts another figure at the pointer and takes it: shoot one from another, or put one by a tank and fire the main
+  gun near it.
+
 ## ejecta
 
 Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:

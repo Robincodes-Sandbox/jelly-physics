@@ -11,6 +11,7 @@
 //! scale by the laws the weapons go by (jp-play guns.rs `at_scale`): lengths k, masses k^3, the slew rate by Froude's
 //! clock, 1 / sqrt(k). At x10 it is a 7.5 m gun on a 4.6 m stand; no real weapon is meant.
 
+use crate::machine::{LAYER, Motor, axle, limits};
 use crate::vehicle::{Drawing, Lay, Vehicle, groups};
 use crate::{Bodies, MassProps};
 use jp_base::dmath::{DEG, tan};
@@ -150,17 +151,12 @@ impl Bodies {
             .collision_groups(g);
         let trunnion = [origin[0], origin[1] + TRUNNION_Y * k];
         let (gun, gun_h) = self.add_part(&gun_d, s, gun_mass, vec![gun_shape], trunnion);
-        // Elevation motor: as the tank's, a 4 Hz loop well damped (ESTIMATE), about the trunnion.
-        let wg = 2.0 * std::f64::consts::PI * 4.0;
+        // Elevation motor: the tank's layer, about the trunnion.
         let i_gun = gun_mass.inertia_kg_m2 + gun_kg * (c[0] * c[0] + c[1] * c[1]);
-        let (lo, hi) = ((spec.elev_min * f).min(spec.elev_max * f), (spec.elev_min * f).max(spec.elev_max * f));
-        let joint = RevoluteJointBuilder::new()
-            .local_anchor1(Vector::new(-BASE[0] * k, TRUNNION_Y * k))
-            .local_anchor2(Vector::new(-gx0, -gy0))
-            .limits([lo, hi])
-            .motor_model(MotorModel::ForceBased)
-            .motor_position(0.0, (i_gun * wg * wg) as f32, (2.0 * 0.9 * i_gun * wg) as f32)
-            .contacts_enabled(false);
+        let (gk, gc) = LAYER.gains(i_gun);
+        let elevate = Motor::Position { target: 0.0, stiffness: gk as f32, damping: gc as f32, max: None };
+        let lim = limits(spec.elev_min, spec.elev_max, f);
+        let joint = axle([-BASE[0] * k, TRUNNION_Y * k], [-gx0, -gy0], Some(lim), Some(elevate));
         let gun_joint = self.world.insert_impulse_joint(stand_h, gun_h, joint);
         self.vehicles.push(Vehicle {
             id: vid,
