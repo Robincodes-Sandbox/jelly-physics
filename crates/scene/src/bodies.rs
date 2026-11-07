@@ -24,6 +24,8 @@ struct Shape {
     colours: Vec<Option<[u8; 3]>>,
     mass_kg: f32,
     inertia_kg_m2: f32,
+    /// The body's edit count the colours were drawn at (`jp_bodies::Body::edits`).
+    edits: u32,
     /// What each recent rigid step changed of its velocity x, y and spin past gravity and the matter's push, by the
     /// frame the step ran before, less what late pushes have used.
     contact: VecDeque<(u64, [f32; 3])>,
@@ -87,16 +89,19 @@ impl Coupling {
         }
         self.shapes.retain(|id, _| sim.bodies.get(*id).is_some());
         for (b, _) in sim.bodies.iter() {
-            self.shapes.entry(b.id).or_insert_with(|| {
-                let m = &b.mask;
-                let colours = m
-                    .material
-                    .iter()
-                    .zip(&m.seed)
-                    .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)));
-                let (mass_kg, inertia_kg_m2) = (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32);
-                Shape { colours: colours.collect(), mass_kg, inertia_kg_m2, contact: VecDeque::new() }
-            });
+            if self.shapes.get(&b.id).is_some_and(|shape| shape.edits == b.edits) {
+                continue;
+            }
+            let m = &b.mask;
+            let colours = m
+                .material
+                .iter()
+                .zip(&m.seed)
+                .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)));
+            let (mass_kg, inertia_kg_m2) = (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32);
+            // An edited body keeps its contact history: it is the same body, less what left it.
+            let contact = self.shapes.remove(&b.id).map(|shape| shape.contact).unwrap_or_default();
+            self.shapes.insert(b.id, Shape { colours: colours.collect(), mass_kg, inertia_kg_m2, edits: b.edits, contact });
         }
         let stamps: Vec<BodyStamp> = sim
             .bodies

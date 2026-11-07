@@ -101,6 +101,8 @@ pub struct Projectile {
     pub cp_x_m: f32,
     /// This round's thrust-axis error, rad, drawn at launch (`aero` rows only).
     pub thrust_error_rad: f32,
+    /// This round's swing of its thrust line about that error, drawn at launch (`aero` rows with a wobble only).
+    pub wobble: crate::aero::Wobble,
 }
 
 #[derive(Clone, Debug)]
@@ -216,6 +218,7 @@ impl Projectile {
             remaining_units: initial_units,
             cp_x_m: mass.com_m[0] as f32 - gun.aero.as_ref().map_or(0.0, |a| a.cp_behind_cg_m),
             thrust_error_rad: 0.0,
+            wobble: crate::aero::Wobble::default(),
         })
     }
 

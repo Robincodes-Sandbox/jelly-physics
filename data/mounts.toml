@@ -28,6 +28,13 @@ magazine = 0
 reload_s = 0.0
 source = "MG3A1 coaxial machine gun on a belt; the Leopard 2 stows 4,600 rounds (War Thunder wiki, secondary), which no session empties, so fed. Game choice"
 
+[[host.weapon]]
+name = "micromissiles"
+row = "micromissile"
+magazine = 2
+reload_s = 6.0
+source = "Game choice (pixel-game-4#236, #251): a pod of two bursts of six on the turret, reloaded in 6 s"
+
 [[host]]
 kind = "turret"
 source = "Game choice: the placed gun carries every row the old cursor tool fired (#243 retired the tool), so each stays firable from a host"
@@ -73,6 +80,13 @@ row = "rpg"
 magazine = 0
 reload_s = 0.0
 source = "game choice: fed, as the old tool; its own row's rate (0.1 a second) still paces it"
+
+[[host.weapon]]
+name = "micromissiles"
+row = "micromissile"
+magazine = 0
+reload_s = 0.0
+source = "game choice (pixel-game-4#236, #251): fed, as the other rows here; its own row's rate (a burst every 2 s) paces it"
 
 [[host]]
 kind = "range"

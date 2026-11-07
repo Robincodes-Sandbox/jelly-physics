@@ -117,8 +117,9 @@ impl Play {
         let (nr, nn) = (self.flight.rounds.len(), self.flight.nades.len());
         let j = self.fire(row, at[0] / s, at[1] / s, dir[1].atan2(dir[0]));
         let mut p = [0.0f32; 2];
-        for r in &self.flight.rounds[nr..] {
+        for r in &mut self.flight.rounds[nr..] {
             p = [p[0] + r.mass_kg * r.v[0], p[1] + r.mass_kg * r.v[1]];
+            r.host = Some(host);
         }
         for n in &self.flight.nades[nn..] {
             let m = self.guns[n.gun].mass_kg;
@@ -143,7 +144,7 @@ mod tests {
         let kinds: Vec<&str> = h.iter().map(|h| h.kind.as_str()).collect();
         assert_eq!(kinds, ["tank", "turret", "range"]);
         let tank: Vec<&str> = h[0].weapon.iter().map(|w| w.row.as_str()).collect();
-        assert_eq!(tank, ["rifle", "coax"]);
+        assert_eq!(tank, ["rifle", "coax", "micromissile"]);
         assert!(h[0].weapon[0].magazine == 1 && h[0].weapon[0].reload_s == 3.0);
         // Every row the cursor tool fired is firable from some host.
         for row in ["rifle", "pistol", "shotgun", "laser", "launcher", "rpg"] {
@@ -171,12 +172,18 @@ mod tests {
         let s = settings.pixel_size_m;
         let mut play = Play::new(1).unwrap();
         play.at_scale(10.0).unwrap();
-        let mut b = Bodies::default();
-        let tank = b.add_tank(&table, &settings, MBT, 20.0, 3.0, 1.0).unwrap();
-        let turret = b.add_turret(&table, &settings, TURRET.at_scale(10.0), 60.0, 3.0, -1.0).unwrap();
         let w = jp_world::World::default();
         let dt = 1.0 / 60.0;
-        b.step(&w, &table, &settings, dt);
+        // Each weapon fires from hosts at rest (ADR 0107): a 58 g micromissile burst from a turret already carrying the
+        // momentum of the rows before it sits under the f32 floor of the stand's velocity, not the law's error.
+        let fresh = || {
+            let mut b = Bodies::default();
+            let tank = b.add_tank(&table, &settings, MBT, 20.0, 3.0, 1.0).unwrap();
+            let turret = b.add_turret(&table, &settings, TURRET.at_scale(10.0), 60.0, 3.0, -1.0).unwrap();
+            b.step(&w, &table, &settings, dt);
+            (b, tank, turret)
+        };
+        let (mut b, tank, turret) = fresh();
         let parts = |b: &Bodies, host: u32| -> Vec<u32> {
             let v = b.vehicles().iter().find(|v| v.id == host).unwrap();
             std::iter::once(v.hull).chain(v.stations.iter().copied()).chain(v.gun).collect()
@@ -195,6 +202,7 @@ mod tests {
                     continue;
                 }
                 let row = guns::index(&play.guns, &wpn.row).unwrap();
+                b = fresh().0;
                 let (before, other_before) = (host_p(&b, host), host_p(&b, other));
                 let (nr, nn, src) = (play.flight.rounds.len(), play.flight.nades.len(), play.flight.source_units);
                 let j = play.host_fire(&mut b, s, host, row);

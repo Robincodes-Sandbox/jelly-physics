@@ -47,6 +47,8 @@ pub struct Round {
     pub age_s: f32,
     /// How far it has gone in liquid, for tumbling.
     pub wet: Wet,
+    /// The host that fired it, whose bodies it passes until it has once been clear of them (pixel-game-4#248).
+    pub host: Option<u32>,
 }
 
 #[derive(Clone, Debug)]
@@ -103,6 +105,8 @@ pub struct Flight {
     pub object_samples: Vec<crate::object::Sample>,
     pub source_units: u64,
     pub round_retired_units: u64,
+    /// Rounds' matter left in the bodies they stopped in (pixel-game-4#262): the bodies own it now, the flight books it.
+    pub lodged_units: u64,
     /// The burst's matter outside the explicitly followed in-plane fragments (3D/outflow account).
     pub burst_outflow_units: u64,
     pub refused_rounds: u32,
@@ -128,6 +132,7 @@ impl Flight {
             + self.rounds.iter().map(|r| r.mass_units).sum::<u64>()
             + self.retired_units
             + self.round_retired_units
+            + self.lodged_units
             + self.exhaust_units
             + self.burst_outflow_units
     }
@@ -185,6 +190,7 @@ impl Flight {
                             diameter_m: g.diameter_mm * 1e-3,
                             age_s: 0.0,
                             wet: Wet::default(),
+                            host: None,
                         });
                     } else {
                         self.refused_rounds += 1;
@@ -233,7 +239,13 @@ impl Flight {
             r.age_s += dt;
             let (from, v0) = ([r.x, r.y], r.v);
             let s0 = v0[0].hypot(v0[1]);
-            let st = strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt, &mut r.wet);
+            let mut met = Strike { end: [r.x, r.y, r.v[0], r.v[1]], ..Strike::default() };
+            let st = if let Some(hit) = crate::hits::meet(m, draws, r, dt, &mut met) {
+                self.lodged_units += hit.lodged;
+                met
+            } else {
+                strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt, &mut r.wet)
+            };
             for e in st.events.as_chunks::<6>().0.iter().filter(|e| e[0] == crate::impact::WAKE) {
                 self.bubbles.trail(m, [e[1], e[2]], [e[3], e[4]], r.diameter_m);
             }

@@ -14,7 +14,9 @@
 //!   takes no faster than the solver's calm speed; the throw it does not carry goes to the air.
 //! - Heat: `heat_share` goes into the air as the fireball, a puff of hot gas with the detonation's soot.
 //! - Air: the rest is the air shock, which this round does not yet put into the matter (the scaled-distance impulse is
-//!   #114's next step); it is booked so the account closes.
+//!   #114's next step); it is booked so the account closes. Rigid bodies take its push (pixel-game-4#248, [`push`]):
+//!   the products' momentum, a lower bound of the blast's impulse, shared along the rays to the first body each meets.
+//!   The crater's rays stop at a body as at ground nothing breaks.
 
 use serde::Deserialize;
 
@@ -84,6 +86,9 @@ pub struct Blast {
     pub puff: [f32; 5],
     /// The crater's furthest reach, m (for the checks).
     pub reach_m: f32,
+    /// The push the bodies met took, N s, whole objects' (a vehicle's slice takes its share), and the rays that met one.
+    pub body_ns: [f32; 2],
+    pub body_rays: u32,
 }
 
 /// Radius of the hemisphere `share` of `energy_j` breaks in ground of impact energy `sigma` J/m³, m; zero for ground
@@ -218,6 +223,7 @@ fn march(m: &impl Matter, (x, y): (f32, f32), i: usize, ray: &mut Ray, seat: Opt
         let c = cell(m, px, py);
         match resistance(m, c) {
             _ if !inside(m, px, py) => ray.blocked = true,
+            _ if m.body_hit(px as f32 + 0.5, py as f32 + 0.5).is_some() => ray.blocked = true,
             None => ray.blocked = true,
             Some(_) if c.kind == Kind::Empty => {
                 ray.open_m += step_m;
@@ -244,6 +250,49 @@ fn march(m: &impl Matter, (x, y): (f32, f32), i: usize, ray: &mut Ray, seat: Opt
         ray.k += 1;
     }
     ray.blocked = true;
+}
+
+/// How far the push's rays look for a body, px: four crater reaches, a fixed ceiling on the march. Past it the share a
+/// ray hands a body has fallen to a few percent of what it hands one beside the charge.
+pub const PUSH_MAX_PX: f32 = 4.0 * CRATER_MAX_PX as f32;
+
+/// The air share's push on the bodies round a charge of `w_kg` going off at (x, y), world pixels (pixel-game-4#248).
+/// The products, `w_kg` of gas carrying `air_j` outward, have radial momentum `P0 = (2 w E_air)^(1/2)` summed over the
+/// sphere; sweeping up the air they slow but keep it (the momentum-conserving snowplow), so `P0` is the least the
+/// blast can push with: the air's own pressure impulse and a reflection off the face add to it. Each of the [`RAYS`],
+/// marched in half-pixel steps through the open, carries the lune of the sphere `2 pi / RAYS` wide in the plane; at
+/// the first body pixel, `r` out, an object `D` deep across the plane (a vehicle's track pair, `s / share`; any other
+/// body its pixel) stands in `sin(atan(D / 2r))` of that lune, and takes that share of `P0 / RAYS` along the ray at
+/// that point. A ray ends at matter (the ground's share is #114's step), the world's edge or [`PUSH_MAX_PX`].
+pub fn push(m: &mut impl Matter, (x, y): (f32, f32), w_kg: f32, air_j: f64, out: &mut Blast) {
+    if !(w_kg > 0.0 && air_j > 0.0) {
+        return;
+    }
+    let p0 = (2.0 * f64::from(w_kg) * air_j).sqrt();
+    let s = m.pixel_m();
+    let steps = (PUSH_MAX_PX / RAY_STEP_PX) as usize;
+    for i in 0..RAYS {
+        let a = i as f32 / RAYS as f32 * std::f32::consts::TAU;
+        let (dx, dy) = (a.cos(), a.sin());
+        for k in 1..=steps {
+            let r_px = k as f32 * RAY_STEP_PX;
+            let (px, py) = (x + dx * r_px, y + dy * r_px);
+            let (cx, cy) = (px.floor() as i32, py.floor() as i32);
+            if !inside(m, cx, cy) || m.at(cx, cy).kind != Kind::Empty {
+                break;
+            }
+            let Some(hit) = m.body_hit(px, py) else { continue };
+            let depth_m = f64::from(s / m.body_share(hit.id));
+            let half = depth_m / (2.0 * f64::from(r_px * s));
+            let p = p0 / RAYS as f64 * half / (1.0 + half * half).sqrt();
+            let p_ns = [(p * f64::from(dx)) as f32, (p * f64::from(dy)) as f32];
+            if m.body_impulse(hit.id, (px, py), p_ns) {
+                out.body_ns = [out.body_ns[0] + p_ns[0], out.body_ns[1] + p_ns[1]];
+                out.body_rays += 1;
+            }
+            break;
+        }
+    }
 }
 
 pub(crate) fn inside(m: &impl Matter, x: i32, y: i32) -> bool {

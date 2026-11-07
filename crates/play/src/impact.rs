@@ -5,7 +5,7 @@
 use crate::{Draws, Kind, Matter, cell};
 use std::collections::HashMap;
 
-mod cells;
+pub(crate) mod cells;
 mod crater;
 mod exchange;
 mod muzzle;
@@ -41,19 +41,19 @@ const EJECT_SPEED_MIN: f32 = 0.5;
 /// degrees. Measured critical angles are a few degrees: 5 to 9 on hard surfaces (AAFS 2018 B99, after Haag), and
 /// rifle bullets on unfrozen concrete were tested at 2 to 20 degrees for it (2014 .30-06 study); steeper, the round
 /// flattens and breaks the face instead. Was 22.
-const GLANCE_DEG: f32 = 10.0;
+pub(crate) const GLANCE_DEG: f32 = 10.0;
 /// Solids from this `impact_pa` up are hard enough to glance a round, Pa.
-const HARD_PA: f32 = 30.0e6;
+pub(crate) const HARD_PA: f32 = 30.0e6;
 /// A round meeting an unbreakable solid more squarely than this (cosine to the normal) stops on it.
-const STOP_COS: f32 = 0.8;
+pub(crate) const STOP_COS: f32 = 0.8;
 /// Least share of its speed a ricocheting round keeps, whatever the material's restitution.
-const RICOCHET_KEEP_MIN: f32 = 0.2;
+pub(crate) const RICOCHET_KEEP_MIN: f32 = 0.2;
 /// Extra share of speed kept per unit of (1 - cosine to the normal): a glancing round keeps more.
-const RICOCHET_GLANCE_KEEP: f32 = 0.4;
+pub(crate) const RICOCHET_GLANCE_KEEP: f32 = 0.4;
 /// Most of its speed a ricochet keeps.
-const RICOCHET_KEEP_MAX: f32 = 0.95;
+pub(crate) const RICOCHET_KEEP_MAX: f32 = 0.95;
 /// Restitution taken for a material with no row.
-const RESTITUTION_DEFAULT: f32 = 0.3;
+pub(crate) const RESTITUTION_DEFAULT: f32 = 0.3;
 /// Density taken for a liquid with no row, kg/m³.
 const LIQUID_DENSITY_DEFAULT: f32 = 1000.0;
 
@@ -78,9 +78,9 @@ pub const GROUND_AREA: f32 = 3.0;
 /// A round slower than this in liquid is spent: the march ends and the flight retires it, m/s.
 pub const SPENT_M_S: f32 = 30.0;
 /// Steps of the march per pixel of path: half a pixel each.
-const MARCH_PER_PX: f32 = 2.0;
+pub(crate) const MARCH_PER_PX: f32 = 2.0;
 /// Most steps of one march, so no speed makes the loop long.
-const MARCH_MAX: f32 = 4000.0;
+pub(crate) const MARCH_MAX: f32 = 4000.0;
 /// Pixels either side the surface normal is taken over.
 const NORMAL_RADIUS_PX: i32 = 2;
 /// Sparks (pixel-game-4#206): a material's `sparks_per_hit` is the mean count for this much energy dissipated on it,

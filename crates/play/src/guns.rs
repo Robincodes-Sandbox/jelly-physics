@@ -83,9 +83,31 @@ pub fn at_scale(g: &Gun, k: f32) -> Gun {
         return g;
     }
     if g.unscaled {
-        g.label = g.at.iter().find(|a| (a.scale - k).abs() < 1e-3 * k).map_or_else(|| g.name.clone(), |a| a.label.clone());
+        // Drawn at x10 (ADR 0107): below it the row goes with its host by the toy factor k / 10, so it keeps its size
+        // against the tank as at x10; at x10 and above it is the real weapon, as before.
+        let label = g.at.iter().find(|a| (a.scale - k).abs() < 1e-3 * k).map_or_else(|| g.name.clone(), |a| a.label.clone());
+        if k < TOY_DRAWN_AT {
+            g = by_laws(g, k / TOY_DRAWN_AT);
+        }
+        g.label = label;
         return g;
     }
+    g = by_laws(g, k);
+    g.label = g.at.iter().find(|a| (a.scale - k).abs() < 1e-3 * k).map_or_else(|| format!("{} x{k}", g.name), |a| a.label.clone());
+    g
+}
+
+/// The world scale the vehicles and the `unscaled` rows are drawn at (ADR 0107): x10, where the tank is the real one.
+/// Below it they take the laws by `k / TOY_DRAWN_AT`, so they look as at x10 in pixels.
+pub const TOY_DRAWN_AT: f32 = 10.0;
+
+/// The toy factor at world scale `k` (ADR 0107): k / 10 below x10, 1 at and above it.
+pub fn toy_factor(k: f32) -> f32 {
+    (k / TOY_DRAWN_AT).min(1.0)
+}
+
+/// `g` taken by the scale laws of `at_scale` by factor `k`, the label left as it is.
+fn by_laws(mut g: Gun, k: f32) -> Gun {
     let (l, m, v) = (k, k * k * k, k.sqrt());
     g.rate_hz /= v;
     g.mass_kg *= m;
@@ -122,7 +144,6 @@ pub fn at_scale(g: &Gun, k: f32) -> Gun {
         a.cp_behind_cg_m *= l;
         a.tip_off_rad_s /= v;
     }
-    g.label = g.at.iter().find(|a| (a.scale - k).abs() < 1e-3 * k).map_or_else(|| format!("{} x{k}", g.name), |a| a.label.clone());
     g
 }
 
@@ -250,7 +271,7 @@ mod tests {
     #[test]
     fn the_builtin_guns_load() {
         let g = builtin().unwrap();
-        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rpg", "coax"]);
+        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["rifle", "shotgun", "grenade", "pistol", "launcher", "rpg", "coax", "micromissile"]);
         assert_eq!(index(&g, "rocket"), index(&g, "rpg"));
         assert!(g[2].fuse_s.is_some() && g[2].frags > 0);
         assert!(json(&g).starts_with(r#"[{"name":"rifle","rate":13,"pellets":1}"#));
