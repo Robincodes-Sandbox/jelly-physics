@@ -988,11 +988,12 @@ function pickDensity(d) {
   else ask('This will restart the simulation. Are you sure?', 'restart', () => { setDensity(d); start(); });
 }
 // Ultra that the GPU will not open, or loses mid-run, goes back to high with the reason rather than crawling on the CPU.
-// The world scale (pixel-game-4#218): the play pixel 1.5 cm times it. The menu has the game scale (pixel-game-4#251,
-// ADR 0107: x2.5, 3.75 cm, the vehicles drawn as at x10 and their physics a quarter of it) and x10 to x1000; x1 is
-// the harness's physics scale and not offered. `?scale=` takes any positive number for side-by-side trials
-// (x0.625 is the game scale's 4x clock). Every law reads the pixel's metres; a new scale is a new world, asked first.
-const SCALES = ['1', '2.5', '10', '100', '1000'];
+// The world scale (pixel-game-4#218): the play pixel 1.5 cm times it. The menu (pixel-game-4#267) is x1 (test, the
+// harness's physics scale), the game scale (pixel-game-4#251, ADR 0107: x2.5, 3.75 cm, the vehicles drawn as at x10
+// and their physics a quarter of it), x4, x10 and x25; x100 and x1000 left it (Robin, 7 Nov: "make 100x 25x") and
+// stay reachable by `?scale=`, which takes any positive number for side-by-side trials (x0.625 is the game scale's 4x
+// clock). Every law reads the pixel's metres; a new scale is a new world, asked first.
+const SCALES = ['1', '2.5', '4', '10', '25'];
 const GAME_SCALE = '2.5';
 const anyScale = (v) => (v && Number.isFinite(Number(v)) && Number(v) > 0 ? String(Number(v)) : null);
 const urlScale = anyScale(new URLSearchParams(location.search).get('scale'));
