@@ -141,7 +141,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
     let _gpu = GPU.lock().unwrap_or_else(PoisonError::into_inner);
     let k = case.flats.unwrap_or(1).clamp(1, flats::MAX);
     let (table, mut settings) = case.data()?;
-    // Settle mode (ADR 0111) is the game's choice to bring matter to rest: a case measures the sim unless it asks.
+    // Settle mode (ADR 0116) is the game's choice to bring matter to rest: a case measures the sim unless it asks.
     settings.settle_mode.enabled &= case.set.contains_key("settle_mode.enabled");
     let hz = settings.tick_hz;
     let sc = scenes::build(SceneId::Sandbox, &table, &settings);

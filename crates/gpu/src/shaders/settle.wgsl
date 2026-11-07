@@ -1,4 +1,4 @@
-// Steady state and settle mode on the view (ADR 0111, pixel-game-4#269, #270), put after overlay.wgsl in the view's
+// Steady state and settle mode on the view (ADR 0116, pixel-game-4#269, #270), put after overlay.wgsl in the view's
 // module. Water asleep laps: its particles stay frozen in the matter, and only where they splat moves, by a travelling
 // wave along the surface under a pixel high, so the surface row shifts while nothing is simulated. A particle woken
 // draws where it is, and the wave on it goes, a fraction of a pixel. And the settle overlay (`ctl.mode` 3) tints what

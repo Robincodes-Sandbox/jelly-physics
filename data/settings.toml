@@ -66,7 +66,7 @@ settle_s = 0.5                # a tile settles when every particle in it has bee
 tile_px = 8                   # four by four matter cells
 margin_px = 2                 # how near a fast particle or a changed pixel wakes settled matter
 
-# ADR 0111 (pixel-game-4#269, #270): disturbed matter runs the full sim, then is damped to rest and sleeps; water asleep laps on the draw.
+# ADR 0116 (pixel-game-4#269, #270): disturbed matter runs the full sim, then is damped to rest and sleeps; water asleep laps on the draw.
 [settle_mode]
 enabled = true                # false leaves a region on the full sim until [settle]'s law finds it still: the reference
 full_s = 3.0                  # the full sim a region runs after its last disturbance

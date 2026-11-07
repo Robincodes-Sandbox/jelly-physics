@@ -1,4 +1,4 @@
-// Settle mode on the viewer (ADR 0111, pixel-game-4#269, #270): the status line's "full sim 1.2 s" / "settling 3.4 s"
+// Settle mode on the viewer (ADR 0116, pixel-game-4#269, #270): the status line's "full sim 1.2 s" / "settling 3.4 s"
 // / "settled", and the settle map, which tints matter on the full sim red, settling amber, asleep grains grey and water
 // asleep (steady, lapping) blue. `?settle` opens with the map on, L flips it; `?settlemode=0` runs without settle mode,
 // the reference: regions stay on the full sim until the sleep's own law finds them still, and water does not lap.

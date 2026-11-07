@@ -11,7 +11,7 @@
 //
 // A particle's sleep is bit 31 of its material word (ASLEEP), which the leavers, the crossing and the pour carry with
 // it; bits 24 to 27 are the scorch level (pour.wgsl), kept through sleep and wake; bit 30 (SETTLING) marks an awake
-// particle its region is damping (ADR 0111), for the overlay; 28 and 29 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
+// particle its region is damping (ADR 0116), for the overlay; 28 and 29 stay zero. A spawned particle starts awake, and a change of form clears the byte (heat.wgsl),
 // which wakes its region as an arrival. The substep skips a particle that is ASLEEP in a `rest` cell (common.wgsl
 // `frozen`): a region freed by `commit` moves from the next substep, before `still` has cleared its particles' bits.
 struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, d: f32, b: u32, r: u32 }
@@ -19,7 +19,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Per region RW words: FLAGS (bit 0 asleep, bit 1 fell asleep last tick), RUN (ticks still running), POP (its particles
 // this tick), REQ (a wake asked for), HELD (POP when it fell asleep), NEXT (decide's verdict for commit: bit 0 asleep,
 // bit 1 still this tick), SVX and SVY (its awake particles' velocities summed, fixed point); then settle mode's (ADR
-// 0111): AGE (ticks since it was last disturbed), REQAGE (the youngest age a fast particle in reach handed it this
+// 0116): AGE (ticks since it was last disturbed), REQAGE (the youngest age a fast particle in reach handed it this
 // tick, NONE, common.wgsl, for none), NAGE (decide's age for commit) and SEEN (the tick's POP and REQ kept).
 @group(0) @binding(3) var<storage, read_write> reg: array<atomic<u32>>;
 // Per cell: 1 where a sleeping region holds matter.
@@ -29,7 +29,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Rectangles in metres that wake what they touch this tick (ground edits, bodies that moved, the heat tool): [0].x the
 // count, then the rectangles x0, y0, x1, y1.
 @group(0) @binding(6) var<storage, read_write> wake: array<vec4<f32>>;
-// Settle mode (ADR 0111, sleep.rs `mode_params`): the full window and the ramp in ticks, the damping's factor a tick at
+// Settle mode (ADR 0116, sleep.rs `mode_params`): the full window and the ramp in ticks, the damping's factor a tick at
 // full rate, the disturbing speed squared (f32 bits, m^2/s^2), the age past which a region is quiet and the quiet
 // speed squared (bits); then from word 8 the tick's summary for the readback: populated regions on the full sim,
 // settling, asleep, the youngest awake region's age, the youngest populated region's, and awake ones quiet.
@@ -157,7 +157,7 @@ fn still(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     // Awake: its region woke and freed its cells, so it moves from rest, as ADR 0019's woken pixel starts.
     var word = select(p.m & ~SETTLING, p.m & 0x0fffffffu, asleep);
-    // Settle mode (ADR 0111): past the full window since its region was disturbed, its velocity and affine parts are
+    // Settle mode (ADR 0116): past the full window since its region was disturbed, its velocity and affine parts are
     // damped by a factor that ramps to the full rate's, which takes nothing from the mass or the positions.
     let full = atomicLoad(&mode[M_FULL]);
     if (age >= full) {
@@ -199,7 +199,7 @@ fn hit(rx: i32, ry: i32) -> bool {
 // awake and moving.
 // Whether the region at offset o is still this tick: matter in it, no wake asked, its awake particles' mean velocity
 // under the still speed. Reads only what `still` wrote, so every region's decision sees the same values.
-// Settle mode (ADR 0111): a region quiet, past its full window, ramp and quiet time, is still whatever its residual
+// Settle mode (ADR 0116): a region quiet, past its full window, ramp and quiet time, is still whatever its residual
 // mean, and a wake asked of it counts only when one in reach was faster than the quiet speed or came from a region
 // younger than quiet; so the solver's own jitter in water at rest, which never falls under the still speed, no longer
 // holds it awake. With settle mode off the quiet age is NONE and this is the law above.
@@ -230,7 +230,7 @@ fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
         atomicStore(&mode[S_AGE], NONE);
         atomicStore(&mode[S_QUIET], 0u);
     }
-    // Settle mode's age (ADR 0111): a tick older, or as young as a fast particle in reach handed it, or a neighbour awake
+    // Settle mode's age (ADR 0116): a tick older, or as young as a fast particle in reach handed it, or a neighbour awake
     // and moving and a tick, or none at all under a wake rectangle (an edit, a body that moved, matter spawned). Every
     // age rises by one a tick unless something new happens, so the youngest is never undercut: no back and forth.
     var nage = min(atomicLoad(&reg[r + AGE]) + 1u, AGE_MAX);

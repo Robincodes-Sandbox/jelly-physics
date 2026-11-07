@@ -1,4 +1,4 @@
-//! Settle mode (ADR 0111, pixel-game-4#269): matter disturbed runs the full sim for `full_s`, then its regions are
+//! Settle mode (ADR 0116, pixel-game-4#269): matter disturbed runs the full sim for `full_s`, then its regions are
 //! damped to rest and fall asleep through ADR 0050's sleep; a disturbance restarts the clock of its own regions only.
 //! The island's start disturbs everything at once (every age starts at zero), so it is the pour-and-blast in one.
 

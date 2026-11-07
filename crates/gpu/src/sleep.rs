@@ -1,7 +1,7 @@
 //! Sleep on the GPU (ADR 0050 stage B, ADR 0019's `[settle]` settings): an 8 px region still past `settle_s`, judged by
 //! its particles' mean velocity, whose neighbours are at rest too and whose matter is carried, freezes its particles,
 //! and its cells go to the grid as solid, so the active tiles drop them. `shaders/sleep.wgsl` holds the law; this records its three kernels for the end of a live tick and carries the
-//! rectangles that wake what they touch. Settle mode (ADR 0111) rides on it: each region's age since it was last
+//! rectangles that wake what they touch. Settle mode (ADR 0116) rides on it: each region's age since it was last
 //! disturbed, the damping past the full window, and a summary of the regions for the world's "settled" signal.
 
 use crate::kernels::{Cfg, Gpu, Op, groups};
@@ -30,7 +30,7 @@ pub(crate) struct Sleep {
     ops: Vec<Op>,
     regions: u32,
     cells: u32,
-    /// Settle mode's parameters then summary (ADR 0111), and what the parameters are with it on.
+    /// Settle mode's parameters then summary (ADR 0116), and what the parameters are with it on.
     pub(crate) mode: wgpu::Buffer,
     params_on: [u32; PARAM_WORDS],
     pub(crate) tick_hz: u32,
@@ -39,7 +39,7 @@ pub(crate) struct Sleep {
     across: u32,
 }
 
-/// Settle mode's summary of the regions holding matter (ADR 0111): on the full sim, settling (in the damping's ramp and
+/// Settle mode's summary of the regions holding matter (ADR 0116): on the full sim, settling (in the damping's ramp and
 /// the quiet time after it), asleep, and the age in ticks of the youngest awake one and of the youngest at all (None
 /// when there is none); and quiet: awake past the quiet age, nothing faster than the quiet speed near them for that
 /// long, held awake only by the slow motion sleep must not cut off (water seeping into sand arrives in regions asleep,
@@ -151,7 +151,7 @@ impl Sleep {
         }
     }
 
-    /// Settle mode on or off from the next tick (ADR 0111); off, no region is ever past its full window.
+    /// Settle mode on or off from the next tick (ADR 0116); off, no region is ever past its full window.
     pub fn set_mode(&self, gpu: &Gpu, on: bool) {
         gpu.queue.write_buffer(&self.mode, 0, bytemuck::cast_slice(&mode_words(self.params_on, on)[..PARAM_WORDS]));
     }

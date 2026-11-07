@@ -1,4 +1,4 @@
-//! Settle mode and steady state on the live view (ADR 0111, pixel-game-4#269, #270): matter spawned disturbs the
+//! Settle mode and steady state on the live view (ADR 0116, pixel-game-4#269, #270): matter spawned disturbs the
 //! regions it lands in, the world's "settled" signal for a turn-based loop, and settle mode switched at run time. The
 //! law is in `shaders/sleep.wgsl`; the water's lapping is `shaders/settle.wgsl` on the view.
 

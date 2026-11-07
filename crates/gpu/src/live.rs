@@ -93,7 +93,7 @@ struct Ctl {
     /// The grains among material ids 32 to 63, a bit each (`taken::Taken::grain_mask`).
     gmask_hi: u32,
     pad: [u32; 2],
-    /// Water asleep laps (ADR 0111, `settle.wgsl`): height px, wavenumber rad/px, angular frequency rad/s, 1 when on.
+    /// Water asleep laps (ADR 0116, `settle.wgsl`): height px, wavenumber rad/px, angular frequency rad/s, 1 when on.
     lap: [f32; 4],
 }
 

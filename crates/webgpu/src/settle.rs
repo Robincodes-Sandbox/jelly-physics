@@ -1,4 +1,4 @@
-//! Settle mode and steady state for the page (ADR 0111, pixel-game-4#269, #270): the world's "settled" signal for a
+//! Settle mode and steady state for the page (ADR 0116, pixel-game-4#269, #270): the world's "settled" signal for a
 //! turn-based loop, the status line, and settle mode switched on or off. Glue only; the law is jp-gpu's sleep.
 
 use crate::GpuView;

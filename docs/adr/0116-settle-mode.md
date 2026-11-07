@@ -1,4 +1,4 @@
-# ADR 0111: settle mode, steady water and the world's settled signal
+# ADR 0116: settle mode, steady water and the world's settled signal
 
 Status: accepted on branch `settle` (pixel-game-4#269, #270), 7 Nov 2026. A game choice, not a measurement.
 

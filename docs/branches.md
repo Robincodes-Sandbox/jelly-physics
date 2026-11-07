@@ -1167,7 +1167,7 @@ switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: do
 
 ## settle
 
-pixel-game-4#269, #270, branch `settle` from train 497acbae. ADR 0111 (a game choice). Plan: docs/plans/settle.md.
+pixel-game-4#269, #270, branch `settle` from train 497acbae. ADR 0116 (a game choice). Plan: docs/plans/settle.md.
 
 ### State
 - Settle mode per 8 px sleep region: the full sim for `full_s` (3 s) after the region was last disturbed, then

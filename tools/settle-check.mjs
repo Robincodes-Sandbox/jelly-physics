@@ -1,4 +1,4 @@
-// Settle mode and steady state in the viewer (ADR 0111, pixel-game-4#269, #270), checked from recorded data on the
+// Settle mode and steady state in the viewer (ADR 0116, pixel-game-4#269, #270), checked from recorded data on the
 // beach start (sand to the left, a pool to the right). Every frame it reads the sleep's regions on the full sim,
 // settling and asleep, seconds since the youngest awake one was disturbed, the world's `settled`, vmax and the
 // particle count; the particle copy gives the census by material. In order:

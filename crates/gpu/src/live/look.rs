@@ -134,7 +134,7 @@ pub enum Smoothing {
 }
 
 /// What the picture shows over the matter (ADR 0074), as `ctl.mode`: nothing, the temperature, the pressure, or settle
-/// mode's state (ADR 0111, settle.wgsl).
+/// mode's state (ADR 0116, settle.wgsl).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Overlay {

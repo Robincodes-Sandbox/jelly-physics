@@ -1,4 +1,4 @@
-//! Settle mode and steady state (ADR 0111, pixel-game-4#269 and #270): game choices on how fast disturbed matter comes
+//! Settle mode and steady state (ADR 0116, pixel-game-4#269 and #270): game choices on how fast disturbed matter comes
 //! to rest and how water at rest looks, not measurements. Read only by the GPU's sleep (`[settle]` on) and the view.
 
 use serde::Deserialize;

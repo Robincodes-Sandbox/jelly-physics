@@ -1,6 +1,6 @@
 # Settle mode and steady water (pixel-game-4#269, #270)
 
-Branch `settle` from origin/train 497acbae. Design: ADR 0111, `docs/adr/0111-settle-mode.md`.
+Branch `settle` from origin/train 497acbae. Design: ADR 0116, `docs/adr/0116-settle-mode.md`.
 
 ## Status
 
