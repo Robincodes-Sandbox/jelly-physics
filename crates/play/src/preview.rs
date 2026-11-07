@@ -16,6 +16,8 @@ const ARC_SUBSTEPS_MAX: u32 = 16;
 const MARCH_PER_PX: f32 = 2.0;
 /// Steps one segment marches at most.
 const MARCH_MAX: usize = 4000;
+/// Points round a clump's rim the arc tests for contact each substep.
+const RIM_POINTS: usize = 16;
 
 /// An arc: the points a tick apart from the muzzle, world pixels; where it ends and why, and its time, s.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -137,6 +139,10 @@ pub fn first_matter(m: &impl Matter, from: [f32; 2], to: [f32; 2]) -> Option<[f3
     })
 }
 
+fn lerp(a: [f32; 2], b: [f32; 2], f: f32) -> [f32; 2] {
+    [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+}
+
 /// The overhead band for the matter's arc (ADR 0078): above row `top_px` no grid, Newton drag `kd_per_m` |v| a second
 /// (the solver's `kd / (1 + d)`), and at `ceil_px` the matter stops.
 #[derive(Clone, Copy, Debug)]
@@ -148,8 +154,8 @@ pub struct Band {
 
 /// A clump of matter's arc from `from` (world pixels) at `v` m/s, as the solver flies it through the air: per
 /// substep (`substeps` a tick of `dt`) gravity then the step, no drag in the grid, the band's above it. It ends where
-/// the clump's leading edge, `lead_px` ahead of its centre along the motion, first meets a cell that is not empty, or
-/// where it leaves the world.
+/// the clump, a disc of `lead_px` about its centre, first meets a cell that is not empty (its rim marched along each
+/// step at half pixels, so a fast clump cannot pass through a wall), or where it leaves the world.
 pub fn matter_arc(m: &impl Matter, from: [f32; 2], v: [f32; 2], dt: f32, substeps: u32, lead_px: f32, band: Option<Band>) -> Arc {
     let (s, g) = (m.pixel_m(), m.gravity_m_s2());
     let (w, h) = m.size();
@@ -157,13 +163,15 @@ pub fn matter_arc(m: &impl Matter, from: [f32; 2], v: [f32; 2], dt: f32, substep
     let ds = dt / n as f32;
     let (mut x, mut v) = (from, v);
     let mut arc = Arc { points: vec![from], end: from, ..Arc::default() };
-    let lead = |x: [f32; 2], v: [f32; 2]| {
-        let l = v[0].hypot(v[1]);
-        if l > 0.0 { [x[0] + lead_px * v[0] / l, x[1] + lead_px * v[1] / l] } else { x }
+    let touches = |c: [f32; 2]| {
+        (0..RIM_POINTS).any(|k| {
+            let a = k as f32 * std::f32::consts::TAU / RIM_POINTS as f32;
+            let p = [c[0] + lead_px * a.cos(), c[1] + lead_px * a.sin()];
+            first_matter(m, p, p).is_some()
+        })
     };
     for tick in 1..=PREVIEW_TICKS_MAX {
-        for _ in 0..n {
-            let a = lead(x, v);
+        for sub in 0..n {
             v[1] -= g * ds;
             if let Some(b) = band.filter(|b| x[1] >= b.top_px) {
                 if x[1] >= b.ceil_px {
@@ -175,11 +183,14 @@ pub fn matter_arc(m: &impl Matter, from: [f32; 2], v: [f32; 2], dt: f32, substep
                 v = [v[0] / k, v[1] / k];
             }
             let next = [x[0] + v[0] * ds / s, x[1] + v[1] * ds / s];
-            if let Some(p) = first_matter(m, a, lead(next, v)) {
-                arc.end = [p[0] - (a[0] - x[0]), p[1] - (a[1] - x[1])];
+            // The rim along the step at half pixels: where it first touches is where the clump lands.
+            let len = (next[0] - x[0]).hypot(next[1] - x[1]);
+            let steps = ((len * MARCH_PER_PX).ceil() as usize).clamp(1, MARCH_MAX);
+            if let Some(j) = (1..=steps).find(|&j| touches(lerp(x, next, j as f32 / steps as f32))) {
+                arc.end = lerp(x, next, j as f32 / steps as f32);
                 arc.points.push(arc.end);
                 arc.hit = true;
-                arc.t_s = tick as f32 * dt;
+                arc.t_s = (tick - 1) as f32 * dt + (sub as f32 + j as f32 / steps as f32) * ds;
                 return arc;
             }
             x = next;

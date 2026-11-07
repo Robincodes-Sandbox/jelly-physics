@@ -48,9 +48,14 @@ https://pixel-game-4.projects.localhost/b/artillery/?scale=10&start=tankfield
   (`Ghost`: reads pass through, every write is refused and marks a contact). The arc ends at the first contact (a
   write, a non-empty cell on the step's segment, a body met), out of the world, or at the round's life. Same
   gravity, same drag (none in air for rounds, the finned rows' aero), same tick.
-- **A blob's or a stream's arc** is the matter's law: per tick, gravity then the step, no drag in the grid; above the
-  grid (the overhead band, ADR 0078) Newton drag v / (1 + kd |v| dt) with the solver's kd; ends at the first
-  non-empty cell at the clump's leading edge.
+- **A blob's or a stream's arc** is the matter's law: per substep (the solver's last count), gravity then the step,
+  no drag in the grid; above the grid (the overhead band, ADR 0078) Newton drag v / (1 + kd / (1 + d) |v| dt) with
+  the solver's kd; it ends where the clump's rim (a disc of the blob's radius, half a pixel for a stream), marched
+  along each step at half pixels, first touches a non-empty cell. Bodies are not in a clump's arc.
+- **Where a shot ends** (`preview::landing`, shared by the preview and its test): matter on the segment it flew this
+  tick; if it stopped (a write refused by the Ghost, a grenade's contact, retired), matter on the free-flight segment,
+  else where it stopped; gone in the air (a burst, out of the world) is not a hit. A grenade's arc follows the grenade,
+  not its fragments.
 - Wind is not in the preview (finned rows feel it, ADR 0099); none in the tests.
 
 ### Controls
@@ -77,4 +82,20 @@ m/s, a blob's kg) in the HUD.
 
 ## Status
 
-- Plan written. Nothing built yet.
+Built and pushed (068fa75 and after):
+- jp-gpu `live/emit.rs` (`stream`, `stream_off`, `blob`, `particle_kg`, `emit_vmax`), `GpuMatter::band_m`.
+- jp-play `mounts.rs` (matter rows, `powered`, `clamp_power`, `recoil_matter`, `host_fire(.., power)`,
+  `json(.., k)`), `preview.rs` (`Play::preview`, `matter_arc`, `landing`, `lead_shot`, `Ghost`), data/mounts.toml rows.
+- jp-webgpu `artillery.rs`: `vehicle_blob(id, slot, power, palette)`, `vehicle_hold(id, slot, on, power, palette)`
+  (held streams run in `tick_once` before the solver), `aim_preview(id, slot, power, palette)` -> [hit, t_s, end x,
+  y, then points x, y]; `vehicle_fire(id, row, power)` (NaN power = 1), `loadout` at the world scale.
+- Tests, green: jp-play `preview::tests` (the preview's end against the fired shot's landing: 0.000 px for the rifle
+  at power 0.1 and the launcher at 0.3 and 0.6; the clump arc against the parabola), `mounts::tests`
+  (`a_host_takes_back_exactly_the_matter_it_fires` to 1e-3, `power_scales_the_muzzle_speed_alone`);
+  crates/harness/tests/gpu_emit.rs on the GPU: a blob's 118 particles in the world, mass exact, Σ m v against the
+  books 8.3e-8; blob plus a half-second stream 316 particles, 2.4e-7; a blob lobbed at 45 and 20 degrees: centre
+  within 0.04 px of the arc in flight, landing 1.22 px and 0.44 px from the arc's end (tolerance 2.6 and 3.1 px), on
+  the same tick.
+
+Next: the page (mount.js power and matter rows, control.js arc and keys, gamepad.js d-pad), the browser check in
+tools/, gate, build-web, branch viewers, cmp, the four checks, stills.
