@@ -48,9 +48,7 @@ pub(crate) fn limits(lo: f32, hi: f32, facing: f32) -> [f32; 2] {
 /// An axle: body 2 turns about `anchor2` (its frame) held at `anchor1` (body 1's frame), within `lim` (rad), the two
 /// parts never touching each other.
 pub(crate) fn axle(anchor1: [f32; 2], anchor2: [f32; 2], lim: Option<[f32; 2]>, motor: Option<Motor>) -> RevoluteJointBuilder {
-    let mut j = RevoluteJointBuilder::new()
-        .local_anchor1(Vector::new(anchor1[0], anchor1[1]))
-        .local_anchor2(Vector::new(anchor2[0], anchor2[1]));
+    let mut j = RevoluteJointBuilder::new().local_anchor1(Vector::new(anchor1[0], anchor1[1])).local_anchor2(Vector::new(anchor2[0], anchor2[1]));
     if let Some(l) = lim {
         j = j.limits(l);
     }
@@ -84,12 +82,159 @@ pub(crate) fn slider(axis: [f32; 2], anchor1: [f32; 2], anchor2: [f32; 2], lim: 
 
 /// A weld: the two parts held as one at `anchor1` / `anchor2` (each in its own body's frame), not touching each other.
 pub(crate) fn weld(anchor1: [f32; 2], anchor2: [f32; 2]) -> FixedJointBuilder {
-    FixedJointBuilder::new()
-        .local_anchor1(Vector::new(anchor1[0], anchor1[1]))
-        .local_anchor2(Vector::new(anchor2[0], anchor2[1]))
-        .contacts_enabled(false)
+    FixedJointBuilder::new().local_anchor1(Vector::new(anchor1[0], anchor1[1])).local_anchor2(Vector::new(anchor2[0], anchor2[1])).contacts_enabled(false)
 }
 
 /// The gun layer's loop on the tank and the placed turret: stiff enough to hold the gun's weight about the trunnion
 /// within a fraction of a degree. ESTIMATE, a 4 Hz loop well damped.
 pub(crate) const LAYER: Servo = Servo { hz: 4.0, damping_ratio: 0.9 };
+
+/// A machine described by data: its parts, the joints between them, and its drive, every figure the whole machine's.
+/// The drawing is laid out facing +x in the machine's frame: x forward from its rear, y up from the ground under it at
+/// rest, metres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MachineSpec {
+    pub kind: &'static str,
+    /// The machine's depth across the slice, m (its tyres' width on the ground, both sides): the slice carries
+    /// s / depth_m of it.
+    pub depth_m: f64,
+    /// The first part is the chassis: the vehicle's hull, what the drive and the selector follow.
+    pub parts: Vec<PartSpec>,
+    pub joints: Vec<JointSpec>,
+    pub drive: DriveSpec,
+    /// The drawing's length scale (ADR 0107): 1 for the real machine, b for the toy one `at_scale(b)` makes.
+    pub k: f32,
+}
+
+/// One part: a pixel body of `mass_kg` spread evenly over its drawing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartSpec {
+    pub name: String,
+    pub mass_kg: f64,
+    /// Its colliders' Coulomb friction coefficient against anything, the least of the two taken.
+    pub friction: f32,
+    pub shapes: Vec<Shape>,
+}
+
+/// A piece of a part's drawing, in the machine's frame, of a material of the table. `solid`, it is also a collider;
+/// otherwise drawn and weighed only.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shape {
+    pub form: Form,
+    pub material: String,
+    pub solid: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Form {
+    /// x0, y0, x1, y1.
+    Rect([f32; 4]),
+    /// Centre x, y and radius.
+    Disc([f32; 3]),
+    /// A convex polygon's corners, counter-clockwise.
+    Poly(Vec<[f32; 2]>),
+}
+
+/// A joint between part `a` (the one it hangs from) and part `b`, at `at` in the machine's frame.
+#[derive(Clone, Debug, PartialEq)]
+pub struct JointSpec {
+    pub a: String,
+    pub b: String,
+    pub at: [f32; 2],
+    pub kind: JointKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum JointKind {
+    /// Held as one until it carries more than `strength_n` (the whole machine's, N) or the pixels under it are struck.
+    Weld { strength_n: f64 },
+    /// `b` is a driven wheel on an axle at its centre.
+    Wheel,
+    /// `b` is laid on an axle by a position servo, as a gun is (the vehicle's lay): the one arm a machine has.
+    Arm(ArmSpec),
+}
+
+/// A laid arm: its limits from the drawn pose, rad (the drawing is its zero), how fast its layer moves it, rad/s, its
+/// servo on the inertia it carries about the axle, the most torque it has, N m (the whole machine's), and its reach
+/// from the axle along the part's x, m (the vehicle's `barrel_m`: where the selector's sight starts).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ArmSpec {
+    pub min_rad: f32,
+    pub max_rad: f32,
+    pub rate_rad_s: f32,
+    pub servo: Servo,
+    pub max_torque_nm: f64,
+    pub reach_m: f32,
+}
+
+/// The drive, as the tank's (vehicle.rs `drive_law`) on wheels: the engine's power through the driveline toward the
+/// throttle's speed, at most the lowest gear's pull, less the tyres' rolling resistance; off the throttle the brakes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DriveSpec {
+    pub power_w: f64,
+    pub driveline_eff: f64,
+    pub governed_m_s: f64,
+    pub reverse_m_s: f64,
+    /// The most the wheels can pull in the lowest gear, a fraction of the weight.
+    pub max_tractive: f64,
+    /// The tyres' rolling resistance on hard ground, a fraction of the weight.
+    pub rolling: f64,
+    /// The most the brakes hold, a fraction of the weight.
+    pub brake: f64,
+}
+
+impl MachineSpec {
+    /// The machine taken by length factor `b` by the scale laws of the tank's `at_scale` (ADR 0107): lengths b, masses
+    /// b^3, speeds sqrt(b), rates and frequencies 1/sqrt(b), power b^3.5, forces b^3, torques b^4. At b = 1, unchanged.
+    pub fn at_scale(&self, b: f32) -> MachineSpec {
+        let (l, m, v) = (f64::from(b), f64::from(b).powi(3), f64::from(b).sqrt());
+        let len = |p: [f32; 2]| [p[0] * b, p[1] * b];
+        let parts = self
+            .parts
+            .iter()
+            .map(|p| PartSpec {
+                mass_kg: p.mass_kg * m,
+                shapes: p
+                    .shapes
+                    .iter()
+                    .map(|s| Shape {
+                        form: match &s.form {
+                            Form::Rect(r) => Form::Rect(r.map(|q| q * b)),
+                            Form::Disc(d) => Form::Disc(d.map(|q| q * b)),
+                            Form::Poly(c) => Form::Poly(c.iter().map(|q| len(*q)).collect()),
+                        },
+                        ..s.clone()
+                    })
+                    .collect(),
+                ..p.clone()
+            })
+            .collect();
+        let joints = self
+            .joints
+            .iter()
+            .map(|j| JointSpec {
+                at: len(j.at),
+                kind: match j.kind {
+                    JointKind::Weld { strength_n } => JointKind::Weld { strength_n: strength_n * m },
+                    JointKind::Wheel => JointKind::Wheel,
+                    JointKind::Arm(a) => JointKind::Arm(ArmSpec {
+                        rate_rad_s: a.rate_rad_s / v as f32,
+                        servo: Servo { hz: a.servo.hz / v, ..a.servo },
+                        max_torque_nm: a.max_torque_nm * m * l,
+                        reach_m: a.reach_m * b,
+                        ..a
+                    }),
+                },
+                ..j.clone()
+            })
+            .collect();
+        let d = self.drive;
+        let drive = DriveSpec { power_w: d.power_w * m * v, governed_m_s: d.governed_m_s * v, reverse_m_s: d.reverse_m_s * v, ..d };
+        MachineSpec { depth_m: self.depth_m * l, parts, joints, drive, k: self.k * b, ..self.clone() }
+    }
+
+    /// The whole machine's mass, kg.
+    pub fn mass_kg(&self) -> f64 {
+        self.parts.iter().map(|p| p.mass_kg).sum()
+    }
+}

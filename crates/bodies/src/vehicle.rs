@@ -154,7 +154,7 @@ const BUMP: f32 = 0.30;
 /// clear of level ground and meet only a step, a ditch's far side or the ground when the suspension bottoms.
 const RUN_LOW: f32 = SHOE_H + 0.12;
 /// The least speed the engine's force is taken at, m/s: below it the force is Coulomb's to give, not the power's.
-const V_FLOOR: f64 = 0.1;
+pub(crate) const V_FLOOR: f64 = 0.1;
 /// Grain layer under a shoe that takes a loose-ground reaction, pixels deep. ESTIMATE: the shear band under a track
 /// is a few grain-scale cells; two pixels.
 const LAYER_PX: f32 = 2.0;
@@ -258,7 +258,7 @@ pub(crate) struct Drawing<'a> {
     pub at: &'a dyn Fn(f32, f32) -> u16,
 }
 
-fn in_poly(p: &[[f32; 2]], x: f32, y: f32) -> bool {
+pub(crate) fn in_poly(p: &[[f32; 2]], x: f32, y: f32) -> bool {
     let mut inside = false;
     let n = p.len();
     for i in 0..n {
@@ -270,7 +270,7 @@ fn in_poly(p: &[[f32; 2]], x: f32, y: f32) -> bool {
     inside
 }
 
-fn in_disc(c: [f32; 3], x: f32, y: f32) -> bool {
+pub(crate) fn in_disc(c: [f32; 3], x: f32, y: f32) -> bool {
     (x - c[0]).hypot(y - c[1]) <= c[2]
 }
 
@@ -824,6 +824,7 @@ fn drive_law(v: &Vehicle, speed: f32, load_n: f32) -> (f32, f32) {
 pub(crate) struct Hooks<'a> {
     pub seams: crate::seams::Seams<'a>,
     pub belts: &'a HashMap<ColliderHandle, Belt>,
+    pub tyres: &'a HashMap<ColliderHandle, f32>,
 }
 
 impl Hooks<'_> {
@@ -869,6 +870,9 @@ impl Hooks<'_> {
 impl PhysicsHooks for Hooks<'_> {
     fn modify_solver_contacts(&self, c: &mut ContactModificationContext) {
         self.seams.modify_solver_contacts(c);
+        if let Some((r, first)) = self.tyres.get(&c.collider1).map(|r| (*r, true)).or_else(|| self.tyres.get(&c.collider2).map(|r| (*r, false))) {
+            return crate::machine_tyre::ride(self.seams.world, self.seams.pixel_m, c, first, r);
+        }
         let (belt, first) = match (self.belts.get(&c.collider1), self.belts.get(&c.collider2)) {
             (Some(b), None) => (*b, true),
             (None, Some(b)) => (*b, false),

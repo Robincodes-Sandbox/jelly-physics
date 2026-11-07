@@ -9,9 +9,12 @@ mod edit;
 mod hit;
 mod late;
 mod machine;
-mod mask;
+mod machine_build;
+mod machine_drive;
 #[cfg(test)]
 mod machine_tests;
+mod machine_tyre;
+mod mask;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;
@@ -21,6 +24,8 @@ mod vehicle;
 pub use damage::Damage;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use hit::Hit;
+pub use machine::{ArmSpec, DriveSpec, Form, JointKind, JointSpec, MachineSpec, PartSpec, Servo, Shape};
+pub use machine_drive::{Intent, MachineState};
 pub use mask::{Mask, MassProps, Rect, rects};
 pub use turret::{TURRET, TurretSpec};
 pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
@@ -117,6 +122,11 @@ pub struct Bodies {
     vehicles: Vec<vehicle::Vehicle>,
     belts: HashMap<ColliderHandle, vehicle::Belt>,
     pending: Vec<(u32, [f32; 2])>,
+    /// Machines (machine.rs, pixel-game-4#272): each one's wheels, welds and intent, and the hosts laid to an angle.
+    machines: Vec<machine_drive::Machine>,
+    lay_to: HashMap<u32, f32>,
+    /// The machines' wheel colliders and their rolling radii, m (machine_tyre.rs).
+    tyres: HashMap<ColliderHandle, f32>,
 }
 
 impl Default for Bodies {
@@ -134,6 +144,9 @@ impl Default for Bodies {
             vehicles: Vec::new(),
             belts: HashMap::new(),
             pending: Vec::new(),
+            machines: Vec::new(),
+            lay_to: HashMap::new(),
+            tyres: HashMap::new(),
         }
     }
 }
@@ -430,6 +443,7 @@ impl Bodies {
         p.max_ccd_substeps = settings.bodies.max_ccd_substeps as usize;
         self.mark_bullets(s, dt);
         self.world.gravity = Vector::new(0.0, -settings.gravity_m_s2);
+        self.drive_machines(dt);
         self.drive_vehicles(dt);
         for b in &mut self.bodies {
             if let Some(path) = &mut b.path {
@@ -440,7 +454,7 @@ impl Bodies {
                 }
             }
         }
-        let hooks = vehicle::Hooks { seams: seams::Seams { world, pixel_m: s }, belts: &self.belts };
+        let hooks = vehicle::Hooks { seams: seams::Seams { world, pixel_m: s }, belts: &self.belts, tyres: &self.tyres };
         self.world.step_with_events(&hooks, &());
         self.fresh.clear();
         for h in self.forced.drain(..) {
