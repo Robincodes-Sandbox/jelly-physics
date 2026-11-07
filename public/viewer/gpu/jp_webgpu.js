@@ -543,7 +543,7 @@ export class GpuView {
     /**
      * The machines in the world as JSON, for the page and the checks: id, the intent, the drive's pull, N, each
      * wheel's turn on the chassis, rad/s, each weld's load, N, how many welds and how many broken, and the arm's
-     * ordered and actual angles, degrees (null without an arm).
+     * ordered and actual angles, degrees (null without an arm), and the body ids of the parts whose welds broke.
      * @returns {string}
      */
     machines() {

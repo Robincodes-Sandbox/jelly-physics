@@ -23,9 +23,10 @@ const TANKFIELD = [
   // The placed gun stands bolted on the flat top between the grade and the ditch (x 169 to 199, 34 high), centred, not on
   // the ditch or the grade it would straddle (Robin, 6 Nov).
   ['turret', null, 184, 34, -1],
-  // A machine of data/machines.toml (pixel-game-4#272): the Loader on the flat between the ditch and the sand pit, its
-  // bucket over the ditch, its back clear of where the far tank stops in tools/tank-check.mjs.
-  ['machine', 'Loader', 231, 34, -1],
+  // A machine of data/machines.toml (pixel-game-4#272): the Loader on the flat between the ditch and the sand pit, facing
+  // the pit (#285: tools/traction-check.mjs drives it in, scoops and backs out), its back at the ditch's edge and its
+  // bucket over the sand, clear of where the far tank stops in tools/tank-check.mjs.
+  ['machine', 'Loader', 232, 34, 1],
 ];
 
 // The machine yard (pixel-game-4#272), for the x10 world: 24 m of flat, then a 25% grade 3 m high, then flat, and the

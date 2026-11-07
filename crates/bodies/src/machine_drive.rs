@@ -84,6 +84,8 @@ pub struct MachineState {
     pub weld_n: Vec<f32>,
     pub welds: usize,
     pub broken: usize,
+    /// The parts whose welds broke, body ids (#284: each meets its machine once clear of it, parting.rs).
+    pub freed: Vec<u32>,
     /// The arm's ordered angle and its joint's angle now, rad from the drawn pose.
     pub arm: Option<(f32, f32)>,
 }
@@ -125,6 +127,7 @@ impl Bodies {
             weld_n: m.weld_n.clone(),
             welds: m.welds.len(),
             broken: m.welds.iter().filter(|w| w.joint.is_none()).count(),
+            freed: m.welds.iter().filter(|w| w.joint.is_none()).map(|w| w.b).collect(),
             arm,
         })
     }
