@@ -1,21 +1,24 @@
-// The match in the viewer (pixel-game-4#273, #274, ADR 0111), checked from recorded data on the tankfield start:
-//   default    nothing seated, the game in real time, the hosts the page's alone
-//   CPU v CPU  in turns: the turns alternate, every turn fires and settles within the cap, the CPU's shots land near
+// The match in the viewer (pixel-game-4#273, #274, ADR 0111), checked from recorded data:
+//   default    on the tankfield, nothing seated, the game in real time, the hosts the page's alone
+//   panel      on the tankfield, the placed turret offered as a seat, out of the match unless put in
+//   CPU v CPU  on the duel start (the tankfield without the turret, which stands across every line the tanks can lay
+//              at each other) in turns: the turns alternate, every turn fires and settles within the cap, the CPU's shots land near
 //              the other tank (the landing's distance from its centre, m), health falls, and the match ends with a winner
-//   player     in turns against the CPU: on the player's turn the CPU holds (no shot), the player fires with F, the
+//   player     on the tankfield, in turns against the CPU: on the player's turn the CPU holds (no shot), the player fires with F, the
 //              turn passes; on the CPU's turn the player's F fires nothing and the CPU fires
 // Prints the series as JSON lines and a verdict; non-zero on any miss. With a directory, stills there.
-// node tools/cpu-loop-check.mjs [url] [still dir]
+// node tools/cpu-loop-check.mjs [viewer url, no start] [still dir]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
-const url = process.argv[2] || 'https://pixel-game-4.projects.localhost/b/cpu-loop/?start=tankfield';
+const url = process.argv[2] || 'https://pixel-game-4.projects.localhost/b/cpu-loop/';
 const stills = process.argv[3] ?? '';
 if (stills) mkdirSync(stills, { recursive: true });
 // The pixel, m: the reference 1.5 cm at the page's scale (viewer.js GAME_SCALE when the URL names none).
 const PIXEL_M = 0.015 * Number(new URL(url).searchParams.get('scale') ?? 2.5);
+const at = (q) => url + (url.includes('?') ? '&' : '?') + q;
 // The CPU's error for the CPU-v-CPU match, m, and how far off its landings may be on the median, m: its error at the
 // target with the tank's own size (a ~2 m toy tank; a shot into its turret or hull counts).
 const ERR_M = 0.3;
@@ -42,7 +45,7 @@ const still = async (name) => { if (stills) await page.screenshot({ path: `${sti
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
 
 const load = async (q) => {
-  await page.goto(url + q);
+  await page.goto(at(q));
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   await page.waitForFunction(() => jpControl.keys().filter((k) => k.kind === 'tank').length >= 2, null, { timeout: 15000 });
@@ -51,12 +54,14 @@ const load = async (q) => {
 
 try {
   // Real time is the default: nothing seated.
-  await load('');
+  await load('start=tankfield');
   const s0 = await state();
   check('by default real time, nothing seated', s0?.mode === 'realtime' && s0.seats.length === 0, { mode: s0?.mode, seats: s0?.seats.length });
+  const offered = await page.evaluate(() => [...document.querySelectorAll('.match select[data-k="tank"]')].map((e) => [e.parentElement.firstChild.textContent.trim(), e.value]));
+  check('the panel seats the turret too, out of the match by default', offered.length === 3 && offered[2][1] === 'off' && offered.slice(0, 2).every((o) => o[1] === 'player'), offered);
 
   // CPU against CPU in turns, sampled to the end.
-  await load(`&play=turns&cpu=1,2&cpuerr=${ERR_M}`);
+  await load(`start=duel&play=turns&cpu=1,2&cpuerr=${ERR_M}`);
   const rows = [];
   let s = await state();
   check('both tanks seated, the CPU, in turns', s.mode === 'turns' && s.seats.length === 2 && s.seats.every((q) => q.ctl === 'cpu'), s.seats.map((q) => q.ctl));
@@ -101,7 +106,7 @@ try {
   check('the banner names the winner', /wins/.test(banner), banner);
 
   // The player against the CPU: Tank 1 the player's, Tank 2 the CPU's.
-  await load('&play=turns&cpu=2');
+  await load('start=tankfield&play=turns&cpu=2');
   s = await state();
   const [p1, c2] = s.seats.map((q) => q.host);
   check('Tank 1 the player, Tank 2 the CPU', s.seats[0].ctl === 'player' && s.seats[1].ctl === 'cpu', s.seats.map((q) => q.ctl));
