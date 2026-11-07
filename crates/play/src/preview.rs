@@ -215,12 +215,41 @@ pub fn lead_shot(f: &Flight, nade: bool) -> Option<([f32; 2], [f32; 2])> {
     if nade { f.nades.first().map(|n| ([n.x, n.y], n.v)) } else { f.rounds.first().map(|r| ([r.x, r.y], r.v)) }
 }
 
-/// Where a shot that went from `from` at `v` (before the tick's gravity) to `to` (`None`: gone) in one tick of `dt`
-/// ended, and whether it met something: matter on the line it flew; or, if it `stopped` (met something, burst,
-/// retired), matter on the line it would have flown, else where it stopped, met if it is still there (a contact the
-/// world was asked to take), not if it is gone (a burst in the air, out of the world). `None` while it flies on.
-pub fn landing(m: &impl Matter, from: [f32; 2], v: [f32; 2], to: Option<[f32; 2]>, stopped: bool, dt: f32) -> Option<([f32; 2], bool)> {
-    if let Some(p) = first_matter(m, from, to.unwrap_or(from)) {
+/// The first point from `from` to `to` (world pixels) holding matter, or a body not of `host`'s (whose bodies the
+/// shot passes), marched at `MARCH_PER_PX` a pixel.
+pub fn first_stop(m: &impl Matter, from: [f32; 2], to: [f32; 2], host: Option<u32>) -> Option<[f32; 2]> {
+    let len = (to[0] - from[0]).hypot(to[1] - from[1]);
+    let n = ((len * MARCH_PER_PX).ceil() as usize).clamp(1, MARCH_MAX);
+    let (w, h) = m.size();
+    (0..=n).map(|k| lerp(from, to, k as f32 / n as f32)).find(|p| {
+        let (x, y) = (p[0].floor() as i32, p[1].floor() as i32);
+        let matter = x >= 0 && y >= 0 && x < w && y < h && m.at(x, y).kind != Kind::Empty;
+        matter || m.body_hit(p[0], p[1]).is_some_and(|b| host.is_none() || b.host != host)
+    })
+}
+
+/// `to` held to the world's box along the line from `from` (inside it): where a shot leaving the world leaves it.
+fn clip(m: &impl Matter, from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
+    let (w, h) = m.size();
+    let mut f = 1.0f32;
+    for (a, b, hi) in [(from[0], to[0], w as f32), (from[1], to[1], h as f32)] {
+        if b < 0.0 && a > b {
+            f = f.min(a / (a - b));
+        }
+        if b > hi && b > a {
+            f = f.min((hi - a) / (b - a));
+        }
+    }
+    lerp(from, to, f.clamp(0.0, 1.0))
+}
+
+/// Where a shot of `host`'s that went from `from` at `v` (before the tick's gravity) to `to` (`None`: gone) in one
+/// tick of `dt` ended, and whether it met something: matter or another's body on the line it flew; or, if it
+/// `stopped` (met something, burst, retired), on the line it would have flown, else where it stopped, met if it is
+/// still there (a contact the world was asked to take); gone without meeting anything (a burst in the air, out of
+/// the world), the end of that line held to the world, not met. `None` while it flies on.
+pub fn landing(m: &impl Matter, from: [f32; 2], v: [f32; 2], to: Option<[f32; 2]>, stopped: bool, host: Option<u32>, dt: f32) -> Option<([f32; 2], bool)> {
+    if let Some(p) = first_stop(m, from, to.unwrap_or(from), host) {
         return Some((p, true));
     }
     if !stopped {
@@ -228,7 +257,10 @@ pub fn landing(m: &impl Matter, from: [f32; 2], v: [f32; 2], to: Option<[f32; 2]
     }
     let s = m.pixel_m();
     let free = [from[0] + v[0] * dt / s, from[1] + (v[1] - m.gravity_m_s2() * dt) * dt / s];
-    Some(first_matter(m, from, free).map_or(to.map_or((from, false), |p| (p, true)), |p| (p, true)))
+    Some(match (first_stop(m, from, free, host), to) {
+        (Some(p), _) | (None, Some(p)) => (p, true),
+        (None, None) => (clip(m, from, free), false),
+    })
 }
 
 impl Play {
@@ -260,7 +292,7 @@ impl Play {
             arc.t_s = tick as f32 * dt;
             let to = lead_shot(&flight, nade).map(|(x, _)| x);
             let contacted = flight.nades.first().and_then(|n| n.object.as_ref()).is_some_and(|p| p.contacted);
-            if let Some((p, hit)) = landing(m, from, v, to, ghost.touched || contacted || to.is_none(), dt) {
+            if let Some((p, hit)) = landing(m, from, v, to, ghost.touched || contacted || to.is_none(), host, dt) {
                 (arc.end, arc.hit) = (p, hit);
                 if p != from {
                     arc.points.push(p);

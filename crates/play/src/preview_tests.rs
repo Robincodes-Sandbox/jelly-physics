@@ -84,7 +84,7 @@ fn shot_and_preview(play: &mut Play, m: &mut Floor, row: usize, at: (f32, f32), 
             _ => false,
         });
         let contacted = play.flight.nades.first().and_then(|n| n.object.as_ref()).is_some_and(|p| p.contacted);
-        if let Some((p, hit)) = landing(m, from, v, to, met || contacted || to.is_none(), dt) {
+        if let Some((p, hit)) = landing(m, from, v, to, met || contacted || to.is_none(), None, dt) {
             assert!(hit, "the shot burst or left at {p:?}");
             return (p, arc);
         }
@@ -143,4 +143,16 @@ fn the_matter_arc_is_the_parabola_in_the_grid() {
             assert!((dragged.end[0] - from[0]).abs() < (x_exact - from[0]).abs(), "drag above {deg}");
         }
     }
+}
+
+/// A round fired up out of the world at full power: the arc ends on the world's edge, not met, and is drawn there.
+#[test]
+fn a_shot_leaving_the_world_ends_on_its_edge() {
+    let mut play = Play::new(3).unwrap();
+    play.at_scale(10.0).unwrap();
+    let m = floor(0.15);
+    let row = guns::index(&play.guns, "rifle").unwrap();
+    let arc = play.preview(&m, row, (100.0, 60.0), 60f32.to_radians(), 1.0, None, 1.0 / 60.0);
+    let on_edge = (arc.end[1] - m.h as f32).abs() < 1.0 || (arc.end[0] - m.w as f32).abs() < 1.0;
+    assert!(!arc.hit && on_edge && arc.points.len() >= 2, "ended at {:?} after {} points, hit {}", arc.end, arc.points.len(), arc.hit);
 }
