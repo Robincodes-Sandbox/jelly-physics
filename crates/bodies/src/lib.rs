@@ -10,6 +10,8 @@ mod hit;
 mod late;
 mod mask;
 #[cfg(test)]
+mod machine_tests;
+#[cfg(test)]
 mod rolling_tests;
 mod seams;
 mod turret;
