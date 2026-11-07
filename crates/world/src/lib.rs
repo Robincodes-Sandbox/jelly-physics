@@ -10,7 +10,7 @@ mod save;
 pub mod zoom;
 
 pub use band::Band;
-pub use chunk::{CHUNK_SIZE, Chunk, ChunkKey, FLAG_ANCHORED, FLAG_SETTLED};
+pub use chunk::{CHUNK_SIZE, Chunk, ChunkKey, FLAG_ANCHORED, FLAG_HELD, FLAG_LAID, FLAG_SETTLED};
 pub use particles::{Particles, Spawn};
 
 use jp_base::hash::StateHasher;

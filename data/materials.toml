@@ -435,6 +435,7 @@ temperature_c = 20.0
 impact_pa = 25.0e6
 crater_pa = 5.0e6
 debris = "sand"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "sand at rest as ground, a little denser than loose; struck, it breaks into sand (ADR 0064); impact_pa tuned so a rifle round buries itself about 30 cm, as in sandbags; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -452,6 +453,7 @@ temperature_c = 20.0
 impact_pa = 30.0e6
 crater_pa = 6.0e6
 debris = "loose soil"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "soil at rest as ground, a little denser than loose; struck, it breaks into soil (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -469,6 +471,7 @@ temperature_c = 20.0
 impact_pa = 35.0e6
 crater_pa = 7.0e6
 debris = "turf"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 source = "turf at rest as ground, a little denser than loose; struck, it breaks into turf (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
 [[material]]
@@ -486,6 +489,7 @@ temperature_c = 20.0
 impact_pa = 50.0e6
 crater_pa = 9.0e6
 debris = "gravel"
+loosens = true         # cut off from its hold it falls as the grain it is packed from, and only what is under it holds it (pixel-game-4#224)
 sparks_per_hit = 0.4   # mean glowing flecks a 5.56 round's whole energy throws (#206): quartz pebbles in packed fines: now and then a spark (Robin, 6 Nov 2026, #206; NIOSH RI 7713)
 source = "gravel at rest as ground, a little denser than loose; struck, it breaks into gravel (ADR 0064); impact_pa tuned for feel; crater_pa set so a 32 g surface burst digs a bowl about 0.3 m across, 0.9 m/kg^(1/3) (cube-root crater scaling; apparent craters of 0.8 to 1 m/kg^(1/3) across for surface charges in dry soil, from memory, unchecked; pixel-game-4#89)"
 
@@ -779,3 +783,122 @@ conductivity_w_m_k = 0.6
 emissivity = 0.96
 temperature_c = 20.0
 source = "orange juice: water's numbers throughout (docs/adr/draft-mixture.md M2: water's numbers, its colour and absorption), colour and stain game choices; like brine it neither freezes nor boils here, so it never turns into water's ice or steam"
+
+# pixel-game-4#204, ADR 0099: the Twin Peaks mode's two new materials (?twinpeaks: creamed corn, oil, coffee and wood
+# as Douglas fir). Creamed corn has baked beans' shape: the cream is the liquid, the kernels pieces it carries.
+[[material]]
+name = "creamed corn"
+family = "liquid"
+density_kg_m3 = 1080.0
+viscosity_pa_s = 110.0          # at rest; thins under shear to the sheared value below
+viscosity_sheared_pa_s = 2.0
+shear_rate_critical_per_s = 0.18
+shear_exponent = 1
+viscosity_cold_pa_s = 144.0     # at 0 C, the same Arrhenius line as the 20 C value; heated it thins along it
+temperature_cold_c = 0.0
+expansion_per_k = 4.0e-4        # ADR 0074: watery, as baked beans' sauce
+carries = "corn kernel"
+carries_share = 0.3
+colour_rgb = [238, 214, 132]
+deep_rgb = [212, 178, 88]
+absorption_per_m = 300.0        # opaque within a few pixels, as the cream is
+colour_spread = 0.0
+specific_heat_j_kg_k = 3630.0
+conductivity_w_m_k = 0.52
+emissivity = 0.95
+temperature_c = 20.0
+source = "canned cream-style corn: a shear-thinning starchy puree, power law K = 8.5 Pa s^n, n = 0.315 at 190 F (US patent 4990347, Rasmussen et al. 1991, 'typical values for cream style corn'); taken to 20 C by Arrhenius at 9 kJ/mol, inside native corn starch dispersions' 6.4 to 11.5 kJ/mol (Michigan State dissertation via search, not read), a factor 2.0 (my arithmetic): K = 17 Pa s^n, so 82 Pa s at 0.1 /s, 17 at 1 /s and 3.5 at 10 /s; the engine's Cross step (ADR 0077) fitted over 0.1 to 10 /s, rest 110 Pa s, sheared 2 Pa s, critical 0.18 /s, exponent 1: 71, 18.5 and 3.9 Pa s at those rates, within 15 percent of the power law; the same line gives 144 Pa s at 0 C; no yield stress modelled, so a heap creeps where the real paste stands; density 1080 kg/m3 and c 3630 J/kg K by Choi and Okos (1986) from USDA FoodData Central 11174, water 78.7, carbohydrate 18.1, protein 1.7, fat 0.4 g per 100 g (my arithmetic); k mostly water's, an estimate, unchecked; 0.3 of the pour's pixels as kernel pieces, an estimate of what shows in a bowl, unchecked (ADR 0099)"
+
+[[material]]
+name = "corn kernel"
+family = "granular"
+density_kg_m3 = 1090.0
+friction_angle_deg = 24.0  # smooth wet skins, as the bean
+cohesion_pa = 0.0
+youngs_modulus_pa = 1.0e6  # cooked kernel, soft, as the bean
+poisson_ratio = 0.4
+permeability_m2 = 8.0e-8   # pixel-game-4#160: Kozeny-Carman as the bean's, 9 mm pieces at porosity 0.4
+colour_rgb = [236, 176, 34]
+colour_spread = 0.10
+specific_heat_j_kg_k = 3560.0
+conductivity_w_m_k = 0.5
+emissivity = 0.95
+temperature_c = 20.0
+source = "sweet corn kernel, cooked: about 1 cm by 0.8 cm, here two 1.5 cm pixels held as one piece (ADR 0086, 0099), three times a kernel's length as a bean piece is twice and a half a bean's; density 1090 kg/m3 and c 3560 J/kg K by Choi and Okos from raw yellow sweet corn's composition (USDA FoodData Central 11167, water 76, carbohydrate 18.7, protein 3.3, fat 1.4 g per 100 g, from memory, unchecked), so a kernel barely sinks in the cream; friction and stiffness as the bean's, guessed"
+
+[[material]]
+name = "coffee"
+family = "liquid"
+density_kg_m3 = 973.0
+expansion_per_k = 4.7e-4   # ADR 0074: water's secant from 85 to 20 C, 968.6 to 998.2 kg/m3
+viscosity_pa_s = 0.00033
+colour_rgb = [150, 92, 46]
+deep_rgb = [34, 19, 10]
+absorption_per_m = 120.0   # dark within a pixel or two; amber where it is thin
+colour_spread = 0.0
+specific_heat_j_kg_k = 4200.0
+conductivity_w_m_k = 0.67
+emissivity = 0.96
+temperature_c = 85.0       # poured hot, the rest at the 20 C ambient (as lava's 1150 C)
+boil_c = 100.0
+vapour_latent_j_kg = 2.257e6
+vapour = "steam"
+source = "brewed black coffee, about 1.3 percent dissolved solids (SCA brewing range 1.15 to 1.45 percent, from memory, unchecked), so water's properties at 85 C: 968.6 kg/m3 (CRC density of water) and about 4 kg/m3 for the solids (my estimate, unchecked), 0.33 mPa s, c 4200 J/kg K, k 0.67 W/m K (water at 85 C, IAPWS values from memory, unchecked); poured at 85 C, a fresh pot's serving temperature, about 80 to 85 C as surveys of coffee serving temperature report (from memory, unchecked); boils at 100 C to steam with water's latent heat; does not freeze, the phase pair would need its own frozen row; absorption chosen for the look, not measured"
+
+# pixel-game-4#252: the Twin Peaks mode's oil place, "scorched engine oil" (the Log Lady's jar, season 2 finale; the
+# Lodge entrance in Glastonbury Grove). Used motor oil of SAE 30 grade, a row of its own: oil is kerosene thin and crude
+# 0.5 Pa s, and neither is an engine oil.
+[[material]]
+name = "engine oil"
+family = "liquid"
+density_kg_m3 = 880.0
+expansion_per_k = 7.0e-4   # ADR 0074: mineral oil 7 to 9e-4 /K
+viscosity_pa_s = 0.2
+colour_rgb = [34, 26, 18]
+deep_rgb = [8, 6, 4]
+absorption_per_m = 60.0    # used oil is near black within a few pixels
+colour_spread = 0.0
+specific_heat_j_kg_k = 1900.0
+conductivity_w_m_k = 0.14
+emissivity = 0.9
+temperature_c = 20.0
+source = "used SAE 30 motor oil: density 860 to 885 kg/m3 across new and used engine-oil blends measured from -10 to 60 C (Acta Universitatis Agriculturae et Silviculturae Mendelianae Brunensis, Jan 2013, https://actavia.mendelu.cz/pdfs/acu/2013/01/14.pdf, abstract read), 880 taken; SAE 30 is about 100 mPa s at 40 C and 10 to 12 at 100 C (num8ers.com viscosity conversion page via search), and a mineral oil roughly doubles in viscosity from 40 to 25 C (my estimate, unchecked), so 0.2 Pa s; c 1900 J/kg K, k 0.14 W/m K and emissivity as crude's, mineral-oil handbook values from memory, unchecked; colour black-brown as used oil, for the look; no boiling or burning modelled (a lubricant's flash point is above 200 C, vapour constants unchecked), so it does not light; the lore name is scorched engine oil (pixel-game-4#252)"
+
+# pixel-game-4#252: the Twin Peaks mode's "purple sea" (The Return, Part 3). Water's constants with a dark, desaturated
+# plum look, so the normal game's water is untouched. No frozen pair (ice is water's own row).
+[[material]]
+name = "purple sea"
+family = "liquid"
+density_kg_m3 = 1000.0
+expansion_per_k = 4.5e-4
+viscosity_pa_s = 0.001
+colour_rgb = [70, 52, 82]
+deep_rgb = [18, 12, 26]
+absorption_per_m = 1.6
+colour_spread = 0.0
+specific_heat_j_kg_k = 4186.0
+conductivity_w_m_k = 0.6
+emissivity = 0.96
+temperature_c = 20.0
+boil_c = 100.0
+vapour_latent_j_kg = 2.257e6
+vapour = "steam"
+source = "water's constants (the water row above: 1000 kg/m3, 0.001 Pa s, c 4186 J/kg K, k 0.6 W/m K, boils to steam at 100 C), for a sea that is physically water; the colour is a dark desaturated plum, chosen for the look (Robin, 6 Nov: liminally purple, sort of darkly tinted), not measured; no freezing modelled (pixel-game-4#252)"
+
+# pixel-game-4#252: the Twin Peaks mode's steam. Poured, it is not matter: the live pour (live/edit.rs `pour_steam`)
+# puts water vapour straight into the air's steam slot, so this row only gives the palette an identity and a swatch.
+# It is never spawned as particles and is not on any other palette.
+[[material]]
+name = "steam"
+family = "liquid"
+density_kg_m3 = 0.598
+viscosity_pa_s = 0.00001
+colour_rgb = [200, 205, 215]
+deep_rgb = [150, 156, 170]
+absorption_per_m = 1.0
+colour_spread = 0.0
+specific_heat_j_kg_k = 2010.0
+conductivity_w_m_k = 0.025
+emissivity = 0.9
+temperature_c = 100.0
+source = "water vapour at 100 C and 1 atm: 0.598 kg/m3, c 2.01 kJ/kg K (steam tables, from memory, unchecked); a palette placeholder only, nothing of this row is ever matter; the pour writes steam mass and its sensible heat into the air grid (pixel-game-4#252)"

@@ -37,7 +37,7 @@ use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
 pub use live::{
     BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing,
-    ViewPixels, clump,
+    SpawnMarks, ViewPixels, clump,
 };
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
@@ -187,7 +187,8 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
     let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
     for (k, ch) in world.chunks() {
         for (i, &m) in ch.material.iter().enumerate() {
-            if table.family(MaterialId(m)) == Some(Family::Solid) {
+            // A hung shape's grains (ADR 0106) are anchored ground of a loose row.
+            if table.family(MaterialId(m)) == Some(Family::Solid) || ch.flags[i] & jp_world::FLAG_ANCHORED != 0 {
                 let (x, y) = (k.x * CHUNK_SIZE + i as i32 % CHUNK_SIZE, k.y * CHUNK_SIZE + i as i32 / CHUNK_SIZE);
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
             }
@@ -308,8 +309,8 @@ impl GpuMatter {
         let mut solid_px = vec![0u32; pw * ph];
         for (y, row) in solid_px.chunks_mut(pw).enumerate() {
             for (x, v) in row.iter_mut().enumerate() {
-                let m = world.material_at(ox_px + x as i32, oy_px + y as i32);
-                *v = u32::from(table.family(m) == Some(Family::Solid));
+                let p = world.pixel(ox_px + x as i32, oy_px + y as i32);
+                *v = u32::from(table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0);
             }
         }
         let solid_cell: Vec<u32> = (0..nc as usize).map(|c| ground::cell(&solid_px, pw, c % nx as usize, c / nx as usize)).collect();

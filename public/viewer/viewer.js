@@ -11,7 +11,7 @@ import * as gamepad from './gamepad.js';
 import * as rings from './wheel.js';
 import * as menu from './menu.js';
 import * as phone from './phone.js';
-import { STARTS, apply } from './starts.js';
+import { STARTS, LAYOUTS, apply } from './starts.js';
 import * as control from './control.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
@@ -20,12 +20,15 @@ import * as hose from './hose.js';
 import * as cursor from './cursor.js';
 import * as film from './frames.js';
 import * as backdrop from './backdrop.js';
+import * as twin from './twinpeaks.js';
+import * as namecard from './namecard.js';
 import * as icons from './icons.js';
 import { tiles } from './tiles.js';
 import { slider } from './slider.js';
 import { dropdown } from './dropdown.js';
 import { Guns } from './guns.js';
 import { watts } from './laser.js';
+import * as shapes from './shapes.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -76,6 +79,9 @@ let simSpent = 0, realSpent = 0;
 let material = 0;
 // The tool mode (tools.js), the material picked in each, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
+if (twin.ON) prefs.scope('twinpeaks');
+// The name card on a pick (#212), the Twin Peaks mode's for now.
+if (twin.ON) namecard.enable();
 const saved = prefs.load();
 hose.init(saved.hose);
 let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', stroke = null, over = null, dirty = true;
@@ -92,7 +98,7 @@ const LEVELS = ['low', 'medium', 'high', 'max'];
 let heatLevel = LEVELS.includes(saved.heatLevel) ? LEVELS.indexOf(saved.heatLevel) : null;
 const levelShare = (view) => { const l = view.tool_levels(); return l[heatLevel ?? l[4]]; };
 // World pixels for the CPU path, canvas pixels (cx, cy, from the top left) for the GPU one.
-const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false };
+const pointer = { x: 0, y: 0, cx: 0, cy: 0, down: false, erase: false, push: false, lx: 0, ly: 0, grab: false, rect: null, inside: false, shape: false };
 
 function materialName(h, id) {
   const ptr = jp.jp_material_name(h, id);
@@ -102,8 +108,9 @@ function materialName(h, id) {
 // The mode's materials. The GPU path takes the thin liquids (ADR 0037) and the grains (ADR 0038), and draws solids
 // as well; a solid drawn there is ground until bodies reach the GPU (ADR 0036). On the CPU path a dropped solid is a
 // body drawn as a rectangle.
-// Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them.
-const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice'];
+// Mercury, baked beans and liquid nitrogen (pixel-game-4#59, #91) are offered there as soon as the table has them;
+// creamed corn and coffee (#204) are Twin Peaks' and have no places in the game's palette.
+const GPU_LIQUIDS = ['water', 'brine', 'oil', 'crude', 'honey', 'tar', 'lava', 'sand', 'gravel', 'soil', 'loam', 'snow', 'ice', 'salt', 'turf', 'mercury', 'baked beans', 'liquid nitrogen', 'foam', 'bromine', 'clerici solution', 'galinstan', 'flour', 'molten glass', 'glass', 'oobleck', 'orange juice', 'creamed corn', 'coffee', 'engine oil', 'purple sea', 'steam'];
 // The palette, one run of tiles keyed 1 to 9 and 0, then shift and the same digits. A place keeps its material in
 // every tool and path. Grains and liquids, and three solids that sit where they are drawn; the line on each is its
 // tile's title, from data/materials.toml. Left out: rock, brick, plaster, sod and the packed and loose variants of
@@ -145,6 +152,9 @@ const FACTS = {
   glass: ['glass', '2500 kg/m³ · melts at 1700 C'], basalt: ['basalt', '2700 kg/m³ · heaps at 40°'], oobleck: ['oobleck', '1240 kg/m³ · stiffens when struck'],
   loam: ['loam', '1250 kg/m³ · heaps at 30°'], 'orange juice': ['juice', '998 kg/m³ · stains orange'],
 };
+// Twin Peaks (twinpeaks.js): its four places and starts replace the game's for the session.
+if (twin.ON) { PLACES.splice(0, PLACES.length, ...twin.PLACES); Object.assign(FACTS, twin.FACTS); Object.assign(STARTS, twin.STARTS); }
+const START_NAMES = twin.ON ? Object.keys(twin.STARTS) : Object.keys(STARTS);
 // A palette button as a list row: the tile, then the short name over its facts. The full name stays the button's
 // only text, for the tools and checks that pick a button by it.
 function listRow(b, url, short, facts) {
@@ -250,17 +260,28 @@ function palette(h, gpuPath) {
     b.onclick = () => {
       if (toolFor(mode, id) !== mode) { choose(mode, id); return; }
       material = picked[mode] = id; dirty = true; for (const x of box.children) x.classList.toggle('on', x === b);
-      $('picked').textContent = name;
+      $('picked').textContent = twin.ON ? short : name;
       $('picked').style.color = c;
       showSize();
+      if (!rebuilding) announce(id);
+      showTemp();
       showWet();
     };
     box.append(b);
-    if (material === id && !b.disabled && toolFor(mode, id) === mode) b.click();
+    if (material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
   });
   // Nothing kept for this tool: water for the hose, the first solid for the pen.
   const fits = (b) => !b.disabled && toolFor(mode, materialId(h, b.textContent)) === mode;
-  if (!box.querySelector('.on')) ([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits))?.click();
+  if (!box.querySelector('.on')) quietly([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits));
+}
+// The palette's own clicks while it is built are not picks, so they show no name card.
+let rebuilding = false;
+function quietly(b) { if (!b) return; rebuilding = true; try { b.click(); } finally { rebuilding = false; } }
+// A pick's name card (namecard.js): the name the list shows in a mode that renames (Twin Peaks), else the row's.
+function announce(id) {
+  if (!pane || !id) return;
+  const n = materialName(pane.h, id);
+  namecard.show(twin.ON ? FACTS[n]?.[0] ?? n : n, document.querySelector('#panes > .pane .view'));
 }
 
 // The charge slider: grams of TNT equivalent for every grenade that carries one, from the engine's ends; kept
@@ -304,6 +325,68 @@ function wetSlider() {
 function showWet() {
   $('wet-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw') && pane.view.holds_water(material));
 }
+
+// The spawn temperature bar (pixel-game-4#198): the temperature C a poured or drawn particle starts at, kept across
+// materials and starts. Its steps are these, kept to what suits the picked material, with the material's own phase
+// points added and marked; one set past its limit changes phase on arrival (water over its boiling point flashes to
+// steam, lava under its solidus lands as rock).
+const TEMPS_C = [-20, -5, 0, 20, 40, 80, 95, 200, 600, 1000, 1400];
+let tempKept = null;
+let tempStops = [];
+function tempFor(m) {
+  const edge = m.boil !== null ? m.boil + 150 : m.melt !== null ? m.melt + 300 : 600;
+  const floor = m.melt !== null && m.melt > 100 ? 20 : m.lo;
+  const stops = [{ c: null, say: `default ${Math.round(m.def)} °C` }];
+  const at = new Map();
+  for (const c of TEMPS_C) if (c >= floor && c <= Math.min(edge, m.hi)) at.set(c, { c, say: c === 20 ? '20 °C' : `${c} °C`, mark: false });
+  const mark = (c, word) => {
+    if (c === null || c < m.lo || c > m.hi) return;
+    const e = at.get(c) ?? { c, say: `${c} °C`, mark: true };
+    e.say = `${c} °C ${word}`;
+    e.mark = true;
+    at.set(c, e);
+  };
+  mark(m.melt, m.freezes ? 'freezes' : 'melts');
+  mark(m.boil, 'boils');
+  return stops.concat([...at.values()].sort((a, b) => a.c - b.c));
+}
+function tempSlider() {
+  const el = $('temp-s');
+  if (!el.dataset.made) { slider(el); el.dataset.made = '1'; el.oninput = () => { tempKept = tempStops[Number(el.value)].c; tempApply(); }; }
+  const m = JSON.parse(pane.view.spawn_marks(material));
+  tempStops = tempFor(m);
+  let i = tempStops.findIndex((s) => s.c === tempKept);
+  if (i < 0) { i = 0; tempKept = null; }
+  el.max = tempStops.length - 1;
+  el.marks = tempStops.flatMap((s, k) => (s.mark ? [k] : []));
+  el.value = i;
+  tempApply();
+}
+function tempApply() {
+  const el = $('temp-s');
+  const s = tempStops[Number(el.value)];
+  // Before the bar is first built (a start on the CPU path, or in a tool without it) there are no stops: the rows' own.
+  if (!s) { pane?.view?.set_spawn_temperature(NaN); return; }
+  $('temp-s-v').textContent = s.c === null ? 'default' : s.say;
+  $('temp-s-v').title = s.say;
+  // Off the bar's tools the spawns are the rows' own.
+  pane?.view?.set_spawn_temperature(!$('temp-set').hidden && s.c !== null ? s.c : NaN);
+}
+function showTemp() {
+  shapes.show(mode === 'draw' && !!pane);
+  $('temp-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw'));
+  if (!$('temp-set').hidden) tempSlider(); else tempApply();
+}
+function stepTemp(d) {
+  if ($('temp-set').hidden) return;
+  const el = $('temp-s');
+  el.value = Math.max(0, Math.min(tempStops.length - 1, Number(el.value) + d));
+  tempKept = tempStops[Number(el.value)].c;
+  tempApply();
+}
+
+// The shape tools' panel (shapes.js), under the temperature bar in draw mode.
+shapes.init(jp, () => ({ pane, material, stroke, tempKept }), () => { dirty = true; });
 
 // Which weapon settings show: the laser's two sliders while the driven host has its beam picked, the charge while it
 // has a fused weapon picked (control.js's `weapon`).
@@ -461,6 +544,7 @@ async function start(bytes) {
   const press = (e, erase, push) => {
     pointer.down = true; pointer.erase = erase; pointer.push = push; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
+    pointer.shape = mode === 'draw' && !erase && !push && shapes.down(pointer.x, pointer.y);
     if (view || mode !== 'drop') return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
     const solid = jp.jp_material_family(h, material) === 0;
@@ -473,11 +557,13 @@ async function start(bytes) {
     canvas.setPointerCapture(e.pointerId);
     press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
   };
-  canvas.onpointermove = (e) => { at(e); dirty = true; };
+  canvas.onpointermove = (e) => { at(e); dirty = true; if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
-  canvas.onpointerleave = () => { pointer.inside = false; dirty = true; };
+  canvas.onpointerleave = () => { pointer.inside = false; dirty = true; shapes.move(null); };
+  canvas.ondblclick = () => shapes.dbl();
   const release = () => {
     if (!pointer.down) return;
+    if (pointer.shape) { shapes.up(pointer.x, pointer.y); pointer.down = false; pointer.shape = false; dirty = true; return; }
     if (pointer.grab) jp.jp_release(h);
     if (pointer.rect) {
       const [x0, y0, x1, y1] = box();
@@ -504,6 +590,7 @@ async function start(bytes) {
   pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
   wetSlider();
   showWet();
+  showTemp();
   // The CPU has no heat (ADR 0074), so its temperature map would be flat grey; pressure works on both paths.
   maps.temp.disabled = !view;
   if (!view && maps.temp.on) maps.temp.on = false;
@@ -521,7 +608,9 @@ async function start(bytes) {
     apply($('start').value, (n) => materialId(h, n),
       (m, x0, y0, x1, y1) => view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1),
       (m, x0, y0, bw, bh) => view ? view.body(m, x0, y0, bw, bh, new Uint8Array(bw * bh).fill(1)) : jp.jp_body(h, m, x0, y0, x0 + bw, y0 + bh), DENSITY,
-      (x, y, f, kind) => view && (kind === 'turret' ? control.turret(view, x, y, f) : control.tank(view, x, y, f)));
+      (x, y, f, kind) => view && (kind === 'turret' ? control.turret(view, x, y, f) : control.tank(view, x, y, f)),
+      (m, x0, y0, bw, bh, stroke, period) => view && view.paddle(m, x0, y0, bw, bh, stroke, period),
+      (n) => view ? view.layout(n) : jp.jp_layout(h, LAYOUTS.indexOf(n)));
   }
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
   $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE); if (!view) draw();
@@ -573,7 +662,7 @@ const pad = {
 };
 // Start's menu: what the top bar does, and the settings behind it.
 function menuRows() {
-  const names = Object.keys(STARTS);
+  const names = START_NAMES;
   let next = $('start').value;
   const shown = DENSITIES.filter((d) => !$('res').querySelector(`[data-value="${d}"]`).disabled);
   let q = density;
@@ -608,9 +697,10 @@ function radial(x, y, h) {
     const list = [];
     if (m === 'heat') return HEAT;
     for (let id = 1; m !== 'erase' && id <= jp.jp_material_count(h); id++) {
-      if (offered(h, id, gpuPath)) list.push([id, materialName(h, id), `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`]);
+      const n = materialName(h, id);
+      if (offered(h, id, gpuPath) && (!twin.ON || twin.allows(n))) list.push([id, n, `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`, twin.ON ? FACTS[n]?.[0] : undefined]);
     }
-    return list;
+    return twin.ON ? list.sort((a, b) => slotOf(a[1]) - slotOf(b[1])) : list;
   };
   const modes = [['drop', gpuPath ? 'hose' : 'drop'], ['draw', 'draw'], ['erase', 'erase']];
   if (HEAT_TOOL) modes.push(['heat', 'heat']);
@@ -623,12 +713,14 @@ function radial(x, y, h) {
 function toolFor(m, id) {
   if (!pane || (m !== 'drop' && m !== 'draw')) return m;
   const solid = jp.jp_material_family(pane.h, id) === 0;
-  return m === 'drop' && solid && pane.view ? 'draw' : m === 'draw' && !solid ? 'drop' : m;
+  // The shape tools (shapes.js) take any row; the pen hands a liquid or a grain to the hose.
+  return m === 'drop' && solid && pane.view ? 'draw' : m === 'draw' && !solid && !shapes.takes() ? 'drop' : m;
 }
 function choose(m, id) {
   if (m !== 'heat') m = toolFor(m, id);
   if (m === 'heat') heatSign = id; else picked[m] = id;
   setMode(m);
+  if (m === 'drop' || m === 'draw') announce(id);
 }
 
 // A hotkey's target (prefs.js) taken as a click on it would.
@@ -663,7 +755,7 @@ function setMode(m) {
   $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
-  hose.sizes(m === 'drop'); showSize(); showWet(); dirty = true;
+  hose.sizes(m === 'drop'); showSize(); showTemp(); showWet(); dirty = true;
 }
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
@@ -721,6 +813,7 @@ maps.pressure.on = !saved.temp && !!saved.pressure;
 $('brush').onchange = () => { showSize(); dirty = true; };
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden) return;
+  if (mode === 'draw' && shapes.key(e)) { dirty = true; e.preventDefault(); return; }
   // The materials by place, on the key's code so that shift and the digit work on any layout.
   const digit = /^Digit([0-9])$/.exec(e.code);
   if (digit) {
@@ -734,6 +827,8 @@ addEventListener('keydown', (e) => {
   if (!e.shiftKey && hose.key(e, true)) { dirty = true; return; }
   const k = e.key.toLowerCase();
   if (e.shiftKey) return;
+  if (e.key === '[') stepTemp(-1);
+  if (e.key === ']') stepTemp(1);
   if (k === 'q') setMode('drop');
   if (k === 'b') setMode('draw');
   if (k === 'e') setMode('erase');
@@ -773,7 +868,7 @@ function brush(erase) {
   const r = brushPx();
   if (pointer.erase) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, erase);
-  } else {
+  } else if (!pointer.shape) {
     along(pointer.lx, pointer.ly, pointer.x, pointer.y, r, (x0, y0, x1, y1) => stroke.add(x0, y0, x1, y1));
     dirty = true;
   }
@@ -971,18 +1066,18 @@ setInterval(async () => {
 // Over the stored choices the reload keeps its own. The path is not a choice: WebGPU where the browser has it, the
 // CPU with ?gpu=0, without WebGPU, or after a failure (gpuFrame).
 const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
-for (const n of Object.keys(STARTS)) $('start').add(new Option(n, n));
+for (const n of START_NAMES) $('start').add(new Option(n, n));
 const keptStart = new URLSearchParams(location.search).get('start') ?? sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
 // The same choice in the top bar, asked first as a new quality is.
-for (const n of Object.keys(STARTS)) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
+for (const n of START_NAMES) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
 const scn = dropdown($('scn'), pickStart);
 scn.show($('start').value);
 function pickStart(n) { ask(`This will restart the simulation with ${n}.`, 'restart', () => { $('start').value = n; $('start').onchange(); }); }
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
 // The backdrop (backdrop.js): swapped in place, the sim untouched, and kept.
 const BACKDROPS = backdrop.NAMES;
-backdrop.choose(saved.backdrop);
+backdrop.choose(twin.ON ? saved.backdrop ?? twin.BACKDROP : saved.backdrop);
 const bkd = dropdown($('bkd'), pickBackdrop);
 bkd.show(backdrop.current());
 function pickBackdrop(n) { backdrop.use(n); bkd.show(backdrop.current()); }
@@ -1016,11 +1111,14 @@ function pickDensity(d) {
 // clock). Every law reads the pixel's metres; a new scale is a new world, asked first.
 const SCALES = ['1', '2.5', '4', '10', '25'];
 const GAME_SCALE = '2.5';
+// Twin Peaks opens at x1: its paddle's stroke and period are in pixels and were tuned there (0.23 m/s peak); at x2.5
+// the same stroke is 2.5 times as fast. `?scale=` still overrides. POTENTIAL: the paddle's path in metres.
+const TWIN_SCALE = '1';
 const anyScale = (v) => (v && Number.isFinite(Number(v)) && Number(v) > 0 ? String(Number(v)) : null);
 const urlScale = anyScale(new URLSearchParams(location.search).get('scale'));
 if (urlScale) scale = urlScale;
 else if (SCALES.includes(saved.scale)) scale = saved.scale;
-else scale = GAME_SCALE;
+else scale = twin.ON ? TWIN_SCALE : GAME_SCALE;
 const scales = dropdown($('scl'), pickScale);
 function setScale(k) {
   scale = anyScale(k) ?? GAME_SCALE;

@@ -178,6 +178,10 @@ pub struct Material {
     pub dense_density_kg_m3: f32,
     #[serde(default)]
     pub debris: Option<String>,
+    /// Losing its hold (pixel-game-4#224): ground packed from a grain falls apart into its `debris` rather than as one
+    /// piece, and holds only on what is under it, as a grain has no strength to hang from its side.
+    #[serde(default)]
+    pub loosens: bool,
     /// Pieces poured with a liquid (ADR 0086): the grain `carries` names, as clumps of two pixels held as one rigid
     /// piece, taking this share of the pour's pixels. None for a plain liquid.
     #[serde(default)]
@@ -289,6 +293,25 @@ pub struct Settings {
     pub air: AirSettings,
     #[serde(default)]
     pub pore: PoreSettings,
+    #[serde(default)]
+    pub hold: HoldSettings,
+}
+
+/// Ground losing its hold (pixel-game-4#224, BRIEF 5.8): after an edit takes ground away, the held ground it cut off
+/// from a root falls. Game choices on cost and look, not measurements.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct HoldSettings {
+    /// A falling piece smaller than this, pixels, goes as its debris rather than as a body.
+    pub body_min_px: u32,
+    /// The most pixels one search for a root visits; ground it has not decided by then stays where it is.
+    pub search_max_px: u32,
+}
+
+impl Default for HoldSettings {
+    fn default() -> HoldSettings {
+        HoldSettings { body_min_px: 6, search_max_px: 65536 }
+    }
 }
 
 /// Heat to the surroundings (ADR 0045): still air at a fixed temperature takes heat from any matter face open to it.

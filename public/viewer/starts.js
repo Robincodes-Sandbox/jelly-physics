@@ -37,14 +37,24 @@ export const STARTS = {
   beach: [['fill', 'sand', 0, 0, 160, 70], ['fill', 'water', 160, 0, 400, 50]],
   'sand under water': [['fill', 'sand', 0, 0, 400, 30], ['fill', 'water', 0, 30, 400, 120]],
   tankfield: TANKFIELD,
+  // A layout in metres (data/layouts/platforms.toml, pixel-game-4#224): ground and floating platforms that drop
+  // what a cut leaves without a hold.
+  platforms: [['layout', 'platforms']],
 };
+
+// jp_scene::layout::LAYOUTS in order, for the CPU path's jp_layout, which takes an index.
+export const LAYOUTS = ['platforms'];
 
 // Applies start `name` to the scene: `id(name)` is a material's id, or 0 if the table has none; `fill` and `body` take
 // world pixels, y up, ends exclusive. At density d the box is d pixels for each of these, walls included (scenes.rs
 // sandbox_density). Unknown materials are skipped. `tank(x, y, facing)`, where given, puts a vehicle down.
-export function apply(name, id, fill, body, d = 1, tank = null) {
+// `layout(name)` lays a layout, which fits itself to the box.
+export function apply(name, id, fill, body, d = 1, tank = null, paddle = null, layout = () => {}) {
   for (const [kind, mat, ...at] of STARTS[name] ?? []) {
+    // ['paddle', material, x, y, w, h, stroke, period_s]: a driven body, the GPU path's only; the period is seconds.
+    if (kind === 'paddle') { const m = id(mat); if (m && paddle) paddle(m, WALL * d + at[0] * d, WALL * d + at[1] * d, at[2] * d, at[3] * d, at[4] * d, at[5]); continue; }
     if (kind === 'tank' || kind === 'turret') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2], kind); continue; }
+    if (kind === 'layout') { layout(mat); continue; }
     const m = id(mat);
     if (!m) continue;
     const [x, y, a, b] = at.map((v) => v * d), w = WALL * d;

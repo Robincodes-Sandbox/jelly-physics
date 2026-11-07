@@ -90,7 +90,19 @@ body:not(.phone) #palette button.on .tx::after{color:var(--ink)}
 #picked{display:none}
 .row{display:flex;align-items:center;gap:8px}
 /* The size slider (slider.js): square steps rising left to right, lit up to the size, the size a white square. */
-:is(#laser-set,#charge-set,#wet-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set,#wet-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set,#wet-set) .row{margin-top:4px}
+:is(#laser-set,#charge-set,#temp-set,#wet-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set,#wet-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set,#wet-set) .row{margin-top:4px}
+#temp-set span[id]{width:92px;white-space:nowrap}
+/* The shape tools (shapes.js): the kinds as a row of small buttons, the same steps as the bars, a dim line under each. */
+#shape-set{display:flex;flex-direction:column;gap:4px;margin-top:4px} #shape-set[hidden],#shape-set [hidden]{display:none}
+#shape-set .lbl{width:44px;color:var(--dim)} #shape-set span[id]{width:52px;text-align:right;color:var(--dim);white-space:nowrap}
+#shape-set .kinds{gap:3px} #shape-set .row button{flex:1;padding:3px 4px;min-width:0} #shape-set button.on,#shape-split[aria-pressed=true]{color:var(--bg);background:var(--draw);border-color:var(--draw)}
+#shape-set button:disabled{opacity:.4;cursor:default}
+#shape-set .say{color:var(--dim);font-size:11px;line-height:14px;min-height:0}
+#shape-set .say:empty{display:none}
+#shape-d{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:11px/14px ui-monospace,monospace;resize:vertical}
+#shape-svg{display:flex;flex-direction:column;gap:4px} #shape-svg-why{flex:1;width:auto!important;text-align:left!important}
+/* A step where the picked material changes phase (#temp-set). */
+.steps i.mark{box-shadow:0 2px 0 0 var(--temp)}
 #size,.steps{flex:1;min-width:0;height:24px;box-sizing:border-box;display:flex;align-items:flex-end;gap:2px;padding:3px;border:1px solid var(--line);background:var(--bg);cursor:pointer;touch-action:none;outline:none}
 #size:focus-visible,.steps:focus-visible{border-color:var(--erase)}
 #size i,.steps i{flex:1;min-width:0;background:var(--line)}
@@ -229,6 +241,8 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="mountain"><span class="nm">mountain</span><small>snow</small></button>
       <button role="option" data-value="forest"><span class="nm">forest</span><small>leaves</small></button>
       <button role="option" data-value="lodge"><span class="nm">lodge</span><small>red room</small></button>
+      <button role="option" data-value="lodgeiso"><span class="nm">lodge, isometric</span><small>red room, Twin Peaks</small></button>
+      <button role="option" data-value="purplesea"><span class="nm">purple sea</span><small>dark plum</small></button>
     </div>
   </div>
   <span class="gap"></span>
@@ -257,6 +271,9 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   </div>
   <div id="charge-set" hidden>
     <div class="row" title="the charge a grenade carries, grams of TNT equivalent"><span class="lbl">charge</span><div id="charge-g" class="steps" aria-label="charge"></div><span id="charge-g-v"></span></div>
+  </div>
+  <div id="temp-set" hidden>
+    <div class="row" title="the temperature a poured or drawn particle starts at; [ and ] step it. The lit marks are where this material changes phase, and one set past its limit changes phase on arrival"><span class="lbl">temp</span><div id="temp-s" class="steps" aria-label="spawn temperature"></div><span id="temp-s-v"></span></div>
   </div>
   <div id="wet-set" hidden>
     <div class="row" title="how much water a poured or drawn grain holds in its pores"><span class="lbl">water</span><div id="wet-s" class="steps" aria-label="water content"></div><span id="wet-s-v"></span></div>

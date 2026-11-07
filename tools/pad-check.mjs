@@ -28,6 +28,8 @@ const button = (i, v) => page.evaluate(([i, v]) => { stubPad.buttons[i] = { pres
 const tap = async (i) => { await button(i, 1); await wait(80); await button(i, 0); await wait(80); };
 const st = () => page.evaluate(() => jpDebug.pad());
 const dom = (js) => page.evaluate(js);
+// A UI state reached a frame or two after the tap, not on it: true once it holds, false after 2 s.
+const soon = (js) => page.waitForFunction(js, null, { timeout: 2000 }).then(() => true, () => false);
 const results = [];
 let ok = true;
 const check = (name, pass, got) => { results.push(`${pass ? 'ok  ' : 'MISS'}  ${name}${got === undefined ? '' : `  (${typeof got === 'string' ? got : JSON.stringify(got)})`}`); if (!pass) ok = false; };
@@ -324,7 +326,7 @@ try {
   // Restart from the menu, asked first.
   await dom(() => { document.querySelector('.pane canvas:not(.over)').dataset.mark = '1'; });
   await tap(B.START); await goTo('restart'); await tap(B.A);
-  check('restart asks', await dom(() => !document.getElementById('ask').hidden && !document.getElementById('menu')));
+  check('restart asks', await soon(() => !document.getElementById('ask').hidden && !document.getElementById('menu')));
   await tap(B.B);
   check('B cancels, no restart', await dom(() => document.getElementById('ask').hidden && document.querySelector('.pane canvas:not(.over)')?.dataset.mark === '1'));
   await tap(B.START); await goTo('restart'); await tap(B.A); await tap(B.A);

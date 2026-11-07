@@ -462,6 +462,11 @@ mu = 0.45
 source = "tan(24 deg), materials.toml's bean: the table had no row for it, the traction test had been failing on it since baked beans landed"
 
 [[sole]]
+material = "corn kernel"
+mu = 0.45
+source = "loose kernels shear under the sole: tan(24 deg), materials.toml's corn kernel, as bean"
+
+[[sole]]
 material = "turf"
 mu = 1.3
 source = "lugged boot on natural grass: studded boots' translational traction on natural turf is 1.2 and over (Loud et al. 2024, PMC11311168); a combat boot near the low end. Lets the 900 N drive reach 3.5 m/s in 0.3 s"

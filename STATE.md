@@ -9,23 +9,23 @@ Try https://pixel-game-4.projects.localhost/b/darcy/ . Before/after stills in ~/
 
 # State
 
-## Now (7 Nov, evening): merge train started; four agents running; queue below
+## Now (7 Nov, night): train stage 1 on master at 0d00e29c; stage 2 agents running
 
 Robin, 7 Nov: finish and merge everything in flight, wetting and grains first. Standing OK to merge after verification.
 
-- **train** (worktree pixel-game-4-train): master + arsenal (toyscale + hits) + wisp, compiles; gate, build-web,
-  publish, cmp and the four checks run next, then master fast-forwards to it. gpu_bodyvisc's reference 1.462 -> 1.595 m/s
-  rides with wisp (band unchanged; nearer the 1.67 inertial terminal).
-- Running on arsenal: ejecta #263/#264, artillery #265/#266, zoom #267/#268; on bearing: the rethink #240.
-- Queue, as agent slots free (cap 3 at once):
-  1. Train stage 2, one agent, in order: twinpeaks; wetting, darcy, cohesion, spray, gels (wetting and grains);
-     hdr, spawntemp, matedit, shapes; platforms, flatworld, micromissile. Each finished, gated, published, merged.
-     Conflicts vs master: wetting 11, spray 10, gels 9, platforms 9, matedit 9, cohesion 7, flatworld 7, shapes 7,
-     hdr 5, spawntemp 4, darcy 3, micromissile 2, twinpeaks 0 (but conflicts with hits).
-  2. Characters #271 and machines #272, basic versions (character-rig branch parked 26 Oct; ADR 0065, 0069).
-  3. Settle mode #269 and steady-state matter #270 (time axis of zoom's #268 design).
-  4. CPU control #273 and the turn-based / real-time loop #274, after artillery's aim.
-  5. Sweeps of the weapons, materials and sim-correctness groups.
+- **master = train = 0d00e29c**: master + arsenal + wisp + ejecta (#263, #264 part) + artillery (#265, #266) + zoom
+  (#267; #268 stage 1 behind ZoomDetail, off). Gate 292 passed. On /b/train/: viewer-check (default, x25), pad-check x3,
+  tank-check x4/x10, mount-check x2.5/x4/x10/x25, artillery-check x10/default all exit 0.
+- The pad-check runaway (failing about half the runs) was two body bugs, both fixed with tests: a struck part kept
+  0.075 of its inertia (#275, e2a8bfae), and a lodged rifle round became a 7.8 mg one-pixel steel body the matter push
+  threw at 1100 m/s (#277, 7847f70b: lodge refuses a pixel lighter than the lightest solid). Also the blast push now
+  pushes by the band share the body covers (#276). No guard loosened. Cherry-picked onto arsenal (6af79316).
+- Running, each merging train 0d00e29c INTO its branch, gate + publish + checks, then the overseer merges into train:
+  twinpeaks; wetting (holds darcy); shapes (holds spawntemp, platforms). Brief: /tmp/stage2-brief.md.
+- Queue after those: cohesion, spray, gels; hdr, matedit; flatworld. micromissile is already in train (its worktree is
+  `objects`). Then characters #271, machines #272; settle mode #269, steady state #270; CPU control #273, turn/real-time
+  loop #274; sweeps of weapons, materials, sim correctness.
+- Waiting on Robin: the twinpeaks look; #221 vs zoom ADR 0108 (live detail-follows-view); gels scale question; #255.
 
 ## Objects worktree (6 Nov, 13:00): 1b evidence done, merge held on a Bodies bug
 
