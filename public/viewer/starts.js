@@ -42,8 +42,10 @@ export const STARTS = {
 // Applies start `name` to the scene: `id(name)` is a material's id, or 0 if the table has none; `fill` and `body` take
 // world pixels, y up, ends exclusive. At density d the box is d pixels for each of these, walls included (scenes.rs
 // sandbox_density). Unknown materials are skipped. `tank(x, y, facing)`, where given, puts a vehicle down.
-export function apply(name, id, fill, body, d = 1, tank = null) {
+export function apply(name, id, fill, body, d = 1, tank = null, paddle = null) {
   for (const [kind, mat, ...at] of STARTS[name] ?? []) {
+    // ['paddle', material, x, y, w, h, stroke, period_s]: a driven body, the GPU path's only; the period is seconds.
+    if (kind === 'paddle') { const m = id(mat); if (m && paddle) paddle(m, WALL * d + at[0] * d, WALL * d + at[1] * d, at[2] * d, at[3] * d, at[4] * d, at[5]); continue; }
     if (kind === 'tank' || kind === 'turret') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2], kind); continue; }
     const m = id(mat);
     if (!m) continue;

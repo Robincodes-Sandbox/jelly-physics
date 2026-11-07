@@ -256,7 +256,7 @@ impl Bodies {
                 self.next_id += 1;
                 next
             };
-            self.insert(table, settings, piece.mask.clone(), pose, next).ok_or("edited piece has zero mass")?;
+            self.insert(table, settings, piece.mask.clone(), pose, next, None).ok_or("edited piece has zero mass")?;
             pieces.push((next, piece));
         }
         Ok(BodyEdit { removed: edit.removed, old_pose: p, pieces })

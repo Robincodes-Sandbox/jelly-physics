@@ -123,6 +123,20 @@ impl Sim {
     }
 }
 
+impl Sim {
+    /// A driven body (pixel-game-4#252): as `add_shape`, but kinematic, its frame's origin moving on a sine of
+    /// `stroke_px` (x, y) and `period_s`, centred where `add_shape` would put it. The wave maker's paddle.
+    pub fn add_paddle(&mut self, material: MaterialId, x0: i32, y0: i32, w: i32, h: i32, stroke_px: [f32; 2], period_s: f32) -> Option<u32> {
+        if self.table.family(material) != Some(Family::Solid) || w <= 0 || h <= 0 || !(period_s > 0.0) {
+            return None;
+        }
+        let mask = Mask::filled(w, h, material, body_seed(self));
+        let s = self.settings.pixel_size_m;
+        let path = jp_bodies::Path::new([x0 as f32 * s, y0 as f32 * s], [stroke_px[0] * s, stroke_px[1] * s], period_s);
+        self.bodies.add_driven(&self.table, &self.settings, mask, path)
+    }
+}
+
 fn spawn(sim: &mut Sim, material: MaterialId, x_m: f32, y_m: f32, vy_m_s: f32) {
     let s = sim.settings.pixel_size_m;
     let Some(m) = sim.table.get(material) else { return };

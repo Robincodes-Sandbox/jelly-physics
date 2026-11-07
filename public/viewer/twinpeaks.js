@@ -30,7 +30,9 @@ export const STARTS = {
   empty: [],
   'a pot of coffee': [['fill', 'coffee', 0, 0, 400, 50]],
   'oil on coffee': [['fill', 'coffee', 0, 0, 400, 50], ['fill', 'engine oil', 0, 50, 400, 60]],
-  'the purple sea': [['fill', 'purple sea', 0, 0, 400, 70]],
+  // The wave maker (docs/plans/twinpeaks.md): a steel paddle 8 px wide, 100 px tall, at the left wall on a sine stroke of
+  // 6 px either way with a period of 2.5 s; the sea starts 2 px right of its rest face so the stroke pushes into it.
+  'the purple sea': [['fill', 'purple sea', 20, 0, 400, 70], ['paddle', 'steel', 10, 0, 8, 100, 6, 2.5]],
 };
 export const BACKDROP = 'lodgeiso';
 export const allows = (name) => PLACES.some(([n]) => n === name);

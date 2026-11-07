@@ -1,5 +1,56 @@
 # Twin Peaks mode (`?twinpeaks`), branch `twinpeaks`, pixel-game-4#204
 
+## Wave maker (7 Nov, #252): built and measured
+
+Code: `jp-bodies` has a driven kind (`Bodies::add_driven`, `Path`, `Body::driven()`): rapier's
+`kinematic_position_based`, `can_sleep(false)`, moved each rigid step by `set_next_kinematic_translation` along
+`origin + stroke sin(2 pi n dt / period)`, n counting steps since it was added (so every run is the same and no
+clock is needed). `Sim::add_paddle` (crates/sim/src/command.rs) makes one from a solid; `Coupling`
+(crates/scene/src/bodies.rs) hands the GPU mass 0 and inertia 0 for a driven body, which `Live::set_bodies` already
+reads as infinitely heavy (`inv` of 0), and skips the matter's push on it. `bodies.wgsl` is untouched. The wasm entry
+is `view.paddle(material, x0, y0, w, h, stroke_px, period_s)` (crates/webgpu); starts.js `apply` takes a `paddle`
+row (`['paddle', material, x, y, w, h, stroke, period_s]`; the stroke scales with density, the period does not), and the
+viewer passes it only on the GPU path. "The viewer stepping the path" is therefore the rigid step the viewer already
+runs each tick (webgpu `tick_once` -> `Coupling::tick` -> `Bodies::step`); no JS clock. The CPU path has no paddle.
+
+The start "the purple sea": sea 70 rows deep from x 20 to the wall, a steel paddle 8 px wide and 100 px tall (above the
+surface, so nothing overtops it) with its left edge at x 10, stroke 6 px either way, period 2.5 s. Why: the sea is 1.05
+m deep, so long waves go at sqrt(g h) = 3.2 m/s; a 2.5 s period is 8 m long, longer than the 5.7 m box, so what the
+eye sees is a travelling swell that bounces off the far wall (a standing-wave mix) rather than ripples. It sits off the
+box's sloshing mode (2L/c = 3.6 s) so it does not build up. A stroke of 12 px peak to peak (18 cm) gives a swell of
+about 1 to 1.5 m of period in height terms (12 to 18 px, 18 to 27 cm), clear on screen and gentle on the solver
+(no runaway, peak speed 0.23 m/s). The sea starts 2 px right of the paddle's rest face so the first stroke pushes into
+water and not through it. Not handled: erasing part of the paddle splits it into ordinary dynamic pieces
+(`Bodies::split` path passes `None`); saving a world with a paddle (the GPU path has no save anyway).
+
+Tests: `crates/bodies/src/driven_tests.rs` (900 steps with a 1e6 N shove and torque every step: position error 0, velocity
+within 0.005 m/s of the path's derivative, stroke 12 px) and `crates/harness/tests/gpu_wavemaker.rs` (GPU, 60 s: paddle
+within 2.2e-8 m of its path, 26,600 particles at every sample, outflow 0 kg, all heights finite and in the box).
+`WAVE_CSV=<path>` writes the series, `WAVE_SECONDS=<n>` shortens the run.
+
+### 60 s surface measurement
+
+Series: `docs/plans/twinpeaks/wavemaker-60s.csv`, every 0.1 s: time, paddle x offset (px), and the sea's surface height
+(px above the floor) at three 20 px wide columns, near (world x 60), middle (200) and far (340), taken as particles per
+column / 20 (one particle a pixel, so it is the column's mean fill height, which is what a wave reads as). Resting
+height is 70 px.
+
+| column | mean | p2p 0 to 10 s | 10 to 20 | 20 to 30 | 30 to 40 | 40 to 50 | 50 to 60 | dominant period |
+|---|---|---|---|---|---|---|---|---|
+| near | 69.56 | 13.2 | 8.5 | 6.2 | 7.2 | 6.2 | 4.9 | 3.75 s (weak, 1.5 px) |
+| middle | 69.70 | 18.4 | 15.1 | 15.1 | 12.9 | 12.5 | 13.0 | 2.50 s (5.4 px amplitude) |
+| far | 69.69 | 15.0 | 14.4 | 13.9 | 10.8 | 12.1 | 11.5 | 2.50 s (4.6 px amplitude) |
+
+Mean upcrossings of the middle column: 23 cycles at 2.48 s on average (2.3 to 2.8), so the swell keeps the paddle's
+period. Height settles to about 13 px peak to peak (20 cm) in the middle and 11 to 12 at the far end, down from 18 and
+15 in the first ten seconds (the start-up slug). The window means stay 69.5 to 70.0 px (the 0.3 px under 70 is the
+count method) from first to last ten seconds: no drift. No blow-up: the guard never fired in 60 s. Near the paddle the
+column is mostly the paddle's own displacement, so it reads small and slow (a node of the box's mode). Mass: exact by
+count (26,600 particles at every sample, outflow 0 kg); the paddle is not in the ledger (it never falls out and it
+has no matter of its own to the solver).
+
+Still open: the stills for Robin (below), the gate, the wasm, the published viewer check.
+
 Robin, voice note 6 Nov: "for Twin Peaks mode, which will be a URL parameter, there's only four materials. There's the
 weird corn stuff. There's oil, there is coffee, and something else." The fourth was left to us: Douglas fir.
 
