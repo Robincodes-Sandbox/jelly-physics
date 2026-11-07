@@ -47,6 +47,9 @@ pub struct Weapon {
     /// A stream's width, pixels.
     #[serde(default)]
     pub width_px: Option<u32>,
+    /// The widest a stream may be set to, pixels (`sprayer::widths`); none, its `width_px` alone.
+    #[serde(default)]
+    pub width_max_px: Option<u32>,
     /// A blob's mass at the reference pixel, kg (a slice one pixel deep); k^3 at world scale k.
     #[serde(default)]
     pub blob_kg: Option<f32>,
@@ -122,6 +125,7 @@ fn check_matter(kind: &str, w: &Weapon) -> Result<(), String> {
     }
     match w.row.as_str() {
         STREAM if !w.width_px.is_some_and(|n| n > 0) => bad("has no width"),
+        STREAM if w.width_max_px.is_some_and(|m| Some(m) < w.width_px) => bad("is narrower at its widest than its width"),
         BLOB if !w.blob_kg.is_some_and(|m| m.is_finite() && m > 0.0) => bad("has no mass"),
         _ => Ok(()),
     }
