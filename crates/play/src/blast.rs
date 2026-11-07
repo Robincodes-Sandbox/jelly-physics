@@ -185,14 +185,20 @@ struct Ray {
 /// layer reflects the blast back into the soft one). Every ray is marched in index order, so it is deterministic.
 pub fn rays(m: &impl Matter, (x, y): (f32, f32), energy_j: f64) -> (Vec<f32>, f64) {
     let (cx, cy) = (x.floor() as i32, y.floor() as i32);
-    // The seat: the softest breakable ground or loose ground the charge touches.
-    let seat = (-SEAT_PX..=SEAT_PX)
+    // The seat: the softest breakable ground or loose ground the charge touches, but for the debris of ground it
+    // touches: a round's own chips back in its bore are not a softer bed, the charge sits in what it broke
+    // (pixel-game-4#281: concrete's gravel in an rpg's bore made the concrete hard and the burst broke nothing).
+    let touched: Vec<Cell> = (-SEAT_PX..=SEAT_PX)
         .flat_map(|dy| (-SEAT_PX..=SEAT_PX).map(move |dx| (cx + dx, cy + dy)))
         .filter(|&(px, py)| inside(m, px, py))
         .map(|(px, py)| cell(m, px, py))
         .filter(|c| matches!(c.kind, Kind::Ground | Kind::Grains))
-        .filter_map(|c| resistance(m, c))
-        .reduce(f64::min);
+        .collect();
+    let debris = |c: &Cell| {
+        c.kind == Kind::Grains
+            && touched.iter().any(|g| g.kind == Kind::Ground && m.props(g.material).and_then(|p| p.debris) == Some(c.material))
+    };
+    let seat = touched.iter().filter(|c| !debris(c)).filter_map(|&c| resistance(m, c)).reduce(f64::min);
     let mut rays = vec![Ray { energy: energy_j / RAYS as f64, ..Ray::default() }; RAYS];
     let mut pool = 0.0;
     for _ in 0..HANDOVER_ROUNDS {
