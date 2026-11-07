@@ -914,7 +914,7 @@ function gpuFrame(real, gap) {
     if (p.guns && !p.replay && (control.driving() || control.busy() || p.guns.busy())) {
       p.view.sense();
       for (let i = 0; i < ticks; i++) { control.step(TICK_S); p.guns.tick(TICK_S); }
-    }
+    } else if (p.guns && !p.replay && characters.busy()) p.view.sense();
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };

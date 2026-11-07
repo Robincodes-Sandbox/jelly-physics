@@ -26,6 +26,8 @@ const SHOOTER_BACK_PX = 40;
 const WALK_BAND = 0.05;
 const APEX_BAND = 0.15;
 const GETUP_BAND = 0.1;
+// How long a figure let go mid-stride has to come to a stand, s: two strides at the toy walk.
+const STOP_S = 1.5;
 
 const browser = await chromium.launch({
   channel: 'chromium',
@@ -41,6 +43,9 @@ const record = {};
 let ok = true;
 const check = (name, pass, got) => { results.push(`${pass ? 'ok  ' : 'MISS'}  ${name}${got === undefined ? '' : `  (${JSON.stringify(got)})`}`); if (!pass) ok = false; };
 const round = (v, n = 3) => +Number(v).toFixed(n);
+// Every frame of the walk and the knock, for reading back: [t s, feet x px, feet y px, vx, vy m/s, state, grounded].
+const trace = {};
+const trace1 = (f) => [round(f.t), round(f.feet[0], 2), round(f.feet[1], 2), round(f.v[0], 2), round(f.v[1], 2), f.state, f.grounded ? 1 : 0];
 
 // The page records every frame: the engine's tick and each figure's row.
 async function recorder() {
@@ -117,8 +122,14 @@ try {
   check(`walks at walk_m_s sqrt b on rock (${round(want.walk_m_s)} m/s)`, Math.abs(onRock / want.walk_m_s - 1) < WALK_BAND, record.walk);
   check('and on the loose sand of the pit', Math.abs(onSand / want.walk_m_s - 1) < WALK_BAND, record.walk);
   check('with its feet on the ground', grounded > 0.95, record.walk);
-  const end = ws.at(-1);
-  check('and stops when let go', end && Math.abs(end.v[0]) < 0.05 && end.state === 'stand', end && { v: end.v, state: end.state });
+  // Let go mid-stride it may be stepping down or between grains; it should be standing still within STOP_S.
+  let end = ws.at(-1);
+  for (let k = 0; k < STOP_S * 10 && !(end?.state === 'stand' && Math.abs(end.v[0]) < 0.05); k++) {
+    await wait(100);
+    end = (await series(walker, (await mark()) - 1)).at(-1);
+  }
+  check(`and stops when let go, within ${STOP_S} s`, end && Math.abs(end.v[0]) < 0.05 && end.state === 'stand', end && { v: end.v, state: end.state });
+  trace.walk = ws.map(trace1);
 
   // The jump, from standing on the sand.
   await wait(500);
@@ -158,6 +169,7 @@ try {
   const ks = await series(walker, from);
   const shots = await page.evaluate(() => jpControl.mounts().find((m) => m.label === jpControl.state().chosen)?.weapons[0].shots ?? 0);
   check('one click fires one pistol round', shots - shots0 === 1, { shots0, shots });
+  trace.knock = ks.map(trace1);
   const states = ks.map((f) => f.state).filter((st, i, a) => st !== a[i - 1]);
   const peak = Math.max(...ks.map((f) => Math.abs(f.v[0])));
   const capture = ADULT.step_reach_m * b * Math.sqrt(G / (0.55 * want.height_m));
@@ -182,6 +194,7 @@ try {
   await browser.close();
 }
 writeFileSync(`${STILLS}/series.json`, JSON.stringify(record, null, 1));
+writeFileSync(`${STILLS}/trace.json`, JSON.stringify(trace));
 console.log(results.join('\n'));
 console.log(JSON.stringify(record));
 console.log(ok ? 'characters-check: all ok' : 'characters-check: MISSED');

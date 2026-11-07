@@ -16,8 +16,9 @@ const CARRIED = ['pistol', 'rifle'];
 // Where `?figure=1` puts one, as shares of the box: across from the left, on the step past the left tank; and the
 // height it is dropped from, under the box's top wall.
 const START_AT = [0.18, 0.9];
-// How long after the start a figure is still tried for, ms.
-const START_TRY_MS = 5000;
+// How long a figure asked for (at the start, or by N) is still tried for, ms: the engine puts none down until the
+// page has sensed the loose matter for a few frames.
+const SPAWN_TRY_MS = 5000;
 // The controller's mark stands this far above a host's row y, px (control.js `tick`); a figure's row y is set so the
 // mark sits just over its head.
 const MARK_PX = 14;
@@ -29,8 +30,8 @@ const FIGURE_AT_START = new URLSearchParams(location.search).get('figure') === '
 
 let host = null;
 let made = 0;
-let startPending = false;
-let startedAt = 0;
+// Figures asked for and not yet put down: { x, y, facing, take, at } with x, y world px, or a null x for the start's.
+let pending = [];
 let lastPointer = null;
 let panel = null;
 let lastPanel = '';
@@ -133,16 +134,25 @@ export function mount(view, world, frame) {
   requestAnimationFrame(loop);
 }
 
-// A new start: `?figure=1` puts one down once the engine has run a tick.
-export function started() { startPending = FIGURE_AT_START; startedAt = performance.now(); }
+// A new start: `?figure=1` asks for one on the field.
+export function started() { pending = FIGURE_AT_START ? [{ x: null, y: null, facing: 1, take: true, at: performance.now() }] : []; }
+
+// Whether the page should sense the loose matter each frame (viewer.js): a figure stands on it, or waits to be put down.
+export function busy() {
+  const v = host?.view();
+  return pending.length > 0 || (!!v && v.characters().length > 0);
+}
 
 function tick() {
   const v = host?.view();
-  // The engine's copy of the matter comes back from the GPU a few frames after the start; until then it has no room.
-  if (startPending && v && v.ticks() > 0) {
+  // The engine's copy of the matter comes back from the GPU a few frames after it is first asked for; until then it
+  // puts no figure down, and the ask is tried again.
+  if (pending.length && v) {
     const f = host.frame();
-    if (f && figure(v, f[0] + f[2] * START_AT[0], f[1] + f[3] * START_AT[1], 1, true)) startPending = false;
-    else if (performance.now() - startedAt > START_TRY_MS) startPending = false;
+    pending = pending.filter((p) => {
+      const [x, y] = p.x == null ? (f ? [f[0] + f[2] * START_AT[0], f[1] + f[3] * START_AT[1]] : [NaN, NaN]) : [p.x, p.y];
+      return !(Number.isFinite(x) && figure(v, x, y, p.facing, p.take)) && performance.now() - p.at < SPAWN_TRY_MS;
+    });
   }
   const d = driving();
   const r = d?.kind === 'figure' ? d.body() : null;
@@ -160,7 +170,7 @@ addEventListener('keydown', (e) => {
   const w = v && host.world(lastPointer[0], lastPointer[1]);
   if (!w) return;
   const f = host.frame();
-  figure(v, w[0], w[1], f && w[0] > f[0] + f[2] / 2 ? -1 : 1, true);
+  pending.push({ x: w[0], y: w[1], facing: f && w[0] > f[0] + f[2] / 2 ? -1 : 1, take: true, at: performance.now() });
   e.preventDefault();
 });
 
@@ -170,6 +180,7 @@ globalThis.jpCharacters = {
   rows: () => { const v = host?.view(); return v ? [...v.characters()].map((id) => state(v, id)).filter(Boolean) : []; },
   state: (id) => { const v = host?.view(); return v ? state(v, id) : null; },
   frame: () => host?.frame() ?? null,
-  pending: () => startPending,
+  pending: () => pending.length,
+  busy,
   STATES,
 };

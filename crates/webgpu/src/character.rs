@@ -35,6 +35,11 @@ const NEAR_SHARE: f32 = 2.0;
 const MUZZLE_SHARE: f32 = 0.5;
 const MUZZLE_STEP_PX: f32 = 0.5;
 
+/// The oldest copy of the loose matter a figure is put down on, ticks: a copy asked for each frame lands up to three
+/// frames late (live/bodies.rs's ring) at two ticks a frame. Older, and the page has not been sensing: sand that has
+/// moved in or out since would bury the figure or leave it standing on nothing.
+const SENSED_FRESH_TICKS: f64 = 8.0;
+
 pub(crate) struct Slot {
     body: u32,
     figure: Figure,
@@ -209,9 +214,11 @@ impl GpuView {
 impl GpuView {
     /// A figure at the vehicles' scale (ADR 0107) with its feet in world pixel column x, on the first ground at or
     /// below row y (or out of the top of what it is buried in), facing +x for a positive `facing`. Returns its id
-    /// (its body's), or -1 when there is no room, nothing to stand on, or too many.
+    /// (its body's), or -1 when there is no room, nothing to stand on, or too many; and -1 until the page has sensed
+    /// the loose matter lately (`sense`), as it does each frame while a figure is waiting to be put down.
     pub fn character_spawn(&mut self, x: f32, y: f32, facing: f32) -> i32 {
-        if self.cast.slots.len() >= CHARACTERS_MAX || !(x.is_finite() && y.is_finite()) {
+        let fresh = self.sensed.copy_tick > 0.0 && self.ticks as f64 - self.sensed.copy_tick <= SENSED_FRESH_TICKS;
+        if !fresh || self.cast.slots.len() >= CHARACTERS_MAX || !(x.is_finite() && y.is_finite()) {
             return -1;
         }
         let s = self.sim.settings.pixel_size_m;

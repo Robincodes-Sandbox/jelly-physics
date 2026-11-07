@@ -192,7 +192,8 @@ export class GpuView {
     /**
      * A figure at the vehicles' scale (ADR 0107) with its feet in world pixel column x, on the first ground at or
      * below row y (or out of the top of what it is buried in), facing +x for a positive `facing`. Returns its id
-     * (its body's), or -1 when there is no room, nothing to stand on, or too many.
+     * (its body's), or -1 when there is no room, nothing to stand on, or too many; and -1 until the page has sensed
+     * the loose matter lately (`sense`), as it does each frame while a figure is waiting to be put down.
      * @param {number} x
      * @param {number} y
      * @param {number} facing
