@@ -370,6 +370,13 @@ fn corner_bound(r: u32, ot: f32) -> f32 {
     return max((l.x * sn + l.y) / cs, 0.0) * q;
 }
 
+// A cohesionless cell's split-solve bound with its row impulse `a`, in the arithmetic of the established `law` (ADR 0070),
+// so the dry path rounds as it did before the coupled solve.
+fn dry_bound(l: vec4<f32>, a: f32) -> f32 {
+    let q = P.dt / P.h;
+    return max(l.x * max(l.z, l.w - a / q) + l.y, 0.0) * q;
+}
+
 // With the mean pressure held, the normal coordinate has a true disc interval. Pressure is a separate coordinate
 // of the same solve, rather than a radius inferred from the old normal stress (ADR0097).
 fn project_normal(l: vec4<f32>, tw: f32, tau: f32) -> f32 {
@@ -443,7 +450,7 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
         } else {
             // Preserve the established cohesionless split solve (ADR0090). Coupling its pressure changes dry
             // column runout and requires a separate validation, rather than retuning those existing bands here.
-            let bound = max(l.x * max(l.z, l.w - acc[r] * P.h / P.dt), 0.0) * P.dt / P.h;
+            let bound = dry_bound(l, acc[r]);
             let room = sqrt(max(bound * bound - ot * ot, 0.0));
             want = clamp(tw, -room, room);
         }
@@ -473,7 +480,7 @@ fn law(r: u32, ot: f32) -> f32 {
         l.z += acc[pressure_slot(r)] * P.h / P.dt;
         return max(l.x * mean_stress(l) + l.y, 0.0) * q;
     }
-    return max(l.x * max(l.z, l.w - acc[r] * P.h / P.dt), 0.0) * q;
+    return dry_bound(l, acc[r]);
 }
 
 // A row's share of its yield, |(own, other)| / bound, from the impulses the sweeps left; 1 for a row without room.
