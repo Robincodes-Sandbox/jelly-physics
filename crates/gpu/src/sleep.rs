@@ -39,8 +39,11 @@ pub(crate) struct Sleep {
     across: u32,
 }
 
-/// Settle mode's summary of the regions holding matter (ADR 0111): on the full sim, settling, asleep, and the age in
-/// ticks of the youngest awake one and of the youngest at all (None when there is none).
+/// Settle mode's summary of the regions holding matter (ADR 0111): on the full sim, settling (in the damping's ramp and
+/// the quiet time after it), asleep, and the age in ticks of the youngest awake one and of the youngest at all (None
+/// when there is none); and quiet: awake past the quiet age, nothing faster than the quiet speed near them for that
+/// long, held awake only by the slow motion sleep must not cut off (water seeping into sand arrives in regions asleep,
+/// and an arrival wakes its region). They run the damped sim and count as at rest.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SettleReading {
     pub full: u32,
@@ -48,6 +51,9 @@ pub struct SettleReading {
     pub asleep: u32,
     pub awake_age: Option<u32>,
     pub age: Option<u32>,
+    pub quiet: u32,
+    /// Whether a tick's summary has been read since the start; before it nothing is known to be at rest.
+    pub read: bool,
 }
 
 impl SettleReading {
@@ -55,8 +61,8 @@ impl SettleReading {
     pub(crate) fn from_words(w: &[u32]) -> SettleReading {
         let opt = |v: u32| (v != NONE).then_some(v);
         match w {
-            [full, settling, asleep, awake, age, ..] => {
-                SettleReading { full: *full, settling: *settling, asleep: *asleep, awake_age: opt(*awake), age: opt(*age) }
+            [full, settling, asleep, awake, age, quiet, ..] => {
+                SettleReading { full: *full, settling: *settling, asleep: *asleep, awake_age: opt(*awake), age: opt(*age), quiet: *quiet, read: true }
             }
             _ => SettleReading::default(),
         }
@@ -68,9 +74,10 @@ impl SettleReading {
         SettleReading::from_words(&w)
     }
 
-    /// Settled: no region holding matter is awake, so nothing moves until something disturbs it.
+    /// Settled: a summary read, and every region holding matter asleep or quiet, so nothing moves faster than the quiet
+    /// speed until something disturbs it.
     pub fn settled(&self) -> bool {
-        self.full == 0 && self.settling == 0
+        self.read && self.full == 0 && self.settling == 0
     }
 }
 
@@ -242,10 +249,11 @@ mod tests {
 
     #[test]
     fn the_summary_reads_back_and_off_never_settles() {
-        let r = SettleReading::from_words(&[0, 0, 7, NONE, 400, 0, 0, 0]);
+        let r = SettleReading::from_words(&[0, 0, 7, NONE, 400, 2, 0, 0]);
         assert!(r.settled());
-        assert_eq!((r.asleep, r.awake_age, r.age), (7, None, Some(400)));
-        assert!(!SettleReading::from_words(&[1, 0, 7, 3, 3]).settled());
+        assert_eq!((r.asleep, r.awake_age, r.age, r.quiet), (7, None, Some(400), 2));
+        assert!(!SettleReading::from_words(&[1, 0, 7, 3, 3, 0]).settled());
+        assert!(!SettleReading::default().settled(), "nothing read, nothing known at rest");
         let p = [180, 60, 0, 0, 270, 0, 0, 0];
         assert_eq!((mode_words(p, false)[0], mode_words(p, false)[4]), (NONE, NONE));
         assert_eq!((mode_words(p, true)[0], mode_words(p, true)[4]), (180, 270));

@@ -32,7 +32,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // Settle mode (ADR 0111, sleep.rs `mode_params`): the full window and the ramp in ticks, the damping's factor a tick at
 // full rate, the disturbing speed squared (f32 bits, m^2/s^2), the age past which a region is quiet and the quiet
 // speed squared (bits); then from word 8 the tick's summary for the readback: populated regions on the full sim,
-// settling, asleep, the youngest awake region's age and the youngest populated region's.
+// settling, asleep, the youngest awake region's age, the youngest populated region's, and awake ones quiet.
 @group(0) @binding(7) var<storage, read_write> mode: array<atomic<u32>>;
 
 // cfg: nx, ny the grid's cells; n the regions; a the still speed and b the wake speed squared (f32 bits, m/s and
@@ -65,6 +65,7 @@ const S_SETTLING: u32 = 9u;
 const S_ASLEEP: u32 = 10u;
 const S_AWAKE_AGE: u32 = 11u;
 const S_AGE: u32 = 12u;
+const S_QUIET: u32 = 13u;
 // REQ's bits: a particle in reach faster than wake; one faster than the quiet speed, or an arrival in a region asleep.
 const REQ_ANY: u32 = 1u;
 const REQ_HARD: u32 = 2u;
@@ -227,6 +228,7 @@ fn decide(@builtin(global_invocation_id) id: vec3<u32>) {
         atomicStore(&mode[S_ASLEEP], 0u);
         atomicStore(&mode[S_AWAKE_AGE], NONE);
         atomicStore(&mode[S_AGE], NONE);
+        atomicStore(&mode[S_QUIET], 0u);
     }
     // Settle mode's age (ADR 0111): a tick older, or as young as a fast particle in reach handed it, or a neighbour awake
     // and moving and a tick, or none at all under a wake rectangle (an edit, a body that moved, matter spawned). Every
@@ -308,7 +310,8 @@ fn commit(@builtin(global_invocation_id) id: vec3<u32>) {
             atomicAdd(&mode[S_ASLEEP], 1u);
         } else {
             atomicMin(&mode[S_AWAKE_AGE], age);
-            atomicAdd(&mode[select(S_SETTLING, S_FULL, age < atomicLoad(&mode[M_FULL]))], 1u);
+            let s = select(select(S_QUIET, S_SETTLING, age < atomicLoad(&mode[M_QUIET])), S_FULL, age < atomicLoad(&mode[M_FULL]));
+            atomicAdd(&mode[s], 1u);
         }
     }
     // What the tick saw, for a diagnosis (`GpuMatter::sleep_regions`): its particles, and REQ's bits from bit 30.

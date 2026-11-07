@@ -21,7 +21,14 @@ impl GpuView {
     pub fn settle_counts(&self) -> Vec<f32> {
         let r = self.live.settle_reading();
         let hz = self.sim.settings.tick_hz.max(1) as f32;
-        vec![r.full as f32, r.settling as f32, r.asleep as f32, r.awake_age.map_or(-1.0, |a| a as f32 / hz), if self.live.settled() { 1.0 } else { 0.0 }]
+        vec![
+            r.full as f32,
+            r.settling as f32,
+            r.asleep as f32,
+            r.awake_age.map_or(-1.0, |a| a as f32 / hz),
+            if self.live.settled() { 1.0 } else { 0.0 },
+            r.quiet as f32,
+        ]
     }
 
     /// Settle mode on or off from the next tick (settings.toml `[settle_mode]`), the water's lapping with it.

@@ -57,7 +57,7 @@ const record = (limit, hold = 8) => page.evaluate(async ({ limit, hold }) => {
   while (v.seconds() - t0 < limit && run < hold) {
     await new Promise((r) => requestAnimationFrame(r));
     const s = globalThis.jpDebug.settle();
-    rows.push({ t: v.seconds() - t0, full: s.full, settling: s.settling, asleep: s.asleep, age: s.awakeAge, since: s.since, settled: s.settled, vmax: v.vmax(), n: v.particles() });
+    rows.push({ t: v.seconds() - t0, full: s.full, settling: s.settling, asleep: s.asleep, quiet: s.quiet, age: s.awakeAge, since: s.since, settled: s.settled, vmax: v.vmax(), n: v.particles() });
     run = s.settled ? run + 1 : 0;
   }
   return rows;
@@ -79,7 +79,7 @@ const firstSettled = (rows) => rows.find((r) => r.settled);
 const summary = (rows) => {
   const s = rows.find((r) => r.settling > 0 && r.full === 0) ?? rows.find((r) => r.settling > 0);
   const d = firstSettled(rows);
-  return { frames: rows.length, settling_at: s ? r2(s.t) : null, settling_age: s ? r2(s.age) : null, settled_at: d ? r2(d.t) : null, after_last: d ? r2(d.since) : null, vmax: r2(Math.max(...rows.map((r) => r.vmax))) };
+  return { frames: rows.length, settling_at: s ? r2(s.t) : null, settling_age: s ? r2(s.age) : null, settled_at: d ? r2(d.t) : null, after_last: d ? r2(d.since) : null, asleep: d?.asleep ?? null, quiet: d?.quiet ?? null, vmax: r2(Math.max(...rows.map((r) => r.vmax))) };
 };
 const still = async (name) => page.screenshot({ path: `${stills}/${tag}-${name}.png`, clip: await clip() });
 let box;
@@ -143,13 +143,15 @@ try {
   const c0 = settleFrom >= 0 ? await census() : null;
   check('poured sand runs the full sim to about full_s, then settles', sSand.settling_age === null || sSand.settling_age >= FULL_S - 0.15, sSand);
   check(`and is settled inside ${BOUND_S} s of the last disturbance`, sSand.after_last !== null && sSand.after_last < BOUND_S, sSand.after_last);
+  check('settled is mostly asleep, the rest quiet', sSand.asleep !== null && sSand.asleep >= 4 * sSand.quiet, { asleep: sSand.asleep, quiet: sSand.quiet });
   check('no runaway', sand.every((r) => Number.isFinite(r.vmax) && r.vmax < RUNAWAY_M_S), sSand.vmax);
   const c1 = await census();
   check('the census is unchanged from settling to settled', c0 === null || same(c0, c1), { c0, c1 });
   check('particles constant once settling', settleFrom < 0 || sand.slice(settleFrom).every((r) => r.n === sand[settleFrom].n), settleFrom >= 0 ? [sand[settleFrom].n, sand[sand.length - 1].n] : null);
 
   // A grenade in the sand; while its regions settle, a second disturbance at the far end of the pool.
-  await page.evaluate(([x, y]) => globalThis.jpGuns.view.lob(x, y, 0.1), [50, 72]);
+  // A lob is queued in the play; the viewer flies the play while the guns are busy, as a fired round makes them.
+  await page.evaluate(([x, y]) => { globalThis.jpGuns.view.lob(x, y, 0.15); globalThis.jpGuns.inFlight = 1; }, [50, 78]);
   const blast = await page.evaluate(async () => {
     const v = globalThis.jpDebug.view();
     const t0 = v.seconds();

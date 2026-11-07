@@ -84,7 +84,12 @@ fn the_full_sim_then_settling_then_asleep_with_the_mass_exact() {
     let awake_on = end.0.full + end.0.settling;
     let awake_off = end.1.full + end.1.settling;
     assert!(awake_on * 4 <= awake_off.max(1), "settle mode brings the awake regions down by 8 s: {awake_on} on, {awake_off} off");
-    assert!(settled.is_some_and(|t| t < 12 * hz as usize), "with settle mode the island comes to rest inside 12 s: {settled:?}");
+    let all_asleep = on.iter().position(|r| r.settle.settled() && r.settle.quiet == 0);
+    let at = settled.map(|t| on[t].settle);
+    eprintln!("at settled {at:?}; all asleep at {all_asleep:?}");
+    assert!(settled.is_some_and(|t| t < 6 * hz as usize), "with settle mode the island is settled inside 6 s: {settled:?}");
+    assert!(at.is_some_and(|r| r.asleep >= 2 * r.quiet), "settled is two thirds asleep or more, the rest quiet: {at:?}");
+    assert!(all_asleep.is_some_and(|t| t < 14 * hz as usize), "and all of it asleep inside 14 s: {all_asleep:?}");
     assert!(settled_off.is_none(), "without it the sea's jitter holds part of it awake through 16 s: {settled_off:?}");
     assert_eq!(before, after, "settle mode takes no matter: particles by material before and after");
 }

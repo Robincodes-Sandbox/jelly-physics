@@ -26,17 +26,17 @@ export function flip() {
 /// The status line's piece: what the world's matter is doing and for how long since it was last disturbed.
 export function text(view) {
   if (!view?.settle_counts) return '';
-  const [full, settling, , awakeAge, settled] = view.settle_counts();
+  const [full, settling, , awakeAge, settled, quiet] = view.settle_counts();
   const mode = MODE ? '' : ' (settle mode off)';
-  if (settled) return `  settled${mode}`;
+  if (settled) return `  settled${quiet > 0 ? ` (${quiet} quiet)` : ''}${mode}`;
   const s = awakeAge >= 0 ? ` ${awakeAge.toFixed(1)} s` : '';
   return full > 0 ? `  full sim${s}${mode}` : settling > 0 ? `  settling${s}${mode}` : '';
 }
 
 /// The numbers a check reads: regions full, settling, asleep, seconds since the youngest awake one was disturbed (-1
-/// none), settled 1 or 0, and seconds since anything was disturbed.
+/// none), settled, awake but quiet, and seconds since anything was disturbed.
 export function reading(view) {
   if (!view?.settle_counts) return null;
-  const [full, settling, asleep, awakeAge, settled] = view.settle_counts();
-  return { full, settling, asleep, awakeAge, settled: settled > 0, since: view.settle_since_s(), mode: MODE };
+  const [full, settling, asleep, awakeAge, settled, quiet] = view.settle_counts();
+  return { full, settling, asleep, awakeAge, settled: settled > 0, quiet, since: view.settle_since_s(), mode: MODE };
 }
