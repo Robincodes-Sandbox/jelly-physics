@@ -21,7 +21,9 @@ pub(crate) fn x10() -> (Table, Settings) {
 }
 
 /// The tank built through the machine parts is the tank it was: driven on rock for 3 s with the gun laid up, every
-/// part's pose and motion hash to what they did before the parts were taken out of vehicle.rs (train at 0ffd8ee4).
+/// part's pose and motion hash to what they did before the parts were taken out of vehicle.rs
+/// (train at 50ea97e0, re-pinned at the merge: train's own changes since 0ffd8ee4 moved it, and the same test on train
+/// without the machine parts gives this hash).
 #[test]
 fn the_tank_is_bit_for_bit_the_tank_it_was() {
     let (table, settings) = x10();
@@ -42,9 +44,9 @@ fn the_tank_is_bit_for_bit_the_tank_it_was() {
     assert_eq!(h.finish(), TANK_HASH, "the tank's motion changed");
 }
 
-const TANK_HASH: u64 = 0x43e5_b719_685e_5365;
+const TANK_HASH: u64 = 0x0fde_c171_6d76_f5fc;
 
-/// The placed turret's gun goes on the same axle: laid on a point for 2 s, it hashes as it did on train at 0ffd8ee4.
+/// The placed turret's gun goes on the same axle: laid on a point for 2 s, it hashes as it did on train at 50ea97e0.
 #[test]
 fn the_turret_is_bit_for_bit_the_turret_it_was() {
     let (table, settings) = x10();
@@ -61,4 +63,4 @@ fn the_turret_is_bit_for_bit_the_turret_it_was() {
     assert_eq!(h.finish(), TURRET_HASH, "the turret's motion changed");
 }
 
-const TURRET_HASH: u64 = 0x504b_7afc_abad_a878;
+const TURRET_HASH: u64 = 0xc7e2_b9c7_0dd6_28f2;
