@@ -9,7 +9,8 @@ back: what each pass ruled out, what the game needs, where pass 9 stands at the 
 - 7 Nov: steps 1 to 3 done (the table, the x2.5 numbers, the approaches). Recommendation: (b), the bearing lock.
 - 7 Nov: first step built behind `matter.bearing_lock`, default off (`lock.wgsl`). It holds one-piece footings dead
   still at x1, x2.5 and x10 and is bit for bit with no body. It does not hold the tank: both tanks still go to the
-  floor, as under pass 9. Results and the next steps below.
+  floor, as under pass 9. Results and the next steps below. Gate green at 9558264e; viewer wasm rebuilt (763a297f),
+  published at https://pixel-game-4.projects.localhost/b/bearing/, viewer-check exit 0.
 
 ## Every pass so far
 
