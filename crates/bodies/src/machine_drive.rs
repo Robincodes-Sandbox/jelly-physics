@@ -2,6 +2,7 @@
 //! law, the laid arm by rate or to an angle, and welds that break under load or when the pixels under them are struck.
 
 use crate::machine::DriveSpec;
+use crate::machine_tilt::Tilt;
 use crate::vehicle::V_FLOOR;
 use crate::{Bodies, Pose};
 use rapier2d::prelude::*;
@@ -16,6 +17,10 @@ pub struct Intent {
     /// An ordered angle for the gun or arm, rad from its zero (the drawn pose), slewed to at its rate within its limits;
     /// it overrides `lay` and drops an aim point.
     pub lay_to: Option<f32>,
+    /// The tilt (a bucket's crowd and dump, machine_tilt.rs), -1 to 1 of its rate, positive crowding back.
+    pub tilt: f32,
+    /// An ordered tilt, rad from the drawn pose on the part it hangs on; it overrides `tilt`.
+    pub tilt_to: Option<f32>,
 }
 
 /// The wheel motor's velocity gain as a multiple of the tick rate: each solver pass closes 95% (19 / (19 + 1), the
@@ -55,10 +60,12 @@ pub(crate) struct Machine {
     pub weld_n: Vec<f32>,
     /// Parts whose weld broke, still in the machine's collision group until clear of it (parting.rs).
     pub parting: Vec<u32>,
+    /// A tilted part (a bucket), its pins among the welds.
+    pub tilt: Option<Tilt>,
 }
 
 impl Machine {
-    pub(crate) fn new(vehicle: u32, drive: DriveSpec, k: f32, wheels: Vec<Wheel>, welds: Vec<Weld>) -> Machine {
+    pub(crate) fn new(vehicle: u32, drive: DriveSpec, k: f32, wheels: Vec<Wheel>, welds: Vec<Weld>, tilt: Option<Tilt>) -> Machine {
         let (nw, nj) = (wheels.len(), welds.len());
         Machine {
             vehicle,
@@ -71,6 +78,7 @@ impl Machine {
             wheel_rad_s: vec![0.0; nw],
             weld_n: vec![0.0; nj],
             parting: Vec::new(),
+            tilt,
         }
     }
 }
@@ -88,6 +96,13 @@ pub struct MachineState {
     pub freed: Vec<u32>,
     /// The arm's ordered angle and its joint's angle now, rad from the drawn pose.
     pub arm: Option<(f32, f32)>,
+    /// The tilt's ordered angle and its joint's angle now, rad from the drawn pose on its part, None without one or
+    /// once its pins have sheared.
+    pub tilt: Option<(f32, f32)>,
+    /// What the arm's and the tilt's servos give now by their law, N m (the slice's), positive raising the arm and
+    /// crowding the tilt back (machine_tilt.rs `servo_torque`).
+    pub arm_nm: f32,
+    pub tilt_nm: f32,
 }
 
 impl Bodies {
@@ -95,7 +110,9 @@ impl Bodies {
     /// does; a turret only the lay; a machine all of it.
     pub fn command(&mut self, id: u32, intent: Intent) {
         let lay_to = intent.lay_to.filter(|a| a.is_finite());
-        let intent = Intent { throttle: intent.throttle.clamp(-1.0, 1.0), lay: intent.lay.clamp(-1.0, 1.0), lay_to };
+        let tilt_to = intent.tilt_to.filter(|a| a.is_finite());
+        let tilt = if intent.tilt.is_finite() { intent.tilt.clamp(-1.0, 1.0) } else { 0.0 };
+        let intent = Intent { throttle: intent.throttle.clamp(-1.0, 1.0), lay: intent.lay.clamp(-1.0, 1.0), lay_to, tilt, tilt_to };
         if let Some(m) = self.machines.iter_mut().find(|m| m.vehicle == id) {
             m.intent = intent;
         }
@@ -120,6 +137,14 @@ impl Bodies {
             let rel = (arm.sin * hull.cos - arm.cos * hull.sin).atan2(arm.cos * hull.cos + arm.sin * hull.sin);
             Some((v.elevation, rel * v.facing))
         });
+        let f = v.facing;
+        let arm_nm = match (v.gun, v.gun_joint) {
+            (Some(g), Some(j)) => f * self.servo_torque(j, v.hull, g),
+            _ => 0.0,
+        };
+        let pins = m.tilt.as_ref().and_then(|t| Some((t, m.welds.get(t.weld)?.joint?)));
+        let tilt = pins.and_then(|(t, _)| Some((t.angle, f * self.relative_turn(t.a, t.b)?.0)));
+        let tilt_nm = pins.map_or(0.0, |(t, j)| f * self.servo_torque(j, t.a, t.b));
         Some(MachineState {
             intent: m.intent,
             pull_n: m.pull_n,
@@ -129,6 +154,9 @@ impl Bodies {
             broken: m.welds.iter().filter(|w| w.joint.is_none()).count(),
             freed: m.welds.iter().filter(|w| w.joint.is_none()).map(|w| w.b).collect(),
             arm,
+            tilt,
+            arm_nm,
+            tilt_nm,
         })
     }
 
@@ -152,6 +180,7 @@ impl Bodies {
         }
         for mi in 0..self.machines.len() {
             self.drive_one(mi, dt);
+            self.drive_tilt(mi, dt);
             self.weld_loads(mi, dt);
             self.part_ways(mi);
         }

@@ -791,6 +791,7 @@ name = "jp-harness"
 version = "0.1.0"
 dependencies = [
  "jp-base",
+ "jp-bodies",
  "jp-gpu",
  "jp-materials",
  "jp-matter",

@@ -16,6 +16,7 @@ mod machine_build;
 mod machine_drive;
 #[cfg(test)]
 mod machine_tests;
+mod machine_tilt;
 mod machine_tyre;
 mod mask;
 mod parting;

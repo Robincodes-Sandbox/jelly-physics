@@ -75,6 +75,8 @@ struct Joint {
     arm: Option<Arm>,
     #[serde(default)]
     weld: Option<RawWeld>,
+    #[serde(default)]
+    tilt: Option<RawTilt>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -87,6 +89,19 @@ struct Arm {
     damping_ratio: f64,
     max_torque_nm: f64,
     reach_m: f32,
+}
+
+/// A tilted part (pixel-game-4#301): an arm's servo, no reach, on pins of a weld's strength.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawTilt {
+    min_deg: f32,
+    max_deg: f32,
+    rate_deg_s: f32,
+    servo_hz: f64,
+    damping_ratio: f64,
+    max_torque_nm: f64,
+    strength_n: f64,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -137,9 +152,23 @@ fn spec(m: &Machine, kind: &'static str) -> Result<MachineSpec, String> {
         if !m.part.iter().any(|p| p.name == j.a) || !m.part.iter().any(|p| p.name == j.b) || j.a == j.b {
             return bad(format!("joint {} to {} names no part", j.a, j.b));
         }
-        let kind = match (j.wheel, j.arm, j.weld) {
-            (true, None, None) => JointKind::Wheel,
-            (false, Some(a), None) if a.min_deg < a.max_deg && a.rate_deg_s > 0.0 && pos(a.servo_hz) && pos(a.damping_ratio) && pos(a.max_torque_nm) => {
+        let servo = |min: f32, max: f32, rate: f32, hz: f64, zeta: f64, nm: f64| min < max && rate > 0.0 && pos(hz) && pos(zeta) && pos(nm);
+        let kind = match (j.wheel, j.arm, j.weld, j.tilt) {
+            (true, None, None, None) => JointKind::Wheel,
+            (false, None, None, Some(t)) if servo(t.min_deg, t.max_deg, t.rate_deg_s, t.servo_hz, t.damping_ratio, t.max_torque_nm) && pos(t.strength_n) => {
+                JointKind::Tilt {
+                    arm: ArmSpec {
+                        min_rad: t.min_deg * DEG,
+                        max_rad: t.max_deg * DEG,
+                        rate_rad_s: t.rate_deg_s * DEG,
+                        servo: Servo { hz: t.servo_hz, damping_ratio: t.damping_ratio },
+                        max_torque_nm: t.max_torque_nm,
+                        reach_m: 0.0,
+                    },
+                    strength_n: t.strength_n,
+                }
+            }
+            (false, Some(a), None, None) if servo(a.min_deg, a.max_deg, a.rate_deg_s, a.servo_hz, a.damping_ratio, a.max_torque_nm) => {
                 JointKind::Arm(ArmSpec {
                     min_rad: a.min_deg * DEG,
                     max_rad: a.max_deg * DEG,
@@ -149,13 +178,16 @@ fn spec(m: &Machine, kind: &'static str) -> Result<MachineSpec, String> {
                     reach_m: a.reach_m,
                 })
             }
-            (false, None, Some(w)) if pos(w.strength_n) => JointKind::Weld { strength_n: w.strength_n },
-            _ => return bad(format!("joint {} to {} is not one wheel, arm or weld in range", j.a, j.b)),
+            (false, None, Some(w), None) if pos(w.strength_n) => JointKind::Weld { strength_n: w.strength_n },
+            _ => return bad(format!("joint {} to {} is not one wheel, arm, weld or tilt in range", j.a, j.b)),
         };
         joints.push(JointSpec { a: j.a.clone(), b: j.b.clone(), at: j.at, kind });
     }
     if joints.iter().filter(|j| matches!(j.kind, JointKind::Arm(_))).count() > 1 {
         return bad("more than one arm".into());
+    }
+    if joints.iter().filter(|j| matches!(j.kind, JointKind::Tilt { .. })).count() > 1 {
+        return bad("more than one tilt".into());
     }
     let drive = DriveSpec {
         power_w: d.power_w,

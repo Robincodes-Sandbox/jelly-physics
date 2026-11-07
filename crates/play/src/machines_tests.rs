@@ -212,7 +212,7 @@ fn the_bucket_weld_breaks_when_struck_or_overloaded() {
 
     let mut weak = spec.clone();
     for j in &mut weak.joints {
-        if let JointKind::Weld { strength_n } = &mut j.kind {
+        if let JointKind::Weld { strength_n } | JointKind::Tilt { strength_n, .. } = &mut j.kind {
             *strength_n = 100.0;
         }
     }
