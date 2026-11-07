@@ -8,8 +8,11 @@
 pub mod aero;
 pub mod blast;
 pub mod bubbles;
+pub mod control;
+pub mod cpu;
 pub mod ejecta;
 pub mod flight;
+pub mod game;
 pub mod guns;
 pub mod heave;
 pub mod hits;
@@ -21,6 +24,7 @@ pub mod place;
 pub mod preview;
 pub mod rng;
 pub mod rocket;
+pub mod search;
 
 pub use flight::{Flight, Flown, Nade, Round};
 pub use guns::{TOY_DRAWN_AT, toy_factor};
