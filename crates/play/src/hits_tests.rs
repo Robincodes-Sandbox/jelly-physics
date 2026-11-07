@@ -313,3 +313,21 @@ fn a_round_glances_off_steel_it_meets_under_the_glance_angle() {
     assert!(r.v[0] < 0.0, "turned away from the face: {:?}", r.v);
     assert!((after[0] - before[0] - f64::from(met.p_ns[0])).abs() <= 1e-3 * f64::from(met.p_ns[0].abs()));
 }
+
+/// The laser held on the plate from 1 m off: every ray stops at its face, the plate's steel absorbing by its
+/// emissivity and reflecting the rest, and the slab's share of the beam is all accounted for (to 1e-9).
+#[test]
+fn the_laser_stops_at_a_body_and_books_what_it_absorbs() {
+    let (mut m, _, _) = plate(4);
+    let mut play = Play::new(7).unwrap();
+    let (power_w, d_m, dt) = (play.laser.row.power_w, play.laser.row.diameter_mm * 1e-3, 1.0 / 60.0);
+    let from = (2.0 / m.s, 0.75 / m.s);
+    let shot = play.laser.fire(&mut m, from, 0.0, power_w, d_m, None, 0.0, dt);
+    let face = 3.0 / m.s;
+    assert!(shot.rays.iter().all(|r| r[2] >= face && r[2] < face + 1.0), "rays stopped at {:?}", shot.rays);
+    let g = play.laser.ledger;
+    let e = f64::from(Props::of(&m.table, m.table.id("steel").unwrap().0).unwrap().emissivity);
+    assert!((g.body_j - e * g.slab_j).abs() <= 1e-9 * g.slab_j && g.body_j > 0.0);
+    assert!((g.body_j + g.reflected_j - g.slab_j).abs() <= 1e-9 * g.slab_j);
+    println!("laser {power_w} W: the plate absorbed {:.1} J of the slab's {:.1} J this tick", g.body_j, g.slab_j);
+}

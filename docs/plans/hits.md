@@ -103,7 +103,7 @@ the world with its units. A vehicle-aware edit and the shell's transfer come fir
   scaled-distance impulse would replace it), out to `PUSH_MAX_PX` = 256. Test: 1 kg with 2 MJ of air share at x 14, 10
   and 6 m, the MBT at 20: 42.81 N s (6 rays), 8.44 (3), 3.71 (2); the slice took its share to 1e-3; the tank behind
   untouched.
-- Step 5, the penetration law (this commit): `target_resistance_pa` column (materials, contract, steel 4.5e9, play
+- Step 5, the penetration law (6dccdc3): `target_resistance_pa` column (materials, contract, steel 4.5e9, play
   `Props`); `Hit.kg_m3` (hit.rs: represented units over s^3, else body mass over pixels); hits.rs `bore`: Poncelet
   per half-pixel step over `dl fill`, stop below `SPENT_M_S`, exit along the line, glance under `GLANCE_DEG` from
   `HARD_PA` up; `Met.bored_m`. Tests: Lanz-Odermatt band, tungsten 25 mm at L/D 15 and 25, 1.4/1.6/1.8 km/s: ours
@@ -114,7 +114,12 @@ the world with its units. A vehicle-aware edit and the shell's transfer come fir
   nothing bored. The MBT duel still holds (stops inside the slice, 1362.81 N s, round retired).
 - Damage through `Bodies::edit`: deferred, reasons in the penetration-law section (joints lost, unrepresented
   vehicle masks re-massed, no shell transfer of removed matter). Follow-up.
-- Next: the laser; build-web, publish and the GPU checks.
+- Step 6, the laser (this commit): a ray stops at the first body pixel (checked once a world pixel, as the matter
+  is); the body absorbs by its emissivity (steel 0.3) into the new `Ledger::body_j` and reflects the rest. Bodies
+  hold no heat, so it is booked, not kept: no warming or cutting (follow-up, with damage). The shell's ledger array
+  and viewer/laser.js `LEDGER` gain `body` before `blown`. Test: the 1 MW row on the 6 cm plate from 1 m: every ray
+  stops at its face; 3000.0 J of the slab's 10000.0 J absorbed, the rest reflected, to 1e-9.
+- Next: build-web, publish and the GPU checks.
 - Known limits of step 2: the rest of the tick's path after a body hit is not flown; a round that enters matter
   first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
   as unbreakable (they have no `target_resistance_pa`). A bore follows one body id: a round leaving the hull into
