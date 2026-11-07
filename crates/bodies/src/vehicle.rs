@@ -21,6 +21,7 @@
 //! there is computed here, as the same Coulomb and engine law on the matter's push on each station, and its reaction
 //! goes back into the grains under the shoe as a change of their velocity that carries the same momentum.
 
+use crate::machine::{LAYER, Motor, Servo, axle, limits, slider};
 use crate::{Bodies, Body, Mask, MassProps, Pose};
 
 /// One contact of a vehicle part for the record: (part id, collider index on the part, world point, normal out of the
@@ -153,7 +154,7 @@ const BUMP: f32 = 0.30;
 /// clear of level ground and meet only a step, a ditch's far side or the ground when the suspension bottoms.
 const RUN_LOW: f32 = SHOE_H + 0.12;
 /// The least speed the engine's force is taken at, m/s: below it the force is Coulomb's to give, not the power's.
-const V_FLOOR: f64 = 0.1;
+pub(crate) const V_FLOOR: f64 = 0.1;
 /// Grain layer under a shoe that takes a loose-ground reaction, pixels deep. ESTIMATE: the shear band under a track
 /// is a few grain-scale cells; two pixels.
 const LAYER_PX: f32 = 2.0;
@@ -257,7 +258,7 @@ pub(crate) struct Drawing<'a> {
     pub at: &'a dyn Fn(f32, f32) -> u16,
 }
 
-fn in_poly(p: &[[f32; 2]], x: f32, y: f32) -> bool {
+pub(crate) fn in_poly(p: &[[f32; 2]], x: f32, y: f32) -> bool {
     let mut inside = false;
     let n = p.len();
     for i in 0..n {
@@ -269,7 +270,7 @@ fn in_poly(p: &[[f32; 2]], x: f32, y: f32) -> bool {
     inside
 }
 
-fn in_disc(c: [f32; 3], x: f32, y: f32) -> bool {
+pub(crate) fn in_disc(c: [f32; 3], x: f32, y: f32) -> bool {
     (x - c[0]).hypot(y - c[1]) <= c[2]
 }
 
@@ -447,9 +448,7 @@ impl Bodies {
         // up axis. At rest under the sprung weight the spring sits at q = 0: its target is the static deflection below.
         let m_st = spec.station_kg * share;
         let sprung = (spec.mass_kg - unsprung) * share / STATIONS as f64;
-        let w = 2.0 * std::f64::consts::PI * spec.bounce_hz;
-        let k = sprung * w * w;
-        let damp = 2.0 * spec.damping_ratio * (k * sprung).sqrt();
+        let (k, damp) = Servo { hz: spec.bounce_hz, damping_ratio: spec.damping_ratio }.gains(sprung);
         let sag = (sprung * f64::from(settings.gravity_m_s2) / k) as f32;
         let mut stations = Vec::new();
         for i in 0..STATIONS {
@@ -469,13 +468,8 @@ impl Bodies {
                 axes.push(Some([-f, 0.0]));
                 guards.push(Some([1.0, 0.0]));
             }
-            let joint = PrismaticJointBuilder::new(Vector::Y)
-                .local_anchor1(Vector::new(mx(cx) - hx0, 0.0))
-                .local_anchor2(Vector::new(pitch / 2.0, 0.0))
-                .limits([-droop, bump])
-                .motor_model(MotorModel::ForceBased)
-                .motor_position(-sag, k as f32, damp as f32)
-                .contacts_enabled(false);
+            let spring = Motor::Position { target: -sag, stiffness: k as f32, damping: damp as f32, max: None };
+            let joint = slider([0.0, 1.0], [mx(cx) - hx0, 0.0], [pitch / 2.0, 0.0], [-droop, bump], spring);
             self.world.insert_impulse_joint(hull_h, h, joint);
             stations.push(id);
         }
@@ -505,19 +499,11 @@ impl Bodies {
             .collision_groups(g);
         let (gun, gun_h) = self.add_part(&gun_d, s, gun_mass, vec![gun_shape], [origin[0] + mx(trunnion[0]), origin[1] + trunnion[1]]);
         // Elevation motor: stiff enough to hold the gun's weight about the trunnion within a fraction of a degree.
-        // ESTIMATE, a 4 Hz loop well damped.
-        let wg = 2.0 * std::f64::consts::PI * 4.0;
         let i_gun = gun_mass.inertia_kg_m2 + gun_kg * 0.25 * f64::from(kl * kl);
-        let joint = RevoluteJointBuilder::new()
-            .local_anchor1(Vector::new(mx(trunnion[0]) - hx0, trunnion[1]))
-            .local_anchor2(Vector::new(-gx0, 0.25 * kl))
-            .limits([
-                (spec.elev_min * f64::from(f)).min(spec.elev_max * f64::from(f)) as f32,
-                (spec.elev_min * f64::from(f)).max(spec.elev_max * f64::from(f)) as f32,
-            ])
-            .motor_model(MotorModel::ForceBased)
-            .motor_position(0.0, (i_gun * wg * wg) as f32, (2.0 * 0.9 * i_gun * wg) as f32)
-            .contacts_enabled(false);
+        let (gk, gc) = LAYER.gains(i_gun);
+        let lim = limits(spec.elev_min as f32, spec.elev_max as f32, f);
+        let elevate = Motor::Position { target: 0.0, stiffness: gk as f32, damping: gc as f32, max: None };
+        let joint = axle([mx(trunnion[0]) - hx0, trunnion[1]], [-gx0, 0.25 * kl], Some(lim), Some(elevate));
         let gun_joint = self.world.insert_impulse_joint(hull_h, gun_h, joint);
         let _ = gun_h;
 
@@ -838,6 +824,7 @@ fn drive_law(v: &Vehicle, speed: f32, load_n: f32) -> (f32, f32) {
 pub(crate) struct Hooks<'a> {
     pub seams: crate::seams::Seams<'a>,
     pub belts: &'a HashMap<ColliderHandle, Belt>,
+    pub tyres: &'a HashMap<ColliderHandle, f32>,
 }
 
 impl Hooks<'_> {
@@ -883,6 +870,9 @@ impl Hooks<'_> {
 impl PhysicsHooks for Hooks<'_> {
     fn modify_solver_contacts(&self, c: &mut ContactModificationContext) {
         self.seams.modify_solver_contacts(c);
+        if let Some((r, first)) = self.tyres.get(&c.collider1).map(|r| (*r, true)).or_else(|| self.tyres.get(&c.collider2).map(|r| (*r, false))) {
+            return crate::machine_tyre::ride(self.seams.world, self.seams.pixel_m, c, first, r);
+        }
         let (belt, first) = match (self.belts.get(&c.collider1), self.belts.get(&c.collider2)) {
             (Some(b), None) => (*b, true),
             (None, Some(b)) => (*b, false),

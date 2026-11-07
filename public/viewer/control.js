@@ -50,16 +50,19 @@ const pulls = new Set();
 let rows = [];
 
 // A host for the selector: `label`, `body()` its row of `GpuView::vehicles` (null once gone), `input({ drive, lay })`
-// each -1 to 1, `remove()`; and its mount, made from the engine's loadout for it. Returns its entry.
+// each -1 to 1, `remove()`; and its mount, made from the engine's loadout for it unless it brings its own (`mount`, a
+// figure's hand, characters.js). Returns its entry.
 export function register(thing) {
   const t = { key: ++made, ...thing };
-  t.mount = new Mount(t.view, t.id, JSON.parse(t.view.loadout(t.id)), host?.front?.(), () => host?.palette?.() ?? 0);
+  t.mount = thing.mount ?? new Mount(t.view, t.id, JSON.parse(t.view.loadout(t.id)), host?.front?.(), () => host?.palette?.() ?? 0);
   things.push(t);
   rebuild();
   return t;
 }
 
 const row = (view, id) => { try { return JSON.parse(view.vehicles()).find((v) => v.id === id) ?? null; } catch { return null; } };
+// Host `id`'s row this frame, or read now (a host registered from another file).
+export const bodyOf = (view, id) => rows.find((v) => v.id === id) ?? row(view, id);
 
 // A main battle tank at world pixel x on the ground's top y, put down by a start.
 export function tank(view, x, y, facing) {
@@ -299,7 +302,7 @@ function drawHud(b) {
   if (!hud || !b) return;
   const st = chosen.mount.state();
   const aim = aimLine(b);
-  const text = st.weapons.map((w, i) => {
+  const text = (chosen.hud?.() ?? '') + st.weapons.map((w, i) => {
     const ready = w.wait > 0.05 ? (w.magazine > 0 && w.left === 0 ? `reload ${w.wait.toFixed(1)} s` : 'cycling') : 'ready';
     const mag = w.magazine > 1 ? ` ${w.left}/${w.magazine}` : '';
     return `<div style="opacity:${i === st.sel ? 1 : 0.55}">${i === st.sel ? '&gt;' : '&nbsp;'} ${i + 1} ${w.name}${mag} <span style="color:${ready === 'ready' ? '#9fd88f' : '#ffb05c'}">${ready}</span>${i === st.sel ? aim : ''}</div>`;

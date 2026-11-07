@@ -1,3 +1,22 @@
+# Cohesion takeover, 5 Nov: measurements and solver candidate, not verified for review yet
+
+- Existing `cohesion` worktree; merge of master cd050b6 is staged but uncommitted. Original dirty material patch
+  and32-soil.toml preserved under target/takeover/. Three soil/debris rows currently3kPa with verified source.
+- JIT overrides silently reset pixels0.015->0.1m: fixed. Correct baseline and experiment summaries in
+  docs/measurements/cohesion-2026-11-05.json; raw outputs under target/cohesion/.
+- Normal-coordinate projection now solves its NEW yield radius (production WGSL test passes). Expanding the
+  warm-start cap or projecting a snapshot worsened5kPa settling; both reverted.
+- Affine-filter and RPIC experiments rejected: they left the mixed-heap regression WRONG; g2p restored.
+- Current uncommitted candidate: pressure coordinate interleaved with normal/shear friction in the existing55
+  sweeps, one scratch pressure/cell after the kept stress vector. Production WGSL law/energy test passes.
+  /tmp/cohesion-coupled-checks.sh measures cases and5kPa jitter. No added dispatches or loosened guards.
+- Must reject any new PASS->WRONG in turf-heap-on-soil; before0.0019m/s,3kPa without affine fix0.0253 vs0.01.
+  New cut case is narrowly WRONG and must stay visible; do not widen bands. Case wall region now flat0 and
+  half-second deposit; dry control sticks0, removing the old false positive. Mass spans exclude initial fill.
+- Need complete diagnosis, full gate, web build, central branch viewer, viewer/pad/game checks, stills, commit/push.
+  Then spray#179 in its existing worktree; hand-over docs/plans/spray.md. One job at a time, gpuwait before every
+  bounded GPU run. Do not merge master. Darcy already pushed d7ae76c, blocked#160, all review checks complete.
+
 # State
 
 ## Now (7 Nov, night): train stage 1 on master at 0d00e29c; stage 2 agents running

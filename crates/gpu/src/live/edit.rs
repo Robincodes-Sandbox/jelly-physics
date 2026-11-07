@@ -16,7 +16,46 @@ const STEAM_RADIUS_M: f32 = 0.06;
 /// Water vapour's specific heat near 100 C, J/kg K (steam tables, 2.01 kJ/kg K, from memory, unchecked).
 const STEAM_CP: f32 = 2010.0;
 
+/// The tally word (`spawn_t` in pour.wgsl) when each row spawns at its own temperature: the bits of a quiet NaN.
+pub(crate) const NO_SPAWN_TEMP: u32 = 0x7fc0_0000;
+
+/// A row's phase limits for the spawn-temperature bar, C: where it changes form (melting or freezing), and where it
+/// boils off; `None` for a row with no such point.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SpawnMarks {
+    /// What the row spawns at without `set_spawn_temperature`.
+    pub default_c: f32,
+    pub melt_c: Option<f32>,
+    /// The row is the liquid of its pair, so it freezes below `melt_c`; false, the solid, which melts above it.
+    pub freezes: bool,
+    pub boil_c: Option<f32>,
+}
+
 impl Live {
+    /// The temperature C that every particle spawned from now on takes, whatever its row, or `None` for each row's own
+    /// (pixel-game-4#198). Held to the heat tool's range, which the heat sums are sized for. It is not held to the
+    /// row's form: past the limit the matter changes phase through the heat tick, water over 100 C to steam, lava
+    /// under its solidus to rock.
+    pub fn set_spawn_temperature(&mut self, c: Option<f32>) {
+        let (lo, hi) = self.spawn_range_c;
+        let bits = match c {
+            Some(c) if c.is_finite() => c.clamp(lo, hi).to_bits(),
+            _ => NO_SPAWN_TEMP,
+        };
+        self.matter.heat.on |= bits != NO_SPAWN_TEMP;
+        self.matter.gpu.queue.write_buffer(&self.tally, 28, bytemuck::bytes_of(&bits));
+    }
+
+    /// The temperatures `set_spawn_temperature` takes, C: the heat tool's range.
+    pub fn spawn_range_c(&self) -> (f32, f32) {
+        self.spawn_range_c
+    }
+
+    /// Where `material` (a table id) changes phase, for the bar to mark.
+    pub fn spawn_marks(&self, material: u16) -> SpawnMarks {
+        self.spawn_marks.get(usize::from(material)).copied().unwrap_or_default()
+    }
+
     /// The world pixels `w` by `h` from (x0, y0), y up, made fixed ground in the colour given, or cleared where
     /// `None`. The solver's terrain and the picture's both change; matter caught inside leaves with the next tick.
     pub fn set_ground(&mut self, x0: i32, y0: i32, w: usize, h: usize, colours: &[Option<[u8; 3]>]) {
@@ -199,6 +238,18 @@ impl Live {
     /// A particle at rest at the centre of each world pixel in x0..x1, y0..y1 that is not ground, as the CPU's
     /// `Fill` spawns loose matter, of `material` (zero for the reference liquid); nothing for one the GPU does not
     /// take. They join the solver with the next ticks.
+    /// Whether grains of `material` hold pore water, so `set_spawn_saturation` applies to them.
+    pub fn holds_pore_water(&self, material: u16) -> bool {
+        self.matter.pore.on && self.matter.pore.saturation(material, 0.0).is_some()
+    }
+
+    /// The saturation S, 0 dry to 1 full, that every pore grain spawned from now on holds (pixel-game-4#153): porosity
+    /// x S of a pixel of water in its pores, new water, counted as held. Clamped to [0, 1]; 0 to start with.
+    pub fn set_spawn_saturation(&mut self, s: f32) {
+        let s = if s.is_finite() { s.clamp(0.0, 1.0) } else { 0.0 };
+        self.matter.gpu.queue.write_buffer(&self.tally, 12, bytemuck::bytes_of(&s));
+    }
+
     pub fn place(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, material: u16) {
         let s = self.matter.p.s;
         let Some((m, d)) = self.matter.taken.of(material) else { return };

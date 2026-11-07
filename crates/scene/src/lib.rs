@@ -4,6 +4,7 @@
 #[cfg(feature = "gpu")]
 pub mod bodies;
 pub mod flats;
+pub mod layout;
 #[cfg(feature = "gpu")]
 pub mod look;
 pub mod metrics;

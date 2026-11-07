@@ -90,6 +90,34 @@ pub fn pixel_rgb(m: &jp_materials::Material, seed: u8) -> [u8; 3] {
     seeded(m.colour_rgb, m.colour_spread, seed)
 }
 
+/// Wet darkening (pixel-game-4#160): about half the reflectance when the pores fill (Lekner and Dorf 1988), mostly
+/// within the first few percent of water, exponential in the water content theta (the form of Lobell and Asner 2002,
+/// check); `WET_THETA` is a game choice. view.wgsl `wetted` is the GPU's twin; the CPU sim holds no pore water yet.
+pub const WET_DARK: f32 = 0.5;
+pub const WET_THETA: f32 = 0.05;
+
+pub fn wet(c: [u8; 3], theta: f32) -> [u8; 3] {
+    let k = 1.0 - WET_DARK * (1.0 - (-theta.max(0.0) / WET_THETA).exp());
+    c.map(|v| (f32::from(v) * k) as u8)
+}
+
+/// Steps a stain's weight is rounded down to (docs/adr/draft-mixture.md, "What the viewer shows"), a game choice: a
+/// faint stain shows no tint at all.
+pub const STAIN_STEPS: f32 = 32.0;
+
+/// A grain holding a liquid that stains (pixel-game-4#193 M2): the dry colour drawn toward the liquid's `tint` by
+/// `strength` (its `wetting.stain`, the weight at saturation) on the darkening's curve in theta, rounded down to
+/// 1/STAIN_STEPS, then darkened as `wet`. A strength of 0 is `wet` exactly. view.wgsl `wetted` is the GPU's twin.
+pub fn stained(c: [u8; 3], theta: f32, tint: [u8; 3], strength: f32) -> [u8; 3] {
+    let near = 1.0 - (-theta.max(0.0) / WET_THETA).exp();
+    let weight = (strength.clamp(0.0, 1.0) * near * STAIN_STEPS).floor() / STAIN_STEPS;
+    if weight <= 0.0 {
+        return wet(c, theta);
+    }
+    let k = 1.0 - WET_DARK * near;
+    std::array::from_fn(|i| ((f32::from(c[i]) * (1.0 - weight) + f32::from(tint[i]) * weight) * k) as u8)
+}
+
 pub fn render(snap: &Snapshot, table: &Table, view: View) -> Image {
     render_with(snap, table, view, None)
 }
@@ -178,17 +206,22 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
     }
     let dense: Vec<bool> = smooth.iter().map(|&s| s >= SURFACE_THRESHOLD).collect();
     let moving: Vec<bool> = snap.vx_m_s.iter().zip(&snap.vy_m_s).map(|(&vx, &vy)| vx.hypot(vy) > contiguous::FALL_M_S).collect();
-    let field = contiguous::Field { w, h, wall: &wall, grain: &grain, moving: &moving };
+    let held: Vec<bool> = (0..snap.px.len()).map(|k| snap.moisture.get(k).is_some_and(|&t| t > 0.0)).collect();
+    let field = contiguous::Field { w, h, wall: &wall, grain: &grain, moving: &moving, held: &held };
     let liquid = contiguous::seal(&field, &dense);
+    let tops: Vec<usize> = (0..w).map(|x| (0..h).rev().find(|&y| liquid[y * w + x]).map_or(0, |y| y + 1)).collect();
     for x in 0..w {
-        let mut depth = 0usize;
+        let mut depth = contiguous::trough(&tops, x);
         let mut mat = 0u16;
         for y in (0..h).rev() {
             let i = y * w + x;
             if !liquid[i] {
-                // A gap (gas, air, a grain) carries the depth across; only fixed ground restarts it (view.wgsl, #188).
+                // A gap (gas, air) carries the depth across; only fixed ground restarts it (view.wgsl, #188). A grain
+                // under the liquid's material adds a pixel (#216).
                 if wall[i] {
                     depth = 0;
+                } else if mat != 0 && grain[i] != 0 {
+                    depth += 1;
                 }
                 continue;
             }
@@ -263,7 +296,8 @@ pub fn render_with(snap: &Snapshot, table: &Table, view: View, by_optics: Option
             contiguous::Fill::Grain(g) => g - 1,
         };
         let Some(m) = table.get(jp_materials::MaterialId(snap.material[k])) else { continue };
-        img.put(i % w, i / w, seeded(m.colour_rgb, m.colour_spread, snap.seed[k]));
+        let theta = snap.moisture.get(k).copied().unwrap_or(0.0);
+        img.put(i % w, i / w, wet(seeded(m.colour_rgb, m.colour_spread, snap.seed[k]), theta));
     }
 
     for (x, y, c) in bodies {

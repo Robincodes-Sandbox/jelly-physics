@@ -47,6 +47,11 @@ contact_hz = 120.0            # contact spring; a quarter of the substep rate is
 contact_damping_ratio = 10.0  # rapier's default, overdamped: a loaded stack settles without ringing
 max_ccd_substeps = 1          # a fast body's tick is split at most this many times at an impact
 
+# pixel-game-4#224 (BRIEF 5.8): ground cut off from a root falls. Game choices, not measurements.
+[hold]
+body_min_px = 6               # a falling piece under this many pixels goes as its debris: a speck is not worth a rigid body
+search_max_px = 65536         # the most pixels one search for a root visits (the 400 x 220 sandbox is 88,000); ground left undecided stays
+
 [hand]
 grip_hz = 4.0                 # the held point follows the pointer within about a quarter second
 grip_damping_ratio = 1.0      # critically damped: no overshoot
@@ -119,3 +124,7 @@ water_kg_kg = 1.29            # CnH2n: 18/14 kg of water per kg of fuel
 soot_density_kg_m3 = 1800.0   # soot's material density, 1.8 to 2.0 g/cm3 (Dobbins and Megaridis 1987)
 soot_kappa_m_k = 1862.0       # soot's Planck-mean absorption, kappa = 1862 fv T per m (Hubbard and Tien 1978; the TNF radiation model)
 max_c = 2000.0                # a guard: no open flame is hotter
+
+[pore]
+reference = "water"   # pixel-game-4#193: the grain rows' pore numbers were measured with water (Carsel and Parrish 1988; Rawls et al. 1983)
+fill_once_s = 120.0   # Robin, 6 Nov 2026: a pair whose Green-Ampt fill of a pixel is slower than this (and than water's) never enters

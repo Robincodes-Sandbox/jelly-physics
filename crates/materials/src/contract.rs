@@ -29,6 +29,7 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "film_w_m2_k",
                 "carries",
                 "carries_share",
+                "wetting",
             ],
         ),
         Family::Granular => (
@@ -46,13 +47,16 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "grain_m",
                 "crystal_density_kg_m3",
                 "solution_density_kg_m3",
+                "pore",
                 "void_ratio",
                 "compression_index",
                 "compression_stress_pa",
                 "dense_density_kg_m3",
             ],
         ),
-        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris"]),
+        Family::Solid => {
+            (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris", "loosens"])
+        }
     }
 }
 
@@ -130,6 +134,12 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
         if let Some((key, v, _)) = ranges.iter().find(|r| !r.2 || !r.1.is_finite()) {
             return fail(format!("{key} = {v} is out of range"));
         }
+        if let Some(why) = m.wetting.as_ref().and_then(|w| w.refused()) {
+            return fail(why);
+        }
+        if let Some(why) = m.pore.as_ref().and_then(|p| p.refused()) {
+            return fail(why);
+        }
         // Impact (ADR 0064): a non-negative strength; debris names a grain in the table.
         if !(m.impact_pa >= 0.0 && m.impact_pa.is_finite()) {
             return fail(format!("impact_pa = {} is out of range", m.impact_pa));
@@ -147,6 +157,10 @@ pub(crate) fn check(materials: &[Material], raw: &toml::Table) -> Result<(), Loa
             && !materials.iter().any(|o| &o.name == d && o.family == Family::Granular)
         {
             return fail(format!("debris names {d}, which is not a grain in the table"));
+        }
+        // Losing its hold (pixel-game-4#224): what loosens falls apart into its debris, so it needs one.
+        if m.loosens && m.debris.is_none() {
+            return fail("loosens needs a debris".into());
         }
         // Carried pieces (ADR 0086): a grain in the table, a share of the pour under 0.8, or neither.
         if let Some(c) = &m.carries {

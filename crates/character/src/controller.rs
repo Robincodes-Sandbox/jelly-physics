@@ -29,6 +29,10 @@ pub struct Intent {
     pub crouch: bool,
     /// Held; a press is the tick it goes from up to down.
     pub jump: bool,
+    /// A world point to aim at, m, or none with the arms at rest. The figure turns to face it.
+    pub aim: Option<[f32; 2]>,
+    /// The trigger, held. The controller ignores it; the figure reports it with the hand and the aim.
+    pub fire: bool,
 }
 
 /// What the world does to the figure this tick: a force held over it, N, and an impulse at its start, N s.
@@ -163,6 +167,11 @@ impl Controller {
     /// Pixels of motion dropped at [`MAX_PX_PER_TICK`] since the start.
     pub fn capped(&self) -> u32 {
         self.capped
+    }
+
+    /// The ground under the box now: its slope, friction and the pixels it rests on; none in the air.
+    pub fn ground(&self, m: &impl Matter) -> Option<Support> {
+        self.support(m)
     }
 
     fn support(&self, m: &impl Matter) -> Option<Support> {

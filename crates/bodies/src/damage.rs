@@ -32,6 +32,9 @@ impl Bodies {
     /// units is first given them, its mass by its own density rule. Errors leave the body as it was: a mask beyond the
     /// edit contract, or a vehicle part that would have no pixel left.
     pub fn damage(&mut self, table: &Table, settings: &Settings, id: u32, points_m: &[[f32; 2]]) -> Result<Damage, String> {
+        if self.is_puppet(id) {
+            return Err("damage: a puppet takes none".into());
+        }
         let s = settings.pixel_size_m;
         let (b, p) = self.get(id).ok_or("damage: no such body")?;
         let mut cells: Vec<u32> = points_m
@@ -55,7 +58,11 @@ impl Bodies {
         let before_units = mask.total_units().ok_or("represented mask")?;
         let edit = mask.edited(&cells)?;
         match vehicle {
-            Some(v) => self.damage_part(table, settings, id, v, mask, edit, before_units, cells),
+            Some(v) => {
+                let done = self.damage_part(table, settings, id, v, mask, edit, before_units, cells);
+                self.welds_struck(id, s);
+                done
+            }
             None => {
                 let i = self.bodies.iter().position(|b| b.id == id).ok_or("damage: no such body")?;
                 self.bodies[i].mass.mass_kg = before_units as f64 * KG_PER_UNIT;
@@ -185,6 +192,9 @@ impl Bodies {
     pub fn lodge(&mut self, table: &Table, settings: &Settings, id: u32, at_m: [f32; 2], units: u64) -> Result<u32, String> {
         if units == 0 {
             return Err("lodge: no units".into());
+        }
+        if self.is_puppet(id) {
+            return Err("lodge: a puppet keeps nothing".into());
         }
         let s = settings.pixel_size_m;
         let steel = table.id("steel").ok_or("lodge: no steel in the table")?;

@@ -50,13 +50,13 @@ try {
   await page.goto(url);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
-  await page.waitForFunction(() => jpControl.state().list.length >= 4, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => jpControl.state().list.length >= 5, null, { timeout: 15000 }).catch(() => {});
   // The bands were written at x10 and follow the rows' laws at the page's scale k (ADR 0107): the rifle is drawn at x1,
   // so its momentum goes as k^3.5 and the x10 band as (k/10)^3.5. At x10 it is the band as written.
   const pageK = await page.evaluate(() => jpDebug.scale());
   const jBand = 1000 * (pageK / 10) ** 3.5;
   let s = await st();
-  check('the selector lists Cursor, Tank 1, Tank 2, Turret 1', JSON.stringify(s.list) === '["Cursor","Tank 1","Tank 2","Turret 1"]', s.list);
+  check('the selector lists Cursor, Tank 1, Tank 2, Turret 1, Loader 1', JSON.stringify(s.list) === '["Cursor","Tank 1","Tank 2","Turret 1","Loader 1"]', s.list);
   check('the selector is in the top bar', await page.evaluate(() => !!document.querySelector('#ctl .drop-btn') && !document.getElementById('ctl').hidden));
   await wait(3000);
   const [t1, t2] = await tanks();
@@ -122,7 +122,7 @@ try {
   await page.evaluate(() => { const k = jpControl.keys().find((t) => t.label === 'Tank 2'); jpDebug.view().remove_vehicle(k.id); });
   await wait(300);
   s = await st();
-  check('Tank 2 gone: back to the cursor, Tank 1 listed', s.chosen === 'Cursor' && JSON.stringify(s.list) === '["Cursor","Tank 1","Turret 1"]', s);
+  check('Tank 2 gone: back to the cursor, Tank 1 listed', s.chosen === 'Cursor' && JSON.stringify(s.list) === '["Cursor","Tank 1","Turret 1","Loader 1"]', s);
   check('the mark is hidden', await page.evaluate(() => document.querySelector('.ctl-mark').hidden));
   check('no errors', errors.length === 0, errors.slice(0, 3));
 } catch (e) {

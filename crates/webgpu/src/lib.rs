@@ -15,10 +15,14 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 mod artillery;
+mod character;
 mod game_loop;
 mod game_probe;
 mod laser;
+mod machine;
 mod objects;
+mod platforms;
+mod shapes;
 mod strike;
 mod tank;
 
@@ -55,10 +59,14 @@ pub struct GpuView {
     /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
     sensed: strike::Sensed,
     play: jp_play::Play,
+    /// Held ground (pixel-game-4#224): what fell of it since the layout.
+    hold: platforms::Ledger,
     /// The streams held on, by host (artillery.rs, pixel-game-4#265).
     holds: std::collections::BTreeMap<u32, artillery::Hold>,
     /// Who controls each host and whose turn it is (game_loop.rs, pixel-game-4#274).
     game: jp_play::game::Game,
+    /// The figures (character.rs, pixel-game-4#271).
+    cast: character::Cast,
 }
 
 #[wasm_bindgen]
@@ -189,7 +197,7 @@ impl GpuView {
     /// Asks for the particles as they stand after the ticks run so far, for `take_print` (ADR 0049); false while an
     /// earlier copy is on its way. Not on the side-by-side page, whose pictures use the same copy.
     pub fn request_print(&mut self) -> bool {
-        self.mirror.is_none() && self.live.request_particles(self.ticks)
+        self.mirror.is_none() && self.live.request_pore(self.ticks)
     }
 
     /// The copy `request_print` asked for once it has landed, as "tick count hash", empty before. The hash is a
@@ -227,6 +235,35 @@ impl GpuView {
         v.sort_by(|a, b| a.total_cmp(b));
         let at = |q: f32| if n == 0 { 0.0 } else { v[((n - 1) as f32 * q) as usize] };
         format!("{tick} {n} {slept} {slow} {fast} {mean:.4} {:.4} {:.4} {:.3}", at(0.5), at(0.99), at(1.0))
+    }
+
+    /// The saturation S, 0 dry to 1 full, that sand, soil and every row holding pore water spawn at from now on
+    /// (pixel-game-4#153, the page's water-content bar). The water is new, held in the grains' pores.
+    pub fn set_wetness(&mut self, s: f32) {
+        self.live.set_spawn_saturation(s);
+    }
+
+    /// Whether `material`'s grains hold pore water, so the water-content bar applies to them.
+    pub fn holds_water(&self, material: u16) -> bool {
+        self.live.holds_pore_water(material)
+    }
+
+    /// For probes (pixel-game-4#153): asks for a copy of the particles for `take_pore`; false while one is in flight.
+    pub fn request_pore(&mut self) -> bool {
+        self.mirror.is_none() && self.live.request_particles(self.ticks)
+    }
+
+    /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S,liquid],...],
+    /// "water":[[x_px,y_px],...]}`, every grain of a row that holds pore liquid with its saturation and the material id of
+    /// the liquid it holds (0 dry, pixel-game-4#193), and every particle of the reference pore fluid, y up; empty before.
+    pub fn take_pore(&mut self) -> String {
+        if self.mirror.is_some() {
+            return String::new();
+        }
+        let Some((tick, grains, water)) = self.live.take_saturations() else { return String::new() };
+        let list: Vec<String> = grains.iter().map(|[x, y, s, f]| format!("[{x:.1},{y:.1},{s:.3},{f}]")).collect();
+        let water: Vec<String> = water.iter().map(|[x, y]| format!("[{x:.1},{y:.1}]")).collect();
+        format!("{{\"tick\":{tick},\"grains\":[{}],\"water\":[{}]}}", list.join(","), water.join(","))
     }
 
     /// The last picture, RGBA rows from the top, the view's width by height.
@@ -321,8 +358,10 @@ impl GpuView {
             lighting: None,
             sensed: Default::default(),
             play,
+            hold: Default::default(),
             holds: Default::default(),
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
+            cast: Default::default(),
         })
     }
 
@@ -359,6 +398,21 @@ impl GpuView {
     /// `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
     pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {
         self.warming = Some((x, y, width_px, sign));
+    }
+
+    /// The temperature C every particle spawned from now on takes (the page's temperature bar, pixel-game-4#198); NaN
+    /// for each row's own. Held to the heat tool's range; not to the row's form, which changes phase on arrival.
+    pub fn set_spawn_temperature(&mut self, c: f32) {
+        self.live.set_spawn_temperature(Some(c).filter(|c| !c.is_nan()));
+    }
+
+    /// What the temperature bar needs for `material`, as JSON `{"lo":C,"hi":C,"def":C,"melt":C|null,"freezes":bool,
+    /// "boil":C|null}`: the range it can set, what the row spawns at, and where it changes phase.
+    pub fn spawn_marks(&self, material: u16) -> String {
+        let (lo, hi) = self.live.spawn_range_c();
+        let m = self.live.spawn_marks(material);
+        let n = |v: Option<f32>| v.map_or("null".to_string(), |v| format!("{v:.1}"));
+        format!("{{\"lo\":{lo:.1},\"hi\":{hi:.1},\"def\":{:.1},\"melt\":{},\"freezes\":{},\"boil\":{}}}", m.default_c, n(m.melt_c), m.freezes, n(m.boil_c))
     }
 
     /// The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
@@ -416,6 +470,7 @@ impl GpuView {
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
+        self.sensed.cut.push(PixelRect { x0, y0, x1, y1 });
     }
 
     fn ground(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
@@ -425,6 +480,8 @@ impl GpuView {
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        self.detach_cut();
+        self.step_characters();
         self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);

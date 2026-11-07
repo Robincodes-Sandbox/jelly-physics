@@ -190,3 +190,27 @@ fn a_ray_turned_back_hands_its_energy_to_the_rest() {
     assert!(half[down_right] > 1.15 * even[down_right]);
     assert!(half[RAYS * 5 / 8] == 0.0);
 }
+
+#[test]
+fn a_charge_in_its_own_chips_breaks_the_concrete_round_it() {
+    // A charge at the foot of a 4 px bore 20 px into concrete, the bore open, then the bore full of concrete's gravel:
+    // the round's own chips read back (pixel-game-4#281). The gravel is not the charge's seat, so the concrete is not
+    // ground twice as hard as the seat, and the same cells break.
+    let bore = |gravel: bool| {
+        let mut g = Grid::new(200, 160);
+        g.paint("concrete", (0, 200), (0, 120));
+        g.paint(if gravel { "gravel" } else { "concrete" }, (98, 102), (100, 120));
+        if !gravel {
+            for y in 100..120 {
+                for x in 98..102 {
+                    g.cells[(y * g.w + x) as usize] = Cell { kind: Kind::Empty, material: 0 };
+                }
+            }
+        }
+        let (b, _) = blast(&mut g, (100.0, 101.0));
+        b.cells
+    };
+    let (open, chips) = (bore(false), bore(true));
+    println!("cells broken: bore open {open}, bore full of gravel {chips}");
+    assert!(open > 20 && chips * 5 >= open * 4, "open {open}, chips {chips}");
+}

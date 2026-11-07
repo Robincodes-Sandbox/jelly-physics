@@ -10,6 +10,8 @@ mod beans;
 mod bodies;
 mod bodyvisc;
 mod friction;
+#[cfg(test)]
+mod friction_tests;
 pub use air::{AirField, AirReading};
 mod ground;
 mod heat;
@@ -18,7 +20,9 @@ mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
 mod live;
+pub mod pore;
 mod probe;
+pub use probe::PoreCell;
 mod salt;
 mod sleep;
 mod taken;
@@ -33,7 +37,10 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
-pub use live::{BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing, clump};
+pub use live::{
+    BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing,
+    SpawnMarks, ViewPixels, clump,
+};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
@@ -171,6 +178,8 @@ pub struct GpuMatter {
     pub(crate) heat: heat::Heat,
     /// Sleep (sleep.rs, ADR 0050 stage B): encoded at the end of a live tick when `[settle] enabled`.
     pub(crate) sleep: sleep::Sleep,
+    /// Pore water (pore.rs, pixel-game-4#160): encoded at the end of a live tick, after the heat.
+    pub(crate) pore: pore::Pore,
     /// The energy ledger (ledger.rs): set, the live tick runs its substeps phase by phase and records each one's energy.
     pub ledger: Option<Ledger>,
     led: ledger::Bufs,
@@ -180,7 +189,8 @@ fn box_of(world: &World, table: &Table) -> (i32, i32, i32, i32) {
     let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
     for (k, ch) in world.chunks() {
         for (i, &m) in ch.material.iter().enumerate() {
-            if table.family(MaterialId(m)) == Some(Family::Solid) {
+            // A hung shape's grains (ADR 0106) are anchored ground of a loose row.
+            if table.family(MaterialId(m)) == Some(Family::Solid) || ch.flags[i] & jp_world::FLAG_ANCHORED != 0 {
                 let (x, y) = (k.x * CHUNK_SIZE + i as i32 % CHUNK_SIZE, k.y * CHUNK_SIZE + i as i32 / CHUNK_SIZE);
                 (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
             }
@@ -301,8 +311,8 @@ impl GpuMatter {
         let mut solid_px = vec![0u32; pw * ph];
         for (y, row) in solid_px.chunks_mut(pw).enumerate() {
             for (x, v) in row.iter_mut().enumerate() {
-                let m = world.material_at(ox_px + x as i32, oy_px + y as i32);
-                *v = u32::from(table.family(m) == Some(Family::Solid));
+                let p = world.pixel(ox_px + x as i32, oy_px + y as i32);
+                *v = u32::from(table.family(p.material) == Some(Family::Solid) || p.flags & jp_world::FLAG_ANCHORED != 0);
             }
         }
         let solid_cell: Vec<u32> = (0..nc as usize).map(|c| ground::cell(&solid_px, pw, c % nx as usize, c / nx as usize)).collect();
@@ -373,7 +383,8 @@ impl GpuMatter {
             }
         }
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
-        let states = heat::states_of(world);
+        let mut states = heat::states_of(world);
+        pore::wet_spawn(world, table, &taken, settings, &mut states);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
         let vb = viscosity::Bufs {
             parts: &parts,
@@ -465,6 +476,7 @@ impl GpuMatter {
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
         let sleep = sleep::Sleep::new(&mut gpu, &params, (nx, ny), rest, &parts, &count, capacity, settings);
+        let pore = pore::Pore::new(&mut gpu, &params, (nx, ny), &parts, &heat.state, capacity, (table, &taken, settings));
 
         Ok(GpuMatter {
             levels: solver.levels(),
@@ -513,6 +525,7 @@ impl GpuMatter {
             taken,
             heat,
             sleep,
+            pore,
             ledger: None,
             led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
         })

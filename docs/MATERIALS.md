@@ -142,9 +142,9 @@ Keys: bulk density kg/m3, friction angle phi, cohesion c, c_p, k.
 |---|---|---|---|---|---|---|---|---|---|
 | sand | 1600 / 1400 to 1700 dry bulk (grain 2650) | 33 / 30 to 35 | 0 / 0 dry; 1 to 5 kPa peak damp | 830 / 740 to 830 | 0.3 / 0.15 to 0.25 dry, 2 to 3 saturated [F12] | 2e6 / 1e7 to 1e8 [F7] | none / quartz melts 1713 C, about 140 kJ/kg [F10] | 5e6 | permeability 8.4e-12 m2 / K 8.25e-5 m/s (Carsel and Parrish 1988); no grain size or porosity keys |
 | gravel | 1800 / 1500 to 1800 | 40 / 38 to 42 | 0 / 0 | 840 / 840 | 0.5 / 0.4 to 0.6 | 2e6 / 1e7 and up [F7] | none | 10e6 | K 1e-2 to 1 m/s: drains at once |
-| soil (dry loam) | 1300 / 1100 to 1600 | 30 / 28 to 35 | 5000 / 5 to 20 kPa | 800 / 800 | 0.3 / 0.15 to 0.3 dry, 1 to 2 wet [F12] | 2e6 / 5e6 to 5e7 [F7] | none | 6e6 | moisture, mud, cracking absent |
-| loose soil | 1200 / - | 32 / - | 0 / - | 800 | 0.3 | 2e6 | none | 5e6 | broken loam, impact debris |
-| turf | 1150 / 1000 to 1300 | 36 / - | 0 broken; 5 to 30 kPa rooted / same | 1400 / - | 0.4 / - | 2e6 | none / burns | 30e6 | |
+| soil (damp strength preset) | 1300 / 1100 to 1600 | 30 / 28 to 35 | 3000 / representative unsaturated 3 kPa (ADR 0097) | 800 / 800 | 0.3 / 0.15 to 0.3 dry, 1 to 2 wet [F12] | 2e6 / 5e6 to 5e7 [F7] | none | 6e6 | moisture, mud, cracking absent |
+| loose soil | 1200 / - | 32 / - | 3000 / same damp preset | 800 | 0.3 | 2e6 | none | 5e6 | broken loam, impact debris |
+| turf | 1150 / 1000 to 1300 | 36 / - | 3000 broken; 5 to 30 kPa rooted / same | 1400 / - | 0.4 / - | 2e6 | none / burns | 30e6 | |
 | snow (settled) | 300 / 200 to 400 | 38 / 30 to 45 | 1000 / 500 to 5000 | 2100 / 2100 | 0.2 / 0.1 to 0.5 | 5e5 / 1e6 to 3e7 [F7] | **spawns at 20 C; no melt** / melts 0 C, 334 kJ/kg [F5] | 1.5e6 | compaction to firn absent |
 | ice | 917 / 917 | 30 / 30 to 35 | 10000 / tensile 0.7 to 3 MPa [F6] | 2100 / 2100 | 2.2 / 2.2 | 2e6 / 9e9 [F6] | melts 0 C, 334 kJ/kg / same; spawns at -5 C | 8e6 | freezing's 9 % expansion not modelled |
 | salt | 1200 / 1150 to 1300 bulk | 32 / 30 to 35 | 0 / 0 | 880 / 880 | 0.5 / 0.5 | 2e6 | none / melts 801 C, boils 1465 C | 5e6 | soluble 0.36 kg/kg at 20 C / 0.358; D 1.5e-9 / 1.5e-9; grain 0.3 mm; crystal 2165 / 2165; solution density 998 + 750 x (fits CRC within 0.4 %) |

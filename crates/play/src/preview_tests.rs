@@ -92,7 +92,8 @@ fn shot_and_preview(play: &mut Play, m: &mut Floor, row: usize, at: (f32, f32), 
     panic!("the shot never landed; the preview ended at {:?} after {} s", arc.end, arc.t_s);
 }
 
-/// A round lobbed from the main gun at a tenth of its power and a grenade from the launcher, landing
+/// A round lobbed from the main gun at a tenth of its power and a grenade from the launcher (at x10 the x1 launcher ten
+/// times over, ADR 0110, so a tenth to a fifth of its power keeps it in the floor), landing
 /// before it self-destructs, at x10:
 /// each preview ends within 2 px of where the fired shot first meets the floor, and says it hit.
 #[test]
@@ -102,7 +103,7 @@ fn the_preview_lands_where_the_shot_lands() {
     let mut play = Play::new(3).unwrap();
     play.at_scale(10.0).unwrap();
     let mut m = floor(s);
-    for (name, power, aim_deg) in [("rifle", 0.1, -8.0f32), ("rifle", 0.1, -30.0), ("launcher", 0.3, 30.0), ("launcher", 0.6, 10.0)] {
+    for (name, power, aim_deg) in [("rifle", 0.1, -8.0f32), ("rifle", 0.1, -30.0), ("launcher", 0.1, 30.0), ("launcher", 0.2, 10.0)] {
         let row = guns::index(&play.guns, name).unwrap();
         let (landed, arc) = shot_and_preview(&mut play, &mut m, row, (100.0, 60.0), aim_deg.to_radians(), power, dt);
         let off = (landed[0] - arc.end[0]).hypot(landed[1] - arc.end[1]);
