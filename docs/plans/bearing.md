@@ -680,6 +680,57 @@ What next (not built):
 Gate green at f1a3dcc (238 tests). Viewer built and committed at f2e2949, published at
 https://pixel-game-4.projects.localhost/b/bearing/ (the three wasm files equal origin/bearing's; viewer-check clean).
 
+### Tenth pass: the mark widened to the failure zones beside a footing
+
+Status: rule written, code next. Restart from here: the rule below, then "Built", then the checks in order.
+
+Why. Pass 9's mark runs straight down a body's own columns. The x1 plate (50 kPa, B 20 cells, at a third of q_ult)
+fails with it (60-87 mm/s, 15 px), because a footing that close to failure is held by the zones beside it, which ran
+as off. Bearing-capacity theory says where those zones are.
+
+The shape: Prandtl's mechanism for a strip footing of width B on a frictional soil (angle phi), the one behind
+Terzaghi's N_q and N_gamma. On each side of the footing, from its edge O at the base:
+- the active wedge under the footing, its sides at 45 + phi/2 to the horizontal, meeting at depth (B/2) tan(45 +
+  phi/2) under the centre. It is under the footing, so pass 9's column already marks it.
+- the radial shear fan, centred on O, bounded by a log spiral r = r0 exp(theta tan phi) with r0 = (B/2) / cos(45 +
+  phi/2), swept through 90 degrees from the wedge's side to a ray at 45 - phi/2 below the horizontal, where r = r1 =
+  r0 exp((pi/2) tan phi).
+- the passive (Rankine) zone, an isosceles triangle on the surface: O, the fan's end ray at 45 - phi/2, and the
+  surface out to 2 r1 cos(45 - phi/2) from O.
+
+In footprint widths B, beyond each edge (`python` from the formulas above):
+
+| phi | fan's end, out x down | deepest point of the spiral, depth at x out | passive zone's reach at the surface |
+|---|---|---|---|
+| 30 | 2.14 x 1.24 | 1.59 at 0.92 | 4.29 |
+| 33 (sand) | 2.55 x 1.39 | 1.76 at 1.14 | 5.11 |
+| 35 | 2.89 x 1.50 | 1.90 at 1.33 | 5.77 |
+| 38 (gravel) | 3.50 x 1.71 | 2.15 at 1.68 | 7.00 |
+
+The full mechanism at phi 33 reaches 5.1 B out from each edge, which for the x1 plate (B 20 cells, 90 cells to the
+walls) is the whole bed beside it down to 1.76 B. That is close to early everywhere in the plate's box, which is
+known to hold the plate. The brief, and pass 9's next step, ask for about a footprint's width. The fan and the near
+part of the passive zone are where the strain concentrates and where the deepest slip runs (deepest at about 1.1 B
+out); farther out the passive zone moves as a block under a stress that falls to the surcharge at its toe.
+
+The extent rule (`matter.bearing_under_reach`, R, in footprint widths):
+- A footing is a run of adjacent columns whose pass-9 column mark reaches a grain cell; its base is the topmost
+  marked grain cell of the column at the run's edge, and B the run's width in cells.
+- A grain cell beside a footing (in a column with no column mark of its own) is marked when its centre lies inside
+  the Prandtl mechanism above, taken from that edge, at or below the base, with phi from the base cell's own law
+  (sin phi of the grains there, clamped to 20-45 degrees), and no more than R B out from the edge. The nearest footing
+  on each side counts.
+- Pass 9's column marks stay as they were, the column under the footing to the floor included. R 0 is pass 9.
+- Cells above the base (sand heaped beside a sunken body, the surcharge) are not marked: in Terzaghi's form they are
+  the surcharge q, not part of the mechanism.
+
+R 1 is the brief's footprint's width: the fan's deep part and the passive zone's root. R 2.6 adds the whole fan at
+sand's phi; R 6 or more the whole mechanism. The plan is R 1 first, then the wider ones only if R 1 fails the x1
+plate, and the smallest R that holds it is the one to keep.
+
+With no body anywhere no column is marked, so no footing is found and nothing is widened: E stays 0 and the substep
+is off's, as in pass 9. That is checked again with HASH=1 below.
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
