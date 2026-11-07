@@ -18,6 +18,7 @@ mod artillery;
 mod game_probe;
 mod laser;
 mod objects;
+mod sprayer;
 mod strike;
 mod tank;
 
@@ -56,6 +57,8 @@ pub struct GpuView {
     play: jp_play::Play,
     /// The streams held on, by host (artillery.rs, pixel-game-4#265).
     holds: std::collections::BTreeMap<u32, artillery::Hold>,
+    /// The streams' set widths and books (sprayer.rs, pixel-game-4#191).
+    sprays: sprayer::Sprays,
 }
 
 #[wasm_bindgen]
@@ -319,6 +322,7 @@ impl GpuView {
             sensed: Default::default(),
             play,
             holds: Default::default(),
+            sprays: Default::default(),
         })
     }
 

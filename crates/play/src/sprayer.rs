@@ -111,7 +111,7 @@ mod tests {
             assert!(r(f64::from(sp.speed_m_s), f64::from(one.speed_m_s) * f64::from(k).sqrt()) < 1e-5, "{sp:?}");
             assert!(r(sp.flow_kg_s, one.flow_kg_s * f64::from(k).powf(2.5)) < 1e-5, "{sp:?}");
             assert!(r(sp.force_n, one.force_n * f64::from(k).powi(3)) < 1e-5, "{sp:?}");
-            for (elev, drop) in [(0.0f32, 40.0f32), (0.5236, 20.0)] {
+            for (elev, drop) in [(0.0f32, 40.0f32), (std::f32::consts::FRAC_PI_6, 20.0)] {
                 let a = reach_px(one.speed_m_s, elev, drop, s1, 9.81);
                 let b = reach_px(sp.speed_m_s, elev, drop, s, 9.81);
                 assert!(r(f64::from(b), f64::from(a)) < 1e-5, "x{k} elev {elev}: {a} px at x1, {b} px");

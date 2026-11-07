@@ -12,9 +12,9 @@ use wasm_bindgen::prelude::*;
 /// A stream held on: the weapon's slot on its host, the power and the palette's material when it was pulled.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Hold {
-    slot: usize,
-    power: f32,
-    palette: u16,
+    pub(crate) slot: usize,
+    pub(crate) power: f32,
+    pub(crate) palette: u16,
 }
 
 /// The arc's lead for a stream, pixels: half a pixel ahead of its centre, the stream's front.
@@ -22,14 +22,14 @@ const STREAM_LEAD_PX: f32 = 0.5;
 
 impl GpuView {
     /// Host `id`'s weapon in `slot`, if it is a matter row of `kind`.
-    fn matter_row(&self, id: u32, slot: usize, kind: &str) -> Option<Weapon> {
+    pub(crate) fn matter_row(&self, id: u32, slot: usize, kind: &str) -> Option<Weapon> {
         let v = self.sim.bodies.vehicles().iter().find(|v| v.id == id)?;
         let h = self.play.hosts.iter().find(|h| h.kind.eq_ignore_ascii_case(v.kind))?;
         h.weapon.get(slot).filter(|w| w.row == kind).cloned()
     }
 
     /// The material a matter row fires: its own by name, or the palette's.
-    fn material_of(&self, w: &Weapon, palette: u16) -> Option<u16> {
+    pub(crate) fn material_of(&self, w: &Weapon, palette: u16) -> Option<u16> {
         match w.material.as_deref() {
             Some(PALETTE) => Some(palette),
             Some(name) => self.sim.table.id(name).map(|m| m.0),
@@ -69,6 +69,7 @@ impl GpuView {
             let e = self.stream_tick(id, h);
             match e {
                 Some(e) => {
+                    self.book_stream(id, h, &e);
                     self.recoil(id, e);
                 }
                 None => {
@@ -82,7 +83,7 @@ impl GpuView {
     fn stream_tick(&mut self, id: u32, h: Hold) -> Option<Emitted> {
         let w = self.matter_row(id, h.slot, STREAM)?;
         let material = self.material_of(&w, h.palette)?;
-        let width = w.width_px.unwrap_or(1);
+        let width = self.sprays.width(id, h.slot, &w);
         let n = self.nozzle(id, &w, h.power, material, width)?;
         let s = self.sim.settings.pixel_size_m;
         let bodies = &self.sim.bodies;
@@ -113,7 +114,7 @@ impl GpuView {
             let r = (self.blob_count(&w, material) as f32 / std::f32::consts::PI).sqrt();
             (1, r + 1.0, r)
         } else {
-            let width = w.width_px.unwrap_or(1);
+            let width = self.sprays.width(id, slot, &w);
             (width, 1.0, STREAM_LEAD_PX)
         };
         let n = self.nozzle(id, &w, power, material, width)?;
