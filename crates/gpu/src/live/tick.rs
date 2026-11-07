@@ -42,6 +42,8 @@ impl Live {
         self.jet_speed = 0.0;
         let offered = match input.rows {
             _ if self.paused => 0,
+            Some(r) if self.steam_id != 0 && input.material == self.steam_id => self.pour_steam(((r.x as f32 + 0.5 * r.width as f32) * s, r.y as f32 * s), dt_s),
+            None if self.steam_id != 0 && input.material == self.steam_id && input.pour => self.pour_steam(here, dt_s),
             Some(r) => self.pour_rows(r, dt_s, input.material),
             None if input.pour => self.pour(here, dt_s, &input),
             None => {
@@ -60,7 +62,8 @@ impl Live {
             self.body_state();
         }
         let m = &mut self.matter;
-        m.vmax = m.vmax.max(self.jet_speed);
+        // A weapon's matter (`emit.rs`) as the hose's: the substeps sized for the speed it was handed.
+        m.vmax = m.vmax.max(self.jet_speed).max(std::mem::take(&mut self.emit.speed));
         let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
@@ -157,6 +160,7 @@ fn after_substeps(m: &mut GpuMatter, cross: &super::cross::Cross, leave: &[Op], 
         m.gpu.encode(pass, &[m.bodies.close]);
     }
     m.heat.encode(&m.gpu, pass, dt_s);
+    m.pore.encode(&m.gpu, pass, dt_s);
     // Before the crossing and the leavers, so it sees the particles of P.np only: one taken or erased is missing from
     // its region's count next tick, which wakes it.
     m.sleep.encode(&m.gpu, pass);

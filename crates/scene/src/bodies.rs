@@ -3,8 +3,9 @@
 //!
 //! Each body's velocity is an unknown of the GPU's pressure solve, which hands back the push it gave each body over a
 //! tick. That push lands here a tick or more late; each is applied once, as the change of velocity it was on the GPU,
-//! and the body moved by what that change would have moved it since it was due. The GPU meanwhile adds the pushes
-//! this side has not applied yet to the velocity it is handed (`couple.wgsl`), so both sides see one motion.
+//! made over the coming rigid step as a force so that it holds against gravity substep by substep, and the body moved
+//! by what that change would have moved it since it was due. The GPU meanwhile adds the pushes this side has not
+//! applied yet to the velocity it is handed (`couple.wgsl`), so both sides see one motion.
 //!
 //! A contact pushes only as hard as it must. Had a late push come in time, a contact in the steps since would have
 //! pushed that much less the same way: a plank stopped by the floor before the water's stopping push lands is not
@@ -23,6 +24,8 @@ struct Shape {
     colours: Vec<Option<[u8; 3]>>,
     mass_kg: f32,
     inertia_kg_m2: f32,
+    /// The body's edit count the colours were drawn at (`jp_bodies::Body::edits`).
+    edits: u32,
     /// What each recent rigid step changed of its velocity x, y and spin past gravity and the matter's push, by the
     /// frame the step ran before, less what late pushes have used.
     contact: VecDeque<(u64, [f32; 3])>,
@@ -43,10 +46,18 @@ impl Coupling {
         // The coming tick's step is the first that sees a push that lands now; one from tick `frame` was due in the
         // step after it, live.frames() - frame ticks ago.
         let last = live.frames();
+        let mut pushes: Vec<(u32, [f32; 2])> = Vec::new();
+        // The pushes made inside the coming step, kept out of what it says the contacts did.
+        let mut pushed: BTreeMap<u32, [f32; 3]> = BTreeMap::new();
         for (frame, forces) in live.body_forces() {
             let late_s = last.saturating_sub(frame) as f32 * dt_s;
             for (id, f) in forces {
+                pushes.retain(|p| p.0 != id);
+                pushes.push((id, [f[0], f[1]]));
                 let Some(shape) = self.shapes.get_mut(&id) else { continue };
+                if shape.mass_kg <= 0.0 {
+                    continue;
+                }
                 if f[..3] == [0.0; 3] || f.iter().any(|x| !x.is_finite()) {
                     continue;
                 }
@@ -59,32 +70,42 @@ impl Coupling {
                         }
                     }
                 }
-                sim.bodies.kick(id, [dv[0], dv[1]], dv[2], late_s);
+                sim.bodies.kick(id, [dv[0], dv[1]], dv[2], late_s, dt_s);
+                let sum = pushed.entry(id).or_default();
+                (0..3).for_each(|i| sum[i] += dv[i]);
                 self.applied.push((frame, id, f, dv));
             }
+        }
+        if !sim.bodies.vehicles().is_empty() {
+            loose_ground(sim, live, &pushes, dt_s);
         }
         let before: BTreeMap<u32, [f32; 3]> = sim.bodies.iter().map(|(b, p)| (b.id, [p.vx_m_s, p.vy_m_s, p.spin_rad_s])).collect();
         sim.outflow_kg += sim.bodies.step(&sim.world, &sim.table, &sim.settings, dt_s);
         let fall = sim.settings.gravity_m_s2 * dt_s;
         for (b, p) in sim.bodies.iter() {
             let (Some(v0), Some(shape)) = (before.get(&b.id), self.shapes.get_mut(&b.id)) else { continue };
-            shape.contact.push_back((last + 1, [p.vx_m_s - v0[0], p.vy_m_s - v0[1] + fall, p.spin_rad_s - v0[2]]));
+            let k = pushed.get(&b.id).copied().unwrap_or_default();
+            shape.contact.push_back((last + 1, [p.vx_m_s - v0[0] - k[0], p.vy_m_s - v0[1] + fall - k[1], p.spin_rad_s - v0[2] - k[2]]));
             if shape.contact.len() > HISTORY {
                 shape.contact.pop_front();
             }
         }
         self.shapes.retain(|id, _| sim.bodies.get(*id).is_some());
         for (b, _) in sim.bodies.iter() {
-            self.shapes.entry(b.id).or_insert_with(|| {
-                let m = &b.mask;
-                let colours = m
-                    .material
-                    .iter()
-                    .zip(&m.seed)
-                    .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)));
-                let (mass_kg, inertia_kg_m2) = (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32);
-                Shape { colours: colours.collect(), mass_kg, inertia_kg_m2, contact: VecDeque::new() }
-            });
+            if self.shapes.get(&b.id).is_some_and(|shape| shape.edits == b.edits) {
+                continue;
+            }
+            let m = &b.mask;
+            let colours = m
+                .material
+                .iter()
+                .zip(&m.seed)
+                .map(|(&mat, &seed)| sim.table.get(jp_materials::MaterialId(mat)).filter(|_| mat != 0).map(|t| jp_render::pixel_rgb(t, seed)));
+            // A driven body is infinitely heavy to the matter: no mass, no inertia, and the push is not applied.
+            let (mass_kg, inertia_kg_m2) = if b.driven() { (0.0, 0.0) } else { (b.mass.mass_kg as f32, b.mass.inertia_kg_m2 as f32) };
+            // An edited body keeps its contact history: it is the same body, less what left it.
+            let contact = self.shapes.remove(&b.id).map(|shape| shape.contact).unwrap_or_default();
+            self.shapes.insert(b.id, Shape { colours: colours.collect(), mass_kg, inertia_kg_m2, edits: b.edits, contact });
         }
         let stamps: Vec<BodyStamp> = sim
             .bodies
@@ -109,5 +130,16 @@ impl Coupling {
             })
             .collect();
         live.set_bodies(&stamps);
+    }
+}
+
+/// Vehicles on loose ground (pixel-game-4#223): the tracks' traction from the matter's push on each station, and its
+/// reaction into the grains under the shoes.
+fn loose_ground(sim: &mut Sim, live: &mut Live, pushes: &[(u32, [f32; 2])], dt_s: f32) {
+    let s = sim.settings.pixel_size_m;
+    let grain = sim.table.id("sand").and_then(|m| sim.table.get(m)).map_or(1600.0, |r| r.density_kg_m3);
+    for r in sim.bodies.loose_ground(pushes, dt_s, s, grain) {
+        let [x0, y0, x1, y1] = r.rect_m.map(|m| m / s);
+        live.impulse(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32, r.dv_m_s[0], r.dv_m_s[1], 0);
     }
 }

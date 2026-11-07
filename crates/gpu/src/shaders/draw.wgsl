@@ -229,7 +229,7 @@ const EDGE_LIQUID: u32 = 0x10000u;
 const LEVEL: f32 = 0.5;
 const HOLD: f32 = 0.05;
 
-fn edge_at() -> u32 { return max(ctl.vw * ctl.vh, 6u * ((ctl.vh + SEG - 1u) / SEG) * ctl.vw); }
+fn edge_at() -> u32 { return max(ctl.vw * ctl.vh, 7u * ((ctl.vh + SEG - 1u) / SEG) * ctl.vw); }
 
 fn contours(x: f32, y: f32, clear: bool) -> vec4<f32> {
     let g = vec2<f32>(x - 0.5, y - 0.5);

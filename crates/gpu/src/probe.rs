@@ -5,8 +5,44 @@ use crate::GpuMatter;
 
 const MATTER: u32 = 1;
 const SOLID: u32 = 2;
+/// The scatter's integer scale (shaders/common.wgsl); only decoding, no simulation arithmetic.
+#[cfg(not(target_arch = "wasm32"))]
+const SCATTER_FX: f32 = 1_048_576.0;
+
+/// The last friction assembly's phase classification and normal-stress inputs, for native diagnostics only.
+pub struct PoreCell {
+    pub mass_ref: f32,
+    pub grain_mass_ref: f32,
+    pub inverse_permeability_m2: f32,
+    pub effective_pressure_pa: f32,
+    pub grain_weight_pa: f32,
+}
 
 impl GpuMatter {
+    /// Reads the actual pore mask and effective-stress inputs; never called by a simulation tick.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn pore_cells(&self) -> Result<Vec<PoreCell>, String> {
+        let (nx, ny) = self.cells;
+        let nc = nx * ny;
+        let nn = (nx + 1) * (ny + 1);
+        let nf = (nx + 1) * ny + nx * (ny + 1);
+        let read = |b, n| self.gpu.read(b, 4 * u64::from(n));
+        let count: Vec<u32> = bytemuck::pod_collect_to_vec(&read(&self.count, nc)?);
+        let cell: Vec<i32> = bytemuck::pod_collect_to_vec(&read(&self.friction_kept.cell, nc)?);
+        let sums: Vec<i32> = bytemuck::pod_collect_to_vec(&read(&self.friction_kept.gsum, 4 * nc)?);
+        let fr: Vec<f32> = bytemuck::pod_collect_to_vec(&read(&self.friction_kept.fr, 7 * nc + 6 * nn + nf)?);
+        let law_at = (3 * nc + nn + nf) as usize;
+        let nc = nc as usize;
+        Ok((0..nc)
+            .map(|c| PoreCell {
+                mass_ref: count[c] as f32 + cell[c] as f32 / SCATTER_FX,
+                grain_mass_ref: sums[c] as f32 / SCATTER_FX,
+                inverse_permeability_m2: f32::from_bits(sums[3 * nc + c] as u32),
+                effective_pressure_pa: fr[law_at + 4 * c + 2],
+                grain_weight_pa: fr[law_at + 4 * c + 3],
+            })
+            .collect())
+    }
     /// The solver's eight scalars, waiting for the GPU.
     pub fn solver_scalars(&self) -> Result<Vec<f32>, String> {
         Ok(bytemuck::pod_collect_to_vec(&self.gpu.read(&self.solver.scal, 32)?))

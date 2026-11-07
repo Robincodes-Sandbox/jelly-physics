@@ -84,7 +84,9 @@ fn force(@builtin(global_invocation_id) id: vec3<u32>) {
         let b = word - 2u;
         let n = vec2<f32>(d);
         // At the face, half a cell up or down from the centre, by the weight of the liquid between.
-        let f = (p - 0.5 * P.h * rho * P.g * n.y) * P.h * P.s * n;
+        // The potential is the stiffened projection's, which a stiffened body felt over its stiffness (couple.wgsl).
+        let st = select(1.0, bitcast<f32>(bodies[b].pad), bodies[b].pad != 0u);
+        let f = (p / st - 0.5 * P.h * rho * P.g * n.y) * P.h * P.s * n;
         let r = centre + 0.5 * P.h * n - bodies[b].com;
         atomicAdd(&forces[4u * b], i32(round(f.x * FN)));
         atomicAdd(&forces[4u * b + 1u], i32(round(f.y * FN)));
@@ -93,7 +95,10 @@ fn force(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// After g2p: a particle inside a body goes to the nearest open pixel within REACH, at the body's velocity there.
+// After g2p: a particle inside a body goes to the nearest open pixel within REACH, at the body's velocity there. Where in
+// that pixel is its own place in the old one turned by a hash of its index: on one point (the pixel's centre, or the
+// same place for particles filled at pixel centres) every particle sent there would move as one for ever, a point mass
+// that ploughs through the liquid (pixel-game-4#247).
 @compute @workgroup_size(256)
 fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -114,7 +119,10 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
         }
     }
     if (bd == (1 << 30)) { return; }
-    p.x = vec2<f32>(P.ox, P.oy) + (vec2<f32>(vec2<i32>(x, y) + best) + 0.5) * P.s;
+    let o = vec2<f32>(P.ox, P.oy);
+    let h = k * 747796405u + 2891336453u;
+    let turn = vec2<f32>(f32(h >> 8u), f32(((h ^ (h >> 16u)) * 2246822519u) >> 8u)) / 16777216.0;
+    p.x = o + (vec2<f32>(vec2<i32>(x, y) + best) + fract((p.x - o) / P.s + turn)) * P.s;
     p.v = point_v(word - 2u, p.x);
     parts[k] = p;
 }

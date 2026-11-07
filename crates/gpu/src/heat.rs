@@ -10,6 +10,10 @@ use jp_world::World;
 
 use crate::taken::Taken;
 
+#[path = "heat_env.rs"]
+mod environment;
+pub use environment::{ENV_MAX, EnvironmentRequest};
+
 /// A particle's state (ADR 0043): enthalpy J/kg from 20 C; the mass units it has boiled away (ADR 0052) or, for a
 /// grain that dissolves, the salt units it has given up (ADR 0053); the salt units dissolved in it; and heat units
 /// handed to it by a grain used up beside it, taken in at its next hand-back.
@@ -39,6 +43,8 @@ const CONDUCT: usize = 4;
 pub(crate) const GAS_SLOTS: u32 = 1 << 16;
 /// The fire brush's pixels a tick per square metre of its disc: about one in three pixels a tick.
 const LIGHT_PER_M2: f32 = 1500.0;
+/// ADR 0015's play pixel, m, which `LIGHT_PER_M2` and `fire_px_kg` count in.
+const PLAY_PIXEL_M: f32 = 0.015;
 /// Puffs into the air a tick at most (#166: a crater's fines, a muzzle's smoke); more in one tick join the last. Each is
 /// PUFF_WORDS in the tool block from word PUFF_AT, word 8 their count (air.wgsl `absorb`).
 pub(crate) const PUFF_MAX: usize = 8;
@@ -63,6 +69,7 @@ const CELL_PARTICLES: f32 = 32.0;
 const FULL_SCALE: f32 = (1u32 << 30) as f32;
 
 pub(crate) struct Heat {
+    environment: environment::Environment,
     pub state: wgpu::Buffer,
     pub mats: wgpu::Buffer,
     out: wgpu::Buffer,
@@ -108,6 +115,8 @@ pub(crate) struct Heat {
     pub gas: wgpu::Buffer,
     light: Op,
     lighting: Option<[f32; 4]>,
+    /// `LIGHT_PER_M2` at the world scale (pixel-game-4#218): a third of the pixels a tick at any pixel size.
+    light_per_m2: f32,
     /// The igniter's pilot flame for the next tick (#154): centre x, y m, radius m, its gas K over the ambient, words 8 to
     /// 11 of the tool's block, which the air's `absorb` holds its brush at; zeroed once after.
     piloting: Option<[f32; 4]>,
@@ -115,7 +124,7 @@ pub(crate) struct Heat {
     pilot_k: f32,
     /// Puffs for the next tick: centre x, y m, radius m, soot and heat in the air's units; and whether the last tick's
     /// count was nonzero, so it is zeroed once after.
-    puffs: Vec<[f32; 5]>,
+    puffs: Vec<[f32; 6]>,
     puffs_live: bool,
     /// The laser's dispatch and its spots for the next tick: stop x, y m, the ray's direction, heat J; and the heat it
     /// put in since the last read, J.
@@ -247,6 +256,13 @@ impl Heat {
             mats[k + 1][24] = eff(m);
             h0[k + 1] = h;
         }
+        // A pore grain's porosity and its water's density over the reference (pore.rs `rows`), for pour.wgsl to spawn it
+        // at the viewer's saturation (pixel-game-4#153).
+        for (id, r) in crate::pore::rows(table, taken, settings).0.iter().enumerate().skip(1) {
+            if r[0] == 1.0 && id < mats.len() {
+                (mats[id][25], mats[id][26]) = (r[1], r[9]);
+            }
+        }
         let tool = gpu.storage("heat tool", (4 * (PILOT_AT + 4)) as u64);
         let air_bufs = air::Bufs { params, kind: b.kind, tool: &tool };
         let air_grid = Air::new(gpu, cfg, air_bufs, settings, heat_unit, lo, settings.heat.tool_max_c - AMBIENT_C);
@@ -270,7 +286,10 @@ impl Heat {
             settings.heat.bubble_rise_m_s,
         ]);
         // Then fire as pixels (ADR 0074), heat.wgsl's `fire_px_kg`, `burn_rate` and `flame_flux`.
-        header[11..14].copy_from_slice(&[settings.heat.fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
+        // `fire_px_kg` counts 1.5 cm pixels of flame gas a kg: at a world scale k (pixel-game-4#218) a pixel is k^3 the
+        // volume, so k^3 fewer.
+        let fire_px_kg = settings.heat.fire_px_kg * (PLAY_PIXEL_M / settings.play_pixel_m).powi(3);
+        header[11..14].copy_from_slice(&[fire_px_kg, settings.heat.burn_kg_m2_s, settings.heat.flame_w_m2]);
         // Then the largest effusivity (ADR 0082), heat.wgsl's `e_max`.
         header[14] = e_max;
         // And how many times deeper the air's column is than the slice (`air.depth_m`), airview.wgsl's dilution.
@@ -309,7 +328,9 @@ impl Heat {
             ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
         }
         let on = states.iter().any(|q| q.h != 0.0);
+        let environment = environment::Environment::new(gpu, params, c, &cells, &mats_b, &dtemp, &air_grid);
         Heat {
+            environment,
             state,
             mats: mats_b,
             out,
@@ -341,6 +362,7 @@ impl Heat {
             gas,
             light,
             lighting: None,
+            light_per_m2: LIGHT_PER_M2 * (PLAY_PIXEL_M / settings.play_pixel_m).powi(2),
             piloting: None,
             pilot_live: false,
             pilot_k: (settings.heat.pilot_c - settings.heat.air_c).max(0.0),
@@ -408,7 +430,7 @@ impl Heat {
         if !(x.is_finite() && y.is_finite() && radius_m > 0.0 && radius_m.is_finite()) {
             return;
         }
-        let n = (LIGHT_PER_M2 * std::f32::consts::PI * radius_m * radius_m).ceil().min(LIGHT_MAX);
+        let n = (self.light_per_m2 * std::f32::consts::PI * radius_m * radius_m).ceil().min(LIGHT_MAX);
         self.lighting = Some([x, y, radius_m, n]);
         self.on = true;
     }
@@ -417,16 +439,23 @@ impl Heat {
     /// of (x, y) m, densest at the centre. A crater's fines and a muzzle's smoke go in as soot (a reuse, labelled in
     /// jp-play's `impact/puff.rs`). Nothing without air. Turns the pass on.
     pub fn puff(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, heat_j: f32) {
-        let ok = [x, y, radius_m, soot_kg, heat_j].iter().all(|v| v.is_finite());
-        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && heat_j >= 0.0) {
+        self.puff_steam(x, y, radius_m, soot_kg, 0.0, heat_j);
+    }
+
+    /// A puff with steam in it (#252): as `puff`, and `steam_kg` into the air's steam slot over the same disc. The
+    /// caller carries the steam's heat in `heat_j`; the steam is counted in `AirReading::puffed_steam_kg`.
+    pub fn puff_steam(&mut self, x: f32, y: f32, radius_m: f32, soot_kg: f32, steam_kg: f32, heat_j: f32) {
+        let ok = [x, y, radius_m, soot_kg, steam_kg, heat_j].iter().all(|v| v.is_finite());
+        if !(ok && self.air.scale.on && radius_m > 0.0 && soot_kg >= 0.0 && steam_kg >= 0.0 && heat_j >= 0.0) {
             return;
         }
-        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit];
+        let p = [x, y, radius_m, soot_kg / self.air.scale.unit_kg, heat_j / self.heat_unit, steam_kg / self.air.scale.unit_kg];
         if self.puffs.len() < PUFF_MAX {
             self.puffs.push(p);
         } else if let Some(last) = self.puffs.last_mut() {
             last[3] += p[3];
             last[4] += p[4];
+            last[5] += p[5];
         }
         self.on = true;
     }
@@ -477,7 +506,7 @@ impl Heat {
             let mut w = vec![0.0f32; 4 + self.puffs.len() * PUFF_WORDS];
             w[0] = self.puffs.len() as f32;
             for (k, p) in self.puffs.iter().enumerate() {
-                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 5].copy_from_slice(p);
+                w[4 + k * PUFF_WORDS..4 + k * PUFF_WORDS + 6].copy_from_slice(p);
             }
             gpu.queue.write_buffer(&self.tool, 32, bytemuck::cast_slice(&w));
             self.puffs_live = !self.puffs.is_empty();
@@ -504,7 +533,12 @@ impl Heat {
             self.beams.clear();
         }
         // Only the fire brush reads words 4 to 7, and only on the ticks it is dispatched, so they are never cleared.
-        gpu.encode(pass, rest);
+        // Exchange with the post-conduction temperature, before the signed inbox is handed back. Sampling the
+        // old temperature would let object cooling and conduction spend the same heat twice.
+        let (conduct, hand_back) = rest.split_at(2);
+        gpu.encode(pass, conduct);
+        self.environment.encode(gpu, pass);
+        gpu.encode(pass, hand_back);
         self.air.encode(gpu, pass, dt_s);
     }
 
@@ -539,108 +573,5 @@ impl Heat {
     }
 }
 
-/// The heat and the air read from the solver, and its tools.
-impl crate::GpuMatter {
-    /// The air's totals (ADR 0052); waits on the device.
-    pub fn air(&self) -> Result<air::AirReading, String> {
-        self.heat.air.read(&self.gpu, self.heat.heat_unit, self.heat.air_c())
-    }
-
-    /// The air cell by cell (ADR 0052), for measuring and drawing its look; waits on the device.
-    pub fn air_field(&self) -> Result<air::AirField, String> {
-        self.heat.air.field(&self.gpu, self.heat.heat_unit, self.heat.air_c(), self.p.s)
-    }
-
-    /// The heat tool for the next tick (ADR 0048): centre x, y and radius m, `sign` 1 heating and -1 cooling.
-    pub fn warm(&mut self, x_m: f32, y_m: f32, radius_m: f32, sign: f32) {
-        self.heat.warm(x_m, y_m, radius_m, sign);
-    }
-
-    /// The tool's fluxes as shares of the high one, then the default's index (heat.rs `tool_levels`).
-    pub fn tool_levels(&self) -> [f32; 5] {
-        self.heat.tool_levels()
-    }
-
-    /// An igniter's pilot flame for the next tick (#154): the air within `radius_m` of (x, y) m held at its temperature.
-    pub fn pilot(&mut self, x_m: f32, y_m: f32, radius_m: f32) {
-        self.heat.pilot(x_m, y_m, radius_m);
-    }
-
-    /// The fire brush for the next tick (ADR 0074): fire pixels lit within `radius_m` of (x, y) m.
-    pub fn light(&mut self, x_m: f32, y_m: f32, radius_m: f32) {
-        self.heat.light(x_m, y_m, radius_m);
-    }
-
-    /// A laser ray's stop on loose matter for the next tick (heat.rs `Heat::beam`).
-    pub fn beam(&mut self, x_m: f32, y_m: f32, u: [f32; 2], heat_j: f32) {
-        self.heat.beam(x_m, y_m, u, heat_j);
-    }
-
-    /// The laser's heat the matter took since the last call, J; the tally restarts.
-    pub fn take_beam_j(&mut self) -> f64 {
-        std::mem::take(&mut self.heat.beam_j)
-    }
-
-    /// Fire and smoke pixels alive at the last tick (ADR 0074).
-    pub fn gas_px(&self) -> [u32; 2] {
-        self.heat.gas_px
-    }
-
-    /// Whether there is air over the matter (ADR 0052).
-    pub fn air_on(&self) -> bool {
-        self.heat.on && self.heat.air.scale.on
-    }
-
-    /// Heat the matter gave up in the last tick, J (ADR 0045): to the air, to the surroundings, and as latent heat, less
-    /// what the heat tool put in.
-    pub fn heat_to_air_j(&self) -> f64 {
-        self.heat.to_air_j
-    }
-
-    /// Off-slice pool fuel kg, extra thermal J, and total thermal input J to air this tick (#154).
-    pub fn column_sources(&self) -> [f64; 3] {
-        self.heat.column_sources
-    }
-
-    /// Vapour boiled off the matter in the last tick, kg: fuel, steam (ADR 0052).
-    pub fn boiled_kg(&self) -> [f64; 2] {
-        self.heat.boiled_kg
-    }
-
-    /// Heat the temperature guard took since the last read, J: hot end removed (positive), cold end added (negative)
-    /// (ADR 0087).
-    pub fn heat_clamp_j(&self) -> [f64; 2] {
-        self.heat.clamp_j
-    }
-
-    /// Energy the change of form's mass bookkeeping moved since the last read, J (pixel-game-4#149).
-    pub fn heat_mass_j(&self) -> f64 {
-        self.heat.mass_j
-    }
-
-    /// Reads the heat pass's tallies of the last tick (`heat_to_air_j`, `boiled_kg`, `heat_clamp_j`); waits on the
-    /// device. The stepping path does this each tick; the live path only when asked.
-    pub fn collect_heat(&mut self) -> Result<(), String> {
-        self.heat.collect(&self.gpu)
-    }
-
-    /// Drops the particles that boiled away (heat.wgsl puts them below the box, ADR 0052) from the solver and from
-    /// `world`, whose particles were just read back; the rest keep the units they have already boiled. The live view
-    /// does this on the GPU (`live/pour.rs`); this is the harness's, a readback a tick.
-    pub fn drop_gone(&mut self, world: &mut World) -> Result<(), String> {
-        let np = (self.p.np as usize).min(world.particles.len());
-        // Below the world, or past the overhead band's ceiling (ADR 0078), where g2p leaves it at rest.
-        let ceil = self.p.ceil;
-        let stays = |y: f32| (0.0..=ceil).contains(&y);
-        if world.particles.y_m.iter().take(np).all(|&y| stays(y)) {
-            return Ok(());
-        }
-        let bytes = self.gpu.read(&self.heat.state, STATE_BYTES * np as u64)?;
-        let states: &[State] = bytemuck::try_cast_slice(&bytes).map_err(|e| format!("{e}"))?;
-        let kept: Vec<State> = states.iter().zip(&world.particles.y_m).filter(|(_, y)| stays(**y)).map(|(q, _)| *q).collect();
-        world.particles.retain(|p, k| stays(p.y_m[k]));
-        self.upload(world)?;
-        self.heat.upload(&self.gpu.queue, &kept);
-        Ok(())
-    }
-}
+#[path = "heat_api.rs"]
+mod api;

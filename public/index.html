@@ -53,8 +53,8 @@ body.pad header .pad-hint{display:block}
 [data-key]{position:relative}
 [data-key]::after{content:attr(data-key);position:absolute;right:-1px;bottom:-1px;min-width:7px;padding:0 2px;font-size:9px;line-height:11px;text-align:center;background:var(--bg);border:1px solid var(--line);color:var(--ink);pointer-events:none;z-index:1}
 button:disabled[data-key]::after{color:var(--dim)}
-/* The materials: ten on the digits, then ten on shift and the same digits, one run four to a row. Each tile is the
-   material's own pixels (tiles.js), its key bottom left and its name bottom right on dark backings. */
+/* The materials: ten on the digits, then ten on shift, then ten on alt. Each tile is the material's own pixels
+   (tiles.js), its key bottom left. On a phone, a grid with the name bottom right; elsewhere a list, below. */
 #palette{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #palette button{position:relative;aspect-ratio:1;padding:0;min-width:0;border:1px solid #4a5263;background-color:var(--panel);background-size:100% 100%;image-rendering:pixelated}
 #palette .nm{display:none}
@@ -73,10 +73,36 @@ body.phone #palette button[data-shift]::before,body.phone #palette button[data-a
 #palette button.on .nm{color:#fff}
 #palette button:disabled{opacity:.3}
 #palette:empty{display:none}
+/* Phone: the tile is the button's own background. */
+body.phone #palette button{background-image:var(--tile)}
+#palette .sw,#palette .tx{display:none}
+/* Wider screens: one material a row, its tile on the left at a fixed size, a short name, and two facts under it,
+   cut short with an ellipsis. The list shrinks and scrolls on its own so the controls below it stay in view. The
+   short name and facts are drawn from data attributes so the button's text stays the material's full name. */
+body:not(.phone) #palette{display:flex;flex-direction:column;gap:3px;flex:0 1 auto;min-height:120px;overflow-y:auto;scrollbar-width:thin;padding:1px}
+body:not(.phone) #palette button{display:flex;align-items:center;gap:8px;flex:none;aspect-ratio:auto;height:36px;padding:0 6px 0 0;text-align:left;text-transform:none;letter-spacing:0;overflow:hidden}
+body:not(.phone) #palette .sw{display:block;flex:none;width:34px;height:34px;background:var(--tile) 0 0/100% 100%;image-rendering:pixelated}
+body:not(.phone) #palette .tx{display:flex;flex-direction:column;min-width:0;flex:1}
+body:not(.phone) #palette .tx::before{content:attr(data-n);line-height:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.phone) #palette .tx::after{content:attr(data-f);font-size:10.5px;line-height:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.phone) #palette button.on{outline:0;border-color:#fff;background-color:#222734}
+body:not(.phone) #palette button.on .tx::after{color:var(--ink)}
 #picked{display:none}
 .row{display:flex;align-items:center;gap:8px}
 /* The size slider (slider.js): square steps rising left to right, lit up to the size, the size a white square. */
-:is(#laser-set,#charge-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set) .row{margin-top:4px}
+:is(#laser-set,#charge-set,#temp-set,#wet-set) .lbl{width:44px;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set,#wet-set) span[id]{width:52px;text-align:right;color:var(--dim)} :is(#laser-set,#charge-set,#temp-set,#wet-set) .row{margin-top:4px}
+#temp-set span[id]{width:92px;white-space:nowrap}
+/* The shape tools (shapes.js): the kinds as a row of small buttons, the same steps as the bars, a dim line under each. */
+#shape-set{display:flex;flex-direction:column;gap:4px;margin-top:4px} #shape-set[hidden],#shape-set [hidden]{display:none}
+#shape-set .lbl{width:44px;color:var(--dim)} #shape-set span[id]{width:52px;text-align:right;color:var(--dim);white-space:nowrap}
+#shape-set .kinds{gap:3px} #shape-set .row button{flex:1;padding:3px 4px;min-width:0} #shape-set button.on,#shape-split[aria-pressed=true]{color:var(--bg);background:var(--draw);border-color:var(--draw)}
+#shape-set button:disabled{opacity:.4;cursor:default}
+#shape-set .say{color:var(--dim);font-size:11px;line-height:14px;min-height:0}
+#shape-set .say:empty{display:none}
+#shape-d{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:11px/14px ui-monospace,monospace;resize:vertical}
+#shape-svg{display:flex;flex-direction:column;gap:4px} #shape-svg-why{flex:1;width:auto!important;text-align:left!important}
+/* A step where the picked material changes phase (#temp-set). */
+.steps i.mark{box-shadow:0 2px 0 0 var(--temp)}
 #size,.steps{flex:1;min-width:0;height:24px;box-sizing:border-box;display:flex;align-items:flex-end;gap:2px;padding:3px;border:1px solid var(--line);background:var(--bg);cursor:pointer;touch-action:none;outline:none}
 #size:focus-visible,.steps:focus-visible{border-color:var(--erase)}
 #size i,.steps i{flex:1;min-width:0;background:var(--line)}
@@ -193,6 +219,16 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="3"><span class="nm">ultra</span><small>0.5 cm</small></button>
     </div>
   </div>
+  <div class="drop" id="scl" title="world scale: the size of a pixel; a new scale restarts the sandbox (pixel-game-4#218)">
+    <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="world scale"><span class="now">x2.5 (game)</span><i class="caret"></i></button>
+    <div role="listbox" aria-label="world scale" hidden>
+      <button role="option" data-value="1"><span class="nm">x1 (test)</span><small>1.5 cm</small></button>
+      <button role="option" data-value="2.5"><span class="nm">x2.5 (game)</span><small>3.75 cm</small></button>
+      <button role="option" data-value="4"><span class="nm">x4</span><small>6 cm</small></button>
+      <button role="option" data-value="10"><span class="nm">x10</span><small>15 cm</small></button>
+      <button role="option" data-value="25"><span class="nm">x25</span><small>37.5 cm</small></button>
+    </div>
+  </div>
   <button id="smooth" class="ico" data-icon="smooth" title="smooth edges: the stepped edges of matter and ground smoothed on screen (WebGPU only)" aria-label="smooth edges" aria-pressed="true"></button>
   <div class="drop" id="scn" title="what the sandbox starts with">
     <button class="drop-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="scenario"><span class="now">empty</span><i class="caret"></i></button>
@@ -204,6 +240,9 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
       <button role="option" data-value="hall"><span class="nm">hall</span><small>underground</small></button>
       <button role="option" data-value="mountain"><span class="nm">mountain</span><small>snow</small></button>
       <button role="option" data-value="forest"><span class="nm">forest</span><small>leaves</small></button>
+      <button role="option" data-value="lodge"><span class="nm">lodge</span><small>red room</small></button>
+      <button role="option" data-value="lodgeiso"><span class="nm">lodge, isometric</span><small>red room, Twin Peaks</small></button>
+      <button role="option" data-value="purplesea"><span class="nm">purple sea</span><small>dark plum</small></button>
     </div>
   </div>
   <span class="gap"></span>
@@ -217,7 +256,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
     <button id="m-draw" data-icon="pencil" data-px="28" title="draw (B)" aria-label="draw"></button>
     <button id="m-erase" data-icon="eraser" data-px="28" title="erase (E)" aria-label="erase"></button>
     <button id="m-heat" hidden title="heat (H)" aria-label="heat">heat</button>
-    <button id="m-gun" hidden title="weapons (X)" aria-label="weapons">guns</button>
+    <button id="m-gun" hidden title="place a turret (X)" aria-label="place a turret">turret</button>
   </div>
   <div id="palette"></div>
   <div id="picked"></div>
@@ -233,9 +272,15 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
   <div id="charge-set" hidden>
     <div class="row" title="the charge a grenade carries, grams of TNT equivalent"><span class="lbl">charge</span><div id="charge-g" class="steps" aria-label="charge"></div><span id="charge-g-v"></span></div>
   </div>
+  <div id="temp-set" hidden>
+    <div class="row" title="the temperature a poured or drawn particle starts at; [ and ] step it. The lit marks are where this material changes phase, and one set past its limit changes phase on arrival"><span class="lbl">temp</span><div id="temp-s" class="steps" aria-label="spawn temperature"></div><span id="temp-s-v"></span></div>
+  </div>
+  <div id="wet-set" hidden>
+    <div class="row" title="how much water a poured or drawn grain holds in its pores"><span class="lbl">water</span><div id="wet-s" class="steps" aria-label="water content"></div><span id="wet-s-v"></span></div>
+  </div>
   <div id="gun-keys" hidden>
-    <div><b>cursor</b> muzzle</div><div><b>arrows, W A S D</b> aim, as the hose</div><div><b>click</b> one shot</div><div><b>hold</b> fire at the gun's rate, the laser's beam on</div>
-    <div><b>1 to 6</b> rifle, pistol, shotgun, laser, launcher, rocket</div><div><b>X</b> weapons, <b>Q</b> hose back</div>
+    <div><b>click</b> put a turret down and take it</div><div><b>pointer</b> its aim point, <b>click</b> one shot, <b>hold</b> at the weapon's rate</div>
+    <div><b>Q E, 1 to 9</b> its weapon, <b>up down</b> lay by hand, <b>C</b> next host, <b>Escape</b> the cursor</div>
   </div>
   <div id="keys">
     <div class="pad">

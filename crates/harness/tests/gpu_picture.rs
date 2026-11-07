@@ -33,15 +33,17 @@ fn mismatch(i: u32, ticks: u32, material: u16) -> Option<(usize, usize, usize, u
         }
         std::thread::yield_now();
     };
+    let held = live.read_heat().unwrap();
     let (w, h, gpu) = live.capture().unwrap();
     assert_eq!((w as usize, h as usize), (v.w, v.h));
     let water = sim.table.id("water").unwrap();
     let poured = words.iter().filter(|w| w.0 == material).count();
     sim.world.particles = Particles::default();
-    for (p, (m, seed)) in parts.into_iter().zip(words) {
+    for (k, (p, (m, seed))) in parts.into_iter().zip(words).enumerate() {
+        let moisture = held.get(k).map_or(0.0, |s| jp_gpu::pore::theta(s.1));
         let material = jp_materials::MaterialId(m);
         let mass = sim.table.get(material).unwrap().pixel_mass_kg(sim.settings.pixel_size_m);
-        let e = Spawn { x_m: p[0], y_m: p[1], vx_m_s: p[2], vy_m_s: p[3], mass_kg: mass, material, seed, enthalpy_j_kg: 0.0, moisture: 0.0 };
+        let e = Spawn { x_m: p[0], y_m: p[1], vx_m_s: p[2], vy_m_s: p[3], mass_kg: mass, material, seed, enthalpy_j_kg: 0.0, moisture };
         sim.world.particles.push(e);
     }
     let cpu = render(&sim.snapshot(), &sim.table, v).rgba;

@@ -538,6 +538,10 @@ fn hand_back(@builtin(global_invocation_id) id: vec3<u32>) {
         atomicAdd(&out[14], i32(round(mass * (1.0 - 1.0 / m.ratio) * h / heat_unit())));
         parts[k].m = (parts[k].m & 0x00ff0000u) | to;
         parts[k].d = d_to;
+        // A pore grain becoming a liquid that boils (snow melting into water, pixel-game-4#193 M2) clears the pore word,
+        // which the liquid reads as its boiling state: the liquid it held is gone with it, as a grain changing into
+        // anything else loses its (pore.wgsl, LOST), until M4 releases it.
+        if (m._p0 > 0.0 && mats[min(to, arrayLength(&mats) - 1u)].lv > 0.0) { state[k].w = 0u; }
     }
     state[k].h = h;
 }

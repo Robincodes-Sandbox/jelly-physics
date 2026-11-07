@@ -4,7 +4,7 @@
 // step it when focused (and go no further, so the hose keeps the arrows otherwise); a pointer or a finger drags it.
 
 export function slider(el) {
-  let value = 0, max = 0;
+  let value = 0, max = 0, marks = [];
   el.setAttribute('role', 'slider');
   el.tabIndex = 0;
   el.setAttribute('aria-valuemin', '0');
@@ -17,7 +17,7 @@ export function slider(el) {
     }
     steps.forEach((s, i) => {
       s.hidden = i > max;
-      s.className = i === value ? 'thumb' : i < value ? 'lit' : '';
+      s.className = (i === value ? 'thumb' : i < value ? 'lit' : '') + (marks.includes(i) ? ' mark' : '');
       s.style.height = `${6 + Math.round((i / Math.max(1, steps.length - 1)) * 10)}px`;
     });
     el.setAttribute('aria-valuemax', String(max));
@@ -32,6 +32,9 @@ export function slider(el) {
   };
   Object.defineProperty(el, 'value', { get: () => String(value), set: (v) => set(v, false) });
   Object.defineProperty(el, 'max', { get: () => String(max), set: (v) => { max = Math.max(0, Number(v) || 0); value = Math.min(value, max); draw(); } });
+
+  // Steps drawn with an accent underline, by index.
+  Object.defineProperty(el, 'marks', { get: () => marks, set: (v) => { marks = v; draw(); } });
 
   // The step under x: the nearest shown step's centre.
   const at = (x) => {

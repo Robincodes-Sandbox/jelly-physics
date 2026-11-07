@@ -8,15 +8,31 @@ use jp_gpu::{Input, Live, Rows};
 use jp_materials::{Family, MaterialId};
 use jp_render::{View, render};
 use jp_scene::scenes::SceneId;
-use jp_scene::start::{commands_at, new_sim};
+use jp_scene::start::{commands_at, new_sim_scaled};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+mod artillery;
 mod game_probe;
 mod laser;
+mod objects;
+mod platforms;
+mod shapes;
 mod strike;
+mod tank;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(s: &str);
+}
+
+/// Panics reach the console with their message, not as a bare "unreachable" (a wasm trap carries nothing else).
+fn panic_to_console() {
+    std::panic::set_hook(Box::new(|info| console_error(&format!("rust panic: {info}"))));
+}
 
 #[wasm_bindgen]
 pub struct GpuView {
@@ -40,14 +56,20 @@ pub struct GpuView {
     /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
     sensed: strike::Sensed,
     play: jp_play::Play,
+    /// Held ground (pixel-game-4#224): what fell of it since the layout.
+    hold: platforms::Ledger,
+    /// The streams held on, by host (artillery.rs, pixel-game-4#265).
+    holds: std::collections::BTreeMap<u32, artillery::Hold>,
 }
 
 #[wasm_bindgen]
 impl GpuView {
-    /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles.
-    pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
+    /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles. `play_pixel_m` is
+    /// the play pixel the quality divides: 1.5 cm times the world scale (pixel-game-4#218).
+    pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        panic_to_console();
         let id = SceneId::from_index(scene).ok_or_else(|| JsError::new(&format!("no scene {scene}")))?;
-        let (mut sim, sc) = new_sim(id, pixel_size_m).map_err(|e| JsError::new(&e))?;
+        let (mut sim, sc) = new_sim_scaled(id, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
         // Matter scripted after the start, or poured and pushed over time, would need the CPU's commands each tick.
         let over_time = |c: &Command| matches!(c, Command::Pour { .. } | Command::Push { .. });
         if sc.commands.iter().any(|c| c.tick > 0 || over_time(&c.command)) {
@@ -65,9 +87,9 @@ impl GpuView {
     }
 
     /// The sandbox stacked `flats` times with an island in each (ADR 0050), drawn one flat behind another.
-    pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, extra: u32) -> Result<GpuView, JsError> {
-        let (mut sim, sc) = new_sim(SceneId::Sandbox, pixel_size_m).map_err(|e| JsError::new(&e))?;
-        let d = jp_scene::scenes::sandbox_density(pixel_size_m);
+    pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
+        let d = jp_scene::scenes::sandbox_density_at(pixel_size_m, play_pixel_m);
         let (start, view) = jp_scene::flats::island(flats, d, &sim.table, &sc);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         let (w, h) = (canvas.width(), canvas.height());
@@ -168,7 +190,7 @@ impl GpuView {
     /// Asks for the particles as they stand after the ticks run so far, for `take_print` (ADR 0049); false while an
     /// earlier copy is on its way. Not on the side-by-side page, whose pictures use the same copy.
     pub fn request_print(&mut self) -> bool {
-        self.mirror.is_none() && self.live.request_particles(self.ticks)
+        self.mirror.is_none() && self.live.request_pore(self.ticks)
     }
 
     /// The copy `request_print` asked for once it has landed, as "tick count hash", empty before. The hash is a
@@ -206,6 +228,35 @@ impl GpuView {
         v.sort_by(|a, b| a.total_cmp(b));
         let at = |q: f32| if n == 0 { 0.0 } else { v[((n - 1) as f32 * q) as usize] };
         format!("{tick} {n} {slept} {slow} {fast} {mean:.4} {:.4} {:.4} {:.3}", at(0.5), at(0.99), at(1.0))
+    }
+
+    /// The saturation S, 0 dry to 1 full, that sand, soil and every row holding pore water spawn at from now on
+    /// (pixel-game-4#153, the page's water-content bar). The water is new, held in the grains' pores.
+    pub fn set_wetness(&mut self, s: f32) {
+        self.live.set_spawn_saturation(s);
+    }
+
+    /// Whether `material`'s grains hold pore water, so the water-content bar applies to them.
+    pub fn holds_water(&self, material: u16) -> bool {
+        self.live.holds_pore_water(material)
+    }
+
+    /// For probes (pixel-game-4#153): asks for a copy of the particles for `take_pore`; false while one is in flight.
+    pub fn request_pore(&mut self) -> bool {
+        self.mirror.is_none() && self.live.request_particles(self.ticks)
+    }
+
+    /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S,liquid],...],
+    /// "water":[[x_px,y_px],...]}`, every grain of a row that holds pore liquid with its saturation and the material id of
+    /// the liquid it holds (0 dry, pixel-game-4#193), and every particle of the reference pore fluid, y up; empty before.
+    pub fn take_pore(&mut self) -> String {
+        if self.mirror.is_some() {
+            return String::new();
+        }
+        let Some((tick, grains, water)) = self.live.take_saturations() else { return String::new() };
+        let list: Vec<String> = grains.iter().map(|[x, y, s, f]| format!("[{x:.1},{y:.1},{s:.3},{f}]")).collect();
+        let water: Vec<String> = water.iter().map(|[x, y]| format!("[{x:.1},{y:.1}]")).collect();
+        format!("{{\"tick\":{tick},\"grains\":[{}],\"water\":[{}]}}", list.join(","), water.join(","))
     }
 
     /// The last picture, RGBA rows from the top, the view's width by height.
@@ -279,7 +330,12 @@ impl GpuView {
         live.set_smoothing(mirror.is_none());
         let adapter = live.matter.adapter.clone();
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
-        let play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
+        let mut play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
+        // The weapons of the world's scale (pixel-game-4#218); the game's own at x1.
+        let k = jp_play::world_scale_of(sim.settings.play_pixel_m);
+        if k != 1.0 {
+            play.at_scale(k).map_err(|e| JsError::new(&e))?;
+        }
         Ok(GpuView {
             live,
             adapter,
@@ -295,6 +351,8 @@ impl GpuView {
             lighting: None,
             sensed: Default::default(),
             play,
+            hold: Default::default(),
+            holds: Default::default(),
         })
     }
 
@@ -319,10 +377,33 @@ impl GpuView {
         self.sim.add_shape(MaterialId(material), x0, y0, w, h, &inside).is_some()
     }
 
+    /// The wave maker (pixel-game-4#252): a solid `material` as a driven body, the `w` by `h` world pixels from (x0, y0),
+    /// sliding along x by `stroke_px` either way of there on a sine of `period_s`. Nothing moves it; to the matter it is
+    /// infinitely heavy. False for anything but a solid or a period that is not above zero.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paddle(&mut self, material: u16, x0: i32, y0: i32, w: i32, h: i32, stroke_px: f32, period_s: f32) -> bool {
+        self.sim.add_paddle(MaterialId(material), [x0, y0, w, h], [stroke_px, 0.0], period_s).is_some()
+    }
+
     /// The heat tool over the next frame's ticks (ADR 0048): at (x, y) in canvas pixels from the top left,
     /// `width_px` world pixels across, warming (a positive `sign`) or cooling (a negative) with that share of the high flux, 1 at most.
     pub fn warm(&mut self, x: f32, y: f32, width_px: u32, sign: f32) {
         self.warming = Some((x, y, width_px, sign));
+    }
+
+    /// The temperature C every particle spawned from now on takes (the page's temperature bar, pixel-game-4#198); NaN
+    /// for each row's own. Held to the heat tool's range; not to the row's form, which changes phase on arrival.
+    pub fn set_spawn_temperature(&mut self, c: f32) {
+        self.live.set_spawn_temperature(Some(c).filter(|c| !c.is_nan()));
+    }
+
+    /// What the temperature bar needs for `material`, as JSON `{"lo":C,"hi":C,"def":C,"melt":C|null,"freezes":bool,
+    /// "boil":C|null}`: the range it can set, what the row spawns at, and where it changes phase.
+    pub fn spawn_marks(&self, material: u16) -> String {
+        let (lo, hi) = self.live.spawn_range_c();
+        let m = self.live.spawn_marks(material);
+        let n = |v: Option<f32>| v.map_or("null".to_string(), |v| format!("{v:.1}"));
+        format!("{{\"lo\":{lo:.1},\"hi\":{hi:.1},\"def\":{:.1},\"melt\":{},\"freezes\":{},\"boil\":{}}}", m.default_c, n(m.melt_c), m.freezes, n(m.boil_c))
     }
 
     /// The heat tool's three fluxes (low, medium, high) as shares of the high one, which `warm`'s `sign` takes, then the
@@ -390,6 +471,7 @@ impl GpuView {
         self.sim.edit(&Command::Erase { rect: PixelRect { x0, y0, x1, y1 } });
         self.ground(x0, y0, x1, y1);
         self.live.erase(x0, y0, x1, y1);
+        self.sensed.cut.push(PixelRect { x0, y0, x1, y1 });
     }
 
     fn ground(&mut self, x0: i32, y0: i32, x1: i32, y1: i32) {
@@ -399,6 +481,7 @@ impl GpuView {
     #[allow(clippy::too_many_arguments)]
     fn tick_once(&mut self, x: f32, y: f32, pour: bool, push: bool, width_px: u32, material: u16, aim_rad: f32, pressure_pa: f32) -> Result<(), JsError> {
         let input = Input { x, y, pour, push, width_px, rows: None, material, aim_rad, pressure_pa };
+        self.detach_cut();
         self.bodies.tick(&mut self.sim, &mut self.live, self.tick_s);
         if let Some((x, y, w, sign)) = self.warming {
             self.live.warm(x, y, w, sign);
@@ -406,6 +489,7 @@ impl GpuView {
         if let Some((x, y, w)) = self.lighting {
             self.live.light(x, y, w);
         }
+        self.emit_held();
         self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
         self.ticks += 1;
         self.place_held();
@@ -449,13 +533,26 @@ impl GpuView {
         most
     }
 
-    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s), then a line per push the last
-    /// tick applied (frame, id, the push as measured: x, y, torque, wet faces; the change of velocity and spin it gave: x, y, spin).
+    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s, its edit count and pixels, mass kg and
+    /// inertia kg m^2), then a line per push the last tick applied (frame, id, the push as measured: x, y, torque, wet
+    /// faces; the change of velocity and spin it gave: x, y, spin).
     pub fn body_trace(&self) -> String {
         let s = self.sim.settings.pixel_size_m;
         let mut out = String::new();
         for (b, p) in self.sim.bodies.iter() {
-            out += &format!("body {} {:.1} {:.1} {:.2} {:.2} {:.2}\n", b.id, p.x_m / s, p.y_m / s, p.vx_m_s, p.vy_m_s, p.spin_rad_s);
+            out += &format!(
+                "body {} {:.1} {:.1} {:.2} {:.2} {:.2} {} {} {:.3e} {:.3e}\n",
+                b.id,
+                p.x_m / s,
+                p.y_m / s,
+                p.vx_m_s,
+                p.vy_m_s,
+                p.spin_rad_s,
+                b.edits,
+                b.mask.pixels(),
+                b.mass.mass_kg,
+                b.mass.inertia_kg_m2
+            );
         }
         for (frame, id, f, back) in &self.bodies.applied {
             out += &format!("push {frame} {id} {:.1} {:.1} {:.2} {:.0} {:.1} {:.1} {:.2}\n", f[0], f[1], f[2], f[3], back[0], back[1], back[2]);

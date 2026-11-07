@@ -4,7 +4,7 @@
 // nine bits of mantissa a channel, five of exponent biased by 15, so 0 to 65408 at four bytes a pixel.
 fn emit_at() -> u32 {
     let n = ctl.vw * ctl.vh;
-    return max(n, 6u * ((ctl.vh + 31u) / 32u) * ctl.vw) + n;
+    return max(n, 7u * ((ctl.vh + 31u) / 32u) * ctl.vw) + n;
 }
 fn pack9e5(c: vec3<f32>) -> u32 {
     let m = clamp(c, vec3<f32>(0.0), vec3<f32>(65408.0));

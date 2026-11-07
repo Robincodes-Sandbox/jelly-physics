@@ -1,8 +1,28 @@
 //! Measures read particle positions in pixels and speeds in m/s, as the snapshot carries them. Each has a probe test
 //! below built to make it fail if it lies (brief 9.1.7); `PROBED` lists the measures that have one.
 
-pub const PROBED: &[&str] =
-    &["front", "column_depth", "roughness", "heap_profile", "surface_profile", "packing", "flank_angle", "aspect", "stream_gap", "layer_order", "holes"];
+pub const PROBED: &[&str] = &[
+    "front",
+    "column_depth",
+    "roughness",
+    "heap_profile",
+    "surface_profile",
+    "packing",
+    "flank_angle",
+    "aspect",
+    "stream_gap",
+    "layer_order",
+    "holes",
+    "density",
+];
+
+/// Density of the band `y0..y1` of a column `width_px` wide, kg/m3, each pixel a cube of side `pixel_m`. A particle
+/// counts by how much of its pixel-tall span `y - 0.5..y + 0.5` lies in the band, so a band does not read a whole row
+/// more or less as rows of compacted particles slide past its edges.
+pub fn density(py: &[f32], mass_kg: &[f32], y0: f32, y1: f32, width_px: f32, pixel_m: f32) -> f32 {
+    let inside: f32 = py.iter().zip(mass_kg).map(|(&y, &m)| m * ((y + 0.5).min(y1) - (y - 0.5).max(y0)).max(0.0)).sum();
+    inside / ((y1 - y0).max(1.0) * width_px.max(1.0) * pixel_m.powi(3))
+}
 
 /// Right edge of the rightmost pixel column holding at least `min_count` particles below `max_y`.
 /// A lone droplet thrown ahead of the front is not the front.
@@ -207,6 +227,23 @@ mod probes {
             }
         }
         (px, py)
+    }
+
+    #[test]
+    fn density_reads_packing_not_rows() {
+        // One particle a column, rows 1 px apart (loose) or 0.95 px (5 % compacted): a band read at any offset gives
+        // 300 and 315.8 within 0.5 %, where a count of whole rows would jump by a row, 5 %.
+        let s = 0.015f32;
+        let m = 300.0 * s.powi(3);
+        for (gap, want) in [(1.0f32, 300.0f32), (0.95, 300.0 / 0.95)] {
+            let py: Vec<f32> = (0..200).map(|i| 0.5 + i as f32 * gap).collect();
+            let mass = vec![m; py.len()];
+            for k in 0..10 {
+                let y0 = 40.0 + k as f32 * 0.13;
+                let d = density(&py, &mass, y0, y0 + 20.0, 1.0, s);
+                assert!((d / want - 1.0).abs() < 0.005, "gap {gap} at {y0}: {d}");
+            }
+        }
     }
 
     #[test]

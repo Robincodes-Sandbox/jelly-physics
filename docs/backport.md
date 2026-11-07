@@ -6,8 +6,10 @@ section.
 
 | feature | GPU | CPU | backport |
 |---|---|---|---|
+| material-mask munitions and exact edits (ADR 0096, objects checkpoint) | native flight/contact; GPU thermal exchange pending runtime verification | mask/edit/rolling laws shared; CPU matter oracle unchanged | bind calm bodies and the same typed object events; add paired environment heat exchange when CPU heat exists |
 | impact dust and wall-aware puff seeding (#176) | yes | no air field | carry the same soot/heat source and cell visibility test when the CPU gets air; fragment impulse law is shared jp-play |
 | shared bubble trails (#175) | jp-play state, WebGPU shell draws | game core shared; CPU viewer has no guns | bind the same native bubble snapshot; no GPU physics kernel needed |
+| held ground falls when cut off (#224, BRIEF 5.8) | detach once a tick after breaks and erases (`webgpu/src/platforms.rs`) | layout laid as fills (`jp_layout`), nothing held, nothing detaches | `Sim::detach` and `Sim::hold` are shared jp-sim: call `hold` on the layout's `held` rects and `detach` on each tick's erase rects in `Sim::advance` |
 | water, one density | yes (ADR 0032) | yes | (origin CPU) |
 | ground drawn and erased, water placed | yes (ADR 0034 step 1) | yes | (origin CPU): the edits are `Command::Fill`/`Erase`, which the GPU takes the result of |
 | brine, oil | yes (ADR 0037) | yes | (origin CPU): the GPU follows `project.rs` and `slip.rs`, held to the CPU by `tests/gpu_liquids.rs` |
@@ -63,6 +65,9 @@ section.
 | film boiling and nitrogen (ADR 0077): a film-boiling liquid's face conductivity max(k, film h / 2); nitrogen vapour in the steam slot | yes: heat rows (`heat.rs`) | no (no CPU heat): liquid nitrogen is a thin liquid at 807 kg/m3 that floats and never boils | with CPU heat: none beyond it, the film is a row value |
 | the overhead band (ADR 0078): over the grid's top no grid, ballistic flight with drag, back through the edge, removed past 2 world heights | yes: `g2p.wgsl` `fly`, early returns in the per-particle kernels, `pour.wgsl` `out` | yes: `jp-matter` `band.rs`, split and merged around the substep | done on both paths in the same branch |
 | carried pieces (ADR 0086): a liquid row `carries` a grain at `carries_share`; two-pixel pieces held as one by shape matching; baked beans | yes: `beans.wgsl`, `Part.b`/`Part.r`, spawned on the live pour, hose and pen | sauce only: `carries` ignored, the row is a viscous liquid | small (a piece id on the CPU particle, the spawn, four loops after the gather); not while the CPU is frozen |
+| creamed corn and coffee (ADR 0099): rows only, a carrying shear-thinning cream and water at 85 C | yes | cream at its rest 110 Pa s, no kernels; coffee as water, its 85 C unread | none beyond the heat and carried-pieces rows |
+| compaction (ADR 0102): a one-way compression line per grain row, each particle's volume `s^3 exp(dilation)` | yes: `p2g.wgsl` weight and deficit, `grid.wgsl` occupancy, `mix.wgsl` and `friction.wgsl` rho, `friction.wgsl compact`; dilation in `Part.r` | yes: `compact.rs`, `grid.rs classify`, `transfer.rs` | done on both paths in the same branch. CPU settling turns a compacted grain into a whole loose pixel; the extra particles a full pixel cannot take stay awake |
+| the jam: slow, loaded grains held inside their yield (ADR 0103, #230) | yes | no | a per-particle velocity scale after the CPU's grid-to-particle step, W from its own column scan; the CPU is elastic-plastic, so it may not need it |
 
 - Flour (#163): optional grain_diameter_m and particle_density_kg_m3 are shared table data. GPU g2p uses
   Ferguson/Church (ADR0038) for measured rows; CPU still uses pixel-blob slip. Backport is the same optional law
@@ -77,3 +82,8 @@ section.
 - Air face transport (#154,ADR0094): same Poisson/face gradient and wall divergence on GPU; CPU has no air step.
 
 - Cached plume geometry (#154,ADR0095): GPU-only scratch-buffer reuse at the tick boundary; CPU has no air step.
+
+- Coupled granular pressure/friction and complete tensor warm start (#183, ADR0097): GPU solves an isotropic
+  correction in the existing cell colours, uses its mean stress for yield, and retains/applies it with shear.
+  CPU mechanics frozen; shared3kPa defaults apply to both. Port after the CPU's disc and local-stress laws,
+  adapting its pressure/stress-row contract and warm start together.

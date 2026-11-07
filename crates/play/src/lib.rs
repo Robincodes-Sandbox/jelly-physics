@@ -5,18 +5,31 @@
 //!
 //! Positions are world pixels, y up; velocities m/s; masses kg.
 
+pub mod aero;
 pub mod blast;
 pub mod bubbles;
+pub mod ejecta;
 pub mod flight;
 pub mod guns;
 pub mod heave;
+pub mod hits;
 pub mod impact;
 pub mod laser;
+pub mod mounts;
+pub mod object;
 pub mod place;
+pub mod preview;
 pub mod rng;
 pub mod rocket;
 
 pub use flight::{Flight, Flown, Nade, Round};
+pub use guns::{TOY_DRAWN_AT, toy_factor};
+
+/// The world scale of a play pixel `play_pixel_m` (pixel-game-4#218): over ADR 0015's 1.5 cm, to a thousandth so
+/// x2.5 is 2.5 and not 2.4999998 (ADR 0107: any positive scale, not only whole ones).
+pub fn world_scale_of(play_pixel_m: f32) -> f32 {
+    ((play_pixel_m / 0.015) * 1000.0).round() / 1000.0
+}
 pub use guns::Gun;
 pub use impact::{Impacts, Strike};
 pub use laser::Laser;
@@ -62,8 +75,14 @@ pub struct Props {
     pub impact_pa: f32,
     /// Energy a cubic metre takes to dig out under a blast, J/m³; zero for `impact_pa` (pixel-game-4#89).
     pub crater_pa: f32,
+    /// Dynamic target resistance a round meets boring through a body of this, Pa; zero: it does not bore it (#248).
+    pub target_resistance_pa: f32,
+    /// Mean sparks a rifle round's whole energy throws off this, at the reference energy (pixel-game-4#206).
+    pub sparks_per_hit: f32,
     pub density_kg_m3: f32,
     pub restitution: f32,
+    /// Coulomb coefficient, tan of the registered friction angle.
+    pub friction_mu: f32,
     /// What a broken pixel of this becomes.
     pub debris: Option<u16>,
     /// Dynamic viscosity of a liquid, Pa s: what its drag on a round depends on beside its density.
@@ -84,8 +103,11 @@ impl Props {
         Some(Props {
             impact_pa: m.impact_pa,
             crater_pa: m.crater_pa,
+            target_resistance_pa: m.target_resistance_pa,
+            sparks_per_hit: m.sparks_per_hit,
             density_kg_m3: m.density_kg_m3,
             restitution: m.restitution,
+            friction_mu: jp_base::dmath::tan(m.friction_angle_deg * jp_base::dmath::DEG),
             debris,
             viscosity_pa_s: m.viscosity_pa_s,
             specific_heat_j_kg_k: m.specific_heat_j_kg_k,
@@ -101,12 +123,64 @@ pub const OUTSIDE: Cell = Cell { kind: Kind::Ground, material: 1 };
 
 /// The world as the game reaches it. Only [`at`](Matter::at) is asked inside the world; [`cell`] answers outside.
 pub trait Matter {
+    /// The same material table as the matter solver, for material-mask mass properties.
+    fn table(&self) -> &jp_materials::Table;
+    /// Transfer the only mask owner into the shell's calm rigid/pressure solver, or return ownership on refusal.
+    fn body_insert(&mut self, mask: jp_bodies::Mask, _pose: jp_bodies::Pose) -> Result<u32, jp_bodies::Mask> {
+        Err(mask)
+    }
+    fn body_state(&self, _id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
+        None
+    }
+    fn body_mask(&self, _id: u32) -> Option<&jp_bodies::Mask> {
+        None
+    }
+    fn body_take(&mut self, _id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        None
+    }
+    /// The body pixel at world pixel (x, y), y up, if any (pixel-game-4#248): shots meet bodies through this.
+    fn body_hit(&self, _x: f32, _y: f32) -> Option<jp_bodies::Hit> {
+        None
+    }
+    /// An impulse on body `id` at world pixel (x, y), N s, the whole of what struck it (a vehicle's part takes its slice's
+    /// share, `Bodies::impulse_at`); false where the body cannot take it (the world does).
+    fn body_impulse(&mut self, _id: u32, _at: (f32, f32), _p_ns: [f32; 2]) -> bool {
+        false
+    }
+    /// Strike out of body `id` the pixels under world pixel points `at` (pixel-game-4#259, `Bodies::damage`): what it
+    /// did in the ledger's units, or None where the body takes no damage (the shell has none, or refused it).
+    fn body_damage(&mut self, _id: u32, _at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
+        None
+    }
+    /// Leave `units` of a round's matter in body `id` at world pixel `at`, where it stopped (pixel-game-4#262,
+    /// `Bodies::lodge`): the id of the body now holding them, or None where the shell keeps no such matter (the round
+    /// is retired as before).
+    fn body_lodge(&mut self, _id: u32, _at: (f32, f32), _units: u64) -> Option<u32> {
+        None
+    }
+    /// The share of a whole object body `id` is: its vehicle's slice share, or 1 (`Bodies::share_of`).
+    fn body_share(&self, _id: u32) -> f32 {
+        1.0
+    }
+    /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
+    fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {
+        object::ThermalReply::default()
+    }
     /// The world's size in pixels.
     fn size(&self) -> (i32, i32);
     /// One pixel's side, m.
     fn pixel_m(&self) -> f32;
+    /// The world scale (pixel-game-4#218): the play pixel over ADR 0015's 1.5 cm, which the quality divides. The game
+    /// choices that are lengths about a small charge or a round (a blast's vent, a share's radius) go with it.
+    fn world_scale(&self) -> f32 {
+        1.0
+    }
     /// Gravity's pull, m/s², downward.
     fn gravity_m_s2(&self) -> f32;
+    /// The still air's density, kg/m3: by default `data/settings.toml`'s `[air]` value, dry air at 20 C and 1 atm.
+    fn air_kg_m3(&self) -> f32 {
+        1.204
+    }
     /// What pixel (x, y), inside the world, holds.
     fn at(&self, x: i32, y: i32) -> Cell;
     fn props(&self, material: u16) -> Option<Props>;
@@ -150,6 +224,12 @@ pub fn cell(m: &impl Matter, x: i32, y: i32) -> Cell {
     if x < 0 || y < 0 || x >= w || y >= h { OUTSIDE } else { m.at(x, y) }
 }
 
+/// Whether world point (x, y), pixels, holds matter (anything not empty, or past the world's edge): what a body's face
+/// normal counts as filled beside the body (`Bodies::hit_at`, pixel-game-4#261).
+pub fn matter_at(m: &impl Matter, x: f32, y: f32) -> bool {
+    cell(m, x.floor() as i32, y.floor() as i32).kind != Kind::Empty
+}
+
 /// What the fused guns' charges go off with: the row, and the slider's grams if it is set.
 #[derive(Clone, Copy)]
 pub struct Charge<'a> {
@@ -168,19 +248,34 @@ pub struct Play {
     /// equivalent; `None`, each gun's own.
     pub charge: blast::Row,
     pub charge_g: Option<f32>,
+    /// What each kind of host carries (pixel-game-4#243, data/mounts.toml).
+    pub hosts: Vec<mounts::Host>,
 }
 
 impl Play {
     pub fn new(seed: u64) -> Result<Play, String> {
+        let guns = guns::builtin()?;
         Ok(Play {
+            hosts: mounts::builtin(&guns)?,
             impacts: Impacts::default(),
             flight: Flight::default(),
             draws: Draws::new(seed),
-            guns: guns::builtin()?,
+            guns,
             laser: Laser::new(guns::laser(guns::GUNS_TOML)?),
             charge: guns::charge(guns::GUNS_TOML)?,
             charge_g: None,
         })
+    }
+
+    /// The weapons at world scale `k` (pixel-game-4#218): each row by `guns::at_scale`, the charge slider's ends k^3
+    /// times. The laser keeps its real powers.
+    pub fn at_scale(&mut self, k: f32) -> Result<(), String> {
+        self.guns = guns::builtin()?.iter().map(|g| guns::at_scale(g, k)).collect();
+        let row = guns::charge(guns::GUNS_TOML)?;
+        let m = k * k * k;
+        self.charge = blast::Row { charge_min_g: row.charge_min_g * m, charge_max_g: row.charge_max_g * m, ..row };
+        self.charge_g = None;
+        Ok(())
     }
 
     /// Clears the impacts and what is in flight for a new world; the draws and the shot counts run on.
@@ -200,7 +295,7 @@ impl Play {
     /// A grenade of the first fused gun set at rest at (x, y) with `fuse_s` to go.
     pub fn lob(&mut self, x: f32, y: f32, fuse_s: f32) {
         if let Some(g) = self.guns.iter().position(|g| g.fuse_s.is_some()) {
-            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s);
+            self.flight.lob(g, (x, y), [0.0, 0.0], fuse_s, self.guns[g].object.as_ref().expect("fused gun row").mass_units);
         }
     }
 

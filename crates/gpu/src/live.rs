@@ -7,6 +7,8 @@ mod beans;
 mod bodies;
 mod cross;
 mod edit;
+mod emit;
+pub use edit::SpawnMarks;
 mod flats;
 mod hdr;
 mod look;
@@ -14,11 +16,14 @@ mod picture;
 mod pour;
 mod provenance;
 mod readback;
+mod shape;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
 pub use hdr::{Exposure, Tonemap};
+pub use emit::{BLOB_MAX, Emitted, Nozzle, STREAM_WIDTH_MAX, clump};
 pub use look::{Look, Overlay, Smoothing};
+pub use picture::ViewPixels;
 pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
@@ -152,6 +157,9 @@ pub struct Live {
     /// The particle count, the pour's offers this tick and its limits, the leavers (`Count` in pour.wgsl); the
     /// candidates; the kernels that add particles before a tick and take out those that left after it.
     tally: wgpu::Buffer,
+    /// What `set_spawn_temperature` takes, C, and each table row's phase limits (pixel-game-4#198).
+    spawn_range_c: (f32, f32),
+    spawn_marks: Vec<edit::SpawnMarks>,
     cand: wgpu::Buffer,
     pour_ops: Vec<Op>,
     leave_ops: Vec<Op>,
@@ -177,6 +185,8 @@ pub struct Live {
     colours: wgpu::Buffer,
     /// The flats' surfaces for the 3D look, a row and a colour per flat and column (`surface.wgsl`).
     surf: wgpu::Buffer,
+    /// view.wgsl's flags, tags and image (`picture.rs` `read_view`).
+    pixels: [wgpu::Buffer; 3],
     /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
     erase_buf: wgpu::Buffer,
     erase: Vec<([f32; 4], [f32; 4])>,
@@ -188,6 +198,14 @@ pub struct Live {
     /// The speed the hose hands its particles this tick, zero without it: the substeps are sized for at least this,
     /// since the fastest speed read back comes from a tick before the particles were in.
     jet_speed: f32,
+    /// The id of the `steam` row, zero without one: poured, it is a source into the air, not particles (#252).
+    steam_id: u16,
+    /// The tap's part of a row carried into the next tick, when it runs under a row a tick (a coarse pixel).
+    tap_owed: f32,
+    /// The weapons' streams and blobs (`emit.rs`, pixel-game-4#265).
+    emit: emit::Emitter,
+    /// The world scale (pixel-game-4#218): the play pixel over ADR 0015's 1.5 cm, 1 at the game's own scale.
+    world_scale: f32,
     /// Matter placed into full cells is a volume source in the pressure solve (ADR 0061, settings `gpu.pour_source`).
     pour_source: bool,
     /// The bodies stamped into the terrain and the picture, and their forces on the way back (ADR 0041).
@@ -296,13 +314,14 @@ impl Live {
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
         let hdr = hdr::Hdr::new(&matter.gpu);
-        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf, hdr_ops, dens: view_dens } =
+        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf, pixels, hdr_ops, dens: view_dens } =
             look::build(&mut matter, &mut ctl, &ctl_buf, &hdr.expo, [&draw, &prov_draw], &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + 2 * edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
         let initial = matter.taken.parts_of(world)?;
-        let initial_state = crate::heat::states_of(world);
+        let mut initial_state = crate::heat::states_of(world);
+        crate::pore::wet_spawn(world, table, &matter.taken, settings, &mut initial_state);
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
             size: STAT_BYTES + TALLY_BYTES,
@@ -326,6 +345,8 @@ impl Live {
             initial_state,
             initial_np: n,
             tally,
+            spawn_range_c: (settings.heat.tool_min_c, settings.heat.tool_max_c),
+            spawn_marks: spawn_marks(table),
             cand,
             pour_ops,
             leave_ops,
@@ -345,12 +366,17 @@ impl Live {
             look: blank,
             colours,
             surf,
+            pixels,
             erase_buf,
             erase: Vec::new(),
             placed: Vec::new(),
             spawned: 0,
             jet_owed: 0.0,
             jet_speed: 0.0,
+            steam_id: table.id("steam").map_or(0, |m| m.0),
+            tap_owed: 0.0,
+            emit: emit::Emitter::default(),
+            world_scale: settings.play_pixel_m / 0.015,
             pour_source: settings.gpu.pour_source,
             stamps: bodies::Stamps::new(),
             hdr,
@@ -374,6 +400,17 @@ impl Live {
         c.offx = 0.5 * (c.sw - vw * c.scale);
         c.offy = 0.5 * (c.sh - vh * c.scale);
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// Starts every grain dry of every pore liquid, undoing `pore::wet_spawn`'s saturated sea beds, for a measure of water soaking into a
+    /// bed placed under it (the darcy example); before the first tick, and kept by `reset`.
+    pub fn dry_start(&mut self) {
+        for s in &mut self.initial_state {
+            if (1..=self.matter.pore.fluids.len() as u32).contains(&(s.w >> 24)) {
+                s.w = 0;
+            }
+        }
+        self.matter.heat.upload(&self.matter.gpu.queue, &self.initial_state);
     }
 
     /// Back to the particles the view was built with.
@@ -465,4 +502,19 @@ fn record(failed: &Mutex<Option<String>>, why: String) {
     if let Ok(mut f) = failed.lock() {
         f.get_or_insert(why);
     }
+}
+
+/// Each row's phase limits by table id (slot 0 is no material).
+fn spawn_marks(table: &Table) -> Vec<edit::SpawnMarks> {
+    let mut v = vec![edit::SpawnMarks::default()];
+    for id in 1..=table.len() as u16 {
+        let m = table.get(jp_materials::MaterialId(id));
+        v.push(m.map_or_else(Default::default, |m| edit::SpawnMarks {
+            default_c: m.temperature_c,
+            freezes: m.phase.lo_to.is_some(),
+            melt_c: (m.phase.lo_to.is_some() || m.phase.hi_to.is_some()).then_some(m.phase.melt_c),
+            boil_c: m.boil_c.filter(|_| m.vapour_latent_j_kg > 0.0),
+        }));
+    }
+    v
 }

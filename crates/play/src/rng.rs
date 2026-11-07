@@ -6,6 +6,8 @@ use jp_base::rng::random_u64;
 /// The purpose word the game's draws are taken under, apart from any the engine uses.
 const PURPOSE: u32 = 64;
 
+/// Cloned, the copy draws what the game's next draws will be (the preview, `preview.rs`).
+#[derive(Clone)]
 pub struct Draws {
     seed: u64,
     n: u64,

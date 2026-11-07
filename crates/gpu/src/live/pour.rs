@@ -8,16 +8,20 @@ use crate::{GpuMatter, PART_BYTES, Part};
 /// The default pour is this fraction of the box wide.
 const NOZZLE_WIDTH: f32 = 0.008;
 /// The viewer's tap (viewer.js ROWS_PER_S): one row a tick at 60 ticks a second, 0.9 m/s at 1.5 cm. At a finer pixel
-/// the rows come faster, so the stream keeps its speed in metres.
+/// the rows come faster, so the stream keeps its speed in metres. At a world scale k (pixel-game-4#218) the tap is k
+/// times the size and runs sqrt(k) times faster, Froude's rule for a stream falling under gravity: it pours the same
+/// shape in pixels, 2.8 m/s at x10 and 9 m/s at x100, a row every few ticks there.
 const TAP_ROWS_PER_S: f32 = 60.0;
 const TAP_PIXEL_M: f32 = 0.015;
 /// The hose's slowest jet, m/s: a dribble, a third of the tap's 0.9 m/s.
 const HOSE_MIN_M_S: f32 = 0.3;
 /// The hose's ceiling (ADR 0051): the exit speed whose CFL alone takes this many substeps a tick, twice the two a
-/// tick runs anyway (`max_substep_s`). 28.8 m/s at 1.5 cm, about 4 bar of water: a mains hose.
+/// tick runs anyway (`max_substep_s`). 28.8 m/s at 1.5 cm, about 4 bar of water: a mains hose. A coarser pixel keeps
+/// the 28.8 m/s (pixel-game-4#218): the cells' ceiling there is 288 m/s at x10, a water jet nothing real makes.
 const HOSE_SUBSTEPS: f32 = 4.0;
-/// Nozzle particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600.
-pub(super) const POUR_MAX: u32 = 4096;
+/// Particles offered a tick at most: a 128 px nozzle running a few rows a tick is under 600; a drawn shape (ADR 0106)
+/// goes in one tick up to this, a packed circle 70 px across, so it does not fall apart while the rest waits.
+pub(super) const POUR_MAX: u32 = 65536;
 /// Half pixels the hose's walk back from the nozzle takes at most: a tick of travel at its ceiling is 64 at 1.5 cm.
 const MAX_BACK_STEPS: f32 = 1024.0;
 
@@ -26,7 +30,7 @@ const MAX_BACK_STEPS: f32 = 1024.0;
 pub(super) fn ops(matter: &mut GpuMatter, np: u32, erase: &wgpu::Buffer) -> (wgpu::Buffer, wgpu::Buffer, Vec<Op>, Vec<Op>) {
     let cap = matter.capacity;
     let g = &mut matter.gpu;
-    let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, 0]));
+    let tally = g.storage_init("tally", bytemuck::cast_slice(&[np, 0, cap, 0, 0, 0, 0, super::edit::NO_SPAWN_TEMP]));
     let cand = g.storage("pour candidates", PART_BYTES * u64::from(POUR_MAX));
     let moves = g.storage("leavers", 8 * u64::from(cap));
     let m = g.module("pour", include_str!("../shaders/pour.wgsl"), 10);
@@ -52,7 +56,7 @@ impl Live {
         let width = if input.width_px > 0 { input.width_px as i32 } else { 2 * (0.5 * NOZZLE_WIDTH * self.ctl.wpx).max(3.0) as i32 };
         let (x, y) = (jp_base::dmath::floor_i32(at.0 / s), jp_base::dmath::floor_i32(at.1 / s));
         if input.pressure_pa <= 0.0 && input.aim_rad == 0.0 {
-            let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M / s).max(1.0);
+            let rows_per_s = TAP_ROWS_PER_S * (TAP_PIXEL_M * self.world_scale.sqrt() / s).max(1.0 / self.world_scale.sqrt());
             // From the bottom of the round nozzle, as the hose leaves its rim (pixel-game-4#68).
             return self.pour_rows(Rows { x: x - (width >> 1), y: y - (width >> 1), width, rows_per_s }, dt_s, input.material);
         }
@@ -91,9 +95,9 @@ impl Live {
     }
 
     /// The fastest jet: `HOSE_SUBSTEPS` by the CFL rule, and no more particles a tick than `POUR_MAX`.
-    fn hose_vmax(&self, dt_s: f32, width_px: u32) -> f32 {
+    pub(super) fn hose_vmax(&self, dt_s: f32, width_px: u32) -> f32 {
         let (s, dt) = (self.matter.p.s, dt_s.max(1e-4));
-        let cfl = HOSE_SUBSTEPS * self.matter.cfl * self.matter.p.h / dt;
+        let cfl = (HOSE_SUBSTEPS * self.matter.cfl * self.matter.p.h / dt).min(HOSE_SUBSTEPS * self.matter.cfl * (2.0 * TAP_PIXEL_M) / dt);
         let offers = POUR_MAX as f32 * s / (dt * width_px.max(1) as f32);
         cfl.min(offers).max(HOSE_MIN_M_S)
     }
@@ -175,7 +179,9 @@ impl Live {
         let s = self.matter.p.s;
         let mat = self.matter.taken.of(material);
         let speed = r.rows_per_s * s;
-        let mut owed = r.rows_per_s * dt_s;
+        // Under a row a tick (a coarse pixel's tap, pixel-game-4#218) the part is carried, so the tap still runs.
+        let step = r.rows_per_s * dt_s;
+        let mut owed = if step < 1.0 { self.tap_owed + step } else { step };
         let mut new = std::mem::take(&mut self.placed);
         while let Some((m, d)) = mat.filter(|_| owed >= 1.0) {
             owed -= 1.0;
@@ -192,6 +198,7 @@ impl Live {
             }
             self.beans_in(&mut new[start..], material);
         }
+        self.tap_owed = if step < 1.0 && mat.is_some() { owed } else { 0.0 };
         self.offer(new)
     }
 

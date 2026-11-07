@@ -1,10 +1,15 @@
 use super::*;
 use crate::{Cell, Props};
+use jp_materials::Table;
 
 struct Pool {
+    table: Table,
     roof: bool,
 }
 impl Matter for Pool {
+    fn table(&self) -> &Table {
+        &self.table
+    }
     fn size(&self) -> (i32, i32) {
         (80, 80)
     }
@@ -62,7 +67,7 @@ fn small_bubbles_follow_stokes_and_larger_ones_satisfy_drag_balance() {
 
 #[test]
 fn shared_trails_rise_to_the_actual_surface_and_burst_only_there() {
-    let pool = Pool { roof: false };
+    let pool = Pool { table: Table::builtin().unwrap(), roof: false };
     for diameter in [0.0057, 0.009, 0.040, 0.028, 0.001] {
         let mut b = Bubbles::default();
         b.trail(&pool, [20.0, 37.5], [25.0, 37.5], diameter);
@@ -75,7 +80,7 @@ fn shared_trails_rise_to_the_actual_surface_and_burst_only_there() {
         }
         assert!(b.rows.is_empty(), "all mover sizes reach the actual surface and pop");
     }
-    let pool = Pool { roof: true };
+    let pool = Pool { table: Table::builtin().unwrap(), roof: true };
     let mut b = Bubbles::default();
     b.trail(&pool, [20.0, 39.5], [25.0, 39.5], 0.04);
     for _ in 0..120 {
@@ -87,7 +92,7 @@ fn shared_trails_rise_to_the_actual_surface_and_burst_only_there() {
 
 #[test]
 fn swept_trails_skip_wall_cells_and_capacity_refusals_are_counted() {
-    let pool = Pool { roof: false };
+    let pool = Pool { table: Table::builtin().unwrap(), roof: false };
     let mut b = Bubbles::default();
     b.trail(&pool, [35.0, 20.0], [45.0, 20.0], 0.04);
     assert!(b.rows.iter().all(|b| b.x.floor() != 40.0));
@@ -100,7 +105,7 @@ fn swept_trails_skip_wall_cells_and_capacity_refusals_are_counted() {
 
 #[test]
 fn splitting_a_path_into_ticks_does_not_multiply_bubble_emission() {
-    let pool = Pool { roof: false };
+    let pool = Pool { table: Table::builtin().unwrap(), roof: false };
     let (mut whole, mut split) = (Bubbles::default(), Bubbles::default());
     whole.trail(&pool, [10.0, 20.0], [30.0, 20.0], 0.04);
     for i in 0..200 {
