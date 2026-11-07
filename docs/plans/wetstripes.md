@@ -39,6 +39,11 @@ Numbers before / after, all with mass exact every tick:
 Stills, the snow bed at 10 s: `~/Movies/jelly-wetstripes/before/` and `after/`, `snow-water-10s.png` and
 `snow-orange-juice-10s.png`.
 
+Gate green (336 passed, 0 failed, 6 ignored), gpu_pore and gpu_sleep in it. Viewer 4710c2d0, published, the
+three wasm files match; viewer-check ok. `jp budget` ran on a busy machine (load 19.6, GPU 77 %) and gave no verdict.
+The share-out costs one dispatch a slot and up to about 34 walks of a cell's list per grain, so it needs a measurement
+on a quiet machine.
+
 ## Next
 
 - Up to 0.9 S spread still shows in single cells, from grains that have just moved in. The shares are even; what the
