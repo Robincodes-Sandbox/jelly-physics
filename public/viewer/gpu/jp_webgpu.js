@@ -100,8 +100,9 @@ export class GpuView {
         return ret;
     }
     /**
-     * For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s, its edit count and pixels), then a line per push the last
-     * tick applied (frame, id, the push as measured: x, y, torque, wet faces; the change of velocity and spin it gave: x, y, spin).
+     * For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s, its edit count and pixels, mass kg and
+     * inertia kg m^2), then a line per push the last tick applied (frame, id, the push as measured: x, y, torque, wet
+     * faces; the change of velocity and spin it gave: x, y, spin).
      * @returns {string}
      */
     body_trace() {
