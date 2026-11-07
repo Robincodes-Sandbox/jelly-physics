@@ -819,8 +819,8 @@ same with `TANK_SECS=33 TANK_TRACE=1 STATIONS=1` and no skid):
   against early everywhere's 30 s and R 0's 15 s. It is still not a fix: the tank sinks 2.3 m more in the next 20 s.
   The seven road-wheel punches are each a narrow footing, and R 1 widens each by its own width, so the fan between
   neighbouring stations now runs early; what remains is the sixth pass's footprint problem.
-- Stations: 0.0-0.29 of their share each (one -0.29 at 29.5 s, as the tank meets the floor), mostly 0.05-0.17, on
-  0-5 wet faces; the hull 5.9-6.5 sevenths. Tick 14.2 ms (coupling 1.65 ms) against pass 9's 25 ms (the GPU shared then).
+- Stations: -0.39 to +0.49 of their share each, the middle 80% 0.0-0.2 (median 0.1), on 0-7 wet faces, mostly 2-4;
+  the hull 2.95-9.02 sevenths, the middle 80% 4.2-6.5 (median 6.0). Much as in pass 9: seven punches. Tick 14.2 ms (coupling 1.65 ms) against pass 9's 25 ms (the GPU shared then).
 
 ## Next (before fix 3)
 
