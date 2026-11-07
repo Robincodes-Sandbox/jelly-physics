@@ -8,6 +8,7 @@ mod driven_tests;
 mod edit;
 mod hit;
 mod late;
+mod machine;
 mod mask;
 #[cfg(test)]
 mod machine_tests;
