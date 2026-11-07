@@ -114,18 +114,23 @@ fn materials_in(ids: &[u16]) -> Vec<u16> {
     seen
 }
 
+/// The rectangles covering the cells of a w by h frame where `inside` holds, as a compound's parts, metres.
+pub(crate) fn cuboids(s: f32, w: i32, h: i32, inside: impl Fn(i32, i32) -> bool) -> Vec<(rapier2d::math::Pose, SharedShape)> {
+    rects(0, 0, w, h, inside)
+        .into_iter()
+        .map(|r| {
+            let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
+            let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
+            (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
+        })
+        .collect()
+}
+
 /// One compound collider per material: each keeps its own friction and restitution.
 fn colliders(table: &Table, s: f32, w: i32, h: i32, cells: &[u16]) -> Vec<Collider> {
     let mut out = Vec::new();
     for m in materials_in(cells) {
-        let shapes: Vec<(rapier2d::math::Pose, SharedShape)> = rects(0, 0, w, h, |x, y| cells[(y * w + x) as usize] == m)
-            .into_iter()
-            .map(|r| {
-                let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
-                let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
-                (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
-            })
-            .collect();
+        let shapes = cuboids(s, w, h, |x, y| cells[(y * w + x) as usize] == m);
         let (mu, e) = friction(table, m);
         out.push(ColliderBuilder::compound(shapes).density(0.0).friction(mu).restitution(e).build());
     }

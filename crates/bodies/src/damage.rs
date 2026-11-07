@@ -134,6 +134,7 @@ impl Bodies {
         let kept_units = before_units - gone;
         let (i, b) = self.bodies.iter().enumerate().find(|(_, b)| b.id == id).ok_or("damage: no such body")?;
         let (old, handle) = (b.mass, b.handle);
+        self.reshape(handle, &kept, s);
         // The part's own mass model less what left: mass, centre and inertia about the frame's origin by parallel axes.
         let (m0, m1) = (before_units as f64 * KG_PER_UNIT, kept_units as f64 * KG_PER_UNIT);
         let com = [(m0 * old.com_m[0] - gone_x) / m1, (m0 * old.com_m[1] - gone_y) / m1];
@@ -164,6 +165,51 @@ impl Bodies {
             debris.push((self.debris(table, settings, piece.mask, pose, group)?, units));
         }
         Ok(Damage { before_units, kept_units, debris, removed })
+    }
+
+    /// A part's own colliders (all but the track's belts) rebuilt over the pixels it has left: each becomes the
+    /// rectangles of the mask's filled cells whose centres it held (a cell held by one is not taken again), keeping
+    /// its friction, restitution, groups and hooks, so the part collides where its pixels are. Drawn shapes on the
+    /// first damage, their rectangles after, which hold exactly their cells' centres: the same rule each time.
+    fn reshape(&mut self, handle: RigidBodyHandle, mask: &Mask, s: f32) {
+        let Some(rb) = self.world.bodies.get(handle) else { return };
+        let own: Vec<ColliderHandle> = rb.colliders().iter().copied().filter(|h| !self.belts.contains_key(h)).collect();
+        let mut taken = vec![false; mask.material.len()];
+        let mut built = Vec::new();
+        for h in &own {
+            let Some(c) = self.world.colliders.get(*h) else { continue };
+            let at = c.position_wrt_parent().copied().unwrap_or_default();
+            let mut held = vec![false; mask.material.len()];
+            for (i, m) in mask.material.iter().enumerate() {
+                let (u, v) = (i as i32 % mask.w, i as i32 / mask.w);
+                let centre = Vector::new((u as f32 + 0.5) * s, (v as f32 + 0.5) * s);
+                if *m != 0 && !taken[i] && c.shape().contains_point(&at, centre) {
+                    (held[i], taken[i]) = (true, true);
+                }
+            }
+            let shapes = crate::cuboids(s, mask.w, mask.h, |u, v| held[(v * mask.w + u) as usize]);
+            if !shapes.is_empty() {
+                built.push(
+                    ColliderBuilder::compound(shapes)
+                        .density(0.0)
+                        .friction(c.friction())
+                        .friction_combine_rule(c.friction_combine_rule())
+                        .restitution(c.restitution())
+                        .restitution_combine_rule(c.restitution_combine_rule())
+                        .collision_groups(c.collision_groups())
+                        .solver_groups(c.solver_groups())
+                        .active_hooks(c.active_hooks()),
+                );
+            }
+        }
+        for h in own {
+            self.world.remove_collider(h);
+        }
+        for c in built {
+            self.world.insert_collider(c, Some(handle));
+        }
+        // The CCD solver's lists are rebuilt from the colliders: count them changed.
+        self.ccd_seen.0 = usize::MAX;
     }
 
     /// How many joints hold body `id` (a vehicle part's station springs or trunnion); 0 for none or no such body.

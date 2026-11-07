@@ -44,9 +44,10 @@ fn ledger(b: &Bodies, id: u32, d: &Damage) {
 }
 
 /// Three cells struck out of the middle of an MBT's hull at x10: the hull keeps its id, rapier handle, joints (seven
-/// stations and the gun) and drawn colliders; those cells are empty and no other changed; units before = kept +
-/// debris; the rapier body's mass is the kept mass, and the vehicle's parts and debris together weigh what it did.
-/// Ten ticks on, no debris has been thrown out of the hull by its colliders.
+/// stations and the gun) and as many colliders (its two drawn shapes now over its pixels, the track's four as drawn);
+/// those cells are empty and no other changed; units before = kept + debris; the rapier body's mass is the kept mass,
+/// and the vehicle's parts and debris together weigh what it did. Ten ticks on, no debris has been thrown out of the
+/// hull by its colliders.
 #[test]
 fn a_hull_struck_keeps_its_id_handle_joints_and_every_unit() {
     let (table, settings) = x10();
@@ -141,4 +142,109 @@ fn a_placed_body_cut_through_keeps_every_unit() {
     ledger(&b, id, &d);
     assert_eq!(b.get(id).unwrap().0.mask.h, 28, "the larger half, below the hole, keeps the id");
     assert_eq!(d.debris.len(), 2, "the struck pixels and the upper half");
+}
+
+/// Whether any collider of body `id` holds the point `local` of its frame, metres.
+fn collides_at(b: &Bodies, id: u32, local: [f32; 2]) -> bool {
+    let h = b.bodies.iter().find(|x| x.id == id).unwrap().handle;
+    b.world.bodies.get(h).unwrap().colliders().iter().any(|c| {
+        let c = b.world.colliders.get(*c).unwrap();
+        c.shape().contains_point(c.position_wrt_parent().unwrap(), Vector::new(local[0], local[1]))
+    })
+}
+
+fn cell_centre(mask: &Mask, u: i32, v: i32, s: f32) -> [f32; 2] {
+    assert!(mask.at(u, v) != 0, "cell ({u}, {v}) is empty");
+    [(u as f32 + 0.5) * s, (v as f32 + 0.5) * s]
+}
+
+/// pixel-game-4#262: the gun cut across near its muzzle collides where its tube is left and nowhere past the cut: the
+/// drawn capsule ran to the muzzle, its rectangles stop at the cut.
+#[test]
+fn a_barrel_cut_across_no_longer_collides_past_the_cut() {
+    let (table, settings) = x10();
+    let s = settings.pixel_size_m;
+    let mut b = Bodies::default();
+    let v = b.add_tank(&table, &settings, MBT, 20.0, 3.0, 1.0).unwrap();
+    let gun = b.vehicles().iter().find(|x| x.id == v).unwrap().gun.unwrap();
+    let mask = b.get(gun).unwrap().0.mask.clone();
+    let col = mask.w * 4 / 5;
+    let rows: Vec<i32> = (0..mask.h).filter(|&y| mask.at(col, y) != 0).collect();
+    let tube = rows[rows.len() / 2];
+    let (behind, cut, past) = (cell_centre(&mask, col - 3, tube, s), cell_centre(&mask, col, tube, s), cell_centre(&mask, col + 3, tube, s));
+    assert!(collides_at(&b, gun, behind) && collides_at(&b, gun, cut) && collides_at(&b, gun, past), "the drawn capsule runs to the muzzle");
+    let points: Vec<[f32; 2]> = rows.iter().map(|&y| centre(&b, gun, (y * mask.w + col) as u32, s)).collect();
+    let d = b.damage(&table, &settings, gun, &points).unwrap();
+    ledger(&b, gun, &d);
+    assert!(collides_at(&b, gun, behind), "the tube left behind the cut no longer collides");
+    assert!(!collides_at(&b, gun, cut), "the cut collides");
+    for u in col..mask.w {
+        let at = [(u as f32 + 0.5) * s, (tube as f32 + 0.5) * s];
+        assert!(!collides_at(&b, gun, at), "column {u}, past the cut at {col}, collides");
+    }
+    println!("gun {gun}: cut at column {col} of {}, tube row {tube}; collides behind, not from the cut on", mask.w);
+}
+
+/// How deep a 2 by 2 pixel steel block flown at 1 m/s along +x into an MBT hull's rear plate at x10 gets past the
+/// plate's face, m in the hull's frame, the hull first holed by `pocket` (rows, and columns from the rear plate) with
+/// its debris taken away; the block is centred on hull row 9.5, a third of a metre high.
+fn into_the_rear_plate(pocket: Option<(std::ops::RangeInclusive<i32>, std::ops::RangeInclusive<i32>)>) -> f32 {
+    let (table, settings) = x10();
+    let s = settings.pixel_size_m;
+    let w = jp_world::World::default();
+    let dt = 1.0 / 60.0;
+    let mut b = Bodies::default();
+    let v = b.add_tank(&table, &settings, MBT, 20.0, 3.0, 1.0).unwrap();
+    b.step(&w, &table, &settings, dt);
+    let hull = b.vehicles().iter().find(|x| x.id == v).unwrap().hull;
+    if let Some((rows, cols)) = pocket {
+        let mask = b.get(hull).unwrap().0.mask.clone();
+        let cells: Vec<u32> = rows.flat_map(|y| cols.clone().map(move |x| (y, x))).map(|(y, x)| (y * mask.w + x) as u32).collect();
+        assert!(cells.iter().all(|&i| mask.material[i as usize] != 0), "the pocket is all steel");
+        let points: Vec<[f32; 2]> = cells.iter().map(|&i| centre(&b, hull, i, s)).collect();
+        let d = b.damage(&table, &settings, hull, &points).unwrap();
+        ledger(&b, hull, &d);
+        for (did, _) in d.debris {
+            let h = b.get(did).unwrap().0.handle;
+            let c = b.world.bodies.get(h).unwrap().center_of_mass();
+            b.remove_in(c.x - 0.001, c.y - 0.001, c.x + 0.001, c.y + 0.001);
+            assert!(b.get(did).is_none());
+        }
+    }
+    let p = b.get(hull).unwrap().1;
+    let (side, y) = (2.0 * s, 9.5 * s);
+    let block = b
+        .add(
+            &table,
+            &settings,
+            Mask::filled(2, 2, table.id("steel").unwrap(), |_, _| 0),
+            p.x_m - 1.0 - side,
+            p.y_m + y - side / 2.0,
+            Launch { vx_m_s: 1.0, ..Launch::default() },
+        )
+        .unwrap();
+    let mut deepest = f32::NEG_INFINITY;
+    for _ in 0..150 {
+        b.step(&w, &table, &settings, dt);
+        let (h, q) = (b.get(hull).unwrap().1, b.get(block).unwrap().1);
+        let front = [q.x_m + q.cos * side - q.sin * side / 2.0, q.y_m + q.sin * side + q.cos * side / 2.0];
+        let (dx, dy) = (front[0] - h.x_m, front[1] - h.y_m);
+        deepest = deepest.max(dx * h.cos + dy * h.sin);
+    }
+    deepest
+}
+
+/// pixel-game-4#262: the hull collides where its pixels are. A block flown at the rear plate stops at its face when
+/// the plate is whole; with a pocket three rows high and four columns deep holed in it, the block goes in to the
+/// pocket's end; with a slot one row high, under the block's two, it stops at the face again.
+#[test]
+fn a_hull_with_a_hole_lets_a_body_in_if_the_hole_is_big_enough() {
+    let s = 0.15;
+    let whole = into_the_rear_plate(None);
+    let pocket = into_the_rear_plate(Some((8..=10, 0..=3)));
+    let slot = into_the_rear_plate(Some((9..=9, 0..=3)));
+    println!("block front past the rear plate: whole {whole:.3} m, pocket {pocket:.3} m, slot {slot:.3} m");
+    assert!(whole.abs() < 0.02, "the whole plate let the block {whole} m in");
+    assert!((pocket - 4.0 * s).abs() < 0.02, "the pocket, 4 px deep, let the block {pocket} m in");
+    assert!(slot.abs() < 0.02, "the slot under the block's height let it {slot} m in");
 }

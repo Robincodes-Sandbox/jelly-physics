@@ -95,7 +95,7 @@ hull would triple). Nothing hands an edit's removed matter on. The design, the s
    body's rigid point velocity at its own centre of mass, so the motion field is unchanged and momentum with it.
    Debris of a vehicle collides with everything but that vehicle (its collision group), as the vehicle's parts never
    touch each other: born inside the hull's drawn colliders, it would otherwise be thrown out by the contact solver.
-4. **A vehicle part is edited in place.** Same id, same rapier handle, so its joints and drawn colliders stay. Its
+4. **A vehicle part is edited in place.** Same id, same rapier handle, so its joints stay (its colliders are reshaped, point 7). Its
    mask keeps its frame (the joints' anchors and the colliders are in it); removed cells are zeroed. Its mass model is
    kept and only what left is taken out of it: `M' = M - sum m_i`, the centre `c' = (M c - sum m_i x_i) / M'`, the
    inertia by parallel axes about the frame origin, each pixel a square (`m s^2 / 6` about its own centre); if that
@@ -113,9 +113,21 @@ hull would triple). Nothing hands an edit's removed matter on. The design, the s
    with the struck body's new motion. The renderer's per-body cache (jp-scene `Shape`) is keyed by id; a body now
    carries an `edits` count, and the cache is rebuilt when it changes, so the hole is drawn.
 
-Known limits, recorded: a part's drawn colliders do not shrink with its pixels (a holed hull rests and collides as
-drawn; a cut barrel keeps its capsule and its muzzle); `Vehicle.weight_n` stays the drawn slice's; the round's own
-mass is retired, not left in the hole.
+7. **A part's colliders follow its pixels** (#262). On each edit every drawn collider of the part that is not a belt
+   (the hull's two convex shapes, the gun's capsule, a stand's cuboids) is replaced by a compound of rectangles over
+   the part's remaining pixels whose centres that collider held, keeping its friction, restitution, groups and hooks
+   (`damage.rs` `reshape`, the rectangles from `lib.rs` `cuboids`, the same merge `colliders()` uses for plain
+   bodies). Chosen over rebuilding from the whole mask because the hull's drawn track pixels reach about 5 cm past
+   the belt capsules: rectangles there would meet the ground before the belt and take the tank off its traction.
+   Chosen over trimming the drawn shapes because a hull is not convex once holed, and a compound of rectangles is
+   what plain bodies already collide as. The belt colliders (sprocket, idler, runs, shoes) stay as drawn, a recorded
+   limit. An undamaged part is untouched; after its first edit a hull's belly between 0.48 m and the hull poly's
+   lowest pixel row rises to that row, harmless since the road wheels fill it. The collider count is kept (one
+   compound per drawn shape), but rapier swap-removes, so per-collider indices may reorder (only the harness's
+   `track_contacts` reads them). CCD's reset key (`ccd_seen`) is invalidated so the solver sees the new shapes.
+
+Known limits, recorded: belt colliders do not shrink with their pixels; `Vehicle.weight_n` stays the drawn slice's;
+the round's own mass is retired, not left in the hole.
 
 ## What will be measured
 
@@ -211,3 +223,12 @@ mass is retired, not left in the hole.
   first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
   as unbreakable (they have no `target_resistance_pa`). A bore follows one body id: a round leaving the hull into
   the turret stops at the exit for the tick and bores the turret on the next.
+- #262, follow-ups to #259 (in order; each step committed and pushed on `hits`):
+  1. Colliders follow the pixels (design point 7). Tests (jp-bodies damage_tests.rs):
+     `a_barrel_cut_across_no_longer_collides_past_the_cut` (MBT x10 gun, column 29 of 37 cut through: the tube at
+     column 26 still collides, columns 29..37 on the tube row do not; before the cut all did) and
+     `a_hull_with_a_hole_lets_a_body_in_if_the_hole_is_big_enough` (a 2 x 2 px steel block at 1 m/s into the hull's
+     rear plate at hull row 9.5, g 0, 150 ticks, the pocket's debris removed: whole plate 0.000 m in, pocket rows 8..=10
+     x columns 0..=3 0.600 m in (its 4 px depth), slot row 9 only 0.000 m). A 2D through-hole always cuts a part in
+     two, so the hole is a blind pocket. The hull test keeps 6 colliders.
+
