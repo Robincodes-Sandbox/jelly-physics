@@ -158,9 +158,10 @@ impl Bodies {
         };
         let gain = WHEEL_GAIN_PER_TICK / dt;
         let hull_w = self.bodies.iter().find(|b| b.id == v.hull).and_then(|b| self.world.bodies.get(b.handle)).map_or(0.0, |rb| rb.angvel());
-        // The wheels' loads last step, N: the driveline sends the pull where the grip is, as locked axles do, so a
-        // wheel lifted light on a climb spins less of it away. All in the air, evenly.
-        let loads: Vec<f32> = self.machines[mi].wheels.iter().map(|w| self.wheel_load(w.part)).collect();
+        // The wheels' loads last step, N, on rock and on loose ground (loose.rs): the driveline sends the pull where the
+        // grip is, as locked axles do, so a wheel lifted light on a climb spins less of it away. All in the air, evenly.
+        let loose = |id: u32| v.loose_n.iter().find(|l| l.0 == id).map_or(0.0, |l| l.1);
+        let loads: Vec<f32> = self.machines[mi].wheels.iter().map(|w| self.wheel_load(w.part) + loose(w.part)).collect();
         let total: f32 = loads.iter().sum();
         let mut turns = Vec::with_capacity(self.machines[mi].wheels.len());
         for (w, load) in self.machines[mi].wheels.iter().zip(&loads) {
@@ -180,7 +181,7 @@ impl Bodies {
     }
 
     /// The normal load on part `id`'s colliders last step, N.
-    fn wheel_load(&self, id: u32) -> f32 {
+    pub(crate) fn wheel_load(&self, id: u32) -> f32 {
         let Some(rb) = self.bodies.iter().find(|b| b.id == id).and_then(|b| self.world.bodies.get(b.handle)) else { return 0.0 };
         let impulse: f32 = rb
             .colliders()
