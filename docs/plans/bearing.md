@@ -801,6 +801,27 @@ What it shows:
   or moves less. It is one run with a plate that topples, so not a slope stability test. A case for that would need
   a plate set back from the crest by more than its own width.
 
+Parks at x10, early + under + R 1 (`tank/x10-skid8-reach1.txt`, `tank/x10-parked-reach1.txt`,
+`tank/x10-stations-reach1.txt`; one run each, `UNDER=1 EARLY=1 REACH=1.0 SKID=8 TANK_AT=175 tanksand 0`, then the
+same with `TANK_SECS=33 TANK_TRACE=1 STATIONS=1` and no skid):
+- Skid: settles 1.5 cm by 1 s, then does not move (vy 0.000, cos 1.000, push 68,614-68,617 N on 17 wet faces) to
+  30 s. Early everywhere: 1.5 cm. Under R 0: 1.7-1.8 cm. Off: 20 cm and creeping.
+- Parked tank, shoes below the surface (m):
+
+| | 3 s | 6 s | 9 s | 12 s | 15 s | 18 s | 21 s | 24 s | 27 s | 30 s | 33 s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| off | 2.05 | 2.99 (floor) | 3.01 | | | | | | | | 3.00 |
+| early | 0.84 | 1.16 | 1.72 | 2.05 | 2.50 | 2.76 | 2.84 | 2.94 | 2.99 | 3.01 (floor) | |
+| under, R 0 | 1.05 | 1.77 | 2.13 | 2.56 | 2.98 (floor) | 2.96 | 2.95 | 2.95 | 2.95 | 2.95 | |
+| under, R 1 | 0.64 | 0.81 | 0.86 | 0.92 | 1.07 | 1.27 | 1.51 | 1.96 | 2.47 | 2.83 | 2.98 (floor) |
+
+- R 1 is the slowest of the four to the floor: it holds the tank under 1 m for 12 s and reaches the floor at 33 s,
+  against early everywhere's 30 s and R 0's 15 s. It is still not a fix: the tank sinks 2.3 m more in the next 20 s.
+  The seven road-wheel punches are each a narrow footing, and R 1 widens each by its own width, so the fan between
+  neighbouring stations now runs early; what remains is the sixth pass's footprint problem.
+- Stations: 0.0-0.29 of their share each (one -0.29 at 29.5 s, as the tank meets the floor), mostly 0.05-0.17, on
+  0-5 wet faces; the hull 5.9-6.5 sevenths. Tick 14.2 ms (coupling 1.65 ms) against pass 9's 25 ms (the GPU shared then).
+
 ## Next (before fix 3)
 
 The coupled pressure-friction solve (fix 3, ADR 0105 Not done). The cheapest version to try first: alternate the
