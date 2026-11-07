@@ -26,6 +26,8 @@ pub struct Cfg {
 pub enum Dispatch {
     Direct([u32; 2]),
     Indirect(usize),
+    /// As `Indirect`, the arguments at a byte offset into a buffer of several (`indirect_args_n`).
+    IndirectAt(usize, u64),
 }
 
 /// Indices into `Gpu::pipes` and `Gpu::binds`.
@@ -144,9 +146,14 @@ impl Gpu {
 
     /// Indirect dispatch arguments that kernels also write: (x, y, z) workgroups, padded to 16 bytes.
     pub fn indirect_args(&mut self, label: &str) -> usize {
+        self.indirect_args_n(label, 1)
+    }
+
+    /// `n` sets of indirect arguments in one buffer, set k at byte 16 k (`Dispatch::IndirectAt`).
+    pub fn indirect_args_n(&mut self, label: &str, n: u32) -> usize {
         self.indirect.push(self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(label),
-            size: 16,
+            size: 16 * u64::from(n.max(1)),
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         }));
@@ -179,6 +186,7 @@ impl Gpu {
             match op.groups {
                 Dispatch::Direct([x, y]) => pass.dispatch_workgroups(x, y, 1),
                 Dispatch::Indirect(i) => pass.dispatch_workgroups_indirect(&self.indirect[i], 0),
+                Dispatch::IndirectAt(i, at) => pass.dispatch_workgroups_indirect(&self.indirect[i], at),
             }
         }
     }

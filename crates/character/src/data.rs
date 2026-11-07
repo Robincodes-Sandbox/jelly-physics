@@ -91,6 +91,60 @@ pub struct ControllerParams {
     pub slope_window_m: f32,
 }
 
+/// The figure's own constants (docs/plans/characters.md), SI; angles in degrees as written.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FigureParams {
+    pub material: String,
+    pub stride_m: f32,
+    pub lift_m: f32,
+    pub gait_tau_s: f32,
+    pub arm_swing_deg: f32,
+    pub trunk_lean_deg: f32,
+    pub still_m_s: f32,
+    pub step_reach_m: f32,
+    pub knock_max_m_s: f32,
+    pub down_still_m_s: f32,
+    pub down_still_s: f32,
+    pub getup_s: f32,
+    pub aim_slew_rad_s: f32,
+    pub palette: Palette,
+}
+
+/// The silhouette's colours by raster code, sRGB.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Palette {
+    pub body: [u8; 3],
+    pub far: [u8; 3],
+    pub rim: [u8; 3],
+    pub eye: [u8; 3],
+}
+
+impl FigureParams {
+    fn check(&self) -> Result<(), String> {
+        let named = [
+            ("stride_m", self.stride_m),
+            ("lift_m", self.lift_m),
+            ("gait_tau_s", self.gait_tau_s),
+            ("still_m_s", self.still_m_s),
+            ("step_reach_m", self.step_reach_m),
+            ("knock_max_m_s", self.knock_max_m_s),
+            ("down_still_m_s", self.down_still_m_s),
+            ("down_still_s", self.down_still_s),
+            ("getup_s", self.getup_s),
+            ("aim_slew_rad_s", self.aim_slew_rad_s),
+        ];
+        if let Some((k, _)) = named.iter().find(|(_, v)| !(v.is_finite() && *v > 0.0)) {
+            return Err(format!("character.toml: figure.{k} must be finite and above zero"));
+        }
+        if !(self.arm_swing_deg.is_finite() && self.trunk_lean_deg.is_finite()) {
+            return Err("character.toml: figure: arm_swing_deg and trunk_lean_deg must be finite".into());
+        }
+        Ok(())
+    }
+}
+
 /// One row of the sole's traction table.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -113,6 +167,7 @@ pub struct File {
     pub tone: Tones,
     pub controller: ControllerParams,
     pub sole: Vec<SoleRow>,
+    pub figure: FigureParams,
 }
 
 impl Tone {
@@ -159,6 +214,7 @@ pub fn parse(text: &str) -> Result<File, String> {
         tone.check(name)?;
     }
     f.controller.check()?;
+    f.figure.check()?;
     if !(f.silhouette.blend_m.is_finite() && f.silhouette.blend_m >= 0.0) {
         return Err("character.toml: silhouette.blend_m must be finite and not negative".into());
     }

@@ -492,6 +492,11 @@ mu = 0.58
 source = "the bed shears: tan 30 deg (materials.toml)"
 
 [[sole]]
+material = "loam"
+mu = 0.58
+source = "the bed shears: tan 30 deg (materials.toml)"
+
+[[sole]]
 material = "salt"
 mu = 0.62
 source = "the bed shears: tan 32 deg (materials.toml)"
@@ -530,3 +535,28 @@ source = "loose powder shears under the sole: tan(38 deg), flour internal fricti
 material = "glass"
 mu = 0.70
 source = "glass grains shear under the sole: tan 35 deg (materials.toml), the bed's own coefficient"
+
+# The figure on the page (docs/plans/characters.md, pixel-game-4#271): the kinematic body the controller carries, its
+# gait, its fall and its get-up, until the rig (ADR 0065 layers 4 and 5) takes over. Lengths, speeds and times are the
+# adult's at x10; `Character::at_scale` takes them by the toy laws below it (ADR 0107).
+[figure]
+material = "wood"      # what the silhouette is to the game's rules (a round stops in it, a glancing one turns); no tissue row yet. Its mass is the skeleton's, exact, whatever the material's density
+stride_m = 1.5         # a full gait cycle at the walk, two steps: step length 0.7 to 0.8 m at 1.3 to 1.4 m/s (gait literature: cadence near 110 steps/min); from memory, unchecked
+lift_m = 0.10          # the swinging foot's highest point over the ground, a look value: real toe clearance is 1 to 2 cm, the heel rises 0.2 to 0.3 m
+gait_tau_s = 0.15      # how fast the stride opens and closes with the speed, about a step's quarter
+arm_swing_deg = 20.0   # shoulder flexion either way at the walk, a look value; normal arm swing is a few tens of degrees peak to peak
+trunk_lean_deg = 4.0   # the trunk's forward lean at the walk, a few degrees
+still_m_s = 0.05       # slower than this along the ground the figure stands
+step_reach_m = 0.85    # the longest step that catches a push: a step length of about one leg length (0.92 m here); a capture point (Hof, Gazendam and Sinke 2005) past it is a fall
+knock_max_m_s = 12.0   # a bound, not a law: the most one tick's hits give the figure's centre; what is beyond it the world takes, as it does a fixed stand's. Under the viewer's runaway guard (30 m/s) so a figure is thrown, not lost
+down_still_m_s = 0.4   # down once the pelvis is slower than this ... (ADR 0065)
+down_still_s = 0.3     # ... for this long (ADR 0065)
+getup_s = 1.6          # lying to standing, ADR 0065's 1.2 to 2 s
+aim_slew_rad_s = 12.0  # how fast the arms come round to the aim, a look value (a quick shouldering is about a quarter second)
+
+# The figure's colours, by the raster's codes: body, the far limbs behind it, the rim towards the light, the eye. sRGB.
+[figure.palette]
+body = [74, 82, 104]
+far = [52, 58, 76]
+rim = [128, 138, 162]
+eye = [236, 228, 200]

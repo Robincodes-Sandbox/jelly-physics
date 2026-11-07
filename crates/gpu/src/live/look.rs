@@ -51,7 +51,7 @@ impl Look {
 }
 
 /// An opaque colour as the shaders unpack it.
-fn rgba(c: [u8; 3]) -> u32 {
+pub(super) fn rgba(c: [u8; 3]) -> u32 {
     u32::from(c[0]) | u32::from(c[1]) << 8 | u32::from(c[2]) << 16 | 0xff00_0000
 }
 
@@ -98,8 +98,8 @@ pub(super) fn body_word(c: Option<[u8; 3]>) -> u32 {
 
 /// The tables as `view.wgsl` reads them: the background, a drop per material, a ramp per material padded with its
 /// deepest colour (the background where it has none), a grain colour per seed (the background where it is not a
-/// grain), then the terrain, zero where none, then a slope per material as f32 bits.
-fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
+/// grain), then the terrain, zero where none, then a slope per material as f32 bits, then a stain per pore slot.
+fn packed(look: &Look, w: usize, h: usize, stains: &[u32]) -> Vec<u32> {
     let (nmat, nramp) = slots(look);
     let bg = rgba(look.background);
     let mut out = vec![bg];
@@ -114,6 +114,7 @@ fn packed(look: &Look, w: usize, h: usize) -> Vec<u32> {
     }
     out.extend((0..w * h).map(|i| look.terrain.get(i).copied().flatten().map_or(0, rgba)));
     out.extend((0..nmat).map(|m| look.slopes.get(m).copied().filter(|s| s.is_finite()).map_or(0.0, |s| s.clamp(0.0, 4.0)).to_bits()));
+    out.extend_from_slice(stains);
     out
 }
 
@@ -166,12 +167,14 @@ pub(super) struct Built {
     pub prov_bind: wgpu::BindGroup,
     pub colours: wgpu::Buffer,
     pub surf: wgpu::Buffer,
+    /// view.wgsl's flags, tags and image, for `read_view`.
+    pub pixels: [wgpu::Buffer; 3],
 }
 
 /// The view's buffers and kernels for `view`, with the control block set to it.
 pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffer, draws: [&wgpu::RenderPipeline; 2], look: &Look) -> Built {
     let (w, h) = (look.w.max(1), look.h.max(1));
-    let colours = packed(look, w, h);
+    let colours = packed(look, w, h, &matter.pore.stains);
     let (w, h) = (w as u32, h as u32);
     let (nmat, nramp) = slots(look);
     (ctl.vw, ctl.vh, ctl.vx0, ctl.vy0, ctl.nramp, ctl.nmat) = (w, h, look.x0, look.y0, nramp as u32, nmat as u32);
@@ -181,10 +184,10 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let (np, cap) = (w * h, matter.capacity);
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
-    // The box sum's density, then `column`'s segment words (six a segment and column) once the sum is done with; past
+    // The box sum's density, then `column`'s segment words (seven a segment and column) once the sum is done with; past
     // them a word a pixel, the draw's edge field (view.wgsl `edge_at`).
     let segs = h.div_ceil(SEG);
-    let dens = g.storage("view density", 4 * u64::from(np.max(6 * segs * w) + np));
+    let dens = g.storage("view density", 4 * u64::from(np.max(7 * segs * w) + np));
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
@@ -278,7 +281,7 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
     let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep, &dens]);
-    Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf }
+    Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf, pixels: [flags, tag, img] }
 }
 
 impl Live {
@@ -334,8 +337,8 @@ impl Live {
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
         let b = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, [&self.draw, &self.prov_draw], look);
-        (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf) =
-            (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf);
+        (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf, self.pixels) =
+            (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf, b.pixels);
         self.look = look.clone();
         self.cross = super::cross::Cross::build(&mut self.matter, &self.ctl, look, &self.tally, self.cross.on);
         self.stamps.forget();

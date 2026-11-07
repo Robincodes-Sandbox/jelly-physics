@@ -21,6 +21,7 @@ fn sample<'a>(parts: &'a [([f32; 4], u16)], surf: &'a [[u32; WORDS]], slopes: &'
         surf,
         slopes,
         water: 1,
+        held: &[],
         vmax: 0.0,
         substeps: 1,
         costs: &[],

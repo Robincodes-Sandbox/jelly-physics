@@ -36,6 +36,18 @@ name = "livepour"
 required-features = ["gpu"]
 
 [[example]]
+name = "darcy"
+required-features = ["gpu"]
+
+[[example]]
+name = "sandsink"
+required-features = ["gpu"]
+
+[[example]]
+name = "sandflecks"
+required-features = ["gpu"]
+
+[[example]]
 name = "tanksand"
 required-features = ["gpu"]
 

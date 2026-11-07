@@ -48,6 +48,52 @@ Ticket pixel-game-4#224, branch `platforms`. Plan: docs/plans/platforms.md. ADR 
 ### Resume
 - The cantilever stress check (BRIEF 5.8's second half). The CPU path holds nothing (docs/backport.md).
 
+## machines
+
+Machines, basic version (pixel-game-4#272, ADR 0113, plan `docs/plans/machines.md`). Welds, axles with motors and
+limits, and sliders are now general parts, used by the tank, the turret and a machine described in data. The first
+machine is the Loader, a wheel loader. Not merged.
+
+### State
+- data/machines.toml describes the Loader: 5.5 t, 55 kW, 20 km/h, four-wheel drive, a boom laid by a servo, and a
+  bucket welded on with 150 kN pins. The figures are estimates, each one noted in the file.
+- The tank and turret are unchanged bit for bit (frozen hashes). tank-check and mount-check pass with the Loader on
+  the tankfield.
+- tools/machine-check.mjs: 5.55 m/s on the flat (5.56 governed), up the yard's 25% grade at 1.0 m/s, and the boom
+  within a degree of 30 deg in 2 s. Driven into the end wall at 5.5 m/s, the bucket shears off. Tank 1's numbers
+  match the train branch.
+- Rough: a 30% grade is marginal, the wheels get no traction on sand, and a broken-off bucket does not collide with
+  its own machine.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/machines/?scale=10&start=tankfield. Press C until the selector says
+  Loader 1. Left and right drive, shift crawls, up and down raise and lower the boom, and the pointer lays the boom
+  towards it. The panel at the bottom left shows speed, boom angle and welds.
+- https://pixel-game-4.projects.localhost/b/machines/?scale=10&start=machineyard is a flat, a 25% grade and the end
+  wall. Raise the boom before the grade, then drive into the wall to break the bucket off.
+
+## characters
+
+Characters, basic version (pixel-game-4#271, ADR 0112), branch `characters`. Plan: docs/plans/characters.md.
+
+### State
+- A figure on the pixel-grid controller, posed each tick: gait with IK feet on the probed ground, arms swinging or
+  pointing at the aim, legs tucked in the air. At x2.5 it is the toy scale (ADR 0107): 0.44 m, 1.17 kg, 12 px.
+- Drawn and hit as a puppet body: rounds and blasts reach it through the bodies' paths; past the capture point it
+  falls as a pendulum about its feet, lies, and gets up over 0.8 s.
+- Driven by one intent (move, run, crouch, jump, aim, fire) that the page's keys or the CPU player (#273) fill.
+- `node tools/characters-check.mjs`: walk 0.70 m/s on rock and along the sand, jump apex 0.113 m, a pistol round
+  knocks it at 5.8 m/s (cap 6) and 25 px, get-up 0.817 s, one fall counted.
+- Not yet: the ragdoll, recoil, damage; matter does not push it (the puppet is infinitely heavy to the solver);
+  lying ignores walls; save and restore drop the figures.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/characters/?start=tankfield&scale=2.5&figure=1 puts Figure 1 on the field
+  and drives it: A and D walk (shift slow), W jumps, S crouches, the pointer aims, click or space fires the pistol,
+  Q and E switch to the rifle, C cycles hosts, Escape back to the cursor.
+- N puts another figure at the pointer and takes it: shoot one from another, or put one by a tank and fire the main
+  gun near it.
+
 ## ejecta
 
 Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:
@@ -1110,6 +1156,37 @@ cases use air combustion, while the sandbox's default still uses pixel flames. T
 snowy ridges, five floating monoliths and noise-driven flurries. Forest has layered trees, canopy, warm shafts and falling leaves. URL choice is temporary; reduced motion
 stops weather. Try https://pixel-game-4.projects.localhost/b/backdrops/?backdrop=mountain . Plan: docs/plans/backdrops.md.
 
+## darcy
+
+#182 remains WRONG; measurement branch, not a drainage fix. Retains pore-liquid PIC from 906e054 and adds a native
+crater-floor phase/stress probe. Vector slip and physical-grain experiments were measured and reverted: neither
+stops the pile draining or lava exchanging places with sand. Water-pile-4 still loses 1706/1920 water particles;
+lava-pour-4 crosses all 40 bed pixels. Mass exact. Pore storage and separate pore pressure need #160; wetting is
+written up only. Details and reproduction: docs/plans/pockets.md, final continuation.
+
+Try https://pixel-game-4.projects.localhost/b/darcy/ : water onto a sand pile over a small hole, lava under a heap.
+
+## wetting
+
+#160 stages 1 and 2 (pore water held in grains, Green-Ampt under a pond, drainage), #194 (grains in water fill at
+once, mass exact) and #153 (a water bar for sand and soil). Green-Ampt now stops once the front is slower than a pixel
+in two seconds (Robin's rule). Sand poured into a tank of water: mean S 0.984, 96.7% of grains at S >= 0.95, 2 s after
+the pour (browser read-out); `sandsink` 0.95 1.72 s after, mass exact. Plan: docs/plans/wetting.md.
+
+Merged with train at 0d00e29c (64bb4e4). The pore pass now hands out each cell's budgets in a fixed order, so one
+start gives one world (ADR 0109, 1be7072; train's two-run `gpu_sleep` caught the first-come claims). Snow's pore row
+is recomputed at 210 kg/m3. Gate green: 301 passed, 0 failed. Viewer 4ef3360 published. Contains darcy; #182 is still
+WRONG, with pore storage the blocker. Open: #279 (loam has no compaction keys), #280 (basalt on slot 30 at
+`?scale=100`). Details in the plan's merge section.
+
+Merged with train again at 497acbae (shapes, 91ec539; viewer 4b3ec27): a poured or shaped grain gets both its pore
+water (tally word 3) and the spawn temperature (word 7); the temperature and water bars sit side by side. Gate green,
+330 passed, 0 failed. viewer, pad, tank, mount, artillery and ?gpu=0 clean. shapes-drive fails only its svg step: water
+soaking into the earlier sand circle drops the count 59 in 1.1 s with nothing placed, so `after - before` misses.
+
+Try https://pixel-game-4.projects.localhost/b/wetting/ : hose water into a hollow, then sand into it; with sand or soil
+picked, the water bar under the palette (dry, damp, wet, saturated) sets how wet the poured grains start.
+
 ## twinpeaks
 
 Ticket pixel-game-4#204: Twin Peaks mode, `?twinpeaks`. Worktree `~/Projects/pixel-game-4-twinpeaks`, from master,
@@ -1164,6 +1241,24 @@ ice tower stands instead of creeping and slumping like foam. 32 px ice tower: cr
 flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gravel unchanged, free fall within
 0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
 switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
+
+## cohesion
+
+Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesive creep (#183 stage 1).
+
+- Soil, loose soil and turf debris carry 3 kPa sourced apparent cohesion; moisture and bonded clods remain future work.
+- The coupled pressure/friction solve retains the complete stress tensor. The 57.6k heap's moved share at +5/+15 s
+  falls from 46.65/27.99% to 0.26/0%, with exact particle counts.
+- Try a soil heap, a short sideways hose against a wall, or soil above a narrow gap. Stills and strips:
+  ~/Movies/jelly-cohesion/. Hand-over: docs/plans/stability-140.md.
+- Packed checkerboard lanes retain 55 sweeps and measure friction 1.98/3.00 ms on a busy machine. Existing air,
+  heat and view budget overruns remain; no budget, guard or band has been widened.
+- Merged with train at 0ffd8ee4 (7 Nov): train's jam (ADR 0103) and compaction (ADR 0102) kept beside the coupled
+  pressure. The dry bound now rounds exactly as train's `law`; gravel-repose and sand-repose read train's 35.19 and
+  29.98. Gate 297/0/6; viewer, pad x3, tank, mount x10/x2.5, artillery and game-check (the four known WRONG) pass.
+  Open: soil/heap repose 61.78 against [30, 60] and asleep 0.973 (58.53 and all asleep before the merge), and
+  snow/column top 31.38 against [25.4, 28.4] (train 21.56): compaction does not squish cohesive cells under the
+  coupled solve. Plan: docs/plans/stability-140.md, "Merged with train".
 
 ## settle
 

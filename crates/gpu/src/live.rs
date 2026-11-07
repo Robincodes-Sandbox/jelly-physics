@@ -22,6 +22,7 @@ mod tick;
 pub use bodies::{BodyForces, BodyStamp};
 pub use emit::{BLOB_MAX, Emitted, Nozzle, STREAM_WIDTH_MAX, clump};
 pub use look::{Look, Overlay, Smoothing};
+pub use picture::ViewPixels;
 pub use provenance::{Kind, Prov};
 
 use crate::kernels::Op;
@@ -182,6 +183,8 @@ pub struct Live {
     colours: wgpu::Buffer,
     /// The flats' surfaces for the 3D look, a row and a colour per flat and column (`surface.wgsl`).
     surf: wgpu::Buffer,
+    /// view.wgsl's flags, tags and image (`picture.rs` `read_view`).
+    pixels: [wgpu::Buffer; 3],
     /// The eraser for the next tick, in metres (pour.wgsl), and particles placed at rest waiting for a tick.
     erase_buf: wgpu::Buffer,
     erase: Vec<([f32; 4], [f32; 4])>,
@@ -312,13 +315,14 @@ impl Live {
         let prov_draw = provenance::pipeline(&matter.gpu.device);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
-        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf } =
+        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf, pixels } =
             look::build(&mut matter, &mut ctl, &ctl_buf, [&draw, &prov_draw], &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + 2 * edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
         let initial = matter.taken.parts_of(world)?;
-        let initial_state = crate::heat::states_of(world);
+        let mut initial_state = crate::heat::states_of(world);
+        crate::pore::wet_spawn(world, table, &matter.taken, settings, &mut initial_state);
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
             size: STAT_BYTES + TALLY_BYTES + crate::sleep::SUMMARY_BYTES,
@@ -363,6 +367,7 @@ impl Live {
             look: blank,
             colours,
             surf,
+            pixels,
             erase_buf,
             erase: Vec::new(),
             placed: Vec::new(),
@@ -393,6 +398,17 @@ impl Live {
         c.offx = 0.5 * (c.sw - vw * c.scale);
         c.offy = 0.5 * (c.sh - vh * c.scale);
         self.matter.gpu.queue.write_buffer(&self.ctl_buf, 0, bytemuck::bytes_of(&self.ctl));
+    }
+
+    /// Starts every grain dry of every pore liquid, undoing `pore::wet_spawn`'s saturated sea beds, for a measure of water soaking into a
+    /// bed placed under it (the darcy example); before the first tick, and kept by `reset`.
+    pub fn dry_start(&mut self) {
+        for s in &mut self.initial_state {
+            if (1..=self.matter.pore.fluids.len() as u32).contains(&(s.w >> 24)) {
+                s.w = 0;
+            }
+        }
+        self.matter.heat.upload(&self.matter.gpu.queue, &self.initial_state);
     }
 
     /// Back to the particles the view was built with.

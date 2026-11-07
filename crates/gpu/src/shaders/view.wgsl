@@ -10,7 +10,8 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 @group(0) @binding(4) var<storage, read_write> flags: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read_write> img: array<u32>;
 // The background, a drop per material, a ramp by depth per material (nramp each), a grain colour per material and
-// seed (256 each), then the terrain over the view, zero where there is none.
+// seed (256 each), then the terrain over the view, zero where there is none, a slope per material, and a stain per
+// pore slot (`stain_of`).
 @group(0) @binding(6) var<storage, read_write> look: array<u32>;
 @group(0) @binding(7) var<storage, read_write> ctl: Ctl;
 // Per pixel, [the last liquid particle to splat on it | the last drop in it], as (index + 1) << 6 | material, then
@@ -55,6 +56,36 @@ fn grains() -> u32 { return 1u + ctl.nmat * (1u + ctl.nramp); }
 fn scorched(c: u32, level: u32) -> u32 {
     if (level == 0u) { return c; }
     let k = 1.0 - 0.062 * f32(level);
+    let r = u32(f32(c & 255u) * k);
+    let g = u32(f32((c >> 8u) & 255u) * k);
+    let b = u32(f32((c >> 16u) & 255u) * k);
+    return (c & 0xff000000u) | r | (g << 8u) | (b << 16u);
+}
+// A grain colour darkened by the water in its pores (pixel-game-4#160, pore.wgsl): theta its units over a pixel's
+// (the low 24 bits of `State.w` under any fluid byte, pixel-game-4#193 M1: every pore liquid darkens alike until M2's
+// stain). Reflectance falls by about half when the pores fill (Lekner
+// and Dorf 1988); most of it within the first few percent of water, exponential in theta (the form of Lobell and
+// Asner 2002, check), WET_THETA a game choice. jp_render `wet` is the CPU's twin; its test reads these constants.
+const WET_DARK: f32 = 0.5;
+const WET_THETA: f32 = 0.05;
+// A pore slot's stain (pixel-game-4#193 M2, pore.rs `stains`): the liquid's tint in the low bytes, its strength in
+// 255ths in the top byte, 0 for none; STAINS words, slot bytes 0 to 8, after the slopes. The weight follows the
+// darkening's curve in theta, rounded down to 1/STAIN_STEPS (a game choice), so water and diesel, strength 0, draw
+// exactly as before. jp_render `stained` is the CPU's twin.
+const STAINS: u32 = 9u;
+const STAIN_STEPS: f32 = 32.0;
+fn stain_of(s: u32) -> u32 { return look[grains() + ctl.nmat * 256u + npix() + ctl.nmat + min(s, STAINS - 1u)]; }
+fn wetted(c: u32, w: u32) -> u32 {
+    if ((w & 0xff000000u) == 0u) { return c; }
+    let k = 1.0 - WET_DARK * (1.0 - exp(-f32(w & 0x00ffffffu) / 8388608.0 / WET_THETA));
+    let t = stain_of(w >> 24u);
+    let weight = floor(f32(t >> 24u) / 255.0 * (1.0 - exp(-f32(w & 0x00ffffffu) / 8388608.0 / WET_THETA)) * STAIN_STEPS) / STAIN_STEPS;
+    if (weight > 0.0) {
+        let r = u32((f32(c & 255u) * (1.0 - weight) + f32(t & 255u) * weight) * k);
+        let g = u32((f32((c >> 8u) & 255u) * (1.0 - weight) + f32((t >> 8u) & 255u) * weight) * k);
+        let b = u32((f32((c >> 16u) & 255u) * (1.0 - weight) + f32((t >> 16u) & 255u) * weight) * k);
+        return (c & 0xff000000u) | r | (g << 8u) | (b << 16u);
+    }
     let r = u32(f32(c & 255u) * k);
     let g = u32(f32((c >> 8u) & 255u) * k);
     let b = u32(f32((c >> 16u) & 255u) * k);
@@ -174,7 +205,7 @@ fn boxsum(@builtin(global_invocation_id) id: vec3<u32>) {
 // The draw's edge field (pixel-game-4#157, draw.wgsl `contours`), a word a pixel past what `column` and the glow
 // reuse the density buffer for: the box sum's density in particles a pixel, EDGE_ONE to one, in bits 0 to 15, and
 // EDGE_LIQUID where `drops` left the pixel drawn as the liquid's body.
-fn edge_at() -> u32 { return max(npix(), 6u * nseg() * ctl.vw); }
+fn edge_at() -> u32 { return max(npix(), 7u * nseg() * ctl.vw); }
 const EDGE_ONE: f32 = 4096.0;
 const EDGE_MAX: f32 = 15.99;
 const EDGE_LIQUID: u32 = 0x10000u;
@@ -273,9 +304,41 @@ const SEG: u32 = 32u;
 const INHERIT: u32 = 0xffffu;
 fn nseg() -> u32 { return (ctl.vh + SEG - 1u) / SEG; }
 // In `dens`: per segment and column, four words of `column_sum` (depth then material, coming in without a material
-// and then with one), then two of `column_join` (the depth and material it starts with).
+// and then with one), then two of `column_join` (the depth and material it starts with), then one of `column_sum`'s:
+// the segment's highest liquid row plus one, 0 for none.
 fn sum_at(s: u32, x: u32) -> u32 { return 4u * (s * ctl.vw + x); }
 fn in_at(s: u32, x: u32) -> u32 { return 4u * nseg() * ctl.vw + 2u * (s * ctl.vw + x); }
+fn top_at(s: u32, x: u32) -> u32 { return 6u * nseg() * ctl.vw + s * ctl.vw + x; }
+// A trough in the liquid's surface no wider than twice TROUGH_REACH (the reach that closes a grain bed's void) is
+// lit as the lower of its two rims: daylight comes down through the whole surface round it, so the depth below a
+// narrow dip starts at the rims' level, not the dip's floor. Without it the cavity a falling stream opens in a pool
+// (5 to 12 px deep in sandflecks) drew a shaft of shallow water down to the bed, a stream's width, which read as the
+// sand turning to water (pixel-game-4#216); the ripples' one-pixel bumps drew faint vertical stripes the same way. At
+// most TROUGH_MAX deeper, so the pool between two jets falling a few pixels apart (both rims high) is shaded no
+// deeper than that.
+const TROUGH_REACH: u32 = 7u;
+const TROUGH_MAX: u32 = 14u;
+fn surface(x: u32) -> u32 {
+    for (var s = 0u; s < 2048u; s++) {
+        if (s >= nseg()) { break; }
+        let v = atomicLoad(&dens[top_at(s, x)]);
+        if (v != 0u) { return v; }
+    }
+    return 0u;
+}
+// The depth column x's walk starts with: how far its surface lies under the lower of the highest surfaces within
+// TROUGH_REACH either side, at most TROUGH_MAX; 0 if either side has no liquid.
+fn trough(x: u32) -> u32 {
+    let own = surface(x);
+    if (own == 0u) { return 0u; }
+    var l = 0u; var r = 0u;
+    for (var d = 1u; d <= TROUGH_REACH; d++) {
+        if (x >= d) { l = max(l, surface(x - d)); }
+        if (x + d < ctl.vw) { r = max(r, surface(x + d)); }
+    }
+    let rim = min(l, r);
+    return select(0u, min(rim - own, TROUGH_MAX), rim > own);
+}
 // Bit 31 of a depth word: the segment restarted the depth, so the rest is the depth it leaves, not an addition.
 const RESTART: u32 = 0x80000000u;
 
@@ -308,12 +371,16 @@ fn col_walk(x: u32, s: u32, d0: u32, m0: u32, draw: bool) -> vec3<u32> {
         if ((t >> 24u) == 0xfeu) {
             depth += 1u;
         } else if ((fl & LIQUID) == 0u) {
-            // Air, gas or a grain in the liquid is a gap that depth carries across: the column under an underwater
-            // bubble is deep water, not a fresh surface (pixel-game-4#188). Only fixed ground restarts it. A column
-            // with no liquid above holds depth 0, so open air to the sky needs no rule of its own.
+            // Air or gas in the liquid is a gap that depth carries across: the column under an underwater bubble is deep
+            // water, not a fresh surface (pixel-game-4#188). Only fixed ground restarts it. A column with no liquid
+            // above holds depth 0, so open air to the sky needs no rule of its own. A grain under the liquid's material
+            // adds a pixel, one optical depth for every pixel of matter (jp_render light.rs): uncounted, the water
+            // under a stream of sand falling through a pool drew a stream's width paler (pixel-game-4#216).
             if (t != 0u) {
                 depth = 0u;
                 restart = RESTART;
+            } else if (mat != 0u && atomicLoad(&tag[2u * npix() + c]) != 0u) {
+                depth += 1u;
             }
         } else {
             if (k != 0u) { mat = k & 63u; }
@@ -353,6 +420,14 @@ fn column_sum(@builtin(global_invocation_id) id: vec3<u32>) {
     atomicStore(&dens[at + 1u], a.z);
     atomicStore(&dens[at + 2u], b.x | b.y);
     atomicStore(&dens[at + 3u], b.z);
+    var top = 0u;
+    let y0 = i32(ctl.vh) - 1 - i32(s * SEG);
+    for (var i = 0; i < i32(SEG); i++) {
+        let y = y0 - i;
+        if (y < 0) { break; }
+        if ((atomicLoad(&flags[u32(y) * ctl.vw + x]) & LIQUID) != 0u) { top = u32(y) + 1u; break; }
+    }
+    atomicStore(&dens[top_at(s, x)], top);
 }
 
 @compute @workgroup_size(64)
@@ -360,7 +435,7 @@ fn column_join(@builtin(global_invocation_id) id: vec3<u32>) {
     let x = idx(id);
     if (x >= ctl.vw) { return; }
     if (ctl.nflat > 1u) { atomicStore(&flags[npix() + x], u32(ctl.fh)); }
-    var d = 0u;
+    var d = trough(x);
     var m = 0u;
     // A view is at most 65536 rows (look.rs), so 2048 segments.
     for (var s = 0u; s < 2048u; s++) {
@@ -413,6 +488,51 @@ fn fill_way(x: i32, y: i32, dx: i32, dy: i32) -> vec2<u32> {
     return vec2<u32>(0u, 0u);
 }
 
+// Liquid among wet grains (pixel-game-4#216). Sand poured into a pool settles with free water between its grains, a
+// pixel or a few across, and keeps it: where grains are most of a cell's mass the liquid moves with them and only
+// drains down at Darcy's speed (g2p.wgsl `slip`), so a pile under water holds about one water particle to four grains
+// (`sandflecks`). That is water in the bed's pores, a loose packing, which at 1.5 cm a pixel no eye sees as water.
+// A pixel of the liquid's body with no grain on it, where every way meets terrain or a grain at rest within
+// REACH_GRAIN pixels, past the liquid and empty pixels (the reach that closes a grain bed's empty void: a pore of
+// water is the same gap filled), at least one way a grain, is drawn as the nearest grain met (ties below, left, right, up) when that grain holds a
+// liquid: wet sand. A pool over a bed, a pond in a hollow and the water round a falling stream meet nothing one way,
+// and a free drop in dry sand stays water. Grain index plus one, or 0. jp_render `contiguous::pore` is the twin.
+fn pore_way(x: i32, y: i32, dx: i32, dy: i32) -> vec2<u32> {
+    for (var i = 1; i <= REACH_GRAIN; i++) {
+        let a = x + dx * i; let b = y + dy * i;
+        if (a < 0 || b < 0 || a >= i32(ctl.vw) || b >= i32(ctl.vh)) { return vec2<u32>(0u, 0u); }
+        let d = u32(b) * ctl.vw + u32(a);
+        if (terrain(d) != 0u) { return vec2<u32>(WALL | (u32(i) << 8u), 0u); }
+        let g = atomicLoad(&tag[2u * npix() + d]);
+        if (g != 0u) {
+            if (length(parts[min(g, P.np) - 1u].v) > FALL_M_S) { return vec2<u32>(0u, 0u); }
+            return vec2<u32>(GRAIN | (u32(i) << 8u), g);
+        }
+    }
+    return vec2<u32>(0u, 0u);
+}
+fn pore(c: u32) -> u32 {
+    if ((atomicLoad(&flags[c]) & LIQUID) == 0u || terrain(c) != 0u || atomicLoad(&tag[2u * npix() + c]) != 0u) { return 0u; }
+    let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
+    // Below and above first: a pool's pixel stops at the second.
+    let dn = pore_way(x, y, 0, -1);
+    if (dn.x == 0u) { return 0u; }
+    let up = pore_way(x, y, 0, 1);
+    if (up.x == 0u) { return 0u; }
+    let lf = pore_way(x, y, -1, 0);
+    if (lf.x == 0u) { return 0u; }
+    let rt = pore_way(x, y, 1, 0);
+    if (rt.x == 0u) { return 0u; }
+    let hits = array<vec2<u32>, 4>(dn, lf, rt, up);
+    var best = 0u; var near = 99u;
+    for (var i = 0u; i < 4u; i++) {
+        if ((hits[i].x & 0xffu) == GRAIN && (hits[i].x >> 8u) < near) { near = hits[i].x >> 8u; best = hits[i].y; }
+    }
+    if (best == 0u) { return 0u; }
+    let w = state[min(best, P.np) - 1u].w;
+    return select(0u, best, (w & 0xff000000u) != 0u && (w & 0x00ffffffu) != 0u);
+}
+
 // Grains rest about one to a pixel, so a pixel-per-grain bed leaves a quarter to a third of its pixels empty and the
 // background shows through (pixel-game-4#46). An empty pixel that is not the liquid's body and is enclosed (`meets`:
 // every way meets a grain, the liquid or terrain) or in a seam (below and above) takes the look of the nearest grain or
@@ -426,7 +546,11 @@ fn fill_way(x: i32, y: i32, dx: i32, dy: i32) -> vec2<u32> {
 fn filled(c: u32) -> vec2<u32> {
     let own = atomicLoad(&tag[2u * npix() + c]);
     if (own != 0u) { return vec2<u32>(GRAIN, own); }
-    if (terrain(c) != 0u || (atomicLoad(&flags[c]) & LIQUID) != 0u) { return vec2<u32>(0u, 0u); }
+    if (terrain(c) != 0u) { return vec2<u32>(0u, 0u); }
+    if ((atomicLoad(&flags[c]) & LIQUID) != 0u) {
+        let g = pore(c);
+        return select(vec2<u32>(0u, 0u), vec2<u32>(GRAIN, g), g != 0u);
+    }
     let x = i32(c % ctl.vw); let y = i32(c / ctl.vw);
     // Below and above first: with nothing met on either way, neither rule draws, and most of the air stops here.
     let dn = fill_way(x, y, 0, -1);
@@ -449,6 +573,11 @@ fn filled(c: u32) -> vec2<u32> {
     }
     if (moving == 3u && !all) { return vec2<u32>(0u, 0u); }
     if (best.x == GRAIN && (moving & 2u) != 0u) { best.y |= FLY; }
+    // The liquid met is in a bed's pores: the empty pixel takes the grain that pixel is drawn as.
+    if (best.x == WET) {
+        let g = pore(best.y);
+        if (g != 0u) { best = vec2<u32>(GRAIN, g); }
+    }
     return best;
 }
 const FLY: u32 = 0x80000000u;
@@ -471,7 +600,8 @@ fn drops(@builtin(global_invocation_id) id: vec3<u32>) {
     if (g != 0u) {
         let q = parts[min(g, P.np) - 1u];
         let m = q.m;
-        img[c] = scorched(look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)], (m >> 24u) & 15u);
+        let lit = scorched(look[grains() + slot(m & 0xffffu) * 256u + ((m >> 16u) & 255u)], (m >> 24u) & 15u);
+        img[c] = wetted(lit, state[min(g, P.np) - 1u].w);
         atomicAnd(&flags[c], ~SPRAY);
         let fall = (gf & FLY) != 0u || q.v.y < -FALL_M_S;
         atomicOr(&flags[c], ((min(m & 0xffffu, 62u) + 1u) << GRAIN_AT) | select(0u, FALLING, fall));

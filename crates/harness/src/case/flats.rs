@@ -278,6 +278,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
         let (fw, fh, rgba) = live.capture()?;
         let surf = if case.depth_look { live.surfaces()? } else { Vec::new() };
         let parts = live.read_particles_of()?;
+        let held: Vec<u32> = live.read_heat()?.into_iter().map(|s| s.1).collect();
         let (asleep, rest_cells) = if sleep_read { (live.read_asleep()?, live.matter.sleep_reading()?.cells) } else { (Vec::new(), 0) };
         let beans = if bean_read { live.read_beans()? } else { Vec::new() };
         let last = tick == ticks || stop;
@@ -294,6 +295,7 @@ pub fn run(case: &Case) -> Result<CaseRun, String> {
             surf: &surf,
             slopes: &look.slopes,
             water,
+            held: &held,
             vmax: live.vmax,
             substeps: sub,
             costs: &cost,

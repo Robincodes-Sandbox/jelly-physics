@@ -82,3 +82,8 @@ section.
 - Air face transport (#154,ADR0094): same Poisson/face gradient and wall divergence on GPU; CPU has no air step.
 
 - Cached plume geometry (#154,ADR0095): GPU-only scratch-buffer reuse at the tick boundary; CPU has no air step.
+
+- Coupled granular pressure/friction and complete tensor warm start (#183, ADR0097): GPU solves an isotropic
+  correction in the existing cell colours, uses its mean stress for yield, and retains/applies it with shear.
+  CPU mechanics frozen; shared3kPa defaults apply to both. Port after the CPU's disc and local-stress laws,
+  adapting its pressure/stress-row contract and warm start together.

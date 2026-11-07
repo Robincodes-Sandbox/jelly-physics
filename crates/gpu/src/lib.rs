@@ -10,6 +10,8 @@ mod beans;
 mod bodies;
 mod bodyvisc;
 mod friction;
+#[cfg(test)]
+mod friction_tests;
 pub use air::{AirField, AirReading};
 mod ground;
 mod heat;
@@ -18,7 +20,9 @@ mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
 mod live;
+pub mod pore;
 mod probe;
+pub use probe::PoreCell;
 mod salt;
 mod sleep;
 mod taken;
@@ -34,7 +38,8 @@ use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
 pub use live::{
-    BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing, SpawnMarks, clump,
+    BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing,
+    SpawnMarks, ViewPixels, clump,
 };
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
@@ -173,6 +178,8 @@ pub struct GpuMatter {
     pub(crate) heat: heat::Heat,
     /// Sleep (sleep.rs, ADR 0050 stage B): encoded at the end of a live tick when `[settle] enabled`.
     pub(crate) sleep: sleep::Sleep,
+    /// Pore water (pore.rs, pixel-game-4#160): encoded at the end of a live tick, after the heat.
+    pub(crate) pore: pore::Pore,
     /// The energy ledger (ledger.rs): set, the live tick runs its substeps phase by phase and records each one's energy.
     pub ledger: Option<Ledger>,
     led: ledger::Bufs,
@@ -376,7 +383,8 @@ impl GpuMatter {
             }
         }
         let rho_ref = table.get(MaterialId(taken.reference)).map_or(1000.0, |m| m.density_kg_m3);
-        let states = heat::states_of(world);
+        let mut states = heat::states_of(world);
+        pore::wet_spawn(world, table, &taken, settings, &mut states);
         let state = heat::state_buffer(&mut gpu, &states, capacity);
         let vb = viscosity::Bufs {
             parts: &parts,
@@ -468,6 +476,7 @@ impl GpuMatter {
         let mut heat = heat::Heat::new(&mut gpu, &params, cfg, hb, (table, settings, &taken), (state, &states), capacity);
         heat.on |= world.particles.material.iter().any(|&m| heat.spawns_hot(u32::from(m)));
         let sleep = sleep::Sleep::new(&mut gpu, &params, (nx, ny), rest, &parts, &count, capacity, settings);
+        let pore = pore::Pore::new(&mut gpu, &params, (nx, ny), &parts, &heat.state, capacity, (table, &taken, settings));
 
         Ok(GpuMatter {
             levels: solver.levels(),
@@ -516,6 +525,7 @@ impl GpuMatter {
             taken,
             heat,
             sleep,
+            pore,
             ledger: None,
             led: ledger::Bufs { vel: vel.clone(), vel2: vel2.clone(), acc: acc.clone(), dvel: dvel.clone(), wf: wf.clone(), probe },
         })

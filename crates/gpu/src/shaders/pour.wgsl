@@ -12,9 +12,10 @@ struct Mat {
     lo_to: u32, hi_to: u32, ratio: f32, d_lo: f32, d_hi: f32, boil: f32, lv: f32, _c: f32,
     _d: vec4<f32>, _e: vec4<f32>, _f: vec4<f32>,
 }
-// np, the candidates this tick, the slots there are, a spare word; then this tick's leavers, and
-// the holes they leave below the new count and the particles above it that fill them, and the spawn temperature
-// (`set_spawn_temperature`, pixel-game-4#198) as f32 bits, C; the bits of NaN for each row's own.
+// np, the candidates this tick, the slots there are, the saturation a poured pore grain spawns at (f32 bits, Live's
+// `set_spawn_saturation`, pixel-game-4#153); then this tick's leavers, and the holes they leave below the new count and
+// the particles above it that fill them, and the spawn temperature (`set_spawn_temperature`, pixel-game-4#198) as f32
+// bits, C; the bits of NaN for each row's own.
 struct Count {
     np: atomic<u32>, n: u32, cap: u32, _w: u32,
     gone: atomic<u32>, holes: atomic<u32>, movers: atomic<u32>, spawn_t: u32,
@@ -71,8 +72,15 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
     if (in_ground(p.x)) { return; }
     let i = atomicAdd(&live.np, 1u);
     if (i < live.cap) {
-        parts[i] = p;
         let mat = mats[clamp(p.m & 0xffffu, 1u, arrayLength(&mats) - 1u)];
+        // A pore grain (porosity in _f.y, its water's rho_w / rho_ref in _f.z) holds S x porosity x U units, as
+        // pore.wgsl counts them, and their weight; the water is new, counted in the pore balance as held.
+        let room = floor(mat._f.y * 8388608.0);
+        let u = u32(min(floor(clamp(bitcast<f32>(live._w), 0.0, 1.0) * mat._f.y * 8388608.0), room));
+        let wet = select(0u, 0x01000000u | u, u > 0u);
+        var q = p;
+        q.d += f32(u) / 8388608.0 * mat._f.z;
+        parts[i] = q;
         let c = u32(g.y) * P.nx + u32(g.x);
         if (p.cu.y == SHAPE_MARK) {
             // Packed by its dilation, not poured into a full cell: no volume source, and at rest.
@@ -81,11 +89,11 @@ fn pour(@builtin(global_invocation_id) id: vec3<u32>) {
             // NaN by its bits: a shader may take x != x as false.
             let unset = (bitcast<u32>(p.cu.x) & 0x7f800000u) == 0x7f800000u;
             let h = select(spawn_h_at(mat, p.cu.x), spawn_h(mat), unset);
-            state[i] = State(h, 0u, 0u, 0);
+            state[i] = State(h, wet, 0u, 0);
             atomicAdd(&src[c], 1u);
             return;
         }
-        state[i] = State(spawn_h(mat), 0u, 0u, 0);
+        state[i] = State(spawn_h(mat), wet, 0u, 0);
         if (atomicLoad(&count[c]) + atomicAdd(&src[c], 1u) >= 4u) { atomicAdd(&src[P.ncell + c], 1u); }
     }
 }
