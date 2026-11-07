@@ -2,8 +2,9 @@
 //! silhouette. It is driven (kinematic, infinitely heavy to the matter) and has no colliders, so the rigid step
 //! neither moves it nor lets it move others; its mask is replaced each tick with the pose's raster, carrying the
 //! figure's exact mass in units. Rounds and blasts find it by its mask as any body and hand it impulses, which it
-//! keeps for its owner to take next tick, up to the most its owner can take (`room_ns`): past that the world takes
-//! it, as it does a fixed body's. It takes no damage and lodges nothing, since the next raster would lose either.
+//! keeps for its owner to take next tick, up to the most its owner can take (`room_ns`): an impulse that would pass
+//! it is taken in part, the share that fills the room, and past it the world takes the rest, as a fixed body's. It
+//! takes no damage and lodges nothing, since the next raster would lose either.
 
 use crate::{Bodies, Mask, Path};
 use jp_materials::{Settings, Table};
@@ -85,18 +86,22 @@ impl Bodies {
         self.puppets.get(&id).map(|p| p.colours.as_slice())
     }
 
-    /// For `impulse_at`: None when `id` is not a puppet; else the share taken, or None once its room is used up.
+    /// For `impulse_at`: None when `id` is not a puppet; else the share taken, all or the part that fills its room, or
+    /// None once its room is used up.
     pub(crate) fn puppet_impulse(&mut self, id: u32, p_ns: [f32; 2]) -> Option<Option<f32>> {
         let p = self.puppets.get_mut(&id)?;
         if !(p_ns[0].is_finite() && p_ns[1].is_finite()) {
             return Some(None);
         }
-        let [x, y] = [p.received_ns[0] + p_ns[0], p.received_ns[1] + p_ns[1]];
-        if x.hypot(y) > p.room_ns {
+        // The share that keeps the sum within the room, by the triangle inequality: all of it, a part, or none.
+        let size = p_ns[0].hypot(p_ns[1]);
+        let left = p.room_ns - p.received_ns[0].hypot(p.received_ns[1]);
+        let share = if size <= 0.0 { 1.0 } else { (left / size).min(1.0) };
+        if share <= 0.0 {
             return Some(None);
         }
-        p.received_ns = [x, y];
-        Some(Some(1.0))
+        p.received_ns = [p.received_ns[0] + p_ns[0] * share, p.received_ns[1] + p_ns[1] * share];
+        Some(Some(share))
     }
 }
 
@@ -144,15 +149,18 @@ mod tests {
     }
 
     #[test]
-    fn a_puppet_keeps_impulses_up_to_its_room_and_the_world_takes_the_rest() {
+    fn a_puppet_keeps_impulses_up_to_its_room_taking_a_part_to_fill_it() {
         let (table, settings) = setup();
         let mut b = Bodies::default();
         let (m, c) = mask(&table, 3, 11, 1.17);
         let id = b.add_puppet(&table, &settings, m, c, [1.0, 1.0], 10.0).expect("added");
         assert_eq!(b.impulse_at(id, [1.05, 1.2], [6.0, 0.0]), Some(1.0));
-        assert_eq!(b.impulse_at(id, [1.05, 1.2], [6.0, 0.0]), None);
+        let part = b.impulse_at(id, [1.05, 1.2], [8.0, 0.0]).expect("a part");
+        assert!((part - 0.5).abs() < 1e-6, "{part}");
+        assert_eq!(b.impulse_at(id, [1.05, 1.2], [0.0, -3.0]), None);
+        assert_eq!(b.take_puppet(id), Some([10.0, 0.0]));
         assert_eq!(b.impulse_at(id, [1.05, 1.2], [0.0, -3.0]), Some(1.0));
-        assert_eq!(b.take_puppet(id), Some([6.0, -3.0]));
+        assert_eq!(b.take_puppet(id), Some([0.0, -3.0]));
         assert_eq!(b.take_puppet(id), Some([0.0, 0.0]));
         assert!(b.damage(&table, &settings, id, &[[1.05, 1.2]]).is_err());
         assert!(b.lodge(&table, &settings, id, [1.05, 1.2], 1_000_000).is_err());
