@@ -533,6 +533,12 @@ impl Bodies {
         for ((h, axis), guard) in belts.into_iter().zip(axes).zip(guards) {
             self.belts.insert(h, Belt { facing: f, speed_m_s: 0.0, axis, guard, cap: f32::INFINITY });
         }
+        // The hull collides where its pixels are before a hit as after one (#262): the polygons place the pixels, then
+        // the hull's and turret's colliders are rebuilt from those pixels, the belts left as drawn. A polygon's edge lies
+        // up to half a pixel inside the pixels it keeps (0.3 px at the toy hull's rear plate, #251).
+        if let Some(mask) = self.get(hull).map(|b| b.0.mask.clone()) {
+            self.reshape(hull_h, &mask, s);
+        }
         self.vehicles.push(Vehicle {
             id: vid,
             kind: "Tank",
