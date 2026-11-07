@@ -14,10 +14,12 @@ function ground(x0, x1, y0, h) {
 
 // The tank course (pixel-game-4#223), for the x10 world (15 cm pixels: the box is 60 by 33 m): a step of 0.9 m, a 30%
 // grade, a ditch 2.7 m wide, a sand pit 2.4 m deep, two tanks facing each other. 'tank' rows are the middle of the
-// tracks and the ground's top, and the facing.
+// tracks and the ground's top, and the facing. The pit's rock floor comes up its west end at 25%, under the sand, as a
+// working pit's does: the sand does not yet bear a vehicle (#240), so one that sinks to the floor drives out up it.
+const PIT_FLOOR = (x) => Math.max(18, 34 - Math.round((x - 250) * 0.25));
 const TANKFIELD = [
-  ...ground(0, 400, 0, (x) => (x < 70 ? 10 : x < 110 ? 16 : x < 170 ? 16 + Math.round((x - 110) * 0.3) : x >= 200 && x < 218 ? 16 : x >= 250 && x < 330 ? 18 : 34)),
-  ['fill', 'sand', 250, 18, 330, 34],
+  ...ground(0, 400, 0, (x) => (x < 70 ? 10 : x < 110 ? 16 : x < 170 ? 16 + Math.round((x - 110) * 0.3) : x >= 200 && x < 218 ? 16 : x >= 250 && x < 330 ? PIT_FLOOR(x) : 34)),
+  ...ground(250, 330, 0, PIT_FLOOR).map(([, , a, , b, h]) => ['fill', 'sand', a, h, b, 34]),
   ['tank', null, 35, 10, 1],
   ['tank', null, 363, 34, -1],
   // The placed gun stands bolted on the flat top between the grade and the ditch (x 169 to 199, 34 high), centred, not on

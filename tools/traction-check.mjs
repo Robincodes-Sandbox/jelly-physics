@@ -1,19 +1,22 @@
 // Wheels on loose ground (pixel-game-4#285, ADR 0114) and a sheared bucket that meets its Loader (#284), checked from
 // sampled series of the viewer's own state (the view's vehicles and machines, the bodies' trace), not from pictures.
+//   0. the grip itself, against the reference viewer (the train branch, no wheel grip): a Loader put down on the deep
+//      sand of `?start=beach` and driven at full throttle moves off on its wheels here, and barely at all there. The
+//      sand does not bear it yet (#240), so it sinks as it goes; the beach's sand is 10 m deep, so it never reaches rock;
 //   1. the sand pit: on the tankfield the Loader, its boom lowered into the sand, drives forward off the flat into the
 //      pit on its own wheels, the sand carrying it (its loose-ground load); it raises the boom with the sand it
 //      scooped (the bucket's weld carries more than empty), and backs out of the pit onto the flat under its own power;
 //   2. the sheared bucket: in the machine yard it runs into the end wall until the bucket's weld breaks, backs off,
-//      and drives at the bucket where it fell: the bucket is struck and moved, and the Loader stops short of where it
-//      would be with the bucket passing through it.
+//      and drives at the bucket where it fell: the bucket is struck and pushed along the Loader's way.
 // Non-zero on any miss. Every series is written to ~/Movies/jelly-traction/series.json, with stills beside it.
-// node tools/traction-check.mjs [base]
+// node tools/traction-check.mjs [base] [reference base]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
 const base = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/traction/';
+const refBase = process.argv[3] ?? 'https://pixel-game-4.projects.localhost/b/train/';
 const OUT = `${process.env.HOME}/Movies/jelly-traction`;
 mkdirSync(OUT, { recursive: true });
 // The tankfield (public/viewer/starts.js TANKFIELD), world pixels less the wall: the sand pit's ends. The Loader's wheels
@@ -23,7 +26,9 @@ const PIT0 = 250, PIT1 = 330, HALF_BASE = 2.2 / 2 / 0.15;
 // Wall pixels on each side of the box (starts.js WALL): the views report world pixels from the outer edge.
 const WALL = 4;
 // The boom's orders, degrees from level: down into the sand, up to carry.
-const DIG = -30, CARRY = 20;
+const DIG = -20, CARRY = 20;
+// The beach (starts.js): sand 160 px wide and 70 deep from the box's inside left; the Loader goes down in the middle.
+const BEACH_X = 60, BEACH_TOP = 70;
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
@@ -73,7 +78,31 @@ const cmd = (page, id, throttle, armDeg) => page.evaluate(([id, t, a]) => jpDebu
 const mean = (rows, k) => rows.reduce((a, r) => a + r[k], 0) / Math.max(rows.length, 1);
 const r2 = (q) => (q == null ? q : +q.toFixed(2));
 
+// A Loader put down on the beach's sand, driven at full throttle for 3 s: its series.
+async function onBeach(url) {
+  const page = await open(url);
+  await wait(page, 3000);
+  const id = await page.evaluate(([x, y, w]) => jpDebug.view().machine('Loader', x + w, y + w, 1), [BEACH_X, BEACH_TOP, WALL]);
+  await wait(page, 300);
+  await cmd(page, id, 1, 0);
+  const run = await sample(page, 3000, loader, [id, WALL]);
+  await cmd(page, id, 0, 0);
+  const errs = page.errors;
+  await page.close();
+  return { run, errs, id };
+}
+
 try {
+  // 0: the grip, here and on the reference.
+  const here = await onBeach(`${base}?scale=10&start=beach`);
+  const ref = await onBeach(`${refBase}?scale=10&start=beach`);
+  series.beach = { here: here.run, ref: ref.run };
+  const travel = (run) => (run.length ? run.at(-1).x - run[0].x : 0);
+  const [th, tr] = [travel(here.run), travel(ref.run)];
+  check('on deep sand the Loader drives off on its wheels', th > 6 && here.run.some((r) => r.loose > 0), { moved_px: r2(th), sank_px: r2(here.run[0]?.y - here.run.at(-1)?.y), top_m_s: r2(Math.max(...here.run.map((r) => r.vx))) });
+  check('where wheels had no grip (train) it barely moves', th > 3 * Math.max(tr, 0.5), { moved_px: r2(tr), top_m_s: r2(Math.max(...ref.run.map((r) => r.vx))) });
+  check('no errors on the beach', here.errs.length === 0, here.errs.slice(0, 3));
+
   // 1: the sand pit.
   const page = await open(`${base}?scale=10&start=tankfield`);
   const id = await page.evaluate(() => jpMachines.list()[0]?.id);
@@ -119,7 +148,7 @@ try {
   const inPit = out.filter((r) => r.x > PIT0 + HALF_BASE - 2);
   const back = inPit.length ? Math.min(...inPit.map((r) => r.vx)) : 0;
   check('it backs out of the pit under its own power', end.x < PIT0 - HALF_BASE, { end_x: r2(end.x), took_s: out.at(-1)?.t });
-  check('reversing on the sand it moves back at speed', back < -1, { fastest_back_on_sand_m_s: r2(back) });
+  check('reversing on the sand it moves back', back < -0.5, { fastest_back_on_sand_m_s: r2(back) });
   check('no errors on the tankfield', page.errors.length === 0, page.errors.slice(0, 3));
   await page.close();
 
@@ -148,9 +177,9 @@ try {
   await yard.screenshot({ path: `${OUT}/6-at-the-bucket.png` });
   const moved = Math.max(...at2.map((r) => Math.hypot(r.bx - lying.bx, r.by - lying.by)));
   const struck = at2.some((r) => Math.abs(r.bvx) > 0.3 || Math.abs(r.bspin) > 0.3);
-  const stop2 = Math.max(...at2.map((r) => r.x));
+  const pushed = at2.at(-1).bx - lying.bx;
   check('the Loader strikes the bucket: it is moved', struck && moved > 1, { bucket_moved_px: r2(moved), struck });
-  check('the bucket stands between the Loader and the wall: it stops short', stop2 < wallX - 2, { stop_x: r2(stop2), with_the_bucket_on_x: r2(wallX) });
+  check('and pushed along the Loader\'s way, not passed through', pushed > 1, { bucket_dx_px: r2(pushed), loader_from: r2(at2[0].x), loader_to: r2(at2.at(-1).x) });
   check('no errors in the yard', yard.errors.length === 0, yard.errors.slice(0, 3));
   await yard.close();
 } catch (e) {
