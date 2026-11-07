@@ -108,6 +108,10 @@ impl Figure {
     pub fn new(ch: &Character, table: &Table, pixel_m: f32, tick_s: f32) -> Result<Figure, String> {
         let ctl = Controller::new(ch, table, pixel_m, tick_s)?;
         let rig = Rig::new(ch)?;
+        // The swinging foot clears the highest step the box walks up and a pixel more: on a grid coarse beside the
+        // figure (a toy on 3.75 cm sand) a lift under a pixel ploughs through the grains it walks over.
+        let mut ch = ch.clone();
+        ch.figure.lift_m = ch.figure.lift_m.max((ctl.step_px() + 1) as f32 * pixel_m);
         let sk = &ch.skeleton;
         let stand = sk.standing();
         let com = sk.com(&stand);
@@ -124,7 +128,7 @@ impl Figure {
             return Err("figure: the standing pose has no height or no inertia".into());
         }
         Ok(Figure {
-            ch: ch.clone(),
+            ch,
             rig,
             ctl,
             pixel_m,
