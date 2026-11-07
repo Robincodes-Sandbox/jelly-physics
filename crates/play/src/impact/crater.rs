@@ -152,6 +152,8 @@ pub(super) fn carve(m: &mut impl Matter, im: &mut Impacts, draws: &mut Draws, ev
         density: bore.density,
         material: bore.material,
         debris,
+        // Ground's debris is the strength regime's: no sqrt(g R) applies.
+        froude_m_s: 0.0,
         seeds,
     };
     super::puff::fines(events, bore.entry, bore.n, out.cavity_kg, bore.density, debris.fines, (s, out.cavity_kg / bore.density * bore.pa));

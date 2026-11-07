@@ -2,17 +2,23 @@
 //! and drawing; rectangles fitted to it are only for contact. Static ground is the anchored world pixels, as
 //! rectangles. The contact solver is rapier2d, built with its cross-platform determinism feature.
 
+mod damage;
 mod edit;
+mod hit;
 mod late;
 mod mask;
 #[cfg(test)]
 mod rolling_tests;
 mod seams;
+mod turret;
 mod vehicle;
 
+pub use damage::Damage;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
+pub use hit::Hit;
 pub use mask::{Mask, MassProps, Rect, rects};
-pub use vehicle::{MBT, Reaction, TankSpec, Vehicle};
+pub use turret::{TURRET, TurretSpec};
+pub use vehicle::{Lay, MBT, Reaction, TankSpec, Vehicle, elevation_to};
 
 use jp_base::dmath::{DEG, tan};
 use jp_base::hash::StateHasher;
@@ -27,6 +33,9 @@ pub struct Body {
     pub id: u32,
     pub mask: Mask,
     pub mass: MassProps,
+    /// How many times its mask has been edited under this id (`Bodies::edit`, `Bodies::damage`): what draws it from
+    /// a cache keyed by id rebuilds when this changes.
+    pub edits: u32,
     handle: RigidBodyHandle,
 }
 
@@ -59,6 +68,8 @@ pub struct Bodies {
     ground: BTreeMap<ChunkKey, (u64, Vec<ColliderHandle>)>,
     /// The world revision the ground colliders were built from.
     ground_revision: Option<u64>,
+    /// The collider count and ground revision the CCD solver's fixed-target list was last cleared at.
+    ccd_seen: (usize, Option<u64>),
     /// Bodies given a force this tick, cleared after the step. Only these are touched mutably: rapier counts every
     /// body taken mutably as modified and revisits it in the next step, which made 2,000 sleeping bodies cost.
     forced: Vec<RigidBodyHandle>,
@@ -80,6 +91,7 @@ impl Default for Bodies {
             next_id: 0,
             ground: BTreeMap::new(),
             ground_revision: None,
+            ccd_seen: (0, None),
             forced: Vec::new(),
             index: HashMap::new(),
             fresh: Vec::new(),
@@ -102,18 +114,23 @@ fn materials_in(ids: &[u16]) -> Vec<u16> {
     seen
 }
 
+/// The rectangles covering the cells of a w by h frame where `inside` holds, as a compound's parts, metres.
+pub(crate) fn cuboids(s: f32, w: i32, h: i32, inside: impl Fn(i32, i32) -> bool) -> Vec<(rapier2d::math::Pose, SharedShape)> {
+    rects(0, 0, w, h, inside)
+        .into_iter()
+        .map(|r| {
+            let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
+            let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
+            (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
+        })
+        .collect()
+}
+
 /// One compound collider per material: each keeps its own friction and restitution.
 fn colliders(table: &Table, s: f32, w: i32, h: i32, cells: &[u16]) -> Vec<Collider> {
     let mut out = Vec::new();
     for m in materials_in(cells) {
-        let shapes: Vec<(rapier2d::math::Pose, SharedShape)> = rects(0, 0, w, h, |x, y| cells[(y * w + x) as usize] == m)
-            .into_iter()
-            .map(|r| {
-                let (hx, hy) = ((r.x1 - r.x0) as f32 * s / 2.0, (r.y1 - r.y0) as f32 * s / 2.0);
-                let centre = Vector::new(r.x0 as f32 * s + hx, r.y0 as f32 * s + hy);
-                (rapier2d::math::Pose::from_translation(centre), SharedShape::cuboid(hx, hy))
-            })
-            .collect();
+        let shapes = cuboids(s, w, h, |x, y| cells[(y * w + x) as usize] == m);
         let (mu, e) = friction(table, m);
         out.push(ColliderBuilder::compound(shapes).density(0.0).friction(mu).restitution(e).build());
     }
@@ -169,7 +186,7 @@ impl Bodies {
         if !p.sleeping {
             self.fresh.push(handle);
         }
-        self.bodies.push(Body { id, mask, mass, handle });
+        self.bodies.push(Body { id, mask, mass, edits: 0, handle });
         Some(())
     }
 
@@ -339,6 +356,14 @@ impl Bodies {
         }
         let s = settings.pixel_size_m;
         self.sync_ground(world, table, s);
+        // rapier 0.35.3 rebuilds the CCD solver's list of fixed colliders only in a step where a fast body is active, so
+        // ground removed while none was leaves dead handles in it and the next shell panics indexing one. Clear it
+        // whenever the colliders or the ground changed.
+        let seen = (self.world.colliders.len(), self.ground_revision);
+        if seen != self.ccd_seen {
+            self.ccd_seen = seen;
+            self.world.ccd_solver = CCDSolver::new();
+        }
         let p = &mut self.world.integration_parameters;
         p.dt = dt;
         // Lengths in metres (length_unit 1), tolerances from the pixel: what the eye can see is the scale.

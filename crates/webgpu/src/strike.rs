@@ -77,6 +77,26 @@ impl Matter for World<'_> {
     fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
         self.sim.bodies.take(id)
     }
+    fn body_hit(&self, x: f32, y: f32) -> Option<jp_bodies::Hit> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.hit_at(x * s, y * s, s, |x, y| jp_play::matter_at(self, x / s, y / s))
+    }
+    fn body_impulse(&mut self, id: u32, (x, y): (f32, f32), p_ns: [f32; 2]) -> bool {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.impulse_at(id, [x * s, y * s], p_ns).is_some()
+    }
+    fn body_damage(&mut self, id: u32, at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
+        let s = self.sim.settings.pixel_size_m;
+        let points: Vec<[f32; 2]> = at.iter().map(|q| [q[0] * s, q[1] * s]).collect();
+        self.sim.bodies.damage(&self.sim.table, &self.sim.settings, id, &points).ok()
+    }
+    fn body_lodge(&mut self, id: u32, at: (f32, f32), units: u64) -> Option<u32> {
+        let s = self.sim.settings.pixel_size_m;
+        self.sim.bodies.lodge(&self.sim.table, &self.sim.settings, id, [at.0 * s, at.1 * s], units).ok()
+    }
+    fn body_share(&self, id: u32) -> f32 {
+        self.sim.bodies.share_of(id)
+    }
     fn size(&self) -> (i32, i32) {
         (self.sensed.w, self.sensed.h)
     }

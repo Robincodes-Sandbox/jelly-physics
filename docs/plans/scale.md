@@ -291,3 +291,8 @@ Physics held in pixels or at 1.5 cm (the fix list):
 The solver ceiling: the matter cell is 2 px (`gpu/src/lib.rs:268`), so cfl 4 x 2 px x 64 x 60 is 30720 px/s: 461 m/s
 at 1.5 cm, 4.6 km/s at x10, 46 km/s at x100 (viewer.js:882 says 230 m/s: right at high quality, where the cell is 1.5 cm; at default it is 3 cm). The viewer's
 guard pauses at 200 m/s at x1, so the guard binds first.
+
+Update, 6 Nov (pixel-game-4#243): the launcher and rpg rows are `unscaled` (Robin: rockets "way too big for 10x view", an RPG
+is shoulder-mounted). They keep their real mass, length, charge and speed at every world scale, and the x10, x100 and
+x1000 rows that described their law-scaled stand-ins (cruise missile, mortar, nuclear yields) are gone; the grenade and
+the rifle still scale. The flying object's mask and the crater come from metres and the charge, so both use the real size.

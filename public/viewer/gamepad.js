@@ -14,7 +14,8 @@
 //   Start        the menu: continue, pause, restart, start again, scenario, settings
 // In the house dialog A confirms and B cancels; in the menu the d-pad moves and steps a value, A picks, B goes back.
 // Y steps what the input drives: the cursor, then each machine (control.js); driving one, the left stick drives it and
-// the right stick lays its gun, RT fires it, X and Start as above. LB and the stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
+// the right stick lays its gun, RT held fires it (one shot, then the weapon's rate), RB and LB pick its weapon, d-pad
+// up and down its power a tenth a press (repeating held, as the hose's pressure), X and Start as above. The stick clicks do nothing. `poll(now, api)` runs it; `api` is the viewer's side (see viewer.js).
 
 import * as control from './control.js';
 
@@ -27,6 +28,8 @@ const CROSS_S = 1.6;
 // Letting go of the right stick springs it back through smaller pushes; the hose keeps the direction of the strongest
 // push of the last SPRING_MS instead.
 const SPRING_MS = 150;
+// The d-pad's power step while a host is driven, as the keys' (control.js).
+const POWER_STEP = 0.1;
 export const BUTTON = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 let id = '', was = [], next = {}, last = 0;
@@ -86,7 +89,12 @@ export function poll(now, api) {
   } else if (control.driving()) {
     if (pressing) { api.release(); pressing = null; }
     control.pad(ls, rs);
-    if (edge(BUTTON.RT)) control.fire();
+    const pulled = !!now_[BUTTON.RT];
+    if (pulled !== control.state().pulls.includes('pad')) control.trigger('pad', pulled);
+    if (edge(BUTTON.RB)) control.pick({ d: 1 });
+    if (edge(BUTTON.LB)) control.pick({ d: -1 });
+    if (repeat(BUTTON.UP)) control.power({ d: POWER_STEP });
+    if (repeat(BUTTON.DOWN)) control.power({ d: -POWER_STEP });
     if (edge(BUTTON.Y)) control.cycle();
     if (edge(BUTTON.X)) api.pause();
     if (edge(BUTTON.START)) api.menu('open');

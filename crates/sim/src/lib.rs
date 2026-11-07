@@ -12,7 +12,7 @@ mod snapshot;
 
 pub use command::{Command, PixelRect, Stamped};
 pub use hold::{Detached, Loose};
-pub use jp_bodies::{Launch, MBT, Reaction, TankSpec, Vehicle};
+pub use jp_bodies::{Launch, MBT, Reaction, TURRET, TankSpec, TurretSpec, Vehicle};
 pub use save::{SAVE_FORMAT, SaveHeader};
 pub use snapshot::{SnapBody, SnapChunk, Snapshot};
 

@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire('/Users/robin/Projects/node_modules/');
 const { chromium } = require('playwright');
 
-const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/tank/?scale=10&start=tankfield';
+const url = process.argv[2] ?? 'https://pixel-game-4.projects.localhost/b/toyscale/?start=tankfield';
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--ignore-certificate-errors', '--enable-unsafe-webgpu', '--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
@@ -20,8 +20,8 @@ await page.addInitScript(() => {
   navigator.getGamepads = () => [pad.connected ? pad : null, null, null, null];
 });
 const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); if (process.env.CONSOLE) console.log('console', m.type(), m.text().slice(0, 300)); });
+page.on('pageerror', (e) => errors.push(`pageerror ${e.message} ${(e.stack ?? '').split('\n').slice(0, 6).join(' / ')}`));
 const wait = (ms) => page.waitForTimeout(ms);
 const results = [];
 let ok = true;
@@ -50,9 +50,13 @@ try {
   await page.goto(url);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
-  await page.waitForFunction(() => jpControl.state().list.length >= 3, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => jpControl.state().list.length >= 4, null, { timeout: 15000 }).catch(() => {});
+  // The bands were written at x10 and follow the rows' laws at the page's scale k (ADR 0107): the rifle is drawn at x1,
+  // so its momentum goes as k^3.5 and the x10 band as (k/10)^3.5. At x10 it is the band as written.
+  const pageK = await page.evaluate(() => jpDebug.scale());
+  const jBand = 1000 * (pageK / 10) ** 3.5;
   let s = await st();
-  check('the selector lists Cursor, Tank 1, Tank 2', JSON.stringify(s.list) === '["Cursor","Tank 1","Tank 2"]', s.list);
+  check('the selector lists Cursor, Tank 1, Tank 2, Turret 1', JSON.stringify(s.list) === '["Cursor","Tank 1","Tank 2","Turret 1"]', s.list);
   check('the selector is in the top bar', await page.evaluate(() => !!document.querySelector('#ctl .drop-btn') && !document.getElementById('ctl').hidden));
   await wait(3000);
   const [t1, t2] = await tanks();
@@ -70,18 +74,30 @@ try {
   const parts0 = await page.evaluate(() => jpDebug.view().particles());
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.3);
-  await page.mouse.down(); await wait(600); await page.mouse.up(); await wait(300);
+  const g0 = await page.evaluate(() => jpControl.mounts()[0].weapons[0].shots);
+  await page.mouse.down(); await wait(300);
+  const brush = await page.evaluate(() => jpDebug.pad().pointer.down);
+  await wait(300); await page.mouse.up(); await wait(300);
   const parts1 = await page.evaluate(() => jpDebug.view().particles());
-  check('driving, a click pours nothing', parts1 === parts0, { before: parts0, after: parts1 });
+  const g1 = await page.evaluate(() => jpControl.mounts()[0].weapons[0].shots);
+  // The click is the trigger (#243): the main gun fires and no tool takes the press (the round's strike may throw a
+  // few particles loose, so the count is reported, not held).
+  check('driving, a click fires the main gun and reaches no tool', !brush && g1 - g0 === 1, { brush, shots: g1 - g0, particles: parts1 - parts0 });
+  // The reload, before space is tried.
+  for (let k = 0; k < 80 && (await page.evaluate(() => jpControl.mounts()[0].weapons[0].wait)) > 0; k++) await wait(100);
 
   // Laying and firing: up raises the gun; space fires once, the reload holds the next; the hull takes the recoil.
   await hold('ArrowUp', 800);
   await wait(300);
   const laid = (await tanks())[0].elevation;
   check('up lays the gun higher', laid > 8, laid);
-  const j = await page.evaluate(() => jpControl.fire());
-  const again = await page.evaluate(() => jpControl.fire());
-  check('fire sends a round with momentum, the reload holds a second', j > 1000 && again === 0, { j, again });
+  // Space is the trigger (#243): the main gun's one round, then its reload holds the next.
+  const shots = () => page.evaluate(() => jpControl.mounts()[0].weapons[0]);
+  const w0 = await shots();
+  await page.keyboard.press(' '); await wait(300);
+  await page.keyboard.press(' '); await wait(300);
+  const w1 = await shots();
+  check('space fires the main gun once, the reload holds the second', w1.shots - w0.shots === 1 && w1.last?.j > jBand && w1.wait > 1.5, { shots: w1.shots - w0.shots, j: w1.last?.j, jBand: +jBand.toFixed(2), wait: w1.wait });
   await page.keyboard.press('c');
   s = await st();
   check('C again selects Tank 2', s.chosen === 'Tank 2', s.chosen);
@@ -106,11 +122,11 @@ try {
   await page.evaluate(() => { const k = jpControl.keys().find((t) => t.label === 'Tank 2'); jpDebug.view().remove_vehicle(k.id); });
   await wait(300);
   s = await st();
-  check('Tank 2 gone: back to the cursor, Tank 1 listed', s.chosen === 'Cursor' && JSON.stringify(s.list) === '["Cursor","Tank 1"]', s);
+  check('Tank 2 gone: back to the cursor, Tank 1 listed', s.chosen === 'Cursor' && JSON.stringify(s.list) === '["Cursor","Tank 1","Turret 1"]', s);
   check('the mark is hidden', await page.evaluate(() => document.querySelector('.ctl-mark').hidden));
   check('no errors', errors.length === 0, errors.slice(0, 3));
 } catch (e) {
-  check('ran to the end', false, String(e).split('\n')[0]);
+  check('ran to the end', false, String(e).split('\n')[0] + ' | errors: ' + errors.slice(0, 3).join(' ; ') + ' | status: ' + await page.evaluate(() => document.getElementById('status').textContent + ' | ' + (document.getElementById('notice')?.textContent ?? '')).catch(() => '?'));
 }
 console.log(results.join('\n'));
 await browser.close();

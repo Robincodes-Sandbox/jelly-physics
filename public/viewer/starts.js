@@ -20,10 +20,14 @@ const TANKFIELD = [
   ['fill', 'sand', 250, 18, 330, 34],
   ['tank', null, 35, 10, 1],
   ['tank', null, 363, 34, -1],
+  // The placed gun stands bolted on the flat top between the grade and the ditch (x 169 to 199, 34 high), centred, not on
+  // the ditch or the grade it would straddle (Robin, 6 Nov).
+  ['turret', null, 184, 34, -1],
 ];
 
 export const STARTS = {
   empty: [],
+  turret: [['fill', 'sand', 0, 0, 400, 20], ['turret', null, 60, 20, 1]],
   pool: [['fill', 'water', 0, 0, 400, 110]],
   puddle: [['fill', 'water', 0, 0, 400, 4]],
   'plank in a pool': [['fill', 'water', 0, 0, 400, 110], ['body', 'wood', 150, 112, 100, 16]],
@@ -47,7 +51,7 @@ export const LAYOUTS = ['platforms'];
 // `layout(name)` lays a layout, which fits itself to the box.
 export function apply(name, id, fill, body, d = 1, tank = null, layout = () => {}) {
   for (const [kind, mat, ...at] of STARTS[name] ?? []) {
-    if (kind === 'tank') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2]); continue; }
+    if (kind === 'tank' || kind === 'turret') { if (tank) tank(WALL * d + at[0] * d, WALL * d + at[1] * d, at[2], kind); continue; }
     if (kind === 'layout') { layout(mat); continue; }
     const m = id(mat);
     if (!m) continue;

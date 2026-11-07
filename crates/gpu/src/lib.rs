@@ -33,7 +33,7 @@ use bytemuck::{Pod, Zeroable};
 use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
-pub use live::{BodyForces, BodyStamp, Input, Kind, Live, Look, Overlay, Prov, Rows, Smoothing, SpawnMarks};
+pub use live::{BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing, SpawnMarks, clump};
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
 pub use wgpu;
@@ -199,6 +199,12 @@ impl GpuMatter {
     /// The overhead band's top edge, metres (ADR 0078): over it no grid.
     pub fn band_top_m(&self) -> f32 {
         self.p.top
+    }
+
+    /// The overhead band (ADR 0078): its top and ceiling, metres, and the drag `kd` per metre for matter of density
+    /// offset 0 (`g2p.wgsl`'s `fly`: v / (1 + kd / (1 + d) |v| dt)).
+    pub fn band_m(&self) -> [f32; 3] {
+        [self.p.top, self.p.ceil, self.p.kd]
     }
 
     /// Takes the world's particles and fixed terrain at this moment; the terrain is fixed for the run.
@@ -410,7 +416,15 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept) = friction::ops(&mut gpu, &params, cfg, fb, (table, rho_ref), (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]), &mut zero_f);
+        let (friction_ops, mut friction_kept) = friction::ops(
+            &mut gpu,
+            &params,
+            cfg,
+            fb,
+            (table, rho_ref),
+            (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
+            &mut zero_f,
+        );
         friction_kept.corr = Some(dvel.clone());
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
         let freezable = parts_host.iter().any(|q| taken.freezes(q.m));

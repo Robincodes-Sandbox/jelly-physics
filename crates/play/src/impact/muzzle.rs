@@ -4,7 +4,9 @@ use super::*;
 /// Gas momentum as a multiple of propellant mass times muzzle speed: the gas leaves faster than the bullet (Hornady and
 /// the ballistics texts put the gas at about 1.5 times the muzzle speed; docs/plans/weapons.md section 1).
 const GAS_FACTOR: f32 = 1.5;
-/// How far the muzzle gas blasts loose matter, m, and the half angle of its cone, rad, from a base this many pixels wide.
+/// How far the muzzle gas of a rifle's charge (`puff::CLOUD_PROPELLANT_KG`) blasts loose matter, m, and the half angle
+/// of its cone, rad, from a base this many pixels wide. The reach goes as the cube root of the charge, the gas's
+/// volume, as the smoke's cloud does: the same in pixels for a row Froude-scaled to the world.
 const BLAST_REACH_M: f32 = 0.3;
 const BLAST_CONE_RAD: f32 = 0.45;
 const BLAST_BASE_PX: f32 = 2.0;
@@ -26,7 +28,7 @@ const BLAST_V_MIN_M_S: f32 = 0.5;
 pub fn muzzle_blast(m: &mut impl Matter, draws: &mut Draws, (x, y): (f32, f32), aim: f32, propellant_kg: f32, speed: f32) -> Strike {
     let mut out = Strike::default();
     let s = m.pixel_m();
-    let reach = BLAST_REACH_M / s;
+    let reach = BLAST_REACH_M * (propellant_kg.max(0.0) / super::puff::CLOUD_PROPELLANT_KG).cbrt() / s;
     let (ax, ay) = (aim.cos(), aim.sin());
     let momentum = GAS_FACTOR * propellant_kg * speed;
     if !(momentum.is_finite() && momentum > 0.0) {

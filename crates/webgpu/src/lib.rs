@@ -14,6 +14,7 @@ use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+mod artillery;
 mod game_probe;
 mod laser;
 mod objects;
@@ -21,6 +22,17 @@ mod platforms;
 mod shapes;
 mod strike;
 mod tank;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(s: &str);
+}
+
+/// Panics reach the console with their message, not as a bare "unreachable" (a wasm trap carries nothing else).
+fn panic_to_console() {
+    std::panic::set_hook(Box::new(|info| console_error(&format!("rust panic: {info}"))));
+}
 
 #[wasm_bindgen]
 pub struct GpuView {
@@ -46,6 +58,8 @@ pub struct GpuView {
     play: jp_play::Play,
     /// Held ground (pixel-game-4#224): what fell of it since the layout.
     hold: platforms::Ledger,
+    /// The streams held on, by host (artillery.rs, pixel-game-4#265).
+    holds: std::collections::BTreeMap<u32, artillery::Hold>,
 }
 
 #[wasm_bindgen]
@@ -53,6 +67,7 @@ impl GpuView {
     /// A view of `scene` at `pixel_size_m` on the canvas, with room for `extra` poured particles. `play_pixel_m` is
     /// the play pixel the quality divides: 1.5 cm times the world scale (pixel-game-4#218).
     pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
+        panic_to_console();
         let id = SceneId::from_index(scene).ok_or_else(|| JsError::new(&format!("no scene {scene}")))?;
         let (mut sim, sc) = new_sim_scaled(id, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
         // Matter scripted after the start, or poured and pushed over time, would need the CPU's commands each tick.
@@ -288,8 +303,8 @@ impl GpuView {
         let tick_s = 1.0 / sim.settings.tick_hz as f32;
         let mut play = jp_play::Play::new(0).map_err(|e| JsError::new(&e))?;
         // The weapons of the world's scale (pixel-game-4#218); the game's own at x1.
-        let k = (sim.settings.play_pixel_m / 0.015).round().max(1.0);
-        if k > 1.0 {
+        let k = jp_play::world_scale_of(sim.settings.play_pixel_m);
+        if k != 1.0 {
             play.at_scale(k).map_err(|e| JsError::new(&e))?;
         }
         Ok(GpuView {
@@ -308,6 +323,7 @@ impl GpuView {
             sensed: Default::default(),
             play,
             hold: Default::default(),
+            holds: Default::default(),
         })
     }
 
@@ -426,6 +442,7 @@ impl GpuView {
         if let Some((x, y, w)) = self.lighting {
             self.live.light(x, y, w);
         }
+        self.emit_held();
         self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
         self.ticks += 1;
         self.place_held();
@@ -469,13 +486,26 @@ impl GpuView {
         most
     }
 
-    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s), then a line per push the last
-    /// tick applied (frame, id, the push as measured: x, y, torque, wet faces; the change of velocity and spin it gave: x, y, spin).
+    /// For probes: a line per body (id, x and y in pixels, vx, vy m/s, spin rad/s, its edit count and pixels, mass kg and
+    /// inertia kg m^2), then a line per push the last tick applied (frame, id, the push as measured: x, y, torque, wet
+    /// faces; the change of velocity and spin it gave: x, y, spin).
     pub fn body_trace(&self) -> String {
         let s = self.sim.settings.pixel_size_m;
         let mut out = String::new();
         for (b, p) in self.sim.bodies.iter() {
-            out += &format!("body {} {:.1} {:.1} {:.2} {:.2} {:.2}\n", b.id, p.x_m / s, p.y_m / s, p.vx_m_s, p.vy_m_s, p.spin_rad_s);
+            out += &format!(
+                "body {} {:.1} {:.1} {:.2} {:.2} {:.2} {} {} {:.3e} {:.3e}\n",
+                b.id,
+                p.x_m / s,
+                p.y_m / s,
+                p.vx_m_s,
+                p.vy_m_s,
+                p.spin_rad_s,
+                b.edits,
+                b.mask.pixels(),
+                b.mass.mass_kg,
+                b.mass.inertia_kg_m2
+            );
         }
         for (frame, id, f, back) in &self.bodies.applied {
             out += &format!("push {frame} {id} {:.1} {:.1} {:.2} {:.0} {:.1} {:.1} {:.2}\n", f[0], f[1], f[2], f[3], back[0], back[1], back[2]);

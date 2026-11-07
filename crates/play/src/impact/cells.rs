@@ -2,6 +2,29 @@
 
 use super::*;
 
+/// Sparks (pixel-game-4#206): a material's `sparks_per_hit` is the mean count for this much energy dissipated on it,
+/// a 5.56 mm round's whole (4 g at 900 m/s, data/guns.toml), and a strike throws in proportion to what it dissipates
+/// there: the flecks are heated by the plastic work and fracture of the impact, all of the kinetic energy that is lost
+/// (Finney et al. 2013, "A study of ignition by rifle bullets", USDA RMRS-RP-104, eq. 4 and p. 3), so a pistol round
+/// throws a third of a rifle round's and a glance only its share.
+const SPARK_REF_KG: f32 = 0.004;
+const SPARK_REF_M_S: f32 = 900.0;
+const SPARK_REF_J: f32 = 0.5 * SPARK_REF_KG * SPARK_REF_M_S * SPARK_REF_M_S;
+/// Most sparks one call throws: what the page's overlay holds at once (public/viewer/sparks.js `SPARK_MAX`). The count
+/// goes with the energy, which goes as k^4 for the Froude-scaled rows; uncapped, one rifle shot on steel at x10 threw
+/// 47,000 (docs/plans/ejecta.md).
+pub(super) const SPARKS_MAX: usize = 120;
+/// How far one strike's count strays either way from its mean, as a share of it, before the draw rounds it.
+const SPARK_COUNT_SPREAD: f32 = 0.4;
+/// Half the cone sparks leave in, rad, and their speeds for the reference round, m/s: `SPARK_MIN_M_S` plus a draw of
+/// up to `SPARK_DRAW_M_S`. A fleck is a piece of the round or of the face it tore (Finney et al. 2013, p. 3), so the
+/// speeds go with the round's at the face against the reference's [`SPARK_REF_M_S`] ([`sparks`]): a pistol's
+/// sparks leave slower than a rifle's, and a row Froude-scaled to the world (ADR 0107) throws them sqrt(k) faster,
+/// landing in the same pixels.
+const SPARK_SPREAD_RAD: f32 = 0.8;
+const SPARK_MIN_M_S: f32 = 4.0;
+const SPARK_DRAW_M_S: f32 = 10.0;
+
 /// Spends up to `energy` on pixel (x, y): breaks ground or throws a grain once it has taken its `impact_pa` worth,
 /// carrying damage over otherwise. Ground breaks a solver cell at a time (`Matter::cell_of`): a pixel broken alone
 /// leaves its cell solid to the grid, and the chip put there is thrown out at hundreds of m/s. Returns the energy
@@ -132,21 +155,53 @@ pub(super) fn chip(
 
 /// How many sparks `spent_j` dissipated on a material of `per_hit` throws: its mean scaled by the energy, spread by
 /// [`SPARK_COUNT_SPREAD`], and rounded by a draw so the mean holds exactly (floor of x plus a unit draw averages x).
-pub(super) fn spark_count(draws: &mut Draws, per_hit: f32, spent_j: f32) -> usize {
+pub(crate) fn spark_count(draws: &mut Draws, per_hit: f32, spent_j: f32) -> usize {
     if per_hit <= 0.0 || spent_j.is_nan() || spent_j <= 0.0 {
         return 0;
     }
     let mean = per_hit * spent_j / SPARK_REF_J;
     let x = mean * (1.0 + SPARK_COUNT_SPREAD * (2.0 * draws.unit() - 1.0));
-    (x + draws.unit()).floor().max(0.0) as usize
+    ((x + draws.unit()).floor().max(0.0) as usize).min(SPARKS_MAX)
 }
 
-/// `n` sparks from (x, y) in a cone about (dx, dy); the event's last number is the struck material, whose columns the
-/// page flies and cools them by.
-pub(super) fn sparks(events: &mut Vec<f32>, draws: &mut Draws, (x, y): (f32, f32), (dx, dy): (f32, f32), n: usize, material: u16) {
+/// `n` sparks from (x, y) in a cone about (dx, dy), off a round meeting the face at `struck_m_s`; the event's last
+/// number is the struck material, whose columns the page flies and cools them by.
+pub(crate) fn sparks(events: &mut Vec<f32>, draws: &mut Draws, (x, y): (f32, f32), (dx, dy): (f32, f32), (n, struck_m_s): (usize, f32), material: u16) {
+    let pace = (struck_m_s / SPARK_REF_M_S).max(0.0);
     for _ in 0..n {
         let a = (draws.unit() - 0.5) * 2.0 * SPARK_SPREAD_RAD;
-        let v = SPARK_MIN_M_S + SPARK_DRAW_M_S * draws.unit();
+        let v = (SPARK_MIN_M_S + SPARK_DRAW_M_S * draws.unit()) * pace;
         events.extend_from_slice(&[SPARK, x, y, (dx * a.cos() - dy * a.sin()) * v, (dx * a.sin() + dy * a.cos()) * v, f32::from(material)]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// However much energy a strike leaves on steel, it throws no more sparks than the overlay holds.
+    #[test]
+    fn a_strike_throws_no_more_sparks_than_the_page_holds() {
+        let mut draws = Draws::new(5);
+        for j in [1.0, SPARK_REF_J, 1e3 * SPARK_REF_J, 1e6 * SPARK_REF_J] {
+            assert!(spark_count(&mut draws, 40.0, j) <= SPARKS_MAX);
+        }
+        assert_eq!(spark_count(&mut draws, 40.0, 1e6 * SPARK_REF_J), SPARKS_MAX);
+    }
+
+    /// The same draws off a round at twice the speed leave at twice the speed: the flecks are pieces of the round.
+    #[test]
+    fn sparks_leave_at_the_rounds_pace() {
+        let speeds = |struck_m_s: f32| {
+            let mut events = Vec::new();
+            sparks(&mut events, &mut Draws::new(9), (0.0, 0.0), (0.0, 1.0), (32, struck_m_s), 1);
+            events.as_chunks::<6>().0.iter().map(|e| e[3].hypot(e[4])).collect::<Vec<f32>>()
+        };
+        let (slow, fast) = (speeds(SPARK_REF_M_S / 2.0), speeds(SPARK_REF_M_S));
+        assert_eq!(slow.len(), 32);
+        for (a, b) in slow.iter().zip(&fast) {
+            assert!((b / a - 2.0).abs() < 1e-4, "{a} {b}");
+            assert!(*b >= SPARK_MIN_M_S && *b <= SPARK_MIN_M_S + SPARK_DRAW_M_S);
+        }
     }
 }

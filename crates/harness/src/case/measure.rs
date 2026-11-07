@@ -202,7 +202,7 @@ pub fn unit(measure: &str) -> &'static str {
         "mass_kg" | "outflow_kg" => "kg",
         "ke_j" => "J",
         "speed_mean" | "speed_max" | "body_speed_m_s" => "m/s",
-        "moving" | "churn" | "flicker" | "detached" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
+        "moving" | "churn" | "flicker" | "detached" | "coincident" | "packing" | "voids" | "heap_aspect" | "body_tilt" => "",
         "drift_px_s" => "px/s",
         "repose_deg" => "deg",
         "heat_j" | "heat_out_j" | "heat_balance_j" | "heat_mass_j" => "J",
@@ -402,6 +402,16 @@ pub fn take(name: &str, sim: &Sim, pts: &Points, f: &Filter, tr: &Tracker, windo
                 near <= 1
             };
             if keep.is_empty() { 0.0 } else { keep.iter().filter(|&&k| alone(k)).count() as f64 / n }
+        }
+        // The share of the kept particles at exactly the position of another, to the bit (pixel-game-4#247). Two
+        // particles at one point see the grid alike and never part again; a liquid should keep this at zero.
+        "coincident" => {
+            let mut at: std::collections::HashMap<(u32, u32), u32> = std::collections::HashMap::new();
+            for &k in &keep {
+                *at.entry((p.x[k].to_bits(), p.y[k].to_bits())).or_default() += 1;
+            }
+            let shared: u32 = at.values().filter(|&&c| c > 1).sum();
+            if keep.is_empty() { 0.0 } else { f64::from(shared) / n }
         }
         "flicker" => {
             if keep.is_empty() || tr.ticks == 0 {
