@@ -41,9 +41,9 @@ const EJECT_SPEED_MIN: f32 = 0.5;
 /// degrees. Measured critical angles are a few degrees: 5 to 9 on hard surfaces (AAFS 2018 B99, after Haag), and
 /// rifle bullets on unfrozen concrete were tested at 2 to 20 degrees for it (2014 .30-06 study); steeper, the round
 /// flattens and breaks the face instead. Was 22.
-const GLANCE_DEG: f32 = 10.0;
+pub(crate) const GLANCE_DEG: f32 = 10.0;
 /// Solids from this `impact_pa` up are hard enough to glance a round, Pa.
-const HARD_PA: f32 = 30.0e6;
+pub(crate) const HARD_PA: f32 = 30.0e6;
 /// A round meeting an unbreakable solid more squarely than this (cosine to the normal) stops on it.
 pub(crate) const STOP_COS: f32 = 0.8;
 /// Least share of its speed a ricocheting round keeps, whatever the material's restitution.

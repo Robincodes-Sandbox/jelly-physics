@@ -64,7 +64,7 @@ Cross-check, the band, not a knob: Lanz-Odermatt (longrods.ch/peneq.php, from th
 `P / L = a / tanh(b0 + b1 L/D) sqrt(rho_p / rho_t) exp(-s^2 / v^2)`, `s^2 = (c0 + c1 BHN) BHN / rho_p`, tungsten:
 a 0.921, b0 0.283, b1 0.0656, c0 138, c1 -0.10, rho in kg/m3 and v in km/s; valid L/D >= 4, 150 < BHN < 500,
 148 tests at 3.9 % standard deviation. For tungsten rods (17600 kg/m3, 25 mm) of L/D 15 and 25 at 1.4 to 1.8 km/s into
-BHN 300 steel, the law above comes 5 to 32 % deeper by hand (a rigid nose against an eroding rod): the test holds it
+BHN 300 steel, the law above comes 5 to 32 % deeper by hand (a rigid nose against an eroding rod; the test measures 10 to 32 %): the test holds it
 within 35 %. DeMarre for bullets is not checked: no constants to hand that are not from memory.
 
 Damage is not in this step: `Bodies::edit` re-inserts a part as a plain body (its joints to the hull and gun go, and
@@ -98,9 +98,24 @@ the world with its units. A vehicle-aware edit and the shell's transfer come fir
   Found and fixed: `impulse_at` gave a vehicle's slice the whole round's impulse; it now takes the slice share, as
   mass and recoil do (`Bodies::share_of`, `host_of`).
 - Gate green at b17e634: fmt, clippy, clippy-wasm, tests 246 passed, 0 failed, 5 ignored.
-- Next: blast rays meeting bodies; the penetration law (written below before coding); damage; the laser; build-web,
-  publish and the GPU checks.
+- Step 4, blasts (e3c6074): crater rays stop at a body pixel (blast.rs `march`); `blast::push` gives each body a ray
+  meets `P0/RAYS sin(atan(D/2r))` along the ray, `P0 = (2 W E_air)^(1/2)` (snowplow, a lower bound; #114's
+  scaled-distance impulse would replace it), out to `PUSH_MAX_PX` = 256. Test: 1 kg with 2 MJ of air share at x 14, 10
+  and 6 m, the MBT at 20: 42.81 N s (6 rays), 8.44 (3), 3.71 (2); the slice took its share to 1e-3; the tank behind
+  untouched.
+- Step 5, the penetration law (this commit): `target_resistance_pa` column (materials, contract, steel 4.5e9, play
+  `Props`); `Hit.kg_m3` (hit.rs: represented units over s^3, else body mass over pixels); hits.rs `bore`: Poncelet
+  per half-pixel step over `dl fill`, stop below `SPENT_M_S`, exit along the line, glance under `GLANCE_DEG` from
+  `HARD_PA` up; `Met.bored_m`. Tests: Lanz-Odermatt band, tungsten 25 mm at L/D 15 and 25, 1.4/1.6/1.8 km/s: ours
+  279/329/376 mm against 237/295/343 (L/D 15) and 466/548/627 against 352/438/510 (L/D 25), 10 to 32 % deeper, band
+  35 %. x10 main gun (4 kg, 2885 m/s, 57 mm) into a free steel plate at 1.5 cm pixels: 6 cm plate, out at 1642 m/s
+  (the closed form to 1e-3), bored 0.060 m, the plate took 4969.1 N s = m (v_in - v_out) to 1e-3; 18 cm plate,
+  stopped at 0.142 m (closed form within half a pixel), took 11538.5 N s. At 5 degrees to the face it glances,
+  nothing bored. The MBT duel still holds (stops inside the slice, 1362.81 N s, round retired).
+- Damage through `Bodies::edit`: deferred, reasons in the penetration-law section (joints lost, unrepresented
+  vehicle masks re-massed, no shell transfer of removed matter). Follow-up.
+- Next: the laser; build-web, publish and the GPU checks.
 - Known limits of step 2: the rest of the tick's path after a body hit is not flown; a round that enters matter
   first goes to `strike_wet`, which does not see any body beyond the matter; breakable body materials are treated
-  as unbreakable.
-- Stopped at the 22% weekly usage cap on 7 Nov. Restart from here.
+  as unbreakable (they have no `target_resistance_pa`). A bore follows one body id: a round leaving the hull into
+  the turret stops at the exit for the tick and bores the turret on the next.

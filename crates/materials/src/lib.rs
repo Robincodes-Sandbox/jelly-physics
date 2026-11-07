@@ -144,6 +144,11 @@ pub struct Material {
     /// Zero for `impact_pa`; nothing `impact_pa` never breaks is dug.
     #[serde(default)]
     pub crater_pa: f32,
+    /// Penetration (pixel-game-4#248): the dynamic target resistance a round's nose meets boring through a body of this,
+    /// Pa (Tate's R_t, the strength term of the Poncelet law the ground uses, impact.rs). Zero: a round does not bore
+    /// it, it stops or glances as on what nothing breaks.
+    #[serde(default)]
+    pub target_resistance_pa: f32,
     /// Sparks (pixel-game-4#206): the mean number of glowing flecks a 5.56 mm round (4 g at 900 m/s, 1620 J) throws
     /// when all its energy goes into this material; a strike spends a share of that and throws that share of these.
     /// Zero for what throws none (wood, soil, sand, snow, ice, every liquid).

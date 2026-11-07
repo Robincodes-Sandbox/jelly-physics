@@ -1,6 +1,7 @@
 use super::*;
+use crate::impact::{CD_SOLID, GROUND_AREA, poncelet_depth_m, poncelet_speed};
 use crate::{Cell, Flown, Play, Props, guns};
-use jp_bodies::{Bodies, MBT};
+use jp_bodies::{Bodies, Launch, MBT, Mask};
 use jp_materials::{Settings, Table};
 
 /// Open air, nothing in the matter, the bodies reached as the GPU shell reaches them (crates/webgpu/src/strike.rs).
@@ -118,6 +119,7 @@ fn a_round_gives_the_tank_it_meets_what_it_lost_and_its_own_nothing() {
         m.bodies.step(&w, &m.table, &settings, dt);
     }
     assert_eq!(hits, 1, "the round met the other tank once");
+    assert!(play.flight.rounds.is_empty(), "the main gun's round went through a whole MBT slice");
     assert_eq!(own, [0.0; 2], "the firing tank was struck by its own round");
     let mag = lost[0].hypot(lost[1]) * share;
     assert!(mag > 0.0);
@@ -188,4 +190,126 @@ fn a_blast_beside_a_tank_pushes_it_by_what_its_rays_hand_over() {
         last = mag;
         println!("charge at {x_m} m: {} rays, {mag:.2} N s to the tank, its slice {:.3}", out.body_rays, share * mag);
     }
+}
+
+/// Lanz-Odermatt's long-rod fit (longrods.ch/peneq.php, the equation image, read 7 Nov 2026), tungsten: `P / L = a /
+/// tanh(b0 + b1 L/D) sqrt(rho_p / rho_t) exp(-s^2 / v^2)`, `s^2 = (c0 + c1 BHN) BHN / rho_p`, rho kg/m3, v km/s.
+/// Fitted to 148 tests at 3.9 % standard deviation, for L/D from 4 and BHN 150 to 500.
+const LO_A: f32 = 0.921;
+const LO_B0: f32 = 0.283;
+const LO_B1: f32 = 0.0656;
+const LO_C0: f32 = 138.0;
+const LO_C1: f32 = -0.10;
+/// Sintered tungsten heavy alloy, kg/m3 (Lanz-Odermatt's own range for tungsten penetrators is 17 000 to 19 300).
+const TUNGSTEN_KG_M3: f32 = 17_600.0;
+/// Brinell hardness of rolled homogeneous armour, the middle of the fit's range.
+const RHA_BHN: f32 = 300.0;
+/// How far the bodies' law may stray from the fit: a rigid nose against an eroding rod (docs/plans/hits.md).
+const LO_BAND: f32 = 0.35;
+
+fn lanz_odermatt_m(l_m: f32, d_m: f32, v_m_s: f32, rho_t: f32) -> f32 {
+    let s2 = (LO_C0 + LO_C1 * RHA_BHN) * RHA_BHN / TUNGSTEN_KG_M3;
+    let v = v_m_s * 1e-3;
+    l_m * LO_A / (LO_B0 + LO_B1 * l_m / d_m).tanh() * (TUNGSTEN_KG_M3 / rho_t).sqrt() * (-s2 / (v * v)).exp()
+}
+
+/// The law a round bores a body by, with steel's own row (its density and `target_resistance_pa`) and nothing fitted
+/// for bodies, goes as deep into steel as Lanz-Odermatt's long-rod fit has tungsten rods go into armour, within the band.
+#[test]
+fn a_rod_bores_steel_as_deep_as_lanz_odermatt_within_the_band() {
+    let table = Table::builtin().unwrap();
+    let steel = Props::of(&table, table.id("steel").unwrap().0).unwrap();
+    assert!(steel.target_resistance_pa > 0.0);
+    let d_m = 0.025;
+    let calibre = std::f32::consts::FRAC_PI_4 * d_m * d_m;
+    for ld in [15.0f32, 25.0] {
+        for v in [1400.0f32, 1600.0, 1800.0] {
+            let mass = TUNGSTEN_KG_M3 * calibre * ld * d_m;
+            let ours = poncelet_depth_m(v, mass, calibre * GROUND_AREA, steel.density_kg_m3, steel.target_resistance_pa, CD_SOLID);
+            let fit = lanz_odermatt_m(ld * d_m, d_m, v, steel.density_kg_m3);
+            println!("L/D {ld} at {v} m/s: {:.0} mm against Lanz-Odermatt's {:.0} mm", ours * 1e3, fit * 1e3);
+            assert!((ours / fit - 1.0).abs() <= LO_BAND, "L/D {ld} at {v} m/s: {ours} m against {fit} m");
+        }
+    }
+}
+
+/// A steel plate `w_px` pixels thick (full: a placed body is drawn at its material's density), standing free at 3 m
+/// in open air at 1.5 cm pixels, and the main gun's round flying at it from 1 m along +x.
+fn plate(w_px: i32) -> (Open, Round, u32) {
+    let table = Table::builtin().unwrap();
+    let mut settings = Settings::builtin().unwrap();
+    (settings.pixel_size_m, settings.play_pixel_m, settings.gravity_m_s2) = (0.015, 0.015, 0.0);
+    let steel = table.id("steel").unwrap();
+    let mut bodies = Bodies::default();
+    let id = bodies.add(&table, &settings, Mask::filled(w_px, 60, steel, |_, _| 0), 3.0, 0.3, Launch::default()).unwrap();
+    bodies.step(&jp_world::World::default(), &table, &settings, 1.0 / 60.0);
+    let s = settings.pixel_size_m;
+    let mut play = Play::new(7).unwrap();
+    play.at_scale(10.0).unwrap();
+    let row = guns::index(&play.guns, "rifle").unwrap();
+    play.guns[row].spread_rad = 0.0;
+    play.fire(row, 1.0 / s, 0.75 / s, 0.0);
+    let mut r = play.flight.rounds[0].clone();
+    r.v = [r.v[0].hypot(r.v[1]), 0.0];
+    (Open { table, bodies, s }, r, id)
+}
+
+fn body_p(b: &Bodies, id: u32) -> [f64; 2] {
+    let (x, pose) = b.iter().find(|(x, _)| x.id == id).unwrap();
+    [x.mass.mass_kg * f64::from(pose.vx_m_s), x.mass.mass_kg * f64::from(pose.vy_m_s)]
+}
+
+/// The main gun's round over-matches a 6 cm plate: it leaves the far face along its line at the speed the law gives
+/// for 6 cm of steel (to 1e-3), the plate takes exactly the momentum it lost (to 1e-3), and in an 18 cm plate it stops
+/// at the law's closed-form depth (to a step), the plate taking all it had.
+#[test]
+fn the_main_gun_bores_a_plate_and_the_plate_takes_what_it_lost() {
+    let steel = {
+        let t = Table::builtin().unwrap();
+        Props::of(&t, t.id("steel").unwrap().0).unwrap()
+    };
+    for (w_px, through) in [(4, true), (12, false)] {
+        let (mut m, mut r, id) = plate(w_px);
+        let (v0, kg) = (r.v[0], r.mass_kg);
+        let area = std::f32::consts::FRAC_PI_4 * r.diameter_m * r.diameter_m * GROUND_AREA;
+        let before = body_p(&m.bodies, id);
+        let mut out = Strike::default();
+        let met = meet(&mut m, &mut Draws::new(3), &mut r, 1.0 / 60.0, &mut out).expect("the plate is met");
+        let after = body_p(&m.bodies, id);
+        let took = [after[0] - before[0], after[1] - before[1]];
+        let lost = [f64::from(kg * (v0 - r.v[0])), f64::from(kg * -r.v[1])];
+        assert!(met.taken && met.body == id);
+        for k in 0..2 {
+            assert!((took[k] - lost[k]).abs() <= 1e-3 * lost[0].abs(), "axis {k}: the plate took {} of {} N s", took[k], lost[k]);
+        }
+        let thick = w_px as f32 * m.s;
+        if through {
+            let law = poncelet_speed(v0, thick, kg, area, steel.density_kg_m3, steel.target_resistance_pa, CD_SOLID);
+            assert!(!met.stopped && (met.bored_m - thick).abs() <= 1e-4, "bored {} m of {thick}", met.bored_m);
+            assert!((r.v[0] / law - 1.0).abs() <= 1e-3 && r.v[1] == 0.0, "left at {:?} m/s, the law {law}", r.v);
+            assert!(r.x >= (3.0 + thick) / m.s, "it left the plate at {} px", r.x);
+        } else {
+            let depth = poncelet_depth_m(v0, kg, area, steel.density_kg_m3, steel.target_resistance_pa, CD_SOLID);
+            assert!(met.stopped && r.v == [0.0; 2]);
+            assert!((met.bored_m - depth).abs() <= m.s / 2.0, "stopped after {} m, the law {depth}", met.bored_m);
+        }
+        println!("{} cm plate: in at {v0:.0} m/s, out at {:.0}, bored {:.3} m, took {:.1} N s", thick * 100.0, r.v[0], met.bored_m, took[0]);
+    }
+}
+
+/// The same round meeting the plate's face at 5 degrees, under `GLANCE_DEG`, glances off it: nothing bored, the round
+/// turned away, and the plate still takes what it lost.
+#[test]
+fn a_round_glances_off_steel_it_meets_under_the_glance_angle() {
+    let (mut m, mut r, id) = plate(4);
+    let speed = r.v[0];
+    let a = 5.0f32.to_radians();
+    // Down the plate's left face, from above it, closing on it at 5 degrees.
+    (r.x, r.y, r.v) = (3.0 / m.s - 20.0 * a.tan() - 0.25, 1.1 / m.s, [speed * a.sin(), -speed * a.cos()]);
+    let before = body_p(&m.bodies, id);
+    let met = meet(&mut m, &mut Draws::new(3), &mut r, 1.0 / 60.0, &mut Strike::default()).expect("the face is met");
+    let after = body_p(&m.bodies, id);
+    assert!(!met.stopped && met.bored_m == 0.0, "{met:?}");
+    assert!(r.v[0] < 0.0, "turned away from the face: {:?}", r.v);
+    assert!((after[0] - before[0] - f64::from(met.p_ns[0])).abs() <= 1e-3 * f64::from(met.p_ns[0].abs()));
 }

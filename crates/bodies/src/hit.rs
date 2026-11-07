@@ -13,6 +13,9 @@ pub struct Hit {
     pub material: u16,
     /// Outward normal of the mask near the point, in the world; zero deep inside a solid run.
     pub normal: [f32; 2],
+    /// The mass the pixel carries over its cube, kg/m³: its represented units over s³, or for a mask without them the
+    /// body's mass over its pixels (a vehicle part's slice is given its mass, not drawn full; vehicle.rs).
+    pub kg_m3: f32,
 }
 
 /// How far around a pixel the normal looks for empty mask cells, pixels (the ground's normal uses the same reach,
@@ -37,7 +40,12 @@ impl Bodies {
         let n = nx.hypot(ny);
         let normal = if n > 0.0 { [(nx * p.cos - ny * p.sin) / n, (nx * p.sin + ny * p.cos) / n] } else { [0.0; 2] };
         let host = self.host_of(id);
-        Some(Hit { id, host, material: b.mask.at(u, v), normal })
+        let cube = f64::from(s).powi(3);
+        let kg = b.mask.units.as_ref().map_or_else(
+            || b.mass.mass_kg / b.mask.pixels().max(1) as f64,
+            |units| units.get((v * b.mask.w + u) as usize).map_or(0.0, |n| *n as f64 * crate::KG_PER_UNIT),
+        );
+        Some(Hit { id, host, material: b.mask.at(u, v), normal, kg_m3: (kg / cube) as f32 })
     }
 
     /// An impulse on body `id` at a world point, N s, applied now: the whole of what struck the whole object. A part of
