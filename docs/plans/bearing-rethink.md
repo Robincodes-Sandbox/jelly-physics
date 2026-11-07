@@ -7,7 +7,9 @@ back: what each pass ruled out, what the game needs, where pass 9 stands at the 
 ## Status
 
 - 7 Nov: steps 1 to 3 done (the table, the x2.5 numbers, the approaches). Recommendation: (b), the bearing lock.
-  First step being built behind `matter.bearing_lock`, default off.
+- 7 Nov: first step built behind `matter.bearing_lock`, default off (`lock.wgsl`). It holds one-piece footings dead
+  still at x1, x2.5 and x10 and is bit for bit with no body. It does not hold the tank: both tanks still go to the
+  floor, as under pass 9. Results and the next steps below.
 
 ## Every pass so far
 
@@ -143,4 +145,67 @@ zone), the release on fast cells, no hysteresis. Measured at x2.5, x10 and x1 ag
 
 ## First step: results
 
-(Pending.)
+Built: `crates/gpu/src/shaders/lock.wgsl` (foot, gate, cells, hold), a guard in `tiles.wgsl` `coefs` and
+`update.wgsl` `gradient` for a held face (`wf` negated), and the plumbing in `crates/gpu/src/lib.rs` (`lock`, three op
+lists: before the rhs, before the viscosity, after the friction). `GpuMatter::lock_reading()` reads back footing
+columns, holding columns and locked cells. Knob `LOCK=1` in plate, tanksand and heaptrace. Scripts and outputs in
+`docs/plans/bearing/rethink/` (`lock-runs.sh`, `punch.sh`, `lock-hash.sh`, `tank-quick.sh`); `-lockall` is the first
+variant, `-lock` the kept one. One run each.
+
+Two variants:
+
+- **lockall**: every face of a locked cell held. Each locked cell became an island tied to the ground by the anchor
+  alone, and with a vehicle on it the solve blew up: the toy tank thrown 2 m at 10.9 s (grain vmax 29.8 m/s at
+  0.8 s), the x10 tank vmax 73 m/s and to the floor.
+- **lock** (kept): only the faces between a locked and a free cell held, so the footing's block is one connected
+  pocket whose boundary doesn't move. No blasts of that size; single bodies a little less still.
+
+| | off | pass 9 (under) | lockall | lock (kept) |
+|---|---|---|---|---|
+| cases 33-bearing, x1 / x10 / x2.5 plate / x2.5 block | x2.5 both WRONG | x2.5 both WRONG | all PASS, 0.14 / 0.07 / 0.03 / 0.08 mm/s | all PASS, 0.18 / 0.13 / 0.24 / 0.19 mm/s |
+| plate 26 kPa x2.5, 30 s | 17.4 px, 8 mm/s | 0.83 px, stopped | 0.17 px, stopped | 0.15 px, stopped |
+| block 124 kPa x2.5, 30 s | to the floor | 43.7 px, 33 mm/s | 0.18 px, stopped | 0.67 px, creeping about 1 mm/s from 12 s, tilt 1.2 deg |
+| skid x2.5, 30 s | 4.5 px | 1.9 cm | 2.0 cm | 1.4 cm |
+| skid x10, 30 s | | 1.8 cm | 1.7 cm | 1.3 cm |
+| toy tank parked x2.5 | rock in 1.5 s | rock in about 3 s, vmax 5.4 | thrown, vmax 29.8 | rock (shoes -0.75 m) by 3 s, vmax 13.7 |
+| MBT parked x10 | | floor by about 18 s, vmax 5.2 | floor by 6.5 s, vmax 73 | floor (-3.0 m) by 12 s, vmax 26.9 |
+| punch steel B 6 px x1, 50 kPa, 20 s | to the floor (91 px) by 6 s | | | sinks 4.5 cm (3 px) in 0.6 s and stops; topples at 2.4 s (6 x 43 px) and lies on the surface |
+| sand heap, no body (heaptrace HASH=1) | | | | bit for bit with off |
+| ms/tick (x2.5 cases; four cases for the locks) | 8.05 to 8.74 | 9.56 to 9.70 | 8.15 to 9.66 | 8.19 to 8.82 |
+
+Read together:
+
+1. The lock does what (b) promised for a one-piece footing. The block at 124 kPa, which every pass so far let
+   through as quicksand, holds within a pixel at the game scale; Terzaghi's gate gives it about 412 kPa (B 1.5 m,
+   N_gamma 35), so holding it is the right answer, not a fudge. With no body it is exactly off.
+2. The edge-only lock lets the block creep and tilt slowly after 12 s. The free interior circulates inside the
+   held boundary. Holding every face fixes that but blows up vehicles. A middle (hold every face of a locked cell
+   whose neighbours are all locked or solid, and pin each locked cell's divergence row rather than the faces) is
+   the next variant to try.
+3. The gate passes the punch test: steel 6 px wide at 50 kPa, twice its surface capacity, sinks 3 px (Terzaghi with
+   the embedment says about 4) and stops, where off goes to the floor. A column 43 px tall on a 6 px footing then
+   falls over, which is the right thing for it to do.
+4. The vehicle is not held, and the lock makes its contact rougher (vmax 13.7 against 5.4 at x2.5). The probe
+   (`tank-x25-lockedge-probe.txt`) shows every footing column under the tank holding and up to 250 locked cells,
+   yet the shoes go to the rock and the stations carry 0.1 to 0.3 of their share. So the gate is not the problem;
+   what reaches the locked block is. Candidates, in the order I would test them:
+   - the stations are sub-cell punches (the toy's shoe is 0.67 px tall, the wheel radius 2.3 px, the pitch
+     4.7 px; the same for the MBT at x10), so the body faces the coupled solve sees are a few cells, and the column
+     mark under them is patchy;
+   - `loose_ground` in vehicle.rs puts horizontal impulses into the grains under the shoes every tick, including
+     deadbeat braking at throttle 0, which moves exactly the cells the lock wants still and unlocks them;
+   - the vehicle's coupling applies the matter's pushes as late kicks on CPU joints (Coupling.tick), so the stop
+     the locked rows give the body inside the solve isn't the stop the vehicle feels.
+   The lock with pass 9 under it (`tank-x25-lock-under.txt`, 15 s) is worse, not better: rock by 4 s, thrown at 9.9 s
+   (vmax 28.7). The two don't stack.
+5. That moves (a), the #258 footprint, from "worth doing later" to the complement for vehicles: a flat footprint of
+   joined tiles gives the lock a footing it can hold, the way it holds the skid (1.4 cm at x2.5, better than pass
+   9). The lock stays the mechanism for compact bodies.
+
+Next, in order:
+
+1. Vehicle diagnosis with the lock on: `loose_ground` off at throttle 0 (one run), then the stations' column marks
+   from `lock_reading()` per column.
+2. #258 footprint (a) on top of the lock, measured on the tank park at x2.5 and x10.
+3. The middle hold variant for the block's creep; hysteresis on the gate if chatter shows.
+

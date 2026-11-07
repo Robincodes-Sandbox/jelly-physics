@@ -1,0 +1,463 @@
+st  0.0 | +0.00  +0.00m   0 | +0.00  +0.00m   0 | +0.00  +0.00m   0 | +0.00  +0.00m   0 | +0.00  +0.00m   0 | +0.00  +0.00m   0 | +0.00  +0.00m   0 | hull +0.00   0 | sum +0.00
+lock  0.0 footing columns 0 holding 0 cells 0
+0.0 ph 0 x 27.05 y 5.119 vx 0.00 vy -0.08 shoes +0.003 rock_n 0 loose_n -0 t_n 0 vmax 0.0 belt 0.00 w 63900
+0.1 ph 0 x 27.05 y 5.074 vx 0.00 vy -0.76 shoes -0.111 rock_n 0 loose_n 28496 t_n 2282 vmax 1.6 belt 0.00 w 63900
+0.2 ph 0 x 27.05 y 4.974 vx 0.01 vy -1.23 shoes -0.229 rock_n 0 loose_n 19412 t_n -2170 vmax 2.0 belt 0.00 w 63900
+0.3 ph 0 x 27.03 y 4.887 vx -0.02 vy -1.32 shoes -0.352 rock_n 0 loose_n 37053 t_n -990 vmax 3.9 belt 0.00 w 63900
+0.4 ph 0 x 27.01 y 4.800 vx -0.05 vy -1.25 shoes -0.482 rock_n 0 loose_n 23864 t_n 6096 vmax 2.2 belt 0.00 w 63900
+st  0.5 | +0.76  -0.53m   3 | +0.35  -0.58m   3 | +0.69  -0.58m   2 | +0.33  -0.62m   2 | +0.42  -0.64m   2 | +0.44  -0.60m   2 | +0.38  -0.67m   4 | hull +6.89  10 | sum +1.46
+lock  0.5 footing columns 23 holding 23 cells 152
+0.5 ph 0 x 27.01 y 4.663 vx -0.01 vy -1.02 shoes -0.603 rock_n 0 loose_n 30632 t_n 4358 vmax 1.3 belt 0.00 w 63900
+0.6 ph 0 x 27.02 y 4.538 vx -0.02 vy -0.78 shoes -0.699 rock_n 0 loose_n 23373 t_n 15179 vmax 7.8 belt 0.00 w 63900
+0.7 ph 0 x 27.04 y 4.439 vx -0.06 vy -0.42 shoes -0.770 rock_n 0 loose_n 20491 t_n 13307 vmax 2.1 belt 0.00 w 63900
+0.8 ph 0 x 27.05 y 4.394 vx 0.04 vy -0.24 shoes -0.810 rock_n 0 loose_n 13783 t_n -8951 vmax 2.1 belt 0.00 w 63900
+0.9 ph 0 x 27.05 y 4.373 vx -0.01 vy -0.23 shoes -0.834 rock_n 0 loose_n 16101 t_n 4194 vmax 1.8 belt 0.00 w 63900
+st  1.0 | +0.19  -0.85m   3 | +0.08  -0.87m   3 | +0.29  -0.86m   2 | +0.08  -0.86m   2 | +0.28  -0.86m   3 | +0.11  -0.86m   2 | +0.41  -0.85m   4 | hull +6.81  21 | sum +1.18
+lock  1.0 footing columns 26 holding 26 cells 183
+1.0 ph 0 x 27.05 y 4.348 vx 0.01 vy -0.22 shoes -0.859 rock_n 0 loose_n 13246 t_n -1042 vmax 1.0 belt 0.00 w 63900
+1.1 ph 0 x 27.05 y 4.332 vx 0.01 vy -0.19 shoes -0.880 rock_n 0 loose_n 11896 t_n -1019 vmax 0.6 belt 0.00 w 63900
+1.2 ph 0 x 27.05 y 4.307 vx -0.01 vy -0.16 shoes -0.898 rock_n 0 loose_n 13011 t_n -5694 vmax 1.6 belt 0.00 w 63900
+1.3 ph 0 x 27.05 y 4.277 vx 0.03 vy -0.25 shoes -0.919 rock_n 0 loose_n 6362 t_n -4131 vmax 1.7 belt 0.00 w 63900
+1.4 ph 0 x 27.06 y 4.247 vx -0.00 vy -0.23 shoes -0.939 rock_n 0 loose_n 13737 t_n -2819 vmax 2.4 belt 0.00 w 63900
+st  1.5 | +0.41  -0.97m   5 | +0.23  -0.98m   3 | +0.06  -0.97m   0 | +0.10  -0.96m   2 | +0.13  -0.95m   3 | +0.12  -0.95m   2 | +0.36  -0.94m   4 | hull +5.40  19 | sum +0.97
+lock  1.5 footing columns 25 holding 25 cells 185
+1.5 ph 0 x 27.07 y 4.224 vx -0.00 vy -0.15 shoes -0.958 rock_n 0 loose_n 12919 t_n -8390 vmax 2.9 belt 0.00 w 63900
+1.6 ph 0 x 27.07 y 4.205 vx -0.10 vy -0.14 shoes -0.972 rock_n 0 loose_n 6907 t_n 4486 vmax 3.1 belt 0.00 w 63900
+1.7 ph 0 x 27.06 y 4.187 vx 0.02 vy 1.71 shoes -0.967 rock_n 0 loose_n 38450 t_n 24970 vmax 4.6 belt 0.00 w 63900
+1.8 ph 0 x 27.10 y 4.169 vx 0.03 vy -0.08 shoes -0.926 rock_n 0 loose_n 3454 t_n -2243 vmax 2.9 belt 0.00 w 63900
+1.9 ph 0 x 27.10 y 4.144 vx 0.01 vy -0.31 shoes -0.954 rock_n 0 loose_n 8105 t_n 5264 vmax 1.6 belt 0.00 w 63900
+st  2.0 | -0.26  -1.06m   5 | +0.26  -1.03m   2 | +0.06  -1.00m   3 | +0.03  -0.97m   2 | +0.18  -0.94m   1 | +0.05  -0.92m   2 | +0.21  -0.89m   4 | hull +5.48  18 | sum +0.86
+lock  2.0 footing columns 27 holding 27 cells 192
+2.0 ph 0 x 27.10 y 4.111 vx -0.04 vy -0.23 shoes -0.973 rock_n 0 loose_n 7257 t_n 4713 vmax 1.4 belt 0.00 w 63900
+2.1 ph 0 x 27.10 y 4.083 vx 0.03 vy -0.15 shoes -0.992 rock_n 0 loose_n 5970 t_n -3877 vmax 0.6 belt 0.00 w 63900
+2.2 ph 0 x 27.11 y 4.056 vx 0.01 vy -0.29 shoes -1.013 rock_n 0 loose_n 8533 t_n -5542 vmax 2.6 belt 0.00 w 63900
+2.3 ph 0 x 27.12 y 4.037 vx 0.01 vy -0.30 shoes -1.032 rock_n 0 loose_n 10214 t_n 6625 vmax 2.4 belt 0.00 w 63900
+2.4 ph 0 x 27.12 y 4.010 vx 0.13 vy -0.19 shoes -1.054 rock_n 0 loose_n 10355 t_n 6725 vmax 1.1 belt 0.00 w 63900
+st  2.5 | +0.74  -1.17m   4 | +0.28  -1.14m   2 | +0.05  -1.11m   2 | +0.24  -1.07m   3 | +0.05  -1.04m   2 | +0.18  -1.01m   3 | +0.12  -0.97m   4 | hull +10.08  15 | sum +1.68
+lock  2.5 footing columns 25 holding 25 cells 180
+2.5 ph 0 x 27.12 y 3.982 vx -0.00 vy -0.17 shoes -1.074 rock_n 0 loose_n 15166 t_n 9849 vmax 2.2 belt 0.00 w 63900
+2.6 ph 0 x 27.13 y 3.956 vx 0.03 vy -0.18 shoes -1.092 rock_n 0 loose_n 9385 t_n -6095 vmax 9.0 belt 0.00 w 63900
+2.7 ph 0 x 27.13 y 3.932 vx 0.07 vy -0.18 shoes -1.111 rock_n 0 loose_n 4873 t_n 3165 vmax 1.2 belt 0.00 w 63900
+2.8 ph 0 x 27.14 y 3.919 vx 0.03 vy -0.09 shoes -1.127 rock_n 0 loose_n 5708 t_n -3707 vmax 0.7 belt 0.00 w 63900
+2.9 ph 0 x 27.14 y 3.912 vx 0.02 vy -0.18 shoes -1.138 rock_n 0 loose_n 6780 t_n -4403 vmax 1.2 belt 0.00 w 63900
+st  3.0 | +0.12  -1.27m   4 | +0.06  -1.23m   1 | +0.29  -1.20m   2 | +0.21  -1.16m   3 | +0.16  -1.12m   2 | +0.09  -1.09m   2 | +0.05  -1.05m   3 | hull +3.11  18 | sum +0.58
+lock  3.0 footing columns 28 holding 28 cells 191
+3.0 ph 0 x 27.15 y 3.886 vx -0.02 vy -0.33 shoes -1.159 rock_n 0 loose_n 8939 t_n 5805 vmax 1.0 belt 0.00 w 63900
+3.1 ph 2 x 27.15 y 3.855 vx 0.11 vy -0.16 shoes -1.184 rock_n 0 loose_n 6171 t_n -4007 vmax 2.4 belt 0.00 w 63900
+3.2 ph 2 x 27.16 y 3.840 vx 0.09 vy -0.19 shoes -1.200 rock_n 0 loose_n 3171 t_n -2060 vmax 3.1 belt 0.00 w 63900
+3.3 ph 2 x 27.17 y 3.832 vx 0.02 vy -0.16 shoes -1.219 rock_n 0 loose_n 9053 t_n -4746 vmax 2.4 belt 0.00 w 63900
+3.4 ph 2 x 27.17 y 3.824 vx 0.09 vy -0.18 shoes -1.228 rock_n 0 loose_n 10216 t_n -6634 vmax 1.4 belt 0.00 w 63900
+st  3.5 | +0.62  -1.36m   6 | +0.12  -1.34m   2 | +0.01  -1.30m   4 | +0.08  -1.26m   2 | +0.26  -1.22m   2 | +0.28  -1.18m   3 | -0.06  -1.14m   3 | hull +5.11  21 | sum +0.92
+lock  3.5 footing columns 30 holding 30 cells 205
+3.5 ph 2 x 27.18 y 3.772 vx 0.01 vy -0.35 shoes -1.259 rock_n 0 loose_n 12261 t_n 2110 vmax 3.0 belt 0.00 w 63900
+3.6 ph 2 x 27.19 y 3.735 vx -0.01 vy -0.23 shoes -1.276 rock_n 0 loose_n 29156 t_n 3196 vmax 4.9 belt 0.00 w 63900
+3.7 ph 2 x 27.20 y 3.704 vx 0.14 vy -0.20 shoes -1.307 rock_n 0 loose_n 10593 t_n -6879 vmax 0.9 belt 0.00 w 63900
+3.8 ph 2 x 27.21 y 3.647 vx 0.03 vy -0.50 shoes -1.344 rock_n 0 loose_n 9482 t_n 6157 vmax 1.0 belt 0.00 w 63900
+3.9 ph 2 x 27.22 y 3.589 vx 0.03 vy -0.35 shoes -1.387 rock_n 0 loose_n 14937 t_n 4913 vmax 1.1 belt 0.00 w 63900
+st  4.0 | +0.36  -1.53m   3 | +0.22  -1.52m   2 | +0.08  -1.47m   3 | +0.04  -1.42m   2 | +0.02  -1.37m   1 | +0.27  -1.32m   4 | +0.36  -1.27m   4 | hull +8.53  22 | sum +1.41
+lock  4.0 footing columns 29 holding 29 cells 161
+4.0 ph 2 x 27.22 y 3.564 vx 0.08 vy -0.13 shoes -1.411 rock_n 0 loose_n 12320 t_n -8001 vmax 0.9 belt 0.00 w 63900
+4.1 ph 2 x 27.23 y 3.551 vx 0.06 vy -0.23 shoes -1.429 rock_n 0 loose_n 11830 t_n -7682 vmax 0.9 belt 0.00 w 63900
+4.2 ph 2 x 27.24 y 3.517 vx 0.02 vy -0.33 shoes -1.457 rock_n 0 loose_n 8480 t_n -5507 vmax 2.5 belt 0.00 w 63900
+4.3 ph 2 x 27.25 y 3.497 vx 0.09 vy -0.02 shoes -1.484 rock_n 0 loose_n 3691 t_n -2397 vmax 2.8 belt 0.00 w 63900
+4.4 ph 2 x 27.25 y 3.490 vx -0.06 vy -0.18 shoes -1.493 rock_n 0 loose_n 8140 t_n 5286 vmax 2.5 belt 0.00 w 63900
+st  4.5 | +0.26  -1.63m   5 | +0.78  -1.58m   3 | -0.04  -1.55m   3 | +0.23  -1.51m   2 | -0.09  -1.46m   2 | +1.09  -1.41m   3 | -1.02  -1.37m   5 | hull +0.59  22 | sum +0.26
+lock  4.5 footing columns 30 holding 30 cells 162
+4.5 ph 2 x 27.24 y 3.520 vx -0.10 vy -0.38 shoes -1.500 rock_n 0 loose_n 21658 t_n -14065 vmax 5.6 belt 0.00 w 63900
+4.6 ph 2 x 27.22 y 3.501 vx 0.01 vy -0.00 shoes -1.524 rock_n 0 loose_n 12206 t_n 7927 vmax 1.7 belt 0.00 w 63900
+4.7 ph 2 x 27.22 y 3.499 vx -0.15 vy -0.09 shoes -1.528 rock_n 0 loose_n 2290 t_n 1487 vmax 1.2 belt 0.00 w 63900
+4.8 ph 2 x 27.22 y 3.495 vx -0.01 vy -0.17 shoes -1.542 rock_n 0 loose_n 7358 t_n -3895 vmax 2.0 belt 0.00 w 63900
+4.9 ph 2 x 27.21 y 3.486 vx -0.07 vy -0.23 shoes -1.555 rock_n 0 loose_n 7240 t_n 4701 vmax 4.8 belt 0.00 w 63900
+st  5.0 | -0.09  -1.68m   4 | +0.30  -1.65m   2 | +0.43  -1.61m   2 | +0.19  -1.58m   2 | +0.27  -1.54m   2 | +0.27  -1.51m   3 | +0.72  -1.47m   6 | hull +2.68  24 | sum +0.68
+lock  5.0 footing columns 30 holding 30 cells 172
+5.0 ph 2 x 27.20 y 3.477 vx -0.08 vy -0.13 shoes -1.575 rock_n 0 loose_n 20013 t_n -11553 vmax 3.2 belt 0.00 w 63900
+5.1 ph 2 x 27.20 y 3.472 vx 0.01 vy -0.20 shoes -1.575 rock_n 0 loose_n 16006 t_n -1628 vmax 20.6 belt 0.00 w 63900
+5.2 ph 2 x 27.20 y 3.503 vx 0.28 vy 0.23 shoes -1.563 rock_n 0 loose_n 1828 t_n 1187 vmax 26.9 belt 0.00 w 63900
+5.3 ph 2 x 27.19 y 3.509 vx -0.02 vy -0.04 shoes -1.597 rock_n 0 loose_n 3320 t_n 2156 vmax 6.9 belt 0.00 w 63900
+5.4 ph 2 x 27.19 y 3.509 vx -0.00 vy -0.02 shoes -1.600 rock_n 0 loose_n 7334 t_n 3056 vmax 2.3 belt 0.00 w 63900
+st  5.5 | -0.03  -1.67m   4 | +0.28  -1.65m   2 | +0.34  -1.63m   3 | +0.32  -1.61m   2 | +0.04  -1.59m   2 | +0.06  -1.57m   3 | -0.21  -1.55m   6 | hull +7.18  25 | sum +1.14
+lock  5.5 footing columns 33 holding 33 cells 182
+5.5 ph 2 x 27.19 y 3.513 vx 0.00 vy -0.18 shoes -1.610 rock_n 0 loose_n 9449 t_n -2710 vmax 2.4 belt 0.00 w 63900
+5.6 ph 2 x 27.18 y 3.520 vx 0.01 vy -0.06 shoes -1.622 rock_n 0 loose_n 4147 t_n 2693 vmax 2.4 belt 0.00 w 63900
+5.7 ph 2 x 27.17 y 3.521 vx -0.00 vy -0.30 shoes -1.635 rock_n 0 loose_n 4757 t_n -3089 vmax 0.9 belt 0.00 w 63900
+5.8 ph 2 x 27.17 y 3.520 vx 0.13 vy -0.07 shoes -1.641 rock_n 0 loose_n 27955 t_n -3188 vmax 9.0 belt 0.00 w 63900
+5.9 ph 2 x 27.17 y 3.519 vx 0.09 vy -0.03 shoes -1.652 rock_n 0 loose_n 43445 t_n -6332 vmax 7.8 belt 0.00 w 63900
+st  6.0 | -0.03  -1.69m   3 | +0.11  -1.68m   2 | +0.20  -1.67m   2 | +0.08  -1.66m   2 | +0.14  -1.65m   2 | +0.11  -1.64m   2 | +0.14  -1.63m   4 | hull +7.30  26 | sum +1.15
+lock  6.0 footing columns 33 holding 33 cells 184
+6.0 ph 2 x 27.17 y 3.516 vx 0.01 vy -0.09 shoes -1.661 rock_n 0 loose_n 7130 t_n -4630 vmax 1.0 belt 0.00 w 63900
+6.1 ph 2 x 27.17 y 3.472 vx -0.11 vy -0.42 shoes -1.689 rock_n 0 loose_n 12934 t_n -8399 vmax 3.6 belt 0.00 w 63900
+6.2 ph 2 x 27.17 y 3.451 vx -0.04 vy 0.03 shoes -1.686 rock_n 0 loose_n 4396 t_n -2855 vmax 3.3 belt 0.00 w 63900
+6.3 ph 2 x 27.16 y 3.425 vx -0.33 vy -0.48 shoes -1.705 rock_n 0 loose_n 8557 t_n 5557 vmax 9.3 belt 0.00 w 63900
+6.4 ph 2 x 27.16 y 3.352 vx 0.02 vy -0.45 shoes -1.752 rock_n 0 loose_n 26561 t_n 11012 vmax 1.7 belt 0.00 w 63900
+st  6.5 | +0.21  -1.82m   3 | +0.17  -1.82m   2 | +0.10  -1.80m   1 | +0.05  -1.77m   3 | +0.13  -1.75m   2 | +0.15  -1.73m   2 | +0.32  -1.65m   4 | hull +6.24  30 | sum +1.05
+lock  6.5 footing columns 31 holding 31 cells 177
+6.5 ph 2 x 27.16 y 3.337 vx 0.14 vy -0.20 shoes -1.763 rock_n 0 loose_n 9938 t_n -6454 vmax 2.1 belt 0.00 w 63900
+6.6 ph 2 x 27.17 y 3.315 vx 0.01 vy -0.23 shoes -1.788 rock_n 0 loose_n 9811 t_n -2401 vmax 2.8 belt 0.00 w 63900
+6.7 ph 2 x 27.17 y 3.300 vx -0.04 vy -0.17 shoes -1.804 rock_n 0 loose_n 21448 t_n 9078 vmax 2.8 belt 0.00 w 63900
+6.8 ph 2 x 27.17 y 3.287 vx 0.11 vy -0.10 shoes -1.823 rock_n 0 loose_n 8707 t_n -5654 vmax 2.5 belt 0.00 w 63900
+6.9 ph 2 x 27.18 y 3.257 vx 0.17 vy -0.41 shoes -1.849 rock_n 0 loose_n 7736 t_n -5024 vmax 2.7 belt 0.00 w 63900
+st  7.0 | +0.43  -1.93m   4 | -0.41  -1.93m   2 | -0.04  -1.90m   4 | -0.02  -1.88m   2 | -0.03  -1.85m   2 | -0.07  -1.83m   3 | +0.38  -1.80m   5 | hull +2.11  24 | sum +0.34
+lock  7.0 footing columns 34 holding 34 cells 170
+7.0 ph 2 x 27.20 y 3.227 vx 0.22 vy -0.18 shoes -1.875 rock_n 0 loose_n 7520 t_n -4884 vmax 1.5 belt 0.00 w 63900
+7.1 ph 3 x 27.21 y 3.200 vx 0.12 vy -0.25 shoes -1.884 rock_n 0 loose_n 9750 t_n -6331 vmax 2.9 belt 0.00 w 63900
+7.2 ph 3 x 27.21 y 3.194 vx -0.06 vy -0.19 shoes -1.904 rock_n 0 loose_n 7297 t_n 3914 vmax 8.2 belt 0.00 w 63900
+7.3 ph 3 x 27.21 y 3.188 vx 0.02 vy -0.10 shoes -1.921 rock_n 0 loose_n 6530 t_n -4241 vmax 2.1 belt 0.00 w 63900
+7.4 ph 3 x 27.21 y 3.182 vx -0.02 vy -0.16 shoes -1.937 rock_n 0 loose_n 10350 t_n 4762 vmax 3.2 belt 0.00 w 63900
+st  7.5 | -0.12  -2.01m   4 | +0.01  -1.99m   1 | +0.13  -1.97m   3 | +0.03  -1.94m   2 | -0.24  -1.92m   2 | -0.13  -1.90m   2 | +0.10  -1.87m   4 | hull +5.89  34 | sum +0.81
+lock  7.5 footing columns 32 holding 32 cells 170
+7.5 ph 3 x 27.21 y 3.174 vx 0.00 vy -0.02 shoes -1.944 rock_n 0 loose_n 2397 t_n 1556 vmax 1.4 belt 0.00 w 63900
+7.6 ph 3 x 27.21 y 3.168 vx 0.04 vy -0.02 shoes -1.947 rock_n 0 loose_n 20597 t_n 9911 vmax 5.2 belt 0.00 w 63900
+7.7 ph 3 x 27.20 y 3.167 vx -0.05 vy -0.22 shoes -1.958 rock_n 0 loose_n 8628 t_n 5603 vmax 1.3 belt 0.00 w 63900
+7.8 ph 3 x 27.20 y 3.166 vx 0.00 vy -0.01 shoes -1.962 rock_n 0 loose_n 3832 t_n 575 vmax 2.9 belt 0.00 w 63900
+7.9 ph 3 x 27.20 y 3.162 vx 0.00 vy -0.01 shoes -1.965 rock_n 0 loose_n 6190 t_n 445 vmax 1.8 belt 0.00 w 63900
+st  8.0 | -0.04  -2.03m   3 | -0.01  -2.01m   0 | -0.00  -1.99m   3 | +0.02  -1.97m   2 | +0.10  -1.95m   2 | +0.09  -1.93m   2 | +0.09  -1.91m   4 | hull +6.75  27 | sum +1.00
+lock  8.0 footing columns 30 holding 30 cells 164
+8.0 ph 3 x 27.20 y 3.158 vx 0.00 vy -0.02 shoes -1.967 rock_n 0 loose_n 2731 t_n 186 vmax 0.8 belt 0.00 w 63900
+8.1 ph 3 x 27.20 y 3.156 vx 0.01 vy -0.01 shoes -1.969 rock_n 0 loose_n 3243 t_n 2088 vmax 0.7 belt 0.00 w 63900
+8.2 ph 3 x 27.20 y 3.154 vx -0.02 vy -0.00 shoes -1.971 rock_n 0 loose_n 1886 t_n 1225 vmax 1.1 belt 0.00 w 63900
+8.3 ph 3 x 27.20 y 3.148 vx 0.01 vy -0.02 shoes -1.973 rock_n 0 loose_n 2935 t_n 961 vmax 1.1 belt 0.00 w 63900
+8.4 ph 3 x 27.20 y 3.148 vx -0.00 vy -0.00 shoes -1.975 rock_n 0 loose_n 7365 t_n -904 vmax 1.5 belt 0.00 w 63900
+st  8.5 | +0.07  -2.04m   3 | +0.08  -2.02m   2 | +0.24  -2.00m   2 | +0.23  -1.98m   2 | +0.24  -1.96m   2 | +0.03  -1.93m   1 | +0.09  -1.91m   3 | hull +6.22  23 | sum +1.03
+lock  8.5 footing columns 29 holding 29 cells 125
+8.5 ph 3 x 27.20 y 3.145 vx 0.01 vy -0.00 shoes -1.976 rock_n 0 loose_n 8843 t_n 4982 vmax 1.1 belt 0.00 w 63900
+8.6 ph 3 x 27.20 y 3.142 vx -0.00 vy -0.01 shoes -1.978 rock_n 0 loose_n 2676 t_n 1738 vmax 1.1 belt 0.00 w 63900
+8.7 ph 3 x 27.20 y 3.140 vx 0.01 vy -0.01 shoes -1.979 rock_n 0 loose_n 4548 t_n -2954 vmax 0.8 belt 0.00 w 63900
+8.8 ph 3 x 27.21 y 3.141 vx -0.02 vy 0.04 shoes -1.979 rock_n 0 loose_n 7840 t_n 649 vmax 2.1 belt 0.00 w 63900
+8.9 ph 3 x 27.20 y 3.140 vx 0.01 vy -0.02 shoes -1.981 rock_n 0 loose_n 4418 t_n -1167 vmax 1.4 belt 0.00 w 63900
+st  9.0 | +0.09  -2.04m   2 | +0.14  -2.02m   2 | +0.18  -2.00m   3 | +0.08  -1.98m   2 | +0.09  -1.96m   2 | +0.22  -1.94m   3 | +0.10  -1.92m   1 | hull +6.12  24 | sum +1.00
+lock  9.0 footing columns 31 holding 31 cells 162
+9.0 ph 3 x 27.20 y 3.139 vx -0.01 vy -0.01 shoes -1.982 rock_n 0 loose_n 8254 t_n -3943 vmax 0.8 belt 0.00 w 63900
+9.1 ph 3 x 27.20 y 3.139 vx -0.00 vy -0.00 shoes -1.983 rock_n 0 loose_n 6493 t_n -819 vmax 1.0 belt 0.00 w 63900
+9.2 ph 3 x 27.21 y 3.119 vx 0.18 vy -0.21 shoes -1.996 rock_n 0 loose_n 4029 t_n -2616 vmax 0.9 belt 0.00 w 63900
+9.3 ph 3 x 27.21 y 3.119 vx -0.12 vy -0.13 shoes -2.008 rock_n 0 loose_n 13110 t_n 230 vmax 1.0 belt 0.00 w 63900
+9.4 ph 3 x 27.20 y 3.115 vx 0.03 vy 0.03 shoes -2.008 rock_n 0 loose_n 66227 t_n 4839 vmax 7.5 belt 0.00 w 63900
+st  9.5 | +0.11  -2.08m   2 | +0.13  -2.07m   1 | -0.01  -2.06m   3 | +0.37  -2.05m   2 | +0.29  -2.04m   1 | +0.08  -2.03m   3 | +0.26  -2.02m   6 | hull +3.60  26 | sum +0.69
+lock  9.5 footing columns 32 holding 32 cells 111
+9.5 ph 3 x 27.20 y 3.126 vx -0.05 vy -0.46 shoes -2.048 rock_n 0 loose_n 11276 t_n 7323 vmax 2.4 belt 0.00 w 63900
+9.6 ph 3 x 27.19 y 3.122 vx 0.10 vy -0.49 shoes -2.099 rock_n 0 loose_n 14417 t_n -9362 vmax 1.4 belt 0.00 w 63900
+9.7 ph 3 x 27.18 y 3.121 vx 0.04 vy -0.03 shoes -2.123 rock_n 0 loose_n 4223 t_n -2742 vmax 1.4 belt 0.00 w 63900
+9.8 ph 3 x 27.18 y 3.112 vx 0.06 vy -0.38 shoes -2.143 rock_n 0 loose_n 5002 t_n 3248 vmax 3.4 belt 0.00 w 63900
+9.9 ph 3 x 27.17 y 3.136 vx 0.01 vy -0.07 shoes -2.145 rock_n 0 loose_n 8798 t_n 5713 vmax 1.7 belt 0.00 w 63900
+st 10.0 | +0.09  -2.12m   2 | -0.08  -2.13m   2 | +0.13  -2.15m   2 | +0.09  -2.16m   3 | +0.22  -2.17m   3 | +0.08  -2.19m   2 | -0.20  -2.20m   4 | hull +3.73  27 | sum +0.58
+lock 10.0 footing columns 33 holding 33 cells 129
+10.0 ph 3 x 27.17 y 3.128 vx -0.04 vy -0.22 shoes -2.160 rock_n 0 loose_n 5563 t_n 3613 vmax 2.2 belt 0.00 w 63900
+10.1 ph 3 x 27.16 y 3.123 vx -0.04 vy -0.38 shoes -2.185 rock_n 0 loose_n 7429 t_n 4825 vmax 2.2 belt 0.00 w 63900
+10.2 ph 3 x 27.14 y 3.131 vx 0.16 vy -0.21 shoes -2.194 rock_n 0 loose_n 34236 t_n 22233 vmax 7.7 belt 0.00 w 63900
+10.3 ph 3 x 27.13 y 3.144 vx 0.01 vy -0.27 shoes -2.236 rock_n 0 loose_n 10948 t_n -7110 vmax 3.5 belt 0.00 w 63900
+10.4 ph 3 x 27.12 y 3.139 vx 0.02 vy -0.45 shoes -2.274 rock_n 0 loose_n 8192 t_n 5320 vmax 2.9 belt 0.00 w 63900
+st 10.5 | -0.15  -2.17m   5 | -0.58  -2.20m   3 | -0.09  -2.25m   2 | +0.03  -2.29m   3 | +0.27  -2.33m   2 | +0.10  -2.37m   2 | -0.34  -2.41m   2 | hull +7.33  28 | sum +0.94
+lock 10.5 footing columns 34 holding 34 cells 110
+10.5 ph 3 x 27.11 y 3.126 vx 0.05 vy 0.03 shoes -2.288 rock_n 0 loose_n 3685 t_n -2393 vmax 1.8 belt 0.00 w 63900
+10.6 ph 3 x 27.11 y 3.119 vx -0.12 vy -0.02 shoes -2.292 rock_n 0 loose_n 2578 t_n -1674 vmax 3.7 belt 0.00 w 63900
+10.7 ph 3 x 27.10 y 3.104 vx 0.05 vy 0.08 shoes -2.291 rock_n 0 loose_n 54339 t_n 19105 vmax 7.4 belt 0.00 w 63900
+10.8 ph 3 x 27.10 y 3.069 vx -0.11 vy -0.46 shoes -2.316 rock_n 0 loose_n 18817 t_n 12220 vmax 3.1 belt 0.00 w 63900
+10.9 ph 3 x 27.11 y 2.982 vx 0.02 vy -0.44 shoes -2.362 rock_n 0 loose_n 11748 t_n 7629 vmax 5.0 belt 0.00 w 63900
+st 11.0 | +0.46  -2.34m   3 | +0.24  -2.37m   2 | +0.10  -2.39m   2 | -0.24  -2.41m   2 | -0.04  -2.42m   1 | +0.16  -2.44m   2 | -1.30  -2.46m   2 | hull +5.51  30 | sum +0.70
+lock 11.0 footing columns 33 holding 33 cells 111
+11.0 ph 3 x 27.12 y 2.897 vx -0.14 vy -0.35 shoes -2.405 rock_n 0 loose_n 8797 t_n 5713 vmax 3.2 belt 0.00 w 63900
+11.1 ph 3 x 27.11 y 2.883 vx -0.11 vy -0.08 shoes -2.423 rock_n 0 loose_n 11187 t_n 7265 vmax 10.9 belt 0.00 w 63900
+11.2 ph 3 x 27.09 y 2.902 vx -0.40 vy 0.08 shoes -2.425 rock_n 0 loose_n 30466 t_n 19785 vmax 3.8 belt 0.00 w 63900
+11.3 ph 3 x 27.07 y 2.899 vx -0.00 vy -0.59 shoes -2.422 rock_n 0 loose_n 15800 t_n -10261 vmax 12.8 belt 0.00 w 63900
+11.4 ph 3 x 27.05 y 2.890 vx -0.08 vy -0.40 shoes -2.498 rock_n 0 loose_n 9057 t_n 5882 vmax 5.7 belt 0.00 w 63900
+st 11.5 | +0.22  -2.39m   4 | -0.06  -2.32m   4 | +0.83  -2.41m   2 | -0.14  -2.50m   3 | -1.38  -2.53m   3 | +0.13  -2.55m   2 | +0.11  -2.59m   4 | hull -1.50  29 | sum -0.26
+lock 11.5 footing columns 29 holding 29 cells 66
+11.5 ph 3 x 27.05 y 2.878 vx 0.10 vy 0.10 shoes -2.470 rock_n 0 loose_n 11616 t_n -7544 vmax 6.5 belt 0.00 w 63900
+11.6 ph 3 x 27.05 y 2.764 vx -0.12 vy -0.94 shoes -2.545 rock_n 0 loose_n 44192 t_n 28698 vmax 7.5 belt 0.00 w 63900
+11.7 ph 3 x 27.09 y 2.536 vx -0.05 vy -1.21 shoes -2.680 rock_n 0 loose_n 31001 t_n -5002 vmax 2.4 belt 0.00 w 63900
+11.8 ph 3 x 27.14 y 2.320 vx -0.08 vy -0.91 shoes -2.784 rock_n 0 loose_n 25988 t_n 16877 vmax 5.2 belt 0.00 w 63900
+11.9 ph 3 x 27.17 y 2.145 vx -0.30 vy -0.56 shoes -2.902 rock_n 0 loose_n 1192 t_n 774 vmax 3.0 belt 0.00 w 63900
+st 12.0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -2.97m   0 | +0.00  -2.93m   0 | +0.00  -2.89m   0 | +0.00  -2.85m   0 | -0.41  -2.80m   2 | hull +4.49  30 | sum +0.58
+lock 12.0 footing columns 20 holding 20 cells 97
+12.0 ph 3 x 27.18 y 2.089 vx 0.01 vy -0.02 shoes -2.924 rock_n 8511 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+12.1 ph 3 x 27.18 y 2.091 vx 0.01 vy -0.02 shoes -2.926 rock_n 8422 loose_n 5411 t_n 389 vmax 2.1 belt 0.00 w 63900
+12.2 ph 3 x 27.17 y 2.099 vx 0.03 vy -0.02 shoes -2.923 rock_n 7135 loose_n 5062 t_n -3288 vmax 3.8 belt 0.00 w 63900
+12.3 ph 3 x 27.17 y 2.099 vx -0.06 vy -0.00 shoes -2.923 rock_n 6636 loose_n -0 t_n 0 vmax 14.3 belt 0.00 w 63900
+12.4 ph 3 x 27.17 y 2.105 vx 0.17 vy -0.15 shoes -2.931 rock_n 7384 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 63900
+st 12.5 | +0.14  -3.01m   3 | +0.00  -3.01m   0 | +0.00  -2.99m   0 | +0.00  -2.96m   0 | +0.00  -2.93m   0 | +0.00  -2.89m   0 | +0.01  -2.86m   0 | hull +3.96  28 | sum +0.59
+lock 12.5 footing columns 19 holding 19 cells 56
+12.5 ph 3 x 27.16 y 2.102 vx -0.05 vy -0.05 shoes -2.950 rock_n 8933 loose_n 87 t_n 56 vmax 3.6 belt 0.00 w 63900
+12.6 ph 3 x 27.20 y 2.070 vx 0.32 vy -0.80 shoes -2.990 rock_n 38386 loose_n 1203 t_n -781 vmax 2.3 belt 0.00 w 63900
+12.7 ph 3 x 27.19 y 2.109 vx 0.17 vy -0.22 shoes -3.003 rock_n 47875 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+12.8 ph 3 x 27.19 y 2.120 vx 0.03 vy 0.03 shoes -3.002 rock_n 47264 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 63900
+12.9 ph 3 x 27.19 y 2.129 vx 0.01 vy 0.09 shoes -3.002 rock_n 50385 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+st 13.0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.01  -3.00m   1 | hull +2.67  31 | sum +0.38
+lock 13.0 footing columns 19 holding 19 cells 66
+13.0 ph 3 x 27.19 y 2.143 vx 0.02 vy 0.08 shoes -3.001 rock_n 40458 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+13.1 ph 3 x 27.19 y 2.153 vx -0.03 vy 0.07 shoes -3.000 rock_n 34410 loose_n -0 t_n 0 vmax 6.5 belt 0.00 w 63900
+13.2 ph 3 x 27.19 y 2.165 vx 0.05 vy 0.01 shoes -3.001 rock_n 37895 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 63900
+13.3 ph 3 x 27.19 y 2.172 vx -0.03 vy 0.08 shoes -3.000 rock_n 34133 loose_n -0 t_n 0 vmax 2.6 belt 0.00 w 63900
+13.4 ph 3 x 27.19 y 2.180 vx -0.01 vy 0.06 shoes -3.000 rock_n 36350 loose_n -0 t_n 0 vmax 4.9 belt 0.00 w 63900
+st 13.5 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | -0.06  -3.00m   1 | hull +3.09  28 | sum +0.43
+lock 13.5 footing columns 14 holding 14 cells 50
+13.5 ph 3 x 27.19 y 2.188 vx -0.04 vy 0.00 shoes -3.000 rock_n 34303 loose_n -0 t_n 0 vmax 4.0 belt 0.00 w 63900
+13.6 ph 3 x 27.19 y 2.190 vx -0.02 vy -0.06 shoes -3.000 rock_n 31783 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+13.7 ph 3 x 27.19 y 2.193 vx 0.03 vy 0.05 shoes -3.000 rock_n 36699 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 63900
+13.8 ph 3 x 27.19 y 2.196 vx 0.02 vy -0.05 shoes -2.999 rock_n 35210 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 63900
+13.9 ph 3 x 27.19 y 2.203 vx 0.03 vy 0.04 shoes -2.999 rock_n 34743 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+st 14.0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.39  -3.00m   0 | hull +4.49  29 | sum +0.70
+lock 14.0 footing columns 15 holding 15 cells 46
+14.0 ph 3 x 27.19 y 2.209 vx 0.02 vy 0.05 shoes -2.998 rock_n 33224 loose_n -0 t_n 0 vmax 2.7 belt 0.00 w 63900
+14.1 ph 3 x 27.19 y 2.215 vx 0.01 vy 0.06 shoes -2.996 rock_n 25400 loose_n 13406 t_n -645 vmax 6.9 belt 0.00 w 63900
+14.2 ph 3 x 27.19 y 2.224 vx 0.03 vy -0.03 shoes -2.996 rock_n 28377 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+14.3 ph 3 x 27.19 y 2.178 vx 0.16 vy -0.16 shoes -2.999 rock_n 50906 loose_n -0 t_n 0 vmax 2.5 belt 0.00 w 63900
+14.4 ph 3 x 27.19 y 2.185 vx -0.02 vy 0.05 shoes -2.998 rock_n 40715 loose_n -0 t_n 0 vmax 3.7 belt 0.00 w 63900
+st 14.5 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +1.73  -2.98m   0 | hull +1.24  26 | sum +0.42
+lock 14.5 footing columns 17 holding 17 cells 48
+14.5 ph 3 x 27.19 y 2.177 vx 0.07 vy -0.16 shoes -2.997 rock_n 39148 loose_n -0 t_n 0 vmax 9.0 belt 0.00 w 63900
+14.6 ph 3 x 27.19 y 2.183 vx 0.04 vy 0.02 shoes -2.999 rock_n 35970 loose_n -0 t_n 0 vmax 2.9 belt 0.00 w 63900
+14.7 ph 3 x 27.19 y 2.195 vx 0.06 vy 0.06 shoes -2.998 rock_n 37137 loose_n -0 t_n 0 vmax 3.1 belt 0.00 w 63900
+14.8 ph 3 x 27.19 y 2.188 vx -0.09 vy 0.09 shoes -3.001 rock_n 29569 loose_n -0 t_n 0 vmax 4.0 belt 0.00 w 63900
+14.9 ph 3 x 27.19 y 2.191 vx 0.04 vy 0.01 shoes -3.001 rock_n 26383 loose_n -0 t_n 0 vmax 4.4 belt 0.00 w 63900
+st 15.0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | -0.05  -3.00m   3 | hull -1.34  26 | sum -0.20
+lock 15.0 footing columns 16 holding 16 cells 42
+15.0 ph 3 x 27.20 y 2.180 vx -0.05 vy 0.01 shoes -3.001 rock_n 24909 loose_n -0 t_n 0 vmax 5.0 belt 0.00 w 63900
+15.1 ph 3 x 27.20 y 2.179 vx 0.00 vy 0.06 shoes -3.001 rock_n 23573 loose_n 862 t_n 153 vmax 3.0 belt 0.00 w 63900
+15.2 ph 3 x 27.20 y 2.184 vx -0.02 vy 0.08 shoes -3.000 rock_n 21856 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 63900
+15.3 ph 3 x 27.20 y 2.186 vx -0.01 vy 0.07 shoes -2.999 rock_n 18235 loose_n -0 t_n 0 vmax 3.8 belt 0.00 w 63900
+15.4 ph 3 x 27.20 y 2.186 vx -0.02 vy 0.03 shoes -2.997 rock_n 14869 loose_n 211 t_n -137 vmax 1.5 belt 0.00 w 63900
+st 15.5 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | +0.00  -2.99m   0 | -0.10  -2.98m   1 | hull +2.93  30 | sum +0.40
+lock 15.5 footing columns 16 holding 16 cells 52
+15.5 ph 3 x 27.20 y 2.185 vx -0.02 vy -0.01 shoes -2.996 rock_n 11112 loose_n -0 t_n 0 vmax 3.1 belt 0.00 w 63900
+15.6 ph 3 x 27.20 y 2.185 vx -0.01 vy 0.01 shoes -2.995 rock_n 11392 loose_n 2269 t_n -1474 vmax 3.3 belt 0.00 w 63900
+15.7 ph 3 x 27.20 y 2.189 vx 0.01 vy 0.02 shoes -2.994 rock_n 10888 loose_n 748 t_n 173 vmax 1.9 belt 0.00 w 63900
+15.8 ph 3 x 27.20 y 2.190 vx -0.02 vy 0.04 shoes -2.993 rock_n 10879 loose_n -0 t_n 0 vmax 6.0 belt 0.00 w 63900
+15.9 ph 3 x 27.20 y 2.191 vx 0.01 vy -0.00 shoes -2.993 rock_n 10578 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 63900
+st 16.0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | +0.00  -2.99m   0 | +0.00  -2.98m   0 | +0.51  -2.97m   0 | hull +6.12  31 | sum +0.95
+lock 16.0 footing columns 17 holding 17 cells 44
+16.0 ph 3 x 27.20 y 2.191 vx 0.01 vy 0.03 shoes -2.991 rock_n 7154 loose_n 4602 t_n 1310 vmax 3.4 belt 0.00 w 63900
+16.1 ph 3 x 27.19 y 2.200 vx -0.02 vy -0.02 shoes -2.991 rock_n 7187 loose_n 10631 t_n -3391 vmax 5.2 belt 0.00 w 63900
+16.2 ph 3 x 27.19 y 2.195 vx -0.01 vy -0.04 shoes -2.995 rock_n 11290 loose_n 833 t_n 541 vmax 2.1 belt 0.00 w 63900
+16.3 ph 3 x 27.19 y 2.196 vx -0.06 vy -0.02 shoes -2.994 rock_n 5968 loose_n 4817 t_n -3128 vmax 2.0 belt 0.00 w 63900
+16.4 ph 3 x 27.21 y 2.089 vx -0.00 vy 0.05 shoes -2.991 rock_n 22377 loose_n 2502 t_n -1625 vmax 2.1 belt 0.00 w 63900
+st 16.5 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -2.99m   0 | +0.00  -2.97m   0 | +0.03  -2.95m   0 | hull +3.86  29 | sum +0.56
+lock 16.5 footing columns 14 holding 14 cells 41
+16.5 ph 3 x 27.21 y 2.102 vx 0.04 vy 0.05 shoes -2.990 rock_n 19969 loose_n 267 t_n -174 vmax 1.6 belt 0.00 w 63900
+16.6 ph 3 x 27.21 y 2.110 vx 0.01 vy 0.04 shoes -2.988 rock_n 18696 loose_n 794 t_n 79 vmax 2.0 belt 0.00 w 63900
+16.7 ph 3 x 27.21 y 2.112 vx 0.02 vy 0.04 shoes -2.988 rock_n 18789 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 63900
+16.8 ph 3 x 27.20 y 2.124 vx 0.03 vy 0.05 shoes -2.987 rock_n 14450 loose_n 959 t_n -431 vmax 1.7 belt 0.00 w 63900
+16.9 ph 3 x 27.20 y 2.131 vx 0.03 vy 0.03 shoes -2.987 rock_n 14228 loose_n -0 t_n 0 vmax 3.2 belt 0.00 w 63900
+st 17.0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.98m   0 | +0.00  -2.97m   0 | -0.12  -2.94m   1 | hull +5.36  30 | sum +0.75
+lock 17.0 footing columns 14 holding 14 cells 33
+17.0 ph 3 x 27.20 y 2.137 vx 0.04 vy 0.02 shoes -2.987 rock_n 14131 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+17.1 ph 3 x 27.20 y 2.144 vx 0.00 vy 0.02 shoes -2.987 rock_n 12994 loose_n -0 t_n 0 vmax 2.8 belt 0.00 w 63900
+17.2 ph 3 x 27.20 y 2.145 vx -0.07 vy 0.06 shoes -2.986 rock_n 13378 loose_n 736 t_n -478 vmax 1.3 belt 0.00 w 63900
+17.3 ph 3 x 27.20 y 2.147 vx 0.04 vy 0.04 shoes -2.983 rock_n 12425 loose_n 11657 t_n 1162 vmax 7.4 belt 0.00 w 63900
+17.4 ph 3 x 27.20 y 2.150 vx 0.01 vy 0.02 shoes -2.984 rock_n 12394 loose_n 80 t_n 4 vmax 1.2 belt 0.00 w 63900
+st 17.5 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | +0.00  -2.98m   0 | +0.00  -2.96m   0 | -0.00  -2.94m   0 | hull +3.72  28 | sum +0.53
+lock 17.5 footing columns 15 holding 15 cells 46
+17.5 ph 3 x 27.20 y 2.153 vx 0.04 vy 0.00 shoes -2.983 rock_n 11770 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+17.6 ph 3 x 27.22 y 2.144 vx -0.01 vy 0.03 shoes -2.947 rock_n 12205 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+17.7 ph 3 x 27.22 y 2.140 vx 0.00 vy 0.03 shoes -2.980 rock_n 12685 loose_n 1328 t_n 125 vmax 1.3 belt 0.00 w 63900
+17.8 ph 3 x 27.22 y 2.146 vx 0.01 vy 0.04 shoes -2.982 rock_n 12256 loose_n 72 t_n -35 vmax 1.5 belt 0.00 w 63900
+17.9 ph 3 x 27.22 y 2.150 vx 0.00 vy 0.04 shoes -2.981 rock_n 12194 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+st 18.0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | +0.00  -2.97m   0 | +0.00  -2.95m   0 | -0.13  -2.94m   0 | hull +5.20  31 | sum +0.72
+lock 18.0 footing columns 15 holding 15 cells 32
+18.0 ph 3 x 27.22 y 2.156 vx 0.00 vy 0.02 shoes -2.980 rock_n 8363 loose_n -0 t_n 0 vmax 3.1 belt 0.00 w 63900
+18.1 ph 3 x 27.22 y 2.155 vx -0.01 vy 0.08 shoes -2.952 rock_n 8837 loose_n 10150 t_n 6591 vmax 3.5 belt 0.00 w 63900
+18.2 ph 3 x 27.22 y 2.156 vx 0.03 vy 0.04 shoes -2.970 rock_n 8469 loose_n 3881 t_n -1370 vmax 2.0 belt 0.00 w 63900
+18.3 ph 3 x 27.22 y 2.152 vx 0.02 vy 0.03 shoes -2.978 rock_n 9193 loose_n 2466 t_n -197 vmax 3.5 belt 0.00 w 63900
+18.4 ph 3 x 27.22 y 2.151 vx 0.00 vy 0.00 shoes -2.980 rock_n 9315 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+st 18.5 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | +0.00  -2.97m   0 | +0.00  -2.96m   0 | -0.34  -2.94m   4 | hull +6.40  30 | sum +0.86
+lock 18.5 footing columns 16 holding 16 cells 32
+18.5 ph 3 x 27.22 y 2.157 vx -0.01 vy 0.03 shoes -2.981 rock_n 8272 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+18.6 ph 3 x 27.22 y 2.157 vx 0.00 vy 0.01 shoes -2.980 rock_n 8290 loose_n 28 t_n 5 vmax 1.3 belt 0.00 w 63900
+18.7 ph 3 x 27.22 y 2.156 vx -0.01 vy -0.00 shoes -2.980 rock_n 8534 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+18.8 ph 3 x 27.22 y 2.154 vx 0.00 vy 0.02 shoes -2.979 rock_n 8703 loose_n 4932 t_n 528 vmax 3.2 belt 0.00 w 63900
+18.9 ph 3 x 27.22 y 2.156 vx 0.01 vy 0.01 shoes -2.978 rock_n 8141 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 63900
+st 19.0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | +0.00  -2.97m   0 | +0.00  -2.95m   0 | -0.46  -2.94m   1 | hull +4.76  28 | sum +0.61
+lock 19.0 footing columns 11 holding 11 cells 20
+19.0 ph 3 x 27.22 y 2.155 vx -0.01 vy -0.00 shoes -2.980 rock_n 8694 loose_n -0 t_n 0 vmax 3.1 belt 0.00 w 63900
+19.1 ph 3 x 27.22 y 2.156 vx 0.05 vy -0.00 shoes -2.980 rock_n 8993 loose_n 8804 t_n -2413 vmax 4.2 belt 0.00 w 63900
+19.2 ph 3 x 27.22 y 2.158 vx -0.01 vy 0.01 shoes -2.980 rock_n 8253 loose_n 2646 t_n 1718 vmax 1.8 belt 0.00 w 63900
+19.3 ph 3 x 27.24 y 2.075 vx -0.06 vy -0.42 shoes -2.982 rock_n 22288 loose_n 678 t_n 235 vmax 1.5 belt 0.00 w 63900
+19.4 ph 3 x 27.23 y 2.094 vx 0.90 vy -1.63 shoes -3.004 rock_n 75364 loose_n -0 t_n 0 vmax 3.8 belt 0.00 w 63900
+st 19.5 | +0.00  -3.00m   1 | +0.02  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   1 | hull +17.44  27 | sum +2.49
+lock 19.5 footing columns 15 holding 15 cells 48
+19.5 ph 3 x 27.23 y 2.069 vx -0.30 vy -0.07 shoes -2.997 rock_n 99051 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+19.6 ph 3 x 27.24 y 2.053 vx 0.05 vy 0.20 shoes -2.999 rock_n 82775 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+19.7 ph 3 x 27.24 y 2.060 vx -0.02 vy 0.16 shoes -3.000 rock_n 76905 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 63900
+19.8 ph 3 x 27.24 y 2.075 vx 0.02 vy 0.19 shoes -3.000 rock_n 68836 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+19.9 ph 3 x 27.24 y 2.091 vx -0.00 vy 0.13 shoes -3.000 rock_n 62969 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 63900
+st 20.0 | +0.00  -3.00m   1 | -0.01  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | hull -0.36  22 | sum -0.05
+lock 20.0 footing columns 11 holding 11 cells 29
+20.0 ph 3 x 27.24 y 2.096 vx -0.04 vy 0.07 shoes -3.001 rock_n 61250 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+20.1 ph 3 x 27.24 y 2.103 vx -0.01 vy 0.12 shoes -3.001 rock_n 57955 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+20.2 ph 3 x 27.24 y 2.112 vx -0.00 vy 0.07 shoes -3.001 rock_n 54976 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+20.3 ph 3 x 27.24 y 2.118 vx -0.00 vy 0.06 shoes -3.001 rock_n 51922 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 63900
+20.4 ph 3 x 27.24 y 2.124 vx -0.03 vy 0.06 shoes -3.001 rock_n 49815 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 63900
+st 20.5 | +0.00  -3.00m   1 | -0.00  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | hull +1.10  24 | sum +0.16
+lock 20.5 footing columns 13 holding 13 cells 37
+20.5 ph 3 x 27.24 y 2.130 vx 0.02 vy 0.03 shoes -3.001 rock_n 48066 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 63900
+20.6 ph 3 x 27.24 y 2.135 vx 0.03 vy 0.04 shoes -3.001 rock_n 46978 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 63900
+20.7 ph 3 x 27.24 y 2.140 vx -0.02 vy 0.06 shoes -3.001 rock_n 43604 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+20.8 ph 3 x 27.24 y 2.142 vx -0.05 vy 0.13 shoes -3.001 rock_n 40497 loose_n -0 t_n 0 vmax 5.3 belt 0.00 w 63900
+20.9 ph 3 x 27.24 y 2.140 vx -0.04 vy 0.13 shoes -3.002 rock_n 36373 loose_n -0 t_n 0 vmax 3.1 belt 0.00 w 63900
+st 21.0 | +0.00  -3.00m   1 | +0.01  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.06  -3.00m   2 | hull +2.20  32 | sum +0.32
+lock 21.0 footing columns 16 holding 16 cells 49
+21.0 ph 3 x 27.24 y 2.147 vx 0.01 vy 0.04 shoes -3.002 rock_n 33468 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+21.1 ph 3 x 27.24 y 2.079 vx -0.30 vy -0.82 shoes -2.992 rock_n 50277 loose_n 4377 t_n 2842 vmax 6.0 belt 0.00 w 63900
+21.2 ph 3 x 27.23 y 2.022 vx -0.20 vy -0.30 shoes -3.007 rock_n 80348 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 63900
+21.3 ph 3 x 27.23 y 2.045 vx 0.13 vy 0.65 shoes -3.005 rock_n 45210 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+21.4 ph 3 x 27.24 y 2.052 vx 0.00 vy 0.10 shoes -3.006 rock_n 44210 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+st 21.5 | +0.00  -3.01m   1 | +0.14  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | -0.05  -3.01m   0 | hull +2.49  30 | sum +0.37
+lock 21.5 footing columns 17 holding 17 cells 41
+21.5 ph 3 x 27.24 y 2.063 vx 0.02 vy 0.07 shoes -3.006 rock_n 41344 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 63900
+21.6 ph 3 x 27.24 y 2.072 vx -0.01 vy 0.05 shoes -3.005 rock_n 36577 loose_n 239 t_n 38 vmax 3.2 belt 0.00 w 63900
+21.7 ph 3 x 27.24 y 2.080 vx -0.02 vy 0.05 shoes -3.004 rock_n 34470 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+21.8 ph 3 x 27.24 y 2.084 vx 0.03 vy 0.09 shoes -3.003 rock_n 31954 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+21.9 ph 3 x 27.24 y 2.088 vx -0.02 vy 0.02 shoes -3.002 rock_n 28316 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+st 22.0 | +0.00  -3.01m   1 | +0.01  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.00m   0 | -3.07  -2.98m   0 | hull +11.37  27 | sum +1.19
+lock 22.0 footing columns 17 holding 17 cells 32
+22.0 ph 3 x 27.24 y 2.090 vx 0.01 vy 0.12 shoes -3.001 rock_n 28595 loose_n -0 t_n 0 vmax 2.6 belt 0.00 w 63900
+22.1 ph 3 x 27.24 y 2.110 vx 0.04 vy 0.02 shoes -3.001 rock_n 26174 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 63900
+22.2 ph 3 x 27.24 y 2.111 vx -0.03 vy -0.03 shoes -3.000 rock_n 25603 loose_n 919 t_n -360 vmax 1.2 belt 0.00 w 63900
+22.3 ph 3 x 27.24 y 2.114 vx 0.03 vy 0.15 shoes -2.999 rock_n 24948 loose_n -0 t_n 0 vmax 2.6 belt 0.00 w 63900
+22.4 ph 3 x 27.24 y 2.114 vx -0.03 vy 0.01 shoes -2.997 rock_n 17504 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+st 22.5 | +0.00  -3.01m   1 | +0.02  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.00m   0 | +0.00  -2.98m   0 | +0.00  -2.96m   0 | hull +4.17  35 | sum +0.60
+lock 22.5 footing columns 19 holding 19 cells 32
+22.5 ph 3 x 27.24 y 2.119 vx -0.06 vy 0.08 shoes -2.994 rock_n 19635 loose_n -0 t_n 0 vmax 3.8 belt 0.00 w 63900
+22.6 ph 3 x 27.24 y 2.119 vx -0.04 vy 0.02 shoes -2.989 rock_n 23351 loose_n 4131 t_n 2683 vmax 3.6 belt 0.00 w 63900
+22.7 ph 3 x 27.22 y 2.145 vx -0.01 vy 0.09 shoes -2.993 rock_n 17479 loose_n -0 t_n 0 vmax 4.4 belt 0.00 w 63900
+22.8 ph 3 x 27.22 y 2.129 vx 0.47 vy -1.12 shoes -3.002 rock_n 62527 loose_n 1033 t_n -671 vmax 2.6 belt 0.00 w 63900
+22.9 ph 3 x 27.24 y 2.100 vx -0.11 vy -0.20 shoes -3.001 rock_n 71088 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+st 23.0 | +0.00  -3.00m   1 | +0.01  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   1 | hull -6.32  31 | sum -0.90
+lock 23.0 footing columns 17 holding 17 cells 33
+23.0 ph 3 x 27.23 y 2.107 vx -0.01 vy 0.05 shoes -3.000 rock_n 59536 loose_n -0 t_n 0 vmax 3.4 belt 0.00 w 63900
+23.1 ph 3 x 27.23 y 2.159 vx 0.49 vy -0.02 shoes -2.994 rock_n 52669 loose_n -0 t_n 0 vmax 8.2 belt 0.00 w 63900
+23.2 ph 3 x 27.23 y 2.132 vx -0.15 vy -0.18 shoes -2.995 rock_n 72165 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 63900
+23.3 ph 3 x 27.23 y 2.136 vx -0.01 vy 0.11 shoes -2.995 rock_n 61887 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 63900
+23.4 ph 3 x 27.23 y 2.152 vx -0.02 vy 0.17 shoes -2.995 rock_n 55584 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 63900
+st 23.5 | +0.00  -3.00m   1 | +0.10  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | hull +0.30  31 | sum +0.06
+lock 23.5 footing columns 15 holding 15 cells 34
+23.5 ph 3 x 27.23 y 2.161 vx 0.04 vy 0.09 shoes -2.996 rock_n 53185 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+23.6 ph 3 x 27.23 y 2.164 vx -0.03 vy 0.11 shoes -2.996 rock_n 51949 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 63900
+23.7 ph 3 x 27.23 y 2.166 vx -0.00 vy 0.08 shoes -2.997 rock_n 47360 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 63900
+23.8 ph 3 x 27.23 y 2.170 vx -0.01 vy 0.05 shoes -2.998 rock_n 43890 loose_n -0 t_n 0 vmax 2.7 belt 0.00 w 63900
+23.9 ph 3 x 27.24 y 2.139 vx 0.09 vy -0.17 shoes -3.001 rock_n 44452 loose_n -0 t_n 0 vmax 3.0 belt 0.00 w 63900
+st 24.0 | +0.00  -3.00m   1 | +0.00  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | hull +4.35  34 | sum +0.62
+lock 24.0 footing columns 19 holding 19 cells 38
+24.0 ph 3 x 27.24 y 2.142 vx -0.04 vy 0.09 shoes -3.002 rock_n 34074 loose_n -0 t_n 0 vmax 5.2 belt 0.00 w 63900
+24.1 ph 3 x 27.24 y 2.144 vx -0.02 vy 0.11 shoes -3.002 rock_n 36229 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 63900
+24.2 ph 3 x 27.25 y 2.140 vx 0.43 vy -0.02 shoes -3.003 rock_n 30645 loose_n -0 t_n 0 vmax 13.7 belt 0.00 w 63900
+24.3 ph 3 x 27.22 y 2.175 vx 0.01 vy 0.06 shoes -3.001 rock_n 33250 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+24.4 ph 3 x 27.22 y 2.179 vx 0.02 vy -0.01 shoes -3.001 rock_n 32342 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+st 24.5 | +0.00  -3.00m   1 | +1.50  -2.99m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | hull +2.67  28 | sum +0.59
+lock 24.5 footing columns 15 holding 15 cells 32
+24.5 ph 3 x 27.23 y 2.149 vx -0.02 vy -0.06 shoes -3.000 rock_n 39892 loose_n -0 t_n 0 vmax 5.9 belt 0.00 w 63900
+24.6 ph 3 x 27.23 y 2.162 vx -0.06 vy 0.07 shoes -3.002 rock_n 31348 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+24.7 ph 3 x 27.23 y 2.163 vx -0.06 vy 0.09 shoes -3.002 rock_n 32877 loose_n -0 t_n 0 vmax 3.1 belt 0.00 w 63900
+24.8 ph 3 x 27.23 y 2.172 vx 0.01 vy 0.05 shoes -3.001 rock_n 35960 loose_n -0 t_n 0 vmax 2.5 belt 0.00 w 63900
+24.9 ph 3 x 27.23 y 2.174 vx -0.03 vy 0.09 shoes -3.001 rock_n 34989 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+st 25.0 | +0.00  -3.00m   1 | +0.00  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | hull +0.81  28 | sum +0.12
+lock 25.0 footing columns 13 holding 13 cells 30
+25.0 ph 3 x 27.23 y 2.178 vx -0.01 vy 0.02 shoes -3.001 rock_n 31615 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 63900
+25.1 ph 3 x 27.23 y 2.183 vx -0.02 vy 0.06 shoes -3.001 rock_n 30922 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+25.2 ph 3 x 27.22 y 2.190 vx 0.04 vy 0.02 shoes -3.001 rock_n 27780 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+25.3 ph 3 x 27.23 y 2.185 vx 0.02 vy 0.08 shoes -3.001 rock_n 26277 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+25.4 ph 3 x 27.28 y 2.087 vx 0.03 vy -0.09 shoes -2.981 rock_n 20733 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 63900
+st 25.5 | +0.00  -3.01m   1 | -0.21  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -2.98m   0 | +0.00  -2.95m   0 | hull -46.59  34 | sum -6.69
+lock 25.5 footing columns 18 holding 18 cells 24
+25.5 ph 3 x 27.29 y 2.017 vx -0.58 vy -1.18 shoes -2.996 rock_n 30434 loose_n -0 t_n 0 vmax 15.5 belt 0.00 w 63900
+25.6 ph 3 x 27.31 y 1.891 vx 0.03 vy 0.11 shoes -3.008 rock_n 60076 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 63900
+25.7 ph 3 x 27.31 y 1.901 vx 0.02 vy 0.10 shoes -3.006 rock_n 46067 loose_n -0 t_n 0 vmax 3.4 belt 0.00 w 63900
+25.8 ph 3 x 27.30 y 1.919 vx -0.00 vy 0.13 shoes -3.004 rock_n 46252 loose_n 235 t_n -152 vmax 1.7 belt 0.00 w 63900
+25.9 ph 3 x 27.30 y 1.932 vx -0.04 vy 0.10 shoes -3.001 rock_n 43044 loose_n 1814 t_n -93 vmax 1.7 belt 0.00 w 63900
+st 26.0 | +0.00  -3.01m   1 | +0.15  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -2.98m   0 | -0.00  -2.94m   0 | hull +1.49  33 | sum +0.24
+lock 26.0 footing columns 18 holding 18 cells 31
+26.0 ph 3 x 27.30 y 1.950 vx 0.02 vy 0.10 shoes -2.998 rock_n 37909 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 63900
+26.1 ph 3 x 27.30 y 1.957 vx 0.04 vy -0.12 shoes -2.996 rock_n 37262 loose_n -0 t_n 0 vmax 7.1 belt 0.00 w 63900
+26.2 ph 3 x 27.30 y 1.972 vx 0.01 vy 0.12 shoes -2.995 rock_n 25947 loose_n 645 t_n 136 vmax 7.8 belt 0.00 w 63900
+26.3 ph 3 x 27.30 y 1.975 vx -0.01 vy 0.04 shoes -2.994 rock_n 34465 loose_n 10 t_n 0 vmax 1.9 belt 0.00 w 63900
+26.4 ph 3 x 27.30 y 1.992 vx 0.05 vy -0.11 shoes -2.997 rock_n 37519 loose_n 148 t_n -66 vmax 1.1 belt 0.00 w 63900
+st 26.5 | +0.00  -3.01m   1 | +0.01  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -2.98m   0 | +0.66  -2.94m   0 | hull +2.48  31 | sum +0.45
+lock 26.5 footing columns 16 holding 16 cells 40
+26.5 ph 3 x 27.30 y 2.010 vx -0.02 vy 0.08 shoes -2.995 rock_n 33402 loose_n 6017 t_n -1915 vmax 1.0 belt 0.00 w 63900
+26.6 ph 3 x 27.29 y 2.033 vx -0.03 vy -0.04 shoes -2.993 rock_n 23382 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+26.7 ph 3 x 27.29 y 2.041 vx 0.02 vy 0.03 shoes -2.994 rock_n 27174 loose_n -0 t_n 0 vmax 0.8 belt 0.00 w 63900
+26.8 ph 3 x 27.29 y 2.050 vx 0.05 vy 0.04 shoes -2.993 rock_n 26039 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+26.9 ph 3 x 27.28 y 2.063 vx -0.02 vy -0.06 shoes -2.994 rock_n 24990 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+st 27.0 | +0.00  -3.01m   1 | -0.06  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.00m   0 | +0.00  -2.98m   0 | +0.00  -2.95m   0 | hull -9.87  30 | sum -1.42
+lock 27.0 footing columns 18 holding 18 cells 49
+27.0 ph 3 x 27.28 y 2.064 vx 0.41 vy -0.35 shoes -2.994 rock_n 22922 loose_n -0 t_n 0 vmax 8.3 belt 0.00 w 63900
+27.1 ph 3 x 27.28 y 2.084 vx -0.06 vy -0.04 shoes -2.990 rock_n 22422 loose_n -0 t_n 0 vmax 8.7 belt 0.00 w 63900
+27.2 ph 3 x 27.28 y 2.088 vx 0.02 vy -0.01 shoes -2.991 rock_n 27077 loose_n -0 t_n 0 vmax 4.3 belt 0.00 w 63900
+27.3 ph 3 x 27.27 y 2.094 vx -0.02 vy -0.02 shoes -2.993 rock_n 21656 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 63900
+27.4 ph 3 x 27.27 y 2.092 vx 0.09 vy 0.13 shoes -2.993 rock_n 22988 loose_n -0 t_n 0 vmax 6.9 belt 0.00 w 63900
+st 27.5 | +0.00  -3.01m   1 | +0.06  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -2.99m   0 | +0.00  -2.97m   0 | hull +5.78  28 | sum +0.83
+lock 27.5 footing columns 16 holding 16 cells 43
+27.5 ph 3 x 27.27 y 2.070 vx 0.05 vy -0.03 shoes -3.000 rock_n 31281 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 63900
+27.6 ph 3 x 27.26 y 2.103 vx -0.02 vy -0.01 shoes -3.003 rock_n 31890 loose_n -0 t_n 0 vmax 4.2 belt 0.00 w 63900
+27.7 ph 3 x 27.26 y 2.099 vx 0.01 vy 0.27 shoes -3.003 rock_n 31396 loose_n 3315 t_n -2152 vmax 14.0 belt 0.00 w 63900
+27.8 ph 3 x 27.26 y 2.105 vx -0.04 vy 0.01 shoes -3.001 rock_n 25870 loose_n -0 t_n 0 vmax 2.9 belt 0.00 w 63900
+27.9 ph 3 x 27.26 y 2.113 vx -0.01 vy 0.08 shoes -2.999 rock_n 22061 loose_n -0 t_n 0 vmax 1.0 belt 0.00 w 63900
+st 28.0 | +0.00  -3.00m   1 | +0.02  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | +0.00  -2.97m   0 | hull +3.06  30 | sum +0.44
+lock 28.0 footing columns 15 holding 15 cells 29
+28.0 ph 3 x 27.25 y 2.126 vx 0.01 vy 0.03 shoes -2.998 rock_n 22639 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 63900
+28.1 ph 3 x 27.25 y 2.140 vx 0.03 vy 0.00 shoes -2.997 rock_n 18290 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 63900
+28.2 ph 3 x 27.26 y 2.107 vx -0.05 vy -0.39 shoes -3.000 rock_n 26860 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+28.3 ph 3 x 27.26 y 2.060 vx 0.03 vy 0.01 shoes -3.004 rock_n 39342 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+28.4 ph 3 x 27.26 y 2.072 vx 0.04 vy 0.09 shoes -3.004 rock_n 34770 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 63900
+st 28.5 | +0.00  -3.00m   1 | +0.01  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.98m   0 | hull -4.60  30 | sum -0.66
+lock 28.5 footing columns 14 holding 14 cells 34
+28.5 ph 3 x 27.26 y 2.107 vx 0.09 vy 0.10 shoes -3.001 rock_n 24654 loose_n -0 t_n 0 vmax 1.1 belt 0.00 w 63900
+28.6 ph 3 x 27.26 y 2.117 vx -0.02 vy 0.00 shoes -3.000 rock_n 25586 loose_n 205 t_n -109 vmax 2.8 belt 0.00 w 63900
+28.7 ph 3 x 27.26 y 2.116 vx 0.66 vy -0.51 shoes -3.001 rock_n 22977 loose_n -0 t_n 0 vmax 10.7 belt 0.00 w 63900
+28.8 ph 3 x 27.28 y 2.098 vx 0.03 vy 0.05 shoes -3.000 rock_n 27333 loose_n -0 t_n 0 vmax 3.2 belt 0.00 w 63900
+28.9 ph 3 x 27.28 y 2.102 vx 0.00 vy 0.03 shoes -2.999 rock_n 25891 loose_n -0 t_n 0 vmax 1.2 belt 0.00 w 63900
+st 29.0 | +0.00  -3.01m   1 | +0.01  -3.01m   2 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -3.01m   0 | +0.00  -2.99m   0 | -0.20  -2.97m   0 | hull +4.53  32 | sum +0.62
+lock 29.0 footing columns 15 holding 15 cells 44
+29.0 ph 3 x 27.28 y 2.110 vx 0.01 vy 0.04 shoes -2.998 rock_n 24532 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+29.1 ph 3 x 27.28 y 2.115 vx 0.01 vy -0.01 shoes -2.999 rock_n 24906 loose_n -0 t_n 0 vmax 2.7 belt 0.00 w 63900
+29.2 ph 3 x 27.28 y 2.116 vx 0.00 vy -0.00 shoes -2.999 rock_n 24592 loose_n -0 t_n 0 vmax 2.2 belt 0.00 w 63900
+29.3 ph 3 x 27.28 y 2.121 vx 0.05 vy -0.00 shoes -2.999 rock_n 24473 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+29.4 ph 3 x 27.28 y 2.122 vx -0.01 vy 0.02 shoes -2.999 rock_n 24488 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+st 29.5 | +0.00  -3.00m   1 | -0.04  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | -0.09  -2.98m   0 | hull +6.73  31 | sum +0.94
+lock 29.5 footing columns 13 holding 13 cells 18
+29.5 ph 3 x 27.28 y 2.120 vx -0.03 vy 0.02 shoes -2.999 rock_n 24552 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+29.6 ph 3 x 27.28 y 2.124 vx 0.07 vy 0.09 shoes -2.998 rock_n 24249 loose_n 186 t_n 52 vmax 2.4 belt 0.00 w 63900
+29.7 ph 3 x 27.28 y 2.132 vx 0.01 vy 0.02 shoes -2.998 rock_n 23123 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+29.8 ph 3 x 27.28 y 2.133 vx 0.03 vy -0.00 shoes -2.998 rock_n 23413 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+29.9 ph 3 x 27.28 y 2.133 vx 0.01 vy 0.01 shoes -2.999 rock_n 23563 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+st 30.0 | +0.00  -3.00m   1 | +0.02  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.98m   0 | hull +6.90  32 | sum +0.99
+lock 30.0 footing columns 14 holding 14 cells 28
+30.0 ph 3 x 27.28 y 2.138 vx 0.04 vy 0.07 shoes -3.000 rock_n 23110 loose_n -0 t_n 0 vmax 2.3 belt 0.00 w 63900
+30.1 ph 3 x 27.28 y 2.143 vx 0.02 vy 0.01 shoes -3.000 rock_n 22576 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+30.2 ph 3 x 27.28 y 2.147 vx 0.01 vy 0.03 shoes -3.000 rock_n 22177 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+30.3 ph 3 x 27.28 y 2.159 vx 0.05 vy 0.10 shoes -2.999 rock_n 20825 loose_n -0 t_n 0 vmax 2.9 belt 0.00 w 63900
+30.4 ph 3 x 27.28 y 2.171 vx 0.01 vy 0.00 shoes -2.999 rock_n 18807 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+st 30.5 | +0.00  -3.00m   1 | +0.01  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -2.99m   0 | hull +8.46  30 | sum +1.21
+lock 30.5 footing columns 13 holding 13 cells 19
+30.5 ph 3 x 27.28 y 2.176 vx 0.03 vy 0.04 shoes -3.000 rock_n 20056 loose_n -0 t_n 0 vmax 2.6 belt 0.00 w 63900
+30.6 ph 3 x 27.28 y 2.186 vx 0.02 vy 0.03 shoes -3.000 rock_n 18693 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+30.7 ph 3 x 27.28 y 2.188 vx -0.00 vy 0.03 shoes -3.000 rock_n 18818 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+30.8 ph 3 x 27.28 y 2.187 vx -0.01 vy 0.02 shoes -2.999 rock_n 17864 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+30.9 ph 3 x 27.28 y 2.192 vx 0.02 vy 0.05 shoes -2.999 rock_n 14449 loose_n -0 t_n 0 vmax 3.2 belt 0.00 w 63900
+st 31.0 | +0.00  -3.00m   1 | -0.03  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | hull +8.58  32 | sum +1.22
+lock 31.0 footing columns 16 holding 16 cells 35
+31.0 ph 3 x 27.27 y 2.208 vx -0.01 vy 0.01 shoes -3.000 rock_n 28064 loose_n -0 t_n 0 vmax 2.4 belt 0.00 w 63900
+31.1 ph 3 x 27.27 y 2.205 vx 0.02 vy 0.03 shoes -3.000 rock_n 15954 loose_n -0 t_n 0 vmax 2.0 belt 0.00 w 63900
+31.2 ph 3 x 27.27 y 2.206 vx 0.00 vy 0.02 shoes -3.000 rock_n 16691 loose_n -0 t_n 0 vmax 1.4 belt 0.00 w 63900
+31.3 ph 3 x 27.27 y 2.207 vx 0.01 vy 0.01 shoes -2.999 rock_n 13198 loose_n -0 t_n 0 vmax 1.3 belt 0.00 w 63900
+31.4 ph 3 x 27.27 y 2.215 vx 0.05 vy -0.04 shoes -2.998 rock_n 14384 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+st 31.5 | +0.00  -3.00m   1 | +0.05  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.04  -2.97m   0 | hull +2.78  34 | sum +0.41
+lock 31.5 footing columns 15 holding 15 cells 30
+31.5 ph 3 x 27.27 y 2.224 vx 0.07 vy -0.01 shoes -2.995 rock_n 19440 loose_n 395 t_n -257 vmax 2.1 belt 0.00 w 63900
+31.6 ph 3 x 27.27 y 2.224 vx -0.02 vy 0.03 shoes -2.999 rock_n 19621 loose_n -0 t_n 0 vmax 1.5 belt 0.00 w 63900
+31.7 ph 3 x 27.27 y 2.221 vx -0.06 vy -0.03 shoes -3.000 rock_n 14276 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+31.8 ph 3 x 27.26 y 2.220 vx -0.01 vy 0.03 shoes -3.000 rock_n 11095 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+31.9 ph 3 x 27.26 y 2.219 vx 0.01 vy 0.03 shoes -2.999 rock_n 6602 loose_n -0 t_n 0 vmax 1.7 belt 0.00 w 63900
+st 32.0 | +0.00  -2.99m   1 | +0.01  -3.00m   2 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | +0.00  -3.00m   0 | -0.02  -2.92m   2 | hull +7.72  30 | sum +1.10
+lock 32.0 footing columns 12 holding 12 cells 24
+32.0 ph 3 x 27.25 y 2.233 vx -0.01 vy -0.05 shoes -2.986 rock_n 19726 loose_n -0 t_n 0 vmax 5.4 belt 0.00 w 63900
+32.1 ph 3 x 27.25 y 2.230 vx 0.02 vy -0.07 shoes -2.997 rock_n 21915 loose_n 1 t_n 1 vmax 5.6 belt 0.00 w 63900
+32.2 ph 3 x 27.26 y 2.229 vx 0.20 vy -0.46 shoes -2.996 rock_n 56655 loose_n -0 t_n 0 vmax 6.8 belt 0.00 w 63900
+32.3 ph 3 x 27.26 y 2.219 vx -0.01 vy 0.01 shoes -2.995 rock_n 34801 loose_n -0 t_n 0 vmax 3.0 belt 0.00 w 63900
+32.4 ph 3 x 27.26 y 2.230 vx -0.01 vy 0.08 shoes -2.994 rock_n 33708 loose_n -0 t_n 0 vmax 1.9 belt 0.00 w 63900
+st 32.5 | +0.00  -2.99m   1 | +0.01  -2.99m   2 | +0.00  -2.99m   0 | +0.00  -2.99m   0 | +0.00  -2.99m   0 | +0.00  -2.99m   0 | +0.00  -2.99m   1 | hull +1.16  30 | sum +0.17
+lock 32.5 footing columns 16 holding 16 cells 38
+32.5 ph 3 x 27.26 y 2.247 vx -0.12 vy -0.09 shoes -2.992 rock_n 33217 loose_n -0 t_n 0 vmax 2.1 belt 0.00 w 63900
+32.6 ph 3 x 27.25 y 2.252 vx -0.02 vy 0.03 shoes -2.991 rock_n 30177 loose_n 1 t_n -0 vmax 1.7 belt 0.00 w 63900
+32.7 ph 3 x 27.25 y 2.256 vx 0.02 vy 0.05 shoes -2.990 rock_n 31591 loose_n -0 t_n 0 vmax 1.8 belt 0.00 w 63900
+32.8 ph 3 x 27.25 y 2.263 vx -0.04 vy 0.07 shoes -2.989 rock_n 29896 loose_n 29 t_n 19 vmax 1.8 belt 0.00 w 63900
+32.9 ph 3 x 27.25 y 2.260 vx 0.01 vy 0.04 shoes -2.990 rock_n 27682 loose_n -0 t_n 0 vmax 1.6 belt 0.00 w 63900
+= shoes at rest: on rock -1.153 m, on sand -1.862 m: sinkage 0.709 m; rut -0.311 m (sand top 5.504 behind, 5.193 untouched); speed on sand 0.00 m/s at throttle 0; tick 14.05 ms, coupling 2.061 ms, over 1980; reached phase 3
