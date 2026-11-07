@@ -52,7 +52,9 @@ fn keys(family: Family) -> (&'static [&'static str], &'static [&'static str]) {
                 "dense_density_kg_m3",
             ],
         ),
-        Family::Solid => (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris", "loosens"]),
+        Family::Solid => {
+            (&["friction_angle_deg", "restitution"], &["melted", "impact_pa", "crater_pa", "target_resistance_pa", "sparks_per_hit", "debris", "loosens"])
+        }
     }
 }
 
