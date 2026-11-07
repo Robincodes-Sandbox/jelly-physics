@@ -51,6 +51,13 @@ export class Mount {
   // The charge for every weapon of the mount, POWER_MIN to 1; returns it.
   setPower(p) { this.power = clampPower(p); return this.power; }
 
+  // The picked stream's width, px (pixel-game-4#191, sprayer.js), held by the engine to the row's range, 0 its own;
+  // returns the width it runs at, or 0 for no stream.
+  setWidth(px) {
+    const w = this.weapon();
+    return w?.kind === 'stream' ? this.view.vehicle_stream_width(this.id, w.slot, Math.max(0, Math.round(px) || 0)) : 0;
+  }
+
   letGo() {
     if (this.beaming) { this.front?.beamOff(); this.beaming = false; }
     if (this.streaming) { this.view.vehicle_hold(this.id, this.weapon().slot, false, this.power, this.palette()); this.streaming = false; }

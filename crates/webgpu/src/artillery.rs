@@ -115,7 +115,7 @@ impl GpuView {
             (1, r + 1.0, r)
         } else {
             let width = self.sprays.width(id, slot, &w);
-            (width, 1.0, STREAM_LEAD_PX)
+            (width, 1.0 + self.live.stream_clear_m() / s, STREAM_LEAD_PX)
         };
         let n = self.nozzle(id, &w, power, material, width)?;
         let from = [at_m[0] / s + ahead_px * dir[0], at_m[1] / s + ahead_px * dir[1]];

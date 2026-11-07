@@ -191,3 +191,32 @@ fn a_blob_flies_the_preview_arc() {
         assert!((t - arc.t_s).abs() <= 2.0 * dt, "{deg} deg: landed at {t} s, the arc at {} s", arc.t_s);
     }
 }
+
+/// A stream held for half a second in zero gravity from a nozzle on the sandbox's left wall, as a muzzle is on its
+/// barrel's end (pixel-game-4#191): its particles leave at the speed it was fired at. Started a pixel out, against the
+/// wall's faces at rest, the projection pulled them back to under two-thirds of it; the nearest row starts clear of
+/// them (`stream_clear_m`). The mean speed across within 2% of the nozzle's, for lava and water.
+#[test]
+fn a_stream_leaves_a_wall_at_its_speed() {
+    for name in ["lava", "water"] {
+        let Some((sim, mut live, dt)) = sandbox(0.0) else { return };
+        let m = sim.table.id(name).unwrap().0;
+        let (kg, _) = live.particle_kg(m).unwrap();
+        let speed = 3.0f32;
+        let n = Nozzle { at_m: [WALL as f32 * PIXEL_M, (WALL + 40) as f32 * PIXEL_M], dir: [1.0, 0.0], speed_m_s: speed, material: m };
+        let mut put = 0u32;
+        for _ in 0..sim.settings.tick_hz / 2 {
+            let e = live.stream(3, &n, 3, dt, &|_| false);
+            assert_eq!(e.refused, 0, "{name}: refused");
+            put += e.count;
+            live.tick(dt, Input::default()).unwrap();
+        }
+        live.stream_off(3);
+        live.tick(dt, Input::default()).unwrap();
+        let (count, p, _, _) = books(&live, m, kg);
+        let vx = p[0] / (f64::from(count) * kg);
+        println!("{name}: {count} particles of {put}, mean vx {vx:.3} m/s from a {speed} m/s nozzle on the wall");
+        assert_eq!(count, put, "{name}: the particles in the world");
+        assert!((vx / f64::from(speed) - 1.0).abs() < 0.02, "{name}: mean vx {vx} m/s, fired at {speed}");
+    }
+}

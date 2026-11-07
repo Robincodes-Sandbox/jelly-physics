@@ -10,16 +10,17 @@
 //   pointer the aim point; click fires one, hold fires at the weapon's rate
 //   keys    left and right drive (toward that side of the screen), up and down lay the gun by rate (dropping the aim
 //           point until the pointer moves), space or F fire as the click, Q and E or 1 to 9 the weapon, shift for a
-//           crawl, - and = the power (pixel-game-4#266) a tenth down and up, a hundredth with shift, Escape back to
-//           the cursor
+//           crawl, - and = the power (pixel-game-4#266) a tenth down and up, a hundredth with shift, [ and ] a
+//           stream's width a pixel (pixel-game-4#191), 0 the tenth weapon, Escape back to the cursor
 //   wheel   over the world, the power: up more, down less, a tenth a step (the brush size's wheel in the tools)
 //   pad     left stick drives, right stick lays the gun, RT held fires, RB and LB the weapon, d-pad up and down the
-//           power (the hose's pressure in the tools), Y next host, X pause and Start the menu as before
+//           power (the hose's pressure in the tools), left and right a stream's width, Y next host, X pause and Start the menu as before
 // The sight carries the next shot's arc at the power set (mount.js `preview`, the engine's `aim_preview`), dotted to
 // where it lands, and the panel its numbers: elevation, power, muzzle speed, time of flight and range.
 import { dropdown } from './dropdown.js';
 import { Mount } from './mount.js';
 import { BLURB } from './guns.js';
+import * as sprayer from './sprayer.js';
 
 // Shift held: the throttle a crawl takes, as a share of the governed speed.
 const CRAWL = 0.15;
@@ -138,6 +139,14 @@ export function power({ d, to } = {}) {
   if (!chosen) return null;
   arcSig = '';
   return chosen.mount.setPower(to ?? chosen.mount.power + (d ?? 0));
+}
+
+// The driven mount's stream width (pixel-game-4#191, sprayer.js): stepped by `d` px or set `to`. Returns it, or null
+// for the cursor or a weapon that is not a stream.
+export function width({ d, to } = {}) {
+  if (!chosen) return null;
+  arcSig = '';
+  return sprayer.width(chosen.mount, { d, to });
 }
 
 export function cycle() {
@@ -281,6 +290,7 @@ function aimLine(b) {
     const range = Math.abs(arc.end[0] - b.muzzle[0]) * arc.pixelM;
     parts.push(arc.hit ? `${arc.t.toFixed(2)} s ${range.toFixed(range < 10 ? 1 : 0)} m` : 'no landing');
   }
+  if (w.kind === 'stream') parts.push(...sprayer.readout(sprayer.rate(m)));
   if (w.kind === 'blob') parts.push(`${w.blob_kg.toFixed(w.blob_kg < 1 ? 2 : 0)} kg`);
   return ` <span style="color:#ffd23f">${parts.join('  ')}</span>`;
 }
@@ -322,7 +332,13 @@ addEventListener('keydown', (e) => {
   if ((k === 'q' || k === 'e') && !e.repeat) pick({ d: k === 'e' ? 1 : -1 });
   const up = e.code === 'Equal' || e.code === 'NumpadAdd', down = e.code === 'Minus' || e.code === 'NumpadSubtract';
   if (up || down) { power({ d: (up ? 1 : -1) * (e.shiftKey ? POWER_FINE : POWER_STEP) }); e.preventDefault(); e.stopImmediatePropagation(); return; }
-  if (/^Digit[1-9]$/.test(e.code) && !e.repeat) pick({ i: Number(e.code.slice(5)) - 1 });
+  if (/^Digit[0-9]$/.test(e.code) && !e.repeat) pick({ i: (Number(e.code.slice(5)) + 9) % 10 });
+  if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && chosen.mount.weapon()?.kind === 'stream') {
+    width({ d: (e.code === 'BracketRight' ? 1 : -1) * sprayer.WIDTH_STEP });
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
   if (TAKEN.test(k) || /^Digit/.test(e.code)) { held.add(k); e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 addEventListener('keyup', (e) => {
@@ -362,7 +378,8 @@ for (const type of ['pointerdown', 'pointerup', 'wheel', 'contextmenu']) {
 // For the checks (tools/mount-check.mjs, tank-check.mjs, pad-check.mjs): the hosts, their mounts' state, and the
 // controller's commands as a machine would give them.
 globalThis.jpControl = {
-  state, choose, cycle, trigger, pick, power,
+  state, choose, cycle, trigger, pick, power, width,
+  rate: () => sprayer.rate(chosen?.mount),
   arc: () => arc,
   keys: () => things.map((t) => ({ key: t.key, label: t.label, kind: t.kind, id: t.id, shots: t.mount.weapons.reduce((a, w) => a + w.shots, 0) })),
   mounts: () => things.map((t) => ({ key: t.key, label: t.label, kind: t.kind, ...t.mount.state(), row: rows.find((v) => v.id === t.id) ?? null })),

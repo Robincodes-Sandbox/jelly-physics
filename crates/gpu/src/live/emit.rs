@@ -11,6 +11,10 @@ use std::collections::BTreeMap;
 pub const BLOB_MAX: u32 = POUR_MAX / 2;
 /// The widest stream, pixels.
 pub const STREAM_WIDTH_MAX: u32 = 64;
+/// How far clear of the muzzle a stream's nearest row starts, in the solver's cells (pixel-game-4#191, ADR 0115): an
+/// open cell between the host's last body cell and the matter, so the projection meets a free surface behind the
+/// stream, not the body's faces at rest, which pulled a row started a pixel out back to under two-thirds of its speed.
+pub const STREAM_CLEAR_CELLS: f32 = 2.0;
 
 /// Where matter leaves a weapon: the muzzle in world metres, the bore's unit direction, the speed and the material.
 #[derive(Clone, Copy, Debug)]
@@ -45,6 +49,11 @@ impl Live {
         self.hose_vmax(dt_s, width_px)
     }
 
+    /// How far ahead of the muzzle a stream's nearest row starts past its first pixel, m (`STREAM_CLEAR_CELLS`).
+    pub fn stream_clear_m(&self) -> f32 {
+        STREAM_CLEAR_CELLS * self.matter.p.h
+    }
+
     /// One particle of `material`'s mass, kg (rho_ref (1 + d) s^3, a slice one pixel deep), and its density offset
     /// `d`; `None` for a material the solver does not take. A blob of m kg is m over this many particles.
     pub fn particle_kg(&self, material: u16) -> Option<(f64, f32)> {
@@ -53,10 +62,11 @@ impl Live {
     }
 
     /// One tick of stream `key` from `n`, `width_px` across the bore: the rows owed at the speed, the part of a row
-    /// carried to the next tick, the earliest row furthest out, all ahead of the muzzle so none starts in the barrel.
+    /// carried to the next tick, the earliest row furthest out, all clear of the muzzle (`stream_clear_m`) so none starts
+    /// in the barrel or against it.
     /// `blocked` refuses a place the caller's bodies hold (metres). Nothing while paused.
     pub fn stream(&mut self, key: u32, n: &Nozzle, width_px: u32, dt_s: f32, blocked: &dyn Fn([f32; 2]) -> bool) -> Emitted {
-        let s = self.matter.p.s;
+        let (s, clear) = (self.matter.p.s, self.stream_clear_m());
         let width = width_px.clamp(1, STREAM_WIDTH_MAX) as i32;
         let speed = n.speed_m_s.clamp(0.0, self.hose_vmax(dt_s, width as u32));
         let Some(dir) = unit(n.dir).filter(|_| !self.paused && speed > 0.0 && dt_s > 0.0) else {
@@ -69,7 +79,7 @@ impl Live {
         let mut places = Vec::new();
         while owed >= 1.0 {
             owed -= 1.0;
-            let ahead = (1.0 + owed) * s;
+            let ahead = (1.0 + owed) * s + clear;
             for i in 0..width {
                 let side = (i - (width >> 1)) as f32 * s;
                 places.push([n.at_m[0] + ahead * dir[0] + side * across[0], n.at_m[1] + ahead * dir[1] + side * across[1]]);
