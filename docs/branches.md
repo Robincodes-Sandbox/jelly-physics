@@ -4,6 +4,30 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## machines
+
+Machines, basic version (pixel-game-4#272, ADR 0109, plan `docs/plans/machines.md`). Welds, axles with motors and
+limits, and sliders are now general parts, used by the tank, the turret and a machine described in data. The first
+machine is the Loader, a wheel loader. Not merged.
+
+### State
+- data/machines.toml describes the Loader: 5.5 t, 55 kW, 20 km/h, four-wheel drive, a boom laid by a servo, and a
+  bucket welded on with 150 kN pins. The figures are estimates, each one noted in the file.
+- The tank and turret are unchanged bit for bit (frozen hashes). tank-check and mount-check pass with the Loader on
+  the tankfield.
+- tools/machine-check.mjs: 5.55 m/s on the flat (5.56 governed), up the yard's 25% grade at 1.0 m/s, and the boom
+  within a degree of 30 deg in 2 s. Driven into the end wall at 5.5 m/s, the bucket shears off. Tank 1's numbers
+  match the train branch.
+- Rough: a 30% grade is marginal, the wheels get no traction on sand, and a broken-off bucket does not collide with
+  its own machine.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/machines/?scale=10&start=tankfield. Press C until the selector says
+  Loader 1. Left and right drive, shift crawls, up and down raise and lower the boom, and the pointer lays the boom
+  towards it. The panel at the bottom left shows speed, boom angle and welds.
+- https://pixel-game-4.projects.localhost/b/machines/?scale=10&start=machineyard is a flat, a 25% grade and the end
+  wall. Raise the boom before the grade, then drive into the wall to break the bucket off.
+
 ## ejecta
 
 Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:
