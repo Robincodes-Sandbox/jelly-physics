@@ -682,8 +682,8 @@ https://pixel-game-4.projects.localhost/b/bearing/ (the three wasm files equal o
 
 ### Tenth pass: the mark widened to the failure zones beside a footing
 
-Status: built at 1383ca4 (R chosen 1), smoke runs below; hash checks, ensembles, parks, terrace, gate and publish
-in that order. Restart from the first of those without a result under "Checks".
+Status: built at 1383ca4 (R chosen 1); hash checks, terrace, parks and ensembles done (below, with the
+recommendation); gate and publish next. Restart from "Gate and publish" at the end of this section.
 
 Why. Pass 9's mark runs straight down a body's own columns. The x1 plate (50 kPa, B 20 cells, at a third of q_ult)
 fails with it (60-87 mm/s, 15 px), because a footing that close to failure is held by the zones beside it, which ran
@@ -820,7 +820,47 @@ same with `TANK_SECS=33 TANK_TRACE=1 STATIONS=1` and no skid):
   The seven road-wheel punches are each a narrow footing, and R 1 widens each by its own width, so the fan between
   neighbouring stations now runs early; what remains is the sixth pass's footprint problem.
 - Stations: -0.39 to +0.49 of their share each, the middle 80% 0.0-0.2 (median 0.1), on 0-7 wet faces, mostly 2-4;
-  the hull 2.95-9.02 sevenths, the middle 80% 4.2-6.5 (median 6.0). Much as in pass 9: seven punches. Tick 14.2 ms (coupling 1.65 ms) against pass 9's 25 ms (the GPU shared then).
+  the hull 2.95-9.02 sevenths, the middle 80% 4.2-6.5 (median 6.0). Much as in pass 9: seven punches.
+  Tick 14.2 ms (coupling 1.65 ms) against pass 9's 25 ms (the GPU shared then).
+
+Five-run ensembles (`ensemble/bearing-ens5.sh 1.0`, `ensemble/ereach1.0-a*.txt`, `ensemble/summary-reach.txt`), the
+same last-bit perturbations as passes 7-9:
+
+| case, measure | band | off | early | under (R 0) | under, R 1 |
+|---|---|---|---|---|---|
+| plate, speed (mm/s) | <= 1 | 225-281 (0/5) | 0.94-2.36 (1/5) | 60.0-87.3 (0/5) | 19.8-29.3 (0/5) |
+| plate, y span (px) | <= 6.67 | 54.7-63.1 (0/5) | 0.197-0.205 (5/5) | 14.65-15.8 (0/5) | 4.44-4.84 (5/5) |
+| plate-x10, speed (mm/s) | <= 1 | 55.6-57.3 (0/5) | 0.215-0.226 (5/5) | 0.40-0.76 (5/5) | 2.53-2.63 (0/5) |
+| plate-x10, y span (px) | <= 6.67 | 4.26-4.29 (5/5) | 0 (5/5) | 0.141-0.144 (5/5) | 0.167-0.168 (5/5) |
+| sand, repose (deg) | 30-36 | 29.95-32.47 (3/5) | 27.44-28.88 (0/5) | 29.95-32.47 (3/5) | 29.95-32.47 (3/5) |
+| gravel, repose (deg) | 33-42 | 30.85-35.19 (3/5) | 35.04-37.99 (5/5) | 30.85-35.19 (3/5) | 30.85-35.19 (3/5) |
+| foam-heap, aspect | 0.6-1.4 | 1.292-1.306 (5/5) | 1.291-1.55 (1/5) | 1.292-1.306 (5/5) | 1.292-1.306 (5/5) |
+| foam-heap, vmax (m/s) | <= 0.5 | 0.037-0.043 | 0.035-0.122 | 0.037-0.043 | 0.037-0.043 |
+
+The heaps are off's in every printed number in all five runs. The plates' ms/tick read 8.5-16.1 against pass 9's
+8.4-11.4; the GPU was shared for some of these runs, so no cost is claimed either way.
+
+What it shows:
+- R 1 takes the x1 plate's sinkage into band (4.4-4.8 px against 6.67, from pass 9's 15) but not its speed: it
+  still creeps at 20-29 mm/s at 4-5 s, against 1. A wider mark does not help that (R 2.6 19 mm/s, R 6 17, every cell
+  4.4, smoke runs above), so the x1 creep is in under's schedule, not in where the mark ends.
+- R 1 costs plate-x10 its speed band: 2.5-2.6 mm/s in all five runs against pass 9's 0.40-0.76 and early's 0.22. Its
+  sinkage stays tiny (0.17 px). R 6 did the same in one run (1.7 mm/s), every cell marked did not. One possible cause,
+  not checked: the widened region's edge is a boundary between rows put on before the projection and rows put on
+  after it, in sand that is moving, and its place follows the base row, which moves with the plate a substep behind.
+  In pass 9 that boundary is a vertical line under the plate's edge.
+- The parked tank sinks slowest with R 1 (under 1 m for 12 s, floor at 33 s), and the skid holds at 1.5 cm. Neither
+  is a fix for the tank.
+- Heaps with no body: off, bit for bit, as built.
+
+Recommendation: leave `bearing_early`, `bearing_early_under` and `bearing_under_reach` off (the defaults: false,
+false, 0). The tenth pass does not earn a default. R 1 swaps one plate failure for another: x1's sinkage passes,
+x10's speed fails, and x1's speed still fails at R 1 or wider. Pass 9 (under, R 0) stays the best form of step 1
+for turning on: it passes x10, the skid and every heap, and fails only the x1 plate. The next thing worth
+measuring is not the mark's extent but the schedule: why early everywhere quiets the x1 plate (1 mm/s) when under's
+schedule with every grain cell marked leaves 4.4. That is a list of op-order differences (`compact` twice, the jam's
+support, `begin`'s clamp before the projection) to try one at a time with the mark at R 0. The tank still needs its
+footprint (`vehicle.rs`, sixth pass) on its own branch.
 
 ## Next (before fix 3)
 
