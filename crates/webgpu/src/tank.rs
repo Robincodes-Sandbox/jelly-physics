@@ -82,18 +82,20 @@ impl GpuView {
         self.sim.bodies.aim(id, t);
     }
 
-    /// Fires gun row `row` (data/guns.toml, at this world's scale) from host `id`'s muzzle along its bore: the game
-    /// flies the shot as any gun's, and the host's gun takes back the momentum it carried (jp-play mounts.rs).
-    /// Returns the shot's Σ m s, N s, or 0 with no muzzle or no such row.
-    pub fn vehicle_fire(&mut self, id: u32, row: u32) -> f32 {
+    /// Fires gun row `row` (data/guns.toml, at this world's scale) from host `id`'s muzzle along its bore at `power`
+    /// (pixel-game-4#266: a share of the muzzle speed, 0.1 to 1; not a number, 1): the game flies the shot as any
+    /// gun's, and the host's gun takes back the momentum it carried (jp-play mounts.rs). Returns the shot's Σ m s,
+    /// N s, or 0 with no muzzle or no such row.
+    pub fn vehicle_fire(&mut self, id: u32, row: u32, power: f32) -> f32 {
         let s = self.sim.settings.pixel_size_m;
-        self.play.host_fire(&mut self.sim.bodies, s, id, row as usize)
+        self.play.host_fire(&mut self.sim.bodies, s, id, row as usize, power)
     }
 
     /// What host `id` carries (data/mounts.toml), as JSON for its mount: see jp-play `mounts::json`.
     pub fn loadout(&self, id: u32) -> String {
         let Some(v) = self.sim.bodies.vehicles().iter().find(|v| v.id == id) else { return "[]".into() };
-        jp_play::mounts::json(&self.play.hosts, &self.play.guns, v.kind)
+        let k = jp_play::world_scale_of(self.sim.settings.play_pixel_m);
+        jp_play::mounts::json(&self.play.hosts, &self.play.guns, v.kind, k)
     }
 
     /// Removes vehicle `id` and all its parts.

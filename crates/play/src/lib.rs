@@ -17,6 +17,7 @@ pub mod laser;
 pub mod mounts;
 pub mod object;
 pub mod place;
+pub mod preview;
 pub mod rng;
 pub mod rocket;
 

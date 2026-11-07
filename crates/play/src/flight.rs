@@ -126,6 +126,13 @@ impl Flight {
         self.object_samples.clear();
     }
 
+    /// Forgets the muzzle gas and boosters of shots fired since the last step: a preview's scratch flight
+    /// (`preview.rs`) flies the shot, not its gas.
+    pub(crate) fn quiet(&mut self) {
+        self.muzzles.clear();
+        self.boosts.clear();
+    }
+
     /// Munition matter across its active and terminal owners; blast_units is a cumulative statistic, not another owner.
     pub fn owned_units(&self) -> u64 {
         self.nades.iter().map(|n| n.object.as_ref().map_or(n.initial_units, |p| p.remaining_units)).sum::<u64>()
