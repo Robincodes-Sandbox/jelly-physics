@@ -69,8 +69,21 @@ Hooks in shared files, a line or two each: `bodies/lib.rs` (the module, the pupp
 
 ## Status
 
-Plan written; building.
+Built, 7 Nov 2026. `tools/characters-check.mjs` all ok: walk 0.70 m/s on rock, 0.69 along the sand (0.65 to 0.68
+across it, stepping over pixel-high grains); jump apex 0.113 m; a pistol round from 18 px knocks it at 5.8 m/s and
+25 px, past the 1.36 m/s capture point; stand, fall, down, get-up (0.817 s), stand. Stills and traces in
+`~/Movies/jelly-characters/`.
+
+What the sand taught: the figure reads the loose matter from the particle copy, which the page sensed only while a
+host was driven, so a figure put down from the cursor stood inside the pit. The page now senses while a figure
+exists or waits, and a figure is not put down on a copy more than 8 ticks old. The puppet's raster leaves out cells
+over solid matter, and the swinging foot clears the step height and a pixel (at the toy scale the data's lift is
+0.67 px); together they stopped the trench a walking figure dug. A small dip still forms under standing feet, from
+the few frames the copy lags the stamp.
 
 ## Next
 
-The rig (ADR 0065 step 4 on), with the puppet as the drawn and hit body it drives; guns in the hand (G1 on).
+- The rig (ADR 0065 step 4 on), with the puppet as the drawn and hit body it drives; guns in the hand (G1 on), recoil.
+- Matter pushing the figure: the puppet's force sums back from the GPU as a push, so sand slows and water floats it.
+- A knock into a grain a pixel high stops dead (the toy steps one pixel); a knocked box could part loose matter.
+- Lying against walls; figures in save and restore.
