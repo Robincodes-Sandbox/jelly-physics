@@ -14,6 +14,7 @@ use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+mod artillery;
 mod game_probe;
 mod laser;
 mod objects;
@@ -53,6 +54,8 @@ pub struct GpuView {
     /// The game (ADR 0064, 0068): its view of the loose matter, and its rules with everything in flight.
     sensed: strike::Sensed,
     play: jp_play::Play,
+    /// The streams held on, by host (artillery.rs, pixel-game-4#265).
+    holds: std::collections::BTreeMap<u32, artillery::Hold>,
 }
 
 #[wasm_bindgen]
@@ -315,6 +318,7 @@ impl GpuView {
             lighting: None,
             sensed: Default::default(),
             play,
+            holds: Default::default(),
         })
     }
 
@@ -416,6 +420,7 @@ impl GpuView {
         if let Some((x, y, w)) = self.lighting {
             self.live.light(x, y, w);
         }
+        self.emit_held();
         self.live.tick(self.tick_s, input).map_err(|e| JsError::new(&e))?;
         self.ticks += 1;
         self.place_held();

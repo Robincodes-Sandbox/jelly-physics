@@ -8,7 +8,7 @@ fn a_round_gives_the_tank_it_meets_what_it_lost_and_its_own_nothing() {
     let (mut m, settings, mut play, a, b, row) = duel();
     let w = jp_world::World::default();
     let dt = 1.0 / 60.0;
-    assert!(play.host_fire(&mut m.bodies, m.s, a, row) > 0.0);
+    assert!(play.host_fire(&mut m.bodies, m.s, a, row, 1.0) > 0.0);
     let share = m.bodies.vehicles().iter().find(|v| v.id == b).unwrap().share;
     let mut hits = 0;
     let (mut own, mut theirs, mut lost) = ([0.0f64; 2], [0.0f64; 2], [0.0f64; 2]);
@@ -52,7 +52,7 @@ fn a_round_gives_the_tank_it_meets_what_it_lost_and_its_own_nothing() {
 fn a_round_spares_its_host_only_until_it_is_clear() {
     let (mut m, _, mut play, a, _, row) = duel();
     let mut draws = Draws::new(3);
-    play.host_fire(&mut m.bodies, m.s, a, row);
+    play.host_fire(&mut m.bodies, m.s, a, row, 1.0);
     let r0 = play.flight.rounds[0].clone();
     assert_eq!(r0.host, Some(a));
     let speed = r0.v[0].hypot(r0.v[1]);

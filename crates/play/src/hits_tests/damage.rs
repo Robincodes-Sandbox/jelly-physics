@@ -74,7 +74,7 @@ fn a_round_holes_the_tank_it_meets_and_the_part_keeps_its_joints() {
     let joints0: Vec<usize> = theirs.iter().map(|&id| m.bodies.joints_of(id)).collect();
     let units0: u64 = theirs.iter().map(|&id| (m.bodies.get(id).unwrap().0.mass.mass_kg / jp_bodies::KG_PER_UNIT).round() as u64).sum();
     let ids0: Vec<u32> = m.bodies.iter().map(|(x, _)| x.id).collect();
-    play.host_fire(&mut m.bodies, m.s, a, row);
+    play.host_fire(&mut m.bodies, m.s, a, row, 1.0);
     let round = play.flight.rounds[0].mass_units;
     let mut holed = 0;
     for _ in 0..10 {
@@ -114,7 +114,7 @@ fn a_round_that_stops_in_a_tank_leaves_its_mass_there() {
     m.damage = Some(settings.clone());
     let w = jp_world::World::default();
     let dt = 1.0 / 60.0;
-    play.host_fire(&mut m.bodies, m.s, a, row);
+    play.host_fire(&mut m.bodies, m.s, a, row, 1.0);
     let round = play.flight.rounds[0].mass_units;
     let total = |m: &Open, play: &Play| -> u64 {
         let bodies: u64 = m.bodies.iter().map(|(x, _)| x.mask.total_units().unwrap_or_else(|| (x.mass.mass_kg / jp_bodies::KG_PER_UNIT).round() as u64)).sum();

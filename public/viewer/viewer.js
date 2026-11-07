@@ -971,6 +971,7 @@ control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect
   front: () => pane?.guns ?? null,
   paused: () => paused,
   changed: () => showSets(pane?.guns),
+  palette: () => (pane ? picked.drop || materialId(pane.h, 'water') || 0 : 0),
 });
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
