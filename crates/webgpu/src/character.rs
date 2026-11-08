@@ -270,14 +270,13 @@ impl GpuView {
             let foot = Footing { world, near };
             slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
             // Each push split by the pose it was measured on, its borne share back under that pose's sole.
-            let (mut pushed, mut split, mut bed_ns) = ([0.0f32; 2], Held::default(), [0.0f32; 2]);
+            let (mut pushed, mut split, mut bed_ns, mut last_bed) = ([0.0f32; 2], Held::default(), [0.0f32; 2], None);
             let now = bed_of(&slot.figure, None, &foot, s, 0);
             for (at, ns) in pushes {
                 let bed = slot.record.beds.at(at).unwrap_or(now);
                 let h = matter_force(&slot.figure, bed, ns, g, dt);
-                if let Some((r, j)) = bed_reaction(bed, &foot, s, h.borne_ns) {
-                    reactions.push(r);
-                    (bed_ns[0], bed_ns[1]) = (bed_ns[0] + j[0], bed_ns[1] + j[1]);
+                if let Some(j) = bed_reaction(bed, h.borne_ns) {
+                    (bed_ns[0], bed_ns[1], last_bed) = (bed_ns[0] + j[0], bed_ns[1] + j[1], Some(bed));
                 }
                 for i in 0..2 {
                     (pushed[i], split.force_n[i]) = (pushed[i] + ns[i], split.force_n[i] + h.force_n[i]);
@@ -291,7 +290,7 @@ impl GpuView {
             let v0 = slot.figure.controller().velocity();
             slot.figure.step(&foot, slot.intent, Push { force_n, impulse_n_s: knock });
             slot.record.knocked(knock, v0, slot.figure.controller().velocity(), slot.figure.controller().contact_ns());
-            reactions.extend(GpuView::react_feet(slot, &foot, s, bed_ns));
+            reactions.extend(GpuView::react_feet(slot, &foot, s, bed_ns, last_bed));
             reactions.extend(round_reaction(&slot.figure, &foot, s, held.spare_ns));
             let drawn = puppet_mask(&slot.figure, wood.0, s, &foot);
             slot.record.beds.keep(bed_of(&slot.figure, drawn.as_ref(), &foot, s, frame));

@@ -8,7 +8,7 @@ const KEY = 'jelly-figures';
 const WORLD = ['health', 'hitMS', 'knockX', 'knockY', 'pushX', 'pushY', 'heldX', 'heldY', 'contactX', 'contactY',
   'reactionX', 'reactionY', 'loose', 'layerKg', 'surroundPx', 'bodiesX', 'bodiesY', 'recoilX', 'recoilY',
   'hitX', 'hitY', 'hitDvX', 'hitDvY', 'hits', 'borneX', 'borneY',
-  'spareX', 'spareY', 'hitRestX', 'hitRestY'];
+  'spareX', 'spareY', 'hitRestX', 'hitRestY', 'bedX', 'bedY'];
 
 function world(id) {
   const v = current();
