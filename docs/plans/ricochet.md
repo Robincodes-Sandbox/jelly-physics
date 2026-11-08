@@ -36,5 +36,31 @@ and unallocated for every round that meets no puppet. ADR 0118, second addendum.
 
 - [x] test, failing before the fix (14.06 N s against a room of 7.03)
 - [x] fix: the test passes, the puppet takes one room (7.03 N s), the later meeting goes to the world
-- [ ] characters-check x2.5, six runs
-- [ ] gate, build-web, branch viewer, light set
+- [x] gate 427 passed, 0 failed, 7 ignored (tank, turret and loose-tank hashes green; jp-bodies untouched)
+- [x] build-web: only the GPU wasm changed; branch viewer; the three wasm cmp same
+- [x] characters-check x2.5, seven runs on /b/ricochet (7a5f2976)
+
+## characters-check x2.5 (`?start=tankfield&scale=2.5&figure=1`)
+
+The shooter stood at y 38, aim -0.133, in all seven: the case that ricocheted before. The knock check passed in every
+run: peak 5.767 m/s against knock_max 6, stand, fall, down, get-up, stand, getup 0.817 s, pushed 43.7 px.
+
+| run | knock peak m/s | shooter feet | knock | whole check |
+|---|---|---|---|---|
+| 1 | 5.767 | (322.55, 38) | ok | MISSED: sand walk 0.46, jump apex 0.058 m |
+| 2 | 5.767 | (322.55, 38) | ok | MISSED: sand walk 0.52 |
+| 3 | 5.767 | (322.55, 38) | ok | all ok |
+| 4 | 5.767 | (322.55, 38) | ok | MISSED: sand walk 0.61 |
+| 5 | 5.767 | (322.55, 38) | ok | MISSED: sand walk 0.66 |
+| 6 | 5.767 | (322.55, 38) | ok | MISSED: sand walk 0.54 |
+| 7 | 5.767 | (322.55, 38) | ok | MISSED: sand walk 0.55 |
+
+The sand walk (want 0.7 m/s +-5%) and the one jump run before any shot and are outside this change: #317.
+characters-check now prints the shooter's feet in its aim line.
+
+## Next
+
+- #317, the sand-pit walk at x2.5.
+- The ricochet that turned the round back into the figure comes from a coarse normal on a small raster (the face's
+  normal from a 5x5 window of empty cells); the round is now harmless there, but it still visibly turns inside the
+  figure. POTENTIAL: a ricochet whose turned path re-enters the same body could be taken as a stop.
