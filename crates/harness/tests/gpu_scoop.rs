@@ -81,7 +81,7 @@ fn the_loaders_bucket_raises_sand_out_of_the_pit() {
                 (0.0..w).contains(&u) && (0.0..h).contains(&v)
             })
             .count();
-        (inside, all.len(), bd.mask.pixels() as usize)
+        (inside, all.len(), bd.mask.pixels())
     };
     let (mut phase, mut since, mut grains0) = (0, 0.0f32, None);
     for _ in 0..(40 * hz) {

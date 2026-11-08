@@ -62,16 +62,16 @@ the load's mass exact and have the motors feel it.
 
 `tools/scoop-check.mjs` on the tankfield at x10 (grains from the GPU's copy, in the bucket's box; one sand grain is
 5.4 kg of the slice; the box's 47 open pixels 254 kg; the slice is 0.185 of the Loader, so 100 kg here is 0.54 t):
-- dug in 218 to 344 kg; raised 190 to 212 kg (0.75 to 0.83 of the box), boom 17 to 18 degrees, bucket at its 70 stop;
-- backed out of the pit and on 6.0 to 6.7 m: 124 to 160 kg brought out of the pit, 0 to 9 % of that lost on the flat;
+- dug in 218 to 344 kg; raised 190 to 216 kg (0.75 to 0.85 of the box), boom 17 to 18 degrees, bucket at its 70 stop;
+- backed out of the pit and on 6.0 to 7.8 m: 122 to 160 kg brought out of the pit, 0 to 9 % of that lost on the flat;
   about a third of the raised load spills climbing the pit's ramp, the floor passing near level as the machine pitches;
-- raised to dump with the curl eased, 113 to 122 kg; tipped to -90 (floor -70.7), 0 left 2 s past repose in three
-  runs of four (25 of 113 kg in the other); 108 of 119 kg landed as a heap on the flat;
+- raised to dump with the curl eased, 103 to 122 kg; tipped to -90 (floor -39 to -71), 0 left 2 s past repose in
+  three runs of five, 11 of 103 and 25 of 113 kg in the others; 67 to 108 kg landed as a heap on the flat;
 - the copy's grains constant (768) throughout; no errors.
 
 **The boom feels a share of the load, not all of it.** Its servo torque rises with the load (119 kg raised: 3171
-against 2476 N m emptied in the same pose), but at a lever of 0.6 to 1.7 m run to run against the 2.2 m the load sits
-at. Applied as a force (the unit test) the full moment arrives. The matter's force on a body is only the projection's
+against 2476 N m emptied in the same pose; 103 kg: 2346 against 1623), but at a lever of 0.6 to 1.7 m run to run
+against the 2.2 m the load sits at. Applied as a force (the unit test) the full moment arrives. The matter's force on a body is only the projection's
 pressure (`force`); grains that `faces` holds at the body's velocity or `push` puts back out of it change momentum
 with no reaction on the body, so that part of their weight never reaches it (pixel-game-4#311). The check keeps the
 band (0.5 to 2 times the reach) and misses it.
