@@ -211,7 +211,7 @@ impl GpuView {
             slot.record.held(knock, pushed, held, dt);
             let v0 = slot.figure.controller().velocity();
             slot.figure.step(&foot, slot.intent, Push { force_n, impulse_n_s: knock });
-            slot.record.knocked(knock, v0, slot.figure.controller().velocity());
+            slot.record.knocked(knock, v0, slot.figure.controller().velocity(), slot.figure.controller().contact_ns());
             reactions.extend(GpuView::react_feet(slot, &foot, s, held.borne_ns));
             reactions.extend(round_reaction(&slot.figure, &foot, s, held.spare_ns));
             let drawn = puppet_mask(&slot.figure, wood.0, s, &foot);

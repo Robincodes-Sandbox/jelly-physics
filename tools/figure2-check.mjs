@@ -5,9 +5,11 @@
 // - the sand under a walk: what the grains were given against what the ground gave the box (mass exact), and the
 //   grains displaced along the walk against a strip of the same sand nobody walked on;
 // - water: the push the matter gave a figure wading through a puddle, and the water parted round its legs;
-// - a pistol round: the knock against the change in the figure's speed (J/m), the shooter's recoil the same way;
+// - a pistol round: the knock against the change in the figure's speed over its tick (m dv = J plus what the ground
+//   gave it that tick and its weight), the shooter's recoil the same way;
 // - a falling block: the knock it gave the figure it landed on, against J/m;
-// - lying down by a wall: the lean the fall stopped at, and the head kept out of the wall;
+// - lying down by a wall: the lean the fall stopped at (or the fall turned back off a wall it came flush on), and
+//   the head kept out of the wall;
 // - a save while one lies down and a load after it has got up: the cast back where and as it was.
 // Stills go to ~/Movies/jelly-figure2/. Non-zero on any miss.
 // node tools/figure2-check.mjs [base url] [scales, comma separated]
@@ -216,34 +218,51 @@ async function beach(k) {
   const first = (fs) => fs.find((f) => f.w.hits === fs[0].w.hits + 1) ?? fs.at(-1);
   const hit = first(ks);
   const recoil = first(ss);
-  const knockOf = (f) => ({ j_ns: [round(f.w.hitX, 4), round(f.w.hitY, 4)], dv_m_s: [round(f.w.hitDvX), round(f.w.hitDvY)], want_m_s: round(f.w.hitX / f.kg), share: round(f.w.hitDvX / (f.w.hitX / f.kg)) });
+  // The knock's share of the change in speed across, and the tick's balance: mass times that change is the knock
+  // plus what the ground and the matter gave the box the same tick (its grip, a slope that turns it, a wall it was
+  // thrown at) and its weight over the tick; the miss is what that leaves, as a share of the knock.
+  const knockOf = (f) => {
+    const miss = Math.hypot(f.kg * f.w.hitDvX - f.w.hitRestX - f.w.hitX, f.kg * f.w.hitDvY - f.w.hitRestY + f.kg * G * TICK_S - f.w.hitY);
+    return { j_ns: [round(f.w.hitX, 4), round(f.w.hitY, 4)], dv_m_s: [round(f.w.hitDvX), round(f.w.hitDvY)], want_m_s: round(f.w.hitX / f.kg),
+      share: round(f.w.hitDvX / (f.w.hitX / f.kg)), along: round((f.w.hitDvX * f.w.hitX + f.w.hitDvY * f.w.hitY) / Math.hypot(f.w.hitX, f.w.hitY)),
+      rest_ns: [round(f.w.hitRestX, 4), round(f.w.hitRestY, 4)], miss: round(miss / Math.hypot(f.w.hitX, f.w.hitY), 4) };
+  };
   r.knock = { ...knockOf(hit), hits: hit.w.hits, health_before: round(health0), health: round(ks.at(-1).w.health), hit_m_s: round(ks.at(-1).w.hitMS), knock_max_m_s: round(12 * Math.sqrt(b)) };
   r.recoil = { ...knockOf(recoil), recoil_ns: [round(recoil.w.recoilX, 4), round(recoil.w.recoilY, 4)], states: [...new Set(ss.map((f) => f.state))] };
-  check('the round knocks the figure: its change of speed is J/m', hit.w.hits > ks[0].w.hits && hit.w.hitX < 0 && Math.abs(r.knock.share - 1) < KNOCK_BAND, r.knock);
+  check('the round knocks the figure: m dv is J with what the ground gave it that tick', hit.w.hits > ks[0].w.hits && hit.w.hitX < 0 && r.knock.along > 0
+    && r.knock.miss < KNOCK_BAND, r.knock);
   check('a hit past hurt costs it health', health0 === 1 && r.knock.health < 1 && r.knock.health >= 0, r.knock);
-  check('the shooter takes the recoil along the aim, J/m', recoil.w.recoilX > 0 && recoil.w.hits > ss[0].w.hits && Math.abs(r.recoil.share - 1) < KNOCK_BAND, r.recoil);
+  check('the shooter takes the recoil back along the aim: J, with what held it that tick, is m dv', recoil.w.recoilX > 0 && recoil.w.hitX > 0 && recoil.w.hits > ss[0].w.hits
+    && r.recoil.along > 0 && r.recoil.miss < KNOCK_BAND, r.recoil);
   // Lying by the wall: the lean the fall stopped at, and the head's reach toward it, px past the wall's face.
-  const lean = down ? Math.abs(down.theta) : NaN;
-  const head = down ? down.feet[0] - down.heightPx * Math.sin(lean) : NaN;
+  // The lean toward the wall (on its left: -theta), and the head's reach past its face. Thrown flush on it, the fall
+  // turns back off it: lying flat away is the other way it can respect the wall.
+  const lean = down ? -down.theta : NaN;
+  const head = down ? down.feet[0] - down.heightPx * Math.max(0, Math.sin(lean)) : NaN;
   r.wall = { gap_px: round(target.feet[0] - wallX, 1), height_px: target.heightPx, lean_rad: round(lean), head_past_wall_px: round(wallX - head, 2) };
-  check('knocked toward the wall it falls against it, not through it', !!down && lean < Math.PI / 2 - WALL_LEAN_RAD && lean > 0 && wallX - head <= 1, r.wall);
+  const leans = lean > 0 && lean < Math.PI / 2 - WALL_LEAN_RAD;
+  const fellBack = Math.abs(lean + Math.PI / 2) < WALL_LEAN_RAD;
+  check('knocked toward the wall it falls against it, or back off it, not through it', !!down && (leans || fellBack) && wallX - head <= 1, r.wall);
   if (down) await still(`x${k}-3-down-by-the-wall`, down.feet[0], down.feet[1]);
 
-  // A save while it lies there, a load after it has got up.
+  // A save while one lies there alive (struck or shooter: the world's pistol can kill the one and floor the other),
+  // a load after it has got up.
   const saved = await page.evaluate(() => [...jpFigure2.save()]);
   const rows0 = await page.evaluate(() => jpCharacters.rows().map((f) => ({ ...f, w: jpFigure2.world(f.id) })));
+  const lying = rows0.find((f) => f.state === 'down' && f.w.health > 0 && (f.id === struck || f.id === shooter))
+    ?? rows0.find((f) => f.state === 'down' && f.w.health > 0);
   let up = false;
-  for (let i = 0; i < 60 && !up; i++) { await wait(100); up = (await now(struck))?.state === 'stand'; }
+  for (let i = 0; i < 80 && !up && lying; i++) { await wait(100); up = (await now(lying.id))?.state === 'stand'; }
   const ids = await page.evaluate((b) => jpFigure2.load(new Uint8Array(b)), saved);
   const rows1 = await page.evaluate(() => jpCharacters.rows().map((f) => ({ ...f, w: jpFigure2.world(f.id) })));
   const same = rows0.map((f0, i) => {
     const f1 = rows1[i];
     return f1 && { state: [f0.state, f1.state], feet_px: round(Math.hypot(f1.feet[0] - f0.feet[0], f1.feet[1] - f0.feet[1]), 3), theta: round(f1.theta - f0.theta, 4), falls: [f0.falls, f1.falls], health: [round(f0.w.health), round(f1.w.health)] };
   });
-  r.save = { bytes: saved.length, figures: rows0.length, ids: ids.length, got_up_first: up, same };
+  r.save = { bytes: saved.length, figures: rows0.length, ids: ids.length, lying: lying?.id ?? null, got_up_first: up, same };
   check('a save while it lies down, loaded after it got up, puts every figure back where and as it was', up && ids.length === rows0.length && rows1.length === rows0.length
     && same.every((x) => x && x.state[0] === x.state[1] && x.feet_px < 0.01 && Math.abs(x.theta) < 1e-3 && x.falls[0] === x.falls[1] && x.health[0] === x.health[1]), r.save);
-  const back = ids[rows0.findIndex((f) => f.id === struck)];
+  const back = ids[rows0.findIndex((f) => f.id === lying?.id)];
   let again = false;
   for (let i = 0; i < 60 && !again; i++) { await wait(100); again = (await now(back))?.state === 'stand'; }
   check('and the loaded figure gets up again', again, { back });
@@ -252,7 +271,8 @@ async function beach(k) {
   // K and L from the keyboard: K keeps, the figure driven (the load hands the first to the player) walks away, L
   // brings it back.
   const driven = ids[0];
-  const k0 = await now(driven);
+  let k0 = await now(driven);
+  for (let i = 0; i < 40 && !(k0?.state === 'stand' && Math.hypot(...k0.v) < 0.05); i++) { await wait(100); k0 = await now(driven); }
   from = await mark();
   await page.keyboard.press('k');
   await hold('d', 500);
@@ -262,7 +282,7 @@ async function beach(k) {
   const rows2 = await page.evaluate(() => jpCharacters.rows());
   const k1 = rows2[0];
   const away = (await series(driven, from)).at(-1);
-  const kl = { kept: k0 && round(k0.feet[0], 2), walked: away && round(away.feet[0], 2), back: k1 && round(k1.feet[0], 2) };
+  const kl = { state: k0?.state, health: k0 && round(k0.w.health), kept: k0 && round(k0.feet[0], 2), walked: away && round(away.feet[0], 2), back: k1 && round(k1.feet[0], 2) };
   check('K keeps the figures and L puts them back', rows2.length === rows0.length && !!k1 && Math.abs(k1.feet[0] - k0.feet[0]) < 0.5 && Math.abs(away.feet[0] - k0.feet[0]) > 2, kl);
 }
 

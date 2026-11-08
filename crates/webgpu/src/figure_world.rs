@@ -46,6 +46,9 @@ pub(crate) struct Record {
     pub hit_ns: [f32; 2],
     pub hit_dv_m_s: [f32; 2],
     pub hits: u32,
+    /// What else that tick gave the box, N s: the ground's contact and the matter's push held, so that the box's mass
+    /// times its change of speed is the knock plus this plus its weight over the tick.
+    pub hit_rest_ns: [f32; 2],
 }
 
 impl Record {
@@ -55,12 +58,14 @@ impl Record {
         (self.held_ns, self.borne_ns, self.spare_ns) = ([h.force_n[0] * dt, h.force_n[1] * dt], h.borne_ns, h.spare_ns);
     }
 
-    /// A tick that took knock `j` from speed `v0` to `v1`.
-    pub(crate) fn knocked(&mut self, j: [f32; 2], v0: [f32; 2], v1: [f32; 2]) {
+    /// A tick that took knock `j` from speed `v0` to `v1` with the ground's contact `contact`, N s (the matter's push
+    /// held is this tick's, from [`Record::held`]).
+    pub(crate) fn knocked(&mut self, j: [f32; 2], v0: [f32; 2], v1: [f32; 2], contact: [f32; 2]) {
         if j == [0.0, 0.0] {
             return;
         }
         (self.hit_ns, self.hit_dv_m_s) = (j, [v1[0] - v0[0], v1[1] - v0[1]]);
+        self.hit_rest_ns = [contact[0] + self.held_ns[0], contact[1] + self.held_ns[1]];
         self.hits = self.hits.saturating_add(1);
     }
 }
@@ -258,7 +263,8 @@ impl GpuView {
     /// grains under it took x, y (all N s), the loose share of its support, the grains' layer (kg), the ground's mean
     /// height either side (world px, NaN for none), the bodies' push x, y and the last recoil x, y (N s), the last knock
     /// x, y (N s), its tick's change of speed x, y (m/s), the count of knocked ticks and the matter's push the ground
-    /// bore x, y and what went back to the matter round it x, y (N s). Empty for no figure.
+    /// bore x, y, what went back to the matter round it x, y and what else the last knock's tick gave the box x, y (N s:
+    /// the ground and the matter held, `Record::hit_rest_ns`). Empty for no figure.
     pub fn character_world(&mut self, id: u32) -> Vec<f32> {
         let Some(i) = self.cast.slots.iter().position(|s| s.body == id) else { return Vec::new() };
         let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
@@ -295,6 +301,8 @@ impl GpuView {
             r.borne_ns[1],
             r.spare_ns[0],
             r.spare_ns[1],
+            r.hit_rest_ns[0],
+            r.hit_rest_ns[1],
         ]
     }
 
