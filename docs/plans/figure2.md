@@ -119,6 +119,17 @@ x2.5 3.1 px); the measured push on a still puppet still reads 1.7 times its weig
 at rest, which goes to the bulb now and is worth tracing (it may be the stamp's own weight held up by the grid); x10
 weight share 0.967 to 0.976 (band 0.02); the wall knock and the save-while-lying cases flip run to run; K/L.
 
+characters-check after the fix: x1 get-up ok (0.517 s of 0.506), only the sand walk misses (0.385 and 0.41 of
+0.443); x10 all ok; x2.5 misses the knock (peak 6.279 m/s against knock_max 6, #314's domain) and so the get-up.
+
+The x10 jump, recorded per tick (`/tmp/fig2probe/jump.mjs`). From rock it is exact: contact 223.5 N s, v0 2.98 m/s,
+apex 3.02 px = 0.453 m. From the beach's sand the same contact gives v0 2.82 m/s, and the push on the leaving puppet
+is -72, -161 N s in its first air tick, then the held share stays at -12 N s a tick, down, for about 15 ticks of
+flight (the sand the feet sat in, still carried with the figure). Apex 1.84 px = 0.276 m. characters-check jumps
+from the sand pit after the walk and passes only on its one-pixel allowance. The held share pulling an airborne
+figure down is the next thing to look at, and is probably the same drag that stalls the x10 walk (500 ms of D
+covers about 2 px, then stops dead on the sand ahead, so K/L's > 2 px misses).
+
 ## Rough edges
 
 - The figure fires the world's pistol, scaled by world scale: at x2.5 about 72 N s against a 1.17 kg figure. Every
