@@ -19,7 +19,7 @@ use jp_base::bytes::{Reader, Writer};
 use jp_bodies::{LAYER_PX, Reaction};
 use jp_character::Character;
 use jp_character::figure::Figure;
-use jp_character::held::{Held, split};
+use jp_character::held::{Held, footing, split};
 use jp_play::{Kind, Matter, cell};
 use wasm_bindgen::prelude::*;
 
@@ -142,8 +142,9 @@ const BULB_WIDTHS: i32 = 2;
 /// (its weight's support, the legs' drive, a landing's stop) is a footing's load: the grains under a planted sole do
 /// not slip on the bed while the drive is within their friction on it, which is the sole's own (grip is mu times the
 /// normal), so it goes through them into the bed, which carries it in its stress bulb, `BULB_WIDTHS` of the box's
-/// width deep and as far out either side. The borne push is taken back where the solve gave it, at the puppet's
-/// edge: the layer `LAYER_PX` deep under the feet, the tanks' shear band. Given all of it, the two pixels under a sole
+/// width deep and as far out either side. The borne push along the sole is taken back where the solve gave it, at
+/// the puppet's edge: the layer `LAYER_PX` deep under the feet, the tanks' shear band; into the sole it goes with the
+/// contact into the bulb (`held::footing`). Given all of it, the two pixels under a sole
 /// would be driven faster than they settle and the figure would stand in a hole of its own stepping. The reactions,
 /// what they give in all, N s, and for the record that share and the layer's mass.
 pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]) -> ([Option<Reaction>; 2], [f32; 2], f32, f32) {
@@ -160,8 +161,9 @@ pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]
     let (layer_kg, bulb_kg) = (matter_kg(m, s, layer.0, layer.1), matter_kg(m, s, bulb.0, bulb.1));
     let rect = |((x0, x1), (y0, y1)): ((i32, i32), (i32, i32))| [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
     let given = |j: [f32; 2], kg: f32, at| (kg > 0.0 && j != [0.0, 0.0]).then(|| Reaction { rect_m: rect(at), dv_m_s: [j[0] * share / kg, j[1] * share / kg] });
-    let back = given(borne, layer_kg, layer);
-    let load = given([-c[0], -c[1]], bulb_kg, bulb);
+    let (along, down) = footing(borne, c);
+    let back = given(along, layer_kg, layer);
+    let load = given(down, bulb_kg, bulb);
     let sum = |r: &Option<Reaction>, kg: f32| r.as_ref().map_or([0.0, 0.0], |r| [r.dv_m_s[0] * kg, r.dv_m_s[1] * kg]);
     let (a, z) = (sum(&back, layer_kg), sum(&load, bulb_kg));
     ([back, load], [a[0] + z[0], a[1] + z[1]], share, layer_kg)
