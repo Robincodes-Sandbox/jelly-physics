@@ -252,13 +252,7 @@ impl Pore {
 /// clear, gather and column each, into cells and column credits of their own.
 /// The new shader's gather writes the live lists, which the live clear empties after it.
 #[allow(clippy::type_complexity, reason = "the buffers both shaders bind, in their order")]
-fn parity(
-    gpu: &mut Gpu,
-    bufs: (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer),
-    cells: (u32, u32),
-    capacity: u32,
-    new: (&crate::kernels::Module, Cfg),
-) -> Option<Parity> {
+fn parity(gpu: &mut Gpu, bufs: (&wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer, &wgpu::Buffer), cells: (u32, u32), capacity: u32, new: (&crate::kernels::Module, Cfg)) -> Option<Parity> {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (gpu, bufs, cells, capacity, new);
@@ -311,11 +305,7 @@ pub(crate) struct Held {
 
 impl Held {
     fn new(rows: &[[f32; ROWW]], block_rows: usize, fluids: &[MaterialId]) -> Held {
-        let sat = rows
-            .chunks(block_rows.max(1))
-            .take(fluids.len())
-            .map(|b| b.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect())
-            .collect();
+        let sat = rows.chunks(block_rows.max(1)).take(fluids.len()).map(|b| b.iter().map(|r| if r[0] == 1.0 { [r[1], r[8], r[9]] } else { [0.0; 3] }).collect()).collect();
         Held { sat, fluids: fluids.iter().map(|f| f.0).collect() }
     }
 
@@ -395,20 +385,8 @@ mod tests {
             let Some(p) = m.pore.filter(|_| m.family == Family::Granular && m.soluble_in.is_none() && m.expansion_per_k == 0.0) else { continue };
             let Some((_, base)) = taken.of(id) else { continue };
             let ks = m.permeability_m2 * water.density_kg_m3 * settings.gravity_m_s2 / water.viscosity_pa_s.max(1e-6);
-            rows[id as usize] = [
-                1.0,
-                p.porosity,
-                p.residual,
-                p.vg_alpha_per_m,
-                p.vg_n,
-                p.suction_m,
-                ks,
-                p.field_capacity(ks),
-                base,
-                water.density_kg_m3 / taken.rho_ref,
-                0.0,
-                0.0,
-            ];
+            rows[id as usize] =
+                [1.0, p.porosity, p.residual, p.vg_alpha_per_m, p.vg_n, p.suction_m, ks, p.field_capacity(ks), base, water.density_kg_m3 / taken.rho_ref, 0.0, 0.0];
             for to in [m.phase.lo_to, m.phase.hi_to].into_iter().flatten() {
                 let t = table.get(to);
                 if t.is_some_and(|t| t.pore.is_none() && t.boil_c.is_none() && t.soluble_in.is_none()) {
