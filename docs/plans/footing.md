@@ -21,15 +21,20 @@
 
 Before: the stations-only tank fell 0.6 m to the rock in 0.7 s. Series: docs/plans/footing/x{25,10}-footprint-whole.txt.
 
-## Parked creep: found (8 Nov, second run)
-- `tanksand_footing` PLATE=40,9 (the x2.5 bearing case's plate, same bed): x2.5 0.28 mm/s in 1.4 mm steps, x10 dead
-  still. So the creep is the tank's, not the lock's in general.
+## Parked creep: measured, not fixed (8 Nov, second run)
+- `tanksand_footing` PLATE=40,9 (the x2.5 bearing case's plate, same bed): x2.5 sinks 1.74 cm by 20 s, 0.28 mm/s over
+  the last 5 s in 1.4 mm steps; x10 1.45 cm and dead still. So the creep is the tank's, not the lock's in general.
 - The tank pitches nose up steadily, 0 to +11.8 mrad in 20 s, and its whole centre falls 1.5 mm/s, all of it carried by
-  velocity (late moves 0; the 10 Hz hull vy samples alias a tick-to-tick wobble and read ~0).
-- PLATE=40,9 ECCENTRIC=0.2,10 (20 % of its weight pushed down a quarter-width off centre): the plate turns -444 mrad in
-  8 s. The locked block is one sealed pocket; a lid on sealed incompressible matter rocks freely.
-- Fix (lock.wgsl): each footing's block is two pockets, its halves, the faces between them held too.
-  Series: /tmp/footing/*.txt while running; copied to docs/plans/footing/ when final.
+  velocity (late moves 0; the 10 Hz hull vy samples alias a tick-to-tick wobble and read ~0). push_w averages 0.99997
+  of the weight, so the matter carries it; feet grows 18 to 23 columns, cells 126 to 150 late in the park.
+- The whole tank's centre sits 0.031 m ahead of the footprint's middle and 0.303 m above it.
+- PLATE=40,9 ECCENTRIC=0.2,10 (20 % of its weight pushed down 10 px right of its middle): the plate turns -444 mrad in
+  8 s. The locked block does not resist a moment.
+- Tried and reverted: splitting each footing's block into two pockets (lock.wgsl hold slot 1|2, faces between halves
+  held). Eccentric plate -466 mrad, tank parked 3.27 cm at 20 s with pitch still rising: no effect. Not yet checked:
+  whether the granular pressure is clamped at zero (no tension) so the rising end lifts free, or whether the friction
+  pass moves faces inside the block after the projection.
+- Series: /tmp/footing/*.txt while running; copied to docs/plans/footing/ when final.
 
 ## Open
 - Driving sinks past the band: the traction law's reaction under the footprint shoves the layer the lock holds.
