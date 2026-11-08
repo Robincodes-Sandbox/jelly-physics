@@ -13,13 +13,13 @@
 //! - Figures are saved and loaded as a cast (`characters_save`, `characters_load`), each by `Figure::save`.
 
 use crate::GpuView;
-use crate::character::{Footing, Slot, covers, puppet_mask};
+use crate::character::{Drawn, Footing, Slot, covers, puppet_mask};
 use crate::strike::World;
 use jp_base::bytes::{Reader, Writer};
 use jp_bodies::{LAYER_PX, Reaction};
 use jp_character::Character;
 use jp_character::figure::Figure;
-use jp_character::held::{Held, footing, split};
+use jp_character::held::{Bed, Beds, Held, split};
 use jp_play::{Kind, Matter, cell};
 use wasm_bindgen::prelude::*;
 
@@ -52,6 +52,8 @@ pub(crate) struct Record {
     pub hit_rest_ns: [f32; 2],
     /// The matter's push held and not yet given, N s (jp-character held.rs `settle`).
     pub pending_ns: [f32; 2],
+    /// The last few poses' footings, by the tick each ran in, to split the push measured on it.
+    pub beds: Beds,
 }
 
 impl Record {
@@ -73,31 +75,67 @@ impl Record {
     }
 }
 
-/// The matter's push `push_ns` over one tick on figure `f` under gravity `g`, m/s². On the ground the push's vertical
-/// share is support (the puppet's feet meeting the grains they stand on, as the pressure solve sees them) that the box
-/// has from the ground already: the ground bears it, and the grains under the feet are given that much less
-/// (`feet_reaction`). Off the ground the matter can float the figure but not throw it: what is held upward is at most
-/// its weight over the tick, which a figure as dense as water is given when under it; the rest is spare. Sideways the
-/// loose share of the ground under its feet bears the push too, its friction, which the walk has already: grains in
-/// front of a foot are what the foot is kicking, not a drag on the box. The rest sideways and all of it down is held
-/// (water drags, sand falling on it presses), bounded at what would change the figure's speed by its knock bound in a
-/// tick, the bound its hits keep.
-pub(crate) fn matter_force(f: &Figure, m: &impl Matter, push_ns: [f32; 2], g: f32, dt: f32) -> Held {
+/// The matter's push `push_ns` over one tick on figure `f` posed on `bed`, under gravity `g`, m/s². On the bed the
+/// push's vertical share is support (the puppet's feet meeting the grains they stand on, as the pressure solve sees
+/// them) that the box has from the ground already: the ground bears it, and it goes back under the feet
+/// (`bed_reaction`). Off it the matter can float the figure but not throw it: what is held upward is at most its weight
+/// over the tick, which a figure as dense as water is given when under it; the rest is spare. Sideways the loose share
+/// of the bed bears the push too, its friction, which the walk has already: grains in front of a foot are what the foot
+/// is kicking, not a drag on the box. The rest sideways and all of it down is held (water drags, sand falling on it
+/// presses), bounded at what would change the figure's speed by its knock bound in a tick, the bound its hits keep.
+/// `bed` is the pose the push was measured on, not the figure now (`held::Bed`).
+pub(crate) fn matter_force(f: &Figure, bed: Bed, push_ns: [f32; 2], g: f32, dt: f32) -> Held {
     let mass = f.mass_kg();
-    let grounded = f.controller().grounded();
-    let loose = if grounded { loose_share(f, m) } else { 0.0 };
-    split(push_ns, grounded, loose, f.character().figure.knock_max_m_s * mass, mass * g * dt, dt)
+    let loose = if bed.on { bed.loose } else { 0.0 };
+    split(push_ns, bed.on, loose, f.character().figure.knock_max_m_s * mass, mass * g * dt, dt)
+}
+
+/// How far under a stamped cell the pressure solve reaches matter, px: a grain's mass goes to the grid nodes within
+/// one and a half cells of it (the quadratic B-spline of p2g.wgsl), so grains in the two cells under a sole share a
+/// face with it in the solve, and its wall, which the solve holds to the puppet's velocity both ways, pulls them up
+/// after a leaving sole and the sole down after them, across a gap no grain touches (docs/plans/figure2.md).
+const BED_REACH_PX: i32 = 2;
+
+/// Figure `f`'s footing as posed for tick `frame`, drawn as `drawn` (`puppet_mask`): on the bed while the controller
+/// is on the ground or solid matter is within `BED_REACH_PX` under the lowest stamped cell of any column, and the
+/// grains' share of that matter; the sole's row is the stamp's lowest. With nothing drawn, the box's.
+pub(crate) fn bed_of(f: &Figure, drawn: Option<&Drawn>, m: &impl Matter, s: f32, frame: u64) -> Bed {
+    let b = f.controller().bbox();
+    let (mut solid, mut loose, mut sole) = (0u32, 0u32, i32::MAX);
+    if let Some((mask, _, origin)) = drawn {
+        let (ox, oy) = ((origin[0] / s).round() as i32, (origin[1] / s).round() as i32);
+        for x in 0..mask.w {
+            let Some(y) = (0..mask.h).find(|&y| mask.material.get((y * mask.w + x) as usize).is_some_and(|&k| k != 0)) else { continue };
+            sole = sole.min(oy + y);
+            for d in 1..=BED_REACH_PX {
+                let (a, l) = under(m, ox + x, 1, oy + y - d);
+                (solid, loose) = (solid + a, loose + l);
+            }
+        }
+    }
+    if sole == i32::MAX {
+        sole = b.y;
+        (solid, loose) = under(m, b.x, b.w, b.y - 1);
+    }
+    let share = if loose == 0 { 0.0 } else { loose as f32 / solid as f32 };
+    Bed { frame, x: b.x, w: b.w, sole, on: f.controller().grounded() || solid > 0, loose: share }
+}
+
+/// The solid cells and the grains among them on row `y`, columns `x` to `x + w`.
+fn under(m: &impl Matter, x: i32, w: i32, y: i32) -> (u32, u32) {
+    let (mut solid, mut loose) = (0u32, 0u32);
+    for x in x..x + w {
+        let k = cell(m, x, y).kind;
+        solid += u32::from(k.solid());
+        loose += u32::from(k == Kind::Grains);
+    }
+    (solid, loose)
 }
 
 /// The share of the solid cells under the box's feet that are grains; 0 on none.
 pub(crate) fn loose_share(f: &Figure, m: &impl Matter) -> f32 {
     let b = f.controller().bbox();
-    let (mut solid, mut loose) = (0u32, 0u32);
-    for x in b.x..b.x + b.w {
-        let k = cell(m, x, b.y - 1).kind;
-        solid += u32::from(k.solid());
-        loose += u32::from(k == Kind::Grains);
-    }
+    let (solid, loose) = under(m, b.x, b.w, b.y - 1);
     if loose == 0 { 0.0 } else { loose as f32 / solid as f32 }
 }
 
@@ -137,35 +175,48 @@ pub(crate) fn round_reaction(f: &Figure, m: &impl Matter, s: f32, spare_ns: [f32
 /// mechanics text draws it).
 const BULB_WIDTHS: i32 = 2;
 
-/// The grains under the box take back the loose share of what the ground gave it, less the matter's push the ground
-/// bore (`borne`, whose opposite the pressure solve gave the matter already), in two places. The ground's contact
-/// (its weight's support, the legs' drive, a landing's stop) is a footing's load: the grains under a planted sole do
-/// not slip on the bed while the drive is within their friction on it, which is the sole's own (grip is mu times the
-/// normal), so it goes through them into the bed, which carries it in its stress bulb, `BULB_WIDTHS` of the box's
-/// width deep and as far out either side. The borne push goes the same way, through the feet into the bed: given to
-/// the layer `LAYER_PX` deep under the feet, where the solve took it, it fed back into the sole (`held::footing`),
-/// and the figure stood in a hole of its own. The reactions, what they give in all, N s, and for the record that
-/// share and the layer's mass.
-pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]) -> ([Option<Reaction>; 2], [f32; 2], f32, f32) {
+/// The grains under the box take back the loose share of what the ground gave it, `contact_ns` (its weight's support,
+/// the legs' drive, a landing's stop): a footing's load. The grains under a planted sole do not slip on the bed while
+/// the drive is within their friction on it, which is the sole's own (grip is mu times the normal), so it goes through
+/// them into the bed, which carries it in its stress bulb, `BULB_WIDTHS` of the box's width deep and as far out either
+/// side. The reaction, what it gives, N s, and for the record that share and the layer's mass under the feet.
+pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32) -> (Option<Reaction>, [f32; 2], f32, f32) {
     let b = f.controller().bbox();
     let share = loose_share(f, m);
     let c = f.controller().contact_ns();
-    let finite = |v: [f32; 2]| v[0].is_finite() && v[1].is_finite();
-    if share <= 0.0 || !finite(c) || !finite(borne) {
-        return ([None, None], [0.0, 0.0], share.max(0.0), 0.0);
+    if share <= 0.0 || !(c[0].is_finite() && c[1].is_finite()) {
+        return (None, [0.0, 0.0], share.max(0.0), 0.0);
     }
-    let depth = LAYER_PX as i32;
-    let reach = BULB_WIDTHS * b.w;
-    let (layer, bulb) = (((b.x, b.x + b.w), (b.y - depth, b.y)), ((b.x - reach, b.x + b.w + reach), (b.y - reach, b.y)));
-    let (layer_kg, bulb_kg) = (matter_kg(m, s, layer.0, layer.1), matter_kg(m, s, bulb.0, bulb.1));
-    let rect = |((x0, x1), (y0, y1)): ((i32, i32), (i32, i32))| [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
-    let given = |j: [f32; 2], kg: f32, at| (kg > 0.0 && j != [0.0, 0.0]).then(|| Reaction { rect_m: rect(at), dv_m_s: [j[0] * share / kg, j[1] * share / kg] });
-    let (along, down) = footing(borne, c);
-    let back = given(along, layer_kg, layer);
-    let load = given(down, bulb_kg, bulb);
-    let sum = |r: &Option<Reaction>, kg: f32| r.as_ref().map_or([0.0, 0.0], |r| [r.dv_m_s[0] * kg, r.dv_m_s[1] * kg]);
-    let (a, z) = (sum(&back, layer_kg), sum(&load, bulb_kg));
-    ([back, load], [a[0] + z[0], a[1] + z[1]], share, layer_kg)
+    let layer_kg = matter_kg(m, s, (b.x, b.x + b.w), (b.y - LAYER_PX as i32, b.y));
+    let r = bulb(m, s, (b.x, b.w, b.y), [-c[0] * share, -c[1] * share]);
+    let given = r.map_or([0.0, 0.0], |(_, j)| j);
+    (r.map(|(r, _)| r), given, share, layer_kg)
+}
+
+/// The matter's push the ground bore on the pose `bed` (`borne_ns`, whose opposite the pressure solve gave the matter
+/// already), back to the bed under that pose's sole, its loose share: through the feet into the bed's stress bulb, as
+/// the contact goes. Given to the layer `LAYER_PX` deep under the feet, where the solve took it, it fed back into the
+/// sole by the next tick's solve and was measured as push again: at x1 that loop held the grains under a still figure
+/// rising at 0.65 m/s mean, and the figure stood in a hole of its own (docs/plans/figure2.md). Under the pose's own
+/// sole, not the figure's now: a take-off's push is read back with the figure in the air.
+pub(crate) fn bed_reaction(bed: Bed, m: &impl Matter, s: f32, borne_ns: [f32; 2]) -> Option<(Reaction, [f32; 2])> {
+    if !(bed.on && bed.loose > 0.0 && borne_ns[0].is_finite() && borne_ns[1].is_finite()) {
+        return None;
+    }
+    bulb(m, s, (bed.x, bed.w, bed.sole), [borne_ns[0] * bed.loose, borne_ns[1] * bed.loose])
+}
+
+/// Impulse `j`, N s, into the stress bulb under a sole at columns `x` to `x + w` on row `sole`: the reaction and what
+/// it gives. None for nothing there to take it.
+fn bulb(m: &impl Matter, s: f32, (x, w, sole): (i32, i32, i32), j: [f32; 2]) -> Option<(Reaction, [f32; 2])> {
+    let reach = BULB_WIDTHS * w;
+    let (xs, ys) = ((x - reach, x + w + reach), (sole - reach, sole));
+    let kg = matter_kg(m, s, xs, ys);
+    if kg.is_nan() || kg <= 0.0 || j == [0.0, 0.0] {
+        return None;
+    }
+    let rect_m = [xs.0 as f32 * s, ys.0 as f32 * s, xs.1 as f32 * s, ys.1 as f32 * s];
+    Some((Reaction { rect_m, dv_m_s: [j[0] / kg, j[1] / kg] }, j))
 }
 
 /// The ground's mean height either side of the box, a box's width out, world px: above the feet, the figure stands
@@ -265,11 +316,13 @@ impl GpuView {
         }
     }
 
-    /// The grains' reaction and the record after figure `slot`'s step on `m`.
-    pub(crate) fn react_feet(slot: &mut Slot, m: &impl Matter, s: f32, borne: [f32; 2]) -> impl Iterator<Item = Reaction> {
-        let (r, given, loose, layer_kg) = feet_reaction(&slot.figure, m, s, borne);
-        (slot.record.reaction_ns, slot.record.loose, slot.record.layer_kg) = (given, loose, layer_kg);
-        r.into_iter().flatten()
+    /// The grains' reaction to the ground's contact and the record after figure `slot`'s step on `m`, with what the
+    /// bed was given back of the borne push, `bed_ns`.
+    pub(crate) fn react_feet(slot: &mut Slot, m: &impl Matter, s: f32, bed_ns: [f32; 2]) -> Option<Reaction> {
+        let (r, given, loose, layer_kg) = feet_reaction(&slot.figure, m, s);
+        slot.record.reaction_ns = [given[0] + bed_ns[0], given[1] + bed_ns[1]];
+        (slot.record.loose, slot.record.layer_kg) = (loose, layer_kg);
+        r
     }
 }
 

@@ -37,9 +37,10 @@ pub struct Coupling {
     /// What the last tick applied, for looking at: frame, id, the push as measured (force x, y, torque, wet faces),
     /// and the change of velocity x, y and spin it made.
     pub applied: Vec<(u64, u32, [f32; 4], [f32; 3])>,
-    /// The matter's push on each puppet as measured, N s, summed until its owner takes it (a figure, #300): to the
-    /// solver a puppet is driven, so the push is not applied here.
-    pub puppet_ns: BTreeMap<u32, [f32; 2]>,
+    /// The matter's push on each puppet as measured, N s, with the tick it was measured in, kept until its owner takes
+    /// it (a figure, #300, splits each by the pose it was measured on): to the solver a puppet is driven, so the push is
+    /// not applied here.
+    pub puppet_ns: BTreeMap<u32, Vec<(u64, [f32; 2])>>,
 }
 
 impl Coupling {
@@ -58,8 +59,7 @@ impl Coupling {
                 pushes.retain(|p| p.0 != id);
                 pushes.push((id, [f[0], f[1]]));
                 if sim.bodies.is_puppet(id) && f[0].is_finite() && f[1].is_finite() {
-                    let sum = self.puppet_ns.entry(id).or_default();
-                    (sum[0], sum[1]) = (sum[0] + f[0] * dt_s, sum[1] + f[1] * dt_s);
+                    self.puppet_ns.entry(id).or_default().push((frame, [f[0] * dt_s, f[1] * dt_s]));
                 }
                 let Some(shape) = self.shapes.get_mut(&id) else { continue };
                 if shape.mass_kg <= 0.0 {
