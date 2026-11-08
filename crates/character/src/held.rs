@@ -38,9 +38,24 @@ pub fn split(push_ns: [f32; 2], grounded: bool, loose: f32, most_ns: f32, weight
     Held { force_n: [held[0] / dt, held[1] / dt], borne_ns: borne, spare_ns: spare }
 }
 
+/// `h` with its held share released over `tau_s`: what is held goes into `pending`, N s, and a tick takes `dt / tau_s`
+/// of what is pending. Nothing is lost, only spread: a push held tick after tick arrives whole within a few `tau_s`,
+/// and a swing one way then back mostly cancels before it is given.
+pub fn settle(pending: &mut [f32; 2], h: Held, tau_s: f32, dt: f32) -> Held {
+    let share = if tau_s.is_finite() && tau_s > dt { dt / tau_s } else { 1.0 };
+    let mut out = [0.0f32; 2];
+    for i in 0..2 {
+        let held = h.force_n[i] * dt;
+        pending[i] = if (pending[i] + held).is_finite() { pending[i] + held } else { 0.0 };
+        out[i] = pending[i] * share;
+        pending[i] -= out[i];
+    }
+    Held { force_n: [out[0] / dt, out[1] / dt], ..h }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Held, bounded, split};
+    use super::{Held, bounded, settle, split};
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -79,5 +94,23 @@ mod tests {
         let h = split([30.0, 0.0], true, 0.0, 7.0, 0.19, DT);
         assert!(close([h.force_n[0] * DT, 0.0], [7.0, 0.0]) && close(sum(h), [30.0, 0.0]));
         assert_eq!(split([f32::NAN, 0.0], false, 0.0, 7.0, 0.19, DT), Held::default());
+    }
+
+    #[test]
+    fn a_held_push_is_spread_not_lost() {
+        let held = |ns: f32| Held { force_n: [ns / DT, 0.0], ..Held::default() };
+        let (mut pending, mut given) = ([0.0f32; 2], 0.0f32);
+        for k in 0..600 {
+            let ns = if k < 60 { 0.2 } else { 0.0 };
+            given += settle(&mut pending, held(ns), 0.1, DT).force_n[0] * DT;
+        }
+        assert!((given - 12.0).abs() < 1e-3, "{given}");
+        // A swing one way and back in two ticks gives at most a sixth of it.
+        let mut pending = [0.0f32; 2];
+        let a = settle(&mut pending, held(-5.0), 0.1, DT).force_n[0] * DT;
+        let b = settle(&mut pending, held(5.0), 0.1, DT).force_n[0] * DT;
+        assert!(a.abs() <= 5.0 / 6.0 + 1e-4 && b.abs() < 0.2, "{a} {b}");
+        // No time, all at once.
+        assert!((settle(&mut [0.0; 2], held(1.0), 0.0, DT).force_n[0] * DT - 1.0).abs() < 1e-6);
     }
 }

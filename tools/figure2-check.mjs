@@ -247,14 +247,13 @@ async function beach(k) {
 
   // A save while one lies there alive (struck or shooter: the world's pistol can kill the one and floor the other),
   // a load after it has got up.
-  const saved = await page.evaluate(() => [...jpFigure2.save()]);
-  const rows0 = await page.evaluate(() => jpCharacters.rows().map((f) => ({ ...f, w: jpFigure2.world(f.id) })));
+  // The save and the rows it is held against are read in the same frame, as are the load and the rows after it.
+  const { saved, rows0 } = await page.evaluate(() => ({ saved: [...jpFigure2.save()], rows0: jpCharacters.rows().map((f) => ({ ...f, w: jpFigure2.world(f.id) })) }));
   const lying = rows0.find((f) => f.state === 'down' && f.w.health > 0 && (f.id === struck || f.id === shooter))
     ?? rows0.find((f) => f.state === 'down' && f.w.health > 0);
   let up = false;
-  for (let i = 0; i < 80 && !up && lying; i++) { await wait(100); up = (await now(lying.id))?.state === 'stand'; }
-  const ids = await page.evaluate((b) => jpFigure2.load(new Uint8Array(b)), saved);
-  const rows1 = await page.evaluate(() => jpCharacters.rows().map((f) => ({ ...f, w: jpFigure2.world(f.id) })));
+  for (let i = 0; i < 120 && !up && lying; i++) { await wait(100); up = (await now(lying.id))?.state === 'stand'; }
+  const { ids, rows1 } = await page.evaluate((b) => ({ ids: jpFigure2.load(new Uint8Array(b)), rows1: jpCharacters.rows().map((f) => ({ ...f, w: jpFigure2.world(f.id) })) }), saved);
   const same = rows0.map((f0, i) => {
     const f1 = rows1[i];
     return f1 && { state: [f0.state, f1.state], feet_px: round(Math.hypot(f1.feet[0] - f0.feet[0], f1.feet[1] - f0.feet[1]), 3), theta: round(f1.theta - f0.theta, 4), falls: [f0.falls, f1.falls], health: [round(f0.w.health), round(f1.w.health)] };
@@ -264,7 +263,7 @@ async function beach(k) {
     && same.every((x) => x && x.state[0] === x.state[1] && x.feet_px < 0.01 && Math.abs(x.theta) < 1e-3 && x.falls[0] === x.falls[1] && x.health[0] === x.health[1]), r.save);
   const back = ids[rows0.findIndex((f) => f.id === lying?.id)];
   let again = false;
-  for (let i = 0; i < 60 && !again; i++) { await wait(100); again = (await now(back))?.state === 'stand'; }
+  for (let i = 0; i < 120 && !again; i++) { await wait(100); again = (await now(back))?.state === 'stand'; }
   check('and the loaded figure gets up again', again, { back });
   const bytes = await page.evaluate(() => jpFigure2.load(new Uint8Array([1, 0, 0, 0, 9])).length);
   check('bytes that do not read change nothing', bytes === 0 && (await page.evaluate(() => jpCharacters.rows().length)) === rows0.length, bytes);

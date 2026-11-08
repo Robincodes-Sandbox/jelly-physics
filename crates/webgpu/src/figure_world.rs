@@ -5,7 +5,8 @@
 //!   force over the next tick: water drags and floats it, sand it wades into holds it back.
 //! - What the ground gives the box (its weight's normal, the legs' drive, a landing's stop, a jump's push-off) is
 //!   taken back by the grains under the feet, the loose share of it, as the tanks' shoes do (`jp_bodies::Reaction`
-//!   into `jp_scene::bodies::react`): a layer `LAYER_PX` deep under the box takes −J / its mass. Rock takes the rest.
+//!   into `jp_scene::bodies::react`): along the ground a layer `LAYER_PX` deep under the box takes −J / its mass, and
+//!   down the bed's stress bulb under the feet does. Rock takes the rest.
 //! - A dynamic body that comes into the box meets it in a plastic contact along the line between them, the impulse
 //!   that stops their approach given both ways through `impulse_at`: the figure takes its share as a knock, the body
 //!   the opposite. A gun fired from the hand gives the figure its momentum back along the aim, the same way.
@@ -49,6 +50,8 @@ pub(crate) struct Record {
     /// What else that tick gave the box, N s: the ground's contact and the matter's push held, so that the box's mass
     /// times its change of speed is the knock plus this plus its weight over the tick.
     pub hit_rest_ns: [f32; 2],
+    /// The matter's push held and not yet given, N s (jp-character held.rs `settle`).
+    pub pending_ns: [f32; 2],
 }
 
 impl Record {
@@ -129,25 +132,39 @@ pub(crate) fn round_reaction(f: &Figure, m: &impl Matter, s: f32, spare_ns: [f32
     Some(Reaction { rect_m, dv_m_s: [-spare_ns[0] / kg, -spare_ns[1] / kg] })
 }
 
+/// How far down a footing's load reaches, in footing widths: under a strip footing the stress spreads at about 45
+/// degrees and is down to a tenth of the footing's about two widths below it (Boussinesq's stress bulb, as any soil
+/// mechanics text draws it).
+const BULB_WIDTHS: i32 = 2;
+
 /// The grains under the box take back the loose share of what the ground gave it, less the matter's push the ground
-/// bore (`borne`, whose opposite the pressure solve gave the matter already): the reaction, and for the record that
-/// share and the layer's mass. None where the box stands on no grains.
-pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]) -> (Option<Reaction>, f32, f32) {
+/// bore (`borne`, whose opposite the pressure solve gave the matter already), in two places. The ground's contact
+/// (its weight's support, the legs' drive, a landing's stop) is a footing's load: the grains under a planted sole do
+/// not slip on the bed while the drive is within their friction on it, which is the sole's own (grip is mu times the
+/// normal), so it goes through them into the bed, which carries it in its stress bulb, `BULB_WIDTHS` of the box's
+/// width deep and as far out either side. The borne push is taken back where the solve gave it, at the puppet's
+/// edge: the layer `LAYER_PX` deep under the feet, the tanks' shear band. Given all of it, the two pixels under a sole
+/// would be driven faster than they settle and the figure would stand in a hole of its own stepping. The reactions,
+/// what they give in all, N s, and for the record that share and the layer's mass.
+pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]) -> ([Option<Reaction>; 2], [f32; 2], f32, f32) {
     let b = f.controller().bbox();
     let share = loose_share(f, m);
-    if share <= 0.0 {
-        return (None, 0.0, 0.0);
+    let c = f.controller().contact_ns();
+    let finite = |v: [f32; 2]| v[0].is_finite() && v[1].is_finite();
+    if share <= 0.0 || !finite(c) || !finite(borne) {
+        return ([None, None], [0.0, 0.0], share.max(0.0), 0.0);
     }
     let depth = LAYER_PX as i32;
-    let layer_kg = matter_kg(m, s, (b.x, b.x + b.w), (b.y - depth, b.y));
-    let c = f.controller().contact_ns();
-    let j = [c[0] - borne[0], c[1] - borne[1]];
-    if !(layer_kg > 0.0 && j[0].is_finite() && j[1].is_finite()) || j == [0.0, 0.0] {
-        return (None, share, layer_kg);
-    }
-    let given = [-j[0] * share, -j[1] * share];
-    let rect_m = [b.x as f32 * s, (b.y - depth) as f32 * s, (b.x + b.w) as f32 * s, b.y as f32 * s];
-    (Some(Reaction { rect_m, dv_m_s: [given[0] / layer_kg, given[1] / layer_kg] }), share, layer_kg)
+    let reach = BULB_WIDTHS * b.w;
+    let (layer, bulb) = (((b.x, b.x + b.w), (b.y - depth, b.y)), ((b.x - reach, b.x + b.w + reach), (b.y - reach, b.y)));
+    let (layer_kg, bulb_kg) = (matter_kg(m, s, layer.0, layer.1), matter_kg(m, s, bulb.0, bulb.1));
+    let rect = |((x0, x1), (y0, y1)): ((i32, i32), (i32, i32))| [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
+    let given = |j: [f32; 2], kg: f32, at| (kg > 0.0 && j != [0.0, 0.0]).then(|| Reaction { rect_m: rect(at), dv_m_s: [j[0] * share / kg, j[1] * share / kg] });
+    let back = given(borne, layer_kg, layer);
+    let load = given([-c[0], -c[1]], bulb_kg, bulb);
+    let sum = |r: &Option<Reaction>, kg: f32| r.as_ref().map_or([0.0, 0.0], |r| [r.dv_m_s[0] * kg, r.dv_m_s[1] * kg]);
+    let (a, z) = (sum(&back, layer_kg), sum(&load, bulb_kg));
+    ([back, load], [a[0] + z[0], a[1] + z[1]], share, layer_kg)
 }
 
 /// The ground's mean height either side of the box, a box's width out, world px: above the feet, the figure stands
@@ -248,11 +265,10 @@ impl GpuView {
     }
 
     /// The grains' reaction and the record after figure `slot`'s step on `m`.
-    pub(crate) fn react_feet(slot: &mut Slot, m: &impl Matter, s: f32, borne: [f32; 2]) -> Option<Reaction> {
-        let (r, loose, layer_kg) = feet_reaction(&slot.figure, m, s, borne);
-        let given = r.map_or([0.0, 0.0], |r| [r.dv_m_s[0] * layer_kg, r.dv_m_s[1] * layer_kg]);
+    pub(crate) fn react_feet(slot: &mut Slot, m: &impl Matter, s: f32, borne: [f32; 2]) -> impl Iterator<Item = Reaction> {
+        let (r, given, loose, layer_kg) = feet_reaction(&slot.figure, m, s, borne);
         (slot.record.reaction_ns, slot.record.loose, slot.record.layer_kg) = (given, loose, layer_kg);
-        r
+        r.into_iter().flatten()
     }
 }
 

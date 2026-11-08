@@ -111,6 +111,8 @@ pub struct FigureParams {
     /// A change of speed the figure takes unhurt, and one that kills it outright, m/s (harm.rs).
     pub hurt_m_s: f32,
     pub lethal_m_s: f32,
+    /// The matter's push on the figure is held over this time, s (held.rs `settle`).
+    pub push_tau_s: f32,
     pub palette: Palette,
 }
 
@@ -138,6 +140,7 @@ impl FigureParams {
             ("getup_s", self.getup_s),
             ("aim_slew_rad_s", self.aim_slew_rad_s),
             ("hurt_m_s", self.hurt_m_s),
+            ("push_tau_s", self.push_tau_s),
             ("lethal_m_s", self.lethal_m_s),
         ];
         if let Some((k, _)) = named.iter().find(|(_, v)| !(v.is_finite() && *v > 0.0)) {

@@ -10,6 +10,7 @@ use jp_base::dmath;
 use jp_bodies::{KG_PER_UNIT, Mask, Pose};
 use jp_character::controller::{Intent, Push};
 use jp_character::figure::Figure;
+use jp_character::held::settle;
 use jp_character::raster::{code, raster_at_least};
 use jp_character::{Character, Pose2};
 use jp_play::{Cell, Kind, Matter, Props};
@@ -123,13 +124,14 @@ pub(crate) type Drawn = (Mask, Vec<Option<[u8; 3]>>, [f32; 2]);
 /// The figure's pose as a body mask in a fixed frame round its feet, wide enough for it lying either way, with the
 /// frame's origin, m, and a colour per cell. Its mass is the figure's to the microgram. Cells over ground or grains in
 /// `m` are left out: the box stands on them, and a sole or a knee drawn into the sand would push it aside each tick
-/// until the figure stood in a hole of its own digging.
+/// until the figure stood in a hole of its own digging. The frame sits on whole pixels both ways, so the cells left
+/// out are the matter's own cells, whichever way the stamp rounds.
 pub(crate) fn puppet_mask(f: &Figure, wood: u16, s: f32, m: &impl Matter) -> Option<Drawn> {
     let ch: &Character = f.character();
     let feet = f.controller().feet_m();
     let reach_px = (ch.skeleton.height_m / s).ceil() as i32 + MARGIN_PX;
     let (w, h) = (2 * reach_px, reach_px + MARGIN_PX);
-    let origin = [feet[0] - reach_px as f32 * s, (feet[1] / s).round() * s - MARGIN_PX as f32 * s];
+    let origin = [((feet[0] / s).round() - reach_px as f32) * s, ((feet[1] / s).round() - MARGIN_PX as f32) * s];
     let local: Vec<Pose2> = f.poses().iter().map(|p| Pose2 { x: p.x - origin[0], y: p.y - origin[1], a: p.a }).collect();
     let r = raster_at_least(ch, &local, f.facing(), s, LIMB_MIN_PX * s).ok()?;
     let pal = &ch.figure.palette;
@@ -206,7 +208,8 @@ impl GpuView {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let foot = Footing { world, near };
             slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
-            let held = matter_force(&slot.figure, &foot, pushed, g, dt);
+            let tau_s = slot.figure.character().figure.push_tau_s;
+            let held = settle(&mut slot.record.pending_ns, matter_force(&slot.figure, &foot, pushed, g, dt), tau_s, dt);
             let force_n = held.force_n;
             slot.record.held(knock, pushed, held, dt);
             let v0 = slot.figure.controller().velocity();
