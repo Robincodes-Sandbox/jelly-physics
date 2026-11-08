@@ -100,6 +100,9 @@ impl Matter for World<'_> {
     fn body_share(&self, id: u32) -> f32 {
         self.sim.bodies.share_of(id)
     }
+    fn body_driven(&self, id: u32) -> bool {
+        self.sim.bodies.get(id).is_some_and(|(b, _)| b.driven())
+    }
     fn size(&self) -> (i32, i32) {
         (self.sensed.w, self.sensed.h)
     }

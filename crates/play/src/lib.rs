@@ -174,6 +174,11 @@ pub trait Matter {
     fn body_share(&self, _id: u32) -> f32 {
         1.0
     }
+    /// Whether body `id` is driven (`Body::driven`, a path poses it: a character's puppet), not moved by the rigid step:
+    /// what it takes is not bounded by two free masses meeting (hits.rs `held`, ADR 0118). False, a free body.
+    fn body_driven(&self, _id: u32) -> bool {
+        false
+    }
     /// Paired thermal exchange and local air sample. The shell owns unacknowledged heat until its reply is consumed.
     fn thermal_exchange(&mut self, _request: object::ThermalRequest) -> object::ThermalReply {
         object::ThermalReply::default()

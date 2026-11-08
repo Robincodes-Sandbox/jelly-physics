@@ -1422,6 +1422,15 @@ momentum goes to its pixel, a body is weighed when made. The duel on cpu-loop wi
 body 7.99 m/s. Guard, max_speed, caps and bands untouched. Plan: docs/plans/chipfix.md. Follow-ups #305 (debris
 share), #306 (blast on light bodies).
 
+## knockfix
+
+#314, ADR 0118 addendum: since chipfix a pistol round knocked a figure to 10.5-11.5 m/s against knock_max 6. `held`
+cut the round as against a free body even on a character's puppet, which is driven; the round (72.12 N s at x2.5)
+lost 65.17, flew on at 55.6 m/s and filled the puppet's 7.03 N s room again the next tick. A driven body is no longer
+cut (`Matter::body_driven`): the round stops in it, the figure is knocked once. Try:
+https://pixel-game-4.projects.localhost/b/knockfix/?start=tankfield&scale=2.5&figure=1 (shoot a figure with the
+pistol). Plan: docs/plans/knockfix.md.
+
 ## sprayer
 
 #191, ADR 0115: a lava sprayer, from `weaponscale` (merges after it). Hold fire for a narrow lava stream at a set
