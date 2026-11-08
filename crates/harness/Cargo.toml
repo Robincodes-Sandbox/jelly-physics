@@ -63,3 +63,7 @@ required-features = ["gpu"]
 rayon.workspace = true
 jp-play.workspace = true
 jp-bodies.workspace = true
+
+[[example]]
+name = "impulse_overlap"
+required-features = ["gpu"]

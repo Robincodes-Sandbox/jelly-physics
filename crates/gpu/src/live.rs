@@ -12,6 +12,7 @@ pub use edit::SpawnMarks;
 mod flats;
 mod hdr;
 mod look;
+mod overlap;
 mod picture;
 mod pour;
 mod provenance;
@@ -24,6 +25,7 @@ pub use bodies::{BodyForces, BodyStamp};
 pub use hdr::{Exposure, Tonemap};
 pub use emit::{BLOB_MAX, Emitted, Nozzle, STREAM_WIDTH_MAX, clump};
 pub use look::{Look, Overlay, Smoothing};
+pub use overlap::EditOverlap;
 pub use picture::ViewPixels;
 pub use provenance::{Kind, Prov};
 

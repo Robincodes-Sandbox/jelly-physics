@@ -29,9 +29,35 @@ middle, a third (0.5) under a scorch rect. Before the fix, master 0318d403:
 | rect 2 alone | 400 | +0.600 | +0.600 |
 | under the stain | 800 | +0.000 | +0.500 |
 
+## Step 2: what is lost in practice (master, before the fix)
+
+`crates/harness/examples/impulse_overlap.rs` (`tank|loader|bed`, `SCALE=k`, `OUT=rows.tsv`): the tankfield built as
+starts.js builds it, natively on the GPU path, and every tick `Live::edit_overlap()` (gpu `live/overlap.rs`) on the rects
+queued for the coming tick: the impulse rects, those with pixels an earlier rect covers, and the momentum on those pixels
+(pixels x dv x rho s^3, a pixel-area estimate). bearing_lock off, as data/settings.toml. 16 s for the tanks (2 s
+standing, then half throttle), 30 s for the Loader's dig (tanksand_scoop's phases).
+
+| run | ticks with overlap | impulse rects (overlapping) | momentum given, N s | on overlapped px | worst tick |
+|---|---|---|---|---|---|
+| tank on the sand bed x2.5 | 764 / 960 | 2596 (1792) | 8345 | 97.8 (1.2%) | 35% |
+| tank on the sand bed x10 | 655 / 960 | 2219 (1459) | 369824 | 5001 (1.4%) | 28% |
+| tank west through the pit x2.5 | 108 / 960 | 411 (154) | 405 | 7.2 (1.8%) | 88% |
+| tank west through the pit x10 | 238 / 960 | 930 (274) | 65084 | 747 (1.1%) | 92% |
+| Loader dig x2.5 | 0 / 1800 | 625 (0) | 25 | 0 | 0 |
+| Loader dig x10 | 0 / 1800 | 454 (0) | 5754 | 0 | 0 |
+
+Every overlapped pixel was under another impulse rect: the hull's footprint patch (`footprint().under`, the whole
+track's length) and a loaded station's patch under its wheel. The Loader's wheels' patches never meet. So the tank lost
+about 1 to 2% of its tracks' reaction into the sand, up to 9/10 of it on a tick where the hull and stations bear
+together; the figure (#300) lost the weight's whole share where its bed's and weight's rects overlapped. A second run of
+the same drive differs by a few percent: the GPU's readback timing.
+
+The seams panic seen along the way (pixel-game-4#318) came only from a first version of the example that never waited
+for the readback, so the vehicles sank into the rock.
+
 ## Status
 
 - [x] test, failing before
-- [ ] what is lost in practice
+- [x] what is lost in practice
 - [ ] the fix, frame cost before and after
 - [ ] gate, re-pins, viewer, checks
