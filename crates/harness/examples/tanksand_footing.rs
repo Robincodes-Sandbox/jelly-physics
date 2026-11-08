@@ -4,7 +4,9 @@
 //! then a summary line.
 //! `cargo run --release -p jp-harness --example tanksand_footing -- [throttle]`; `SCALE=k` the world at x k (2.5); `LOCK=0`
 //! without the bearing lock and the grains' friction on the body (`FRICTION=0|1` that alone); `PARK=s` and `DRIVE=s` the phases' lengths (20, 10);
-//! `STATIONS=1` the matter's push on each station every half second against its share of the weight.
+//! `STATIONS=1` the matter's push on each station every half second against its share of the weight. `PLATE=w,h` a
+//! steel plate w x h px set on the sand in the tank's place, never driven: the bearing cases' body on this bed;
+//! `ECCENTRIC=f,d` with it a steady downward push of f times its weight d px right of its middle.
 
 use jp_gpu::{Input, Live};
 use jp_harness::bodies::Coupling;
@@ -62,6 +64,14 @@ fn main() {
     let toy = jp_play::toy_factor(jp_play::world_scale_of(sim.settings.play_pixel_m));
     let spec = MBT.at_scale(toy);
     let surface = sand_top(&live, px, (BED.1 - 40, BED.1 - 10));
+    let plate: Option<(i32, i32)> = std::env::var("PLATE").ok().and_then(|v| {
+        let (w, h) = v.split_once(',')?;
+        Some((w.parse().ok()?, h.parse().ok()?))
+    });
+    if let Some((w, h)) = plate {
+        plate_run(&mut sim, &mut live, &mut coupling, (w, h), surface, px);
+        return;
+    }
     let vid = sim.bodies.add_tank(&sim.table, &sim.settings, spec, (WALL + AT) as f32 * px, surface, 1.0).expect("tank");
     let v0 = sim.bodies.vehicles()[0].clone();
     // The track's bottom: the footprint's middle (#258), else the stations' frames (their shoes' bottoms).
@@ -78,14 +88,31 @@ fn main() {
         "# x{k} pixel {px} m, toy {toy}, tank {:.0} kg, lock {lock}, friction {}, throttle {throttle}, sand top {surface:.3} m",
         spec.mass_kg, sim.settings.matter.body_friction
     );
-    println!("t_s\tphase\tsink_m\tspeed_m_s\tx_m\tvmax\tfeet\thold\tcells");
+    if let (Some(m), Some(fp)) = (sim.bodies.matter_mass(v0.hull), sim.bodies.footprint_at(vid)) {
+        println!("# the whole tank's centre {:+.3} m ahead of the footprint's middle, {:.3} m above it", m.2[0] - fp[0], m.2[1] - fp[1]);
+    }
+    println!("t_s\tphase\tsink_m\tspeed_m_s\tx_m\tvmax\tfeet\thold\tcells\tpush_w\ttract_w\tpitch_mrad\tvy_mm_s\ty_mm\tfall_mm\tby_v_mm\tby_late_mm");
     let (mut rows, mut t) = (Vec::new(), 0u32);
     let x0 = hull(&sim).0;
+    // The whole tank's weight as the matter sees it, N: the scale for the push on the hull and the traction.
+    let whole_n = sim.bodies.matter_mass(v0.hull).map_or(f32::NAN, |m| m.0 as f32 * sim.settings.gravity_m_s2);
+    // The whole tank's centre's height, m, and its fall split into what the velocities carried and the coupling's late
+    // moves (each push times how late it landed); the rest is the rigid solver moving positions.
+    let centre = |sim: &Sim| -> (f32, f32) {
+        let parts = sim.bodies.matter_parts(v0.hull).unwrap_or_default();
+        let kg: f64 = parts.iter().map(|p| p.2.mass_kg).sum();
+        let vy: f64 = parts.iter().map(|p| p.2.mass_kg * f64::from(sim.bodies.get(p.0).map_or(0.0, |(_, q)| q.vy_m_s))).sum();
+        (sim.bodies.matter_mass(v0.hull).map_or(f32::NAN, |m| m.2[1]), (vy / kg) as f32)
+    };
+    let (cy0, mut by_v, mut by_late) = (centre(&sim).0, 0.0f32, 0.0f32);
     while (t as f32) * dt < park + drive {
         let time = t as f32 * dt;
         let driving = time >= park;
         sim.bodies.steer(vid, if driving { throttle } else { 0.0 }, 0.0);
+        let last = live.frames();
         coupling.tick(&mut sim, &mut live, dt);
+        by_late += coupling.applied.iter().filter(|a| a.1 == v0.hull).map(|a| a.3[1] * last.saturating_sub(a.0) as f32 * dt).sum::<f32>();
+        by_v += centre(&sim).1 * dt;
         live.tick(dt, Input::default()).unwrap();
         live.wait().unwrap();
         t += 1;
@@ -93,7 +120,24 @@ fn main() {
             let (x, v) = hull(&sim);
             let sink = surface - shoes(&sim);
             let (f, h, n) = live.matter.lock_reading().unwrap_or((0, 0, 0));
-            println!("{:.1}\t{}\t{sink:.4}\t{v:.4}\t{:.3}\t{:.2}\t{f}\t{h}\t{n}", t as f32 * dt, u8::from(driving), x - x0, live.vmax);
+            let push = coupling.applied.iter().filter(|a| a.1 == v0.hull).map(|a| a.2[1]).last().unwrap_or(0.0);
+            let tract = sim.bodies.vehicles().first().map_or(0.0, |v| v.loose_t_n);
+            let (pitch, vy, y) = sim.bodies.get(v0.hull).map_or((f32::NAN, f32::NAN, f32::NAN), |(_, p)| (p.sin.atan2(p.cos), p.vy_m_s, p.y_m));
+            println!(
+                "{:.1}\t{}\t{sink:.4}\t{v:.4}\t{:.3}\t{:.2}\t{f}\t{h}\t{n}\t{:.3}\t{:+.3}\t{:+.2}\t{:+.2}\t{:.2}\t{:+.2}\t{:+.2}\t{:+.2}",
+                t as f32 * dt,
+                u8::from(driving),
+                x - x0,
+                live.vmax,
+                push / whole_n,
+                tract / whole_n,
+                1000.0 * pitch,
+                1000.0 * vy,
+                1000.0 * y,
+                1000.0 * (centre(&sim).0 - cy0),
+                1000.0 * by_v,
+                1000.0 * by_late
+            );
             rows.push((t as f32 * dt, driving, sink, v, x));
         }
         if std::env::var("STATIONS").is_ok() && t % (hz / 2) == 0 {
@@ -101,6 +145,52 @@ fn main() {
         }
     }
     summary(&rows, park, park + drive);
+}
+
+/// A steel plate `w` x `h` px on the sand where the tank would be, parked for the whole run: its bottom under the
+/// surface and its speed at 10 Hz, and the parked summary.
+fn plate_run(sim: &mut Sim, live: &mut Live, coupling: &mut Coupling, (w, h): (i32, i32), surface: f32, px: f32) {
+    let steel = sim.table.id("steel").expect("steel");
+    let y0 = (surface / px).round() as i32;
+    let x0 = WALL + AT - w / 2;
+    let rect = PixelRect { x0, y0, x1: x0 + w, y1: y0 + h };
+    let c = vec![Command::Body { material: steel, rect, launch: Default::default() }];
+    sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default())).unwrap();
+    let id = sim.bodies.iter().next().map(|(b, _)| b.id).expect("plate");
+    let q = 7850.0 * sim.settings.gravity_m_s2 * h as f32 * px;
+    let ecc: Option<(f32, f32)> = std::env::var("ECCENTRIC").ok().and_then(|v| {
+        let (f, d) = v.split_once(',')?;
+        Some((f.parse().ok()?, d.parse().ok()?))
+    });
+    // In the plate's frame (its mask's bottom-left corner), m, and the force, N.
+    let ecc = ecc.map(|(f, d)| {
+        let wt = sim.bodies.get(id).map_or(0.0, |(b, _)| b.mass.mass_kg as f32) * sim.settings.gravity_m_s2;
+        println!("# eccentric push {:.0} N ({f} of the weight) {d} px right of the middle", f * wt);
+        ([(0.5 * w as f32 + d) * px, h as f32 * px], [0.0, -f * wt])
+    });
+    println!("# plate {w} x {h} px steel, {:.1} kPa, bottom {:.3} m, sand top {surface:.3} m", q / 1000.0, y0 as f32 * px);
+    println!("t_s\tphase\tsink_m\tspeed_m_s\tx_m\tvmax\tfeet\thold\tcells");
+    let hz = sim.settings.tick_hz;
+    let dt = 1.0 / hz as f32;
+    let park: f32 = env("PARK", 20.0);
+    let (mut rows, mut t) = (Vec::new(), 0u32);
+    while (t as f32) * dt < park {
+        if let Some((at, f)) = ecc {
+            sim.bodies.add_force(id, at, f);
+        }
+        coupling.tick(sim, live, dt);
+        live.tick(dt, Input::default()).unwrap();
+        live.wait().unwrap();
+        t += 1;
+        if t % (hz / 10) == 0 {
+            let Some((_, p)) = sim.bodies.get(id) else { break };
+            let (sink, v) = (surface - p.y_m, p.vx_m_s.hypot(p.vy_m_s));
+            let (f, hd, n) = live.matter.lock_reading().unwrap_or((0, 0, 0));
+            println!("{:.1}\t0\t{sink:.4}\t{v:.4}\t{:.3}\t{:.2}\t{f}\t{hd}\t{n}\t{:+.2}", t as f32 * dt, p.x_m, live.vmax, 1000.0 * p.sin.atan2(p.cos));
+            rows.push((t as f32 * dt, false, sink, v, p.x_m));
+        }
+    }
+    summary(&rows, park, park);
 }
 
 /// The sand's top over columns `cols` (px from the floor's wall), m: the highest still particle's top, averaged.

@@ -21,10 +21,17 @@
 
 Before: the stations-only tank fell 0.6 m to the rock in 0.7 s. Series: docs/plans/footing/x{25,10}-footprint-whole.txt.
 
+## Parked creep: found (8 Nov, second run)
+- `tanksand_footing` PLATE=40,9 (the x2.5 bearing case's plate, same bed): x2.5 0.28 mm/s in 1.4 mm steps, x10 dead
+  still. So the creep is the tank's, not the lock's in general.
+- The tank pitches nose up steadily, 0 to +11.8 mrad in 20 s, and its whole centre falls 1.5 mm/s, all of it carried by
+  velocity (late moves 0; the 10 Hz hull vy samples alias a tick-to-tick wobble and read ~0).
+- PLATE=40,9 ECCENTRIC=0.2,10 (20 % of its weight pushed down a quarter-width off centre): the plate turns -444 mrad in
+  8 s. The locked block is one sealed pocket; a lid on sealed incompressible matter rocks freely.
+- Fix (lock.wgsl): each footing's block is two pockets, its halves, the faces between them held too.
+  Series: /tmp/footing/*.txt while running; copied to docs/plans/footing/ when final.
+
 ## Open
-- Parked creep 1.5 to 2 mm/s, steady, with the sand still (vmax 0.00) and the hull's velocity reading it: the coupled
-  solve lets the body through the locked block at that rate. Next: the same in the bearing plate cases; the
-  projection's residual over the locked pocket.
 - Driving sinks past the band: the traction law's reaction under the footprint shoves the layer the lock holds.
 - `the_tank_is_bit_for_bit_the_tank_it_was` fails: the masks changed. Re-pin only with the pose-hash proof.
 - Not done: the default flip (step 4), gate, footing-check in the viewer (written: tools/footing-check.mjs, start
