@@ -58,7 +58,10 @@ inside one, can have its normal along the round's path. Taking that as a glance 
 Before `held` the chip took 60 N s (145 m/s); now 5.54 N s, the limit, and the fastest body over the next second is
 17.3 m/s (cap 400, guard 75).
 
-The duel on cpu-loop with the fix merged runs to 120 s with no pause; the fastest body is 6.97 m/s.
+The duel on cpu-loop with chipfix merged (throwaway, never pushed, deleted) runs to 30 s with no pause; the fastest
+body is 7.99 m/s, at 16.35 s. With the face rule alone it ran to 120 s, fastest 6.97 m/s.
+
+artillery-check 28 ok, tank-check 19 ok on the chipfix viewer; stills in /tmp/chipfix/stills.
 
 `penetration.rs` plate test: the 18 cm plate is free and 19 kg, so the round stays in it at the shared speed.
 

@@ -1287,6 +1287,6 @@ round's path (a chip reached through the turret beside it) as a glance and turne
 steel; the 1 px chip took 60.7 N s (608 m/s, capped at 400). Such a hit is now square, so the round bores on. A piece
 the bore cuts loose under `[hold] body_min_px` and faster than SPENT_M_S flies on as a fragment round with its exact
 units, not a 196 m/s body. A free body takes no more than two free masses share (`held`), a lodged round's kept
-momentum goes to its pixel, a body is weighed when made. The duel on cpu-loop with this merged runs to 120 s, fastest
-body 6.97 m/s. Guard, max_speed, caps and bands untouched. Plan: docs/plans/chipfix.md. Follow-ups #305 (debris
+momentum goes to its pixel, a body is weighed when made. The duel on cpu-loop with this merged runs past 30 s, fastest
+body 7.99 m/s. Guard, max_speed, caps and bands untouched. Plan: docs/plans/chipfix.md. Follow-ups #305 (debris
 share), #306 (blast on light bodies).
