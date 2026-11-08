@@ -134,8 +134,8 @@ try {
   const sLoad = summary(load);
   check('from the load the beach settles', sLoad.settled_at !== null, sLoad);
 
-  // Sand poured onto the sand.
-  await pour('sand', 70, 110, 900);
+  // Sand poured onto the sand, clear of the floating materials window (it covers x 70 to about 100 here).
+  await pour('sand', 130, 110, 900);
   const sand = await record(LIMIT_S);
   series('sand', sand.filter((_, i) => i % 6 === 0));
   const sSand = summary(sand);
