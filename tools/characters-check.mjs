@@ -179,6 +179,25 @@ try {
   }
   check(`and lands, standing within ${STOP_S} s`, record.jump.air && record.jump.landed === 'stand', record.jump);
 
+  // The walker can cross the pit onto the knock's flat (at x1 it stands at 334, between the shooter and the struck
+  // figure, and takes the round). Walk it back left of the shooter by a body's height before the knock.
+  const clearOf = STRUCK_AT - SHOOTER_GAP_PX;
+  let back = (await series(walker, (await mark()) - 1)).at(-1);
+  if (back && back.feet[0] > clearOf - back.heightPx) {
+    await page.keyboard.down('a');
+    for (let k = 0; k < 80 && back && back.feet[0] > clearOf - back.heightPx; k++) {
+      await wait(100);
+      back = (await series(walker, (await mark()) - 1)).at(-1);
+    }
+    await page.keyboard.up('a');
+    for (let k = 0; k < STOP_S * 10 && !(back?.state === 'stand' && Math.abs(back.v[0]) < 0.05); k++) {
+      await wait(100);
+      back = (await series(walker, (await mark()) - 1)).at(-1);
+    }
+  }
+  record.clear = back && { x: round(back.feet[0], 1), clear_of: clearOf, state: back.state };
+  check('the walker stands clear of the knock\'s line of fire', back && back.feet[0] < clearOf - back.heightPx && back.state === 'stand', record.clear);
+
   // The knock: a figure on the rock, and a fourth to its left firing its pistol at it, driven from the page by the
   // pointer, so the knock is toward +x.
   const struck = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, -1, false), [STRUCK_AT, frame[1] + frame[3] * 0.9]);
