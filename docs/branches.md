@@ -14,8 +14,9 @@ ADR 0121.
   its mobility, and the rows' impulses go into its force sums as the pressure's do, so momentum is exact. Replaces
   footing's `react`.
 - A 2 m/s plate on sand at x2.5 stops after 0.332 m against Coulomb's 0.314 m (1.914 m before). The eccentric plate's
-  turn and the parked tank's creep do not change: not the friction's.
-- Gate: green at 6efdb795, 394 passed, 0 failed, 6 ignored; no hash moved, nothing re-pinned.
+  turn and the parked tank's creep do not change: not the friction's. Off, the friction costs what it did (jp
+  budget A/B in the plan).
+- Gate: green at 2f0265ef, 394 passed, 0 failed, 6 ignored; no hash moved, nothing re-pinned.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/bodyfriction/?scale=10&start=tankfield : the tank on sand (body friction
