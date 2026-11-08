@@ -191,13 +191,18 @@ fn a_drop_landing_past_hurt_harms_it_by_the_landing_speed() {
 /// The lean a figure knocked toward a wall `gap` heights to its right comes to rest at, and whether a bone went into
 /// the wall falling or lying.
 fn fall_at_wall(b: f32, p: f32, gap: f32) -> (f32, bool, Figure) {
+    fall_at_wall_from(b, p, gap, 1.2)
+}
+
+/// As [`fall_at_wall`], knocked at `capture` times the speed that tips it.
+fn fall_at_wall_from(b: f32, p: f32, gap: f32, capture: f32) -> (f32, bool, Figure) {
     let mut g = flat(600, p);
     let ch = Character::builtin().unwrap().at_scale(b).unwrap();
     let x = 4.0 * b + 0.5;
     let wall = ((x + gap * ch.skeleton.height_m) / p).round() as i32;
     g.ground("rock", wall, wall + 10, |_| 150);
     let mut f = figure(&g, b, x);
-    let dv = 1.2 * f.capture_m_s(G);
+    let dv = capture * f.capture_m_s(G);
     f.step(&g, Intent::default(), Push { force_n: [0.0, 0.0], impulse_n_s: [dv * f.mass_kg(), 0.0] });
     let mut through = false;
     let mut rest = 0.0;
@@ -222,6 +227,15 @@ fn a_fall_toward_a_wall_stops_leaning_on_it_and_gets_up_from_there() {
         let (lean, through, f) = fall_at_wall(b, p, 0.8);
         assert!(lean > 0.15 && lean < 1.2, "b {b}: 0.8 of a height off, it leans on the wall at {lean} rad");
         assert!(!through, "b {b}: no bone past the wall's face");
+        // Knocked hard, as hard as a knock goes, the box slides toward the wall as it turns: it leans on it, or where it
+        // came flush, the wall turns it back the other way; never through.
+        let knock = Character::builtin().unwrap().at_scale(b).unwrap().figure.knock_max_m_s;
+        let hard = knock / f.capture_m_s(G);
+        let (lean, through, _) = fall_at_wall_from(b, p, 0.4, hard);
+        let leans = lean > 0.05 && lean < 1.2;
+        let back = (lean + core::f32::consts::FRAC_PI_2).abs() < 1e-3;
+        assert!(leans || back, "b {b}: knocked at {knock} m/s 0.4 of a height off, it leans on it or falls back off it: {lean}");
+        assert!(!through, "b {b}: knocked hard, no bone past the wall's face");
         let mut up = false;
         let g = flat(600, p);
         let mut f = f;

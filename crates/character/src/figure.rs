@@ -263,9 +263,8 @@ impl Figure {
                 let next = self.theta + self.omega * dt;
                 let lying = core::f32::consts::FRAC_PI_2;
                 let walled = self.walled(m, next);
-                if !walled {
-                    self.theta = next;
-                }
+                self.theta = if walled { self.clear_lean(m, self.theta, next) } else { next };
+                let walled = walled && !self.rebound(m);
                 if walled || self.theta.abs() >= lying || !self.theta.is_finite() {
                     self.theta = if self.theta.is_finite() { self.theta.clamp(-lying, lying) } else { self.side * lying };
                     self.omega = 0.0;
@@ -274,6 +273,9 @@ impl Figure {
                 }
             }
             State::Down => {
+                if self.walled(m, self.theta) && !self.walled(m, 0.0) {
+                    self.theta = self.clear_lean(m, 0.0, self.theta);
+                }
                 let still = speed < f.down_still_m_s && self.ctl.grounded() && self.health > 0.0;
                 self.timer_s = if still { self.timer_s + dt } else { 0.0 };
                 if self.timer_s >= f.down_still_s {
@@ -384,14 +386,7 @@ impl Figure {
         let sk = &self.ch.skeleton;
         let p = &self.rig.parts;
         let n = sk.segments.len();
-        let flung = |q: &mut Vec<f32>| {
-            for i in 0..2 {
-                q[p.upper_arm[i]] = FALL_SHOULDER_DEG * DEG;
-                q[p.forearm[i]] = FALL_ELBOW_DEG * DEG;
-            }
-        };
-        let mut lie = vec![0.0f32; n];
-        flung(&mut lie);
+        let mut lie = self.lying_q(self.theta);
         match self.state {
             State::GetUp => {
                 let mut kneel = vec![0.0f32; n];
@@ -418,6 +413,18 @@ impl Figure {
                 (self.theta, lie)
             }
         }
+    }
+
+    /// The joint angles lying leant `theta`: the arms fling out as the fall goes, all the way lying flat.
+    pub(crate) fn lying_q(&self, theta: f32) -> Vec<f32> {
+        let p = &self.rig.parts;
+        let share = if theta.is_finite() { (theta.abs() / core::f32::consts::FRAC_PI_2).min(1.0) } else { 1.0 };
+        let mut q = vec![0.0f32; self.ch.skeleton.segments.len()];
+        for i in 0..2 {
+            q[p.upper_arm[i]] = share * FALL_SHOULDER_DEG * DEG;
+            q[p.forearm[i]] = share * FALL_ELBOW_DEG * DEG;
+        }
+        q
     }
 
     pub fn readout(&self) -> Readout {

@@ -190,9 +190,7 @@ impl GpuView {
         slots.retain_mut(|slot| {
             let Some(knock) = self.sim.bodies.take_puppet(slot.body) else { return false };
             let pushed = self.bodies.puppet_ns.remove(&slot.body).unwrap_or_default();
-            let held = matter_force(&slot.figure, pushed, self.sim.settings.gravity_m_s2, self.tick_s);
-            let force_n = held.force_n;
-            slot.record.held(knock, pushed, held, self.tick_s);
+            let (g, dt) = (self.sim.settings.gravity_m_s2, self.tick_s);
             let height = slot.figure.character().skeleton.height_m;
             let feet = slot.figure.controller().feet_m();
             let near: Vec<(Pose, Mask)> = self
@@ -208,6 +206,9 @@ impl GpuView {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let foot = Footing { world, near };
             slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
+            let held = matter_force(&slot.figure, &foot, pushed, g, dt);
+            let force_n = held.force_n;
+            slot.record.held(knock, pushed, held, dt);
             let v0 = slot.figure.controller().velocity();
             slot.figure.step(&foot, slot.intent, Push { force_n, impulse_n_s: knock });
             slot.record.knocked(knock, v0, slot.figure.controller().velocity());

@@ -69,12 +69,28 @@ impl Record {
 /// share is support (the puppet's feet meeting the grains they stand on, as the pressure solve sees them) that the box
 /// has from the ground already: the ground bears it, and the grains under the feet are given that much less
 /// (`feet_reaction`). Off the ground the matter can float the figure but not throw it: what is held upward is at most
-/// its weight over the tick, which a figure as dense as water is given when under it; the rest is spare. Sideways and
-/// down all of it is held (water drags, sand falling on it presses), bounded at what would change the figure's speed
-/// by its knock bound in a tick, the bound its hits keep.
-pub(crate) fn matter_force(f: &Figure, push_ns: [f32; 2], g: f32, dt: f32) -> Held {
+/// its weight over the tick, which a figure as dense as water is given when under it; the rest is spare. Sideways the
+/// loose share of the ground under its feet bears the push too, its friction, which the walk has already: grains in
+/// front of a foot are what the foot is kicking, not a drag on the box. The rest sideways and all of it down is held
+/// (water drags, sand falling on it presses), bounded at what would change the figure's speed by its knock bound in a
+/// tick, the bound its hits keep.
+pub(crate) fn matter_force(f: &Figure, m: &impl Matter, push_ns: [f32; 2], g: f32, dt: f32) -> Held {
     let mass = f.mass_kg();
-    split(push_ns, f.controller().grounded(), f.character().figure.knock_max_m_s * mass, mass * g * dt, dt)
+    let grounded = f.controller().grounded();
+    let loose = if grounded { loose_share(f, m) } else { 0.0 };
+    split(push_ns, grounded, loose, f.character().figure.knock_max_m_s * mass, mass * g * dt, dt)
+}
+
+/// The share of the solid cells under the box's feet that are grains; 0 on none.
+pub(crate) fn loose_share(f: &Figure, m: &impl Matter) -> f32 {
+    let b = f.controller().bbox();
+    let (mut solid, mut loose) = (0u32, 0u32);
+    for x in b.x..b.x + b.w {
+        let k = cell(m, x, b.y - 1).kind;
+        solid += u32::from(k.solid());
+        loose += u32::from(k == Kind::Grains);
+    }
+    if loose == 0 { 0.0 } else { loose as f32 / solid as f32 }
 }
 
 /// The grains and liquid in world px `x0..x1` by `y0..y1`, kg.
@@ -113,16 +129,10 @@ pub(crate) fn round_reaction(f: &Figure, m: &impl Matter, s: f32, spare_ns: [f32
 /// share and the layer's mass. None where the box stands on no grains.
 pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]) -> (Option<Reaction>, f32, f32) {
     let b = f.controller().bbox();
-    let (mut solid, mut loose) = (0u32, 0u32);
-    for x in b.x..b.x + b.w {
-        let k = cell(m, x, b.y - 1).kind;
-        solid += u32::from(k.solid());
-        loose += u32::from(k == Kind::Grains);
-    }
-    if loose == 0 {
+    let share = loose_share(f, m);
+    if share <= 0.0 {
         return (None, 0.0, 0.0);
     }
-    let share = loose as f32 / solid as f32;
     let depth = LAYER_PX as i32;
     let layer_kg = matter_kg(m, s, (b.x, b.x + b.w), (b.y - depth, b.y));
     let c = f.controller().contact_ns();
