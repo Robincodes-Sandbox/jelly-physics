@@ -7,9 +7,10 @@ It is the same physical thing at x1, x2.5 and x10 (ADR 0110: b = k/10, lengths b
 
 ## What it does
 
-- **Ground both ways.** The controller sums the ground's contact each tick (support, drive, stops). The loose share of
-  it goes back into the grains under the feet as a `Reaction` over the tanks' two-pixel layer, mass exact. The
-  matter's push on the puppet, measured by the pressure solve, is split: what the ground bears already (the vertical
+- **Ground both ways.** The controller sums the ground's contact each tick (support, drive, stops). The loose share goes
+  back into the grains as `Reaction`s, mass exact: what the ground bears into the two-pixel layer under the feet, the
+  contact into the bed's stress bulb two box widths deep. The matter's push on the puppet, measured by the pressure
+  solve, is split (the held part released over `push_tau_s`): what the ground bears already (the vertical
   share standing, and the loose share sideways, the grains' friction on a kicking foot), what is held on the box (water
   dragging, sand falling on it, the lift that floats it, up to its weight), and what is spare (back to the matter round
   it). Held, borne and spare add up to the push.
@@ -50,8 +51,13 @@ See `docs/branches.md` (figure2) for the check's numbers.
 - Mixed footing (grains and rock under one foot) bears the sideways push in the loose share and gives back the
   support in that share; the rest goes to the rock, which does not move. Wading over sand loses the water's drag on
   the legs to the ground.
-- On sand the walk kicks a small heap ahead of it and steps up over it: feet stay on the surface, but the speed
-  wobbles about the 0.70 m/s it wants.
+- Walking on sand still digs at every scale: the feet sink a few pixels and the walk can stall in its own trench
+  (x2.5 walked 2.7 px of the 8 wanted). Suspects: the matter view the stamp and step-down read lands up to six ticks
+  late, and the solver's push on the puppet lags and swings many times the weight; `push_tau_s` spreads the held part.
+- At x1 (0.075 kg on a 0.01 kg layer) standing swings ±2 px, and the pistol knock was cancelled by the ground in the
+  same tick, so the fall-against-a-wall case did not run. At x10 the weight share reads 0.958.
+- The save-while-lying case sometimes finds no lying figure to save (the knock did not land); K and L are flaky when
+  the walk stalls.
 - A lying figure whose box keeps sliding into a wall eases its lean back toward upright; it does not slide down it.
 - `jpCharacters.spawn` fails on a start with no figure, since the page senses matter only while one exists
   (pixel-game-4#307). The check uses `&figure=1`.

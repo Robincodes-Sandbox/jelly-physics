@@ -94,6 +94,25 @@ Characters, basic version (pixel-game-4#271, ADR 0112), branch `characters`. Pla
 - N puts another figure at the pointer and takes it: shoot one from another, or put one by a tank and fire the main
   gun near it.
 
+## figure2
+
+Characters 2, the figure and the world (pixel-game-4#300, ADR 0117), branch `figure2`. Plan: docs/plans/figure2.md.
+
+### State
+- The feet give the grains back what the ground bears and the contact, mass exact (layer and stress bulb); the
+  matter's push on the figure is split held, borne and spare, the held part released over 0.2 s (x10, √b below).
+- Hits knock it by J/m and cost health past 4.5 m/s (x10), all at 17 m/s; a hit past hurt topples it; its gun
+  gives recoil. A fall stops at a wall. Saves keep the cast; K keeps, L brings back.
+- `node tools/figure2-check.mjs <url> 1,2.5,10`: at x2.5 standing dip 0.3 to 0.8 px, weight 0.98, knock, recoil,
+  wall, save, block and wade pass. Misses: the walk on sand digs and stalls at every scale; at x1 standing swings
+  ±2 px and the knock is cancelled by the ground, so the wall case does not run.
+- Not yet: a sidearm sized to the figure (the world pistol throws it over at x2.5); see the plan's rough edges.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/figure2/?start=tankfield&scale=2.5&figure=1 puts Figure 1 on the field:
+  A and D walk, W jumps, S crouches, the pointer aims, click or space fires, C cycles hosts, N adds a figure at the
+  pointer. Walk onto the sand and fire at another figure by a wall; K keeps the cast, L puts it back.
+
 ## ejecta
 
 Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:
