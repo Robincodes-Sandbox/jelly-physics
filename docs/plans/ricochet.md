@@ -39,6 +39,7 @@ and unallocated for every round that meets no puppet. ADR 0118, second addendum.
 - [x] gate 427 passed, 0 failed, 7 ignored (tank, turret and loose-tank hashes green; jp-bodies untouched)
 - [x] build-web: only the GPU wasm changed; branch viewer; the three wasm cmp same
 - [x] characters-check x2.5, seven runs on /b/ricochet (7a5f2976)
+- [x] viewer-check green on /b/ricochet (webgpu metal, 120 fps, 8.4 ms); stills ~/Movies/jelly-ricochet/
 
 ## characters-check x2.5 (`?start=tankfield&scale=2.5&figure=1`)
 
