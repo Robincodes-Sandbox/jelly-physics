@@ -86,6 +86,11 @@ async function sample(page, ms, at, phase, stop = () => false) {
   series.rows.push(...out);
   return out;
 }
+// A still of the page and one close on the ditch, the flat and the pit (the viewer's layout at this viewport).
+const shot = async (page, name) => {
+  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await page.screenshot({ path: `${OUT}/${name}-close.png`, clip: { x: 840, y: 430, width: 400, height: 180 } });
+};
 const order = (page, id, throttle, boom, bucket) => page.evaluate(([id, t, a, b]) => { const v = jpDebug.view(); v.command(id, t, 0, a); v.tilt(id, 0, b); }, [id, throttle, boom, bucket]);
 
 try {
@@ -110,12 +115,12 @@ try {
   await page.waitForTimeout(3500);
   await order(page, id, 1, DIG, LEVEL);
   const inn = await sample(page, 10000, at, 'in', (rows) => rows.length && rows.at(-1).x > PIT0 + HALF_BASE + 5);
-  await page.screenshot({ path: `${OUT}/1-dug-in.png` });
+  await shot(page, '1-dug-in');
   await order(page, id, 0, DIG, CROWD);
   const curl = await sample(page, 1500, at, 'curl');
   await order(page, id, 0, CARRY, CROWD);
   const lift = await sample(page, 4000, at, 'lift');
-  await page.screenshot({ path: `${OUT}/2-raised.png` });
+  await shot(page, '2-raised');
   const raised = lift.slice(-5);
   const room = raised[0]?.room ?? 0;
   const loadKg = mean(raised, 'inside') * kg;
@@ -129,7 +134,7 @@ try {
   const on = await sample(page, 8000, at, 'on', (rows) => rows.length && rows.at(-1).x < ON_X);
   await order(page, id, 0, TRAVEL, CROWD);
   const hold = await sample(page, 1500, at, 'hold');
-  await page.screenshot({ path: `${OUT}/3-carried-out.png` });
+  await shot(page, '3-carried-out');
   const heldKg = mean(hold.slice(-5), 'inside') * kg;
   const driven = (x0 - (hold.at(-1)?.x ?? x0)) * S;
   check('it carries the load out of the pit and on, over 3 m', driven >= 3 && heldKg >= CARRIED * room * kg && heldKg >= (1 - HELD_LOSS) * outKg, { driven_m: r2(driven), raised_kg: Math.round(loadKg), out_kg: Math.round(outKg), held_kg: Math.round(heldKg), lost_on_flat: r2(1 - heldKg / Math.max(outKg, 1e-9)), pins_hold: !hold.some((r) => r.broken) });
@@ -143,7 +148,7 @@ try {
   await order(page, id, 0, CARRY, TIP);
   const swing = await sample(page, 5000, at, 'swing', (rows) => rows.length && rows.at(-1).floor < -REPOSE);
   const tip = await sample(page, 2000, at, 'tip');
-  await page.screenshot({ path: `${OUT}/4-tipped.png` });
+  await shot(page, '4-tipped');
   const leftKg = mean(tip.slice(-3), 'inside') * kg;
   const pouredKg = upKg - leftKg;
   const landedKg = (mean(tip.slice(-3), 'heap') - heapBefore) * kg;
@@ -152,7 +157,7 @@ try {
   await order(page, id, 0, TRAVEL, CROWD);
   await page.waitForTimeout(3000);
   const after = await sample(page, 1500, at, 'emptied');
-  await page.screenshot({ path: `${OUT}/5-emptied.png` });
+  await shot(page, '5-emptied');
   const emptyNm = mean(after, 'arm_nm');
   const lever = (loadedNm - emptyNm) / Math.max(heldKg * G, 1e-9);
   check('the boom feels the load: its torque rises by about the load\'s weight at its reach', heldKg > 0 && lever > 0.5 * REACH_M && lever < 2 * REACH_M, { loaded_nm: Math.round(loadedNm), emptied_nm: Math.round(emptyNm), lever_m: r2(lever), left_in_kg: Math.round(mean(after, 'inside') * kg) });
