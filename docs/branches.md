@@ -1441,3 +1441,31 @@ pixel out the projection dragged it to 61% of its speed against the body's faces
 drag-free range (hoses too). tools/sprayer-check.mjs: mass put out within a row of the set flow, reach within 1.5% of
 the law, at x1, x2.5 and x10. Try https://pixel-game-4.projects.localhost/b/sprayer/?start=empty&scale=2.5 .
 Plan: docs/plans/sprayer.md.
+
+## settle
+
+pixel-game-4#269, #270, branch `settle` from train 497acbae, merged with train at 52b8f801. ADR 0116 (a game choice). Plan: docs/plans/settle.md.
+
+### State
+- Settle mode per 8 px sleep region: the full sim for `full_s` (3 s) after the region was last disturbed, then
+  velocity damping ramped in over 1 s, then quiet (residual jitter no longer keeps it awake) and asleep through
+  ADR 0050's sleep. A new disturbance restarts only the regions it touches. Mass exact; settings in
+  `[settle_mode]`, data/settings.toml.
+- Steady water: asleep water laps on the draw (0.9 px, 48 px wavelength, 3.2 s); touched, it wakes, runs the full
+  sim and comes back to steady.
+- The world's settled signal: `Live::settled()` / `settle_since_s()`, the view's `settled()`, `settle_counts()`.
+  The game loop is not touched.
+- Beach (tools/settle-check.mjs, after the merge): settled 4.5 s after the load and 4.5 s after a grenade, never
+  in 16 s with `?settlemode=0`. A second disturbance restarts 17 regions against 86 without the mode. Island test:
+  a splash in the sea is settled 4.9 s after and all asleep at 7.9 s; off, 80 to 86 regions awake through 16 s.
+  Gate 359/0/7.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/settle/?start=beach&settle : the status line ends "full sim / settling /
+  settled (n quiet)"; L flips the settle map (red full sim, amber settling or quiet, grey asleep grains, blue
+  asleep water). Fire a grenade into the sand, pour water at the pool's far end.
+- https://pixel-game-4.projects.localhost/b/settle/?start=beach&settle&settlemode=0 : the reference, as train.
+
+### Resume
+- Water over the drowned sand toe stays quiet (awake, damped) for good: seepage arrivals wake its regions. Counted as
+  settled, drawn amber. The lap is draw-only, so floating bodies do not bob.

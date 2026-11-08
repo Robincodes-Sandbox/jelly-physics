@@ -28,7 +28,7 @@ mod sleep;
 mod taken;
 mod viscosity;
 pub use salt::SaltReading;
-pub use sleep::SleepReading;
+pub use sleep::{SettleReading, SleepReading};
 mod profile;
 mod solve;
 

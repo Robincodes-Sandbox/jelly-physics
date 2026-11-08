@@ -16,6 +16,7 @@ mod picture;
 mod pour;
 mod provenance;
 mod readback;
+mod settle;
 mod shape;
 mod tick;
 
@@ -98,6 +99,8 @@ struct Ctl {
     /// 1 emission and exposure tonemapped by ACES fitted, 2 by AgX.
     hdr: u32,
     pad: [u32; 1],
+    /// Water asleep laps (ADR 0116, `settle.wgsl`): height px, wavenumber rad/px, angular frequency rad/s, 1 when on.
+    lap: [f32; 4],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -307,7 +310,15 @@ impl Live {
         let (wpx, wpy) = (2 * matter.cells.0, 2 * matter.cells.1);
         // The speed of a fall through the box's height: the cap on what the pointer hands over.
         let vref = (2.0 * settings.gravity_m_s2 * wpy as f32 * settings.pixel_size_m).sqrt();
-        let ctl = Ctl { wpx: wpx as f32, wpy: wpy as f32, vref, gmask: matter.taken.grain_mask()[0], gmask_hi: matter.taken.grain_mask()[1], ..Ctl::default() };
+        let ctl = Ctl {
+            wpx: wpx as f32,
+            wpy: wpy as f32,
+            vref,
+            gmask: matter.taken.grain_mask()[0],
+            gmask_hi: matter.taken.grain_mask()[1],
+            lap: settle::lap(settings, true),
+            ..Ctl::default()
+        };
         let ctl_buf = matter.gpu.storage_init("view ctl", bytemuck::bytes_of(&ctl));
         let draw = draw_pipeline(&matter.gpu.device, config.format);
         let prov_draw = provenance::pipeline(&matter.gpu.device);
@@ -324,7 +335,7 @@ impl Live {
         crate::pore::wet_spawn(world, table, &matter.taken, settings, &mut initial_state);
         let staging = matter.gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stat readback"),
-            size: STAT_BYTES + TALLY_BYTES,
+            size: STAT_BYTES + TALLY_BYTES + crate::sleep::SUMMARY_BYTES,
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });

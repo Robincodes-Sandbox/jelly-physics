@@ -137,9 +137,9 @@ fn hidden(c: u32) -> bool {
     return true;
 }
 
-// A particle in view pixels, as the CPU computes it from its snapshot.
+// A particle in view pixels, as the CPU computes it from its snapshot; water asleep raised by its lap (settle.wgsl).
 fn at(p: Part) -> vec2<f32> {
-    return vec2<f32>(p.x.x / P.s - f32(ctl.vx0), p.x.y / P.s - f32(ctl.vy0));
+    return vec2<f32>(p.x.x / P.s - f32(ctl.vx0), p.x.y / P.s - f32(ctl.vy0) + lap(p));
 }
 
 @compute @workgroup_size(256)

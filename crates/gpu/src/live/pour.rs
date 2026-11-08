@@ -213,6 +213,7 @@ impl Live {
             self.placed = new.split_off(at);
         }
         if !new.is_empty() {
+            self.wake_spawns(&new);
             self.matter.gpu.queue.write_buffer(&self.cand, 0, bytemuck::cast_slice(&new));
         }
         new.len() as u32

@@ -66,6 +66,19 @@ settle_s = 0.5                # a tile settles when every particle in it has bee
 tile_px = 8                   # four by four matter cells
 margin_px = 2                 # how near a fast particle or a changed pixel wakes settled matter
 
+# ADR 0116 (pixel-game-4#269, #270): disturbed matter runs the full sim, then is damped to rest and sleeps; water asleep laps on the draw.
+[settle_mode]
+enabled = true                # false leaves a region on the full sim until [settle]'s law finds it still: the reference
+full_s = 3.0                  # the full sim a region runs after its last disturbance
+ramp_s = 1.0                  # then its damping ramps from zero to full over this
+damping_per_s = 10.0          # velocity falls by e every 0.1 s at full rate; a fall under it tops out near 65 px/s, under disturb_px_s
+disturb_px_s = 100.0          # a particle faster than this restarts the full sim in its reach: spray, a fall of 8 px or more, a pour
+quiet_s = 0.5                 # past the ramp and this, a region's residual jitter (water's few px/s) no longer keeps it awake
+quiet_px_s = 30.0             # ...only a particle in reach faster than this, or one from a region not yet quiet; a damped fall runs 65
+lap_px = 0.9                  # water asleep: its surface's travelling wave, under a pixel so it reads as lapping, not a slosh
+lap_wavelength_px = 48.0
+lap_period_s = 3.2
+
 [gpu]
 pcg_iterations = 8              # Galerkin MGPCG reaches the f32 floor (2e-4 relative) in 6 to 8
 correction_iterations = 4     # as the CPU's: at 3, water packed two to a pixel stalls short of its level and clumps

@@ -35,6 +35,7 @@ import { dropdown } from './dropdown.js';
 import { Guns } from './guns.js';
 import { watts } from './laser.js';
 import * as shapes from './shapes.js';
+import * as settle from './settle.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -601,6 +602,7 @@ async function start(bytes) {
   maps.temp.disabled = !view;
   if (!view && maps.temp.on) maps.temp.on = false;
   if (maps.temp.on && maps.pressure.on) maps.pressure.on = false;
+  settle.attach(view);
   mapOverlay();
   metrics.n = 0;
   stroke = new Stroke(jp.jp_view_x0(h), jp.jp_view_y0(h), w, ht);
@@ -695,7 +697,7 @@ function menuRows() {
   ];
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
-globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view,
+globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view),
   // The CPU wasm and the running viewer's handle, for the checks that build sims of their own (tools/materials-check.mjs).
   cpu: () => ({ jp, h: pane?.h }),
   // What the controller has done, for the checks (tools/pad-check.mjs).
@@ -790,7 +792,7 @@ function toggle(id, apply) {
 }
 // One overlay at a time (ADR 0074: 0 none, 1 temperature, 2 pressure): pressing one map lets the other go.
 function mapOverlay() {
-  const kind = maps.temp.on ? 1 : maps.pressure.on ? 2 : 0;
+  const kind = maps.temp.on ? 1 : maps.pressure.on ? 2 : settle.shown() && pane?.view ? 3 : 0;
   if (!pane) return;
   if (pane.view) pane.view.set_overlay(kind);
   else jp.jp_overlay(pane.h, kind);
@@ -858,6 +860,7 @@ addEventListener('keydown', (e) => {
   if (k === 't' && !maps.temp.disabled) maps.temp.flip();
   if (k === 'p' && !maps.pressure.hidden) maps.pressure.flip();
   if (k === 'y' && !hdr.disabled) hdr.flip();
+  if (k === 'l' && pane?.view) { if (settle.flip()) maps.temp.on = maps.pressure.on = false; mapOverlay(); }
 });
 // The keys drawn in the tools light while held.
 for (const [type, down] of [['keydown', true], ['keyup', false]]) {
@@ -1066,7 +1069,7 @@ function gpuFrame(real, gap) {
   const behind = behindFor >= BEHIND_S ? '  behind real time, one tick a frame' : '';
   p.t = p.view.seconds();
   const guard = (guarded ? `  ${guarded}` : '') + (p.replay ? `  replay ${p.replay.i}/${p.replay.until}${p.replay.done ? ' done' : ''}` : '');
-  $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}${guard}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${vmax.toFixed(2)} m/s`;
+  $('status').textContent = `physics v${jp.jp_physics_version()}  webgpu ${p.adapter}${behind}${guard}  sim/real ${rate.toFixed(2)}  ${fps} fps  frame ${frameMs.toFixed(1)} ms  substeps ${p.view.substeps()}  vmax ${vmax.toFixed(2)} m/s${settle.text(p.view)}`;
   const world = `${(p.w * SIZE).toFixed(2)} x ${(p.ht * SIZE).toFixed(2)} m`;
   p.label.textContent = `${pixelLabel(SIZE)} pixels  ${world}  t ${p.t.toFixed(2)} s  ${p.view.particles()} particles  gpu solver`;
 }

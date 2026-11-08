@@ -121,6 +121,7 @@ impl Live {
         if n > 0 && !self.in_flight {
             enc.copy_buffer_to_buffer(&m.stat, 0, &self.staging, 0, STAT_BYTES);
             enc.copy_buffer_to_buffer(&self.tally, 0, &self.staging, STAT_BYTES, TALLY_BYTES);
+            enc.copy_buffer_to_buffer(&m.sleep.mode, crate::sleep::SUMMARY_AT, &self.staging, STAT_BYTES + TALLY_BYTES, crate::sleep::SUMMARY_BYTES);
         }
         g.queue.submit([enc.finish()]);
         if n > 0 && !self.in_flight {
@@ -150,6 +151,8 @@ impl Live {
             self.matter.vmax = v2.max(0.0).sqrt();
             let k = STAT_BYTES as usize;
             self.np = u32::from_le_bytes([range[k], range[k + 1], range[k + 2], range[k + 3]]);
+            let at = (STAT_BYTES + TALLY_BYTES) as usize;
+            self.matter.sleep.last = crate::sleep::SettleReading::from_bytes(&range[at..at + crate::sleep::SUMMARY_BYTES as usize]);
         }
         self.staging.unmap();
         self.in_flight = false;

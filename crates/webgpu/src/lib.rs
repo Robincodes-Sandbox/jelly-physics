@@ -23,6 +23,7 @@ mod machine;
 mod materials;
 mod objects;
 mod platforms;
+mod settle;
 mod shapes;
 mod sprayer;
 mod strike;
