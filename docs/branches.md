@@ -10,15 +10,18 @@ Ticket pixel-game-4#301 (the bucket carries what it digs), branch `scoop` from `
 docs/plans/scoop.md. ADR 0120.
 
 ### State
-- The push's tie-break (bodies.wgsl) puts a grain overtaken by a one-pixel plate out on the side it came in from, so a
-  rising bucket floor lifts its load instead of passing through it. No carried-grains container.
+- The push's tie-break (bodies.wgsl): a grain inside a one-pixel plate (open as near on both faces) goes out the face
+  it came in from, so a rising bucket floor lifts its load instead of passing through it. Other ties as before (all
+  ties made tracks plough). No carried-grains container. GPU test `crates/harness/tests/gpu_scoop.rs`.
 - The bucket tilts on its own servo (`JointKind::Tilt`, -100 to +70 degrees on the boom, 40 deg/s), on pins that shear
   as the weld did; `machines()` reports `tilt`, `arm_nm`, `tilt_nm` and the bucket's frame. `request_pore` fixed.
-- scoop-check: dug 218 kg, raised 193 kg of a 254 kg box, 124 kg out of the pit and held over 6.4 m (0 lost on the
-  flat), tipped: 119 kg poured in 2 s, 108 kg landed as a heap; grains constant. MISS: the boom's torque rises 695
-  N m for 119 kg, a 0.6 m lever against 2.2 (#311: push and faces give bodies no reaction).
-- machine-check ok; traction-check's yard strike/push misses, on origin/traction too (#310). Backing up the pit's ramp
-  with the boom raised the loaded Loader noses over (#308), so it travels with the boom low.
+- scoop-check (0a9e3e38): dug 293 kg, raised 216 kg of a 254 kg box, 122 kg out of the pit and 118 kg held over 7.8 m
+  (4 % lost on the flat), tipped: 92 of 103 kg poured in 2 s, 67 kg landed as a heap; grains constant at 768. MISS:
+  the boom's torque rises 723 N m for 103 kg, a 0.7 m lever against 2.2 (#311: push and faces give bodies no
+  reaction). Earlier runs: raised 190-212, poured 0-11 kg left.
+- machine-check all ok (Tank 1 5.31 against 5.33 m/s); traction-check all ok on this run. Its yard misses, seen on
+  origin/traction too under load, are #310. Backing up the pit's ramp with the boom raised the loaded Loader noses
+  over (#308), so it travels with the boom low.
 
 ### Try
 - https://pixel-game-4.projects.localhost/b/scoop/?scale=10&start=tankfield : C to the Loader, Down to lower the
