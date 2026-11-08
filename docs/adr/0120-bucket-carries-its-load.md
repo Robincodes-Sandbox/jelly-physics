@@ -14,11 +14,14 @@ the load's mass exact and have the motors feel it.
   (`crates/gpu/src/shaders/bodies.wgsl`) moves a particle it finds inside a body pixel to the nearest open pixel
   within REACH. At x10 the bucket's plates are one pixel (0.15 m). A grain resting on a floor that rises under it is
   overtaken by the floor's pixel, and the two nearest open pixels, above and below the plate, are equally near. The
-  scan took dy = -r first, so the grain went out below: the floor passed up through its load. Of open pixels as near,
-  the push now takes the one on the side the particle came in from: the largest `dot(d, v_body - v_particle)`, its
-  motion through the body reversed. Nearest still comes first; only ties change, so a thick body pushes as before.
-- **No container.** With the tie-break the existing coupling carries the load: grains rest on the bucket's faces
-  (the `faces` kernel holds the body's velocity there), press on them (`force`, into the rigid step), and are pushed
+  scan took dy = -r first, so the grain went out below: the floor passed up through its load. When the open pixel the
+  scan finds has an open twin on the opposite face, the grain is inside a plate, and the push now takes the face it
+  came in from (`dot(d, v_body - v_particle)` positive). Other ties keep the scan's order: allowing every tie to go
+  the way it came made a track's leading corner send grains ahead instead of under, and Tank 1 topped out 4 % slow
+  (5.1 against 5.31 m/s). Native A/B, the Loader curled to its stop and raised: 15 grains (81 kg) in the bucket
+  without the rule, 26 (140 kg) with it; uncurled, none without it.
+- **No container.** With the tie-break and the curl the existing coupling carries the load: grains rest on the
+  bucket's faces (the `faces` kernel holds the body's velocity there), press on them (`force`, into the rigid step), and are pushed
   back out on the side they were on when the bucket moves into them. Their mass stays theirs, in the matter; the
   bucket's own mass is unchanged.
 - **The bucket tilts** (`JointKind::Tilt`, `crates/bodies/src/machine_tilt.rs`). It was welded to the boom, so it
@@ -50,7 +53,10 @@ the load's mass exact and have the motors feel it.
 
 - Any body that lifts matter on a one-pixel face now keeps it: a lid, a plank, a platform's deck.
 - A grain thrown at a thin plate comes back out on the face it struck, as it should; where a plate moves into resting
-  grains, they stay ahead of it.
+  grains, they stay ahead of it. A bucket dug in uncurled ploughs harder for it (its pins sheared once raising
+  uncurled in the native run), which is why it is curled to its stop before the lift.
+- GPU test `crates/harness/tests/gpu_scoop.rs`: dug, curled and raised, the bucket's box holds at least a third of its
+  open pixels in grains (33 of 47), the sand's count unchanged.
 
 ## Measured
 

@@ -5,9 +5,9 @@ Viewer: https://pixel-game-4.projects.localhost/b/scoop/?scale=10&start=tankfiel
 
 ## Design
 - The cause of an empty bucket: the `push` kernel (`crates/gpu/src/shaders/bodies.wgsl`) put a grain overtaken by a
-  one-pixel plate out on whichever side its scan met first (below), so a rising floor passed up through its load. Of
-  open pixels equally near it now takes the one on the side the grain came in from. Nearest still wins; thick bodies
-  push as before.
+  one-pixel plate out on whichever side its scan met first (below), so a rising floor passed up through its load. A
+  grain inside a plate (open as near on both faces) now goes out the face it came in from; other ties keep the scan's
+  order (every tie made tracks plough, Tank 1 4 % slow).
 - The bucket tilts on the boom's end (`JointKind::Tilt`, `crates/bodies/src/machine_tilt.rs`): an axle with a position
   servo, limits and a rate, on pins recorded among the machine's welds (they shear and part as a weld does). Intent
   `tilt` (rate) and `tilt_to` (angle); `data/machines.toml` `tilt = {...}`: -100 to +70 degrees on the boom, 40 deg/s.
@@ -19,6 +19,7 @@ Viewer: https://pixel-game-4.projects.localhost/b/scoop/?scale=10&start=tankfiel
   dropped).
 
 ## Status
+- GPU test `crates/harness/tests/gpu_scoop.rs`: dug, curled and raised, 33 grains in the box's 47 open pixels.
 - Unit tests (`crates/play/src/machines_tilt_tests.rs`): the bucket reaches an ordered angle at its rate and stops at
   its limits, either facing; 150 kg pressed on its floor raises the boom's torque by its moment (+4.4 kN m against
   4.1) and the tilt's (+1.15 against 1.12).
