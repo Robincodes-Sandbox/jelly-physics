@@ -31,6 +31,11 @@ fn gradient(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     let a = kind_at(i0, j0); let b = kind_at(i1, j1);
     if (a == SOLID || b == SOLID || (a != MATTER && b != MATTER)) { return; }
+    // A face the bearing lock holds (lock.wgsl, its weight negated) keeps its velocity, zero, and is solved.
+    if (wf[f] < 0.0) {
+        if (cfg.a == 1u) { valid[f] = 1u; }
+        return;
+    }
     vel[f] -= wf[f] * (phi_at(b, i1, j1) - phi_at(a, i0, j0));
     if (cfg.a == 1u) { valid[f] = 1u; }
 }

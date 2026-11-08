@@ -20,6 +20,7 @@ mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
 mod live;
+mod lock;
 pub mod pore;
 mod probe;
 pub use probe::PoreCell;
@@ -128,6 +129,8 @@ pub struct GpuMatter {
     friction_ops: Vec<Op>,
     friction_kept: friction::Kept,
     friction_at: usize,
+    /// The bearing lock (lock.rs, `bearing_lock`), with bodies and grains; empty when off.
+    lock: lock::Lock,
     pub(crate) grains: bool,
     /// Whether any particle could freeze into a grain (ADR 0048): the friction is encoded once heat is on too.
     pub(crate) freezable: bool,
@@ -436,6 +439,9 @@ impl GpuMatter {
             &mut zero_f,
         );
         friction_kept.corr = Some(dvel.clone());
+        let lock = lock::Lock::new(&mut gpu, m.bearing_lock, &params, cfg, lock::Bufs { kind: &kind, fr: &friction_kept.fr, vel: &vel, wf: &wf });
+        // The bodies' mass per area for the grains' weight above (ADR 0119), which the lock's body marks need too.
+        let load = (m.body_load || m.bearing_lock).then(|| (friction_kept.fr.clone(), 4 * u64::from(friction::load_at(nx, ny)), 1.0 / (2.0 * s * s)));
         let grains = parts_host.iter().any(|q| taken.is_grain(q.m));
         let freezable = parts_host.iter().any(|q| taken.freezes(q.m));
         if m.granular_model == jp_materials::GranularModel::Frictional {
@@ -464,7 +470,8 @@ impl GpuMatter {
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
-        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };
+        let grain_acc = m.body_friction.then_some(&friction_kept.acc);
+        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind, acc: grain_acc };
         let mut zero_b = zero_op;
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
@@ -492,6 +499,7 @@ impl GpuMatter {
             friction_ops,
             friction_kept,
             friction_at,
+            lock,
             grains,
             freezable,
             pixel_mass_kg: (0..=table.len() as u16).map(|id| table.get(jp_materials::MaterialId(id)).map_or(0.0, |m| m.pixel_mass_kg(s))).collect(),
@@ -521,7 +529,7 @@ impl GpuMatter {
             solver,
             kind,
             b1,
-            ground: ground::Ground { body: vec![0; solid_px.len()], px: solid_px, w: pw, solid, solid_pxb },
+            ground: ground::Ground { body: vec![0; solid_px.len()], kg: vec![0.0; solid_px.len()], px: solid_px, w: pw, solid, solid_pxb, load },
             taken,
             heat,
             sleep,
@@ -548,6 +556,11 @@ impl GpuMatter {
         lo as f32 * self.cfl * self.p.h / dt_s
     }
 
+    /// The bearing lock's last substep for a probe (lock.rs): footing columns, those holding, locked cells.
+    pub fn lock_reading(&self) -> Option<(u32, u32, u32)> {
+        self.lock.reading(&self.gpu, (self.p.nx, self.p.ny))
+    }
+
     pub fn particles(&self) -> u32 {
         self.p.np
     }
@@ -569,6 +582,10 @@ impl GpuMatter {
     fn extras(&self) -> Vec<(usize, &[Op], &'static str)> {
         let b = &self.bodies;
         let mut out: Vec<(usize, &[Op], &'static str)> = Vec::new();
+        let lock = self.has_bodies && self.grains && self.lock.on();
+        if lock {
+            out.push((self.friction_at, &self.lock.back, "bearing lock"));
+        }
         if self.viscous {
             out.push((self.viscous_pre_at, &self.viscous_pre, "viscosity"));
             out.push((self.viscous_at, if self.has_bodies { &b.visc } else { &self.viscous_ops }, "viscosity"));
@@ -579,6 +596,9 @@ impl GpuMatter {
                 out.push((self.body_faces_at, &b.stiffen, "bodies"));
             }
             out.push((self.body_faces_at, &b.faces, "bodies"));
+            if lock {
+                out.push((self.body_faces_at, &self.lock.pre, "bearing lock"));
+            }
             if let Some(at) = self.body_hooks.start {
                 out.push((at, &b.on_x[k], "bodies"));
             }
@@ -590,6 +610,9 @@ impl GpuMatter {
         }
         if self.grains {
             out.push((self.friction_at, &self.friction_ops, "friction"));
+            if lock {
+                out.push((self.friction_at, &self.lock.after, "bearing lock"));
+            }
         }
         if self.has_bodies {
             out.push((self.substep_ops.len(), &b.end, "bodies"));

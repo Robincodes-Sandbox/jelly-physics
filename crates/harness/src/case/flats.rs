@@ -38,7 +38,7 @@ const POUR_W: u32 = 40;
 pub const DEFAULT: &[(&str, &str)] =
     &[("ms_tick", "ms"), ("substeps", ""), ("guard", ""), ("particles", ""), ("vmax", "m/s"), ("non_finite", ""), ("matter", "front px")];
 
-static GPU: Mutex<()> = Mutex::new(());
+pub(super) static GPU: Mutex<()> = Mutex::new(());
 
 struct Pour {
     from: u64,
@@ -91,7 +91,7 @@ fn plan(case: &Case, sim: &Sim, k: u32, d: i32) -> Result<Plan, String> {
 }
 
 /// A frame at 1 / SHRINK of its size, each pixel the mean of the block under it.
-fn shrink(w: u32, h: u32, rgba: &[u8]) -> Image {
+pub(super) fn shrink(w: u32, h: u32, rgba: &[u8]) -> Image {
     let (w, h) = (w as usize, h as usize);
     let (ow, oh) = (w / SHRINK, h / SHRINK);
     let mut out = Image::new(ow.max(1), oh.max(1));

@@ -43,6 +43,14 @@ const DUEL = [
   ...TANKFIELD.filter(([kind]) => kind === 'tank'),
 ];
 
+// The sand bed (pixel-game-4#258, ADR 0119): a rock pad 70 px long, then 330 px of sand 20 px deep level with it, and
+// the tank on the pad facing the sand. tools/footing-check.mjs drives it off the pad, parks it, and drives on.
+const SANDBED = [
+  ...ground(0, 400, 0, (x) => (x < 70 ? 30 : 10)),
+  ['fill', 'sand', 70, 10, 400, 30],
+  ['tank', null, 30, 30, 1],
+];
+
 export const STARTS = {
   empty: [],
   turret: [['fill', 'sand', 0, 0, 400, 20], ['turret', null, 60, 20, 1]],
@@ -60,6 +68,7 @@ export const STARTS = {
   // what a cut leaves without a hold.
   platforms: [['layout', 'platforms']],
   machineyard: MACHINEYARD,
+  sandbed: SANDBED,
 };
 
 // jp_scene::layout::LAYOUTS in order, for the CPU path's jp_layout, which takes an index.

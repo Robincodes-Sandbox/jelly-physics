@@ -23,7 +23,8 @@ pub(crate) fn x10() -> (Table, Settings) {
 /// The tank built through the machine parts is the tank it was: driven on rock for 3 s with the gun laid up, every
 /// part's pose and motion hash to what they did before the parts were taken out of vehicle.rs
 /// (train at 50ea97e0, re-pinned at the merge: train's own changes since 0ffd8ee4 moved it, and the same test on train
-/// without the machine parts gives this hash).
+/// without the machine parts gives this hash; re-pinned for the footprint strip on the hull mask, #258, whose poses
+/// hash as they did, TANK_POSE_HASH).
 #[test]
 fn the_tank_is_bit_for_bit_the_tank_it_was() {
     let (table, settings) = x10();
@@ -41,10 +42,22 @@ fn the_tank_is_bit_for_bit_the_tank_it_was() {
     b.hash(&mut h);
     let hull = b.get(b.vehicles()[0].hull).unwrap().1;
     println!("tank after 3 s: x {:.4} m, vx {:.4} m/s, elevation {:.4} rad, hash {:#x}", hull.x_m, hull.vx_m_s, b.vehicles()[0].elevation, h.finish());
-    assert_eq!(h.finish(), TANK_HASH, "the tank's motion changed");
+    let mut poses = StateHasher::default();
+    for (b, p) in b.iter() {
+        poses.u64(u64::from(b.id));
+        poses.f32s(&[p.x_m, p.y_m, p.cos, p.sin, p.vx_m_s, p.vy_m_s, p.spin_rad_s]);
+        poses.u64(u64::from(p.sleeping));
+    }
+    println!("tank poses hash {:#x}", poses.finish());
+    assert_eq!(poses.finish(), TANK_POSE_HASH, "the tank's motion changed");
+    assert_eq!(h.finish(), TANK_HASH, "the tank's masks changed");
 }
 
-const TANK_HASH: u64 = 0x0fde_c171_6d76_f5fc;
+const TANK_HASH: u64 = 0x23d8_52bc_2532_b297;
+
+/// Every part's pose and motion alone, without the masks: the same at the merge base 9c254e66 as with the footprint
+/// strip on the hull mask (#258), so the mask is all that moved TANK_HASH.
+const TANK_POSE_HASH: u64 = 0xcf24_1e84_7d53_87a4;
 
 /// The placed turret's gun goes on the same axle: laid on a point for 2 s, it hashes as it did on train at 50ea97e0.
 #[test]
