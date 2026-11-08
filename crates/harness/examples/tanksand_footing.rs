@@ -203,7 +203,7 @@ fn plate_run(sim: &mut Sim, live: &mut Live, coupling: &mut Coupling, (w, h): (i
     if slide > 0.0 {
         let coulomb = slide * slide / (2.0 * sim.settings.gravity_m_s2 * mu);
         let end = rows.last().map_or(f32::NAN, |r| r.4) - start_x;
-        let (ts, d) = stopped.map_or((f32::NAN, end), |s| s);
+        let (ts, d) = stopped.unwrap_or((f32::NAN, end));
         println!("= slide: v0 {slide} m/s, mu {mu:.3}, stopped at {ts:.1} s after {d:.3} m (at the end {end:.3} m), Coulomb {coulomb:.3} m, ratio {:.2}", d / coulomb);
     }
     summary(&rows, park, park);
