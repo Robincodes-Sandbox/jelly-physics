@@ -257,7 +257,14 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
             return Some(rect);
         }
         Command::Pour { material, x, y, width, rows_per_s, duration_ticks } => {
-            sim.pours.push(ActivePour { material, x, y, width, rows_per_s, ticks_left: duration_ticks, rows_owed: 0.0 });
+            // The same tap poured last tick under a row a tick: its part of a row carries on (pixel-game-4#293), as
+            // the GPU's `pour_rows` carries its tap's. A pour of 0 ticks runs one, as it always has.
+            let tail = sim
+                .pours
+                .iter()
+                .position(|p| p.ticks_left == 0 && p.material == material && p.width == width && p.rows_per_s.to_bits() == rows_per_s.to_bits());
+            let rows_owed = tail.map_or(0.0, |i| sim.pours.remove(i).rows_owed);
+            sim.pours.push(ActivePour { material, x, y, width, rows_per_s, ticks_left: duration_ticks.max(1), rows_owed });
         }
         Command::Throw { rect, vx_m_s, vy_m_s } => {
             let (x0, y0, x1, y1) = (rect.x0 as f32 * s, rect.y0 as f32 * s, rect.x1 as f32 * s, rect.y1 as f32 * s);
@@ -275,9 +282,14 @@ pub(crate) fn apply(sim: &mut Sim, c: &Command) -> Option<PixelRect> {
 }
 
 /// Each pour emits whole rows; a row owed for part of a tick has already travelled that far, so it starts lower.
+/// A pour under a row a tick that ends owing part of a row stays one more tick at 0 ticks left, emitting nothing, for
+/// a fresh pour from the same tap to take its part up (the viewer's hose is a one-tick pour a tick, so at a coarse
+/// pixel it would owe 0 every tick and pour nothing, pixel-game-4#293). Parts of rows are not matter: mass is the
+/// particles spawned, whole.
 pub(crate) fn run_pours(sim: &mut Sim, dt: f32) {
     let s = sim.settings.pixel_size_m;
     let mut pours = std::mem::take(&mut sim.pours);
+    pours.retain(|p| p.ticks_left > 0);
     for p in &mut pours {
         p.rows_owed += p.rows_per_s * dt;
         let speed = p.rows_per_s * s;
@@ -290,7 +302,7 @@ pub(crate) fn run_pours(sim: &mut Sim, dt: f32) {
         }
         p.ticks_left = p.ticks_left.saturating_sub(1);
     }
-    pours.retain(|p| p.ticks_left > 0);
+    pours.retain(|p| p.ticks_left > 0 || (p.rows_owed > 0.0 && p.rows_per_s * dt < 1.0));
     sim.pours = pours;
 }
 
@@ -362,4 +374,69 @@ pub(crate) fn read_running(sim: &mut Sim, r: &mut jp_base::bytes::Reader) -> Res
     }
     sim.hold = if r.u8()? != 0 { Some(Hold { body: r.u32()?, local_m: [r.f32()?, r.f32()?], to_m: [r.f32()?, r.f32()?] }) } else { None };
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jp_materials::{Settings, Table};
+
+    const DT: f32 = 1.0 / 60.0;
+
+    fn sim() -> (Sim, MaterialId) {
+        let sim = Sim::new(Table::builtin().unwrap(), Settings::builtin().unwrap(), 7);
+        let water = sim.table.id("water").unwrap();
+        (sim, water)
+    }
+
+    /// `ticks` ticks of the viewer's hose: a fresh one-tick pour each tick, as `jp_pour` queues it, then `rest` ticks
+    /// with none. The particles spawned.
+    fn hose(rows_per_s: f32, width: i32, ticks: u32, rest: u32) -> (Sim, usize) {
+        let (mut sim, water) = sim();
+        for _ in 0..ticks {
+            apply(&mut sim, &Command::Pour { material: water, x: 10, y: 50, width, rows_per_s, duration_ticks: 1 });
+            run_pours(&mut sim, DT);
+        }
+        for _ in 0..rest {
+            run_pours(&mut sim, DT);
+        }
+        let n = sim.world.particles.len();
+        (sim, n)
+    }
+
+    // pixel-game-4#293: at x2.5 the viewer's hose is 60 / sqrt(2.5) = 37.95 rows a second, 0.63 rows a tick. Fresh each
+    // tick it owed 0.63, poured nothing and ended. Carried, ten seconds pour the rows the rate owes, whole rows only.
+    #[test]
+    fn a_one_tick_hose_under_a_row_a_tick_pours_its_rate() {
+        let rate = 60.0 / 2.5f32.sqrt();
+        let (sim, n) = hose(rate, 4, 600, 0);
+        let rows = (rate * DT * 600.0).floor() as usize;
+        assert!(n % 4 == 0 && (rows - 1..=rows).contains(&(n / 4)), "{n} particles, {rows} rows owed");
+        // The same as one pour held for the 600 ticks.
+        let (mut held, water) = self::sim();
+        apply(&mut held, &Command::Pour { material: water, x: 10, y: 50, width: 4, rows_per_s: rate, duration_ticks: 600 });
+        for _ in 0..600 {
+            run_pours(&mut held, DT);
+        }
+        assert_eq!(held.world.particles.len(), n);
+        // Mass is the particles, whole: the carried part of a row is not matter.
+        let m = sim.table.get(water).unwrap().pixel_mass_kg(sim.settings.pixel_size_m);
+        let total: f64 = (0..n).map(|k| f64::from(sim.world.particles.mass_kg[k])).sum();
+        assert_eq!(total, n as f64 * f64::from(m));
+    }
+
+    // A tap let go keeps its part of a row one tick and pours nothing more; a pour of another width does not take it.
+    #[test]
+    fn a_stopped_tap_pours_nothing_and_its_carry_is_its_own() {
+        let (sim, n) = hose(30.0, 4, 61, 0);
+        assert_eq!(sim.pours.len(), 1, "the part of a row kept one tick");
+        let (sim, after) = hose(30.0, 4, 61, 5);
+        assert!(sim.pours.is_empty() && after == n);
+        let (mut sim, water) = self::sim();
+        apply(&mut sim, &Command::Pour { material: water, x: 10, y: 50, width: 4, rows_per_s: 30.0, duration_ticks: 1 });
+        run_pours(&mut sim, DT);
+        apply(&mut sim, &Command::Pour { material: water, x: 10, y: 50, width: 6, rows_per_s: 30.0, duration_ticks: 1 });
+        run_pours(&mut sim, DT);
+        assert_eq!(sim.world.particles.len(), 0, "half a row each, not carried between taps");
+    }
 }
