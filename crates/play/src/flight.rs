@@ -23,9 +23,11 @@ const TRAIL_PUFF_PX: f32 = 8.0;
 const TRAIL_PUFFS_MAX: usize = 16;
 /// Fragments leave evenly round the circle, each turned by a draw of up to this, rad.
 const FRAG_JITTER_RAD: f32 = 0.1;
-/// Round ids: a shot's pellets are `shot * PER_SHOT + pellet`; a burst's fragments `-(burst * PER_BURST + k + 1)`.
+/// Round ids: a shot's pellets are `shot * PER_SHOT + pellet`; a burst's fragments `-(burst * PER_BURST + k + 1)`; a
+/// piece a bore threw (ADR 0118) `THROWN_ID - k`, below any burst's.
 const PER_SHOT: i64 = 16;
 const PER_BURST: i64 = 64;
+const THROWN_ID: i64 = -(1 << 48);
 pub const ROUNDS_MAX: usize = 4096;
 
 pub(crate) fn units(kg: f32) -> u64 {
@@ -110,6 +112,10 @@ pub struct Flight {
     /// The burst's matter outside the explicitly followed in-plane fragments (3D/outflow account).
     pub burst_outflow_units: u64,
     pub refused_rounds: u32,
+    /// Matter of the pieces bores threw out of the bodies to fly as fragments (ADR 0118), booked in `source_units`
+    /// too: what came into the flight.
+    pub thrown_units: u64,
+    thrown: i64,
 }
 
 impl Flight {
@@ -241,6 +247,7 @@ impl Flight {
         let (w, h) = m.size();
         // One tick has 1024 rectangles to push with (ERASE_RECTS): shared out, so the first pellet of a charge cannot take them all.
         im.push_px = (900 / self.rounds.len().max(1)).max(40);
+        let mut thrown = Vec::new();
         for r in &mut self.rounds {
             r.v[1] -= g * dt;
             r.age_s += dt;
@@ -249,6 +256,7 @@ impl Flight {
             let mut met = Strike { end: [r.x, r.y, r.v[0], r.v[1]], ..Strike::default() };
             let st = if let Some(hit) = crate::hits::meet(m, draws, r, dt, &mut met) {
                 self.lodged_units += hit.lodged;
+                thrown.append(&mut met.thrown);
                 met
             } else {
                 strike_wet(m, im, draws, (r.x, r.y), r.v, r.mass_kg, r.diameter_m, dt, &mut r.wet)
@@ -287,6 +295,16 @@ impl Flight {
             i += 1;
             keep
         });
+        for mut f in thrown {
+            (self.source_units, self.thrown_units, self.thrown) = (self.source_units + f.mass_units, self.thrown_units + f.mass_units, self.thrown + 1);
+            if self.rounds.len() < ROUNDS_MAX {
+                f.id = THROWN_ID - self.thrown;
+                self.rounds.push(f);
+            } else {
+                self.refused_rounds += 1;
+                self.round_retired_units += f.mass_units;
+            }
+        }
         self.object_samples.clear();
         let mut burst = Vec::new();
         let mut retired = Vec::new();

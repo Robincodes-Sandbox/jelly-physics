@@ -43,7 +43,9 @@ fn a_rod_bores_steel_as_deep_as_lanz_odermatt_within_the_band() {
 
 /// The main gun's round over-matches a 6 cm plate: it leaves the far face along its line at the speed the law gives
 /// for 6 cm of steel (to 1e-3), the plate takes exactly the momentum it lost (to 1e-3), and in an 18 cm plate it stops
-/// at the law's closed-form depth (to a step), the plate taking all it had.
+/// at the law's closed-form depth (to a step). That plate is free and 19 kg, too light to stop a 4 kg round at 2.9
+/// km/s to rest (ADR 0118): the round stays in it at the speed the two share, `m v0 / (m + M)` (to 1e-3), the plate
+/// taking what it lost and moving as fast.
 #[test]
 fn the_main_gun_bores_a_plate_and_the_plate_takes_what_it_lost() {
     let steel = {
@@ -72,7 +74,11 @@ fn the_main_gun_bores_a_plate_and_the_plate_takes_what_it_lost() {
             assert!(r.x >= (3.0 + thick) / m.s, "it left the plate at {} px", r.x);
         } else {
             let depth = poncelet_depth_m(v0, kg, area, steel.density_kg_m3, steel.target_resistance_pa, CD_SOLID);
-            assert!(met.stopped && r.v == [0.0; 2]);
+            let plate_kg = m.bodies.get(id).unwrap().0.mass.mass_kg as f32;
+            let shared = kg * v0 / (kg + plate_kg);
+            let plate_v = (after[0] / f64::from(plate_kg)) as f32;
+            assert!(met.stopped && (r.v[0] / shared - 1.0).abs() <= 1e-3 && r.v[1].abs() <= 1e-3 * shared, "stopped at {:?} m/s, shared {shared}", r.v);
+            assert!((plate_v / shared - 1.0).abs() <= 1e-3, "the plate moves at {plate_v} m/s, shared {shared}");
             assert!((met.bored_m - depth).abs() <= m.s / 2.0, "stopped after {} m, the law {depth}", met.bored_m);
         }
         println!("{} cm plate: in at {v0:.0} m/s, out at {:.0}, bored {:.3} m, took {:.1} N s", thick * 100.0, r.v[0], met.bored_m, took[0]);

@@ -1365,3 +1365,13 @@ Ticket pixel-game-4#195, branch `hdr`. Plan: docs/plans/hdr.md.
   ?gpu=0 and ?tonemap=aces viewer pass. hdrstrip unchanged: calibrate AgX 42.1 against 42.3 off (ev +0.013), lava ev
   -0.258 at 9 s, emission max 2.37.
 
+## chipfix
+
+#295, ADR 0118: the duel at cpuerr=0.3 paused at 9.733 s because `meet` took a hit whose normal faced along the
+round's path (a chip reached through the turret beside it) as a glance and turned the 62.5 g round back into the
+steel; the 1 px chip took 60.7 N s (608 m/s, capped at 400). Such a hit is now square, so the round bores on. A piece
+the bore cuts loose under `[hold] body_min_px` and faster than SPENT_M_S flies on as a fragment round with its exact
+units, not a 196 m/s body. A free body takes no more than two free masses share (`held`), a lodged round's kept
+momentum goes to its pixel, a body is weighed when made. The duel on cpu-loop with this merged runs past 30 s, fastest
+body 7.99 m/s. Guard, max_speed, caps and bands untouched. Plan: docs/plans/chipfix.md. Follow-ups #305 (debris
+share), #306 (blast on light bodies).

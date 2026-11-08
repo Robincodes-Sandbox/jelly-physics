@@ -144,6 +144,11 @@ pub trait Matter {
     fn body_take(&mut self, _id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
         None
     }
+    /// `[hold] body_min_px`: a piece a bore cuts loose with fewer pixels, moving faster than a round is spent, flies
+    /// on as a fragment (ADR 0118, hits.rs `throw`). 0, none does.
+    fn body_min_px(&self) -> u32 {
+        0
+    }
     /// The body pixel at world pixel (x, y), y up, if any (pixel-game-4#248): shots meet bodies through this.
     fn body_hit(&self, _x: f32, _y: f32) -> Option<jp_bodies::Hit> {
         None

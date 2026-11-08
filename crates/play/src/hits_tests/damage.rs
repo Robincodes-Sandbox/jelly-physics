@@ -5,7 +5,7 @@ use super::*;
 /// plate's larger half keeps its id; every unit of the plate and the round is in the plate, a debris body or the round
 /// after (u64, the ledger's `KG_PER_UNIT`), the world taking none. An 18 cm plate the round stops in is holed only up
 /// to where it rests, and the round's units stay there, in a body of its own in the last cell it holed
-/// (pixel-game-4#262).
+/// (pixel-game-4#262), moving with the plate.
 #[test]
 fn a_bore_strikes_out_the_pixels_it_crossed_and_keeps_every_unit() {
     for (w_px, through) in [(4, true), (12, false)] {
@@ -50,7 +50,9 @@ fn a_bore_strikes_out_the_pixels_it_crossed_and_keeps_every_unit() {
             let (body, pose) = m.bodies.get(id).unwrap();
             let (u, v) = (((at.x_m - pose.x_m) / m.s + 0.5).floor() as i32, ((at.y_m - pose.y_m) / m.s + 0.5).floor() as i32);
             assert_eq!(body.mask.at(u, v), 0, "the round's body {} sits in plate cell ({u}, {v}), still filled", lodged.id);
-            assert!((u as f32 + 1.0 - met.bored_m / m.s).abs() <= 1.0 && at.vx_m_s == 0.0 && at.vy_m_s == 0.0);
+            // Moving with the plate (ADR 0118: the free 19 kg plate cannot stop the 4 kg round to rest), to 1e-3.
+            let (vx, vy) = (at.vx_m_s - pose.vx_m_s, at.vy_m_s - pose.vy_m_s);
+            assert!((u as f32 + 1.0 - met.bored_m / m.s).abs() <= 1.0 && vx.hypot(vy) <= 1e-3 * pose.vx_m_s.abs(), "{vx} {vy} m/s off the plate's");
         }
         println!(
             "{} cm plate: strip {half:.2} px each side, rows {rows:?}, {} pixels holed, {units0} units kept across {} bodies",

@@ -165,6 +165,8 @@ pub struct Strike {
     pub wet_j: f32,
     /// Energy lost at ricochets and on stopping against what nothing breaks, J.
     pub glanced_j: f32,
+    /// Pieces a bore cut loose too fast for a body, to fly from the next step as fragments (ADR 0118, hits.rs `throw`).
+    pub thrown: Vec<crate::flight::Round>,
     /// Track in solid matter, px.
     pub depth_px: f32,
     /// Pixels of loose matter pushed, the fastest left, m/s.

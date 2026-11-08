@@ -1,6 +1,7 @@
 //! Tests of rounds meeting bodies (hits.rs): the mock shell and the setups here, the tests by subject in the files
 //! beside it: `meeting` (momentum to the tank met, the host spared, blasts, a foot on the ground), `penetration` (the
-//! bore law against Lanz-Odermatt, plates, glances, the laser) and `damage` (pixels struck out, a round's mass left).
+//! bore law against Lanz-Odermatt, plates, glances, the laser), `damage` (pixels struck out, a round's mass left) and
+//! `chip` (a round stopping in a one pixel chip by the ground, pixel-game-4#295).
 
 use super::*;
 use crate::impact::{CD_SOLID, GROUND_AREA, poncelet_depth_m, poncelet_speed};
@@ -41,6 +42,12 @@ impl Matter for Open {
     fn body_lodge(&mut self, id: u32, (x, y): (f32, f32), units: u64) -> Option<u32> {
         let settings = self.damage.as_ref()?;
         self.bodies.lodge(&self.table, settings, id, [x * self.s, y * self.s], units).ok()
+    }
+    fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        self.bodies.take(id)
+    }
+    fn body_min_px(&self) -> u32 {
+        self.damage.as_ref().map_or(0, |s| s.hold.body_min_px)
     }
     fn body_damage(&mut self, id: u32, at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
         let settings = self.damage.as_ref()?;
@@ -137,6 +144,7 @@ fn body_p(b: &Bodies, id: u32) -> [f64; 2] {
     [x.mass.mass_kg * f64::from(pose.vx_m_s), x.mass.mass_kg * f64::from(pose.vy_m_s)]
 }
 
+mod chip;
 mod damage;
 mod meeting;
 mod penetration;
