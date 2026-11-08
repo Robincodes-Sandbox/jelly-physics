@@ -19,6 +19,10 @@
 | x2.5 | 3.2 cm, 1.5 mm/s steady | 17 cm, 0.21 m/s | 5.9 cm |
 | x10 | 2.5 cm, 1.9 mm/s steady | 26 cm, 0.32 m/s (5 m/s dash on entry) | 22.4 cm |
 
+After the reaction fix (69fd99c2): x2.5 parked 3.1 cm, 7.7 mm over the last 5 s; driving 1.0-2.8 cm, 0.1-0.75 m/s,
+nose up. x10 parked 2.4 cm, 9.5 mm over the last 5 s; driving 3.8 cm at 7.6 m/s by 26 s (then the bed's end).
+Parked creep stays: its cause is pixel-game-4#313 (below).
+
 Before: the stations-only tank fell 0.6 m to the rock in 0.7 s. Series: docs/plans/footing/x{25,10}-footprint-whole.txt.
 
 ## Parked creep: measured, not fixed (8 Nov, second run)
@@ -38,8 +42,11 @@ Before: the stations-only tank fell 0.6 m to the rock in 0.7 s. Series: docs/pla
   lock -435 (plate-ecc-lock0|1.txt). The resultant sits 1.7 px off centre, well inside the kern (w/6 = 6.7 px), so real
   sand would barely tilt it. The coupled solve plus the friction pass give a body on grains no moment resistance: the
   grains flow from under the loaded end to the other like a liquid under a lid. That is the open cause of the parked
-  pitch and creep, and of the x2.5 tank's nose-up stutter while driving. Next: read back the face velocities under the
-  plate in the friction pass and see whether the shear the friction should hold is being let through.
+  pitch and creep, and of the x2.5 tank's nose-up stutter while driving.
+- Cause (pixel-game-4#313): friction.wgsl `faces` gives every face touching a SOLID cell mobility 0, so the stress rows
+  stop shear between grains but never push on a body. A body on grains is held by the projection's isotropic pressure
+  alone. Fix direction: friction rows at body faces carry the body's mobility (couple.wgsl's j W j^T) and their
+  impulses go into its push. A solver change of its own (ADR-sized); the default flip waits on it.
 
 ## Driving sink: found and fixed (8 Nov)
 - Cause: `loose_ground`'s reaction (the tracks' traction, opposite, as a dv on a 2 px layer under the shoes) kicks the
