@@ -13,7 +13,7 @@
 //! wheel's grip acts at its rim: the same force at the axle, and its torque about the axle, against the motor, which
 //! holds the turn only within its torque cap; so the cap there is the motor's, over the rim's lever.
 
-use crate::vehicle::{PITCH, Reaction, drive_law};
+use crate::vehicle::{PITCH, Reaction, drive_law, footprint};
 use crate::{Bodies, Pose};
 use jp_base::dmath::{DEG, tan};
 use rapier2d::prelude::*;
@@ -80,12 +80,14 @@ impl Bodies {
             let load = |id: u32| {
                 let f = pushes.iter().find(|p| p.0 == id)?.1;
                 let n = f[0] * up[0] + f[1] * up[1];
-                (n > 0.0 && !self.touches_ground(id)).then_some(n)
+                (n > 0.0 && (id == v.hull || !self.touches_ground(id))).then_some(n)
             };
             let wheels = self.machines.iter().find(|m| m.vehicle == v.id).map(|m| &m.wheels);
             let (feet, mass, rock) = match wheels {
                 None => {
-                    let loads: Vec<(u32, f32)> = v.stations.iter().filter_map(|&st| load(st).map(|n| (st, n))).collect();
+                    // The hull on its footprint (#258), and any station whose wheel the grains reach and rapier does not.
+                    let parts = std::iter::once(&v.hull).chain(&v.stations);
+                    let loads: Vec<(u32, f32)> = parts.filter_map(|&st| load(st).map(|n| (st, n))).collect();
                     self.vehicles[vi].loose_n = loads.clone();
                     self.vehicles[vi].loose_t_n = 0.0;
                     let v = &self.vehicles[vi];
@@ -99,12 +101,20 @@ impl Bodies {
                     let feet = loads
                         .into_iter()
                         .map(|(st, n)| {
-                            // Under the shoe: the station's frame origin is its mask's bottom-left corner.
+                            // Under the footprint, or under the wheel: a station's frame origin is its mask's bottom-left corner.
                             let p = poses.get(&st).copied().unwrap_or(hull);
                             let pitch = PITCH * spec.k;
-                            let (x0, x1) = (p.x_m.min(p.x_m + pitch * p.cos), p.x_m.max(p.x_m + pitch * p.cos));
-                            let (y1, y0) = (p.y_m + pitch * p.sin.max(0.0) + s * 0.5, p.y_m - LAYER_PX * s);
-                            Footing { part: st, n, ahead_m_s: target - vf, cap, patch: [x0, y0, x1, y1], lever_m: 0.0, paddle_n: 0.0 }
+                            let patch = if st == v.hull {
+                                footprint(spec.k).under(&p, v.facing, s, LAYER_PX * s)
+                            } else {
+                                [
+                                    p.x_m.min(p.x_m + pitch * p.cos),
+                                    p.y_m - LAYER_PX * s,
+                                    p.x_m.max(p.x_m + pitch * p.cos),
+                                    p.y_m + pitch * p.sin.max(0.0) + s * 0.5,
+                                ]
+                            };
+                            Footing { part: st, n, ahead_m_s: target - vf, cap, patch, lever_m: 0.0, paddle_n: 0.0 }
                         })
                         .collect();
                     (feet, (spec.mass_kg * v.share) as f32, v.rock_n)

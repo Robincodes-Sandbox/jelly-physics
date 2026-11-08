@@ -15,6 +15,9 @@ fn pushes(b: &Bodies, vi: usize, ids: &[u32]) -> Vec<(u32, [f32; 2])> {
 /// The tank's tracks on loose ground are the tracks they were before the law was shared with wheels: a tank falling
 /// through empty air (so no rapier contact) is handed the matter's push on its stations each tick and driven forward,
 /// back and braked; every reaction for the grains and every body's pose hash to what the old vehicle.rs gave.
+/// Re-pinned for the footprint strip on the hull mask and the stations' wheels drawn above it (#258, ADR 0119): with
+/// the masks left out of the hash, the reactions, traction and poses hash the same (0x419d_f257_bbfb_cda8) on train
+/// at be131a7a and with footing merged, so the masks are all that moved it.
 #[test]
 fn the_tracks_on_loose_ground_are_bit_for_bit_what_they_were() {
     let (table, settings) = x10();
@@ -45,7 +48,7 @@ fn the_tracks_on_loose_ground_are_bit_for_bit_what_they_were() {
     assert_eq!(h.finish(), LOOSE_TANK_HASH, "the tracks' loose-ground traction changed");
 }
 
-const LOOSE_TANK_HASH: u64 = 0x372e_88bb_95cb_6747;
+const LOOSE_TANK_HASH: u64 = 0xdc5e_08a2_234e_3e15;
 
 /// A wheeled cart of the Loader's class, in code: a frame, two driven wheels and a plate welded on the front that is
 /// not a wheel. Figures the whole machine's, as data/machines.toml gives them.

@@ -4,6 +4,24 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## bodyfriction
+
+Ticket pixel-game-4#313, branch `bodyfriction` from `train` with `footing` merged in. Plan: docs/plans/bodyfriction.md,
+ADR 0121.
+
+### State
+- `matter.body_friction` (off by default): a body's faces join the grains' friction rows at the body's velocity with
+  its mobility, and the rows' impulses go into its force sums as the pressure's do, so momentum is exact. Replaces
+  footing's `react`.
+- A 2 m/s plate on sand at x2.5 stops after 0.332 m against Coulomb's 0.314 m (1.914 m before). The eccentric plate's
+  turn and the parked tank's creep do not change: not the friction's. Off, the friction costs what it did (jp
+  budget A/B in the plan).
+- Gate: green at 2f0265ef, 394 passed, 0 failed, 6 ignored; no hash moved, nothing re-pinned.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/bodyfriction/?scale=10&start=tankfield : the tank on sand (body friction
+  is off by default; the slide is in `tanksand_footing SLIDE=2`).
+
 ## hosefix
 
 The CPU hose pours its rate at every world scale (pixel-game-4#293), branch `hosefix` from `train`.
@@ -65,6 +83,21 @@ Tickets pixel-game-4#285 (wheels grip loose ground) and #284 (a broken-off part 
   boom, Right into the pit, Up to raise it, Left to back out.
 - https://pixel-game-4.projects.localhost/b/traction/?scale=10&start=machineyard : ram the end wall until the bucket
   shears, back off, drive at it.
+
+## footing
+
+Tickets pixel-game-4#258, #240, branch `footing`. Plan: docs/plans/footing.md, ADR 0119.
+
+### State
+- The bearing lock (`matter.bearing_lock`, off by default) and the tank's footprint on its hull. The matter sees the
+  hull as the whole tank. The tank's poses are unchanged, so TANK_HASH was re-pinned for the mask alone.
+- Under the lock the tracks' reaction no longer kicks the held sand loose. 10 s of driving, before and after: x2.5
+  17 cm to under 2.8 cm, x10 26 cm with a 5 m/s dash to 3.8 cm at 7.6 m/s.
+- Parked, the tank still pitches nose up and creeps (x2.5 1.5 mm/s). The cause is #313: the grains' friction never
+  reaches a body, so footings have no moment resistance.
+
+### Resume
+- #313 first, then flip `bearing_lock` on and run tools/footing-check.mjs (start `sandbed`) in the branch viewer.
 
 ## shapes
 

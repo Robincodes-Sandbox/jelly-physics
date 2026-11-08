@@ -43,7 +43,8 @@ fn mark(@builtin(workgroup_id) w: vec3<u32>, @builtin(local_invocation_index) li
 // faces to non-solid neighbours plus `anchor` per solid one, minus the weight to each MATTER neighbour on the right
 // and above. Over every cell. The anchor keeps a pocket of matter with no air to fix its level, closed in by
 // sleeping cells or by terrain (a round's crater; ADR 0060 and its revision), from making the operator singular: CG
-// then stepped without bound along its constant.
+// then stepped without bound along its constant. A face the bearing lock holds (lock.wgsl) has its weight negated and
+// counts as one to a solid cell.
 @compute @workgroup_size(256)
 fn coefs(@builtin(global_invocation_id) id: vec3<u32>) {
     let c = idx(id);
@@ -59,7 +60,7 @@ fn coefs(@builtin(global_invocation_id) id: vec3<u32>) {
     for (var q = 0u; q < 4u; q++) {
         let p = nb[q];
         if (p.x >= 0 && p.y >= 0 && p.x < i32(cfg.nx) && p.y < i32(cfg.ny)) { k[q] = kind[u32(p.y) * cfg.nx + u32(p.x)]; }
-        d += select(w[q], P.anchor, k[q] == SOLID);
+        d += select(w[q], P.anchor, k[q] == SOLID || w[q] < 0.0);
     }
-    coef[c] = vec4<f32>(d, select(0.0, -w[0], k[0] == MATTER), select(0.0, -w[2], k[2] == MATTER), 1.0);
+    coef[c] = vec4<f32>(d, select(0.0, -w[0], k[0] == MATTER && w[0] > 0.0), select(0.0, -w[2], k[2] == MATTER && w[2] > 0.0), 1.0);
 }
