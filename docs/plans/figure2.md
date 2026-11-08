@@ -170,6 +170,15 @@ the feet to the sides. x1 and x2.5 dip to 7 and 6 px (mean 2.8, 3.0); x10 stays 
 return the borne push where the solve took it without the feedback fa8c9859 found, or keep the solve's wall from
 acting on grains the ground bears.
 
+characters-check x1 knock at 0 after 44f738c7 is the check's geometry, not the physics. Recorded per tick: on
+c22a4e69 the walker stalled on the sand at 294.6 and the round from (328.4, 47.0) stopped in the struck figure at
+339.8; on 44f738c7 the walker crosses the pit and stands at 334.4, between the shooter (322.7) and the struck figure
+(340.5), and the round from (328.3, 44.6) strikes at 333.8, the walker. The check now walks it back left of the shooter
+by a body's height before the knock (x1 19 / 1, the knock in band). x2.5's knock has two outcomes on one build: the
+shooter on the sand's edge stands at y 37 or 38, the aim is -0.077 or -0.133, and at -0.133 the round ricochets off the
+struck figure (339.6, 43.4) and strikes its legs the next tick, peak 6.28 m/s against knock_max 6, and it slides to the
+wall and stays down (2 good of 7 runs).
+
 ## Rough edges
 
 - The figure fires the world's pistol, scaled by world scale: at x2.5 about 72 N s against a 1.17 kg figure. Every
