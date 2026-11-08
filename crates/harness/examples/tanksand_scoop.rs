@@ -27,7 +27,9 @@ fn floor(x: i32) -> i32 {
 }
 
 fn main() -> Result<(), String> {
-    let tip: f32 = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(-60.0);
+    let arg = |i: usize, d: f32| std::env::args().nth(i).and_then(|a| a.parse().ok()).unwrap_or(d);
+    // The tip to dump at and the crowd to carry at, degrees of the bucket on the boom.
+    let (tip, crowd) = (arg(1, -60.0), arg(2, 30.0));
     let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, S, S)?;
     let rock = sim.table.id("rock").ok_or("no rock")?;
     let sand = sim.table.id("sand").ok_or("no sand")?;
@@ -75,10 +77,10 @@ fn main() -> Result<(), String> {
             0 => (0.0, CARRY, CURL, since >= 3.0),
             1 => (0.0, DIG, CURL, since >= 3.5),
             2 => (1.0, DIG, CURL, x > PIT.0 as f32 + half + 5.0 || since >= 10.0),
-            3 => (0.0, CARRY, CURL, since >= 5.0),
-            4 => (-1.0, CARRY, CURL, x < PIT.0 as f32 - half - 3.0 || since >= 15.0),
-            5 => (-1.0, CARRY, CURL, x < back_from - 20.0 || since >= 8.0),
-            6 => (0.0, CARRY, CURL, since >= 1.5),
+            3 => (0.0, CARRY, crowd, since >= 5.0),
+            4 => (-1.0, CARRY, crowd, x < PIT.0 as f32 - half - 3.0 || since >= 15.0),
+            5 => (-1.0, CARRY, crowd, x < back_from - 20.0 || since >= 8.0),
+            6 => (0.0, CARRY, crowd, since >= 1.5),
             7 => (0.0, CARRY, tip, since >= 3.0),
             _ => (0.0, CARRY, tip, true),
         };

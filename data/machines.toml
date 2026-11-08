@@ -101,9 +101,10 @@ arm = { min_deg = -40.0, max_deg = 45.0, rate_deg_s = 17.0, servo_hz = 3.0, damp
 
 # The bucket tilted on the boom's end (pixel-game-4#301): crowded back to carry, tipped forward to dump. ESTIMATE: a
 # loader's tilt cylinder crowds through 130 degrees in about 3 s; its holding torque about the pin, a breakout of about
-# 40 kN at the cutting edge, 1 m out; the pins and quick coupler shear at 150 kN.
+# 40 kN at the cutting edge, 1 m out; the pins and quick coupler shear at 150 kN. Its servo is tuned twice the boom's:
+# the bucket alone is light, and a cylinder this short holds its angle under a full load within a couple of degrees.
 [[machine.joint]]
 a = "boom"
 b = "bucket"
 at = [5.00, 1.95]
-tilt = { min_deg = -100.0, max_deg = 30.0, rate_deg_s = 40.0, servo_hz = 3.0, damping_ratio = 0.9, max_torque_nm = 40_000.0, strength_n = 150_000.0 }
+tilt = { min_deg = -100.0, max_deg = 30.0, rate_deg_s = 40.0, servo_hz = 6.0, damping_ratio = 0.9, max_torque_nm = 40_000.0, strength_n = 150_000.0 }

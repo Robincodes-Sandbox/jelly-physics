@@ -226,3 +226,7 @@ pub fn kinds() -> Vec<&'static str> {
 #[cfg(test)]
 #[path = "machines_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "machines_tilt_tests.rs"]
+mod tilt_tests;
