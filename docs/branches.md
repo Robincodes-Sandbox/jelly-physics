@@ -4,6 +4,21 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## footing
+
+Tickets pixel-game-4#258, #240, branch `footing`. Plan: docs/plans/footing.md, ADR 0119.
+
+### State
+- The bearing lock (`matter.bearing_lock`, off by default) and the tank's footprint on its hull. The matter sees the
+  hull as the whole tank. The tank's poses are unchanged, so TANK_HASH was re-pinned for the mask alone.
+- Under the lock the tracks' reaction no longer kicks the held sand loose. 10 s of driving, before and after: x2.5
+  17 cm to under 2.8 cm, x10 26 cm with a 5 m/s dash to 3.8 cm at 7.6 m/s.
+- Parked, the tank still pitches nose up and creeps (x2.5 1.5 mm/s). The cause is #313: the grains' friction never
+  reaches a body, so footings have no moment resistance.
+
+### Resume
+- #313 first, then flip `bearing_lock` on and run tools/footing-check.mjs (start `sandbed`) in the branch viewer.
+
 ## shapes
 
 Ticket pixel-game-4#245, branch `shapes`. Plan: docs/plans/shapes.md, ADR 0106. Includes `spawntemp` (#198) and
