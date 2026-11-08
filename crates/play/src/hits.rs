@@ -104,9 +104,11 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         };
         // What the round would lose to a held body, then no more than a free one can take (`held`). A host's part is
         // joined to the rest of the host, which the point also moves, so it is not cut; a body that takes none
-        // (fixed) leaves it to the world, uncut.
+        // (fixed) leaves it to the world, uncut; so does a driven one (a character's puppet takes up to its room and
+        // the world the rest, pixel-game-4#314): cut, the round flew on and filled the room again the next tick.
         let lose = [r.mass_kg * (v_in[0] - v_out[0]), r.mass_kg * (v_in[1] - v_out[1])];
-        let k = if hit.host.is_none() { held(m, hit.id, (px, py), r.mass_kg, v_in, lose, bounce) } else { 1.0 };
+        let free = hit.host.is_none() && !m.body_driven(hit.id);
+        let k = if free { held(m, hit.id, (px, py), r.mass_kg, v_in, lose, bounce) } else { 1.0 };
         let cut = [lose[0] * k, lose[1] * k];
         let taken = m.body_impulse(hit.id, (px, py), cut);
         let (p_ns, v_out) = if taken && k < 1.0 { (cut, [v_in[0] - cut[0] / r.mass_kg, v_in[1] - cut[1] / r.mass_kg]) } else { (lose, v_out) };

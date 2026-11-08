@@ -71,6 +71,9 @@ impl<M: Matter> Matter for Ghost<'_, M> {
     fn body_share(&self, id: u32) -> f32 {
         self.m.body_share(id)
     }
+    fn body_driven(&self, id: u32) -> bool {
+        self.m.body_driven(id)
+    }
     fn size(&self) -> (i32, i32) {
         self.m.size()
     }

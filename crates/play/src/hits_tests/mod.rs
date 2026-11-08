@@ -1,7 +1,8 @@
 //! Tests of rounds meeting bodies (hits.rs): the mock shell and the setups here, the tests by subject in the files
 //! beside it: `meeting` (momentum to the tank met, the host spared, blasts, a foot on the ground), `penetration` (the
-//! bore law against Lanz-Odermatt, plates, glances, the laser), `damage` (pixels struck out, a round's mass left) and
-//! `chip` (a round stopping in a one pixel chip by the ground, pixel-game-4#295).
+//! bore law against Lanz-Odermatt, plates, glances, the laser), `damage` (pixels struck out, a round's mass left),
+//! `chip` (a round stopping in a one pixel chip by the ground, pixel-game-4#295) and `figure` (a character's puppet
+//! knocked once by a pistol round, pixel-game-4#314).
 
 use super::*;
 use crate::impact::{CD_SOLID, GROUND_AREA, poncelet_depth_m, poncelet_speed};
@@ -32,6 +33,9 @@ impl Matter for Open {
     }
     fn body_share(&self, id: u32) -> f32 {
         self.bodies.share_of(id)
+    }
+    fn body_driven(&self, id: u32) -> bool {
+        self.bodies.get(id).is_some_and(|(b, _)| b.driven())
     }
     fn body_state(&self, id: u32) -> Option<(jp_bodies::MassProps, jp_bodies::Pose)> {
         self.bodies.get(id).map(|(b, p)| (b.mass, p))
@@ -146,5 +150,6 @@ fn body_p(b: &Bodies, id: u32) -> [f64; 2] {
 
 mod chip;
 mod damage;
+mod figure;
 mod meeting;
 mod penetration;
