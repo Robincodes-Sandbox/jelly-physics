@@ -47,7 +47,8 @@ fn main() -> Result<(), String> {
     let sand = sim.table.id("sand").ok_or("no sand")?;
     let grain_kg = sim.table.get(sand).map_or(0.0, |m| m.density_kg_m3) * S * S * S;
     let mut c = commands_at(&sc, 0);
-    let fill = |x0: i32, y0: i32, x1: i32, y1: i32| Command::Fill { material: rock, rect: PixelRect { x0: WALL + x0, y0: WALL + y0, x1: WALL + x1, y1: WALL + y1 } };
+    let fill =
+        |x0: i32, y0: i32, x1: i32, y1: i32| Command::Fill { material: rock, rect: PixelRect { x0: WALL + x0, y0: WALL + y0, x1: WALL + x1, y1: WALL + y1 } };
     c.push(fill(0, 0, PIT.0, TOP));
     c.push(fill(PIT.1, 0, 400, TOP));
     for x in PIT.0..PIT.1 {
@@ -64,12 +65,12 @@ fn main() -> Result<(), String> {
     let vid = sim.bodies.add_machine(&sim.table, &sim.settings, &spec, (WALL + 232) as f32 * S, (WALL + TOP) as f32 * S, 1.0)?;
     let v0 = sim.bodies.vehicles().iter().find(|v| v.id == vid).cloned().ok_or("no Loader")?;
     let bucket = *v0.stations.last().ok_or("no bucket")?;
-    if std::env::var("SCOOP_MASK").is_ok() {
-        if let Some((bd, _)) = sim.bodies.get(bucket) {
-            for y in (0..bd.mask.h).rev() {
-                let row: String = (0..bd.mask.w).map(|x| if bd.mask.material[(y * bd.mask.w + x) as usize] != 0 { '#' } else { '.' }).collect();
-                println!("{row}");
-            }
+    if std::env::var("SCOOP_MASK").is_ok()
+        && let Some((bd, _)) = sim.bodies.get(bucket)
+    {
+        for y in (0..bd.mask.h).rev() {
+            let row: String = (0..bd.mask.w).map(|x| if bd.mask.material[(y * bd.mask.w + x) as usize] != 0 { '#' } else { '.' }).collect();
+            println!("{row}");
         }
     }
     let hz = sim.settings.tick_hz;
@@ -121,7 +122,8 @@ fn main() -> Result<(), String> {
                 }
             }
             // The bucket's box with the grains in it, a pixel a cell in its own frame: '#' its steel, digits grains.
-            let snap = std::env::var("SCOOP_SNAP").ok().and_then(|v| v.split(',').map(|q| q.parse::<f32>().ok()).collect::<Option<Vec<_>>>()).unwrap_or_default();
+            let snap =
+                std::env::var("SCOOP_SNAP").ok().and_then(|v| v.split(',').map(|q| q.parse::<f32>().ok()).collect::<Option<Vec<_>>>()).unwrap_or_default();
             if snap.iter().any(|&q| (q - t as f32 * dt).abs() < 0.5 * dt * (hz / 10) as f32) {
                 let (bw, bh) = (bd.mask.w + 4, bd.mask.h + 4);
                 let mut n = vec![0u32; (bw * bh) as usize];

@@ -60,7 +60,12 @@ fn the_bucket_tilts_to_its_ordered_angle_at_its_rate() {
         });
         let st = b.machine(v).unwrap();
         let (ordered, now) = st.tilt.unwrap();
-        println!("tilt facing {facing}: ordered {:.2} deg, at {:.2} deg, within two degrees at {reached:?} s; boom {:.2} deg", ordered / deg, now / deg, st.arm.unwrap().1 / deg);
+        println!(
+            "tilt facing {facing}: ordered {:.2} deg, at {:.2} deg, within two degrees at {reached:?} s; boom {:.2} deg",
+            ordered / deg,
+            now / deg,
+            st.arm.unwrap().1 / deg
+        );
         assert!((ordered - want).abs() < 1e-5 && (now - want).abs() < 2.0 * deg, "at {now}");
         assert!(reached.is_some_and(|s| s > 0.8 * want.abs() / t.rate_rad_s && s < want.abs() / t.rate_rad_s + 1.0), "reached at {reached:?}");
         assert!((st.arm.unwrap().1 - 20.0 * deg).abs() < 2.0 * deg, "the boom moved");
