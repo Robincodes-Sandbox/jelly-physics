@@ -58,7 +58,7 @@ fn a_pistol_round_fills_a_figures_room_once() {
         // The figure's step: the knock it was given moves it (its decay left out, the worst case).
         knock += j[0] / FIGURE_KG as f32;
         origin[0] += knock * dt;
-        assert!(m.bodies.pose_puppet(&table, &settings, id, raster(&table), colours.clone(), origin));
+        assert!(m.bodies.pose_puppet(&table, &settings, id, raster(&table), colours.clone(), origin, [knock, 0.0]));
         m.bodies.step(&jp_world::World::default(), &table, &settings, dt);
         if r.v == [0.0; 2] {
             break;

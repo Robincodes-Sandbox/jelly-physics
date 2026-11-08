@@ -108,6 +108,11 @@ pub struct FigureParams {
     pub down_still_s: f32,
     pub getup_s: f32,
     pub aim_slew_rad_s: f32,
+    /// A change of speed the figure takes unhurt, and one that kills it outright, m/s (harm.rs).
+    pub hurt_m_s: f32,
+    pub lethal_m_s: f32,
+    /// The matter's push on the figure is held over this time, s (held.rs `settle`).
+    pub push_tau_s: f32,
     pub palette: Palette,
 }
 
@@ -134,9 +139,15 @@ impl FigureParams {
             ("down_still_s", self.down_still_s),
             ("getup_s", self.getup_s),
             ("aim_slew_rad_s", self.aim_slew_rad_s),
+            ("hurt_m_s", self.hurt_m_s),
+            ("push_tau_s", self.push_tau_s),
+            ("lethal_m_s", self.lethal_m_s),
         ];
         if let Some((k, _)) = named.iter().find(|(_, v)| !(v.is_finite() && *v > 0.0)) {
             return Err(format!("character.toml: figure.{k} must be finite and above zero"));
+        }
+        if self.lethal_m_s <= self.hurt_m_s {
+            return Err("character.toml: figure.lethal_m_s must be above hurt_m_s".into());
         }
         if !(self.arm_swing_deg.is_finite() && self.trunk_lean_deg.is_finite()) {
             return Err("character.toml: figure: arm_swing_deg and trunk_lean_deg must be finite".into());

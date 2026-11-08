@@ -28,6 +28,10 @@ impl State {
         self as u8
     }
 
+    pub fn from_code(c: u8) -> Option<State> {
+        [State::Stand, State::Walk, State::Air, State::Fall, State::Down, State::GetUp].get(usize::from(c)).copied()
+    }
+
     pub fn upright(self) -> bool {
         matches!(self, State::Stand | State::Walk | State::Air)
     }
@@ -61,31 +65,35 @@ fn finite2(a: [f32; 2]) -> [f32; 2] {
 
 #[derive(Clone, Debug)]
 pub struct Figure {
-    ch: Character,
-    rig: Rig,
-    ctl: Controller,
-    pixel_m: f32,
-    tick_s: f32,
-    state: State,
-    facing: f32,
-    gait: Gait,
-    aim_rad: f32,
-    aiming: bool,
-    fire: bool,
+    pub(crate) ch: Character,
+    pub(crate) rig: Rig,
+    pub(crate) ctl: Controller,
+    pub(crate) pixel_m: f32,
+    pub(crate) tick_s: f32,
+    pub(crate) state: State,
+    pub(crate) facing: f32,
+    pub(crate) gait: Gait,
+    pub(crate) aim_rad: f32,
+    pub(crate) aiming: bool,
+    pub(crate) fire: bool,
     /// The knock's velocity, m/s, decaying over the gait's time constant: a blast's rays over a few ticks add up.
-    knock_m_s: [f32; 2],
+    pub(crate) knock_m_s: [f32; 2],
     /// The fall's lean from upright, rad, positive toward +x, and its rate.
-    theta: f32,
-    omega: f32,
+    pub(crate) theta: f32,
+    pub(crate) omega: f32,
     /// The side it fell to, +1 or -1.
-    side: f32,
-    timer_s: f32,
+    pub(crate) side: f32,
+    pub(crate) timer_s: f32,
     /// About the feet standing: the COM's height, m, and the moment of inertia, kg m^2.
-    com_m: f32,
-    inertia: f32,
-    last_feet: [f32; 2],
-    poses: Vec<Pose2>,
-    falls: u32,
+    pub(crate) com_m: f32,
+    pub(crate) inertia: f32,
+    pub(crate) last_feet: [f32; 2],
+    pub(crate) poses: Vec<Pose2>,
+    pub(crate) falls: u32,
+    /// What is left of it, 1 whole to 0 dead (harm.rs).
+    pub(crate) health: f32,
+    /// The change of speed the last tick's knock and landing gave it, m/s.
+    pub(crate) hit_m_s: f32,
 }
 
 /// The figure's state in plain numbers, for the page and the CPU player.
@@ -101,6 +109,8 @@ pub struct Readout {
     pub fire: bool,
     pub theta: f32,
     pub falls: u32,
+    pub health: f32,
+    pub hit_m_s: f32,
 }
 
 impl Figure {
@@ -149,6 +159,8 @@ impl Figure {
             last_feet: [0.0, 0.0],
             poses: stand,
             falls: 0,
+            health: 1.0,
+            hit_m_s: 0.0,
         })
     }
 
@@ -211,7 +223,7 @@ impl Figure {
     /// `knock_max_m_s` of the figure's speed; the rest is not taken).
     pub fn step(&mut self, m: &impl Matter, intent: Intent, push: Push) {
         let (dt, g, mass) = (self.tick_s, m.gravity_m_s2(), self.ctl.mass_kg());
-        let f = &self.ch.figure;
+        let f = self.ch.figure.clone();
         let mut j = finite2(push.impulse_n_s);
         let dv = sqrt(j[0] * j[0] + j[1] * j[1]) / mass;
         if dv > f.knock_max_m_s {
@@ -222,14 +234,15 @@ impl Figure {
         self.knock_m_s = [self.knock_m_s[0] * decay + j[0] / mass, self.knock_m_s[1] * decay + j[1] / mass];
         let push = Push { force_n: finite2(push.force_n), impulse_n_s: j };
         if self.state.upright() && self.knock_m_s[0].abs() > self.capture_m_s(g) {
-            self.side = self.knock_m_s[0].signum();
-            self.omega = self.knock_m_s[0] / self.com_m;
-            self.theta = 0.0;
-            self.state = State::Fall;
-            self.falls = self.falls.saturating_add(1);
+            self.topple(self.knock_m_s[0]);
         }
-        let held = if self.state.upright() { intent } else { Intent { crouch: true, ..Intent::default() } };
+        let alive = self.health > 0.0;
+        let held = if self.state.upright() && alive { intent } else { Intent { crouch: true, ..Intent::default() } };
         self.ctl.step(m, held, push);
+        let hurt = self.take_harm(dv.min(f.knock_max_m_s), self.ctl.landed_m_s());
+        if hurt && self.state.upright() {
+            self.topple(self.knock_m_s[0]);
+        }
 
         let v = self.ctl.velocity();
         let speed = sqrt(v[0] * v[0] + v[1] * v[1]);
@@ -247,17 +260,24 @@ impl Figure {
                 if self.ctl.grounded() {
                     self.omega += mass * g * self.com_m * sin(self.theta) / self.inertia * dt;
                 }
-                self.theta += self.omega * dt;
+                let next = self.theta + self.omega * dt;
                 let lying = core::f32::consts::FRAC_PI_2;
-                if self.theta.abs() >= lying || !self.theta.is_finite() {
-                    self.theta = self.side * lying;
+                let walled = self.walled(m, next);
+                self.theta = if walled { self.clear_lean(m, self.theta, next) } else { next };
+                let walled = walled && !self.rebound(m);
+                if walled || self.theta.abs() >= lying || !self.theta.is_finite() {
+                    self.theta = if self.theta.is_finite() { self.theta.clamp(-lying, lying) } else { self.side * lying };
                     self.omega = 0.0;
                     self.state = State::Down;
                     self.timer_s = 0.0;
                 }
             }
             State::Down => {
-                self.timer_s = if speed < f.down_still_m_s && self.ctl.grounded() { self.timer_s + dt } else { 0.0 };
+                if self.walled(m, self.theta) && !self.walled(m, 0.0) {
+                    self.theta = self.clear_lean(m, 0.0, self.theta);
+                }
+                let still = speed < f.down_still_m_s && self.ctl.grounded() && self.health > 0.0;
+                self.timer_s = if still { self.timer_s + dt } else { 0.0 };
                 if self.timer_s >= f.down_still_s {
                     self.state = State::GetUp;
                     self.timer_s = 0.0;
@@ -295,7 +315,7 @@ impl Figure {
         (h(x0) * (1.0 - t) + h(x0 + 1.0) * t).clamp(-max, max)
     }
 
-    fn pose(&mut self, m: &impl Matter, intent: &Intent) {
+    pub(crate) fn pose(&mut self, m: &impl Matter, intent: &Intent) {
         let ch = &self.ch;
         let f = &ch.figure;
         let dt = self.tick_s;
@@ -342,31 +362,31 @@ impl Figure {
             to_world(&ch.skeleton.pose(root, &q), feet, facing)
         } else {
             let (turn, q) = self.fallen();
-            let local = ch.skeleton.pose([0.0, 0.0], &q);
-            let low = ch.skeleton.lowest(&local);
-            let local: Vec<Pose2> = local.into_iter().map(|p| Pose2 { y: p.y - low, ..p }).collect();
-            let world = turned(&to_world(&local, feet, facing), feet, -turn);
-            let low = ch.skeleton.lowest(&world);
-            world.into_iter().map(|p| Pose2 { y: p.y + feet[1] - low, ..p }).collect()
+            self.lying_pose(feet, turn, &q)
         };
         if poses.iter().all(|p| p.x.is_finite() && p.y.is_finite() && p.a.is_finite()) {
             self.poses = poses;
         }
     }
 
+    /// The pose off its feet turned `turn` about them (toward +x positive) with joint angles `q`, lifted so its
+    /// lowest point is at the feet's height.
+    pub(crate) fn lying_pose(&self, feet: [f32; 2], turn: f32, q: &[f32]) -> Vec<Pose2> {
+        let sk = &self.ch.skeleton;
+        let local = sk.pose([0.0, 0.0], q);
+        let low = sk.lowest(&local);
+        let local: Vec<Pose2> = local.into_iter().map(|p| Pose2 { y: p.y - low, ..p }).collect();
+        let world = turned(&to_world(&local, feet, self.facing), feet, -turn);
+        let low = sk.lowest(&world);
+        world.into_iter().map(|p| Pose2 { y: p.y + feet[1] - low, ..p }).collect()
+    }
+
     /// Off its feet: the turn about the feet (toward +x positive) and the joint angles.
-    fn fallen(&self) -> (f32, Vec<f32>) {
+    pub(crate) fn fallen(&self) -> (f32, Vec<f32>) {
         let sk = &self.ch.skeleton;
         let p = &self.rig.parts;
         let n = sk.segments.len();
-        let flung = |q: &mut Vec<f32>| {
-            for i in 0..2 {
-                q[p.upper_arm[i]] = FALL_SHOULDER_DEG * DEG;
-                q[p.forearm[i]] = FALL_ELBOW_DEG * DEG;
-            }
-        };
-        let mut lie = vec![0.0f32; n];
-        flung(&mut lie);
+        let mut lie = self.lying_q(self.theta);
         match self.state {
             State::GetUp => {
                 let mut kneel = vec![0.0f32; n];
@@ -377,8 +397,8 @@ impl Figure {
                 kneel[p.abdomen] = KNEEL_LEAN_DEG * DEG;
                 let stand = vec![0.0f32; n];
                 let u = self.timer_s / self.ch.figure.getup_s.max(self.tick_s);
-                let lying = self.side * core::f32::consts::FRAC_PI_2;
-                let kneel_turn = self.side * KNEEL_TURN_DEG * DEG;
+                let lying = self.theta;
+                let kneel_turn = self.side * (KNEEL_TURN_DEG * DEG).min(self.theta.abs());
                 let (a, b, ta, tb, w) = if u < KNEEL_SHARE {
                     (&lie, &kneel, lying, kneel_turn, smooth(u / KNEEL_SHARE))
                 } else {
@@ -393,6 +413,18 @@ impl Figure {
                 (self.theta, lie)
             }
         }
+    }
+
+    /// The joint angles lying leant `theta`: the arms fling out as the fall goes, all the way lying flat.
+    pub(crate) fn lying_q(&self, theta: f32) -> Vec<f32> {
+        let p = &self.rig.parts;
+        let share = if theta.is_finite() { (theta.abs() / core::f32::consts::FRAC_PI_2).min(1.0) } else { 1.0 };
+        let mut q = vec![0.0f32; self.ch.skeleton.segments.len()];
+        for i in 0..2 {
+            q[p.upper_arm[i]] = share * FALL_SHOULDER_DEG * DEG;
+            q[p.forearm[i]] = share * FALL_ELBOW_DEG * DEG;
+        }
+        q
     }
 
     pub fn readout(&self) -> Readout {
@@ -411,6 +443,8 @@ impl Figure {
             fire: self.fire,
             theta: self.theta,
             falls: self.falls,
+            health: self.health,
+            hit_m_s: self.hit_m_s,
         }
     }
 }

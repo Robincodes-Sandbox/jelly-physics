@@ -44,29 +44,34 @@ pub struct Push {
 
 #[derive(Clone, Debug)]
 pub struct Controller {
-    params: ControllerParams,
-    traction: Traction,
-    body_kg: f32,
-    carried_kg: f32,
-    tick_s: f32,
-    pixel_m: f32,
+    pub(crate) params: ControllerParams,
+    pub(crate) traction: Traction,
+    pub(crate) body_kg: f32,
+    pub(crate) carried_kg: f32,
+    pub(crate) tick_s: f32,
+    pub(crate) pixel_m: f32,
     /// Box sizes and the step, px.
-    w: i32,
-    h: i32,
-    crouch_h: i32,
-    step_px: i32,
-    window_px: i32,
+    pub(crate) w: i32,
+    pub(crate) h: i32,
+    pub(crate) crouch_h: i32,
+    pub(crate) step_px: i32,
+    pub(crate) window_px: i32,
     /// The box's lower left pixel and the remainder of the position past it, px.
-    at: [i32; 2],
-    sub: [f32; 2],
-    v: [f32; 2],
-    crouched: bool,
-    grounded: bool,
-    jumped: bool,
-    held: bool,
-    air_ticks: u32,
-    since_press: Option<u32>,
-    capped: u32,
+    pub(crate) at: [i32; 2],
+    pub(crate) sub: [f32; 2],
+    pub(crate) v: [f32; 2],
+    pub(crate) crouched: bool,
+    pub(crate) grounded: bool,
+    pub(crate) jumped: bool,
+    pub(crate) held: bool,
+    pub(crate) air_ticks: u32,
+    pub(crate) since_press: Option<u32>,
+    pub(crate) capped: u32,
+    /// What the ground gave the box over the last step, N s: its normal push, the legs' drive, a landing's stop and a
+    /// jump's push-off. The ground takes the opposite (docs/plans/figure2.md).
+    pub(crate) contact_ns: [f32; 2],
+    /// The hardest stop against matter on the last step, a landing or a wall, as the speed it took away, m/s.
+    pub(crate) landed_m_s: f32,
 }
 
 impl Controller {
@@ -106,6 +111,8 @@ impl Controller {
             air_ticks: 0,
             since_press: None,
             capped: 0,
+            contact_ns: [0.0, 0.0],
+            landed_m_s: 0.0,
         })
     }
 
@@ -164,6 +171,16 @@ impl Controller {
         &self.traction
     }
 
+    /// What the ground gave the box over the last step, N s; the ground takes the opposite.
+    pub fn contact_ns(&self) -> [f32; 2] {
+        self.contact_ns
+    }
+
+    /// The hardest stop against matter on the last step (a landing, a wall), the speed it took away, m/s.
+    pub fn landed_m_s(&self) -> f32 {
+        self.landed_m_s
+    }
+
     /// Pixels of motion dropped at [`MAX_PX_PER_TICK`] since the start.
     pub fn capped(&self) -> u32 {
         self.capped
@@ -184,6 +201,7 @@ impl Controller {
         let finite = |a: [f32; 2]| if a[0].is_finite() && a[1].is_finite() { a } else { [0.0, 0.0] };
         let (j, force) = (finite(push.impulse_n_s), finite(push.force_n));
         self.v = [self.v[0] + j[0] / mass, self.v[1] + j[1] / mass];
+        (self.contact_ns, self.landed_m_s) = ([0.0, 0.0], 0.0);
 
         let held = self.crouched && !fits(m, PxBox { h: self.h, ..self.bbox() });
         self.crouched = intent.crouch || held;
@@ -199,6 +217,7 @@ impl Controller {
             let vn = dot(self.v, n);
             if vn < 0.0 {
                 self.v = [self.v[0] - vn * n[0], self.v[1] - vn * n[1]];
+                self.stopped([-vn * n[0], -vn * n[1]]);
             }
         } else {
             self.air_ticks = self.air_ticks.saturating_add(1);
@@ -211,7 +230,11 @@ impl Controller {
         let coyote = self.air_ticks as f32 * dt <= self.params.coyote_s + 1e-6;
         let mut jumping = false;
         if buffered && !self.jumped && (on_ground || coyote) {
-            self.v[1] = self.v[1].max(0.0) + self.params.leg_n * self.params.push_s / mass;
+            let push = self.params.leg_n * self.params.push_s;
+            self.v[1] = self.v[1].max(0.0) + push / mass;
+            if ground.is_some() {
+                self.contact_ns[1] += push;
+            }
             self.jumped = true;
             self.since_press = None;
             jumping = true;
@@ -231,7 +254,9 @@ impl Controller {
             let want = if intent.move_x.is_finite() { intent.move_x.clamp(-1.0, 1.0) * speed } else { 0.0 };
             let grip = (ground.map_or(0.0, |g| g.mu) * normal).min(self.params.drive_n);
             let drive = (mass * (want - dot(self.v, t)) / self.params.drive_tau_s.max(dt) - dot(f, t)).clamp(-grip, grip);
-            a = [a[0] + (normal * n[0] + drive * t[0]) / mass, a[1] + (normal * n[1] + drive * t[1]) / mass];
+            let g = [normal * n[0] + drive * t[0], normal * n[1] + drive * t[1]];
+            a = [a[0] + g[0] / mass, a[1] + g[1] / mass];
+            self.contact_ns = [self.contact_ns[0] + g[0] * dt, self.contact_ns[1] + g[1] * dt];
         }
         let v_new = [self.v[0] + a[0] * dt, self.v[1] + a[1] * dt];
         let d = [(self.v[0] + v_new[0]) / 2.0 * dt / self.pixel_m, (self.v[1] + v_new[1]) / 2.0 * dt / self.pixel_m];
@@ -243,6 +268,13 @@ impl Controller {
             self.fly(m, d);
         }
         self.grounded = self.support(m).is_some() && dot(self.v, n) <= LIFT_M_S;
+    }
+
+    /// Matter stopped the box, changing its velocity by `dv`: the impulse it gave, and the hardest stop this step.
+    fn stopped(&mut self, dv: [f32; 2]) {
+        let mass = self.mass_kg();
+        self.contact_ns = [self.contact_ns[0] + dv[0] * mass, self.contact_ns[1] + dv[1] * mass];
+        self.landed_m_s = self.landed_m_s.max(dv[0].hypot(dv[1]));
     }
 
     /// Whole pixels of the remainder plus `d` on one axis, at most [`MAX_PX_PER_TICK`]; the remainder keeps the rest.
@@ -266,6 +298,7 @@ impl Controller {
             let Some(up) = (0..=self.step_px).find(|&u| fits(m, b.moved(dir, u))) else {
                 let vt = self.v[0] * t[0] + self.v[1] * t[1];
                 self.v = [self.v[0] - vt * t[0], self.v[1] - vt * t[1]];
+                self.stopped([-vt * t[0], -vt * t[1]]);
                 self.sub[0] = 0.0;
                 return;
             };
@@ -288,6 +321,9 @@ impl Controller {
             for _ in 0..n.abs() {
                 let next = if axis == 0 { self.bbox().moved(dir, 0) } else { self.bbox().moved(0, dir) };
                 if !fits(m, next) {
+                    let mut dv = [0.0, 0.0];
+                    dv[axis] = -self.v[axis];
+                    self.stopped(dv);
                     self.v[axis] = 0.0;
                     self.sub[axis] = 0.0;
                     break;

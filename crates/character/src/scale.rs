@@ -47,10 +47,10 @@ impl Character {
         for v in [&mut f.stride_m, &mut f.lift_m, &mut f.step_reach_m] {
             *v *= len;
         }
-        for v in [&mut f.still_m_s, &mut f.knock_max_m_s, &mut f.down_still_m_s] {
+        for v in [&mut f.still_m_s, &mut f.knock_max_m_s, &mut f.down_still_m_s, &mut f.hurt_m_s, &mut f.lethal_m_s] {
             *v *= speed;
         }
-        for v in [&mut f.gait_tau_s, &mut f.down_still_s, &mut f.getup_s] {
+        for v in [&mut f.gait_tau_s, &mut f.down_still_s, &mut f.getup_s, &mut f.push_tau_s] {
             *v *= time;
         }
         f.aim_slew_rad_s /= time;

@@ -1,0 +1,371 @@
+//! Characters 2 (pixel-game-4#300, docs/plans/figure2.md, ADR 0117): the figure and the world, both ways. Glue
+//! around crates/webgpu/src/character.rs's tick.
+//!
+//! - The matter's push on the puppet, measured by the GPU's pressure solve as for any body, is held on the box as a
+//!   force over the next tick: water drags and floats it, sand it wades into holds it back.
+//! - What the ground gives the box (its weight's normal, the legs' drive, a landing's stop, a jump's push-off) is
+//!   taken back by the grains under the feet, the loose share of it, as the tanks' shoes do (`jp_bodies::Reaction`
+//!   into `jp_scene::bodies::react`): along the ground a layer `LAYER_PX` deep under the box takes −J / its mass, and
+//!   down the bed's stress bulb under the feet does. Rock takes the rest.
+//! - A dynamic body that comes into the box meets it in a plastic contact along the line between them, the impulse
+//!   that stops their approach given both ways through `impulse_at`: the figure takes its share as a knock, the body
+//!   the opposite. A gun fired from the hand gives the figure its momentum back along the aim, the same way.
+//! - Figures are saved and loaded as a cast (`characters_save`, `characters_load`), each by `Figure::save`.
+
+use crate::GpuView;
+use crate::character::{Footing, Slot, covers, puppet_mask};
+use crate::strike::World;
+use jp_base::bytes::{Reader, Writer};
+use jp_bodies::{LAYER_PX, Reaction};
+use jp_character::Character;
+use jp_character::figure::Figure;
+use jp_character::held::{Held, footing, split};
+use jp_play::{Kind, Matter, cell};
+use wasm_bindgen::prelude::*;
+
+/// What a figure's last tick did with the world, for the page and the checks.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Record {
+    /// The knock its puppet was handed (rounds, blasts, bodies, its own gun), N s.
+    pub knock_ns: [f32; 2],
+    /// The matter's push measured on the puppet, N s, the share of it held on the box, the share the ground bore and
+    /// what went back to the matter round it.
+    pub push_ns: [f32; 2],
+    pub held_ns: [f32; 2],
+    pub borne_ns: [f32; 2],
+    pub spare_ns: [f32; 2],
+    /// What the grains under the feet were given, N s, the loose share of the support and the layer's mass, kg.
+    pub reaction_ns: [f32; 2],
+    pub loose: f32,
+    pub layer_kg: f32,
+    /// The bodies' push on the figure this tick (their opposite went to them), N s.
+    pub bodies_ns: [f32; 2],
+    /// The last shot's recoil handed the puppet, N s.
+    pub recoil_ns: [f32; 2],
+    /// The last knock that was not nothing, N s, the change in the box's speed over its tick, m/s, and how many ticks
+    /// have had one: knockback against the impulse, read however often the page looks.
+    pub hit_ns: [f32; 2],
+    pub hit_dv_m_s: [f32; 2],
+    pub hits: u32,
+    /// What else that tick gave the box, N s: the ground's contact and the matter's push held, so that the box's mass
+    /// times its change of speed is the knock plus this plus its weight over the tick.
+    pub hit_rest_ns: [f32; 2],
+    /// The matter's push held and not yet given, N s (jp-character held.rs `settle`).
+    pub pending_ns: [f32; 2],
+}
+
+impl Record {
+    /// A tick's knock `knock` and the matter's push `push`, and what of it was held, borne and spare.
+    pub(crate) fn held(&mut self, knock: [f32; 2], push: [f32; 2], h: Held, dt: f32) {
+        (self.knock_ns, self.push_ns) = (knock, push);
+        (self.held_ns, self.borne_ns, self.spare_ns) = ([h.force_n[0] * dt, h.force_n[1] * dt], h.borne_ns, h.spare_ns);
+    }
+
+    /// A tick that took knock `j` from speed `v0` to `v1` with the ground's contact `contact`, N s (the matter's push
+    /// held is this tick's, from [`Record::held`]).
+    pub(crate) fn knocked(&mut self, j: [f32; 2], v0: [f32; 2], v1: [f32; 2], contact: [f32; 2]) {
+        if j == [0.0, 0.0] {
+            return;
+        }
+        (self.hit_ns, self.hit_dv_m_s) = (j, [v1[0] - v0[0], v1[1] - v0[1]]);
+        self.hit_rest_ns = [contact[0] + self.held_ns[0], contact[1] + self.held_ns[1]];
+        self.hits = self.hits.saturating_add(1);
+    }
+}
+
+/// The matter's push `push_ns` over one tick on figure `f` under gravity `g`, m/s². On the ground the push's vertical
+/// share is support (the puppet's feet meeting the grains they stand on, as the pressure solve sees them) that the box
+/// has from the ground already: the ground bears it, and the grains under the feet are given that much less
+/// (`feet_reaction`). Off the ground the matter can float the figure but not throw it: what is held upward is at most
+/// its weight over the tick, which a figure as dense as water is given when under it; the rest is spare. Sideways the
+/// loose share of the ground under its feet bears the push too, its friction, which the walk has already: grains in
+/// front of a foot are what the foot is kicking, not a drag on the box. The rest sideways and all of it down is held
+/// (water drags, sand falling on it presses), bounded at what would change the figure's speed by its knock bound in a
+/// tick, the bound its hits keep.
+pub(crate) fn matter_force(f: &Figure, m: &impl Matter, push_ns: [f32; 2], g: f32, dt: f32) -> Held {
+    let mass = f.mass_kg();
+    let grounded = f.controller().grounded();
+    let loose = if grounded { loose_share(f, m) } else { 0.0 };
+    split(push_ns, grounded, loose, f.character().figure.knock_max_m_s * mass, mass * g * dt, dt)
+}
+
+/// The share of the solid cells under the box's feet that are grains; 0 on none.
+pub(crate) fn loose_share(f: &Figure, m: &impl Matter) -> f32 {
+    let b = f.controller().bbox();
+    let (mut solid, mut loose) = (0u32, 0u32);
+    for x in b.x..b.x + b.w {
+        let k = cell(m, x, b.y - 1).kind;
+        solid += u32::from(k.solid());
+        loose += u32::from(k == Kind::Grains);
+    }
+    if loose == 0 { 0.0 } else { loose as f32 / solid as f32 }
+}
+
+/// The grains and liquid in world px `x0..x1` by `y0..y1`, kg.
+fn matter_kg(m: &impl Matter, s: f32, (x0, x1): (i32, i32), (y0, y1): (i32, i32)) -> f32 {
+    let mut kg = 0.0f32;
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let c = cell(m, x, y);
+            if matches!(c.kind, Kind::Grains | Kind::Liquid) {
+                kg += m.props(c.material).map_or(0.0, |p| p.density_kg_m3) * s * s * s;
+            }
+        }
+    }
+    kg
+}
+
+/// The push the figure did not take, `spare_ns`, back to the grains and liquid round its box, `LAYER_PX` out: none
+/// where there is nothing there to take it (the walls and rock do).
+pub(crate) fn round_reaction(f: &Figure, m: &impl Matter, s: f32, spare_ns: [f32; 2]) -> Option<Reaction> {
+    if spare_ns == [0.0, 0.0] {
+        return None;
+    }
+    let b = f.controller().bbox();
+    let d = LAYER_PX as i32;
+    let (xs, ys) = ((b.x - d, b.x + b.w + d), (b.y - d, b.y + b.h + d));
+    let kg = matter_kg(m, s, xs, ys);
+    if kg.is_nan() || kg <= 0.0 {
+        return None;
+    }
+    let rect_m = [xs.0 as f32 * s, ys.0 as f32 * s, xs.1 as f32 * s, ys.1 as f32 * s];
+    Some(Reaction { rect_m, dv_m_s: [-spare_ns[0] / kg, -spare_ns[1] / kg] })
+}
+
+/// How far down a footing's load reaches, in footing widths: under a strip footing the stress spreads at about 45
+/// degrees and is down to a tenth of the footing's about two widths below it (Boussinesq's stress bulb, as any soil
+/// mechanics text draws it).
+const BULB_WIDTHS: i32 = 2;
+
+/// The grains under the box take back the loose share of what the ground gave it, less the matter's push the ground
+/// bore (`borne`, whose opposite the pressure solve gave the matter already), in two places. The ground's contact
+/// (its weight's support, the legs' drive, a landing's stop) is a footing's load: the grains under a planted sole do
+/// not slip on the bed while the drive is within their friction on it, which is the sole's own (grip is mu times the
+/// normal), so it goes through them into the bed, which carries it in its stress bulb, `BULB_WIDTHS` of the box's
+/// width deep and as far out either side. The borne push goes the same way, through the feet into the bed: given to
+/// the layer `LAYER_PX` deep under the feet, where the solve took it, it fed back into the sole (`held::footing`),
+/// and the figure stood in a hole of its own. The reactions, what they give in all, N s, and for the record that
+/// share and the layer's mass.
+pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]) -> ([Option<Reaction>; 2], [f32; 2], f32, f32) {
+    let b = f.controller().bbox();
+    let share = loose_share(f, m);
+    let c = f.controller().contact_ns();
+    let finite = |v: [f32; 2]| v[0].is_finite() && v[1].is_finite();
+    if share <= 0.0 || !finite(c) || !finite(borne) {
+        return ([None, None], [0.0, 0.0], share.max(0.0), 0.0);
+    }
+    let depth = LAYER_PX as i32;
+    let reach = BULB_WIDTHS * b.w;
+    let (layer, bulb) = (((b.x, b.x + b.w), (b.y - depth, b.y)), ((b.x - reach, b.x + b.w + reach), (b.y - reach, b.y)));
+    let (layer_kg, bulb_kg) = (matter_kg(m, s, layer.0, layer.1), matter_kg(m, s, bulb.0, bulb.1));
+    let rect = |((x0, x1), (y0, y1)): ((i32, i32), (i32, i32))| [x0 as f32 * s, y0 as f32 * s, x1 as f32 * s, y1 as f32 * s];
+    let given = |j: [f32; 2], kg: f32, at| (kg > 0.0 && j != [0.0, 0.0]).then(|| Reaction { rect_m: rect(at), dv_m_s: [j[0] * share / kg, j[1] * share / kg] });
+    let (along, down) = footing(borne, c);
+    let back = given(along, layer_kg, layer);
+    let load = given(down, bulb_kg, bulb);
+    let sum = |r: &Option<Reaction>, kg: f32| r.as_ref().map_or([0.0, 0.0], |r| [r.dv_m_s[0] * kg, r.dv_m_s[1] * kg]);
+    let (a, z) = (sum(&back, layer_kg), sum(&load, bulb_kg));
+    ([back, load], [a[0] + z[0], a[1] + z[1]], share, layer_kg)
+}
+
+/// The ground's mean height either side of the box, a box's width out, world px: above the feet, the figure stands
+/// in a hole; level with them, on the surface. NaN where neither side has ground in reach.
+pub(crate) fn surround_px(f: &Figure, m: &impl Matter) -> f32 {
+    let b = f.controller().bbox();
+    let (top, bottom) = (b.y + b.h, b.y - b.h);
+    let (mut sum, mut n) = (0.0f32, 0u32);
+    for x in (b.x - b.w..b.x).chain(b.x + b.w..b.x + 2 * b.w) {
+        if let Some(y) = (bottom..top).rev().find(|&y| cell(m, x, y).kind.solid()) {
+            sum += (y + 1) as f32;
+            n += 1;
+        }
+    }
+    if n == 0 { f32::NAN } else { sum / n as f32 }
+}
+
+impl GpuView {
+    /// A figure at the vehicles' scale (ADR 0107), its puppet's colour material and its impulse room, N s.
+    pub(crate) fn new_figure(&self) -> Option<(Figure, u16, f32)> {
+        let b = jp_play::toy_factor(jp_play::world_scale_of(self.sim.settings.play_pixel_m));
+        let ch = Character::builtin().and_then(|c| c.at_scale(b)).ok()?;
+        let figure = Figure::new(&ch, &self.sim.table, self.sim.settings.pixel_size_m, self.tick_s).ok()?;
+        let wood = self.sim.table.id(&ch.figure.material)?;
+        let room_ns = ch.figure.knock_max_m_s * figure.mass_kg();
+        Some((figure, wood.0, room_ns))
+    }
+
+    /// Dynamic bodies come into each figure's box: a plastic contact between them, before the figures take their
+    /// knocks. Bodies are looked at only near the figure.
+    pub(crate) fn hit_by_bodies(&mut self, slots: &mut [Slot]) {
+        let s = self.sim.settings.pixel_size_m;
+        for slot in slots.iter_mut() {
+            slot.record.bodies_ns = [0.0, 0.0];
+            let f = &slot.figure;
+            let b = f.controller().bbox();
+            let (mf, vf) = (f.mass_kg(), f.readout().v_m_s);
+            let centre = [(b.x as f32 + b.w as f32 / 2.0) * s, (b.y as f32 + b.h as f32 / 2.0) * s];
+            let reach = (b.w.max(b.h) as f32) * s;
+            let mut hits = Vec::new();
+            for (body, p) in self.sim.bodies.iter() {
+                if body.driven() || self.sim.bodies.is_puppet(body.id) || body.mass.mass_kg <= 0.0 {
+                    continue;
+                }
+                let size = (body.mask.w.max(body.mask.h) as f32) * s * 1.5;
+                if (p.x_m - centre[0]).hypot(p.y_m - centre[1]) > size + reach {
+                    continue;
+                }
+                let (mut sum, mut n) = ([0.0f32; 2], 0u32);
+                for y in b.y..b.y + b.h {
+                    for x in b.x..b.x + b.w {
+                        let (wx, wy) = ((x as f32 + 0.5) * s, (y as f32 + 0.5) * s);
+                        if covers(&p, &body.mask, s, wx, wy) {
+                            (sum[0], sum[1], n) = (sum[0] + wx, sum[1] + wy, n + 1);
+                        }
+                    }
+                }
+                if n == 0 {
+                    continue;
+                }
+                let c = [sum[0] / n as f32, sum[1] / n as f32];
+                let (cx, cy) = (body.mass.com_m[0] as f32, body.mass.com_m[1] as f32);
+                let com = [p.x_m + cx * p.cos - cy * p.sin, p.y_m + cx * p.sin + cy * p.cos];
+                let r = [c[0] - com[0], c[1] - com[1]];
+                let vb = [p.vx_m_s - p.spin_rad_s * r[1], p.vy_m_s + p.spin_rad_s * r[0]];
+                let rel = [vb[0] - vf[0], vb[1] - vf[1]];
+                // Along the line from the contact to the box's centre; a body centred on the box, along its motion.
+                let d = [centre[0] - c[0], centre[1] - c[1]];
+                let dn = d[0].hypot(d[1]);
+                let rn = rel[0].hypot(rel[1]);
+                let nrm = if dn > 0.25 * s {
+                    [d[0] / dn, d[1] / dn]
+                } else if rn > 0.0 {
+                    [rel[0] / rn, rel[1] / rn]
+                } else {
+                    continue;
+                };
+                let vn = rel[0] * nrm[0] + rel[1] * nrm[1];
+                if vn <= 0.0 {
+                    continue;
+                }
+                let arm = r[0] * nrm[1] - r[1] * nrm[0];
+                let ib = body.mass.inertia_kg_m2 as f32;
+                let k = 1.0 / body.mass.mass_kg as f32 + 1.0 / mf + if ib > 0.0 { arm * arm / ib } else { 0.0 };
+                let j = vn / k;
+                if j.is_finite() {
+                    hits.push((body.id, c, [j * nrm[0], j * nrm[1]]));
+                }
+            }
+            for (id, c, j) in hits {
+                // The figure takes its share up to its room; the body the opposite of all of it, the world the rest.
+                let share = self.sim.bodies.impulse_at(slot.body, c, j).unwrap_or(0.0);
+                self.sim.bodies.impulse_at(id, c, [-j[0], -j[1]]);
+                let r = &mut slot.record.bodies_ns;
+                (r[0], r[1]) = (r[0] + j[0] * share, r[1] + j[1] * share);
+            }
+        }
+    }
+
+    /// The grains' reaction and the record after figure `slot`'s step on `m`.
+    pub(crate) fn react_feet(slot: &mut Slot, m: &impl Matter, s: f32, borne: [f32; 2]) -> impl Iterator<Item = Reaction> {
+        let (r, given, loose, layer_kg) = feet_reaction(&slot.figure, m, s, borne);
+        (slot.record.reaction_ns, slot.record.loose, slot.record.layer_kg) = (given, loose, layer_kg);
+        r.into_iter().flatten()
+    }
+}
+
+#[wasm_bindgen]
+impl GpuView {
+    /// Figure `id` and the world, its last tick: health (1 to 0), the hardest change of speed (m/s), the knock its
+    /// puppet took x, y, the matter's push measured x, y and held x, y, what the ground gave the box x, y, what the
+    /// grains under it took x, y (all N s), the loose share of its support, the grains' layer (kg), the ground's mean
+    /// height either side (world px, NaN for none), the bodies' push x, y and the last recoil x, y (N s), the last knock
+    /// x, y (N s), its tick's change of speed x, y (m/s), the count of knocked ticks and the matter's push the ground
+    /// bore x, y, what went back to the matter round it x, y and what else the last knock's tick gave the box x, y (N s:
+    /// the ground and the matter held, `Record::hit_rest_ns`). Empty for no figure.
+    pub fn character_world(&mut self, id: u32) -> Vec<f32> {
+        let Some(i) = self.cast.slots.iter().position(|s| s.body == id) else { return Vec::new() };
+        let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+        let slot = &self.cast.slots[i];
+        let surround = surround_px(&slot.figure, &world);
+        let (r, f) = (slot.record, &slot.figure);
+        let c = f.controller().contact_ns();
+        vec![
+            f.health(),
+            f.readout().hit_m_s,
+            r.knock_ns[0],
+            r.knock_ns[1],
+            r.push_ns[0],
+            r.push_ns[1],
+            r.held_ns[0],
+            r.held_ns[1],
+            c[0],
+            c[1],
+            r.reaction_ns[0],
+            r.reaction_ns[1],
+            r.loose,
+            r.layer_kg,
+            surround,
+            r.bodies_ns[0],
+            r.bodies_ns[1],
+            r.recoil_ns[0],
+            r.recoil_ns[1],
+            r.hit_ns[0],
+            r.hit_ns[1],
+            r.hit_dv_m_s[0],
+            r.hit_dv_m_s[1],
+            r.hits as f32,
+            r.borne_ns[0],
+            r.borne_ns[1],
+            r.spare_ns[0],
+            r.spare_ns[1],
+            r.hit_rest_ns[0],
+            r.hit_rest_ns[1],
+        ]
+    }
+
+    /// The figures as bytes: how many, then each (`Figure::save`). What the player asks of them is not kept.
+    pub fn characters_save(&self) -> Vec<u8> {
+        let mut w = Writer::default();
+        w.u32(self.cast.slots.len() as u32);
+        for slot in &self.cast.slots {
+            slot.figure.save(&mut w);
+        }
+        w.0
+    }
+
+    /// Replaces the figures with those `characters_save` wrote, each where and as it was. Returns their ids, or
+    /// nothing changed and an empty list for bytes that do not read (another layout, grid or scale), or too many.
+    pub fn characters_load(&mut self, bytes: &[u8]) -> Vec<u32> {
+        let mut r = Reader::new(bytes);
+        let Ok(n) = r.u32() else { return Vec::new() };
+        if n as usize > crate::character::CHARACTERS_MAX {
+            return Vec::new();
+        }
+        let s = self.sim.settings.pixel_size_m;
+        let mut drawn = Vec::new();
+        {
+            let Some((proto, wood, room)) = self.new_figure() else { return Vec::new() };
+            let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
+            let foot = Footing { world, near: Vec::new() };
+            for _ in 0..n {
+                let mut f = proto.clone();
+                if f.restore(&foot, &mut r).is_err() {
+                    return Vec::new();
+                }
+                let Some(d) = puppet_mask(&f, wood, s, &foot) else { return Vec::new() };
+                drawn.push((f, d, room));
+            }
+        }
+        for id in self.characters() {
+            self.character_remove(id);
+        }
+        let mut ids = Vec::new();
+        for (figure, (mask, colours, origin), room) in drawn {
+            let Some(body) = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room) else { continue };
+            let facing = figure.readout().facing;
+            self.cast.slots.push(Slot::new(body, figure, facing));
+            ids.push(body);
+        }
+        ids
+    }
+}

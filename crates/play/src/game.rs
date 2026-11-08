@@ -291,7 +291,7 @@ impl Game {
         let ko = self.turns.knockout_share;
         for q in &mut self.seats {
             q.view = hosts.view(q.host);
-            q.health = q.view.as_ref().map_or(0.0, |v| health(v.mass_kg / q.mass0.max(f64::MIN_POSITIVE), ko));
+            q.health = q.view.as_ref().map_or(0.0, |v| v.health.unwrap_or_else(|| health(v.mass_kg / q.mass0.max(f64::MIN_POSITIVE), ko)));
             q.out = q.out || q.view.is_none() || q.health <= 0.0;
         }
         let calm = self.turns.calm_body_m_s * k.max(0.0).sqrt();

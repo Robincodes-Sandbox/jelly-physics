@@ -21,7 +21,7 @@ use std::collections::HashMap;
 
 /// Grain layer under a running surface that takes the reaction, pixels deep. ESTIMATE: the shear band under a track or
 /// a tyre is a few grain-scale cells; two pixels.
-const LAYER_PX: f32 = 2.0;
+pub const LAYER_PX: f32 = 2.0;
 
 /// Loose ground's Coulomb friction. ESTIMATE: sand's, tan 33 degrees, for sand, soil and snow alike: the GPU's push
 /// carries no material. // POTENTIAL: the patch's own material's friction angle, read from the world under it; that

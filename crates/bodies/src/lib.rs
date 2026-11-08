@@ -31,6 +31,7 @@ mod vehicle;
 pub use damage::Damage;
 pub use edit::{BodyEdit, EDIT_CELLS_MAX, Edit, KG_PER_UNIT, Piece, SPLIT_PIECES_MAX};
 pub use hit::Hit;
+pub use loose::LAYER_PX;
 pub use machine::{ArmSpec, DriveSpec, Form, JointKind, JointSpec, MachineSpec, PartSpec, Servo, Shape};
 pub use machine_drive::{Intent, MachineState};
 pub use mask::{Mask, MassProps, Rect, rects};

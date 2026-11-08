@@ -3,8 +3,8 @@
 // b = 0.25, ADR 0107): `?figure=1` puts one down and takes it; on the flat past the ditch a second walks right over
 // rock and onto the sand pit at walk_m_s sqrt b; it jumps to (J/m)^2 / 2g; a third, driven from the page, fires its
 // pistol at it, and the round's impulse through the hits path knocks it past the capture point: it falls, lies, and is
-// back on its feet getup_s sqrt b after it starts up. Stills of each go to ~/Movies/jelly-characters/. Non-zero on any
-// miss.
+// back on its feet getup_s sqrt b after it starts up, and the shooter takes the recoil (#300). Stills of each go to
+// ~/Movies/jelly-characters/. Non-zero on any miss.
 // node tools/characters-check.mjs [url]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,13 +21,17 @@ const G = 9.81;
 const ADULT = { kg: 75, height_m: 1.75, walk_m_s: 1.4, leg_n: 745, push_s: 0.3, knock_max_m_s: 12, getup_s: 1.6, step_reach_m: 0.85 };
 // Where the checks stand figures, world px: the flat rock past the ditch, before the sand pit; the shooter to its left.
 const WALK_FROM = 226;
-// The knock on the same flat: the struck figure, and the shooter to its right toward the sand, facing back at it. On the
-// sand a knock can stop dead against a grain the toy cannot step over (one pixel); the rock is the clean case.
-const STRUCK_AT = 234;
+// The knock, on the rock past the sand pit (334 to the frame's wall at 404): the struck figure, and the shooter to its
+// left on the sand's edge, facing it. The lying figure slides about 45 px before friction stops it, and #300's harm
+// counts any hard stop: knocked off the near flat it met the ditch's far wall at about 5 m/s and died lying (hurt is
+// 2.25 m/s at x2.5). This flat is long enough to stop on. On the sand a knock can stop dead against a grain the toy
+// cannot step over (one pixel); the rock is the clean case.
+const STRUCK_AT = 340;
 const SHOOTER_GAP_PX = 18;
-// That flat, between the ditch and the sand pit, world px. The tankfield's Loader (machines, #272) stands on it; the
-// checks take off any host there before they put figures down.
-const FLAT = [218, 250];
+// The two flats the checks use, world px: between the ditch and the sand pit, and the knock's past it. The tankfield's
+// Loader (machines, #272) stands on the first and its second tank on the other; the checks take off any host there
+// before they put figures down.
+const FLATS = [[218, 250], [334, 404]];
 // Bands: the walk's speed and the jump's apex, shares; the get-up's time, a share plus a tick either side.
 const WALK_BAND = 0.05;
 const APEX_BAND = 0.15;
@@ -50,9 +54,10 @@ const record = {};
 let ok = true;
 const check = (name, pass, got) => { results.push(`${pass ? 'ok  ' : 'MISS'}  ${name}${got === undefined ? '' : `  (${JSON.stringify(got)})`}`); if (!pass) ok = false; };
 const round = (v, n = 3) => +Number(v).toFixed(n);
-// Every frame of the walk and the knock, for reading back: [t s, feet x px, feet y px, vx, vy m/s, state, grounded].
+// Every frame of the walk and the knock, for reading back: [t s, feet x px, feet y px, vx, vy m/s, state, grounded,
+// health, the frame's hardest change of speed m/s].
 const trace = {};
-const trace1 = (f) => [round(f.t), round(f.feet[0], 2), round(f.feet[1], 2), round(f.v[0], 2), round(f.v[1], 2), f.state, f.grounded ? 1 : 0];
+const trace1 = (f) => [round(f.t), round(f.feet[0], 2), round(f.feet[1], 2), round(f.v[0], 2), round(f.v[1], 2), f.state, f.grounded ? 1 : 0, round(f.health ?? NaN), round(f.hitMS ?? NaN, 2)];
 
 // The page records every frame: the engine's tick and each figure's row.
 async function recorder() {
@@ -60,7 +65,9 @@ async function recorder() {
     globalThis.figSeries = [];
     const loop = () => {
       const v = jpDebug.view();
-      if (v) globalThis.figSeries.push({ tick: v.ticks(), rows: jpCharacters.rows() });
+      // Health and the hardest change of speed each tick (#300's harm), where the page has jpFigure2.
+      const w = (id) => globalThis.jpFigure2?.world(id);
+      if (v) globalThis.figSeries.push({ tick: v.ticks(), rows: jpCharacters.rows().map((r) => ({ ...r, health: w(r.id)?.health, hitMS: w(r.id)?.hitMS })) });
       if (globalThis.figSeries.length < 20000) requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -108,14 +115,14 @@ try {
   if (first) await still('1-standing', first.feet[0], first.feet[1]);
   const pxM = first ? first.heightM / first.heightPx : 0;
 
-  const cleared = await page.evaluate(([x0, x1]) => {
+  const cleared = await page.evaluate((flats) => {
     const v = jpDebug.view();
-    const on = () => JSON.parse(v.vehicles()).filter((r) => r.x > x0 && r.x < x1);
+    const on = () => JSON.parse(v.vehicles()).filter((r) => flats.some(([x0, x1]) => r.x > x0 && r.x < x1));
     const gone = on().map((r) => r.kind);
     for (const r of on()) v.remove_vehicle(r.id);
     return { gone, left: on().length };
-  }, FLAT);
-  check('the flat is clear of hosts', cleared.left === 0, cleared);
+  }, FLATS);
+  check('the flats are clear of hosts', cleared.left === 0, cleared);
   await wait(300);
 
   // The walk: a figure on the rock past the ditch, driven right across it and onto the sand.
@@ -172,19 +179,19 @@ try {
   }
   check(`and lands, standing within ${STOP_S} s`, record.jump.air && record.jump.landed === 'stand', record.jump);
 
-  // The knock: a figure on the rock, and a fourth to its right firing its pistol at it, driven from the page by the
-  // pointer, so the knock is toward -x.
-  const struck = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, 1, false), [STRUCK_AT, frame[1] + frame[3] * 0.9]);
+  // The knock: a figure on the rock, and a fourth to its left firing its pistol at it, driven from the page by the
+  // pointer, so the knock is toward +x.
+  const struck = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, -1, false), [STRUCK_AT, frame[1] + frame[3] * 0.9]);
   await wait(800);
   const target = (await series(struck, (await mark()) - 1)).at(-1);
-  const shooter = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, -1, true), [STRUCK_AT + SHOOTER_GAP_PX, frame[1] + frame[3] * 0.9]);
+  const shooter = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, 1, true), [STRUCK_AT - SHOOTER_GAP_PX, frame[1] + frame[3] * 0.9]);
   check('a shooter is put down and driven', struck >= 0 && shooter >= 0, { struck, shooter });
   await wait(800);
   const chest = toPage(target.feet[0], target.feet[1] + target.heightPx * 0.6);
   await page.mouse.move(chest[0], chest[1]);
   await wait(500);
   const aimed = (await series(shooter, (await mark()) - 1)).at(-1);
-  check('the shooter faces and points at the pointer', aimed && aimed.facing < 0 && aimed.aim !== 0, aimed && { facing: aimed.facing, aim: round(aimed.aim) });
+  check('the shooter faces and points at the pointer', aimed && aimed.facing > 0 && aimed.aim !== 0, aimed && { facing: aimed.facing, aim: round(aimed.aim) });
   if (aimed) await still('3-aiming', (aimed.feet[0] + target.feet[0]) / 2, aimed.feet[1], 24);
   from = await mark();
   const shots0 = await page.evaluate(() => jpControl.mounts().find((m) => m.label === jpControl.state().chosen)?.weapons[0].shots ?? 0);
@@ -213,11 +220,15 @@ try {
     states, peak_m_s: round(peak), knock_max_m_s: round(want.knock_max_m_s), capture_m_s: round(capture), getup_s: round(getup),
     want_getup_s: round(want.getup_s), falls: last?.falls, pushed_px: round((last?.feet[0] ?? NaN) - ks[0].feet[0], 1),
   };
-  check('the round knocks it away from the shooter, past the capture point and no faster than knock_max', peak > capture && peak <= want.knock_max_m_s * 1.01 && record.knock.pushed_px < 0, record.knock);
+  check('the round knocks it away from the shooter, past the capture point and no faster than knock_max', peak > capture && peak <= want.knock_max_m_s * 1.01 && record.knock.pushed_px > 0, record.knock);
   check('it falls, lies, gets up and stands', JSON.stringify(states.filter((st) => st !== 'air')) === '["stand","fall","down","get-up","stand"]', states);
   check(`the get-up takes getup_s sqrt b (${round(want.getup_s)} s)`, Math.abs(getup - want.getup_s) < want.getup_s * GETUP_BAND + 2 * TICK_S, record.knock);
   check('and it counts the fall', last?.falls === 1, last?.falls);
-  check('the shooter stays on its feet (no recoil yet)', (await series(shooter, from)).every((f) => f.state === 'stand' || f.state === 'walk'));
+  // The shooter takes the round's momentum back along its aim (pixel-game-4#300): toward -x, away from the struck one.
+  // The figure fires the world's pistol, as many times its own scale as the world is, so the shot throws it too.
+  const recoil = await page.evaluate((id) => globalThis.jpFigure2?.world(id), shooter);
+  record.recoil = recoil && { recoil_ns: [round(recoil.recoilX), round(recoil.recoilY)], states: (await series(shooter, from)).map((f) => f.state).filter((st, i, a) => st !== a[i - 1]) };
+  check('the shooter takes the recoil, back along its aim', !!recoil && recoil.recoilX < 0, record.recoil);
 
   check('no page errors', errors.length === 0, errors.slice(0, 3));
 } catch (e) {

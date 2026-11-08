@@ -16,6 +16,7 @@ use web_sys::HtmlCanvasElement;
 
 mod artillery;
 mod character;
+mod figure_world;
 mod game_loop;
 mod game_probe;
 mod laser;

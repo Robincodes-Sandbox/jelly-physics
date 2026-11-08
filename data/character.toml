@@ -553,6 +553,9 @@ down_still_m_s = 0.4   # down once the pelvis is slower than this ... (ADR 0065)
 down_still_s = 0.3     # ... for this long (ADR 0065)
 getup_s = 1.6          # lying to standing, ADR 0065's 1.2 to 2 s
 aim_slew_rad_s = 12.0  # how fast the arms come round to the aim, a look value (a quick shouldering is about a quarter second)
+hurt_m_s = 4.5         # ESTIMATE: a change of speed taken unhurt: a drop of about 1 m (v = sqrt(2 g h)); the figure's own jump lands at 3 m/s. Harm grows linearly past it (harm.rs)
+push_tau_s = 0.2       # the matter's push on the figure is held over this time: to the pressure solve the puppet is a wall, so its push swings from tick to tick by many times the figure's weight, and over a few ticks it is the drag or the lift. Held as each tick comes, one swing throws the figure; held over this, all of it still arrives (held.rs settle). About a step's duration
+lethal_m_s = 17.0      # ESTIMATE: a change of speed that kills outright: a fall's LD50 is about four storeys, 14 to 15 m (Warner and Demling 1986, as commonly cited), landing near 17 m/s; from memory, unchecked
 
 # The figure's colours, by the raster's codes: body, the far limbs behind it, the rim towards the light, the eye. sRGB.
 [figure.palette]

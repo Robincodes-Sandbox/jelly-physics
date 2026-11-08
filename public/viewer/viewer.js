@@ -16,6 +16,7 @@ import * as control from './control.js';
 import * as match from './match.js';
 import * as machines from './machines.js';
 import * as characters from './characters.js';
+import './figure2.js';
 import * as session from './session.js';
 import { Replay } from './record.js';
 import * as prefs from './prefs.js';

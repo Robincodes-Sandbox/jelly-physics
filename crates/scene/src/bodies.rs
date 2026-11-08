@@ -37,6 +37,9 @@ pub struct Coupling {
     /// What the last tick applied, for looking at: frame, id, the push as measured (force x, y, torque, wet faces),
     /// and the change of velocity x, y and spin it made.
     pub applied: Vec<(u64, u32, [f32; 4], [f32; 3])>,
+    /// The matter's push on each puppet as measured, N s, summed until its owner takes it (a figure, #300): to the
+    /// solver a puppet is driven, so the push is not applied here.
+    pub puppet_ns: BTreeMap<u32, [f32; 2]>,
 }
 
 impl Coupling {
@@ -54,6 +57,10 @@ impl Coupling {
             for (id, f) in forces {
                 pushes.retain(|p| p.0 != id);
                 pushes.push((id, [f[0], f[1]]));
+                if sim.bodies.is_puppet(id) && f[0].is_finite() && f[1].is_finite() {
+                    let sum = self.puppet_ns.entry(id).or_default();
+                    (sum[0], sum[1]) = (sum[0] + f[0] * dt_s, sum[1] + f[1] * dt_s);
+                }
                 let Some(shape) = self.shapes.get_mut(&id) else { continue };
                 if shape.mass_kg <= 0.0 {
                     continue;
@@ -95,6 +102,7 @@ impl Coupling {
             }
         }
         self.shapes.retain(|id, _| sim.bodies.get(*id).is_some());
+        self.puppet_ns.retain(|id, _| sim.bodies.is_puppet(*id));
         for (b, _) in sim.bodies.iter() {
             if self.shapes.get(&b.id).is_some_and(|shape| shape.edits == b.edits) {
                 continue;
@@ -129,7 +137,7 @@ impl Coupling {
                         let r = [c[0] - com_m[0], c[1] - com_m[1]];
                         (m as f32, i as f32, c, [p.vx_m_s - p.spin_rad_s * r[1], p.vy_m_s + p.spin_rad_s * r[0]])
                     }
-                    _ => (shape.mass_kg, shape.inertia_kg_m2, com_m, [p.vx_m_s, p.vy_m_s]),
+                    _ => (shape.mass_kg, shape.inertia_kg_m2, com_m, sim.bodies.puppet_velocity(b.id).unwrap_or([p.vx_m_s, p.vy_m_s])),
                 };
                 Some(BodyStamp {
                     id: b.id,
@@ -156,14 +164,20 @@ impl Coupling {
 fn loose_ground(sim: &mut Sim, live: &mut Live, pushes: &[(u32, [f32; 2])], dt_s: f32) {
     let s = sim.settings.pixel_size_m;
     let grain = sim.table.id("sand").and_then(|m| sim.table.get(m)).map_or(1600.0, |r| r.density_kg_m3);
-    for r in sim.bodies.loose_ground(pushes, dt_s, s, grain) {
-        // The bearing lock holds the sand under the shoes as ground (ADR 0119): the earth takes the tracks' shear there
-        // as it takes the weight, through the held faces. Kicked, the held layer passed FREE, came loose under the tank
-        // and was dug out (10 s of driving sank x2.5 17 cm, x10 26 cm with a 5 m/s dash on entry; 0.9 mm and 3.6 cm
-        // without the kick; the footprint's kick alone held back, the wheels' still bucked the tank at x2.5).
-        if sim.settings.matter.bearing_lock {
-            continue;
-        }
+    let reactions = sim.bodies.loose_ground(pushes, dt_s, s, grain);
+    // The bearing lock holds the sand under the shoes as ground (ADR 0119): the earth takes the tracks' shear there
+    // as it takes the weight, through the held faces. Kicked, the held layer passed FREE, came loose under the tank
+    // and was dug out (10 s of driving sank x2.5 17 cm, x10 26 cm with a 5 m/s dash on entry; 0.9 mm and 3.6 cm
+    // without the kick; the footprint's kick alone held back, the wheels' still bucked the tank at x2.5).
+    if sim.settings.matter.bearing_lock {
+        return;
+    }
+    react(live, s, &reactions);
+}
+
+/// Reactions into the loose matter on `s` m pixels: a vehicle's shoes' or a figure's feet's (#300).
+pub fn react(live: &mut Live, s: f32, reactions: &[jp_sim::Reaction]) {
+    for r in reactions {
         let [x0, y0, x1, y1] = r.rect_m.map(|m| m / s);
         live.impulse(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32, r.dv_m_s[0], r.dv_m_s[1], 0);
     }

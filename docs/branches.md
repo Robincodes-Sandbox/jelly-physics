@@ -189,6 +189,37 @@ Characters, basic version (pixel-game-4#271, ADR 0112), branch `characters`. Pla
 - N puts another figure at the pointer and takes it: shoot one from another, or put one by a tank and fire the main
   gun near it.
 
+## figure2
+
+Characters 2, the figure and the world (pixel-game-4#300, ADR 0117), branch `figure2`. Plan: docs/plans/figure2.md.
+
+### State
+- 8 Nov (ff30ccde): the standing sink found. The matter's push on a still figure, all borne, was given back to the
+  2 px layer under the sole and the next solve carried it into the sole again: the grains under it rose 0.65 m/s,
+  were turned out sideways and the feet went 74 to 70 px at x1. `held::footing` now puts the whole borne push, with
+  the contact, into the stress bulb (totals unchanged, mass exact). Standing dip x1 4.67 to -1..-0.33 px.
+- Body friction and the bearing lock (bodyfriction e212fea2) tried and not merged: neither fixed the sink, both
+  global settings with no per-body choice.
+- The feet give the grains back what the ground bears and the contact, mass exact (stress bulb); the matter's push
+  on the figure is split held, borne and spare, the held part released over 0.2 s (x10, √b below).
+- Hits knock it by J/m and cost health past 4.5 m/s (x10), all at 17 m/s; a hit past hurt topples it; its gun
+  gives recoil. A fall stops at a wall. Saves keep the cast; K keeps, L brings back.
+- The matter's stamp carries the figure's own velocity, not rapier's whole-pixel steps.
+- `node tools/figure2-check.mjs <url> 1,2.5,10`: 44 ok, 14 miss (was 43/15). Standing passes at every scale and the
+  x1 knock passes. Misses: the sand walk digs at x1 and x2.5, stalls at x10 (so K/L's > 2 px misses); x10 weight
+  share 0.967 (band 0.02); the wall knock and save-while-lying flip run to run.
+- `node tools/characters-check.mjs <url>`: x10 all ok (jump 0.249 of 0.453 m, on the pixel allowance: exact from
+  rock, short from sand because the held share drags the leaving figure down for about 15 ticks); x1 get-up ok,
+  sand walk 0.41 of 0.443; x2.5 knock peak 6.28 m/s past knock_max 6 (#314), so no get-up.
+- tools/gate.sh green at ff30ccde: 399 passed, 0 failed, 6 ignored.
+- Merged with train (cpu-loop): a seated figure's health is its own, so a match against one ends by knockout.
+- Not yet: a sidearm sized to the figure (the world pistol throws it over at x2.5); see the plan's rough edges.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/figure2/?start=tankfield&scale=2.5&figure=1 puts Figure 1 on the field:
+  A and D walk, W jumps, S crouches, the pointer aims, click or space fires, C cycles hosts, N adds a figure at the
+  pointer. Walk onto the sand and fire at another figure by a wall; K keeps the cast, L puts it back.
+
 ## ejecta
 
 Ejecta at the right speed, scaled with the world (pixel-game-4#263, #264), branch `ejecta` from `arsenal`. Plan:

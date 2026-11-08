@@ -108,6 +108,8 @@ pub struct HostView {
     pub speed_m_s: f32,
     /// Its shots fire at full charge whatever the intent's power (a figure's hand); a mount's take the charge.
     pub full_charge: bool,
+    /// Its health, 0 to 1, where the host keeps one (a figure); None reads it from the mass lost.
+    pub health: Option<f32>,
 }
 
 impl HostView {
@@ -150,6 +152,7 @@ pub fn host_view(bodies: &Bodies, id: u32, s: f32) -> Option<HostView> {
         mass_kg,
         speed_m_s: p.vx_m_s.hypot(p.vy_m_s),
         full_charge: false,
+        health: None,
     })
 }
 

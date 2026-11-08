@@ -152,3 +152,27 @@ fn an_unarmed_cpu_passes_and_a_figure_seats_like_a_vehicle() {
     assert_eq!(host_of(&hit(4, Some(0)), &g.figures()), Some(0), "a vehicle's part");
     assert_eq!(host_of(&hit(7, None), &g.figures()), None, "loose debris");
 }
+
+/// A figure keeps its own health (its puppet's mass is redrawn each tick): the game reads it, not the mass, so a
+/// match against a figure ends when its health runs out.
+#[test]
+fn a_figure_knocked_out_by_its_health_ends_the_match() {
+    struct Hurt(f32);
+    impl Hosts for Hurt {
+        fn view(&self, id: u32) -> Option<HostView> {
+            let figure = id == FIGURE_HOST + 4;
+            Some(HostView { kind: if figure { "figure" } else { "tank" }.into(), health: figure.then_some(self.0), ..view(id, 0.0) })
+        }
+    }
+    let mut g = Game::new().unwrap();
+    assert!(g.seat(&Hurt(1.0), 0, true, 1, 1) && g.seat(&Hurt(1.0), FIGURE_HOST + 4, false, 2, 2));
+    g.start(Mode::Turns);
+    let bodies = jp_bodies::Bodies::default();
+    g.observe(&Hurt(0.4), &bodies, 1.0);
+    tick(&mut g, false, 0.0);
+    assert!(!matches!(g.phase, Phase::Over { .. }), "hurt, not out");
+    assert!((g.seats[1].health - 0.4).abs() < 1e-6, "the figure's own health, not its mass");
+    g.observe(&Hurt(0.0), &bodies, 1.0);
+    tick(&mut g, false, 0.0);
+    assert_eq!(g.phase, Phase::Over { winner: Some(1) });
+}
