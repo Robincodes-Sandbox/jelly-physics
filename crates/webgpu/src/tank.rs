@@ -106,7 +106,8 @@ impl GpuView {
     /// The hosts in the world as JSON, for the control selector and the mounts: id, kind, the hull's centre in world
     /// pixels, speed m/s, throttle, gun elevation in degrees, the load on rock and on loose ground, N; the facing, the
     /// muzzle in world pixels and the bore's angle from +x in degrees, the elevation the aim point asks for and the
-    /// limits, degrees, the aim point in world pixels or null, and the hull's velocity, m/s.
+    /// limits, degrees, the aim point in world pixels or null, and the hull's velocity, m/s; the middle of a tank's
+    /// footprint (ADR 0119) in world pixels, or null, and the world's pixel, m.
     pub fn vehicles(&self) -> String {
         let s = self.sim.settings.pixel_size_m;
         let rows: Vec<String> = self
@@ -121,8 +122,9 @@ impl GpuView {
                 let loose: f32 = v.loose_n.iter().map(|l| l.1).sum();
                 let (m, d, _) = self.sim.bodies.muzzle(v.id).unwrap_or(([x, y], [v.facing, 0.0], [0.0; 2]));
                 let t = v.lay.target.map_or("null".into(), |t| format!("[{:.1},{:.1}]", t[0] / s, t[1] / s));
+                let foot = self.sim.bodies.footprint_at(v.id).map_or("null".into(), |f| format!("[{:.2},{:.3}]", f[0] / s, f[1] / s));
                 Some(format!(
-                    "{{\"id\":{},\"kind\":\"{}\",\"x\":{:.1},\"y\":{:.1},\"speed\":{:.2},\"throttle\":{:.2},\"elevation\":{:.2},\"rock_n\":{:.0},\"loose_n\":{:.0},\"facing\":{},\"muzzle\":[{:.2},{:.2}],\"bore\":{:.3},\"wanted\":{:.2},\"limits\":[{:.1},{:.1}],\"target\":{t},\"hull_vx\":{:.4},\"hull_vy\":{:.4}}}",
+                    "{{\"id\":{},\"kind\":\"{}\",\"x\":{:.1},\"y\":{:.1},\"speed\":{:.2},\"throttle\":{:.2},\"elevation\":{:.2},\"rock_n\":{:.0},\"loose_n\":{:.0},\"facing\":{},\"muzzle\":[{:.2},{:.2}],\"bore\":{:.3},\"wanted\":{:.2},\"limits\":[{:.1},{:.1}],\"target\":{t},\"hull_vx\":{:.4},\"hull_vy\":{:.4},\"foot\":{foot},\"pixel_m\":{s}}}",
                     v.id,
                     v.kind,
                     x / s,

@@ -3,7 +3,7 @@
 //! pit's (16 px) over rock. Reports the shoes' sinkage under the untouched sand surface and the hull's speed at 10 Hz,
 //! then a summary line.
 //! `cargo run --release -p jp-harness --example tanksand_footing -- [throttle]`; `SCALE=k` the world at x k (2.5); `LOCK=0`
-//! without the bearing lock and the grains' friction on the body; `PARK=s` and `DRIVE=s` the phases' lengths (20, 10);
+//! without the bearing lock and the grains' friction on the body (`FRICTION=0|1` that alone); `PARK=s` and `DRIVE=s` the phases' lengths (20, 10);
 //! `STATIONS=1` the matter's push on each station every half second against its share of the weight.
 
 use jp_gpu::{Input, Live};
@@ -32,7 +32,7 @@ fn main() {
     let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, px, px).unwrap();
     let lock = env("LOCK", 1) == 1;
     sim.settings.matter.bearing_lock = lock;
-    sim.settings.matter.body_friction = lock;
+    sim.settings.matter.body_friction = env("FRICTION", u8::from(lock)) == 1;
     let rock = sim.table.id("rock").unwrap();
     let sand = sim.table.id("sand").unwrap();
     let mut c = commands_at(&sc, 0);
@@ -64,13 +64,20 @@ fn main() {
     let surface = sand_top(&live, px, (BED.1 - 40, BED.1 - 10));
     let vid = sim.bodies.add_tank(&sim.table, &sim.settings, spec, (WALL + AT) as f32 * px, surface, 1.0).expect("tank");
     let v0 = sim.bodies.vehicles()[0].clone();
+    // The track's bottom: the footprint's middle (#258), else the stations' frames (their shoes' bottoms).
     let shoes = |sim: &Sim| -> f32 {
+        if let Some(m) = sim.bodies.footprint_at(vid) {
+            return m[1];
+        }
         let s: Vec<f32> = v0.stations.iter().filter_map(|&id| sim.bodies.get(id).map(|(_, p)| p.y_m)).collect();
         s.iter().sum::<f32>() / s.len().max(1) as f32
     };
     let hull = |sim: &Sim| sim.bodies.get(v0.hull).map_or((f32::NAN, f32::NAN), |(_, p)| (p.x_m, p.vx_m_s.hypot(p.vy_m_s)));
     let (park, drive): (f32, f32) = (env("PARK", 20.0), env("DRIVE", 10.0));
-    println!("# x{k} pixel {px} m, toy {toy}, tank {:.0} kg, lock {lock}, throttle {throttle}, sand top {surface:.3} m", spec.mass_kg);
+    println!(
+        "# x{k} pixel {px} m, toy {toy}, tank {:.0} kg, lock {lock}, friction {}, throttle {throttle}, sand top {surface:.3} m",
+        spec.mass_kg, sim.settings.matter.body_friction
+    );
     println!("t_s\tphase\tsink_m\tspeed_m_s\tx_m\tvmax\tfeet\thold\tcells");
     let (mut rows, mut t) = (Vec::new(), 0u32);
     let x0 = hull(&sim).0;
@@ -116,12 +123,11 @@ fn stations(sim: &Sim, coupling: &Coupling, surface: f32) {
     let v = &sim.bodies.vehicles()[0];
     let per = v.weight_n as f32 / v.stations.len() as f32;
     let fy = |id: u32| coupling.applied.iter().rev().find(|a| a.1 == id).map_or(0.0, |a| a.2[1]);
-    let row: Vec<String> = v
-        .stations
-        .iter()
-        .map(|&id| format!("{:+5.2} {:+6.3}", fy(id) / per, sim.bodies.get(id).map_or(f32::NAN, |(_, q)| q.y_m - surface)))
-        .collect();
-    println!("# st | {} | hull {:+5.2}", row.join(" | "), fy(v.hull) / per);
+    let row: Vec<String> =
+        v.stations.iter().map(|&id| format!("{:+5.2} {:+6.3}", fy(id) / per, sim.bodies.get(id).map_or(f32::NAN, |(_, q)| q.y_m - surface))).collect();
+    let (_, q) = sim.bodies.track_contacts(v.id);
+    let q: Vec<String> = q.iter().map(|h| format!("{h:+.3}")).collect();
+    println!("# st | {} | hull {:+5.2} | above the hull frame {}", row.join(" | "), fy(v.hull) / per, q.join(" "));
 }
 
 /// The parked tank's sinkage at the end of the park and its drift over the park's last five seconds; the driven

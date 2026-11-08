@@ -21,6 +21,7 @@
 //! there is computed here, as the same Coulomb and engine law on the matter's push on each station, and its reaction
 //! goes back into the grains under the shoe as a change of their velocity that carries the same momentum.
 
+use crate::footprint::Footprint;
 use crate::machine::{LAYER, Motor, Servo, axle, limits, slider};
 use crate::{Bodies, Body, Mask, MassProps, Pose};
 
@@ -137,6 +138,8 @@ const SHOE_END: f32 = 0.2;
 const PITCH: f32 = 0.70;
 const STATIONS: usize = 7;
 const FIRST_X: f32 = 1.6;
+/// The hull drawing's length, m.
+const HULL_LEN: f32 = 7.8;
 const CLEARANCE: f32 = 0.48;
 const SPROCKET: [f32; 3] = [0.55, 0.80, 0.32];
 const IDLER: [f32; 3] = [7.20, 1.05, 0.32];
@@ -158,6 +161,11 @@ pub(crate) const V_FLOOR: f64 = 0.1;
 /// Grain layer under a shoe that takes a loose-ground reaction, pixels deep. ESTIMATE: the shear band under a track
 /// is a few grain-scale cells; two pixels.
 const LAYER_PX: f32 = 2.0;
+
+/// The track's footprint on loose ground at length scale `k` (footprint.rs): the stations' shoes end to end.
+pub(crate) fn footprint(k: f32) -> Footprint {
+    Footprint { x0: (FIRST_X - PITCH / 2.0) * k, x1: (FIRST_X + PITCH * (STATIONS as f32 - 0.5)) * k, h: SHOE_H * k, len: HULL_LEN * k }
+}
 
 /// What one vehicle is made of and what it is told.
 #[derive(Clone, Debug)]
@@ -388,7 +396,7 @@ impl Bodies {
             ([mx(last), run_low], [mx(idler[0] + 0.05 * kl), idler[1] - idler[2] + 0.05 * kl]),
         );
         let top_run = (wheel_r * 2.0 + shoe_h + 0.05 * kl, wheel_r * 2.0 + shoe_h + 0.2 * kl);
-        let hull_at = |x: f32, y: f32| -> u16 {
+        let body_at = |x: f32, y: f32| -> u16 {
             if in_disc(spr, x, y)
                 || in_disc(idl, x, y)
                 || to_segment(rear_run.0, rear_run.1, x, y) < shoe_h
@@ -407,11 +415,19 @@ impl Bodies {
             }
             0
         };
-        let (hx0, hx1) = if f > 0.0 { (0.0, 7.8 * kl) } else { (-7.8 * kl, 0.0) };
+        // The matter bears the hull on the track's footprint (#258); its mass is taken over the drawing without it.
+        // So are the wheels' lower parts, drawn at rest: a station's own pixels start `low` up its frame, two pixels
+        // over the footprint at full droop, so no grid cell (2 px) under the hull is a light station's.
+        let fp = footprint(kl);
+        let low = 2.0 * s + droop;
+        let wheel_on = |i: usize| [mx(first_x + pitch * i as f32), shoe_h + wheel_r, wheel_r];
+        let rest_wheel = |x: f32, y: f32| y < low && (0..STATIONS).any(|i| in_disc(wheel_on(i), x, y));
+        let hull_at = |x: f32, y: f32| -> u16 { if fp.contains(f, x, y) || rest_wheel(x, y) { dark } else { body_at(x, y) } };
+        let (hx0, hx1) = if f > 0.0 { (0.0, HULL_LEN * kl) } else { (-HULL_LEN * kl, 0.0) };
         let hull_d = Drawing { x0: hx0, y0: 0.0, x1: hx1, y1: 2.5 * kl, at: &hull_at };
         let unsprung = spec.station_kg * STATIONS as f64;
         let hull_kg = (spec.mass_kg - unsprung - spec.gun_kg) * share;
-        let (c, j) = hull_d.moments();
+        let (c, j) = Drawing { at: &body_at, ..hull_d }.moments();
         let hull_mass = MassProps { mass_kg: hull_kg, com_m: c, inertia_kg_m2: hull_kg * j };
         let belt = |b: ColliderBuilder| {
             b.friction(10.0)
@@ -455,8 +471,10 @@ impl Bodies {
             let cx = first_x + pitch * i as f32;
             let wheel = [0.0, shoe_h + wheel_r, wheel_r];
             let at = |x: f32, y: f32| -> u16 { if y < shoe_h || in_disc(wheel, x, y) { dark } else { 0 } };
+            let wheel_at = |x: f32, y: f32| -> u16 { if y >= low && in_disc(wheel, x, y) { dark } else { 0 } };
             let d = Drawing { x0: -pitch / 2.0, y0: 0.0, x1: pitch / 2.0, y1: shoe_h + 2.0 * wheel_r, at: &at };
             let (c, j) = d.moments();
+            let d = Drawing { at: &wheel_at, ..d };
             let mass = MassProps { mass_kg: m_st, com_m: c, inertia_kg_m2: m_st * j };
             // The shoe's contact shape: flat underneath, its ends rounded to shoe_end. At this pixel a grade is a stair of
             // pixel-high risers, and a square-ended shoe meets each one head on; the track's own links ride up them.
@@ -652,10 +670,11 @@ impl Bodies {
             let fwd = [v.facing * hull.cos, v.facing * hull.sin];
             let up = [-hull.sin, hull.cos];
             let mut loads = Vec::new();
-            for &st in &v.stations {
+            // The hull on its footprint (#258), and any station whose wheel the grains reach and rapier does not.
+            for &st in std::iter::once(&v.hull).chain(&v.stations) {
                 let Some(f) = pushes.iter().find(|p| p.0 == st).map(|p| p.1) else { continue };
                 let n = f[0] * up[0] + f[1] * up[1];
-                if n > 0.0 && !self.touches_ground(st) {
+                if n > 0.0 && (st == v.hull || !self.touches_ground(st)) {
                     loads.push((st, n));
                 }
             }
@@ -679,10 +698,13 @@ impl Bodies {
                 v.loose_t_n += t;
                 let Some(p) = poses.get(&st) else { continue };
                 let force = [fwd[0] * t, fwd[1] * t];
-                // Under the shoe: the station's frame origin is its mask's bottom-left corner.
+                // Under the footprint, or under the wheel: a station's frame origin is its mask's bottom-left corner.
                 let pitch = PITCH * spec.k;
-                let (x0, x1) = (p.x_m.min(p.x_m + pitch * p.cos), p.x_m.max(p.x_m + pitch * p.cos));
-                let (y1, y0) = (p.y_m + pitch * p.sin.max(0.0) + s * 0.5, p.y_m - LAYER_PX * s);
+                let [x0, y0, x1, y1] = if st == v.hull {
+                    footprint(spec.k).under(p, v.facing, s, LAYER_PX * s)
+                } else {
+                    [p.x_m.min(p.x_m + pitch * p.cos), p.y_m - LAYER_PX * s, p.x_m.max(p.x_m + pitch * p.cos), p.y_m + pitch * p.sin.max(0.0) + s * 0.5]
+                };
                 let layer_kg = grain_kg_m3 * (x1 - x0) * (y1 - y0) * s;
                 out.push(Reaction { rect_m: [x0, y0, x1, y1], dv_m_s: [-force[0] * dt / layer_kg, -force[1] * dt / layer_kg] });
                 self.pending.push((st, force));

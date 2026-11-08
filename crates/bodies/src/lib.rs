@@ -6,6 +6,7 @@ mod damage;
 #[cfg(test)]
 mod driven_tests;
 mod edit;
+mod footprint;
 mod hit;
 mod late;
 mod machine;

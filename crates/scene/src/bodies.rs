@@ -61,7 +61,9 @@ impl Coupling {
                 if f[..3] == [0.0; 3] || f.iter().any(|x| !x.is_finite()) {
                     continue;
                 }
-                let mut dv = [f[0] * dt_s / shape.mass_kg, f[1] * dt_s / shape.mass_kg, f[2] * dt_s / shape.inertia_kg_m2];
+                // A tank's hull stands for the whole tank (stamps below): its push is over the whole mass, about its centre.
+                let (kg, ikg) = sim.bodies.matter_mass(id).map_or((shape.mass_kg, shape.inertia_kg_m2), |w| (w.0 as f32, w.1 as f32));
+                let mut dv = [f[0] * dt_s / kg, f[1] * dt_s / kg, f[2] * dt_s / ikg];
                 for (_, c) in shape.contact.iter_mut().filter(|c| c.0 > frame) {
                     for i in 0..3 {
                         if dv[i] * c[i] > 0.0 {
@@ -70,9 +72,11 @@ impl Coupling {
                         }
                     }
                 }
-                sim.bodies.kick(id, [dv[0], dv[1]], dv[2], late_s, dt_s);
-                let sum = pushed.entry(id).or_default();
-                (0..3).for_each(|i| sum[i] += dv[i]);
+                for (part, d) in parts_push(sim, id, dv) {
+                    sim.bodies.kick(part, [d[0], d[1]], d[2], late_s, dt_s);
+                    let sum = pushed.entry(part).or_default();
+                    (0..3).for_each(|i| sum[i] += d[i]);
+                }
                 self.applied.push((frame, id, f, dv));
             }
         }
@@ -117,6 +121,16 @@ impl Coupling {
             .filter_map(|(b, p)| {
                 let shape = self.shapes.get(&b.id)?;
                 let (cx, cy) = (b.mass.com_m[0] as f32, b.mass.com_m[1] as f32);
+                let com_m = [p.x_m + cx * p.cos - cy * p.sin, p.y_m + cx * p.sin + cy * p.cos];
+                // A tank's hull is seen as the whole tank its footprint bears (jp-bodies footprint.rs), moving with the
+                // hull; its push moves the whole tank (parts_push).
+                let (mass_kg, inertia_kg_m2, com_m, v_m_s) = match sim.bodies.matter_mass(b.id) {
+                    Some((m, i, c)) if shape.mass_kg > 0.0 => {
+                        let r = [c[0] - com_m[0], c[1] - com_m[1]];
+                        (m as f32, i as f32, c, [p.vx_m_s - p.spin_rad_s * r[1], p.vy_m_s + p.spin_rad_s * r[0]])
+                    }
+                    _ => (shape.mass_kg, shape.inertia_kg_m2, com_m, [p.vx_m_s, p.vy_m_s]),
+                };
                 Some(BodyStamp {
                     id: b.id,
                     w: b.mask.w.max(0) as usize,
@@ -125,11 +139,11 @@ impl Coupling {
                     origin_m: [p.x_m, p.y_m],
                     cos: p.cos,
                     sin: p.sin,
-                    com_m: [p.x_m + cx * p.cos - cy * p.sin, p.y_m + cx * p.sin + cy * p.cos],
-                    v_m_s: [p.vx_m_s, p.vy_m_s],
+                    com_m,
+                    v_m_s,
                     spin_rad_s: p.spin_rad_s,
-                    mass_kg: shape.mass_kg,
-                    inertia_kg_m2: shape.inertia_kg_m2,
+                    mass_kg,
+                    inertia_kg_m2,
                 })
             })
             .collect();
@@ -146,4 +160,11 @@ fn loose_ground(sim: &mut Sim, live: &mut Live, pushes: &[(u32, [f32; 2])], dt_s
         let [x0, y0, x1, y1] = r.rect_m.map(|m| m / s);
         live.impulse(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32, r.dv_m_s[0], r.dv_m_s[1], 0);
     }
+}
+
+/// A push `dv` [m/s, m/s, rad/s] on what the matter sees as `id`, per body it moves: a tank's hull moves its whole
+/// tank as one about the tank's centre, each part by the push at its own centre; any other body just itself.
+fn parts_push(sim: &Sim, id: u32, dv: [f32; 3]) -> Vec<(u32, [f32; 3])> {
+    let (Some((_, _, c)), Some(parts)) = (sim.bodies.matter_mass(id), sim.bodies.matter_parts(id)) else { return vec![(id, dv)] };
+    parts.iter().map(|(p, q, _)| (*p, [dv[0] - dv[2] * (q[1] - c[1]), dv[1] + dv[2] * (q[0] - c[0]), dv[2]])).collect()
 }
