@@ -56,4 +56,8 @@ Row in `docs/backport.md`.
 
 ## Measured
 
-See `docs/plans/bodyfriction.md` (tanksand_footing PLATE, ECCENTRIC, SLIDE; parked tank).
+`tanksand_footing` x2.5, a 40 x 9 px steel plate launched at 2 m/s along the sand, lock off: it stops after 0.332 m
+against Coulomb's v^2 / (2 g tan(phi)) = 0.314 m, from 1.914 m (6.10 times) before. The eccentric plate's turn
+(-431 mrad against -407) and the parked tank's creep (7.5 mm over the last 5 s against 7.0) do not change: they are the
+normal stress's, not the friction's. With the lock on the slide stops at 0.43 of Coulomb (open). The whole table and
+the series are in `docs/plans/bodyfriction.md`; `crates/harness/tests/gpu_body_friction.rs` holds the slide.
