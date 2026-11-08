@@ -4,13 +4,13 @@
 //! through the bodies' paths, and what they hand it comes back as the next tick's knock. Glue only.
 
 use crate::GpuView;
-use crate::figure_world::{Record, matter_force, round_reaction};
+use crate::figure_world::{Record, bed_of, bed_reaction, matter_force, round_reaction};
 use crate::strike::World;
 use jp_base::dmath;
 use jp_bodies::{Bodies, KG_PER_UNIT, Mask, Pose};
 use jp_character::controller::{Intent, Push};
 use jp_character::figure::Figure;
-use jp_character::held::settle;
+use jp_character::held::{Held, settle};
 use jp_character::raster::{code, raster_at_least};
 use jp_character::{Character, Pose2};
 use jp_play::control::{FIGURE_HOST, HostView};
@@ -252,8 +252,8 @@ impl GpuView {
         let mut reactions = Vec::new();
         slots.retain_mut(|slot| {
             let Some(knock) = self.sim.bodies.take_puppet(slot.body) else { return false };
-            let pushed = self.bodies.puppet_ns.remove(&slot.body).unwrap_or_default();
-            let (g, dt) = (self.sim.settings.gravity_m_s2, self.tick_s);
+            let pushes = self.bodies.puppet_ns.remove(&slot.body).unwrap_or_default();
+            let (g, dt, frame) = (self.sim.settings.gravity_m_s2, self.tick_s, self.live.frames() + 1);
             let height = slot.figure.character().skeleton.height_m;
             let feet = slot.figure.controller().feet_m();
             let near: Vec<(Pose, Mask)> = self
@@ -269,16 +269,31 @@ impl GpuView {
             let world = World { sim: &mut self.sim, live: &mut self.live, sensed: &mut self.sensed };
             let foot = Footing { world, near };
             slot.figure.unstick(&foot, (UNSTICK_SHARE * height / s).ceil() as i32);
+            // Each push split by the pose it was measured on, its borne share back under that pose's sole.
+            let (mut pushed, mut split, mut bed_ns, mut last_bed) = ([0.0f32; 2], Held::default(), [0.0f32; 2], None);
+            let now = bed_of(&slot.figure, None, &foot, s, 0);
+            for (at, ns) in pushes {
+                let bed = slot.record.beds.at(at).unwrap_or(now);
+                let h = matter_force(&slot.figure, bed, ns, g, dt);
+                if let Some(j) = bed_reaction(bed, h.borne_ns) {
+                    (bed_ns[0], bed_ns[1], last_bed) = (bed_ns[0] + j[0], bed_ns[1] + j[1], Some(bed));
+                }
+                for i in 0..2 {
+                    (pushed[i], split.force_n[i]) = (pushed[i] + ns[i], split.force_n[i] + h.force_n[i]);
+                    (split.borne_ns[i], split.spare_ns[i]) = (split.borne_ns[i] + h.borne_ns[i], split.spare_ns[i] + h.spare_ns[i]);
+                }
+            }
             let tau_s = slot.figure.character().figure.push_tau_s;
-            let held = settle(&mut slot.record.pending_ns, matter_force(&slot.figure, &foot, pushed, g, dt), tau_s, dt);
+            let held = settle(&mut slot.record.pending_ns, split, tau_s, dt);
             let force_n = held.force_n;
             slot.record.held(knock, pushed, held, dt);
             let v0 = slot.figure.controller().velocity();
             slot.figure.step(&foot, slot.intent, Push { force_n, impulse_n_s: knock });
             slot.record.knocked(knock, v0, slot.figure.controller().velocity(), slot.figure.controller().contact_ns());
-            reactions.extend(GpuView::react_feet(slot, &foot, s, held.borne_ns));
+            reactions.extend(GpuView::react_feet(slot, &foot, s, bed_ns, last_bed));
             reactions.extend(round_reaction(&slot.figure, &foot, s, held.spare_ns));
             let drawn = puppet_mask(&slot.figure, wood.0, s, &foot);
+            slot.record.beds.keep(bed_of(&slot.figure, drawn.as_ref(), &foot, s, frame));
             drop(foot);
             if let Some((mask, colours, origin)) = drawn {
                 let v = slot.figure.controller().velocity();
