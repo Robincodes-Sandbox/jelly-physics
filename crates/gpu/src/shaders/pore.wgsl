@@ -7,13 +7,14 @@
 // `clear` and `gather` sum each cell's grains, room, held water, surplus over field capacity and liquid; `column`, a
 // thread a column walking down it, decides how many liquid particles each cell's grains take in (Green-Ampt at the bed
 // under a pond, the room left inside it) and how much water each cell drains to the cell below (Mualem-van Genuchten
-// K(theta) at unit gradient, only what is over field capacity); `apply` makes it so: liquid particles claim a ticket
-// and leave (x.y below zero, the leavers take them), grains give their drain and take their gain. Each budget goes out
-// greedily in a fixed order of the cell's particles (docs/adr/0109-pore-share-out.md): `gather` links each cell's
-// grains and its liquid particles into two lists with what each wants, and in `apply` every particle walks its cell's
-// list and takes what is left of the budget after the ones before it, so a cell hands out exactly its budget, which
-// `column` set no larger than they want, whatever order the threads run in. The water in liquid particles plus the
-// units held is exact, and the same from the same start (ADR 0011).
+// K(theta) at unit gradient, only what is over field capacity); `spread` and `apply` (pore_share.wgsl, appended to this
+// file) make it so: liquid particles claim a ticket and leave (x.y below zero, the leavers take them), grains give their
+// drain and take their gain. `gather` links each cell's grains and its liquid particles into two lists with what each
+// wants (docs/adr/0109-pore-share-out.md); a cell's drain and gain go out evenly over its grains, each grain's share
+// worked out from the list alone, the units left over one each in a fixed order (ADR 0109, the even share-out,
+// pixel-game-4#287). A cell hands out exactly its budget, which `column` set no larger than they want, whatever order
+// the threads run in. The water in liquid particles plus the units held is exact, and the same from the same start
+// (ADR 0011).
 //
 // A grain's density excess is its dry one plus its water's, theta rho_w / rho_ref, written here; no other pass writes
 // a grain's d except a change of form, which leaves the pore water behind (counted in `cells[LOST]`). Nothing wakes a
@@ -33,7 +34,8 @@ struct State { h: f32, w: u32, s: u32, q: i32 }
 // `arm` reads and clears them and dispatches slots 2 and on only where marked.
 @group(0) @binding(7) var<storage, read_write> pres: array<atomic<u32>>;
 // The cells' lists (ADR 0109): per cell two heads, its grains' and its liquid particles' (particle index + 1, 0 for
-// none), then per particle LINKW words, the next in its list, its key and, for a grain, what it may drain and its room.
+// none), then per particle LINKW words, the next in its list, its key and, for a grain, what it may drain, its room and
+// the drain `spread` gave it.
 @group(0) @binding(8) var<storage, read_write> links: array<atomic<u32>>;
 
 // cfg: nx, ny the cells; n unused; a the block's first row, b its rows; c the slot; d the column credit's first word.
@@ -49,7 +51,7 @@ const GAIN: u32 = 7u;
 const DRAIN: u32 = 8u;
 const LOST: u32 = 9u;
 const ROWW: u32 = 12u;
-const LINKW: u32 = 4u;
+const LINKW: u32 = 5u;
 // The longest list a walk follows; a cell holds a few tens of particles at most.
 const MAX_WALK: u32 = 4096u;
 // A pixel of liquid in units; the fluid byte.
@@ -127,6 +129,7 @@ fn link(h: u32, k: u32, key: u32, s: i32, room: i32) {
     atomicStore(&links[n + 1u], key);
     atomicStore(&links[n + 2u], u32(s));
     atomicStore(&links[n + 3u], u32(room));
+    atomicStore(&links[n + 4u], 0u);
 }
 // Whether particle j goes before particle k: by key, then by x (which `apply` never writes), then by index, which
 // only two particles at one x with one key in one cell could reach.
@@ -458,60 +461,5 @@ fn column(@builtin(global_invocation_id) id: vec3<u32>) {
         put(j, i, GAIN, gain);
         put(j, i, DRAIN, drain);
         inflow = drain;
-    }
-}
-
-// Each budget goes out greedily down the cell's list in `before` order, every particle working out from the ones before
-// it what is left for it (ADR 0109): no particle reads another's state, which this kernel writes, only the list.
-@compute @workgroup_size(256)
-fn apply(@builtin(global_invocation_id) id: vec3<u32>) {
-    let k = idx(id);
-    if (k >= P.np) { return; }
-    let p = parts[k];
-    let c = cell_of(p);
-    let r = role(k);
-    if (c == NONE || r == 0u) { return; }
-    let o = c * NW;
-    let me = atomicLoad(&links[node(k) + 1u]);
-    if (r == 2u) {
-        // The first TICK liquid particles in the list leave.
-        let tick = atomicLoad(&cells[o + TICK]);
-        if (tick <= 0) { return; }
-        var ahead = 0;
-        var j = atomicLoad(&links[c * 2u + 1u]);
-        for (var t = 0u; t < MAX_WALK && j != 0u && ahead < tick; t++) {
-            let n = node(j - 1u);
-            if (j - 1u != k && before(j - 1u, atomicLoad(&links[n + 1u]), k, me)) { ahead += 1; }
-            j = atomicLoad(&links[n]);
-        }
-        if (ahead < tick && j == 0u) { parts[k].x.y = -1.0; }
-        return;
-    }
-    if (!mine(k)) { return; }
-    // What the grains before this one may drain, and their room. Greedy, the ones before drain min(DRAIN, that) between
-    // them, and want their room plus their drain.
-    var sur = 0;
-    var room = 0;
-    var j = atomicLoad(&links[c * 2u]);
-    for (var t = 0u; t < MAX_WALK && j != 0u; t++) {
-        let n = node(j - 1u);
-        if (j - 1u != k && before(j - 1u, atomicLoad(&links[n + 1u]), k, me)) {
-            sur = sat(sur, i32(atomicLoad(&links[n + 2u])));
-            room = sat(room, i32(atomicLoad(&links[n + 3u])));
-        }
-        j = atomicLoad(&links[n]);
-    }
-    // Past the walk's end this grain cannot know what is left; it takes nothing (no cell comes near it).
-    if (j != 0u) { return; }
-    let n = node(k);
-    let s = i32(atomicLoad(&links[n + 2u]));
-    let budget = atomicLoad(&cells[o + DRAIN]);
-    let drain = clamp(budget - sur, 0, s);
-    let gain = clamp(atomicLoad(&cells[o + GAIN]) - sat(room, min(budget, sur)), 0, i32(atomicLoad(&links[n + 3u])) + drain);
-    if (gain != drain) {
-        let mid = p.m & 0xffffu;
-        let u = units(k) - drain + gain;
-        state[k].w = select(0u, fluid() | u32(u), u > 0);
-        parts[k].d = row(mid, 8u) + f32(u) / U * row(mid, 9u);
     }
 }

@@ -10,6 +10,7 @@ pub mod measures;
 pub mod media;
 pub mod report;
 pub mod run;
+pub mod stripes;
 #[cfg(feature = "gpu-view")]
 pub use jp_scene::{bodies, look};
 pub use jp_scene::{flats, metrics, scenes, twin};

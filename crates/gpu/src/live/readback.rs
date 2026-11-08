@@ -158,12 +158,6 @@ impl Live {
         &self.matter.pore.fluids
     }
 
-    /// With JP_PORE_PARITY set: ticks, cell words compared between 7d201c7's pore shader and slot 1 of today's, and how
-    /// many differed.
-    pub fn pore_parity(&self) -> Option<(u64, u64, u64)> {
-        self.matter.pore.parity()
-    }
-
     /// Frames a copy has been waited on, for a caller that holds back its ticks when the GPU falls behind.
     pub fn readback_waited(&self) -> u32 {
         if self.rb.in_flight { self.rb.waited } else { 0 }

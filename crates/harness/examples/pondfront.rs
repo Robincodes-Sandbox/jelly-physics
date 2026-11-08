@@ -172,9 +172,6 @@ fn run(name: &str, liquid: &str, head_m: f32) -> Result<Front, String> {
     }
     let tag = if liquid == "water" { String::new() } else { format!("{liquid}-") };
     std::fs::write(out.join(format!("{tag}{name}-{}cm.csv", (head_m * 100.0).round())), csv).map_err(|e| e.to_string())?;
-    if let Some((ticks, words, differ)) = live.pore_parity() {
-        println!("    pore parity against 7d201c7: {ticks} ticks, {words} cell words, {differ} differ");
-    }
     if pair.is_none() {
         return Ok((at5, at10, 0.0, 0.0, 0.0, 0.0, mass_ok));
     }
