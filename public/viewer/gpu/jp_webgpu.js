@@ -223,7 +223,8 @@ export class GpuView {
      * height either side (world px, NaN for none), the bodies' push x, y and the last recoil x, y (N s), the last knock
      * x, y (N s), its tick's change of speed x, y (m/s), the count of knocked ticks and the matter's push the ground
      * bore x, y, what went back to the matter round it x, y and what else the last knock's tick gave the box x, y (N s:
-     * the ground and the matter held, `Record::hit_rest_ns`). Empty for no figure.
+     * the ground and the matter held, `Record::hit_rest_ns`), and what went back to the bed of the push the ground bore
+     * x, y (N s, `Record::bed_ns`). Empty for no figure.
      * @param {number} id
      * @returns {Float32Array}
      */
