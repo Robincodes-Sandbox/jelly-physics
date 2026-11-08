@@ -119,11 +119,16 @@ Characters 2, the figure and the world (pixel-game-4#300, ADR 0117), branch `fig
   matter's push on the figure is split held, borne and spare, the held part released over 0.2 s (x10, √b below).
 - Hits knock it by J/m and cost health past 4.5 m/s (x10), all at 17 m/s; a hit past hurt topples it; its gun
   gives recoil. A fall stops at a wall. Saves keep the cast; K keeps, L brings back.
-- `node tools/figure2-check.mjs <url> 1,2.5,10`: at x2.5 standing dip 0.3 to 0.8 px, weight 0.98, knock, recoil,
-  wall, save, block and wade pass. Misses: the walk on sand digs and stalls at every scale; at x1 standing swings
-  ±2 px and the knock is cancelled by the ground, so the wall case does not run.
+- The matter's stamp carries the figure's own velocity, not rapier's whole-pixel steps: the solver's push on it
+  no longer spikes 7x after each step (sd 0.79 to 0.22 N s on the x2.5 sand walk).
+- `node tools/figure2-check.mjs <url> 1,2.5,10` (39 ok, 19 miss at 7e82dae6; it folds the materials list, which lay
+  over the wall knock's click and stopped every round): x10 passes all but weight 0.956 of 0.97 and K/L; x2.5 passes
+  recoil, wall, save, block and wade. Misses at x1 and x2.5: standing sinks 3 to 5 px into the sand and the knock is
+  cancelled by the pit's wall the same tick; the sand walk digs and stalls (1 to 3 px at x2.5, 24 at x1).
+- `node tools/characters-check.mjs <url>` on tankfield: x2.5 passes walk, sand, jump, recoil and misses the knock's
+  get-up when the round glances then bores (two takes, health 0; it moves with the shot's timing on either build);
+  x1 misses the get-up (it stays down, cause not traced); x10 misses the jump (0.233 of 0.453 m).
 - Merged with train (cpu-loop): a seated figure's health is its own, so a match against one ends by knockout.
-- characters-check misses the sand walk (0.55 of 0.70 m/s) and the struck figure's get-up (it stays down).
 - Not yet: a sidearm sized to the figure (the world pistol throws it over at x2.5); see the plan's rough edges.
 
 ### Try
