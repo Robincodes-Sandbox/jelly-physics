@@ -50,6 +50,29 @@ seat health followed its own (0.92, 0.74, 0.58 over 22 turns); the CPU's 0.05 m 
 
 See `docs/branches.md` (figure2) for the check's numbers.
 
+## Body friction and the bearing lock (8 Nov, bodyfriction e212fea2)
+
+figure2 at 0742b2bf merged with origin/bodyfriction in a temp worktree (the one conflict, scene/bodies.rs: the stamp
+keeps `puppet_velocity` in the non-tank arm, `loose_ground` skips its reactions under the lock, `react` stays shared),
+each setting compiled in, figure2-check at x1, x2.5 and x10, one run each. Standing sink is the most the feet sat below
+the sand either side over 1 s standing, px (band 1); the weight share is the ground's mean support over m g dt (band 0.02).
+
+| | x1 sink, share | x2.5 sink, share | x10 sink, share | ok / miss |
+|---|---|---|---|---|
+| both off | 4.67, 1.032 | 0.50, 0.928 | 0.83, 0.921 | 43 / 15 |
+| body_friction | 4.83, 1.133 | 0.67, 0.999 | -0.17, 1.002 | 43 / 15 |
+| body_friction + bearing_lock | 2.67 (min -6.33), 1.052 | 4.00, 1.031 | 0.67, 1.085 | 37 / 21 |
+
+Neither setting fixes the sink: x1 sinks 4.7 to 4.8 px with or without friction, and x2.5 passes or misses run to run
+on either build. Body friction brings the weight share to 1.00 at x2.5 and x10 (0.92 to 0.93 without). The lock makes it
+worse: it marks footings by `body_load`, and the figure is a driven body, which the matter sees with no mass, so the
+figure's footing is never marked, while its feet's reactions still kick the sand (`react` is not skipped under the
+lock). Both settings are global (`matter.*`); ADR 0121 has no per-body choice. figure2 is not merged with bodyfriction.
+
+The figure's normal stress against what the sand bears, per pixel of thickness: W / B with B the box's width, against
+Terzaghi's surface strip q_ult = gamma B N_gamma / 2 (phi 33 degrees, Vesic N_gamma about 35). Both go as b, so the
+ratio is the same at every scale, about 0.17 for a 4 px box: well within capacity. The x1 sink is not a bearing failure.
+
 ## Rough edges
 
 - The figure fires the world's pistol, scaled by world scale: at x2.5 about 72 N s against a 1.17 kg figure. Every
