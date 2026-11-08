@@ -6,6 +6,10 @@
 // air.wgsl's quantities and heat.wgsl's materials, whose slot 0 holds the air's sizes (heat.rs).
 @group(0) @binding(4) var<storage, read_write> q: array<i32>;
 @group(0) @binding(5) var<storage, read_write> heat: array<f32>;
+// The view's density buffer, for the emission past the picture's white (emit.wgsl, pixel-game-4#195).
+@group(0) @binding(6) var<storage, read_write> dens: array<u32>;
+// Hot soot's light over white at full glow, the flame's body: a look number.
+const SOOT_GAIN: f32 = 1.2;
 
 const NQ: u32 = 6u;
 // Soot's mass extinction coefficient, m2/kg: 8.6 m2/g for flame soot at 633 nm (Mulholland and Croarkin 2000).
@@ -87,6 +91,10 @@ fn air(@builtin(global_invocation_id) id: vec3<u32>) {
     a = a * (1.0 - a_fog) + a_fog;
     let hot = clamp((t - 500.0) / 400.0, 0.0, 1.0);
     o = mix(o, mix(SMOKE, glow(t), hot), a_soot);
+    if (ctl.hdr != 0u && hot > 0.0) {
+        let e = emit_at() + c;
+        dens[e] = pack9e5(unpack9e5(dens[e]) + to_linear(glow(t)) * hot * hot * a_soot * SOOT_GAIN);
+    }
     a = a * (1.0 - a_soot) + a_soot;
     let b = vec3<u32>(round(clamp(o, vec3<f32>(0.0), vec3<f32>(1.0)) * 255.0));
     let alpha = select(w & 0xff000000u, min(u32(round(a * 255.0)), 0xfdu) << 24u, see);

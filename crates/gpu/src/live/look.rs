@@ -69,6 +69,8 @@ pub(super) fn terrain_at(look: &Look) -> usize {
 
 /// The view's control block, before each shader that reads it.
 const CTL: &str = include_str!("../shaders/ctl.wgsl");
+/// The emission's place and packing beside the picture (pixel-game-4#195), after the control block.
+pub(super) const EMIT: &str = include_str!("../shaders/emit.wgsl");
 
 /// Rows a segment of a column in `view.wgsl`'s `column` (its SEG).
 const SEG: u32 = 32;
@@ -166,10 +168,20 @@ pub(super) struct Built {
     pub surf: wgpu::Buffer,
     /// view.wgsl's flags, tags and image, for `read_view`.
     pub pixels: [wgpu::Buffer; 3],
+    /// The exposure meter (`hdr.wgsl`), and the density buffer the emission is kept in (`emit.wgsl`).
+    pub hdr_ops: Vec<Op>,
+    pub dens: wgpu::Buffer,
 }
 
 /// The view's buffers and kernels for `view`, with the control block set to it.
-pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffer, draws: [&wgpu::RenderPipeline; 2], look: &Look) -> Built {
+pub(super) fn build(
+    matter: &mut GpuMatter,
+    ctl: &mut Ctl,
+    ctl_buf: &wgpu::Buffer,
+    expo: &wgpu::Buffer,
+    draws: [&wgpu::RenderPipeline; 2],
+    look: &Look,
+) -> Built {
     let (w, h) = (look.w.max(1), look.h.max(1));
     let colours = packed(look, w, h, &matter.pore.stains);
     let (w, h) = (w as u32, h as u32);
@@ -182,16 +194,16 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     let g = &mut matter.gpu;
     g.queue.write_buffer(ctl_buf, 0, bytemuck::bytes_of(ctl));
     // The box sum's density, then `column`'s segment words (seven a segment and column) once the sum is done with; past
-    // them a word a pixel, the draw's edge field (view.wgsl `edge_at`).
+    // them a word a pixel, the draw's edge field (view.wgsl `edge_at`), then a word a pixel, the emission (emit.wgsl).
     let segs = h.div_ceil(SEG);
-    let dens = g.storage("view density", 4 * u64::from(np.max(7 * segs * w) + np));
+    let dens = g.storage("view density", 4 * u64::from(np.max(7 * segs * w) + 2 * np));
     // A word a pixel, then one a column for the front flat's solid top (view.wgsl `hidden`).
     let flags = g.storage("view flags", 4 * u64::from(np + w));
     let img = g.storage("view image", 4 * u64::from(np));
     let tag = g.storage("view tags", 12 * u64::from(np));
     let look = g.storage_init("view colours", bytemuck::cast_slice(&colours));
     // The heat module's material rows, which the overlay reads for temperature and glow: their stride from heat.rs.
-    let src = format!("{CTL}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"));
+    let src = format!("{CTL}{EMIT}const MAT_ROW: u32 = {}u;\n{}{}", crate::heat::ROW, include_str!("../shaders/view.wgsl"), include_str!("../shaders/overlay.wgsl"));
     let m = g.module("view", &src, 10);
     let phi = &matter.solver.x[0];
     let bufs = [&matter.parts, &dens, &flags, &img, &look, ctl_buf, &tag, &matter.heat.state, &matter.heat.mats, phi];
@@ -208,11 +220,11 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
         Op { pipe: g.pipe(&m, "drops"), bind: b, groups: groups(np) },
     ];
     // The sun over the drawn matter (ADR 0076), before the overlay tints it; each kernel returns at once while off.
-    let sm = g.module("sun", &format!("{CTL}{}", include_str!("../shaders/sun.wgsl")), 6);
+    let sm = g.module("sun", &format!("{CTL}{EMIT}{}", include_str!("../shaders/sun.wgsl")), 7);
     let (rays, rsegs) = (w + h - 1, w.min(h).div_ceil(SEG));
     let segs = g.storage("sun segments", 16 * u64::from(rays * rsegs));
     let lit = g.storage("sun light", 4 * (2 * u64::from(np) + u64::from(w.div_ceil(8) * h.div_ceil(8))));
-    let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &segs, &lit]);
+    let sb = g.bind(&sm, Cfg::default(), &matter.params, &[&img, ctl_buf, &look, &flags, &segs, &lit, &dens]);
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_sum"), bind: sb, groups: groups(rays * rsegs) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_join"), bind: sb, groups: Dispatch::Direct([rays.div_ceil(64), 1]) });
     view_ops.push(Op { pipe: g.pipe(&sm, "sun_walk"), bind: sb, groups: groups(rays * rsegs) });
@@ -223,16 +235,16 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     view_ops.push(Op { pipe: g.pipe(&m, "glow_blur"), bind: b, groups: groups(w.div_ceil(8) * h.div_ceil(8)) });
     view_ops.push(Op { pipe: g.pipe(&m, "overlay"), bind: b, groups: groups(np) });
     // The air over it all (ADR 0052): smoke, flame and steam.
-    let am = g.module("air view", &format!("{CTL}{}", include_str!("../shaders/airview.wgsl")), 4);
+    let am = g.module("air view", &format!("{CTL}{EMIT}{}", include_str!("../shaders/airview.wgsl")), 5);
     let ab = g.bind(
         &am,
         Cfg { n: np, a: matter.heat.heat_unit.to_bits(), ..Cfg::default() },
         &matter.params,
-        &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats],
+        &[&img, ctl_buf, &matter.heat.air.q, &matter.heat.mats, &dens],
     );
     // Fire and smoke pixels over that (ADR 0074).
-    let gm = g.module("gas view", &format!("{CTL}{}", include_str!("../shaders/gasview.wgsl")), 3);
-    let gb = g.bind(&gm, Cfg::default(), &matter.params, &[&img, ctl_buf, &matter.heat.gas]);
+    let gm = g.module("gas view", &format!("{CTL}{EMIT}{}", include_str!("../shaders/gasview.wgsl")), 4);
+    let gb = g.bind(&gm, Cfg::default(), &matter.params, &[&img, ctl_buf, &matter.heat.gas, &dens]);
     // The 3D look (ADR 0050), where the look has flats: their surfaces from the matter before the air goes over it,
     // then relief.wgsl's frame, which the draw shows in place of the cards. Without flats, word-sized stand-ins.
     let flats = ctl.nflat > 1;
@@ -276,8 +288,11 @@ pub(super) fn build(matter: &mut GpuMatter, ctl: &mut Ctl, ctl_buf: &wgpu::Buffe
     view_ops.push(Op { pipe: g.pipe(&gm, "gas_draw"), bind: gb, groups: groups(crate::heat::GAS_SLOTS) });
     let brush_ops = vec![Op { pipe: g.pipe(&m, "brush"), bind: b, groups: groups(cap) }];
     let prov_bind = draw_bind(&g.device, draws[1], &[ctl_buf, &img, &look, &deep, &flags]);
-    let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep, &dens]);
-    Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf, pixels: [flags, tag, img] }
+    let draw_bind = draw_bind(&g.device, draws[0], &[ctl_buf, &img, &look, &deep, &dens, expo]);
+    let hm = g.module("hdr", &format!("{CTL}{EMIT}{}", include_str!("../shaders/hdr.wgsl")), 5);
+    let hb = g.bind(&hm, Cfg::default(), &matter.params, &[&img, &look, ctl_buf, &dens, expo]);
+    let hdr_ops = vec![Op { pipe: g.pipe(&hm, "meter"), bind: hb, groups: Dispatch::Direct([1, 1]) }];
+    Built { view_ops, brush_ops, draw_bind, prov_bind, colours: look, surf, pixels: [flags, tag, img], hdr_ops, dens }
 }
 
 impl Live {
@@ -332,9 +347,10 @@ impl Live {
 
     /// Draws `look` from now on; the pointer maps onto its rectangle.
     pub fn show(&mut self, look: &Look) {
-        let b = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, [&self.draw, &self.prov_draw], look);
+        let b = build(&mut self.matter, &mut self.ctl, &self.ctl_buf, &self.hdr.expo, [&self.draw, &self.prov_draw], look);
         (self.view_ops, self.brush_ops, self.draw_bind, self.prov_bind, self.colours, self.surf, self.pixels) =
             (b.view_ops, b.brush_ops, b.draw_bind, b.prov_bind, b.colours, b.surf, b.pixels);
+        (self.hdr_ops, self.view_dens) = (b.hdr_ops, b.dens);
         self.look = look.clone();
         self.cross = super::cross::Cross::build(&mut self.matter, &self.ctl, look, &self.tally, self.cross.on);
         self.stamps.forget();

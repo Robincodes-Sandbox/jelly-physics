@@ -154,7 +154,7 @@ button.map .ramp{display:flex;height:10px;opacity:.55}
 button.map .ramp i{width:7px;height:10px}
 footer button[aria-pressed=true]{color:#fff;border-color:var(--c);box-shadow:2px 2px 0 var(--c)}
 button.map[aria-pressed=true] .ramp{opacity:1}
-#map-temp{--c:var(--temp)} #map-pressure{--c:var(--pres)}
+#map-temp{--c:var(--temp)} #map-pressure{--c:var(--pres)} #hdr{--c:#ffd23f}
 footer button[hidden]{display:none}
 #note{position:fixed;right:16px;bottom:16px;width:360px;background:var(--panel);border:1px solid var(--line);box-shadow:3px 3px 0 #000;padding:10px;display:flex;flex-direction:column;gap:8px;z-index:20}
 #note[hidden]{display:none}
@@ -416,6 +416,7 @@ body.phone #readout{position:absolute;right:6px;bottom:6px;z-index:3;padding:2px
 <footer>
   <button id="map-temp" class="map" aria-pressed="false" data-key="T" title="temperature map (T): blue -50 C, grey 20 C, through yellow and red to white at 3000 C"><span class="ramp"><i style="background:#3a6ee8"></i><i style="background:#8a8f98"></i><i style="background:#ffd23f"></i><i style="background:#e8453a"></i><i style="background:#fff"></i></span><span class="lbl">temperature</span></button>
   <button id="map-pressure" class="map" aria-pressed="false" data-key="P" title="pressure map (P)"><span class="ramp"><i style="background:#1d1a3a"></i><i style="background:#5a3ab0"></i><i style="background:#b48cff"></i><i style="background:#ff9a5c"></i><i style="background:#ffe9a8"></i></span><span class="lbl">pressure</span></button>
+  <button id="hdr" aria-pressed="false" data-key="Y" title="hdr (Y): light past white, auto exposure and a tonemap (WebGPU only)"><span class="lbl">hdr</span></button>
 </footer>
 </div>
 <div id="ask" hidden><div role="dialog" aria-modal="true" aria-labelledby="ask-text"><p id="ask-text"></p><div class="row"><button id="ask-no">cancel</button><button id="ask-yes">confirm</button></div></div></div>

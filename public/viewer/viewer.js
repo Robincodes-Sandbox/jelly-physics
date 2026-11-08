@@ -67,6 +67,8 @@ const LIGHT_OFF = new URLSearchParams(location.search).get('light') === '0';
 const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
 // ?aa=off|epx|slopes|contours: the smoothing rule while smoothing is on (pixel-game-4#157), to compare them.
 const AA = ['off', 'epx', 'slopes', 'contours'].indexOf(new URLSearchParams(location.search).get('aa') ?? '');
+// ?tonemap=aces|agx: the curve HDR draws with (pixel-game-4#195), AgX unless asked.
+const TONEMAP = new URLSearchParams(location.search).get('tonemap') === 'aces' ? 1 : 2;
 const metrics = METRICS ? await import('./metrics.js').then((m) => m.create(jp)) : { n: 0 };
 const { record, plot } = metrics;
 if (METRICS) $('csv').hidden = false;
@@ -584,6 +586,8 @@ async function start(bytes) {
   if (view) view.set_smoothing(smooth.on);
   if (view && smooth.on && AA >= 0) view.set_smoothing_rule(AA);
   smooth.disabled = !view;
+  if (view) view.set_tonemap(hdr.on ? TONEMAP : 0);
+  hdr.disabled = !view;
   // The weapons ride the live view; a replay and the CPU path have none.
   const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), PLAY_M * SCALE) : null;
   if (guns) globalThis.jpGuns = guns;
@@ -674,6 +678,7 @@ function menuRows() {
   const settings = [
     ...($('res').hidden ? [] : [{ label: 'quality', value: () => qName(q), side: (d) => { q = shown[(shown.indexOf(q) + d + shown.length) % shown.length]; }, pick: () => pickDensity(q) }]),
     ...(smooth.disabled ? [] : [{ label: 'smooth edges', value: () => on(smooth), pick: () => { smooth.flip(); return true; } }]),
+    ...(hdr.disabled ? [] : [{ label: 'hdr', value: () => on(hdr), pick: () => { hdr.flip(); return true; } }]),
     ...(maps.temp.disabled ? [] : [{ label: 'temperature map', value: () => on(maps.temp), pick: () => { maps.temp.flip(); return true; } }]),
     ...(maps.pressure.hidden ? [] : [{ label: 'pressure map', value: () => on(maps.pressure), pick: () => { maps.pressure.flip(); return true; } }]),
     ...($('bkd').hidden ? [] : [{ label: 'backdrop', value: () => backdrop.current(), side: (d) => pickBackdrop(BACKDROPS[(BACKDROPS.indexOf(backdrop.current()) + d + BACKDROPS.length) % BACKDROPS.length]), pick: () => true }]),
@@ -797,6 +802,9 @@ const smooth = toggle('smooth', (on) => {
   dirty = true;
 });
 smooth.on = saved.smooth ?? true;
+// HDR and auto exposure (pixel-game-4#195): the footer's hdr button and Y, kept with the prefs; the GPU draw only.
+const hdr = toggle('hdr', (on) => { pane?.view?.set_tonemap(on ? TONEMAP : 0); dirty = true; });
+hdr.on = !!saved.hdr;
 const maps = {
   temp: toggle('map-temp', (on) => { if (on) maps.pressure.on = false; mapOverlay(); }),
   pressure: toggle('map-pressure', (on) => { if (on) maps.temp.on = false; mapOverlay(); }),
@@ -848,6 +856,7 @@ addEventListener('keydown', (e) => {
   if (k === 'i') $('info-btn').click();
   if (k === 't' && !maps.temp.disabled) maps.temp.flip();
   if (k === 'p' && !maps.pressure.hidden) maps.pressure.flip();
+  if (k === 'y' && !hdr.disabled) hdr.flip();
 });
 // The keys drawn in the tools light while held.
 for (const [type, down] of [['keydown', true], ['keyup', false]]) {
@@ -939,6 +948,7 @@ function frame(now) {
   phone.show(fps, tps);
   if (pane?.view) {
     gpuFrame(real, gap);
+    backdrop.expose(hdr.on ? pane.view.exposure_ev() : 0);
   } else if (!paused && pane) {
     owed += real;
     const t0 = performance.now();
@@ -1245,7 +1255,7 @@ if (replayId) {
 }
 // A replay does not touch the stored settings.
 prefs.init(() => pane && !replaying && {
-  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
+  mode, heat: heatSign, heatLevel: heatLevel === null ? null : LEVELS[heatLevel], hose: hose.prefs(), brush: $('brush').value, sizes: { ...toolSize, [mode]: $('brush').value }, density, scale, smooth: smooth.on, hdr: hdr.on, temp: maps.temp.on, pressure: maps.pressure.on, folded: $('mat-win').classList.contains('folded'),
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();

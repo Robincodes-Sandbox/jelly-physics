@@ -15,6 +15,7 @@ impl Live {
         }
         self.frame += 1;
         self.collect_speed();
+        self.hdr.owe(dt_s);
         let mut ledger = self.matter.ledger.take();
         if let Some(l) = ledger.as_mut() {
             l.np = self.gpu_np()?;

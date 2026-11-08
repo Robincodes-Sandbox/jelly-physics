@@ -10,6 +10,7 @@ mod edit;
 mod emit;
 pub use edit::SpawnMarks;
 mod flats;
+mod hdr;
 mod look;
 mod picture;
 mod pour;
@@ -19,6 +20,7 @@ mod shape;
 mod tick;
 
 pub use bodies::{BodyForces, BodyStamp};
+pub use hdr::{Exposure, Tonemap};
 pub use emit::{BLOB_MAX, Emitted, Nozzle, STREAM_WIDTH_MAX, clump};
 pub use look::{Look, Overlay, Smoothing};
 pub use picture::ViewPixels;
@@ -92,7 +94,10 @@ struct Ctl {
     aa: u32,
     /// The grains among material ids 32 to 63, a bit each (`taken::Taken::grain_mask`).
     gmask_hi: u32,
-    pad: [u32; 2],
+    /// The picture's high dynamic range (pixel-game-4#195, `live/hdr.rs`): 0 off, the picture the CPU renderer draws;
+    /// 1 emission and exposure tonemapped by ACES fitted, 2 by AgX.
+    hdr: u32,
+    pad: [u32; 1],
 }
 
 /// The pointer this frame, in surface pixels from the top left.
@@ -205,6 +210,10 @@ pub struct Live {
     pour_source: bool,
     /// The bodies stamped into the terrain and the picture, and their forces on the way back (ADR 0041).
     stamps: bodies::Stamps,
+    /// The exposure and its meter (pixel-game-4#195), and the view's density buffer, where the emission is kept.
+    hdr: hdr::Hdr,
+    hdr_ops: Vec<Op>,
+    view_dens: wgpu::Buffer,
 }
 
 impl Live {
@@ -304,8 +313,9 @@ impl Live {
         let prov_draw = provenance::pipeline(&matter.gpu.device);
         let blank = look::Look::blank(matter.origin_px.0, matter.origin_px.1, wpx as usize, wpy as usize);
         let mut ctl = ctl;
-        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf, pixels } =
-            look::build(&mut matter, &mut ctl, &ctl_buf, [&draw, &prov_draw], &blank);
+        let hdr = hdr::Hdr::new(&matter.gpu);
+        let look::Built { view_ops, brush_ops, draw_bind, prov_bind, colours, surf, pixels, hdr_ops, dens: view_dens } =
+            look::build(&mut matter, &mut ctl, &ctl_buf, &hdr.expo, [&draw, &prov_draw], &blank);
         let erase_buf = matter.gpu.storage("eraser", 16 * (2 + 2 * edit::ERASE_RECTS as u64));
         let (tally, cand, pour_ops, leave_ops) = pour::ops(&mut matter, n, &erase_buf);
 
@@ -369,6 +379,9 @@ impl Live {
             world_scale: settings.play_pixel_m / 0.015,
             pour_source: settings.gpu.pour_source,
             stamps: bodies::Stamps::new(),
+            hdr,
+            hdr_ops,
+            view_dens,
         };
         live.resize(width, height);
         Ok(live)
@@ -466,7 +479,7 @@ impl Live {
         let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("present") });
         {
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("view"), timestamp_writes: None });
-            g.encode(&mut pass, self.view_kernels());
+            self.encode_view(&mut pass);
         }
         let frame = match self.surface.as_ref().map(|s| s.get_current_texture()) {
             Some(wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t)) => Some(t),
@@ -479,6 +492,7 @@ impl Live {
         if let Some(t) = frame {
             g.queue.present(t);
         }
+        self.after_present();
         Ok(())
     }
 }

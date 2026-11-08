@@ -1324,3 +1324,24 @@ in the materials window. Plan: docs/plans/matedit.md.
   (at ?scale=1) pass. mount-check's turret click moved off the materials window.
 - Open: the CPU hose pours nothing over x1 (#293, train's too); the phone top bar overflows at 390 px (#294, train's
   too).
+
+## hdr
+
+Ticket pixel-game-4#195, branch `hdr`. Plan: docs/plans/hdr.md.
+
+### State
+- Light past white kept beside the picture (rgb9e5 emission: hot matter, fire, sparks, soot, sun glint on snow and
+  ice), a metered auto exposure (0.4 s brightening, 1.2 s darkening) and AgX. Off, the picture is unchanged.
+- Lava pour in a dark room: exposure falls as the glow rises and settles 1.1 s after the pour, no oscillation. Cost
+  about 0.06 ms a frame.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/hdr/ : `Y` or the footer button `hdr`. Pour lava in a dark corner, set
+  oil alight, pan from snow into a cave. `?tonemap=aces` for ACES instead of AgX.
+
+- Merged with train at 28726234 (50ea97e0), a7c82d28 (52b8f801, machines and characters) and 7a511266 (9c254e66,
+  weaponscale), 7 Nov. Emission sits after train's 7-word segment layout; look::Built carries the hdr ops beside the
+  pixels; the backdrop's exposure sits beside zoom. Gate 358/0/6. viewer, pad x3, tank, mount x10/x2.5, artillery,
+  ?gpu=0 and ?tonemap=aces viewer pass. hdrstrip unchanged: calibrate AgX 42.1 against 42.3 off (ev +0.013), lava ev
+  -0.258 at 9 s, emission max 2.37.
+

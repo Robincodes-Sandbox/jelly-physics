@@ -19,6 +19,7 @@ struct Ctl {
     clock: f32,
     aa: u32,
     gmask_hi: u32,
+    hdr: u32,
 }
 @group(0) @binding(0) var<storage, read> ctl: Ctl;
 @group(0) @binding(1) var<storage, read> img: array<u32>;
@@ -26,6 +27,12 @@ struct Ctl {
 @group(0) @binding(3) var<storage, read> deep: array<u32>;
 // The view's density buffer, for the edge field `view.wgsl` leaves past what `column` reuses (`edge_at`).
 @group(0) @binding(4) var<storage, read> field: array<u32>;
+// The exposure `hdr.wgsl` metered, read while `ctl.hdr` is on.
+struct Expo {
+    lum: f32, mul: f32, ev: f32, dt: f32,
+    seen: u32, level: f32, emit_max: f32, emit_mean: f32,
+}
+@group(0) @binding(5) var<storage, read> expo: Expo;
 
 @vertex
 fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -274,8 +281,62 @@ fn contours(x: f32, y: f32, clear: bool) -> vec4<f32> {
 // Fog for the flats behind: the background a little bluer.
 const FOG = vec3<f32>(0.075, 0.09, 0.125);
 
+// HDR (pixel-game-4#195), the picture past the bytes: the colour decoded to linear, the emission beside it added
+// (`emit.wgsl`; the plain view only), times the metered exposure, tonemapped and encoded to sRGB by hand, since the
+// surface is the plain unorm format. Over a page's backdrop the colour stays premultiplied, emission adding cover.
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let c = base(pos);
+    if (ctl.hdr == 0u) { return c; }
+    let x = (pos.x - ctl.offx) / ctl.scale;
+    let y = ctl.fh - (pos.y - ctl.offy) / ctl.scale;
+    var e = vec3<f32>(0.0);
+    if (ctl.nflat <= 1u && x >= 0.0 && y >= 0.0 && x < f32(ctl.vw) && y < ctl.fh) {
+        e = unpack9e5(field[emit_at() + min(u32(y), ctl.vh - 1u) * ctl.vw + min(u32(x), ctl.vw - 1u)]);
+    }
+    let m = select(1.0, expo.mul, expo.seen != 0u && expo.mul > 0.0 && expo.mul < 64.0);
+    let lin = m * (to_linear(c.rgb / max(c.a, 1.0 / 255.0)) * c.a + e);
+    let cover = max(c.a, min(max(lin.x, max(lin.y, lin.z)), 1.0));
+    if (cover <= 0.0) { return c; }
+    return vec4<f32>(tonemap(lin / cover) * cover, cover);
+}
+
+// The tonemap, linear in and display sRGB out: `ctl.hdr` 1 ACES fitted, 2 AgX.
+fn tonemap(v: vec3<f32>) -> vec3<f32> {
+    if (ctl.hdr == 2u) { return agx(v); }
+    return to_srgb(aces(ACES_IN * v));
+}
+
+// ACES fitted (Narkowicz 2015, "ACES Filmic Tone Mapping Curve"). ACES_IN takes mid grey 0.18 to 0.18, the root of
+// f(x) = 0.18, so the exposure means the same under both curves.
+const ACES_IN: f32 = 0.7234;
+fn aces(x: vec3<f32>) -> vec3<f32> {
+    return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+// AgX (Troy Sobotka 2022), in Benjamin Wrensch's fit ("Minimal AgX implementation", 2023): the inset matrix, log2
+// encoded over AGX_LO to AGX_HI stops, the sigmoid's sixth-order polynomial, the outset; its output is display encoded.
+const AGX_LO: f32 = -12.47393;
+const AGX_HI: f32 = 4.026069;
+// The saturation of Wrensch's "punchy" look, without its power, so mid grey stays put: AgX alone takes glowing lava
+// to pale yellow.
+const AGX_SAT: f32 = 1.4;
+fn agx(c: vec3<f32>) -> vec3<f32> {
+    let inset = mat3x3<f32>(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
+        0.0784335999999992, 0.878468636469772, 0.0784336,
+        0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+    let outset = mat3x3<f32>(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
+        -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
+        -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+    let v = clamp((log2(max(inset * c, vec3<f32>(1e-10))) - AGX_LO) / (AGX_HI - AGX_LO), vec3<f32>(0.0), vec3<f32>(1.0));
+    let v2 = v * v;
+    let v4 = v2 * v2;
+    let s = 15.5 * v4 * v2 - 40.14 * v4 * v + 31.96 * v4 - 6.868 * v2 * v + 0.4298 * v2 + 0.1191 * v - 0.00232;
+    let y = dot(s, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return clamp(outset * (y + AGX_SAT * (s - y)), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn base(pos: vec4<f32>) -> vec4<f32> {
     let x = (pos.x - ctl.offx) / ctl.scale;
     let y = ctl.fh - (pos.y - ctl.offy) / ctl.scale;
     let clear = ctl.clear != 0u && ctl.nflat <= 1u;
