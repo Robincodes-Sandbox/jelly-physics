@@ -12,12 +12,19 @@ const EXTRA = 1 << 19;
 const PARTICLE_BYTES = 40;
 
 let mod = null;
+// The material editor's rows (materials.js) for the views built from here on; set on the glue once it loads.
+let materialRows = '';
+export function materials(rows) {
+  materialRows = rows;
+  if (mod) mod.use_materials(rows);
+}
 async function glue() {
   if (!('gpu' in navigator)) throw new Error('no WebGPU in this browser');
   if (!mod) {
     const v = await version();
     const m = await import(`./gpu/jp_webgpu.js${v}`);
     await m.default({ module_or_path: new URL(`gpu/jp_webgpu_bg.wasm${v}`, import.meta.url) });
+    m.use_materials(materialRows);
     mod = m;
   }
   return mod;

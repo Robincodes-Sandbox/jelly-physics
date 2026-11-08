@@ -4,9 +4,11 @@
 use jp_materials::{Family, MaterialId};
 use jp_render::{Image, overlay, render};
 use jp_scene::scenes::{Scene, SceneId};
-use jp_scene::start::{commands_at, new_sim, new_sim_scaled};
+use jp_scene::start::{commands_at, load_state_with, new_sim_with};
 use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::cell::RefCell;
+
+mod materials;
 
 /// The threaded build's pool: `await initThreadPool(n)` from JS before the first step (ADR 0024).
 #[cfg(feature = "threads")]
@@ -30,7 +32,7 @@ struct Viewer {
 
 thread_local! {
     static VIEWERS: RefCell<Vec<Viewer>> = const { RefCell::new(Vec::new()) };
-    /// Bytes JS writes in for `jp_load`, and the last error as text.
+    /// Bytes JS writes in for `jp_load` and the material editor (`materials.rs`), and the last error as text.
     static INBOX: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static ERROR: RefCell<String> = const { RefCell::new(String::new()) };
 }
@@ -52,7 +54,7 @@ fn with<T>(h: u32, f: impl FnOnce(&mut Viewer) -> T, default: T) -> T {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
     let Some(id) = SceneId::from_index(scene) else { return u32::MAX };
-    let Ok((sim, scene)) = new_sim(id, pixel_size_m) else { return u32::MAX };
+    let Ok((sim, scene)) = materials::table().and_then(|t| new_sim_with(id, pixel_size_m, jp_scene::scenes::PLAY_PIXEL_M, t)) else { return u32::MAX };
     add(sim, scene, id)
 }
 
@@ -60,7 +62,7 @@ pub extern "C" fn jp_create(scene: u32, pixel_size_m: f32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_create_scaled(scene: u32, pixel_size_m: f32, play_pixel_m: f32) -> u32 {
     let Some(id) = SceneId::from_index(scene) else { return u32::MAX };
-    let Ok((sim, scene)) = new_sim_scaled(id, pixel_size_m, play_pixel_m) else { return u32::MAX };
+    let Ok((sim, scene)) = materials::table().and_then(|t| new_sim_with(id, pixel_size_m, play_pixel_m, t)) else { return u32::MAX };
     add(sim, scene, id)
 }
 
@@ -71,6 +73,18 @@ pub extern "C" fn jp_start(i: u32, settle: u32) -> u32 {
     let Ok((sim, scene)) = jp_scene::twin::start(i, settle == 1) else { return u32::MAX };
     let id = scene.id;
     add(sim, scene, id)
+}
+
+/// Drops viewer `h` when it is the newest, as the margin's scratch sim (public/viewer/margin.js) is; any other is
+/// kept, so no handle ever moves.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_forget(h: u32) {
+    VIEWERS.with(|v| {
+        let mut v = v.borrow_mut();
+        if v.len() == h as usize + 1 {
+            v.pop();
+        }
+    });
 }
 
 /// Simulated ticks run, for keeping two paths in step.
@@ -97,7 +111,7 @@ pub extern "C" fn jp_saved(h: u32) -> *const u8 {
     with(h, |v| v.saved.as_ptr(), std::ptr::null())
 }
 
-/// Room for `len` bytes of a save for JS to write into before `jp_load`.
+/// Room for `len` bytes for JS to write into: a save before `jp_load`, or material rows before `jp_materials_*`.
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_inbox(len: u32) -> *mut u8 {
     INBOX.with(|b| {
@@ -111,7 +125,7 @@ pub extern "C" fn jp_inbox(len: u32) -> *mut u8 {
 #[unsafe(no_mangle)]
 pub extern "C" fn jp_load() -> u32 {
     let bytes = INBOX.with(|b| std::mem::take(&mut *b.borrow_mut()));
-    match jp_scene::start::load_state(&bytes) {
+    match materials::table().and_then(|t| load_state_with(&bytes, t)) {
         Ok((sim, scene, id)) => add(sim, scene, id),
         Err(e) => {
             ERROR.with(|x| *x.borrow_mut() = e);

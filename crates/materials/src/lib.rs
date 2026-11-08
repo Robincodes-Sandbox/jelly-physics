@@ -6,6 +6,7 @@ use serde::Deserialize;
 pub mod air_thermo;
 mod compaction;
 mod contract;
+pub mod edit;
 mod phase;
 mod pore;
 

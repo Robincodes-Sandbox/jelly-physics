@@ -116,11 +116,8 @@ impl Live {
         let states = states?;
         let s = self.matter.p.s;
         let pore = &self.matter.pore;
-        let grains = parts
-            .iter()
-            .zip(&states)
-            .filter_map(|(p, st)| pore.held(p.m as u16, st.w).map(|(v, f)| [p.x[0] / s, p.x[1] / s, v, f32::from(f)]))
-            .collect();
+        let grains =
+            parts.iter().zip(&states).filter_map(|(p, st)| pore.held(p.m as u16, st.w).map(|(v, f)| [p.x[0] / s, p.x[1] / s, v, f32::from(f)])).collect();
         let fluid = parts.iter().filter(|p| pore.fluid != 0 && p.m as u16 == pore.fluid).map(|p| [p.x[0] / s, p.x[1] / s]).collect();
         Some((label, grains, fluid))
     }

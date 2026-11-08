@@ -38,8 +38,7 @@ use jp_materials::{Family, MaterialId, Settings, Table};
 use jp_world::{CHUNK_SIZE, Particles, World};
 use kernels::{Cfg, Gpu, Op, device, groups};
 pub use live::{
-    BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing,
-    SpawnMarks, ViewPixels, clump,
+    BLOB_MAX, BodyForces, BodyStamp, Emitted, Input, Kind, Live, Look, Nozzle, Overlay, Prov, Rows, STREAM_WIDTH_MAX, Smoothing, SpawnMarks, ViewPixels, clump,
 };
 use solve::{Shared, Solver};
 /// For a caller that makes its own surface target, such as a browser canvas.
