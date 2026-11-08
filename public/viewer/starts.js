@@ -35,6 +35,14 @@ const MACHINEYARD = [
   ['machine', 'Loader', 30, 10, 1],
 ];
 
+// The tank course for a tank-against-tank match (pixel-game-4#274): without the placed gun, which stands across every
+// line the tanks' 20 degree lay can take at each other, and with rock where the sand pit was, which a CPU tank drove
+// into and sank below the rim of, hidden and stuck.
+const DUEL = [
+  ...ground(0, 400, 0, (x) => (x < 70 ? 10 : x < 110 ? 16 : x < 170 ? 16 + Math.round((x - 110) * 0.3) : x >= 200 && x < 218 ? 16 : 34)),
+  ...TANKFIELD.filter(([kind]) => kind === 'tank'),
+];
+
 export const STARTS = {
   empty: [],
   turret: [['fill', 'sand', 0, 0, 400, 20], ['turret', null, 60, 20, 1]],
@@ -47,6 +55,7 @@ export const STARTS = {
   beach: [['fill', 'sand', 0, 0, 160, 70], ['fill', 'water', 160, 0, 400, 50]],
   'sand under water': [['fill', 'sand', 0, 0, 400, 30], ['fill', 'water', 0, 30, 400, 120]],
   tankfield: TANKFIELD,
+  duel: DUEL,
   // A layout in metres (data/layouts/platforms.toml, pixel-game-4#224): ground and floating platforms that drop
   // what a cut leaves without a hold.
   platforms: [['layout', 'platforms']],

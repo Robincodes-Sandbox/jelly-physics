@@ -144,6 +144,11 @@ fn events(c: &mut Case, ev: &[f32], from: &'static str) {
 }
 
 pub fn run(weapon: &str, target: &str, k: f32, settings: &Settings) -> Case {
+    run_aimed(weapon, target, k, settings, DIVE_RAD)
+}
+
+/// [`run`], each round aimed `dive_rad` below the horizontal from [`STANDOFF_PX`] back along its line.
+pub fn run_aimed(weapon: &str, target: &str, k: f32, settings: &Settings, dive_rad: f32) -> Case {
     let mut g = Grid::new(k, settings);
     let material = g.fill(target);
     let mut play = Play::new(7).unwrap();
@@ -151,8 +156,8 @@ pub fn run(weapon: &str, target: &str, k: f32, settings: &Settings) -> Case {
     let dt = 1.0 / settings.tick_hz as f32;
     let s = g.s;
     let mut c = Case { launches: vec![], puffs: vec![], dug: vec![], radius: vec![] };
-    let aim = -DIVE_RAD;
-    let back = |x: f32| (x - STANDOFF_PX * aim.cos(), TOP as f32 + STANDOFF_PX * DIVE_RAD.sin());
+    let aim = -dive_rad;
+    let back = |x: f32| (x - STANDOFF_PX * aim.cos(), TOP as f32 + STANDOFF_PX * dive_rad.sin());
     match weapon {
         "charge" => {
             // A 32 g charge at x1 taken by the charge's law, k^3: the crater the same pixels at every scale.

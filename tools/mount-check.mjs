@@ -143,7 +143,10 @@ try {
 
   // The turret tool: Escape, X, a click on the ground puts a second turret down and the player drives it.
   await page.keyboard.press('Escape'); await page.keyboard.press('x'); await wait(100);
-  await page.mouse.click(...at(0.2, 0.5)); await wait(500);
+  // At 0.2 across, or the first point right of it the view gets: in the full-window view the materials window floats there.
+  let fx = 0.2;
+  while (fx < 0.5 && !(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.matches('.pane canvas'), at(fx, 0.5)))) fx += 0.02;
+  await page.mouse.click(...at(fx, 0.5)); await wait(500);
   const s1 = await st();
   check('the turret tool puts Turret 2 down and drives it', s1.list.includes('Turret 2') && s1.chosen === 'Turret 2', s1);
 } catch (e) {

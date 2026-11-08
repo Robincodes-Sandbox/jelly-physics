@@ -361,7 +361,8 @@ impl GpuView {
         let mut ids = Vec::new();
         for (figure, (mask, colours, origin), room) in drawn {
             let Some(body) = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room) else { continue };
-            self.cast.slots.push(Slot::new(body, figure));
+            let facing = figure.readout().facing;
+            self.cast.slots.push(Slot::new(body, figure, facing));
             ids.push(body);
         }
         ids

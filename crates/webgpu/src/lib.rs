@@ -8,7 +8,7 @@ use jp_gpu::{Input, Live, Rows};
 use jp_materials::{Family, MaterialId};
 use jp_render::{View, render};
 use jp_scene::scenes::SceneId;
-use jp_scene::start::{commands_at, new_sim_scaled};
+use jp_scene::start::{commands_at, new_sim_with};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
@@ -17,9 +17,11 @@ use web_sys::HtmlCanvasElement;
 mod artillery;
 mod character;
 mod figure_world;
+mod game_loop;
 mod game_probe;
 mod laser;
 mod machine;
+mod materials;
 mod objects;
 mod platforms;
 mod shapes;
@@ -63,6 +65,8 @@ pub struct GpuView {
     hold: platforms::Ledger,
     /// The streams held on, by host (artillery.rs, pixel-game-4#265).
     holds: std::collections::BTreeMap<u32, artillery::Hold>,
+    /// Who controls each host and whose turn it is (game_loop.rs, pixel-game-4#274).
+    game: jp_play::game::Game,
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
 }
@@ -74,7 +78,7 @@ impl GpuView {
     pub async fn create(canvas: HtmlCanvasElement, scene: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
         panic_to_console();
         let id = SceneId::from_index(scene).ok_or_else(|| JsError::new(&format!("no scene {scene}")))?;
-        let (mut sim, sc) = new_sim_scaled(id, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
+        let (mut sim, sc) = materials::table().and_then(|t| new_sim_with(id, pixel_size_m, play_pixel_m, t)).map_err(|e| JsError::new(&e))?;
         // Matter scripted after the start, or poured and pushed over time, would need the CPU's commands each tick.
         let over_time = |c: &Command| matches!(c, Command::Pour { .. } | Command::Push { .. });
         if sc.commands.iter().any(|c| c.tick > 0 || over_time(&c.command)) {
@@ -93,7 +97,7 @@ impl GpuView {
 
     /// The sandbox stacked `flats` times with an island in each (ADR 0050), drawn one flat behind another.
     pub async fn create_flats(canvas: HtmlCanvasElement, flats: u32, pixel_size_m: f32, play_pixel_m: f32, extra: u32) -> Result<GpuView, JsError> {
-        let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, pixel_size_m, play_pixel_m).map_err(|e| JsError::new(&e))?;
+        let (mut sim, sc) = materials::table().and_then(|t| new_sim_with(SceneId::Sandbox, pixel_size_m, play_pixel_m, t)).map_err(|e| JsError::new(&e))?;
         let d = jp_scene::scenes::sandbox_density_at(pixel_size_m, play_pixel_m);
         let (start, view) = jp_scene::flats::island(flats, d, &sim.table, &sc);
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
@@ -358,6 +362,7 @@ impl GpuView {
             play,
             hold: Default::default(),
             holds: Default::default(),
+            game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
         })
     }
@@ -433,6 +438,16 @@ impl GpuView {
     /// The sun on the picture (ADR 0076, `Live::set_lighting`), on by default; the CPU viewer's `jp_light`.
     pub fn set_lighting(&mut self, on: bool) {
         self.live.set_lighting(on);
+    }
+
+    /// HDR and auto exposure (pixel-game-4#195, `Live::set_tonemap`): 0 off, the default, 1 ACES fitted, 2 AgX.
+    pub fn set_tonemap(&mut self, curve: u32) {
+        self.live.set_tonemap(jp_gpu::Tonemap::from_u32(curve));
+    }
+
+    /// The exposure the picture is drawn at, in stops, as of a frame or two ago; 0 with HDR off.
+    pub fn exposure_ev(&mut self) -> f32 {
+        if self.live.tonemap() == jp_gpu::Tonemap::Off { 0.0 } else { self.live.exposure().ev }
     }
 
     /// Smoothing of the stepped edges on screen (ADR 0079, `Live::set_smoothing`), on by default.

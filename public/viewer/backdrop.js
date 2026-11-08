@@ -159,6 +159,13 @@ export function attach(canvas, view, W, H, pxM = PLAY_M) {
 }
 
 export const on = () => !!st;
+// The picture's exposure in stops (pixel-game-4#195) on the backdrop too, so the sky dims with the scene: a CSS
+// brightness on the encoded colour, 2^ev in linear light being about 2^(ev / 2.2) on sRGB.
+export function expose(ev) {
+  if (!st || Math.abs((st.ev ?? 0) - ev) < 0.02) return;
+  st.ev = ev;
+  st.box.style.filter = ev ? `brightness(${(2 ** (ev / 2.2)).toFixed(3)})` : '';
+}
 // The same backdrop rebuilt for `m` metres a play pixel, the sim untouched (#221's zoom; jpBackdrop.at in a console).
 export function zoom(m) { if (args && m > 0 && m !== args[4]) { args[4] = m; attach(...args); } }
 export const current = () => chosen;

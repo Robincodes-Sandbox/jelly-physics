@@ -4,6 +4,22 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## hosefix
+
+The CPU hose pours its rate at every world scale (pixel-game-4#293), branch `hosefix` from `train`.
+
+### State
+- The viewer queues a one-tick Pour each tick it holds the hose. Over x1 the rate is under a row a tick (0.63 at x2.5),
+  and each new Pour started owing 0, so it poured nothing. The same tap poured again carries its part of a row into the
+  next tick, as the GPU's `pour_rows` carries `tap_owed`; a stopped tap's carry is dropped. Whole particles only, so
+  mass stays exact. Tests in crates/sim/src/command.rs.
+- CPU hose, water, 2 s held, brush 8: x1 960 of 979, x2.5 600 of 616, x10 304 of 305 particles (train at x2.5: 0).
+- Gate 359/0/6. screen-check (matedit's) passes at x2.5 and x10 on a local build of hosefix merged into matedit; its
+  control pour gives 144-152 particles at x2.5 and 72 at x10 in half a second, where train gave 0.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/hosefix/?gpu=0&scale=2.5 : the hose (Q) pours water.
+
 ## shapes
 
 Ticket pixel-game-4#245, branch `shapes`. Plan: docs/plans/shapes.md, ADR 0106. Includes `spawntemp` (#198) and
@@ -136,6 +152,26 @@ docs/plans/ejecta.md.
 - `?scale=1`, then `?scale=10`: rifle into sand and into water. The spray should rise about as high on screen at both.
 - A charge in sand at both scales: the throw should land in the same pixels.
 - Pistol against rifle on steel: the pistol's sparks are slower and fewer.
+
+## weaponscale
+
+The weapons scale with the world (pixel-game-4#281, the weapons part of #264), branch `weaponscale` from `train`.
+ADR 0110, plan docs/plans/weaponscale.md.
+
+### State
+- The rpg and the launcher are the x1 round made k times bigger at world scale k (lengths k, masses and charges k^3,
+  speeds sqrt(k)), so on screen they do the same at every scale. At x2.5 the rpg now breaks concrete (632 px for three
+  rounds against 564 at x1; before, 0); its readout shows the real 5.6 kg charge.
+- Same arc in pixels at x1, x2.5, x4, x10 within 1%; sand thrown within 3%; a round digs into solids up to k^(2/3)
+  more at a bigger scale (rpg into concrete 1.49 at x10), by physics: its energy goes as k^4 against the pixels' k^3.
+- Blast seat fix: an rpg's own gravel chips in its bore no longer make the concrete round it read as hard (it broke 0
+  cells whenever the chips read back first).
+- Rough: on the GPU a round sinks deeper in sand at bigger scales (#290); the rpg is 62 px long, longer than the tank.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/weaponscale/?scale=1 then ?scale=2.5 and ?scale=10: paint a concrete
+  block, Weapons tool (X), 6 rocket and 5 launcher at it. The craters and the lob should look the same size at each.
+- `node tools/weaponscale-check.mjs https://pixel-game-4.projects.localhost/b/weaponscale/` for the numbers.
 
 ## hits
 
@@ -1261,6 +1297,26 @@ flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gr
 0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
 switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
 
+## cpu-loop
+
+#273 and #274, ADR 0111: a controller seam (`Intent` per controllable per tick; `Player` for keys and pad, `Cpu` that
+targets the nearest other team and searches elevation and charge with the engine's own `aim_preview`, with an
+adjustable error) and a turn-based mode beside real time (aim with a limit, fire, settle on body and matter calm with a
+cap, next), health from the parts' mass so a match ends. Any host can be seated; `duel` is the tankfield without the
+turret and the sand pit. cpu-loop-check at 0.4 m error: 29 turns alternating, settles 0.5-2.2 s (none capped), landing
+median 1.59 m, 12 of 29 struck, tank 1 wins at 86 s page time. At 0.3 m a hit throws a 1 px piece to 400 m/s and the
+runaway guard pauses (#295). Headless `cpu_match` test: CPU v CPU to a winner. Try
+https://pixel-game-4.projects.localhost/b/cpu-loop/?start=duel&play=turns&cpu=2 . Plan: docs/plans/cpu-loop.md.
+
+Merged with train at acaa2a83 (machines 0113, characters 0112, weaponscale 0110, shapes, cohesion, wetting), then one
+intent seam for every kind at c623d223 (ADR 0111): `control::Intent`, filled by Player and Cpu, turned on the page into
+each kind's own actuator (`drive`, a machine's `command`, a figure's `character_intent`); the panel offers the turret,
+the Loader and figures to the CPU. Gate 370 passed, 0 failed, 6 ignored; TANK_HASH/TURRET_HASH unmoved; wasm cmp same.
+Checks green: viewer (gpu and gpu=0), pad x3, tank, mount x10 and x2.5, artillery, shapes-drive, machine-check,
+cpu-loop-check (duel at x2.5, scaled weapons: 29 landings, median 1.59 m, 12 struck, tank 1 wins), cpu_match. A CPU
+Loader drives at the nearest enemy and passes; a CPU figure fires its rifle. Open: a figure's health stays 1 (its mass
+is redrawn each tick), so a match against one does not end by knockout.
+
 ## cohesion
 
 Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesive creep (#183 stage 1).
@@ -1278,3 +1334,53 @@ Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesiv
   Open: soil/heap repose 61.78 against [30, 60] and asleep 0.973 (58.53 and all asleep before the merge), and
   snow/column top 31.38 against [25.4, 28.4] (train 21.56): compaction does not squish cohesive cells under the
   coupled solve. Plan: docs/plans/stability-140.md, "Merged with train".
+
+## wetstripes
+
+Ticket pixel-game-4#287, branch `wetstripes` from train 50ea97e0. Plan: docs/plans/wetstripes.md, ADR 0109 addendum.
+
+### State
+- The pore pass shares each cell's drain and gain evenly over its grains, so a soaked band no longer draws as
+  stripes. snowsoak (water): dry grains in the band went from 25.4% to 1.7%, most of what is left at the front, and
+  cells with a dry grain beside a wet one went from 216 to 0. Mass exact. pore_7d201c7 parity retired.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/wetstripes/ : draw a snow bed, then pour water or orange juice (alt+0) on
+  it. The stain should come out even, not speckled. Same with sand under water.
+
+## matedit
+
+The material editor (#229) and the full-window view (#231). Every material's properties are editable in a floating
+window beside the materials list, checked against the table's contract and sourced bounds, saved locally, reset per
+field, per material or all, and exported or imported as data/materials.toml rows. The view fills the window; the
+tools, materials, hints and editor float over it. Try https://pixel-game-4.projects.localhost/b/matedit/ , "edit all"
+in the materials window. Plan: docs/plans/matedit.md.
+
+- Merged with train at 7ff1838a (50ea97e0) and 2af2c5e6 (52b8f801, machines and characters), 7 Nov. One constructor,
+  `new_sim_with(scene, pixel, play_pixel, table)`, under train's world scale; the editor gained train's keys
+  (compaction, pore and wetting tables, target resistance, loosens). The density floor is 0.5 kg/m3 (steam 0.598).
+- Gate 363/0/6. viewer, pad x3, tank, mount x10/x2.5, artillery, ?gpu=0 viewer, materials-check and screen-check
+  (at ?scale=1) pass. mount-check's turret click moved off the materials window.
+- Open: the CPU hose pours nothing over x1 (#293, train's too); the phone top bar overflows at 390 px (#294, train's
+  too).
+
+## hdr
+
+Ticket pixel-game-4#195, branch `hdr`. Plan: docs/plans/hdr.md.
+
+### State
+- Light past white kept beside the picture (rgb9e5 emission: hot matter, fire, sparks, soot, sun glint on snow and
+  ice), a metered auto exposure (0.4 s brightening, 1.2 s darkening) and AgX. Off, the picture is unchanged.
+- Lava pour in a dark room: exposure falls as the glow rises and settles 1.1 s after the pour, no oscillation. Cost
+  about 0.06 ms a frame.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/hdr/ : `Y` or the footer button `hdr`. Pour lava in a dark corner, set
+  oil alight, pan from snow into a cave. `?tonemap=aces` for ACES instead of AgX.
+
+- Merged with train at 28726234 (50ea97e0), a7c82d28 (52b8f801, machines and characters) and 7a511266 (9c254e66,
+  weaponscale), 7 Nov. Emission sits after train's 7-word segment layout; look::Built carries the hdr ops beside the
+  pixels; the backdrop's exposure sits beside zoom. Gate 358/0/6. viewer, pad x3, tank, mount x10/x2.5, artillery,
+  ?gpu=0 and ?tonemap=aces viewer pass. hdrstrip unchanged: calibrate AgX 42.1 against 42.3 off (ev +0.013), lava ev
+  -0.258 at 9 s, emission max 2.37.
+

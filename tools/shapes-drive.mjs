@@ -24,6 +24,9 @@ const steps = [];
 let ok = true;
 const wait = (ms) => page.waitForTimeout(ms);
 const particles = async () => Number(((await page.textContent('#label')) ?? '').match(/(\d+) particles/)?.[1] ?? NaN);
+// The most particles the label shows over `ms`, read every 50 ms: water from a shape soaks into sand and snow it reaches
+// (pore water, mass exact, pixel-game-4#286), taking particles away after they are made, so the peak is what was made.
+const peak = async (ms) => { let n = -Infinity; for (let t = 0; t < ms; t += 50) { n = Math.max(n, await particles()); await wait(50); } return n; };
 const text = (id) => page.evaluate((i) => document.getElementById(i)?.textContent ?? '', id);
 const last = () => page.evaluate(() => globalThis.jpShapes.at(-1) ?? null);
 const material = (name) => page.locator('#palette button', { hasText: new RegExp(`^${name}$`) }).click();
@@ -51,7 +54,17 @@ try {
   await page.evaluate(() => { globalThis.jpShapes = []; });
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
   const P = (fx, fy) => [box.x + box.width * fx, box.y + box.height * fy];
-  const drag = async ([ax, ay], [bx, by]) => { await page.mouse.move(ax, ay); await page.mouse.down(); await page.mouse.move(bx, by, { steps: 6 }); await page.mouse.up(); };
+  // In the full-window view the tools and materials windows float over the left of the view: a drag with a corner
+  // under one moves right, a fiftieth of the view at a time, until all four corners are on the view.
+  const onView = ([x, y]) => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.matches('.pane canvas') ?? false, [x, y]);
+  const drag = async ([ax, ay], [bx, by]) => {
+    for (let n = 0; n < 25; n++) {
+      const corners = await Promise.all([[ax, ay], [bx, by], [ax, by], [bx, ay]].map(onView));
+      if (corners.every(Boolean)) break;
+      ax += box.width * 0.02; bx += box.width * 0.02;
+    }
+    await page.mouse.move(ax, ay); await page.mouse.down(); await page.mouse.move(bx, by, { steps: 6 }); await page.mouse.up();
+  };
   const click = async ([x, y]) => { await page.mouse.click(x, y); await wait(60); };
   await page.keyboard.press('KeyB');
   await wait(200);
@@ -96,10 +109,8 @@ try {
   const why = await page.getAttribute('#shape-hang', 'title');
   before = await particles();
   for (const p of [P(0.6, 0.2), P(0.7, 0.2), P(0.65, 0.32), P(0.6, 0.2)]) await click(p);
-  await wait(300);
+  after = await peak(1100);
   r = await last();
-  await wait(800);
-  after = await particles();
   record('polygon: water, closed on its first point', r?.report.made === 'grains' && hangOff && after - before === r.report.particles, { hangOff, why, report: r?.report, before, after });
 
   // 4. Escape drops a polygon in hand; Enter closes one.
@@ -123,15 +134,15 @@ try {
   // The earlier steps' water may still be soaking into their sand (pore water, mass exact, pixel-game-4#286), which
   // takes particles away while the star lands. The same 1.1 s idle just before measures that drift: zero on a world
   // without soaking, so the count stays exact there.
+  // Step 4's water soaks in bursts, so first wait (up to 8 s) for a second with the count still.
+  for (let t = 0, last = NaN, still = 0; t < 8000 && still < 4; t += 250) { const n = await particles(); still = n === last ? still + 1 : 0; last = n; await wait(250); }
   const idle = await particles();
   await wait(1100);
   before = await particles();
   const drift = idle - before;
   await click(P(0.85, 0.2));
-  await wait(300);
+  after = await peak(1100);
   r = await last();
-  await wait(800);
-  after = await particles();
   const placed = after - before;
   record('svg: a gravel star placed', r?.report.made === 'grains' && placed <= r.report.particles && placed >= r.report.particles - 2 * drift && Math.max(r.w, r.h) <= 64 && Math.max(r.w, r.h) >= 56, { size, report: r?.report, w: r?.w, h: r?.h, before, after, drift });
 

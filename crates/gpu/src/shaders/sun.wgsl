@@ -13,6 +13,8 @@
 @group(0) @binding(6) var<storage, read_write> segs: array<f32>;
 // Per pixel: the transmittance, then the liquid pixels the light crossed to get there; then per block the bounce.
 @group(0) @binding(7) var<storage, read_write> lit: array<f32>;
+// The view's density buffer, for the emission past the picture's white (emit.wgsl, pixel-game-4#195).
+@group(0) @binding(8) var<storage, read_write> dens: array<u32>;
 
 const LIQUID: u32 = 2u;
 const SPRAY: u32 = 8u;
@@ -196,8 +198,30 @@ fn sun_shade(@builtin(global_invocation_id) id: vec3<u32>) {
         f += SHIMMER * sun * exp(-lit[2u * c + 1u] / SHIMMER_FADE) * shimmer(x, y);
     }
     let rgb = min(vec3<f32>(f32(px & 255u), f32((px >> 8u) & 255u), f32((px >> 16u) & 255u)) * f + 0.5, vec3<f32>(255.0));
+    if (ctl.hdr != 0u) { glint(c, x, y, bytes_rgb(px), f, sun); }
     var out = (px & 0xff000000u) | u32(rgb.x) | (u32(rgb.y) << 8u) | (u32(rgb.z) << 16u);
     // Never the background's colour, which would read as a hole (ADR 0073).
     if ((out & 0xffffffu) == (look[0] & 0xffffffu)) { out += 1u; }
     img[c] = out;
+}
+
+// With HDR on (pixel-game-4#195), what the sun lifts past white goes into the emission instead of being clipped, and a
+// sunlit edge of something near white (snow, ice, salt, foam) catches a glint: one pixel in GLINT_SHARE, picked by a
+// hash of its place that changes GLINT_RATE times a second of the clock. Look numbers.
+const GLINT_WHITE: f32 = 0.78;
+const GLINT_SHARE: f32 = 0.12;
+const GLINT_RATE: f32 = 3.0;
+const GLINT: f32 = 2.5;
+fn glint(c: u32, x: u32, y: u32, own: vec3<f32>, f: f32, sun: f32) {
+    let raw = own * f;
+    var e = to_linear(raw) - to_linear(min(raw, vec3<f32>(1.0)));
+    let edge = x + 1u < ctl.vw && y + 1u < ctl.vh && air(img[c + ctl.vw + 1u]);
+    if (edge && sun > 0.5 && min(own.x, min(own.y, own.z)) > GLINT_WHITE) {
+        var v = (bitcast<u32>(i32(x) + ctl.vx0) * 0x8da6b343u) ^ (bitcast<u32>(i32(y) + ctl.vy0) * 0xd8163841u)
+            ^ (u32(floor(ctl.clock * GLINT_RATE)) * 0x9e3779b9u);
+        v = (v ^ (v >> 16u)) * 0x7feb352du;
+        v = (v ^ (v >> 15u)) * 0x846ca68bu;
+        if (f32((v ^ (v >> 16u)) >> 8u) / 16777216.0 < GLINT_SHARE) { e += vec3<f32>(GLINT * sun); }
+    }
+    if (max(e.x, max(e.y, e.z)) > 0.0) { dens[emit_at() + c] = pack9e5(unpack9e5(dens[emit_at() + c]) + e); }
 }

@@ -88,7 +88,11 @@ impl GpuView {
     /// N s, or 0 with no muzzle or no such row.
     pub fn vehicle_fire(&mut self, id: u32, row: u32, power: f32) -> f32 {
         let s = self.sim.settings.pixel_size_m;
-        self.play.host_fire(&mut self.sim.bodies, s, id, row as usize, power)
+        let j = self.play.host_fire(&mut self.sim.bodies, s, id, row as usize, power);
+        if j > 0.0 {
+            self.game.fired(id, &self.play.flight);
+        }
+        j
     }
 
     /// What host `id` carries (data/mounts.toml), as JSON for its mount: see jp-play `mounts::json`.
@@ -96,6 +100,12 @@ impl GpuView {
         let Some(v) = self.sim.bodies.vehicles().iter().find(|v| v.id == id) else { return "[]".into() };
         let k = jp_play::world_scale_of(self.sim.settings.play_pixel_m);
         jp_play::mounts::json(&self.play.hosts, &self.play.guns, v.kind, k)
+    }
+
+    /// What host kind `kind` carries (data/mounts.toml), as `loadout`'s JSON: a figure's hand, which is no vehicle.
+    pub fn loadout_of(&self, kind: &str) -> String {
+        let k = jp_play::world_scale_of(self.sim.settings.play_pixel_m);
+        jp_play::mounts::json(&self.play.hosts, &self.play.guns, kind, k)
     }
 
     /// Removes vehicle `id` and all its parts.

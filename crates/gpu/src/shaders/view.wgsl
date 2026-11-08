@@ -148,6 +148,7 @@ fn clear(@builtin(global_invocation_id) id: vec3<u32>) {
     if (c >= npix()) { return; }
     atomicStore(&dens[c], 0u);
     atomicStore(&dens[edge_at() + c], 0u);
+    if (ctl.hdr != 0u) { atomicStore(&dens[emit_at() + c], 0u); }
     atomicStore(&flags[c], 0u);
     atomicStore(&tag[c], 0u);
     atomicStore(&tag[npix() + c], 0u);

@@ -143,6 +143,7 @@ impl GpuView {
         let bodies = &self.sim.bodies;
         let blocked = |x: [f32; 2]| bodies.body_at(x[0], x[1], s).is_some();
         let e = self.live.blob(&n, count, self.tick_s, &blocked);
+        self.game.fired(id, &self.play.flight);
         self.recoil(id, e)
     }
 
@@ -154,7 +155,9 @@ impl GpuView {
             self.live.stream_off(id);
             return !on;
         }
-        self.holds.insert(id, Hold { slot: slot as usize, power: clamp_power(power), palette });
+        if self.holds.insert(id, Hold { slot: slot as usize, power: clamp_power(power), palette }).is_none() {
+            self.game.fired(id, &self.play.flight);
+        }
         true
     }
 

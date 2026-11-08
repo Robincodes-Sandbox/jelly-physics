@@ -1,5 +1,5 @@
 # What each host carries (pixel-game-4#243, ADR 0104; jp-play's mounts.rs). A host is a body with a gun station: the
-# tank (jp-bodies vehicle.rs) and the placed turret (turret.rs). Its weapons are rows of data/guns.toml, or "laser"
+# tank (jp-bodies vehicle.rs), the placed turret (turret.rs) and a figure's hand (the "figure" row). Its weapons are rows of data/guns.toml, or "laser"
 # for the beam (guns.toml [laser]), fired from the host's muzzle along its bore; every mount of every host keeps its
 # own reload and magazine and takes its commands from whatever controls it (the player, later a machine).
 #   kind        the host, lowercase as jp-bodies names it ("tank", "turret")
@@ -200,3 +200,21 @@ blob_kg = 0.4
 magazine = 1
 reload_s = 2.0
 source = "Game choice (pixel-game-4#265): about 120 pixels of water a shot, a lob of 2.4 m at the reference pixel and 9.5 m/s at the game's x2.5 (the same arc in pixels); 2 s between clumps"
+
+[[host]]
+kind = "figure"
+source = "Game choice (pixel-game-4#271, #273): the guns a figure carries in its hand (public/viewer/characters.js reads this row), the first in its hand at the start. The hand fires each at full charge (crates/webgpu/src/character.rs `character_fire`)"
+
+[[host.weapon]]
+name = "pistol"
+row = "pistol"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the turret's"
+
+[[host.weapon]]
+name = "rifle"
+row = "rifle"
+magazine = 0
+reload_s = 0.0
+source = "game choice: fed, as the turret's"

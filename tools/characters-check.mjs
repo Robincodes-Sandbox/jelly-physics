@@ -25,6 +25,9 @@ const WALK_FROM = 226;
 // sand a knock can stop dead against a grain the toy cannot step over (one pixel); the rock is the clean case.
 const STRUCK_AT = 234;
 const SHOOTER_GAP_PX = 18;
+// That flat, between the ditch and the sand pit, world px. The tankfield's Loader (machines, #272) stands on it; the
+// checks take off any host there before they put figures down.
+const FLAT = [218, 250];
 // Bands: the walk's speed and the jump's apex, shares; the get-up's time, a share plus a tick either side.
 const WALK_BAND = 0.05;
 const APEX_BAND = 0.15;
@@ -104,6 +107,16 @@ try {
     first && { state: first.state, height_m: round(first.heightM), kg: round(first.kg), want_kg: round(want.kg) });
   if (first) await still('1-standing', first.feet[0], first.feet[1]);
   const pxM = first ? first.heightM / first.heightPx : 0;
+
+  const cleared = await page.evaluate(([x0, x1]) => {
+    const v = jpDebug.view();
+    const on = () => JSON.parse(v.vehicles()).filter((r) => r.x > x0 && r.x < x1);
+    const gone = on().map((r) => r.kind);
+    for (const r of on()) v.remove_vehicle(r.id);
+    return { gone, left: on().length };
+  }, FLAT);
+  check('the flat is clear of hosts', cleared.left === 0, cleared);
+  await wait(300);
 
   // The walk: a figure on the rock past the ditch, driven right across it and onto the sand.
   const walker = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, 1, true), [WALK_FROM, frame[1] + frame[3] * 0.9]);

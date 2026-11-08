@@ -7,12 +7,13 @@ use crate::GpuView;
 use crate::figure_world::{Record, matter_force, round_reaction};
 use crate::strike::World;
 use jp_base::dmath;
-use jp_bodies::{KG_PER_UNIT, Mask, Pose};
+use jp_bodies::{Bodies, KG_PER_UNIT, Mask, Pose};
 use jp_character::controller::{Intent, Push};
 use jp_character::figure::Figure;
 use jp_character::held::settle;
 use jp_character::raster::{code, raster_at_least};
 use jp_character::{Character, Pose2};
+use jp_play::control::{FIGURE_HOST, HostView};
 use jp_play::{Cell, Kind, Matter, Props};
 use wasm_bindgen::prelude::*;
 
@@ -46,18 +47,78 @@ pub(crate) struct Slot {
     pub(crate) body: u32,
     pub(crate) figure: Figure,
     intent: Intent,
+    /// The side it was put down facing, +1 or -1: a controller's throttle and elevation are along it (jp-play
+    /// `HostView::facing`), as the page's drive is.
+    facing: f32,
     pub(crate) record: Record,
 }
 
 impl Slot {
-    pub(crate) fn new(body: u32, figure: Figure) -> Slot {
-        Slot { body, figure, intent: Intent::default(), record: Record::default() }
+    pub(crate) fn new(body: u32, figure: Figure, facing: f32) -> Slot {
+        let facing = if facing < 0.0 { -1.0 } else { 1.0 };
+        Slot { body, figure, intent: Intent::default(), facing, record: Record::default() }
     }
 }
+
+/// A figure's aim turns about its shoulder, this share of its height over the feet (jp-character figure.rs `pose`).
+const SHOULDER_SHARE: f32 = 0.8;
+
+/// The elevations a controller lays a figure's aim over, along the side it was put down facing, deg: all the way round
+/// but straight down, since the figure turns to face what it aims at.
+const FIGURE_ELEV_DEG: [f32; 2] = [-80.0, 260.0];
 
 #[derive(Default)]
 pub(crate) struct Cast {
     pub(crate) slots: Vec<Slot>,
+}
+
+impl Cast {
+    /// Figure `body` as a controller sees it (host id `FIGURE_HOST + body`), `s` the pixel's size, m: its middle, the
+    /// shoulder its aim turns about as the trunnion and the first point clear of its silhouette along the aim as the
+    /// muzzle, its guns at full charge. None for no such figure.
+    pub(crate) fn view(&self, bodies: &Bodies, body: u32, s: f32) -> Option<HostView> {
+        let slot = self.slots.iter().find(|x| x.body == body)?;
+        let r = slot.figure.readout();
+        let height_m = slot.figure.character().skeleton.height_m;
+        let bore_rad = if r.facing < 0.0 { core::f32::consts::PI - r.aim_rad } else { r.aim_rad };
+        let shoulder = [r.feet_m[0], r.feet_m[1] + SHOULDER_SHARE * height_m];
+        let at = clear_of(bodies, body, r.hand_m, bore_rad, height_m, s);
+        Some(HostView {
+            id: FIGURE_HOST + body,
+            kind: "figure".into(),
+            centre: [r.feet_m[0] / s, (r.feet_m[1] + 0.5 * height_m) / s],
+            facing: slot.facing,
+            hull_rad: 0.0,
+            muzzle: [at[0] / s, at[1] / s],
+            bore_rad,
+            trunnion: [shoulder[0] / s, shoulder[1] / s],
+            barrel_px: (at[0] - shoulder[0]).hypot(at[1] - shoulder[1]) / s,
+            elev_min: FIGURE_ELEV_DEG[0].to_radians(),
+            elev_max: FIGURE_ELEV_DEG[1].to_radians(),
+            mass_kg: f64::from(slot.figure.mass_kg()),
+            speed_m_s: r.v_m_s[0].hypot(r.v_m_s[1]),
+            full_charge: true,
+            health: Some(r.health),
+        })
+    }
+}
+
+/// The first point from `from` (m) along `a` (rad from +x) clear of body `id`'s silhouette, up to `MUZZLE_SHARE` of
+/// the figure's `height_m` out, in `MUZZLE_STEP_PX` steps.
+fn clear_of(bodies: &Bodies, id: u32, from: [f32; 2], a: f32, height_m: f32, s: f32) -> [f32; 2] {
+    let (sin, cos) = dmath::sin_cos(a);
+    let step = MUZZLE_STEP_PX * s;
+    let most = (MUZZLE_SHARE * height_m / step).ceil() as i32;
+    let mut at = from;
+    if let Some((b, p)) = bodies.iter().find(|(b, _)| b.id == id) {
+        for _ in 0..most {
+            if !covers(&p, &b.mask, s, at[0], at[1]) {
+                break;
+            }
+            at = [at[0] + cos * step, at[1] + sin * step];
+        }
+    }
+    at
 }
 
 /// The game's matter with the other bodies near the figure as ground under it (a tank's roof), read only. Other
@@ -271,7 +332,7 @@ impl GpuView {
         };
         let Some((mask, colours, origin)) = drawn else { return -1 };
         let Some(body) = self.sim.bodies.add_puppet(&self.sim.table, &self.sim.settings, mask, colours, origin, room_ns) else { return -1 };
-        self.cast.slots.push(Slot::new(body, figure));
+        self.cast.slots.push(Slot::new(body, figure, facing));
         body as i32
     }
 
@@ -326,24 +387,21 @@ impl GpuView {
             return Vec::new();
         }
         let a = if r.facing < 0.0 { core::f32::consts::PI - r.aim_rad } else { r.aim_rad };
-        let (sin, cos) = dmath::sin_cos(a);
-        let step = MUZZLE_STEP_PX * s;
-        let most = (MUZZLE_SHARE * slot.figure.character().skeleton.height_m / step).ceil() as i32;
-        let mut at = r.hand_m;
-        if let Some((b, p)) = self.sim.bodies.iter().find(|(b, _)| b.id == id) {
-            for _ in 0..most {
-                if !covers(&p, &b.mask, s, at[0], at[1]) {
-                    break;
-                }
-                at = [at[0] + cos * step, at[1] + sin * step];
-            }
-        }
+        let at = clear_of(&self.sim.bodies, id, r.hand_m, a, slot.figure.character().skeleton.height_m, s);
         let (x, y) = (at[0] / s, at[1] / s);
         if !(x.is_finite() && y.is_finite() && a.is_finite()) {
             return Vec::new();
         }
+        // Its rounds are the figure's host's (no body of theirs, so they meet everything as before): the game follows
+        // a seated figure's shot to where it lands, as a mount's.
+        let before = self.play.flight.rounds.len();
         let j = self.fire(gun, x, y, a);
+        for round in self.play.flight.rounds.iter_mut().skip(before) {
+            round.host = Some(FIGURE_HOST + id);
+        }
+        self.game.fired(FIGURE_HOST + id, &self.play.flight);
         // The recoil: the shot's momentum back along the aim, into the figure's hand as any knock (#300).
+        let (sin, cos) = dmath::sin_cos(a);
         let recoil = [-j * cos, -j * sin];
         if j.is_finite() && j > 0.0 {
             self.sim.bodies.impulse_at(id, r.hand_m, recoil);
