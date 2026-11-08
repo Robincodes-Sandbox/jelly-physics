@@ -134,7 +134,7 @@ impl Coupling {
                     cos: p.cos,
                     sin: p.sin,
                     com_m: [p.x_m + cx * p.cos - cy * p.sin, p.y_m + cx * p.sin + cy * p.cos],
-                    v_m_s: [p.vx_m_s, p.vy_m_s],
+                    v_m_s: sim.bodies.puppet_velocity(b.id).unwrap_or([p.vx_m_s, p.vy_m_s]),
                     spin_rad_s: p.spin_rad_s,
                     mass_kg: shape.mass_kg,
                     inertia_kg_m2: shape.inertia_kg_m2,

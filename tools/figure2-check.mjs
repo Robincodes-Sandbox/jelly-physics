@@ -116,6 +116,9 @@ async function open(start, scale) {
   await page.goto(`${base}?start=${encodeURIComponent(start)}&scale=${scale}&figure=1`);
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
+  // The materials list (pixel-game-4#205) is two thirds of the window tall and lies over the box's lower left, where
+  // the knock by the wall is clicked: folded, the clicks reach the canvas.
+  await page.evaluate(() => { if (!document.getElementById('mat-win')?.classList.contains('folded')) document.getElementById('mat-fold')?.click(); });
   canvas = await page.locator('.pane canvas:not(.over)').boundingBox();
   frame = await page.evaluate(() => jpCharacters.frame());
   await page.waitForFunction(() => jpCharacters.rows().length > 0, null, { timeout: 15000 });

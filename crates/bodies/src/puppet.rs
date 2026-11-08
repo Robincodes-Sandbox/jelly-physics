@@ -4,7 +4,10 @@
 //! figure's exact mass in units. Rounds and blasts find it by its mask as any body and hand it impulses, which it
 //! keeps for its owner to take next tick, up to the most its owner can take (`room_ns`): an impulse that would pass
 //! it is taken in part, the share that fills the room, and past it the world takes the rest, as a fixed body's. It
-//! takes no damage and lodges nothing, since the next raster would lose either.
+//! takes no damage and lodges nothing, since the next raster would lose either. Its frame steps a whole pixel at a
+//! time, which the rigid step reads as a still body that jumps a pixel in one tick (2.2 m/s at x2.5, three times the
+//! walk); the matter is given its owner's own motion instead, so the grains round a walking figure are pushed at its
+//! speed, not struck every few ticks.
 
 use crate::{Bodies, Mask, Path};
 use jp_materials::{Settings, Table};
@@ -14,6 +17,7 @@ pub(crate) struct Puppet {
     colours: Vec<Option<[u8; 3]>>,
     received_ns: [f32; 2],
     room_ns: f32,
+    v_m_s: [f32; 2],
 }
 
 impl Bodies {
@@ -38,13 +42,24 @@ impl Bodies {
             self.world.remove_collider(c);
         }
         let room_ns = if room_ns.is_finite() { room_ns.max(0.0) } else { 0.0 };
-        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns });
+        self.puppets.insert(id, Puppet { colours, received_ns: [0.0, 0.0], room_ns, v_m_s: [0.0, 0.0] });
         Some(id)
     }
 
-    /// Puts puppet `id`'s frame at `origin_m` for the next step with a new mask and its colours. False, changing
-    /// nothing, for a body that is not a puppet, a mask with no matter, or a non-finite origin.
-    pub fn pose_puppet(&mut self, table: &Table, settings: &Settings, id: u32, mask: Mask, colours: Vec<Option<[u8; 3]>>, origin_m: [f32; 2]) -> bool {
+    /// Puts puppet `id`'s frame at `origin_m` for the next step with a new mask and its colours, moving at `v_m_s`
+    /// (its owner's motion, which its pose reads; bounded by the bodies' top speed, nothing when not finite). False,
+    /// changing nothing, for a body that is not a puppet, a mask with no matter, or a non-finite origin.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pose_puppet(
+        &mut self,
+        table: &Table,
+        settings: &Settings,
+        id: u32,
+        mask: Mask,
+        colours: Vec<Option<[u8; 3]>>,
+        origin_m: [f32; 2],
+        v_m_s: [f32; 2],
+    ) -> bool {
         if !self.puppets.contains_key(&id) || colours.len() != mask.material.len() || !(origin_m[0].is_finite() && origin_m[1].is_finite()) {
             return false;
         }
@@ -60,10 +75,25 @@ impl Bodies {
         if let Some(path) = &mut b.path {
             path.origin_m = origin_m;
         }
+        let most = settings.bodies.max_speed_m_s;
+        let size = v_m_s[0].hypot(v_m_s[1]);
+        let v = if !(size.is_finite() && most.is_finite()) {
+            [0.0, 0.0]
+        } else if size <= most {
+            v_m_s
+        } else {
+            [v_m_s[0] * most / size, v_m_s[1] * most / size]
+        };
         if let Some(p) = self.puppets.get_mut(&id) {
-            p.colours = colours;
+            (p.colours, p.v_m_s) = (colours, v);
         }
         true
+    }
+
+    /// Puppet `id`'s motion as its owner gave it (`pose_puppet`), m/s; None for any other body. The matter takes this
+    /// rather than the rigid step's, which is zero between whole-pixel steps and a spike on one.
+    pub fn puppet_velocity(&self, id: u32) -> Option<[f32; 2]> {
+        self.puppets.get(&id).map(|q| q.v_m_s)
     }
 
     /// The impulse puppet `id` was given since the last take, N s, and a fresh start; None once its body is gone
@@ -139,13 +169,38 @@ mod tests {
         let world = jp_world::World::default();
         for k in 1..=10 {
             let (m, c) = mask(&table, 3, 11, 1.17);
-            assert!(b.pose_puppet(&table, &settings, id, m, c, [1.0 + 0.01 * k as f32, 1.0]));
+            assert!(b.pose_puppet(&table, &settings, id, m, c, [1.0 + 0.01 * k as f32, 1.0], [0.6, 0.0]));
             b.step(&world, &table, &settings, 1.0 / 60.0);
         }
         let (body, p) = b.get(id).expect("body");
-        assert!((p.x_m - 1.1).abs() < 1e-5 && (p.vx_m_s - 0.6).abs() < 1e-3, "{p:?}");
+        assert!((p.x_m - 1.1).abs() < 1e-5 && (p.vx_m_s - 0.6).abs() < 1e-6, "{p:?}");
         assert_eq!(body.edits, 10);
         assert_eq!(b.puppet_colours(id).map(<[_]>::len), Some(33));
+    }
+
+    #[test]
+    fn a_puppet_stepping_whole_pixels_moves_the_matter_at_its_owners_speed() {
+        // A walk at 0.7 m/s on 0.0375 m pixels steps the frame a pixel every third tick or so; its pose reads the
+        // walk each tick for the matter, never a still body or one jumping 2.25 m/s.
+        let (table, settings) = setup();
+        let mut b = Bodies::default();
+        let (m, c) = mask(&table, 3, 11, 1.17);
+        let id = b.add_puppet(&table, &settings, m, c, [1.0, 1.0], 14.0).expect("added");
+        let (world, s, dt) = (jp_world::World::default(), settings.pixel_size_m, 1.0 / 60.0);
+        for k in 1..=12 {
+            let x = 1.0 + 0.7 * dt * k as f32;
+            let (m, c) = mask(&table, 3, 11, 1.17);
+            assert!(b.pose_puppet(&table, &settings, id, m, c, [(x / s).round() * s, 1.0], [0.7, 0.0]));
+            b.step(&world, &table, &settings, dt);
+            assert_eq!(b.puppet_velocity(id), Some([0.7, 0.0]), "{k}");
+        }
+        let (m, c) = mask(&table, 3, 11, 1.17);
+        assert!(b.pose_puppet(&table, &settings, id, m, c, [1.0, 1.0], [f32::NAN, 1.0]));
+        assert_eq!(b.puppet_velocity(id), Some([0.0, 0.0]));
+        let (m, c) = mask(&table, 3, 11, 1.17);
+        let most = settings.bodies.max_speed_m_s;
+        assert!(b.pose_puppet(&table, &settings, id, m, c, [1.0, 1.0], [0.0, -4.0 * most]));
+        assert_eq!(b.puppet_velocity(id), Some([0.0, -most]));
     }
 
     #[test]

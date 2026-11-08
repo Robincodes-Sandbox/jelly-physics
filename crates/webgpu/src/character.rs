@@ -281,7 +281,8 @@ impl GpuView {
             let drawn = puppet_mask(&slot.figure, wood.0, s, &foot);
             drop(foot);
             if let Some((mask, colours, origin)) = drawn {
-                self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, slot.body, mask, colours, origin);
+                let v = slot.figure.controller().velocity();
+                self.sim.bodies.pose_puppet(&self.sim.table, &self.sim.settings, slot.body, mask, colours, origin, v);
             }
             true
         });

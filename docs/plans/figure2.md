@@ -58,11 +58,22 @@ See `docs/branches.md` (figure2) for the check's numbers.
 - Mixed footing (grains and rock under one foot) bears the sideways push in the loose share and gives back the
   support in that share; the rest goes to the rock, which does not move. Wading over sand loses the water's drag on
   the legs to the ground.
-- Walking on sand still digs at every scale: the feet sink a few pixels and the walk can stall in its own trench
-  (x2.5 walked 2.7 px of the 8 wanted). Suspects: the matter view the stamp and step-down read lands up to six ticks
-  late, and the solver's push on the puppet lags and swings many times the weight; `push_tau_s` spreads the held part.
-- At x1 (0.075 kg on a 0.01 kg layer) standing swings ±2 px, and the pistol knock was cancelled by the ground in the
-  same tick, so the fall-against-a-wall case did not run. At x10 the weight share reads 0.958.
+- Walking on sand still digs at every scale: the feet sink a few pixels and the walk can stall in its own trench.
+  Measured on the x2.5 tankfield sand, every tick: the matter view the stamp and step-down read is 0 to 2 ticks old
+  (median 1), not six. The solver's push on the puppet spiked to 7 times its mean about 2 ticks after each whole-pixel
+  step of the frame: `puppet_mask` snaps the origin to whole pixels, so rapier's velocity, which the matter's stamp
+  carried, was 0 most ticks and about 2.2 m/s on a step. The stamp now carries the figure's own velocity
+  (`Bodies::puppet_velocity`; poses for everything else stay rapier's): push sd 0.79 to 0.22 N s, peak 7 to 1.1, air
+  ticks 40 to 15 in a 3 s walk, figure2-check's x2.5 beach walk 0.4 to 1 to 3 px. Still short of the walk.
+- Standing on sand sinks 1 to 5 px at x1 and x2.5 and varies run to run (x2.5: -0.3 to 0.7 in one run, 2.8 to 3.3 in
+  the next); x10 holds 0.5 to 1. Sunk, the box stands in a pit, and a sideways knock meets the pit's wall in the same
+  tick: at x2.5 the ground's contact gave back (6.70, 3.63) N s of the round's (-6.60, -2.44), so the knock check
+  misses (dv along J -0.38 m/s) at x1 and x2.5. The mechanism of the sink is not found; the sand's faces against a
+  body have no friction (friction.wgsl, pixel-game-4#313, branch bodyfriction), which would let the grains under the
+  feet run out sideways. Retest after #313 lands.
+- At x10 the weight share reads 0.956 to 0.966 (band 0.97).
+- figure2-check's wall knock is by the left wall, and the materials list (pixel-game-4#205) now lies over the box's
+  lower left: the click hit the list, so no round was fired at any scale. The check folds the list first.
 - characters-check after the merge with train: the struck figure did not get up. From the trace (health and the
   hardest change of speed per tick): the round at the 6 m/s bound takes health 1 to 0.4, the lying figure slides off
   the near flat at about 5 m/s and its head meets the ditch's far wall (4.87 m/s stop, hurt is 2.25 at x2.5), which
@@ -71,6 +82,10 @@ See `docs/branches.md` (figure2) for the check's numbers.
   with the second tank taken off it like the Loader; there it stops on the flat and gets up in 0.82 s of 0.8.
 - The save-while-lying case sometimes finds no lying figure to save (the knock did not land); K and L are flaky when
   the walk stalls.
+- characters-check's knock depends on where the round meets the figure's outline. Straight in, it bores and takes
+  the room once (6.97, -0.93 N s) and the figure gets up. Met at a shallow angle on the wood, it glances and bores in
+  the next tick: two takes of up to 7.03 N s, health 0, it stays down. Which one happens moves with the shot's timing
+  on the same build: before the stamp change it was single at 110 and 230 ms and double at 370; after it, double, double, single.
 - A lying figure whose box keeps sliding into a wall eases its lean back toward upright; it does not slide down it.
 - `jpCharacters.spawn` fails on a start with no figure, since the page senses matter only while one exists
   (pixel-game-4#307). The check uses `&figure=1`.
