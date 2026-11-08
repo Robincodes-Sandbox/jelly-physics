@@ -22,14 +22,18 @@ Viewer: https://pixel-game-4.projects.localhost/b/scoop/?scale=10&start=tankfiel
 - Unit tests (`crates/play/src/machines_tilt_tests.rs`): the bucket reaches an ordered angle at its rate and stops at
   its limits, either facing; 150 kg pressed on its floor raises the boom's torque by its moment (+4.4 kN m against
   4.1) and the tilt's (+1.15 against 1.12).
-- `tools/scoop-check.mjs`: dig, curl, raise, back out low and on, raise, tip; all ok (numbers in docs/branches.md
-  `scoop`). Stills and series in ~/Movies/jelly-scoop/.
+- `tools/scoop-check.mjs`: dig, curl, raise, back out low and on, raise, tip; carried, held, dumped and the heap ok;
+  the boom's torque rise misses its band (lever 0.6 to 1.7 m against 2.2; #311). Numbers in ADR 0120 `Measured`.
+  Stills (and `-close` crops) and series in ~/Movies/jelly-scoop/.
 - Native diagnostic: `crates/harness/examples/tanksand_scoop.rs` (args tip crowd dig level back travel high;
   `SCOOP_SNAP=t,...` prints the grains on the bucket's mask).
 - Found: the loaded Loader noses over backing up the pit's ramp with the boom raised (#308). The check backs out
   with the boom low, as an operator would; the bucket catches the nod.
 
 ## Next
+- #311: `push` (and `faces`) give the body the momentum they take from the matter, so a bucket's load weighs all
+  of itself on the boom.
+- #310: traction-check's yard case misses on origin/traction too (the sheared bucket lands out of reach).
 - #308: the rear tyres should lose drive as they unload; then back out with the boom at carry height.
 - A third of the raised load spills climbing out of the pit (the floor passes near level as the machine pitches
   on the ramp). Holding the bucket's floor angle from level (the servo correcting for the chassis's pitch, as a

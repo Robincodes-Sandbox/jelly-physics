@@ -8,8 +8,8 @@
 //            more than HELD_LOSS of what it brought out of the pit;
 //   dumped   within 2 s of its floor passing the sand's repose nose down, at least DUMPED of it is out of the bucket,
 //            and most of that lies on the flat below it, a heap;
-//   felt     the boom's servo holds more with the load than in the same pose tipped out, by about the load's weight at
-//            the boom's reach (the matter's push on the bucket, ADR 0042).
+//   felt     raised clear of the ground, the boom's servo holds more with the load than in the same pose tipped out, by
+//            about the load's weight at the boom's reach (the matter's push on the bucket, ADR 0042).
 // Non-zero on any miss. The series go to ~/Movies/jelly-scoop/series.json, with stills beside it.
 // node tools/scoop-check.mjs [base]
 import { createRequire } from 'node:module';
@@ -28,7 +28,8 @@ const S = 0.15, WALL = 4, TOP = 34, PIT0 = 250, DITCH = 218, HALF_BASE = 2.2 / 2
 const ON_X = DITCH + HALF_BASE + TYRE_R + 2;
 // The boom's orders, degrees from level, and the bucket's on the boom (data/machines.toml): dug in with the floor along
 // the ground, curled back to the stop, travelled low so a nod onto the bucket is caught by the ground, raised to dump
-// with the curl eased (so the cup doesn't stand upright and spill back), and tipped to its limit.
+// with the curl eased (so the cup doesn't stand upright and spill back), and tipped to -90 (the stop is -100; the
+// servo reaches -90 within the 2 s the dump is timed over).
 const DIG = -30, LEVEL = 25, CROWD = 70, CARRY = 20, TRAVEL = -10, HIGH = 45, TIP = -90;
 // Backing out loaded, of full throttle: full reverse pitches the machine onto its bucket on the pit's ramp
 // (pixel-game-4#308).
@@ -138,13 +139,16 @@ try {
   const heldKg = mean(hold.slice(-5), 'inside') * kg;
   const driven = (x0 - (hold.at(-1)?.x ?? x0)) * S;
   check('it carries the load out of the pit and on, over 3 m', driven >= 3 && heldKg >= CARRIED * room * kg && heldKg >= (1 - HELD_LOSS) * outKg, { driven_m: r2(driven), raised_kg: Math.round(loadKg), out_kg: Math.round(outKg), held_kg: Math.round(heldKg), lost_on_flat: r2(1 - heldKg / Math.max(outKg, 1e-9)), pins_hold: !hold.some((r) => r.broken) });
-  // The boom's torque, loaded, against the same pose emptied below.
-  const loadedNm = mean(hold, 'arm_nm');
 
   await order(page, id, 0, CARRY, HIGH);
   const up = await sample(page, 2500, at, 'up');
-  const upKg = mean(up.slice(-3), 'inside') * kg;
-  const heapBefore = mean(up.slice(-3), 'heap');
+  // The boom's torque raised with the load, clear of the ground (low, the bucket can rest on it), against the same pose
+  // emptied below; the servo's reading swings with the chassis's rocking, so over 2.5 s.
+  const aloft = await sample(page, 2500, at, 'aloft');
+  const loadedNm = mean(aloft, 'arm_nm');
+  const aloftKg = mean(aloft, 'inside') * kg;
+  const upKg = mean(aloft.slice(-3), 'inside') * kg;
+  const heapBefore = mean(aloft.slice(-3), 'heap');
   await order(page, id, 0, CARRY, TIP);
   const swing = await sample(page, 5000, at, 'swing', (rows) => rows.length && rows.at(-1).floor < -REPOSE);
   const tip = await sample(page, 2000, at, 'tip');
@@ -154,13 +158,13 @@ try {
   const landedKg = (mean(tip.slice(-3), 'heap') - heapBefore) * kg;
   check(`tipped past repose, at least ${DUMPED} of it pours out within 2 s`, upKg > 0 && swing.length > 0 && leftKg <= (1 - DUMPED) * upKg, { raised_kg: Math.round(upKg), left_kg: Math.round(leftKg), floor_deg: r2(tip.at(-1)?.floor), bucket: r2(tip.at(-1)?.tilt) });
   check('and lands below the bucket, a heap on the flat', landedKg >= 0.5 * pouredKg, { landed_kg: Math.round(landedKg), poured_kg: Math.round(pouredKg) });
-  await order(page, id, 0, TRAVEL, CROWD);
+  await order(page, id, 0, CARRY, HIGH);
   await page.waitForTimeout(3000);
-  const after = await sample(page, 1500, at, 'emptied');
+  const after = await sample(page, 2500, at, 'emptied');
   await shot(page, '5-emptied');
   const emptyNm = mean(after, 'arm_nm');
-  const lever = (loadedNm - emptyNm) / Math.max(heldKg * G, 1e-9);
-  check('the boom feels the load: its torque rises by about the load\'s weight at its reach', heldKg > 0 && lever > 0.5 * REACH_M && lever < 2 * REACH_M, { loaded_nm: Math.round(loadedNm), emptied_nm: Math.round(emptyNm), lever_m: r2(lever), left_in_kg: Math.round(mean(after, 'inside') * kg) });
+  const lever = (loadedNm - emptyNm) / Math.max(aloftKg * G, 1e-9);
+  check('the boom feels the load: its torque rises by about the load\'s weight at its reach', aloftKg > 0 && lever > 0.5 * REACH_M && lever < 2 * REACH_M, { load_kg: Math.round(aloftKg), loaded_nm: Math.round(loadedNm), emptied_nm: Math.round(emptyNm), lever_m: r2(lever), left_in_kg: Math.round(mean(after, 'inside') * kg) });
   const grains = series.rows.map((r) => r.grains);
   check('no grains made or lost (the copy\'s count)', Math.max(...grains) === Math.min(...grains), { min: Math.min(...grains), max: Math.max(...grains) });
   check('no errors', errors.length === 0, errors.slice(0, 3));

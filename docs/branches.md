@@ -4,6 +4,26 @@ What each branch is and what to try in its viewer. `tools/branch-viewers.sh` put
 branch's viewer page, at https://pixel-game-4.projects.localhost/b/<branch>/, and its first line on the /b/ index.
 Keep each section short and current; update it in the same commit as the work.
 
+## scoop
+
+Ticket pixel-game-4#301 (the bucket carries what it digs), branch `scoop` from `traction` (53eaecc3). Plan:
+docs/plans/scoop.md. ADR 0120.
+
+### State
+- The push's tie-break (bodies.wgsl) puts a grain overtaken by a one-pixel plate out on the side it came in from, so a
+  rising bucket floor lifts its load instead of passing through it. No carried-grains container.
+- The bucket tilts on its own servo (`JointKind::Tilt`, -100 to +70 degrees on the boom, 40 deg/s), on pins that shear
+  as the weld did; `machines()` reports `tilt`, `arm_nm`, `tilt_nm` and the bucket's frame. `request_pore` fixed.
+- scoop-check: dug 218 kg, raised 193 kg of a 254 kg box, 124 kg out of the pit and held over 6.4 m (0 lost on the
+  flat), tipped: 119 kg poured in 2 s, 108 kg landed as a heap; grains constant. MISS: the boom's torque rises 695
+  N m for 119 kg, a 0.6 m lever against 2.2 (#311: push and faces give bodies no reaction).
+- machine-check ok; traction-check's yard strike/push misses, on origin/traction too (#310). Backing up the pit's ramp
+  with the boom raised the loaded Loader noses over (#308), so it travels with the boom low.
+
+### Try
+- https://pixel-game-4.projects.localhost/b/scoop/?scale=10&start=tankfield : C to the Loader, Down to lower the
+  boom, Right into the pit, Q to crowd the bucket back, Up to raise, Left to back out, E to tip.
+
 ## traction
 
 Tickets pixel-game-4#285 (wheels grip loose ground) and #284 (a broken-off part leaves its machine's group), branch
