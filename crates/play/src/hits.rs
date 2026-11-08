@@ -13,6 +13,9 @@
 //! A normal that faces along the round's path (a face it would leave by, as a chip's open side is when the round comes
 //! through the body beside it) is no face it meets: such a hit is square, as one with no normal.
 //!
+//! A driven body (a character's puppet) takes from a round once, whatever its path: the round carries the ones it has
+//! knocked (`Round::knocked`), and what it loses to them after goes to the world (pixel-game-4#316).
+//!
 //! A round fired by a host ignores that host's bodies until it has once been clear of all of them: it leaves the
 //! muzzle without striking its own barrel, and a ricochet back onto its own hull strikes it.
 
@@ -107,10 +110,18 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         // (fixed) leaves it to the world, uncut; so does a driven one (a character's puppet takes up to its room and
         // the world the rest, pixel-game-4#314): cut, the round flew on and filled the room again the next tick.
         let lose = [r.mass_kg * (v_in[0] - v_out[0]), r.mass_kg * (v_in[1] - v_out[1])];
-        let free = hit.host.is_none() && !m.body_driven(hit.id);
+        let driven = m.body_driven(hit.id);
+        let free = hit.host.is_none() && !driven;
         let k = if free { held(m, hit.id, (px, py), r.mass_kg, v_in, lose, bounce) } else { 1.0 };
         let cut = [lose[0] * k, lose[1] * k];
-        let taken = m.body_impulse(hit.id, (px, py), cut);
+        // A driven body takes from a round once. Its room is fresh each tick, and a ricochet off it can turn the round
+        // back into it (off an arm's underside into the body below): met again, it filled the room a second time
+        // (pixel-game-4#316). After its first take the world takes what the round loses to it, as to a fixed body's.
+        let again = driven && r.knocked.contains(&hit.id);
+        let taken = !again && m.body_impulse(hit.id, (px, py), cut);
+        if driven && taken {
+            r.knocked.push(hit.id);
+        }
         let (p_ns, v_out) = if taken && k < 1.0 { (cut, [v_in[0] - cut[0] / r.mass_kg, v_in[1] - cut[1] / r.mass_kg]) } else { (lose, v_out) };
         let (holed, debris) =
             if strip.is_empty() { (0, Vec::new()) } else { m.body_damage(hit.id, &strip).map_or((0, Vec::new()), |d| (d.removed.len(), d.debris)) };
@@ -201,6 +212,7 @@ fn throw(m: &mut impl Matter, debris: &[(u32, u64)], out: &mut Strike) {
             age_s: 0.0,
             wet: Default::default(),
             host: None,
+            knocked: Vec::new(),
         });
     }
 }

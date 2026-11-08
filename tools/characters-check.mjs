@@ -210,7 +210,7 @@ try {
   await page.mouse.move(chest[0], chest[1]);
   await wait(500);
   const aimed = (await series(shooter, (await mark()) - 1)).at(-1);
-  check('the shooter faces and points at the pointer', aimed && aimed.facing > 0 && aimed.aim !== 0, aimed && { facing: aimed.facing, aim: round(aimed.aim) });
+  check('the shooter faces and points at the pointer', aimed && aimed.facing > 0 && aimed.aim !== 0, aimed && { facing: aimed.facing, aim: round(aimed.aim), feet: aimed.feet.map((v) => round(v)) });
   if (aimed) await still('3-aiming', (aimed.feet[0] + target.feet[0]) / 2, aimed.feet[1], 24);
   from = await mark();
   const shots0 = await page.evaluate(() => jpControl.mounts().find((m) => m.label === jpControl.state().chosen)?.weapons[0].shots ?? 0);
