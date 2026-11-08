@@ -142,11 +142,10 @@ const BULB_WIDTHS: i32 = 2;
 /// (its weight's support, the legs' drive, a landing's stop) is a footing's load: the grains under a planted sole do
 /// not slip on the bed while the drive is within their friction on it, which is the sole's own (grip is mu times the
 /// normal), so it goes through them into the bed, which carries it in its stress bulb, `BULB_WIDTHS` of the box's
-/// width deep and as far out either side. The borne push along the sole is taken back where the solve gave it, at
-/// the puppet's edge: the layer `LAYER_PX` deep under the feet, the tanks' shear band; into the sole it goes with the
-/// contact into the bulb (`held::footing`). Given all of it, the two pixels under a sole
-/// would be driven faster than they settle and the figure would stand in a hole of its own stepping. The reactions,
-/// what they give in all, N s, and for the record that share and the layer's mass.
+/// width deep and as far out either side. The borne push goes the same way, through the feet into the bed: given to
+/// the layer `LAYER_PX` deep under the feet, where the solve took it, it fed back into the sole (`held::footing`),
+/// and the figure stood in a hole of its own. The reactions, what they give in all, N s, and for the record that
+/// share and the layer's mass.
 pub(crate) fn feet_reaction(f: &Figure, m: &impl Matter, s: f32, borne: [f32; 2]) -> ([Option<Reaction>; 2], [f32; 2], f32, f32) {
     let b = f.controller().bbox();
     let share = loose_share(f, m);

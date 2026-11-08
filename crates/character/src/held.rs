@@ -40,13 +40,14 @@ pub fn split(push_ns: [f32; 2], grounded: bool, loose: f32, most_ns: f32, weight
 
 /// What the grains under a grounded figure take back, N s, from the matter's push the ground bore, `borne_ns`, and
 /// the ground's contact, `contact_ns` (support, drive, stops): the layer against the sole and the bed's stress bulb
-/// under it. The layer takes the borne push along the sole only. Its component into the sole, given back to the two
-/// pixels under it, is carried straight back into the sole by the next tick's solve and measured as push again: at
-/// x1 that loop held the grains under a still figure rising at 0.3 to 1.5 m/s, 1.4 to 4.4 times its weight per tick,
-/// and the sole turned them out sideways, so the figure stood in a hole of its own (docs/plans/figure2.md). So that
-/// component goes with the contact into the bulb, which carries the footing's load. The two add up to `borne - contact`.
+/// under it. A push the ground bears goes through the feet into the bed, so all of it goes with the contact into the
+/// bulb and the layer is given nothing. Given back to the two pixels against the sole, the borne push is carried
+/// straight back into the sole by the next tick's solve and measured as push again: at x1 that loop held the grains
+/// under a still figure rising at 0.65 m/s mean, the push at 1.9 times its weight a tick, and with the vertical sent to
+/// the bulb, sideways at 0.3 to 0.4 m/s on a steady half-weight push; the sole turned them out and the figure stood in
+/// a hole of its own (docs/plans/figure2.md). The two add up to `borne - contact`.
 pub fn footing(borne_ns: [f32; 2], contact_ns: [f32; 2]) -> ([f32; 2], [f32; 2]) {
-    ([borne_ns[0], 0.0], [-contact_ns[0], borne_ns[1] - contact_ns[1]])
+    ([0.0, 0.0], [borne_ns[0] - contact_ns[0], borne_ns[1] - contact_ns[1]])
 }
 
 /// `h` with its held share released over `tau_s`: what is held goes into `pending`, N s, and a tick takes `dt / tau_s`
@@ -126,9 +127,9 @@ mod tests {
     }
 
     #[test]
-    fn the_layer_under_the_sole_is_given_nothing_into_the_sole() {
+    fn the_layer_against_the_sole_is_given_nothing_and_the_bulb_the_sum() {
         let (layer, bulb) = footing([0.01, 0.03], [0.002, 0.012]);
-        assert_eq!(layer, [0.01, 0.0]);
+        assert_eq!(layer, [0.0, 0.0]);
         assert!(close([layer[0] + bulb[0], layer[1] + bulb[1]], [0.008, 0.018]));
         let (layer, bulb) = footing([0.0, 0.0], [0.0, 0.012]);
         assert_eq!((layer, bulb), ([0.0, 0.0], [0.0, -0.012]));
