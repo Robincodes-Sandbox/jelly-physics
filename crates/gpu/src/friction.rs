@@ -64,6 +64,8 @@ const GRIP_SUM_WORDS: u32 = 7;
 /// The friction's shader with the bodies' parts (ADR 0121).
 pub(crate) const SHADER: &str =
     concat!(include_str!("shaders/friction.wgsl"), include_str!("shaders/grip_layout.wgsl"), include_str!("shaders/friction_grip.wgsl"));
+/// The friction's shader without them, for the list that runs with `matter.body_friction` off.
+const SHADER_OFF: &str = concat!(include_str!("shaders/friction.wgsl"), include_str!("shaders/friction_grip_off.wgsl"));
 
 /// The rows' buffers kept for `probe` and the slip: grain sums (and the pore cells, `g2p.wgsl` `slip`), bounds and face weights, impulses, the face velocities, and the
 /// position correction's face velocities once the substep sets it.
@@ -98,19 +100,17 @@ pub(crate) fn ops(
     let fr = gpu.storage("friction rows", w4(grip_at(nx, ny) + nf + GRIP_ROW_WORDS * bodies));
     let acc = gpu.storage("friction impulses", w4(2 * nc + nn + 1));
     let mats = gpu.storage_init("grain materials", bytemuck::cast_slice(&mats(table, rho_ref, jam)));
-    let m = gpu.module("friction", SHADER, 10);
     let bufs = [b.parts, b.count, b.kind, b.cell, b.vel, b.phi, &gsum, &fr, &acc, &mats];
     let zero_sums = zero(gpu, &gsum, 5 * nc);
-    let first: Vec<(usize, u32)> = [("gather", capacity), ("column", nx), ("compact", capacity), ("corners", nn), ("faces", nf), ("begin", nc + nn), ("apply", nf)]
-        .into_iter()
-        .map(|(name, n)| (gpu.pipe(&m, name), n))
-        .collect();
-    let (sweep, jam_pipe, keep) = (gpu.pipe(&m, "sweep"), (jam[0] > 0.0).then(|| gpu.pipe(&m, "jam")), gpu.pipe(&m, "keep"));
-    let list = |gpu: &mut Gpu, with: u32| {
+    let list = |gpu: &mut Gpu, source: &str, with: u32| {
+        let m = gpu.module("friction", source, 10);
         let cfg = Cfg { b: with, ..cfg };
         let bind = gpu.bind(&m, cfg, params, &bufs);
         let mut ops = vec![zero_sums];
-        ops.extend(first.iter().map(|&(pipe, n)| Op { pipe, bind, groups: groups(n) }));
+        for (name, n) in [("gather", capacity), ("column", nx), ("compact", capacity), ("corners", nn), ("faces", nf), ("begin", nc + nn), ("apply", nf)] {
+            ops.push(Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) });
+        }
+        let sweep = gpu.pipe(&m, "sweep");
         let colours: Vec<Op> = (0..4u32)
             .map(|a| Op {
                 pipe: sweep,
@@ -121,14 +121,14 @@ pub(crate) fn ops(
         for _ in 0..sweeps {
             ops.extend_from_slice(&colours);
         }
-        if let Some(pipe) = jam_pipe {
-            ops.push(Op { pipe, bind, groups: groups(nc) });
+        if jam[0] > 0.0 {
+            ops.push(Op { pipe: gpu.pipe(&m, "jam"), bind, groups: groups(nc) });
         }
-        ops.push(Op { pipe: keep, bind, groups: groups(nc + nn) });
+        ops.push(Op { pipe: gpu.pipe(&m, "keep"), bind, groups: groups(nc + nn) });
         ops
     };
-    let ops = list(gpu, 0);
-    let with_bodies = if grip { list(gpu, 1) } else { Vec::new() };
+    let ops = list(gpu, SHADER_OFF, 0);
+    let with_bodies = if grip { list(gpu, SHADER, 1) } else { Vec::new() };
     (
         ops,
         with_bodies,

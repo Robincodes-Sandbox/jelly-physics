@@ -38,6 +38,8 @@ still treated the body as immovable, so they only ever had to stop the sand.
   terrain. Nothing in the lock changed.
 - **Bounded:** in-solve body velocity clamped to 30 m/s (couple.wgsl MAX_SPEED); each atomic add clamped; non-finite
   mobilities read as 0. The fold is a fixed 256-lane step; no loop takes its count from data.
+- **Off costs nothing:** the list that runs without it is its own module, the hooks empty (friction_grip_off.wgsl).
+  Left in behind a uniform test they made the rows 24% slower on sand.
 
 ## Not covered: pixel-game-4#311
 
