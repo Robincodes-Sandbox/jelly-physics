@@ -20,6 +20,7 @@ mod kernels;
 mod ledger;
 pub use ledger::{Ledger, Line};
 mod live;
+mod grip;
 mod lock;
 pub mod pore;
 mod probe;
@@ -127,6 +128,10 @@ pub struct GpuMatter {
     substep_ops: Vec<Op>,
     /// The grains' friction (friction.rs), encoded into the substep at `friction_at` once `grains` is set.
     friction_ops: Vec<Op>,
+    /// The same with the bodies' faces in the rows, and the bodies' dispatches round it (grip.rs, `body_friction`);
+    /// empty when off.
+    friction_grip_ops: Vec<Op>,
+    grip: grip::Grip,
     friction_kept: friction::Kept,
     friction_at: usize,
     /// The bearing lock (lock.rs, `bearing_lock`), with bodies and grains; empty when off.
@@ -429,13 +434,13 @@ impl GpuMatter {
         let viscous_at = friction_at;
         let fb = friction::Bufs { parts: &parts, count: &count, kind: &kind, cell: &cellacc, vel: &vel, phi: &solver.x[0] };
         let mut zero_f = zero_op;
-        let (friction_ops, mut friction_kept) = friction::ops(
+        let (friction_ops, friction_grip_ops, mut friction_kept) = friction::ops(
             &mut gpu,
             &params,
             cfg,
             fb,
             (table, rho_ref),
-            (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s]),
+            (capacity, m.friction_iterations, [m.jam_rate_hz, m.jam_stress_pa, m.jam_speed_m_s], m.body_friction),
             &mut zero_f,
         );
         friction_kept.corr = Some(dvel.clone());
@@ -470,10 +475,10 @@ impl GpuMatter {
         let beans = beans::Beans::new(&mut gpu, &params, cfg, [&parts, &solid_pxb, &rest], capacity, ops.len());
         phases.push(("gather", ops.len()));
         let (x, r, d, q) = (&solver.x[0], &solver.r, &solver.d, &solver.q);
-        let grain_acc = m.body_friction.then_some(&friction_kept.acc);
-        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind, acc: grain_acc };
+        let bb = bodies::Bufs { solid: &solid, solid_px: &solid_pxb, vel: &vel, x, r, d, q, parts: &parts, kind: &kind };
         let mut zero_b = zero_op;
         let mut bodies = bodies::ops(&mut gpu, &params, cfg, bb, (rho_ref, capacity), &mut zero_b);
+        let grip = grip::Grip::new(&mut gpu, m.body_friction, &params, cfg, grip::Bufs { solid: &solid, kind: &kind }, (&friction_kept, &bodies));
         // K d goes into q after `apply` has summed d.q's parts: they are summed again with it.
         bodies.on_d.iter_mut().for_each(|v| v.push(body_hooks.redot));
         let bv = bodyvisc::Bufs { solid: &solid, fv: &probe.fv, vel: &vel, count: &count, cell: &cellacc, slip: &slipc };
@@ -497,6 +502,8 @@ impl GpuMatter {
             tick_ops,
             substep_ops: ops,
             friction_ops,
+            friction_grip_ops,
+            grip,
             friction_kept,
             friction_at,
             lock,
@@ -609,9 +616,16 @@ impl GpuMatter {
             out.push((self.beans.at, &self.beans.ops, "gather"));
         }
         if self.grains {
-            out.push((self.friction_at, &self.friction_ops, "friction"));
+            let grip = self.has_bodies && self.grip.on();
+            if grip {
+                out.push((self.friction_at, &self.grip.pre, "bodies"));
+            }
+            out.push((self.friction_at, if grip { &self.friction_grip_ops } else { &self.friction_ops }, "friction"));
             if lock {
                 out.push((self.friction_at, &self.lock.after, "bearing lock"));
+            }
+            if grip {
+                out.push((self.friction_at, &self.grip.post, "bodies"));
             }
         }
         if self.has_bodies {

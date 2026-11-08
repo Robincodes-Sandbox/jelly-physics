@@ -21,7 +21,7 @@ struct Part { x: vec2<f32>, v: vec2<f32>, cu: vec2<f32>, cv: vec2<f32>, m: u32, 
 // per face 1 / density where the stress may move it, else 0 | per cell the law (sin phi, c cos phi, effective
 // projected pressure, weight above its centre) | per corner the law (the same four, then the wall's vertical share) |
 // per cell the mass per area of the bodies standing in it, kg/m2, written by the host (ground.rs, `body_load`, ADR
-// 0119) | per cell 1 where `column` carries a body's weight through it, else 0 (lock.wgsl)].
+// 0119) | per cell 1 where `column` carries a body's weight through it, else 0 (lock.wgsl) | the bodies (grip_layout.wgsl)].
 @group(0) @binding(9) var<storage, read_write> fr: array<f32>;
 // [cell row impulses | corner row impulses | their substep | per-cell isotropic correction].
 @group(0) @binding(10) var<storage, read_write> acc: array<f32>;
@@ -275,6 +275,8 @@ fn fw(f: u32) -> f32 {
 }
 fn velf(f: u32) -> f32 {
     if (f == NONE) { return 0.0; }
+    let b = grip_body(f);
+    if (b > 0u) { return grip_velf(f, b); }
     return vel[f];
 }
 
@@ -303,10 +305,12 @@ fn begin(@builtin(global_invocation_id) id: vec3<u32>) {
             p = clamp(acc[pressure_slot(r)] * scale, -max(base, 0.0) * q, (cap - base) * q);
         }
         acc[pressure_slot(r)] = p;
+        grip_add(o, grip_row(o), true, p, 1u);
     }
     var a = 0.0;
     if (o.bound > 0.0 && stiffness(o) > 0.0) { a = clamp(acc[r] * scale, -o.bound, o.bound); }
     acc[r] = a;
+    grip_add(o, grip_row(o), false, a, 1u);
 }
 
 // The kept impulses onto the faces: each face sums the four rows that touch it, so no two threads write one face.
@@ -423,6 +427,7 @@ fn colour_row(k: u32, width: u32, height: u32, colour: u32) -> u32 {
 @compute @workgroup_size(256)
 fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
+    grip_fold(k);
     // Pack each checkerboard colour into consecutive lanes, including odd-width grids. Rows of one colour
     // share no writable face, so this changes only lane assignment, not coordinate order or arithmetic.
     let width = select(P.nx + 1u, P.nx, cfg.a < 2u);
@@ -436,6 +441,7 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     if (o.bound <= 0.0) { return; }
     let st = stiffness(o);
     if (st <= 0.0) { return; }
+    let gb = grip_row(o);
     if (r < P.ncell && cell_law(r).y > 0.0) {
         var rate = 0.0;
         for (var n = 0u; n < 4u; n++) {
@@ -443,9 +449,10 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
             rate += c * velf(o.f[n]);
         }
         let previous = acc[pressure_slot(r)];
-        let want = pressure_trial(pressure(r), previous, rate, st);
+        let want = pressure_trial(pressure(r), previous, rate, st + grip_stiff(o, gb, true));
         let dp = want - previous;
         acc[pressure_slot(r)] = want;
+        grip_add(o, gb, true, dp, cfg.a & 1u);
         for (var n = 0u; n < 4u; n++) {
             let f = o.f[n];
             let c = select(-o.c[n], o.c[n], n >= 2u);
@@ -454,7 +461,7 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     var rate = 0.0;
     for (var n = 0u; n < 4u; n++) { rate += o.c[n] * velf(o.f[n]); }
-    let tw = acc[r] + rate / st;
+    let tw = acc[r] + rate / (st + grip_stiff(o, gb, false));
     let ot = other(r);
     var want: f32;
     if (r < P.ncell) {
@@ -479,6 +486,7 @@ fn sweep(@builtin(global_invocation_id) id: vec3<u32>) {
     let dp = want - acc[r];
     acc[r] = want;
     if (dp == 0.0) { return; }
+    grip_add(o, gb, false, dp, cfg.a & 1u);
     for (var n = 0u; n < 4u; n++) {
         let f = o.f[n];
         if (f != NONE) { vel[f] -= o.c[n] * fw(f) * dp; }

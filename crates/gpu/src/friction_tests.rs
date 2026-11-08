@@ -9,7 +9,7 @@ fn normal_stress_obeys_its_new_yield_radius() {
     let (mut gpu, _, _) = pollster::block_on(device(&instance, None)).expect("GPU for friction law");
     let params = gpu.storage_uniform(&Params { dt: 1.0, h: 1.0, ..Params::default() });
     let source =
-        format!("{}\n@compute @workgroup_size(1) fn probe() {{ vel[0] = project_normal(mats[0], acc[0], acc[1]); }}", include_str!("shaders/friction.wgsl"));
+        format!("{}\n@compute @workgroup_size(1) fn probe() {{ vel[0] = project_normal(mats[0], acc[0], acc[1]); }}", crate::friction::SHADER);
     let module = gpu.module("normal stress law", &source, 10);
     let pipe = gpu.pipe(&module, "probe");
     let buffers: Vec<_> = (0..10).map(|_| gpu.storage("normal stress input", 2048)).collect();
@@ -46,7 +46,7 @@ fn normal_stress_obeys_its_new_yield_radius() {
     }
     let source = format!(
         "{}\n@compute @workgroup_size(1) fn probe_pressure() {{ vel[0] = pressure_trial(mats[0].x, acc[0], acc[1], mats[0].y); }}",
-        include_str!("shaders/friction.wgsl")
+        crate::friction::SHADER
     );
     let module = gpu.module("coupled pressure law", &source, 10);
     let pipe = gpu.pipe(&module, "probe_pressure");
@@ -120,7 +120,7 @@ fn packed_colours_cover_every_row_once() {
     let params = gpu.storage_uniform(&Params::default());
     let source = format!(
         "{}\n@compute @workgroup_size(256) fn probe_colour(@builtin(global_invocation_id) id: vec3<u32>) {{ kind[id.x] = colour_row(id.x, cfg.nx, cfg.ny, cfg.a); }}",
-        include_str!("shaders/friction.wgsl")
+        crate::friction::SHADER
     );
     let module = gpu.module("packed colour coverage", &source, 10);
     let pipe = gpu.pipe(&module, "probe_colour");
