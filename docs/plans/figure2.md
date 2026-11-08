@@ -71,7 +71,17 @@ lock). Both settings are global (`matter.*`); ADR 0121 has no per-body choice. f
 
 The figure's normal stress against what the sand bears, per pixel of thickness: W / B with B the box's width, against
 Terzaghi's surface strip q_ult = gamma B N_gamma / 2 (phi 33 degrees, Vesic N_gamma about 35). Both go as b, so the
-ratio is the same at every scale, about 0.17 for a 4 px box: well within capacity. The x1 sink is not a bearing failure.
+ratio is the same at every scale, 0.17 to 0.3 for a 3 to 4 px box: well within capacity. The x1 sink is not a bearing
+failure.
+
+The feet's reactions are not the cause either (probe builds, figure2-check, both settings off): without the weight's
+load into the stress bulb, x1 sank 4.33 to 5.33 px (x2.5 0.67, passing); without the bulb load and the borne push
+back into the layer, so nothing given to the sand at all, x1 still read -1.17 to 2.17 px against the sand either side
+and stood 3 px under the beach's start top. puppet_mask already leaves out cells over grains, so the stamp does not
+bore. Left to trace: whether the sand at x1 settles under a still wall (the puppet is a driven body, a wall to the
+matter) faster than its surround, from a per-tick record of the columns under the box and a box width out; the
+figure's landing on spawn; and the surround's own drift over the 1 s window. The x1 get-up, the x10 jump and K/L
+were not reached.
 
 ## Rough edges
 

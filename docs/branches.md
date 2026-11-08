@@ -115,6 +115,7 @@ Characters, basic version (pixel-game-4#271, ADR 0112), branch `characters`. Pla
 Characters 2, the figure and the world (pixel-game-4#300, ADR 0117), branch `figure2`. Plan: docs/plans/figure2.md.
 
 ### State
+- 8 Nov: body friction and the bearing lock (bodyfriction e212fea2) tried in a temp merge at x1, x2.5, x10. Neither fixes the standing sink (x1 4.7 to 4.8 px either way); body friction brings the weight share to 1.00 at x2.5 and x10; the lock is worse (37 ok / 21 miss), since a driven figure has no mass to `body_load`. Not merged: both are global settings with no per-body choice. With no reactions into the sand at all x1 still stands 2 px into it: the cause is not the feet. Table and next steps in the plan.
 - The feet give the grains back what the ground bears and the contact, mass exact (layer and stress bulb); the
   matter's push on the figure is split held, borne and spare, the held part released over 0.2 s (x10, √b below).
 - Hits knock it by J/m and cost health past 4.5 m/s (x10), all at 17 m/s; a hit past hurt topples it; its gun
