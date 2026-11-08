@@ -1282,9 +1282,11 @@ Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesiv
 
 ## chipfix
 
-#295, ADR 0118: a round stopping in a light body gives it no more than two free masses meeting can share, so a 1 px
-chip is no longer thrown at rapier's 400 m/s cap (the duel at cpuerr=0.3 paused at 9.733 s). The chip took 60.7 N s
-(608 m/s); a 4 kg round at 15 m/s now leaves a 0.41 kg chip at 13.6 m/s, momentum kept to 1e-3. A lodged round's
-kept momentum goes to its pixel; a body is weighed when made, so an impulse in its first tick is not lost. Tanks are
-unchanged; the free 18 cm test plate now moves off with the round. Guard, max_speed, caps and bands untouched.
-Plan: docs/plans/chipfix.md. Follow-ups #305 (debris share), #306 (blast on light bodies).
+#295, ADR 0118: the duel at cpuerr=0.3 paused at 9.733 s because `meet` took a hit whose normal faced along the
+round's path (a chip reached through the turret beside it) as a glance and turned the 62.5 g round back into the
+steel; the 1 px chip took 60.7 N s (608 m/s, capped at 400). Such a hit is now square, so the round bores on. A piece
+the bore cuts loose under `[hold] body_min_px` and faster than SPENT_M_S flies on as a fragment round with its exact
+units, not a 196 m/s body. A free body takes no more than two free masses share (`held`), a lodged round's kept
+momentum goes to its pixel, a body is weighed when made. The duel on cpu-loop with this merged runs to 120 s, fastest
+body 6.97 m/s. Guard, max_speed, caps and bands untouched. Plan: docs/plans/chipfix.md. Follow-ups #305 (debris
+share), #306 (blast on light bodies).

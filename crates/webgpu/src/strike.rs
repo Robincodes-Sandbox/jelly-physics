@@ -77,6 +77,9 @@ impl Matter for World<'_> {
     fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
         self.sim.bodies.take(id)
     }
+    fn body_min_px(&self) -> u32 {
+        self.sim.settings.hold.body_min_px
+    }
     fn body_hit(&self, x: f32, y: f32) -> Option<jp_bodies::Hit> {
         let s = self.sim.settings.pixel_size_m;
         self.sim.bodies.hit_at(x * s, y * s, s, |x, y| jp_play::matter_at(self, x / s, y / s))

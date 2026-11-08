@@ -8,6 +8,11 @@
 //! than the body can take, the impulse of two free masses meeting (`held`, ADR 0118). A round that stops leaves its
 //! matter there (`Matter::body_lodge`) with what it kept (`carry`), its units then the flight's `lodged_units`.
 //!
+//! A piece the bore cuts loose too small and too fast for a body flies on as a fragment (`throw`, ADR 0118).
+//!
+//! A normal that faces along the round's path (a face it would leave by, as a chip's open side is when the round comes
+//! through the body beside it) is no face it meets: such a hit is square, as one with no normal.
+//!
 //! A round fired by a host ignores that host's bodies until it has once been clear of all of them: it leaves the
 //! muzzle without striking its own barrel, and a ricochet back onto its own hull strikes it.
 
@@ -76,7 +81,9 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
             continue;
         }
         let props = m.props(hit.material);
-        let n = if hit.normal == [0.0; 2] { [-dx, -dy] } else { hit.normal };
+        // The face it meets faces it. A normal along its path is a face it would leave by: the open side of a chip
+        // whose neighbour, the body the round came through, is no face (ADR 0118). Turned off that, it went back in.
+        let n = if hit.normal == [0.0; 2] || dx * hit.normal[0] + dy * hit.normal[1] >= 0.0 { [-dx, -dy] } else { hit.normal };
         let cos_i = -(dx * n[0] + dy * n[1]);
         let v_in = r.v;
         let resist = props.map_or(0.0, |p| p.target_resistance_pa);
@@ -103,7 +110,8 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
         let cut = [lose[0] * k, lose[1] * k];
         let taken = m.body_impulse(hit.id, (px, py), cut);
         let (p_ns, v_out) = if taken && k < 1.0 { (cut, [v_in[0] - cut[0] / r.mass_kg, v_in[1] - cut[1] / r.mass_kg]) } else { (lose, v_out) };
-        let holed = if strip.is_empty() { 0 } else { m.body_damage(hit.id, &strip).map_or(0, |d| d.removed.len()) };
+        let (holed, debris) =
+            if strip.is_empty() { (0, Vec::new()) } else { m.body_damage(hit.id, &strip).map_or((0, Vec::new()), |d| (d.removed.len(), d.debris)) };
         // Stopped, its matter stays: in the last cell it holed (the step before the one it stopped in), else just
         // before the body, so it is not born inside a body it would collide with.
         let rest = if holed > 0 { (end[0] - dx / MARCH_PER_PX, end[1] - dy / MARCH_PER_PX) } else { (ox, oy) };
@@ -112,6 +120,7 @@ pub fn meet(m: &mut impl Matter, draws: &mut Draws, r: &mut Round, dt: f32, out:
             carry(m, id, r.mass_kg, v_out);
             std::mem::take(&mut r.mass_units)
         });
+        throw(m, &debris, out);
         let lost_j = 0.5 * r.mass_kg * (speed * speed - (v_out[0] * v_out[0] + v_out[1] * v_out[1]));
         out.glanced_j += lost_j;
         out.p_lost = [out.p_lost[0] + p_ns[0], out.p_lost[1] + p_ns[1]];
@@ -164,6 +173,34 @@ fn carry(m: &mut impl Matter, id: u32, kg: f32, v: [f32; 2]) {
     let s = m.pixel_m();
     let at = ((pose.x_m + cx * pose.cos - cy * pose.sin) / s, (pose.y_m + cx * pose.sin + cy * pose.cos) / s);
     m.body_impulse(id, at, [kg * v[0], kg * v[1]]);
+}
+
+/// Of the pieces a bore cut loose, `debris` with their units, take those of fewer than `Matter::body_min_px` pixels
+/// moving faster than a round is spent (`SPENT_M_S`) out of the bodies to fly on as fragments, as a burst's do (ADR
+/// 0118): a struck-out pixel of a light chip leaves at a few hundred m/s, past what the rigid step holds and the
+/// viewer's runaway guard allows, and a round's march is made for that. Each keeps its units, and its centre of mass
+/// and velocity there; its calibre is the diameter of a disc of its pixels' area. Its spin is let go.
+fn throw(m: &mut impl Matter, debris: &[(u32, u64)], out: &mut Strike) {
+    let (s, most) = (m.pixel_m(), m.body_min_px() as usize);
+    for &(id, units) in debris {
+        let (Some((mass, pose)), Some(n)) = (m.body_state(id), m.body_mask(id).map(|k| k.pixels())) else { continue };
+        if n >= most || pose.vx_m_s.hypot(pose.vy_m_s) <= SPENT_M_S || units == 0 || m.body_take(id).is_none() {
+            continue;
+        }
+        let (cx, cy) = (mass.com_m[0] as f32, mass.com_m[1] as f32);
+        out.thrown.push(Round {
+            mass_units: units,
+            id: 0,
+            x: (pose.x_m + cx * pose.cos - cy * pose.sin) / s,
+            y: (pose.y_m + cx * pose.sin + cy * pose.cos) / s,
+            v: [pose.vx_m_s, pose.vy_m_s],
+            mass_kg: (units as f64 * jp_bodies::KG_PER_UNIT) as f32,
+            diameter_m: 2.0 * s * (n as f32 / std::f32::consts::PI).sqrt(),
+            age_s: 0.0,
+            wet: Default::default(),
+            host: None,
+        });
+    }
 }
 
 /// Bore round `r` through body `id` from `at`, the first point of it met, along `(dx, dy)` for at most `steps` half

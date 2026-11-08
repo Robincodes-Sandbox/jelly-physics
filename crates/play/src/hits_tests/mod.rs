@@ -43,6 +43,12 @@ impl Matter for Open {
         let settings = self.damage.as_ref()?;
         self.bodies.lodge(&self.table, settings, id, [x * self.s, y * self.s], units).ok()
     }
+    fn body_take(&mut self, id: u32) -> Option<(jp_bodies::Mask, jp_bodies::Pose)> {
+        self.bodies.take(id)
+    }
+    fn body_min_px(&self) -> u32 {
+        self.damage.as_ref().map_or(0, |s| s.hold.body_min_px)
+    }
     fn body_damage(&mut self, id: u32, at: &[[f32; 2]]) -> Option<jp_bodies::Damage> {
         let settings = self.damage.as_ref()?;
         let points: Vec<[f32; 2]> = at.iter().map(|q| [q[0] * self.s, q[1] * self.s]).collect();
