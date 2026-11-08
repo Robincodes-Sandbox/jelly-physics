@@ -157,6 +157,13 @@ fn loose_ground(sim: &mut Sim, live: &mut Live, pushes: &[(u32, [f32; 2])], dt_s
     let s = sim.settings.pixel_size_m;
     let grain = sim.table.id("sand").and_then(|m| sim.table.get(m)).map_or(1600.0, |r| r.density_kg_m3);
     for r in sim.bodies.loose_ground(pushes, dt_s, s, grain) {
+        // The bearing lock holds the sand under the shoes as ground (ADR 0119): the earth takes the tracks' shear there
+        // as it takes the weight, through the held faces. Kicked, the held layer passed FREE, came loose under the tank
+        // and was dug out (10 s of driving sank x2.5 17 cm, x10 26 cm with a 5 m/s dash on entry; 0.9 mm and 3.6 cm
+        // without the kick; the footprint's kick alone held back, the wheels' still bucked the tank at x2.5).
+        if sim.settings.matter.bearing_lock {
+            continue;
+        }
         let [x0, y0, x1, y1] = r.rect_m.map(|m| m / s);
         live.impulse(x0.floor() as i32, y0.floor() as i32, x1.ceil() as i32, y1.ceil() as i32, r.dv_m_s[0], r.dv_m_s[1], 0);
     }

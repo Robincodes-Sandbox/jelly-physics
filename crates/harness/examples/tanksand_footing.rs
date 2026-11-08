@@ -120,7 +120,7 @@ fn main() {
             let (x, v) = hull(&sim);
             let sink = surface - shoes(&sim);
             let (f, h, n) = live.matter.lock_reading().unwrap_or((0, 0, 0));
-            let push = coupling.applied.iter().filter(|a| a.1 == v0.hull).map(|a| a.2[1]).last().unwrap_or(0.0);
+            let push = coupling.applied.iter().filter(|a| a.1 == v0.hull).map(|a| a.2[1]).next_back().unwrap_or(0.0);
             let tract = sim.bodies.vehicles().first().map_or(0.0, |v| v.loose_t_n);
             let (pitch, vy, y) = sim.bodies.get(v0.hull).map_or((f32::NAN, f32::NAN, f32::NAN), |(_, p)| (p.sin.atan2(p.cos), p.vy_m_s, p.y_m));
             println!(

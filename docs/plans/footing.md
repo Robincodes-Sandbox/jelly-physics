@@ -34,11 +34,27 @@ Before: the stations-only tank fell 0.6 m to the rock in 0.7 s. Series: docs/pla
   held). Eccentric plate -466 mrad, tank parked 3.27 cm at 20 s with pitch still rising: no effect. Not yet checked:
   whether the granular pressure is clamped at zero (no tension) so the rising end lifts free, or whether the friction
   pass moves faces inside the block after the projection.
+- The lock is not what rocks it: PLATE=40,9 ECCENTRIC=0.2,10 PARK=8 with LOCK=0 FRICTION=1 turns -413 mrad, with the
+  lock -435 (plate-ecc-lock0|1.txt). The resultant sits 1.7 px off centre, well inside the kern (w/6 = 6.7 px), so real
+  sand would barely tilt it. The coupled solve plus the friction pass give a body on grains no moment resistance: the
+  grains flow from under the loaded end to the other like a liquid under a lid. That is the open cause of the parked
+  pitch and creep, and of the x2.5 tank's nose-up stutter while driving. Next: read back the face velocities under the
+  plate in the friction pass and see whether the shear the friction should hold is being let through.
+
+## Driving sink: found and fixed (8 Nov)
+- Cause: `loose_ground`'s reaction (the tracks' traction, opposite, as a dv on a 2 px layer under the shoes) kicks the
+  held layer past FREE, so it comes loose under the tank and is dug out. Under the lock the earth takes that shear
+  through the held faces as it takes the weight, so scene/bodies.rs `loose_ground` drops the reaction when
+  `matter.bearing_lock` is on (vehicle.rs untouched, for the traction branch).
+- 10 s drive, throttle 0.5, before -> after (tank-x*-held.txt; *-noreact.txt is the same path, a second run):
+  x2.5 17 cm at 0.21 m/s -> 1.0-2.8 cm, 0.1-0.75 m/s, nose up 40-75 mrad (the moment problem above).
+  x10 26 cm at 0.32 m/s with a 5 m/s dash on entry -> 3.8 cm at 7.6 m/s by 26 s, accelerating smoothly from 0.6 m/s;
+  then it reaches the far end of the bed (36-38 m), so the summary line's 27.7 cm is the wall.
+- The GPU runs are not repeatable bit for bit: two runs of the same code part after ~0.7 s of driving.
 - Series: /tmp/footing/*.txt while running; copied to docs/plans/footing/ when final.
 
 ## Open
-- Driving sinks past the band: the traction law's reaction under the footprint shoves the layer the lock holds.
-- `the_tank_is_bit_for_bit_the_tank_it_was` fails: the masks changed. Re-pin only with the pose-hash proof.
+- Parked creep and the x2.5 pitch: no moment resistance on grains (above). The default flip waits on it.
 - Not done: the default flip (step 4), gate, footing-check in the viewer (written: tools/footing-check.mjs, start
   `sandbed`), build-web, branch viewers, stills, ADR text.
 - Machines (#285, spec None) get neither the footprint nor matter_mass; traction's loose.rs will conflict with
