@@ -19,7 +19,29 @@
 
 # State
 
-## Now (7 Nov, night): train stage 1 on master at 0d00e29c; stage 2 agents running
+## Now (8 Nov, late): master = train = 5e68e1b6; train queue empty; figure3 running on #300
+
+Robin, 8 Nov: merge verified branches sooner; don't build gameplay round the figures and vehicles on assumption,
+propose and ask. Weekly cap 48% (claude-usage), work to it; agents stop where they stand at it.
+
+- **master = train = 5e68e1b6**. Landed today, each verified (head, wasm cmp, remerge-diff) and light-checked on
+  /b/train/: machines, characters, weaponscale, wetstripes, hosefix + matedit + hdr, cpu-loop, chipfix, sprayer,
+  traction, scoop (#301, c3b26b5d), knockfix (#314 closed, 622d9b49), settle (#269/#270, be131a7a), bodyfriction with
+  footing (#313/#258/#240, 7d93e2df; `matter.body_friction` and `matter.bearing_lock` both off by default; re-pin of
+  LOOSE_TANK_HASH proven masks-only), figure2 at c22a4e69 (#300, ec1c5e1e/5e68e1b6). Gate 426/0/7.
+- Known misses on train: machine-check Tank 1 top speed 5.1 vs 5.33 either way (#292 flake); scoop-check carry-loss
+  and lands-below noisy, tip and torque pass some runs (#311 boom torque untaken, #308 nose-over); bearing/plate
+  creeps 0.0244 m/s (#258, normal stress, not friction); characters-check x2.5 sand walk 0.48-0.60 of 0.7 since
+  traction's ramped pit floor (#285; old pit restored reads 0.69).
+- **In flight: figure3 agent on branch figure2 (44f738c7 ahead of master)**: x10 jump from sand fixed (0.276 ->
+  0.453 m, push split by the pose it was measured on), x10 weight share 1.000, figure2-check 47/11. Held from train:
+  characters-check x1 15/4 (struck figure peak 0); agent is recording why. Plan: docs/plans/figure2.md.
+- Next: land figure3 once x1 is explained; sand walk (self-dug trench; and whether the check should walk deep sand);
+  #315 (pour.wgsl applies only the first impulse rect, shared with tanks); #311 boom torque; #308.
+- Waiting on Robin: body_friction on by default (needs bands + tank checks with it on, and a budget); crew-figures
+  idea; #291 rpg size; #289 juice look; twinpeaks look; #221 vs ADR 0108; gels scale; #255; wisp ember.
+
+## Earlier (7 Nov, night): train stage 1 on master at 0d00e29c; stage 2 agents running
 
 Robin, 7 Nov: finish and merge everything in flight, wetting and grains first. Standing OK to merge after verification.
 
@@ -52,7 +74,7 @@ on `objects` or on its own branch (bodyvisc #209 works in the same area). 1c's r
 
 The master-level status below is inherited context, not the state of the objects job.
 
-## Now (6 Nov, 11:45): Codex stopped at its limit; eight branches in flight, week at 4% of a 16% cap
+## Earlier (6 Nov, 11:45): Codex stopped at its limit; eight branches in flight, week at 4% of a 16% cap
 
 - Merged today: palette as a vertical list (#205, d9db992), lodge backdrop (#203, 24a45bf), the one-physical-system
   audit (#208, aa9413a: docs/audits/2026-11-06-one-physical-system.md).
