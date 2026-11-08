@@ -24,6 +24,7 @@ mod materials;
 mod objects;
 mod platforms;
 mod shapes;
+mod sprayer;
 mod strike;
 mod tank;
 
@@ -68,6 +69,8 @@ pub struct GpuView {
     game: jp_play::game::Game,
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
+    /// The streams' set widths and books (sprayer.rs, pixel-game-4#191).
+    sprays: sprayer::Sprays,
 }
 
 #[wasm_bindgen]
@@ -363,6 +366,7 @@ impl GpuView {
             holds: Default::default(),
             game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
+            sprays: Default::default(),
         })
     }
 

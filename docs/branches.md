@@ -1375,3 +1375,14 @@ units, not a 196 m/s body. A free body takes no more than two free masses share 
 momentum goes to its pixel, a body is weighed when made. The duel on cpu-loop with this merged runs past 30 s, fastest
 body 7.99 m/s. Guard, max_speed, caps and bands untouched. Plan: docs/plans/chipfix.md. Follow-ups #305 (debris
 share), #306 (blast on light bodies).
+
+## sprayer
+
+#191, ADR 0115: a lava sprayer, from `weaponscale` (merges after it). Hold fire for a narrow lava stream at a set
+power and width: [ ] (pad d-pad left/right) set the width 1 to 8 px, - = the power, the readout gives width, kg/s and
+N. On the tank it is slot 4; in the weapons tool (X, click to place a turret) it is 0. Flow, speed and width follow
+ADR 0110 (flow k^2.5, force k^3, reach the same px). A stream now starts two solver cells clear of the muzzle: from a
+pixel out the projection dragged it to 61% of its speed against the body's faces, so it reached about 60% of the
+drag-free range (hoses too). tools/sprayer-check.mjs: mass put out within a row of the set flow, reach within 1.5% of
+the law, at x1, x2.5 and x10. Try https://pixel-game-4.projects.localhost/b/sprayer/?start=empty&scale=2.5 .
+Plan: docs/plans/sprayer.md.

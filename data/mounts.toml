@@ -46,6 +46,7 @@ row = "stream"
 material = "lava"
 speed_m_s = 6.0
 width_px = 3
+width_max_px = 8
 magazine = 0
 reload_s = 0.0
 source = "Game choice (pixel-game-4#191, #265): a lava sprayer, 3 px wide at 6 m/s at the reference pixel (9.5 m/s at x2.5, 19 m/s at x10, the same arc in pixels)"
@@ -133,6 +134,17 @@ magazine = 1
 reload_s = 2.0
 source = "Game choice (pixel-game-4#265): about 120 pixels of water a shot, a lob of 2.4 m at the reference pixel and 9.5 m/s at the game's x2.5 (the same arc in pixels); 2 s between clumps"
 
+[[host.weapon]]
+name = "lava sprayer"
+row = "stream"
+material = "lava"
+speed_m_s = 6.0
+width_px = 3
+width_max_px = 8
+magazine = 0
+reload_s = 0.0
+source = "Game choice (pixel-game-4#191): the tank's lava sprayer on the weapons tool, 1 to 8 px wide, 3 by default, at 6 m/s at the reference pixel; appended so the rows above keep their slots"
+
 [[host]]
 kind = "range"
 source = "Test range (tools/mounted.mjs): the placed turret with its lay limits widened so a check can fire steeper than the game turret lays (the old cursor tool fired at any angle). Not placed by the game; only a check asks for it. Loadout as the turret's"
@@ -200,6 +212,17 @@ blob_kg = 0.4
 magazine = 1
 reload_s = 2.0
 source = "Game choice (pixel-game-4#265): about 120 pixels of water a shot, a lob of 2.4 m at the reference pixel and 9.5 m/s at the game's x2.5 (the same arc in pixels); 2 s between clumps"
+
+[[host.weapon]]
+name = "lava sprayer"
+row = "stream"
+material = "lava"
+speed_m_s = 6.0
+width_px = 3
+width_max_px = 8
+magazine = 0
+reload_s = 0.0
+source = "Game choice (pixel-game-4#191): the tank's lava sprayer on the weapons tool, 1 to 8 px wide, 3 by default, at 6 m/s at the reference pixel; appended so the rows above keep their slots"
 
 [[host]]
 kind = "figure"

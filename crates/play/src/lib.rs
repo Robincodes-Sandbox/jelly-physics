@@ -27,6 +27,7 @@ pub mod preview;
 pub mod rng;
 pub mod rocket;
 pub mod search;
+pub mod sprayer;
 
 pub use flight::{Flight, Flown, Nade, Round};
 pub use guns::{TOY_DRAWN_AT, toy_factor};
