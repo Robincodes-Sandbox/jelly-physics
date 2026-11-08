@@ -38,6 +38,7 @@ const APEX_BAND = 0.15;
 const GETUP_BAND = 0.1;
 // How long a figure let go mid-stride has to come to a stand, s: two strides at the toy walk.
 const STOP_S = 1.5;
+const WALKBACK_S = 40; // timeout for walking clear of the knock's line of fire
 
 const browser = await chromium.launch({
   channel: 'chromium',
@@ -182,10 +183,12 @@ try {
   // The walker can cross the pit onto the knock's flat (at x1 it stands at 334, between the shooter and the struck
   // figure, and takes the round). Walk it back left of the shooter by a body's height before the knock.
   const clearOf = STRUCK_AT - SHOOTER_GAP_PX;
+  let walkStart = 0, t0;
   let back = (await series(walker, (await mark()) - 1)).at(-1);
   if (back && back.feet[0] > clearOf - back.heightPx) {
     await page.keyboard.down('a');
-    for (let k = 0; k < 80 && back && back.feet[0] > clearOf - back.heightPx; k++) {
+    walkStart = Date.now(); t0 = back?.feet[0];
+    for (let k = 0; k < WALKBACK_S * 10 && back && back.feet[0] > clearOf - back.heightPx; k++) {
       await wait(100);
       back = (await series(walker, (await mark()) - 1)).at(-1);
     }
@@ -195,7 +198,7 @@ try {
       back = (await series(walker, (await mark()) - 1)).at(-1);
     }
   }
-  record.clear = back && { x: round(back.feet[0], 1), clear_of: clearOf, state: back.state };
+  record.clear = back && { x: round(back.feet[0], 1), from_x: round(t0 ?? back.feet[0], 1), clear_of: clearOf, limit: round(clearOf - back.heightPx, 1), state: back.state, walked_s: round((Date.now() - walkStart) / 1000, 1) };
   check('the walker stands clear of the knock\'s line of fire', back && back.feet[0] < clearOf - back.heightPx && back.state === 'stand', record.clear);
 
   // The knock: a figure on the rock, and a fourth to its left firing its pistol at it, driven from the page by the
@@ -203,8 +206,11 @@ try {
   const struck = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, -1, false), [STRUCK_AT, frame[1] + frame[3] * 0.9]);
   await wait(800);
   const target = (await series(struck, (await mark()) - 1)).at(-1);
+  knock: {
   const shooter = await page.evaluate(([x, y]) => jpCharacters.spawn(x, y, 1, true), [STRUCK_AT - SHOOTER_GAP_PX, frame[1] + frame[3] * 0.9]);
-  check('a shooter is put down and driven', struck >= 0 && shooter >= 0, { struck, shooter });
+  const placed = struck >= 0 && shooter >= 0 && !!target?.feet;
+  check('a shooter is put down and driven', placed, { struck, shooter, target: !!target?.feet });
+  if (!placed) break knock;
   await wait(800);
   const chest = toPage(target.feet[0], target.feet[1] + target.heightPx * 0.6);
   await page.mouse.move(chest[0], chest[1]);
@@ -248,6 +254,7 @@ try {
   const recoil = await page.evaluate((id) => globalThis.jpFigure2?.world(id), shooter);
   record.recoil = recoil && { recoil_ns: [round(recoil.recoilX), round(recoil.recoilY)], states: (await series(shooter, from)).map((f) => f.state).filter((st, i, a) => st !== a[i - 1]) };
   check('the shooter takes the recoil, back along its aim', !!recoil && recoil.recoilX < 0, record.recoil);
+  }
 
   check('no page errors', errors.length === 0, errors.slice(0, 3));
 } catch (e) {
