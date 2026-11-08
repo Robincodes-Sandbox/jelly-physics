@@ -6,7 +6,8 @@
 //! without the bearing lock and the grains' friction on the body (`FRICTION=0|1` that alone); `PARK=s` and `DRIVE=s` the phases' lengths (20, 10);
 //! `STATIONS=1` the matter's push on each station every half second against its share of the weight. `PLATE=w,h` a
 //! steel plate w x h px set on the sand in the tank's place, never driven: the bearing cases' body on this bed;
-//! `ECCENTRIC=f,d` with it a steady downward push of f times its weight d px right of its middle.
+//! `ECCENTRIC=f,d` with it a steady downward push of f times its weight d px right of its middle. `SLIDE=v` the plate
+//! launched along the bed at v m/s: how far it slides against Coulomb's v^2 / (2 g tan(phi)) for the sand (#313).
 
 use jp_gpu::{Input, Live};
 use jp_harness::bodies::Coupling;
@@ -154,7 +155,9 @@ fn plate_run(sim: &mut Sim, live: &mut Live, coupling: &mut Coupling, (w, h): (i
     let y0 = (surface / px).round() as i32;
     let x0 = WALL + AT - w / 2;
     let rect = PixelRect { x0, y0, x1: x0 + w, y1: y0 + h };
-    let c = vec![Command::Body { material: steel, rect, launch: Default::default() }];
+    let slide: f32 = env("SLIDE", 0.0);
+    let launch = jp_sim::Launch { vx_m_s: slide, ..Default::default() };
+    let c = vec![Command::Body { material: steel, rect, launch }];
     sim.advance_with(&c, |_, _, _, _| Ok::<_, String>(Default::default())).unwrap();
     let id = sim.bodies.iter().next().map(|(b, _)| b.id).expect("plate");
     let q = 7850.0 * sim.settings.gravity_m_s2 * h as f32 * px;
@@ -174,6 +177,10 @@ fn plate_run(sim: &mut Sim, live: &mut Live, coupling: &mut Coupling, (w, h): (i
     let dt = 1.0 / hz as f32;
     let park: f32 = env("PARK", 20.0);
     let (mut rows, mut t) = (Vec::new(), 0u32);
+    let start_x = sim.bodies.get(id).map_or(f32::NAN, |(_, p)| p.x_m);
+    // The sand's Coulomb friction on the plate's base: tan(phi), the corner rows' law against a wall (friction.wgsl).
+    let mu = sim.table.get(sim.table.id("sand").expect("sand")).map_or(f32::NAN, |m| (m.friction_angle_deg * jp_base::dmath::DEG).tan());
+    let mut stopped: Option<(f32, f32)> = None;
     while (t as f32) * dt < park {
         if let Some((at, f)) = ecc {
             sim.bodies.add_force(id, at, f);
@@ -188,7 +195,16 @@ fn plate_run(sim: &mut Sim, live: &mut Live, coupling: &mut Coupling, (w, h): (i
             let (f, hd, n) = live.matter.lock_reading().unwrap_or((0, 0, 0));
             println!("{:.1}\t0\t{sink:.4}\t{v:.4}\t{:.3}\t{:.2}\t{f}\t{hd}\t{n}\t{:+.2}", t as f32 * dt, p.x_m, live.vmax, 1000.0 * p.sin.atan2(p.cos));
             rows.push((t as f32 * dt, false, sink, v, p.x_m));
+            if slide > 0.0 && stopped.is_none() && p.vx_m_s.abs() < 0.01 {
+                stopped = Some((t as f32 * dt, p.x_m - start_x));
+            }
         }
+    }
+    if slide > 0.0 {
+        let coulomb = slide * slide / (2.0 * sim.settings.gravity_m_s2 * mu);
+        let end = rows.last().map_or(f32::NAN, |r| r.4) - start_x;
+        let (ts, d) = stopped.map_or((f32::NAN, end), |s| s);
+        println!("= slide: v0 {slide} m/s, mu {mu:.3}, stopped at {ts:.1} s after {d:.3} m (at the end {end:.3} m), Coulomb {coulomb:.3} m, ratio {:.2}", d / coulomb);
     }
     summary(&rows, park, park);
 }
