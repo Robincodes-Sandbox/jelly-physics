@@ -36,7 +36,8 @@ impl GpuView {
 
     /// The machines in the world as JSON, for the page and the checks: id, the intent, the drive's pull, N, each
     /// wheel's turn on the chassis, rad/s, each weld's load, N, how many welds and how many broken, and the arm's
-    /// ordered and actual angles, degrees (null without an arm).
+    /// ordered and actual angles, degrees (null without an arm), the body ids of the parts whose welds broke, and the
+    /// wheels' grip on loose ground last tick, N (ADR 0114).
     pub fn machines(&self) -> String {
         let num = |q: f32| if q.is_finite() { q } else { 0.0 };
         let list = |v: &[f32], d: usize| v.iter().map(|q| format!("{:.d$}", num(*q))).collect::<Vec<_>>().join(",");
@@ -50,7 +51,7 @@ impl GpuView {
                 let arm = m.arm.map_or("null".into(), |(o, a)| format!("[{:.3},{:.3}]", num(o).to_degrees(), num(a).to_degrees()));
                 let lay_to = m.intent.lay_to.map_or("null".into(), |q| format!("{:.3}", num(q).to_degrees()));
                 Some(format!(
-                    "{{\"id\":{},\"kind\":\"{}\",\"throttle\":{:.3},\"lay\":{:.3},\"lay_to\":{lay_to},\"pull_n\":{:.0},\"wheels\":[{}],\"weld_n\":[{}],\"welds\":{},\"broken\":{},\"arm\":{arm}}}",
+                    "{{\"id\":{},\"kind\":\"{}\",\"throttle\":{:.3},\"lay\":{:.3},\"lay_to\":{lay_to},\"pull_n\":{:.0},\"wheels\":[{}],\"weld_n\":[{}],\"welds\":{},\"broken\":{},\"arm\":{arm},\"freed\":[{}],\"grip_n\":{:.0}}}",
                     v.id,
                     v.kind,
                     num(m.intent.throttle),
@@ -59,7 +60,9 @@ impl GpuView {
                     list(&m.wheel_rad_s, 3),
                     list(&m.weld_n, 0),
                     m.welds,
-                    m.broken
+                    m.broken,
+                    m.freed.iter().map(u32::to_string).collect::<Vec<_>>().join(","),
+                    num(v.loose_t_n)
                 ))
             })
             .collect();

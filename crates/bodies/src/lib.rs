@@ -8,6 +8,9 @@ mod driven_tests;
 mod edit;
 mod hit;
 mod late;
+mod loose;
+#[cfg(test)]
+mod loose_tests;
 mod machine;
 mod machine_build;
 mod machine_drive;
@@ -15,6 +18,7 @@ mod machine_drive;
 mod machine_tests;
 mod machine_tyre;
 mod mask;
+mod parting;
 mod puppet;
 #[cfg(test)]
 mod rolling_tests;
@@ -122,7 +126,8 @@ pub struct Bodies {
     /// Driven machines (vehicle.rs): each one's parts, its track colliders' belts, and loose-ground traction to push.
     vehicles: Vec<vehicle::Vehicle>,
     belts: HashMap<ColliderHandle, vehicle::Belt>,
-    pending: Vec<(u32, [f32; 2])>,
+    /// Grip on loose ground to push before the next step (loose.rs): part id, force N, torque N m.
+    pending: Vec<(u32, [f32; 2], f32)>,
     /// Machines (machine.rs, pixel-game-4#272): each one's wheels, welds and intent, and the hosts laid to an angle.
     machines: Vec<machine_drive::Machine>,
     lay_to: HashMap<u32, f32>,

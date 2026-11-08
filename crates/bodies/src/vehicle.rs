@@ -134,7 +134,7 @@ const SHOE_H: f32 = 0.10;
 /// The radius the shoe's contact shape is rounded to at each end, m: above a pixel at x10, so a one-pixel riser meets a
 /// curve and the track climbs it. ESTIMATE, standing for the articulation of the links between road wheels.
 const SHOE_END: f32 = 0.2;
-const PITCH: f32 = 0.70;
+pub(crate) const PITCH: f32 = 0.70;
 const STATIONS: usize = 7;
 const FIRST_X: f32 = 1.6;
 const CLEARANCE: f32 = 0.48;
@@ -155,9 +155,6 @@ const BUMP: f32 = 0.30;
 const RUN_LOW: f32 = SHOE_H + 0.12;
 /// The least speed the engine's force is taken at, m/s: below it the force is Coulomb's to give, not the power's.
 pub(crate) const V_FLOOR: f64 = 0.1;
-/// Grain layer under a shoe that takes a loose-ground reaction, pixels deep. ESTIMATE: the shear band under a track
-/// is a few grain-scale cells; two pixels.
-const LAYER_PX: f32 = 2.0;
 
 /// What one vehicle is made of and what it is told.
 #[derive(Clone, Debug)]
@@ -641,56 +638,6 @@ impl Bodies {
         true
     }
 
-    /// The matter's push on each station this tick, N, as the GPU measured it (body id, force): the traction on
-    /// loose ground follows from it. Returns the reactions for the grains under the shoes.
-    pub fn loose_ground(&mut self, pushes: &[(u32, [f32; 2])], dt: f32, s: f32, grain_kg_m3: f32) -> Vec<Reaction> {
-        let mut out = Vec::new();
-        let poses: HashMap<u32, Pose> = self.iter().map(|(b, p)| (b.id, p)).collect();
-        for vi in 0..self.vehicles.len() {
-            let v = &self.vehicles[vi];
-            let Some(hull) = poses.get(&v.hull).copied() else { continue };
-            let fwd = [v.facing * hull.cos, v.facing * hull.sin];
-            let up = [-hull.sin, hull.cos];
-            let mut loads = Vec::new();
-            for &st in &v.stations {
-                let Some(f) = pushes.iter().find(|p| p.0 == st).map(|p| p.1) else { continue };
-                let n = f[0] * up[0] + f[1] * up[1];
-                if n > 0.0 && !self.touches_ground(st) {
-                    loads.push((st, n));
-                }
-            }
-            let v = &mut self.vehicles[vi];
-            v.loose_n = loads.clone();
-            v.loose_t_n = 0.0;
-            let total: f32 = loads.iter().map(|l| l.1).sum();
-            if total <= 0.0 {
-                continue;
-            }
-            let (target, cap) = drive_law(v, hull.vx_m_s.hypot(hull.vy_m_s), total + v.rock_n);
-            let Some(spec) = v.spec else { continue };
-            let mass = (spec.mass_kg * v.share) as f32;
-            let vf = hull.vx_m_s * fwd[0] + hull.vy_m_s * fwd[1];
-            // Deadbeat: the force that would bring the slice to the belt's speed this tick, shared by the loads.
-            let need = mass * (target - vf) / dt * total / (total + v.rock_n);
-            // ESTIMATE: loose ground's Coulomb friction is sand's, tan 33 degrees (the GPU's push carries no material).
-            let mu = tan(33.0 * DEG);
-            for (st, n) in loads {
-                let t = (need * n / total).clamp(-mu.min(cap) * n, mu.min(cap) * n);
-                v.loose_t_n += t;
-                let Some(p) = poses.get(&st) else { continue };
-                let force = [fwd[0] * t, fwd[1] * t];
-                // Under the shoe: the station's frame origin is its mask's bottom-left corner.
-                let pitch = PITCH * spec.k;
-                let (x0, x1) = (p.x_m.min(p.x_m + pitch * p.cos), p.x_m.max(p.x_m + pitch * p.cos));
-                let (y1, y0) = (p.y_m + pitch * p.sin.max(0.0) + s * 0.5, p.y_m - LAYER_PX * s);
-                let layer_kg = grain_kg_m3 * (x1 - x0) * (y1 - y0) * s;
-                out.push(Reaction { rect_m: [x0, y0, x1, y1], dv_m_s: [-force[0] * dt / layer_kg, -force[1] * dt / layer_kg] });
-                self.pending.push((st, force));
-            }
-        }
-        out
-    }
-
     /// For the record: each contact of a vehicle's parts as (part id, collider index on the part, world point, normal
     /// out of the part, normal impulse N s), and each station's height above the hull frame, m.
     pub fn track_contacts(&self, vehicle: u32) -> (Vec<TrackContact>, Vec<f32>) {
@@ -721,13 +668,6 @@ impl Bodies {
         (out, heights)
     }
 
-    /// Whether a part has a rapier contact with anything outside its vehicle.
-    fn touches_ground(&self, part: u32) -> bool {
-        let Some(b) = self.bodies.iter().find(|b| b.id == part) else { return false };
-        let Some(rb) = self.world.bodies.get(b.handle) else { return false };
-        rb.colliders().iter().any(|c| self.world.narrow_phase.contact_pairs_with(*c).any(|p| p.has_any_active_contact()))
-    }
-
     /// Before a rigid step: drop vehicles whose hull is gone, set the belts from each drive, push the loose-ground
     /// traction, and move each gun's ordered elevation.
     pub(crate) fn drive_vehicles(&mut self, dt: f32) {
@@ -735,10 +675,14 @@ impl Bodies {
         for id in alive {
             self.remove_vehicle(id);
         }
-        for (id, f) in std::mem::take(&mut self.pending) {
+        for (id, f, torque) in std::mem::take(&mut self.pending) {
             let Some(b) = self.bodies.iter().find(|b| b.id == id) else { continue };
             if let Some(rb) = self.world.bodies.get_mut(b.handle) {
                 rb.add_force(Vector::new(f[0], f[1]), true);
+                // A wheel's grip acts at its rim (loose.rs): the same force, and its torque about the axle.
+                if torque != 0.0 {
+                    rb.add_torque(torque, true);
+                }
                 self.forced.push(b.handle);
             }
         }
@@ -804,7 +748,7 @@ impl Bodies {
 /// moving `speed` m/s. On the throttle: eta P / max(speed, V_FLOOR), at most the lowest gear's pull, less rolling
 /// resistance, over the load; the power is taken over the hull's whole speed, since a track pulling the tank up a face
 /// does work too. Off the throttle: the brakes hold the belt to the hull, no cap past Coulomb's.
-fn drive_law(v: &Vehicle, speed: f32, load_n: f32) -> (f32, f32) {
+pub(crate) fn drive_law(v: &Vehicle, speed: f32, load_n: f32) -> (f32, f32) {
     let Some(sp) = v.spec else { return (0.0, f32::INFINITY) };
     if v.throttle == 0.0 {
         return (0.0, f32::INFINITY);
