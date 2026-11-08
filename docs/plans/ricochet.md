@@ -25,11 +25,16 @@ took 14.06 N s, two rooms.
 
 ## Fix
 
-(in progress)
+`Round::knocked` (flight.rs): the driven bodies a round has knocked, empty until it meets one. In `hits.rs meet`, a
+driven body that takes from the round is added to it; met again, by a ricochet or any other path, it takes nothing
+(`body_impulse` is not called) and the world takes what the round loses, as with a fixed body (`Met::taken` false).
+The hit law is untouched: the round still stops, turns or bores as before, and its momentum is exact (the test checks
+lost + kept = had). Only driven bodies are recorded, so tanks, turrets and loose bodies are untouched. A Vec, empty
+and unallocated for every round that meets no puppet. ADR 0118, second addendum.
 
 ## Status
 
 - [x] test, failing before the fix (14.06 N s against a room of 7.03)
-- [ ] fix
+- [x] fix: the test passes, the puppet takes one room (7.03 N s), the later meeting goes to the world
 - [ ] characters-check x2.5, six runs
 - [ ] gate, build-web, branch viewer, light set

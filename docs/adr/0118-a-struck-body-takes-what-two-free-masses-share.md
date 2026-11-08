@@ -79,3 +79,14 @@ flew on at 55.6 m/s (a puppet lodges nothing) and met the puppet again the next 
 figure was knocked twice. So, as "fixed and driven bodies are unchanged" meant, a driven body (`Matter::body_driven`,
 `Body::driven`) is not cut: the round stops in it, the puppet keeps its room and the world the rest. Test:
 `hits_tests/figure.rs`.
+
+## Addendum, 2026-11-08: a driven body takes from a round once (ricochet, pixel-game-4#316)
+
+Not cutting a driven body closed the fly-through, not the ricochet. A puppet's room is fresh every take (the figure
+takes once a tick), and a round turned off a puppet can be turned back into it: figure3 recorded the x2.5 pistol
+round glancing off a face whose normal points down and left at (339.6, 43.4), down into the figure's legs the next
+tick, and a peak knock of 6.28 m/s against knock_max 6. So a round carries the driven bodies it has knocked
+(`Round::knocked`, pushed when one takes from it); met again by any path, such a body takes nothing and the world
+takes what the round loses, as to a fixed body. The hit law (stop, turn, bore) is unchanged and the momentum exact.
+Test: `hits_tests/figure.rs a_pistol_round_ricocheting_into_a_figure_fills_its_room_once` (two rooms, 14.06 N s,
+before).
