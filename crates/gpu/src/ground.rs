@@ -11,9 +11,14 @@ pub(crate) struct Ground {
     pub px: Vec<u32>,
     /// The same pixels: a body's slot plus 2 where it stands, else 0.
     pub body: Vec<u32>,
+    /// The same pixels: the mass of the body standing there, kg, else 0 (`body_load`, ADR 0119).
+    pub kg: Vec<f32>,
     pub w: usize,
     pub solid: wgpu::Buffer,
     pub solid_pxb: wgpu::Buffer,
+    /// Where each body cell's mass per area goes, kg/m2 (friction.wgsl `load_at`): the friction rows, the byte offset
+    /// and one over a cell's area in the slice, h s; none with `body_load` off.
+    pub load: Option<(wgpu::Buffer, u64, f32)>,
 }
 
 /// A cell is solid when at least two of its four pixels are.
@@ -42,6 +47,13 @@ impl Ground {
         if b.iter().filter(|v| **v != 0).count() >= 2 { b.into_iter().max().unwrap_or(0) } else { 0 }
     }
 
+    /// The mass of the body pixels in cell (i, j), kg: all of them, so that a body's whole mass reaches the columns
+    /// whichever cells its edge pixels fall in.
+    fn body_mass(&self, i: usize, j: usize) -> f32 {
+        let k = [2 * j * self.w + 2 * i, 2 * j * self.w + 2 * i + 1, (2 * j + 1) * self.w + 2 * i, (2 * j + 1) * self.w + 2 * i + 1];
+        k.iter().map(|&k| if self.px[k] == 0 { self.kg[k] } else { 0.0 }).sum()
+    }
+
     /// Uploads box pixel rows r0..r1 by columns c0..c1, and the cells they fall in.
     pub fn upload(&self, q: &wgpu::Queue, r0: usize, r1: usize, c0: usize, c1: usize) {
         let (r1, c1) = (r1.min(self.rows()), c1.min(self.w));
@@ -57,6 +69,10 @@ impl Ground {
         for j in r0 / 2..r1.div_ceil(2).min(ny) {
             let row: Vec<u32> = (i0..i1).map(|i| self.cell_at(i, j)).collect();
             q.write_buffer(&self.solid, 4 * (j * nx + i0) as u64, bytemuck::cast_slice(&row));
+            if let Some((buf, at, per_area)) = &self.load {
+                let mass: Vec<f32> = (i0..i1).map(|i| self.body_mass(i, j) * per_area).collect();
+                q.write_buffer(buf, at + 4 * (j * nx + i0) as u64, bytemuck::cast_slice(&mass));
+            }
         }
     }
 }

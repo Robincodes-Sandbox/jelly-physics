@@ -238,6 +238,23 @@ pub struct MatterSettings {
     pub jam_stress_pa: f32,
     #[serde(default = "jam_speed")]
     pub jam_speed_m_s: f32,
+    /// A body's weight in the grains' weight above (ADR 0119, from ADR 0105 on `bearing`), GPU only: the column passes
+    /// through a body's cells and adds its mass, so the grains under a footing take its load as confining stress, and
+    /// marks the grain cells it carries a body's weight through. Off: the column starts again under any solid.
+    #[serde(default)]
+    pub body_load: bool,
+    /// The grains' friction stress on bodies (ADR 0119, from ADR 0105), GPU only: the rows' impulses on a body's faces,
+    /// which they hold at the body's velocity, become the body's push as the projection's pressure does. Off: pressure
+    /// alone.
+    #[serde(default)]
+    pub body_friction: bool,
+    /// The bearing lock (ADR 0119, docs/plans/bearing-rethink.md on `bearing`), GPU only, with `body_load`: the grain
+    /// cells under a footing whose mean load is within Terzaghi's strip capacity at its base (width, embedment, the
+    /// grains' friction, cohesion and weight) are held still, the faces round them out of the projection, so a body
+    /// stops on them in the coupled solve as on terrain. Above the capacity nothing locks and the body sinks until
+    /// embedment holds it. With no body nothing changes.
+    #[serde(default)]
+    pub bearing_lock: bool,
     pub pcg_tolerance: f32,
     pub pcg_max_iterations: u32,
     pub multigrid_sweeps: u32,

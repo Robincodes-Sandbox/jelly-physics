@@ -20,6 +20,9 @@ struct Body {
 // Per body, summed over a tick's substeps: force x and y, N, and torque about the centre, N m, in fixed point; and
 // the count of wet faces, a matter cell beside a body cell, for the liquid it carries.
 @group(0) @binding(9) var<storage, read_write> forces: array<atomic<i32>>;
+// The grains' friction impulses (friction.wgsl `acc`): cell rows, corner rows, their substep, then each cell's isotropic
+// correction (ADR 0097).
+@group(0) @binding(10) var<storage, read_write> acc: array<f32>;
 
 // Fixed point for the force sums: units per newton.
 const FN: f32 = 1024.0;
@@ -125,4 +128,56 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     p.x = o + (vec2<f32>(vec2<i32>(x, y) + best) + fract((p.x - o) / P.s + turn)) * P.s;
     p.v = point_v(word - 2u, p.x);
     parts[k] = p;
+}
+
+// The kept impulse of the cell row at (i, j) as it moves a u face (side 0) or a v face (side 1), with the cell's
+// isotropic correction as friction.wgsl `apply` adds it; 0 for a cell that isn't matter. And of the corner row at (i, j).
+fn cell_row(i: i32, j: i32, side: u32) -> f32 {
+    if (i < 0 || j < 0 || i >= i32(P.nx) || j >= i32(P.ny)) { return 0.0; }
+    let c = u32(j) * P.nx + u32(i);
+    let p = acc[P.ncell + (P.nx + 1u) * (P.ny + 1u) + 1u + c];
+    return select(0.0, acc[c] + select(-p, p, side == 1u), kind[c] == MATTER);
+}
+fn corner_row(i: i32, j: i32) -> f32 {
+    if (i < 0 || j < 0 || i > i32(P.nx) || j > i32(P.ny)) { return 0.0; }
+    return acc[P.ncell + u32(j) * (P.nx + 1u) + u32(i)];
+}
+
+// After `force` (`body_friction`, ADR 0119): the grains' friction stress on every body face, from the last substep's
+// rows as the warm start keeps them. A row moves its free faces by -c dp / rho; a body face it cannot move takes the
+// same push as a force, -sum(c lambda) h / dt over the face's area h s along its axis, the rows' signs as friction.wgsl
+// `row`.
+@compute @workgroup_size(256)
+fn react(@builtin(global_invocation_id) id: vec3<u32>) {
+    let f = idx(id);
+    if (f >= nu() + nv()) { return; }
+    let nn = (P.nx + 1u) * (P.ny + 1u);
+    let dk = acc[P.ncell + nn];
+    if (!(dk > 0.0)) { return; }
+    var i1: i32; var j1: i32; var i0: i32; var j0: i32; var at: vec2<f32>;
+    let u = f < nu();
+    if (u) {
+        i1 = i32(f % (P.nx + 1u)); j1 = i32(f / (P.nx + 1u)); i0 = i1 - 1; j0 = j1;
+        at = vec2<f32>(f32(i1), f32(j1) + 0.5);
+    } else {
+        let e = f - nu();
+        i1 = i32(e % P.nx); j1 = i32(e / P.nx); i0 = i1; j0 = j1 - 1;
+        at = vec2<f32>(f32(i1) + 0.5, f32(j1));
+    }
+    let a = cell_word(i0, j0); let b = cell_word(i1, j1);
+    var slot = 0u;
+    if (a >= 2u && b == 0u) { slot = a - 2u; } else if (b >= 2u && a == 0u) { slot = b - 2u; } else { return; }
+    var lam: f32;
+    if (u) {
+        lam = cell_row(i0, j0, 0u) - cell_row(i1, j1, 0u) + corner_row(i1, j1) - corner_row(i1, j1 + 1);
+    } else {
+        lam = -cell_row(i0, j0, 1u) + cell_row(i1, j1, 1u) + corner_row(i1, j1) - corner_row(i1 + 1, j1);
+    }
+    if (lam == 0.0) { return; }
+    let push = -lam * P.h / dk * P.h * P.s;
+    let fv = select(vec2<f32>(0.0, push), vec2<f32>(push, 0.0), u);
+    let r = vec2<f32>(P.ox, P.oy) + at * P.h - bodies[slot].com;
+    atomicAdd(&forces[4u * slot], i32(round(fv.x * FN)));
+    atomicAdd(&forces[4u * slot + 1u], i32(round(fv.y * FN)));
+    atomicAdd(&forces[4u * slot + 2u], i32(round((r.x * fv.y - r.y * fv.x) * FN)));
 }

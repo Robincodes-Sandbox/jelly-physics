@@ -64,6 +64,9 @@ pub(crate) struct Bufs<'a> {
     pub q: &'a wgpu::Buffer,
     pub parts: &'a wgpu::Buffer,
     pub kind: &'a wgpu::Buffer,
+    /// The grains' friction impulses (friction.rs `Kept::acc`), for their push on bodies (`body_friction`, ADR 0119);
+    /// none for off.
+    pub acc: Option<&'a wgpu::Buffer>,
 }
 
 pub(crate) struct GpuBodies {
@@ -119,8 +122,11 @@ pub(crate) fn ops(
     let hist = gpu.storage("body pushes", (16 * HIST * MAX_BODIES) as u64);
     let state = gpu.storage("body state", 16);
     let (couple_args, shared_args) = (gpu.indirect_args("couple args"), gpu.indirect_args("shared args"));
-    let m = gpu.module("bodies", include_str!("shaders/bodies.wgsl"), 8);
-    let bind = gpu.bind(&m, Cfg { a: rho_ref.to_bits(), ..cfg }, params, &[b.solid, b.solid_px, b.vel, b.x, b.parts, b.kind, &table, &forces]);
+    let m = gpu.module("bodies", include_str!("shaders/bodies.wgsl"), 9);
+    // friction.wgsl's `acc`: cell rows, corner rows, their substep, the cells' isotropic correction.
+    let blank = gpu.storage("no friction impulses", 4 * u64::from(2 * nc + (nx + 1) * (ny + 1) + 1));
+    let acc = b.acc.unwrap_or(&blank);
+    let bind = gpu.bind(&m, Cfg { a: rho_ref.to_bits(), ..cfg }, params, &[b.solid, b.solid_px, b.vel, b.x, b.parts, b.kind, &table, &forces, acc]);
     let op = |gpu: &mut Gpu, name: &str, n: u32| Op { pipe: gpu.pipe(&m, name), bind, groups: groups(n) };
     let face = op(gpu, "faces", nf);
     let force = op(gpu, "force", nc);
@@ -138,7 +144,10 @@ pub(crate) fn ops(
     let each = |gpu: &mut Gpu, name: &str| Op { pipe: gpu.pipe(&cm, name), bind: on_dq, groups: groups(MAX_BODIES as u32) };
     let faces = vec![each(gpu, "fall"), face];
     let kick = each(gpu, "kick");
-    let solved = vec![force, kick, face];
+    let mut solved = vec![force, kick, face];
+    if b.acc.is_some() {
+        solved.insert(1, op(gpu, "react", nf));
+    }
     let (open, close) = (each(gpu, "tick_open"), each(gpu, "tick_close"));
     let zero = zero(gpu, &forces, words);
     GpuBodies {

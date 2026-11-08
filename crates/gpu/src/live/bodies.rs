@@ -155,6 +155,7 @@ impl Live {
             }
             for &i in &s.pixels {
                 g.body[i] = 0;
+                g.kg[i] = 0.0;
             }
             for &c in &s.looked {
                 st.colours[c] = None;
@@ -180,6 +181,9 @@ impl Live {
             let rect = [r[0].clamp(lo_x, hi_x), r[1].clamp(lo_y, hi_y), r[2].clamp(lo_x, hi_x), r[3].clamp(lo_y, hi_y)];
             slot.rect = rect;
             dirty.push(rect);
+            // Each pixel's share of the mass, so the columns carry the body's mass exactly (ADR 0119).
+            let pixels = b.colours.iter().filter(|c| c.is_some()).count();
+            let per_px = if pixels > 0 && b.mass_kg.is_finite() { b.mass_kg / pixels as f32 } else { 0.0 };
             for y in rect[1]..rect[3] {
                 for x in rect[0]..rect[2] {
                     let (dx, dy) = ((x as f32 + 0.5) * s_m - b.origin_m[0], (y as f32 + 0.5) * s_m - b.origin_m[1]);
@@ -192,6 +196,7 @@ impl Live {
                     if bx >= 0 && by >= 0 && bx < pw && by < ph && g.px[(by * pw + bx) as usize] == 0 {
                         let i = (by * pw + bx) as usize;
                         g.body[i] = k as u32 + 2;
+                        g.kg[i] = per_px;
                         slot.pixels.push(i);
                     }
                     if let Some(c) = look_index(lk, x, y) {
