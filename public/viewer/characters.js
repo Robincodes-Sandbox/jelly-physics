@@ -11,8 +11,6 @@
 import { register, choose, driving } from './control.js';
 import { Mount } from './mount.js';
 
-// The guns a figure carries, by `GpuView::guns` name: the first is in its hand at the start.
-const CARRIED = ['pistol', 'rifle'];
 // Where `?figure=1` puts one, as shares of the box: across from the left, on the step past the left tank; and the
 // height it is dropped from, under the box's top wall.
 const START_AT = [0.18, 0.9];
@@ -75,13 +73,10 @@ class Hand extends Mount {
   }
 }
 
-// The carried guns as mount weapons, from the engine's table.
+// The guns a figure carries, data/mounts.toml's "figure" row (the one the CPU searches): the first is in its hand at
+// the start.
 function weapons(view) {
-  let rows = [];
-  try { rows = JSON.parse(view.guns()); } catch { rows = []; }
-  return CARRIED.map((name) => [name, rows.findIndex((g) => g.name === name)])
-    .filter(([, i]) => i >= 0)
-    .map(([name, index]) => ({ name, row: name, kind: 'gun', index, rate: rows[index].rate, pellets: rows[index].pellets, magazine: 0, reload_s: 0, label: rows[index].label ?? name }));
+  try { return JSON.parse(view.loadout_of('figure')).filter((w) => w.kind === 'gun' && w.index >= 0); } catch { return []; }
 }
 
 // Figure `id`'s state as a host row: feet, the hand as the muzzle, the aim as the bore in degrees from +x.

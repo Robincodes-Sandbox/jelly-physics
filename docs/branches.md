@@ -1278,6 +1278,26 @@ flank) to 0.05/0.01/0.01, slump 68% to 0.7%, 85% asleep against 17%. Sand and gr
 0.2% of g. Merged with master at 0543751 (compaction) and dc98c16: snow with both slumps 15% against 29% with compaction alone. Grains with liquid in or beside them, or still compacting, are not held. Three cases WRONG here pass on master, each a knife edge on master's physics too (numbers in the plan). Settings `jam_*` in `[matter]`; 0 rate
 switches it off. Try https://pixel-game-4.projects.localhost/b/solid/ . Plan: docs/plans/solid.md.
 
+## cpu-loop
+
+#273 and #274, ADR 0111: a controller seam (`Intent` per controllable per tick; `Player` for keys and pad, `Cpu` that
+targets the nearest other team and searches elevation and charge with the engine's own `aim_preview`, with an
+adjustable error) and a turn-based mode beside real time (aim with a limit, fire, settle on body and matter calm with a
+cap, next), health from the parts' mass so a match ends. Any host can be seated; `duel` is the tankfield without the
+turret and the sand pit. cpu-loop-check at 0.4 m error: 29 turns alternating, settles 0.5-2.2 s (none capped), landing
+median 1.59 m, 12 of 29 struck, tank 1 wins at 86 s page time. At 0.3 m a hit throws a 1 px piece to 400 m/s and the
+runaway guard pauses (#295). Headless `cpu_match` test: CPU v CPU to a winner. Try
+https://pixel-game-4.projects.localhost/b/cpu-loop/?start=duel&play=turns&cpu=2 . Plan: docs/plans/cpu-loop.md.
+
+Merged with train at acaa2a83 (machines 0113, characters 0112, weaponscale 0110, shapes, cohesion, wetting), then one
+intent seam for every kind at c623d223 (ADR 0111): `control::Intent`, filled by Player and Cpu, turned on the page into
+each kind's own actuator (`drive`, a machine's `command`, a figure's `character_intent`); the panel offers the turret,
+the Loader and figures to the CPU. Gate 370 passed, 0 failed, 6 ignored; TANK_HASH/TURRET_HASH unmoved; wasm cmp same.
+Checks green: viewer (gpu and gpu=0), pad x3, tank, mount x10 and x2.5, artillery, shapes-drive, machine-check,
+cpu-loop-check (duel at x2.5, scaled weapons: 29 landings, median 1.59 m, 12 struck, tank 1 wins), cpu_match. A CPU
+Loader drives at the nearest enemy and passes; a CPU figure fires its rifle. Open: a figure's health stays 1 (its mass
+is redrawn each tick), so a match against one does not end by knockout.
+
 ## cohesion
 
 Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesive creep (#183 stage 1).

@@ -244,7 +244,7 @@ mod tests {
         let g = guns::builtin().unwrap();
         let h = builtin(&g).unwrap();
         let kinds: Vec<&str> = h.iter().map(|h| h.kind.as_str()).collect();
-        assert_eq!(kinds, ["tank", "turret", "range"]);
+        assert_eq!(kinds, ["tank", "turret", "range", "figure"]);
         let tank: Vec<&str> = h[0].weapon.iter().map(|w| w.row.as_str()).collect();
         assert_eq!(tank, ["rifle", "coax", "micromissile", STREAM, BLOB]);
         assert!(h[0].weapon[0].magazine == 1 && h[0].weapon[0].reload_s == 3.0);
@@ -257,8 +257,9 @@ mod tests {
         let blob = "[[host]]\nkind='x'\nsource=''\n[[host.weapon]]\nname='a'\nrow='blob'\nmagazine=0\nreload_s=0\nsource=''\nmaterial='water'\nspeed_m_s=5";
         assert!(parse(blob, &g).is_err(), "a blob with no mass");
         assert!(parse(&format!("{blob}\nblob_kg=1"), &g).is_ok());
-        // Every host carries a stream and a blob; their rows' speed and mass go by the laws at x10.
-        for host in &h {
+        // Every vehicle carries a stream and a blob (a figure's hand holds guns only); their rows' speed and mass go
+        // by the laws at x10.
+        for host in h.iter().filter(|h| h.kind != "figure") {
             assert!(host.weapon.iter().any(|w| w.row == STREAM) && host.weapon.iter().any(|w| w.row == BLOB), "{}", host.kind);
         }
         let j = json(&h, &g, "tank", 10.0);

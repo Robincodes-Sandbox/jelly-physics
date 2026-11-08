@@ -6,7 +6,8 @@ use crate::vehicle::V_FLOOR;
 use crate::{Bodies, Pose};
 use rapier2d::prelude::*;
 
-/// What a host is told, held until the next: the one seam a player's input and the CPU's control fill (#272, #273).
+/// What a machine is told, held until the next (#272): the actuator the controllers' one intent, jp-play `control::Intent`
+/// (ADR 0111), is turned into for a machine, whether a player or the CPU drives it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Intent {
     /// The drive, -1 (full reverse) to 1 (the governed speed), along the host's facing.

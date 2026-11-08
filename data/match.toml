@@ -1,0 +1,62 @@
+# The game loop and the CPU player (pixel-game-4#273, #274, ADR 0111; jp-play game.rs and cpu.rs). Every number here is
+# a GAME CHOICE: how long a turn is and how good the machine is are the game's to set, not measurements.
+
+[turns]
+# Seconds the player whose turn it is has to aim and fire; the turn passes when it runs out.
+aim_s = 20.0
+# After the shot the world runs until it settles: nothing in flight, and the bodies and the matter calm for `quiet_s`;
+# `settle_max_s` at most, so a slow slide or a smouldering heap never holds the game.
+settle_max_s = 8.0
+quiet_s = 0.5
+# Calm, m/s at the reference 1.5 cm pixel, sqrt(k) at world scale k (Froude, as the mounts' speeds): a body slower than
+# `calm_body_m_s` (a sleeping body always), the fastest matter slower than `calm_matter_m_s`. Set above the background
+# measured on the tankfield at x2.5 with nothing fired (cpu-loop branch, 7 Nov 2026): a tank resting in sand rocks at
+# 0.08-0.10 m/s and never sleeps; the fastest grain (live.vmax, one jittering grain is enough) reads 0.1-0.93 m/s.
+# At k 2.5 these give 0.16 and 1.26 m/s, clear of both; a shot's debris and a sliding hull run at metres a second.
+calm_body_m_s = 0.1
+calm_matter_m_s = 0.8
+# A tank is out once it has lost this share of its parts' mass to damage (jp-bodies damage.rs strikes the pixels a
+# round passes out of the parts); its health is what is left of that share. A full-charge main gun round into the toy
+# tank at the game's scale takes about 0.1 % (crates/play/tests/cpu_match.rs prints it), so about five hits.
+knockout_share = 0.005
+# Where a round stopped its body may be gone (struck out); a host's body within this of the spot is what it struck, m.
+struck_within_m = 0.1
+
+[cpu]
+# The CPU's error, which makes it beatable: its plan's elevation and charge are each moved by a normal draw scaled so
+# that at the target's range the shot is off by about this standard deviation, m. 0 lays the plan itself (the page's
+# slider sets it).
+spread_m = 1.0
+# The search for an elevation and a charge: a grid over the lay limits and the charge's range, then rounds of steps
+# about the best, halved when none is better; `evals_per_tick` arcs flown a tick at most, so a search spreads over
+# ticks and never stalls a frame.
+# On the target the search prefers the shot whose line runs nearest the target's middle, and a harder charge: a full
+# charge is worth this much nearer the middle, m, over the least.
+charge_worth_m = 0.3
+grid_elevations = 16
+grid_powers = 6
+refine_rounds = 12
+evals_per_tick = 24
+# Laid when the bore has held within `lay_tol_deg` of the plan for `lay_hold_s`; it fires anyway after `lay_max_s`.
+# The gun lies a little under where its joint is driven, by its weight: the CPU trims its aim by what is left, at
+# `lay_trim_per_s` of the error each second, `lay_trim_max_deg` at most.
+lay_tol_deg = 0.15
+lay_hold_s = 0.2
+lay_max_s = 4.0
+lay_trim_per_s = 3.0
+lay_trim_max_deg = 3.0
+# A pause before it starts, and the longest it holds the trigger for its mount to fire (a reload under way).
+think_s = 0.6
+fire_wait_s = 5.0
+# With no plan landing on the target it drives for `move_s` and searches again, `moves_max` times a turn at most; then
+# it fires the best it has.
+move_s = 1.5
+moves_max = 3
+# A move toward the target that has run the worse for it, or has tipped the hull past this from level (climbing a body
+# or a wall), deg, is stopped, and the next goes back the other way.
+move_tilt_max_deg = 22.0
+# The weapons it searches, by name in its host's loadout (data/mounts.toml; a name the host lacks is passed over), in
+# order: the first whose best lands on the target is fired, else the best of them. The micromissiles are left out: on
+# the page a burst planned onto the far tank flew to the box's top above it (cpu-loop branch, 7 Nov 2026), so their
+# preview is not yet the flight they fly.
+weapons = ["main gun", "rifle"]

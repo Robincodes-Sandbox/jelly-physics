@@ -13,6 +13,7 @@ import * as menu from './menu.js';
 import * as phone from './phone.js';
 import { STARTS, LAYOUTS, apply } from './starts.js';
 import * as control from './control.js';
+import * as match from './match.js';
 import * as machines from './machines.js';
 import * as characters from './characters.js';
 import * as session from './session.js';
@@ -1107,6 +1108,7 @@ control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect
   changed: () => showSets(pane?.guns),
   palette: () => (pane ? picked.drop || materialId(pane.h, 'water') || 0 : 0),
 });
+match.mount({ hosts: control.hosts, view: () => pane?.view, place: control.place, choose: control.choose, restart: () => $('restart').click() });
 characters.mount(() => pane?.view, (cx, cy) => { if (!pane) return null; pane.at({ clientX: cx, clientY: cy }); return [pointer.x, pointer.y]; },
   () => pane && [jp.jp_view_x0(pane.h), jp.jp_view_y0(pane.h), pane.w, pane.ht]);
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.

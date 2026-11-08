@@ -16,6 +16,7 @@ use web_sys::HtmlCanvasElement;
 
 mod artillery;
 mod character;
+mod game_loop;
 mod game_probe;
 mod laser;
 mod machine;
@@ -63,6 +64,8 @@ pub struct GpuView {
     hold: platforms::Ledger,
     /// The streams held on, by host (artillery.rs, pixel-game-4#265).
     holds: std::collections::BTreeMap<u32, artillery::Hold>,
+    /// Who controls each host and whose turn it is (game_loop.rs, pixel-game-4#274).
+    game: jp_play::game::Game,
     /// The figures (character.rs, pixel-game-4#271).
     cast: character::Cast,
 }
@@ -358,6 +361,7 @@ impl GpuView {
             play,
             hold: Default::default(),
             holds: Default::default(),
+            game: jp_play::game::Game::new().map_err(|e| JsError::new(&e))?,
             cast: Default::default(),
         })
     }
