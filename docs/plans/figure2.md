@@ -83,6 +83,42 @@ matter) faster than its surround, from a per-tick record of the columns under th
 figure's landing on spawn; and the surround's own drift over the 1 s window. The x1 get-up, the x10 jump and K/L
 were not reached.
 
+## The standing sink found (8 Nov, ff30ccde)
+
+Recorded every frame at x1 on the beach (/tmp probe, `v.copy()` per frame: the grains in each column 45 px either
+side of the feet, with the figure's world readout). Under a still, standing figure, the grains in the two rows under
+the sole rose at 0.65 m/s mean (ticks 20 to 104, up to 2 m/s), while those a box width out sat at -0.03 m/s. The
+measured push on the puppet read 1.9 times the figure's weight a tick upward (pushY 0.017 to 0.054 N s against
+m g dt 0.0123) and 0.45 of it sideways, all of it borne, and the feet reaction gave it back to the 2 px layer under the
+sole: about 1.1 m/s a tick into 0.027 kg of grains. The next tick's solve carried that straight back into the sole,
+measured it as push again and the loop went round. Held against the sole, the grains were turned out sideways: the
+columns under the box emptied (12 to 6 grains in the window), the figure dropped through 15 air ticks in 1.7 s, the
+feet went 74 to 70 px. That is the sink. The x1 box is 4 px wide against the solver's kernel, so the grains get out
+from under it easily; at x10 the box is wide enough to hold them, which is why x10 held and x1 did not.
+
+Two other things the record showed, neither the cause: the beach's sand towards the sea slumps over the first 3 s
+(the columns 30 to 45 px right of the figure dropped 4 to 12 px), and the spawn landing settles the figure 1 px.
+
+The fix (`held::footing`): a push the ground bears goes through the feet into the bed, so the borne push goes with
+the contact into the stress bulb, and the layer against the sole is given nothing. The totals are unchanged
+(`borne - contact`), so momentum and mass stay exact. Moving only the vertical first (fdc047c0) stopped the rise
+(grains under the sole -0.05 m/s, no air ticks) but the same loop ran sideways, grains at 0.3 to 0.4 m/s along the
+sole on a steady half-weight push, still emptying columns to 70 px; all of it to the bulb, |vx| 0.01 m/s.
+
+figure2-check, standing dip (band 1 px) and the whole check:
+
+| | x1 | x2.5 | x10 | ok / miss |
+|---|---|---|---|---|
+| 54fc01aa | 4.67 | 0.50 | 0.83 | 43 / 15 |
+| vertical to the bulb (fdc047c0) | 2.5 | 0.5 | 1.0 | 43 / 15 |
+| all to the bulb (ff30ccde) | -1..-0.5 (rerun -1..-0.33) | -0.17..0.67 | 0.5..0.83 | 44 / 14 |
+
+Standing passes at every scale, and with no pit round the feet the x1 knock passes (it was cancelled by the pit's
+wall). Still open: the walk on sand digs at x1 and x2.5 (x1 walked 4.9 and 9.9 px in two runs, dip up to 2.8 to 6.8;
+x2.5 3.1 px); the measured push on a still puppet still reads 1.7 times its weight upward with the grains under it
+at rest, which goes to the bulb now and is worth tracing (it may be the stamp's own weight held up by the grid); x10
+weight share 0.967 to 0.976 (band 0.02); the wall knock and the save-while-lying cases flip run to run; K/L.
+
 ## Rough edges
 
 - The figure fires the world's pistol, scaled by world scale: at x2.5 about 72 N s against a 1.17 kg figure. Every
@@ -98,7 +134,7 @@ were not reached.
   carried, was 0 most ticks and about 2.2 m/s on a step. The stamp now carries the figure's own velocity
   (`Bodies::puppet_velocity`; poses for everything else stay rapier's): push sd 0.79 to 0.22 N s, peak 7 to 1.1, air
   ticks 40 to 15 in a 3 s walk, figure2-check's x2.5 beach walk 0.4 to 1 to 3 px. Still short of the walk.
-- Standing on sand sinks 1 to 5 px at x1 and x2.5 and varies run to run (x2.5: -0.3 to 0.7 in one run, 2.8 to 3.3 in
+- (Found and fixed 8 Nov, above: the borne push fed back through the layer under the sole.) Standing on sand sank 1 to 5 px at x1 and x2.5 and varied run to run (x2.5: -0.3 to 0.7 in one run, 2.8 to 3.3 in
   the next); x10 holds 0.5 to 1. Sunk, the box stands in a pit, and a sideways knock meets the pit's wall in the same
   tick: at x2.5 the ground's contact gave back (6.70, 3.63) N s of the round's (-6.60, -2.44), so the knock check
   misses (dv along J -0.38 m/s) at x1 and x2.5. The mechanism of the sink is not found; the sand's faces against a
