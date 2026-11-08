@@ -1273,6 +1273,15 @@ median 1.59 m, 12 of 29 struck, tank 1 wins at 86 s page time. At 0.3 m a hit th
 runaway guard pauses (#295). Headless `cpu_match` test: CPU v CPU to a winner. Try
 https://pixel-game-4.projects.localhost/b/cpu-loop/?start=duel&play=turns&cpu=2 . Plan: docs/plans/cpu-loop.md.
 
+Merged with train at acaa2a83 (machines 0113, characters 0112, weaponscale 0110, shapes, cohesion, wetting), then one
+intent seam for every kind at c623d223 (ADR 0111): `control::Intent`, filled by Player and Cpu, turned on the page into
+each kind's own actuator (`drive`, a machine's `command`, a figure's `character_intent`); the panel offers the turret,
+the Loader and figures to the CPU. Gate 370 passed, 0 failed, 6 ignored; TANK_HASH/TURRET_HASH unmoved; wasm cmp same.
+Checks green: viewer (gpu and gpu=0), pad x3, tank, mount x10 and x2.5, artillery, shapes-drive, machine-check,
+cpu-loop-check (duel at x2.5, scaled weapons: 29 landings, median 1.59 m, 12 struck, tank 1 wins), cpu_match. A CPU
+Loader drives at the nearest enemy and passes; a CPU figure fires its rifle. Open: a figure's health stays 1 (its mass
+is redrawn each tick), so a match against one does not end by knockout.
+
 ## cohesion
 
 Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesive creep (#183 stage 1).

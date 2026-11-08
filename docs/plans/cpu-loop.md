@@ -7,6 +7,15 @@ can be beaten. #274: a turn-based mode beside real time, and health so a match e
 - https://pixel-game-4.projects.localhost/b/cpu-loop/?start=duel&play=turns&cpu=1,2 (CPU against CPU)
 - https://pixel-game-4.projects.localhost/b/cpu-loop/?start=tankfield (real time; the panel bottom right switches)
 
+## Status (8 Nov 2026)
+
+Merged with train at acaa2a83, viewer build d508aefa. One intent seam for every kind at c623d223, viewer build 8bfe4b27
+(ADR 0111, "One intent for every kind"). Gate 370 passed, 0 failed, 6 ignored, machine hashes unmoved, wasm cmp same.
+All of the train check list green plus cpu-loop-check and cpu_match; on the tankfield with `?figure=1` the panel offers
+Tank 1, Tank 2, Turret 1, Loader 1 and Figure 1, and a CPU Loader (drives 19 px toward the player, then passes) and a
+CPU figure (two shots in two turns) take their turns. Open: figure health (stays 1), the CPU does not jump, run or
+steer a figure, the figure's muzzle is read from its current pose.
+
 ## What is where
 
 - `crates/play/src/control.rs`: `Intent` (throttle, lay, aim x/y, trigger, slot, power, jump, steer; nine floats on
@@ -60,5 +69,5 @@ can be beaten. #274: a turn-based mode beside real time, and health so a match e
 - The turret seat targets the nearest host only; a turret that turns to the one it can reach would make the
   three-way end sooner.
 - Micromissile preview against flight (above).
-- Characters (#271) and machines (#272) plug in through `host_view` and the page's `apply`; jump and steer are in the
-  intent already.
+- Characters (#271) and machines (#272) are seated (above); jump and steer are in the intent but the CPU does not use
+  them yet.

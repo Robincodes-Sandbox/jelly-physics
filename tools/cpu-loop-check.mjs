@@ -1,6 +1,6 @@
 // The match in the viewer (pixel-game-4#273, #274, ADR 0111), checked from recorded data:
 //   default    on the tankfield, nothing seated, the game in real time, the hosts the page's alone
-//   panel      on the tankfield, the placed turret offered as a seat, out of the match unless put in
+//   panel      on the tankfield, the placed turret and the Loader offered as seats, out of the match unless put in
 //   CPU v CPU  on the duel start (the tankfield without the turret, which stands across every line the tanks can lay
 //              at each other) in turns: the turns alternate, every turn fires and settles within the cap, the CPU's shots land near
 //              the other tank (the landing's distance from its centre, m), health falls, and the match ends with a winner
@@ -61,7 +61,9 @@ try {
   const s0 = await state();
   check('by default real time, nothing seated', s0?.mode === 'realtime' && s0.seats.length === 0, { mode: s0?.mode, seats: s0?.seats.length });
   const offered = await page.evaluate(() => [...document.querySelectorAll('.match select[data-k="tank"]')].map((e) => [e.parentElement.firstChild.textContent.trim(), e.value]));
-  check('the panel seats the turret too, out of the match by default', offered.length === 3 && offered[2][1] === 'off' && offered.slice(0, 2).every((o) => o[1] === 'player'), offered);
+  // The tanks, then the placed turret and the Loader (data/machines.toml): any host a CPU can take, out unless put in.
+  check('the panel seats the turret and the Loader too, out of the match by default',
+    offered.length === 4 && offered.slice(2).every((o) => o[1] === 'off') && offered.slice(0, 2).every((o) => o[1] === 'player') && /Loader/.test(offered[3][0]), offered);
 
   // CPU against CPU in turns, sampled to the end.
   await load(`start=duel&play=turns&cpu=1,2&cpuerr=${ERR_M}`);
