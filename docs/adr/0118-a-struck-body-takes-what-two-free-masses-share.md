@@ -68,3 +68,14 @@ The viewer's runaway guard, `max_speed_m_s`, the substep cap, the loop ceilings 
   limit gives it: a light chip a non-resisting material stops in could leave over the guard. Not seen; #309.
 - Vehicle debris carries a slice-scaled mass but takes the full impulse (#305). The blast's push hands light bodies
   impulses with no such limit (#306).
+
+## Addendum, 2026-11-08: a driven body is not cut (knockfix, pixel-game-4#314)
+
+`held` was applied to every body not a host's part, a character's puppet included. A puppet is driven: its figure
+poses it, and it keeps what it is given up to its room (knock_max times the figure's mass) and leaves the rest to the
+world, as a fixed body. Cut as a free 1.172 kg body, the x2.5 pistol round (0.125 kg, 72.12 N s) lost only 65.17 N s,
+flew on at 55.6 m/s (a puppet lodges nothing) and met the puppet again the next tick, filling its room a second time:
+13.96 N s from one round, and characters-check saw 10.5 to 11.5 m/s against knock_max 6. The momentum was exact; the
+figure was knocked twice. So, as "fixed and driven bodies are unchanged" meant, a driven body (`Matter::body_driven`,
+`Body::driven`) is not cut: the round stops in it, the puppet keeps its room and the world the rest. Test:
+`hits_tests/figure.rs`.
