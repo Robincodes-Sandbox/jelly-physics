@@ -63,9 +63,12 @@ See `docs/branches.md` (figure2) for the check's numbers.
   late, and the solver's push on the puppet lags and swings many times the weight; `push_tau_s` spreads the held part.
 - At x1 (0.075 kg on a 0.01 kg layer) standing swings ±2 px, and the pistol knock was cancelled by the ground in the
   same tick, so the fall-against-a-wall case did not run. At x10 the weight share reads 0.958.
-- characters-check after the merge with train: the sand walk reads 0.55 m/s of 0.70 (the digging above), and the
-  struck figure does not get up within the window; the pistol's knock plus the landing likely take the rest of its
-  health (a dead figure stays down). Everything else there passes, recoil included.
+- characters-check after the merge with train: the struck figure did not get up. From the trace (health and the
+  hardest change of speed per tick): the round at the 6 m/s bound takes health 1 to 0.4, the lying figure slides off
+  the near flat at about 5 m/s and its head meets the ditch's far wall (4.87 m/s stop, hurt is 2.25 at x2.5), which
+  takes the rest; dead, it stays down. Not a code regression: #300's harm counting a hard stop, on a flat too short to
+  slide out on (about 45 px at x2.5, the same in px at every scale). The knock moved to the rock past the sand pit,
+  with the second tank taken off it like the Loader; there it stops on the flat and gets up in 0.82 s of 0.8.
 - The save-while-lying case sometimes finds no lying figure to save (the knock did not land); K and L are flaky when
   the walk stalls.
 - A lying figure whose box keeps sliding into a wall eases its lean back toward upright; it does not slide down it.
