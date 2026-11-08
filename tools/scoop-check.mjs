@@ -166,6 +166,18 @@ try {
   const lever = (loadedNm - emptyNm) / Math.max(aloftKg * G, 1e-9);
   check('the boom feels the load: its torque rises by about the load\'s weight at its reach', aloftKg > 0 && lever > 0.5 * REACH_M && lever < 2 * REACH_M, { load_kg: Math.round(aloftKg), loaded_nm: Math.round(loadedNm), emptied_nm: Math.round(emptyNm), lever_m: r2(lever), left_in_kg: Math.round(mean(after, 'inside') * kg) });
   const grains = series.rows.map((r) => r.grains);
+  // Driven from the keys, last so it leaves the run above alone: Q held crowds the bucket back, and let go its order
+  // stands (the tilt goes back to 0 with drive and lay unchanged, control.js beside match.player).
+  const ordered = () => page.evaluate(([id]) => jpMachines.list().find((m) => m.id === id)?.tilt?.[0] ?? NaN, at);
+  await page.evaluate(([id]) => jpControl.choose(jpControl.keys().find((k) => k.kind === 'machine' && k.id === id)?.key), at);
+  await page.waitForTimeout(500);
+  const q0 = await ordered();
+  await page.keyboard.down('q');
+  await page.waitForTimeout(250);
+  await page.keyboard.up('q');
+  await page.waitForTimeout(300);
+  const [q1, q2] = [await ordered(), await page.waitForTimeout(1000).then(ordered)];
+  check('Q held tilts the bucket and let go it stands', q1 - q0 > 3 && Math.abs(q2 - q1) < 0.5, { from_deg: r2(q0), released_deg: r2(q1), a_second_on_deg: r2(q2) });
   check('no grains made or lost (the copy\'s count)', Math.max(...grains) === Math.min(...grains), { min: Math.min(...grains), max: Math.max(...grains) });
   check('no errors', errors.length === 0, errors.slice(0, 3));
   await page.close();
