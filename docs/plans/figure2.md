@@ -39,6 +39,13 @@ Hooks in shared files: `scene/bodies.rs` (the puppet's measured push kept, `reac
 `bodies/vehicle.rs` (`LAYER_PX` public), `viewer.js` (one import), `characters.js` (`adopt` for loaded figures,
 health in the readout). Recoil needs no hook: the host's gun already hands its body the round's momentum back.
 
+## Matches
+
+A seated figure's `HostView` carries its own health (`health: Some(..)`; vehicles leave it None and keep the mass
+rule), so the turn loop reads it and a match against a figure ends by knockout (`game_tests.rs`
+`a_figure_knocked_out_by_its_health_ends_the_match`). In the page, CPU tank v figure on the duel start, the figure's
+seat health followed its own (0.92, 0.74, 0.58 over 22 turns); the CPU's 0.05 m spread rarely hits a 12 px figure.
+
 ## Status
 
 See `docs/branches.md` (figure2) for the check's numbers.
@@ -56,6 +63,9 @@ See `docs/branches.md` (figure2) for the check's numbers.
   late, and the solver's push on the puppet lags and swings many times the weight; `push_tau_s` spreads the held part.
 - At x1 (0.075 kg on a 0.01 kg layer) standing swings ±2 px, and the pistol knock was cancelled by the ground in the
   same tick, so the fall-against-a-wall case did not run. At x10 the weight share reads 0.958.
+- characters-check after the merge with train: the sand walk reads 0.55 m/s of 0.70 (the digging above), and the
+  struck figure does not get up within the window; the pistol's knock plus the landing likely take the rest of its
+  health (a dead figure stays down). Everything else there passes, recoil included.
 - The save-while-lying case sometimes finds no lying figure to save (the knock did not land); K and L are flaky when
   the walk stalls.
 - A lying figure whose box keeps sliding into a wall eases its lean back toward upright; it does not slide down it.

@@ -122,6 +122,8 @@ Characters 2, the figure and the world (pixel-game-4#300, ADR 0117), branch `fig
 - `node tools/figure2-check.mjs <url> 1,2.5,10`: at x2.5 standing dip 0.3 to 0.8 px, weight 0.98, knock, recoil,
   wall, save, block and wade pass. Misses: the walk on sand digs and stalls at every scale; at x1 standing swings
   ±2 px and the knock is cancelled by the ground, so the wall case does not run.
+- Merged with train (cpu-loop): a seated figure's health is its own, so a match against one ends by knockout.
+- characters-check misses the sand walk (0.55 of 0.70 m/s) and the struck figure's get-up (it stays down).
 - Not yet: a sidearm sized to the figure (the world pistol throws it over at x2.5); see the plan's rough edges.
 
 ### Try
