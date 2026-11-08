@@ -6,7 +6,8 @@
 # rest. The first part is the chassis. Where shapes overlap, the first listed draws. A shape is `rect = [x0, y0, x1, y1]`, `disc = [x, y, r]` or
 # `poly = [[x, y], ...]` (convex, counter-clockwise), of a material of data/materials.toml; `solid = false` draws and
 # weighs it without a collider. A joint hangs part b on part a at `at`: `wheel = true` (a driven wheel on an axle at
-# its centre), `arm = {...}` (laid by a servo, as a gun is) or `weld = {...}` (held as one until it breaks).
+# its centre), `arm = {...}` (laid by a servo, as a gun is), `weld = {...}` (held as one until it breaks) or `tilt = {...}`
+# (an arm's servo on a weld's pins: a bucket's crowd and dump, positive crowds back).
 #
 # The drawings are our own, not any machine's.
 
@@ -98,9 +99,14 @@ b = "boom"
 at = [2.85, 1.95]
 arm = { min_deg = -40.0, max_deg = 45.0, rate_deg_s = 17.0, servo_hz = 3.0, damping_ratio = 0.9, max_torque_nm = 100_000.0, reach_m = 2.15 }
 
-# ESTIMATE: the bucket's pins and quick coupler, 150 kN before they shear.
+# The bucket tilted on the boom's end (pixel-game-4#301): crowded back to carry, tipped forward to dump. Its angles are
+# from the drawn pose: with the boom at its lowest the floor lies level at +25, and a loader rolls back about 45 degrees
+# from level to carry (so the stop at 70) and dumps about 45 below level at full height (-100 leaves room). ESTIMATE: a
+# loader's tilt cylinder strokes at about 40 degrees a second; its holding torque about the pin, a breakout of about
+# 40 kN at the cutting edge, 1 m out; the pins and quick coupler shear at 150 kN. Its servo is tuned twice the boom's:
+# the bucket alone is light, and a cylinder this short holds its angle under a full load within a couple of degrees.
 [[machine.joint]]
 a = "boom"
 b = "bucket"
 at = [5.00, 1.95]
-weld = { strength_n = 150_000.0 }
+tilt = { min_deg = -100.0, max_deg = 70.0, rate_deg_s = 40.0, servo_hz = 6.0, damping_ratio = 0.9, max_torque_nm = 40_000.0, strength_n = 150_000.0 }

@@ -9,9 +9,10 @@
 // to the cursor.
 //   pointer the aim point; click fires one, hold fires at the weapon's rate
 //   keys    left and right drive (toward that side of the screen), up and down lay the gun by rate (dropping the aim
-//           point until the pointer moves), space or F fire as the click, Q and E or 1 to 9 the weapon, shift for a
-//           crawl, - and = the power (pixel-game-4#266) a tenth down and up, a hundredth with shift, [ and ] a
-//           stream's width a pixel (pixel-game-4#191), 0 the tenth weapon, Escape back to the cursor
+//           point until the pointer moves), space or F fire as the click, Q and E or 1 to 9 the weapon (a machine's
+//           bucket: Q crowds it back, E tips it, pixel-game-4#301), shift for a crawl, - and = the power
+//           (pixel-game-4#266) a tenth down and up, a hundredth with shift, [ and ] a stream's width a pixel
+//           (pixel-game-4#191), 0 the tenth weapon, Escape back to the cursor
 //   wheel   over the world, the power: up more, down less, a tenth a step (the brush size's wheel in the tools)
 //   pad     left stick drives, right stick lays the gun, RT held fires, RB and LB the weapon, d-pad up and down the
 //           power (the hose's pressure in the tools), left and right a stream's width, Y next host, X pause and Start the menu as before
@@ -243,8 +244,10 @@ export function tick() {
   const k = (a, b) => (held.has(a) || held.has(b) ? 1 : 0);
   const slow = held.has('shift') ? CRAWL : 1;
   const drive = (k('arrowright', 'd') - k('arrowleft', 'a')) * slow, lay = k('arrowup', 'w') - k('arrowdown', 's');
-  const now = `${drive},${lay}`;
-  if (now !== last) { match.player(chosen, { drive, lay }); last = now; if (lay) chosen.mount.target = null; }
+  const tilt = k('q', 'q') - k('e', 'e');
+  const now = `${drive},${lay},${tilt}`;
+  // The bucket's tilt (pixel-game-4#301) beside the controller's drive and lay, as they were applied.
+  if (now !== last) { match.player(chosen, { drive, lay }); if (tilt) chosen.input({ ...chosen.applied, tilt }); last = now; if (lay) chosen.mount.target = null; }
 }
 
 // The sight: the bore from the muzzle out to the aim point's distance, and a dashed line to the aim point and its ring.

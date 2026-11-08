@@ -152,6 +152,9 @@ pub enum JointKind {
     Wheel,
     /// `b` is laid on an axle by a position servo, as a gun is (the vehicle's lay): the one arm a machine has.
     Arm(ArmSpec),
+    /// `b` is tilted on an axle of `a` by a position servo of its own (a bucket's crowd and dump, machine_tilt.rs), on
+    /// pins that shear as a weld does past `strength_n` (the whole machine's, N). `reach_m` is unused.
+    Tilt { arm: ArmSpec, strength_n: f64 },
 }
 
 /// A laid arm: its limits from the drawn pose, rad (the drawing is its zero), how fast its layer moves it, rad/s, its
@@ -189,6 +192,13 @@ impl MachineSpec {
     pub fn at_scale(&self, b: f32) -> MachineSpec {
         let (l, m, v) = (f64::from(b), f64::from(b).powi(3), f64::from(b).sqrt());
         let len = |p: [f32; 2]| [p[0] * b, p[1] * b];
+        let arm_at = |a: ArmSpec| ArmSpec {
+            rate_rad_s: a.rate_rad_s / v as f32,
+            servo: Servo { hz: a.servo.hz / v, ..a.servo },
+            max_torque_nm: a.max_torque_nm * m * l,
+            reach_m: a.reach_m * b,
+            ..a
+        };
         let parts = self
             .parts
             .iter()
@@ -217,13 +227,8 @@ impl MachineSpec {
                 kind: match j.kind {
                     JointKind::Weld { strength_n } => JointKind::Weld { strength_n: strength_n * m },
                     JointKind::Wheel => JointKind::Wheel,
-                    JointKind::Arm(a) => JointKind::Arm(ArmSpec {
-                        rate_rad_s: a.rate_rad_s / v as f32,
-                        servo: Servo { hz: a.servo.hz / v, ..a.servo },
-                        max_torque_nm: a.max_torque_nm * m * l,
-                        reach_m: a.reach_m * b,
-                        ..a
-                    }),
+                    JointKind::Arm(a) => JointKind::Arm(arm_at(a)),
+                    JointKind::Tilt { arm, strength_n } => JointKind::Tilt { arm: arm_at(arm), strength_n: strength_n * m },
                 },
                 ..j.clone()
             })

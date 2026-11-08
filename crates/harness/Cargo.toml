@@ -51,6 +51,11 @@ required-features = ["gpu"]
 name = "tanksand"
 required-features = ["gpu"]
 
+[[example]]
+name = "tanksand_scoop"
+required-features = ["gpu"]
+
 [dev-dependencies]
 rayon.workspace = true
 jp-play.workspace = true
+jp-bodies.workspace = true

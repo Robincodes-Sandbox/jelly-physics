@@ -1,7 +1,8 @@
 // Machines in the viewer (pixel-game-4#272, ADR 0109): a machine of data/machines.toml put down by a start and driven
 // from the control selector as a tank is. The keys become its intent (`GpuView::command`, jp-bodies `Intent`, the seam
-// a CPU driver fills as well): left and right the throttle toward that side, up and down the arm's rate. The pointer
-// lays the arm toward it, as it lays a gun. The panel shows its speed, the arm's angle and its welds.
+// a CPU driver fills as well): left and right the throttle toward that side, up and down the arm's rate, Q and E the
+// bucket's tilt, crowding it back and tipping it (pixel-game-4#301). The pointer lays the arm toward it, as it lays a
+// gun. The panel shows its speed, the arm's and the bucket's angles, the boom's torque and its welds.
 import { register, bodyOf } from './control.js';
 
 const LINE = 'color:#9fd88f';
@@ -15,7 +16,7 @@ export function place(view, x, y, facing, kind) {
   return register({
     kind: 'machine', label: `${kind} ${n}`, view, id, facing,
     body: () => bodyOf(view, id),
-    input({ drive, lay }) { view.command(id, drive * facing, lay, NaN); },
+    input({ drive, lay, tilt = 0 }) { view.command(id, drive * facing, lay, NaN); view.tilt(id, tilt, NaN); },
     remove() { view.remove_vehicle(id); },
     hud: () => panel(view, id),
   });
@@ -30,8 +31,10 @@ function panel(view, id) {
   const m = state(view, id), b = bodyOf(view, id);
   if (!m || !b) return '';
   const arm = m.arm ? `  arm ${m.arm[1].toFixed(0)}&deg;` : '';
+  const tilt = m.tilt ? `  bucket ${m.tilt[1].toFixed(0)}&deg;` : '';
+  const boom = m.arm ? `  boom ${(m.arm_nm / 1000).toFixed(1)} kN m` : '';
   const welds = m.welds ? `  welds ${m.welds - m.broken}/${m.welds}` : '';
-  return `<div style="${LINE}">${m.kind}  ${b.speed.toFixed(1)} m/s${arm}${welds}</div>`;
+  return `<div style="${LINE}">${m.kind}  ${b.speed.toFixed(1)} m/s${arm}${tilt}${boom}${welds}</div>`;
 }
 
 // For the checks (tools/machine-check.mjs): the machines' state, and the kinds the data has.

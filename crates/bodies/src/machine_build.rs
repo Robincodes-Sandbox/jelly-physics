@@ -4,6 +4,7 @@
 
 use crate::machine::{Form, JointKind, MachineSpec, Motor, axle, limits, weld};
 use crate::machine_drive::{Machine, Weld, Wheel};
+use crate::machine_tilt::Tilt;
 use crate::vehicle::{Drawing, Lay, Vehicle, groups, in_disc, in_poly};
 use crate::{Bodies, MassProps};
 use jp_materials::{Settings, Table};
@@ -78,7 +79,24 @@ impl Bodies {
         let index = |name: &str| spec.parts.iter().position(|p| p.name == name).ok_or(format!("machine {}: no part {}", spec.kind, name));
         // A machine-frame point in part i's body frame.
         let local = |i: usize, p: [f32; 2]| [f * p[0] - built[i].corner[0], p[1] - built[i].corner[1]];
-        let (mut wheels, mut welds, mut arm) = (Vec::new(), Vec::new(), None);
+        let (mut wheels, mut welds, mut arm, mut tilt) = (Vec::new(), Vec::new(), None, None);
+        // A servo's load: part `b` and what is welded or tilted on it, about the machine-frame point `at`.
+        let carried = |b: usize, at: [f32; 2]| -> Result<f64, String> {
+            let pivot = [f64::from(mx(at)[0]), f64::from(at[1])];
+            let name = &spec.parts[b].name;
+            let mut on = vec![b];
+            for w in spec.joints.iter().filter(|w| matches!(w.kind, JointKind::Weld { .. } | JointKind::Tilt { .. }) && &w.a == name) {
+                on.push(index(&w.b)?);
+            }
+            Ok(on
+                .into_iter()
+                .map(|i| {
+                    let m = built[i].mass;
+                    let (dx, dy) = (m.com_m[0] - pivot[0], m.com_m[1] - pivot[1]);
+                    m.inertia_kg_m2 + m.mass_kg * (dx * dx + dy * dy)
+                })
+                .sum())
+        };
         for jt in &spec.joints {
             let (a, b) = (index(&jt.a)?, index(&jt.b)?);
             let (la, lb) = (local(a, jt.at), local(b, jt.at));
@@ -97,21 +115,20 @@ impl Bodies {
                     wheels.push(Wheel { part: built[b].id, joint, r_m: r });
                 }
                 JointKind::Arm(sp) => {
-                    // The servo's load: the arm and what is welded to it, about the axle.
-                    let pivot = [f64::from(mx(jt.at)[0]), f64::from(jt.at[1])];
-                    let carried = std::iter::once(b)
-                        .chain(spec.joints.iter().filter(|w| matches!(w.kind, JointKind::Weld { .. }) && w.a == jt.b).filter_map(|w| index(&w.b).ok()));
-                    let inertia: f64 = carried
-                        .map(|i| {
-                            let m = built[i].mass;
-                            let (dx, dy) = (m.com_m[0] - pivot[0], m.com_m[1] - pivot[1]);
-                            m.inertia_kg_m2 + m.mass_kg * (dx * dx + dy * dy)
-                        })
-                        .sum();
-                    let (k, c) = sp.servo.gains(inertia);
+                    // The servo's load: the arm and what is welded or tilted on it, about the axle.
+                    let (k, c) = sp.servo.gains(carried(b, jt.at)?);
                     let lay = Motor::Position { target: 0.0, stiffness: k as f32, damping: c as f32, max: Some((sp.max_torque_nm * share) as f32) };
                     let joint = self.world.insert_impulse_joint(ha, hb, axle(la, lb, Some(limits(sp.min_rad, sp.max_rad, f)), Some(lay)));
                     arm = Some((b, joint, sp, lb));
+                }
+                JointKind::Tilt { arm: sp, strength_n } => {
+                    // Its own servo on the tilted part alone; its pins are a weld's record, so they shear as one.
+                    let (k, c) = sp.servo.gains(carried(b, jt.at)?);
+                    let crowd = Motor::Position { target: 0.0, stiffness: k as f32, damping: c as f32, max: Some((sp.max_torque_nm * share) as f32) };
+                    let joint = self.world.insert_impulse_joint(ha, hb, axle(la, lb, Some(limits(sp.min_rad, sp.max_rad, f)), Some(crowd)));
+                    let (ia, ib) = (built[a].id, built[b].id);
+                    tilt = Some(Tilt { weld: welds.len(), a: ia, b: ib, min_rad: sp.min_rad, max_rad: sp.max_rad, rate_rad_s: sp.rate_rad_s, angle: 0.0 });
+                    welds.push(Weld { a: ia, b: ib, joint: Some(joint), anchor_a: la, anchor_b: lb, strength_n: strength_n * share });
                 }
             }
         }
@@ -157,7 +174,7 @@ impl Bodies {
             cap_n: 0.0,
             loose_t_n: 0.0,
         });
-        self.machines.push(Machine::new(vid, spec.drive, spec.k, wheels, welds));
+        self.machines.push(Machine::new(vid, spec.drive, spec.k, wheels, welds, tilt));
         Ok(vid)
     }
 }

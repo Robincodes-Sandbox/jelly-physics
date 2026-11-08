@@ -254,7 +254,7 @@ impl GpuView {
 
     /// For probes (pixel-game-4#153): asks for a copy of the particles for `take_pore`; false while one is in flight.
     pub fn request_pore(&mut self) -> bool {
-        self.mirror.is_none() && self.live.request_particles(self.ticks)
+        self.mirror.is_none() && self.live.request_pore(self.ticks)
     }
 
     /// The copy `request_pore` asked for once it has landed, as JSON `{"tick":t,"grains":[[x_px,y_px,S,liquid],...],
