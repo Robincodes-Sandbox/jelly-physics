@@ -1,6 +1,6 @@
 //! The Loader's bucket in the tankfield's sand pit on the GPU path, natively (pixel-game-4#301), at the 15 cm pixel
 //! (x10): it stands on the rock flat facing a pit of sand whose floor ramps up its west end, as `?start=tankfield`
-//! builds it. It lowers the boom, drives in, raises the boom, backs out onto the flat and on 3 m, and tips the bucket.
+//! builds it. It lowers the boom, drives in, curls the bucket back, raises the boom, backs out onto the flat and on 3 m, and tips the bucket.
 //! At 10 Hz: the grains inside the bucket (in its own frame, between its back, floor and lip) and their mass, the boom's
 //! and the bucket's joint torques, and the bucket's pose. `SCOOP_MASK=1` prints the bucket's pixels.
 //! `cargo run --release -p jp-harness --example tanksand_scoop`.
@@ -17,9 +17,13 @@ const S: f32 = 0.15;
 const TOP: i32 = 34;
 const PIT: (i32, i32) = (250, 330);
 /// The boom's orders, degrees from level, and the bucket's: curled back to carry, tipped to dump.
-const DIG: f32 = -10.0;
+const DIG: f32 = -30.0;
 const CARRY: f32 = 20.0;
+/// The boom backing out and on: low, so a nod onto the bucket is caught by the ground (pixel-game-4#308).
+const TRAVEL: f32 = -10.0;
 const CURL: f32 = 0.0;
+/// The bucket's floor along the ground with the boom at DIG, degrees on the boom (data/machines.toml).
+const LEVEL: f32 = 25.0;
 
 /// The pit's rock floor, row by column (starts.js PIT_FLOOR).
 fn floor(x: i32) -> i32 {
@@ -29,7 +33,15 @@ fn floor(x: i32) -> i32 {
 fn main() -> Result<(), String> {
     let arg = |i: usize, d: f32| std::env::args().nth(i).and_then(|a| a.parse().ok()).unwrap_or(d);
     // The tip to dump at and the crowd to carry at, degrees of the bucket on the boom.
-    let (tip, crowd) = (arg(1, -60.0), arg(2, 30.0));
+    let (tip, crowd) = (arg(1, -90.0), arg(2, 70.0));
+    // The boom's dig and the bucket's on it, its floor along the ground.
+    let (dig, level) = (arg(3, DIG), arg(4, LEVEL));
+    // The throttle backing out, of full.
+    let back = arg(5, 0.5);
+    // The boom backing out and on, degrees: the travel height.
+    let travel = arg(6, TRAVEL);
+    // The bucket on the boom raised to dump: eased from its stop, so the cup doesn't stand upright and spill back.
+    let high = arg(7, 45.0);
     let (mut sim, sc) = new_sim_scaled(SceneId::Sandbox, S, S)?;
     let rock = sim.table.id("rock").ok_or("no rock")?;
     let sand = sim.table.id("sand").ok_or("no sand")?;
@@ -75,13 +87,15 @@ fn main() -> Result<(), String> {
         // (throttle, boom, bucket, next)
         let (thr, boom, tilt, next) = match phase {
             0 => (0.0, CARRY, CURL, since >= 3.0),
-            1 => (0.0, DIG, CURL, since >= 3.5),
-            2 => (1.0, DIG, CURL, x > PIT.0 as f32 + half + 5.0 || since >= 10.0),
-            3 => (0.0, CARRY, crowd, since >= 5.0),
-            4 => (-1.0, CARRY, crowd, x < PIT.0 as f32 - half - 3.0 || since >= 15.0),
-            5 => (-1.0, CARRY, crowd, x < back_from - 20.0 || since >= 8.0),
-            6 => (0.0, CARRY, crowd, since >= 1.5),
-            7 => (0.0, CARRY, tip, since >= 6.0),
+            1 => (0.0, dig, level, since >= 3.5),
+            2 => (1.0, dig, level, x > PIT.0 as f32 + half + 5.0 || since >= 10.0),
+            3 => (0.0, dig, crowd, since >= 1.5),
+            4 => (0.0, CARRY, crowd, since >= 4.0),
+            5 => (-back, travel, crowd, x < PIT.0 as f32 - half - 3.0 || since >= 15.0),
+            6 => (-back, travel, crowd, x < back_from - 20.0 || since >= 8.0),
+            7 => (0.0, travel, crowd, since >= 1.5),
+            8 => (0.0, CARRY, high, since >= 2.5),
+            9 => (0.0, CARRY, tip, since >= 6.0),
             _ => (0.0, CARRY, tip, true),
         };
         sim.bodies.command(vid, jp_bodies::Intent { throttle: thr, lay_to: Some(boom.to_radians()), tilt_to: Some(tilt.to_radians()), ..Default::default() });
@@ -139,8 +153,9 @@ fn main() -> Result<(), String> {
                 }
             }
             let st = sim.bodies.machine(vid).ok_or("no machine")?;
+            let pitch = sim.bodies.get(v0.hull).map_or(f32::NAN, |(_, h)| h.sin.atan2(h.cos).to_degrees());
             println!(
-                "{:5.1} ph {phase} x {x:6.1} arm {:6.1} tilt {:6.1} bucket ({:6.1},{:6.1}) rot {:6.1} in {inside:3} ({:5.0} kg) near {near:4} boom {:7.0} N m weld {:6.0} N",
+                "{:5.1} ph {phase} x {x:6.1} pitch {pitch:5.1} arm {:6.1} tilt {:6.1} bucket ({:6.1},{:6.1}) rot {:6.1} in {inside:3} ({:5.0} kg) near {near:4} boom {:7.0} N m weld {:6.0} N",
                 t as f32 * dt,
                 st.arm.map_or(f32::NAN, |a| a.1.to_degrees()),
                 st.tilt.map_or(f32::NAN, |a| a.1.to_degrees()),
@@ -156,7 +171,7 @@ fn main() -> Result<(), String> {
             phase += 1;
             since = 0.0;
             back_from = x;
-            if phase == 9 {
+            if phase == 11 {
                 break;
             }
         }
