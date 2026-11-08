@@ -37,5 +37,14 @@ Test: `hits_tests/figure.rs a_pistol_round_fills_a_figures_room_once` (fails bef
 ## Status
 
 - [x] cause from data, fix, test
-- [ ] gate, build-web, branch viewer, cmp
-- [ ] characters, artillery, tank checks; duel 30 s; viewer-check
+- [x] gate 399 passed, 0 failed, 6 ignored; build-web (only the GPU wasm changed); branch viewer; three wasm cmp same
+- [x] characters-check all ok, knock peak 5.772 m/s (was 11.543 on train), get-up 0.817 s; artillery 28 ok; tank 19
+  ok (x10); viewer-check clean
+- [x] duel `?start=duel&play=turns&cpu=1,2&cpuerr=0.3` to 30.48 s page time, no guard pause, fastest body 7.99 m/s
+  at 16.35 s (3644 frames), as on train
+
+## Open
+
+- Other driven bodies take no impulse (`impulse_at` returns None for a non-dynamic body but a puppet), so the
+  puppet is the only one this changes.
+- The puppet is a slab to the round: the figure is knocked, never holed or lodged in (ADR 0112).
