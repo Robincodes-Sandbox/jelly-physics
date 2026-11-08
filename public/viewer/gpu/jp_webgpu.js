@@ -1385,7 +1385,8 @@ export class GpuView {
      * The hosts in the world as JSON, for the control selector and the mounts: id, kind, the hull's centre in world
      * pixels, speed m/s, throttle, gun elevation in degrees, the load on rock and on loose ground, N; the facing, the
      * muzzle in world pixels and the bore's angle from +x in degrees, the elevation the aim point asks for and the
-     * limits, degrees, the aim point in world pixels or null, and the hull's velocity, m/s.
+     * limits, degrees, the aim point in world pixels or null, and the hull's velocity, m/s; the middle of a tank's
+     * footprint (ADR 0119) in world pixels, or null, and the world's pixel, m.
      * @returns {string}
      */
     vehicles() {
