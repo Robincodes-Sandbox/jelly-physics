@@ -1279,3 +1279,12 @@ Damp soil holds a cut and an arch, sticks at a wall, and settles without cohesiv
   Open: soil/heap repose 61.78 against [30, 60] and asleep 0.973 (58.53 and all asleep before the merge), and
   snow/column top 31.38 against [25.4, 28.4] (train 21.56): compaction does not squish cohesive cells under the
   coupled solve. Plan: docs/plans/stability-140.md, "Merged with train".
+
+## chipfix
+
+#295, ADR 0118: a round stopping in a light body gives it no more than two free masses meeting can share, so a 1 px
+chip is no longer thrown at rapier's 400 m/s cap (the duel at cpuerr=0.3 paused at 9.733 s). The chip took 60.7 N s
+(608 m/s); a 4 kg round at 15 m/s now leaves a 0.41 kg chip at 13.6 m/s, momentum kept to 1e-3. A lodged round's
+kept momentum goes to its pixel; a body is weighed when made, so an impulse in its first tick is not lost. Tanks are
+unchanged; the free 18 cm test plate now moves off with the round. Guard, max_speed, caps and bands untouched.
+Plan: docs/plans/chipfix.md. Follow-ups #305 (debris share), #306 (blast on light bodies).

@@ -1,6 +1,7 @@
 //! Tests of rounds meeting bodies (hits.rs): the mock shell and the setups here, the tests by subject in the files
 //! beside it: `meeting` (momentum to the tank met, the host spared, blasts, a foot on the ground), `penetration` (the
-//! bore law against Lanz-Odermatt, plates, glances, the laser) and `damage` (pixels struck out, a round's mass left).
+//! bore law against Lanz-Odermatt, plates, glances, the laser), `damage` (pixels struck out, a round's mass left) and
+//! `chip` (a round stopping in a one pixel chip by the ground, pixel-game-4#295).
 
 use super::*;
 use crate::impact::{CD_SOLID, GROUND_AREA, poncelet_depth_m, poncelet_speed};
@@ -137,6 +138,7 @@ fn body_p(b: &Bodies, id: u32) -> [f64; 2] {
     [x.mass.mass_kg * f64::from(pose.vx_m_s), x.mass.mass_kg * f64::from(pose.vy_m_s)]
 }
 
+mod chip;
 mod damage;
 mod meeting;
 mod penetration;

@@ -249,6 +249,10 @@ impl Bodies {
         for c in colliders(table, s, mask.w, mask.h, &mask.material) {
             self.world.insert_collider(c, Some(handle));
         }
+        // Its mass now: rapier's inverse mass is 0 until the next step, so an impulse on a body just made is lost (#295).
+        if let Some(rb) = self.world.bodies.get_mut(handle) {
+            rb.recompute_mass_properties_from_colliders(&self.world.colliders);
+        }
         self.index.insert(handle, self.bodies.len());
         if !p.sleeping {
             self.fresh.push(handle);
