@@ -183,7 +183,7 @@ try {
   // The walker can cross the pit onto the knock's flat (at x1 it stands at 334, between the shooter and the struck
   // figure, and takes the round). Walk it back left of the shooter by a body's height before the knock.
   const clearOf = STRUCK_AT - SHOOTER_GAP_PX;
-  let walkStart = 0, t0;
+  let walkStart = Date.now(), t0;
   let back = (await series(walker, (await mark()) - 1)).at(-1);
   if (back && back.feet[0] > clearOf - back.heightPx) {
     await page.keyboard.down('a');
