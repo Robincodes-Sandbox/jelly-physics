@@ -99,6 +99,8 @@ pub struct MachineState {
     /// The tilt's ordered angle and its joint's angle now, rad from the drawn pose on its part, None without one or
     /// once its pins have sheared.
     pub tilt: Option<(f32, f32)>,
+    /// The tilted part, a body id (the bucket), while its pins hold.
+    pub tilted: Option<u32>,
     /// What the arm's and the tilt's servos give now by their law, N m (the slice's), positive raising the arm and
     /// crowding the tilt back (machine_tilt.rs `servo_torque`).
     pub arm_nm: f32,
@@ -155,6 +157,7 @@ impl Bodies {
             freed: m.welds.iter().filter(|w| w.joint.is_none()).map(|w| w.b).collect(),
             arm,
             tilt,
+            tilted: pins.map(|(t, _)| t.b),
             arm_nm,
             tilt_nm,
         })

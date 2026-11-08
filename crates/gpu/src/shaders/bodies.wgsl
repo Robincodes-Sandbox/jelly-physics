@@ -95,10 +95,13 @@ fn force(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// After g2p: a particle inside a body goes to the nearest open pixel within REACH, at the body's velocity there. Where in
-// that pixel is its own place in the old one turned by a hash of its index: on one point (the pixel's centre, or the
-// same place for particles filled at pixel centres) every particle sent there would move as one for ever, a point mass
-// that ploughs through the liquid (pixel-game-4#247).
+// After g2p: a particle inside a body goes to the nearest open pixel within REACH, at the body's velocity there. Of open
+// pixels as near, the one on the side it came in from, against its motion through the body: a plate one pixel thick
+// (a bucket's floor rising under its load) has open pixels as near on both faces, and taken in scan order the one
+// below won, so the load went through the floor (pixel-game-4#301). Where in that pixel is its own place in the old
+// one turned by a hash of its index: on one point (the pixel's centre, or the same place for particles filled at pixel
+// centres) every particle sent there would move as one for ever, a point mass that ploughs through the liquid
+// (pixel-game-4#247).
 @compute @workgroup_size(256)
 fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
@@ -108,13 +111,16 @@ fn push(@builtin(global_invocation_id) id: vec3<u32>) {
     let y = i32(floor((p.x.y - P.oy) / P.s));
     let word = px_word(x, y);
     if (word < 2u) { return; }
-    var best = vec2<i32>(0); var bd = 1 << 30;
+    // Back along its motion through the body: where it came in.
+    let back = point_v(word - 2u, p.x) - p.v;
+    var best = vec2<i32>(0); var bd = 1 << 30; var bb = -1.0e30;
     for (var r = 1; r <= REACH && bd == (1 << 30); r++) {
         for (var dy = -r; dy <= r; dy++) {
             for (var dx = -r; dx <= r; dx++) {
                 if (max(abs(dx), abs(dy)) != r || px_word(x + dx, y + dy) != 0u) { continue; }
                 let d2 = dx * dx + dy * dy;
-                if (d2 < bd) { bd = d2; best = vec2<i32>(dx, dy); }
+                let along = dot(vec2<f32>(f32(dx), f32(dy)), back);
+                if (d2 < bd || (d2 == bd && along > bb)) { bd = d2; bb = along; best = vec2<i32>(dx, dy); }
             }
         }
     }

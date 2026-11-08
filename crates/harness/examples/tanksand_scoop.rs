@@ -81,7 +81,7 @@ fn main() -> Result<(), String> {
             4 => (-1.0, CARRY, crowd, x < PIT.0 as f32 - half - 3.0 || since >= 15.0),
             5 => (-1.0, CARRY, crowd, x < back_from - 20.0 || since >= 8.0),
             6 => (0.0, CARRY, crowd, since >= 1.5),
-            7 => (0.0, CARRY, tip, since >= 3.0),
+            7 => (0.0, CARRY, tip, since >= 6.0),
             _ => (0.0, CARRY, tip, true),
         };
         sim.bodies.command(vid, jp_bodies::Intent { throttle: thr, lay_to: Some(boom.to_radians()), tilt_to: Some(tilt.to_radians()), ..Default::default() });
@@ -104,6 +104,38 @@ fn main() -> Result<(), String> {
                 }
                 if u >= -0.3 && u < w + 0.3 && v >= -0.3 && v < h + 0.3 {
                     near += 1;
+                }
+            }
+            // The bucket's box with the grains in it, a pixel a cell in its own frame: '#' its steel, digits grains.
+            let snap = std::env::var("SCOOP_SNAP").ok().and_then(|v| v.split(',').map(|q| q.parse::<f32>().ok()).collect::<Option<Vec<_>>>()).unwrap_or_default();
+            if snap.iter().any(|&q| (q - t as f32 * dt).abs() < 0.5 * dt * (hz / 10) as f32) {
+                let (bw, bh) = (bd.mask.w + 4, bd.mask.h + 4);
+                let mut n = vec![0u32; (bw * bh) as usize];
+                for (q, m) in &parts {
+                    if *m != sand.0 {
+                        continue;
+                    }
+                    let (dx, dy) = (q[0] - p.x_m, q[1] - p.y_m);
+                    let (u, v) = ((dx * p.cos + dy * p.sin) / S + 2.0, (-dx * p.sin + dy * p.cos) / S + 2.0);
+                    if u >= 0.0 && v >= 0.0 && (u as i32) < bw && (v as i32) < bh {
+                        n[(v as i32 * bw + u as i32) as usize] += 1;
+                    }
+                }
+                println!("snap {:.1} s rot {:.1}", t as f32 * dt, p.sin.atan2(p.cos).to_degrees());
+                for y in (0..bh).rev() {
+                    let row: String = (0..bw)
+                        .map(|x| {
+                            let k = n[(y * bw + x) as usize];
+                            let steel = bd.mask.at(x - 2, y - 2) != 0;
+                            match (steel, k) {
+                                (true, 0) => '#',
+                                (true, _) => '@',
+                                (false, 0) => '.',
+                                (false, k) => char::from_digit(k.min(9), 10).unwrap_or('+'),
+                            }
+                        })
+                        .collect();
+                    println!("  {row}");
                 }
             }
             let st = sim.bodies.machine(vid).ok_or("no machine")?;
