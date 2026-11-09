@@ -163,8 +163,11 @@ async function beach(k) {
   const standDip = s.filter((f) => f.state === 'stand' && Number.isFinite(f.w.surroundPx)).map(dip);
   // What the ground gave the box over a tick standing, against its weight's.
   const weight = s.filter((f) => f.state === 'stand').map((f) => f.w.contactY / (kg * G * TICK_S));
+  // What the sand under the feet is owed, against what it took: the loose share of the ground's contact, less the
+  // matter's push the ground bore, each push by the loose share of the pose it was measured on (bedX, bedY): a push
+  // read back after the feet left the sand still goes back to it (docs/plans/figure2.md, the jump from sand).
   const share = (fs) => {
-    const given = fs.reduce((t, f) => t + Math.hypot(f.w.contactX - f.w.borneX, f.w.contactY - f.w.borneY) * f.w.loose, 0);
+    const given = fs.reduce((t, f) => t + Math.hypot(f.w.contactX * f.w.loose - f.w.bedX, f.w.contactY * f.w.loose - f.w.bedY), 0);
     const took = fs.reduce((t, f) => t + Math.hypot(f.w.reactionX, f.w.reactionY), 0);
     return given > 0 ? took / given : NaN;
   };

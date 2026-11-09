@@ -1495,6 +1495,14 @@ cut (`Matter::body_driven`): the round stops in it, the figure is knocked once. 
 https://pixel-game-4.projects.localhost/b/knockfix/?start=tankfield&scale=2.5&figure=1 (shoot a figure with the
 pistol). Plan: docs/plans/knockfix.md.
 
+## ricochet
+
+#316, ADR 0118 second addendum: at x2.5 a pistol round could ricochet off a figure back into it (off an arm's
+underside into the legs) and strike it again the next tick, filling the puppet's room twice: 6.28 m/s against
+knock_max 6. A round now carries the driven bodies it has knocked (`Round::knocked`); met again by any path, the world
+takes what it loses. Try: https://pixel-game-4.projects.localhost/b/ricochet/?start=tankfield&scale=2.5&figure=1
+(shoot a figure with the pistol, aiming low at its chest). Plan: docs/plans/ricochet.md.
+
 ## sprayer
 
 #191, ADR 0115: a lava sprayer, from `weaponscale` (merges after it). Hold fire for a narrow lava stream at a set

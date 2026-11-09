@@ -51,6 +51,9 @@ pub struct Round {
     pub wet: Wet,
     /// The host that fired it, whose bodies it passes until it has once been clear of them (pixel-game-4#248).
     pub host: Option<u32>,
+    /// The driven bodies (a character's puppet) it has knocked, which take nothing more from it: the world takes what
+    /// it loses to them after (pixel-game-4#316, hits.rs `meet`). Empty until it meets one.
+    pub knocked: Vec<u32>,
 }
 
 #[derive(Clone, Debug)]
@@ -204,6 +207,7 @@ impl Flight {
                             age_s: 0.0,
                             wet: Wet::default(),
                             host: None,
+                            knocked: Vec::new(),
                         });
                     } else {
                         self.refused_rounds += 1;

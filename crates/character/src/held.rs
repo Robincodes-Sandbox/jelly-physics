@@ -38,16 +38,47 @@ pub fn split(push_ns: [f32; 2], grounded: bool, loose: f32, most_ns: f32, weight
     Held { force_n: [held[0] / dt, held[1] / dt], borne_ns: borne, spare_ns: spare }
 }
 
-/// What the grains under a grounded figure take back, N s, from the matter's push the ground bore, `borne_ns`, and
-/// the ground's contact, `contact_ns` (support, drive, stops): the layer against the sole and the bed's stress bulb
-/// under it. A push the ground bears goes through the feet into the bed, so all of it goes with the contact into the
-/// bulb and the layer is given nothing. Given back to the two pixels against the sole, the borne push is carried
-/// straight back into the sole by the next tick's solve and measured as push again: at x1 that loop held the grains
-/// under a still figure rising at 0.65 m/s mean, the push at 1.9 times its weight a tick, and with the vertical sent to
-/// the bulb, sideways at 0.3 to 0.4 m/s on a steady half-weight push; the sole turned them out and the figure stood in
-/// a hole of its own (docs/plans/figure2.md). The two add up to `borne - contact`.
-pub fn footing(borne_ns: [f32; 2], contact_ns: [f32; 2]) -> ([f32; 2], [f32; 2]) {
-    ([0.0, 0.0], [borne_ns[0] - contact_ns[0], borne_ns[1] - contact_ns[1]])
+/// A pose's footing for the tick it ran in (`frame`, the matter's own count of ticks): the sole's columns `x` to
+/// `x + w` and its row `sole`, world px, whether it stood on anything (`on`: the controller on the ground, or matter
+/// under the stamp's sole), and the share of what it stood on that was grains. The pressure solve measures its push on
+/// the stamp a pose was drawn as, and the push is read back two ticks after the pose at the soonest (posed, run,
+/// copied back), so it is split by this, not by the figure as it is when the push arrives: a jump's take-off is
+/// already in the air by then, and the bed's hold on the sole it left was taken as a drag on the box in flight
+/// (docs/plans/figure2.md).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bed {
+    pub frame: u64,
+    pub x: i32,
+    pub w: i32,
+    pub sole: i32,
+    pub on: bool,
+    pub loose: f32,
+}
+
+/// How many poses' footings are kept: a push comes back two ticks after its pose at the soonest, and in the browser
+/// the copies' ring (live/bodies.rs, four deep) lands it up to three frames later at up to two ticks a frame.
+pub const BEDS_KEPT: usize = 8;
+
+/// The last `BEDS_KEPT` poses' footings.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Beds {
+    kept: [Bed; BEDS_KEPT],
+    next: usize,
+}
+
+impl Beds {
+    pub fn keep(&mut self, bed: Bed) {
+        self.kept[self.next % BEDS_KEPT] = bed;
+        self.next = (self.next + 1) % BEDS_KEPT;
+    }
+
+    /// The footing of the pose that ran in tick `frame`; none for a tick not kept (frame 0 is never a tick's).
+    pub fn at(&self, frame: u64) -> Option<Bed> {
+        if frame == 0 {
+            return None;
+        }
+        self.kept.iter().find(|b| b.frame == frame).copied()
+    }
 }
 
 /// `h` with its held share released over `tau_s`: what is held goes into `pending`, N s, and a tick takes `dt / tau_s`
@@ -67,7 +98,7 @@ pub fn settle(pending: &mut [f32; 2], h: Held, tau_s: f32, dt: f32) -> Held {
 
 #[cfg(test)]
 mod tests {
-    use super::{Held, bounded, footing, settle, split};
+    use super::{BEDS_KEPT, Bed, Beds, Held, bounded, settle, split};
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -127,11 +158,26 @@ mod tests {
     }
 
     #[test]
-    fn the_layer_against_the_sole_is_given_nothing_and_the_bulb_the_sum() {
-        let (layer, bulb) = footing([0.01, 0.03], [0.002, 0.012]);
-        assert_eq!(layer, [0.0, 0.0]);
-        assert!(close([layer[0] + bulb[0], layer[1] + bulb[1]], [0.008, 0.018]));
-        let (layer, bulb) = footing([0.0, 0.0], [0.0, 0.012]);
-        assert_eq!((layer, bulb), ([0.0, 0.0], [0.0, -0.012]));
+    fn a_push_is_split_by_the_pose_it_was_measured_on() {
+        let mut beds = Beds::default();
+        let bed = |frame: u64, on: bool| Bed { frame, x: 3, w: 4, sole: 70, on, loose: 1.0 };
+        assert_eq!(beds.at(5), None);
+        beds.keep(bed(5, true));
+        beds.keep(bed(6, false));
+        assert_eq!(beds.at(5), Some(bed(5, true)));
+        assert_eq!(beds.at(6).map(|b| b.on), Some(false));
+        assert_eq!(beds.at(0), None);
+        // Only the last few are kept.
+        for k in 0..BEDS_KEPT as u64 {
+            beds.keep(bed(10 + k, true));
+        }
+        assert_eq!(beds.at(5), None);
+        assert!(beds.at(10).is_some() && beds.at(9 + BEDS_KEPT as u64).is_some());
+        // A take-off's pose was on the bed though the figure is in the air when its push arrives: on the bed, the
+        // push down is borne, and none of it is held on the box in flight.
+        let on = split([-0.07, -0.16], true, 1.0, 7.0, 0.19, DT);
+        assert!(close(on.borne_ns, [-0.07, -0.16]) && on.force_n == [0.0, 0.0]);
+        let off = split([-0.07, -0.16], false, 0.0, 7.0, 0.19, DT);
+        assert!(close([off.force_n[0] * DT, off.force_n[1] * DT], [-0.07, -0.16]));
     }
 }

@@ -112,6 +112,7 @@ figure2-check, standing dip (band 1 px) and the whole check:
 | 54fc01aa | 4.67 | 0.50 | 0.83 | 43 / 15 |
 | vertical to the bulb (fdc047c0) | 2.5 | 0.5 | 1.0 | 43 / 15 |
 | all to the bulb (ff30ccde) | -1..-0.5 (rerun -1..-0.33) | -0.17..0.67 | 0.5..0.83 | 44 / 14 |
+| split by the measured pose, one reaction (ba5fe63c) | -1..-0.33 | ok | 0.83..1 | 47 / 11 |
 
 Standing passes at every scale, and with no pit round the feet the x1 knock passes (it was cancelled by the pit's
 wall). Still open: the walk on sand digs at x1 and x2.5 (x1 walked 4.9 and 9.9 px in two runs, dip up to 2.8 to 6.8;
@@ -129,6 +130,54 @@ flight (the sand the feet sat in, still carried with the figure). Apex 1.84 px =
 from the sand pit after the walk and passes only on its one-pixel allowance. The held share pulling an airborne
 figure down is the next thing to look at, and is probably the same drag that stalls the x10 walk (500 ms of D
 covers about 2 px, then stops dead on the sand ahead, so K/L's > 2 px misses).
+
+## The jump from sand, and one reaction per bulb (8 Nov, 546378ba, ba5fe63c)
+
+The x10 jump from sand fell short (apex 1.84 px against 3.02 from rock) because the split read the figure's footing
+when the push arrived, not when it was measured. Tick order is `step_characters`, then the coupling reads the solve's
+push, then the frame advances: a pose made at frame F runs in F+1, and its push is read back at least two ticks later
+(more in the browser, the copy ring). The take-off suction, about -70, -158 N s on the leaving sole, so arrived with
+the figure already airborne: held, and released over `push_tau_s` (a twelfth a tick at x10) as about -12 N s a tick
+down through the flight. Behind it the solve kept pulling: the quadratic kernel (p2g.wgsl) couples the sole to grains
+up to two cells under it, and the solve's wall is bilateral, so the sole was pulled after grains 2 px below, across a
+gap no grain touched.
+
+Each push now keeps the tick it was measured in (`Coupling::puppet_ns`), each pose's footing is kept by the tick it
+ran in (`held::Beds`, eight), and the push is split by that footing (`figure_world::bed_of`): on the bed while the
+controller is grounded or solid matter is within `BED_REACH_PX` (2) under the lowest stamped cell of any column; its
+loose share and bulb from the box's columns and bottom row, as before. Apex 3.02 px = 0.453 m, the vy series the same
+as rock's.
+
+The first version gave the bed's share of the borne push and the weight's reaction as two rects over the same bulb,
+and x1 stood 1.2 to 3.7 px into the sand. pour.wgsl `leave_count` gives a particle the change of speed of the first
+impulse rect it is in and no other (`edit_at` returns one index), so the bed's went in and the weight's did not, and
+the borne push rose to 1.8 times the weight. Now one reaction: under the box while it stands on grains, else under
+the pose the push was measured on. Any two reactions over the same grains in one tick have this problem (the round's
+`spare` and the feet's bulb can overlap).
+
+The record carries `bed_ns`, what went back to the bed by each pose's share, and figure2-check's reaction share uses
+it: on a walk's step-up ticks the figure is off the sand when the push measured on it is read back, so the share now
+is 0, and the old sum read 1.2 to 1.35 at every scale.
+
+x10 weight share 1.000 (band 0.02), in band now.
+
+The sand walk, per tick (`/tmp/fig2probe/walk.mjs`, 1.5 s of D on the beach): the held share is 0 at every scale,
+the sideways push all borne (loose 1). It is not the drag. The figure walks in a trench of its own: the borne vertical
+push exceeds the ground's contact (sum borne y over sum contact y: x1 2.50, x2.5 1.49, x10 1.59), and the bed's net
+upward reaction in the bulb, against the solve's downward push in the layer under the sole, moves sand out from under
+the feet to the sides. x1 and x2.5 dip to 7 and 6 px (mean 2.8, 3.0); x10 stays within a pixel but the lip stops it
+(tick 144: vx 0.46 to 0, contact x -42 N s, a stop), 5 px in 1.5 s, and K/L's 500 ms walk covers under 2 px. Next:
+return the borne push where the solve took it without the feedback fa8c9859 found, or keep the solve's wall from
+acting on grains the ground bears.
+
+characters-check x1 knock at 0 after 44f738c7 is the check's geometry, not the physics. Recorded per tick: on
+c22a4e69 the walker stalled on the sand at 294.6 and the round from (328.4, 47.0) stopped in the struck figure at
+339.8; on 44f738c7 the walker crosses the pit and stands at 334.4, between the shooter (322.7) and the struck figure
+(340.5), and the round from (328.3, 44.6) strikes at 333.8, the walker. The check now walks it back left of the shooter
+by a body's height before the knock (x1 19 / 1, the knock in band). x2.5's knock has two outcomes on one build: the
+shooter on the sand's edge stands at y 37 or 38, the aim is -0.077 or -0.133, and at -0.133 the round ricochets off the
+struck figure (339.6, 43.4) and strikes its legs the next tick, peak 6.28 m/s against knock_max 6, and it slides to the
+wall and stays down (2 good of 7 runs).
 
 ## Rough edges
 

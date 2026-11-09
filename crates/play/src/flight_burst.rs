@@ -74,6 +74,7 @@ impl Flight {
                     age_s: 0.0,
                     wet: Wet::default(),
                     host: None,
+                    knocked: Vec::new(),
                 });
             }
         }
