@@ -19,7 +19,17 @@
 
 # State
 
-## Now (8 Nov, late): master = train = 5e68e1b6; train queue empty; figure3 running on #300
+## Now (9 Nov): master = train = 4f80e105, impulses landed; scoopticks agent on #322/#323
+
+- **master = train = 4f80e105**: since 5e68e1b6, figure2 (c22a4e69), ricochet (#316), walkback (b8f160e0) and
+  impulses (#315, ADR 0122: every edit rect applies, kicks set, impulses add, one IMPULSE_VMAX cap). Wasm cmp same.
+- #321 closed: scoop-check's carry share misses more often since impulses (0.19 +-0.11 over 9 runs vs 0.10 +-0.06
+  over 6), but the Loader queues no overlapping rects, so its physics is unchanged; the route is the check's
+  wall-clock phases. Findings: docs/plans/impulses2.md on branch impulses2 (6291b88e, docs only).
+- In flight: branch `scoopticks` (#323 tick-driven scoop-check; #322 tilt-pin shears hidden as 0 kg with
+  pins_hold true). scoop-check takes a bare base URL; a query string makes it time out.
+
+## Earlier (8 Nov, late): master = train = 5e68e1b6; train queue empty; figure3 running on #300
 
 Robin, 8 Nov: merge verified branches sooner; don't build gameplay round the figures and vehicles on assumption,
 propose and ask. Weekly cap 48% (claude-usage), work to it; agents stop where they stand at it.
