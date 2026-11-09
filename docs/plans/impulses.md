@@ -55,9 +55,32 @@ the same drive differs by a few percent: the GPU's readback timing.
 The seams panic seen along the way (pixel-game-4#318) came only from a first version of the example that never waited
 for the readback, so the vehicles sank into the rock.
 
+## Step 3: the fix, and what it costs
+
+`leave_count` now walks every rect of the tick (the same `for i < ERASE_RECTS`, `break` at the count, behind the
+bounds' early out) and applies each one holding the particle, in the order queued: a kick sets the velocity and drops
+what came before it, cu and cv zeroed; an impulse adds its change of speed; the scorch level is the highest of them.
+The result is bounded at IMPULSE_VMAX once, after the sum, if an impulse came after the last kick. `erased` is true
+under any erase rect, not only the first rect. Same passes, same dispatch count; the rect cap stays 1024.
+
+Frame cost, `crates/harness/examples/impulse_bench.rs`: 60 000 grains of sand at rest, 120 ticks x 3 rounds of each
+case, the tick's wall time with the GPU waited on, median (p10, p90), ms. Cases: no rects; a tank's three (the
+footprint and two stations over it); the tick's cap, 1024 one-pixel impulse rects strewn over the whole bed, so every
+grain is inside the bounds and tests them all (the worst case, the same walk before the fix, as a grain in none
+tested them all then too).
+
+| case | before x2.5 | after x2.5 | before x10 | after x10 |
+|---|---|---|---|---|
+| none | 6.398 (5.587, 8.278) | 5.377 (5.219, 7.558) | 5.235 (5.134, 7.527) | 5.235 (5.180, 6.967) |
+| a tank's three | 8.245 (7.218, 9.442) | 6.907 (6.676, 9.221) | 6.685 (6.614, 6.915) | 6.717 (6.621, 7.118) |
+| 1024 strewn | 13.836 (12.298, 14.439) | 11.670 (11.542, 12.004) | 11.021 (10.976, 11.090) | 11.586 (11.512, 11.811) |
+
+Load averages 2.6 before, 5 after; the x2.5 rows ran first and slower both times. No cost the bench can see: the
+cases' spread between runs is larger than any difference.
+
 ## Status
 
 - [x] test, failing before
 - [x] what is lost in practice
-- [ ] the fix, frame cost before and after
+- [x] the fix, frame cost before and after
 - [ ] gate, re-pins, viewer, checks

@@ -170,7 +170,9 @@ impl Live {
 
     /// Adds (dvx, dvy) m/s to the velocity of the matter in world pixels x0..x1, y0..y1 at the end of the next tick: the
     /// share of a round's momentum that pixel takes, an impulse, not a velocity assigned (the shader bounds the result
-    /// at 8 m/s). The scorch level is raised to at least `level`. False, and nothing done, once the rectangles are used.
+    /// at 8 m/s). Impulses over the same matter in one tick add, and a kick or stain over it does not block one: every
+    /// rectangle holding a particle applies, in the order queued (pixel-game-4#315). The scorch level is raised to at
+    /// least `level`. False, and nothing done, once the rectangles are used.
     #[allow(clippy::too_many_arguments)]
     pub fn impulse(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, dvx: f32, dvy: f32, level: u8) -> bool {
         if self.erase.len() >= ERASE_RECTS || !(dvx.is_finite() && dvy.is_finite()) {
