@@ -83,9 +83,19 @@ cases' spread between runs is larger than any difference.
 Gate green, 428 passed, 0 failed, 7 ignored (GPU tests in it, harness default features). No hash or band moved, so
 nothing re-pinned. build-web: only gpu/jp_webgpu_bg.wasm changes (the shader is compiled into it).
 
+Merged origin/master b8f160e0 (18 commits, the figure2 and ricochet merges among them) at 127db7f5; only the GPU wasm
+conflicted and was rebuilt. Gate green there too, 429 passed, 0 failed, 7 ignored, nothing re-pinned. The three wasm
+files on origin/impulses match /b/impulses/viewer/. viewer-check green.
+
+figure2-check at x2.5, two runs each, the merged branch against master b8f160e0's committed viewer: 15/15 and 15/16
+ok on both sides with the same misses on master itself (walking, the feet in the sand; the walk moving the sand; the
+save while lying, and its get-up; K/L where the walk between K and L went under its 2 px). Nothing the fix adds.
+Since ba5fe63c the figure sends its bed and weight shares as one reaction, so it no longer needs the rects to add;
+callers may now send them apart.
+
 ## Status
 
 - [x] test, failing before
 - [x] what is lost in practice
 - [x] the fix, frame cost before and after
-- [ ] gate, re-pins, viewer, checks
+- [x] gate, re-pins, viewer, checks
