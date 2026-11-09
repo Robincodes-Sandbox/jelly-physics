@@ -118,26 +118,30 @@ const ERASE_RECTS: u32 = 1024u;
 // Fastest an impulse leaves a particle, m/s: the game's own cap (jp_play EJECT_MAX_M_S) with a little over.
 const IMPULSE_VMAX: f32 = 8.0;
 
-// The rectangle holding p, or ERASE_RECTS for none.
-fn edit_at(p: vec2<f32>) -> u32 {
+// Whether p is inside the bounds of the tick's edit rects; the rects themselves are tested past that.
+fn in_edits(p: vec2<f32>) -> bool {
     let b = erase[0];
-    if (!(b.z > b.x && all(p >= b.xy) && all(p < b.zw))) { return ERASE_RECTS; }
-    let n = u32(erase[1].x);
-    for (var i = 0u; i < ERASE_RECTS; i++) {
-        if (i >= n) { break; }
-        let r = erase[2u + i];
-        if (all(p >= r.xy) && all(p < r.zw)) { return i; }
-    }
-    return ERASE_RECTS;
+    return b.z > b.x && all(p >= b.xy) && all(p < b.zw);
+}
+
+fn edit_holds(i: u32, p: vec2<f32>) -> bool {
+    let r = erase[2u + i];
+    return all(p >= r.xy) && all(p < r.zw);
 }
 
 fn kick(i: u32) -> vec4<f32> {
     return erase[2u + ERASE_RECTS + i];
 }
 
+// In any erase rect (pixel-game-4#315: every rect holding a particle applies, not the first alone).
 fn erased(p: vec2<f32>) -> bool {
-    let i = edit_at(p);
-    return i < ERASE_RECTS && kick(i).z == 0.0;
+    if (!in_edits(p)) { return false; }
+    let n = u32(erase[1].x);
+    for (var i = 0u; i < ERASE_RECTS; i++) {
+        if (i >= n) { break; }
+        if (kick(i).z == 0.0 && edit_holds(i, p)) { return true; }
+    }
+    return false;
 }
 
 // Below y = 0, above the band's ceiling, or where grid_xy would clamp at the sides and foot; a position that is not a
@@ -152,23 +156,40 @@ fn out(p: Part) -> bool {
 fn leave_count(@builtin(global_invocation_id) id: vec3<u32>) {
     let k = idx(id);
     if (k >= atomicLoad(&live.np)) { return; }
-    let i = edit_at(parts[k].x);
-    if (i < ERASE_RECTS && kick(i).z != 0.0) {
-        // z is 1 for a kick, 2 for a mark alone, 3 for an impulse; w is the scorch level (bits 24-27 of the material
-        // word) any of them sets.
-        if (kick(i).z == 1.0) {
-            parts[k].v = kick(i).xy;
+    let p = parts[k].x;
+    if (in_edits(p)) {
+        // Every rect holding the particle applies, in the order they were queued (pixel-game-4#315): z is 1 for a
+        // kick, which sets the velocity (what came before it is replaced, the cap with it); 2 for a mark alone; 3 for an impulse, a
+        // change of velocity (the matter's share of a round's or a reaction's momentum) added to what it has, so two
+        // reactions over one patch give it both. w is the scorch level (bits 24-27 of the material word), the highest
+        // of them kept.
+        let n = u32(erase[1].x);
+        var v = parts[k].v;
+        var kicked = false;
+        var pushed = false;
+        var lv = 0u;
+        for (var i = 0u; i < ERASE_RECTS; i++) {
+            if (i >= n) { break; }
+            let e = kick(i);
+            if (e.z == 0.0 || !edit_holds(i, p)) { continue; }
+            if (e.z == 1.0) {
+                v = e.xy;
+                kicked = true;
+                pushed = false;
+            }
+            if (e.z == 3.0) {
+                v += e.xy;
+                pushed = true;
+            }
+            lv = max(lv, u32(e.w));
+        }
+        if (kicked) {
             parts[k].cu = vec2<f32>(0.0);
             parts[k].cv = vec2<f32>(0.0);
         }
-        if (kick(i).z == 3.0) {
-            // A change of velocity (the matter's share of a round's momentum), added to what the particle has and
-            // bounded so no blow can leave it past IMPULSE_VMAX.
-            let v = parts[k].v + kick(i).xy;
-            let s = length(v);
-            parts[k].v = select(v, v * (IMPULSE_VMAX / s), s > IMPULSE_VMAX);
-        }
-        let lv = u32(kick(i).w);
+        // Bounded so no blow, nor any sum of them, leaves it past IMPULSE_VMAX.
+        let s = length(v);
+        parts[k].v = select(v, v * (IMPULSE_VMAX / s), pushed && s > IMPULSE_VMAX);
         if (lv != 0u) {
             let cur = (parts[k].m >> 24u) & 15u;
             parts[k].m = (parts[k].m & ~0x0f000000u) | (max(cur, min(lv, 15u)) << 24u);

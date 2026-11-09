@@ -1541,3 +1541,14 @@ pixel-game-4#269, #270, branch `settle` from train 497acbae, merged with train a
 ### Resume
 - Water over the drowned sand toe stays quiet (awake, damped) for good: seepage arrivals wake its regions. Counted as
   settled, drawn amber. The lap is draw-only, so floating bodies do not bob.
+
+## impulses
+
+#315, ADR 0122: pour.wgsl `leave_count` applied only the first edit rect holding a particle, so two impulses over
+the same grains gave them the first one's alone, and an impulse under an earlier kick or stain was lost. Every rect
+holding a particle now applies, in the order queued: kicks set, impulses add, the scorch level is the highest, the
+sum bounded at IMPULSE_VMAX once. Same bounded loop, same dispatches, no measurable frame cost
+(`impulse_bench`). In practice a tank's hull footprint lies over its stations' patches: 1 to 2% of its reaction into
+sand was being dropped, up to 9/10 on a tick (`impulse_overlap`, `Live::edit_overlap`); the Loader's never overlap.
+Test: crates/harness/tests/gpu_impulses.rs. Try https://pixel-game-4.projects.localhost/b/impulses/?start=sandbed&scale=2.5
+(drive the tank along the sand). Plan: docs/plans/impulses.md.
