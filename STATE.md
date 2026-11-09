@@ -26,8 +26,12 @@
 - #321 closed: scoop-check's carry share misses more often since impulses (0.19 +-0.11 over 9 runs vs 0.10 +-0.06
   over 6), but the Loader queues no overlapping rects, so its physics is unchanged; the route is the check's
   wall-clock phases. Findings: docs/plans/impulses2.md on branch impulses2 (6291b88e, docs only).
-- In flight: branch `scoopticks` (#323 tick-driven scoop-check; #322 tilt-pin shears hidden as 0 kg with
-  pins_hold true). scoop-check takes a bare base URL; a query string makes it time out.
+- scoopticks merged (2255c0d2): scoop-check steps the paused viewer tick by tick (#323 done); a shear is its own
+  line (#322). 12 runs: pins shear 6/12 on the drive-in (one-tick 31-90 kN spikes against 27.75 kN, likely the
+  edge on the buried rock steps); where held, carry loss 0.00-0.10. Runs still diverge from tick ~515 (engine-side).
+  #322 waits on Robin: judge pins over a few ticks, dig level as ADR 0120 says, or smooth the pit's rock ramp.
+  scoop-check takes a bare base URL; a query string makes it time out.
+- In flight: splash agent bisecting #324 (water runs further up walls since 7-8 Nov, Robin), branch `splash`.
 
 ## Earlier (8 Nov, late): master = train = 5e68e1b6; train queue empty; figure3 running on #300
 
