@@ -33,6 +33,9 @@ a point separates nothing from noise; the hose's start depends on when the point
 | 926eab1c | 7 Nov 20:27 | 270.0 | 260.5 | 281.5 | 2.62 | 3 |
 | 4f80e105 | 9 Nov, impulses | 270.0 | 260.6 | 281.5 | 2.62 | 1 |
 
+The block's splash is the same at every point from 4 Nov to 9 Nov; on 3 Nov and before, the same splash went over the
+box's top (220 px) and was removed there. The world is 408 x 224 px at x1, so 270 px is above the walls.
+
 x10, one run each: 926eab1c and 4f80e105 both 315.1 wall peak, 443.7 top, 9.83 s to a tenth. x2.5: both 330.9 wall
 peak, 376.2 top, 4.65 s. Energy a kg never rises over the block's at rest (`e_gain` 1.00 at every point): no energy is
 made; the tall run-up is a thin sheet carrying a small share of it.
@@ -88,8 +91,3 @@ for Robin:
    scales get cheaper; but it changes every scale's behaviour (tanks, guns, cases at x10) and needs an ADR.
 3. A physical loss the engine lacks at the jet tip, if the converged splash still looks too tall: air drag on loose
    water (a 1.5 cm drop's terminal speed is about 9 m/s, so a 6 m jet is not what real water does). Measured, not tuned.
-
-
-The block's splash is the same at every point from 4 Nov to 9 Nov; on 3 Nov and before, the same splash went over the
-box's top (220 px) and was removed there. The world is 408 x 224 px at x1, so 270 px is above the walls.
-
