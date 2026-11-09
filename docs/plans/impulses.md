@@ -78,6 +78,11 @@ tested them all then too).
 Load averages 2.6 before, 5 after; the x2.5 rows ran first and slower both times. No cost the bench can see: the
 cases' spread between runs is larger than any difference.
 
+## Step 4: gate and viewer
+
+Gate green, 428 passed, 0 failed, 7 ignored (GPU tests in it, harness default features). No hash or band moved, so
+nothing re-pinned. build-web: only gpu/jp_webgpu_bg.wasm changes (the shader is compiled into it).
+
 ## Status
 
 - [x] test, failing before
