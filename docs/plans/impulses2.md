@@ -64,7 +64,7 @@ ramp and the floor rolls back from about 30 to 58 degrees.
 ## Verdict
 
 The impulses change is right and does nothing to this run. No fix; the band stays. The check's miss rate on train is
-the check's own run variance (it passes and misses on both builds' outcomes with the same physics); making it
+run variance in the check (the same physics passes on one run and misses on the next); making the check
 tick-driven rather than wall-clock-driven is the lever, not the shader.
 
 ## Also found
