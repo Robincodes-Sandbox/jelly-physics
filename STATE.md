@@ -31,7 +31,11 @@
   edge on the buried rock steps); where held, carry loss 0.00-0.10. Runs still diverge from tick ~515 (engine-side).
   #322 waits on Robin: judge pins over a few ticks, dig level as ADR 0120 says, or smooth the pit's rock ramp.
   scoop-check takes a bare base URL; a query string makes it time out.
-- In flight: splash agent bisecting #324 (water runs further up walls since 7-8 Nov, Robin), branch `splash`.
+- #324 (Robin: water splashes run further up the walls): not a regression. The default scale went x1 -> x2.5 with
+  toyscale (ADR 0107, 7 Nov 18:17). The tick and max_substep_s are fixed in seconds, so x2.5 takes 1.58x the substeps
+  over the same motion and is less numerically damped; halving the substep at x1 splashes higher still. At a fixed
+  scale nothing moved 4-9 Nov. tools/splash-check.mjs and harness example splash merged (54467bae). Waits on Robin:
+  keep, Froude-scale the clock (ADR), or a measured air-drag loss on loose water.
 
 ## Earlier (8 Nov, late): master = train = 5e68e1b6; train queue empty; figure3 running on #300
 
