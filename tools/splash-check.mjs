@@ -24,13 +24,14 @@ mkdirSync(OUT, { recursive: true });
 // starts.js WALL; the block, px from the box's inside; the near-wall strip and the rank that ignores lone drops.
 const WALL = 4, GAP = 20, BLOCK_W = 40, BLOCK_H = 60, DROP = 60, NEAR = 3, RANK = 5, INSIDE_W = 400;
 const WATER = 2; // data/materials.toml: rock is 1, water 2 (checked against the copy below)
-const scale = Number(new URL(base).searchParams.get('scale') ?? 1);
+// The page's scale where it says (jpDebug.scale), else the url's, else x1: without `&scale=` a viewer opens at its default.
+let scale = Number(new URL(base).searchParams.get('scale') ?? 1);
 // `&splash=hose`: instead of the block, the viewer's own hose (its width, aim and pressure as the viewer sets them)
 // pours water for POUR_TICKS ticks from the block's top middle, as a held pointer would.
 const HOSE = new URL(base).searchParams.get('splash') === 'hose';
 const POUR_TICKS = 60;
 // Sim seconds a run is recorded for: Froude, the motion's time goes as sqrt(scale).
-const LIMIT_S = 7 * Math.sqrt(scale);
+let LIMIT_S = 7 * Math.sqrt(scale);
 
 const browser = await chromium.launch({
   channel: 'chromium',
@@ -49,6 +50,8 @@ try {
     await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
     await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading') && globalThis.jpDebug?.view(), null, { timeout: 30000 });
     await page.waitForTimeout(800);
+    scale = await page.evaluate((s) => globalThis.jpDebug.scale?.() ?? s, scale);
+    LIMIT_S = 7 * Math.sqrt(scale);
     let release = null;
     if (HOSE) {
       await page.keyboard.press('q');

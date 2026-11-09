@@ -36,6 +36,10 @@ name = "livepour"
 required-features = ["gpu"]
 
 [[example]]
+name = "splash"
+required-features = ["gpu"]
+
+[[example]]
 name = "darcy"
 required-features = ["gpu"]
 
