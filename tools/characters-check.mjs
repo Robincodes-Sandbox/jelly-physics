@@ -39,6 +39,7 @@ const GETUP_BAND = 0.1;
 // How long a figure let go mid-stride has to come to a stand, s: two strides at the toy walk.
 const STOP_S = 1.5;
 const WALKBACK_S = 40; // timeout for walking clear of the knock's line of fire
+const WALKBACK_MARGIN_PX = 2; // walked this far past the limit so the stop and settle land clear of it
 
 const browser = await chromium.launch({
   channel: 'chromium',
@@ -188,7 +189,7 @@ try {
   if (back && back.feet[0] > clearOf - back.heightPx) {
     await page.keyboard.down('a');
     walkStart = Date.now(); t0 = back?.feet[0];
-    for (let k = 0; k < WALKBACK_S * 10 && back && back.feet[0] > clearOf - back.heightPx; k++) {
+    for (let k = 0; k < WALKBACK_S * 10 && back && back.feet[0] > clearOf - back.heightPx - WALKBACK_MARGIN_PX; k++) {
       await wait(100);
       back = (await series(walker, (await mark()) - 1)).at(-1);
     }
