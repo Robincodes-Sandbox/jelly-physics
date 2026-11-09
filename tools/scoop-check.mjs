@@ -98,7 +98,15 @@ const install = ([id, wall, top, pit0, s, every, stallS, body, blowup, fast, hz,
   const peek = () => {
     const v = JSON.parse(view().vehicles()).find((r) => r.id === id);
     const m = machine(), b = m?.bucket;
-    return { x: v ? v.x - wall : null, floor: b ? (Math.atan2(b[3], b[2]) * 180) / Math.PI : null, broken: m?.broken ?? 0, weld_n: m?.weld_n ?? [], tilt: m?.tilt?.[1] ?? null, tilt_nm: m?.tilt_nm ?? 0, arm_nm: m?.arm_nm ?? 0 };
+    // The box's lowest corner, px from the box's inside, and its height over the pit's rock floor there (starts.js
+    // PIT_FLOOR, under the sand).
+    let low = null;
+    if (b) for (const [u, q] of [[0, 0], [b[4], 0], [0, b[5]], [b[4], b[5]]]) {
+      const cx = b[0] + u * b[2] - q * b[3] - wall, cy = b[1] + u * b[3] + q * b[2] - wall;
+      if (!low || cy < low[1]) low = [cx, cy];
+    }
+    const rock = low ? low[1] - Math.max(18, 34 - Math.round((low[0] - 250) * 0.25)) : null;
+    return { x: v ? v.x - wall : null, floor: b ? (Math.atan2(b[3], b[2]) * 180) / Math.PI : null, broken: m?.broken ?? 0, weld_n: m?.weld_n ?? [], tilt: m?.tilt?.[1] ?? null, tilt_nm: m?.tilt_nm ?? 0, arm_nm: m?.arm_nm ?? 0, low, rock };
   };
   // Every tick's pins: the heaviest weld's load and which, the bucket's angle and floor, the servos (#322: a shear is
   // one tick's load, between the grains' readings).
@@ -127,7 +135,7 @@ const install = ([id, wall, top, pit0, s, every, stallS, body, blowup, fast, hz,
       if (readEvery && i % readEvery === 0) { const r = await read(); if (!r.gone) rows.push({ t: +(i / hz).toFixed(3), phase, ...r }); }
       const p = peek();
       const w = p.weld_n.reduce((a, f, j) => (f > a[0] ? [f, j] : a), [0, -1]);
-      trace.push([view().ticks(), phase, +p.x?.toFixed(2), p.floor === null ? null : +p.floor.toFixed(2), p.tilt === null ? null : +p.tilt.toFixed(2), Math.round(w[0]), w[1], Math.round(p.tilt_nm), Math.round(p.arm_nm), p.broken]);
+      trace.push([view().ticks(), phase, +p.x?.toFixed(2), p.floor === null ? null : +p.floor.toFixed(2), p.tilt === null ? null : +p.tilt.toFixed(2), Math.round(w[0]), w[1], Math.round(p.tilt_nm), Math.round(p.arm_nm), p.broken, p.low && +p.low[0].toFixed(1), p.rock === null ? null : +p.rock.toFixed(2)]);
       if (test(p)) break;
       await tick();
     }
