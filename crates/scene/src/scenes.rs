@@ -84,6 +84,9 @@ pub const STRATA_GRAINS: [&str; 4] = ["sand", "gravel", "soil", "snow"];
 /// The sandbox tank, in pixels inside the walls, at the play pixel.
 pub const SANDBOX_W: i32 = 400;
 pub const SANDBOX_H: i32 = 220;
+/// Safe play-pixel bounds for an aspect-matched sandbox (`sandbox_sized`).
+pub const SANDBOX_MIN: i32 = 120;
+pub const SANDBOX_MAX: i32 = 800;
 /// The play pixel (ADR 0015). At a pixel size that divides it a whole number of times, the sandbox keeps its size in
 /// metres: tank and walls take that many pixels for each of the play pixel's (the viewer's density toggle). At any
 /// other size it keeps its size in pixels.
@@ -124,19 +127,16 @@ pub fn build(id: SceneId, table: &Table, settings: &Settings) -> Scene {
     match id {
         SceneId::DamBreak => dam(table, DAM),
         SceneId::Strata => strata(table, STRATA, tick_hz),
-        SceneId::Sandbox | SceneId::Topple => {
+        SceneId::Sandbox => sandbox_sized(table, settings, SANDBOX_W, SANDBOX_H),
+        SceneId::Topple => {
             // Topple's bodies are placed in play pixels: it keeps the play pixel's box.
-            let d = if id == SceneId::Sandbox { sandbox_density_at(settings.pixel_size_m, settings.play_pixel_m) } else { 1 };
-            let (w, h, wall) = (SANDBOX_W * d, SANDBOX_H * d, WALL * d);
+            let (w, h, wall) = (SANDBOX_W, SANDBOX_H, WALL);
             let mut commands = vec![
                 fill(rock, rect(0, 0, w + 2 * wall, wall)),
                 fill(rock, rect(0, wall, wall, wall + h)),
                 fill(rock, rect(w + wall, wall, w + 2 * wall, wall + h)),
             ];
             let view = View { x0: 0, y0: 0, w: (w + 2 * wall) as usize, h: (h + wall) as usize };
-            if id == SceneId::Sandbox {
-                return Scene { id, commands, duration_s: f64::INFINITY, view };
-            }
             commands.extend(topple(table, settings).into_iter().map(|command| Stamped { tick: 0, command }));
             Scene { id, commands, duration_s: 6.0, view }
         }
@@ -162,6 +162,24 @@ pub fn build(id: SceneId, table: &Table, settings: &Settings) -> Scene {
             Scene { id, commands, duration_s: 12.0, view }
         }
     }
+}
+
+/// An empty walled sandbox of `inner_w` by `inner_h` play pixels inside the walls (clamped to `SANDBOX_MIN..=SANDBOX_MAX`
+/// and rounded even for 2-pixel cell alignment), scaled by `sandbox_density_at`.
+pub fn sandbox_sized(table: &Table, settings: &Settings, inner_w: i32, inner_h: i32) -> Scene {
+    let rock = mat(table, "rock");
+    let fill = |material, r| Stamped { tick: 0, command: Command::Fill { material, rect: r } };
+    let d = sandbox_density_at(settings.pixel_size_m, settings.play_pixel_m);
+    let iw = (inner_w.clamp(SANDBOX_MIN, SANDBOX_MAX) / 2) * 2;
+    let ih = (inner_h.clamp(SANDBOX_MIN, SANDBOX_MAX) / 2) * 2;
+    let (w, h, wall) = (iw * d, ih * d, WALL * d);
+    let commands = vec![
+        fill(rock, rect(0, 0, w + 2 * wall, wall)),
+        fill(rock, rect(0, wall, wall, wall + h)),
+        fill(rock, rect(w + wall, wall, w + 2 * wall, wall + h)),
+    ];
+    let view = View { x0: 0, y0: 0, w: (w + 2 * wall) as usize, h: (h + wall) as usize };
+    Scene { id: SceneId::Sandbox, commands, duration_s: f64::INFINITY, view }
 }
 
 /// The dam break for any geometry; `jp bench` scales it.

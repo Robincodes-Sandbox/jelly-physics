@@ -160,3 +160,15 @@ export function visibleBox(canvas) {
   const right = Math.min(window.innerWidth, r.right), bottom = Math.min(window.innerHeight, r.bottom);
   return { left, top, right, bottom, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
 }
+
+// Target inner sandbox size in play pixels matching the viewport aspect ratio while keeping ~88,000 play cells
+// (same cell budget as the classic 400 x 220 sandbox), accounting for the 4-px left/right/bottom rock walls.
+export function sandboxSize(vw = window.innerWidth, vh = window.innerHeight) {
+  const aspect = Math.max(0.35, Math.min(3.5, (vw || 400) / Math.max(1, vh || 220)));
+  const area = 400 * 220;
+  const totArea = area + 12 * Math.sqrt(area);
+  const totW = Math.sqrt(totArea * aspect);
+  const totH = Math.sqrt(totArea / aspect);
+  const even = (v) => Math.max(140, Math.min(720, Math.round(v / 2) * 2));
+  return [even(totW - 8), even(totH - 4)];
+}

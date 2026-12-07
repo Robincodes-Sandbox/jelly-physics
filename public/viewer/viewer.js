@@ -470,12 +470,18 @@ async function start(bytes) {
       scene = String(jp.jp_scene(h));
     }
   }
-  if (!(bytes instanceof ArrayBuffer)) h = jp.jp_create_scaled(Number(scene), SIZE, PLAY_M * SCALE);
+  const sandboxBox = simple.ON && scene === '3' && !(bytes instanceof ArrayBuffer) && !replaying && jp.jp_create_sandbox
+    ? simple.sandboxSize()
+    : null;
+  const makeSim = () => (sandboxBox
+    ? jp.jp_create_sandbox(sandboxBox[0], sandboxBox[1], SIZE, PLAY_M * SCALE)
+    : jp.jp_create_scaled(Number(scene), SIZE, PLAY_M * SCALE));
+  if (!(bytes instanceof ArrayBuffer)) h = makeSim();
   document.querySelector('#panes > .pane')?.remove();
   const w = jp.jp_width(h), ht = jp.jp_height(h);
   // The margin's source (margin.js): the scene as built, in a sim of its own run one tick, since the walls and the
   // floor are the first tick's commands, then dropped. A save is its own.
-  const bare = bytes instanceof ArrayBuffer || !jp.jp_forget ? h : jp.jp_create_scaled(Number(scene), SIZE, PLAY_M * SCALE);
+  const bare = bytes instanceof ArrayBuffer || !jp.jp_forget ? h : makeSim();
   if (bare !== h) jp.jp_step(bare);
   const frame0 = jp.jp_render(bare);
   margin.source(new Uint8ClampedArray(jp.memory.buffer, frame0, w * ht * 4), w, ht, DENSITY);
@@ -499,8 +505,8 @@ async function start(bytes) {
   $('panes').prepend(div);
   // On the GPU path the canvas is the surface, at device pixels: the solver letterboxes the world into it.
   let view = null, adapter = '';
-  // On phones in simple mode, cap surface at dpr=1 to avoid 4x off-screen fragment fillrate on mobile GPUs.
-  const dpr = simple.ON && phone.on ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  // On phones in simple mode with a native viewport-sized canvas, dpr=1.5 keeps pixels crisp with low fillrate.
+  const dpr = simple.ON && phone.on ? Math.min(1.5, window.devicePixelRatio || 1) : Math.min(2, window.devicePixelRatio || 1);
   const surface = () => {
     const r = canvas.getBoundingClientRect();
     let sw = Math.round(r.width * dpr), sh = Math.round(r.height * dpr);
@@ -511,7 +517,7 @@ async function start(bytes) {
   if (path === 'webgpu' && !METRICS && !(bytes instanceof ArrayBuffer)) {
     canvas.style.width = `${w}px`; canvas.style.height = `${ht}px`;
     try {
-      ({ view, name: adapter } = await gpu.open(canvas, Number(scene), SIZE, DENSITY));
+      ({ view, name: adapter } = await gpu.open(canvas, Number(scene), SIZE, DENSITY, sandboxBox));
       if (run === starting) gpuWhy = '';
     } catch (e) {
       crash.report('gpu_open_fail', { why: e.message, density: DENSITY });
@@ -535,28 +541,14 @@ async function start(bytes) {
   // The largest size that fits the whole window both ways (pixel-game-4#231), the panels floating over it: whole
   // device pixels per world pixel when that keeps 88 % of the room, else the room itself. The margin left over is the
   // scene's own ground and air, drawn by margin.js.
-  // On portrait phones in simple mode, paint rock walls along the visible left/right edges so matter stays on screen.
-  let edgeWalls = [];
-  const syncEdgeWalls = () => {
-    if (!simple.ON || !phone.on || scene !== '3' || replay) return;
-    const vx0 = jp.jp_view_x0(h), vy0 = jp.jp_view_y0(h), wall = 4 * DENSITY;
-    const cropW = Math.floor(Math.max(0, (w * zoom - window.innerWidth) / 2) / zoom);
-    const next = cropW > wall
-      ? [
-          [vx0 + Math.max(0, cropW - DENSITY), vy0 + wall, vx0 + cropW + 2 * DENSITY, vy0 + ht],
-          [vx0 + w - cropW - 2 * DENSITY, vy0 + wall, vx0 + w - Math.max(0, cropW - DENSITY), vy0 + ht],
-        ]
-      : [];
-    if (JSON.stringify(next) === JSON.stringify(edgeWalls)) return;
-    const eraseRect = (x0, y0, x1, y1) => (view ? view.erase(x0, y0, x1, y1) : jp.jp_erase(h, x0, y0, x1, y1));
-    const paintRect = (m, x0, y0, x1, y1) => (view ? view.paint(m, x0, y0, x1, y1) : jp.jp_fill(h, m, x0, y0, x1, y1));
-    for (const r of edgeWalls) eraseRect(...r);
-    const rock = materialId(h, 'rock');
-    if (rock) for (const r of next) paintRect(rock, ...r);
-    edgeWalls = next;
-  };
   let needPresent = true;
+  const initPortrait = window.innerHeight > window.innerWidth;
   const fit = () => {
+    // If a phone flips portrait <-> landscape while the sandbox is empty, rebuild to the new native aspect.
+    if (sandboxBox && phone.on && (window.innerHeight > window.innerWidth) !== initPortrait && (!view || view.particles() === 0)) {
+      start();
+      return;
+    }
     needPresent = true;
     if (simple.ON) {
       zoom = Math.max(window.innerWidth / w, window.innerHeight / ht);
@@ -575,7 +567,6 @@ async function start(bytes) {
       [canvas.width, canvas.height] = surface();
       view.resize(canvas.width, canvas.height);
     }
-    syncEdgeWalls();
     margin.paint(canvas, simple.ON || phone.on);
   };
   fit();

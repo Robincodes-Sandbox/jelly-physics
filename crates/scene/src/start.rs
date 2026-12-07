@@ -23,6 +23,15 @@ pub fn new_sim_with(scene: SceneId, pixel_size_m: f32, play_pixel_m: f32, table:
     Ok((Sim::new(table, settings, 0x5eed), sc))
 }
 
+/// An empty sandbox sized to `inner_w` by `inner_h` play pixels inside the walls, at a world scale over `table`.
+pub fn new_sandbox_with(inner_w: i32, inner_h: i32, pixel_size_m: f32, play_pixel_m: f32, table: Table) -> Result<(Sim, scenes::Scene), String> {
+    let mut settings = Settings::builtin().map_err(|e| e.0)?;
+    settings.pixel_size_m = pixel_size_m;
+    settings.play_pixel_m = play_pixel_m;
+    let sc = scenes::sandbox_sized(&table, &settings, inner_w, inner_h);
+    Ok((Sim::new(table, settings, 0x5eed), sc))
+}
+
 /// A sim from a save file (ADR 0031), built from the scene and pixel size its header names.
 pub fn load_state(bytes: &[u8]) -> Result<(Sim, scenes::Scene, SceneId), String> {
     load_state_with(bytes, Table::builtin().map_err(|e| e.0)?)

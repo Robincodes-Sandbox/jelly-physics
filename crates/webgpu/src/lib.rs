@@ -8,7 +8,7 @@ use jp_gpu::{Input, Live, Rows};
 use jp_materials::{Family, MaterialId};
 use jp_render::{View, render};
 use jp_scene::scenes::SceneId;
-use jp_scene::start::{commands_at, new_sim_with};
+use jp_scene::start::{commands_at, new_sandbox_with, new_sim_with};
 use jp_sim::{Command, PixelRect, Sim};
 use jp_world::{Particles, Spawn};
 use wasm_bindgen::prelude::*;
@@ -93,6 +93,25 @@ impl GpuView {
         if !sim.bodies.is_empty() {
             return Err(JsError::new("a scene's own bodies run on the CPU solver"));
         }
+        let (w, h) = (canvas.width(), canvas.height());
+        let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
+        live.show(&jp_scene::look::gpu_look(&sim, sc.view));
+        GpuView::of(live, sim, 0, None)
+    }
+
+    /// An empty sandbox sized to `inner_w` by `inner_h` play pixels inside the walls, matching the viewport's aspect.
+    pub async fn create_sandbox(
+        canvas: HtmlCanvasElement,
+        inner_w: i32,
+        inner_h: i32,
+        pixel_size_m: f32,
+        play_pixel_m: f32,
+        extra: u32,
+    ) -> Result<GpuView, JsError> {
+        panic_to_console();
+        let (mut sim, sc) = materials::table().and_then(|t| new_sandbox_with(inner_w, inner_h, pixel_size_m, play_pixel_m, t)).map_err(|e| JsError::new(&e))?;
+        let start = commands_at(&sc, 0);
+        sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
         live.show(&jp_scene::look::gpu_look(&sim, sc.view));

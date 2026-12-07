@@ -54,7 +54,7 @@ export async function check() {
 // web; throws with the reason the GPU path is not taken.
 // At `density` pixels per play pixel the box holds density squared as many particles. The play pixel is size times
 // density: 1.5 cm times the world scale (pixel-game-4#218).
-export async function open(canvas, scene, size, density = 1) {
+export async function open(canvas, scene, size, density = 1, box = null) {
   const play = size * density;
   const { name, why, limits } = await check();
   if (why) throw new Error(why);
@@ -69,7 +69,9 @@ export async function open(canvas, scene, size, density = 1) {
     const flats = Number(q.get('flats')) || 1;
     view = flats > 1
       ? await m.GpuView.create_flats(canvas, flats, size, play, EXTRA * density * density * flats)
-      : await m.GpuView.create(canvas, scene, size, play, EXTRA * density * density);
+      : box && m.GpuView.create_sandbox
+        ? await m.GpuView.create_sandbox(canvas, box[0], box[1], size, play, EXTRA * density * density)
+        : await m.GpuView.create(canvas, scene, size, play, EXTRA * density * density);
     if (flats > 1) stepFlats(view);
   } catch (e) {
     throw new Error(e?.message ?? String(e));

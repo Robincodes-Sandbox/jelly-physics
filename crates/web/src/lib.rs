@@ -4,7 +4,7 @@
 use jp_materials::{Family, MaterialId};
 use jp_render::{Image, overlay, render};
 use jp_scene::scenes::{Scene, SceneId};
-use jp_scene::start::{commands_at, load_state_with, new_sim_with};
+use jp_scene::start::{commands_at, load_state_with, new_sandbox_with, new_sim_with};
 use jp_sim::{Command, Launch, PixelRect, Sim};
 use std::cell::RefCell;
 
@@ -64,6 +64,15 @@ pub extern "C" fn jp_create_scaled(scene: u32, pixel_size_m: f32, play_pixel_m: 
     let Some(id) = SceneId::from_index(scene) else { return u32::MAX };
     let Ok((sim, scene)) = materials::table().and_then(|t| new_sim_with(id, pixel_size_m, play_pixel_m, t)) else { return u32::MAX };
     add(sim, scene, id)
+}
+
+/// An empty sandbox sized to `inner_w` by `inner_h` play pixels inside the walls, at a world scale.
+#[unsafe(no_mangle)]
+pub extern "C" fn jp_create_sandbox(inner_w: i32, inner_h: i32, pixel_size_m: f32, play_pixel_m: f32) -> u32 {
+    let Ok((sim, scene)) = materials::table().and_then(|t| new_sandbox_with(inner_w, inner_h, pixel_size_m, play_pixel_m, t)) else {
+        return u32::MAX;
+    };
+    add(sim, scene, SceneId::Sandbox)
 }
 
 /// A viewer from start `i` of `jp_scene::twin::STARTS`, its first tick already run, settling only when `settle`
