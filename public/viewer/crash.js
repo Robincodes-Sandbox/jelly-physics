@@ -49,12 +49,18 @@ export function init({ phoneOn, snapshot }) {
     if (prev) post('phone.prev_crash', JSON.parse(prev));
   } catch { /* ignore */ }
 
-  const saveBreadcrumb = () => {
+  const saveBreadcrumb = (extra = null) => {
     try {
-      sessionStorage.setItem(BREADCRUMB_KEY, JSON.stringify({ sid, t: new Date().toISOString(), ...getSnap() }));
+      sessionStorage.setItem(BREADCRUMB_KEY, JSON.stringify({ sid, t: new Date().toISOString(), ...(extra ? { lastAction: extra } : {}), ...getSnap() }));
     } catch { /* ignore */ }
   };
-  saveBreadcrumb();
+  saveBreadcrumb('init');
+  for (const ev of ['pointerdown', 'resize']) {
+    addEventListener(ev, (e) => {
+      const target = e.target?.id || e.target?.tagName || ev;
+      saveBreadcrumb(`${ev}:${target}`);
+    }, { passive: true, capture: true });
+  }
 
   // Startup hardware & WebGPU adapter report.
   (async () => {

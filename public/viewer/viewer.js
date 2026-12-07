@@ -64,7 +64,10 @@ const ROWS_PER_S = 60;
 const pixelLabel = m => m < 1 ? `${+(m * 100).toPrecision(3)} cm` : `${+m.toPrecision(3)} m`;
 
 // ?threads=n sizes the CPU build's pool, default 4; ?threads=1 takes the single-threaded build (cpu.js).
-const want = Number(new URLSearchParams(location.search).get('threads') ?? Math.min(4, navigator.hardwareConcurrency || 1));
+// On phones with WebGPU available, keep CPU wasm single-threaded so iOS Safari does not spawn 4 idle workers + 1 GiB SharedArrayBuffer.
+const qParams = new URLSearchParams(location.search);
+const phoneGpu = phone.on && 'gpu' in navigator && qParams.get('gpu') !== '0';
+const want = Number(qParams.get('threads') ?? (phoneGpu ? 1 : Math.min(4, navigator.hardwareConcurrency || 1)));
 const [jp, THREADS] = await cpu.load(want).catch((e) => {
   document.getElementById('status').textContent = e.message;
   throw e;
@@ -542,18 +545,21 @@ async function start(bytes) {
   // device pixels per world pixel when that keeps 88 % of the room, else the room itself. The margin left over is the
   // scene's own ground and air, drawn by margin.js.
   let needPresent = true;
-  const initPortrait = window.innerHeight > window.innerWidth;
+  const [initW, initH] = simple.viewport();
+  const initPortrait = initH > initW;
+  let lastSurf = [0, 0];
   const fit = () => {
+    const [vw, vh] = simple.ON ? simple.viewport() : [window.innerWidth, window.innerHeight];
     // If a phone flips portrait <-> landscape while the sandbox is empty, rebuild to the new native aspect.
-    if (sandboxBox && phone.on && (window.innerHeight > window.innerWidth) !== initPortrait && (!view || view.particles() === 0)) {
+    if (sandboxBox && phone.on && (vh > vw) !== initPortrait && (!view || view.particles() === 0)) {
       start();
       return;
     }
     needPresent = true;
     if (simple.ON) {
-      zoom = Math.max(window.innerWidth / w, window.innerHeight / ht);
+      zoom = Math.max(vw / w, vh / ht);
     } else {
-      const most = Math.max(0.25, Math.min(window.innerWidth / w, window.innerHeight / ht));
+      const most = Math.max(0.25, Math.min(vw / w, vh / ht));
       const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
       zoom = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
       // A phone fills the screen at whatever scale fits, whole pixels or not.
@@ -564,13 +570,23 @@ async function start(bytes) {
     for (const l of holder.querySelectorAll('.gunlay')) { l.style.width = canvas.style.width; l.style.height = canvas.style.height; }
     if (METRICS) metrics.canvas.width = w * zoom;
     if (view && !replay) {
-      [canvas.width, canvas.height] = surface();
-      view.resize(canvas.width, canvas.height);
+      const [sw, sh] = surface();
+      if (sw !== lastSurf[0] || sh !== lastSurf[1]) {
+        lastSurf = [sw, sh];
+        canvas.width = sw;
+        canvas.height = sh;
+        view.resize(sw, sh);
+      }
     }
     margin.paint(canvas, simple.ON || phone.on);
   };
   fit();
-  window.onresize = fit;
+  let resizeTimer = 0;
+  window.onresize = () => {
+    if (!simple.ON || !phone.on) { fit(); return; }
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fit, 120);
+  };
   const scr = screen(canvas, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h));
   const at = (e) => Object.assign(pointer, scr.toWorld(e.clientX, e.clientY));
   canvas.oncontextmenu = (e) => e.preventDefault();
@@ -1462,6 +1478,9 @@ crash.init({
     frameMs: +frameMs.toFixed(1),
     canvas: pane?.canvas ? [pane.canvas.width, pane.canvas.height] : null,
     win: [innerWidth, innerHeight],
+    layout: simple.viewport(),
+    zoom: +(window.visualViewport?.scale ?? 1).toFixed(2),
+    threads: THREADS,
     status: $('status')?.textContent ?? '',
     label: $('label')?.textContent ?? '',
   }),

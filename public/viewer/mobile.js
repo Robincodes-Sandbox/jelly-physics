@@ -279,7 +279,13 @@ body.simple.phone #info {
   icons.fill(bar);
 
   buildTunePanel();
-  // Disable double-tap-to-zoom while keeping two-finger pinch zoom and modal scrolling working.
+  // Prevent zooming IN (double-tap and pinch-in), while still allowing pinch-OUT if Safari ever ends up zoomed in.
+  document.addEventListener('gesturestart', (e) => {
+    if ((window.visualViewport?.scale ?? 1) <= 1.01) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturechange', (e) => {
+    if (e.scale > 1) e.preventDefault();
+  }, { passive: false });
   document.addEventListener('touchmove', (e) => {
     if (e.touches.length === 1 && e.target.closest?.('canvas')) e.preventDefault();
   }, { passive: false });

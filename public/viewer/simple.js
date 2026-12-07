@@ -151,19 +151,29 @@ export function mountBackdrops(current, pick) {
   };
 }
 
+// Unzoomed layout viewport dimensions (avoids shrinking to the visual zoom window on iOS Safari).
+export function viewport() {
+  return [
+    document.documentElement.clientWidth || window.innerWidth || 400,
+    document.documentElement.clientHeight || window.innerHeight || 220,
+  ];
+}
+
 // Viewport-clamped bounding box for the controller cursor when the canvas overflows the viewport.
 export function visibleBox(canvas) {
   const r = canvas?.getBoundingClientRect();
   if (!r) return null;
   if (!ON) return r;
+  const [vw, vh] = viewport();
   const left = Math.max(0, r.left), top = Math.max(0, r.top);
-  const right = Math.min(window.innerWidth, r.right), bottom = Math.min(window.innerHeight, r.bottom);
+  const right = Math.min(vw, r.right), bottom = Math.min(vh, r.bottom);
   return { left, top, right, bottom, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
 }
 
-// Target inner sandbox size in play pixels matching the viewport aspect ratio while keeping ~88,000 play cells
+// Target inner sandbox size in play pixels matching the layout viewport aspect ratio while keeping ~88,000 play cells
 // (same cell budget as the classic 400 x 220 sandbox), accounting for the 4-px left/right/bottom rock walls.
-export function sandboxSize(vw = window.innerWidth, vh = window.innerHeight) {
+export function sandboxSize(vw, vh) {
+  if (vw == null || vh == null) [vw, vh] = viewport();
   const aspect = Math.max(0.35, Math.min(3.5, (vw || 400) / Math.max(1, vh || 220)));
   const area = 400 * 220;
   const totArea = area + 12 * Math.sqrt(area);
