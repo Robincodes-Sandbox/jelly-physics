@@ -41,6 +41,7 @@ import * as settle from './settle.js';
 import * as simple from './simple.js';
 import * as modal from './modal.js';
 import * as pauseSign from './pause.js';
+import * as mobile from './mobile.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -286,6 +287,7 @@ function palette(h, gpuPath) {
       if (!rebuilding) announce(id);
       showTemp();
       showWet();
+      mobile.sync();
     };
     box.append(b);
     if (mode !== 'erase' && material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
@@ -735,7 +737,7 @@ function menuRows() {
   ];
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
-globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view), pause: () => pauseSign.state(), radial: () => layeredRadialState(),
+globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view), pause: () => pauseSign.state(), radial: () => layeredRadialState(), mobile: () => mobile.state(),
   // The CPU wasm and the running viewer's handle, for the checks that build sims of their own (tools/materials-check.mjs).
   cpu: () => ({ jp, h: pane?.h }),
   // What the controller has done, for the checks (tools/pad-check.mjs).
@@ -841,7 +843,7 @@ function setMode(m) {
   $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
   for (const e of document.querySelectorAll('#keys .pad, #keys .hose-only')) e.classList.toggle('off', !(m === 'drop' && pane?.view));
   if (pane) palette(pane.h, !!pane.view);
-  hose.sizes(m === 'drop'); showSize(); showTemp(); showWet(); dirty = true;
+  hose.sizes(m === 'drop'); showSize(); showTemp(); showWet(); mobile.sync(); dirty = true;
 }
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
@@ -894,6 +896,7 @@ function showSize() {
   $('size').max = String(hose.top(s));
   $('size').value = String(s.selectedIndex);
   $('size-px').textContent = `${s.value} px`;
+  mobile.sync();
 }
 $('size').oninput = () => { $('brush').selectedIndex = Number($('size').value); showSize(); dirty = true; };
 for (const r of [2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128]) $('brush').add(new Option(`${r} px`, r, false, r === 8));
@@ -1363,6 +1366,49 @@ prefs.init(() => pane && !replaying && {
 }, activate, () => mode, !replaying);
 icons.fill();
 pauseSign.init({ simpleOn: simple.ON, phoneOn: phone.on, ask, restart: () => { setPaused(false); start(); } });
+mobile.setup({
+  simpleOn: simple.ON,
+  phoneOn: phone.on,
+  setMode,
+  pickMaterial: (id) => choose(mode, id),
+  setBrushIndex: (i) => {
+    const s = $('brush');
+    s.selectedIndex = Math.max(0, Math.min(hose.top(s), i));
+    showSize();
+    dirty = true;
+  },
+  setHoseLevel: (share) => { hose.set(hose.aimRad(), share); dirty = true; },
+  setHoseAim: (rad) => { hose.point(rad); dirty = true; },
+  brushState: () => {
+    const s = $('brush');
+    const h = pane?.h;
+    const matName = h && material ? materialName(h, material) : '';
+    const tileMap = h && material ? tiles(jp, [material]) : null;
+    const tileUrl = tileMap?.get(material)?.toDataURL() ?? '';
+    const colour = h && material ? `#${jp.jp_material_colour(h, material).toString(16).padStart(6, '0')}` : '';
+    return { mode, index: s.selectedIndex, maxIndex: hose.top(s), px: Number(s.value), level: hose.level(), aim: hose.aimRad(), materialName: matName, tileUrl, colour };
+  },
+  materialsForModal: () => {
+    const h = pane?.h;
+    if (!h) return { mode, currentId: material, items: [] };
+    const gpuPath = !!pane.view;
+    const shown = places();
+    const all = tiles(jp, shown.filter(Boolean).map(([n]) => materialId(h, n)).filter(Boolean));
+    const items = [];
+    for (const p of shown) {
+      if (!p) continue;
+      const [name, desc] = p;
+      const id = materialId(h, name);
+      if (!id || !offered(h, id, gpuPath)) continue;
+      const solid = jp.jp_material_family(h, id) === 0;
+      if (mode === 'draw' && !solid) continue;
+      const [short, facts] = FACTS[name] ?? [name, desc];
+      const colour = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
+      items.push({ id, name, short, facts, colour, tileUrl: all.get(id)?.toDataURL() ?? '', solid });
+    }
+    return { mode, currentId: material, items };
+  },
+});
 modal.mountIntro({ simpleOn: simple.ON, phoneOn: phone.on });
 start();
 requestAnimationFrame(frame);
