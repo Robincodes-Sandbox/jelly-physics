@@ -43,9 +43,11 @@ export function setup(deps) {
   const css = document.createElement('style');
   css.id = 'mobile-simple-css';
   css.textContent = `
-/* Replace old split-screen phone layout with full-bleed canvas + floating top controls. */
-body.simple.phone, body.simple.phone button, body.simple.phone select, body.simple.phone header, body.simple.phone #mob-bar { touch-action: manipulation; }
-body.simple.phone canvas, body.simple.phone .steps, body.simple.phone svg.dial { touch-action: none; }
+/* Replace old split-screen phone layout with full-bleed canvas + floating top controls.
+   Disable double-tap zoom everywhere while keeping two-finger pinch zoom working (including over the canvas). */
+html, body.simple.phone, body.simple.phone button, body.simple.phone select, body.simple.phone header, body.simple.phone #mob-bar { touch-action: manipulation; }
+body.simple.phone canvas { touch-action: pinch-zoom; }
+body.simple.phone .steps, body.simple.phone svg.dial { touch-action: none; }
 body.simple.phone #app { padding: 0; display: block; height: auto; }
 body.simple.phone #stage { display: block; padding: 0; }
 body.simple.phone #tools { display: none !important; }
@@ -277,17 +279,19 @@ body.simple.phone #info {
   icons.fill(bar);
 
   buildTunePanel();
-  // Prevent iOS Safari pinch and double-tap zoom without blocking rapid button taps or modal scrolling.
-  for (const ev of ['gesturestart', 'gesturechange']) {
-    document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-  }
+  // Disable double-tap-to-zoom while keeping two-finger pinch zoom and modal scrolling working.
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && e.target.closest?.('canvas')) e.preventDefault();
+  }, { passive: false });
   let lastTap = 0;
   document.addEventListener('touchend', (e) => {
+    if (e.touches.length > 0 || e.changedTouches.length > 1) return;
     if (e.target.closest?.('button, input, select, textarea, label, .jp-m-body')) return;
     const now = performance.now();
     if (now - lastTap < 350) e.preventDefault();
     lastTap = now;
   }, { passive: false });
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
   addEventListener('pointerdown', (e) => {
     if (tunePanel && !tunePanel.hidden && !tunePanel.contains(e.target) && !tuneBtn.contains(e.target)) closeTune();
   }, true);

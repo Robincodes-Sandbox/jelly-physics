@@ -599,13 +599,14 @@ async function start(bytes) {
     pointer.rect = !pointer.erase && !pointer.grab && solid ? [pointer.x, pointer.y] : null;
   };
   canvas.onpointerdown = (e) => {
+    if (!e.isPrimary) { stroke?.clear(); pointer.down = false; pointer.erase = false; dirty = true; return; }
     if (e.button === 2) { radial(e.clientX, e.clientY, h); return; }
     // The turret tool puts a gun on what is under the pointer, facing the box's middle, and the player takes it.
     if (mode === 'gun' && view && !replay && e.button === 0) { at(e); placeTurret(pointer.x, pointer.y); return; }
     canvas.setPointerCapture(e.pointerId);
     press(e, mode === 'erase' || e.shiftKey || phone.erasing(), e.altKey);
   };
-  canvas.onpointermove = (e) => { at(e); dirty = true; if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
+  canvas.onpointermove = (e) => { if (!e.isPrimary) return; at(e); dirty = true; if (mode === 'draw') shapes.move([pointer.x, pointer.y]); };
   canvas.onpointerenter = () => { pointer.inside = true; dirty = true; };
   canvas.onpointerleave = () => { pointer.inside = false; dirty = true; shapes.move(null); };
   canvas.ondblclick = () => shapes.dbl();
@@ -638,6 +639,7 @@ async function start(bytes) {
     pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
   };
   canvas.onpointerup = release;
+  canvas.onpointercancel = () => { stroke?.clear(); pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true; };
   // The sun (ADR 0076) unless ?light=0.
   if (LIGHT_OFF) { if (view) view.set_lighting(false); else jp.jp_light(h, 0); }
   if (view) view.set_smoothing(smooth.on);
