@@ -114,6 +114,10 @@ impl GpuView {
         sim.advance_with(&start, |_, _, _, _| Ok::<_, String>(Default::default())).map_err(|e| JsError::new(&e))?;
         let (w, h) = (canvas.width(), canvas.height());
         let mut live = Live::create(wgpu_target(canvas), w, h, &sim.world, &sim.table, &sim.settings, extra).await.map_err(|e| JsError::new(&e))?;
+        // Compensate coarse-pixel thermal inertia relative to desktop high-res 0.75 cm pixels (conduction ~ 1/s^2)
+        // so mobile low quality (3.75 cm) melts ice on lava and burns tar at the same brisk pace.
+        let heat_rate = (pixel_size_m / 0.0075).powi(2).clamp(1.0, 25.0);
+        live.set_heat_rate(heat_rate);
         live.show(&jp_scene::look::gpu_look(&sim, sc.view));
         GpuView::of(live, sim, 0, None)
     }

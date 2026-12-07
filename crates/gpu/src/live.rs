@@ -508,6 +508,11 @@ impl Live {
         self.after_present();
         Ok(())
     }
+
+    /// Multiplies the heat pass's thermal dt (conduction, melting, burning) while keeping air advection at real time.
+    pub fn set_heat_rate(&mut self, rate: f32) {
+        self.matter.heat.rate = if rate.is_finite() { rate.clamp(0.1, 30.0) } else { 1.0 };
+    }
 }
 
 /// Keeps the first failure: later errors are usually its consequences.

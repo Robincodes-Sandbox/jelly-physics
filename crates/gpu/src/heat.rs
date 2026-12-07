@@ -136,6 +136,8 @@ pub(crate) struct Heat {
     /// encoded, whose parity picks.
     ages: [usize; 2],
     tick: u32,
+    /// Thermal time multiplier applied to conduction/melting/burning (1.0 = exact SI; >1 compensates coarse pixels).
+    pub rate: f32,
 }
 
 /// The particles' states from the world's enthalpy.
@@ -374,6 +376,7 @@ impl Heat {
             gas_px: [0; 2],
             ages,
             tick: 0,
+            rate: 1.0,
         }
     }
 
@@ -481,8 +484,9 @@ impl Heat {
         if !self.on {
             return;
         }
-        if self.header[4] != dt_s {
-            self.header[4] = dt_s;
+        let heat_dt = dt_s * self.rate;
+        if self.header[4] != heat_dt {
+            self.header[4] = heat_dt;
             gpu.queue.write_buffer(&self.mats, 0, bytemuck::cast_slice(&self.header));
         }
         // The zeroing first, then the tool's block, which `conduct` applies and tallies, then the rest.
