@@ -75,7 +75,7 @@ export function poll(now, api) {
   const ls = stick(g.axes[0] ?? 0, g.axes[1] ?? 0), rs = stick(g.axes[2] ?? 0, g.axes[3] ?? 0);
   if (ls.m || rs.m || now_.some((b, i) => b && !was[i])) padMode(true);
   const modal = api.modal();
-  if (modal === 'ask') {
+  if (modal === 'ask' || modal === 'modal') {
     if (edge(BUTTON.A)) api.answer(true);
     else if (edge(BUTTON.B)) api.answer(false);
   } else if (modal === 'menu') {

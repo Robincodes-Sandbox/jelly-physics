@@ -38,6 +38,7 @@ import { watts } from './laser.js';
 import * as shapes from './shapes.js';
 import * as settle from './settle.js';
 import * as simple from './simple.js';
+import * as modal from './modal.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -673,8 +674,8 @@ const pad = {
     $('pad-now').textContent = id ? `connected: ${id}` : 'none connected';
     if (!id) { pointer.inside = false; dirty = true; menu.close(); rings.close(); }
   },
-  modal: () => !$('ask').hidden ? 'ask' : menu.state().open ? 'menu' : null,
-  answer: (ok) => $(ok || $('ask-no').hidden ? 'ask-yes' : 'ask-no').click(),
+  modal: () => !$('ask').hidden ? 'ask' : modal.isModalOpen() ? 'modal' : menu.state().open ? 'menu' : null,
+  answer: (ok) => { if (!$('ask').hidden) $(ok || $('ask-no').hidden ? 'ask-yes' : 'ask-no').click(); else modal.answerModal(ok); },
   box: () => simple.visibleBox(pane?.canvas),
   point(x, y) { pane.at({ clientX: x, clientY: y }); pad.show(x, y); },
   show(x, y) { if (!pointer.inside) { pointer.inside = true; dirty = true; } cursor.moveTo(x, y); },
@@ -877,7 +878,7 @@ maps.temp.on = simple.ON ? false : !!saved.temp;
 maps.pressure.on = simple.ON ? false : (!saved.temp && !!saved.pressure);
 $('brush').onchange = () => { showSize(); dirty = true; };
 addEventListener('keydown', (e) => {
-  if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden) return;
+  if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden || modal.isModalOpen()) return;
   if (mode === 'draw' && shapes.key(e)) { dirty = true; e.preventDefault(); return; }
   // The materials by place, on the key's code so that shift and the digit work on any layout.
   const digit = /^Digit([0-9])$/.exec(e.code);
@@ -1328,5 +1329,6 @@ prefs.init(() => pane && !replaying && {
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
+modal.mountIntro({ simpleOn: simple.ON, phoneOn: phone.on });
 start();
 requestAnimationFrame(frame);
