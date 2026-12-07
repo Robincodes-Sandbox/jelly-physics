@@ -170,15 +170,14 @@ export function visibleBox(canvas) {
   return { left, top, right, bottom, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
 }
 
-// Target inner sandbox size in play pixels matching the layout viewport aspect ratio while keeping ~88,000 play cells
-// (same cell budget as the classic 400 x 220 sandbox), accounting for the 4-px left/right/bottom rock walls.
-export function sandboxSize(vw, vh) {
+// Target inner sandbox size in play pixels matching the layout viewport aspect ratio for a given play-cell budget
+// (88,000 on desktop like the classic 400 x 220 sandbox; ~48,000 on phones), accounting for the 4-px rock walls.
+export function sandboxSize(vw, vh, area = 400 * 220) {
   if (vw == null || vh == null) [vw, vh] = viewport();
   const aspect = Math.max(0.35, Math.min(3.5, (vw || 400) / Math.max(1, vh || 220)));
-  const area = 400 * 220;
   const totArea = area + 12 * Math.sqrt(area);
   const totW = Math.sqrt(totArea * aspect);
   const totH = Math.sqrt(totArea / aspect);
-  const even = (v) => Math.max(140, Math.min(720, Math.round(v / 2) * 2));
+  const even = (v) => Math.max(120, Math.min(720, Math.round(v / 2) * 2));
   return [even(totW - 8), even(totH - 4)];
 }

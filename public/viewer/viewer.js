@@ -474,7 +474,7 @@ async function start(bytes) {
     }
   }
   const sandboxBox = simple.ON && scene === '3' && !(bytes instanceof ArrayBuffer) && !replaying && jp.jp_create_sandbox
-    ? simple.sandboxSize()
+    ? simple.sandboxSize(null, null, phone.on ? 48000 : 400 * 220)
     : null;
   const makeSim = () => (sandboxBox
     ? jp.jp_create_sandbox(sandboxBox[0], sandboxBox[1], SIZE, PLAY_M * SCALE)
@@ -508,8 +508,8 @@ async function start(bytes) {
   $('panes').prepend(div);
   // On the GPU path the canvas is the surface, at device pixels: the solver letterboxes the world into it.
   let view = null, adapter = '';
-  // On phones in simple mode with a native viewport-sized canvas, dpr=1.5 keeps pixels crisp with low fillrate.
-  const dpr = simple.ON && phone.on ? Math.min(1.5, window.devicePixelRatio || 1) : Math.min(2, window.devicePixelRatio || 1);
+  // On phones in simple mode, dpr=1 cuts fragment/compositor bandwidth 2.25x while keeping >2 screen px per sim cell.
+  const dpr = simple.ON && phone.on ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const surface = () => {
     const r = canvas.getBoundingClientRect();
     let sw = Math.round(r.width * dpr), sh = Math.round(r.height * dpr);
@@ -1132,7 +1132,8 @@ function gpuFrame(real, gap) {
   let ticks = 0;
   if (!paused) {
     owed += real;
-    ticks = Math.min(behindFor >= BEHIND_S ? 1 : 2, Math.floor(owed / TICK_S));
+    const maxTicks = (simple.ON && phone.on) || behindFor >= BEHIND_S ? 1 : 2;
+    ticks = Math.min(maxTicks, Math.floor(owed / TICK_S));
     owed -= ticks * TICK_S;
     if (owed > TICK_S) owed = 0;
     ticked += ticks;
