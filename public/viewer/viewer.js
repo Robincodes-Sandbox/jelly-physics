@@ -42,6 +42,7 @@ import * as simple from './simple.js';
 import * as modal from './modal.js';
 import * as pauseSign from './pause.js';
 import * as mobile from './mobile.js';
+import * as crash from './crash.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -513,6 +514,7 @@ async function start(bytes) {
       ({ view, name: adapter } = await gpu.open(canvas, Number(scene), SIZE, DENSITY));
       if (run === starting) gpuWhy = '';
     } catch (e) {
+      crash.report('gpu_open_fail', { why: e.message, density: DENSITY });
       if (run === starting && DENSITY === 3) { ultraFailed(e.message.split('\n')[0]); start(); return; }
       if (run === starting) gpuWhy = e.message.split('\n')[0];
       // A canvas holds one kind of context for good; the CPU path draws on a fresh one.
@@ -1154,6 +1156,7 @@ function gpuFrame(real, gap) {
   }
   if (why) {
     console.warn('webgpu failed, falling back:', why);
+    crash.report('gpu_lost', { why, density: DENSITY });
     gpuWhy = why.split('\n')[0];
     if (DENSITY === 3) ultraFailed(gpuWhy);
     else path = 'cpu';
@@ -1172,6 +1175,7 @@ function gpuFrame(real, gap) {
     guarded = (stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`) + blame;
     setPaused(true);
     pauseSign.onGuard({ kind: stalled ? 'stalled' : 'runaway', gapMs: (gap * 1000).toFixed(0), vmax: vmax.toFixed(0), blame });
+    crash.report('guard', { kind: stalled ? 'stalled' : 'runaway', gapMs: Math.round(gap * 1000), vmax: +vmax.toFixed(1), streak: pauseSign.state().streak });
   } else {
     pauseSign.tick(real, paused);
   }
@@ -1453,5 +1457,21 @@ mobile.setup({
   },
 });
 modal.mountIntro({ simpleOn: simple.ON, phoneOn: phone.on });
+crash.init({
+  phoneOn: phone.on,
+  snapshot: () => ({
+    mode,
+    material: pane?.h != null && material ? materialName(pane.h, material) : '',
+    density,
+    paused,
+    fps,
+    tps,
+    frameMs: +frameMs.toFixed(1),
+    canvas: pane?.canvas ? [pane.canvas.width, pane.canvas.height] : null,
+    win: [innerWidth, innerHeight],
+    status: $('status')?.textContent ?? '',
+    label: $('label')?.textContent ?? '',
+  }),
+});
 start();
 requestAnimationFrame(frame);

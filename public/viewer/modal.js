@@ -53,11 +53,17 @@ function ensureStyle() {
   min-height: 0;
 }
 .jp-m-foot {
-  display: flex; justify-content: flex-end; gap: 8px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
   padding: 8px 12px;
   border-top: 1px solid var(--line);
   flex: none;
 }
+.jp-m-chk {
+  margin-right: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--dim); cursor: pointer; user-select: none;
+}
+.jp-m-chk input { margin: 0; accent-color: var(--hot); cursor: pointer; }
 .jp-m-ok { background: var(--hot); color: var(--bg); border-color: var(--hot); }
 
 /* Non-blocking controls card on load, using the exact same pixel modal frame. */
@@ -245,6 +251,10 @@ function controlsContent(phoneMode) {
   return wrap;
 }
 
+const INTRO_HIDE_KEY = 'jp.intro.hide';
+const introHidden = () => { try { return localStorage.getItem(INTRO_HIDE_KEY) === '1'; } catch { return false; } };
+const setIntroHidden = (hide) => { try { if (hide) localStorage.setItem(INTRO_HIDE_KEY, '1'); else localStorage.removeItem(INTRO_HIDE_KEY); } catch { /* ignore */ } };
+
 export function mountIntro({ simpleOn, phoneOn }) {
   if (!simpleOn) return;
   ensureStyle();
@@ -268,6 +278,7 @@ export function mountIntro({ simpleOn, phoneOn }) {
   card.id = 'intro-card';
   card.className = 'jp-modal';
   card.setAttribute('aria-label', 'controls');
+  card.hidden = introHidden();
 
   const head = document.createElement('div');
   head.className = 'jp-m-head';
@@ -295,6 +306,15 @@ export function mountIntro({ simpleOn, phoneOn }) {
 
   const foot = document.createElement('div');
   foot.className = 'jp-m-foot';
+  const chkWrap = document.createElement('label');
+  chkWrap.className = 'jp-m-chk';
+  const chk = document.createElement('input');
+  chk.id = 'intro-dont-show';
+  chk.type = 'checkbox';
+  chk.checked = introHidden();
+  chk.onchange = () => setIntroHidden(chk.checked);
+  chkWrap.append(chk, "don't show again");
+  foot.append(chkWrap);
   if (phoneOn) {
     const more = document.createElement('button');
     more.type = 'button';
@@ -327,10 +347,20 @@ export function mountIntro({ simpleOn, phoneOn }) {
   function openControls() {
     dismiss();
     if (helpBtn) helpBtn.setAttribute('aria-pressed', 'true');
+    const bodyEl = controlsContent(phoneOn);
+    const toggle = document.createElement('label');
+    toggle.className = 'jp-m-chk';
+    toggle.style.marginTop = '10px';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = introHidden();
+    box.onchange = () => { setIntroHidden(box.checked); chk.checked = box.checked; };
+    toggle.append(box, "don't show on load");
+    bodyEl.append(toggle);
     openModal({
       id: 'controls-modal',
       title: 'controls',
-      body: controlsContent(phoneOn),
+      body: bodyEl,
       actions: [{ label: 'close', primary: true }],
       onClose: () => { if (helpBtn) helpBtn.setAttribute('aria-pressed', 'false'); },
     });

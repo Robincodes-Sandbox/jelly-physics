@@ -92,9 +92,14 @@ try {
     check('desktop: developer controls hidden', ui.hiddenAll);
     check('desktop: intro card explains velocity, direction, size and controller', ui.introVisible && /velocity/i.test(ui.introText) && /direction/i.test(ui.introText) && /size/i.test(ui.introText) && /controller/i.test(ui.introText));
 
-    // Dismiss intro card and check ? button reopens modal in unified format.
+    // Check "don't show again" persists across reload, and ? button still opens unified controls modal.
+    await page.check('#intro-dont-show');
     await page.click('#intro-card .jp-m-ok');
     check('desktop: intro card dismisses visually', await page.evaluate(() => getComputedStyle(document.getElementById('intro-card')).display === 'none'));
+    await page.reload();
+    await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
+    await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
+    check('desktop: "don\'t show again" keeps intro hidden on reload', await page.evaluate(() => getComputedStyle(document.getElementById('intro-card')).display === 'none'));
     await page.click('#help-btn');
     check('desktop: ? button opens unified controls modal', await page.evaluate(() => !!document.querySelector('#controls-modal .jp-modal')));
     await page.keyboard.press('Escape');
