@@ -29,6 +29,7 @@ function ensureStyle() {
   display: flex; flex-direction: column;
   box-sizing: border-box;
 }
+.jp-modal[hidden], #intro-card[hidden] { display: none !important; }
 .jp-m-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 6px 10px;
@@ -191,7 +192,7 @@ function controlsContent(phoneMode) {
         <dl class="intro-grid">
           <dt>drag</dt><dd>pour, draw or erase</dd>
           <dt>circle</dt><dd>pick any material</dd>
-          <dt>aim</dt><dd>size, strength and hose direction</dd>
+          <dt>brush</dt><dd>size, strength and hose direction</dd>
         </dl>
       </div>
       <div class="intro-sec">
@@ -286,7 +287,7 @@ export function mountIntro({ simpleOn, phoneOn }) {
     body.innerHTML = `<dl class="intro-grid">
       <dt>drag</dt><dd>pour, draw or erase</dd>
       <dt>circle</dt><dd>pick any material</dd>
-      <dt>aim</dt><dd>size, strength &amp; direction</dd>
+      <dt>brush</dt><dd>size, strength &amp; direction</dd>
     </dl>`;
   } else {
     body.append(controlsContent(false));

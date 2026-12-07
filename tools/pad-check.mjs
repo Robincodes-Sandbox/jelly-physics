@@ -39,6 +39,7 @@ try {
   await page.waitForSelector('.pane canvas:not(.over)', { timeout: 15000 });
   await page.waitForFunction(() => !document.getElementById('status').textContent.startsWith('loading'), null, { timeout: 30000 });
   const gpuPath = await dom(() => !!jpDebug.view());
+  const simple = await dom(() => document.body.classList.contains('simple'));
   const box = await page.locator('.pane canvas:not(.over)').boundingBox();
 
   await page.evaluate(() => { stubPad.connected = true; });
@@ -124,9 +125,10 @@ try {
   check('a trigger under 0.3 does nothing', !(await st()).pointer.down);
   await button(B.RT, 0);
 
-  // Back and A: the next tool, through all of them (the gun where the GPU path has one).
-  const guns = gpuPath && (await dom(() => !!globalThis.jpGuns));
-  for (const want of ['draw', 'erase', 'heat', ...(guns ? ['gun'] : []), 'drop']) { await tap(B.BACK); check(`Back: next tool (${want})`, (await st()).mode === want); }
+  // Back and A: the next tool, through all of them (simple mode omits heat and gun, adds fall).
+  const guns = !simple && gpuPath && (await dom(() => !!globalThis.jpGuns));
+  const cycle = simple ? ['draw', 'fall', 'erase', 'drop'] : ['draw', 'erase', 'heat', ...(guns ? ['gun'] : []), 'drop'];
+  for (const want of cycle) { await tap(B.BACK); check(`Back: next tool (${want})`, (await st()).mode === want); }
   if (guns) {
     // The turret tool (#243, the cursor gun retired): Back to it, a turret put down and driven, RT held fires its
     // weapon at the row's rate from the turret's muzzle, the right stick lays it, RB and LB pick the weapon.
@@ -262,7 +264,8 @@ try {
   const goTo = async (label) => { const m = await menu(); const i = m.rows.findIndex(([l]) => l === label); for (let k = m.at; k !== i; k += Math.sign(i - k)) await tap(i > k ? B.DOWN : B.UP); };
   await tap(B.START);
   let mn = await menu();
-  check('Start opens the menu', mn.open && mn.rows.map(([l]) => l).join(',') === 'continue,pause,restart,start again,scenario,settings', mn.rows.map(([l]) => l));
+  const wantMenu = simple ? 'continue,pause,restart,start again,settings' : 'continue,pause,restart,start again,scenario,settings';
+  check('Start opens the menu', mn.open && mn.rows.map(([l]) => l).join(',') === wantMenu, mn.rows.map(([l]) => l));
   await tap(B.B);
   check('B closes it', !(await menu()).open);
   await tap(B.START); await goTo('pause'); await tap(B.A);
@@ -285,47 +288,65 @@ try {
   } else check('quality (hidden on this scene)', true);
   if (!(await menu()).open) await tap(B.START);
   await goTo('settings'); await tap(B.A); await tap(B.B);
-  check('B goes back a level', (await menu()).path.join('>') === 'menu' && (await menu()).at === 5, await menu());
+  const settingsIdx = simple ? 4 : 5;
+  check('B goes back a level', (await menu()).path.join('>') === 'menu' && (await menu()).at === settingsIdx, await menu());
   await goTo('settings'); await tap(B.A);
-  if ((await menu()).rows.some(([l]) => l === 'temperature map')) {
-    await goTo('temperature map');
-    const t0 = await dom(() => document.getElementById('map-temp').getAttribute('aria-pressed'));
-    await tap(B.A);
-    const t1 = await dom(() => document.getElementById('map-temp').getAttribute('aria-pressed'));
-    check('the temperature map flips from settings', t0 !== t1, `${t0} to ${t1}`);
-    await tap(B.A);
-  } else check('temperature map (not on this path)', true);
   const rows = (await menu()).rows.map(([l]) => l);
-  check(gpuPath ? 'smooth edges sits next to quality' : 'smooth edges left out on the CPU', gpuPath ? rows.indexOf('smooth edges') === rows.indexOf('quality') + 1 : !rows.includes('smooth edges'), rows);
-  if (gpuPath) {
-    await goTo('smooth edges');
-    const m0 = await dom(() => document.getElementById('smooth').getAttribute('aria-pressed'));
-    await tap(B.A);
-    const m1 = await dom(() => document.getElementById('smooth').getAttribute('aria-pressed'));
-    const v = (await menu()).rows.find(([l]) => l === 'smooth edges')[1];
-    check('smooth edges flips from settings, the button agrees', m0 !== m1 && v === (m1 === 'true' ? 'on' : 'off'), `${m0} to ${m1}, menu ${v}`);
-    await tap(B.A);
+  if (simple) {
+    const hiddenGone = ['smooth edges', 'hdr', 'temperature map', 'pressure map'].every((r) => !rows.includes(r));
+    check('simple settings omits smooth, hdr, temp and pressure maps', hiddenGone, rows);
+    if (rows.includes('backdrop')) {
+      await goTo('backdrop');
+      const seen = new Set();
+      for (let k = 0; k < 4; k++) {
+        seen.add((await menu()).rows.find(([l]) => l === 'backdrop')[1]);
+        await tap(B.RIGHT);
+      }
+      check('simple backdrop cycles hall, mountain, forest only', [...seen].sort().join(',') === 'forest,hall,mountain', [...seen]);
+    }
+  } else {
+    if ((await menu()).rows.some(([l]) => l === 'temperature map')) {
+      await goTo('temperature map');
+      const t0 = await dom(() => document.getElementById('map-temp').getAttribute('aria-pressed'));
+      await tap(B.A);
+      const t1 = await dom(() => document.getElementById('map-temp').getAttribute('aria-pressed'));
+      check('the temperature map flips from settings', t0 !== t1, `${t0} to ${t1}`);
+      await tap(B.A);
+    } else check('temperature map (not on this path)', true);
+    check(gpuPath ? 'smooth edges sits next to quality' : 'smooth edges left out on the CPU', gpuPath ? rows.indexOf('smooth edges') === rows.indexOf('quality') + 1 : !rows.includes('smooth edges'), rows);
+    if (gpuPath) {
+      await goTo('smooth edges');
+      const m0 = await dom(() => document.getElementById('smooth').getAttribute('aria-pressed'));
+      await tap(B.A);
+      const m1 = await dom(() => document.getElementById('smooth').getAttribute('aria-pressed'));
+      const v = (await menu()).rows.find(([l]) => l === 'smooth edges')[1];
+      check('smooth edges flips from settings, the button agrees', m0 !== m1 && v === (m1 === 'true' ? 'on' : 'off'), `${m0} to ${m1}, menu ${v}`);
+      await tap(B.A);
+    }
   }
   await tap(B.B);
 
-  // The scenario: d-pad steps it, A asks, A confirms and the run restarts on it.
-  await goTo('scenario');
-  const sc0 = (await menu()).rows[4][1];
-  await tap(B.RIGHT);
-  const sc1 = (await menu()).rows[4][1];
-  check('d-pad right steps the scenario', sc1 !== sc0, `${sc0} to ${sc1}`);
-  await tap(B.A);
-  check('picking it asks first', await dom(() => !document.getElementById('ask').hidden));
-  await dom(() => { document.querySelector('.pane canvas:not(.over)').dataset.mark = '1'; });
-  await tap(B.A);
-  await page.waitForFunction(() => document.querySelector('.pane canvas:not(.over)')?.dataset.mark !== '1', null, { timeout: 15000 });
-  const now2 = await dom(() => [document.getElementById('start').value, document.querySelector('#scn .now').textContent]);
-  check('A confirms: restarted on it, the top bar agrees', now2[0] === sc1 && now2[1] === sc1, now2);
-  await wait(1500);
+  // The scenario: in full mode d-pad steps it, A asks, A confirms and the run restarts on it.
+  if (!simple) {
+    await goTo('scenario');
+    const sc0 = (await menu()).rows[4][1];
+    await tap(B.RIGHT);
+    const sc1 = (await menu()).rows[4][1];
+    check('d-pad right steps the scenario', sc1 !== sc0, `${sc0} to ${sc1}`);
+    await tap(B.A);
+    check('picking it asks first', await dom(() => !document.getElementById('ask').hidden));
+    await dom(() => { document.querySelector('.pane canvas:not(.over)').dataset.mark = '1'; });
+    await tap(B.A);
+    await page.waitForFunction(() => document.querySelector('.pane canvas:not(.over)')?.dataset.mark !== '1', null, { timeout: 15000 });
+    const now2 = await dom(() => [document.getElementById('start').value, document.querySelector('#scn .now').textContent]);
+    check('A confirms: restarted on it, the top bar agrees', now2[0] === sc1 && now2[1] === sc1, now2);
+    await wait(1500);
+  }
 
   // Restart from the menu, asked first.
   await dom(() => { document.querySelector('.pane canvas:not(.over)').dataset.mark = '1'; });
-  await tap(B.START); await goTo('restart'); await tap(B.A);
+  if (!(await menu()).open) await tap(B.START);
+  await goTo('restart'); await tap(B.A);
   check('restart asks', await soon(() => !document.getElementById('ask').hidden && !document.getElementById('menu')));
   await tap(B.B);
   check('B cancels, no restart', await dom(() => document.getElementById('ask').hidden && document.querySelector('.pane canvas:not(.over)')?.dataset.mark === '1'));
@@ -339,19 +360,24 @@ try {
   await tap(B.START); await tap(B.START);
   check('Start closes the menu', !(await menu()).open);
 
-  // The scenario picker in the top bar, with the mouse.
+  // The mouse restores the top bar; scenario picker is checked in full mode, backdrop buttons in simple mode.
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);
   await wait(100);
   check('the mouse gives the top bar back', await dom(() => !document.body.classList.contains('pad') && getComputedStyle(document.getElementById('restart')).visibility === 'visible'));
-  const opts = await dom(() => [...document.querySelectorAll('#scn [role=option]')].map((o) => o.dataset.value));
-  check('the top bar lists every scenario', opts.length > 3 && opts.includes('empty'), opts);
-  await page.click('#scn .drop-btn');
-  await page.click('#scn [role=option][data-value="empty"]');
-  check('picking one asks first', await dom(() => !document.getElementById('ask').hidden));
-  await page.click('#ask-yes');
-  await page.waitForFunction(() => document.getElementById('start').value === 'empty' && document.querySelector('#scn .now').textContent === 'empty', null, { timeout: 15000 });
-  check('confirmed: the start is empty', true);
-  await wait(1500);
+  if (simple) {
+    const bkdBtns = await dom(() => [...document.querySelectorAll('#bkd-btns button')].map((b) => b.dataset.value));
+    check('simple top bar has hall, mountain, forest buttons', bkdBtns.join(',') === 'hall,mountain,forest', bkdBtns);
+  } else {
+    const opts = await dom(() => [...document.querySelectorAll('#scn [role=option]')].map((o) => o.dataset.value));
+    check('the top bar lists every scenario', opts.length > 3 && opts.includes('empty'), opts);
+    await page.click('#scn .drop-btn');
+    await page.click('#scn [role=option][data-value="empty"]');
+    check('picking one asks first', await dom(() => !document.getElementById('ask').hidden));
+    await page.click('#ask-yes');
+    await page.waitForFunction(() => document.getElementById('start').value === 'empty' && document.querySelector('#scn .now').textContent === 'empty', null, { timeout: 15000 });
+    check('confirmed: the start is empty', true);
+    await wait(1500);
+  }
 
   // The mouse still works beside the pad, and takes the cursor back.
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);

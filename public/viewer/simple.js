@@ -33,9 +33,15 @@ body.simple #palette .ed,
 body.simple #ed-win,
 body.simple #info .start-row { display: none !important; }
 
-/* Quality label beside the dropdown. */
-.res-lbl { color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin-left: 8px; }
-body.simple header .drop#res { margin-left: 4px; }
+/* Quality label attached cleanly beside the dropdown, legible on any backdrop. */
+.res-lbl {
+  display: inline-flex; align-items: center;
+  height: 34px; box-sizing: border-box;
+  padding: 0 8px; margin-left: 8px;
+  background: #0d0f14cc; border: 1px solid var(--line); border-right: 0;
+  color: var(--dim); text-transform: uppercase; letter-spacing: .04em;
+}
+body.simple header .drop#res { margin-left: 0; }
 
 /* Three backdrop buttons: hall, mountain, forest. */
 #bkd-btns { display: inline-flex; gap: 0; margin-left: 8px; }

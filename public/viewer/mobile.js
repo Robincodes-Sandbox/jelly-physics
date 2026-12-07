@@ -110,22 +110,28 @@ body.simple.phone header {
   top: calc(env(safe-area-inset-top) + 56px);
   left: 8px; right: 8px;
   height: auto; padding: 0; border: 0;
-  gap: 4px; flex-wrap: wrap;
+  gap: 3px; flex-wrap: nowrap;
   z-index: 11;
   pointer-events: none;
 }
+body.simple.phone header .gap { flex: 1 1 0; min-width: 0; }
 body.simple.phone header > :not(.gap) { pointer-events: auto; }
-body.simple.phone header .ico { width: 28px; height: 28px; background: #151821e6; }
-body.simple.phone header .res-lbl { display: inline-block; margin-left: 2px; font-size: 9.5px; background: #0d0f14cc; padding: 2px 4px; }
+body.simple.phone header .ico { width: 26px; height: 26px; flex: none; background: #151821e6; }
+body.simple.phone header .ico svg { width: 18px; height: 18px; }
+body.simple.phone header .res-lbl {
+  display: inline-flex; align-items: center;
+  height: 26px; padding: 0 4px; margin-left: 1px;
+  font-size: 9px; background: #0d0f14d9; border: 1px solid var(--line); border-right: 0;
+}
 body.simple.phone header .drop#res { margin-left: 0; }
-body.simple.phone header .drop-btn { height: 28px; padding: 0 6px; gap: 5px; font-size: 10px; background: #151821e6; }
-body.simple.phone #bkd-btns { margin-left: 2px; }
-body.simple.phone #bkd-btns button { height: 28px; padding: 0 6px; font-size: 9.5px; background: #151821e6; }
+body.simple.phone header .drop-btn { height: 26px; padding: 0 5px; gap: 4px; font-size: 9.5px; background: #151821e6; }
+body.simple.phone #bkd-btns { margin-left: 1px; }
+body.simple.phone #bkd-btns button { height: 26px; padding: 0 5px; font-size: 9px; background: #151821e6; }
 body.simple.phone #info {
   position: fixed; z-index: 25;
-  right: 8px; top: calc(env(safe-area-inset-top) + 92px);
+  right: 8px; top: calc(env(safe-area-inset-top) + 88px);
   width: min(340px, calc(100vw - 16px));
-  max-height: calc(100dvh - 108px);
+  max-height: calc(100dvh - 104px);
 }
 
 @media (orientation: landscape) {

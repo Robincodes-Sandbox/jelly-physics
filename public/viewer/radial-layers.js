@@ -142,7 +142,7 @@ export function openLayeredRadial(x, y, tiers, tools, current, onPickMaterial, o
       const midA = i * step;
       const lx = Math.sin(midA) * rm;
       const ly = -Math.cos(midA) * rm;
-      const text = item.short.length > 8 ? item.short.slice(0, 7) + '.' : item.short;
+      const text = item.short.length > 9 ? item.short.slice(0, 8) + '.' : item.short;
       const pw = Math.max(26, text.length * 6.4 + 6);
       const pill = el('rect', { x: (lx - pw / 2).toFixed(1), y: (ly - 7).toFixed(1), width: pw.toFixed(1), height: 14, class: 'pill' }, lblGroup);
       const lbl = el('text', { x: lx.toFixed(1), y: ly.toFixed(1), class: 'lbl' }, lblGroup);

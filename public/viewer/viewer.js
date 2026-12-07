@@ -1382,15 +1382,16 @@ mobile.setup({
   brushState: () => {
     const s = $('brush');
     const h = pane?.h;
-    const matName = h && material ? materialName(h, material) : '';
-    const tileMap = h && material ? tiles(jp, [material]) : null;
+    const has = h != null && material > 0;
+    const matName = has ? materialName(h, material) : '';
+    const tileMap = has ? tiles(jp, [material]) : null;
     const tileUrl = tileMap?.get(material)?.toDataURL() ?? '';
-    const colour = h && material ? `#${jp.jp_material_colour(h, material).toString(16).padStart(6, '0')}` : '';
+    const colour = has ? `#${jp.jp_material_colour(h, material).toString(16).padStart(6, '0')}` : '';
     return { mode, index: s.selectedIndex, maxIndex: hose.top(s), px: Number(s.value), level: hose.level(), aim: hose.aimRad(), materialName: matName, tileUrl, colour };
   },
   materialsForModal: () => {
     const h = pane?.h;
-    if (!h) return { mode, currentId: material, items: [] };
+    if (h == null) return { mode, currentId: material, items: [] };
     const gpuPath = !!pane.view;
     const shown = places();
     const all = tiles(jp, shown.filter(Boolean).map(([n]) => materialId(h, n)).filter(Boolean));
