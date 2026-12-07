@@ -2,6 +2,8 @@
 // Every new dialog (confirm, intro/help, phone material picker, stuck restart) shares the same sharp frame.
 
 import * as icons from './icons.js';
+import * as tour from './tour.js';
+export { tourState } from './tour.js';
 
 let current = null;
 let styled = false;
@@ -273,76 +275,69 @@ export function mountIntro({ simpleOn, phoneOn }) {
     icons.fill(helpBtn.parentElement);
   }
 
-  // Non-blocking floating pixel card on load so the user can pour immediately while reading controls.
-  const card = document.createElement('aside');
-  card.id = 'intro-card';
-  card.className = 'jp-modal';
-  card.setAttribute('aria-label', 'controls');
-  card.hidden = introHidden();
+  // On mobile, show the 3-step spotlight + arrow + animated GIF tour on load (unless dismissed permanently).
+  // On desktop, show the non-blocking floating pixel card on load so the user can pour immediately while reading controls.
+  let card = null;
+  let chk = null;
+  const dismiss = () => { if (card) card.hidden = true; tour.closeTour(); };
 
-  const head = document.createElement('div');
-  head.className = 'jp-m-head';
-  const title = document.createElement('span');
-  title.className = 'jp-m-title';
-  title.textContent = 'controls';
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'jp-m-x';
-  closeBtn.textContent = 'x';
-  closeBtn.setAttribute('aria-label', 'dismiss controls');
-  head.append(title, closeBtn);
-
-  const body = document.createElement('div');
-  body.className = 'jp-m-body';
   if (phoneOn) {
-    body.innerHTML = `<dl class="intro-grid">
-      <dt>drag</dt><dd>pour, draw or erase</dd>
-      <dt>material</dt><dd>top-left opens all materials</dd>
-      <dt>size/aim</dt><dd>top-right sets size, strength, temp &amp; aim</dd>
-    </dl>`;
+    if (!introHidden()) tour.openTour({ getHide: introHidden, setHide: setIntroHidden });
   } else {
+    card = document.createElement('aside');
+    card.id = 'intro-card';
+    card.className = 'jp-modal';
+    card.setAttribute('aria-label', 'controls');
+    card.hidden = introHidden();
+
+    const head = document.createElement('div');
+    head.className = 'jp-m-head';
+    const title = document.createElement('span');
+    title.className = 'jp-m-title';
+    title.textContent = 'controls';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'jp-m-x';
+    closeBtn.textContent = 'x';
+    closeBtn.setAttribute('aria-label', 'dismiss controls');
+    head.append(title, closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'jp-m-body';
     body.append(controlsContent(false));
-  }
 
-  const foot = document.createElement('div');
-  foot.className = 'jp-m-foot';
-  const chkWrap = document.createElement('label');
-  chkWrap.className = 'jp-m-chk';
-  const chk = document.createElement('input');
-  chk.id = 'intro-dont-show';
-  chk.type = 'checkbox';
-  chk.checked = introHidden();
-  chk.onchange = () => setIntroHidden(chk.checked);
-  chkWrap.append(chk, "don't show again");
-  foot.append(chkWrap);
-  if (phoneOn) {
-    const more = document.createElement('button');
-    more.type = 'button';
-    more.textContent = 'controller';
-    more.onclick = () => { dismiss(); openControls(); };
-    foot.append(more);
-  }
-  const ok = document.createElement('button');
-  ok.type = 'button';
-  ok.className = 'jp-m-ok';
-  ok.textContent = 'got it';
-  foot.append(ok);
+    const foot = document.createElement('div');
+    foot.className = 'jp-m-foot';
+    const chkWrap = document.createElement('label');
+    chkWrap.className = 'jp-m-chk';
+    chk = document.createElement('input');
+    chk.id = 'intro-dont-show';
+    chk.type = 'checkbox';
+    chk.checked = introHidden();
+    chk.onchange = () => setIntroHidden(chk.checked);
+    chkWrap.append(chk, "don't show again");
+    foot.append(chkWrap);
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'jp-m-ok';
+    ok.textContent = 'got it';
+    foot.append(ok);
 
-  card.append(head, body, foot);
-  const dismiss = () => { card.hidden = true; };
-  closeBtn.onclick = dismiss;
-  ok.onclick = dismiss;
-  document.body.append(card);
+    card.append(head, body, foot);
+    closeBtn.onclick = dismiss;
+    ok.onclick = dismiss;
+    document.body.append(card);
 
-  // Light the arrow/WASD caps live while held.
-  for (const [type, down] of [['keydown', true], ['keyup', false]]) {
-    addEventListener(type, (e) => {
-      if (card.hidden) return;
-      const k = { w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight' }[e.key.toLowerCase()] ?? e.key;
-      card.querySelector(`.cap[data-k="${k}"]`)?.classList.toggle('down', down && !e.target.closest?.('select, input, textarea'));
-    });
+    // Light the arrow/WASD caps live while held.
+    for (const [type, down] of [['keydown', true], ['keyup', false]]) {
+      addEventListener(type, (e) => {
+        if (card.hidden) return;
+        const k = { w: 'ArrowUp', s: 'ArrowDown', a: 'ArrowLeft', d: 'ArrowRight' }[e.key.toLowerCase()] ?? e.key;
+        card.querySelector(`.cap[data-k="${k}"]`)?.classList.toggle('down', down && !e.target.closest?.('select, input, textarea'));
+      });
+    }
+    addEventListener('blur', () => { for (const c of card.querySelectorAll('.cap.down')) c.classList.remove('down'); });
   }
-  addEventListener('blur', () => { for (const c of card.querySelectorAll('.cap.down')) c.classList.remove('down'); });
 
   function openControls() {
     dismiss();
@@ -354,14 +349,20 @@ export function mountIntro({ simpleOn, phoneOn }) {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = introHidden();
-    box.onchange = () => { setIntroHidden(box.checked); chk.checked = box.checked; };
+    box.onchange = () => { setIntroHidden(box.checked); if (chk) chk.checked = box.checked; };
     toggle.append(box, "don't show on load");
     bodyEl.append(toggle);
+    const actions = phoneOn
+      ? [
+        { label: 'show tour', onClick: () => { closeModal(); tour.openTour({ getHide: introHidden, setHide: setIntroHidden }); return true; } },
+        { label: 'close', primary: true },
+      ]
+      : [{ label: 'close', primary: true }];
     openModal({
       id: 'controls-modal',
       title: 'controls',
       body: bodyEl,
-      actions: [{ label: 'close', primary: true }],
+      actions,
       onClose: () => { if (helpBtn) helpBtn.setAttribute('aria-pressed', 'false'); },
     });
   }

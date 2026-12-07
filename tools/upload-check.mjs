@@ -271,8 +271,39 @@ try {
     check('phone portrait: square wider material button with "material" label', mob.matSquare);
     check('phone portrait: 4 tool buttons with icon + text labels', mob.tools.every((t) => t.svg && t.label) && mob.tools.map((t) => t.label).join(',') === 'hose,fixed,fall,erase', mob.tools);
 
-    // Dismiss intro card, tap circle materials button -> large scrollable modal opens
-    await page.tap('#intro-card .jp-m-ok');
+    // Verify 3-step mobile tour on load: material -> tools -> brush & aim, with spotlight, arrow, and loaded GIFs
+    for (const [idx, expectedId, targetSel, shotName] of [
+      [0, 'material', '#mob-mat', '07a-phone-tour-1.png'],
+      [1, 'tools', '#mob-drop', '07b-phone-tour-2.png'],
+      [2, 'brush', '#mob-tune-btn', '07c-phone-tour-3.png'],
+    ]) {
+      await page.waitForTimeout(150);
+      const t = await page.evaluate((sel) => {
+        const spot = document.getElementById('mob-tour-spot')?.getBoundingClientRect();
+        const arr = document.getElementById('mob-tour-arrow')?.getBoundingClientRect();
+        const card = document.getElementById('mob-tour-card')?.getBoundingClientRect();
+        const tgt = document.querySelector(sel)?.getBoundingClientRect();
+        const gif = document.querySelector('#mob-tour-card .tour-gif');
+        const title = document.querySelector('#mob-tour-card .jp-m-title')?.textContent ?? '';
+        const text = document.querySelector('#mob-tour-card .tour-text')?.textContent ?? '';
+        return {
+          title,
+          textLen: text.length,
+          gifLoaded: !!gif && gif.complete && gif.naturalWidth >= 160 && gif.src.endsWith('.gif'),
+          spotCoversTarget: !!(spot && tgt && spot.left <= tgt.left + 1 && spot.top <= tgt.top + 1 && spot.right >= tgt.right - 1 && spot.bottom >= tgt.bottom - 1),
+          arrowBelowSpot: !!(arr && spot && arr.top >= spot.bottom - 2 && arr.top <= spot.bottom + 18),
+          cardInView: !!(card && card.left >= 0 && card.right <= window.innerWidth + 1 && card.bottom <= window.innerHeight + 1),
+        };
+      }, targetSel);
+      check(`phone tour step ${idx + 1} (${expectedId}): spotlight, arrow, GIF and card visible`,
+        t.gifLoaded && t.spotCoversTarget && t.arrowBelowSpot && t.cardInView && t.textLen > 30, t);
+      await shot(page, shotName);
+      await page.tap('#mob-tour-card .tour-next');
+    }
+    await page.waitForTimeout(80);
+    check('phone tour closes after step 3', await page.evaluate(() => !document.getElementById('mob-tour')));
+
+    // Tap square materials button -> large scrollable modal opens
     await page.tap('#mob-mat');
     await page.waitForTimeout(150);
     const matModal = await page.evaluate(() => {
@@ -328,7 +359,14 @@ try {
   {
     const { ctx, page, errors, failed } = await openPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
     await checkCanvasCovers(page, 'phone landscape 844x390', 844, 390);
-    await page.tap('#intro-card .jp-m-ok');
+    await page.waitForTimeout(120);
+    await shot(page, '10-phone-landscape-tour.png');
+    const lTour = await page.evaluate(() => {
+      const card = document.getElementById('mob-tour-card')?.getBoundingClientRect();
+      return { open: !!card, inView: !!card && card.bottom <= window.innerHeight + 1 };
+    });
+    check('phone landscape 844x390: tour modal fits in viewport', lTour.open && lTour.inView, lTour);
+    await page.tap('#mob-tour-card .jp-m-x');
     await page.waitForTimeout(100);
     await shot(page, '10-phone-landscape.png');
     check('phone landscape 844x390: zero errors & failed requests', errors.length === 0 && failed.length === 0, { errors, failed });
