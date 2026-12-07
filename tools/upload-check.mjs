@@ -245,6 +245,7 @@ try {
     const mob = await page.evaluate(() => {
       const mat = document.getElementById('mob-mat');
       const mr = mat?.getBoundingClientRect();
+      const cv = document.querySelector('.pane canvas:not(.over)');
       const tools = ['#mob-drop', '#mob-draw', '#mob-fall', '#mob-erase'].map((id) => {
         const el = document.querySelector(id);
         return { id, svg: !!el?.querySelector('svg'), label: el?.querySelector('.m-lbl')?.textContent };
@@ -255,10 +256,13 @@ try {
         quality: document.querySelector('#res .now')?.textContent,
         oldToolsHidden: getComputedStyle(document.getElementById('tools')).display === 'none',
         matCircle: mr && Math.abs(mr.width - mr.height) < 1 && getComputedStyle(mat).borderRadius === '50%' && mat.style.getPropertyValue('--tile').startsWith('url('),
+        surfaceW: cv?.width,
+        backdropSeries: globalThis.jpBackdrop?.series?.length ?? 0,
         tools,
       };
     });
     check('phone portrait: phone+simple on, defaults to low quality, old tools strip gone', mob.phone && mob.simple && mob.quality === 'low' && mob.oldToolsHidden, mob);
+    check('phone portrait: surface capped at dpr=1 and backdrop animates', mob.surfaceW <= 1600 && mob.backdropSeries > 0, { surfaceW: mob.surfaceW, backdropSeries: mob.backdropSeries });
     check('phone portrait: circular materials button', mob.matCircle);
     check('phone portrait: 4 tool buttons with icon + text labels', mob.tools.every((t) => t.svg && t.label) && mob.tools.map((t) => t.label).join(',') === 'hose,fixed,fall,erase', mob.tools);
 

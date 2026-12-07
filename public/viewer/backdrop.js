@@ -32,7 +32,7 @@ const SERIES = 1800;
 const q = new URLSearchParams(location.search);
 const WANTED = q.get('backdrop') !== '0' && (Number(q.get('flats')) || 1) <= 1;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)');
-const motion = () => !reduced.matches && !coarse.matches;
+const motion = () => !reduced.matches && (document.body.classList.contains('simple') || !coarse.matches);
 let chosen = NAMES.includes(q.get('backdrop')) ? q.get('backdrop') : 'hall';
 const forced = NAMES.includes(q.get('backdrop'));
 let remembered = 'hall';
