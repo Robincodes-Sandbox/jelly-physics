@@ -98,7 +98,7 @@ if (twin.ON) namecard.enable();
 const saved = prefs.load();
 hose.init(saved.hose);
 let mode = (simple.ON && !simple.MODES.includes(saved.mode)) ? 'drop' : (saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop'), stroke = null, over = null, dirty = true;
-const picked = { drop: 0, draw: 0, erase: 0 };
+const picked = { drop: 0, draw: 0, fall: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
 // The weapons tool's gun, kept across restarts.
@@ -198,7 +198,7 @@ const places = () => {
 const slotOf = (name) => places().findIndex((p) => p?.[0] === name);
 // Slots 0 to 9 are the digits, 10 to 19 shift and the digit, 20 to 29 alt and the digit.
 const slotKey = (i) => `${i >= 20 ? '⌥' : i >= 10 ? '⇧' : ''}${(i + 1) % 10}`;
-const KEYS = { drop: 'Q', draw: 'B', erase: 'E', heat: 'H', gun: 'X' };
+const KEYS = { drop: 'Q', draw: 'B', fall: 'V', erase: 'E', heat: 'H', gun: 'X' };
 prefs.fix((t) => {
   const [kind, m, name] = t.split(':');
   if (kind === 'mode') return KEYS[m];
@@ -220,7 +220,8 @@ function palette(h, gpuPath) {
   const box = $('palette');
   box.replaceChildren();
   $('picked').textContent = '';
-  if (mode === 'erase') return;
+  if (simple.ON) $('mat-title').textContent = mode === 'draw' ? 'materials · solids' : 'materials';
+  if (mode === 'erase' && !simple.ON) return;
   if (mode === 'heat') {
     for (const [sign, name, c] of HEAT) {
       const b = document.createElement('button');
@@ -255,6 +256,8 @@ function palette(h, gpuPath) {
     const id = materialId(h, name);
     // A place whose material the engine lacks is left out; the rest keep their keys.
     if (!id) return;
+    // In simple mode, drawing in place (fixed) offers solid materials only.
+    if (simple.ON && mode === 'draw' && jp.jp_material_family(h, id) !== 0) return;
     // The tile is the material's own pixels; its name stays the button's text for the tools that pick by name.
     const b = document.createElement('button');
     const nm = document.createElement('span');
@@ -282,9 +285,10 @@ function palette(h, gpuPath) {
       showWet();
     };
     box.append(b);
-    if (material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
+    if (mode !== 'erase' && material === id && !b.disabled && toolFor(mode, id) === mode) quietly(b);
   });
-  // Nothing kept for this tool: water for the hose, the first solid for the pen.
+  // Nothing kept for this tool: water for the hose/fall, the first solid for fixed draw. Erase picks none.
+  if (mode === 'erase') return;
   const fits = (b) => !b.disabled && toolFor(mode, materialId(h, b.textContent)) === mode;
   if (!box.querySelector('.on')) quietly([...box.children].find((b) => b.textContent === 'water' && fits(b)) ?? [...box.children].find(fits));
 }
@@ -337,7 +341,7 @@ function wetSlider() {
   el.oninput = () => { wetKept = Number(el.value); wetSlider(); };
 }
 function showWet() {
-  $('wet-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw') && pane.view.holds_water(material));
+  $('wet-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw' || mode === 'fall') && pane.view.holds_water(material));
 }
 
 // The spawn temperature bar (pixel-game-4#198): the temperature C a poured or drawn particle starts at, kept across
@@ -387,8 +391,8 @@ function tempApply() {
   pane?.view?.set_spawn_temperature(!$('temp-set').hidden && s.c !== null ? s.c : NaN);
 }
 function showTemp() {
-  shapes.show(mode === 'draw' && !!pane);
-  $('temp-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw'));
+  shapes.show(!simple.ON && mode === 'draw' && !!pane);
+  $('temp-set').hidden = !(pane?.view && (mode === 'drop' || mode === 'draw' || mode === 'fall'));
   if (!$('temp-set').hidden) tempSlider(); else tempApply();
 }
 function stepTemp(d) {
@@ -564,7 +568,7 @@ async function start(bytes) {
   const press = (e, erase, push) => {
     pointer.down = true; pointer.erase = erase; pointer.push = push; at(e);
     pointer.lx = pointer.x; pointer.ly = pointer.y;
-    pointer.shape = mode === 'draw' && !erase && !push && shapes.down(pointer.x, pointer.y);
+    pointer.shape = !simple.ON && mode === 'draw' && !erase && !push && shapes.down(pointer.x, pointer.y);
     if (view || mode !== 'drop') return;
     pointer.grab = !pointer.erase && jp.jp_grab(h, pointer.x, pointer.y) === 1;
     const solid = jp.jp_material_family(h, material) === 0;
@@ -589,10 +593,21 @@ async function start(bytes) {
       const [x0, y0, x1, y1] = box();
       jp.jp_body(h, material, x0, y0, x1, y1);
     }
-    // A stroke stays where it is drawn and acts as its material from there (pixel-game-4#52: a drawn solid no longer
-    // drops as one object, which threw its energy about).
+    // A stroke in draw mode stays fixed in place; in fall mode it spawns as a falling body (solids) or loose particles.
     if (stroke.any) {
-      stroke.commit((x0, y0, x1, y1) => view ? view.paint(material, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
+      if (mode === 'fall') {
+        const m = stroke.take();
+        if (m) {
+          const tc = tempKept ?? NaN;
+          if (view) view.shape(material, m.x0, m.y0, m.w, m.h, m.mask, 0, 0, tc, tc, false);
+          else {
+            new Uint8Array(jp.memory.buffer, jp.jp_inbox(m.mask.length), m.mask.length).set(m.mask);
+            jp.jp_shape(h, material, m.x0, m.y0, m.w, m.h, 0, 0, tc, tc, 0);
+          }
+        }
+      } else {
+        stroke.commit((x0, y0, x1, y1) => view ? view.paint(material, x0, y0, x1, y1) : jp.jp_fill(h, material, x0, y0, x1, y1));
+      }
       dirty = true;
     }
     pointer.down = false; pointer.grab = false; pointer.rect = null; pointer.erase = false; dirty = true;
@@ -644,7 +659,7 @@ async function start(bytes) {
   margin.paint(canvas, simple.ON || phone.on);
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
-const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])];
+const TOOLS = () => (simple.ON ? ['drop', 'draw', 'fall', 'erase'] : ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])]);
 // A turret at world pixel (x, y), facing the middle of the box, driven at once (the 'gun' mode is the turret tool).
 function placeTurret(x, y) {
   const p = pane;
@@ -743,8 +758,14 @@ function radial(x, y, h) {
 // The tool follows the material (pixel-game-4#86): a solid takes the pen on the GPU path, where the hose can't pour one,
 // and anything that isn't a solid picked with the pen goes back to the hose.
 function toolFor(m, id) {
-  if (!pane || (m !== 'drop' && m !== 'draw')) return m;
+  if (!pane) return m;
   const solid = jp.jp_material_family(pane.h, id) === 0;
+  if (simple.ON) {
+    if (m === 'fall') return 'fall';
+    if (m === 'drop' || m === 'draw' || m === 'erase') return solid ? 'draw' : 'drop';
+    return m;
+  }
+  if (m !== 'drop' && m !== 'draw') return m;
   // The shape tools (shapes.js) take any row; the pen hands a liquid or a grain to the hose.
   return m === 'drop' && solid && pane.view ? 'draw' : m === 'draw' && !solid && !shapes.takes() ? 'drop' : m;
 }
@@ -752,7 +773,7 @@ function choose(m, id) {
   if (m !== 'heat') m = toolFor(m, id);
   if (m === 'heat') heatSign = id; else picked[m] = id;
   setMode(m);
-  if (m === 'drop' || m === 'draw') announce(id);
+  if (m === 'drop' || m === 'draw' || m === 'fall') announce(id);
 }
 
 // A hotkey's target (prefs.js) taken as a click on it would.
@@ -768,6 +789,8 @@ function activate(t) {
 // Each tool keeps its own size (pixel-game-4#82): the brush select holds the current tool's, swapped on a change.
 const toolSize = { ...saved.sizes };
 function setMode(m) {
+  if (simple.ON && !simple.MODES.includes(m)) m = 'drop';
+  if (!simple.ON && m === 'fall') m = 'draw';
   if (m === 'heat' && !HEAT_TOOL) m = 'drop';
   if (m === 'gun' && !pane?.guns) m = 'drop';
   if (mode) toolSize[mode] = $('brush').value;
@@ -776,12 +799,14 @@ function setMode(m) {
   $('m-drop').classList.toggle('on', m === 'drop');
   $('m-drop').title = pane && !pane.view ? 'pour (Q)' : 'hose (Q)';
   $('m-draw').classList.toggle('on', m === 'draw');
+  $('m-fall').hidden = !simple.ON;
+  $('m-fall').classList.toggle('on', m === 'fall');
   $('m-erase').classList.toggle('on', m === 'erase');
   $('m-heat').classList.toggle('on', m === 'heat');
-  $('m-heat').hidden = !HEAT_TOOL;
-  $('m-gun').hidden = !pane?.guns;
+  $('m-heat').hidden = simple.ON || !HEAT_TOOL;
+  $('m-gun').hidden = simple.ON || !pane?.guns;
   $('m-gun').classList.toggle('on', m === 'gun');
-  $('gun-keys').hidden = m !== 'gun';
+  $('gun-keys').hidden = simple.ON || m !== 'gun';
   if (pane?.guns) showSets(pane.guns); else { $('laser-set').hidden = true; $('charge-set').hidden = true; }
   $('keys').style.display = m === 'gun' ? 'none' : '';
   $('size').parentElement.style.display = m === 'gun' ? 'none' : '';
@@ -791,6 +816,7 @@ function setMode(m) {
 }
 $('m-drop').onclick = () => setMode('drop');
 $('m-draw').onclick = () => setMode('draw');
+$('m-fall').onclick = () => setMode('fall');
 $('m-erase').onclick = () => setMode('erase');
 $('m-heat').onclick = () => setMode('heat');
 $('m-gun').onclick = () => setMode('gun');
@@ -856,8 +882,14 @@ addEventListener('keydown', (e) => {
   // The materials by place, on the key's code so that shift and the digit work on any layout.
   const digit = /^Digit([0-9])$/.exec(e.code);
   if (digit) {
-    const b = $('palette').querySelector(`[data-slot="${((Number(digit[1]) + 9) % 10) + (e.altKey ? 20 : e.shiftKey ? 10 : 0)}"]`);
+    const slot = ((Number(digit[1]) + 9) % 10) + (e.altKey ? 20 : e.shiftKey ? 10 : 0);
+    const b = $('palette').querySelector(`[data-slot="${slot}"]`);
     if (b && !b.disabled) b.click();
+    else if (simple.ON && pane) {
+      const p = places()[slot];
+      const id = p ? materialId(pane.h, p[0]) : 0;
+      if (id && offered(pane.h, id, !!pane.view)) choose(mode, id);
+    }
     e.preventDefault();
     return;
   }
@@ -870,6 +902,7 @@ addEventListener('keydown', (e) => {
   if (e.key === ']') stepTemp(1);
   if (k === 'q') setMode('drop');
   if (k === 'b') setMode('draw');
+  if (k === 'v' && simple.ON) setMode('fall');
   if (k === 'e') setMode('erase');
   if (k === 'h' && HEAT_TOOL && !simple.ON) setMode('heat');
   if (k === 'x' && !simple.ON) setMode('gun');
@@ -891,7 +924,7 @@ for (const [type, down] of [['keydown', true], ['keyup', false]]) {
 addEventListener('blur', () => { for (const c of document.querySelectorAll('#keys .cap.down')) c.classList.remove('down'); });
 
 // The brush ring in the tool's colour, as in the stylesheet.
-const RING = { drop: [92, 200, 255], draw: [255, 210, 63], erase: [255, 127, 168], heat: [255, 138, 61] };
+const RING = { drop: [92, 200, 255], draw: [255, 210, 63], fall: [123, 227, 130], erase: [255, 127, 168], heat: [255, 138, 61] };
 // The overlay, when something on it changed.
 function overlay() {
   if (!dirty || !over || !pane) return;
@@ -927,7 +960,7 @@ function box() {
 function tool(h) {
   if (!pointer.down || pointer.rect) return;
   if (pointer.grab) { jp.jp_hand(h, pointer.x, pointer.y); return; }
-  if (mode === 'draw' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
+  if (mode === 'draw' || mode === 'fall' || pointer.erase) { brush((x0, y0, x1, y1) => jp.jp_erase(h, x0, y0, x1, y1)); return; }
   if (mode === 'heat') return;
   const r = brushPx();
   // From the bottom of the round brush, as the hose leaves its rim (pixel-game-4#68); never below the world's floor,
@@ -1002,7 +1035,7 @@ function frame(now) {
     if (realSpent > 2) { simSpent *= 0.5; realSpent *= 0.5; }
   }
   // Paused, the stroke and the eraser still follow the pointer.
-  if (pane && !pane.view && paused && (mode === 'draw' || pointer.erase)) tool(pane.h);
+  if (pane && !pane.view && paused && (mode === 'draw' || mode === 'fall' || pointer.erase)) tool(pane.h);
   if (pane?.guns) pane.guns.draw(true);
   overlay(); if (pane) cursor.draw(mode, material ? jp.jp_material_colour(pane.h, material) : 0, pointer.inside && !control.driving(), pointer.down, pointer.erase, heatSign);
   requestAnimationFrame(frame);
@@ -1039,7 +1072,7 @@ function gpuFrame(real, gap) {
   const r = brushPx();
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
-    if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
+    if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw' || mode === 'fall') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
     if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * levelShare(p.view) * cursor.power()); }
     // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
     // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a

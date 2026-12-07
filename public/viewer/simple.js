@@ -61,8 +61,39 @@ body.simple #panes {
 }
 body.simple .pane { flex: none; margin: 0; }
 body.simple .pane canvas:not(.over) { outline: 0; }
+
+/* Four tool buttons on desktop with icon + terse label: hose, fixed, fall, erase. */
+body.simple:not(.phone) #tools .modes button {
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 0;
+}
+body.simple #tools .modes .m-lbl {
+  display: block;
+  font-size: 9.5px;
+  line-height: 11px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--dim);
+}
+body.simple #tools .modes button.on .m-lbl { color: var(--ink); }
 `;
   document.head.append(css);
+  // Swap draw icon to fixed-wall masonry and size all 4 tool icons cleanly for icon+label buttons.
+  const drawBtn = $('m-draw');
+  if (drawBtn) {
+    drawBtn.dataset.icon = 'fixed';
+    drawBtn.title = 'draw fixed (B): draw solid material in place';
+    drawBtn.setAttribute('aria-label', 'draw fixed');
+  }
+  for (const id of ['m-drop', 'm-draw', 'm-fall', 'm-erase']) {
+    const b = $(id);
+    if (b) b.dataset.px = '22';
+  }
   // Hide the "start with" heading + select inside #info in simple mode.
   const startSel = $('start');
   if (startSel) {

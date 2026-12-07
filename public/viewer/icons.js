@@ -133,6 +133,66 @@ const MAPS = {
     '....WWWW....',
     '............',
   ],
+  // Fixed draw: solid bricks anchored on a ground line.
+  fixed: [
+    '............',
+    '.YYYYY.YYYY.',
+    '.YYYYO.YYYO.',
+    '.OOOOO.OOOO.',
+    '............',
+    '.YY.YYYYY.Y.',
+    '.YO.YYYYO.O.',
+    '.OO.OOOOO.O.',
+    '............',
+    'MMMMMMMMMMMM',
+    '............',
+    '............',
+  ],
+  // Falling draw: a solid block dropping with a downward arrow.
+  fall: [
+    '............',
+    '...EEEEEE...',
+    '...EGGGGD...',
+    '...EGGGGD...',
+    '...DDDDDD...',
+    '............',
+    '.....WW.....',
+    '.....WW.....',
+    '...WWWWWW...',
+    '....WWWW....',
+    '.....WW.....',
+    '............',
+  ],
+  // Question mark for controls/help.
+  help: [
+    '............',
+    '....WWWW....',
+    '...WW..WW...',
+    '...W....W...',
+    '.......WW...',
+    '......WW....',
+    '.....WW.....',
+    '.....WW.....',
+    '............',
+    '.....WW.....',
+    '.....WW.....',
+    '............',
+  ],
+  // Nozzle/aim dial for mobile brush settings.
+  dial: [
+    '....WWWW....',
+    '..WW....WW..',
+    '.W........W.',
+    '.W...BB...W.',
+    'W....BB....W',
+    'W....BB....W',
+    'W....BB....W',
+    '.W..BBBB..W.',
+    '.W...BB...W.',
+    '..WW....WW..',
+    '....WWWW....',
+    '............',
+  ],
 };
 
 // Along the diagonal from the bottom left (s = x + y, d = x - y): the pencil's cap, band, body and tip; the eraser's
@@ -166,7 +226,7 @@ const PALETTE = {
   W: 'currentColor',
   G: '#3fae5a', N: '#d9a441', B: '#5cc8ff',
   P: '#ff7fa8', Q: '#c45a7c', M: '#c9ccd3', Y: '#ffd23f', O: '#e49a1c', T: '#e8c39a',
-  C: '#2f6fd6', R: '#ff7fa8',
+  C: '#2f6fd6', R: '#ff7fa8', E: '#7be382', D: '#2d8a46',
 };
 
 // The icon `name` as an SVG of `px` CSS pixels a side; 'W' pixels take the text colour, so one icon serves on and off.

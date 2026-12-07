@@ -7,7 +7,7 @@
 
 const VERSION = 1, SAVE_MS = 300;
 let KEY = 'jp.prefs';
-const MODES = ['drop', 'draw', 'erase', 'heat', 'gun'];
+const MODES = ['drop', 'draw', 'fall', 'erase', 'heat', 'gun'];
 
 let keys = {};
 let snapshot = null, last = '';

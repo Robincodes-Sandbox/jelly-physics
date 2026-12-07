@@ -6,7 +6,7 @@
 const UNIT = 22;
 const SIZE = 32;
 const OFFSET = 16;
-const TOOL = { drop: '#5cc8ff', draw: '#ffd23f', erase: '#ff7fa8', heat: '#ff8a3d', gun: '#ff5c5c' };
+const TOOL = { drop: '#5cc8ff', draw: '#ffd23f', fall: '#7be382', erase: '#ff7fa8', heat: '#ff8a3d', gun: '#ff5c5c' };
 // The heat tool's ramp: a press starts at FLOOR of the tool's rate and reaches all of it after RAMP_S held.
 const FLOOR = 0.15;
 const RAMP_S = 4;
@@ -92,6 +92,11 @@ export function draw(mode, rgb, inside, down, erase, sign) {
     g.fillStyle = fill; g.strokeStyle = EDGE; g.lineWidth = 1;
     g.beginPath(); g.moveTo(m, 3); g.lineTo(m + 6, m + 2); g.arc(m, m + 3, 6, -0.17, Math.PI + 0.17); g.closePath();
     g.fill(); g.stroke();
+  } else if (mode === 'fall') {
+    g.fillStyle = fill; g.strokeStyle = EDGE; g.lineWidth = 1;
+    g.fillRect(6, 3.5, UNIT - 12, 8); g.strokeRect(5.5, 3, UNIT - 11, 8.5);
+    g.strokeStyle = TOOL.fall; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(m, 13); g.lineTo(m, 18.5); g.moveTo(m - 3, 15.5); g.lineTo(m, 18.5); g.lineTo(m + 3, 15.5); g.stroke();
   } else {
     g.fillStyle = fill; g.strokeStyle = EDGE; g.lineWidth = 1;
     g.fillRect(5, 5, UNIT - 10, UNIT - 10); g.strokeRect(4.5, 4.5, UNIT - 9, UNIT - 9);
