@@ -87,18 +87,20 @@ impl Coupling {
                 self.applied.push((frame, id, f, dv));
             }
         }
-        if !sim.bodies.vehicles().is_empty() {
-            loose_ground(sim, live, &pushes, dt_s);
-        }
-        let before: BTreeMap<u32, [f32; 3]> = sim.bodies.iter().map(|(b, p)| (b.id, [p.vx_m_s, p.vy_m_s, p.spin_rad_s])).collect();
-        sim.outflow_kg += sim.bodies.step(&sim.world, &sim.table, &sim.settings, dt_s);
-        let fall = sim.settings.gravity_m_s2 * dt_s;
-        for (b, p) in sim.bodies.iter() {
-            let (Some(v0), Some(shape)) = (before.get(&b.id), self.shapes.get_mut(&b.id)) else { continue };
-            let k = pushed.get(&b.id).copied().unwrap_or_default();
-            shape.contact.push_back((last + 1, [p.vx_m_s - v0[0] - k[0], p.vy_m_s - v0[1] + fall - k[1], p.spin_rad_s - v0[2] - k[2]]));
-            if shape.contact.len() > HISTORY {
-                shape.contact.pop_front();
+        if dt_s > 0.0 {
+            if !sim.bodies.vehicles().is_empty() {
+                loose_ground(sim, live, &pushes, dt_s);
+            }
+            let before: BTreeMap<u32, [f32; 3]> = sim.bodies.iter().map(|(b, p)| (b.id, [p.vx_m_s, p.vy_m_s, p.spin_rad_s])).collect();
+            sim.outflow_kg += sim.bodies.step(&sim.world, &sim.table, &sim.settings, dt_s);
+            let fall = sim.settings.gravity_m_s2 * dt_s;
+            for (b, p) in sim.bodies.iter() {
+                let (Some(v0), Some(shape)) = (before.get(&b.id), self.shapes.get_mut(&b.id)) else { continue };
+                let k = pushed.get(&b.id).copied().unwrap_or_default();
+                shape.contact.push_back((last + 1, [p.vx_m_s - v0[0] - k[0], p.vy_m_s - v0[1] + fall - k[1], p.spin_rad_s - v0[2] - k[2]]));
+                if shape.contact.len() > HISTORY {
+                    shape.contact.pop_front();
+                }
             }
         }
         self.shapes.retain(|id, _| sim.bodies.get(*id).is_some());

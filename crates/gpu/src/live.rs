@@ -181,6 +181,8 @@ pub struct Live {
     /// Why the device can no longer be used, once it can't: lost, or an error a kernel or upload raised.
     failed: Arc<Mutex<Option<String>>>,
     pub paused: bool,
+    /// When true, placed shapes still spawn and the visual shimmer clock advances, while particles & bodies hold in place.
+    pub hold_matter: bool,
     /// Substeps in the last frame's tick, and the fastest speed the substeps were sized by.
     pub substeps: u32,
     pub vmax: f32,
@@ -373,6 +375,7 @@ impl Live {
             frame: 0,
             failed,
             paused: false,
+            hold_matter: false,
             substeps: 0,
             vmax: 0.0,
             rb: readback::Readback::new(n),

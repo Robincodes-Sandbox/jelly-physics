@@ -66,13 +66,13 @@ impl Live {
         let m = &mut self.matter;
         // A weapon's matter (`emit.rs`) as the hose's: the substeps sized for the speed it was handed.
         m.vmax = m.vmax.max(self.jet_speed).max(std::mem::take(&mut self.emit.speed));
-        let n = if self.paused { 0 } else { m.size_substeps(dt_s) };
+        let n = if self.paused || self.hold_matter { 0 } else { m.size_substeps(dt_s) };
         m.p.pour_sub = if offered > 0 && self.pour_source { n } else { 0 };
         (self.substeps, self.vmax) = (n, m.vmax);
         let g = &m.gpu;
         g.queue.write_buffer(&m.params, 0, bytemuck::bytes_of(&m.p));
         super::flats::camera(&mut self.ctl, dt_s);
-        if n > 0 {
+        if n > 0 || self.hold_matter {
             self.ctl.clock = (self.ctl.clock + dt_s) % 3600.0;
         }
         if n > 0 {

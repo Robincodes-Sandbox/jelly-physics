@@ -1,11 +1,11 @@
-// X / Twitter promo video for Jelly Physics: 4 clever, self-explaining physics scenes
-// (letters made of real materials, thermal MELT/BURN chain reaction, buoyancy & rigid dominos,
-// and a PHYSICS rigid-body dam smash), recorded at 1280x720 high-quality WebGPU and assembled at 30 fps.
+// X / Twitter promo video for Jelly Physics (v2):
+// Ultra-res (1.25 cm) WebGPU capture with sleek typography rendered in solarise.dev's Inter Tight sans font.
+// 4 clever scenes: JELLY in 5 materials, MELT/BURN thermal showcase, buoyancy dominos, and PHYSICS rigid-body dam smash.
 //
 // Usage: node tools/promo/x-promo.mjs [out.mp4]
 
 import { chromium } from '/Users/robin/Projects/node_modules/playwright/index.mjs';
-import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -14,39 +14,14 @@ const URL = process.env.JELLY_URL ?? 'https://pixel-game-4-upload.projects.local
 const OUT = path.resolve(process.argv[2] ?? path.join(new globalThis.URL('.', import.meta.url).pathname, 'jelly-physics-x-promo.mp4'));
 const WORK = path.join(new globalThis.URL('.', import.meta.url).pathname, '.x-promo-work');
 
-// Crisp 5x7 pixel-art uppercase font (each row is 5 chars, '#' = filled)
-const FONT57 = {
-  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
-  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
-  C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
-  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
-  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
-  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
-  G: ['.####', '#....', '#....', '#..##', '#...#', '#...#', '.####'],
-  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
-  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
-  J: ['..###', '...#.', '...#.', '...#.', '#..#.', '#..#.', '.##..'],
-  K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
-  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
-  M: ['#...#', '##.##', '#.#.#', '#...#', '#...#', '#...#', '#...#'],
-  N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
-  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
-  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
-  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
-  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
-  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-  V: ['#...#', '#...#', '#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
-  W: ['#...#', '#...#', '#...#', '#...#', '#.#.#', '##.##', '#...#'],
-  X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
-  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
-  Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
-  ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....'],
-};
+const FONT_TIGHT_PATH = '/Users/robin/Work/sol-sep-26/src/fonts/inter-tight.woff2';
+const FONT_INTER_PATH = '/Users/robin/Work/sol-sep-26/src/fonts/inter.woff2';
+const fontTightB64 = existsSync(FONT_TIGHT_PATH) ? readFileSync(FONT_TIGHT_PATH).toString('base64') : '';
+const fontInterB64 = existsSync(FONT_INTER_PATH) ? readFileSync(FONT_INTER_PATH).toString('base64') : '';
 
 const HIDE_UI_CSS = `
 body > canvas, body > span, header, #tools, #intro-card, #pause-sign, #mob-bar, #mob-tour, #mob-tune,
-#info, #branch-notes, #note, #ask, .pane .label, .pane canvas.over, #app-credit, #app-loading {
+#info, #branch-notes, #note, #ask, #notice, .pane .label, .pane canvas.over, #app-credit, #app-loading {
   display: none !important;
 }
 body { margin: 0 !important; overflow: hidden !important; background: #0d0f14 !important; }
@@ -70,23 +45,36 @@ async function openViewer() {
   await page.waitForFunction(() => !document.getElementById('status')?.textContent.startsWith('loading') && globalThis.jpDebug?.view?.(), null, { timeout: 30000 });
   await page.addStyleTag({ content: HIDE_UI_CSS });
 
-  // Switch to high quality (density = 2) for rich, fine-grained 1.88 cm promo visuals.
+  // Load solarise.dev's Inter Tight & Inter directly into document.fonts for crisp vector-rasterized material letters.
+  await page.evaluate(async ([tightB64, interB64]) => {
+    const load = async (name, b64, weight) => {
+      if (!b64) return;
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const face = new FontFace(name, bin, { weight, style: 'normal' });
+      await face.load();
+      document.fonts.add(face);
+    };
+    await load('Inter Tight', tightB64, '500 700');
+    await load('Inter', interB64, '400 600');
+    await document.fonts.ready;
+  }, [fontTightB64, fontInterB64]);
+
+  // Switch to ultra quality (density = 3, 1.25 cm pixels, ~1200x675 world!) for silky, non-chonky letter curves & detail.
   await page.evaluate(() => {
-    const opt = document.querySelector('#res [data-value="2"]');
+    const opt = document.querySelector('#res [data-value="3"]');
     if (opt && !opt.classList.contains('on')) {
       opt.click();
-      setTimeout(() => document.getElementById('ask-yes')?.click(), 30);
+      setTimeout(() => document.getElementById('ask-yes')?.click(), 40);
     }
   });
   await page.waitForFunction(() => {
     const lbl = document.getElementById('label')?.textContent ?? '';
-    return lbl.includes('1.88 cm') && globalThis.jpDebug?.view?.();
-  }, null, { timeout: 20000 });
+    return lbl.includes('1.25 cm') && globalThis.jpDebug?.view?.();
+  }, null, { timeout: 30000 });
   await sleep(300);
 
-  // Install clean helper functions inside the page for stamping shapes, letters, boxes, backdrop, and pause.
-  await page.evaluate((font) => {
-    globalThis.__FONT = font;
+  // Install stamping & typography helpers inside the page.
+  await page.evaluate(() => {
     globalThis.__promo = {
       dims() {
         const { jp, h } = jpDebug.cpu();
@@ -116,6 +104,9 @@ async function openViewer() {
       stepOne() {
         jpDebug.view()?.frame(1, 0, 0, false, false, 8, 1, 0, 0);
       },
+      setHold(on) {
+        jpDebug.view()?.set_hold_matter?.(on);
+      },
       present() {
         jpDebug.view()?.present();
       },
@@ -125,100 +116,193 @@ async function openViewer() {
       particles() {
         return jpDebug.view()?.particles?.() ?? 0;
       },
-      // Stamp a filled rectangle in fractional world coords [fx0..fx1, fy0..fy1] where fy=0 is floor, fy=1 is top.
+      // Stamp a filled rectangle in fractional world coords [fx0..fx1, fy0..fy1] (fy=0 floor, fy=1 top).
       rect(mat, fx0, fy0, fx1, fy1, { hang = false, compact = 0.5, temp = NaN } = {}) {
         const d = this.dims();
         const view = jpDebug.view();
         const id = this.matId(mat);
-        const ix0 = Math.round(d.x0 + 8 + fx0 * (d.w - 16));
-        const iy0 = Math.round(d.y0 + 8 + fy0 * (d.h - 16));
-        const ix1 = Math.round(d.x0 + 8 + fx1 * (d.w - 16));
-        const iy1 = Math.round(d.y0 + 8 + fy1 * (d.h - 16));
+        const ix0 = Math.round(d.x0 + 12 + fx0 * (d.w - 24));
+        const iy0 = Math.round(d.y0 + 12 + fy0 * (d.h - 24));
+        const ix1 = Math.round(d.x0 + 12 + fx1 * (d.w - 24));
+        const iy1 = Math.round(d.y0 + 12 + fy1 * (d.h - 24));
         const rw = Math.max(2, ix1 - ix0), rh = Math.max(2, iy1 - iy0);
         const mask = new Uint8Array(rw * rh).fill(1);
         return JSON.parse(view.shape(id, ix0, iy0, rw, rh, mask, compact, compact, temp, temp, hang));
       },
-      // Stamp one bold pixel-art letter at fractional center (fcx, fcy), scale = world pixels per font cell.
-      letter(ch, mat, fcx, fcy, scale, { hang = false, compact = 0.5, temp = NaN } = {}) {
-        const rows = globalThis.__FONT[ch.toUpperCase()];
-        if (!rows) return null;
+      // Stamp a sleek angled ramp (thickness in world pixels) from (fx0, fy0) to (fx1, fy1).
+      ramp(mat, fx0, fy0, fx1, fy1, thickPx = 10, { hang = true } = {}) {
         const d = this.dims();
         const view = jpDebug.view();
         const id = this.matId(mat);
-        const rw = 5 * scale, rh = 7 * scale;
+        const ax = Math.round(d.x0 + 12 + fx0 * (d.w - 24));
+        const ay = Math.round(d.y0 + 12 + fy0 * (d.h - 24));
+        const bx = Math.round(d.x0 + 12 + fx1 * (d.w - 24));
+        const by = Math.round(d.y0 + 12 + fy1 * (d.h - 24));
+        const pad = Math.ceil(thickPx);
+        const x0 = Math.min(ax, bx) - pad, x1 = Math.max(ax, bx) + pad;
+        const y0 = Math.min(ay, by) - pad, y1 = Math.max(ay, by) + pad;
+        const rw = x1 - x0 + 1, rh = y1 - y0 + 1;
         const mask = new Uint8Array(rw * rh);
-        // rows[0] is top of letter; view.shape expects row 0 at bottom (y up)
-        for (let r = 0; r < 7; r++) {
-          for (let c = 0; c < 5; c++) {
-            if (rows[r][c] !== '#') continue;
-            const by = (6 - r) * scale;
-            const bx = c * scale;
-            for (let dy = 0; dy < scale; dy++) {
-              for (let dx = 0; dx < scale; dx++) {
-                mask[(by + dy) * rw + (bx + dx)] = 1;
-              }
-            }
+        const dx = bx - ax, dy = by - ay, len2 = Math.max(1, dx * dx + dy * dy);
+        const half = thickPx * 0.5;
+        for (let y = 0; y < rh; y++) {
+          const wy = y0 + y;
+          for (let x = 0; x < rw; x++) {
+            const wx = x0 + x;
+            const t = Math.max(0, Math.min(1, ((wx - ax) * dx + (wy - ay) * dy) / len2));
+            const px = ax + t * dx, py = ay + t * dy;
+            if (Math.hypot(wx - px, wy - py) <= half) mask[y * rw + x] = 1;
           }
         }
-        const ix0 = Math.round(d.x0 + 8 + fcx * (d.w - 16) - rw / 2);
-        const iy0 = Math.round(d.y0 + 8 + fcy * (d.h - 16) - rh / 2);
-        return JSON.parse(view.shape(id, ix0, iy0, rw, rh, mask, compact, compact, temp, temp, hang));
+        return JSON.parse(view.shape(id, x0, y0, rw, rh, mask, 0.5, 0.5, NaN, NaN, hang));
       },
-      // Stamp a whole word centered at (fcx, fcy), with either one material or an array per letter.
-      word(text, mats, fcx, fcy, scale, opts = {}) {
+      // Stamp a word rendered in solarise.dev's crisp Inter Tight sans font!
+      // Each character is individually rasterized to an exact glyph mask with proportional kerning & tracking,
+      // then stamped as its own material (or its own independent rigid body when hang=false on a solid).
+      word(text, mats, fcx, fcy, fontPx, { hang = false, compact = 0.5, temp = NaN, tracking = 0.04, weight = 600 } = {}) {
         const d = this.dims();
-        const innerW = d.w - 16;
-        const stepPx = 6 * scale;
-        const totalPx = text.length * stepPx - scale;
-        const startX = fcx - (totalPx / 2) / innerW;
+        const view = jpDebug.view();
+        const font = `${weight} ${fontPx}px "Inter Tight", "Inter", system-ui, sans-serif`;
+        const probe = document.createElement('canvas');
+        probe.width = 16; probe.height = 16;
+        const pctx = probe.getContext('2d');
+        pctx.font = font;
+
+        // Measure each character's advance + proportional kerning
+        const trackPx = fontPx * tracking;
+        const chars = [...text];
+        const advances = chars.map((ch) => pctx.measureText(ch).width);
+        const totalW = advances.reduce((a, b) => a + b, 0) + Math.max(0, chars.length - 1) * trackPx;
+
+        // Measure cap height / ascent using 'H' so vertical centering is optically exact
+        const hMet = pctx.measureText('H');
+        const capH = (hMet.actualBoundingBoxAscent || fontPx * 0.72);
+        const centerX = d.x0 + 12 + fcx * (d.w - 24);
+        const centerY = d.y0 + 12 + fcy * (d.h - 24);
+        const baseWorldY = Math.round(centerY - capH / 2);
+
+        const pad = Math.ceil(fontPx * 0.25);
+        const cw = Math.ceil(fontPx * 1.4) + pad * 2;
+        const chH = Math.ceil(fontPx * 1.4) + pad * 2;
+        const cv = document.createElement('canvas');
+        cv.width = cw; cv.height = chH;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+
+        let cursorX = centerX - totalW / 2;
         const out = [];
-        for (let i = 0; i < text.length; i++) {
-          const ch = text[i];
-          if (ch === ' ') continue;
-          const m = Array.isArray(mats) ? mats[i % mats.length] : mats;
-          const lx = startX + ((i * stepPx + 2.5 * scale) / innerW);
-          out.push(this.letter(ch, m, lx, fcy, scale, opts));
+        for (let i = 0; i < chars.length; i++) {
+          const ch = chars[i];
+          const adv = advances[i];
+          if (ch !== ' ') {
+            ctx.clearRect(0, 0, cw, chH);
+            ctx.font = font;
+            ctx.fillStyle = '#fff';
+            ctx.textBaseline = 'alphabetic';
+            const drawX = pad;
+            const drawY = chH - pad;
+            ctx.fillText(ch, drawX, drawY);
+            const img = ctx.getImageData(0, 0, cw, chH).data;
+            let minX = cw, maxX = -1, minY = chH, maxY = -1;
+            for (let y = 0; y < chH; y++) {
+              for (let x = 0; x < cw; x++) {
+                if (img[(y * cw + x) * 4 + 3] >= 115) {
+                  if (x < minX) minX = x;
+                  if (x > maxX) maxX = x;
+                  if (y < minY) minY = y;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+            if (maxX >= minX && maxY >= minY) {
+              const rw = maxX - minX + 1;
+              const rh = maxY - minY + 1;
+              const mask = new Uint8Array(rw * rh);
+              // Flip canvas y-down into world y-up
+              for (let y = 0; y < rh; y++) {
+                const sy = maxY - y;
+                for (let x = 0; x < rw; x++) {
+                  const sx = minX + x;
+                  if (img[(sy * cw + sx) * 4 + 3] >= 115) mask[y * rw + x] = 1;
+                }
+              }
+              const ix0 = Math.round(cursorX + (minX - drawX));
+              const iy0 = Math.round(baseWorldY + (drawY - maxY));
+              const mName = Array.isArray(mats) ? mats[i % mats.length] : mats;
+              const id = this.matId(mName);
+              out.push(JSON.parse(view.shape(id, ix0, iy0, rw, rh, mask, compact, compact, temp, temp, hang)));
+            }
+          }
+          cursorX += adv + trackPx;
         }
         return out;
       },
-      // Select hose material + brush size + aim angle (deg from down, +right/-left) + strength steps.
-      hoseSetup(mat, brushVal, aimSteps = 0, powerSteps = 0) {
+      hoseSetup(mat, brushVal) {
         const btn = [...document.querySelectorAll('#palette button')].find((b) => b.textContent === mat);
         if (btn) btn.click();
         const s = document.getElementById('brush');
         s.value = String(brushVal);
         s.dispatchEvent(new Event('change'));
-        // Reset aim/power isn't exposed directly; we use keyboard from current state in Node wrapper.
       },
     };
-  }, FONT57);
+  });
 
   return { browser, page };
 }
 
-// Helper to record one self-contained scene clip to an MP4 at 30 fps.
+async function renderOutroBanner(browser, outPng) {
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  await page.setContent(`<!doctype html>
+  <style>
+    @font-face { font-family:'Inter Tight'; font-weight:500 700; src:url(data:font/woff2;base64,${fontTightB64}) format('woff2'); }
+    @font-face { font-family:'Inter'; font-weight:400 600; src:url(data:font/woff2;base64,${fontInterB64}) format('woff2'); }
+    html, body { margin: 0; width: ${W}px; height: ${H}px; background: transparent; overflow: hidden; }
+    .bar {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 64px;
+      background: rgba(13, 15, 20, 0.88);
+      border-top: 2px solid #ffd23f;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 36px; box-sizing: border-box;
+    }
+    .title {
+      font: 600 26px/1 'Inter Tight', 'Inter', system-ui, sans-serif;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    .title span { color: #ffd23f; }
+    .url {
+      font: 500 20px/1 'Inter', system-ui, sans-serif;
+      letter-spacing: -0.01em;
+      color: #dfe2e8;
+    }
+  </style>
+  <div class="bar">
+    <div class="title"><span>Jelly</span> Physics</div>
+    <div class="url">solarise.dev/apps/jelly-physics</div>
+  </div>`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: outPng, omitBackground: true });
+  await page.close();
+}
+
 async function recordClip(page, name, holdSec, simSec, setupFn, actionFn) {
   console.log(`\n=== Recording scene: ${name} ===`);
-  // Restart sandbox cleanly and pause immediately
   await page.evaluate(() => { __promo.restart(); });
-  await page.waitForFunction(() => globalThis.jpDebug?.view?.() && __promo.particles() === 0, null, { timeout: 10000 });
-  await page.evaluate(() => { __promo.setPaused(true); });
-  await sleep(120);
+  await page.waitForFunction(() => globalThis.jpDebug?.view?.() && __promo.particles() === 0, null, { timeout: 15000 });
+  await page.evaluate(() => { __promo.setPaused(true); __promo.setHold(true); });
+  await sleep(140);
 
-  // Build the scene while paused, then advance 1 tick so queued particles & rigid bodies render crisply in hold.jpg.
   await setupFn();
-  await page.evaluate(() => { __promo.stepOne(); __promo.present(); });
-  await sleep(200);
+  // Step 4 held ticks so large ultra-res shapes finish uploading into the GPU particle buffer before frame 1.
+  await page.evaluate(() => { for (let i = 0; i < 4; i++) __promo.stepOne(); __promo.present(); });
+  await sleep(160);
 
   const clipDir = path.join(WORK, name);
   rmSync(clipDir, { recursive: true, force: true });
   mkdirSync(clipDir, { recursive: true });
 
-  // Capture crisp opening frozen tableau JPEG for `holdSec` (same codec as screencast frames!)
   const holdJpg = path.join(clipDir, 'hold.jpg');
-  await page.screenshot({ path: holdJpg, type: 'jpeg', quality: 92 });
+  await page.screenshot({ path: holdJpg, type: 'jpeg', quality: 94 });
 
-  // Start CDP screencast for live simulation phase
   const frames = [];
   const samples = [];
   const cdp = await page.context().newCDPSession(page);
@@ -228,7 +312,6 @@ async function recordClip(page, name, holdSec, simSec, setupFn, actionFn) {
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
 
-  // Auto-resume if runaway guard ever triggers during extreme splashes
   const guardTimer = setInterval(async () => {
     const st = await page.evaluate(() => document.getElementById('status')?.textContent ?? '').catch(() => '');
     if (st.includes('paused:')) {
@@ -242,16 +325,19 @@ async function recordClip(page, name, holdSec, simSec, setupFn, actionFn) {
     if (s != null) samples.push([w, s]);
   }, 20);
 
-  // Unpause & run choreography!
+  // Unpause with hold_matter=true: backdrop snow/embers/leaves + water caustics + lava glow animate LIVE
+  // for `holdSec` (1.25s) while the letters stay suspended in mid-air, then release into full falling physics!
   const tStart = await page.evaluate(() => __promo.simTime());
   await page.evaluate(() => { __promo.setPaused(false); });
   const waitSim = async (dt) => {
     const base = await page.evaluate(() => __promo.simTime());
     while ((await page.evaluate(() => __promo.simTime())) - base < dt) await sleep(15);
   };
+  await waitSim(holdSec);
+  await page.evaluate(() => { __promo.setHold(false); });
+  const tRelease = await page.evaluate(() => __promo.simTime());
   await actionFn({ waitSim });
-  // Wait out remaining sim time if needed
-  while ((await page.evaluate(() => __promo.simTime())) - tStart < simSec) await sleep(20);
+  while ((await page.evaluate(() => __promo.simTime())) - tRelease < simSec) await sleep(20);
 
   clearInterval(guardTimer);
   clearInterval(sampler);
@@ -259,9 +345,8 @@ async function recordClip(page, name, holdSec, simSec, setupFn, actionFn) {
   await cdp.detach();
 
   const status = await page.evaluate(() => document.getElementById('status')?.textContent ?? '');
-  console.log(`  captured ${frames.length} raw frames, sim=${((await page.evaluate(() => __promo.simTime())) - tStart).toFixed(2)}s | ${status.slice(0, 80)}`);
+  console.log(`  captured ${frames.length} raw frames, sim=${((await page.evaluate(() => __promo.simTime())) - tStart).toFixed(2)}s | ${status.slice(0, 90)}`);
 
-  // Retime captured frames onto steady 30 fps sim time + prepend hold frames
   const S = samples.filter((p, i, a) => i === 0 || p[1] >= a[i - 1][1]);
   const simAt = (w) => {
     if (!S.length) return 0;
@@ -279,12 +364,9 @@ async function recordClip(page, name, holdSec, simSec, setupFn, actionFn) {
   frames.forEach((fr, i) => writeFileSync(path.join(clipDir, `f${i}.jpg`), Buffer.from(fr.data, 'base64')));
 
   let list = '';
-  const holdFrames = Math.round(holdSec * FPS);
-  for (let k = 0; k < holdFrames; k++) {
-    list += `file '${holdJpg}'\nduration ${(1 / FPS).toFixed(5)}\n`;
-  }
+  const totalSim = holdSec + simSec;
   const s0 = ft[0] ?? tStart;
-  const s1 = Math.min(ft.at(-1) ?? (s0 + simSec), s0 + simSec);
+  const s1 = Math.min(ft.at(-1) ?? (s0 + totalSim), s0 + totalSim);
   let j = 0;
   for (let k = 0; s0 + k / FPS <= s1; k++) {
     const sk = s0 + k / FPS;
@@ -306,14 +388,11 @@ async function recordClip(page, name, holdSec, simSec, setupFn, actionFn) {
   return mp4;
 }
 
-// Smooth hose sweep helper in screen fractions [0..1] (y=0 top, y=1 bottom)
 async function hoseSweep(page, mat, brushVal, pts, simDur, { aimDeg = 0, powerSteps = 0 } = {}) {
   await page.evaluate(([m, b]) => { __promo.hoseSetup(m, b); }, [mat, brushVal]);
-  // Aim relative to current aim using keyboard (each step is 15 deg)
   const curAim = await page.evaluate(() => jpDebug.pad().aim);
   const diffSteps = Math.round(((aimDeg * Math.PI / 180) - curAim) / (Math.PI / 12));
   for (let i = 0; i < Math.abs(diffSteps); i++) await page.keyboard.press(diffSteps > 0 ? 'd' : 'a');
-  // Adjust power relative to current level (target ~0..1)
   if (powerSteps !== 0) {
     for (let i = 0; i < Math.abs(powerSteps); i++) await page.keyboard.press(powerSteps > 0 ? 'w' : 's');
   }
@@ -342,116 +421,110 @@ mkdirSync(WORK, { recursive: true });
 
 const { browser, page } = await openViewer();
 const clips = [];
+const bannerPng = path.join(WORK, 'banner.png');
 
 try {
+  await renderOutroBanner(browser, bannerPng);
+
   // ---------------------------------------------------------------------------
-  // SCENE 1: "JELLY" in 5 contrasting real materials (water, sand, honey, ice, lava)
+  // SCENE 1: "JELLY" in crisp Inter Tight sans, 5 real materials + graceful funnel ramps
   // ---------------------------------------------------------------------------
-  clips.push(await recordClip(page, '01-jelly', 0.7, 6.2, async () => {
+  clips.push(await recordClip(page, '01-jelly', 1.25, 6.0, async () => {
     await page.evaluate(() => {
       __promo.setBackdrop('mountain');
-      // Bold "JELLY" letters across the sky, each a different real material!
-      __promo.word('JELLY', ['water', 'sand', 'honey', 'ice', 'lava'], 0.50, 0.62, 16);
-      // Angled wooden & concrete catcher shelves underneath to create cascades & mixing
-      __promo.rect('wood', 0.06, 0.24, 0.44, 0.27, { hang: true });
-      __promo.rect('concrete', 0.54, 0.18, 0.94, 0.21, { hang: true });
+      __promo.word('JELLY', ['water', 'sand', 'honey', 'ice', 'lava'], 0.50, 0.65, 225, { tracking: 0.05 });
+      // Sleek thin angled funnels guiding the colliding materials cleanly toward the centre
+      __promo.ramp('wood', 0.08, 0.34, 0.43, 0.24, 11);
+      __promo.ramp('concrete', 0.92, 0.34, 0.57, 0.24, 11);
     });
   }, async ({ waitSim }) => {
-    await waitSim(2.3);
-    // Sweep a hot lava jet from right to left across the ice & water splash -> huge steam!
-    await hoseSweep(page, 'lava', 20, [[0.86, 0.28], [0.58, 0.34], [0.24, 0.42]], 1.7, { aimDeg: -35, powerSteps: 5 });
+    await waitSim(2.2);
+    await hoseSweep(page, 'lava', 14, [[0.84, 0.24], [0.56, 0.32], [0.24, 0.40]], 1.7, { aimDeg: -35, powerSteps: 6 });
     await waitSim(2.0);
   }));
 
   // ---------------------------------------------------------------------------
-  // SCENE 2: "MELT" (ice on steel grate) & "BURN" (crude/tar) thermal showcase
+  // SCENE 2: "MELT" (ice on fine steel grate) & "BURN" (crude/oil) thermal showcase
   // ---------------------------------------------------------------------------
-  clips.push(await recordClip(page, '02-melt-burn', 0.65, 6.8, async () => {
+  clips.push(await recordClip(page, '02-melt-burn', 1.25, 6.4, async () => {
     await page.evaluate(() => {
       __promo.setBackdrop('hall');
-      // Steel grate bars across left side (gaps let melted water & lava drip through!)
-      for (let i = 0; i < 6; i++) {
-        const x0 = 0.05 + i * 0.075;
-        __promo.rect('steel', x0, 0.40, x0 + 0.048, 0.43, { hang: true });
+      // Fine architectural steel grate (9 slim bars)
+      for (let i = 0; i < 9; i++) {
+        const x0 = 0.05 + i * 0.048;
+        __promo.rect('steel', x0, 0.42, x0 + 0.030, 0.436, { hang: true });
       }
-      // "MELT" in frosty ice sitting right on the steel grate
-      __promo.word('MELT', 'ice', 0.28, 0.57, 11);
-      // Shallow concrete trough on the right holding "BURN" in crude + oil (ignites into roaring flames!)
-      __promo.rect('concrete', 0.52, 0.02, 0.95, 0.05, { hang: true });
-      __promo.rect('concrete', 0.52, 0.02, 0.54, 0.20, { hang: true });
-      __promo.rect('concrete', 0.93, 0.02, 0.95, 0.20, { hang: true });
-      __promo.word('BURN', ['crude', 'oil', 'crude', 'oil'], 0.74, 0.29, 11);
-      // Pool of molten lava below the steel grate on the left so dripping water explodes into steam
-      __promo.rect('lava', 0.04, 0.01, 0.48, 0.08);
+      __promo.word('MELT', 'ice', 0.265, 0.56, 152, { tracking: 0.04 });
+
+      // Sleek thin concrete basin on right holding crisp "BURN" in crude & oil
+      __promo.rect('concrete', 0.52, 0.015, 0.95, 0.032, { hang: true });
+      __promo.rect('concrete', 0.52, 0.015, 0.532, 0.17, { hang: true });
+      __promo.rect('concrete', 0.938, 0.015, 0.95, 0.17, { hang: true });
+      __promo.word('BURN', ['crude', 'oil', 'crude', 'oil'], 0.735, 0.23, 152, { tracking: 0.04 });
+
+      // Shallow glowing lava pool underneath the grate so melting ice triggers huge rising steam plumes
+      __promo.rect('lava', 0.04, 0.01, 0.48, 0.065);
     });
   }, async ({ waitSim }) => {
-    // Pour glowing lava right across MELT (melting ice -> blue water + white steam!)
-    await hoseSweep(page, 'lava', 20, [[0.10, 0.16], [0.43, 0.16]], 1.9, { aimDeg: 0, powerSteps: 2 });
-    // Sweep lava directly into BURN trough -> roaring orange flames + rising dark smoke!
-    await hoseSweep(page, 'lava', 18, [[0.58, 0.44], [0.87, 0.44]], 1.5, { aimDeg: 0, powerSteps: 3 });
-    await waitSim(3.3);
+    await hoseSweep(page, 'lava', 14, [[0.09, 0.16], [0.43, 0.16]], 1.8, { aimDeg: 0, powerSteps: 2 });
+    await hoseSweep(page, 'lava', 12, [[0.58, 0.42], [0.87, 0.42]], 1.5, { aimDeg: 0, powerSteps: 3 });
+    await waitSim(3.1);
   }));
 
   // ---------------------------------------------------------------------------
-  // SCENE 3: Buoyancy Tank (mercury / water / oil / foam) + Rigid-Body Dominos
+  // SCENE 3: Stratified Density Tank (water / oil / foam) + Sleek Slim Rigid-Body Dominos
   // ---------------------------------------------------------------------------
-  clips.push(await recordClip(page, '03-buoyancy', 0.65, 6.8, async () => {
+  clips.push(await recordClip(page, '03-buoyancy', 1.1, 6.2, async () => {
     await page.evaluate(() => {
       __promo.setBackdrop('forest');
-      // Right side: stratified density tank (concrete walls, open top)
-      __promo.rect('concrete', 0.48, 0.0, 0.50, 0.56, { hang: true });
-      __promo.rect('concrete', 0.94, 0.0, 0.96, 0.56, { hang: true });
-      // 4 real SI density layers: mercury (13.6) -> water (1.0) -> oil (0.85) -> foam (0.1)
-      __promo.rect('mercury', 0.505, 0.01, 0.935, 0.13);
-      __promo.rect('water', 0.505, 0.14, 0.935, 0.35);
-      __promo.rect('oil', 0.505, 0.36, 0.935, 0.46);
-      __promo.rect('foam', 0.505, 0.47, 0.935, 0.54);
+      // Sleek thin concrete tank walls
+      __promo.rect('concrete', 0.485, 0.0, 0.498, 0.55, { hang: true });
+      __promo.rect('concrete', 0.942, 0.0, 0.955, 0.55, { hang: true });
+      // 3 crisp immiscible density layers: brine/water -> golden oil -> white foam (steel sinks, wood floats!)
+      __promo.rect('water', 0.50, 0.01, 0.94, 0.28);
+      __promo.rect('oil', 0.50, 0.288, 0.94, 0.42);
+      __promo.rect('foam', 0.50, 0.428, 0.94, 0.51);
 
-      // Left side: elevated wooden bridge leading into the tank
-      __promo.rect('wood', 0.04, 0.58, 0.50, 0.62, { hang: true });
-      // 6 closely-spaced falling rigid-body dominos so the cascade sweeps straight into the tank!
-      const mats = ['wood', 'wood', 'wood', 'steel', 'wood', 'steel'];
+      // Sleek wooden bridge + 7 tall slim dominos (wood leading into steel, plunging straight into the tank!)
+      __promo.rect('wood', 0.04, 0.575, 0.498, 0.596, { hang: true });
+      const mats = ['wood', 'wood', 'wood', 'steel', 'wood', 'steel', 'wood'];
       for (let i = 0; i < mats.length; i++) {
-        const x0 = 0.14 + i * 0.056;
-        __promo.rect(mats[i], x0, 0.625, x0 + 0.024, 0.85, { hang: false });
+        const x0 = 0.12 + i * 0.048;
+        __promo.rect(mats[i], x0, 0.60, x0 + 0.016, 0.84, { hang: false });
       }
-      // Extra wood & steel blocks perched at the rim ready to plunge in!
-      __promo.rect('steel', 0.465, 0.625, 0.505, 0.72, { hang: false });
-      __promo.rect('wood', 0.465, 0.73, 0.505, 0.82, { hang: false });
+      // Small steel + wood cubes right at the lip
+      __promo.rect('steel', 0.46, 0.60, 0.492, 0.68, { hang: false });
+      __promo.rect('wood', 0.46, 0.688, 0.492, 0.768, { hang: false });
     });
   }, async ({ waitSim }) => {
-    await waitSim(0.25);
-    // High-pressure water blast sweeps across the top of the dominos -> full cascade into the tank!
-    await hoseSweep(page, 'water', 20, [[0.06, 0.22], [0.28, 0.22]], 1.6, { aimDeg: 80, powerSteps: 14 });
-    await waitSim(4.7);
+    await waitSim(0.15);
+    await hoseSweep(page, 'water', 10, [[0.06, 0.23], [0.24, 0.23]], 1.4, { aimDeg: 80, powerSteps: 3 });
+    await waitSim(4.5);
   }));
 
   // ---------------------------------------------------------------------------
-  // SCENE 4: Grand Finale — Rigid-Body "PHYSICS" Smash into Twin Water/Lava Dam
+  // SCENE 4: "PHYSICS" Rigid Solid Sans Letters Smashing Twin Water / Lava Dam
   // ---------------------------------------------------------------------------
-  clips.push(await recordClip(page, '04-physics', 0.7, 6.8, async () => {
+  clips.push(await recordClip(page, '04-physics', 1.25, 6.4, async () => {
     await page.evaluate(() => {
       __promo.setBackdrop('hall');
-      // Twin reservoirs separated by an ice dam in the middle
-      __promo.rect('ice', 0.48, 0.01, 0.52, 0.30);
-      __promo.rect('water', 0.02, 0.01, 0.47, 0.28);
-      __promo.rect('lava', 0.53, 0.01, 0.98, 0.28);
-      // Giant bold "PHYSICS" stamped as individual falling rigid bodies (wood, steel, concrete)!
-      __promo.word('PHYSICS', ['wood', 'steel', 'concrete', 'wood', 'steel', 'concrete', 'wood'], 0.50, 0.70, 12, { hang: false });
+      // Slim ice dam separating water (left) and lava (right)
+      __promo.rect('ice', 0.488, 0.01, 0.512, 0.29);
+      __promo.rect('water', 0.02, 0.01, 0.483, 0.27);
+      __promo.rect('lava', 0.517, 0.01, 0.98, 0.27);
+      // Crisp Inter Tight rigid-body letters (each letter tumbles & splashes independently!)
+      __promo.word('PHYSICS', ['wood', 'steel', 'concrete', 'wood', 'steel', 'concrete', 'wood'], 0.50, 0.70, 178, { hang: false, tracking: 0.04 });
     });
   }, async ({ waitSim }) => {
     await waitSim(2.2);
-    // Blast liquid nitrogen from the left to freeze the crashing wave into ice + fog!
-    await hoseSweep(page, 'liquid nitrogen', 22, [[0.10, 0.34], [0.22, 0.44]], 1.6, { aimDeg: 45, powerSteps: 6 });
-    // Counter-blast glowing lava from the right!
-    await hoseSweep(page, 'lava', 22, [[0.90, 0.34], [0.76, 0.44]], 1.5, { aimDeg: -45, powerSteps: 6 });
+    await hoseSweep(page, 'liquid nitrogen', 16, [[0.10, 0.34], [0.24, 0.44]], 1.6, { aimDeg: 45, powerSteps: 6 });
+    await hoseSweep(page, 'lava', 16, [[0.90, 0.34], [0.76, 0.44]], 1.5, { aimDeg: -45, powerSteps: 6 });
     await waitSim(1.5);
   }));
 } finally {
   await browser.close();
 }
 
-// Concatenate clips with crisp 0.25s crossfades and add a clean minimal pixel-style outro tag in the final 3 seconds
 console.log('\n=== Assembling final X promo MP4 ===');
 const concatFile = path.join(WORK, 'all.txt');
 writeFileSync(concatFile, clips.map((c) => `file '${c}'`).join('\n') + '\n');
@@ -470,28 +543,7 @@ const durStr = execFileSync('/opt/homebrew/bin/ffprobe', [
 const totalDur = parseFloat(durStr) || 29;
 console.log(`Total duration: ${totalDur.toFixed(2)}s`);
 
-// Generate a crisp transparent pixel-style outro bar PNG via Pillow and composite over the final 3.2 seconds.
-const bannerPng = path.join(WORK, 'banner.png');
-execFileSync('python3', ['-c', `
-from PIL import Image, ImageDraw, ImageFont
-img = Image.new('RGBA', (${W}, ${H}), (0, 0, 0, 0))
-d = ImageDraw.Draw(img)
-y0 = ${H} - 66
-d.rectangle([0, y0, ${W}, ${H}], fill=(13, 15, 20, 224))
-d.rectangle([0, y0 - 2, ${W}, y0], fill=(255, 210, 63, 255))
-try:
-    f1 = ImageFont.truetype('/System/Library/Fonts/Menlo.ttc', 24)
-    f2 = ImageFont.truetype('/System/Library/Fonts/Menlo.ttc', 22)
-except Exception:
-    f1 = f2 = ImageFont.load_default()
-d.text((34, y0 + 18), 'JELLY PHYSICS', fill=(255, 210, 63, 255), font=f1)
-url = 'solarise.dev/apps/jelly-physics'
-bb = d.textbbox((0, 0), url, font=f2)
-d.text((${W} - (bb[2] - bb[0]) - 34, y0 + 20), url, fill=(223, 226, 232, 255), font=f2)
-img.save('${bannerPng}')
-`]);
-
-const tShow = Math.max(0, totalDur - 3.4).toFixed(2);
+const tShow = Math.max(0, totalDur - 3.5).toFixed(2);
 execFileSync('/opt/homebrew/bin/ffmpeg', [
   '-y', '-loglevel', 'error',
   '-i', rawMerged,
@@ -503,7 +555,6 @@ execFileSync('/opt/homebrew/bin/ffmpeg', [
   OUT,
 ], { stdio: 'inherit' });
 
-// Also render a 4x3 contact sheet so we can visually inspect every single scene!
 const sheet = path.join(WORK, 'contact-sheet.png');
 execFileSync('/opt/homebrew/bin/ffmpeg', [
   '-y', '-loglevel', 'error',
