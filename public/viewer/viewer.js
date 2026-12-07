@@ -37,6 +37,7 @@ import { Guns } from './guns.js';
 import { watts } from './laser.js';
 import * as shapes from './shapes.js';
 import * as settle from './settle.js';
+import * as simple from './simple.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -64,7 +65,9 @@ const [jp, THREADS] = await cpu.load(want).catch((e) => {
   throw e;
 });
 const $ = (id) => document.getElementById(id);
+simple.setup();
 phone.setup();
+simple.mountQualityLabel();
 materials.init({ jp, gpu, ask: (...a) => ask(...a), restart: () => start() });
 const LIGHT_OFF = new URLSearchParams(location.search).get('light') === '0';
 const METRICS = new URLSearchParams(location.search).get('metrics') === '1';
@@ -89,11 +92,12 @@ let material = 0;
 // The tool mode (tools.js), the material picked in each, the stroke being drawn and the
 // overlay it shows on; the overlay redraws when `dirty`.
 if (twin.ON) prefs.scope('twinpeaks');
+else if (simple.ON) prefs.scope('simple');
 // The name card on a pick (#212), the Twin Peaks mode's for now.
 if (twin.ON) namecard.enable();
 const saved = prefs.load();
 hose.init(saved.hose);
-let mode = saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop', stroke = null, over = null, dirty = true;
+let mode = (simple.ON && !simple.MODES.includes(saved.mode)) ? 'drop' : (saved.mode === 'heat' && !HEAT_TOOL ? 'drop' : saved.mode ?? 'drop'), stroke = null, over = null, dirty = true;
 const picked = { drop: 0, draw: 0, erase: 0 };
 // The saved picks are names; they become ids once a scene's materials exist.
 const savedPicks = { ...saved.picked };
@@ -484,7 +488,13 @@ async function start(bytes) {
   // On the GPU path the canvas is the surface, at device pixels: the solver letterboxes the world into it.
   let view = null, adapter = '';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const surface = () => [Math.round(canvas.getBoundingClientRect().width * dpr), Math.round(canvas.getBoundingClientRect().height * dpr)];
+  const surface = () => {
+    const r = canvas.getBoundingClientRect();
+    let sw = Math.round(r.width * dpr), sh = Math.round(r.height * dpr);
+    const lim = 4096;
+    if (simple.ON && Math.max(sw, sh) > lim) { const k = lim / Math.max(sw, sh); sw = Math.round(sw * k); sh = Math.round(sh * k); }
+    return [Math.max(1, sw), Math.max(1, sh)];
+  };
   if (path === 'webgpu' && !METRICS && !(bytes instanceof ArrayBuffer)) {
     canvas.style.width = `${w}px`; canvas.style.height = `${ht}px`;
     try {
@@ -512,11 +522,15 @@ async function start(bytes) {
   // device pixels per world pixel when that keeps 88 % of the room, else the room itself. The margin left over is the
   // scene's own ground and air, drawn by margin.js.
   const fit = () => {
-    const most = Math.max(0.25, Math.min(window.innerWidth / w, window.innerHeight / ht));
-    const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
-    zoom = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
-    // A phone fills the screen at whatever scale fits, whole pixels or not.
-    if (phone.on) zoom = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
+    if (simple.ON) {
+      zoom = Math.max(window.innerWidth / w, window.innerHeight / ht);
+    } else {
+      const most = Math.max(0.25, Math.min(window.innerWidth / w, window.innerHeight / ht));
+      const whole = Math.floor(most * dpr * DENSITY) / (dpr * DENSITY);
+      zoom = whole >= 0.88 * most ? whole : Math.floor(most * w * dpr) / (w * dpr);
+      // A phone fills the screen at whatever scale fits, whole pixels or not.
+      if (phone.on) zoom = Math.min($('panes').clientWidth / w, $('panes').clientHeight / ht);
+    }
     canvas.style.width = `${w * zoom}px`; canvas.style.height = `${ht * zoom}px`;
     over.style.width = canvas.style.width; over.style.height = canvas.style.height;
     for (const l of holder.querySelectorAll('.gunlay')) { l.style.width = canvas.style.width; l.style.height = canvas.style.height; }
@@ -525,7 +539,7 @@ async function start(bytes) {
       [canvas.width, canvas.height] = surface();
       view.resize(canvas.width, canvas.height);
     }
-    margin.paint(canvas, phone.on);
+    margin.paint(canvas, simple.ON || phone.on);
   };
   fit();
   window.onresize = fit;
@@ -623,8 +637,11 @@ async function start(bytes) {
   }
   if (view && !replay) characters.started();
   owed = 0; simSpent = 0; realSpent = 0; behindFor = 0;
-  $('bkd').hidden = !backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE); if (!view) draw();
-  margin.paint(canvas, phone.on);
+  const bkdOn = backdrop.attach(canvas, view, w / DENSITY, ht / DENSITY, PLAY_M * SCALE);
+  $('bkd').hidden = !bkdOn;
+  bkdBtns.setHidden(!bkdOn);
+  if (!view) draw();
+  margin.paint(canvas, simple.ON || phone.on);
 }
 // The controller's side (gamepad.js): what it can do in the viewer, each as the mouse or a key would.
 const TOOLS = () => ['drop', 'draw', 'erase', ...(HEAT_TOOL ? ['heat'] : []), ...(pane?.guns ? ['gun'] : [])];
@@ -643,7 +660,7 @@ const pad = {
   },
   modal: () => !$('ask').hidden ? 'ask' : menu.state().open ? 'menu' : null,
   answer: (ok) => $(ok || $('ask-no').hidden ? 'ask-yes' : 'ask-no').click(),
-  box: () => pane?.canvas.getBoundingClientRect(),
+  box: () => simple.visibleBox(pane?.canvas),
   point(x, y) { pane.at({ clientX: x, clientY: y }); pad.show(x, y); },
   show(x, y) { if (!pointer.inside) { pointer.inside = true; dirty = true; } cursor.moveTo(x, y); },
   aim(rad) { hose.point(rad); dirty = true; },
@@ -679,13 +696,14 @@ function menuRows() {
   let q = density;
   const qName = (d) => $('res').querySelector(`[data-value="${d}"] .nm`).textContent;
   const on = (t) => (t.on ? 'on' : 'off');
+  const bkdList = simple.ON ? simple.BACKDROPS : BACKDROPS;
   const settings = [
     ...($('res').hidden ? [] : [{ label: 'quality', value: () => qName(q), side: (d) => { q = shown[(shown.indexOf(q) + d + shown.length) % shown.length]; }, pick: () => pickDensity(q) }]),
-    ...(smooth.disabled ? [] : [{ label: 'smooth edges', value: () => on(smooth), pick: () => { smooth.flip(); return true; } }]),
-    ...(hdr.disabled ? [] : [{ label: 'hdr', value: () => on(hdr), pick: () => { hdr.flip(); return true; } }]),
-    ...(maps.temp.disabled ? [] : [{ label: 'temperature map', value: () => on(maps.temp), pick: () => { maps.temp.flip(); return true; } }]),
-    ...(maps.pressure.hidden ? [] : [{ label: 'pressure map', value: () => on(maps.pressure), pick: () => { maps.pressure.flip(); return true; } }]),
-    ...($('bkd').hidden ? [] : [{ label: 'backdrop', value: () => backdrop.current(), side: (d) => pickBackdrop(BACKDROPS[(BACKDROPS.indexOf(backdrop.current()) + d + BACKDROPS.length) % BACKDROPS.length]), pick: () => true }]),
+    ...(simple.ON || smooth.disabled ? [] : [{ label: 'smooth edges', value: () => on(smooth), pick: () => { smooth.flip(); return true; } }]),
+    ...(simple.ON || hdr.disabled ? [] : [{ label: 'hdr', value: () => on(hdr), pick: () => { hdr.flip(); return true; } }]),
+    ...(simple.ON || maps.temp.disabled ? [] : [{ label: 'temperature map', value: () => on(maps.temp), pick: () => { maps.temp.flip(); return true; } }]),
+    ...(simple.ON || maps.pressure.hidden ? [] : [{ label: 'pressure map', value: () => on(maps.pressure), pick: () => { maps.pressure.flip(); return true; } }]),
+    ...($('bkd').hidden ? [] : [{ label: 'backdrop', value: () => backdrop.current(), side: (d) => pickBackdrop(bkdList[(bkdList.indexOf(backdrop.current()) + d + bkdList.length) % bkdList.length]), pick: () => true }]),
     { label: 'info', value: () => ($('info').hidden ? 'off' : 'on'), pick: () => { $('info-btn').click(); return true; } },
   ];
   return [
@@ -693,7 +711,7 @@ function menuRows() {
     { label: () => (paused ? 'resume' : 'pause'), pick: () => { $('pause').click(); return true; } },
     { label: 'restart', pick: () => ask('This will restart the simulation. Are you sure?', 'restart', () => start()) },
     { label: 'start again', pick: () => ask('This reloads the page and starts again from nothing.', 'reload', () => location.reload()) },
-    { label: 'scenario', value: () => next, side: (d) => { next = names[(names.indexOf(next) + d + names.length) % names.length]; }, pick: () => pickStart(next) },
+    ...(simple.ON ? [] : [{ label: 'scenario', value: () => next, side: (d) => { next = names[(names.indexOf(next) + d + names.length) % names.length]; }, pick: () => pickStart(next) }]),
     { label: 'settings', rows: settings },
   ];
 }
@@ -805,10 +823,10 @@ const smooth = toggle('smooth', (on) => {
   if (on && AA >= 0) pane?.view?.set_smoothing_rule(AA);
   dirty = true;
 });
-smooth.on = saved.smooth ?? true;
+smooth.on = simple.ON ? true : (saved.smooth ?? true);
 // HDR and auto exposure (pixel-game-4#195): the footer's hdr button and Y, kept with the prefs; the GPU draw only.
 const hdr = toggle('hdr', (on) => { pane?.view?.set_tonemap(on ? TONEMAP : 0); dirty = true; });
-hdr.on = !!saved.hdr;
+hdr.on = simple.ON ? false : !!saved.hdr;
 const maps = {
   temp: toggle('map-temp', (on) => { if (on) maps.pressure.on = false; mapOverlay(); }),
   pressure: toggle('map-pressure', (on) => { if (on) maps.temp.on = false; mapOverlay(); }),
@@ -829,8 +847,8 @@ if (saved.brush && [...$('brush').options].some((o) => o.value === saved.brush))
 const fold = (on) => { $('mat-win').classList.toggle('folded', on); $('mat-fold').textContent = on ? '+' : '-'; $('mat-fold').setAttribute('aria-expanded', String(!on)); };
 fold(!!saved.folded);
 $('mat-fold').onclick = () => fold(!$('mat-win').classList.contains('folded'));
-maps.temp.on = !!saved.temp;
-maps.pressure.on = !saved.temp && !!saved.pressure;
+maps.temp.on = simple.ON ? false : !!saved.temp;
+maps.pressure.on = simple.ON ? false : (!saved.temp && !!saved.pressure);
 $('brush').onchange = () => { showSize(); dirty = true; };
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('select, input, textarea') || e.metaKey || e.ctrlKey || !$('ask').hidden) return;
@@ -853,15 +871,15 @@ addEventListener('keydown', (e) => {
   if (k === 'q') setMode('drop');
   if (k === 'b') setMode('draw');
   if (k === 'e') setMode('erase');
-  if (k === 'h' && HEAT_TOOL) setMode('heat');
-  if (k === 'x') setMode('gun');
+  if (k === 'h' && HEAT_TOOL && !simple.ON) setMode('heat');
+  if (k === 'x' && !simple.ON) setMode('gun');
   if (k === 'r') $('restart').click();
   if (k === 'g' && !$('res').hidden) pickDensity(DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length]);
   if (k === 'i') $('info-btn').click();
-  if (k === 't' && !maps.temp.disabled) maps.temp.flip();
-  if (k === 'p' && !maps.pressure.hidden) maps.pressure.flip();
-  if (k === 'y' && !hdr.disabled) hdr.flip();
-  if (k === 'l' && pane?.view) { if (settle.flip()) maps.temp.on = maps.pressure.on = false; mapOverlay(); }
+  if (k === 't' && !simple.ON && !maps.temp.disabled) maps.temp.flip();
+  if (k === 'p' && !simple.ON && !maps.pressure.hidden) maps.pressure.flip();
+  if (k === 'y' && !simple.ON && !hdr.disabled) hdr.flip();
+  if (k === 'l' && !simple.ON && pane?.view) { if (settle.flip()) maps.temp.on = maps.pressure.on = false; mapOverlay(); }
 });
 // The keys drawn in the tools light while held.
 for (const [type, down] of [['keydown', true], ['keyup', false]]) {
@@ -1091,7 +1109,7 @@ setInterval(async () => {
 // CPU with ?gpu=0, without WebGPU, or after a failure (gpuFrame).
 const has = (sel, v) => [...$(sel).options].some((o) => o.value === v);
 for (const n of START_NAMES) $('start').add(new Option(n, n));
-const keptStart = new URLSearchParams(location.search).get('start') ?? sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty';
+const keptStart = simple.ON ? 'empty' : (new URLSearchParams(location.search).get('start') ?? sessionStorage.getItem('jp-start') ?? saved.start ?? 'empty');
 $('start').value = has('start', keptStart) ? keptStart : 'empty';
 // The same choice in the top bar, asked first as a new quality is.
 for (const n of START_NAMES) $('scn').querySelector('[role=listbox]').insertAdjacentHTML('beforeend', `<button role="option" data-value="${n}"><span class="nm">${n}</span></button>`);
@@ -1101,10 +1119,20 @@ function pickStart(n) { ask(`This will restart the simulation with ${n}.`, 'rest
 if (new URLSearchParams(location.search).get('gpu') === '0' || !navigator.gpu) path = 'cpu';
 // The backdrop (backdrop.js): swapped in place, the sim untouched, and kept.
 const BACKDROPS = backdrop.NAMES;
-backdrop.choose(twin.ON ? saved.backdrop ?? twin.BACKDROP : saved.backdrop);
+const initBackdrop = simple.ON
+  ? (simple.BACKDROPS.includes(saved.backdrop) ? saved.backdrop : 'hall')
+  : (twin.ON ? saved.backdrop ?? twin.BACKDROP : saved.backdrop);
+backdrop.choose(initBackdrop);
 const bkd = dropdown($('bkd'), pickBackdrop);
 bkd.show(backdrop.current());
-function pickBackdrop(n) { backdrop.use(n); bkd.show(backdrop.current()); if (pane) margin.paint(pane.canvas, phone.on); }
+const bkdBtns = simple.mountBackdrops(backdrop.current(), pickBackdrop);
+function pickBackdrop(n) {
+  if (simple.ON && !simple.BACKDROPS.includes(n)) n = 'hall';
+  backdrop.use(n);
+  bkd.show(backdrop.current());
+  bkdBtns.show(backdrop.current());
+  if (pane) margin.paint(pane.canvas, simple.ON || phone.on);
+}
 control.mount($('bkd'), (x, y) => { const r = pane?.canvas.getBoundingClientRect(); return r && [r.left + (x - jp.jp_view_x0(pane.h)) * r.width / pane.w, r.top + (pane.ht - (y - jp.jp_view_y0(pane.h))) * r.height / pane.ht]; }, () => pane?.view, {
   world: (cx, cy) => { if (!pane) return null; pane.at({ clientX: cx, clientY: cy }); return [pointer.x, pointer.y]; },
   front: () => pane?.guns ?? null,
@@ -1117,7 +1145,8 @@ characters.mount(() => pane?.view, (cx, cy) => { if (!pane) return null; pane.at
   () => pane && [jp.jp_view_x0(pane.h), jp.jp_view_y0(pane.h), pane.w, pane.ht]);
 // Quality: the sandbox's pixels per play pixel, low 1 (1.5 cm), high 2 (0.75 cm), ultra 3 (0.5 cm). G steps through.
 const DENSITIES = ['1', '2', '3'];
-if (DENSITIES.includes(saved.density)) density = saved.density;
+if (simple.ON && phone.on) density = '1';
+else if (DENSITIES.includes(saved.density)) density = saved.density;
 const quality = dropdown($('res'), pickDensity);
 function setDensity(d) {
   density = DENSITIES.includes(d) ? d : '1';
@@ -1143,7 +1172,8 @@ const GAME_SCALE = '2.5';
 const TWIN_SCALE = '1';
 const anyScale = (v) => (v && Number.isFinite(Number(v)) && Number(v) > 0 ? String(Number(v)) : null);
 const urlScale = anyScale(new URLSearchParams(location.search).get('scale'));
-if (urlScale) scale = urlScale;
+if (simple.ON) scale = GAME_SCALE;
+else if (urlScale) scale = urlScale;
 else if (SCALES.includes(saved.scale)) scale = saved.scale;
 else scale = twin.ON ? TWIN_SCALE : GAME_SCALE;
 const scales = dropdown($('scl'), pickScale);
