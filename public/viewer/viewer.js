@@ -39,6 +39,7 @@ import * as shapes from './shapes.js';
 import * as settle from './settle.js';
 import * as simple from './simple.js';
 import * as modal from './modal.js';
+import * as pauseSign from './pause.js';
 
 // The sandbox's pixels per play pixel (the pixel select; other scenes 1) and their size: the box keeps its metres.
 // SCALE is the world scale (pixel-game-4#218): the play pixel is 1.5 cm times it, the sandbox the same pixels.
@@ -440,6 +441,7 @@ function laserSliders(g) {
 // A viewer from the scene list, or from a save file's bytes (ADR 0031). A save always runs on the CPU path.
 async function start(bytes) {
   gpuRun = 0; slow = 0; fastFor = 0;
+  pauseSign.reset();
   // Ultra is nine times the particles of low: the CPU path would crawl, so it is offered on the GPU only.
   const ultra = $('res').querySelector('[data-value="3"]');
   ultra.disabled = path === 'cpu';
@@ -732,7 +734,7 @@ function menuRows() {
   ];
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
-globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view),
+globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view), pause: () => pauseSign.state(),
   // The CPU wasm and the running viewer's handle, for the checks that build sims of their own (tools/materials-check.mjs).
   cpu: () => ({ jp, h: pane?.h }),
   // What the controller has done, for the checks (tools/pad-check.mjs).
@@ -1109,8 +1111,12 @@ function gpuFrame(real, gap) {
   const stalled = slow >= 2;
   const runaway = !(body <= RUNAWAY_M_S * SCALE) || !(matter <= BLOWUP_M_S * SCALE) || fastFor > FAST_S;
   if (!paused && (stalled || runaway)) {
-    guarded = (stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`) + materials.blame();
+    const blame = materials.blame();
+    guarded = (stalled ? `paused: frames took ${(gap * 1000).toFixed(0)} ms` : `paused: runaway, ${vmax.toFixed(0)} m/s`) + blame;
     setPaused(true);
+    pauseSign.onGuard({ kind: stalled ? 'stalled' : 'runaway', gapMs: (gap * 1000).toFixed(0), vmax: vmax.toFixed(0), blame });
+  } else {
+    pauseSign.tick(real, paused);
   }
   if (!paused) guarded = '';
   if ($('notice').textContent !== guarded) $('notice').textContent = guarded;
@@ -1272,6 +1278,7 @@ function setPaused(on) {
   b.title = on ? 'resume (space)' : 'pause (space)';
   b.setAttribute('aria-label', on ? 'resume' : 'pause');
   icons.fill(b.parentElement);
+  pauseSign.setPaused(on);
 }
 $('pause').onclick = () => setPaused(!paused);
 $('rec').onclick = () => session.toggle();
@@ -1329,6 +1336,7 @@ prefs.init(() => pane && !replaying && {
   start: $('start').value, backdrop: backdrop.stored(), picked: { ...savedPicks, ...Object.fromEntries(Object.entries(picked).filter(([, id]) => id).map(([m, id]) => [m, materialName(pane.h, id)])) },
 }, activate, () => mode, !replaying);
 icons.fill();
+pauseSign.init({ simpleOn: simple.ON, phoneOn: phone.on, ask, restart: () => { setPaused(false); start(); } });
 modal.mountIntro({ simpleOn: simple.ON, phoneOn: phone.on });
 start();
 requestAnimationFrame(frame);
