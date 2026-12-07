@@ -552,7 +552,9 @@ async function start(bytes) {
     if (rock) for (const r of next) paintRect(rock, ...r);
     edgeWalls = next;
   };
+  let needPresent = true;
   const fit = () => {
+    needPresent = true;
     if (simple.ON) {
       zoom = Math.max(window.innerWidth / w, window.innerHeight / ht);
     } else {
@@ -623,6 +625,7 @@ async function start(bytes) {
     }
     // A stroke in draw mode stays fixed in place; in fall mode it spawns as a falling body (solids) or loose particles.
     if (stroke.any) {
+      needPresent = true;
       if (mode === 'fall') {
         const m = stroke.take();
         if (m) {
@@ -652,7 +655,7 @@ async function start(bytes) {
   const guns = view && !replay ? new Guns(view, holder, w, ht, jp.jp_view_x0(h), jp.jp_view_y0(h), PLAY_M * SCALE) : null;
   if (guns) globalThis.jpGuns = guns;
   if (guns) { guns.canvas.style.width = canvas.style.width; guns.canvas.style.height = canvas.style.height; laserSliders(guns); chargeSlider(guns); }
-  pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release };
+  pane = { h, w, ht, label, view, guns, adapter, canvas, replay, ctx: view ? null : canvas.getContext('2d'), t: 0, ms: 0, at, press, release, presentNow: () => { needPresent = true; }, needPresent: () => { const v = needPresent; needPresent = false; return v; } };
   wetSlider();
   showWet();
   showTemp();
@@ -1126,7 +1129,8 @@ function gpuFrame(real, gap) {
   const r = brushPx();
   const pour = pointer.down && !pointer.erase && !pointer.push && mode === 'drop';
   try {
-    if (pointer.down && !pointer.push && (pointer.erase || mode === 'draw' || mode === 'fall') && !p.replay) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
+    const didEdit = pointer.down && !pointer.push && (pointer.erase || mode === 'draw' || mode === 'fall') && !p.replay;
+    if (didEdit) brush((x0, y0, x1, y1) => p.view.erase(x0, y0, x1, y1));
     if (pointer.down && !pointer.push && !pointer.erase && mode === 'heat' && !p.replay) { if (heatSign === 0) p.view.light(pointer.cx, pointer.cy, r); else p.view.warm(pointer.cx, pointer.cy, r, heatSign * levelShare(p.view) * cursor.power()); }
     // The weapons: each tick every host's mount (its trigger and reload) and the rounds in flight, before the engine's
     // tick runs. The loose matter is sensed (a copy of the particles, a few frames old) only while a host is driven, a
@@ -1138,10 +1142,11 @@ function gpuFrame(real, gap) {
     if (p.replay) {
       ticks = p.replay.done ? 0 : p.replay.step(p.view, p.canvas, replaySpeed);
       if (p.replay.done && !globalThis.jpReplay.done) globalThis.jpReplay.done = { frames: p.replay.i, ticks: p.view.ticks(), compare: p.replay.compare() };
-    } else {
+    } else if (!simple.ON || ticks > 0 || didEdit || gpuRun === 0 || p.needPresent()) {
       p.view.frame(ticks, pointer.cx, pointer.cy, pour, pointer.down && pointer.push, r, material, hose.aimRad(), hose.pressure(p.view, r));
     }
-    session.after(p.view, fps); film.keep(p.canvas, ticks, p.view.ticks(), p.view.seconds());
+    if (!simple.ON || session.recording()) session.after(p.view, fps);
+    if (!simple.ON) film.keep(p.canvas, ticks, p.view.ticks(), p.view.seconds());
     why = p.view.failed() ?? null;
   } catch (e) {
     why = e?.message ?? String(e);
