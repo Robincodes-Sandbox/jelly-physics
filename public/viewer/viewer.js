@@ -7,6 +7,7 @@ import * as gpu from './gpu.js';
 import * as cpu from './cpu.js';
 import { along, Stroke, drawOverlay, download } from './tools.js';
 import { openRadial } from './radial.js';
+import { openLayeredRadial, layeredRadialState } from './radial-layers.js';
 import * as gamepad from './gamepad.js';
 import * as rings from './wheel.js';
 import * as menu from './menu.js';
@@ -734,15 +735,40 @@ function menuRows() {
   ];
 }
 // From the console or a probe: jpDebug.lose() destroys the GPU device, as a driver reset would.
-globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view), pause: () => pauseSign.state(),
+globalThis.jpDebug = { scale: () => Number(scale), askMotion: () => pane?.view?.request_print(), motion: () => pane?.view?.take_motion(), lose: () => pane?.view?.lose(), view: () => pane?.view, settle: () => settle.reading(pane?.view), pause: () => pauseSign.state(), radial: () => layeredRadialState(),
   // The CPU wasm and the running viewer's handle, for the checks that build sims of their own (tools/materials-check.mjs).
   cpu: () => ({ jp, h: pane?.h }),
   // What the controller has done, for the checks (tools/pad-check.mjs).
   pad: () => ({ ...gamepad.state(), wheel: rings.state(), menu: menu.state(), padMode: document.body.classList.contains('pad'), mode, material: pane && material ? materialName(pane.h, material) : '', brush: $('brush').value, aim: hose.aimRad(), level: hose.level(), paused, pointer: { ...pointer } }) };
 
-// The right button's menu at the pointer: a mode, then one of its materials.
+// The right button's menu at the pointer: in simple mode a 3-layer concentric ring wheel, else the full radial.
 function radial(x, y, h) {
   const gpuPath = !!pane?.view;
+  if (simple.ON) {
+    const shown = places();
+    const all = tiles(jp, shown.filter(Boolean).map(([n]) => materialId(h, n)).filter(Boolean));
+    const tiers = [[], [], []];
+    shown.forEach((p, i) => {
+      if (!p) return;
+      const [name] = p;
+      const id = materialId(h, name);
+      if (!id || !offered(h, id, gpuPath)) return;
+      const tier = Math.min(2, Math.floor(i / 10));
+      const [short] = FACTS[name] ?? [name];
+      const colour = `#${jp.jp_material_colour(h, id).toString(16).padStart(6, '0')}`;
+      const tileUrl = all.get(id)?.toDataURL() ?? '';
+      const solid = jp.jp_material_family(h, id) === 0;
+      tiers[tier].push({ id, name, short, colour, tileUrl, solid });
+    });
+    const tools = [
+      { mode: 'drop', label: 'hose', colour: '#5cc8ff' },
+      { mode: 'draw', label: 'fixed', colour: '#ffd23f' },
+      { mode: 'fall', label: 'fall', colour: '#7be382' },
+      { mode: 'erase', label: 'erase', colour: '#ff7fa8' },
+    ];
+    openLayeredRadial(x, y, tiers, tools, { mode, material }, (id) => choose(mode, id), (m) => setMode(m));
+    return;
+  }
   const items = (m) => {
     const list = [];
     if (m === 'heat') return HEAT;
